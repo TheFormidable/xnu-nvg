@@ -1,0 +1,17 @@
+uptime: 21:06  up 2 mins, 1 user, load averages: 8.74 6.66 2.94
+bootargs: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+   88    1 0xffffff8004313000 0x11b8000  0x11b8000  com.theformidable.xnu-nvg.NVGRM (620.70.06) 58ED5B23-2C60-346A-8B82-14598D11DAC8 <18 9 7 6 3 1>
+  104    0 0xffffff80054cb000 0x1a8000   0x1a8000   com.theformidable.xnu-nvg.NVGDisplay (620.70.06) D79E7C88-B786-386F-859C-604B9938FF3F <88 7 6 3>
+  120    0 0xffffff7f971de000 0x1d544    0x1d544    com.theformidable.xnu-nvg.NVGFramebuffer (0.1.11) DF90FB3A-9DB2-39A3-A0F8-23939FFF7279 <119 9 7 6 3 1>
+  142    1 0xffffff7f97177000 0x3ed35    0x3ed35    com.theformidable.xnu-nvg.NVGAccelerator (0.6.50) FEDEC993-FFA5-3EFA-B209-AC0793C16BD2 <141 125 119 81 18 9 7 6 3 1>
+frontal e0583cb7e94fa52645039c65304e8ea2d7f9e98ac9bdc0f670067e38477879ab
+AMFI deny: 3
+Xid: 0
+panics nuevos: Dec 15 16:36:03 2026 /Library/Logs/DiagnosticReports/Kernel-2026-12-15-163601.panic
+Dec 15 01:37:31 2026 /Library/Logs/DiagnosticReports/Kernel-2026-12-15-013729.panic
+Dec 13 12:38:00 2026 /Library/Logs/DiagnosticReports/Kernel-2026-12-13-123758.panic
+UVM: 4 nodos; ls: /dev/nvidia-uvm: No such file or directory
+WS frontal: 
+Corrección: compute/reflect repetidos con argumentos correctos: COMPUTE PASS 63/63, REFLECT PASS 25/25.
+REFUSED desde arranque: 0 (los 2240 del log de 2h son de las tandas de rechazos de antes del reinicio, 20:40-20:51).
+AMFI: amfid -423 (adhoc/cadena desconocida, B2) informativo, cargan; -420 solo en build/siguiente (sin instalar). 38-acc-captura no lanzada: requiere abrir antes el Centro de control.

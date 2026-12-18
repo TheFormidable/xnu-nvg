@@ -1,0 +1,257 @@
+(sin pull: se usan los scripts locales)
+[21:06:48] boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+[21:06:48] rama: e02e0ee3 final27 (f1743cca, CUDA BINAPI 0x20810108 + M28 replaceRegion): compute 63/63, reflect 25/25, upasync PASS, tanda 53/0/3, 0 REFUSED, firmado B2
+>>> contraseña una sola vez (sueño del paso 6)
+sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper
+sudo: a password is required
+[21:06:48] 1/7 pitch de IOSurface
+IOSA alignment bytesPerRow 64, planeBytesPerRow 64, allocSize 1, offset 64
+IOSA   44x24   tight   176 align-prop   192 create   192 create(128)   256 -> kept
+IOSA 1904x954  tight  7616 align-prop  7616 create  7616 create(128)  7680 -> kept
+IOSA  585x371  tight  2340 align-prop  2368 create  2368 create(128)  2432 -> kept
+IOSA  141x24   tight   564 align-prop   576 create   576 create(128)   640 -> kept
+IOSA   16x33   tight    64 align-prop    64 create    64 create(128)   128 -> kept
+IOSA 1920x1080 tight  7680 align-prop  7680 create  7680 create(128)  7680 -> kept
+[21:06:50] 2/7 k1_todo.sh
+[21:09:05] rc=0
+[21:09:05] 3/7 k1_rendimiento.sh
+[21:11:41] rc=0
+[21:11:41] 4/7 k1_paridad.sh
+[21:12:29] rc=0
+[21:12:29] 5/7 a mano (anota nada: el script guarda la hora)
+
+>>> Abre y cierra Launchpad 3 veces
+    (Enter cuando termines) [21:12:29] hecho: Abre y cierra Launchpad 3 veces
+[21:12:30]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Abre el Centro de Control 3 veces (Xid 69)
+    (Enter cuando termines) [21:12:30] hecho: Abre el Centro de Control 3 veces (Xid 69)
+[21:12:31]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Abre Ajedrez 3 veces seguidas, juega 30 s, ciérralo (GL de NVIDIA: ¿tablero? ¿se cierra solo?)
+    (Enter cuando termines) [21:12:31] hecho: Abre Ajedrez 3 veces seguidas, juega 30 s, ciérralo (GL de NVIDIA: ¿tablero? ¿se cierra solo?)
+[21:12:31]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Firefox: VSBM (Start, anota FPS) y about:support > Versión del controlador WebGL 2 (debe decir NVIDIA 620.70.06)
+    (Enter cuando termines) [21:12:31] hecho: Firefox: VSBM (Start, anota FPS) y about:support > Versión del controlador WebGL 2 (debe decir NVIDIA 620.70.06)
+[21:12:32]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Abre un vídeo H.264 en QuickTime, reproduce 30 s y salta 2 veces (o Angry Birds 1 min)
+    (Enter cuando termines) [21:12:32] hecho: Abre un vídeo H.264 en QuickTime, reproduce 30 s y salta 2 veces (o Angry Birds 1 min)
+[21:12:32]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Ajustes > Pantallas: tasa 85 -> 60 -> 85 (si queda negro 10 s, desenchufa y enchufa HDMI)
+    (Enter cuando termines) [21:12:32] hecho: Ajustes > Pantallas: tasa 85 -> 60 -> 85 (si queda negro 10 s, desenchufa y enchufa HDMI)
+[21:12:33]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:12:33] 6/7 k1_auto.sh (rotación + sueño)
+[21:13:08] rc=0
+[21:13:08] 7/7 arranque completo
+[21:13:13] Xid desde el arranque: 6
+[21:13:18] auditoría F1/F2/F3/F18/R7/A7 (NVGFB lit, reintentos, cerrojo):
+[21:13:24] WindowServer: pid al empezar 159, ahora 159; informes de caída de hoy: 1
+[21:14:27] collect rc=0
+
+[21:06:48] boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+[21:06:48] rama: e02e0ee3 final27 (f1743cca, CUDA BINAPI 0x20810108 + M28 replaceRegion): compute 63/63, reflect 25/25, upasync PASS, tanda 53/0/3, 0 REFUSED, firmado B2
+[21:06:48] 1/7 pitch de IOSurface
+IOSA alignment bytesPerRow 64, planeBytesPerRow 64, allocSize 1, offset 64
+IOSA   44x24   tight   176 align-prop   192 create   192 create(128)   256 -> kept
+IOSA 1904x954  tight  7616 align-prop  7616 create  7616 create(128)  7680 -> kept
+IOSA  585x371  tight  2340 align-prop  2368 create  2368 create(128)  2432 -> kept
+IOSA  141x24   tight   564 align-prop   576 create   576 create(128)   640 -> kept
+IOSA   16x33   tight    64 align-prop    64 create    64 create(128)   128 -> kept
+IOSA 1920x1080 tight  7680 align-prop  7680 create  7680 create(128)  7680 -> kept
+[21:06:50] 2/7 k1_todo.sh
+[21:09:05] rc=0
+tests rc=1 PASS 43 FAIL 1 UNSUPPORTED 4 | AIR a NIR
+tests-probe rc=1 PASS 43 FAIL 1 UNSUPPORTED 4 | AIR a NIR
+micro rc=0 PASS 12 FAIL 0 UNSUPPORTED 0 | AIR a NIR
+scene rc=0 PASS 1 FAIL 0 UNSUPPORTED 0 | AIR a NIR:
+FAIL        mesh_shader                                        0.5 ms  render pipeline : mesh render pipelines need the device's mesh stage 
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage 
+[21:09:05] 3/7 k1_rendimiento.sh
+[21:11:41] rc=0
+K1 rendimiento Thu Dec 17 21:09:05 -05 2026  e02e0ee3 final27 (f1743cca, CUDA BINAPI 0x20810108 + M28 replaceRegion): compute 63/63, reflect 25/25, upasync PASS, tanda 53/0/3, 0 REFUSED, firmado B2
+ws_gpu base:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261217-210906)
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+ws_gpu copies:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261217-211031)
+base rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+copies rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+d5 rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: command buffer phases over the last 113 of 113 (us p50/p90/p99): commit->submit 22.0/42.5/23766.5; vkQueueSubmit2 17.3/33.7/208.7; submitted->seen done 46.3/422.0/49055.3; completion handler
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+[21:11:41] 4/7 k1_paridad.sh
+[21:12:29] rc=0
+== XnuNvgRM
+  |   "xnvg-pm" = "running"
+  |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+  |   "xnvg-pat-wc" = 0x1
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+  |   "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+  |   "xnvg-pcie-narrow" = 0x1
+== NVGFramebuffer
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x0
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+== log (this boot)
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+2026-12-17 21:11:12.579 Df log[3992:4e66] [com.apple.log:] log run noninteractively, parent: 3881 (bash), args: 'log' 'show' '--start' '2026-12-17 21:10:31' '--
+2026-12-17 21:11:41.345 Df log[4133:50b2] [com.apple.log:] log run noninteractively, parent: 4116 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact'
+[21:12:29] 5/7 a mano (anota nada: el script guarda la hora)
+[21:12:29] hecho: Abre y cierra Launchpad 3 veces
+[21:12:30]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:12:30] hecho: Abre el Centro de Control 3 veces (Xid 69)
+[21:12:31]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:12:31] hecho: Abre Ajedrez 3 veces seguidas, juega 30 s, ciérralo (GL de NVIDIA: ¿tablero? ¿se cierra solo?)
+[21:12:31]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:12:31] hecho: Firefox: VSBM (Start, anota FPS) y about:support > Versión del controlador WebGL 2 (debe decir NVIDIA 620.70.06)
+[21:12:32]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:12:32] hecho: Abre un vídeo H.264 en QuickTime, reproduce 30 s y salta 2 veces (o Angry Birds 1 min)
+[21:12:32]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:12:32] hecho: Ajustes > Pantallas: tasa 85 -> 60 -> 85 (si queda negro 10 s, desenchufa y enchufa HDMI)
+[21:12:33]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[21:12:33] 6/7 k1_auto.sh (rotación + sueño)
+[21:13:08] rc=0
+[21:12:33] sin sudo: no hay prueba de sueño
+[21:12:33] rotación 90
+[21:12:39] rotación 0
+[21:12:46] sueño: despertar programado en 45 s
+[21:12:46] despierto
+[21:13:06] WindowServer responde tras despertar
+[21:12:33] sin sudo: no hay prueba de sueño
+[21:12:33] rotación 90
+[21:12:39] rotación 0
+[21:12:46] sueño: despertar programado en 45 s
+[21:12:46] despierto
+[21:13:06] WindowServer responde tras despertar
+[21:13:08] 7/7 arranque completo
+[21:13:13] Xid desde el arranque: 6
+[21:13:18] auditoría F1/F2/F3/F18/R7/A7 (NVGFB lit, reintentos, cerrojo):
+Timestamp               Ty Process[PID:TID]
+2026-12-17 21:04:16.881 Df kernel[0:733] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-17 21:12:35.007 Df kernel[0:33d] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 84.905 Hz, pitch 7680, 8323072 bytes
+2026-12-17 21:12:41.203 Df kernel[0:33d] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-17 21:13:18.498 Df log[4632:5974] [com.apple.log:] log run noninteractively, parent: 1293 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "N
+  |   "nvga-lock-waits" = "locks 840630 contended 9312 wait 15324 ms longest 43 ms over-100ms 0"
++--------------------------------------------------------------------------+
+| nvg-smi  2026-12-17 21:13:24                                             |
+| RM: ready                                                                |
+| PCIe: x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability       |
++---------+---------+---------+---------+---------+------------------------+
+|  Temp   | Device  |  Core   | Memory  | Video   | VRAM used / total      |
+|    49 C |     3 % |     3 % |     9 % |   0/0   |     1560 / 7759     MiB |
++---------+---------+---------+---------+---------+------------------------+
+| Display pixel clock: 228 MHz     Power: -   Clocks: -   P-state: -   Fan: - |
++--------------------------------------------------------------------------+
+[21:13:24] WindowServer: pid al empezar 159, ahora 159; informes de caída de hoy: 1
+  |   "nvga-copy-stats" = {"page-off-max-ms"=0xc,"page-off-calls"=0x1ec,"page-on-mib"=0x17b7c,"page-off-mib"=0x1e6,"page-on-ms"=0xbd6f,"page-on-failed"=0x0,"page-off-failed"=0x0,"page-on-calls"=0x70a6
+  |   "nvga-present" = {"wl-gen-sleeps"=0x0,"nvgfb-dones"=0x3ac8,"pipe-full"=0x0,"formats"=0x9ffffefff,"nvgfb-forget-parked"=0x0,"wl-kicks"=0xb092,"flip-not-scanout"=0x0,"kapi-imports"=0x0,"root-submi
+[21:14:27] collect rc=0
+apfs unclean: 2
+listo: /Users/ike/xnu-nvg-work/k1/collect-20261217-211324.tgz  (y /Users/ike/xnu-nvg-work/k1/collect-20261217-211324/summary.txt)
+/Users/ike/xnu-nvg-work/wt-diario/k1-results/diario-20261217-210648
+Sube: cd /Users/ike/xnu-nvg-work/wt-diario && git add k1-results && git commit -qm 'K1 diario' && git push
+== 10-rmp
+CHECK PASS RMP Enlace PCIe / ReBAR (xnvg-pcie) — "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability" narrow=0x1
+CHECK SKIP RMP ASPM L1 — hardware: "the upstream port does not support L1" (the RM leaves it off, as it must)
+CHECK PASS RMP Política de BAR1 grande arranque/apagado — ] [    2.857956]: NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c0000 pat-wc=0x1
+CHECK SKIP RMP Reset y recuperación de fallos de canal — 0 Xid this boot: no channel fault to recover (not provoked)
+CHECK PASS RMP Telemetría, NVML y energía (DVFS/boost) — temperature/vram ok; under load: |    51 C |     0 % |     0 % |     0 % |   0/0   |     1622 / 7759     MiB | 
+CHECK SKIP RMP Detach y apagado limpios — needs a shutdown: Isaac's list (sudo spindump -notarget 10 if it hangs)
+== 20-fbr
+CHECK PASS FBR Gamma (LUT) — gamma-commits 103 -> 105, fails 0
+CHECK SKIP FBR VRR — MP242L has no VRR (vrr-on=0): not checkable here
+CHECK PASS FBR HDR: leer capacidad — nvg-hdr = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+CHECK SKIP FBR Rotación y DSR — visual (Isaac's list: k1_auto.sh rotation); published:       "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff000000000000000000000000000000000000000000       "IOFBProbeOptions" = 0x400       "IOFBTransform" = 0x0 
+CHECK PASS FBR DPMS — off and on ok
+CHECK SKIP FBR Cola de bloques VRAM por clase y borrado por CE — no direct test of the RM scrub; CE copies with 0 failures ("nvga-copy-stats" = {"page-off-max-ms"=0xc,"page-off-calls"=0x1ed,"page-on-mib"=0x19cdb,"page-off-mib"=0x1ee,"page-on-ms), 0 scrub/clear errors this boot
+CHECK SKIP FBR Audio HDMI/DP (publicación de puertos/ELD) — no audio port published: "0x1:HDMI:audio eld=36 sad=1 name=MSI MP242L;0x0:DP:off"
+CHECK SKIP FBR Multi-head — one monitor
+== 30-acc
+CHECK PASS ACC PerformanceStatistics y ritmo de telemetría — keys published, utilization reads 641 -> 644 in 3 s
+CHECK PASS ACC Captura / screen sharing — screencapture 1920 1080 (4276200 bytes); Isaac's list: look at acc-capture.png
+CHECK PASS ACC Desalojo de residencia — NVG_PAGEABLE=1 MetalTest in diario-20261217-210648
+CHECK SKIP ACC Selección de GPU / multi-GPU — one GPU in this Mac
+CHECK PASS ACC Estabilidad en uso largo (0 Xid) — 0 Xid since boot, WindowServer up 11:02
+CHECK PASS ACC Superficies multiplano (nv12 plano 1) — nvgmetal_present: 10 nv12/420v/420f checks ok
+== 35-acc-perf
+CHECK PASS ACC PerformanceStatistics y ritmo de telemetría — Device Utilization % publicado; nvga-perf: utilization=ok rm-status=0x0 reads=0x287 samples=0x6; log: 2026-12-17 21:04:22.904 Df kernel[0:209] (NVGAccelerator) NVGA: perf: RM open 0x100 0xc1d00017 2026-12-17 21:04:22.904 Df kernel[0:209] (NVGAccelerator) NVGA: perf: cliente RM de telemetría abierto (0x0) 
+== 36-acc-import
+CHECK PASS ACC IOSurface: import/export, page-on/off — no IMPORT_OBJECT_FROM_FD (0x3d06) refusal in WindowServer this boot
+== 37-acc-pitch
+CHECK PASS ACC IOSurface: filas de 64 B — NVGA da a esos planos VRAM con filas de 128 B (nvga-pitch-rows = driver)
+CHECK PASS MTL Presentación / IOSurface 64 B — 0 texturas de WindowServer por P3 este arranque, 0 por el pitch (ws-rutas.txt; 12-dic: 475 por el pitch)
+== 40-air
+CHECK SKIP AIR S6 — rog: pipeline ok, ordering not announced (driver's own interlock does not serialize here, M42): rog: 3072 of 4096 texels not 8 (first 7)
+CHECK PASS AIR M10 — amplification: amplification: 0 of 8192 pixels wrong
+CHECK PASS AIR S7 — barycentrics: barycentrics: 0 of 4096 pixels wrong
+CHECK PASS AIR S3 — stencil-export: stencil-export: 0 of 4096 pixels wrong
+CHECK PASS AIR M9 — sample-positions: sample-positions 0.75: 0 of 320 pixels wrong
+CHECK PASS AIR M8 — stagein: stagein-dyn: 0 of 2048 wrong
+CHECK PASS AIR S4 — simdmat: simdmat: 0 of 64 wrong
+CHECK PASS AIR M5 — vft: vft: 0 of 300 wrong
+CHECK PASS AIR M6 — dylib: dylib preloaded: 0 of 256 wrong
+CHECK PASS AIR M6 — compute exits cleanly (NVGMETAL_COMPUTE PASS 63/63)
+CHECK PASS AIR S10 — audit.metal: AIRPIPES PASS 10/10
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 5/5
+CHECK SKIP AIR M36 — en pausa, sin anunciar; rc=1: NVGMETAL_RT FAIL 15/16
+== 45-mtl-ws
+CHECK PASS MTL Presentación / WindowServer — en reposo: 16 % de CPU, RSS 738 MB (0 MB/min)
+== 46-mtl-rechazos
+CHECK PASS MTL M11 — mesh-resources: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+CHECK PASS MTL M11 — mesh-object[: ]: mesh-object: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tg: mesh-object-tg: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tex: mesh-object-tex-diag: left 0xff00ff00 right 0xffff0000 (object texture ff996633|ff0099cc, mesh texture ff00ff00|ffff0000)
+CHECK PASS MTL M11 — mesh-object-icb: mesh-object-icb: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M40 — mesh pipelines with NVG_MESH=1 (default-on pending)
+CHECK PASS MTL M15 — memoryless: memoryless: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M22 — restart: restart: centre 0xff000000, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M7 — dynamic-stride: dynamic-stride: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-private: visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-shared: visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(vertex) — vertex-writes: vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+CHECK PASS MTL RECHAZOS(storage-lod) — vertex-levels: vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+CHECK PASS MTL M12 — icb raster: raster                     PASS 7/7
+CHECK PASS MTL M12 — icb cpu-render: cpu-render                 PASS 8/8
+CHECK PASS MTL M12 — icb cpu-compute: cpu-compute                PASS 6/6
+CHECK PASS MTL M12 — icb cpu-range: cpu-range                  PASS 7/7
+CHECK PASS MTL M12 — icb blit-reset-copy-optimize: blit-reset-copy-optimize   PASS 12/12
+CHECK PASS MTL M12 — icb refusals: refusals                   PASS 3/3
+CHECK PASS MTL M37 — args: NVGMETAL_ARGS PASS 25/25
+CHECK PASS MTL M37 — textures: NVGMETAL_TEXTURES PASS 304/304
+CHECK PASS MTL M37 — caps: NVGMETAL_CAPS PASS 136/136
+== 50-mtl-sondas
+CHECK PASS MTL M38 — lanczos: LANCZOS PASS
+CHECK PASS MTL copyFromBuffer:toTexture:(BC3,mips_2x2/1x1) — bc3: BC3 PASS
+CHECK PASS MTL M14 — tgmem: TGMEM PASS
+CHECK PASS MTL M26 — fcx: FCX PASS
+CHECK PASS MTL M39 — buftex: BUFTEX PASS
+CHECK PASS MTL [[base_instance]] — binst: pixel 7 7 0 255 (esperado 7 7 0 255): BINST PASS
+CHECK PASS MTL M35 — mfxrun: centro 0.499 0.499 0.499 1.000 (esperado ~0.500 0.500 0.500 1); max diff vs bilineal 0.0099, media 0.00214: MFX PASS
+CHECK PASS MTL M17 — yuv422: YUV422 PASS
+CHECK PASS MTL M28 — upasync: UPASYNC PASS
+CHECK PASS MTL M17(IOSurface) — yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS
+CHECK PASS MTL M38(CIColorKernel) — img0 kernel 64x64 centro RGBA 127 255 64 255 ;img1 lanczos 32x32 centro RGBA 127 255 64 255 ;
+CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 90 frames (hw 91, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS VID VTDecompressionSession(BGRA) — iuno: BGRA hw vs sw: 90 frames (hw 91, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+== 60-gl
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv d2a63d19
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.70.06 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=28941
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK PASS GL Toma y present sin errores este arranque — 2 tomas desde la instalación (2026-12-17 20:58:15)
+CHECK PASS GL Firefox GPU Helper carga el GL de NVIDIA — /Library/GPUBundles/Library/GPUBundles/NVGGL /Library/GPUBundles/Library/GPUBundles/libnvggl_nv.dylib  (WebGL: about:support a ojo)
+== 61-gl-respaldo
+CHECK PASS GL Respaldo GL de Apple sobre NVGMetal (G3) — 6 configuraciones dibujan bien; ms/cuadro NVIDIA 0.720, Apple 1.504, antes de d6b8559 1.510
+CHECK PASS GL G3 no empeora frente a antes de d6b8559 — 1.504 frente a 1.510 ms/cuadro (flush 1.497, evento 1.516, reciclado 1.499 con cada uno apagado)
+== 70-cuda
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK SKIP CUDA gpu - bloqueado por el pánico de UVM FREE (NVGRM 58ED5B23-2C60-346A-8B82-14598D11DAC8; OK de Isaac en /Users/Shared/xnu-nvg/cuda-gpu-ok)
+
+RESUMEN: 73 PASS, 0 FAIL, 12 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261217-210648/checks.txt
