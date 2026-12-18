@@ -71,7 +71,7 @@ static void mop_put(unsigned k,uint32_t type,uint32_t h,uint64_t voff,uint32_t p
     if(type==1){memcpy(o+8,&h,4);memcpy(o+16,&voff,8);memcpy(o+24,&ph,4);memcpy(o+32,&poff,8);memcpy(o+40,&size,8);memcpy(o+48,&flags,4);memcpy(o+52,&kind,4);}
     else if(type==2){memcpy(o+8,&h,4);memcpy(o+16,&voff,8);memcpy(o+24,&size,8);memcpy(o+32,&flags,4);}
     else{memcpy(o+8,&h,4);memcpy(o+16,&voff,8);}
-}static uint32_t last_event_identity;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
+}static uint32_t last_event_identity,event_other_parent;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
 static unsigned generic_allocs,generic_frees,generic_controls,debugger_allocs;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
@@ -86,7 +86,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     }
     if(a->cls==NVG_RM_OS_EVENT||a->cls==NVG_RM_EVENT){
         const struct nvg_rm_event_params *e=(const void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&(a->parent==0x789a||a->parent==0xbee19072u)&&!a->object&&a->size==24);
+        assert(a->root==0x1234&&!a->object&&a->size==24);
+        if(a->parent!=0x789a&&a->parent!=0xbee19072u){   /* another object of the root, by RM's name: RM's own answer */
+            assert(a->parent&&(a->parent>>16)!=0xfade&&e->client==0x1234&&!e->resource);event_other_parent=a->parent;a->status=0x57;return 0;
+        }
         if(a->parent==0xbee19072u)assert(!e->resource&&e->index==9);
         else assert((e->resource==0x789a||!e->resource)&&(e->index==0x10000005u||e->index==0x3800000cu));
         assert(e->client==0x1234&&e->cls==0x79&&e->data==last_event_identity);
@@ -3147,7 +3150,8 @@ int main(void){
                         assert(!nvg_guest_ioctl_abi(vf,NVG_IOCTL_ALLOC_OS_EVENT,&vev)&&!vev.status);
                         struct nvg_rm_event_params vp={.client=oroot.object,.cls=0x79,.index=9,.data=(uint64_t)vf};
                         struct nvg_rm_alloc64 va={.root=oroot.object,.parent=0xfade1305,.object=0xbeef0400,.cls=0x79,.params=(uintptr_t)&vp};
-                        assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&va)==-1&&*e==22);   /* 0xcd40 is not display SW */
+                        assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&va)&&va.status==0x57&&event_other_parent);   /* another engine object: sent under RM's name, RM answers (libcuda's compute object, cuc18) */
+                        va.parent=0x7e7e7e7e;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&va)==-1&&*e==22);   /* not an object of this root */
                         va.parent=0xfade1304;unsigned allocs0=rm_event_allocs,frees0=rm_event_frees;
                         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&va)&&!va.status&&rm_event_allocs==allocs0+1);
                         unsigned closes0=closes;assert(!nvg_guest_close(vf)&&closes==closes0);

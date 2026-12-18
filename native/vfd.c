@@ -6834,7 +6834,7 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
 
 /* NV01_EVENT_OS_EVENT (class 0x79, or NV01_EVENT 0x5 with hClass 0x79) on
  * an owned control. The parent is the
- * client's subdevice, an owned channel or an owned 0x9072 display SW object;
+ * client's subdevice, an owned channel or any other object of the client (RM decides which take events);
  * hSrcResource is zero or the parent. data
  * names a guest event file that holds an OS event for the same client and is
  * replaced by that file's reference-driver identity. The file is pinned until the RM
@@ -6864,6 +6864,9 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
                 struct discovery_engine *g=&r->channels[x].engines[y];
                 if(r->channels[x].native&&g->native&&g->guest==arg->parent&&g->cls==0x9072u){parent_native=g->native;break;}
             }
+            /* any other object of this root RM can hang an event on (libcuda, cuc18: its compute object, index
+             * 0x30000001): RM decides whether that object takes that notifier */
+            if(!parent_native)parent_native=handle_native(r,arg->parent);
         }
         unsigned k=r?LT_SLOT(r,events,native,DISCOVERY_EVENT_MAX):DISCOVERY_EVENT_MAX;
         if(o->device||!d->device)rc=25;
@@ -6890,7 +6893,7 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
                 }
             }
             fprintf(stderr,"NVG_RM_EVENT_NATIVE class=0x%x rc=%d status=0x%x index=0x%x parent=%s via=%s file_index=%u\n",
-                    arg->cls,rc,q.status,p.index,parent_native==r->subdevice_native?"subdevice":worker_find_channel(r,arg->parent)?"channel":"display_sw",via_device?"device":"control",d->event_index);
+                    arg->cls,rc,q.status,p.index,parent_native==r->subdevice_native?"subdevice":worker_find_channel(r,arg->parent)?"channel":"object",via_device?"device":"control",d->event_index);
         }
     }
     pthread_mutex_unlock(&lock);return rc;
