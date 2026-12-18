@@ -227,8 +227,9 @@ void nvg_blit_copy_texture_all(struct nvg_cmd *c, struct nvg_texture *src, struc
 /* ---- buffer <-> texture --------------------------------------------------------------------------------------------- */
 static int buffer_copy_(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, uint64_t bpr, uint64_t bpi, const uint32_t s[3],
                        struct nvg_texture *t, uint32_t slice, uint32_t mip, const uint32_t o[3], uint32_t options, int to_texture,
-                       VkBufferImageCopy *out)
+                       VkBufferImageCopy *out, uint64_t *step)
 {
+    *step = 0;
     if (c->error || !tdc(c)) return -1;
     if (!b || !t) { nvg_cmd_fail(c, -1, "buffer copy with no buffer or texture"); return -1; }
     nvg_tex_pin(c, t);   /* the pager keeps its hands off the image until this command buffer is done */
@@ -259,8 +260,11 @@ static int buffer_copy_(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t 
         rows > UINT64_MAX / bpr) {
         nvg_cmd_fail(c, -1, "buffer image copy row layout exceeds Vulkan limits"); return -1;
     }
-    if (s[2] > 1 && (bpi < bpr * rows || bpi % bpr || bpi / bpr > UINT32_MAX / f->block_h)) {
-        nvg_cmd_fail(c, -1, "buffer copy of %s: bytesPerImage %llu is not a whole number of rows of the image", f->name, (unsigned long long)bpi);
+    /* Metal only asks bytesPerImage >= bytesPerRow * rows (a 33^3 LUT with 132-byte rows and images padded to 4368);
+     * VkBufferImageCopy counts the image stride in whole rows, so any other stride goes as one region per depth slice. */
+    const int per_slice = s[2] > 1 && (bpi % bpr || bpi / bpr > UINT32_MAX / f->block_h);
+    if (s[2] > 1 && (bpi < bpr * rows || (per_slice && (bpi % bpb || bpi % salign)))) {
+        nvg_cmd_fail(c, -1, "buffer copy of %s: bytesPerImage %llu is smaller than the image or not a whole number of texels", f->name, (unsigned long long)bpi);
         return -1;
     }
     const uint64_t tail = (rows - 1) * bpr + row;
@@ -278,19 +282,20 @@ static int buffer_copy_(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t 
         nvg_texture_use(t, mip, 1, slice, 1, NVG_STAGE_TRANSFER, to_texture ? NVG_ACCESS_TRANSFER_WRITE : NVG_ACCESS_TRANSFER_READ,
                         to_texture ? NVG_LAYOUT_TRANSFER_DST : NVG_LAYOUT_TRANSFER_SRC) };
     if (nvg_cmd_point(c, u, 2)) return -1;
-    *out = (VkBufferImageCopy){ off, (uint32_t)(bpr / bpb * f->block_w), s[2] > 1 ? (uint32_t)(bpi / bpr * f->block_h) : 0,
+    *out = (VkBufferImageCopy){ off, (uint32_t)(bpr / bpb * f->block_w), s[2] > 1 && !per_slice ? (uint32_t)(bpi / bpr * f->block_h) : 0,
                                 { as, nvg_tex_mip(t, mip), nvg_tex_layer(t, slice), 1 }, { (int32_t)o[0], (int32_t)o[1], (int32_t)o[2] },
                                 { v[0], v[1], v[2] } };
+    if (per_slice) *step = bpi;
     return 0;
 }
 
 /* C-110: a refusal names the copy, the texture's format and size, its level and slice, the region and the buffer */
 static int buffer_copy(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, uint64_t bpr, uint64_t bpi, const uint32_t s[3],
                        struct nvg_texture *t, uint32_t slice, uint32_t mip, const uint32_t o[3], uint32_t options, int to_texture,
-                       VkBufferImageCopy *out)
+                       VkBufferImageCopy *out, uint64_t *step)
 {
     const int before = c->error != 0;
-    int r = buffer_copy_(c, b, off, bpr, bpi, s, t, slice, mip, o, options, to_texture, out);
+    int r = buffer_copy_(c, b, off, bpr, bpi, s, t, slice, mip, o, options, to_texture, out, step);
     if (r && !before && c->error && b && t) {
         size_t n = strlen(c->text);
         snprintf(c->text + n, sizeof c->text - n, " [%s %s %ux%ux%u level %u slice %u, region (%u,%u,%u)+(%u,%u,%u), buffer %llu bytes]",
@@ -304,19 +309,25 @@ void nvg_blit_buffer_to_texture_opt(struct nvg_cmd *c, const struct nvg_buffer *
                                     const uint32_t size[3], struct nvg_texture *dst, uint32_t slice, uint32_t mip,
                                     const uint32_t origin[3], uint32_t options)
 {
-    VkBufferImageCopy r;
+    VkBufferImageCopy r; uint64_t step;
     if (!size[0] || !size[1] || !size[2]) return;
-    if (buffer_copy(c, src, offset, bpr, bpi, size, dst, slice, mip, origin, options, 1, &r)) return;
-    nvg_tex_dev(c->d)->vk.CmdCopyBufferToImage(nvg_cb_vk(c->cb), src->buffer, dst->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+    if (buffer_copy(c, src, offset, bpr, bpi, size, dst, slice, mip, origin, options, 1, &r, &step)) return;
+    const uint32_t n = step ? r.imageExtent.depth : 1;
+    if (step) r.imageExtent.depth = 1;
+    for (uint32_t z = 0; z < n; z++, r.bufferOffset += step, r.imageOffset.z++)
+        nvg_tex_dev(c->d)->vk.CmdCopyBufferToImage(nvg_cb_vk(c->cb), src->buffer, dst->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
 }
 void nvg_blit_texture_to_buffer_opt(struct nvg_cmd *c, struct nvg_texture *src, uint32_t slice, uint32_t mip, const uint32_t origin[3],
                                     const uint32_t size[3], const struct nvg_buffer *dst, uint64_t offset, uint64_t bpr, uint64_t bpi,
                                     uint32_t options)
 {
-    VkBufferImageCopy r;
+    VkBufferImageCopy r; uint64_t step;
     if (!size[0] || !size[1] || !size[2]) return;
-    if (buffer_copy(c, dst, offset, bpr, bpi, size, src, slice, mip, origin, options, 0, &r)) return;
-    nvg_tex_dev(c->d)->vk.CmdCopyImageToBuffer(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->buffer, 1, &r);
+    if (buffer_copy(c, dst, offset, bpr, bpi, size, src, slice, mip, origin, options, 0, &r, &step)) return;
+    const uint32_t n = step ? r.imageExtent.depth : 1;
+    if (step) r.imageExtent.depth = 1;
+    for (uint32_t z = 0; z < n; z++, r.bufferOffset += step, r.imageOffset.z++)
+        nvg_tex_dev(c->d)->vk.CmdCopyImageToBuffer(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->buffer, 1, &r);
 }
 void nvg_blit_buffer_to_texture(struct nvg_cmd *c, const struct nvg_buffer *src, uint64_t offset, uint64_t bpr, uint64_t bpi,
                                 const uint32_t size[3], struct nvg_texture *dst, uint32_t slice, uint32_t mip, const uint32_t origin[3])
