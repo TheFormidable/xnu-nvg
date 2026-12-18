@@ -168,7 +168,7 @@ static inline int cuda_vidmem_profile(const struct nvg_heap_alloc *a){
  * it and it is never mapped here (MAP_NOT_REQUIRED). */
 static inline int cuda_sysmem_profile(const struct nvg_heap_alloc *a){
     return a->flags==0xc001u&&a->attr==0x5a000000u&&!a->attr2&&!a->alignment&&a->memory&&
-           a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
+           a->size&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
 }
 /* libcuda next (k1cuctx12), class 0x3e again: a NOTIFIER (type 13) page of system memory whose owner is the Device,
  * flags 0xc001 as above, attr COHERENCY_CACHED|PHYSICALITY_ALLOW_NONCONTIGUOUS|LOCATION_PCI (0x3a000000), attr2
@@ -193,11 +193,12 @@ static inline int gl_sparse_va_profile(const struct nvg_heap_alloc *a){
  * owned by its own client, type 0, flags 0xc001 as cuda_sysmem_profile, attr COHERENCY_CACHED|
  * PHYSICALITY_ALLOW_NONCONTIGUOUS|LOCATION_PCI (0x3a000000, the notifier's attr) with attr2 GPU_CACHEABLE_YES (4) or, for
  * the next 2 MiB after its copy TSGs (cuc8), default (0); no
- * alignment. Whole 4 KiB pages; the owner is checked against the root in alloc_extra_heap; RM places it, and it is
- * mappable only by libcuda's MAP_FIXED request, as the WC sysmem. */
+ * alignment. Any size: RM rounds it up to whole pages (cuc17: 0x5eb010 asked for the module, 0x5ec000 given, and the
+ * mapping of those 0x5ec000 was refused here). The owner is checked against the root in alloc_extra_heap; RM places it,
+ * and it is mappable only by libcuda's MAP_FIXED request, as the WC sysmem. */
 static inline int cuda_cached_sysmem_profile(const struct nvg_heap_alloc *a){
     return !a->type&&a->flags==0xc001u&&a->attr==0x3a000000u&&(a->attr2==4||!a->attr2)&&!a->alignment&&a->memory&&
-           a->size&&!(a->size&4095u)&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
+           a->size&&a->size<=NVG_WORKER_HEAP_MAX-65536&&!a->range_begin&&!a->range_end;
 }
 static inline int cuda_client_sysmem_profile(const struct nvg_heap_alloc *a){return cuda_sysmem_profile(a)||cuda_cached_sysmem_profile(a);}
 static inline int heap_extra_profile(const struct nvg_heap_alloc *a);
