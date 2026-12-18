@@ -19,6 +19,9 @@
  *  - presentDrawable: Metal's rule: the drawable is presented once the command buffer is scheduled, so after its holds
  *    were opened (nvg_present_commit, before the submission), on a serial queue of its own (C-114). atTime / afterMinimumDuration ask the drawable the same.
  *    A drawable of a P3 texture waits for the copy of its pixels to the surface's pages (nvg_present_after_out). */
+#include "nvg_fps_limit.h"
+#include <os/lock.h>
+#include <time.h>
 #import "NVGMTLInternal.h"
 #import <IOKit/IOKitLib.h>
 #import <IOSurface/IOSurfaceRef.h>
@@ -617,9 +620,28 @@ static void dump_after(NVGMTLCommandBuffer *cb, id tex)
 }
 #endif
 
+/* M32: NVG_FPS_LIMIT (env.txt; nvg_fps_limit.h). The wait is on the app's thread, where it presents, so its loop slows. */
+static void fps_limit(void)
+{
+    static int fps = -1;
+    static struct nvg_fps_pace pace;
+    static os_unfair_lock lk = OS_UNFAIR_LOCK_INIT;
+    if (fps == 0) return;
+    os_unfair_lock_lock(&lk);
+    if (fps < 0) {
+        fps = nvg_fps_limit_of(getenv("NVG_FPS_LIMIT"), getprogname());
+        nvg_fps_pace_init(&pace, fps);
+        if (fps) NVGMTLLog("frame-rate limit: %d per second (NVG_FPS_LIMIT)", fps);
+    }
+    const uint64_t w = nvg_fps_pace_wait(&pace, clock_gettime_nsec_np(CLOCK_UPTIME_RAW));
+    os_unfair_lock_unlock(&lk);
+    if (w) { struct timespec ts = { (time_t)(w / 1000000000ull), (long)(w % 1000000000ull) }; nanosleep(&ts, NULL); }
+}
+
 @implementation NVGMTLCommandBuffer (Present)
 - (void)nvgPresent:(id<MTLDrawable>)drawable with:(void (^)(void))present
 {
+    fps_limit();
     /* M20: a drawable the app made itself (not a CAMetalDrawable) may call the scheduled-present handler it stores from
      * -present without checking it (Parallels' AsyncDrawable, as the driver of reference found): such a drawable that
      * answers the selector gets an empty handler first. A CAMetalDrawable keeps its own path. */

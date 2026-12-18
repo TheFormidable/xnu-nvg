@@ -37,6 +37,7 @@ sonda mfxrun  MTL M35 'MFX PASS' 60 "$B"
 sonda yuv422  MTL M17 'YUV422 PASS' 30 "$B"
 sonda upasync MTL M28 'UPASYNC PASS' 30 "$B"
 sonda pretrans MTL M27 'PRETRANS PASS' 90 "$B"
+sonda fpslimit MTL M32 'FPSLIMIT PASS' 30 "$B"
 grep -q "IOSurface '2vuy'.*rewritten linear.*PASS" "$R/yuv422.txt" 2>/dev/null \
   && chk PASS MTL 'M17(IOSurface)' "yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS" \
   || chk FAIL MTL 'M17(IOSurface)' "$(grep -a "IOSurface" "$R/yuv422.txt" 2>/dev/null | grep -av PASS | head -1 | cut -c1-200)"
