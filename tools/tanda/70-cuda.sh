@@ -71,6 +71,9 @@ case ",${2:-}," in *,dylib,*)
     for i in 1 2 3; do timeout 180 "$X/build/cuda_dylib_gpu" 8 > "$O/dylib-multi$i.txt" 2>&1 & done; wait
     np=$(cat "$O"/dylib-multi[123].txt 2>/dev/null | grep -c 'CUDA_DYLIB_GPU PASS words 1024/1024, 8 pass')
     [ "$np" = 3 ] && c PASS dylib-procesos "3 procesos a la vez, 8 pasadas cada uno, 1024/1024" || c FAIL dylib-procesos "$np de 3 procesos: $(cat "$O"/dylib-multi[123].txt 2>/dev/null | grep -m1 -E 'REFUSED|FAIL' | cut -c1-160)"
+    NVG_OPTIONAL_TRACE=1 timeout 180 "$X/build/cuda_dylib_ipc" > "$O/dylib-ipc.txt" 2>&1   # two processes: export, then open in the other
+    l=$(grep -E '^CUDA_DYLIB_IPC (PASS|FAIL)' "$O/dylib-ipc.txt" | tail -1 | cut -c1-200)
+    case "$l" in "CUDA_DYLIB_IPC PASS"*) c PASS dylib-ipc "$(grep -m1 'importer PASS' "$O/dylib-ipc.txt" | cut -c1-160)";; *) c FAIL dylib-ipc "$(grep -m1 -E 'CUDA_DYLIB_IPC .*(REFUSED|FAIL)' "$O/dylib-ipc.txt" | cut -c1-200)";; esac
     unset NVG_CUDA_RUNTIME; d1=$(xid); [ "${d0:-x}" = "${d1:-y}" ] && c PASS dylib-xid "xnvg-xid count $d0 antes y después" || c FAIL dylib-xid "xnvg-xid count ${d0:-?} -> ${d1:-?}"
   else c FAIL dylib "build_cuda_dylib.sh (ver dylib-build.txt)"; fi;;
 esac

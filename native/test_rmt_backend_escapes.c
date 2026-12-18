@@ -17,6 +17,7 @@ int main(void) {
     ESC(NVG_ESC_REGISTER_FD, struct nvg_rm_register);
     ESC(NVG_ESC_RM_ALLOC, struct nvg_rm_alloc);
     ESC(0x34, struct nvg_dup55);
+    ESC(0x35, struct nvg_share57);
     ESC(NVG_ESC_ALLOC_MEMORY_FD, struct nvg_linux_alloc_mem);
     ESC(NVG_ESC_HEAP32, struct nvg_heap32);
     ESC(NVG_ESC_RM_CONTROL, struct nvg_rm_control);

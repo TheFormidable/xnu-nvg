@@ -70,7 +70,8 @@ static int cuda_api_phase(void)
 #define REPORT(name) do { if (err) { const char *n_ = "?"; cuGetErrorName(err, &n_); \
         printf("RT_PROBE CUDA_API %s REFUSED %s = %d (%s)\n", name, step, err, n_); if (rc < 4) rc = 4; } fflush(stdout); } while (0)
 #define VERDICT(name, ok, ...) do { printf("RT_PROBE CUDA_API %s %s ", name, (ok) ? "PASS" : "FAIL"); printf(__VA_ARGS__); printf("\n"); if (!(ok) && rc < 1) rc = 1; } while (0)
-#define STEP(name) do { printf("cuda api: %s\n", name); fflush(stdout); } while (0)
+/* each subtest starts with the resource count the previous one left (RES before_api_NAME): a leak names its subtest */
+#define STEP(name) do { res_mark_fwd("before_api_" name); printf("cuda api: %s\n", name); fflush(stdout); } while (0)
     int rc = 0, dev = -1; void *ctx = NULL, *mod = NULL, *fn = NULL;
     CU(cuInit(0)); CU(cuDeviceGet(&dev, 0)); CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
     const int cubin = getenv("NVG_CUDA_CUBIN") && !strcmp(getenv("NVG_CUDA_CUBIN"), "1");

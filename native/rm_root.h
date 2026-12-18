@@ -324,6 +324,12 @@ _Static_assert(sizeof(struct nvg_heap32)==184&&offsetof(struct nvg_heap32,data)=
 _Static_assert(sizeof(struct nvg_heap_alloc)==120&&offsetof(struct nvg_heap_alloc,size)==48&&offsetof(struct nvg_heap_alloc,attr2)==104,"NVOS32 AllocSize");
 _Static_assert(sizeof(struct nvg_dup55)==28,"NVOS55");
 typedef int (*nvg_dup_fn)(void *,uintptr_t,struct nvg_dup55 *);
+/* NV_ESC_RM_SHARE (NVOS57_PARAMETERS, nvos.h 620.70.06): the share policy of one object of the caller's client.
+ * libcuda sends it from cuIpcGetMemHandle / cuIpcGetEventHandle, before another process duplicates the object. */
+#define NVG_IOCTL_RM_SHARE UINT64_C(0xc0184635)
+struct nvg_share57 {uint32_t client,object;struct nvg_share_policy policy;uint32_t status;};
+_Static_assert(sizeof(struct nvg_share57)==24,"NVOS57");
+typedef int (*nvg_share_fn)(void *,uintptr_t,struct nvg_share57 *);
 /* NVRM's surface share escapes (cardsrc kexts/NVRM/nvrm_surfshare_abi.h, version 2), sent on an RM control connection:
  * 0xE2 SURF_VRAM gives the RM client hClient DUP access to the video memory of an IOSurface the calling task holds
  * (out: hSrcClient, hSrcMemory, size, pad = the block); 0xE3 SURF_DIRTY says the caller's completed GPU writes made that

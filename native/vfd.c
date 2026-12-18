@@ -197,6 +197,7 @@ static nvg_pmap_start_fn pmap_start;
 static nvg_pmap_update_fn pmap_update;
 static nvg_pmap_end_fn pmap_end;
 static nvg_dup_fn va_dup;
+static nvg_share_fn rm_share;
 static nvg_surf_share_fn surface_share;
 static nvg_roundtrip_fn roundtrip,zero_memory;
 static nvg_notifier_fn notifier_read;
@@ -1550,6 +1551,14 @@ int nvg_vfd_enable_va_dup(nvg_dup_fn fn){
     if(!rc)va_dup=fn;
     pthread_mutex_unlock(&lock);return rc;
 }
+int nvg_vfd_enable_rm_share(nvg_share_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_discovery||!register_query||!fn)?22:0;
+    for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
+    if(!rc&&rm_share)rc=16;
+    if(!rc)rm_share=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
 static int validate_ids(const uint32_t *ids,uint32_t gpu,unsigned *count){
     unsigned n=0;
     while(n<NVG_GPU_IDS_MAX&&ids[n]!=NVG_GPU_INVALID_ID){
@@ -2786,6 +2795,38 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
                 if(!q.status){dst->va_guest=arg->object;dst->va_native=q.object;dst->va_base=src->va_base;dst->va_limit=src->va_limit;}
                 arg->status=q.status;
             }
+        }
+    }
+    pthread_mutex_unlock(&lock);return rc;
+}
+static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
+/* NV_ESC_RM_SHARE on a memory object or an event of an owned root (libcuda's cuIpcGetMemHandle / cuIpcGetEventHandle).
+ * Only the names are translated: the client must be a root of this connection and the object one this registry
+ * tracks under it (a heap allocation keeps RM's own handle; an event has a native name). The policy goes to RM
+ * unchanged, which validates it and applies it to that object alone, as on Linux; a root, a device or an object
+ * that is not the caller's is not shared from here. */
+int nvg_vfd_rm_share(nvg_vfd fd,struct nvg_share57 *arg){
+    if(!arg)return 14;
+    if(!arg->client||!arg->object||arg->object==arg->client)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *o=&objects[handles[i].object];
+        struct discovery_root *r=find_discovery_root(o,arg->client);
+        uint32_t native=0;
+        if(r&&find_extra_heap(r,arg->object))native=arg->object;
+        if(r&&!native)for(unsigned k=0;k<LT_N(r,events);k++)if(r->events[k].native&&r->events[k].guest==arg->object)native=r->events[k].native;
+        if(o->device)rc=25;
+        else if(!rm_share||!root_discovery)rc=95;
+        else if(o->root_uncertain)rc=16;
+        else if(!r||!root_access(r)||!native)rc=22;
+        else{
+            struct nvg_share57 q={.client=r->handle,.object=native,.policy=arg->policy,.status=UINT32_MAX};
+            rc=rm_share(context,o->cookie,&q);
+            if(!rc&&(q.client!=r->handle||q.object!=native||q.status==UINT32_MAX))rc=5;
+            if(!rc)arg->status=q.status;
+            fprintf(stderr,"NVG_RM_SHARE_NATIVE rc=%d status=0x%x object=0x%x target=0x%x access_mask=0x%x type=%u action=0x%x\n",rc,q.status,arg->object,
+                    arg->policy.target,arg->policy.access_mask,arg->policy.type,arg->policy.action);
         }
     }
     pthread_mutex_unlock(&lock);return rc;
