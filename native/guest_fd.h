@@ -38,6 +38,11 @@ int nvg_guest_pin_native(int fd);
 int nvg_guest_pin_ready(int fd,int *write_full);
 /* Linux eventfd(2) with its own counter (guest_fd.c EVENT). */
 int nvg_guest_eventfd(unsigned initval,int flags);
+/* Linux timerfd (the eventfd counter fed by a timer thread) and POSIX shared memory objects as files. */
+int nvg_guest_timerfd_create(int clockid,int flags);
+int nvg_guest_timerfd_settime(int fd,int flags,const void *nv,void *old);
+int nvg_guest_shm_open(const char *name,int oflag,unsigned mode);
+int nvg_guest_shm_unlink(const char *name);
 /* Internal worker snapshot. Native copies are CLOEXEC and above every
  * guest fd/action target. Caller closes every nonnegative pin. */
 #define NVG_SPAWN_FD_LIMIT 1024
