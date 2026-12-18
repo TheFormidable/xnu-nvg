@@ -7,20 +7,18 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (17-dic-2026, noche)
+## 1. Estado (18-dic-2026)
 
 Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 
-**Último arranque K1 desde el USB: `reinicio7-usb`** (17-dic, 18:59 hora de Bogotá; preparación en `k1-results/reinicio7-prep/LEEME.md`):
-- Lleva NVGA 0.6.49, NVGFB 0.1.11, XnuNvgRM con UVM (`--uvm`) y NVGDisplay 620.70.06. La entrega de usuario es final21 (compute 63/63, reflect 25/25, tanda 52/0/3, 0 rechazos), firmada con B2.
-- **Gamma por el display pipe validada** (`k1-results/gamma-reinicio7-20261217-1900`): 18 de 18 tablas aplicadas, 0 malas, `CHECK PASS FBR Gamma (LUT)` y DPMS PASS.
-  - La pantalla negra de reinicio6 era una tabla de gamma con rango basura (min/max sin inicializar). NVGA 0.6.48 la arregla con el rango [0, 1] fijo y 0.6.49 no aplica una tabla oscura.
-  - El negro de un segundo que se vio a las 19:01 es el DPMS de la prueba `20-fbr`.
-- **B2 (AMFI encendido) funciona desde reinicio3-usb**: sin `amfi_get_out_of_my_way` en los boot-args y 0 rechazos de AMFI (`k1-results/reinicio3-post`).
-- **Boot-args mínimos**: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`. Copy engine, gamma, HDR, rotación y ASPM ya van por defecto (1697e00).
-- Arranque anterior (reinicio6-usb, `k1-results/reinicio6-post-20261217-182432`): 66 PASS, 0 FAIL reales, 8 SKIP, UVM activo.
+**Último arranque K1 desde el USB: `reinicio9-usb`** (18-dic; preparación en `build/reinicio9-usb/LEEME.md` y `k1-results/reinicio9-prep`):
+- XnuNvgRM con UVM y R6, NVGA 0.6.50, NVGFB 0.1.12 y NVGDisplay 620.70.06. La entrega de usuario es final34 (compute 63/63, reflect 25/25, tanda 54/0/3, 0 rechazos), firmada con B2.
+- **El cambio de tasa de refresco funciona** (NVGFB 0.1.12).
+- **CUDA pasa de punta a punta** en la GPU (contexto, memoria, cubin sm_120 y kernels) y OptiX corre su fase.
+- **No Man's Sky entra al mundo** (queda una rejilla sobre la imagen). **Minecraft** va con el Vulkan propietario, y **WebGL** de Firefox con el GL de NVIDIA.
+- B2 (AMFI encendido) desde reinicio3-usb; boot-args mínimos: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`.
 
-**Arreglado y validado hoy (17-dic):**
+**Arreglado y validado el 17-dic:**
 - **Angry Birds**: el parpadeo del vídeo de Apple Arcade está resuelto (Isaac, reinicio3-usb/final14). Volver con Cmd+Tab ya no choca con el tope fijo de 256 binds sparse: ahora es una tabla dinámica (cc27494), validada con 600 texturas sin rechazos (`k1-results/abi-sparse-ios-20261217-160159`).
 - **SIGILL de WindowServer** (17-dic 17:39): era un desbordamiento de pila al liberar muchas texturas a la vez en `mtl_dealloc`. Las liberaciones diferidas ya no se anidan (968f598).
 - **Filas de 128 B**: NVGA 0.6.43–0.6.47 da VRAM con las filas del driver a las IOSurface de 64 B por fila. `37-acc-pitch` PASS: 0 texturas de WindowServer por la copia P3 a causa del pitch.
@@ -31,9 +29,7 @@ Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 - B6: `loginwindow` (root, proceso de plataforma de Apple) usa NVGMetal. B5: `recover_probe --fault` PASS en la GPU (`k1-results/b6-g1-20261217`).
 - `tools/pixeles` (píxeles de apps reales) y la captura de shaders rechazados (`tools/refused_shaders.sh`) se usan en cada entrega.
 
-**CUDA** (no prioritario, [docs/CUDA-UVM.md](docs/CUDA-UVM.md)):
-- Con UVM (cuc12 y cuc13), `cuInit` pasa y ya no hay pánico (dc9055a).
-- `cuDevicePrimaryCtxRetain` sigue en **801** (`k1-results/cuc13`). Pendiente: el `mmap` de `/dev/nvidia-uvm` para el pool de semáforos de libcuda. Desde 915cfd3 al menos deja `NVG_MMAP_FD_REFUSED` en el log.
+**CUDA** (no prioritario, [docs/CUDA-UVM.md](docs/CUDA-UVM.md)): con UVM, contexto, `cuMemAlloc`, cubin sm_120 y kernels pasan en la GPU (cuc20, 18-dic). Queda un assert NVRM de OOM de sysmem de UVM, sin pánico ni Xid.
 
 **Disco interno (B1/B4):** está preparado (el `plan` pasa), pero no se instala por ahora (Isaac, 17-dic). Mientras tanto se sigue mejorando el driver desde el USB.
 
