@@ -192,6 +192,7 @@ static nvg_gpu_info_fn gpu_info,root_discovery;
 static nvg_heap_fn heap_query;
 static nvg_legacy_local_fn legacy_local_query;
 static nvg_legacy_local_fn system_memory_query;   /* NVOS02 NV01_MEMORY_SYSTEM, X4 */
+static nvg_legacy_local_fn os_descriptor_query;   /* NVOS02 NV01_MEMORY_SYSTEM_OS_DESCRIPTOR */
 static nvg_pmap_start_fn pmap_start;
 static nvg_pmap_update_fn pmap_update;
 static nvg_pmap_end_fn pmap_end;
@@ -1515,6 +1516,14 @@ int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&legacy_local_query)rc=16;
     if(!rc)legacy_local_query=fn;
+    pthread_mutex_unlock(&lock);return rc;
+}
+int nvg_vfd_enable_os_descriptor(nvg_legacy_local_fn fn){
+    pthread_mutex_lock(&lock);
+    int rc=(!ready||!root_discovery||!register_query||!fn)?22:0;
+    for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
+    if(!rc&&os_descriptor_query)rc=16;
+    if(!rc)os_descriptor_query=fn;
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_enable_system_memory(nvg_legacy_local_fn fn){
@@ -5254,6 +5263,59 @@ int nvg_vfd_alloc_register_memory(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* NVOS02 of NV01_MEMORY_SYSTEM_OS_DESCRIPTOR (0x71): memory of this process described to RM by its address (libcuda,
+ * cuc15: 2 MiB, flags 0x40001010, the allocation whose refusal ended cuDevicePrimaryCtxRetain with OPERATING_SYSTEM).
+ * On Linux escape.c hands it to RM's shim (_rmAllocMemorySystemOsDescriptor), which requires LOCATION_PCI and
+ * MAPPING_NO_MAP and RmAllocs 0x71 with the address as a VIRTUAL_ADDRESS descriptor; RM pins the pages in the calling
+ * process (os_lock_user_pages). The address is this process's own, so native RM gets the exact NVOS02 with only the
+ * Device translated: RM validates flags, range and access. Any connection of the process (control or device), as on
+ * Linux. The handle is RM's (the caller's), tracked as an extra heap so it is freed and named to UVM like one. */
+int nvg_vfd_alloc_os_descriptor(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
+    if(!arg)return 14;
+    if(arg->cls!=NVG_RM_OS_DESCRIPTOR)return 95;
+    if(!arg->root||!arg->parent||!arg->object)return 22;
+    pthread_mutex_lock(&lock);
+    int i=find(fd),rc=9;
+    if(ready&&i>=0){
+        struct object *d=&objects[handles[i].object];
+        struct object *o=d->device?(d->registration_confirmed&&d->parent_plus_one?&objects[d->parent_plus_one-1]:NULL):d;
+        if(!root_discovery||!os_descriptor_query)rc=95;
+        else if(!o)rc=22;
+        else{
+            struct discovery_root *r=find_discovery_root(o,arg->root);
+            unsigned k=0;
+            if(o->root_uncertain)rc=16;
+            else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||arg->parent!=r->device_guest)rc=22;
+            else if(root_guest_used(r,arg->object)||root_native_used(r,arg->object))rc=22;
+            else if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))rc=12;
+            else{
+                for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+                if(k==DISCOVERY_HEAP_EXTRA_MAX)rc=28;
+                else{
+                    struct nvg_linux_alloc_mem q={.root=r->handle,.parent=r->device_native,.object=arg->object,
+                        .cls=NVG_RM_OS_DESCRIPTOR,.flags=arg->flags,.memory=arg->memory,.limit=arg->limit,.fd=-1,.status=UINT32_MAX};
+                    rc=os_descriptor_query(context,d->cookie,&q);
+                    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=arg->object||q.cls!=NVG_RM_OS_DESCRIPTOR||q.status==UINT32_MAX))rc=5;
+                    if(rc)NVG_UNCERTAIN(o);
+                    else{
+                        if(!q.status){
+                            uint64_t bytes=(q.limit+1+4095u)&~UINT64_C(4095);
+                            r->heaps[k]=(struct discovery_heap_extra){.handle=arg->object,.size=bytes};
+                            r->heaps[k].mapping=(struct discovery_subres){.guest=arg->object,.native=arg->object,.cls=NVG_HEAP_MAP_KIND,
+                                .device_ok=1,.map={.bytes=bytes}};
+                            if(k>=r->heaps_hw)r->heaps_hw=k+1;
+                            arg->limit=q.limit;
+                        }
+                        arg->status=q.status;
+                    }
+                    fprintf(stderr,"NVG_OSDESC_NATIVE rc=%d status=0x%x flags=0x%x limit=0x%llx\n",rc,q.status,q.flags,(unsigned long long)q.limit);
+                }
+            }
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
 /* X4 (K1 15-dic): every Metal process sends NVOS02 for NV01_MEMORY_SYSTEM (0x3e), 4 KiB, flags 0x2010/0x1010
  * (NONCONTIGUOUS, PCI, WRITE_COMBINE/CACHED, MAPPING_DEFAULT) with a map_fd. On Linux escape.c hands it to
  * Nv01AllocMemoryWithSecInfo, and NVIDIA's own deprecated shim (rmapi_deprecated_allocmemory.c _rmAllocMemorySystem)
@@ -6571,7 +6633,7 @@ int nvg_vfd_shutdown(void){
     pthread_mutex_lock(&lock);
     int rc=0;
     for(int i=0;i<handles_hw;i++)if(handles[i].token){rc=16;break;}
-    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;system_memory_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;surface_share=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
+    if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;system_memory_query=NULL;os_descriptor_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;surface_share=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
     pthread_mutex_unlock(&lock);return rc;
 }
 

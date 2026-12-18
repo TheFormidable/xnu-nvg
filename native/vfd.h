@@ -70,6 +70,8 @@ int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn);
 int nvg_vfd_enable_system_memory(nvg_legacy_local_fn);
 int nvg_vfd_generic_alloc(nvg_vfd,struct nvg_rm_alloc *);
 int nvg_vfd_alloc_system_memory(nvg_vfd,nvg_vfd,struct nvg_linux_alloc_mem *);
+int nvg_vfd_enable_os_descriptor(nvg_legacy_local_fn);
+int nvg_vfd_alloc_os_descriptor(nvg_vfd,struct nvg_linux_alloc_mem *);
 int nvg_vfd_enable_persistent_map(nvg_pmap_start_fn,nvg_pmap_update_fn,nvg_pmap_end_fn);
 int nvg_vfd_map_prepare(nvg_vfd,nvg_vfd,struct nvg_linux_map_mem *);
 int nvg_vfd_map_claim(nvg_vfd,size_t,int,int,int64_t,uint64_t *);

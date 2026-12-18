@@ -1215,6 +1215,13 @@ int nvg_guest_alloc_system_memory(int fd,struct nvg_linux_alloc_mem *arg){
     else rc=nvg_vfd_alloc_system_memory(table[fd].token,arg->fd>=0?table[arg->fd].token:0,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
+int nvg_guest_alloc_os_descriptor(int fd,struct nvg_linux_alloc_mem *arg){
+    pthread_mutex_lock(&lock);int rc;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL&&table[fd].kind!=DEVICE)rc=25;
+    else rc=nvg_vfd_alloc_os_descriptor(table[fd].token,arg);
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 int nvg_guest_heap(int fd,struct nvg_heap32 *arg){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;

@@ -101,6 +101,7 @@ _Static_assert(sizeof(struct nvg_usermode_params)==2&&sizeof(struct nvg_rusd_par
 /* Diagnostic-only Linux wrapper layouts, never forwarded as raw ioctls. */
 #define NVG_RM_REGISTER_MEMORY 0x3fu
 #define NVG_RM_LEGACY_LOCAL_USER 0x40u
+#define NVG_RM_OS_DESCRIPTOR 0x71u   /* NV01_MEMORY_SYSTEM_OS_DESCRIPTOR (cl0071.h) */
 #define NVG_ESC_ALLOC_MEMORY_FD 0x27u
 #define NVG_IOCTL_ALLOC_MEMORY_FD UINT64_C(0xc0384627)
 #define NVG_IOCTL_CONTEXT_DMA39 UINT64_C(0xc0384654)
