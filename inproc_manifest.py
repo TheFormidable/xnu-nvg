@@ -32,6 +32,8 @@ PROVIDERS=('libpthread.so.0','libc.so.6','libdl.so.2','libm.so.6','librt.so.1')
 WRAPPED={**GUEST_WRAPPED,**WORKER_WRAPPED}
 
 OPTIONAL_WEAK_NULL=set('_ITM_RU1 _ITM_RU8 _ITM_addUserCommitAction _ITM_memcpyRnWt _ITM_memcpyRtWn _ZGTtnam _ZGTtdlPv __cxa_pure_virtual'.split())
+# libnvrtc's weak references to its builtins library, which it dlopen()s and reads with dlsym: unbound (0) at load, as in glibc
+OPTIONAL_WEAK_NULL|=set('__nvrtc_builtins__12_9_getBuiltinHeader __nvrtc_builtins__12_9_getArchBuiltins'.split())
 def resolve_name(name,provider,version,binding,optional=False):
     """Symbolic twin of abi_support.ABI.resolve (guest_fd + isolated_worker).
     optional=True adds the Stage 146 tables used only by an optional module."""
@@ -250,7 +252,9 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   'libnvidia-ngx-builtin-dlssd.so.310.9.0':41,
                   # CUDA toolkit 12.9 (NVIDIA's redistributable runtime libraries, shipped apart from the driver; copied
                   # into the driver root): the CUDA runtime that compiled CUDA programs link.
-                  'libcudart.so.12':43}
+                  'libcudart.so.12':43,
+                  # NVRTC: CUDA C++ compiled to PTX at run time; it dlopen()s its builtins library (headers as data)
+                  'libnvrtc.so.12':44,'libnvrtc-builtins.so.12.9':45}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.

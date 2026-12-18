@@ -208,6 +208,10 @@ OPTIONAL_WRAPPED={
     ('libc.so.6','GLIBC_2.3.4','__xpg_strerror_r'):'nvg___xpg_strerror_r',
     ('libm.so.6',BASE,'fminf'):'nvg_fminf',
     ('libm.so.6',BASE,'roundf'):'nvg_roundf',
+    # libnvrtc (CUDA run-time compiler, id 44)
+    **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_attr_setschedpolicy pthread_attr_setinheritsched pthread_attr_setschedparam'.split()},
+    **{('libc.so.6',BASE,n):'nvg_'+n for n in 'iscntrl ispunct'.split()},
+    **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'system perror ctime'.split()},
     # libcudart (CUDA runtime, id 43)
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_rwlock_timedrdlock pthread_rwlock_timedwrlock'.split()},
     # libnvoptix (OptiX, id 42): cache-file calls, calendar and thread priority

@@ -118,6 +118,24 @@ int nvg_pthread_attr_setstack(void *p,void *addr,size_t size){
     uint64_t v[2]={size,(uint64_t)(uintptr_t)addr};
     memcpy((unsigned char*)p+8,&v[0],8);memcpy((unsigned char*)p+24,&v[1],8);return 0;
 }
+/* NVRTC (LLVM's thread pool) spells out the defaults before pthread_create: SCHED_OTHER, priority 0, inherited or
+ * explicit. Those are accepted, since the thread gets exactly that; any other policy or priority is not offered
+ * (ENOTSUP 95 / EINVAL 22, glibc's own answers for a policy it does not know and a priority out of range). */
+int nvg_pthread_attr_setschedpolicy(void *p,int policy){
+    size_t size;if(!p)return 22;
+    int rc=get_attr(p,&size);if(rc)return rc;
+    return policy==0?0:95;
+}
+int nvg_pthread_attr_setinheritsched(void *p,int inherit){
+    size_t size;if(!p)return 22;
+    int rc=get_attr(p,&size);if(rc)return rc;
+    return inherit==0||inherit==1?0:22;
+}
+int nvg_pthread_attr_setschedparam(void *p,const int *param){
+    size_t size;if(!p||!param)return 22;
+    int rc=get_attr(p,&size);if(rc)return rc;
+    return *param==0?0:22;
+}
 int nvg_pthread_attr_getstacksize(const void *p,size_t *out){
     if(!p||!out)return 22;
     size_t size;int rc=get_attr(p,&size);if(!rc)*out=size;return rc;

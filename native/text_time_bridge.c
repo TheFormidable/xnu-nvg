@@ -27,6 +27,9 @@ int nvg_isalnum(int c){return nvg_isalpha(c)||nvg_isdigit(c);}
 int nvg_isspace(int c){return c==' '||range(c,9,13);}
 int nvg_isxdigit(int c){return nvg_isdigit(c)||range(c,'a','f')||range(c,'A','F');}
 int nvg_isprint(int c){return range(c,32,126);}
+/* NVRTC (its front end's own lexer): the C locale, as the rest of this family */
+int nvg_iscntrl(int c){return range(c,0,31)||c==127;}
+int nvg_ispunct(int c){return range(c,33,126)&&!nvg_isalnum(c);}
 int nvg_tolower(int c){return nvg_isupper(c)?c+32:c;}
 int nvg_toupper(int c){return nvg_islower(c)?c-32:c;}
 int nvg_iswalpha(uint32_t c){return c<=127&&nvg_isalpha((int)c);}
