@@ -58,7 +58,12 @@ l=$(grep -E '^(\[[0-9]\] )?RES ' "$O/probe.log" 2>/dev/null | tail -1 | cut -c1-
 # and keeps what cuInit opened until exit); without that line the rule is still rm_live=0.
 ri=$(grep -E '^(\[[0-9]\] )?RES after_cuInit ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
 rd=$(printf '%s' "$l" | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
-if [ -n "$ri" ]; then [ "$rd" = "$ri" ] && c PASS recursos "$l (igual que tras cuInit: $ri)" || c FAIL recursos "${l:-sin línea RES} (tras cuInit: $ri)"
+# The OptiX denoiser keeps a retain of the CUDA primary context after it is destroyed: the probe proves it (the context
+# is inactive before the probe retains it and still active after its only release). That is the library's own state,
+# not a leak, so it is shown as INFO; without that proof a difference is a FAIL.
+pa=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX before_retain active=0' "$O/probe.log" 2>/dev/null); pb=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX after_release active=1' "$O/probe.log" 2>/dev/null)
+if [ -n "$ri" ] && [ "$rd" != "$ri" ] && [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ]; then c INFO recursos "$l (tras cuInit: $ri; la librería retiene el contexto primario de CUDA tras el denoiser)"
+elif [ -n "$ri" ]; then [ "$rd" = "$ri" ] && c PASS recursos "$l (igual que tras cuInit: $ri)" || c FAIL recursos "${l:-sin línea RES} (tras cuInit: $ri)"
 else case "$l" in *rm_live=0*) c PASS recursos "$l";; *) c FAIL recursos "${l:-sin línea RES}";; esac; fi
 # libcuda has no cuDeinit: what cuInit opened stays until exit. A context leak shows as after_cuda > after_cuInit.
 r0=$(grep -E '^(\[[0-9]\] )?RES after_cuInit ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
