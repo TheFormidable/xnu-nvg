@@ -62,6 +62,11 @@ struct tdev {
     struct nvg_buffer *aring[4];      /* M28: staging slots of those copies (one resource id each, reused) */
     struct nvg_cb *aring_cb[4];       /* the copy still reading each slot (NULL: free) */
     uint32_t aring_next;
+    struct aring_job {                /* what each slot's copy writes: made again if a device loss dropped it (B5) */
+        _Atomic(struct nvg_texture *) t;   /* NULL once the texture is released */
+        uint32_t mip, slice, o[3], s[3];
+        uint64_t row, rows;
+    } ajob[4];
     struct nvg_cq *cq;
     struct nvg_cq *pcq;               /* the pager's copies (pmu) */
     struct nvg_buffer *stage;         /* their staging buffer (Shared), grown by powers of two */
