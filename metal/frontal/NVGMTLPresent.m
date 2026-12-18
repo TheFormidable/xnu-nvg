@@ -38,6 +38,7 @@
 #include <pthread.h>
 #include "nvg_present.h"
 #include "nvg_api.h"
+#include "nvg_texture_fmt.h"   /* NVG_PASS_DUMP: bytes per texel */
 #if __has_include("NVGMTLTextures.h")
 #import "NVGMTLTextures.h"
 #define NVGMTL_HAVE_TEXTURES 1
@@ -618,6 +619,126 @@ static void dump_after(NVGMTLCommandBuffer *cb, id tex)
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ dump_drawable(tex, d); free(d); });
     }];
 }
+
+/* Volcado por pases (NVG_PASS_DUMP=<dir>; diagnóstico de nms25, el tramado de No Man's Sky): separa en qué pase de un
+ * cuadro aparece un patrón. Inerte sin la variable; con ella, inerte hasta que exista <dir>/request (se mira cada 250 ms
+ * y se borra al verlo). Entonces, desde ese momento y hasta el siguiente present, cada render o compute encoder que se
+ * abre anota sus attachments de color y las texturas con ShaderWrite que se le enlazan (y los nombres de sus pipelines);
+ * al completarse su command buffer, cada textura 2D de una muestra va a <dir>/p<pid>-<orden>-<k>.nvgp ("NVGP", ancho,
+ * alto, MTLPixelFormat, bytes por bloque, bytes por fila; uint32 LE; luego las filas tal como getBytes las da) y una
+ * línea a <dir>/passes-<pid>.txt con el orden, el tipo, la etiqueta, los pipelines y, por textura, formato, tamaño,
+ * tipo, almacenamiento, uso y si es vista, sobre búfer, IOSurface o de heap. Como mucho 128 pases y 1 GiB por petición. */
+@interface NVGMTLPassRec : NSObject
+@property (nonatomic) NSMutableArray *textures, *names;
+@end
+@implementation NVGMTLPassRec
+@end
+static const char *pass_dir(void)
+{
+    static const char *d; static dispatch_once_t once;
+    dispatch_once(&once, ^{ const char *e = getenv("NVG_PASS_DUMP"); d = e && *e ? strdup(e) : NULL; });
+    return d;
+}
+static _Atomic int pass_state;          /* 0 waiting for a request, 1 recording until the next present */
+static _Atomic unsigned pass_seq;
+static _Atomic uint64_t pass_bytes;
+BOOL NVGMTLPassDumpArmed(void)
+{
+    const char *d = pass_dir();
+    if (!d) return NO;
+    if (atomic_load(&pass_state) == 1) return YES;
+    static _Atomic uint64_t next;
+    const uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+    if (now < atomic_load(&next)) return NO;
+    atomic_store(&next, now + 250000000ull);
+    char r[700];
+    snprintf(r, sizeof r, "%s/request", d);
+    if (access(r, F_OK) || unlink(r)) return NO;
+    atomic_store(&pass_seq, 0); atomic_store(&pass_bytes, 0);
+    atomic_store(&pass_state, 1);
+    NVGMTLLog("pass dump: recording every pass until the next present, into %s", d);
+    return YES;
+}
+void NVGMTLPassDumpPresent(void)
+{
+    int one = 1;
+    if (atomic_compare_exchange_strong(&pass_state, &one, 0))
+        NVGMTLLog("pass dump: stopped at a present after %u passes", atomic_load(&pass_seq));
+}
+static const void *pass_key = &pass_key;
+void NVGMTLPassDumpBegin(id encoder)
+{
+    if (!NVGMTLPassDumpArmed()) return;
+    NVGMTLPassRec *r = [NVGMTLPassRec new];
+    r.textures = [NSMutableArray new]; r.names = [NSMutableArray new];
+    objc_setAssociatedObject(encoder, pass_key, r, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+void NVGMTLPassDumpBind(id encoder, id<MTLTexture> t, BOOL attachment)
+{
+    if (!t || !pass_dir()) return;
+    NVGMTLPassRec *r = objc_getAssociatedObject(encoder, pass_key);
+    if (!r || (!attachment && !(t.usage & MTLTextureUsageShaderWrite)) || [r.textures indexOfObjectIdenticalTo:t] != NSNotFound) return;
+    if (r.textures.count < 16) [r.textures addObject:t];
+}
+void NVGMTLPassDumpName(id encoder, NSString *name)
+{
+    if (!name || !pass_dir()) return;
+    NVGMTLPassRec *r = objc_getAssociatedObject(encoder, pass_key);
+    if (r && r.names.count < 8 && ![r.names containsObject:name]) [r.names addObject:name];
+}
+static void pass_write(id<MTLTexture> t, const char *dir, unsigned idx, unsigned k, NSMutableString *line)
+{
+    struct nvg_texfmt f;
+    const MTLPixelFormat pf = t.pixelFormat;
+    const int known = !nvg_texfmt_get((uint32_t)pf, &f);
+    [line appendFormat:@" | t%u %s(%lu) %lux%lu type %lu storage %lu usage %lx%s%s%s%s", k, known ? f.name : "?", (unsigned long)pf,
+     (unsigned long)t.width, (unsigned long)t.height, (unsigned long)t.textureType, (unsigned long)t.storageMode, (unsigned long)t.usage,
+     t.parentTexture ? " view" : "", t.buffer ? " on-buffer" : "", t.iosurface ? " iosurface" : "", t.heap ? " heap" : ""];
+    if (t.label) [line appendFormat:@" \"%@\"", t.label];
+    if (!known || f.block_w != 1 || f.block_h != 1 || !f.bytes_per_block || t.sampleCount != 1 ||
+        (t.textureType != MTLTextureType2D && t.textureType != MTLTextureType2DArray)) { [line appendString:@" (not dumped)"]; return; }
+    const NSUInteger w = t.width, h = t.height;
+    const size_t row = (size_t)w * f.bytes_per_block, n = row * h;
+    if (atomic_fetch_add(&pass_bytes, n) + n > (1ull << 30)) { [line appendString:@" (over 1 GiB)"]; return; }
+    uint32_t *px = malloc(n + 24);
+    if (!px) return;
+    px[0] = 0x5047564e; px[1] = (uint32_t)w; px[2] = (uint32_t)h; px[3] = (uint32_t)pf; px[4] = f.bytes_per_block; px[5] = (uint32_t)row;
+    [t getBytes:px + 6 bytesPerRow:row fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0];
+    char dst[700];
+    snprintf(dst, sizeof dst, "%s/p%d-%03u-%u.nvgp", dir, (int)getpid(), idx, k);
+    FILE *o = fopen(dst, "wb");
+    const int ok = o && fwrite(px, 1, n + 24, o) == n + 24;
+    if (o) fclose(o);
+    free(px);
+    [line appendFormat:@" -> %s", ok ? strrchr(dst, '/') + 1 : "(write failed)"];
+}
+void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind)
+{
+    const char *dir = pass_dir();
+    if (!dir) return;
+    NVGMTLPassRec *r = objc_getAssociatedObject(encoder, pass_key);
+    if (!r) return;
+    objc_setAssociatedObject(encoder, pass_key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    const unsigned idx = atomic_fetch_add(&pass_seq, 1);
+    if (idx >= 128) return;
+    NSArray *tex = [r.textures copy];
+    NSString *head = [NSString stringWithFormat:@"%03u %s \"%@\" cb \"%@\" %@", idx, kind, [encoder label] ?: @"", cb.label ?: @"",
+                      [r.names componentsJoinedByString:@" ; "]];
+    static dispatch_queue_t q; static dispatch_once_t once;
+    dispatch_once(&once, ^{ q = dispatch_queue_create("nvgmetal.passdump", DISPATCH_QUEUE_SERIAL); });
+    [cb addCompletedHandler:^(id<MTLCommandBuffer> c) {
+        (void)c;
+        dispatch_async(q, ^{
+            NSMutableString *line = [head mutableCopy];
+            unsigned k = 0;
+            for (id<MTLTexture> t in tex) pass_write(t, dir, idx, k++, line);
+            char ip[700];
+            snprintf(ip, sizeof ip, "%s/passes-%d.txt", dir, (int)getpid());
+            FILE *o = fopen(ip, "a");
+            if (o) { fprintf(o, "%s\n", line.UTF8String); fclose(o); }
+        });
+    }];
+}
 #endif
 
 /* M32: NVG_FPS_LIMIT (env.txt; nvg_fps_limit.h). The wait is on the app's thread, where it presents, so its loop slows. */
@@ -654,6 +775,7 @@ static void fps_limit(void)
 #ifdef NVGMTL_HAVE_TEXTURES
     id tex = [(id)drawable respondsToSelector:@selector(texture)] ? [(id)drawable texture] : nil;
     if (tex) dump_after(self, tex);   /* tools/pixeles: inerte sin nvgmetal-dump-request */
+    NVGMTLPassDumpPresent();   /* NVG_PASS_DUMP: the recorded frame ends here */
     struct nvg_cmd *c = [self cmd];
     if (c && [tex isKindOfClass:[NVGMTLSurfaceTexture class]] && [(NVGMTLSurfaceTexture *)tex cpuRoute]) {
         NVGMTLDeferredPresent *dp = [NVGMTLDeferredPresent new];

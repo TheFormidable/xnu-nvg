@@ -47,6 +47,14 @@ void NVGMTLCapsLog(NVGMTLDevice *device);
 id<MTLResourceStateCommandEncoder> NVGMTLNewResourceStateEncoder(NVGMTLCommandBuffer *cb);
 
 BOOL NVGMTLHangTrace(void);
+/* NVG_PASS_DUMP=<dir> (NVGMTLPresent.m): every render and compute pass of one frame, on request (<dir>/request), to files.
+ * Begin when an encoder opens, Bind for each attachment (YES) and texture it binds, Name for its pipelines, End when it ends */
+BOOL NVGMTLPassDumpArmed(void);
+void NVGMTLPassDumpBegin(id encoder);
+void NVGMTLPassDumpBind(id encoder, id<MTLTexture> texture, BOOL attachment);
+void NVGMTLPassDumpName(id encoder, NSString *name);
+void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind);
+void NVGMTLPassDumpPresent(void);
 /* one traced command of a command buffer (blit, draw, event), formatted only when the trace is on */
 /* up to 16 little-endian 64-bit words of p (n bytes), hex, for a traced argument buffer or bytes */
 NSString *NVGMTLTraceWords(const void *p, NSUInteger n);
