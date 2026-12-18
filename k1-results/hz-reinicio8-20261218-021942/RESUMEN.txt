@@ -1,0 +1,7 @@
+Cambio de tasa de refresco 18-dic 02:13-02:14 (arranque reinicio8, NVGFB 0.1.11, NVGA 0.6.50), solo lectura.
+- WindowServer pide 6 veces IOFBSetDisplayModeAndDepth (ID 0x1 y 0x3, 1920x1080): ws-modos.log.
+- NVGFB rechaza las 6: "light dpy 0 mode N: flip pending at light"; tras la espera de 5262c8df (<=50 ms) sigue pendiente
+  y deja el modo anterior (ID 2) encendido: "light refused: former mode 1 kept (lit 1, aperture 1)". nvgfb-modos.log.
+- La imagen sigue (flip_ext ok, ~30 cuadros/s antes y después), 0 Xid, sin pánico.
+- Coincide con la tanda de final34 con el cerrojo (02:12:11-~02:18) en la GPU.
+- Ruido: NVGA "diag: head scans a new plane" ~50 líneas/s (74k en 25 min).

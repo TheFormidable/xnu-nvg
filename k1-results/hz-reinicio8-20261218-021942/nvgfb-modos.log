@@ -1,0 +1,35 @@
+2026-12-18 02:13:02.156 Df kernel[0:33d] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-18 02:13:02.314 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 0: flip pending at light: flip pending
+2026-12-18 02:13:02.323 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-18 02:13:02.323 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-18 02:13:02.323 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
+2026-12-18 02:13:09.570 Df kernel[0:33d] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-18 02:13:09.640 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 0: flip pending at light: flip pending
+2026-12-18 02:13:09.649 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-18 02:13:09.649 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-18 02:13:09.649 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
+2026-12-18 02:13:41.274 Df kernel[0:33d] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-18 02:13:41.360 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 0: flip pending at light: flip pending
+2026-12-18 02:13:41.369 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-18 02:13:41.369 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-18 02:13:41.369 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
+2026-12-18 02:13:50.455 Df kernel[0:33d] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-18 02:13:50.522 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 2: flip pending at light: flip pending
+2026-12-18 02:13:50.531 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-18 02:13:50.531 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-18 02:13:50.531 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
+2026-12-18 02:14:00.455 Df kernel[0:33d] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-18 02:14:00.527 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 2: flip pending at light: flip pending
+2026-12-18 02:14:00.536 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-18 02:14:00.536 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-18 02:14:00.536 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
+2026-12-18 02:14:01.269 Df kernel[0:33d] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-18 02:14:01.330 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 0: flip pending at light: flip pending
+2026-12-18 02:14:01.339 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-18 02:14:01.339 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-18 02:14:01.339 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
+2026-12-18 02:14:10.959 Df kernel[0:33d] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-18 02:14:11.034 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 0: flip pending at light: flip pending
+2026-12-18 02:14:11.043 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-18 02:14:11.043 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-18 02:14:11.043 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
