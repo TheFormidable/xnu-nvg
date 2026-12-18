@@ -1,0 +1,15 @@
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK PASS CUDA cuInit - cuInit(0) in 25.4 ms
+CHECK PASS CUDA contexto - primary ctx + cuMemAlloc + cubin sm_120
+CHECK PASS CUDA kernel-auto - auto PASS words 1024/1024 n=4 cpu_ms p50 0.023 p99 0.070 max 0.070 ge5ms 0 gpu_ms p50 0.014 p99 0.043
+CHECK PASS CUDA kernel-blocking - blocking PASS words 1024/1024 n=4 cpu_ms p50 0.101 p99 0.194 max 0.194 ge5ms 0 gpu_ms p50 0.019 p99 0.022
+CHECK PASS CUDA mem-info - "NVIDIA GeForce RTX 5050" total 7759 MiB, free 6033 of 7759 MiB
+CHECK PASS CUDA mem-memset - words 1024/1024
+CHECK PASS CUDA mem-pinned - kernel->pinned 1024/1024, pinned->device 1024/1024 in 1.0 ms
+CHECK PASS CUDA mem-managed - words 1024/1024 in 6.1 ms
+CHECK PASS CUDA optix - PASS pixels 1024/1024 (hits 209, misses 815) launch 0.127 ms, first 0x1 centre 0x100
+CHECK PASS CUDA optix-denoiser - PASS mean 0.4988 variance 0.013300 -> 0.000065 (state 11721056, scratch 11721056 bytes) in 24.1 ms
+CHECK PASS CUDA optix-cache - sin errores de la caché en disco
+CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)
+CHECK INFO CUDA recursos - RES done fds=38 sockets=14 rm_live=75 threads=6 rss_mb=617.1 (tras cuInit: 45; la librería retiene el contexto primario de CUDA tras el denoiser)
+CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos
