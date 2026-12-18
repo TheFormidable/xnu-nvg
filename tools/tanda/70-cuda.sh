@@ -23,7 +23,7 @@ if [ ! -x "$X/build/test_rt_probe" ] || [ "$(cat "$X/build/.inproc-commit" 2>/de
 fi
 T=tanda-$(date +%Y%m%d-%H%M%S)
 # Second argument "optix": phase o as well (OptiX on libcuda's context: one triangle traced, every pixel checked by CPU).
-PH=c; LIM=200; [ "${2:-}" = optix ] && { PH=co; LIM=320; }
+PH=c; LIM=600; [ "${2:-}" = optix ] && { PH=co; LIM=720; }  # the two `log show --last boot` passes alone take minutes late in a boot
 timeout $LIM "$X/s148/k1-cuinit.sh" "$T" $PH cudaboost,cubin,curep=4 > "$O/cuinit.txt" 2>&1; rc=$?
 D=$X/s148/runs/$T; P=$X/s146/runs/s148-$T/probe.log
 cp "$D"/*.txt "$D"/*.log "$O/" 2>/dev/null; cp "$P" "$O/probe.log" 2>/dev/null
