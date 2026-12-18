@@ -50,7 +50,7 @@ Lo que falló (cada uno a su fila; al cerrarlo, marcar la fila con el commit):
 
 | Comprobación | Resultado | Fila |
 |---|---|---|
-| Gamma (LUT) | `gamma-commits` 0 → 0 tras Night Shift. Causa (17-dic, research/display-pipe-gamma): en NVIDIA CoreDisplay toma la gamma de IOPresentment, y AGDC 0x711 tipo 2 no tenía respuesta («plane with no gamma»). NVGA 0.6.46 la anuncia (1024 entradas, 16 bits) y aplica la post-gamma del pipe con setGammaTable de NVGFB; pendiente K1 | paridad FBR "Gamma", F12 |
+| Gamma (LUT) | `gamma-commits` 0 → 0 tras Night Shift. Causa (17-dic, research/display-pipe-gamma): en NVIDIA CoreDisplay toma la gamma de IOPresentment, y AGDC 0x711 tipo 2 no tenía respuesta («plane with no gamma»). NVGA 0.6.46 la anuncia (1024 entradas, 16 bits) y aplica la post-gamma del pipe con setGammaTable de NVGFB; 0.6.49 con rango [0, 1] fijo y sin aplicar tablas oscuras. **VALIDADO** reinicio7 (k1-results/gamma-reinicio7-20261217-1900: PASS, 18/18 tablas, 0 bad; Isaac: colores y Night Shift bien) | paridad FBR "Gamma", F12 |
 | Cola de bloques VRAM y borrado por CE | `ce-state` ausente en ioreg | paridad FBR |
 | PerformanceStatistics | sin "Device Utilization %" (`tools/tanda/35-acc-perf.sh` lo diagnostica) | paridad ACC |
 | ROG | `rog`: 3584 téxeles mal | S6 |
