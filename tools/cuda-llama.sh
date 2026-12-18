@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/cuda-llama.sh deps | build | run MODEL.gguf [PROMPT]: llama.cpp with its CUDA backend on this Mac, on the
+# tools/cuda-llama.sh deps | build | run MODEL.gguf [PROMPT] | ops [OP]: llama.cpp with its CUDA backend on this Mac, on the
 # proprietary CUDA stack (libcuda, libcudart and libcublas behind native/cuda's .dylib), as a real program end to end.
 # NVIDIA ships no CUDA compiler for macOS, so the backend's .cu files are compiled by clang (-x cuda): LLVM's release
 # build (Apple's clang has no NVPTX target), with NVIDIA's own PTX compiler and libnvfatbin behind bin/ptxas and
@@ -52,8 +52,8 @@ PY
   cuflags="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -isysroot $sdk -nostdinc++ -isystem $S/nvg-compat -isystem $LLVM/lib/clang/19/include/cuda_wrappers -isystem $sdk/usr/include/c++/v1"
   "$CM" -S "$L" -B "$W/llama-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
     -DCMAKE_CUDA_COMPILER="$LLVM/bin/clang++" -DCUDAToolkit_ROOT="$S" -DCMAKE_CUDA_FLAGS="$cuflags" -DCMAKE_CUDA_ARCHITECTURES=90 \
-    -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared -DCMAKE_SHARED_LIBRARY_SONAME_CUDA_FLAG=-Wl,-install_name,@rpath/ -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-no_fixup_chains -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DCMAKE_BUILD_RPATH="$X/build"
-  "$CM" --build "$W/llama-build" --target llama-completion llama-bench -j "$(sysctl -n hw.ncpu)"
+    -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared -DCMAKE_SHARED_LIBRARY_SONAME_CUDA_FLAG=-Wl,-install_name,@rpath/ -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-no_fixup_chains -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=ON -DLLAMA_BUILD_SERVER=OFF -DCMAKE_BUILD_RPATH="$X/build"
+  "$CM" --build "$W/llama-build" --target llama-completion llama-bench test-backend-ops -j "$(sysctl -n hw.ncpu)"
   ls -l "$W/llama-build/bin/llama-completion" && echo "CUDA_LLAMA BUILD PASS $W/llama-build/bin/llama-completion"
   ;;
 run)
@@ -67,5 +67,15 @@ run)
   if [ $rc = 0 ] && [ -n "$off" ] && [ "${n%/*}" = "${n#*/}" ] && [ -n "$tps" ] && [ -s "$O/stdout.txt" ]; then echo "CUDA_LLAMA RUN PASS $off on the GPU, $tps"
   else echo "CUDA_LLAMA RUN FAIL rc=$rc ${off:-sin línea offloaded} ${tps:-sin velocidad} (salida en $O)"; exit 1; fi
   ;;
-*) echo "uso: tools/cuda-llama.sh deps | build | run MODEL.gguf [PROMPT]" >&2; exit 2;;
+ops)
+  # llama.cpp's own per-operation check: every backend operation on the GPU against the CPU result, no model needed.
+  # $2 = one operation name (default all); GGML_CUDA_PDL=0 in the environment turns programmatic dependent launch off.
+  O=${NVG_LLAMA_OUT:-$W/ops}; mkdir -p "$O"; t=$W/llama-build/bin/test-backend-ops
+  [ -x "$t" ] || { echo "falta compilar: tools/cuda-llama.sh build" >&2; exit 2; }
+  perl -e 'alarm shift; exec @ARGV' "${NVG_LLAMA_LIMIT:-900}" "$t" test -b CUDA0 ${2:+-o "$2"} > "$O/ops-stdout.txt" 2> "$O/ops-stderr.txt" < /dev/null && rc=0 || rc=$?
+  grep -E "FAIL|not supported|error|tests passed|Backend .*: " "$O/ops-stdout.txt" "$O/ops-stderr.txt" | cut -c1-220 | tail -40
+  ok=$(grep -c "OK" "$O/ops-stdout.txt" || true); bad=$(grep -c "FAIL" "$O/ops-stdout.txt" || true)
+  if [ $rc = 0 ] && [ "$bad" = 0 ] && [ "$ok" -gt 0 ]; then echo "CUDA_LLAMA OPS PASS $ok checks"; else echo "CUDA_LLAMA OPS FAIL rc=$rc ok=$ok fail=$bad (salida en $O)"; exit 1; fi
+  ;;
+*) echo "uso: tools/cuda-llama.sh deps | build | run MODEL.gguf [PROMPT] | ops [OP]" >&2; exit 2;;
 esac
