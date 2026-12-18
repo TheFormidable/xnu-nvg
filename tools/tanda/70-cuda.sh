@@ -78,6 +78,10 @@ case ",${2:-}," in *,dylib,*)
       NVG_OPTIONAL_TRACE=1 timeout 120 "$X/build/cudart_dylib_gpu" > "$O/dylib-cudart.txt" 2>&1
       l=$(grep -m1 '^CUDART_DYLIB_GPU' "$O/dylib-cudart.txt" | cut -c1-200); case "$l" in "CUDART_DYLIB_GPU PASS"*) c PASS dylib-cudart "${l#CUDART_DYLIB_GPU PASS }";; *) c FAIL dylib-cudart "${l:-sin línea CUDART_DYLIB_GPU: $(tail -1 "$O/dylib-cudart.txt" | cut -c1-120)}";; esac
     else c SKIP dylib-cudart "libcudart.so.12 (toolkit de CUDA) no está en el directorio del driver"; fi
+    if [ -x "$X/build/nvrtc_dylib_gpu" ]; then    # NVRTC: CUDA C++ compiled at run time, loaded by the driver and run
+      NVG_OPTIONAL_TRACE=1 timeout 180 "$X/build/nvrtc_dylib_gpu" > "$O/dylib-nvrtc.txt" 2>&1
+      l=$(grep -m1 '^NVRTC_DYLIB_GPU' "$O/dylib-nvrtc.txt" | cut -c1-200); case "$l" in "NVRTC_DYLIB_GPU PASS"*) c PASS dylib-nvrtc "${l#NVRTC_DYLIB_GPU PASS }";; *) c FAIL dylib-nvrtc "${l:-sin línea NVRTC_DYLIB_GPU: $(tail -1 "$O/dylib-nvrtc.txt" | cut -c1-120)}";; esac
+    else c SKIP dylib-nvrtc "libnvrtc.so.12 (toolkit de CUDA) no está en el directorio del driver"; fi
     unset NVG_CUDA_RUNTIME; d1=$(xid); [ "${d0:-x}" = "${d1:-y}" ] && c PASS dylib-xid "xnvg-xid count $d0 antes y después" || c FAIL dylib-xid "xnvg-xid count ${d0:-?} -> ${d1:-?}"
   else c FAIL dylib "build_cuda_dylib.sh (ver dylib-build.txt)"; fi;;
 esac
@@ -101,7 +105,13 @@ rd=$(printf '%s' "$l" | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
 # is inactive before the probe retains it and still active after its only release). That is the library's own state,
 # not a leak, so it is shown as INFO; without that proof a difference is a FAIL.
 pa=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX before_retain active=0' "$O/probe.log" 2>/dev/null); pb=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX after_release active=1' "$O/probe.log" 2>/dev/null)
-if [ -n "$ri" ] && [ "$rd" != "$ri" ] && [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ]; then c INFO recursos "$l (tras cuInit: $ri; la librería retiene el contexto primario de CUDA tras el denoiser)"
+# Phase a: the first cuMemAllocAsync makes libcuda create one 2 MiB system-memory object for its stream-ordered
+# allocator that it keeps after the pool is trimmed to nothing and the context is released (ox15/ox16: no free of it
+# ever asked, nothing refused). Shown as INFO only with that proof: +1 exactly, and the +1 appears in the async subtest.
+ra=$(grep -E '^(\[[0-9]\] )?RES before_api_async ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/'); rg=$(grep -E '^(\[[0-9]\] )?RES before_api_graph ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
+if [ -n "$ri" ] && [ -n "$ra" ] && [ -n "$rg" ] && [ "$rd" = $((ri + 1)) ] && [ "$rg" = $((ra + 1)) ] && grep -q 'default pool trim: get 0 trim 0' "$O/probe.log" 2>/dev/null; then
+  c INFO recursos "$l (tras cuInit: $ri; +1 es el objeto del asignador por stream de libcuda, que la librería conserva)"
+elif [ -n "$ri" ] && [ "$rd" != "$ri" ] && [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ]; then c INFO recursos "$l (tras cuInit: $ri; la librería retiene el contexto primario de CUDA tras el denoiser)"
 elif [ -n "$ri" ]; then [ "$rd" = "$ri" ] && c PASS recursos "$l (igual que tras cuInit: $ri)" || c FAIL recursos "${l:-sin línea RES} (tras cuInit: $ri)"
 else case "$l" in *rm_live=0*) c PASS recursos "$l";; *) c FAIL recursos "${l:-sin línea RES}";; esac; fi
 # libcuda has no cuDeinit: what cuInit opened stays until exit. A context leak shows as after_cuda > after_cuInit.

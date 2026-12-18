@@ -63,7 +63,7 @@ enum { R_TIMERFD_CREATE, R_TIMERFD_SETTIME, R_SHM_OPEN, R_SHM_UNLINK, R_MREMAP, 
        R_FORK, R_SHMGET, R_SHMAT, R_SHMDT, R_SIGACTION, R_RAISE, R_TCGETATTR, R_TCSETATTR, R_GETADDRINFO,
        R_GETNAMEINFO, R_GETHOSTBYNAME, R_GETPEERNAME, R_GETSOCKNAME, R_SENDTO, R_RECVFROM,
        R_VFORK, R_IOPL, R_SETMNTENT, R_SCHED_SETAFFINITY, R_PTHREAD_SETAFFINITY, R_SCHED_GETCPU, R_FDOPENDIR,
-       R_SHMCTL, R_SETPRIORITY, R_UTIMES, R_COUNT };
+       R_SHMCTL, R_SETPRIORITY, R_UTIMES, R_SYSTEM, R_COUNT };
 _Static_assert(R_COUNT <= 64, "refused_mask is 64 bits");
 static const char *const refused_name[R_COUNT] = {
     "timerfd_create", "timerfd_settime", "shm_open", "shm_unlink", "mremap", "nftw",
@@ -71,7 +71,7 @@ static const char *const refused_name[R_COUNT] = {
     "fork", "shmget", "shmat", "shmdt", "sigaction", "raise", "tcgetattr", "tcsetattr", "getaddrinfo",
     "getnameinfo", "gethostbyname", "getpeername", "getsockname", "sendto", "recvfrom",
     "vfork", "iopl", "setmntent", "sched_setaffinity", "pthread_setaffinity_np", "sched_getcpu", "fdopendir",
-    "shmctl", "setpriority", "utimes" };
+    "shmctl", "setpriority", "utimes", "system" };
 static atomic_ulong refused_mask;
 static atomic_ulong refused_calls[R_COUNT];
 static void note_once(unsigned id, const char *what, const char *detail) {
@@ -317,6 +317,20 @@ int nvg_optional_shmdt(const void *addr) { (void)addr; return refuse(R_SHMDT, 38
 int nvg_optional_shmctl(int id, int cmd, void *buf) { (void)id; (void)cmd; (void)buf; return refuse(R_SHMCTL, 38); }
 /* libnvoptix: thread priority and file times of its cache; neither is offered to the guest. */
 int nvg_optional_setpriority(int which, unsigned who, int prio) { (void)which; (void)who; (void)prio; return refuse(R_SETPRIORITY, 38); }
+/* NVRTC (libnvrtc.so.12, the CUDA toolkit's run-time compiler). system(): no shell is offered to the guest; with a
+ * null command it answers "no command processor" (0), as C allows. perror and ctime are the host's with the guest's
+ * errno and a thread's own buffer. */
+char *nvg_strerror(int);
+int nvg_optional_system(const char *cmd) { if (!cmd) return 0; return refuse(R_SYSTEM, 38); }
+void nvg_optional_perror(const char *s) {
+    const int e = *nvg_errno_location();
+    if (s && *s) fprintf(stderr, "%s: %s\n", s, nvg_strerror(e)); else fprintf(stderr, "%s\n", nvg_strerror(e));
+}
+char *nvg_optional_ctime(const int64_t *t) {
+    static _Thread_local char buf[32];
+    if (!t) return NULL;
+    time_t v = (time_t)*t; return ctime_r(&v, buf);
+}
 int nvg_optional_utimes(const char *path, const void *times) { (void)path; (void)times; return refuse(R_UTIMES, 38); }
 int nvg_optional_sigaction(int sig, const void *act, void *old) { (void)act; (void)old; char d[16]; snprintf(d, sizeof d, "sig=%d", sig);
     note_once(R_SIGACTION, "REFUSED", d); return fail(38); }
