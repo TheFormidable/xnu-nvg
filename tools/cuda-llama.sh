@@ -49,17 +49,17 @@ s=s.replace(a,'''    if (CMAKE_CUDA_COMPILER_ID STREQUAL "Clang")  # xnu-nvg: cl
 open(p,'w').write(s)
 PY
   sdk=$(xcrun --sdk macosx --show-sdk-path)
-  cuflags="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -isysroot $sdk -nostdinc++ -isystem $S/nvg-compat -isystem $sdk/usr/include/c++/v1"
+  cuflags="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -isysroot $sdk -nostdinc++ -isystem $S/nvg-compat -isystem $LLVM/lib/clang/19/include/cuda_wrappers -isystem $sdk/usr/include/c++/v1"
   "$CM" -S "$L" -B "$W/llama-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
     -DCMAKE_CUDA_COMPILER="$LLVM/bin/clang++" -DCUDAToolkit_ROOT="$S" -DCMAKE_CUDA_FLAGS="$cuflags" -DCMAKE_CUDA_ARCHITECTURES=90 \
-    -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DCMAKE_BUILD_RPATH="$X/build"
+    -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared -DCMAKE_SHARED_LIBRARY_SONAME_CUDA_FLAG=-Wl,-install_name,@rpath/ -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-no_fixup_chains -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DCMAKE_BUILD_RPATH="$X/build"
   "$CM" --build "$W/llama-build" --target llama-completion llama-bench -j "$(sysctl -n hw.ncpu)"
   ls -l "$W/llama-build/bin/llama-completion" && echo "CUDA_LLAMA BUILD PASS $W/llama-build/bin/llama-completion"
   ;;
 run)
   m=${2:?modelo .gguf}; p=${3:-Explain in two sentences what a GPU does.}; O=${NVG_LLAMA_OUT:-$W/run}; mkdir -p "$O"
   [ -x "$W/llama-build/bin/llama-completion" ] || { echo "falta compilar: tools/cuda-llama.sh build" >&2; exit 2; }
-  perl -e 'alarm shift; exec @ARGV' 900 "$W/llama-build/bin/llama-completion" -m "$m" -ngl 99 -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p "$p" > "$O/stdout.txt" 2> "$O/stderr.txt" < /dev/null; rc=$?
+  perl -e 'alarm shift; exec @ARGV' 900 "$W/llama-build/bin/llama-completion" -m "$m" -ngl "${NVG_LLAMA_NGL:-99}" -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p "$p" > "$O/stdout.txt" 2> "$O/stderr.txt" < /dev/null && rc=0 || rc=$?
   grep -E "offloaded [0-9]+/[0-9]+ layers|CUDA0|ggml_cuda_init|eval time|load time|total time|error|failed" "$O/stderr.txt" | cut -c1-220 | tail -30
   echo "--- texto generado"; tail -c 1200 "$O/stdout.txt"; echo
   off=$(grep -Eo "offloaded [0-9]+/[0-9]+ layers" "$O/stderr.txt" | tail -1); tps=$(grep -E "^llama_perf.* eval time" "$O/stderr.txt" | grep -v prompt | grep -Eo "[0-9.]+ tokens per second" | tail -1)
