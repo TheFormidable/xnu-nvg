@@ -3,6 +3,8 @@
 #include "device_shim.h"
 #include <optix_device.h>
 struct Params { unsigned long long out; unsigned w, h; OptixTraversableHandle gas; };
+/* OptiX wants its launch parameters in constant memory (__constant__ with the CUDA toolkit). clang has no spelling
+ * for that on a C++ object, so gen_optix_ptx.sh moves this one symbol from .global to .const in the PTX text. */
 extern "C" { Params params; }
 extern "C" void __raygen__rg() {
   const uint3 idx = optixGetLaunchIndex();
