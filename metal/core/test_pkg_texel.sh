@@ -23,8 +23,10 @@ export LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0
 if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; then
     VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT \
         "$out" > "$out.log" 2>&1 || { cat "$out.log"; echo "test_texel FAIL"; exit 1; }
-    # VUID-VkWriteDescriptorSet-dstSet-04611 is ignored: validation layers 1.3.275 misread the lists of VkMutableDescriptorTypeCreateInfoEXT
-    # (a trivial layout of one sampler and one mutable binding, written as listed, gets it too)
+    # VUID-VkWriteDescriptorSet-dstSet-04611 is ignored: the validation layer (1.3.275 up to 1.4.321 at least) looks up
+    # pMutableDescriptorTypeLists by binding NUMBER (DescriptorSetLayoutDef::IsTypeMutable(type, dstBinding)) where the
+    # spec indexes them like pBindings; binding 480 (NVG_BIND_STORAGE_FIRST) lies past the 289 lists -> "no Mutable Type
+    # list". Later layers map the number to its index first (GetIndexFromBinding). Our lists are right.
     if grep "Validation Error\|SYNC-HAZARD" "$out.log" | grep -qv "04611"; then
         cat "$out.log"; echo "test_texel FAIL: validation errors"; exit 1
     fi

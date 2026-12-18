@@ -18,6 +18,9 @@
 #include <stdio.h>
 #include "../../native/nvg_note.h"   /* SPILLED reaches the unified log too */
 #include "nvg_facade_flush.h"
+#include "nvg_live.h"
+#include <unistd.h>
+#define NVG_TEX_ASYNC_MAX (16ull << 20)   /* M28: larger uploads go in the pipelined path (waits) */
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -64,6 +67,10 @@ static void td_destroy(struct nvg_device *d, void *p)
     if (td->cq) nvg_cq_destroy(td->cq);
     if (td->pcq) nvg_cq_destroy(td->pcq);
     if (td->stage) nvg_buffer_destroy(d, td->stage);   /* released after this, with the other deferred releases */
+    for (unsigned k = 0; k < 4; k++) {   /* M28: the slots' last copies first, then the slots */
+        if (td->aring_cb[k]) { nvg_cb_wait_completed(td->aring_cb[k]); nvg_cb_release(td->aring_cb[k]); }
+        if (td->aring[k]) nvg_buffer_destroy(d, td->aring[k]);
+    }
     pthread_mutex_destroy(&td->mu);
     pthread_mutex_destroy(&td->xmu);
     pthread_mutex_destroy(&td->pmu);
@@ -1353,6 +1360,49 @@ static int cpu_access_f(struct nvg_device *d, struct nvg_texture *t, const struc
             else memcpy(app + y * bpr, base + y * p->row_pitch, row);
         }
         return 0;
+    }
+    /* M28 (AUDITORIA-REFERENCIA; the reference's nvmtl_tex_upload.h): a replaceRegion outside WindowServer does not wait
+     * for its copy. The app's bytes go to one of four staging slots (each one buffer, one resource id, reused: the queue's
+     * hazards order its copies) and the copy is committed on the texture queue before returning, so every command buffer
+     * committed after it, and every later getBytes (same queue), runs behind it. A slot is written again only after the
+     * copy that read it completed (waited here then, as the pipelined path waits for its halves). Off with
+     * /Users/Shared/xnu-nvg/live/NVG_TEX_UPLOAD_ASYNC=0 (nvg_live.h), and for WindowServer, as the reference. */
+    if (upload && s[2] >= 1 && row * rows <= NVG_TEX_ASYNC_MAX / s[2]) {
+        static struct nvg_live async_live;
+        static int ws = -1;
+#ifdef __APPLE__
+        if (ws < 0) ws = !strcmp(getprogname(), "WindowServer");
+#else
+        if (ws < 0) ws = getenv("NVG_TEX_UPLOAD_SYNC") != NULL;   /* host tests of the waiting path */
+#endif
+        struct tdev *ta = nvg_tex_dev(d);
+        if (!ws && ta && !nvg_live_off(&async_live, "NVG_TEX_UPLOAD_ASYNC")) {
+            const uint64_t total = row * rows * s[2];
+            pthread_mutex_lock(&ta->xmu);
+            const uint32_t k = ta->aring_next++ & 3u;
+            int r = 0;
+            if (ta->aring_cb[k]) { r = copy_finish(ta->aring_cb[k], why, n); ta->aring_cb[k] = NULL; r = 0; }   /* its error was the earlier upload's */
+            if (!ta->aring[k] || ta->aring[k]->length < total) {
+                uint64_t want = 1u << 16;
+                while (want < total) want <<= 1;
+                if (ta->aring[k]) nvg_buffer_destroy(d, ta->aring[k]);
+                ta->aring[k] = NULL;
+                if (nvg_buffer_create_staging(d, want, &ta->aring[k])) ta->aring[k] = NULL;
+            }
+            if (ta->aring[k]) {
+                uint8_t *sp = ta->aring[k]->contents;
+                if (bpr == row && (s[2] == 1 || bpi == row * rows)) memcpy(sp, app, total);
+                else
+                    for (uint32_t z = 0; z < s[2]; z++)
+                        for (uint64_t y = 0; y < rows; y++) memcpy(sp + (z * rows + y) * row, app + z * bpi + y * bpr, row);
+                r = copy_submit(d, t, mip, slice, o, s, 1, ta->aring[k], 0, row, row * rows, &ta->aring_cb[k], why, n);
+                if (!r) ta->async_uploads++;
+                pthread_mutex_unlock(&ta->xmu);
+                return r;
+            }
+            pthread_mutex_unlock(&ta->xmu);
+            /* no memory for the slot: the shared staging buffer, waiting, as before */
+        }
     }
     /* through the package's staging buffer (one resource id, so the queue's hazards order the copies that reuse it) */
     if (upload) {

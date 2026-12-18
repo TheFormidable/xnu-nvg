@@ -58,6 +58,10 @@ struct tdev {
     struct samp *samplers;
     struct linal *lin; size_t nlin, caplin;
     pthread_mutex_t xmu;              /* CPU copies through the GPU (replace / read of optimal textures) */
+    uint64_t async_uploads;           /* M28: replaceRegion copies committed without waiting */
+    struct nvg_buffer *aring[4];      /* M28: staging slots of those copies (one resource id each, reused) */
+    struct nvg_cb *aring_cb[4];       /* the copy still reading each slot (NULL: free) */
+    uint32_t aring_next;
     struct nvg_cq *cq;
     struct nvg_cq *pcq;               /* the pager's copies (pmu) */
     struct nvg_buffer *stage;         /* their staging buffer (Shared), grown by powers of two */
