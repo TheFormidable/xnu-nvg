@@ -764,7 +764,7 @@ static uint64_t nvg_pcie_rate(uint64_t rid)
 {
     return nvg_device_working_set(_core);
 }
-- (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_buffer_stats(_core).bytes; }
+- (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_device_allocated(_core); }   /* every resource, not buffers alone */
 /* SEL-003: SPI that frameworks (Apple's GL, MPS, Core ML) read for sizing: the card's SMs as the driver reports them
  * (VK_NV_shader_sm_builtins; 0 when it does not), and the device-local heap that Private resources live in */
 - (unsigned int)gpuCoreCount { return nvg_device_caps(_core)->sm_count; }

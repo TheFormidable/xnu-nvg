@@ -1157,6 +1157,17 @@ int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uin
     if (map) *map = base ? base + al->offset : NULL;
     return 0;
 }
+/* MTLDevice.currentAllocatedSize: the bytes of every resource this device holds (buffers, textures, heaps), as the
+ * allocator counts them. Engines that stream textures compare it with recommendedMaxWorkingSetSize: with buffers alone
+ * (what it was) No Man's Sky never saw itself near the limit and filled the card while loading (final21: 7089 MiB in
+ * 30337 allocations against a 5657 MiB budget, 277 refusals, the world never loaded). */
+uint64_t nvg_device_allocated(struct nvg_device *d)
+{
+    pthread_mutex_lock(&d->mu);
+    const struct nvg_alloc_stats s = nvg_alloc_stats(d->alloc);
+    pthread_mutex_unlock(&d->mu);
+    return s.used_bytes;
+}
 void nvg_dev_mem_note(struct nvg_device *d, char *buf, size_t n)
 {
     pthread_mutex_lock(&d->mu);
