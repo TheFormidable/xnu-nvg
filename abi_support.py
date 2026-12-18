@@ -212,6 +212,7 @@ OPTIONAL_WRAPPED={
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_attr_setschedpolicy pthread_attr_setinheritsched pthread_attr_setschedparam'.split()},
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'iscntrl ispunct'.split()},
     **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'system perror ctime'.split()},
+    ('libpthread.so.0',BASE,'system'):'nvg_optional_system',   # old libpthread exported the cancellation-point wrappers too
     # libcudart (CUDA runtime, id 43)
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_rwlock_timedrdlock pthread_rwlock_timedwrlock'.split()},
     # libnvoptix (OptiX, id 42): cache-file calls, calendar and thread priority
