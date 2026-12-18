@@ -43,7 +43,8 @@ struct nvg_ngx_answers {
     struct nvg_ngx_mode sr[6], rr[6];             /* by NVSDK_NGX_PerfQuality_Value */
     uint8_t sr_available, rr_available;
     int jitter_sign;                              /* nvg_ngx_conventions */
-    uint8_t conventions_validated;
+    uint8_t conventions_validated;                /* SR/DLAA: H1 (jitter sign) and H2 (IsHDR) measured on the card */
+    uint8_t mask_validated, rr_validated;         /* H3 (reactive mask -> BiasCurrentColorMask), H4 (RR, hardware depth) */
 };
 /* 0, or -1 when NGX has not started. */
 int nvg_ngx_caps(struct nvg_ngx *n, uint32_t out_w, uint32_t out_h, struct nvg_ngx_answers *a);

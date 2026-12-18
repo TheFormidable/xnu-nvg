@@ -121,7 +121,14 @@ static void test_scaler_plan(void)
 static void test_rr_plan(void)
 {
     struct nvg_mfx_ngx_caps c = fixture();
-    c.conventions_validated = 1;
+    c.conventions_validated = 1; c.rr_validated = 1;
+    struct nvg_mfx_scaler_desc m = scaler(960, 540);
+    CHECK(nvg_mfx_plan_scaler(&m, &c).check.verdict == NVG_OK, "SR on with H1/H2 measured");
+    m.reactive_mask_enabled = 1; m.reactive_fmt = 10;
+    CHECK(nvg_mfx_plan_scaler(&m, &c).check.verdict == NVG_PENDING, "reactive mask pending until H3 is measured");
+    c.mask_validated = 1;
+    CHECK(nvg_mfx_plan_scaler(&m, &c).check.verdict == NVG_OK, "reactive mask once H3 is measured");
+    c.mask_validated = 0;
     struct nvg_mfx_scaler_desc d = scaler(960, 540);
     d.denoised = 1;
     CHECK(nvg_mfx_plan_scaler(&d, &c).check.verdict == NVG_INVALID, "RR without guide buffers");
@@ -129,6 +136,9 @@ static void test_rr_plan(void)
     struct nvg_mfx_dlss_plan p = nvg_mfx_plan_scaler(&d, &c);
     CHECK(p.check.verdict == NVG_OK && p.feature == NVG_MFX_NGX_RR && p.roughness_mode == NVG_NGX_ROUGHNESS_UNPACKED &&
           p.depth_type == NVG_NGX_DEPTH_HW && p.denoise_mode == NVG_NGX_DENOISE_DL_UNIFIED, "RR plan");
+    c.rr_validated = 0;
+    CHECK(nvg_mfx_plan_scaler(&d, &c).check.verdict == NVG_PENDING, "RR pending until H4 is measured");
+    c.rr_validated = 1;
     d.transparency_overlay_enabled = 1;
     CHECK(nvg_mfx_plan_scaler(&d, &c).check.verdict == NVG_PENDING, "transparency overlay pending");
     d.transparency_overlay_enabled = 0; d.denoise_strength_mask_enabled = 1;
@@ -221,6 +231,8 @@ static void test_fi(void)
     CHECK(p.check.verdict == NVG_PENDING && p.width == 1920 && p.internal_w == 960 && p.backbuffer_vk_format == 44 &&
           p.multi_frame_count == 1 && !p.color_hdr, "FG plan (BGRA8 -> VK_FORMAT_B8G8R8A8_UNORM 44), 2x only");
     c.conventions_validated = 1;
+    CHECK(nvg_mfx_plan_fi(&d, &c).check.verdict == NVG_PENDING, "FG stays off with SR's conventions alone");
+    c.fg_validated = 1;   /* the mapping itself, as a test only: the stack never sets it */
     p = nvg_mfx_plan_fi(&d, &c);
     CHECK(p.check.verdict == NVG_OK, "validated FG plan");
     struct nvg_mfx_fi_frame f;
