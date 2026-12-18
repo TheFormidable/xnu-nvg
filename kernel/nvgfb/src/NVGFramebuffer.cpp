@@ -1302,6 +1302,28 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     SnapOnExit snap_ = { this };
     const bool wasLit = fLit;
     const bool hadAperture = fAperture != nullptr;
+    /* A flip still on its way (WindowServer presents at the display's rate) completes BEFORE the mode changes, as in
+     * nvidia-drm, where a modeset commit first waits for the previous commit's flip_done. Done here while the vblank
+     * callback is still registered: a FLIP_OCCURRED that arrives before the first vblank poll after its commit is only
+     * a hint (nvgfb_flip_event) and the next vblank completes it (nvgfb_flip_vblank). The gate is held, so WindowServer
+     * cannot queue another flip meanwhile; the KAPI callbacks run outside it and are taken here as gFlipDone and gPoll
+     * would. K1 reinicio8 (18-dic): the former wait ran after vblankUnregister, saw only events, never a vblank, and
+     * every Hz change was refused with "flip pending at light". Up to ~500 ms (30 vblanks at 60 Hz). */
+    if (fOpened && nvgfb_flip_pending(fD)) {
+        SInt64 seen = OSAddAtomic64(0, &fVblCount);
+        int t = 0;
+        for (; nvgfb_flip_pending(fD) && t < 250 && !fStopping; t++) {
+            IOSleep(2);
+            for (SInt32 n = OSAddAtomic(0, &fFlipEvents); n > 0; n--) {
+                OSDecrementAtomic(&fFlipEvents);
+                nvgfb_flip_event(fD, fVblStampNs);
+            }
+            const SInt64 v = OSAddAtomic64(0, &fVblCount);
+            if (v != seen) { seen = v; nvgfb_flip_vblank(fD, fVblStampNs); }
+        }
+        FBLOG("light: waited %d ms for the pending flip (%s)", t * 2, nvgfb_flip_pending(fD) ? "still pending" : "done");
+        publishFlipStats();
+    }
     setProperty("NVGFBScanoutReady", kOSBooleanFalse);
     vblankUnregister();
     fLit = false;
@@ -1311,17 +1333,6 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     if (realloc) releaseAperture();
     const bool quieted = !wasLit && console_quiet_first(this);
     enum nvgfb_status s = nvgfb_light(fD, di, mi);
-    /* a flip still on its way (WindowServer presents at the display's rate): let it latch, ~50 ms at most, rather than
-     * refuse the mode (K1 14-dic: a 60 Hz change answered "flip pending at light" and the old mode stayed). The flip
-     * events reach fFlipEvents outside the gate; they are taken here as gFlipDone would. */
-    for (int t = 0; s == NVGFB_ERR_FLIP_BUSY && t < 25 && !fStopping; t++) {
-        IOSleep(2);
-        for (SInt32 n = OSAddAtomic(0, &fFlipEvents); n > 0; n--) {
-            OSDecrementAtomic(&fFlipEvents);
-            if (fOpened) nvgfb_flip_event(fD, fVblStampNs);
-        }
-        s = nvgfb_light(fD, di, mi);
-    }
     if (s != NVGFB_OK) {
         if (quieted) console_quiet_undo(this);
         FBLOG("light dpy %u mode %u: %s at %s", di, mi, nvgfb_status_name(s), fD->last_step);
