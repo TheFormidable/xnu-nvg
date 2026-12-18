@@ -3,6 +3,7 @@
 #include "nvg_egl.h"
 #include <stdio.h>
 #include <string.h>
+#include <pthread.h>
 
 static int fails;
 #define CHECK(c, m) do { if (!(c)) { printf("FAIL %s\n", m); fails++; } } while (0)
@@ -22,6 +23,8 @@ static void *f_gpa(const char *n) {
     if (!strcmp(n, "eglBindAPI")) return (void *)f_bind;
     return NULL;
 }
+static EGLenum g_other_api;
+static void *other_thread(void *a) { (void)a; g_other_api = gx->getCurrentApi(); return NULL; }
 static EGLBoolean fake_main(uint32_t v, const nvg_egl_api_exports *x, nvg_egl_vendor *vendor, nvg_egl_api_imports *imp) {
     if (v >> 16 != want >> 16 || (v & 0xffff) < (want & 0xffff) || !x || !vendor || !imp) return 0;
     gx = x; gv = vendor;
@@ -40,6 +43,11 @@ int main(void) {
     CHECK(gx->getCurrentApi() == 0x30A0, "EGL starts with OpenGL ES bound");
     CHECK(nvg_egl_bind_api(e, 0x30A2) && gx->getCurrentApi() == 0x30A2, "bind OpenGL");
     CHECK(!nvg_egl_bind_api(e, 0x30A1), "OpenVG not supported by the vendor");
+    {   /* the bound API is per thread: another thread starts with OpenGL ES again (why NVGGL binds on each thread) */
+        pthread_t t; void *api = NULL;
+        CHECK(!pthread_create(&t, NULL, other_thread, NULL) && !pthread_join(t, &api) && g_other_api == 0x30A0 &&
+              gx->getCurrentApi() == 0x30A2, "bound API per thread");
+    }
     void *dpy = (void *)0x10, *ctx = (void *)0x20, *surf = (void *)0x30;
     CHECK(gx->getVendorFromDisplay(dpy) == gv && !gx->getVendorFromDisplay(NULL), "vendor from display");
     CHECK(gx->getVendorFromDevice(dpy) == gv && gx->setVendorForDevice(dpy, gv), "vendor from device");
