@@ -52,12 +52,19 @@ static void rm_free(const struct nvg_nvml_host *h, int fd, uint32_t root, uint32
 }
 
 /* One card: every step on its own control file and client. */
-static int read_card(const struct nvg_nvml_host *h, const struct nvg_rm_card *card, struct nvg_nvml_device_facts *f) {
+struct memory_now { uint64_t total, free_bytes; int status; };
+#define FB_TOTAL_RAM_SIZE 8u   /* NV2080_CTRL_FB_INFO_INDEX_TOTAL_RAM_SIZE, KB */
+#define FB_HEAP_FREE 0x16u     /* NV2080_CTRL_FB_INFO_INDEX_HEAP_FREE, KB */
+struct build_version { char driver[256], version[256], branch[256], title[256]; uint32_t changelist, official; };
+_Static_assert(sizeof(struct build_version) == 1032, "NV0000_CTRL_SYSTEM_GET_BUILD_VERSION_V2_PARAMS");
+struct bus_pci_info { uint32_t device_id, subsystem_id, revision_id, ext_device_id; };
+/* f: the card's facts (nvmlInit). mem: only its memory now (nvmlDeviceGetMemoryInfo); then f is scratch. */
+static int read_card(const struct nvg_nvml_host *h, const struct nvg_rm_card *card, struct nvg_nvml_device_facts *f, struct memory_now *mem) {
     memset(f, 0, sizeof *f);
     f->size = sizeof *f; f->gpu_id = card->gpu_id;
     f->pci_vendor = card->pci.vendor_id; f->pci_device = card->pci.device_id; f->pci_domain = card->pci.domain;
     f->pci_bus = card->pci.bus; f->pci_slot = card->pci.slot; f->pci_function = card->pci.function;
-    f->arch_status = f->uuid_status = NVG_NVML_ERROR_UNKNOWN;
+    f->arch_status = f->uuid_status = f->name_status = f->pci_status = f->compute_status = f->driver_status = NVG_NVML_ERROR_UNKNOWN;
     int ret = NVG_NVML_ERROR_UNKNOWN, dev = -1, r; unsigned st = 0;
     uint32_t client = 0; int have_device = 0, have_subdevice = 0;
     int ctl = h->open("/dev/nvidiactl", LINUX_O_RDWR | LINUX_O_CLOEXEC, 0);
@@ -90,6 +97,29 @@ static int read_card(const struct nvg_nvml_host *h, const struct nvg_rm_card *ca
     struct nvg_subdevice_params sp = { .subdevice = info.subdevice };
     if ((r = alloc64(h, ctl, client, H_DEVICE, H_SUBDEVICE, NVG_RM_SUBDEVICE, &sp, &a))) { ret = fail("subdevice", r, a.status, *h->errno_location()); goto out; }
     have_subdevice = 1;
+    if (mem) {
+        struct nvg_fb_info fb; memset(&fb, 0, sizeof fb); fb.count = 2; fb.entries[0].index = FB_TOTAL_RAM_SIZE; fb.entries[1].index = FB_HEAP_FREE;
+        r = control(h, ctl, client, H_SUBDEVICE, NVG_FB_INFO_V2, &fb, sizeof fb, &st);
+        if (!r) { mem->total = (uint64_t)fb.entries[0].data << 10; mem->free_bytes = (uint64_t)fb.entries[1].data << 10; mem->status = NVG_NVML_SUCCESS; }
+        else fail("fb_info", r, st, *h->errno_location());
+        ret = NVG_NVML_SUCCESS; goto out;
+    }
+    struct nvg_gpu_name gn; memset(&gn, 0, sizeof gn);
+    r = control(h, ctl, client, H_SUBDEVICE, NVG_GPU_NAME, &gn, sizeof gn, &st);
+    if (!r && memchr(gn.name, 0, sizeof gn.name)) { f->name_status = NVG_NVML_SUCCESS; memcpy(f->name, gn.name, sizeof f->name); }
+    else fail("gpu_name", r, st, *h->errno_location());
+    struct bus_pci_info bp; memset(&bp, 0, sizeof bp);
+    r = control(h, ctl, client, H_SUBDEVICE, 0x20801801u, &bp, sizeof bp, &st);
+    if (!r) { f->pci_status = NVG_NVML_SUCCESS; f->pci_device_id = bp.device_id; f->pci_subsystem_id = bp.subsystem_id; }
+    else fail("bus_pci_info", r, st, *h->errno_location());
+    uint32_t rules = 0;
+    r = control(h, ctl, client, H_SUBDEVICE, 0x20800131u, &rules, sizeof rules, &st);
+    if (!r && rules <= 3) { f->compute_status = NVG_NVML_SUCCESS; f->compute_mode = rules; }
+    else fail("compute_mode_rules", r, st, *h->errno_location());
+    static struct build_version bv; memset(&bv, 0, sizeof bv);
+    r = control(h, ctl, client, client, 0x13eu, &bv, sizeof bv, &st);
+    if (!r && memchr(bv.driver, 0, sizeof f->driver) && bv.driver[0]) { f->driver_status = NVG_NVML_SUCCESS; memcpy(f->driver, bv.driver, strlen(bv.driver) + 1); }
+    else fail("build_version", r, st, *h->errno_location());
     struct nvg_arch_info arch; memset(&arch, 0, sizeof arch);
     r = control(h, ctl, client, H_SUBDEVICE, NVG_ARCH_INFO, &arch, sizeof arch, &st);
     if (!r) { f->arch_status = NVG_NVML_SUCCESS; f->rm_arch = arch.architecture; f->rm_impl = arch.implementation; f->rm_revision = arch.revision; }
@@ -123,7 +153,7 @@ static int enumerate(void *ctx, struct nvg_nvml_device_facts *out, unsigned cap,
     for (unsigned k = 0; k < CARDS; k++) {
         if (cards[k].valid != 1) continue;
         if (n == cap) return NVG_NVML_ERROR_INSUFFICIENT_SIZE;
-        int r = read_card(h, &cards[k], &out[n]);
+        int r = read_card(h, &cards[k], &out[n], NULL);
         if (r) return r;
         n++;
     }
@@ -131,9 +161,30 @@ static int enumerate(void *ctx, struct nvg_nvml_device_facts *out, unsigned cap,
     return NVG_NVML_SUCCESS;
 }
 
+static int memory(void *ctx, uint32_t gpu_id, uint64_t *total, uint64_t *free_bytes) {
+    const struct nvg_nvml_host *h = &((struct rm *)ctx)->h;
+    int ctl = h->open("/dev/nvidiactl", LINUX_O_RDWR | LINUX_O_CLOEXEC, 0);
+    if (ctl < 0) return NVG_NVML_ERROR_DRIVER_NOT_LOADED;
+    struct nvg_rm_card cards[CARDS];
+    memset(cards, 0, sizeof cards);
+    int rc = h->ioctl(ctl, (unsigned long)NVG_CARD_REQUEST(CARDS), cards), e = *h->errno_location();
+    h->close(ctl);
+    if (rc) return fail("card_info", -1, 0, e);
+    for (unsigned k = 0; k < CARDS; k++) {
+        if (cards[k].valid != 1 || cards[k].gpu_id != gpu_id) continue;
+        struct nvg_nvml_device_facts scratch; struct memory_now m = { 0, 0, NVG_NVML_ERROR_UNKNOWN };
+        int r = read_card(h, &cards[k], &scratch, &m);
+        if (r) return r;
+        if (m.status) return m.status;
+        *total = m.total; *free_bytes = m.free_bytes;
+        return NVG_NVML_SUCCESS;
+    }
+    return NVG_NVML_ERROR_GPU_IS_LOST;
+}
+
 int nvg_nvml_rm_backend(const struct nvg_nvml_host *host, struct nvg_nvml_backend *out) {
     if (!host || !out || host->abi != NVG_NVML_HOST_ABI || !host->open || !host->ioctl || !host->close || !host->errno_location) return 22;
     the_rm.h = *host;
-    *out = (struct nvg_nvml_backend){ .abi = NVG_NVML_BACKEND_ABI, .name = "rm-guest-abi", .ctx = &the_rm, .enumerate = enumerate };
+    *out = (struct nvg_nvml_backend){ .abi = NVG_NVML_BACKEND_ABI, .name = "rm-guest-abi", .ctx = &the_rm, .enumerate = enumerate, .memory = memory };
     return 0;
 }
