@@ -1,0 +1,10 @@
+ox22 (ff5fbf1e + arreglos de flags en tools/cuda-llama.sh y native/cuda/build_cuda_dylib.sh): build_inproc rc=0 (libnvfatbin y libnvJitLink PASS)
+tools/cuda-llama.sh build rc=2 (con el cerrojo GPU; xnvg-xid 0 -> 0): CUDA_SDK BUILD PASS (sdk_axpy_gpu), CUDA_DYLIB BUILD PASS; llama.cpp configura y falla al compilar ggml-cuda:
+[  8%] Building CUDA object ggml/src/ggml-cuda/CMakeFiles/ggml-cuda.dir/acc.cu.o
+[  9%] Building CXX object ggml/src/CMakeFiles/ggml-cpu.dir/ggml-cpu/tiled/tiled-kernel.cpp.o
+In file included from <built-in>:1:
+/Users/ike/xnu-nvg/vendor-local/cuda-build/LLVM-19.1.7-macOS-X64/lib/clang/19/include/__clang_cuda_runtime_wrapper.h:144:24: error: functions that differ only in their return type cannot be overloaded
+  144 | inline __host__ double __signbitd(double x) {
+      |                 ~~~~~~ ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/math.h:321:12: note: previous declaration is here
+No se lanzó ninguna prueba en GPU (ni tanda ni llama run).
