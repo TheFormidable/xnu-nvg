@@ -196,6 +196,13 @@ static int cuda_api_phase(void)
         if (!err) VERDICT("async", g == N, "stream-ordered allocation: words %d/%d", g, N);
         REPORT("async");
         if (st) (void)cuStreamDestroy_v2(st);
+        /* cuMemAllocAsync takes its memory from the device's default pool, which is the device's and not the
+         * context's: what it keeps after the free is the library's own. Trimmed to nothing here so the resource
+         * count shows whether anything else stays (RES after_api_async_trim). */
+        { void *pool = NULL; int (*getpool)(void **, int) = (int (*)(void **, int))g_dlsym(h, "cuDeviceGetDefaultMemPool");
+          int (*trim)(void *, size_t) = (int (*)(void *, size_t))g_dlsym(h, "cuMemPoolTrimTo");
+          const int e1 = getpool ? getpool(&pool, dev) : -1, e2 = !e1 && trim ? trim(pool, 0) : -1;
+          printf("cuda api: default pool trim: get %d trim %d\n", e1, e2); res_mark_fwd("after_api_async_trim"); }
     }
     STEP("graph");
     {

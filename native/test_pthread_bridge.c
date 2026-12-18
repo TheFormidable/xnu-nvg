@@ -4,12 +4,15 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 struct guarded { uint64_t before; unsigned char mutex[40]; uint64_t after; };
 static struct guarded g={0x12345678,{0},0xabcdef};
 static unsigned counter;
 static _Alignas(8) unsigned char rw[56];
 static void *try_worker(void *arg){
-    (void)arg;assert(nvg_pthread_rwlock_tryrdlock(rw)==16);assert(nvg_pthread_rwlock_trywrlock(rw)==16);return NULL;
+    (void)arg;assert(nvg_pthread_rwlock_tryrdlock(rw)==16);assert(nvg_pthread_rwlock_trywrlock(rw)==16);
+    {struct timespec n;clock_gettime(CLOCK_REALTIME,&n);int64_t d[2]={n.tv_sec,n.tv_nsec+2000000};if(d[1]>=1000000000){d[0]++;d[1]-=1000000000;}
+     assert(nvg_pthread_rwlock_timedrdlock(rw,d)==110);assert(nvg_pthread_rwlock_timedwrlock(rw,d)==110);d[1]=-1;assert(nvg_pthread_rwlock_timedwrlock(rw,d)==22);}return NULL;
 }
 static void *worker(void *p) {
     (void)p;

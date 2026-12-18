@@ -208,6 +208,8 @@ OPTIONAL_WRAPPED={
     ('libc.so.6','GLIBC_2.3.4','__xpg_strerror_r'):'nvg___xpg_strerror_r',
     ('libm.so.6',BASE,'fminf'):'nvg_fminf',
     ('libm.so.6',BASE,'roundf'):'nvg_roundf',
+    # libcudart (CUDA runtime, id 43)
+    **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_rwlock_timedrdlock pthread_rwlock_timedwrlock'.split()},
     # libnvoptix (OptiX, id 42): cache-file calls, calendar and thread priority
     ('libm.so.6',BASE,'fmaxf'):'nvg_fmaxf',
     ('libc.so.6',BASE,'mktime'):'nvg_mktime',

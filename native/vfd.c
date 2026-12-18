@@ -2771,6 +2771,34 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
         if(o->device)rc=25;
         else if(!va_dup||!root_discovery||!register_query)rc=95;
         else if(o->root_uncertain||(source&&source->root_uncertain))rc=16;
+        else if(!matches){
+            /* The source client is not one of this process: memory another process shared (libcuda's
+             * cuIpcOpenMemHandle: RM_DUP_OBJECT with the exporter's client and memory handles, into the importer's
+             * own client under its device). Only the destination is translated and checked; RM decides whether the
+             * source exists and its share policy allows this client (the exporter's NV_ESC_RM_SHARE), as on Linux.
+             * The duplicate is the importer's own object: tracked as a heap allocation and freed like one. */
+            unsigned k=0;
+            if(!dst||!root_access(dst)||!o->card_known||!dst->numa_known||!dst->device_native||arg->parent!=dst->device_guest||
+               arg->object==dst->handle||root_guest_used(dst,arg->object)||root_native_used(dst,arg->object))rc=22;
+            else if(!dst->heaps&&!(dst->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *dst->heaps)))rc=12;
+            else{
+                for(;k<dst->heaps_hw;k++)if(!dst->heaps[k].handle)break;
+                if(k>=DISCOVERY_HEAP_EXTRA_MAX)rc=28;
+                else{
+                    struct nvg_dup55 q={.client=dst->handle,.parent=dst->device_native,.object=arg->object,
+                        .source_client=arg->source_client,.source_object=arg->source_object,.status=UINT32_MAX};
+                    rc=va_dup(context,o->cookie,&q);
+                    if(!rc&&(q.client!=dst->handle||q.parent!=dst->device_native||q.object!=arg->object||
+                             q.source_client!=arg->source_client||q.source_object!=arg->source_object||q.flags||q.status==UINT32_MAX))rc=5;
+                    fprintf(stderr,"NVG_DUP_FOREIGN_NATIVE rc=%d status=0x%x object=0x%x source_client=0x%x source_object=0x%x\n",rc,q.status,arg->object,arg->source_client,arg->source_object);
+                    if(rc)NVG_UNCERTAIN(o);
+                    else{
+                        if(!q.status){dst->heaps[k]=(struct discovery_heap_extra){.handle=arg->object,.owner=dst->handle};if(k>=dst->heaps_hw)dst->heaps_hw=k+1;}
+                        arg->status=q.status;
+                    }
+                }
+            }
+        }
         else if(matches!=1||!src||!dst||!source->card_known||!o->card_known||
             source->gpu_id!=o->gpu_id||!root_access(src)||!root_access(dst)||
             !src->numa_known||!dst->numa_known||!src->device_native||!dst->device_native||
