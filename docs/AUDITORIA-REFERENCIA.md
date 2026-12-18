@@ -111,7 +111,7 @@ nv12 plano 1 (faltaba la sonda en `build/final`), rotación automática (la conf
 |---|---|---|---|---|---|---|
 | A1 | Page-off sin el cerrojo del acelerador (capturas de pantalla leídas por CPU: Firefox, OBS, Zoom) | 3.0.20 `nvPoCopyUnlocked` | Page-off bajo `fam_lock` | P1 | sí | parcial: 42ad68a2 quita la copia en el cierre; page-off sin cerrojo necesita cerrojo propio del CE |
 | A2 | WindowServer no sube superficies cuyas páginas son todas cero mientras se comparte pantalla | 3.0.1 | Sin código | P2 | nube | pendiente K1 (compartir pantalla) |
-| A3 | Marcar cada plano de superficie una vez por commit, no por textura/pasada (vídeo) | 2.9/3.0 | Sin medir | P2 | sí | pendiente: medir en K1 |
+| A3 | Marcar cada plano de superficie una vez por commit, no por textura/pasada (vídeo) | 2.9/3.0 | Hecho | P2 | sí | **Hecho** (revisado 18-dic): `collect()` de nvg_present.c junta los planos escritos de cada command buffer en `nvg_present_record` (máscara por superficie), así que cada plano recibe un HOLD y un SURF_DIRTY por commit, sea cual sea el número de texturas o pasadas |
 | A4 | Captura / screen sharing medida (ScreenCaptureKit, Meet, Discord) | 3.0 | Sin medir | P1 | sí | PARIDAD-PORCENTAJE · pendiente: medir en K1 |
 | A5 | Xid 69 de Control Center / SecurityAgent | — | Abierto, #217 sin validar | P1 | sí | PENDIENTES 0.5 · pendiente K1 (#217) |
 | A6 | Desalojo de residencia | `res2_evict` | Adaptador `NVG_PAGEABLE=1`, falta reserva de VA | P2 | sí | PARIDAD · pendiente K1 (reserva de VA) |
