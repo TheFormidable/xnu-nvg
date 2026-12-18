@@ -1,0 +1,21 @@
+2026-12-18 02:13:02.156 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Setting mode 0x1 with depth 0x0 on displayID: 0x1a4c3540 fbRegID: 0x1000003fe
+2026-12-18 02:13:02.156 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0-3669-30d5-23fd29020becbb0a
+2026-12-18 02:13:02.156 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Mode has dimensions 1920x1080
+2026-12-18 02:13:09.570 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Setting mode 0x1 with depth 0x0 on displayID: 0x1a4c3540 fbRegID: 0x1000003fe
+2026-12-18 02:13:09.570 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0-3669-30d5-23fd29020becbb0a
+2026-12-18 02:13:09.570 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Mode has dimensions 1920x1080
+2026-12-18 02:13:41.274 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Setting mode 0x1 with depth 0x0 on displayID: 0x1a4c3540 fbRegID: 0x1000003fe
+2026-12-18 02:13:41.274 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0-3669-30d5-23fd29020becbb0a
+2026-12-18 02:13:41.274 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Mode has dimensions 1920x1080
+2026-12-18 02:13:50.455 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Setting mode 0x3 with depth 0x0 on displayID: 0x1a4c3540 fbRegID: 0x1000003fe
+2026-12-18 02:13:50.455 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0-3669-30d5-23fd29020becbb0a
+2026-12-18 02:13:50.455 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Mode has dimensions 1920x1080
+2026-12-18 02:14:00.455 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Setting mode 0x3 with depth 0x0 on displayID: 0x1a4c3540 fbRegID: 0x1000003fe
+2026-12-18 02:14:00.455 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0-3669-30d5-23fd29020becbb0a
+2026-12-18 02:14:00.455 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Mode has dimensions 1920x1080
+2026-12-18 02:14:01.269 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Setting mode 0x1 with depth 0x0 on displayID: 0x1a4c3540 fbRegID: 0x1000003fe
+2026-12-18 02:14:01.269 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0-3669-30d5-23fd29020becbb0a
+2026-12-18 02:14:01.269 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Mode has dimensions 1920x1080
+2026-12-18 02:14:10.959 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Setting mode 0x1 with depth 0x0 on displayID: 0x1a4c3540 fbRegID: 0x1000003fe
+2026-12-18 02:14:10.959 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0-3669-30d5-23fd29020becbb0a
+2026-12-18 02:14:10.959 Df WindowServer[159:33d] [com.apple.CoreDisplay:default] [WARN] - IOFBSetDisplayModeAndDepth: Mode has dimensions 1920x1080
