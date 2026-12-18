@@ -1,0 +1,5 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-17 18:59:48.054 Df kernel[0:1e0] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied
+2026-12-17 18:59:48.073 Df kernel[0:1e0] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied
+2026-12-17 18:59:48.077 Df kernel[0:1e0] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied
+2026-12-17 19:01:01.909 Df kernel[0:24a5] map_with_linking_np: [1263(gamma_probe)]: region 0, not code signed
