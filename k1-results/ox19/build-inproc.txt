@@ -1,0 +1,61 @@
+Building ABI runtime: ../build/libnvg_abi.dylib
+Apple clang version 17.0.0 (clang-1700.6.4.2)
+Target: x86_64-apple-darwin24.6.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+ABI_RUNTIME_LOAD PASS: required native exports and guest profile
+ABI_RUNTIME_BUILD PASS: /Users/ike/xnu-nvg-work/cuda/build/libnvg_abi.dylib
+PASS test_vkredirect (0 fallos)
+/Users/ike/xnu-nvg-work/cuda/build/inproc-inventory/icd-report.json
+STATIC_ONLY: 2 libraries, 0 blockers, exports={'vk_icdGetInstanceProcAddr': True, 'vk_icdNegotiateLoaderICDInterfaceVersion': True}
+  INVENTORY_BLOCKERS none
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libEGL_nvidia.so.620.70.06 count=101 (name-only; not a binding verdict)
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-glsi.so.620.70.06 count=129 (name-only; not a binding verdict)
+/Users/ike/xnu-nvg-work/cuda/build/inproc-inventory/eglcore-report.json
+STATIC_ONLY: 3 libraries, 1 blockers, exports={'vk_icdGetInstanceProcAddr': False, 'vk_icdNegotiateLoaderICDInterfaceVersion': False}
+  INVENTORY_BLOCKER missing-icd-exports names=vk_icdGetInstanceProcAddr,vk_icdNegotiateLoaderICDInterfaceVersion
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-eglcore.so.620.70.06 count=226 (name-only; not a binding verdict)
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-glsi.so.620.70.06 count=129 (name-only; not a binding verdict)
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-gpucomp.so.620.70.06 count=282 (name-only; not a binding verdict)
+/Users/ike/xnu-nvg-work/cuda/build/inproc-inventory/glvkspirv-report.json
+STATIC_ONLY: 1 libraries, 1 blockers, exports={'vk_icdGetInstanceProcAddr': False, 'vk_icdNegotiateLoaderICDInterfaceVersion': False}
+  INVENTORY_BLOCKER missing-icd-exports names=vk_icdGetInstanceProcAddr,vk_icdNegotiateLoaderICDInterfaceVersion
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-glvkspirv.so.620.70.06 count=199 (name-only; not a binding verdict)
+INPROC_INVENTORY PASS /Users/ike/xnu-nvg-work/cuda/build/inproc-inventory
+INPROC_MANIFEST PASS modules=5 sha256=1a5796420fb231d5d9eb173c0d2a905e8a949f9e2cc3e6422a3cb7b0cc492206 totals={"D": 11, "H": 108, "I": 10, "N": 804, "S": 11, "T": 3, "Z": 20}
+NVML_TEST PASS
+INPROC_OPTIONAL_MANIFEST PASS module=libcuda.so.620.70.06 sha256=fd29415196b74837184478e3011076e6d15ae8fe8419da94ebfaa52e16984ceb base=1a5796420fb231d5 totals={"H": 28, "N": 217, "S": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-rtcore.so.620.70.06 sha256=c1acbc06ee2dd6b032f764ca8f4c348374a1c7204e44ed53b09aa55727240a0b base=1a5796420fb231d5 totals={"D": 3, "H": 24, "N": 208, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ptxjitcompiler.so.620.70.06 sha256=7615b44af4a2b419be9453bf57ab6a33b6fe3577bf4802a44634f01639dab91b base=1a5796420fb231d5 totals={"H": 19, "N": 97, "S": 3, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvoptix.so.620.70.06 sha256=29d2f8461586ec7dec33f1aaedbce7b7380191e275357a090478e4d2d768eb8d base=1a5796420fb231d5 totals={"D": 1, "H": 33, "N": 303, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvrtc.so.12 sha256=a14b936d32ad0757ba5acf9e457d342ea53bf104ea01670a1428fe4b0c8fca95 base=1a5796420fb231d5 totals={"D": 3, "H": 30, "N": 266, "S": 3, "T": 1, "Z": 5}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvrtc-builtins.so.12.9 sha256=d047c61250f01770ed01ce8462f545caf62ce05dd51861e49c60e1bc1096b0e8 base=1a5796420fb231d5 totals={"N": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcudart.so.12 sha256=eff83b5756c2de3272557aa40da6d4a06aa5217f634bdc61400b5076fdd61803 base=1a5796420fb231d5 totals={"D": 1, "H": 14, "N": 138, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcublasLt.so.12 sha256=1cd0cbd074dd21ab30080c0be381bc4a87f5112409833f1bd4a8ae0f447d306c base=1a5796420fb231d5 totals={"D": 23762, "H": 24, "N": 216, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcublas.so.12 sha256=c1ecad8c0829ac8320b6dbfd7e6abbffd4658cbbe0c06e2984888c6b2ed306c9 base=1a5796420fb231d5 totals={"D": 53, "H": 24, "I": 77, "N": 207, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ml.so.620.70.06 sha256=ede158b1a3a65af0a1a71623f7a71e8303ea30f2287e3d8d1d8d868ad5d4417d base=1a5796420fb231d5 totals={"H": 27, "I": 9, "N": 189, "S": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx.so.620.70.06 sha256=2a010376523d39f0aabbfd5cf9782fc87ba27992df718587fac83b270daafed8 base=1a5796420fb231d5 totals={"D": 1, "H": 32, "N": 174, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-dlss.so.310.9.16 sha256=17b9d66645449b0784345c1b4bdaf5a07235c470a5be20a2caf079709ccb6eda base=1a5796420fb231d5 totals={"D": 1, "H": 17, "N": 94, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvg_ngx_probe.so sha256=b6e3957fa17a5ddd9a8de6c2b23c4d04aba7d4e5e87f5af2945bb331577bcbe7 base=1a5796420fb231d5 totals={"D": 2, "H": 17, "N": 56, "S": 2, "T": 1, "Z": 14}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-dlssd.so.310.9.16 sha256=7c0e2b429b855fe89cd3ee6ed21a8548037d088a139cd8dd04bd4eba518042c6 base=1a5796420fb231d5 totals={"D": 1, "H": 17, "N": 92, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_SKIP libnvidia-ngx-dlssg.so.310.9.16: not present in /Users/ike/xnu-nvg/vendor-local/620.70.06
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-builtin-dlssd.so.310.9.0 sha256=35acec53207dfb1b0a1efd15cb8ef71fdf492607bcd81d5ef28bc06166a83fb7 base=1a5796420fb231d5 totals={"D": 1, "H": 17, "N": 92, "S": 3, "T": 1, "Z": 3}
+0000000000008370 T _nvg_backend_cpu_rebind_v1
+00000000000083d0 T _nvg_backend_cpu_unbind_v1
+00000000000086c0 T _nvg_backend_driver_dir_v1
+00000000000085c0 T _nvg_backend_errno_v1
+00000000000082a0 T _nvg_backend_error_v1
+0000000000008460 T _nvg_backend_fd_close_v1
+0000000000008420 T _nvg_backend_fd_dup_v1
+00000000000086e0 T _nvg_backend_guest_dlerror_v1
+0000000000008620 T _nvg_backend_guest_dlopen_v1
+0000000000008670 T _nvg_backend_guest_dlsym_v1
+0000000000008240 T _nvg_backend_identity_v1
+00000000000082b0 T _nvg_backend_independent_transport_v1
+00000000000085e0 T _nvg_backend_optional_v1
+0000000000008290 T _nvg_backend_owner_v1
+00000000000082d0 T _nvg_backend_rm_stats_v1
+00000000000082c0 T _nvg_backend_vendor_symbol_v1
+0000000000008210 T _vk_icdGetInstanceProcAddr
+00000000000081c0 T _vk_icdNegotiateLoaderICDInterfaceVersion
+INPROC_BUILD PASS /Users/ike/xnu-nvg-work/cuda/build/libnvg_vulkan.dylib
