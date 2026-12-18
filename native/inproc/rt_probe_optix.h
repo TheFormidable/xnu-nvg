@@ -26,7 +26,8 @@ static int optix_phase(void) {
     static char log[4096]; size_t ls;
 #define OX(call) do { ls = sizeof log; log[0] = 0; OptixResult r_ = (call); if (r_) { \
         printf("RT_PROBE OPTIX_REFUSED %s = %d (%s) log: %.600s\n", #call, (int)r_, t.optixGetErrorName ? t.optixGetErrorName(r_) : "?", log); \
-        fflush(stdout); return 4; } } while (0)
+        fflush(stdout); if (oc && !failing) { failing = 1; t.optixDeviceContextDestroy(oc); } return 4; } } while (0)
+    OptixFunctionTable t; memset(&t, 0, sizeof t); OptixDeviceContext oc = NULL; int failing = 0;   /* a refusal still destroys the context */
     double t0 = now_ms();
     CU(cuInit(0));
     int dev = -1; void *ctx = NULL; CU(cuDeviceGet(&dev, 0)); CU(cuDevicePrimaryCtxRetain(&ctx, dev)); CU(cuCtxSetCurrent(ctx));
@@ -36,12 +37,10 @@ static int optix_phase(void) {
     typedef OptixResult (*f_q)(int, unsigned, void *, const void **, void *, size_t);
     f_q query = (f_q)g_dlsym(ho, "optixQueryFunctionTable");
     if (!query) { printf("RT_PROBE OPTIX_FAIL missing optixQueryFunctionTable\n"); return 2; }
-    OptixFunctionTable t; memset(&t, 0, sizeof t);
     { OptixResult r = query(OPTIX_ABI_VERSION, 0, NULL, NULL, &t, sizeof t);
       if (r) { printf("RT_PROBE OPTIX_REFUSED optixQueryFunctionTable(abi %d) = %d\n", OPTIX_ABI_VERSION, (int)r); return 4; } }
     printf("optix function table abi %d in %.1f ms\n", OPTIX_ABI_VERSION, now_ms() - t0);
     OptixDeviceContextOptions dco; memset(&dco, 0, sizeof dco); dco.logCallbackFunction = optix_log; dco.logCallbackLevel = 3;
-    OptixDeviceContext oc = NULL;
     OX(t.optixDeviceContextCreate((CUcontext)ctx, &dco, &oc));
     OX(t.optixDeviceContextSetCacheEnabled(oc, 0));   /* no on-disk cache: nothing written outside the run */
     unsigned rtcore = 0; OX(t.optixDeviceContextGetProperty(oc, OPTIX_DEVICE_PROPERTY_RTCORE_VERSION, &rtcore, sizeof rtcore));
