@@ -42,9 +42,12 @@ nc=0; for f in ~/Library/Logs/DiagnosticReports/Chess-*.ips; do [ -f "$f" ] && [
   || check FAIL "Ajedrez sin caídas este arranque" "$nc informes Chess-*.ips desde el arranque (Isaac abre Ajedrez en k1_diario paso 5)"
 
 $L show --last boot --info --style compact --predicate 'subsystem == "com.theformidable.xnu-nvg.gl"' > "$O/nvggl-boot.log" 2>/dev/null
-nf=$(grep -c 'FAIL' "$O/nvggl-boot.log"); n5=$(grep -c 'error 0x506' "$O/nvggl-boot.log"); nt=$(grep -c 'NVIDIA took' "$O/nvggl-boot.log")
-[ "$nf" = 0 ] && [ "$n5" = 0 ] && check PASS "Toma y present sin errores este arranque" "$nt tomas" \
-  || check FAIL "Toma y present sin errores este arranque" "$nt tomas, $nf FAIL, $n5 presents 0x506: $(grep -E 'FAIL|0x506' "$O/nvggl-boot.log" | head -2 | cut -c1-160 | tr '\n' '|')"
+# only what the installed libnvggl_nv logged: an NVGGL installed without a reboot leaves the old one's lines in this boot
+since=$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "$G/libnvggl_nv.dylib" 2>/dev/null)
+awk -v s="$since" 'substr($0, 1, 19) >= s' "$O/nvggl-boot.log" > "$O/nvggl-since-install.log"
+nf=$(grep -c 'FAIL' "$O/nvggl-since-install.log"); n5=$(grep -c 'error 0x506' "$O/nvggl-since-install.log"); nt=$(grep -c 'NVIDIA took' "$O/nvggl-since-install.log")
+[ "$nf" = 0 ] && [ "$n5" = 0 ] && check PASS "Toma y present sin errores este arranque" "$nt tomas desde la instalación ($since)" \
+  || check FAIL "Toma y present sin errores este arranque" "$nt tomas, $nf FAIL, $n5 presents 0x506: $(grep -E 'FAIL|0x506' "$O/nvggl-since-install.log" | head -2 | cut -c1-160 | tr '\n' '|')"
 
 fp=$(pgrep -f 'Firefox GPU Helper' | head -1)
 if [ -n "$fp" ]; then
