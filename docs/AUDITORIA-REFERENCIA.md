@@ -60,7 +60,7 @@ Lo que falló (cada uno a su fila; al cerrarlo, marcar la fila con el commit):
 | mesh-object | ~~command buffer en estado 5 (error)~~ PASS ronda 54 (ddf42e81); mesh-object-tg PASS ronda 56 | M11 |
 | texturas / caps | Memoryless creada cuando debía rechazarse; MSAA 2x sin bordes multimuestra (136/137) | M37 |
 | Ajedrez | ~~18 informes `Chess-*.ips` con el GL de NVIDIA~~ arreglado 1230739 (límite de NV_MEMORY_MAPPER), 0 informes desde reinicio7 | G1/G2 (hilo GL) |
-| CUDA | `cuDevicePrimaryCtxRetain` = 801; sin latencias; recursos | CUDA (pausa) |
+| CUDA | **Hecho 18-dic** (ox9): libcuda 620.70.06 sobre NVGRM+UVM, contexto, `cuMemAlloc`, kernel sm_120 verificado por CPU; OptiX con RT cores, caché en disco y denoiser. Prueba: `tools/tanda/70-cuda.sh DIR optix`. Abierto: la librería retiene el contexto primario tras el denoiser (INFO) | CUDA |
 | ASPM L1 | el puerto superior no admite L1 | R8 (hardware, nada que hacer) |
 
 SKIP: canal sin fallo que recuperar (R2), apagado (R1), VRR, audio HDMI sin puerto publicado, multi-head, multi-GPU,
@@ -254,7 +254,7 @@ Solo se cuentan los nuestros; los de Apple (AutoAsset, widgets, powerd) no aplic
   contratos de NVK; nuestro Vulkan y GL son los propietarios de NVIDIA, que ya resuelven esto.
 - `fence_table`/`evwait` del kext de la referencia: contrato con NVK; equivalentes propios (holds/eventos de NVGA).
 - Instalador, 1401, NMTrust/AMFIAnchor, firma, IA local (llama.cpp/CUDA sobre NVK), traductor ARM, ipa2mac, Continuity.
-- CUDA: la referencia no lo ofrece sobre RM propio; nuestro trabajo CUDA sigue en su rama (pausa).
+- CUDA: la referencia no lo ofrece sobre RM propio; el nuestro funciona en la GPU desde el 18-dic (CUDA y OptiX, `k1-results/ox9`).
 
 ## Errores encontrados en nuestros documentos
 
