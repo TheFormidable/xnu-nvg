@@ -316,11 +316,12 @@ static void census_full(const char *path){
 }
 int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
     if(!path||!out)return 22;
-    /* Only control and Linux O_RDWR, optional O_CLOEXEC / O_LARGEFILE.
+    /* Only control and Linux O_RDWR, optional O_CLOEXEC / O_LARGEFILE / O_NONBLOCK.
      * Tokens are process-local and never inherited. */
     int device=!strcmp(path,"/dev/nvidia0");
     if(!device&&strcmp(path,"/dev/nvidiactl"))return 19;
-    if((flags&3)!=2||(flags&~(3|0x80000|0x8000)))return 22;
+    /* O_NONBLOCK too (NVML opens the device node with it): the RM files have no blocking read to change */
+    if((flags&3)!=2||(flags&~(3|0x80000|0x8000|0x800)))return 22;
     pthread_mutex_lock(&lock);
     int rc=0,i=slot(),j;
     for(j=0;j<(int)objects_hw&&objects[j].refs;j++){}

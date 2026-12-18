@@ -35,6 +35,7 @@ static int cuda_vk_phase(void)
     D(vkGetDeviceQueue) D(vkCreateCommandPool) D(vkAllocateCommandBuffers) D(vkBeginCommandBuffer) D(vkEndCommandBuffer) D(vkCmdCopyBuffer)
     D(vkCreateBuffer) D(vkGetBufferMemoryRequirements) D(vkAllocateMemory) D(vkBindBufferMemory) D(vkGetMemoryFdKHR) D(vkCreateSemaphore)
     D(vkGetSemaphoreFdKHR) D(vkDestroySemaphore) D(vkDestroyBuffer) D(vkFreeMemory) D(vkDestroyCommandPool) D(vkDestroyDevice) D(vkResetCommandBuffer)
+    res_mark_fwd("vk_device_created");
     void *h = g_dlopen("libcuda.so.1");
     if (!h) { printf("RT_PROBE CUDA_VK REFUSED dlopen %s\n", g_dlerror ? g_dlerror() : "?"); return 4; }
     typedef unsigned long long dptr;
@@ -103,6 +104,7 @@ static int cuda_vk_phase(void)
         else { const int ok = g1 == N && g2 == N; printf("RT_PROBE CUDA_VK memory %s CUDA->Vulkan %d/%d, Vulkan->CUDA %d/%d, device pointer 0x%llx\n", ok ? "PASS" : "FAIL", g1, N, g2, N, d); if (!ok && rc < 1) rc = 1; }
         fflush(stdout);
     }
+    res_mark_fwd("after_vk_memory");
     {
         int err = 0; const char *step = ""; int sfd = -1; VkSemaphore sem = VK_NULL_HANDLE;
         VkExportSemaphoreCreateInfo esi = { VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO, NULL, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT };
@@ -128,10 +130,13 @@ static int cuda_vk_phase(void)
         if (xs) (void)cuDestroyExternalSemaphore(xs);
         if (sem) vkDestroySemaphore(dev, sem, NULL);
     }
+    res_mark_fwd("after_vk_semaphore");
     if (xm) (void)cuDestroyExternalMemory(xm);
     res_mark_fwd("after_vk_interop");
     free_buf(dev, &host); vkDestroyBuffer(dev, sb, NULL); vkFreeMemory(dev, sm, NULL); vkDestroyCommandPool(dev, pool, NULL);
+    res_mark_fwd("after_vk_buffers_freed");
     CU(cuModuleUnload(mod)); CU(cuCtxSetCurrent(NULL)); CU(cuDevicePrimaryCtxRelease_v2(cdev));
+    res_mark_fwd("after_vk_ctx_release");
     vkDestroyDevice(dev, NULL);
 #undef CU
 #undef TRY
