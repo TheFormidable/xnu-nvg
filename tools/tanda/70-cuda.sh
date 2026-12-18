@@ -35,10 +35,15 @@ for m in auto blocking; do
   case "$l" in *" PASS words 1024/1024"*) c PASS "kernel-$m" "${l#RT_PROBE CUDA_LATENCY }";; "") c FAIL "kernel-$m" "sin CUDA_LATENCY";; *) c FAIL "kernel-$m" "${l#RT_PROBE CUDA_LATENCY }";; esac
 done
 # kernel guard: Xid and RM asserts that this run added, apart from the known channel-creation one (kchannelIsSchedulable)
-n() { grep -iE 'Xid|assert' "$1" 2>/dev/null | grep -v 'log run noninteractively' | grep -vc 'kchannelIsSchedulable' ; }
+# Also apart (Isaac 18-dic, cuc20): nvidia-uvm asking RM for sysmem in big pages and falling back to the default page
+# size when RM has none (uvm_rm_mem.c "alloc failed with big page size, retry with default page size"; RM's assert at
+# nv_gpu_ops.c:5152). Shown as INFO with its count, never hidden.
+n() { grep -iE 'Xid|assert' "$1" 2>/dev/null | grep -v 'log run noninteractively' | grep -v 'NV_ERR_NO_MEMORY.*nv_gpu_ops.c:5152' | grep -vc 'kchannelIsSchedulable' ; }
+b() { grep -c 'NV_ERR_NO_MEMORY.*nv_gpu_ops.c:5152' "$1" 2>/dev/null; }
 x0=$(n "$O/kernel-before.log"); x1=$(n "$O/kernel-after.log")
 k=$(grep -ic 'kchannelIsSchedulable' "$O/kernel-after.log" 2>/dev/null); k0=$(grep -ic 'kchannelIsSchedulable' "$O/kernel-before.log" 2>/dev/null)
 [ "$x0" = "$x1" ] && c PASS kernel "sin Xid/assert nuevos (kchannelIsSchedulable conocidos +$(( ${k:-0} - ${k0:-0} )))" || c FAIL kernel "Xid/assert $x0 -> $x1"
+bp=$(( $(b "$O/kernel-after.log") - $(b "$O/kernel-before.log") )); [ "$bp" -gt 0 ] && c INFO uvm-bigpage "UVM pidió sysmem en páginas grandes $bp vez/veces sin haberlas y siguió con páginas normales (camino propio de nvidia-uvm)"
 grep -q 'pages freed with' "$O/kernel-after.log" 2>/dev/null && c FAIL kmap "NVRM-xnu: páginas liberadas con mapeo de kernel vivo (firma cuc9)"
 l=$(grep -E '^(\[[0-9]\] )?RES ' "$O/probe.log" 2>/dev/null | tail -1 | cut -c1-200)
 case "$l" in *rm_live=0*) c PASS recursos "$l";; *) c FAIL recursos "${l:-sin línea RES}";; esac
