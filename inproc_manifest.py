@@ -75,7 +75,7 @@ def module_lines(m,images,summary,sym_ref,optional=False):
     require(not m.tag(32,0) and not m.tag(33,0),'preinit arrays: '+m.path.name)
     init_slots=[]
     if initsz:
-        require(initsz%8==0 and 0<initsz//8<=64 and initarr%8==0,'init array size/alignment: '+m.path.name)
+        require(initsz%8==0 and 0<initsz//8<=65536 and initarr%8==0,'init array size/alignment: '+m.path.name)
         m.check(initarr,initsz)
         rel8={dst:add for dst,typ,si,add in m.relocations() if typ==8}
         other={dst for dst,typ,si,add in m.relocations() if typ!=8}
@@ -116,10 +116,9 @@ def module_lines(m,images,summary,sym_ref,optional=False):
     for dst,(typ,si,add) in sorted(metadata.items()):
         name,bind,st,vis,ndx,val,size,vi=m.symbol(si)
         provider,version=version_map.get(vi,(None,None))
-        # glibc's stack protector reads its guard from the thread control block at %fs:0x28. Darwin x86-64
-        # gives user code no FS base (no FSGSBASE, no arch_prctl; the 4 GiB __PAGEZERO rules out an LDT
-        # segment), so such code faults at its first protected prologue (NVML 620.70.06, round nvml1a).
-        require(not (optional and name=='__stack_chk_fail'),'stack protector reads %fs:0x28, which Darwin x86-64 cannot provide: '+m.path.name)
+        # glibc's stack protector reads its guard from the thread control block at %fs:0x28. Darwin x86-64 gives
+        # user code no FS base, so an optional module that imports __stack_chk_fail gets those reads served by
+        # native/fs_guard.c (the loader registers its image); the library itself is not changed.
         if dst in tls_values:
             kind=('D' if typ==16 else 'O');ref=(tls_values[dst],0)
         elif dst not in pending:
@@ -160,6 +159,13 @@ def module_lines(m,images,summary,sym_ref,optional=False):
                and not any(name in x.exports for x in images if x is not m) \
                and not any(n==name for _,_,n in WRAPPED) and not any(n==name for _,_,n in OPTIONAL_WRAPPED):
                 kind='I';ref=(m.module_id,val+(add if typ==1 else 0))
+            # Optional module that needs another optional module (OPTIONAL_NEEDS): an import versioned by that
+            # module (provider = its file name) binds to its default-version definition, as ld.so binds it.
+            if ref is None and optional and not ndx and bind==1 and st in (0,1,2) and typ in (1,6,7) and (typ==1 or add==0):
+                for x in images:
+                    if x is not m and x.path.name==provider and x.path.name in OPTIONAL_NEEDS.get(m.path.name,[]) \
+                       and len(x.default_exports.get(name,[]))==1 and x.default_exports[name][0][1]==1:
+                        kind='I';ref=(x.module_id,x.default_exports[name][0][0]+(add if typ==1 else 0))
             require(ref is not None,'unresolved import %s %s %s in %s'%(name,provider,version,m.path.name))
         stats[kind]+=1
         symname=name if si else '-'
@@ -172,10 +178,17 @@ def module_lines(m,images,summary,sym_ref,optional=False):
     records={}
     for i in range(1,m.nsym):
         name,bind,st,vis,ndx,val,size,vi=m.symbol(i)
-        if ndx and ndx<0xff00 and bind==1 and st in (0,1,2) and vis in (0,3) and vi<=1:
+        # Optional module: a definition under one of the module's own version nodes that is its default version
+        # (versym hidden bit clear, "name@@VERSION") is what glibc's dlsym(handle, name) returns, so it is exported
+        # by plain name too (the CUDA toolkit versions every entry point as libcudart.so.12, libnvrtc.so.12...).
+        default_version=optional and vi>1 and m.versym and not struct.unpack_from('<H',m.image,m.versym+i*2)[0]&0x8000
+        if ndx and ndx<0xff00 and bind==1 and st in (0,1,2) and vis in (0,3) and (vi<=1 or default_version):
             records.setdefault((name,val),[]).append(m.symtab+i*24)
     exports=0
-    for name,entries in sorted(m.exports.items()):
+    listed=dict(m.exports)
+    if optional:
+        for name,entries in m.default_exports.items():listed.setdefault(name,entries)
+    for name,entries in sorted(listed.items()):
         if len(entries)!=1 or entries[0][1]!=1:continue
         v=entries[0][0]
         matches=records.get((name,v),[])
@@ -254,7 +267,12 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   # into the driver root): the CUDA runtime that compiled CUDA programs link.
                   'libcudart.so.12':43,
                   # NVRTC: CUDA C++ compiled to PTX at run time; it dlopen()s its builtins library (headers as data)
-                  'libnvrtc.so.12':44,'libnvrtc-builtins.so.12.9':45}
+                  'libnvrtc.so.12':44,'libnvrtc-builtins.so.12.9':45,
+                  # cuBLAS and the library it is built on (DT_NEEDED: OPTIONAL_NEEDS)
+                  'libcublas.so.12':46,'libcublasLt.so.12':47}
+# An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
+# ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
+OPTIONAL_NEEDS={'libcublas.so.12':['libcublasLt.so.12']}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.
@@ -277,6 +295,12 @@ def build_optional(root,base_manifest,name):
     opt=Image(path,oid<<SHIFT);opt.module_id=oid
     # dynamic TLS only (DTPMOD64/DTPOFF64 through __tls_get_addr): the template is registered late
     require(opt.span<(1<<SHIFT),'module too large for symbolic base')
+    needs=[]
+    for dep in OPTIONAL_NEEDS.get(name,[]):
+        dp=(root/dep).resolve(strict=True);require(dp.is_relative_to(root),'path escapes root')
+        d=Image(dp,OPTIONAL_ALLOWED[dep]<<SHIFT);d.module_id=OPTIONAL_ALLOWED[dep]
+        require(d.span<(1<<SHIFT),'module too large for symbolic base')
+        images.append(d);needs.append(d)
     ids={m.module_id:m for m in images+[opt]}
     def sym_ref(value):
         mod=value>>SHIFT;off=value&((1<<SHIFT)-1)
@@ -284,6 +308,7 @@ def build_optional(root,base_manifest,name):
         return mod,off
     summary=dict(format=FORMAT,driver=VERSION,base_manifest_sha256=digest,modules=[],totals=defaultdict(int))
     lines=['NVGO %d %s %s %d'%(FORMAT,VERSION,digest,oid)]+module_lines(opt,images+[opt],summary,sym_ref,optional=True)
+    lines+=['N %d %d %s'%(oid,d.module_id,d.sha256) for d in needs]
     # run-time dlvsym names (abi_support.OPTIONAL_RUNTIME_LOOKUP): each must appear in the image with its version
     raw=path.read_bytes()
     for provider,version,sym in OPTIONAL_RUNTIME_LOOKUP.get(name.split('.so')[0],[]):

@@ -213,6 +213,13 @@ OPTIONAL_WRAPPED={
     **{('libc.so.6',BASE,n):'nvg_'+n for n in 'iscntrl ispunct'.split()},
     **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'system perror ctime'.split()},
     ('libpthread.so.0',BASE,'system'):'nvg_optional_system',   # old libpthread exported the cancellation-point wrappers too
+    # cuBLAS (libcublas.so.12 and libcublasLt.so.12, ids 46 and 47)
+    ('libm.so.6','GLIBC_2.27','log2f'):'nvg_log2f',
+    ('libm.so.6',BASE,'fmaf'):'nvg_fmaf',
+    ('libgcc_s.so.1','GCC_3.0','__udivti3'):'nvg___udivti3',
+    ('libc.so.6','GLIBC_2.18','__cxa_thread_atexit_impl'):'nvg___cxa_thread_atexit_impl',
+    ('libc.so.6','GLIBC_2.4','__realpath_chk'):'nvg___realpath_chk',
+    ('libc.so.6',BASE,'tzset'):'nvg_optional_tzset',
     # libcudart (CUDA runtime, id 43)
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_rwlock_timedrdlock pthread_rwlock_timedwrlock'.split()},
     # libnvoptix (OptiX, id 42): cache-file calls, calendar and thread priority

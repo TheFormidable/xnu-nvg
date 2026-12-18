@@ -190,3 +190,4 @@ int64_t nvg_time(int64_t *out){
 float nvg_fminf(float a,float b){return fminf(a,b);}
 float nvg_fmaxf(float a,float b){return fmaxf(a,b);}
 float nvg_roundf(float a){return roundf(a);}
+float nvg_fmaf(float a,float b,float c){return fmaf(a,b,c);}   /* cuBLAS */

@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import struct
 
-MAX_IMAGE=256*1024*1024
+MAX_IMAGE=2048*1024*1024   # libcublasLt.so.12 is 749 MB
 MAX_RELOCS=2_000_000
 PAGE=4096
 MASK=(1<<64)-1
@@ -81,12 +81,17 @@ class Image:
         self.versym=self.tag(0x6ffffff0,0)
         if self.versym:self.check(self.versym,self.nsym*2)
         self.exports={}; self.export_sizes={}
+        self.default_exports={}   # name@@VERSION definitions (default version of one of the module's own nodes)
         for i in range(1,self.nsym):
             name,bind,typ,vis,ndx,val,size,version=self.symbol(i)
             if ndx not in (0,0xfff1,0xfff2) and bind in (1,2) and typ in (0,1,2) and vis in (0,3) and version<=1:
                 if self.contains(val,1):
                     self.exports.setdefault(name,[]).append((val,bind))
                     self.export_sizes[(name,val)]=size if self.contains(val,size) else 0
+            elif ndx not in (0,0xfff1,0xfff2) and bind in (1,2) and typ in (0,1,2) and vis in (0,3) and self.versym \
+                 and not unpack('<H',self.image,self.versym+i*2)[0]&0x8000 and self.contains(val,1):
+                self.default_exports.setdefault(name,[]).append((val,bind))
+                self.export_sizes[(name,val)]=size if self.contains(val,size) else 0
         self.needed=[self.string(i) for i in self.tags.get(1,[])]
         self.raw_hints=sorted({m.decode('ascii') for m in re.findall(rb'lib[A-Za-z0-9_.+-]{1,100}\.so(?:\.[0-9.]+)?',raw)})
     def contains(self,va,n,flags=0):

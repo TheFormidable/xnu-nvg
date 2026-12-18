@@ -18,7 +18,7 @@ ok=$(cat /Users/Shared/xnu-nvg/cuda-gpu-ok 2>/dev/null)
 # build/ of this checkout, rebuilt only when HEAD changed (stamp build/.inproc-commit)
 h=$(git -C "$X" rev-parse HEAD)
 if [ ! -x "$X/build/test_rt_probe" ] || [ "$(cat "$X/build/.inproc-commit" 2>/dev/null)" != "$h" ]; then
-  if timeout 150 bash "$X/native/build_inproc.sh" > "$O/build.txt" 2>&1; then echo "$h" > "$X/build/.inproc-commit"
+  if timeout 400 bash "$X/native/build_inproc.sh" > "$O/build.txt" 2>&1; then echo "$h" > "$X/build/.inproc-commit"
   else c FAIL build "build_inproc (ver build.txt)"; exit 0; fi
 fi
 T=tanda-$(date +%Y%m%d-%H%M%S)
@@ -82,6 +82,10 @@ case ",${2:-}," in *,dylib,*)
       NVG_OPTIONAL_TRACE=1 timeout 180 "$X/build/nvrtc_dylib_gpu" > "$O/dylib-nvrtc.txt" 2>&1
       l=$(grep -m1 '^NVRTC_DYLIB_GPU' "$O/dylib-nvrtc.txt" | cut -c1-200); case "$l" in "NVRTC_DYLIB_GPU PASS"*) c PASS dylib-nvrtc "${l#NVRTC_DYLIB_GPU PASS }";; *) c FAIL dylib-nvrtc "${l:-sin línea NVRTC_DYLIB_GPU: $(tail -1 "$O/dylib-nvrtc.txt" | cut -c1-120)}";; esac
     else c SKIP dylib-nvrtc "libnvrtc.so.12 (toolkit de CUDA) no está en el directorio del driver"; fi
+    if [ -x "$X/build/cublas_dylib_gpu" ]; then   # cuBLAS (libcublas + libcublasLt, built with the stack protector: guard served by the runtime)
+      NVG_OPTIONAL_TRACE=1 timeout 300 "$X/build/cublas_dylib_gpu" > "$O/dylib-cublas.txt" 2>&1
+      l=$(grep -m1 '^CUBLAS_DYLIB_GPU' "$O/dylib-cublas.txt" | cut -c1-240); case "$l" in "CUBLAS_DYLIB_GPU PASS"*) c PASS dylib-cublas "${l#CUBLAS_DYLIB_GPU PASS }";; *) c FAIL dylib-cublas "${l:-sin línea CUBLAS_DYLIB_GPU: $(tail -1 "$O/dylib-cublas.txt" | cut -c1-160)}";; esac
+    else c SKIP dylib-cublas "libcublas.so.12 (toolkit de CUDA) no está en el directorio del driver"; fi
     unset NVG_CUDA_RUNTIME; d1=$(xid); [ "${d0:-x}" = "${d1:-y}" ] && c PASS dylib-xid "xnvg-xid count $d0 antes y después" || c FAIL dylib-xid "xnvg-xid count ${d0:-?} -> ${d1:-?}"
   else c FAIL dylib "build_cuda_dylib.sh (ver dylib-build.txt)"; fi;;
 esac
