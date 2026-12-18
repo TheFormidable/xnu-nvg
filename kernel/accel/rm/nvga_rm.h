@@ -41,6 +41,11 @@ struct nvga_rm_sys {
      * wake(gen) or `ns` elapsed, and returns at once when *gen != seen. */
     void (*wake)(void *ctx, volatile uint32_t *gen);
     void (*sleep)(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t ns);
+    /* A1 (docs/A1-pageoff-sin-cerrojo.md), at the end too, both or neither: a recursive lock around every entry of the copy
+     * engine (its channel, pushbuffer and staging are shared), so that a page-off may copy without the family's lock.
+     * NULL: the callers serialise as before. */
+    void (*lock)(void *ctx);
+    void (*unlock)(void *ctx);
 };
 
 struct nvga_rm_mem {

@@ -38,6 +38,9 @@
 #include "class/clcab5.h"
 #include "alloc/alloc_channel.h"
 #include "nvgputypes.h"
+
+#define CE_LOCK(rm)   do { if ((rm)->sys.lock) (rm)->sys.lock((rm)->sys.ctx); } while (0)
+#define CE_UNLOCK(rm) do { if ((rm)->sys.unlock) (rm)->sys.unlock((rm)->sys.ctx); } while (0)
 #include "ctrl/ctrl0080/ctrl0080gpu.h"
 #include "ctrl/ctrl00da.h"
 #include "ctrl/ctrl2080/ctrl2080bus.h"
@@ -904,7 +907,7 @@ static uint32_t bring_up(struct nvga_rm *rm)
     return NV_OK;
 }
 
-uint32_t nvga_ce_start(struct nvga_rm *rm)
+static uint32_t nvga_ce_start_u(struct nvga_rm *rm)
 {
     struct nvga_ce *ce = &rm->ce;
     if (ce->state == NVGA_CE_READY)
@@ -928,13 +931,13 @@ uint32_t nvga_ce_start(struct nvga_rm *rm)
     return st;
 }
 
-void nvga_ce_set_mode(struct nvga_rm *rm, uint32_t mode)
+static void nvga_ce_set_mode_u(struct nvga_rm *rm, uint32_t mode)
 {
     if (mode <= NVGA_COPY_CE)
         rm->ce.mode = mode;
 }
 
-void nvga_ce_close(struct nvga_rm *rm)
+static void nvga_ce_close_u(struct nvga_rm *rm)
 {
     /* a broken channel may still be writing: leave it all to the client free that follows (the RM tears the
      * channel down before it frees the memory) */
@@ -959,7 +962,7 @@ static uint32_t vram_va(struct nvga_rm *rm, struct nvga_rm_mem *m)
     return st;
 }
 
-void nvga_ce_forget_mem(struct nvga_rm *rm, struct nvga_rm_mem *m)
+static void nvga_ce_forget_mem_u(struct nvga_rm *rm, struct nvga_rm_mem *m)
 {
     if (!m->gpu_va)
         return;
@@ -1015,7 +1018,7 @@ static uint32_t pipeline(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t coo
 
 /* be_copy through the copy engine. NVGA_CE_USE_BAR1 when the caller should copy through BAR1 instead (mode AUTO and
  * the channel is not up, or it broke during this copy: BAR1 then redoes the whole range, the copy being idempotent). */
-uint32_t nvga_ce_copy(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint64_t bytes, int to_vram)
+static uint32_t nvga_ce_copy_u(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint64_t bytes, int to_vram)
 {
     struct nvga_ce *ce = &rm->ce;
     const int forced = ce->mode == NVGA_COPY_CE;
@@ -1121,7 +1124,7 @@ static uint32_t pipeline_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_
     return st != NV_OK ? st : w;
 }
 
-uint32_t nvga_ce_copy_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint32_t sys_pitch, uint32_t vram_pitch,
+static uint32_t nvga_ce_copy_rows_u(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint32_t sys_pitch, uint32_t vram_pitch,
                            uint32_t row_bytes, uint32_t rows, int to_vram)
 {
     struct nvga_ce *ce = &rm->ce;
@@ -1194,7 +1197,7 @@ static uint32_t put_fill(volatile uint32_t *p, uint32_t n, uint64_t dst, uint32_
     return n;
 }
 
-uint32_t nvga_ce_blit(struct nvga_rm *rm, struct nvga_rm_mem *d, struct nvga_rm_mem *s, const struct nvga_rm_blit *b)
+static uint32_t nvga_ce_blit_u(struct nvga_rm *rm, struct nvga_rm_mem *d, struct nvga_rm_mem *s, const struct nvga_rm_blit *b)
 {
     struct nvga_ce *ce = &rm->ce;
     const int forced = ce->mode == NVGA_COPY_CE;
@@ -1279,7 +1282,7 @@ static int index1_reached(struct nvga_rm *rm, uint32_t arg, uint64_t value, uint
     return *(volatile uint64_t *) (uintptr_t) (rm->ce.sem.cpu + rm->sem_stride) >= value;
 }
 
-uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns)
+static uint32_t nvga_ce_test_callback_u(struct nvga_rm *rm, uint64_t *ns)
 {
     struct nvga_ce *ce = &rm->ce;
     uint32_t st = nvga_ce_start(rm);
@@ -1307,5 +1310,68 @@ uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns)
             st = NV_ERR_TIMEOUT;
     }
     waiter_done(rm, w);
+    return st;
+}
+
+/* ---- A1: the copy engine's own lock (nvga_rm_sys lock/unlock), taken by every public entry ---- */
+uint32_t nvga_ce_start(struct nvga_rm *rm)
+{
+    CE_LOCK(rm);
+    const uint32_t st = nvga_ce_start_u(rm);
+    CE_UNLOCK(rm);
+    return st;
+}
+
+void nvga_ce_set_mode(struct nvga_rm *rm, uint32_t mode)
+{
+    CE_LOCK(rm);
+    nvga_ce_set_mode_u(rm, mode);
+    CE_UNLOCK(rm);
+}
+
+void nvga_ce_close(struct nvga_rm *rm)
+{
+    CE_LOCK(rm);
+    nvga_ce_close_u(rm);
+    CE_UNLOCK(rm);
+}
+
+void nvga_ce_forget_mem(struct nvga_rm *rm, struct nvga_rm_mem *m)
+{
+    CE_LOCK(rm);
+    nvga_ce_forget_mem_u(rm, m);
+    CE_UNLOCK(rm);
+}
+
+uint32_t nvga_ce_copy(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint64_t bytes, int to_vram)
+{
+    CE_LOCK(rm);
+    const uint32_t st = nvga_ce_copy_u(rm, m, cookie, bytes, to_vram);
+    CE_UNLOCK(rm);
+    return st;
+}
+
+uint32_t nvga_ce_blit(struct nvga_rm *rm, struct nvga_rm_mem *d, struct nvga_rm_mem *s, const struct nvga_rm_blit *b)
+{
+    CE_LOCK(rm);
+    const uint32_t st = nvga_ce_blit_u(rm, d, s, b);
+    CE_UNLOCK(rm);
+    return st;
+}
+
+uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns)
+{
+    CE_LOCK(rm);
+    const uint32_t st = nvga_ce_test_callback_u(rm, ns);
+    CE_UNLOCK(rm);
+    return st;
+}
+
+uint32_t nvga_ce_copy_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint32_t sys_pitch, uint32_t vram_pitch,
+                           uint32_t row_bytes, uint32_t rows, int to_vram)
+{
+    CE_LOCK(rm);
+    const uint32_t st = nvga_ce_copy_rows_u(rm, m, cookie, sys_pitch, vram_pitch, row_bytes, rows, to_vram);
+    CE_UNLOCK(rm);
     return st;
 }

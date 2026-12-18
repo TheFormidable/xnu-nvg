@@ -159,7 +159,7 @@ static void perf_sample(OSObject *, IOTimerEventSource *t)
         // after a failed open, one more try every NVGA_PERF_OPEN_RETRY ticks, and only the first one logs the RM's
         // own messages
         if ((!p->open_fails || p->ticks % NVGA_PERF_OPEN_RETRY == 0) && nvga_rm_is_open(p->a)) {
-            struct nvga_rm_sys sys = { nullptr, perf_copy, p->open_fails ? nullptr : perf_log, perf_now, nullptr, nullptr };
+            struct nvga_rm_sys sys = { nullptr, perf_copy, p->open_fails ? nullptr : perf_log, perf_now, nullptr, nullptr, nullptr, nullptr };
             const uint32_t st = nvga_perf_rm_open(&p->rm, &p->ptrs, p->bus, p->slot, p->function, &sys);
             if (p->open_logged != st + 1) {
                 IOLog("NVGA: perf: cliente RM de telemetría %s (0x%x)\n", st ? "no abierto" : "abierto", st);

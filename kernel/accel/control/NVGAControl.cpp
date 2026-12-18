@@ -138,7 +138,7 @@ void NVGAControl::openRM(void)
 {
     if (rm_open)
         return;
-    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now, sys_wake, sys_sleep };
+    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now, sys_wake, sys_sleep, nullptr, nullptr };
     open_status = nvga_rm_open(rm, &ptrs, 0, pci_bus, pci_slot, pci_function, &sys);
     rm_open = open_status == 0;
     if (rm_open) {

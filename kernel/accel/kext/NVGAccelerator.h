@@ -52,6 +52,7 @@ bool fam_lock_for(NVGAccelerator *a, unsigned ms);
 void fam_unlock(NVGAccelerator *a);
 // Under the family's lock: the nvga core of the accelerator, NULL while NVGA's RM client is not open.
 struct nvga *a4_core(NVGAccelerator *a);
+bool a4_po_unlocked();   // A1: boot-arg nvgapounlocked=1
 // Under the family's lock: NVGA's RM client, whose video memory handles the core's planes hold; NULL while it is not
 // open (P7: the legacy blits, nvga_wsurf.cpp).
 struct nvga_rm *a4_rm(NVGAccelerator *a);

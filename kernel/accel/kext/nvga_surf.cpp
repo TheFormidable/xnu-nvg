@@ -190,6 +190,12 @@ static uint32_t sys_copy(void *ctx, uint64_t cookie, uint64_t off, volatile void
     return n == bytes ? 0 : 1;
 }
 
+// A1 (docs/A1-pageoff-sin-cerrojo.md): the copy engine's own lock, recursive, so that a page-off may copy without the
+// family's lock while every other copy-engine user still runs under both (order: family, then this one).
+static IORecursiveLock *g_ce_lock;
+static void sys_ce_lock(void *ctx) { (void) ctx; if (g_ce_lock) IORecursiveLockLock(g_ce_lock); }
+static void sys_ce_unlock(void *ctx) { (void) ctx; if (g_ce_lock) IORecursiveLockUnlock(g_ce_lock); }
+
 static void sys_log(void *ctx, const char *what, uint64_t a, uint64_t b)
 {
     (void) ctx;
@@ -341,7 +347,9 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
 {
     if (s->rm_open)
         return true;
-    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now, sys_wake, sys_sleep };
+    if (!g_ce_lock)
+        g_ce_lock = IORecursiveLockAlloc();
+    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now, sys_wake, sys_sleep, sys_ce_lock, sys_ce_unlock };
     s->open_status = nvga_rm_open(&s->rm, &s->ptrs, 0, s->bus, s->slot, s->function, &sys);
     s->rm_open = s->open_status == 0;
     if (s->rm_open) {
@@ -518,7 +526,8 @@ static void a4_drop_stale(struct nvga_a4 *s, OSObject *surf, uint32_t id)
         return;
     for (uint32_t k = 0; k < s->cap; k++) {
         struct nvga_plane *p = &s->planes[k];
-        if (p->surface != id || !s->side[k].sys || s->side[k].res || s->side[k].surface || s->side[k].whole == md)
+        if (p->surface != id || !s->side[k].sys || s->side[k].res || s->side[k].surface || s->side[k].whole == md ||
+            p->po_inflight)   // A1: an unlocked page-off still copies into its memory
             continue;
         IOLog("NVGA: A4: superficie %u plano %u: el id es de otra IOSurface ahora; plano viejo retirado\n", id, p->plane);
         nvga_plane_remove(&s->core, id, p->plane);
@@ -644,7 +653,7 @@ static void a4_drain(NVGAccelerator *a)
 static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force, bool grants_too = false)
 {
     struct nvga_plane *p = &s->planes[k];
-    if (!p->surface || !s->side[k].sys)
+    if (!p->surface || !s->side[k].sys || p->po_inflight)   // A1: never under an unlocked page-off's copy
         return;
     if (s->side[k].res && !force)
         return;   // A4 2b: a device cache owns the plane; it goes with the resource (NVGAResource::free)
@@ -1129,6 +1138,17 @@ bool nvgak::fam_lock_for(NVGAccelerator *a, unsigned ms)
 void nvgak::fam_unlock(NVGAccelerator *a)
 {
     family_unlock(a);
+}
+
+// A1: nvgapounlocked=1 lets a page-off copy without the family's lock (off by default until the K1 has passed it)
+bool nvgak::a4_po_unlocked()
+{
+    static int on = -1;
+    if (on < 0) {
+        uint32_t v = 0;
+        on = PE_parse_boot_argn("nvgapounlocked", &v, sizeof v) && v == 1;
+    }
+    return on == 1;
 }
 
 struct nvga *nvgak::a4_core(NVGAccelerator *a)

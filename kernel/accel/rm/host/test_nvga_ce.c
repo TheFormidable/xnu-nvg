@@ -529,7 +529,11 @@ static void s_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t n
 
 static struct nvg_rm_ptrs PTRS = { .abi = NVG_RM_PTRS_ABI, .size = sizeof(struct nvg_rm_ptrs), .version = "620.70.06",
                                    .get_rm_ops = d_get_rm_ops, .client_owner = d_client_owner, .conn_owner = d_conn_owner };
-static struct nvga_rm_sys SYSI = { 0, s_copy, s_log, s_now, s_wake, s_sleep };
+/* A1: the copy engine's lock, recursive; depth back to 0 after every entry, and taken at all */
+static int lock_depth, lock_max, lock_takes;
+static void s_lock(void *c) { (void)c; lock_takes++; if (++lock_depth > lock_max) lock_max = lock_depth; }
+static void s_unlock(void *c) { (void)c; lock_depth--; }
+static struct nvga_rm_sys SYSI = { 0, s_copy, s_log, s_now, s_wake, s_sleep, s_lock, s_unlock };
 static struct nvga_rm RM;
 static struct nvga_backend BE;
 
@@ -1048,6 +1052,7 @@ int main(void)
     test_blit();
     test_copy_rows();
     reset();
+    CHECK(lock_takes > 0 && lock_depth == 0 && lock_max >= 1);   /* A1: every entry took and gave back the CE's lock */
     printf("nvga ce: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }
