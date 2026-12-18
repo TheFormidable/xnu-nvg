@@ -4930,7 +4930,8 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
              * No map-not-required families or guest-supplied addresses. */
             /* libcuda's 2 MiB VIDMEM and its 41 MiB WC sysmem (k1cuctx10): mappable only by its MAP_FIXED request
              * (nvg_vfd_map_prepare checks the flags) */
-            if(!virt&&(cuda_vidmem_profile(in)||cuda_client_sysmem_profile(in)||notifier)&&q.data.alloc.size==in->size)
+            /* RM's size is the mapping's: it rounds a request up to whole pages (bounded below, as every reply) */
+            if(!virt&&(cuda_vidmem_profile(in)||cuda_client_sysmem_profile(in)||notifier)&&q.data.alloc.size>=in->size&&!(q.data.alloc.size&4095u))
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_client_sysmem_profile(in)||notifier,
                     .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             /* R8: and any other owned physical allocation that does not say MAP_NOT_REQUIRED: RM/BAR1 decide at NVOS33 */
