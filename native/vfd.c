@@ -1179,14 +1179,18 @@ static int worker_engine_query(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 /* X5/R2: NV2081 (BINAPI, the unprivileged class; 2082 is the privileged one) controls on this client's own BINAPI
  * object. On Linux they go to RM untouched (escape.c), and the reference forwards RM_CONTROL with only the client's
- * ownership checked. Its layout is private, so only payloads too short to carry a handle (under 4 bytes: every ICD
- * process sends 0x20810107 with 2) go, as a bounded local copy, with the object translated; RM validates the rest. */
+ * ownership checked. Norma (Isaac 18-dic): the NVIDIA driver decides. Every payload goes to RM as a bounded local copy
+ * (RM's own copy limit), with only the BINAPI object translated; RM validates the payload (cuc13: libcuda's 0x20810108,
+ * 1376 bytes, was refused here with 95). */
 static struct discovery_subres *find_subres(struct discovery_root *r,uint32_t guest);
+#define NVG_BINAPI_PARAMS_MAX (2u<<20)   /* RMAPI_PARAM_COPY_MAX_PARAMS_SIZE: RM's own limit for a control's parameters */
 static int worker_binapi_query(nvg_vfd fd,struct nvg_rm_control *arg){
-    unsigned char local[3]={0};const uint32_t size=arg->size;
-    if(arg->flags||!size||size>=4)return 95;
+    const uint32_t size=arg->size;
+    if(arg->flags||!size)return 95;
+    if(size>NVG_BINAPI_PARAMS_MAX)return 22;
     if(!arg->params)return 14;
-    int rc=caps_copyin(local,arg->params,size);if(rc)return rc;
+    unsigned char *local=calloc(1,size);if(!local)return 12;
+    int rc=caps_copyin(local,arg->params,size);if(rc){free(local);return rc;}
     pthread_mutex_lock(&lock);int i=find(fd);rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
@@ -1204,7 +1208,7 @@ static int worker_binapi_query(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_BINAPI_NATIVE cmd=0x%x size=%u rc=%d status=0x%x\n",arg->cmd,size,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    pthread_mutex_unlock(&lock);free(local);return rc;
 }
 /* X7: NV2080_CTRL_CMD_FIFO_DISABLE_CHANNELS (ctrl2080fifo.h, 536 bytes): the ICD disables/enables its own channels by
  * (hClient, hChannel). RM takes it from any client for channels it may reach; here every pair must be a channel of a

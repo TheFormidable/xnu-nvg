@@ -603,6 +603,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
         assert(q->client==0x1234&&(q->cmd==0x20800abcu?q->object==0x789a:q->object==0xbee0a004u)&&q->size==12);
         uint32_t *w=(uint32_t*)(uintptr_t)q->params;assert(w[0]==0x99);w[1]=0x42;generic_controls++;q->status=0;return 0;
     }
+    if(q->cmd==0x20810108u){   /* libcuda's 1376-byte BINAPI control: to RM untouched, on RM's own BINAPI object */
+        const uint8_t *b=(const uint8_t*)(uintptr_t)q->params;
+        assert(q->client==0x1235&&q->object==0xbee01010u&&q->size==1376&&b[0]==0x11&&b[1375]==0x22);
+        ((uint8_t*)(uintptr_t)q->params)[4]=0x33;q->status=0x1f;return 0;   /* RM's own answer */
+    }
     if(q->cmd==0x20810107u){   /* X5: BINAPI's 2-byte control, on RM's own BINAPI object */
         assert(q->client==0x1235&&q->object==0xbee01010u&&q->size==2&&((uint8_t*)(uintptr_t)q->params)[0]==0x5a);
         ((uint8_t*)(uintptr_t)q->params)[1]=0x77;q->status=0;return 0;
@@ -2180,9 +2185,12 @@ int main(void){
                 uint8_t bv[4]={0x5a,0,0,0};
                 struct nvg_rm_control bq={.client=b.object,.object=bin.object,.cmd=0x20810107u,.params=(uintptr_t)bv,.size=2};
                 assert(!nvg_guest_gpu_info(c,&bq)&&!bq.status&&bv[1]==0x77);
-                bq.size=4;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==95);           /* could carry a handle */
+                static uint8_t big[1376];big[0]=0x11;big[1375]=0x22;
+                struct nvg_rm_control bb={.client=b.object,.object=bin.object,.cmd=0x20810108u,.params=(uintptr_t)big,.size=1376};
+                assert(!nvg_guest_gpu_info(c,&bb)&&bb.status==0x1f&&big[4]==0);   /* RM decides; a failed status copies nothing back */
+                bb.size=(2u<<20)+1;assert(nvg_guest_gpu_info(c,&bb)==-1&&*e==22);  /* over RM's own parameter limit */
                 bq.size=2;bq.object=b_sub.object;assert(nvg_guest_gpu_info(c,&bq)==-1&&*e==22);   /* not a BINAPI object */
-                puts("RM_WORKER_BINAPI_CONTROL_FIXTURE PASS: short NV2081 control forwarded on the native BINAPI object, sized and object refusal");
+                puts("RM_WORKER_BINAPI_CONTROL_FIXTURE PASS: NV2081 controls of any size forwarded to RM on the native BINAPI object, RM's status returned, size limit and object refusal");
             }
             struct nvg_rm_free bf={.root=b.object,.parent=b_sub.object,.object=bin.object};
             assert(!nvg_guest_root_free(c,&bf)&&!bf.status);
