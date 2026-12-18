@@ -11,6 +11,8 @@
 #include <stdarg.h>
 #include <string.h>
 #include <stdatomic.h>
+#include <stdlib.h>
+#include <stdint.h>
 #ifdef __APPLE__
 #include "../include/nvg_log.h"
 #endif
@@ -100,6 +102,17 @@ static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
         va_end(ap);
         size_t n = strlen(line);
         if (n && line[n - 1] == '\n') line[n - 1] = 0;
+        /* NVG_NOTE_ALL=1: every line to the log as it is written, with its thread, not only the ring before a refusal
+         * (No Man's Sky, final21: the pager unmaps and frees VA handles the registry never saw; the ring of 96 lines had
+         * lost where they came from) */
+        static int all = -1;
+        if (all < 0) { const char *e = getenv("NVG_NOTE_ALL"); all = e && e[0] == '1'; }
+        if (all) {
+            uint64_t tid = 0;
+            pthread_threadid_np(NULL, &tid);
+            nvg_log("NVGMetal facade all [%llx]: %s", (unsigned long long)tid, line);
+            return w;
+        }
         pthread_mutex_lock(&nvg_note_mu);
         if (nvg_note_worth(line)) {
             unsigned k = nvg_note_seen++;
