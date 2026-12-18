@@ -28,6 +28,7 @@ toolkit() {
 toolkit libcudart.so.12 libcudart.so.12 cudart '^(cuda|__cuda)'
 toolkit libnvrtc.so.12 libnvrtc.so.12 nvrtc '^nvrtc'
 toolkit libcublas.so.12 libcublas.so.12 cublas '^cublas'
+toolkit libcublasLt.so.12 libcublasLt.so.12 cublasLt '^cublasLt'
 toolkit libnvidia-ml.so.620.70.06 libnvidia-ml.so.1 nvidia-ml '^nvml'   # NVML (driver pack), for monitoring tools
 # NVIDIA's PTX compiler and fat-binary library, behind the two commands a CUDA compiler driver runs (tools/)
 toolkit libnvidia-ptxjitcompiler.so.620.70.06 libnvidia-ptxjitcompiler.so.1 nvptxcompiler '^nvPTXCompiler'
@@ -57,7 +58,7 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   mkdir -p "$S/bin" "$S/lib"; ln -sfn lib "$S/lib64"
   "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/nvg_ptxas.c -L"$O" -lnvptxcompiler -Wl,-rpath,"$O" -o "$S/bin/ptxas"
   "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/nvg_fatbinary.c -L"$O" -lnvfatbin -Wl,-rpath,"$O" -o "$S/bin/fatbinary"
-  for l in "$O"/libcuda.dylib "$O"/libcudart.dylib "$O"/libcublas.dylib "$O"/libnvrtc.dylib "$O"/libnvidia-ml.dylib "$O"/libnvfatbin.dylib; do [ -r "$l" ] && ln -sf "$l" "$S/lib/"; done
+  for l in "$O"/libcuda.dylib "$O"/libcudart.dylib "$O"/libcublas.dylib "$O"/libcublasLt.dylib "$O"/libnvrtc.dylib "$O"/libnvidia-ml.dylib "$O"/libnvfatbin.dylib; do [ -r "$l" ] && ln -sf "$l" "$S/lib/"; done
   printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
   echo "CUDA Version 12.9.79" > "$S/version.txt"
   cp tools/nvcc "$S/bin/nvcc"; chmod +x "$S/bin/nvcc"   # says where the tree is (CMake asks `nvcc -v`); compiles nothing
@@ -68,7 +69,7 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   [ -n "$K" ] || for k in /usr/local/opt/llvm/bin/clang++ /opt/homebrew/opt/llvm/bin/clang++; do [ -x "$k" ] && { K=$k; break; }; done
   if [ -n "$K" ] && "$K" --print-targets 2>/dev/null | grep -q nvptx64; then
     sdk=$(xcrun --sdk macosx --show-sdk-path)
-    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -std=c++17 -O2 -arch x86_64 -isysroot "$sdk" sdk_axpy_gpu.cu \
+    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -std=c++17 -O2 -arch x86_64 -isysroot "$sdk" sdk_axpy_gpu.cu \
       -L"$O" -lcudart -Wl,-rpath,"$O" -o "$O/sdk_axpy_gpu" && echo "CUDA_SDK BUILD PASS $S ($("$K" --version | head -1))"
   else echo "CUDA_SDK SKIP compile test: no clang with the NVPTX target (brew install llvm, or NVG_CUDA_CLANG)"; fi
 else [ $fmt = macho ] && echo "CUDA_SDK SKIP: $S/include or the nvfatbin/nvptxcompiler/cudart dylibs are missing (tools/cuda-toolkit.sh DIR sdk)"; fi
