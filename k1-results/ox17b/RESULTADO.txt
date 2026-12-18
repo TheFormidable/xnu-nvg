@@ -1,0 +1,56 @@
+ox17b (1f83dedf, NVGRM 9E70B15E): build_inproc rc=0, manifiestos cudart/nvrtc/nvrtcbuiltins generados; tools/tanda/70-cuda.sh k1-results/ox17b api,dylib una vez, rc=0 en 79 s; sin pánico ni cuelgue; xnvg-xid 0 -> 0
+
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK PASS CUDA cuInit - cuInit(0) in 25.5 ms
+CHECK PASS CUDA contexto - primary ctx + cuMemAlloc + cubin sm_120
+CHECK PASS CUDA kernel-auto - auto PASS words 1024/1024 n=4 cpu_ms p50 0.023 p99 0.064 max 0.064 ge5ms 0 gpu_ms p50 0.014 p99 0.039
+CHECK PASS CUDA kernel-blocking - blocking PASS words 1024/1024 n=4 cpu_ms p50 0.255 p99 0.261 max 0.261 ge5ms 0 gpu_ms p50 0.015 p99 0.022
+CHECK PASS CUDA mem-info - "NVIDIA GeForce RTX 5050" total 7759 MiB, free 5177 of 7759 MiB
+CHECK PASS CUDA mem-memset - words 1024/1024
+CHECK PASS CUDA mem-pinned - kernel->pinned 1024/1024, pinned->device 1024/1024 in 0.9 ms
+CHECK PASS CUDA api-attrs - driver 13050, sm_120, threads/block 1024, uva 1, managed 1, func threads 1024, api 3020, range 12288, memtype 2
+CHECK PASS CUDA api-ptx - words 1024/1024, JIT in 1.0 ms
+CHECK PASS CUDA api-link - words 1024/1024, linked image 4200 bytes
+CHECK PASS CUDA api-ctx - two created contexts: words 1024/1024 and 1024/1024, primary current again 1
+CHECK PASS CUDA api-streams - 4 streams x 8 launches: words 1024 1024 1024 1024 of 1024, callback hits 1 status 0
+CHECK PASS CUDA api-threads - 4 threads x 16 launches: words 1024 1024 1024 1024 of 1024
+CHECK PASS CUDA api-hostreg - kernel->registered 1024/1024, registered->device 1024/1024
+CHECK PASS CUDA api-async - stream-ordered allocation: words 1024/1024
+CHECK PASS CUDA api-graph - two kernel nodes: words 1024/1024 and 1024/1024, replay 1024/1024
+CHECK PASS CUDA api-big - 1 GiB filled, ends 32/32, free 5175 -> 4151 -> 5175 MiB in 4.6 ms
+CHECK PASS CUDA api-errors - 64 TiB alloc = 2, missing function = 500, invalid PTX = 218, kernel afterwards 1024/1024 (rc 0)
+CHECK PASS CUDA api-ipc - memory handle with 21 non-zero bytes
+CHECK PASS CUDA dylib - words 1024/1024, 3 pass(es)
+CHECK PASS CUDA dylib-procesos - 3 procesos a la vez, 8 pasadas cada uno, 1024/1024
+CHECK PASS CUDA dylib-ipc - CUDA_DYLIB_IPC importer PASS words 1024/1024 read from the other process's memory
+CHECK FAIL CUDA dylib-cudart - CUDART_DYLIB_GPU REFUSED cudaGetDeviceCount(&n) = 100 (CUDA is not available on this system (see stderr))
+CHECK FAIL CUDA dylib-nvrtc - NVRTC_DYLIB_GPU REFUSED nvrtcVersion(&maj, &min) = 100 (CUDA is not available on this system (see stderr))
+CHECK PASS CUDA dylib-xid - xnvg-xid count 0 antes y después
+CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)
+CHECK INFO CUDA recursos - RES done fds=23 sockets=5 rm_live=46 threads=3 rss_mb=461.0 (tras cuInit: 45; +1 es el objeto del asignador por stream de libcuda, que la librería conserva)
+CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos
+
+dylib-cudart.txt (final):
+NVG_INPROC optional libcudart.so.12 requested by the vendor closure: mapping
+NVG_INPROC libcudart.so.12 eh_frame registered with the host unwinder
+NVG_INPROC mapped libcudart.so.12 base=0x1085b3000 span=0x2b7000 sha256=256e6409e4f06f61 relocations=931 (optional)
+NVG_INPROC init libcudart.so.12 returned
+NVG_INPROC init_array libcudart.so.12: 3 constructors returned
+NVG_INPROC optional libcudart.so.12 loaded in 2.0 ms
+NVG_LINK op=dlopen name=libcudart.so.12 version= flags=0x2 ok=1
+NVG_LINK op=lookup name=cudaGetDeviceCount version= flags=0x2b ok=0
+NVG_LINK op=lookup name=cudaGetErrorName version= flags=0x2b ok=0
+CUDART_DYLIB_GPU REFUSED cudaGetDeviceCount(&n) = 100 (CUDA is not available on this system (see stderr))
+
+dylib-nvrtc.txt (final):
+NVG_INPROC optional libnvrtc.so.12 requested by the vendor closure: mapping
+NVG_INPROC libnvrtc.so.12 eh_frame registered with the host unwinder
+NVG_INPROC mapped libnvrtc.so.12 base=0x12434c000 span=0x68cc000 sha256=7c67c6b51ea0e027 relocations=197620 (optional)
+NVG_INPROC init libnvrtc.so.12 returned
+NVG_INPROC optional libnvrtc.so.12 loaded in 262.8 ms
+NVG_LINK op=dlopen name=libnvrtc.so.12 version= flags=0x2 ok=1
+NVG_LINK op=lookup name=nvrtcVersion version= flags=0x2c ok=0
+NVG_LINK op=lookup name=nvrtcGetErrorString version= flags=0x2c ok=0
+NVRTC_DYLIB_GPU REFUSED nvrtcVersion(&maj, &min) = 100 (CUDA is not available on this system (see stderr))
+
+Causa: el módulo carga, pero dlsym sin versión falla (ok=0). Las exportaciones llevan versión: objdump -T: cudaGetDeviceCount@libcudart.so.12, cudaGetErrorName@libcudart.so.12, nvrtcVersion@libnvrtc.so.12, nvrtcGetErrorString@libnvrtc.so.12
