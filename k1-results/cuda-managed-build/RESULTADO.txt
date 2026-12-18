@@ -1,0 +1,20 @@
+cuda-managed build (2026-12-18, f36ffbcd): sin GPU, sin cerrojo, nada cargado ni instalado
+
+Runtime
+- native/build_inproc.sh rc=0, sin errores ni avisos (incluido native/uvm_fd.c)
+- native/test_abi_runtime.sh rc=0, 212 PASS, 0 FAIL
+
+Kext XnuNvgRM --uvm (kernel/k1/build_kext.sh vendor-local/ogkm620 build/cuda-managed/nvgrm --uvm)
+- k0c reutilizado (copia de wt-diario/build/reinicio9-usb/b/nvgrm/k0c, como en reinicio9-prep)
+- layer 32 objetos, uvm 137 objetos; ejecutable 17884576 bytes
+- kmutil libraries: 478 símbolos resueltos, 0 sin resolver; OSBundleLibraries 6/6; FPU/SSE 0
+- kmutil print-diagnostics rc 0, Dependencies OK; exports NVGDisplay 32/32; colisiones 0
+- K1 BUILD PASS
+- UUID 130B1B62-8C95-3334-A88A-22878229A9FF
+- sha256 ejecutable 8f947dcea25d30a15e4ad69adf0d727a48f8a9c65d3945e23da127d4183f0197
+- nm -u: _vm_map, _vm_deallocate, _get_task_map (com.apple.kpi.unsupported 24.6.0); _task_reference, _task_deallocate (com.apple.kpi.mach 24.6.0)
+- OSBundleLibraries: {"com.apple.kpi.libkern":"8.0.0","com.apple.kpi.iokit":"8.0.0","com.apple.iokit.IOPCIFamily":"2.9","com.apple.kpi.unsupported":"8.0.0","com.apple.kpi.mach":"8.0.0","com.apple.kpi.bsd":"8.0.0"}
+- Bundle en ~/xnu-nvg-work/cuda/build/cuda-managed/nvgrm/XnuNvgRM.kext (no copiado a USB ni a /Library/Extensions)
+
+Host
+- kernel/uvm/ukc/host/run_ukc_host.sh rc=0: "ukc host tests: PASS"
