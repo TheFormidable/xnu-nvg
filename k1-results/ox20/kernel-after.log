@@ -1,0 +1,70 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-18 14:27:31.830 Df kernel[0:78] [    2.830719]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-18 14:27:31.831 Df kernel[0:78] [    2.831217]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-18 14:27:31.831 Df kernel[0:78] [    2.831316]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000
+2026-12-18 14:27:32.331 Df kernel[0:3d3] [    3.331571]: NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+2026-12-18 14:27:32.331 Df kernel[0:3d3] [    3.331688]: NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+2026-12-18 14:27:32.331 Df kernel[0:3d3] [    3.331710]: NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+2026-12-18 14:27:32.984 E  kernel[0:38e] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-18 14:27:34.201 Df displaypolicyd[140:2f7] [com.apple.GPUWrangler:default] gpu 0x5e4e flags 0xb2000020 (DG,published,quiet,pubSched,pubArmed) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x100000462     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x10000041c     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fe     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-18 14:27:34.250 Df kernel[0:785] Boot args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1
+2026-12-18 14:27:34.250 Df kernel[0:787] Boot args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1
+2026-12-18 14:27:35.529 Df WindowServer[159:33c] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x100000462     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x10000041c     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fe     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-18 14:27:36.428 E  kernel[0:681] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-18 14:27:53.944 E  kernelmanager_helper[297:7af] Couldn't load bundle 'com.theformidable.xnu-nvg.NVGRM' from history: Could not find: No bundle at /Library/Extensions/XnuNvgRM.kext
+2026-12-18 14:27:55.819 E  kernelmanager_helper[297:7af] Couldn't load bundle 'com.theformidable.xnu-nvg.NVGRM' from history: Could not find: No bundle at /Library/Extensions/XnuNvgRM.kext
+2026-12-18 14:27:58.947 Df SafeEjectGPUService[599:1402] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x100000462     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x10000041c     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fe     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-18 14:30:33.357 Df log[2358:2fdd] [com.apple.log:] log run noninteractively, parent: 2292 (bash), args: 'log' 'show' '--last' '45m' '--style' 'compact' '--predicate' 'process == "kernel" AND (eventMessage CONTAINS[c] "NVG" OR eventMessage CONTAINS[c] "XnuNvgRM" OR eventMessage CONTAINS[c] "Xid")'
+2026-12-18 14:32:27.151 Df log[2549:353f] [com.apple.log:] log run noninteractively, parent: 2548 (bash), args: 'log' 'show' '--start' '2026-12-18 14:31:15' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-18 14:33:03.228 Df log[2614:3780] [com.apple.log:] log run noninteractively, parent: 2613 (bash), args: 'log' 'show' '--start' '2026-12-18 14:32:27' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-18 14:33:13.836 Df log[2636:3811] [com.apple.log:] log run noninteractively, parent: 2635 (bash), args: 'log' 'show' '--start' '2026-12-18 14:33:03' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-18 14:33:24.443 Df log[2661:38f6] [com.apple.log:] log run noninteractively, parent: 2660 (bash), args: 'log' 'show' '--start' '2026-12-18 14:33:14' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-18 14:33:35.029 Df log[2688:39ec] [com.apple.log:] log run noninteractively, parent: 2687 (bash), args: 'log' 'show' '--start' '2026-12-18 14:33:25' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-18 14:33:55.304 Df log[2809:3c04] [com.apple.log:] log run noninteractively, parent: 2808 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 14:34:05.577 Df log[2854:3d0f] [com.apple.log:] log run noninteractively, parent: 2853 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 14:34:58.322 Df log[3181:428b] [com.apple.log:] log run noninteractively, parent: 3096 (bash), args: 'log' 'show' '--start' '2026-12-18 14:34:24' '--style' 'compact' '--predicate' 'sender CONTAINS[c] "XnuNvgRM" OR sender CONTAINS[c] "NVGFramebuffer" OR sender CONTAINS[c] "NVGA" OR eventMessage CONTAINS
+2026-12-18 14:34:59.227 Df log[3196:42b1] [com.apple.log:] log run noninteractively, parent: 3195 (bash), args: 'log' 'show' '--last' 'boot' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-18 14:35:03.650 Df log[3203:4326] [com.apple.log:] log run noninteractively, parent: 1080 (bash), args: 'log' 'show' '--last' 'boot' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-18 14:35:14.959 Df log[3364:44d0] [com.apple.log:] log run noninteractively, parent: 3293 (bash), args: 'log' 'show' '--last' '45m' '--style' 'compact' '--predicate' 'process == "kernel" AND (eventMessage CONTAINS[c] "NVG" OR eventMessage CONTAINS[c] "XnuNvgRM" OR eventMessage CONTAINS[c] "Xid")'
+2026-12-18 14:36:05.901 Df log[3589:4a1d] [com.apple.log:] log run noninteractively, parent: 3586 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-18 14:36:31.721 Df log[3846:4daa] [com.apple.log:] log run noninteractively, parent: 3843 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "scrub" OR (eventMessage CONTAINS "XnuNvgRM" AND eventMessage CONTAINS[c] "clear")'
+2026-12-18 14:55:25.985 Df log[9581:bca4] [com.apple.log:] log run noninteractively, parent: 9536 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 14:55:51.478 Df log[10387:c3c8] [com.apple.log:] log run noninteractively, parent: 9536 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:13:21.463 Df log[12421:fb7b] [com.apple.log:] log run noninteractively, parent: 12384 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:13:48.534 Df log[12877:ff72] [com.apple.log:] log run noninteractively, parent: 12384 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:14:54.163 Df log[13397:1090a] [com.apple.log:] log run noninteractively, parent: 13361 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:15:22.304 Df log[13909:10e18] [com.apple.log:] log run noninteractively, parent: 13361 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:22:02.320 Df log[14658:12926] [com.apple.log:] log run noninteractively, parent: 14622 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:22:32.822 Df log[15106:12cff] [com.apple.log:] log run noninteractively, parent: 14622 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:30:04.588 Df log[15949:1493f] [com.apple.log:] log run noninteractively, parent: 15913 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:30:36.855 Df log[16396:14d74] [com.apple.log:] log run noninteractively, parent: 15913 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:39:50.548 Df log[17230:17366] [com.apple.log:] log run noninteractively, parent: 17194 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:40:27.214 Df log[17687:17816] [com.apple.log:] log run noninteractively, parent: 17194 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:46:31.327 Df log[18499:18c6c] [com.apple.log:] log run noninteractively, parent: 18463 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:47:08.340 Df log[18946:19064] [com.apple.log:] log run noninteractively, parent: 18463 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:51:33.304 Df log[19732:1a171] [com.apple.log:] log run noninteractively, parent: 19695 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 15:52:11.216 Df log[20180:1a57a] [com.apple.log:] log run noninteractively, parent: 19695 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 16:09:49.656 Df log[21682:1d980] [com.apple.log:] log run noninteractively, parent: 21644 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 16:10:31.749 Df log[22134:1de9c] [com.apple.log:] log run noninteractively, parent: 21644 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 16:20:16.475 Df log[23621:2099c] [com.apple.log:] log run noninteractively, parent: 23584 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 16:21:10.987 Df log[24086:2102f] [com.apple.log:] log run noninteractively, parent: 23584 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 16:31:35.776 Df log[25527:2363b] [com.apple.log:] log run noninteractively, parent: 25489 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-18 16:32:24.360 Df log[25980:23aa7] [com.apple.log:] log run noninteractively, parent: 25489 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'

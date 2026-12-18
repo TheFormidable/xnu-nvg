@@ -1,0 +1,43 @@
+ox20 (89c14e00, NVGRM 9E70B15E): build rc=0; test_abi_runtime rc=0, 215 PASS
+tools/tanda/70-cuda.sh k1-results/ox20 api,dylib,vk, una vez, rc=0 en 107 s; sin pánico ni cuelgue; xnvg-xid 0 -> 0
+
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK PASS CUDA cuInit - cuInit(0) in 27.7 ms
+CHECK PASS CUDA contexto - primary ctx + cuMemAlloc + cubin sm_120
+CHECK PASS CUDA kernel-auto - auto PASS words 1024/1024 n=4 cpu_ms p50 0.023 p99 0.068 max 0.068 ge5ms 0 gpu_ms p50 0.014 p99 0.043
+CHECK PASS CUDA kernel-blocking - blocking PASS words 1024/1024 n=4 cpu_ms p50 0.197 p99 0.261 max 0.261 ge5ms 0 gpu_ms p50 0.016 p99 0.030
+CHECK PASS CUDA mem-info - "NVIDIA GeForce RTX 5050" total 7759 MiB, free 4171 of 7759 MiB
+CHECK PASS CUDA mem-memset - words 1024/1024
+CHECK PASS CUDA mem-pinned - kernel->pinned 1024/1024, pinned->device 1024/1024 in 0.9 ms
+CHECK PASS CUDA api-attrs - driver 13050, sm_120, threads/block 1024, uva 1, managed 1, func threads 1024, api 3020, range 12288, memtype 2
+CHECK PASS CUDA api-ptx - words 1024/1024, JIT in 1.1 ms
+CHECK PASS CUDA api-link - words 1024/1024, linked image 4200 bytes
+CHECK PASS CUDA api-ctx - two created contexts: words 1024/1024 and 1024/1024, primary current again 1
+CHECK PASS CUDA api-streams - 4 streams x 8 launches: words 1024 1024 1024 1024 of 1024, callback hits 1 status 0
+CHECK PASS CUDA api-threads - 4 threads x 16 launches: words 1024 1024 1024 1024 of 1024
+CHECK PASS CUDA api-hostreg - kernel->registered 1024/1024, registered->device 1024/1024
+CHECK PASS CUDA api-async - stream-ordered allocation: words 1024/1024
+CHECK PASS CUDA api-graph - two kernel nodes: words 1024/1024 and 1024/1024, replay 1024/1024
+CHECK PASS CUDA api-big - 1 GiB filled, ends 32/32, free 4169 -> 3145 -> 4169 MiB in 4.6 ms
+CHECK PASS CUDA api-errors - 64 TiB alloc = 2, missing function = 500, invalid PTX = 218, kernel afterwards 1024/1024 (rc 0)
+CHECK PASS CUDA api-ipc - memory handle with 21 non-zero bytes
+CHECK FAIL CUDA vk-memory - memory REFUSED cuImportExternalMemory(&xm, &md) = 304 (CUDA_ERROR_OPERATING_SYSTEM)
+CHECK FAIL CUDA vk-semaphore - semaphore REFUSED cuImportExternalSemaphore(&xs, &sd) = 304 (CUDA_ERROR_OPERATING_SYSTEM)
+CHECK PASS CUDA dylib - words 1024/1024, 3 pass(es)
+CHECK PASS CUDA dylib-procesos - 3 procesos a la vez, 8 pasadas cada uno, 1024/1024
+CHECK PASS CUDA dylib-ipc - CUDA_DYLIB_IPC importer PASS words 1024/1024 read from the other process's memory
+CHECK PASS CUDA dylib-cudart - memset+copies 1048576/1048576, host->device->pinned (async) 1048576/1048576
+CHECK PASS CUDA dylib-nvrtc - CUDA C++ compiled at run time (961 bytes of PTX), words 4096/4096
+CHECK PASS CUDA dylib-cublas - sgemm 192x160x224 max err 1.85e-06 (0 bad), saxpy max err 2.00e-06 (0 bad), sdot -1736.1809 vs CPU -1736.1810, dgemm 64 (0 bad)
+CHECK FAIL CUDA dylib-nvml - NVML_DYLIB_GPU REFUSED nvmlDeviceGetHandleByIndex_v2(0, &dev) = 2 (Invalid Argument)
+CHECK SKIP CUDA dylib-sdk - sin cadena de compilación CUDA (tools/cuda-toolkit.sh DIR sdk + clang con NVPTX)
+CHECK PASS CUDA dylib-xid - xnvg-xid count 0 antes y después
+CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)
+CHECK FAIL CUDA recursos - RES done fds=23 sockets=5 rm_live=50 threads=3 rss_mb=464.9 (tras cuInit: 45)
+CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos
+
+vk: EXPORT_INFO_NATIVE rc=0 export_state=1; luego NVG_CONTROL_REFUSED cmd=0x3d0c size=652 errno=95 en memoria y semáforo
+nvml: NVG_CONTROL_GENERIC cmd=0x279 native=0x0 size=12 rc=22
+RES before_vk_interop fds=47 sockets=14 rm_live=120 threads=11
+RES after_vk_interop fds=47 sockets=14 rm_live=123 threads=11
+RES done fds=23 sockets=5 rm_live=50 threads=3
