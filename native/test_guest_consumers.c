@@ -6,6 +6,7 @@
 #include "guest_consumers.h"
 #include "guest_fd.h"
 #include "vfd.h"
+#include "uvm_fd.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +14,7 @@
 #include <sys/mman.h>
 int *nvg_errno_location(void);
 int nvg_munmap(void *,size_t);
+int nvg_vm_guest_owns(const void *,size_t);
 int nvg_fflush(FILE *);
 int nvg_fprintf(FILE *,const char *,...);
 size_t nvg_fread(void *,size_t,size_t,FILE *),nvg_fwrite(const void *,size_t,size_t,FILE *);
@@ -20,6 +22,21 @@ static unsigned opened,closed;
 static int op(void *p,uintptr_t *out){(void)p;*out=++opened;return 0;}
 static int caps(void *p,uintptr_t c,uint64_t *out){(void)p;assert(c);*out=7;return 0;}
 static void cl(void *p,uintptr_t c){(void)p;assert(c);closed++;}
+/* /dev/nvidia-uvm: a transport whose MMAP puts pages at the address, as the kext's uvm_mmap does */
+static int u_open(void *c,uintptr_t *out){(void)c;*out=1;return 0;}
+static int u_bind(void *c,uintptr_t k,int fd){(void)c;(void)k;(void)fd;return 0;}
+static int u_call(void *c,uintptr_t k,uint32_t cmd,uint64_t a,long *r){(void)c;(void)k;(void)cmd;(void)a;*r=0;return 0;}
+static void u_close(void *c,uintptr_t k){(void)c;(void)k;}
+static int u_mmaps,u_munmaps;static uint64_t u_addr,u_len,u_off;
+static int u_mmap(void *c,uintptr_t k,uint64_t addr,uint64_t len,uint32_t prot,uint64_t off,long *r){
+    (void)c;(void)k;(void)prot;u_mmaps++;u_addr=addr;u_len=len;u_off=off;
+    void *v=mmap((void *)(uintptr_t)addr,len,PROT_READ|PROT_WRITE,MAP_ANON|MAP_PRIVATE|MAP_FIXED,-1,0);
+    *r=v==(void *)(uintptr_t)addr?0:-12;return 0;
+}
+static int u_munmap(void *c,uintptr_t k,uint64_t addr,uint64_t len,long *r){
+    (void)c;(void)k;u_munmaps++;u_addr=addr;u_len=len;*r=munmap((void *)(uintptr_t)addr,len)?-22:0;return 0;
+}
+static const struct nvg_uvm_ops uvm_ops={u_open,u_bind,u_call,u_close,u_mmap,u_munmap};
 int main(void){
     struct nvg_vfd_ops ops={op,caps,cl};assert(!nvg_vfd_init(&ops,NULL));
     int *e=nvg_errno_location();
@@ -66,6 +83,21 @@ int main(void){
     assert(nvg_guest_fopen(file,"rx")==NULL&&*e==22);
     assert(nvg_guest_fopen(file,"rbc")==NULL&&*e==22);
     assert(!unlink(file)&&!rmdir(dir));
+    /* libcuda's semaphore pool: MAP_SHARED|MAP_FIXED of the uvm fd at offset == address, inside its reservation */
+    {
+        assert(!nvg_uvm_set_ops(&uvm_ops,NULL));
+        int u=nvg_guest_open("/dev/nvidia-uvm",2,0);assert(u>=3);
+        char *r=nvg_guest_mmap(NULL,0x4000,0,0x22,-1,0);assert(r!=MAP_FAILED);
+        char *pool=r+0x1000;int64_t at=(int64_t)(uintptr_t)pool;
+        assert(nvg_guest_mmap(pool,0x2000,3,0x11,u,at+0x1000)==MAP_FAILED&&*e==22&&!u_mmaps);   /* offset != address */
+        assert(nvg_guest_mmap(pool,0x2000,3,0x01,u,at)==MAP_FAILED&&*e==22&&!u_mmaps);          /* not MAP_FIXED */
+        assert(nvg_guest_mmap((void *)0x10000,0x2000,3,0x11,u,0x10000)==MAP_FAILED&&*e==22&&!u_mmaps);   /* not the guest's */
+        assert(nvg_guest_mmap(pool,0x2000,3,0x11,u,at)==pool&&u_mmaps==1&&u_addr==(uint64_t)at&&u_len==0x2000&&u_off==(uint64_t)at);
+        pool[0]=1;pool[0x1fff]=2;
+        assert(!nvg_guest_munmap(r,0x4000)&&u_munmaps==1&&u_addr==(uint64_t)at&&u_len==0x2000);   /* the pool by MUNMAP, the rest by the bridge */
+        assert(!nvg_vm_guest_owns(r,0x1000)&&!nvg_vm_guest_owns(r+0x3000,0x1000));
+        assert(!nvg_guest_close(u));
+    }
     assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
-    puts("GUEST_CONSUMER_FIXTURE PASS: FILE/DIR ownership, glibc 'e' fopen mode (close-on-exec), guest fileno, fstat, shared mmap, openat and device refusal");
+    puts("GUEST_CONSUMER_FIXTURE PASS: FILE/DIR ownership, glibc 'e' fopen mode (close-on-exec), guest fileno, fstat, shared mmap, openat and device refusal; /dev/nvidia-uvm mmap of a semaphore pool through the kext and its munmap");
 }
