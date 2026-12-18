@@ -2,6 +2,34 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 18-dic-2026
+
+**Arranques K1 desde el USB (reinicio8 y reinicio9), sin pánicos ni Xid**
+- reinicio8: XnuNvgRM con los cambios de CUDA, NVGA 0.6.50 (cerrojo propio del copy engine; página A1 apagada por defecto). Tanda 73 PASS, 0 FAIL, 12 SKIP.
+- reinicio9: XnuNvgRM con R6 (tope de páginas fijadas a 3/4 de la RAM, salvo root y WindowServer, como la referencia) y NVGFB 0.1.12.
+
+**Pantalla**
+- **Cambio de tasa de refresco** (NVGFB 0.1.12, 1806a33): el flip pendiente se drena antes de quitar el vblank, como espera nvidia-drm antes de un modeset. Antes NVGFB rechazaba el cambio con «flip pending at light». Validado por Isaac en reinicio9.
+
+**CUDA y OptiX** (runtime libnvg_abi)
+- CUDA pasa de punta a punta en la GPU: contexto, `cuMemAlloc`, cubin sm_120 y kernels (cuc20). Arreglos: MAP_FIXED como Linux (8b63622, 4c1dc59), BINAPI 0x20810108 y NVOS02 clase 0x71 al RM (f1743cc, 676da67).
+- OptiX corre su fase en la GPU (rt_probe fase o).
+
+**Juegos y apps**
+- **No Man's Sky entra al mundo** (final33, 369–462 pipelines, 0 Xid):
+  - `currentAllocatedSize` cuenta todos los recursos (05c5846).
+  - El driver ve la RAM real por `/proc/meminfo`, tanto con fopen como con open+read (8c4d0b2, 20988bd): heap1 pasa de 1,5 GiB a 24 GiB.
+  - Copia buffer→textura 3D con `bytesPerImage` que no es múltiplo de filas (fe4ca13).
+  - Redonación cuando el driver pide COMPILE_REQUIRED (af8d87eb).
+  - `sample_compare` sobre texturas del heap (13080d1).
+  - Queda una rejilla sobre la imagen; en diagnóstico con NVG_PASS_DUMP.
+- **Minecraft con el Vulkan propietario** (MoltenVK redirigido, `tools/vulkan-apps.sh`): reservas de VA tipadas DEPTH/TEXTURE (570830d).
+- **WebGL de Firefox con el GL de NVIDIA**: `eglBindAPI` por hilo (ec93517c). `NVGGL_APPLE=1` deja un proceso en el GL de Apple (G3 medible).
+
+**Metal**
+- `replaceRegion` sin espera fuera de WindowServer (M28, a04cd7e): 49,6 µs frente a 105,4 µs.
+- Kernels de cada biblioteca nueva compilados en segundo plano (M27): pipelines 2,8 veces más rápidos.
+
 ## 17-dic-2026
 
 **Arranques K1 desde el USB (reinicio2 a reinicio7), todos sin pánico**
