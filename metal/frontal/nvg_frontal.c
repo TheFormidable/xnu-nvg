@@ -7,9 +7,11 @@
 #include <unistd.h>
 #include "nvg_shader.h"
 #include "nvg_ngx.h"
+#include "nvg_game_priority.h"
 #include <sys/stat.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
+#include <CoreFoundation/CoreFoundation.h>
 #endif
 
 /* NGX for MetalFX (metal/docs/13): only in a process that has MetalFX loaded (it is linked by the apps that use it) and
@@ -60,6 +62,23 @@ static void ngx_start(struct nvg_frontal *f, struct nvg_ngx *n, PFN_vkGetInstanc
     else { f->ngx = n; snprintf(ngx_why, sizeof ngx_why, "started"); }
 }
 
+/* M33: the main bundle's Info.plist says the process is a game (LSSupportsGameMode or a games category) */
+static int process_is_game(void)
+{
+#ifdef __APPLE__
+    CFBundleRef b = CFBundleGetMainBundle();
+    if (!b) return 0;
+    CFTypeRef gm = CFBundleGetValueForInfoDictionaryKey(b, CFSTR("LSSupportsGameMode"));
+    int supports = gm && CFGetTypeID(gm) == CFBooleanGetTypeID() && CFBooleanGetValue((CFBooleanRef)gm);
+    char cat[128] = "";
+    CFTypeRef c = CFBundleGetValueForInfoDictionaryKey(b, CFSTR("LSApplicationCategoryType"));
+    if (c && CFGetTypeID(c) == CFStringGetTypeID()) CFStringGetCString((CFStringRef)c, cat, sizeof cat, kCFStringEncodingUTF8);
+    return nvg_game_is_game(supports, cat[0] ? cat : NULL);
+#else
+    return 0;
+#endif
+}
+
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *f, char *why, size_t why_len)
 {
@@ -69,7 +88,8 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
     if (nvg_frontal_runtime_open(app, &f->runtime, &gipa, &lk, &gi, why, why_len)) return -1;
     /* ray tracing is opt-in: the driver loads its CUDA module for a device with acceleration structures (README-rt.md) */
     const char *rt = getenv("NVGMETAL_RAYTRACING");
-    struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt && !strcmp(rt, "1") ? NVG_DEV_RAY_TRACING : 0), app,
+    struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt && !strcmp(rt, "1") ? NVG_DEV_RAY_TRACING : 0) |
+                                  (getenv("NVG_GAME_GPU_PRIORITY") && process_is_game() ? NVG_DEV_GAME : 0), app,
                                   NULL, 0 };
     struct nvg_ngx *ngx = ngx_load(f->runtime);
     if (ngx) nvg_ngx_device_extensions(ngx, &di.ngx_exts, &di.n_ngx_exts);

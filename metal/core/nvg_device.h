@@ -39,6 +39,7 @@ struct nvg_device;
 #define NVG_DEV_EXPORTABLE_TIMELINE 0x1u   /* physical timeline exportable as an fd (NVGAccelerator holds) */
 #define NVG_DEV_PROBE               0x4u   /* layout oracles only (pb47/pb48): also enable tessellationShader and VK_EXT_mutable_descriptor_type when present; NVGMetal never sets it */
 #define NVG_DEV_RAY_TRACING         0x2u   /* enable VK_KHR_acceleration_structure + VK_KHR_ray_query when the driver has them (nvg_rt.h) */
+#define NVG_DEV_GAME                0x8u   /* the process is a game (Info.plist): with NVG_GAME_GPU_PRIORITY=1 its queue asks for high priority (nvg_game_priority.h) */
 struct nvg_device_info {
     PFN_vkGetInstanceProcAddr gipa;   /* the driver's, from nvg_runtime_vk (no loader) */
     uint32_t require_vendor;          /* 0x10de in NVGMetal; 0 accepts any (host tests on a CPU implementation) */
@@ -111,6 +112,7 @@ struct nvg_device_caps {
                                           [[color(n)]] reads the attachment itself (nvg_render.c fetch_prepare), no copies */
     uint32_t fragment_stores, vertex_stores;      /* fragment/vertexPipelineStoresAndAtomics (write textures, buffers) */
     uint32_t queue_family;                        /* the family of the one queue (graphics and compute) */
+    uint32_t global_priority;                     /* M33: VK_QUEUE_GLOBAL_PRIORITY_*_KHR granted to the queue, 0 the default */
     /* VkPhysicalDeviceVulkan12Properties: the update-after-bind limits per stage (the heap's counts fit in them) */
     uint32_t uab_sampled_images, uab_storage_images, uab_samplers, uab_resources;
     /* what one MTLBuffer can be (nvg_caps_max_buffer_length): VkPhysicalDeviceVulkan13Properties.maxBufferSize,
