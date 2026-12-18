@@ -837,6 +837,22 @@ static int next_memory_diag(int fd,unsigned long request,void *arg){
             rc,p.a.object,p.a.flags,(unsigned long long)p.a.limit,!!p.a.memory,p.a.status);fflush(stderr);errno=saved;}
         return rc;
     }
+    /* NVOS02 of NV01_MEMORY_SYSTEM_OS_DESCRIPTOR: this process's own pages, pinned by RM (vfd.c) */
+    if(request==NVG_IOCTL_ALLOC_MEMORY_FD&&p.a.cls==NVG_RM_OS_DESCRIPTOR){
+        const uint64_t address=p.a.memory;
+        int rc=nvg_guest_alloc_os_descriptor(fd,&p.a);
+        if(!rc){
+            p.a.memory=address;
+#ifdef __APPLE__
+            if(mach_vm_write(mach_task_self(),(uintptr_t)arg,(vm_offset_t)(uintptr_t)&p.a,sizeof(p.a))!=KERN_SUCCESS){*nvg_errno_location()=14;return -1;}
+#else
+            memcpy(arg,&p.a,sizeof(p.a));
+#endif
+        }
+        {int saved=errno,ge=*nvg_errno_location();fprintf(stderr,"NVG_OSDESC_RESULT rc=%d errno=%d object=0x%x flags=0x%x address=0x%llx limit=0x%llx status=0x%x\n",
+            rc,rc?ge:0,p.a.object,p.a.flags,(unsigned long long)address,(unsigned long long)p.a.limit,p.a.status);fflush(stderr);errno=saved;*nvg_errno_location()=ge;}
+        return rc;
+    }
     if(request==NVG_IOCTL_MAP_MEMORY_FD||request==NVG_IOCTL_UPDATE_MAPPING||request==NVG_IOCTL_UNMAP_MEMORY){
         int rc=request==NVG_IOCTL_MAP_MEMORY_FD?nvg_guest_map_prepare(fd,&p.m):
             request==NVG_IOCTL_UPDATE_MAPPING?nvg_guest_map_update(fd,&p.u):nvg_guest_map_unmap(fd,&p.f);
