@@ -404,6 +404,21 @@ void *nvg_optional_setmntent(const char *file, const char *mode) { (void)mode; n
 void *nvg_optional_getmntent_r(void *fp, void *m, char *buf, int n) { (void)fp; (void)m; (void)buf; (void)n; return NULL; }
 int nvg_optional_endmntent(void *fp) { (void)fp; return 1; }
 void *nvg_optional_fdopendir(int fd) { (void)fd; refuse(R_FDOPENDIR, 38); return NULL; }
+/* libnvfatbin: C locale only (as the gettext bridges), stdio buffering on the host FILE the guest holds */
+char *nvg_optional_setlocale(int category, const char *locale) {
+    (void)category;
+    static char c_name[] = "C";
+    return !locale || !*locale || !strcmp(locale, "C") || !strcmp(locale, "POSIX") ? c_name : NULL;
+}
+char *nvg_optional_bindtextdomain(const char *domain, const char *dir) {
+    static char dflt[] = "/usr/share/locale";
+    if (!domain || !*domain) { fail(22); return NULL; }
+    return dir ? (char *)(uintptr_t)dir : dflt;   /* no catalogue is ever loaded */
+}
+int nvg_optional_setvbuf(FILE *f, char *buf, int mode, size_t size) {
+    if (!f || mode < 0 || mode > 2) { fail(22); return -1; }   /* _IOFBF 0, _IOLBF 1, _IONBF 2 on both systems */
+    return setvbuf(f, buf, mode, size);
+}
 /* cuBLAS: tzset (the host's zone database), the fortified realpath and C++ thread_local destructors */
 void nvg_optional_tzset(void) { tzset(); }
 char *nvg_realpath(const char *, char *);

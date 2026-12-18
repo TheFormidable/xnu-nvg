@@ -272,7 +272,10 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   'libcublas.so.12':46,'libcublasLt.so.12':47,
                   # NVIDIA's NVML (built with the stack protector: native/fs_guard.c). When present it serves
                   # libnvidia-ml.so.1 instead of our own NVML (id 37).
-                  'libnvidia-ml.so.'+VERSION:48}
+                  'libnvidia-ml.so.'+VERSION:48,
+                  # CUDA build tools' libraries (fat binaries and the device linker): what a CUDA compiler driver
+                  # needs to turn PTX into the image a program registers with the runtime.
+                  'libnvfatbin.so.12':49,'libnvJitLink.so.12':50}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
 OPTIONAL_NEEDS={'libcublas.so.12':['libcublasLt.so.12']}

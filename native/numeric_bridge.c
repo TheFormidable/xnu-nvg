@@ -190,4 +190,6 @@ int64_t nvg_time(int64_t *out){
 float nvg_fminf(float a,float b){return fminf(a,b);}
 float nvg_fmaxf(float a,float b){return fmaxf(a,b);}
 float nvg_roundf(float a){return roundf(a);}
+/* libgcc's 128-bit unsigned division (cuBLAS): the host compiler's own, same ABI (two 128-bit integers by value) */
+unsigned __int128 nvg___udivti3(unsigned __int128 a,unsigned __int128 b){return a/b;}
 float nvg_fmaf(float a,float b,float c){return fmaf(a,b,c);}   /* cuBLAS */

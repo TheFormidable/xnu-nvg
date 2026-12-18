@@ -29,6 +29,9 @@ toolkit libcudart.so.12 libcudart.so.12 cudart '^(cuda|__cuda)'
 toolkit libnvrtc.so.12 libnvrtc.so.12 nvrtc '^nvrtc'
 toolkit libcublas.so.12 libcublas.so.12 cublas '^cublas'
 toolkit libnvidia-ml.so.620.70.06 libnvidia-ml.so.1 nvidia-ml '^nvml'   # NVML (driver pack), for monitoring tools
+# NVIDIA's PTX compiler and fat-binary library, behind the two commands a CUDA compiler driver runs (tools/)
+toolkit libnvidia-ptxjitcompiler.so.620.70.06 libnvidia-ptxjitcompiler.so.1 nvptxcompiler '^nvPTXCompiler'
+toolkit libnvfatbin.so.12 libnvfatbin.so.12 nvfatbin '^nvFatbin'
 # host test: a stand-in runtime in a directory of its own, named like the real one
 T=$O/cuda-test; rm -rf "$T"; mkdir -p "$T"
 if [ $fmt = macho ]; then "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -dynamiclib -install_name @rpath/$rt test_cuda_fake_runtime.c -o "$T/$rt"
@@ -45,4 +48,24 @@ NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>/dev/null
 [ $fmt = macho ] && [ -r "$O/libcublas.dylib" ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cublas_dylib_gpu.c -L"$O" -lcublas -lcudart "${rpath[@]}" -o "$O/cublas_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libnvidia-ml.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvml_dylib_gpu.c -L"$O" -lnvidia-ml "${rpath[@]}" -o "$O/nvml_dylib_gpu"
 [ $fmt = macho ] && codesign -f -s - "$O/$lib" >/dev/null 2>&1 || true
+# The CUDA toolkit tree for building CUDA programs on this Mac (headers and libdevice come from
+# tools/cuda-toolkit.sh DIR sdk): clang -x cuda --cuda-path=$S finds include/, nvvm/libdevice, bin/ptxas, bin/fatbinary
+# and version.json there; lib/ holds the .dylib a program links. NVG_CUDA_CLANG names the clang++ to test with
+# (one with the NVPTX target; Apple's has none), else Homebrew's llvm.
+S=$(cd "$D/.." && pwd)/cuda-sdk
+if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbin.dylib" ] && [ -r "$O/libnvptxcompiler.dylib" ] && [ -r "$O/libcudart.dylib" ]; then
+  mkdir -p "$S/bin" "$S/lib"; ln -sfn lib "$S/lib64"
+  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/nvg_ptxas.c -L"$O" -lnvptxcompiler -Wl,-rpath,"$O" -o "$S/bin/ptxas"
+  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/nvg_fatbinary.c -L"$O" -lnvfatbin -Wl,-rpath,"$O" -o "$S/bin/fatbinary"
+  for l in "$O"/libcuda.dylib "$O"/libcudart.dylib "$O"/libcublas.dylib "$O"/libnvrtc.dylib "$O"/libnvidia-ml.dylib "$O"/libnvfatbin.dylib; do [ -r "$l" ] && ln -sf "$l" "$S/lib/"; done
+  printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
+  echo "CUDA Version 12.9.79" > "$S/version.txt"
+  K=$(printenv NVG_CUDA_CLANG || true)
+  [ -n "$K" ] || for k in /usr/local/opt/llvm/bin/clang++ /opt/homebrew/opt/llvm/bin/clang++; do [ -x "$k" ] && { K=$k; break; }; done
+  if [ -n "$K" ] && "$K" --print-targets 2>/dev/null | grep -q nvptx64; then
+    sdk=$(xcrun --sdk macosx --show-sdk-path)
+    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -std=c++17 -O2 -arch x86_64 -isysroot "$sdk" sdk_axpy_gpu.cu \
+      -L"$O" -lcudart -Wl,-rpath,"$O" -o "$O/sdk_axpy_gpu" && echo "CUDA_SDK BUILD PASS $S ($("$K" --version | head -1))"
+  else echo "CUDA_SDK SKIP compile test: no clang with the NVPTX target (brew install llvm, or NVG_CUDA_CLANG)"; fi
+else [ $fmt = macho ] && echo "CUDA_SDK SKIP: $S/include or the nvfatbin/nvptxcompiler/cudart dylibs are missing (tools/cuda-toolkit.sh DIR sdk)"; fi
 echo "CUDA_DYLIB BUILD PASS $O/$lib"

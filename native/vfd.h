@@ -39,6 +39,7 @@ int nvg_vfd_register(nvg_vfd,nvg_vfd);
 int nvg_vfd_attach_gpus_fd(nvg_vfd,const struct nvg_attach_fd *);
 int nvg_vfd_export_fd(nvg_vfd,nvg_vfd,struct nvg_rm_control *,const struct nvg_export_fd *);
 int nvg_vfd_import_fd(nvg_vfd,nvg_vfd,struct nvg_rm_control *,const struct nvg_import_fd *);
+int nvg_vfd_export_info(nvg_vfd,nvg_vfd,struct nvg_rm_control *);
 int nvg_vfd_enable_surface_share(nvg_surf_share_fn);
 int nvg_vfd_surface_token(nvg_vfd,uint32_t surface,uint32_t plane,uint64_t size);
 int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_t *status);

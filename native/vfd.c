@@ -4826,6 +4826,44 @@ int nvg_vfd_import_fd(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg,const
     }
     pthread_mutex_unlock(&lock);return rc;
 }
+/* NV0000_CTRL_CMD_OS_UNIX_GET_EXPORT_OBJECT_INFO: forwarded to RM for an export this process made, with the source
+ * file's native client index in place of the guest descriptor (as the import sends it); RM's answer goes back with
+ * the guest's own descriptor number restored. */
+int nvg_vfd_export_info(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg){
+    if(!arg)return 14;
+    if(arg->cmd!=NVG_EXPORT_OBJECT_INFO||arg->flags||arg->size<4||arg->size>NVG_EXPORT_OBJECT_INFO_MAX||!arg->params)return 95;
+    unsigned char local[NVG_EXPORT_OBJECT_INFO_MAX];int32_t guest_fd=0;
+    int rc=caps_copyin(local,arg->params,arg->size);
+    if(rc)return rc;
+    memcpy(&guest_fd,local,4);
+    pthread_mutex_lock(&lock);
+    int i=find(self),j=find(from);rc=9;uint32_t status=UINT32_MAX;
+    if(ready&&i>=0&&j>=0){
+        struct object *s=&objects[handles[i].object],*e=&objects[handles[j].object];
+        struct discovery_root *r=find_discovery_root(s,arg->client);
+        if(s->device||e->device)rc=25;
+        else if(!root_discovery||!index_query)rc=95;
+        else if(s->root_uncertain)rc=16;
+        else if(e->export_state!=1||!r||arg->object!=r->handle||!root_access(r))rc=22;
+        else{
+            uint32_t idx=0;
+            rc=index_query(context,e->cookie,&idx);
+            if(!rc&&idx>INT32_MAX)rc=5;
+            if(!rc){
+                const int32_t nfd=(int32_t)idx;memcpy(local,&nfd,4);
+                struct nvg_rm_control q={.client=r->handle,.object=r->handle,.cmd=NVG_EXPORT_OBJECT_INFO,.params=(uintptr_t)local,.size=arg->size,.status=UINT32_MAX};
+                rc=root_discovery(context,s->cookie,&q);
+                if(!rc&&(q.client!=r->handle||q.object!=r->handle||q.cmd!=NVG_EXPORT_OBJECT_INFO||q.flags||q.params!=(uintptr_t)local||q.size!=arg->size||q.status==UINT32_MAX))rc=5;
+                status=q.status;
+            }
+        }
+        fprintf(stderr,"NVG_EXPORT_INFO_NATIVE rc=%d status=0x%x export_state=%d\n",rc,status,e->export_state);
+    }
+    pthread_mutex_unlock(&lock);
+    if(!rc){memcpy(local,&guest_fd,4);rc=caps_copyout(arg->params,local,arg->size);}
+    if(!rc)arg->status=status;
+    return rc;
+}
 static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h){
     if(r&&h)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==h)return &r->heaps[k];
     return NULL;
@@ -6388,7 +6426,9 @@ static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
         if(o->device)rc=25;
         else if(!root_discovery||!register_query)rc=95;
         else if(o->root_uncertain)rc=16;
-        else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!(native=handle_native(r,arg->object)))rc=22;
+        /* a control on the client itself needs no card: a management client (NVML) asks RM about the GPUs before it
+         * attaches to any (NV0000 GPU_QUERY_DRAIN_STATE 0x279), and RM answers that for any client */
+        else if(!r||!root_access(r)||(arg->object!=r->handle&&(!r->numa_known||!o->card_known))||!(native=handle_native(r,arg->object)))rc=22;
         else{
             struct nvg_rm_control q={.client=r->handle,.object=native,.cmd=arg->cmd,.flags=arg->flags,.params=(uintptr_t)local,.size=arg->size,.status=UINT32_MAX};
             rc=root_discovery(context,o->cookie,&q);
