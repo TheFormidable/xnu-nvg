@@ -66,6 +66,7 @@ static int init_locked(void) {
     if (rc == NVG_NVML_SUCCESS && n > NVG_NVML_DEVICE_MAX) rc = NVG_NVML_ERROR_UNKNOWN;
     for (unsigned k = 0; rc == NVG_NVML_SUCCESS && k < n; k++) {
         if (f[k].size < sizeof(struct nvg_nvml_device_facts)) rc = NVG_NVML_ERROR_UNKNOWN;
+        else if ((!f[k].name_status && !memchr(f[k].name, 0, sizeof f[k].name)) || (!f[k].driver_status && !memchr(f[k].driver, 0, sizeof f[k].driver))) rc = NVG_NVML_ERROR_UNKNOWN;
         else if (!f[k].uuid_status && !memchr(f[k].uuid, 0, sizeof f[k].uuid)) rc = NVG_NVML_ERROR_UNKNOWN;
     }
     if (rc != NVG_NVML_SUCCESS) {
@@ -166,6 +167,108 @@ EXPORT int nvg_nvml_DeviceGetUUID(void *h, char *uuid, unsigned length) {
     pthread_mutex_unlock(&lock);
     return rc;
 }
+/* ---------- what libnvoptix asks (OptiX): facts read from RM, or NVML's own error when there is none ---------- */
+static int copy_out(char *out, unsigned length, const char *s) {
+    size_t n = strlen(s) + 1;
+    if (length < n) return NVG_NVML_ERROR_INSUFFICIENT_SIZE;
+    memcpy(out, s, n); return NVG_NVML_SUCCESS;
+}
+EXPORT int nvg_nvml_DeviceGetName(void *h, char *name, unsigned length) {
+    pthread_mutex_lock(&lock);
+    struct device *d; int rc = device_call(h, name, &d);
+    if (!rc) rc = d->f.name_status;
+    if (!rc) rc = copy_out(name, length, d->f.name);
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+EXPORT int nvg_nvml_SystemGetDriverVersion(char *version, unsigned length) {
+    pthread_mutex_lock(&lock);
+    int rc = !init_count ? NVG_NVML_ERROR_UNINITIALIZED : !version ? NVG_NVML_ERROR_INVALID_ARGUMENT : !ndev ? NVG_NVML_ERROR_UNKNOWN : devs[0].f.driver_status;
+    if (!rc) rc = copy_out(version, length, devs[0].f.driver);
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+/* nvmlPciInfo_t as the unversioned nvmlDeviceGetPciInfo fills it: busId[16], five words, four reserved words. */
+struct nvml_pci_v1 { char bus_id[16]; uint32_t domain, bus, device, pci_device_id, pci_subsystem_id, reserved[4]; };
+_Static_assert(sizeof(struct nvml_pci_v1) == 52, "nvmlPciInfo_t (v1)");
+static void bus_id(const struct nvg_nvml_device_facts *f, char *out, size_t cap, int wide) {
+    snprintf(out, cap, wide ? "%08X:%02X:%02X.0" : "%04X:%02X:%02X.0", f->pci_domain, f->pci_bus, f->pci_slot);
+}
+EXPORT int nvg_nvml_DeviceGetPciInfo(void *h, void *out) {
+    pthread_mutex_lock(&lock);
+    struct device *d; int rc = device_call(h, out, &d);
+    if (!rc) rc = d->f.pci_status;
+    if (!rc) {
+        struct nvml_pci_v1 p; memset(&p, 0, sizeof p);
+        bus_id(&d->f, p.bus_id, sizeof p.bus_id, 0);
+        p.domain = d->f.pci_domain; p.bus = d->f.pci_bus; p.device = d->f.pci_slot;
+        p.pci_device_id = d->f.pci_device_id; p.pci_subsystem_id = d->f.pci_subsystem_id;
+        memcpy(out, &p, sizeof p);
+    }
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+static int same_text(const char *a, const char *b) {
+    for (; *a && *b; a++, b++) { int x = *a, y = *b; if (x >= 'a' && x <= 'z') x -= 32; if (y >= 'a' && y <= 'z') y -= 32; if (x != y) return 0; }
+    return !*a && !*b;
+}
+EXPORT int nvg_nvml_DeviceGetHandleByPciBusId(const char *id, void **device) {
+    pthread_mutex_lock(&lock);
+    int rc = !init_count ? NVG_NVML_ERROR_UNINITIALIZED : (!id || !device) ? NVG_NVML_ERROR_INVALID_ARGUMENT : NVG_NVML_ERROR_NOT_FOUND;
+    for (unsigned k = 0; rc == NVG_NVML_ERROR_NOT_FOUND && k < ndev; k++) {
+        char a[16], b[24]; bus_id(&devs[k].f, a, sizeof a, 0); bus_id(&devs[k].f, b, sizeof b, 1);
+        if (same_text(id, a) || same_text(id, b)) { *device = &devs[k]; rc = NVG_NVML_SUCCESS; }
+    }
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+EXPORT int nvg_nvml_DeviceGetHandleByUUID(const char *uuid, void **device) {
+    pthread_mutex_lock(&lock);
+    int rc = !init_count ? NVG_NVML_ERROR_UNINITIALIZED : (!uuid || !device) ? NVG_NVML_ERROR_INVALID_ARGUMENT : NVG_NVML_ERROR_NOT_FOUND;
+    for (unsigned k = 0; rc == NVG_NVML_ERROR_NOT_FOUND && k < ndev; k++)
+        if (!devs[k].f.uuid_status && !strcmp(uuid, devs[k].f.uuid)) { *device = &devs[k]; rc = NVG_NVML_SUCCESS; }
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+struct nvml_memory { uint64_t total, free_bytes, used; };
+EXPORT int nvg_nvml_DeviceGetMemoryInfo(void *h, void *out) {
+    pthread_mutex_lock(&lock);
+    struct device *d; int rc = device_call(h, out, &d);
+    if (!rc && !backend.memory) rc = NVG_NVML_ERROR_NOT_SUPPORTED;
+    struct nvml_memory m = { 0, 0, 0 };
+    if (!rc) rc = backend.memory(backend.ctx, d->f.gpu_id, &m.total, &m.free_bytes);
+    if (!rc && m.free_bytes > m.total) rc = NVG_NVML_ERROR_UNKNOWN;
+    if (!rc) { m.used = m.total - m.free_bytes; memcpy(out, &m, sizeof m); }
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+EXPORT int nvg_nvml_DeviceGetComputeMode(void *h, int *mode) {
+    pthread_mutex_lock(&lock);
+    struct device *d; int rc = device_call(h, mode, &d);
+    if (!rc) rc = d->f.compute_status;
+    if (!rc) *mode = (int)d->f.compute_mode;
+    pthread_mutex_unlock(&lock);
+    return rc;
+}
+/* Changing the compute mode is root's in NVML; this process never is. */
+EXPORT int nvg_nvml_DeviceSetComputeMode(void *h, int mode) {
+    (void)mode;
+    pthread_mutex_lock(&lock);
+    struct device *d; int rc = device_call(h, &mode, &d);
+    pthread_mutex_unlock(&lock);
+    return rc ? rc : NVG_NVML_ERROR_NO_PERMISSION;
+}
+/* NVLink: not read from RM here, so NVML's answer for a query it cannot serve. */
+static int nvlink(void *h, const void *out) {
+    pthread_mutex_lock(&lock);
+    struct device *d; int rc = device_call(h, out, &d);
+    pthread_mutex_unlock(&lock);
+    return rc ? rc : NVG_NVML_ERROR_NOT_SUPPORTED;
+}
+EXPORT int nvg_nvml_DeviceGetNvLinkCapability(void *h, unsigned link, int cap, unsigned *result) { (void)link; (void)cap; return nvlink(h, result); }
+EXPORT int nvg_nvml_DeviceGetNvLinkState(void *h, unsigned link, int *active) { (void)link; return nvlink(h, active); }
+EXPORT int nvg_nvml_DeviceGetNvLinkRemotePciInfo(void *h, unsigned link, void *pci) { (void)link; return nvlink(h, pci); }
+
 EXPORT const char *nvg_nvml_ErrorString(int result) {
     switch (result) {
     case NVG_NVML_SUCCESS: return "Success";
@@ -237,6 +340,15 @@ static const struct nvg_nvml_symbol symbols[] = {
     { "nvmlDeviceGetArchitecture", (void *)nvg_nvml_DeviceGetArchitecture, 0 },
     { "nvmlDeviceGetUUID", (void *)nvg_nvml_DeviceGetUUID, 0 },
     { "nvmlErrorString", (void *)nvg_nvml_ErrorString, 0 },
+    { "nvmlDeviceGetName", (void *)nvg_nvml_DeviceGetName, 0 }, { "nvmlSystemGetDriverVersion", (void *)nvg_nvml_SystemGetDriverVersion, 0 },
+    { "nvmlDeviceGetPciInfo", (void *)nvg_nvml_DeviceGetPciInfo, 0 },
+    { "nvmlDeviceGetHandleByPciBusId", (void *)nvg_nvml_DeviceGetHandleByPciBusId, 0 },
+    { "nvmlDeviceGetHandleByUUID", (void *)nvg_nvml_DeviceGetHandleByUUID, 0 },
+    { "nvmlDeviceGetMemoryInfo", (void *)nvg_nvml_DeviceGetMemoryInfo, 0 },
+    { "nvmlDeviceGetComputeMode", (void *)nvg_nvml_DeviceGetComputeMode, 0 }, { "nvmlDeviceSetComputeMode", (void *)nvg_nvml_DeviceSetComputeMode, 0 },
+    { "nvmlDeviceGetNvLinkCapability", (void *)nvg_nvml_DeviceGetNvLinkCapability, 0 },
+    { "nvmlDeviceGetNvLinkState", (void *)nvg_nvml_DeviceGetNvLinkState, 0 },
+    { "nvmlDeviceGetNvLinkRemotePciInfo", (void *)nvg_nvml_DeviceGetNvLinkRemotePciInfo, 0 },
     { "nvmlInternalGetExportTable", (void *)nvg_nvml_InternalGetExportTable, 0 },
 };
 EXPORT int nvg_nvml_module_v1(const struct nvg_nvml_host *host, const struct nvg_nvml_symbol **out, unsigned *count) {

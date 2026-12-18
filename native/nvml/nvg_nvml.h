@@ -39,6 +39,15 @@ struct nvg_nvml_device_facts {
     uint32_t rm_arch, rm_impl, rm_revision;
     int uuid_status;             /* nvmlReturn_t of NV2080_CTRL_CMD_GPU_GET_GID_INFO (ASCII) */
     char uuid[NVG_NVML_UUID_BYTES];
+    /* OptiX (libnvoptix asks NVML for these): each with its own status, as above */
+    int name_status;             /* NV2080_CTRL_CMD_GPU_GET_NAME_STRING (ASCII) */
+    char name[64];
+    int pci_status;              /* NV2080_CTRL_CMD_BUS_GET_PCI_INFO */
+    uint32_t pci_device_id, pci_subsystem_id;   /* RM's own packing: (device << 16) | vendor */
+    int compute_status;          /* NV2080_CTRL_CMD_GPU_QUERY_COMPUTE_MODE_RULES */
+    uint32_t compute_mode;       /* RM's rules value, which is nvmlComputeMode_t's (0 default .. 3 exclusive process) */
+    int driver_status;           /* NV0000_CTRL_CMD_SYSTEM_GET_BUILD_VERSION_V2 */
+    char driver[80];
 };
 
 /* A backend. enumerate() is called by the first nvmlInit* of a reference count; it fills up to cap devices and
@@ -49,6 +58,8 @@ struct nvg_nvml_backend {
     void *ctx;
     int (*enumerate)(void *ctx, struct nvg_nvml_device_facts *out, unsigned cap, unsigned *count);
     void (*release)(void *ctx);
+    /* Optional: the GPU's memory now, in bytes (NV2080_CTRL_CMD_FB_GET_INFO_V2: TOTAL_RAM_SIZE and HEAP_FREE). */
+    int (*memory)(void *ctx, uint32_t gpu_id, uint64_t *total, uint64_t *free_bytes);
 };
 #define NVG_NVML_BACKEND_ABI 1u
 

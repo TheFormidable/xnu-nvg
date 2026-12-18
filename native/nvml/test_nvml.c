@@ -126,12 +126,21 @@ static int fake_ioctl(int fd, unsigned long req, ...) {
     struct nvg_rm_control *q = arg;
     switch (q->cmd) {
     case NVG_GPU_PROBED_IDS: { struct nvg_gpu_probed_ids *p = (void *)(uintptr_t)q->params; assert(q->size == 384);
-        for (unsigned k = 0; k < 32; k++) p->ids[k] = p->excluded[k] = NVG_GPU_INVALID_ID; p->ids[0] = 0x100; return 0; }
+        for (unsigned k = 0; k < 32; k++) { p->ids[k] = p->excluded[k] = NVG_GPU_INVALID_ID; }
+        p->ids[0] = 0x100; return 0; }
     case NVG_GPU_ATTACH_IDS: { struct nvg_gpu_attach_ids *p = (void *)(uintptr_t)q->params;
         assert(q->size == 132 && p->ids[0] == 0x100 && p->ids[1] == NVG_GPU_INVALID_ID && p->ids[31] == NVG_GPU_INVALID_ID); return 0; }
     case NVG_GPU_ID_INFO: { struct nvg_gpu_info *p = (void *)(uintptr_t)q->params; assert(p->gpu_id == 0x100); p->device = 0; p->subdevice = 0; return 0; }
     case NVG_ARCH_INFO: { struct nvg_arch_info *p = (void *)(uintptr_t)q->params; assert(q->object == 0x6e760002 && q->size == 16);
         p->architecture = 0x1b0; p->implementation = 7; p->revision = 0xa1; return 0; }
+    case NVG_GPU_NAME: { struct nvg_gpu_name *p = (void *)(uintptr_t)q->params; assert(q->object == 0x6e760002 && q->size == 68 && !p->flags);
+        strcpy(p->name, "NVIDIA GeForce RTX 5050"); return 0; }
+    case 0x20801801u: { uint32_t *p = (void *)(uintptr_t)q->params; assert(q->object == 0x6e760002 && q->size == 16);
+        p[0] = 0x2d8310de; p[1] = 0x53511462; return 0; }
+    case 0x20800131u: { uint32_t *p = (void *)(uintptr_t)q->params; assert(q->object == 0x6e760002 && q->size == 4); *p = 0; return 0; }
+    case 0x13eu: { char *p = (void *)(uintptr_t)q->params; assert(q->object == 0xc1d00001 && q->size == 1032); strcpy(p, "620.70.06"); return 0; }
+    case NVG_FB_INFO_V2: { struct nvg_fb_info *p = (void *)(uintptr_t)q->params; assert(q->object == 0x6e760002 && q->size == 1028 && p->count == 2);
+        assert(p->entries[0].index == 8 && p->entries[1].index == 0x16); p->entries[0].data = 8u << 20; p->entries[1].data = 6u << 20; return 0; }
     case NVG_GPU_GID_INFO: { struct nvg_gid_info *p = (void *)(uintptr_t)q->params; assert(q->size == 268 && !p->index && p->flags == NVG_GID_FLAGS_ASCII);
         strcpy((char *)p->data, "GPU-a1b2c3d4-0000-1111-2222-333344445555"); p->length = 41; return 0; }
     }
@@ -140,7 +149,7 @@ static int fake_ioctl(int fd, unsigned long req, ...) {
 static void part2(void) {
     struct nvg_nvml_host host = { NVG_NVML_HOST_ABI, fake_open, fake_ioctl, fake_close, fake_errno };
     const struct nvg_nvml_symbol *syms; unsigned n = 0;
-    assert(nvg_nvml_module_v1(&host, &syms, &n) == 0 && n == 12);
+    assert(nvg_nvml_module_v1(&host, &syms, &n) == 0 && n == 23);
     int (*init)(unsigned) = NULL; int (*uuidf)(void *, char *, unsigned) = NULL;
     for (unsigned k = 0; k < n; k++) {
         if (!strcmp(syms[k].name, "nvmlInitWithFlags")) init = (int (*)(unsigned))syms[k].address;
@@ -149,16 +158,38 @@ static void part2(void) {
     assert(init && uuidf);
     assert(!init(0));
     printf("RM backend steps %d\n", step);
-    assert(step == 14 && fds_open == 0);   /* card; card, client, probed, attach, register, id, device, subdevice, arch, gid, 3 frees */
+    assert(step == 18 && fds_open == 0);   /* card; card, client, probed, attach, register, id, device, subdevice, name, pci, compute, version, arch, gid, 3 frees */
     void *d; char u[96]; unsigned a;
     assert(!nvg_nvml_DeviceGetHandleByIndex_v2(0, &d) && !nvg_nvml_DeviceGetArchitecture(d, &a) && a == 10);
     assert(!uuidf(d, u, sizeof u) && !strcmp(u, "GPU-a1b2c3d4-0000-1111-2222-333344445555"));
+    {   /* what libnvoptix asks: each answer is the fact RM gave */
+        extern int nvg_nvml_DeviceGetName(void *, char *, unsigned), nvg_nvml_SystemGetDriverVersion(char *, unsigned), nvg_nvml_DeviceGetPciInfo(void *, void *);
+        extern int nvg_nvml_DeviceGetHandleByPciBusId(const char *, void **), nvg_nvml_DeviceGetHandleByUUID(const char *, void **);
+        extern int nvg_nvml_DeviceGetMemoryInfo(void *, void *), nvg_nvml_DeviceGetComputeMode(void *, int *), nvg_nvml_DeviceSetComputeMode(void *, int);
+        extern int nvg_nvml_DeviceGetNvLinkState(void *, unsigned, int *);
+        char name[64], small[4], ver[80]; void *d2 = NULL; int mode = 9, act = 9;
+        struct { char bus[16]; uint32_t domain, busn, dev, id, sub, res[4]; } pci; uint64_t mem[3];
+        assert(!nvg_nvml_DeviceGetName(d, name, sizeof name) && !strcmp(name, "NVIDIA GeForce RTX 5050"));
+        assert(nvg_nvml_DeviceGetName(d, small, sizeof small) == NVG_NVML_ERROR_INSUFFICIENT_SIZE);
+        assert(!nvg_nvml_SystemGetDriverVersion(ver, sizeof ver) && !strcmp(ver, "620.70.06"));
+        assert(!nvg_nvml_DeviceGetPciInfo(d, &pci) && !strcmp(pci.bus, "0000:01:00.0") && pci.busn == 1 && pci.id == 0x2d8310de && pci.sub == 0x53511462);
+        assert(!nvg_nvml_DeviceGetHandleByPciBusId("00000000:01:00.0", &d2) && d2 == d);
+        assert(nvg_nvml_DeviceGetHandleByPciBusId("0000:02:00.0", &d2) == NVG_NVML_ERROR_NOT_FOUND);
+        d2 = NULL; assert(!nvg_nvml_DeviceGetHandleByUUID(u, &d2) && d2 == d);
+        assert(nvg_nvml_DeviceGetHandleByUUID("GPU-none", &d2) == NVG_NVML_ERROR_NOT_FOUND);
+        assert(!nvg_nvml_DeviceGetComputeMode(d, &mode) && mode == 0);
+        assert(nvg_nvml_DeviceSetComputeMode(d, 3) == NVG_NVML_ERROR_NO_PERMISSION);
+        assert(nvg_nvml_DeviceGetNvLinkState(d, 0, &act) == NVG_NVML_ERROR_NOT_SUPPORTED && act == 9);
+        step = 0;
+        assert(!nvg_nvml_DeviceGetMemoryInfo(d, mem) && mem[0] == 8ull << 30 && mem[1] == 6ull << 30 && mem[2] == 2ull << 30 && fds_open == 0);
+        assert(step == 13);   /* card; card, client, probed, attach, register, id, device, subdevice, fb info, 3 frees */
+    }
     assert(!nvg_nvml_Shutdown());
     /* any failing step: init fails, everything opened is closed */
-    for (int f = 0; f < 14; f++) {
+    for (int f = 0; f < 18; f++) {
         step = 0; fail_at = f;
         int rc = init(0);
-        if (f >= 9) {   /* arch or GID control: the device stays, that fact is an error; a failed free is logged */
+        if (f >= 9) {   /* a fact's control (name, PCI, compute mode, version, arch, GID): the device stays, that fact is an error; a failed free is logged */
             assert(!rc); assert(!nvg_nvml_Shutdown());
         } else assert(rc == NVG_NVML_ERROR_UNKNOWN);
         assert(fds_open == 0);
