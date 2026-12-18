@@ -741,7 +741,7 @@ static int open_proc_maps(int flags){
 }
 /* /proc/meminfo for the guest: the driver open64()s and read()s it (see stdio_bridge.c). Read-only opens only. */
 #ifdef __APPLE__
-int nvg_meminfo_text(char *out,size_t cap);
+#include "nvg_meminfo.h"
 static int open_proc_meminfo(int flags){
     if(flags&~(0x8000|0x80000|0x20000))return fail((flags&3)?13:22);
     char text[512];int w=nvg_meminfo_text(text,sizeof text);
