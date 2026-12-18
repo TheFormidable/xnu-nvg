@@ -23,7 +23,7 @@ n=$(( $(num "$a" page-off-calls) - $(num "$b" page-off-calls) )); f=$(( $(num "$
 mx=$(num "$a" page-off-max-ms)
 d="$n page-offs durante la captura, $f fallidos, copia más larga del arranque ${mx:-?} ms (A1: con el cerrojo de la familia tomado, WindowServer espera eso)"
 if [ "$f" = 0 ]; then echo "CHECK PASS ACC Page-off en captura (A1) — $d"; else echo "CHECK FAIL ACC Page-off en captura (A1) — $d"; fi
-lim 90 /usr/bin/log show --last boot --style compact --predicate 'eventMessage CONTAINS "NVRM: Xid"' 2>/dev/null > "$O/xid.txt"
+lim 90 /usr/bin/log show --last boot --style compact --predicate 'eventMessage CONTAINS "NVRM: Xid" AND process != "log"' 2>/dev/null > "$O/xid.txt"
 x69=$(grep -cE 'Xid[^,]*, *69' "$O/xid.txt"); xa=$(grep -c 'Xid' "$O/xid.txt")
 if [ "$x69" = 0 ]; then echo "CHECK PASS RMP Xid 69 (A5, Control Center / SecurityAgent) — 0 este arranque ($xa Xid en total, xid.txt)"
 else echo "CHECK FAIL RMP Xid 69 (A5) — $x69 este arranque: $(grep -m1 -E 'Xid[^,]*, *69' "$O/xid.txt" | cut -c1-200)"; fi
