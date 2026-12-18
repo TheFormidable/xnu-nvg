@@ -14,6 +14,7 @@
 int *nvg_errno_location(void);
 void *nvg_stdio_slot(unsigned);
 FILE *nvg_fopen64(const char*,const char*);
+char *nvg_fgets(char*,int,FILE*);
 FILE *nvg_fdopen(int,const char*);
 int nvg_fclose(FILE*);
 int nvg_fprintf(FILE*,const char*,...);
@@ -63,5 +64,14 @@ int main(void){
     assert(!unlink(path));
     assert(!nvg_fopen64(path,"r")&&*e==2);
     assert(!nvg_fopen64(path,"re")&&*e==22);
+    {   /* /proc/meminfo: the host's memory in the Linux format (the driver sizes its system-memory heap from MemTotal) */
+        FILE *mi=nvg_fopen64("/proc/meminfo","r");char line[160];unsigned long long total=0,avail=0;
+        assert(mi);
+        while(nvg_fgets(line,sizeof line,mi)){
+            (void)sscanf(line,"MemTotal: %llu kB",&total);
+            (void)sscanf(line,"MemAvailable: %llu kB",&avail);
+        }
+        assert(!nvg_fclose(mi)&&total>=(64u<<10)&&avail&&avail<=total);
+    }
     puts("STDIO_ABI_FIXTURE PASS: native variadics, opaque streams, data slots, format refusal, file IO and errno");
 }
