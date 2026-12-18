@@ -130,6 +130,13 @@ static int optix_phase(void) {
            good == judged && hits > 0 && misses > 0 ? "PASS" : "FAIL", good, judged, hits, misses, launch_ms, out[0], out[(H / 2) * W + W / 2]);
     fflush(stdout);
     const int rc = good == judged && hits > 0 && misses > 0 ? 0 : 1;
+    /* The tracing context goes first and the denoiser gets one of its own, so the resource marks tell the two apart. */
+    OX(t.optixPipelineDestroy(pipe)); for (int i = 0; i < 3; i++) OX(t.optixProgramGroupDestroy(pg[i]));
+    OX(t.optixModuleDestroy(mod)); { OptixDeviceContext dc_ = oc; oc = NULL; OX(t.optixDeviceContextDestroy(dc_)); }
+    res_mark_fwd("after_optix_trace_ctx_destroy");
+    OX(t.optixDeviceContextCreate((CUcontext)ctx, &dco, &oc));
+    OX(t.optixDeviceContextSetCacheEnabled(oc, 0));
+    res_mark_fwd("after_optix_denoise_ctx_create");
     /* denoiser (HDR model, no guide layers): a flat 0.5 image with +-0.2 of deterministic noise; the CPU checks that
      * every output value is finite, that the mean stayed and that the variance fell. A refusal is reported, not fatal. */
     {
@@ -176,8 +183,7 @@ static int optix_phase(void) {
         show_optional("after_optix_denoise");
         res_mark_fwd("after_optix_denoise");
     }
-    OX(t.optixPipelineDestroy(pipe)); for (int i = 0; i < 3; i++) OX(t.optixProgramGroupDestroy(pg[i]));
-    OX(t.optixModuleDestroy(mod)); OX(t.optixDeviceContextDestroy(oc));
+    if (oc) { OptixDeviceContext dc_ = oc; oc = NULL; OX(t.optixDeviceContextDestroy(dc_)); }
     res_mark_fwd("after_optix_ctx_destroy");
     CU(cuMemFree_v2(dparams)); CU(cuMemFree_v2(dout)); CU(cuMemFree_v2(dsbt)); CU(cuMemFree_v2(dgas)); CU(cuMemFree_v2(dtemp)); CU(cuMemFree_v2(dv));
     CU(cuCtxSetCurrent(NULL)); CU(cuDevicePrimaryCtxRelease_v2(dev));
@@ -185,7 +191,7 @@ static int optix_phase(void) {
 #undef OX
     show_optional("after_optix");
     res_mark_fwd("after_optix");
-    { struct timespec ts_ = { 2, 0 }; nanosleep(&ts_, NULL); }
+    { struct timespec ts_ = { 6, 0 }; nanosleep(&ts_, NULL); }
     res_mark_fwd("after_optix_settle");
     return rc;
 }
