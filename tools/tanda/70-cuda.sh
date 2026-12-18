@@ -39,6 +39,8 @@ done
 if [ "$PH" = co ]; then
   l=$(g 'RT_PROBE OPTIX_(TRACE|REFUSED|FAIL|SKIP)')
   case "$l" in *"OPTIX_TRACE PASS"*) c PASS optix "${l#RT_PROBE OPTIX_TRACE }";; *OPTIX_SKIP*) c SKIP optix "${l#RT_PROBE }";; "") c FAIL optix "sin línea OPTIX";; *) c FAIL optix "${l#RT_PROBE }";; esac
+  l=$(g 'RT_PROBE OPTIX_DENOISE'); case "$l" in *"OPTIX_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; "") c FAIL optix-denoiser "sin línea OPTIX_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; esac
+  l=$(grep -c 'OPTIX_LOG.*DISKCACHE' "$O/probe.log" 2>/dev/null); [ "${l:-0}" = 0 ] && c PASS optix-cache "sin errores de la caché en disco" || c FAIL optix-cache "$(grep -m1 'OPTIX_LOG.*DISKCACHE' "$O/probe.log" | cut -c1-160)"
 fi
 # kernel guard: Xid and RM asserts that this run added, apart from the known channel-creation one (kchannelIsSchedulable)
 # Also apart (Isaac 18-dic, cuc20): nvidia-uvm asking RM for sysmem in big pages and falling back to the default page

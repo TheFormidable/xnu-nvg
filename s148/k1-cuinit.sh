@@ -89,6 +89,7 @@ esac
 klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
 LIM=100; [ -n "${NVG_PAR:-}" ] && LIM=130  # par.sh gives each copy 100 s itself
 case $PH in *o*) LIM=240 ;; esac  # OptiX compiles its module and pipeline on first use
+case $PH in *o*) mkdir -p "$D/optix-cache"; export NVG_OPTIX_CACHE_DIR="$D/optix-cache" ;; esac  # OptiX's disk cache stays inside the run
 NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
 rc=$?
 sleep 5  # RM lines reach the unified log a few seconds late (cuc3: ~3 s)

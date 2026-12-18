@@ -74,6 +74,9 @@ int nvg_guest_fcntl_abi(int fd,int cmd,...){
             va_list ap;va_start(ap,cmd);arg=va_arg(ap,int);va_end(ap);break;
         }
         case 1:case 3:break;
+        case 5:case 6:case 7:{   /* record locks: a struct flock pointer */
+            va_list ap;va_start(ap,cmd);void *l=va_arg(ap,void*);va_end(ap);return nvg_guest_lock(fd,cmd,l);
+        }
         default:*nvg_errno_location()=95;return -1;
     }
     return nvg_guest_fcntl(fd,cmd,arg);

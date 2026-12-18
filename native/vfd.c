@@ -6299,10 +6299,14 @@ static void prune_generic(struct discovery_root *r){
 static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
     /* kept refused on purpose: RC watchdog hard disable (0x2080220a) blocks the other clients' enables */
     if(arg->cmd==0x2080220au)return 95;
-    if(((arg->cmd>>8)&0xffu)==0x3du||arg->size>NVG_GENERIC_PARAMS_MAX||(arg->size&&!arg->params)||(!arg->size&&arg->params))return 95;
+    /* Two OS_UNIX controls carry no descriptor and go to RM (libnvoptix, ox2): MEMACCT_GET_IMPL (0x3d0f), and
+     * MEMACCT_GET_LIMITS (0x3d0e) when its cgroupFd is -1, RM's "current process"; with a real fd it stays refused. */
+    const int memacct=arg->cmd==0x3d0fu||arg->cmd==0x3d0eu;
+    if((((arg->cmd>>8)&0xffu)==0x3du&&!memacct)||arg->size>NVG_GENERIC_PARAMS_MAX||(arg->size&&!arg->params)||(!arg->size&&arg->params))return 95;
     void *local=arg->size?calloc(1,arg->size):NULL;
     if(arg->size&&!local)return 12;
     int rc=arg->size?caps_copyin(local,arg->params,arg->size):0;
+    if(!rc&&arg->cmd==0x3d0eu&&(arg->size<4||*(const int32_t *)local!=-1))rc=95;
     if(rc){free(local);return rc;}
     pthread_mutex_lock(&lock);
     int i=find(fd);rc=9;uint32_t native=0,status=UINT32_MAX;

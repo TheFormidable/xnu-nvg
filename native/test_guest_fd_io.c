@@ -83,6 +83,19 @@ int main(void){
         int outside=openat(native_dir,"file",O_RDWR|O_CLOEXEC);assert(outside>=0&&!close(native_dir));
         struct flock probe={.l_type=F_WRLCK,.l_whence=SEEK_SET,.l_start=0,.l_len=16};
         assert(fcntl(outside,F_GETLK,&probe)==0&&probe.l_type!=F_UNLCK);
+        {   /* fcntl record locks (SQLite): the same owner; a read lock, a probe from outside, an unlock */
+            struct {int16_t type,whence;int32_t pad;int64_t start,len;int32_t pid,pad2;} l={.type=0,.start=100,.len=10};
+            assert(!nvg_guest_lock(f,6,&l));
+            assert(nvg_guest_read(f,&byte,1)>=0);   /* a pinned duplicate comes and goes: the lock stays */
+            struct flock p2={.l_type=F_WRLCK,.l_whence=SEEK_SET,.l_start=100,.l_len=10};
+            assert(fcntl(outside,F_GETLK,&p2)==0&&p2.l_type==F_RDLCK);
+            l.type=1;assert(!nvg_guest_lock(other,5,&l)&&l.type==2);   /* our own owner sees no conflict, as POSIX */
+            l.type=2;l.whence=0;l.start=100;l.len=10;assert(!nvg_guest_lock(f,6,&l));
+            p2=(struct flock){.l_type=F_WRLCK,.l_whence=SEEK_SET,.l_start=100,.l_len=10};
+            assert(fcntl(outside,F_GETLK,&p2)==0&&p2.l_type==F_UNLCK);
+            l.type=5;assert(nvg_guest_lock(f,6,&l)==-1&&*err==22);
+            assert(nvg_guest_lock(f,36,&l)==-1&&*err==95);
+        }
         assert(!nvg_guest_close(other)); /* any guest close releases all regions */
         probe=(struct flock){.l_type=F_WRLCK,.l_whence=SEEK_SET,.l_start=0,.l_len=16};
         assert(fcntl(outside,F_GETLK,&probe)==0&&probe.l_type==F_UNLCK);
