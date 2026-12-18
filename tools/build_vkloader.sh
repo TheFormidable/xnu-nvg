@@ -24,5 +24,5 @@ cmake --build "$W/loader-build" --config Release -j "$(sysctl -n hw.ncpu)" >/dev
 L=$(find "$W/loader-build" -name 'libvulkan.1.*.dylib' -type f | head -1)
 [ -n "$L" ] || { echo "VKLOADER_BUILD FAIL: no libvulkan.1.*.dylib" >&2; exit 1; }
 cp -f "$L" "$OUT/libvulkan.1.dylib"
-nm -gU "$OUT/libvulkan.1.dylib" | grep -q '_vkGetInstanceProcAddr$' || { echo "VKLOADER_BUILD FAIL: no vkGetInstanceProcAddr" >&2; exit 1; }
+nm -gU "$OUT/libvulkan.1.dylib" | grep '_vkGetInstanceProcAddr$' >/dev/null || { echo "VKLOADER_BUILD FAIL: no vkGetInstanceProcAddr" >&2; exit 1; }
 echo "VKLOADER_BUILD PASS $OUT/libvulkan.1.dylib ($TAG, $(basename "$L"))"
