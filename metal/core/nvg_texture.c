@@ -1013,6 +1013,10 @@ static void release_now(struct nvg_device *d, void *arg)
     struct tpkg *p = tpkg(t);
     struct tdev *td = nvg_tex_dev(d);
     tlist(td, t, 0);
+    for (unsigned k = 0; k < 4; k++) {   /* M28: a slot's copy of it is done (the GPU is); never made again */
+        struct nvg_texture *e = t;
+        atomic_compare_exchange_strong(&td->ajob[k].t, &e, NULL);
+    }
 #ifdef NVG_TEX_HAVE_ARGS
     if (p->heap_index)
         for (uint32_t k = 0; k <= p->nslv; k++) nvg_args_heap_release(d, NVG_ARGS_HEAP_TEXTURE, p->heap_index + k);
@@ -1382,6 +1386,7 @@ static int cpu_access_f(struct nvg_device *d, struct nvg_texture *t, const struc
             const uint32_t k = ta->aring_next++ & 3u;
             int r = 0;
             if (ta->aring_cb[k]) { r = copy_finish(ta->aring_cb[k], why, n); ta->aring_cb[k] = NULL; r = 0; }   /* its error was the earlier upload's */
+            atomic_store(&ta->ajob[k].t, NULL);
             if (!ta->aring[k] || ta->aring[k]->length < total) {
                 uint64_t want = 1u << 16;
                 while (want < total) want <<= 1;
@@ -1396,7 +1401,13 @@ static int cpu_access_f(struct nvg_device *d, struct nvg_texture *t, const struc
                     for (uint32_t z = 0; z < s[2]; z++)
                         for (uint64_t y = 0; y < rows; y++) memcpy(sp + (z * rows + y) * row, app + z * bpi + y * bpr, row);
                 r = copy_submit(d, t, mip, slice, o, s, 1, ta->aring[k], 0, row, row * rows, &ta->aring_cb[k], why, n);
-                if (!r) ta->async_uploads++;
+                if (!r) {
+                    struct aring_job *j = &ta->ajob[k];
+                    j->mip = mip; j->slice = slice; j->row = row; j->rows = rows;
+                    memcpy(j->o, o, sizeof j->o); memcpy(j->s, s, sizeof j->s);
+                    atomic_store(&j->t, t);
+                    ta->async_uploads++;
+                }
                 pthread_mutex_unlock(&ta->xmu);
                 return r;
             }
@@ -2061,5 +2072,26 @@ static int tex_finish(struct nvg_device *d, void *arg)
     for (struct nvg_texture *t = td->all; t; t = tpkg(t)->tnext) left += tpkg(t)->rb_pending;
     pthread_mutex_unlock(&td->mu);
     if (left) fprintf(stderr, "nvg: rebuild: %d textures on imports nobody made again\n", left);
+    /* M28: replaceRegion copies the loss dropped are made again from their slots, oldest first (the app's bytes are
+     * still there: a slot is written again only after its copy completed) */
+    pthread_mutex_lock(&td->xmu);
+    for (unsigned i = 0; i < 4; i++) {
+        const unsigned k = (td->aring_next + i) & 3u;
+        struct aring_job *j = &td->ajob[k];
+        struct nvg_texture *t = atomic_load(&j->t);
+        if (!td->aring_cb[k] || !td->aring[k]) continue;
+        nvg_cb_wait_completed(td->aring_cb[k]);
+        const int done = nvg_cb_status(td->aring_cb[k]) == NVG_CB_COMPLETED;
+        nvg_cb_release(td->aring_cb[k]);
+        td->aring_cb[k] = NULL;
+        if (done || !t || !t->image) { atomic_store(&j->t, NULL); continue; }
+        char why[128];
+        if (copy_submit(d, t, j->mip, j->slice, j->o, j->s, 1, td->aring[k], 0, j->row, j->row * j->rows, &td->aring_cb[k],
+                        why, sizeof why)) {
+            fprintf(stderr, "nvg: rebuild: replaceRegion copy not made again: %s\n", why);
+            td->aring_cb[k] = NULL; atomic_store(&j->t, NULL);
+        }
+    }
+    pthread_mutex_unlock(&td->xmu);
     return left ? -1 : 0;
 }
