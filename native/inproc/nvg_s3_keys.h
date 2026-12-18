@@ -95,6 +95,8 @@ int nvg_s3_keys_donate_salted_task(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, c
                                    struct nvg_s3_keys *k, VkResult *vk_result);
 /* NVGMetal's object-layout task donor (set 3, binding 640 read: the address table), nvg_s3_donor_spv.h */
 const uint32_t *nvg_s3_donor_task_table(size_t *size);
+/* the built-in vertex donor's SPIR-V (diagnostics: its input interface, to cross with a pipeline's vertex attributes) */
+const uint32_t *nvg_s3_donor_vertex(size_t *size);
 
 /* File form: "NVGS3KEY" | u32 3 | u32 global_size | global | 5 x 20-byte keys (vertex, fragment, compute, mesh, task;
  * an absent key all zero). Version 1 (3 keys, no mesh) and 2 (4 keys, no task) files still parse. */

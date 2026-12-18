@@ -17,7 +17,7 @@ struct nvg_s3_ctx {
     struct nvg_s3_kc kc;
     char *path;
     struct nvg_s3_stats st;
-    char why[192];
+    char why[1024];   /* room for the vertex input and dynamic states of a refused graphics pipeline */
     int task_table;   /* nvg_s3_ctx_task_table: task donors read the address table */
 };
 
@@ -173,13 +173,155 @@ static void dump_refused(const uint8_t *nvuc, size_t len) {
     fclose(f);
 }
 
+/* diagnostics, the vertex side of a graphics create info: bindings, attributes and dynamic states, compact */
+static void vi_line(const VkGraphicsPipelineCreateInfo *gci, char *o, size_t n) {
+    size_t u = 0; o[0] = 0;
+#define PUT(...) do { if (u < n) { int w_ = snprintf(o + u, n - u, __VA_ARGS__); if (w_ > 0) u += (size_t)w_; } } while (0)
+    const VkPipelineVertexInputStateCreateInfo *v = gci ? gci->pVertexInputState : NULL;
+    PUT("; vi:");
+    if (!v) PUT(" none");
+    else {
+        for (uint32_t i = 0; i < v->vertexBindingDescriptionCount; i++)
+            PUT(" b%u/%u/%d", v->pVertexBindingDescriptions[i].binding, v->pVertexBindingDescriptions[i].stride,
+                (int)v->pVertexBindingDescriptions[i].inputRate);
+        PUT(";");
+        for (uint32_t i = 0; i < v->vertexAttributeDescriptionCount; i++)
+            PUT(" a%u:%u:%d:%u", v->pVertexAttributeDescriptions[i].location, v->pVertexAttributeDescriptions[i].binding,
+                (int)v->pVertexAttributeDescriptions[i].format, v->pVertexAttributeDescriptions[i].offset);
+    }
+    PUT("; dyn:");
+    if (gci && gci->pDynamicState)
+        for (uint32_t i = 0; i < gci->pDynamicState->dynamicStateCount; i++) PUT("%s%d", i ? "," : " ", (int)gci->pDynamicState->pDynamicStates[i]);
+#undef PUT
+}
+
+/* diagnostics: the input (or output) interface a SPIR-V module declares: "loc:type" per Location, builtins as "bi<n>" */
+static void spv_interface(const uint32_t *w, size_t words, uint32_t storage, FILE *f) {
+    if (!w || words < 5) { fprintf(f, " (none)"); return; }
+    enum { MAXID = 4096 };
+    static uint32_t loc[MAXID], bi[MAXID], ptr_to[MAXID], var_type[MAXID], var_sc[MAXID], ty_op[MAXID], ty_a[MAXID], ty_b[MAXID];
+    memset(loc, 0xff, sizeof loc); memset(bi, 0xff, sizeof bi); memset(var_sc, 0xff, sizeof var_sc);
+    memset(ptr_to, 0, sizeof ptr_to); memset(var_type, 0, sizeof var_type); memset(ty_op, 0, sizeof ty_op);
+    for (size_t i = 5; i < words;) {
+        uint32_t len = w[i] >> 16, op = w[i] & 0xffff;
+        if (!len || i + len > words) break;
+        const uint32_t *a = w + i + 1;
+        if (op == 71 && len >= 4 && a[0] < MAXID) { if (a[1] == 30) loc[a[0]] = a[2]; if (a[1] == 11) bi[a[0]] = a[2]; }
+        if (op == 32 && len >= 4 && a[0] < MAXID) ptr_to[a[0]] = a[2];
+        if (op == 59 && len >= 4 && a[1] < MAXID) { var_type[a[1]] = a[0]; var_sc[a[1]] = a[2]; }
+        if ((op == 21 || op == 22 || op == 23 || op == 28) && len >= 3 && a[0] < MAXID) {
+            ty_op[a[0]] = op; ty_a[a[0]] = a[1]; ty_b[a[0]] = len >= 4 ? a[2] : 0;
+        }
+        i += len;
+    }
+    int any = 0;
+    for (uint32_t id = 0; id < MAXID; id++) {
+        if (var_sc[id] != storage) continue;
+        uint32_t t = var_type[id] < MAXID ? ptr_to[var_type[id]] : 0, e = t, cnt = 1;
+        if (t < MAXID && ty_op[t] == 23) { e = ty_a[t]; cnt = ty_b[t]; }
+        const char *k = e < MAXID && ty_op[e] == 22 ? "f" : e < MAXID && ty_op[e] == 21 ? (ty_b[e] ? "i" : "u") : "?";
+        uint32_t bits = e < MAXID ? ty_a[e] : 0;
+        if (loc[id] != 0xffffffffu) { fprintf(f, " %u:%s%u", loc[id], k, bits); if (cnt > 1) fprintf(f, "x%u", cnt); }
+        else if (bi[id] != 0xffffffffu) fprintf(f, " bi%u", bi[id]);
+        else fprintf(f, " id%u", id);
+        any = 1;
+    }
+    if (!any) fprintf(f, " (none)");
+}
+
+/* diagnostics: everything of a graphics create info that can enter the state half of a pipeline key, as text */
+static void dump_gci(FILE *f, const VkGraphicsPipelineCreateInfo *g, const uint32_t *twin, size_t twin_words) {
+    fprintf(f, "flags 0x%x layout %p renderPass %p subpass %u stageCount %u\n", g->flags, (void *)g->layout, (void *)g->renderPass,
+            g->subpass, g->stageCount);
+    for (const VkBaseInStructure *x = g->pNext; x; x = x->pNext) {
+        fprintf(f, "gci.pNext sType %d\n", (int)x->sType);
+        if (x->sType == VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO) {
+            const VkPipelineRenderingCreateInfo *r = (const VkPipelineRenderingCreateInfo *)x;
+            fprintf(f, "rendering viewMask 0x%x colors %u:", r->viewMask, r->colorAttachmentCount);
+            for (uint32_t i = 0; i < r->colorAttachmentCount; i++) fprintf(f, " %d", (int)r->pColorAttachmentFormats[i]);
+            fprintf(f, " depth %d stencil %d\n", (int)r->depthAttachmentFormat, (int)r->stencilAttachmentFormat);
+        }
+    }
+    for (uint32_t i = 0; i < g->stageCount; i++) {
+        const VkPipelineShaderStageCreateInfo *s = &g->pStages[i];
+        fprintf(f, "stage %u: stage 0x%x flags 0x%x name %s spec %u", i, s->stage, s->flags, s->pName ? s->pName : "(null)",
+                s->pSpecializationInfo ? s->pSpecializationInfo->mapEntryCount : 0);
+        for (const VkBaseInStructure *x = s->pNext; x; x = x->pNext) fprintf(f, " pNext %d", (int)x->sType);
+        fprintf(f, "\n");
+    }
+    const VkPipelineVertexInputStateCreateInfo *v = g->pVertexInputState;
+    if (!v) fprintf(f, "vertex input: none\n");
+    else {
+        fprintf(f, "vertex input flags 0x%x bindings %u attributes %u\n", v->flags, v->vertexBindingDescriptionCount, v->vertexAttributeDescriptionCount);
+        for (uint32_t i = 0; i < v->vertexBindingDescriptionCount; i++)
+            fprintf(f, "  binding %u stride %u inputRate %d\n", v->pVertexBindingDescriptions[i].binding, v->pVertexBindingDescriptions[i].stride,
+                    (int)v->pVertexBindingDescriptions[i].inputRate);
+        for (uint32_t i = 0; i < v->vertexAttributeDescriptionCount; i++)
+            fprintf(f, "  attribute location %u binding %u format %d offset %u\n", v->pVertexAttributeDescriptions[i].location,
+                    v->pVertexAttributeDescriptions[i].binding, (int)v->pVertexAttributeDescriptions[i].format, v->pVertexAttributeDescriptions[i].offset);
+        for (const VkBaseInStructure *x = v->pNext; x; x = x->pNext) {
+            fprintf(f, "  vertex input pNext sType %d\n", (int)x->sType);
+            if (x->sType == VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_DIVISOR_STATE_CREATE_INFO_KHR) {
+                const VkPipelineVertexInputDivisorStateCreateInfoKHR *d = (const VkPipelineVertexInputDivisorStateCreateInfoKHR *)x;
+                for (uint32_t i = 0; i < d->vertexBindingDivisorCount; i++)
+                    fprintf(f, "  divisor binding %u divisor %u\n", d->pVertexBindingDivisors[i].binding, d->pVertexBindingDivisors[i].divisor);
+            }
+        }
+    }
+    if (g->pInputAssemblyState)
+        fprintf(f, "input assembly topology %d restart %u\n", (int)g->pInputAssemblyState->topology, g->pInputAssemblyState->primitiveRestartEnable);
+    if (g->pTessellationState) fprintf(f, "tessellation patchControlPoints %u\n", g->pTessellationState->patchControlPoints);
+    if (g->pViewportState)
+        fprintf(f, "viewport state viewports %u (%s) scissors %u (%s)\n", g->pViewportState->viewportCount, g->pViewportState->pViewports ? "given" : "null",
+                g->pViewportState->scissorCount, g->pViewportState->pScissors ? "given" : "null");
+    if (g->pRasterizationState) {
+        const VkPipelineRasterizationStateCreateInfo *r = g->pRasterizationState;
+        fprintf(f, "rasterization depthClamp %u discard %u polygon %d cull 0x%x front %d depthBias %u (%g %g %g) lineWidth %g",
+                r->depthClampEnable, r->rasterizerDiscardEnable, (int)r->polygonMode, r->cullMode, (int)r->frontFace, r->depthBiasEnable,
+                r->depthBiasConstantFactor, r->depthBiasClamp, r->depthBiasSlopeFactor, r->lineWidth);
+        for (const VkBaseInStructure *x = r->pNext; x; x = x->pNext) fprintf(f, " pNext %d", (int)x->sType);
+        fprintf(f, "\n");
+    }
+    if (g->pMultisampleState) {
+        const VkPipelineMultisampleStateCreateInfo *m = g->pMultisampleState;
+        fprintf(f, "multisample samples %d sampleShading %u (%g) mask %s0x%x alphaToCoverage %u alphaToOne %u\n", (int)m->rasterizationSamples,
+                m->sampleShadingEnable, m->minSampleShading, m->pSampleMask ? "" : "none ", m->pSampleMask ? m->pSampleMask[0] : 0,
+                m->alphaToCoverageEnable, m->alphaToOneEnable);
+    }
+    if (g->pDepthStencilState) {
+        const VkPipelineDepthStencilStateCreateInfo *d = g->pDepthStencilState;
+        fprintf(f, "depth test %u write %u compare %d bounds %u stencil %u front %d/%d/%d/%d 0x%x/0x%x/%u back %d/%d/%d/%d 0x%x/0x%x/%u\n",
+                d->depthTestEnable, d->depthWriteEnable, (int)d->depthCompareOp, d->depthBoundsTestEnable, d->stencilTestEnable,
+                (int)d->front.failOp, (int)d->front.passOp, (int)d->front.depthFailOp, (int)d->front.compareOp, d->front.compareMask, d->front.writeMask,
+                d->front.reference, (int)d->back.failOp, (int)d->back.passOp, (int)d->back.depthFailOp, (int)d->back.compareOp, d->back.compareMask,
+                d->back.writeMask, d->back.reference);
+    }
+    if (g->pColorBlendState) {
+        const VkPipelineColorBlendStateCreateInfo *b = g->pColorBlendState;
+        fprintf(f, "blend logicOp %u (%d) attachments %u\n", b->logicOpEnable, (int)b->logicOp, b->attachmentCount);
+        for (uint32_t i = 0; b->pAttachments && i < b->attachmentCount; i++) {
+            const VkPipelineColorBlendAttachmentState *a = &b->pAttachments[i];
+            fprintf(f, "  %u: enable %u color %d %d %d alpha %d %d %d mask 0x%x\n", i, a->blendEnable, (int)a->srcColorBlendFactor,
+                    (int)a->dstColorBlendFactor, (int)a->colorBlendOp, (int)a->srcAlphaBlendFactor, (int)a->dstAlphaBlendFactor, (int)a->alphaBlendOp,
+                    a->colorWriteMask);
+        }
+    }
+    fprintf(f, "dynamic states %u:", g->pDynamicState ? g->pDynamicState->dynamicStateCount : 0);
+    for (uint32_t i = 0; g->pDynamicState && i < g->pDynamicState->dynamicStateCount; i++) fprintf(f, " %d", (int)g->pDynamicState->pDynamicStates[i]);
+    fprintf(f, "\n");
+    size_t dvw = 0; const uint32_t *dv = nvg_s3_donor_vertex(&dvw);
+    fprintf(f, "donor vertex inputs:"); spv_interface(dv, dvw / 4, 1, f); fprintf(f, "\n");
+    fprintf(f, "fragment twin inputs:"); spv_interface(twin, twin_words, 1, f); fprintf(f, "\n");
+    fprintf(f, "fragment twin outputs:"); spv_interface(twin, twin_words, 3, f); fprintf(f, "\n");
+}
+
 /* diagnostics: with NVG_S3_DUMP_REFUSED=<directory>, a pipeline whose freshly donated keys the driver refused
  * (and with NVG_S3_DUMP_ALL=1 also one it took, as ok-<pid>-<n>.*)
  * (VK_PIPELINE_COMPILE_REQUIRED) leaves fresh-<pid>-<n>.s<i>.blob (each stage's blob as handed to the driver),
  * .s<i>.key (the donated key) and .twin.spv (the fragment twin the donor compiled), to compare with a pipeline of the
  * same function that the driver took (12-dic: QuartzCore fixed_frag_lp{h,f}_cpf with some constants) */
 static void dump_fresh_refused(const char *tag, uint32_t n, const uint8_t (*keys)[NVG_S3_KEY_SIZE], uint8_t *const *blobs, const size_t *sizes,
-                               const struct nvg_s3_twin_spec *twin) {
+                               const struct nvg_s3_twin_spec *twin, const VkGraphicsPipelineCreateInfo *gci) {
     static unsigned seq;
     const char *dir = getenv("NVG_S3_DUMP_REFUSED");
     if (!dir || !*dir) return;
@@ -193,13 +335,17 @@ static void dump_fresh_refused(const char *tag, uint32_t n, const uint8_t (*keys
             if (f) { fwrite(w[j].p, 1, w[j].len, f); fclose(f); }
         }
     }
-    if (twin) {
-        uint32_t spv[1024]; size_t words = nvg_s3_twin_spirv(twin, spv, 1024);
-        if (words && words <= 1024) {
-            snprintf(path, sizeof path, "%s/%s-%d-%u.twin.spv", dir, tag, (int)getpid(), id);
-            FILE *f = fopen(path, "wb");
-            if (f) { fwrite(spv, 4, words, f); fclose(f); }
-        }
+    uint32_t spv[1024]; size_t words = twin ? nvg_s3_twin_spirv(twin, spv, 1024) : 0;
+    if (words > 1024) words = 0;
+    if (words) {
+        snprintf(path, sizeof path, "%s/%s-%d-%u.twin.spv", dir, tag, (int)getpid(), id);
+        FILE *f = fopen(path, "wb");
+        if (f) { fwrite(spv, 4, words, f); fclose(f); }
+    }
+    if (gci) {   /* the state half of the keys: what the driver may filter by the binary (18-dic NMS: same blobs, other state, taken) */
+        snprintf(path, sizeof path, "%s/%s-%d-%u.state.txt", dir, tag, (int)getpid(), id);
+        FILE *f = fopen(path, "w");
+        if (f) { dump_gci(f, gci, words ? spv : NULL, words); fclose(f); }
     }
 }
 
@@ -322,13 +468,14 @@ static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, co
     }
     r = from_binaries(c, n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci, gci, out);
     if (r) {
-        char fixed[256];
-        if (r == VK_PIPELINE_COMPILE_REQUIRED) dump_fresh_refused("fresh", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin);
-        refuse(c, r, "pipeline from the binaries with keys donated just now: vk %d%s%s", (int)r,
-               r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys)" : "", gfx_state(gci, fixed, sizeof fixed));
+        char fixed[256], vi[640] = "";
+        if (r == VK_PIPELINE_COMPILE_REQUIRED && gci) vi_line(gci, vi, sizeof vi);   /* always: what the state half of the keys saw */
+        if (r == VK_PIPELINE_COMPILE_REQUIRED) dump_fresh_refused("fresh", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin, cci ? NULL : gci);
+        refuse(c, r, "pipeline from the binaries with keys donated just now: vk %d%s%s%s", (int)r,
+               r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys)" : "", gfx_state(gci, fixed, sizeof fixed), vi);
     }
     if (r == VK_SUCCESS && getenv("NVG_S3_DUMP_ALL") && *getenv("NVG_S3_DUMP_ALL") == '1')   /* the accepted side, to compare */
-        dump_fresh_refused("ok", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin);
+        dump_fresh_refused("ok", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin, cci ? NULL : gci);
     if (r == VK_SUCCESS) {
         if (nvg_s3_kc_put(&c->kc, want) == NVG_S3_KC_OK && c->path) c->st.save_status = nvg_s3_kc_save(&c->kc, c->path);
     }
