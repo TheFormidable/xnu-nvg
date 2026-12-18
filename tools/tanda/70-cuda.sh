@@ -46,7 +46,12 @@ k=$(grep -ic 'kchannelIsSchedulable' "$O/kernel-after.log" 2>/dev/null); k0=$(gr
 bp=$(( $(b "$O/kernel-after.log") - $(b "$O/kernel-before.log") )); [ "$bp" -gt 0 ] && c INFO uvm-bigpage "UVM pidió sysmem en páginas grandes $bp vez/veces sin haberlas y siguió con páginas normales (camino propio de nvidia-uvm)"
 grep -q 'pages freed with' "$O/kernel-after.log" 2>/dev/null && c FAIL kmap "NVRM-xnu: páginas liberadas con mapeo de kernel vivo (firma cuc9)"
 l=$(grep -E '^(\[[0-9]\] )?RES ' "$O/probe.log" 2>/dev/null | tail -1 | cut -c1-200)
-case "$l" in *rm_live=0*) c PASS recursos "$l";; *) c FAIL recursos "${l:-sin línea RES}";; esac
+# Isaac 18-dic 04:30Z: with CUDA the end count is compared with the one right after cuInit (libcuda has no cuDeinit
+# and keeps what cuInit opened until exit); without that line the rule is still rm_live=0.
+ri=$(grep -E '^(\[[0-9]\] )?RES after_cuInit ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
+rd=$(printf '%s' "$l" | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
+if [ -n "$ri" ]; then [ "$rd" = "$ri" ] && c PASS recursos "$l (igual que tras cuInit: $ri)" || c FAIL recursos "${l:-sin línea RES} (tras cuInit: $ri)"
+else case "$l" in *rm_live=0*) c PASS recursos "$l";; *) c FAIL recursos "${l:-sin línea RES}";; esac; fi
 # libcuda has no cuDeinit: what cuInit opened stays until exit. A context leak shows as after_cuda > after_cuInit.
 r0=$(grep -E '^(\[[0-9]\] )?RES after_cuInit ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
 r1=$(grep -E '^(\[[0-9]\] )?RES after_cuda ' "$O/probe.log" 2>/dev/null | tail -1 | sed 's/.*rm_live=\([0-9-]*\).*/\1/')
