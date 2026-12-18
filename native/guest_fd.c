@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <sys/uio.h>
 #include <limits.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <errno.h>
 #include <string.h>
@@ -267,11 +268,15 @@ static int independent_lock_fd(int host,const struct stat *expected){
     struct stat before;
     if(lstat(path,&before)<0)return -1;
     if(!S_ISREG(before.st_mode)||before.st_dev!=expected->st_dev||before.st_ino!=expected->st_ino){errno=ENOTSUP;return -1;}
-    int fd=open(path,O_WRONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);
+    int fd=open(path,O_RDWR|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);   /* read locks need read access (nvg_guest_lock) */
+    if(fd<0)fd=open(path,O_WRONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);
+    if(fd<0)fd=open(path,O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK);
 #else
     int n=snprintf(path,sizeof(path),"/proc/self/fd/%d",host);
     if(n<0||(size_t)n>=sizeof(path)){errno=EINVAL;return -1;}
-    int fd=open(path,O_WRONLY|O_CLOEXEC|O_NONBLOCK);
+    int fd=open(path,O_RDWR|O_CLOEXEC|O_NONBLOCK);
+    if(fd<0)fd=open(path,O_WRONLY|O_CLOEXEC|O_NONBLOCK);
+    if(fd<0)fd=open(path,O_RDONLY|O_CLOEXEC|O_NONBLOCK);
 #endif
     if(fd<0)return -1;
     struct stat actual;
@@ -900,6 +905,69 @@ int nvg_worker_fallocate64(int fd,int mode,int64_t offset,int64_t length){
     int rc=reserve_file(fd,offset,length);return rc?fail(rc):0;
 }
 int nvg_worker_posix_fallocate(int fd,int64_t offset,int64_t length){return reserve_file(fd,offset,length);}
+/* Linux record locks (F_GETLK 5, F_SETLK 6, F_SETLKW 7), for SQLite inside libnvoptix's disk cache. They are the
+ * guest process's POSIX locks, kept as nvg_worker_lockf keeps its own: on the one independent descriptor this process
+ * holds per locked file (record_locks), with open-file-description locks, because every host call of this runtime
+ * works on a duplicate that it closes and a native POSIX lock would die with the first of those. Any guest close of
+ * the file releases them, as POSIX says. Linux's own OFD commands (36..38) are another owner model: refused. */
+struct linux_flock {int16_t type,whence;int32_t pad;int64_t start,len;int32_t pid,pad2;};
+_Static_assert(sizeof(struct linux_flock)==32&&offsetof(struct linux_flock,start)==8&&offsetof(struct linux_flock,pid)==24,"Linux struct flock");
+int nvg_guest_lock(int fd,int cmd,void *arg){
+    if(cmd<5||cmd>7)return fail(95);
+#if defined(F_OFD_SETLK) && defined(F_OFD_GETLK)
+    struct linux_flock *g=arg;
+    if(!g)return fail(14);
+    if(g->type<0||g->type>2||g->whence<0||g->whence>2)return fail(22);
+    int saved=errno,rc=0;uint64_t generation=0;
+    for(int first=1;;first=0){
+        int conflict=0;
+        pthread_mutex_lock(&lock);
+        if(!live(fd)||(!first&&generation!=generations[fd]))rc=9;
+        else if(table[fd].kind!=HOST)rc=95;
+        else{
+            int host=table[fd].host;struct stat st;generation=generations[fd];
+            if(fstat(host,&st)<0)rc=map_error(errno);
+            else if(!S_ISREG(st.st_mode))rc=95;
+            else{
+                int64_t start=g->start;
+                if(g->whence==1){off_t pos=lseek(host,0,SEEK_CUR);if(pos<0)rc=map_error(errno);else if(start>INT64_MAX-(int64_t)pos)rc=75;else start+=(int64_t)pos;}
+                else if(g->whence==2){if(start>INT64_MAX-(int64_t)st.st_size)rc=75;else start+=(int64_t)st.st_size;}
+                if(!rc&&start<0)rc=22;
+                struct record_lock *r=rc?NULL:find_record(&st);
+                int created=0;
+                if(!rc&&!r&&g->type!=2){
+                    for(int i=0;i<LIMIT;i++)if(!record_locks[i].used){r=&record_locks[i];break;}
+                    if(!r)rc=24;
+                    else{
+                        int n=independent_lock_fd(host,&st);
+                        if(n<0){rc=map_error(errno);r=NULL;}
+                        else{*r=(struct record_lock){1,n,st.st_dev,st.st_ino};created=1;}
+                    }
+                }
+                if(!rc&&(r||cmd==5)){
+                    struct flock fl={.l_type=g->type==0?F_RDLCK:g->type==1?F_WRLCK:F_UNLCK,.l_whence=SEEK_SET,.l_start=(off_t)start,.l_len=(off_t)g->len,.l_pid=0};
+                    if(fcntl(r?r->fd:host,cmd==5?F_OFD_GETLK:F_OFD_SETLK,&fl)<0){
+                        int e=errno;conflict=(e==EAGAIN||e==EACCES);rc=conflict?11:e==EDEADLK?35:e==ENOLCK?37:map_error(e);
+                    }else if(cmd==5){
+                        g->type=fl.l_type==F_RDLCK?0:fl.l_type==F_WRLCK?1:2;
+                        if(fl.l_type!=F_UNLCK){g->whence=0;g->start=(int64_t)fl.l_start;g->len=(int64_t)fl.l_len;g->pid=(int32_t)fl.l_pid;}
+                    }
+                }
+                /* a get that only probed, or a set that failed, leaves no descriptor of ours behind */
+                if(created&&(rc||cmd==5)){close_native(r->fd);memset(r,0,sizeof(*r));}
+            }
+        }
+        pthread_mutex_unlock(&lock);
+        if(cmd!=7||!conflict)break;
+        struct timespec pause={0,10000000};
+        if(nanosleep(&pause,NULL)<0){rc=map_error(errno);break;}
+        rc=0;
+    }
+    errno=saved;return rc?fail(rc):0;
+#else
+    (void)fd;(void)arg;return fail(95);
+#endif
+}
 int nvg_guest_fcntl(int fd,int cmd,int arg){
     switch(cmd){
         case 0:return nvg_guest_dup(fd,arg,0);

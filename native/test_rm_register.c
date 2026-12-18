@@ -72,7 +72,7 @@ static void mop_put(unsigned k,uint32_t type,uint32_t h,uint64_t voff,uint32_t p
     else if(type==2){memcpy(o+8,&h,4);memcpy(o+16,&voff,8);memcpy(o+24,&size,8);memcpy(o+32,&flags,4);}
     else{memcpy(o+8,&h,4);memcpy(o+16,&voff,8);}
 }static uint32_t last_event_identity,event_other_parent;static unsigned rm_event_allocs,rm_event_frees,vblank_frees_before,vblank_closes_before;
-static unsigned generic_allocs,generic_frees,generic_controls,debugger_allocs;
+static unsigned generic_allocs,generic_frees,generic_controls,debugger_allocs,memacct_controls;
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
     if(a->cls==0x4u){   /* R3: NV01_TIMER, no adapter: RM gets RM's parent name and the 8 bytes as asked */
@@ -614,6 +614,11 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
             uint32_t w[2]={0};memcpy(w,(void*)(uintptr_t)q->params,q->size);const unsigned char b0=*(unsigned char*)(uintptr_t)q->params;
             bad=q->cmd==0x20808165u?b0!=0:q->cmd==0x2080016cu?!(w[0]<=2&&!w[1]):q->cmd==0x2080a006u?!(!w[0]&&(w[1]==1||w[1]==2)):w[0]!=0;}
         if(bad){assert(q->object==0x789a);rm_r11_calls++;q->status=0x1f;return 0;}
+    }
+    if(q->cmd==0x3d0fu||q->cmd==0x3d0eu){   /* MEMACCT_GET_IMPL / GET_LIMITS(current process): RM answers */
+        assert(q->client==0x1234&&q->object==0x1234);
+        if(q->cmd==0x3d0eu)assert(*(int32_t*)(uintptr_t)q->params==-1);
+        memacct_controls++;q->status=q->cmd==0x3d0fu?0:0x56;return 0;
     }
     if(q->cmd==0x20800abcu||q->cmd==0x00040101u){   /* R2: controls with no adapter, on RM's object name */
         assert(q->client==0x1234&&(q->cmd==0x20800abcu?q->object==0x789a:q->object==0xbee0a004u)&&q->size==12);
@@ -2586,6 +2591,14 @@ int main(void){
         gq.object=0x7e7e7e;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==22&&generic_controls==1);   /* not an object of ours */
         gq.object=osa.object;gq.cmd=0x20803d99u;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==95);   /* OS_UNIX: carries fds */
         gq.cmd=0x2080220au;assert(nvg_guest_gpu_info(oc,&gq)==-1&&*e==95);                        /* watchdog hard disable */
+        {   /* the two OS_UNIX controls without a descriptor go to RM; GET_LIMITS naming a cgroup fd does not */
+            uint32_t impl=7;int32_t lim[4]={5,0,0,0};
+            struct nvg_rm_control mq={.client=oroot.object,.object=oroot.object,.cmd=0x3d0fu,.params=(uintptr_t)&impl,.size=4};
+            assert(!nvg_guest_gpu_info(oc,&mq)&&!mq.status&&memacct_controls==1);
+            mq.cmd=0x3d0eu;mq.params=(uintptr_t)lim;mq.size=sizeof lim;
+            assert(nvg_guest_gpu_info(oc,&mq)==-1&&*e==95&&memacct_controls==1);
+            lim[0]=-1;assert(!nvg_guest_gpu_info(oc,&mq)&&mq.status==0x56&&memacct_controls==2);
+        }
         uint32_t tp[2]={0x11,0};
         struct nvg_rm_alloc64 ga={.root=oroot.object,.parent=osa.object,.object=0xfade0004,.cls=0x4,.params=(uintptr_t)tp,.size=8};
         ga.size=0;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_RM_ALLOC64,&ga)==-1&&!generic_allocs);ga.size=8;   /* size unknown here */

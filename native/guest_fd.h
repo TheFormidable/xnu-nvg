@@ -51,6 +51,7 @@ int nvg_worker_lockf(int,int,int64_t);
 int nvg_worker_fallocate64(int,int,int64_t,int64_t);
 int nvg_worker_posix_fallocate(int,int64_t,int64_t);
 int nvg_guest_fcntl(int,int,int);
+int nvg_guest_lock(int fd,int cmd,void *linux_flock);
 int nvg_guest_claim_native(int);
 int nvg_guest_release_claim(int,int);
 /* Internal import restricted to native socket descriptors. */

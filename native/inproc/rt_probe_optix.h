@@ -42,7 +42,10 @@ static int optix_phase(void) {
     printf("optix function table abi %d in %.1f ms\n", OPTIX_ABI_VERSION, now_ms() - t0);
     OptixDeviceContextOptions dco; memset(&dco, 0, sizeof dco); dco.logCallbackFunction = optix_log; dco.logCallbackLevel = 3;
     OX(t.optixDeviceContextCreate((CUcontext)ctx, &dco, &oc));
-    OX(t.optixDeviceContextSetCacheEnabled(oc, 0));   /* no on-disk cache: nothing written outside the run */
+    /* On-disk cache: in the directory NVG_OPTIX_CACHE_DIR names (the run's own), else off. */
+    { const char *cd = getenv("NVG_OPTIX_CACHE_DIR");
+      if (cd && *cd) { OX(t.optixDeviceContextSetCacheLocation(oc, cd)); OX(t.optixDeviceContextSetCacheEnabled(oc, 1)); printf("optix disk cache at %s\n", cd); }
+      else OX(t.optixDeviceContextSetCacheEnabled(oc, 0)); }
     unsigned rtcore = 0; OX(t.optixDeviceContextGetProperty(oc, OPTIX_DEVICE_PROPERTY_RTCORE_VERSION, &rtcore, sizeof rtcore));
     printf("optix device context, rtcore version 0x%x, in %.1f ms\n", rtcore, now_ms() - t0);
     show_optional("after_optix_context");
@@ -127,6 +130,51 @@ static int optix_phase(void) {
            good == judged && hits > 0 && misses > 0 ? "PASS" : "FAIL", good, judged, hits, misses, launch_ms, out[0], out[(H / 2) * W + W / 2]);
     fflush(stdout);
     const int rc = good == judged && hits > 0 && misses > 0 ? 0 : 1;
+    /* denoiser (HDR model, no guide layers): a flat 0.5 image with +-0.2 of deterministic noise; the CPU checks that
+     * every output value is finite, that the mean stayed and that the variance fell. A refusal is reported, not fatal. */
+    {
+        enum { DW = 64, DH = 64 }; static float in[DW * DH * 4], dn[DW * DH * 4];
+        uint32_t seed = 12345u; double vin = 0;
+        for (int i = 0; i < DW * DH; i++) for (int ch = 0; ch < 4; ch++) {
+            seed = seed * 1664525u + 1013904223u; float n = ch < 3 ? ((seed >> 8) / 16777216.0f - 0.5f) * 0.4f : 0.5f;
+            in[4 * i + ch] = ch < 3 ? 0.5f + n : 1.f; if (ch < 3) vin += (double)n * n; }
+        vin /= DW * DH * 3;
+        OptixDenoiserOptions dopt; memset(&dopt, 0, sizeof dopt); OptixDenoiser den = NULL; OptixDenoiserSizes ds; memset(&ds, 0, sizeof ds);
+        unsigned long long dst = 0, dsc = 0, din = 0, dno = 0; const char *step = "optixDenoiserCreate"; double td = now_ms();
+        OptixResult r = t.optixDenoiserCreate(oc, OPTIX_DENOISER_MODEL_KIND_HDR, &dopt, &den);
+        if (!r) { step = "optixDenoiserComputeMemoryResources"; r = t.optixDenoiserComputeMemoryResources(den, DW, DH, &ds); }
+        if (!r) {
+            CU(cuMemAlloc_v2(&dst, ds.stateSizeInBytes)); CU(cuMemAlloc_v2(&dsc, ds.withoutOverlapScratchSizeInBytes));
+            CU(cuMemAlloc_v2(&din, sizeof in)); CU(cuMemAlloc_v2(&dno, sizeof dn)); CU(cuMemcpyHtoD_v2(din, in, sizeof in));
+            step = "optixDenoiserSetup"; r = t.optixDenoiserSetup(den, NULL, DW, DH, dst, ds.stateSizeInBytes, dsc, ds.withoutOverlapScratchSizeInBytes);
+        }
+        if (!r) {
+            OptixDenoiserParams dp; memset(&dp, 0, sizeof dp); OptixDenoiserGuideLayer gl; memset(&gl, 0, sizeof gl);
+            OptixDenoiserLayer ly; memset(&ly, 0, sizeof ly);
+            ly.input.data = din; ly.input.width = DW; ly.input.height = DH; ly.input.rowStrideInBytes = DW * 16; ly.input.pixelStrideInBytes = 16;
+            ly.input.format = OPTIX_PIXEL_FORMAT_FLOAT4; ly.output = ly.input; ly.output.data = dno;
+            step = "optixDenoiserInvoke";
+            r = t.optixDenoiserInvoke(den, NULL, &dp, dst, ds.stateSizeInBytes, &gl, &ly, 1, 0, 0, dsc, ds.withoutOverlapScratchSizeInBytes);
+        }
+        if (!r) {
+            CU(cuStreamSynchronize(NULL)); CU(cuMemcpyDtoH_v2(dn, dno, sizeof dn));
+            double mean = 0, vout = 0; int finite = 1;
+            for (int i = 0; i < DW * DH; i++) for (int ch = 0; ch < 3; ch++) { float v = dn[4 * i + ch]; if (!(v == v) || v > 1e6f || v < -1e6f) finite = 0; mean += v; }
+            mean /= DW * DH * 3;
+            for (int i = 0; i < DW * DH; i++) for (int ch = 0; ch < 3; ch++) { double d = dn[4 * i + ch] - mean; vout += d * d; }
+            vout /= DW * DH * 3;
+            const int ok = finite && fabs(mean - 0.5) < 0.05 && vout < vin * 0.5;
+            printf("RT_PROBE OPTIX_DENOISE %s mean %.4f variance %.6f -> %.6f (state %zu, scratch %zu bytes) in %.1f ms\n", ok ? "PASS" : "FAIL",
+                   mean, vin, vout, ds.stateSizeInBytes, ds.withoutOverlapScratchSizeInBytes, now_ms() - td);
+        } else printf("RT_PROBE OPTIX_DENOISE REFUSED %s = %d (%s)\n", step, (int)r, t.optixGetErrorName ? t.optixGetErrorName(r) : "?");
+        fflush(stdout);
+        if (den) OX(t.optixDenoiserDestroy(den));
+        if (dno) CU(cuMemFree_v2(dno));
+        if (din) CU(cuMemFree_v2(din));
+        if (dsc) CU(cuMemFree_v2(dsc));
+        if (dst) CU(cuMemFree_v2(dst));
+        show_optional("after_optix_denoise");
+    }
     OX(t.optixPipelineDestroy(pipe)); for (int i = 0; i < 3; i++) OX(t.optixProgramGroupDestroy(pg[i]));
     OX(t.optixModuleDestroy(mod)); OX(t.optixDeviceContextDestroy(oc));
     CU(cuMemFree_v2(dparams)); CU(cuMemFree_v2(dout)); CU(cuMemFree_v2(dsbt)); CU(cuMemFree_v2(dgas)); CU(cuMemFree_v2(dtemp)); CU(cuMemFree_v2(dv));
