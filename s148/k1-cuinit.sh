@@ -94,7 +94,7 @@ sleep 5  # RM lines reach the unified log a few seconds late (cuc3: ~3 s)
 klog "$D/kernel-after.log"; x1=$(xids "$D/kernel-after.log")
 P=$X/s146/runs/s148-$T/probe.log
 { echo "rc $rc"; echo "kernel Xid/assert lines before $x0 after $x1"
-  echo "--- UVM traffic"; grep -E 'nvidia-uvm|NVG_UVM' "$P" 2>/dev/null | cut -c1-300
+  echo "--- UVM traffic"; grep -E 'nvidia-uvm|NVG_UVM|NVG_MMAP_FD_REFUSED' "$P" 2>/dev/null | cut -c1-300
   echo "--- cuInit"; grep -E 'cuInit|OPTIONAL|RT_PROBE' "$P" 2>/dev/null | cut -c1-300
   echo "--- resources"; grep -E '^(\[[0-9]\] )?RES' "$P" 2>/dev/null | cut -c1-300
   echo "--- fork-for-exec (NGX updater)"; grep -E "NVG_FORK_EXEC|fork-for-exec" "$P" 2>/dev/null | cut -c1-300
