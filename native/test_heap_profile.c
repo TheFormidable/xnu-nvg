@@ -189,6 +189,13 @@ int main(void)
     a = mk(0xa0010u, 0xa2800000u, 4, 0x100000, 0); a.memory = 0; a.offset = 0xe000000000ull;   /* the imported host-visible VA, fixed */
     a.range_begin = 0xe000000000ull; a.range_end = 0xffffffffffull;
     CHECK(heap_fixed_va_profile(&a) == 1);
+    /* G5b (Minecraft 26.4.1): the depth target's VA, VIDMEM huge compressed Z, then its sysmem retry; both type DEPTH */
+    a = mk(0xa0000u, 0x11961004u, 0x100006u, 0xa00000, 0); a.memory = 0; a.type = 1;
+    CHECK(heap_extra_profile(&a) == 2);
+    a = mk(0xa0000u, 0xaa960004u, 5, 0x870000, 0); a.memory = 0; a.type = 1;
+    CHECK(heap_extra_profile(&a) == 2);
+    a.size = 0x870800;   /* partial pages */
+    CHECK(heap_extra_profile(&a) == 0);
     /* R12: the VA of the pager's device-local memory (No Man's Sky, final13): RM decides; never with a handle, a type,
      * SPARSE, a bad alignment or partial pages */
     a = mk(0xa0100u, 0xab000000u, 5, 0x4000000, 65536); a.memory = 0;
@@ -197,9 +204,13 @@ int main(void)
     CHECK(heap_extra_profile(&a) == 2);
     a.memory = 0x21;
     CHECK(generic_va_profile(&a) == 0);
-    a.memory = 0; a.type = 2;
+    a.memory = 0; a.type = 3;   /* VIDEO: not an image type */
     CHECK(generic_va_profile(&a) == 0);
-    a.type = 0; a.flags = 0x40a0100u; a.alignment = 65536;
+    a.type = 2;                 /* TEXTURE: an image's VA (G5b) */
+    CHECK(generic_va_profile(&a) == 1);
+    a.width = 854; a.height = 480;   /* a VA has no extent */
+    CHECK(generic_va_profile(&a) == 0);
+    a.width = a.height = 0; a.type = 0; a.flags = 0x40a0100u; a.alignment = 65536;
     CHECK(generic_va_profile(&a) == 0);
     a.flags = 0xa0100u; a.alignment = 3 << 16;
     CHECK(generic_va_profile(&a) == 0);

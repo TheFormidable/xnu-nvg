@@ -222,13 +222,19 @@ static inline int generic_phys_heap_profile(const struct nvg_heap_alloc *a){
            !a->range_begin&&(!a->range_end||a->range_end==UINT64_MAX)&&!a->width&&!a->height;
 }
 /* R12 (No Man's Sky, final13 17-dic): any other VA reservation the driver makes for its own memory: VIRTUAL with or
- * without ALIGNMENT_FORCE (flags 0xa0000/0xa0100: no SPARSE, FIXED_ADDRESS or provided handle), RM names it, untyped,
- * no extent, whole 4 KiB pages, a power-of-two alignment up to 2 MiB. attr/attr2 (page size, location, physicality,
+ * without ALIGNMENT_FORCE (flags 0xa0000/0xa0100: no SPARSE, FIXED_ADDRESS or provided handle), RM names it, untyped
+ * or an image type (DEPTH/TEXTURE, above), no extent, whole 4 KiB pages, a power-of-two alignment up to 2 MiB. attr/attr2 (page size, location, physicality,
  * coherency, ZBC, cacheability) go to RM, which refuses what it does not allow, as on Linux; the range is checked
  * against the owned VASPACE in vfd.c like every kind 2. Observed: the VA of the pager's device-local memory (attr
  * 0xab000000, attr2 5, 64 MiB, 64 KiB aligned); refused, eglcore used the null result and faulted (SIGSEGV at 0x43). */
+/* G5b (Minecraft 26.4.1 over NVIDIA's Vulkan, 18-dic): the VA of an image is typed, NVOS32_TYPE_DEPTH (1) or TEXTURE (2)
+ * (nvos.h 620.70.06): the depth target's VA asked VIDMEM|HUGE|NONCONTIGUOUS|COMPR_REQUIRED|Z-type (attr 0x11961004, attr2
+ * 0x100006, 10 MiB), then, after its refusal, PCI|WRITE_BACK (attr 0xaa960004, attr2 5); both refused, vkCreateImage gave
+ * VK_ERROR_OUT_OF_DEVICE_MEMORY. The type only tells RM which kind (Z, compressed) to pick for the VA; RM validates it
+ * with attr/attr2 as on Linux. Other types stay out (no extent either: a VA has none). */
+static inline int nvg_va_type_ok(uint32_t type){ return type==0||type==1||type==2; }
 static inline int generic_va_profile(const struct nvg_heap_alloc *a){
-    if((a->flags!=0xa0000u&&a->flags!=0xa0100u)||a->memory||a->type||a->width||a->height||!a->size||(a->size&4095u)||
+    if((a->flags!=0xa0000u&&a->flags!=0xa0100u)||a->memory||!nvg_va_type_ok(a->type)||a->width||a->height||!a->size||(a->size&4095u)||
        a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     if(a->flags==0xa0000u?a->alignment!=0:(a->alignment<512||a->alignment>0x200000u||(a->alignment&(a->alignment-1))||(a->size&(a->alignment-1))))return 0;
     if((a->attr2>>20)&3u)return ((a->attr>>23)&3u)==3&&!(a->size&0x1fffffu);   /* PAGE_SIZE_HUGE_2MB needs whole 2 MiB pages */
