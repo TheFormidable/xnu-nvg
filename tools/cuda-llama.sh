@@ -49,7 +49,7 @@ s=s.replace(a,'''    if (CMAKE_CUDA_COMPILER_ID STREQUAL "Clang")  # xnu-nvg: cl
 open(p,'w').write(s)
 PY
   sdk=$(xcrun --sdk macosx --show-sdk-path)
-  cuflags="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -isysroot $sdk -nostdinc++ -isystem $sdk/usr/include/c++/v1"
+  cuflags="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -isysroot $sdk -nostdinc++ -isystem $S/nvg-compat -isystem $sdk/usr/include/c++/v1"
   "$CM" -S "$L" -B "$W/llama-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
     -DCMAKE_CUDA_COMPILER="$LLVM/bin/clang++" -DCUDAToolkit_ROOT="$S" -DCMAKE_CUDA_FLAGS="$cuflags" -DCMAKE_CUDA_ARCHITECTURES=90 \
     -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DCMAKE_BUILD_RPATH="$X/build"

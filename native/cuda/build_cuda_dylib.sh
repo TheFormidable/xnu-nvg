@@ -61,6 +61,7 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   for l in "$O"/libcuda.dylib "$O"/libcudart.dylib "$O"/libcublas.dylib "$O"/libcublasLt.dylib "$O"/libnvrtc.dylib "$O"/libnvidia-ml.dylib "$O"/libnvfatbin.dylib; do [ -r "$l" ] && ln -sf "$l" "$S/lib/"; done
   printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
   echo "CUDA Version 12.9.79" > "$S/version.txt"
+  mkdir -p "$S/nvg-compat"; cp compat/math.h "$S/nvg-compat/math.h"   # see the header
   cp tools/nvcc "$S/bin/nvcc"; chmod +x "$S/bin/nvcc"   # says where the tree is (CMake asks `nvcc -v`); compiles nothing
   # libcudadevrt is device-side code (dynamic parallelism) that nvcc links into the device image; build systems name
   # it on the host link line too, where it holds nothing: an archive with one empty object
