@@ -1,0 +1,1 @@
+REFUSED en log: 12, todos NVG_FREE_REFUSED object=0x5c000002 errno=22 (init de libcuda vía libnvg_ngx_probe, ver bisect-free-refused-*); 0 de otro tipo.
