@@ -1,0 +1,12 @@
+== 19:01:22
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.11)
+com.theformidable.xnu-nvg.NVGAccelerator (0.6.49)
+"gamma-commits"=16
+"gamma-fails"=0
+"gamma-pipe-applied"=16
+"gamma-pipe-bad"=0
+"gamma-pipe-count"=1024
+"gamma-pipe-failed"=0
+"gamma-pipe-seen"=16
+"nvga-agdc-calls" = 91
+"nvga-agdc-last-refused" = 1809

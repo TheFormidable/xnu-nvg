@@ -1,0 +1,5 @@
+"gamma-pipe-applied"=18
+"gamma-pipe-bad"=0
+"gamma-pipe-count"=1024
+"gamma-pipe-failed"=0
+"gamma-pipe-seen"=18
