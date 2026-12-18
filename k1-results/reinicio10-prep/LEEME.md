@@ -28,7 +28,7 @@ nvgrm y nvga enlazan a b/, nvgdisplay a ../reinicio8-usb/b/; nvgmetal, nvggl y v
 
 ## Comando único (Isaac)
 ```
-cd ~/xnu-nvg-work/wt-diario && diskutil info disk3s1 | grep -q 'Volume Read-Only: *No' && sudo tools/tanda_final.sh instalar build/reinicio10-usb && sudo tools/install/b2_usb.sh /Volumes/EFI
+cd ~/xnu-nvg-work/wt-diario && diskutil info disk3s1 | grep -q 'Volume Read-Only: *No' && sudo tools/tanda_final.sh instalar build/reinicio10-usb && sudo tools/install/b2_usb.sh /Volumes/EFI && sudo tools/vulkan-apps.sh --install
 ```
 Salida esperada:
 - NVGMETAL_INSTALL PASS ... frontal 7f3a5723099a85c5
@@ -36,6 +36,10 @@ Salida esperada:
 - NVGA 0.6.51 y NVGFB 0.1.12 en la aux KC
 - XnuNvgRM y NVGDisplay con enabled=true en la USB
 - TANDA INSTALADA y `B2_USB PASS`
+- vulkan-apps.sh --install: G5 libnvg_vkapps (dd33d2dac8a303b1, con c91cc49: los cuadros van a un CALayer hijo),
+  G5b libnvg_vkredirect (c218c86cf40879b6, igual que el instalado) y el loader de Khronos (78790e16aa1717d8, igual que el
+  instalado). Se copian de build/ en el momento de instalar; sin firma B2, como los instalados con los que funcionó Minecraft.
+  Comprobar: `tools/vulkan-apps.sh --status`
 
 Luego reinicia desde el menú Apple y elige la USB con F12.
 
@@ -45,6 +49,7 @@ Solo final37, sin reiniciar: `cd ~/xnu-nvg-work/wt-diario && sudo tools/tanda_fi
 - B2: `sudo cp /Volumes/EFI/EFI/OC/config.plist.antes-b2 /Volumes/EFI/EFI/OC/config.plist`
 - Si no arranca: F12 y elige el disco interno.
 - Todo: `sudo tools/tanda_final.sh vuelta-atras build/reinicio10-usb`
+- Vulkan para apps: `sudo tools/vulkan-apps.sh --remove`
 
 ## Pruebas tras el arranque (sin pasos manuales que esperen un Enter)
 1. Yo: boot-args, kexts (NVGRM 940ca4e0, NVGDisplay, NVGA 0.6.51, NVGFB 0.1.12), `ioreg -l | grep XnuNvgUVMFault` = 1,
