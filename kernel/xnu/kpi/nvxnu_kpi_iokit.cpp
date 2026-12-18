@@ -438,8 +438,8 @@ extern "C" void *nvxnu_kpi_map_user_pages_fixed(unsigned long long addr, const u
     }
     bzero(k, sizeof(*k));
     k->md = md;
-    k->map = md->createMappingInTask(current_task(), (mach_vm_address_t)addr,
-                                     kIOMapFixedAddress | nvxnu_map_cache(cache));
+    /* in the kernel API a mapping is at the given address unless kIOMapAnywhere is set */
+    k->map = md->createMappingInTask(current_task(), (mach_vm_address_t)addr, nvxnu_map_cache(cache));
     if (k->map == NULL || k->map->getAddress() != (mach_vm_address_t)addr) {
         if (k->map != NULL)
             k->map->release();
