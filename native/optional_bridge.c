@@ -195,10 +195,10 @@ int nvg_guest_fchown(int fd, unsigned owner, unsigned group) {
 }
 /* Linux eventfd(2): a real counter in the guest descriptor table (guest_fd.c EVENT). */
 int nvg_optional_eventfd(unsigned initval, int flags) { return nvg_guest_eventfd(initval, flags); }
-int nvg_optional_timerfd_create(int clockid, int flags) { (void)clockid; (void)flags; return refuse(R_TIMERFD_CREATE, 38); }
-int nvg_optional_timerfd_settime(int fd, int flags, const void *nv, void *old) { (void)fd; (void)flags; (void)nv; (void)old; return refuse(R_TIMERFD_SETTIME, 38); }
-int nvg_optional_shm_open(const char *name, int oflag, unsigned mode) { (void)name; (void)oflag; (void)mode; return refuse(R_SHM_OPEN, 38); }
-int nvg_optional_shm_unlink(const char *name) { (void)name; return refuse(R_SHM_UNLINK, 38); }
+int nvg_optional_timerfd_create(int clockid, int flags) { return nvg_guest_timerfd_create(clockid, flags); }
+int nvg_optional_timerfd_settime(int fd, int flags, const void *nv, void *old) { return nvg_guest_timerfd_settime(fd, flags, nv, old); }
+int nvg_optional_shm_open(const char *name, int oflag, unsigned mode) { return nvg_guest_shm_open(name, oflag, mode); }
+int nvg_optional_shm_unlink(const char *name) { return nvg_guest_shm_unlink(name); }
 int nvg_optional_nftw(const char *dir, void *fn, int fds, int flags) { (void)dir; (void)fn; (void)fds; (void)flags; return refuse(R_NFTW, 38); }
 
 /* ---------- memory ---------- */

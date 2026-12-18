@@ -148,7 +148,9 @@ int main(void){
     /* eventfd is real (test_guest_eventfd covers its semantics); only bad flags fail */
     int ef=nvg_optional_eventfd(0,0x80800);assert(ef>=3&&!nvg_guest_close(ef));
     assert(nvg_optional_eventfd(0,2)==-1&&*e==22);
-    assert(nvg_optional_shm_open("/x",0,0)==-1&&*e==38&&nvg_optional_timerfd_create(1,0)==-1&&*e==38);
+    /* shm_open and timerfd are real too (test_guest_eventfd covers them); only bad arguments fail */
+    assert(nvg_optional_shm_open("/a/b",0,0)==-1&&*e==22&&nvg_optional_timerfd_create(99,0)==-1&&*e==22);
+    int tf=nvg_optional_timerfd_create(1,0x80800);assert(tf>=3&&!nvg_guest_close(tf));
     assert(nvg_optional_mremap(stk,ss,2*ss,1)==(void*)-1&&*e==38);
     assert(!nvg_dlmopen(0,"libx.so",2)&&nvg_dlerror());
     char r[512];nvg_optional_refusals(r,sizeof r);assert(!strstr(r,"eventfd")&&strstr(r,"\"mremap\":1")&&strstr(r,"\"pthread_kill\":1"));

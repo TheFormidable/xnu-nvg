@@ -79,6 +79,54 @@ int main(void){
     /* slots are reused with a new generation */
     for(int i=0;i<200;i++){int x=nvg_guest_eventfd(0,0x80000);assert(x>=3&&!nvg_guest_close(x));}
     assert(nvg_guest_empty());
+    /* timerfd: one-shot, periodic, disarm, old value, bad arguments, write refused, absolute time */
+    {
+        int *err=nvg_errno_location();
+        struct {int64_t is,in,vs,vn;} ts={0,0,0,30000000},old={9,9,9,9},zero={0,0,0,0};
+        uint64_t n=0;
+        assert(nvg_guest_timerfd_create(5,0)==-1&&*err==22&&nvg_guest_timerfd_create(1,1)==-1&&*err==22);
+        int t=nvg_guest_timerfd_create(1,0x800);assert(t>=3);
+        assert(nvg_guest_read(t,&n,8)==-1&&*err==11);                     /* not armed, non-blocking */
+        assert(nvg_guest_write(t,&n,8)==-1&&*err==22);
+        assert(nvg_guest_timerfd_settime(t,4,&ts,NULL)==-1&&*err==22&&nvg_guest_timerfd_settime(t,0,NULL,NULL)==-1&&*err==14);
+        assert(!nvg_guest_timerfd_settime(t,0,&ts,&old)&&!old.vs&&!old.vn&&!old.is&&!old.in);
+        assert(nvg_guest_read(t,&n,8)==-1&&*err==11);                     /* 30 ms not gone yet */
+        struct timespec nap={0,120000000};nanosleep(&nap,NULL);
+        assert(nvg_guest_read(t,&n,8)==8&&n==1);
+        assert(nvg_guest_read(t,&n,8)==-1&&*err==11);                     /* one shot */
+        ts.in=20000000;ts.vn=20000000;                                    /* every 20 ms */
+        assert(!nvg_guest_timerfd_settime(t,0,&ts,NULL));
+        nap.tv_nsec=130000000;nanosleep(&nap,NULL);
+        assert(nvg_guest_read(t,&n,8)==8&&n>=3&&n<=7);
+        assert(!nvg_guest_timerfd_settime(t,0,&zero,&old)&&old.in==20000000&&!old.is&&(old.vn>0||old.vs>0));
+        nap.tv_nsec=60000000;nanosleep(&nap,NULL);
+        assert(nvg_guest_read(t,&n,8)==-1&&*err==11);                     /* disarmed, counter cleared */
+        int b=nvg_guest_timerfd_create(1,0);assert(b>=3);                 /* blocking read waits for the expiry */
+        struct timespec now;clock_gettime(CLOCK_MONOTONIC,&now);
+        ts.is=ts.in=0;ts.vs=now.tv_sec;ts.vn=now.tv_nsec+40000000;if(ts.vn>999999999){ts.vn-=1000000000;ts.vs++;}
+        assert(!nvg_guest_timerfd_settime(b,1,&ts,NULL)&&nvg_guest_read(b,&n,8)==8&&n==1);
+        struct timespec then;clock_gettime(CLOCK_MONOTONIC,&then);
+        assert((then.tv_sec-now.tv_sec)*1000000000ll+(then.tv_nsec-now.tv_nsec)>=39000000ll);
+        int ev=nvg_guest_eventfd(0,0);assert(nvg_guest_timerfd_settime(ev,0,&zero,NULL)==-1&&*err==22);
+        assert(!nvg_guest_close(ev)&&!nvg_guest_close(t)&&!nvg_guest_close(b)&&nvg_guest_timerfd_settime(t,0,&zero,NULL)==-1&&*err==9);
+        puts("GUEST_TIMERFD PASS");
+    }
+    /* POSIX shared memory objects and the kernel's random bytes */
+    {
+        int *err=nvg_errno_location();char name[64];snprintf(name,sizeof name,"/nvg-shm-test-%d",(int)getpid());
+        (void)nvg_guest_shm_unlink(name);
+        assert(nvg_guest_shm_open("/a/b",0x42,0600)==-1&&*err==22&&nvg_guest_shm_open("/",0x42,0600)==-1&&*err==22);
+        assert(nvg_guest_shm_open(name,2,0600)==-1&&*err==2);
+        int s1=nvg_guest_shm_open(name,0x42|0x80,0600);assert(s1>=3);    /* O_RDWR|O_CREAT|O_EXCL */
+        assert(nvg_guest_shm_open(name,0x42|0x80,0600)==-1&&*err==17);
+        assert(nvg_guest_write(s1,"shm!",4)==4);
+        int s2=nvg_guest_shm_open(name,0,0);char got[4]={0};assert(s2>=3&&nvg_guest_read(s2,got,4)==4&&!memcmp(got,"shm!",4));
+        assert(!nvg_guest_shm_unlink(name)&&nvg_guest_shm_unlink(name)==-1&&*err==2&&!nvg_guest_close(s1)&&!nvg_guest_close(s2));
+        unsigned char r1[32]={0},r2[32]={0};
+        int u=nvg_guest_open("/dev/urandom",0x80000,0);assert(u>=3&&nvg_guest_read(u,r1,32)==32&&nvg_guest_read(u,r2,32)==32&&memcmp(r1,r2,32));
+        assert(!nvg_guest_close(u)&&nvg_guest_open("/dev/urandom",1,0)==-1&&*err==19&&nvg_guest_open("/dev/mem",0,0)==-1&&*err==19);
+        puts("GUEST_SHM_URANDOM PASS");
+    }
     puts("GUEST_EVENTFD PASS");
     return 0;
 }

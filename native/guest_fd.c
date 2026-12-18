@@ -64,7 +64,8 @@ static int virtual_kind(int kind){return kind==CONTROL||kind==DEVICE||kind==UVM|
  * Token: slot index in the low 16 bits, slot generation above. Lock order:
  * the descriptor table lock, then efd_lock; efd code never takes the table lock. */
 #define EFD_LIMIT 1024   /* as many as guest descriptors (Linux: RLIMIT_NOFILE) */
-struct efd {int used,refs,semaphore,nonblock,signalled,ready[2];uint64_t count,generation;pthread_cond_t changed;};
+struct efd {int used,refs,semaphore,nonblock,signalled,ready[2];uint64_t count,generation;pthread_cond_t changed;int timer;};
+static void tfd_forget(nvg_vfd token);
 static struct efd efds[EFD_LIMIT];
 static pthread_mutex_t efd_lock=PTHREAD_MUTEX_INITIALIZER;
 static struct efd *efd_get(nvg_vfd token){
@@ -97,7 +98,7 @@ static int efd_create(unsigned initval,int semaphore,int nonblock,nvg_vfd *out){
         if(i==EFD_LIMIT)rc=24;
         else{
             struct efd *o=&efds[i];uint64_t g=o->generation+1;
-            *o=(struct efd){1,1,semaphore,nonblock,0,{sp[0],sp[1]},initval,g,PTHREAD_COND_INITIALIZER};
+            *o=(struct efd){1,1,semaphore,nonblock,0,{sp[0],sp[1]},initval,g,PTHREAD_COND_INITIALIZER,0};
             if((rc=efd_sync(o)))o->used=0;
             else *out=(g<<16)|i;
         }
@@ -114,8 +115,10 @@ static int efd_ref(nvg_vfd token){
 static int efd_unref(nvg_vfd token){
     pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int rc=0,a=-1,b=-1;
     if(!o)rc=9;
-    else if(!--o->refs){a=o->ready[0];b=o->ready[1];pthread_cond_destroy(&o->changed);o->used=0;}
+    int timer=0;
+    if(o&&!--o->refs){a=o->ready[0];b=o->ready[1];timer=o->timer;pthread_cond_destroy(&o->changed);o->used=0;}
     pthread_mutex_unlock(&efd_lock);
+    if(timer)tfd_forget(token);
     if(a>=0){int saved=errno;close(a);close(b);errno=saved;}
     return rc;
 }
@@ -141,8 +144,9 @@ static ssize_t efd_write(nvg_vfd token,const void *buf,size_t n){
     uint64_t v;memcpy(&v,buf,8);
     if(v==UINT64_MAX)return fail(22);
     pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int rc=0;
-    while(o&&UINT64_MAX-1-o->count<v&&!o->nonblock)pthread_cond_wait(&o->changed,&efd_lock);
+    while(o&&!o->timer&&UINT64_MAX-1-o->count<v&&!o->nonblock)pthread_cond_wait(&o->changed,&efd_lock);
     if(!o)rc=9;
+    else if(o->timer)rc=22;
     else if(UINT64_MAX-1-o->count<v)rc=11;
     else if(v){
         uint64_t old=o->count;o->count+=v;
@@ -167,6 +171,98 @@ static int efd_ready_fd(nvg_vfd token,int *full){
     pthread_mutex_unlock(&efd_lock);return v;
 }
 
+/* ---------- Linux timerfd ----------
+ * A timerfd is the eventfd counter above (read returns and clears the number of
+ * expirations, poll reports POLLIN while it is nonzero, write is EINVAL) fed by
+ * one host thread that keeps every armed timer's next deadline on the monotonic
+ * clock. Lock order: tfd_lock, then efd_lock. */
+#define TFD_LIMIT 256
+struct tfd {int used;nvg_vfd token;uint64_t next,interval;int realtime;};
+static struct tfd tfds[TFD_LIMIT];
+static pthread_mutex_t tfd_lock=PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t tfd_changed=PTHREAD_COND_INITIALIZER;
+static int tfd_running;
+static uint64_t tfd_now(clockid_t c){struct timespec t;clock_gettime(c,&t);return (uint64_t)t.tv_sec*1000000000ull+(uint64_t)t.tv_nsec;}
+static void tfd_forget(nvg_vfd token){
+    pthread_mutex_lock(&tfd_lock);
+    for(int i=0;i<TFD_LIMIT;i++)if(tfds[i].used&&tfds[i].token==token)tfds[i].used=0;
+    pthread_cond_broadcast(&tfd_changed);
+    pthread_mutex_unlock(&tfd_lock);
+}
+static void *tfd_main(void *unused){
+    (void)unused;
+    pthread_mutex_lock(&tfd_lock);
+    for(;;){
+        uint64_t now=tfd_now(CLOCK_MONOTONIC),first=0;
+        for(int i=0;i<TFD_LIMIT;i++){
+            struct tfd *t=&tfds[i];
+            if(!t->used||!t->next)continue;
+            if(t->next<=now){
+                uint64_t n=1;
+                if(t->interval){n+=(now-t->next)/t->interval;t->next+=n*t->interval;}else t->next=0;
+                pthread_mutex_lock(&efd_lock);
+                struct efd *o=efd_get(t->token);
+                if(!o)t->used=0;
+                else{o->count=UINT64_MAX-1-o->count<n?UINT64_MAX-1:o->count+n;(void)efd_sync(o);pthread_cond_broadcast(&o->changed);}
+                pthread_mutex_unlock(&efd_lock);
+            }
+            if(t->used&&t->next&&(!first||t->next<first))first=t->next;
+        }
+        if(!first)pthread_cond_wait(&tfd_changed,&tfd_lock);
+        else{
+            uint64_t wall=tfd_now(CLOCK_REALTIME)+(first-now);
+            struct timespec until={(time_t)(wall/1000000000ull),(long)(wall%1000000000ull)};
+            (void)pthread_cond_timedwait(&tfd_changed,&tfd_lock,&until);
+        }
+    }
+    return NULL;
+}
+/* Registers a new counter as a timer and starts the timer thread on first use. */
+static int tfd_register(nvg_vfd token,int realtime){
+    int rc=24;
+    pthread_mutex_lock(&tfd_lock);
+    if(!tfd_running){
+        pthread_t th;pthread_attr_t at;pthread_attr_init(&at);pthread_attr_setdetachstate(&at,PTHREAD_CREATE_DETACHED);
+        int e=pthread_create(&th,&at,tfd_main,NULL);pthread_attr_destroy(&at);
+        if(e){pthread_mutex_unlock(&tfd_lock);return map_error(e);}
+        tfd_running=1;
+    }
+    for(int i=0;i<TFD_LIMIT;i++)if(!tfds[i].used){tfds[i]=(struct tfd){1,token,0,0,realtime};rc=0;break;}
+    if(!rc){pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);if(o)o->timer=1;else rc=9;pthread_mutex_unlock(&efd_lock);}
+    pthread_mutex_unlock(&tfd_lock);
+    return rc;
+}
+struct linux_itimerspec {int64_t interval_sec,interval_nsec,value_sec,value_nsec;};
+/* timerfd_settime on a counter token: 0 or a Linux errno. */
+static int tfd_settime(nvg_vfd token,int absolute,const struct linux_itimerspec *nv,struct linux_itimerspec *old){
+    if(nv->value_sec<0||nv->interval_sec<0||nv->value_nsec<0||nv->value_nsec>999999999||nv->interval_nsec<0||nv->interval_nsec>999999999)return 22;
+    uint64_t value=(uint64_t)nv->value_sec*1000000000ull+(uint64_t)nv->value_nsec,interval=(uint64_t)nv->interval_sec*1000000000ull+(uint64_t)nv->interval_nsec;
+    int rc=22;
+    pthread_mutex_lock(&tfd_lock);
+    uint64_t now=tfd_now(CLOCK_MONOTONIC);
+    for(int i=0;i<TFD_LIMIT;i++){
+        struct tfd *t=&tfds[i];
+        if(!t->used||t->token!=token)continue;
+        if(old){
+            uint64_t left=t->next?(t->next>now?t->next-now:1):0;
+            *old=(struct linux_itimerspec){(int64_t)(t->interval/1000000000ull),(int64_t)(t->interval%1000000000ull),(int64_t)(left/1000000000ull),(int64_t)(left%1000000000ull)};
+        }
+        if(!value){t->next=0;t->interval=0;}
+        else{
+            if(absolute){uint64_t base=tfd_now(t->realtime?CLOCK_REALTIME:CLOCK_MONOTONIC);value=value>base?value-base:0;}
+            t->next=now+value;if(!t->next)t->next=1;
+            t->interval=interval;
+        }
+        pthread_mutex_lock(&efd_lock);
+        struct efd *o=efd_get(token);
+        if(o){o->count=0;(void)efd_sync(o);}
+        pthread_mutex_unlock(&efd_lock);
+        rc=0;break;
+    }
+    pthread_cond_broadcast(&tfd_changed);
+    pthread_mutex_unlock(&tfd_lock);
+    return rc;
+}
 /* Each kind's own token space: RM descriptors in vfd.c, UVM in uvm_fd.c, eventfd above. */
 static int virtual_dup(int kind,nvg_vfd token,nvg_vfd *out){
     if(kind==EVENT){int rc=efd_ref(token);if(!rc)*out=token;return rc;}
@@ -363,7 +459,8 @@ static int import_native(int host,int cloexec,int socket_only){
     int owned=duplicate_native(host);if(owned<0)return -1;
     struct stat st;int old=errno,rc=fstat(owned,&st),e=errno;errno=old;
     if(rc){close_native(owned);return fail(map_error(e));}
-    if(socket_only?!S_ISSOCK(st.st_mode):(!S_ISREG(st.st_mode)&&!S_ISFIFO(st.st_mode)&&!S_ISDIR(st.st_mode))){
+    /* socket_only 2: the one character device served, the kernel's random bytes (openat_impl) */
+    if(socket_only==2?!S_ISCHR(st.st_mode):socket_only?!S_ISSOCK(st.st_mode):(!S_ISREG(st.st_mode)&&!S_ISFIFO(st.st_mode)&&!S_ISDIR(st.st_mode))){
         close_native(owned);return fail(95);
     }
     pthread_mutex_lock(&lock);
@@ -459,6 +556,64 @@ int nvg_guest_eventfd(unsigned initval,int flags){
     pthread_mutex_unlock(&lock);
     if(i<0){(void)efd_unref(token);return fail(24);}
     return i;
+}
+/* timerfd_create(2): CLOCK_REALTIME 0, CLOCK_MONOTONIC 1, CLOCK_BOOTTIME 7 and the two ALARM clocks 8, 9;
+ * flags TFD_NONBLOCK 0x800, TFD_CLOEXEC 0x80000. */
+int nvg_guest_timerfd_create(int clockid,int flags){
+    if((clockid!=0&&clockid!=1&&clockid!=7&&clockid!=8&&clockid!=9)||(flags&~(0x800|0x80000)))return fail(22);
+    nvg_vfd token=0;int rc=efd_create(0,0,!!(flags&0x800),&token);
+    if(rc)return fail(rc);
+    if((rc=tfd_register(token,clockid==0||clockid==8))){(void)efd_unref(token);return fail(rc);}
+    pthread_mutex_lock(&lock);
+    int i=slot(3);
+    if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0,0};
+    pthread_mutex_unlock(&lock);
+    if(i<0){(void)efd_unref(token);return fail(24);}
+    return i;
+}
+static int event_token(int fd,nvg_vfd *out);
+/* timerfd_settime(2): flags TFD_TIMER_ABSTIME 1 and TFD_TIMER_CANCEL_ON_SET 2 (the host clock is not set under us). */
+int nvg_guest_timerfd_settime(int fd,int flags,const void *nv,void *old){
+    if(flags&~3)return fail(22);
+    if(!nv)return fail(14);
+    nvg_vfd token=0;int rc=event_token(fd,&token);
+    if(rc)return fail(rc==1?22:rc);
+    struct linux_itimerspec in,out;memcpy(&in,nv,sizeof in);
+    rc=tfd_settime(token,flags&1,&in,old?&out:NULL);
+    (void)efd_unref(token);
+    if(rc)return fail(rc);
+    if(old)memcpy(old,&out,sizeof out);
+    return 0;
+}
+/* shm_open(3)/shm_unlink(3): POSIX shared memory objects are files in one directory, as on Linux (/dev/shm);
+ * on macOS that directory is the user's own temporary one. The guest gets an ordinary file descriptor. */
+static int shm_path(const char *name,char *out,size_t cap){
+    if(!name)return 14;
+    while(*name=='/')name++;
+    if(!*name||strchr(name,'/')||!strcmp(name,".")||!strcmp(name,".."))return 22;
+    if(strlen(name)>255)return 36;
+    char dir[1024];
+#ifdef __APPLE__
+    size_t n=confstr(_CS_DARWIN_USER_TEMP_DIR,dir,sizeof dir-16);
+    if(!n||n>sizeof dir-16)return 2;
+#else
+    strcpy(dir,"/tmp/");   /* host tests on Linux: /dev is not served to the guest */
+#endif
+    strcat(dir,"nvg-shm");
+    int saved=errno;if(mkdir(dir,0700)&&errno!=EEXIST){int e=errno;errno=saved;return map_error(e);}errno=saved;
+    return snprintf(out,cap,"%s/%s",dir,name)<(int)cap?0:36;
+}
+int nvg_guest_shm_open(const char *name,int oflag,unsigned mode){
+    char path[1400];int rc=shm_path(name,path,sizeof path);
+    if(rc)return fail(rc);
+    return nvg_guest_open(path,oflag|0x80000|0x20000,mode);
+}
+int nvg_guest_shm_unlink(const char *name){
+    char path[1400];int rc=shm_path(name,path,sizeof path);
+    if(rc)return fail(rc);
+    int saved=errno;
+    if(unlink(path)){int e=errno;errno=saved;return fail(map_error(e));}
+    errno=saved;return 0;
 }
 /* Takes a reference on an eventfd descriptor's counter: 0, EBADF, or 1 for another kind. */
 static int event_token(int fd,nvg_vfd *out){
@@ -770,6 +925,15 @@ static int openat_impl(int dir,const char *path,int flags,unsigned mode){
     if((flags&3)==0&&!(flags&(0x40|0x200)))path=nvg_guest_data_path(path,mapped,sizeof mapped);
     if(!strcmp(path,"/dev/nvidiactl")||!strcmp(path,"/dev/nvidia0"))return nvg_guest_open_control(path,flags);
     if(!strcmp(path,"/dev/nvidia-uvm"))return nvg_guest_open_uvm(flags);
+    if((!strcmp(path,"/dev/urandom")||!strcmp(path,"/dev/random"))&&(flags&3)==0){
+        /* the kernel's random bytes, read-only: the host's own device */
+        int saved=errno,fd=open(path,O_RDONLY|O_CLOEXEC);
+        if(fd<0){int e=errno;errno=saved;return fail(map_error(e));}
+        errno=saved;
+        int out=import_native(fd,!!(flags&0x80000),2);
+        close_native(fd);
+        return out;
+    }
     if(!strncmp(path,"/dev/",5)||!strcmp(path,"/dev"))return fail(19);
     if(!strcmp(path,"/proc/self/maps"))return open_proc_maps(flags);
 #ifdef __APPLE__
