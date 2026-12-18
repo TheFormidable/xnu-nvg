@@ -3167,7 +3167,7 @@ int main(void){
                     chf.parent=group_a.object;assert(nvg_guest_root_free(oc,&chf)==-1&&*e==22);   /* already gone */
                 }
             }
-            assert(channel_allocs==2&&channel_frees==2&&engine_allocs==8&&engine_frees==8&&channel_schedules==4&&sem_unbinds==1);
+            assert(channel_allocs==2&&channel_frees==2&&engine_allocs==8&&engine_frees==8&&channel_schedules==3&&sem_unbinds==1);   /* the cascaded channel is freed with no unschedule, as RM frees a dependant */
             assert(rm_event_frees==vblank_frees_before+1&&closes==vblank_closes_before+1&&engine_unmaps==2);
             assert(!notifier_frees); /* backing heap free retires orphan notifier */
             puts("RM_WORKER_ICD_NOTIFIER_FIXTURE PASS: owned range, native error Context DMA and lifetime, typed GR capability copyback");
