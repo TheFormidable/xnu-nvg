@@ -24,7 +24,8 @@ struct seen { int calls, flags2, binary_info, rendering, ncolor, other; VkFormat
 static struct seen donation, creation;
 static uint64_t next_handle = 0x100;
 static uint32_t key_serial;
-static uint32_t fake_bins = 2;   /* binaries a pipeline exports: 2 (vertex, fragment), or 4 (tessellation: slots 0, 3, 4, 1) */
+static uint32_t fake_bins = 2;
+static int refuse_creations;   /* creations from binaries answered VK_PIPELINE_COMPILE_REQUIRED before one is taken */   /* binaries a pipeline exports: 2 (vertex, fragment), or 4 (tessellation: slots 0, 3, 4, 1) */
 
 static VKAPI_ATTR VkResult VKAPI_CALL f_key(VkDevice d, const VkPipelineCreateInfoKHR *ci, VkPipelineBinaryKeyKHR *k)
 {
@@ -61,6 +62,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL f_graphics(VkDevice d, VkPipelineCache pc,
         s.samples = ci[i].pMultisampleState ? ci[i].pMultisampleState->rasterizationSamples : 0;
         struct seen *to = s.binary_info ? &creation : &donation;
         s.calls = to->calls + 1; *to = s;
+        if (s.binary_info && refuse_creations > 0) { refuse_creations--; p[i] = VK_NULL_HANDLE; return VK_PIPELINE_COMPILE_REQUIRED; }
         p[i] = (VkPipeline)next_handle++;
     }
     return VK_SUCCESS;
@@ -201,6 +203,30 @@ int main(int argc, char **argv)
     r = make(&chained, VK_SAMPLE_COUNT_1_BIT, &why);
     CHECK(r == VK_ERROR_INITIALIZATION_FAILED && strstr(why, "its own pNext") && donation.calls == 0,
           "rendering info with a pNext: %d '%s'", (int)r, why);
+
+    /* 18-dic NMS: the driver refused the keys of a first donation and took those of a second one (same blobs, same
+     * create info): one refusal of fresh keys is answered with one more donation; two refusals give the error, named */
+    {
+        struct nvg_s3_ctx *cr = new_ctx();
+        if (cr) {
+            refuse_creations = 1;
+            r = make_in(cr, &ri, VK_SAMPLE_COUNT_1_BIT, &why);
+            CHECK(r == VK_SUCCESS && donations(cr) == 2 && creation.calls == 2 && refuse_creations == 0,
+                  "one refusal of fresh keys: %d, %u donations, %d creations '%s'", (int)r, donations(cr), creation.calls, why);
+            nvg_s3_ctx_destroy(cr);
+        }
+        cr = new_ctx();
+        if (cr) {
+            refuse_creations = 2;
+            r = make_in(cr, &ri, VK_SAMPLE_COUNT_1_BIT, &why);
+            CHECK(r == VK_PIPELINE_COMPILE_REQUIRED && donations(cr) == 2 && creation.calls == 2 && strstr(why, "two donations") && strstr(why, "; vi:"),
+                  "two refusals of fresh keys: %d, %u donations, %d creations '%s'", (int)r, donations(cr), creation.calls, why);
+            refuse_creations = 0;
+            r = make_in(cr, &ri, VK_SAMPLE_COUNT_1_BIT, &why);
+            CHECK(r == VK_SUCCESS, "after two refusals, a third call: %d '%s'", (int)r, why);
+            nvg_s3_ctx_destroy(cr);
+        }
+    }
 
     /* the cache entry: the same shaders with and without a depth attachment are two entries (pb43: the fragment key
      * changes with depth), D32 and D32S8 two more; the sample count is not (pb43: the keys do not change with it) */

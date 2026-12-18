@@ -449,30 +449,44 @@ static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, co
         c->st.refusals++;
         nvg_s3_kc_drop(&c->kc, want->kind, &want->layout, &want->twin);
     }
-    VkResult r = donate(c, cci, gci, twin, want);
-    /* K1 24H241 18:03: one donor pipeline answered VK_ERROR_UNKNOWN once and CoreAnimation lost its pipeline: once more */
-    if (r == VK_ERROR_UNKNOWN) r = donate(c, cci, gci, twin, want);
-    if (r) return r;
-    /* keys another binary already holds would run that binary in place of this one (nvgm-c3): refused, never used */
-    for (size_t i = 0; i < c->kc.n; i++) {
-        const struct nvg_s3_kc_entry *o = &c->kc.e[i];
-        /* the same binaries (twin id, salted by them) under another layout id: the driver would run the same binaries,
-         * so the shared key is not another binary's (K1 15-dic, NVG_MESH=1: nvg_vis_sum refused against itself) */
-        if (o->kind == want->kind && !memcmp(&o->twin, &want->twin, sizeof o->twin))
-            continue;
-        for (uint32_t a = 0; a < n; a++)
-            for (uint32_t b = 0; b < 3; b++)
-                if (!memcmp(want->key[a], o->key[b], NVG_S3_KEY_SIZE))
-                    return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "donation: the salted donor gave a key another binary "
-                                  "already holds (stage %u): the driver would run that binary in its place", a);
+    /* 18-dic NMS (nms22/nms23, final31): with the same blobs and a create info identical field by field, a second
+     * donation 24 ms later gave another vertex key (same shader half, other state half) and the driver took it; the
+     * first donation's key, refused with VK_PIPELINE_COMPILE_REQUIRED, was never taken by any pipeline. So a refusal of
+     * keys donated just now is answered with one more donation: the driver's own key, nothing guessed */
+    VkResult r = VK_SUCCESS;
+    uint8_t refused[3][NVG_S3_KEY_SIZE]; int have_refused = 0;   /* want->key: one per stage */
+    for (int attempt = 0; attempt < 2; attempt++) {
+        r = donate(c, cci, gci, twin, want);
+        /* K1 24H241 18:03: one donor pipeline answered VK_ERROR_UNKNOWN once and CoreAnimation lost its pipeline: once more */
+        if (r == VK_ERROR_UNKNOWN) r = donate(c, cci, gci, twin, want);
+        if (r) return r;
+        if (have_refused && !memcmp(refused, want->key, sizeof refused)) {
+            r = VK_PIPELINE_COMPILE_REQUIRED;   /* the same keys again: the driver will refuse them again */
+            break;
+        }
+        /* keys another binary already holds would run that binary in place of this one (nvgm-c3): refused, never used */
+        for (size_t i = 0; i < c->kc.n; i++) {
+            const struct nvg_s3_kc_entry *o = &c->kc.e[i];
+            /* the same binaries (twin id, salted by them) under another layout id: the driver would run the same binaries,
+             * so the shared key is not another binary's (K1 15-dic, NVG_MESH=1: nvg_vis_sum refused against itself) */
+            if (o->kind == want->kind && !memcmp(&o->twin, &want->twin, sizeof o->twin))
+                continue;
+            for (uint32_t a = 0; a < n; a++)
+                for (uint32_t b = 0; b < 3; b++)
+                    if (!memcmp(want->key[a], o->key[b], NVG_S3_KEY_SIZE))
+                        return refuse(c, VK_ERROR_INITIALIZATION_FAILED, "donation: the salted donor gave a key another binary "
+                                      "already holds (stage %u): the driver would run that binary in its place", a);
+        }
+        r = from_binaries(c, n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci, gci, out);
+        if (r != VK_PIPELINE_COMPILE_REQUIRED) break;
+        dump_fresh_refused("fresh", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin, cci ? NULL : gci);
+        memcpy(refused, want->key, sizeof refused); have_refused = 1;
     }
-    r = from_binaries(c, n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci, gci, out);
     if (r) {
         char fixed[256], vi[640] = "";
         if (r == VK_PIPELINE_COMPILE_REQUIRED && gci) vi_line(gci, vi, sizeof vi);   /* always: what the state half of the keys saw */
-        if (r == VK_PIPELINE_COMPILE_REQUIRED) dump_fresh_refused("fresh", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin, cci ? NULL : gci);
         refuse(c, r, "pipeline from the binaries with keys donated just now: vk %d%s%s%s", (int)r,
-               r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys)" : "", gfx_state(gci, fixed, sizeof fixed), vi);
+               r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys of two donations)" : "", gfx_state(gci, fixed, sizeof fixed), vi);
     }
     if (r == VK_SUCCESS && getenv("NVG_S3_DUMP_ALL") && *getenv("NVG_S3_DUMP_ALL") == '1')   /* the accepted side, to compare */
         dump_fresh_refused("ok", n, (const uint8_t (*)[NVG_S3_KEY_SIZE])want->key, blobs, sizes, cci ? NULL : twin, cci ? NULL : gci);
