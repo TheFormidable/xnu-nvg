@@ -15,6 +15,8 @@ int nvg_guest_import(int host_fd,int cloexec);
 int nvg_guest_open_control(const char *path,int flags);
 /* /dev/nvidia-uvm (uvm_fd.h). nvg_guest_uvm_token: 0, EBADF, or ENOTTY for another kind. */
 int nvg_guest_open_uvm(int flags);
+int nvg_guest_set_data_dir(const char *dir);   /* where /usr/share/nvidia/NAME is read from */
+const char *nvg_guest_data_path(const char *path,char *out,size_t cap);
 int nvg_guest_uvm_token(int fd,uint32_t *token);
 int nvg_guest_device_role(int);
 int nvg_guest_dup(int fd,int minimum,int cloexec);

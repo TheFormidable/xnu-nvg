@@ -67,6 +67,15 @@ int main(void){
         assert(alloc_rc==95||alloc_rc==28||alloc_rc==22||alloc_rc==5);
         printf("WORKER_FALLOCATE_FIXTURE UNSUPPORTED filesystem errno=%d\n",alloc_rc);
     }
+    {   /* /usr/share/nvidia/NAME is read from the driver's data directory, read-only, one level, real files only */
+        assert(nvg_guest_open("/usr/share/nvidia/file",0,0)<0&&*err==2);
+        assert(nvg_guest_set_data_dir("relative")==22&&!nvg_guest_set_data_dir(path));
+        int d=nvg_guest_open("/usr/share/nvidia/file",0,0);assert(d>=3&&!nvg_guest_close(d));
+        assert(nvg_guest_open("/usr/share/nvidia/absent",0,0)<0&&*err==2);
+        assert(nvg_guest_open("/usr/share/nvidia/../file",0,0)<0);
+        assert(nvg_guest_open("/usr/share/nvidia/file",1,0)<0);   /* writing is not redirected */
+        puts("GUEST_DATA_DIR_FIXTURE PASS: /usr/share/nvidia served from the driver directory, read-only, no traversal");
+    }
     /* Two independently opened guest descriptors share the guest process
      * lock owner. Native independent OFDs observe actual kernel conflicts. */
     assert(nvg_worker_lockf(-1,2,8)==-1&&*err==9);

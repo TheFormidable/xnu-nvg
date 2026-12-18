@@ -6,6 +6,7 @@
 #else
 #define _POSIX_C_SOURCE 200809L
 #endif
+#include "guest_fd.h"
 #include <stdio.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -78,6 +79,8 @@ FILE *nvg_fopen(const char *p,const char *m){
         return v;
     }
 #endif
+    char mapped[2048];
+    if(m[0]=='r'&&!strchr(m,'+'))p=nvg_guest_data_path(p,mapped,sizeof mapped);   /* /usr/share/nvidia/NAME: the driver's data files */
     int old=begin();FILE *v=fopen(p,m);end(old);return v;
 }
 FILE *nvg_fopen64(const char *p,const char *m){return nvg_fopen(p,m);}
