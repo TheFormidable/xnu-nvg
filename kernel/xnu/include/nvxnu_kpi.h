@@ -80,6 +80,8 @@ int  nvxnu_kpi_is_superuser(void);
 unsigned int nvxnu_kpi_current_pid(void);
 int  nvxnu_kpi_random(void *buf, unsigned int size);   /* 0 done, -1 not ready */
 unsigned int nvxnu_kpi_euid(void);
+/* the machine's RAM in bytes (hw.memsize), 0 if unknown */
+unsigned long long nvxnu_kpi_ram_bytes(void);
 #define NVXNU_PROC_EXITING 0x1u
 #define NVXNU_PROC_KERNEL  0x2u
 unsigned int nvxnu_kpi_process_flags(void);

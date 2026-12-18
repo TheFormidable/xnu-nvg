@@ -358,6 +358,20 @@ NV_STATUS NV_API_CALL nv_get_phys_pages(void *pAllocPrivate, void *pPages, NvU32
 
 /* --- user pages -------------------------------------------------------------------------------------------- */
 
+/* R6 (AUDITORIA-REFERENCIA, as the reference's hard pin ceiling): a pin is a kernel wire no per-user limit covers, so an
+ * ordinary process could wire nearly all RAM and stall the machine. Pins of processes other than root and WindowServer
+ * (uid 88) may not take the total of user pages pinned through the RM past three quarters of RAM; far above what any app
+ * pins. Root and WindowServer are not limited. Everything else stays the RM's decision. */
+static volatile NvU64 nvxnu_pinned_pages;
+
+int nvxnu_pin_admit(NvU64 live_after, NvU64 ram_bytes, unsigned int euid)
+{
+    NvU64 ram_pages = ram_bytes >> PG_SH;
+    if (euid == 0 || euid == 88 || ram_pages == 0)
+        return 1;
+    return live_after <= ram_pages - ram_pages / 4;
+}
+
 NV_STATUS NV_API_CALL os_lock_user_pages(void *address, NvU64 page_count, void **page_array, NvU32 flags)
 {
     nvxnu_user_lock_t *l;
@@ -374,6 +388,16 @@ NV_STATUS NV_API_CALL os_lock_user_pages(void *address, NvU64 page_count, void *
         return NV_ERR_NO_MEMORY;
     }
     l->page_count = page_count;
+    {
+        NvU64 after = __atomic_add_fetch(&nvxnu_pinned_pages, page_count, __ATOMIC_RELAXED);
+        if (!nvxnu_pin_admit(after, nvxnu_kpi_ram_bytes(), nvxnu_kpi_euid())) {
+            __atomic_sub_fetch(&nvxnu_pinned_pages, page_count, __ATOMIC_RELAXED);
+            nv_printf(NV_DBG_ERRORS, "NVRM-xnu: os_lock_user_pages: %llu pages would take user pins past 3/4 of RAM (uid %u)\n",
+                      (unsigned long long)page_count, nvxnu_kpi_euid());
+            os_free_mem(l);
+            return NV_ERR_NO_MEMORY;
+        }
+    }
     l->wired = nvxnu_kpi_user_wire((NvU64)(NvUPtr)address, page_count << PG_SH, write);
     if (l->wired == NULL) {
         static volatile NvU32 refused;
@@ -381,6 +405,7 @@ NV_STATUS NV_API_CALL os_lock_user_pages(void *address, NvU64 page_count, void *
         if (nref <= 32 || (nref % 256) == 0)
             nv_printf(NV_DBG_ERRORS, "NVRM-xnu: os_lock_user_pages refused #%u: %llu pages at 0x%llx (%s)\n", nref,
                       (unsigned long long)page_count, (unsigned long long)(NvUPtr)address, write ? "write" : "read");
+        __atomic_sub_fetch(&nvxnu_pinned_pages, page_count, __ATOMIC_RELAXED);
         os_free_mem(l);
         return NV_ERR_INVALID_ADDRESS;  /* as Linux when fewer pages than asked could be pinned */
     }
@@ -394,6 +419,7 @@ NV_STATUS NV_API_CALL os_unlock_user_pages(NvU64 page_count, void *page_array, N
 
     (void)page_count; (void)flags;  /* the XNU side marks written pages dirty when it unwires them */
     nvxnu_kpi_user_unwire(l->wired);
+    __atomic_sub_fetch(&nvxnu_pinned_pages, l->page_count, __ATOMIC_RELAXED);
     os_free_mem(l);
     return NV_OK;
 }

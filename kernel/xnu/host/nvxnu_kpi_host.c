@@ -153,6 +153,8 @@ unsigned int nvxnu_host_euid = 501;
 const char *nvxnu_host_registry_dwords;
 
 unsigned int nvxnu_kpi_euid(void)          { return nvxnu_host_euid; }
+unsigned long long nvxnu_host_ram = 32ull << 30;
+unsigned long long nvxnu_kpi_ram_bytes(void) { return nvxnu_host_ram; }
 unsigned int nvxnu_kpi_process_flags(void) { return 0; }
 void nvxnu_kpi_process_name(char *buf, unsigned int len)
 {

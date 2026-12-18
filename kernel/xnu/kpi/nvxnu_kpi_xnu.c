@@ -396,6 +396,13 @@ void nvxnu_kpi_os_version(unsigned int *major, unsigned int *minor, unsigned int
 
 unsigned int nvxnu_kpi_euid(void) { return (unsigned int)kauth_cred_getuid(kauth_cred_get()); }
 
+unsigned long long nvxnu_kpi_ram_bytes(void)
+{
+    uint64_t m = 0;
+    size_t l = sizeof(m);
+    return sysctlbyname("hw.memsize", &m, &l, NULL, 0) == 0 ? (unsigned long long)m : 0;
+}
+
 unsigned int nvxnu_kpi_process_flags(void)
 {
     unsigned int f = 0;
