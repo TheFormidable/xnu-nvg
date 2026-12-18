@@ -8,6 +8,7 @@
 #import "NVGMTLArguments.h"
 #import "NVGMTLPipelineCache.h"
 #include "nvg_facade_flush.h"
+#include <stdatomic.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <IOKit/IOKitLib.h>
@@ -459,22 +460,31 @@ static void nvg_crash_regs(void *uc)
 }
 static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
 {
-    /* first, before anything here can block (backtrace_symbols and os_log allocate: a fault inside malloc deadlocks them),
-     * and the handler that was there may never return (No Man's Sky, final13/final20: hung after a SIGSEGV): 20 s later
-     * SIGALRM, unblocked and at its default action, ends the process */
-    signal(SIGALRM, SIG_DFL);
-    sigset_t al; sigemptyset(&al); sigaddset(&al, SIGALRM); pthread_sigmask(SIG_UNBLOCK, &al, NULL);
-    alarm(20);
-    void *pcs[64];
-    const int n = backtrace(pcs, 64);
-    char **sym = backtrace_symbols(pcs, n);
-    os_log_fault(nvg_log_handle(), "NVGMetal: crash: signal %{public}d at %{public}p in pid %{public}d (%{public}d frames)", sig,
-                 si ? si->si_addr : NULL, getpid(), n);
-    for (int i = 0; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: crash: #%{public}d %{public}s", i, sym ? sym[i] : "?");
-    nvg_crash_regs(uc);
+    /* A process may take these signals on purpose and go on: a JVM's implicit null checks are SIGSEGVs its own handler
+     * turns into exceptions (Minecraft, 18-dic: 11 in 40 s around a screenshot, each one logged with a backtrace while
+     * the game ran). So only the first few are logged, and the 20 s alarm below is taken back when the handler that was
+     * there returns (the process goes on: an alarm left armed would end it 20 s later). */
+    static _Atomic unsigned seen;
+    const unsigned nth = atomic_fetch_add(&seen, 1);
+    const int log = nth < 4;
+    if (log) {
+        /* first, before anything here can block (backtrace_symbols and os_log allocate: a fault inside malloc deadlocks
+         * them), and the handler that was there may never return (No Man's Sky, final13/final20: hung after a SIGSEGV):
+         * 20 s later SIGALRM, unblocked and at its default action, ends the process */
+        signal(SIGALRM, SIG_DFL);
+        sigset_t al; sigemptyset(&al); sigaddset(&al, SIGALRM); pthread_sigmask(SIG_UNBLOCK, &al, NULL);
+        alarm(20);
+        void *pcs[64];
+        const int n = backtrace(pcs, 64);
+        char **sym = backtrace_symbols(pcs, n);
+        os_log_fault(nvg_log_handle(), "NVGMetal: crash: signal %{public}d at %{public}p in pid %{public}d (%{public}d frames)%{public}s", sig,
+                     si ? si->si_addr : NULL, getpid(), n, nth == 3 ? "; later signals are not logged" : "");
+        for (int i = 0; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: crash: #%{public}d %{public}s", i, sym ? sym[i] : "?");
+        nvg_crash_regs(uc);
+    }
     struct sigaction *p = &nvg_prev_sa[sig & 31];
-    if (p->sa_flags & SA_SIGINFO) { if (p->sa_sigaction) { p->sa_sigaction(sig, si, uc); return; } }
-    else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) { p->sa_handler(sig); return; }
+    if (p->sa_flags & SA_SIGINFO) { if (p->sa_sigaction) { p->sa_sigaction(sig, si, uc); if (log) alarm(0); return; } }
+    else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) { p->sa_handler(sig); if (log) alarm(0); return; }
     signal(sig, SIG_DFL); raise(sig);
 }
 /* NVG_TLV_GUARD=1: No Man's Sky died in its own thread-local accessor (SetTexture -> AllocShaderBufferMemory: callq

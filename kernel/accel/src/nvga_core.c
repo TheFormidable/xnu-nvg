@@ -752,8 +752,13 @@ static void diag_flip(struct nvga *g, uint32_t head, struct nvga_plane *p, int w
             lg(g, "diag: head scans a plane nothing wrote since it got its video memory (flips, valid)", p, n,
                (uint64_t) (p->valid & 0xff) | (uint64_t) (p->sys_cookie != 0) << 8);
     }
-    const int changed = g->diag_surface[head] != p->surface || g->diag_plane[head] != p->plane;
-    if (!changed && (g->heads[head].stats.flipped & 63)) return;
+    /* 0.6.51: a swap chain flips between 2 or 3 planes, so "a new plane" is one not among the last 4 this head showed:
+     * said once per plane, not at every flip (120 kernel log lines a second at 60 Hz, K1 18-dic) */
+    const uint64_t key = (uint64_t) p->surface << 32 | (uint64_t) (p->plane + 1);
+    int changed = 1;
+    for (unsigned k = 0; k < 4; k++) if (g->diag_recent[head][k] == key) changed = 0;
+    if (changed) g->diag_recent[head][g->diag_recent_next[head]++ & 3] = key;
+    if (!changed && (g->heads[head].stats.flipped & 1023)) return;
     g->diag_surface[head] = p->surface; g->diag_plane[head] = p->plane;
     unsigned ng = 0, nh = 0;
     for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++) if (p->grants[k].task) ng++;

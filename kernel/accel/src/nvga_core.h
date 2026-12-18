@@ -199,6 +199,8 @@ struct nvga {
     uint64_t compositors[NVGA_MAX_COMPOSITORS];   /* F4: tasks the IOKit side found to be the compositor */
     /* 0.6.34 (full-screen black, K1 13-dic): the plane each head flipped last, for the flip diagnostic line */
     uint32_t diag_surface[NVGA_MAX_HEADS], diag_plane[NVGA_MAX_HEADS];
+    uint64_t diag_recent[NVGA_MAX_HEADS][4];   /* 0.6.51: the planes a head scanned lately (surface << 32 | plane + 1) */
+    uint32_t diag_recent_next[NVGA_MAX_HEADS];
     uint64_t diag_pageon_granted;                  /* page-ons over a plane some task already imported */
     uint32_t pitch_rows;                           /* 0.6.43: 1 = planes of rows not a multiple of 128 B get video
                                                     * memory of the driver's rows (nvga_set_pitch_rows) */
