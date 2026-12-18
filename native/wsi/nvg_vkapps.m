@@ -24,8 +24,10 @@
 #include <IOSurface/IOSurface.h>
 #include <dlfcn.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define EXPORT __attribute__((visibility("default")))
 typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
@@ -268,7 +270,7 @@ struct img { VkImage im; VkDeviceMemory mem; VkBuffer buf; VkDeviceMemory bmem; 
 struct sc {
     struct dev *dv; CAMetalLayer *layer; VkExtent2D ext; VkFormat fmt; int coherent; VkDeviceSize pitch, bytes;
     uint32_t n, next; struct img *im; VkCommandPool pool; uint32_t pool_fam;
-    IOSurfaceRef surf[NSURF]; uint32_t cur;
+    IOSurfaceRef surf[NSURF]; uint32_t cur, shown;
 };
 static uint32_t mem_type(struct dev *dv, uint32_t bits, VkMemoryPropertyFlags want)
 {
@@ -407,6 +409,32 @@ static VkResult VKAPI_CALL w_GetSwapchainImagesKHR(VkDevice d, VkSwapchainKHR sw
     *n = k;
     return k < s->n ? VK_INCOMPLETE : VK_SUCCESS;
 }
+/* NVG_VKAPPS_DUMP=DIR (diagnosis, G5): the frame shown as number NVG_VKAPPS_DUMP_AT (120 by default) and the one 30
+ * later go to DIR/vkapps-PID-N.ppm as the layer gets them, so a test sees what an app drew without screen recording. */
+static void dump_frame(const struct sc *s, const uint8_t *src, size_t row)
+{
+    static long at = -1;
+    static const char *dir;
+    if (at < 0) {
+        dir = getenv("NVG_VKAPPS_DUMP");
+        const char *e = getenv("NVG_VKAPPS_DUMP_AT");
+        at = e && atol(e) > 0 ? atol(e) : 120;
+    }
+    if (!dir || (s->shown != (uint32_t)at && s->shown != (uint32_t)at + 30)) return;
+    char path[1024];
+    snprintf(path, sizeof path, "%s/vkapps-%d-%u.ppm", dir, (int)getpid(), s->shown);
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    const int rgba = s->fmt == VK_FORMAT_R8G8B8A8_UNORM || s->fmt == VK_FORMAT_R8G8B8A8_SRGB;
+    fprintf(f, "P6\n%u %u\n255\n", s->ext.width, s->ext.height);
+    for (uint32_t y = 0; y < s->ext.height; y++)
+        for (uint32_t x = 0; x < s->ext.width; x++) {
+            const uint8_t *p = src + y * row + x * 4;
+            const uint8_t rgb[3] = { p[rgba ? 0 : 2], p[1], p[rgba ? 2 : 0] };
+            fwrite(rgb, 1, 3, f);
+        }
+    fclose(f);
+}
 /* the image's copy is over: its rows go to the layer */
 static void show(struct sc *s, struct img *m)
 {
@@ -422,6 +450,8 @@ static void show(struct sc *s, struct img *m)
     uint8_t *dst = IOSurfaceGetBaseAddress(surf);
     const size_t row = IOSurfaceGetBytesPerRow(surf);
     for (uint32_t y = 0; y < s->ext.height; y++) memcpy(dst + y * row, (uint8_t *)m->map + y * s->pitch, (size_t)s->pitch);
+    s->shown++;
+    dump_frame(s, dst, row);
     IOSurfaceUnlock(surf, 0, NULL);
     @autoreleasepool {
         [CATransaction begin];
