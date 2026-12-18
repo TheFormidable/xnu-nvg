@@ -3808,6 +3808,10 @@ static int worker_free_engine(struct object *o,struct discovery_root *r,struct d
 static int worker_free_channel(struct object *o,struct discovery_root *r,struct discovery_channel *c,uint32_t *status){
     *status=0;
     {int rc=worker_free_events(o,r,c->native,status);if(rc||*status){fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=events rc=%d status=0x%x\n",rc,*status);return rc;}}
+    /* A channel in a TSG is scheduled through its group, and libcuda frees it after UVM has unregistered it: a
+     * per-channel unschedule then fails kchannelIsSchedulable (INVALID_STATE 0x40 and an RM assert, cuc21/cuc22).
+     * RM takes the channel off the runlist itself when it frees it. Device channels keep the explicit unschedule. */
+    if(c->scheduled&&c->parent_guest!=r->device_guest)c->scheduled=0;
     if(c->scheduled){
         struct nvg_channel_schedule p={0};
         struct nvg_rm_control q={.client=r->handle,.object=c->native,.cmd=NVG_CHANNEL_SCHEDULE,.params=(uintptr_t)&p,.size=3,.status=UINT32_MAX};
