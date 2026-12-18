@@ -1,0 +1,6 @@
+probe=s146/runs/s148-tanda-20261218-012257/probe.log pid=31811
+  PID COMM
+31811 /bin/bash
+Sampling process 31811 for 1 second with 1 millisecond of run time between samples
+Sampling completed, processing symbols...
+Sample analysis of process 31811 written to file /Users/ike/xnu-nvg-work/cuda/k1-results/ox6/sample.txt

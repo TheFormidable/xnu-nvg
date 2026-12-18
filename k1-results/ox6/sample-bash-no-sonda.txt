@@ -1,0 +1,92 @@
+Analysis of sampling bash (pid 31811) every 1 millisecond
+Process:         bash [31811]
+Path:            /bin/bash
+Load Address:    0x10af19000
+Identifier:      bash
+Version:         140.0.0.700.1
+Code Type:       X86-64
+Platform:        macOS
+Parent Process:  bash [31691]
+Target Type:     live task
+
+Date/Time:       2026-12-18 01:25:11.819 -0500
+Launch Time:     2026-12-18 01:25:08.188 -0500
+OS Version:      macOS 15.8.3 (24H241)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         432K
+Physical footprint (peak):  432K
+Idle exit:                  untracked
+----
+
+Call graph:
+    973 Thread_454579   DispatchQueue_1: com.apple.main-thread  (serial)
+      973 start  (in dyld) + 3056  [0x7ff8097d9530]
+        973 ???  (in bash)  load address 0x10af19000 + 0x19ca  [0x10af1a9ca]
+          973 ???  (in bash)  load address 0x10af19000 + 0x1bd04  [0x10af34d04]
+            973 ???  (in bash)  load address 0x10af19000 + 0x1c0d7  [0x10af350d7]
+              973 ???  (in bash)  load address 0x10af19000 + 0x1c6c4  [0x10af356c4]
+                973 ???  (in bash)  load address 0x10af19000 + 0x1f062  [0x10af38062]
+                  973 ???  (in bash)  load address 0x10af19000 + 0x1c0d7  [0x10af350d7]
+                    973 ???  (in bash)  load address 0x10af19000 + 0x1c74d  [0x10af3574d]
+                      973 ???  (in bash)  load address 0x10af19000 + 0x1dade  [0x10af36ade]
+                        973 ???  (in bash)  load address 0x10af19000 + 0x20b04  [0x10af39b04]
+                          973 ???  (in bash)  load address 0x10af19000 + 0x1a70a  [0x10af3370a]
+                            973 ???  (in bash)  load address 0x10af19000 + 0x25464  [0x10af3e464]
+                              973 ???  (in bash)  load address 0x10af19000 + 0x25720  [0x10af3e720]
+                                973 ???  (in bash)  load address 0x10af19000 + 0x260c0  [0x10af3f0c0]
+                                  973 __wait4  (in libsystem_kernel.dylib) + 10  [0x7ff809b4288a]
+
+Total number in stack (recursive counted multiple, when >=5):
+
+Sort by top of stack, same collapsed (when >= 5):
+        __wait4  (in libsystem_kernel.dylib)        973
+
+Binary Images:
+       0x10af19000 -        0x10af9a19f +bash (140.0.0.700.1) <CD7CBD76-E2AD-3955-B2F0-D65E6098BA94> /bin/bash
+    0x7ff80978d000 -     0x7ff8097d205b  libobjc.A.dylib (940.4) <88AA23BF-F45D-3A23-960D-8C093783C3DC> /usr/lib/libobjc.A.dylib
+    0x7ff8097d3000 -     0x7ff80986d6e7  dyld (1.0.0 - 1286.12) <8B636E0C-5B59-33D2-8753-547C3A7FA74F> /usr/lib/dyld
+    0x7ff80986e000 -     0x7ff8098716d8  libsystem_blocks.dylib (96) <D01A0A23-0FD7-36DC-AC90-32A6EDF52FDD> /usr/lib/system/libsystem_blocks.dylib
+    0x7ff809872000 -     0x7ff8098b8bd5  libxpc.dylib (2894.140.12.706.1) <591ED204-F496-3057-80CC-C2301160C487> /usr/lib/system/libxpc.dylib
+    0x7ff8098b9000 -     0x7ff8098d3805  libsystem_trace.dylib (1643.120.5) <222959FA-DC7D-3C77-A634-963AFFA191AF> /usr/lib/system/libsystem_trace.dylib
+    0x7ff8098d4000 -     0x7ff8099861ef  libcorecrypto.dylib (1736.140.2.700.3) <443D0E20-AD75-3969-BBB3-5CD7064E9F6C> /usr/lib/system/libcorecrypto.dylib
+    0x7ff809987000 -     0x7ff8099d189f  libsystem_malloc.dylib (715.140.5) <7359A848-D4D8-3EF1-9DCF-E7EB41A819A0> /usr/lib/system/libsystem_malloc.dylib
+    0x7ff8099d2000 -     0x7ff809a19339  libdispatch.dylib (1521.140.2) <9BC18302-2A6A-38A7-8A59-F571D6721BDC> /usr/lib/system/libdispatch.dylib
+    0x7ff809a1a000 -     0x7ff809a1cb0f  libsystem_featureflags.dylib (97) <4634F62C-4B50-3C32-B51E-F13929343C2F> /usr/lib/system/libsystem_featureflags.dylib
+    0x7ff809a1d000 -     0x7ff809aa5a07  libsystem_c.dylib (1698.140.3.705.1) <6B1481E5-A9C4-3315-8ADE-BE0EDA06B6EC> /usr/lib/system/libsystem_c.dylib
+    0x7ff809aa6000 -     0x7ff809b24fff  libc++.1.dylib (1900.181) <8B12A903-6375-38A8-88C7-1DB258194767> /usr/lib/libc++.1.dylib
+    0x7ff809b25000 -     0x7ff809b3bfff  libc++abi.dylib (1900.181) <99BD15AF-6384-3543-853A-C0B9D442805E> /usr/lib/libc++abi.dylib
+    0x7ff809b3c000 -     0x7ff809b78b1f  libsystem_kernel.dylib (11417.140.69.713.47) <42669B25-D200-3F98-924A-47C1135D8BF4> /usr/lib/system/libsystem_kernel.dylib
+    0x7ff809b79000 -     0x7ff809b84fd7  libsystem_pthread.dylib (536.0.0.702.1) <2410DCD3-4D92-30B2-96EC-4BD6F78139D4> /usr/lib/system/libsystem_pthread.dylib
+    0x7ff809b85000 -     0x7ff809bb3b47  libdyld.dylib (1286.12) <F8E4A613-3A94-3605-BD79-2D015126379D> /usr/lib/system/libdyld.dylib
+    0x7ff809bb4000 -     0x7ff809bbd93f  libsystem_platform.dylib (349.140.6) <308F812C-0A9C-39F7-B900-E26DAAD2DEF2> /usr/lib/system/libsystem_platform.dylib
+    0x7ff809bbe000 -     0x7ff809bec477  libsystem_info.dylib (597.0.0.701.2) <45A6A3B5-7B87-3BD4-A274-B6622B382F7B> /usr/lib/system/libsystem_info.dylib
+    0x7ff80d1eb000 -     0x7ff80d1f571f  libsystem_darwin.dylib (1698.140.3.705.1) <EEC0A038-2B93-3873-9E2B-91B68969CBF6> /usr/lib/system/libsystem_darwin.dylib
+    0x7ff80d625000 -     0x7ff80d6360e3  libsystem_notify.dylib (342.0.0.701.1) <78921675-2609-30DF-A921-F75FAFA20E82> /usr/lib/system/libsystem_notify.dylib
+    0x7ff80f727000 -     0x7ff80f74036f  libsystem_networkextension.dylib (2063.140.6.701.3) <89399ED8-5BD9-3717-AAA3-B3599EF40465> /usr/lib/system/libsystem_networkextension.dylib
+    0x7ff80f7b7000 -     0x7ff80f7ce13b  libsystem_asl.dylib (402) <93231D3F-89EB-3837-8C48-CBC20D1BDEFC> /usr/lib/system/libsystem_asl.dylib
+    0x7ff81156a000 -     0x7ff811571c57  libsystem_symptoms.dylib (2022.140.4.702.1) <C1852672-2252-3EB0-819F-64984AF215DD> /usr/lib/system/libsystem_symptoms.dylib
+    0x7ff814fa5000 -     0x7ff814fd37d3  libsystem_containermanager.dylib (689.100.6.702.2) <9B9B0694-80EF-3B68-B76D-E43CEFDE7B4D> /usr/lib/system/libsystem_containermanager.dylib
+    0x7ff816258000 -     0x7ff81625b8df  libsystem_configuration.dylib (1351.140.5.704.3) <9F90190A-44C2-32C2-B5E4-ECB1988786FA> /usr/lib/system/libsystem_configuration.dylib
+    0x7ff81625c000 -     0x7ff816262887  libsystem_sandbox.dylib (2401.140.15.706.1) <0E9F2FF3-BC33-3398-A174-CF26470AC0CE> /usr/lib/system/libsystem_sandbox.dylib
+    0x7ff81738f000 -     0x7ff817391bdb  libquarantine.dylib (181.120.2.702.3) <C8EA99ED-3278-385F-BB2C-6F08A9F02504> /usr/lib/system/libquarantine.dylib
+    0x7ff817c25000 -     0x7ff817c2b97f  libsystem_coreservices.dylib (178.6.9) <C67D084B-6DA2-34E1-B7A7-3BE7347948CE> /usr/lib/system/libsystem_coreservices.dylib
+    0x7ff817ff0000 -     0x7ff81805d43f  libsystem_m.dylib (3291.100.4) <71A3E269-8D48-3D91-B8DB-4CD796B147C0> /usr/lib/system/libsystem_m.dylib
+    0x7ff81805f000 -     0x7ff8180625c7  libmacho.dylib (1024.3) <27C000F3-D932-3064-9934-D506175D58B9> /usr/lib/system/libmacho.dylib
+    0x7ff81807a000 -     0x7ff81808633f  libcommonCrypto.dylib (600035) <BB8CD5F4-1ECF-392C-BBBA-1299CF1A9989> /usr/lib/system/libcommonCrypto.dylib
+    0x7ff818087000 -     0x7ff81808f6ef  libunwind.dylib (1900.125) <F9D4D8F7-CAAE-3086-BB26-766F6B194DC4> /usr/lib/system/libunwind.dylib
+    0x7ff818098000 -     0x7ff8180a3947  libcopyfile.dylib (224.0.0.703.1) <345D4BAB-7C15-3BA2-857E-2A973C5F3AFC> /usr/lib/system/libcopyfile.dylib
+    0x7ff8180a4000 -     0x7ff8180ab9cf  libcompiler_rt.dylib (103.3) <24D86E58-E1F8-34F0-A2D5-840152CDF366> /usr/lib/system/libcompiler_rt.dylib
+    0x7ff8180ac000 -     0x7ff8180b076b  libsystem_collections.dylib (1698.140.3.705.1) <7B31E45C-5048-3220-BFEB-4D384FF8D635> /usr/lib/system/libsystem_collections.dylib
+    0x7ff8180b1000 -     0x7ff8180b3ef7  libsystem_secinit.dylib (153.140.2) <835E06C5-30A7-3565-89C4-F226F346CBA3> /usr/lib/system/libsystem_secinit.dylib
+    0x7ff8180b4000 -     0x7ff8180b6727  libremovefile.dylib (81) <1C6BD407-ED6C-3A18-AE5D-E42A4A36DA8E> /usr/lib/system/libremovefile.dylib
+    0x7ff8180b7000 -     0x7ff8180b7b47  libkeymgr.dylib (31) <C08F04C2-7C21-345C-ACEC-0E86D6B792AA> /usr/lib/system/libkeymgr.dylib
+    0x7ff8180b8000 -     0x7ff8180c055f  libsystem_dnssd.dylib (2600.140.3.705.1) <2DE35C99-3CF8-35B9-AE80-D36DDF332916> /usr/lib/system/libsystem_dnssd.dylib
+    0x7ff8180c1000 -     0x7ff8180c6003  libcache.dylib (95) <48DD00BB-1398-308D-B695-DA9E04F09D6A> /usr/lib/system/libcache.dylib
+    0x7ff8180c7000 -     0x7ff8180c8a8b  libSystem.B.dylib (1351) <7BB66B40-0533-36A1-9DCC-E4CBAAAE1F75> /usr/lib/libSystem.B.dylib
+    0x7ff917455000 -     0x7ff91748ef5f  libncurses.5.4.dylib (79.0.0.700.1) <ADABE128-D823-30D8-9C5C-C4B2F385CA46> /usr/lib/libncurses.5.4.dylib
+    0x7ffd17994000 -     0x7ffd1799b707  libRosetta.dylib (349) <A7484538-A51A-3402-8897-670EEAC80FC9> /usr/lib/libRosetta.dylib
+    0x7ffd18f3c000 -     0x7ffd18f40023  libsystem_darwindirectory.dylib (122) <E73FDFE5-8EB1-33BE-8B80-4668EB16B4EC> /usr/lib/system/libsystem_darwindirectory.dylib
+    0x7ffd18f41000 -     0x7ffd18f48323  libsystem_eligibility.dylib (181.140.5) <4F540AE6-9874-342E-AA2A-11F13F584504> /usr/lib/system/libsystem_eligibility.dylib
+    0x7ffd18f49000 -     0x7ffd18f4e27f  libsystem_sanitizers.dylib (19) <010EEE9D-BA86-3DBC-A719-667D24CDC50F> /usr/lib/system/libsystem_sanitizers.dylib
