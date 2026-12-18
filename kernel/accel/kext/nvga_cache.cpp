@@ -356,6 +356,38 @@ static bool pageoff_plane(NVGAccelerator *a, NVGAResource *r, void *me)
             ok = st == NVGA_ST_OK;
             if (!ok)
                 NVGA_NOT_YET("NVGAResource::pageoff: GPU write still outstanding");
+        } else if (nvgak::a4_po_unlocked() && nvga_owner_may_release(&g_owner, me)) {
+            // A1 (docs/A1-pageoff-sin-cerrojo.md, the reference's nvPoCopyUnlocked): the copy runs with the family's
+            // lock let go, so WindowServer does not wait for a CPU reader's page-off. The plane is marked in flight
+            // (no eviction, removal or second page-off meanwhile); a write that overtakes the copy makes it go again.
+            struct nvga *g = nvgak::a4_core(a);
+            struct nvga_po_ticket t;
+            int copy = 0;
+            uint32_t st = nvga_pageoff_begin(g, c.id, c.plane, &t, &copy);
+            if (st == NVGA_ST_OK && copy) {
+                const unsigned long long n = nvga_copy_ticket_issue(&r->nv.copies);
+                nvgak::fam_unlock_unpinned(a);
+                const uint32_t cst = nvga_pageoff_copy(g->be, &t);
+                if (!nvgak::fam_lock_unpinned(a)) {
+                    IOLog("NVGA: A1: page-off: el lock de la familia ya no existe\n");   // only while the family goes away
+                    return false;
+                }
+                st = nvga_pageoff_end(g, &t, cst);
+                if (st == NVGA_ST_OK) {
+                    nvga_copy_ticket_complete(&r->nv.copies, n);
+                    NVGA_SLOT("NVGAResource::pageoff: copied without the family's lock (A1)");
+                } else if (st == NVGA_ST_BUSY) {
+                    NVGA_SLOT("NVGAResource::pageoff: a write overtook the unlocked copy, copied again (A1)");
+                    continue;
+                }
+            } else if (st == NVGA_ST_OK) {
+                NVGA_SLOT("NVGAResource::pageoff: system memory already current");
+            }
+            ok = st == NVGA_ST_OK;
+            if (!ok) {
+                NVGA_NOT_YET("NVGAResource::pageoff: copy refused (CPU reads stale pixels)");
+                IOLog("NVGA: A1: superficie %u plano %u: page-off sin cerrojo 0x%x\n", c.id, c.plane, st);
+            }
         } else {
             const unsigned long long n = nvga_copy_ticket_issue(&r->nv.copies);
             const uint32_t st = nvga_cpu_pageoff(nvgak::a4_core(a), c.id, c.plane, 0);
