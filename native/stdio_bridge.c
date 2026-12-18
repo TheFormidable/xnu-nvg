@@ -52,8 +52,47 @@ static int mode_ok(const char *s){
     for(size_t i=0;i<sizeof(m)/sizeof(m[0]);i++)if(!strcmp(s,m[i]))return 1;
     return 0;
 }
+/* /proc/meminfo for the guest. NVIDIA's GL/Vulkan core (eglcore, glcore 620.70.06) reads "MemTotal: %lu kB" and
+ * MemAvailable from it to size the system-memory heap its pager moves device-local memory to; with no file it took
+ * 1 GiB of RAM (heap1 = 1610612733 bytes on a 16+ GiB machine), so under VRAM pressure there was nowhere to page to
+ * and it died on the failed allocation (No Man's Sky, final24: VRAM 2 -> 7.7 GiB while loading, SIGSEGV in eglcore).
+ * The host's real figures in the Linux format, a snapshot taken at open; nothing else of procfs is claimed. */
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#include <mach/mach.h>
+static FILE *open_meminfo(void){
+    uint64_t mem=0;size_t n=sizeof mem;
+    if(sysctlbyname("hw.memsize",&mem,&n,NULL,0)||!mem)return NULL;
+    vm_statistics64_data_t vm;mach_msg_type_number_t cnt=HOST_VM_INFO64_COUNT;
+    mach_port_t host=mach_host_self();
+    kern_return_t kr=host_statistics64(host,HOST_VM_INFO64,(host_info64_t)&vm,&cnt);
+    mach_port_deallocate(mach_task_self(),host);
+    if(kr!=KERN_SUCCESS)return NULL;
+    const uint64_t page=(uint64_t)vm_kernel_page_size;
+    uint64_t fr=(uint64_t)vm.free_count*page,av=((uint64_t)vm.free_count+vm.inactive_count+vm.purgeable_count)*page;
+    if(av>mem)av=mem;
+    if(fr>av)fr=av;
+    struct xsw_usage sw;memset(&sw,0,sizeof sw);n=sizeof sw;
+    (void)sysctlbyname("vm.swapusage",&sw,&n,NULL,0);
+    FILE *f=tmpfile();
+    if(!f)return NULL;
+    fprintf(f,"MemTotal:       %llu kB\nMemFree:        %llu kB\nMemAvailable:   %llu kB\nSwapTotal:      %llu kB\nSwapFree:       %llu kB\n",
+        (unsigned long long)(mem>>10),(unsigned long long)(fr>>10),(unsigned long long)(av>>10),
+        (unsigned long long)(sw.xsu_total>>10),(unsigned long long)(sw.xsu_avail>>10));
+    if(fflush(f)||fseek(f,0,SEEK_SET)){fclose(f);return NULL;}
+    return f;
+}
+#endif
 FILE *nvg_fopen(const char *p,const char *m){
     if(!p||!mode_ok(m)){invalid();return NULL;}
+#ifdef __APPLE__
+    if(!strcmp(p,"/proc/meminfo")){
+        if(m[0]!='r'||strchr(m,'+')){*nvg_errno_location()=13;return NULL;}
+        int o=begin();FILE *v=open_meminfo();end(o);
+        if(!v)*nvg_errno_location()=5;
+        return v;
+    }
+#endif
     int old=begin();FILE *v=fopen(p,m);end(old);return v;
 }
 FILE *nvg_fopen64(const char *p,const char *m){return nvg_fopen(p,m);}
