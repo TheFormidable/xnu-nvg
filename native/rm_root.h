@@ -60,6 +60,10 @@ _Static_assert(sizeof(struct nvg_export_fd)==24&&offsetof(struct nvg_export_fd,f
 /* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD (ctrl0000unix.h 620.70.06): NvS32 fd, then the export object
  * {type, hDevice, hParent, hObject}; hObject is the new name in the calling client. */
 #define NVG_IMPORT_OBJECT_FD 0x3d06u
+/* NV0000_CTRL_CMD_OS_UNIX_GET_EXPORT_OBJECT_INFO: NvS32 fd first, the rest is RM's answer about the export on that
+ * file (device instance, object count, metadata). What a second client (CUDA importing Vulkan memory) asks first. */
+#define NVG_EXPORT_OBJECT_INFO 0x3d08u
+#define NVG_EXPORT_OBJECT_INFO_MAX 256u
 struct nvg_import_fd {int32_t fd;uint32_t type,device,parent,object;};
 _Static_assert(sizeof(struct nvg_import_fd)==20&&offsetof(struct nvg_import_fd,object)==16,"RM import fd ABI");
 #define NVG_GPU_UUID_FROM_ID 0x275u

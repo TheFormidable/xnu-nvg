@@ -39,8 +39,6 @@ void nvg__Unwind_SetIP(struct _Unwind_Context *c,uintptr_t value){_Unwind_SetIP(
 uintptr_t nvg__Unwind_GetDataRelBase(struct _Unwind_Context *c){(void)c;return 0;}
 uintptr_t nvg__Unwind_GetTextRelBase(struct _Unwind_Context *c){(void)c;return 0;}
 int nvg___popcountdi2(long long a){return __builtin_popcountll((unsigned long long)a);}
-/* libgcc's 128-bit unsigned division (cuBLAS): the host compiler's own, same ABI (two 128-bit integers by value) */
-unsigned __int128 nvg___udivti3(unsigned __int128 a,unsigned __int128 b){return a/b;}
 
 /* Reads one DWARF pointer of the encodings an x86-64 eh_frame_hdr uses. */
 static int read_encoded(const uint8_t **p,const uint8_t *end,uint8_t enc,uintptr_t *out){

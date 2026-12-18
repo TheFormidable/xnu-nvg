@@ -220,6 +220,8 @@ OPTIONAL_WRAPPED={
     ('libc.so.6','GLIBC_2.18','__cxa_thread_atexit_impl'):'nvg___cxa_thread_atexit_impl',
     ('libc.so.6','GLIBC_2.4','__realpath_chk'):'nvg___realpath_chk',
     ('libc.so.6',BASE,'tzset'):'nvg_optional_tzset',
+    # libnvfatbin (id 49)
+    **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'setlocale bindtextdomain setvbuf'.split()},
     # libcudart (CUDA runtime, id 43)
     **{('libpthread.so.0',BASE,n):'nvg_'+n for n in 'pthread_rwlock_timedrdlock pthread_rwlock_timedwrlock'.split()},
     # libnvoptix (OptiX, id 42): cache-file calls, calendar and thread priority

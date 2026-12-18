@@ -72,7 +72,7 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 16u
+#define NOPT 18u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
                                                                         { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
                                                                         { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" },
@@ -80,7 +80,7 @@ static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "l
                                                                         { 43u, "cudart" },
                                                                         { 44u, "nvrtc" }, { 45u, "nvrtcbuiltins" },
                                                                         { 46u, "cublas" }, { 47u, "cublaslt" },
-                                                                        { 48u, "nvml" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) when its file is there */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 48u, "nvml" }, { 49u, "nvfatbin" }, { 50u, "nvjitlink" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) when its file is there */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as

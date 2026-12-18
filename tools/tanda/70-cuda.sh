@@ -99,6 +99,10 @@ case ",${2:-}," in *,dylib,*)
       NVG_OPTIONAL_TRACE=1 timeout 120 "$X/build/nvml_dylib_gpu" > "$O/dylib-nvml.txt" 2>&1
       l=$(grep -m1 '^NVML_DYLIB_GPU' "$O/dylib-nvml.txt" | cut -c1-240); case "$l" in "NVML_DYLIB_GPU PASS"*) c PASS dylib-nvml "${l#NVML_DYLIB_GPU PASS }";; *) c FAIL dylib-nvml "${l:-sin línea NVML_DYLIB_GPU: $(tail -1 "$O/dylib-nvml.txt" | cut -c1-160)}";; esac
     else c SKIP dylib-nvml "libnvidia-ml no está en el directorio del driver"; fi
+    if [ -x "$X/build/sdk_axpy_gpu" ]; then       # a CUDA program compiled on this Mac by clang with NVIDIA's ptx compiler and fatbin library
+      NVG_OPTIONAL_TRACE=1 timeout 120 "$X/build/sdk_axpy_gpu" > "$O/dylib-sdk.txt" 2>&1
+      l=$(grep -m1 '^CUDA_SDK_GPU' "$O/dylib-sdk.txt" | cut -c1-240); case "$l" in "CUDA_SDK_GPU PASS"*) c PASS dylib-sdk "${l#CUDA_SDK_GPU PASS }";; *) c FAIL dylib-sdk "${l:-sin línea CUDA_SDK_GPU: $(tail -1 "$O/dylib-sdk.txt" | cut -c1-160)}";; esac
+    else c SKIP dylib-sdk "sin cadena de compilación CUDA (tools/cuda-toolkit.sh DIR sdk + clang con NVPTX)"; fi
     unset NVG_CUDA_RUNTIME; d1=$(xid); [ "${d0:-x}" = "${d1:-y}" ] && c PASS dylib-xid "xnvg-xid count $d0 antes y después" || c FAIL dylib-xid "xnvg-xid count ${d0:-?} -> ${d1:-?}"
   else c FAIL dylib "build_cuda_dylib.sh (ver dylib-build.txt)"; fi;;
 esac
