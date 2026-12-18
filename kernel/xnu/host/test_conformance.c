@@ -1045,6 +1045,19 @@ int main(void)
         nvxnu_kpi_set_interrupts(0);
         EXPECT(os_lock_user_pages(userbuf, 2, &ul, 1), NV_ERR_NOT_SUPPORTED);
         nvxnu_kpi_set_interrupts(1);
+        {   /* R6: the pin ceiling (3/4 of RAM for users; root and WindowServer free) */
+            extern int nvxnu_pin_admit(NvU64, NvU64, unsigned int);
+            extern unsigned long long nvxnu_host_ram;
+            CHECK(nvxnu_pin_admit(6, 8 * 4096, 501) && !nvxnu_pin_admit(7, 8 * 4096, 501), "user pins up to 3/4 of RAM");
+            CHECK(nvxnu_pin_admit(8, 8 * 4096, 0) && nvxnu_pin_admit(8, 8 * 4096, 88), "root and WindowServer unlimited");
+            unsigned long long ram = nvxnu_host_ram; unsigned int eu = nvxnu_host_euid;
+            nvxnu_host_ram = 4 * 4096; nvxnu_host_euid = 501;
+            EXPECT(os_lock_user_pages(userbuf, 4, &ul, 1), NV_ERR_NO_MEMORY);
+            nvxnu_host_euid = 88;
+            EXPECT(os_lock_user_pages(userbuf, 4, &ul, 1), NV_OK);
+            EXPECT(os_unlock_user_pages(4, ul, 1), NV_OK);
+            nvxnu_host_ram = ram; nvxnu_host_euid = eu;
+        }
         EXPECT(os_lock_user_pages(userbuf, 4, &ul, 1), NV_OK);
         CHECK(nvxnu_host_wired_live == 1, "user range wired");
         uat = ul;
