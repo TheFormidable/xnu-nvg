@@ -1,0 +1,4 @@
+2026-12-17 21:14:49.449 Df kernel[0:74b] (NVGFramebuffer) NVGFB: power state 1
+2026-12-17 21:14:49.510 Df kernel[0:74b] (NVGFramebuffer) NVGFB: DPMS off: ok
+2026-12-17 21:14:54.377 Df kernel[0:74b] (NVGFramebuffer) NVGFB: power state 2
+2026-12-17 21:14:54.423 Df kernel[0:74b] (NVGFramebuffer) NVGFB: DPMS on: ok
