@@ -1,0 +1,7 @@
+HEAD a65ac723d01c2725b0b59ffce3567bf4733c9898
+   91    1 0xffffff8004313000 0x11b9000  0x11b9000  com.theformidable.xnu-nvg.NVGRM (620.70.06) 9E70B15E-1F30-3425-B6FE-2D204D8A22E4 <18 9 7 6 3 1>
+    | |   |   | | |   "xnvg-uvm" = "ready"
+    | |   |   | | |   "xnvg-xid" = {"log-lines-not-printed"=0,"count"=0,"last"=0,"last-uptime-ns"=0}
+    | |   |   | | | |   "XnuNvgUVMABI" = 2
+    | |   |   | | | |   "XnuNvgUVMFault" = 1
+Fri Dec 18 15:30:03 -05 2026
