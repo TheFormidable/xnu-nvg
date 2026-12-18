@@ -140,6 +140,7 @@ int nvg_s3_keys_donate_salted_task(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, c
     return donate_salted(dev, gdpa, NULL, gtmpl, fs, fs_size, ts, ts_size, salt, k, vk_result);
 }
 const uint32_t *nvg_s3_donor_task_table(size_t *size) { *size = sizeof nvg_s3_donor_tt; return nvg_s3_donor_tt; }
+const uint32_t *nvg_s3_donor_vertex(size_t *size) { *size = sizeof nvg_s3_donor_v; return nvg_s3_donor_v; }
 static int donate_salted(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa, const VkComputePipelineCreateInfo *ctmpl,
                          const VkGraphicsPipelineCreateInfo *gtmpl, const uint32_t *fs, size_t fs_size, const uint32_t *ts,
                          size_t ts_size, uint64_t salt, struct nvg_s3_keys *k, VkResult *vk_result) {
