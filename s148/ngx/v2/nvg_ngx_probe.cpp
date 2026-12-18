@@ -14,6 +14,7 @@
 
 #define VK_NO_PROTOTYPES 1
 #include <vulkan/vulkan.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,6 +65,7 @@ struct Run {
     bool recorded = false;
     // referencia
     unsigned pattern = 0;
+    bool ana = false; float scale = 1.f;   // v4: escena analítica (H1/H2)
     std::vector<float> inPix;   // patrón de entrada cuantizado (RGBA) para la bilineal (SR/RR)
     int prevShift = 0, curShift = 0; unsigned mfc = 1, mfi = 1;
     // timestamps
@@ -432,6 +434,16 @@ void patGradChecker(uint32_t x, uint32_t y, uint32_t w, uint32_t h, float o[4]) 
     o[3] = 1.f;
 }
 
+// v4: escena analítica en coordenadas normalizadas (u, v) de la salida
+void patScene(float u, float v, uint32_t outW, uint32_t outH, float scale, float o[4]) {
+    const float tau = 6.28318530718f;
+    o[0] = (0.5f + 0.4f * sinf(tau * u * (float)outW / 5.f)) * scale;
+    o[1] = (0.5f + 0.4f * sinf(tau * v * (float)outH / 5.f)) * scale;
+    float t = 24.f * u + 13.5f * v; t -= floorf(t);
+    o[2] = (t < 0.5f ? 0.8f : 0.2f) * scale;
+    o[3] = 1.f;
+}
+
 // Patrón periódico (64 px en x) para FG, evaluado en una x real ya desplazada.
 void patPeriodic(float xs, uint32_t y, uint32_t h, float o[4]) {
     float xm = xs - 64.f * (float)(long long)(xs / 64.f);
@@ -607,7 +619,11 @@ int computeStats(Kind kind, Run &r, nvg_ngx_probe_stats *st) {
             unpackPixel(r.out.fmt, px + ((size_t)y * w + x) * bpp, o);
             if (!finite(o[0]) || !finite(o[1]) || !finite(o[2]) || !finite(o[3])) { ++nf; continue; }
             if (o[0] != 0.f || o[1] != 0.f || o[2] != 0.f) ++wr;
-            if (kind == K_FG) {
+            if (r.ana && kind != K_FG) {
+                if (x < 8 || y < 8 || x + 8 >= w || y + 8 >= h) continue;
+                patScene(((float)x + 0.5f) / (float)w, ((float)y + 0.5f) / (float)h, w, h, r.scale, ref);
+                quantize(r.out.fmt, ref);
+            } else if (kind == K_FG) {
                 if (x < margin || x + margin >= w) continue;
                 patPeriodic((float)x - fgShift, y, h, ref);
                 quantize(r.out.fmt, ref);
@@ -636,6 +652,7 @@ int computeStats(Kind kind, Run &r, nvg_ngx_probe_stats *st) {
         st->sample_x[i] = sxs[i]; st->sample_y[i] = sys[i];
         unpackPixel(r.out.fmt, px + ((size_t)sys[i] * w + sxs[i]) * bpp, st->sample_out[i]);
         if (kind == K_FG) { patPeriodic((float)sxs[i] - fgShift, sys[i], h, st->sample_ref[i]); quantize(r.out.fmt, st->sample_ref[i]); }
+        else if (r.ana) patScene(((float)sxs[i] + 0.5f) / (float)w, ((float)sys[i] + 0.5f) / (float)h, w, h, r.scale, st->sample_ref[i]);
         else bilinearRef(r, sxs[i], sys[i], st->sample_ref[i]);
     }
     g.UnmapMemory(g.dev, r.rb.mem);
@@ -778,7 +795,8 @@ static int srEval(VkCommandBuffer cmd, unsigned pattern, int reset) {
     if (!ensureVk()) return (int)NVSDK_NGX_Result_FAIL_PlatformError;
     if (pattern > NVG_NGX_PATTERN_GRADIENT_CHECKER) return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
     Prof pf;
-    const bool reuse = g.reuse && !reset && r.recorded && r.imgs.size() == 3 && r.pattern == pattern;
+    const bool reuse = g.reuse && !reset && r.recorded && r.imgs.size() == 3 && r.pattern == pattern && !r.ana;
+    r.ana = false; r.scale = 1.f;
     if (reuse) {
         recordReuseBarrier(cmd);
         pf.mark("barrier");
@@ -994,6 +1012,70 @@ API int nvg_ngx_probe_dlss_create2(VkCommandBuffer cmd, unsigned in_w, unsigned 
 }
 
 API int nvg_ngx_probe_dlss_eval2(VkCommandBuffer cmd, unsigned pattern, int reset) { return srEval(cmd, pattern, reset); }
+
+API int nvg_ngx_probe_dlss_eval_jitter(VkCommandBuffer cmd, float sdx, float sdy, float jx, float jy, float scale, int reset) {
+    Run &r = g.run[K_SR];
+    if (!r.h) return (int)NVSDK_NGX_Result_FAIL_FeatureNotFound;
+    if (!ensureVk()) return (int)NVSDK_NGX_Result_FAIL_PlatformError;
+    if (!(sdx >= -0.5f && sdx <= 0.5f && sdy >= -0.5f && sdy <= 0.5f && scale > 0.f && scale <= 64.f))
+        return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
+    freeRunResources(r);
+    r.imgs.resize(3); r.ana = true; r.scale = scale; r.pattern = ~0u;
+    bool mvLow = (r.flags & NVSDK_NGX_DLSS_Feature_Flags_MVLowRes) != 0;
+    uint32_t mvW = mvLow ? r.inW : r.outW, mvH = mvLow ? r.inH : r.outH;
+    Img &color = r.imgs[0], &mv = r.imgs[1], &depth = r.imgs[2];
+    VkResult vr;
+    if ((vr = makeImage(color, VK_FORMAT_R16G16B16A16_SFLOAT, r.inW, r.inH)) != VK_SUCCESS ||
+        (vr = makeImage(mv, VK_FORMAT_R16G16_SFLOAT, mvW, mvH)) != VK_SUCCESS ||
+        (vr = makeImage(depth, VK_FORMAT_R32_SFLOAT, r.inW, r.inH)) != VK_SUCCESS ||
+        (vr = makeImage(r.out, VK_FORMAT_R16G16B16A16_SFLOAT, r.outW, r.outH)) != VK_SUCCESS || !makeReadback(r)) {
+        fprintf(stderr, "[nvg_ngx_probe] SR jitter image creation -> VkResult %d\n", (int)vr);
+        freeRunResources(r);
+        return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+    }
+    std::vector<uint8_t> colorBytes((size_t)color.w * color.h * fmtBytes(color.fmt));
+    const uint32_t bpp = fmtBytes(color.fmt);
+    for (uint32_t y = 0; y < color.h; ++y)
+        for (uint32_t x = 0; x < color.w; ++x) {
+            float v[4];
+            patScene(((float)x + 0.5f + sdx) / (float)color.w, ((float)y + 0.5f + sdy) / (float)color.h, r.outW, r.outH, scale, v);
+            packPixel(color.fmt, v, &colorBytes[((size_t)y * color.w + x) * bpp]);
+        }
+    std::vector<InputSpec> specs = {
+        {&color, &colorBytes, {0.f, 0.f, 0.f, 1.f}},
+        {&mv, nullptr, {0.f, 0.f, 0.f, 0.f}},
+        {&depth, nullptr, {0.5f, 0.f, 0.f, 0.f}}};
+    if (!recordInputs(cmd, r, specs)) { freeRunResources(r); return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory; }
+    VkImageSubresourceRange rng = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    NVSDK_NGX_Resource_VK rColor = NVSDK_NGX_Create_ImageView_Resource_VK(color.view, color.img, rng, color.fmt, color.w, color.h, false);
+    NVSDK_NGX_Resource_VK rMv = NVSDK_NGX_Create_ImageView_Resource_VK(mv.view, mv.img, rng, mv.fmt, mv.w, mv.h, false);
+    NVSDK_NGX_Resource_VK rDepth = NVSDK_NGX_Create_ImageView_Resource_VK(depth.view, depth.img, rng, depth.fmt, depth.w, depth.h, false);
+    NVSDK_NGX_Resource_VK rOut = NVSDK_NGX_Create_ImageView_Resource_VK(r.out.view, r.out.img, rng, r.out.fmt, r.out.w, r.out.h, true);
+    NVSDK_NGX_VK_DLSS_Eval_Params ep;
+    memset(&ep, 0, sizeof(ep));
+    ep.Feature.pInColor = &rColor;
+    ep.Feature.pInOutput = &rOut;
+    ep.pInDepth = &rDepth;
+    ep.pInMotionVectors = &rMv;
+    ep.InRenderSubrectDimensions.Width = r.inW;
+    ep.InRenderSubrectDimensions.Height = r.inH;
+    ep.InReset = reset;
+    ep.InJitterOffsetX = jx;
+    ep.InJitterOffsetY = jy;
+    ep.InMVScaleX = 1.0f;
+    ep.InMVScaleY = 1.0f;
+    ep.InPreExposure = 1.0f;
+    ep.InExposureScale = 1.0f;
+    tsBegin(r, cmd);
+    NVSDK_NGX_Result res = NGX_VULKAN_EVALUATE_DLSS_EXT(cmd, r.h, r.params, &ep);
+    tsEnd(r, cmd);
+    if (reset || getenv("NVG_NGX_PROFILE"))
+        fprintf(stderr, "[nvg_ngx_probe] EvaluateFeature(DLSS jitter) sample (%.3f,%.3f) jitter (%.3f,%.3f) scale %.2f flags 0x%x reset %d -> 0x%08x\n",
+                sdx, sdy, jx, jy, scale, (unsigned)r.flags, reset, (unsigned)res);
+    if (NVSDK_NGX_FAILED(res)) { r.recorded = false; return (int)res; }
+    recordReadback(cmd, r);
+    return (int)res;
+}
 
 API int nvg_ngx_probe_dlss_stats(nvg_ngx_probe_stats *out) { return computeStats(K_SR, g.run[K_SR], out); }
 

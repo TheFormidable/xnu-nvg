@@ -763,6 +763,69 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
         nvg_ngx_probe_dlss_release();
         printf("RT_PROBE DLSS_MODE %s %s\n", modes[k].name, ok ? "PASS" : "MISMATCH");
     }
+    /* 3b. optimal settings of every mode at 1080p, 1440p and 4K (metal/docs/13 §6.1; Quality pq 2 included) */
+    {
+        static const unsigned outs[3][2] = { { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 } };
+        for (unsigned o = 0; o < 3; o++)
+            for (int pq = 0; pq <= 5; pq++) {
+                iw = ih = mnw = mnh = mxw = mxh = 0;
+                r = nvg_ngx_probe_dlss_optimal(outs[o][0], outs[o][1], pq, &iw, &ih, &mnw, &mnh, &mxw, &mxh);
+                printf("RT_PROBE DLSS_OPTIMAL %ux%u pq%d -> 0x%x in=%ux%u min=%ux%u max=%ux%u\n", outs[o][0], outs[o][1], pq, r, iw, ih,
+                       mnw, mnh, mxw, mxh);
+            }
+    }
+    /* 3c. H1 and H2 (metal/docs/13 §5): a probe library of API 4 renders an analytic scene sampled with a known subpixel
+     * offset. H1: 32 frames with Halton(2,3) offsets, DLSS told the offset with sign +1 and with sign -1, and a static run
+     * with no jitter; the sign whose output is nearest the scene at output resolution is DLSS's convention. H2: the same
+     * scene times 4 (HDR in RGBA16F), with and without IsHDR; MAE divided by 4 to compare. */
+    typedef int (*f_jit)(VkCommandBuffer, float, float, float, float, float, int);
+    f_jit ejit = (f_jit)g_dlsym(h, "nvg_ngx_probe_dlss_eval_jitter");
+    if (!ejit) printf("RT_PROBE H1 UNAVAILABLE (probe library without dlss_eval_jitter: API < 4)\n");
+    else {
+        const int N = 32; float mae[5] = { -1, -1, -1, -1, -1 };
+        /* runs: 0 sign +1, 1 sign -1, 2 static, 3 HDR sign best without IsHDR, 4 HDR sign best with IsHDR */
+        static const char *const nm[5] = { "jitter+1", "jitter-1", "static", "hdr-noflag", "hdr-IsHDR" };
+        int best = 0;
+        for (int run = 0; run < 5; run++) {
+            if (run == 3) best = mae[0] >= 0 && mae[1] >= 0 && mae[1] < mae[0] ? 1 : 0;
+            const float sign = run == 1 || (run >= 3 && best == 1) ? -1.f : 1.f, scale = run >= 3 ? 4.f : 1.f;
+            const int flags = (1 << 1) | (1 << 6) | (run == 4 ? 1 : 0);
+            char l[96]; snprintf(l, sizeof l, "DLSS H %s create2 960x540->1920x1080 Quality", nm[run]);
+            RUN(l, nvg_ngx_probe_dlss_create2(cmd, 960, 540, 1920, 1080, 2, flags));
+            if (r != 1) { nvg_ngx_probe_dlss_release(); continue; }
+            int ok = 1;
+            for (int i = 0; ok && i < N; i++) {
+                float dx = 0, dy = 0;
+                if (run != 2) {   /* Halton(2,3) from index 1, centred */
+                    float f = 1, x = 0, y = 0; unsigned k = (unsigned)i + 1;
+                    for (unsigned t = k; t; t /= 2) { f /= 2; x += f * (float)(t % 2); }
+                    f = 1; for (unsigned t = k; t; t /= 3) { f /= 3; y += f * (float)(t % 3); }
+                    dx = x - 0.5f; dy = y - 0.5f;
+                }
+                snprintf(l, sizeof l, "DLSS H %s frame %d", nm[run], i);
+                vkResetCommandPool(dev, pool, 0); vkAllocateCommandBuffers(dev, &cai, &cmd); vkBeginCommandBuffer(cmd, &cbi);
+                r = ejit(cmd, dx, dy, sign * dx, sign * dy, scale, i == 0);
+                vkEndCommandBuffer(cmd);
+                if (r != 1) { printf("%s -> 0x%x\n", l, r); ok = 0; break; }
+                submit_wait(dev, q, cmd, l);
+            }
+            fence_mark("DLSS H");
+            if (ok && !nvg_ngx_probe_dlss_stats(&st)) {
+                mae[run] = st.mean_abs_err / scale;
+                printf("RT_PROBE H_RUN %s mae=%.5f (raw %.5f) nonfinite=%u\n", nm[run], mae[run], st.mean_abs_err, st.nonfinite_pixels);
+            }
+            nvg_ngx_probe_dlss_release();
+        }
+        if (mae[0] >= 0 && mae[1] >= 0) {
+            const float lo = mae[0] < mae[1] ? mae[0] : mae[1], hi = mae[0] < mae[1] ? mae[1] : mae[0];
+            printf("RT_PROBE H1 %s sign=%s mae_plus=%.5f mae_minus=%.5f mae_static=%.5f\n", lo < 0.8f * hi ? "PASS" : "UNDECIDED",
+                   mae[0] < mae[1] ? "+1" : "-1", mae[0], mae[1], mae[2]);
+        } else printf("RT_PROBE H1 FAIL (a run did not finish)\n");
+        if (mae[3] >= 0 && mae[4] >= 0)
+            printf("RT_PROBE H2 %s ishdr_better=%d mae_noflag=%.5f mae_ishdr=%.5f\n", mae[4] < 0.8f * mae[3] || mae[3] < 0.8f * mae[4] ? "PASS" : "UNDECIDED",
+                   mae[4] < mae[3], mae[3], mae[4]);
+        else printf("RT_PROBE H2 FAIL (a run did not finish)\n");
+    }
     /* 4. Ray Reconstruction */
     int ra = -1, ru = -1, rinit = 0; unsigned rmin = 0;
     r = nvg_ngx_probe_rr_caps(&ra, &ru, &rmin, &rinit);
