@@ -1,0 +1,20 @@
+date Fri Dec 18 16:53:41 -05 2026
+boottime { sec = 1797622049, usec = 827052 } Fri Dec 18 14:27:29 2026
+bootargs -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+commit 02f87191688d7892802089d6f9f87819cc1047ae branch 
+phases cmav options cudaboost,cubin,curep=4
+xnvg-state ready
+XnuNvgUVM services 1
+      "xnvg-pm" = "running"
+      "xnvg-uvm" = "ready"
+      "xnvg-level" = 1
+      "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+      "xnvg-state" = "ready"
+      "xnvg-crumb" = "17 gpu-init-ok 0 t=4443ms"
+      "xnvg-pat-wc" = 1
+      "xnvg-aspm" = "the upstream port does not support L1"
+      "xnvg-log" = "NVRM-xnu: STUB nv_acpi_is_battery_present
+      "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+      "xnvg-xid" = {"log-lines-not-printed"=0,"count"=0,"last"=0,"last-uptime-ns"=0}
+      "xnvg-boot-hold" = "GPU ready"
+      "xnvg-pcie-narrow" = 1
