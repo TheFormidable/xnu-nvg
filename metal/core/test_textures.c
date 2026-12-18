@@ -725,6 +725,36 @@ static void copy_formats(struct nvg_device *d, struct nvg_cq *q)
         CHECK(nvg_texture_read(d, b, 0, 0, o0, s4, back, 16, 0, why, sizeof why) == 0 && !memcmp(px16, back, sizeof back));
     }
     nvg_texture_destroy(d, a); nvg_texture_destroy(d, b);
+    /* a 3D copy whose bytesPerImage is not a whole number of rows (5x5x3, 20-byte rows, images padded to 112 bytes):
+     * Metal takes it, so it goes slice by slice; the padding bytes are neither read nor written */
+    struct nvg_texture *l = mk(d, desc2(NVG_TEX_3D, RGBA8, 5, 5, 3, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE));
+    struct nvg_buffer *in = NULL, *out = NULL;
+    CHECK(nvg_buffer_create(d, 512, NVG_STORAGE_SHARED, &in) == 0);
+    CHECK(nvg_buffer_create(d, 512, NVG_STORAGE_SHARED, &out) == 0);
+    if (l && in && out) {
+        uint32_t o0[3] = { 0, 0, 0 }, s5[3] = { 5, 5, 3 };
+        memset(in->contents, 0xee, 512); memset(out->contents, 0x77, 512);
+        for (uint32_t z = 0; z < 3; z++)
+            for (uint32_t i = 0; i < 25; i++) { uint32_t v = px(i % 5, i / 5, z, 0x3d); memcpy((uint8_t *)in->contents + 4 + z * 112 + i * 4, &v, 4); }
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        nvg_blit_buffer_to_texture(c, in, 4, 20, 112, s5, l, 0, 0, o0);
+        nvg_blit_texture_to_buffer(c, l, 0, 0, o0, s5, out, 8, 20, 112);
+        CHECK(nvg_cmd_error(c) == 0);
+        run(c);
+        int ok = 1;
+        for (uint32_t z = 0; z < 3; z++) {
+            ok &= !memcmp((uint8_t *)in->contents + 4 + z * 112, (uint8_t *)out->contents + 8 + z * 112, 100);
+            if (z < 2) for (uint32_t i = 100; i < 112; i++) ok &= ((uint8_t *)out->contents)[8 + z * 112 + i] == 0x77;
+        }
+        CHECK(ok);
+        c = nvg_cmd_create(d, q);
+        nvg_blit_buffer_to_texture(c, in, 0, 20, 96, s5, l, 0, 0, o0);   /* smaller than the image: refused */
+        CHECK(nvg_cmd_error(c) != 0);
+        nvg_cmd_release(c);
+    }
+    if (l) nvg_texture_destroy(d, l);
+    if (in) nvg_buffer_destroy(d, in);
+    if (out) nvg_buffer_destroy(d, out);
 }
 
 /* C-078: a large automatic heap takes its memory piece by piece as resources land in it, not all at creation */
