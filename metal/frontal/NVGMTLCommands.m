@@ -24,6 +24,7 @@
     if (!(self = [super init])) return nil;
     _cb = cb; _c = cb.cmd; _type = type;
     nvg_compute_begin(_c);
+    NVGMTLPassDumpBegin(self);   /* NVG_PASS_DUMP: inert unless asked */
     return self;
 }
 - (struct nvg_cmd *)core { return _c; }
@@ -35,6 +36,7 @@
 {
     [_cb keep:state];
     _pipeline = state; _variant = nil;
+    NVGMTLPassDumpName(self, [NSString stringWithFormat:@"kernel %@", [(NVGMTLComputePipelineState *)state nvgTraceName]]);
     if (NVGMTLHangTrace()) [_cb nvgTrace:[NSString stringWithFormat:@"kernel %@", [(NVGMTLComputePipelineState *)state nvgTraceName]]];
     nvg_compute_set_kernel(_c, ((NVGMTLComputePipelineState *)state).kernel);
     NVGMTLBindStaticSamplers(_c, NVG_LAYOUT_COMPUTE, state);   /* its constexpr samplers at slots 16-31 */
@@ -138,6 +140,7 @@ static void set_stride(uint32_t *strides, NSUInteger i, NSUInteger s) { if (i < 
 {
     nvg_compute_end(_c);
     [_cb endEncoder:self];
+    NVGMTLPassDumpEnd(_cb, self, "compute");
 }
 @end
 

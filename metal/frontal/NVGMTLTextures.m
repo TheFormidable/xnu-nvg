@@ -820,10 +820,14 @@ static void set_sampler_lod(NVGMTLCommandBuffer *cb, struct nvg_cmd *c, int stag
 - (void)setTexture:(id<MTLTexture>)texture atIndex:(NSUInteger)index
 {
     set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, texture, index);
+    NVGMTLPassDumpBind(self, texture, NO);   /* NVG_PASS_DUMP: a texture the kernel may write */
 }
 - (void)setTextures:(const id<MTLTexture> __unsafe_unretained *)textures withRange:(NSRange)range
 {
-    for (NSUInteger i = 0; i < range.length; i++) set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, textures[i], range.location + i);
+    for (NSUInteger i = 0; i < range.length; i++) {
+        set_texture(self.nvgCommandBuffer, self.core, NVG_LAYOUT_COMPUTE, textures[i], range.location + i);
+        NVGMTLPassDumpBind(self, textures[i], NO);
+    }
 }
 - (void)setSamplerState:(id<MTLSamplerState>)sampler atIndex:(NSUInteger)index
 {

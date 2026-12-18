@@ -815,6 +815,9 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     if (samples) NVGMTLSampleRenderPass(self, d, NO);   /* before the encoder opens: outside the pass */
     NVGMTLRenderCommandEncoder *e = [[NVGMTLRenderCommandEncoder alloc] initWithCommandBuffer:self];
     if (![self beginEncoder:e]) return nil;
+    NVGMTLPassDumpBegin(e);   /* NVG_PASS_DUMP: inert unless asked */
+    for (NSUInteger k = 0; k < 8; k++) NVGMTLPassDumpBind(e, d.colorAttachments[k].texture, YES);
+    NVGMTLPassDumpBind(e, d.depthAttachment.texture, YES);
     if (NVGMTLHangTrace()) {
         for (NSUInteger k = 0; k < 8; k++) {
             MTLRenderPassColorAttachmentDescriptor *a = d.colorAttachments[k];
@@ -882,6 +885,10 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     if (state && state == _pipeline) return;   /* the pipeline is held, so the same pointer is the same pipeline */
     _pipeline = state;
     _skip = state && ((NVGMTLRenderPipelineState *)state)->_skip;
+    if (state) {
+        NVGMTLRenderPipelineState *p = (NVGMTLRenderPipelineState *)state;
+        NVGMTLPassDumpName(self, [NSString stringWithFormat:@"render %@ v:%@ f:%@", p->_label ?: @"", p->_vertex.name ?: @"-", p->_fragment.name ?: @"-"]);
+    }
     if (state && NVGMTLHangTrace()) {
         NVGMTLRenderPipelineState *p = (NVGMTLRenderPipelineState *)state;
         [_cb nvgTrace:[NSString stringWithFormat:@"render %@ v:%@ f:%@", p->_label ?: @"", p->_vertex.name ?: @"-", p->_fragment.name ?: @"-"]];
@@ -1229,6 +1236,7 @@ static uint32_t clamp_u32(NSUInteger v) { return v > UINT32_MAX ? UINT32_MAX : (
 {
     nvg_render_end(_c);
     [_cb endEncoder:self];
+    NVGMTLPassDumpEnd(_cb, self, "render");
     if (_samplePass) { NVGMTLSampleRenderPass(_cb, _samplePass, YES); _samplePass = nil; }   /* after the pass */
 }
 @end
