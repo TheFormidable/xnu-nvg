@@ -4763,6 +4763,7 @@ static int unbind_extra_heap(struct object *o,struct discovery_root *r,struct di
         q.dma_offset!=virt->bound_offset||q.size!=size||q.flags||q.status==UINT32_MAX))rc=5;
     if(rc){NVG_UNCERTAIN(o);return rc;}
     *status=q.status;
+    fprintf(stderr,"NVG_WORKER_DMA_UNBIND_NATIVE dma=0x%x memory=0x%x at=0x%llx result=0x%x\n",virt->handle,q.memory,(unsigned long long)q.dma_offset,q.status);
     if(!q.status){virt->bound_memory=0;virt->bound_offset=virt->bound_size=virt->bound_phys=0;}
     return 0;
 }
@@ -4846,6 +4847,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
         if(extra)for(unsigned k=0;k<uvm_maps_hw;k++)if(uvm_maps[k].serial&&uvm_maps[k].client==r->handle&&uvm_maps[k].memory==extra->handle)uvm_maps[k].serial=0;
         if(extra)*extra=(struct discovery_heap_extra){0};else *slot=0;
     }
+    fprintf(stderr,"NVG_HEAP_FREE_NATIVE object=0x%x result=0x%x\n",q.object,q.status);
     arg->status=q.status;return 0;
 }
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
@@ -6303,7 +6305,8 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     }
     if(rc)NVG_UNCERTAIN(o);
     else{arg->status=q.status;arg->dma_offset=q.dma_offset;}
-    fprintf(stderr,"NVG_WORKER_DMA_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x\n",rc,q.status,(unsigned long long)arg->length,arg->flags);
+    fprintf(stderr,"NVG_WORKER_DMA_NATIVE rc=%d status=0x%x bytes=0x%llx flags=0x%x dma=0x%x memory=0x%x at=0x%llx%s\n",rc,q.status,(unsigned long long)arg->length,arg->flags,
+        virt->handle,phys->handle,(unsigned long long)q.dma_offset,more?" (further bind)":"");
     return rc;
 }
 static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
