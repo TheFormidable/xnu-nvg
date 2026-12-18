@@ -513,6 +513,9 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
     /* R3: a class with no adapter here goes to RM as asked, under RM's name for its parent (vfd.c nvg_vfd_generic_alloc
      * decides which classes may and copies the parameters); the parameter size must be given, since RM's per-class
      * size is not known here */
+    /* paramsSize 0 with parameters is legal on Linux (RM takes the class's own size); here the size must be known to copy
+     * them, so it is filled in for the classes whose parameter struct is known (GT200_DEBUGGER, libcuda cuc16) */
+    if(x.cls==NVG_RM_DEBUGGER&&x.params&&!x.size)x.size=12;
     if(x.cls!=NVG_ROOT_CLIENT&&x.cls!=NVG_ROOT_LEGACY&&x.root&&x.parent&&x.object&&!x.rights&&!(x.flags&~NVG_ALLOC64_FINN_SERIALIZED)&&
        !(x.flags&NVG_ALLOC64_FINN_SERIALIZED)&&(x.size||!x.params)){
         struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.params=x.params,.size=x.size,.status=x.status};

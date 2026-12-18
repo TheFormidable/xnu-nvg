@@ -5622,10 +5622,26 @@ int nvg_vfd_generic_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
         else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!(parent=handle_native(r,arg->parent))||root_guest_used(r,arg->object))rc=22;
         else{
             k=LT_SLOT(r,generic,native,DISCOVERY_GENERIC_MAX);
-            if(k==DISCOVERY_GENERIC_MAX)rc=28;
+            /* GT200_DEBUGGER (libcuda's SM exception/debug object, cuc16): NV83DE_ALLOC_PARAMETERS names the debuggee by
+             * handles, {obsolete, hAppClient, hClass3dObject}. The client is this root (the same name in both
+             * namespaces); the 3D/compute object goes under RM's name and the guest gets its own back. RM validates. */
+            uint32_t dbg[3]={0};int dbg_ok=1;
+            if(arg->cls==NVG_RM_DEBUGGER){
+                uint32_t native3d=0;
+                if(arg->size!=sizeof dbg)dbg_ok=0;
+                else{
+                    memcpy(dbg,local,sizeof dbg);
+                    if(dbg[1]!=arg->root||(dbg[2]&&!(native3d=handle_native(r,dbg[2]))))dbg_ok=0;
+                    else{uint32_t n[3]={dbg[0],r->handle,native3d};memcpy(local,n,sizeof n);}
+                }
+                fprintf(stderr,"NVG_DEBUGGER_ALLOC size=%u app=0x%x root=0x%x object3d=0x%x native3d=0x%x ok=%d\n",arg->size,dbg[1],arg->root,dbg[2],native3d,dbg_ok);
+            }
+            if(!dbg_ok)rc=22;
+            else if(k==DISCOVERY_GENERIC_MAX)rc=28;
             else{
                 struct nvg_rm_alloc q={.root=r->handle,.parent=parent,.cls=arg->cls,.params=arg->size?(uintptr_t)local:0,.size=arg->size,.status=UINT32_MAX};
                 rc=root_alloc(context,o->cookie,&q);
+                if(arg->cls==NVG_RM_DEBUGGER)memcpy(local,dbg,sizeof dbg);   /* the guest's own names back */
                 if(!rc&&(q.root!=r->handle||q.parent!=parent||q.cls!=arg->cls||q.size!=arg->size||q.status==UINT32_MAX||
                     (!q.status&&(!q.object||root_native_used(r,q.object)||root_guest_used(r,q.object)))||(q.status&&q.object)))rc=5;
                 if(rc)NVG_UNCERTAIN(o);
