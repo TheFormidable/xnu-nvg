@@ -335,14 +335,14 @@ static void nvga_publish(OSObject *owner, IOTimerEventSource *timer)
     {   // A7: "nvga-lock-waits" = acquisitions, contended, total ms, longest ms, over 100 ms
         const struct nvgak::fam_wait_stats *fw = nvgak::fam_wait();
         static uint64_t shown = ~0ull;
-        const uint64_t w = __atomic_load_n(&fw->waits, __ATOMIC_RELAXED);
-        if (w != shown) {
+        const uint64_t nw = __atomic_load_n(&fw->waits, __ATOMIC_RELAXED);
+        if (nw != shown) {
             char t[160];
             snprintf(t, sizeof t, "locks %llu contended %llu wait %llu ms longest %llu ms over-100ms %llu",
-                     (unsigned long long) fw->locks, (unsigned long long) w, (unsigned long long) (fw->ns / 1000000),
+                     (unsigned long long) fw->locks, (unsigned long long) nw, (unsigned long long) (fw->ns / 1000000),
                      (unsigned long long) (fw->max_ns / 1000000), (unsigned long long) fw->over100ms);
             a->setProperty("nvga-lock-waits", t);
-            shown = w;
+            shown = nw;
         }
     }
     if (timer)
