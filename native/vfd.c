@@ -3850,6 +3850,9 @@ static int worker_free_dependants(struct object *o,struct discovery_root *r,uint
         const int by_tsg=what[0]=='t',by_ctx=what[0]=='c';
         if(by_tsg?h!=c->parent_guest:by_ctx?h!=c->ctx:(h!=c->error&&h!=c->ecc))continue;
         const uint32_t guest=c->guest;
+        /* RM frees a dependant without a control: no unschedule here. One sent to a channel that UVM has already
+         * unregistered fails kchannelIsSchedulable (INVALID_STATE 0x40 and an RM assert, cuc21) and left the channel alive. */
+        c->scheduled=0;
         int rc=worker_free_channel(o,r,c,status);
         fprintf(stderr,"NVG_CHANNEL_CASCADE_FREE channel=0x%x by=%s object=0x%x rc=%d status=0x%x\n",guest,what,h,rc,*status);
         if(rc||*status)return rc;
