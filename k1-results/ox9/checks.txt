@@ -1,0 +1,12 @@
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK FAIL CUDA tiempo - k1-cuinit.sh pasó de 320 s
+CHECK PASS CUDA cuInit - cuInit(0) in 922.1 ms
+CHECK PASS CUDA contexto - primary ctx + cuMemAlloc + cubin sm_120
+CHECK PASS CUDA kernel-auto - auto PASS words 1024/1024 n=4 cpu_ms p50 0.021 p99 0.066 max 0.066 ge5ms 0 gpu_ms p50 0.011 p99 0.041
+CHECK PASS CUDA kernel-blocking - blocking PASS words 1024/1024 n=4 cpu_ms p50 0.256 p99 2.463 max 2.463 ge5ms 0 gpu_ms p50 0.028 p99 0.064
+CHECK PASS CUDA optix - PASS pixels 1024/1024 (hits 209, misses 815) launch 0.131 ms, first 0x1 centre 0x100
+CHECK PASS CUDA optix-denoiser - PASS mean 0.4988 variance 0.013300 -> 0.000065 (state 11721056, scratch 11721056 bytes) in 32.2 ms
+CHECK PASS CUDA optix-cache - sin errores de la caché en disco
+CHECK FAIL CUDA kernel - Xid/assert 101 -> 100
+CHECK INFO CUDA recursos - RES done fds=38 sockets=14 rm_live=75 threads=6 rss_mb=621.6 (tras cuInit: 45; la librería retiene el contexto primario de CUDA tras el denoiser)
+CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos
