@@ -953,6 +953,10 @@ static int load(void) {
     if (!M.abi || !M.tls) REFUSE("bridge runtime: %s", dlerror());
     int (*pin)(void) = dlsym(M.abi, "nvg_locale_pin_c");
     if (!pin || pin()) REFUSE("locale pin missing (rebuild libnvg_abi)");
+    {   /* the driver's data files (/usr/share/nvidia on Linux, e.g. OptiX's nvoptix.bin) are read from the driver directory */
+        int (*data)(const char *) = dlsym(M.abi, "nvg_guest_set_data_dir"); const char *dd = nvg_inproc_driver_dir();
+        if (data && dd && data(dd)) note("driver data directory not set (%s)", dd);
+    }
     if (stdio_start()) return -1;
     for (unsigned i = 0; i < M.nmod; i++) if (map_module(&M.mod[i], g_dir)) return -1;
     for (unsigned i = 0; i < M.nmod; i++) if (relocate(&M.mod[i])) return -1;

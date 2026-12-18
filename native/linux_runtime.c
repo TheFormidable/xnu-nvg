@@ -300,3 +300,23 @@ int nvg_gettimeofday(struct nvg_timeval *out,void *tz){
     if(gettimeofday(&t,NULL))return time_error(errno);
     out->sec=t.tv_sec;out->usec=t.tv_usec;return 0;
 }
+
+/* The Linux driver installs its data files in /usr/share/nvidia (libnvoptix reads its denoiser weights, nvoptix.bin,
+ * from there). Here they sit next to the driver libraries: a read-only open of /usr/share/nvidia/NAME is served from
+ * the directory the loader names. Nothing is invented: a file that is not there is still ENOENT. */
+static char data_dir[1024];
+static pthread_mutex_t data_lock=PTHREAD_MUTEX_INITIALIZER;
+int nvg_guest_set_data_dir(const char *dir){
+    if(!dir||dir[0]!='/'||strlen(dir)>=sizeof data_dir)return 22;
+    pthread_mutex_lock(&data_lock);memcpy(data_dir,dir,strlen(dir)+1);pthread_mutex_unlock(&data_lock);return 0;
+}
+const char *nvg_guest_data_path(const char *path,char *out,size_t cap){
+    static const char prefix[]="/usr/share/nvidia/";
+    if(!path||strncmp(path,prefix,sizeof prefix-1))return path;
+    const char *name=path+sizeof prefix-1;
+    if(!*name||strchr(name,'/')||!strcmp(name,".")||!strcmp(name,".."))return path;
+    pthread_mutex_lock(&data_lock);
+    int n=data_dir[0]?snprintf(out,cap,"%s/%s",data_dir,name):-1;
+    pthread_mutex_unlock(&data_lock);
+    return n>0&&(size_t)n<cap?out:path;
+}

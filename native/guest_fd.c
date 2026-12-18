@@ -766,6 +766,8 @@ static int open_proc_meminfo(int flags){
 static int openat_impl(int dir,const char *path,int flags,unsigned mode){
     if(!path)return fail(14);
     if(!*path)return fail(2);
+    char mapped[2048];
+    if((flags&3)==0&&!(flags&(0x40|0x200)))path=nvg_guest_data_path(path,mapped,sizeof mapped);
     if(!strcmp(path,"/dev/nvidiactl")||!strcmp(path,"/dev/nvidia0"))return nvg_guest_open_control(path,flags);
     if(!strcmp(path,"/dev/nvidia-uvm"))return nvg_guest_open_uvm(flags);
     if(!strncmp(path,"/dev/",5)||!strcmp(path,"/dev"))return fail(19);
