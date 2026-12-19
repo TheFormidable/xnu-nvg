@@ -44,3 +44,10 @@ kernel void s10_texfield(texture2d<float> t [[texture(0)]], device float4 *o [[b
     S10Tex x; x.t = t; x.scale = 2.0;
     o[i] = s10_fetch(x, uint2(i, 0));
 }
+
+// s10_texid: a texture reached through its 64-bit resource ID written by the host into an argument buffer (WebGPU's
+// bindless path: the field is the texture's gpuResourceID, not an encoder's binding)
+struct S10Arg { texture2d<float> t; };
+kernel void s10_texid(constant S10Arg &a [[buffer(0)]], device float4 *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {
+    o[i] = a.t.read(uint2(i, 0));
+}
