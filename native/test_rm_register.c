@@ -76,17 +76,17 @@ static unsigned generic_allocs,generic_frees,generic_controls,debugger_allocs,me
 static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     (void)p;assert(c==17);
     if(a->cls==0x4u){   /* R3: NV01_TIMER, no adapter: RM gets RM's parent name and the 8 bytes as asked */
-        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==8&&((const uint32_t*)(uintptr_t)a->params)[0]==0x11);
+        assert(a->root==0x1234&&a->parent==0x789a&&a->size==8&&((const uint32_t*)(uintptr_t)a->params)[0]==0x11);
         ((uint32_t*)(uintptr_t)a->params)[1]=0x22;generic_allocs++;a->object=0xbee0a004u;a->status=0;return 0;
     }
     if(a->cls==0x83deu){   /* GT200_DEBUGGER: the debuggee by RM's names, 12 bytes even when the guest gave no size */
         const uint32_t *w=(const uint32_t*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==12&&w[0]==0&&w[1]==0x1234&&w[2]==0xbee0a004u);
+        assert(a->root==0x1234&&a->parent==0x789a&&a->size==12&&w[0]==0&&w[1]==0x1234&&w[2]==0xbee0a004u);
         debugger_allocs++;a->object=0xbee083deu;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_OS_EVENT||a->cls==NVG_RM_EVENT){
         const struct nvg_rm_event_params *e=(const void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&!a->object&&a->size==24);
+        assert(a->root==0x1234&&a->size==24);
         if(a->parent!=0x789a&&a->parent!=0xbee19072u){   /* another object of the root, by RM's name: RM's own answer */
             assert(a->parent&&(a->parent>>16)!=0xfade&&e->client==0x1234&&!e->resource);event_other_parent=a->parent;a->status=0x57;return 0;
         }
@@ -97,18 +97,18 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     }
     if(a->cls==NVG_RM_CONTEXT_DMA){
         const struct nvg_context_dma *p=(void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==sizeof(*p));
+        assert(a->root==0x1234&&a->parent==0x6789&&a->size==sizeof(*p));
         assert(p->flags==NVG_NOTIFIER_FLAGS&&p->memory==1&&p->limit==4095&&!p->offset&&!p->subdevice);
         a->object=0xbee07000u;a->status=0;notifier_allocs++;return 0;
     }
     if(a->cls==NVG_RM_GPFIFO&&a->parent==0xbee03010u){   /* libcuda's bare channel in its copy TSG (cuc6): no subcontext, TSG's engine */
         struct nvg_channel_params *p=(void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->size==376&&!a->object&&!p->context&&!p->engine&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab);
+        assert(a->root==0x1234&&a->size==376&&!p->context&&!p->engine&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab);
         a->object=0xbee04010u;p->cid=9;p->subdevice_id=1;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_GPFIFO){
         struct nvg_channel_params *p=(void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->size==376&&!a->object);
+        assert(a->root==0x1234&&a->size==376);
         assert(a->parent==(p->context?0xbee03000u:0x6789u)&&(!p->context||p->context==0xbee03001u));
         assert(p->engine==1&&p->flags==(p->context?0:NVG_CHANNEL_DELAY_SCHEDULE)&&p->fifo_entries==512&&p->fifo_offset==0x8000000&&p->handle_vaspace==0x89ab&&p->userd[0]==1&&p->error==(p->context?1u:0xbee07000u));   /* the TSG channel's error is memory, libcuda's form */
         a->object=0xbee04000u+channel_allocs++;p->cid=7;p->subdevice_id=1;a->status=0;return 0;
@@ -129,7 +129,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     }
     if(a->cls==0xfeu){
         const uint32_t *m=(const void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->parent==0x789a&&!a->object&&a->size==24&&m[0]==0xbee06000u&&m[1]==8192&&m[2]==1&&!m[3]&&m[4]==0x100&&!m[5]);
+        assert(a->root==0x1234&&a->parent==0x789a&&a->size==24&&m[0]==0xbee06000u&&m[1]==8192&&m[2]==1&&!m[3]&&m[4]==0x100&&!m[5]);
         a->object=0xbee09000u+mapper_allocs++;a->status=0;return 0;
     }
     if(a->cls==0xdau){
@@ -140,13 +140,13 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_CTXSHARE){
         const struct nvg_ctxshare_params *p=(const void*)(uintptr_t)a->params;
         if(a->parent==0xbee03020u){assert(p->vaspace==0x89ac&&!p->flags&&!p->subctx);a->object=0xbee03021u;a->status=0;return 0;}   /* R4 */
-        assert(a->root==0x1234&&a->parent==0xbee03000u&&!a->object&&a->size==sizeof(*p));
+        assert(a->root==0x1234&&a->parent==0xbee03000u&&a->size==sizeof(*p));
         assert(p->vaspace==0x89ab&&(p->flags<=1?!p->subctx:(p->flags==2&&p->subctx==1))&&!p->reserved);
         a->object=p->flags==2?0xbee03002u:0xbee03001u;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_TSG){
         const struct nvg_tsg_params *t=(const void*)(uintptr_t)a->params;
-        assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==sizeof(*t));
+        assert(a->root==0x1234&&a->parent==0x6789&&a->size==sizeof(*t));
         if(t->vaspace==0x89ac){   /* R4: a TSG on the second VA space, sent as its native handle */
             assert(t->engine==1&&!t->error&&!t->ecc);tsg_allocs++;a->object=0xbee03020;a->status=0;return 0;
         }
@@ -158,12 +158,12 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         tsg_allocs++;a->object=0xbee03000;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_REGISTER_MEMORY){
-        assert(a->root==0x1234&&a->parent==0x6789&&!a->params&&!a->size&&!a->object);
+        assert(a->root==0x1234&&a->parent==0x6789&&!a->params&&!a->size);
         a->object=0xbee02000u;regmem_allocs++;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_DEVICE&&a->root==0x1235){assert(a->parent==0x1235&&a->size==56);assert(((struct nvg_device_params*)(uintptr_t)a->params)->share==0x1234);a->object=0x6789;a->status=0;return 0;}
     if(a->cls==NVG_RM_DEVICE){
-        assert(a->root==0x1234&&a->parent==a->root&&!a->object&&a->size==56);
+        assert(a->root==0x1234&&a->parent==a->root&&a->size==56);
         struct nvg_device_params *d=(void*)(uintptr_t)a->params;
         assert(d->device==0&&(d->share==0x1234||!d->share)&&!d->target_client&&!d->target_device);
         /* RM decides the profile (deviceConstruct_IMPL): this stand-in answers INVALID_ARGUMENT to the ones it does not know */
@@ -172,7 +172,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         devices++;a->object=0x6789;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_SUBDEVICE&&a->root==0x1235){
-        assert(a->parent==0x6789&&a->size==4&&!a->object);
+        assert(a->parent==0x6789&&a->size==4);
         assert(!((struct nvg_subdevice_params*)(uintptr_t)a->params)->subdevice);
         a->object=0x789a;a->status=0;return 0;
     }
@@ -182,7 +182,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     }
     if(a->cls==NVG_RM_BINAPI){assert(a->root==0x1235&&a->parent==0x789a&&((!a->params&&!a->size)||(a->params&&a->size==4&&!((const struct nvg_binapi_params*)(uintptr_t)a->params)->reserved)));a->object=0xbee01010u;a->status=0;return 0;}
     if(a->cls==NVG_RM_HOPPER_USERMODE||a->cls==NVG_RM_RUSD||a->cls==NVG_RM_ZBC){
-        assert((a->root==0x1235||a->root==0x1234)&&a->parent==0x789a&&!a->object);
+        assert((a->root==0x1235||a->root==0x1234)&&a->parent==0x789a);
         if(a->cls==NVG_RM_HOPPER_USERMODE){
             assert(a->size==2);const struct nvg_usermode_params *u=(const void*)(uintptr_t)a->params;assert(u->bar1<=1&&!u->priv);
         }else if(a->cls==NVG_RM_RUSD){
@@ -191,11 +191,11 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         a->object=0xbee01000u+subres_allocs++;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_DISPLAY_COMMON){
-        assert(a->root==0x1235&&a->parent==0x6789&&!a->params&&!a->size&&!a->object);
+        assert(a->root==0x1235&&a->parent==0x6789&&!a->params&&!a->size);
         display_allocs++;a->object=0x9abd;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_SUBDEVICE){
-        assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==4);
+        assert(a->root==0x1234&&a->parent==0x6789&&a->size==4);
         struct nvg_subdevice_params *s=(void*)(uintptr_t)a->params;
         assert(s->subdevice==0);subs++;a->object=0x789a;a->status=0;return 0;
     }
@@ -212,7 +212,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         m->limit=m->size-1-(reserve_bad?1:0);reserves++;a->object=0x89ad;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_VASPACE){
-        assert(a->root==0x1234&&a->parent==0x6789&&!a->object&&a->size==56);
+        assert(a->root==0x1234&&a->parent==0x6789&&a->size==56);
         struct nvg_va_params *va=(void*)(uintptr_t)a->params;
         assert(((va->flags==NVG_VA_RETRY_SYS&&(va->base==NVG_VA_BASE||!va->base))||
                 (va->flags==NVG_VA_UVM_OWNED&&va->base==NVG_VA_UVM_BASE)||
@@ -223,7 +223,7 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
         else va->size=UINT64_C(0x10000000000);
         vas++;a->object=0x89ab;a->status=0;return 0;
     }
-    assert(a->cls==NVG_ROOT_CLIENT&&!a->root&&!a->parent&&!a->object);
+    assert(a->cls==NVG_ROOT_CLIENT&&!a->root&&!a->parent);
     a->object=0x1234+roots++;a->status=0;return 0;
 }
 static int release(void *p,uintptr_t c,struct nvg_rm_free *a){

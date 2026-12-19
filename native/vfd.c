@@ -2611,7 +2611,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
            s->device_instance!=r->device_instance||s->subdevice_instance!=r->subdevice_instance)return 22;
         if(source!=o)fprintf(stderr,"NVG_SHARED_DEVICE_CROSS_CONTROL client=0x%x share=0x%x\n",r->handle,share);
     }
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->handle,.cls=NVG_RM_DEVICE,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->handle,.cls=NVG_RM_DEVICE,
         .params=(uintptr_t)&d,.size=sizeof(d),.status=UINT32_MAX};
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->handle||q.cls!=NVG_RM_DEVICE||
@@ -2653,7 +2653,7 @@ static int alloc_discovery_subdevice(struct object *o,struct nvg_rm_alloc *arg){
     struct nvg_subdevice_params s;
     memcpy(&s,(const void*)(uintptr_t)arg->params,sizeof(s));
     if(s.subdevice!=r->subdevice_instance)return 22;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_SUBDEVICE,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_SUBDEVICE,
         .params=(uintptr_t)&s,.size=sizeof(s),.status=UINT32_MAX};
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_SUBDEVICE||
@@ -2701,7 +2701,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
         unsigned slot=LT_SLOT(r,xva,native,DISCOVERY_XVA_MAX);
         if(slot==DISCOVERY_XVA_MAX)return 16;
         va.flags=input.flags;va.base=input.base;
-        struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
+        struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
             .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
         int rc=root_alloc(context,o->cookie,&q);
         if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VASPACE||
@@ -2728,7 +2728,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     if(input.index||(input.flags!=NVG_VA_RETRY_SYS&&!uvm_owned)||input.size||input.start_internal||
        input.limit_internal||input.big_page||(!uvm_owned&&input.base!=0&&input.base!=NVG_VA_BASE)||input.pasid)return 95;
     va.flags=input.flags;va.base=input.base;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
         .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VASPACE||
@@ -2884,7 +2884,7 @@ static int alloc_discovery_legacy(struct object *o,struct nvg_rm_alloc *arg){
     struct nvg_legacy_virtual p={.offset=in.offset,.limit=in.limit,
         .vaspace=in.vaspace?r->va_native:0};
     const uint32_t native_va=p.vaspace;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_LEGACY_VIRTUAL,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_LEGACY_VIRTUAL,
         .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_LEGACY_VIRTUAL||
@@ -2999,7 +2999,7 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     unsigned k=LT_SLOT(r,tsg,native,DISCOVERY_TSG_MAX);
     if(k==DISCOVERY_TSG_MAX)return 28;
     struct nvg_tsg_params p={.vaspace=tsg_va,.engine=in.engine};
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_TSG,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_TSG,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_TSG||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
        q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
@@ -3116,7 +3116,7 @@ static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
     unsigned k=LT_SLOT(r,notifiers,native,DISCOVERY_NOTIFIER_MAX);
     if(k==DISCOVERY_NOTIFIER_MAX)return 28;
     struct nvg_context_dma p=in;p.subdevice=in.subdevice?r->subdevice_native:0;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_CONTEXT_DMA,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_CONTEXT_DMA,
         .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_CONTEXT_DMA||
@@ -3241,7 +3241,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     p.error=error?error->native:error_mem?error_mem->handle:0;p.ecc=ecc?ecc->native:0;   /* heap handles are RM's own */
     unsigned k=LT_SLOT(r,channels,native,DISCOVERY_CHANNEL_MAX);
     if(k==DISCOVERY_CHANNEL_MAX)CHANNEL_REFUSE(28,"channel_table_full");
-    struct nvg_rm_alloc q={.root=r->handle,.parent=parent,.cls=arg->cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=parent,.cls=arg->cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=parent||q.cls!=arg->cls||q.params!=(uintptr_t)&p||
        q.size!=sizeof(p)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
@@ -3322,7 +3322,7 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     const int gr_unversioned=size==16&&arg->cls==NVG_RM_COMPUTE&&!p[0]&&!p[1];
     unsigned k=0;while(k<DISCOVERY_ENGINE_MAX&&c->engines[k].native)k++;
     if(k==DISCOVERY_ENGINE_MAX)return 28;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=c->native,.cls=arg->cls,.params=size?(uintptr_t)p:0,.size=size,.status=UINT32_MAX};
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=c->native,.cls=arg->cls,.params=size?(uintptr_t)p:0,.size=size,.status=UINT32_MAX};
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=c->native||q.cls!=arg->cls||q.params!=(size?(uintptr_t)p:0)||
        q.size!=size||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
@@ -3468,7 +3468,7 @@ static int worker_alloc_sem(struct object *o,struct nvg_rm_alloc *arg){
     unsigned k=LT_SLOT(r,sems,native,DISCOVERY_SEM_MAX);
     if(k==DISCOVERY_SEM_MAX)return 28;
     struct nvg_worker_sem_params in=p;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->subdevice_native,.cls=NVG_RM_SEMAPHORE,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->subdevice_native,.cls=NVG_RM_SEMAPHORE,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.cls!=NVG_RM_SEMAPHORE||
        q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
@@ -3705,7 +3705,7 @@ static int worker_alloc_mapper(struct object *o,struct nvg_rm_alloc *arg){
     unsigned k=LT_SLOT(r,mappers,native,DISCOVERY_MAPPER_MAX);
     if(k==DISCOVERY_MAPPER_MAX)return 28;
     struct nvg_memory_mapper_params np=p;np.semaphore=sem->native;np.notification=n->handle;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->subdevice_native,.cls=NVG_RM_MEMORY_MAPPER,.params=(uintptr_t)&np,.size=sizeof(np),.status=UINT32_MAX};
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->subdevice_native,.cls=NVG_RM_MEMORY_MAPPER,.params=(uintptr_t)&np,.size=sizeof(np),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.cls!=NVG_RM_MEMORY_MAPPER||
        q.params!=(uintptr_t)&np||q.size!=sizeof(np)||q.status==UINT32_MAX||
@@ -3970,7 +3970,7 @@ static int alloc_discovery_ctx(struct object *o,struct nvg_rm_alloc *arg){
         fprintf(stderr,"NVG_CTXSHARE_REFUSED vaspace=0x%x flags=0x%x subctx=%u reserved=0x%x\n",p.vaspace,p.flags,p.subctx,p.reserved);return 95;
     }
     p.vaspace=ctx_va;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=t->native,.cls=NVG_RM_CTXSHARE,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=t->native,.cls=NVG_RM_CTXSHARE,
         .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=t->native||q.cls!=NVG_RM_CTXSHARE||
@@ -4172,7 +4172,7 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
     for(;k<end;k++)if(!r->subres[k].native)break;
     if(k==end)return 28;
     uint64_t ptr=size?(uintptr_t)&p:0;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->subdevice_native,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->subdevice_native,
         .cls=arg->cls,.params=ptr,.size=(uint32_t)size,.status=UINT32_MAX};
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->subdevice_native||q.cls!=arg->cls||
@@ -5369,7 +5369,7 @@ static int alloc_discovery_display(struct object *o,struct nvg_rm_alloc *arg){
        arg->parent!=r->device_guest||!arg->object)return 22;
     if(r->display_native)return 16;
     if(root_guest_used(r,arg->object))return 22;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,
         .cls=NVG_RM_DISPLAY_COMMON,.status=UINT32_MAX};
     int rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||
@@ -5442,7 +5442,7 @@ int nvg_vfd_alloc_register_memory(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
                         rc,q.status,(unsigned long long)q.limit);
                 }
             }else{
-                struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,
+                struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,
                     .cls=NVG_RM_REGISTER_MEMORY,.status=UINT32_MAX};
                 rc=root_alloc(context,o->cookie,&q);
                 if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_REGISTER_MEMORY||
@@ -5692,7 +5692,7 @@ static int alloc_discovery_cc(struct object *o,struct nvg_rm_alloc *arg){
     if(!arg->params)return 14;
     uint32_t client=0;int rc=caps_copyin(&client,arg->params,sizeof(client));if(rc)return rc;
     if(client!=r->handle)return 95;
-    struct nvg_rm_alloc q={.root=r->handle,.parent=r->handle,.cls=NVG_RM_CONF_COMPUTE,
+    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->handle,.cls=NVG_RM_CONF_COMPUTE,
         .params=(uintptr_t)&client,.size=sizeof(client),.status=UINT32_MAX};
     rc=root_alloc(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.parent!=r->handle||q.cls!=NVG_RM_CONF_COMPUTE||q.params!=(uintptr_t)&client||
@@ -5834,7 +5834,7 @@ int nvg_vfd_generic_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
             if(!dbg_ok)rc=22;
             else if(k==DISCOVERY_GENERIC_MAX)rc=28;
             else{
-                struct nvg_rm_alloc q={.root=r->handle,.parent=parent,.cls=arg->cls,.params=arg->size?(uintptr_t)local:0,.size=arg->size,.status=UINT32_MAX};
+                struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=parent,.cls=arg->cls,.params=arg->size?(uintptr_t)local:0,.size=arg->size,.status=UINT32_MAX};
                 rc=root_alloc(context,o->cookie,&q);
                 if(arg->cls==NVG_RM_DEBUGGER)memcpy(local,dbg,sizeof dbg);   /* the guest's own names back */
                 if(!rc&&(q.root!=r->handle||q.parent!=parent||q.cls!=arg->cls||q.size!=arg->size||q.status==UINT32_MAX||
@@ -7084,7 +7084,7 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
         else if(k==DISCOVERY_EVENT_MAX)rc=28;
         else{
             struct nvg_rm_event_params n={.client=r->handle,.resource=p.resource?parent_native:0,.cls=NVG_RM_OS_EVENT,.index=p.index,.data=d->event_index};
-            struct nvg_rm_alloc q={.root=r->handle,.parent=parent_native,.cls=arg->cls,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
+            struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=parent_native,.cls=arg->cls,.params=(uintptr_t)&n,.size=sizeof(n),.status=UINT32_MAX};
             rc=root_alloc(context,o->cookie,&q);
             if(!rc&&(q.root!=r->handle||q.parent!=parent_native||q.cls!=arg->cls||q.params!=(uintptr_t)&n||
                q.size!=sizeof(n)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
