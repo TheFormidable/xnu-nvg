@@ -34,18 +34,21 @@ build)
   [ -x "$LLVM/bin/clang++" ] && [ -x "$CM" ] && [ -d "$L/ggml/src/ggml-cuda" ] || { echo "faltan dependencias: ejecuta primero tools/cuda-llama.sh deps" >&2; exit 2; }
   NVG_CUDA_CLANG="$LLVM/bin/clang++" bash "$X/native/cuda/build_cuda_dylib.sh"
   [ -x "$S/bin/ptxas" ] && [ -x "$S/bin/fatbinary" ] || { echo "el árbol $S no se montó (mira la salida de arriba)" >&2; exit 2; }
-  # llama.cpp passes nvcc's flags to whatever compiles CUDA; with clang they are -ffast-math for the device code only
-  # (what nvcc's -use_fast_math is) and nothing for extended lambdas (always on in clang)
+  # llama.cpp passes nvcc's flags to whatever compiles CUDA. With clang: nvcc's -use_fast_math is fast division,
+  # square root and transcendentals and flushed denormals, but infinities and NaN keep their meaning (llama.cpp masks
+  # with -inf), so -ffast-math for the device code without -ffinite-math-only; extended lambdas are always on in clang
   f=$L/ggml/src/ggml-cuda/CMakeLists.txt
-  grep -q 'xnu-nvg: clang' "$f" || python3 - "$f" <<'PY'
+  python3 - "$f" <<'PY'
 import sys
 p=sys.argv[1];s=open(p).read()
-a='    target_compile_options(ggml-cuda PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:${CUDA_FLAGS}>")'
-assert s.count(a)==1,'ggml-cuda CMakeLists changed'
-s=s.replace(a,'''    if (CMAKE_CUDA_COMPILER_ID STREQUAL "Clang")  # xnu-nvg: clang as the CUDA compiler
-        set(CUDA_FLAGS -Xarch_device -ffast-math -Wno-pedantic)
-    endif()
-'''+a)
+want='        set(CUDA_FLAGS -Xarch_device -ffast-math -Xarch_device -fno-finite-math-only -Wno-pedantic)\n'
+if 'xnu-nvg: clang' in s:
+    i=s.index('xnu-nvg: clang'); j=s.index('\n',i)+1; k=s.index('\n',j)+1
+    s=s[:j]+want+s[k:]
+else:
+    a='    target_compile_options(ggml-cuda PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:${CUDA_FLAGS}>")'
+    assert s.count(a)==1,'ggml-cuda CMakeLists changed'
+    s=s.replace(a,'    if (CMAKE_CUDA_COMPILER_ID STREQUAL "Clang")  # xnu-nvg: clang as the CUDA compiler\n'+want+'    endif()\n'+a)
 open(p,'w').write(s)
 PY
   sdk=$(xcrun --sdk macosx --show-sdk-path)
