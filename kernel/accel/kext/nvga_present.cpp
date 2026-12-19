@@ -575,7 +575,11 @@ static void ps_pool(void)
             uint32_t hc = 0, hm = 0;
             if (!mem || g_ps.fbt.memory_rm(mem, &hc, &hm) || !hc || !hm) {
                 kapi_free_memory(mem);
-                g_ps.st.pool_failed++;
+                const uint64_t nf = ++g_ps.st.pool_failed;
+                // the first failure and every 1024th leave a time in the log (19-dic: 8460 with no trace of when)
+                if (nf == 1 || !(nf & 1023))
+                    IOLog("NVGA: present: scan-out pool allocation of %llu bytes failed (%s), %llu so far\n",
+                          (unsigned long long)sizes[j], mem ? "no RM handles" : "allocateMemory", (unsigned long long)nf);
                 return;   // tried again on the next miss or mode change, not in a loop
             }
             bool kept = false;
