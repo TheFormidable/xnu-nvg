@@ -1,0 +1,51 @@
+[02:34:56] boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+[02:34:56] rama: 9380ba02 reinicio9-prep: comandos del LEEME sin git pull
+[02:34:56] 1/7 pitch de IOSurface
+IOSA alignment bytesPerRow 64, planeBytesPerRow 64, allocSize 1, offset 64
+IOSA   44x24   tight   176 align-prop   192 create   192 create(128)   256 -> kept
+IOSA 1904x954  tight  7616 align-prop  7616 create  7616 create(128)  7680 -> kept
+IOSA  585x371  tight  2340 align-prop  2368 create  2368 create(128)  2432 -> kept
+IOSA  141x24   tight   564 align-prop   576 create   576 create(128)   640 -> kept
+IOSA   16x33   tight    64 align-prop    64 create    64 create(128)   128 -> kept
+IOSA 1920x1080 tight  7680 align-prop  7680 create  7680 create(128)  7680 -> kept
+[02:34:59] 2/7 k1_todo.sh
+[02:38:22] rc=0
+tests rc=1 PASS 43 FAIL 1 UNSUPPORTED 4 | AIR a NIR
+tests-probe rc=1 PASS 43 FAIL 1 UNSUPPORTED 4 | AIR a NIR
+micro rc=139 
+scene rc=0 PASS 1 FAIL 0 UNSUPPORTED 0 | AIR a NIR:
+FAIL        mesh_shader                                        0.5 ms  render pipeline : mesh render pipelines need the device's mesh stage 
+FAIL        mesh_shader                                        0.3 ms  render pipeline : mesh render pipelines need the device's mesh stage 
+[02:38:22] 3/7 k1_rendimiento.sh
+[02:40:43] rc=0
+K1 rendimiento Fri Dec 18 02:38:22 -05 2026  9380ba02 reinicio9-prep: comandos del LEEME sin git pull
+ws_gpu base:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261218-023822)
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+ws_gpu copies:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261218-023939)
+base rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+copies rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+d5 rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: command buffer phases over the last 113 of 113 (us p50/p90/p99): commit->submit 23.6/43.3/20349.0; vkQueueSubmit2 17.8/28.7/226.1; submitted->seen done 22.7/402.5/24934.6; completion handler
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+[02:40:43] 4/7 k1_paridad.sh
+[02:41:39] rc=0
+== XnuNvgRM
+  |   "xnvg-pm" = "running"
+  |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+  |   "xnvg-pat-wc" = 0x1
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+  |   "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+  |   "xnvg-pcie-narrow" = 0x1
+== NVGFramebuffer
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x0
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+== log (this boot)
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+2026-12-18 02:40:15.536 Df log[3441:549f] [com.apple.log:] log run noninteractively, parent: 3374 (bash), args: 'log' 'show' '--start' '2026-12-18 02:39:39' '--
+2026-12-18 02:40:43.505 Df log[3625:5703] [com.apple.log:] log run noninteractively, parent: 3610 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact'
+[02:41:39] 5/7 a mano (anota nada: el script guarda la hora)

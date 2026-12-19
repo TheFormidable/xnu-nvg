@@ -1,0 +1,13 @@
+== k1_collect Fri Dec 18 14:35:13 -05 2026 · últimos 45 min · /Users/ike/xnu-nvg-work/k1/collect-20261218-143513
+boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1
+boot: { sec = 1797622049, usec = 802825 } Fri Dec 18 14:27:29 2026
+kexts xnu-nvg cargados: 4
+-- NVG-RMP
+-- NVG-FBR
+-- NVG-ACC
+-- contadores del log (últimos 45 min)
+-- informes de caída/pánico desde el arranque: 0
+-- CPU ahora
+WindowServer CPU: 0.4 %
+apfs unclean: 2
+listo: /Users/ike/xnu-nvg-work/k1/collect-20261218-143513.tgz  (y /Users/ike/xnu-nvg-work/k1/collect-20261218-143513/summary.txt)

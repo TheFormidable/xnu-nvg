@@ -1,0 +1,104 @@
+== boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+== XnuNvgRM
+  |   "xnvg-pm" = "running"
+  |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+  |   "xnvg-pat-wc" = 0x1
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+  |   "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+  |   "xnvg-pcie-narrow" = 0x1
+== NVGFramebuffer
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x0
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+== log (this boot)
+2026-12-18 02:39:47.581 Df runningboardd[167:48d5] [com.apple.runningboard:process] [osservice<com.apple.AddressBook.abd(501)>:3395] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:39:47.590 Df runningboardd[167:48d5] [com.apple.runningboard:process] [osservice<com.apple.AddressBook.abd(501)>:3395] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:39:47.595 Df runningboardd[167:51e5] [com.apple.runningboard:process] [osservice<com.apple.AddressBook.abd(501)>:3395] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:39:47.598 Df runningboardd[167:5067] [com.apple.runningboard:process] Shutdown sockets for all suspended processes
+2026-12-18 02:39:47.914 Df WallpaperVideoExtension[449:52f9] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:47.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:47.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:47.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:47.923 Df runningboardd[167:51e3] [com.apple.runningboard:process] [osservice<com.apple.metadata.mds.index>:285] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:39:53.914 Df WallpaperVideoExtension[449:5389] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:53.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:53.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:53.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:59.914 Df WallpaperVideoExtension[449:53b8] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:59.917 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:59.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:59.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:39:59.943 Df runningboardd[167:51e3] [com.apple.runningboard:process] [osservice<com.apple.Dock.agent(501)>:382] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:39:59.943 Df runningboardd[167:51e3] [com.apple.runningboard:process] [osservice<com.apple.controlcenter(501)>:384] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:40:00.040 Df runningboardd[167:48d5] [com.apple.runningboard:process] [osservice<com.apple.controlcenter(501)>:384] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:40:05.914 Df WallpaperVideoExtension[449:53e6] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:05.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:05.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:05.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:11.914 Df WallpaperVideoExtension[449:5461] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:11.917 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:11.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:11.918 Df WallpaperVideoExtension[449:5365] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:15.536 Df log[3441:549f] [com.apple.log:] log run noninteractively, parent: 3374 (bash), args: 'log' 'show' '--start' '2026-12-18 02:39:39' '--predicate' 'eventMessage CONTAINS "Xid"' '--style' 'compact'
+2026-12-18 02:40:15.635 Df runningboardd[167:53b9] [com.apple.runningboard:process] [osservice<com.apple.metadata.mds.index>:285] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:40:16.277 Df log[3463:54ce] [com.apple.log:] log run noninteractively, parent: 3462 (bash), args: 'log' 'show' '--start' '2026-12-18 02:39:39' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM
+2026-12-18 02:40:16.452 Df runningboardd[167:51e4] [com.apple.runningboard:process] [osservice<com.apple.bluetoothd>:3396] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:40:17.247 Df runningboardd[167:51e4] [com.apple.runningboard:process] [osservice<com.apple.metadata.mds.index>:285] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:40:17.410 Df runningboardd[167:53ba] [com.apple.runningboard:process] [osservice<com.apple.bluetoothd>:3479] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:40:17.914 Df WallpaperVideoExtension[449:5559] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:17.918 Df WallpaperVideoExtension[449:5559] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:17.918 Df WallpaperVideoExtension[449:5559] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:17.918 Df WallpaperVideoExtension[449:5559] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:19.415 Df runningboardd[167:53b9] [com.apple.runningboard:process] [osservice<com.apple.metadata.mds.index>:285] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:40:20.981 Df runningboardd[167:53ba] [com.apple.runningboard:process] [osservice<com.apple.metadata.mds.index>:285] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 02:40:23.914 Df WallpaperVideoExtension[449:5576] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:23.918 Df WallpaperVideoExtension[449:5576] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:23.918 Df WallpaperVideoExtension[449:5576] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:23.918 Df WallpaperVideoExtension[449:5576] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:25.308 Df log[3487:5589] [com.apple.log:] log run noninteractively, parent: 3486 (bash), args: 'log' 'show' '--start' '2026-12-18 02:40:16' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM
+2026-12-18 02:40:29.914 Df WallpaperVideoExtension[449:55d8] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:29.918 Df WallpaperVideoExtension[449:55d8] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:29.918 Df WallpaperVideoExtension[449:55d8] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:29.918 Df WallpaperVideoExtension[449:55d8] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:34.099 Df log[3507:55ea] [com.apple.log:] log run noninteractively, parent: 3506 (bash), args: 'log' 'show' '--start' '2026-12-18 02:40:25' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM
+2026-12-18 02:40:35.914 Df WallpaperVideoExtension[449:562f] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:35.917 Df WallpaperVideoExtension[449:562f] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:35.918 Df WallpaperVideoExtension[449:562f] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:35.918 Df WallpaperVideoExtension[449:562f] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:41.914 Df WallpaperVideoExtension[449:5686] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105110) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:41.918 Df WallpaperVideoExtension[449:5686] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae05a00) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:41.918 Df WallpaperVideoExtension[449:5686] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7eae06360) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:41.918 Df WallpaperVideoExtension[449:5686] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fd7ef105d30) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 02:40:42.730 Df log[3591:56ba] [com.apple.log:] log run noninteractively, parent: 3590 (bash), args: 'log' 'show' '--start' '2026-12-18 02:40:34' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM
+2026-12-18 02:40:43.505 Df log[3625:5703] [com.apple.log:] log run noninteractively, parent: 3610 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "bar1-auto" OR even
+== pb53+pb54
+ORACLE layout compute id 45f0999ab0389469841e0f5092a38df7
+ORACLE layout graphics id bd5cc54c02dd199d9c210e24e25e626b
+ORACLE probe features: dgc 1
+ORACLE ip_v created
+ORACLE ip_v-0 exported 6997 bytes key e6324a673e8d18bbc386a8ee2a3e11e101000000
+ORACLE ip_v-1 exported 8826 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE ip_vf created
+ORACLE ip_vf-0 exported 7758 bytes key 71e58b7ffa03c769dd7e873a009f9ecb01000000
+ORACLE ip_vf-1 exported 8825 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE ip_c created
+ORACLE ip_c-0 exported 7971 bytes key 7c06dafba1953a2aa5590c06d6bef35105000000
+ORACLE ib_g created
+ORACLE ib_g-0 exported 7757 bytes key 71e58b7ffa03c769dd7e873a009f9ecb01000000
+ORACLE ib_g-1 exported 8825 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE dgc graphics execution set 0
+ORACLE dgc graphics commands layout stride 28: 0
+ORACLE dgc graphics preprocess for 16384 commands: 18612480 bytes, align 256, types 0xf
+ORACLE ib_c created
+ORACLE ib_c-0 exported 7970 bytes key 7c06dafba1953a2aa5590c06d6bef35105000000
+ORACLE dgc compute execution set 0
+ORACLE dgc compute commands layout stride 24: 0
+ORACLE dgc compute preprocess for 16384 commands: 23601664 bytes, align 256, types 0xf
+ORACLE PASS
+== NVG_PAGEABLE=1
+rc=0
+   1 PASS        dispatch_nonuniform_shapes                      3532.7 ms  4 non-uniform grids (edge groups report their partial size), 70000 groups in y, indirect dispatch
+   1 PASS        int64_math                                        11.1 ms  6 64-bit operations x 1024, exact
+   1 PASS        math_precision                                    74.9 ms  23 functions within Metal's ULP spec
+   1 PASS        texture_buffer_offsets                            16.7 ms  RGBA32Float texture_buffer at offset 16: writes land in the buffer, reads match
+   1 PASS 4 FAIL 0 UNSUPPORTED 0 | AIR a NIR: UNVERIFIED: the driver log was not found (release plugin without NVMTL_PROCESS_ENV=1, or a root process) | /Users/ike/xnu-nvg-work/wt-diario/k1-results/pa

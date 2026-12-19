@@ -1,0 +1,26 @@
+== uptime
+21:42  up 2 mins, 1 user, load averages: 7.66 5.39 2.35
+== boot-args
+boot-args	-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1
+== amfi
+== kexts
+com.theformidable.xnu-nvg.NVGRM (620.70.06)
+com.theformidable.xnu-nvg.NVGDisplay (620.70.06)
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.12)
+com.theformidable.xnu-nvg.NVGAccelerator (0.6.51)
+== UVMFault
+1
+== frontal
+0efa3e6d5145d8e93eac8989d101cd0d9ceb33466d41d2bd8f76984b4400f5eb  /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal
+== panicos
+Kernel-2026-12-15-163601.panic
+Kernel-2026-12-15-013729.panic
+Kernel-2026-12-13-123758.panic
+== resumen (sin GPU; el hilo CUDA tiene la GPU)
+UVMFault=1; 4 kexts: NVGRM 620.70.06, NVGDisplay 620.70.06, NVGFB 0.1.12, NVGA 0.6.51
+frontal 0efa3e6d (final41) instalado
+Xid desde el arranque (21:40:01): 0. AMFI deny real: 0 (solo "Denying core dump", normales).
+Pánicos del 18-dic: 0 (el último es del 15-dic).
+NVGMetal: idle -> 6 de 6 "kept memories given back" (64-91 MiB cada uno).
+nvg-smi en reposo: VRAM 1202/7759 MiB (antes 3082/7759). Temp 46 C. PCIe x8 8 GT/s.
+vulkan-apps --status: ICD, vkapps, loader, vkredirect y LaunchAgent instalados; DYLD_INSERT en la sesión.

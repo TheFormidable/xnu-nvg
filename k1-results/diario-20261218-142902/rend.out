@@ -1,0 +1,14 @@
+K1 rendimiento Fri Dec 18 14:31:15 -05 2026  c82d84a8 reinicio10-prep: vkapps (c91cc49, CALayer hijo), vkredirect y loader en build/; comando único con vulkan-apps.sh --install
+ws_gpu base:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261218-143115)
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+ws_gpu copies:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261218-143227)
+base rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+copies rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+d5 rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: command buffer phases over the last 113 of 113 (us p50/p90/p99): commit->submit 19.0/34.6/27594.7; vkQueueSubmit2 16.2/27.4/49.7; submitted->seen done 16.9/297.7/47781.1; completion handlers 7.2/11.9/117.2;
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+/Users/ike/xnu-nvg-work/wt-diario/k1-results/rendimiento-20261218-143115
