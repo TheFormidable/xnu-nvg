@@ -65,10 +65,10 @@ run)
   [ -x "$W/llama-build/bin/llama-completion" ] || { echo "falta compilar: tools/cuda-llama.sh build" >&2; exit 2; }
   # NVG_LLAMA_NGL: layers on the GPU; unset = llama.cpp fits as many as the free video memory holds
   ngl=""; [ -z "${NVG_LLAMA_NGL:-}" ] || ngl="-ngl $NVG_LLAMA_NGL"
-  perl -e 'alarm shift; exec @ARGV' 900 "$W/llama-build/bin/llama-completion" -m "$m" $ngl -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p "$p" > "$O/stdout.txt" 2> "$O/stderr.txt" < /dev/null && rc=0 || rc=$?
-  grep -E "offloaded [0-9]+/[0-9]+ layers|CUDA0|ggml_cuda_init|eval time|load time|total time|error|failed" "$O/stderr.txt" | cut -c1-220 | tail -30
+  perl -e 'alarm shift; exec @ARGV' 900 "$W/llama-build/bin/llama-completion" -m "$m" $ngl -lv 3 -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p "$p" > "$O/stdout.txt" 2> "$O/stderr.txt" < /dev/null && rc=0 || rc=$?
+  grep -E "offloaded [0-9]+/[0-9]+ layers|CUDA0|ggml_cuda_init|eval time|load time|total time|error|failed|free device memory|projected" "$O/stderr.txt" | cut -c1-220 | tail -30
   echo "--- texto generado"; tail -c 1200 "$O/stdout.txt"; echo
-  off=$(grep -Eo "offloaded [0-9]+/[0-9]+ layers" "$O/stderr.txt" | tail -1); tps=$(grep -E "^llama_perf.* eval time" "$O/stderr.txt" | grep -v prompt | grep -Eo "[0-9.]+ tokens per second" | tail -1)
+  off=$(grep -Eo "offloaded [0-9]+/[0-9]+ layers" "$O/stderr.txt" | tail -1); tps=$(grep -E "(llama|common)_perf.* eval time" "$O/stderr.txt" | grep -v prompt | grep -Eo "[0-9.]+ tokens per second" | tail -1)
   n=${off#offloaded }; n=${n%% layers}
   if [ $rc = 0 ] && [ -n "$off" ] && [ "${n%/*}" -gt 0 ] && [ -n "$tps" ] && [ -s "$O/stdout.txt" ]; then echo "CUDA_LLAMA RUN PASS $off on the GPU, $tps"
   else echo "CUDA_LLAMA RUN FAIL rc=$rc ${off:-sin línea offloaded} ${tps:-sin velocidad} (salida en $O)"; exit 1; fi
