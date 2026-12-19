@@ -1841,7 +1841,13 @@ void nvg_render_set_buffer(struct nvg_cmd *c, uint32_t stage, uint32_t i, const 
     st->table_dirty = st->uses_dirty = 1;
 }
 /* M12 phase 2: what an execution of a GPU-encoded ICB asks of a candidate pipeline */
-int nvg_render_pipeline_has_vertex_descriptor(const struct nvg_render_pipeline *p) { return p && p->desc.has_vertex_descriptor; }
+/* a descriptor with attributes (Metal's descriptor always has a vertexDescriptor object, often empty) */
+int nvg_render_pipeline_has_vertex_descriptor(const struct nvg_render_pipeline *p)
+{
+    if (!p || !p->desc.has_vertex_descriptor) return 0;
+    for (int i = 0; i < 31; i++) if (p->desc.attr[i].format) return 1;
+    return 0;
+}
 uint32_t nvg_render_pipeline_topology_class(const struct nvg_render_pipeline *p) { return p ? p->desc.topology_class : 0; }
 /* M12 phase 2: a stage's address table as the next draw would bind it (unbound entries filled, entry 31 the levels table) */
 int nvg_render_stage_table(struct nvg_cmd *c, uint32_t stage, uint64_t out[NVG_ADDRESS_TABLE_ENTRIES + 1])
