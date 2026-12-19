@@ -56,5 +56,11 @@ int main(void){
     assert(nvg_sem_post(g.sem)==-1&&*e==75);
     assert(!nvg_sem_trywait(g.sem)&&!nvg_sem_post(g.sem));
     assert(!nvg_sem_destroy(g.sem)&&g.before==123&&g.after==456);
-    puts("SEMAPHORE_ABI_FIXTURE PASS: 32-byte bounds, counter, concurrent waiters, timeout, cancellation and overflow");
+    {   /* free entries are reused (more cycles than the table holds) and many live ones are each found */
+        static _Alignas(8) unsigned char many[2048][32];
+        for(unsigned i=0;i<3*65536;i++){assert(!nvg_sem_init(many[0],0,1));assert(!nvg_sem_trywait(many[0]));assert(!nvg_sem_destroy(many[0]));}
+        for(unsigned i=0;i<2048;i++)assert(!nvg_sem_init(many[i],0,i));
+        for(unsigned i=0;i<2048;i++){int v=-1;assert(!nvg_sem_getvalue(many[i],&v)&&v==(int)i);assert(!nvg_sem_destroy(many[i]));}
+    }
+    puts("SEMAPHORE_ABI_FIXTURE PASS: slot reuse, 2048 live, 32-byte bounds, counter, concurrent waiters, timeout, cancellation and overflow");
 }

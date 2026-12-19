@@ -3795,6 +3795,7 @@ static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg){
     int rc=caps_copyin(in,arg->params,sizeof(*in));
     if(!rc&&in->count>NVG_MAPPER_OPS_MAX)rc=95;
     unsigned n[5]={0};uint32_t processed=0;
+    int said=0,said_rc=0;uint32_t said_status=0;
     if(!rc){
         pthread_mutex_lock(&lock);int i=find(fd);rc=9;
         if(ready&&i>=0){
@@ -3824,12 +3825,14 @@ static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg){
                        c.params!=(uintptr_t)q||c.size!=sizeof(*q)||c.status==UINT32_MAX||q->processed>q->count))rc=5;
                     if(rc)NVG_UNCERTAIN(o);
                     else{arg->status=c.status;processed=q->processed;}
-                    fprintf(stderr,"NVG_MAPPER_SUBMIT_NATIVE rc=%d status=0x%x count=%u processed=%u maps=%u unmaps=%u waits=%u signals=%u\n",
-                        rc,c.status,q->count,q->processed,n[NVG_MAPPER_OP_MAP],n[NVG_MAPPER_OP_UNMAP],n[NVG_MAPPER_OP_WAIT],n[NVG_MAPPER_OP_SIGNAL]);
+                    said=1;said_rc=rc;said_status=c.status;
                 }
             }
         }
         pthread_mutex_unlock(&lock);
+        /* the line after the lock (PA2): sparse binds submit often, and no other descriptor waits for the stderr write */
+        if(said)fprintf(stderr,"NVG_MAPPER_SUBMIT_NATIVE rc=%d status=0x%x count=%u processed=%u maps=%u unmaps=%u waits=%u signals=%u\n",
+            said_rc,said_status,q->count,q->processed,n[NVG_MAPPER_OP_MAP],n[NVG_MAPPER_OP_UNMAP],n[NVG_MAPPER_OP_WAIT],n[NVG_MAPPER_OP_SIGNAL]);
     }
     if(!rc)rc=caps_copyout(arg->params+offsetof(struct nvg_mapper_submit,processed),&processed,sizeof(processed));
     free(in);free(q);return rc;

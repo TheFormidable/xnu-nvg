@@ -11,13 +11,27 @@
 #include <limits.h>
 #include <string.h>
 #include <time.h>
-#define LIMIT 65536   /* Linux sets no number of semaphores; loops stop at entries_hw */
+#include <stdint.h>
+#define LIMIT 65536   /* Linux sets no number of semaphores */
 #define GUEST_SIZE 32
+#define BUCKETS 65536
 int *nvg_errno_location(void);
-struct entry {void *guest;pthread_cond_t cond;unsigned count,waiters;};
+/* found by the guest address's hash (chains of indices + 1), free entries on a list: no scan of the table (PA1) */
+struct entry {void *guest;pthread_cond_t cond;unsigned count,waiters;uint32_t next;};
 static struct entry entries[LIMIT];
 static unsigned entries_hw;
+static uint32_t heads[BUCKETS],free_head;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+static unsigned bucket_of(const void *p){
+    uint64_t x=(uint64_t)(uintptr_t)p>>3;x^=x>>29;x*=0xbf58476d1ce4e5b9ull;x^=x>>32;
+    return (unsigned)(x&(BUCKETS-1));
+}
+static uint32_t index_of(const struct entry *e){return (uint32_t)(e-entries);}
+static void unlink_entry(struct entry *e){
+    uint32_t want=index_of(e)+1;
+    for(uint32_t *at=&heads[bucket_of(e->guest)];*at;at=&entries[*at-1].next)if(*at==want){*at=e->next;break;}
+    e->guest=NULL;e->next=free_head;free_head=want;
+}
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int err(int e){
     switch(e){case EINVAL:return 22;case EBUSY:return 16;case EAGAIN:return 11;
@@ -25,7 +39,7 @@ static int err(int e){
         case EPERM:return 1;case ENOTSUP:return 95;default:return 5;}
 }
 static struct entry *find(void *p){
-    if(p)for(unsigned i=0;i<entries_hw;i++)if(entries[i].guest==p)return &entries[i];
+    if(p)for(uint32_t i=heads[bucket_of(p)];i;i=entries[i-1].next)if(entries[i-1].guest==p)return &entries[i-1];
     return NULL;
 }
 int nvg_sem_init(void *p,int shared,unsigned value){
@@ -35,13 +49,15 @@ int nvg_sem_init(void *p,int shared,unsigned value){
     int rc=0;struct entry *e=NULL;
     if(find(p))rc=16;
     else{
-        for(unsigned i=0;i<entries_hw;i++)if(!entries[i].guest){e=&entries[i];break;}
-        if(!e&&entries_hw<LIMIT)e=&entries[entries_hw++];
+        if(free_head){e=&entries[free_head-1];free_head=e->next;}
+        else if(entries_hw<LIMIT)e=&entries[entries_hw++];
         if(!e)rc=12;
         else{
             int v=pthread_cond_init(&e->cond,NULL);rc=v?err(v):0;
-            if(!rc){
-                e->guest=p;e->count=value;e->waiters=0;
+            if(rc){e->guest=NULL;e->next=free_head;free_head=index_of(e)+1;}
+            else{
+                const unsigned b=bucket_of(p);
+                e->guest=p;e->count=value;e->waiters=0;e->next=heads[b];heads[b]=index_of(e)+1;
                 /* Guest bytes are opaque, not a glibc futex representation. */
                 memset(p,0,GUEST_SIZE);
             }
@@ -56,7 +72,7 @@ int nvg_sem_destroy(void *p){
     else{
         int v=pthread_cond_destroy(&e->cond);
         if(v)rc=err(v);
-        else{e->guest=NULL;e->count=0;memset(p,0,GUEST_SIZE);}
+        else{unlink_entry(e);e->count=0;memset(p,0,GUEST_SIZE);}
     }
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
