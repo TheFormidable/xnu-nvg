@@ -777,8 +777,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
                 qci.pNext = &gpri;
                 want[nw++] = khr ? "VK_KHR_global_priority" : "VK_EXT_global_priority";
                 d->caps.global_priority = want_p;
-            }
-        }
+            } else if (nvg_game_priority_pick(genv, (info->flags & NVG_DEV_GAME) != 0, info->app, NULL, 0)) fprintf(stderr, "nvg: Game Mode: no queue priority asked (%u offered by the driver for family %u)\n", nsup, family);
+        } else if (nvg_game_priority_pick(genv, (info->flags & NVG_DEV_GAME) != 0, info->app, NULL, 0)) fprintf(stderr, "nvg: Game Mode: the driver offers no global_priority extension\n");
     }
     VkPhysicalDeviceVertexAttributeDivisorFeaturesEXT ediv = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_EXT,
