@@ -387,7 +387,7 @@ Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la 
 | PC4 | Borrar `legacy-v0` **(en curso: hilo «Completar CUDA al 100 %»)** | `native/rmt_legacy.c`, `include/rmt_abi.h` | P3 |
 | PC5 | Retirar paginador/puerta de VRAM opt-in (`NVG_PAGER`, `NVG_SYSMEM`) tras un K1 largo | `metal/core/nvg_pager.h`, `nvg_texture.c:1580` | P3 |
 | PC6 | Capas Linux del kernel duplicadas (`nvxnu`, `ukc`, NVKMS) sobre unas mismas primitivas | `kernel/xnu/src/nvxnu_sync.c`, `kernel/uvm/ukc/src/` | P3 |
-| PC7 | Repetidos: cliente RM (`esc`, `rm_alloc`…), `nvga_sys`, `now_ns`/`slurp`/`log_once`; cabecera idéntica `nvg_rm_ptrs.h` en dos sitios | `kernel/k1/`, `kernel/accel/`, `metal/` | P3  **(en curso: hilo «Actualizar documentación, README e instalación»)** |
+| PC7 | Repetidos: cliente RM (`esc`, `rm_alloc`…), `nvga_sys`, `now_ns`/`slurp`/`log_once`; cabecera idéntica `nvg_rm_ptrs.h` en dos sitios | `kernel/k1/`, `kernel/accel/`, `metal/` | P3  **Parcial**: `nvg_rm_ptrs.h` queda en un solo sitio (`kernel/xnu/include`; el de `kernel/accel/rm` solo la incluye). Pasan los tests de host de NVGA (núcleo y RM, este con las cabeceras 620.70.06). Sigue libre lo demás: el cliente RM repetido, `nvga_sys`, `now_ns`/`slurp`/`log_once` |
 | PC8 | Traductor y S3 de producción viven en `research/` → `shader/` | `research/nvvm_graphics/air2nvvm`, `pb` | P3 |
 | PC9 | `k1-results/` pesa 952 MB en el árbol: sacar a otro repo o releases | `k1-results/` | P3 |
 | PC10 | 104 interruptores `getenv("NVG_…")`: una tabla única, borrar opt-in con sustituto | `native/inproc/nvg_loader.c`, `metal/core/nvg_device.c` | P3 |
