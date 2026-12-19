@@ -1,4 +1,4 @@
-; ModuleID = '/private/tmp/claude-501/s/945892033994/scratchpad/audit/audit3.air'
+; ModuleID = '/private/tmp/claude-501/s/156397552268/scratchpad/audit/audit3.air'
 source_filename = "audit-src/audit3.metal"
 target datalayout = "e-p:64:64:64-i1:8:8-i8:8:8-i16:16:16-i32:32:32-i64:64:64-f32:32:32-f64:64:64-v16:16:16-v24:32:32-v32:32:32-v48:64:64-v64:64:64-v96:128:128-v128:128:128-v192:256:256-v256:256:256-v512:512:512-v1024:1024:1024-n8:16:32"
 target triple = "air64_v27-apple-macosx15.0.0"
@@ -9,6 +9,7 @@ target triple = "air64_v27-apple-macosx15.0.0"
 %"struct.metal::_atomic.0" = type { i32 }
 %struct.S10Tex = type <{ %"struct.metal::texture2d", float, [4 x i8] }>
 %"struct.metal::texture2d" = type { ptr addrspace(1) }
+%struct.S10Arg = type { %"struct.metal::texture2d" }
 
 @_ZL9s10_table = internal unnamed_addr addrspace(2) constant [2 x %"struct.metal::sampler"] [%"struct.metal::sampler" { ptr addrspace(2) @__air_sampler_state }, %"struct.metal::sampler" { ptr addrspace(2) @__air_sampler_state.1 }], align 8
 @__air_sampler_state = internal addrspace(2) constant [2 x i64] [i64 34901797601017929, i64 0], align 8
@@ -17,13 +18,13 @@ target triple = "air64_v27-apple-macosx15.0.0"
 ; Function Attrs: mustprogress nofree noinline nosync nounwind willreturn memory(argmem: read)
 define float @_Z8s10_readRK8S10Localj(ptr nocapture noundef nonnull readonly align 16 dereferenceable(32) %0, i32 noundef %1) local_unnamed_addr #0 {
   %3 = getelementptr inbounds %struct.S10Local, ptr %0, i64 0, i32 0
-  %4 = load float, ptr %3, align 16, !tbaa !46
+  %4 = load float, ptr %3, align 16, !tbaa !51
   %5 = getelementptr inbounds %struct.S10Local, ptr %0, i64 0, i32 1
-  %6 = load i32, ptr %5, align 4, !tbaa !52
+  %6 = load i32, ptr %5, align 4, !tbaa !57
   %7 = tail call fast float @air.convert.f.f32.u.i32(i32 %6) #12
   %8 = fadd fast float %7, %4
   %9 = getelementptr inbounds %struct.S10Local, ptr %0, i64 0, i32 2
-  %10 = load <4 x float>, ptr %9, align 16, !tbaa !53
+  %10 = load <4 x float>, ptr %9, align 16, !tbaa !58
   %11 = and i32 %1, 3
   %12 = extractelement <4 x float> %10, i32 %11
   %13 = fadd fast float %8, %12
@@ -40,19 +41,19 @@ define void @s10_struct(ptr addrspace(1) nocapture noundef writeonly "air-buffer
   call void @llvm.lifetime.start.p0(i64 32, ptr nonnull %4) #13
   %5 = tail call fast float @air.convert.f.f32.u.i32(i32 %1) #12
   %6 = getelementptr inbounds %struct.S10Local, ptr %3, i64 0, i32 0
-  store float %5, ptr %6, align 16, !tbaa !46
+  store float %5, ptr %6, align 16, !tbaa !51
   %7 = mul i32 %1, 3
   %8 = getelementptr inbounds %struct.S10Local, ptr %3, i64 0, i32 1
-  store i32 %7, ptr %8, align 4, !tbaa !52
+  store i32 %7, ptr %8, align 4, !tbaa !57
   %9 = insertelement <4 x float> poison, float %5, i64 0
   %10 = shufflevector <4 x float> %9, <4 x float> poison, <4 x i32> zeroinitializer
   %11 = fmul fast <4 x float> %10, <float 1.000000e+00, float 2.000000e+00, float 3.000000e+00, float 4.000000e+00>
   %12 = getelementptr inbounds %struct.S10Local, ptr %3, i64 0, i32 2
-  store <4 x float> %11, ptr %12, align 16, !tbaa !53
+  store <4 x float> %11, ptr %12, align 16, !tbaa !58
   %13 = call fast float @_Z8s10_readRK8S10Localj(ptr noundef nonnull align 16 dereferenceable(32) %3, i32 noundef %1) #14
   %14 = zext i32 %1 to i64
   %15 = getelementptr inbounds float, ptr addrspace(1) %0, i64 %14
-  store float %13, ptr addrspace(1) %15, align 4, !tbaa !54, !alias.scope !55
+  store float %13, ptr addrspace(1) %15, align 4, !tbaa !59, !alias.scope !60
   call void @llvm.lifetime.end.p0(i64 32, ptr nonnull %4) #13
   ret void
 }
@@ -62,25 +63,25 @@ define void @s10_unaligned(ptr addrspace(1) nocapture noundef readonly "air-buff
   %5 = shl i32 %3, 2
   %6 = zext i32 %5 to i64
   %7 = getelementptr inbounds i8, ptr addrspace(1) %0, i64 %6
-  %8 = getelementptr inbounds i8, ptr addrspace(1) %7, i64 1
+  %8 = getelementptr inbounds i8, ptr addrspace(1) %7, i64 4
   %9 = bitcast ptr addrspace(1) %8 to ptr addrspace(1)
-  %10 = load float, ptr addrspace(1) %9, align 4, !alias.scope !58, !noalias !61
+  %10 = load float, ptr addrspace(1) %9, align 4, !alias.scope !63, !noalias !66
   %11 = getelementptr inbounds i8, ptr addrspace(1) %8, i64 4
   %12 = bitcast ptr addrspace(1) %11 to ptr addrspace(1)
-  %13 = load float, ptr addrspace(1) %12, align 4, !alias.scope !58, !noalias !61
+  %13 = load float, ptr addrspace(1) %12, align 4, !alias.scope !63, !noalias !66
   %14 = getelementptr inbounds i8, ptr addrspace(1) %8, i64 8
   %15 = bitcast ptr addrspace(1) %14 to ptr addrspace(1)
-  %16 = load float, ptr addrspace(1) %15, align 4, !alias.scope !58, !noalias !61
+  %16 = load float, ptr addrspace(1) %15, align 4, !alias.scope !63, !noalias !66
   %17 = getelementptr inbounds i8, ptr addrspace(1) %8, i64 12
   %18 = bitcast ptr addrspace(1) %17 to ptr addrspace(1)
-  %19 = load float, ptr addrspace(1) %18, align 4, !alias.scope !58, !noalias !61
+  %19 = load float, ptr addrspace(1) %18, align 4, !alias.scope !63, !noalias !66
   %20 = zext i32 %3 to i64
   %21 = getelementptr inbounds [3 x float], ptr addrspace(1) %1, i64 %20, i64 0
-  %22 = load float, ptr addrspace(1) %21, align 4, !alias.scope !64, !noalias !65
+  %22 = load float, ptr addrspace(1) %21, align 4, !alias.scope !69, !noalias !70
   %23 = getelementptr inbounds [3 x float], ptr addrspace(1) %1, i64 %20, i64 1
-  %24 = load float, ptr addrspace(1) %23, align 4, !alias.scope !64, !noalias !65
+  %24 = load float, ptr addrspace(1) %23, align 4, !alias.scope !69, !noalias !70
   %25 = getelementptr inbounds [3 x float], ptr addrspace(1) %1, i64 %20, i64 2
-  %26 = load float, ptr addrspace(1) %25, align 4, !alias.scope !64, !noalias !65
+  %26 = load float, ptr addrspace(1) %25, align 4, !alias.scope !69, !noalias !70
   %27 = fadd fast float %13, %10
   %28 = fadd fast float %27, %16
   %29 = fadd fast float %28, %19
@@ -88,7 +89,7 @@ define void @s10_unaligned(ptr addrspace(1) nocapture noundef readonly "air-buff
   %31 = fadd fast float %30, %24
   %32 = fadd fast float %31, %26
   %33 = getelementptr inbounds float, ptr addrspace(1) %2, i64 %20
-  store float %32, ptr addrspace(1) %33, align 4, !tbaa !54, !alias.scope !66, !noalias !67
+  store float %32, ptr addrspace(1) %33, align 4, !tbaa !59, !alias.scope !71, !noalias !72
   ret void
 }
 
@@ -102,7 +103,7 @@ define void @s10_atomics(ptr addrspace(1) nocapture noundef "air-buffer-no-alias
   %9 = tail call i32 @air.atomic.global.min.s.i32(ptr addrspace(1) nocapture %8, i32 %7, i32 0, i32 2, i1 true) #15
   %10 = bitcast ptr %4 to ptr
   call void @llvm.lifetime.start.p0(i64 4, ptr nonnull %10) #13
-  store i32 0, ptr %4, align 4, !tbaa !68
+  store i32 0, ptr %4, align 4, !tbaa !73
   %11 = getelementptr inbounds %"struct.metal::_atomic", ptr addrspace(1) %0, i64 1, i32 0
   %12 = call i32 @air.atomic.global.cmpxchg.weak.i32(ptr addrspace(1) nocapture %11, ptr nocapture nonnull %4, i32 %2, i32 0, i32 0, i32 2, i1 true) #15
   call void @llvm.lifetime.end.p0(i64 4, ptr nonnull %10) #13
@@ -114,7 +115,7 @@ define void @s10_samplers(ptr addrspace(1) %0, ptr nocapture readonly byval([2 x
   %6 = tail call fast float @air.convert.f.f32.u.i32(i32 %4) #12
   %7 = fmul fast float %6, 1.562500e-02
   %8 = insertelement <2 x float> <float poison, float 5.000000e-01>, float %7, i64 0
-  %9 = load i32, ptr addrspace(2) %3, align 4, !tbaa !68, !alias.scope !69, !noalias !72
+  %9 = load i32, ptr addrspace(2) %3, align 4, !tbaa !73, !alias.scope !74, !noalias !77
   %10 = and i32 %9, 1
   %11 = icmp eq i32 %10, 0
   %12 = select i1 %11, ptr addrspace(2) @__air_sampler_state, ptr addrspace(2) @__air_sampler_state.1
@@ -122,30 +123,30 @@ define void @s10_samplers(ptr addrspace(1) %0, ptr nocapture readonly byval([2 x
   %14 = extractvalue { <4 x float>, i8 } %13, 0
   %15 = zext i32 %10 to i64
   %16 = getelementptr inbounds [2 x %"struct.metal::sampler"], ptr addrspace(2) @_ZL9s10_table, i64 0, i64 %15, i32 0
-  %17 = load ptr addrspace(2), ptr addrspace(2) %16, align 8, !tbaa.struct !76
+  %17 = load ptr addrspace(2), ptr addrspace(2) %16, align 8, !tbaa.struct !81
   %18 = tail call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(ptr addrspace(1) nocapture readonly %0, ptr addrspace(2) nocapture readonly %17, <2 x float> %8, i1 true, <2 x i32> zeroinitializer, i1 true, float 0.000000e+00, float 0.000000e+00, i32 0) #16
   %19 = extractvalue { <4 x float>, i8 } %18, 0
   %20 = fadd fast <4 x float> %19, %14
   %21 = bitcast ptr %1 to ptr
   %22 = getelementptr inbounds [2 x %"struct.metal::sampler"], ptr %21, i64 0, i64 %15, i32 0
-  %23 = load ptr addrspace(2), ptr %22, align 8, !tbaa.struct !76, !alias.scope !79, !noalias !80
+  %23 = load ptr addrspace(2), ptr %22, align 8, !tbaa.struct !81, !alias.scope !84, !noalias !85
   %24 = tail call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(ptr addrspace(1) nocapture readonly %0, ptr addrspace(2) nocapture readonly %23, <2 x float> %8, i1 true, <2 x i32> zeroinitializer, i1 true, float 0.000000e+00, float 0.000000e+00, i32 0) #16
   %25 = extractvalue { <4 x float>, i8 } %24, 0
   %26 = fadd fast <4 x float> %20, %25
   %27 = zext i32 %4 to i64
   %28 = getelementptr inbounds <4 x float>, ptr addrspace(1) %2, i64 %27
-  store <4 x float> %26, ptr addrspace(1) %28, align 16, !tbaa !53, !alias.scope !81, !noalias !82
+  store <4 x float> %26, ptr addrspace(1) %28, align 16, !tbaa !58, !alias.scope !86, !noalias !87
   ret void
 }
 
 ; Function Attrs: mustprogress nofree nounwind willreturn memory(read)
 define <4 x float> @_Z9s10_fetchRK6S10TexDv2_j(ptr nocapture noundef nonnull readonly align 8 dereferenceable(12) %0, <2 x i32> noundef %1) local_unnamed_addr #6 {
   %3 = getelementptr inbounds %struct.S10Tex, ptr %0, i64 0, i32 0, i32 0
-  %4 = load ptr addrspace(1), ptr %3, align 8, !tbaa !83
+  %4 = load ptr addrspace(1), ptr %3, align 8, !tbaa !88
   %5 = tail call { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1) nocapture readonly %4, <2 x i32> %1, i32 0, i32 0) #17
   %6 = extractvalue { <4 x float>, i8 } %5, 0
   %7 = getelementptr inbounds %struct.S10Tex, ptr %0, i64 0, i32 1
-  %8 = load float, ptr %7, align 8, !tbaa !86
+  %8 = load float, ptr %7, align 8, !tbaa !91
   %9 = insertelement <4 x float> poison, float %8, i64 0
   %10 = shufflevector <4 x float> %9, <4 x float> poison, <4 x i32> zeroinitializer
   %11 = fmul fast <4 x float> %10, %6
@@ -155,12 +156,25 @@ define <4 x float> @_Z9s10_fetchRK6S10TexDv2_j(ptr nocapture noundef nonnull rea
 ; Function Attrs: mustprogress nofree nounwind willreturn
 define void @s10_texfield(ptr addrspace(1) %0, ptr addrspace(1) nocapture noundef writeonly "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #7 {
   %4 = insertelement <2 x i32> <i32 poison, i32 0>, i32 %2, i64 0
-  %5 = tail call { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1) nocapture readonly %0, <2 x i32> %4, i32 0, i32 0) #17, !alias.scope !88, !noalias !91
+  %5 = tail call { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1) nocapture readonly %0, <2 x i32> %4, i32 0, i32 0) #17, !alias.scope !93, !noalias !96
   %6 = extractvalue { <4 x float>, i8 } %5, 0
   %7 = fmul fast <4 x float> %6, splat (float 2.000000e+00)
   %8 = zext i32 %2 to i64
   %9 = getelementptr inbounds <4 x float>, ptr addrspace(1) %1, i64 %8
-  store <4 x float> %7, ptr addrspace(1) %9, align 16, !tbaa !53, !alias.scope !91, !noalias !88
+  store <4 x float> %7, ptr addrspace(1) %9, align 16, !tbaa !58, !alias.scope !96, !noalias !93
+  ret void
+}
+
+; Function Attrs: mustprogress nofree nounwind willreturn
+define void @s10_texid(ptr addrspace(2) nocapture noundef readonly align 8 dereferenceable(8) "air-buffer-no-alias" %0, ptr addrspace(1) nocapture noundef writeonly "air-buffer-no-alias" %1, i32 noundef %2) local_unnamed_addr #7 {
+  %4 = insertelement <2 x i32> <i32 poison, i32 0>, i32 %2, i64 0
+  %5 = getelementptr inbounds %struct.S10Arg, ptr addrspace(2) %0, i64 0, i32 0, i32 0
+  %6 = load ptr addrspace(1), ptr addrspace(2) %5, align 8, !tbaa !88, !alias.scope !98, !noalias !101
+  %7 = tail call { <4 x float>, i8 } @air.read_texture_2d.v4f32(ptr addrspace(1) nocapture readonly %6, <2 x i32> %4, i32 0, i32 0) #17
+  %8 = extractvalue { <4 x float>, i8 } %7, 0
+  %9 = zext i32 %2 to i64
+  %10 = getelementptr inbounds <4 x float>, ptr addrspace(1) %1, i64 %9
+  store <4 x float> %8, ptr addrspace(1) %10, align 16, !tbaa !58, !alias.scope !101, !noalias !98
   ret void
 }
 
@@ -205,13 +219,13 @@ attributes #16 = { convergent nounwind willreturn memory(argmem: read) }
 attributes #17 = { nounwind willreturn memory(argmem: read) }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4, !5, !6, !7, !8}
-!air.kernel = !{!9, !14, !20, !27, !34}
-!air.compile_options = !{!37, !38, !39}
-!air.sampler_states = !{!40, !41}
-!llvm.ident = !{!42}
-!air.version = !{!43}
-!air.language_version = !{!44}
-!air.source_file_name = !{!45}
+!air.kernel = !{!9, !14, !20, !27, !34, !37}
+!air.compile_options = !{!42, !43, !44}
+!air.sampler_states = !{!45, !46}
+!llvm.ident = !{!47}
+!air.version = !{!48}
+!air.language_version = !{!49}
+!air.source_file_name = !{!50}
 
 !0 = !{i32 2, !"SDK Version", [2 x i32] [i32 26, i32 2]}
 !1 = !{i32 1, !"wchar_size", i32 4}
@@ -250,59 +264,69 @@ attributes #17 = { nounwind willreturn memory(argmem: read) }
 !34 = !{ptr @s10_texfield, !10, !35}
 !35 = !{!29, !36, !26}
 !36 = !{i32 1, !"air.buffer", !"air.location_index", i32 0, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 16, !"air.arg_type_align_size", i32 16, !"air.arg_type_name", !"float4", !"air.arg_name", !"o"}
-!37 = !{!"air.compile.denorms_disable"}
-!38 = !{!"air.compile.fast_math_enable"}
-!39 = !{!"air.compile.framebuffer_fetch_enable"}
-!40 = !{!"air.sampler_state", ptr addrspace(2) @__air_sampler_state}
-!41 = !{!"air.sampler_state", ptr addrspace(2) @__air_sampler_state.1}
-!42 = !{!"Apple metal version 32023.864 (metalfe-32023.864)"}
-!43 = !{i32 2, i32 7, i32 0}
-!44 = !{!"Metal", i32 3, i32 2, i32 0}
-!45 = !{!"~/xnu-nvg-work/wt-audit/research/nvvm_graphics/air2nvvm/fixtures/audit-src/audit3.metal"}
-!46 = !{!47, !48, i64 0}
-!47 = !{!"_ZTS8S10Local", !48, i64 0, !51, i64 4, !49, i64 16}
-!48 = !{!"float", !49, i64 0}
-!49 = !{!"omnipotent char", !50, i64 0}
-!50 = !{!"Simple C++ TBAA"}
-!51 = !{!"int", !49, i64 0}
-!52 = !{!47, !51, i64 4}
-!53 = !{!49, !49, i64 0}
-!54 = !{!48, !48, i64 0}
-!55 = !{!56}
-!56 = distinct !{!56, !57, !"air-alias-scope-arg(0)"}
-!57 = distinct !{!57, !"air-alias-scopes(s10_struct)"}
-!58 = !{!59}
-!59 = distinct !{!59, !60, !"air-alias-scope-arg(0)"}
-!60 = distinct !{!60, !"air-alias-scopes(s10_unaligned)"}
-!61 = !{!62, !63}
-!62 = distinct !{!62, !60, !"air-alias-scope-arg(1)"}
-!63 = distinct !{!63, !60, !"air-alias-scope-arg(2)"}
-!64 = !{!62}
-!65 = !{!59, !63}
-!66 = !{!63}
-!67 = !{!59, !62}
-!68 = !{!51, !51, i64 0}
-!69 = !{!70}
-!70 = distinct !{!70, !71, !"air-alias-scope-arg(3)"}
-!71 = distinct !{!71, !"air-alias-scopes(s10_samplers)"}
-!72 = !{!73, !74, !75}
-!73 = distinct !{!73, !71, !"air-alias-scope-textures"}
-!74 = distinct !{!74, !71, !"air-alias-scope-samplers"}
-!75 = distinct !{!75, !71, !"air-alias-scope-arg(2)"}
-!76 = !{i64 0, i64 8, !77}
-!77 = !{!78, !78, i64 0}
-!78 = !{!"__metal_sampler_t", !49, i64 0}
-!79 = !{!74}
-!80 = !{!73, !75, !70}
-!81 = !{!75}
-!82 = !{!73, !74, !70}
-!83 = !{!84, !85, i64 0}
-!84 = !{!"_ZTSN5metal9texture2dIfLNS_6accessE0ELNS_16memory_coherenceE0EvEE", !85, i64 0}
-!85 = !{!"__metal_texture_2d_t", !49, i64 0}
-!86 = !{!87, !48, i64 8}
-!87 = !{!"_ZTS6S10Tex", !84, i64 0, !48, i64 8}
-!88 = !{!89}
-!89 = distinct !{!89, !90, !"air-alias-scope-textures"}
-!90 = distinct !{!90, !"air-alias-scopes(s10_texfield)"}
-!91 = !{!92}
-!92 = distinct !{!92, !90, !"air-alias-scope-arg(1)"}
+!37 = !{ptr @s10_texid, !10, !38}
+!38 = !{!39, !41, !26}
+!39 = !{i32 0, !"air.indirect_buffer", !"air.buffer_size", i32 8, !"air.location_index", i32 0, i32 1, !"air.read", !"air.address_space", i32 2, !"air.struct_type_info", !40, !"air.arg_type_size", i32 8, !"air.arg_type_align_size", i32 8, !"air.arg_type_name", !"S10Arg", !"air.arg_name", !"a"}
+!40 = !{i32 0, i32 8, i32 0, !"texture2d<float, sample>", !"t", !"air.indirect_argument", !29}
+!41 = !{i32 1, !"air.buffer", !"air.location_index", i32 1, i32 1, !"air.read_write", !"air.address_space", i32 1, !"air.arg_type_size", i32 16, !"air.arg_type_align_size", i32 16, !"air.arg_type_name", !"float4", !"air.arg_name", !"o"}
+!42 = !{!"air.compile.denorms_disable"}
+!43 = !{!"air.compile.fast_math_enable"}
+!44 = !{!"air.compile.framebuffer_fetch_enable"}
+!45 = !{!"air.sampler_state", ptr addrspace(2) @__air_sampler_state}
+!46 = !{!"air.sampler_state", ptr addrspace(2) @__air_sampler_state.1}
+!47 = !{!"Apple metal version 32023.864 (metalfe-32023.864)"}
+!48 = !{i32 2, i32 7, i32 0}
+!49 = !{!"Metal", i32 3, i32 2, i32 0}
+!50 = !{!"/Users/ike/xnu-nvg-work/wt-metal13/research/nvvm_graphics/air2nvvm/fixtures/audit-src/audit3.metal"}
+!51 = !{!52, !53, i64 0}
+!52 = !{!"_ZTS8S10Local", !53, i64 0, !56, i64 4, !54, i64 16}
+!53 = !{!"float", !54, i64 0}
+!54 = !{!"omnipotent char", !55, i64 0}
+!55 = !{!"Simple C++ TBAA"}
+!56 = !{!"int", !54, i64 0}
+!57 = !{!52, !56, i64 4}
+!58 = !{!54, !54, i64 0}
+!59 = !{!53, !53, i64 0}
+!60 = !{!61}
+!61 = distinct !{!61, !62, !"air-alias-scope-arg(0)"}
+!62 = distinct !{!62, !"air-alias-scopes(s10_struct)"}
+!63 = !{!64}
+!64 = distinct !{!64, !65, !"air-alias-scope-arg(0)"}
+!65 = distinct !{!65, !"air-alias-scopes(s10_unaligned)"}
+!66 = !{!67, !68}
+!67 = distinct !{!67, !65, !"air-alias-scope-arg(1)"}
+!68 = distinct !{!68, !65, !"air-alias-scope-arg(2)"}
+!69 = !{!67}
+!70 = !{!64, !68}
+!71 = !{!68}
+!72 = !{!64, !67}
+!73 = !{!56, !56, i64 0}
+!74 = !{!75}
+!75 = distinct !{!75, !76, !"air-alias-scope-arg(3)"}
+!76 = distinct !{!76, !"air-alias-scopes(s10_samplers)"}
+!77 = !{!78, !79, !80}
+!78 = distinct !{!78, !76, !"air-alias-scope-textures"}
+!79 = distinct !{!79, !76, !"air-alias-scope-samplers"}
+!80 = distinct !{!80, !76, !"air-alias-scope-arg(2)"}
+!81 = !{i64 0, i64 8, !82}
+!82 = !{!83, !83, i64 0}
+!83 = !{!"__metal_sampler_t", !54, i64 0}
+!84 = !{!79}
+!85 = !{!78, !80, !75}
+!86 = !{!80}
+!87 = !{!78, !79, !75}
+!88 = !{!89, !90, i64 0}
+!89 = !{!"_ZTSN5metal9texture2dIfLNS_6accessE0ELNS_16memory_coherenceE0EvEE", !90, i64 0}
+!90 = !{!"__metal_texture_2d_t", !54, i64 0}
+!91 = !{!92, !53, i64 8}
+!92 = !{!"_ZTS6S10Tex", !89, i64 0, !53, i64 8}
+!93 = !{!94}
+!94 = distinct !{!94, !95, !"air-alias-scope-textures"}
+!95 = distinct !{!95, !"air-alias-scopes(s10_texfield)"}
+!96 = !{!97}
+!97 = distinct !{!97, !95, !"air-alias-scope-arg(1)"}
+!98 = !{!99}
+!99 = distinct !{!99, !100, !"air-alias-scope-arg(0)"}
+!100 = distinct !{!100, !"air-alias-scopes(s10_texid)"}
+!101 = !{!102}
+!102 = distinct !{!102, !100, !"air-alias-scope-arg(1)"}

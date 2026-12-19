@@ -1,0 +1,14 @@
+declare i32 @air.get_size_command_buffer
+declare void @air.concurrent_dispatch_threadgroups_compute_command
+declare void @air.concurrent_dispatch_threads_compute_command
+declare void @air.copy_render_command
+declare void @air.draw_indexed_primitives_render_command.p1i16
+declare void @air.draw_primitives_render_command
+declare void @air.reset_render_command
+declare void @air.set_barrier_compute_command
+declare void @air.set_fragment_buffer_render_command.p2i8
+declare void @air.set_kernel_buffer_compute_command.p1i8
+declare void @air.set_pipeline_state_compute_command
+declare void @air.set_pipeline_state_render_command
+declare void @air.set_threadgroup_memory_length_compute_command
+declare void @air.set_vertex_buffer_render_command.p1i8
