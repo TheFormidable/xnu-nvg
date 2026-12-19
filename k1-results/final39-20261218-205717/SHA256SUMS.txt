@@ -1,4 +1,4 @@
-final39 commit 01733ccb
+final39 commit 591d0bb4 (compilado; firmado en 01733ccb, que solo cambia tools/cuda-llama.sh)
 frontal sin firmar b8a47e087f624e60451f0607231ad7de1b8a50b1c60d445b077ec75287c386a4
 frontal firmado B2 4efb4953a5dc34082d3de678b4fd38a98da086c16f13dd5c4277db66e67a77eb
 063b8b838dcb14262974a7063b9f46cf113d66d844c94f4945d6f0766bfb12a6  nvggl/NVGGL.bundle/Contents/MacOS/NVGGL
