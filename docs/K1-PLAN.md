@@ -1,6 +1,7 @@
 # K1: instalar, arrancar, probar y volver atrás (estado 19-dic-2026)
 
 **Arranque actual: reinicio11-usb.** Cada arranque se prepara en `k1-results/reinicioN-prep/LEEME.md`, con su comando único, sus pruebas y su vuelta atrás. El de reinicio11: `cd ~/xnu-nvg-work/wt-diario && sudo tools/tanda_final.sh instalar build/reinicio11-usb && sudo tools/install/b2_usb.sh /Volumes/EFI && sudo tools/vulkan-apps.sh --install` y reiniciar con F12 → USB. Después: `tools/tanda_final.sh pruebas </dev/null` y `tools/tanda_final.sh apps`. El disco interno (B1/B4) no se instala por ahora (Isaac, 17-dic).
+**reinicio11-usb (18-dic, 21:40), revisión sin GPU:** 4 kexts, UVMFault=1, final41 0efa3e6d, 0 Xid, 0 pánicos, VRAM en reposo 1202/7759 MiB (antes 3082), memoria aparcada devuelta 6/6 (`k1-results/reinicio11-post-20261218-214219`); la tanda sigue pendiente porque CUDA ocupa la GPU.
 **Último K1 con resultados (18-dic, reinicio10-usb):** tanda 74/0/13, compute 63/63, reflect 25/25, 0 Xid y 0 pánicos (`k1-results/reinicio10-post-20261218-142850`). Antes: reinicio9 (cambio de Hz), reinicio7 (gamma) y reinicio3 (B2). Boot-args: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`.
 **La RC no tiene sudo**: Isaac pega los comandos de instalación. Las piezas de usuario (NVGMetal, NVGGL, VT) se cambian sin reiniciar: `tanda_final.sh instalar` sin kexts en la carpeta no pide reinicio. Si un NVGRM nuevo deja negro al arrancar (como la 0647), volver atrás y no usar `nvgbootshot=1`. Safari descartado (sandbox).
 
