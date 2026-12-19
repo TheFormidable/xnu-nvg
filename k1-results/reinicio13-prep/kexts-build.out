@@ -1,0 +1,6 @@
+nvgrm rc=0 K1 BUILD PASS
+accel rc=0 NVGA A3m BUILD PASS
+check public KPI only: check_kpi: 1060 undefined, 0 not linkable by a third-party kext
+display rc=0 D2 BUILD PASS
+check libraries (kmutil): 300 resolved in Apple's KPIs, 0 not, of which not exported by NVGRM 0 (unresolved.txt)
+nvgfb rc=0 NVGFB: kmutil resolved all undefined symbols; 5 library dependencies, all declared in OSBundleLibraries
