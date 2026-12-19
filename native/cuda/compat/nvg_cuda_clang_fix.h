@@ -1,3 +1,4 @@
+#pragma once
 /* Force-included (-include) on CUDA compiles by clang older than 21. Its CUDA header passes the two arguments of the
  * warp reduction builtins in the wrong order (__nvvm_redux_sync_*(mask, value) where the builtin takes value, mask),
  * so `redux.sync` receives the data as its member mask and the card raises an illegal instruction parameter
