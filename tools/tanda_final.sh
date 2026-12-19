@@ -11,7 +11,7 @@
 #      Each installer's restore line goes to DIR/vuelta-atras.txt; the log to DIR/instalar.log.
 #   tools/tanda_final.sh parpadeo a|b|ab|off   flicker switches LIVE, no logout (nvg_live.h): a = NVG_P3_GEN=0,
 #        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
-#   tools/tanda_final.sh pruebas               after the reboot: tools/k1_diario.sh (docs/TANDA-SIGUIENTE.md)
+#   tools/tanda_final.sh pruebas               after the reboot: tools/k1_diario.sh (docs/historico/TANDA-SIGUIENTE.md)
 #   tools/tanda_final.sh apps [ESCENAS]        PÍXELES de apps reales en pantalla (tools/pixeles/apps_pixeles.sh), lo lanza Isaac
 #   sudo tools/tanda_final.sh vuelta-atras [DIR]   runs every restore of DIR/vuelta-atras.txt (reboot after)
 set -u
@@ -61,7 +61,7 @@ parpadeo)
   case "${2:-}" in a) touch "$L/NVG_P3_GEN=0";; b) touch "$L/NVG_BRIDGE_AFTER_P3=0";; ab) touch "$L/NVG_P3_GEN=0" "$L/NVG_BRIDGE_AFTER_P3=0";; off) ;;
     *) echo "parpadeo a|b|ab|off"; exit 2;; esac
   echo "parpadeo ${2}: $(ls "$L" | tr '\n' ' ') (efecto en 1 s, sin cerrar sesión)" ;;
-pruebas)   # after the reboot: the whole K1 check (docs/TANDA-SIGUIENTE.md); on-screen apps are Isaac's
+pruebas)   # after the reboot: the whole K1 check (docs/historico/TANDA-SIGUIENTE.md); on-screen apps are Isaac's
   git -C "$X" pull -q --ff-only origin claude/nvga-24H241 2>/dev/null || echo "(sin pull: se usan los scripts locales)"   # the threads' latest checks
   R=$X/k1-results/tanda-$(date +%Y%m%d-%H%M%S); mkdir -p "$R" || exit 2
   "$X/tools/k1_diario.sh" "${@:2}" 2>&1 | tee "$R/diario.out"

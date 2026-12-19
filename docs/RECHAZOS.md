@@ -37,7 +37,7 @@ se sigue rechazando con el motivo porque aceptarlo sería simular o daría resul
 | Memoryless, imageblocks, tile shaders | Necesitan memoria tile (GPUs Apple) |
 | Muestreo con elección de nivel/bias en tiempo de ejecución | Raro; pendiente |
 | Funciones object (Metal 3) | Falta la etapa entera en core/frontal (set propio, pipeline object+mesh, draws); air2nvvm y nvg_s3_task_pipeline existen pero sin reglas de registros ni estado medidos |
-| ICB codificados por GPU, mesh (Metal 3) | Ver docs/TANDA-FUNCIONAL.md C6/C7 |
+| ICB codificados por GPU, mesh (Metal 3) | Ver docs/historico/TANDA-FUNCIONAL.md C6/C7 |
 
 ## Lo que más se rechaza en los K1 reales
 

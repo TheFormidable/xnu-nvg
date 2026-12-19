@@ -1,6 +1,6 @@
 # NVGGL: diseño de OpenGL sobre el Vulkan propietario
 
-Decisión de partida (Isaac, 10-dic): reescribir hasta la paridad funcional con la referencia (`docs/PARIDAD-REFERENCIA.md`, fila
+Decisión de partida (Isaac, 10-dic): reescribir hasta la paridad funcional con la referencia (`docs/historico/PARIDAD-REFERENCIA.md`, fila
 «OpenGL/Zink»), con la pila propia. Reglas: no simular GPU, RM ni fences; no parchear librerías NVIDIA; no anunciar lo
 que no existe; NVK/NAK fuera; el código de la referencia (PolyForm Noncommercial) solo como guía.
 

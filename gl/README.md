@@ -1,9 +1,11 @@
-# gl/: NVGGL, OpenGL sobre el Vulkan propietario de NVIDIA
+# gl/: NVGGL, el OpenGL propietario de NVIDIA en las apps
 
-OpenGL acelerado para macOS con la pila de xnu-nvg: **Mesa Zink** (MIT, tag fijado, fuera del repositorio) sobre el
-**ICD Vulkan propietario 620.70.06** que ya abre NGI. No hay NVK, NAK, MoltenVK ni código de la referencia. Diseño y fases:
-[docs/00-diseno-gl-zink.md](docs/00-diseno-gl-zink.md). Hoy el único OpenGL que funciona en esta pila es el de Apple
-sobre NVGMetal (sigue siendo el predeterminado); NVGGL no se publica ni se anuncia hasta que una prueba en GPU lo diga.
+**Estado (19-dic-2026):** el OpenGL de las apps es el GL propietario de NVIDIA 620.70.06 (`libnvidia-eglcore`), servido por `gl/gld/nvggl`.
+- Lo usan todas las apps salvo los procesos del sistema; validado con Ajedrez, WebGL de Firefox y el proceso GPU de Firefox.
+- Se instala con `sudo gl/gld/nvggl/nvggl_install.sh install`, o con `tools/tanda_final.sh instalar`.
+- `NVGGL.apps` solo guarda las anulaciones, y `NVGGL_APPLE=1` deja un proceso en el GL de Apple.
+- La ruta Mesa Zink de las secciones de abajo fue el primer diseño y queda como histórico.
+- Falta: medir el GL de Apple sobre NVGMetal (G3, el respaldo), y Retina 2x.
 
 | ruta | qué es | estado |
 |---|---|---|
