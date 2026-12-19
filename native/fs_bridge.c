@@ -115,7 +115,8 @@ struct nvg_dir {DIR *host;struct nvg_dirent current;};
 struct nvg_dir *nvg_opendir(const char *p){
     if(!p){fail(EFAULT);return NULL;}
     int old=errno;DIR *d=opendir(p);int e=errno;errno=old;
-    if(!d){fail(e);return NULL;}
+    if(!d){fail(e);nvg_io_log("opendir",p,512,-1,*nvg_errno_location(),0);return NULL;}
+    nvg_io_log("opendir",p,512,0,0,0);
     struct nvg_dir *g=nvg_malloc(sizeof(*g));
     if(!g){closedir(d);errno=old;return NULL;}
     g->host=d;return g;
