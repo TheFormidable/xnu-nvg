@@ -1,0 +1,11 @@
++--------------------------------------------------------------------------+
+| nvg-smi  2026-12-19 15:29:11                                             |
+| RM: ready                                                                |
+| PCIe: x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability       |
++---------+---------+---------+---------+---------+------------------------+
+|  Temp   | Device  |  Core   | Memory  | Video   | VRAM used / total      |
+|    46 C |     0 % |     0 % |    32 % |   0/0   |     1075 / 7759     MiB |
++---------+---------+---------+---------+---------+------------------------+
+| Display pixel clock: 228 MHz     Power: -   Clocks: -   P-state: -   Fan: - |
++--------------------------------------------------------------------------+
+      "nvga-perf" = {"pace-slow-reads"=0x0,"temperature"="ok","merges-written"=0x27c,"utilization-rm-status"=0x0,"vram-rm-status"=0x0,"temperature-reads"=0x8c1,"pace-stopped"=0x0,"rm-open-status"=0x0,"utilization-samples-averaged"=0x6,"vram-reads"=0x231,"pace-skipped"=0x0,"merges"=0x8d2,"utilization"="ok","utilization-reads"=0x231,"rm"="open","thermal-discoveries"=0x1,"vram"="ok","thermal-sensor"=0x0,"temperature-rm-status"=0x0}
