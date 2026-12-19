@@ -1,0 +1,4 @@
+REFUSED en log: 16, todos NVG_FREE_REFUSED 0x5c000002 de libcuda. 0 CONTROL_REFUSED 0x216 (arreglado por 908427f).
+NGX: SIGUE ROTO como en final39: 14 de 18 sondas NVSDK_NGX_VULKAN_Init -> 0xbad00001 «unsupported hw detected» (final38: 16 a 0x1).
+Causa: desde 871b221b el runtime ofrece el libnvidia-ml.so de NVIDIA en vez del NVML propio; NGX lo inicia (controles 0x279, 0x289 rc=0) y no detecta la GPU (falta «Blackwell detected»).
+Prueba (pretrans, con el cerrojo): por defecto 0xbad00001; con NVG_NVML=own (NVML propio) 0x00000001 y sin «unsupported hw». ngx-nvml-*.txt
