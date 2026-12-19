@@ -4181,7 +4181,10 @@ static int alloc_discovery_subres(struct object *o,struct nvg_rm_alloc *arg){
         q.params!=ptr||q.size!=size||q.status==UINT32_MAX||
         (!q.status&&(!q.object||root_native_used(r,q.object)))||(q.status&&q.object)))rc=5;
     if(rc){NVG_UNCERTAIN(o);return rc;}
-    if(!q.status)r->subres[k]=(struct discovery_subres){.guest=arg->object,.native=q.object,.cls=arg->cls,.bar1=arg->cls==NVG_RM_HOPPER_USERMODE?p.um.bar1:0};
+    /* RUSD (0xde) is mapped by NVOS33 with either hDevice: libcuda names the Subdevice, NVIDIA's NVML the Device (ox36);
+     * RM resolves the object below either */
+    if(!q.status)r->subres[k]=(struct discovery_subres){.guest=arg->object,.native=q.object,.cls=arg->cls,.bar1=arg->cls==NVG_RM_HOPPER_USERMODE?p.um.bar1:0,
+        .device_ok=arg->cls==NVG_RM_RUSD};
     arg->status=q.status;return 0;
 }
 static struct discovery_subres *mapping_at(struct discovery_root *r,unsigned k){
