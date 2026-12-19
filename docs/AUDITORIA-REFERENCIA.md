@@ -382,7 +382,7 @@ Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la 
 | ID | Qué | Archivo | Prio |
 |---|---|---|---|
 | PC1 | IOSurface: dejar solo P1 en VRAM, P3 donde NVGA no retiene el plano, quitar P2 | `metal/core/nvg_present.c` | P2 |
-| PC2 | Quitar `vfd.c` reglas copiadas del RM (69 `worker_*`, índice de token, copy/OFA) y dejar lista por escape+tamaño | `native/vfd.c`, `native/rmt_table.c` | P2 |
+| PC2 | **(en curso: hilo «Completar CUDA al 100 %», bloque PA5+PA6+PC11; Isaac 22:57Z adelante)** Quitar `vfd.c` reglas copiadas del RM (69 `worker_*`, índice de token, copy/OFA) y dejar lista por escape+tamaño | `native/vfd.c`, `native/rmt_table.c` | P2 |
 | PC3 | Un solo GL acelerado (el de NVIDIA) y quitar Zink; presentar la IOSurface sin blit extra | `gl/zink/`, `gl/gld/nvggl/nvggl_nvidia.c` | P2 |
 | PC4 | Borrar `legacy-v0` **Hecho 19-dic** (15ec8312; host 204 PASS, RMT 21/25/18) | `native/rmt_legacy.c`, `include/rmt_abi.h` | P3 |
 | PC5 | Retirar paginador/puerta de VRAM opt-in (`NVG_PAGER`, `NVG_SYSMEM`) tras un K1 largo | `metal/core/nvg_pager.h`, `nvg_texture.c:1580` | P3 |
