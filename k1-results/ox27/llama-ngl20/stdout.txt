@@ -1,0 +1,15 @@
+Explain in two sentences what a GPU does.
+
+<think>
+Thinking Process:
+
+1.  **Analyze the Request:**
+    *   Task: Explain what a GPU does.
+    *   Constraint: Exactly two sentences.
+
+2.  **Identify Key Concepts of a GPU:**
+    *   Graphics Processing Unit.
+    *   Originally designed for rendering images (graphics).
+    *   Now used for parallel processing (general-purpose computing).
+    *   Handles many small tasks simultaneously (parallel
+
