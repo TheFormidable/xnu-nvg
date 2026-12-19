@@ -361,7 +361,7 @@ Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la 
 | PB3 | Page-off sin `fam_lock` (A1), diseño escrito | `docs/A1-pageoff-sin-cerrojo.md`, `kernel/accel/kext/` | P1 | nube + K1 |
 | PB4 | Uso de la GPU en Monitor de Actividad: código en `nvga_fam_perf_core.c`, falta ver `Device Utilization %` en ioreg | `kernel/accel/kext/nvga_fam_perf_core.c` | P1 | K1 (verificar) |
 | PB5 | Campos privados de IOAcceleratorFamily2 en 24H241 "por confirmar" (bloquea Tahoe) | `kernel/accel/kext/nvga_fam_fbreg.cpp` | P1 | nube (KDK) |
-| PB6 | SPI CoreImage de iconservicesagent y MPS con textura nil de mediaanalysisd (M38): solo se registran | `metal/frontal/NVGMTLProtocolGaps.m` | P1 | nube + K1 |
+| PB6 | SPI CoreImage de iconservicesagent y MPS con textura nil de mediaanalysisd (M38): solo se registran | `metal/frontal/NVGMTLProtocolGaps.m` | P1 | nube + K1 | **En curso: hilo Actualizar documentación**
 | PB7 | Casos "not measured yet" de air2nvvm (texturas sin read_write, `texturecube_array`, LOD/bias en ejecución, scans SIMD, barycentrics centroid/sample, stage-in en kernels, `intersect()` con tablas) y volcado de pipelines rechazados en ejecución (MoltenVK, ANGLE, Unity, CoreImage) para repetirlos en la nube | `research/nvvm_graphics/air2nvvm/air2nvvm.cpp` (195 `fail(`) | P1 | nube + K1 |
 | PB8 | Tile shading / imageblocks (M14): `dispatchThreadsPerTile:` rechazado; la referencia lo tiene opt-in por compute. Isaac lo dejó para después (19-dic 06:09Z) | `metal/frontal/NVGMTLProtocolGaps.m:245` | P2 | nube |
 | PB9 | Ritmo de cuadros (M20): `presentAfterMinimumDuration`/`presentAtTime` reales | `metal/frontal/NVGMTLPresent.m:854` | P2 | K1 |
