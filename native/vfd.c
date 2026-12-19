@@ -1730,6 +1730,13 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                             rc=caps_copyout(arg->params,&data,bytes);
                         else memcpy((void*)(uintptr_t)arg->params,&data,bytes);
                     }
+                    if(getenv("NVG_CONTROL_DUMP")){
+                        /* diagnostics: what RM gave back (ids, excluded, flags for PROBED_IDS: 8 of each) */
+                        const uint32_t *w=(const uint32_t*)&data;
+                        fprintf(stderr,"NVG_CONTROL_DUMP root cmd=0x%x rc=%d status=0x%x",arg->cmd,rc,q.status);
+                        for(unsigned k=0;k<bytes/4&&k<96;k++)if(arg->cmd!=NVG_GPU_PROBED_IDS||k%32<8)fprintf(stderr," %08x",w[k]);
+                        fputc('\n',stderr);
+                    }
                     if(!rc&&arg->cmd==NVG_GPU_ID_INFO){
                         root->numa_known=1;root->numa=data.info.numa;root->device_instance=data.info.device;root->subdevice_instance=data.info.subdevice;
                     }
@@ -6479,6 +6486,9 @@ static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
     int rc=arg->size?caps_copyin(local,arg->params,arg->size):0;
     if(!rc&&arg->cmd==0x3d0eu&&(arg->size<4||*(const int32_t *)local!=-1))rc=95;
     if(rc){free(local);return rc;}
+    /* NVG_CONTROL_DUMP (diagnostics): the parameters of small generic controls before and after RM */
+    const int dump=arg->size&&arg->size<=64&&getenv("NVG_CONTROL_DUMP");
+    if(dump){fprintf(stderr,"NVG_CONTROL_DUMP in  cmd=0x%x",arg->cmd);for(uint32_t k=0;k<arg->size;k+=4)fprintf(stderr," %08x",*(const uint32_t*)((const char*)local+k));fputc('\n',stderr);}
     pthread_mutex_lock(&lock);
     int i=find(fd);rc=9;uint32_t native=0,status=UINT32_MAX;
     if(ready&&i>=0){
@@ -6499,6 +6509,7 @@ static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
     pthread_mutex_unlock(&lock);
     if(!rc&&arg->size)rc=caps_copyout(arg->params,local,arg->size);   /* RM's outputs, whatever its status (as Linux copies out) */
     if(!rc)arg->status=status;
+    if(dump){fprintf(stderr,"NVG_CONTROL_DUMP out cmd=0x%x rc=%d status=0x%x",arg->cmd,rc,status);for(uint32_t k=0;k<arg->size;k+=4)fprintf(stderr," %08x",*(const uint32_t*)((const char*)local+k));fputc('\n',stderr);}
     free(local);
     static int said;
     if(__atomic_fetch_add(&said,1,__ATOMIC_RELAXED)<64)
