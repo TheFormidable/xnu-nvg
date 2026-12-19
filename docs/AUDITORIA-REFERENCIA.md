@@ -369,7 +369,7 @@ Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la 
 | PB11 | Audio HDMI/DP nunca oído (U1): el puerto no se publica | `kernel/audio/` | P1 | K1 |
 | PB12 | Gamma/F1–F3 escritos (tasa preferida, reintento al despertar, monitor tras arrancar sin ninguno), sin K1 | `kernel/nvgfb/` | P1 | K1 |
 | PB13 | DDC/CI (F14) y buses I2C del RM: `nv_i2c_add_adapter` = NULL, sin `doI2CRequest` | `kernel/xnu/src/nvxnu_platform.c:149`, `kernel/nvgfb/` | P2 | nube + K1 |
-| PB14 | Atributos de color (`kConnectionColorDepthsSupported`, `ColorModesSupported`, 10 bpc) sin responder | `kernel/nvgfb/` | P2 | nube + K1 |
+| PB14 | Atributos de color (`kConnectionColorDepthsSupported`, `ColorModesSupported`, 10 bpc) sin responder | `kernel/nvgfb/` | P2 | nube + K1 | **En curso: hilo Actualizar documentación**
 | PB15 | `ce-state` de la cola de VRAM: verificar que `nvga-ce-state` sale en ioreg | `kernel/accel/control/NVGAControl.cpp:339` | P2 | K1 |
 | PB16 | Detach y apagado de XnuNvgRM se cuelgan (R1): falta spindump | `kernel/xnu/` | P1 | K1 |
 | PB17 | Interrupciones en hilo (`IOInterruptEventSource`) en vez de filtro: latencia de vblank/flip | `kernel/xnu/kpi/nvxnu_kpi_iokit.cpp` | P2 | nube + K1 |
