@@ -740,6 +740,12 @@ int main(int argc, char **argv) {
     if (caps->fragment_stores && caps->fs_interlock)   /* S6: the same inside a pixel-ordered interlock (raster order groups) */
         bad |= graphics(gl, "ofsi", or_otab_vert, sizeof or_otab_vert, or_ofsi_frag, sizeof or_ofsi_frag);
     else printf("ORACLE ofsi skipped: no fragmentStoresAndAtomics or fragmentShaderPixelInterlock\n");
+    if (caps->fragment_stores) {   /* S6/rogbuf: a fragment that writes device memory (load and store, store only) */
+        bad |= graphics(gl, "ofst", or_otab_vert, sizeof or_otab_vert, or_ofst_frag, sizeof or_ofst_frag);
+        bad |= graphics(gl, "ofsts", or_otab_vert, sizeof or_otab_vert, or_ofsts_frag, sizeof or_ofsts_frag);
+    } else printf("ORACLE ofst skipped: no fragmentStoresAndAtomics\n");
+    if (caps->fragment_stores && caps->fs_interlock)   /* and the read-modify-write of a buffer inside the interlock */
+        bad |= graphics(gl, "ofsib", or_otab_vert, sizeof or_otab_vert, or_ofsib_frag, sizeof or_ofsib_frag);
     if (caps->multiview) {   /* M10: a vertex that reads its view index in a multiview pass (vertex amplification) */
         view_mask = 3;
         bad |= graphics(gl, "omv", or_omv_vert, sizeof or_omv_vert, or_otab_frag, sizeof or_otab_frag);
