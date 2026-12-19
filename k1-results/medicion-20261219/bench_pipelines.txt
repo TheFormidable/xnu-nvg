@@ -1,0 +1,10 @@
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+dispositivo: NVIDIA GeForce RTX 5050
+uno a uno   bibliotecas 347.0 ms; 32 compute + 16 render: 1018.5 ms (21.22 ms por pipeline); fallidos 0, kernels con resultado mal 0
+a la vez    bibliotecas 244.9 ms; 32 compute + 16 render: 901.7 ms (18.79 ms por pipeline); fallidos 0, kernels con resultado mal 0
+BENCH_PIPELINES PASS
+rc=0
