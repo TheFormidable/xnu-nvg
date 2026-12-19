@@ -23,7 +23,32 @@ static void *worker(void *p) {
     }
     return NULL;
 }
+#define MANY 4096
+static _Alignas(8) unsigned char many[MANY][40];
+static unsigned many_count[MANY];
+static void *many_worker(void *arg){
+    unsigned seed=(unsigned)(uintptr_t)arg*2654435761u;
+    for(unsigned i=0;i<40000;i++){
+        seed=seed*1103515245u+12345u;unsigned k=(seed>>8)%MANY;
+        assert(!nvg_pthread_mutex_lock(many[k]));many_count[k]++;assert(!nvg_pthread_mutex_unlock(many[k]));
+    }
+    return NULL;
+}
 int main(void) {
+    /* free slots are reused: far more init/destroy cycles than the table holds */
+    {_Alignas(8) unsigned char m[40]={0},c[48]={0},r[56]={0};
+     for(unsigned i=0;i<3*65536;i++){
+        assert(!nvg_pthread_mutex_init(m,NULL));assert(!nvg_pthread_mutex_lock(m));assert(!nvg_pthread_mutex_unlock(m));
+        assert(!nvg_pthread_mutex_destroy(m));
+        assert(!nvg_pthread_cond_init(c,NULL));assert(!nvg_pthread_cond_destroy(c));
+        assert(!nvg_pthread_rwlock_init(r,NULL));assert(!nvg_pthread_rwlock_destroy(r));
+     }}
+    /* many live static mutexes, 8 threads on random ones: each count stays exact */
+    {pthread_t w[8];unsigned long total=0;
+     for(int i=0;i<8;i++)assert(!pthread_create(&w[i],NULL,many_worker,(void*)(uintptr_t)(i+1)));
+     for(int i=0;i<8;i++)assert(!pthread_join(w[i],NULL));
+     for(unsigned k=0;k<MANY;k++){total+=many_count[k];assert(!nvg_pthread_mutex_destroy(many[k]));}
+     assert(total==8ul*40000ul);}
     pthread_t t[4];
     for(int i=0;i<4;i++)assert(!pthread_create(&t[i],NULL,worker,NULL));
     for(int i=0;i<4;i++)assert(!pthread_join(t[i],NULL));
@@ -70,5 +95,5 @@ int main(void) {
     assert(!nvg_pthread_rwlock_tryrdlock(rw)&&!nvg_pthread_rwlock_unlock(rw));
     assert(!nvg_pthread_rwlock_destroy(rw));
     puts("PTHREAD_DYNAMIC_SYNC_FIXTURE PASS: getters, private-only attributes and try locks");
-    puts("PTHREAD_MUTEX_FIXTURE PASS: contention, recursive/errorcheck, lifetime, guest bounds");
+    puts("PTHREAD_MUTEX_FIXTURE PASS: contention, 4096 live mutexes, slot reuse, recursive/errorcheck, lifetime, guest bounds");
 }

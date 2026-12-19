@@ -10,15 +10,66 @@
 #include <string.h>
 #include <errno.h>
 #include <time.h>
-#define LIMIT 65536   /* Linux sets no number of mutexes, conditions or rwlocks; loops stop at the high-water marks */
+#define LIMIT 65536   /* Linux sets no number of mutexes, conditions or rwlocks */
 #define GUEST_SIZE 40
 #define KIND_OFFSET 16
-struct entry { void *guest; pthread_mutex_t native; unsigned refs,held; };
+/* Lookup: a guest object's address hashes to a bucket of a chained table (O(1), no scan up to a high-water mark), and
+ * each bucket is guarded by one of SHARDS locks, so threads working on different objects never meet on a lock of
+ * ours: only the native object itself serializes them. refs/held change with atomics while the native call runs. */
+#define BUCKETS 65536
+#define SHARDS 64
+struct node { void *guest; uint32_t next; unsigned refs,held; int clock; };
+struct entry { struct node h; pthread_mutex_t native; };
+struct kind { void *base; size_t size; uint32_t hw,free_head; uint32_t heads[BUCKETS]; };
 static struct entry table[LIMIT];
-static unsigned table_hw,conds_hw,rws_hw;
-/* the first free slot of a table, its high-water mark grown when the free slot is past it */
-#define TAKE(tab,hw,e) do{for(unsigned i_=0;i_<(hw);i_++)if(!(tab)[i_].guest){(e)=&(tab)[i_];break;}if(!(e)&&(hw)<LIMIT)(e)=&(tab)[(hw)++];}while(0)
-static pthread_mutex_t registry=PTHREAD_MUTEX_INITIALIZER;
+#define M8 PTHREAD_MUTEX_INITIALIZER,PTHREAD_MUTEX_INITIALIZER,PTHREAD_MUTEX_INITIALIZER,PTHREAD_MUTEX_INITIALIZER,\
+PTHREAD_MUTEX_INITIALIZER,PTHREAD_MUTEX_INITIALIZER,PTHREAD_MUTEX_INITIALIZER,PTHREAD_MUTEX_INITIALIZER
+static pthread_mutex_t shard_mu[SHARDS]={M8,M8,M8,M8,M8,M8,M8,M8};
+static pthread_mutex_t alloc_mu=PTHREAD_MUTEX_INITIALIZER;   /* free lists and high-water marks; taken after a shard */
+static struct kind kmutex={table,sizeof(struct entry),0,0,{0}};
+#define NODE(k,i) ((struct node*)((char*)(k)->base+(size_t)(i)*(k)->size))
+static uint32_t node_index(const struct kind *k,const struct node *n){return (uint32_t)(((const char*)n-(const char*)k->base)/k->size);}
+static unsigned bucket_of(const void *p){
+    uint64_t x=(uint64_t)(uintptr_t)p>>3;
+    x^=x>>29;x*=0xbf58476d1ce4e5b9ull;x^=x>>32;
+    return (unsigned)(x&(BUCKETS-1));
+}
+static pthread_mutex_t *shard_lock(const void *p,unsigned *b){
+    *b=bucket_of(p);pthread_mutex_t *m=&shard_mu[*b&(SHARDS-1)];
+    pthread_mutex_lock(m);return m;
+}
+static struct node *k_find(const struct kind *k,unsigned b,const void *p){
+    for(uint32_t i=k->heads[b];i;){struct node *n=NODE(k,i-1);if(n->guest==p)return n;i=n->next;}
+    return NULL;
+}
+/* a free node, reused first, else the next past the high-water mark; NULL when all LIMIT are live (ENOMEM) */
+static struct node *k_take(struct kind *k){
+    struct node *n=NULL;
+    pthread_mutex_lock(&alloc_mu);
+    if(k->free_head){n=NODE(k,k->free_head-1);k->free_head=n->next;}
+    else if(k->hw<LIMIT)n=NODE(k,k->hw++);
+    pthread_mutex_unlock(&alloc_mu);
+    return n;
+}
+static void k_give(struct kind *k,struct node *n){
+    pthread_mutex_lock(&alloc_mu);
+    n->guest=NULL;n->next=k->free_head;k->free_head=node_index(k,n)+1;
+    pthread_mutex_unlock(&alloc_mu);
+}
+static void k_link(struct kind *k,unsigned b,struct node *n,void *p){
+    n->guest=p;n->refs=0;n->held=0;n->next=k->heads[b];k->heads[b]=node_index(k,n)+1;
+}
+static void k_unlink(struct kind *k,unsigned b,struct node *n){
+    uint32_t want=node_index(k,n)+1;
+    for(uint32_t *at=&k->heads[b];*at;at=&NODE(k,*at-1)->next)if(*at==want){*at=n->next;return;}
+}
+static unsigned ld(const unsigned *v){return __atomic_load_n(v,__ATOMIC_ACQUIRE);}
+static void inc(unsigned *v){__atomic_fetch_add(v,1,__ATOMIC_ACQ_REL);}
+static void dec(unsigned *v){__atomic_fetch_sub(v,1,__ATOMIC_ACQ_REL);}
+static void dec_held(unsigned *v){
+    unsigned c=ld(v);
+    while(c&&!__atomic_compare_exchange_n(v,&c,c-1,0,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)){}
+}
 static int linux_error(int e) {
     switch(e) {
         case 0:return 0;
@@ -61,10 +112,6 @@ static int set_private(const void *p,int max,int value){
 }
 int nvg_pthread_mutexattr_getpshared(const void *p,int *out){return private_attr(p,2,out);}
 int nvg_pthread_mutexattr_setpshared(void *p,int value){return set_private(p,2,value);}
-static struct entry *find(void *p) {
-    for(unsigned i=0;i<table_hw;i++)if(table[i].guest==p)return &table[i];
-    return NULL;
-}
 static int kind_static(void *p) {
     unsigned char expected[GUEST_SIZE]={0};
     int32_t k;memcpy(&k,(unsigned char*)p+KIND_OFFSET,4);
@@ -72,48 +119,43 @@ static int kind_static(void *p) {
     memcpy(expected+KIND_OFFSET,&k,4);
     return memcmp(expected,p,GUEST_SIZE)==0?k:-1;
 }
-static int make(void *p,int kind,struct entry **out) {
-    struct entry *e=NULL;
-    TAKE(table,table_hw,e);
+/* Linux kinds: 0 normal (glibc's default, no owner checks), 1 recursive, 2 error checking. */
+static int make(void *p,unsigned b,int kind,struct entry **out) {
+    struct entry *e=(struct entry*)k_take(&kmutex);
     if(!e)return 12;
     pthread_mutexattr_t a;int rc=pthread_mutexattr_init(&a);
-    if(rc)return linux_error(rc);
-    int type=kind==1?PTHREAD_MUTEX_RECURSIVE:PTHREAD_MUTEX_ERRORCHECK;
-    /* Normal mutex valid-use semantics coincide; error checking rejects undefined misuse. */
-    rc=pthread_mutexattr_settype(&a,type);
-    if(!rc)rc=pthread_mutex_init(&e->native,&a);
-    pthread_mutexattr_destroy(&a);
-    if(rc)return linux_error(rc);
-    e->guest=p;e->refs=0;e->held=0;*out=e;return 0;
+    if(!rc){
+        int type=kind==1?PTHREAD_MUTEX_RECURSIVE:kind==2?PTHREAD_MUTEX_ERRORCHECK:PTHREAD_MUTEX_NORMAL;
+        rc=pthread_mutexattr_settype(&a,type);
+        if(!rc)rc=pthread_mutex_init(&e->native,&a);
+        pthread_mutexattr_destroy(&a);
+    }
+    if(rc){k_give(&kmutex,&e->h);return linux_error(rc);}
+    k_link(&kmutex,b,&e->h,p);*out=e;return 0;
 }
 int nvg_pthread_mutex_init(void *p,const void *attr) {
     if(!p)return 22;
     int k=attr?attr_get(attr):0;
     if(k<0||k>2)return 22;
-    pthread_mutex_lock(&registry);
-    struct entry *e=NULL;int rc=find(p)?16:make(p,k,&e);
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
+    struct entry *e=NULL;int rc=k_find(&kmutex,b,p)?16:make(p,b,k,&e);
     if(!rc){memset(p,0,GUEST_SIZE);attr_put((unsigned char*)p+KIND_OFFSET,k);}
-    pthread_mutex_unlock(&registry);return rc;
+    pthread_mutex_unlock(s);return rc;
 }
 static int acquire(void *p,struct entry **out,int lazy) {
     if(!p)return 22;
-    pthread_mutex_lock(&registry);
-    struct entry *e=find(p);int rc=0;
-    if(!e){int k=lazy?kind_static(p):-1;rc=k<0?22:make(p,k,&e);}
-    if(!rc){e->refs++;*out=e;}
-    pthread_mutex_unlock(&registry);return rc;
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
+    struct entry *e=(struct entry*)k_find(&kmutex,b,p);int rc=0;
+    if(!e){int k=lazy?kind_static(p):-1;rc=k<0?22:make(p,b,k,&e);}
+    if(!rc){inc(&e->h.refs);*out=e;}
+    pthread_mutex_unlock(s);return rc;
 }
 static int operation(void *p,int op) {
     struct entry *e;int rc=acquire(p,&e,op!=2);
     if(rc)return rc;
     rc=op==0?pthread_mutex_lock(&e->native):op==1?pthread_mutex_trylock(&e->native):pthread_mutex_unlock(&e->native);
-    pthread_mutex_lock(&registry);
-    if(!rc){
-        if(op==2){if(e->held)e->held--;}
-        else e->held++;
-    }
-    e->refs--;
-    pthread_mutex_unlock(&registry);
+    if(!rc){if(op==2)dec_held(&e->h.held);else inc(&e->h.held);}
+    dec(&e->h.refs);
     return linux_error(rc);
 }
 int nvg_pthread_mutex_lock(void *p){return operation(p,0);}
@@ -121,23 +163,25 @@ int nvg_pthread_mutex_trylock(void *p){return operation(p,1);}
 int nvg_pthread_mutex_unlock(void *p){return operation(p,2);}
 int nvg_pthread_mutex_destroy(void *p) {
     if(!p)return 22;
-    pthread_mutex_lock(&registry);
-    struct entry *e=find(p);int rc=0;
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
+    struct entry *e=(struct entry*)k_find(&kmutex,b,p);int rc=0;
     if(!e){if(kind_static(p)<0)rc=22;}
-    else if(e->refs||e->held)rc=16;
-    else {rc=linux_error(pthread_mutex_destroy(&e->native));if(!rc)e->guest=NULL;}
+    else if(ld(&e->h.refs)||ld(&e->h.held))rc=16;
+    else {rc=linux_error(pthread_mutex_destroy(&e->native));if(!rc){k_unlink(&kmutex,b,&e->h);k_give(&kmutex,&e->h);}}
     if(!rc)attr_put((unsigned char*)p+KIND_OFFSET,-1);
-    pthread_mutex_unlock(&registry);return rc;
+    pthread_mutex_unlock(s);return rc;
 }
 
-/* Native cond/rw objects are never stored inside Linux objects. Registry refs
+/* Native cond/rw objects are never stored inside Linux objects. refs
  * pin entries across blocking native calls. Valid POSIX ownership is required. */
 #define COND_SIZE 48
 #define RW_SIZE 56
-struct cond_entry { void *guest; pthread_cond_t native; unsigned refs; int clock; };
-struct rw_entry { void *guest; pthread_rwlock_t native; unsigned refs,held; };
+struct cond_entry { struct node h; pthread_cond_t native; };
+struct rw_entry { struct node h; pthread_rwlock_t native; };
 static struct cond_entry conds[LIMIT];
 static struct rw_entry rws[LIMIT];
+static struct kind kcond={conds,sizeof(struct cond_entry),0,0,{0}};
+static struct kind krw={rws,sizeof(struct rw_entry),0,0,{0}};
 static int zero_object(const void *p,size_t n) {
     const unsigned char *b=p;
     for(size_t i=0;i<n;i++)if(b[i])return 0;
@@ -154,53 +198,48 @@ int nvg_pthread_condattr_getclock(const void *p,int *out){
 }
 int nvg_pthread_condattr_getpshared(const void *p,int *out){return private_attr(p,1,out);}
 int nvg_pthread_condattr_setpshared(void *p,int value){return set_private(p,1,value);}
-static struct cond_entry *cond_find(void *p){
-    for(unsigned i=0;i<conds_hw;i++)if(conds[i].guest==p)return &conds[i];
-    return NULL;
-}
-static int cond_make(void *p,int clk,struct cond_entry **out){
-    struct cond_entry *e=NULL;
-    TAKE(conds,conds_hw,e);
+static int cond_make(void *p,unsigned b,int clk,struct cond_entry **out){
+    struct cond_entry *e=(struct cond_entry*)k_take(&kcond);
     if(!e)return 12;
     pthread_condattr_t a;
-    int rc=pthread_condattr_init(&a);if(rc)return linux_error(rc);
+    int rc=pthread_condattr_init(&a);
+    if(!rc){
 #ifndef __APPLE__
-    rc=pthread_condattr_setclock(&a,clk?CLOCK_MONOTONIC:CLOCK_REALTIME);
+        rc=pthread_condattr_setclock(&a,clk?CLOCK_MONOTONIC:CLOCK_REALTIME);
 #endif
-    if(!rc)rc=pthread_cond_init(&e->native,&a);
-    pthread_condattr_destroy(&a);
-    if(rc)return linux_error(rc);
-    e->guest=p;e->refs=0;e->clock=clk;*out=e;return 0;
+        if(!rc)rc=pthread_cond_init(&e->native,&a);
+        pthread_condattr_destroy(&a);
+    }
+    if(rc){k_give(&kcond,&e->h);return linux_error(rc);}
+    k_link(&kcond,b,&e->h,p);e->h.clock=clk;*out=e;return 0;
 }
 int nvg_pthread_cond_init(void *p,const void *attr){
     if(!p)return 22;
     int clk=attr?attr_get(attr):0;if(clk<0||clk>1)return 22;
-    pthread_mutex_lock(&registry);
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
     struct cond_entry *e=NULL;
-    int rc=cond_find(p)?16:cond_make(p,clk,&e);
+    int rc=k_find(&kcond,b,p)?16:cond_make(p,b,clk,&e);
     if(!rc)memset(p,0,COND_SIZE);
-    pthread_mutex_unlock(&registry);return rc;
+    pthread_mutex_unlock(s);return rc;
 }
 static int cond_acquire(void *p,struct cond_entry **out){
     if(!p)return 22;
-    pthread_mutex_lock(&registry);
-    struct cond_entry *e=cond_find(p);
-    int rc=e?0:zero_object(p,COND_SIZE)?cond_make(p,0,&e):22;
-    if(!rc){e->refs++;*out=e;}
-    pthread_mutex_unlock(&registry);return rc;
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
+    struct cond_entry *e=(struct cond_entry*)k_find(&kcond,b,p);
+    int rc=e?0:zero_object(p,COND_SIZE)?cond_make(p,b,0,&e):22;
+    if(!rc){inc(&e->h.refs);*out=e;}
+    pthread_mutex_unlock(s);return rc;
 }
-static void cond_release(struct cond_entry *e){
-    pthread_mutex_lock(&registry);e->refs--;pthread_mutex_unlock(&registry);
-}
+static void cond_release(struct cond_entry *e){dec(&e->h.refs);}
 int nvg_pthread_cond_destroy(void *p){
     if(!p)return 22;
-    pthread_mutex_lock(&registry);
-    struct cond_entry *e=cond_find(p);int rc=0;
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
+    struct cond_entry *e=(struct cond_entry*)k_find(&kcond,b,p);int rc=0;
     if(!e){if(!zero_object(p,COND_SIZE))rc=22;}
-    else if(e->refs)rc=16;
-    else {rc=linux_error(pthread_cond_destroy(&e->native));if(!rc)e->guest=NULL;}
+    else if(ld(&e->h.refs))rc=16;
+    else {rc=linux_error(pthread_cond_destroy(&e->native));if(!rc){k_unlink(&kcond,b,&e->h);k_give(&kcond,&e->h);}}
     if(!rc)memset(p,0xff,COND_SIZE);
-    pthread_mutex_unlock(&registry);return rc;
+    pthread_mutex_unlock(s);return rc;
 }
 static int cond_notify(void *p,int all){
     struct cond_entry *e;int rc=cond_acquire(p,&e);if(rc)return rc;
@@ -221,12 +260,12 @@ static int cond_wait(void *p,void *mutex,const int64_t *deadline,int timed){
     struct cond_entry *e;int rc=cond_acquire(p,&e);if(rc)return rc;
     struct entry *m;rc=acquire(mutex,&m,0);
     if(rc){cond_release(e);return rc;}
-    /* Keep logical ownership and the mutex registry reference throughout the
+    /* Keep logical ownership and the mutex reference (refs) throughout the
      * native atomic unlock/wait/relock. Cancellation is not supported. */
     if(!timed)rc=pthread_cond_wait(&e->native,&m->native);
     else {
 #ifdef __APPLE__
-        if(e->clock){
+        if(e->h.clock){
             struct timespec now,delta={0,0};
             if(clock_gettime(CLOCK_MONOTONIC,&now))rc=errno;
             else {
@@ -240,46 +279,41 @@ static int cond_wait(void *p,void *mutex,const int64_t *deadline,int timed){
 #endif
         rc=pthread_cond_timedwait(&e->native,&m->native,&ts);
     }
-    pthread_mutex_lock(&registry);m->refs--;e->refs--;pthread_mutex_unlock(&registry);
+    dec(&m->h.refs);dec(&e->h.refs);
     return linux_error(rc);
 }
 int nvg_pthread_cond_wait(void *p,void *mutex){return cond_wait(p,mutex,NULL,0);}
 int nvg_pthread_cond_timedwait(void *p,void *mutex,const int64_t *deadline){return cond_wait(p,mutex,deadline,1);}
 
-static struct rw_entry *rw_find(void *p){
-    for(unsigned i=0;i<rws_hw;i++)if(rws[i].guest==p)return &rws[i];
-    return NULL;
-}
-static int rw_make(void *p,struct rw_entry **out){
-    struct rw_entry *e=NULL;
-    TAKE(rws,rws_hw,e);
+static int rw_make(void *p,unsigned b,struct rw_entry **out){
+    struct rw_entry *e=(struct rw_entry*)k_take(&krw);
     if(!e)return 12;
-    int rc=pthread_rwlock_init(&e->native,NULL);if(rc)return linux_error(rc);
-    e->guest=p;e->refs=0;e->held=0;*out=e;return 0;
+    int rc=pthread_rwlock_init(&e->native,NULL);
+    if(rc){k_give(&krw,&e->h);return linux_error(rc);}
+    k_link(&krw,b,&e->h,p);*out=e;return 0;
 }
 int nvg_pthread_rwlock_init(void *p,const void *attr){
     if(!p)return 22;
     if(attr){   /* only glibc's default private attribute (8 zero bytes, pthread_rwlockattr_init) */
         static const unsigned char zero[8];if(memcmp(attr,zero,8))return 95;
     }
-    pthread_mutex_lock(&registry);
-    struct rw_entry *e=NULL;int rc=rw_find(p)?16:rw_make(p,&e);
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
+    struct rw_entry *e=NULL;int rc=k_find(&krw,b,p)?16:rw_make(p,b,&e);
     if(!rc)memset(p,0,RW_SIZE);
-    pthread_mutex_unlock(&registry);return rc;
+    pthread_mutex_unlock(s);return rc;
 }
 static int rw_op(void *p,int op){
     if(!p)return 22;
-    pthread_mutex_lock(&registry);
-    struct rw_entry *e=rw_find(p);
-    int rc=e?0:(op!=2&&zero_object(p,RW_SIZE))?rw_make(p,&e):22;
-    if(!rc&&op==2&&!e->held)rc=1;
-    if(!rc)e->refs++;
-    pthread_mutex_unlock(&registry);
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
+    struct rw_entry *e=(struct rw_entry*)k_find(&krw,b,p);
+    int rc=e?0:(op!=2&&zero_object(p,RW_SIZE))?rw_make(p,b,&e):22;
+    if(!rc&&op==2&&!ld(&e->h.held))rc=1;
+    if(!rc)inc(&e->h.refs);
+    pthread_mutex_unlock(s);
     if(rc)return rc;
     rc=op==0?pthread_rwlock_rdlock(&e->native):op==1?pthread_rwlock_wrlock(&e->native):op==3?pthread_rwlock_tryrdlock(&e->native):op==4?pthread_rwlock_trywrlock(&e->native):pthread_rwlock_unlock(&e->native);
-    pthread_mutex_lock(&registry);
-    if(!rc){if(op==2)e->held--;else e->held++;}
-    e->refs--;pthread_mutex_unlock(&registry);return linux_error(rc);
+    if(!rc){if(op==2)dec_held(&e->h.held);else inc(&e->h.held);}
+    dec(&e->h.refs);return linux_error(rc);
 }
 int nvg_pthread_rwlock_rdlock(void *p){return rw_op(p,0);}
 int nvg_pthread_rwlock_wrlock(void *p){return rw_op(p,1);}
@@ -303,11 +337,11 @@ int nvg_pthread_rwlock_timedrdlock(void *p,const int64_t *deadline){return rw_ti
 int nvg_pthread_rwlock_timedwrlock(void *p,const int64_t *deadline){return rw_timed(p,deadline,4);}
 int nvg_pthread_rwlock_destroy(void *p){
     if(!p)return 22;
-    pthread_mutex_lock(&registry);
-    struct rw_entry *e=rw_find(p);int rc=0;
+    unsigned b;pthread_mutex_t *s=shard_lock(p,&b);
+    struct rw_entry *e=(struct rw_entry*)k_find(&krw,b,p);int rc=0;
     if(!e){if(!zero_object(p,RW_SIZE))rc=22;}
-    else if(e->held||e->refs)rc=16;
-    else {rc=linux_error(pthread_rwlock_destroy(&e->native));if(!rc)e->guest=NULL;}
+    else if(ld(&e->h.held)||ld(&e->h.refs))rc=16;
+    else {rc=linux_error(pthread_rwlock_destroy(&e->native));if(!rc){k_unlink(&krw,b,&e->h);k_give(&krw,&e->h);}}
     if(!rc)memset(p,0xff,RW_SIZE);
-    pthread_mutex_unlock(&registry);return rc;
+    pthread_mutex_unlock(s);return rc;
 }

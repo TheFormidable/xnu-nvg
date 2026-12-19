@@ -42,18 +42,60 @@ static inline int nvg_note_worth(const char *s)
 #ifdef __APPLE__
 #include <pthread.h>
 /* one ring for every source file of a library (weak and hidden: the linker keeps one copy per image), so a refusal in
- * one file shows the calls the others made before it */
+ * one file shows the calls the others made before it.
+ * No process-wide lock on the way in (PA2, 19-dic): a slot is claimed with an atomic add on the head and held only while
+ * it is written or read (seq odd), and a trail line keeps its format and numbers, formatted only when the ring is
+ * flushed. A successful ioctl costs a few stores, not a vsnprintf under a process-wide mutex. */
 #define NVG_NOTE_SHARED __attribute__((weak, visibility("hidden")))
-NVG_NOTE_SHARED pthread_mutex_t nvg_note_mu = PTHREAD_MUTEX_INITIALIZER;
-NVG_NOTE_SHARED char nvg_note_ring[NVG_NOTE_RING][NVG_NOTE_LINE];
-NVG_NOTE_SHARED unsigned nvg_note_head, nvg_note_count, nvg_note_seen;
+#define NVG_NOTE_ARGS 8
+struct nvg_note_slot { _Atomic unsigned seq; const char *fmt; unsigned long long a[NVG_NOTE_ARGS]; char text[NVG_NOTE_LINE]; };
+NVG_NOTE_SHARED pthread_mutex_t nvg_note_mu = PTHREAD_MUTEX_INITIALIZER;   /* flushes and the refusal counter only */
+NVG_NOTE_SHARED struct nvg_note_slot nvg_note_ring[NVG_NOTE_RING];
+NVG_NOTE_SHARED _Atomic unsigned long nvg_note_head;
+NVG_NOTE_SHARED unsigned long nvg_note_flushed;
+NVG_NOTE_SHARED unsigned nvg_note_seen;
+static inline void nvg_note_hold(struct nvg_note_slot *s)
+{
+    for (;;) {   /* even = free; another writer that lapped the ring, or the flush, holds it for a few stores */
+        unsigned seq = atomic_load_explicit(&s->seq, memory_order_relaxed);
+        if (!(seq & 1) && atomic_compare_exchange_weak_explicit(&s->seq, &seq, seq + 1, memory_order_acquire, memory_order_relaxed)) return;
+    }
+}
+static inline struct nvg_note_slot *nvg_note_claim(void)
+{
+    struct nvg_note_slot *s = &nvg_note_ring[atomic_fetch_add_explicit(&nvg_note_head, 1, memory_order_relaxed) % NVG_NOTE_RING];
+    nvg_note_hold(s);
+    return s;
+}
+static inline void nvg_note_done(struct nvg_note_slot *s) { atomic_fetch_add_explicit(&s->seq, 1, memory_order_release); }
+static inline void nvg_note_text(const char *line)
+{
+    struct nvg_note_slot *s = nvg_note_claim();
+    s->fmt = NULL;
+    size_t n = strnlen(line, NVG_NOTE_LINE - 1);
+    memcpy(s->text, line, n);
+    s->text[n] = 0;
+    nvg_note_done(s);
+}
 static void nvg_note_flush_locked(const char *why)
 {
-    if (!nvg_note_count) return;
-    nvg_log("NVGMetal facade: the %u calls before (%s):", nvg_note_count, why);
-    unsigned first = (nvg_note_head + NVG_NOTE_RING - nvg_note_count) % NVG_NOTE_RING;
-    for (unsigned i = 0; i < nvg_note_count; i++) nvg_log("NVGMetal facade   %s", nvg_note_ring[(first + i) % NVG_NOTE_RING]);
-    nvg_note_count = 0;
+    const unsigned long head = atomic_load_explicit(&nvg_note_head, memory_order_acquire);
+    unsigned long first = nvg_note_flushed;
+    if (head - first > NVG_NOTE_RING) first = head - NVG_NOTE_RING;
+    nvg_note_flushed = head;
+    if (head == first) return;
+    nvg_log("NVGMetal facade: the %lu calls before (%s):", head - first, why);
+    for (unsigned long i = first; i < head; i++) {
+        struct nvg_note_slot *s = &nvg_note_ring[i % NVG_NOTE_RING];
+        char line[NVG_NOTE_LINE];
+        nvg_note_hold(s);
+        const unsigned long long *a = s->a;
+        if (s->fmt) snprintf(line, sizeof line, s->fmt, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
+        else memcpy(line, s->text, sizeof line);
+        nvg_note_done(s);
+        line[sizeof line - 1] = 0;
+        nvg_log("NVGMetal facade   %s", line);
+    }
 }
 static void nvg_note_flush(const char *why) __attribute__((unused));
 static void nvg_note_flush(const char *why)
@@ -67,65 +109,71 @@ static void nvg_note_flush(const char *why) __attribute__((unused));
 static void nvg_note_flush(const char *why) { (void)why; }
 #endif
 
-/* a line for the ring only (no stderr, no log until the ring is flushed): successful calls worth seeing before a failure */
-static void nvg_note_trail(const char *fmt, ...) __attribute__((format(printf, 1, 2), unused));
-static void nvg_note_trail(const char *fmt, ...)
+/* a line for the ring only (no stderr, no log until the ring is flushed): successful calls worth seeing before a failure.
+ * fmt must be a string literal whose conversions all take unsigned long long (%llx, %llu; %lld for a signed value cast
+ * to long long by the caller): the numbers are kept and fmt is formatted only if the ring is flushed. */
+#define nvg_note_trail(...) nvg_note_trail_n(__VA_ARGS__, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull, 0ull)
+#define nvg_note_trail_n(fmt, a0, a1, a2, a3, a4, a5, a6, a7, ...) \
+    nvg_note_trail8(fmt, (unsigned long long)(a0), (unsigned long long)(a1), (unsigned long long)(a2), \
+                    (unsigned long long)(a3), (unsigned long long)(a4), (unsigned long long)(a5), \
+                    (unsigned long long)(a6), (unsigned long long)(a7))
+static void nvg_note_trail8(const char *fmt, unsigned long long a0, unsigned long long a1, unsigned long long a2,
+                            unsigned long long a3, unsigned long long a4, unsigned long long a5, unsigned long long a6,
+                            unsigned long long a7) __attribute__((unused));
+static void nvg_note_trail8(const char *fmt, unsigned long long a0, unsigned long long a1, unsigned long long a2,
+                            unsigned long long a3, unsigned long long a4, unsigned long long a5, unsigned long long a6,
+                            unsigned long long a7)
 {
 #ifdef __APPLE__
-    char line[NVG_NOTE_LINE];
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(line, sizeof line, fmt, ap);
-    va_end(ap);
-    pthread_mutex_lock(&nvg_note_mu);
-    snprintf(nvg_note_ring[nvg_note_head], NVG_NOTE_LINE, "%s", line);
-    nvg_note_head = (nvg_note_head + 1) % NVG_NOTE_RING;
-    if (nvg_note_count < NVG_NOTE_RING) nvg_note_count++;
-    pthread_mutex_unlock(&nvg_note_mu);
+    struct nvg_note_slot *s = nvg_note_claim();
+    s->fmt = fmt;
+    s->a[0] = a0; s->a[1] = a1; s->a[2] = a2; s->a[3] = a3; s->a[4] = a4; s->a[5] = a5; s->a[6] = a6; s->a[7] = a7;
+    nvg_note_done(s);
 #else
-    (void)fmt;
+    (void)fmt; (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
 #endif
 }
 
+/* fprintf with the line formatted once: written to the stream, and on macOS a stderr line also reaches the ring or, for a
+ * refusal, the unified log */
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...) __attribute__((format(printf, 2, 3), unused));
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
 {
+    char line[1024];
     va_list ap;
     va_start(ap, fmt);
-    int w = vfprintf(f, fmt, ap);
+    int w = vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
+    if (w < 0) return w;
+    if ((size_t)w < sizeof line) fwrite(line, 1, (size_t)w, f);
+    else { va_start(ap, fmt); w = vfprintf(f, fmt, ap); va_end(ap); }   /* longer than the buffer: the stream gets it whole */
 #ifdef __APPLE__
     if (f == stderr) {
-        char line[1024];
-        va_start(ap, fmt);
-        vsnprintf(line, sizeof line, fmt, ap);
-        va_end(ap);
         size_t n = strlen(line);
         if (n && line[n - 1] == '\n') line[n - 1] = 0;
         /* NVG_NOTE_ALL=1: every line to the log as it is written, with its thread, not only the ring before a refusal
          * (No Man's Sky, final21: the pager unmaps and frees VA handles the registry never saw; the ring of 96 lines had
          * lost where they came from) */
-        static int all = -1;
-        if (all < 0) { const char *e = getenv("NVG_NOTE_ALL"); all = e && e[0] == '1'; }
+        static _Atomic int all_once = -1;
+        int all = atomic_load_explicit(&all_once, memory_order_relaxed);
+        if (all < 0) { const char *e = getenv("NVG_NOTE_ALL"); all = e && e[0] == '1'; atomic_store_explicit(&all_once, all, memory_order_relaxed); }
         if (all) {
             uint64_t tid = 0;
             pthread_threadid_np(NULL, &tid);
             nvg_log("NVGMetal facade all [%llx]: %s", (unsigned long long)tid, line);
             return w;
         }
-        pthread_mutex_lock(&nvg_note_mu);
         if (nvg_note_worth(line)) {
+            pthread_mutex_lock(&nvg_note_mu);
             unsigned k = nvg_note_seen++;
             if (k < 256 || (k % 256) == 0) {
                 nvg_note_flush_locked("a refusal");
                 nvg_log("NVGMetal facade #%u: %s", k + 1, line);
             }
+            pthread_mutex_unlock(&nvg_note_mu);
         } else {
-            snprintf(nvg_note_ring[nvg_note_head], NVG_NOTE_LINE, "%s", line);
-            nvg_note_head = (nvg_note_head + 1) % NVG_NOTE_RING;
-            if (nvg_note_count < NVG_NOTE_RING) nvg_note_count++;
+            nvg_note_text(line);
         }
-        pthread_mutex_unlock(&nvg_note_mu);
     }
 #endif
     return w;
