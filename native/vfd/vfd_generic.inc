@@ -382,9 +382,8 @@ static void prune_generic(struct discovery_root *r){
 }
 /* R2: a control this registry has no adapter for goes to RM on RM's name for the object, with a bounded local copy
  * of its parameters, as escape.c does on Linux (the reference forwards RM_CONTROL with only the client checked). RM
- * checks privilege, size and contents. A handle inside the parameters stays the guest's name, which never names a
- * native object of this client (guest and native names are kept apart at every allocation), so at worst RM answers
- * "invalid object". Nested pointers are never followed by the kext (RMT R3). Out: the OS_UNIX interface (0x3d),
+ * checks privilege, size and contents. A handle inside the parameters stays the guest's name, which since PA6 is
+ * also RM's name for that object (vfd asks RM for the guest's hObjectNew), as on Linux; RM checks it. Nested pointers are never followed by the kext (RMT R3). Out: the OS_UNIX interface (0x3d),
  * whose parameters carry descriptors: a guest fd number could name another connection. */
 #define NVG_GENERIC_PARAMS_MAX (2u*1024u*1024u)   /* RM's own bound (param_copy.h RMAPI_PARAM_COPY_MAX_PARAMS_SIZE); NVML's power controls pass 64 KiB */
 static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
@@ -413,10 +412,17 @@ static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
          * GPUs before it attaches to any (NV0000 GPU_QUERY_DRAIN_STATE 0x279), and RM answers that for any client */
         else if(!r||(arg->object!=r->handle&&(!root_access(r)||!r->numa_known||!o->card_known))||!(native=handle_native(r,arg->object)))rc=22;
         else{
-            struct nvg_rm_control q={.client=r->handle,.object=native,.cmd=arg->cmd,.flags=arg->flags,.params=(uintptr_t)local,.size=arg->size,.status=UINT32_MAX};
-            rc=root_discovery(context,o->cookie,&q);
-            if(!rc&&(q.client!=r->handle||q.object!=native||q.cmd!=arg->cmd||q.params!=(uintptr_t)local||q.size!=arg->size||q.status==UINT32_MAX))rc=5;
+            /* PA5: RM is not called under vfd's lock (sondas: waits of 15-29 ms behind another thread's RM call). The
+             * object is pinned so its connection stays open; RM itself checks the handles, as on Linux. */
+            const uint32_t client=r->handle;const uintptr_t cookie=o->cookie;const unsigned j=(unsigned)(o-objects);
+            o->refs++;
+            pthread_mutex_unlock(&lock);
+            struct nvg_rm_control q={.client=client,.object=native,.cmd=arg->cmd,.flags=arg->flags,.params=(uintptr_t)local,.size=arg->size,.status=UINT32_MAX};
+            rc=root_discovery(context,cookie,&q);
+            if(!rc&&(q.client!=client||q.object!=native||q.cmd!=arg->cmd||q.params!=(uintptr_t)local||q.size!=arg->size||q.status==UINT32_MAX))rc=5;
             status=q.status;
+            nvg_lock_timed(&lock,&lock_wait);
+            release_object(j);
         }
     }
     pthread_mutex_unlock(&lock);

@@ -1568,7 +1568,11 @@ int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
             else rc=arg->cmd==NVG_EXPORT_OBJECT_INFO?nvg_vfd_export_info(table[fd].token,table[efd].token,arg):nvg_vfd_import_objects(table[fd].token,table[efd].token,arg);
         }
     }
-    else rc=nvg_vfd_gpu_info(table[fd].token,arg);
+    else{   /* PA5: a plain control holds only vfd's lock, not this table's: the token is checked again by vfd */
+        const nvg_vfd token=table[fd].token;
+        pthread_mutex_unlock(&lock);
+        rc=nvg_vfd_gpu_info(token,arg);return rc?fail(rc):0;
+    }
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 
