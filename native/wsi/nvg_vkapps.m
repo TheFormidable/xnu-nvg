@@ -25,6 +25,8 @@
 #import <QuartzCore/QuartzCore.h>
 #include <IOSurface/IOSurface.h>
 #include <CoreVideo/CoreVideo.h>
+#include <mach/mach_time.h>
+#include <os/log.h>
 #include <errno.h>
 #include <time.h>
 #include <dlfcn.h>
@@ -284,9 +286,18 @@ struct sc {
     CVDisplayLinkRef link; pthread_mutex_t vlock; pthread_cond_t vcond; uint64_t vblank, shown_at; int vinit;
     /* the presenter thread: QueuePresent only submits the copy and queues the image; this thread waits for the copy,
      * paces FIFO and fills the layer, so the app's thread never waits for the GPU or copies 8 MB per frame */
+    /* NVG_VKAPPS stats, every 2 s to the unified log: frames presented by the app, shown, dropped (MAILBOX), and the mean
+     * time of each step of the presenter (fence wait, vblank wait, copy to the IOSurface, CoreAnimation commit) */
+    uint64_t st_t0, st_pres, st_shown, st_drop, st_fence, st_vsync, st_copy, st_commit;
     VkPresentModeKHR mode; pthread_t th; pthread_mutex_t qlock; pthread_cond_t qcond; uint32_t *q; uint32_t qn; int qinit, th_on, stop;
 };
 static void *presenter(void *arg);
+static uint64_t now_ns(void)
+{
+    static mach_timebase_info_data_t tb;
+    if (!tb.denom) mach_timebase_info(&tb);
+    return mach_absolute_time() * tb.numer / tb.denom;
+}
 static CVReturn vblank_cb(CVDisplayLinkRef l, const CVTimeStamp *now, const CVTimeStamp *out, CVOptionFlags fi, CVOptionFlags *fo, void *ctx)
 {
     (void)l; (void)now; (void)out; (void)fi; (void)fo;
@@ -524,6 +535,7 @@ static void show(struct sc *s, struct img *m)
         VkMappedMemoryRange mr = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, m->bmem, 0, VK_WHOLE_SIZE };
         DPROC(dv, vkInvalidateMappedMemoryRanges)(dv->d, 1, &mr);
     }
+    const uint64_t c0 = now_ns();
     IOSurfaceRef surf = s->surf[s->cur];
     s->cur = (s->cur + 1) % NSURF;
     IOSurfaceLock(surf, 0, NULL);
@@ -533,6 +545,7 @@ static void show(struct sc *s, struct img *m)
     s->shown++;
     dump_frame(s, dst, row);
     IOSurfaceUnlock(surf, 0, NULL);
+    const uint64_t c1 = now_ns();
     @autoreleasepool {
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
@@ -543,10 +556,25 @@ static void show(struct sc *s, struct img *m)
         [CATransaction commit];
         if (![NSThread isMainThread]) [CATransaction flush];
     }
+    s->st_copy += c1 - c0; s->st_commit += now_ns() - c1;
 }
 /* The presenter thread. FIFO shows every queued image in order, one per vblank; MAILBOX/IMMEDIATE show only the newest
  * and drop the older ones (their copies still finish: acquire waits on their fences). An image is the app's again once
  * it leaves the queue (copying = 0, under qlock). */
+static void stats_tick(struct sc *s)
+{
+    const uint64_t t = now_ns();
+    if (!s->st_t0) { s->st_t0 = t; return; }
+    if (t - s->st_t0 < 2000000000ull) return;
+    static os_log_t h;
+    if (!h) h = os_log_create("com.theformidable.xnu-nvg.metal", "vkapps");
+    const double sec = (double)(t - s->st_t0) / 1e9, n = s->st_shown ? (double)s->st_shown : 1;
+    os_log(h, "NVG_VKAPPS %{public}s %ux%u: presented %.1f/s shown %.1f/s dropped %.1f/s; ms per shown frame: fence %.2f vblank %.2f copy %.2f commit %.2f",
+           s->mode == VK_PRESENT_MODE_FIFO_KHR ? "FIFO" : s->mode == VK_PRESENT_MODE_MAILBOX_KHR ? "MAILBOX" : "IMMEDIATE",
+           s->ext.width, s->ext.height, s->st_pres / sec, s->st_shown / sec, s->st_drop / sec,
+           s->st_fence / n / 1e6, s->st_vsync / n / 1e6, s->st_copy / n / 1e6, s->st_commit / n / 1e6);
+    s->st_t0 = t; s->st_pres = s->st_shown = s->st_drop = s->st_fence = s->st_vsync = s->st_copy = s->st_commit = 0;
+}
 static void *presenter(void *arg)
 {
     struct sc *s = arg;
@@ -559,19 +587,25 @@ static void *presenter(void *arg)
         if (s->mode != VK_PRESENT_MODE_FIFO_KHR) {
             i = s->q[s->qn - 1];
             for (uint32_t k = 0; k + 1 < s->qn; k++) s->im[s->q[k]].copying = 0;
+            s->st_drop += s->qn - 1;
             s->qn = 1; s->q[0] = i;
             pthread_cond_broadcast(&s->qcond);
         }
         pthread_mutex_unlock(&s->qlock);
         struct img *m = &s->im[i];
+        uint64_t t0 = now_ns();
         if (DPROC(dv, vkWaitForFences)(dv->d, 1, &m->done, VK_TRUE, UINT64_MAX) == VK_SUCCESS) {
+            uint64_t t1 = now_ns();
             if (s->mode == VK_PRESENT_MODE_FIFO_KHR) vsync_wait(s);
+            uint64_t t2 = now_ns();
             show(s, m);
+            s->st_fence += t1 - t0; s->st_vsync += t2 - t1; s->st_shown++;
         }
         pthread_mutex_lock(&s->qlock);
         memmove(s->q, s->q + 1, (s->qn - 1) * sizeof *s->q);
         s->qn--;
         m->copying = 0;
+        stats_tick(s);
         pthread_cond_broadcast(&s->qcond);
     }
     pthread_mutex_unlock(&s->qlock);
@@ -640,6 +674,7 @@ static VkResult VKAPI_CALL w_QueuePresentKHR(VkQueue q, const VkPresentInfoKHR *
             if (r == VK_SUCCESS) {
                 pthread_mutex_lock(&s->qlock);
                 m->copying = 1;
+                s->st_pres++;
                 s->q[s->qn++] = i;                           /* at most n: an image is queued once until it leaves */
                 pthread_cond_broadcast(&s->qcond);
                 pthread_mutex_unlock(&s->qlock);
