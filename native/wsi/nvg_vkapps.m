@@ -14,7 +14,8 @@
  *   acquire           the next image whose copy is done; an empty submit signals the app's semaphore and fence
  *
  * Correct but not the fastest path, as in the reference driver (a host-visible copy); compute and off-screen rendering
- * are unaffected. FIFO is the only present mode (the layer shows the newest contents at the next refresh). The facade
+ * are unaffected. Present modes: FIFO (one frame per vblank, CVDisplayLink), MAILBOX and IMMEDIATE (no wait, newest frame); a
+ * presenter thread per swapchain waits for the copy and fills the layer, so the app's thread never waits for it. The facade
  * is never changed by any of this: NVGMetal and WindowServer do not load this library. Built without ARC (the Vulkan
  * structs carry the layer as a plain pointer). */
 #define VK_USE_PLATFORM_METAL_EXT 1
@@ -261,10 +262,14 @@ static VkResult VKAPI_CALL w_GetPhysicalDeviceSurfaceFormatsKHR(VkPhysicalDevice
 static VkResult VKAPI_CALL w_GetPhysicalDeviceSurfacePresentModesKHR(VkPhysicalDevice pd, VkSurfaceKHR s, uint32_t *n, VkPresentModeKHR *out)
 {
     (void)pd; (void)s;
-    if (!out) { *n = 1; return VK_SUCCESS; }
-    if (!*n) return VK_INCOMPLETE;
-    out[0] = VK_PRESENT_MODE_FIFO_KHR; *n = 1;
-    return VK_SUCCESS;
+    /* FIFO paces to the display; MAILBOX and IMMEDIATE never wait and the newest frame is shown (a layer cannot tear) */
+    static const VkPresentModeKHR modes[] = { VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_IMMEDIATE_KHR };
+    const uint32_t all = sizeof modes / sizeof *modes;
+    if (!out) { *n = all; return VK_SUCCESS; }
+    const uint32_t k = *n < all ? *n : all;
+    for (uint32_t i = 0; i < k; i++) out[i] = modes[i];
+    *n = k;
+    return k < all ? VK_INCOMPLETE : VK_SUCCESS;
 }
 
 /* ---- swapchains ----------------------------------------------------------------------------------------------------- */
@@ -277,7 +282,11 @@ struct sc {
     IOSurfaceRef surf[NSURF]; uint32_t cur, shown;
     /* FIFO: one frame per refresh of the display (vblank from a CVDisplayLink); the present waits for the next one */
     CVDisplayLinkRef link; pthread_mutex_t vlock; pthread_cond_t vcond; uint64_t vblank, shown_at; int vinit;
+    /* the presenter thread: QueuePresent only submits the copy and queues the image; this thread waits for the copy,
+     * paces FIFO and fills the layer, so the app's thread never waits for the GPU or copies 8 MB per frame */
+    VkPresentModeKHR mode; pthread_t th; pthread_mutex_t qlock; pthread_cond_t qcond; uint32_t *q; uint32_t qn; int qinit, th_on, stop;
 };
+static void *presenter(void *arg);
 static CVReturn vblank_cb(CVDisplayLinkRef l, const CVTimeStamp *now, const CVTimeStamp *out, CVOptionFlags fi, CVOptionFlags *fo, void *ctx)
 {
     (void)l; (void)now; (void)out; (void)fi; (void)fo;
@@ -341,6 +350,12 @@ static void sc_free(struct sc *s, const VkAllocationCallbacks *a)
         }
         free(s->im);
     }
+    if (s->th_on) {
+        pthread_mutex_lock(&s->qlock); s->stop = 1; pthread_cond_broadcast(&s->qcond); pthread_mutex_unlock(&s->qlock);
+        pthread_join(s->th, NULL);
+    }
+    if (s->qinit) { pthread_cond_destroy(&s->qcond); pthread_mutex_destroy(&s->qlock); }
+    free(s->q);
     if (s->link) { CVDisplayLinkStop(s->link); CVDisplayLinkRelease(s->link); }   /* Stop returns after the callback */
     if (s->vinit) { pthread_cond_destroy(&s->vcond); pthread_mutex_destroy(&s->vlock); }
     if (s->pool) DPROC(dv, vkDestroyCommandPool)(dv->d, s->pool, a);
@@ -432,6 +447,13 @@ static VkResult VKAPI_CALL w_CreateSwapchainKHR(VkDevice d, const VkSwapchainCre
         if ((r = DPROC(dv, vkEndCommandBuffer)(m->cb))) goto fail;
     }
     for (int i = 0; i < NSURF; i++) if (!(s->surf[i] = new_surface(s->ext))) { r = VK_ERROR_OUT_OF_HOST_MEMORY; goto fail; }
+    s->mode = ci->presentMode == VK_PRESENT_MODE_MAILBOX_KHR || ci->presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR
+            ? ci->presentMode : VK_PRESENT_MODE_FIFO_KHR;
+    r = VK_ERROR_OUT_OF_HOST_MEMORY;
+    if (!(s->q = calloc(s->n, sizeof *s->q))) goto fail;
+    pthread_mutex_init(&s->qlock, NULL); pthread_cond_init(&s->qcond, NULL); s->qinit = 1;
+    if (pthread_create(&s->th, NULL, presenter, s)) goto fail;
+    s->th_on = 1;
     *out = (VkSwapchainKHR)(uintptr_t)s;
     return VK_SUCCESS;
 fail:
@@ -498,7 +520,6 @@ static CALayer *content_layer(CAMetalLayer *l)
 static void show(struct sc *s, struct img *m)
 {
     struct dev *dv = s->dv;
-    m->copying = 0;
     if (!s->coherent) {
         VkMappedMemoryRange mr = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, m->bmem, 0, VK_WHOLE_SIZE };
         DPROC(dv, vkInvalidateMappedMemoryRanges)(dv->d, 1, &mr);
@@ -523,6 +544,39 @@ static void show(struct sc *s, struct img *m)
         if (![NSThread isMainThread]) [CATransaction flush];
     }
 }
+/* The presenter thread. FIFO shows every queued image in order, one per vblank; MAILBOX/IMMEDIATE show only the newest
+ * and drop the older ones (their copies still finish: acquire waits on their fences). An image is the app's again once
+ * it leaves the queue (copying = 0, under qlock). */
+static void *presenter(void *arg)
+{
+    struct sc *s = arg;
+    struct dev *dv = s->dv;
+    pthread_mutex_lock(&s->qlock);
+    for (;;) {
+        while (!s->qn && !s->stop) pthread_cond_wait(&s->qcond, &s->qlock);
+        if (!s->qn) break;                                   /* stop with nothing left to show */
+        uint32_t i = s->q[0];
+        if (s->mode != VK_PRESENT_MODE_FIFO_KHR) {
+            i = s->q[s->qn - 1];
+            for (uint32_t k = 0; k + 1 < s->qn; k++) s->im[s->q[k]].copying = 0;
+            s->qn = 1; s->q[0] = i;
+            pthread_cond_broadcast(&s->qcond);
+        }
+        pthread_mutex_unlock(&s->qlock);
+        struct img *m = &s->im[i];
+        if (DPROC(dv, vkWaitForFences)(dv->d, 1, &m->done, VK_TRUE, UINT64_MAX) == VK_SUCCESS) {
+            if (s->mode == VK_PRESENT_MODE_FIFO_KHR) vsync_wait(s);
+            show(s, m);
+        }
+        pthread_mutex_lock(&s->qlock);
+        memmove(s->q, s->q + 1, (s->qn - 1) * sizeof *s->q);
+        s->qn--;
+        m->copying = 0;
+        pthread_cond_broadcast(&s->qcond);
+    }
+    pthread_mutex_unlock(&s->qlock);
+    return NULL;
+}
 static VkResult VKAPI_CALL w_AcquireNextImageKHR(VkDevice d, VkSwapchainKHR sw, uint64_t timeout, VkSemaphore sem, VkFence fence,
                                                  uint32_t *index)
 {
@@ -536,9 +590,13 @@ static VkResult VKAPI_CALL w_AcquireNextImageKHR(VkDevice d, VkSwapchainKHR sw, 
     }
     if (pick == UINT32_MAX) return timeout ? VK_TIMEOUT : VK_NOT_READY;   /* every image is the app's */
     struct img *m = &s->im[pick];
+    /* FIFO's back-pressure: the image is free once the presenter has shown (or dropped) it */
+    pthread_mutex_lock(&s->qlock);
+    if (m->copying && !timeout) { pthread_mutex_unlock(&s->qlock); return VK_NOT_READY; }
+    while (m->copying) pthread_cond_wait(&s->qcond, &s->qlock);
+    pthread_mutex_unlock(&s->qlock);
     VkResult r = DPROC(dv, vkWaitForFences)(dv->d, 1, &m->done, VK_TRUE, timeout);
     if (r != VK_SUCCESS) return r;
-    if (m->copying) show(s, m);
     if (sem || fence) {
         VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO };
         si.signalSemaphoreCount = sem ? 1 : 0; si.pSignalSemaphores = &sem;
@@ -580,9 +638,11 @@ static VkResult VKAPI_CALL w_QueuePresentKHR(VkQueue q, const VkPresentInfoKHR *
             free(st);
             m->acquired = 0;
             if (r == VK_SUCCESS) {
+                pthread_mutex_lock(&s->qlock);
                 m->copying = 1;
-                /* the layer gets the newest frame now: the copy of a frame is short next to a refresh */
-                if (DPROC(dv, vkWaitForFences)(dv->d, 1, &m->done, VK_TRUE, UINT64_MAX) == VK_SUCCESS) { vsync_wait(s); show(s, m); }
+                s->q[s->qn++] = i;                           /* at most n: an image is queued once until it leaves */
+                pthread_cond_broadcast(&s->qcond);
+                pthread_mutex_unlock(&s->qlock);
                 VkExtent2D now;
                 @autoreleasepool { now = layer_extent(s->layer); }
                 if (now.width != s->ext.width || now.height != s->ext.height) r = VK_SUBOPTIMAL_KHR;
