@@ -1,0 +1,1 @@
+REFUSED: 16 NVG_FREE_REFUSED 0x5c000002 (libcuda, conocido); 16 FORK_EXEC LaunchNGXUpdater (igual que final41). NGX 16/16 Init -> 0x1, 0 «unsupported hw».
