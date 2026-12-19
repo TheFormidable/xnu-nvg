@@ -8,7 +8,10 @@
 # No sudo, < 1 min.
 set -u
 O=${1:?carpeta de resultados}; mkdir -p "$O" || exit 2
-lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+# screencapture ignores SIGALRM while it waits for the Screen Recording permission (reinicio13: 13 min stuck), so the
+# limit ends the command with TERM and then KILL from a watchdog
+lim() { t=$1; shift; "$@" & p=$!; ( sleep "$t"; kill -TERM "$p" 2>/dev/null; sleep 2; kill -KILL "$p" 2>/dev/null ) & w=$!
+        wait "$p"; r=$?; kill "$w" 2>/dev/null; return $r; }
 cs() { ioreg -r -c NVGAccelerator -d 1 2>/dev/null | grep -o '"nvga-copy-stats" = {[^}]*}' | head -1; }
 num() { v=$(printf '%s\n' "$1" | sed -n "s/.*\"$2\"=\([0-9]*\).*/\1/p" | head -1); echo "${v:-0}"; }
 b=$(cs); t0=$(date '+%Y-%m-%d %H:%M:%S')
