@@ -148,7 +148,27 @@ static void test_timers(void)
     nvgd_test_flush();
     CHECK(runs == 1, "ref timer of a freed object is cancelled");
 
-    /* D-D5: the pool, and no delay for ref-ptr timers */
+    /* PB18: a ref-ptr timer with a delay runs after it, as on Linux; cancelled if the object goes first */
+    runs = 0;
+    r = nvkms_alloc_ref_ptr(&obj);
+    t0 = nvxnu_kpi_uptime_ns();
+    nvgd_test_lock();
+    CHECK(nvkms_alloc_timer_with_ref_ptr(proc, r, 5, 30000) == NV_TRUE, "delayed ref timer");
+    nvgd_test_unlock();
+    wait_runs(1, 2000);
+    CHECK(runs == 1 && seen_ptr == &obj && seen_u32 == 5 && nvxnu_kpi_uptime_ns() - t0 >= 30000000ull,
+          "delayed ref timer ran after 30 ms with the object");
+    runs = 0;
+    nvgd_test_lock();
+    CHECK(nvkms_alloc_timer_with_ref_ptr(proc, r, 6, 20000) == NV_TRUE, "delayed ref timer to cancel");
+    nvkms_free_ref_ptr(r);
+    nvgd_test_unlock();
+    usleep(80000);
+    nvgd_test_flush();
+    nvgd_get_stats(&st);
+    CHECK(runs == 0 && st.ref_pool_free == 256, "delayed ref timer of a freed object: not run, back in the pool");
+
+    /* D-D5: the pool */
     r = nvkms_alloc_ref_ptr(&obj);
     runs = 0;
     nvgd_test_lock();
@@ -157,7 +177,7 @@ static void test_timers(void)
         ok += nvkms_alloc_timer_with_ref_ptr(proc, r, 0, 0) == NV_TRUE;
     CHECK(ok == 256, "256 ref timers from the pool");
     CHECK(nvkms_alloc_timer_with_ref_ptr(proc, r, 0, 0) == NV_FALSE, "257th refused: pool empty");
-    CHECK(nvkms_alloc_timer_with_ref_ptr(proc, r, 0, 1000) == NV_FALSE, "a delayed ref timer is refused");
+    CHECK(nvkms_alloc_timer_with_ref_ptr(proc, r, 0, 1000) == NV_FALSE, "delayed one refused too: pool empty");
     nvgd_test_unlock();
     nvgd_test_flush();
     nvgd_get_stats(&st);
@@ -177,6 +197,11 @@ static void test_timers(void)
     runs = 0;
     t = nvkms_alloc_timer(proc, &obj, 1, 10000000);
     CHECK(t != NULL, "long timer");
+    r = nvkms_alloc_ref_ptr(&obj);
+    nvgd_test_lock();
+    CHECK(nvkms_alloc_timer_with_ref_ptr(proc, r, 2, 10000000) == NV_TRUE, "long ref timer");
+    nvkms_free_ref_ptr(r);  /* the timer's reference keeps r until stop drops it */
+    nvgd_test_unlock();
     nvgd_test_runtime_stop();
     CHECK(runs == 0, "stop drops a timer that has not fired");
 }
@@ -389,11 +414,11 @@ static void test_bar1(void)
         many[i].hRmHandle = 0x10 + i; many[i].size = 4096; many[i].isVidmem = NV_TRUE;
         ok += nvg_display_mem_bar1(&dev, &many[i], &phys, &len) == NV_TRUE;
     }
-    CHECK(ok == 16, "16 live mappings, the 17th refused");
-    for (i = 0; i < 16; i++)
+    CHECK(ok == 17, "17 live mappings: the table grows (T15, no fixed cap of 16)");
+    for (i = 0; i < 17; i++)
         nvg_display_mem_bar1_put(&dev, &many[i]);
     log_reset();
-    nvg_display_mem_bar1_put(&dev, &many[16]);
+    nvg_display_mem_bar1_put(&dev, &many[16]);  /* already put */
     CHECK(strstr(nvxnu_host_log, "put without a mapping") != NULL, "put of an unknown memory is logged");
 
     CHECK(nvg_display_mem_bar1(&dev, &vid, &phys, &len) == NV_TRUE, "map, then stop without put");

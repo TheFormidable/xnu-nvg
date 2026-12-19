@@ -656,6 +656,7 @@ struct nvkms_timer_t {
     NvBool        complete;
     NvBool        isRefPtr;
     NvBool        fromPool;      /* D-D5: returns to the pool instead of being freed */
+    NvBool        armed;         /* started with a delay: the kpi timer queues the item */
     NvBool        fired;         /* the kpi timer queued the item (under timers.lock) */
     NvBool        dead;          /* module stop took it off the list before it fired (under timers.lock) */
     nvkms_timer_proc_t *proc;
@@ -740,7 +741,7 @@ static void timer_worker(void *arg)
     timers_del(t);
     nvxnu_kpi_spin_unlock(timers.lock);
     /* The kpi timer already fired (it queued this item); waiting makes sure its callback has returned. */
-    if (t->ktimer != NULL)
+    if (t->armed)
         nvxnu_kpi_timer_cancel_wait(t->ktimer);
     __atomic_fetch_add(&stats.timers_queued, 1, __ATOMIC_RELAXED);
 
@@ -785,6 +786,7 @@ static void timer_start(struct nvkms_timer_t *t, nvkms_timer_proc_t *proc, void 
     t->isRefPtr = isRefPtr;
     t->fired = NV_FALSE;
     t->dead = NV_FALSE;
+    t->armed = usec != 0;
     t->proc = proc;
     t->dataPtr = dataPtr;
     t->dataU32 = dataU32;
@@ -820,16 +822,16 @@ NvBool nvkms_alloc_timer_with_ref_ptr(nvkms_timer_proc_t *proc, struct nvkms_ref
                                       NvU64 usec)
 {
     /* D-D5: called from the RM's callback context (Linux: a tasklet, GFP_ATOMIC). No allocation here: a pooled
-     * timer, or a refusal. Every caller in 620.70.06 asks for usec 0; a pooled timer has no kpi timer, so a delay
-     * is refused rather than allocated in this context. */
+     * timer, or a refusal when the pool is empty. Each pooled timer got its kpi timer when the pool was made, so a
+     * delay works here as on Linux (a kernel timer armed from atomic context); 620.70.06's callers ask for 0 today. */
     struct nvkms_timer_t *t;
 
-    if (usec != 0 || (t = ref_pool_get()) == NULL) {
+    if ((t = ref_pool_get()) == NULL) {
         __atomic_fetch_add(&stats.ref_timers_dropped, 1, __ATOMIC_RELAXED);
         return NV_FALSE;
     }
     nvkms_inc_ref(ref_ptr);
-    timer_start(t, proc, ref_ptr, dataU32, NV_TRUE, 0);
+    timer_start(t, proc, ref_ptr, dataU32, NV_TRUE, usec);
     return NV_TRUE;
 }
 
@@ -845,6 +847,8 @@ void nvkms_free_timer(nvkms_timer_handle_t *handle)
     }
     t->cancel = NV_TRUE;  /* the worker frees it when it runs (under nvkms_lock, as the caller) */
 }
+
+static void ref_pool_fini(void);
 
 static int ref_pool_init(void)
 {
@@ -863,6 +867,11 @@ static int ref_pool_init(void)
     ref_pool.nfree = 0;
     for (i = 0; i < NVGD_REF_TIMER_POOL; i++) {
         ref_pool.block[i].fromPool = NV_TRUE;
+        ref_pool.block[i].ktimer = nvxnu_kpi_timer_alloc(ktimer_fired, &ref_pool.block[i]);
+        if (ref_pool.block[i].ktimer == NULL) {
+            ref_pool_fini();
+            return -1;
+        }
         ref_pool_put(&ref_pool.block[i]);
     }
     return 0;
@@ -870,8 +879,17 @@ static int ref_pool_init(void)
 
 static void ref_pool_fini(void)
 {
-    if (ref_pool.block != NULL)
+    unsigned int i;
+
+    if (ref_pool.block != NULL) {
+        for (i = 0; i < NVGD_REF_TIMER_POOL; i++) {
+            if (ref_pool.block[i].ktimer == NULL)
+                continue;
+            nvxnu_kpi_timer_cancel_wait(ref_pool.block[i].ktimer);
+            nvxnu_kpi_timer_free(ref_pool.block[i].ktimer);
+        }
         nvkms_free(ref_pool.block, NVGD_REF_TIMER_POOL * sizeof(*ref_pool.block));
+    }
     ref_pool.block = NULL;
     ref_pool.free = NULL;
     ref_pool.nfree = 0;
@@ -889,7 +907,7 @@ static void timers_drain_unfired(void)
 
         nvxnu_kpi_spin_lock(timers.lock);
         for (t = timers.list; t != NULL; t = t->next) {
-            if (t->ktimer != NULL && !t->fired)
+            if (t->armed && !t->fired)
                 break;
         }
         if (t != NULL) {
