@@ -2341,8 +2341,24 @@ IOReturn NVGFramebuffer::getAttributeForConnection(IOIndex c, IOSelect a, uintpt
     case kConnectionDisplayParameterCount:
         if (!v) return kIOReturnBadArgument;
         *v = 0; return kIOReturnSuccess;
+    /* Colour attributes (PB14), answered as the reference does: RGB only, 8 bits per component on the connection and
+     * the controller (the scanout is 32 bpp X8R8G8B8). WAS: unsupported, so IODisplay/WindowServer had no answer. */
+    case kConnectionColorModesSupported:
+    case kConnectionColorMode:
+        if (v) *v = 0x00000001;   /* kIODisplayColorModeRGB (its enum is #if 0 in the SDK) */
+        return kIOReturnSuccess;
+    case kConnectionColorDepthsSupported:
+    case kConnectionControllerColorDepth:
+    case kConnectionControllerDepthsSupported:
+        if (v) *v = kIODisplayRGBColorComponentBits8;
+        return kIOReturnSuccess;
+    case kConnectionDisplayFlags:
+        if (v) *v = 0;
+        return kIOReturnSuccess;
+    case kConnectionDisplayParameters:
+        return kIOReturnSuccess;
     default:
-        return kIOReturnUnsupported;
+        return v ? IOFramebuffer::getAttributeForConnection(c, a, v) : kIOReturnUnsupported;   /* its cases write *v */
     }
 }
 
@@ -2353,7 +2369,18 @@ IOReturn NVGFramebuffer::setAttributeForConnection(IOIndex c, IOSelect a, uintpt
         kick(fHotplugCall);
         return kIOReturnSuccess;
     }
-    return kIOReturnUnsupported;
+    switch (a) {   /* PB14: the colour settings IODisplay pushes back are the ones answered above; accept them */
+    case kConnectionColorModesSupported:
+    case kConnectionColorDepthsSupported:
+    case kConnectionControllerColorDepth:
+    case kConnectionControllerDepthsSupported:
+    case kConnectionColorMode:
+    case kConnectionDisplayFlags:
+    case kConnectionFlags:
+        return kIOReturnSuccess;
+    default:
+        return IOFramebuffer::setAttributeForConnection(c, a, v);
+    }
 }
 
 /* IODisplay reads the EDID from its own start, outside IOGraphics' controller gate, while a hotplug may be
