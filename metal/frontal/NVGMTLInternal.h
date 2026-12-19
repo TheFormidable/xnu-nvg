@@ -53,6 +53,8 @@ BOOL NVGMTLPassDumpArmed(void);
 void NVGMTLPassDumpBegin(id encoder);
 void NVGMTLPassDumpBind(id encoder, id<MTLTexture> texture, BOOL attachment);
 void NVGMTLPassDumpName(id encoder, NSString *name);
+BOOL NVGMTLPassDumpRecording(id encoder);   /* this encoder is being recorded */
+NSString *NVGMTLPassDumpFunction(id<MTLFunction> f);   /* name#hash of its AIR; NVG_PASS_DUMP_AIR=1 keeps the AIR */
 void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind);
 void NVGMTLPassDumpPresent(void);
 /* one traced command of a command buffer (blit, draw, event), formatted only when the trace is on */
