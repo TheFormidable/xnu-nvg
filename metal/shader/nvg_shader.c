@@ -765,7 +765,6 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
                      * (k1-results/pb41vs-20261215/s3_states.txt). A store with no global load has not been exported. */
                     : (mv.global_store || mv.surface_store) && !mv.global_load
                         ? "a vertex stage that stores to device memory or storage textures without loading from device memory"
-                    : mf.global_store ? "a fragment stage that stores to device memory"
                     : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
     if (why) {
         const struct nvg_s3_mem *bad = a ? &mv : &mf;
@@ -828,8 +827,7 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
                                 ? "an object stage that stores to device memory or storage textures without loading from device memory"
                             : (mm.global_store || mm.surface_store) && !mm.global_load
                                 ? "a mesh stage that stores to device memory or storage textures without loading from device memory"
-                            : mf.global_store ? "a fragment stage that stores to device memory"
-                            : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+                                    : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
             if (why) {
                 if (error) *error = fmt("nvg_shader: no S3 export has shown the object pipeline state of %s", why);
                 res = VK_ERROR_FEATURE_NOT_PRESENT;
@@ -850,8 +848,7 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
                             : mm.generic || mf.generic ? "generic memory instructions"
                             : (mm.global_store || mm.surface_store) && !mm.global_load
                                 ? "a mesh stage that stores to device memory or storage textures without loading from device memory"
-                            : mf.global_store ? "a fragment stage that stores to device memory"
-                            : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+                                    : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
             if (why) {
                 if (error) *error = fmt("nvg_shader: no S3 export has shown the mesh pipeline state of %s", why);
                 res = VK_ERROR_FEATURE_NOT_PRESENT;
@@ -951,7 +948,6 @@ VkResult nvg_shader_tess_plan(struct nvg_shader *s, const struct nvg_render_stat
     const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
                     : me.generic || mf.generic ? "generic memory instructions"
                     : me.global_store || me.surface_store || me.surface_load ? "an evaluation stage that stores or reads storage textures"
-                    : mf.global_store ? "a fragment stage that stores to device memory"
                     : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
     if (why) {
         const struct nvg_s3_mem *bad = a ? &me : &mf;

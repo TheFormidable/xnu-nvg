@@ -143,7 +143,10 @@ void nvg_s3_state_graphics_used(uint8_t st[NVG_S3_STATE_SIZE], int global, int f
 }
 
 void nvg_s3_state_graphics_mem(uint8_t st[NVG_S3_STATE_SIZE], int fragment, const struct nvg_s3_mem *m) {
-    nvg_s3_state_graphics_used(st, m->global_load, fragment && m->surface_store);
+    /* a fragment that stores to device memory: +0x05c = 1 as for a storage-texture store, and +0x2dc = 5 even with no
+     * device load (pb41 ofst / ofsts / ofsib, K1 19-dic k1-results/ofst-20261219: the driver's own exports) */
+    const int fstore = fragment && m->global_store;
+    nvg_s3_state_graphics_used(st, m->global_load || fstore, fragment && (m->surface_store || fstore));
     if (!fragment && m->instance_id) wr32(st + 0x000, 0x10000);
     if (fragment && m->flat_input) wr32(st + 0x028, 1);
 }

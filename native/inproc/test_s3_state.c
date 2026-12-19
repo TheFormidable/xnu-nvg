@@ -131,6 +131,17 @@ int main(void) {
         ok += (unsigned)same;
     }
     printf("states: %u of %zu exports\n", ok, sizeof rows / sizeof rows[0]);
+    /* pb41 ofst / ofsts / ofsib (K1 19-dic, k1-results/ofst-20261219): a fragment that stores to device memory, with or
+     * without a device load, exports +0x05c = 1 and +0x2dc = 5 (and +0x018 = 1 inside the interlock) */
+    for (int load = 0; load < 2; load++) {
+        uint8_t want[NVG_S3_STATE_SIZE], got[NVG_S3_STATE_SIZE];
+        nvg_s3_state_graphics(want); wr(want + 0x5c, 1); wr(want + 0x2dc, 5);
+        struct nvg_s3_mem m = { .global_load = load, .global_store = 1 };
+        nvg_s3_state_graphics_mem(got, 1, &m);
+        CHECK(!memcmp(want, got, NVG_S3_STATE_SIZE));
+        nvg_s3_state_fragment_interlock(got); wr(want + 0x018, 1);
+        CHECK(!memcmp(want, got, NVG_S3_STATE_SIZE));
+    }
 
     /* nvg_s3_nvuc_memory: LDG (0x981), STG (0x986), SUST (0xf9b), SULD (0xf97), EXIT (0x94d), an unknown opcode */
     uint8_t uc[0x100]; struct nvg_s3_mem m;
