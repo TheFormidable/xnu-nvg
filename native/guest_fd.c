@@ -1286,6 +1286,17 @@ int nvg_guest_card(int fd,struct nvg_rm_card *arg,size_t n){
     return rc?fail(rc):0;
 }
 
+/* Linux answers with the result of the file's open (nv.c: nvlfp->open_rc, ->adapter_status), which an O_NONBLOCK open of
+ * /dev/nvidiaN may finish in the background. Here an fd exists only once its open has finished and succeeded, so the
+ * answer is that open's: rc 0 and NV_OK. NVIDIA's NVML asks it to finish GPU_ASYNC_ATTACH_ID (its WAIT_ATTACH_ID). */
+int nvg_guest_wait_open(int fd,struct nvg_wait_open *out){
+    pthread_mutex_lock(&lock);int rc=0;
+    if(!live(fd))rc=9;
+    else if(table[fd].kind!=CONTROL&&table[fd].kind!=DEVICE)rc=25;
+    else if(!out)rc=14;
+    else{out->rc=0;out->adapter_status=0;}
+    pthread_mutex_unlock(&lock);return rc?fail(rc):0;
+}
 int nvg_guest_nvrm_index(int fd,uint32_t *out){
     pthread_mutex_lock(&lock);int rc;
     if(!live(fd))rc=9;
