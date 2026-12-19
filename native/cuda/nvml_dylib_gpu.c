@@ -9,7 +9,7 @@ int nvmlDeviceGetName(void *, char *, unsigned); int nvmlDeviceGetUUID(void *, c
 struct mem { unsigned long long total, free, used; }; int nvmlDeviceGetMemoryInfo(void *, struct mem *);
 int nvmlDeviceGetTemperature(void *, int, unsigned *);
 struct util { unsigned gpu, memory; }; int nvmlDeviceGetUtilizationRates(void *, struct util *);
-int nvmlGetExcludedDeviceCount(unsigned *); int nvmlGetExcludedDeviceInfoByIndex(unsigned, void *);
+int nvmlDeviceGetHandleByPciBusId_v2(const char *, void **); int nvmlGetExcludedDeviceCount(unsigned *); int nvmlGetExcludedDeviceInfoByIndex(unsigned, void *);
 int nvmlDeviceGetPowerUsage(void *, unsigned *); int nvmlDeviceGetFanSpeed(void *, unsigned *);
 #define RT(call) do { int e_ = (call); if (e_) { printf("NVML_DYLIB_GPU REFUSED %s = %d (%s)\n", #call, e_, nvmlErrorString(e_)); return 4; } } while (0)
 #define OPT(call, what) do { int e_ = (call); if (e_) printf("libnvidia-ml.dylib: %s not answered: %d (%s)\n", what, e_, nvmlErrorString(e_)); } while (0)
@@ -26,6 +26,9 @@ int main(void)
         printf("libnvidia-ml.dylib: excluded count rc=%d n=%u\n", e, x);
         for (unsigned k = 0; !e && k < x && k < 4; k++) { char info[256] = ""; int r = nvmlGetExcludedDeviceInfoByIndex(k, info);
             printf("libnvidia-ml.dylib: excluded %u rc=%d bus=%.32s uuid=%.80s\n", k, r, info + 36, info + 68); }
+        /* a probed GPU whose attach failed is kept apart with its error: the lookup by bus answers with it */
+        void *h = NULL; int b = nvmlDeviceGetHandleByPciBusId_v2("00000000:01:00.0", &h);
+        printf("libnvidia-ml.dylib: by bus 00000000:01:00.0 rc=%d (%s) handle=%p\n", b, nvmlErrorString(b), h);
     }
     RT(nvmlDeviceGetHandleByIndex_v2(0, &dev)); RT(nvmlDeviceGetName(dev, name, sizeof name));
     RT(nvmlDeviceGetUUID(dev, uuid, sizeof uuid)); RT(nvmlDeviceGetMemoryInfo(dev, &m));
