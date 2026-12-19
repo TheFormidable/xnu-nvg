@@ -1,0 +1,1 @@
+2026-12-18 19:10:47.326 Df kernel[0:77a] [16998.215489]: NVRM: Xid (PCI:0000:01:00): 43, pid=45817, name=sdk_feat_gpu, channel 0x00000064
