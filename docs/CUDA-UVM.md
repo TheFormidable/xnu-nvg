@@ -13,7 +13,7 @@ CUDA no es prioritario, pero ya pasa de punta a punta en la RTX 5050. Necesita X
 - Programas nativos de macOS:
   - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y las de cudart, NVRTC y cuBLAS, que traen las bibliotecas ELF de NVIDIA.
   - `tools/cuda-toolkit.sh` baja las del toolkit 12.9 de PyPI, con SHA-256.
-- llama.cpp (`tools/cuda-llama.sh deps|build|run|ops`) compila con clang `-x cuda` y corre en la GPU. ox27 (reinicio11, 0 Xid): Qwen3.5-9B Q4_K_M con 30/33 capas a 35,4 tokens/s, `test-backend-ops` 13 621 OK y 0 FAIL, tanda `70-cuda.sh api,dylib,vk,optix,managed` 36 PASS (memoria gestionada incluida). El NVML de NVIDIA sirve por defecto (ox35–ox37: RTX 5050, 8151 MiB, temperatura y potencia; NGX arranca con él); `NVG_NVML=own` usa el propio.
+- llama.cpp (`tools/cuda-llama.sh deps|build|run|ops`) compila con clang `-x cuda` y corre en la GPU. ox27 (reinicio11, 0 Xid): Qwen3.5-9B Q4_K_M con 30/33 capas a 35,4 tokens/s, `test-backend-ops` 13 621 OK y 0 FAIL, tanda `70-cuda.sh api,dylib,vk,optix,managed` 36 PASS (memoria gestionada incluida). El NVML de NVIDIA sirve por defecto (ox35–ox37: RTX 5050, 8151 MiB, temperatura y potencia; NGX arranca con él); `NVG_NVML=own` usa el propio. Validación final ox38 (todo por defecto, 0 Xid): `70-cuda.sh api,dylib,vk,optix,managed` 37 PASS, 0 FAIL, 1 INFO (el contexto primario que retiene la librería tras el denoiser) y NGX `Init` 0x1 con MetalFX PASS.
 
 ### Compilar programas CUDA en macOS
 
