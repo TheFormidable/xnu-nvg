@@ -767,9 +767,9 @@ static uint64_t nvg_pcie_rate(uint64_t rid)
 }
 - (NSUInteger)maxThreadgroupMemoryLength { return nvg_device_caps(_core)->max_threadgroup_memory; }
 - (NSUInteger)maxComputeThreadgroupMemory { return nvg_device_caps(_core)->max_threadgroup_memory; }
-/* Not a fixed share of the card (the reference driver holds 29% back): the budget the driver gives this process now, less a small
- * margin for what it charges to the same heap itself (nvg_memmgr.h). What a pool sized to it cannot get is collected,
- * moved by the pager or spilled to system memory by nvg-core. NVG_WS_RESERVE_MB (MiB, 0 = none) overrides the margin. */
+/* Not a fixed share of the card (the reference driver holds 29% back): the budget the driver gives this process now, as the
+ * driver gives it (nvg_memmgr.h). What a pool sized to it cannot get is collected,
+ * moved by the pager or spilled to system memory by nvg-core. NVG_WS_RESERVE_MB (MiB) holds some back. */
 - (uint64_t)recommendedMaxWorkingSetSize
 {
     return nvg_device_working_set(_core);

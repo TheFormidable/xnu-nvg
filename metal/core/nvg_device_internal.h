@@ -215,6 +215,16 @@ struct nvg_device {
     int (*fd_dup)(int fd);
     int (*fd_close)(int fd);
     int instance_borrowed;            /* B5: a rebuild's shell, made on the lost device's instance (never destroys it) */
+    /* idle release (nvg_memmgr.h NVG_MM_IDLE_*): a thread that, once a second, lets go what an app that stopped working
+     * keeps for reuse (the packages' parked memory through ext_idle, then the allocator's empty blocks and kept dedicated
+     * memory once nothing was allocated for NVG_MM_IDLE_POOL_MS). smu: one tick or one rebuild at a time (taken before mu
+     * and rmu). mem_ms: the last allocation, monotonic ms. */
+    void (*ext_idle[NVG_EXT_SLOTS])(struct nvg_device *, void *);
+    _Atomic uint64_t mem_ms;
+    pthread_mutex_t smu, imu;
+    pthread_cond_t icv;
+    pthread_t idle_thr;
+    int idle_started, idle_stop;
 };
 
 struct variant { uint32_t local[3], tg[NVG_TG_SLOTS]; VkPipeline pipe; };
@@ -272,6 +282,9 @@ VkDeviceMemory nvg_dev_memory(struct nvg_device *d, uint64_t key);
 int nvg_dev_memory_rebuildable(struct nvg_device *d, uint64_t key);
 /* B5: a package's last step of a rebuild, after every package's attach (an owner of imports has made them again) */
 void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(struct nvg_device *, void *));
+/* The package's idle release, called about once a second from the device's idle thread (never under d->mu, never during
+ * a rebuild): it gives back what it parked for reuse and no longer needs (nvg_memmgr.h). */
+void nvg_dev_ext_idle(struct nvg_device *d, int slot, void (*idle)(struct nvg_device *, void *));
 /* a Vulkan device entry point (NULL when the driver has none) */
 PFN_vkVoidFunction nvg_dev_proc(struct nvg_device *d, const char *name);
 /* registers a buffer the caller made and bound itself (buffer, address, length, storage, contents, foreign = 1 and al

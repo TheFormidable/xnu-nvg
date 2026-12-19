@@ -7,8 +7,8 @@
    exactly the same VkImageCreateInfo takes both. A new MTLTexture's content is undefined, so the old bytes are legal; the
    plugin's layout tracking of the new texture starts at UNDEFINED, which every transition may leave from.
    The cache is bounded in entries and bytes, lets an entry go after a second without reuse (looked at when the image
-   grace reaps after a completed submit and at every park, so a process that stops submitting keeps what it parked, at
-   most the byte bound, until it submits again), and is the first thing given back when an allocation meets the VRAM gate. Parked memory stays counted as allocated VRAM all the while.
+   grace reaps after a completed submit, at every park, and once a second by the device's idle thread, so a process
+   that stops submitting no longer keeps what it parked), and is the first thing given back when an allocation meets the VRAM gate. Parked memory stays counted as allocated VRAM all the while.
    NVMTL_TEX_RECYCLE=0 destroys every dead image as before. WindowServer never parks: its textures follow its own
    pattern, and memory it held back would be a stall for the whole desktop to find.
    The rules are pure so tools/test_texrc.c proves them without a GPU. */

@@ -137,7 +137,7 @@ struct nvg_pq *nvg_device_queue(struct nvg_device *d);
 /* Releases what waited for the GPU (destroyed buffers, returned chunks). Done by the device's own calls too. */
 void nvg_device_collect(struct nvg_device *d);
 /* The working set to advertise (recommendedMaxWorkingSetSize): the driver's own budget for the device-local heap now,
- * less a small margin (nvg_memmgr.h). */
+ * as the driver gives it (nvg_memmgr.h). */
 uint64_t nvg_device_working_set(struct nvg_device *d);
 
 /* ---- buffers ----------------------------------------------------------------------------------------------------- */

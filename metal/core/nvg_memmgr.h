@@ -11,9 +11,9 @@
  * One manager, three decisions, all taken from the driver's own figures (VK_EXT_memory_budget: heapBudget and
  * heapUsage of the device-local heap) instead of a fixed share of the card:
  *  - how much working set to advertise (recommendedMaxWorkingSetSize): the budget the driver gives this process now,
- *    minus a small margin for what the driver charges to the same heap on its own (BAR1 staging, descriptors,
- *    imports). The reference driver holds a fixed 29 % back; here the margin is 1/10 of the budget clamped to [128 MiB, 1 GiB]
- *    and the rest of the safety is run time: the allocator collects and retries, the soft gate and the pager
+ *    as it is. heapBudget is already the driver's own answer (the heap less what other processes and the driver itself
+ *    hold), so no margin of ours is taken off it (it was 1/10, clamped to [128 MiB, 1 GiB]: about 815 MiB of an 8 GiB card
+ *    an idle desktop never saw; the reference driver holds a fixed 29 % back). The safety is run time: the allocator collects and retries, the soft gate and the pager
  *    (nvg_vramgate.h, nvg_pager.h) move what is cold to system memory, an allocation the card refuses spills to
  *    system memory;
  *  - how many empty 64 MiB blocks the allocator keeps for reuse instead of handing them back to the driver the moment
@@ -27,21 +27,20 @@
 #include <stdint.h>
 
 #define NVG_MM_POOL_BLOCKS  2u               /* empty blocks kept (128 MiB of 64 MiB blocks) while there is room */
-#define NVG_MM_MARGIN_MIN   (128ull << 20)
-#define NVG_MM_MARGIN_MAX   (1024ull << 20)
 #define NVG_MM_POOL_ROOM    (4u)             /* the pool is kept while free >= ROOM x the pool's own bytes */
+/* Idle release. What the pool keeps is for the next allocation of a process that is working; a process that stopped
+ * (an app left open in the background) would otherwise hold it until it works again, because the pool only follows
+ * the card at collection time. So a timer lets it go: the empty blocks and the kept dedicated memory once nothing was
+ * allocated for NVG_MM_IDLE_POOL_MS; parked images age out on their own clock (NVMTL_TEXRC_AGE_NS, 1 s), now looked at
+ * by the same timer. A game reuses within a frame, so it never reaches either. NVG_IDLE_RELEASE=0 turns it off. */
+#define NVG_MM_IDLE_TICK_MS 1000u
+#define NVG_MM_IDLE_POOL_MS 5000u
 
-/* The margin held back from the budget. override_mb (NVG_WS_RESERVE_MB; the old knob, kept as the one override)
- * wins when given; 0 there means no margin. Never more than a third of the budget. */
+/* The margin held back from the budget: none, the driver's budget is the answer. override_mb (NVG_WS_RESERVE_MB, MiB)
+ * holds some back when given. Never more than a third of the budget. */
 static inline uint64_t nvg_mm_margin(uint64_t budget, int have_override, uint64_t override_mb)
 {
-    uint64_t m;
-    if (have_override) m = override_mb << 20;
-    else {
-        m = budget / 10;
-        if (m < NVG_MM_MARGIN_MIN) m = NVG_MM_MARGIN_MIN;
-        if (m > NVG_MM_MARGIN_MAX) m = NVG_MM_MARGIN_MAX;
-    }
+    const uint64_t m = have_override ? override_mb << 20 : 0;
     return m > budget / 3 ? budget / 3 : m;
 }
 
@@ -62,5 +61,10 @@ static inline uint32_t nvg_mm_pool_target(uint64_t budget, uint64_t usage, uint6
     uint32_t n = NVG_MM_POOL_BLOCKS;
     while (n && free_b < (uint64_t)NVG_MM_POOL_ROOM * n * block_bytes) n--;
     return n;
+}
+/* 1 when the pool's held bytes should go back: something is held and the last allocation is old enough. */
+static inline int nvg_mm_idle_due(uint64_t now_ms, uint64_t last_alloc_ms, uint64_t held_bytes)
+{
+    return held_bytes && now_ms >= last_alloc_ms && now_ms - last_alloc_ms >= NVG_MM_IDLE_POOL_MS;
 }
 #endif
