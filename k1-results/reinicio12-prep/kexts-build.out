@@ -1,0 +1,6 @@
+nvgrm rc=0 K1 BUILD PASS
+accel rc=0 NVGA A3m BUILD PASS
+check public KPI only: check_kpi: 1060 undefined, 0 not linkable by a third-party kext
+0.6.52
+1
+K1 build 2026-12-19T06:19:25Z repo 6763e3b3 dirty=8
