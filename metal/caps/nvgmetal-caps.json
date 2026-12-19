@@ -151,8 +151,9 @@
     "VK_EXT_sample_locations"
    ],
    "test": "nvgmetal_render:sample-positions",
-   "state": "pending",
-   "reference": "reference: present. 15-dic (M9): setSamplePositions:count: other than the standard ones drawn with VK_EXT_sample_locations (pipeline variant with the state, the pass's locations set at the draw; multisample depth made SAMPLE_LOCATIONS_COMPATIBLE_DEPTH); GPU run pending"
+   "state": "on",
+   "reference": "reference: present. 15-dic (M9): setSamplePositions:count: other than the standard ones drawn with VK_EXT_sample_locations (pipeline variant with the state, the pass's locations set at the draw; multisample depth made SAMPLE_LOCATIONS_COMPATIBLE_DEPTH); GPU run pending",
+   "evidence": "final42 19-dic (k1-results/final42-20261219-001303/checks.txt): AIR M9 sample-positions 0.75 0 of 320 pixels wrong, 0 Xid"
   },
   {
    "metal": "supportsShaderBarycentricCoordinates",
@@ -193,8 +194,9 @@
     "core:1.3"
    ],
    "test": "nvgmetal_compute:dylib",
-   "state": "pending",
-   "reference": "reference: present (dynamic libraries linked into the pipeline). 15-dic (M6): newDynamicLibrary/WithURL, preloadedLibraries and MTLCompileOptions.libraries; the library's functions linked statically into each pipeline that imports them (air2nvvm_link, Apple's air.dyld_* tables dropped); GPU run pending"
+   "state": "on",
+   "reference": "reference: present (dynamic libraries linked into the pipeline). 15-dic (M6): newDynamicLibrary/WithURL, preloadedLibraries and MTLCompileOptions.libraries; the library's functions linked statically into each pipeline that imports them (air2nvvm_link, Apple's air.dyld_* tables dropped); GPU run pending",
+   "evidence": "final42 19-dic (k1-results/final42-20261219-001303/40-air/compute.log): nvgmetal_compute dylib linked and preloaded 0 of 256 wrong, compute 63/63, 0 Xid"
   },
   {
    "metal": "supportsVertexAmplificationCount",
@@ -203,8 +205,9 @@
     "core:1.3"
    ],
    "test": "nvgmetal_render:amplification",
-   "state": "pending",
-   "reference": "reference: present (multiview; view i to slice i, viewport 0). 15-dic (M10): the same mapping as a multiview pass (pipeline and pass view mask, view index from the driver's constant bank 0 offset 4 as NVIDIA lowers gl_ViewIndex, CPU oracle mv.vert); other mappings refused; GPU run pending"
+   "state": "on",
+   "reference": "reference: present (multiview; view i to slice i, viewport 0). 15-dic (M10): the same mapping as a multiview pass (pipeline and pass view mask, view index from the driver's constant bank 0 offset 4 as NVIDIA lowers gl_ViewIndex, CPU oracle mv.vert); other mappings refused; GPU run pending",
+   "evidence": "final42 19-dic (k1-results/final42-20261219-001303/checks.txt): AIR M10 amplification 0 of 8192 pixels wrong, 0 Xid"
   },
   {
    "metal": "areRasterOrderGroupsSupported",
@@ -252,8 +255,9 @@
     "framebufferColorSampleCounts>=2"
    ],
    "test": "metaltest:msaa",
-   "state": "pending",
-   "reference": "not measured"
+   "state": "on",
+   "reference": "not measured",
+   "evidence": "final42 19-dic (k1-results/final42-20261219-001303/46-mtl-rechazos/caps.log): section msaa-2 PASS 5/5, 0 wrong over 3782 interior pixels, RTX 5050, 0 Xid"
   },
   {
    "metal": "supportsTextureSampleCount:4",
@@ -272,9 +276,10 @@
     "framebufferColorSampleCounts>=8"
    ],
    "test": "metaltest:msaa",
-   "state": "pending",
+   "state": "on",
    "reference": "not measured",
-   "frontal": "SAMPLES_8"
+   "frontal": "SAMPLES_8",
+   "evidence": "final42 19-dic (k1-results/final42-20261219-001303/46-mtl-rechazos/caps.log): section msaa-8 PASS 6/6, RTX 5050, 0 Xid"
   },
   {
    "metal": "MTLPixelFormatASTC*",

@@ -81,10 +81,17 @@ static void table_as_shipped(void)
     /* FUNCTION_POINTERS: vissum rondas 17 y 18 (15-dic), nvgmetal_compute vft 0/300 */
     CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_FUNCTION_POINTERS, NULL, 0), "FUNCTION_POINTERS validated in vissum rondas 17-18");
     CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FUNCTION_POINTERS_RENDER, NULL, 0), "FUNCTION_POINTERS_RENDER pending");
+    /* final42 (19-dic, k1-results/final42-20261219-001303): msaa-2 / msaa-8 PASS, amplification 0/8192, sample-positions 0/320
+     * and dylib 0/256 on the RTX 5050; each still follows its driver gate */
+    static const int on_final42[] = { NVG_CLAIM_SAMPLES_2, NVG_CLAIM_SAMPLES_8, NVG_CLAIM_VERTEX_AMPLIFICATION,
+                                      NVG_CLAIM_SAMPLE_POSITIONS, NVG_CLAIM_DYNAMIC_LIBRARIES };
+    for (unsigned j = 0; j < sizeof on_final42 / sizeof *on_final42; j++)
+        CHECK(nvg_claim_row(on_final42[j])->state == NVG_CLAIM_ON, "%s validated in final42", nvg_claim_row(on_final42[j])->id);
     for (int i = 0; i < NVG_CLAIM_COUNT; i++) {
         int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 || i == NVG_CLAIM_BARYCENTRICS ||
                      i == NVG_CLAIM_FUNCTION_POINTERS;
         for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++) listed |= i == on_k1_0645[j];
+        for (unsigned j = 0; j < sizeof on_final42 / sizeof *on_final42; j++) listed |= i == on_final42[j];
         CHECK(listed || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
     }
     CHECK(nvg_caps_read_write_texture_tier(&c, &k) == 2, "readWriteTextureSupport Tier2 (nvgm14-44)");
@@ -110,7 +117,8 @@ static void table_as_shipped(void)
     CHECK(nvg_caps_argument_buffers_tier(&c, &k) == 0, "argument buffers above Tier 1");
     CHECK(nvg_caps_supports_sample_count(&c, &k, 1), "sample count 1");
     for (uint64_t n = 0; n <= 64; n++)
-        if (n != 1 && n != 4) CHECK(!nvg_caps_supports_sample_count(&c, &k, n), "sample count %llu announced", (unsigned long long)n);
+        if (n != 1 && n != 2 && n != 4 && n != 8)
+            CHECK(!nvg_caps_supports_sample_count(&c, &k, n), "sample count %llu announced", (unsigned long long)n);
     CHECK(nvg_caps_supports_bc(&c, &k), "BC (K1 0645)");
     CHECK(!nvg_caps_supports_astc(&c, &k), "ASTC");
     char why[256];
