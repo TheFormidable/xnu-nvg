@@ -2,6 +2,30 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 19-dic-2026
+
+**Arranques K1 desde el USB: reinicio10 (18-dic) y reinicio11 (19-dic)**
+- reinicio10: XnuNvgRM con memoria unificada de UVM (f36ffbc, propiedad `XnuNvgUVMFault`) y NVGA 0.6.51, que deja de escribir en el log del kernel en cada flip (c4f9c36): 4 líneas en todo el arranque. Tanda 74 PASS, 0 FAIL, 13 SKIP; 0 Xid.
+- reinicio11: los mismos kexts con la entrega final41 (frontal 0efa3e6d, tanda 55/0/3) y Vulkan para apps.
+
+**CUDA** (runtime libnvg_abi, sin kexts nuevos)
+- Memoria unificada (`cuMemAllocManaged`) y OptiX pasan en la GPU sin pánico (ox12).
+- Bibliotecas del toolkit de NVIDIA: NVRTC, cudart, cuBLAS/cuBLASLt, nvfatbin y nvJitLink cargan con sus manifiestos, con dylib nativas (`native/cuda/build_cuda_dylib.sh`).
+- IPC entre procesos (DUP_FOREIGN al RM) e interop con Vulkan (memoria y semáforo por fd) pasan en la GPU.
+- Cadena de compilación en macOS: clang `-x cuda` con el ptxas y el fatbinary de NVIDIA. llama.cpp compila y sus operaciones pasan en la GPU salvo algunas f8 (`tools/cuda-llama.sh`, ox26); `redux.sync` arreglado para clang < 21 (06bcc55) y `-ffast-math` sin `-ffinite-math-only` (01733cc).
+- NVML: por defecto sirve el propio (e127ffe), porque con el de NVIDIA NGX no detectaba la GPU; el de NVIDIA, con `NVG_NVML=nvidia`. `GPU_DETACH_IDS` pasa al RM (908427f).
+
+**Juegos y apps**
+- **DLSS SR/DLAA** en el puente MetalFX con las convenciones medidas en la RTX 5050 (8a45cfa). NGX se inicia en 16 de 16 sondas.
+- **No Man's Sky** ya no cae a los 2 s con NGX: el dispositivo se crea en un hilo de 16 MiB cuando la pila del que llama es corta (4925600).
+- **Minecraft**: los cuadros van a un CALayer hijo del CAMetalLayer, sin el aviso «changing contents on CAMetalLayer» (c91cc49).
+- Java/JVM: `NVG_CRASH_LOG` registra solo las 4 primeras señales y anula la alarma si el manejador de la app vuelve (c4f9c36).
+- Diagnóstico por pases de un cuadro con `NVG_PASS_DUMP=<dir>` (bf2d75cc).
+
+**Metal**
+- VRAM: la memoria aparcada de las apps quietas vuelve al driver (texturas a 1 s, bloques y memoria dedicada a 5 s; `NVG_IDLE_RELEASE=0` lo apaga), y `recommendedMaxWorkingSetSize` es el `heapBudget` del driver, sin el 10 % propio (b2d601a).
+- Límite de FPS por app con `NVG_FPS_LIMIT` (M32) y cola de prioridad alta del driver para juegos con `NVG_GAME_GPU_PRIORITY=1` (M33).
+
 ## 18-dic-2026
 
 **Arranques K1 desde el USB (reinicio8 y reinicio9), sin pánicos ni Xid**

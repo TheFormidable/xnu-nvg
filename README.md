@@ -7,15 +7,17 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (18-dic-2026)
+## 1. Estado (19-dic-2026)
 
 Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 
-**Último arranque K1 desde el USB: `reinicio9-usb`** (18-dic; preparación en `build/reinicio9-usb/LEEME.md` y `k1-results/reinicio9-prep`):
-- XnuNvgRM con UVM y R6, NVGA 0.6.50, NVGFB 0.1.12 y NVGDisplay 620.70.06. La entrega de usuario es final34 (compute 63/63, reflect 25/25, tanda 54/0/3, 0 rechazos), firmada con B2.
-- **El cambio de tasa de refresco funciona** (NVGFB 0.1.12).
-- **CUDA pasa de punta a punta** en la GPU (contexto, memoria, cubin sm_120 y kernels) y OptiX corre su fase.
-- **No Man's Sky entra al mundo** (queda una rejilla sobre la imagen). **Minecraft** va con el Vulkan propietario, y **WebGL** de Firefox con el GL de NVIDIA.
+**Último arranque K1 desde el USB: `reinicio11-usb`** (19-dic; preparación en `build/reinicio11-usb/LEEME.md` y `k1-results/reinicio11-prep`):
+- XnuNvgRM con UVM y memoria unificada, NVGA 0.6.51, NVGFB 0.1.12 y NVGDisplay 620.70.06. La entrega de usuario es final41 (compute 63/63, reflect 25/25, tanda 55/0/3), firmada con B2. reinicio10 (los mismos kexts) dio 74 PASS, 0 FAIL y 0 Xid.
+- **CUDA**: contexto, memoria normal y unificada, kernels, OptiX, NVRTC, cuBLAS, IPC e interop con Vulkan pasan en la GPU. llama.cpp compila con clang y sus operaciones pasan en la GPU (salvo algunas f8); la prueba con un modelo Qwen va tras reinicio11.
+- **DLSS SR/DLAA** en el puente MetalFX; **No Man's Sky** entra al mundo; **Minecraft** va con el Vulkan propietario; **WebGL** de Firefox va con el GL de NVIDIA.
+- **VRAM**: la memoria aparcada de las apps quietas vuelve al driver.
+- El cambio de tasa de refresco funciona (NVGFB 0.1.12).
+- Instalación de todo en un comando: `tools/tanda_final.sh instalar build/reinicioN-usb`, `tools/install/b2_usb.sh /Volumes/EFI` y `tools/vulkan-apps.sh --install` (Vulkan para apps de terceros, que va aparte).
 - B2 (AMFI encendido) desde reinicio3-usb; boot-args mínimos: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`.
 
 **Arreglado y validado el 17-dic:**
@@ -29,7 +31,7 @@ Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 - B6: `loginwindow` (root, proceso de plataforma de Apple) usa NVGMetal. B5: `recover_probe --fault` PASS en la GPU (`k1-results/b6-g1-20261217`).
 - `tools/pixeles` (píxeles de apps reales) y la captura de shaders rechazados (`tools/refused_shaders.sh`) se usan en cada entrega.
 
-**CUDA** (no prioritario, [docs/CUDA-UVM.md](docs/CUDA-UVM.md)): con UVM, contexto, `cuMemAlloc`, cubin sm_120 y kernels pasan en la GPU (cuc20, 18-dic). Queda un assert NVRM de OOM de sysmem de UVM, sin pánico ni Xid.
+**CUDA** ([docs/CUDA-UVM.md](docs/CUDA-UVM.md)): ver arriba. Quedan el NVML de NVIDIA desde un programa nativo (no encuentra la GPU; por defecto sirve el propio) y algunas operaciones f8 de llama.cpp.
 
 **Disco interno (B1/B4):** está preparado (el `plan` pasa), pero no se instala por ahora (Isaac, 17-dic). Mientras tanto se sigue mejorando el driver desde el USB.
 
@@ -39,7 +41,7 @@ Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 - El driver exige filas de 128 B en imágenes lineales. Lo cubre NVGA 0.6.43+; quedan superficies por P3 por otras causas. Siguen los rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
 - PCIe va a x8 8 GT/s y el puerto no admite ASPM L1.
 - Safari no tiene GPU: su sandbox no deja mapear código de `/Library/GPUBundles`.
-- RT (15/16) está en pausa y no se anuncia. `raster_order_group` sigue fallando. MetalFX/DLSS y CUDA no son prioridad.
+- RT (15/16) está en pausa y no se anuncia. `raster_order_group` sigue fallando.
 
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector.
 
