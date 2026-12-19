@@ -180,6 +180,16 @@ void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al);
 /* The most empty blocks kept for reuse (the unified memory manager sets it from the driver's budget, nvg_memmgr.h);
  * lowering it gives the surplus back now. */
 void nvg_alloc_set_pool(struct nvg_allocator *a, uint32_t max_blocks);
+/* Growing blocks: the first block of each memory type is `bytes` (a power of two from NVG_ALLOC_DEDICATED_MAX up to
+ * NVG_ALLOC_BLOCK; anything else is rounded down into that range) and every later one of the type twice the last,
+ * up to NVG_ALLOC_BLOCK. 0 or NVG_ALLOC_BLOCK (the default at creation): every block is NVG_ALLOC_BLOCK. A block is
+ * suballocated as before; a smaller one is the same tree with only its first `bytes` free. Call it before the first
+ * allocation of a type: blocks already made keep their size. */
+void nvg_alloc_set_first_block(struct nvg_allocator *a, uint64_t bytes);
+/* Gives back what has been kept for reuse and not reused for idle_ms: empty blocks and freed dedicated memory. An
+ * entry is stamped with now_ms the first time a call sees it, so it goes at the first call at least idle_ms after
+ * that one (the caller's clock, in ms; it must not go backwards). Returns the bytes given back. */
+uint64_t nvg_alloc_age(struct nvg_allocator *a, uint64_t now_ms, uint64_t idle_ms);
 /* Gives back every kept empty block (a request the driver refused is retried after this by nvg_alloc itself).
  * Returns how many were released. */
 uint32_t nvg_alloc_trim(struct nvg_allocator *a);

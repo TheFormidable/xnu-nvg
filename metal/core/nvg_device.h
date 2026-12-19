@@ -136,6 +136,9 @@ PFN_vkGetDeviceProcAddr nvg_device_gdpa(const struct nvg_device *d);
 struct nvg_pq *nvg_device_queue(struct nvg_device *d);
 /* Releases what waited for the GPU (destroyed buffers, returned chunks). Done by the device's own calls too. */
 void nvg_device_collect(struct nvg_device *d);
+/* The idle thread's pass (nvg_memmgr.h, slim): releases whose commits retired, then what the allocator kept for reuse and
+ * nobody used for NVG_MM_IDLE_MS goes back to the driver. The thread calls it every NVG_MM_IDLE_TICK_S; tests call it. */
+void nvg_device_idle_tick(struct nvg_device *d);
 /* The working set to advertise (recommendedMaxWorkingSetSize): the driver's own budget for the device-local heap now,
  * less a small margin (nvg_memmgr.h). */
 uint64_t nvg_device_working_set(struct nvg_device *d);

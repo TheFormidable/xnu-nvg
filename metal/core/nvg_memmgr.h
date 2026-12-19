@@ -30,6 +30,17 @@
 #define NVG_MM_MARGIN_MIN   (128ull << 20)
 #define NVG_MM_MARGIN_MAX   (1024ull << 20)
 #define NVG_MM_POOL_ROOM    (4u)             /* the pool is kept while free >= ROOM x the pool's own bytes */
+/* Slim (NVG_MM_SLIM=0 turns both off: the allocator as it was until 18-dic). Every process that draws with Metal
+ * has its own allocator, and the card is shared by all of them: WindowServer, the Dock, every app with a window. A 64 MiB first block per
+ * memory type was 64 MiB of video memory for a process that needed one small buffer, and the empty blocks and freed
+ * dedicated memory kept for reuse (up to NVG_MM_POOL_BLOCKS blocks and as many bytes again) stayed for as long as the
+ * process lived when it stopped drawing: pool_tune only runs on the device's own activity. Now the first block of a type
+ * is NVG_MM_FIRST_BLOCK and each later one twice the last, up to NVG_ALLOC_BLOCK, and a thread of the device gives back,
+ * every NVG_MM_IDLE_TICK_S, what has waited NVG_MM_IDLE_MS unused (and runs the releases whose commits have retired). A
+ * process that keeps drawing reuses what it keeps within milliseconds, so the pool still saves its RM round trips. */
+#define NVG_MM_FIRST_BLOCK  (8ull << 20)
+#define NVG_MM_IDLE_MS      3000u
+#define NVG_MM_IDLE_TICK_S  1
 
 /* The margin held back from the budget. override_mb (NVG_WS_RESERVE_MB; the old knob, kept as the one override)
  * wins when given; 0 there means no margin. Never more than a third of the budget. */

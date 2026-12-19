@@ -142,6 +142,10 @@ struct nvg_device {
     struct nvg_allocator *alloc;
     PFN_vkSetDeviceMemoryPriorityEXT set_priority;   /* loaded on first use */
     uint64_t pool_ms;                 /* last time the allocator's pool followed the card's room (mu) */
+    pthread_t idle_thr;               /* slim (nvg_memmgr.h): gives back what is kept and unused; idle_mu/idle_cv stop it */
+    pthread_mutex_t idle_mu; pthread_cond_t idle_cv;
+    int idle_on, idle_stop;
+    uint64_t idle_freed;              /* bytes the idle thread gave back (its own thread only) */
     struct nvg_rid_table *rids;
     struct mapping *maps; size_t nmaps, capmaps;
     struct deferred *def; size_t ndef, capdef;

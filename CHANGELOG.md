@@ -26,6 +26,10 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - **Minecraft con el Vulkan propietario** (MoltenVK redirigido, `tools/vulkan-apps.sh`): reservas de VA tipadas DEPTH/TEXTURE (570830d).
 - **WebGL de Firefox con el GL de NVIDIA**: `eglBindAPI` por hilo (ec93517c). `NVGGL_APPLE=1` deja un proceso en el GL de Apple (G3 medible).
 
+**Memoria de vídeo (NVGMetal)**
+- Cada proceso que dibuja con Metal (WindowServer, el Dock, cada app con ventana) empezaba con un bloque de 64 MiB de VRAM por tipo de memoria aunque solo necesitara un búfer pequeño. Ahora el primer bloque de cada tipo es de 8 MiB y cada uno siguiente el doble, hasta 64 MiB.
+- Los bloques vacíos y la memoria dedicada que se guardan para reutilizar (hasta 128 MiB y otro tanto por proceso) ya no se quedan mientras la app está quieta: un hilo del dispositivo los devuelve tras 3 s sin uso y suelta también las liberaciones cuya GPU ya terminó. Una app que sigue dibujando los reutiliza antes, así que no pierde rendimiento. `NVG_MM_SLIM=0` vuelve a lo de antes. Pruebas de host y `test_device` en lavapipe PASS; sin medir en la GPU.
+
 **Metal**
 - `replaceRegion` sin espera fuera de WindowServer (M28, a04cd7e): 49,6 µs frente a 105,4 µs.
 - Kernels de cada biblioteca nueva compilados en segundo plano (M27): pipelines 2,8 veces más rápidos.

@@ -372,6 +372,59 @@ static void test_pool(void)
     CHECK(nvg_alloc_trim(a) == 7 && nvg_allocator_destroy(a) == 0, "pool: trim gives the kept memory back, no leaks");
 }
 
+/* slim (nvg_memmgr.h): growing blocks and the idle return */
+static void test_slim(void)
+{
+    struct fake_mem fm = { 0 };
+    struct nvg_allocator *a = nvg_allocator_create(fm_alloc, fm_free, &fm);
+    struct nvg_allocation x, y, z, big[5], d;
+    nvg_alloc_set_pool(a, 2);
+    nvg_alloc_set_first_block(a, 8u << 20);
+    CHECK(nvg_alloc(a, 1, 100, 16, &x) == 0 && nvg_alloc_stats(a).block_bytes == (8u << 20), "slim: the first block is 8 MiB");
+    CHECK(nvg_alloc(a, 2, 100, 16, &y) == 0 && nvg_alloc_stats(a).block_bytes == (16u << 20), "slim: each type starts at 8 MiB");
+    /* 8 MiB holds two 4 MiB requests minus what x takes: one more fits, the next opens a 16 MiB block */
+    CHECK(nvg_alloc(a, 1, 4u << 20, 256, &big[0]) == 0 && big[0].memory == x.memory && big[0].offset + (4u << 20) <= (8u << 20),
+          "slim: 4 MiB inside the 8 MiB block");
+    CHECK(nvg_alloc(a, 1, 4u << 20, 256, &big[1]) == 0 && big[1].memory != x.memory &&
+          nvg_alloc_stats(a).block_bytes == (32u << 20), "slim: the second block of the type is 16 MiB");
+    for (int i = 2; i < 5; i++) CHECK(nvg_alloc(a, 1, 4u << 20, 256, &big[i]) == 0 && big[i].memory == big[1].memory, "slim: 16 MiB holds %d", i);
+    CHECK(nvg_alloc(a, 1, 4u << 20, 256, &z) == 0 && z.memory != big[1].memory && nvg_alloc_stats(a).block_bytes == (64u << 20),
+          "slim: the third is 32 MiB");
+    for (int i = 0; i < 5; i++) for (int j = i + 1; j < 5; j++)
+        CHECK(big[i].memory != big[j].memory || big[i].offset + (4u << 20) <= big[j].offset || big[j].offset + (4u << 20) <= big[i].offset,
+              "slim: no overlap %d %d", i, j);
+    /* idle return: empty blocks kept by the pool go after idle_ms unused, stamped at the first call that sees them */
+    for (int i = 1; i < 5; i++) nvg_free(a, &big[i]);
+    CHECK(nvg_alloc_stats(a).pooled == 1 && nvg_alloc_stats(a).pooled_bytes == (16u << 20), "slim: the 16 MiB block kept empty");
+    CHECK(nvg_alloc(a, 3, 5u << 20, 4096, &d) == 0 && d.dedicated, "slim: dedicated");
+    nvg_free(a, &d);
+    CHECK(nvg_alloc_stats(a).kept_dedicated == 1, "slim: dedicated kept");
+    const int f0 = fm.frees;
+    CHECK(nvg_alloc_age(a, 1000, 3000) == 0 && fm.frees == f0, "slim: first sight stamps, frees nothing");
+    CHECK(nvg_alloc_age(a, 3999, 3000) == 0 && fm.frees == f0, "slim: not yet idle long enough");
+    CHECK(nvg_alloc_age(a, 4000, 3000) == (16u << 20) + (5u << 20) && fm.frees == f0 + 2 &&
+          nvg_alloc_stats(a).pooled == 0 && nvg_alloc_stats(a).pooled_bytes == 0 && nvg_alloc_stats(a).kept_dedicated == 0,
+          "slim: block and dedicated memory given back");
+    /* a block reused before its age is not given back, and is stamped again once it is empty again */
+    nvg_free(a, &z);
+    CHECK(nvg_alloc_age(a, 5000, 3000) == 0, "slim: stamped");
+    CHECK(nvg_alloc(a, 1, 4u << 20, 256, &z) == 0 && nvg_alloc_stats(a).pooled == 0, "slim: reused before the age");
+    nvg_free(a, &z);
+    CHECK(nvg_alloc_age(a, 8500, 3000) == 0 && nvg_alloc_stats(a).pooled == 1, "slim: emptied again: a new stamp");
+    CHECK(nvg_alloc_age(a, 11500, 3000) == (32u << 20) && nvg_alloc_stats(a).pooled == 0, "slim: then it goes");
+    /* blocks in use are never aged; the 64 MiB ceiling is reached and kept */
+    CHECK(nvg_alloc_age(a, 99999, 0) == 0 && nvg_alloc_stats(a).blocks == 2, "slim: live blocks stay");
+    struct nvg_allocation w[3];
+    for (int i = 0; i < 3; i++) CHECK(nvg_alloc(a, 4, 4u << 20, 256, &w[i]) == 0, "slim: w%d", i);
+    nvg_alloc_set_first_block(a, 0);   /* back to 64 MiB for the types that make blocks from now on */
+    struct nvg_allocation q;
+    CHECK(nvg_alloc(a, 6, 100, 16, &q) == 0 && nvg_alloc_stats(a).block_bytes == (8u << 20) + (8u << 20) + (8u << 20) + (16u << 20) + (64u << 20),
+          "slim: off: a 64 MiB block");
+    nvg_free(a, &x); nvg_free(a, &y); nvg_free(a, &big[0]); nvg_free(a, &q);
+    for (int i = 0; i < 3; i++) nvg_free(a, &w[i]);
+    CHECK(nvg_allocator_destroy(a) == 0, "slim: no leaks");
+}
+
 int main(void)
 {
     test_rid();
@@ -383,6 +436,7 @@ int main(void)
     test_hazards_local_grow();
     test_allocator();
     test_pool();
+    test_slim();
     printf("nvg_exec: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
