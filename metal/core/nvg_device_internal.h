@@ -193,6 +193,7 @@ struct nvg_device {
     /* B5: 0 off; 1 rebuildable with the same GPU addresses (capture replay); 2 host tests only (NVG_RECOVER_TEST=1, no
      * capture replay: addresses move). rmem: under rmu (taken alone or under d->mu, never the other way). */
     int recover;
+    _Atomic int recover_off;   /* the card refused exportable memory: plain memory from then, no rebuild after a loss */
     uint32_t generation;              /* rebuilds done */
     pthread_mutex_t rmu;
     struct rmem *rmem; size_t nrmem, caprmem;

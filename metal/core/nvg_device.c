@@ -166,7 +166,7 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
 {
     struct nvg_device *d = ctx;
     VkExportMemoryAllocateInfo ex = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
-    VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, d->recover ? &ex : NULL,
+    VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, d->recover && !atomic_load(&d->recover_off) ? &ex : NULL,
                                      VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT |
                                      (d->recover == 1 ? VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT : 0), 0 };
     VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, size, type };
@@ -181,7 +181,31 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
         if (!d->vk.AllocateMemory(d->dev, &prime, NULL, &pm)) d->vk.FreeMemory(d->dev, pm, NULL);
         r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
     }
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && d->recover && fl.pNext) {
+        /* exportable memory (B5's OPAQUE_FD) is not oversubscribed by the driver: with it, a game that fills the card
+         * (No Man's Sky, reinicio12/final45: -2 at the budget, 96 textures refused, frozen) gets refusals where plain
+         * memory is paged by the driver (final42, recovery off: the same 7.7 GB, no refusal). The app working comes before
+         * the rebuild: from here on this process allocates plain memory and gives up its rebuild after a loss. */
+        fl.pNext = NULL;
+        if (!(r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m)) && !atomic_exchange(&d->recover_off, 1)) {
+            fprintf(stderr, "nvg: VRAM full for exportable memory: device rebuild (NVG_RECOVER) off for this process, plain memory from now\n");
+#ifdef __APPLE__
+            nvg_log("NVGMetal: VRAM full for exportable memory: device rebuild (NVG_RECOVER) off for this process, plain memory from now");
+#endif
+        }
+    }
     if (r) { block_refused(d, type, size, r); return r; }
+    if (d->recover && !fl.pNext) {   /* plain memory (recover_off): not in the rebuild's table */
+        if (host_visible(d, type)) {
+            void *q = NULL;
+            if ((r = d->vk.MapMemory(d->dev, m, 0, VK_WHOLE_SIZE, 0, &q)) || map_put(d, (uint64_t)m, q)) {
+                d->vk.FreeMemory(d->dev, m, NULL);
+                return r ? r : VK_ERROR_OUT_OF_HOST_MEMORY;
+            }
+        }
+        *out = (uint64_t)m;
+        return 0;
+    }
     void *p = NULL;
     if (host_visible(d, type)) {
         if ((r = d->vk.MapMemory(d->dev, m, 0, VK_WHOLE_SIZE, 0, &p)) || map_put(d, (uint64_t)m, p)) {
@@ -2405,6 +2429,7 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len)
     nvg_say(why, why_len, "ok");
     if (!nvg_pq_lost(d->pq)) return 1;
     if (!d->recover) { nvg_say(why, why_len, "device lost; rebuild off (NVG_RECOVER=1)"); return -1; }
+    if (atomic_load(&d->recover_off)) { nvg_say(why, why_len, "device lost; rebuild off: the card was full and plain memory was used"); return -1; }
     pthread_mutex_lock(&d->mu);
     int open = 0;
     for (struct nvg_cmd *c = d->cmds; c && !open; c = c->cnext) open = nvg_cb_status(c->cb) < NVG_CB_COMMITTED;
