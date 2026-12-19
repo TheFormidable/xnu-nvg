@@ -1,0 +1,13 @@
+K1 rendimiento Fri Dec 18 02:38:22 -05 2026  9380ba02 reinicio9-prep: comandos del LEEME sin git pull
+ws_gpu base:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261218-023822)
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+ws_gpu copies:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261218-023939)
+base rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+copies rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+d5 rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: command buffer phases over the last 113 of 113 (us p50/p90/p99): commit->submit 23.6/43.3/20349.0; vkQueueSubmit2 17.8/28.7/226.1; submitted->seen done 22.7/402.5/24934.6; completion handlers 7.7/12.2/140.3;
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)

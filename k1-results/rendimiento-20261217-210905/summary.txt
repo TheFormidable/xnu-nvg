@@ -1,0 +1,13 @@
+K1 rendimiento Thu Dec 17 21:09:05 -05 2026  e02e0ee3 final27 (f1743cca, CUDA BINAPI 0x20810108 + M28 replaceRegion): compute 63/63, reflect 25/25, upasync PASS, tanda 53/0/3, 0 REFUSED, firmado B2
+ws_gpu base:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261217-210906)
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+ws_gpu copies:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261217-211031)
+base rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+copies rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+d5 rc=1 PASS 44 FAIL 1 Xid 0
+FAIL        mesh_shader                                        0.2 ms  render pipeline : mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_E
+   1 nvg: command buffer phases over the last 113 of 113 (us p50/p90/p99): commit->submit 22.0/42.5/23766.5; vkQueueSubmit2 17.3/33.7/208.7; submitted->seen done 46.3/422.0/49055.3; completion handlers 7.7/12.3/161.7;
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)

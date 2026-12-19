@@ -1,0 +1,5 @@
+funciones:      220
+run OK sin fallos: 207  con fallo de ejecución: 0  sin pipeline: 13  otros/skip: 0
+Xid durante la prueba: 0
+WindowServer 159 -> 159
+reinicios del arnés: 0

@@ -1,0 +1,105 @@
+== boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+== XnuNvgRM
+  |   "xnvg-pm" = "running"
+  |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+  |   "xnvg-pat-wc" = 0x1
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+  |   "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+  |   "xnvg-pcie-narrow" = 0x1
+== NVGFramebuffer
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x0
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+== log (this boot)
+2026-12-18 14:33:19.360 Df runningboardd[166:3848] [com.apple.runningboard:process] [app<application.com.anthropic.claudefordesktop.3603095.3603101(501)>:567] Ignoring suspend because this process is not lifecycle manage
+2026-12-18 14:33:20.102 Df runningboardd[166:3668] [com.apple.runningboard:ttl] [xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid:F6C2AEAC-CD17-4394-81CF-14DB65C9
+2026-12-18 14:33:20.103 Df runningboardd[166:3848] [com.apple.runningboard:monitor] Calculated state for xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid:F6C2AEAC
+2026-12-18 14:33:20.103 Df runningboardd[166:384a] [com.apple.runningboard:process] [xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid:F6C2AEAC-CD17-4394-81CF-14DB
+2026-12-18 14:33:20.104 Df chronod[467:3879] [com.apple.runningboard:monitor] Received state update for 532 (xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid:F6C2
+2026-12-18 14:33:20.104 Df WindowServer[159:36c3] [com.apple.runningboard:monitor] Received state update for 532 (xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid
+2026-12-18 14:33:20.104 Df UIKitSystem[464:2cdb] [com.apple.runningboard:monitor] Received state update for 532 (xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid:
+2026-12-18 14:33:20.104 Df UIKitSystem[464:3873] [com.apple.FrontBoard:Process] [xpcservice<com.apple.weather.widget>[uuid:F6C2AEAC-CD17-4394-81CF-14DB65C969C0]:532] Setting process task state to: Suspended
+2026-12-18 14:33:20.210 Df runningboardd[166:3849] [com.apple.runningboard:process] Shutdown sockets for all suspended processes
+2026-12-18 14:33:20.210 Df runningboardd[166:3668] [com.apple.runningboard:monitor] Calculated state for xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid:F6C2AEAC
+2026-12-18 14:33:20.212 Df chronod[467:3879] [com.apple.runningboard:monitor] Received state update for 532 (xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid:F6C2
+2026-12-18 14:33:20.212 Df WindowServer[159:2c3e] [com.apple.runningboard:monitor] Received state update for 532 (xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid
+2026-12-18 14:33:20.212 Df UIKitSystem[464:2cdb] [com.apple.runningboard:monitor] Received state update for 532 (xpcservice<com.apple.weather.widget([osservice<com.apple.chronod(501)>:467])(501)>{vt hash: 80458965}[uuid:
+2026-12-18 14:33:23.119 Df WallpaperVideoExtension[457:3898] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997d042f0) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:23.123 Df WallpaperVideoExtension[457:3898] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997907010) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:23.123 Df WallpaperVideoExtension[457:3898] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997b04f90) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:23.123 Df WallpaperVideoExtension[457:37f7] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997b05aa0) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:23.854 Df dasd[141:37d7] [com.apple.duetactivityscheduler:scoring] 501:com.apple.CipherML.RotationTask:8CF040:[
+	{name: Device Activity Policy, policyWeight: 20.000, response: {33, 0.00, [{deviceActivity == 1}]}}
+ ], Decision: MNP}
+2026-12-18 14:33:24.081 Df runningboardd[166:368e] [com.apple.runningboard:process] [osservice<com.apple.AuthenticationServicesCore.AuthenticationServicesAgent(501)>:2657] Ignoring suspend because this process is not lif
+2026-12-18 14:33:24.167 Df runningboardd[166:368e] [com.apple.runningboard:process] [osservice<com.apple.AuthenticationServicesCore.AuthenticationServicesAgent(501)>:2657] Ignoring suspend because this process is not lif
+2026-12-18 14:33:24.384 Df runningboardd[166:3668] [com.apple.runningboard:process] [osservice<com.apple.bluetoothd>:2586] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 14:33:24.443 Df log[2661:38f6] [com.apple.log:] log run noninteractively, parent: 2660 (bash), args: 'log' 'show' '--start' '2026-12-18 14:33:14' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM
+2026-12-18 14:33:25.294 Df runningboardd[166:368e] [com.apple.runningboard:process] [osservice<com.apple.AuthenticationServicesCore.AuthenticationServicesAgent(501)>:2657] Ignoring suspend because this process is not lif
+2026-12-18 14:33:25.295 Df runningboardd[166:3668] [com.apple.runningboard:process] Shutdown sockets for all suspended processes
+2026-12-18 14:33:25.337 Df runningboardd[166:368e] [com.apple.runningboard:process] [osservice<com.apple.bluetoothd>:2678] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 14:33:27.733 Df runningboardd[166:3849] [com.apple.runningboard:process] [osservice<com.apple.metadata.mds.index>:290] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 14:33:29.119 Df WallpaperVideoExtension[457:37f7] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997d042f0) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:29.123 Df WallpaperVideoExtension[457:37f7] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997907010) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:29.123 Df WallpaperVideoExtension[457:37f7] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997b04f90) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:29.123 Df WallpaperVideoExtension[457:37f7] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997b05aa0) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:29.254 Df runningboardd[166:3668] [com.apple.runningboard:process] [osservice<com.apple.metadata.mds.index>:290] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 14:33:30.124 Df runningboardd[166:384a] [com.apple.runningboard:process] [osservice<com.apple.controlcenter(501)>:388] Ignoring suspend because this process is not lifecycle managed
+2026-12-18 14:33:31.575 Df dasd[141:37d7] [com.apple.duetactivityscheduler:lifecycle] Attempting to suspend based on triggers: (     "com.apple.das.restartpolicy.backlightOn",     "com.apple.das.apppolicy.appchanged" )
+2026-12-18 14:33:33.736 Df dasd[141:37d7] [com.apple.duetactivityscheduler:lifecycle] Attempting to suspend based on triggers: (     "com.apple.duetactivityscheduler.restartpolicy.inusestatus",     "com.apple.duetactivit
+2026-12-18 14:33:34.976 Df dasd[141:39c2] [com.apple.duetactivityscheduler:scoring] 501:com.apple.CipherML.RotationTask:8CF040, Decision: CP Score: 0.833171}
+2026-12-18 14:33:34.976 Df dasd[141:39c2] [com.apple.duetactivityscheduler:scoring] '501:com.apple.CipherML.RotationTask:8CF040' CurrentScore: 0.833171, ThresholdScore: 0.097695 DecisionToRun:1
+2026-12-18 14:33:34.977 Df dasd[141:38c6] [com.apple.duetactivityscheduler:client] REQUESTING START: 501:com.apple.CipherML.RotationTask:8CF040
+2026-12-18 14:33:34.977 Df dasd[141:38c6] [com.apple.duetactivityscheduler:BGSTHelper] Initiating BGST: 501:com.apple.CipherML.RotationTask (0x7faa1901e850)
+2026-12-18 14:33:35.029 Df log[2688:39ec] [com.apple.log:] log run noninteractively, parent: 2687 (bash), args: 'log' 'show' '--start' '2026-12-18 14:33:25' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM
+2026-12-18 14:33:35.039 Df dasd[141:38c6] [com.apple.duetactivityscheduler:BGSTHelper] Client (PID 2683) confirmed run for 501:com.apple.CipherML.RotationTask (0x7faa1901e850)
+2026-12-18 14:33:35.040 Df ciphermld[2683:39e6] [com.apple.BackgroundSystemTasks:BGSTFramework] Calling launch handler for com.apple.CipherML.RotationTask
+2026-12-18 14:33:35.040 Df dasd[141:39c2] [com.apple.duetactivityscheduler:lifecycle] STARTING <_DASActivity: "501:com.apple.CipherML.RotationTask:8CF040", Maintenance, 60s, [12/18/26, 12:03:52â€¯PM - 12/18/26, 2:27:52â€
+2026-12-18 14:33:35.041 Df ciphermld[2683:39e3] [com.apple.cipherml:daemon] Running rotation task for []
+2026-12-18 14:33:35.041 Df dasd[141:39c2] [com.apple.duetactivityscheduler:scoring] 501:com.apple.CipherML.RotationTask:8CF040, Decision: CP Score: 0.833171}
+2026-12-18 14:33:35.041 Df ciphermld[2683:39e3] [com.apple.BackgroundSystemTasks:BGSTFramework] Marking task <BGRepeatingSystemTask: com.apple.CipherML.RotationTask> complete
+2026-12-18 14:33:35.042 Df dasd[141:39d6] [com.apple.duetactivityscheduler:BGSTHelper] Completed 501:com.apple.CipherML.RotationTask (0x7faa1901e850)
+2026-12-18 14:33:35.042 Df dasd[141:39c2] [com.apple.duetactivityscheduler:lifecycle] COMPLETED <_DASActivity: "501:com.apple.CipherML.RotationTask:8CF040", Maintenance, 60s, [12/18/26, 12:03:52â€¯PM - 12/18/26, 2:27:52â
+2026-12-18 14:33:35.042 Df dasd[141:39c2] [com.apple.duetactivityscheduler:lifecycle(activityGroup)] NO LONGER RUNNING 501:com.apple.CipherML.RotationTask:8CF040 ...Tasks running in group [com.apple.dasd.defaultNetwork] 
+2026-12-18 14:33:35.044 Df dasd[141:39d6] [com.apple.duetactivityscheduler:BGSTHelper] Rescheduling repeating task 501:com.apple.CipherML.RotationTask (0x7faa1901e850)
+2026-12-18 14:33:35.044 Df dasd[141:39d6] [com.apple.duetactivityscheduler:client] SUBMITTING: 501:com.apple.CipherML.RotationTask:3DD5CD
+2026-12-18 14:33:35.045 Df dasd[141:37d7] [com.apple.duetactivityscheduler:default] Submitted: 501:com.apple.CipherML.RotationTask:3DD5CD at priority 5 with interval 43200 (Sat Dec 19 00:09:34 2026 - Sat Dec 19 02:27:52 
+2026-12-18 14:33:35.045 Df dasd[141:39d6] [com.apple.duetactivityscheduler:BGSTHelper] Submitted <_DASActivity: "501:com.apple.CipherML.RotationTask:3DD5CD", Maintenance, 60s, [12/19/26, 12:09:34â€¯AM - 12/19/26, 2:27:52
+2026-12-18 14:33:35.119 Df WallpaperVideoExtension[457:3998] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997d042f0) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:35.123 Df WallpaperVideoExtension[457:3998] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997907010) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:35.123 Df WallpaperVideoExtension[457:3998] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997b04f90) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:35.123 Df WallpaperVideoExtension[457:3998] [com.apple.coremedia:] <<<< FigVideoQueue >>>> FigVideoQueueGMStats: (0x7fb997b05aa0) 0 frames enqueued in the last 6 seconds; 0 were suspended. sbuf queue con
+2026-12-18 14:33:35.381 Df locationd[137:4e5] [com.apple.locationd.Core:Client] {"msg":"#Spi, New connection resumed", "pid":2691}
+2026-12-18 14:33:35.832 Df log[2724:3a5f] [com.apple.log:] log run noninteractively, parent: 2709 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "bar1-auto" OR even
+== pb53+pb54
+ORACLE layout compute id 45f0999ab0389469841e0f5092a38df7
+ORACLE layout graphics id bd5cc54c02dd199d9c210e24e25e626b
+ORACLE probe features: dgc 1
+ORACLE ip_v created
+ORACLE ip_v-0 exported 6995 bytes key e6324a673e8d18bbc386a8ee2a3e11e101000000
+ORACLE ip_v-1 exported 8826 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE ip_vf created
+ORACLE ip_vf-0 exported 7758 bytes key 71e58b7ffa03c769dd7e873a009f9ecb01000000
+ORACLE ip_vf-1 exported 8824 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE ip_c created
+ORACLE ip_c-0 exported 7972 bytes key 7c06dafba1953a2aa5590c06d6bef35105000000
+ORACLE ib_g created
+ORACLE ib_g-0 exported 7759 bytes key 71e58b7ffa03c769dd7e873a009f9ecb01000000
+ORACLE ib_g-1 exported 8827 bytes key c2f8dd0df976a3ee7a8b816fa2c05d6100000000
+ORACLE dgc graphics execution set 0
+ORACLE dgc graphics commands layout stride 28: 0
+ORACLE dgc graphics preprocess for 16384 commands: 18612480 bytes, align 256, types 0xf
+ORACLE ib_c created
+ORACLE ib_c-0 exported 7971 bytes key 7c06dafba1953a2aa5590c06d6bef35105000000
+ORACLE dgc compute execution set 0
+ORACLE dgc compute commands layout stride 24: 0
+ORACLE dgc compute preprocess for 16384 commands: 23601664 bytes, align 256, types 0xf
+ORACLE PASS
+== NVG_PAGEABLE=1
+rc=0
+   1 PASS        dispatch_nonuniform_shapes                      3216.4 ms  4 non-uniform grids (edge groups report their partial size), 70000 groups in y, indirect dispatch
+   1 PASS        int64_math                                        10.6 ms  6 64-bit operations x 1024, exact
+   1 PASS        math_precision                                    51.0 ms  23 functions within Metal's ULP spec
+   1 PASS        texture_buffer_offsets                            15.7 ms  RGBA32Float texture_buffer at offset 16: writes land in the buffer, reads match
+   1 PASS 4 FAIL 0 UNSUPPORTED 0 | AIR a NIR: UNVERIFIED: the driver log was not found (release plugin without NVMTL_PROCESS_ENV=1, or a root process) | /Users/ike/xnu-nvg-work/wt-diario/k1-results/pa
+/Users/ike/xnu-nvg-work/wt-diario/k1-results/paridad-20261218-143335
