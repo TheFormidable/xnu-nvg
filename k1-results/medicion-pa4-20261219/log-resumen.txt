@@ -1,0 +1,8 @@
+1082 presentation: IOSurface N plane N imported: alloc N vs granted N (NVGA says N), N bytes a row
+ 213 presentation: IOSurface N plane N: another texture on the memory this process imported already
+  17 N-N-N N:N:N.N-N NxN      Error       NxN                  N    N    WindowServer: (CoreFoundation) [com.apple.CFBundle:loading] Unable to create bundle at URL (<private>): unable to create file s
+   5 ws function fixed_frag_lpf_cpf fc=fc_attachment_count=N,fc_blend_function=N,fc_clamp_color=N,fc_color_inputsN=N,fc_color_inputsN=N,fc_color_opaqueN=N,fc_color_opaqueN=N,fc_color_opcodesN=N:N:N:N,
+   3 ws function fixed_frag_lpf_cpf fc=fc_attachment_count=N,fc_blend_function=N,fc_clamp_color=N,fc_color_inputsN=N,fc_color_inputsN=N,fc_color_opaqueN=N,fc_color_opaqueN=N,fc_color_opcodesN=N:N:N:N,
+   3 idle N ms: N kept memories given back (N MiB)
+   1 ws function UberCompositeVertex fc=N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N
+   1 ws function UberCompositeFragment fc=N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N,N=N
