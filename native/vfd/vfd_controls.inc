@@ -14,6 +14,7 @@ static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd!=0x20808159u)return -1;
     if(arg->flags||arg->size!=332)return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     if(!arg->params)return 14;
     union {uint64_t align;uint32_t words[83];unsigned char bytes[332];} local={0},input;
     memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
@@ -63,6 +64,7 @@ static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
 static int worker_reservation(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd!=0x20800145u&&arg->cmd!=0x20800146u)return -1;
     if(arg->flags||arg->size||arg->params)return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
@@ -100,6 +102,7 @@ static int worker_encoder_size(uint32_t cmd){
 static int worker_encoder(nvg_vfd fd,struct nvg_rm_control *arg){
     const uint32_t size=(uint32_t)worker_encoder_size(arg->cmd);
     if(arg->flags||!size||arg->size!=size)return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     if(!arg->params)return 14;
     union {uint64_t align;uint32_t w[2];unsigned char b[8];} in={0},local;
     memcpy(&in,(const void*)(uintptr_t)arg->params,size);
@@ -136,6 +139,7 @@ static int worker_encoder(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot){
     if(arg->flags||arg->size!=worker_readonly[slot].size)return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     if(!arg->params)return 14;
     union {uint64_t align;uint32_t words[172];unsigned char bytes[688];} local={0};
     nvg_lock_timed(&lock,&lock_wait);
@@ -197,6 +201,7 @@ static int caps_copyout(uint64_t dst,const void *src,size_t n);
  * capType SYSMEM or GPU with dbdf 0; RM's answer keeps the caller's inputs, bSupported is 0/1, padding is zeroed. */
 static int worker_gpu_atomics(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_gpu_atomics))return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     if(!arg->params)return 14;
     struct nvg_gpu_atomics input,local={0};
     int rc=caps_copyin(&input,arg->params,sizeof(input));if(rc)return rc;
@@ -235,6 +240,7 @@ static int worker_gpu_atomics(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 static int worker_gid_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_gid_info))return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     if(!arg->params)return 14;
     struct nvg_gid_info input,local={0};
     int rc=caps_copyin(&input,arg->params,sizeof(input));if(rc)return rc;
@@ -279,6 +285,7 @@ static int worker_gid_info(nvg_vfd fd,struct nvg_rm_control *arg){
  * only accept an otherwise identical index and restore caller's index. */
 static int worker_gpu_info_v2(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_gpu_info_v2))return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     if(!arg->params)return 14;
     struct nvg_gpu_info_v2 input,local={0};
     memcpy(&input,(const void*)(uintptr_t)arg->params,sizeof(input));
@@ -621,6 +628,7 @@ static int worker_engine_query(nvg_vfd fd,struct nvg_rm_control *arg){
     size_t size=arg->cmd==NVG_ENGINE_PARTNERS?sizeof(in.partners):
         arg->cmd==NVG_CE_CAPS_V2?sizeof(in.ce):arg->cmd==NVG_CE_PCE_MASK?sizeof(in.mask):1;
     if(arg->flags||arg->size!=size)return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     int rc=caps_copyin(&in,arg->params,size);if(rc)return rc;
     if(arg->cmd==NVG_ENGINE_PARTNERS){
         if(in.partners.engine>=0x54||!in.partners.cls||in.partners.runqueue>3)return 95;
@@ -753,6 +761,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
         default:return generic_control(fd,arg);
     }
     if(arg->flags||arg->size!=size)return 95;
+    if(root_discovery&&arg->cmd!=NVG_CLASS_LIST&&arg->cmd!=NVG_ENGINE_LIST)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest; the class and engine lists tell vfd what RM has */
     if(!arg->params)return 14;
     nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
@@ -1453,6 +1462,7 @@ static int worker_perf_boost(nvg_vfd fd,struct nvg_rm_control *arg){
 }
 static int worker_zbc_range(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_zbc_table_size))return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     struct nvg_zbc_table_size in={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
     if(in.type<1||in.type>3)return 95;
@@ -1485,6 +1495,7 @@ static int worker_zbc_range(nvg_vfd fd,struct nvg_rm_control *arg){
 /* Legacy nested engine-list pointer is never passed to RM: use V2. */
 static int worker_zbc_entry(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_zbc_entry))return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     struct nvg_zbc_entry in={0};
     int rc=caps_copyin(&in,arg->params,sizeof(in));if(rc)return rc;
     if(in.type<1||in.type>3)return 95;
@@ -1522,6 +1533,7 @@ static int worker_zbc_set(nvg_vfd fd,struct nvg_rm_control *arg){
     unsigned type=arg->cmd==0x90960101u?1:arg->cmd==0x90960102u?2:3;
     uint32_t size=type==1?40:12,fmt=type==1?8:1,skip=type==1?36:8;
     if(arg->flags||arg->size!=size)return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     uint32_t p[10]={0};
     int rc=caps_copyin(p,arg->params,size);if(rc)return rc;
     /* bSkipL2Table is a verification-platform feature, not a client option. */
@@ -1650,6 +1662,7 @@ static void where_heap_known(const char *why,uint32_t root,uint32_t h,uint64_t a
 static int worker_mem_page_size(nvg_vfd fd,struct nvg_rm_control *arg){
     uint64_t page=0;
     if(arg->flags||arg->size!=sizeof(page)||!arg->params)return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     nvg_lock_timed(&lock,&lock_wait);int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -1711,6 +1724,7 @@ static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
  * Subdevice (RM_CLIENT_DESTRUCTION). */
 static int worker_watchdog(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->params||arg->size)return 95;
+    if(root_discovery)return generic_control(fd,arg);   /* PC2 (Isaac 19-dic): past escape and size, RM checks the rest */
     nvg_lock_timed(&lock,&lock_wait);int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
