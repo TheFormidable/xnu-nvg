@@ -9,6 +9,7 @@ int nvmlDeviceGetName(void *, char *, unsigned); int nvmlDeviceGetUUID(void *, c
 struct mem { unsigned long long total, free, used; }; int nvmlDeviceGetMemoryInfo(void *, struct mem *);
 int nvmlDeviceGetTemperature(void *, int, unsigned *);
 struct util { unsigned gpu, memory; }; int nvmlDeviceGetUtilizationRates(void *, struct util *);
+int nvmlGetExcludedDeviceCount(unsigned *); int nvmlGetExcludedDeviceInfoByIndex(unsigned, void *);
 int nvmlDeviceGetPowerUsage(void *, unsigned *); int nvmlDeviceGetFanSpeed(void *, unsigned *);
 #define RT(call) do { int e_ = (call); if (e_) { printf("NVML_DYLIB_GPU REFUSED %s = %d (%s)\n", #call, e_, nvmlErrorString(e_)); return 4; } } while (0)
 #define OPT(call, what) do { int e_ = (call); if (e_) printf("libnvidia-ml.dylib: %s not answered: %d (%s)\n", what, e_, nvmlErrorString(e_)); } while (0)
@@ -18,7 +19,15 @@ int main(void)
     struct mem m = { 0, 0, 0 }; struct util u = { 0, 0 };
     setvbuf(stdout, NULL, _IOLBF, 0);
     RT(nvmlInit_v2()); RT(nvmlSystemGetDriverVersion(drv, sizeof drv)); RT(nvmlSystemGetNVMLVersion(ver, sizeof ver));
-    RT(nvmlDeviceGetCount_v2(&n)); RT(nvmlDeviceGetHandleByIndex_v2(0, &dev)); RT(nvmlDeviceGetName(dev, name, sizeof name));
+    RT(nvmlDeviceGetCount_v2(&n));
+    printf("libnvidia-ml.dylib: %u device(s)\n", n);
+    if (!n) {   /* why none: a probed GPU that failed to attach is listed as excluded (pciInfo, then uuid at 68) */
+        unsigned x = 0; int e = nvmlGetExcludedDeviceCount(&x);
+        printf("libnvidia-ml.dylib: excluded count rc=%d n=%u\n", e, x);
+        for (unsigned k = 0; !e && k < x && k < 4; k++) { char info[256] = ""; int r = nvmlGetExcludedDeviceInfoByIndex(k, info);
+            printf("libnvidia-ml.dylib: excluded %u rc=%d bus=%.32s uuid=%.80s\n", k, r, info + 36, info + 68); }
+    }
+    RT(nvmlDeviceGetHandleByIndex_v2(0, &dev)); RT(nvmlDeviceGetName(dev, name, sizeof name));
     RT(nvmlDeviceGetUUID(dev, uuid, sizeof uuid)); RT(nvmlDeviceGetMemoryInfo(dev, &m));
     OPT(nvmlDeviceGetTemperature(dev, 0, &temp), "temperature"); OPT(nvmlDeviceGetUtilizationRates(dev, &u), "utilization");
     OPT(nvmlDeviceGetPowerUsage(dev, &mw), "power"); OPT(nvmlDeviceGetFanSpeed(dev, &fan), "fan");
