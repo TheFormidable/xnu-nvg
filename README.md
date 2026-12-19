@@ -26,7 +26,7 @@ Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 **Hecho el 18-dic** (detalle en el CHANGELOG):
 - **CUDA de punta a punta** en la GPU: contexto, memoria (también la gestionada), cubin sm_120 y kernels, IPC entre procesos, interop con Vulkan, cudart, NVRTC, cuBLAS y OptiX (trace y denoiser).
   - Los programas nativos de macOS usan `libcuda.dylib` y sus hermanas.
-  - llama.cpp compila con clang `-x cuda` y carga en la GPU (`tools/cuda-llama.sh`). Quedan fallos en algunos kernels cuantizados.
+  - llama.cpp compila con clang `-x cuda` y corre en la GPU (`tools/cuda-llama.sh`): Qwen3.5-9B Q4_K_M con 30 de 33 capas en la tarjeta a 35,4 tokens/s; `test-backend-ops` 13 621 OK, 0 FAIL (ox27, 0 Xid).
 - **Cambio de tasa de refresco** (NVGFB 0.1.12), validado por Isaac.
 - **Vulkan propietario para apps de terceros** (`tools/vulkan-apps.sh`): vkcube por el loader de Khronos y Minecraft 26.4.1 con su MoltenVK redirigido (145 FPS vistos en pantalla).
 - **No Man's Sky entra al mundo**, aunque queda una rejilla sobre la imagen. WebGL de Firefox va con el GL de NVIDIA y el de Brave con NVIDIA por ANGLE Metal.
@@ -52,7 +52,7 @@ Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 - PCIe va a x8 8 GT/s y el puerto no admite ASPM L1.
 - Safari no tiene GPU: su sandbox no deja mapear código de `/Library/GPUBundles`.
 - RT de Metal (15/16) está en pausa y no se anuncia. `raster_order_group` sigue fallando.
-- CUDA: algunos kernels cuantizados de llama.cpp fallan (f8_e4m3 MUL_MAT, TOP_K_MASK f16). El NVML de NVIDIA no encuentra la GPU desde un programa nativo; por defecto sirve el propio.
+- CUDA: el NVML de NVIDIA no encuentra la GPU desde un programa nativo; por defecto sirve el propio.
 
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector.
 

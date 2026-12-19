@@ -12,7 +12,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - Memoria unificada (`cuMemAllocManaged`) y OptiX pasan en la GPU sin pánico (ox12).
 - Bibliotecas del toolkit de NVIDIA: NVRTC, cudart, cuBLAS/cuBLASLt, nvfatbin y nvJitLink cargan con sus manifiestos, con dylib nativas (`native/cuda/build_cuda_dylib.sh`).
 - IPC entre procesos (DUP_FOREIGN al RM) e interop con Vulkan (memoria y semáforo por fd) pasan en la GPU.
-- Cadena de compilación en macOS: clang `-x cuda` con el ptxas y el fatbinary de NVIDIA. llama.cpp compila y sus operaciones pasan en la GPU salvo algunas f8 (`tools/cuda-llama.sh`, ox26); `redux.sync` arreglado para clang < 21 (06bcc55) y `-ffast-math` sin `-ffinite-math-only` (01733cc).
+- Cadena de compilación en macOS: clang `-x cuda` con el ptxas y el fatbinary de NVIDIA. llama.cpp compila y corre en la GPU (`tools/cuda-llama.sh`): Qwen3.5-9B Q4_K_M a 35,4 tokens/s con 30/33 capas en la tarjeta y `test-backend-ops` 13 621 OK, 0 FAIL (ox27); `redux.sync` arreglado para clang < 21 (06bcc55) y `-ffast-math` sin `-ffinite-math-only` (01733cc).
 - NVML: por defecto sirve el propio (e127ffe), porque con el de NVIDIA NGX no detectaba la GPU; el de NVIDIA, con `NVG_NVML=nvidia`. `GPU_DETACH_IDS` pasa al RM (908427f).
 
 **Juegos y apps**
