@@ -601,6 +601,7 @@ void NVGMTLArgsUseResource(NVGMTLCommandBuffer *cb, id<MTLResource> resource, MT
 {
     if (!resource) return;
     [cb keep:resource];
+    NVGMTLPassDumpUse(cb, resource, usage, NO);   /* NVG_PASS_DUMP */
     struct nvg_as *as = NVGMTLAccelerationStructureCore(resource);
     if (as) { nvg_as_use(cb.cmd, as); return; }     /* ray tracing package: a structure a shader traces */
     uint64_t rid = 0;
@@ -616,6 +617,7 @@ void NVGMTLArgsUseHeap(NVGMTLCommandBuffer *cb, id<MTLHeap> heap, uint64_t stage
 {
     if (!heap) return;
     [cb keep:heap];
+    NVGMTLPassDumpUse(cb, heap, 0, YES);   /* NVG_PASS_DUMP */
     struct nvg_cmd *c = cb.cmd;
     /* a heap's resources are read and written: Metal gives no usage for useHeap */
     const uint32_t usage = NVG_USAGE_READ | NVG_USAGE_WRITE;

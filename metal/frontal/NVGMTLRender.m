@@ -164,6 +164,7 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
     struct nvg_render_pipeline *_p;
     BOOL _icb;
     BOOL _skip;   /* a placeholder of a pipeline that could not be built (compositor only): its draws are left out */
+    struct nvg_render_color_desc _color[8];   /* NVG_PASS_DUMP: its attachments' blending and write masks */
 }
 @synthesize label = _label;
 - (void)dealloc
@@ -287,6 +288,7 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
 
     NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
     p->_device = device; p->_label = label; p->_vertex = vf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+    memcpy(p->_color, pd.color, sizeof p->_color);
     /* the stages' constexpr samplers (package "texturas"): one that Vulkan cannot express refuses the pipeline */
     NSError *se = nil;
     if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_VERTEX, device, vf, &se) || !NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_FRAGMENT, device, ff, &se)) {
@@ -507,6 +509,7 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
 
     NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
     p->_device = device; p->_label = label; p->_vertex = mf; p->_fragment = ff; p->_icb = d.supportIndirectCommandBuffers;
+    memcpy(p->_color, pd.color, sizeof p->_color);
     NSError *se = nil;
     if (!NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_VERTEX, device, mf, &se) || !NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_FRAGMENT, device, ff, &se) ||
         !NVGMTLAttachStaticSamplers(p, NVG_LAYOUT_OBJECT, device, of, &se)) {
@@ -818,6 +821,16 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     NVGMTLPassDumpBegin(e);   /* NVG_PASS_DUMP: inert unless asked */
     for (NSUInteger k = 0; k < 8; k++) NVGMTLPassDumpBind(e, d.colorAttachments[k].texture, YES);
     NVGMTLPassDumpBind(e, d.depthAttachment.texture, YES);
+    if (NVGMTLPassDumpRecording(e)) {
+        NSMutableString *ls = [NSMutableString stringWithString:@"actions"];
+        for (NSUInteger k = 0; k < 8; k++) {
+            MTLRenderPassColorAttachmentDescriptor *a = d.colorAttachments[k];
+            if (a.texture) [ls appendFormat:@" c%lu:l%lu/s%lu", (unsigned long)k, (unsigned long)a.loadAction, (unsigned long)a.storeAction];
+        }
+        if (d.depthAttachment.texture) [ls appendFormat:@" d:l%lu/s%lu", (unsigned long)d.depthAttachment.loadAction, (unsigned long)d.depthAttachment.storeAction];
+        if (d.stencilAttachment.texture) [ls appendFormat:@" s:l%lu/s%lu", (unsigned long)d.stencilAttachment.loadAction, (unsigned long)d.stencilAttachment.storeAction];
+        NVGMTLPassDumpName(e, ls);
+    }
     if (NVGMTLHangTrace()) {
         for (NSUInteger k = 0; k < 8; k++) {
             MTLRenderPassColorAttachmentDescriptor *a = d.colorAttachments[k];
@@ -887,8 +900,15 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     _skip = state && ((NVGMTLRenderPipelineState *)state)->_skip;
     if (state && NVGMTLPassDumpRecording(self)) {
         NVGMTLRenderPipelineState *p = (NVGMTLRenderPipelineState *)state;
-        NVGMTLPassDumpName(self, [NSString stringWithFormat:@"render %@ v:%@ f:%@", p->_label ?: @"",
-                                  NVGMTLPassDumpFunction(p->_vertex), NVGMTLPassDumpFunction(p->_fragment)]);
+        NSMutableString *cs = [NSMutableString string];
+        for (unsigned i = 0; i < 8; i++) {
+            const struct nvg_render_color_desc *c = &p->_color[i];
+            if (!c->pixel_format) continue;
+            [cs appendFormat:@" c%u:f%u/wm%x", i, c->pixel_format, c->write_mask];
+            if (c->blending) [cs appendFormat:@"/b%u,%u,%u,%u,%u,%u", c->rgb_op, c->src_rgb, c->dst_rgb, c->alpha_op, c->src_alpha, c->dst_alpha];
+        }
+        NVGMTLPassDumpName(self, [NSString stringWithFormat:@"render %@ v:%@ f:%@%@", p->_label ?: @"",
+                                  NVGMTLPassDumpFunction(p->_vertex), NVGMTLPassDumpFunction(p->_fragment), cs]);
     }
     if (state && NVGMTLHangTrace()) {
         NVGMTLRenderPipelineState *p = (NVGMTLRenderPipelineState *)state;
