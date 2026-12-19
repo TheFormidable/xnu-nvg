@@ -20,7 +20,8 @@ mkdir -p "$D" || exit 2
 guard_begin "$D/env.txt"
 ( cd "$D" && "$X/s145/run_to.sh" "$S" "$B" "$ICD" 8 4 > "$D/probe.log" 2>&1 ); rc=$?
 ( cd "$D" && "$X/s145/run_to.sh" "$S" "$B" "$ICD" 64 2 > "$D/probe64.log" 2>&1 ); rc2=$?
-echo "rc $rc rc64 $rc2" >> "$D/env.txt"
-grep '^FSI' "$D/probe.log"; grep '^FSI' "$D/probe64.log" | grep -v features
+( cd "$D" && "$X/s145/run_to.sh" "$S" "$B" "$ICD" 8 4 vram > "$D/probevram.log" 2>&1 ); rc3=$?
+echo "rc $rc rc64 $rc2 rcvram $rc3" >> "$D/env.txt"
+grep '^FSI' "$D/probe.log"; grep '^FSI' "$D/probe64.log" | grep -v features; grep '^FSI' "$D/probevram.log" | grep 'sb memory\|buf_\|FSI [PF]'
 guard_end "$D/env.txt" || exit 10
 exit $rc

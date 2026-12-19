@@ -31,6 +31,8 @@ int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     const char *lib = argc > 1 ? argv[1] : "build/libnvg_vulkan.dylib";
     uint32_t inst_n = argc > 2 ? (uint32_t)atoi(argv[2]) : 8, rounds = argc > 3 ? (uint32_t)atoi(argv[3]) : 4;
+    /* argv[4] = "vram": the buf_* buffer in DEVICE_LOCAL|HOST_VISIBLE|HOST_COHERENT memory (BAR1) instead of system memory */
+    const uint32_t want_sb = argc > 4 && !strcmp(argv[4], "vram") ? 7u : 6u;
     int any = getenv("NVG_PB_ANY_DEVICE") && atoi(getenv("NVG_PB_ANY_DEVICE"));
     void *h = dlopen(lib, RTLD_NOW | RTLD_LOCAL);
     if (!h) FAIL("dlopen %s", dlerror());
@@ -94,7 +96,8 @@ int main(int argc, char **argv) {
         VkMemoryRequirements req; GetBufferMemoryRequirements(dev, bufs[i], &req);
         uint32_t mt = UINT32_MAX;
         for (uint32_t t = 0; t < mp.memoryTypeCount; t++)
-            if ((req.memoryTypeBits & (1u << t)) && (mp.memoryTypes[t].propertyFlags & 6) == 6) { mt = t; break; }
+            if ((req.memoryTypeBits & (1u << t)) && (mp.memoryTypes[t].propertyFlags & (i ? want_sb : 6u)) == (i ? want_sb : 6u)) { mt = t; break; }
+        if (i && mt != UINT32_MAX) printf("FSI sb memory type %u flags 0x%x heap %u\n", mt, mp.memoryTypes[mt].propertyFlags, mp.memoryTypes[mt].heapIndex);
         VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, NULL, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
         VkMemoryAllocateInfo mai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, i ? &fl : NULL, req.size, mt };
         VkDeviceMemory m;
