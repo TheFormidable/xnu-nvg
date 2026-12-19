@@ -10,24 +10,27 @@ static int fails, checks;
 
 int main(void)
 {
-    /* margin: 1/10, clamped; the override wins, 0 is none, never above a third */
-    CHECK(nvg_mm_margin(8 * GB, 0, 0) == 8 * GB / 10);
-    CHECK(nvg_mm_margin(512 * MB, 0, 0) == NVG_MM_MARGIN_MIN);
-    CHECK(nvg_mm_margin(64 * GB, 0, 0) == NVG_MM_MARGIN_MAX);
+    /* margin: none (the driver's budget is the answer); the override holds some back, never above a third */
+    CHECK(nvg_mm_margin(8 * GB, 0, 0) == 0);
+    CHECK(nvg_mm_margin(90 * MB, 0, 0) == 0);
     CHECK(nvg_mm_margin(8 * GB, 1, 0) == 0);
     CHECK(nvg_mm_margin(8 * GB, 1, 300) == 300 * MB);
     CHECK(nvg_mm_margin(8 * GB, 1, 100000) == 8 * GB / 3);
-    CHECK(nvg_mm_margin(90 * MB, 0, 0) == 30 * MB);
-    /* working set: the card of this machine (RTX 5050, 8 GiB) against the reference driver's fixed 29 % */
+    /* working set: the card of this machine (RTX 5050, 8 GiB): the driver's budget as it is */
     const uint64_t card = 8151ull * MB;
-    CHECK(nvg_mm_working_set(card, 0, 0, 0) == card - card / 10);        /* no budget from the driver: the heap */
-    CHECK(nvg_mm_working_set(card, card, 0, 0) == card - card / 10);
-    CHECK(nvg_mm_working_set(card, card, 0, 0) > card - card / 100 * 29 + 1 * GB);   /* about 1.5 GiB more than the fixed reserve */
-    CHECK(nvg_mm_working_set(card, 3 * GB, 0, 0) == 3 * GB - 3 * GB / 10);   /* other processes hold the rest: it follows */
-    CHECK(nvg_mm_working_set(card, 20 * GB, 0, 0) == card - card / 10);       /* a budget above the heap is the heap */
-    CHECK(nvg_mm_working_set(card, card, 1, 0) == card);                      /* NVG_WS_RESERVE_MB=0: all of it */
+    CHECK(nvg_mm_working_set(card, 0, 0, 0) == card);                    /* no budget from the driver: the heap */
+    CHECK(nvg_mm_working_set(card, card, 0, 0) == card);
+    CHECK(nvg_mm_working_set(card, 3 * GB, 0, 0) == 3 * GB);              /* other processes hold the rest: it follows */
+    CHECK(nvg_mm_working_set(card, 20 * GB, 0, 0) == card);               /* a budget above the heap is the heap */
+    CHECK(nvg_mm_working_set(card, card, 1, 512) == card - 512 * MB);     /* NVG_WS_RESERVE_MB=512 */
     CHECK(nvg_mm_working_set(0, 0, 0, 0) == 0);
-    CHECK(nvg_mm_working_set(100 * MB, 0, 0, 0) == 100 * MB - 100 * MB / 3);
+    CHECK(nvg_mm_working_set(100 * MB, 0, 1, 100) == 100 * MB - 100 * MB / 3);
+    /* idle release: the pool goes back once nothing was allocated for NVG_MM_IDLE_POOL_MS, never when nothing is held */
+    CHECK(!nvg_mm_idle_due(10000, 10000, 64 * MB));
+    CHECK(!nvg_mm_idle_due(10000 + NVG_MM_IDLE_POOL_MS - 1, 10000, 64 * MB));
+    CHECK(nvg_mm_idle_due(10000 + NVG_MM_IDLE_POOL_MS, 10000, 64 * MB));
+    CHECK(!nvg_mm_idle_due(10000 + NVG_MM_IDLE_POOL_MS, 10000, 0));
+    CHECK(!nvg_mm_idle_due(5000, 10000, 64 * MB));                         /* a stamp from after now (another thread): not idle */
     /* pool: kept while the card has room (4 x the pool's bytes), fewer as it fills, none when short */
     CHECK(nvg_mm_pool_target(0, 0, 64 * MB) == NVG_MM_POOL_BLOCKS);
     CHECK(nvg_mm_pool_target(8 * GB, 1 * GB, 64 * MB) == 2);

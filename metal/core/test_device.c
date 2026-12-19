@@ -6,6 +6,7 @@
  * table, setBytes, the push words and the edge regions of dispatchThreads are checked thread by thread.
  * Without any Vulkan 1.3 device the test says so and passes (the CI images have none); test_core.sh installs none. */
 #include "nvg_device_internal.h"
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -574,6 +575,8 @@ static void rebuild_tests(const struct nvg_device_info *info0)
     nvg_device_destroy(d);
 }
 
+static _Atomic int idle_calls;
+static void test_idle_hook(struct nvg_device *d, void *p) { (void)d; (void)p; atomic_fetch_add(&idle_calls, 1); }
 int main(void)
 {
     regions();
@@ -623,6 +626,30 @@ int main(void)
         nvg_dev_memory_priority(d, &al2, 0.8f);   /* a freed, non-dedicated one: ignored */
         printf("test_device: driver pages device-local memory: %u\n", cp->pageable);
         nvg_dev_free_memory(d, &big);
+        /* idle release: what the pool keeps goes back once nothing was allocated for NVG_MM_IDLE_POOL_MS (the stamp is
+         * moved back instead of sleeping 5 s), and the packages' idle hook runs from the same thread */
+        pthread_mutex_lock(&d->mu); const struct nvg_alloc_stats held = nvg_alloc_stats(d->alloc); pthread_mutex_unlock(&d->mu);
+        CHECK(held.pooled >= 1 || held.kept_dedicated >= 1);
+        nvg_dev_ext_idle(d, NVG_EXT_APPS, test_idle_hook);
+        void *had_ext = d->ext[NVG_EXT_APPS];
+        if (!had_ext) { pthread_mutex_lock(&d->mu); d->ext[NVG_EXT_APPS] = &idle_calls; pthread_mutex_unlock(&d->mu); }   /* the hook runs only for a slot with state */
+        struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+        atomic_store(&d->mem_ms, (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000 - 6000);
+        struct nvg_alloc_stats after = held;
+        for (int i = 0; i < 40 && (after.pooled || after.kept_dedicated); i++) {
+            nanosleep(&(struct timespec){ 0, 100000000 }, NULL);
+            pthread_mutex_lock(&d->mu); after = nvg_alloc_stats(d->alloc); pthread_mutex_unlock(&d->mu);
+        }
+        CHECK(after.pooled == 0 && after.kept_dedicated == 0 && after.kept_dedicated_bytes == 0);
+        CHECK(atomic_load(&idle_calls) >= 1);
+        nvg_dev_ext_idle(d, NVG_EXT_APPS, NULL);
+        if (!had_ext) { pthread_mutex_lock(&d->mu); d->ext[NVG_EXT_APPS] = NULL; pthread_mutex_unlock(&d->mu); }
+        /* a fresh allocation still works after the release and the pool refills */
+        struct nvg_allocation al3;
+        CHECK(nvg_dev_alloc_memory(d, 0, 4096, 256, &al3, NULL) == 0);
+        nvg_dev_free_memory(d, &al3);
+        printf("test_device: idle release gave back %llu blocks and %llu kept dedicated\n",
+               (unsigned long long)held.pooled, (unsigned long long)held.kept_dedicated);
     }
     nvg_dev_set_args_hook(d, NVG_EXT_APPS, &test_hook);
     device_tests(d);

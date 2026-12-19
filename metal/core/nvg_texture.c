@@ -83,6 +83,7 @@ static int tex_can(struct nvg_device *d, void *p, char *why, size_t n);
 static void tex_detach(struct nvg_device *d, void *p);
 static int tex_attach(struct nvg_device *d, void *p);
 static int tex_finish(struct nvg_device *d, void *p);
+static void tex_idle(struct nvg_device *d, void *p);
 struct tdev *nvg_tex_dev(struct nvg_device *d)
 {
     struct tdev *td = nvg_dev_ext(d, NVG_EXT_TEXTURE, td_make, td_destroy);
@@ -91,6 +92,7 @@ struct tdev *nvg_tex_dev(struct nvg_device *d)
         nvg_dev_set_args_hook(d, NVG_EXT_TEXTURE, &nvg_tex_args_hook);
         nvg_dev_ext_rebuild(d, NVG_EXT_TEXTURE, tex_can, tex_detach, tex_attach);
         nvg_dev_ext_rebuild_finish(d, NVG_EXT_TEXTURE, tex_finish);
+        nvg_dev_ext_idle(d, NVG_EXT_TEXTURE, tex_idle);   /* parked images age out even when the app stops submitting */
         /* the heap's null descriptors for the bindings nothing is bound to (nvg_device.c args_fill_nulls), when package
          * "argumentos" is linked in */
         if (nvg_args_attach) nvg_args_attach(d);
@@ -544,6 +546,17 @@ static uint64_t rc_give_back(struct nvg_device *d, struct tdev *td)
     pthread_mutex_unlock(&td->mu);
     rc_free(d, td, out, k);
     return k ? bytes : 0;
+}
+/* the device's idle thread, about once a second: what was parked more than NVMTL_TEXRC_AGE_NS ago goes back. Before
+ * this, aging ran only at a submit or a park, so an app that stopped kept up to NVMTL_TEXRC_BYTES parked. */
+static void tex_idle(struct nvg_device *d, void *p)
+{
+    struct tdev *td = p;
+    nvmtl_texrc_entry out[NVMTL_TEXRC_N];
+    pthread_mutex_lock(&td->mu);
+    const uint32_t k = td->rc.n ? nvmtl_texrc_age(&td->rc, rc_now(), out) : 0;
+    pthread_mutex_unlock(&td->mu);
+    rc_free(d, td, out, k);
 }
 static int rc_take(struct nvg_device *d, struct tdev *td, const nvmtl_texrc_key *key, VkImage *img, struct nvg_allocation *al)
 {

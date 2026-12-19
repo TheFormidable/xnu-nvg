@@ -289,8 +289,8 @@ static int first_device_local_type(const struct nvg_device *d, uint32_t *type)
         if (nvg_dev_type_device_local(d, i)) { *type = i; return 1; }
     return 0;
 }
-/* recommendedMaxWorkingSetSize: the device-local budget the driver gives this process now, less a small margin
- * (NVG_WS_RESERVE_MB, the one override, in MiB; 0 = no margin). Read each time it is asked, so it follows the other
+/* recommendedMaxWorkingSetSize: the device-local budget the driver gives this process now, as it is (NVG_WS_RESERVE_MB,
+ * the one override, in MiB, holds some back). Read each time it is asked, so it follows the other
  * processes on the card. */
 uint64_t nvg_device_working_set(struct nvg_device *d)
 {
@@ -344,6 +344,80 @@ int nvg_texfmt_a8_native(uint32_t *features)
 #define DPA(name) (d->vk.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 #define QPA(name) (d->qf.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 
+/* ---- idle release (nvg_memmgr.h NVG_MM_IDLE_*) ------------------------------------------------------------------------ */
+static uint64_t mono_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+}
+/* one tick: the packages' parked memory first (it goes back to the allocator), then the allocator's pool if idle */
+static void idle_tick(struct nvg_device *d)
+{
+    pthread_mutex_lock(&d->smu);
+    if (d->pq && !nvg_pq_lost(d->pq)) {
+        for (int i = 0; i < NVG_EXT_SLOTS; i++) {
+            pthread_mutex_lock(&d->mu);
+            void *p = d->ext[i];
+            void (*fn)(struct nvg_device *, void *) = d->ext_idle[i];
+            pthread_mutex_unlock(&d->mu);
+            if (p && fn) fn(d, p);
+        }
+        const uint64_t now = mono_ms(), last = atomic_load_explicit(&d->mem_ms, memory_order_relaxed);
+        pthread_mutex_lock(&d->mu);
+        const struct nvg_alloc_stats st = nvg_alloc_stats(d->alloc);
+        const uint64_t held = st.pooled_bytes + st.kept_dedicated_bytes;
+        const uint32_t n = nvg_mm_idle_due(now, last, held) ? nvg_alloc_trim(d->alloc) : 0;
+        pthread_mutex_unlock(&d->mu);
+#ifdef __APPLE__
+        if (n) nvg_log("NVGMetal: idle %llu ms: %u kept memories given back (%llu MiB)",
+                       (unsigned long long)(now - last), n, (unsigned long long)(held >> 20));   /* once per idle spell */
+#else
+        (void)n; (void)held;
+#endif
+    }
+    pthread_mutex_unlock(&d->smu);
+}
+static void *idle_main(void *arg)
+{
+    struct nvg_device *d = arg;
+    pthread_mutex_lock(&d->imu);
+    while (!d->idle_stop) {
+        struct timespec ts;
+        clock_gettime(CLOCK_REALTIME, &ts);
+        ts.tv_sec += NVG_MM_IDLE_TICK_MS / 1000;
+        pthread_cond_timedwait(&d->icv, &d->imu, &ts);
+        if (d->idle_stop) break;
+        pthread_mutex_unlock(&d->imu);
+        idle_tick(d);
+        pthread_mutex_lock(&d->imu);
+    }
+    pthread_mutex_unlock(&d->imu);
+    return NULL;
+}
+static void idle_start(struct nvg_device *d)
+{
+    const char *e = getenv("NVG_IDLE_RELEASE");
+    if (e && e[0] == '0') return;
+    atomic_store(&d->mem_ms, mono_ms());
+    if (!pthread_create(&d->idle_thr, NULL, idle_main, d)) d->idle_started = 1;
+}
+static void idle_stop(struct nvg_device *d)
+{
+    if (!d->idle_started) return;
+    pthread_mutex_lock(&d->imu);
+    d->idle_stop = 1;
+    pthread_cond_signal(&d->icv);
+    pthread_mutex_unlock(&d->imu);
+    pthread_join(d->idle_thr, NULL);
+    d->idle_started = 0;
+}
+void nvg_dev_ext_idle(struct nvg_device *d, int slot, void (*idle)(struct nvg_device *, void *))
+{
+    if (slot < 0 || slot >= NVG_EXT_SLOTS) return;
+    pthread_mutex_lock(&d->mu); d->ext_idle[slot] = idle; pthread_mutex_unlock(&d->mu);
+}
+
 /* B5: the rebuild's new device is made on the lost device's instance (set only around that nvg_device_create). The
  * instance is the facade's RM client: destroying it frees what the exported fds name (K1 16-dic rebuild_core_probe: same
  * addresses, the bytes gone), so it outlives the lost device. */
@@ -356,6 +430,9 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     if (!d) { nvg_say(why, why_len, "out of memory"); return NULL; }
     pthread_mutex_init(&d->mu, NULL);
     pthread_mutex_init(&d->rmu, NULL);
+    pthread_mutex_init(&d->smu, NULL);
+    pthread_mutex_init(&d->imu, NULL);
+    pthread_cond_init(&d->icv, NULL);
     d->gipa = info->gipa;
     d->info = *info;
     if (info->app) {
@@ -1025,6 +1102,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         VkPipelineLayoutCreateInfo oli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 4, osets, 1, &d->opush };
         if ((r = d->vk.CreatePipelineLayout(d->dev, &oli, NULL, &d->olayout))) { nvg_say(why, why_len, "object layout: %d", r); goto fail; }
     }
+    if (!d->instance_borrowed) idle_start(d);   /* a rebuild's shell is transplanted, never run */
     return d;
 fail:
     nvg_device_destroy(d);
@@ -1191,6 +1269,7 @@ static int alloc_retry(struct nvg_device *d, uint32_t type, uint64_t size, uint6
 }
 int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uint64_t align, struct nvg_allocation *al, void **map)
 {
+    atomic_store_explicit(&d->mem_ms, mono_ms(), memory_order_relaxed);   /* the process is working: its pool is in use */
     uint8_t *base = NULL;
     int e = alloc_retry(d, type, size, align, al, &base);
     if (e) return e < 0 ? e : VK_ERROR_OUT_OF_DEVICE_MEMORY;
@@ -1253,6 +1332,7 @@ void *nvg_cmd_ext(struct nvg_cmd *c, int slot, void *(*make)(struct nvg_cmd *), 
 void nvg_device_destroy(struct nvg_device *d)
 {
     if (!d) return;
+    idle_stop(d);   /* before the packages and the allocator it reaches */
     if (d->dev) d->vk.DeviceWaitIdle(d->dev);
     if (d->pq) {
         pthread_mutex_lock(&d->mu);
@@ -1313,6 +1393,9 @@ void nvg_device_destroy(struct nvg_device *d)
     free(d->pools); free(d->maps); free(d->def); free(d->ready); free(d->free_dpools);
     pthread_mutex_destroy(&d->mu);
     pthread_mutex_destroy(&d->rmu);
+    pthread_mutex_destroy(&d->smu);
+    pthread_mutex_destroy(&d->imu);
+    pthread_cond_destroy(&d->icv);
     for (size_t i = 0; i < d->nrmem; i++) fd_close_(d, d->rmem[i].fd);
     free(d->rmem); free(d->bufs); free(d->info_app);
     free(d);
@@ -2273,11 +2356,21 @@ static void transplant(struct nvg_device *d, struct nvg_device *n)
     if (n->alloc) nvg_allocator_destroy(n->alloc);   /* empty: no block was made */
     if (n->rids) nvg_rid_table_destroy(n->rids);
     pthread_mutex_destroy(&n->mu); pthread_mutex_destroy(&n->rmu);
+    pthread_mutex_destroy(&n->smu); pthread_mutex_destroy(&n->imu); pthread_cond_destroy(&n->icv);
     free(n->pools); free(n->maps); free(n->def); free(n->ready); free(n->free_dpools); free(n->rmem); free(n->bufs); free(n->info_app);
     free(n);
 }
 
+static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len);
+/* one rebuild or one idle tick at a time: the tick reaches the packages and the allocator a rebuild moves */
 int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
+{
+    pthread_mutex_lock(&d->smu);
+    const int r = rebuild_locked(d, why, why_len);
+    pthread_mutex_unlock(&d->smu);
+    return r;
+}
+static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len)
 {
     nvg_say(why, why_len, "ok");
     if (!nvg_pq_lost(d->pq)) return 1;
