@@ -391,7 +391,7 @@ Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la 
 | PC8 | Traductor y S3 de producción viven en `research/` → `shader/` | `research/nvvm_graphics/air2nvvm`, `pb` | P3 |
 | PC9 | `k1-results/` pesa 952 MB en el árbol: sacar a otro repo o releases | `k1-results/` | P3 |
 | PC10 | 104 interruptores `getenv("NVG_…")`: una tabla única, borrar opt-in con sustituto | `native/inproc/nvg_loader.c`, `metal/core/nvg_device.c` | P3 |
-| PC11 | **(en curso: hilo «Completar CUDA al 100 %», bloque PA5+PA6+PC11)** Partir `vfd.c` (7.212 líneas) y `air2nvvm.cpp` por fases; pruebas a `native/tests/`, 38 `.py` de la raíz a `tools/` | `native/`, raíz | P3 |
+| PC11 | Partir `vfd.c` (7.212 líneas) y `air2nvvm.cpp` por fases; pruebas a `native/tests/`, 38 `.py` de la raíz a `tools/` | `native/`, raíz | P3 **Parcial 19-dic** (ecabf967): `vfd.c` partido por fases en `native/vfd/` (controles, altas, mapeos, memoria, genéricos; misma unidad de compilación, preprocesado idéntico, host 204 PASS). Sin hacer: `air2nvvm.cpp` (hilo AIR), mover pruebas y los 38 `.py` (los importan scripts y el Mac por su ruta) |
 
 Orden sugerido: PA1+PA2 (cortos, nube) → PA3 → PA4+PC1 → PB7/PB10 → PA5/PA6/PC2 → resto. Lo de K1 espera a que Isaac
 libere la GPU.
