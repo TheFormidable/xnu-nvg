@@ -58,7 +58,7 @@ Lo que falló (cada uno a su fila; al cerrarlo, marcar la fila con el commit):
 | `audit.metal` | 3/10: `a_bary`/`a_interp` sin función de vértice en la sonda | S10 |
 | RT | `NVGMETAL_RT` 15/16 | M36 |
 | mesh-object | ~~command buffer en estado 5 (error)~~ PASS ronda 54 (ddf42e81); mesh-object-tg PASS ronda 56 | M11 |
-| texturas / caps | Memoryless creada cuando debía rechazarse; MSAA 2x sin bordes multimuestra (136/137) | M37 |
+| texturas / caps | Memoryless creada cuando debía rechazarse; MSAA 2x sin bordes multimuestra (136/137) | M37. **19-dic**: FUNCTION_POINTERS_RENDER on (tools/tanda/sondas/vftrender.m: tablas de vertex y fragment, 0/8192, k1-results/vftrender-20261219-1749); solo queda ICB_GPU (M12 fase 2) |
 | Ajedrez | ~~18 informes `Chess-*.ips` con el GL de NVIDIA~~ arreglado 1230739 (límite de NV_MEMORY_MAPPER), 0 informes desde reinicio7 | G1/G2 (hilo GL) |
 | CUDA | **Hecho 18-dic** (ox9): libcuda 620.70.06 sobre NVGRM+UVM, contexto, `cuMemAlloc`, kernel sm_120 verificado por CPU; OptiX con RT cores, caché en disco y denoiser. Prueba: `tools/tanda/70-cuda.sh DIR optix`. Abierto: la librería retiene el contexto primario tras el denoiser (INFO) | CUDA |
 | ASPM L1 | el puerto superior no admite L1 | R8 (hardware, nada que hacer) |

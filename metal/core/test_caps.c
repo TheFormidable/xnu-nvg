@@ -80,7 +80,8 @@ static void table_as_shipped(void)
     }
     /* FUNCTION_POINTERS: vissum rondas 17 y 18 (15-dic), nvgmetal_compute vft 0/300 */
     CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_FUNCTION_POINTERS, NULL, 0), "FUNCTION_POINTERS validated in vissum rondas 17-18");
-    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FUNCTION_POINTERS_RENDER, NULL, 0), "FUNCTION_POINTERS_RENDER pending");
+    /* FUNCTION_POINTERS_RENDER: vftrender 0/8192 (19-dic, k1-results/vftrender-20261219-1749) */
+    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_FUNCTION_POINTERS_RENDER, NULL, 0), "FUNCTION_POINTERS_RENDER validated by vftrender");
     /* final42 (19-dic, k1-results/final42-20261219-001303): msaa-2 / msaa-8 PASS, amplification 0/8192, sample-positions 0/320
      * and dylib 0/256 on the RTX 5050; each still follows its driver gate */
     static const int on_final42[] = { NVG_CLAIM_SAMPLES_2, NVG_CLAIM_SAMPLES_8, NVG_CLAIM_VERTEX_AMPLIFICATION,
@@ -91,7 +92,7 @@ static void table_as_shipped(void)
         CHECK(nvg_claim_row(on_final42[j])->state == NVG_CLAIM_ON, "%s validated in final42", nvg_claim_row(on_final42[j])->id);
     for (int i = 0; i < NVG_CLAIM_COUNT; i++) {
         int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 || i == NVG_CLAIM_BARYCENTRICS ||
-                     i == NVG_CLAIM_FUNCTION_POINTERS;
+                     i == NVG_CLAIM_FUNCTION_POINTERS || i == NVG_CLAIM_FUNCTION_POINTERS_RENDER;
         for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++) listed |= i == on_k1_0645[j];
         for (unsigned j = 0; j < sizeof on_final42 / sizeof *on_final42; j++) listed |= i == on_final42[j];
         CHECK(listed || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);

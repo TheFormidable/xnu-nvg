@@ -45,7 +45,7 @@ enum nvg_claim {
 #define NVG_CLAIM_STATE_SAMPLE_POSITIONS NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_BARYCENTRICS NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_FUNCTION_POINTERS NVG_CLAIM_ON
-#define NVG_CLAIM_STATE_FUNCTION_POINTERS_RENDER NVG_CLAIM_PENDING
+#define NVG_CLAIM_STATE_FUNCTION_POINTERS_RENDER NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_DYNAMIC_LIBRARIES NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_VERTEX_AMPLIFICATION NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLES_2 NVG_CLAIM_ON
@@ -97,7 +97,7 @@ struct nvg_claim_row {
     { "SAMPLE_POSITIONS", "areProgrammableSamplePositionsSupported", "nvgmetal_render:sample-positions", "final42 19-dic (k1-results/final42-20261219-001303/checks.txt): AIR M9 sample-positions 0.75 0 of 320 pixels wrong, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
     { "BARYCENTRICS", "supportsShaderBarycentricCoordinates", "nvgmetal_render:barycentrics", "vissum ronda 12 15-dic (k1-results/vissum-20261215/ronda12): nvgmetal_render barycentrics 0 of 4096 pixels wrong, NVGMETAL_RENDER PASS 246/246 (250/250 NVG_MESH=1), 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
     { "FUNCTION_POINTERS", "supportsFunctionPointers", "nvgmetal_compute:vft", "vissum rondas 17 y 18 15-dic (k1-results/vissum-20261215/ronda17, ronda18): nvgmetal_compute vft 0 of 300 wrong (two visible functions through a table, one entry empty), 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
-    { "FUNCTION_POINTERS_RENDER", "supportsFunctionPointersFromRender", "nvgmetal_render:vft", "", NVG_CLAIM_PENDING, 0, { -1 } }, \
+    { "FUNCTION_POINTERS_RENDER", "supportsFunctionPointersFromRender", "vftrender", "vftrender 19-dic (k1-results/vftrender-20261219-1749, 96155a1d): vertex and fragment visible function tables, 0/8192 wrong, 0 Xid, RTX 5050, final48", NVG_CLAIM_ON, 0, { -1 } }, \
     { "DYNAMIC_LIBRARIES", "supportsDynamicLibraries", "nvgmetal_compute:dylib", "final42 19-dic (k1-results/final42-20261219-001303/40-air/compute.log): nvgmetal_compute dylib linked and preloaded 0 of 256 wrong, compute 63/63, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
     { "VERTEX_AMPLIFICATION", "supportsVertexAmplificationCount", "nvgmetal_render:amplification", "final42 19-dic (k1-results/final42-20261219-001303/checks.txt): AIR M10 amplification 0 of 8192 pixels wrong, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
     { "SAMPLES_2", "supportsTextureSampleCount:2", "metaltest:msaa", "final42 19-dic (k1-results/final42-20261219-001303/46-mtl-rechazos/caps.log): section msaa-2 PASS 5/5, 0 wrong over 3782 interior pixels, RTX 5050, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
