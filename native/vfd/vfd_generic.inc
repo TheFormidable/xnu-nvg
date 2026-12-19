@@ -2,7 +2,7 @@
  * it shares vfd.c's static state and is not a translation unit of its own. */
 int nvg_vfd_usermode_probe(nvg_vfd fd,struct nvg_map_result *out){
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -23,7 +23,7 @@ int nvg_vfd_usermode_probe(nvg_vfd fd,struct nvg_map_result *out){
 }
 /* No channel exists during the write/remap/clear proof. */
 int nvg_vfd_enable_packet_probe(nvg_packet_fn fn){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!zero_memory||!fn)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&packet_stage)rc=16;
@@ -32,7 +32,7 @@ int nvg_vfd_enable_packet_probe(nvg_packet_fn fn){
 }
 int nvg_vfd_packet_probe(nvg_vfd fd,struct nvg_map_result *out){
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -60,7 +60,7 @@ int nvg_vfd_packet_probe(nvg_vfd fd,struct nvg_map_result *out){
  * A timeout is an observation, not transport ambiguity: caller disables
  * and destroys the channel without retrying. */
 int nvg_vfd_enable_submit_probe(nvg_submit_fn fn){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!packet_stage||!usermode_map||!fn)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&submit_one)rc=16;
@@ -70,7 +70,7 @@ int nvg_vfd_enable_submit_probe(nvg_submit_fn fn){
 int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out){
     if(!nvg_submit_waves(count))return 22;
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     /* K1 boot 11: the first submission came back EBADF (9) before reaching the GPU; say which gate refused it. */
     if(!ready||i<0)fprintf(stderr,"NVG_SUBMIT_GATE ready=%d handle_found=%d count=%u\n",ready?1:0,i>=0,count);
@@ -123,7 +123,7 @@ int nvg_vfd_submit_probe(nvg_vfd fd,unsigned count,struct nvg_submit_result *out
 }
 static int memory_probe(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out,int zero){
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -402,7 +402,7 @@ static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
     /* NVG_CONTROL_DUMP (diagnostics): the parameters of small generic controls before and after RM */
     const int dump=arg->size&&arg->size<=64&&getenv("NVG_CONTROL_DUMP");
     if(dump){fprintf(stderr,"NVG_CONTROL_DUMP in  cmd=0x%x",arg->cmd);for(uint32_t k=0;k<arg->size;k+=4)fprintf(stderr," %08x",*(const uint32_t*)((const char*)local+k));fputc('\n',stderr);}
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd);rc=9;uint32_t native=0,status=UINT32_MAX;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
@@ -599,7 +599,7 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
 }
 int nvg_vfd_dma_map(nvg_vfd fd,struct nvg_dma_map *arg){
     if(!arg)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -638,7 +638,7 @@ int nvg_vfd_dma_map(nvg_vfd fd,struct nvg_dma_map *arg){
 }
 int nvg_vfd_dma_unmap(nvg_vfd fd,struct nvg_dma_unmap *arg){
     if(!arg)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -667,7 +667,7 @@ int nvg_vfd_dma_unmap(nvg_vfd fd,struct nvg_dma_unmap *arg){
 /* Host-only terminal worker cleanup. No arbitrary guest handle is
  * accepted: use the root recorded by this registry. No child profile. */
 int nvg_vfd_worker_free_root(nvg_vfd fd){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;struct nvg_rm_free f={0};
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -749,7 +749,7 @@ static void release_object(unsigned j){
     }
 }
 int nvg_vfd_close(nvg_vfd fd){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         unsigned object=handles[i].object;
@@ -760,7 +760,7 @@ int nvg_vfd_close(nvg_vfd fd){
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_shutdown(void){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=0;
     for(int i=0;i<handles_hw;i++)if(handles[i].token){rc=16;break;}
     if(!rc){ready=0;context=NULL;version_query=NULL;card_query=NULL;device_open=NULL;index_query=NULL;register_query=NULL;root_alloc=NULL;root_free=NULL;gpu_info=NULL;root_discovery=NULL;heap_query=NULL;legacy_local_query=NULL;system_memory_query=NULL;os_descriptor_query=NULL;pmap_start=NULL;pmap_update=NULL;pmap_end=NULL;va_dup=NULL;surface_share=NULL;roundtrip=NULL;zero_memory=NULL;notifier_read=NULL;userd_read=NULL;usermode_map=NULL;packet_stage=NULL;submit_one=NULL;dma_map=NULL;dma_unmap=NULL;os_event=NULL;event_wait=NULL;memset(&ops,0,sizeof(ops));}
@@ -774,7 +774,7 @@ int nvg_vfd_shutdown(void){
  * so RM records that connection as the event's file and nv_post_event bumps
  * its count; the fd field becomes the connection identity RM looks up. */
 int nvg_vfd_enable_os_events(nvg_os_event_fn fn,nvg_event_wait_fn wait){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!root_discovery||!register_query||!index_query||!fn||!wait)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&(os_event||event_wait))rc=16;
@@ -795,7 +795,7 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
     /* The event file registers itself: Linux ICDs pass the fd of the file the
      * ioctl is issued on. Any other descriptor is refused. */
     if(guest_fd<0||(uint32_t)guest_fd!=arg->fd)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         unsigned j=handles[i].object;
@@ -878,7 +878,7 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
     if(start<0)return 5;
     if(timeout_ms>0)deadline=start+(int64_t)timeout_ms*1000;
     for(;;){
-        pthread_mutex_lock(&lock);
+        nvg_lock_timed(&lock,&lock_wait);
         int rc=0,ready_count=0;unsigned pin=OBJECT_MAX;uintptr_t cookie=0;uint32_t seen=0;
         /* the objects this call sampled, at most n (<= HANDLE_MAX): per-call scratch, not per-object arrays (32 KiB + 16 KiB
          * zeroed under the lock on every pass of every poll: the bzero K1 12-dic's sample of the completion path showed) */
@@ -922,7 +922,7 @@ int nvg_vfd_event_poll(const nvg_vfd *fds,const int16_t *events,int16_t *revents
         pthread_mutex_unlock(&lock);
         uint64_t out=0;
         rc=event_wait(context,cookie,seen,(uint32_t)slice,&out);
-        pthread_mutex_lock(&lock);release_object(pin);pthread_mutex_unlock(&lock);
+        nvg_lock_timed(&lock,&lock_wait);release_object(pin);pthread_mutex_unlock(&lock);
         if(rc)return rc;
         /* reference-driver selector 6: CAPPED (5) cannot sleep; ABORTED (6) is
          * interruption; SPURIOUS (7) is not readiness. Back off on the
@@ -958,7 +958,7 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
     struct nvg_rm_event_params p;memcpy(&p,(const void*)(uintptr_t)arg->params,sizeof(p));
     if(p.client!=arg->root||(p.resource&&p.resource!=arg->parent)||p.cls!=NVG_RM_OS_EVENT||p.data!=data||
        (p.index&~(NVG_RM_EVENT_FLAGS|(NVG_RM_EVENT_INDEX_MAX-1))))return 95;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(ctl),f=find(file),rc=9;
     if(ready&&i>=0&&f>=0){
         struct object *o=&objects[handles[i].object],*d=&objects[handles[f].object];
@@ -1018,7 +1018,7 @@ int nvg_vfd_alloc_event(nvg_vfd ctl,nvg_vfd file,struct nvg_rm_alloc *arg,uint64
 int nvg_vfd_census(struct nvg_vfd_census *out){
     if(!out)return 22;
     memset(out,0,sizeof(*out));
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     for(int i=0;i<handles_hw;i++)if(handles[i].token)out->handles++;
     for(unsigned j=0;j<objects_hw;j++){
         const struct object *o=&objects[j];
@@ -1063,13 +1063,13 @@ static struct discovery_root *uvm_root(uint32_t client){
     return matches==1?found:NULL;
 }
 int nvg_vfd_uvm_client(uint32_t client){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=client&&uvm_root(client)?0:22;
     pthread_mutex_unlock(&lock);return rc;
 }
 /* The one client of this process that holds nvidia-uvm's VA space with its Device and Subdevice. */
 int nvg_vfd_uvm_sole_client(uint32_t *client){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     uint32_t found=0;unsigned matches=0;
     for(unsigned k=0;k<objects_hw;k++)if(objects[k].refs&&!objects[k].device&&!objects[k].root_uncertain)
         for(unsigned j=0;j<objects[k].roots_hw;j++){
@@ -1081,7 +1081,7 @@ int nvg_vfd_uvm_sole_client(uint32_t *client){
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_uvm_object(uint32_t client,int kind,uint32_t guest,uint32_t *native){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     struct discovery_root *r=guest?uvm_root(client):NULL;
     int rc=22;
     if(r)switch(kind){
@@ -1103,19 +1103,19 @@ int nvg_vfd_uvm_object(uint32_t client,int kind,uint32_t guest,uint32_t *native)
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_uvm_heap_at(uint32_t client,uint64_t va,uint64_t bytes,uint32_t *memory,uint64_t *offset){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     struct discovery_root *r=uvm_root(client);struct discovery_heap_extra *h=r?uvm_heap_at(r,va,bytes,offset):NULL;
     if(h)*memory=h->handle;
     pthread_mutex_unlock(&lock);return h?0:22;
 }
 void nvg_vfd_uvm_va_registered(uint32_t client,uint32_t guest,uint64_t serial){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     struct discovery_root *r=uvm_root(client);
     if(r&&r->va_uvm&&r->va_guest==guest)r->va_uvm_serial=serial;
     pthread_mutex_unlock(&lock);
 }
 void nvg_vfd_uvm_va_unregistered(uint64_t serial){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     for(unsigned k=0;k<objects_hw;k++)if(objects[k].refs)
         for(unsigned j=0;j<objects[k].roots_hw;j++)
             if(objects[k].roots[j].va_uvm_serial==serial)objects[k].roots[j].va_uvm_serial=0;

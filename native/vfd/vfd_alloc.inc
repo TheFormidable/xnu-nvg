@@ -224,7 +224,7 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
     if(arg->flags)return 95;
     if(!arg->client||!arg->parent||!arg->object||!arg->source_client||
        !arg->source_object||arg->client==arg->source_client)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -303,7 +303,7 @@ static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uin
 int nvg_vfd_rm_share(nvg_vfd fd,struct nvg_share57 *arg){
     if(!arg)return 14;
     if(!arg->client||!arg->object||arg->object==arg->client)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -491,14 +491,14 @@ static struct {uint64_t serial,base,length;} uvm_ranges[UVM_RECORD_MAX];
 static struct {uint64_t serial,base,length,offset;uint32_t client,memory;} uvm_maps[UVM_RECORD_MAX];
 static unsigned uvm_ranges_hw,uvm_maps_hw;
 void nvg_vfd_uvm_range_created(uint64_t serial,uint64_t base,uint64_t length){
-    pthread_mutex_lock(&lock);unsigned k=0;
+    nvg_lock_timed(&lock,&lock_wait);unsigned k=0;
     while(k<uvm_ranges_hw&&uvm_ranges[k].serial)k++;
     if(k<UVM_RECORD_MAX&&serial&&length&&base<=UINT64_MAX-length){if(k>=uvm_ranges_hw)uvm_ranges_hw=k+1;uvm_ranges[k].serial=serial;uvm_ranges[k].base=base;uvm_ranges[k].length=length;}
     else fprintf(stderr,"NVG_UVM_RANGE_UNRECORDED base=0x%llx length=0x%llx\n",(unsigned long long)base,(unsigned long long)length);
     pthread_mutex_unlock(&lock);
 }
 void nvg_vfd_uvm_mapped(uint64_t serial,uint32_t client,uint32_t memory,uint64_t base,uint64_t length,uint64_t offset){
-    pthread_mutex_lock(&lock);unsigned k=0,inside=0;
+    nvg_lock_timed(&lock,&lock_wait);unsigned k=0,inside=0;
     for(unsigned j=0;j<uvm_ranges_hw;j++)if(uvm_ranges[j].serial==serial&&base>=uvm_ranges[j].base&&length&&
         base-uvm_ranges[j].base<=uvm_ranges[j].length&&length<=uvm_ranges[j].length-(base-uvm_ranges[j].base))inside=1;
     while(k<uvm_maps_hw&&uvm_maps[k].serial)k++;
@@ -508,12 +508,12 @@ void nvg_vfd_uvm_mapped(uint64_t serial,uint32_t client,uint32_t memory,uint64_t
     pthread_mutex_unlock(&lock);
 }
 void nvg_vfd_uvm_unmapped(uint64_t serial,uint64_t base,uint64_t length){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     for(unsigned k=0;k<uvm_maps_hw;k++)if(uvm_maps[k].serial==serial&&uvm_maps[k].base<base+length&&base<uvm_maps[k].base+uvm_maps[k].length)uvm_maps[k].serial=0;
     pthread_mutex_unlock(&lock);
 }
 void nvg_vfd_uvm_freed(uint64_t serial,uint64_t base){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     for(unsigned j=0;j<uvm_ranges_hw;j++)if(uvm_ranges[j].serial==serial&&uvm_ranges[j].base==base){
         for(unsigned k=0;k<uvm_maps_hw;k++)if(uvm_maps[k].serial==serial&&uvm_maps[k].base>=base&&uvm_maps[k].base-base<uvm_ranges[j].length)uvm_maps[k].serial=0;
         uvm_ranges[j].serial=0;
@@ -597,7 +597,7 @@ static int worker_alloc_notifier(struct object *o,struct nvg_rm_alloc *arg){
 int nvg_vfd_context_dma39(nvg_vfd fd,struct nvg_context_dma39 *arg){
     if(!arg)return 14;
     if(arg->cls!=NVG_RM_CONTEXT_DMA||arg->selector||!arg->root||!arg->object)return 95;
-    pthread_mutex_lock(&lock);int i=find(fd),rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->root);
         if(o->device)rc=25;
@@ -801,7 +801,7 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
     union {struct nvg_channel_control_word w;struct nvg_channel_schedule sched;struct nvg_class_engine cls;} p={0};
     if(arg->flags||arg->size!=size)return 95;
     int rc=caps_copyin(&p,arg->params,size);if(rc)return rc;
-    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd);rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         struct discovery_channel *c=worker_find_channel(r,arg->object);
@@ -887,7 +887,7 @@ static int worker_tsg_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(p))return 95;
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
     if(p.enable>1||p.skip_submit||p.skip_enable)return 95;
-    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd);rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         struct discovery_tsg *t=NULL;unsigned members=0;
@@ -959,7 +959,7 @@ static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg){
     if(p.count>8)return 95;
     /* 17-dic: any notification index (no list of our own); RM validates each against its table */
     memset(p.indices+p.count,0,(8-p.count)*sizeof(uint32_t));
-    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd);rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         struct discovery_semaphore *sem=worker_find_sem(r,arg->object);
@@ -997,7 +997,7 @@ static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(p))return 95;
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
     if(p.mode>2||p.pad||(p.mode!=2&&p.va))rc=95;
-    pthread_mutex_lock(&lock);int i=find(fd);if(!rc)rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd);if(!rc)rc=9;
     if(rc==9&&ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         struct discovery_channel *c=worker_find_channel(r,p.channel);
@@ -1038,7 +1038,7 @@ static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(p))return 95;
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
     if((p.flags&~3u)||p.gfxp>2||p.cilp>2||p.route_flags||p.route_pad||p.route)rc=95;
-    pthread_mutex_lock(&lock);int i=find(fd);if(!rc)rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd);if(!rc)rc=9;
     if(rc==9&&ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         struct discovery_channel *c=worker_find_channel(r,p.channel);
@@ -1068,7 +1068,7 @@ static int worker_ctx_buffer_size(nvg_vfd fd,struct nvg_rm_control *arg){
     _Static_assert(sizeof(p)==16,"NV2080_CTRL_GR_GET_CTX_BUFFER_SIZE_PARAMS");
     if(arg->flags||arg->size!=sizeof(p))return 95;
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
-    pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd);rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         struct discovery_channel *c=worker_find_channel(r,p.channel);
@@ -1100,7 +1100,7 @@ static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(p))return 95;
     int rc=caps_copyin(&p,arg->params,sizeof(p));if(rc)return rc;
     if(p.action>2||p.notify_state>1||p.pad[0]||p.pad[1]||p.pad[2]||p.info32||p.info16||p.pad2||p.event>=NVG_RM_EVENT_INDEX_MAX)rc=95;
-    pthread_mutex_lock(&lock);int i=find(fd);if(!rc)rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd);if(!rc)rc=9;
     if(rc==9&&ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         int named=0;
@@ -1127,7 +1127,7 @@ static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg){
     uint32_t h=0;
     if(arg->flags||arg->size!=sizeof(h))return 95;
     int rc=caps_copyin(&h,arg->params,sizeof(h));if(rc)return rc;
-    pthread_mutex_lock(&lock);int i=find(fd);rc=9;uint32_t native=0;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd);rc=9;uint32_t native=0;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
         if(r&&h)for(unsigned k=0;k<LT_N(r,events);k++)
@@ -1261,7 +1261,7 @@ static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg){
     unsigned n[5]={0};uint32_t processed=0;
     int said=0,said_rc=0;uint32_t said_status=0;
     if(!rc){
-        pthread_mutex_lock(&lock);int i=find(fd);rc=9;
+        nvg_lock_timed(&lock,&lock_wait);int i=find(fd);rc=9;
         if(ready&&i>=0){
             struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->client);
             struct discovery_mapper *m=NULL;

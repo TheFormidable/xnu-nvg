@@ -35,6 +35,9 @@ struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;int sx;int fl;};  
 static struct entry table[LIMIT];
 static uint64_t generations[LIMIT];
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+#include "lock_wait.h"
+static struct nvg_lock_wait lock_wait={.name="guest_fd"};
+__attribute__((destructor)) static void lock_wait_at_exit(void){nvg_lock_wait_report(&lock_wait);}
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int duplicate_native(int fd);
 static int map_error(int e){
@@ -336,7 +339,7 @@ static struct record_lock record_locks[LIMIT];
 /* Host-only pre-fork check. OFD locks would be inherited with the wrong
  * process ownership; never duplicate them or virtual GPU resources. */
 int nvg_guest_fork_allowed(void){
-    pthread_mutex_lock(&lock);int ok=1;
+    nvg_lock_timed(&lock,&lock_wait);int ok=1;
     for(int i=0;i<LIMIT;i++)if(record_locks[i].used||virtual_kind(table[i].kind)){ok=0;break;}
     pthread_mutex_unlock(&lock);return ok;
 }
@@ -392,7 +395,7 @@ int nvg_worker_lockf(int fd,int cmd,int64_t length){
     int saved=errno,rc=0;uint64_t generation=0;int64_t start=0;
     for(int first=1;;first=0){
         int conflict=0;
-        pthread_mutex_lock(&lock);
+        nvg_lock_timed(&lock,&lock_wait);
         if(!live(fd)||( !first&&generation!=generations[fd]))rc=9;
         else if(table[fd].kind!=HOST)rc=95;
         else{
@@ -464,7 +467,7 @@ static int import_native(int host,int cloexec,int socket_only){
     if(socket_only==2?!S_ISCHR(st.st_mode):socket_only?!S_ISSOCK(st.st_mode):(!S_ISREG(st.st_mode)&&!S_ISFIFO(st.st_mode)&&!S_ISDIR(st.st_mode))){
         close_native(owned);return fail(95);
     }
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=slot(3);
     if(i>=0)table[i]=(struct entry){HOST,owned,cloexec,0,0,0,0};
     pthread_mutex_unlock(&lock);
@@ -476,7 +479,7 @@ int nvg_guest_import_socket(int host,int cloexec){return import_native(host,cloe
 int nvg_guest_import_socket_flags(int host,int cloexec,unsigned flags){
     int g=import_native(host,cloexec,1);
     if(g<0||!flags)return g;
-    pthread_mutex_lock(&lock);int sx=sx_new(flags);
+    nvg_lock_timed(&lock,&lock_wait);int sx=sx_new(flags);
     if(sx)table[g].sx=sx;
     pthread_mutex_unlock(&lock);
     if(!sx){(void)nvg_guest_close(g);return fail(24);}
@@ -484,13 +487,13 @@ int nvg_guest_import_socket_flags(int host,int cloexec,unsigned flags){
 }
 /* The socket extras of fd with one reference taken (0: none; -1: EBADF/ENOTSOCK-like). *flags as recorded. */
 int nvg_guest_sock_acquire(int fd,unsigned *flags){
-    pthread_mutex_lock(&lock);int sx=0;
+    nvg_lock_timed(&lock,&lock_wait);int sx=0;
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
     if(table[fd].kind==HOST&&table[fd].sx){sx=table[fd].sx;sx_ref(sx);}
     if(flags)*flags=sx?sockxs[sx-1].flags:0;
     pthread_mutex_unlock(&lock);return sx;
 }
-void nvg_guest_sock_release(int sx){pthread_mutex_lock(&lock);sx_unref(sx);pthread_mutex_unlock(&lock);}
+void nvg_guest_sock_release(int sx){nvg_lock_timed(&lock,&lock_wait);sx_unref(sx);pthread_mutex_unlock(&lock);}
 /* Per-description serialisation (which: 0 send, 1 receive); valid while a reference is held. */
 void nvg_guest_sock_lock(int sx,int which,int on){
     if(sx<=0||sx>SX_LIMIT)return;
@@ -506,7 +509,7 @@ int nvg_guest_sock_bound(int fd,const char *path,int lockfd){
     struct stat st;int old=errno,rc=lstat(path,&st),e=errno;errno=old;
     if(rc)return fail(map_error(e));
     if(strlen(path)>=sizeof sockxs[0].path)return fail(36);
-    pthread_mutex_lock(&lock);rc=0;
+    nvg_lock_timed(&lock,&lock_wait);rc=0;
     if(!live(fd)||table[fd].kind!=HOST)rc=9;
     else{
         if(!table[fd].sx&&!(table[fd].sx=sx_new(0)))rc=24;
@@ -519,12 +522,12 @@ static ssize_t (*seq_io)(int,void*,size_t,int);
 void nvg_guest_seq_io_hook(ssize_t (*fn)(int,void*,size_t,int)){seq_io=fn;}
 static int seqpacket_fd(int fd){unsigned f=0;int sx=nvg_guest_sock_acquire(fd,&f);if(sx>0)nvg_guest_sock_release(sx);return sx>0&&(f&1);}
 int nvg_guest_device_role(int fd){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int role=live(fd)?(table[fd].kind==CONTROL?1:table[fd].kind==DEVICE?2:0):0;
     pthread_mutex_unlock(&lock);return role;
 }
 int nvg_guest_open_control(const char *path,int flags){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=slot(3),rc=0;nvg_vfd token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_vfd_open(path,flags,&token)))
@@ -536,7 +539,7 @@ int nvg_guest_open_control(const char *path,int flags){
 }
 /* /dev/nvidia-uvm: ENODEV without NVGUVM.kext, as before it existed. */
 int nvg_guest_open_uvm(int flags){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=slot(3),rc=0;uint32_t token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_uvm_open(flags,&token)))
@@ -551,7 +554,7 @@ int nvg_guest_eventfd(unsigned initval,int flags){
     if(flags&~(1|0x800|0x80000))return fail(22);
     nvg_vfd token=0;int rc=efd_create(initval,flags&1,!!(flags&0x800),&token);
     if(rc)return fail(rc);
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=slot(3);
     if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0,0,0};
     pthread_mutex_unlock(&lock);
@@ -565,7 +568,7 @@ int nvg_guest_timerfd_create(int clockid,int flags){
     nvg_vfd token=0;int rc=efd_create(0,0,!!(flags&0x800),&token);
     if(rc)return fail(rc);
     if((rc=tfd_register(token,clockid==0||clockid==8))){(void)efd_unref(token);return fail(rc);}
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=slot(3);
     if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0,0,0};
     pthread_mutex_unlock(&lock);
@@ -618,14 +621,14 @@ int nvg_guest_shm_unlink(const char *name){
 }
 /* Takes a reference on an eventfd descriptor's counter: 0, EBADF, or 1 for another kind. */
 static int event_token(int fd,nvg_vfd *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=EVENT)rc=1;
     else if(!(rc=efd_ref(table[fd].token)))*out=table[fd].token;
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_guest_uvm_token(int fd,uint32_t *out){
-    pthread_mutex_lock(&lock);int rc=0;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=UVM)rc=25;
     else *out=(uint32_t)table[fd].token;
@@ -634,7 +637,7 @@ int nvg_guest_uvm_token(int fd,uint32_t *out){
 /* Stage 145 (zero-copy): a control descriptor that names an IOSurface plane for vkAllocateMemory's OPAQUE_FD import
  * (vfd.c import_surface). Close-on-exec; the ICD owns it after a successful import, the caller closes it otherwise. */
 int nvg_guest_surface_token(uint32_t surface,uint32_t plane,uint64_t size){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=slot(3),rc=0;nvg_vfd token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_vfd_open("/dev/nvidiactl",2|0x80000,&token))){
@@ -657,7 +660,7 @@ int nvg_guest_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint
 }
 int nvg_guest_dup(int fd,int minimum,int cloexec){
     if(minimum<0||minimum>=LIMIT||(cloexec!=0&&cloexec!=1))return fail(22);
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=-1,rc=0;
     if(!live(fd))rc=9;
     else if((i=slot(minimum))<0)rc=24;
@@ -670,12 +673,12 @@ int nvg_guest_dup(int fd,int minimum,int cloexec){
     pthread_mutex_unlock(&lock);return rc?fail(rc):i;
 }
 int nvg_guest_getfd(int fd){
-    pthread_mutex_lock(&lock);int v=live(fd)?table[fd].cloexec:-1;
+    nvg_lock_timed(&lock,&lock_wait);int v=live(fd)?table[fd].cloexec:-1;
     pthread_mutex_unlock(&lock);return v<0?fail(9):v;
 }
 int nvg_guest_setfd(int fd,int flags){
     if(flags&~1)return fail(22);
-    pthread_mutex_lock(&lock);int ok=live(fd);
+    nvg_lock_timed(&lock,&lock_wait);int ok=live(fd);
     if(ok)table[fd].cloexec=flags;
     pthread_mutex_unlock(&lock);return ok?0:fail(9);
 }
@@ -687,12 +690,12 @@ static void fd_trace(const char *op,int a,int b,const void *caller){
 }
 int nvg_guest_close(int fd){
     if(fd_trace_on()){
-        pthread_mutex_lock(&lock);int h=live(fd)&&table[fd].kind==HOST?table[fd].host:-1;pthread_mutex_unlock(&lock);
+        nvg_lock_timed(&lock,&lock_wait);int h=live(fd)&&table[fd].kind==HOST?table[fd].host:-1;pthread_mutex_unlock(&lock);
         struct stat st;int saved=errno;
         if(h>=0&&!fstat(h,&st)&&S_ISFIFO(st.st_mode))fd_trace("close_pipe",fd,-1,__builtin_return_address(0));
         errno=saved;
     }
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
     if(table[fd].claimed){pthread_mutex_unlock(&lock);return fail(16);}
     struct entry e=table[fd];int rc=0;
@@ -721,7 +724,7 @@ int nvg_guest_worker_close_rm(void){
         return 16;
     }
 #endif
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=0;
     /* UVM first: its VA spaces and channels sit on the RM clients below. */
     for(int i=0;i<LIMIT;i++)if(table[i].kind==UVM){
@@ -748,7 +751,7 @@ int nvg_guest_worker_close_rm(void){
 /* Pin ordinary open-file descriptions using a private native duplicate.
  * No registry lock held during a potentially blocking read/write. */
 int nvg_guest_pin_native(int fd){
-    pthread_mutex_lock(&lock);int v;
+    nvg_lock_timed(&lock,&lock_wait);int v;
     if(!live(fd))v=fail(9);
     else if(table[fd].kind!=HOST)v=fail(95);
     else v=duplicate_native(table[fd].host);
@@ -760,7 +763,7 @@ int nvg_guest_pin_native(int fd){
  * UINT64_MAX-1). Every other kind: EOPNOTSUPP, as nvg_guest_pin_native. */
 int nvg_guest_pin_ready(int fd,int *write_full){
     *write_full=0;
-    pthread_mutex_lock(&lock);int v;
+    nvg_lock_timed(&lock,&lock_wait);int v;
     if(!live(fd))v=fail(9);
     else if(table[fd].kind==EVENT)v=efd_ready_fd(table[fd].token,write_full);
     else if(table[fd].kind!=HOST)v=fail(95);
@@ -771,7 +774,7 @@ _Static_assert(NVG_SPAWN_FD_LIMIT==LIMIT,"spawn descriptor bound");
 int nvg_guest_spawn_snapshot(struct nvg_spawn_fd *out,int highest){
     if(!out||highest<0||highest>=LIMIT)return 22;
     for(int i=0;i<LIMIT;i++)out[i]=(struct nvg_spawn_fd){-1,0,0};
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=0;
     for(int i=0;i<LIMIT;i++)if(live(i)&&i>highest)highest=i;
     for(int i=0;!rc&&i<LIMIT;i++)if(live(i)){
@@ -794,7 +797,7 @@ int nvg_guest_spawn_snapshot(struct nvg_spawn_fd *out,int highest){
  * integer as a native fd, allocate an extra fd, or access a GPU connection. */
 int nvg_guest_isatty(int fd){
     int saved=errno,rc=0,result=0;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     if(!live(fd))rc=9;
     else if(table[fd].kind!=HOST)rc=25;
     else{
@@ -826,14 +829,14 @@ ssize_t nvg_guest_write(int fd,const void *buf,size_t n){
     close_native(native);return v<0?fail(map_error(e)):v;
 }
 int nvg_guest_caps(int fd,uint64_t *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_caps(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_empty(void){
-    pthread_mutex_lock(&lock);int empty=1;
+    nvg_lock_timed(&lock,&lock_wait);int empty=1;
     for(int i=0;i<LIMIT;i++)if(table[i].kind){empty=0;break;}
     pthread_mutex_unlock(&lock);return empty;
 }
@@ -985,7 +988,7 @@ int nvg_guest_openat(int dir,const char *path,int flags,unsigned mode){
 int nvg_guest_open(const char *path,int flags,unsigned mode){return nvg_guest_openat(-100,path,flags,mode);}
 int nvg_guest_dup2(int fd,int dest){
     if(dest<0||dest>=LIMIT)return fail(9);
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=0;
     if(!live(fd))rc=9;
     else if(fd!=dest&&table[dest].claimed)rc=16;
@@ -1088,7 +1091,7 @@ int nvg_guest_lock(int fd,int cmd,void *arg){
     int saved=errno,rc=0;uint64_t generation=0;
     for(int first=1;;first=0){
         int conflict=0;
-        pthread_mutex_lock(&lock);
+        nvg_lock_timed(&lock,&lock_wait);
         if(!live(fd)||(!first&&generation!=generations[fd]))rc=9;
         else if(table[fd].kind!=HOST)rc=95;
         else{
@@ -1144,7 +1147,7 @@ int nvg_guest_fcntl(int fd,int cmd,int arg){
         case 3:case 4:break;
         default:return fail(95);
     }
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     if(!live(fd)){pthread_mutex_unlock(&lock);return fail(9);}
     if(table[fd].kind==EVENT){
         nvg_vfd t=table[fd].token;pthread_mutex_unlock(&lock);
@@ -1185,7 +1188,7 @@ int nvg_guest_fcntl(int fd,int cmd,int arg){
  * is independent and must be closed by the consumer. No guest code calls
  * these helpers directly. The claim prevents close/dup2 reuse of the slot. */
 int nvg_guest_claim_native(int fd){
-    pthread_mutex_lock(&lock);int v;
+    nvg_lock_timed(&lock,&lock_wait);int v;
     if(!live(fd))v=fail(9);
     else if(table[fd].kind!=HOST)v=fail(95);
     else if(table[fd].claimed)v=fail(16);
@@ -1193,7 +1196,7 @@ int nvg_guest_claim_native(int fd){
     pthread_mutex_unlock(&lock);return v;
 }
 int nvg_guest_release_claim(int fd,int consume){
-    pthread_mutex_lock(&lock);int rc=0;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;
     if(!live(fd)||table[fd].kind!=HOST||!table[fd].claimed)rc=9;
     else if(consume){release_records(table[fd].host);close_native(table[fd].host);sx_unref(table[fd].sx);table[fd]=(struct entry){0};generations[fd]++;}
     else table[fd].claimed=0;
@@ -1208,7 +1211,7 @@ int nvg_guest_install_stdio_fd(int dest,int host){
     if(rc||(!S_ISREG(st.st_mode)&&!S_ISFIFO(st.st_mode))){
         close_native(owned);return fail(rc?map_error(e):95);
     }
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     if(live(dest))rc=16;
     else{table[dest]=(struct entry){HOST,owned,0,0,0,0,0};rc=0;}
     pthread_mutex_unlock(&lock);
@@ -1232,7 +1235,7 @@ ssize_t nvg_guest_writev(int fd,const struct nvg_write_iov *iov,int count){
 /* Pointer belongs to the trusted in-process guest, not an untrusted IPC
  * buffer. No nested pointers or kernel passthrough. On error leave unchanged. */
 int nvg_guest_version(int fd,struct nvg_rm_version *arg){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
@@ -1274,7 +1277,7 @@ int nvg_guest_version(int fd,struct nvg_rm_version *arg){
  * exposes one GPU. Only after a valid physical reply, zero unused records. */
 int nvg_guest_card(int fd,struct nvg_rm_card *arg,size_t n){
     if(!n||n>NVG_CARD_MAX)return fail(22);
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
@@ -1295,7 +1298,7 @@ int nvg_guest_card(int fd,struct nvg_rm_card *arg,size_t n){
  * /dev/nvidiaN may finish in the background. Here an fd exists only once its open has finished and succeeded, so the
  * answer is that open's: rc 0 and NV_OK. NVIDIA's NVML asks it to finish GPU_ASYNC_ATTACH_ID (its WAIT_ATTACH_ID). */
 int nvg_guest_wait_open(int fd,struct nvg_wait_open *out){
-    pthread_mutex_lock(&lock);int rc=0;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL&&table[fd].kind!=DEVICE)rc=25;
     else if(!out)rc=14;
@@ -1303,7 +1306,7 @@ int nvg_guest_wait_open(int fd,struct nvg_wait_open *out){
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_nvrm_index(int fd,uint32_t *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL&&table[fd].kind!=DEVICE)rc=25;
     else rc=nvg_vfd_index(table[fd].token,out);
@@ -1311,7 +1314,7 @@ int nvg_guest_nvrm_index(int fd,uint32_t *out){
 }
 
 int nvg_guest_register(int fd,const struct nvg_rm_register *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=DEVICE)rc=25;
     else if(!arg)rc=14;
@@ -1322,7 +1325,7 @@ int nvg_guest_register(int fd,const struct nvg_rm_register *arg){
 }
 
 int nvg_guest_os_event(int fd,int release,struct nvg_os_event *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=DEVICE)rc=25;
     else if(!arg)rc=14;
@@ -1332,7 +1335,7 @@ int nvg_guest_os_event(int fd,int release,struct nvg_os_event *arg){
 /* NV01_EVENT_OS_EVENT: the control names the RM client; data is the guest
  * fd of the event file, resolved here to its registry token. */
 int nvg_guest_alloc_event(int fd,struct nvg_rm_alloc *arg,uint64_t data){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL&&table[fd].kind!=DEVICE)rc=25;   /* a device file must be registered (registry) */
     else if(!arg)rc=14;
@@ -1347,7 +1350,7 @@ int nvg_guest_alloc_event(int fd,struct nvg_rm_alloc *arg,uint64_t data){
 int nvg_guest_event_poll(const int *fds,const int16_t *events,int16_t *revents,size_t n,int timeout){
     nvg_vfd tokens[128];
     if(!n||n>128)return fail(22);
-    pthread_mutex_lock(&lock);int rc=0;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;
     for(size_t i=0;i<n&&!rc;i++){
         if(!live(fds[i]))tokens[i]=0; /* registry reports POLLNVAL */
         else if(table[fds[i]].kind!=DEVICE)rc=95;
@@ -1360,49 +1363,49 @@ int nvg_guest_event_poll(const int *fds,const int16_t *events,int16_t *revents,s
     return rc?fail(rc):count;
 }
 int nvg_guest_numa_info(int fd,struct nvg_numa_info *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=DEVICE)rc=25;
     else rc=nvg_vfd_numa_info(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_context_dma39(int fd,struct nvg_context_dma39 *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_context_dma39(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_root_alloc(int fd,struct nvg_rm_alloc *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_root_alloc(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_generic_alloc(int fd,struct nvg_rm_alloc *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_generic_alloc(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_va_dup(int fd,struct nvg_dup55 *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_va_dup(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_rm_share(int fd,struct nvg_share57 *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_rm_share(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_attach_gpus_fd(int fd,const struct nvg_attach_fd *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_attach_gpus_fd(table[fd].token,arg);
@@ -1419,7 +1422,7 @@ int nvg_guest_map_prepare(int fd,struct nvg_linux_map_mem *arg){
             arg->memory,(unsigned long long)arg->length,(unsigned long long)arg->offset,arg->flags,(unsigned long long)arg->linear);
         return fail(95);
     }
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd)||!live(arg->fd))rc=9;
     else if(table[fd].kind!=CONTROL||(table[arg->fd].kind!=CONTROL&&table[arg->fd].kind!=DEVICE))rc=25;
     else if((arg->flags==1||arg->flags==NVG_MAP_RUSD_CUDA_FLAGS)&&table[arg->fd].kind!=CONTROL)rc=25;
@@ -1430,27 +1433,27 @@ int nvg_guest_map_prepare(int fd,struct nvg_linux_map_mem *arg){
     return rc?fail(rc):0;
 }
 int nvg_guest_map_claim(int fd,size_t bytes,int prot,int flags,int64_t offset,uint64_t *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=DEVICE&&table[fd].kind!=CONTROL)rc=95;
     else rc=nvg_vfd_map_claim(table[fd].token,bytes,prot,flags,offset,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_map_claim_fixed(int fd,size_t bytes,int prot,uint64_t fixed,int64_t offset){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=DEVICE&&table[fd].kind!=CONTROL)rc=95;
     else rc=nvg_vfd_map_claim_fixed(table[fd].token,bytes,prot,fixed,offset);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_map_update(int fd,struct nvg_linux_update_map *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_map_update(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_map_unmap(int fd,struct nvg_linux_unmap_mem *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_map_unmap(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
@@ -1458,14 +1461,14 @@ int nvg_guest_map_unmap(int fd,struct nvg_linux_unmap_mem *arg){
 /* 2 means not a tracked GPU range; caller may try ordinary VM registry. */
 int nvg_guest_map_munmap(uint64_t address,size_t bytes){return nvg_vfd_map_munmap(address,bytes);}
 int nvg_guest_alloc_register_memory(int fd,struct nvg_linux_alloc_mem *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=DEVICE)rc=25;
     else rc=nvg_vfd_alloc_register_memory(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_alloc_system_memory(int fd,struct nvg_linux_alloc_mem *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=DEVICE)rc=25;
     else if(arg->fd>=0&&(!live(arg->fd)||(table[arg->fd].kind!=CONTROL&&table[arg->fd].kind!=DEVICE)))rc=9;
@@ -1473,21 +1476,21 @@ int nvg_guest_alloc_system_memory(int fd,struct nvg_linux_alloc_mem *arg){
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_alloc_os_descriptor(int fd,struct nvg_linux_alloc_mem *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL&&table[fd].kind!=DEVICE)rc=25;
     else rc=nvg_vfd_alloc_os_descriptor(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_heap(int fd,struct nvg_heap32 *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_heap(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_root_free(int fd,struct nvg_rm_free *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_root_free(table[fd].token,arg);
@@ -1495,7 +1498,7 @@ int nvg_guest_root_free(int fd,struct nvg_rm_free *arg){
 }
 
 int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else if(arg&&arg->cmd==NVG_EXPORT_OBJECT_FD){
@@ -1570,7 +1573,7 @@ int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
 }
 
 int nvg_guest_memory_roundtrip(int fd,uint32_t memory,struct nvg_map_result *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_roundtrip(table[fd].token,memory,out);
@@ -1578,42 +1581,42 @@ int nvg_guest_memory_roundtrip(int fd,uint32_t memory,struct nvg_map_result *out
 }
 
 int nvg_guest_memory_zero(int fd,uint32_t memory,struct nvg_map_result *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_zero_memory(table[fd].token,memory,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_notifier_read(int fd,struct nvg_notifier_result *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_notifier_read(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_userd_read(int fd,uint32_t *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_userd_read(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_usermode_probe(int fd,struct nvg_map_result *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_usermode_probe(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_packet_probe(int fd,struct nvg_map_result *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_packet_probe(table[fd].token,out);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 static int guest_submit(int fd,unsigned count,struct nvg_submit_result *out){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_submit_probe(table[fd].token,count,out);
@@ -1626,14 +1629,14 @@ int nvg_guest_submit_wrap(int fd,struct nvg_submit_result *out){return guest_sub
 int nvg_guest_submit_copy(int fd,struct nvg_submit_result *out){return guest_submit(fd,2,out);}
 int nvg_guest_submit_vram(int fd,struct nvg_submit_result *out){return guest_submit(fd,4,out);}
 int nvg_guest_dma_map(int fd,struct nvg_dma_map *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_dma_map(table[fd].token,arg);
     pthread_mutex_unlock(&lock);return rc?fail(rc):0;
 }
 int nvg_guest_dma_unmap(int fd,struct nvg_dma_unmap *arg){
-    pthread_mutex_lock(&lock);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
     else rc=nvg_vfd_dma_unmap(table[fd].token,arg);

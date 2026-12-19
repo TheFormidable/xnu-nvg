@@ -215,10 +215,13 @@ static struct discovery_subres *mapping_at(struct discovery_root *,unsigned);
 static int release_subres_mapping(struct object *,struct discovery_root *,struct discovery_subres *,int,uint32_t *);
 static uint64_t next=1;
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+#include "lock_wait.h"
+static struct nvg_lock_wait lock_wait={.name="vfd"};
+__attribute__((destructor)) static void lock_wait_at_exit(void){nvg_lock_wait_report(&lock_wait);}
 /* Once a GPU backend was initialized, refuse fork for this lifetime.
  * A stopped backend is not proof that host framework state is fork-safe. */
 int nvg_vfd_fork_allowed(void){
-    pthread_mutex_lock(&lock);int ok=!ever_ready;pthread_mutex_unlock(&lock);return ok;
+    nvg_lock_timed(&lock,&lock_wait);int ok=!ever_ready;pthread_mutex_unlock(&lock);return ok;
 }
 static int slot(void){int i=0;for(;i<handles_hw;i++)if(!handles[i].token)return i;if(i==HANDLE_MAX)return -1;handles_hw=i+1;return i;}
 static int find(nvg_vfd fd){if(fd)for(int i=0;i<handles_hw;i++)if(handles[i].token==fd)return i;return -1;}
@@ -229,7 +232,7 @@ static int issue(int i,unsigned j,nvg_vfd *out){
 }
 int nvg_vfd_init_dma(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg,nvg_root_alloc_fn alloc,nvg_root_free_fn free_root,nvg_gpu_info_fn info,nvg_roundtrip_fn map,nvg_dma_map_fn bind,nvg_dma_unmap_fn unbind){
     if(!o||!o->open_control||!o->caps||!o->close||(device&&!index)||(reg&&(!device||!index))||(!alloc!=!free_root)||(info&&(!alloc||!card))||(map&&!info)||(!bind!=!unbind)||(bind&&!info))return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=ready?16:0;
     if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;root_alloc=alloc;root_free=free_root;gpu_info=info;roundtrip=map;dma_map=bind;dma_unmap=unbind;ready=1;ever_ready=1;}
     pthread_mutex_unlock(&lock);return rc;
@@ -260,7 +263,7 @@ int nvg_vfd_init(const struct nvg_vfd_ops *o,void *ctx){
 }
 int nvg_vfd_version(nvg_vfd fd,struct nvg_rm_version *out){
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         rc=objects[handles[i].object].device?25:95;
@@ -278,7 +281,7 @@ int nvg_vfd_version(nvg_vfd fd,struct nvg_rm_version *out){
 }
 int nvg_vfd_card(nvg_vfd fd,struct nvg_rm_card *out){
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         rc=objects[handles[i].object].device?25:95;
@@ -322,7 +325,7 @@ int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
     if(!device&&strcmp(path,"/dev/nvidiactl"))return 19;
     /* O_NONBLOCK too (NVML opens the device node with it): the RM files have no blocking read to change */
     if((flags&3)!=2||(flags&~(3|0x80000|0x8000|0x800)))return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=0,i=slot(),j;
     for(j=0;j<(int)objects_hw&&objects[j].refs;j++){}
     if(j==(int)objects_hw&&j<OBJECT_MAX){objects[j].roots=empty_roots;objects_hw++;}
@@ -340,7 +343,7 @@ int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
 }
 int nvg_vfd_dup(nvg_vfd fd,nvg_vfd *out){
     if(!out)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),j=slot(),rc;
     if(!ready||i<0)rc=9;
     else if(j<0)rc=24;
@@ -349,7 +352,7 @@ int nvg_vfd_dup(nvg_vfd fd,nvg_vfd *out){
 }
 int nvg_vfd_caps(nvg_vfd fd,uint64_t *out){
     if(!out)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0&&objects[handles[i].object].device)rc=25;
     else if(ready&&i>=0){
@@ -361,7 +364,7 @@ int nvg_vfd_caps(nvg_vfd fd,uint64_t *out){
 }
 int nvg_vfd_index(nvg_vfd fd,uint32_t *out){
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         rc=95;
@@ -395,7 +398,7 @@ int nvg_vfd_attach_gpus_fd(nvg_vfd fd,const struct nvg_attach_fd *arg){
         gpu=arg->ids[k];
     }
     if(!gpu)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -436,7 +439,7 @@ int nvg_vfd_attach_gpus_fd(nvg_vfd fd,const struct nvg_attach_fd *arg){
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(child),j=find(parent),rc=9;
     if(ready&&i>=0&&j>=0){
         unsigned ci=handles[i].object,pi=handles[j].object;
@@ -468,7 +471,7 @@ int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
 int nvg_vfd_numa_info(nvg_vfd fd,struct nvg_numa_info *arg){
     if(!arg)return 14;
     if(arg->count>NVG_NUMA_OFFLINE_MAX)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *d=&objects[handles[i].object];

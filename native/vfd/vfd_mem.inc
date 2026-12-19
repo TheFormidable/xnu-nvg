@@ -48,7 +48,7 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
     if(!arg)return 14;
     if(arg->function!=2&&arg->function!=3&&arg->function!=5&&arg->function!=18&&arg->function!=NVG_HEAP32_ALLOC_OS_DESCRIPTOR)return 95;
     if(arg->ivc)return 95;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -187,7 +187,7 @@ int nvg_vfd_alloc_register_memory(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
     if((!fb&&arg->cls!=NVG_RM_REGISTER_MEMORY)||arg->flags!=0x10000u||
        arg->memory||arg->limit!=(fb?UINT64_C(0xffffffff):0)||arg->fd!=-1)return 95;
     if(!arg->root||!arg->parent||!arg->object)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *d=&objects[handles[i].object];
@@ -255,7 +255,7 @@ int nvg_vfd_alloc_os_descriptor(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
     if(!arg)return 14;
     if(arg->cls!=NVG_RM_OS_DESCRIPTOR)return 95;
     if(!arg->root||!arg->parent||!arg->object)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *d=&objects[handles[i].object];
@@ -314,7 +314,7 @@ int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_a
        alloc==1u||mapping==3u||
        !arg->limit||arg->limit>=NVG_WORKER_HEAP_MAX||((arg->limit+1)&4095u))return 95;
     if(!arg->root||!arg->parent||!arg->object)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *d=&objects[handles[i].object];
@@ -367,7 +367,7 @@ int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_a
     struct nvg_linux_map_mem m={.root=arg->root,.device=device_guest,.memory=arg->object,.length=bytes,.status=UINT32_MAX};
     int mrc=control&&map_target?nvg_vfd_map_prepare(control,map_target,&m):22;
     if(!mrc&&!m.status&&m.linear){arg->memory=m.linear;return 0;}
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     {
         int i=find(fd);uint32_t fstatus=UINT32_MAX;int frc=9;
         if(i>=0&&objects[handles[i].object].parent_plus_one){
@@ -591,7 +591,7 @@ int nvg_vfd_generic_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!generic_class_ok(arg->cls)||!arg->root||!arg->parent||!arg->object||arg->size>NVG_GENERIC_ALLOC_PARAMS_MAX||(!arg->size&&arg->params)||(arg->size&&!arg->params))return 95;
     unsigned char local[NVG_GENERIC_ALLOC_PARAMS_MAX];
     int rc=arg->size?caps_copyin(local,arg->params,arg->size):0;if(rc)return rc;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd);rc=9;uint32_t parent=0,status=UINT32_MAX,native=0;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->root);
@@ -659,7 +659,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
     if(!arg)return 14;
     if(arg->cls!=NVG_ROOT_CLIENT&&arg->cls!=NVG_RM_DEVICE&&arg->cls!=NVG_RM_SUBDEVICE&&arg->cls!=NVG_RM_VASPACE&&arg->cls!=NVG_RM_SYSTEM_MEMORY&&arg->cls!=NVG_RM_LOCAL_MEMORY&&arg->cls!=NVG_RM_VIRTUAL_MEMORY&&arg->cls!=NVG_RM_LEGACY_VIRTUAL&&arg->cls!=NVG_RM_DISPLAY_COMMON&&arg->cls!=NVG_RM_TSG&&arg->cls!=NVG_RM_CTXSHARE&&arg->cls!=NVG_RM_GPFIFO&&arg->cls!=NVG_RM_GPFIFO_A&&arg->cls!=NVG_RM_CONTEXT_DMA&&arg->cls!=NVG_RM_USERMODE&&arg->cls!=NVG_RM_SEMAPHORE&&arg->cls!=NVG_RM_MEMORY_MAPPER&&!discovery_subres_class(arg->cls)&&arg->cls!=NVG_RM_CONF_COMPUTE&&worker_engine_slot(arg->cls)<0)return 95;
     if(arg->cls==NVG_ROOT_CLIENT&&(arg->root||arg->parent||arg->object||arg->params||arg->size))return 95;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -702,7 +702,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
 }
 int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
     if(!arg)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         unsigned j=handles[i].object;struct object *o=&objects[j];
@@ -801,7 +801,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
  * the exact live allocation owned by this control connection is eligible. */
 /* Register only before opening any descriptors. Host probe only. */
 int nvg_vfd_enable_zero_probe(nvg_roundtrip_fn fn){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!roundtrip||!dma_map||!fn)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&zero_memory)rc=16;
@@ -810,7 +810,7 @@ int nvg_vfd_enable_zero_probe(nvg_roundtrip_fn fn){
 }
 /* Host-only readback of fixed slot 1, never an arbitrary mapped pointer. */
 int nvg_vfd_enable_notifier_probe(nvg_notifier_fn fn){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!zero_memory||!fn)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&notifier_read)rc=16;
@@ -819,7 +819,7 @@ int nvg_vfd_enable_notifier_probe(nvg_notifier_fn fn){
 }
 int nvg_vfd_notifier_read(nvg_vfd fd,struct nvg_notifier_result *out){
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -842,7 +842,7 @@ int nvg_vfd_notifier_read(nvg_vfd fd,struct nvg_notifier_result *out){
 }
 /* Host-only fixed GPPut read, never maps arbitrary guest addresses. */
 int nvg_vfd_enable_userd_probe(nvg_userd_fn fn){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!zero_memory||!fn)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&userd_read)rc=16;
@@ -851,7 +851,7 @@ int nvg_vfd_enable_userd_probe(nvg_userd_fn fn){
 }
 int nvg_vfd_userd_read(nvg_vfd fd,uint32_t *out){
     if(!out)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -871,7 +871,7 @@ int nvg_vfd_userd_read(nvg_vfd fd,uint32_t *out){
 }
 /* Map and immediately unmap the owned USERMODE object, no MMIO access. */
 int nvg_vfd_enable_usermode_probe(nvg_usermode_fn fn){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!zero_memory||!fn)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&usermode_map)rc=16;

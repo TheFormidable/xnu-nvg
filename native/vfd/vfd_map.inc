@@ -88,7 +88,7 @@ int nvg_vfd_cpu_rebind(uint64_t old,uint64_t now,uint64_t bytes){
     if(!old||!now||!bytes||(old&4095u)||(now&4095u))return 22;
     if(old==now)return 0;   /* the new mapping already landed at the old address (the old range was freed first) */
     const uint64_t n=(bytes+4095u)&~UINT64_C(4095);
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=2;unsigned k=0;
     for(;k<retired_hw;k++)if(retired[k].address==old)break;
     const int held=k<retired_hw;
@@ -151,7 +151,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
     const int cuda_direct=cuda_fixed&&guest_flags==NVG_MAP_FIXED_DIRECT_CUDA_FLAGS;
     const uint32_t native_flags=cuda_usermode?0:cuda_fixed?(cuda_direct?0x8000u:0):cuda_rusd?1:guest_flags;
     if((arg->offset&4095u)||arg->linear||(arg->offset&&(cuda_usermode||cuda_rusd||cuda_fixed))||(!cuda_usermode&&!cuda_rusd&&!cuda_fixed&&!nvg_worker_map_profile(arg->length,arg->flags)))return 95;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(control),j=find(target),rc=9;
     if(ready&&i>=0&&j>=0){
         struct object *o=&objects[handles[i].object],*d=&objects[handles[j].object];
@@ -198,7 +198,7 @@ int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off
     if(flags!=1||(off!=0&&off!=(int64_t)NVG_WORKER_MAP_OFFSET))return 95;
     if(!((bytes&&bytes<=NVG_WORKER_HEAP_MAX&&(!(bytes&4095u)||bytes==512)&&(prot==3||(prot==2&&bytes==NVG_WORKER_MAP_BYTES)))||
          ((bytes==NVG_WORKER_RUSD_BYTES||bytes==NVG_WORKER_RUSD_PAGE)&&prot==1)))return 95;
-    pthread_mutex_lock(&lock);int j=find(target),rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int j=find(target),rc=9;
     if(ready&&j>=0){
         unsigned id=handles[j].object+1;rc=95;
         for(unsigned a=0;a<objects_hw;a++)if(objects[a].refs&&!objects[a].device)
@@ -223,7 +223,7 @@ int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off
 int nvg_vfd_map_claim_fixed(nvg_vfd target,size_t bytes,int prot,uint64_t fixed,int64_t off){
     if(prot!=3||(off!=0&&off!=(int64_t)NVG_WORKER_MAP_OFFSET)||!fixed||(fixed&4095u)||!bytes||bytes>NVG_WORKER_HEAP_MAX||
        fixed>UINT64_MAX-bytes)return 95;
-    pthread_mutex_lock(&lock);int j=find(target),rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int j=find(target),rc=9;
     if(ready&&j>=0){
         unsigned id=handles[j].object+1;rc=95;
         for(unsigned a=0;a<objects_hw;a++)if(objects[a].refs&&!objects[a].device)
@@ -243,7 +243,7 @@ int nvg_vfd_map_claim_fixed(nvg_vfd target,size_t bytes,int prot,uint64_t fixed,
 }
 int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
     if(!arg)return 14;
-    pthread_mutex_lock(&lock);int i=find(fd),rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->root);
         struct discovery_subres *s=find_subres(r,arg->memory);
@@ -267,7 +267,7 @@ int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
 int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
     if(!arg)return 14;
     if(arg->flags&~3u)return 95;
-    pthread_mutex_lock(&lock);int i=find(fd),rc=9;
+    nvg_lock_timed(&lock,&lock_wait);int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];struct discovery_root *r=find_discovery_root(o,arg->root);
         struct discovery_subres *s=find_subres(r,arg->memory);
@@ -282,7 +282,7 @@ int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
     pthread_mutex_unlock(&lock);return rc;
 }
 int nvg_vfd_map_munmap(uint64_t address,size_t bytes){
-    pthread_mutex_lock(&lock);int rc=2;
+    nvg_lock_timed(&lock,&lock_wait);int rc=2;
     for(unsigned a=0;a<objects_hw;a++)if(objects[a].refs&&!objects[a].device)
         for(unsigned b=0;b<objects[a].roots_hw;b++)
             for(unsigned k=0;k<DISCOVERY_MAP_N(&objects[a].roots[b]);k++){
@@ -393,7 +393,7 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
     if(!arg||!input)return 14;
     if(arg->cmd!=NVG_EXPORT_OBJECT_FD||arg->flags||arg->size!=sizeof(*input)||
        input->type!=1||input->flags)return 95;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(src),j=find(dst),rc=9;
     if(ready&&i>=0&&j>=0){
         struct object *s=&objects[handles[i].object],*d=&objects[handles[j].object];
@@ -495,7 +495,7 @@ static int import_surface(struct object *s,struct object *e,struct nvg_rm_contro
     arg->status=q.status;return 0;
 }
 int nvg_vfd_enable_surface_share(nvg_surf_share_fn fn){
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!root_discovery||!register_query||!va_dup||!fn)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&surface_share)rc=16;
@@ -505,7 +505,7 @@ int nvg_vfd_enable_surface_share(nvg_surf_share_fn fn){
 /* Mark a freshly opened control descriptor as a surface token. It must hold nothing yet. */
 int nvg_vfd_surface_token(nvg_vfd fd,uint32_t surface,uint32_t plane,uint64_t size){
     if(!surface||!size)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
     if(ready&&i>=0){
         struct object *o=&objects[handles[i].object];
@@ -522,7 +522,7 @@ int nvg_vfd_surface_token(nvg_vfd fd,uint32_t surface,uint32_t plane,uint64_t si
  * holds the surface). */
 int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_t *status){
     if(!status)return 14;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=95;
     if(ready&&surface_share){
         rc=19;
@@ -550,7 +550,7 @@ int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_
 int nvg_vfd_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint32_t *status,uint32_t *block){
     if(!status||!block)return 14;
     if(!surface||!size)return 22;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int rc=95;
     if(ready&&surface_share){
         rc=19;
@@ -581,7 +581,7 @@ int nvg_vfd_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint32
 int nvg_vfd_import_fd(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg,const struct nvg_import_fd *input){
     if(!arg||!input)return 14;
     if(arg->cmd!=NVG_IMPORT_OBJECT_FD||arg->flags||arg->size!=sizeof(*input)||input->type!=1)return 95;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(self),j=find(from),rc=9;
     if(ready&&i>=0&&j>=0){
         struct object *s=&objects[handles[i].object],*e=&objects[handles[j].object];
@@ -650,7 +650,7 @@ int nvg_vfd_export_info(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg){
     int rc=caps_copyin(local,arg->params,arg->size);
     if(rc)return rc;
     memcpy(&guest_fd,local,4);
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(self),j=find(from);rc=9;uint32_t status=UINT32_MAX;
     if(ready&&i>=0&&j>=0){
         struct object *s=&objects[handles[i].object],*e=&objects[handles[j].object];
@@ -689,7 +689,7 @@ int nvg_vfd_import_objects(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg)
     struct nvg_import_objects_fd in;
     int rc=caps_copyin(&in,arg->params,sizeof(in));
     if(rc)return rc;
-    pthread_mutex_lock(&lock);
+    nvg_lock_timed(&lock,&lock_wait);
     int i=find(self),j=find(from);rc=9;uint32_t status=UINT32_MAX;struct nvg_import_objects_fd data=in;
     if(ready&&i>=0&&j>=0){
         struct object *s=&objects[handles[i].object],*e=&objects[handles[j].object];
