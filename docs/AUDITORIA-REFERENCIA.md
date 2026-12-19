@@ -384,7 +384,7 @@ Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la 
 | PC1 | IOSurface: dejar solo P1 en VRAM, P3 donde NVGA no retiene el plano, quitar P2 | `metal/core/nvg_present.c` | P2 |
 | PC2 | Quitar `vfd.c` reglas copiadas del RM (69 `worker_*`, índice de token, copy/OFA) y dejar lista por escape+tamaño | `native/vfd.c`, `native/rmt_table.c` | P2 |
 | PC3 | Un solo GL acelerado (el de NVIDIA) y quitar Zink; presentar la IOSurface sin blit extra | `gl/zink/`, `gl/gld/nvggl/nvggl_nvidia.c` | P2 |
-| PC4 | Borrar `legacy-v0` | `native/rmt_legacy.c`, `include/rmt_abi.h` | P3 |
+| PC4 | Borrar `legacy-v0` **(en curso: hilo «Completar CUDA al 100 %»)** | `native/rmt_legacy.c`, `include/rmt_abi.h` | P3 |
 | PC5 | Retirar paginador/puerta de VRAM opt-in (`NVG_PAGER`, `NVG_SYSMEM`) tras un K1 largo | `metal/core/nvg_pager.h`, `nvg_texture.c:1580` | P3 |
 | PC6 | Capas Linux del kernel duplicadas (`nvxnu`, `ukc`, NVKMS) sobre unas mismas primitivas | `kernel/xnu/src/nvxnu_sync.c`, `kernel/uvm/ukc/src/` | P3 |
 | PC7 | Repetidos: cliente RM (`esc`, `rm_alloc`…), `nvga_sys`, `now_ns`/`slurp`/`log_once`; cabecera idéntica `nvg_rm_ptrs.h` en dos sitios | `kernel/k1/`, `kernel/accel/`, `metal/` | P3 |
