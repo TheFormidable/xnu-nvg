@@ -222,7 +222,7 @@ Cada una rechaza el pipeline entero.
 | ID | Qué falta | Referencia | Nuestro estado | Prio | K1 |
 |---|---|---|---|---|---|
 | E1 | Boost por ráfagas de trabajo (no toda la vida de la app) | 2.9/3.0.1 | DVFS ok; boost bajo carga sin medir | P2 | sí · pendiente: medir en K1 **Medido 19-dic (reinicio13, k1-results/m31-e1-20261219-1722)**: en reposo P8 (~280 MHz, 12 W); con una ráfaga sube a P0 en ≤1 s (2940 MHz, 56 W); al acabar baja a P5 en 2 s y a P8 en 8 s. El boost lo decide el RM de NVIDIA por ráfagas, como en la referencia |
-| E2 | **(en curso: hilo «Completar CUDA al 100 %», nvg-smi sobre NVML de NVIDIA)** Lector tipo `nvidia-smi` (potencia, relojes, temperatura, pstate, ventilador) sobre `libnvg_nvml` | `nvmtl-smi` | NVML propio sin herramienta | P3 | nube · 4667b506 (tools/nvg-smi) **Hecho 19-dic**: tools/medicion/nvg-gpu lee el NVML de NVIDIA (temperatura, potencia y límite, relojes, P-state, motivos, ventilador, uso, PCIe, VRAM, BAR1 y VRAM por proceso); validado en GPU (k1-results/medicion-20261219) |
+| E2 | **(en curso: hilo «Completar CUDA al 100 %», nvg-smi sobre NVML de NVIDIA)** Lector tipo `nvidia-smi` (potencia, relojes, temperatura, pstate, ventilador) sobre `libnvg_nvml` | `nvmtl-smi` | NVML propio sin herramienta | P3 | nube · 4667b506 (tools/nvg-smi) |
 | E3 | Guardia de arranque: apagar el driver tras un arranque fallido (contador persistente) | 2.9 | K1 desde USB lo sustituye | P3 | — |
 | E4 | Lecturas de utilización lentas pausan el muestreo (apagado colgado) | 3.0 | Hecho (11-dic) | — | — |
 
