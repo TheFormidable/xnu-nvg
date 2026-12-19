@@ -214,6 +214,7 @@ static void release_object(unsigned);
 static struct discovery_subres *mapping_at(struct discovery_root *,unsigned);
 static int release_subres_mapping(struct object *,struct discovery_root *,struct discovery_subres *,int,uint32_t *);
 static uint64_t next=1;
+#define NVG_HEAP_PENDING UINT32_MAX   /* PA5: an extra-heap slot whose RM allocation is in flight without vfd's lock */
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 #include "lock_wait.h"
 static struct nvg_lock_wait lock_wait={.name="vfd"};

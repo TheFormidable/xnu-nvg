@@ -907,13 +907,28 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
     unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
     if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
+    /* PA5 (k1-results/pa5-paso2: 529 ms of vfd's lock held here across 23 processes): the slot is reserved, the object
+     * pinned, and RM allocates without vfd's lock; afterwards the root is found again, and the allocation is recorded
+     * only if the reservation is still there (a root freed meanwhile took the memory with it in RM). */
+    r->heaps[k].handle=NVG_HEAP_PENDING;if(k>=r->heaps_hw)r->heaps_hw=k+1;
+    struct discovery_heap_extra *const reserved=r->heaps;const uint32_t client=r->handle;const unsigned j=(unsigned)(o-objects);
     struct nvg_heap32 q={.root=r->handle,.parent=r->device_native,.function=2,.vaspace=virt?vn:0,.status=UINT32_MAX};
     q.data.alloc.owner=notifier?r->device_native:in->owner;q.data.alloc.memory=in->memory;q.data.alloc.type=in->type;q.data.alloc.flags=in->flags;q.data.alloc.attr=in->attr;
     q.data.alloc.attr2=in->attr2;q.data.alloc.size=in->size;q.data.alloc.alignment=in->alignment;
     q.data.alloc.range_begin=in->range_begin;q.data.alloc.range_end=in->range_end;
     if(fixed)q.data.alloc.offset=in->offset;
     if(dims){q.data.alloc.width=in->width;q.data.alloc.height=in->height;}
-    int rc=heap_query(context,o->cookie,&q);
+    const uintptr_t cookie=o->cookie;
+    o->refs++;
+    nvg_lock_release(&lock,&lock_wait);
+    int rc=heap_query(context,cookie,&q);
+    nvg_lock_timed(&lock,&lock_wait);
+    r=find_discovery_root(&objects[j],client);
+    if(!r||r->heaps!=reserved||r->heaps[k].handle!=NVG_HEAP_PENDING){
+        fprintf(stderr,"NVG_HEAP_EXTRA_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+        release_object(j);return rc?rc:16;
+    }
+    r->heaps[k].handle=0;
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=2||q.vaspace!=(virt?vn:0)||q.ivc||
         q.status==UINT32_MAX||(!q.status&&(!q.data.alloc.memory||((!virt||sparse)&&q.data.alloc.memory!=in->memory)))||
         (q.status&&q.data.alloc.memory!=in->memory&&!(fixed&&!in->memory))))rc=5;   /* B5: a refused fixed VA may echo a name RM never made */
@@ -956,6 +971,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     else{arg->status=q.status;if(!q.status){arg->total=q.total;arg->free=q.free;memset(&arg->data,0,sizeof(arg->data));arg->data.alloc=q.data.alloc;arg->data.alloc.pad=arg->data.alloc.pad2=0;}}
     fprintf(stderr,"NVG_HEAP_EXTRA_NATIVE kind=%d rc=%d status=0x%x size=0x%llx offset=0x%llx%s memory=0x%x address=0x%llx\n",kind,rc,q.status,
         (unsigned long long)q.data.alloc.size,(unsigned long long)q.data.alloc.offset,fixed?" fixed":"",q.data.alloc.memory,(unsigned long long)q.data.alloc.address);
+    release_object(j);
     return rc;
 }
 static int free_extra_heaps(struct object *o,struct discovery_root *r,uint32_t *status){
