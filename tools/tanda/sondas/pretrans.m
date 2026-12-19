@@ -44,7 +44,9 @@ int main(int c, char **v) { @autoreleasepool {
   }
  }
  printf("pipelines de %u kernels: A al momento %.1f ms, B tras el segundo plano %.1f ms\n", N, t[0], t[1]);
- if (!(t[1] * 2 < t[0])) { printf("B no es 2 veces más rápida: ¿segundo plano apagado?\n"); bad = 1; }
+ // B tiene que ganar claramente a A (1,5x). Antes se pedía 2x, pero con NVG_COMPILE_PARALLEL=1 A ya no espera detrás del
+ // segundo plano: final47 dio A 349 ms frente a 713, y B se quedó en unos 190 ms (lo que tarda el VkPipeline del driver)
+ if (!(t[1] * 3 < t[0] * 2)) { printf("B no es 1,5 veces más rápida: ¿segundo plano apagado?\n"); bad = 1; }
  printf(bad ? "PRETRANS FAIL\n" : "PRETRANS PASS\n");
  return bad;
 }}
