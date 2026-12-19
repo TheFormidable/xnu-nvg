@@ -1268,7 +1268,9 @@ static int ioctl_abi_inner(int fd,unsigned long request,...){
     }
     if(request==NVG_IOCTL_WAIT_OPEN_COMPLETE){
         va_list ap;va_start(ap,request);struct nvg_wait_open *w=va_arg(ap,struct nvg_wait_open *);va_end(ap);
-        return ioctl_result(fd,request,nvg_guest_wait_open(fd,w));
+        const int r=nvg_guest_wait_open(fd,w);
+        if(getenv("NVG_CONTROL_DUMP")){int e=*nvg_errno_location();fprintf(stderr,"NVG_WAIT_OPEN fd=%d rc=%d errno=%d\n",fd,r,r?e:0);*nvg_errno_location()=e;}
+        return ioctl_result(fd,request,r);
     }
     size_t bytes=(request>>16)&0x3fff;
     if((request&~UINT64_C(0x3fff0000))!=UINT64_C(0xc00046c8)||
