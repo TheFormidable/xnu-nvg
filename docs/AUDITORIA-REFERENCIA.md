@@ -325,3 +325,73 @@ Se quedan (igual que la referencia o Linux): R5/R6 privilegio de canal, root sol
 NVGMetal 16 (no rechaza: al desbordar se envían todas las señales), cachés con expulsión (present P1/P3, fc_refusal,
 recetas), límites de códec (DPB, SPS/PPS), MAX_BYTES_ARG 4096 y 31 buffers (límites de Metal).
 R4, R8, R10 y R11 cerrados (22cecbc, 102efb9, ea52840); validados en GPU con final19 (93c030ec): tanda 52/0/3, compute 63/63, 0 NVG_*_REFUSED (k1-results/final19-20261217-175752).
+
+## Pendientes de las auditorías del 17-dic (kext por kext y rendimiento/arquitectura), cruzado el 19-dic
+
+Pedido de Isaac (19-dic 08:00Z): de las dos auditorías del 17-dic, quedarse con lo que aún se puede tomar. Cruzado con
+`claude/nvga-24H241` en `bf50d05` por `grep`, sin GPU. **Descartado por hecho:** mesh y recuperación por defecto
+(ee2e803), gamma por pipe (0.6.46–0.6.49), filas de 128 B (0.6.43), NVML y CUDA (ox38), FIFO/IMMEDIATE/MAILBOX (G5),
+selectores de macOS 15 (M2–M6), R1–R4 y R6–R11 de libnvg_abi, B2 AMFI, B6 root, M28, M32/M33, opcode desconocido
+(9b405ef), pánico UVM. **No nos deja por detrás** (la referencia hace lo mismo): `newSharedEventHandle` nil,
+`presentedTime` puesto por CA, ROG sin anunciar, imageblocks explícitos en kernels.
+
+Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la tarjeta.
+
+### Rendimiento (runtime de usuario: la mayor ganancia)
+
+| ID | Qué | Archivo | Prio | Dónde |
+|---|---|---|---|---|
+| PA1 | Mutex/cond/rwlock de Linux pasan por un candado global `registry` y búsqueda lineal; mutex normal creado como ERRORCHECK. Puntero nativo en los 40 B del objeto Linux, `PTHREAD_MUTEX_NORMAL` | `native/pthread_bridge.c:21,81,93`, `native/sem_bridge.c` | P1 | nube (`test_pthread_bridge`, `test_cond_rw`) |
+| PA2 | `vfd.c`: `fprintf` en el camino correcto (173 llamadas) y anillo con `vsnprintf` en cada ioctl. Registrar solo fallos con presupuesto, anillo con interruptor | `native/vfd.c`, `native/nvg_note.h`, `native/guest_entry.c` | P1 | nube |
+| PA3 | Compilación de shaders en serie: un mutex por proceso para AIR→NVVM→S3→VkPipeline; `usleep(1000)` tras cada receta calentada; sin guardar el binario final | `metal/frontal/NVGMTLResources.m:24`, `NVGMTLPipelineCache.m:113` | P1 | nube |
+| PA4 | Commit de WS recorre todas las IOSurface ≥5 veces; `wait_foreign_writers` sondea con `nanosleep`. Recorrer solo lo usado (tabla de riesgos) y esperar en GPU o con un selector de NVGA que duerma en el kernel | `metal/core/nvg_present.c:1232-1290,1991` | P1 | nube + K1 (medir con `sample` de WS) |
+| PA5 | Candado global de `vfd.c` retenido durante IOKit, fds en lineal, 11 tablas por alloc. Candado por fd, índice+generación, hash de handles (va con PA1: una tabla genérica O(1), F1) | `native/vfd.c` | P2 | nube |
+| PA6 | Handles del ICD directos al RM (`hObjectNew` = handle invitado, como Linux) y quitar las tablas de traducción | `native/vfd.c` (`handle_native`, `va_native_for`) | P2 | nube + K1 |
+| PA7 | Vídeo síncrono: `WaitForFences` por imagen, copia GPU→staging→CPU fila a fila, `QueueWaitIdle` al cambiar parámetros. Decodificar sobre la IOSurface del CVPixelBuffer, varias imágenes en vuelo | `metal/video/nvg_video.c:419,743` | P2 | nube + K1 |
+| PA8 | Variantes de pipeline creadas al dibujar (relleno, depth clamp, posiciones de muestra, topología) con mutex y búsqueda lineal por draw. Usar estado dinámico del driver y guardar la última clave en el encoder | `metal/core/nvg_render.c:567` | P2 | nube (verificar que S3 lo acepta) |
+| PA9 | `metal_math` se reparsea en cada shader y el módulo pasa por bitcode | `research/nvvm_graphics/air2nvvm/air2nvvm.cpp` | P2 | nube |
+| PA10 | `IOSleep(1)` en bucle en kext NVGA; `fam_lock_for` sin uso | `kernel/accel/kext/nvga_present.cpp`, `nvga_layout.cpp`, `nvga_surf.cpp` | P3 | nube (reinicio) |
+
+### Estabilidad y funciones (kext por kext)
+
+| ID | Qué | Archivo | Prio | Dónde |
+|---|---|---|---|---|
+| PB1 | Xid real para validar la recuperación (B5 G1) y la del canal en el RM | `metal/core/nvg_device.c`, `docs/B5-RECONSTRUIR.md` | P0 | K1 |
+| PB2 | Xid 69 de Centro de Control / SecurityAgent (A5) sin causa | `tools/tanda/38-acc-captura.sh` | P1 | K1 |
+| PB3 | Page-off sin `fam_lock` (A1), diseño escrito | `docs/A1-pageoff-sin-cerrojo.md`, `kernel/accel/kext/` | P1 | nube + K1 |
+| PB4 | Uso de la GPU en Monitor de Actividad: código en `nvga_fam_perf_core.c`, falta ver `Device Utilization %` en ioreg | `kernel/accel/kext/nvga_fam_perf_core.c` | P1 | K1 (verificar) |
+| PB5 | Campos privados de IOAcceleratorFamily2 en 24H241 "por confirmar" (bloquea Tahoe) | `kernel/accel/kext/nvga_fam_fbreg.cpp` | P1 | nube (KDK) |
+| PB6 | SPI CoreImage de iconservicesagent y MPS con textura nil de mediaanalysisd (M38): solo se registran | `metal/frontal/NVGMTLProtocolGaps.m` | P1 | nube + K1 |
+| PB7 | Casos "not measured yet" de air2nvvm (texturas sin read_write, `texturecube_array`, LOD/bias en ejecución, scans SIMD, barycentrics centroid/sample, stage-in en kernels, `intersect()` con tablas) y volcado de pipelines rechazados en ejecución (MoltenVK, ANGLE, Unity, CoreImage) para repetirlos en la nube | `research/nvvm_graphics/air2nvvm/air2nvvm.cpp` (195 `fail(`) | P1 | nube + K1 |
+| PB8 | Tile shading / imageblocks (M14): `dispatchThreadsPerTile:` rechazado; la referencia lo tiene opt-in por compute. Isaac lo dejó para después (19-dic 06:09Z) | `metal/frontal/NVGMTLProtocolGaps.m:245` | P2 | nube |
+| PB9 | Ritmo de cuadros (M20): `presentAfterMinimumDuration`/`presentAtTime` reales | `metal/frontal/NVGMTLPresent.m:854` | P2 | K1 |
+| PB10 | Traducción por adelantado de bibliotecas nuevas y caché de WS persistente (M27) | `metal/shader/`, `NVGMTLPipelineCache.m` | P1 | nube |
+| PB11 | Audio HDMI/DP nunca oído (U1): el puerto no se publica | `kernel/audio/` | P1 | K1 |
+| PB12 | Gamma/F1–F3 escritos (tasa preferida, reintento al despertar, monitor tras arrancar sin ninguno), sin K1 | `kernel/nvgfb/` | P1 | K1 |
+| PB13 | DDC/CI (F14) y buses I2C del RM: `nv_i2c_add_adapter` = NULL, sin `doI2CRequest` | `kernel/xnu/src/nvxnu_platform.c:149`, `kernel/nvgfb/` | P2 | nube + K1 |
+| PB14 | Atributos de color (`kConnectionColorDepthsSupported`, `ColorModesSupported`, 10 bpc) sin responder | `kernel/nvgfb/` | P2 | nube + K1 |
+| PB15 | `ce-state` de la cola de VRAM: verificar que `nvga-ce-state` sale en ioreg | `kernel/accel/control/NVGAControl.cpp:339` | P2 | K1 |
+| PB16 | Detach y apagado de XnuNvgRM se cuelgan (R1): falta spindump | `kernel/xnu/` | P1 | K1 |
+| PB17 | Interrupciones en hilo (`IOInterruptEventSource`) en vez de filtro: latencia de vblank/flip | `kernel/xnu/kpi/nvxnu_kpi_iokit.cpp` | P2 | nube + K1 |
+| PB18 | Temporizadores de NVKMS con retardo ≠ 0 se rechazan (hoy todos piden 0) | `kernel/display/xnu/src/nvgd_os.c:823` | P2 | nube |
+| PB19 | DisplayPort y dos monitores sin probar; DSC (F4), HiDPI escalado | `kernel/nvgfb/`, `kernel/display/` | P2 | K1 |
+| PB20 | RTD3/GC6 (`nv_indicate_idle` no soportado), ACPI `_DSM/_ROM`; tabla de opcodes solo sm_120 | `kernel/xnu/src/nvxnu_platform.c:97-100` | P3 | — |
+
+### Limpieza y arquitectura (una sola ruta por función)
+
+| ID | Qué | Archivo | Prio |
+|---|---|---|---|
+| PC1 | IOSurface: dejar solo P1 en VRAM, P3 donde NVGA no retiene el plano, quitar P2 | `metal/core/nvg_present.c` | P2 |
+| PC2 | Quitar `vfd.c` reglas copiadas del RM (69 `worker_*`, índice de token, copy/OFA) y dejar lista por escape+tamaño | `native/vfd.c`, `native/rmt_table.c` | P2 |
+| PC3 | Un solo GL acelerado (el de NVIDIA) y quitar Zink; presentar la IOSurface sin blit extra | `gl/zink/`, `gl/gld/nvggl/nvggl_nvidia.c` | P2 |
+| PC4 | Borrar `legacy-v0` | `native/rmt_legacy.c`, `include/rmt_abi.h` | P3 |
+| PC5 | Retirar paginador/puerta de VRAM opt-in (`NVG_PAGER`, `NVG_SYSMEM`) tras un K1 largo | `metal/core/nvg_pager.h`, `nvg_texture.c:1580` | P3 |
+| PC6 | Capas Linux del kernel duplicadas (`nvxnu`, `ukc`, NVKMS) sobre unas mismas primitivas | `kernel/xnu/src/nvxnu_sync.c`, `kernel/uvm/ukc/src/` | P3 |
+| PC7 | Repetidos: cliente RM (`esc`, `rm_alloc`…), `nvga_sys`, `now_ns`/`slurp`/`log_once`; cabecera idéntica `nvg_rm_ptrs.h` en dos sitios | `kernel/k1/`, `kernel/accel/`, `metal/` | P3 |
+| PC8 | Traductor y S3 de producción viven en `research/` → `shader/` | `research/nvvm_graphics/air2nvvm`, `pb` | P3 |
+| PC9 | `k1-results/` pesa 952 MB en el árbol: sacar a otro repo o releases | `k1-results/` | P3 |
+| PC10 | 104 interruptores `getenv("NVG_…")`: una tabla única, borrar opt-in con sustituto | `native/inproc/nvg_loader.c`, `metal/core/nvg_device.c` | P3 |
+| PC11 | Partir `vfd.c` (7.212 líneas) y `air2nvvm.cpp` por fases; pruebas a `native/tests/`, 38 `.py` de la raíz a `tools/` | `native/`, raíz | P3 |
+
+Orden sugerido: PA1+PA2 (cortos, nube) → PA3 → PA4+PC1 → PB7/PB10 → PA5/PA6/PC2 → resto. Lo de K1 espera a que Isaac
+libere la GPU.
