@@ -65,6 +65,7 @@
 #include <string>
 #include <vector>
 
+#include "../../../metal/core/nvg_icb_gpu.h"  // the ICB record layout NVGMetal reads (M12 phase 2)
 #include "mathlib/metal_math_bc.inc"  // kMetalMathBC: mathlib/metal_math.c as nvptx64 bitcode (build_bc.sh)
 
 using namespace llvm;
@@ -2194,6 +2195,113 @@ struct Lower {
 
   // air.pack.* / air.unpack.*: unorm/snorm 4x8 and 2x16 (x in the low bits, round to nearest even), half2x16, rgb565
   // (x in bits 0..4, y 5..10, z 11..15)
+
+  // M12 phase 2: indirect command buffers encoded by a kernel. The command_buffer handle is the address of NVGMetal's
+  // ICB memory (nvg_icb_gpu.h: a header, then one record per command); each encode intrinsic becomes loads and stores
+  // at the record's offsets. Nothing else changes: the stores are ordinary device stores.
+  Value *icbEncode(CallInst *ci, StringRef n) {
+    auto i64 = B.getInt64Ty(); auto *i8 = B.getInt8Ty();
+    auto addr = [&](Value *v) -> Value * {
+      if (v->getType()->isPointerTy()) return B.CreatePtrToInt(v, i64);
+      return B.CreateZExtOrTrunc(v, i64);
+    };
+    auto rec = [&](unsigned a) -> Value * {   // the record of command (arg a, arg a+1)
+      Value *base = ci->getArgOperand(a), *idx = B.CreateZExtOrTrunc(ci->getArgOperand(a + 1), i64);
+      Value *off = B.CreateAdd(B.getInt64(NVG_ICBG_HEADER), B.CreateMul(idx, B.getInt64(NVG_ICBG_REC)));
+      return B.CreateGEP(i8, base, off);
+    };
+    auto at = [&](Value *r, unsigned off) -> Value * { return off ? B.CreateConstGEP1_32(i8, r, off) : r; };
+    auto st32 = [&](Value *r, unsigned off, Value *v) { B.CreateAlignedStore(B.CreateZExtOrTrunc(v, X.i32()), at(r, off), Align(4)); };
+    auto st64 = [&](Value *r, unsigned off, Value *v) { B.CreateAlignedStore(addr(v), at(r, off), Align(8)); };
+    auto ld32 = [&](Value *r, unsigned off) -> Value * { return B.CreateAlignedLoad(X.i32(), at(r, off), Align(4)); };
+    auto orFlags = [&](Value *r, unsigned keep, unsigned set) {   // flags = (flags & keep) | set
+      Value *f = ld32(r, NVG_ICBG_FLAGS);
+      st32(r, NVG_ICBG_FLAGS, B.CreateOr(B.CreateAnd(f, B.getInt32(keep)), B.getInt32(set)));
+    };
+    auto bit = [&](Value *r, unsigned off, Value *index) {   // a set mask's bit for buffer index (0..30)
+      Value *m = ld32(r, off), *ix = B.CreateZExtOrTrunc(index, X.i32());
+      st32(r, off, B.CreateOr(m, B.CreateShl(B.getInt32(1), B.CreateAnd(ix, B.getInt32(31)))));
+    };
+    auto slot = [&](Value *r, unsigned base, Value *index, unsigned bytes) -> Value * {
+      Value *ix = B.CreateZExtOrTrunc(B.CreateAnd(B.CreateZExtOrTrunc(index, X.i32()), B.getInt32(31)), i64);
+      return B.CreateGEP(i8, at(r, base), B.CreateMul(ix, B.getInt64(bytes)));
+    };
+    const unsigned keepState = NVG_ICBG_F_BARRIER | NVG_ICBG_F_PSO;
+    if (n == "air.get_size_command_buffer") {
+      return B.CreateZExtOrTrunc(B.CreateAlignedLoad(X.i32(), B.CreateConstGEP1_32(i8, ci->getArgOperand(0), NVG_ICBG_H_COUNT), Align(4)),
+                                 ci->getType());
+    }
+    if (n == "air.reset_render_command" || n == "air.reset_compute_command") {
+      Value *r = rec(0);
+      st32(r, NVG_ICBG_FLAGS, B.getInt32(0)); st64(r, NVG_ICBG_PSO, B.getInt64(0));
+      st32(r, NVG_ICBG_VSET, B.getInt32(0)); st32(r, NVG_ICBG_FSET, B.getInt32(0));
+      for (unsigned k = 0; k < NVG_ICBG_TGLEN_N; k++) st32(r, NVG_ICBG_TGLEN + 4 * k, B.getInt32(0));
+      return nullptr;
+    }
+    if (n == "air.copy_render_command" || n == "air.copy_compute_command") {   // (dst, i, src, j): the whole record
+      Value *d = rec(0), *src = rec(2);
+      for (unsigned o = 0; o < NVG_ICBG_REC; o += 8)
+        B.CreateAlignedStore(B.CreateAlignedLoad(i64, at(src, o), Align(8)), at(d, o), Align(8));
+      return nullptr;
+    }
+    if (n == "air.set_pipeline_state_render_command" || n == "air.set_pipeline_state_compute_command") {
+      Value *r = rec(0); st64(r, NVG_ICBG_PSO, ci->getArgOperand(2)); orFlags(r, ~0u, NVG_ICBG_F_PSO); return nullptr;
+    }
+    if (n.starts_with("air.set_vertex_buffer_render_command") || n.starts_with("air.set_kernel_buffer_compute_command") ||
+        n.starts_with("air.set_mesh_buffer_render_command") || n.starts_with("air.set_object_buffer_render_command")) {
+      // (cmd, i, ptr, stride, index): the attribute stride is not carried (-1 when the shader gave none)
+      Value *r = rec(0), *index = ci->getArgOperand(ci->arg_size() - 1);
+      if (ci->arg_size() == 5) if (auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(3))) if (!c->isMinusOne())
+        fail("intrinsic", n.str() + " with an attribute stride (supportDynamicAttributeStride in a GPU-encoded command)");
+      B.CreateAlignedStore(addr(ci->getArgOperand(2)), slot(r, NVG_ICBG_VBUF, index, 8), Align(8));
+      bit(r, NVG_ICBG_VSET, index); return nullptr;
+    }
+    if (n.starts_with("air.set_fragment_buffer_render_command")) {
+      Value *r = rec(0), *index = ci->getArgOperand(3);
+      B.CreateAlignedStore(addr(ci->getArgOperand(2)), slot(r, NVG_ICBG_FBUF, index, 8), Align(8));
+      bit(r, NVG_ICBG_FSET, index); return nullptr;
+    }
+    if (n == "air.draw_primitives_render_command") {   // (cmd, i, primitive, start, count, instances, base instance)
+      Value *r = rec(0);
+      st32(r, NVG_ICBG_PRIM, ci->getArgOperand(2));
+      st32(r, NVG_ICBG_DRAW + 0, ci->getArgOperand(4)); st32(r, NVG_ICBG_DRAW + 4, ci->getArgOperand(5));
+      st32(r, NVG_ICBG_DRAW + 8, ci->getArgOperand(3)); st32(r, NVG_ICBG_DRAW + 12, ci->getArgOperand(6));
+      st32(r, NVG_ICBG_DRAW + 16, B.getInt32(0));
+      orFlags(r, keepState, NVG_ICBG_F_ARMED); return nullptr;
+    }
+    if (n.starts_with("air.draw_indexed_primitives_render_command")) {
+      // (cmd, i, primitive, index count, index pointer, instances, base vertex, base instance); the pointer's type
+      // (p1i16 / p1i32) is the index type
+      Value *r = rec(0);
+      const bool i32x = n.ends_with("i32");
+      if (!i32x && !n.ends_with("i16")) fail("intrinsic", n.str() + ": index type");
+      st32(r, NVG_ICBG_PRIM, ci->getArgOperand(2));
+      st32(r, NVG_ICBG_DRAW + 0, ci->getArgOperand(3)); st32(r, NVG_ICBG_DRAW + 4, ci->getArgOperand(5));
+      st32(r, NVG_ICBG_DRAW + 8, B.getInt32(0)); st32(r, NVG_ICBG_DRAW + 12, ci->getArgOperand(6));
+      st32(r, NVG_ICBG_DRAW + 16, ci->getArgOperand(7));
+      st64(r, NVG_ICBG_INDEX, ci->getArgOperand(4));
+      orFlags(r, keepState, NVG_ICBG_F_ARMED | NVG_ICBG_F_INDEXED | (i32x ? NVG_ICBG_F_INDEX32 : 0)); return nullptr;
+    }
+    if (n == "air.concurrent_dispatch_threadgroups_compute_command" || n == "air.concurrent_dispatch_threads_compute_command") {
+      Value *r = rec(0), *g = ci->getArgOperand(2), *t = ci->getArgOperand(3);
+      for (unsigned k = 0; k < 3; k++) {
+        st32(r, NVG_ICBG_GRID + 4 * k, B.CreateExtractElement(g, k)); st32(r, NVG_ICBG_TG + 4 * k, B.CreateExtractElement(t, k));
+      }
+      orFlags(r, keepState, NVG_ICBG_F_ARMED | (n.contains("_threads_") ? NVG_ICBG_F_THREADS : 0)); return nullptr;
+    }
+    if (n == "air.set_threadgroup_memory_length_compute_command") {   // (cmd, i, length, index)
+      Value *r = rec(0); Value *ix = B.CreateZExtOrTrunc(ci->getArgOperand(3), X.i32());
+      Value *ok = B.CreateICmpULT(ix, B.getInt32(NVG_ICBG_TGLEN_N));
+      Value *p = B.CreateGEP(i8, at(r, NVG_ICBG_TGLEN), B.CreateZExt(B.CreateMul(B.CreateSelect(ok, ix, B.getInt32(0)), B.getInt32(4)), i64));
+      Value *old = B.CreateAlignedLoad(X.i32(), p, Align(4));
+      B.CreateAlignedStore(B.CreateSelect(ok, B.CreateZExtOrTrunc(ci->getArgOperand(2), X.i32()), old), p, Align(4));
+      return nullptr;
+    }
+    if (n == "air.set_barrier_compute_command" || n == "air.set_barrier_render_command") { orFlags(rec(0), ~0u, NVG_ICBG_F_BARRIER); return nullptr; }
+    if (n == "air.clear_barrier_compute_command" || n == "air.clear_barrier_render_command") { orFlags(rec(0), ~(unsigned)NVG_ICBG_F_BARRIER, 0); return nullptr; }
+    fail("intrinsic", "AIR intrinsic not supported yet: " + n.str() + " (GPU-encoded indirect command buffers)");
+    return nullptr;
+  }
   Value *pack(CallInst *ci, StringRef name) {
     bool pk = name.starts_with("air.pack.");
     StringRef f = name.drop_front(pk ? 9 : 11);
@@ -2598,6 +2706,8 @@ struct Lower {
       for (Value *op : ci->args()) if (op->getType() == ci->getType()) { r = op; break; }
       if (!r) fail("intrinsic", n.str() + " without a coordinate operand of its result's type");
     }
+    else if (n.ends_with("_render_command") || n.contains("_render_command.") || n.ends_with("_compute_command") ||
+             n.contains("_compute_command.") || n == "air.get_size_command_buffer") r = icbEncode(ci, n);
     else if (n.ends_with("_mesh") || n.contains("_mesh.")) mesh(ci, n);
     else if (n.starts_with("air.pack.") || n.starts_with("air.unpack.")) r = pack(ci, n);
     else if (n.starts_with("air.load.device_coherent.") || n.starts_with("air.load.system_coherent.")) {
