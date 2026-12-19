@@ -2786,8 +2786,10 @@ static void linkMathLib(Ctx &X, Function *entry) {
       used += (used.empty() ? "" : " ") + F.getName().drop_front(5).str() + "x" + std::to_string(F.getNumUses());
   if (used.empty()) return;
   X.notes.push_back("metal_math: " + used);
-  auto buf = MemoryBuffer::getMemBuffer(StringRef((const char *)kMetalMathBC, sizeof kMetalMathBC), "metal_math", false);
-  Expected<std::unique_ptr<Module>> lib = parseBitcodeFile(buf->getMemBufferRef(), X.C);
+  // lazily (PA9, 19-dic): only the functions the link needs are read from the library's bitcode, not all of it for every
+  // shader that calls one; kMetalMathBC is static, so the buffer outlives the module
+  Expected<std::unique_ptr<Module>> lib =
+      getLazyBitcodeModule(MemoryBufferRef(StringRef((const char *)kMetalMathBC, sizeof kMetalMathBC), "metal_math"), X.C);
   if (!lib) fail("legalization", "metal_math bitcode: " + toString(lib.takeError()));
   Module &L = **lib;
   if (GlobalVariable *u = L.getGlobalVariable("llvm.compiler.used")) u->eraseFromParent();
