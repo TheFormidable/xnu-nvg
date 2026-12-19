@@ -54,6 +54,7 @@ void NVGMTLPassDumpBegin(id encoder);
 void NVGMTLPassDumpBind(id encoder, id<MTLTexture> texture, BOOL attachment);
 void NVGMTLPassDumpName(id encoder, NSString *name);
 void NVGMTLShaderDumpLibrary(NSData *container, NSString *source);   /* NVG_SHADER_DUMP=<dir> (NVGMTLResources.m) */
+void NVGMTLPassDumpUse(id cb, id resource, NSUInteger usage, BOOL heap);   /* useResource/useHeap while recording */
 BOOL NVGMTLPassDumpRecording(id encoder);   /* this encoder is being recorded */
 NSString *NVGMTLPassDumpFunction(id<MTLFunction> f);   /* name#hash of its AIR; NVG_PASS_DUMP_AIR=1 keeps the AIR */
 void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind);
