@@ -54,6 +54,29 @@ int main(int argc, char **argv)
                 report(label, v, n, cpu_us() - c0, us() - w0);
             }
         }
+        /* M31: a wait well past 1 ms must sleep, not spin: 50 command buffers of about 10-20 ms of fills (8 x 256 MiB),
+         * CPU time over wall time while the thread waits in waitUntilCompleted and in the completion handler */
+        {
+            id<MTLBuffer> big = [d newBufferWithLength:256u << 20 options:MTLResourceStorageModePrivate];
+            for (int mode = 0; mode < 2; mode++) {
+                const int m = 50; double gpu = 0, c0 = cpu_us(), w0 = us();
+                for (int i = 0; i < m; i++) {
+                    id<MTLCommandBuffer> cb = [q commandBuffer];
+                    id<MTLBlitCommandEncoder> e = [cb blitCommandEncoder];
+                    for (int k = 0; k < 8; k++) [e fillBuffer:big range:NSMakeRange(0, big.length) value:(uint8_t)(i + k)];
+                    [e endEncoding];
+                    dispatch_semaphore_t s = dispatch_semaphore_create(0);
+                    if (mode) [cb addCompletedHandler:^(id<MTLCommandBuffer> c) { (void)c; dispatch_semaphore_signal(s); }];
+                    [cb commit];
+                    if (mode) dispatch_semaphore_wait(s, DISPATCH_TIME_FOREVER); else [cb waitUntilCompleted];
+                    if (cb.status == MTLCommandBufferStatusError) { printf("FAIL: %s\n", cb.error.localizedDescription.UTF8String); return 1; }
+                    gpu += (cb.GPUEndTime - cb.GPUStartTime) * 1e3;
+                }
+                const double wall = us() - w0, cpu = cpu_us() - c0;
+                printf("espera larga %-19s GPU %.1f ms por CB, CPU %.1f %% del tiempo (M31: < 10 %% = duerme)\n",
+                       mode ? "addCompletedHandler" : "waitUntilCompleted", gpu / m, 100.0 * cpu / wall);
+            }
+        }
         const char *spin = getenv("NVG_DONE_SPIN_US");
         printf("NVG_DONE_SPIN_US=%s\nBENCH_EVENTOS PASS\n", spin ? spin : "(por defecto)");
     }
