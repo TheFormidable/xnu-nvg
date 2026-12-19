@@ -184,7 +184,7 @@ int main(void){
     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status&&at.ids[0]==NVG_GPU_ALL_IDS);
     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==16);
     q.cmd=NVG_GPU_DETACH_IDS;q.size=128;q.client=q.object=b.a.object;
-    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)==-1&&*e==22);
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);   /* no attach of its own: RM decides */
     q.client=q.object=second.object;
     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
     f=(struct nvg_rm_free){.root=second.object,.object=b.a.object};

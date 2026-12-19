@@ -2524,7 +2524,7 @@ int main(void){
     struct nvg_numa_info on={0};
     assert(!nvg_guest_ioctl_abi(od,NVG_IOCTL_NUMA_INFO,&on)&&on.nid==-1);
     oq.cmd=NVG_GPU_DETACH_IDS;oq.params=(uintptr_t)&seen;oq.size=sizeof(seen);
-    assert(nvg_guest_gpu_info(oc,&oq)==-1&&*e==22);
+    assert(!nvg_guest_gpu_info(oc,&oq)&&!oq.status);   /* no attach of its own (NVIDIA's NVML at exit): RM decides */
     struct nvg_device_params odp={.share=oroot.object,.flags=NVG_DEVICE_ADVANCED_FLAGS,.va_size=NVG_DEVICE_ADVANCED_VA};
     struct nvg_rm_alloc oda={.root=oroot.object,.parent=oroot.object,.object=0xfade0001,
         .cls=NVG_RM_DEVICE,.params=(uintptr_t)&odp,.size=sizeof(odp)};
