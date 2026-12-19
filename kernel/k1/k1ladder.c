@@ -45,15 +45,14 @@
 #include "nv_escape.h"
 #include "nv-unix-nvos-params-wrappers.h"
 #include "rmt_abi.h"
+#define K1RM_HANDLE_BASE 0xcaf00001u
+#include "k1rm.h"
 
-#define NV01_ROOT_CLIENT_CLASS 0x41u
 #define VRAM_BYTES (16ull << 20)  /* BAR1 of a card without Resizable BAR is 64 MiB in all (RTX 5050, K1 fifth boot) */
 #define SYSMEM_BYTES (64ull << 10)
 
 static int journal = -1;
 static FILE *out;
-static const struct rmt_adapter *A;
-static struct rmt_io_ctx F;
 
 static double now_s(void) {
     struct timespec ts;
@@ -73,48 +72,17 @@ static void logf_(const char *fmt, ...) {
     if (journal >= 0) { (void)!write(journal, line, (size_t)n); fsync(journal); }
 }
 #define LOG(...) logf_(__VA_ARGS__)
+static int rm_ctrl(uintptr_t c, NvHandle client, NvHandle obj, NvU32 cmd, void *params, NvU32 size) {
+    NvU32 st;
+    int rc = rm_ctrl_status(c, client, obj, cmd, params, size, &st);
+    if (rc) return rc;
+    if (st) { LOG("  control 0x%x: RM status 0x%x\n", cmd, st); return -(int)st; }
+    return 0;
+}
 static void begin(const char *step) { LOG("BEGIN %s t=%.3f\n", step, now_s()); }
 static int end(const char *step, int rc) { LOG("END %s rc=%d status=0x%x t=%.3f\n", step, rc, F.status, now_s()); return rc; }
 
 /* One RM escape through the adapter: transport errno, then the RM's own status from the structure. */
-static int esc(uintptr_t c, uint32_t e, void *arg, size_t size) {
-    F.status = 0;
-    return A->rm(&F, c, e, arg, size);
-}
-static uint32_t h_next = 0xcaf00001u;
-static int rm_alloc(uintptr_t c, NvHandle client, NvHandle parent, NvHandle *obj, NvU32 cls, void *params, NvU32 size) {
-    NVOS64_PARAMETERS p;
-    memset(&p, 0, sizeof p);
-    p.hRoot = client;
-    p.hObjectParent = parent;
-    p.hObjectNew = *obj ? *obj : (cls == NV01_ROOT_CLIENT_CLASS ? 0 : h_next++);
-    p.hClass = cls;
-    p.pAllocParms = NV_PTR_TO_NvP64(params);
-    p.paramsSize = size;
-    int rc = esc(c, NV_ESC_RM_ALLOC, &p, sizeof p);
-    if (rc) return rc;
-    if (p.status) { LOG("  alloc class 0x%x: RM status 0x%x\n", cls, p.status); return -(int)p.status; }
-    *obj = p.hObjectNew;
-    return 0;
-}
-static int rm_free(uintptr_t c, NvHandle client, NvHandle parent, NvHandle obj) {
-    NVOS00_PARAMETERS p = { .hRoot = client, .hObjectParent = parent, .hObjectOld = obj };
-    int rc = esc(c, NV_ESC_RM_FREE, &p, sizeof p);
-    return rc ? rc : (p.status ? -(int)p.status : 0);
-}
-static int rm_ctrl(uintptr_t c, NvHandle client, NvHandle obj, NvU32 cmd, void *params, NvU32 size) {
-    NVOS54_PARAMETERS p;
-    memset(&p, 0, sizeof p);
-    p.hClient = client;
-    p.hObject = obj;
-    p.cmd = cmd;
-    p.params = NV_PTR_TO_NvP64(params);
-    p.paramsSize = size;
-    int rc = esc(c, NV_ESC_RM_CONTROL, &p, sizeof p);
-    if (rc) return rc;
-    if (p.status) { LOG("  control 0x%x: RM status 0x%x\n", cmd, p.status); return -(int)p.status; }
-    return 0;
-}
 
 /* CPU mapping of an RM memory object, Linux's order: MAP_MEMORY on the control connection naming the connection
  * that will be mapped (its index is the fd), then the RMT map on that connection. */
