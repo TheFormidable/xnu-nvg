@@ -69,10 +69,16 @@ __global__ void k_bits(const uint32_t *x, uint32_t *y, int n)
     int i = blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     __syncwarp(); y[i] = __byte_perm(x[i], x[i] >> 3, 0x6420) + (uint32_t)__popc(x[i]) + (uint32_t)__clz((int)(x[i] | 1));
 }
+__global__ void k_redux(const uint32_t *x, uint32_t *y, int n)   // warp reductions (redux.sync), sm_80 and later
+{
+    int i = blockIdx.x * blockDim.x + threadIdx.x; const uint32_t v = i < n ? x[i] & 0xffff : 0;
+    const uint32_t s = __reduce_add_sync(0xffffffff, v), m = __reduce_max_sync(0xffffffff, v); const int lo = __reduce_min_sync(0xffffffff, (int)v - 40000);
+    if (i < n) y[i] = s + 3 * m + (uint32_t)lo;
+}
 static float pick_cpu(int k, float v) { switch (k) { case 0: return v + 1.0f; case 1: return v * 3.0f; case 2: return v - 5.0f; case 3: return v * v; case 4: return -v; case 5: return v + 0.5f; case 6: return v * 0.25f; default: return 0.0f; } }
 static uint32_t perm_cpu(uint32_t a, uint32_t b, uint32_t s) { uint64_t v = ((uint64_t)b << 32) | a; uint32_t r = 0; for (int k = 0; k < 4; k++) r |= (uint32_t)((v >> (8 * ((s >> (4 * k)) & 7))) & 0xff) << (8 * k); return r; }
 
-static const char *names[] = { "base", "args", "shared", "dp4a", "shfl", "half", "wait", "pdl", "switch", "bits", "trap" };
+static const char *names[] = { "base", "args", "shared", "dp4a", "shfl", "half", "wait", "pdl", "switch", "bits", "redux", "trap" };
 int main(int argc, char **argv)
 {
     const int N = (int)(sizeof names / sizeof names[0]); const int n = 1 << 16; int t = -1, bad = 0;
@@ -105,7 +111,8 @@ int main(int argc, char **argv)
     }
     if (t == 8) { k_switch<<<g, b>>>(dx, dy, n); }
     if (t == 9) { k_bits<<<g, b>>>(da, dc, n); }
-    if (t == 10) { printf("CUDA_FEAT trap: the kernel executes a trap on purpose; a launch failure and its kernel log lines are the result\n"); k_trap<<<g, b>>>(dx, dy, n, 1); }
+    if (t == 10) { k_redux<<<g, b>>>(da, dc, n); }
+    if (t == 11) { printf("CUDA_FEAT trap: the kernel executes a trap on purpose; a launch failure and its kernel log lines are the result\n"); k_trap<<<g, b>>>(dx, dy, n, 1); }
     RT(cudaGetLastError()); RT(cudaDeviceSynchronize());
     RT(cudaMemcpy(r.data(), dy, n * 4, cudaMemcpyDeviceToHost)); RT(cudaMemcpy(ri.data(), dc, n * 4, cudaMemcpyDeviceToHost));
     if (t == 0) for (int i = 0; i < n; i++) bad += r[i] != 2.0f * x[i] + 1.0f;
@@ -122,6 +129,8 @@ int main(int argc, char **argv)
     if (t == 7) { const float *q = (const float *)ri.data(); for (int i = 0; i < n; i++) bad += q[i] != x[i] + 6.0f; }
     if (t == 8) for (int i = 0; i < n; i++) bad += r[i] != pick_cpu(i % 8, x[i]) + g_table[i & 15];
     if (t == 9) for (int i = 0; i < n; i++) bad += ri[i] != perm_cpu(xi[i], xi[i] >> 3, 0x6420) + (uint32_t)__builtin_popcount(xi[i]) + (uint32_t)__builtin_clz(xi[i] | 1);
+    if (t == 10) for (int i = 0; i < n; i += 32) { uint32_t sm = 0, mx = 0; int lo = 0x7fffffff; for (int k = 0; k < 32; k++) { const uint32_t v = xi[i + k] & 0xffff; sm += v; mx = v > mx ? v : mx; lo = (int)v - 40000 < lo ? (int)v - 40000 : lo; }
+        for (int k = 0; k < 32; k++) bad += ri[i + k] != sm + 3 * mx + (uint32_t)lo; }
     printf("CUDA_FEAT %s %s: %d wrong\n", bad ? "FAIL" : "PASS", g_name, bad);
     return bad != 0;
 }
