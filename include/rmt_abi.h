@@ -4,15 +4,14 @@
  * for NVIDIA's resource manager, not a user-mode driver: it carries RM escapes, mappings, process memory and events,
  * and knows nothing of Vulkan or Metal. Design: metal/docs/04-contrato-xnu-nvg-kernel.md.
  *
- * Adapters:
- *   legacy-v0    the reference driver's NVRM.kext (IOService "NVRM"; user-client selectors 1, 2, 6, 7, 8 and clientMemoryForType),
- *               which xnu-nvg uses today through native/nvrm_backend.c.
+ * Adapter:
  *   xnvg-v1     our own kernel NVGRM (kernel/xnu, IOService "XnuNvgRM", user client XnuNvgRMT selectors 0-5),
- *               native/rmt_xnvg.c; nvrm_backend.c selects it when that service is registered (K1 boot).
+ *               native/rmt_xnvg.c, the one native/nvrm_backend.c uses. (legacy-v0, over the reference driver's
+ *               NVRM.kext, was removed on 19-dic-2026, audit row PC4.)
  *
  * This header holds the parts that are pure data and can be checked on any host: operation numbers, capability bits
  * and the allowlist of Linux RM ioctls the in-process guest ABI accepts today (native/guest_entry.c). The adapter
- * function table is implemented by native/rmt_legacy.c (legacy-v0), next to nvrm_backend.c until vfd switches to it. */
+ * function table is implemented by native/rmt_xnvg.c. */
 #ifndef RMT_ABI_H
 #define RMT_ABI_H
 #include <stddef.h>
@@ -23,7 +22,7 @@
 
 /* Operations R1-R11 of the design. */
 enum rmt_op {
-    RMT_OP_OPEN = 1,            /* R1  control or device connection                         [in use, legacy-v0]      */
+    RMT_OP_OPEN = 1,            /* R1  control or device connection                         [in use]                */
     RMT_OP_CAPS = 2,            /* R2  version, bits, RM/GSP version, PCI id                 [in use]                */
     RMT_OP_RM = 3,              /* R3  RM escape from the allowlist                          [in use]                */
     RMT_OP_CLIENT_INDEX = 4,    /* R4  the connection's index for RM (Linux: the fd)         [in use]                */
@@ -95,13 +94,10 @@ struct rmt_adapter {
     int (*surface_fence)(void *ctx, uintptr_t conn, void *req, size_t size);   /* NULL until RMT_CAP_SURFACE_FENCE */
     int (*telemetry)(void *ctx, uintptr_t conn, void *out, size_t size);       /* NULL until RMT_CAP_TELEMETRY */
 };
-/* legacy-v0 (native/rmt_legacy.c). rmt_legacy_escape_entry is the allowlist check the adapter applies to every escape
- * (pure data, any host); rmt_legacy_v0 exists on macOS only. */
+/* The allowlist check the adapter applies to every escape (pure data, any host). */
 const struct rmt_ioctl *rmt_escape_entry(uint32_t escape, size_t size);
-const struct rmt_ioctl *rmt_legacy_escape_entry(uint32_t escape, size_t size); /* historical comparison adapter */
-/* Optional ctx for legacy-v0 calls: on a kernel failure the adapter stores the IOKit status here (diagnostics only). */
-struct rmt_io_ctx { uint32_t status; }; /* production transport diagnostics */
-struct rmt_legacy_ctx { uint32_t status; }; /* historical comparison ABI */
+/* Optional ctx for adapter calls: on a kernel failure the adapter stores the IOKit status here (diagnostics only). */
+struct rmt_io_ctx { uint32_t status; };
 /* xnvg-v1's event count (native/rmt_xnvg.c, any host): XnuNvgRMT's wait returns 0 (an event, which the wait consumes),
  * 1 (interrupted) or 2 (timed out) in *result; the adapter keeps legacy-v0's count model over it, one count per
  * connection. forget: on close. */
@@ -110,12 +106,8 @@ int rmt_xnvg_count_wait(void *ctx, uintptr_t conn, uint32_t seen, uint32_t timeo
                         rmt_xnvg_kernel_wait_fn wait);
 void rmt_xnvg_count_forget(uintptr_t conn);
 #ifdef __APPLE__
-extern const struct rmt_adapter rmt_legacy_v0;
-/* The raw selector-7 word of the reference driver's kext (bit 0 token map, bit 1 event reason), which vfd hands to its callers
- * unchanged. Specific to legacy-v0: other adapters report the same through caps(). */
-int rmt_legacy_caps_word(void *ctx, uintptr_t conn, uint64_t *word);
-/* xnvg-v1 (native/rmt_xnvg.c). Uses struct rmt_legacy_ctx for the IOKit status too. present: exactly one XnuNvgRM
- * service. caps_word: the same layout as legacy-v0's selector-7 word (bit 0 map, bit 1 event reason). */
+/* xnvg-v1 (native/rmt_xnvg.c). Uses struct rmt_io_ctx for the IOKit status. present: exactly one XnuNvgRM
+ * service. caps_word: bit 0 map, bit 1 event reason (the layout the earlier selector-7 word had). */
 extern const struct rmt_adapter rmt_xnvg_v1;
 int rmt_xnvg_present(void);
 int rmt_xnvg_service_count(void); /* -1 query error, otherwise matching-service count */

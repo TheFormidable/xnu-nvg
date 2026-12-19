@@ -214,7 +214,7 @@ static int map_escape(io_connect_t conn,uint64_t command,const void *in,void *ou
 static void map_error(kern_return_t kr){
     pthread_mutex_lock(&diagnostic);stats.last_io_status=(uint32_t)kr;pthread_mutex_unlock(&diagnostic);
 }
-/* Token mappings go through legacy-v0 (RMT R5): the adapter checks the size and undoes a mapping of any other size. */
+/* Token mappings go through the adapter (RMT R5): the adapter checks the size and undoes a mapping of any other size. */
 static int token_map(uintptr_t conn,uint32_t token,uint64_t bytes,uint32_t flags,uint64_t *address,uint32_t *status){
     struct rmt_io_ctx f={0};
     int rc=rmt->map(&f,conn,token,bytes,flags,address);

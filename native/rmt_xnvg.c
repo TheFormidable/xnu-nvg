@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * RMT adapter xnvg-v1 (K1, kernel/docs/K1-primer-arranque.md): the RMT operations over our own kernel, NVGRM
- * (kernel/xnu: NVIDIA's RM 620.70.06 + the XNU layer + the XnuNvgRMT user client). Same function table as legacy-v0
+ * (kernel/xnu: NVIDIA's RM 620.70.06 + the XNU layer + the XnuNvgRMT user client). The only RMT adapter (legacy-v0 removed 19-dic, PC4)
  * (struct rmt_adapter in include/rmt_abi.h), so vfd and every probe built on native/nvrm_backend.c run unchanged on
  * either kernel. nvrm_backend.c picks this adapter when the XnuNvgRM service is registered (only in the K1 boot).
  *
@@ -15,10 +15,10 @@
  *   selector 5  unmap        in: address                           out: errno
  *
  * Mapping (R5) is Linux's mmap of the connection: it maps what the last RM map escape naming this connection's index
- * validated. That is the same order legacy-v0's token mapping uses (escape with fd = index, then map on that
+ * validated. That is the order the removed legacy-v0 token mapping used (escape with fd = index, then map on that
  * connection), so the backend's token is accepted and not needed.
  *
- * Rules as legacy-v0: no escape outside rmt_ioctls[] reaches the kernel; errors are positive Linux errno; nothing runs
+ * Rules: no escape outside rmt_ioctls[] reaches the kernel; errors are positive Linux errno; nothing runs
  * as root; nothing is emulated when the kernel lacks it (surface share and fences stay NULL). */
 #include "nvg_root.h"
 #include <stdlib.h>
@@ -33,14 +33,14 @@
  *
  * XnuNvgRMT's event wait is Linux's poll on the file: it returns 0 once an event is queued or the file's dataless
  * flag is up, and a 0 return lowers that flag (nvxnu_file_wait_event, as nvidia_poll reporting it). The backend speaks
- * legacy-v0's count model instead, where a wait never consumes: vfd samples the count with timeout 0, sleeps with the
+ * the count model the removed legacy-v0 adapter had, where a wait never consumes: vfd samples the count with timeout 0, sleeps with the
  * count it saw, and samples again after the sleep. Mapped as "a 0 return is seen + 1", the sleep that was woken
  * lowered the flag and the sample after it found nothing, so the poll slept again until its deadline: every fence
  * wait that went to sleep before the GPU finished took the ICD's whole 10 ms poll timeout (K1 boot 12, lat12: 64 of
  * 300 submits, p90 10.17 ms, with the GPU done in 0.013 ms).
  *
  * The count is now the adapter's, per connection: each 0 return of the kernel adds one, and stays added. A wait
- * whose `seen` is behind it returns at once without asking the kernel, as legacy-v0's count does, so the event the
+ * whose `seen` is behind it returns at once without asking the kernel, as the old legacy-v0 count did, so the event the
  * kernel handed to a sleep is reported by the next sample. Nothing is synthesized: the count moves only on a kernel
  * 0 return. */
 #define XNVG_EVENT_CONNS 1024u   /* event files open at once in one process; a wait past that is refused (ENOMEM) */
@@ -206,7 +206,7 @@ int rmt_xnvg_caps_raw(void *ctx, uintptr_t conn, uint64_t out[3]) {
     return kr == KERN_SUCCESS && n == 3 ? 0 : note(ctx, kr, EIO);
 }
 
-/* The word nvrm_backend.c reads (legacy-v0's selector-7 layout): bit 0, R5 maps after a map escape (native here);
+/* The word nvrm_backend.c reads (the old selector-7 layout): bit 0, R5 maps after a map escape (native here);
  * bit 1, event waits report a reason (not offered by XnuNvgRMT 1.1). */
 int rmt_xnvg_caps_word(void *ctx, uintptr_t conn, uint64_t *word) {
     uint64_t raw[3] = { 0 };
