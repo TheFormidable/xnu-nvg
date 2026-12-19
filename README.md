@@ -11,7 +11,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 
-**Arranque actual: `reinicio11-usb`** (instalado el 18-dic por la noche; comando, contenido y vuelta atrás en `k1-results/reinicio11-prep/LEEME.md`). Las pruebas tras el arranque están en curso y CUDA ocupa la GPU.
+**Arranque actual: `reinicio11-usb`** (instalado el 18-dic por la noche; comando, contenido y vuelta atrás en `k1-results/reinicio11-prep/LEEME.md`). Revisión tras el arranque, sin GPU (`k1-results/reinicio11-post-20261218-214219`): 4 kexts, XnuNvgUVMFault=1, frontal final41 0efa3e6d, 0 Xid, 0 pánicos; en reposo NVGMetal devuelve la memoria aparcada (6 de 6 «given back») y la VRAM baja a 1202/7759 MiB (antes 3082). La tanda y CUDA/Qwen siguen en curso.
 - XnuNvgRM con UVM y fallos de página de CPU para la memoria gestionada (`XnuNvgUVMFault`), NVGA 0.6.51, NVGFB 0.1.12 y NVGDisplay 620.70.06.
 - Entrega de usuario final41, firmada con B2: compute 63/63, reflect 25/25, tanda 55/0/3. NGX/DLSS da 16 de 16 sondas `NVSDK_NGX_VULKAN_Init` correctas con el NVML propio, que es el de por defecto (`NVG_NVML=nvidia` usa el de NVIDIA).
 - Lo nuevo de este arranque:
