@@ -977,6 +977,8 @@ struct Lower {
           auto *acc = (wr || rd) ? dyn_cast<ConstantInt>(c->getArgOperand(c->arg_size() - 1)) : nullptr;
           if (wr || (rd && acc && acc->getZExtValue() >= 2)) storage = true;
           if (fn.empty() && (wr || rd || nm.starts_with("air.sample_") || nm.starts_with("air.gather_"))) fn = nm;
+          // a handle only sized (get_width/height/... of a texture_2d...): the query's name carries the texture type
+          if (fn.empty() && nm.starts_with("air.get_") && (nm.contains("_texture") || nm.contains("_depth"))) fn = nm;
         }
     }
     if (auto *ld = dyn_cast<LoadInst>(v); ld && (sampler || !fn.empty()) && (X.texHeap || X.heapRaw || X.reflectOnly)) {
@@ -991,7 +993,7 @@ struct Lower {
         StringRef n = fn.drop_front(4);
         size_t tp = std::min(n.find("_texture"), n.find("_depth"));
         n = tp == StringRef::npos ? n.substr(n.find('_') + 1) : n.substr(tp + 1);
-        StringRef ty = n.take_until([](char c) { return c == '.'; }), sfx = n.drop_front(ty.size() + 1);
+        StringRef ty = n.take_until([](char c) { return c == '.'; }), sfx = ty.size() < n.size() ? n.substr(ty.size() + 1) : StringRef();
         std::string base = ty.str();
         base.erase(std::remove(base.begin(), base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8), '_'),
                    base.begin() + std::min<size_t>(base.size(), ty.starts_with("depth") ? 6 : 8));
@@ -5217,6 +5219,26 @@ static int run(int argc, const char *const *argv, Io *io) {
         for (auto it = dead.rbegin(); it != dead.rend(); ++it) (*it)->eraseFromParent();
         sa.first->eraseFromParent();
       }
+      // a handle also stored into a local copy of its struct that nothing reads a handle back from (No Man's Sky passes
+      // an argument-buffer struct by value; inlined, SROA cannot split the copy, indexed by a variable): dead stores
+      auto deadCopy = [](Value *ptr) {
+        auto *a = dyn_cast<AllocaInst>(getUnderlyingObject(ptr));
+        if (!a) return false;
+        SmallVector<Value *, 16> ws{a};
+        for (size_t w = 0; w < ws.size(); ++w)
+          for (User *u : ws[w]->users()) {
+            if (isa<GetElementPtrInst>(u) || isa<CastInst>(u)) { ws.push_back(u); continue; }
+            if (auto *l = dyn_cast<LoadInst>(u)) { if (l->getType()->isPointerTy()) return false; continue; }
+            if (isa<StoreInst>(u) && cast<StoreInst>(u)->getPointerOperand() == ws[w]) continue;
+            if (auto *ii = dyn_cast<IntrinsicInst>(u); ii && ii->isLifetimeStartOrEnd()) continue;
+            return false;   // a call, a memcpy out of it, a pointer escaping: it may be read
+          }
+        return true;
+      };
+      for (LoadInst *ld : L.dynLoads)
+        for (User *u : make_early_inc_range(ld->users()))
+          if (auto *st = dyn_cast<StoreInst>(u); st && st->getValueOperand() == ld && deadCopy(st->getPointerOperand()))
+            st->eraseFromParent();
       for (LoadInst *ld : L.dynLoads) {
         if (!ld->use_empty()) fail("resource", "a texture or sampler handle from an argument buffer used other than to sample");
         ld->eraseFromParent();
