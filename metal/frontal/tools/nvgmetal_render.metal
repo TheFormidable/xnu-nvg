@@ -168,6 +168,13 @@ fragment void probe_fragment_rog(float4 p [[position]], texture2d<uint, access::
     t.write(t.read(q) + uint4(1), q);
 }
 
+// rogbuf (nvgmetal_render.m): the same read-modify-write on a device buffer in a raster order group (8 everywhere)
+fragment void probe_fragment_rogbuf(float4 p [[position]], device uint *b [[buffer(0), raster_order_group(0)]])
+{
+    uint i = uint(p.x) + 64 * uint(p.y);
+    b[i] = b[i] + 1;
+}
+
 // amplification (nvgmetal_render.m, M10): two views; view 0 red, view 1 green (the view index read in the vertex
 // function and in the fragment function)
 struct probe_amp_out { float4 p [[position]]; float4 c; };

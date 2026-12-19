@@ -1192,10 +1192,13 @@ struct Lower {
       bool f = t.comp == "f";
       Value *v = f ? toF32(texel) : toI32(texel);
       Type *vt = v->getType();
+      // a fragment with raster order groups: coherent storage-image access (mode 0x140, SUST/SULD .STRONG.SYS), as
+      // NVIDIA's lowering of a GLSL `coherent` image inside the interlock (CPU oracle 19-dic, img_fsic: without it the
+      // store stays in a non-coherent L1 and the next fragment of the pixel, on another SM, reads the old value; K1 fsic)
       B.CreateCall(X.decl(std::string("llvm.nvvm.surface.store.") + (f ? "v4f32" : "v4i32"), B.getVoidTy(), {I64, I64, I32, I32, I32, I32, vt}),
                    // a cube storage image is a 2D array of its faces to the surface instructions (NVIDIA's lowering of
                    // imageStore(imageCube, ivec3(xy, face)), CPU oracle 16-dic: mode 0xd44, x, y, undef, face)
-                   {B.getInt64(0xd40 | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l, v});
+                   {B.getInt64((X.rog ? 0x140 : 0xd40) | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l, v});
       return nullptr;
     }
     // depth2d[_array|_ms|_ms_array]::read is a texel read like a texture's (one component, {float, i8})
@@ -1223,7 +1226,7 @@ struct Lower {
       if (t.storage) {
         bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
         r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
-                         {B.getInt64(0x540 | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
+                         {B.getInt64((X.rog ? 0x140 : 0x540) | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
       } else {
         bool ms = StringRef(t.dim).starts_with("2dms");
         unsigned mode = ms ? 256 | dimCode(t.dim) : t.dim == "buffer" ? dimCode(t.dim) : 32 | dimCode(t.dim);
@@ -5108,6 +5111,16 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (Instruction &I : make_early_inc_range(instructions(entry)))
         if ((isa<InsertValueInst>(I) || isa<ExtractValueInst>(I)) && I.use_empty()) { I.eraseFromParent(); again = true; }
     }
+    // a fragment with raster order groups: every device-memory load and store is volatile (LDG/STG .STRONG.SYS), so a
+    // value the previous fragment of the pixel stored inside the interlock is visible to the next one on another SM.
+    // NVIDIA's own compiler gives a buffer reached by address only .STRONG.SM even with GLSL `coherent` (CPU oracle
+    // 19-dic, buf_fsic), and that loses increments in K1 (fsic/fsivram-20261219); storage images get their coherent
+    // mode in the surface lowering
+    if (X.rog)
+      for (Instruction &I : instructions(entry)) {
+        if (auto *ld = dyn_cast<LoadInst>(&I); ld && ld->getPointerAddressSpace() == 1) ld->setVolatile(true);
+        if (auto *st = dyn_cast<StoreInst>(&I); st && st->getPointerAddressSpace() == 1) st->setVolatile(true);
+      }
     // the AIR functions are inlined: drop every other body (their uses of globals and placeholders go with them)
     for (Function &F : M) if (&F != entry && !F.isDeclaration()) F.dropAllReferences();
     for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration() && F.use_empty()) F.eraseFromParent();

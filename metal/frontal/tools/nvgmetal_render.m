@@ -42,6 +42,7 @@
  *   stencil-export  a fragment writes [[stencil]] x / 4 into a Stencil8 attachment (Always, Replace, mask 0xff: the
  *             encoder's pass per bit), then a draw with stencil Equal 5 paints green: columns 20-23 green, the rest black
  *   rog     a fragment adds 1 to an R32Uint storage texture in a raster order group, 8 overlapping instances: 8 everywhere
+ *   rogbuf  the same on a device buffer in a raster order group (volatile device accesses inside the interlock): 8 everywhere
  *   barycentrics  a fragment returns its [[barycentric_coord]] over a triangle covering a 64x64 target: every pixel
  *             against the barycentrics of its centre (within 2/255)
  *   sample-positions  a 4x target whose quad ends half way through column 32: with every sample at x = 0.25 (setSamplePositions)
@@ -697,6 +698,35 @@ int main(int argc, char **argv)
                     for (int i = 0; i < 64 * 64; i++) bad += v[i] != 8;
                     printf("rog: %u of 4096 texels not 8 (first %u)\n", bad, v[0]);
                     check(!bad, [NSString stringWithFormat:@"rog: %u texels wrong", bad]);
+                }
+            }
+        }
+        /* ---- rogbuf: raster order groups on a device buffer ---- */
+        {
+            MTLRenderPipelineDescriptor *od = [MTLRenderPipelineDescriptor new];
+            od.vertexFunction = [lib newFunctionWithName:@"probe_vertex_big"]; od.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_rogbuf"];
+            od.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            id<MTLRenderPipelineState> op = od.fragmentFunction ? [d newRenderPipelineStateWithDescriptor:od error:&err] : nil;
+            printf("pipeline rogbuf   %s\n", op ? "ok" : err.localizedDescription.UTF8String);
+            check(op != nil, @"pipeline rogbuf");
+            if (op) {
+                id<MTLBuffer> b = [d newBufferWithLength:64 * 64 * 4 options:MTLResourceStorageModeShared];
+                memset(b.contents, 0, 64 * 64 * 4);
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 64, 64);
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionDontCare;
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:op]; [e setFragmentBuffer:b offset:0 atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3 instanceCount:8];
+                [e endEncoding];
+                if (commit(cb, @"rogbuf")) {
+                    unsigned bad = 0;
+                    const uint32_t *v = b.contents;
+                    for (int i = 0; i < 64 * 64; i++) bad += v[i] != 8;
+                    printf("rogbuf: %u of 4096 words not 8 (first %u)\n", bad, v[0]);
+                    check(!bad, [NSString stringWithFormat:@"rogbuf: %u words wrong", bad]);
                 }
             }
         }
