@@ -1,4 +1,4 @@
-# Índice de documentación (17-dic-2026, noche)
+# Índice de documentación (19-dic-2026)
 
 Cambios por fecha: [CHANGELOG.md](../CHANGELOG.md).
 
@@ -28,7 +28,7 @@ Empezar por el [README](../README.md): cómo funciona la pila, cómo se construy
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
 | [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) | qué se integró de cada rama y qué se descartó |
 | [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md) | ramas borradas el 11-dic con su SHA (lo lee `tools/borrar_ramas.sh`) |
-| [CUDA-UVM.md](CUDA-UVM.md) | puente `/dev/nvidia-uvm` para el módulo CUDA opcional (en pausa) |
+| [CUDA-UVM.md](CUDA-UVM.md) | CUDA sobre `/dev/nvidia-uvm`: estado, pruebas, `libcuda.dylib` y llama.cpp |
 | [STAGE-144.md](STAGE-144.md) | prueba de render fuera de pantalla por el ICD propietario (referencia; imágenes en `stage144/`) |
 
 ## Por componente
