@@ -564,10 +564,15 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const int want_floop = fl_on && has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_layout") &&
                            has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_dynamic_state") &&
                            has_ext(ext, ne, "VK_KHR_dynamic_rendering_local_read");
-    /* Metal 3 mesh pipelines (mesh + fragment) on the driver's VK_EXT_mesh_shader: opt-in (NVG_MESH=1), since the mesh stage
-     * widens the graphics layout and its fingerprint (as tessellation did, pb48/pb50) */
+    /* Metal 3 mesh pipelines ([object +] mesh + fragment) on the driver's VK_EXT_mesh_shader. The mesh stage widens the graphics
+     * layout and its fingerprint (as tessellation did, pb48/pb50); mesh with resources, indirect, ICB and object functions pass on
+     * the GPU (AUDITORIA-REFERENCIA M11/M40, render 250/250 with it). On by default as tessellation is: NVGMetal's own processes
+     * except the compositor and system accounts (WindowServer keeps the layout it was validated on and draws no mesh);
+     * NVG_MESH=0 / =1 forces it off / on anywhere. Host tests (require_vendor 0) stay opt-in. */
     const char *mesh_env = getenv("NVG_MESH");
-    const int want_mesh = mesh_env && mesh_env[0] == '1' && has_ext(ext, ne, "VK_EXT_mesh_shader");
+    int mesh_on = mesh_env && mesh_env[0] == '1';
+    if (!mesh_env && info->require_vendor == 0x10de && getuid() >= 500 && !(info->app && !strcmp(info->app, "WindowServer"))) mesh_on = 1;
+    const int want_mesh = mesh_on && has_ext(ext, ne, "VK_EXT_mesh_shader");
     /* [[barycentric_coord]] (AIR S7): the driver's VK_KHR_fragment_shader_barycentric, enabled where it is offered */
     const int want_bary = has_ext(ext, ne, "VK_KHR_fragment_shader_barycentric");
     /* raster order groups (AIR S6): fragment shader interlock, pixel ordered, as NVIDIA's compiler lowers it (begin/end.psi) */
@@ -860,12 +865,17 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         ebary.pNext = e13.pNext; e13.pNext = &ebary;
         want[nw++] = "VK_KHR_fragment_shader_barycentric";
     }
-    /* B5: device rebuild after a loss (opt-in until validated on the GPU): every allocation exportable as OPAQUE_FD
-     * and, with bufferDeviceAddressCaptureReplay, made again at the same GPU addresses. NVG_RECOVER_TEST=1 (host tests:
+    /* B5: device rebuild after a loss: every allocation exportable as OPAQUE_FD and, with bufferDeviceAddressCaptureReplay,
+     * made again at the same GPU addresses. Validated on the GPU (K1 17-dic G1: a real Xid 109 in one process, rebuilt at the
+     * same addresses, bytes kept, WindowServer untouched), so on by default where the driver has NVIDIA's device, as the
+     * reference brings its recovery: NVGMetal's own processes except WindowServer, which takes it with NVG_RECOVER=1 until a
+     * K1 shows the compositor under it. NVG_RECOVER=0 / =1 forces it off / on anywhere. NVG_RECOVER_TEST=1 (host tests:
      * lavapipe has no capture replay) rebuilds with moved addresses. */
     {
         const char *rec = getenv("NVG_RECOVER"), *rtest = getenv("NVG_RECOVER_TEST");
-        if (rec && rec[0] == '1' && d->caps.external_memory_fd)
+        int rec_on = rec && rec[0] == '1';
+        if (!rec && info->require_vendor == 0x10de && !(info->app && !strcmp(info->app, "WindowServer"))) rec_on = 1;
+        if (rec_on && d->caps.external_memory_fd)
             d->recover = f12.bufferDeviceAddressCaptureReplay ? 1 : rtest && rtest[0] == '1' ? 2 : 0;
         /* the rebuild's own device: the mode of the one it replaces, whatever the environment says now */
         if (info->flags & NVG_DEV_REBUILT_SAME) d->recover = d->caps.external_memory_fd && f12.bufferDeviceAddressCaptureReplay ? 1 : 0;
