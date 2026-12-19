@@ -702,7 +702,25 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         }
         p->bytes = mr.size;
     }
-    if ((r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, (uint64_t)memory), offset))) {
+    r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, (uint64_t)memory), offset);
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && own && p->vram) {
+        /* the memory was given but the bind itself still needs VRAM the card no longer has (No Man's Sky, reinicio12: 45
+         * binds answered -2 and a frozen game): as when the allocation is refused, the image goes to system memory */
+        int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        uint64_t g = td->granularity, align = mr.alignment > g ? mr.alignment : g;
+        struct nvg_allocation al2;
+        if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) &&
+            !nvg_dev_alloc_memory(d, (uint32_t)sys, p->bytes, align, &al2, NULL)) {
+            r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, al2.memory), al2.offset);
+            if (!r) {
+                nvg_dev_free_memory(d, &t->al);
+                t->al = al2; memory = (VkDeviceMemory)al2.memory; offset = al2.offset; p->vram = 0;
+                fprintf(stderr, "nvg: image %ux%u %s SPILLED to system memory (%llu bytes): its bind was refused\n",
+                        desc->width, desc->height, ic.fmt.name, (unsigned long long)p->bytes);
+            } else nvg_dev_free_memory(d, &al2);
+        }
+    }
+    if (r) {
         nvg_say(why, n, "vkBindImageMemory: %d", r);
         goto fail;
     }
