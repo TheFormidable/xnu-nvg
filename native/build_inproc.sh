@@ -19,7 +19,7 @@ done
 "${cc[@]}" -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -Wno-missing-field-initializers -fno-objc-arc \
   -fvisibility=hidden -dynamiclib -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" \
   -install_name @loader_path/libnvg_vkapps.dylib wsi/nvg_vkapps.m -framework Foundation -framework QuartzCore \
-  -framework IOSurface -o ../build/libnvg_vkapps.dylib
+  -framework IOSurface -framework CoreVideo -o ../build/libnvg_vkapps.dylib
 # Auditoría G5b: the MoltenVK redirect, inserted into every app of the session (libSystem only). Host test first.
 cc -std=c11 -Wall -Wextra -Werror wsi/nvg_vkredirect.c wsi/test_vkredirect.c -o ../build/test_vkredirect && ../build/test_vkredirect
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -dynamiclib -install_name @loader_path/libnvg_vkredirect.dylib \
