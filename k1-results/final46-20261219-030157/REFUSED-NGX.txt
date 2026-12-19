@@ -1,0 +1,1 @@
+Tanda de final46 (75588dc3) con NMS cerrado: compute 63/63, reflect 25/25, 55/0/3. REFUSED: 16 FREE 0x5c000002 (libcuda) y 16 FORK_EXEC LaunchNGXUpdater, como final41-45. NGX 16/16 Init -> 0x1, 0 «unsupported hw».
