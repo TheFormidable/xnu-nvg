@@ -63,13 +63,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [r endEncoding];
         [cb commit]; [cb waitUntilCompleted];
         if (cb.status != MTLCommandBufferStatusCompleted) { printf("pick %u: command buffer: %s\n", pick, cb.error.localizedDescription.UTF8String); fails++; continue; }
-        uint8_t px[W * H * 4]; [t getBytes:px bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+        static uint8_t px[W * H * 4]; [t getBytes:px bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
         /* pick 0 -> vblue, pick 1 -> vred; even columns full (fsame), odd columns half (fhalf) */
         int wrong = 0;
         for (NSUInteger y = 0; y < H; y++) for (NSUInteger x = 0; x < W; x++) {
             const uint8_t *c = px + 4 * (y * W + x); const int full = x & 1 ? 128 : 255, tol = 2;
             const int wr = pick ? full : 0, wb = pick ? 0 : full;
-            wrong += abs(c[0] - wr) > tol || c[1] > tol || abs(c[2] - wb) > tol || c[3] != 255;
+            wrong += abs(c[0] - wr) > tol || c[1] > tol || abs(c[2] - wb) > tol || abs(c[3] - full) > tol;   /* fhalf halves alpha too */
         }
         const uint8_t *c0 = px, *c1 = px + 4;
         printf("pick %u (%s): %d of %lu wrong; pixel 0 = %u,%u,%u,%u, pixel 1 = %u,%u,%u,%u\n", pick, pick ? "red" : "blue", wrong,
