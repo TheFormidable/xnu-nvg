@@ -1,7 +1,9 @@
 /* fatbinary for macOS: the command line a CUDA compiler driver (clang -x cuda) runs to pack device code into the
  * image a program registers with the CUDA runtime, carried out by NVIDIA's own libnvfatbin (behind libnvfatbin.dylib).
  *   fatbinary [-64] [-g] --create OUT { --image=profile=sm_NN,file=F | --image3=kind=elf|ptx,sm=NN,file=F }...
- * A file is added as PTX when its kind says so or, without a kind, when it does not start with the ELF magic. */
+ * A file is added as PTX when its kind says so or, without a kind, when it does not start with the ELF magic.
+ * NVG_FATBIN_PTX_FILTER=PROGRAM (debugging): each PTX image is replaced by what `PROGRAM FILE` prints, to bisect a
+ * kernel that faults on the card by editing the PTX the card's JIT compiler receives. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,6 +46,13 @@ int main(int argc, char **argv)
         size_t n = 0; char *data = slurp(file, &n);
         if (!data) { fprintf(stderr, "fatbinary: cannot read %s\n", file); return 1; }
         const int ptx = kind[0] ? !strcmp(kind, "ptx") : !(n >= 4 && !memcmp(data, "\177ELF", 4));
+        const char *flt = getenv("NVG_FATBIN_PTX_FILTER");   /* debugging aid: `FILTER FILE` prints the PTX to pack instead of FILE's */
+        if (ptx && flt && flt[0]) {
+            char cmd[8300], tmp[4200]; snprintf(tmp, sizeof tmp, "%s.nvgflt", out ? out : file); snprintf(cmd, sizeof cmd, "'%s' '%s' > '%s'", flt, file, tmp);
+            if (system(cmd)) { fprintf(stderr, "fatbinary: the PTX filter failed: %s\n", cmd); return 1; }
+            free(data); if (!(data = slurp(tmp, &n))) { fprintf(stderr, "fatbinary: cannot read %s\n", tmp); return 1; }
+            remove(tmp);
+        }
         e = ptx ? nvFatbinAddPTX(h, data, n + 1, sm, file, NULL) : nvFatbinAddCubin(h, data, n, sm, file);
         if (e) { fprintf(stderr, "fatbinary: %s (sm_%s, %s) refused: %d (%s)\n", file, sm, ptx ? "PTX" : "cubin", e, nvFatbinGetErrorString(e)); return 1; }
         free(data); images++;
