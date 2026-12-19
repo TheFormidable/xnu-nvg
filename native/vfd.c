@@ -6477,7 +6477,7 @@ static void prune_generic(struct discovery_root *r){
  * native object of this client (guest and native names are kept apart at every allocation), so at worst RM answers
  * "invalid object". Nested pointers are never followed by the kext (RMT R3). Out: the OS_UNIX interface (0x3d),
  * whose parameters carry descriptors: a guest fd number could name another connection. */
-#define NVG_GENERIC_PARAMS_MAX 65536u
+#define NVG_GENERIC_PARAMS_MAX (2u*1024u*1024u)   /* RM's own bound (param_copy.h RMAPI_PARAM_COPY_MAX_PARAMS_SIZE); NVML's power controls pass 64 KiB */
 static int generic_control(nvg_vfd fd,struct nvg_rm_control *arg){
     /* kept refused on purpose: RC watchdog hard disable (0x2080220a) blocks the other clients' enables */
     if(arg->cmd==0x2080220au)return 95;
