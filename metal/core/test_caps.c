@@ -84,7 +84,9 @@ static void table_as_shipped(void)
     /* final42 (19-dic, k1-results/final42-20261219-001303): msaa-2 / msaa-8 PASS, amplification 0/8192, sample-positions 0/320
      * and dylib 0/256 on the RTX 5050; each still follows its driver gate */
     static const int on_final42[] = { NVG_CLAIM_SAMPLES_2, NVG_CLAIM_SAMPLES_8, NVG_CLAIM_VERTEX_AMPLIFICATION,
-                                      NVG_CLAIM_SAMPLE_POSITIONS, NVG_CLAIM_DYNAMIC_LIBRARIES };
+                                      NVG_CLAIM_SAMPLE_POSITIONS, NVG_CLAIM_DYNAMIC_LIBRARIES,
+                                      /* m37 (19-dic, k1-results/m37-20261219-154831): MetalTest argument_buffer_texture_sampler and mesh_shader */
+                                      NVG_CLAIM_ARGBUF_TIER2, NVG_CLAIM_FAMILY_METAL3 };
     for (unsigned j = 0; j < sizeof on_final42 / sizeof *on_final42; j++)
         CHECK(nvg_claim_row(on_final42[j])->state == NVG_CLAIM_ON, "%s validated in final42", nvg_claim_row(on_final42[j])->id);
     for (int i = 0; i < NVG_CLAIM_COUNT; i++) {
@@ -114,7 +116,8 @@ static void table_as_shipped(void)
         for (int64_t f = 10000; f <= 10005; f++)
             if (f != 10002) CHECK(!nvg_caps_supports_feature_set(&c, &k0, f), "feature set %lld without Mac2", (long long)f);
     }
-    CHECK(nvg_caps_argument_buffers_tier(&c, &k) == 0, "argument buffers above Tier 1");
+    CHECK(nvg_caps_argument_buffers_tier(&c, &k) == ((c.uab_sampled_images && c.uab_storage_images && c.uab_samplers) ? 1 : 0),
+          "argument buffers Tier 2 follows the update-after-bind gate (m37)");
     CHECK(nvg_caps_supports_sample_count(&c, &k, 1), "sample count 1");
     for (uint64_t n = 0; n <= 64; n++)
         if (n != 1 && n != 2 && n != 4 && n != 8)
@@ -122,7 +125,7 @@ static void table_as_shipped(void)
     CHECK(nvg_caps_supports_bc(&c, &k), "BC (K1 0645)");
     CHECK(!nvg_caps_supports_astc(&c, &k), "ASTC");
     char why[256];
-    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_METAL3, why, sizeof why) && why[0], "Metal3 reason: %s", why);
+    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_METAL3, why, sizeof why) == (c.mesh_layout && c.task_stage), "Metal3 follows the mesh and task stages: %s", why);
     /* GPU encoding of ICBs is phase 2 and stays NO; Common3 does not wait for it */
     CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_ICB_GPU, NULL, 0), "ICB_GPU NO by default");
 }
@@ -282,10 +285,10 @@ static void real_device(void)
     char rep[4096];
     nvg_caps_report(c, &k, rep, sizeof rep);
     printf("test_caps on %s:\n%s", c->props.deviceName, rep);
-    CHECK(!nvg_caps_supports_family(c, &k, NVG_MTL_FAMILY_METAL3), "Metal3 on a real device");
+    CHECK(nvg_caps_supports_family(c, &k, NVG_MTL_FAMILY_METAL3) == (c->mesh_layout && c->task_stage), "Metal3 on a real device follows its stages");
     CHECK(nvg_caps_supports_bc(c, &k) == (c->texture_bc != 0), "real device: BC follows textureCompressionBC");
-    CHECK(nvg_caps_argument_buffers_tier(c, &k) == 0 && !nvg_caps_supports_astc(c, &k),
-          "real device: pending claims stay NO");
+    CHECK(nvg_caps_argument_buffers_tier(c, &k) == ((c->uab_sampled_images && c->uab_storage_images && c->uab_samplers) ? 1 : 0) &&
+          !nvg_caps_supports_astc(c, &k), "real device: argument buffers follow their gate, ASTC stays NO");
     /* read-write textures are ON in the table (nvgm14-44): the answer is the driver's gate */
     int rw_gate = c->fragment_stores && c->storage_read_without_format && c->storage_write_without_format;
     CHECK(nvg_caps_read_write_texture_tier(c, &k) == (rw_gate ? 2 : 0), "real device: readWriteTextureSupport %d with driver gate %d",
