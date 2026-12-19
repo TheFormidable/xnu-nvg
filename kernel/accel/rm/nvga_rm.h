@@ -46,6 +46,15 @@ struct nvga_rm_sys {
      * NULL: the callers serialise as before. */
     void (*lock)(void *ctx);
     void (*unlock)(void *ctx);
+    /* PA4 (19-dic), at the end, all three or none (NULL: every copy goes through the staging buffers): the copy engine
+     * reads and writes the IOSurface's own pages, as the reference driver lets its copy engine read a surface's pages
+     * instead of copying them through the CPU. host_pages wires sys_cookie's memory (it stays wired, its pages where
+     * they are, until host_unwire) and describes it: *phys the page addresses of every page its bytes touch, *n of
+     * them, *off where its first byte is in the first page. 0 on success (nothing wired otherwise). host_pages_done
+     * gives the array back once the RM has registered it. */
+    uint32_t (*host_pages)(void *ctx, uint64_t sys_cookie, const uint64_t **phys, uint64_t *n, uint32_t *off);
+    void (*host_pages_done)(void *ctx, const uint64_t *phys, uint64_t n);
+    void (*host_unwire)(void *ctx, uint64_t sys_cookie);
 };
 
 struct nvga_rm_mem {
@@ -102,6 +111,18 @@ struct nvga_ce_stats {
     uint64_t submits, drains, waits, wake_callback, wake_poll, already, timeouts, register_failed, orphans;
     uint64_t init_ns;
     uint64_t blit_ce, blit_bar1, blit_lines;   /* P7: nvga_rm_blit by the copy engine, by BAR1, and their lines */
+    uint64_t host_copies, host_maps, host_hits, host_evicted, host_refused;   /* PA4: copies on the surface's own pages */
+};
+
+/* PA4: IOSurface pages registered with the RM (NV01_MEMORY_SYSTEM_OS_DESCRIPTOR) and mapped on the copy engine, kept
+ * while the surface keeps them, as the reference driver keeps its imports: registering and mapping cost more than the
+ * copy when redone every frame. At most NVGA_CE_HOSTMAP_BYTES wired at once, the least recently used go first. */
+#define NVGA_CE_HOSTMAPS 64u
+#define NVGA_CE_HOSTMAP_BYTES (256ull << 20)
+struct nvga_ce_hostmap {
+    uint64_t cookie;   /* 0: free */
+    uint64_t gpu, bytes, used;
+    uint32_t h, off;
 };
 
 struct nvga_ce {
@@ -115,7 +136,10 @@ struct nvga_ce {
     uint32_t gp_put, pb_put, kicks;
     uint64_t submitted;             /* last timeline value pushed; the GPU writes it at sem.cpu + 0          */
     struct nvga_ce_stats st;
-    uint32_t scratch[256];          /* large RM control parameters (class list, engine list): off the stack  */
+    struct nvga_ce_hostmap host[NVGA_CE_HOSTMAPS];
+    uint64_t host_bytes, host_clock;
+    uint32_t host_status, host_pad; /* PA4: the RM refused page lists (an NVGRM without them): staging from then on */
+    uint32_t scratch[256] __attribute__((aligned(8)));   /* large RM control parameters (class list, engine list): off the stack  */
 };
 
 struct nvga_rm {
@@ -155,6 +179,9 @@ uint32_t nvga_rm_adopt(struct nvga_rm *rm, uint32_t h_client_src, uint32_t h_src
 /* Bring the copy-engine channel up now (the first page-on/off in mode AUTO or CE otherwise does). 0 or the RM status;
  * rm->ce.init_step says which step. Needs sys.wake and sys.sleep. */
 uint32_t nvga_ce_start(struct nvga_rm *rm);
+/* PA4: before sys_cookie's memory goes away: its pages' registration with the RM (if any) is undone and they are
+ * unwired (sys.host_unwire). Takes the copy engine's lock. */
+void     nvga_ce_host_forget(struct nvga_rm *rm, uint64_t sys_cookie);
 /* enum nvga_copy_mode: AUTO (copy engine when it is up, BAR1 otherwise), BAR1 only, or copy engine only. */
 void     nvga_ce_set_mode(struct nvga_rm *rm, uint32_t mode);
 /* The core's hold wake-ups through the backend (sem_arm/sem_disarm): off until set, so a kernel that has not

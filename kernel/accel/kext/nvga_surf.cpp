@@ -168,6 +168,57 @@ static uint32_t sys_copy(void *ctx, uint64_t cookie, uint64_t off, volatile void
     return n == bytes ? 0 : 1;
 }
 
+// PA4 (19-dic): the plane's memory wired for as long as the copy engine keeps its pages registered (nvga_ce.c host_map),
+// and its pages listed for the RM. A plane's memory descriptor is its IOSurface's range; while it is prepared its pages
+// stay where they are, so the list stays true until host_unwire completes it.
+static uint32_t sys_host_pages(void *ctx, uint64_t cookie, const uint64_t **phys, uint64_t *n, uint32_t *off)
+{
+    (void) ctx;
+    *phys = nullptr; *n = 0; *off = 0;
+    IOMemoryDescriptor *md = (IOMemoryDescriptor *) (uintptr_t) cookie;
+    const uint64_t len = md ? md->getLength() : 0;
+    if (!len || len > (1ull << 32))
+        return 1;
+    if (md->prepare(kIODirectionInOut) != kIOReturnSuccess)
+        return 1;
+    IOByteCount seg = 0;
+    const addr64_t first = md->getPhysicalSegment(0, &seg, kIOMemoryMapperNone);
+    const uint64_t lead = first & 0xfffull;
+    const uint64_t pages = (lead + len + 0xfffull) >> 12;
+    uint64_t *a = first ? (uint64_t *) IOMalloc((vm_size_t) (pages * sizeof(uint64_t))) : nullptr;
+    uint64_t k = 0;
+    for (uint64_t pos = 0; a && pos < len;) {
+        seg = 0;
+        const addr64_t pa = md->getPhysicalSegment(pos, &seg, kIOMemoryMapperNone);
+        // only the first segment may start inside a page: every later one starts where a page of the range starts
+        if (!pa || !seg || (pos && (pa & 0xfffull))) { k = 0; break; }
+        const uint64_t take = seg < len - pos ? seg : len - pos;
+        for (uint64_t pg = pa & ~0xfffull; pg < pa + take && k < pages; pg += 0x1000)
+            a[k++] = pg;
+        pos += take;
+    }
+    if (!a || k != pages) {
+        if (a) IOFree(a, (vm_size_t) (pages * sizeof(uint64_t)));
+        md->complete(kIODirectionInOut);
+        return 1;
+    }
+    *phys = a; *n = pages; *off = (uint32_t) lead;
+    return 0;
+}
+
+static void sys_host_pages_done(void *ctx, const uint64_t *phys, uint64_t n)
+{
+    (void) ctx;
+    if (phys) IOFree((void *) phys, (vm_size_t) (n * sizeof(uint64_t)));
+}
+
+static void sys_host_unwire(void *ctx, uint64_t cookie)
+{
+    (void) ctx;
+    IOMemoryDescriptor *md = (IOMemoryDescriptor *) (uintptr_t) cookie;
+    if (md) md->complete(kIODirectionInOut);
+}
+
 // A1 (docs/A1-pageoff-sin-cerrojo.md): the copy engine's own lock, recursive, so that a page-off may copy without the
 // family's lock while every other copy-engine user still runs under both (order: family, then this one).
 static IORecursiveLock *g_ce_lock;
@@ -327,7 +378,13 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         return true;
     if (!g_ce_lock)
         g_ce_lock = IORecursiveLockAlloc();
-    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now, sys_wake, sys_sleep, sys_ce_lock, sys_ce_unlock };
+    struct nvga_rm_sys sys = { nullptr, sys_copy, sys_log, sys_now, sys_wake, sys_sleep, sys_ce_lock, sys_ce_unlock,
+                               nullptr, nullptr, nullptr };
+    // PA4: the copy engine on the IOSurface's own pages (no staging); nvgahost=0 keeps every copy on the staging buffers
+    uint32_t host = 1;
+    if (!(PE_parse_boot_argn("nvgahost", &host, sizeof host) && host == 0)) {
+        sys.host_pages = sys_host_pages; sys.host_pages_done = sys_host_pages_done; sys.host_unwire = sys_host_unwire;
+    }
     s->open_status = nvga_rm_open(&s->rm, &s->ptrs, 0, s->bus, s->slot, s->function, &sys);
     s->rm_open = s->open_status == 0;
     if (s->rm_open) {
@@ -509,6 +566,7 @@ static void a4_drop_stale(struct nvga_a4 *s, OSObject *surf, uint32_t id)
             continue;
         IOLog("NVGA: A4: superficie %u plano %u: el id es de otra IOSurface ahora; plano viejo retirado\n", id, p->plane);
         nvga_plane_remove(&s->core, id, p->plane);
+        if (s->rm_open && s->side[k].sys) nvga_ce_host_forget(&s->rm, (uint64_t) (uintptr_t) s->side[k].sys);   // PA4
         OSSafeReleaseNULL(s->side[k].sys);
         s->side[k].whole = nullptr;
         s->side[k].detached = false;
@@ -660,6 +718,7 @@ static void a4_sweep(struct nvga_a4 *s, uint32_t k, bool force, bool grants_too 
             IOLog("NVGA: A4: superficie %u plano %u: page-off al parar 0x%x; su VRAM se pierde\n", p->surface, p->plane, st);
     }
     nvga_plane_remove(&s->core, p->surface, p->plane);
+    if (s->rm_open && s->side[k].sys) nvga_ce_host_forget(&s->rm, (uint64_t) (uintptr_t) s->side[k].sys);   // PA4
     OSSafeReleaseNULL(s->side[k].sys);
     a4_defer(s, s->side[k].surface);
     s->side[k].surface = nullptr;

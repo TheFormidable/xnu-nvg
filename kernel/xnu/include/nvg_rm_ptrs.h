@@ -60,6 +60,19 @@ struct nvg_rm_ptrs {
 
 #define NVG_RM_MAX_TRACKED_CLIENTS 1024u   /* clients per connection: libnvg_abi allows 64 roots per descriptor; RM sets no number */
 
+/* PA4 (19-dic): the page list a kernel RM client (NVGAccelerator) hands the RM as an OS descriptor:
+ * NV01_MEMORY_SYSTEM_OS_DESCRIPTOR with descriptorType NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR, whose sgt is this record
+ * (NVGRM's struct sg_table). The RM takes it only from kernel clients (osmemdesc.c). The pages are system RAM the caller
+ * keeps wired for the whole life of the RM object; NVGRM copies the addresses at registration, so the record and its
+ * array may be freed once the allocation returns. */
+#define NVG_SGT_MAGIC 0x5347564eu   /* 'NVGS' */
+struct nvg_sgt {
+    unsigned int       magic;        /* NVG_SGT_MAGIC */
+    unsigned int       reserved;     /* 0 */
+    unsigned long long page_count;   /* 4 KiB pages in phys[] */
+    const unsigned long long *phys;  /* page_count page-aligned physical addresses, in the order of the bytes */
+};
+
 #ifdef __cplusplus
 }
 #endif

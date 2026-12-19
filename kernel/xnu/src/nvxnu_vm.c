@@ -12,6 +12,7 @@
 #include "os-interface.h"
 #include "nv.h"
 #include "nvxnu_internal.h"
+#include "nvg_rm_ptrs.h"
 #include "nvxnu_glue.h"
 #include "nvxnu_state.h"
 
@@ -475,6 +476,68 @@ void NV_API_CALL nv_unregister_user_pages(nv_state_t *nv, NvU64 page_count, void
     if (import_priv != NULL)
         *import_priv = at->import_priv;
     alloc_destroy(at);
+}
+
+/* --- kernel clients' page lists (PA4) ------------------------------------------------------------------- */
+
+/* Linux imports a DRM driver's sg_table here. On macOS the only kernel client that hands one over is NVGAccelerator: its
+ * struct sg_table is struct nvg_sgt (nvg_rm_ptrs.h), the wired pages of an IOSurface the copy engine reads directly, as
+ * the reference driver lets the copy engine read a surface's own pages instead of copying them through the CPU. The RM
+ * only accepts this descriptor type from kernel clients (osmemdesc.c), so no process reaches it. */
+static const struct nvg_sgt *sgt_of(const struct sg_table *sgt)
+{
+    const struct nvg_sgt *t = (const struct nvg_sgt *)(const void *)sgt;
+    if (t == NULL || t->magic != NVG_SGT_MAGIC || t->reserved != 0 || t->page_count == 0 || t->page_count > 0xffffffffull || t->phys == NULL)
+        return NULL;
+    return t;
+}
+
+NV_STATUS NV_API_CALL nv_dma_import_sgt(nv_dma_device_t *dma_dev, struct sg_table *sgt, struct drm_gem_object *gem)
+{
+    (void)dma_dev;
+    if (gem != NULL || sgt_of(sgt) == NULL)
+        return NV_ERR_NOT_SUPPORTED;
+    return NV_OK;
+}
+
+void NV_API_CALL nv_dma_release_sgt(struct sg_table *sgt, struct drm_gem_object *gem) { (void)sgt; (void)gem; }
+
+NV_STATUS NV_API_CALL nv_register_sgt(nv_state_t *nv, NvU64 *phys_addr, NvU64 page_count, NvU32 cache_type,
+                                      void **priv_data, struct sg_table *import_sgt, void *import_priv,
+                                      NvBool is_peer_mmio)
+{
+    const struct nvg_sgt *t = sgt_of(import_sgt);
+    nvxnu_alloc_t *at;
+    NvU64 i;
+
+    (void)nv; (void)cache_type;
+    if (t == NULL || is_peer_mmio || page_count == 0 || page_count > t->page_count)
+        return NV_ERR_INVALID_ARGUMENT;
+    for (i = 0; i < page_count; i++)
+        if (t->phys[i] == 0 || (t->phys[i] & (PG - 1)) != 0)
+            return NV_ERR_INVALID_ADDRESS;
+    at = alloc_create(page_count);
+    if (at == NULL)
+        return NV_ERR_NO_MEMORY;
+    /* the caller's RAM, as user pages are: write-back to the CPU (one memory type per page on x86), DMA-mapped from
+     * the page addresses, never freed by this layer */
+    at->cache_type = NV_MEMORY_CACHED;
+    at->user = NV_TRUE;
+    at->import_priv = import_priv;
+    for (i = 0; i < page_count; i++)
+        phys_addr[i] = at->pages[i].phys = t->phys[i];
+    *priv_data = at;
+    return NV_OK;
+}
+
+void NV_API_CALL nv_unregister_sgt(nv_state_t *nv, struct sg_table **import_sgt, void **import_priv, void *priv_data)
+{
+    nvxnu_alloc_t *at = priv_data;
+
+    (void)nv;
+    if (import_sgt) *import_sgt = NULL;      /* nothing to release: the record was the caller's */
+    if (import_priv) *import_priv = at ? at->import_priv : NULL;
+    if (at) alloc_destroy(at);
 }
 
 /* --- kernel mappings --------------------------------------------------------------------------------------- */

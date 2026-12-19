@@ -29,30 +29,7 @@ NV_STATUS NV_API_CALL nv_dma_import_from_fd(nv_dma_device_t *dma_dev, NvS32 fd, 
 
 void NV_API_CALL nv_dma_release_dma_buf(nv_dma_buf_t *import_priv) { (void)import_priv; }
 
-NV_STATUS NV_API_CALL nv_dma_import_sgt(nv_dma_device_t *dma_dev, struct sg_table *sgt, struct drm_gem_object *gem)
-{
-    (void)dma_dev; (void)sgt; (void)gem;
-    return NV_ERR_NOT_SUPPORTED;
-}
-
-void NV_API_CALL nv_dma_release_sgt(struct sg_table *sgt, struct drm_gem_object *gem) { (void)sgt; (void)gem; }
-
-/* Only reached after one of the imports above succeeded, which cannot happen here. */
-NV_STATUS NV_API_CALL nv_register_sgt(nv_state_t *nv, NvU64 *phys_addr, NvU64 page_count, NvU32 cache_type,
-                                      void **priv_data, struct sg_table *import_sgt, void *import_priv,
-                                      NvBool is_peer_mmio)
-{
-    (void)nv; (void)phys_addr; (void)page_count; (void)cache_type; (void)priv_data; (void)import_sgt;
-    (void)import_priv; (void)is_peer_mmio;
-    return NV_ERR_NOT_SUPPORTED;
-}
-
-void NV_API_CALL nv_unregister_sgt(nv_state_t *nv, struct sg_table **import_sgt, void **import_priv, void *priv_data)
-{
-    (void)nv; (void)priv_data;
-    if (import_sgt) *import_sgt = NULL;
-    if (import_priv) *import_priv = NULL;
-}
+/* nv_dma_import_sgt, nv_register_sgt and their releases: nvxnu_vm.c (PA4, NVGA's page lists, struct nvg_sgt). */
 
 /* --- NUMA-onlined GPU memory -------------------------------------------------------------------------------- */
 

@@ -7,6 +7,7 @@
 #include "os-interface.h"
 #include "nv.h"
 #include "nvxnu_internal.h"
+#include "nvg_rm_ptrs.h"
 #include "nvxnu_state.h"
 #include "nvxnu_glue.h"
 #include "events/gpu/gpu_event_defs.h"
@@ -1039,6 +1040,30 @@ int main(void)
         CHECK(k == userbuf + 4096 && kp != NULL, "registered physical pages mapped on demand");
         nv_free_kernel_mapping(&mg.nv, at, k, kp);
         nv_unregister_phys_pages(&mg.nv, at);
+        {   /* PA4: NVGA's page list (struct nvg_sgt) as the RM's sg_table */
+            unsigned long long pl[2] = { va[0], va[1] };
+            struct nvg_sgt sg = { NVG_SGT_MAGIC, 0, 2, pl }, bad = sg;
+            void *ip = (void *)&sg, *sat = NULL; struct sg_table *rs = (struct sg_table *)(void *)&sg;
+            NvU64 got[2] = { 0, 0 };
+            EXPECT(nv_dma_import_sgt(NULL, (struct sg_table *)(void *)&sg, NULL), NV_OK);
+            bad.magic = 0; EXPECT(nv_dma_import_sgt(NULL, (struct sg_table *)(void *)&bad, NULL), NV_ERR_NOT_SUPPORTED);
+            bad = sg; bad.phys = NULL; EXPECT(nv_dma_import_sgt(NULL, (struct sg_table *)(void *)&bad, NULL), NV_ERR_NOT_SUPPORTED);
+            EXPECT(nv_dma_import_sgt(NULL, NULL, NULL), NV_ERR_NOT_SUPPORTED);
+            EXPECT(nv_register_sgt(&mg.nv, got, 3, NV_MEMORY_CACHED, &sat, rs, ip, NV_FALSE), NV_ERR_INVALID_ARGUMENT);
+            EXPECT(nv_register_sgt(&mg.nv, got, 2, NV_MEMORY_CACHED, &sat, rs, ip, NV_TRUE), NV_ERR_INVALID_ARGUMENT);
+            pl[1] = va[1] + 1;
+            EXPECT(nv_register_sgt(&mg.nv, got, 2, NV_MEMORY_CACHED, &sat, rs, ip, NV_FALSE), NV_ERR_INVALID_ADDRESS);
+            pl[1] = va[1];
+            EXPECT(nv_register_sgt(&mg.nv, got, 2, NV_MEMORY_UNCACHED, &sat, rs, ip, NV_FALSE), NV_OK);
+            CHECK(got[0] == va[0] && got[1] == va[1] && sat != NULL, "sgt pages registered");
+            pl[0] = pl[1] = 0;                         /* the record is the caller's: the registration kept its own copy */
+            k = nv_alloc_kernel_mapping(&mg.nv, sat, 1, 0, 10, &kp);
+            CHECK(k == userbuf + 4096 && kp != NULL, "sgt pages mapped on demand");
+            nv_free_kernel_mapping(&mg.nv, sat, k, kp);
+            struct sg_table *os = rs; void *oip = NULL;
+            nv_unregister_sgt(&mg.nv, &os, &oip, sat);
+            CHECK(os == NULL && oip == ip, "sgt unregistered, import handed back");
+        }
 
         /* user pages: lock, register, DMA-map from the user pages, unregister, unlock */
         EXPECT(os_lock_user_pages(NULL, 2, &ul, 1), NV_ERR_INVALID_ADDRESS);

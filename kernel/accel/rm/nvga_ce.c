@@ -20,6 +20,7 @@
 #include "class/cl003e.h"
 #include "class/cl0040.h"
 #include "class/cl0070.h"
+#include "class/cl0071.h"
 #include "class/cl00da.h"
 #include "class/cl2080_notification.h"
 #include "class/cl50a0.h"
@@ -937,12 +938,15 @@ static void nvga_ce_set_mode_u(struct nvga_rm *rm, uint32_t mode)
         rm->ce.mode = mode;
 }
 
+static void host_drop_all(struct nvga_rm *rm);   /* PA4, below */
+
 static void nvga_ce_close_u(struct nvga_rm *rm)
 {
     /* a broken channel may still be writing: leave it all to the client free that follows (the RM tears the
      * channel down before it frees the memory) */
     if (rm->ce.state == NVGA_CE_READY && rm->ce.submitted)
         wait_timeline(rm, rm->ce.submitted);
+    host_drop_all(rm);                               /* PA4: before the VA space goes */
     if (rm->ce.state != NVGA_CE_BROKEN)
         teardown(rm);
     rm->ce.state = NVGA_CE_OFF;
@@ -979,6 +983,148 @@ static uint32_t sys_copy(struct nvga_rm *rm, uint64_t cookie, uint64_t off, stru
            ? NV_ERR_OPERATING_SYSTEM : NV_OK;
 }
 
+static uint64_t push_copy_2d(struct nvga_rm *rm, uint64_t dst, uint64_t src, uint32_t pitch_out, uint32_t pitch_in,
+                             uint32_t bytes, uint32_t lines);
+
+/* ---- PA4: the IOSurface's own pages on the copy engine ----
+ * As the reference driver: its copy engine reads a surface's locked pages imported as host memory, the CPU never touches
+ * them, and the import is kept while the surface keeps its pages. Here the import is NVGA's own: the kext wires the
+ * plane's memory descriptor and lists its pages (sys.host_pages), the RM registers them as an OS descriptor
+ * (NV01_MEMORY_SYSTEM_OS_DESCRIPTOR, NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR, NVGRM's struct nvg_sgt; kernel clients only),
+ * and they are mapped in the copy engine's VA space as the staging buffers are. Nothing else changes: the same CE
+ * copy, the same wait, without the CPU copy to staging. */
+static void host_free(struct nvga_rm *rm, struct nvga_ce_hostmap *e)
+{
+    struct nvga_ce *ce = &rm->ce;
+    if (ce->state == NVGA_CE_READY && ce->submitted)
+        wait_timeline(rm, ce->submitted);            /* nothing in flight may still use the pages */
+    const int broken = ce->state == NVGA_CE_BROKEN;
+    if (!broken && e->gpu)
+        unmap_gpu(rm, ce->h_va, e->h, e->gpu);
+    if (e->h)
+        nvga_rm_free(rm, rm->h_device, e->h);
+    /* a broken channel may still reach them: they stay wired (and are counted) rather than given back under it */
+    if (!broken)
+        rm->sys.host_unwire(rm->sys.ctx, e->cookie);
+    else
+        nvga_lg(rm, "ce: host pages left wired behind a broken channel", e->cookie, e->bytes);
+    ce->host_bytes -= e->bytes;
+    nvga_zero(e, sizeof *e);
+}
+
+static struct nvga_ce_hostmap *host_lru(struct nvga_ce *ce)
+{
+    struct nvga_ce_hostmap *o = 0;
+    for (uint32_t i = 0; i < NVGA_CE_HOSTMAPS; i++)
+        if (ce->host[i].cookie && (!o || ce->host[i].used < o->used))
+            o = &ce->host[i];
+    return o;
+}
+
+/* The copy engine's address of the first byte of sys_cookie's memory, registering its pages on first use. Not NV_OK:
+ * the caller copies through the staging buffers as before. */
+static uint32_t host_map(struct nvga_rm *rm, uint64_t cookie, uint64_t *gpu)
+{
+    struct nvga_ce *ce = &rm->ce;
+    if (!cookie || !rm->sys.host_pages || !rm->sys.host_pages_done || !rm->sys.host_unwire || ce->host_status)
+        return NV_ERR_NOT_SUPPORTED;
+    struct nvga_ce_hostmap *e = 0, *free_e = 0;
+    for (uint32_t i = 0; i < NVGA_CE_HOSTMAPS; i++) {
+        if (ce->host[i].cookie == cookie) { e = &ce->host[i]; break; }
+        if (!ce->host[i].cookie && !free_e) free_e = &ce->host[i];
+    }
+    if (e) {
+        e->used = ++ce->host_clock;
+        ce->st.host_hits++;
+        *gpu = e->gpu + e->off;
+        return NV_OK;
+    }
+    const uint64_t *phys = 0;
+    uint64_t n = 0;
+    uint32_t off = 0;
+    if (rm->sys.host_pages(rm->sys.ctx, cookie, &phys, &n, &off) || !phys || !n || off >= 0x1000u) {
+        if (phys) rm->sys.host_pages_done(rm->sys.ctx, phys, n);
+        ce->st.host_refused++;
+        return NV_ERR_OPERATING_SYSTEM;
+    }
+    const uint64_t bytes = n << 12;
+    uint32_t st = NV_OK;
+    if (bytes > NVGA_CE_HOSTMAP_BYTES)
+        st = NV_ERR_NO_MEMORY;
+    while (st == NV_OK && (!free_e || ce->host_bytes + bytes > NVGA_CE_HOSTMAP_BYTES)) {
+        struct nvga_ce_hostmap *o = host_lru(ce);
+        if (!o) { st = NV_ERR_NO_MEMORY; break; }
+        host_free(rm, o);
+        ce->st.host_evicted++;
+        if (!free_e) free_e = o;
+    }
+    uint32_t h = 0;
+    if (st == NV_OK) {
+        struct nvg_sgt sg = { NVG_SGT_MAGIC, 0, n, (const unsigned long long *) phys };   /* 64-bit on both sides */
+        NV_OS_DESC_MEMORY_ALLOCATION_PARAMS p;
+        nvga_zero(&p, sizeof p);
+        p.type = NVOS32_TYPE_IMAGE;
+        p.attr = DRF_DEF(OS32, _ATTR, _LOCATION, _PCI) | DRF_DEF(OS32, _ATTR, _COHERENCY, _CACHED) |
+                 DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _4KB) | DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS);
+        p.descriptor = NV_PTR_TO_NvP64(&sg);
+        p.limit = bytes - 1;
+        p.descriptorType = NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR;
+        h = nvga_new_handle(rm);
+        st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_SYSTEM_OS_DESCRIPTOR, &p);
+        if (st != NV_OK) {
+            h = 0;
+            /* an NVGRM without page lists answers NOT_SUPPORTED for every surface: asked once */
+            if (st == NV_ERR_NOT_SUPPORTED || st == NV_ERR_INVALID_ARGUMENT) ce->host_status = st;
+            nvga_lg(rm, "ce: the RM did not register the surface's pages (staging instead)", n, st);
+        }
+    }
+    rm->sys.host_pages_done(rm->sys.ctx, phys, n);   /* NVGRM copied the addresses */
+    uint64_t va = 0;
+    if (st == NV_OK && (st = map_gpu(rm, ce->h_va, h, bytes, snoop_flags(ce), &va)) != NV_OK)
+        nvga_lg(rm, "ce: surface pages not mapped on the copy engine (staging instead)", h, st);
+    if (st != NV_OK) {
+        if (h) nvga_rm_free(rm, rm->h_device, h);
+        rm->sys.host_unwire(rm->sys.ctx, cookie);
+        ce->st.host_refused++;
+        return st;
+    }
+    *free_e = (struct nvga_ce_hostmap){ .cookie = cookie, .gpu = va, .bytes = bytes, .used = ++ce->host_clock, .h = h,
+                                        .off = off };
+    ce->host_bytes += bytes;
+    ce->st.host_maps++;
+    *gpu = va + off;
+    return NV_OK;
+}
+
+static void host_drop_all(struct nvga_rm *rm)
+{
+    for (uint32_t i = 0; i < NVGA_CE_HOSTMAPS; i++)
+        if (rm->ce.host[i].cookie)
+            host_free(rm, &rm->ce.host[i]);
+}
+
+static void nvga_ce_host_forget_u(struct nvga_rm *rm, uint64_t cookie)
+{
+    for (uint32_t i = 0; cookie && i < NVGA_CE_HOSTMAPS; i++)
+        if (rm->ce.host[i].cookie == cookie)
+            host_free(rm, &rm->ce.host[i]);
+}
+
+/* One CE copy straight between the surface's pages and video memory: bytes in one line, or rows rows of row_bytes. */
+static uint32_t host_copy(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t host_va, uint32_t sys_pitch,
+                          uint32_t vram_pitch, uint32_t row_bytes, uint32_t rows, int to_vram)
+{
+    struct nvga_ce *ce = &rm->ce;
+    const uint64_t v = to_vram ? push_copy_2d(rm, m->gpu_va, host_va, vram_pitch, sys_pitch, row_bytes, rows)
+                               : push_copy_2d(rm, host_va, m->gpu_va, sys_pitch, vram_pitch, row_bytes, rows);
+    if (!v)
+        return NV_ERR_INVALID_STATE;
+    const uint32_t st = wait_timeline(rm, v);
+    if (st == NV_OK)
+        ce->st.host_copies++;
+    return st;
+}
+
 /* Page-off: CE chunk k+1 into the other staging buffer while the kext copies chunk k out.
  * Page-on: the kext fills one staging buffer while the CE drains the other into video memory. */
 static uint32_t pipeline(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t cookie, uint64_t bytes, int to_vram)
@@ -988,6 +1134,9 @@ static uint32_t pipeline(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_t coo
     const uint64_t chunks = (bytes + S - 1) / S;
     uint64_t v[2] = { 0, 0 };                        /* the timeline value of the push that last used stage[i] */
     uint32_t st = NV_OK;
+    uint64_t host = 0;
+    if (bytes <= 0xffffffffull && host_map(rm, cookie, &host) == NV_OK)   /* PA4: no staging */
+        return host_copy(rm, m, host, (uint32_t) bytes, (uint32_t) bytes, (uint32_t) bytes, 1, to_vram);
 #define LEN(k) ((uint32_t) ((k) * S + S <= bytes ? S : bytes - (k) * S))
     if (!to_vram) {
         if (!(v[0] = push_copy(rm, ce->stage[0].gpu, m->gpu_va, LEN(0))))
@@ -1082,6 +1231,9 @@ static uint32_t pipeline_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64_
     const uint32_t chunks = (rows + R - 1) / R;
     uint64_t v[2] = { 0, 0 };
     uint32_t st = NV_OK;
+    uint64_t host = 0;
+    if (host_map(rm, cookie, &host) == NV_OK)        /* PA4: the CE converts the rows straight from the surface's pages */
+        return host_copy(rm, m, host, sys_pitch, vram_pitch, row_bytes, rows, to_vram);
 #define ROWS(k) ((k) * R + R <= rows ? R : rows - (k) * R)
 #define VRAM(k) (m->gpu_va + (uint64_t) (k) * R * vram_pitch)
 #define SYSOFF(k) ((uint64_t) (k) * R * sys_pitch)
@@ -1333,6 +1485,13 @@ void nvga_ce_close(struct nvga_rm *rm)
 {
     CE_LOCK(rm);
     nvga_ce_close_u(rm);
+    CE_UNLOCK(rm);
+}
+
+void nvga_ce_host_forget(struct nvga_rm *rm, uint64_t sys_cookie)
+{
+    CE_LOCK(rm);
+    nvga_ce_host_forget_u(rm, sys_cookie);
     CE_UNLOCK(rm);
 }
 

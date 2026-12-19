@@ -19,6 +19,7 @@
 #include "class/cl003e.h"
 #include "class/cl0040.h"
 #include "class/cl0070.h"
+#include "class/cl0071.h"
 #include "class/cl0080.h"
 #include "class/cl00da.h"
 #include "class/cl2080.h"
@@ -71,6 +72,7 @@ struct waiter { int live; uint32_t surf; uint64_t index, value; NVOS10_EVENT_KER
 
 static struct {
     struct obj o[MAXOBJ]; unsigned nobj;
+    unsigned os_descs;   /* PA4 */
     struct map m[MAXMAP];
     uint64_t next_va;
     unsigned cpu_maps, cpu_unmaps, gpu_maps, gpu_unmaps;
@@ -105,7 +107,7 @@ static struct {
 
 static void reset(void)
 {
-    for (unsigned i = 0; i < R.nobj; i++) free(R.o[i].mem);
+    for (unsigned i = 0; i < R.nobj; i++) if (R.o[i].cls != NV01_MEMORY_SYSTEM_OS_DESCRIPTOR) free(R.o[i].mem);   /* PA4: those are SYS's */
     memset(&R, 0, sizeof R);
     R.fail_class = ~0u; R.fail_cmd = ~0u; R.fail_status = NV_ERR_NO_MEMORY;
     R.sem_caps = NV2080_CTRL_FB_GET_SEMAPHORE_SURFACE_LAYOUT_CAPS_64BIT_SEMAPHORES_SUPPORTED; R.sem_size = 16;
@@ -280,6 +282,18 @@ static uint32_t d_alloc(NVOS64_PARAMETERS *a)
         if (a->hClass == NV01_MEMORY_LOCAL_USER && p->type == NVOS32_TYPE_DMA) { R.userd = *p; R.h_userd = o->h; }
         if (a->hClass == NV01_MEMORY_SYSTEM && !FLD_TEST_DRF(OS32, _ATTR, _LOCATION, _PCI, p->attr)) gpu_error("system memory not LOCATION_PCI", p->attr);
         if (a->hObjectParent != 0x4e4a0000u) gpu_error("memory not under the device", a->hObjectParent);
+        return NV_OK;
+    }
+    case NV01_MEMORY_SYSTEM_OS_DESCRIPTOR: {   /* PA4: NVGA's page list (NVGRM's struct nvg_sgt); here SYS's pages, in order */
+        NV_OS_DESC_MEMORY_ALLOCATION_PARAMS *p = pp;
+        const struct nvg_sgt *sg = NvP64_VALUE(p->descriptor);
+        if (p->descriptorType != NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR || !sg || sg->magic != NVG_SGT_MAGIC || !sg->phys ||
+            (sg->page_count << 12) != p->limit + 1) { o->live = 0; gpu_error("os descriptor", p->descriptorType); return NV_ERR_INVALID_ARGUMENT; }
+        for (uint64_t i = 1; i < sg->page_count; i++)
+            if (sg->phys[i] != sg->phys[0] + (i << 12)) { o->live = 0; gpu_error("page list order", i); return NV_ERR_INVALID_ARGUMENT; }
+        if (!FLD_TEST_DRF(OS32, _ATTR, _LOCATION, _PCI, p->attr)) gpu_error("os descriptor not LOCATION_PCI", p->attr);
+        o->bytes = p->limit + 1; o->mem = (unsigned char *) (uintptr_t) sg->phys[0]; o->attr = p->attr;
+        R.os_descs++;
         return NV_OK;
     }
     case NV01_MEMORY_VIRTUAL: R.vas = *(NV_MEMORY_VIRTUAL_ALLOCATION_PARAMS *) pp; R.h_vas = o->h; R.vas_parent = a->hObjectParent; return NV_OK;
@@ -461,7 +475,7 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
         if (d->cls == NV50_MEMORY_VIRTUAL) { if (m->length > d->va_size) { m->status = NV_ERR_INVALID_LIMIT; return; } va = d->va_offset; }
         else if (d->cls == NV01_MEMORY_VIRTUAL) { va = R.next_va; R.next_va += (m->length + 0xffff) & ~0xffffull; }
         else { m->status = NV_ERR_INVALID_OBJECT; return; }
-        if (x->cls == NV01_MEMORY_SYSTEM) {
+        if (x->cls == NV01_MEMORY_SYSTEM || x->cls == NV01_MEMORY_SYSTEM_OS_DESCRIPTOR) {
             int wc = FLD_TEST_DRF(OS32, _ATTR, _COHERENCY, _WRITE_COMBINE, x->attr);
             if (wc != FLD_TEST_DRF(OS46, _FLAGS, _CACHE_SNOOP, _DISABLE, m->flags)) gpu_error("snoop flag for the coherency", m->flags);
         }
@@ -533,9 +547,26 @@ static struct nvg_rm_ptrs PTRS = { .abi = NVG_RM_PTRS_ABI, .size = sizeof(struct
 static int lock_depth, lock_max, lock_takes;
 static void s_lock(void *c) { (void)c; lock_takes++; if (++lock_depth > lock_max) lock_max = lock_depth; }
 static void s_unlock(void *c) { (void)c; lock_depth--; }
-static struct nvga_rm_sys SYSI = { 0, s_copy, s_log, s_now, s_wake, s_sleep, s_lock, s_unlock };
+static struct nvga_rm_sys SYSI = { 0, s_copy, s_log, s_now, s_wake, s_sleep, s_lock, s_unlock, 0, 0, 0 };
 static struct nvga_rm RM;
 static struct nvga_backend BE;
+/* PA4: SYS as the plane's wired pages */
+static unsigned host_wires, host_unwires, host_lists, host_fail;
+static uint32_t s_host_pages(void *c, uint64_t cookie, const uint64_t **phys, uint64_t *n, uint32_t *off)
+{
+    (void) c;
+    if (cookie != 0x5000 || host_fail) return 1;
+    const uintptr_t base = (uintptr_t) SYS, lead = base & 0xfff;
+    const uint64_t pages = (lead + sizeof SYS + 0xfff) >> 12;
+    uint64_t *a = malloc(pages * sizeof *a);
+    for (uint64_t i = 0; i < pages; i++) a[i] = (base & ~(uintptr_t) 0xfff) + (i << 12);
+    host_wires++; host_lists++;
+    *phys = a; *n = pages; *off = (uint32_t) lead;
+    return 0;
+}
+static void s_host_done(void *c, const uint64_t *phys, uint64_t n) { (void) c; (void) n; host_lists--; free((void *) phys); }
+static void s_host_unwire(void *c, uint64_t cookie) { (void) c; CHECK(cookie == 0x5000); host_unwires++; }
+static struct nvga_rm_sys SYSH = { 0, s_copy, s_log, s_now, s_wake, s_sleep, s_lock, s_unlock, s_host_pages, s_host_done, s_host_unwire };
 
 static void open_rm(void)
 {
@@ -1040,6 +1071,62 @@ static void test_copy_rows(void)
     CHECK(R.gpu_errors == 0);
 }
 
+/* PA4: the copy engine on the surface's own pages: no staging copy, the registration kept and reused, given back on
+ * forget and close, and the staging buffers when the RM refuses page lists (an NVGRM without them) */
+static void test_host_pages(void)
+{
+    reset(); host_wires = host_unwires = host_lists = host_fail = 0;
+    last_error = 0;
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSH) == NV_OK);
+    nvga_rm_backend(&RM, &BE);
+    const uint32_t sp = 832, vp = 896, rows = 12000;
+    const uint64_t n = (uint64_t) sp * rows;
+    uint32_t h = vram((uint64_t) vp * rows);
+    pattern(n, 9);
+    unsigned s0 = sys_calls;
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK);
+    CHECK(sys_calls == s0 && RM.ce.st.host_maps == 1 && RM.ce.st.host_copies == 1 && R.os_descs == 1 && host_lists == 0);
+    int ok = 1;
+    for (uint32_t r = 0; r < rows && ok; r++) ok = memcmp((unsigned char *) obj(h)->mem + (uint64_t) r * vp, SYS + (uint64_t) r * sp, sp) == 0;
+    CHECK(ok);
+    memset(SYS, 0, n);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 0) == NV_OK && same_as_pattern(n, 9));   /* page-off in place */
+    CHECK(RM.ce.st.host_hits == 1 && RM.ce.st.host_maps == 1 && host_wires == 1 && sys_calls == s0);
+    uint32_t h2 = vram(4u << 20);                                   /* the whole-plane copy, one line */
+    pattern(4u << 20, 3);
+    CHECK(BE.copy(BE.ctx, h2, 0x5000, 4u << 20, 1) == NV_OK && memcmp(obj(h2)->mem, SYS, 4u << 20) == 0 && sys_calls == s0);
+    const unsigned um = R.gpu_unmaps;
+    nvga_ce_host_forget(&RM, 0x5000);
+    CHECK(host_unwires == 1 && R.gpu_unmaps == um + 1 && RM.ce.host_bytes == 0);
+    nvga_ce_host_forget(&RM, 0x5000);                               /* twice: nothing left */
+    CHECK(host_unwires == 1);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK && RM.ce.st.host_maps == 2 && host_wires == 2);
+    nvga_rm_close(&RM);                                             /* close gives the pages back */
+    CHECK(host_unwires == 2 && R.gpu_errors == 0);
+    /* the RM refuses page lists: staging, asked once, nothing left wired */
+    reset(); host_wires = host_unwires = 0;
+    R.fail_class = NV01_MEMORY_SYSTEM_OS_DESCRIPTOR; R.fail_status = NV_ERR_NOT_SUPPORTED;
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSH) == NV_OK);
+    nvga_rm_backend(&RM, &BE);
+    h = vram((uint64_t) vp * rows);
+    pattern(n, 5); s0 = sys_calls;
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK && sys_calls > s0 && RM.ce.host_status == NV_ERR_NOT_SUPPORTED);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK && host_wires == 1 && host_unwires == 1);
+    ok = 1;
+    for (uint32_t r = 0; r < rows && ok; r++) ok = memcmp((unsigned char *) obj(h)->mem + (uint64_t) r * vp, SYS + (uint64_t) r * sp, sp) == 0;
+    CHECK(ok);
+    nvga_rm_close(&RM);
+    /* the kext cannot list the pages: staging for that copy, asked again next time */
+    reset(); host_wires = host_unwires = 0; host_fail = 1;
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSH) == NV_OK);
+    nvga_rm_backend(&RM, &BE);
+    h = vram((uint64_t) vp * rows);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK && RM.ce.st.host_refused == 1 && RM.ce.host_status == 0);
+    host_fail = 0;
+    nvga_rm_close(&RM);
+    CHECK(R.gpu_errors == 0 && host_wires == host_unwires);
+}
+
 int main(void)
 {
     test_bringup();
@@ -1051,6 +1138,7 @@ int main(void)
     test_holds();
     test_blit();
     test_copy_rows();
+    test_host_pages();
     reset();
     CHECK(lock_takes > 0 && lock_depth == 0 && lock_max >= 1);   /* A1: every entry took and gave back the CE's lock */
     printf("nvga ce: %d/%d checks passed\n", checks - fails, checks);
