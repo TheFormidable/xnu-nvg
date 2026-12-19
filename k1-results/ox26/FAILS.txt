@@ -1,0 +1,23 @@
+ox26 resumen de FAIL (ops completo cortado a 1800 s: ok=10642 fail=81; ops MUL_MAT cortado a 900 s: ok=263 fail=1; Xid 114/43 sin cambios en toda la ronda)
+== ops-mulmat
+   1 [MUL_MAT]
+-- MUL_MAT
+[MUL_MAT] ERR = inf > 0.005000000   MUL_MAT(type_a=f8_e4m3,type_b=f32,m=16,n=9,k=256,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0): FAIL
+== ops-all
+  22 [TOP_K_MASK]
+  17 [MUL_MAT_ID]
+   7 [MUL_MAT]
+   2 [SOFT_MAX]
+-- MUL_MAT
+[MUL_MAT] ERR = inf > 0.005000000   MUL_MAT(type_a=f8_e4m3,type_b=f32,m=16,n=9,k=256,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0): FAIL
+[MUL_MAT] ERR = inf > 0.005000000   MUL_MAT(type_a=f8_e4m3,type_b=f32,m=16,n=16,k=64,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=17,pad=0,offset_a=16,scale_gran=0,scale_view=0): FAIL
+-- MUL_MAT_ID
+[MUL_MAT_ID] ERR = 0.619633077 > 0.005000000   MUL_MAT_ID(type_a=f8_e4m3,type_b=f32,n_mats=4,n_used=1,b=0,m=512,n=32,k=256,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0): FAIL
+[MUL_MAT_ID] ERR = 0.407662690 > 0.005000000   MUL_MAT_ID(type_a=f8_e4m3,type_b=f32,n_mats=4,n_used=1,b=1,m=512,n=32,k=256,m_v=0,ids_offset=0,skip=0,scale_gran=0,scale_view=0): FAIL
+-- SOFT_MAX
+[SOFT_MAX] NaN at index 0 (CUDA0=nan CPU=0.000005)   SOFT_MAX(type=f32,ne=[200000,1,1,1],mask=0,sinks=0,m_prec=f32,nr23=[1,1],scale=1.000000,max_bias=0.000000,inplace=0): FAIL
+[SOFT_MAX] NaN at index 0 (CUDA0=nan CPU=0.000007)   SOFT_MAX(type=f32,ne=[200000,4,1,1],mask=0,sinks=0,m_prec=f32,nr23=[1,1],scale=1.000000,max_bias=0.000000,inplace=0): FAIL
+-- TOP_K_MASK
+[TOP_K_MASK] inf mismatch: CUDA0=0.530273 CPU=-inf   TOP_K_MASK(type=f16,n_kv=256,n_blk=4,n_pick=64,n_top=16,n_extra=3,score=1,nb=32,nh=1,ns=1,real=0,bcast=0): FAIL
+[TOP_K_MASK] inf mismatch: CUDA0=0.342773 CPU=-inf   TOP_K_MASK(type=f16,n_kv=1001,n_blk=4,n_pick=70,n_top=16,n_extra=3,score=1,nb=7,nh=1,ns=1,real=0,bcast=0): FAIL
+Qwen y tanda 70-cuda no lanzados: Isaac los quiere tras el próximo reinicio con el arreglo de VRAM. Casos FAIL distintos en ops-stdout: 48 (el script cuenta 81).
