@@ -1,0 +1,27 @@
+== vfd (WAIT total: waits 17624, total_us 1245429, max_us 31291)
+nvg_vfd_root_alloc                 holds_over_1ms=505   total_us=714016   max_us=9887   procesos=23
+nvg_vfd_heap                       holds_over_1ms=67    total_us=611938   max_us=22489  procesos=23
+worker_perf_boost                  holds_over_1ms=104   total_us=321583   max_us=14787  procesos=23
+nvg_vfd_root_free                  holds_over_1ms=81    total_us=175754   max_us=6352   procesos=11
+nvg_vfd_import_fd                  holds_over_1ms=16    total_us=91218    max_us=31767  procesos=2
+nvg_vfd_map_prepare                holds_over_1ms=31    total_us=83423    max_us=3030   procesos=16
+nvg_vfd_event_poll                 holds_over_1ms=2     total_us=75010    max_us=70955  procesos=1
+nvg_vfd_surface_refresh            holds_over_1ms=4     total_us=43320    max_us=18845  procesos=1
+nvg_vfd_map_unmap                  holds_over_1ms=11    total_us=22425    max_us=2120   procesos=7
+nvg_vfd_dma_map                    holds_over_1ms=4     total_us=7486     max_us=2566   procesos=2
+nvg_vfd_dma_unmap                  holds_over_1ms=2     total_us=4193     max_us=2107   procesos=1
+worker_event_trigger_fifo          holds_over_1ms=2     total_us=2344     max_us=1212   procesos=1
+nvg_vfd_close                      holds_over_1ms=2     total_us=2193     max_us=1127   procesos=1
+discover_root                      holds_over_1ms=1     total_us=1400     max_us=1400   procesos=1
+nvg_vfd_alloc_event                holds_over_1ms=1     total_us=1142     max_us=1142   procesos=1
+== guest_fd (WAIT total: waits 2134, total_us 1345172, max_us 29749)
+nvg_guest_root_alloc               holds_over_1ms=505   total_us=714407   max_us=9887   procesos=23
+nvg_guest_heap                     holds_over_1ms=67    total_us=612095   max_us=22493  procesos=23
+nvg_guest_root_free                holds_over_1ms=81    total_us=176012   max_us=6353   procesos=11
+nvg_guest_map_prepare              holds_over_1ms=31    total_us=84550    max_us=3086   procesos=16
+nvg_guest_gpu_info                 holds_over_1ms=11    total_us=77771    max_us=31776  procesos=2
+nvg_guest_close                    holds_over_1ms=14    total_us=67969    max_us=5896   procesos=13
+nvg_guest_map_unmap                holds_over_1ms=11    total_us=22514    max_us=2120   procesos=7
+nvg_guest_dma_map                  holds_over_1ms=4     total_us=7492     max_us=2569   procesos=2
+nvg_guest_dma_unmap                holds_over_1ms=2     total_us=4193     max_us=2107   procesos=1
+nvg_guest_alloc_event              holds_over_1ms=1     total_us=1142     max_us=1142   procesos=1
