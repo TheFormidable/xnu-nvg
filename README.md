@@ -11,14 +11,26 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 
-**Último arranque K1 desde el USB: `reinicio11-usb`** (19-dic; preparación en `build/reinicio11-usb/LEEME.md` y `k1-results/reinicio11-prep`):
-- XnuNvgRM con UVM y memoria unificada, NVGA 0.6.51, NVGFB 0.1.12 y NVGDisplay 620.70.06. La entrega de usuario es final41 (compute 63/63, reflect 25/25, tanda 55/0/3), firmada con B2. reinicio10 (los mismos kexts) dio 74 PASS, 0 FAIL y 0 Xid.
-- **CUDA**: contexto, memoria normal y unificada, kernels, OptiX, NVRTC, cuBLAS, IPC e interop con Vulkan pasan en la GPU. llama.cpp compila con clang y sus operaciones pasan en la GPU (salvo algunas f8); la prueba con un modelo Qwen va tras reinicio11.
-- **DLSS SR/DLAA** en el puente MetalFX; **No Man's Sky** entra al mundo; **Minecraft** va con el Vulkan propietario; **WebGL** de Firefox va con el GL de NVIDIA.
-- **VRAM**: la memoria aparcada de las apps quietas vuelve al driver.
-- El cambio de tasa de refresco funciona (NVGFB 0.1.12).
-- Instalación de todo en un comando: `tools/tanda_final.sh instalar build/reinicioN-usb`, `tools/install/b2_usb.sh /Volumes/EFI` y `tools/vulkan-apps.sh --install` (Vulkan para apps de terceros, que va aparte).
-- B2 (AMFI encendido) desde reinicio3-usb; boot-args mínimos: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`.
+**Arranque actual: `reinicio11-usb`** (instalado el 18-dic por la noche; comando, contenido y vuelta atrás en `k1-results/reinicio11-prep/LEEME.md`). Las pruebas tras el arranque están en curso y CUDA ocupa la GPU.
+- XnuNvgRM con UVM y fallos de página de CPU para la memoria gestionada (`XnuNvgUVMFault`), NVGA 0.6.51, NVGFB 0.1.12 y NVGDisplay 620.70.06.
+- Entrega de usuario final41, firmada con B2: compute 63/63, reflect 25/25, tanda 55/0/3. NGX/DLSS da 16 de 16 sondas `NVSDK_NGX_VULKAN_Init` correctas con el NVML propio, que es el de por defecto (`NVG_NVML=nvidia` usa el de NVIDIA).
+- Lo nuevo de este arranque:
+  - **VRAM**: la memoria aparcada se suelta en reposo y el presupuesto ya no lleva un margen propio (b2d601a).
+  - **No Man's Sky**: el SIGILL al arrancar se arregla abriendo el frontal en un hilo con 16 MiB de pila (4925600).
+  - **DLSS**: SR y DLAA en el puente MetalFX→DLSS (8a45cfa).
+  - **Vulkan para apps**: los cuadros van a un CALayer hijo (c91cc49).
+  - **CUDA**: memoria gestionada (f36ffbc) y llama.cpp.
+
+**Arranque anterior (reinicio10-usb, 18-dic, `k1-results/reinicio10-post-20261218-142850`):** tanda 74 PASS, 0 FAIL, 13 SKIP, compute 63/63 y reflect 25/25. Sin Xid ni pánicos. Vulkan para apps instalado.
+
+**Hecho el 18-dic** (detalle en el CHANGELOG):
+- **CUDA de punta a punta** en la GPU: contexto, memoria (también la gestionada), cubin sm_120 y kernels, IPC entre procesos, interop con Vulkan, cudart, NVRTC, cuBLAS y OptiX (trace y denoiser).
+  - Los programas nativos de macOS usan `libcuda.dylib` y sus hermanas.
+  - llama.cpp compila con clang `-x cuda` y carga en la GPU (`tools/cuda-llama.sh`). Quedan fallos en algunos kernels cuantizados.
+- **Cambio de tasa de refresco** (NVGFB 0.1.12), validado por Isaac.
+- **Vulkan propietario para apps de terceros** (`tools/vulkan-apps.sh`): vkcube por el loader de Khronos y Minecraft 26.4.1 con su MoltenVK redirigido (145 FPS vistos en pantalla).
+- **No Man's Sky entra al mundo**, aunque queda una rejilla sobre la imagen. WebGL de Firefox va con el GL de NVIDIA y el de Brave con NVIDIA por ANGLE Metal.
+- B2 (AMFI encendido) desde reinicio3-usb. Boot-args mínimos: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`.
 
 **Arreglado y validado el 17-dic:**
 - **Angry Birds**: el parpadeo del vídeo de Apple Arcade está resuelto (Isaac, reinicio3-usb/final14). Volver con Cmd+Tab ya no choca con el tope fijo de 256 binds sparse: ahora es una tabla dinámica (cc27494), validada con 600 texturas sin rechazos (`k1-results/abi-sparse-ios-20261217-160159`).
@@ -31,8 +43,6 @@ Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 - B6: `loginwindow` (root, proceso de plataforma de Apple) usa NVGMetal. B5: `recover_probe --fault` PASS en la GPU (`k1-results/b6-g1-20261217`).
 - `tools/pixeles` (píxeles de apps reales) y la captura de shaders rechazados (`tools/refused_shaders.sh`) se usan en cada entrega.
 
-**CUDA** ([docs/CUDA-UVM.md](docs/CUDA-UVM.md)): ver arriba. Quedan el NVML de NVIDIA desde un programa nativo (no encuentra la GPU; por defecto sirve el propio) y algunas operaciones f8 de llama.cpp.
-
 **Disco interno (B1/B4):** está preparado (el `plan` pasa), pero no se instala por ahora (Isaac, 17-dic). Mientras tanto se sigue mejorando el driver desde el USB.
 
 **Lo que falta:** la lista única está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Los estados anteriores (13-dic a la mañana del 17-dic) están en [docs/historico/ESTADO-13-15DIC.md](docs/historico/ESTADO-13-15DIC.md).
@@ -41,7 +51,8 @@ Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
 - El driver exige filas de 128 B en imágenes lineales. Lo cubre NVGA 0.6.43+; quedan superficies por P3 por otras causas. Siguen los rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
 - PCIe va a x8 8 GT/s y el puerto no admite ASPM L1.
 - Safari no tiene GPU: su sandbox no deja mapear código de `/Library/GPUBundles`.
-- RT (15/16) está en pausa y no se anuncia. `raster_order_group` sigue fallando.
+- RT de Metal (15/16) está en pausa y no se anuncia. `raster_order_group` sigue fallando.
+- CUDA: algunos kernels cuantizados de llama.cpp fallan (f8_e4m3 MUL_MAT, TOP_K_MASK f16). El NVML de NVIDIA no encuentra la GPU desde un programa nativo; por defecto sirve el propio.
 
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector.
 
@@ -139,6 +150,13 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 **4. Disco interno (B1/B4, en espera: Isaac 17-dic, no por ahora).** `tools/install/xnvg_interno.sh plan DIR` no cambia nada y ya pasa en el Mac. `sudo tools/install/xnvg_interno.sh instalar DIR --confirmo-disco-interno` copia los 4 kexts a `/Library/Extensions` y a la auxKC, instala la guardia de arranque y añade `xnvg=1 xnvgguard=1` al `config.plist` interno. La guardia deja el driver inerte tras dos arranques sin escritorio estable (`-xnvgoff` = un arranque sin driver). Vuelta atrás: `sudo tools/install/xnvg_interno.sh vuelta-atras`. Detalle en [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md).
 
 **Instalación pieza a pieza** (si hace falta cambiar solo una): `kernel/accel/kext/install_auxkc.sh install build/nvga`, `kernel/nvgfb/mac/aux_nvgfb.sh install build/nvgfb/target/NVGFramebuffer.kext`, `metal/install/nvgmetal_install.sh install build/nvgmetal/install/NVGMetal.bundle` y, en el USB, `kernel/k1/k1_usb.sh k1 build/nvgrm --display build/nvgdisplay <punto de montaje>` (comprueba que es un USB externo y no el disco de arranque). Todos van con `sudo`.
+
+**5. Vulkan para apps de terceros** (opcional; no toca NVGMetal ni WindowServer): `sudo tools/vulkan-apps.sh --install`. Instala el ICD de NVIDIA para el loader de Khronos y redirige el MoltenVK que traen las apps (Minecraft, SDL) a ese loader. Afecta a las apps que se abran después. `--status` muestra el estado y `--remove` lo quita.
+
+**6. CUDA para programas nativos** (opcional, no prioritario):
+- `tools/cuda-toolkit.sh` descarga cudart, NVRTC y cuBLAS de CUDA 12.9 (wheels oficiales de NVIDIA en PyPI, con SHA-256) junto al driver.
+- `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y sus hermanas.
+- `tools/cuda-llama.sh deps|build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
 
 **Después de arrancar:**
 - Pruebas: `tools/tanda_final.sh pruebas` (k1_diario + `tools/tanda/NN-*.sh`).

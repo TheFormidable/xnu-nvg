@@ -1,12 +1,19 @@
 # /dev/nvidia-uvm for the optional CUDA module
 
-## Estado (17-dic-2026)
+## Estado (19-dic-2026)
 
-CUDA no es prioritario. Con XnuNvgRM compilado con `--uvm` (`xnvg-uvm=ready`), la prueba es `tools/tanda/70-cuda.sh`.
-- Rondas cuc12 y cuc13 (`k1-results/cuc12`, `k1-results/cuc13`): UVM abre, `cuInit` PASS y el pánico de UVM FREE está arreglado (dc9055a).
-- `cuDevicePrimaryCtxRetain` sigue en **801** (CUDA_ERROR_NOT_SUPPORTED).
-- Arreglado en la nube y pendiente de la siguiente ronda: `munmap` parcial como en Linux (cebc15b) y `P2P_CAPS_MATRIX` con `grpBCount` 0 (59790e6).
-- Pendiente: el `mmap` de `/dev/nvidia-uvm` con el que libcuda mapea su pool de semáforos. Desde 915cfd3 deja `NVG_MMAP_FD_REFUSED` en el log en vez de fallar sin rastro.
+CUDA no es prioritario, pero ya pasa de punta a punta en la RTX 5050. Necesita XnuNvgRM compilado con `--uvm` (`xnvg-uvm=ready`; desde reinicio10 también lleva `XnuNvgUVMFault` para la memoria gestionada). La prueba es `tools/tanda/70-cuda.sh DIR api,dylib,vk,optix,managed`, con el cerrojo de la GPU. Las rondas están en `k1-results/cucNN` y `k1-results/oxNN`.
+- En la GPU pasan:
+  - contexto primario (el 801 está arreglado), `cuMemAlloc`, cubin sm_120 y kernels;
+  - memoria gestionada;
+  - IPC entre dos procesos;
+  - interop con Vulkan (memoria y semáforo);
+  - cudart, NVRTC y cuBLAS;
+  - OptiX trace y denoiser.
+- Programas nativos de macOS:
+  - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y las de cudart, NVRTC y cuBLAS, que traen las bibliotecas ELF de NVIDIA.
+  - `tools/cuda-toolkit.sh` baja las del toolkit 12.9 de PyPI, con SHA-256.
+- llama.cpp (`tools/cuda-llama.sh deps|build|run|ops`) compila con clang `-x cuda` y carga en la GPU. Quedan fallos en f8_e4m3 MUL_MAT y TOP_K_MASK f16 (ox26). La memoria gestionada todavía puede dar pánico en la ronda `managed`.
 
 The text below is the original design (December). "NVRM.kext" there means the old kext; today the RM is XnuNvgRM.
 
