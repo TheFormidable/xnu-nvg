@@ -15,6 +15,24 @@ CUDA no es prioritario, pero ya pasa de punta a punta en la RTX 5050. Necesita X
   - `tools/cuda-toolkit.sh` baja las del toolkit 12.9 de PyPI, con SHA-256.
 - llama.cpp (`tools/cuda-llama.sh deps|build|run|ops`) compila con clang `-x cuda` y carga en la GPU. Quedan fallos en f8_e4m3 MUL_MAT y TOP_K_MASK f16 (ox26). La memoria gestionada todavía puede dar pánico en la ronda `managed`.
 
+### Compilar programas CUDA en macOS
+
+NVIDIA no publica nvcc para macOS. Como hace el driver de referencia, el código CUDA se compila con clang `-x cuda` (LLVM 19.1.7 oficial, con NVPTX) contra un árbol de toolkit propio (`vendor-local/cuda-sdk`, montado por `native/cuda/build_cuda_dylib.sh`):
+- cabeceras y libdevice de CUDA 12.9 (wheels de PyPI, `tools/cuda-toolkit.sh DIR sdk`);
+- `bin/ptxas` y `bin/fatbinary`: programas nuestros que llaman al compilador PTX (libnvidia-ptxjitcompiler) y a libnvfatbin de NVIDIA a través de sus dylib;
+- `lib/`: las dylib de trampolines (libcuda, libcudart, libcublas, libcublasLt, libnvrtc, libnvidia-ml, libnvfatbin).
+El fatbin lleva un cubin sm_90 y el PTX; libcuda compila el PTX para sm_120 con su JIT la primera vez (en llama.cpp, unos 3,5 min; después va a la caché).
+
+Ajustes de clang 19 que hacen falta (`tools/cuda-llama.sh`, solo opciones y cabeceras nuestras, sin parchear NVIDIA ni LLVM):
+- `-D_ALLOW_UNSUPPORTED_LIBCPP` y `-Xclang -target-sdk-version=12.5`: con `-isysroot`, clang pasaba la versión del SDK de macOS como versión de CUDA y usaba la API de lanzamiento antigua.
+- `native/cuda/compat/math.h`: el SDK de macOS declara `int __signbitd(double)` y el envoltorio CUDA de clang define `double __signbitd(double)`.
+- `-isystem .../clang/19/include/cuda_wrappers` (lo quita `-nostdinc++`), `-Wl,-install_name,@rpath/` y `-Wl,-no_fixup_chains` (el ld de Apple se cae enlazando libggml-cuda).
+- `-D__CUDA_ARCH_LIST__=900`, la lista de arquitecturas que nvcc define y que llama.cpp usa para elegir rutas en el host.
+- `native/cuda/compat/nvg_cuda_clang_fix.h` con `-include`: clang < 21 pasa al revés el valor y la máscara de `redux.sync` (`__reduce_*_sync`). La tarjeta lo rechaza con Xid 13 «Illegal Instruction Parameter» (ox25, hallado con `NVG_FATBIN_PTX_FILTER`). LLVM 21 ya lo trae corregido.
+- `-ffast-math` sin `-ffinite-math-only`: `-use_fast_math` de nvcc conserva inf y NaN, y llama.cpp enmascara con -inf.
+
+`tools/cuda-llama.sh ops [OP]` ejecuta `test-backend-ops` de llama.cpp, que compara cada operación en la GPU con la CPU. `native/cuda/sdk_feat_gpu.cu` prueba en la GPU, una por proceso, las funciones de dispositivo que usa un programa real.
+
 The text below is the original design (December). "NVRM.kext" there means the old kext; today the RM is XnuNvgRM.
 
 ## Why
