@@ -589,13 +589,15 @@ static void nvg_crash_log(void)
 {
     const char *e = getenv("NVG_CRASH_LOG");
     if (!e || e[0] != '1') return;
-    const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
+    /* SIGTRAP too: Chromium's CHECKs and its GPU watchdog end the GPU process with it (Claude's window went white 4 times
+     * on 19-dic with exit code 5) */
+    const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP };
     for (unsigned i = 0; i < sizeof sigs / sizeof *sigs; i++) {
         struct sigaction sa = { 0 };
         sa.sa_sigaction = nvg_crash_handler; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
         sigaction(sigs[i], &sa, &nvg_prev_sa[sigs[i] & 31]);
     }
-    NVGMTLLog("crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT backtraces go to the unified log");
+    NVGMTLLog("crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT/SIGTRAP backtraces go to the unified log");
 }
 
 + (void)load
