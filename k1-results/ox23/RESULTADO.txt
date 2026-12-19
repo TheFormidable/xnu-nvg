@@ -1,0 +1,16 @@
+GOT after 0 min
+build rc=0 secs=527
+CUDA_LLAMA BUILD PASS /Users/ike/xnu-nvg/vendor-local/cuda-build/llama-build/bin/llama-completion
+STEP a1-mulmat pdl=0 rc=1 secs=87 xid antes "count"=49,"last"=43 despues "count"=56,"last"=43
+CUDA_LLAMA OPS FAIL rc=134 ok=29 fail=0 (salida en k1-results/ox23/a1-mulmat)
+STEP a2-add pdl=0 rc=1 secs=1 xid antes "count"=56,"last"=43 despues "count"=63,"last"=43
+CUDA_LLAMA OPS FAIL rc=134 ok=0 fail=0 (salida en k1-results/ox23/a2-add)
+STEP b1-add pdl=- rc=1 secs=1 xid antes "count"=63,"last"=43 despues "count"=70,"last"=43
+CUDA_LLAMA OPS FAIL rc=134 ok=0 fail=0 (salida en k1-results/ox23/b1-add)
+STEP b2-mulmat pdl=- rc=1 secs=4 xid antes "count"=70,"last"=43 despues "count"=77,"last"=43
+CUDA_LLAMA OPS FAIL rc=134 ok=29 fail=0 (salida en k1-results/ox23/b2-mulmat)
+a) no pasa: no hago c ni d
+lock-freed
+xid final "count"=77,"last"=43
+
+Las 4 pruebas fallan en mul_mat_vec_q (mmvq de tipos cuantizados) con 'unspecified launch failure'; MUL_MAT f32/bf16/f8 dan 29 OK antes; +7 Xid por paso (13 Illegal Instruction Parameter + 43); a 60 s el proceso está en libnvidia-ptxjitcompiler (JIT PTX sm_90 -> sm_120)
