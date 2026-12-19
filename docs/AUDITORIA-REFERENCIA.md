@@ -350,11 +350,7 @@ Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la 
 | PA7 | Vídeo síncrono: `WaitForFences` por imagen, copia GPU→staging→CPU fila a fila, `QueueWaitIdle` al cambiar parámetros. Decodificar sobre la IOSurface del CVPixelBuffer, varias imágenes en vuelo | `metal/video/nvg_video.c:419,743` | P2 | nube + K1 |
 | PA8 | Variantes de pipeline creadas al dibujar (relleno, depth clamp, posiciones de muestra, topología) con mutex y búsqueda lineal por draw. Usar estado dinámico del driver y guardar la última clave en el encoder | `metal/core/nvg_render.c:567` | P2 | nube (verificar que S3 lo acepta) |
 | PA9 | `metal_math` se reparsea en cada shader y el módulo pasa por bitcode | `research/nvvm_graphics/air2nvvm/air2nvvm.cpp` | P2 | **Hecho**: carga perezosa (`getLazyBitcodeModule`), solo se leen las funciones que el enlace necesita. Shader con matemáticas: 3,8 → 3,1 ms por traducción (−20 %), 124 casos idénticos byte a byte al anterior. Parsear una vez por proceso no cabe: cada traducción tiene su propio LLVMContext (PA3) |
-| PA10 | `IOSleep(1)` en bucle en kext NVGA; `fam_lock_for` sin uso | `kernel/accel/kext/nvga_present.cpp`, `nvga_layout.cpp`, `nvga_surf.cpp` | P3 | nube (reinicio)  **Hecho en código** (sin compilar en el Mac todavía; va en el próximo reinicio):
-  - `ps_setup` duerme en un IOLock creado una sola vez, en vez de girar con `IOSleep(1)`;
-  - se borran `fam_lock_for` y `family_lock_for`, que no se usaban.
-
-  Se quedan dos esperas a propósito: la de `layout_allows`, que ocurre una vez al arrancar, está acotada a 5 s y es la salida si el primero se atasca; y la de `po_pause`, que es una pausa entre trozos del page-off. Los tests de host de NVGA pasan |
+| PA10 | `IOSleep(1)` en bucle en kext NVGA; `fam_lock_for` sin uso | `kernel/accel/kext/nvga_present.cpp`, `nvga_layout.cpp`, `nvga_surf.cpp` | P3 | nube (reinicio)  **Hecho en código** (sin compilar en el Mac todavía; va en el próximo reinicio): `ps_setup` duerme en un IOLock creado una sola vez en vez de girar con `IOSleep(1)`, y se borran `fam_lock_for` y `family_lock_for`, que no se usaban. Se quedan dos esperas a propósito: la de `layout_allows` (una vez al arrancar, acotada a 5 s, es la salida si el primero se atasca) y la de `po_pause` (pausa entre trozos del page-off). Los tests de host de NVGA pasan |
 
 ### Estabilidad y funciones (kext por kext)
 
