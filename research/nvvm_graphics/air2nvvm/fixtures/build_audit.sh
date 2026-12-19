@@ -26,3 +26,8 @@ xcrun --sdk macosx metal -std=metal3.2 -c audit-src/audit3.metal -o "$out/audit3
 "$dis" "$out/audit3.air" -o "$out/audit3.ll"
 grep -o 'declare [^(]*@air\.[a-z0-9_.]*' "$out/audit3.ll" | sort -u > "$out/air-decls3.txt"
 echo "audit3: $(wc -l < "$out/air-decls3.txt") AIR declarations"
+# fourth part: M12 phase 2, indirect command buffers encoded by a kernel
+xcrun --sdk macosx metal -std=metal3.1 -c audit-src/audit4.metal -o "$out/audit4.air" 2> "$out/audit4.err" || { cat "$out/audit4.err"; exit 1; }
+"$dis" "$out/audit4.air" -o "$out/audit4.ll"
+grep -o 'declare [^(]*@air\.[a-z0-9_.]*' "$out/audit4.ll" | sort -u > "$out/air-decls4.txt"
+echo "audit4: $(wc -l < "$out/air-decls4.txt") AIR declarations"
