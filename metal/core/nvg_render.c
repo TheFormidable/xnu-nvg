@@ -241,6 +241,7 @@ struct nvg_render_pipeline {
     VkPipelineColorBlendAttachmentState blend[8];
     pthread_mutex_t mu;
     struct rvariant *v; unsigned n, cap;   /* grow: no cap of our own on a pipeline's variants */
+    unsigned gen;                          /* bumped when the variants end (B5): an encoder's remembered variant is stale */
     struct rfmt *fs; unsigned nfs, fscap;  /* other passes' formats the pipeline drew in (key >> 32, from 1) */
     struct nvg_render_pipeline *pnext, *pprev;   /* the device's pipelines (rdev.pipes, B5) */
 };
@@ -794,6 +795,7 @@ struct rcmd {
     VkPipeline bound;
     int pipe_checked;
     uint64_t pipe_fkey;            /* fmt_key of the pipeline for this pass (valid with pipe_checked) */
+    uint64_t last_key; VkPipeline last_vp; unsigned last_gen;   /* the last variant of this pipeline drawn with (PA8): no lock, no search */
     struct nvg_texture *fscratch[8];   /* framebuffer fetch: the copy of colour attachment n a draw reads (2D array, the attachment's size) */
     struct nvg_texture *fview[8];      /* ... or, without copies (caps.fetch_local), a 2D array view of attachment n itself (its level and slices) */
     VkImageView fview_of[8];           /* the attachment view fview[n] was made for (a new pass or attachment makes it again) */
@@ -857,6 +859,7 @@ static void rb_detach(struct nvg_device *d, void *p)
         pthread_mutex_lock(&q->mu);
         for (unsigned i = 0; i < q->n; i++) d->vk.DestroyPipeline(d->dev, q->v[i].pipe, NULL);
         q->n = 0;
+        __atomic_add_fetch(&q->gen, 1, __ATOMIC_RELEASE);
         pthread_mutex_unlock(&q->mu);
     }
     for (size_t i = 0; i < r->ncpools; i++) { r->DestroyCommandPool(d->dev, r->cpools[i].pool, NULL); free(r->cpools[i].cbs); }
@@ -2281,6 +2284,7 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
         x->pipe_fkey = fmt_key(p, &f);
         if (x->pipe_fkey == UINT64_MAX) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render pipeline: no memory for the pass's formats"); return VK_NULL_HANDLE; }
         x->pipe_checked = 1;
+        x->last_vp = VK_NULL_HANDLE;   /* the remembered variant was another pipeline's or pass's */
     }
     if (p->view_mask != x->view_mask) {   /* the pass's view mask is the pipeline's (one pipeline, one amplification count) */
         nvg_cmd_fail(c, -1, x->view_mask ? "the encoder's vertex amplification count is not the one the pipeline was made for (maxVertexAmplificationCount)"
@@ -2297,8 +2301,14 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
     }
     char why[160];
     VkPipeline vp;
-    VkResult res = variant(p, x->pipe_fkey | cls | x->fill << 2 | x->clip << 3 | mk | (x->nsloc ? NVG_KEY_SLOC : 0), &vp, why, sizeof why);
-    if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
+    uint64_t vkey = x->pipe_fkey | cls | x->fill << 2 | x->clip << 3 | mk | (x->nsloc ? NVG_KEY_SLOC : 0);
+    unsigned gen = __atomic_load_n(&p->gen, __ATOMIC_ACQUIRE);
+    if (x->last_vp && x->last_key == vkey && x->last_gen == gen) vp = x->last_vp;   /* same state as the last draw (PA8) */
+    else {
+        VkResult res = variant(p, vkey, &vp, why, sizeof why);
+        if (res) { nvg_cmd_fail(c, res, "render pipeline variant: %s", why); return VK_NULL_HANDLE; }
+        x->last_key = vkey; x->last_vp = vp; x->last_gen = gen;
+    }
     int local = 0;
     if (p->desc.fetch_mask) {
         local = fetch_local(x, p);
