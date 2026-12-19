@@ -1615,15 +1615,16 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                 uint32_t ids[32];memcpy(ids,(const void*)(uintptr_t)arg->params,sizeof(ids));
                 /* Only one verified GPU. Never send a wildcard to RM.
                  * A wildcard is expanded only after this client has seen
-                 * a successful real probe; detach only our own attachment. */
+                 * a successful real probe. */
                 if(ids[0]!=o->gpu_id&&ids[0]!=NVG_GPU_ALL_IDS)rc=22;
                 /* NVIDIA defines the first INVALID_ID as the terminator.
                  * Ignore unused tail after it, not additional live IDs.
                  * Canonicalize all unused entries before RM sees them. */
                 if(ids[1]!=NVG_GPU_INVALID_ID)rc=22;
                 if(!rc&&arg->cmd==NVG_GPU_ATTACH_IDS&&(!root->probed||root->attached))rc=16;
-                if(!rc&&arg->cmd==NVG_GPU_DETACH_IDS&&!root->attached)rc=22;
-                if(!rc&&arg->cmd==NVG_GPU_DETACH_IDS&&root->device_native)rc=16;
+                /* A detach goes to RM whether or not this client attached and whether or not it still holds a
+                 * Device: RM decides (ctrl0000gpu.h: a GPU still referenced is detached when its last
+                 * reference goes). NVIDIA's NVML detaches at shutdown without an attach of its own. */
                 if(!rc){
                     ids[0]=o->gpu_id;
                     for(unsigned k=1;k<32;k++)ids[k]=NVG_GPU_INVALID_ID;
@@ -1733,16 +1734,11 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
                         root->numa_known=1;root->numa=data.info.numa;root->device_instance=data.info.device;root->subdevice_instance=data.info.subdevice;
                     }
                     if(!rc&&transition){
+                        /* RM's detach only checks that the GPU is in the attached list and changes nothing
+                         * (cliresCtrlCmdGpuDetachIds); this client's own attach is what it ends here. */
                         root->attached=arg->cmd==NVG_GPU_ATTACH_IDS;
-                        if(!root->attached){
-                            /* An explicit detach may change the global list.
-                             * Invalidate observations, not owned native Devices. */
-                            for(unsigned k=0;k<objects_hw;k++)if(objects[k].refs&&!objects[k].device&&
-                               objects[k].card_known&&objects[k].gpu_id==o->gpu_id)
-                                for(unsigned j=0;j<objects[k].roots_hw;j++)objects[k].roots[j].attached_seen=0;
-                        }
                         /* Require a fresh physical ID result after reattach. */
-                        root->numa_known=0;
+                        if(root->attached)root->numa_known=0;
                     }
                 }
                 if(!rc){
