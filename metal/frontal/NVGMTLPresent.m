@@ -745,7 +745,7 @@ NSString *NVGMTLPassDumpFunction(id<MTLFunction> f)
     }
     return [NSString stringWithFormat:@"%@#%016llx", f.name ?: @"?", (unsigned long long)h];
 }
-static void pass_write(id<MTLTexture> t, const char *dir, unsigned idx, unsigned k, NSMutableString *line, NSUInteger use)
+static void pass_write(id<MTLTexture> t, id<MTLCommandQueue> q, const char *dir, unsigned idx, unsigned k, NSMutableString *line, NSUInteger use)
 {
     struct nvg_texfmt f;
     const MTLPixelFormat pf = t.pixelFormat;
@@ -763,7 +763,23 @@ static void pass_write(id<MTLTexture> t, const char *dir, unsigned idx, unsigned
     uint32_t *px = malloc(n + 24);
     if (!px) return;
     px[0] = 0x5047564e; px[1] = (uint32_t)w; px[2] = (uint32_t)h; px[3] = (uint32_t)pf; px[4] = f.bytes_per_block; px[5] = (uint32_t)row;
-    [t getBytes:px + 6 bytesPerRow:row fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0];
+    /* Metal reads a Private texture's bytes only through the GPU: a blit to a Shared buffer on the app's queue, behind what
+     * it submitted since (getBytes on Private is refused and would leave the file uninitialised) */
+    if (t.storageMode == MTLStorageModePrivate || t.storageMode == MTLStorageModeMemoryless) {
+        id<MTLBuffer> b = q ? [t.device newBufferWithLength:n options:MTLResourceStorageModeShared] : nil;
+        id<MTLCommandBuffer> c = b ? [q commandBuffer] : nil;
+        id<MTLBlitCommandEncoder> e = [c blitCommandEncoder];
+        if (!e) { free(px); [line appendString:@" (no blit for a Private texture)"]; return; }
+        [e copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(w, h, 1)
+                  toBuffer:b destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:n];
+        [e endEncoding];
+        [c commit];
+        [c waitUntilCompleted];
+        if (c.status != MTLCommandBufferStatusCompleted) { free(px); [line appendString:@" (blit failed)"]; return; }
+        memcpy(px + 6, b.contents, n);
+        [line appendString:@" blit"];
+    } else
+        [t getBytes:px + 6 bytesPerRow:row fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0];
     char dst[700];
     snprintf(dst, sizeof dst, "%s/p%d-%03u-%u.nvgp", dir, (int)getpid(), idx, k);
     FILE *o = fopen(dst, "wb");
@@ -791,12 +807,13 @@ void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind)
     head = [head stringByAppendingFormat:@" | useResource %lu useHeap %lu", (unsigned long)uses.resources, (unsigned long)uses.heaps];
     static dispatch_queue_t q; static dispatch_once_t once;
     dispatch_once(&once, ^{ q = dispatch_queue_create("nvgmetal.passdump", DISPATCH_QUEUE_SERIAL); });
+    id<MTLCommandQueue> queue = cb.commandQueue;
     [cb addCompletedHandler:^(id<MTLCommandBuffer> c) {
         (void)c;
         dispatch_async(q, ^{
             NSMutableString *line = [head mutableCopy];
             unsigned k = 0;
-            for (id<MTLTexture> t in tex) { pass_write(t, dir, idx, k, line, [use[k] unsignedIntegerValue]); k++; }
+            for (id<MTLTexture> t in tex) { pass_write(t, queue, dir, idx, k, line, [use[k] unsignedIntegerValue]); k++; }
             char ip[700];
             snprintf(ip, sizeof ip, "%s/passes-%d.txt", dir, (int)getpid());
             FILE *o = fopen(ip, "a");
