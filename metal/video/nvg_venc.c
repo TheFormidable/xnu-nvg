@@ -272,7 +272,7 @@ static int make_params(nvg_venc *e, char *why, size_t wl)
         StdVideoH264SequenceParameterSet sps; memset(&sps, 0, sizeof sps);
         sps.flags.direct_8x8_inference_flag = 1; sps.flags.frame_mbs_only_flag = 1; sps.flags.frame_cropping_flag = (cropr || cropb);
         sps.flags.vui_parameters_present_flag = 1;
-        sps.profile_idc = STD_VIDEO_H264_PROFILE_IDC_HIGH; sps.level_idc = (StdVideoH264LevelIdc)e->level;
+        sps.profile_idc = c->h264_main ? STD_VIDEO_H264_PROFILE_IDC_MAIN : STD_VIDEO_H264_PROFILE_IDC_HIGH; sps.level_idc = (StdVideoH264LevelIdc)e->level;
         sps.chroma_format_idc = STD_VIDEO_H264_CHROMA_FORMAT_IDC_420;
         sps.log2_max_frame_num_minus4 = 12; sps.pic_order_cnt_type = STD_VIDEO_H264_POC_TYPE_0; sps.log2_max_pic_order_cnt_lsb_minus4 = 12;
         sps.max_num_ref_frames = (uint8_t)c->num_refs;
@@ -280,7 +280,7 @@ static int make_params(nvg_venc *e, char *why, size_t wl)
         sps.frame_crop_right_offset = cropr; sps.frame_crop_bottom_offset = cropb;
         sps.pSequenceParameterSetVui = &vui;
         StdVideoH264PictureParameterSet pps; memset(&pps, 0, sizeof pps);
-        pps.flags.transform_8x8_mode_flag = 1; pps.flags.deblocking_filter_control_present_flag = 1; pps.flags.entropy_coding_mode_flag = 1;
+        pps.flags.transform_8x8_mode_flag = !c->h264_main;   /* Main has no 8x8 transform */ pps.flags.deblocking_filter_control_present_flag = 1; pps.flags.entropy_coding_mode_flag = 1;
         pps.pic_init_qp_minus26 = (int8_t)(c->qp - 26);
         VkVideoEncodeH264SessionParametersAddInfoKHR add = { VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_SESSION_PARAMETERS_ADD_INFO_KHR, NULL, 1, &sps, 1, &pps };
         VkVideoEncodeH264SessionParametersCreateInfoKHR ci = { VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_SESSION_PARAMETERS_CREATE_INFO_KHR, NULL, 1, 1, &add };
@@ -408,6 +408,7 @@ int nvg_venc_create(nvg_video *v, const nvg_venc_config *cfg, nvg_venc **out, ch
     /* capabilities again for sizes, granularities and the codec-specific details */
     e->prof = (eprof){0};
     fill_eprofile(&e->prof, codec, c->bit_depth);
+    if (codec == NVG_VCODEC_H264 && c->h264_main) e->prof.c.h264.stdProfileIdc = STD_VIDEO_H264_PROFILE_IDC_MAIN;
     ecaps cp; VkResult r = query_ecaps(v, codec, &e->prof, &cp);
     if (r) { say(why, wl, "the hardware does not encode this profile (%s, %d-bit): %d", ename(codec), c->bit_depth, r); goto fail; }
     uint32_t calign = codec == NVG_VCODEC_AV1 ? (cp.x.av1.codedPictureAlignment.width ? cp.x.av1.codedPictureAlignment.width : 8) : 16;

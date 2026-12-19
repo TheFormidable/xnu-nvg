@@ -121,11 +121,15 @@ static VkResult VKAPI_CALL f_CreateDevice(VkPhysicalDevice d, const VkDeviceCrea
 static void VKAPI_CALL f_DestroyDevice(VkDevice d, const VkAllocationCallbacks *a) { (void)d; (void)a; }
 static void VKAPI_CALL f_GetQueue(VkDevice d, uint32_t f, uint32_t i, VkQueue *q) { (void)d; CHECK((f == 1 || f == 2) && i == 0); *q = (VkQueue)(uintptr_t)(32 + f); }
 
+static int g_main, g_sess_idc;   /* H.264 Main asked for; profile_idc of the session's profile */
 static VkResult VKAPI_CALL f_CreateSession(VkDevice d, const VkVideoSessionCreateInfoKHR *c, const VkAllocationCallbacks *a, VkVideoSessionKHR *o)
 {
     (void)d; (void)a;
     CHECK(c->queueFamilyIndex == 2 && c->pVideoProfile && c->maxDpbSlots >= 2 && c->maxActiveReferencePictures >= 1 && c->maxActiveReferencePictures < c->maxDpbSlots);
     CHECK(c->pictureFormat == c->referencePictureFormat && c->pStdHeaderVersion && c->pNext);
+    g_sess_idc = -1;
+    for (const VkBaseInStructure *q = c->pVideoProfile->pNext; q; q = q->pNext)
+        if (q->sType == VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_PROFILE_INFO_KHR) g_sess_idc = (int)((const VkVideoEncodeH264ProfileInfoKHR *)q)->stdProfileIdc;
     g_codec_op = (int)c->pVideoProfile->videoCodecOperation; g_slots = c->maxDpbSlots; g_active = c->maxActiveReferencePictures; g_cw = c->maxCodedExtent.width; g_ch = c->maxCodedExtent.height;
     CHECK(g_cw % 16 == 0 && g_ch % 8 == 0);
     memset(slot_active, 0, sizeof slot_active); first_control = 0; in_coding = 0;
@@ -151,6 +155,11 @@ static VkResult VKAPI_CALL f_CreateParams(VkDevice d, const VkVideoSessionParame
         CHECK(s->pic_width_in_mbs_minus1 + 1 == g_cw / 16 && s->pic_height_in_map_units_minus1 + 1 == g_ch / 16 && s->max_num_ref_frames == g_active && s->flags.frame_mbs_only_flag);
         CHECK(s->pic_order_cnt_type == STD_VIDEO_H264_POC_TYPE_0 && s->pSequenceParameterSetVui && s->pSequenceParameterSetVui->time_scale % 2 == 0);
         CHECK(h->pParametersAddInfo->pStdPPSs->seq_parameter_set_id == s->seq_parameter_set_id);
+        {   /* the SPS names the session's profile; Main has no 8x8 transform */
+            int want = g_main ? STD_VIDEO_H264_PROFILE_IDC_MAIN : STD_VIDEO_H264_PROFILE_IDC_HIGH;
+            CHECK((int)s->profile_idc == want && g_sess_idc == want);
+            CHECK(!h->pParametersAddInfo->pStdPPSs->flags.transform_8x8_mode_flag == !!g_main);
+        }
     } else if (p->sType == VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_SESSION_PARAMETERS_CREATE_INFO_KHR) {
         const VkVideoEncodeH265SessionParametersCreateInfoKHR *h = (const void *)p;
         CHECK(h->pParametersAddInfo && h->pParametersAddInfo->stdVPSCount == 1 && h->pParametersAddInfo->stdSPSCount == 1 && h->pParametersAddInfo->stdPPSCount == 1);
@@ -448,7 +457,7 @@ static void check_input(const nvg_venc_config *c, uint32_t cw, uint32_t ch, cons
 
 static void run_codec(int codec, int depth, int rate, uint32_t w, uint32_t h, int refs, uint32_t period, int expect_ok)
 {
-    nvg_venc_config c = { codec, w, h, depth, 30, 1, rate, 0, rate ? 4000000 : 0, 0, period, refs };
+    nvg_venc_config c = { codec, w, h, depth, 30, 1, rate, 0, rate ? 4000000 : 0, 0, period, refs, g_main };
     nvg_venc *e = NULL; char why[256];
     reset_double();
     int rc = nvg_venc_create(g_v, &c, &e, why, sizeof why);
@@ -510,6 +519,11 @@ int main(void)
     run_codec(NVG_VCODEC_H264, 8, 0, 128, 64, 3, 8, 1);
     run_codec(NVG_VCODEC_H264, 8, 1, 130, 66, 4, 100, 1);
     run_codec(NVG_VCODEC_H264, 10, 0, 128, 64, 1, 8, 0);
+    printf("encode double: H.264 Main (screen recording)\n");
+    g_main = 1;
+    run_codec(NVG_VCODEC_H264, 8, 0, 100, 60, 1, 8, 1);
+    run_codec(NVG_VCODEC_H264, 8, 1, 128, 64, 3, 30, 1);
+    g_main = 0;
     printf("encode double: HEVC\n");
     run_codec(NVG_VCODEC_H265, 8, 0, 100, 60, 1, 8, 1);
     run_codec(NVG_VCODEC_H265, 8, 0, 128, 64, 4, 8, 1);

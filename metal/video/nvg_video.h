@@ -117,6 +117,7 @@ typedef struct nvg_venc_config {
     uint64_t bitrate, max_bitrate; /* bits per second for CBR/VBR */
     uint32_t idr_period;           /* frames between IDR/key frames; 0 = the encoder's maximum */
     int num_refs;                  /* references per predicted picture, 1..driver limit (0 = 1) */
+    int h264_main;                 /* H.264 Main profile (no 8x8 transform) instead of High: what CoreMedia's screen recorder asks for */
 } nvg_venc_config;
 typedef struct nvg_packet {
     const uint8_t *data; size_t size;  /* valid until the next nvg_venc_encode/destroy; an access unit: H.264/HEVC Annex B (parameter sets before each IDR), AV1 low-overhead OBUs */

@@ -82,6 +82,7 @@ typedef struct {
     FourCharCode cc;                                    /* avc1 / hvc1 / av01 */
     int32_t w, h;
     int ten;                                            /* HEVC Main 10 / AV1 10-bit asked for */
+    int h264_main;                                      /* H.264 Main asked for (screencapture -v): no 8x8 transform */
     /* properties, as the client set them */
     int64_t bitrate, max_rate;                          /* AverageBitRate; DataRateLimits' first pair as bit/s */
     int cbr, realtime, low_latency;
@@ -121,13 +122,17 @@ static void finalize(NVGObjectRef o)
 }
 static CFStringRef copy_debug_description(NVGObjectRef o) { (void)o; return CFStringCreateWithCString(NULL, "<NVGVideoEncoder>", kCFStringEncodingUTF8); }
 
-/* ProfileLevel: what nvg_venc writes. H.264 High (CABAC, 8x8 transform) at any level; HEVC Main or Main 10; AV1 Main. */
-static int profile_ok(NVGEncoder *s, CFTypeRef v, int *ten)
+/* ProfileLevel: what nvg_venc writes. H.264 High (CABAC, 8x8 transform) or Main (CABAC, no 8x8 transform) at any level;
+ * HEVC Main or Main 10; AV1 Main. Baseline needs CAVLC, which this encoder does not write. */
+static int profile_ok(NVGEncoder *s, CFTypeRef v, int *ten, int *main)
 {
     if (!v || CFGetTypeID(v) != CFStringGetTypeID()) return 0;
     char p[96] = ""; CFStringGetCString(v, p, sizeof p, kCFStringEncodingUTF8);
-    *ten = 0;
-    if (s->codec == NVG_VCODEC_H264) return !strncmp(p, "H264_High_", 10) && strncmp(p, "H264_High422", 12) && strncmp(p, "H264_High444", 12);
+    *ten = 0; *main = 0;
+    if (s->codec == NVG_VCODEC_H264) {
+        if (!strncmp(p, "H264_Main_", 10)) { *main = 1; return 1; }
+        return !strncmp(p, "H264_High_", 10) && strncmp(p, "H264_High422", 12) && strncmp(p, "H264_High444", 12);
+    }
     if (s->codec == NVG_VCODEC_H265) { if (!strcmp(p, "HEVC_Main10_AutoLevel")) { *ten = 1; return 1; } return !strcmp(p, "HEVC_Main_AutoLevel"); }
     return 0;                                           /* AV1 has no ProfileLevel in VideoToolbox */
 }
@@ -136,7 +141,7 @@ static OSStatus set_property(NVGObjectRef o, CFStringRef k, CFTypeRef v)
 {
     NVGEncoder *s = est_base(o);
     if (!k) return ERR_PARAM;
-    int ten = 0;
+    int ten = 0, main = 0;
     if (CFEqual(k, kVTCompressionPropertyKey_AverageBitRate)) s->bitrate = (int64_t)num_of(v, 0);
     else if (CFEqual(k, kVTCompressionPropertyKey_ConstantBitRate)) { s->bitrate = (int64_t)num_of(v, 0); s->cbr = s->bitrate > 0; }
     else if (CFEqual(k, kVTCompressionPropertyKey_DataRateLimits)) {
@@ -155,8 +160,8 @@ static OSStatus set_property(NVGObjectRef o, CFStringRef k, CFTypeRef v)
     else if (CFEqual(k, kVTVideoEncoderSpecification_EnableLowLatencyRateControl)) s->low_latency = bool_of(v);
     else if (CFEqual(k, kVTCompressionPropertyKey_AllowFrameReordering)) { if (bool_of(v)) os_log(lg(), "AllowFrameReordering asked: this encoder writes no B pictures"); return NVG_VT_OK_ENC; }
     else if (CFEqual(k, kVTCompressionPropertyKey_ProfileLevel)) {
-        if (!profile_ok(s, v, &ten)) return ERR_NOT_AVAILABLE;
-        s->ten = ten;
+        if (!profile_ok(s, v, &ten, &main)) return ERR_NOT_AVAILABLE;
+        s->ten = ten; s->h264_main = main;
     }
     else if (CFEqual(k, kVTCompressionPropertyKey_H264EntropyMode)) {
         if (v && CFEqual(v, kVTH264EntropyMode_CAVLC)) return ERR_NOT_AVAILABLE;   /* CABAC only */
@@ -184,7 +189,7 @@ static OSStatus copy_property(NVGObjectRef o, CFStringRef k, CFAllocatorRef a, v
     else if (CFEqual(k, kVTVideoEncoderSpecification_EnableLowLatencyRateControl)) v = CFRetain(s->low_latency ? kCFBooleanTrue : kCFBooleanFalse);
     else if (CFEqual(k, kVTCompressionPropertyKey_AllowFrameReordering)) v = CFRetain(kCFBooleanFalse);
     else if (CFEqual(k, kVTCompressionPropertyKey_ProfileLevel) && s->codec != NVG_VCODEC_AV1)
-        v = CFRetain(s->codec == NVG_VCODEC_H264 ? kVTProfileLevel_H264_High_AutoLevel : s->ten ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel);
+        v = CFRetain(s->codec == NVG_VCODEC_H264 ? (s->h264_main ? kVTProfileLevel_H264_Main_AutoLevel : kVTProfileLevel_H264_High_AutoLevel) : s->ten ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel);
     else return ERR_NOT_AVAILABLE;
     if (!v) return ERR_ALLOC;
     *(CFTypeRef *)out = v;                              /* the caller releases it */
@@ -266,7 +271,7 @@ static OSStatus open_encoder(NVGEncoder *s, CMTime duration)
     const double fps = s->fps > 0 ? s->fps : 30;
     const nvg_video_enc_info *ci = &nvg_video_get_info(v)->enc[s->codec == NVG_VCODEC_H264 ? 0 : s->codec == NVG_VCODEC_H265 ? 1 : 2];
     nvg_venc_config c = { 0 };
-    c.codec = s->codec; c.width = (uint32_t)s->w; c.height = (uint32_t)s->h; c.bit_depth = s->ten ? 10 : 8;
+    c.codec = s->codec; c.width = (uint32_t)s->w; c.height = (uint32_t)s->h; c.bit_depth = s->ten ? 10 : 8; c.h264_main = s->codec == NVG_VCODEC_H264 && s->h264_main;
     c.fps_num = (uint32_t)(fps * 1000 + 0.5); c.fps_den = 1000;
     c.num_refs = 1;
     /* a key frame every MaxKeyFrameInterval frames, or every MaxKeyFrameIntervalDuration seconds (the shorter); none set: the
@@ -450,7 +455,7 @@ OSStatus NVGVideoEncoder_Register(void)
         const nvg_video_enc_info *ci = &in->enc[c[i].idx];
         if (!ci->implemented || !ci->in_queue || !ci->probed) { os_log(lg(), "%{public}@: the GPU does not encode it here", c[i].name); continue; }
         CFMutableArrayRef profiles = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
-        if (c[i].idx == 0) CFArrayAppendValue(profiles, kVTProfileLevel_H264_High_AutoLevel);
+        if (c[i].idx == 0) { CFArrayAppendValue(profiles, kVTProfileLevel_H264_High_AutoLevel); CFArrayAppendValue(profiles, kVTProfileLevel_H264_Main_AutoLevel); }
         if (c[i].idx == 1) { CFArrayAppendValue(profiles, kVTProfileLevel_HEVC_Main_AutoLevel); if (ci->formats & 2) CFArrayAppendValue(profiles, kVTProfileLevel_HEVC_Main10_AutoLevel); }
         const void *sk[] = { kVTVideoEncoderSpecification_EnableLowLatencyRateControl, kVTCompressionPropertyKey_ProfileLevel }, *sv[] = { llrc, profiles };
         CFDictionaryRef sel = CFDictionaryCreate(NULL, sk, sv, c[i].idx == 2 ? 1 : 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
