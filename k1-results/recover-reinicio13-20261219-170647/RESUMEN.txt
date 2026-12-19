@@ -1,0 +1,9 @@
+NVG_RECOVER=0 retirado (20261219-170647, reinicio13, sin reinicio).
+Origen: /Users/Shared/xnu-nvg/env.txt línea 2 (la lee el bundle NVGMetal en cada proceso y hace setenv; no hay launchctl setenv ni LaunchAgent; ningún script del repo la escribe).
+Cambio: borrada solo esa línea (queda NVG_CRASH_LOG=1); launchctl unsetenv NVG_RECOVER (ya estaba vacía).
+Sonda: rebuild_core_probe sin su setenv y con require_vendor 0x10de (run.sh), lanzada con env -u NVG_RECOVER, bundle instalado.
+  control (con la línea): recover mode 0 -> FAIL esperado.
+  después: recover mode 1, 22 checks 0 FAIL, dos reconstrucciones con mismas direcciones GPU/CPU (mark_lost, sin Xid).
+Xid desde 2026-12-19 17:05:44: 0. WindowServer pid 159 -> 159.
+Nota: los procesos abiertos antes (Terminal, Claude...) ya hicieron setenv NVG_RECOVER=0 y sus hijos lo heredan hasta reabrirlos.
+WindowServer seguirá sin recuperación hasta el próximo cierre de sesión (y por defecto WS no la toma salvo NVG_RECOVER=1).
