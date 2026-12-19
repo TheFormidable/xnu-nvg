@@ -373,7 +373,7 @@ Prio como arriba. **Dónde**: nube = se hace y prueba sin GPU; K1 = necesita la 
 | PB15 | `ce-state` de la cola de VRAM: verificar que `nvga-ce-state` sale en ioreg | `kernel/accel/control/NVGAControl.cpp:339` | P2 | K1 |
 | PB16 | Detach y apagado de XnuNvgRM se cuelgan (R1): falta spindump | `kernel/xnu/` | P1 | K1 |
 | PB17 | Interrupciones en hilo (`IOInterruptEventSource`) en vez de filtro: latencia de vblank/flip | `kernel/xnu/kpi/nvxnu_kpi_iokit.cpp` | P2 | nube + K1 |
-| PB18 | Temporizadores de NVKMS con retardo ≠ 0 se rechazan (hoy todos piden 0) | `kernel/display/xnu/src/nvgd_os.c:823` | P2 | nube  **en curso: hilo «Actualizar documentación, README e instalación»** |
+| PB18 | Temporizadores de NVKMS con retardo ≠ 0 se rechazan (hoy todos piden 0) | `kernel/display/xnu/src/nvgd_os.c:823` | P2 | nube  **Hecho** (nube): cada temporizador del pool trae su temporizador de la KPI desde que se crea el pool, así un temporizador con ref_ptr y retardo se arma desde el contexto del RM como en Linux (lo cancela que el objeto se libere; al parar el módulo se suelta). Test de host NVGD 91/91 (`kernel/display/xnu/host/run_host.sh`; incluye el test de T15 al día). Compilar el kext en el Mac en el próximo reinicio |
 | PB19 | DisplayPort y dos monitores sin probar; DSC (F4), HiDPI escalado | `kernel/nvgfb/`, `kernel/display/` | P2 | K1 |
 | PB20 | RTD3/GC6 (`nv_indicate_idle` no soportado), ACPI `_DSM/_ROM`; tabla de opcodes solo sm_120 | `kernel/xnu/src/nvxnu_platform.c:97-100` | P3 | — |
 
