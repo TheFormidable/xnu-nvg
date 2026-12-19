@@ -45,7 +45,14 @@ rc 0, no Xid, with pixel readback in `cpu-render`. `ICB_GPU`, Common3 and Mac2 s
 Run (GPU window, after the bundle is built): `nvgmetal_icb OUT/NVGMetal.bundle OUT/nvgmetal_icb.metallib`; with `-`
 instead of the bundle it runs on Apple's driver as the reference.
 
-## Phase 2 (pending)
+## Phase 2: encoded by kernels (render done 19-dic)
+
+Done: `nvg_icb_gpu.h` records, air2nvvm lowering of the encode intrinsics, `nvg_icb_gather` (metal/shader/builtin) and
+`nvg_icb_execute_render_gpu`: one indirect draw per candidate pipeline, primitive type and kind; with inheritBuffers NO
+each command draws with its own vertex and fragment tables. GPU: tools/tanda/sondas/icbgpu.m 16/16. Pending: compute
+ICBs encoded by kernels and GPU-read ranges. The original DGC design below stays for reference.
+
+### Original design (13-dic)
 
 GPU encoding and GPU-read ranges map to `VK_EXT_device_generated_commands` (the ICD has `deviceGeneratedCommands` and
 `dynamicGeneratedPipelineLayout`; lavapipe 25.2 has it too, so the runtime half can be tested in the cloud).
