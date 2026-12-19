@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Porcentaje de paridad de NVG-RMP, NVG-FBR, NVG-ACC y NVG-MTL frente a la referencia (docs/PARIDAD-REFERENCIA.md).
+"""Porcentaje de paridad de NVG-RMP, NVG-FBR, NVG-ACC y NVG-MTL frente a la referencia (docs/historico/PARIDAD-REFERENCIA.md).
 Método fijo y repetible: cada kext tiene la lista de funciones que la referencia ofrece (las que aplican a este equipo:
 Ryzen sin VT-d, sobremesa, un monitor SDR, Sequoia 24H241). Cada función lleva dos notas:
   código: 1 hecho (activo, u opt-in porque la norma no enciende nada sin K1: el 5.º campo dice el interruptor),
@@ -71,7 +71,7 @@ A = {
   ('Juego Metal real', 1, 1, 'Angry Birds Reloaded jugable (K1 14-dic) y su vídeo sin negro (e9c2899, Isaac 15-dic)'),
  ],
 }
-# Surround no cuenta (un monitor, una GPU). Metal 4 no cuenta: MTL4* solo existe en macOS 26 (docs/PENDIENTES.md 3.2). RTD3 (portátiles), DMA/IOMMU (Ryzen sin VT-d),
+# Surround no cuenta (un monitor, una GPU). Metal 4 no cuenta: MTL4* solo existe en macOS 26 (docs/historico/PENDIENTES.md 3.2). RTD3 (portátiles), DMA/IOMMU (Ryzen sin VT-d),
 # DDC/retroiluminación (la KAPI de NVKMS no las expone), fence_table/evwait de la referencia (contrato con NVK) y CUDA
 # (la referencia no lo ofrece) tampoco.
 import sys

@@ -9,49 +9,76 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 ## 1. Estado (19-dic-2026)
 
-Cambios por fecha: [CHANGELOG.md](CHANGELOG.md).
+Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio11-usb`** (instalado el 18-dic por la noche; comando, contenido y vuelta atrás en `k1-results/reinicio11-prep/LEEME.md`). Revisión tras el arranque, sin GPU (`k1-results/reinicio11-post-20261218-214219`): 4 kexts, XnuNvgUVMFault=1, frontal final41 0efa3e6d, 0 Xid, 0 pánicos; en reposo NVGMetal devuelve la memoria aparcada (6 de 6 «given back») y la VRAM baja a 1202/7759 MiB (antes 3082). La tanda y CUDA/Qwen siguen en curso.
-- XnuNvgRM con UVM y fallos de página de CPU para la memoria gestionada (`XnuNvgUVMFault`), NVGA 0.6.51, NVGFB 0.1.12 y NVGDisplay 620.70.06.
-- Entrega de usuario final41, firmada con B2: compute 63/63, reflect 25/25, tanda 55/0/3. NGX/DLSS da 16 de 16 sondas `NVSDK_NGX_VULKAN_Init` correctas, tanto con el NVML de NVIDIA (el de por defecto) como con el propio (`NVG_NVML=own`).
-- Lo nuevo de este arranque:
-  - **VRAM**: la memoria aparcada se suelta en reposo y el presupuesto ya no lleva un margen propio (b2d601a).
-  - **No Man's Sky**: el SIGILL al arrancar se arregla abriendo el frontal en un hilo con 16 MiB de pila (4925600).
-  - **DLSS**: SR y DLAA en el puente MetalFX→DLSS (8a45cfa).
-  - **Vulkan para apps**: los cuadros van a un CALayer hijo (c91cc49).
-  - **CUDA**: memoria gestionada (f36ffbc) y llama.cpp.
+**Arranque actual: `reinicio12-usb`** (19-dic, desde el USB K1 con B2 y AMFI encendido, arrancó limpio; preparación en `k1-results/reinicio12-prep/LEEME.md`).
+- Kexts: XnuNvgRM 620.70.06 con UVM y memoria gestionada (`XnuNvgUVMFault`), NVGDisplay 620.70.06, NVGFramebuffer 0.1.12 y NVGAccelerator 0.6.52.
+- Entrega de usuario final45, firmada con B2: compute 63/63, reflect 25/25, tanda 55 PASS, 0 FAIL, 3 SKIP. Los 3 SKIP son `raster_order_group`, RT y Firefox. NGX se inicia en 16/16 sondas.
+- Revisión tras el arranque (`k1-results/reinicio12-post-20261219-015549`): 0 Xid, 0 pánicos y 0 rechazos de AMFI. WindowServer corre con la recuperación tras Xid (`NVG_RECOVER=1` en `/Users/Shared/xnu-nvg/env.txt`). En reposo se devolvió la memoria aparcada 5 veces de 5.
+- El último arranque con la tanda completa fue reinicio10 (18-dic): 74 PASS, 0 FAIL, 13 SKIP, 0 Xid y 0 pánicos.
 
-**Arranque anterior (reinicio10-usb, 18-dic, `k1-results/reinicio10-post-20261218-142850`):** tanda 74 PASS, 0 FAIL, 13 SKIP, compute 63/63 y reflect 25/25. Sin Xid ni pánicos. Vulkan para apps instalado.
+**Qué funciona hoy en la RTX 5050** (validado en la tarjeta):
+- **Escritorio acelerado.** WindowServer compone con NVG-MTL, AMFI está encendido (B2) y no hay pánicos ni Xid. Funcionan:
+  - el cambio de Hz en caliente;
+  - la gamma por el display pipe (Night Shift);
+  - la rotación, el sueño y el DPMS;
+  - BAR1 automático con write-combining y el cursor por hardware.
+- **Memoria.** Las IOSurface de 64 B por fila van con las filas de 128 B que pide el driver. En reposo, las apps devuelven la memoria aparcada (VRAM en reposo 1202 MiB, antes 3082). El RM decide la VRAM, sin topes propios.
+- **Metal.**
+  - Pasan compute 63/63, reflexión 25/25, ICB, argument buffers, teselación, MetalFX espacial y el puente MetalFX→DLSS (SR y DLAA).
+  - Mesh y la recuperación tras Xid (B5) ya van por defecto en las apps; WindowServer los toma con `=1`.
+  - Se han arreglado los selectores de macOS 15 y unas 42 filas del historial del driver de referencia ([docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md)).
+- **Shaders.** La ruta AIR → NVVM → compilador de NVIDIA traduce los de WindowServer, las apps y No Man's Sky, incluidos los phi de texturas y samplers de argument buffers. Los shaders rechazados se guardan para repetirlos (`tools/refused_shaders.sh`).
+- **OpenGL de NVIDIA en todo el sistema** (NVGGL): Ajedrez, WebGL de Firefox, y Brave por ANGLE Metal.
+- **Vulkan propietario para cualquier app** (`tools/vulkan-apps.sh`): vkcube por el loader de Khronos y Minecraft 26.4.1 con su MoltenVK redirigido (145 FPS en pantalla). La presentación tiene FIFO real (un cuadro por refresco), MAILBOX e IMMEDIATE.
+- **Juegos y apps.** Funcionan Angry Birds (con el vídeo de Apple Arcade sin parpadeo), No Man's Sky (entra al mundo), Minecraft, Vista Previa, QuickTime, TextEdit, Calculadora, Ajustes y la app de Claude. La captura de pantalla también funciona: el status del RM llega tal cual a screencaptureui.
+- **Vídeo.** Decodificación H.264/HEVC por NVGVideo (VT) con los cuadros idénticos al software.
+- **CUDA completo** (tanda 37 PASS, 0 FAIL, 0 Xid; [docs/CUDA-UVM.md](docs/CUDA-UVM.md)):
+  - la API del driver, la memoria gestionada, IPC, cudart, NVRTC, cuBLAS, nvJitLink, OptiX e interop con Vulkan;
+  - el NVML de NVIDIA (memoria, temperatura y potencia);
+  - `libcuda.dylib` para programas nativos;
+  - llama.cpp con Qwen3.5-9B a 35,4 tokens/s, y `test-backend-ops` 13 621 OK.
+- **Seguridad.** Root solo puede usar el driver si es un proceso de plataforma de Apple (B6). La guardia de arranque y la instalación en el disco interno (B1/B4) están preparadas.
 
-**Hecho el 18-dic** (detalle en el CHANGELOG):
-- **CUDA de punta a punta** en la GPU: contexto, memoria (también la gestionada), cubin sm_120 y kernels, IPC entre procesos, interop con Vulkan, cudart, NVRTC, cuBLAS y OptiX (trace y denoiser).
-  - Los programas nativos de macOS usan `libcuda.dylib` y sus hermanas.
-  - llama.cpp compila con clang `-x cuda` y corre en la GPU (`tools/cuda-llama.sh`): Qwen3.5-9B Q4_K_M con 30 de 33 capas en la tarjeta a 35,4 tokens/s; `test-backend-ops` 13 621 OK, 0 FAIL (ox27, 0 Xid).
-- **Cambio de tasa de refresco** (NVGFB 0.1.12), validado por Isaac.
-- **Vulkan propietario para apps de terceros** (`tools/vulkan-apps.sh`): vkcube por el loader de Khronos y Minecraft 26.4.1 con su MoltenVK redirigido (145 FPS vistos en pantalla).
-- **No Man's Sky entra al mundo**, aunque queda una rejilla sobre la imagen. WebGL de Firefox va con el GL de NVIDIA y el de Brave con NVIDIA por ANGLE Metal.
-- B2 (AMFI encendido) desde reinicio3-usb. Boot-args mínimos: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`.
-
-**Arreglado y validado el 17-dic:**
-- **Angry Birds**: el parpadeo del vídeo de Apple Arcade está resuelto (Isaac, reinicio3-usb/final14). Volver con Cmd+Tab ya no choca con el tope fijo de 256 binds sparse: ahora es una tabla dinámica (cc27494), validada con 600 texturas sin rechazos (`k1-results/abi-sparse-ios-20261217-160159`).
-- **SIGILL de WindowServer** (17-dic 17:39): era un desbordamiento de pila al liberar muchas texturas a la vez en `mtl_dealloc`. Las liberaciones diferidas ya no se anidan (968f598).
-- **Filas de 128 B**: NVGA 0.6.43–0.6.47 da VRAM con las filas del driver a las IOSurface de 64 B por fila. `37-acc-pitch` PASS: 0 texturas de WindowServer por la copia P3 a causa del pitch.
-- **Rechazar solo lo que rechaza el driver de referencia** (norma de Isaac del 17-dic):
-  - Quitados los topes y tablas fijas propios (filas T1–T17 de la auditoría): libnvg_abi, puentes nativos, NVGMetal, NVGGL y kexts. NVGA 0.6.45 deja que el RM decida la VRAM, sin tope de 2 GiB. XnuNvgRM admite 1024 clientes.
-  - libnvg_abi deja decidir al RM (filas R2–R12 de la auditoría). R4, R8, R10 y R11 están validados en GPU con final19.
-- **Comportamientos del driver de referencia** ([docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md)): lectura de todo su historial público 1.x–3.x en sala limpia (215 filas: C-xxx, SEL-xxx y AIR-xxx). Unas 42 filas arregladas (intrínsecos AIR, reflexión, vistas, heaps) y unas 30 que ya funcionaban, cada una con su sonda.
-- B6: `loginwindow` (root, proceso de plataforma de Apple) usa NVGMetal. B5: `recover_probe --fault` PASS en la GPU (`k1-results/b6-g1-20261217`).
-- `tools/pixeles` (píxeles de apps reales) y la captura de shaders rechazados (`tools/refused_shaders.sh`) se usan en cada entrega.
-
-**Disco interno (B1/B4):** está preparado (el `plan` pasa), pero no se instala por ahora (Isaac, 17-dic). Mientras tanto se sigue mejorando el driver desde el USB.
-
-**Lo que falta:** la lista única está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Los estados anteriores (13-dic a la mañana del 17-dic) están en [docs/historico/ESTADO-13-15DIC.md](docs/historico/ESTADO-13-15DIC.md).
-
-**Límites conocidos:**
-- El driver exige filas de 128 B en imágenes lineales. Lo cubre NVGA 0.6.43+; quedan superficies por P3 por otras causas. Siguen los rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
-- PCIe va a x8 8 GT/s y el puerto no admite ASPM L1.
-- Safari no tiene GPU: su sandbox no deja mapear código de `/Library/GPUBundles`.
-- RT de Metal (15/16) está en pausa y no se anuncia. `raster_order_group` sigue fallando.
+**Lo que aún no está implementado o falta validar.** La lista única, fila a fila, está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
+- Pantalla:
+  - multi-monitor y surround;
+  - DSC y modos que necesitan compresión;
+  - HiDPI sobre el panel completo;
+  - DSR;
+  - controles de color (profundidad, formato, rango, vibrance);
+  - DDC/CI (brillo);
+  - gamma de la ventana de inicio de sesión;
+  - monitor conectado en caliente tras arrancar sin ninguno;
+  - DPMS apagado de verdad;
+  - emitir HDR (hoy solo se lee la capacidad del monitor);
+  - VRR.
+- Acelerador:
+  - multi-GPU;
+  - captura medida con ScreenCaptureKit, Meet y Discord;
+  - Xid 69 de Control Center y SecurityAgent;
+  - desalojo de residencia;
+  - quedan rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
+- Metal:
+  - ray tracing en GPU (en pausa, 15/16, no se anuncia);
+  - `raster_order_group`;
+  - imageblocks y tile shading;
+  - texturas dispersas;
+  - mapas de tasa de rasterización;
+  - timestamps reales de GPU;
+  - `presentedTime`;
+  - familias y claims pendientes (ARGBUF Tier2, SAMPLES_2/8, barycentrics);
+  - selectores SPI de CoreImage;
+  - apps con SDK anterior a 11;
+  - Metal 4 (solo existe en macOS 26, y el proyecto sigue en 15.8.3).
+- Juegos: en No Man's Sky queda una rejilla sobre la imagen. DLSS Ray Reconstruction solo está validado en la sonda, no en juegos. Frame Generation no se hará.
+- Otros:
+  - Safari no tiene GPU (su sandbox no deja mapear código de `/Library/GPUBundles`);
+  - el GL de Apple sobre NVGMetal (respaldo) está sin medir;
+  - audio HDMI sin ELD y volumen de audio de pantalla;
+  - PCIe va a x8 8 GT/s y el puerto no admite ASPM L1;
+  - no hay RTD3;
+  - el arranque desde el disco interno (B1/B4) está preparado, pero no se instala por ahora.
 
 **Nada se da por operativo sin validación física**; lo experimental va detrás de un selector.
 
@@ -68,7 +95,7 @@ Nombres cortos (solo al hablar; el código y los bundles conservan los largos):
 | **NVG-MTL** | `NVGMetal.bundle` (en `/Library/GPUBundles`) | Plugin Metal: frontal Objective-C + `nvg-core` (C): colas, command buffers, texturas, sincronización, render, presentación de IOSurface | `metal/` |
 | **NVG-AIR** | `air2nvvm` | Única ruta de shaders: **AIR → NVVM → compilador de NVIDIA → S3** (`VK_KHR_pipeline_binary`), en el mismo proceso | `research/nvvm_graphics` |
 | runtime | `libnvg_abi`, `libnvg_vulkan` | Carga las bibliotecas ELF/Linux del driver propietario (ICD Vulkan, compilador) dentro de procesos macOS y traduce su ABI y sus ioctl del RM a `XnuNvgRMT` | `native/` |
-| extras | NVGGL (OpenGL por Zink), NVGVideo (Vulkan Video), audio HDMI/DP, selección de GPU, RT, puente MetalFX→NGX | `gl/`, `metal/video`, `kernel/audio`, `kernel/gpusel`, `metal/core` | ver [docs/PENDIENTES.md](docs/PENDIENTES.md) |
+| extras | NVGGL (el OpenGL de NVIDIA en las apps), Vulkan para apps (`libnvg_vkapps` + redirección de MoltenVK), NVGVideo (Vulkan Video), CUDA (`native/cuda`), puente MetalFX→NGX/DLSS, audio HDMI/DP, selección de GPU | `gl/`, `native/`, `metal/video`, `metal/core`, `kernel/audio`, `kernel/gpusel` | [docs/INDICE.md](docs/INDICE.md) |
 
 Camino de un fotograma:
 
@@ -135,7 +162,7 @@ cd ~/xnu-nvg && sudo tools/tanda_final.sh instalar build/<tanda>
 ```
 
 - Si la carpeta trae kexts (`nvga`, `nvgfb`, `nvgrm`), escribe XnuNvgRM y NVGDisplay en el USB con el perfil K1 (`kernel/k1/k1_usb.sh k1`) y pide reiniciar con F12 → USB.
-- Si solo trae piezas de usuario (como `final13`: NVGMetal, NVGGL y VT), no hay que reiniciar: basta con volver a abrir las apps. WindowServer toma el bundle nuevo en el siguiente arranque.
+- Si solo trae piezas de usuario (como `finalNN`: NVGMetal, NVGGL y VT), no hay que reiniciar: basta con volver a abrir las apps. WindowServer toma el bundle nuevo en el siguiente arranque.
 - Vuelta atrás: `sudo tools/tanda_final.sh vuelta-atras build/<tanda>`, o arrancar sin el USB.
 
 **3. B2 en el USB (AMFI encendido)**, después del paso 2, porque `k1_usb.sh` reescribe los boot-args. La EFI del USB tiene que estar montada en escritura:
@@ -144,7 +171,7 @@ cd ~/xnu-nvg && sudo tools/tanda_final.sh instalar build/<tanda>
 cd ~/xnu-nvg && sudo tools/install/b2_usb.sh /Volumes/EFI
 ```
 
-El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quita `amfi_get_out_of_my_way` y `amfi=` de los boot-args. Deja `config.plist.antes-b2` como vuelta atrás. El comando exacto de cada arranque está en el `LEEME.md` de su carpeta `k1-results/reinicioN-prep` (el último es `reinicio7-prep`).
+El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quita `amfi_get_out_of_my_way` y `amfi=` de los boot-args. Deja `config.plist.antes-b2` como vuelta atrás. El comando exacto de cada arranque está en el `LEEME.md` de su carpeta `k1-results/reinicioN-prep` (el último es `reinicio12-prep`). Hoy es uno solo: `sudo tools/tanda_final.sh instalar build/reinicioN-usb && sudo tools/install/b2_usb.sh /Volumes/EFI && sudo tools/vulkan-apps.sh --install`.
 
 **4. Disco interno (B1/B4, en espera: Isaac 17-dic, no por ahora).** `tools/install/xnvg_interno.sh plan DIR` no cambia nada y ya pasa en el Mac. `sudo tools/install/xnvg_interno.sh instalar DIR --confirmo-disco-interno` copia los 4 kexts a `/Library/Extensions` y a la auxKC, instala la guardia de arranque y añade `xnvg=1 xnvgguard=1` al `config.plist` interno. La guardia deja el driver inerte tras dos arranques sin escritorio estable (`-xnvgoff` = un arranque sin driver). Vuelta atrás: `sudo tools/install/xnvg_interno.sh vuelta-atras`. Detalle en [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md).
 
@@ -152,7 +179,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 
 **5. Vulkan para apps de terceros** (opcional; no toca NVGMetal ni WindowServer): `sudo tools/vulkan-apps.sh --install`. Instala el ICD de NVIDIA para el loader de Khronos y redirige el MoltenVK que traen las apps (Minecraft, SDL) a ese loader. Afecta a las apps que se abran después. `--status` muestra el estado y `--remove` lo quita.
 
-**6. CUDA para programas nativos** (opcional, no prioritario):
+**6. CUDA para programas nativos** (opcional):
 - `tools/cuda-toolkit.sh` descarga cudart, NVRTC y cuBLAS de CUDA 12.9 (wheels oficiales de NVIDIA en PyPI, con SHA-256) junto al driver.
 - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y sus hermanas.
 - `tools/cuda-llama.sh deps|build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
@@ -188,7 +215,9 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 | `metal/` | NVG-MTL: `core/` (nvg-core), `frontal/` (Objective-C), `shader/`, `install/`, `video/`, `docs/` (diseño: empezar por `docs/00-INDICE.md`) |
 | `research/nvvm_graphics/` | NVG-AIR (air2nvvm), GLVC, S3, sondas y oráculos `pb*` |
 | `native/`, `include/` | runtime ELF/glibc (`libnvg_abi`), backend RM (`vfd.c`), transporte `rmt_xnvg.c`, contratos NGI/RMT |
-| `gl/` | NVGGL: OpenGL por Zink sobre el ICD propietario |
+| `gl/` | NVGGL: el OpenGL propietario de NVIDIA servido a las apps (`gl/gld/nvggl`); Zink queda como histórico |
+| `native/cuda` | `libcuda.dylib` y hermanas, árbol de toolkit para clang `-x cuda` |
+| `site/` | web del proyecto (GitHub Pages) |
 | `s145/`, `s146/`, `s148/` | runners de MetalTest, CUDA/UVM/NGX y latencia de fences |
 | `tools/` | build independiente, recogida y pruebas de K1, limpieza de ramas |
 | `k1-results/` | datos de los arranques K1 |
@@ -196,7 +225,16 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 
 ## 7. Documentación
 
-[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial: [docs/K1-PLAN.md](docs/K1-PLAN.md) (instalar, arrancar, probar, volver atrás), [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md) (lista única de lo que falta), [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md), [docs/B2-AMFI.md](docs/B2-AMFI.md) y [docs/B5-RECONSTRUIR.md](docs/B5-RECONSTRUIR.md) (disco interno, AMFI, recuperación tras Xid), [docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md) (historial del driver de referencia en sala limpia), [CHANGELOG.md](CHANGELOG.md), [docs/PARIDAD-PORCENTAJE.md](docs/PARIDAD-PORCENTAJE.md) (% por kext), [docs/PENDIENTES.md](docs/PENDIENTES.md) (inventario del 14-dic, superado), [docs/PARIDAD-REFERENCIA.md](docs/PARIDAD-REFERENCIA.md) (comparación funcional con el driver de referencia), [docs/ADAPTADORES.md](docs/ADAPTADORES.md) (norma adaptar-no-reimplementar), [docs/RAMAS-INTEGRADAS.md](docs/RAMAS-INTEGRADAS.md) (qué se integró de cada rama).
+[docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial:
+- Instalar, arrancar, probar y volver atrás: [docs/K1-PLAN.md](docs/K1-PLAN.md).
+- Compilar desde un macOS limpio: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
+- Lista única de lo que falta: [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
+- Historial del driver de referencia, en sala limpia: [docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md).
+- Disco interno, AMFI y recuperación tras Xid: [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md), [docs/B2-AMFI.md](docs/B2-AMFI.md) y [docs/B5-RECONSTRUIR.md](docs/B5-RECONSTRUIR.md).
+- CUDA: [docs/CUDA-UVM.md](docs/CUDA-UVM.md).
+- Norma de adaptar sin reimplementar: [docs/ADAPTADORES.md](docs/ADAPTADORES.md).
+
+Lo superado está en [docs/historico/](docs/historico/README.md).
 
 ## 8. Reglas del proyecto
 

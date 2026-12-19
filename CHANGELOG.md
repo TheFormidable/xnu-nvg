@@ -2,6 +2,32 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 19-dic-2026 (madrugada): reinicio12
+
+**reinicio12-usb** (`k1-results/reinicio12-post-20261219-015549`): arranque limpio, 0 Xid, 0 pánicos y 0 rechazos de AMFI. Incluye NVGA 0.6.52 y final45 (tanda 55/0/3, compute 63/63, reflect 25/25, NGX 16/16). WindowServer corre con la recuperación tras Xid y la memoria aparcada se devolvió 5 de 5 veces.
+
+**Metal**
+- Mesh (`NVG_MESH`) y la recuperación tras Xid (`NVG_RECOVER`) ya van por defecto en las apps (ee2e803). WindowServer los toma con `=1` en `/Users/Shared/xnu-nvg/env.txt`.
+- air2nvvm para los shaders de No Man's Sky:
+  - textura y sampler de un argument buffer unidos por un phi (9664e9f);
+  - handle solo consultado con `get_width`/`get_height`;
+  - copias locales muertas del struct (c00f76c).
+- Diagnóstico:
+  - `NVG_SHADER_DUMP=<dir>` guarda todas las librerías Metal de la app con sus constantes;
+  - `NVG_PASS_DUMP` muestra load/store, mezcla, writeMask y uso por textura, y lee las texturas Private con un blit;
+  - se registran las consultas MetalFX de la app.
+
+**Captura de pantalla:** screencaptureui recibía NO_MEMORY y luego cientos de rechazos. Ahora el status del RM llega tal cual al ICD (74dd1df).
+
+**NVGA 0.6.52:** el fallo del pool de scan-out deja la hora en el log (el primero y luego uno de cada 1024).
+
+**Vulkan para apps**
+- FIFO real (un cuadro por refresco).
+- MAILBOX e IMMEDIATE, con un hilo presentador por swapchain.
+- Estadísticas de presentación cada 2 s.
+
+**CUDA al 100 %:** validación final ox38, todo por defecto: tanda 37 PASS, 0 FAIL y 0 Xid. El NVML de NVIDIA vuelve a ser el de por defecto (`NVG_NVML=own` usa el propio).
+
 ## 19-dic-2026
 
 **Arranques K1 desde el USB: reinicio10 (18-dic) y reinicio11 (19-dic)**

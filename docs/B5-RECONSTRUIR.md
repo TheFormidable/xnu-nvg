@@ -1,7 +1,7 @@
 # B5: reconstruir el dispositivo tras una pérdida (M1, R2)
 
 Decisión de Isaac (15-dic): tras un Xid, NVGMetal hace un VkDevice nuevo y rehace sus objetos en sitio; la app
-conserva sus MTLBuffer/MTLTexture y sus direcciones GPU. Opt-in (`NVG_RECOVER=1`) hasta validarlo en la GPU.
+conserva sus MTLBuffer/MTLTexture y sus direcciones GPU. Desde el 19-dic (ee2e803) va por defecto en las apps (`NVG_RECOVER=0` lo apaga); WindowServer lo toma con `NVG_RECOVER=1` en `/Users/Shared/xnu-nvg/env.txt` (reinicio12, 0 Xid).
 El driver de referencia reconstruye el canal dentro de su propio driver; nosotros no tocamos el Vulkan de NVIDIA,
 así que se rehace por encima.
 
