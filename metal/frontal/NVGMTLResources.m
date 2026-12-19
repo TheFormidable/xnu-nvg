@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMetal frontal: buffers, libraries, functions and compute pipelines (NVGMetal.h). */
+#include <os/lock.h>
+#include <sys/stat.h>
+#include <stdio.h>
 #import "NVGMetal.h"
 #import "NVGMTLArguments.h"
 #import "NVGMTLTextures.h"
@@ -232,6 +235,53 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
     return out;
 }
 
+/* NVG_SHADER_DUMP=<dir>: every Metal library the process makes goes once to <dir>/lib-<fnv64>.metallib (its Metal
+ * source beside it as .metal when it came from source), and every function made with constants adds a line to
+ * <dir>/functions-<pid>.txt (FNV-64 of its AIR, name, air2nvvm --fc). Off by default; for offline analysis of an app's
+ * shaders on the machine that ran it (its shaders are the app's property and stay there). */
+static const char *shader_dump_dir(void)
+{
+    static const char *d; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const char *e = getenv("NVG_SHADER_DUMP");
+        if (e && *e) { d = strdup(e); mkdir(d, 0700); }
+    });
+    return d;
+}
+static uint64_t shader_fnv(NSData *b)
+{
+    uint64_t h = 1469598103934665603ull;
+    const uint8_t *p = b.bytes;
+    for (NSUInteger i = 0; i < b.length; i++) h = (h ^ p[i]) * 1099511628211ull;
+    return h;
+}
+void NVGMTLShaderDumpLibrary(NSData *container, NSString *source);
+void NVGMTLShaderDumpLibrary(NSData *container, NSString *source)
+{
+    const char *d = shader_dump_dir();
+    if (!d || !container.length) return;
+    char path[900];
+    const unsigned long long h = shader_fnv(container);
+    snprintf(path, sizeof path, "%s/lib-%016llx.metallib", d, h);
+    if (access(path, F_OK)) [container writeToFile:@(path) atomically:YES];
+    if (source.length) {
+        snprintf(path, sizeof path, "%s/lib-%016llx.metal", d, h);
+        if (access(path, F_OK)) [source writeToFile:@(path) atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    }
+}
+static void shader_dump_function(NSString *name, NSData *air, NSString *fc)
+{
+    const char *d = shader_dump_dir();
+    if (!d || !fc.length) return;
+    static os_unfair_lock lk = OS_UNFAIR_LOCK_INIT;
+    char path[900];
+    snprintf(path, sizeof path, "%s/functions-%d.txt", d, (int)getpid());
+    os_unfair_lock_lock(&lk);
+    FILE *o = fopen(path, "a");
+    if (o) { fprintf(o, "%016llx %s %s\n", (unsigned long long)shader_fnv(air), name.UTF8String ?: "?", fc.UTF8String); fclose(o); }
+    os_unfair_lock_unlock(&lk);
+}
+
 @implementation NVGMTLFunction {
     NSDictionary *_visRefl;   /* nvg_visible_reflection, or NSNull */
     NSArray *_attrs;          /* nvg_attributes, or NSNull */
@@ -252,6 +302,7 @@ static NSArray *nvg_attributes(NSData *air, NSString *name, Class c)
 {
     if (!(self = [super init])) return nil;
     _device = device; _name = name; _type = type; _air = air; _fc = fc;
+    shader_dump_function(name, air, fc);   /* NVG_SHADER_DUMP */
     return self;
 }
 - (void)setLibrary:(NVGMTLLibrary *)library { _library = library; }
@@ -438,6 +489,7 @@ static void NVGMTLPretranslate(NVGMTLLibrary *lib, NVGMTLDevice *device);
         if (nvg_mtlb_function_type(_m.fn[i].kind)) [n addObject:[NSString stringWithUTF8String:_m.fn[i].name]];
     }
     _names = n;
+    NVGMTLShaderDumpLibrary(data, nil);   /* NVG_SHADER_DUMP */
     NVGMTLPretranslate(self, device);
     return self;
 }
