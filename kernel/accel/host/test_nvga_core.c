@@ -35,8 +35,9 @@ static uint32_t f_alloc(void *c, uint64_t b, uint32_t l, uint32_t *m, uint64_t *
 { (void)c; (void)l; if (F.refuse_alloc) return NVGA_ST_NO_VRAM; if (F.refuse_alloc_n) { F.refuse_alloc_n--; return NVGA_ST_NO_VRAM; } *m = 0xbeef0000u + ++F.next_mem; *got = (b + 0xffff) & ~0xffffull; F.allocs++; return 0; }
 static void f_free(void *c, uint32_t m) { (void)c; (void)m; F.frees++; }
 static uint32_t f_share(void *c, uint32_t m, uint32_t cl, int g) { (void)c; (void)m; (void)cl; if (g) F.shares++; else F.revokes++; return 0; }
+static unsigned owner_calls;
 static int f_owner(void *c, uint32_t cl, uint64_t task)
-{ (void)c; return (cl == APP_CLIENT && task == TASK_APP) || (cl == WS_CLIENT && task == TASK_WS) || ((cl >> 8) == (APP_CLIENT >> 8) + 1 && task == TASK_OTHER); }
+{ (void)c; owner_calls++; return (cl == APP_CLIENT && task == TASK_APP) || (cl == WS_CLIENT && task == TASK_WS) || ((cl >> 8) == (APP_CLIENT >> 8) + 1 && task == TASK_OTHER); }
 static uint32_t f_copy(void *c, uint32_t m, uint64_t s, uint64_t b, int on) { (void)c; (void)m; (void)s; (void)b; if (F.refuse_copy) return NVGA_ST_RM; if (on) F.copies_on++; else F.copies_off++; return 0; }
 static uint32_t f_sref(void *c, uint32_t cl, uint32_t o, uint32_t i, uint32_t *r) { (void)c; (void)cl; (void)o; if (i >= 16) return NVGA_ST_RM; *r = i + 1; F.sem_refs++; return 0; }
 static uint32_t f_sref_fd(void *c, int32_t fd, uint32_t i, uint32_t *r)
@@ -82,20 +83,23 @@ static void test_grant(void)
     CHECK(r.size >= D1080.bytes && (r.size & 0xffff) == 0);
     CHECK(F.allocs == 1 && F.shares == 1 && F.copies_on == 1);
     const uint32_t block = r.block, mem = r.source_memory;
+    const unsigned asked = owner_calls;
     r = share_req(7, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r);   /* again: same memory, no new share */
     CHECK(r.status == NVGA_ST_OK && r.block == block && r.source_memory == mem && F.shares == 1 && F.allocs == 1 && F.copies_on == 1);
+    CHECK(owner_calls == asked && G.stats.grant_owner_known == 1);   /* PA4: the owner was proven by the first grant */
     r = share_req(7, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r);     /* WindowServer reads it too */
     CHECK(r.status == NVGA_ST_OK && r.block == block && F.shares == 2);
 
     r = share_req(7, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 0, &r); CHECK(r.status == NVGA_ST_NO_SURFACE);
     r = share_req(8, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_NO_SURFACE);
     r = share_req(7, 0, WS_CLIENT, D1080.bytes);  nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_NOT_OWNER);
+    r = share_req(7, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_OTHER, 1, &r); CHECK(r.status == NVGA_ST_NOT_OWNER);   /* the same client from another task is asked */
     r = share_req(7, 0, APP_CLIENT, D1080.bytes); r.version = 1; nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_INVALID);
     /* 0.5.9: a whole-plane request may exceed the plane (the importer's padding), not the memory already shared */
     r = share_req(7, 0, APP_CLIENT, 2 * D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_LIMIT);
     r = share_req(7, NVGA_PLANE_RANGED, APP_CLIENT, (4096ull << 32) | 4096); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
     r = share_req(7, NVGA_PLANE_RANGED, APP_CLIENT, ((D1080.bytes - 10) << 32) | 4096); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_INVALID);
-    CHECK(G.stats.grant_refused == 6);
+    CHECK(G.stats.grant_refused == 7);
 
     struct nvga_plane_desc bl = D1080; bl.layout = NVGA_LAYOUT_BLOCK_LINEAR;
     CHECK(nvga_plane_add(&G, 9, 0, TASK_APP, &bl, 0x6000) == NVGA_ST_OK);

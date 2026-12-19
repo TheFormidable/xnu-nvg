@@ -185,6 +185,7 @@ struct nvga_stats {
     uint64_t kernel_writes;    /* P7: nvga_kernel_wrote, the kext's own writes into a plane's video memory */
     uint64_t evict_retries;    /* 0.6.45: allocations the RM refused, retried once after evicting */
     uint64_t po_unlocked, po_unlocked_raced;   /* A1: page-offs copied without the lock, and those a write overtook */
+    uint64_t grant_owner_known;   /* PA4: grants to a client the plane already shared with, owner not asked again */
 };
 #define NVGA_MAX_COMPOSITORS 4u
 

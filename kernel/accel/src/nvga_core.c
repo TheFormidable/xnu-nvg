@@ -314,7 +314,15 @@ void nvga_grant(struct nvga *g, uint64_t task, int holds_surface, struct nvga_su
     r->source_client = r->source_memory = 0; r->block = 0;
     if (r->version != NVGA_SURF_SHARE_VERSION || !r->surface || !r->client || !r->size) { r->status = NVGA_ST_INVALID; goto out; }
     if (!holds_surface || !(p = find(g, r->surface, r->plane))) { r->status = NVGA_ST_NO_SURFACE; goto out; }
-    if (!g->be->client_of_task(g->be->ctx, r->client, task)) { r->status = NVGA_ST_NOT_OWNER; goto out; }
+    /* PA4 (spindump 19-dic, WindowServer): the owner check walks every RM connection with interrupts off, 8 % of the
+     * main thread at ~200 grants a second. A plane that already shares its memory with this client for this same task
+     * proved that owner when the grant was made, and asking again shares nothing new (no share call below), so only a
+     * client the plane has not granted to yet is checked. */
+    int granted = 0;
+    for (unsigned k = 0; k < NVGA_MAX_GRANTS; k++)
+        if (p->grants[k].task == task && p->grants[k].client == r->client) { granted = 1; break; }
+    if (!granted && !g->be->client_of_task(g->be->ctx, r->client, task)) { r->status = NVGA_ST_NOT_OWNER; goto out; }
+    if (granted) g->stats.grant_owner_known++;
     if ((r->status = request_size(g, p, r->plane, r->size))) goto out;
     if ((r->status = ensure_vram(g, p))) goto out;
     {
