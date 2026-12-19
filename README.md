@@ -168,7 +168,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 - Van por defecto el sueño y el despertar, el PAT write-combining, el copy engine, la gamma, HDR, la rotación y ASPM L1.
 - Con `xnvg=1` se encienden NVGA, NVGAccelerator y NVGFB.
 
-Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbhdr`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_VRAM_GATE` y `NVG_RECOVER`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US` y `NVG_TESSELLATION`.
+Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbhdr`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGER`, `NVG_PAGEABLE` y `NVG_VRAM_GATE`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US`, `NVG_TESSELLATION`, `NVG_MESH` y `NVG_RECOVER` (los dos últimos en las apps; WindowServer los toma con `=1`).
 
 ## 5. Pruebas
 
