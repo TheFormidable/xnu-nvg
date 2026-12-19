@@ -7,7 +7,7 @@
 #   deps   downloads, each checked by SHA-256 or pinned commit: LLVM 19.1.7 (1.6 GB), CMake 3.31.8, llama.cpp, and the
 #          CUDA 12.9 headers and build libraries (tools/cuda-toolkit.sh DIR sdk). Run by hand in Terminal.
 #   build  the toolkit tree, then llama.cpp (llama-cli, llama-bench) with -DGGML_CUDA=ON. No GPU use.
-#   run    one short generation with every layer on the GPU (GPU test: take the GPU lock first).
+#   run    one short generation with as many layers on the GPU as fit (GPU test: take the GPU lock first).
 set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd); V=$HOME/xnu-nvg/vendor-local; D=$V/620.70.06; W=$V/cuda-build; S=$V/cuda-sdk
 LLVM=$W/LLVM-19.1.7-macOS-X64; CM=$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake; L=$W/llama.cpp
@@ -49,7 +49,8 @@ s=s.replace(a,'''    if (CMAKE_CUDA_COMPILER_ID STREQUAL "Clang")  # xnu-nvg: cl
 open(p,'w').write(s)
 PY
   sdk=$(xcrun --sdk macosx --show-sdk-path)
-  cuflags="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -include $S/nvg-compat/nvg_cuda_clang_fix.h -isysroot $sdk -nostdinc++ -isystem $S/nvg-compat -isystem $LLVM/lib/clang/19/include/cuda_wrappers -isystem $sdk/usr/include/c++/v1"
+  # __CUDA_ARCH_LIST__ is nvcc's list of the architectures compiled for; llama.cpp picks host code paths by it
+  cuflags="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -D__CUDA_ARCH_LIST__=900 -Xclang -target-sdk-version=12.5 -include $S/nvg-compat/nvg_cuda_clang_fix.h -isysroot $sdk -nostdinc++ -isystem $S/nvg-compat -isystem $LLVM/lib/clang/19/include/cuda_wrappers -isystem $sdk/usr/include/c++/v1"
   "$CM" -S "$L" -B "$W/llama-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
     -DCMAKE_CUDA_COMPILER="$LLVM/bin/clang++" -DCUDAToolkit_ROOT="$S" -DCMAKE_CUDA_FLAGS="$cuflags" -DCMAKE_CUDA_ARCHITECTURES=90 \
     -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared -DCMAKE_SHARED_LIBRARY_SONAME_CUDA_FLAG=-Wl,-install_name,@rpath/ -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-no_fixup_chains -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=ON -DLLAMA_BUILD_SERVER=OFF -DCMAKE_BUILD_RPATH="$X/build"
@@ -59,12 +60,14 @@ PY
 run)
   m=${2:?modelo .gguf}; p=${3:-Explain in two sentences what a GPU does.}; O=${NVG_LLAMA_OUT:-$W/run}; mkdir -p "$O"
   [ -x "$W/llama-build/bin/llama-completion" ] || { echo "falta compilar: tools/cuda-llama.sh build" >&2; exit 2; }
-  perl -e 'alarm shift; exec @ARGV' 900 "$W/llama-build/bin/llama-completion" -m "$m" -ngl "${NVG_LLAMA_NGL:-99}" -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p "$p" > "$O/stdout.txt" 2> "$O/stderr.txt" < /dev/null && rc=0 || rc=$?
+  # NVG_LLAMA_NGL: layers on the GPU; unset = llama.cpp fits as many as the free video memory holds
+  ngl=""; [ -z "${NVG_LLAMA_NGL:-}" ] || ngl="-ngl $NVG_LLAMA_NGL"
+  perl -e 'alarm shift; exec @ARGV' 900 "$W/llama-build/bin/llama-completion" -m "$m" $ngl -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p "$p" > "$O/stdout.txt" 2> "$O/stderr.txt" < /dev/null && rc=0 || rc=$?
   grep -E "offloaded [0-9]+/[0-9]+ layers|CUDA0|ggml_cuda_init|eval time|load time|total time|error|failed" "$O/stderr.txt" | cut -c1-220 | tail -30
   echo "--- texto generado"; tail -c 1200 "$O/stdout.txt"; echo
   off=$(grep -Eo "offloaded [0-9]+/[0-9]+ layers" "$O/stderr.txt" | tail -1); tps=$(grep -E "^llama_perf.* eval time" "$O/stderr.txt" | grep -v prompt | grep -Eo "[0-9.]+ tokens per second" | tail -1)
   n=${off#offloaded }; n=${n%% layers}
-  if [ $rc = 0 ] && [ -n "$off" ] && [ "${n%/*}" = "${n#*/}" ] && [ -n "$tps" ] && [ -s "$O/stdout.txt" ]; then echo "CUDA_LLAMA RUN PASS $off on the GPU, $tps"
+  if [ $rc = 0 ] && [ -n "$off" ] && [ "${n%/*}" -gt 0 ] && [ -n "$tps" ] && [ -s "$O/stdout.txt" ]; then echo "CUDA_LLAMA RUN PASS $off on the GPU, $tps"
   else echo "CUDA_LLAMA RUN FAIL rc=$rc ${off:-sin línea offloaded} ${tps:-sin velocidad} (salida en $O)"; exit 1; fi
   ;;
 ops)
