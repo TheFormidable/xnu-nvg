@@ -36,12 +36,13 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | Vulkan para apps | `tools/vulkan-apps.sh` (cabecera), `native/build_inproc.sh`, `tools/build_vkloader.sh` |
 | CUDA / NGX | [CUDA-UVM.md](CUDA-UVM.md), `native/cuda/`, `s148/` (`ngx/`, `fence-latency.md`) |
 | Píxeles de apps | `tools/pixeles/README.md` |
+| Medición | `tools/medicion/README.md` (`nvg-gpu`, FPS, pipelines, VT, GL) |
 | audio / selección de GPU | `kernel/audio/docs/AUDIO-00-diseno.md`, `kernel/gpusel/docs/GPUSEL-00-diseno.md` |
 
 ## Datos de hardware
 
 `k1-results/` guarda las salidas de los arranques K1:
-- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último es reinicio12);
+- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último es reinicio13);
 - `finalNN-*` son las entregas de usuario;
 - `cucNN` y `oxNN` son las rondas de CUDA;
 - `pixeles-<fecha>` son las pruebas de píxeles;
