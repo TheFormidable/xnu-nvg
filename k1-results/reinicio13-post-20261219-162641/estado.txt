@@ -1,0 +1,29 @@
+== arranque 2026-12-19 16:25:34
+16:26  up 1 min, 1 user, load averages: 10.53 3.84 1.49
+boot-args	-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1
+com.theformidable.xnu-nvg.NVGRM (620.70.06)
+com.theformidable.xnu-nvg.NVGDisplay (620.70.06)
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.12)
+com.theformidable.xnu-nvg.NVGAccelerator (0.6.52)
+NVGAccelerator instalado: b2739b2e95c2ffef /Library/Extensions/NVGAccelerator.kext/Contents/MacOS/NVGAccelerator
+NVGDisplay instalado:  
+UVMFault: 1
+frontal: d28bb84353072356dfad08d50adabc515cc1a3936a4a516cb1da8c9e4d6c4f63
+Xid: 0
+AMFI deny (sin core dump): 0
+pánicos 19-dic: 0
+NVG_RECOVER en WindowServer: 0
+idle: total 3, given back 3
+== vulkan-apps
+sí: /usr/local/share/vulkan/icd.d/xnu-nvg_icd.json
+sí: /Library/GPUBundles/libnvg_vkapps.dylib
+sí: /Library/GPUBundles/xnu-nvg-vk/libvulkan.1.dylib
+sí: /Library/GPUBundles/xnu-nvg-vk/libnvg_vkredirect.dylib
+sí: /Library/LaunchAgents/com.theformidable.xnu-nvg.vkredirect.plist
+DYLD_INSERT_LIBRARIES de la sesión: /Library/GPUBundles/xnu-nvg-vk/libnvg_vkredirect.dylib
+751f1f3ce8f19429
+== nvg-smi
+|  Temp   | Device  |  Core   | Memory  | Video   | VRAM used / total      |
+|    51 C |     0 % |     0 % |    10 % |   0/0   |     1232 / 7759     MiB |
+juegos: 0
+NVGDisplay en la EFI: e94ce7c0; XnuNvgRM: 940ca4e0. env.txt cambiado a las 16:24 (antes del reinicio): NVG_RECOVER=0, y WindowServer lo tomó (env NVG_RECOVER=0 from env.txt).
