@@ -601,7 +601,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     struct image_ci ic;
     const VkExternalMemoryHandleTypeFlags app_ht = ht;
     /* B5: an image on the device's exportable memory names the handle type (VUID-vkBindImageMemory-memory-02728) */
-    if (d->recover && (own || nvg_dev_memory_rebuildable(d, (uint64_t)memory))) ht |= VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    if (d->recover && !atomic_load(&d->recover_off) && (own || nvg_dev_memory_rebuildable(d, (uint64_t)memory))) ht |= VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
     if (build(d, td, desc, row_bytes, ht, &ic, why, n)) return -1;
     if ((ic.fmt.flags & NVG_TEXFMT_Y422) && (!own || row_bytes)) {
         nvg_say(why, n, "%s on memory it does not own (IOSurface, buffer, heap): its packed bytes would have to be turned into "
