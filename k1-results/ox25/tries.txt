@@ -1,0 +1,8 @@
+TRY base rc=134 build=526s run=2s xid 78->85 ok=47 fail=0 CUDA error: unspecified launch failure
+TRY base2 rc=134 build=510s run=2s xid 85->92 ok=47 fail=0 CUDA error: unspecified launch failure
+TRY t1-noFusion-ret0 rc=134 build=55s run=67s xid 92->99 ok=47 fail=0 CUDA error: unspecified launch failure
+TRY t2-allmmvq-ret0 rc=134 build=54s run=51s xid 99->106 ok=47 fail=0 CUDA error: unspecified launch failure
+TRY q0-save rc=134 build=9s run=2s xid 106->113 ok=47 fail=0 CUDA error: unspecified launch failure
+TRY q1-quant-ret0 rc=1 build=10s run=4s xid 113->113 ok=47 fail=16 
+TRY q2-redux-swap rc=1 build=9s run=5s xid 113->113 ok=47 fail=16 
+TRY m-orig-with-q2 rc=0 build=54s run=2s xid 113->113 ok=63 fail=0 

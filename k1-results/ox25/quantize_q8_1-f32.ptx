@@ -1,0 +1,139 @@
+.visible .entry _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3(
+	.param .u64 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_0,
+	.param .u64 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_1,
+	.param .u64 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_2,
+	.param .u64 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_3,
+	.param .u64 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_4,
+	.param .u64 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_5,
+	.param .u64 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_6,
+	.param .u32 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_7,
+	.param .align 4 .b8 _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_8[12]
+)
+.maxntid 256, 1, 1
+.minnctapersm 1                         // @_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3
+{
+	.reg .pred 	%p<5>;
+	.reg .b16 	%rs<7>;
+	.reg .b32 	%r<23>;
+	.reg .f32 	%f<24>;
+	.reg .b64 	%rd<41>;
+
+// %bb.0:
+	ld.param.u64 	%rd15, [_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_6];
+	// begin inline asm
+	griddepcontrol.launch_dependents;
+	// end inline asm
+	mov.u32 	%r5, %ntid.x;
+	mov.u32 	%r6, %ctaid.x;
+	mul.wide.u32 	%rd19, %r5, %r6;
+	mov.u32 	%r7, %tid.x;
+	cvt.u64.u32 	%rd20, %r7;
+	add.s64 	%rd4, %rd19, %rd20;
+	setp.ge.s64 	%p1, %rd4, %rd15;
+	@%p1 bra 	$L__BB1_7;
+// %bb.1:
+	ld.param.u32 	%r4, [_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_7];
+	ld.param.u64 	%rd11, [_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_2];
+	ld.param.u64 	%rd18, [_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_1];
+	mov.u32 	%r8, %ctaid.z;
+	mov.u32 	%r9, %ctaid.y;
+	cvt.u64.u32 	%rd7, %r9;
+	mul.wide.u32 	%rd21, %r4, %r8;
+	add.s64 	%rd22, %rd21, %rd7;
+	mul.lo.s64 	%rd23, %rd22, %rd15;
+	add.s64 	%rd24, %rd23, %rd4;
+	// begin inline asm
+	griddepcontrol.wait;
+	// end inline asm
+	setp.ge.s64 	%p2, %rd4, %rd11;
+	mov.f32 	%f23, 0f00000000;
+	@%p2 bra 	$L__BB1_3;
+// %bb.2:
+	ld.param.u64 	%rd14, [_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_5];
+	ld.param.u64 	%rd13, [_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_4];
+	ld.param.u64 	%rd12, [_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_3];
+	ld.param.u64 	%rd16, [_ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_0];
+	mov.b64 	%rd17, _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3_param_8;
+	mov.u64 	%rd1, %rd17;
+	cvta.to.global.u64 	%rd3, %rd16;
+	ld.param.u32 	%r1, [%rd1];
+	ld.param.u32 	%r2, [%rd1+4];
+	cvt.u64.u32 	%rd5, %r8;
+	ld.param.u32 	%rd6, [%rd1+8];
+	cvt.u32.u64 	%r10, %rd5;
+	mul.hi.u32 	%r11, %r10, %r1;
+	add.s32 	%r12, %r11, %r10;
+	shr.u32 	%r13, %r12, %r2;
+	cvt.u64.u32 	%rd25, %r13;
+	mul.lo.s64 	%rd26, %rd25, %rd6;
+	sub.s64 	%rd27, %rd5, %rd26;
+	mul.lo.s64 	%rd28, %rd25, %rd14;
+	mul.lo.s64 	%rd29, %rd27, %rd13;
+	mul.lo.s64 	%rd30, %rd7, %rd12;
+	shl.b64 	%rd31, %rd28, 2;
+	add.s64 	%rd32, %rd3, %rd31;
+	shl.b64 	%rd33, %rd29, 2;
+	add.s64 	%rd34, %rd32, %rd33;
+	shl.b64 	%rd35, %rd30, 2;
+	add.s64 	%rd36, %rd34, %rd35;
+	shl.b64 	%rd37, %rd4, 2;
+	add.s64 	%rd38, %rd36, %rd37;
+	ld.global.f32 	%f23, [%rd38];
+$L__BB1_3:
+	cvta.to.global.u64 	%rd2, %rd18;
+	shr.u64 	%rd8, %rd24, 5;
+	and.b64  	%rd9, %rd24, 31;
+	abs.f32 	%f5, %f23;
+	shfl.sync.bfly.b32	%f6, %f5, 16, 31, -1;
+	max.f32 	%f7, %f5, %f6;
+	shfl.sync.bfly.b32	%f8, %f7, 8, 31, -1;
+	max.f32 	%f9, %f7, %f8;
+	shfl.sync.bfly.b32	%f10, %f9, 4, 31, -1;
+	max.f32 	%f11, %f9, %f10;
+	shfl.sync.bfly.b32	%f12, %f11, 2, 31, -1;
+	max.f32 	%f13, %f11, %f12;
+	shfl.sync.bfly.b32	%f14, %f13, 1, 31, -1;
+	max.f32 	%f15, %f13, %f14;
+	mul.f32 	%f20, %f15, 0f3C010204;
+	setp.eq.f32 	%p3, %f15, 0f00000000;
+	mov.u16 	%rs6, 0;
+	@%p3 bra 	$L__BB1_5;
+// %bb.4:
+	div.approx.f32 	%f16, %f23, %f20;
+	mov.b32 	%r14, %f16;
+	and.b32  	%r15, %r14, -2147483648;
+	or.b32  	%r16, %r15, 1056964608;
+	mov.b32 	%f17, %r16;
+	add.rz.f32 	%f18, %f16, %f17;
+	cvt.rzi.f32.f32 	%f19, %f18;
+	cvt.rzi.s16.f32 	%rs6, %f19;
+$L__BB1_5:
+	cvt.s32.s16 	%r17, %rs6;
+	mov.b32 	%r18, -1;
+	redux.sync.add.s32 %r3, %r18, %r17;
+	mul.lo.s64 	%rd39, %rd8, 36;
+	add.s64 	%rd10, %rd2, %rd39;
+	add.s64 	%rd40, %rd10, %rd9;
+	st.global.u8 	[%rd40+4], %rs6;
+	setp.ne.s64 	%p4, %rd9, 0;
+	@%p4 bra 	$L__BB1_7;
+// %bb.6:
+	// begin inline asm
+	{  cvt.rn.f16.f32 %rs4, %f20;}
+
+	// end inline asm
+	cvt.rn.f32.s32 	%f22, %r3;
+	mul.f32 	%f21, %f20, %f22;
+	// begin inline asm
+	{  cvt.rn.f16.f32 %rs5, %f21;}
+
+	// end inline asm
+	cvt.u32.u16 	%r19, %rs5;
+	shl.b32 	%r20, %r19, 16;
+	cvt.u32.u16 	%r21, %rs4;
+	or.b32  	%r22, %r20, %r21;
+	st.global.u32 	[%rd10], %r22;
+$L__BB1_7:
+	ret;
+                                        // -- End function
+}

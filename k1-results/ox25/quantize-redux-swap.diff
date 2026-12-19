@@ -1,0 +1,56 @@
+148c148
+< 	redux.sync.add.s32 %r3, %r18, %r17;
+---
+> 	redux.sync.add.s32 %r3, %r17, %r18;
+288c288
+< 	redux.sync.add.s32 %r3, %r18, %r17;
+---
+> 	redux.sync.add.s32 %r3, %r17, %r18;
+4511,4512c4511,4512
+< 	redux.sync.add.s32 %r60, %r148, %r226;
+< 	redux.sync.add.s32 %r61, %r148, %r218;
+---
+> 	redux.sync.add.s32 %r60, %r226, %r148;
+> 	redux.sync.add.s32 %r61, %r218, %r148;
+5077,5078c5077,5078
+< 	redux.sync.add.s32 %r60, %r150, %r243;
+< 	redux.sync.add.s32 %r61, %r150, %r235;
+---
+> 	redux.sync.add.s32 %r60, %r243, %r150;
+> 	redux.sync.add.s32 %r61, %r235, %r150;
+6867,6868c6867,6868
+< 	redux.sync.add.s32 %r60, %r148, %r225;
+< 	redux.sync.add.s32 %r61, %r148, %r217;
+---
+> 	redux.sync.add.s32 %r60, %r225, %r148;
+> 	redux.sync.add.s32 %r61, %r217, %r148;
+7437,7438c7437,7438
+< 	redux.sync.add.s32 %r60, %r150, %r242;
+< 	redux.sync.add.s32 %r61, %r150, %r234;
+---
+> 	redux.sync.add.s32 %r60, %r242, %r150;
+> 	redux.sync.add.s32 %r61, %r234, %r150;
+9218,9219c9218,9219
+< 	redux.sync.add.s32 %r60, %r148, %r226;
+< 	redux.sync.add.s32 %r61, %r148, %r218;
+---
+> 	redux.sync.add.s32 %r60, %r226, %r148;
+> 	redux.sync.add.s32 %r61, %r218, %r148;
+9761,9762c9761,9762
+< 	redux.sync.add.s32 %r60, %r150, %r243;
+< 	redux.sync.add.s32 %r61, %r150, %r235;
+---
+> 	redux.sync.add.s32 %r60, %r243, %r150;
+> 	redux.sync.add.s32 %r61, %r235, %r150;
+11482,11483c11482,11483
+< 	redux.sync.add.s32 %r60, %r148, %r225;
+< 	redux.sync.add.s32 %r61, %r148, %r217;
+---
+> 	redux.sync.add.s32 %r60, %r225, %r148;
+> 	redux.sync.add.s32 %r61, %r217, %r148;
+12029,12030c12029,12030
+< 	redux.sync.add.s32 %r60, %r150, %r242;
+< 	redux.sync.add.s32 %r61, %r150, %r234;
+---
+> 	redux.sync.add.s32 %r60, %r242, %r150;
+> 	redux.sync.add.s32 %r61, %r234, %r150;
