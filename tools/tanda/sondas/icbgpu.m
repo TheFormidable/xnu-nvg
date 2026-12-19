@@ -2,7 +2,9 @@
 // icbgpu BUNDLE: M12 phase 2 on the GPU. A kernel encodes a render indirect command buffer (Apple's encode intrinsics):
 // tiles 0-3 plain draws, 4-5 indexed draws (16-bit indices), slot 6 reset after a CPU draw, slot 7 left as the CPU
 // encoded it. Then a render pass executes the ICB with the encoder's buffers. 8 tiles of 16x32 pixels: each must be
-// its instance's colour, tile 6 the clear colour. Ends with ICBGPU PASS|FAIL.
+// its instance's colour, tile 6 the clear colour. Part 2: an ICB with inheritBuffers NO, whose kernel sets each
+// command's own vertex buffers (positions, a colour table moved by the slot) and fragment buffer (a factor): tile i
+// is colour 7-i, halved on odd slots. Ends with ICBGPU PASS|FAIL.
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
@@ -20,7 +22,15 @@ static NSString *const src = @"#include <metal_stdlib>\nusing namespace metal;\n
     "struct V { float4 p [[position]]; float4 c; };\n"
     "vertex V vs(uint vid [[vertex_id]], uint iid [[instance_id]], device const float2 *pos [[buffer(0)]], device const float4 *col [[buffer(1)]]) {\n"
     "  V o; o.p = float4(pos[vid], 0, 1); o.c = col[iid]; return o; }\n"
-    "fragment float4 fs(V in [[stage_in]]) { return in.c; }\n";
+    "fragment float4 fs(V in [[stage_in]]) { return in.c; }\n"
+    "fragment float4 fs2(V in [[stage_in]], constant float4 &m [[buffer(0)]]) { return in.c * m; }\n"
+    "struct B { command_buffer cmd; render_pipeline_state pso; device const float2 *pos; device const float4 *col; constant float4 *mul; };\n"
+    "kernel void enc2(device B &a [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n"
+    "  render_command c(a.cmd, i);\n"
+    "  c.set_render_pipeline_state(a.pso);\n"
+    "  c.set_vertex_buffer(a.pos, 0); c.set_vertex_buffer(a.col + (7 - i), 1); c.set_fragment_buffer(a.mul + (i & 1), 0);\n"
+    "  c.draw_primitives(primitive_type::triangle, 6 * i, 6, 1, 0);\n"
+    "}\n";
 
 int main(int argc, char **argv) { @autoreleasepool {
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -104,6 +114,50 @@ int main(int argc, char **argv) { @autoreleasepool {
                k < 4 ? "kernel draw" : k < 6 ? "kernel indexed" : k == 6 ? "kernel reset" : "CPU draw", wrong, 16 * H,
                p[0], p[1], p[2], p[3], want[0], want[1], want[2], want[3]);
         fails += wrong != 0;
+    }
+    /* part 2: each command's own buffers */
+    id<MTLComputePipelineState> kp2 = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"enc2"] error:&e];
+    pd.fragmentFunction = [lib newFunctionWithName:@"fs2"];
+    id<MTLRenderPipelineState> rp2 = kp2 ? [d newRenderPipelineStateWithDescriptor:pd error:&e] : nil;
+    if (!kp2 || !rp2) { printf("part 2 FAIL: %s\n", e.localizedDescription.UTF8String); fails++; }
+    else {
+        MTLIndirectCommandBufferDescriptor *d2 = [MTLIndirectCommandBufferDescriptor new];
+        d2.commandTypes = MTLIndirectCommandTypeDraw; d2.inheritBuffers = NO; d2.inheritPipelineState = NO;
+        d2.maxVertexBufferBindCount = 2; d2.maxFragmentBufferBindCount = 1;
+        id<MTLIndirectCommandBuffer> icb2 = [d newIndirectCommandBufferWithDescriptor:d2 maxCommandCount:T options:0];
+        const float mul[2][4] = { { 1, 1, 1, 1 }, { 0.5f, 0.5f, 0.5f, 1 } };
+        id<MTLBuffer> mb = [d newBufferWithBytes:mul length:sizeof mul options:MTLResourceStorageModeShared];
+        struct { uint64_t cmd, pso, pos, col, mul; } a2 = { icb2.gpuResourceID._impl, rp2.gpuResourceID._impl, pb.gpuAddress, cbuf.gpuAddress, mb.gpuAddress };
+        id<MTLBuffer> ab2 = [d newBufferWithBytes:&a2 length:sizeof a2 options:MTLResourceStorageModeShared];
+        id<MTLTexture> t2 = [d newTextureWithDescriptor:td];
+        id<MTLCommandBuffer> cb2 = [q commandBuffer];
+        id<MTLComputeCommandEncoder> c2 = [cb2 computeCommandEncoder];
+        [c2 setComputePipelineState:kp2]; [c2 setBuffer:ab2 offset:0 atIndex:0]; [c2 useResource:icb2 usage:MTLResourceUsageWrite];
+        [c2 dispatchThreads:MTLSizeMake(T, 1, 1) threadsPerThreadgroup:MTLSizeMake(T, 1, 1)]; [c2 endEncoding];
+        rpd.colorAttachments[0].texture = t2;
+        id<MTLRenderCommandEncoder> r2 = [cb2 renderCommandEncoderWithDescriptor:rpd];
+        [r2 useResource:pb usage:MTLResourceUsageRead stages:MTLRenderStageVertex];
+        [r2 useResource:cbuf usage:MTLResourceUsageRead stages:MTLRenderStageVertex];
+        [r2 useResource:mb usage:MTLResourceUsageRead stages:MTLRenderStageFragment];
+        [r2 executeCommandsInBuffer:icb2 withRange:NSMakeRange(0, T)];
+        [r2 endEncoding];
+        [cb2 commit]; [cb2 waitUntilCompleted];
+        if (cb2.status != MTLCommandBufferStatusCompleted) { printf("part 2 FAIL command buffer: %s\n", cb2.error.localizedDescription.UTF8String); fails++; }
+        else {
+            [t2 getBytes:px bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+            for (int k = 0; k < T; k++) {
+                int wrong = 0; uint8_t want[4];
+                for (int c = 0; c < 4; c++) want[c] = (uint8_t)(col[7 - k][c] * mul[k & 1][c] * 255.0f + 0.5f);
+                for (int y = 0; y < H; y++) for (int x = k * 16; x < k * 16 + 16; x++) {
+                    const uint8_t *p = px + 4 * (y * W + x);
+                    for (int c = 0; c < 4; c++) if (abs(p[c] - want[c]) > 2) { wrong++; break; }
+                }
+                const uint8_t *p = px + 4 * (H / 2 * W + k * 16 + 8);
+                printf("own-buffers tile %d: %d of %d wrong, centre %u,%u,%u,%u, want %u,%u,%u,%u\n", k, wrong, 16 * H,
+                       p[0], p[1], p[2], p[3], want[0], want[1], want[2], want[3]);
+                fails += wrong != 0;
+            }
+        }
     }
     printf("ICBGPU %s\n", fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;

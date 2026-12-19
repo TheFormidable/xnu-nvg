@@ -1840,6 +1840,41 @@ void nvg_render_set_buffer(struct nvg_cmd *c, uint32_t stage, uint32_t i, const 
     st->addr[i] = b ? b->address + offset : 0;
     st->table_dirty = st->uses_dirty = 1;
 }
+/* M12 phase 2: what an execution of a GPU-encoded ICB asks of a candidate pipeline */
+int nvg_render_pipeline_has_vertex_descriptor(const struct nvg_render_pipeline *p) { return p && p->desc.has_vertex_descriptor; }
+uint32_t nvg_render_pipeline_topology_class(const struct nvg_render_pipeline *p) { return p ? p->desc.topology_class : 0; }
+/* M12 phase 2: a stage's address table as the next draw would bind it (unbound entries filled, entry 31 the levels table) */
+int nvg_render_stage_table(struct nvg_cmd *c, uint32_t stage, uint64_t out[NVG_ADDRESS_TABLE_ENTRIES + 1])
+{
+    struct rcmd *x = enc(c, "executeCommandsInBuffer");
+    int s = x ? stage_index(c, stage) : -1;
+    if (s < 0) return -1;
+    struct stage *st = &x->s[s];
+    uint64_t lva = 0;
+    if (nvg_texture_levels_gen && nvg_texture_levels_gen(c, stage_layout[s]) && nvg_texture_levels_table(c, stage_layout[s], &lva)) return -1;
+    memcpy(out, st->addr, sizeof st->addr);
+    nvg_table_fill_unbound(c, out, &x->st.unbound);
+    out[NVG_ADDRESS_TABLE_ENTRIES] = lva;
+    return c->error ? -1 : 0;
+}
+/* the next draws of the stage read their table at off in buf (TABLE_BYTES, ubo-aligned) instead of the encoder's; any
+ * later setBuffer, or nvg_render_stage_table_release, makes the encoder's again */
+void nvg_render_stage_table_at(struct nvg_cmd *c, uint32_t stage, VkBuffer buf, uint64_t off, VkDeviceAddress va)
+{
+    struct rcmd *x = enc(c, "executeCommandsInBuffer");
+    int s = x ? stage_index(c, stage) : -1;
+    if (s < 0) return;
+    struct stage *st = &x->s[s];
+    if (buf != st->set_buffer) { st->set_buffer = buf; st->set = VK_NULL_HANDLE; }
+    st->dyn_off = (uint32_t)off; st->table_va = va;
+    st->table_dirty = 0; st->bind_dirty = 1;
+}
+void nvg_render_stage_table_release(struct nvg_cmd *c, uint32_t stage)
+{
+    struct rcmd *x = enc(c, "executeCommandsInBuffer");
+    int s = x ? stage_index(c, stage) : -1;
+    if (s >= 0) x->s[s].table_dirty = 1;
+}
 void nvg_render_set_offset(struct nvg_cmd *c, uint32_t stage, uint32_t i, uint64_t offset)
 {
     struct rcmd *x = enc(c, "setBufferOffset");

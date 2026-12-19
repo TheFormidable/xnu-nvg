@@ -448,14 +448,17 @@ int nvg_icb_execute_compute(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t fir
 #define GATHER_PRIMS 5u              /* MTLPrimitiveType point, line, line strip, triangle, triangle strip */
 #define GATHER_MAX_DRAWS 262144u     /* records one execution may draw (slots x candidates x types x kinds) */
 #define GATHER_INDEX_BUDGET (256ull << 20)
-struct gather_tmp { struct nvg_device *d; struct nvg_buffer *args, *idx, *desc; };
+struct gather_tmp { struct nvg_device *d; struct nvg_buffer *args, *idx, *desc, *tables; };
 static void gather_free(void *ctx, struct nvg_cb *cb)
 {
     (void)cb;
     struct gather_tmp *g = ctx;
     nvg_buffer_destroy(g->d, g->args); nvg_buffer_destroy(g->d, g->idx); nvg_buffer_destroy(g->d, g->desc);
+    if (g->tables) nvg_buffer_destroy(g->d, g->tables);
     free(g);
 }
+/* MTLPrimitiveType t in a pipeline of inputPrimitiveTopology cls (0: any) */
+static int prim_fits(uint32_t cls, uint32_t t) { return !cls || (cls == 1 ? t == 0 : cls == 2 ? (t == 1 || t == 2) : (t == 3 || t == 4)); }
 static uint32_t index_cap(uint32_t n)
 {
     static uint32_t want;
@@ -477,49 +480,82 @@ int nvg_icb_execute_render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t 
     void *const none = NULL;
     if (icb->desc.inherit_pipeline) { cands = &none; ncand = 1; }   /* records carry no pipeline: the encoder's draws them all */
     if (!ncand) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer: no pipeline made with supportIndirectCommandBuffers"); return -1; }
+    /* a command's own buffers (inheritBuffers NO): each slot draws with its own address tables, which the kernel writes;
+     * a vertex descriptor's attributes would still come from the encoder's vertex buffers, so that is refused */
+    const int own = !icb->desc.inherit_buffers;
+    for (uint32_t q = 0; own && q < ncand; q++)
+        if (cands[q] && nvg_render_pipeline_has_vertex_descriptor(cands[q])) {
+            nvg_cmd_fail(c, -1, "executeCommandsInBuffer: a kernel-encoded command's own buffers with a pipeline that has a vertex "
+                         "descriptor (its attributes are fetched from the encoder's vertex buffers); use inheritBuffers or vertex pulling");
+            return -1;
+        }
     const int want_ix = (icb->desc.types & NVG_ICB_DRAW_INDEXED) != 0, want_draw = (icb->desc.types & NVG_ICB_DRAW) != 0;
     const uint32_t kinds = (uint32_t)want_ix + (uint32_t)want_draw;
-    const uint64_t ncomb = (uint64_t)ncand * GATHER_PRIMS * kinds;
-    if (!kinds || ncomb * n > GATHER_MAX_DRAWS) {
-        nvg_cmd_fail(c, -1, "executeCommandsInBuffer: %u commands x %llu candidates is over the %u indirect draws one execution records",
-                     n, (unsigned long long)ncomb, GATHER_MAX_DRAWS);
+    /* the combinations, candidate then kind (non-indexed first) then primitive type, as the kernel numbers them */
+    uint32_t ncomb = 0;
+    for (uint32_t q = 0; q < ncand; q++)
+        for (uint32_t t = 0; t < GATHER_PRIMS; t++) ncomb += prim_fits(nvg_render_pipeline_topology_class(cands[q]), t) ? kinds : 0;
+    if (!kinds || !ncomb || (uint64_t)ncomb * n > GATHER_MAX_DRAWS) {
+        nvg_cmd_fail(c, -1, "executeCommandsInBuffer: %u commands x %u candidates is over the %u indirect draws one execution records",
+                     n, ncomb, GATHER_MAX_DRAWS);
         return -1;
     }
     const uint32_t cap = want_ix ? index_cap(n) : 0;
+    const uint64_t ts = c->d->ubo_align > TABLE_BYTES ? (c->d->ubo_align + TABLE_BYTES - 1) / c->d->ubo_align * c->d->ubo_align : TABLE_BYTES;
     struct gather_tmp *g = calloc(1, sizeof *g);
     if (!g) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "executeCommandsInBuffer"); return -1; }
     g->d = c->d;
-    if (nvg_buffer_create(c->d, ncomb * n * 20, NVG_STORAGE_PRIVATE, &g->args) ||
+    const uint64_t hdr = 32 + 2 * 32 * 8;
+    if (nvg_buffer_create(c->d, (uint64_t)ncomb * n * 20, NVG_STORAGE_PRIVATE, &g->args) ||
         nvg_buffer_create(c->d, want_ix && cap ? (uint64_t)n * cap * 4 : 4, NVG_STORAGE_PRIVATE, &g->idx) ||
-        nvg_buffer_create_staging(c->d, 16 + 16 * ncomb, &g->desc)) {
+        nvg_buffer_create(c->d, own ? 2 * (uint64_t)n * ts : 256, NVG_STORAGE_PRIVATE, &g->tables) ||
+        nvg_buffer_create_staging(c->d, hdr + 16ull * ncomb, &g->desc)) {
         gather_free(g, NULL); nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "executeCommandsInBuffer: scratch"); return -1;
     }
-    /* the candidates in the order the kernel numbers them: candidate, then kind (non-indexed first), then type */
     uint8_t *w = g->desc->contents;
-    put32(w, 0, first); put32(w, 4, n); put32(w, 8, (uint32_t)ncomb); put32(w, 12, cap);
+    memset(w, 0, hdr);
+    put32(w, 0, first); put32(w, 4, n); put32(w, 8, ncomb); put32(w, 12, cap); put32(w, 16, (uint32_t)ts); put32(w, 20, (uint32_t)own);
+    if (own && (nvg_render_stage_table(c, NVG_RENDER_STAGE_VERTEX, (uint64_t *)(w + 32)) ||
+                nvg_render_stage_table(c, NVG_RENDER_STAGE_FRAGMENT, (uint64_t *)(w + 32 + 256)))) { gather_free(g, NULL); return -1; }
     uint32_t m = 0;
     for (uint32_t q = 0; q < ncand; q++)
         for (uint32_t ix = want_draw ? 0 : 1; ix <= (uint32_t)want_ix; ix++)
-            for (uint32_t t = 0; t < GATHER_PRIMS; t++, m++) {
-                put64(w, 16 + 16 * m, (uint64_t)(uintptr_t)cands[q]); put32(w, 24 + 16 * m, t); put32(w, 28 + 16 * m, ix);
+            for (uint32_t t = 0; t < GATHER_PRIMS; t++) {
+                if (!prim_fits(nvg_render_pipeline_topology_class(cands[q]), t)) continue;
+                put64(w, hdr + 16 * m, (uint64_t)(uintptr_t)cands[q]); put32(w, hdr + 8 + 16 * m, t); put32(w, hdr + 12 + 16 * m, ix);
+                m++;
             }
     if (nvg_render_break(c, "executeCommandsInBuffer")) { gather_free(g, NULL); return -1; }
-    const struct nvg_buffer *bufs[4] = { icb->gpu, g->args, g->idx, g->desc };
-    const uint32_t threads[3] = { (uint32_t)(ncomb * n), 1, 1 }, tg[3] = { 64, 1, 1 };
-    if (nvg_cmd_builtin_dispatch(c, k, bufs, 4, threads, tg, 1) || nvg_cb_on_completed(c->cb, gather_free, g)) {
+    const struct nvg_buffer *bufs[5] = { icb->gpu, g->args, g->idx, g->desc, g->tables };
+    const uint32_t threads[3] = { ncomb * n, 1, 1 }, tg[3] = { 64, 1, 1 };
+    if (nvg_cmd_builtin_dispatch(c, k, bufs, 5, threads, tg, 1) || nvg_cb_on_completed(c->cb, gather_free, g)) {
         if (!c->error) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "executeCommandsInBuffer");
         gather_free(g, NULL); return -1;   /* deferred destroys: the GPU may still read them */
     }
     struct nvg_render_saved *saved = icb->desc.inherit_pipeline ? NULL : nvg_render_save(c);
     if (!icb->desc.inherit_pipeline && !saved) return -1;
+    if (own) {   /* the tables are read as a uniform buffer from the vertex and fragment stages */
+        struct nvg_hz_use u = { g->tables->rid, 0, 0, 0, 0, NVG_STAGE_VERTEX_SHADER | NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_UNIFORM_READ, 0 };
+        if (nvg_render_use(c, &u, 1)) { if (saved) nvg_render_restore(c, saved); return -1; }
+    }
     int e = 0;
     m = 0;
     for (uint32_t q = 0; q < ncand && !e; q++) {
         if (cands[q]) nvg_render_set_pipeline(c, cands[q]);
         for (uint32_t ix = want_draw ? 0 : 1; ix <= (uint32_t)want_ix && !e; ix++)
-            for (uint32_t t = 0; t < GATHER_PRIMS && !e; t++, m++)
-                e = nvg_render_draw_indirect_n(c, t, ix ? NVG_INDEX_UINT32 : 0, ix ? g->idx : NULL, g->args, (uint64_t)m * n * 20, n, 20);
+            for (uint32_t t = 0; t < GATHER_PRIMS && !e; t++) {
+                if (!prim_fits(nvg_render_pipeline_topology_class(cands[q]), t)) continue;
+                const uint64_t base = (uint64_t)m * n * 20;
+                if (!own) e = nvg_render_draw_indirect_n(c, t, ix ? NVG_INDEX_UINT32 : 0, ix ? g->idx : NULL, g->args, base, n, 20);
+                for (uint32_t j = 0; own && j < n && !e; j++) {
+                    nvg_render_stage_table_at(c, NVG_RENDER_STAGE_VERTEX, g->tables->buffer, j * ts, g->tables->address + j * ts);
+                    nvg_render_stage_table_at(c, NVG_RENDER_STAGE_FRAGMENT, g->tables->buffer, (n + j) * ts, g->tables->address + (n + j) * ts);
+                    e = nvg_render_draw_indirect_n(c, t, ix ? NVG_INDEX_UINT32 : 0, ix ? g->idx : NULL, g->args, base + 20ull * j, 1, 20);
+                }
+                m++;
+            }
     }
+    if (own) { nvg_render_stage_table_release(c, NVG_RENDER_STAGE_VERTEX); nvg_render_stage_table_release(c, NVG_RENDER_STAGE_FRAGMENT); }
     if (saved) nvg_render_restore(c, saved);
     return e || c->error ? -1 : 0;
 }

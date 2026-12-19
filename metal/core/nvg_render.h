@@ -314,6 +314,12 @@ void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *s);
 int nvg_render_draw_indirect(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *indirect, uint64_t offset);
 /* count indirect records of stride bytes (VkDrawIndirectCommand, or VkDrawIndexedIndirectCommand with index buffer ib of
  * itype at offset 0): an execution of a GPU-encoded ICB (M12 phase 2) */
+int nvg_render_pipeline_has_vertex_descriptor(const struct nvg_render_pipeline *p);
+uint32_t nvg_render_pipeline_topology_class(const struct nvg_render_pipeline *p);   /* MTLPrimitiveTopologyClass */
+/* M12 phase 2: the stage's address table the next draw binds (32 entries, unbound filled), and drawing with another one */
+int nvg_render_stage_table(struct nvg_cmd *c, uint32_t stage, uint64_t out[32]);
+void nvg_render_stage_table_at(struct nvg_cmd *c, uint32_t stage, VkBuffer buf, uint64_t off, VkDeviceAddress va);
+void nvg_render_stage_table_release(struct nvg_cmd *c, uint32_t stage);
 int nvg_render_draw_indirect_n(struct nvg_cmd *c, uint32_t prim, uint32_t itype, const struct nvg_buffer *ib, const struct nvg_buffer *b,
                                uint64_t off, uint32_t count, uint32_t stride);
 int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint32_t index_type, const struct nvg_buffer *index_buffer,
