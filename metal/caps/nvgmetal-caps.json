@@ -96,13 +96,14 @@
     "VK_EXT_mesh_shader"
    ],
    "test": "metaltest:mesh",
-   "state": "pending",
+   "state": "on",
    "reference": "the reference driver lowers mesh shaders to compute (NVK legacy); NVGMetal uses the driver's mesh shaders or does not claim them; VK_EXT_mesh_shader is announced (features-620.70.06.txt)",
    "frontal": "FAMILY_METAL3",
    "needs": [
     "FAMILY_MAC2"
    ],
-   "gate": "mesh pipelines with NVG_MESH=1 (VK_EXT_mesh_shader); indirect mesh draws (de688020) and object functions (feef4fb5, task stage) exist: on once nvgmetal_render mesh-object and metaltest:mesh pass on the GPU and NVG_MESH is on by default (AUDITORIA M40); the reference answers YES (it lowers mesh to compute)"
+   "gate": "mesh pipelines with NVG_MESH=1 (VK_EXT_mesh_shader); indirect mesh draws (de688020) and object functions (feef4fb5, task stage) exist: on once nvgmetal_render mesh-object and metaltest:mesh pass on the GPU and NVG_MESH is on by default (AUDITORIA M40); the reference answers YES (it lowers mesh to compute)",
+   "evidence": "m37 19-dic (k1-results/m37-20261219-154831, b32cddcb): MetalTest mesh_shader PASS (NVG_MESH=1, now the default in apps), with mesh/object/indirect/ICB passing on the GPU (M11/M40), 0 Xid"
   },
   {
    "metal": "argumentBuffersSupport=Tier2",
@@ -111,9 +112,10 @@
     "bufferDeviceAddress"
    ],
    "test": "metaltest:argument_buffer_texture_sampler",
-   "state": "pending",
+   "state": "on",
    "reference": "reference (proprietary route): PASS",
-   "frontal": "ARGBUF_TIER2"
+   "frontal": "ARGBUF_TIER2",
+   "evidence": "m37 19-dic (k1-results/m37-20261219-154831, b32cddcb): MetalTest argument_buffer_texture_sampler PASS (buffer pointers, texture and sampler), RTX 5050, 0 Xid, WindowServer same pid"
   },
   {
    "metal": "readWriteTextureSupport=Tier1",
