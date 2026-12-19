@@ -1,0 +1,2 @@
+final48 (9d1436c1, paralelo por defecto): 55/0/3, compute 63/63, reflect 25/25, 125 s (final47: 122 s; esta vez con los kexts de reinicio13 compilando a la vez en la CPU). NGX 16/16 Init 0x1, 0 unsupported hw. REFUSED: 16 FREE 0x5c000002 + 16 FORK_EXEC LaunchNGXUpdater.
+pipelines de 16 kernels: A al momento 342.9 ms, B tras el segundo plano 213.9 ms
