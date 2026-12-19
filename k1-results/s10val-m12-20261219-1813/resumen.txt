@@ -1,0 +1,13 @@
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+s10_struct     ok   0 of 64 wrong: o[5] = 30 (expected 30)
+s10_unaligned  ok   0 of 64 wrong: o[3] = -3.42816e+25 (expected -3.42816e+25)
+s10_atomics    ok   0 of 3 wrong: max 63 (want 63), min -63 (want -63), cas 1 (< 64)
+s10_samplers0  ok   0 of 64 wrong: k=0 o[1].x = 0.046875
+s10_samplers1  ok   0 of 64 wrong: k=1 o[1].x = 0.0234375
+s10_texfield   ok   0 of 256 wrong
+s10_texid      ok   0 of 256 wrong: resource id 0x700000001
+S10VAL PASS (0 failing)
+Xid (log show --last 6m): ninguno
