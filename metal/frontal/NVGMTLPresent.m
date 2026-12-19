@@ -640,7 +640,8 @@ static const char *pass_dir(void)
     return d;
 }
 static _Atomic int pass_state;          /* 0 waiting for a request, 1 recording until the next present */
-static _Atomic unsigned pass_seq;
+static _Atomic unsigned pass_seq;       /* never reset: a second request goes on numbering, no file is overwritten */
+static _Atomic unsigned pass_base;      /* pass_seq when the current request started */
 static _Atomic uint64_t pass_bytes;
 BOOL NVGMTLPassDumpArmed(void)
 {
@@ -654,7 +655,7 @@ BOOL NVGMTLPassDumpArmed(void)
     char r[700];
     snprintf(r, sizeof r, "%s/request", d);
     if (access(r, F_OK) || unlink(r)) return NO;
-    atomic_store(&pass_seq, 0); atomic_store(&pass_bytes, 0);
+    atomic_store(&pass_base, atomic_load(&pass_seq)); atomic_store(&pass_bytes, 0);
     atomic_store(&pass_state, 1);
     NVGMTLLog("pass dump: recording every pass until the next present, into %s", d);
     return YES;
@@ -663,7 +664,7 @@ void NVGMTLPassDumpPresent(void)
 {
     int one = 1;
     if (atomic_compare_exchange_strong(&pass_state, &one, 0))
-        NVGMTLLog("pass dump: stopped at a present after %u passes", atomic_load(&pass_seq));
+        NVGMTLLog("pass dump: stopped at a present after %u passes", atomic_load(&pass_seq) - atomic_load(&pass_base));
 }
 static const void *pass_key = &pass_key;
 void NVGMTLPassDumpBegin(id encoder)
@@ -720,7 +721,7 @@ void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind)
     if (!r) return;
     objc_setAssociatedObject(encoder, pass_key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     const unsigned idx = atomic_fetch_add(&pass_seq, 1);
-    if (idx >= 128) return;
+    if (idx - atomic_load(&pass_base) >= 128) return;
     NSArray *tex = [r.textures copy];
     NSString *head = [NSString stringWithFormat:@"%03u %s \"%@\" cb \"%@\" %@", idx, kind, [encoder label] ?: @"", cb.label ?: @"",
                       [r.names componentsJoinedByString:@" ; "]];
