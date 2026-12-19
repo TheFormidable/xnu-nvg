@@ -19,10 +19,24 @@
 #include <unistd.h>
 
 /* ==== buffers ====================================================================================================== */
-/* one compilation at a time per process: nvg_shader and nvg_s3_ctx are shared by compute and render pipelines */
-static pthread_mutex_t compile_mu = PTHREAD_MUTEX_INITIALIZER;
-void NVGMTLCompileLock(void) { pthread_mutex_lock(&compile_mu); }
-void NVGMTLCompileUnlock(void) { pthread_mutex_unlock(&compile_mu); }
+/* Pipelines and the device's recovery (PA3, 19-dic). The translation (air2nvvm, one LLVM context per call) needs no
+ * lock of ours; the S3 context holds its key cache and device under its own mutex, and NVIDIA's compiler takes its own.
+ * With NVG_COMPILE_PARALLEL=1 pipelines are made on several threads at once and hold this lock shared; without it
+ * (the default until a K1 tanda has run it) one at a time, as before. The recovery always takes it alone, so no
+ * pipeline is being made while the S3 context moves to the new device. */
+static pthread_rwlock_t compile_rw = PTHREAD_RWLOCK_INITIALIZER;
+static int compile_parallel(void);
+int NVGMTLCompileParallel(void) { return compile_parallel(); }
+static int compile_parallel(void)
+{
+    static _Atomic int on = -1;
+    int v = on;
+    if (v < 0) { const char *e = getenv("NVG_COMPILE_PARALLEL"); v = e && e[0] == '1'; on = v; }
+    return v;
+}
+void NVGMTLCompileLock(void) { if (compile_parallel()) pthread_rwlock_rdlock(&compile_rw); else pthread_rwlock_wrlock(&compile_rw); }
+void NVGMTLCompileUnlock(void) { pthread_rwlock_unlock(&compile_rw); }
+void NVGMTLCompileExclusive(void) { pthread_rwlock_wrlock(&compile_rw); }
 
 @implementation NVGMTLBuffer {
     NVGMTLDevice *_device;

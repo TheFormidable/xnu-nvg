@@ -44,8 +44,8 @@ struct nvg_s3_stats {
     unsigned loaded;      /* entries the cache file held at creation */
     int load_status;      /* nvg_s3_kc_status of that load (NO_FILE on a first run, STALE after a driver update) */
     int save_status;      /* of the last save (NVG_S3_KC_OK when nothing was saved) */
-    const char *why;      /* what refused the last call that failed (owned by the context, valid until its next
-                             failure or its destruction), NULL while none has */
+    const char *why;      /* what refused this thread's last call that failed (per thread, valid until its next
+                             failure on this thread), NULL while none has */
 };
 void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s);
 /* Task pipelines' key donation with a task donor that reads set 3 binding 640 (NVGMetal's object layout, its address

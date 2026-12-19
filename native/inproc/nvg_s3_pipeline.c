@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <pthread.h>
 
 struct nvg_s3_ctx {
     VkDevice dev; PFN_vkGetDeviceProcAddr gdpa;
@@ -17,14 +18,20 @@ struct nvg_s3_ctx {
     struct nvg_s3_kc kc;
     char *path;
     struct nvg_s3_stats st;
-    char why[1024];   /* room for the vertex input and dynamic states of a refused graphics pipeline */
     int task_table;   /* nvg_s3_ctx_task_table: task donors read the address table */
+    /* PA3 (19-dic): the key cache, its file, the counters and the device are the context's only shared state, held by mu
+     * around a donation and creation from binaries (with_keys, tessellation), a rebind and stats; checks of the create
+     * info and the blob build need no lock, so several threads can make pipelines on one context */
+    pthread_mutex_t mu;
 };
+/* what refused this thread's last failed call: per thread, so the error a caller reads is its own refusal (room for the
+ * vertex input and dynamic states of a refused graphics pipeline) */
+static _Thread_local char why_tls[1024];
 
 /* r, with what refused the call kept for nvg_s3_ctx_stats */
 static VkResult refuse(struct nvg_s3_ctx *c, VkResult r, const char *f, ...) {
-    va_list a; va_start(a, f); vsnprintf(c->why, sizeof c->why, f, a); va_end(a);
-    c->st.why = c->why;
+    (void)c;
+    va_list a; va_start(a, f); vsnprintf(why_tls, sizeof why_tls, f, a); va_end(a);
     return r;
 }
 
@@ -60,6 +67,7 @@ struct nvg_s3_ctx *nvg_s3_ctx_create(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa,
                                      const char *cache_path) {
     struct nvg_s3_ctx *c = calloc(1, sizeof *c);
     if (!c) return NULL;
+    pthread_mutex_init(&c->mu, NULL);
     c->dev = dev; c->gdpa = gdpa;
     c->create_bins = (PFN_vkCreatePipelineBinariesKHR)gdpa(dev, "vkCreatePipelineBinariesKHR");
     c->destroy_bin = (PFN_vkDestroyPipelineBinaryKHR)gdpa(dev, "vkDestroyPipelineBinaryKHR");
@@ -82,8 +90,15 @@ struct nvg_s3_ctx *nvg_s3_ctx_create(VkDevice dev, PFN_vkGetDeviceProcAddr gdpa,
     return c;
 }
 
+static int ctx_rebind(struct nvg_s3_ctx *c, VkDevice dev, PFN_vkGetDeviceProcAddr gdpa);
 int nvg_s3_ctx_rebind(struct nvg_s3_ctx *c, VkDevice dev, PFN_vkGetDeviceProcAddr gdpa) {
     if (!c || !dev || !gdpa) return -1;
+    pthread_mutex_lock(&c->mu);
+    const int r = ctx_rebind(c, dev, gdpa);
+    pthread_mutex_unlock(&c->mu);
+    return r;
+}
+static int ctx_rebind(struct nvg_s3_ctx *c, VkDevice dev, PFN_vkGetDeviceProcAddr gdpa) {
     struct nvg_s3_keys g; memset(&g, 0, sizeof g);
     PFN_vkCreatePipelineBinariesKHR cb = (PFN_vkCreatePipelineBinariesKHR)gdpa(dev, "vkCreatePipelineBinariesKHR");
     PFN_vkDestroyPipelineBinaryKHR db = (PFN_vkDestroyPipelineBinaryKHR)gdpa(dev, "vkDestroyPipelineBinaryKHR");
@@ -105,12 +120,19 @@ void nvg_s3_ctx_destroy(struct nvg_s3_ctx *c) {
     if (!c) return;
     nvg_s3_kc_free(&c->kc);
     free(c->path);
+    pthread_mutex_destroy(&c->mu);
     free(c);
 }
 
 void nvg_s3_ctx_task_table(struct nvg_s3_ctx *c, int on) { if (c) c->task_table = on != 0; }
 
-void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s) { *s = c->st; }
+void nvg_s3_ctx_stats(const struct nvg_s3_ctx *c, struct nvg_s3_stats *s) {
+    struct nvg_s3_ctx *m = (struct nvg_s3_ctx *)c;
+    pthread_mutex_lock(&m->mu);
+    *s = c->st;
+    pthread_mutex_unlock(&m->mu);
+    s->why = why_tls[0] ? why_tls : NULL;
+}
 
 static const char *const stage_name[] = { "?", "vertex", "fragment", "?", "?", "compute", "?", "?", "?", "mesh", "task" };
 static const char *sname(const uint8_t *uc, size_t len) {
@@ -364,7 +386,7 @@ static uint8_t *blob_of(struct nvg_s3_ctx *c, const uint8_t *nvuc, size_t len, i
             const char *dir = getenv("NVG_S3_DUMP_ALL");
             if (dir && !strcmp(dir, "1")) dir = getenv("NVG_S3_DUMP_REFUSED");   /* =1 is the switch of the ok-* dump: same dir */
             if (dir && *dir) {
-                static unsigned n; char path[1024];
+                static _Atomic unsigned n; char path[1024];
                 snprintf(path, sizeof path, "%s/all-%d-%u.blob", dir, (int)getpid(), n++);
                 FILE *f = fopen(path, "wb");
                 if (f) { fwrite(b, 1, *size, f); fclose(f); }
@@ -438,9 +460,20 @@ static VkResult donate(struct nvg_s3_ctx *c, const VkComputePipelineCreateInfo *
 
 /* cached keys first; on a miss, or a refusal of cached keys, donate and retry once; file the keys only once a
  * pipeline took them */
+static VkResult with_keys_locked(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, const VkComputePipelineCreateInfo *cci,
+                                 const VkGraphicsPipelineCreateInfo *gci, const struct nvg_s3_twin_spec *twin, uint8_t **blobs,
+                                 const size_t *sizes, VkPipeline *out);
 static VkResult with_keys(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, const VkComputePipelineCreateInfo *cci,
                           const VkGraphicsPipelineCreateInfo *gci, const struct nvg_s3_twin_spec *twin, uint8_t **blobs,
                           const size_t *sizes, VkPipeline *out) {
+    pthread_mutex_lock(&c->mu);
+    const VkResult r = with_keys_locked(c, want, cci, gci, twin, blobs, sizes, out);
+    pthread_mutex_unlock(&c->mu);
+    return r;
+}
+static VkResult with_keys_locked(struct nvg_s3_ctx *c, struct nvg_s3_kc_entry *want, const VkComputePipelineCreateInfo *cci,
+                                 const VkGraphicsPipelineCreateInfo *gci, const struct nvg_s3_twin_spec *twin, uint8_t **blobs,
+                                 const size_t *sizes, VkPipeline *out) {
     uint32_t n = cci ? 1 : gci->stageCount;
     struct nvg_s3_kc_entry *have = nvg_s3_kc_find(&c->kc, want->kind, &want->layout, &want->twin);
     if (have) {
@@ -658,9 +691,11 @@ VkResult nvg_s3_tess_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
             }
         const uint32_t *sp[4] = { spv[0], spv[1], spv[2], spv[3] };
         VkResult vr = VK_SUCCESS;
+        pthread_mutex_lock(&c->mu);   /* the device and the counters (a rebind waits) */
         int ks = nvg_s3_keys_donate_tess(c->dev, c->gdpa, ci, sp, words, salt, &don, &vr);
         c->st.donations++;
         if (ks) {
+            pthread_mutex_unlock(&c->mu);
             r = refuse(c, keys_status(ks, vr), "tessellation donation: nvg_s3_keys status %d, vk %d", ks, (int)vr);
             goto done;
         }
@@ -670,6 +705,7 @@ VkResult nvg_s3_tess_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
         uint8_t *bins[4] = { don.data[0], don.data[1], blob[2], blob[3] };
         size_t sizes[4] = { don.size[0], don.size[1], n[2], n[3] };
         r = from_binaries(c, 4, (const uint8_t (*)[NVG_S3_KEY_SIZE])keys, bins, sizes, NULL, ci, out);
+        pthread_mutex_unlock(&c->mu);
         if (r) {
             char fixed[256];
             refuse(c, r, "tessellation pipeline from the binaries with keys donated just now: vk %d%s%s", (int)r,

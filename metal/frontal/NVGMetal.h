@@ -36,7 +36,9 @@ struct nvg_sc_id;
 
 /* Serializes every use of the device's nvg_shader and nvg_s3_ctx (compute and render pipeline creation). */
 void NVGMTLCompileLock(void);
+void NVGMTLCompileExclusive(void);   /* the device recovery: no pipeline is being made (NVGMTLCompileUnlock ends it) */
 void NVGMTLCompileUnlock(void);
+int NVGMTLCompileParallel(void);     /* NVG_COMPILE_PARALLEL=1: pipelines on several threads at once */
 
 @interface NVGMTLDevice : MTLIOAccelDevice <MTLDevice>
 @property (nonatomic, readonly) struct nvg_device *core;

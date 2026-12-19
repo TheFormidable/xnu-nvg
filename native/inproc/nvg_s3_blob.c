@@ -3,6 +3,7 @@
 #include "nvg_s3_blob.h"
 #include "nvg_s3_opclass.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -287,14 +288,18 @@ const uint8_t *nvg_s3_blob_inner(const uint8_t *b, size_t len, uint8_t *scratch,
 }
 
 int nvg_s3_state_from_blob(const uint8_t *blob, size_t len, uint8_t state[NVG_S3_STATE_SIZE]) {
-    static uint8_t scratch[1u << 20];
+    enum { SCRATCH = 1u << 20 };
+    uint8_t *scratch = malloc(SCRATCH);   /* per call, not static: callers on several threads (PA3) */
+    if (!scratch) return NVG_S3_BAD_TEMPLATE;
     size_t n;
-    const uint8_t *in = nvg_s3_blob_inner(blob, len, scratch, sizeof scratch, &n);
-    if (!in || n < 8 + UC_SECTIONS || memcmp(in, NVG_S3_MAGIC, 8)) return NVG_S3_BAD_TEMPLATE;
-    uint32_t total = rd32(in + 8 + 0x18);
-    if (8 + (size_t)total + NVG_S3_STATE_SIZE > n) return NVG_S3_BAD_TEMPLATE;
-    memcpy(state, in + 8 + total, NVG_S3_STATE_SIZE);
-    return NVG_S3_OK;
+    int r = NVG_S3_BAD_TEMPLATE;
+    const uint8_t *in = nvg_s3_blob_inner(blob, len, scratch, SCRATCH, &n);
+    if (in && n >= 8 + UC_SECTIONS && !memcmp(in, NVG_S3_MAGIC, 8)) {
+        uint32_t total = rd32(in + 8 + 0x18);
+        if (8 + (size_t)total + NVG_S3_STATE_SIZE <= n) { memcpy(state, in + 8 + total, NVG_S3_STATE_SIZE); r = NVG_S3_OK; }
+    }
+    free(scratch);
+    return r;
 }
 
 int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t st[NVG_S3_STATE_SIZE], unsigned flags,
