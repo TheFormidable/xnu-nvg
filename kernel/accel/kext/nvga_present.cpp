@@ -1652,14 +1652,20 @@ nvga_ret_t NVGADisplayMachine::displayModeDidChange()   // slot 270: the head's 
 // comes first (the family makes its pipes at start; NVGA's RM opens on the first grant). false: no display side.
 static bool ps_setup(NVGAccelerator *a)
 {
-    static volatile uint32_t busy;   // the callers come from the family, the RM's open and setProperties
+    // The callers come from the family, the RM's open and setProperties. One lock, made by whoever comes first
+    // (the loser frees its own), and they sleep on it instead of polling with IOSleep(1) (PA10).
+    static IOLock *volatile setup_lock;
     if (!a)
         return false;
-    uint32_t no = 0;
-    while (!__atomic_compare_exchange_n(&busy, &no, 1u, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
-        no = 0;
-        IOSleep(1);
+    if (!__atomic_load_n(&setup_lock, __ATOMIC_ACQUIRE)) {
+        IOLock *mine = IOLockAlloc();
+        IOLock *none = nullptr;
+        if (!mine)
+            return false;
+        if (!__atomic_compare_exchange_n(&setup_lock, &none, mine, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+            IOLockFree(mine);
     }
+    IOLockLock(setup_lock);
     bool ok = true;
     if (!g_ps.lock) {
         g_ps.kapi_lock = IOLockAlloc();
@@ -1682,7 +1688,7 @@ static bool ps_setup(NVGAccelerator *a)
     }
     if (ok)
         ok = ps_setup_loop(a);
-    __atomic_store_n(&busy, 0u, __ATOMIC_RELEASE);
+    IOLockUnlock(setup_lock);
     return ok;
 }
 
