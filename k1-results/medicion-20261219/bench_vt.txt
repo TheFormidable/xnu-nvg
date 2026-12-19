@@ -1,0 +1,8 @@
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+4032x3024 -> 1024x768: primera 712.17 ms, resto media 10.82 ms (peor 11.46) en 40 llamadas; centro 0xff2060c0 (esperado 0xff2060c0)
+BENCH_VT PASS
+rc=0

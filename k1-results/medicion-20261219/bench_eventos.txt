@@ -1,0 +1,14 @@
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+waitUntilCompleted       mediana    46.2 us  p99    84.7 us  CPU 161.2 % del tiempo
+addCompletedHandler      mediana    39.4 us  p99    74.8 us  CPU 136.0 % del tiempo
+evento + listener        mediana   101.4 us  p99   227.0 us  CPU  98.5 % del tiempo
+sondeo signaledValue     mediana    90.1 us  p99   234.9 us  CPU 102.9 % del tiempo
+waitUntilCompleted (1 MiB) mediana    98.7 us  p99   169.3 us  CPU 114.4 % del tiempo
+addCompletedHandler (1 MiB) mediana   103.3 us  p99  1303.5 us  CPU 106.9 % del tiempo
+evento + listener (1 MiB) mediana   171.5 us  p99  1409.4 us  CPU 100.9 % del tiempo
+sondeo signaledValue (1 MiB) mediana   148.5 us  p99   340.6 us  CPU 108.5 % del tiempo
+BENCH_EVENTOS PASS
+rc=0
