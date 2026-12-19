@@ -323,6 +323,82 @@ static void pool_tune(struct nvg_device *d)
     pthread_mutex_unlock(&d->mu);
 }
 
+/* NVG_MM_SLIM=0: the allocator as it was until 18-dic (64 MiB blocks from the first, nothing given back while idle) */
+static int mm_slim(void)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("NVG_MM_SLIM"); on = !(e && e[0] == '0'); }
+    return on;
+}
+static uint64_t mono_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+}
+/* One pass of the idle thread (nvg_memmgr.h, slim). Nothing kept and nothing waiting: no call to the driver at all. */
+void nvg_device_idle_tick(struct nvg_device *d)
+{
+    if (!d->alloc || (d->pq && nvg_pq_lost(d->pq))) return;   /* a lost device: its rebuild owns the state */
+    pthread_mutex_lock(&d->mu);
+    const struct nvg_alloc_stats s = nvg_alloc_stats(d->alloc);
+    const size_t ndef = d->ndef;
+    pthread_mutex_unlock(&d->mu);
+    if (!s.pooled && !s.kept_dedicated && !ndef) return;
+    if (ndef && d->pq) nvg_device_collect(d);   /* dead resources whose commits retired while the app was quiet */
+    pthread_mutex_lock(&d->mu);
+    const uint64_t freed = nvg_alloc_age(d->alloc, mono_ms(), NVG_MM_IDLE_MS);
+    pthread_mutex_unlock(&d->mu);
+    if (!freed) return;
+    d->idle_freed += freed;
+    static _Atomic unsigned said;
+    const unsigned k = atomic_fetch_add(&said, 1);
+    if (k < 4 || (k & 1023) == 0) {
+        fprintf(stderr, "nvg: idle: %llu MiB kept for reuse and unused for %u ms given back (%llu MiB so far)\n",
+                (unsigned long long)(freed >> 20), NVG_MM_IDLE_MS, (unsigned long long)(d->idle_freed >> 20));
+#ifdef __APPLE__
+        nvg_log("NVGMetal: idle: %llu MiB kept for reuse and unused for %u ms given back (%llu MiB so far)",
+                (unsigned long long)(freed >> 20), NVG_MM_IDLE_MS, (unsigned long long)(d->idle_freed >> 20));
+#endif
+    }
+}
+static void *idle_main(void *arg)
+{
+    struct nvg_device *d = arg;
+    pthread_mutex_lock(&d->idle_mu);
+    while (!d->idle_stop) {
+        struct timespec ts;
+        clock_gettime(CLOCK_REALTIME, &ts);
+        ts.tv_sec += NVG_MM_IDLE_TICK_S;
+        (void)pthread_cond_timedwait(&d->idle_cv, &d->idle_mu, &ts);
+        if (d->idle_stop) break;
+        pthread_mutex_unlock(&d->idle_mu);
+        nvg_device_idle_tick(d);
+        pthread_mutex_lock(&d->idle_mu);
+    }
+    pthread_mutex_unlock(&d->idle_mu);
+    return NULL;
+}
+static void idle_start(struct nvg_device *d)
+{
+    pthread_mutex_init(&d->idle_mu, NULL);
+    pthread_cond_init(&d->idle_cv, NULL);
+    d->idle_stop = 0;
+    d->idle_on = !pthread_create(&d->idle_thr, NULL, idle_main, d);
+    if (!d->idle_on) { pthread_cond_destroy(&d->idle_cv); pthread_mutex_destroy(&d->idle_mu); }
+}
+static void idle_stop(struct nvg_device *d)
+{
+    if (!d->idle_on) return;
+    pthread_mutex_lock(&d->idle_mu);
+    d->idle_stop = 1;
+    pthread_cond_signal(&d->idle_cv);
+    pthread_mutex_unlock(&d->idle_mu);
+    pthread_join(d->idle_thr, NULL);
+    pthread_cond_destroy(&d->idle_cv); pthread_mutex_destroy(&d->idle_mu);
+    d->idle_on = 0;
+}
+
 /* ---- device -------------------------------------------------------------------------------------------------------- */
 static int has_ext(const VkExtensionProperties *e, uint32_t n, const char *name)
 {
@@ -948,6 +1024,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         nvg_say(why, why_len, "out of memory"); goto fail;
     }
     nvg_alloc_set_pool(d->alloc, NVG_MM_POOL_BLOCKS);   /* empty blocks are kept for reuse; pool_tune follows the card's room */
+    if (mm_slim()) nvg_alloc_set_first_block(d->alloc, NVG_MM_FIRST_BLOCK);   /* growing blocks (nvg_memmgr.h) */
 
     /* the fixed layouts of Binding ABI v2 (nvg_device.h): every band, one binding per index, one set per stage */
     static const VkShaderStageFlags stage_bit[NVG_LAYOUT_STAGES] = { VK_SHADER_STAGE_COMPUTE_BIT, VK_SHADER_STAGE_VERTEX_BIT,
@@ -1025,6 +1102,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         VkPipelineLayoutCreateInfo oli = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 4, osets, 1, &d->opush };
         if ((r = d->vk.CreatePipelineLayout(d->dev, &oli, NULL, &d->olayout))) { nvg_say(why, why_len, "object layout: %d", r); goto fail; }
     }
+    /* the idle thread (slim), not for the shell a rebuild makes: transplant frees it without destroying it */
+    if (mm_slim() && !(info->flags & (NVG_DEV_REBUILT_SAME | NVG_DEV_REBUILT_MOVED))) idle_start(d);
     return d;
 fail:
     nvg_device_destroy(d);
@@ -1253,6 +1332,7 @@ void *nvg_cmd_ext(struct nvg_cmd *c, int slot, void *(*make)(struct nvg_cmd *), 
 void nvg_device_destroy(struct nvg_device *d)
 {
     if (!d) return;
+    idle_stop(d);   /* before anything it could touch goes */
     if (d->dev) d->vk.DeviceWaitIdle(d->dev);
     if (d->pq) {
         pthread_mutex_lock(&d->mu);

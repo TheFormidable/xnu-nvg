@@ -566,6 +566,8 @@ int nvg_hz_resolve(struct nvg_hz *queue, const struct nvg_hz *cb, struct nvg_hz_
 
 struct alloc_block {
     uint64_t handle;
+    uint64_t size;                                /* NVG_ALLOC_BLOCK >> shift (nvg_alloc_set_first_block) */
+    uint64_t since;                               /* empty: when nvg_alloc_age first saw it so (0 = not yet) */
     uint32_t type;
     uint32_t count;                               /* live allocations */
     uint8_t *tree;                                /* per node: 1 + order of the largest free block below, 0 = none */
@@ -577,7 +579,9 @@ struct nvg_allocator {
     struct alloc_block *blocks;
     uint32_t nblocks, cap;
     uint32_t pool_max, pooled;                    /* empty blocks kept for reuse: the most, and how many now */
-    struct { uint64_t handle, size; uint32_t type; } kept[NVG_ALLOC_KEEP_DEDICATED];   /* oldest first */
+    uint64_t pooled_bytes;
+    uint8_t first_shift, shift[32];               /* growing blocks: the next block of type t is NVG_ALLOC_BLOCK >> shift[t] */
+    struct { uint64_t handle, size, since; uint32_t type; } kept[NVG_ALLOC_KEEP_DEDICATED];   /* oldest first */
     uint32_t nkept;
     uint64_t kept_bytes;
     struct nvg_alloc_stats st;
@@ -652,6 +656,14 @@ static void tree_give(uint8_t *t, uint32_t node)
     tree_fix_up(t, node);
 }
 
+/* A block of NVG_ALLOC_BLOCK >> shift bytes: the whole tree, with every node at depth `shift` but the first taken for
+ * good, so only [0, NVG_ALLOC_BLOCK >> shift) is ever handed out. Those nodes are not allocations: count leaves them out. */
+static void tree_limit(uint8_t *t, uint32_t shift)
+{
+    const uint32_t first = (1u << shift) - 1u;
+    for (uint32_t k = 1; k < (1u << shift); k++) { t[first + k] = 0; tree_fix_up(t, first + k); }
+}
+
 int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint64_t align, struct nvg_allocation *out)
 {
     if (!size || !align || (align & (align - 1))) return -1;
@@ -666,7 +678,7 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
             if (a->kept[i].type == memory_type && a->kept[i].size >= want && a->kept[i].size - want <= want / 4 &&
                 (best < 0 || a->kept[i].size < a->kept[best].size)) best = (int)i;
         if (best >= 0) {
-            out->memory = a->kept[best].handle; out->dsize = a->kept[best].size;
+            out->memory = a->kept[best].handle; out->dsize = a->kept[best].size;   /* (its since goes with the entry) */
             a->kept_bytes -= out->dsize;
             memmove(&a->kept[best], &a->kept[best + 1], (a->nkept - (uint32_t)best - 1) * sizeof a->kept[0]);
             a->nkept--;
@@ -688,7 +700,7 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
         struct alloc_block *b = &a->blocks[i];
         if (!b->tree || b->type != memory_type) continue;
         if (!tree_take(b->tree, order, &out->node, &out->offset)) {
-            if (b->count++ == 0) a->pooled--;   /* an empty block kept for reuse is in use again */
+            if (b->count++ == 0) { a->pooled--; a->pooled_bytes -= b->size; }   /* an empty block kept for reuse is in use again */
             out->memory = b->handle; out->block = i;
             a->st.allocations++; a->st.used_bytes += NVG_ALLOC_MIN << order;
             return 0;
@@ -706,16 +718,21 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
     uint8_t *tree = malloc(BUDDY_NODES);
     if (!tree) return -1;
     uint64_t handle;
-    int rc = a->alloc(a->ctx, memory_type, NVG_ALLOC_BLOCK, &handle);
-    if (rc && nvg_alloc_trim(a)) rc = a->alloc(a->ctx, memory_type, NVG_ALLOC_BLOCK, &handle);
+    uint32_t shift = memory_type < 32 ? a->shift[memory_type] : 0;
+    while (shift && (NVG_ALLOC_MIN << order) > (NVG_ALLOC_BLOCK >> shift)) shift--;   /* the request fits the block */
+    const uint64_t bsize = NVG_ALLOC_BLOCK >> shift;
+    int rc = a->alloc(a->ctx, memory_type, bsize, &handle);
+    if (rc && nvg_alloc_trim(a)) rc = a->alloc(a->ctx, memory_type, bsize, &handle);
     if (rc) { free(tree); return rc; }
+    if (memory_type < 32 && a->shift[memory_type]) a->shift[memory_type] = (uint8_t)(shift ? shift - 1 : 0);   /* the next one is twice this */
     tree_init(tree);
+    if (shift) tree_limit(tree, shift);
     struct alloc_block *b = &a->blocks[slot];
-    b->handle = handle; b->type = memory_type; b->count = 1; b->tree = tree;
+    b->handle = handle; b->size = bsize; b->since = 0; b->type = memory_type; b->count = 1; b->tree = tree;
     if (slot == a->nblocks) a->nblocks++;
     tree_take(tree, order, &out->node, &out->offset);
     out->memory = handle; out->block = slot;
-    a->st.blocks++; a->st.block_bytes += NVG_ALLOC_BLOCK;
+    a->st.blocks++; a->st.block_bytes += bsize;
     a->st.allocations++; a->st.used_bytes += NVG_ALLOC_MIN << order;
     return 0;
 }
@@ -729,6 +746,7 @@ void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al)
         if (sz <= cap) {
             while (a->nkept && (a->nkept == NVG_ALLOC_KEEP_DEDICATED || a->kept_bytes + sz > cap)) kept_drop(a, 0);   /* oldest out */
             a->kept[a->nkept].handle = al->memory; a->kept[a->nkept].size = sz; a->kept[a->nkept].type = al->memory_type;
+            a->kept[a->nkept].since = 0;
             a->nkept++; a->kept_bytes += sz;
         } else {
             a->release(a->ctx, al->memory_type, al->memory);
@@ -742,11 +760,11 @@ void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al)
     tree_give(b->tree, al->node);
     a->st.allocations--; a->st.used_bytes -= NVG_ALLOC_MIN << order;
     if (--b->count == 0) {
-        if (a->pooled < a->pool_max) { a->pooled++; return; }   /* kept empty for the next allocation */
+        if (a->pooled < a->pool_max) { a->pooled++; a->pooled_bytes += b->size; b->since = 0; return; }   /* kept empty for the next allocation */
         a->release(a->ctx, b->type, b->handle);
         free(b->tree);
         b->tree = NULL;
-        a->st.blocks--; a->st.block_bytes -= NVG_ALLOC_BLOCK;
+        a->st.blocks--; a->st.block_bytes -= b->size;
     }
 }
 
@@ -769,8 +787,8 @@ static uint32_t pool_shrink(struct nvg_allocator *a, uint32_t keep)
         a->release(a->ctx, b->type, b->handle);
         free(b->tree);
         b->tree = NULL;
-        a->st.blocks--; a->st.block_bytes -= NVG_ALLOC_BLOCK;
-        a->pooled--; n++;
+        a->st.blocks--; a->st.block_bytes -= b->size;
+        a->pooled--; a->pooled_bytes -= b->size; n++;
     }
     return n;
 }
@@ -788,10 +806,43 @@ void nvg_alloc_set_pool(struct nvg_allocator *a, uint32_t max_blocks)
     pool_shrink(a, max_blocks);
 }
 
+void nvg_alloc_set_first_block(struct nvg_allocator *a, uint64_t bytes)
+{
+    uint8_t sh = 0;
+    if (bytes && bytes < NVG_ALLOC_BLOCK) {
+        if (bytes < NVG_ALLOC_DEDICATED_MAX) bytes = NVG_ALLOC_DEDICATED_MAX;
+        while ((NVG_ALLOC_BLOCK >> (sh + 1)) >= bytes) sh++;
+    }
+    a->first_shift = sh;
+    memset(a->shift, sh, sizeof a->shift);
+}
+uint64_t nvg_alloc_age(struct nvg_allocator *a, uint64_t now_ms, uint64_t idle_ms)
+{
+    uint64_t bytes = 0;
+    if (!now_ms) now_ms = 1;   /* 0 is "not yet seen" */
+    for (uint32_t i = 0; i < a->nkept;) {
+        if (!a->kept[i].since) a->kept[i].since = now_ms;
+        if (now_ms - a->kept[i].since >= idle_ms) { bytes += a->kept[i].size; kept_drop(a, i); }
+        else i++;
+    }
+    for (uint32_t i = 0; i < a->nblocks && a->pooled; i++) {
+        struct alloc_block *b = &a->blocks[i];
+        if (!b->tree || b->count) continue;
+        if (!b->since) b->since = now_ms;
+        if (now_ms - b->since < idle_ms) continue;
+        a->release(a->ctx, b->type, b->handle);
+        free(b->tree);
+        b->tree = NULL;
+        a->st.blocks--; a->st.block_bytes -= b->size;
+        a->pooled--; a->pooled_bytes -= b->size; bytes += b->size;
+    }
+    return bytes;
+}
+
 struct nvg_alloc_stats nvg_alloc_stats(const struct nvg_allocator *a)
 {
     struct nvg_alloc_stats s = a->st;
-    s.pooled = a->pooled; s.pooled_bytes = (uint64_t)a->pooled * NVG_ALLOC_BLOCK;
+    s.pooled = a->pooled; s.pooled_bytes = a->pooled_bytes;
     s.kept_dedicated = a->nkept; s.kept_dedicated_bytes = a->kept_bytes;
     return s;
 }
