@@ -75,6 +75,10 @@ int nvg_guest_install_stdio_fd(int,int);
 int nvg_guest_version(int,struct nvg_rm_version *);
 int nvg_guest_ioctl_abi(int,unsigned long,...);
 int nvg_guest_card(int,struct nvg_rm_card *,size_t);
+/* NV_ESC_WAIT_OPEN_COMPLETE (0xda) on /dev/nvidiactl or /dev/nvidiaN: {int rc; uint32_t adapterStatus} */
+struct nvg_wait_open {int32_t rc;uint32_t adapter_status;};
+#define NVG_IOCTL_WAIT_OPEN_COMPLETE UINT64_C(0xc00846da)
+int nvg_guest_wait_open(int,struct nvg_wait_open *);
 /* Host-only diagnostic, not an ELF import. */
 int nvg_guest_nvrm_index(int,uint32_t *);
 int nvg_guest_register(int,const struct nvg_rm_register *);

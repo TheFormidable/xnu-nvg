@@ -49,6 +49,10 @@ int main(void){
     char v=0;assert(nvg_guest_read(a,&v,1)==1&&v=='x');
     assert(nvg_guest_read(c,&v,1)<0&&*err==95);
     assert(nvg_guest_write(c,&v,1)<0&&*err==95);
+    {struct nvg_wait_open w={-1,7};   /* WAIT_OPEN_COMPLETE: the open that made c finished with 0 / NV_OK */
+     assert(!nvg_guest_wait_open(c,&w)&&w.rc==0&&w.adapter_status==0);
+     assert(nvg_guest_wait_open(a,&w)<0&&*err==25);assert(nvg_guest_wait_open(c,NULL)<0&&*err==14);
+     assert(nvg_guest_wait_open(1024,&w)<0&&*err==9);}
     uint64_t capability=0;assert(nvg_guest_caps(a,&capability)<0&&*err==25);
     assert(!nvg_guest_caps(c,&capability)&&capability==7);
     int d=nvg_guest_dup(c,100,0);assert(d>=100&&nvg_guest_getfd(d)==0);
