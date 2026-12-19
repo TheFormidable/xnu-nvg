@@ -829,11 +829,13 @@ ssize_t nvg_guest_write(int fd,const void *buf,size_t n){
     close_native(native);return v<0?fail(map_error(e)):v;
 }
 int nvg_guest_caps(int fd,uint64_t *out){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_caps(table[fd].token,out);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_caps(token,out);
+    return rc?fail(rc):0;
 }
 int nvg_guest_empty(void){
     nvg_lock_timed(&lock,&lock_wait);int empty=1;
@@ -1370,46 +1372,58 @@ int nvg_guest_numa_info(int fd,struct nvg_numa_info *arg){
     nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
 }
 int nvg_guest_context_dma39(int fd,struct nvg_context_dma39 *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_context_dma39(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_context_dma39(token,arg);
+    return rc?fail(rc):0;
 }
 int nvg_guest_root_alloc(int fd,struct nvg_rm_alloc *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_root_alloc(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_root_alloc(token,arg);
+    return rc?fail(rc):0;
 }
 int nvg_guest_generic_alloc(int fd,struct nvg_rm_alloc *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_generic_alloc(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_generic_alloc(token,arg);
+    return rc?fail(rc):0;
 }
 int nvg_guest_va_dup(int fd,struct nvg_dup55 *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_va_dup(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_va_dup(token,arg);
+    return rc?fail(rc):0;
 }
 int nvg_guest_rm_share(int fd,struct nvg_share57 *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_rm_share(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_rm_share(token,arg);
+    return rc?fail(rc):0;
 }
 int nvg_guest_attach_gpus_fd(int fd,const struct nvg_attach_fd *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_attach_gpus_fd(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_attach_gpus_fd(token,arg);
+    return rc?fail(rc):0;
 }
 int nvg_guest_map_prepare(int fd,struct nvg_linux_map_mem *arg){
     if(!arg)return fail(14);
@@ -1483,18 +1497,22 @@ int nvg_guest_alloc_os_descriptor(int fd,struct nvg_linux_alloc_mem *arg){
     nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
 }
 int nvg_guest_heap(int fd,struct nvg_heap32 *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_heap(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_heap(token,arg);
+    return rc?fail(rc):0;
 }
 int nvg_guest_root_free(int fd,struct nvg_rm_free *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_root_free(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_root_free(token,arg);
+    return rc?fail(rc):0;
 }
 
 int nvg_guest_gpu_info(int fd,struct nvg_rm_control *arg){
@@ -1592,32 +1610,40 @@ int nvg_guest_memory_zero(int fd,uint32_t memory,struct nvg_map_result *out){
     nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
 }
 int nvg_guest_notifier_read(int fd,struct nvg_notifier_result *out){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_notifier_read(table[fd].token,out);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_notifier_read(token,out);
+    return rc?fail(rc):0;
 }
 int nvg_guest_userd_read(int fd,uint32_t *out){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_userd_read(table[fd].token,out);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_userd_read(token,out);
+    return rc?fail(rc):0;
 }
 int nvg_guest_usermode_probe(int fd,struct nvg_map_result *out){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_usermode_probe(table[fd].token,out);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_usermode_probe(token,out);
+    return rc?fail(rc):0;
 }
 int nvg_guest_packet_probe(int fd,struct nvg_map_result *out){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_packet_probe(table[fd].token,out);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_packet_probe(token,out);
+    return rc?fail(rc):0;
 }
 static int guest_submit(int fd,unsigned count,struct nvg_submit_result *out){
     nvg_lock_timed(&lock,&lock_wait);int rc;
@@ -1633,16 +1659,20 @@ int nvg_guest_submit_wrap(int fd,struct nvg_submit_result *out){return guest_sub
 int nvg_guest_submit_copy(int fd,struct nvg_submit_result *out){return guest_submit(fd,2,out);}
 int nvg_guest_submit_vram(int fd,struct nvg_submit_result *out){return guest_submit(fd,4,out);}
 int nvg_guest_dma_map(int fd,struct nvg_dma_map *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_dma_map(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_dma_map(token,arg);
+    return rc?fail(rc):0;
 }
 int nvg_guest_dma_unmap(int fd,struct nvg_dma_unmap *arg){
-    nvg_lock_timed(&lock,&lock_wait);int rc;
+    nvg_lock_timed(&lock,&lock_wait);int rc=0;nvg_vfd token=0;
     if(!live(fd))rc=9;
     else if(table[fd].kind!=CONTROL)rc=25;
-    else rc=nvg_vfd_dma_unmap(table[fd].token,arg);
-    nvg_lock_release(&lock,&lock_wait);return rc?fail(rc):0;
+    else token=table[fd].token;
+    nvg_lock_release(&lock,&lock_wait);   /* PA5: vfd checks the token again; its RM call does not hold this table */
+    if(!rc)rc=nvg_vfd_dma_unmap(token,arg);
+    return rc?fail(rc):0;
 }

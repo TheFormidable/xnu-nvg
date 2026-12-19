@@ -1448,12 +1448,20 @@ static int worker_perf_boost(nvg_vfd fd,struct nvg_rm_control *arg){
         else if(o->root_uncertain)rc=16;
         else if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->subdevice_native||arg->object!=r->subdevice_guest)rc=22;
         else{
-            struct nvg_rm_control q={.client=r->handle,.object=r->subdevice_native,.cmd=arg->cmd,.params=(uintptr_t)p,.size=sizeof(p),.status=UINT32_MAX};
-            rc=root_discovery(context,o->cookie,&q);
-            if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)p||q.size!=sizeof(p)||q.status==UINT32_MAX))rc=5;
+            /* PA5 (k1-results/pa5-retencion: 322 ms held across 23 processes): RM is called without vfd's lock, the
+             * object pinned; the root is found again before its boost flag is recorded */
+            const uint32_t client=r->handle,sub=r->subdevice_native;const uintptr_t cookie=o->cookie;const unsigned j=(unsigned)(o-objects);
+            o->refs++;
+            nvg_lock_release(&lock,&lock_wait);
+            struct nvg_rm_control q={.client=client,.object=sub,.cmd=arg->cmd,.params=(uintptr_t)p,.size=sizeof(p),.status=UINT32_MAX};
+            rc=root_discovery(context,cookie,&q);
+            if(!rc&&(q.client!=client||q.object!=sub||q.cmd!=arg->cmd||q.flags||q.params!=(uintptr_t)p||q.size!=sizeof(p)||q.status==UINT32_MAX))rc=5;
+            nvg_lock_timed(&lock,&lock_wait);
+            r=find_discovery_root(&objects[j],client);
             if(!rc)arg->status=q.status;
-            if(!rc&&!q.status&&cuda)r->cuda_boost=1;
-            if(!rc&&!q.status&&clear)r->cuda_boost=0;
+            if(!rc&&!q.status&&cuda&&r)r->cuda_boost=1;
+            if(!rc&&!q.status&&clear&&r)r->cuda_boost=0;
+            release_object(j);
             fprintf(stderr,"NVG_PERF_BOOST_NATIVE rc=%d status=0x%x flags=0x%x duration=%u kind=%s\n",rc,q.status,in[0],in[1],
                     icd?"icd-2s":cuda?"cuda-until-clear":"clear");
         }
