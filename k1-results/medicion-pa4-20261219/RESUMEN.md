@@ -29,3 +29,25 @@ Top 10 propias (inclusivo, sobre 167.097; casi todo son hilos dormidos): libnvg_
 **Conclusión:** en este build el coste de PA4 no está en recorrer superficies ni en el sondeo (`wait_foreign_writers`/`nanosleep` = 0), sino en **la llamada síncrona al kernel `NVG_ESC_SURF_VRAM` por superficie** desde `k_refresh` (28 % del hilo principal, esperando en `mach_msg`). Además, `nvg_vfd_surface_refresh` (`native/vfd.c:4745`) la hace con el candado global `lock` tomado (R4) y recorre los objetos en lineal. Candidatos: refrescar solo las superficies que cambiaron o agrupar en un solo escape, y soltar `lock` antes de IOKit.
 
 `analiza_sample.py` rehace las cuentas: `python3 -I analiza_sample.py ws-sample.txt`.
+
+## Spindump del 17:08 (10 s, muestras de 10 ms, ventana en movimiento)
+
+Hilo principal de WindowServer: 1.001 muestras. `native_surf_share` (escape `NVG_ESC_SURF_VRAM`) está en **572 (57 %)**, de las que 566 están dentro de NVGAccelerator. Simbolizado con atos contra el NVGAccelerator 0.6.52 instalado (mismo UUID) y el kernel (`ws-spin-main-simbolizado.txt`).
+
+| Marco del kernel (bajo `NVGAUserClient::call`) | Muestras | % de las 566 | % del hilo |
+| --- | --- | --- | --- |
+| **Espera al copy engine**: `nvga_ce_copy_rows` → `nvga_rm_wait` → `thread_block` | 321 | **57** | 32 |
+| **Copia por CPU a staging**: `nvga_ce_copy_rows` → `sys_copy` → `IOMemoryDescriptor::readBytes` → `_bcopy` | 113 | **20** | 11 |
+| `be_client_of_task` (en `nvga_grant`, corriendo con interrupciones, marcos sin símbolo) | 80 | 14 | 8 |
+| Cablear y soltar la memoria del usuario: `a4_copy_rows` → `IOGeneralMemoryDescriptor::prepare/wireVirtual/complete`, `upl_commit_range` | 45 | 8 | 4,5 |
+| Otros | 7 | 1 | 0,7 |
+
+Por rutas: `nvga_grant` → `ensure_vram` → `a4_copy_rows` 338 más `be_client_of_task` 80 (418 en total), y `cache_acquire` → `nvga_cpu_unlock` → `a4_copy_rows` 145. En el espacio de usuario, el candado `lock` de `nvg_vfd_surface_refresh` solo se ve en 7 muestras (`__psynch_mutexwait`). No aparecen IOAcceleratorFamily2 ni IOSurface en esta pila, y casi nada de XnuNvgRM: la espera es un `thread_block` dentro de `nvga_rm_wait`.
+
+**Qué se lleva el tiempo:** una subida síncrona por superficie. La CPU copia las filas a un staging (`readBytes`), lanza el copy engine y duerme hasta que acaba. No es un cerrojo ni la familia.
+
+**Ritmo:** el log del kernel escribe `0.6.38 superficie … escrita por CPU sin page-off … se vuelve a subir` una vez cada 1.024 casos (el número final es el contador). Con la ventana en movimiento: 1.024 en 4,4 s a las 17:02:36-40 (unas 230/s), 1.024 en 5,9 s a las 17:07:45-51 (unas 175/s) y 1.024 en 7,7 s a las 17:07:51-59 (unas 135/s). En reposo, 1.024 en unos 130 s. Son unas 130-230 subidas síncronas por segundo, cada una de unos 2-4 ms de hilo principal. Las líneas están en `nvga-escrita-por-cpu.txt`.
+
+Además: 1.912 líneas `AN: superficie N plano N: el id es de otra IOSurface ahora; plano viejo retirado` en 15 min (hasta 383 por minuto).
+
+Archivos nuevos: `ws-spin.txt.gz` (spindump entero), `ws-spin-main-simbolizado.txt`, `simboliza_spin.py`, `nvga-escrita-por-cpu.txt`.
