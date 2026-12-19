@@ -633,6 +633,7 @@ void NVGMTLArgsUseResource(NVGMTLCommandBuffer *cb, id<MTLResource> resource, MT
                                      object_getClassName(resource))];
         return;
     }
+    if (!rid) return;   /* an indirect command buffer only the CPU encodes: no GPU memory to order (M12) */
     nvg_args_use(cb.cmd, rid, (uint32_t)usage & (NVG_USAGE_READ | NVG_USAGE_WRITE | NVG_USAGE_SAMPLE), stages);
 }
 

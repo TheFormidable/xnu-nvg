@@ -143,6 +143,8 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
     return a;
 }
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = [self nvgGPUAddress]; return r; }
+/* useResource: the records kernels write (their buffer's id), nothing while the CPU alone encodes it */
+- (uint64_t)nvgRid { return _icb->gpu ? _icb->gpu->rid : 0; }
 - (void)resetWithRange:(NSRange)range
 {
     if (NSMaxRange(range) > _icb->desc.count || range.location > _icb->desc.count) {
