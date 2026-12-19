@@ -30,7 +30,8 @@
 NVG_IO_ENABLE(nvg_device_trace_enable)
 int *nvg_errno_location(void);
 enum { FREE=0, HOST=1, CONTROL=2, DEVICE=3, UVM=4, EVENT=5, LIMIT=1024 };
-struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;int sx;};   /* sx: socket extras slot+1 (Stage 149), 0 none */
+struct entry {int kind,host,cloexec;nvg_vfd token;int claimed;int sx;int fl;};   /* sx: socket extras slot+1 (Stage 149), 0 none;
+ * fl: Linux file status flags of a CONTROL/DEVICE/UVM file: access mode, O_APPEND 0x400, O_NONBLOCK 0x800 */
 static struct entry table[LIMIT];
 static uint64_t generations[LIMIT];
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
@@ -465,7 +466,7 @@ static int import_native(int host,int cloexec,int socket_only){
     }
     pthread_mutex_lock(&lock);
     int i=slot(3);
-    if(i>=0)table[i]=(struct entry){HOST,owned,cloexec,0,0,0};
+    if(i>=0)table[i]=(struct entry){HOST,owned,cloexec,0,0,0,0};
     pthread_mutex_unlock(&lock);
     if(i<0){close_native(owned);return fail(24);}return i;
 }
@@ -527,7 +528,7 @@ int nvg_guest_open_control(const char *path,int flags){
     int i=slot(3),rc=0;nvg_vfd token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_vfd_open(path,flags,&token)))
-        table[i]=(struct entry){!strcmp(path,"/dev/nvidia0")?DEVICE:CONTROL,-1,!!(flags&0x80000),token,0,0};
+        table[i]=(struct entry){!strcmp(path,"/dev/nvidia0")?DEVICE:CONTROL,-1,!!(flags&0x80000),token,0,0,flags&(3|0xc00)};
     pthread_mutex_unlock(&lock);
     int result=rc?fail(rc):i;
     nvg_io_log("device_open",path,128,result,*nvg_errno_location(),(unsigned long)flags);
@@ -539,7 +540,7 @@ int nvg_guest_open_uvm(int flags){
     int i=slot(3),rc=0;uint32_t token=0;
     if(i<0)rc=24;
     else if(!(rc=nvg_uvm_open(flags,&token)))
-        table[i]=(struct entry){UVM,-1,!!(flags&0x80000),(nvg_vfd)token,0,0};
+        table[i]=(struct entry){UVM,-1,!!(flags&0x80000),(nvg_vfd)token,0,0,flags&(3|0xc00)};
     pthread_mutex_unlock(&lock);
     int result=rc?fail(rc):i;
     nvg_io_log("device_open","/dev/nvidia-uvm",128,result,*nvg_errno_location(),(unsigned long)flags);
@@ -552,7 +553,7 @@ int nvg_guest_eventfd(unsigned initval,int flags){
     if(rc)return fail(rc);
     pthread_mutex_lock(&lock);
     int i=slot(3);
-    if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0,0};
+    if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0,0,0};
     pthread_mutex_unlock(&lock);
     if(i<0){(void)efd_unref(token);return fail(24);}
     return i;
@@ -566,7 +567,7 @@ int nvg_guest_timerfd_create(int clockid,int flags){
     if((rc=tfd_register(token,clockid==0||clockid==8))){(void)efd_unref(token);return fail(rc);}
     pthread_mutex_lock(&lock);
     int i=slot(3);
-    if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0,0};
+    if(i>=0)table[i]=(struct entry){EVENT,-1,!!(flags&0x80000),token,0,0,0};
     pthread_mutex_unlock(&lock);
     if(i<0){(void)efd_unref(token);return fail(24);}
     return i;
@@ -639,7 +640,7 @@ int nvg_guest_surface_token(uint32_t surface,uint32_t plane,uint64_t size){
     else if(!(rc=nvg_vfd_open("/dev/nvidiactl",2|0x80000,&token))){
         rc=nvg_vfd_surface_token(token,surface,plane,size);
         if(rc)(void)nvg_vfd_close(token);
-        else table[i]=(struct entry){CONTROL,-1,1,token,0,0};
+        else table[i]=(struct entry){CONTROL,-1,1,token,0,0,2};
     }
     pthread_mutex_unlock(&lock);
     int result=rc?fail(rc):i;
@@ -1153,9 +1154,13 @@ int nvg_guest_fcntl(int fd,int cmd,int arg){
         return cmd==4?0:v;
     }
     if(virtual_kind(table[fd].kind)){
-        pthread_mutex_unlock(&lock);
-        if(cmd==3)return 2|0x8000;
-        return fail(95);
+        /* As Linux setfl: the access mode and creation flags are ignored, O_APPEND and O_NONBLOCK change; O_ASYNC,
+         * O_DIRECT and O_NOATIME would need support these files do not have. NVIDIA's NVML opens /dev/nvidiaN with
+         * O_NONBLOCK and clears it before it uses the file. */
+        if(cmd==4&&(arg&(0x2000|0x4000|0x40000))){pthread_mutex_unlock(&lock);return fail(95);}
+        if(cmd==4)table[fd].fl=(table[fd].fl&3)|(arg&0xc00);
+        int v=table[fd].fl;pthread_mutex_unlock(&lock);
+        return cmd==3?v|0x8000:0;
     }
     int n=duplicate_native(table[fd].host);pthread_mutex_unlock(&lock);
     if(n<0)return -1;
@@ -1205,7 +1210,7 @@ int nvg_guest_install_stdio_fd(int dest,int host){
     }
     pthread_mutex_lock(&lock);
     if(live(dest))rc=16;
-    else{table[dest]=(struct entry){HOST,owned,0,0,0,0};rc=0;}
+    else{table[dest]=(struct entry){HOST,owned,0,0,0,0,0};rc=0;}
     pthread_mutex_unlock(&lock);
     if(rc){close_native(owned);return fail(rc);}return 0;
 }

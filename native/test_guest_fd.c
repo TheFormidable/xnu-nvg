@@ -36,7 +36,7 @@ int main(void){
     int a=nvg_guest_import(pipes[0],0),b=nvg_guest_import(pipes[1],1);
     assert(a>=3&&b>=3&&a!=b);
     assert(!close(pipes[0])&&!close(pipes[1]));
-    int c=nvg_guest_open_control("/dev/nvidiactl",0x80002);
+    int c=nvg_guest_open_control("/dev/nvidiactl",0x80802);
     assert(c>=3&&c!=a&&c!=b&&nvg_guest_getfd(c)==1);
     assert(nvg_guest_open_control("/dev/nvidia0",2)<0&&*err==19);
     errno=EINTR;
@@ -53,6 +53,12 @@ int main(void){
      assert(!nvg_guest_wait_open(c,&w)&&w.rc==0&&w.adapter_status==0);
      assert(nvg_guest_wait_open(a,&w)<0&&*err==25);assert(nvg_guest_wait_open(c,NULL)<0&&*err==14);
      assert(nvg_guest_wait_open(1024,&w)<0&&*err==9);}
+    /* F_GETFL/F_SETFL on /dev/nvidiactl (opened O_RDWR|O_NONBLOCK|O_CLOEXEC): O_NONBLOCK reported, cleared, kept on dup */
+    assert(nvg_guest_fcntl(c,3,0)==(2|0x800|0x8000));
+    assert(nvg_guest_fcntl(c,4,0x8002)==0&&nvg_guest_fcntl(c,3,0)==(2|0x8000));
+    assert(nvg_guest_fcntl(c,4,0x2002)<0&&*err==95&&nvg_guest_fcntl(c,3,0)==(2|0x8000));
+    assert(nvg_guest_fcntl(c,4,0x802)==0);
+
     uint64_t capability=0;assert(nvg_guest_caps(a,&capability)<0&&*err==25);
     assert(!nvg_guest_caps(c,&capability)&&capability==7);
     int d=nvg_guest_dup(c,100,0);assert(d>=100&&nvg_guest_getfd(d)==0);
