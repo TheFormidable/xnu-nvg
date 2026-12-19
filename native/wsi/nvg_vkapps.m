@@ -23,6 +23,9 @@
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
 #include <IOSurface/IOSurface.h>
+#include <CoreVideo/CoreVideo.h>
+#include <errno.h>
+#include <time.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -272,7 +275,44 @@ struct sc {
     struct dev *dv; CAMetalLayer *layer; VkExtent2D ext; VkFormat fmt; int coherent; VkDeviceSize pitch, bytes;
     uint32_t n, next; struct img *im; VkCommandPool pool; uint32_t pool_fam;
     IOSurfaceRef surf[NSURF]; uint32_t cur, shown;
+    /* FIFO: one frame per refresh of the display (vblank from a CVDisplayLink); the present waits for the next one */
+    CVDisplayLinkRef link; pthread_mutex_t vlock; pthread_cond_t vcond; uint64_t vblank, shown_at; int vinit;
 };
+static CVReturn vblank_cb(CVDisplayLinkRef l, const CVTimeStamp *now, const CVTimeStamp *out, CVOptionFlags fi, CVOptionFlags *fo, void *ctx)
+{
+    (void)l; (void)now; (void)out; (void)fi; (void)fo;
+    struct sc *s = ctx;
+    pthread_mutex_lock(&s->vlock);
+    s->vblank++;
+    pthread_cond_broadcast(&s->vcond);
+    pthread_mutex_unlock(&s->vlock);
+    return kCVReturnSuccess;
+}
+static void vsync_start(struct sc *s)
+{
+    pthread_mutex_init(&s->vlock, NULL);
+    pthread_cond_init(&s->vcond, NULL);
+    s->vinit = 1;
+    if (CVDisplayLinkCreateWithActiveCGDisplays(&s->link) != kCVReturnSuccess) { s->link = NULL; return; }
+    CVDisplayLinkSetOutputCallback(s->link, vblank_cb, s);
+    if (CVDisplayLinkStart(s->link) != kCVReturnSuccess) { CVDisplayLinkRelease(s->link); s->link = NULL; }
+}
+/* FIFO (the only mode offered): at most one frame shown per vblank. Without it the app ran unthrottled (Minecraft
+ * counted 145-200 fps on a 100 Hz display) and the layer showed whichever frame was newest at each refresh, so motion
+ * stepped unevenly. Waits for the vblank after the last shown frame; 50 ms at most (display asleep, link stalled). */
+static void vsync_wait(struct sc *s)
+{
+    if (!s->link) return;
+    pthread_mutex_lock(&s->vlock);
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_nsec += 50 * 1000000L;
+    if (t.tv_nsec >= 1000000000L) { t.tv_sec++; t.tv_nsec -= 1000000000L; }
+    while (s->vblank <= s->shown_at)
+        if (pthread_cond_timedwait(&s->vcond, &s->vlock, &t) == ETIMEDOUT) break;
+    s->shown_at = s->vblank;
+    pthread_mutex_unlock(&s->vlock);
+}
 static uint32_t mem_type(struct dev *dv, uint32_t bits, VkMemoryPropertyFlags want)
 {
     VkPhysicalDeviceMemoryProperties mp;
@@ -301,6 +341,8 @@ static void sc_free(struct sc *s, const VkAllocationCallbacks *a)
         }
         free(s->im);
     }
+    if (s->link) { CVDisplayLinkStop(s->link); CVDisplayLinkRelease(s->link); }   /* Stop returns after the callback */
+    if (s->vinit) { pthread_cond_destroy(&s->vcond); pthread_mutex_destroy(&s->vlock); }
     if (s->pool) DPROC(dv, vkDestroyCommandPool)(dv->d, s->pool, a);
     for (int i = 0; i < NSURF; i++) if (s->surf[i]) CFRelease(s->surf[i]);
     if (s->layer) CFRelease((CFTypeRef)s->layer);
@@ -325,6 +367,7 @@ static VkResult VKAPI_CALL w_CreateSwapchainKHR(VkDevice d, const VkSwapchainCre
     if (!s) return VK_ERROR_OUT_OF_HOST_MEMORY;
     s->dv = dv; s->layer = l;
     CFRetain((CFTypeRef)l);
+    vsync_start(s);
     s->ext = ci->imageExtent; s->fmt = ci->imageFormat;
     s->n = ci->minImageCount < 2 ? 2 : ci->minImageCount > 8 ? 8 : ci->minImageCount;
     s->pitch = (VkDeviceSize)s->ext.width * 4; s->bytes = s->pitch * s->ext.height;
@@ -539,7 +582,7 @@ static VkResult VKAPI_CALL w_QueuePresentKHR(VkQueue q, const VkPresentInfoKHR *
             if (r == VK_SUCCESS) {
                 m->copying = 1;
                 /* the layer gets the newest frame now: the copy of a frame is short next to a refresh */
-                if (DPROC(dv, vkWaitForFences)(dv->d, 1, &m->done, VK_TRUE, UINT64_MAX) == VK_SUCCESS) show(s, m);
+                if (DPROC(dv, vkWaitForFences)(dv->d, 1, &m->done, VK_TRUE, UINT64_MAX) == VK_SUCCESS) { vsync_wait(s); show(s, m); }
                 VkExtent2D now;
                 @autoreleasepool { now = layer_extent(s->layer); }
                 if (now.width != s->ext.width || now.height != s->ext.height) r = VK_SUBOPTIMAL_KHR;
