@@ -1,0 +1,47 @@
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x10 entries=1024 fifo=0x400209000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0xb000 error=0x5c000026 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x0 entries=1024 fifo=0x40020c000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0xe000 error=0x5c000029 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x10 entries=1024 fifo=0x40020f000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x11000 error=0x5c00002d ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x0 entries=1024 fifo=0x400212000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x14000 error=0x5c000030 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x10 entries=1024 fifo=0x400215000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x17000 error=0x5c000034 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000038 engine=0 flags=0x0 entries=1024 fifo=0x400218000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x1a000 error=0x5c000039 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000038 engine=0 flags=0x0 entries=1024 fifo=0x40021b000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x1d000 error=0x5c00003c ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000038 engine=0 flags=0x0 entries=1024 fifo=0x40021e000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x20000 error=0x5c00003f ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000038 engine=0 flags=0x0 entries=1024 fifo=0x400221000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x23000 error=0x5c000042 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000046 engine=0 flags=0x0 entries=1024 fifo=0x400224000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x26000 error=0x5c000047 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000046 engine=0 flags=0x0 entries=1024 fifo=0x400227000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x29000 error=0x5c00004a ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000046 engine=0 flags=0x0 entries=1024 fifo=0x40022a000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x2c000 error=0x5c00004d ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000046 engine=0 flags=0x0 entries=1024 fifo=0x40022d000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x2f000 error=0x5c000050 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+0.07.842.357 I common_perf_print:        load time =     443.03 ms
+0.07.842.360 I common_perf_print: prompt eval time =     442.87 ms /    10 tokens (   44.29 ms per token,    22.58 tokens per second)
+0.07.842.361 I common_perf_print:        eval time =    5448.21 ms /    95 runs   (   57.35 ms per token,    17.44 tokens per second)
+0.07.842.361 I common_perf_print:       total time =    5927.88 ms /   105 tokens
+--- texto generado
+Explain in two sentences what a GPU does.
+
+<think>
+Thinking Process:
+
+1.  **Analyze the Request:**
+    *   Task: Explain what a GPU does.
+    *   Constraint: Exactly two sentences.
+
+2.  **Identify Key Concepts of a GPU:**
+    *   Graphics Processing Unit.
+    *   Originally designed for rendering images (graphics).
+    *   Now used for parallel processing (general-purpose computing).
+    *   Handles many small tasks simultaneously (parallel
+
+
