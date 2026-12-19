@@ -21,8 +21,8 @@
 /* ==== buffers ====================================================================================================== */
 /* Pipelines and the device's recovery (PA3, 19-dic). The translation (air2nvvm, one LLVM context per call) needs no
  * lock of ours; the S3 context holds its key cache and device under its own mutex, and NVIDIA's compiler takes its own.
- * With NVG_COMPILE_PARALLEL=1 pipelines are made on several threads at once and hold this lock shared; without it
- * (the default until a K1 tanda has run it) one at a time, as before. The recovery always takes it alone, so no
+ * In the apps pipelines are made on several threads at once and hold this lock shared (NVG_COMPILE_PARALLEL=0: one at a
+ * time, as before; WindowServer only with =1). The recovery always takes it alone, so no
  * pipeline is being made while the S3 context moves to the new device. */
 static pthread_rwlock_t compile_rw = PTHREAD_RWLOCK_INITIALIZER;
 static int compile_parallel(void);
@@ -31,7 +31,14 @@ static int compile_parallel(void)
 {
     static _Atomic int on = -1;
     int v = on;
-    if (v < 0) { const char *e = getenv("NVG_COMPILE_PARALLEL"); v = e && e[0] == '1'; on = v; }
+    if (v < 0) {
+        /* on by default in the apps since final47 (tanda 54/1/3 with it, the one FAIL the M27 probe's own 2x assumption);
+         * WindowServer takes it with =1 until a K1 shows the compositor under it, as with NVG_MESH. =0 / =1 force it. */
+        const char *e = getenv("NVG_COMPILE_PARALLEL");
+        if (e && (e[0] == '0' || e[0] == '1')) v = e[0] == '1';
+        else v = strcmp(getprogname(), "WindowServer") != 0;
+        on = v;
+    }
     return v;
 }
 void NVGMTLCompileLock(void) { if (compile_parallel()) pthread_rwlock_rdlock(&compile_rw); else pthread_rwlock_wrlock(&compile_rw); }
