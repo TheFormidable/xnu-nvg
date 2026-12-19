@@ -881,8 +881,56 @@ struct Lower {
   std::map<Value *, TexInfo> selInfo;  // samplers picked by a select
   // texture: the AIR function's name for a handle loaded from memory (air.sample_texture_2d.v4f32 ...): it gives the
   // image type an argument-buffer member has (the load itself is an opaque ptr); sampler: no name
+  // a handle loaded from the same constant-memory address in each predecessor and merged by a phi (an if/else that
+  // samples in one arm and after the join: No Man's Sky's materials, fixtures/metal-src/argbuf_phi.metal): the
+  // address is an argument, a global or an entry-block value with constant indices, so one load of it at the join gives the same handle
+  // and the heap path resolves it like any other load. nullptr: not that shape.
+  static bool sameAddress(Value *a, Value *b) {
+    a = a->stripPointerCasts(); b = b->stripPointerCasts();
+    // the same base: one that dominates every block (an argument, a global, or what the entry block computes, as the
+    // buffer addresses read from the table at the top of the function)
+    if (a == b) {
+      if (isa<Argument>(a) || isa<Constant>(a)) return true;
+      auto *i = dyn_cast<Instruction>(a);
+      return i && i->getParent() == &i->getFunction()->getEntryBlock();
+    }
+    auto *ga = dyn_cast<GEPOperator>(a), *gb = dyn_cast<GEPOperator>(b);
+    if (!ga || !gb || ga->getSourceElementType() != gb->getSourceElementType() || ga->getNumIndices() != gb->getNumIndices() ||
+        !sameAddress(ga->getPointerOperand(), gb->getPointerOperand()))
+      return false;
+    for (unsigned i = 1; i < ga->getNumOperands(); ++i) {
+      auto *ca = dyn_cast<ConstantInt>(ga->getOperand(i)), *cb = dyn_cast<ConstantInt>(gb->getOperand(i));
+      if (!ca || !cb || ca->getValue() != cb->getValue()) return false;
+    }
+    return true;
+  }
+  static Value *cloneAddress(Value *a, IRBuilder<> &b) {
+    a = a->stripPointerCasts();
+    auto *g = dyn_cast<GEPOperator>(a);
+    if (!g) return a;
+    Value *base = cloneAddress(g->getPointerOperand(), b);
+    SmallVector<Value *, 4> idx(g->idx_begin(), g->idx_end());
+    return b.CreateGEP(g->getSourceElementType(), base, idx, "", g->isInBounds());
+  }
+  LoadInst *mergedLoad(PHINode *phi) {
+    if (phi->getNumIncomingValues() == 0) return nullptr;
+    auto *first = dyn_cast<LoadInst>(phi->getIncomingValue(0)->stripPointerCasts());
+    if (!first || first->getPointerAddressSpace() != 2 || first->isVolatile() || first->getType() != phi->getType()) return nullptr;
+    for (unsigned i = 1; i < phi->getNumIncomingValues(); ++i) {
+      auto *l = dyn_cast<LoadInst>(phi->getIncomingValue(i)->stripPointerCasts());
+      if (!l || l->isVolatile() || l->getType() != first->getType() || !sameAddress(l->getPointerOperand(), first->getPointerOperand()))
+        return nullptr;
+    }
+    IRBuilder<> b(&*phi->getParent()->getFirstInsertionPt());
+    LoadInst *ld = b.CreateAlignedLoad(first->getType(), cloneAddress(first->getPointerOperand(), b), first->getAlign());
+    phi->replaceAllUsesWith(ld);
+    phi->eraseFromParent();
+    return ld;
+  }
   TexInfo &texOf(Value *v, const char *what, StringRef fn = "", bool sampler = false) {
     v = v->stripPointerCasts();
+    if (auto *phi = dyn_cast<PHINode>(v))
+      if (LoadInst *ld = mergedLoad(phi)) v = ld;
     if (auto *ci = dyn_cast<CallInst>(v))
       if (ci->getCalledFunction() && ci->getCalledFunction()->getName().starts_with("air2nvvm.res."))
         return X.resById.at((int)cast<ConstantInt>(ci->getArgOperand(0))->getZExtValue());
@@ -913,6 +961,9 @@ struct Lower {
     // A write, a storage read or a size query passes no name: the handle's other uses give its type, and any write or
     // read with a storage access (2 or 3) makes it a storage texture, read from the heap's storage images (binding 2,
     // the same index: nvg_args_heap_texture puts both views of a texture there).
+    // a load already resolved (its sample lowered first: a size query after it has no sample left to name its type)
+    if (auto *ld = dyn_cast<LoadInst>(v); ld && (X.texHeap || X.heapRaw || X.reflectOnly))
+      if (auto it = dyn.find(ld); it != dyn.end()) return it->second;
     bool storage = false;
     if (auto *ld = dyn_cast<LoadInst>(v); ld && !sampler && (X.heapRaw || X.reflectOnly)) {
       SmallVector<Value *, 8> work{ld};
