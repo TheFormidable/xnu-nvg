@@ -1,0 +1,32 @@
+GOT after 0 min
+build rc=0
+CUDA_SDK BUILD PASS /Users/ike/xnu-nvg-work/cuda/vendor-local/cuda-sdk (clang version 19.1.7 (/Users/runner/work/llvm-project/llvm-project/clang cd708029e0b2869e80abe31ddb175f7c35361f90))
+CUDA_SDK BUILD PASS sdk_feat_gpu
+CUDA_DYLIB BUILD PASS /Users/ike/xnu-nvg-work/cuda/build/libcuda.dylib
+FEAT base rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:33
+CUDA_FEAT PASS base: 0 wrong
+FEAT args rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:34
+CUDA_FEAT PASS args: 0 wrong
+FEAT shared rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:35
+CUDA_FEAT PASS shared: 0 wrong
+FEAT dp4a rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:37
+CUDA_FEAT PASS dp4a: 0 wrong
+FEAT shfl rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:38
+CUDA_FEAT PASS shfl: 0 wrong
+FEAT half rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:39
+CUDA_FEAT PASS half: 0 wrong
+FEAT wait rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:41
+CUDA_FEAT PASS wait: 0 wrong
+FEAT pdl rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:42
+CUDA_FEAT PASS pdl: 0 wrong
+FEAT switch rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:43
+CUDA_FEAT PASS switch: 0 wrong
+FEAT bits rc=0 secs=1 xid "count"=77,"last"=43 -> "count"=77,"last"=43 start=2026-12-18 19:10:45
+CUDA_FEAT PASS bits: 0 wrong
+FEAT trap rc=4 secs=1 xid "count"=77,"last"=43 -> "count"=78,"last"=43 start=2026-12-18 19:10:46
+CUDA_FEAT trap: the kernel executes a trap on purpose; a launch failure and its kernel log lines are the result
+CUDA_FEAT REFUSED trap: cudaDeviceSynchronize() = 719 (unspecified launch failure)
+lock-freed
+xid final "count"=78,"last"=43
+Xid de trap:
+2026-12-18 19:10:47.326 Df kernel[0:77a] [16998.215489]: NVRM: Xid (PCI:0000:01:00): 43, pid=45817, name=sdk_feat_gpu, channel 0x00000064
