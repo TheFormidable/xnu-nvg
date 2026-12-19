@@ -12,10 +12,12 @@ kernel void s10_struct(device float *o [[buffer(0)]], uint i [[thread_position_i
     o[i] = s10_read(l, i);
 }
 
-// s10_unaligned: wide reads at unaligned offsets (packed vectors, a float4 out of a byte buffer)
+// s10_unaligned: wide reads at offsets that are not a multiple of their size (packed vectors, a float4 out of a byte buffer
+// at 4-byte but not 16-byte alignment). An offset that is not a multiple of 4 is not valid Metal: Apple's compiler marks
+// the float loads align 4 (19-dic, k1-results/s10val-20261219-1730: +1 gave 64 of 64 wrong on NVIDIA, as the IR allows)
 kernel void s10_unaligned(device const uchar *b [[buffer(0)]], device const packed_float3 *p [[buffer(1)]],
                           device float *o [[buffer(2)]], uint i [[thread_position_in_grid]]) {
-    packed_float4 v = *(device const packed_float4 *)(b + 4 * i + 1);
+    packed_float4 v = *(device const packed_float4 *)(b + 4 * i + 4);
     float3 q = float3(p[i]);
     o[i] = v.x + v.y + v.z + v.w + q.x + q.y + q.z;
 }

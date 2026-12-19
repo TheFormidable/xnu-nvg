@@ -58,7 +58,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         for (uint32_t i = 0; i < N; i++) w += !close_(r[i], 4.0f * i + (float)((i & 3) + 1) * i);
         snprintf(det, sizeof det, "o[5] = %g (expected %g)", r[5], 4.0f * 5 + 2.0f * 5); verdict("s10_struct", w, (int)N, det);
     }
-    /* s10_unaligned: a packed float4 at b + 4i + 1 and a packed float3 */
+    /* s10_unaligned: a packed float4 at b + 4i + 4 (4-byte, not 16-byte aligned) and a packed float3 */
     if ((p = pipe_(@"s10_unaligned"))) {
         id<MTLBuffer> bb = buf(4 * N + 32), pp = buf(12 * N), out = buf(N * 4);
         uint8_t *bytes = bb.contents; for (NSUInteger j = 0; j < bb.length; j++) bytes[j] = (uint8_t)(j % 4 == 0 ? 0x3d + (j / 4) % 3 : 0x10 + j * 7);
@@ -66,11 +66,13 @@ int main(int argc, char **argv) { @autoreleasepool {
         run(p, @[bb, pp, out], @[], @[], N);
         int w = 0; const float *r = out.contents;
         for (NSUInteger i = 0; i < N; i++) {
-            float v[4]; memcpy(v, bytes + 4 * i + 1, sizeof v);
+            float v[4]; memcpy(v, bytes + 4 * i + 4, sizeof v);
             const float want = v[0] + v[1] + v[2] + v[3] + pf[3 * i] + pf[3 * i + 1] + pf[3 * i + 2];
             w += !(isfinite(want) ? close_(r[i], want) : !isfinite(r[i]));
         }
-        verdict("s10_unaligned", w, (int)N, "");
+        { float v[4]; memcpy(v, bytes + 4 * 3 + 4, sizeof v);
+          snprintf(det, sizeof det, "o[3] = %g (expected %g)", r[3], v[0] + v[1] + v[2] + v[3] + pf[9] + pf[10] + pf[11]); }
+        verdict("s10_unaligned", w, (int)N, det);
     }
     /* s10_atomics: max over i, min over -i, compare-exchange from 0 leaves some i */
     if ((p = pipe_(@"s10_atomics"))) {
