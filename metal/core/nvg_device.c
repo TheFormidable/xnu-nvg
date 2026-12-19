@@ -1478,6 +1478,26 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
     if (!(mr.memoryTypeBits >> type & 1)) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return VK_ERROR_FEATURE_NOT_PRESENT; }
     uint8_t *base = NULL;
     int e = alloc_retry(d, type, mr.size, mr.alignment, al, &base);
+    if (e && nvg_dev_type_device_local(d, type)) {
+        /* the card is full (another process, or the app past its budget): as images do (nvg_texture.c) and as Metal
+         * does on a discrete GPU, the buffer goes to system memory with the same host access, slower but there, instead
+         * of newBuffer returning nil (No Man's Sky, reinicio12: 290 refusals and its own GPU-hang loop, frozen) */
+        const VkMemoryPropertyFlags host = d->mem.memoryTypes[type].propertyFlags &
+                                           (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        const int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, host, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) && !(e = alloc_retry(d, (uint32_t)sys, mr.size, mr.alignment, al, &base))) {
+            static _Atomic unsigned spilled;
+            const unsigned k = atomic_fetch_add(&spilled, 1);
+            if (k < 8 || !(k & (k + 1))) {
+                fprintf(stderr, "nvg: buffer of %llu bytes SPILLED to system memory (type %u -> %d): VRAM refused it (%u so far)\n",
+                        (unsigned long long)mr.size, type, sys, k + 1);
+#ifdef __APPLE__
+                nvg_log("NVGMetal: buffer of %llu bytes SPILLED to system memory (type %u -> %d): VRAM refused it (%u so far)",
+                        (unsigned long long)mr.size, type, sys, k + 1);
+#endif
+            }
+        }
+    }
     if (e) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return e < 0 ? (VkResult)e : VK_ERROR_OUT_OF_DEVICE_MEMORY; }
     if ((r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset))) {
         d->vk.DestroyBuffer(d->dev, *buf, NULL);
