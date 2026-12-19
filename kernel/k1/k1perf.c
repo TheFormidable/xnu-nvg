@@ -40,14 +40,13 @@
 #include "nv_escape.h"
 #include "nv-unix-nvos-params-wrappers.h"
 #include "rmt_abi.h"
+#define K1RM_HANDLE_BASE 0xcaf10001u
+#include "k1rm.h"
 
-#define NV01_ROOT_CLIENT_CLASS 0x41u
 #define MAX_TICKS 36000u
 
 #ifdef __APPLE__
 static int journal = -1;
-static const struct rmt_adapter *A;
-static struct rmt_io_ctx F;
 
 static double now_s(void) {
     struct timespec ts;
@@ -67,45 +66,8 @@ static void logf_(const char *fmt, ...) {
     if (journal >= 0) (void)!write(journal, line, (size_t)n);
 }
 #define LOG(...) logf_(__VA_ARGS__)
+#define rm_ctrl rm_ctrl_status
 
-static int esc(uintptr_t c, uint32_t e, void *arg, size_t size) {
-    F.status = 0;
-    return A->rm(&F, c, e, arg, size);
-}
-static uint32_t h_next = 0xcaf10001u;
-static int rm_alloc(uintptr_t c, NvHandle client, NvHandle parent, NvHandle *obj, NvU32 cls, void *params, NvU32 size) {
-    NVOS64_PARAMETERS p;
-    memset(&p, 0, sizeof p);
-    p.hRoot = client;
-    p.hObjectParent = parent;
-    p.hObjectNew = *obj ? *obj : (cls == NV01_ROOT_CLIENT_CLASS ? 0 : h_next++);
-    p.hClass = cls;
-    p.pAllocParms = NV_PTR_TO_NvP64(params);
-    p.paramsSize = size;
-    int rc = esc(c, NV_ESC_RM_ALLOC, &p, sizeof p);
-    if (rc) return rc;
-    if (p.status) { LOG("  alloc class 0x%x: RM status 0x%x\n", cls, p.status); return -(int)p.status; }
-    *obj = p.hObjectNew;
-    return 0;
-}
-static int rm_free(uintptr_t c, NvHandle client, NvHandle parent, NvHandle obj) {
-    NVOS00_PARAMETERS p = { .hRoot = client, .hObjectParent = parent, .hObjectOld = obj };
-    int rc = esc(c, NV_ESC_RM_FREE, &p, sizeof p);
-    return rc ? rc : (p.status ? -(int)p.status : 0);
-}
-/* 0 and the RM's status in *status (0 = NV_OK); a transport error is returned as a positive errno. */
-static int rm_ctrl(uintptr_t c, NvHandle client, NvHandle obj, NvU32 cmd, void *params, NvU32 size, NvU32 *status) {
-    NVOS54_PARAMETERS p;
-    memset(&p, 0, sizeof p);
-    p.hClient = client;
-    p.hObject = obj;
-    p.cmd = cmd;
-    p.params = NV_PTR_TO_NvP64(params);
-    p.paramsSize = size;
-    int rc = esc(c, NV_ESC_RM_CONTROL, &p, sizeof p);
-    *status = rc ? 0 : p.status;
-    return rc;
-}
 
 static int pstate_index(NvU32 mask) {
     for (int i = 0; i < 16; i++)

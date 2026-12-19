@@ -50,6 +50,8 @@ extern char **environ;
 #include "nv_escape.h"
 #include "nv-unix-nvos-params-wrappers.h"
 #include "rmt_abi.h"
+#define K1RM_HANDLE_BASE 0xcaf30001u
+#include "../../k1/k1rm.h"
 #include "uvm_ioctl.h"
 #include "uvm_linux_ioctl.h"
 
@@ -57,8 +59,6 @@ extern char **environ;
 #define SELECTOR_SET_FD 0xFFFF0001u   /* kernel/xnu/include/nvxnu_uvm.h, native/uvm_fd.c */
 
 static int journal = -1;
-static const struct rmt_adapter *A;
-static struct rmt_io_ctx F;
 static io_connect_t uvm_conn;
 
 static double now_s(void) {
@@ -154,8 +154,7 @@ static void print_prop(io_service_t s, const char *key) {
     CFRelease(k);
 }
 
-/* RM escapes for U5, as kernel/k1/k1ladder.c makes them */
-static int esc(uintptr_t c, uint32_t e, void *arg, size_t size) { F.status = 0; return A->rm(&F, c, e, arg, size); }
+/* RM escapes for U5: the shared probe client (kernel/k1/k1rm.h) */
 static int rm_alloc_root(uintptr_t c, NvHandle *client) {
     NVOS64_PARAMETERS p;
     memset(&p, 0, sizeof p);
@@ -167,16 +166,10 @@ static int rm_alloc_root(uintptr_t c, NvHandle *client) {
     return 0;
 }
 static int rm_ctrl(uintptr_t c, NvHandle client, NvHandle obj, NvU32 cmd, void *params, NvU32 size) {
-    NVOS54_PARAMETERS p;
-    memset(&p, 0, sizeof p);
-    p.hClient = client;
-    p.hObject = obj;
-    p.cmd = cmd;
-    p.params = NV_PTR_TO_NvP64(params);
-    p.paramsSize = size;
-    int rc = esc(c, NV_ESC_RM_CONTROL, &p, sizeof p);
+    NvU32 st;
+    int rc = rm_ctrl_status(c, client, obj, cmd, params, size, &st);
     if (rc) return rc;
-    if (p.status) { LOG("  control 0x%x: RM status 0x%x\n", cmd, p.status); return -(int)p.status; }
+    if (st) { LOG("  control 0x%x: RM status 0x%x\n", cmd, st); return -(int)st; }
     return 0;
 }
 
