@@ -80,7 +80,7 @@ static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "l
                                                                         { 43u, "cudart" },
                                                                         { 44u, "nvrtc" }, { 45u, "nvrtcbuiltins" },
                                                                         { 46u, "cublas" }, { 47u, "cublaslt" },
-                                                                        { 48u, "nvml" }, { 49u, "nvfatbin" }, { 50u, "nvjitlink" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) when its file is there */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 48u, "nvml" }, { 49u, "nvfatbin" }, { 50u, "nvjitlink" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) with NVG_NVML=nvidia */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -764,7 +764,9 @@ static void optional_prepare(void) {
     if (!fdres || fdres(optional_fd_resolve)) note("dlopen(/proc/self/fd/N) resolver not installed");
     for (unsigned k = 0; k < NOPT; k++) {
         if (access(OS[k].manifest, R_OK)) { OS[k].state = 0; continue; }
-        if (OSPEC[k].id == 48u && getenv("NVG_NVML") && !strcmp(getenv("NVG_NVML"), "own")) { OS[k].state = 4; note("NVG_NVML=own: NVIDIA's libnvidia-ml.so.1 not offered"); continue; }
+        /* NVIDIA's NVML only when asked (NVG_NVML=nvidia): it does not find the GPU on this stack yet
+         * (nvmlDeviceGetHandleByIndex_v2 = invalid argument), and NGX then reports unsupported hardware */
+        if (OSPEC[k].id == 48u && !(getenv("NVG_NVML") && !strcmp(getenv("NVG_NVML"), "nvidia"))) { OS[k].state = 4; note("NVIDIA's libnvidia-ml.so.1 not offered (NVG_NVML=nvidia offers it); xnu-nvg's NVML serves"); continue; }
         char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
         if (parse_manifest(OS[k].manifest, (int)k)) { snprintf(OS[k].error, sizeof OS[k].error, "%s", g_error); memcpy(g_error, saved, sizeof saved); OS[k].state = 3; note("optional manifest refused: %s", OS[k].error); continue; }
         if (!defer || defer(OPTM[k].id, OPTM[k].name, OPTM[k].soname, optional_load)) { snprintf(OS[k].error, sizeof OS[k].error, "link defer refused"); OS[k].state = 3; continue; }
