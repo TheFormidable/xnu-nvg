@@ -687,6 +687,39 @@ void NVGMTLPassDumpName(id encoder, NSString *name)
     NVGMTLPassRec *r = objc_getAssociatedObject(encoder, pass_key);
     if (r && r.names.count < 8 && ![r.names containsObject:name]) [r.names addObject:name];
 }
+BOOL NVGMTLPassDumpRecording(id encoder)
+{
+    return pass_dir() && objc_getAssociatedObject(encoder, pass_key) != nil;
+}
+/* a function as the pass list names it: its name and a 64-bit FNV-1a of its AIR and constants (No Man's Sky names every
+ * function stageMain). With NVG_PASS_DUMP_AIR=1 its AIR goes once to <dir>/air-<hash>.air (and the constants to .fc),
+ * for llvm-dis on the machine that recorded it. */
+NSString *NVGMTLPassDumpFunction(id<MTLFunction> f)
+{
+    if (!f) return @"-";
+    if (![(id)f isKindOfClass:[NVGMTLFunction class]]) return f.name ?: @"?";
+    NSData *air = ((NVGMTLFunction *)f).air;
+    NSString *fc = ((NVGMTLFunction *)f).fcArgument;
+    uint64_t h = 1469598103934665603ull;
+    const uint8_t *b = air.bytes;
+    for (NSUInteger i = 0; i < air.length; i++) h = (h ^ b[i]) * 1099511628211ull;
+    for (const char *c = fc.UTF8String; c && *c; c++) h = (h ^ (uint8_t)*c) * 1099511628211ull;
+    static int want = -1;
+    if (want < 0) { const char *e = getenv("NVG_PASS_DUMP_AIR"); want = e && !strcmp(e, "1"); }
+    const char *dir = pass_dir();
+    if (want && dir && air.length) {
+        char path[760];
+        snprintf(path, sizeof path, "%s/air-%016llx.air", dir, (unsigned long long)h);
+        if (access(path, F_OK)) {
+            [air writeToFile:@(path) atomically:YES];
+            if (fc.length) {
+                snprintf(path, sizeof path, "%s/air-%016llx.fc", dir, (unsigned long long)h);
+                [fc writeToFile:@(path) atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+            }
+        }
+    }
+    return [NSString stringWithFormat:@"%@#%016llx", f.name ?: @"?", (unsigned long long)h];
+}
 static void pass_write(id<MTLTexture> t, const char *dir, unsigned idx, unsigned k, NSMutableString *line)
 {
     struct nvg_texfmt f;
