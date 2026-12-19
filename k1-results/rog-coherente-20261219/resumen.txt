@@ -1,0 +1,6 @@
+pipeline rog      ok (areRasterOrderGroupsSupported 0)
+rog: 0 of 4096 texels not 8 (first 8)
+pipeline rogbuf   render pipeline : probe_vertex_big + probe_fragment_rogbuf: nvg_shader: no S3 export has shown the graphics state of a fragment stage that stores to device memory (-8)
+FAIL pipeline rogbuf
+NVGMETAL_RENDER FAIL 309/310
+Xid (log show --last 5m, sin apfs): ninguno
