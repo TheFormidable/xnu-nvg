@@ -61,7 +61,7 @@ Para `RM_CONTROL` (0x2a) la lista blanca es de **comandos de control** (`cmd`), 
 ### 4.2 Mapeos (R5)
 Tipo de caché por objeto (WC para VRAM por BAR1, cacheada para sysmem coherente). La referencia corrige la PAT para WC en máquinas AMD con el parche "Fix PAT" de AMD_Vanilla **[DF, HOW-IT-WORKS]**: un controlador propio debe cumplir el mismo requisito o el rendimiento de escritura en BAR1 cae.
 
-Desde RMT 1.1, `map()` recibe flags: `RMT_MAP_READ_ONLY` (mapeo de solo lectura) y `RMT_MAP_PAGE_ROUNDED` (acepta también el tamaño redondeado a 4 KiB). Sin ese flag, el tamaño del mapeo tiene que ser exactamente el pedido. Un mapeo de cualquier otro tamaño se deshace (unmap y olvido del token) antes de volver, y la llamada falla. Un flag desconocido o un tamaño 0 se rechazan sin llegar al kernel. vfd usa `legacy-v0` para todos los mapeos por token y para el selector 7 (`rmt_legacy_caps_word`, la palabra cruda que vfd expone a sus clientes).
+Desde RMT 1.1, `map()` recibe flags: `RMT_MAP_READ_ONLY` (mapeo de solo lectura) y `RMT_MAP_PAGE_ROUNDED` (acepta también el tamaño redondeado a 4 KiB). Sin ese flag, el tamaño del mapeo tiene que ser exactamente el pedido. Un mapeo de cualquier otro tamaño se deshace (unmap y olvido del token) antes de volver, y la llamada falla. Un flag desconocido o un tamaño 0 se rechazan sin llegar al kernel. vfd usa `xnvg-v1` para todos los mapeos por token y para la palabra de capacidades que expone a sus clientes.
 
 ### 4.3 Eventos (R7)
 Hoy es una cuenta por conexión que xnu-nvg convierte en `poll` para el ICD **[DF, Stage 142]**. Requisito para colas múltiples y async compute: eventos por objeto (al menos por canal o por timeline), para no despertar todos los hilos con cada evento. Es un cambio de contrato (v2) que hay que diseñar con medición; no bloquea v1.
@@ -76,13 +76,13 @@ Requisito nuevo: cada Xid registrado con código, canal/cliente afectado y marca
 
 ```
 xnu-nvg (vfd)  ──RMT v1──►  adaptador
-                              ├─ legacy-v0: NVRM.kext de la referencia (selectores de la tabla de §1)
+                              ├─ (legacy-v0 quitado el 19-dic, fila PC4)
                               └─ nvg-kernel: controlador propio futuro (misma tabla, nativa)
 ```
 
-- `native/rmt_legacy.c` reúne lo que hoy está repartido en `nvrm_backend.c` (cada función IOKit). `native/rmt.h` es la interfaz.
+- `native/rmt_xnvg.c` es el único adaptador; `native/rmt.h` es la interfaz.
 - vfd solo llama a `rmt_*`. Cambiar de kernel es cambiar de adaptador, elegido por `caps()`.
-- El adaptador `legacy-v0` es el mecanismo de recuperación: aunque exista el controlador propio, xnu-nvg sigue funcionando sobre el kext de la referencia.
+- El adaptador `legacy-v0` (kext de la referencia) se quitó el 19-dic (fila PC4): `xnvg-v1` es el único.
 
 ## 6. El controlador XNU propio (solo diseño de alto nivel)
 

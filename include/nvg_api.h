@@ -73,7 +73,7 @@ typedef struct nvg_identity {
     nvg_header h;
     char manifest_sha256[65];
     char driver_version[24];         /* "620.70.06" */
-    char rmt_adapter[24];            /* "legacy-v0", later "nvg-kernel" */
+    char rmt_adapter[24];            /* "xnvg-v1" */
     uint32_t pci_vendor, pci_device;
     uint32_t rmt_version, ngi_version;
     char json[4096];                 /* full identity, superset of nvg_backend_identity_v1 */

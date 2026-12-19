@@ -19,7 +19,7 @@
 | plugin Metal (frontal + modelo de ejecución) | referencia, rama `claude/nvmtl-proprietary-backend` | NVGMetal (frontal + nvg-core) | M3-M4 | referencia de comportamiento y recuperación |
 | herencias NVK del plugin (sombra de tabla, dummies, witness, una cola) | **[DF]** | no existen en NVGMetal ([01](01-contrato-metal.md) §5) | M3 | — |
 | presentación por copia | **[DF]** | import de IOSurface en VRAM (P1) | M5 | el kernel de la referencia sigue asignando y siguiendo superficies |
-| interfaz con el kernel | llamadas IOKit repartidas en `nvrm_backend.c` | RMT + adaptador `legacy-v0` | M1 | el adaptador `legacy-v0` sigue disponible siempre |
+| interfaz con el kernel | llamadas IOKit repartidas en `nvrm_backend.c` | RMT + adaptador `legacy-v0` | M1 | `legacy-v0` quitado el 19-dic (PC4); queda `xnvg-v1` |
 | vídeo (NVEncVT, dylibs nvdec/nvenc) | **[DF]** | NVGVideo sobre Vulkan Video | M7 | alternativa hasta pasar la batería de vídeo |
 | kexts NVRM/NVRMFB/NVAccel/NVRMAGDC, GSP | referencia | controlador XNU propio con RMT | K (futuro) | arranque alternativo |
 | audio NMHDA | reference | extensión DriverKit o kext propio | K (futuro) | ídem |
