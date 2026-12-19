@@ -165,8 +165,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     if(a->cls==NVG_RM_DEVICE){
         assert(a->root==0x1234&&a->parent==a->root&&!a->object&&a->size==56);
         struct nvg_device_params *d=(void*)(uintptr_t)a->params;
-        assert(d->device==0&&d->share==0x1234&&((d->flags==4&&!d->va_size&&!d->va_mode)||(d->flags==NVG_DEVICE_ADVANCED_FLAGS&&d->va_size==NVG_DEVICE_ADVANCED_VA&&!d->va_mode)||
-               (!d->flags&&!d->va_size&&d->va_mode==NVG_DEVICE_VAMODE_MULTIPLE)));
+        assert(d->device==0&&(d->share==0x1234||!d->share)&&!d->target_client&&!d->target_device);
+        /* RM decides the profile (deviceConstruct_IMPL): this stand-in answers INVALID_ARGUMENT to the ones it does not know */
+        if(!((d->flags==4&&!d->va_size&&!d->va_mode)||(d->flags==NVG_DEVICE_ADVANCED_FLAGS&&d->va_size==NVG_DEVICE_ADVANCED_VA&&!d->va_mode)||
+             (!d->flags&&!d->va_size&&d->va_mode==NVG_DEVICE_VAMODE_MULTIPLE)||(!d->share&&!d->flags&&!d->va_size&&!d->va_mode))){a->status=0x1f;return 0;}
         devices++;a->object=0x6789;a->status=0;return 0;
     }
     if(a->cls==NVG_RM_SUBDEVICE&&a->root==0x1235){
@@ -1175,7 +1177,7 @@ int main(void){
             struct nvg_device_params dp={.device=0,.share=a.object,.flags=4};
             struct nvg_rm_alloc dc={.root=a.object,.parent=a.object,.object=0xfade0001,
                 .cls=NVG_RM_DEVICE,.params=(uintptr_t)&dp,.size=sizeof(dp)};
-            dp.flags=8;assert(nvg_guest_root_alloc(c,&dc)==-1&&*e==95&&!devices);
+            dp.flags=8;assert(!nvg_guest_root_alloc(c,&dc)&&dc.status==0x1f&&!devices);dc.status=0;
             dp.flags=4;
 #ifdef __APPLE__
             struct nvg_rm_alloc64 da={.root=a.object,.parent=a.object,.object=dc.object,
@@ -2528,11 +2530,12 @@ int main(void){
     struct nvg_device_params odp={.share=oroot.object,.flags=NVG_DEVICE_ADVANCED_FLAGS,.va_size=NVG_DEVICE_ADVANCED_VA};
     struct nvg_rm_alloc oda={.root=oroot.object,.parent=oroot.object,.object=0xfade0001,
         .cls=NVG_RM_DEVICE,.params=(uintptr_t)&odp,.size=sizeof(odp)};
-    odp.va_size=4096;assert(nvg_guest_root_alloc(oc,&oda)==-1&&*e==95&&!devices);
-    /* MULTIPLE_VASPACES only alone: not with flags, a VA size or another mode */
-    odp.va_size=NVG_DEVICE_ADVANCED_VA;odp.va_mode=NVG_DEVICE_VAMODE_MULTIPLE;assert(nvg_guest_root_alloc(oc,&oda)==-1&&*e==95&&!devices);
-    odp.flags=0;odp.va_size=0;odp.va_mode=1;assert(nvg_guest_root_alloc(oc,&oda)==-1&&*e==95&&!devices);
-    odp.flags=4;odp.va_mode=NVG_DEVICE_VAMODE_MULTIPLE;assert(nvg_guest_root_alloc(oc,&oda)==-1&&*e==95&&!devices);
+    odp.va_size=4096;assert(!nvg_guest_root_alloc(oc,&oda)&&oda.status==0x1f&&!devices);
+    /* profiles RM refuses go to RM and come back with its status; a target client stays ours to refuse */
+    odp.va_size=NVG_DEVICE_ADVANCED_VA;odp.va_mode=NVG_DEVICE_VAMODE_MULTIPLE;assert(!nvg_guest_root_alloc(oc,&oda)&&oda.status==0x1f&&!devices);
+    odp.flags=0;odp.va_size=0;odp.va_mode=1;assert(!nvg_guest_root_alloc(oc,&oda)&&oda.status==0x1f&&!devices);
+    odp.flags=4;odp.va_mode=NVG_DEVICE_VAMODE_MULTIPLE;assert(!nvg_guest_root_alloc(oc,&oda)&&oda.status==0x1f&&!devices);
+    odp.target_client=0x5555;assert(nvg_guest_root_alloc(oc,&oda)==-1&&*e==95&&!devices);odp.target_client=0;oda.status=0;
     odp.flags=NVG_DEVICE_ADVANCED_FLAGS;odp.va_mode=0;
     odp.va_size=NVG_DEVICE_ADVANCED_VA;assert(!nvg_guest_root_alloc(oc,&oda)&&!oda.status&&devices==1);
     puts("RM_WORKER_ADVANCED_DEVICE_FIXTURE PASS: exact 1 TiB self-share profile");
