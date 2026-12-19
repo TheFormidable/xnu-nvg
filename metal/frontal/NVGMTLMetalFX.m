@@ -37,6 +37,14 @@ static void note(const char *what, const char *why)
     if (atomic_fetch_add(&n, 1) < 16) NVGMTLLog("MetalFX: %s: %s", what, why);
 }
 
+/* what the app asked and what it was answered (the first 8 of each query): an app that never asks for a scaler is told apart
+ * from one that asked and was refused */
+static void asked(const char *query, id device, const char *answer, const char *why)
+{
+    static _Atomic int n;
+    if (atomic_fetch_add(&n, 1) < 24)
+        NVGMTLLog("MetalFX: %s for %s -> %s%s%s", query, device ? object_getClassName(device) : "nil", answer, why ? ": " : "", why ? why : "");
+}
 /* ==== the scaler ===================================================================================================== */
 @interface NVGMTLDLSSScaler : NSObject <MTLFXTemporalScaler> {
     struct nvg_fmx_scaler *_s;
@@ -136,6 +144,7 @@ static id hook_new(id self, SEL sel, id device) __attribute__((ns_returns_retain
 static id hook_new(id self, SEL sel, id device)
 {
     char why[256];
+    asked("-newTemporalScalerWithDevice:", device, "asked", NULL);
     if (our_ready(device, why, sizeof why)) {
         MTLFXTemporalScalerDescriptor *d = self;
         struct nvg_fmx_desc x = desc_of(d);
@@ -151,22 +160,34 @@ static id hook_new(id self, SEL sel, id device)
 static BOOL hook_supports(id self, SEL sel, id device)
 {
     char why[256];
-    if (our_ready(device, why, sizeof why)) return YES;
-    return orig_supports(self, sel, device);
+    if (our_ready(device, why, sizeof why)) { asked("+supportsDevice:", device, "YES (DLSS)", NULL); return YES; }
+    BOOL r = orig_supports(self, sel, device);
+    asked("+supportsDevice:", device, r ? "YES (Apple)" : "NO (Apple)", why);
+    return r;
 }
 /* DLSS covers 1x (DLAA) to 2x (Performance's range) at every size the driver answered; a device Apple's MetalFX also
  * supports keeps Apple's wider answer, because a descriptor DLSS cannot plan goes back to Apple's implementation */
 static float hook_min(id self, SEL sel, id device)
 {
     char why[256];
-    if (our_ready(device, why, sizeof why) && !(orig_supports && orig_supports(self, @selector(supportsDevice:), device))) return 1.0f;
-    return orig_min(self, sel, device);
+    if (our_ready(device, why, sizeof why) && !(orig_supports && orig_supports(self, @selector(supportsDevice:), device))) {
+        asked("+supportedInputContentMinScaleForDevice:", device, "1.0 (DLSS)", NULL); return 1.0f;
+    }
+    float r = orig_min(self, sel, device);
+    char a[32]; snprintf(a, sizeof a, "%.2f (Apple)", r);
+    asked("+supportedInputContentMinScaleForDevice:", device, a, NULL);
+    return r;
 }
 static float hook_max(id self, SEL sel, id device)
 {
     char why[256];
-    if (our_ready(device, why, sizeof why) && !(orig_supports && orig_supports(self, @selector(supportsDevice:), device))) return 2.0f;
-    return orig_max(self, sel, device);
+    if (our_ready(device, why, sizeof why) && !(orig_supports && orig_supports(self, @selector(supportsDevice:), device))) {
+        asked("+supportedInputContentMaxScaleForDevice:", device, "2.0 (DLSS)", NULL); return 2.0f;
+    }
+    float r = orig_max(self, sel, device);
+    char a[32]; snprintf(a, sizeof a, "%.2f (Apple)", r);
+    asked("+supportedInputContentMaxScaleForDevice:", device, a, NULL);
+    return r;
 }
 
 static _Atomic int installed;
