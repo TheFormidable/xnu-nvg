@@ -101,7 +101,7 @@ int main(int argc, char **argv)
     setvbuf(stdout, NULL, _IOLBF, 0);
     int rc = nvmlInit_v2();
     if (rc) { fprintf(stderr, "nvg-gpu: NVML no arranca: %d (%s)\n", rc, nvmlErrorString(rc)); return 3; }
-    dev_t_ d = NULL; char name[96] = "", drv[32] = "", a[16], b[16], c[16], e[16], why[128], f[16], g[16];
+    dev_t_ d = NULL; char name[96] = "", drv[32] = "", a[16], b[16], c[16], e[16], why[128], f[16], g[16], h[16], k[16];
     if ((rc = nvmlDeviceGetHandleByIndex_v2(0, &d))) { fprintf(stderr, "nvg-gpu: sin GPU 0: %s\n", nvmlErrorString(rc)); return 3; }
     nvmlDeviceGetName(d, name, sizeof name); nvmlSystemGetDriverVersion(drv, sizeof drv);
     struct snap s;
@@ -112,8 +112,8 @@ int main(int argc, char **argv)
             char t[16]; time_t now = time(NULL); strftime(t, sizeof t, "%H:%M:%S", localtime(&now));
             printf("%s %s %.1f %.1f %s %s %d %d %d %s %s %llu %llu %s %s %s\n", t, n(s.temp, a), s.mw == NA ? -1 : s.mw / 1000.0,
                    s.mw_lim == NA ? -1 : s.mw_lim / 1000.0, n(s.gr, b), n(s.mem, c), s.pstate, s.have_u ? (int)s.u.gpu : -1,
-                   s.have_u ? (int)s.u.memory : -1, n(s.enc, e), n(s.dec, a), s.vram.used >> 20, s.vram.free >> 20,
-                   n(s.tx, b), n(s.rx, c), s.have_r ? why : "-");
+                   s.have_u ? (int)s.u.memory : -1, n(s.enc, e), n(s.dec, f), s.vram.used >> 20, s.vram.free >> 20,
+                   n(s.tx, h), n(s.rx, k), s.have_r ? why : "-");
             sleep((unsigned)every);
         }
     }
