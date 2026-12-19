@@ -312,6 +312,10 @@ void nvg_render_restore(struct nvg_cmd *c, struct nvg_render_saved *s);
  * the arguments package's nvg_args_draw_indirect / nvg_args_draw_indexed_indirect (nvg_args.h). Without that package
  * linked the command buffer fails with the reason. -1 when refused. */
 int nvg_render_draw_indirect(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *indirect, uint64_t offset);
+/* count indirect records of stride bytes (VkDrawIndirectCommand, or VkDrawIndexedIndirectCommand with index buffer ib of
+ * itype at offset 0): an execution of a GPU-encoded ICB (M12 phase 2) */
+int nvg_render_draw_indirect_n(struct nvg_cmd *c, uint32_t prim, uint32_t itype, const struct nvg_buffer *ib, const struct nvg_buffer *b,
+                               uint64_t off, uint32_t count, uint32_t stride);
 int nvg_render_draw_indexed_indirect(struct nvg_cmd *c, uint32_t primitive, uint32_t index_type, const struct nvg_buffer *index_buffer,
                                      uint64_t index_offset, const struct nvg_buffer *indirect, uint64_t offset);
 

@@ -718,6 +718,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->caps.multi_viewport = f2.features.multiViewport;
     d->caps.occlusion_query_precise = f2.features.occlusionQueryPrecise;
     d->caps.draw_indirect_first_instance = f2.features.drawIndirectFirstInstance;
+    d->caps.multi_draw_indirect = f2.features.multiDrawIndirect;   /* M12 phase 2: one indirect draw per ICB candidate */
     d->caps.fragment_stores = f2.features.fragmentStoresAndAtomics;
     d->caps.vertex_stores = f2.features.vertexPipelineStoresAndAtomics;
     if (want_rt && fas.accelerationStructure && frq.rayQuery && f12.bufferDeviceAddress) {
@@ -943,6 +944,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.multiViewport = f2.features.multiViewport;
     e2.features.occlusionQueryPrecise = f2.features.occlusionQueryPrecise;
     e2.features.drawIndirectFirstInstance = f2.features.drawIndirectFirstInstance;
+    e2.features.multiDrawIndirect = f2.features.multiDrawIndirect;
     e2.features.fragmentStoresAndAtomics = f2.features.fragmentStoresAndAtomics;
     e2.features.vertexPipelineStoresAndAtomics = f2.features.vertexPipelineStoresAndAtomics;
     /* tessellation (drawPatches, MTLTessellation*): the graphics layout is widened to the control and evaluation stages (set 0's bands, the heap, the
@@ -1766,6 +1768,7 @@ VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const
 }
 unsigned nvg_kernel_variant_count(const struct nvg_kernel *k) { return k->n; }
 void nvg_device_set_vis_sum_kernel(struct nvg_device *d, struct nvg_kernel *k) { d->vis_sum_kernel = k; }
+void nvg_device_set_icb_gather_kernel(struct nvg_device *d, struct nvg_kernel *k) { d->icb_gather_kernel = k; }
 
 /* ---- regions ------------------------------------------------------------------------------------------------------- */
 unsigned nvg_dispatch_regions(const uint32_t threads[3], const uint32_t tg[3], struct nvg_region out[8])
@@ -2349,6 +2352,36 @@ int nvg_compute_dispatch_threads(struct nvg_cmd *c, const uint32_t threads[3], c
     uint32_t groups[3];
     for (int i = 0; i < 3; i++) groups[i] = tg[i] ? (uint32_t)(((uint64_t)threads[i] + tg[i] - 1) / tg[i]) : 0;
     return dispatch(c, threads, tg, groups);
+}
+
+/* NVGMetal's own kernel between two segments of a render encoder (M12 phase 2), or anywhere outside an encoder: the
+ * compute state of the command is saved and put back, the packages' per-encoder state (useResource) is not touched.
+ * full: a memory barrier from every earlier command first (the kernel reads memory through addresses the tracker does
+ * not see). */
+int nvg_cmd_builtin_dispatch(struct nvg_cmd *c, struct nvg_kernel *k, const struct nvg_buffer *const *bufs, uint32_t nbuf,
+                             const uint32_t threads[3], const uint32_t tg[3], int full)
+{
+    if (c->error) return -1;
+    if (!k || nbuf > NVG_ADDRESS_TABLE_ENTRIES) { nvg_cmd_fail(c, -1, "NVGMetal kernel: none, or too many buffers"); return -1; }
+    const int in = c->in_compute; struct nvg_kernel *kernel = c->kernel; VkPipeline bound = c->bound;
+    uint64_t addr[NVG_ADDRESS_TABLE_ENTRIES], off[NVG_ADDRESS_TABLE_ENTRIES]; uint32_t tg_len[NVG_TG_SLOTS];
+    const struct nvg_buffer *buf[NVG_ADDRESS_TABLE_ENTRIES];
+    memcpy(addr, c->addr, sizeof addr); memcpy(off, c->off, sizeof off); memcpy(buf, c->buf, sizeof buf); memcpy(tg_len, c->tg_len, sizeof tg_len);
+    c->in_compute = 1; c->kernel = k; c->bound = VK_NULL_HANDLE;
+    memset(c->addr, 0, sizeof c->addr); memset(c->buf, 0, sizeof c->buf); memset(c->off, 0, sizeof c->off); memset(c->tg_len, 0, sizeof c->tg_len);
+    for (uint32_t i = 0; i < nbuf; i++) nvg_compute_set_buffer(c, i, bufs[i], 0);
+    if (full) {
+        VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                                VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_MEMORY_READ_BIT };
+        VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+        PFN_vkCmdPipelineBarrier2 pb = (PFN_vkCmdPipelineBarrier2)c->d->gdpa(c->d->dev, "vkCmdPipelineBarrier2");
+        if (pb) pb(nvg_cb_vk(c->cb), &di);
+    }
+    int r = c->error ? -1 : nvg_compute_dispatch_threads(c, threads, tg);
+    c->in_compute = in; c->kernel = kernel; c->bound = in ? bound : VK_NULL_HANDLE;
+    memcpy(c->addr, addr, sizeof addr); memcpy(c->off, off, sizeof off); memcpy(c->buf, buf, sizeof buf); memcpy(c->tg_len, tg_len, sizeof tg_len);
+    if (!in) c->bound = VK_NULL_HANDLE;
+    return r || c->error ? -1 : 0;
 }
 
 /* ---- blit encoder -------------------------------------------------------------------------------------------------- */

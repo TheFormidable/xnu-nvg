@@ -90,7 +90,7 @@ struct nvg_device_caps {
     uint32_t memory_budget;                       /* VK_EXT_memory_budget enabled: the soft VRAM gate has figures to go by */
     uint32_t calibrated_timestamps;               /* 0 none, 1 VK_KHR_calibrated_timestamps, 2 the EXT */
     uint32_t independent_blend, dual_src_blend, fill_mode_non_solid, depth_clamp, depth_bias_clamp, alpha_to_one;
-    uint32_t multi_viewport, draw_indirect_first_instance;
+    uint32_t multi_viewport, draw_indirect_first_instance, multi_draw_indirect;
     uint32_t occlusion_query_precise;
     uint32_t dgc;                                 /* NVG_DEV_PROBE only: VK_EXT_device_generated_commands enabled (ICB by GPU oracle, pb54) */
     uint32_t tessellation, mutable_descriptors;   /* NVG_DEV_PROBE (or NVG_TEXEL_BUFFER=1 for the second): enabled features (tessellationShader, VK_EXT_mutable_descriptor_type) */
@@ -231,6 +231,8 @@ unsigned nvg_kernel_variant_count(const struct nvg_kernel *k);
  * buffer is Private (nvg_vis_sum: buffer 0 the query results, 1 the result buffer, 2 the groups; one thread per group).
  * The caller keeps it until the device is destroyed; NULL leaves that case refused. */
 void nvg_device_set_vis_sum_kernel(struct nvg_device *d, struct nvg_kernel *k);
+/* nvg_icb_gather (metal/shader/builtin, M12 phase 2): the kernel executions of GPU-encoded ICBs need; NULL refuses them */
+void nvg_device_set_icb_gather_kernel(struct nvg_device *d, struct nvg_kernel *k);
 
 /* ---- regions of a dispatch ----------------------------------------------------------------------------------------- */
 struct nvg_region {
@@ -268,6 +270,10 @@ void nvg_compute_set_threadgroup_bytes(struct nvg_cmd *c, uint32_t index, uint32
  * in the command buffer (nvg_cmd_error). */
 int nvg_compute_dispatch_groups(struct nvg_cmd *c, const uint32_t groups[3], const uint32_t tg[3]);
 int nvg_compute_dispatch_threads(struct nvg_cmd *c, const uint32_t threads[3], const uint32_t tg[3]);
+/* one of NVGMetal's own kernels, buffer i = bufs[i], outside any compute encoder (between render segments included):
+ * the command's compute state is put back after; full adds a barrier from every earlier write. 0 or -1 */
+int nvg_cmd_builtin_dispatch(struct nvg_cmd *c, struct nvg_kernel *k, const struct nvg_buffer *const *bufs, uint32_t nbuf,
+                             const uint32_t threads[3], const uint32_t tg[3], int full);
 void nvg_compute_end(struct nvg_cmd *c);
 
 /* blit encoder: each call is a barrier point of its own */

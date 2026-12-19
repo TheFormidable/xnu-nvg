@@ -857,6 +857,30 @@ static int draw_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg
     else a->CmdDrawIndirect(cb, b->buffer, off, 1, 16);
     return 0;
 }
+/* count records of stride bytes (M12 phase 2: an ICB candidate's arguments); one draw at a time without multiDrawIndirect */
+int nvg_args_draw_indirect_n(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off, uint32_t count,
+                             uint32_t stride, int indexed)
+{
+    const char *what = "executeCommandsInBuffer (GPU-encoded)";
+    if (!count) return 0;
+    if (stride < 20 || (stride & 3) || !indirect_ok(c, b, off, (uint64_t)(count - 1) * stride + 20, what)) {
+        if (!c->error) nvg_cmd_fail(c, -1, "%s: stride %u", what, stride);
+        return -1;
+    }
+    if (!c->d->caps.draw_indirect_first_instance) { nvg_cmd_fail(c, -1, "%s: the device lacks drawIndirectFirstInstance", what); return -1; }
+    struct args_dev *a = dev_state(c->d);
+    if (!a || !a->CmdDrawIndirect || !a->CmdDrawIndexedIndirect) { nvg_cmd_fail(c, -1, "%s: no entry point", what); return -1; }
+    if (c->d->caps.multi_draw_indirect) {
+        if (indexed) a->CmdDrawIndexedIndirect(cb, b->buffer, off, count, stride);
+        else a->CmdDrawIndirect(cb, b->buffer, off, count, stride);
+        return 0;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        if (indexed) a->CmdDrawIndexedIndirect(cb, b->buffer, off + (uint64_t)i * stride, 1, 20);
+        else a->CmdDrawIndirect(cb, b->buffer, off + (uint64_t)i * stride, 1, 16);
+    }
+    return 0;
+}
 int nvg_args_draw_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off)
 {
     return draw_indirect(c, cb, b, off, 0);

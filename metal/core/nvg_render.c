@@ -2629,6 +2629,15 @@ __attribute__((weak)) int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCo
     nvg_cmd_fail(c, -1, "drawIndexedPrimitives:indirectBuffer: needs the arguments package (nvg_args.c), not linked");
     return -1;
 }
+__attribute__((weak)) int nvg_args_draw_indirect_n(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off,
+                                                 uint32_t count, uint32_t stride, int indexed);
+__attribute__((weak)) int nvg_args_draw_indirect_n(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off,
+                                                 uint32_t count, uint32_t stride, int indexed)
+{
+    (void)cb; (void)b; (void)off; (void)count; (void)stride; (void)indexed;
+    nvg_cmd_fail(c, -1, "executeCommandsInBuffer (GPU-encoded) needs the arguments package (nvg_args.c), not linked");
+    return -1;
+}
 static int indirect_draw(struct nvg_cmd *c, uint32_t prim, uint32_t itype, const struct nvg_buffer *ib, uint64_t ib_off,
                          const struct nvg_buffer *b, uint64_t off)
 {
@@ -2641,6 +2650,21 @@ static int indirect_draw(struct nvg_cmd *c, uint32_t prim, uint32_t itype, const
     struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
     int rc = 0;
     SEMU_DRAW(x, cb, if ((rc = ib ? nvg_args_draw_indexed_indirect(c, cb, b, off) : nvg_args_draw_indirect(c, cb, b, off))) return rc);
+    return rc;
+}
+int nvg_render_draw_indirect_n(struct nvg_cmd *c, uint32_t prim, uint32_t itype, const struct nvg_buffer *ib, const struct nvg_buffer *b,
+                               uint64_t off, uint32_t count, uint32_t stride)
+{
+    if (!enc(c, "executeCommandsInBuffer")) return -1;
+    if (!b) { nvg_cmd_fail(c, -1, "an indirect draw without an indirect buffer"); return -1; }
+    if (!count) return 0;
+    struct nvg_hz_use u = nvg_args_indirect_use(b);
+    if (nvg_render_use(c, &u, 1)) return -1;
+    VkCommandBuffer cb = nvg_render_prepare_draw(c, prim, ib, 0, itype);
+    if (!cb) return -1;
+    struct rcmd *x = nvg_cmd_ext(c, NVG_EXT_RENDER, NULL, NULL);
+    int rc = 0;
+    SEMU_DRAW(x, cb, if ((rc = nvg_args_draw_indirect_n(c, cb, b, off, count, stride, ib != NULL))) return rc);
     return rc;
 }
 int nvg_render_draw_indirect(struct nvg_cmd *c, uint32_t primitive, const struct nvg_buffer *indirect, uint64_t offset)

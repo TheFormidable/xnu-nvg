@@ -74,6 +74,8 @@ struct nvg_icb {
     struct nvg_icb_cmd *cmd;            /* desc.count */
     struct nvg_icb_bind *bind;          /* desc.count x (nbind[0] + nbind[1] + nbind[2]) */
     uint64_t version;                   /* CPU writes (atomic): checked at commit against every encoded execution */
+    struct nvg_device *gd;              /* M12 phase 2: the device of gpu */
+    struct nvg_buffer *gpu;             /* the records kernels write (nvg_icb_gpu.h), once the ICB is reachable from shaders */
 };
 
 /* 0, or -1 with the reason (types mixing render and compute, a type NVGMetal refuses, more than 31 buffers, no
@@ -116,6 +118,16 @@ int nvg_icb_blit_copy(struct nvg_cmd *c, const struct nvg_icb *src, uint32_t fir
  * commands and the render and compute paths skip bindings that do not change. Checks the range. */
 int nvg_icb_blit_optimize(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n);
 
+/* M12 phase 2: the ICB's memory for kernels (nvg_icb_gpu.h), made on the first call: its address is the command_buffer
+ * handle shaders get (gpuResourceID, argument buffers). The commands encoded so far are copied into it, and every
+ * later CPU or blit write goes to it too. From then on an execution reads the records on the GPU. 0, or -1/VkResult. */
+int nvg_icb_gpu_enable(struct nvg_device *d, struct nvg_icb *icb, uint64_t *address, char *why, size_t why_len);
+uint64_t nvg_icb_gpu_address(const struct nvg_icb *icb);   /* 0 until enabled */
+/* An execution of an enabled ICB in a render encoder: the records of the range are turned, on the GPU (nvg_icb_gather),
+ * into the indirect arguments of each candidate pipeline (cands: those made with supportIndirectCommandBuffers; with
+ * an inherited pipeline only the encoder's) and primitive type, and each candidate draws them. The buffers are the
+ * encoder's (a command's own buffers need the inherited ones), indexed draws read their indices from a copy. */
+int nvg_icb_execute_render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n, void *const *cands, uint32_t ncand);
 /* executeCommandsInBuffer:withRange: inside a render encoder (nvg_render_begin) or a compute encoder
  * (nvg_compute_begin). -1 when refused (the command buffer's error says why). */
 int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n);

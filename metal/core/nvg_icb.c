@@ -4,6 +4,7 @@
 #include "nvg_icb.h"
 #include "nvg_device_internal.h"
 #include "nvg_render.h"
+#include "nvg_icb_gpu.h"
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +17,47 @@ static struct nvg_icb_bind *binds(const struct nvg_icb *icb, uint32_t i, uint32_
 }
 static void wrote(struct nvg_icb *icb) { atomic_fetch_add((_Atomic uint64_t *)&icb->version, 1); }
 static uint64_t version(const struct nvg_icb *icb) { return atomic_load((_Atomic uint64_t *)&icb->version); }
+
+/* ---- GPU-visible memory (M12 phase 2, nvg_icb_gpu.h) ----------------------------------------------------------------- */
+static uint8_t *rec_at(const struct nvg_icb *icb, uint32_t i) { return (uint8_t *)icb->gpu->contents + nvg_icbg_record(i); }
+static void put32(uint8_t *r, uint32_t off, uint32_t v) { memcpy(r + off, &v, 4); }
+static void put64(uint8_t *r, uint32_t off, uint64_t v) { memcpy(r + off, &v, 8); }
+/* command i as the record a kernel would have written (a CPU write, or a blit's, on an ICB kernels can reach) */
+static void mirror(struct nvg_icb *icb, uint32_t i)
+{
+    if (!icb->gpu || i >= icb->desc.count) return;
+    const struct nvg_icb_cmd *x = &icb->cmd[i];
+    uint8_t *r = rec_at(icb, i);
+    memset(r, 0, NVG_ICBG_REC);
+    uint32_t f = 0;
+    if (x->kind == NVG_ICB_K_DRAW) {
+        f |= NVG_ICBG_F_ARMED;
+        put32(r, NVG_ICBG_DRAW, x->vertex_count); put32(r, NVG_ICBG_DRAW + 4, x->instance_count);
+        put32(r, NVG_ICBG_DRAW + 8, x->vertex_start); put32(r, NVG_ICBG_DRAW + 12, x->base_instance);
+    } else if (x->kind == NVG_ICB_K_DRAW_INDEXED) {
+        f |= NVG_ICBG_F_ARMED | NVG_ICBG_F_INDEXED | (x->index_type == NVG_INDEX_UINT32 ? NVG_ICBG_F_INDEX32 : 0);
+        put32(r, NVG_ICBG_DRAW, x->index_count); put32(r, NVG_ICBG_DRAW + 4, x->instance_count);
+        put32(r, NVG_ICBG_DRAW + 12, (uint32_t)x->base_vertex); put32(r, NVG_ICBG_DRAW + 16, x->base_instance);
+        put64(r, NVG_ICBG_INDEX, x->index_buffer ? x->index_buffer->address + x->index_offset : 0);
+    } else if (x->kind == NVG_ICB_K_GROUPS || x->kind == NVG_ICB_K_THREADS) {
+        f |= NVG_ICBG_F_ARMED | (x->kind == NVG_ICB_K_THREADS ? NVG_ICBG_F_THREADS : 0);
+        for (int k = 0; k < 3; k++) { put32(r, NVG_ICBG_GRID + 4 * k, x->size[k]); put32(r, NVG_ICBG_TG + 4 * k, x->tg[k]); }
+    }   /* a mesh draw stays a CPU command: kernels cannot encode one in Metal 3 */
+    if (x->barrier) f |= NVG_ICBG_F_BARRIER;
+    if (x->pipeline) { f |= NVG_ICBG_F_PSO; put64(r, NVG_ICBG_PSO, (uint64_t)(uintptr_t)x->pipeline); }
+    put32(r, NVG_ICBG_FLAGS, f); put32(r, NVG_ICBG_PRIM, x->primitive);
+    for (uint32_t t = 0; t < NVG_ICBG_TGLEN_N; t++) put32(r, NVG_ICBG_TGLEN + 4 * t, x->tg_len[t]);
+    for (uint32_t s = 0; s < 2; s++) {
+        const struct nvg_icb_bind *bb = binds(icb, i, s);
+        uint32_t set = 0;
+        for (uint32_t m = x->set[s]; m; m &= m - 1) {
+            uint32_t j = (uint32_t)__builtin_ctz(m);
+            if (!bb[j].b) continue;
+            put64(r, (s ? NVG_ICBG_FBUF : NVG_ICBG_VBUF) + 8 * j, bb[j].b->address + bb[j].off); set |= 1u << j;
+        }
+        put32(r, s ? NVG_ICBG_FSET : NVG_ICBG_VSET, set);
+    }
+}
 
 int nvg_icb_create(const struct nvg_icb_desc *d, struct nvg_icb **out, char *why, size_t why_len)
 {
@@ -47,7 +89,26 @@ int nvg_icb_create(const struct nvg_icb_desc *d, struct nvg_icb **out, char *why
 void nvg_icb_destroy(struct nvg_icb *icb)
 {
     if (!icb) return;
+    if (icb->gpu) nvg_buffer_destroy(icb->gd, icb->gpu);
     free(icb->cmd); free(icb->bind); free(icb);
+}
+
+uint64_t nvg_icb_gpu_address(const struct nvg_icb *icb) { return icb && icb->gpu ? icb->gpu->address : 0; }
+int nvg_icb_gpu_enable(struct nvg_device *d, struct nvg_icb *icb, uint64_t *address, char *why, size_t why_len)
+{
+    if (icb->gpu) { *address = icb->gpu->address; return 0; }
+    *address = 0;
+    if (icb->desc.types & (NVG_ICB_DRAW_MESH | NVG_ICB_DRAW_MESH_THREADS)) { nvg_say(why, why_len, "mesh draws are encoded by the CPU only"); return -1; }
+    struct nvg_buffer *b = NULL;
+    int r = nvg_buffer_create(d, nvg_icbg_bytes(icb->desc.count), NVG_STORAGE_SHARED, &b);
+    if (r || !b || !b->contents) { if (b) nvg_buffer_destroy(d, b); nvg_say(why, why_len, "the memory of %u commands: %d", icb->desc.count, r); return r ? r : -1; }
+    uint8_t *h = b->contents;
+    put32(h, 0, NVG_ICBG_MAGIC); put32(h, NVG_ICBG_H_COUNT, icb->desc.count);
+    put32(h, 8, icb->desc.types & NVG_ICB_COMPUTE_TYPES ? 2 : 1); put32(h, 12, NVG_ICBG_REC);
+    icb->gd = d; icb->gpu = b;
+    for (uint32_t i = 0; i < icb->desc.count; i++) mirror(icb, i);
+    *address = b->address;
+    return 0;
 }
 
 /* ---- CPU encoding --------------------------------------------------------------------------------------------------- */
@@ -63,7 +124,7 @@ int nvg_icb_reset_command(struct nvg_icb *icb, uint32_t i)
 {
     if (i >= icb->desc.count) return -1;
     reset_one(icb, i);
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_set_raster(struct nvg_icb *icb, uint32_t i, uint32_t what, const struct nvg_depth_stencil_desc *ds, uint32_t v,
@@ -82,7 +143,7 @@ int nvg_icb_set_raster(struct nvg_icb *icb, uint32_t i, uint32_t what, const str
     default: nvg_say(why, why_len, "raster state %u", what); return -1;
     }
     x->rset |= what;
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_set_pipeline(struct nvg_icb *icb, uint32_t i, void *p, char *why, size_t why_len)
@@ -90,7 +151,7 @@ int nvg_icb_set_pipeline(struct nvg_icb *icb, uint32_t i, void *p, char *why, si
     AT(i);
     if (icb->desc.inherit_pipeline) { nvg_say(why, why_len, "the indirect command buffer inherits its pipeline: commands set none"); return -1; }
     icb->cmd[i].pipeline = p;
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_set_buffer(struct nvg_icb *icb, uint32_t i, uint32_t s, uint32_t index, const struct nvg_buffer *b, uint64_t off,
@@ -103,7 +164,7 @@ int nvg_icb_set_buffer(struct nvg_icb *icb, uint32_t i, uint32_t s, uint32_t ind
     }
     binds(icb, i, s)[index] = (struct nvg_icb_bind){ b, off };
     if (b) icb->cmd[i].set[s] |= 1u << index; else icb->cmd[i].set[s] &= ~(1u << index);
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_set_vertex_stride(struct nvg_icb *icb, uint32_t i, uint32_t index, uint32_t stride, char *why, size_t why_len)
@@ -113,14 +174,14 @@ int nvg_icb_set_vertex_stride(struct nvg_icb *icb, uint32_t i, uint32_t index, u
     if (index >= 31) { nvg_say(why, why_len, "attributeStride: buffer index %u", index); return -1; }
     icb->cmd[i].vstride[index] = stride;
     icb->cmd[i].vstride_set |= 1u << index;
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_set_barrier(struct nvg_icb *icb, uint32_t i, uint32_t on)
 {
     if (i >= icb->desc.count) return -1;
     icb->cmd[i].barrier = on != 0;
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_set_threadgroup_length(struct nvg_icb *icb, uint32_t i, uint32_t slot, uint32_t length, char *why, size_t why_len)
@@ -132,7 +193,7 @@ int nvg_icb_set_threadgroup_length(struct nvg_icb *icb, uint32_t i, uint32_t slo
     }
     if (slot >= NVG_TG_SLOTS) { nvg_say(why, why_len, "threadgroup memory index %u (NVGMetal has %u)", slot, NVG_TG_SLOTS); return -1; }
     icb->cmd[i].tg_len[slot] = length;
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_draw(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t vertex_start, uint32_t vertex_count,
@@ -143,7 +204,7 @@ int nvg_icb_draw(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t v
     struct nvg_icb_cmd *x = &icb->cmd[i];
     x->kind = NVG_ICB_K_DRAW; x->primitive = primitive; x->vertex_start = vertex_start; x->vertex_count = vertex_count;
     x->instance_count = instance_count; x->base_instance = base_instance;
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3], const uint32_t mesh_local[3],
@@ -157,7 +218,7 @@ int nvg_icb_draw_mesh(struct nvg_icb *icb, uint32_t i, const uint32_t groups[3],
     x->kind = NVG_ICB_K_MESH;
     memcpy(x->size, groups, sizeof x->size); memcpy(x->tg, mesh_local, sizeof x->tg);
     if (object_local) memcpy(x->olocal, object_local, sizeof x->olocal); else memset(x->olocal, 0, sizeof x->olocal);
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_draw_indexed(struct nvg_icb *icb, uint32_t i, uint32_t primitive, uint32_t index_count, uint32_t index_type,
@@ -171,7 +232,7 @@ int nvg_icb_draw_indexed(struct nvg_icb *icb, uint32_t i, uint32_t primitive, ui
     x->kind = NVG_ICB_K_DRAW_INDEXED; x->primitive = primitive; x->index_count = index_count; x->index_type = index_type;
     x->index_buffer = index_buffer; x->index_offset = index_offset; x->instance_count = instance_count;
     x->base_vertex = base_vertex; x->base_instance = base_instance;
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 int nvg_icb_dispatch(struct nvg_icb *icb, uint32_t i, int threads, const uint32_t size[3], const uint32_t tg[3], char *why, size_t why_len)
@@ -185,7 +246,7 @@ int nvg_icb_dispatch(struct nvg_icb *icb, uint32_t i, int threads, const uint32_
     struct nvg_icb_cmd *x = &icb->cmd[i];
     x->kind = threads ? NVG_ICB_K_THREADS : NVG_ICB_K_GROUPS;
     memcpy(x->size, size, sizeof x->size); memcpy(x->tg, tg, sizeof x->tg);
-    wrote(icb);
+    wrote(icb); mirror(icb, i);
     return 0;
 }
 
@@ -203,6 +264,9 @@ int nvg_icb_blit_reset(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, u
 {
     if (!range_ok(c, icb, first, n, "resetCommandsInBuffer")) return -1;
     for (uint32_t i = 0; i < n; i++) reset_one(icb, first + i);
+    if (icb->gpu && n) {   /* in the command buffer's order: the GPU zeroes the records when it gets here */
+        if (nvg_blit_fill_buffer(c, icb->gpu, nvg_icbg_record(first), (uint64_t)n * NVG_ICBG_REC, 0)) return -1;
+    }
     return 0;
 }
 int nvg_icb_blit_copy(struct nvg_cmd *c, const struct nvg_icb *src, uint32_t first, uint32_t n, struct nvg_icb *dst, uint32_t dst_first)
@@ -224,6 +288,18 @@ int nvg_icb_blit_copy(struct nvg_cmd *c, const struct nvg_icb *src, uint32_t fir
             struct nvg_icb_bind *d = binds(dst, dst_first + j, s);
             if (dst->nbind[s]) memset(d, 0, dst->nbind[s] * sizeof *d);
             if (src->nbind[s]) memmove(d, binds(src, first + j, s), src->nbind[s] * sizeof *d);
+        }
+        if (dst->gpu && !src->gpu) mirror(dst, dst_first + j);
+    }
+    if (dst->gpu && src->gpu && n) {   /* what kernels wrote goes along, on the GPU and in order */
+        const uint64_t so = nvg_icbg_record(first), dof = nvg_icbg_record(dst_first), len = (uint64_t)n * NVG_ICBG_REC;
+        if (src->gpu == dst->gpu && so != dof) {   /* overlapping copies within one ICB: one record at a time, in the safe order */
+            for (uint32_t k = 0; k < n; k++) {
+                uint32_t j = dst_first > first ? n - 1 - k : k;
+                if (nvg_blit_copy_buffer(c, src->gpu, nvg_icbg_record(first + j), dst->gpu, nvg_icbg_record(dst_first + j), NVG_ICBG_REC)) return -1;
+            }
+        } else if (so != dof || src != dst) {
+            if (nvg_blit_copy_buffer(c, src->gpu, so, dst->gpu, dof, len)) return -1;
         }
     }
     return 0;
@@ -366,4 +442,84 @@ int nvg_icb_execute_compute(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t fir
     memcpy(c->tg_len, tg_len, sizeof tg_len);
     if (e || c->error) return -1;
     return remember(c, icb);
+}
+
+/* ---- executions of a GPU-encoded ICB (M12 phase 2) ------------------------------------------------------------------- */
+#define GATHER_PRIMS 5u              /* MTLPrimitiveType point, line, line strip, triangle, triangle strip */
+#define GATHER_MAX_DRAWS 262144u     /* records one execution may draw (slots x candidates x types x kinds) */
+#define GATHER_INDEX_BUDGET (256ull << 20)
+struct gather_tmp { struct nvg_device *d; struct nvg_buffer *args, *idx, *desc; };
+static void gather_free(void *ctx, struct nvg_cb *cb)
+{
+    (void)cb;
+    struct gather_tmp *g = ctx;
+    nvg_buffer_destroy(g->d, g->args); nvg_buffer_destroy(g->d, g->idx); nvg_buffer_destroy(g->d, g->desc);
+    free(g);
+}
+static uint32_t index_cap(uint32_t n)
+{
+    static uint32_t want;
+    if (!want) {
+        const char *e = getenv("NVG_ICB_INDEX_CAP");
+        long v = e ? strtol(e, NULL, 10) : 0;
+        want = v > 0 && v <= (1L << 26) ? (uint32_t)v : 65536u;
+    }
+    uint64_t fit = n ? GATHER_INDEX_BUDGET / 4 / n : want;
+    return fit < want ? (uint32_t)fit : want;
+}
+int nvg_icb_execute_render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n, void *const *cands, uint32_t ncand)
+{
+    if (!exec_ok(c, icb, first, n, NVG_ICB_RENDER_TYPES, "render")) return -1;
+    if (!icb->gpu) return nvg_icb_execute_render(c, icb, first, n);
+    if (!n) return 0;
+    struct nvg_kernel *k = c->d->icb_gather_kernel;
+    if (!k) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer of an ICB kernels encode: the device has no nvg_icb_gather kernel"); return -1; }
+    void *const none = NULL;
+    if (icb->desc.inherit_pipeline) { cands = &none; ncand = 1; }   /* records carry no pipeline: the encoder's draws them all */
+    if (!ncand) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer: no pipeline made with supportIndirectCommandBuffers"); return -1; }
+    const int want_ix = (icb->desc.types & NVG_ICB_DRAW_INDEXED) != 0, want_draw = (icb->desc.types & NVG_ICB_DRAW) != 0;
+    const uint32_t kinds = (uint32_t)want_ix + (uint32_t)want_draw;
+    const uint64_t ncomb = (uint64_t)ncand * GATHER_PRIMS * kinds;
+    if (!kinds || ncomb * n > GATHER_MAX_DRAWS) {
+        nvg_cmd_fail(c, -1, "executeCommandsInBuffer: %u commands x %llu candidates is over the %u indirect draws one execution records",
+                     n, (unsigned long long)ncomb, GATHER_MAX_DRAWS);
+        return -1;
+    }
+    const uint32_t cap = want_ix ? index_cap(n) : 0;
+    struct gather_tmp *g = calloc(1, sizeof *g);
+    if (!g) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "executeCommandsInBuffer"); return -1; }
+    g->d = c->d;
+    if (nvg_buffer_create(c->d, ncomb * n * 20, NVG_STORAGE_PRIVATE, &g->args) ||
+        nvg_buffer_create(c->d, want_ix && cap ? (uint64_t)n * cap * 4 : 4, NVG_STORAGE_PRIVATE, &g->idx) ||
+        nvg_buffer_create_staging(c->d, 16 + 16 * ncomb, &g->desc)) {
+        gather_free(g, NULL); nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "executeCommandsInBuffer: scratch"); return -1;
+    }
+    /* the candidates in the order the kernel numbers them: candidate, then kind (non-indexed first), then type */
+    uint8_t *w = g->desc->contents;
+    put32(w, 0, first); put32(w, 4, n); put32(w, 8, (uint32_t)ncomb); put32(w, 12, cap);
+    uint32_t m = 0;
+    for (uint32_t q = 0; q < ncand; q++)
+        for (uint32_t ix = want_draw ? 0 : 1; ix <= (uint32_t)want_ix; ix++)
+            for (uint32_t t = 0; t < GATHER_PRIMS; t++, m++) {
+                put64(w, 16 + 16 * m, (uint64_t)(uintptr_t)cands[q]); put32(w, 24 + 16 * m, t); put32(w, 28 + 16 * m, ix);
+            }
+    if (nvg_render_break(c, "executeCommandsInBuffer")) { gather_free(g, NULL); return -1; }
+    const struct nvg_buffer *bufs[4] = { icb->gpu, g->args, g->idx, g->desc };
+    const uint32_t threads[3] = { (uint32_t)(ncomb * n), 1, 1 }, tg[3] = { 64, 1, 1 };
+    if (nvg_cmd_builtin_dispatch(c, k, bufs, 4, threads, tg, 1) || nvg_cb_on_completed(c->cb, gather_free, g)) {
+        if (!c->error) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "executeCommandsInBuffer");
+        gather_free(g, NULL); return -1;   /* deferred destroys: the GPU may still read them */
+    }
+    struct nvg_render_saved *saved = icb->desc.inherit_pipeline ? NULL : nvg_render_save(c);
+    if (!icb->desc.inherit_pipeline && !saved) return -1;
+    int e = 0;
+    m = 0;
+    for (uint32_t q = 0; q < ncand && !e; q++) {
+        if (cands[q]) nvg_render_set_pipeline(c, cands[q]);
+        for (uint32_t ix = want_draw ? 0 : 1; ix <= (uint32_t)want_ix && !e; ix++)
+            for (uint32_t t = 0; t < GATHER_PRIMS && !e; t++, m++)
+                e = nvg_render_draw_indirect_n(c, t, ix ? NVG_INDEX_UINT32 : 0, ix ? g->idx : NULL, g->args, (uint64_t)m * n * 20, n, 20);
+    }
+    if (saved) nvg_render_restore(c, saved);
+    return e || c->error ? -1 : 0;
 }

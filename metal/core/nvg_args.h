@@ -146,6 +146,8 @@ struct nvg_hz_use nvg_args_indirect_use(const struct nvg_buffer *b);
  * (indexed) at off, a multiple of 4. -1 on a refused use (command buffer's error). */
 int nvg_args_draw_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off);
 int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off);
+int nvg_args_draw_indirect_n(struct nvg_cmd *c, VkCommandBuffer cb, const struct nvg_buffer *b, uint64_t off, uint32_t count,
+                             uint32_t stride, int indexed);
 
 /* ---- no-copy buffers ------------------------------------------------------------------------------------------- */
 /* A Shared buffer over the app's own pages (newBufferWithBytesNoCopy): the pages imported as VkDeviceMemory, the

@@ -8,6 +8,7 @@
 #include "test_render.c"
 #undef main
 #include "nvg_icb.h"
+#include "nvg_icb_gpu.h"
 #include "testdata/test_device_spv.h"
 
 static int contains(const char *s, const char *w) { return s && strstr(s, w) != NULL; }
@@ -527,6 +528,59 @@ static void t_icb_refusals(struct nvg_buffer *zero)
     nvg_icb_destroy(icb);
 }
 
+/* M12 phase 2: the memory kernels write; CPU commands copied into it as records; executions without the gather kernel refused */
+static void t_icb_gpu(struct nvg_buffer *zero)
+{
+    char why[200];
+    struct nvg_icb_desc d = { NVG_ICB_DRAW | NVG_ICB_DRAW_INDEXED, 0, 0, 2, 2, 0, 4, 0 };
+    struct nvg_icb *icb = NULL;
+    CHECK(nvg_icb_create(&d, &icb, why, sizeof why) == 0 && icb);
+    if (!icb) return;
+    void *pipe = (void *)(uintptr_t)0x1234;
+    CHECK(nvg_icb_set_pipeline(icb, 0, pipe, why, sizeof why) == 0);
+    CHECK(nvg_icb_set_buffer(icb, 0, NVG_ICB_STAGE_VERTEX, 1, zero, 8, why, sizeof why) == 0);
+    CHECK(nvg_icb_draw(icb, 0, 3, 5, 6, 2, 7, why, sizeof why) == 0);
+    CHECK(nvg_icb_gpu_address(icb) == 0);
+    uint64_t a = 0;
+    CHECK(nvg_icb_gpu_enable(D, icb, &a, why, sizeof why) == 0 && a && a == nvg_icb_gpu_address(icb));
+    const uint8_t *m = icb->gpu->contents;
+    uint32_t u; uint64_t q;
+    memcpy(&u, m, 4); CHECK(u == NVG_ICBG_MAGIC);
+    memcpy(&u, m + NVG_ICBG_H_COUNT, 4); CHECK(u == 4);
+    const uint8_t *r = m + nvg_icbg_record(0);
+    memcpy(&u, r + NVG_ICBG_FLAGS, 4); CHECK(u == (NVG_ICBG_F_ARMED | NVG_ICBG_F_PSO));
+    memcpy(&u, r + NVG_ICBG_PRIM, 4); CHECK(u == 3);
+    uint32_t dw[5]; memcpy(dw, r + NVG_ICBG_DRAW, sizeof dw);
+    CHECK(dw[0] == 6 && dw[1] == 2 && dw[2] == 5 && dw[3] == 7 && dw[4] == 0);
+    memcpy(&q, r + NVG_ICBG_PSO, 8); CHECK(q == 0x1234);
+    memcpy(&q, r + NVG_ICBG_VBUF + 8, 8); CHECK(q == zero->address + 8);
+    memcpy(&u, r + NVG_ICBG_VSET, 4); CHECK(u == 2);
+    /* a later CPU write lands in the records too */
+    CHECK(nvg_icb_draw_indexed(icb, 1, 4, 9, NVG_INDEX_UINT32, zero, 4, 1, -3, 2, why, sizeof why) == 0);
+    r = m + nvg_icbg_record(1);
+    memcpy(&u, r + NVG_ICBG_FLAGS, 4); CHECK(u == (NVG_ICBG_F_ARMED | NVG_ICBG_F_INDEXED | NVG_ICBG_F_INDEX32));
+    memcpy(dw, r + NVG_ICBG_DRAW, sizeof dw); CHECK(dw[0] == 9 && dw[1] == 1 && (int32_t)dw[3] == -3 && dw[4] == 2);
+    memcpy(&q, r + NVG_ICBG_INDEX, 8); CHECK(q == zero->address + 4);
+    CHECK(nvg_icb_reset_command(icb, 1) == 0);
+    memcpy(&u, r + NVG_ICBG_FLAGS, 4); CHECK(u == 0);
+    /* no gather kernel on this device: an execution is refused with the reason */
+    struct rfix f;
+    rfix_make(&f);
+    struct nvg_cmd *c = nvg_cmd_create(D, Q);
+    struct nvg_render_pass_desc pp = pass1(f.rt, NVG_LOAD_CLEAR, CLEAR_BLACK);
+    CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+    CHECK(nvg_icb_execute_render_gpu(c, icb, 0, 2, &pipe, 1) == -1 && contains(nvg_cmd_error_text(c), "nvg_icb_gather"));
+    nvg_render_end(c);
+    nvg_cmd_release(c);
+    rfix_free(&f);
+    /* mesh ICBs stay CPU-encoded */
+    struct nvg_icb_desc md = { NVG_ICB_DRAW_MESH, 0, 0, 2, 2, 0, 2, 0 };
+    struct nvg_icb *mi = NULL;
+    CHECK(nvg_icb_create(&md, &mi, why, sizeof why) == 0 && mi && nvg_icb_gpu_enable(D, mi, &a, why, sizeof why) == -1 && contains(why, "mesh"));
+    nvg_icb_destroy(mi);
+    nvg_icb_destroy(icb);
+}
+
 int main(void)
 {
     char why[256];
@@ -558,6 +612,7 @@ int main(void)
     t_icb_compute();
     t_icb_blit(zero);
     t_icb_refusals(zero);
+    t_icb_gpu(zero);
 
     nvg_buffer_destroy(D, zero);
     nvg_buffer_destroy(D, RB);
