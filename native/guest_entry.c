@@ -1300,15 +1300,16 @@ int nvg_guest_ioctl_abi(int fd,unsigned long request,...){
             fflush(stderr);errno=saved;*nvg_errno_location()=e;
         }
     }
-    if(rc||!arg)nvg_note_trail("ioctl fd=%d 0x%lx rc=%d errno=%d",fd,request,rc,rc<0?*nvg_errno_location():0);
+    /* trail lines keep their numbers; the text is made only if the ring is flushed (nvg_note.h) */
+    if(rc||!arg)nvg_note_trail("ioctl fd=%lld 0x%llx rc=%lld errno=%lld",(long long)fd,request,(long long)rc,(long long)(rc<0?*nvg_errno_location():0));
     else if(request==NVG_IOCTL_RM_CONTROL){const struct nvg_rm_control *c=arg;
-        nvg_note_trail("control object=0x%x cmd=0x%x size=%u status=0x%x",c->object,c->cmd,c->size,c->status);}
+        nvg_note_trail("control object=0x%llx cmd=0x%llx size=%llu status=0x%llx",c->object,c->cmd,c->size,c->status);}
     else if(request==NVG_IOCTL_HEAP32){const struct nvg_heap32 *h=arg;
-        nvg_note_trail("heap32 fn=%u status=0x%x type=%u flags=0x%x attr=0x%x size=0x%llx free=0x%llx",h->function,h->status,
-            h->data.alloc.type,h->data.alloc.flags,h->data.alloc.attr,(unsigned long long)h->data.alloc.size,(unsigned long long)h->free);}
+        nvg_note_trail("heap32 fn=%llu status=0x%llx type=%llu flags=0x%llx attr=0x%llx size=0x%llx free=0x%llx",h->function,h->status,
+            h->data.alloc.type,h->data.alloc.flags,h->data.alloc.attr,h->data.alloc.size,h->free);}
     else if(request==NVG_IOCTL_RM_ALLOC64){const struct nvg_rm_alloc64 *a=arg;
-        nvg_note_trail("alloc parent=0x%x object=0x%x class=0x%x status=0x%x",a->parent,a->object,a->cls,a->status);}
-    else nvg_note_trail("ioctl fd=%d 0x%lx ok",fd,request);
+        nvg_note_trail("alloc parent=0x%llx object=0x%llx class=0x%llx status=0x%llx",a->parent,a->object,a->cls,a->status);}
+    else nvg_note_trail("ioctl fd=%lld 0x%llx ok",(long long)fd,request);
     errno=saved;
     return rc;
 }

@@ -2,6 +2,12 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 19-dic-2026 (noche): runtime más rápido (nube, sin GPU todavía)
+
+- Los mutex, condiciones y rwlock de Linux que usa el ICD de NVIDIA ya no pasan por un candado global ni por una búsqueda lineal: tabla hash con 64 candados (PA1). En la nube, 8 hilos sobre 2000 mutex: 3411 → 83 ns por lock/unlock.
+- Las notas del runtime (el anillo que se vuelca antes de un rechazo) ya no toman un candado global ni formatean texto en cada ioctl correcto: se formatea solo al volcar (PA2). 328 → 79 ns por nota. No se pierde ninguna línea.
+- `test_abi_runtime.sh` en Linux: 0 FAIL. Falta compilar en el Mac y la tanda.
+
 ## 19-dic-2026 (madrugada): reinicio12
 
 **reinicio12-usb** (`k1-results/reinicio12-post-20261219-015549`): arranque limpio, 0 Xid, 0 pánicos y 0 rechazos de AMFI. Incluye NVGA 0.6.52 y final45 (tanda 55/0/3, compute 63/63, reflect 25/25, NGX 16/16). WindowServer corre con la recuperación tras Xid y la memoria aparcada se devolvió 5 de 5 veces.
