@@ -2,10 +2,16 @@
 # tools/nvg-smi (E2): a short nvidia-smi-style summary of the GPU from what the NVG kexts publish, without root.
 #   nvg-smi        once
 #   nvg-smi -l N   every N seconds (Ctrl-C ends)
-# Sources: NVGAccelerator's PerformanceStatistics (temperature, engine use, VRAM; read from the RM by the kext),
+# Without the NVML build (or with --ioreg), sources: NVGAccelerator's PerformanceStatistics (temperature, engine use, VRAM; read from the RM by the kext),
 # XnuNvgRM's xnvg-pcie / xnvg-state and NVGFramebuffer's current pixel clock. Power, clocks, P-state and fan are not
 # published by the kexts yet; they show as "-".
 set -u
+# NVIDIA's own NVML answers when the CUDA build is there (power, clocks, P-state, fan): native/cuda/nvg_smi.c,
+# built by native/cuda/build_cuda_dylib.sh. --ioreg keeps the kext-only summary below.
+X=$(cd "$(dirname "$0")/.." && pwd)
+if [ "${1:-}" != "--ioreg" ]; then
+  for b in "$X/build/nvg_smi" "$HOME/xnu-nvg-work/cuda/build/nvg_smi"; do [ -x "$b" ] && exec "$b" "$@"; done
+else shift; fi
 interval=0
 [ "${1:-}" = "-l" ] && interval="${2:-1}"
 
