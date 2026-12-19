@@ -1,0 +1,1 @@
+Bundle de 9664e9f6 (lleva ae9ee497, ee2e803, 74dd1df, 6763e3b, 10b22738). REFUSED: 16 FREE 0x5c000002 (libcuda) y 16 FORK_EXEC LaunchNGXUpdater, como final41-43. NGX 16/16 Init -> 0x1, 0 «unsupported hw».
