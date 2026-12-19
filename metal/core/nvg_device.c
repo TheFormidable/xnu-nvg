@@ -1523,7 +1523,22 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
         }
     }
     if (e) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return e < 0 ? (VkResult)e : VK_ERROR_OUT_OF_DEVICE_MEMORY; }
-    if ((r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset))) {
+    r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset);
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && nvg_dev_type_device_local(d, al->memory_type)) {
+        /* the bind itself needs VRAM the card no longer has: the buffer goes to system memory, as above */
+        const VkMemoryPropertyFlags host = d->mem.memoryTypes[al->memory_type].propertyFlags &
+                                           (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        const int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, host, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        struct nvg_allocation al2; uint8_t *b2 = NULL;
+        if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) && !alloc_retry(d, (uint32_t)sys, mr.size, mr.alignment, &al2, &b2)) {
+            if (!(r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al2.memory), al2.offset))) {
+                pthread_mutex_lock(&d->mu); nvg_free(d->alloc, al); pthread_mutex_unlock(&d->mu);
+                *al = al2; base = b2;
+                fprintf(stderr, "nvg: buffer of %llu bytes SPILLED to system memory: its bind was refused\n", (unsigned long long)mr.size);
+            } else { pthread_mutex_lock(&d->mu); nvg_free(d->alloc, &al2); pthread_mutex_unlock(&d->mu); }
+        }
+    }
+    if (r) {
         d->vk.DestroyBuffer(d->dev, *buf, NULL);
         pthread_mutex_lock(&d->mu); nvg_free(d->alloc, al); pthread_mutex_unlock(&d->mu);
         return r;
