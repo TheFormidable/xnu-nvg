@@ -1,0 +1,20 @@
+2026-12-19 17:05:13.140 Df kernel[0:335] (NVGAccelerator) NVGA: A4: superficie 42 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.146 Df kernel[0:335] (NVGAccelerator) NVGA: A4: superficie 62 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.150 Df kernel[0:335] (NVGAccelerator) NVGA: A4: superficie 107 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.203 Df kernel[0:335] (NVGAccelerator) NVGA: A4: superficie 115 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.206 Df kernel[0:335] (NVGAccelerator) NVGA: A4: superficie 117 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.209 Df kernel[0:335] (NVGAccelerator) NVGA: A4: superficie 120 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.254 Df kernel[0:7749] (NVGAccelerator) NVGA: A4: superficie 121 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.261 Df kernel[0:7749] (NVGAccelerator) NVGA: A4: superficie 103 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.268 Df kernel[0:7749] (NVGAccelerator) NVGA: A4: superficie 122 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.278 Df kernel[0:7749] (NVGAccelerator) NVGA: A4: superficie 125 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.285 Df kernel[0:7749] (NVGAccelerator) NVGA: A4: superficie 135 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.294 Df kernel[0:7749] (NVGAccelerator) NVGA: A4: superficie 136 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.304 Df kernel[0:7749] (NVGAccelerator) NVGA: A4: superficie 148 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-19 17:05:13.308 Df kernel[0:7749] (AppleMobileFileIntegrity) AMFI: Denying core dump for pid 4675 (Claude Helper)
+2026-12-19 17:05:13.624 Df cfprefsd[161:d553] [com.apple.xpc:connection] [0x7fb194e0bd40] invalidated because the client process (pid 4675) either cancelled the connection or exited
+2026-12-19 17:05:13.624 Df cfprefsd[374:da9d] [com.apple.xpc:connection] [0x7fd855714dd0] invalidated because the client process (pid 4675) either cancelled the connection or exited
+2026-12-19 17:05:13.624 Df lsd[389:dab5] [com.apple.xpc:connection] [0x7f9c400146f0] invalidated because the client process (pid 4675) either cancelled the connection or exited
+2026-12-19 17:05:13.862 Df launchservicesd[132:db9f] [com.apple.xpc:connection] [0x7fa4f0b2f9a0] invalidated because the client process (pid 4675) either cancelled the connection or exited
+2026-12-19 17:05:13.862 I  launchservicesd[132:db9f] [com.apple.launchservices:cas] CLIENT: 0x7fa4f0b0cae0/4675 Received XPC_ERROR on connection from our client, so invalidating it and our connection.
+2026-12-19 17:05:13.864 Df WindowServer[159:335] [com.apple.SkyLight:default] [ ConnectionDebug ] Closing conn 0x1e883, PID 4675 in session 257 on console

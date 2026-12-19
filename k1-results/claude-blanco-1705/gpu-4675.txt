@@ -1,0 +1,8 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-19 16:52:58.159 A  Claude Helper[4675:7749] (libsystem_info.dylib) Retrieve User by ID
+2026-12-19 16:52:58.168 A  Claude Helper[4675:7749] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-19 16:52:58.169 A  Claude Helper[4675:7749] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-19 16:52:58.239 A  Claude Helper[4675:7749] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-19 16:52:59.026 A  Claude Helper[4675:7749] (TCC) TCCAccessRequest() IPC
+2026-12-19 16:53:29.369 Df kernel[0:7872] process Claude Helper[4675] caught waking the CPU 45001 times over ~31 seconds, averaging 1439 wakes / second and violating a limit of 45000 wakes over 300 seconds.
+2026-12-19 17:05:13.308 Df kernel[0:7749] (AppleMobileFileIntegrity) AMFI: Denying core dump for pid 4675 (Claude Helper)

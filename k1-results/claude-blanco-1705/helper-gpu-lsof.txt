@@ -1,0 +1,10 @@
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGVideoDecoder
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_abi.dylib
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_tls.dylib
+/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib
+/Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libEGL_nvidia.so.620.70.06.nvgx
+/Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-eglcore.so.620.70.06.nvgx
+/Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-glsi.so.620.70.06.nvgx
+/Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-glvkspirv.so.620.70.06.nvgx
+/Library/GPUBundles/NVGMetal.bundle/Contents/vendor-local/620.70.06/libnvidia-gpucomp.so.620.70.06.nvgx

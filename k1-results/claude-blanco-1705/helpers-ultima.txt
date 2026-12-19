@@ -1,0 +1,8 @@
+568: 2026-12-19 16:26:00.432 A  Claude Helper[568:1186] (TCC) TCCAccessRequest() IPC
+614: 2026-12-19 16:26:01.012 Df Claude Helper[614:1468] [com.apple.xpc:connection] [0x11c00129700] invalidated after the last release of the connection object
+637: 	path: satisfied (Path is satisfied), interface: en0, ipv4, dns
+754: 2026-12-19 16:26:18.869 A  Claude Helper[754:1a47] (TCC) TCCAccessRequest() IPC
+766: 2026-12-19 16:26:23.914 Df Claude Helper[766:1b38] [com.apple.CoreAnalytics:client] Exiting exit handler.
+2811: 2026-12-19 16:33:53.948 A  Claude Helper[2811:3e5a] (TCC) TCCAccessRequest() IPC
+2841: 2026-12-19 16:34:22.766 A  Claude Helper[2841:4100] (TCC) TCCAccessRequest() IPC
+4675: 2026-12-19 16:52:59.026 A  Claude Helper[4675:7749] (TCC) TCCAccessRequest() IPC

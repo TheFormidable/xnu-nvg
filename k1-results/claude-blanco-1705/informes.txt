@@ -1,0 +1,1 @@
+-rw-rw----@ 1 root  _analyticsusers     4965 Dec 19 17:01 git_2026-12-19-170133_Mac-Pro-de-ike.diag

@@ -1,0 +1,16 @@
+2026-12-19 17:05:19.463 Df launchd[1:d91c] [user/501/com.apple.mdworker.shared.0E000000-0300-0000-0000-000000000000 [8873]:] exited due to SIGKILL | sent by mds[118], ran for 1910ms
+2026-12-19 17:05:19.463 Df launchd[1:d91c] [user/501/com.apple.mdworker.shared.0E000000-0300-0000-0000-000000000000 [8873]:] service state: exited
+2026-12-19 17:05:19.592 Df launchd[1:d7cb] [user/501/com.apple.mdworker.shared.01000000-0400-0000-0000-000000000000 [8914]:] exited due to SIGKILL | sent by mds[118], ran for 49ms
+2026-12-19 17:05:19.592 Df launchd[1:d7cb] [user/501/com.apple.mdworker.shared.01000000-0400-0000-0000-000000000000 [8914]:] service state: exited
+2026-12-19 17:05:19.894 Df launchd[1:da7b] [user/501/com.apple.mdworker.shared.03000000-0700-0000-0000-000000000000 [8919]:] exited due to SIGKILL | sent by mds[118], ran for 143ms
+2026-12-19 17:05:19.894 Df launchd[1:da7b] [user/501/com.apple.mdworker.shared.03000000-0700-0000-0000-000000000000 [8919]:] service state: exited
+2026-12-19 17:05:19.902 Df launchd[1:d7cb] [user/501/com.apple.mdworker.shared.10000000-0600-0000-0000-000000000000 [8920]:] exited due to SIGKILL | sent by mds[118], ran for 150ms
+2026-12-19 17:05:19.902 Df launchd[1:d7cb] [user/501/com.apple.mdworker.shared.10000000-0600-0000-0000-000000000000 [8920]:] service state: exited
+2026-12-19 17:05:19.902 Df launchd[1:da7b] [user/501/com.apple.mdworker.shared.08000000-0200-0000-0000-000000000000 [8918]:] exited due to SIGKILL | sent by mds[118], ran for 153ms
+2026-12-19 17:05:19.902 Df launchd[1:da7b] [user/501/com.apple.mdworker.shared.08000000-0200-0000-0000-000000000000 [8918]:] service state: exited
+2026-12-19 17:05:19.912 Df launchd[1:d7cb] [user/501/com.apple.mdworker.shared.06000000-0400-0000-0000-000000000000 [8913]:] exited due to SIGKILL | sent by mds[118], ran for 369ms
+2026-12-19 17:05:19.912 Df launchd[1:d7cb] [user/501/com.apple.mdworker.shared.06000000-0400-0000-0000-000000000000 [8913]:] service state: exited
+2026-12-19 17:05:19.933 Df launchd[1:da7b] [user/10092941/com.apple.distnoted.xpc.agent [8921]:] xpcproxy exited due to exit(78)
+2026-12-19 17:05:19.933 Df launchd[1:da7b] [user/10092941/com.apple.distnoted.xpc.agent [8921]:] exited due to exit(78), ran for 8ms
+2026-12-19 17:05:19.933 Df launchd[1:da7b] [user/10092941/com.apple.distnoted.xpc.agent [8921]:] service state: exited
+Timestamp               Ty Process[PID:TID]
