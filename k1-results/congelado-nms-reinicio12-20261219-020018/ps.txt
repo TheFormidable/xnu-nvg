@@ -1,0 +1,2 @@
+  159   10:00 Ss     3.1 694380 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer -daemon
+ 1393   05:15 S      3.3 3108944 /USERS/IKE/DESKTOP/NO MAN'S SKY.APP/CONTENTS/MACOS/NO MAN'S SKY
