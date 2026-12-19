@@ -6,9 +6,9 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 - Los mutex, condiciones y rwlock de Linux que usa el ICD de NVIDIA ya no pasan por un candado global ni por una búsqueda lineal: tabla hash con 64 candados (PA1). En la nube, 8 hilos sobre 2000 mutex: 3411 → 83 ns por lock/unlock.
 - Las notas del runtime (el anillo que se vuelca antes de un rechazo) ya no toman un candado global ni formatean texto en cada ioctl correcto: se formatea solo al volcar (PA2). 328 → 79 ns por nota. No se pierde ninguna línea.
-- Pipelines de Metal en varios hilos a la vez con `NVG_COMPILE_PARALLEL=1` (PA3, apagado hasta la tanda): la traducción AIR→NVVM ya no espera a las demás; el compilador de NVIDIA sigue en serie.
+- Pipelines de Metal en varios hilos a la vez (PA3), por defecto en las apps desde final47 (`NVG_COMPILE_PARALLEL=0` apaga; WindowServer solo con `=1`): la traducción AIR→NVVM ya no espera a las demás, y pedir pipelines mientras se precompila tarda la mitad (713 → 349 ms en la sonda M27).
 - air2nvvm lee de la biblioteca matemática solo lo que el shader usa (PA9): −20 % por traducción con matemáticas, salida idéntica.
-- `test_abi_runtime.sh` en Linux: 0 FAIL. Falta compilar en el Mac y la tanda.
+- Validado en final47 (d21b1a1f): test_abi 0 FAIL en el Mac, tanda 55/0/3 igual que final46.
 
 ## 19-dic-2026 (madrugada): reinicio12
 
