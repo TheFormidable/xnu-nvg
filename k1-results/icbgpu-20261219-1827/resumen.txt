@@ -1,0 +1,17 @@
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+icb 0x67c2000 pso 0x7fcabd014c00 idx 0x67c0300
+JIT session error: Operation not supported
+tile 0 (kernel draw): 0 of 512 wrong, centre 64,64,64,255, want 64,64,64,255
+tile 1 (kernel draw): 0 of 512 wrong, centre 255,64,64,255, want 255,64,64,255
+tile 2 (kernel draw): 0 of 512 wrong, centre 64,255,64,255, want 64,255,64,255
+tile 3 (kernel draw): 0 of 512 wrong, centre 255,255,64,255, want 255,255,64,255
+tile 4 (kernel indexed): 0 of 512 wrong, centre 64,64,255,255, want 64,64,255,255
+tile 5 (kernel indexed): 0 of 512 wrong, centre 255,64,255,255, want 255,64,255,255
+tile 6 (kernel reset): 0 of 512 wrong, centre 0,0,0,255, want 0,0,0,255
+tile 7 (CPU draw): 0 of 512 wrong, centre 255,255,255,255, want 255,255,255,255
+part 2 FAIL command buffer: command buffer : executeCommandsInBuffer: a kernel-encoded command's own buffers with a pipeline that has a vertex descriptor (its attributes are fetched from the encoder's vertex buffers); use inheritBuffers or vertex pulling
+ICBGPU FAIL
+Xid (log show --last 2m): ninguno
