@@ -16,6 +16,7 @@
  *   raster                     raster state set by indirect commands (Metal 3.1, M12): a front-culled draw leaves its
  *                              quadrant black, a back-culled one draws; the encoder's cull mode (none) is back after
  *   refusals                   what NVGMetal refuses ends visibly: a patch ICB is nil, a GPU-read range errors
+ *                              (and a render ICB has a gpuResourceID: kernels can encode it)
  * Phase 2 (claim ICB_GPU, not in the total until implemented): gpu-encode (the ICB in an argument buffer, encoded by a
  * kernel) and gpu-range (executeCommandsInBuffer:indirectBuffer:) print "section NAME FAIL 0/0 phase 2".
  * Last line: NVGMETAL_ICB PASS k/n, or FAIL. GPU work: run only in a GPU window. */
@@ -314,7 +315,8 @@ int main(int argc, char **argv)
             pt.maxVertexBufferBindCount = 1;
             id<MTLIndirectCommandBuffer> pi = [d newIndirectCommandBufferWithDescriptor:pt maxCommandCount:1 options:MTLResourceStorageModeShared];
             check(pi == nil, @"refusals: a patch ICB is nil (no tessellation)");
-            check(!ricb || ricb.gpuResourceID._impl == 0, @"refusals: gpuResourceID 0 (no GPU encoding)");
+            /* M12 (19-dic): a render ICB that kernels encode (icbgpu 16/16); gpuResourceID is its GPU address */
+            check(!ricb || ricb.gpuResourceID._impl != 0, @"refusals: gpuResourceID set (render ICB that kernels can encode)");
             if (ricb) {
                 id<MTLBuffer> range = [d newBufferWithLength:8 options:MTLResourceStorageModeShared];
                 const uint32_t r[2] = { 0, 1 };
