@@ -68,7 +68,10 @@ static void reasons(unsigned long long r, char *out, size_t len)
     out[0] = 0;
     for (size_t i = 0; i < sizeof t / sizeof *t; i++)
         if (r & t[i].bit) { strlcat(out, out[0] ? "," : "", len); strlcat(out, t[i].name, len); }
-    if (!out[0]) strlcpy(out, r ? "other" : "none", len);
+    unsigned long long known = 0;
+    for (size_t i = 0; i < sizeof t / sizeof *t; i++) known |= t[i].bit;
+    if (r & ~known) { char x[32]; snprintf(x, sizeof x, "%sother(0x%llx)", out[0] ? "," : "", r & ~known); strlcat(out, x, len); }
+    if (!out[0]) strlcpy(out, "none", len);
 }
 static void procs(dev_t_ d)
 {
