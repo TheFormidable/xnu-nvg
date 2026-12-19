@@ -1,0 +1,5 @@
+2026-12-19 16:26:17 [info] GPU process gone: { type: 'GPU', reason: 'crashed', exitCode: 5, serviceName: 'GPU' }
+2026-12-19 16:33:52 [info] GPU process gone: { type: 'GPU', reason: 'crashed', exitCode: 5, serviceName: 'GPU' }
+2026-12-19 16:34:21 [info] GPU process gone: { type: 'GPU', reason: 'crashed', exitCode: 5, serviceName: 'GPU' }
+2026-12-19 16:52:58 [info] GPU process gone: { type: 'GPU', reason: 'crashed', exitCode: 5, serviceName: 'GPU' }
+2026-12-19 17:05:13 [info] GPU process gone: { type: 'GPU', reason: 'crashed', exitCode: 11, serviceName: 'GPU' }

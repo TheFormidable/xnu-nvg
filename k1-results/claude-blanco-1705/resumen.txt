@@ -15,3 +15,13 @@ NVGMetal y la clausura vendor-local).
 Causa probable: fallo dentro del GPU process de Chromium/Electron sobre NVGMetal al volver al frente, ligado a la reimportación
 de IOSurfaces con id reutilizado (A4) o a una espera de GPU que su vigilante convierte en abort. Hace falta el motivo exacto:
 proponer NVG_CRASH_LOG en el GPU process o lanzar Claude con --enable-logging=stderr --v=1 para ver el «GPU process exited».
+
+Ampliación (22:14Z) — señal y motivo de las 5 caídas, según ~/Library/Logs/Claude/main.log («GPU process gone»):
+  16:26:17 pid 568 exitCode 5 · 16:33:52 pid 754 exitCode 5 · 16:34:21 pid 2811 exitCode 5 · 16:52:58 pid 2841 exitCode 5
+  · 17:05:13 pid 4675 exitCode 11. Todas reason 'crashed'.
+  exitCode = número de señal: 5 = SIGTRAP (en Chromium/macOS es un CHECK fallido o el vigilante de GPU que mata un proceso
+  colgado; a las 16:52:57 main.log marca «trigger=stall» justo 1 s antes), 11 = SIGSEGV (acceso a memoria inválida; a las 17:05,
+  justo tras retirar NVGA 13 planos de IOSurfaces con id reutilizado).
+  runningboardd/launchd no dan nada más (solo AMFI niega el core dump y los servicios cierran la conexión).
+  El GPU process usa NVGMetal (ANGLE sobre Metal, sin --use-angle en la línea de comandos): carga NVGMetal.bundle, libnvg_vulkan y
+  la clausura vendor-local (helper-gpu-lsof.txt); no carga NVGGL.
