@@ -31,6 +31,7 @@
 #include <time.h>
 #include <dlfcn.h>
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,6 +43,12 @@ typedef PFN_vkVoidFunction (*PFN_icd_gipa)(VkInstance, const char *);
 static PFN_icd_gipa real_gipa;
 static VkResult (*real_negotiate)(uint32_t *);
 static pthread_once_t load_once = PTHREAD_ONCE_INIT;
+/* the facade's zero-copy entry points (nvg_icd.c, the same NVGGL uses): an IOSurface plane's own video memory as memory
+ * of this driver (vram_fd), its name for the kernel (refresh) and "the GPU wrote it" (dirty). All four or none. */
+static int (*sf_vram_fd)(uint32_t, uint32_t, uint64_t);
+static int (*sf_vram_close)(int);
+static int (*sf_refresh)(uint32_t, uint32_t, uint64_t, uint32_t *, uint32_t *);
+static int (*sf_dirty)(uint32_t, uint32_t, uint32_t, uint32_t *);
 static void load_facade(void)
 {
     Dl_info di;
@@ -57,6 +64,11 @@ static void load_facade(void)
     real_gipa = (PFN_icd_gipa)dlsym(h, "vk_icdGetInstanceProcAddr");
     real_negotiate = (VkResult (*)(uint32_t *))dlsym(h, "vk_icdNegotiateLoaderICDInterfaceVersion");
     if (!real_gipa || !real_negotiate) real_gipa = NULL, real_negotiate = NULL;
+    sf_vram_fd = (int (*)(uint32_t, uint32_t, uint64_t))dlsym(h, "nvg_surface_vram_fd_v1");
+    sf_vram_close = (int (*)(int))dlsym(h, "nvg_surface_vram_close_v1");
+    sf_refresh = (int (*)(uint32_t, uint32_t, uint64_t, uint32_t *, uint32_t *))dlsym(h, "nvg_surface_refresh_v1");
+    sf_dirty = (int (*)(uint32_t, uint32_t, uint32_t, uint32_t *))dlsym(h, "nvg_surface_dirty_v1");
+    if (!sf_vram_fd || !sf_vram_close || !sf_refresh || !sf_dirty) sf_vram_fd = NULL;
 }
 static int loaded(void) { pthread_once(&load_once, load_facade); return real_gipa != NULL; }
 
@@ -142,6 +154,7 @@ static VkResult VKAPI_CALL w_EnumerateDeviceExtensionProperties(VkPhysicalDevice
 struct dev {
     VkDevice d; VkPhysicalDevice pd; PFN_vkGetDeviceProcAddr gdpa;
     uint32_t qfam; VkQueue q; pthread_mutex_t qlock;   /* the first queue the app asked for: acquire's empty submits */
+    int zc;                                            /* VK_KHR_external_memory_fd is on: zero-copy swapchains */
     struct dev *next;
 };
 static struct dev *devs;
@@ -163,10 +176,27 @@ static VkResult VKAPI_CALL w_CreateDevice(VkPhysicalDevice pd, const VkDeviceCre
     VkDeviceCreateInfo c = *ci;
     const char **v = strip(ci->ppEnabledExtensionNames, ci->enabledExtensionCount, &c.enabledExtensionCount);
     c.ppEnabledExtensionNames = v;
-    VkResult r = IPROC(g_instance, vkCreateDevice)(pd, &c, a, out);
+    /* zero-copy presentation imports IOSurface video memory (OPAQUE_FD): the device needs external_memory_fd; asked only
+     * when the facade has the surface entry points, and without it on a refusal (the CPU copy then) */
+    int zc = 0;
+    if (sf_vram_fd) {
+        int have = 0;
+        for (uint32_t i = 0; i < c.enabledExtensionCount; i++) have |= !strcmp(v[i], VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME);
+        const char **w = calloc(c.enabledExtensionCount + 1, sizeof *w);
+        if (w) {
+            memcpy(w, v, c.enabledExtensionCount * sizeof *w);
+            uint32_t n = c.enabledExtensionCount;
+            if (!have) w[n++] = VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME;
+            VkDeviceCreateInfo z = c; z.enabledExtensionCount = n; z.ppEnabledExtensionNames = w;
+            zc = IPROC(g_instance, vkCreateDevice)(pd, &z, a, out) == VK_SUCCESS;
+            free(w);
+        }
+    }
+    VkResult r = zc ? VK_SUCCESS : IPROC(g_instance, vkCreateDevice)(pd, &c, a, out);
     free(v);
     if (r != VK_SUCCESS) return r;
     struct dev *e = calloc(1, sizeof *e);
+    e->zc = zc;
     e->d = *out; e->pd = pd;
     e->gdpa = IPROC(g_instance, vkGetDeviceProcAddr);
     e->qfam = ci->queueCreateInfoCount ? ci->pQueueCreateInfos[0].queueFamilyIndex : 0;
@@ -277,7 +307,7 @@ static VkResult VKAPI_CALL w_GetPhysicalDeviceSurfacePresentModesKHR(VkPhysicalD
 /* ---- swapchains ----------------------------------------------------------------------------------------------------- */
 #define NSURF 3
 struct img { VkImage im; VkDeviceMemory mem; VkBuffer buf; VkDeviceMemory bmem; void *map; VkCommandBuffer cb; VkFence done;
-             int acquired, copying; };
+             int acquired, copying; uint32_t z; };
 struct sc {
     struct dev *dv; CAMetalLayer *layer; VkExtent2D ext; VkFormat fmt; int coherent; VkDeviceSize pitch, bytes;
     uint32_t n, next; struct img *im; VkCommandPool pool; uint32_t pool_fam;
@@ -289,6 +319,11 @@ struct sc {
     /* NVG_VKAPPS stats, every 2 s to the unified log: frames presented by the app, shown, dropped (MAILBOX), and the mean
      * time of each step of the presenter (fence wait, vblank wait, copy to the IOSurface, CoreAnimation commit) */
     uint64_t st_t0, st_pres, st_shown, st_drop, st_fence, st_vsync, st_copy, st_commit;
+    /* zero-copy: the frame is copied by the GPU into the video memory of one of nz IOSurfaces (never the one the layer
+     * shows, nor one still queued), the kernel is told the GPU wrote it, and the layer takes the IOSurface: no CPU copy
+     * and WindowServer reads video memory. zc 0: the CPU copy (host buffer + memcpy) as before. */
+    int zc; uint32_t nz, zshown;
+    struct zsurf { IOSurfaceRef surf; uint32_t id, block, refs; VkBuffer buf; VkDeviceMemory mem; uint64_t row, bytes; } zs[10];
     VkPresentModeKHR mode; pthread_t th; pthread_mutex_t qlock; pthread_cond_t qcond; uint32_t *q; uint32_t qn; int qinit, th_on, stop;
 };
 static void *presenter(void *arg);
@@ -369,6 +404,11 @@ static void sc_free(struct sc *s, const VkAllocationCallbacks *a)
     free(s->q);
     if (s->link) { CVDisplayLinkStop(s->link); CVDisplayLinkRelease(s->link); }   /* Stop returns after the callback */
     if (s->vinit) { pthread_cond_destroy(&s->vcond); pthread_mutex_destroy(&s->vlock); }
+    for (uint32_t z = 0; z < s->nz; z++) {
+        if (s->zs[z].buf) DPROC(dv, vkDestroyBuffer)(dv->d, s->zs[z].buf, a);
+        if (s->zs[z].mem) DPROC(dv, vkFreeMemory)(dv->d, s->zs[z].mem, a);
+        if (s->zs[z].surf) CFRelease(s->zs[z].surf);
+    }
     if (s->pool) DPROC(dv, vkDestroyCommandPool)(dv->d, s->pool, a);
     for (int i = 0; i < NSURF; i++) if (s->surf[i]) CFRelease(s->surf[i]);
     if (s->layer) CFRelease((CFTypeRef)s->layer);
@@ -381,6 +421,107 @@ static IOSurfaceRef new_surface(VkExtent2D e)
                              (id)kIOSurfacePixelFormat: @((uint32_t)'BGRA') };
         return IOSurfaceCreate((CFDictionaryRef)p);
     }
+}
+static IOSurfaceRef new_surface_row(VkExtent2D e, size_t row)
+{
+    @autoreleasepool {
+        NSDictionary *p = @{ (id)kIOSurfaceWidth: @(e.width), (id)kIOSurfaceHeight: @(e.height), (id)kIOSurfaceBytesPerElement: @4,
+                             (id)kIOSurfaceBytesPerRow: @(row), (id)kIOSurfacePixelFormat: @((uint32_t)'BGRA') };
+        return IOSurfaceCreate((CFDictionaryRef)p);
+    }
+}
+static void zc_log(const char *fmt, ...)
+{
+    static os_log_t h;
+    if (!h) h = os_log_create("com.theformidable.xnu-nvg.metal", "vkapps");
+    char t[512];
+    va_list ap; va_start(ap, fmt); vsnprintf(t, sizeof t, fmt, ap); va_end(ap);
+    os_log(h, "%{public}s", t);
+}
+/* Zero-copy surfaces, as NVGGL's present surface (rows of 256 bytes, whole pages; vram_fd, import, refresh for the
+ * block). 1 when all nz are ready; 0 (nothing kept, the CPU copy) when any step is refused, with the step logged. */
+static int zc_setup(struct sc *s, const VkAllocationCallbacks *a)
+{
+    struct dev *dv = s->dv;
+    if (!dv->zc || !sf_vram_fd) return 0;
+    const uint64_t row = ((uint64_t)s->ext.width * 4 + 255) & ~(uint64_t)255;
+    const uint64_t bytes = (row * s->ext.height + 4095) & ~(uint64_t)4095;
+    s->nz = s->n + 2 > 10 ? 10 : s->n + 2;   /* the shown one, every queued one, and one to write */
+    const char *step = "surface";
+    int err = 0;
+    for (uint32_t z = 0; z < s->nz; z++) {
+        struct zsurf *q = &s->zs[z];
+        q->row = row; q->bytes = bytes;
+        if (!(q->surf = new_surface_row(s->ext, (size_t)row))) goto fail;
+        q->id = IOSurfaceGetID(q->surf);
+        step = "buffer";
+        VkExternalMemoryBufferCreateInfo eb = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, NULL,
+                                                VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
+        VkBufferCreateInfo bc = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, 0, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                  VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+        if ((err = DPROC(dv, vkCreateBuffer)(dv->d, &bc, a, &q->buf))) goto fail;
+        VkMemoryRequirements mr;
+        DPROC(dv, vkGetBufferMemoryRequirements)(dv->d, q->buf, &mr);
+        uint32_t t = mem_type(dv, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        step = "vram_fd";
+        int fd = sf_vram_fd(q->id, 0, bytes);
+        if (fd < 0 || t == UINT32_MAX) { if (fd >= 0) sf_vram_close(fd); err = fd; goto fail; }
+        step = "import";
+        VkImportMemoryFdInfoKHR im = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, fd };
+        VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &im, mr.size > bytes ? mr.size : bytes, t };
+        if ((err = DPROC(dv, vkAllocateMemory)(dv->d, &ai, a, &q->mem))) { sf_vram_close(fd); goto fail; }   /* the import owns fd on success */
+        step = "bind";
+        if ((err = DPROC(dv, vkBindBufferMemory)(dv->d, q->buf, q->mem, 0))) goto fail;
+        step = "refresh";
+        uint32_t st = UINT32_MAX;
+        if (sf_refresh(q->id, 0, bytes, &st, &q->block) || st || !q->block) { err = (int)st; goto fail; }
+    }
+    s->zc = 1; s->zshown = UINT32_MAX;
+    zc_log("NVG_VKAPPS zero-copy %ux%u: %u surfaces, row %llu, %llu bytes", s->ext.width, s->ext.height, s->nz,
+           (unsigned long long)row, (unsigned long long)bytes);
+    return 1;
+fail:
+    zc_log("NVG_VKAPPS zero-copy %ux%u refused at %s (%d): CPU copy", s->ext.width, s->ext.height, step, err);
+    for (uint32_t z = 0; z < s->nz; z++) {
+        struct zsurf *q = &s->zs[z];
+        if (q->buf) DPROC(dv, vkDestroyBuffer)(dv->d, q->buf, a);
+        if (q->mem) DPROC(dv, vkFreeMemory)(dv->d, q->mem, a);
+        if (q->surf) CFRelease(q->surf);
+        memset(q, 0, sizeof *q);
+    }
+    s->nz = 0;
+    return 0;
+}
+/* the copy of image m into zero-copy surface z, recorded at each present (the target changes) */
+static VkResult zc_record(struct sc *s, struct img *m, uint32_t z)
+{
+    struct dev *dv = s->dv;
+    /* a mailbox drop frees the image before its copy ends: the buffer is reset only once it has run */
+    VkResult r = DPROC(dv, vkWaitForFences)(dv->d, 1, &m->done, VK_TRUE, UINT64_MAX);
+    if (!r) r = DPROC(dv, vkResetCommandBuffer)(m->cb, 0);
+    if (r) return r;
+    VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
+    DPROC(dv, vkBeginCommandBuffer)(m->cb, &bi);
+    VkImageMemoryBarrier b = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_TRANSFER_READ_BIT,
+                               VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                               VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, m->im, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+    DPROC(dv, vkCmdPipelineBarrier)(m->cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &b);
+    VkBufferImageCopy cp = { 0, (uint32_t)(s->zs[z].row / 4), 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 },
+                             { s->ext.width, s->ext.height, 1 } };
+    DPROC(dv, vkCmdCopyImageToBuffer)(m->cb, m->im, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->zs[z].buf, 1, &cp);
+    b.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT; b.dstAccessMask = 0;
+    b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL; b.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    DPROC(dv, vkCmdPipelineBarrier)(m->cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1, &b);
+    return DPROC(dv, vkEndCommandBuffer)(m->cb);
+}
+/* a surface to write: not the one the layer shows, not one queued (qlock held); with nz = n + 2 there is always one */
+static uint32_t zc_pick(struct sc *s)
+{
+    for (uint32_t k = 1; k <= s->nz; k++) {
+        uint32_t z = ((s->zshown == UINT32_MAX ? s->nz - 1 : s->zshown) + k) % s->nz;
+        if (z != s->zshown && !s->zs[z].refs) return z;
+    }
+    return UINT32_MAX;
 }
 static VkResult VKAPI_CALL w_CreateSwapchainKHR(VkDevice d, const VkSwapchainCreateInfoKHR *ci, const VkAllocationCallbacks *a,
                                                 VkSwapchainKHR *out)
@@ -401,8 +542,10 @@ static VkResult VKAPI_CALL w_CreateSwapchainKHR(VkDevice d, const VkSwapchainCre
     VkResult r = VK_ERROR_OUT_OF_HOST_MEMORY;
     if (!s->im) goto fail;
     s->pool_fam = dv->qfam;
-    VkCommandPoolCreateInfo pci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, s->pool_fam };
+    VkCommandPoolCreateInfo pci = { VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL,
+                                    VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, s->pool_fam };
     if ((r = DPROC(dv, vkCreateCommandPool)(d, &pci, a, &s->pool))) goto fail;
+    zc_setup(s, a);
     for (uint32_t i = 0; i < s->n; i++) {
         struct img *m = &s->im[i];
         VkImageCreateInfo ic = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
@@ -420,6 +563,15 @@ static VkResult VKAPI_CALL w_CreateSwapchainKHR(VkDevice d, const VkSwapchainCre
                                     mem_type(dv, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) };
         if (ai.memoryTypeIndex == UINT32_MAX) ai.memoryTypeIndex = mem_type(dv, mr.memoryTypeBits, 0);
         if ((r = DPROC(dv, vkAllocateMemory)(d, &ai, a, &m->mem)) || (r = DPROC(dv, vkBindImageMemory)(d, m->im, m->mem, 0))) goto fail;
+        VkFenceCreateInfo fc0 = { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, NULL, VK_FENCE_CREATE_SIGNALED_BIT };
+        VkCommandBufferAllocateInfo cai0 = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, s->pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1 };
+        if (s->zc) {   /* the copy is recorded at each present, to the surface picked then */
+            if ((r = DPROC(dv, vkCreateFence)(d, &fc0, a, &m->done))) goto fail;
+            if ((r = DPROC(dv, vkAllocateCommandBuffers)(d, &cai0, &m->cb))) goto fail;
+            *(void **)m->cb = *(void **)d;
+            m->z = UINT32_MAX;
+            continue;
+        }
 
         VkBufferCreateInfo bc = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, s->bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                                   VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
@@ -457,7 +609,7 @@ static VkResult VKAPI_CALL w_CreateSwapchainKHR(VkDevice d, const VkSwapchainCre
                                         0, 0, NULL, 1, &hb, 1, &b);
         if ((r = DPROC(dv, vkEndCommandBuffer)(m->cb))) goto fail;
     }
-    for (int i = 0; i < NSURF; i++) if (!(s->surf[i] = new_surface(s->ext))) { r = VK_ERROR_OUT_OF_HOST_MEMORY; goto fail; }
+    if (!s->zc) for (int i = 0; i < NSURF; i++) if (!(s->surf[i] = new_surface(s->ext))) { r = VK_ERROR_OUT_OF_HOST_MEMORY; goto fail; }
     s->mode = ci->presentMode == VK_PRESENT_MODE_MAILBOX_KHR || ci->presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR
             ? ci->presentMode : VK_PRESENT_MODE_FIFO_KHR;
     r = VK_ERROR_OUT_OF_HOST_MEMORY;
@@ -528,9 +680,35 @@ static CALayer *content_layer(CAMetalLayer *l)
     return c;
 }
 /* the image's copy is over: its rows go to the layer */
+static void set_contents(struct sc *s, IOSurfaceRef surf)
+{
+    @autoreleasepool {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        CALayer *c = content_layer(s->layer);
+        c.frame = s->layer.bounds;
+        c.contentsScale = s->layer.contentsScale;
+        c.contents = (id)surf;
+        [CATransaction commit];
+        if (![NSThread isMainThread]) [CATransaction flush];
+    }
+}
+/* zero-copy: the GPU already wrote the surface's VRAM; tell the surface so (as NVGGL after its blit) and show it */
+static void show_zc(struct sc *s, struct img *m)
+{
+    struct zsurf *q = &s->zs[m->z];
+    const uint64_t c0 = now_ns();
+    uint32_t st = 0;
+    sf_dirty(q->id, 0, q->block, &st);
+    s->shown++;
+    const uint64_t c1 = now_ns();
+    set_contents(s, q->surf);
+    s->st_copy += c1 - c0; s->st_commit += now_ns() - c1;
+}
 static void show(struct sc *s, struct img *m)
 {
     struct dev *dv = s->dv;
+    if (s->zc) { show_zc(s, m); return; }
     if (!s->coherent) {
         VkMappedMemoryRange mr = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, m->bmem, 0, VK_WHOLE_SIZE };
         DPROC(dv, vkInvalidateMappedMemoryRanges)(dv->d, 1, &mr);
@@ -546,16 +724,7 @@ static void show(struct sc *s, struct img *m)
     dump_frame(s, dst, row);
     IOSurfaceUnlock(surf, 0, NULL);
     const uint64_t c1 = now_ns();
-    @autoreleasepool {
-        [CATransaction begin];
-        [CATransaction setDisableActions:YES];
-        CALayer *c = content_layer(s->layer);
-        c.frame = s->layer.bounds;
-        c.contentsScale = s->layer.contentsScale;
-        c.contents = (id)surf;
-        [CATransaction commit];
-        if (![NSThread isMainThread]) [CATransaction flush];
-    }
+    set_contents(s, surf);
     s->st_copy += c1 - c0; s->st_commit += now_ns() - c1;
 }
 /* The presenter thread. FIFO shows every queued image in order, one per vblank; MAILBOX/IMMEDIATE show only the newest
@@ -586,7 +755,11 @@ static void *presenter(void *arg)
         uint32_t i = s->q[0];
         if (s->mode != VK_PRESENT_MODE_FIFO_KHR) {
             i = s->q[s->qn - 1];
-            for (uint32_t k = 0; k + 1 < s->qn; k++) s->im[s->q[k]].copying = 0;
+            for (uint32_t k = 0; k + 1 < s->qn; k++) {
+                struct img *o = &s->im[s->q[k]];
+                o->copying = 0;
+                if (s->zc && o->z != UINT32_MAX) { s->zs[o->z].refs--; o->z = UINT32_MAX; }
+            }
             s->st_drop += s->qn - 1;
             s->qn = 1; s->q[0] = i;
             pthread_cond_broadcast(&s->qcond);
@@ -594,17 +767,24 @@ static void *presenter(void *arg)
         pthread_mutex_unlock(&s->qlock);
         struct img *m = &s->im[i];
         uint64_t t0 = now_ns();
+        int ok = 0;
         if (DPROC(dv, vkWaitForFences)(dv->d, 1, &m->done, VK_TRUE, UINT64_MAX) == VK_SUCCESS) {
             uint64_t t1 = now_ns();
             if (s->mode == VK_PRESENT_MODE_FIFO_KHR) vsync_wait(s);
             uint64_t t2 = now_ns();
             show(s, m);
+            ok = 1;
             s->st_fence += t1 - t0; s->st_vsync += t2 - t1; s->st_shown++;
         }
         pthread_mutex_lock(&s->qlock);
         memmove(s->q, s->q + 1, (s->qn - 1) * sizeof *s->q);
         s->qn--;
         m->copying = 0;
+        if (s->zc && m->z != UINT32_MAX) {   /* the shown surface stays held by zshown until the next one replaces it */
+            s->zs[m->z].refs--;
+            if (ok) s->zshown = m->z;
+            m->z = UINT32_MAX;
+        }
         stats_tick(s);
         pthread_cond_broadcast(&s->qcond);
     }
@@ -665,12 +845,26 @@ static VkResult VKAPI_CALL w_QueuePresentKHR(VkQueue q, const VkPresentInfoKHR *
             VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO };
             if (!k) { si.waitSemaphoreCount = pi->waitSemaphoreCount; si.pWaitSemaphores = pi->pWaitSemaphores; si.pWaitDstStageMask = st; }
             si.commandBufferCount = 1; si.pCommandBuffers = &m->cb;
+            if (s->zc) {
+                pthread_mutex_lock(&s->qlock);
+                m->z = zc_pick(s);
+                if (m->z != UINT32_MAX) s->zs[m->z].refs++;
+                pthread_mutex_unlock(&s->qlock);
+                if (m->z == UINT32_MAX || zc_record(s, m, m->z)) {   /* cannot happen with nz = n + 2; never a torn frame */
+                    if (m->z != UINT32_MAX) { pthread_mutex_lock(&s->qlock); s->zs[m->z].refs--; pthread_mutex_unlock(&s->qlock); }
+                    free(st); m->acquired = 0;
+                    if (pi->pResults) pi->pResults[k] = VK_ERROR_OUT_OF_DATE_KHR;
+                    all = VK_ERROR_OUT_OF_DATE_KHR;
+                    continue;
+                }
+            }
             DPROC(dv, vkResetFences)(dv->d, 1, &m->done);
             pthread_mutex_lock(&dv->qlock);
             r = DPROC(dv, vkQueueSubmit)(q, 1, &si, m->done);
             pthread_mutex_unlock(&dv->qlock);
             free(st);
             m->acquired = 0;
+            if (r != VK_SUCCESS && s->zc) { pthread_mutex_lock(&s->qlock); s->zs[m->z].refs--; m->z = UINT32_MAX; pthread_mutex_unlock(&s->qlock); }
             if (r == VK_SUCCESS) {
                 pthread_mutex_lock(&s->qlock);
                 m->copying = 1;
