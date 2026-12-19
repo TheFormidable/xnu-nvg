@@ -328,6 +328,9 @@ static void shader_dump_function(NSString *name, NSData *air, NSString *fc)
 }
 - (void)setLibrary:(NVGMTLLibrary *)library { _library = library; }
 - (void)setLibraryAir { _libraryAir = YES; }
+/* MTLFunctionSPI (CoreImage, PB6): the dynamic libraries a function links. NVGMetal does not link any into a function
+ * (supportsFunctionPointers is NO), so none, as the reference answers. */
+- (NSArray *)importedLibraries { return nil; }
 - (NVGMTLLibrary *)nvgLibrary { return _library; }
 - (NVGMTLFunction *)copyWithAir:(NSData *)air
 {

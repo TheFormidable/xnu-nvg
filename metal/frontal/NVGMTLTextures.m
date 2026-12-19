@@ -130,6 +130,14 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 - (NSUInteger)arrayLength { return _desc.arrayLength; }
 - (MTLTextureUsage)usage { return _desc.usage; }
 - (MTLTextureSwizzleChannels)swizzle { return _desc.swizzle; }
+/* MTLTextureSPI, sent by CoreImage (iconservicesagent, PB6/M38) without respondsToSelector:: the four channels packed
+ * one per byte, red lowest, as the reference answers (identity = 0x05040302). WAS: 0 from the SPI-STUB net, which reads
+ * as "every channel zero". */
+- (uint32_t)swizzleKey
+{
+    MTLTextureSwizzleChannels c = [self swizzle];
+    return (uint32_t)c.red | (uint32_t)c.green << 8 | (uint32_t)c.blue << 16 | (uint32_t)c.alpha << 24;
+}
 - (MTLStorageMode)storageMode { return _desc.storageMode; }
 - (MTLCPUCacheMode)cpuCacheMode { return _desc.cpuCacheMode; }
 - (MTLHazardTrackingMode)hazardTrackingMode { return MTLHazardTrackingModeTracked; }   /* every resource is tracked */
