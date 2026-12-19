@@ -2581,17 +2581,21 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
      * The observed 0x100c profile combines RETRY_PTE_ALLOC_IN_SYS,
      * VASPACE_SIZE and VASPACE_PTABLE_PMA_MANAGED. No physical 1 TiB
      * allocation is implied. Only that exact self-share profile is added. */
-    int basic=d.flags==4u&&!d.va_size;
     int advanced=d.flags==NVG_DEVICE_ADVANCED_FLAGS&&d.va_size==NVG_DEVICE_ADVANCED_VA&&d.share==r->handle;
     /* libcuda's cuInit (observed on the RTX 5050, 2026-12-03): a self-shared device with
      * NV_DEVICE_ALLOCATION_VAMODE_MULTIPLE_VASPACES and nothing else. RM then makes no default VA space; every VA
      * space is a later explicit FERMI_VASPACE_A, which keeps its own reviewed profile. */
-    int multi_va=!d.flags&&!d.va_size&&d.va_mode==NVG_DEVICE_VAMODE_MULTIPLE&&d.share==r->handle;
-    if(d.device!=r->device_instance||!d.share||d.target_client||
-       d.target_device||(!basic&&!advanced&&!multi_va)||d.va_start||d.va_limit||
-       (d.va_mode&&!multi_va)||d.pad||d.pad2)return 95;
+    int multi_va=d.va_mode==NVG_DEVICE_VAMODE_MULTIPLE;
+    /* The flags, VA size, VA mode and internal VA limits are RM's to validate (deviceConstruct_IMPL). What stays
+     * ours: the device instance of this root, and no handle of another client (target client/device). A share of
+     * NV01_NULL_OBJECT names no client (NVIDIA's NVML allocates its device that way, ox34); RM gives it its default. */
+    if(d.device!=r->device_instance||d.target_client||d.target_device||d.pad||d.pad2){
+        fprintf(stderr,"NVG_DEVICE_PARAMS_REFUSED device=%u share=0x%x target=0x%x/0x%x flags=0x%x va_size=0x%llx va_mode=%u\n",
+            d.device,d.share,d.target_client,d.target_device,d.flags,(unsigned long long)d.va_size,d.va_mode);
+        return 95;
+    }
     const uint32_t share=d.share;
-    if(share==r->handle){if(!root_registration_proof(r))return 22;}
+    if(!share||share==r->handle){if(!root_registration_proof(r))return 22;}
     else{
         /* The next reference client is on a distinct control connection.
          * Resolve only a unique live root in this worker's own registry.
@@ -2622,7 +2626,7 @@ static int alloc_discovery_device(struct object *o,struct nvg_rm_alloc *arg){
     }
     if(!q.status&&share!=r->handle)
         fprintf(stderr,"NVG_SHARED_DEVICE_NATIVE client=0x%x share=0x%x native_object=0x%x\n",r->handle,share,q.object);
-    if(!q.status){r->device_guest=arg->object;r->device_native=q.object;r->share_client=share==r->handle?0:share;r->multi_va=multi_va;
+    if(!q.status){r->device_guest=arg->object;r->device_native=q.object;r->share_client=!share||share==r->handle?0:share;r->multi_va=multi_va;
         if(!r->attached)fprintf(stderr,"NVG_OBSERVED_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);
         if(multi_va)fprintf(stderr,"NVG_MULTI_VA_DEVICE_NATIVE client=0x%x native_object=0x%x\n",r->handle,q.object);
         if(advanced)fprintf(stderr,"NVG_ADVANCED_DEVICE_NATIVE client=0x%x native_object=0x%x va_size=0x%llx\n",
