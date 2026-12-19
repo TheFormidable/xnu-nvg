@@ -11,11 +11,23 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio12-usb`** (19-dic, desde el USB K1 con B2 y AMFI encendido, arrancó limpio; preparación en `k1-results/reinicio12-prep/LEEME.md`).
-- Kexts: XnuNvgRM 620.70.06 con UVM y memoria gestionada (`XnuNvgUVMFault`), NVGDisplay 620.70.06, NVGFramebuffer 0.1.12 y NVGAccelerator 0.6.52.
-- Entrega de usuario final45, firmada con B2: compute 63/63, reflect 25/25, tanda 55 PASS, 0 FAIL, 3 SKIP. Los 3 SKIP son `raster_order_group`, RT y Firefox. NGX se inicia en 16/16 sondas.
-- Revisión tras el arranque (`k1-results/reinicio12-post-20261219-015549`): 0 Xid, 0 pánicos y 0 rechazos de AMFI. WindowServer corre con la recuperación tras Xid (`NVG_RECOVER=1` en `/Users/Shared/xnu-nvg/env.txt`). En reposo se devolvió la memoria aparcada 5 veces de 5.
-- El último arranque con la tanda completa fue reinicio10 (18-dic): 74 PASS, 0 FAIL, 13 SKIP, 0 Xid y 0 pánicos.
+**Arranque actual: `reinicio13-usb`** (19-dic por la tarde, desde el USB K1 con B2 y AMFI encendido; preparación en `k1-results/reinicio13-prep/LEEME.md`, revisión en `k1-results/reinicio13-post-20261219-162641`).
+- Kexts:
+  - XnuNvgRM 620.70.06 con UVM y memoria gestionada (`XnuNvgUVMFault`);
+  - NVGDisplay 620.70.06 con temporizadores con retardo (PB18);
+  - NVGFramebuffer 0.1.12;
+  - NVGAccelerator 0.6.52, sin esperas en bucle (PA10).
+- Entrega de usuario final48, firmada con B2. Desde esta entrega van por defecto en las apps:
+  - la compilación de pipelines en paralelo;
+  - las mejoras de rendimiento del runtime (PA1–PA3 y PA9);
+  - las familias Metal3 y ARGBUF Tier2;
+  - Vulkan para apps sin copia por CPU.
+- **Tanda: 76 PASS, 1 FAIL, 13 SKIP, 0 Xid y 0 pánicos.** NGX da 17/17. La VRAM en reposo queda en 1232 MiB.
+  - El único FAIL es la prueba de captura (A4): Terminal no tiene permiso de Grabación de pantalla.
+  - El negro de unos segundos durante la tanda es la prueba de DPMS.
+- reinicio12 (final46) dio la misma tanda, 76/1/13. Esa entrega trajo dos cambios:
+  - cuando la VRAM está llena, los buffers van a la memoria del sistema con el mismo acceso de CPU;
+  - la recuperación tras Xid va por defecto en las apps.
 
 **Qué funciona hoy en la RTX 5050** (validado en la tarjeta):
 - **Escritorio acelerado.** WindowServer compone con NVG-MTL, AMFI está encendido (B2) y no hay pánicos ni Xid. Funcionan:
@@ -25,6 +37,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Web del proyecto: [`s
   - BAR1 automático con write-combining y el cursor por hardware.
 - **Memoria.** Las IOSurface de 64 B por fila van con las filas de 128 B que pide el driver. En reposo, las apps devuelven la memoria aparcada (VRAM en reposo 1202 MiB, antes 3082). El RM decide la VRAM, sin topes propios.
 - **Metal.**
+  - Se anuncian Metal3 y ARGBUF Tier2 (validados con MetalTest m37), además de SAMPLES_2/8, VERTEX_AMPLIFICATION, SAMPLE_POSITIONS y DYNAMIC_LIBRARIES.
   - Pasan compute 63/63, reflexión 25/25, ICB, argument buffers, teselación, MetalFX espacial y el puente MetalFX→DLSS (SR y DLAA).
   - Mesh y la recuperación tras Xid (B5) ya van por defecto en las apps; WindowServer los toma con `=1`.
   - Se han arreglado los selectores de macOS 15 y unas 42 filas del historial del driver de referencia ([docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md)).
@@ -55,7 +68,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Web del proyecto: [`s
   - VRR.
 - Acelerador:
   - multi-GPU;
-  - captura medida con ScreenCaptureKit, Meet y Discord;
+  - captura medida con ScreenCaptureKit, Meet y Discord (la prueba A4 necesita el permiso de Grabación de pantalla para Terminal);
   - Xid 69 de Control Center y SecurityAgent;
   - desalojo de residencia;
   - quedan rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
@@ -67,7 +80,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Web del proyecto: [`s
   - mapas de tasa de rasterización;
   - timestamps reales de GPU;
   - `presentedTime`;
-  - familias y claims pendientes (ARGBUF Tier2, SAMPLES_2/8, barycentrics);
+  - barycentrics y otras familias que aún no se anuncian;
   - selectores SPI de CoreImage;
   - apps con SDK anterior a 11;
   - Metal 4 (solo existe en macOS 26, y el proyecto sigue en 15.8.3).
@@ -202,6 +215,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 - **CI de host** (`.github/workflows/host-tests.yml`, Linux, sin GPU): ABI y runtime, `nvg-core` de NVGMetal, NVGA (núcleo, RM, vtables), NVGFB contra las cabeceras KAPI, `ukc` con ASan/UBSan, UVM y conformidad de la capa XNU contra el RM real como Mach-O. En local: `bash kernel/accel/host/run_host.sh`, `bash kernel/nvgfb/host/run_host_tests.sh <ogkm> <out>`, `sh metal/core/test_core.sh`, `bash tools/build-independent.sh test`.
 - **En la tarjeta** (solo K1): `tools/tanda_final.sh pruebas` (k1_diario + `tools/tanda/NN-*.sh`, una línea `CHECK PASS|FAIL|SKIP` por función en `k1-results/tanda-<fecha>/checks.txt`), `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `s145/`, `s148/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
 - **Píxeles de apps reales** (en el Mac, con el cerrojo `~/xnu-nvg-work/.gpu-lock`): `tools/pixeles/apps_pixeles.sh [escenas]` deja `k1-results/pixeles-<fecha>/checks.txt` ([tools/pixeles/README.md](tools/pixeles/README.md)). Test de host: `sh tools/pixeles/test_pixeles.sh`.
+- **Medición** (`tools/medicion`, [README](tools/medicion/README.md)): `nvg-gpu` lee el NVML de NVIDIA (potencia, relojes, temperatura), y hay herramientas de FPS, pipelines, eventos, VT, GL y VRAM con llama.cpp. Se compilan con `tools/medicion/compilar.sh`.
 - **Shaders rechazados en apps**: `tools/refused_shaders.sh recoger` (Mac) y `tools/refused_shaders.sh repetir <air2nvvm> <dir>` (nube).
 - Cada resultado dice si es compilación, prueba de host o ejecución en hardware; las cifras de paridad son estimaciones, no validación.
 

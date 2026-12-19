@@ -10,6 +10,27 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - air2nvvm lee de la biblioteca matemática solo lo que el shader usa (PA9): −20 % por traducción con matemáticas, salida idéntica.
 - Validado en final47 (d21b1a1f): test_abi 0 FAIL en el Mac, tanda 55/0/3 igual que final46.
 
+## 19-dic-2026 (tarde): reinicio12 con final46 y reinicio13
+
+**reinicio13-usb** (`k1-results/reinicio13-post-20261219-162641`): tanda 76 PASS, 1 FAIL y 13 SKIP, con 0 Xid y 0 pánicos. NGX da 17/17 y la VRAM en reposo queda en 1232 MiB. El FAIL es la captura A4: Terminal no tiene permiso de Grabación de pantalla.
+
+**Kexts**
+- NVGDisplay: temporizadores de NVKMS con ref_ptr y retardo, como en Linux (PB18).
+- NVGA 0.6.52: `ps_setup` duerme en un cerrojo y ya no usa `IOSleep(1)` en bucle (PA10).
+- Un solo `nvg_rm_ptrs.h` y un solo cliente RM para las sondas (PC7).
+
+**Metal (final46–final48)**
+- Con la VRAM llena, un buffer va a la memoria del sistema con el mismo acceso de CPU (4afe8a7), y la memoria exportable cede a memoria normal (9f6a000).
+- La recuperación tras Xid va por defecto en las apps.
+- Pipelines en paralelo por defecto en las apps (PA3).
+- Runtime: mutex, cond y rwlock sin candado global, y semáforos por hash (PA1). Notas sin candado (PA2). `metal_math` con carga perezosa (PA9).
+- Se anuncian Metal3 y ARGBUF Tier2, además de SAMPLES_2/8, VERTEX_AMPLIFICATION, SAMPLE_POSITIONS y DYNAMIC_LIBRARIES (M37).
+- Vulkan para apps sin copia por CPU (9b93e12).
+
+**Herramientas**
+- `tools/medicion` y `nvg-gpu`: medidas propias sobre el NVML, el Vulkan y el GL de NVIDIA.
+- La prueba de captura mata `screencapture` si se cuelga sin permiso.
+
 ## 19-dic-2026 (madrugada): reinicio12
 
 **reinicio12-usb** (`k1-results/reinicio12-post-20261219-015549`): arranque limpio, 0 Xid, 0 pánicos y 0 rechazos de AMFI. Incluye NVGA 0.6.52 y final45 (tanda 55/0/3, compute 63/63, reflect 25/25, NGX 16/16). WindowServer corre con la recuperación tras Xid y la memoria aparcada se devolvió 5 de 5 veces.
