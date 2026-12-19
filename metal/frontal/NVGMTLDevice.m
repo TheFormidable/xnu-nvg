@@ -924,6 +924,7 @@ static uint32_t storage_of(MTLResourceOptions o)
         return nil;
     }
     NVGMTLLibrary *lib = [[NVGMTLLibrary alloc] initWithDevice:self data:container error:error];
+    NVGMTLShaderDumpLibrary(container, source);   /* NVG_SHADER_DUMP: the source beside its library */
     lib.appleLibrary = apple;   /* its reflection (CoreImage's CIKL kernels read arguments / returnType) */
     lib.dynamicLibraries = dylibs;
     if (options.libraryType == MTLLibraryTypeDynamic) lib.nvgInstallName = options.installName;
