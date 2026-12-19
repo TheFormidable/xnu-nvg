@@ -1,0 +1,1 @@
+autoprueba pix_core: PASS
