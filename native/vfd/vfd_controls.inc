@@ -53,7 +53,7 @@ static int worker_status_only(nvg_vfd fd,struct nvg_rm_control *arg){
                     q.status?0:local.words[2],q.status?0:local.words[4]);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* libcuda's interop context (export table be80[7] -> 0x2e8a40, RTX 5050, 2026-12-04) takes the GPU's compute-mode
  * reservation on its own Subdevice: GPU_ACQUIRE_COMPUTE_MODE_RESERVATION 0x20800145 and, at teardown,
@@ -84,7 +84,7 @@ static int worker_reservation(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_COMPUTE_RESERVATION cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,rc?0:q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* The ICD's NVENC session object (libnvidia-eglcore 620.70.06 at 0xd83aa0..0xd83c8f, RTX 5050, 2026-12-12: without these
  * vkCreateVideoSessionKHR returns -10, "AuthorizeEncoderSession: Failed to authorize this encoder instance"). On Linux they
@@ -135,7 +135,7 @@ static int worker_encoder(nvg_vfd fd,struct nvg_rm_control *arg){
                     in.w[0],in.w[1],local.w[0],local.w[1]);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot){
     if(arg->flags||arg->size!=worker_readonly[slot].size)return 95;
@@ -190,7 +190,7 @@ static int worker_readonly_query(nvg_vfd fd,struct nvg_rm_control *arg,int slot)
             if(!rc)arg->status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV2080_CTRL_CMD_GPU_GET_GID_INFO on the owned subdevice (libcuda's cuInit, RTX 5050, 2026-12-03). Only index 0 and the
  * plain MODE_GPU/SHA1 flags (ASCII or binary). RM's answer is checked: binary is exactly 16 bytes, ASCII is one
@@ -236,7 +236,7 @@ static int worker_gpu_atomics(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc)arg->status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static int worker_gid_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_gid_info))return 95;
@@ -277,7 +277,7 @@ static int worker_gid_info(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc)arg->status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Inline scalar GPU information array. NVIDIA validates 1..73 entries
  * and indexes <73; allow only ordinary index type (no partition IDs).
@@ -326,7 +326,7 @@ static int worker_gpu_info_v2(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc)arg->status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Reviewed legacy controls use either a fixed inline buffer or one bounded
  * table. Do not forward guest pointers to the kernel. Both the outer
@@ -438,7 +438,7 @@ static int worker_device_caps(nvg_vfd fd,struct nvg_rm_control *arg){
             else fprintf(stderr,"NVG_DEVICE_CAPS_REJECT cmd=0x%x native_cmd=0x%x rc=%d status=0x%x\n",arg->cmd,cmd,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* The reference's next read-only subdevice controls, checked against
  * NVIDIA 620.70.06 ctrl2080bus/fb/gpu/gr/tmr and ctrl0073system.
@@ -619,7 +619,7 @@ static int worker_extended_query(nvg_vfd fd,struct nvg_rm_control *arg){
             else fprintf(stderr,"NVG_EXTENDED_QUERY_REJECT cmd=0x%x native_cmd=0x%x rc=%d status=0x%x\n",cmd,native_cmd,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Fixed-layout, read-only initialization queries from Linux reference.
  * No private BINAPI selector or PERF_BOOST forwarding. */
@@ -661,7 +661,7 @@ static int worker_engine_query(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc)arg->status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* X5/R2: NV2081 (BINAPI, the unprivileged class; 2082 is the privileged one) controls on this client's own BINAPI
  * object. On Linux they go to RM untouched (escape.c), and the reference forwards RM_CONTROL with only the client's
@@ -694,7 +694,7 @@ static int worker_binapi_query(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_BINAPI_NATIVE cmd=0x%x size=%u rc=%d status=0x%x\n",arg->cmd,size,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);free(local);return rc;
+    nvg_lock_release(&lock,&lock_wait);free(local);return rc;
 }
 /* X7: NV2080_CTRL_CMD_FIFO_DISABLE_CHANNELS (ctrl2080fifo.h, 536 bytes): the ICD disables/enables its own channels by
  * (hClient, hChannel). RM takes it from any client for channels it may reach; here every pair must be a channel of a
@@ -733,7 +733,7 @@ static int worker_fifo_disable(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==0x2080110bu)return worker_fifo_disable(fd,arg);
@@ -874,7 +874,7 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* The only new mutable channel controls are typed and restricted to the
  * owned, delayed-scheduling graphics channel. No enable or doorbell path. */
@@ -929,7 +929,7 @@ static int channel_control(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Exact empty-channel runlist lifecycle. No producer/doorbell path exists.
  * Scheduling is legal only after both fresh allocations were zero-verified
@@ -967,7 +967,7 @@ static int channel_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Additional read-only controls on the existing root-only profile.
  * No child allocation callback or raw user-selected escape is enabled. */
@@ -977,7 +977,7 @@ int nvg_vfd_enable_root_discovery(nvg_gpu_info_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&root_discovery)rc=16;
     if(!rc)root_discovery=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_enable_worker_dma(nvg_dma_map_fn bind,nvg_dma_unmap_fn unbind){
     nvg_lock_timed(&lock,&lock_wait);
@@ -985,7 +985,7 @@ int nvg_vfd_enable_worker_dma(nvg_dma_map_fn bind,nvg_dma_unmap_fn unbind){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&(dma_map||dma_unmap))rc=16;
     if(!rc){dma_map=bind;dma_unmap=unbind;}
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_enable_heap(nvg_heap_fn fn){
     nvg_lock_timed(&lock,&lock_wait);
@@ -993,7 +993,7 @@ int nvg_vfd_enable_heap(nvg_heap_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&heap_query)rc=16;
     if(!rc)heap_query=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn fn){
     nvg_lock_timed(&lock,&lock_wait);
@@ -1001,7 +1001,7 @@ int nvg_vfd_enable_legacy_local(nvg_legacy_local_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&legacy_local_query)rc=16;
     if(!rc)legacy_local_query=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_enable_os_descriptor(nvg_legacy_local_fn fn){
     nvg_lock_timed(&lock,&lock_wait);
@@ -1009,7 +1009,7 @@ int nvg_vfd_enable_os_descriptor(nvg_legacy_local_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&os_descriptor_query)rc=16;
     if(!rc)os_descriptor_query=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_enable_system_memory(nvg_legacy_local_fn fn){
     nvg_lock_timed(&lock,&lock_wait);
@@ -1017,7 +1017,7 @@ int nvg_vfd_enable_system_memory(nvg_legacy_local_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&system_memory_query)rc=16;
     if(!rc)system_memory_query=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_enable_persistent_map(nvg_pmap_start_fn start,nvg_pmap_update_fn update,nvg_pmap_end_fn end){
     nvg_lock_timed(&lock,&lock_wait);
@@ -1025,7 +1025,7 @@ int nvg_vfd_enable_persistent_map(nvg_pmap_start_fn start,nvg_pmap_update_fn upd
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&pmap_start)rc=16;
     if(!rc){pmap_start=start;pmap_update=update;pmap_end=end;}
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_enable_va_dup(nvg_dup_fn fn){
     nvg_lock_timed(&lock,&lock_wait);
@@ -1033,7 +1033,7 @@ int nvg_vfd_enable_va_dup(nvg_dup_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&va_dup)rc=16;
     if(!rc)va_dup=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_enable_rm_share(nvg_share_fn fn){
     nvg_lock_timed(&lock,&lock_wait);
@@ -1041,7 +1041,7 @@ int nvg_vfd_enable_rm_share(nvg_share_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&rm_share)rc=16;
     if(!rc)rm_share=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static int validate_ids(const uint32_t *ids,uint32_t gpu,unsigned *count){
     unsigned n=0;
@@ -1241,7 +1241,7 @@ static int discover_root(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Read-only queries on the owned NV_CONFIDENTIAL_COMPUTE object (ctrlcb33.h), outputs only:
  * GET_CAPABILITIES (six NvU8), GET_GPUS_STATE and GET_GPUS_TDISP_STATE (one NvBool). The guest's
@@ -1271,7 +1271,7 @@ static int cc_control(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc)arg->status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* SET_INHERITED_SHARE_POLICY on an owned discovery root, forwarded unchanged to the real RM, only for
  * same-process policies (RS_SHARE_TYPE_PID, which RM evaluates as source ProcID == destination ProcID):
@@ -1302,7 +1302,7 @@ static int root_share_policy(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc)arg->status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* GET_BUILD_VERSION (0x101) carries three guest string pointers. Never forward
  * them: ask the real RM for the V2 form on this owned discovery root, then apply
@@ -1335,7 +1335,7 @@ static int root_build_version(nvg_vfd fd,struct nvg_rm_control *arg){
             if(!rc)status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     if(rc)return rc;
     if(status){arg->status=status;return 0;}
     size_t a=strnlen(v2.driver_version,256),b=strnlen(v2.version,256),c=strnlen(v2.title,256);
@@ -1417,7 +1417,7 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Read-only ZBC range query on an owned class 0x9096 resource. */
 /* The ICD requests a documented, client-scoped two-second P-state
@@ -1458,7 +1458,7 @@ static int worker_perf_boost(nvg_vfd fd,struct nvg_rm_control *arg){
                     icd?"icd-2s":cuda?"cuda-until-clear":"clear");
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static int worker_zbc_range(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_zbc_table_size))return 95;
@@ -1490,7 +1490,7 @@ static int worker_zbc_range(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_ZBC_RANGE_NATIVE type=%u rc=%d status=0x%x start=%u end=%u\n",in.type,rc,q.status,out.start,out.end);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Legacy nested engine-list pointer is never passed to RM: use V2. */
 static int worker_zbc_entry(nvg_vfd fd,struct nvg_rm_control *arg){
@@ -1524,7 +1524,7 @@ static int worker_zbc_entry(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_ZBC_ENTRY_NATIVE type=%u index=%u valid=%u rc=%d status=0x%x\n",in.type,in.index,out.valid,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NVIDIA ctrl9096.h: client-owned ZBC clear values, no raw register writes.
  * RM chooses the table entry, enforces capacity, and owns its lifetime. */
@@ -1564,7 +1564,7 @@ static int worker_zbc_set(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_ZBC_SET_NATIVE type=%u rc=%d status=0x%x\n",type,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Public NVDEC/NVENC capability ABIs. Legacy encode uses the inline V2
  * request, so the kernel never sees the nested guest pointer. */
@@ -1607,7 +1607,7 @@ static int worker_video_caps(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_VIDEO_CAPS_NATIVE cmd=0x%x rc=%d status=0x%x\n",cmd,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static struct discovery_channel *worker_find_channel(struct discovery_root *r,uint32_t h);
 /* NV0080_CTRL_CMD_FIFO_GET_CHANNELLIST (0x80170d, ctrl0080fifo.h): {numChannels, pChannelHandleList, pChannelList}, two
@@ -1649,7 +1649,7 @@ static int worker_channel_list(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_CHANNEL_LIST_NATIVE rc=%d status=0x%x count=%u known=%u chid0=0x%x\n",rc,q.status,in.count,known,chid[0]);
         }
     }
-    pthread_mutex_unlock(&lock);free(guest);free(native);free(chid);return rc;
+    nvg_lock_release(&lock,&lock_wait);free(guest);free(native);free(chid);return rc;
 }
 /* NV0080_CTRL_FIFO_GET_ENGINE_CONTEXT_PROPERTIES: typed read-only
  * request on this client's device. The selector is not an NV2080 engine ID. */
@@ -1684,7 +1684,7 @@ static int worker_mem_page_size(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
     struct {uint32_t engine,alignment,size;} p={0};
@@ -1715,7 +1715,7 @@ static int worker_context_properties(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_CONTEXT_PROPERTIES_NATIVE engine=%u alignment=0x%x size=0x%x rc=%d status=0x%x\n",engine,p.alignment,p.size,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Enable, soft-disable or release this client's recovery watchdog request, never hard-disable it (0x2080220a, which
  * blocks other clients' enables). SOFT_DISABLE (libcuda's cuInit, 2026-12-04) never overrides an enable request:
@@ -1741,7 +1741,7 @@ static int worker_watchdog(nvg_vfd fd,struct nvg_rm_control *arg){
             fprintf(stderr,"NVG_WATCHDOG_NATIVE cmd=0x%x rc=%d status=0x%x\n",arg->cmd,rc,q.status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static int worker_legacy_engines(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->flags||arg->size!=sizeof(struct nvg_count_pointer))return 95;
@@ -1787,7 +1787,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==NVG_SYSTEM_FEATURES||arg->cmd==NVG_SYSTEM_P2P_CAPS_MATRIX||arg->cmd==NVG_GSYNC_ATTACHED_IDS||arg->cmd==NVG_SYSTEM_CPU_INFO||arg->cmd==NVG_SYNC_BOOST_GROUP_INFO||arg->cmd==NVG_GPU_MEMOP_ENABLE||arg->cmd==NVG_GPU_UUID_FROM_ID||arg->cmd==NVG_GPU_PROBED_IDS||arg->cmd==NVG_GPU_ATTACHED_IDS||arg->cmd==NVG_GPU_PCI_INFO||arg->cmd==NVG_GPU_ATTACH_IDS||arg->cmd==NVG_GPU_DETACH_IDS||arg->cmd==NVG_GPU_ACTIVE_IDS||arg->cmd==NVG_GPU_INIT_STATUS||arg->cmd==NVG_GPU_DEVICE_IDS)
         return discover_root(fd,arg);
     if(arg->cmd==NVG_GPU_ID_INFO){
-        nvg_lock_timed(&lock,&lock_wait);int discovery=root_discovery!=NULL;pthread_mutex_unlock(&lock);
+        nvg_lock_timed(&lock,&lock_wait);int discovery=root_discovery!=NULL;nvg_lock_release(&lock,&lock_wait);
         if(discovery)return discover_root(fd,arg);
     }
     if(root_discovery&&(arg->cmd==NVG_SEM_BIND||arg->cmd==NVG_SEM_UNBIND))return worker_sem_control(fd,arg);
@@ -1830,7 +1830,7 @@ int nvg_vfd_gpu_info(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Only one device and one subdevice under this generated root. No shared
  * clients, arbitrary VA settings, caller-selected handles or nested pointers. */

@@ -106,7 +106,7 @@ int nvg_vfd_cpu_rebind(uint64_t old,uint64_t now,uint64_t bytes){
         rc=95;
 #endif
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     fprintf(stderr,"NVG_CPU_REBIND old=0x%llx new=0x%llx bytes=0x%llx retired=%d rc=%d\n",(unsigned long long)old,(unsigned long long)now,(unsigned long long)n,held,rc);
     return rc;
 }
@@ -191,7 +191,7 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off,uint64_t *out){
     if(!out)return 14;
@@ -215,7 +215,7 @@ int nvg_vfd_map_claim(nvg_vfd target,size_t bytes,int prot,int flags,int64_t off
                     }
                 }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* The guest's mmap(fixed, MAP_SHARED|MAP_FIXED) of a NVG_MAP_FIXED_CUDA_FLAGS mapping: the caller (guest_consumers.c)
  * has checked that the guest holds [fixed, fixed+bytes); here the mapping must be exactly that request, alive, unclaimed,
@@ -239,7 +239,7 @@ int nvg_vfd_map_claim_fixed(nvg_vfd target,size_t bytes,int prot,uint64_t fixed,
                     fprintf(stderr,"NVG_MAP_FIXED_CLAIM rc=%d address=0x%llx bytes=0x%zx\n",rc,(unsigned long long)fixed,bytes);
                 }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
     if(!arg)return 14;
@@ -262,7 +262,7 @@ int nvg_vfd_map_update(nvg_vfd fd,struct nvg_linux_update_map *arg){
             fprintf(stderr,"NVG_PERSISTENT_MAP_UPDATE rc=%d status=0x%x\n",rc,status);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
     if(!arg)return 14;
@@ -279,7 +279,7 @@ int nvg_vfd_map_unmap(nvg_vfd fd,struct nvg_linux_unmap_mem *arg){
         else if(arg->flags&&arg->flags!=(s->guest_flags&3u))rc=95;
         else rc=release_subres_mapping(o,r,s,0,&arg->status);
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_map_munmap(uint64_t address,size_t bytes){
     nvg_lock_timed(&lock,&lock_wait);int rc=2;
@@ -321,7 +321,7 @@ done:
                 (unsigned long long)address,a,objects[a].refs,objects[a].device,b,k,s->map_target,s->claimed,s->map.io_live,s->map.rm_live,(unsigned long long)s->map.bytes);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static int free_discovery_subres(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
     if(!r->subdevice_native||arg->parent!=r->subdevice_guest)return 22;
@@ -447,7 +447,7 @@ int nvg_vfd_export_fd(nvg_vfd src,nvg_vfd dst,struct nvg_rm_control *arg,const s
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Stage 145 (zero-copy presentation): an IOSurface's own video memory as Vulkan memory of the proprietary ICD.
  * The plugin asks the facade for a surface token (nvg_surface_vram_fd_v1): a control descriptor of its own that names
@@ -500,7 +500,7 @@ int nvg_vfd_enable_surface_share(nvg_surf_share_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&surface_share)rc=16;
     if(!rc)surface_share=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Mark a freshly opened control descriptor as a surface token. It must hold nothing yet. */
 int nvg_vfd_surface_token(nvg_vfd fd,uint32_t surface,uint32_t plane,uint64_t size){
@@ -516,7 +516,7 @@ int nvg_vfd_surface_token(nvg_vfd fd,uint32_t surface,uint32_t plane,uint64_t si
         else for(unsigned k=0;k<o->roots_hw;k++)if(o->roots[k].handle)rc=16;
         if(!rc){o->surf_token=1;o->surf_id=surface;o->surf_plane=plane;o->surf_size=size;}
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* SURF_DIRTY on the connection of a root that can reach the GPU (the first attached one; the kernel checks the task
  * holds the surface). */
@@ -541,7 +541,7 @@ int nvg_vfd_surface_dirty(uint32_t surface,uint32_t plane,uint32_t block,uint32_
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* SURF_VRAM again, without a token or a dup, on the root SURF_DIRTY uses (the one the import granted to: one root per
  * process). The kernel answers it as the grant it already holds (NVGA: no second share for the same client) after it
@@ -569,7 +569,7 @@ int nvg_vfd_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint32
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD (620.70.06 os.c cliresCtrlCmdOsUnixImportObjectFromFd_IMPL):
  * RM takes the object an earlier export left on the open file `fd` names and dups it into the calling client under
@@ -638,7 +638,7 @@ int nvg_vfd_import_fd(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg,const
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV0000_CTRL_CMD_OS_UNIX_GET_EXPORT_OBJECT_INFO: forwarded to RM for an export this process made, with the source
  * file's native client index in place of the guest descriptor (as the import sends it); RM's answer goes back with
@@ -673,7 +673,7 @@ int nvg_vfd_export_info(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg){
         }
         fprintf(stderr,"NVG_EXPORT_INFO_NATIVE rc=%d status=0x%x export_state=%d\n",rc,status,e->export_state);
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     if(!rc){memcpy(local,&guest_fd,4);rc=caps_copyout(arg->params,local,arg->size);}
     if(!rc)arg->status=status;
     return rc;
@@ -736,7 +736,7 @@ int nvg_vfd_import_objects(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg)
         fprintf(stderr,"NVG_IMPORT_OBJECTS_NATIVE rc=%d status=0x%x count=%u parent=0x%x native_parent=0x%x export_state=%d size=0x%llx type0=%u\n",
             rc,status,in.count,in.parent,parent,e->export_state,(unsigned long long)e->export_size,data.types[0]);
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     if(!rc){data.fd=in.fd;data.parent=in.parent;rc=caps_copyout(arg->params,&data,sizeof(data));}
     if(!rc)arg->status=status;
     return rc;

@@ -221,7 +221,7 @@ __attribute__((destructor)) static void lock_wait_at_exit(void){nvg_lock_wait_re
 /* Once a GPU backend was initialized, refuse fork for this lifetime.
  * A stopped backend is not proof that host framework state is fork-safe. */
 int nvg_vfd_fork_allowed(void){
-    nvg_lock_timed(&lock,&lock_wait);int ok=!ever_ready;pthread_mutex_unlock(&lock);return ok;
+    nvg_lock_timed(&lock,&lock_wait);int ok=!ever_ready;nvg_lock_release(&lock,&lock_wait);return ok;
 }
 static int slot(void){int i=0;for(;i<handles_hw;i++)if(!handles[i].token)return i;if(i==HANDLE_MAX)return -1;handles_hw=i+1;return i;}
 static int find(nvg_vfd fd){if(fd)for(int i=0;i<handles_hw;i++)if(handles[i].token==fd)return i;return -1;}
@@ -235,7 +235,7 @@ int nvg_vfd_init_dma(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn 
     nvg_lock_timed(&lock,&lock_wait);
     int rc=ready?16:0;
     if(!rc){ops=*o;context=ctx;version_query=query;card_query=card;device_open=device;index_query=index;register_query=reg;root_alloc=alloc;root_free=free_root;gpu_info=info;roundtrip=map;dma_map=bind;dma_unmap=unbind;ready=1;ever_ready=1;}
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_init_mapping(const struct nvg_vfd_ops *o,void *ctx,nvg_version_query_fn query,nvg_card_query_fn card,nvg_device_open_fn device,nvg_index_fn index,nvg_register_fn reg,nvg_root_alloc_fn alloc,nvg_root_free_fn free_root,nvg_gpu_info_fn info,nvg_roundtrip_fn map){
     return nvg_vfd_init_dma(o,ctx,query,card,device,index,reg,alloc,free_root,info,map,NULL,NULL);
@@ -277,7 +277,7 @@ int nvg_vfd_version(nvg_vfd fd,struct nvg_rm_version *out){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_card(nvg_vfd fd,struct nvg_rm_card *out){
     if(!out)return 14;
@@ -302,7 +302,7 @@ int nvg_vfd_card(nvg_vfd fd,struct nvg_rm_card *out){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* A full descriptor table is a refusal the guest reports as EMFILE; say on stderr what holds the slots. Called locked. */
 static void census_full(const char *path){
@@ -339,7 +339,7 @@ int nvg_vfd_open(const char *path,int flags,nvg_vfd *out){
             if(rc){ops.close(context,cookie);objects[j].cookie=0;}
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_dup(nvg_vfd fd,nvg_vfd *out){
     if(!out)return 22;
@@ -348,7 +348,7 @@ int nvg_vfd_dup(nvg_vfd fd,nvg_vfd *out){
     if(!ready||i<0)rc=9;
     else if(j<0)rc=24;
     else rc=issue(j,handles[i].object,out);
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_caps(nvg_vfd fd,uint64_t *out){
     if(!out)return 22;
@@ -360,7 +360,7 @@ int nvg_vfd_caps(nvg_vfd fd,uint64_t *out){
         rc=ops.caps(context,objects[handles[i].object].cookie,&caps);
         if(!rc)*out=caps;
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_index(nvg_vfd fd,uint32_t *out){
     if(!out)return 14;
@@ -374,7 +374,7 @@ int nvg_vfd_index(nvg_vfd fd,uint32_t *out){
             if(!rc){if(index>INT32_MAX)rc=5;else *out=index;}
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* One directed edge device -> control, never guest fd numbers in RM.
  * Pin parent even on transport failure: RM may have committed before a
@@ -436,7 +436,7 @@ int nvg_vfd_attach_gpus_fd(nvg_vfd fd,const struct nvg_attach_fd *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
     nvg_lock_timed(&lock,&lock_wait);
@@ -462,7 +462,7 @@ int nvg_vfd_register(nvg_vfd child,nvg_vfd parent){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Darwin worker exposes no Linux GPU memory hotplug namespace.
  * Only report its disabled topology when a real owned attached root
@@ -497,7 +497,7 @@ int nvg_vfd_numa_info(nvg_vfd fd,struct nvg_numa_info *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Typed query: only root GPU_GET_ID_INFO_V2, for the actual enumerated GPU.
  * Copy parameters to bounded local storage before calling IOKit. This

@@ -141,7 +141,7 @@ int nvg_vfd_heap(nvg_vfd fd,struct nvg_heap32 *arg){
             (unsigned long long)p->size,(unsigned long long)p->alignment,(unsigned long long)p->offset,(unsigned long long)p->limit,
             (unsigned long long)p->range_begin,(unsigned long long)p->range_end,!!p->address,p->numa,p->format,p->compr,p->zcull,p->stride,p->width,p->height,p->ctag);
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV04_DISPLAY_COMMON (0x73): resource_list.h declares RS_NONE,
  * one instance per device, non-privileged allocation. No display modeset
@@ -242,7 +242,7 @@ int nvg_vfd_alloc_register_memory(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NVOS02 of NV01_MEMORY_SYSTEM_OS_DESCRIPTOR (0x71): memory of this process described to RM by its address (libcuda,
  * cuc15: 2 MiB, flags 0x40001010, the allocation whose refusal ended cuDevicePrimaryCtxRetain with OPERATING_SYSTEM).
@@ -294,7 +294,7 @@ int nvg_vfd_alloc_os_descriptor(nvg_vfd fd,struct nvg_linux_alloc_mem *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     return rc;
 }
 /* X4 (K1 15-dic): every Metal process sends NVOS02 for NV01_MEMORY_SYSTEM (0x3e), 4 KiB, flags 0x2010/0x1010
@@ -358,7 +358,7 @@ int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_a
             }
         }
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     if(!rc)arg->memory=0;
     if(rc||arg->status||mapping)return rc;
     /* MAPPING_DEFAULT: the shim's RmMapMemory(hParent, 0, limit+1, NONE) into the guest's map_fd; pMemory is that
@@ -378,7 +378,7 @@ int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_a
         }
         fprintf(stderr,"NVG_SYSMEM_MAP_FAILED rc=%d status=0x%x free_rc=%d free_status=0x%x\n",mrc,m.status,frc,fstatus);
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     arg->status=mrc?0x1fu:m.status;   /* NV_ERR_INVALID_ARGUMENT when the mapping never reached RM */
     return 0;
 }
@@ -633,7 +633,7 @@ int nvg_vfd_generic_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     if(!rc&&!status&&arg->size){
         rc=caps_copyout(arg->params,local,arg->size);
         if(rc){struct nvg_rm_free f={.root=arg->root,.parent=arg->parent,.object=arg->object};(void)nvg_vfd_root_free(fd,&f);}
@@ -698,7 +698,7 @@ int nvg_vfd_root_alloc(nvg_vfd fd,struct nvg_rm_alloc *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
     if(!arg)return 14;
@@ -795,7 +795,7 @@ int nvg_vfd_root_free(nvg_vfd fd,struct nvg_rm_free *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Host-only experiment. No address escapes this callback, and only
  * the exact live allocation owned by this control connection is eligible. */
@@ -806,7 +806,7 @@ int nvg_vfd_enable_zero_probe(nvg_roundtrip_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&zero_memory)rc=16;
     if(!rc)zero_memory=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Host-only readback of fixed slot 1, never an arbitrary mapped pointer. */
 int nvg_vfd_enable_notifier_probe(nvg_notifier_fn fn){
@@ -815,7 +815,7 @@ int nvg_vfd_enable_notifier_probe(nvg_notifier_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&notifier_read)rc=16;
     if(!rc)notifier_read=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_notifier_read(nvg_vfd fd,struct nvg_notifier_result *out){
     if(!out)return 14;
@@ -838,7 +838,7 @@ int nvg_vfd_notifier_read(nvg_vfd fd,struct nvg_notifier_result *out){
                 sample.info16,sample.status};
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Host-only fixed GPPut read, never maps arbitrary guest addresses. */
 int nvg_vfd_enable_userd_probe(nvg_userd_fn fn){
@@ -847,7 +847,7 @@ int nvg_vfd_enable_userd_probe(nvg_userd_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&userd_read)rc=16;
     if(!rc)userd_read=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 int nvg_vfd_userd_read(nvg_vfd fd,uint32_t *out){
     if(!out)return 14;
@@ -867,7 +867,7 @@ int nvg_vfd_userd_read(nvg_vfd fd,uint32_t *out){
             else *out=value;
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Map and immediately unmap the owned USERMODE object, no MMIO access. */
 int nvg_vfd_enable_usermode_probe(nvg_usermode_fn fn){
@@ -876,5 +876,5 @@ int nvg_vfd_enable_usermode_probe(nvg_usermode_fn fn){
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;
     if(!rc&&usermode_map)rc=16;
     if(!rc)usermode_map=fn;
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }

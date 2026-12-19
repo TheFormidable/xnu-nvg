@@ -292,7 +292,7 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
 /* NV_ESC_RM_SHARE on a memory object or an event of an owned root (libcuda's cuIpcGetMemHandle / cuIpcGetEventHandle).
@@ -324,7 +324,7 @@ int nvg_vfd_rm_share(nvg_vfd fd,struct nvg_share57 *arg){
                     arg->policy.target,arg->policy.access_mask,arg->policy.type,arg->policy.action);
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Distinct from class 0x50a0 (128-byte NV_MEMORY_ALLOCATION_PARAMS).
  * The 0x70 FINN class has its own 24-byte virtual range ABI. Use only
@@ -495,7 +495,7 @@ void nvg_vfd_uvm_range_created(uint64_t serial,uint64_t base,uint64_t length){
     while(k<uvm_ranges_hw&&uvm_ranges[k].serial)k++;
     if(k<UVM_RECORD_MAX&&serial&&length&&base<=UINT64_MAX-length){if(k>=uvm_ranges_hw)uvm_ranges_hw=k+1;uvm_ranges[k].serial=serial;uvm_ranges[k].base=base;uvm_ranges[k].length=length;}
     else fprintf(stderr,"NVG_UVM_RANGE_UNRECORDED base=0x%llx length=0x%llx\n",(unsigned long long)base,(unsigned long long)length);
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
 }
 void nvg_vfd_uvm_mapped(uint64_t serial,uint32_t client,uint32_t memory,uint64_t base,uint64_t length,uint64_t offset){
     nvg_lock_timed(&lock,&lock_wait);unsigned k=0,inside=0;
@@ -505,12 +505,12 @@ void nvg_vfd_uvm_mapped(uint64_t serial,uint32_t client,uint32_t memory,uint64_t
     if(inside&&k<UVM_RECORD_MAX){if(k>=uvm_maps_hw)uvm_maps_hw=k+1;uvm_maps[k].serial=serial;uvm_maps[k].base=base;uvm_maps[k].length=length;uvm_maps[k].offset=offset;uvm_maps[k].client=client;uvm_maps[k].memory=memory;}
     fprintf(stderr,"NVG_UVM_MAP_RECORD client=0x%x memory=0x%x base=0x%llx length=0x%llx offset=0x%llx recorded=%u\n",client,memory,
         (unsigned long long)base,(unsigned long long)length,(unsigned long long)offset,inside&&k<UVM_RECORD_MAX);
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
 }
 void nvg_vfd_uvm_unmapped(uint64_t serial,uint64_t base,uint64_t length){
     nvg_lock_timed(&lock,&lock_wait);
     for(unsigned k=0;k<uvm_maps_hw;k++)if(uvm_maps[k].serial==serial&&uvm_maps[k].base<base+length&&base<uvm_maps[k].base+uvm_maps[k].length)uvm_maps[k].serial=0;
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
 }
 void nvg_vfd_uvm_freed(uint64_t serial,uint64_t base){
     nvg_lock_timed(&lock,&lock_wait);
@@ -519,7 +519,7 @@ void nvg_vfd_uvm_freed(uint64_t serial,uint64_t base){
         uvm_ranges[j].serial=0;
     }
     for(unsigned k=0;k<uvm_maps_hw;k++)if(uvm_maps[k].serial==serial&&uvm_maps[k].base==base)uvm_maps[k].serial=0;
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
 }
 /* the heap that UVM shows at [va, va+bytes) in this root's registered VA space, with the offset of va in it */
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h);
@@ -610,7 +610,7 @@ int nvg_vfd_context_dma39(nvg_vfd fd,struct nvg_context_dma39 *arg){
             if(!rc)arg->status=q.status;
         }
     }
-    pthread_mutex_unlock(&lock);
+    nvg_lock_release(&lock,&lock_wait);
     fprintf(stderr,"NVG_CONTEXT_DMA39 root=0x%x object=0x%x memory=0x%x flags=0x%x offset=0x%llx limit=0x%llx rc=%d status=0x%x\n",arg->root,arg->object,arg->memory,arg->flags,(unsigned long long)arg->offset,(unsigned long long)arg->limit,rc,arg->status);
     return rc;
 }
@@ -877,7 +877,7 @@ static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NVA06C_CTRL_CMD_GPFIFO_SCHEDULE on an owned channel group (cuc4): enable 0 or 1, no SKIP_SUBMIT/SKIP_ENABLE, and only
  * for a TSG with at least one owned channel in it. RM decides whether the group is schedulable (kchannelIsSchedulable:
@@ -909,7 +909,7 @@ static int worker_tsg_schedule(nvg_vfd fd,struct nvg_rm_control *arg){
         }
         if(rc&&rc!=5)fprintf(stderr,"NVG_TSG_SCHEDULE_REFUSED object=0x%x enable=%u channels=%u errno=%d\n",arg->object,p.enable,members,rc);
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* A semaphore surface ties RM notifications to owned memory and channels.
  * This is distinct from Linux OS-event descriptors (0x79/0xce). */
@@ -984,7 +984,7 @@ static int worker_sem_control(nvg_vfd fd,struct nvg_rm_control *arg){
             }
         }
     }
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV2080_CTRL_CMD_GR_CTXSW_ZCULL_BIND on the owned subdevice. hClient must
  * be the calling client; hChannel is an owned channel or TSG translated to
@@ -1027,7 +1027,7 @@ static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg){
         }
     }
     if(rc&&rc!=5)fprintf(stderr,"NVG_ICD_ZCULL_BIND_REFUSED channel=0x%x mode=%u buffer=0x%llx errno=%d\n",p.channel,p.mode,(unsigned long long)p.va,rc);
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV2080_CTRL_CMD_GR_SET_CTXSW_PREEMPTION_MODE on the owned subdevice for
  * an owned channel or TSG. Only the CILP/GFXP flag bits and the public mode
@@ -1057,7 +1057,7 @@ static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg){
         }
     }
     if(rc&&rc!=5)fprintf(stderr,"NVG_ICD_PREEMPTION_MODE_REFUSED channel=0x%x flags=0x%x gfxp=%u cilp=%u route=0x%x/0x%llx errno=%d\n",p.channel,p.flags,p.gfxp,p.cilp,p.route_flags,(unsigned long long)p.route,rc);
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV2080_CTRL_CMD_GR_GET_CTX_BUFFER_SIZE on the owned subdevice for an owned channel: {hChannel in, pad, NvU64
  * totalBufferSize out}. A read-only query: RM routes GR by the channel's device, finds its graphics context and sums
@@ -1090,7 +1090,7 @@ static int worker_ctx_buffer_size(nvg_vfd fd,struct nvg_rm_control *arg){
         }
     }
     if(rc&&rc!=5)fprintf(stderr,"NVG_GR_CTX_BUFFER_SIZE_REFUSED channel=0x%x object=0x%x errno=%d\n",p.channel,arg->object,rc);
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV2080_CTRL_CMD_EVENT_SET_NOTIFICATION on the owned subdevice, only for a
  * notify index that an owned event object under that subdevice names.
@@ -1118,7 +1118,7 @@ static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg){
         }
     }
     if(rc&&rc!=5)fprintf(stderr,"NVG_EVENT_NOTIFICATION_REFUSED event=%u action=%u state=%u info32=0x%x info16=0x%x errno=%d\n",p.event,p.action,p.notify_state,p.info32,p.info16,rc);
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* Used by vkSignalSemaphore to wake host waiters. The event must be one of
  * this root's live NV01_EVENT objects under the owned subdevice; hEvent 0
@@ -1146,7 +1146,7 @@ static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg){
         }
     }
     if(rc&&rc!=5)fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_REFUSED guest=0x%x owned=%d errno=%d\n",h,native!=0,rc);
-    pthread_mutex_unlock(&lock);return rc;
+    nvg_lock_release(&lock,&lock_wait);return rc;
 }
 /* NV_MEMORY_MAPPER under the owned subdevice: the semaphore surface is an
  * owned 0xda object and the notification is a 4-byte-aligned status word
@@ -1293,7 +1293,7 @@ static int worker_mapper_submit(nvg_vfd fd,struct nvg_rm_control *arg){
                 }
             }
         }
-        pthread_mutex_unlock(&lock);
+        nvg_lock_release(&lock,&lock_wait);
         /* the line after the lock (PA2): sparse binds submit often, and no other descriptor waits for the stderr write */
         if(said)fprintf(stderr,"NVG_MAPPER_SUBMIT_NATIVE rc=%d status=0x%x count=%u processed=%u maps=%u unmaps=%u waits=%u signals=%u\n",
             said_rc,said_status,q->count,q->processed,n[NVG_MAPPER_OP_MAP],n[NVG_MAPPER_OP_UNMAP],n[NVG_MAPPER_OP_WAIT],n[NVG_MAPPER_OP_SIGNAL]);
