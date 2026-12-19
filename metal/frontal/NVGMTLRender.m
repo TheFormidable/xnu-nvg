@@ -347,6 +347,7 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
     int r = nvg_render_pipeline_create(device.core, &pd, build_render, k, &p->_p, why, sizeof why);
     NVGMTLArchiveScopeEnd(&as);
     if (r) { if (error) *error = pipe_error(label, @"%s (%d)", why, r); return nil; }
+    if (p->_icb) [device nvgAddICBPipeline:p];   /* a candidate of GPU-encoded ICB executions (M12 phase 2) */
     return p;
 }
 /* A diagnostic for a GPU fault in a process that takes no environment (ControlCenter's Xid 69, K1 12-dic): the render

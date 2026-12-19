@@ -227,12 +227,35 @@ static void run_deallocator(void *x)
 - (void *)constantDataAtIndex:(NSUInteger)index { return [self slot:index kind:0 what:"constantDataAtIndex"]; }
 
 /* what the layouts never hold (nvg_args_layout refuses those arguments with the reason) */
-- (void)setRenderPipelineState:(id<MTLRenderPipelineState>)p atIndex:(NSUInteger)i { (void)p; (void)i; log_once("pipeline states in argument buffers are not supported", nil); }
-- (void)setRenderPipelineStates:(const id<MTLRenderPipelineState> __unsafe_unretained *)p withRange:(NSRange)r { (void)p; (void)r; log_once("pipeline states in argument buffers are not supported", nil); }
-- (void)setComputePipelineState:(id<MTLComputePipelineState>)p atIndex:(NSUInteger)i { (void)p; (void)i; log_once("pipeline states in argument buffers are not supported", nil); }
-- (void)setComputePipelineStates:(const id<MTLComputePipelineState> __unsafe_unretained *)p withRange:(NSRange)r { (void)p; (void)r; log_once("pipeline states in argument buffers are not supported", nil); }
-- (void)setIndirectCommandBuffer:(id<MTLIndirectCommandBuffer>)b atIndex:(NSUInteger)i { (void)b; (void)i; log_once("an indirect command buffer in an argument buffer (encoding it from the GPU) is not supported", nil); }
-- (void)setIndirectCommandBuffers:(const id<MTLIndirectCommandBuffer> __unsafe_unretained *)b withRange:(NSRange)r { (void)b; (void)r; log_once("an indirect command buffer in an argument buffer (encoding it from the GPU) is not supported", nil); }
+/* M12 phase 2: what kernels that encode indirect commands read, 64 bits each: a pipeline state's gpuResourceID, an ICB's
+ * records' address (NVGMTLIndirect.m) */
+- (void)setRenderPipelineState:(id<MTLRenderPipelineState>)p atIndex:(NSUInteger)i
+{
+    uint8_t *s = [self slot:i kind:NVG_DT_POINTER what:"setRenderPipelineState"];
+    if (s) nvg_args_put64(s, 0, p ? p.gpuResourceID._impl : 0);
+}
+- (void)setRenderPipelineStates:(const id<MTLRenderPipelineState> __unsafe_unretained *)p withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) [self setRenderPipelineState:p[k] atIndex:r.location + k];
+}
+- (void)setComputePipelineState:(id<MTLComputePipelineState>)p atIndex:(NSUInteger)i
+{
+    uint8_t *s = [self slot:i kind:NVG_DT_POINTER what:"setComputePipelineState"];
+    if (s) nvg_args_put64(s, 0, p ? p.gpuResourceID._impl : 0);
+}
+- (void)setComputePipelineStates:(const id<MTLComputePipelineState> __unsafe_unretained *)p withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) [self setComputePipelineState:p[k] atIndex:r.location + k];
+}
+- (void)setIndirectCommandBuffer:(id<MTLIndirectCommandBuffer>)b atIndex:(NSUInteger)i
+{
+    uint8_t *s = [self slot:i kind:NVG_DT_POINTER what:"setIndirectCommandBuffer"];
+    if (s) nvg_args_put64(s, 0, b ? b.gpuResourceID._impl : 0);
+}
+- (void)setIndirectCommandBuffers:(const id<MTLIndirectCommandBuffer> __unsafe_unretained *)b withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) [self setIndirectCommandBuffer:b[k] atIndex:r.location + k];
+}
 - (void)setAccelerationStructure:(id<MTLAccelerationStructure>)a atIndex:(NSUInteger)i { (void)a; (void)i; log_once("acceleration structures in argument buffers are not supported", nil); }
 /* M5: a table is its buffer's address (NVGMTLFunctionTables.m) */
 - (void)setVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atIndex:(NSUInteger)i

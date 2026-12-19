@@ -712,10 +712,10 @@ struct nvg_arg_layout *nvg_args_layout(const struct nvg_arg_desc *in, uint32_t n
         uint32_t count = a[i].array_length ? a[i].array_length : 1, size, al;
         switch (a[i].data_type) {
         case NVG_DT_POINTER: case NVG_DT_TEXTURE: case NVG_DT_SAMPLER: size = al = 8; break;
-        case NVG_DT_INDIRECT_COMMAND_BUFFER:
-            nvg_say(why, why_len, "argument %u: indirect command buffers are not supported", a[i].index); goto fail;
-        case NVG_DT_RENDER_PIPELINE: case NVG_DT_COMPUTE_PIPELINE:
-            nvg_say(why, why_len, "argument %u: pipeline states in argument buffers are not supported", a[i].index); goto fail;
+        /* M12 phase 2: an indirect command buffer is the address of its records (nvg_icb_gpu.h), a pipeline state its
+         * gpuResourceID: 64 bits each, what kernels that encode commands read */
+        case NVG_DT_INDIRECT_COMMAND_BUFFER: case NVG_DT_RENDER_PIPELINE: case NVG_DT_COMPUTE_PIPELINE:
+            a[i].data_type = NVG_DT_POINTER; size = al = 8; break;
         /* M5: a visible function table is its buffer's address (64-bit ids: the translator's switch, air2nvvm) */
         case NVG_DT_VISIBLE_FUNCTION_TABLE: a[i].data_type = NVG_DT_POINTER; size = al = 8; break;
         case NVG_DT_INTERSECTION_FUNCTION_TABLE:

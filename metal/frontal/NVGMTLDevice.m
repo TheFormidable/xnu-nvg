@@ -20,6 +20,7 @@
 #include "nvg_frontal.h"
 #include "nvg_shader_cache.h"
 #include "builtin/nvg_vis_sum_air.h"
+#include "builtin/nvg_icb_gather_air.h"
 
 void NVGMTLLog(const char *fmt, ...)
 {
@@ -147,6 +148,8 @@ NVGMTLComputePipelineState *NVGMTLStageInVariant(NVGMTLComputePipelineState *p, 
     uint64_t _registryID;                 /* the accelerator's IORegistry entry id, 0 when the port did not give one */
     NVGMTLArchitecture *_arch;
     struct nvg_kernel *_visSum; void *_visSumSrc;   /* nvg_vis_sum (NVGMTLBuiltinKernelCreate), for the core */
+    struct nvg_kernel *_icbGather; void *_icbGatherSrc; int _icbGatherTried;   /* nvg_icb_gather, made on first use */
+    NSHashTable *_icbPipelines;                     /* weak: render pipelines with supportIndirectCommandBuffers */
 }
 
 /* Metal's device list (MTLCopyAllDevices -> MTLIOAccelService -> MTLAddDevice, the path of every AppKit window) asserts
@@ -683,11 +686,33 @@ static void nvg_crash_log(void)
 {
     if (_core) nvg_device_set_vis_sum_kernel(_core, NULL);
     NVGMTLBuiltinKernelDestroy(self, _visSum, _visSumSrc);
+    if (_core) nvg_device_set_icb_gather_kernel(_core, NULL);
+    NVGMTLBuiltinKernelDestroy(self, _icbGather, _icbGatherSrc);
     nvg_frontal_close(&_f);
     nvg_shader_cache_destroy(_appCache);   /* after the compiler that used it */
 }
 
 - (struct nvg_device *)core { return _core; }
+- (BOOL)nvgICBGatherReady
+{
+    @synchronized (self) {
+        if (!_icbGatherTried) {
+            _icbGatherTried = 1;
+            if (_f.compute_layout &&
+                (_icbGather = NVGMTLBuiltinKernelCreate(self, nvg_icb_gather_air, sizeof nvg_icb_gather_air, NVG_ICB_GATHER_ENTRY, &_icbGatherSrc)))
+                nvg_device_set_icb_gather_kernel(_core, _icbGather);
+            else NVGMTLLog("nvg_icb_gather: not made (%s): executions of GPU-encoded indirect command buffers are refused",
+                           _f.compute_layout ? "the kernel did not compile" : "no measured compute layout");
+        }
+        return _icbGather != NULL;
+    }
+}
+- (void)nvgAddICBPipeline:(id)pipeline
+{
+    if (!pipeline) return;
+    @synchronized (self) { if (!_icbPipelines) _icbPipelines = [NSHashTable weakObjectsHashTable]; [_icbPipelines addObject:pipeline]; }
+}
+- (NSArray *)nvgICBPipelines { @synchronized (self) { return _icbPipelines ? _icbPipelines.allObjects : @[]; } }
 - (void)nvgRecoverIfLost
 {
     if (!_core || !nvg_device_lost(_core)) return;

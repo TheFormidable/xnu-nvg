@@ -100,9 +100,17 @@ static void pure_tests(void)
     struct nvg_arg_desc st = { NVG_DT_STRUCT, 0, 0, 0, 0, 0 };
     CHECK(nvg_args_layout(&st, 1, why, sizeof why) == NULL && strstr(why, "struct"));
     struct nvg_arg_desc icb = { NVG_DT_INDIRECT_COMMAND_BUFFER, 0, 0, 0, 0, 0 };
-    CHECK(nvg_args_layout(&icb, 1, why, sizeof why) == NULL && strstr(why, "indirect command"));
-    struct nvg_arg_desc rp = { NVG_DT_RENDER_PIPELINE, 0, 0, 0, 0, 0 };
-    CHECK(nvg_args_layout(&rp, 1, why, sizeof why) == NULL && strstr(why, "pipeline"));
+    {   /* M12 phase 2: an ICB and a pipeline state are 64-bit handles (the records' address, the gpuResourceID) */
+        struct nvg_arg_layout *l = nvg_args_layout(&icb, 1, why, sizeof why);
+        CHECK(l && l->length == 8 && l->m[0].data_type == NVG_DT_POINTER);
+        free(l);
+    }
+    struct nvg_arg_desc rp[2] = { { NVG_DT_RENDER_PIPELINE, 0, 0, 0, 0, 0 }, { NVG_DT_COMPUTE_PIPELINE, 1, 0, 0, 0, 0 } };
+    {
+        struct nvg_arg_layout *l = nvg_args_layout(rp, 2, why, sizeof why);
+        CHECK(l && l->length == 16 && l->m[1].data_type == NVG_DT_POINTER);
+        free(l);
+    }
     struct nvg_arg_desc as = { NVG_DT_INSTANCE_ACCELERATION_STRUCTURE, 0, 0, 0, 0, 0 };
     CHECK(nvg_args_layout(&as, 1, why, sizeof why) == NULL && strstr(why, "acceleration"));
     struct nvg_arg_desc vft = { NVG_DT_VISIBLE_FUNCTION_TABLE, 0, 0, 0, 0, 0 };   /* M5: the table's address, 8 bytes */

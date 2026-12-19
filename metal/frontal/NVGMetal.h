@@ -57,6 +57,11 @@ int NVGMTLCompileParallel(void);     /* NVG_COMPILE_PARALLEL=1: pipelines on sev
 /* Apple's own library object for the same container (Metal's base class parses it; nothing runs on a GPU): its
  * reflection answers what NVGMetal's own objects do not implement (NVGMTLResources.m, "Apple's reflection") */
 - (id)appleLibraryWithData:(NSData *)data;
+/* M12 phase 2: nvg_icb_gather, compiled on first use and handed to the core (NO: none, executions refused with why);
+ * the render pipelines made with supportIndirectCommandBuffers, an execution's candidates (NVGMTLIndirect.m) */
+- (BOOL)nvgICBGatherReady;
+- (void)nvgAddICBPipeline:(id)pipeline;
+- (NSArray *)nvgICBPipelines;
 @end
 
 @interface NVGMTLBuffer : NSObject <MTLBuffer>

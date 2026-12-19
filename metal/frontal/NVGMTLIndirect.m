@@ -4,7 +4,8 @@
  *   -[MTLDevice newIndirectCommandBufferWithDescriptor:maxCommandCount:options:],
  *   executeCommandsInBuffer:withRange: in the render and compute encoders,
  *   the blit encoder's resetCommandsInBuffer, copyIndirectCommandBuffer and optimizeIndirectCommandBuffer.
- * Refused with the reason, never pretended: encoding from the GPU (the ICB's gpuResourceID), ranges the GPU reads
+ * Kernels encode an ICB through its gpuResourceID or an argument buffer (M12 phase 2, nvg_icb_gpu.h; render ICBs run,
+ * compute ones are refused for now). Refused with the reason, never pretended: ranges the GPU reads
  * (executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:), patches, mesh draws, raster state set by a command,
  * attribute strides, stage-in regions and imageblocks. A refused setting marks its command: executing it fails the
  * command buffer with that reason (Metal's validation would stop there too). */
@@ -38,6 +39,7 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
 @interface NVGMTLIndirectCommandBuffer : NSObject <MTLIndirectCommandBuffer>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device icb:(struct nvg_icb *)icb options:(MTLResourceOptions)options;
 - (struct nvg_icb *)core;
+- (uint64_t)nvgGPUAddress;
 - (void)hold:(id)object slot:(NSUInteger)slot command:(NSUInteger)i;
 - (void)refuse:(NSString *)why command:(NSUInteger)i;
 - (void)clearCommand:(NSUInteger)i;
@@ -125,12 +127,22 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
 
 /* -- MTLIndirectCommandBuffer -- */
 - (NSUInteger)size { return _icb->desc.count; }
-- (MTLResourceID)gpuResourceID
+/* M12 phase 2: the handle kernels get is the address of the ICB's records (nvg_icb_gpu.h), made here on first use */
+- (uint64_t)nvgGPUAddress
 {
-    log_once("MTLIndirectCommandBuffer.gpuResourceID: encoding indirect command buffers from the GPU is not supported "
-             "(the CPU encodes them); 0 returned");
-    MTLResourceID r; r._impl = 0; return r;
+    uint64_t a = nvg_icb_gpu_address(_icb);
+    if (a) return a;
+    char why[200];
+    @synchronized (self) {
+        if (nvg_icb_gpu_enable(_device.core, _icb, &a, why, sizeof why)) {
+            log_once([NSString stringWithFormat:@"indirect command buffer for kernels: %s; 0 returned", why].UTF8String);
+            return 0;
+        }
+    }
+    [_device nvgICBGatherReady];
+    return a;
 }
+- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = [self nvgGPUAddress]; return r; }
 - (void)resetWithRange:(NSRange)range
 {
     if (NSMaxRange(range) > _icb->desc.count || range.location > _icb->desc.count) {
@@ -410,6 +422,11 @@ static void refuse_gpu_range(NVGMTLCommandBuffer *cb)
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb withRange:(NSRange)range
 {
     NVGMTLIndirectCommandBuffer *x = executable(self.nvgCommandBuffer, icb, range);
+    if (x && nvg_icb_gpu_address(x.core)) {
+        [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource,
+            @"executeCommandsInBuffer: a compute indirect command buffer that kernels can encode is not supported yet")];
+        return;
+    }
     if (x) nvg_icb_execute_compute(self.core, x.core, (uint32_t)range.location, (uint32_t)range.length);
 }
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
@@ -422,7 +439,17 @@ static void refuse_gpu_range(NVGMTLCommandBuffer *cb)
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb withRange:(NSRange)range
 {
     NVGMTLIndirectCommandBuffer *x = executable(self.nvgCommandBuffer, icb, range);
-    if (x) nvg_icb_execute_render(self.core, x.core, (uint32_t)range.location, (uint32_t)range.length);
+    if (!x) return;
+    if (!nvg_icb_gpu_address(x.core)) { nvg_icb_execute_render(self.core, x.core, (uint32_t)range.location, (uint32_t)range.length); return; }
+    /* records kernels may have written (M12 phase 2): every pipeline made for ICBs is a candidate, kept with the command buffer */
+    NSArray *ps = x.core->desc.inherit_pipeline ? @[] : [(NVGMTLDevice *)self.device nvgICBPipelines];
+    void **cands = ps.count ? calloc(ps.count, sizeof(void *)) : NULL;
+    uint32_t n = 0;
+    for (id p in ps) if ([p isKindOfClass:[NVGMTLRenderPipelineState class]] && ((NVGMTLRenderPipelineState *)p).core) {
+        cands[n++] = ((NVGMTLRenderPipelineState *)p).core; [self.nvgCommandBuffer keep:p];
+    }
+    nvg_icb_execute_render_gpu(self.core, x.core, (uint32_t)range.location, (uint32_t)range.length, cands, n);
+    free(cands);
 }
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
 {
