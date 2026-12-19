@@ -10,4 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd); R=$(cd "$here/.." && pwd)
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 "$A" "$R/air2nvvm/fixtures/metal-src/argbuf_phi.air" --entry argbuf_phi -o "$t/ap.bc" --reflect "$t/ap.json" --link-auto --fc-default --heap-index raw
 [ -s "$t/ap.bc" ] || { echo "FAIL: no output"; exit 1; }
+# the same phi whose only users are size queries (argbuf_phi2.metal, the 3 PARTIAL of nms27 with constants "ones")
+"$A" "$R/air2nvvm/fixtures/metal-src/argbuf_phi2.air" --entry argbuf_phi_query -o "$t/aq.bc" --reflect "$t/aq.json" --link-auto --fc-default --heap-index raw
+[ -s "$t/aq.bc" ] || { echo "FAIL: no output (query)"; exit 1; }
 echo "PASS argbuf_phi"
