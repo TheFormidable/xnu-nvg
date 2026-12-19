@@ -1,0 +1,20 @@
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK PASS CUDA cuInit - cuInit(0) in 25.8 ms
+CHECK PASS CUDA contexto - primary ctx + cuMemAlloc + cubin sm_120
+CHECK PASS CUDA kernel-auto - auto PASS words 1024/1024 n=4 cpu_ms p50 0.022 p99 0.065 max 0.065 ge5ms 0 gpu_ms p50 0.013 p99 0.040
+CHECK PASS CUDA kernel-blocking - blocking PASS words 1024/1024 n=4 cpu_ms p50 0.120 p99 0.171 max 0.171 ge5ms 0 gpu_ms p50 0.015 p99 0.022
+CHECK PASS CUDA mem-info - "NVIDIA GeForce RTX 5050" total 7759 MiB, free 5831 of 7759 MiB
+CHECK PASS CUDA mem-memset - words 1024/1024
+CHECK PASS CUDA mem-pinned - kernel->pinned 1024/1024, pinned->device 1024/1024 in 0.9 ms
+CHECK PASS CUDA dylib - words 1024/1024, 3 pass(es)
+CHECK PASS CUDA dylib-procesos - 3 procesos a la vez, 8 pasadas cada uno, 1024/1024
+CHECK PASS CUDA dylib-ipc - CUDA_DYLIB_IPC importer PASS words 1024/1024 read from the other process's memory
+CHECK PASS CUDA dylib-cudart - memset+copies 1048576/1048576, host->device->pinned (async) 1048576/1048576
+CHECK PASS CUDA dylib-nvrtc - CUDA C++ compiled at run time (961 bytes of PTX), words 4096/4096
+CHECK PASS CUDA dylib-cublas - sgemm 192x160x224 max err 1.85e-06 (0 bad), saxpy max err 2.00e-06 (0 bad), sdot -1736.1809 vs CPU -1736.1810, dgemm 64 (0 bad)
+CHECK PASS CUDA dylib-nvml - NVIDIA GeForce RTX 5050, 8151 MiB, driver 620.70.06
+CHECK PASS CUDA dylib-sdk - kernel compiled by clang on this Mac, 1048576 of 1048576 values right
+CHECK PASS CUDA dylib-xid - xnvg-xid count 0 antes y después
+CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)
+CHECK PASS CUDA recursos - RES done fds=23 sockets=5 rm_live=45 threads=3 rss_mb=351.8 (igual que tras cuInit: 45)
+CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos
