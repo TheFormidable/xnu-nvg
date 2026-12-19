@@ -6,3 +6,4 @@ supportsFunctionPointersFromRender = 0
 pick 0 (blue): 2048 of 4096 wrong; pixel 0 = 0,0,255,255, pixel 1 = 0,0,127,127
 pick 1 (red): 2048 of 4096 wrong; pixel 0 = 255,0,0,255, pixel 1 = 127,0,0,127
 VFTRENDER FAIL
+Xid (log show --last 2m): ninguno
