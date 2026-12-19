@@ -1,0 +1,9 @@
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+section trace      PENDING 0/0 phase 2: compute pipeline rayOracle: rayOracle (32x1x1): nvg_shader: the kernel's code has opcode 0x3d0, which no disassembled NVuc has shown (nvg_s3_opclass.h): its memory class decides S3 state +0x2dc; word 0x000073d0 0x00000000 0x00000100 0x000fec00 (-8)
+NVGMETAL_RT PASS 14/14
+rc=0  Xid: 0  WindowServer 159 -> 159

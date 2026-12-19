@@ -1,0 +1,11 @@
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace: 0 0 0 0
+FAIL rays at x = 0 hit at distance 1, rays at x = 3 miss
+section trace      FAIL 1/2
+NVGMETAL_RT FAIL 15/16
+rc=1  Xid: 0  WindowServer 159 -> 159
