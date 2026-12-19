@@ -419,8 +419,15 @@ NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
     return [[NVGMTLBinaryArchive alloc] initWithDevice:self descriptor:d error:error];
 }
 
-/* one compile at a time (NVGMTLCompileLock): said as it is */
-- (NSUInteger)maximumConcurrentCompilationTaskCount { return 1; }
+/* said as it is: one compile at a time, or with NVG_COMPILE_PARALLEL=1 (NVGMTLCompileLock) two, every core when the app asks
+ * to maximize */
+- (NSUInteger)maximumConcurrentCompilationTaskCount
+{
+    if (!NVGMTLCompileParallel()) return 1;
+    if (!self.shouldMaximizeConcurrentCompilation) return 2;
+    const NSUInteger n = NSProcessInfo.processInfo.activeProcessorCount;
+    return n > 1 ? n : 1;
+}
 - (BOOL)shouldMaximizeConcurrentCompilation
 {
     NSNumber *v = objc_getAssociatedObject(self, @selector(shouldMaximizeConcurrentCompilation));

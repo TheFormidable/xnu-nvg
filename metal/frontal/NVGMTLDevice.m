@@ -693,7 +693,7 @@ static void nvg_crash_log(void)
     static char last[256];
     pthread_mutex_lock(&mu);
     char why[256];
-    NVGMTLCompileLock();   /* no pipeline is made on the S3 context while it moves to the new device */
+    NVGMTLCompileExclusive();   /* no pipeline is made on the S3 context while it moves to the new device */
     const int r = nvg_frontal_recover(&_f, why, sizeof why);
     NVGMTLCompileUnlock();
     if (r == 0) { NVGMTLLog("device rebuilt after a GPU fault (generation %u)", nvg_device_generation(_core)); last[0] = 0; }

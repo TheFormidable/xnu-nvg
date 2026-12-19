@@ -51,5 +51,12 @@ done < "$t/cases"
 [ "$(sed 's/^air2nvvm: //' "$t/c.err")" = "$(sed 's/^air2nvvm: //' "$t/l.err")" ] || { echo "FAIL: refusals differ: $(cat "$t/c.err") / $(cat "$t/l.err")"; bad=$((bad+1)); }
 # the evaluation stage's live control point reads: all four components of the corner interpolation, two when only x and y are kept
 grep -q ' patch 2 4 0:4:15$' "$t/tv.l.info" && grep -q ' patch 2 4 0:4:3$' "$t/tvxy.l.info" || { echo "FAIL: patch reads: $(cat "$t/tv.l.info") / $(cat "$t/tvxy.l.info")"; bad=$((bad+1)); }
+# several threads at once (PA3: NVGMetal with NVG_COMPILE_PARALLEL=1): every result the same as the lone translation
+cc -std=c11 -O1 -Wall -Wextra -Werror -pthread -I"$R/air2nvvm" -c "$R/air2nvvm/test_threads.c" -o "$t/test_threads.o"
+c++ "$t/test_threads.o" "$t/libair2nvvm.a" -o "$t/test_threads" $($LC --ldflags) -lLLVM-$($LC --version | cut -d. -f1) -lpthread
+F=$R/air2nvvm/fixtures
+"$t/test_threads" "$TPL" "$DPT" "$F/metaltest/core.air" integerOracle 64,1,1 "$F/metaltest/core.air" floatOracle 64,1,1 \
+    "$F/metaltest/simd.air" simdOracle 64,1,1 "$F/metal-src/meshobj.air" objectMain 2,1,1 "$F/metal-src/meshobj.air" meshPayload 4,1,1 \
+    || { echo "FAIL: translations on several threads differ from the lone ones"; bad=$((bad+1)); }
 echo "check_air2nvvm_lib: $n translations (x2 in one process each, $tw with a fragment twin), $bad differ"
 [ "$bad" = 0 ]
