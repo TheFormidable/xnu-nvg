@@ -2,6 +2,14 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 21-dic-2026: mejoras de host de improve/r14-p0-p1 (sin instalar todavía)
+
+- NVGVideo: `nvg_vdec_read`/`nvg_vdec_read_host` validan argumentos, desbordamientos, croma impar, recorte y `bufferRowLength` antes de tocar la GPU (`NVG_VIDEO_E_ARGUMENT`, tests con sanitizers).
+- NVGGL: `nvggl_log()` deja de reintentar tras `EACCES`/`EPERM` (spam de sandbox); `resolve_source()` no crea `rs_depth` si el framebuffer 0 no tiene profundidad.
+- PA5: `guest_fd` suelta su candado antes de llamar a vfd en `alloc_*`, `index`, `register`, `os_event`, `alloc_event`, `numa_info`, `map_*` y export/import; `vfd_mem` ya no lee un heap viejo si el RM falla.
+- NVGMetal: `NVG_PAGER` y la recuperación B5 conviven salvo con un movimiento en vuelo.
+- Virtual Lab (`virtual_lab/`, `docs/VIRTUAL-LAB.md`): pruebas de host deterministas, etiquetadas SIMULATED, sin GPU.
+
 ## 20/21-dic-2026: reinicio14
 
 **reinicio14-usb** (`k1-results/reinicio14-prep/LEEME.md`) arrancó sin pánicos ni Xid. Lleva final49, NVGA 0.6.53, NVGFB 0.1.13 y NVGRM con DDC/CI.
