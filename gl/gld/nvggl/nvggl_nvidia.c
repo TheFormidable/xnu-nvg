@@ -90,6 +90,7 @@ struct nv_ctx {
     GLuint pbo, mem, rtex, rfbo;
     int zc, zw, zh;
     int err_logs;                       /* errors at a present logged with where they came from (3 per context) */
+    int dbg_on;                         /* NVIDIA's debug output on in this context (nv_debug_message) */
     size_t zrow;
     uint64_t t_sum, t_n;
 };
@@ -329,6 +330,7 @@ static void drawable_size(struct nv_ctx *c, int *w, int *h, char *from, size_t n
 /* The profile follows the app's: a core 3.2+ pixel format gets NVIDIA's 4.1 core (else 3.3 core); a legacy one
  * (NSOpenGLView's default, Apple's "2.1 ..." context: Chess) gets NVIDIA's compatibility profile, where its fixed
  * function calls are valid (in core they raised 0x500/0x502 and Chess drew nothing). */
+static void debug_on(void);
 static int make_context(struct nv_ctx *c, int legacy)
 {
     static const EGLint v41[] = { 0x3098, 4, 0x30FB, 1, 0x30FD, 1, 0x3038 }, v33[] = { 0x3098, 3, 0x30FB, 3, 0x30FD, 1, 0x3038 };
@@ -347,6 +349,8 @@ static int make_context(struct nv_ctx *c, int legacy)
             if (!g_share)
                 g_share = x;
             t_cgl = c->cgl, t_cur = c;
+            debug_on();
+            c->dbg_on = 1;
             return 1;
         }
         LOG("NVGGL NVIDIA GL %s refused at %s: egl 0x%x", legacy ? "compatibility" : k ? "3.3" : "4.1",
@@ -357,6 +361,60 @@ static int make_context(struct nv_ctx *c, int legacy)
             p_destroy_surface(g_dpy, pb);
     }
     return 0;
+}
+
+/* NVIDIA's own word on GL errors (KHR_debug, errors only, synchronous so the stack is the caller's): reinicio14, Chess's
+ * own calls raised 0x502 between presents and its image froze, and nothing said which call. The first 12 of the process
+ * are logged with the app's frames; then debug output goes off again in each context at its next present. */
+typedef void (*nv_debug_proc)(GLenum, GLenum, GLuint, GLenum, GLsizei, const GLchar *, const void *);
+static void (*gl_debug_callback)(nv_debug_proc, const void *);
+static void (*gl_debug_control)(GLenum, GLenum, GLenum, GLsizei, const GLuint *, GLboolean);
+static int g_dbg_left = 12;
+static void nv_debug_message(GLenum src, GLenum type, GLuint id, GLenum sev, GLsizei len, const GLchar *msg, const void *u)
+{
+    (void) u;
+    if (type != 0x824C /* DEBUG_TYPE_ERROR */ || __atomic_sub_fetch(&g_dbg_left, 1, __ATOMIC_RELAXED) < 0)
+        return;
+    void *fr[16];
+    int n = backtrace(fr, 16);
+    char line[900];
+    size_t o = 0;
+    line[0] = 0;
+    for (int i = 1; i < n && o < sizeof line - 96; i++) {
+        Dl_info di;
+        if (!dladdr(fr[i], &di) || !di.dli_fname)
+            continue;
+        const char *img = strrchr(di.dli_fname, '/');
+        img = img ? img + 1 : di.dli_fname;
+        o += (size_t) snprintf(line + o, sizeof line - o, " | %s`%s+%ld", img, di.dli_sname ? di.dli_sname : "",
+                               (long) ((const char *) fr[i] - (const char *) (di.dli_saddr ? di.dli_saddr : di.dli_fbase)));
+    }
+    LOG("NVGGL NVIDIA GL error from NVIDIA (source 0x%x, id %u, severity 0x%x): %.*s; stack%s", src, id, sev,
+        len > 0 && len < 400 ? (int) len : 400, msg ? msg : "", line);
+}
+static void debug_on(void)
+{
+    if (!gl_debug_callback) {
+        *(void **) &gl_debug_callback = (void *) nvg_egl_resolve("glDebugMessageCallback");
+        *(void **) &gl_debug_control = (void *) nvg_egl_resolve("glDebugMessageControl");
+    }
+    if (!gl_debug_callback || !gl_debug_control || __atomic_load_n(&g_dbg_left, __ATOMIC_RELAXED) <= 0)
+        return;
+    gl_debug_control(0x1100, 0x1100, 0x1100, 0, NULL, GL_FALSE);   /* DONT_CARE everything off, */
+    gl_debug_control(0x1100, 0x824C, 0x1100, 0, NULL, GL_TRUE);    /* errors on */
+    gl_debug_callback(nv_debug_message, NULL);
+    gl_enable(0x8242 /* DEBUG_OUTPUT_SYNCHRONOUS */);
+    gl_enable(0x92E0 /* DEBUG_OUTPUT */);
+    while (gl_get_error())
+        ;
+}
+static void debug_off_when_done(struct nv_ctx *c)
+{
+    if (c->dbg_on && __atomic_load_n(&g_dbg_left, __ATOMIC_RELAXED) <= 0) {
+        gl_disable(0x92E0);
+        gl_disable(0x8242);
+        c->dbg_on = 0;
+    }
 }
 
 /* framebuffer 0 = an FBO of w x h; the NVIDIA context is current. A resize builds new objects and swaps them in only
@@ -1889,6 +1947,7 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     a->get_integerv(r, GL_TEXTURE_BINDING_RECTANGLE, &s_rect);
     a->get_integerv(r, GL_READ_FRAMEBUFFER_BINDING, &s_rfb);
     a->get_integerv(r, GL_DRAW_FRAMEBUFFER_BINDING, &s_dfb);
+    debug_off_when_done(c);
     /* the app's own errors are not the present's: drained and said apart (the first 3 per context) */
     GLenum app_e = gl_get_error();
     if (app_e) {
