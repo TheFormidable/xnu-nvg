@@ -57,6 +57,8 @@ static void check_read_argument_guards(nvg_vdec *d, const nvg_frame *f, uint8_t 
     CHECK(nvg_vdec_read_host(d, f, NULL, stride, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
     CHECK(nvg_vdec_read_host(d, f, dst, NULL, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
     CHECK(nvg_vdec_read_host(d, f, missing_plane, stride, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read_host(d, f, dst, short_luma, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read_host(d, f, dst, short_chroma, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
     CHECK(copies == copies_before); /* rejected inputs must not submit a GPU copy */
 }
 #define BAD(msg) do { printf("double: %s\n", msg); bad_calls++; } while (0)
