@@ -1492,7 +1492,7 @@ int nvg_vdec_read_host(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const s
     if (d->crop_x > d->img_w || d->crop_y > d->img_h ||
         f->width > d->img_w - d->crop_x || f->height > d->img_h - d->crop_y ||
         (d->crop_x & 1u) || (d->crop_y % vdiv) ||
-        cw > (d->img_w - d->crop_x) / 2u ||
+        cw > ((d->img_w - d->crop_x) / 2u + (d->img_w - d->crop_x) % 2u) ||
         d->crop_y / vdiv > d->img_h / vdiv ||
         chh > d->img_h / vdiv - d->crop_y / vdiv) {
         say(why, wl, "frame crop exceeds the decoded image or is not chroma-aligned");
