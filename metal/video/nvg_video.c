@@ -1467,25 +1467,69 @@ static int host_import(nvg_vdec *d, uint64_t key, uint64_t base, uint64_t size, 
 int nvg_vdec_read_host(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], uint64_t key,
                        const nvg_host_keep *keep, char *why, size_t wl)
 {
-    nvg_video *v = d->v;
     say(why, wl, "ok");
-    if (!v->host_align || !v->vk.GetMemoryHostPointerPropertiesEXT) { say(why, wl, "no host-memory import on this device"); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (!d || !f || !dst || !stride || !dst[0] || !dst[1]) {
+        say(why, wl, "host read requires a decoder, frame, two destination planes and two strides");
+        return NVG_VIDEO_E_ARGUMENT;
+    }
+    nvg_video *v = d->v;
     if (!d->have_stream || f->slot < 0 || f->slot >= (int)d->nslots) { say(why, wl, "stale frame"); return NVG_VIDEO_E_STATE; }
-    if (f->width > d->img_w || f->height > d->img_h) { say(why, wl, "frame larger than the session"); return NVG_VIDEO_E_STATE; }
+    if (!f->width || !f->height || f->width > d->img_w || f->height > d->img_h ||
+        (d->chroma != 1 && d->chroma != 2)) {
+        say(why, wl, "invalid frame dimensions or chroma format");
+        return NVG_VIDEO_E_STATE;
+    }
     if (key && (!keep || !keep->keep || !keep->drop)) key = 0;
-    const size_t bps = d->depth > 8 ? 2 : 1;
-    const uint32_t vdiv = d->chroma == 1 ? 2 : 1;
-    const uint32_t cw = (f->width + 1) / 2, chh = (f->height + vdiv - 1) / vdiv;
-    /* the copy writes texels at texel-aligned places: a crop that starts inside a chroma pair, rows that are not whole texels
-     * or a plane not 4-byte aligned (a decode queue copies to multiples of 4) keep the CPU path */
-    if ((d->crop_x & 1) || (d->crop_y % vdiv) || stride[0] % bps || stride[1] % (2 * bps) || ((uintptr_t)dst[0] & 3) || ((uintptr_t)dst[1] & 3) ||
-        stride[0] < (size_t)f->width * bps || stride[1] < (size_t)cw * 2 * bps) {
-        say(why, wl, "the destination's layout does not suit a copy into its pages"); return NVG_VIDEO_E_UNSUPPORTED;
+    const size_t bps = d->depth > 8 ? 2u : 1u;
+    const uint32_t vdiv = d->chroma == 1 ? 2u : 1u;
+    const uint32_t cw = (f->width + 1u) / 2u, chh = (f->height + vdiv - 1u) / vdiv;
+    const size_t y_bytes = (size_t)f->width * bps;
+    const size_t uv_bytes = (size_t)cw * 2u * bps;
+    if (stride[0] < y_bytes || stride[1] < uv_bytes) {
+        say(why, wl, "destination stride is shorter than a visible row");
+        return NVG_VIDEO_E_ARGUMENT;
+    }
+    if (d->crop_x > d->img_w || d->crop_y > d->img_h ||
+        f->width > d->img_w - d->crop_x || f->height > d->img_h - d->crop_y ||
+        (d->crop_x & 1u) || (d->crop_y % vdiv) ||
+        cw > (d->img_w - d->crop_x) / 2u ||
+        d->crop_y / vdiv > d->img_h / vdiv ||
+        chh > d->img_h / vdiv - d->crop_y / vdiv) {
+        say(why, wl, "frame crop exceeds the decoded image or is not chroma-aligned");
+        return NVG_VIDEO_E_STATE;
+    }
+    /* The host path writes whole texels; unsuitable alignment falls back to the CPU path. */
+    if (stride[0] % bps || stride[1] % (2u * bps) ||
+        ((uintptr_t)dst[0] & 3u) || ((uintptr_t)dst[1] & 3u)) {
+        say(why, wl, "the destination's layout does not suit a copy into its pages");
+        return NVG_VIDEO_E_UNSUPPORTED;
+    }
+    if (!v->host_align || !v->vk.GetMemoryHostPointerPropertiesEXT) {
+        say(why, wl, "no host-memory import on this device");
+        return NVG_VIDEO_E_UNSUPPORTED;
     }
     const uint64_t a = v->host_align;
-    const uint64_t s0 = (uintptr_t)dst[0], e0 = s0 + (uint64_t)(f->height - 1) * stride[0] + (uint64_t)f->width * bps;
-    const uint64_t s1 = (uintptr_t)dst[1], e1 = s1 + (uint64_t)(chh - 1) * stride[1] + (uint64_t)cw * 2 * bps;
-    const uint64_t lo = (s0 < s1 ? s0 : s1) & ~(a - 1), hi = ((e0 > e1 ? e0 : e1) + a - 1) & ~(a - 1);
+    const uint64_t s0 = (uintptr_t)dst[0], s1 = (uintptr_t)dst[1];
+    const uint64_t rows0 = (uint64_t)f->height - 1u, rows1 = (uint64_t)chh - 1u;
+    if ((rows0 && stride[0] > (UINT64_MAX - y_bytes) / rows0) ||
+        (rows1 && stride[1] > (UINT64_MAX - uv_bytes) / rows1)) {
+        say(why, wl, "destination plane span overflows");
+        return NVG_VIDEO_E_ARGUMENT;
+    }
+    const uint64_t span0 = rows0 * stride[0] + y_bytes;
+    const uint64_t span1 = rows1 * stride[1] + uv_bytes;
+    if (span0 > UINT64_MAX - s0 || span1 > UINT64_MAX - s1) {
+        say(why, wl, "destination address range overflows");
+        return NVG_VIDEO_E_ARGUMENT;
+    }
+    const uint64_t e0 = s0 + span0, e1 = s1 + span1;
+    const uint64_t top = e0 > e1 ? e0 : e1;
+    if (top > UINT64_MAX - (a - 1u)) {
+        say(why, wl, "aligned destination address range overflows");
+        return NVG_VIDEO_E_ARGUMENT;
+    }
+    const uint64_t lo = (s0 < s1 ? s0 : s1) & ~(a - 1u);
+    const uint64_t hi = (top + a - 1u) & ~(a - 1u);
     if (hi - lo > (256ull << 20)) { say(why, wl, "the planes are too far apart to import together"); return NVG_VIDEO_E_UNSUPPORTED; }
     struct hostimp *h = NULL;
     int rc = host_import(d, key, lo, hi - lo, keep, &h, why, wl);
