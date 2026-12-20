@@ -288,9 +288,12 @@ int nvg_video_open(PFN_vkGetInstanceProcAddr gipa, const char *app, nvg_video **
         static const char *const eexts[] = { "VK_KHR_video_encode_h264", "VK_KHR_video_encode_h265", "VK_KHR_video_encode_av1" };
         for (size_t k = 0; k < 3; k++) if (has_ext(ext, ne, eexts[k])) names[nn++] = eexts[k];
     }
-    /* PA7: frames written straight into the CVPixelBuffer's pages (nvg_vdec_read_host) */
+    /* PA7: frames written straight into the CVPixelBuffer's pages (nvg_vdec_read_host). Opt-in (NVGVIDEO_HOST=1): on by
+     * default it brought back the flicker of Angry Birds' Apple Arcade video (reinicio14, 20-dic; gone with =0). The GPU's
+     * write into the pages is not ordered with NVGA's page-off/page-on of the same surface, which the CPU route goes through
+     * under the IOSurface lock. */
     const char *hs = getenv("NVGVIDEO_HOST");
-    const int want_host = !(hs && hs[0] == '0') && has_ext(ext, ne, "VK_EXT_external_memory_host") && v->vk.GetPhysicalDeviceProperties2;
+    const int want_host = hs && hs[0] == '1' && has_ext(ext, ne, "VK_EXT_external_memory_host") && v->vk.GetPhysicalDeviceProperties2;
     if (want_host) names[nn++] = "VK_EXT_external_memory_host";
     free(ext);
     VkPhysicalDeviceVulkan13Features f13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
