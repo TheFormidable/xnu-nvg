@@ -1181,14 +1181,17 @@ struct Lower {
       if (!t.storage) fail("resource", "write to a texture not declared access::write/read_write");
       // (texture, coord, [layer,] texel, [lod,] access); a cube's: (texture, uint2 coord, face, texel, lod, access)
       // (Brave's ANGLE generateCubeMipmaps, ronda 57)
-      if (t.dim == "cubearray") fail("unsupported", "write to a texturecube_array: its face and array operands are not measured yet");
-      const bool cube = t.dim == "cube";
-      unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) || cube ? arg(at++) : nullptr, *texel = arg(at++);
+      // a texturecube_array's: (texture, uint2 coord, face, slice, texel, lod, access); its faces are layers
+      // slice * 6 + face of a 2D array to the surface instructions, as a cube's
+      const bool cubeArr = t.dim == "cubearray", cube = t.dim == "cube" || cubeArr;
+      unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) || cube ? arg(at++) : nullptr;
+      Value *slice = cubeArr ? arg(at++) : nullptr, *texel = arg(at++);
       Value *lod = at + 1 < n ? arg(at) : nullptr;
       bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero()) && !StringRef(t.dim).starts_with("2dms");
       Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
       Value *x2 = spatial(t.dim) > 2 && !cube ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
+      if (slice) l = B.CreateAdd(B.CreateMul(B.CreateZExtOrTrunc(slice, I32), B.getInt32(6)), l);
       bool f = t.comp == "f";
       Value *v = f ? toF32(texel) : toI32(texel);
       Type *vt = v->getType();
@@ -1210,15 +1213,17 @@ struct Lower {
       TexInfo &t = texOf(arg(0), "texture read", sampledAccess ? name : StringRef());
       // (texture, [read sampler,] coord, [layer,] [offset,] lod, access)
       unsigned at = arg(1)->getType()->isPointerTy() ? 2 : 1;
-      const bool cube = t.dim == "cube";
-      if (t.dim == "cubearray" || (cube && !t.storage))
-        fail("unsupported", "read of a " + t.dim + " texture" + (t.storage ? "" : " without access::read_write") + ": not measured yet");
-      Value *coord = arg(at++), *layer = isArray(t.dim) || cube ? arg(at++) : nullptr;   // a cube's: uint2 coord, face
+      // a cube's: uint2 coord, face; a cube array's: uint2 coord, face, slice. Both read a 2D array of their faces
+      // (layer slice * 6 + face), storage or sampled alike
+      const bool cubeArr = t.dim == "cubearray", cube = t.dim == "cube" || cubeArr;
+      Value *coord = arg(at++), *layer = isArray(t.dim) || cube ? arg(at++) : nullptr;
+      Value *slice = cubeArr ? arg(at++) : nullptr;
       Value *lod = nullptr;
       if (t.dim != "buffer") lod = (at + 2 < n) ? arg(at + 1) : (at + 1 < n ? arg(at) : nullptr);
       Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
       Value *x2 = spatial(t.dim) > 2 && !cube ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
+      if (slice) l = B.CreateAdd(B.CreateMul(B.CreateZExtOrTrunc(slice, I32), B.getInt32(6)), l);
       Value *lv = lod ? B.CreateZExtOrTrunc(lod, I32) : B.getInt32(0);
       Type *rt = texelTy(t);
       std::string sfx = t.comp == "f" ? "v4f32" : "v4i32";
@@ -1229,7 +1234,7 @@ struct Lower {
                          {B.getInt64((X.rog ? 0x140 : 0x540) | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
       } else {
         bool ms = StringRef(t.dim).starts_with("2dms");
-        unsigned mode = ms ? 256 | dimCode(t.dim) : t.dim == "buffer" ? dimCode(t.dim) : 32 | dimCode(t.dim);
+        unsigned mode = ms ? 256 | dimCode(t.dim) : t.dim == "buffer" ? dimCode(t.dim) : 32 | dimCode(cube ? "2darray" : t.dim);
         r = B.CreateCall(X.decl("llvm.nvvm.tex.load." + sfx, rt, {I32, I64, I64, I32, I32, I32, I32, I32, I32}),
                          {B.getInt32(mode), B.CreateZExt(handle(t), I64), B.getInt64(0), x0, x1, x2, l,
                           ms ? B.getInt32(0) : lv, ms ? lv : (Value *)UndefValue::get(I32)});
