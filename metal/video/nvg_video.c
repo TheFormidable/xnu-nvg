@@ -1335,7 +1335,7 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
         return NVG_VIDEO_E_STATE;
     }
 
-    const uint32_t ch_rows = (f->height + vdiv - 1u) / vdiv;
+    const uint32_t ch_rows = (f->height - 1u) / vdiv + 1u;
     const uint32_t ch_start_y = d->crop_y / vdiv;
     const uint32_t img_ch_rows = d->img_h / vdiv;
     if (ch_start_y > img_ch_rows || ch_rows > img_ch_rows - ch_start_y) {
@@ -1482,7 +1482,7 @@ int nvg_vdec_read_host(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const s
     if (key && (!keep || !keep->keep || !keep->drop)) key = 0;
     const size_t bps = d->depth > 8 ? 2u : 1u;
     const uint32_t vdiv = d->chroma == 1 ? 2u : 1u;
-    const uint32_t cw = (f->width + 1u) / 2u, chh = (f->height + vdiv - 1u) / vdiv;
+    const uint32_t cw = f->width / 2u + f->width % 2u, chh = (f->height - 1u) / vdiv + 1u;
     const size_t y_bytes = (size_t)f->width * bps;
     const size_t uv_bytes = (size_t)cw * 2u * bps;
     if (stride[0] < y_bytes || stride[1] < uv_bytes) {
