@@ -43,6 +43,10 @@ VARIANTS=(
   "tt_r TRI $EQ cw - - - - 3 3 R"
   "ti_r ISO $EQ ccw - - - - 2 2 R"
   "tq_rx QUAD $OD ccw - 1 1 - 4 4 R"
+  "tq_st QUAD $OD ccw - - - - 4 4 ST"
+  "tq_ss QUAD $OD ccw - - - - 4 4 SS"
+  "tq_sl QUAD $OD ccw - - - - 4 4 SL"
+  "tq_rst QUAD $OD ccw - - - - 4 4 RST"
 )
 : > "$d/table"
 for line in "${VARIANTS[@]}"; do
@@ -52,6 +56,8 @@ for line in "${VARIANTS[@]}"; do
   [ "$pa" = 1 ] && { c+=(PATCHVAR); e+=(PATCHVAR); }
   [ "$ex" = 1 ] && { c+=(EXTRA); e+=(EXTRA); }
   [ "${res:--}" = R ] && { c+=(FPUSH); e+=(RES); }
+  [ "${res:--}" = ST ] && e+=(STG); [ "${res:--}" = SS ] && e+=(SST); [ "${res:--}" = SL ] && e+=(SLD)
+  [ "${res:--}" = RST ] && { c+=(FPUSH); e+=(RES STG); }
   [ "$no" != "-" ] && c+=("NOUT=$no")
   [ "$nc" != "-" ] && e+=("NCP=$nc")
   v "${n}_tesc" vt.tesc "${c[@]}"

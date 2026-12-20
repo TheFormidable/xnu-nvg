@@ -28,6 +28,13 @@ layout(set = 2, binding = 0) uniform texture2D ht[];
 layout(set = 2, binding = 1) uniform sampler hs[];
 layout(buffer_reference, scalar) buffer Q { vec4 v[]; };
 #endif
+#if defined(STG) || defined(SST) || defined(SLD)
+// 20-dic (M43): an evaluation stage that stores to device memory (STG, through the table), writes a storage texture
+// of set 0 (SST, 480) or only reads one (SLD)
+#extension GL_EXT_buffer_reference : require
+layout(buffer_reference, scalar) buffer W { vec4 v[]; };
+layout(set = 0, binding = 480, r32ui) uniform uimage2D sti;
+#endif
 layout(location = 0) in vec4 cp[];
 layout(location = 0) out vec4 col;
 #ifdef EXTRA
@@ -68,6 +75,16 @@ void main() {
 #endif
 #ifdef ZW     // pb52: reads the control points' z and w, which the evaluation stage did not read
     c += vec4(p.z, p.w, 0.0, 0.0);
+#endif
+#ifdef STG
+    W w = W(t[3]);
+    w.v[gl_PrimitiveID] = c;
+#endif
+#ifdef SST
+    imageStore(sti, ivec2(gl_PrimitiveID, 0), uvec4(r6));
+#endif
+#ifdef SLD
+    c += vec4(imageLoad(sti, ivec2(gl_PrimitiveID, 0)).x);
 #endif
     col = c;
     gl_Position = vec4(p.xy, 0.0, 1.0);
