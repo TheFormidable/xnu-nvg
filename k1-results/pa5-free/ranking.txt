@@ -1,0 +1,17 @@
+WAIT vfd: 18972/983505/29574
+WAIT guest_fd: 1722/501623/39036
+== root_free por tipo (vfd)
+vfd      nvg_vfd_root_free:worker_free_channel            63/116306/2959 procesos=7
+vfd      nvg_vfd_root_free:worker_free_event              40/73202/5528 procesos=3
+vfd      nvg_vfd_root_free:free_discovery_heap            14/53607/6786 procesos=8
+== top 10 vfd
+nvg_vfd_root_free:worker_free_channel            63/116306/2959
+nvg_vfd_alloc_event                              63/110009/9113
+nvg_vfd_map_prepare                              39/98884/3557
+nvg_vfd_import_fd                                11/79746/33066
+nvg_vfd_root_free:worker_free_event              40/73202/5528
+nvg_vfd_event_poll                               7/65068/25119
+nvg_vfd_surface_refresh                          9/56577/19056
+nvg_vfd_root_free:free_discovery_heap            14/53607/6786
+nvg_vfd_close                                    7/38935/29984
+nvg_vfd_heap                                     23/34627/2263
