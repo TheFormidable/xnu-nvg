@@ -1884,6 +1884,8 @@ static GLuint resolve_source(struct nv_ctx *c, GLbitfield mask)
     GLint rf = 0, df = 0;
     gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &rf);
     gl_get_integerv(GL_DRAW_FRAMEBUFFER_BINDING, &df);
+    if ((mask & (GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT)) && !c->depth)
+        return 0;   /* framebuffer 0 has no depth/stencil: let caller read c->fbo so NVIDIA reports why */
     if ((mask & (GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT)) && !c->rs_depth) {
         GLint prb = 0;
         gl_get_integerv(GL_RENDERBUFFER_BINDING, &prb);

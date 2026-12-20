@@ -341,19 +341,19 @@ int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_a
                     if(rc)NVG_UNCERTAIN(o);
                     else{
                         if(!q.status){
-                            uint64_t bytes=(q.limit+1+4095u)&~UINT64_C(4095);
-                            r->heaps[k]=(struct discovery_heap_extra){.handle=arg->object,.size=bytes};
+                            uint64_t sz=(q.limit+1+4095u)&~UINT64_C(4095);
+                            r->heaps[k]=(struct discovery_heap_extra){.handle=arg->object,.size=sz};
                             r->heaps[k].mapping=(struct discovery_subres){.guest=arg->object,.native=arg->object,.cls=NVG_HEAP_MAP_KIND,
-                                .device_ok=1,.map={.bytes=bytes}};
+                                .device_ok=1,.map={.bytes=sz}};
                             if(k>=r->heaps_hw)r->heaps_hw=k+1;
                             arg->limit=q.limit;
                             if(!mapping)for(int x=0;x<handles_hw;x++)if(handles[x].token&&handles[x].object==d->parent_plus_one-1){control=handles[x].token;break;}
                             device_guest=r->device_guest;
+                            bytes=sz;
                         }
                         arg->status=q.status;
                     }
                     fprintf(stderr,"NVG_SYSMEM_NATIVE rc=%d status=0x%x flags=0x%x limit=0x%llx\n",rc,q.status,q.flags,(unsigned long long)q.limit);
-                    bytes=r->heaps[k].mapping.map.bytes;
                 }
             }
         }

@@ -31,6 +31,7 @@
 #include <os/log.h>
 #define NVGGL_APPLE_BUNDLE "/System/Library/Extensions/AppleMetalOpenGLRenderer.bundle"
 #define NVGGL_FILE_LOG_DIR "/Users/Shared/xnu-nvg/live/nvggl-log"
+#include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #else
@@ -84,6 +85,8 @@ void nvggl_log(const char *fmt, ...)
         if (f) {
             fprintf(f, "%s\n", b);
             fclose(f);
+        } else if (errno == EACCES || errno == EPERM) {
+            dir = 0;   /* sandboxed process: stop retrying and flooding denial logs */
         }
     }
 #else
