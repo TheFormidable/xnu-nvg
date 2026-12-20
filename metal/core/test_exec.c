@@ -297,13 +297,18 @@ static void test_allocator(void)
     CHECK(fm.frees == 2 && nvg_alloc_stats(a).blocks == 1, "block kept while z lives");
     nvg_free(a, &z);
     CHECK(fm.frees == 3 && nvg_alloc_stats(a).blocks == 0 && nvg_alloc_stats(a).used_bytes == 0, "all back");
-    /* 16 x 4 MiB = one full block; the 17th opens a second one; no overlap */
+    /* growing blocks: a type's first blocks are 8, 16 and 32 MiB, then 64 MiB. 16 x 4 MiB: 2 + 4 + 8 fill the first
+     * three, the last 2 go in a 64 MiB one; no two overlap in the same memory, none passes its block's end */
     for (int i = 0; i < 16; i++) CHECK(nvg_alloc(a, 1, 4 << 20, 256, &big[i]) == 0 && !big[i].dedicated, "big %d", i);
     for (int i = 0; i < 16; i++)
         for (int j = i + 1; j < 16; j++)
-            CHECK(big[i].offset != big[j].offset, "overlap %d %d", i, j);
-    CHECK(nvg_alloc_stats(a).blocks == 1, "one full block");
-    CHECK(nvg_alloc(a, 1, 256, 256, &x) == 0 && x.memory != big[0].memory, "full block, new one");
+            CHECK(big[i].memory != big[j].memory || big[i].offset != big[j].offset, "overlap %d %d", i, j);
+    CHECK(big[0].memory == big[1].memory && big[1].offset + (4 << 20) <= (8 << 20) && big[2].memory != big[0].memory, "8 MiB first");
+    CHECK(big[5].memory == big[2].memory && big[5].offset + (4 << 20) <= (16 << 20) && big[6].memory != big[2].memory, "then 16 MiB");
+    CHECK(big[13].memory == big[6].memory && big[13].offset + (4 << 20) <= (32 << 20) && big[14].memory != big[6].memory, "then 32 MiB");
+    { const struct nvg_alloc_stats g = nvg_alloc_stats(a);
+      CHECK(g.blocks == 4 && g.block_bytes == (8ull + 16 + 32 + 64) << 20, "four blocks, 120 MiB"); }
+    CHECK(nvg_alloc(a, 1, 256, 256, &x) == 0 && x.memory == big[14].memory, "room left in the 64 MiB one");
     /* buddies merge back: free all 16 and a 64 MiB-sized span becomes free again (the block is returned) */
     for (int i = 0; i < 16; i++) nvg_free(a, &big[i]);
     CHECK(nvg_alloc_stats(a).blocks == 1, "first block returned");
@@ -328,7 +333,7 @@ static void test_pool(void)
     CHECK(nvg_alloc(a, 1, 100, 16, &z) == 0 && fm.blocks == 2 && nvg_alloc_stats(a).pooled == 0 && z.offset == 0,
           "pool: the kept block is reused, no new one from the driver");
     nvg_free(a, &z);
-    CHECK(nvg_alloc_stats(a).pooled == 1 && nvg_alloc_stats(a).pooled_bytes == NVG_ALLOC_BLOCK, "pool: kept again");
+    CHECK(nvg_alloc_stats(a).pooled == 1 && nvg_alloc_stats(a).pooled_bytes == NVG_ALLOC_BLOCK / 8, "pool: kept again (a type's first block: 8 MiB)");
     /* another type does not take the kept block of the first: a new one, the pool is trimmed when the driver refuses */
     fm.fail_next = 1;
     CHECK(nvg_alloc(a, 7, 100, 16, &w) == 0 && nvg_alloc_stats(a).pooled == 0 && fm.frees == 2,

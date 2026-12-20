@@ -568,6 +568,7 @@ struct alloc_block {
     uint64_t handle;
     uint32_t type;
     uint32_t count;                               /* live allocations */
+    uint64_t bytes;                               /* the block's memory: NVG_ALLOC_BLOCK >> its shrink (block_shrink) */
     uint8_t *tree;                                /* per node: 1 + order of the largest free block below, 0 = none */
 };
 struct nvg_allocator {
@@ -577,6 +578,7 @@ struct nvg_allocator {
     struct alloc_block *blocks;
     uint32_t nblocks, cap;
     uint32_t pool_max, pooled;                    /* empty blocks kept for reuse: the most, and how many now */
+    uint64_t pooled_bytes;
     struct { uint64_t handle, size; uint32_t type; } kept[NVG_ALLOC_KEEP_DEDICATED];   /* oldest first */
     uint32_t nkept;
     uint64_t kept_bytes;
@@ -652,6 +654,27 @@ static void tree_give(uint8_t *t, uint32_t node)
     tree_fix_up(t, node);
 }
 
+/* Growing blocks: a memory type's first blocks are smaller (8, 16, 32 MiB, then NVG_ALLOC_BLOCK), so a process that
+ * keeps a few small resources does not hold 64 MiB of the card for them (measured 20-dic: a 256 KiB render target took a
+ * whole 64 MiB block, and every quiet UI process with one kept it for its life). A small block is the same buddy tree
+ * with only its first 1/2^shrink given: offsets stay below its size and nothing larger than it fits. */
+#define NVG_ALLOC_GROW_STEPS 3u
+static uint32_t block_shrink(const struct nvg_allocator *a, uint32_t memory_type, uint64_t need)
+{
+    uint32_t live = 0;
+    for (uint32_t i = 0; i < a->nblocks; i++) if (a->blocks[i].tree && a->blocks[i].type == memory_type) live++;
+    uint32_t shrink = live >= NVG_ALLOC_GROW_STEPS ? 0 : NVG_ALLOC_GROW_STEPS - live;
+    while (shrink && (NVG_ALLOC_BLOCK >> shrink) < need) shrink--;
+    return shrink;
+}
+static void block_release(struct nvg_allocator *a, struct alloc_block *b)
+{
+    a->release(a->ctx, b->type, b->handle);
+    free(b->tree);
+    b->tree = NULL;
+    a->st.blocks--; a->st.block_bytes -= b->bytes;
+}
+
 int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint64_t align, struct nvg_allocation *out)
 {
     if (!size || !align || (align & (align - 1))) return -1;
@@ -688,7 +711,7 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
         struct alloc_block *b = &a->blocks[i];
         if (!b->tree || b->type != memory_type) continue;
         if (!tree_take(b->tree, order, &out->node, &out->offset)) {
-            if (b->count++ == 0) a->pooled--;   /* an empty block kept for reuse is in use again */
+            if (b->count++ == 0) { a->pooled--; a->pooled_bytes -= b->bytes; }   /* an empty block kept for reuse is in use again */
             out->memory = b->handle; out->block = i;
             a->st.allocations++; a->st.used_bytes += NVG_ALLOC_MIN << order;
             return 0;
@@ -706,16 +729,22 @@ int nvg_alloc(struct nvg_allocator *a, uint32_t memory_type, uint64_t size, uint
     uint8_t *tree = malloc(BUDDY_NODES);
     if (!tree) return -1;
     uint64_t handle;
-    int rc = a->alloc(a->ctx, memory_type, NVG_ALLOC_BLOCK, &handle);
-    if (rc && nvg_alloc_trim(a)) rc = a->alloc(a->ctx, memory_type, NVG_ALLOC_BLOCK, &handle);
+    const uint32_t shrink = block_shrink(a, memory_type, need);
+    const uint64_t bytes = NVG_ALLOC_BLOCK >> shrink;
+    int rc = a->alloc(a->ctx, memory_type, bytes, &handle);
+    if (rc && nvg_alloc_trim(a)) rc = a->alloc(a->ctx, memory_type, bytes, &handle);
     if (rc) { free(tree); return rc; }
     tree_init(tree);
+    if (shrink) {   /* only the leftmost subtree of depth `shrink` is memory: its right siblings on the way are none */
+        for (uint32_t k = 1; k <= shrink; k++) tree[(1u << k)] = 0;   /* node (1 << k) - 1 + 1: the right sibling */
+        tree_fix_up(tree, (1u << shrink) - 1u);
+    }
     struct alloc_block *b = &a->blocks[slot];
-    b->handle = handle; b->type = memory_type; b->count = 1; b->tree = tree;
+    b->handle = handle; b->type = memory_type; b->count = 1; b->tree = tree; b->bytes = bytes;
     if (slot == a->nblocks) a->nblocks++;
     tree_take(tree, order, &out->node, &out->offset);
     out->memory = handle; out->block = slot;
-    a->st.blocks++; a->st.block_bytes += NVG_ALLOC_BLOCK;
+    a->st.blocks++; a->st.block_bytes += bytes;
     a->st.allocations++; a->st.used_bytes += NVG_ALLOC_MIN << order;
     return 0;
 }
@@ -742,11 +771,8 @@ void nvg_free(struct nvg_allocator *a, const struct nvg_allocation *al)
     tree_give(b->tree, al->node);
     a->st.allocations--; a->st.used_bytes -= NVG_ALLOC_MIN << order;
     if (--b->count == 0) {
-        if (a->pooled < a->pool_max) { a->pooled++; return; }   /* kept empty for the next allocation */
-        a->release(a->ctx, b->type, b->handle);
-        free(b->tree);
-        b->tree = NULL;
-        a->st.blocks--; a->st.block_bytes -= NVG_ALLOC_BLOCK;
+        if (a->pooled < a->pool_max) { a->pooled++; a->pooled_bytes += b->bytes; return; }   /* kept empty for the next allocation */
+        block_release(a, b);
     }
 }
 
@@ -766,10 +792,8 @@ static uint32_t pool_shrink(struct nvg_allocator *a, uint32_t keep)
     for (uint32_t i = 0; i < a->nblocks && a->pooled > keep; i++) {
         struct alloc_block *b = &a->blocks[i];
         if (!b->tree || b->count) continue;
-        a->release(a->ctx, b->type, b->handle);
-        free(b->tree);
-        b->tree = NULL;
-        a->st.blocks--; a->st.block_bytes -= NVG_ALLOC_BLOCK;
+        a->pooled_bytes -= b->bytes;
+        block_release(a, b);
         a->pooled--; n++;
     }
     return n;
@@ -791,7 +815,7 @@ void nvg_alloc_set_pool(struct nvg_allocator *a, uint32_t max_blocks)
 struct nvg_alloc_stats nvg_alloc_stats(const struct nvg_allocator *a)
 {
     struct nvg_alloc_stats s = a->st;
-    s.pooled = a->pooled; s.pooled_bytes = (uint64_t)a->pooled * NVG_ALLOC_BLOCK;
+    s.pooled = a->pooled; s.pooled_bytes = a->pooled_bytes;
     s.kept_dedicated = a->nkept; s.kept_dedicated_bytes = a->kept_bytes;
     return s;
 }
