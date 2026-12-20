@@ -364,9 +364,10 @@ static int make_context(struct nv_ctx *c, int legacy)
     return 0;
 }
 
-/* NVIDIA's own word on GL errors (KHR_debug, errors only, synchronous so the stack is the caller's): reinicio14, Chess's
- * own calls raised 0x502 between presents and its image froze, and nothing said which call. The first 12 of the process
- * are logged with the app's frames; then debug output goes off again in each context at its next present. */
+/* NVIDIA's own word on GL errors (KHR_debug, errors only): reinicio14, Chess's own calls raised 0x502 between presents
+ * and its image froze, and only this said why ("Drawable does not have depth buffer"). The first 12 of the process are
+ * logged; then debug output goes off again in each context at its next present. Not synchronous (the K1 stacks came out
+ * empty and it would slow every app): the stack is whatever thread NVIDIA calls back on. */
 typedef void (*nv_debug_proc)(GLenum, GLenum, GLuint, GLenum, GLsizei, const GLchar *, const void *);
 static void (*gl_debug_callback)(nv_debug_proc, const void *);
 static void (*gl_debug_control)(GLenum, GLenum, GLenum, GLsizei, const GLuint *, GLboolean);
@@ -404,7 +405,6 @@ static void debug_on(void)
     gl_debug_control(0x1100, 0x1100, 0x1100, 0, NULL, GL_FALSE);   /* DONT_CARE everything off, */
     gl_debug_control(0x1100, 0x824C, 0x1100, 0, NULL, GL_TRUE);    /* errors on */
     gl_debug_callback(nv_debug_message, NULL);
-    gl_enable(0x8242 /* DEBUG_OUTPUT_SYNCHRONOUS */);
     gl_enable(0x92E0 /* DEBUG_OUTPUT */);
     while (gl_get_error())
         ;
@@ -413,7 +413,6 @@ static void debug_off_when_done(struct nv_ctx *c)
 {
     if (c->dbg_on && __atomic_load_n(&g_dbg_left, __ATOMIC_RELAXED) <= 0) {
         gl_disable(0x92E0);
-        gl_disable(0x8242);
         c->dbg_on = 0;
     }
 }
