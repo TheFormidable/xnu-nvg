@@ -13,3 +13,14 @@ Global: 0 Xid. REFUSED 74 (45 NVG_FREE_REFUSED, 27 NVG_DMA_UNMAP_REFUSED, 2 NVG_
 NVGA nvga-copy-stats: page-on 47027 llamadas, 412633 MiB, 136 s en total, máx. 118 ms; page-off 2336, 7338 MiB; 0 fallidas.
 Nota: en el log hay sondas nvgmetal_* y pretrans de otro hilo después del arranque.
 Interruptores candidatos (no aplicados): desactivar la escritura directa de NVGVideo (PA7) y el dispositivo perezoso para GL/Chess.
+
+Ampliación 22:00 (Chess relanzado 21:58:18, pid 2870, abierto):
+- Hilo principal en el bucle de eventos normal (mach_msg en __CFRunLoopServiceMachPort): la app responde; no hay AppHang ni bloqueo.
+  Los hilos de NVG esperan en cond_wait/nvg_vfd_event_poll/xnvg_kernel_wait (reposo). chess-sample2.txt.
+- NVGGL solo presenta 2 fotogramas (present #1 21:58:20.393, #2 .455, nvidia error 0x0) y ninguno más: la imagen se queda
+  quieta con las fichas, por eso «no responde». 0 REFUSED, 0 errores GL.
+- El sandbox de Chess niega leer /Users/Shared/xnu-nvg/env.txt («deny file-read-data»), así que NVG_LAZY_DEVICE=0 no le llega:
+  «device parked» 21:58:19.407 y «lazy device opened for Chess in 136 ms» 21:58:19.771, justo antes del primer present.
+  También 1230+ negaciones al escribir /Users/Shared/xnu-nvg/live/nvggl-log/Chess-2870.log.
+- Para apps con sandbox el único env que vale es Resources/env.txt dentro de NVGMetal.bundle (necesita sudo y rompe el sello
+  de la firma: hay que rehacer el bundle), o un arreglo en el código.
