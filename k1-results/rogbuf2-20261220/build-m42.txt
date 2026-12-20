@@ -1,0 +1,4 @@
+AIR2NVVM_BUILD PASS LLVM 20.1.8 (static, /opt/local/libexec/llvm-20/bin/llvm-config) 0d7a872f30a120ab
+NVGMETAL_BUILD PASS e91a89cf934ec9f5 /Users/ike/xnu-nvg-work/wt-metal13/build/m42/nvgmetal-build/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-metal13/build/m42/nvgmetal-build/install/NVGMetal.bundle normal driver 620.70.06 frontal d8e157699c7007da 2701 MiB
+NVGMETAL_ELFSIGN PASS /Users/ike/xnu-nvg-work/wt-metal13/build/m42/nvgmetal/NVGMetal.bundle: 65 twins, identity 02ae432783b2019242efbdee5d0f8487dbbe16ac
