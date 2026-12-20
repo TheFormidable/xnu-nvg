@@ -73,6 +73,11 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("areProgrammableSamplePositionsSupported", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_SAMPLE_POSITIONS, NULL, 0));
 }
+/* [[raster_order_group(n)]] on NVIDIA's pixel-ordered fragment shader interlock (AIR S6, M42) */
+- (BOOL)areRasterOrderGroupsSupported
+{
+    return (BOOL)ws("areRasterOrderGroupsSupported", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_RASTER_ORDER_GROUPS, NULL, 0));
+}
 /* [[barycentric_coord]] (centre, perspective or not) on VK_KHR_fragment_shader_barycentric (AIR S7) */
 - (BOOL)supportsShaderBarycentricCoordinates
 {

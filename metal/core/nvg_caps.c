@@ -118,6 +118,10 @@ static int driver_gate(const struct nvg_device_caps *c, int id, char *why, size_
     case NVG_CLAIM_SAMPLE_POSITIONS:
         if (!c->sample_locations) { say(why, why_len, "the device did not take VK_EXT_sample_locations"); return 0; }
         return 1;
+    case NVG_CLAIM_RASTER_ORDER_GROUPS:       /* AIR S6: NVIDIA's pixel-ordered interlock, coherent accesses inside it */
+        if (!c->fs_interlock) { say(why, why_len, "the device did not take VK_EXT_fragment_shader_interlock (pixel ordered)"); return 0; }
+        if (!c->fragment_stores) { say(why, why_len, "the device lacks fragmentStoresAndAtomics"); return 0; }
+        return 1;
     case NVG_CLAIM_BARYCENTRICS:
         if (!c->barycentrics) { say(why, why_len, "the device did not take VK_KHR_fragment_shader_barycentric"); return 0; }
         return 1;

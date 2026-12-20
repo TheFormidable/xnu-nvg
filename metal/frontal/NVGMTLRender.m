@@ -48,7 +48,7 @@ static const MTLSamplePosition *std_positions(NSUInteger n)
     const MTLSamplePosition *p = std_positions(count);
     for (NSUInteger i = 0; i < count; i++) positions[i] = p ? p[i] : (MTLSamplePosition){ 0.5f, 0.5f };
 }
-- (BOOL)areRasterOrderGroupsSupported { return NO; }
+/* areRasterOrderGroupsSupported: the RASTER_ORDER_GROUPS claim (NVGMTLCaps.m) */
 /* tile shaders, imageblocks and framebuffer reads are Apple GPU features (the families Apple8-10 are NO): QuartzCore
  * takes its other path when these are NO (26th/27th K1 census, P6) */
 - (BOOL)supportsTileShaders { return NO; }

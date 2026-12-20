@@ -214,12 +214,14 @@
   },
   {
    "metal": "areRasterOrderGroupsSupported",
+   "frontal": "RASTER_ORDER_GROUPS",
    "requires": [
     "VK_EXT_fragment_shader_interlock"
    ],
-   "test": "metaltest:rog",
-   "state": "pending",
-   "reference": "VK_EXT_fragment_shader_interlock announced; needs air2nvvm translation"
+   "test": "nvgmetal_render:rog",
+   "state": "on",
+   "reference": "reference: NO. NVIDIA's pixel-ordered interlock (begin/end.psi) with coherent accesses inside it: storage textures in coherent mode (SULD/SUST .STRONG.SYS, as NVIDIA lowers GLSL coherent images) and, when the fragment touches device memory, system fences after begin.psi and before end.psi (MEMBAR.ALL.SYS + CCTL.IVALL; buffer accesses are only .STRONG.SM inside the interlock)",
+   "evidence": "20-dic (k1-results/rogbuf2-20261220, build m42 0c5854c): nvgmetal_render rog 0 of 4096 texels and rogbuf 0 of 4096 words wrong (8 ordered instances), 312/312, 0 Xid; fsic-20261219: NVIDIA's own interlock with coherent images 8/8 and 64/64"
   },
   {
    "metal": "supportsRaytracing",

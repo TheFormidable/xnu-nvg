@@ -24,6 +24,7 @@ enum nvg_claim {
     NVG_CLAIM_FUNCTION_POINTERS_RENDER,
     NVG_CLAIM_DYNAMIC_LIBRARIES,
     NVG_CLAIM_VERTEX_AMPLIFICATION,
+    NVG_CLAIM_RASTER_ORDER_GROUPS,
     NVG_CLAIM_SAMPLES_2,
     NVG_CLAIM_SAMPLES_4,
     NVG_CLAIM_SAMPLES_8,
@@ -48,6 +49,7 @@ enum nvg_claim {
 #define NVG_CLAIM_STATE_FUNCTION_POINTERS_RENDER NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_DYNAMIC_LIBRARIES NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_VERTEX_AMPLIFICATION NVG_CLAIM_ON
+#define NVG_CLAIM_STATE_RASTER_ORDER_GROUPS NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLES_2 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLES_4 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_SAMPLES_8 NVG_CLAIM_ON
@@ -70,6 +72,7 @@ enum nvg_claim {
 #define NVG_CLAIM_ABSENT_FUNCTION_POINTERS_RENDER 0
 #define NVG_CLAIM_ABSENT_DYNAMIC_LIBRARIES 0
 #define NVG_CLAIM_ABSENT_VERTEX_AMPLIFICATION 0
+#define NVG_CLAIM_ABSENT_RASTER_ORDER_GROUPS 0
 #define NVG_CLAIM_ABSENT_SAMPLES_2 0
 #define NVG_CLAIM_ABSENT_SAMPLES_4 0
 #define NVG_CLAIM_ABSENT_SAMPLES_8 0
@@ -100,6 +103,7 @@ struct nvg_claim_row {
     { "FUNCTION_POINTERS_RENDER", "supportsFunctionPointersFromRender", "vftrender", "vftrender 19-dic (k1-results/vftrender-20261219-1749, 96155a1d): vertex and fragment visible function tables, 0/8192 wrong, 0 Xid, RTX 5050, final48", NVG_CLAIM_ON, 0, { -1 } }, \
     { "DYNAMIC_LIBRARIES", "supportsDynamicLibraries", "nvgmetal_compute:dylib", "final42 19-dic (k1-results/final42-20261219-001303/40-air/compute.log): nvgmetal_compute dylib linked and preloaded 0 of 256 wrong, compute 63/63, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
     { "VERTEX_AMPLIFICATION", "supportsVertexAmplificationCount", "nvgmetal_render:amplification", "final42 19-dic (k1-results/final42-20261219-001303/checks.txt): AIR M10 amplification 0 of 8192 pixels wrong, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
+    { "RASTER_ORDER_GROUPS", "areRasterOrderGroupsSupported", "nvgmetal_render:rog", "20-dic (k1-results/rogbuf2-20261220, build m42 0c5854c): nvgmetal_render rog 0 of 4096 texels and rogbuf 0 of 4096 words wrong (8 ordered instances), 312/312, 0 Xid; fsic-20261219: NVIDIA's own interlock with coherent images 8/8 and 64/64", NVG_CLAIM_ON, 0, { -1 } }, \
     { "SAMPLES_2", "supportsTextureSampleCount:2", "metaltest:msaa", "final42 19-dic (k1-results/final42-20261219-001303/46-mtl-rechazos/caps.log): section msaa-2 PASS 5/5, 0 wrong over 3782 interior pixels, RTX 5050, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
     { "SAMPLES_4", "supportsTextureSampleCount:4", "metaltest:msaa", "K1 0645 14-dic, k1_todo.sh tests-probe (todo-20261214-142246): raster_msaa pasa de UNSUPPORTED a PASS con el sondeo, RTX 5050", NVG_CLAIM_ON, 0, { -1 } }, \
     { "SAMPLES_8", "supportsTextureSampleCount:8", "metaltest:msaa", "final42 19-dic (k1-results/final42-20261219-001303/46-mtl-rechazos/caps.log): section msaa-8 PASS 6/6, RTX 5050, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
