@@ -144,11 +144,9 @@ NvBool NV_API_CALL os_supports_kernel_suspend_notifiers(void)
     return NV_FALSE;
 }
 
-/* --- I2C: Linux without CONFIG_I2C ---------------------------------------------------------------------------- */
+/* --- I2C ---------------------------------------------------------------------------- */
 
-void *NV_API_CALL nv_i2c_add_adapter(nv_state_t *nv, NvU32 port) { (void)nv; (void)port; return NULL; }
-void  NV_API_CALL nv_i2c_del_adapter(nv_state_t *nv, void *data) { (void)nv; (void)data; }
-void  NV_API_CALL nv_i2c_unregister_clients(nv_state_t *nv)      { (void)nv; }
+/* nv_i2c_add_adapter, nv_i2c_del_adapter, nv_i2c_unregister_clients: nvxnu_ddc.c (DDC/CI) */
 
 /* Only Tegra display devices route I2C through the OS; for a dGPU Linux answers this way even with I2C. */
 NV_STATUS NV_API_CALL nv_i2c_transfer(nv_state_t *nv, NvU32 linuxI2CSwPort, NvU8 address, nv_i2c_msg_t *nv_msgs,

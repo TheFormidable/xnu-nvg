@@ -25,7 +25,14 @@ int  nvxnu_test_ext_clients(void);  /* test_rmt.c's recorder of rm_set_external_
 
 /* Test-only recorder for the RM's kernel RMAPI entry (nv-kernel.o's on Linux). */
 static int rmapi_ops;
-void NV_API_CALL rm_kernel_rmapi_op(nvidia_stack_t *sp, void *ops_cmd) { (void)sp; (void)ops_cmd; rmapi_ops++; }
+void (*nvxnu_test_rmapi_hook)(void *ops_cmd);  /* test_ddc.c answers its controls here */
+void NV_API_CALL rm_kernel_rmapi_op(nvidia_stack_t *sp, void *ops_cmd)
+{
+    (void)sp;
+    rmapi_ops++;
+    if (nvxnu_test_rmapi_hook != NULL)
+        nvxnu_test_rmapi_hook(ops_cmd);
+}
 
 static nv_gpu_info_t probed;
 static int probes, removes;

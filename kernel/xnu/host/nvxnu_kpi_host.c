@@ -175,11 +175,14 @@ int nvxnu_kpi_copyin(const void *u, void *k, unsigned long long n)  { if (!u) re
 int nvxnu_kpi_copyout(const void *k, void *u, unsigned long long n) { if (!u) return -1; memcpy(u, k, n); return 0; }
 unsigned long long nvxnu_kpi_max_user_va(void) { return 0x00007FFFFFE00000ull; }
 
+int nvxnu_host_ddc = -1;     /* nvgddc as the host test sets it; -1: absent */
 int nvxnu_host_rmcons = -1;  /* xnvgrmcons as the host test sets it; -1: absent */
 int nvxnu_kpi_boot_int(const char *name, int dflt)
 {
     if (strcmp(name, "xnvgrmcons") == 0 && nvxnu_host_rmcons >= 0)
         return nvxnu_host_rmcons;
+    if (strcmp(name, "nvgddc") == 0 && nvxnu_host_ddc >= 0)
+        return nvxnu_host_ddc;
     return dflt;
 }
 

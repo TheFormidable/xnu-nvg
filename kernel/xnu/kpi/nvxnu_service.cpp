@@ -21,6 +21,7 @@
 #include "nvxnu_service.h"
 #include "nvxnu_uvm_service.h"
 #include "nvxnu_rmt_new.h"
+#include "nvg_ddc.h"
 
 extern "C" {
 #include "nvxnu_kpi.h"
@@ -628,6 +629,15 @@ IOReturn XnuNvgRM::callPlatformFunction(const OSSymbol *functionName, bool waitF
         if (rc == -NVXNU_ERANGE)
             return kIOReturnBadArgument;
         return rc == 0 ? kIOReturnSuccess : kIOReturnNoMemory;
+    }
+    /* DDC/CI for NVGFramebuffer (include/nvg_ddc.h, audit PB13): param1 struct nvg_ddc_req *. The RM does the
+     * transfer; its status comes back in req->status. */
+    if (functionName != nullptr && functionName->isEqualTo(NVG_DDC_FUNCTION)) {
+        if (param1 == nullptr)
+            return kIOReturnBadArgument;
+        if (device == nullptr || stopping)
+            return kIOReturnNotReady;
+        return nvxnu_ddc_transfer((struct nvg_ddc_req *)param1) == 0 ? kIOReturnSuccess : kIOReturnIOError;
     }
     /* NVGA A8 §8.1 (include/nvxnu_rmt_new.h): an XnuNvgRMT for NVGAccelerator to attach under its carrier and start.
      * param1 task, param2 kind, param3 IOUserClient **out, param4 securityID. The reference in *out is the caller's. */

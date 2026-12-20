@@ -888,7 +888,7 @@ int main(void)
         EXPECT(nv_indicate_not_idle(NULL), NV_ERR_NOT_SUPPORTED);
         CHECK(nv_dynamic_power_available(NULL) == NV_FALSE, "no runtime PM");
         CHECK(os_supports_kernel_suspend_notifiers() == NV_FALSE, "no suspend notifiers registered");
-        CHECK(nv_i2c_add_adapter(NULL, 0) == NULL, "no OS I2C adapter");
+        CHECK(nv_i2c_add_adapter(NULL, 0) == (void *)1, "OS I2C adapter for the RM (DDC/CI, test_ddc.c)");
         EXPECT(nv_i2c_transfer(NULL, 0, 0x50, NULL, 0), NV_OK);
         EXPECT(nv_i2c_bus_status(NULL, 0, &scl, &sda), NV_ERR_GENERIC);
     }

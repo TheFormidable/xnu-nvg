@@ -29,6 +29,7 @@ int nvxnu_host_irq_fire(void);
 extern int nvxnu_host_irq_kicks;
 void nvxnu_test_rmt(int *pass, int *fail, void *device);
 void nvxnu_test_modeset(int *pass, int *fail, void *device);  /* test_modeset.c: NVGDisplay boundary */
+void nvxnu_test_ddc(int *pass, int *fail, void *device);      /* test_ddc.c: DDC/CI (PB13) */
 int  nvxnu_test_ext_clients(void);  /* test_rmt.c's recorder of rm_set_external_kernel_client_count */
 int  nvidia_dev_get_uuid(const NvU8 *uuid, nvidia_stack_t *sp);
 void nvidia_dev_put_uuid(const NvU8 *uuid, nvidia_stack_t *sp);
@@ -520,6 +521,7 @@ void nvxnu_test_device(int *pass, int *fail)
     if (d != NULL) {
         nvxnu_test_rmt(pass, fail, d);
         nvxnu_test_modeset(pass, fail, d);
+        nvxnu_test_ddc(pass, fail, d);
         nvxnu_device_remove(d);
     }
     NVreg_GpuInitOnProbe = saved;
