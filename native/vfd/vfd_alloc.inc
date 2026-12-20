@@ -705,14 +705,27 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     p.error=error?error->native:error_mem?error_mem->handle:0;p.ecc=ecc?ecc->native:0;   /* heap handles are RM's own */
     unsigned k=LT_SLOT(r,channels,native,DISCOVERY_CHANNEL_MAX);
     if(k==DISCOVERY_CHANNEL_MAX)CHANNEL_REFUSE(28,"channel_table_full");
-    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=parent,.cls=arg->cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
-    rc=root_alloc(context,o->cookie,&q);
+    /* PA5 (k1-results/pa5-paso3: channel allocations held vfd's lock 375 ms): the slot is reserved, the object pinned,
+     * and RM allocates the channel without vfd's lock; it is recorded only if the reservation is still there. */
+    const uint32_t client=r->handle,ring_h=ring->handle,phys_h=phys->handle;const uintptr_t cookie=o->cookie;const unsigned j=(unsigned)(o-objects);
+    r->channels[k].native=NVG_HEAP_PENDING;
+    o->refs++;
+    nvg_lock_release(&lock,&lock_wait);
+    struct nvg_rm_alloc q={.object=arg->object,.root=client,.parent=parent,.cls=arg->cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    rc=root_alloc(context,cookie,&q);
+    nvg_lock_timed(&lock,&lock_wait);
+    r=find_discovery_root(&objects[j],client);
+    if(!r||k>=LT_N(r,channels)||r->channels[k].native!=NVG_HEAP_PENDING){
+        fprintf(stderr,"NVG_CHANNEL_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+        release_object(j);return rc?rc:16;
+    }
+    r->channels[k].native=0;
     if(!rc&&(q.root!=r->handle||q.parent!=parent||q.cls!=arg->cls||q.params!=(uintptr_t)&p||
        q.size!=sizeof(p)||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
     if(rc)NVG_UNCERTAIN(o);
     else{
         if(!q.status)r->channels[k]=(struct discovery_channel){.guest=arg->object,.native=q.object,.cls=arg->cls,.parent_guest=arg->parent,.parent_native=parent,
-            .ctx=in.context,.ring=ring->handle,.ring_phys=phys->handle,.userd=in.userd[0],.engine=engine,.error=in.error,.ecc=in.ecc,
+            .ctx=in.context,.ring=ring_h,.ring_phys=phys_h,.userd=in.userd[0],.engine=engine,.error=in.error,.ecc=in.ecc,
             .scheduled=!(in.flags&NVG_CHANNEL_DELAY_SCHEDULE)};
         arg->status=q.status;
         /* cid/subdevice_id are public output identifiers, not native handles
@@ -721,6 +734,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     }
     fprintf(stderr,"NVG_ICD_GPFIFO_NATIVE class=0x%x rc=%d status=0x%x engine=%u%s fifo=%s error=%s\n",arg->cls,rc,q.status,in.engine,
         inherit?" (TSG's)":"",uvm_ring?"uvm":"own_va",error_mem?"memory":error?"context_dma":"none");
+    release_object(j);   /* the pin, last: o and r are not used after it */
     return rc;
 }
 #undef CHANNEL_REFUSE
