@@ -25,7 +25,7 @@ section "$L" MTL 'RECHAZOS(vertex)' vertex-writes
 section "$L" MTL 'RECHAZOS(storage-lod)' vertex-levels
 run_probe icb 60 "" NVG_MESH=1
 L=$R/icb.log
-for s in raster cpu-render cpu-compute cpu-range blit-reset-copy-optimize refusals; do
+for s in raster cpu-render cpu-compute cpu-range blit-reset-copy-optimize refusals gpu-range; do
   l=$(grep -a "^section $s " "$L" | tail -1)
   case "$l" in *PASS*) chk PASS MTL M12 "icb $s: ${l#section }";; *FAIL*) chk FAIL MTL M12 "icb $s: ${l#section }";; *) chk SKIP MTL M12 "icb $s: not reached (rc $(cat "$L.rc"))";; esac
 done

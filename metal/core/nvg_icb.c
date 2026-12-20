@@ -472,7 +472,37 @@ static uint32_t index_cap(uint32_t n)
     uint64_t fit = n ? GATHER_INDEX_BUDGET / 4 / n : want;
     return fit < want ? (uint32_t)fit : want;
 }
+static int render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n, const struct nvg_buffer *range,
+                      uint64_t range_off, void *const *cands, uint32_t ncand);
 int nvg_icb_execute_render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n, void *const *cands, uint32_t ncand)
+{
+    return render_gpu(c, icb, first, n, NULL, 0, cands, ncand);
+}
+int nvg_icb_execute_render_gpu_range(struct nvg_cmd *c, struct nvg_icb *icb, const struct nvg_buffer *range, uint64_t range_off,
+                                     void *const *cands, uint32_t ncand)
+{
+    if (!range || (range_off & 3) || range_off > range->length || 8 > range->length - range_off) {
+        nvg_cmd_fail(c, -1, "executeCommandsInBuffer:indirectBuffer: the range (8 bytes at %llu) is not inside the buffer, or the "
+                     "offset is not a multiple of 4", (unsigned long long)range_off);
+        return -1;
+    }
+    if (icb && !icb->gpu) {   /* a CPU-encoded ICB: its records, mirrored, go the gather's way, which carries draws and buffers only */
+        for (uint32_t i = 0; i < icb->desc.count; i++) {
+            const struct nvg_icb_cmd *x = &icb->cmd[i];
+            if (x->kind == NVG_ICB_K_NONE) continue;
+            if (x->rset || x->vstride_set || (x->kind != NVG_ICB_K_DRAW && x->kind != NVG_ICB_K_DRAW_INDEXED)) {
+                nvg_cmd_fail(c, -1, "executeCommandsInBuffer:indirectBuffer: command %u sets raster state, attribute strides or draws a "
+                             "mesh, which a range the GPU reads does not carry; use withRange:", i);
+                return -1;
+            }
+        }
+        char why[160] = "";
+        if (nvg_icb_gpu_enable(c->d, icb, NULL, why, sizeof why)) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer:indirectBuffer: %s", why); return -1; }
+    }
+    return render_gpu(c, icb, 0, icb ? icb->desc.count : 0, range, range_off, cands, ncand);
+}
+static int render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n, const struct nvg_buffer *range,
+                      uint64_t range_off, void *const *cands, uint32_t ncand)
 {
     if (!exec_ok(c, icb, first, n, NVG_ICB_RENDER_TYPES, "render")) return -1;
     if (!icb->gpu) return nvg_icb_execute_render(c, icb, first, n);
@@ -517,6 +547,7 @@ int nvg_icb_execute_render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t 
     uint8_t *w = g->desc->contents;
     memset(w, 0, hdr);
     put32(w, 0, first); put32(w, 4, n); put32(w, 8, ncomb); put32(w, 12, cap); put32(w, 16, (uint32_t)ts); put32(w, 20, (uint32_t)own);
+    put64(w, 24, range ? range->address + range_off : 0);
     if (own && (nvg_render_stage_table(c, NVG_RENDER_STAGE_VERTEX, (uint64_t *)(w + 32)) ||
                 nvg_render_stage_table(c, NVG_RENDER_STAGE_FRAGMENT, (uint64_t *)(w + 32 + 256)))) { gather_free(g, NULL); return -1; }
     uint32_t m = 0;

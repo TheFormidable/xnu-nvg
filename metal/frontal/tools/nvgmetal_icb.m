@@ -15,10 +15,10 @@
  *                              with BUNDLE "-" the section checks completion instead)
  *   raster                     raster state set by indirect commands (Metal 3.1, M12): a front-culled draw leaves its
  *                              quadrant black, a back-culled one draws; the encoder's cull mode (none) is back after
- *   refusals                   what NVGMetal refuses ends visibly: a patch ICB is nil, a GPU-read range errors
+ *   refusals                   what NVGMetal refuses ends visibly: a patch ICB is nil
  *                              (and a render ICB has a gpuResourceID: kernels can encode it)
- * Phase 2 (claim ICB_GPU, not in the total until implemented): gpu-encode (the ICB in an argument buffer, encoded by a
- * kernel) and gpu-range (executeCommandsInBuffer:indirectBuffer:) print "section NAME FAIL 0/0 phase 2".
+ * gpu-range: executeCommandsInBuffer:indirectBuffer: with the range {2, 1} in a buffer (bottom-right green only).
+ * gpu-encode (a kernel encodes the ICB) is tools/tanda/sondas/icbgpu's.
  * Last line: NVGMETAL_ICB PASS k/n, or FAIL. GPU work: run only in a GPU window. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -317,21 +317,6 @@ int main(int argc, char **argv)
             check(pi == nil, @"refusals: a patch ICB is nil (no tessellation)");
             /* M12 (19-dic): a render ICB that kernels encode (icbgpu 16/16); gpuResourceID is its GPU address */
             check(!ricb || ricb.gpuResourceID._impl != 0, @"refusals: gpuResourceID set (render ICB that kernels can encode)");
-            if (ricb) {
-                id<MTLBuffer> range = [d newBufferWithLength:8 options:MTLResourceStorageModeShared];
-                const uint32_t r[2] = { 0, 1 };
-                memcpy(range.contents, r, 8);
-                id<MTLTexture> rt = target(d);
-                id<MTLCommandBuffer> cb = [q commandBuffer];
-                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:pass(rt)];
-                [e executeCommandsInBuffer:ricb indirectBuffer:range indirectBufferOffset:0];
-                [e endEncoding];
-                [cb commit];
-                [cb waitUntilCompleted];
-                printf("%-28s status %ld error: %s\n", "refusals gpu-range", (long)cb.status, cb.error.localizedDescription.UTF8String);
-                check(cb.status == MTLCommandBufferStatusError && [cb.error.localizedDescription containsString:@"indirectBuffer"],
-                      @"refusals: executeCommandsInBuffer:indirectBuffer: ends in error with the reason");
-            }
         } else check(1, @"refusals: not checked on Apple's driver");
         section_end("refusals");
 
@@ -366,9 +351,22 @@ int main(int argc, char **argv)
         }
         section_end("raster");
 
-        /* phase 2: not implemented, outside the total */
-        printf("section %-26s FAIL 0/0 phase 2 (claim ICB_GPU): encoding from the GPU is not implemented\n", "gpu-encode");
-        printf("section %-26s FAIL 0/0 phase 2 (claim ICB_GPU): GPU-read ranges are not implemented\n", "gpu-range");
+        /* ---- gpu-range: executeCommandsInBuffer:indirectBuffer:, the range {2, 1} written in a buffer ---- */
+        section_begin();
+        check(rp && ricb, @"gpu-range: render ICB");
+        if (rp && ricb) {
+            const uint32_t rg[2] = { 2, 1 };
+            id<MTLBuffer> range = [d newBufferWithBytes:rg length:8 options:MTLResourceStorageModeShared];
+            id<MTLTexture> rt = target(d);
+            id<MTLCommandBuffer> cb = [q commandBuffer];
+            id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:pass(rt)];
+            [e executeCommandsInBuffer:ricb indirectBuffer:range indirectBufferOffset:0];
+            [e endEncoding];
+            if (commit(cb, @"gpu-range")) { const uint32_t w[4] = { BLACK, BLACK, BLACK, GREEN }; check_quadrants(q, rt, w, @"gpu-range"); }
+        }
+        section_end("gpu-range");
+        /* encoding from a kernel (render and compute ICBs, per-command buffers, GPU ranges): tools/tanda/sondas/icbgpu */
+        printf("section %-26s SKIP 0/0 see tools/tanda/sondas/icbgpu\n", "gpu-encode");
 
         printf("NVGMETAL_ICB %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
         return failed != 0;

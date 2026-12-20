@@ -413,12 +413,6 @@ static NVGMTLIndirectCommandBuffer *executable(NVGMTLCommandBuffer *cb, id<MTLIn
     [x keepRange:r in:cb];
     return x;
 }
-static void refuse_gpu_range(NVGMTLCommandBuffer *cb)
-{
-    [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource,
-                                 @"executeCommandsInBuffer:indirectBuffer:indirectBufferOffset: (a range the GPU reads) is not "
-                                 @"supported: NVGMetal replays indirect command buffers when they are encoded")];
-}
 
 /* the candidates of a compute execution of records kernels may have written (M12 phase 2): every kernel made for ICBs
  * (kept with the command buffer), each at the threadgroup sizes an encoder normally uses (a warp, and its maximum) */
@@ -487,9 +481,28 @@ static void compute_gpu(NVGMTLComputeCommandEncoder *e, NVGMTLIndirectCommandBuf
     nvg_icb_execute_render_gpu(self.core, x.core, (uint32_t)range.location, (uint32_t)range.length, cands, n);
     free(cands);
 }
+/* the range the GPU wrote: every slot goes through the gather (records mirrored if the CPU alone encoded them), which
+ * skips the slots outside it */
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
 {
-    refuse_gpu_range(self.nvgCommandBuffer);
+    NVGMTLIndirectCommandBuffer *x = [(id)icb isKindOfClass:[NVGMTLIndirectCommandBuffer class]] ? (NVGMTLIndirectCommandBuffer *)icb : nil;
+    x = executable(self.nvgCommandBuffer, icb, NSMakeRange(0, x ? x.size : 0));
+    if (!x) return;
+    if (![(id)b isKindOfClass:[NVGMTLBuffer class]]) {
+        [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource,
+            @"executeCommandsInBuffer:indirectBuffer: the range buffer is not an NVGMetal buffer")];
+        return;
+    }
+    [self.nvgCommandBuffer keep:b];
+    [(NVGMTLDevice *)self.device nvgICBGatherReady];
+    NSArray *ps = x.core->desc.inherit_pipeline ? @[] : [(NVGMTLDevice *)self.device nvgICBPipelines];
+    void **cands = ps.count ? calloc(ps.count, sizeof(void *)) : NULL;
+    uint32_t n = 0;
+    for (id p in ps) if ([p isKindOfClass:[NVGMTLRenderPipelineState class]] && ((NVGMTLRenderPipelineState *)p).core) {
+        cands[n++] = ((NVGMTLRenderPipelineState *)p).core; [self.nvgCommandBuffer keep:p];
+    }
+    nvg_icb_execute_render_gpu_range(self.core, x.core, ((NVGMTLBuffer *)b).core, o, cands, n);
+    free(cands);
 }
 @end
 

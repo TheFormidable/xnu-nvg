@@ -4,13 +4,14 @@
 // primitive type, indexed or not), all zero when the slot is not that candidate's. An indexed slot's indices are
 // copied as 32-bit into its own block of `cap` indices (more than cap: the slot draws nothing). With pertables, the
 // threads of candidate 0 also write each slot's vertex and fragment address tables (the encoder's, with the buffers the
-// command set): buffer 4, the vertex table of slot s at s * tstride, the fragment one at (n + s) * tstride.
+// command set): buffer 4, the vertex table of slot s at s * tstride, the fragment one at (n + s) * tstride. With
+// range != 0, only the slots inside the range the GPU wrote there run.
 // The Mac turns it into nvg_icb_gather.ll (gen_icb_gather.sh mac); the cloud into the C array (gen_icb_gather.sh).
 #include <metal_stdlib>
 using namespace metal;
 
 struct Combo { ulong pso; uint prim; uint indexed; };
-struct Desc { uint first, n, ncomb, cap, tstride, pertables, pad0, pad1; ulong vtab[32], ftab[32]; Combo c[1]; };
+struct Desc { uint first, n, ncomb, cap, tstride, pertables; ulong range; ulong vtab[32], ftab[32]; Combo c[1]; };
 
 kernel void nvg_icb_gather(device const uchar *icb [[buffer(0)]], device uint *out [[buffer(1)]], device uint *idx [[buffer(2)]],
                            device const Desc &d [[buffer(3)]], device uchar *tables [[buffer(4)]], uint t [[thread_position_in_grid]])
@@ -28,6 +29,10 @@ kernel void nvg_icb_gather(device const uchar *icb [[buffer(0)]], device uint *o
             vt[j] = j < 31 && ((vs >> j) & 1u) ? vb[j] : d.vtab[j];
             ft[j] = j < 31 && ((fsb >> j) & 1u) ? fb[j] : d.ftab[j];
         }
+    }
+    if (d.range) {   /* executeCommandsInBuffer:indirectBuffer: only the slots inside the {location, length} the GPU wrote */
+        device const uint *rg = reinterpret_cast<device const uint *>(d.range);
+        if (slot < rg[0] || slot - rg[0] >= rg[1]) return;
     }
     const uint f = *(device const uint *)(r + 0);
     if (!(f & 1u)) return;
