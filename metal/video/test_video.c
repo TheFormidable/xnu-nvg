@@ -50,6 +50,13 @@ static void check_read_argument_guards(nvg_vdec *d, const nvg_frame *f, uint8_t 
     CHECK(nvg_vdec_read(d, f, dst, short_luma, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
     CHECK(nvg_vdec_read(d, f, dst, short_chroma, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
     CHECK(nvg_vdec_read(d, &invalid, dst, stride, why, sizeof why) == NVG_VIDEO_E_STATE);
+
+    /* PA7's opt-in direct-IOSurface path must reject bad caller arguments before it looks up host pages. */
+    CHECK(nvg_vdec_read_host(NULL, f, dst, stride, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read_host(d, NULL, dst, stride, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read_host(d, f, NULL, stride, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read_host(d, f, dst, NULL, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read_host(d, f, missing_plane, stride, 0, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
     CHECK(copies == copies_before); /* rejected inputs must not submit a GPU copy */
 }
 #define BAD(msg) do { printf("double: %s\n", msg); bad_calls++; } while (0)
