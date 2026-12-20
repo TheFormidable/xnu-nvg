@@ -147,7 +147,15 @@ int nvg_s3_state_tess_eval(uint8_t state[NVG_S3_STATE_SIZE], const struct nvg_s3
  * fragment (IPA.CONSTANT) +0x028 = 1, and the vertex index alone (v_const, ALD a[0x2fc]) or IPA.PASS change nothing. */
 /* interlock_atom: a global store or atomic other than ATOMG.E.ADD 0x3a8 was seen (the fragment shader interlock's ticket
  * is one, with generic LD/ST: oracle ofsi, k1-results/vissum-20261215/ofsi) */
-struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic, instance_id, flat_input, store_not_ticket; uint32_t unknown_op, unknown_words[4]; };
+struct nvg_s3_mem { int global_load, global_store, surface_load, surface_store, generic, instance_id, flat_input, store_not_ticket, generic_store; uint32_t unknown_op, unknown_words[4]; };
+/* generic LD/ST (class 5): taken as device memory, as an unknown opcode is (Isaac 16-dic, point 3): a load, and a store for
+ * ST; the interlock's own ticket is taken out first (nvg_shader.c, oracle ofsi) */
+static inline void nvg_s3_mem_generic_as_global(struct nvg_s3_mem *m) {
+    if (!m->generic) return;
+    m->global_load = 1;
+    if (m->generic_store) m->global_store = 1;
+    m->generic = 0;
+}
 int nvg_s3_nvuc_memory(const uint8_t *uc, size_t len, struct nvg_s3_mem *m);
 /* The same from a stage's memory instructions (nvg_s3_nvuc_memory), with pb43's words: +0x000 = 0x10000 for a vertex
  * stage that reads the instance index, +0x028 = 1 for a fragment stage with a flat input. */

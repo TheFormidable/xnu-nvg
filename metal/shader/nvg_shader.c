@@ -683,14 +683,15 @@ VkResult nvg_shader_compute_plan(struct nvg_shader *s, const struct nvg_shader_f
     }
     struct nvg_s3_mem m;
     int mr = nvg_s3_nvuc_memory(k->nvuc, k->nvuc_len, &m);
-    if (mr || m.generic) {   /* an opcode nvdisasm never named for us, or generic LD/ST: its class is not known */
+    nvg_s3_mem_generic_as_global(&m);   /* generic LD/ST: device memory (+0x2dc = 5), not refused */
+    if (mr) {   /* NVuc that does not parse */
         /* the whole 128-bit word goes in the message: it is what research/nvvm_graphics/tools/oracle/words.txt takes to
          * have nvdisasm name the opcode (K1 24H241 2026-12-11, math_precision: 0x310) */
         if (error) *error = mr == NVG_S3_UNSUPPORTED
             ? fmt("nvg_shader: the kernel's code has opcode 0x%03x, which no disassembled NVuc has shown (nvg_s3_opclass.h): "
                   "its memory class decides S3 state +0x2dc; word 0x%08x 0x%08x 0x%08x 0x%08x", m.unknown_op,
                   m.unknown_words[0], m.unknown_words[1], m.unknown_words[2], m.unknown_words[3])
-            : fmt("nvg_shader: kernel NVuc unreadable or with generic memory instructions (%x)", (unsigned)mr);
+            : fmt("nvg_shader: kernel NVuc unreadable (%x)", (unsigned)mr);
         nvg_shader_stage_free(k);
         return VK_ERROR_FEATURE_NOT_PRESENT;
     }
@@ -757,8 +758,8 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
     int a = nvg_s3_nvuc_memory(v->nvuc, v->nvuc_len, &mv), b = nvg_s3_nvuc_memory(f->nvuc, f->nvuc_len, &mf);
     const int fsi = !b && f->info.raster_order_groups;
     if (fsi) { mf.generic = 0; mf.global_store = mf.store_not_ticket; }   /* the interlock's own memory (oracle ofsi) */
+    nvg_s3_mem_generic_as_global(&mv); nvg_s3_mem_generic_as_global(&mf);
     const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
-                    : mv.generic || mf.generic ? "generic memory instructions"
                     /* a vertex SULD adds no state word: pb41v otab-0 (imageLoad of the storage heap) exports the same
                      * state as without it (+0x2dc = 5 for its global loads; k1-results/pb41v-20261214/s3_states.txt); nor do
                      * vertex stores: pb41vs ovst-0 (STG + SUST beside its LDG) exports +0x2dc = 5 only
@@ -821,8 +822,8 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
             struct nvg_s3_mem mo, mm, mf;
             int a = nvg_s3_nvuc_memory(o.nvuc, o.nvuc_len, &mo), b = nvg_s3_nvuc_memory(v.nvuc, v.nvuc_len, &mm),
                 d = nvg_s3_nvuc_memory(f.nvuc, f.nvuc_len, &mf);
+            nvg_s3_mem_generic_as_global(&mo); nvg_s3_mem_generic_as_global(&mm); nvg_s3_mem_generic_as_global(&mf);
             const char *why = a || b || d ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
-                            : mo.generic || mm.generic || mf.generic ? "generic memory instructions"
                             /* stores with no global load: pb41 otso, otsso, omso, omsso, omfsld (k1-results/m43-20261220) */
                             : NULL;
             if (why) {
@@ -841,8 +842,8 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
              * +0x2dc = 5 only (k1-results/pb41m-20261215/s3_states.txt) */
             struct nvg_s3_mem mm, mf;
             int a = nvg_s3_nvuc_memory(v.nvuc, v.nvuc_len, &mm), b = nvg_s3_nvuc_memory(f.nvuc, f.nvuc_len, &mf);
+            nvg_s3_mem_generic_as_global(&mm); nvg_s3_mem_generic_as_global(&mf);
             const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
-                            : mm.generic || mf.generic ? "generic memory instructions"
                             /* stores with no global load: pb41 omso, omsso, omfsld (k1-results/m43-20261220) */
                             : NULL;
             if (why) {
@@ -941,8 +942,8 @@ VkResult nvg_shader_tess_plan(struct nvg_shader *s, const struct nvg_render_stat
     /* the evaluation and fragment state words, from their memory instructions as the vertex and fragment of nvg_shader_render_plan; what no export has shown is refused */
     struct nvg_s3_mem me, mf;
     int a = nvg_s3_nvuc_memory(e->nvuc, e->nvuc_len, &me), b = nvg_s3_nvuc_memory(f->nvuc, f->nvuc_len, &mf);
+    nvg_s3_mem_generic_as_global(&me); nvg_s3_mem_generic_as_global(&mf);
     const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
-                    : me.generic || mf.generic ? "generic memory instructions"
                     : me.global_store || me.surface_store || me.surface_load ? "an evaluation stage that stores or reads storage textures"
                     : NULL;   /* a fragment that only reads storage textures: no word (pb41 ofsld, k1-results/m43-20261220) */
     if (why) {

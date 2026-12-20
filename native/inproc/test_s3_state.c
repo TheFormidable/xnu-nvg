@@ -164,6 +164,12 @@ int main(void) {
     uc_with(uc, sizeof uc, d, 2); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.surface_load && m.global_store);
     uc_with(uc, sizeof uc, e, 1); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.unknown_op == 0xfff && m.global_load && !m.global_store);
     CHECK(nvg_s3_nvuc_memory((const uint8_t *)"nope", 4, &m) == NVG_S3_BAD_NVUC);
+    /* generic LD/ST: device memory, a store for ST (0x385, 0x985) */
+    const uint32_t g1[] = { 0x980, 0x94d }, g2[] = { 0x985, 0x94d };
+    uc_with(uc, sizeof uc, g1, 2); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.generic && !m.generic_store);
+    nvg_s3_mem_generic_as_global(&m); CHECK(m.global_load && !m.global_store && !m.generic);
+    uc_with(uc, sizeof uc, g2, 2); CHECK(nvg_s3_nvuc_memory(uc, sizeof uc, &m) == NVG_S3_OK && m.generic && m.generic_store);
+    nvg_s3_mem_generic_as_global(&m); CHECK(m.global_load && m.global_store && !m.generic);
     /* pb43's instructions as nvdisasm named them: ALD R0, a[0x2f8] / a[0x2fc]; IPA.CONSTANT R0, a[0x80] / IPA.PASS R0, a[0x7c] */
     static const uint32_t ald_inst[][4] = { { 0xff007321, 0x0002f8ff, 0, 0x000e2200 }, { 0x0000794d, 0, 0, 0 } },
                           ald_vid[][4] = { { 0xff007321, 0x0002fcff, 0, 0x000e2200 }, { 0x0000794d, 0, 0, 0 } },
