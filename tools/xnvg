@@ -9,7 +9,7 @@
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
 #   xnvg normal              quita los ajustes NVG_* forzados (copia en env.txt.antes-normal): valores validados
-#   xnvg informe             un archivo en el Escritorio con estado, registros, Xid y caídas; sin serie ni usuario
+#   xnvg informe             un archivo en el Escritorio con estado, registros, Xid y caídas; sin serie, usuario ni MAC
 #   xnvg ayuda
 # Salida sin terminal en cualquier momento: reiniciar, F12 y elegir el disco interno (solo la USB carga el driver).
 # Estado de la última instalación: /Library/Application Support/xnu-nvg/instalado.txt.
@@ -44,7 +44,7 @@ estado() {
   echo "xnu-nvg · $(sw_vers -productVersion 2>/dev/null) ($(sw_vers -buildVersion 2>/dev/null))"
   [ "$(sw_vers -buildVersion 2>/dev/null)" = 24H241 ] && ok "macOS 15.8.3 24H241, la versión validada" \
     || aviso "macOS $(sw_vers -buildVersion 2>/dev/null): solo está validado 24H241"
-  local gpu; gpu=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{c=$2} /Metal Support|Metal Family/{m=$2} /Vendor: NVIDIA|NVIDIA \(0x10de\)/{n=1} END{if(n)print c" · Metal: "m}')
+  local gpu; gpu=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Vendor: NVIDIA/{n=1} n&&/Chipset Model/{c=$2} n&&/Device ID/&&!d{d=$2} /VRAM/&&!v{v=$2} n&&/Metal/&&!m{m=$2} END{if(n)print (c?c:"NVIDIA "d)" · "v" · Metal: "m}')
   [ -n "$gpu" ] && ok "GPU $gpu" || fallo "macOS no ve una GPU NVIDIA con Metal"
   local k; for k in NVGRM:XnuNvgRM NVGDisplay:NVGDisplay NVGFramebuffer:NVGFramebuffer NVGAccelerator:NVGAccelerator; do
     loaded "com.theformidable.xnu-nvg.${k%%:*}" && ok "kext ${k#*:} cargado" || fallo "kext ${k#*:} no cargado (¿arrancaste desde la USB con F12?)"
@@ -54,7 +54,7 @@ estado() {
   case "${xid:-}" in "") [ -n "$rm" ] && aviso "contador de Xid no publicado";; 0) ok "0 errores de GPU (Xid) en este arranque";;
     *) aviso "$xid errores de GPU (Xid) en este arranque: xnvg informe y envíalo";; esac
   [ -d /Library/GPUBundles/NVGMetal.bundle ] && ok "Metal (NVGMetal) instalado" || fallo "NVGMetal no instalado: sudo xnvg instalar"
-  ioreg_of NVGAccelerator | grep -q '"MetalPluginName" = "NVGMetal"' && ok "WindowServer usa NVGMetal" \
+  ioreg_of NVGAccelerator | grep -q '"MetalPluginName" = "[^"]*NVGMetal"' && ok "WindowServer usa NVGMetal" \
     || { loaded com.theformidable.xnu-nvg.NVGAccelerator && aviso "NVGAccelerator no anuncia NVGMetal"; }
   [ -d /Library/GPUBundles/NVGGL.bundle ] && ok "OpenGL de NVIDIA instalado" || aviso "OpenGL de NVIDIA no instalado"
   [ -d /Library/Video/Plug-Ins/NVGVideoDecoder.bundle ] && ok "vídeo por GPU instalado" || aviso "vídeo por GPU no instalado"
@@ -148,7 +148,8 @@ informe() {
   local sn; sn=$(ioreg -rd1 -c IOPlatformExpertDevice | sed -n 's/.*"IOPlatformSerialNumber" = "\(.*\)"/\1/p')
   find "$o" -type f | while read -r f; do
     sed -i '' -e "s#/Users/$USER#/Users/USUARIO#g" -e "s#$USER#USUARIO#g" -e "s#$(scutil --get ComputerName 2>/dev/null || echo @@)#EQUIPO#g" \
-      ${sn:+-e "s#$sn#SERIE#g"} -E -e 's#([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}#MAC#g' "$f" 2>/dev/null; done
+      ${sn:+-e "s#$sn#SERIE#g"} -E -e 's#([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}#MAC#g' \
+      -e 's#(Display Serial Number: ).*#\1SERIE#' -e 's#("crashReporterKey" *: *")[^"]*#\1QUITADO#' "$f" 2>/dev/null; done
   local z=$UH/Desktop/xnu-nvg-informe-$(date +%Y%m%d-%H%M).tar.gz
   tar -czf "$z" -C "$t" xnu-nvg-informe && rm -rf "$t" && echo "${G}Informe listo:${N} $z (sin número de serie, usuario ni direcciones MAC)"
 }
