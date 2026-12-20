@@ -41,7 +41,13 @@ void NVGMTLCompileUnlock(void);
 int NVGMTLCompileParallel(void);     /* NVG_COMPILE_PARALLEL=1: pipelines on several threads at once */
 
 @interface NVGMTLDevice : MTLIOAccelDevice <MTLDevice>
+/* the core device, opened on first use (lazy device, NVGMTLDevice.m): never NULL once the device was made, except when
+ * a lazy open fails (logged) */
 @property (nonatomic, readonly) struct nvg_device *core;
+/* the capabilities the device was made with: answered without opening it */
+@property (nonatomic, readonly) const struct nvg_device_caps *nvgCaps;
+/* YES once the Vulkan device is open (a lazy device opens with the first work) */
+@property (nonatomic, readonly) BOOL coreOpen;
 @property (nonatomic, readonly) struct nvg_shader *shaderCompiler;
 @property (nonatomic, readonly) struct nvg_s3_ctx *s3;
 @property (nonatomic, readonly) BOOL computeLayoutMeasured;   /* nvg_frontal.compute_layout */

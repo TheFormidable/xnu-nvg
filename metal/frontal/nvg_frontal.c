@@ -80,6 +80,25 @@ static int process_is_game(void)
 #endif
 }
 
+/* what is made on the device once it exists: the S3 context, B5's CPU rebind and the ICD's fd operations */
+static int device_attach(struct nvg_frontal *f, char *why, size_t why_len)
+{
+    const struct nvg_device_caps *caps = nvg_device_caps(f->device);
+    if (!(f->s3 = nvg_s3_ctx_create(nvg_device_vk(f->device), nvg_device_gdpa(f->device), &caps->props,
+                                    f->key_cache[0] ? f->key_cache : NULL))) {
+        snprintf(why, why_len, "S3 pipeline context refused (pipeline binary entry points or the global key)"); return -1;
+    }
+    nvg_s3_ctx_task_table(f->s3, caps->task_stage);   /* object functions: task donors that read the object layout's table */
+    /* B5: a rebuilt device's host-visible memory shows again at the app's old CPU addresses */
+    nvg_device_set_cpu_rebind(f->device, nvg_frontal_runtime_cpu_rebind(f->runtime));
+    {
+        int (*fd_dup)(int) = NULL, (*fd_close)(int) = NULL;
+        nvg_frontal_runtime_fd_ops(f->runtime, &fd_dup, &fd_close);
+        nvg_device_set_fd_ops(f->device, fd_dup, fd_close);
+    }
+    return 0;
+}
+
 static int frontal_open_here(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *f, char *why, size_t why_len)
 {
@@ -94,6 +113,8 @@ static int frontal_open_here(const char *app, const char *templates, const char 
                                   NULL, 0 };
     struct nvg_ngx *ngx = ngx_load(f->runtime);
     if (ngx) nvg_ngx_device_extensions(ngx, &di.ngx_exts, &di.n_ngx_exts);
+    f->di = di;
+    snprintf(f->key_cache, sizeof f->key_cache, "%s", key_cache ? key_cache : "");
     if (!(f->device = nvg_device_create(&di, why, why_len))) { nvg_ngx_free(ngx); goto fail; }
     if (ngx && nvg_device_caps(f->device)->ngx) ngx_start(f, ngx, gipa);
     else if (ngx) snprintf(ngx_why, sizeof ngx_why, "the driver lacks one of NGX's device extensions");
@@ -148,17 +169,7 @@ static int frontal_open_here(const char *app, const char *templates, const char 
             }
         }
     }
-    if (!(f->s3 = nvg_s3_ctx_create(nvg_device_vk(f->device), nvg_device_gdpa(f->device), &caps->props, key_cache))) {
-        snprintf(why, why_len, "S3 pipeline context refused (pipeline binary entry points or the global key)"); goto fail;
-    }
-    nvg_s3_ctx_task_table(f->s3, caps->task_stage);   /* object functions: task donors that read the object layout's table */
-    /* B5: a rebuilt device's host-visible memory shows again at the app's old CPU addresses */
-    nvg_device_set_cpu_rebind(f->device, nvg_frontal_runtime_cpu_rebind(f->runtime));
-    {
-        int (*fd_dup)(int) = NULL, (*fd_close)(int) = NULL;
-        nvg_frontal_runtime_fd_ops(f->runtime, &fd_dup, &fd_close);
-        nvg_device_set_fd_ops(f->device, fd_dup, fd_close);
-    }
+    if (device_attach(f, why, why_len)) goto fail;
     return 0;
 fail:
     nvg_frontal_close(f);
@@ -211,6 +222,52 @@ int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len)
         return -1;
     }
     return 0;
+}
+
+int nvg_frontal_park(struct nvg_frontal *f)
+{
+    if (!f || !f->device || f->ngx) return -1;
+    if (f->s3) { nvg_s3_ctx_destroy(f->s3); f->s3 = NULL; }
+    nvg_device_destroy(f->device);
+    f->device = NULL;
+    return 0;
+}
+static int device_open_here(struct nvg_frontal *f, char *why, size_t why_len)
+{
+    if (!(f->device = nvg_device_create(&f->di, why, why_len))) return -1;
+    if (device_attach(f, why, why_len)) {
+        if (f->s3) { nvg_s3_ctx_destroy(f->s3); f->s3 = NULL; }
+        nvg_device_destroy(f->device);
+        f->device = NULL;
+        return -1;
+    }
+    return 0;
+}
+struct device_open_args { struct nvg_frontal *f; char *why; size_t why_len; int rc; };
+static void *device_open_thread(void *p)
+{
+    struct device_open_args *a = p;
+    a->rc = device_open_here(a->f, a->why, a->why_len);
+    return NULL;
+}
+int nvg_frontal_device_open(struct nvg_frontal *f, char *why, size_t why_len)
+{
+    snprintf(why, why_len, "ok");
+    if (!f || !f->runtime) { snprintf(why, why_len, "no runtime"); return -1; }
+    if (f->device) return 0;
+#ifdef __APPLE__
+    if (pthread_get_stacksize_np(pthread_self()) < NVG_FRONTAL_STACK) {   /* the driver's device creation runs deep */
+        struct device_open_args a = { f, why, why_len, -1 };
+        pthread_attr_t at;
+        pthread_t t;
+        if (!pthread_attr_init(&at)) {
+            int ok = !pthread_attr_setstacksize(&at, NVG_FRONTAL_STACK) && !pthread_create(&t, &at, device_open_thread, &a);
+            pthread_attr_destroy(&at);
+            if (ok) { pthread_join(t, NULL); return a.rc; }
+        }
+    }
+#endif
+    return device_open_here(f, why, why_len);
 }
 
 void nvg_frontal_close(struct nvg_frontal *f)

@@ -140,7 +140,11 @@ NVGMTLComputePipelineState *NVGMTLStageInVariant(NVGMTLComputePipelineState *p, 
 
 @implementation NVGMTLDevice {
     struct nvg_frontal _f;
-    struct nvg_device *_core;
+    struct nvg_device *_Atomic _core;      /* NULL while a lazy device is parked (-core opens it) */
+    struct nvg_device_caps _caps;          /* what the device was made with, kept while it is parked */
+    uint64_t _parkedWorkingSet;            /* recommendedMaxWorkingSetSize as the driver gave it when the device was made */
+    pthread_mutex_t _openMu;
+    BOOL _openFailed;
     NSString *_name;
     struct nvg_shader_cache *_appCache;   /* package 7: every stage compiled, kept for the app's next launch */
     struct nvg_sc_id _cacheId;
@@ -642,32 +646,30 @@ static void nvg_crash_log(void)
         NVGMTLLog("no device for %s: %s", getprogname(), why);
         return nil;
     }
-    _core = _f.device;
-    if (nvg_sync_device_init(_core, why, sizeof why)) {
-        NVGMTLLog("no device for %s: sync: %s", getprogname(), why);
+    pthread_mutex_init(&_openMu, NULL);
+    _caps = *nvg_device_caps(_f.device);
+    _parkedWorkingSet = nvg_device_working_set(_f.device);
+    /* Lazy device: the driver charges every VkDevice its own channel and context memory on the card (20-dic: ~41 MiB, 28
+     * of it under no process), and every UI process opens an MTLDevice, most never to draw. What the device answers is
+     * kept (_caps) and the device itself is made again with the first work (-core). Not for WindowServer (the desktop's
+     * own device stays as it is), nor with NGX started (its features live on the device). NVG_LAZY_DEVICE=0 turns it off. */
+    const char *lz = getenv("NVG_LAZY_DEVICE");
+    const BOOL lazy = !(lz && lz[0] == '0') && strcmp(getprogname(), "WindowServer") && !_f.ngx;
+    if (lazy && !nvg_frontal_park(&_f)) {
+        NVGMTLLog("device parked for %s: the Vulkan device is made with the first GPU work", getprogname());
+    } else if (![self attachCore:why length:sizeof why]) {
+        NVGMTLLog("no device for %s: %s", getprogname(), why);
         nvg_frontal_close(&_f);
-        _core = NULL;
         return nil;
     }
-    if (nvg_texture_package_init(_core)) {
-        NVGMTLLog("no device for %s: textures: no memory for the package's state", getprogname());
-        nvg_frontal_close(&_f);
-        _core = NULL;
-        return nil;
-    }
-    /* a Private visibility buffer's accumulated offsets are summed by this kernel (nvg_render.c); without the measured
-     * compute layout there is none and that case stays refused with its reason */
-    if (_f.compute_layout &&
-        (_visSum = NVGMTLBuiltinKernelCreate(self, nvg_vis_sum_air, sizeof nvg_vis_sum_air, NVG_VIS_SUM_ENTRY, &_visSumSrc)))
-        nvg_device_set_vis_sum_kernel(_core, _visSum);
-    const struct nvg_device_caps *caps = nvg_device_caps(_core);
+    const struct nvg_device_caps *caps = &_caps;
     _name = [NSString stringWithUTF8String:caps->props.deviceName];
     _arch = [[NVGMTLArchitecture alloc] initWithName:_name];
     if (IORegistryEntryGetRegistryEntryID(port, &_registryID) != KERN_SUCCESS) _registryID = 0;
     /* the pipeline cache (NVGMTLPipelineCache.m): without it pipelines are compiled every time, nothing else changes */
-    if ((_appCache = NVGMTLAppCacheOpen(_core, tpl, dpt, cl, &_cacheId, &_hasCacheId))) {
+    if ((_appCache = NVGMTLAppCacheOpen(caps, tpl, dpt, cl, &_cacheId, &_hasCacheId))) {
         nvg_shader_set_cache(_f.shader, _appCache);
-        NVGMTLRecipesStart(self, _f.shader);   /* D1: last run's stages compiled again before the app asks */
+        if (atomic_load(&_core)) NVGMTLRecipesStart(self, _f.shader);   /* D1: last run's stages compiled again before the app asks */
     }
     /* Apple's limit tables are filled from featureProfile by -initLimits, which _MTLDevice offers */
     SEL il = sel_registerName("initLimits");
@@ -683,18 +685,55 @@ static void nvg_crash_log(void)
     return self;
 }
 
+/* the packages' start on a device just made (at init, or by a lazy -core): sync, textures, the visibility-sum kernel */
+- (BOOL)attachCore:(char *)why length:(size_t)n
+{
+    struct nvg_device *d = _f.device;
+    if (nvg_sync_device_init(d, why, n)) { char w[256]; snprintf(w, sizeof w, "sync: %s", why); snprintf(why, n, "%s", w); return NO; }
+    if (nvg_texture_package_init(d)) { snprintf(why, n, "textures: no memory for the package's state"); return NO; }
+    atomic_store(&_core, d);   /* before the kernel: NVGMTLBuiltinKernelCreate reaches the device through -core */
+    /* a Private visibility buffer's accumulated offsets are summed by this kernel (nvg_render.c); without the measured
+     * compute layout there is none and that case stays refused with its reason */
+    if (_f.compute_layout && !_visSum &&
+        (_visSum = NVGMTLBuiltinKernelCreate(self, nvg_vis_sum_air, sizeof nvg_vis_sum_air, NVG_VIS_SUM_ENTRY, &_visSumSrc)))
+        nvg_device_set_vis_sum_kernel(d, _visSum);
+    return YES;
+}
+- (struct nvg_device *)core
+{
+    struct nvg_device *d = atomic_load_explicit(&_core, memory_order_acquire);
+    if (d) return d;
+    pthread_mutex_lock(&_openMu);
+    if (!(d = atomic_load(&_core)) && !_openFailed) {
+        char why[1024];
+        const uint64_t t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        if (nvg_frontal_device_open(&_f, why, sizeof why) || ![self attachCore:why length:sizeof why]) {
+            _openFailed = YES;   /* once: every later call answers NULL at once, as a device refused at init would */
+            NVGMTLLog("lazy device for %s NOT opened: %s", getprogname(), why);
+        } else {
+            d = atomic_load(&_core);
+            NVGMTLLog("lazy device opened for %s in %llu ms", getprogname(), (unsigned long long)((clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1000000));
+            if (_appCache) NVGMTLRecipesStart(self, _f.shader);
+        }
+    }
+    pthread_mutex_unlock(&_openMu);
+    return d;
+}
+- (BOOL)coreOpen { return atomic_load(&_core) != NULL; }
+- (const struct nvg_device_caps *)nvgCaps { return &_caps; }
+
 - (void)dealloc
 {
-    if (_core) nvg_device_set_vis_sum_kernel(_core, NULL);
+    struct nvg_device *core = atomic_load(&_core);
+    if (core) nvg_device_set_vis_sum_kernel(core, NULL);
     NVGMTLBuiltinKernelDestroy(self, _visSum, _visSumSrc);
-    if (_core) nvg_device_set_icb_gather_kernel(_core, NULL);
+    if (core) nvg_device_set_icb_gather_kernel(core, NULL);
     NVGMTLBuiltinKernelDestroy(self, _icbGather, _icbGatherSrc);
     NVGMTLBuiltinKernelDestroy(self, _icbGatherC, _icbGatherCSrc);
     nvg_frontal_close(&_f);
     nvg_shader_cache_destroy(_appCache);   /* after the compiler that used it */
 }
 
-- (struct nvg_device *)core { return _core; }
 - (BOOL)nvgICBGatherReady
 {
     @synchronized (self) {
@@ -702,7 +741,7 @@ static void nvg_crash_log(void)
             _icbGatherTried = 1;
             if (_f.compute_layout &&
                 (_icbGather = NVGMTLBuiltinKernelCreate(self, nvg_icb_gather_air, sizeof nvg_icb_gather_air, NVG_ICB_GATHER_ENTRY, &_icbGatherSrc)))
-                nvg_device_set_icb_gather_kernel(_core, _icbGather);
+                nvg_device_set_icb_gather_kernel(self.core, _icbGather);
             else NVGMTLLog("nvg_icb_gather: not made (%s): executions of GPU-encoded indirect command buffers are refused",
                            _f.compute_layout ? "the kernel did not compile" : "no measured compute layout");
         }
@@ -717,7 +756,7 @@ static void nvg_crash_log(void)
 #ifdef NVG_ICB_GATHER_COMPUTE_ENTRY
             if (_f.compute_layout &&
                 (_icbGatherC = NVGMTLBuiltinKernelCreate(self, nvg_icb_gather_air, sizeof nvg_icb_gather_air, NVG_ICB_GATHER_COMPUTE_ENTRY, &_icbGatherCSrc)))
-                nvg_device_set_icb_gather_compute_kernel(_core, _icbGatherC);
+                nvg_device_set_icb_gather_compute_kernel(self.core, _icbGatherC);
             else
 #endif
                 NVGMTLLog("nvg_icb_gather_compute: not made (%s): compute executions of GPU-encoded indirect command buffers are refused",
@@ -734,7 +773,8 @@ static void nvg_crash_log(void)
 - (NSArray *)nvgICBPipelines { @synchronized (self) { return _icbPipelines ? _icbPipelines.allObjects : @[]; } }
 - (void)nvgRecoverIfLost
 {
-    if (!_core || !nvg_device_lost(_core)) return;
+    struct nvg_device *core = atomic_load(&_core);
+    if (!core || !nvg_device_lost(core)) return;
     static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
     static char last[256];
     pthread_mutex_lock(&mu);
@@ -742,12 +782,12 @@ static void nvg_crash_log(void)
     NVGMTLCompileExclusive();   /* no pipeline is made on the S3 context while it moves to the new device */
     const int r = nvg_frontal_recover(&_f, why, sizeof why);
     NVGMTLCompileUnlock();
-    if (r == 0) { NVGMTLLog("device rebuilt after a GPU fault (generation %u)", nvg_device_generation(_core)); last[0] = 0; }
+    if (r == 0) { NVGMTLLog("device rebuilt after a GPU fault (generation %u)", nvg_device_generation(core)); last[0] = 0; }
     else if (r < 0 && strcmp(last, why)) { NVGMTLLog("device lost, not rebuilt: %s", why); snprintf(last, sizeof last, "%s", why); }
     pthread_mutex_unlock(&mu);
 }
 - (struct nvg_shader *)shaderCompiler { return _f.shader; }
-- (struct nvg_s3_ctx *)s3 { return _f.s3; }
+- (struct nvg_s3_ctx *)s3 { (void)self.core; return _f.s3; }   /* pipelines are made on the device: open it */
 - (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }
 - (BOOL)graphicsLayoutMeasured { return _f.graphics_layout != 0; }
 - (void *)runtime { return _f.runtime; }
@@ -807,24 +847,25 @@ static uint64_t nvg_pcie_rate(uint64_t rid)
 - (BOOL)isRemovable { return NO; }
 - (MTLSize)maxThreadsPerThreadgroup
 {
-    const struct nvg_device_caps *c = nvg_device_caps(_core);
+    const struct nvg_device_caps *c = (&_caps);
     return MTLSizeMake(MIN(c->max_group_size[0], c->max_threads_per_group), MIN(c->max_group_size[1], c->max_threads_per_group),
                        MIN(c->max_group_size[2], c->max_threads_per_group));
 }
-- (NSUInteger)maxThreadgroupMemoryLength { return nvg_device_caps(_core)->max_threadgroup_memory; }
-- (NSUInteger)maxComputeThreadgroupMemory { return nvg_device_caps(_core)->max_threadgroup_memory; }
+- (NSUInteger)maxThreadgroupMemoryLength { return (&_caps)->max_threadgroup_memory; }
+- (NSUInteger)maxComputeThreadgroupMemory { return (&_caps)->max_threadgroup_memory; }
 /* Not a fixed share of the card (the reference driver holds 29% back): the budget the driver gives this process now, as the
  * driver gives it (nvg_memmgr.h). What a pool sized to it cannot get is collected,
  * moved by the pager or spilled to system memory by nvg-core. NVG_WS_RESERVE_MB (MiB) holds some back. */
 - (uint64_t)recommendedMaxWorkingSetSize
 {
-    return nvg_device_working_set(_core);
+    struct nvg_device *d = atomic_load(&_core);
+    return d ? nvg_device_working_set(d) : _parkedWorkingSet;   /* parked: the driver's budget when the device was made */
 }
-- (NSUInteger)currentAllocatedSize { return (NSUInteger)nvg_device_allocated(_core); }   /* every resource, not buffers alone */
+- (NSUInteger)currentAllocatedSize { struct nvg_device *d = atomic_load(&_core); return d ? (NSUInteger)nvg_device_allocated(d) : 0; }   /* every resource, not buffers alone */
 /* SEL-003: SPI that frameworks (Apple's GL, MPS, Core ML) read for sizing: the card's SMs as the driver reports them
  * (VK_NV_shader_sm_builtins; 0 when it does not), and the device-local heap that Private resources live in */
-- (unsigned int)gpuCoreCount { return nvg_device_caps(_core)->sm_count; }
-- (uint64_t)dedicatedMemorySize { return nvg_device_caps(_core)->private_heap_bytes; }
+- (unsigned int)gpuCoreCount { return (&_caps)->sm_count; }
+- (uint64_t)dedicatedMemorySize { return (&_caps)->private_heap_bytes; }
 - (BOOL)supportsInt64 { return YES; }   /* nvg_device_create refuses a device without shaderInt64 */
 - (NSUInteger)featureProfile { return 10002; }   /* Apple's profile value for a discrete Mac GPU (MetalTest's census) */
 /* SPI that new_compositor reads (P6, README-caps.md): answered here instead of from Apple's featureProfile/initLimits
@@ -833,8 +874,8 @@ static uint64_t nvg_pcie_rate(uint64_t rid)
 - (BOOL)supportsYCBCRFormats12 { return NO; }            /* the textures package imports 8-bit 420v/420f planes only */
 - (BOOL)supportPriorityBand { return NO; }               /* no queue priority bands on the NVGA command path */
 - (uint64_t)peerGroupID { return 0; }                    /* no peer group: one discrete GPU */
-- (NSUInteger)maxTextureWidth2D { return nvg_device_caps(_core)->props.limits.maxImageDimension2D; }
-- (NSUInteger)maxTextureHeight2D { return nvg_device_caps(_core)->props.limits.maxImageDimension2D; }
+- (NSUInteger)maxTextureWidth2D { return (&_caps)->props.limits.maxImageDimension2D; }
+- (NSUInteger)maxTextureHeight2D { return (&_caps)->props.limits.maxImageDimension2D; }
 /* supportsFamily, maxBufferLength and the other capability answers: package P6, NVGMTLCaps.m (nvg_caps) */
 
 /* ---- queues -------------------------------------------------------------------------------------------------------- */
@@ -860,7 +901,8 @@ static uint32_t storage_of(MTLResourceOptions o)
     uint32_t st = storage_of(options);
     if (!length || st == UINT32_MAX) { NVGMTLLog("newBufferWithLength:%lu options:0x%lx refused", (unsigned long)length, (unsigned long)options); return nil; }
     struct nvg_buffer *b = NULL;
-    int r = nvg_buffer_create(_core, length, st, &b);
+    struct nvg_device *core = self.core;
+    int r = core ? nvg_buffer_create(core, length, st, &b) : -1;
     if (r) { nvg_facade_flush("buffer refused"); NVGMTLLog("newBufferWithLength:%lu failed: %d", (unsigned long)length, r); return nil; }
     return [[NVGMTLBuffer alloc] initWithDevice:self buffer:b options:options];
 }
@@ -869,7 +911,8 @@ static uint32_t storage_of(MTLResourceOptions o)
     (void)options;
     uint64_t size = 0, align = 0;
     MTLSizeAndAlign sa = { 0, 0 };
-    if (!nvg_buffer_requirements(_core, length ? length : 1, &size, &align)) { sa.size = (NSUInteger)size; sa.align = (NSUInteger)align; }
+    struct nvg_device *core = self.core;
+    if (core && !nvg_buffer_requirements(core, length ? length : 1, &size, &align)) { sa.size = (NSUInteger)size; sa.align = (NSUInteger)align; }
     return sa;
 }
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)length options:(MTLResourceOptions)options

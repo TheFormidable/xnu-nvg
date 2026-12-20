@@ -61,7 +61,7 @@ static NSString *app_id(void)
     return s.length && ![s isEqualToString:@"."] && ![s isEqualToString:@".."] ? s : @"_";
 }
 
-struct nvg_shader_cache *NVGMTLAppCacheOpen(struct nvg_device *core, NSString *templates, NSString *dp_templates,
+struct nvg_shader_cache *NVGMTLAppCacheOpen(const struct nvg_device_caps *caps, NSString *templates, NSString *dp_templates,
                                             NSString *compute_layout, struct nvg_sc_id *identity, BOOL *has_identity)
 {
     *has_identity = NO;
@@ -70,7 +70,6 @@ struct nvg_shader_cache *NVGMTLAppCacheOpen(struct nvg_device *core, NSString *t
         NVGMTLLog("pipeline cache off: NVGMetal's image has no LC_UUID (nothing tells its builds apart)");
         return NULL;
     }
-    const struct nvg_device_caps *caps = nvg_device_caps(core);
     if (nvg_shader_cache_identity(uuid, sizeof uuid, templates.fileSystemRepresentation, dp_templates.fileSystemRepresentation,
                                   compute_layout ? compute_layout.fileSystemRepresentation : NULL,
                                   (caps->tess_layout ? 1u : 0u) | (caps->texel_buffers ? 2u : 0u), caps->props.vendorID,

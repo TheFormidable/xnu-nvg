@@ -58,7 +58,7 @@ static long long ws(const char *sel, long long arg, long long answer)
 void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     char rep[4096];
-    nvg_caps_report(nvg_device_caps(device.core), claims(), rep, sizeof rep);
+    nvg_caps_report(device.nvgCaps, claims(), rep, sizeof rep);
     char *sp = NULL;
     for (char *line = strtok_r(rep, "\n", &sp); line; line = strtok_r(NULL, "\n", &sp)) NVGMTLLog("caps: %s", line);
 }
@@ -66,62 +66,62 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 @implementation NVGMTLDevice (Caps)
 - (BOOL)supportsFamily:(MTLGPUFamily)family
 {
-    return (BOOL)ws("supportsFamily", (long long)family, nvg_caps_supports_family(nvg_device_caps(self.core), claims(), (int64_t)family));
+    return (BOOL)ws("supportsFamily", (long long)family, nvg_caps_supports_family(self.nvgCaps, claims(), (int64_t)family));
 }
 /* setSamplePositions:count: beyond the standard positions, on VK_EXT_sample_locations (M9) */
 - (BOOL)areProgrammableSamplePositionsSupported
 {
-    return (BOOL)ws("areProgrammableSamplePositionsSupported", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_SAMPLE_POSITIONS, NULL, 0));
+    return (BOOL)ws("areProgrammableSamplePositionsSupported", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_SAMPLE_POSITIONS, NULL, 0));
 }
 /* [[raster_order_group(n)]] on NVIDIA's pixel-ordered fragment shader interlock (AIR S6, M42) */
 - (BOOL)areRasterOrderGroupsSupported
 {
-    return (BOOL)ws("areRasterOrderGroupsSupported", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_RASTER_ORDER_GROUPS, NULL, 0));
+    return (BOOL)ws("areRasterOrderGroupsSupported", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_RASTER_ORDER_GROUPS, NULL, 0));
 }
 /* [[barycentric_coord]] (centre, perspective or not) on VK_KHR_fragment_shader_barycentric (AIR S7) */
 - (BOOL)supportsShaderBarycentricCoordinates
 {
-    return (BOOL)ws("supportsShaderBarycentricCoordinates", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_BARYCENTRICS, NULL, 0));
+    return (BOOL)ws("supportsShaderBarycentricCoordinates", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_BARYCENTRICS, NULL, 0));
 }
 /* SEL-003: the older public spelling of the same question, the same claim */
 - (BOOL)areBarycentricCoordsSupported
 {
-    return (BOOL)ws("areBarycentricCoordsSupported", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_BARYCENTRICS, NULL, 0));
+    return (BOOL)ws("areBarycentricCoordsSupported", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_BARYCENTRICS, NULL, 0));
 }
 /* M6: a dynamic library's functions are linked statically into each pipeline that imports from it (NVGMTLLinkFunction) */
 - (BOOL)supportsDynamicLibraries
 {
-    return (BOOL)ws("supportsDynamicLibraries", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
+    return (BOOL)ws("supportsDynamicLibraries", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
 }
 /* M5: calls through visible function tables (a switch over the pipeline's linked functions, air2nvvm) */
 - (BOOL)supportsFunctionPointers
 {
-    return (BOOL)ws("supportsFunctionPointers", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_FUNCTION_POINTERS, NULL, 0));
+    return (BOOL)ws("supportsFunctionPointers", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_FUNCTION_POINTERS, NULL, 0));
 }
 - (BOOL)supportsFunctionPointersFromRender
 {
-    return (BOOL)ws("supportsFunctionPointersFromRender", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_FUNCTION_POINTERS_RENDER, NULL, 0));
+    return (BOOL)ws("supportsFunctionPointersFromRender", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_FUNCTION_POINTERS_RENDER, NULL, 0));
 }
 /* M10: vertex amplification as multiview, up to the device's maxMultiviewViewCount */
 - (BOOL)supportsVertexAmplificationCount:(NSUInteger)n
 {
-    const struct nvg_device_caps *cp = nvg_device_caps(self.core);
+    const struct nvg_device_caps *cp = self.nvgCaps;
     return (BOOL)ws("supportsVertexAmplificationCount", (long long)n,
                     n == 1 || (n <= cp->multiview && nvg_caps_claim(cp, claims(), NVG_CLAIM_VERTEX_AMPLIFICATION, NULL, 0)));
 }
 - (BOOL)supportsRenderDynamicLibraries
 {
-    return (BOOL)ws("supportsRenderDynamicLibraries", 0, nvg_caps_claim(nvg_device_caps(self.core), claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
+    return (BOOL)ws("supportsRenderDynamicLibraries", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
 }
 - (MTLArgumentBuffersTier)argumentBuffersSupport
 {
-    int t2 = nvg_caps_argument_buffers_tier(nvg_device_caps(self.core), claims());
+    int t2 = nvg_caps_argument_buffers_tier(self.nvgCaps, claims());
     return (MTLArgumentBuffersTier)ws("argumentBuffersSupport", 0, t2 ? MTLArgumentBuffersTier2 : MTLArgumentBuffersTier1);
 }
 - (MTLReadWriteTextureTier)readWriteTextureSupport
 {
     MTLReadWriteTextureTier t;
-    switch (nvg_caps_read_write_texture_tier(nvg_device_caps(self.core), claims())) {
+    switch (nvg_caps_read_write_texture_tier(self.nvgCaps, claims())) {
     case 2: t = MTLReadWriteTextureTier2; break;
     case 1: t = MTLReadWriteTextureTier1; break;
     default: t = MTLReadWriteTextureTierNone; break;
@@ -130,22 +130,22 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 }
 - (BOOL)supportsTextureSampleCount:(NSUInteger)n
 {
-    return (BOOL)ws("supportsTextureSampleCount", (long long)n, nvg_caps_supports_sample_count(nvg_device_caps(self.core), claims(), n));
+    return (BOOL)ws("supportsTextureSampleCount", (long long)n, nvg_caps_supports_sample_count(self.nvgCaps, claims(), n));
 }
 /* MTLDeviceSPI (required since the device conforms to it, m3 8b8f74a): the same answer as supportsTextureSampleCount: */
 - (BOOL)supportsSampleCount:(NSUInteger)n
 {
-    return (BOOL)ws("supportsSampleCount", (long long)n, nvg_caps_supports_sample_count(nvg_device_caps(self.core), claims(), n));
+    return (BOOL)ws("supportsSampleCount", (long long)n, nvg_caps_supports_sample_count(self.nvgCaps, claims(), n));
 }
-- (BOOL)supportsBCTextureCompression { return (BOOL)ws("supportsBCTextureCompression", 0, nvg_caps_supports_bc(nvg_device_caps(self.core), claims())); }
-- (NSUInteger)maxBufferLength { return (NSUInteger)ws("maxBufferLength", 0, (long long)nvg_caps_max_buffer_length(nvg_device_caps(self.core))); }
+- (BOOL)supportsBCTextureCompression { return (BOOL)ws("supportsBCTextureCompression", 0, nvg_caps_supports_bc(self.nvgCaps, claims())); }
+- (NSUInteger)maxBufferLength { return (NSUInteger)ws("maxBufferLength", 0, (long long)nvg_caps_max_buffer_length(self.nvgCaps)); }
 /* package Angry Birds: what Unity asks besides the families. MTLFeatureSet is deprecated but still asked: answered as
  * the family or tier each macOS set became (nvg_caps_supports_feature_set), never more. */
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"   /* MTLFeatureSet: deprecated since macOS 13, still asked */
 - (BOOL)supportsFeatureSet:(MTLFeatureSet)fs
 {
-    return (BOOL)ws("supportsFeatureSet", (long long)fs, nvg_caps_supports_feature_set(nvg_device_caps(self.core), claims(), (int64_t)fs));
+    return (BOOL)ws("supportsFeatureSet", (long long)fs, nvg_caps_supports_feature_set(self.nvgCaps, claims(), (int64_t)fs));
 }
 #pragma clang diagnostic pop
 /* no variable rate shading in nvg_render: no rasterization rate map is made (NVGMTLRender.m) */

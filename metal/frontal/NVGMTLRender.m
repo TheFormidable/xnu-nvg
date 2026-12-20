@@ -326,7 +326,7 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
      * is a post-tessellation one, which this library does not (patchType is none); a reflection that fails leaves the pipeline a plain one */
     /* several viewports: the vertex function's reflection says whether it picks one ([[viewport_array_index]]); the metadata
      * string is looked for first, so the functions that cannot write it (all of WindowServer's) cost no other translation */
-    int tess = nvg_device_caps(device.core)->tess_layout;
+    int tess = device.nvgCaps->tess_layout;
     if (tess || air_may_write_viewport(k->vair, k->vair_len)) {
         const char *va[2]; int vn = 0;
         if (k->vfc) { va[vn++] = "--fc"; va[vn++] = k->vfc; }
@@ -465,13 +465,13 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
                                             NSError **error)
 {
     NSString *label = d.label;
-    if (!nvg_device_caps(device.core)->mesh_layout) {
+    if (!device.nvgCaps->mesh_layout) {
         if (error) *error = pipe_error(label, @"mesh render pipelines need the device's mesh stage (NVG_MESH=1 and VK_EXT_mesh_shader)");
         return nil;
     }
     NVGMTLFunction *mf = (NVGMTLFunction *)d.meshFunction, *ff = (NVGMTLFunction *)d.fragmentFunction, *of = (NVGMTLFunction *)d.objectFunction;
     if (of) {
-        if (!nvg_device_caps(device.core)->task_stage) { if (error) *error = pipe_error(label, @"object functions need the device's task stage (taskShader)"); return nil; }
+        if (!device.nvgCaps->task_stage) { if (error) *error = pipe_error(label, @"object functions need the device's task stage (taskShader)"); return nil; }
         if (![of isKindOfClass:[NVGMTLFunction class]]) { if (error) *error = pipe_error(label, @"a function of another device"); return nil; }
         if (of.functionType != MTLFunctionTypeObject) { if (error) *error = pipe_error(label, @"%@ is not an object function", of.name); return nil; }
     }

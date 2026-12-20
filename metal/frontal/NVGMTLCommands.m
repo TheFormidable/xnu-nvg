@@ -592,26 +592,46 @@ static void log_cb_failure(const char *why, NSString *label)
     if (!(self = [super init])) return nil;
     _device = device;
     _maxCommandBufferCount = n ? n : 64;   /* nvg_cq_create's own default for 0 */
-    VkResult r;
-    if (!(_cq = nvg_cq_create(nvg_device_queue(device.core), (uint32_t)MIN(n, (NSUInteger)UINT32_MAX), &r))) {
-        NVGMTLLog("command queue: %d", r);
-        return nil;
-    }
-    return self;
+    /* the logical queue is made with the first command buffer: a process that only makes its queue (Core Animation in
+     * every UI process does) opens no Vulkan device for it (NVGMTLDevice -core, lazy device) */
+    if (!device.coreOpen) return self;
+    return [self nvgCQ] ? self : nil;
 }
-- (void)dealloc { nvg_cq_destroy(_cq); }   /* every command buffer holds the queue until it completed */
+/* the logical queue, made once (under _qlock: the first command buffers of two threads make one) */
+- (struct nvg_cq *)nvgCQ
+{
+    os_unfair_lock_lock(&_qlock);
+    struct nvg_cq *q = _cq;
+    os_unfair_lock_unlock(&_qlock);
+    if (q) return q;
+    struct nvg_device *core = _device.core;   /* opens the device outside the lock: it may take a while */
+    if (!core) return NULL;
+    VkResult r = VK_SUCCESS;
+    struct nvg_cq *made = nvg_cq_create(nvg_device_queue(core), (uint32_t)MIN(_maxCommandBufferCount, (NSUInteger)UINT32_MAX), &r);
+    if (!made) { NVGMTLLog("command queue: %d", r); return NULL; }
+    os_unfair_lock_lock(&_qlock);
+    if (!_cq) { _cq = made; made = NULL; }
+    q = _cq;
+    os_unfair_lock_unlock(&_qlock);
+    if (made) nvg_cq_destroy(made);   /* another thread made it first */
+    return q;
+}
+- (void)dealloc { if (_cq) nvg_cq_destroy(_cq); }   /* every command buffer holds the queue until it completed */
 - (id<MTLDevice>)device { return _device; }
 - (id<MTLCommandBuffer>)commandBuffer
 {
-    return [[NVGMTLCommandBuffer alloc] initWithQueue:self device:_device cq:_cq retained:YES];
+    struct nvg_cq *cq = [self nvgCQ];
+    return cq ? [[NVGMTLCommandBuffer alloc] initWithQueue:self device:_device cq:cq retained:YES] : nil;
 }
 - (id<MTLCommandBuffer>)commandBufferWithUnretainedReferences
 {
-    return [[NVGMTLCommandBuffer alloc] initWithQueue:self device:_device cq:_cq retained:NO];
+    struct nvg_cq *cq = [self nvgCQ];
+    return cq ? [[NVGMTLCommandBuffer alloc] initWithQueue:self device:_device cq:cq retained:NO] : nil;
 }
 - (id<MTLCommandBuffer>)commandBufferWithDescriptor:(MTLCommandBufferDescriptor *)d
 {
-    NVGMTLCommandBuffer *cb = [[NVGMTLCommandBuffer alloc] initWithQueue:self device:_device cq:_cq retained:d.retainedReferences];
+    struct nvg_cq *cq = [self nvgCQ];
+    NVGMTLCommandBuffer *cb = cq ? [[NVGMTLCommandBuffer alloc] initWithQueue:self device:_device cq:cq retained:d.retainedReferences] : nil;
     if (cb && [cb respondsToSelector:@selector(nvgSetErrorOptions:)]) [cb nvgSetErrorOptions:d.errorOptions];
     return cb;
 }

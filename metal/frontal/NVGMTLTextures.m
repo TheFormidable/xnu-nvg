@@ -608,7 +608,7 @@ static struct nvg_heap_info heap_info(MTLHeapDescriptor *d)
 - (NSUInteger)minimumTextureBufferAlignmentForPixelFormat:(MTLPixelFormat)pf
 {
     /* texture buffers are refused for now (README-textures.md); the answer is still the device's */
-    NSUInteger a = (NSUInteger)nvg_device_caps(self.core)->props.limits.minTexelBufferOffsetAlignment;
+    NSUInteger a = (NSUInteger)self.nvgCaps->props.limits.minTexelBufferOffsetAlignment;
     return a ? a : [self minimumLinearTextureAlignmentForPixelFormat:pf];
 }
 
@@ -618,7 +618,7 @@ static struct nvg_heap_info heap_info(MTLHeapDescriptor *d)
 - (BOOL)supports32BitMSAA { return NO; }
 - (BOOL)supportsQueryTextureLOD { return NO; }
 - (BOOL)isDepth24Stencil8PixelFormatSupported { return NO; }
-- (NSUInteger)maxTextureLayers { return nvg_device_caps(self.core)->props.limits.maxImageArrayLayers; }
+- (NSUInteger)maxTextureLayers { return self.nvgCaps->props.limits.maxImageArrayLayers; }
 @end
 
 /* ---- textures over a buffer ----------------------------------------------------------------------------------------- */

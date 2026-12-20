@@ -177,7 +177,7 @@ static MTLMeshRenderPipelineDescriptor *mesh_desc(id p)
 static const struct nvg_device_caps *caps_of(id p)
 {
     id dev = [(id<MTLRenderPipelineState>)p device];
-    return [dev isKindOfClass:[NVGMTLDevice class]] ? nvg_device_caps(((NVGMTLDevice *)dev).core) : NULL;
+    return [dev isKindOfClass:[NVGMTLDevice class]] ? ((NVGMTLDevice *)dev).nvgCaps : NULL;
 }
 static NSUInteger cap_min(NSUInteger asked, NSUInteger limit) { return asked && asked < limit ? asked : limit; }
 /* a warp runs every stage */

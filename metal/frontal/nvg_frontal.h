@@ -25,6 +25,9 @@ struct nvg_frontal {
     int graphics_layout;               /* 1 once nvg_shader has the measured words of the graphics layout (vertex and
                                           fragment): until then a vertex stage compiles without its table, so render
                                           pipelines are refused */
+    /* lazy device (nvg_frontal_park / nvg_frontal_device_open): how the device was made, to make it again */
+    struct nvg_device_info di;
+    char key_cache[1024];
 };
 /* templates, dp_templates: air2nvvm's GLVC templates and the device templates; key_cache: the S3 key cache file or NULL;
  * compute_layout: a directory with rules.txt and layout.txt (nvg_shader_set_compute_layout: the resolved words of the
@@ -39,6 +42,13 @@ void nvg_frontal_close(struct nvg_frontal *f);
  * 1: not lost; 0: rebuilt; -1: still lost (why: a command buffer still being recorded, DLSS features on the old device,
  * an acceleration structure, ...). Call it with no command buffer of this process being recorded by this thread. */
 int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len);
+/* Lazy device. The driver charges every VkDevice its own channel and context memory on the card (measured 20-dic:
+ * about 41 MiB, 28 of it under no process), and every UI process of macOS opens an MTLDevice, most of them never to draw.
+ * park: the device and the S3 context go (what was read from them, the caps, the caller keeps); the runtime, NVIDIA's
+ * compiler and the shader compiler stay. Refused (-1, nothing changed) with NGX started. device_open: made again as
+ * nvg_frontal_open made them (same info, same key cache), on a thread with a large stack when needed; 0 or -1 with why. */
+int nvg_frontal_park(struct nvg_frontal *f);
+int nvg_frontal_device_open(struct nvg_frontal *f, char *why, size_t why_len);
 /* why f->ngx is NULL (or "started"), for the MetalFX log */
 const char *nvg_frontal_ngx_why(void);
 /* The packages' per-device start, called by NVGMTLDevice right after nvg_frontal_open; a failure refuses the device.

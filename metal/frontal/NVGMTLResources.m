@@ -854,7 +854,7 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
         return nil;
     }
     uint32_t own_tg = ri.own_shared_bytes, fn_max = ri.max_total_threads;
-    const struct nvg_device_caps *caps = nvg_device_caps(device.core);
+    const struct nvg_device_caps *caps = device.nvgCaps;
     if (own_tg > caps->max_threadgroup_memory) {
         if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"compute pipeline %@: %u bytes of threadgroup memory, the device has %u",
                                         function.name, own_tg, (unsigned)caps->max_threadgroup_memory);

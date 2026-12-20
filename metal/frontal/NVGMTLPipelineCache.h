@@ -11,7 +11,7 @@
  * identity of this NVGMetal binary, its resources (templates, dp_templates, compute_layout; each may be nil) and the
  * device's GPU and driver. NULL when it cannot be made (the reason is logged): pipelines are then compiled every time,
  * nothing else changes. *identity is set whenever the identity could be computed (archives need it). */
-struct nvg_shader_cache *NVGMTLAppCacheOpen(struct nvg_device *core, NSString *templates, NSString *dp_templates,
+struct nvg_shader_cache *NVGMTLAppCacheOpen(const struct nvg_device_caps *caps, NSString *templates, NSString *dp_templates,
                                             NSString *compute_layout, struct nvg_sc_id *identity, BOOL *has_identity);
 
 /* D1: the app's stage recipes (metal/shader/nvg_shader_recipes.h). Every stage this process translates and compiles is
