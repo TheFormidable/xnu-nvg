@@ -50,14 +50,15 @@
    "metal": "indirect command buffers encoded by the GPU (command_buffer in shaders, ICB gpuResourceID) and executeCommandsInBuffer:indirectBuffer:",
    "frontal": "ICB_GPU",
    "requires": [
-    "VK_EXT_device_generated_commands"
+    "core:1.3"
    ],
    "needs": [
     "ICB"
    ],
-   "test": "nvgmetal_icb:gpu",
-   "state": "pending",
-   "reference": "VK_EXT_device_generated_commands is announced by the 620.70.06 ICD (phase 2 of the ICB thread, needs air2nvvm); refused with a reason until then"
+   "test": "icbgpu + nvgmetal_icb:gpu-range",
+   "state": "on",
+   "reference": "M12 phase 2 without device-generated commands: air2nvvm lowers Metal's encode intrinsics to records in the ICB's memory (nvg_icb_gpu.h); an execution turns them on the GPU (nvg_icb_gather, nvg_icb_gather_compute) into indirect draws and dispatches per candidate pipeline, primitive type and threadgroup shape, with per-command address tables (inheritBuffers NO) and the GPU-read range. The reference runs GPU-encoded compute commands only at fixed threadgroup sizes; here also at the shapes the records hold, in slot order",
+   "evidence": "20-dic (build m44, k1-results/icbrange-20261220 and icbcompute-20261220): icbgpu PASS (render tiles 8/8, per-command buffers 8/8, compute slots 8/8, compute GPU range 8/8), nvgmetal_icb 52/52 with gpu-range 7/7, 0 Xid"
   },
   {
    "metal": "supportsFamily:MTLGPUFamilyCommon3",

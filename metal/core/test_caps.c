@@ -100,7 +100,7 @@ static void table_as_shipped(void)
         CHECK(nvg_claim_row(on_final42[j])->state == NVG_CLAIM_ON, "%s validated in final42", nvg_claim_row(on_final42[j])->id);
     for (int i = 0; i < NVG_CLAIM_COUNT; i++) {
         int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 || i == NVG_CLAIM_BARYCENTRICS ||
-                     i == NVG_CLAIM_FUNCTION_POINTERS || i == NVG_CLAIM_FUNCTION_POINTERS_RENDER || i == NVG_CLAIM_RASTER_ORDER_GROUPS;
+                     i == NVG_CLAIM_FUNCTION_POINTERS || i == NVG_CLAIM_FUNCTION_POINTERS_RENDER || i == NVG_CLAIM_RASTER_ORDER_GROUPS || i == NVG_CLAIM_ICB_GPU;
         for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++) listed |= i == on_k1_0645[j];
         for (unsigned j = 0; j < sizeof on_final42 / sizeof *on_final42; j++) listed |= i == on_final42[j];
         CHECK(listed || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
@@ -135,8 +135,8 @@ static void table_as_shipped(void)
     CHECK(!nvg_caps_supports_astc(&c, &k), "ASTC");
     char why[256];
     CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_FAMILY_METAL3, why, sizeof why) == (c.mesh_layout && c.task_stage), "Metal3 follows the mesh and task stages: %s", why);
-    /* GPU encoding of ICBs is phase 2 and stays NO; Common3 does not wait for it */
-    CHECK(!nvg_caps_claim(&c, &k, NVG_CLAIM_ICB_GPU, NULL, 0), "ICB_GPU NO by default");
+    /* GPU encoding of ICBs (phase 2): icbgpu and nvgmetal_icb gpu-range on the RTX 5050 (20-dic, k1-results/icbrange-20261220) */
+    CHECK(nvg_caps_claim(&c, &k, NVG_CLAIM_ICB_GPU, NULL, 0), "ICB_GPU validated by icbgpu");
 }
 
 static void forced_on(void)

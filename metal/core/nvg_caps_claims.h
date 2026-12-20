@@ -36,7 +36,7 @@ enum nvg_claim {
 #define NVG_CLAIM_STATE_FAMILY_COMMON1 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_FAMILY_COMMON2 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_ICB NVG_CLAIM_ON
-#define NVG_CLAIM_STATE_ICB_GPU NVG_CLAIM_PENDING
+#define NVG_CLAIM_STATE_ICB_GPU NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_FAMILY_COMMON3 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_FAMILY_MAC2 NVG_CLAIM_ON
 #define NVG_CLAIM_STATE_FAMILY_METAL3 NVG_CLAIM_ON
@@ -90,7 +90,7 @@ struct nvg_claim_row {
     { "FAMILY_COMMON1", "supportsFamily:MTLGPUFamilyCommon1", "metaltest:tests", "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050", NVG_CLAIM_ON, 0, { -1 } }, \
     { "FAMILY_COMMON2", "supportsFamily:MTLGPUFamilyCommon2", "metaltest:tests", "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050", NVG_CLAIM_ON, 0, { NVG_CLAIM_FAMILY_COMMON1, -1 } }, \
     { "ICB", "indirect command buffers encoded by the CPU (render + compute, executeCommandsInBuffer:withRange:, reset/copy/optimize in blit)", "nvgmetal_icb:cpu", "nvgm14-35 (14th K1 boot, 05-dic 03:34Z): nvgmetal_icb from out30 = m3 f2d9e12 + runtime rt-109 on the RTX 5050, NVGMETAL_ICB PASS 39/39 (cpu-render 8/8 with pixel readback, cpu-compute 6/6, cpu-range 7/7, blit-reset-copy-optimize 12/12, cpu-modified-after-encode 3/3, refusals 3/3), rc 0, 0 Xid", NVG_CLAIM_ON, 0, { -1 } }, \
-    { "ICB_GPU", "indirect command buffers encoded by the GPU (command_buffer in shaders, ICB gpuResourceID) and executeCommandsInBuffer:indirectBuffer:", "nvgmetal_icb:gpu", "", NVG_CLAIM_PENDING, 0, { NVG_CLAIM_ICB, -1 } }, \
+    { "ICB_GPU", "indirect command buffers encoded by the GPU (command_buffer in shaders, ICB gpuResourceID) and executeCommandsInBuffer:indirectBuffer:", "icbgpu + nvgmetal_icb:gpu-range", "20-dic (build m44, k1-results/icbrange-20261220 and icbcompute-20261220): icbgpu PASS (render tiles 8/8, per-command buffers 8/8, compute slots 8/8, compute GPU range 8/8), nvgmetal_icb 52/52 with gpu-range 7/7, 0 Xid", NVG_CLAIM_ON, 0, { NVG_CLAIM_ICB, -1 } }, \
     { "FAMILY_COMMON3", "supportsFamily:MTLGPUFamilyCommon3", "metaltest:tests", "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050", NVG_CLAIM_ON, 0, { NVG_CLAIM_FAMILY_COMMON2, NVG_CLAIM_ICB, -1 } }, \
     { "FAMILY_MAC2", "supportsFamily:MTLGPUFamilyMac2", "metaltest:tests", "K1 0645 14-dic, tools/k1_todo.sh (k1-results/todo-20261214-142246, commit 5fb3b938): MetalTest tests-probe con NVGMETAL_PROBE_CLAIMS 42 PASS / 1 FAIL (mesh_shader, Metal3, no reclamado) / 5 UNSUPPORTED, RTX 5050", NVG_CLAIM_ON, 0, { NVG_CLAIM_FAMILY_COMMON3, NVG_CLAIM_BC, -1 } }, \
     { "FAMILY_METAL3", "supportsFamily:MTLGPUFamilyMetal3", "metaltest:mesh", "m37 19-dic (k1-results/m37-20261219-154831, b32cddcb): MetalTest mesh_shader PASS (NVG_MESH=1, now the default in apps), with mesh/object/indirect/ICB passing on the GPU (M11/M40), 0 Xid", NVG_CLAIM_ON, 0, { NVG_CLAIM_FAMILY_MAC2, -1 } }, \

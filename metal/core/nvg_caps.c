@@ -85,7 +85,7 @@ static int driver_gate(const struct nvg_device_caps *c, int id, char *why, size_
     case NVG_CLAIM_FAMILY_MAC2:
         return 1;   /* what they add over the claims they need is proved by their own test */
     case NVG_CLAIM_ICB:       /* encoded by the CPU, replayed through the normal paths */
-    case NVG_CLAIM_ICB_GPU:   /* encoded by the GPU (phase 2): its test proves it; the table requires the driver's DGC */
+    case NVG_CLAIM_ICB_GPU:   /* encoded by the GPU (phase 2): records + the gather kernels, no driver feature beyond Vulkan 1.3 */
         return 1;
     case NVG_CLAIM_FAMILY_METAL3:
         /* mesh, object functions, indirect mesh draws and mesh in ICBs pass on the GPU (M11/M40); the device must have made

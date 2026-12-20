@@ -36,8 +36,7 @@ before the encoding or after the commit are fine. The blit encoder's writes are 
 
 Claim `ICB` = phase 1; `FAMILY_COMMON3` also needs `ICB_GPU` (phase 2), so it stays NO until then. Evidence comes from
 `nvgmetal_icb` on the RTX: one line per section (`cpu-render`, `cpu-compute`, `cpu-range`, `blit-reset-copy-optimize`,
-`cpu-modified-after-encode`, `refusals`), then `NVGMETAL_ICB PASS k/n`. `gpu-encode` and `gpu-range` print
-`FAIL 0/0 phase 2` outside the total. The run is never skipped because of what the device answers.
+`cpu-modified-after-encode`, `refusals`, `raster`, `gpu-range`), then `NVGMETAL_ICB PASS k/n`; `gpu-encode` is icbgpu's. The run is never skipped because of what the device answers.
 
 `ICB` is **on** since nvgm14-35 (14th K1 boot, 05-dic): out30 = m3 f2d9e12 + runtime rt-109, `NVGMETAL_ICB PASS 39/39`,
 rc 0, no Xid, with pixel readback in `cpu-render`. `ICB_GPU`, Common3 and Mac2 stay NO.
@@ -45,12 +44,22 @@ rc 0, no Xid, with pixel readback in `cpu-render`. `ICB_GPU`, Common3 and Mac2 s
 Run (GPU window, after the bundle is built): `nvgmetal_icb OUT/NVGMetal.bundle OUT/nvgmetal_icb.metallib`; with `-`
 instead of the bundle it runs on Apple's driver as the reference.
 
-## Phase 2: encoded by kernels (render done 19-dic)
+## Phase 2: encoded by kernels (done 20-dic)
 
-Done: `nvg_icb_gpu.h` records, air2nvvm lowering of the encode intrinsics, `nvg_icb_gather` (metal/shader/builtin) and
-`nvg_icb_execute_render_gpu`: one indirect draw per candidate pipeline, primitive type and kind; with inheritBuffers NO
-each command draws with its own vertex and fragment tables. GPU: tools/tanda/sondas/icbgpu.m 16/16. Pending: compute
-ICBs encoded by kernels and GPU-read ranges. The original DGC design below stays for reference.
+`nvg_icb_gpu.h` records; air2nvvm lowers the encode intrinsics to them; two gather kernels in metal/shader/builtin
+turn them into indirect commands on the GPU.
+- Render (`nvg_icb_gather`, `nvg_icb_execute_render_gpu`): one indirect draw per candidate pipeline, primitive type and
+  kind. With inheritBuffers NO, each command draws with its own vertex and fragment tables.
+- Compute (`nvg_icb_gather_compute`, `nvg_icb_execute_compute_gpu`): one indirect dispatch per candidate kernel and
+  threadgroup shape (size + threadgroup memory). A Vulkan dispatch fixes both when it is recorded, so the shapes are
+  the frontal's (a warp, the maximum) plus every shape the records hold when the execution is encoded. Commands run in
+  slot order, and with inheritBuffers NO each one gets its own kernel table. A command of an unseen shape does not run
+  that time.
+- GPU-read range (`executeCommandsInBuffer:indirectBuffer:`, render and compute): the gather skips the slots outside
+  {location, length}. A CPU-encoded ICB is mirrored first; in render, commands with raster state, attribute strides or
+  mesh draws are refused there.
+GPU: tools/tanda/sondas/icbgpu.m PASS, nvgmetal_icb 52/52 (k1-results/icbrange-20261220). Claim `ICB_GPU` on. The DGC
+design below is kept for reference; it was not needed.
 
 ### Original design (13-dic)
 
