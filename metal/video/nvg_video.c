@@ -274,7 +274,7 @@ int nvg_video_open(PFN_vkGetInstanceProcAddr gipa, const char *app, nvg_video **
     VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
     if (!ext) { say(why, why_len, "out of memory"); goto fail; }
     v->vk.EnumerateDeviceExtensionProperties(v->phys, NULL, &ne, ext);
-    const char *names[24]; uint32_t nn = 0;
+    const char *names[25]; uint32_t nn = 0;
     const char *want[] = { "VK_KHR_video_queue", "VK_KHR_video_decode_queue", "VK_KHR_video_decode_h264", "VK_KHR_video_decode_h265",
                            "VK_KHR_video_decode_av1", "VK_KHR_video_decode_vp9" };
     for (size_t k = 0; k < sizeof want / sizeof *want; k++) {
@@ -288,6 +288,10 @@ int nvg_video_open(PFN_vkGetInstanceProcAddr gipa, const char *app, nvg_video **
         static const char *const eexts[] = { "VK_KHR_video_encode_h264", "VK_KHR_video_encode_h265", "VK_KHR_video_encode_av1" };
         for (size_t k = 0; k < 3; k++) if (has_ext(ext, ne, eexts[k])) names[nn++] = eexts[k];
     }
+    /* PA7: frames written straight into the CVPixelBuffer's pages (nvg_vdec_read_host) */
+    const char *hs = getenv("NVGVIDEO_HOST");
+    const int want_host = !(hs && hs[0] == '0') && has_ext(ext, ne, "VK_EXT_external_memory_host") && v->vk.GetPhysicalDeviceProperties2;
+    if (want_host) names[nn++] = "VK_EXT_external_memory_host";
     free(ext);
     VkPhysicalDeviceVulkan13Features f13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
     VkPhysicalDeviceHostQueryResetFeatures fq = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HOST_QUERY_RESET_FEATURES };
@@ -312,6 +316,13 @@ int nvg_video_open(PFN_vkGetInstanceProcAddr gipa, const char *app, nvg_video **
     v->vk.GetDeviceQueue(v->dev, v->info.decode_family, 0, &v->queue);
     if (v->enc_ok) v->vk.GetDeviceQueue(v->dev, v->info.encode_family, 0, &v->equeue);
     v->vk.GetPhysicalDeviceMemoryProperties(v->phys, &v->mem);
+    if (want_host && v->vk.GetMemoryHostPointerPropertiesEXT) {
+        VkPhysicalDeviceExternalMemoryHostPropertiesEXT hp = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_MEMORY_HOST_PROPERTIES_EXT };
+        VkPhysicalDeviceProperties2 p2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &hp };
+        v->vk.GetPhysicalDeviceProperties2(v->phys, &p2);
+        const uint64_t a = hp.minImportedHostPointerAlignment;
+        if (a && !(a & (a - 1))) v->host_align = a;
+    }
     for (int c = NVG_VCODEC_H264; c <= NVG_VCODEC_VP9; c <<= 1) probe_codec(v, c);
     if (v->enc_ok) nvg_venc_probe(v);
     *out = v;
@@ -379,6 +390,10 @@ struct nvg_vdec {
     int interlaced;                     /* H.264 with frame_mbs_only_flag 0: the interlaced profile */
     nvg_fdpb fdpb; nvg_av1_dec av1; nvg_vp9_state vp9; nvg_av1_tu *tu;
     int32_t out_count; uint32_t slot_w[NVG_FDPB_SLOTS], slot_h[NVG_FDPB_SLOTS];
+    /* PA7: imports of the CVPixelBuffers' pages kept for the next frames (a pool cycles through a few buffers) */
+    struct hostimp { uint64_t key, base, size, used; VkBuffer b; VkDeviceMemory m; nvg_host_keep keep; } host[8];
+    uint64_t host_clock;
+    struct hostimp host_tmp;             /* the import of a frame read without a key */
 };
 
 static void buf_destroy(nvg_vdec *d, buf *b)
@@ -453,10 +468,13 @@ int nvg_vdec_create(nvg_video *v, int codec, nvg_vdec **out, char *why, size_t w
     return NVG_VIDEO_OK;
 }
 
+static void host_drop(nvg_vdec *d, struct hostimp *h);
+
 void nvg_vdec_destroy(nvg_vdec *d)
 {
     if (!d) return;
     session_teardown(d);
+    for (size_t i = 0; i < sizeof d->host / sizeof *d->host; i++) if (d->host[i].b) host_drop(d, &d->host[i]);
     free(d->tu);
     for (size_t i = 0; i < sizeof d->raw_sps / sizeof *d->raw_sps; i++) free(d->raw_sps[i].d);
     for (size_t i = 0; i < sizeof d->raw_pps / sizeof *d->raw_pps; i++) free(d->raw_pps[i].d);
@@ -1322,6 +1340,115 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
     for (uint32_t y = 0; y < ch_rows; y++)
         memcpy(dst[1] + y * stride[1], s + p1_off + (size_t)(d->crop_y / vdiv + y) * row0 + (size_t)d->crop_x * bps, ((size_t)(f->width + 1) & ~(size_t)1) * bps);
     return 0;
+}
+
+/* ------------------------------------------------------------------ PA7: frames into the destination's own pages */
+
+static void host_drop(nvg_vdec *d, struct hostimp *h)
+{
+    nvg_video *v = d->v;
+    if (!v->lost) {                      /* lost: leaked on purpose with everything else the GPU may still use */
+        if (h->b) v->vk.DestroyBuffer(v->dev, h->b, NULL);
+        if (h->m) v->vk.FreeMemory(v->dev, h->m, NULL);
+        if (h->key && h->keep.drop) h->keep.drop(h->keep.ctx, h->key);
+    }
+    memset(h, 0, sizeof *h);
+}
+
+/* The host pages [base, base + size) as a buffer the copy may write: an import kept under key, or a new one. */
+static int host_import(nvg_vdec *d, uint64_t key, uint64_t base, uint64_t size, const nvg_host_keep *keep, struct hostimp **out,
+                       char *why, size_t wl)
+{
+    nvg_video *v = d->v;
+    const size_t nh = sizeof d->host / sizeof *d->host;
+    struct hostimp *h = NULL, *lru = NULL;
+    for (size_t i = 0; i < nh; i++) {
+        struct hostimp *x = &d->host[i];
+        if (x->b && key && x->key == key && x->base == base && x->size == size) { x->used = ++d->host_clock; *out = x; return 0; }
+        if (!x->b) { if (!h) h = x; }
+        else if (!lru || x->used < lru->used) lru = x;
+    }
+    if (key && !h) { host_drop(d, lru); h = lru; }   /* the least recently used buffer lets go of its pages */
+    struct hostimp tmp; if (!key) { memset(&tmp, 0, sizeof tmp); h = &tmp; }
+    VkMemoryHostPointerPropertiesEXT mp = { VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT };
+    VkResult r = v->vk.GetMemoryHostPointerPropertiesEXT(v->dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT,
+                                                         (void *)(uintptr_t)base, &mp);
+    if (r || !mp.memoryTypeBits) { say(why, wl, "host pages not importable (%d, types 0x%x)", r, mp.memoryTypeBits); return NVG_VIDEO_E_UNSUPPORTED; }
+    VkExternalMemoryBufferCreateInfo eb = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT };
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, 0, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+    if ((r = v->vk.CreateBuffer(v->dev, &bi, NULL, &h->b))) { h->b = VK_NULL_HANDLE; say(why, wl, "vkCreateBuffer (host): %d", r); return NVG_VIDEO_E_UNSUPPORTED; }
+    VkMemoryRequirements mr; v->vk.GetBufferMemoryRequirements(v->dev, h->b, &mr);
+    int mt = find_mem(v, mr.memoryTypeBits & mp.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0);
+    if (mt < 0 || mr.size > size) {
+        v->vk.DestroyBuffer(v->dev, h->b, NULL); memset(h, 0, sizeof *h);
+        say(why, wl, "no coherent memory type for the host pages (bits 0x%x, size %llu > %llu)", mr.memoryTypeBits & mp.memoryTypeBits,
+            (unsigned long long)mr.size, (unsigned long long)size);
+        return NVG_VIDEO_E_UNSUPPORTED;
+    }
+    VkImportMemoryHostPointerInfoEXT imp = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT, NULL,
+                                             VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, (void *)(uintptr_t)base };
+    VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &imp, size, (uint32_t)mt };
+    if ((r = v->vk.AllocateMemory(v->dev, &ai, NULL, &h->m)) || (r = v->vk.BindBufferMemory(v->dev, h->b, h->m, 0))) {
+        if (h->m) v->vk.FreeMemory(v->dev, h->m, NULL);
+        v->vk.DestroyBuffer(v->dev, h->b, NULL); memset(h, 0, sizeof *h);
+        say(why, wl, "host pages import: %d", r);
+        return NVG_VIDEO_E_UNSUPPORTED;
+    }
+    h->base = base; h->size = size; h->used = ++d->host_clock;
+    if (key) { h->key = key; h->keep = *keep; if (keep->keep) keep->keep(keep->ctx, key); *out = h; return 0; }
+    *out = NULL;
+    d->host_tmp = tmp;                   /* one frame only: the caller drops it after the copy */
+    return 0;
+}
+
+int nvg_vdec_read_host(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], uint64_t key,
+                       const nvg_host_keep *keep, char *why, size_t wl)
+{
+    nvg_video *v = d->v;
+    say(why, wl, "ok");
+    if (!v->host_align || !v->vk.GetMemoryHostPointerPropertiesEXT) { say(why, wl, "no host-memory import on this device"); return NVG_VIDEO_E_UNSUPPORTED; }
+    if (!d->have_stream || f->slot < 0 || f->slot >= (int)d->nslots) { say(why, wl, "stale frame"); return NVG_VIDEO_E_STATE; }
+    if (f->width > d->img_w || f->height > d->img_h) { say(why, wl, "frame larger than the session"); return NVG_VIDEO_E_STATE; }
+    if (key && (!keep || !keep->keep || !keep->drop)) key = 0;
+    const size_t bps = d->depth > 8 ? 2 : 1;
+    const uint32_t vdiv = d->chroma == 1 ? 2 : 1;
+    const uint32_t cw = (f->width + 1) / 2, chh = (f->height + vdiv - 1) / vdiv;
+    /* the copy writes texels at texel-aligned places: a crop that starts inside a chroma pair, rows that are not whole texels
+     * or a plane not 4-byte aligned (a decode queue copies to multiples of 4) keep the CPU path */
+    if ((d->crop_x & 1) || (d->crop_y % vdiv) || stride[0] % bps || stride[1] % (2 * bps) || ((uintptr_t)dst[0] & 3) || ((uintptr_t)dst[1] & 3) ||
+        stride[0] < (size_t)f->width * bps || stride[1] < (size_t)cw * 2 * bps) {
+        say(why, wl, "the destination's layout does not suit a copy into its pages"); return NVG_VIDEO_E_UNSUPPORTED;
+    }
+    const uint64_t a = v->host_align;
+    const uint64_t s0 = (uintptr_t)dst[0], e0 = s0 + (uint64_t)(f->height - 1) * stride[0] + (uint64_t)f->width * bps;
+    const uint64_t s1 = (uintptr_t)dst[1], e1 = s1 + (uint64_t)(chh - 1) * stride[1] + (uint64_t)cw * 2 * bps;
+    const uint64_t lo = (s0 < s1 ? s0 : s1) & ~(a - 1), hi = ((e0 > e1 ? e0 : e1) + a - 1) & ~(a - 1);
+    if (hi - lo > (256ull << 20)) { say(why, wl, "the planes are too far apart to import together"); return NVG_VIDEO_E_UNSUPPORTED; }
+    struct hostimp *h = NULL;
+    int rc = host_import(d, key, lo, hi - lo, keep, &h, why, wl);
+    if (rc) return rc;
+    VkBuffer target = h ? h->b : d->host_tmp.b;
+    int sep = d->distinct && (!d->frame_codec || d->slot_out[f->slot]);
+    VkImage img = sep ? d->out_img : d->dpb_img;
+    VkImageLayout rest = sep ? VK_IMAGE_LAYOUT_VIDEO_DECODE_DST_KHR : VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
+    VkCommandBuffer cb = d->cmd;
+    v->vk.ResetCommandBuffer(cb, 0);
+    VkCommandBufferBeginInfo cbi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
+    v->vk.BeginCommandBuffer(cb, &cbi);
+    img_barrier(d, cb, img, rest, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, (uint32_t)f->slot, 1, VK_PIPELINE_STAGE_2_VIDEO_DECODE_BIT_KHR,
+                VK_ACCESS_2_VIDEO_DECODE_WRITE_BIT_KHR, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    VkBufferImageCopy reg[2] = {
+        { s0 - lo, (uint32_t)(stride[0] / bps), 0, { VK_IMAGE_ASPECT_PLANE_0_BIT, 0, (uint32_t)f->slot, 1 },
+          { (int32_t)d->crop_x, (int32_t)d->crop_y, 0 }, { f->width, f->height, 1 } },
+        { s1 - lo, (uint32_t)(stride[1] / (2 * bps)), 0, { VK_IMAGE_ASPECT_PLANE_1_BIT, 0, (uint32_t)f->slot, 1 },
+          { (int32_t)(d->crop_x / 2), (int32_t)(d->crop_y / vdiv), 0 }, { cw, chh, 1 } } };
+    v->vk.CmdCopyImageToBuffer(cb, img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target, 2, reg);
+    img_barrier(d, cb, img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, rest, (uint32_t)f->slot, 1, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT,
+                VK_PIPELINE_STAGE_2_VIDEO_DECODE_BIT_KHR, VK_ACCESS_2_VIDEO_DECODE_READ_BIT_KHR | VK_ACCESS_2_VIDEO_DECODE_WRITE_BIT_KHR);
+    v->vk.EndCommandBuffer(cb);
+    rc = submit_wait(d, cb, why, wl);    /* the writes are in the pages when the fence signals (coherent memory) */
+    if (!h) host_drop(d, &d->host_tmp);
+    return rc;
 }
 
 void nvg_vdec_release(nvg_vdec *d, const nvg_frame *f)

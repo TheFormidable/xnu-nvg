@@ -9,6 +9,7 @@ struct nvg_vt {
     nvg_vdec *d;
     nvg_vt_ops ops;
     int annexb;
+    uint64_t host_frames;                /* PA7: frames written straight into the buffer's pages */
 };
 
 static int status_of(int rc)
@@ -73,7 +74,15 @@ static int emit(nvg_vt *s, const nvg_frame *fr, int nf, char *why, size_t why_le
         uint32_t pf = fr[i].bit_depth > 8 ? NVG_VT_PIX_X420 : NVG_VT_PIX_420V;
         if (fr[i].chroma != 1) st = NVG_VT_ERR_UNSUPPORTED;           /* 4:2:2 has no pixel format here yet */
         else if (s->ops.acquire(s->ops.ctx, pf, fr[i].width, fr[i].height, &b)) st = NVG_VT_ERR_ALLOCATION;
-        if (st == NVG_VT_OK) st = status_of(nvg_vdec_read(s->d, &fr[i], b.plane, b.stride, why, why_len));
+        if (st == NVG_VT_OK) {
+            int rc = NVG_VIDEO_E_UNSUPPORTED;
+            if (b.key && s->ops.keep.keep && s->ops.keep.drop) {
+                rc = nvg_vdec_read_host(s->d, &fr[i], b.plane, b.stride, b.key, &s->ops.keep, why, why_len);
+                s->host_frames += rc == NVG_VIDEO_OK;
+            }
+            if (rc == NVG_VIDEO_E_UNSUPPORTED) rc = nvg_vdec_read(s->d, &fr[i], b.plane, b.stride, why, why_len);
+            st = status_of(rc);
+        }
         nvg_vdec_release(s->d, &fr[i]);
         s->ops.deliver(s->ops.ctx, &b, fr[i].user, st);
         if (st && !worst) worst = st;

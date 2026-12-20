@@ -146,6 +146,11 @@ static size_t av1c_of(const nvg_ivf *iv, uint8_t *c, size_t cap)
     return 0;
 }
 
+static int g_kept;
+static void keep_inc(void *c, uint64_t k) { (void)c; (void)k; g_kept++; }
+static void keep_dec(void *c, uint64_t k) { (void)c; (void)k; g_kept--; }
+static const nvg_host_keep g_keep = { NULL, keep_inc, keep_dec };
+
 static int run_clip(nvg_video *v, const char *path)
 {
     int hevc = strstr(path, ".265") != NULL, ivf = strstr(path, ".ivf") != NULL;
@@ -162,12 +167,22 @@ static int run_clip(nvg_video *v, const char *path)
         uint8_t c[512]; size_t cn = av1c_of(&iv, c, sizeof c);
         if (!cn || nvg_vdec_set_extradata(d, c, cn, why, sizeof why)) { printf("%s: av1C: %s\n", path, cn ? why : "no sequence header"); return 1; }
     }
-    size_t stride = 4096; uint8_t *planes[2] = { malloc(stride * 2160), malloc(stride * 1080) };
+    size_t stride = 4096; uint8_t *planes[2] = { NULL, NULL };
+    /* PA7: NVGVIDEO_GPU_HOST=1 reads every frame straight into these pages (nvg_vdec_read_host), one page-aligned block as an
+     * IOSurface's planes, and the md5s against FFmpeg check it */
+    const char *hv = getenv("NVGVIDEO_GPU_HOST"); const int host = hv && hv[0] == '1';
+    uint8_t *block = NULL;
+    if (host && !posix_memalign((void **)&block, 16384, stride * (2160 + 1080))) { planes[0] = block; planes[1] = block + stride * 2160; }
+    else { planes[0] = malloc(stride * 2160); planes[1] = malloc(stride * 1080); }
+    int host_frames = 0, host_refused = 0;
     int got = 0, bad = 0, scaled = 0, pics = 0, err = 0; char list[512] = "";
     nvg_frame fr[NVG_DPB_MAX_OUT]; int nf;
 #define TAKE() do { for (int k = 0; k < nf; k++) { \
         size_t st2[2] = { stride, stride }; char m[33] = "read-failed"; \
-        if (!nvg_vdec_read(d, &fr[k], planes, st2, why, sizeof why)) { frame_md5(planes[0], planes[1], stride, fr[k].width, fr[k].height, fr[k].bit_depth, m); \
+        int hr = NVG_VIDEO_E_UNSUPPORTED; \
+        if (host) { hr = nvg_vdec_read_host(d, &fr[k], planes, st2, 1, &g_keep, why, sizeof why); \
+            if (hr == NVG_VIDEO_OK) host_frames++; else if (hr == NVG_VIDEO_E_UNSUPPORTED && !host_refused++) printf("%s: host read refused: %s\n", path, why); } \
+        if (hr == NVG_VIDEO_OK || (hr == NVG_VIDEO_E_UNSUPPORTED && !nvg_vdec_read(d, &fr[k], planes, st2, why, sizeof why))) { frame_md5(planes[0], planes[1], stride, fr[k].width, fr[k].height, fr[k].bit_depth, m); \
             compare_ref(path, got, planes[0], planes[1], stride, fr[k].width, fr[k].height, fr[k].bit_depth); } \
         if (got >= nwant || strcmp(m, want[got])) { if (bad < 3) printf("%s: frame %d md5 %s, FFmpeg %s\n", path, got, m, got < nwant ? want[got] : "(none)"); \
             size_t fsz = ((size_t)fr[k].width * fr[k].height + 2 * (size_t)((fr[k].width + 1) / 2) * ((fr[k].height + 1) / 2)) * (fr[k].bit_depth > 8 ? 2 : 1); \
@@ -205,7 +220,9 @@ static int run_clip(nvg_video *v, const char *path)
     if (bad) printf("%s: frames that differ:%s\n", path, list);
     if (scaled) printf("%s: %d of them have another size than the reference, which FFmpeg scaled: no comparison\n", path, scaled);
     printf("%s: %d pictures, %d frames, %d expected, %d md5 mismatches: %s\n", path, pics, got, nwant, bad, ok ? "PASS" : "FAIL");
-    nvg_vdec_destroy(d); free(planes[0]); free(planes[1]); free(nals); if (ivf) nvg_ivf_free(&iv); else free(buf); free(want);
+    nvg_vdec_destroy(d);
+    if (host) printf("%s: host frames %d of %d, imports still held %d (want 0)\n", path, host_frames, got, g_kept);
+    if (block) free(block); else { free(planes[0]); free(planes[1]); } free(nals); if (ivf) nvg_ivf_free(&iv); else free(buf); free(want);
     return ok ? 0 : 1;
 }
 

@@ -8,6 +8,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreMedia/CoreMedia.h>
 #include <CoreVideo/CoreVideo.h>
+#include <IOSurface/IOSurfaceRef.h>
 #include <VideoToolbox/VideoToolbox.h>
 #include <dispatch/dispatch.h>
 #include <dlfcn.h>
@@ -295,8 +296,16 @@ static int acquire(void *ctx, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b
     if (CVPixelBufferLockBaseAddress(pb, 0)) { CFRelease(pb); return -1; }
     for (int p = 0; p < 2; p++) { b->plane[p] = CVPixelBufferGetBaseAddressOfPlane(pb, (size_t)p); b->stride[p] = CVPixelBufferGetBytesPerRowOfPlane(pb, (size_t)p); }
     b->handle = pb;
+    /* PA7: the picture's IOSurface names its pages; the GPU writes the frame straight into them (host_keep holds it) */
+    IOSurfaceRef ios = CVPixelBufferGetIOSurface(pb);
+    b->key = (uint64_t)(uintptr_t)ios;
     return 0;
 }
+
+/* PA7: an IOSurface whose pages stay imported for the next pictures of the pool is retained for as long as they are, so its
+ * pages cannot go back to the system under the import */
+static void host_keep(void *ctx, uint64_t key) { (void)ctx; if (key) CFRetain((CFTypeRef)(uintptr_t)key); }
+static void host_drop(void *ctx, uint64_t key) { (void)ctx; if (key) CFRelease((CFTypeRef)(uintptr_t)key); }
 
 /* 8-bit 4:2:0 bi-planar to BGRA (alpha 255), 16.16 fixed point. Chroma upsampled as VideoToolbox does for its own transfer
  * (K1 15-dic: nearest chroma left up to 100 of difference at colour edges): vertically 3/4 of the nearer chroma row and 1/4 of
@@ -432,7 +441,7 @@ static OSStatus start_frame_codec(NVGDecoder *s)
         depth = n >= 7 ? x[6] >> 4 : 8;
     }
     if (!ok) { os_log(lg(), "left to the next decoder: %s record not 4:2:0 up to 10 bits", s->codec == 'av01' ? "av1C" : "vpcC"); return NVG_VT_ERR_UNSUPPORTED; }
-    nvg_vt_ops ops = { s, acquire, deliver };
+    nvg_vt_ops ops = { s, acquire, deliver, { NULL, host_keep, host_drop } };
     char why[256] = "";
     const int av1 = s->codec == 'av01';
     int e = nvg_vt_create(g_video, (uint32_t)s->codec, av1 ? x : NULL, av1 ? n : 0, &ops, &s->vt, why, sizeof why);
@@ -454,7 +463,7 @@ static OSStatus start_session(NVGObjectRef d, NVGSessionRef session, CMVideoForm
     s->full = fr && CFGetTypeID(fr) == CFBooleanGetTypeID() && CFBooleanGetValue(fr);
     if (!s->extradata) return NVG_VT_ERR_UNSUPPORTED;                /* avcC/hvcC (length-prefixed samples), av1C, vpcC */
     if (s->codec == 'av01' || s->codec == 'vp09') return start_frame_codec(s);
-    nvg_vt_ops ops = { s, acquire, deliver };
+    nvg_vt_ops ops = { s, acquire, deliver, { NULL, host_keep, host_drop } };
     char why[256] = "";
     /* Refused here, VideoToolbox gives the session to its next decoder (K1 12-dic); refused at a picture, the video breaks. So
      * what this decoder cannot finish is refused now: interlaced H.264 may bring field pictures at any point.

@@ -29,6 +29,7 @@ typedef struct nvg_vt_buf {
     uint8_t *plane[2];                     /* luma, interleaved chroma: locked and writable until deliver */
     size_t stride[2];                      /* bytes per row */
     void *handle;                          /* the plugin's own (the CVPixelBuffer) */
+    uint64_t key;                          /* PA7: the memory the planes lie in (its IOSurface), 0 if none: see nvg_vt_ops.keep */
 } nvg_vt_buf;
 
 typedef struct nvg_vt_ops {
@@ -38,6 +39,10 @@ typedef struct nvg_vt_ops {
     /* Frames come back in display order, tagged with the sample's user value. status != 0: the frame is lost, buf is untouched
      * (unlock it); handle is still the one acquire filled. */
     void (*deliver)(void *ctx, nvg_vt_buf *buf, uint64_t user, int status);
+    /* PA7, optional: with keep.keep and keep.drop set, a buffer whose key is not 0 is written by the GPU straight into its pages
+     * (nvg_vdec_read_host), which stay imported while keep holds the key; else, or when its pages cannot be imported, the
+     * frame is copied through a staging buffer by the CPU as before. */
+    nvg_host_keep keep;
 } nvg_vt_ops;
 
 typedef struct nvg_vt nvg_vt;

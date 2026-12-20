@@ -9,7 +9,8 @@
 #define INSTANCE_FNS(X) \
     X(DestroyInstance) X(EnumeratePhysicalDevices) X(GetPhysicalDeviceProperties) X(GetPhysicalDeviceQueueFamilyProperties2) \
     X(GetPhysicalDeviceMemoryProperties) X(EnumerateDeviceExtensionProperties) X(GetPhysicalDeviceFeatures2) \
-    X(GetPhysicalDeviceVideoCapabilitiesKHR) X(GetPhysicalDeviceVideoFormatPropertiesKHR) X(CreateDevice) X(GetDeviceProcAddr)
+    X(GetPhysicalDeviceVideoCapabilitiesKHR) X(GetPhysicalDeviceVideoFormatPropertiesKHR) X(CreateDevice) X(GetDeviceProcAddr) \
+    X(GetPhysicalDeviceProperties2)
 #define DEVICE_FNS(X) \
     X(DestroyDevice) X(GetDeviceQueue) X(CreateVideoSessionKHR) X(DestroyVideoSessionKHR) X(GetVideoSessionMemoryRequirementsKHR) \
     X(BindVideoSessionMemoryKHR) X(CreateVideoSessionParametersKHR) X(DestroyVideoSessionParametersKHR) X(CreateImage) X(DestroyImage) \
@@ -20,7 +21,8 @@
     X(CmdControlVideoCodingKHR) X(CmdDecodeVideoKHR) X(CmdPipelineBarrier2) X(CmdCopyImageToBuffer) X(CreateFence) X(DestroyFence) \
     X(WaitForFences) X(ResetFences) X(QueueSubmit) X(CreateQueryPool) X(DestroyQueryPool) X(ResetQueryPool) X(GetQueryPoolResults) \
     X(CmdBeginQuery) X(CmdEndQuery) X(QueueWaitIdle) \
-    X(CmdEncodeVideoKHR) X(GetEncodedVideoSessionParametersKHR) X(CmdCopyBufferToImage) X(CmdResetQueryPool)
+    X(CmdEncodeVideoKHR) X(GetEncodedVideoSessionParametersKHR) X(CmdCopyBufferToImage) X(CmdResetQueryPool) \
+    X(GetMemoryHostPointerPropertiesEXT)
 
 typedef struct vkfns {
 #define DECL(n) PFN_vk##n n;
@@ -38,6 +40,7 @@ struct nvg_video {
     nvg_video_info info;
     int has_query_reset;
     int enc_ok;                             /* the encode extensions and a queue were created */
+    uint64_t host_align;                    /* PA7: VK_EXT_external_memory_host enabled, minImportedHostPointerAlignment; 0: off */
     pthread_mutex_t qmu;
     int lost;                               /* a submit never finished: nothing waits on or destroys GPU objects again */
 };

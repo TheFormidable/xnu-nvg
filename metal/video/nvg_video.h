@@ -101,6 +101,15 @@ int nvg_vdec_flush(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t why
 int nvg_vdec_drain(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t why_len);
 /* Copies the frame's visible area into dst[0] (luma) and dst[1] (interleaved chroma) with the given strides in bytes. */
 int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], char *why, size_t why_len);
+/* PA7: as nvg_vdec_read, but the GPU writes the frame straight into dst's own pages (imported as host memory,
+ * VK_EXT_external_memory_host): no staging buffer and no CPU copy, as the reference driver lets the copy engine reach a
+ * surface's pages. key (not 0) names the memory dst lies in, the CVPixelBuffer's IOSurface, which keep->keep(key) holds
+ * (retains) for as long as the import of its pages is kept for the next frames; keep->drop(key) lets it go. key 0: the
+ * import is made for this frame only. NVG_VIDEO_E_UNSUPPORTED: these pages cannot be imported (alignment, no extension,
+ * odd crop); the caller then uses nvg_vdec_read. NVGVIDEO_HOST=0 turns it off. */
+typedef struct nvg_host_keep { void *ctx; void (*keep)(void *ctx, uint64_t key); void (*drop)(void *ctx, uint64_t key); } nvg_host_keep;
+int nvg_vdec_read_host(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], uint64_t key,
+                       const nvg_host_keep *keep, char *why, size_t why_len);
 void nvg_vdec_release(nvg_vdec *d, const nvg_frame *f);
 
 
