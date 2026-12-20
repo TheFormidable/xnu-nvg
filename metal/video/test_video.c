@@ -25,6 +25,33 @@ static int in_coding, begun, decodes, copies, barriers, sessions_created, params
 static uint32_t g_nslots, g_img_w, g_img_h;
 static VkFormat g_format;
 static int g_refuse_444 = 1, g_cur_chroma, g_distinct, g_sep, g_codec;   /* g_codec: 1 H.264, 2 HEVC, 4 AV1, 8 VP9 */
+
+static int read_arg_tests;
+static void check_read_argument_guards(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2])
+{
+    if (read_arg_tests || !d || !f || !dst || !stride) return;
+    read_arg_tests = 1;
+    char why[128];
+    const size_t bps = f->bit_depth > 8 ? 2u : 1u;
+    const size_t y_bytes = (size_t)f->width * bps;
+    const size_t uv_bytes = (((size_t)f->width + 1u) & ~(size_t)1u) * bps;
+    const int copies_before = copies;
+    uint8_t *missing_plane[2] = { NULL, dst[1] };
+    size_t short_luma[2] = { y_bytes - 1u, stride[1] };
+    size_t short_chroma[2] = { stride[0], uv_bytes - 1u };
+    nvg_frame invalid = *f;
+    invalid.width = 0;
+
+    CHECK(nvg_vdec_read(NULL, f, dst, stride, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read(d, NULL, dst, stride, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read(d, f, NULL, stride, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read(d, f, dst, NULL, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read(d, f, missing_plane, stride, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read(d, f, dst, short_luma, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read(d, f, dst, short_chroma, why, sizeof why) == NVG_VIDEO_E_ARGUMENT);
+    CHECK(nvg_vdec_read(d, &invalid, dst, stride, why, sizeof why) == NVG_VIDEO_E_STATE);
+    CHECK(copies == copies_before); /* rejected inputs must not submit a GPU copy */
+}
 #define BAD(msg) do { printf("double: %s\n", msg); bad_calls++; } while (0)
 
 static VkResult VKAPI_CALL f_CreateInstance(const VkInstanceCreateInfo *i, const VkAllocationCallbacks *a, VkInstance *o) { (void)i; (void)a; *o = (VkInstance)(uintptr_t)8; return VK_SUCCESS; }
@@ -449,6 +476,7 @@ static int run_ivf(const char *codec, const char *path, int want_frames, uint32_
             CHECK(want_w == 0 || (fr[k].width == want_w && fr[k].height == want_h));
             size_t bps = fr[k].bit_depth > 8 ? 2 : 1;
             CHECK(fr[k].width * bps <= stride[0]);
+            check_read_argument_guards(d, &fr[k], dst, stride);
             rc = nvg_vdec_read(d, &fr[k], dst, stride, why, sizeof why); CHECK(rc == 0);
             if (rc == 0) {
                 int ok = 1;
@@ -654,6 +682,7 @@ int main(int argc, char **argv)
                 size_t bps = fr[k].bit_depth > 8 ? 2 : 1;
                 stride[0] = stride[1] = 4096;
                 CHECK(fr[k].width * bps <= stride[0] && (want_w == 0 || (fr[k].width == want_w && fr[k].height == want_h)));
+                check_read_argument_guards(d, &fr[k], dst, stride);
                 rc = nvg_vdec_read(d, &fr[k], dst, stride, why, sizeof why); CHECK(rc == 0);
                 if (rc == 0) {   /* the double's pattern: plane 0 byte (x + 3y), plane 1 byte (7x + y), origin at the (zero) crop offset */
                     int ok = 1;
