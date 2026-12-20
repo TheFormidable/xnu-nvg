@@ -463,13 +463,26 @@ static int alloc_discovery_tsg(struct object *o,struct nvg_rm_alloc *arg){
     unsigned k=LT_SLOT(r,tsg,native,DISCOVERY_TSG_MAX);
     if(k==DISCOVERY_TSG_MAX)return 28;
     struct nvg_tsg_params p={.vaspace=tsg_va,.engine=in.engine};
-    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_TSG,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
-    rc=root_alloc(context,o->cookie,&q);
+    /* PA5 (k1-results/pa5-paso4: TSG allocations held vfd's lock 131 ms): as channels, slot reserved, object pinned,
+     * RM allocates without vfd's lock, recorded only if the reservation is still there. */
+    const uint32_t client=r->handle,dev=r->device_native;const uintptr_t cookie=o->cookie;const unsigned j=(unsigned)(o-objects);
+    r->tsg[k].native=NVG_HEAP_PENDING;o->refs++;
+    nvg_lock_release(&lock,&lock_wait);
+    struct nvg_rm_alloc q={.object=arg->object,.root=client,.parent=dev,.cls=NVG_RM_TSG,.params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    rc=root_alloc(context,cookie,&q);
+    nvg_lock_timed(&lock,&lock_wait);
+    r=find_discovery_root(&objects[j],client);
+    if(!r||k>=LT_N(r,tsg)||r->tsg[k].native!=NVG_HEAP_PENDING){
+        fprintf(stderr,"NVG_TSG_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+        release_object(j);return rc?rc:16;
+    }
+    r->tsg[k].native=0;
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_TSG||q.params!=(uintptr_t)&p||q.size!=sizeof(p)||
        q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
     if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)r->tsg[k]=(struct discovery_tsg){.guest=arg->object,.native=q.object,.engine=in.engine,.own_va=!no_va,.va=tsg_va};arg->status=q.status;}
     fprintf(stderr,"NVG_TSG_NATIVE rc=%d status=0x%x va=%s engine=0x%x\n",rc,q.status,no_va?"per-subcontext":"own",in.engine);
+    release_object(j);   /* the pin, last: o and r are not used after it */
     return rc;
 }
 /* Reference events 223+: context share under a live owned TSG.
@@ -800,14 +813,27 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
     const int gr_unversioned=size==16&&arg->cls==NVG_RM_COMPUTE&&!p[0]&&!p[1];
     unsigned k=0;while(k<DISCOVERY_ENGINE_MAX&&c->engines[k].native)k++;
     if(k==DISCOVERY_ENGINE_MAX)return 28;
-    struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=c->native,.cls=arg->cls,.params=size?(uintptr_t)p:0,.size=size,.status=UINT32_MAX};
-    int rc=root_alloc(context,o->cookie,&q);
+    /* PA5 (k1-results/pa5-paso4: engine objects held vfd's lock 126 ms): slot reserved, object pinned, RM allocates
+     * without vfd's lock; recorded only if the channel and the reservation are still there. */
+    const uint32_t client=r->handle,chan=c->native,chan_guest=arg->parent;const uintptr_t cookie=o->cookie;const unsigned j=(unsigned)(o-objects);
+    c->engines[k].native=NVG_HEAP_PENDING;o->refs++;
+    nvg_lock_release(&lock,&lock_wait);
+    struct nvg_rm_alloc q={.object=arg->object,.root=client,.parent=chan,.cls=arg->cls,.params=size?(uintptr_t)p:0,.size=size,.status=UINT32_MAX};
+    int rc=root_alloc(context,cookie,&q);
+    nvg_lock_timed(&lock,&lock_wait);
+    r=find_discovery_root(&objects[j],client);c=worker_find_channel(r,chan_guest);
+    if(!c||c->native!=chan||c->engines[k].native!=NVG_HEAP_PENDING){
+        fprintf(stderr,"NVG_ENGINE_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+        release_object(j);return rc?rc:16;
+    }
+    c->engines[k].native=0;
     if(!rc&&(q.root!=r->handle||q.parent!=c->native||q.cls!=arg->cls||q.params!=(size?(uintptr_t)p:0)||
        q.size!=size||q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
     if(rc)NVG_UNCERTAIN(o);
     else{if(!q.status)c->engines[k]=(struct discovery_engine){.guest=arg->object,.native=q.object,.cls=arg->cls};arg->status=q.status;
         if(!q.status&&size==16){uint32_t result[4]={2,0,16,p[3]};rc=caps_copyout(arg->params,gr_unversioned?p:result,sizeof(result));}}
     fprintf(stderr,"NVG_ICD_ENGINE_NATIVE class=0x%x rc=%d status=0x%x%s\n",arg->cls,rc,q.status,gr_unversioned?" gr_params=unversioned":"");
+    release_object(j);   /* the pin, last: o, r and c are not used after it */
     return rc;
 }
 static int worker_channel_command(nvg_vfd fd,struct nvg_rm_control *arg){
