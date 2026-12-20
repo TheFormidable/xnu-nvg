@@ -16,6 +16,10 @@ $q $src -c:v libx264 -profile:v high -x264-params crop-rect=0,0,0,0 -vf scale=31
 $q $src -c:v libx265 -x265-params log-level=error:bframes=3:keyint=30 -f hevc hevc_main.265
 $q $src -c:v libx265 -pix_fmt yuv420p10le -x265-params log-level=error:bframes=4:b-pyramid=1:ref=4:keyint=45:scaling-list=default -f hevc hevc_main10.265
 $q $src -c:v libx265 -x265-params log-level=error:slices=3:wpp=1:weightp=1:keyint=20:open-gop=1 -f hevc hevc_slices.265
+# 4K clips (20 frames) to time the frame read at real sizes
+big="-f lavfi -i testsrc2=size=3840x2160:rate=30 -frames:v 20 -pix_fmt yuv420p"
+$q $big -c:v libx264 -profile:v high -b:v 4M -f h264 h264_4k.264
+$q $big -c:v libx265 -b:v 4M -x265-params log-level=error -f hevc hevc_4k.265
 # VP9 and AV1: an encoder missing from this FFmpeg only skips its clips (try)
 try() { "$@" 2>/dev/null || echo "gen_corpus: skipped $(basename "$*" | tr ' ' _ | cut -c1-40) (encoder not available)" >&2; }
 src2="-f lavfi -i testsrc2=size=640x360:rate=30 -t 2"
