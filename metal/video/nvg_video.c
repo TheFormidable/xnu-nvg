@@ -1304,6 +1304,7 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
         say(why, wl, "read requires a decoder, frame, two destination planes and two strides");
         return NVG_VIDEO_E_ARGUMENT;
     }
+    nvg_video *v = d->v;
     if (!d->have_stream || f->slot < 0 || f->slot >= (int)d->nslots) {
         say(why, wl, "stale frame");
         return NVG_VIDEO_E_STATE;
