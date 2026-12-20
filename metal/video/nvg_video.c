@@ -411,20 +411,12 @@ static int buf_create(nvg_vdec *d, buf *b, size_t size, VkBufferUsageFlags usage
     return 0;
 }
 
-/* The queue is shared by every decoder of the process (QuickTime runs several sessions at once): vkQueueWaitIdle needs the
- * same external synchronization as vkQueueSubmit. */
-static void queue_idle(nvg_video *v)
-{
-    pthread_mutex_lock(&v->qmu);
-    v->vk.QueueWaitIdle(v->queue);
-    pthread_mutex_unlock(&v->qmu);
-}
-
 static void session_teardown(nvg_vdec *d)
 {
     nvg_video *v = d->v;
     if (!v->dev || v->lost) return;     /* lost: leaked on purpose, the GPU may still use them */
-    queue_idle(v);
+    /* PA7: every submit of this decoder was waited on its own fence (submit_wait), so nothing of it is pending. A queue-wide
+     * wait here also stalled every other session of the process (QuickTime runs several) at each resolution change. */
     if (d->params) v->vk.DestroyVideoSessionParametersKHR(v->dev, d->params, NULL);
     if (d->session) v->vk.DestroyVideoSessionKHR(v->dev, d->session, NULL);
     for (uint32_t i = 0; i < d->nsess_mem; i++) v->vk.FreeMemory(v->dev, d->sess_mem[i], NULL);
@@ -709,7 +701,8 @@ static int rebuild_params(nvg_vdec *d, char *why, size_t wl)
         free(pps);
     }
     if (r) { say(why, wl, "vkCreateVideoSessionParametersKHR: %d", r); return NVG_VIDEO_E_DEVICE; }
-    if (d->params && !v->lost) { queue_idle(v); v->vk.DestroyVideoSessionParametersKHR(v->dev, d->params, NULL); }
+    /* PA7: the old parameters are only in this decoder's command buffers, all waited already (submit_wait): no queue-wide wait */
+    if (d->params && !v->lost) v->vk.DestroyVideoSessionParametersKHR(v->dev, d->params, NULL);
     d->params = np; d->params_dirty = 0;
     return 0;
 }
@@ -1318,6 +1311,11 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
     if (rc) return rc;
     if (!d->stage.coherent) { VkMappedMemoryRange mr = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, d->stage.m, 0, VK_WHOLE_SIZE }; v->vk.InvalidateMappedMemoryRanges(v->dev, 1, &mr); }
     const uint8_t *s = d->stage.p;
+    if (!d->crop_x && !d->crop_y && f->width == d->img_w && stride[0] == row0 && stride[1] == row0) {   /* PA7: one copy per plane */
+        memcpy(dst[0], s, (size_t)f->height * row0);
+        memcpy(dst[1], s + p1_off, (size_t)((f->height + vdiv - 1) / vdiv) * row0);
+        return 0;
+    }
     for (uint32_t y = 0; y < f->height; y++)
         memcpy(dst[0] + y * stride[0], s + (size_t)(d->crop_y + y) * row0 + (size_t)d->crop_x * bps, (size_t)f->width * bps);
     uint32_t ch_rows = (f->height + vdiv - 1) / vdiv;
