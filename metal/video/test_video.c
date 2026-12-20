@@ -436,7 +436,7 @@ static int run_ivf(const char *codec, const char *path, int want_frames, uint32_
     CHECK(rc == 0);
     nvg_vdec *d; rc = nvg_vdec_create(v, is_av1 ? NVG_VCODEC_AV1 : NVG_VCODEC_VP9, &d, why, sizeof why); CHECK(rc == 0);
     if (is_av1) { rc = nvg_vdec_set_extradata(d, av1c, av1c_n, why, sizeof why); CHECK(rc == 0); }
-    static uint8_t planes[2][1 << 21]; uint8_t *dst[2] = { planes[0], planes[1] }; size_t stride[2];
+    static uint8_t planes[2][1 << 24]; uint8_t *dst[2] = { planes[0], planes[1] }; size_t stride[2];
     nvg_frame held[3]; int nheld = 0, total = 0, last_poc = -1;
     nvg_frame fr[NVG_DPB_MAX_OUT]; int nf;
     for (size_t i = 0; i < iv.nfr && !fails; i++) {
@@ -474,7 +474,7 @@ static int run_ivf(const char *codec, const char *path, int want_frames, uint32_
 /* ---------------------------------------------------------------- the stream, access unit by access unit */
 
 /* ---- the VideoToolbox-shaped layer: length-prefixed samples + avcC/hvcC, frames delivered into caller buffers ---- */
-static uint8_t g_vtplanes[2][1 << 22]; static int vt_delivered, vt_bad; static uint64_t vt_last_user; static int vt_order_ok = 1;
+static uint8_t g_vtplanes[2][1 << 24]; static int vt_delivered, vt_bad; static uint64_t vt_last_user; static int vt_order_ok = 1;
 static uint32_t vt_pf_seen, vt_w, vt_h;
 static int vt_acquire(void *c, uint32_t pf, uint32_t w, uint32_t h, nvg_vt_buf *b)
 {
@@ -600,7 +600,7 @@ int main(int argc, char **argv)
     size_t cnt = nvg_annexb_split(buf, (size_t)n, nals, max);
     nvg_vdec *d; rc = nvg_vdec_create(v, hevc ? NVG_VCODEC_H265 : NVG_VCODEC_H264, &d, why, sizeof why); CHECK(rc == 0);
     nvg_frame fr[NVG_DPB_MAX_OUT]; int nf, total = 0, pics = 0, probed = 0;
-    static uint8_t planes[2][1 << 20]; uint8_t *dst[2] = { planes[0], planes[1] }; size_t stride[2];
+    static uint8_t planes[2][1 << 24]; uint8_t *dst[2] = { planes[0], planes[1] }; size_t stride[2];
     uint32_t want_w = 0, want_h = 0;
     if (argc == 4) sscanf(argv[3], "%ux%u", &want_w, &want_h);
     /* access units, as a container delivers them: a unit closes when a slice starts a new picture; the parameter sets and
@@ -616,7 +616,7 @@ int main(int argc, char **argv)
         if (i == cnt || (vcl && first && has_vcl)) {
             size_t ub = unit_begin, ue = i == cnt ? (size_t)n : after_last_vcl;
             if (vt) {
-                static uint8_t ex[4096], sample[1 << 20]; static nvg_vt *vs;
+                static uint8_t ex[4096], sample[1 << 23]; static nvg_vt *vs;
                 if (!vs) {
                     size_t en = build_extradata(hevc, nals, cnt, ex); CHECK(en > 0);
                     nvg_vt_ops ops = { NULL, vt_acquire, vt_deliver };
