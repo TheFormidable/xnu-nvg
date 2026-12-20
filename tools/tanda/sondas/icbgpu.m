@@ -4,7 +4,9 @@
 // encoded it. Then a render pass executes the ICB with the encoder's buffers. 8 tiles of 16x32 pixels: each must be
 // its instance's colour, tile 6 the clear colour. Part 2: an ICB with inheritBuffers NO, whose kernel sets each
 // command's own vertex buffers (positions, a colour table moved by the slot) and fragment buffer (a factor): tile i
-// is colour 7-i, halved on odd slots. Ends with ICBGPU PASS|FAIL.
+// is colour 7-i, halved on odd slots. Part 3: a kernel encodes a compute ICB (inheritBuffers NO): slots 0-3 dispatch
+// 2 threadgroups of 32, 4-5 dispatch 64 threads, 6 is reset, 7 is the CPU's; each writes 1000 * slot + thread into its
+// own 64 words. Part 4: the same ICB with a range the GPU wrote ({2, 3}): only slots 2-4 write. Ends with ICBGPU PASS|FAIL.
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
@@ -30,6 +32,17 @@ static NSString *const src = @"#include <metal_stdlib>\nusing namespace metal;\n
     "  c.set_render_pipeline_state(a.pso);\n"
     "  c.set_vertex_buffer(a.pos, 0); c.set_vertex_buffer(a.col + (7 - i), 1); c.set_fragment_buffer(a.mul + (i & 1), 0);\n"
     "  c.draw_primitives(primitive_type::triangle, 6 * i, 6, 1, 0);\n"
+    "}\n"
+    "kernel void work(device uint *o [[buffer(0)]], device const uint *v [[buffer(1)]], uint t [[thread_position_in_grid]]) { o[t] = v[0] + t; }\n"
+    "struct C { command_buffer cmd; compute_pipeline_state kps; device uint *out; device const uint *val; };\n"
+    "kernel void enc3(device C &a [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n"
+    "  compute_command c(a.cmd, i);\n"
+    "  if (i == 6) { c.reset(); return; }\n"
+    "  if (i == 7) return;\n"
+    "  c.set_compute_pipeline_state(a.kps);\n"
+    "  c.set_kernel_buffer(a.out + 64 * i, 0); c.set_kernel_buffer(a.val + i, 1);\n"
+    "  if (i < 4) c.concurrent_dispatch_threadgroups(uint3(2, 1, 1), uint3(32, 1, 1));\n"
+    "  else c.concurrent_dispatch_threads(uint3(64, 1, 1), uint3(32, 1, 1));\n"
     "}\n";
 
 int main(int argc, char **argv) { @autoreleasepool {
@@ -155,6 +168,56 @@ int main(int argc, char **argv) { @autoreleasepool {
                 const uint8_t *p = px + 4 * (H / 2 * W + k * 16 + 8);
                 printf("own-buffers tile %d: %d of %d wrong, centre %u,%u,%u,%u, want %u,%u,%u,%u\n", k, wrong, 16 * H,
                        p[0], p[1], p[2], p[3], want[0], want[1], want[2], want[3]);
+                fails += wrong != 0;
+            }
+        }
+    }
+    /* part 3: a compute ICB a kernel encodes; part 4: its execution with a range the GPU wrote */
+    {
+        MTLComputePipelineDescriptor *wd = [MTLComputePipelineDescriptor new];
+        wd.computeFunction = [lib newFunctionWithName:@"work"]; wd.supportIndirectCommandBuffers = YES;
+        id<MTLComputePipelineState> wp = [d newComputePipelineStateWithDescriptor:wd options:0 reflection:nil error:&e];
+        id<MTLComputePipelineState> kp3 = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"enc3"] error:&e];
+        if (!wp || !kp3) { printf("part 3 FAIL: %s\n", e.localizedDescription.UTF8String); fails++; }
+        MTLIndirectCommandBufferDescriptor *cd = [MTLIndirectCommandBufferDescriptor new];
+        cd.commandTypes = MTLIndirectCommandTypeConcurrentDispatch | MTLIndirectCommandTypeConcurrentDispatchThreads;
+        cd.inheritBuffers = NO; cd.inheritPipelineState = NO; cd.maxKernelBufferBindCount = 2;
+        id<MTLIndirectCommandBuffer> ci = wp && kp3 ? [d newIndirectCommandBufferWithDescriptor:cd maxCommandCount:8 options:MTLResourceStorageModeShared] : nil;
+        if (wp && kp3 && !ci) { printf("part 3 FAIL: no compute ICB\n"); fails++; }
+        for (int part = 3; ci && part <= 4; part++) {
+            id<MTLBuffer> out = [d newBufferWithLength:8 * 64 * 4 options:MTLResourceStorageModeShared];
+            memset(out.contents, 0xff, 8 * 64 * 4);
+            id<MTLBuffer> val = [d newBufferWithLength:8 * 4 options:MTLResourceStorageModeShared];
+            for (int i = 0; i < 8; i++) ((uint32_t *)val.contents)[i] = 1000u * i;
+            /* slot 7: the CPU's command */
+            id<MTLIndirectComputeCommand> c7 = [ci indirectComputeCommandAtIndex:7];
+            [c7 setComputePipelineState:wp];
+            [c7 setKernelBuffer:out offset:7 * 64 * 4 atIndex:0]; [c7 setKernelBuffer:val offset:7 * 4 atIndex:1];
+            [c7 concurrentDispatchThreadgroups:MTLSizeMake(2, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+            struct { uint64_t cmd, kps, out, val; } ca = { ci.gpuResourceID._impl, wp.gpuResourceID._impl, out.gpuAddress, val.gpuAddress };
+            id<MTLBuffer> ab = [d newBufferWithBytes:&ca length:sizeof ca options:MTLResourceStorageModeShared];
+            const uint32_t rg[2] = { 2, 3 };
+            id<MTLBuffer> rb = [d newBufferWithBytes:rg length:8 options:MTLResourceStorageModeShared];
+            id<MTLCommandBuffer> cb3 = [q commandBuffer];
+            id<MTLComputeCommandEncoder> ce = [cb3 computeCommandEncoder];
+            [ce setComputePipelineState:kp3]; [ce setBuffer:ab offset:0 atIndex:0];
+            [ce useResource:ci usage:MTLResourceUsageWrite];
+            [ce dispatchThreads:MTLSizeMake(7, 1, 1) threadsPerThreadgroup:MTLSizeMake(7, 1, 1)];
+            [ce endEncoding];
+            ce = [cb3 computeCommandEncoder];
+            [ce useResource:out usage:MTLResourceUsageWrite]; [ce useResource:val usage:MTLResourceUsageRead];
+            if (part == 3) [ce executeCommandsInBuffer:ci withRange:NSMakeRange(0, 8)];
+            else [ce executeCommandsInBuffer:ci indirectBuffer:rb indirectBufferOffset:0];
+            [ce endEncoding];
+            [cb3 commit]; [cb3 waitUntilCompleted];
+            if (cb3.status != MTLCommandBufferStatusCompleted) { printf("part %d FAIL command buffer: %s\n", part, cb3.error.localizedDescription.UTF8String); fails++; continue; }
+            const uint32_t *o = out.contents;
+            for (int i = 0; i < 8; i++) {
+                const int runs = part == 3 ? i != 6 : (i >= 2 && i <= 4);
+                int wrong = 0;
+                for (int t = 0; t < 64; t++) if (o[64 * i + t] != (runs ? 1000u * i + t : 0xffffffffu)) wrong++;
+                printf("%s slot %d: %d of 64 wrong (first %u, want %u)\n", part == 3 ? "compute" : "compute-range", i, wrong, o[64 * i],
+                       runs ? 1000u * i : 0xffffffffu);
                 fails += wrong != 0;
             }
         }
