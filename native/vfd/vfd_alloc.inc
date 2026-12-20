@@ -129,6 +129,21 @@ static int alloc_discovery_subdevice(struct object *o,struct nvg_rm_alloc *arg){
 }
 /* Stage 95: use only the already reviewed private VASPACE profile.
  * No guest-selected ranges, ATS, external ownership, or page faulting. */
+/* PA5 (k1-results/pa5-paso5: VA spaces held vfd's lock 127 ms): RM allocates a VA space without vfd's lock. The
+ * root is marked va_pending (a second VA alloc meanwhile is busy, 16) and the object pinned; *rp is the root found
+ * again afterwards, NULL if it went away (then the result is not recorded and 16 or RM's error is returned). */
+static int va_rm_alloc_unlocked(struct object *o,struct discovery_root **rp,struct nvg_rm_alloc *q){
+    struct discovery_root *r=*rp;const uint32_t client=r->handle;const uintptr_t cookie=o->cookie;const unsigned j=(unsigned)(o-objects);
+    r->va_pending=1;o->refs++;
+    nvg_lock_release(&lock,&lock_wait);
+    int rc=root_alloc(context,cookie,q);
+    nvg_lock_timed(&lock,&lock_wait);
+    r=find_discovery_root(&objects[j],client);
+    if(r)r->va_pending=0;
+    else fprintf(stderr,"NVG_VA_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q->status);
+    release_object(j);   /* the caller's o stays valid: the caller holds its own reference through the fd */
+    *rp=r;return r?rc:rc?rc:16;
+}
 static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     if(!register_query||!root_discovery)return 95;
     if(o->root_uncertain)return 16;
@@ -139,6 +154,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->device_native||
        !r->subdevice_native||arg->parent!=r->device_guest||
        arg->object==r->subdevice_guest)return 22;
+    if(r->va_pending)return 16;   /* another thread's VA space is being allocated */
     if(r->va_native&&!r->va_uvm)return 16;   /* a second VA space only beside nvidia-uvm's */
     if(root_guest_used(r,arg->object))return 22;
     unsigned parent=(unsigned)(o-objects)+1;
@@ -167,7 +183,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
         va.flags=input.flags;va.base=input.base;
         struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
             .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
-        int rc=root_alloc(context,o->cookie,&q);
+        int rc=va_rm_alloc_unlocked(o,&r,&q);if(!r)return rc;
         if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VASPACE||
                  q.params!=(uintptr_t)&va||q.size!=sizeof(va)||q.status==UINT32_MAX||
                  (!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
@@ -194,7 +210,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
     va.flags=input.flags;va.base=input.base;
     struct nvg_rm_alloc q={.object=arg->object,.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
         .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
-    int rc=root_alloc(context,o->cookie,&q);
+    int rc=va_rm_alloc_unlocked(o,&r,&q);if(!r)return rc;
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VASPACE||
              q.params!=(uintptr_t)&va||q.size!=sizeof(va)||q.status==UINT32_MAX||
              (!q.status&&(!q.object||root_native_used(r,q.object)))))rc=5;
