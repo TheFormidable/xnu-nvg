@@ -1403,6 +1403,7 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
     for (uint32_t y = 0; y < ch_rows; y++)
         memcpy(dst[1] + y * stride[1], s + p1_off + (size_t)(ch_start_y + y) * row0 + (size_t)d->crop_x * bps, uv_bytes);
     return 0;
+}
 
 /* ------------------------------------------------------------------ PA7: frames into the destination's own pages */
 
