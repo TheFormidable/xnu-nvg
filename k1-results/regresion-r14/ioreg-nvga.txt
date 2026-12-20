@@ -1,0 +1,1 @@
+"nvga-copy-stats" = {"page-off-max-ms"=12,"page-off-calls"=2336,"page-on-mib"=412633,"page-off-mib"=7338,"page-on-ms"=135934,"page-on-failed"=0,"page-off-failed"=0,"page-on-calls"=47027,"page-on-max-ms"=118,"page-off-ms"=2206}

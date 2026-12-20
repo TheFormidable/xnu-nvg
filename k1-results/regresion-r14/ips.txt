@@ -1,0 +1,5 @@
+-rw-rw----@ 1 root  _analyticsusers  3343220 Dec 14 23:42 AngryBirdsReloaded_2026-12-14-234202_Mac-Pro-de-ike.hang
+-rw-------@ 1 ike  _analyticsusers   38267 Dec 15 01:02 Chess-2026-12-15-010236.ips
+-rw-------@ 1 ike  _analyticsusers   39615 Dec 15 01:02 Chess-2026-12-15-010231.ips
+-rw-------@ 1 ike  _analyticsusers   41706 Dec 15 00:44 Chess-2026-12-15-004450.ips
+-rw-------@ 1 ike  _analyticsusers   43368 Dec 15 00:44 Chess-2026-12-15-004435.ips
