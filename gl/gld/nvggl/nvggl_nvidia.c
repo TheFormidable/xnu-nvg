@@ -89,6 +89,7 @@ struct nv_ctx {
     uint32_t block;
     GLuint pbo, mem, rtex, rfbo;
     int zc, zw, zh;
+    int err_logs;                       /* errors at a present logged with where they came from (3 per context) */
     size_t zrow;
     uint64_t t_sum, t_n;
 };
@@ -1813,7 +1814,9 @@ static GLuint frame_source(struct nv_ctx *c)
     return c->rsfbo;
 }
 
-/* NVIDIA's frame into the surface: the GPU copies framebuffer 0 into the pack buffer over its video memory */
+/* NVIDIA's frame into the surface: the GPU copies framebuffer 0 into the pack buffer over its video memory. Returns the
+ * first GL error of these steps (each step checked: reinicio14, Chess's presents from the 3rd on gave 0x502 with no step
+ * named), or 0x1NNNN when the kernel did not take the GPU's copy. */
 static GLenum zc_write(struct nv_ctx *c)
 {
     GLint fb = 0;
@@ -1821,27 +1824,40 @@ static GLenum zc_write(struct nv_ctx *c)
     /* the first present at each size says each step (K1 15-dic: Chess died inside NVIDIA's GL on its first zero-copy
      * present, in a memcpy of the whole surface from 0, with no frame to tell which call) */
     const int tr = c->presents == 0;
-#define ZC_STEP(n) do { if (tr) LOG("NVGGL NVIDIA zc %p step %s (%dx%d, pbo %u, mem %u, fbo %u)", (void *) c->cgl, n, \
+    GLenum first = 0;
+    const char *where = "";
+#define ZC_STEP(n) do { GLenum e_ = gl_get_error(); if (e_ && !first) first = e_, where = n; \
+                        if (tr) LOG("NVGGL NVIDIA zc %p step %s (%dx%d, pbo %u, mem %u, fbo %u)", (void *) c->cgl, n, \
                                     c->w, c->h, c->pbo, c->mem, c->fbo); } while (0)
-    ZC_STEP("source");
     gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &fb);
     gl_bind_fb(GL_READ_FRAMEBUFFER, frame_source(c));
-    ZC_STEP("pack state");
+    ZC_STEP("source");
     px_begin(&ps, 1, c->pbo, (GLint) (c->zrow / 4));
-    ZC_STEP("read_pixels");
+    ZC_STEP("pack state");
     gl_read_pixels(0, 0, c->w, c->h, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
-    ZC_STEP("restore");
+    ZC_STEP("read_pixels");
     px_end(&ps, (GLint) (c->zrow / 4));
     gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) fb);
-    ZC_STEP("finish");
+    ZC_STEP("restore");
     gl_finish();
-    ZC_STEP("dirty");
+    ZC_STEP("finish");
 #undef ZC_STEP
-    GLenum e = gl_get_error();
+    if (first && c->err_logs < 3) {
+        c->err_logs++;
+        GLint rf = 0, pb = 0, rb = 0;
+        gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &rf);
+        gl_get_integerv(GL_PIXEL_PACK_BUFFER_BINDING, &pb);
+        gl_get_integerv(GL_READ_BUFFER, &rb);
+        while (gl_get_error())
+            ;
+        LOG("NVGGL NVIDIA zc %p present #%d: error 0x%x at %s (%dx%d, pbo %u, mem %u, fbo %u, resolve %u, samples %d; "
+            "now read fb %d, pack buffer %d, read buffer 0x%x)", (void *) c->cgl, c->presents + 1, first, where, c->w, c->h,
+            c->pbo, c->mem, c->fbo, c->rsfbo, c->samples, rf, pb, rb);
+    }
     uint32_t st = UINT32_MAX;
-    if (!e && (g_se.dirty(IOSurfaceGetID(c->surf), 0, c->block, &st) || st))
-        e = 0x10000 | (st & 0xffff);   /* the kernel did not take the GPU's copy */
-    return e;
+    if (!first && (g_se.dirty(IOSurfaceGetID(c->surf), 0, c->block, &st) || st))
+        first = 0x10000 | (st & 0xffff);   /* the kernel did not take the GPU's copy */
+    return first;
 }
 
 /* NVIDIA's frame into Apple's drawable of c (IOSurface or CPU copy, then Apple's blit); g_lock held */
@@ -1873,6 +1889,17 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     a->get_integerv(r, GL_TEXTURE_BINDING_RECTANGLE, &s_rect);
     a->get_integerv(r, GL_READ_FRAMEBUFFER_BINDING, &s_rfb);
     a->get_integerv(r, GL_DRAW_FRAMEBUFFER_BINDING, &s_dfb);
+    /* the app's own errors are not the present's: drained and said apart (the first 3 per context) */
+    GLenum app_e = gl_get_error();
+    if (app_e) {
+        while (gl_get_error())
+            ;
+        if (c->err_logs < 3) {
+            c->err_logs++;
+            LOG("NVGGL NVIDIA %p present #%d: the app's GL error 0x%x was pending (its own call failed, not the present)",
+                (void *) cgl, c->presents + 1, app_e);
+        }
+    }
     int zc = zc_setup(c, r);
     if (zc) {
         ne = zc_write(c);
