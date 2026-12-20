@@ -1,0 +1,3 @@
+NVGMETAL_BUILD PASS aa4933a5ab0f367a /Users/ike/xnu-nvg-work/wt-metal13/build/m42/nvgmetal-build/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-metal13/build/m42/nvgmetal-build/install/NVGMetal.bundle normal driver 620.70.06 frontal 00a939e2b647081c 2701 MiB
+NVGMETAL_ELFSIGN PASS /Users/ike/xnu-nvg-work/wt-metal13/build/m42/nvgmetal/NVGMetal.bundle: 65 twins, identity 02ae432783b2019242efbdee5d0f8487dbbe16ac

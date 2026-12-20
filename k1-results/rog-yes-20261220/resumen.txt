@@ -1,0 +1,9 @@
+pipeline rog      ok (areRasterOrderGroupsSupported 1)
+rog: 0 of 4096 texels not 8 (first 8)
+pipeline rogbuf   ok
+rogbuf: 0 of 4096 words not 8 (first 8)
+NVGMETAL_RENDER PASS 312/312
+UNSUPPORTED raster_order_groups                                0.1 ms  raster order groups not advertised
+PASS 0 FAIL 0 UNSUPPORTED 1 | AIR a NIR: UNVERIFIED: the driver log was not found (release plugin without NVMTL_PROCESS_
+MetalTest usa el bundle instalado (/Library/GPUBundles, final48), no build/m42
+Xid (log show --last 5m, sin apfs): ninguno
