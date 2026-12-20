@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <time.h>
 
-#define NVG_LOCK_HOLDERS 8
+#define NVG_LOCK_HOLDERS 48
 /* Also the holds of more than 1 ms, by the function that took the lock (who keeps the others waiting) */
 struct nvg_lock_wait { const char *name; _Atomic uint64_t waits, total_ns, max_ns;
     const char *holder; uint64_t since;   /* written only by the thread holding the lock */

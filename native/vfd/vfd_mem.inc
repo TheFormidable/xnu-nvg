@@ -514,16 +514,16 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
     struct discovery_root *root=find_discovery_root(o,arg->root);
     if(!root)return 22;
     struct discovery_notifier *notifier=worker_find_notifier(root,arg->object);
-    if(notifier){if(arg->parent!=root->device_guest)return 22;return worker_free_notifier(o,root,notifier,&arg->status);}
+    if(notifier){if(arg->parent!=root->device_guest)return 22;return lock_wait.holder="nvg_vfd_root_free:worker_free_notifier",worker_free_notifier(o,root,notifier,&arg->status);}
     struct discovery_semaphore *sem=worker_find_sem(root,arg->object);
-    if(sem){if(arg->parent!=root->subdevice_guest)return 22;return worker_free_sem(o,root,sem,&arg->status);}
+    if(sem){if(arg->parent!=root->subdevice_guest)return 22;return lock_wait.holder="nvg_vfd_root_free:worker_free_sem",worker_free_sem(o,root,sem,&arg->status);}
     for(unsigned k=0;k<LT_N(root,mappers);k++)if(root->mappers[k].native&&root->mappers[k].guest==arg->object){
         if(arg->parent!=root->subdevice_guest)return 22;
-        return worker_free_mapper(o,root,&root->mappers[k],&arg->status);
+        return lock_wait.holder="nvg_vfd_root_free:worker_free_mapper",worker_free_mapper(o,root,&root->mappers[k],&arg->status);
     }
     for(unsigned k=0;k<LT_N(root,events);k++)if(root->events[k].native&&root->events[k].guest==arg->object){
         if(arg->parent!=root->events[k].parent_guest)return 22;
-        return worker_free_event(o,root,&root->events[k],&arg->status);
+        return lock_wait.holder="nvg_vfd_root_free:worker_free_event",worker_free_event(o,root,&root->events[k],&arg->status);
     }
     for(unsigned i=0;i<LT_N(root,channels);i++){
         struct discovery_channel *c=&root->channels[i];if(!c->native)continue;
@@ -532,24 +532,24 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
              * only the same client's registered channel; native free uses
              * the exact parent saved at allocation. */
             if(arg->parent!=c->parent_guest&&arg->parent!=root->device_guest)return 22;
-            return worker_free_channel(o,root,c,&arg->status);
+            return lock_wait.holder="nvg_vfd_root_free:worker_free_channel",worker_free_channel(o,root,c,&arg->status);
         }
-        for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(c->engines[k].native&&c->engines[k].guest==arg->object){if(arg->parent!=c->guest)return 22;return worker_free_engine(o,root,c,&c->engines[k],&arg->status);}
+        for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(c->engines[k].native&&c->engines[k].guest==arg->object){if(arg->parent!=c->guest)return 22;return lock_wait.holder="nvg_vfd_root_free:worker_free_engine",worker_free_engine(o,root,c,&c->engines[k],&arg->status);}
     }
-    for(unsigned k=0;k<LT_N(root,tsg);k++)if(root->tsg[k].native&&tsg_ctx(&root->tsg[k],arg->object)>=0)return free_discovery_ctx(o,root,&root->tsg[k],arg);
-    for(unsigned k=0;k<LT_N(root,tsg);k++)if(root->tsg[k].native&&root->tsg[k].guest==arg->object)return free_discovery_tsg(o,root,arg);
-    for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(root->subres[k].native&&root->subres[k].guest==arg->object)return free_discovery_subres(o,root,arg);
-    if(root->fbmem_native&&arg->object==root->fbmem_guest)return free_discovery_fbmem(o,root,arg);
-    if(root->regmem_native&&arg->object==root->regmem_guest)return free_discovery_regmem(o,root,arg);
-    if(root->display_native&&arg->object==root->display_guest)return free_discovery_display(o,root,arg);
-    if(root->cc_native&&arg->object==root->cc_guest)return free_discovery_cc(o,root,arg);
-    if(root->legacy_native&&arg->object==root->legacy_guest)return free_discovery_legacy(o,root,arg);
-    for(unsigned k=0;k<root->heaps_hw;k++)if(root->heaps[k].handle&&root->heaps[k].handle==arg->object)return free_discovery_heap(o,root,arg);
-    if((root->heap_virtual&&arg->object==root->heap_virtual)||(root->heap_memory&&arg->object==root->heap_memory))return free_discovery_heap(o,root,arg);
-    if(xvres_slot(root,arg->object)>=0)return free_discovery_xvres(o,root,arg);
-    if(xva_slot(root,arg->object)>=0)return free_discovery_xva(o,root,arg);
-    if(root->va_native&&arg->object==root->va_guest)return free_discovery_va(o,root,arg);
-    if(root->subdevice_native&&arg->object==root->subdevice_guest)return free_discovery_subdevice(o,root,arg);
+    for(unsigned k=0;k<LT_N(root,tsg);k++)if(root->tsg[k].native&&tsg_ctx(&root->tsg[k],arg->object)>=0)return lock_wait.holder="nvg_vfd_root_free:free_discovery_ctx",free_discovery_ctx(o,root,&root->tsg[k],arg);
+    for(unsigned k=0;k<LT_N(root,tsg);k++)if(root->tsg[k].native&&root->tsg[k].guest==arg->object)return lock_wait.holder="nvg_vfd_root_free:free_discovery_tsg",free_discovery_tsg(o,root,arg);
+    for(unsigned k=0;k<DISCOVERY_SUBRES_MAX;k++)if(root->subres[k].native&&root->subres[k].guest==arg->object)return lock_wait.holder="nvg_vfd_root_free:free_discovery_subres",free_discovery_subres(o,root,arg);
+    if(root->fbmem_native&&arg->object==root->fbmem_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_fbmem",free_discovery_fbmem(o,root,arg);
+    if(root->regmem_native&&arg->object==root->regmem_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_regmem",free_discovery_regmem(o,root,arg);
+    if(root->display_native&&arg->object==root->display_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_display",free_discovery_display(o,root,arg);
+    if(root->cc_native&&arg->object==root->cc_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_cc",free_discovery_cc(o,root,arg);
+    if(root->legacy_native&&arg->object==root->legacy_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_legacy",free_discovery_legacy(o,root,arg);
+    for(unsigned k=0;k<root->heaps_hw;k++)if(root->heaps[k].handle&&root->heaps[k].handle==arg->object)return lock_wait.holder="nvg_vfd_root_free:free_discovery_heap",free_discovery_heap(o,root,arg);
+    if((root->heap_virtual&&arg->object==root->heap_virtual)||(root->heap_memory&&arg->object==root->heap_memory))return lock_wait.holder="nvg_vfd_root_free:free_discovery_heap",free_discovery_heap(o,root,arg);
+    if(xvres_slot(root,arg->object)>=0)return lock_wait.holder="nvg_vfd_root_free:free_discovery_xvres",free_discovery_xvres(o,root,arg);
+    if(xva_slot(root,arg->object)>=0)return lock_wait.holder="nvg_vfd_root_free:free_discovery_xva",free_discovery_xva(o,root,arg);
+    if(root->va_native&&arg->object==root->va_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_va",free_discovery_va(o,root,arg);
+    if(root->subdevice_native&&arg->object==root->subdevice_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_subdevice",free_discovery_subdevice(o,root,arg);
     /* Deferred NVOS00 of a Context DMA already released with its backing
      * heap: report the RM status of that free (zero) once, then forget it. */
     if(arg->object&&arg->parent==root->device_guest)for(unsigned k=0;k<LT_N(root,released_notifiers);k++)if(root->released_notifiers[k]==arg->object){
