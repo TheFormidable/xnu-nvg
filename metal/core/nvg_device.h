@@ -233,6 +233,7 @@ unsigned nvg_kernel_variant_count(const struct nvg_kernel *k);
 void nvg_device_set_vis_sum_kernel(struct nvg_device *d, struct nvg_kernel *k);
 /* nvg_icb_gather (metal/shader/builtin, M12 phase 2): the kernel executions of GPU-encoded ICBs need; NULL refuses them */
 void nvg_device_set_icb_gather_kernel(struct nvg_device *d, struct nvg_kernel *k);
+void nvg_device_set_icb_gather_compute_kernel(struct nvg_device *d, struct nvg_kernel *k);
 
 /* ---- regions of a dispatch ----------------------------------------------------------------------------------------- */
 struct nvg_region {

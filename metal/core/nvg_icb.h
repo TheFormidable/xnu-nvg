@@ -128,6 +128,16 @@ uint64_t nvg_icb_gpu_address(const struct nvg_icb *icb);   /* 0 until enabled */
  * an inherited pipeline only the encoder's) and primitive type, and each candidate draws them. The buffers are the
  * encoder's (a command's own buffers need the inherited ones), indexed draws read their indices from a copy. */
 int nvg_icb_execute_render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n, void *const *cands, uint32_t ncand);
+/* The same in a compute encoder (nvg_icb_gather_compute). A Vulkan dispatch fixes its threadgroup size and threadgroup
+ * memory when it is recorded, and a kernel-encoded command has them only on the GPU, so each candidate kernel (cands:
+ * those made with supportIndirectCommandBuffers; with an inherited pipeline only the encoder's) runs at the shapes in
+ * shapes (nshapes[q] of them for cands[q]: the sizes an encoder normally uses) and at every shape the ICB's records
+ * hold when this is encoded (what earlier executions encoded); a command of another shape does not run. Commands run in
+ * slot order. range: the {location, length} the GPU wrote (executeCommandsInBuffer:indirectBuffer:), or NULL for
+ * first and n. A command's own buffers (inheritBuffers NO) become its own address table. */
+int nvg_icb_execute_compute_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n, const struct nvg_buffer *range,
+                                uint64_t range_off, struct nvg_kernel *const *cands, const uint32_t (*shapes)[3],
+                                const uint32_t *nshapes, uint32_t ncand);
 /* executeCommandsInBuffer:withRange: inside a render encoder (nvg_render_begin) or a compute encoder
  * (nvg_compute_begin). -1 when refused (the command buffer's error says why). */
 int nvg_icb_execute_render(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n);

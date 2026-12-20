@@ -1769,6 +1769,7 @@ VkResult nvg_kernel_variant(struct nvg_kernel *k, const uint32_t local[3], const
 unsigned nvg_kernel_variant_count(const struct nvg_kernel *k) { return k->n; }
 void nvg_device_set_vis_sum_kernel(struct nvg_device *d, struct nvg_kernel *k) { d->vis_sum_kernel = k; }
 void nvg_device_set_icb_gather_kernel(struct nvg_device *d, struct nvg_kernel *k) { d->icb_gather_kernel = k; }
+void nvg_device_set_icb_gather_compute_kernel(struct nvg_device *d, struct nvg_kernel *k) { d->icb_gather_compute_kernel = k; }
 
 /* ---- regions ------------------------------------------------------------------------------------------------------- */
 unsigned nvg_dispatch_regions(const uint32_t threads[3], const uint32_t tg[3], struct nvg_region out[8])
@@ -2378,9 +2379,9 @@ int nvg_cmd_builtin_dispatch(struct nvg_cmd *c, struct nvg_kernel *k, const stru
         if (pb) pb(nvg_cb_vk(c->cb), &di);
     }
     int r = c->error ? -1 : nvg_compute_dispatch_threads(c, threads, tg);
-    c->in_compute = in; c->kernel = kernel; c->bound = in ? bound : VK_NULL_HANDLE;
+    (void)bound;   /* the kernel's pipeline is the one bound now: the encoder's next dispatch binds its own again */
+    c->in_compute = in; c->kernel = kernel; c->bound = VK_NULL_HANDLE;
     memcpy(c->addr, addr, sizeof addr); memcpy(c->off, off, sizeof off); memcpy(c->buf, buf, sizeof buf); memcpy(c->tg_len, tg_len, sizeof tg_len);
-    if (!in) c->bound = VK_NULL_HANDLE;
     return r || c->error ? -1 : 0;
 }
 

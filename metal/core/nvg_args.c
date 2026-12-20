@@ -796,6 +796,13 @@ static int indirect_ok(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t o
 
 int nvg_args_dispatch_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t tg[3])
 {
+    return nvg_args_dispatch_indirect_table(c, b, off, tg, NULL, 0);
+}
+/* table: the address table the dispatch reads (TABLE_BYTES at toff, ubo-aligned), in place of the encoder's (an
+ * execution of an ICB whose commands set their own buffers, M12 phase 2); NULL: the encoder's */
+int nvg_args_dispatch_indirect_table(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t tg[3],
+                                     const struct nvg_buffer *table, uint64_t toff)
+{
     struct nvg_device *d = c->d;
     if (!c->in_compute || !c->kernel) { nvg_cmd_fail(c, -1, "indirect dispatch with no compute pipeline"); return -1; }
     if (!indirect_ok(c, b, off, 12, "dispatchThreadgroupsWithIndirectBuffer")) return -1;
@@ -815,24 +822,35 @@ int nvg_args_dispatch_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, ui
             u[nu++] = (struct nvg_hz_use){ c->buf[i]->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER,
                                            NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE, 0 };
     {
-        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, NVG_CMD_USES - 1);   /* one left for the arguments */
+        int n2 = nvg_cmd_args_uses(c, NVG_LAYOUT_COMPUTE, u, nu, NVG_CMD_USES - 2);   /* left: the arguments and a table */
         if (n2 < 0) return -1;
         nu = (size_t)n2;
     }
     u[nu++] = nvg_args_indirect_use(b);
+    if (table) u[nu++] = (struct nvg_hz_use){ table->rid, 0, 0, 0, 0, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_UNIFORM_READ, 0 };
     if (nvg_cmd_point(c, u, nu)) return -1;
     if (d->ubo_align > 256) { nvg_cmd_fail(c, -1, "uniform offset alignment %llu above 256", (unsigned long long)d->ubo_align); return -1; }
-    void *cpu; VkBuffer tb; uint64_t toff; VkDeviceAddress ta;
-    int e;
-    if ((e = nvg_cmd_upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &cpu, &tb, &toff, &ta))) {
-        nvg_cmd_fail(c, e, "upload memory for the address table: %d", e); return -1;
-    }
-    memcpy(cpu, c->addr, sizeof c->addr);
-    nvg_table_fill_unbound(c, (uint64_t *)cpu, NULL);
+    VkBuffer tb; uint64_t to;
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
-    VkDescriptorSet set = c->chunks->set;   /* the chunk nvg_cmd_upload just used: its set's binding 640 is that buffer */
-    if (extra && !(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, tb))) return -1;
-    uint32_t dyn = (uint32_t)toff;
+    VkDescriptorSet set;
+    if (table) {
+        if (toff % d->ubo_align || toff > table->length || TABLE_BYTES > table->length - toff) {
+            nvg_cmd_fail(c, -1, "indirect dispatch: address table at %llu outside its buffer", (unsigned long long)toff); return -1;
+        }
+        tb = table->buffer; to = toff;
+        if (!(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, tb))) return -1;
+    } else {
+        void *cpu; VkDeviceAddress ta;
+        int e;
+        if ((e = nvg_cmd_upload(c, TABLE_BYTES, (uint32_t)d->ubo_align, &cpu, &tb, &to, &ta))) {
+            nvg_cmd_fail(c, e, "upload memory for the address table: %d", e); return -1;
+        }
+        memcpy(cpu, c->addr, sizeof c->addr);
+        nvg_table_fill_unbound(c, (uint64_t *)cpu, NULL);
+        set = c->chunks->set;   /* the chunk nvg_cmd_upload just used: its set's binding 640 is that buffer */
+        if (extra && !(set = nvg_cmd_args_set(c, NVG_LAYOUT_COMPUTE, tb))) return -1;
+    }
+    uint32_t dyn = (uint32_t)to;
     d->vk.CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, d->layout, NVG_SET_ARGS, 1, &set, 1, &dyn);
     if (nvg_cmd_args_prepare(c, NVG_LAYOUT_COMPUTE, cb, d->layout, VK_PIPELINE_BIND_POINT_COMPUTE)) return -1;
     if (pipe != c->bound) { d->vk.CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, pipe); c->bound = pipe; }

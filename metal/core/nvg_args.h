@@ -137,6 +137,8 @@ static inline void nvg_args_put64(void *base, uint32_t offset, uint64_t v)
  * multiple of 4). Uses the compute encoder's state like nvg_compute_dispatch_groups. -1 on a refused use (the command
  * buffer's error says why). */
 int nvg_args_dispatch_indirect(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t tg[3]);
+int nvg_args_dispatch_indirect_table(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t tg[3],
+                                     const struct nvg_buffer *table, uint64_t toff);
 /* the push words of an indirect dispatch (air2nvvm's bit-31 encoding) */
 void nvg_args_indirect_push(const uint32_t tg[3], uint32_t w[12]);
 /* The use an indirect draw's buffer adds to the render encoder's barrier point. */

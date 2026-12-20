@@ -5,6 +5,8 @@
 #include "nvg_device_internal.h"
 #include "nvg_render.h"
 #include "nvg_icb_gpu.h"
+#include "nvg_args.h"
+#include <stdio.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -558,4 +560,165 @@ int nvg_icb_execute_render_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t 
     if (own) { nvg_render_stage_table_release(c, NVG_RENDER_STAGE_VERTEX); nvg_render_stage_table_release(c, NVG_RENDER_STAGE_FRAGMENT); }
     if (saved) nvg_render_restore(c, saved);
     return e || c->error ? -1 : 0;
+}
+
+__attribute__((weak)) int nvg_args_dispatch_indirect_table(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t off, const uint32_t tg[3],
+                                                          const struct nvg_buffer *table, uint64_t toff)
+{
+    (void)b; (void)off; (void)tg; (void)table; (void)toff;
+    nvg_cmd_fail(c, -1, "executeCommandsInBuffer (GPU-encoded, compute) needs the arguments package (nvg_args.c), not linked");
+    return -1;
+}
+/* ---- compute executions of a GPU-encoded ICB --------------------------------------------------------------------- */
+#define CSHAPES_MAX 16u              /* shapes one candidate runs at */
+struct cshape { void *pso; uint32_t tg[3], tglen[NVG_ICBG_TGLEN_N]; };
+struct cgather_tmp { struct nvg_device *d; struct nvg_buffer *args, *desc, *tables; };
+static void cgather_free(void *ctx, struct nvg_cb *cb)
+{
+    (void)cb;
+    struct cgather_tmp *g = ctx;
+    nvg_buffer_destroy(g->d, g->args); nvg_buffer_destroy(g->d, g->desc);
+    if (g->tables) nvg_buffer_destroy(g->d, g->tables);
+    free(g);
+}
+static int tg_ok(const uint32_t tg[3]) { return tg[0] && tg[1] && tg[2] && (uint64_t)tg[0] * tg[1] * tg[2] <= 1024; }
+static int add_shape(struct cshape *sh, uint32_t *n, uint32_t cap, void *pso, const uint32_t tg[3], const uint32_t *tglen)
+{
+    if (!tg_ok(tg)) return 0;
+    for (uint32_t i = 0; i < *n; i++)
+        if (sh[i].pso == pso && !memcmp(sh[i].tg, tg, 12) && !memcmp(sh[i].tglen, tglen, sizeof sh[i].tglen)) return 0;
+    if (*n >= cap) return -1;
+    sh[*n].pso = pso; memcpy(sh[*n].tg, tg, 12); memcpy(sh[*n].tglen, tglen, sizeof sh[*n].tglen);
+    (*n)++;
+    return 0;
+}
+int nvg_icb_execute_compute_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t first, uint32_t n, const struct nvg_buffer *range,
+                                uint64_t range_off, struct nvg_kernel *const *cands, const uint32_t (*shapes)[3],
+                                const uint32_t *nshapes, uint32_t ncand)
+{
+    if (!c->in_compute) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer outside a compute encoder"); return -1; }
+    if (range) { first = 0; n = icb ? icb->desc.count : 0; }
+    if (!exec_ok(c, icb, first, n, NVG_ICB_COMPUTE_TYPES, "compute")) return -1;
+    if (range && ((range_off & 3) || range_off > range->length || 8 > range->length - range_off)) {
+        nvg_cmd_fail(c, -1, "executeCommandsInBuffer:indirectBuffer: the range (8 bytes at %llu) is not inside the buffer, or the "
+                     "offset is not a multiple of 4", (unsigned long long)range_off);
+        return -1;
+    }
+    if (!icb->gpu && !range) return nvg_icb_execute_compute(c, icb, first, n);
+    if (!icb->gpu) {   /* a CPU-encoded ICB with a range the GPU wrote: its records, mirrored, go the same way */
+        char why[160] = "";
+        if (nvg_icb_gpu_enable(c->d, icb, NULL, why, sizeof why)) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer:indirectBuffer: %s", why); return -1; }
+    }
+    if (!n) return 0;
+    struct nvg_kernel *gk = c->d->icb_gather_compute_kernel;
+    if (!gk) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer of a compute ICB kernels encode: the device has no nvg_icb_gather_compute kernel"); return -1; }
+    struct nvg_kernel *const enc_k = c->kernel;
+    const int inherit = icb->desc.inherit_pipeline != 0;
+    uint32_t enc_shapes = 0;
+    if (inherit) {   /* records carry no kernel: the encoder's runs them all, at the shapes given for it if it is a candidate */
+        if (!enc_k) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer: an ICB that inherits its pipeline, with no compute pipeline set"); return -1; }
+        uint32_t at = 0;
+        for (uint32_t q = 0; q < ncand; q++) { if (cands[q] == enc_k) { shapes += at; enc_shapes = nshapes[q]; break; } at += nshapes[q]; }
+        cands = &enc_k; nshapes = &enc_shapes; ncand = 1;
+    }
+    if (!ncand) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer: no compute pipeline made with supportIndirectCommandBuffers"); return -1; }
+    uint32_t etglen[NVG_ICBG_TGLEN_N];   /* the encoder's threadgroup memory lengths: a command that sets none uses them */
+    for (uint32_t t = 0; t < NVG_ICBG_TGLEN_N; t++) etglen[t] = c->tg_len[t];
+    /* the shapes: the frontal's for each candidate, then every one the records of the range hold now (Shared memory:
+     * what earlier executions' kernels encoded), each candidate's in its own block */
+    struct cshape *sh = calloc((size_t)ncand * CSHAPES_MAX, sizeof *sh);
+    uint32_t *nsh = calloc(ncand, sizeof *nsh);
+    if (!sh || !nsh) { free(sh); free(nsh); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "executeCommandsInBuffer"); return -1; }
+    uint32_t over = 0, at = 0;
+    for (uint32_t q = 0; q < ncand; q++) {
+        void *tok = inherit ? NULL : (void *)cands[q];
+        for (uint32_t j = 0; j < nshapes[q]; j++) over |= (uint32_t)add_shape(sh + q * CSHAPES_MAX, &nsh[q], CSHAPES_MAX, tok, shapes[at + j], etglen) != 0;
+        at += nshapes[q];
+    }
+    for (uint32_t s = 0; s < n; s++) {
+        const uint8_t *r = rec_at(icb, first + s);
+        uint32_t f, tg[3], tl[NVG_ICBG_TGLEN_N]; uint64_t pso;
+        memcpy(&f, r + NVG_ICBG_FLAGS, 4);
+        if (!(f & NVG_ICBG_F_ARMED)) continue;
+        memcpy(&pso, r + NVG_ICBG_PSO, 8); memcpy(tg, r + NVG_ICBG_TG, 12); memcpy(tl, r + NVG_ICBG_TGLEN, sizeof tl);
+        for (uint32_t t = 0; t < NVG_ICBG_TGLEN_N; t++) if (!tl[t]) tl[t] = etglen[t];
+        for (uint32_t q = 0; q < ncand; q++)
+            if (inherit || pso == (uint64_t)(uintptr_t)cands[q])
+                over |= (uint32_t)add_shape(sh + q * CSHAPES_MAX, &nsh[q], CSHAPES_MAX, inherit ? NULL : (void *)cands[q], tg, tl) != 0;
+    }
+    uint32_t ncomb = 0;
+    for (uint32_t q = 0; q < ncand; q++) ncomb += nsh[q];
+    if (over) { static int said; if (!said++) fprintf(stderr, "nvg: executeCommandsInBuffer (compute, GPU-encoded): more than %u threadgroup shapes for one kernel; commands of the others do not run\n", CSHAPES_MAX); }
+    if (!ncomb || (uint64_t)ncomb * n > GATHER_MAX_DRAWS) {
+        free(sh); free(nsh);
+        if (!ncomb) return remember(c, icb);   /* no candidate has a shape: nothing can run (no command is armed) */
+        nvg_cmd_fail(c, -1, "executeCommandsInBuffer: %u commands x %u kernel shapes is over the %u indirect dispatches one execution records",
+                     n, ncomb, GATHER_MAX_DRAWS);
+        return -1;
+    }
+    const int own = !icb->desc.inherit_buffers;
+    const uint64_t ts = c->d->ubo_align > TABLE_BYTES ? (c->d->ubo_align + TABLE_BYTES - 1) / c->d->ubo_align * c->d->ubo_align : TABLE_BYTES;
+    struct cgather_tmp *g = calloc(1, sizeof *g);
+    if (!g) { free(sh); free(nsh); nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "executeCommandsInBuffer"); return -1; }
+    g->d = c->d;
+    const uint64_t hdr = 32 + 32 + 32 * 8, crec = 56;
+    if (nvg_buffer_create(c->d, (uint64_t)ncomb * n * 12, NVG_STORAGE_PRIVATE, &g->args) ||
+        nvg_buffer_create(c->d, own ? (uint64_t)n * ts : 256, NVG_STORAGE_PRIVATE, &g->tables) ||
+        nvg_buffer_create_staging(c->d, hdr + crec * ncomb, &g->desc)) {
+        free(sh); free(nsh); cgather_free(g, NULL); nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "executeCommandsInBuffer: scratch"); return -1;
+    }
+    uint8_t *w = g->desc->contents;
+    memset(w, 0, hdr + crec * ncomb);
+    put32(w, 0, first); put32(w, 4, n); put32(w, 8, ncomb); put32(w, 12, (uint32_t)ts); put32(w, 16, (uint32_t)own);
+    put64(w, 24, range ? range->address + range_off : 0);
+    for (uint32_t t = 0; t < NVG_ICBG_TGLEN_N; t++) put32(w, 32 + 4 * t, etglen[t]);
+    if (own) {
+        uint64_t *kt = (uint64_t *)(w + 64);
+        memcpy(kt, c->addr, sizeof c->addr);
+        nvg_table_fill_unbound(c, kt, NULL);
+    }
+    uint32_t m = 0;
+    for (uint32_t q = 0; q < ncand; q++)
+        for (uint32_t j = 0; j < nsh[q]; j++, m++) {
+            const struct cshape *x = &sh[q * CSHAPES_MAX + j];
+            uint8_t *e = w + hdr + crec * m;
+            put64(e, 0, (uint64_t)(uintptr_t)x->pso);
+            for (int k = 0; k < 3; k++) put32(e, 8 + 4 * k, x->tg[k]);
+            for (uint32_t t = 0; t < NVG_ICBG_TGLEN_N; t++) put32(e, 20 + 4 * t, x->tglen[t]);
+        }
+    const struct nvg_buffer *bufs[4] = { icb->gpu, g->args, g->desc, g->tables };
+    const uint32_t threads[3] = { ncomb * n, 1, 1 }, gtg[3] = { 64, 1, 1 };
+    if (nvg_cmd_builtin_dispatch(c, gk, bufs, 4, threads, gtg, 1) || nvg_cb_on_completed(c->cb, cgather_free, g)) {
+        if (!c->error) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "executeCommandsInBuffer");
+        free(sh); free(nsh); cgather_free(g, NULL); return -1;
+    }
+    /* the dispatches, slot by slot (each slot: every candidate shape, all but one of them empty), so that the commands
+     * run in their order; a command's own buffers are addresses the tracker does not see, so with them a memory barrier
+     * follows each slot */
+    uint32_t tg_len[NVG_TG_SLOTS];
+    memcpy(tg_len, c->tg_len, sizeof tg_len);
+    PFN_vkCmdPipelineBarrier2 pb = own ? (PFN_vkCmdPipelineBarrier2)c->d->gdpa(c->d->dev, "vkCmdPipelineBarrier2") : NULL;
+    int e = 0;
+    for (uint32_t s = 0; s < n && !e; s++) {
+        m = 0;
+        for (uint32_t q = 0; q < ncand && !e; q++) {
+            c->kernel = cands[q];
+            for (uint32_t j = 0; j < nsh[q] && !e; j++, m++) {
+                const struct cshape *x = &sh[q * CSHAPES_MAX + j];
+                for (uint32_t t = 0; t < NVG_ICBG_TGLEN_N; t++) c->tg_len[t] = (x->tglen[t] + 15) & ~15u;
+                e = nvg_args_dispatch_indirect_table(c, g->args, ((uint64_t)m * n + s) * 12, x->tg, own ? g->tables : NULL, own ? s * ts : 0);
+            }
+        }
+        if (pb && !e) {
+            VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                                    VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT };
+            VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+            pb(nvg_cb_vk(c->cb), &di);
+        }
+    }
+    c->kernel = enc_k;
+    memcpy(c->tg_len, tg_len, sizeof tg_len);
+    free(sh); free(nsh);
+    if (e || c->error) return -1;
+    return remember(c, icb);
 }

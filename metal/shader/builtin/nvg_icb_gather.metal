@@ -45,3 +45,41 @@ kernel void nvg_icb_gather(device const uchar *icb [[buffer(0)]], device uint *o
     else { device const ushort *src = reinterpret_cast<device const ushort *>(ia); for (uint j = 0; j < cnt; j++) dst[j] = src[j]; }
     o[0] = cnt; o[1] = a[1]; o[2] = s * d.cap; o[3] = a[3]; o[4] = a[4];
 }
+
+// The same for a compute ICB: one thread per (candidate, slot), a candidate being a kernel (its gpuResourceID, 0: the
+// encoder's) with a threadgroup size and threadgroup memory lengths, the shape Vulkan fixes when a dispatch is recorded.
+// A slot gives its candidate the threadgroups to dispatch (Vulkan's VkDispatchIndirectCommand), zero otherwise; a
+// command's threadgroup memory length 0 means the encoder's (etglen). With range != 0, only the slots inside the range
+// the GPU wrote there ({location, length}, executeCommandsInBuffer:indirectBuffer:) run. With pertables, the threads
+// of candidate 0 write each slot's kernel address table (the encoder's, with the buffers the command set) at s * tstride.
+struct CCombo { ulong pso; uint tg[3]; uint tglen[8]; uint pad; };
+struct CDesc { uint first, n, ncomb, tstride, pertables, pad; ulong range; uint etglen[8]; ulong ktab[32]; CCombo c[1]; };
+
+kernel void nvg_icb_gather_compute(device const uchar *icb [[buffer(0)]], device uint *out [[buffer(1)]], device const CDesc &d [[buffer(2)]],
+                                   device uchar *tables [[buffer(3)]], uint t [[thread_position_in_grid]])
+{
+    if (t >= d.n * d.ncomb) return;
+    const uint k = t / d.n, s = t % d.n, slot = d.first + s;
+    device uint *o = out + 3 * t;
+    o[0] = 0; o[1] = 0; o[2] = 0;
+    device const uchar *r = icb + 64 + ulong(slot) * 640;
+    if (d.pertables && k == 0) {
+        device ulong *kt = (device ulong *)(tables + ulong(s) * d.tstride);
+        const uint ks = *(device const uint *)(r + 624);
+        device const ulong *kb = (device const ulong *)(r + 128);
+        for (uint j = 0; j < 32; j++) kt[j] = j < 31 && ((ks >> j) & 1u) ? kb[j] : d.ktab[j];
+    }
+    if (d.range) {
+        device const uint *rg = reinterpret_cast<device const uint *>(d.range);
+        if (slot < rg[0] || slot - rg[0] >= rg[1]) return;
+    }
+    const uint f = *(device const uint *)(r + 0);
+    if (!(f & 1u)) return;
+    if (d.c[k].pso && *(device const ulong *)(r + 32) != d.c[k].pso) return;
+    device const uint *tg = (device const uint *)(r + 64), *tl = (device const uint *)(r + 80);
+    for (uint j = 0; j < 3; j++) if (tg[j] != d.c[k].tg[j]) return;
+    for (uint j = 0; j < 8; j++) if ((tl[j] ? tl[j] : d.etglen[j]) != d.c[k].tglen[j]) return;
+    device const uint *g = (device const uint *)(r + 48);
+    if (f & 16u) for (uint j = 0; j < 3; j++) o[j] = (g[j] + tg[j] - 1) / tg[j];
+    else { o[0] = g[0]; o[1] = g[1]; o[2] = g[2]; }
+}
