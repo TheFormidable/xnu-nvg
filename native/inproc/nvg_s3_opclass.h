@@ -246,6 +246,7 @@ static const struct { uint16_t op; uint8_t cls; } nvg_s3_opclass[] = {
     { 0x989, 0 },   /* SHFL */
     { 0x98c, 0 },   /* ATOMS */
     { 0x98e, 2 },   /* REDG */
+    { 0x98f, 0 },   /* CCTL (CCTL.IVALL 0xff00798f 0x0 0x02000000 0x000fc000, nvdisasm 13: a system acquire fence, S6 rogbuf 2026-12-20) */
     { 0x992, 0 },   /* MEMBAR */
     { 0x998, 3 },   /* SULD (register-pair form: SULD.P.2D.IGN R4, [R0], R4; MetalTest rogFrag) */
     { 0x99c, 4 },   /* SUST */

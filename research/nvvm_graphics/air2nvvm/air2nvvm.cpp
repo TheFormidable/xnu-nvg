@@ -5111,16 +5111,29 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (Instruction &I : make_early_inc_range(instructions(entry)))
         if ((isa<InsertValueInst>(I) || isa<ExtractValueInst>(I)) && I.use_empty()) { I.eraseFromParent(); again = true; }
     }
-    // a fragment with raster order groups: every device-memory load and store is volatile (LDG/STG .STRONG.SYS), so a
-    // value the previous fragment of the pixel stored inside the interlock is visible to the next one on another SM.
-    // NVIDIA's own compiler gives a buffer reached by address only .STRONG.SM even with GLSL `coherent` (CPU oracle
-    // 19-dic, buf_fsic), and that loses increments in K1 (fsic/fsivram-20261219); storage images get their coherent
-    // mode in the surface lowering
-    if (X.rog)
+    // a fragment with raster order groups that reads or writes device memory: a system-scope acquire fence right after
+    // begin.psi and a release fence right before end.psi (MEMBAR.ALL.SYS + CCTL.IVALL), so the next fragment of the
+    // pixel, on another SM, sees what the previous one stored. Inside the interlock NVIDIA's compiler gives buffer
+    // accesses only .STRONG.SM (volatile, atomic or GLSL `coherent` alike: CPU oracle 19-dic, buf_fsic and rogbuf), which
+    // reads a stale L1 and loses increments in K1 (fsic/fsivram-20261219, rogbuf-20261219: 3232 of 4096). A
+    // device-scope fence makes the compiler stop (SIGILL); storage images get their coherent mode in the surface lowering
+    if (X.rog) {
+      bool device = false;
+      std::vector<CallInst *> psi;
       for (Instruction &I : instructions(entry)) {
-        if (auto *ld = dyn_cast<LoadInst>(&I); ld && ld->getPointerAddressSpace() == 1) ld->setVolatile(true);
-        if (auto *st = dyn_cast<StoreInst>(&I); st && st->getPointerAddressSpace() == 1) st->setVolatile(true);
+        if (auto *ld = dyn_cast<LoadInst>(&I); ld && ld->getPointerAddressSpace() == 1) device = true;
+        if (auto *st = dyn_cast<StoreInst>(&I); st && st->getPointerAddressSpace() == 1) device = true;
+        if (auto *rmw = dyn_cast<AtomicRMWInst>(&I); rmw && rmw->getPointerAddressSpace() == 1) device = true;
+        if (auto *cx = dyn_cast<AtomicCmpXchgInst>(&I); cx && cx->getPointerAddressSpace() == 1) device = true;
+        if (auto *ci = dyn_cast<CallInst>(&I)) if (Function *f = ci->getCalledFunction())
+          if (f->getName() == "llvm.nvvm.begin.psi" || f->getName() == "llvm.nvvm.end.psi") psi.push_back(ci);
       }
+      if (device)
+        for (CallInst *ci : psi) {
+          if (ci->getCalledFunction()->getName() == "llvm.nvvm.begin.psi") new FenceInst(M.getContext(), AtomicOrdering::Acquire, SyncScope::System, ci->getNextNode());
+          else new FenceInst(M.getContext(), AtomicOrdering::Release, SyncScope::System, ci);
+        }
+    }
     // the AIR functions are inlined: drop every other body (their uses of globals and placeholders go with them)
     for (Function &F : M) if (&F != entry && !F.isDeclaration()) F.dropAllReferences();
     for (Function &F : make_early_inc_range(M)) if (&F != entry && !F.isDeclaration() && F.use_empty()) F.eraseFromParent();
