@@ -1495,10 +1495,13 @@ int nvg_vdec_read_host(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const s
         cw > ((d->img_w - d->crop_x) / 2u + (d->img_w - d->crop_x) % 2u) ||
         d->crop_y / vdiv > ((d->img_h - 1u) / vdiv + 1u) ||
         chh > ((d->img_h - 1u) / vdiv + 1u) - d->crop_y / vdiv ||
-        d->crop_x > INT32_MAX || d->crop_y > INT32_MAX ||
-        stride[0] / bps > UINT32_MAX || stride[1] / (2u * bps) > UINT32_MAX) {
+        d->crop_x > INT32_MAX || d->crop_y > INT32_MAX) {
         say(why, wl, "frame crop exceeds the decoded image or is not chroma-aligned");
         return NVG_VIDEO_E_STATE;
+    }
+    if (stride[0] / bps > UINT32_MAX || stride[1] / (2u * bps) > UINT32_MAX) {
+        say(why, wl, "destination row length exceeds Vulkan's 32-bit field");
+        return NVG_VIDEO_E_ARGUMENT;
     }
     /* The host path writes whole texels; unsuitable alignment falls back to the CPU path. */
     if (stride[0] % bps || stride[1] % (2u * bps) ||
