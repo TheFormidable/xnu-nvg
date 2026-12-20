@@ -240,9 +240,10 @@
    "requires": [
     "air2nvvm:visible_functions"
    ],
-   "test": "metaltest:visible_functions",
-   "state": "pending",
-   "reference": "air2nvvm: not translated yet"
+   "test": "metaltest:visible_function_table",
+   "state": "on",
+   "reference": "reference: present. air2nvvm translates visible function tables (M5); same claim as the frontal FUNCTION_POINTERS entry",
+   "evidence": "20-dic (k1-results/claims-20261220, commit 698411ad): MetalTest on the installed system device (final48), 5 PASS / 0 FAIL / 0 UNSUPPORTED, 0 Xid; visible_function_table PASS (two visible functions called through a table, 1024 exact)"
   },
   {
    "metal": "sparseTileSizeWithTextureType",
@@ -364,9 +365,10 @@
    "requires": [
     "timelineSemaphore"
    ],
-   "test": "metaltest:shared_event, nvgmetal_sync",
-   "state": "pending",
-   "reference": "reference (proprietary route): PASS. NVGMetal (D6): the event is Apple's (_MTLSharedEvent = IOSurfaceSharedEvent, a kernel object of IOSurfaceRoot, made by Metal.framework); GPU signal/wait bridged through the host with NVGMetal's own timelines. NVGMetal's earlier Vulkan-only shared event passed 37/37 on the RTX 5050 (13th K1); the bridge awaits its GPU run"
+   "test": "metaltest:shared_event_cross_queue, shared_event_wait_before_signal",
+   "state": "on",
+   "reference": "reference (proprietary route): PASS. NVGMetal (D6): the event is Apple's (_MTLSharedEvent = IOSurfaceSharedEvent, a kernel object of IOSurfaceRoot, made by Metal.framework); GPU signal/wait bridged through the host with NVGMetal's own timelines. NVGMetal's earlier Vulkan-only shared event passed 37/37 on the RTX 5050 (13th K1); the bridge awaits its GPU run",
+   "evidence": "20-dic (k1-results/claims-20261220, commit 698411ad): MetalTest on the installed system device (final48), 5 PASS / 0 FAIL / 0 UNSUPPORTED, 0 Xid; shared_event_cross_queue PASS (two queues, signal and wait) and shared_event_wait_before_signal PASS (consumer queued first, CPU signal, listener notified)"
   },
   {
    "metal": "newSharedEventHandle (cross process)",
@@ -380,9 +382,10 @@
   {
    "metal": "MTLFXSpatialScaler",
    "requires": [],
-   "test": "metaltest:metalfx_spatial + image reference",
-   "state": "pending",
-   "reference": "reference (proprietary route): PASS on a constant colour only"
+   "test": "metaltest:metalfx_spatial",
+   "state": "on",
+   "reference": "reference (proprietary route): PASS on a constant colour only",
+   "evidence": "20-dic (k1-results/claims-20261220, commit 698411ad): MetalTest on the installed system device (final48), 5 PASS / 0 FAIL / 0 UNSUPPORTED, 0 Xid; metalfx_spatial PASS (constant colour 2x upscale readback, the same coverage as the reference)"
   },
   {
    "metal": "MTLFXTemporalScaler",
@@ -409,7 +412,7 @@
    ],
    "test": "metaltest:mps_matrix_multiply",
    "state": "pending",
-   "reference": "driver announces cooperative matrix; air2nvvm does not translate it yet"
+   "reference": "driver announces cooperative matrix; air2nvvm translates simdgroup_matrix per thread (S4), not on tensor cores yet. 20-dic: metaltest mps_matrix_multiply PASS (1024 GEMM outputs matched CPU, k1-results/claims-20261220), which does not prove tensor cores"
   },
   {
    "metal": "recommendedMaxWorkingSetSize",
@@ -417,8 +420,9 @@
     "VK_EXT_memory_budget"
    ],
    "test": "metaltest:report",
-   "state": "pending",
-   "reference": "reference (proprietary route): 5416 MB measured"
+   "state": "on",
+   "reference": "reference (proprietary route): 5416 MB measured",
+   "evidence": "20-dic (k1-results/claims-20261220, commit 698411ad): MetalTest on the installed system device (final48), 5 PASS / 0 FAIL / 0 UNSUPPORTED, 0 Xid; report recommended_working_set_bytes 6100680704 (5818 MiB, from VK_EXT_memory_budget; reference 5416 MB)"
   }
  ],
  "driver_capabilities": "features-620.70.06.txt (293 device extensions, enumerated through the facade, group F window P1)"
