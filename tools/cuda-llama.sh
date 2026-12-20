@@ -57,7 +57,7 @@ PY
   "$CM" -S "$L" -B "$W/llama-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
     -DCMAKE_CUDA_COMPILER="$LLVM/bin/clang++" -DCUDAToolkit_ROOT="$S" -DCMAKE_CUDA_FLAGS="$cuflags" -DCMAKE_CUDA_ARCHITECTURES=90 \
     -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared -DCMAKE_SHARED_LIBRARY_SONAME_CUDA_FLAG=-Wl,-install_name,@rpath/ -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-no_fixup_chains -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=ON -DLLAMA_BUILD_SERVER=OFF -DCMAKE_BUILD_RPATH="$X/build"
-  "$CM" --build "$W/llama-build" --target llama-completion llama-cli llama-bench test-backend-ops -j "$(sysctl -n hw.ncpu)"
+  "$CM" --build "$W/llama-build" --target llama-completion llama-bench test-backend-ops -j "$(sysctl -n hw.ncpu)"
   ls -l "$W/llama-build/bin/llama-completion" && echo "CUDA_LLAMA BUILD PASS $W/llama-build/bin/llama-completion"
   ;;
 run)
@@ -86,9 +86,9 @@ ops)
 chat)
   # Interactive chat for a person at the Terminal, on the GPU. Takes the shared GPU lock (waits while another test
   # holds it) and gives it back on exit. $2 = model (default: the Qwen in ~/Downloads); NVG_LLAMA_NGL = layers.
-  m=${2:-$HOME/Downloads/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf}; c=$W/llama-build/bin/llama-cli
+  m=${2:-$HOME/Downloads/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf}; c=$W/llama-build/bin/llama-completion   # this llama.cpp builds llama-cli only with the server; llama-completion -cnv is the plain chat
   [ -f "$m" ] || { echo "no encuentro el modelo: $m" >&2; exit 2; }
-  if [ ! -x "$c" ]; then echo "compilando llama-cli (solo la primera vez, sin GPU)..."; "$0" build > "$W/build-chat.log" 2>&1 || { tail -20 "$W/build-chat.log"; exit 2; }; fi
+  if [ ! -x "$c" ]; then echo "compilando llama.cpp (solo la primera vez, sin GPU)..."; "$0" build > "$W/build-chat.log" 2>&1 || { tail -20 "$W/build-chat.log"; exit 2; }; fi
   L=$HOME/xnu-nvg-work/.gpu-lock
   until mkdir "$L" 2>/dev/null; do echo "GPU ocupada por: $(cat "$L/owner" 2>/dev/null); espero..."; sleep 15; done
   echo "Isaac: chat Qwen $(date)" > "$L/owner"; trap 'rm -rf "$L"' EXIT INT TERM
