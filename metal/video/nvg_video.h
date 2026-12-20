@@ -18,8 +18,8 @@ enum {
     NVG_VIDEO_E_DEVICE = -4,       /* Vulkan failed */
     NVG_VIDEO_E_NOMEM = -5,
     NVG_VIDEO_E_STATE = -6,        /* a missing parameter set, a full DPB */
-    NVG_VIDEO_E_RECONFIG = -7      /* the stream's format changed: flush, read and release every frame, then decode the same sample again */
-    ,NVG_VIDEO_E_ARGUMENT = -8    /* invalid read arguments: NULL plane/stride or a destination stride shorter than a row */
+    NVG_VIDEO_E_RECONFIG = -7,     /* the stream's format changed: flush, read and release every frame, then decode the same sample again */
+    NVG_VIDEO_E_ARGUMENT = -8     /* invalid read arguments: NULL plane/stride or a destination stride shorter than a row */
 };
 
 /* What the driver says about one codec's decode, measured, never assumed. implemented says whether this build can drive it. */
@@ -100,7 +100,10 @@ int nvg_vdec_decode(nvg_vdec *d, const uint8_t *sample, size_t n, int annexb, ui
 int nvg_vdec_flush(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t why_len);
 /* The same pictures out, but the references kept: the stream goes on (nvg_vt_finish). */
 int nvg_vdec_drain(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t why_len);
-/* Copies the frame's visible area into dst[0] (luma) and dst[1] (interleaved chroma) with the given strides in bytes. */
+/* Copies the frame's visible area into dst[0] (luma) and dst[1] (interleaved chroma). Strides are bytes per row and must
+ * cover the visible row widths. Each destination plane must also be writable through its final visible row; the API does
+ * not receive allocation capacities, so the caller owns that capacity contract. Invalid pointers or short strides are
+ * rejected before any GPU work is submitted. */
 int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], char *why, size_t why_len);
 /* PA7: as nvg_vdec_read, but the GPU writes the frame straight into dst's own pages (imported as host memory,
  * VK_EXT_external_memory_host): no staging buffer and no CPU copy, as the reference driver lets the copy engine reach a
