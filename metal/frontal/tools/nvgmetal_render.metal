@@ -53,6 +53,31 @@ vertex probe_out probe_vertex_writes(uint vid [[vertex_id]], device uint *out [[
     return o;
 }
 
+// store-only (nvgmetal_render.m, M43): a vertex function that stores 500 + vid into a device buffer and loads nothing,
+// one that only writes 600 + vid into a write texture, and a fragment that only reads a read_write texture
+vertex probe_out probe_vertex_store(uint vid [[vertex_id]], device uint *out [[buffer(0)]])
+{
+    probe_out o;
+    float2 p = float2((vid << 1) & 2, vid & 2);
+    o.position = float4(p * 2.0 - 1.0, 0.5, 1.0);
+    out[vid] = 500 + vid;
+    o.color = float4(0, 1, 0, 1);
+    return o;
+}
+vertex probe_out probe_vertex_texstore(uint vid [[vertex_id]], texture2d<uint, access::write> t [[texture(0)]])
+{
+    probe_out o;
+    float2 p = float2((vid << 1) & 2, vid & 2);
+    o.position = float4(p * 2.0 - 1.0, 0.5, 1.0);
+    t.write(uint4(600 + vid, 0, 0, 0), uint2(vid, 0));
+    o.color = float4(0, 1, 0, 1);
+    return o;
+}
+fragment float4 probe_fragment_texread(float4 p [[position]], texture2d<uint, access::read_write> t [[texture(0)]])
+{
+    return float4(0, float(t.read(uint2(p.xy)).x) / 255.0, 0, 1);
+}
+
 // mesh-resources (nvgmetal_render.m): a mesh function emits one triangle over the target; its colour comes from a device
 // buffer, a sampled texture and a storage texture read at a level a buffer gives (the heap), and each of its first 3
 // threads stores 300 + tid into a device buffer and 400 + tid into a write texture

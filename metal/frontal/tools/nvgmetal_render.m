@@ -29,6 +29,8 @@
  *             64x64 target takes the texel of that level (level k holds 40 + 50 k), red = 140/255
  *   vertex-writes  a vertex function stores 100 + vid into a device buffer and 200 + vid into a write texture
  *             (3 vertices, read back after the pass)
+ *   store-only  (M43) a vertex function stores 500 + vid into a device buffer and loads nothing, another only writes
+ *             600 + vid into a write texture, and a fragment that only reads an R32Uint read_write texture of 255 paints green
  *   mesh-resources  (drawn by drawMeshThreadgroupsWithIndirectBuffer, M11) a mesh function (32 threads) colours its triangle from a device buffer (red 0.2), a sampled texture
  *             (green 0.6) and a storage texture at level 2 (blue 140) and stores 300 + tid / 400 + tid into a buffer and
  *             a write texture; skipped where the device has no mesh shading
@@ -601,6 +603,65 @@ int main(int argc, char **argv)
                     printf("vertex-writes: buffer %u %u %u, texture %u %u %u (want 100 101 102, 200 201 202)\n",
                            b[0], b[1], b[2], x[0], x[1], x[2]);
                     check(!bad, [NSString stringWithFormat:@"vertex-writes: %u values wrong", bad]);
+                }
+            }
+        }
+        /* ---- store-only (M43): vertex stores with no device load, a fragment that only reads a storage texture ---- */
+        {
+            MTLRenderPipelineDescriptor *vd = [MTLRenderPipelineDescriptor new];
+            vd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            vd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_store"]; vd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_pass"];
+            id<MTLRenderPipelineState> sp = vd.vertexFunction ? [d newRenderPipelineStateWithDescriptor:vd error:&err] : nil;
+            printf("pipeline vstore   %s\n", sp ? "ok" : err.localizedDescription.UTF8String);
+            check(sp != nil, @"pipeline vstore");
+            vd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_texstore"];
+            id<MTLRenderPipelineState> tp = vd.vertexFunction ? [d newRenderPipelineStateWithDescriptor:vd error:&err] : nil;
+            printf("pipeline vtexstore %s\n", tp ? "ok" : err.localizedDescription.UTF8String);
+            check(tp != nil, @"pipeline vtexstore");
+            vd.vertexFunction = [lib newFunctionWithName:@"probe_vertex_big"]; vd.fragmentFunction = [lib newFunctionWithName:@"probe_fragment_texread"];
+            id<MTLRenderPipelineState> fp = vd.fragmentFunction ? [d newRenderPipelineStateWithDescriptor:vd error:&err] : nil;
+            printf("pipeline ftexread %s\n", fp ? "ok" : err.localizedDescription.UTF8String);
+            check(fp != nil, @"pipeline ftexread");
+            if (sp && tp && fp) {
+                MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:4 height:1 mipmapped:NO];
+                td.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; td.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> t = [d newTextureWithDescriptor:td];
+                MTLTextureDescriptor *rd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Uint width:16 height:16 mipmapped:NO];
+                rd.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; rd.storageMode = MTLStorageModeShared;
+                id<MTLTexture> rtex = [d newTextureWithDescriptor:rd];
+                uint32_t fill[256]; for (int i = 0; i < 256; i++) fill[i] = 255;
+                [rtex replaceRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0 withBytes:fill bytesPerRow:64];
+                id<MTLBuffer> ob = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+                memset(ob.contents, 0, 16);
+                id<MTLBuffer> tb = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
+                id<MTLTexture> rt = target(d, MTLPixelFormatRGBA8Unorm, 16, 16);
+                id<MTLCommandBuffer> cb = [q commandBuffer];
+                MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+                rp.colorAttachments[0].texture = rt; rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+                rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+                id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
+                [e setRenderPipelineState:sp]; [e setVertexBuffer:ob offset:0 atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e setRenderPipelineState:tp]; [e setVertexTexture:t atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e setRenderPipelineState:fp]; [e setFragmentTexture:rtex atIndex:0];
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+                id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+                [bl copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(4, 1, 1)
+                           toBuffer:tb destinationOffset:0 destinationBytesPerRow:16 destinationBytesPerImage:16];
+                [bl endEncoding];
+                if (commit(cb, @"store-only")) {
+                    const uint32_t *b = ob.contents, *x = tb.contents;
+                    unsigned bad = 0;
+                    for (uint32_t v = 0; v < 3; v++) bad += (b[v] != 500 + v) + (x[v] != 600 + v);
+                    id<MTLBuffer> px = readback(q, rt, @"store-only");
+                    unsigned pbad = 0;
+                    const uint32_t *pp = px.contents;
+                    for (int i = 0; px && i < 256; i++) pbad += pp[i] != 0xff00ff00u;
+                    printf("store-only: buffer %u %u %u, texture %u %u %u (want 500 501 502, 600 601 602); ftexread %u of 256 pixels not green (first 0x%08x)\n",
+                           b[0], b[1], b[2], x[0], x[1], x[2], pbad, px ? pp[0] : 0);
+                    check(!bad && px && !pbad, [NSString stringWithFormat:@"store-only: %u values, %u pixels wrong", bad, pbad]);
                 }
             }
         }

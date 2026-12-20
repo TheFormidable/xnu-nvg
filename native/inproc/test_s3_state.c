@@ -142,6 +142,18 @@ int main(void) {
         nvg_s3_state_fragment_interlock(got); wr(want + 0x018, 1);
         CHECK(!memcmp(want, got, NVG_S3_STATE_SIZE));
     }
+    /* pb41 ovso / omso / otso, ovsso / omsso / otsso, ofsld / omfsld (K1 20-dic, k1-results/m43-20261220): a vertex,
+     * mesh or object stage storing to device memory with no device load exports +0x2dc = 5; storing only to a storage
+     * texture, and a fragment that only reads storage textures, export no word */
+    {
+        uint8_t want[NVG_S3_STATE_SIZE], got[NVG_S3_STATE_SIZE];
+        struct nvg_s3_mem gs = { .global_store = 1 }, ss = { .surface_store = 1 }, sl = { .surface_load = 1 };
+        nvg_s3_state_graphics(want); wr(want + 0x2dc, 5);
+        nvg_s3_state_graphics_mem(got, 0, &gs); CHECK(!memcmp(want, got, NVG_S3_STATE_SIZE));
+        nvg_s3_state_graphics(want);
+        nvg_s3_state_graphics_mem(got, 0, &ss); CHECK(!memcmp(want, got, NVG_S3_STATE_SIZE));
+        nvg_s3_state_graphics_mem(got, 1, &sl); CHECK(!memcmp(want, got, NVG_S3_STATE_SIZE));
+    }
 
     /* nvg_s3_nvuc_memory: LDG (0x981), STG (0x986), SUST (0xf9b), SULD (0xf97), EXIT (0x94d), an unknown opcode */
     uint8_t uc[0x100]; struct nvg_s3_mem m;

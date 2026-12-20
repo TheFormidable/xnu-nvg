@@ -762,10 +762,10 @@ VkResult nvg_shader_render_plan(struct nvg_shader *s, const struct nvg_render_st
                     /* a vertex SULD adds no state word: pb41v otab-0 (imageLoad of the storage heap) exports the same
                      * state as without it (+0x2dc = 5 for its global loads; k1-results/pb41v-20261214/s3_states.txt); nor do
                      * vertex stores: pb41vs ovst-0 (STG + SUST beside its LDG) exports +0x2dc = 5 only
-                     * (k1-results/pb41vs-20261215/s3_states.txt). A store with no global load has not been exported. */
-                    : (mv.global_store || mv.surface_store) && !mv.global_load
-                        ? "a vertex stage that stores to device memory or storage textures without loading from device memory"
-                    : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+                     * (k1-results/pb41vs-20261215/s3_states.txt). Stores with no global load (pb41 ovso, ovsso, ofsld,
+                     * k1-results/m43-20261220): a device store alone gives +0x2dc = 5, a storage-texture store alone and a
+                     * fragment that only reads storage textures give no word (nvg_s3_state_graphics_mem) */
+                    : NULL;
     if (why) {
         const struct nvg_s3_mem *bad = a ? &mv : &mf;
         if (error) *error = a || b ? fmt("nvg_shader: graphics S3 state: %s, 0x%03x stage=%s words=%08x,%08x,%08x,%08x",
@@ -823,11 +823,8 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
                 d = nvg_s3_nvuc_memory(f.nvuc, f.nvuc_len, &mf);
             const char *why = a || b || d ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
                             : mo.generic || mm.generic || mf.generic ? "generic memory instructions"
-                            : (mo.global_store || mo.surface_store) && !mo.global_load
-                                ? "an object stage that stores to device memory or storage textures without loading from device memory"
-                            : (mm.global_store || mm.surface_store) && !mm.global_load
-                                ? "a mesh stage that stores to device memory or storage textures without loading from device memory"
-                                    : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+                            /* stores with no global load: pb41 otso, otsso, omso, omsso, omfsld (k1-results/m43-20261220) */
+                            : NULL;
             if (why) {
                 if (error) *error = fmt("nvg_shader: no S3 export has shown the object pipeline state of %s", why);
                 res = VK_ERROR_FEATURE_NOT_PRESENT;
@@ -846,9 +843,8 @@ VkResult nvg_shader_render_pipeline(struct nvg_shader *s, struct nvg_s3_ctx *c, 
             int a = nvg_s3_nvuc_memory(v.nvuc, v.nvuc_len, &mm), b = nvg_s3_nvuc_memory(f.nvuc, f.nvuc_len, &mf);
             const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
                             : mm.generic || mf.generic ? "generic memory instructions"
-                            : (mm.global_store || mm.surface_store) && !mm.global_load
-                                ? "a mesh stage that stores to device memory or storage textures without loading from device memory"
-                                    : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+                            /* stores with no global load: pb41 omso, omsso, omfsld (k1-results/m43-20261220) */
+                            : NULL;
             if (why) {
                 if (error) *error = fmt("nvg_shader: no S3 export has shown the mesh pipeline state of %s", why);
                 res = VK_ERROR_FEATURE_NOT_PRESENT;
@@ -948,7 +944,7 @@ VkResult nvg_shader_tess_plan(struct nvg_shader *s, const struct nvg_render_stat
     const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
                     : me.generic || mf.generic ? "generic memory instructions"
                     : me.global_store || me.surface_store || me.surface_load ? "an evaluation stage that stores or reads storage textures"
-                    : mf.surface_load && !mf.surface_store ? "a fragment stage that only reads storage textures" : NULL;
+                    : NULL;   /* a fragment that only reads storage textures: no word (pb41 ofsld, k1-results/m43-20261220) */
     if (why) {
         const struct nvg_s3_mem *bad = a ? &me : &mf;
         if (error) *error = a || b ? fmt("nvg_shader: tessellation S3 state: %s, 0x%03x stage=%s words=%08x,%08x,%08x,%08x", why, bad->unknown_op,
