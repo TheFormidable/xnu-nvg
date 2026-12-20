@@ -1734,6 +1734,7 @@ static int move_swap(struct move_job *j)
     p->slv = j->slv; p->nslv = j->nslv; j->slv = NULL; j->nslv = 0;
     p->att = NULL; p->natt = p->capatt = 0;
     t->al = j->al; p->bytes = j->bytes;
+    if (t->owns_memory) { p->rb_mem = t->al.memory; p->rb_off = t->al.offset; }   /* B5 rebuild uses the new allocation */
     atomic_fetch_add(&td->pg_moves, 1); atomic_fetch_add(&td->pg_bytes, was);   /* counted before the image counts as moved */
     p->vram = 0;
     struct imap_e *m = map_find(td, t->rid);
@@ -1976,7 +1977,14 @@ static int tex_can(struct nvg_device *d, void *p, char *why, size_t n)
 {
     (void)d;
     struct tdev *td = p;
-    if (td->pager_on) { nvg_say(why, n, "the texture pager (NVG_PAGER=1) moves images: not rebuilt"); return 0; }
+    if (td->pager_on) {
+        int moving = 0;
+        pthread_mutex_lock(&td->mu);
+        for (struct nvg_texture *t = td->mv_head; t; t = tpkg(t)->mv_next)
+            if (atomic_load(&tpkg(t)->moving)) { moving = 1; break; }
+        pthread_mutex_unlock(&td->mu);
+        if (moving) { nvg_say(why, n, "a texture pager move is in flight: not rebuilt"); return 0; }
+    }
     return 1;
 }
 static void views_destroy(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
