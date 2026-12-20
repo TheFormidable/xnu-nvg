@@ -619,6 +619,8 @@ int nvg_icb_execute_compute_gpu(struct nvg_cmd *c, struct nvg_icb *icb, uint32_t
         if (!enc_k) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer: an ICB that inherits its pipeline, with no compute pipeline set"); return -1; }
         uint32_t at = 0;
         for (uint32_t q = 0; q < ncand; q++) { if (cands[q] == enc_k) { shapes += at; enc_shapes = nshapes[q]; break; } at += nshapes[q]; }
+        static const uint32_t warp[1][3] = { { 32, 1, 1 } };   /* not a candidate: a warp, and what the records hold */
+        if (!enc_shapes) { shapes = warp; enc_shapes = 1; }
         cands = &enc_k; nshapes = &enc_shapes; ncand = 1;
     }
     if (!ncand) { nvg_cmd_fail(c, -1, "executeCommandsInBuffer: no compute pipeline made with supportIndirectCommandBuffers"); return -1; }

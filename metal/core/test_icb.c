@@ -573,6 +573,40 @@ static void t_icb_gpu(struct nvg_buffer *zero)
     nvg_render_end(c);
     nvg_cmd_release(c);
     rfix_free(&f);
+    /* a compute ICB: dispatch records (threads: GRID counts threads), and its executions need nvg_icb_gather_compute */
+    {
+        struct nvg_icb_desc cd = { NVG_ICB_DISPATCH | NVG_ICB_DISPATCH_THREADS, 0, 0, 0, 0, 4, 2, 0 };
+        struct nvg_icb *ci = NULL;
+        CHECK(nvg_icb_create(&cd, &ci, why, sizeof why) == 0 && ci);
+        const uint32_t sz[3] = { 100, 3, 1 }, tg3[3] = { 32, 1, 1 };
+        void *k = (void *)(uintptr_t)0x5678;
+        CHECK(ci && nvg_icb_set_pipeline(ci, 1, k, why, sizeof why) == 0 && nvg_icb_dispatch(ci, 1, 1, sz, tg3, why, sizeof why) == 0);
+        CHECK(ci && nvg_icb_gpu_enable(D, ci, &a, why, sizeof why) == 0 && a);
+        if (ci && ci->gpu) {
+            const uint8_t *cr = (const uint8_t *)ci->gpu->contents + nvg_icbg_record(1);
+            uint32_t g3[3], t3[3];
+            memcpy(&u, cr + NVG_ICBG_FLAGS, 4); CHECK(u == (NVG_ICBG_F_ARMED | NVG_ICBG_F_THREADS | NVG_ICBG_F_PSO));
+            memcpy(g3, cr + NVG_ICBG_GRID, 12); memcpy(t3, cr + NVG_ICBG_TG, 12);
+            CHECK(g3[0] == 100 && g3[1] == 3 && g3[2] == 1 && t3[0] == 32 && t3[1] == 1 && t3[2] == 1);
+            memcpy(&q, cr + NVG_ICBG_PSO, 8); CHECK(q == 0x5678);
+            struct nvg_cmd *cc = nvg_cmd_create(D, Q);
+            CHECK(nvg_compute_begin(cc) == 0);
+            struct nvg_kernel *kk = k;
+            const uint32_t sh[1][3] = { { 32, 1, 1 } }, one = 1;
+            CHECK(nvg_icb_execute_compute_gpu(cc, ci, 0, 2, NULL, 0, &kk, sh, &one, 1) == -1 &&
+                  contains(nvg_cmd_error_text(cc), "nvg_icb_gather_compute"));
+            nvg_compute_end(cc);
+            nvg_cmd_release(cc);
+            /* a range the GPU writes must be inside its buffer */
+            cc = nvg_cmd_create(D, Q);
+            CHECK(nvg_compute_begin(cc) == 0);
+            CHECK(nvg_icb_execute_compute_gpu(cc, ci, 0, 0, zero, zero->length - 4, &kk, sh, &one, 1) == -1 &&
+                  contains(nvg_cmd_error_text(cc), "not inside"));
+            nvg_compute_end(cc);
+            nvg_cmd_release(cc);
+        }
+        nvg_icb_destroy(ci);
+    }
     /* mesh ICBs stay CPU-encoded */
     struct nvg_icb_desc md = { NVG_ICB_DRAW_MESH, 0, 0, 2, 2, 0, 2, 0 };
     struct nvg_icb *mi = NULL;

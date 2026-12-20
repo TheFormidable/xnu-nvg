@@ -60,6 +60,7 @@ int NVGMTLCompileParallel(void);     /* NVG_COMPILE_PARALLEL=1: pipelines on sev
 /* M12 phase 2: nvg_icb_gather, compiled on first use and handed to the core (NO: none, executions refused with why);
  * the render pipelines made with supportIndirectCommandBuffers, an execution's candidates (NVGMTLIndirect.m) */
 - (BOOL)nvgICBGatherReady;
+- (BOOL)nvgICBGatherComputeReady;   /* nvg_icb_gather_compute made (M12 phase 2, compute) */
 - (void)nvgAddICBPipeline:(id)pipeline;
 - (NSArray *)nvgICBPipelines;
 @end

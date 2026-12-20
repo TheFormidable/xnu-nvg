@@ -139,7 +139,7 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
             return 0;
         }
     }
-    [_device nvgICBGatherReady];
+    [_device nvgICBGatherReady]; [_device nvgICBGatherComputeReady];
     return a;
 }
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = [self nvgGPUAddress]; return r; }
@@ -420,20 +420,54 @@ static void refuse_gpu_range(NVGMTLCommandBuffer *cb)
                                  @"supported: NVGMetal replays indirect command buffers when they are encoded")];
 }
 
+/* the candidates of a compute execution of records kernels may have written (M12 phase 2): every kernel made for ICBs
+ * (kept with the command buffer), each at the threadgroup sizes an encoder normally uses (a warp, and its maximum) */
+static void compute_gpu(NVGMTLComputeCommandEncoder *e, NVGMTLIndirectCommandBuffer *x, NSRange range, NVGMTLBuffer *rb, NSUInteger ro)
+{
+    [(NVGMTLDevice *)e.device nvgICBGatherComputeReady];
+    NSArray *ps = [(NVGMTLDevice *)e.device nvgICBPipelines];   /* with an inherited pipeline the core takes the encoder's from them */
+    const NSUInteger cap = ps.count + 1;
+    struct nvg_kernel **cands = calloc(cap, sizeof *cands);
+    uint32_t (*shapes)[3] = calloc(cap * 2, sizeof *shapes), *ns = calloc(cap, sizeof *ns);
+    uint32_t n = 0, at = 0;
+    if (cands && shapes && ns)
+        for (id p in ps) if ([p isKindOfClass:[NVGMTLComputePipelineState class]] && ((NVGMTLComputePipelineState *)p).kernel) {
+            NVGMTLComputePipelineState *c = p;
+            cands[n] = c.kernel; [e.nvgCommandBuffer keep:p];
+            const NSUInteger w = c.threadExecutionWidth, m = c.maxTotalThreadsPerThreadgroup;
+            shapes[at][0] = (uint32_t)w; shapes[at][1] = 1; shapes[at][2] = 1; at++; ns[n] = 1;
+            if (m && m != w && m <= 1024) { shapes[at][0] = (uint32_t)m; shapes[at][1] = 1; shapes[at][2] = 1; at++; ns[n] = 2; }
+            n++;
+        }
+    if (cands && shapes && ns)
+        nvg_icb_execute_compute_gpu(e.core, x.core, (uint32_t)range.location, (uint32_t)range.length, rb ? rb.core : NULL, ro,
+                                    cands, (const uint32_t (*)[3])shapes, ns, n);
+    else [e.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"executeCommandsInBuffer: out of memory")];
+    free(cands); free(shapes); free(ns);
+}
+
 @implementation NVGMTLComputeCommandEncoder (Indirect)
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb withRange:(NSRange)range
 {
     NVGMTLIndirectCommandBuffer *x = executable(self.nvgCommandBuffer, icb, range);
-    if (x && nvg_icb_gpu_address(x.core)) {
-        [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource,
-            @"executeCommandsInBuffer: a compute indirect command buffer that kernels can encode is not supported yet")];
-        return;
-    }
-    if (x) nvg_icb_execute_compute(self.core, x.core, (uint32_t)range.location, (uint32_t)range.length);
+    if (!x) return;
+    if (!nvg_icb_gpu_address(x.core)) { nvg_icb_execute_compute(self.core, x.core, (uint32_t)range.location, (uint32_t)range.length); return; }
+    compute_gpu(self, x, range, nil, 0);
 }
+/* the range the GPU wrote ({location, length} as two 32-bit words): the records, mirrored for kernels if the CPU alone
+ * encoded them, run through the same gather, which skips the slots outside it */
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb indirectBuffer:(id<MTLBuffer>)b indirectBufferOffset:(NSUInteger)o
 {
-    refuse_gpu_range(self.nvgCommandBuffer);
+    NVGMTLIndirectCommandBuffer *x = [(id)icb isKindOfClass:[NVGMTLIndirectCommandBuffer class]] ? (NVGMTLIndirectCommandBuffer *)icb : nil;
+    x = x ? executable(self.nvgCommandBuffer, icb, NSMakeRange(0, x.size)) : executable(self.nvgCommandBuffer, icb, NSMakeRange(0, 0));
+    if (!x) return;
+    if (![(id)b isKindOfClass:[NVGMTLBuffer class]]) {
+        [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource,
+            @"executeCommandsInBuffer:indirectBuffer: the range buffer is not an NVGMetal buffer")];
+        return;
+    }
+    [self.nvgCommandBuffer keep:b];
+    compute_gpu(self, x, NSMakeRange(0, x.size), (NVGMTLBuffer *)b, o);
 }
 @end
 

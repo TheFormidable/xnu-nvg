@@ -149,7 +149,8 @@ NVGMTLComputePipelineState *NVGMTLStageInVariant(NVGMTLComputePipelineState *p, 
     NVGMTLArchitecture *_arch;
     struct nvg_kernel *_visSum; void *_visSumSrc;   /* nvg_vis_sum (NVGMTLBuiltinKernelCreate), for the core */
     struct nvg_kernel *_icbGather; void *_icbGatherSrc; int _icbGatherTried;   /* nvg_icb_gather, made on first use */
-    NSHashTable *_icbPipelines;                     /* weak: render pipelines with supportIndirectCommandBuffers */
+    struct nvg_kernel *_icbGatherC; void *_icbGatherCSrc; int _icbGatherCTried;   /* nvg_icb_gather_compute */
+    NSHashTable *_icbPipelines;                     /* weak: render and compute pipelines with supportIndirectCommandBuffers */
 }
 
 /* Metal's device list (MTLCopyAllDevices -> MTLIOAccelService -> MTLAddDevice, the path of every AppKit window) asserts
@@ -688,6 +689,7 @@ static void nvg_crash_log(void)
     NVGMTLBuiltinKernelDestroy(self, _visSum, _visSumSrc);
     if (_core) nvg_device_set_icb_gather_kernel(_core, NULL);
     NVGMTLBuiltinKernelDestroy(self, _icbGather, _icbGatherSrc);
+    NVGMTLBuiltinKernelDestroy(self, _icbGatherC, _icbGatherCSrc);
     nvg_frontal_close(&_f);
     nvg_shader_cache_destroy(_appCache);   /* after the compiler that used it */
 }
@@ -705,6 +707,23 @@ static void nvg_crash_log(void)
                            _f.compute_layout ? "the kernel did not compile" : "no measured compute layout");
         }
         return _icbGather != NULL;
+    }
+}
+- (BOOL)nvgICBGatherComputeReady
+{
+    @synchronized (self) {
+        if (!_icbGatherCTried) {
+            _icbGatherCTried = 1;
+#ifdef NVG_ICB_GATHER_COMPUTE_ENTRY
+            if (_f.compute_layout &&
+                (_icbGatherC = NVGMTLBuiltinKernelCreate(self, nvg_icb_gather_air, sizeof nvg_icb_gather_air, NVG_ICB_GATHER_COMPUTE_ENTRY, &_icbGatherCSrc)))
+                nvg_device_set_icb_gather_compute_kernel(_core, _icbGatherC);
+            else
+#endif
+                NVGMTLLog("nvg_icb_gather_compute: not made (%s): compute executions of GPU-encoded indirect command buffers are refused",
+                          _f.compute_layout ? "the kernel did not compile, or this build lacks it" : "no measured compute layout");
+        }
+        return _icbGatherC != NULL;
     }
 }
 - (void)nvgAddICBPipeline:(id)pipeline
@@ -1042,6 +1061,7 @@ static uint32_t storage_of(MTLResourceOptions o)
     if (p && dyn) NVGMTLStageInKeep(p, lf, desc.label, desc.maxTotalThreadsPerThreadgroup, si, desc.supportIndirectCommandBuffers);
     NVGMTLArchiveScopeEnd(&as);
     if (p) ((NVGMTLComputePipelineState *)p).supportIndirectCommandBuffers = desc.supportIndirectCommandBuffers;
+    if (p && desc.supportIndirectCommandBuffers) [self nvgAddICBPipeline:p];   /* a candidate of GPU-encoded compute ICB executions */
     if (p) { NVGMTLSetTableFunctions(p, 0, desc.linkedFunctions); NVGMTLSetPipelineDescriptor(p, desc, options); }
     if (p && reflection && (options & MTLPipelineOptionBindingInfo))
         *reflection = NVGMTLArgsComputeReflection((NVGMTLFunction *)f, NULL);
