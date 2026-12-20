@@ -525,6 +525,10 @@ int main(int argc, char **argv) {
         if (!caps->mesh_layout) { nvg_device_destroy(d); printf("ORACLE FAIL no mesh layout (NVG_MESH=1?)\n"); return 3; }
         bad |= graphics_mesh(gl, "omesh", or_omesh_mesh, sizeof or_omesh_mesh, or_otab_frag, sizeof or_otab_frag);
         bad |= graphics_mesh(gl, "omesh32", or_omesh32_mesh, sizeof or_omesh32_mesh, or_otab_frag, sizeof or_otab_frag);
+        /* 20-dic: mesh stages that store and load no device memory, and a fragment that only reads a storage texture */
+        bad |= graphics_mesh(gl, "omso", or_omso_mesh, sizeof or_omso_mesh, or_otab_frag, sizeof or_otab_frag);
+        bad |= graphics_mesh(gl, "omsso", or_omsso_mesh, sizeof or_omsso_mesh, or_otab_frag, sizeof or_otab_frag);
+        bad |= graphics_mesh(gl, "omfsld", or_omesh_mesh, sizeof or_omesh_mesh, or_ofsld_frag, sizeof or_ofsld_frag);
         if (caps->vertex_stores) bad |= graphics(gl, "ovst_m", or_ovst_vert, sizeof or_ovst_vert, or_otab_frag, sizeof or_otab_frag);
         {   /* M11: an object function under the object layout (set 3) */
             const VkDescriptorSetLayoutCreateInfo *os[4]; const VkPushConstantRange *op = NULL;
@@ -543,6 +547,11 @@ int main(int argc, char **argv) {
                 bad |= graphics_task(ol, "otasksh3", or_otasksh3_task, sizeof or_otasksh3_task, or_otaskm_mesh, sizeof or_otaskm_mesh,
                                      or_otab_frag, sizeof or_otab_frag);   /* a 12-byte shared block */
                 bad |= graphics_mesh(ol, "omesh_o", or_omesh_mesh, sizeof or_omesh_mesh, or_otab_frag, sizeof or_otab_frag);   /* mesh alone, same layout */
+                /* 20-dic: object stages that store to device memory or a storage texture and load no device memory */
+                bad |= graphics_task(ol, "otso", or_otso_task, sizeof or_otso_task, or_otaskm_mesh, sizeof or_otaskm_mesh,
+                                     or_otab_frag, sizeof or_otab_frag);
+                bad |= graphics_task(ol, "otsso", or_otsso_task, sizeof or_otsso_task, or_otaskm_mesh, sizeof or_otaskm_mesh,
+                                     or_otab_frag, sizeof or_otab_frag);
             }
         }
         nvg_device_destroy(d);
@@ -746,6 +755,12 @@ int main(int argc, char **argv) {
     } else printf("ORACLE ofst skipped: no fragmentStoresAndAtomics\n");
     if (caps->fragment_stores && caps->fs_interlock)   /* and the read-modify-write of a buffer inside the interlock */
         bad |= graphics(gl, "ofsib", or_otab_vert, sizeof or_otab_vert, or_ofsib_frag, sizeof or_ofsib_frag);
+    /* 20-dic: a fragment that only reads a storage texture; vertex stages that store and load no device memory */
+    bad |= graphics(gl, "ofsld", or_otab_vert, sizeof or_otab_vert, or_ofsld_frag, sizeof or_ofsld_frag);
+    if (caps->vertex_stores) {
+        bad |= graphics(gl, "ovso", or_ovso_vert, sizeof or_ovso_vert, or_otab_frag, sizeof or_otab_frag);
+        bad |= graphics(gl, "ovsso", or_ovsso_vert, sizeof or_ovsso_vert, or_otab_frag, sizeof or_otab_frag);
+    } else printf("ORACLE ovso skipped: no vertexPipelineStoresAndAtomics\n");
     if (caps->multiview) {   /* M10: a vertex that reads its view index in a multiview pass (vertex amplification) */
         view_mask = 3;
         bad |= graphics(gl, "omv", or_omv_vert, sizeof or_omv_vert, or_otab_frag, sizeof or_otab_frag);

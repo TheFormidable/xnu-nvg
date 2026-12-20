@@ -1,0 +1,18 @@
+#version 450
+// 20-dic oracle: an object function (set 3) that writes a storage texture (481) and loads no device memory
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_scalar_block_layout : require
+layout(push_constant) uniform R { uint r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11; };
+layout(local_size_x = 4) in;
+layout(set = 3, binding = 640, scalar) uniform T { uint64_t t[31]; };
+layout(set = 3, binding = 481, r32ui) uniform uimage2D st;
+struct Pay { vec4 c; uint n; };
+taskPayloadSharedEXT Pay pay;
+void main() {
+    uint i = gl_LocalInvocationIndex;
+    imageStore(st, ivec2(i, 2), uvec4(r7 + uint(t[2])));
+    if (i == 0) { pay.c = vec4(1.0); pay.n = r6; }
+    EmitMeshTasksEXT(1, 1, 1);
+}
