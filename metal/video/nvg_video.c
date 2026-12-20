@@ -1299,14 +1299,74 @@ int nvg_vdec_flush(nvg_vdec *d, nvg_frame *out, int *nout, char *why, size_t wl)
 
 int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], char *why, size_t wl)
 {
-    nvg_video *v = d->v;
     say(why, wl, "ok");
-    if (!d->have_stream || f->slot < 0 || f->slot >= (int)d->nslots) { say(why, wl, "stale frame"); return NVG_VIDEO_E_STATE; }
-    if (f->width > d->img_w || f->height > d->img_h) { say(why, wl, "frame larger than the session"); return NVG_VIDEO_E_STATE; }
-    size_t bps = d->depth > 8 ? 2 : 1;
-    uint32_t vdiv = d->chroma == 1 ? 2 : 1;
-    size_t row0 = (size_t)d->img_w * bps, p0 = row0 * d->img_h, p1 = row0 * (d->img_h / vdiv);
-    size_t p1_off = (p0 + 255) & ~(size_t)255, need = p1_off + p1;
+    if (!d || !f || !dst || !stride || !dst[0] || !dst[1]) {
+        say(why, wl, "read requires a decoder, frame, two destination planes and two strides");
+        return NVG_VIDEO_E_ARGUMENT;
+    }
+    if (!d->have_stream || f->slot < 0 || f->slot >= (int)d->nslots) {
+        say(why, wl, "stale frame");
+        return NVG_VIDEO_E_STATE;
+    }
+    if (!f->width || !f->height || f->width > d->img_w || f->height > d->img_h ||
+        (d->chroma != 1 && d->chroma != 2)) {
+        say(why, wl, "invalid frame dimensions or chroma format");
+        return NVG_VIDEO_E_STATE;
+    }
+
+    const size_t bps = d->depth > 8 ? 2u : 1u;
+    const uint32_t vdiv = d->chroma == 1 ? 2u : 1u;
+    const size_t y_bytes = (size_t)f->width * bps;
+    const size_t uv_samples = ((size_t)f->width + 1u) & ~(size_t)1u;
+    const size_t uv_bytes = uv_samples * bps;
+    if (stride[0] < y_bytes || stride[1] < uv_bytes) {
+        say(why, wl, "destination stride is shorter than a visible row");
+        return NVG_VIDEO_E_ARGUMENT;
+    }
+
+    /* The visible rectangle must fit the decoded image. Chroma is interleaved, so its
+     * horizontal origin must address a complete UV pair; 4:2:0 also subsamples rows. */
+    if (d->crop_x > d->img_w || d->crop_y > d->img_h ||
+        f->width > d->img_w - d->crop_x || f->height > d->img_h - d->crop_y ||
+        (d->crop_x & 1u) || (vdiv == 2u && (d->crop_y & 1u)) ||
+        uv_samples > d->img_w - d->crop_x) {
+        say(why, wl, "frame crop exceeds the decoded image or is not chroma-aligned");
+        return NVG_VIDEO_E_STATE;
+    }
+
+    const uint32_t ch_rows = (f->height + vdiv - 1u) / vdiv;
+    const uint32_t ch_start_y = d->crop_y / vdiv;
+    const uint32_t img_ch_rows = d->img_h / vdiv;
+    if (ch_start_y > img_ch_rows || ch_rows > img_ch_rows - ch_start_y) {
+        say(why, wl, "chroma crop exceeds the decoded image");
+        return NVG_VIDEO_E_STATE;
+    }
+
+    if ((size_t)d->img_w > SIZE_MAX / bps) {
+        say(why, wl, "decoded row size overflows size_t");
+        return NVG_VIDEO_E_STATE;
+    }
+    const size_t row0 = (size_t)d->img_w * bps;
+    if (d->img_h && row0 > SIZE_MAX / d->img_h) {
+        say(why, wl, "decoded luma size overflows size_t");
+        return NVG_VIDEO_E_STATE;
+    }
+    const size_t p0 = row0 * d->img_h;
+    if (p0 > SIZE_MAX - 255u) {
+        say(why, wl, "decoded plane offset overflows size_t");
+        return NVG_VIDEO_E_STATE;
+    }
+    if (d->img_h / vdiv && row0 > SIZE_MAX / (d->img_h / vdiv)) {
+        say(why, wl, "decoded chroma size overflows size_t");
+        return NVG_VIDEO_E_STATE;
+    }
+    const size_t p1 = row0 * (d->img_h / vdiv);
+    const size_t p1_off = (p0 + 255u) & ~(size_t)255u;
+    if (p1 > SIZE_MAX - p1_off) {
+        say(why, wl, "decoded staging-buffer size overflows size_t");
+        return NVG_VIDEO_E_STATE;
+    }
+    const size_t need = p1_off + p1;
     if (d->stage.size < need) {
         buf_destroy(d, &d->stage);
         int rc = buf_create(d, &d->stage, need, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 0, 1, why, wl);
@@ -1334,16 +1394,14 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
     const uint8_t *s = d->stage.p;
     if (!d->crop_x && !d->crop_y && f->width == d->img_w && stride[0] == row0 && stride[1] == row0) {   /* PA7: one copy per plane */
         memcpy(dst[0], s, (size_t)f->height * row0);
-        memcpy(dst[1], s + p1_off, (size_t)((f->height + vdiv - 1) / vdiv) * row0);
+        memcpy(dst[1], s + p1_off, (size_t)ch_rows * row0);
         return 0;
     }
     for (uint32_t y = 0; y < f->height; y++)
-        memcpy(dst[0] + y * stride[0], s + (size_t)(d->crop_y + y) * row0 + (size_t)d->crop_x * bps, (size_t)f->width * bps);
-    uint32_t ch_rows = (f->height + vdiv - 1) / vdiv;
+        memcpy(dst[0] + y * stride[0], s + (size_t)(d->crop_y + y) * row0 + (size_t)d->crop_x * bps, y_bytes);
     for (uint32_t y = 0; y < ch_rows; y++)
-        memcpy(dst[1] + y * stride[1], s + p1_off + (size_t)(d->crop_y / vdiv + y) * row0 + (size_t)d->crop_x * bps, ((size_t)(f->width + 1) & ~(size_t)1) * bps);
+        memcpy(dst[1] + y * stride[1], s + p1_off + (size_t)(ch_start_y + y) * row0 + (size_t)d->crop_x * bps, uv_bytes);
     return 0;
-}
 
 /* ------------------------------------------------------------------ PA7: frames into the destination's own pages */
 
