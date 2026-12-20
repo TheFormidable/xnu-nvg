@@ -19,6 +19,7 @@ enum {
     NVG_VIDEO_E_NOMEM = -5,
     NVG_VIDEO_E_STATE = -6,        /* a missing parameter set, a full DPB */
     NVG_VIDEO_E_RECONFIG = -7      /* the stream's format changed: flush, read and release every frame, then decode the same sample again */
+    ,NVG_VIDEO_E_ARGUMENT = -8    /* invalid read arguments: NULL plane/stride or a destination stride shorter than a row */
 };
 
 /* What the driver says about one codec's decode, measured, never assumed. implemented says whether this build can drive it. */
