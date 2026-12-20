@@ -61,7 +61,12 @@ int main(int argc, char **argv)
     assert(!nvggl_ext_build(&L, in, n, members_24h241, NVGGL_MEMBERS_24H241, served, exported));
     printf("kept %d of %d, dropped %d for an entry point, %d unknown to gl.xml; first dropped: %s\n", L.n, n, L.dropped,
            L.unknown, L.why);
-    assert(L.n + L.dropped + L.unknown == n);
+    /* Apple's names of vendor extensions follow the vendor's list (nvggl_ext_alias): AppKit's NSIOAccelSurface asserts
+     * without GL_EXT_texture_rectangle (reinicio14, Chess) */
+    assert(has(&L, "GL_ARB_texture_rectangle") && has(&L, "GL_EXT_texture_rectangle"));
+    assert(!strcmp(L.v[L.n - 1], "GL_EXT_texture_rectangle"));
+    const int aliases = 1;
+    assert(L.n - aliases + L.dropped + L.unknown == n);
     /* WebRender's Device::new keys on these, and macOS has no slot for their entry points */
     const char *gone[] = { "GL_ARB_buffer_storage", "GL_ARB_copy_image", "GL_KHR_debug",
                            "GL_KHR_blend_equation_advanced", "GL_ARB_shader_storage_buffer_object",
@@ -73,11 +78,11 @@ int main(int argc, char **argv)
     const char *stay[] = { "GL_ARB_vertex_array_object", "GL_ARB_framebuffer_object", "GL_ARB_blend_func_extended",
                            "GL_ARB_sync", "GL_ARB_timer_query", "GL_EXT_texture_sRGB", "GL_ARB_texture_rg",
                            "GL_ARB_ES3_compatibility", "GL_EXT_texture_compression_s3tc", "GL_ARB_texture_swizzle", "GL_ARB_texture_storage", "GL_ARB_get_program_binary",
-                           "GL_ARB_sampler_objects" };
+                           "GL_ARB_sampler_objects", "GL_EXT_framebuffer_object" };
     for (size_t i = 0; i < sizeof stay / sizeof *stay; i++)
         if (!has(&L, stay[i]))
             printf("FAIL dropped %s\n", stay[i]), exit(1);
-    for (int i = 1; i < L.n; i++) {   /* NVIDIA's order kept */
+    for (int i = 1; i < L.n - aliases; i++) {   /* NVIDIA's order kept */
         int a = -1, b = -1;
         for (int k = 0; k < n; k++)
             a = strcmp(in[k], L.v[i - 1]) ? a : k, b = strcmp(in[k], L.v[i]) ? b : k;
@@ -99,6 +104,13 @@ int main(int argc, char **argv)
            L.unknown == 1 && strstr(L.why, "GL_ARB_sampler_objects (glBindSampler)"));
     nvggl_ext_free(&L);
     assert(!nvggl_ext_build(&L, one, 0, members_24h241, NVGGL_MEMBERS_24H241, served, NULL) && L.n == 0 && !strcmp(L.all, ""));
+    nvggl_ext_free(&L);
+    /* the alias only with the vendor's extension, and never twice */
+    const char *rect[] = { "GL_EXT_texture_sRGB", "GL_ARB_texture_rectangle" };
+    assert(!nvggl_ext_build(&L, rect, 2, members_24h241, NVGGL_MEMBERS_24H241, served, exported));
+    assert(L.n == 3 && !strcmp(L.all, "GL_EXT_texture_sRGB GL_ARB_texture_rectangle GL_EXT_texture_rectangle"));
+    nvggl_ext_free(&L);
+    assert(!nvggl_ext_build(&L, rect, 1, members_24h241, NVGGL_MEMBERS_24H241, served, exported) && L.n == 1);
     nvggl_ext_free(&L);
     puts("gld ext filter: PASS");
     return 0;

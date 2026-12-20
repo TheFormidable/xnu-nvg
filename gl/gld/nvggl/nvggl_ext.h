@@ -7,6 +7,9 @@
  * is listed only when OpenGL.framework exports every entry point it adds (nvggl_ext_cmds.inc, from Khronos' gl.xml) and
  * the slot with that GL name, if the table names one, is NVIDIA's (a slot can exist with no export: the app's dlsym counts);
  * one gl.xml does not know is left out, as nothing says what it adds. The kept ones stay in the vendor's order.
+ * Apple's own names for an extension the vendor lists under another name, with the same enums and no entry point of their
+ * own, follow the vendor's list (nvggl_ext_alias): Apple's GL lists them and macOS code checks them by that name (AppKit's
+ * NSIOAccelSurface asserts "Cannot copy surface data" without GL_EXT_texture_rectangle; old Mac apps check it too).
  * Needs nvggl_ext_cmds.inc included before it. Plain C: the host test builds it on Linux. */
 #ifndef NVGGL_EXT_H
 #define NVGGL_EXT_H
@@ -45,6 +48,16 @@ static const char *nvggl_ext_entry_points(const char *ext)
  * exported(name, len): nonzero when an app can get that entry point (OpenGL.framework's dlsym); NULL: every one.
  * in: the vendor's n extension names. Returns 0, or -1 when memory runs out (L left empty). */
 typedef int (*nvggl_exported_fn)(const char *name, size_t len);
+/* { Apple's name, the vendor's name with the same enums }: GL_EXT_texture_rectangle is GL_ARB_texture_rectangle (both
+ * TEXTURE_RECTANGLE 0x84F5 and its bindings, no entry points), the name Apple's GL lists */
+static const char *const nvggl_ext_alias[][2] = { { "GL_EXT_texture_rectangle", "GL_ARB_texture_rectangle" } };
+static int nvggl_ext_kept(const struct nvggl_ext_list *L, const char *name)
+{
+    for (int i = 0; i < L->n; i++)
+        if (!strcmp(L->v[i], name))
+            return 1;
+    return 0;
+}
 static int nvggl_ext_build(struct nvggl_ext_list *L, const char *const *in, int n, const char *const *members,
                            int nmembers, const unsigned char *served, nvggl_exported_fn exported)
 {
@@ -54,11 +67,14 @@ static int nvggl_ext_build(struct nvggl_ext_list *L, const char *const *in, int 
         for (const char *p = members[i]; *p; p++)
             nn += p == members[i] || p[-1] == ' ';
     struct nvggl_name *ix = calloc(nn ? nn : 1, sizeof *ix);
+    const int na = (int) (sizeof nvggl_ext_alias / sizeof nvggl_ext_alias[0]);
     for (int i = 0; i < n; i++)
         total += strlen(in[i]) + 1;
+    for (int i = 0; i < na; i++)
+        total += strlen(nvggl_ext_alias[i][0]) + 1;
     L->all = malloc(total);
     L->buf = malloc(total);
-    L->v = calloc((size_t) (n > 0 ? n : 1), sizeof *L->v);
+    L->v = calloc((size_t) (n + na > 0 ? n + na : 1), sizeof *L->v);
     if (!ix || !L->all || !L->buf || !L->v) {
         free(ix), free(L->all), free(L->buf), free(L->v);
         memset(L, 0, sizeof *L);
@@ -119,6 +135,18 @@ static int nvggl_ext_build(struct nvggl_ext_list *L, const char *const *in, int 
         a += len;
         *a = 0;
         memcpy(b, in[i], len + 1);
+        L->v[L->n++] = b;
+        b += len + 1;
+    }
+    for (int i = 0; i < na; i++) {
+        if (!nvggl_ext_kept(L, nvggl_ext_alias[i][1]) || nvggl_ext_kept(L, nvggl_ext_alias[i][0]))
+            continue;
+        size_t len = strlen(nvggl_ext_alias[i][0]);
+        if (L->n)
+            *a++ = ' ';
+        memcpy(a, nvggl_ext_alias[i][0], len + 1);
+        a += len;
+        memcpy(b, nvggl_ext_alias[i][0], len + 1);
         L->v[L->n++] = b;
         b += len + 1;
     }
