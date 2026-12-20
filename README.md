@@ -163,6 +163,28 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ## 4. Cómo se instala y se arranca
 
+### Instalación fácil (un comando)
+
+Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Pon `NVIDIA-Linux-x86_64-620.70.06.run` en Descargas (de él sale el firmware de NVIDIA, sin modificar).
+
+- **Con el paquete** (GitHub Releases): doble clic en `xnu-nvg-<versión>.pkg`, o bien
+  `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
+- **Desde el repositorio** (tras compilar, sección 3): `sudo tools/xnvg instalar`
+
+Luego reinicia desde el menú Apple, pulsa F12 y elige la USB. Todo lo demás lo hace `xnvg`:
+
+| Orden | Qué hace |
+|---|---|
+| `xnvg estado` | diagnóstico en verde, amarillo y rojo: GPU, kexts, Metal, GL, vídeo, Vulkan, firmware, Xid, boot-args y ajustes forzados |
+| `xnvg informe` | un `.tar.gz` en el Escritorio con estado, registros, Xid y caídas, sin número de serie, usuario ni direcciones MAC |
+| `xnvg normal` | quita los ajustes `NVG_*` forzados de `env.txt` y deja los valores validados |
+| `sudo xnvg volver` | vuelve a la versión anterior |
+| `sudo xnvg quitar` | quita todo (el USB vuelve a su perfil guardado) |
+
+Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el driver. Comprueba antes de cambiar nada (macOS, tarjeta NVIDIA, sumas SHA-256 del paquete, USB escribible) y escribe solo los boot-args y AMFI en el `config.plist` del USB, con copia. Para hacer el paquete en el Mac: `tools/paquete.sh build/reinicioN-usb VERSIÓN` (crea `.tar.gz`, `.pkg` y sus sumas en `build/paquete/`). Prueba sin Mac: `tools/install/test_xnvg.sh`.
+
+### Instalación pieza a pieza (desarrollo)
+
 **Orden vigente (Isaac, 17-dic):** primero se arranca desde el **USB K1** (OpenCore separado, F12). Las extensiones de sistema nuevas solo se habilitan así. Cuando el USB funcione, se pasa al **disco interno** (B1/B4). Reiniciar siempre **desde el menú Apple**: los apagados forzados dañan APFS. Todo lo que pide reiniciar va junto en un único reinicio. La guía completa, con pruebas, recogida y vuelta atrás, es [docs/K1-PLAN.md](docs/K1-PLAN.md).
 
 **1. Una vez, el firmware GSP** (se copia verificado por SHA-256 a `/Library/Application Support/xnu-nvg/firmware/620.70.06/`):

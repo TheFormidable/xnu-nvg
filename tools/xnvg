@@ -1,0 +1,172 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# xnvg: un solo comando para instalar, comprobar y quitar xnu-nvg.
+#   xnvg                     igual que "xnvg estado"
+#   xnvg estado              diagnóstico legible sin sudo: OK / AVISO / FALLO por línea y qué hacer
+#   sudo xnvg instalar [DIR] todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
+#                            firmware si falta, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
+#                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
+#   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
+#   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
+#   xnvg normal              quita los ajustes NVG_* forzados (copia en env.txt.antes-normal): valores validados
+#   xnvg informe             un archivo en el Escritorio con estado, registros, Xid y caídas; sin serie ni usuario
+#   xnvg ayuda
+# Salida sin terminal en cualquier momento: reiniciar, F12 y elegir el disco interno (solo la USB carga el driver).
+# Estado de la última instalación: /Library/Application Support/xnu-nvg/instalado.txt.
+set -u
+PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
+X=$(cd "$(dirname "$0")/.." && pwd)
+S="/Library/Application Support/xnu-nvg"; ST=$S/instalado.txt
+V_EFI=/Volumes/EFI
+if [ -t 1 ]; then G=$'\e[32m'; A=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'; else G='' A='' R='' N=''; fi
+ok()    { echo "${G}OK${N}     $*"; }
+aviso() { echo "${A}AVISO${N}  $*"; NAV=$((NAV + 1)); }
+fallo() { echo "${R}FALLO${N}  $*"; NFA=$((NFA + 1)); }
+die()   { echo "${R}XNVG FALLO${N} $*" >&2; exit 1; }
+root()  { [ "$(id -u)" = 0 ] || die "hace falta sudo: sudo $0 $*"; }
+NAV=0; NFA=0
+ioreg_of() { ioreg -r -c "$1" -d 1 -w 0 2>/dev/null; }
+KL=""
+loaded()   { [ -n "$KL" ] || KL=$(kmutil showloaded --list-only 2>/dev/null || kextstat 2>/dev/null); printf '%s\n' "$KL" | grep -q "$1"; }
+UH=$(eval echo "~${SUDO_USER:-$(id -un)}")   # the user's home, also under sudo
+usb_efi() { # the external OpenCore partition, mounted; prints its mount point
+  local d v; d=$(diskutil list external physical 2>/dev/null | awk '/EFI/{print $NF; exit}'); [ -n "$d" ] || return 1
+  diskutil mount "$d" >/dev/null 2>&1; v=$(diskutil info "$d" | sed -n 's/^ *Mount Point: *//p')
+  [ -f "$v/EFI/OC/config.plist" ] && echo "$v"
+}
+payload() { # DIR given, else the package payload, else the newest tanda in build/
+  if [ -n "${1:-}" ]; then (cd "$1" 2>/dev/null && pwd); return; fi
+  [ -d "$X/payload" ] && { echo "$X/payload"; return; }
+  ls -dt "$X"/build/reinicio*-usb "$X"/build/final 2>/dev/null | head -1
+}
+
+estado() {
+  echo "xnu-nvg · $(sw_vers -productVersion 2>/dev/null) ($(sw_vers -buildVersion 2>/dev/null))"
+  [ "$(sw_vers -buildVersion 2>/dev/null)" = 24H241 ] && ok "macOS 15.8.3 24H241, la versión validada" \
+    || aviso "macOS $(sw_vers -buildVersion 2>/dev/null): solo está validado 24H241"
+  local gpu; gpu=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{c=$2} /Metal Support|Metal Family/{m=$2} /Vendor: NVIDIA|NVIDIA \(0x10de\)/{n=1} END{if(n)print c" · Metal: "m}')
+  [ -n "$gpu" ] && ok "GPU $gpu" || fallo "macOS no ve una GPU NVIDIA con Metal"
+  local k; for k in NVGRM:XnuNvgRM NVGDisplay:NVGDisplay NVGFramebuffer:NVGFramebuffer NVGAccelerator:NVGAccelerator; do
+    loaded "com.theformidable.xnu-nvg.${k%%:*}" && ok "kext ${k#*:} cargado" || fallo "kext ${k#*:} no cargado (¿arrancaste desde la USB con F12?)"
+  done
+  local rm xid; rm=$(ioreg_of XnuNvgRM)
+  xid=$(printf '%s\n' "$rm" | sed -n 's/.*"xnvg-xid" = {.*"count"=\([0-9]*\).*/\1/p' | head -1)
+  case "${xid:-}" in "") [ -n "$rm" ] && aviso "contador de Xid no publicado";; 0) ok "0 errores de GPU (Xid) en este arranque";;
+    *) aviso "$xid errores de GPU (Xid) en este arranque: xnvg informe y envíalo";; esac
+  [ -d /Library/GPUBundles/NVGMetal.bundle ] && ok "Metal (NVGMetal) instalado" || fallo "NVGMetal no instalado: sudo xnvg instalar"
+  ioreg_of NVGAccelerator | grep -q '"MetalPluginName" = "NVGMetal"' && ok "WindowServer usa NVGMetal" \
+    || { loaded com.theformidable.xnu-nvg.NVGAccelerator && aviso "NVGAccelerator no anuncia NVGMetal"; }
+  [ -d /Library/GPUBundles/NVGGL.bundle ] && ok "OpenGL de NVIDIA instalado" || aviso "OpenGL de NVIDIA no instalado"
+  [ -d /Library/Video/Plug-Ins/NVGVideoDecoder.bundle ] && ok "vídeo por GPU instalado" || aviso "vídeo por GPU no instalado"
+  [ -f /Library/GPUBundles/libnvg_vkapps.dylib ] && ok "Vulkan para apps instalado" || aviso "Vulkan para apps no instalado"
+  [ -d "$S/firmware/620.70.06" ] && ok "firmware GSP 620.70.06 presente" || fallo "falta el firmware GSP: sudo xnvg instalar"
+  local ba; ba=$(sysctl -n kern.bootargs 2>/dev/null)
+  case " $ba " in *" xnvg=1 "*) ok "boot-args del driver activos";; *) aviso "boot-args sin xnvg=1: este arranque no lleva el driver";; esac
+  case " $ba " in *amfi_get_out_of_my_way*) aviso "AMFI apagado en boot-args (B2 no aplicado): sudo xnvg instalar";; esac
+  local e=/Users/Shared/xnu-nvg/env.txt
+  if [ -s "$e" ] && grep -q '^NVG' "$e"; then aviso "ajustes forzados en $e: $(grep '^NVG' "$e" | tr '\n' ' ')(lo normal es no tener ninguno)"
+  else ok "sin ajustes forzados (valores validados por defecto)"; fi
+  [ -f "$ST" ] && echo "       instalado: $(sed -n 's/^fecha=//p' "$ST") desde $(sed -n 's/^dir=//p' "$ST") ($(sed -n 's/^version=//p' "$ST"))"
+  echo
+  if [ $NFA -gt 0 ]; then echo "${R}$NFA fallos${N}, $NAV avisos. Si no lo arreglas: xnvg informe"; return 1
+  elif [ $NAV -gt 0 ]; then echo "${A}Funciona con $NAV avisos.${N}"; else echo "${G}Todo bien.${N}"; fi
+}
+
+preflight() { # DIR: everything checked before anything changes
+  local d=$1 p; [ -d "$d" ] || die "no hay paquete que instalar ($d). Compila primero o descarga la versión publicada"
+  [ "$(uname -m)" = x86_64 ] || die "solo Mac x86_64 (hackintosh)"
+  [ "$(sw_vers -buildVersion)" = 24H241 ] || echo "AVISO: macOS $(sw_vers -buildVersion); solo está validado 24H241"
+  ioreg -r -c IOPCIDevice -d 1 -w 0 2>/dev/null | grep -q '"vendor-id" = <de100000>' || die "no hay ninguna tarjeta NVIDIA en el bus PCI"
+  [ "$(csrutil status 2>/dev/null | grep -c enabled)" = 0 ] || echo "AVISO: SIP parece activo; el USB de OpenCore lo ajusta al arrancar"
+  if [ -f "$d/SHA256SUMS" ]; then (cd "$d" && shasum -a 256 -c --quiet SHA256SUMS) || die "las sumas de $d no cuadran: paquete dañado"; fi
+  for p in nvga nvgfb nvgmetal nvgrm; do [ -d "$d/$p" ] || echo "AVISO: el paquete no trae $p (se queda lo instalado)"; done
+  if [ -d "$d/nvgrm" ]; then
+    V_EFI=$(usb_efi) || die "no encuentro el USB de OpenCore conectado"
+    [ -w "$V_EFI/EFI/OC/config.plist" ] || die "$V_EFI está en solo lectura"
+  fi
+}
+
+instalar() {
+  root instalar; local d; d=$(payload "${1:-}") || true; preflight "$d"
+  mkdir -p "$S"; local log=$S/instalar-$(date +%Y%m%d-%H%M%S).log
+  echo "Instalando desde $d (registro: $log)"
+  {
+    if [ ! -d "$S/firmware/620.70.06" ]; then
+      local run; run=$(ls "$d"/NVIDIA-Linux-x86_64-620.70.06.run "$X"/vendor-local/NVIDIA-Linux-x86_64-620.70.06.run "$UH"/Downloads/NVIDIA-Linux-x86_64-620.70.06.run 2>/dev/null | head -1)
+      [ -n "$run" ] || { echo "falta el firmware: pon NVIDIA-Linux-x86_64-620.70.06.run en Descargas y repite"; exit 1; }
+      "$X/kernel/k1/install_firmware.sh" "$run" || exit 1
+    fi
+    "$X/tools/tanda_final.sh" instalar "$d" || exit 1
+    if [ -d "$d/nvgrm" ] && [ -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ]; then "$X/tools/install/b2_usb.sh" "$V_EFI" || exit 1; fi
+    if [ -f "$X/build/libnvg_vkapps.dylib" ]; then "$X/tools/vulkan-apps.sh" --install || exit 1; fi
+  } 2>&1 | tee "$log"
+  [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo $0 volver"
+  { echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
+    echo "usb=$V_EFI"; echo "log=$log"; } > "$ST"
+  mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
+  echo; echo "${G}XNVG INSTALADO.${N} Reinicia, pulsa F12 y elige la USB. Luego: xnvg estado"
+  echo "Si algo va mal: F12 y el disco interno arranca sin el driver; después sudo xnvg volver"
+}
+
+volver() {
+  root volver; [ -f "$ST" ] || die "no hay instalación registrada"
+  local d; d=$(sed -n 's/^dir=//p' "$ST")
+  "$X/tools/tanda_final.sh" vuelta-atras "$d" || die "vuelta atrás incompleta: mira $d/vuelta-atras.txt"
+  local u; u=$(usb_efi) && [ -f "$u/EFI/OC/config.plist.antes-b2" ] && cp "$u/EFI/OC/config.plist.antes-b2" "$u/EFI/OC/config.plist"
+  mv "$ST" "$ST.anterior"; echo "${G}XNVG VUELTA ATRÁS HECHA.${N} Reinicia."
+}
+
+quitar() {
+  root quitar
+  "$X/metal/install/nvgmetal_install.sh" uninstall
+  [ -d /Library/GPUBundles/NVGGL.bundle ] && "$X/gl/gld/nvggl/nvggl_install.sh" uninstall
+  local B; B="$S/vtplugin-quitado-$(date +%Y%m%d-%H%M%S)"
+  [ -d /Library/Video/Plug-Ins/NVGVideoDecoder.bundle ] && mkdir -p "$B" && mv /Library/Video/Plug-Ins/NVGVideoDecoder.bundle "$B/"
+  [ -f /Library/GPUBundles/libnvg_vkapps.dylib ] && "$X/tools/vulkan-apps.sh" --remove
+  "$X/kernel/accel/kext/install_auxkc.sh" remove || echo "AVISO: NVGA sigue en la aux KC"
+  bash "$X/kernel/nvgfb/mac/aux_nvgfb.sh" remove target || echo "AVISO: NVGFB sigue en la aux KC"
+  local u; if u=$(usb_efi); then
+    [ -f "$u/EFI/OC/config.plist.antes-b2" ] && cp "$u/EFI/OC/config.plist.antes-b2" "$u/EFI/OC/config.plist"
+    [ -f "$u/EFI/OC/xnvg-profile.txt" ] && "$X/kernel/k1/k1_usb.sh" uvm "$u"
+  fi
+  rm -f /usr/local/bin/xnvg; [ -f "$ST" ] && mv "$ST" "$ST.quitado"
+  echo "${G}XNVG QUITADO.${N} Copias en $S. Reinicia. (El firmware sigue en $S/firmware; bórralo si quieres.)"
+}
+
+informe() {
+  local t; t=$(mktemp -d /tmp/xnvg-informe.XXXXXX) || die "tmp"; local o=$t/xnu-nvg-informe
+  mkdir -p "$o"; echo "Recogiendo (1-2 min)..."
+  NAV=0; NFA=0; estado > "$o/estado.txt" 2>&1
+  { sw_vers; uname -a; sysctl -n kern.bootargs; sysctl -n kern.boottime; } > "$o/sistema.txt" 2>&1
+  kmutil showloaded --list-only 2>/dev/null | grep -i -E 'theformidable|nvidia|lilu|amfi' > "$o/kexts.txt"
+  for c in XnuNvgRM NVGDisplay NVGFramebuffer NVGAccelerator; do ioreg_of $c > "$o/ioreg-$c.txt"; done
+  system_profiler SPDisplaysDataType > "$o/pantallas.txt" 2>&1
+  log show --last boot --style compact --predicate '(eventMessage CONTAINS[c] "xnvg" OR eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "NVG") AND process != "log"' 2>/dev/null | tail -20000 > "$o/log-arranque.txt"
+  cp /Users/Shared/xnu-nvg/env.txt "$o/" 2>/dev/null; cp "$ST" "$o/" 2>/dev/null
+  mkdir -p "$o/caidas"; find /Library/Logs/DiagnosticReports ~/Library/Logs/DiagnosticReports -maxdepth 1 -mtime -3 \
+    \( -name '*panic*' -o -name 'WindowServer*' -o -name '*GPU*' \) -exec cp {} "$o/caidas/" \; 2>/dev/null
+  local sn; sn=$(ioreg -rd1 -c IOPlatformExpertDevice | sed -n 's/.*"IOPlatformSerialNumber" = "\(.*\)"/\1/p')
+  find "$o" -type f | while read -r f; do
+    sed -i '' -e "s#/Users/$USER#/Users/USUARIO#g" -e "s#$USER#USUARIO#g" -e "s#$(scutil --get ComputerName 2>/dev/null || echo @@)#EQUIPO#g" \
+      ${sn:+-e "s#$sn#SERIE#g"} -E -e 's#([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}#MAC#g' "$f" 2>/dev/null; done
+  local z=$UH/Desktop/xnu-nvg-informe-$(date +%Y%m%d-%H%M).tar.gz
+  tar -czf "$z" -C "$t" xnu-nvg-informe && rm -rf "$t" && echo "${G}Informe listo:${N} $z (sin número de serie, usuario ni direcciones MAC)"
+}
+
+normal() {
+  local e=/Users/Shared/xnu-nvg/env.txt
+  [ -s "$e" ] || { ok "ya no hay ajustes forzados"; return; }
+  mv "$e" "$e.antes-normal" || die "no puedo mover $e"
+  ok "ajustes forzados quitados (copia: $e.antes-normal). Cierra sesión para que WindowServer use los valores por defecto"
+}
+
+case "${1:-estado}" in
+  estado) estado ;;
+  instalar) shift; instalar "${1:-}" ;;
+  volver|vuelta-atras) volver ;;
+  quitar|desinstalar) quitar ;;
+  informe) informe ;;
+  normal) normal ;;
+  ayuda|-h|--help) sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "orden desconocida: $1"; sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
