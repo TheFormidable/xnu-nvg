@@ -76,6 +76,7 @@ struct nv_ctx {
     GLuint fbo, rb_color, rb_depth;     /* NVIDIA side: framebuffer 0 */
     int samples;                        /* the pixel format's (kCGLPFASamples): framebuffer 0 multisampled, resolved */
     GLuint rsfbo, rs_color;             /* single-sample resolve target of a multisampled framebuffer 0 */
+    GLuint rs_depth;                    /* its depth/stencil, made at the first depth or stencil read (0: none yet) */
     int bad_w, bad_h;                   /* a size whose framebuffer 0 was refused: kept the old one, not retried */
     int size_age;                       /* presents since the drawable size was last asked (CGS is a WindowServer call) */
     int apple_ok;                       /* Apple's present framebuffers checked complete at this size */
@@ -496,6 +497,10 @@ static int size_fbo(struct nv_ctx *c, int w, int h, const char *from)
         depth ? "yes" : "none", ed, st_depth, st, gl_get_error(), ok || first ? "" : ": the old one is kept");
     GLuint old[3] = { c->fbo, c->rsfbo, 0 }, oldrb[3] = { c->rb_color, c->rb_depth, c->rs_color };
     if (ok) {
+        if (c->rs_depth) {   /* on the old resolve target: made again at the size of the new one when read */
+            gl_delete_rbs(1, &c->rs_depth);
+            c->rs_depth = 0;
+        }
         c->fbo = fbo, c->rb_color = rbc, c->rb_depth = rbd, c->rsfbo = rsfbo, c->rs_color = rsc;
         c->samples = samples, c->depth = depth;
         c->bad_w = c->bad_h = 0;
@@ -652,18 +657,35 @@ static void w_get_integerv(GLIContext ctx, GLenum pname, GLint *v)
         v[0] = GL_BACK;
 }
 
-static GLuint frame_source(struct nv_ctx *c);
+static GLuint resolve_source(struct nv_ctx *c, GLbitfield mask);
+/* the buffers a glReadPixels format reads */
+static GLbitfield read_mask(GLenum format)
+{
+    switch (format) {
+    case GL_DEPTH_COMPONENT:
+        return GL_DEPTH_BUFFER_BIT;
+    case GL_STENCIL_INDEX:
+        return GL_STENCIL_BUFFER_BIT;
+    case GL_DEPTH_STENCIL:
+        return GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
+    default:
+        return GL_COLOR_BUFFER_BIT;
+    }
+}
 static void w_read_pixels(GLIContext ctx, GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GLenum type, GLvoid *px)
 {
     NVGGL_THUNK_ENTER(ctx);
     struct nv_ctx *c = t_cur;
     GLint rf = 0;
-    if (c && c->samples > 1 && c->read_default && c->fbo) {   /* a multisampled framebuffer 0 reads resolved */
+    if (c && c->samples > 1 && c->fbo) {   /* a multisampled framebuffer 0 reads resolved (color, depth or stencil) */
         gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &rf);
-        gl_bind_fb(GL_READ_FRAMEBUFFER, frame_source(c));
-        gl_read_pixels(x, y, w, h, format, type, px);
-        gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) rf);
-        return;
+        GLuint src;
+        if ((GLuint) rf == c->fbo && (src = resolve_source(c, read_mask(format)))) {
+            gl_bind_fb(GL_READ_FRAMEBUFFER, src);
+            gl_read_pixels(x, y, w, h, format, type, px);
+            gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) rf);
+            return;
+        }
     }
     gl_read_pixels(x, y, w, h, format, type, px);
 }
@@ -1851,25 +1873,55 @@ fail:
     return 0;
 }
 
-/* the framebuffer to read the frame from: framebuffer 0, or its resolve (scissor off: it would clip the blit) */
-static GLuint frame_source(struct nv_ctx *c)
+/* the framebuffer to read framebuffer 0's `mask` buffers from: framebuffer 0 itself, or its single-sample resolve (scissor
+ * off: it would clip the blit). Depth and stencil resolve too: reinicio14, Chess picks squares with glReadPixels of
+ * GL_DEPTH_COMPONENT on its 4-sample framebuffer 0, which read the color-only resolve and raised 0x502 ("Drawable does
+ * not have depth buffer") on every click; Apple's GL resolves depth for such a read. 0 when the depth resolve could not
+ * be made (the caller reads framebuffer 0 and NVIDIA says why). */
+static GLuint resolve_source(struct nv_ctx *c, GLbitfield mask)
 {
     if (c->samples <= 1)
         return c->fbo;
     GLint rf = 0, df = 0;
     gl_get_integerv(GL_READ_FRAMEBUFFER_BINDING, &rf);
     gl_get_integerv(GL_DRAW_FRAMEBUFFER_BINDING, &df);
+    if ((mask & (GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT)) && !c->rs_depth) {
+        GLint prb = 0;
+        gl_get_integerv(GL_RENDERBUFFER_BINDING, &prb);
+        while (gl_get_error())
+            ;
+        gl_gen_rb(1, &c->rs_depth);
+        gl_bind_rb(GL_RENDERBUFFER, c->rs_depth);
+        gl_rb_storage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, c->w, c->h);   /* framebuffer 0's depth format */
+        gl_bind_fb(GL_DRAW_FRAMEBUFFER, c->rsfbo);
+        gl_fb_rb(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, c->rs_depth);
+        GLenum e = gl_get_error(), st = gl_check_fb(GL_DRAW_FRAMEBUFFER);
+        gl_bind_rb(GL_RENDERBUFFER, (GLuint) prb);
+        LOG("NVGGL NVIDIA %p: depth/stencil resolve of framebuffer 0 %dx%d (%d samples): error 0x%x, status 0x%x",
+            (void *) c->cgl, c->w, c->h, c->samples, e, st);
+        if (e || st != GL_FRAMEBUFFER_COMPLETE) {
+            gl_fb_rb(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
+            gl_delete_rbs(1, &c->rs_depth);
+            c->rs_depth = 0;
+            gl_bind_fb(GL_DRAW_FRAMEBUFFER, (GLuint) df);
+            return 0;
+        }
+    }
     const GLboolean sc = gl_is_enabled(GL_SCISSOR_TEST);
     if (sc)
         gl_disable(GL_SCISSOR_TEST);
     gl_bind_fb(GL_READ_FRAMEBUFFER, c->fbo);
     gl_bind_fb(GL_DRAW_FRAMEBUFFER, c->rsfbo);
-    gl_blit_fb(0, 0, c->w, c->h, 0, 0, c->w, c->h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    gl_blit_fb(0, 0, c->w, c->h, 0, 0, c->w, c->h, mask, GL_NEAREST);
     if (sc)
         gl_enable(GL_SCISSOR_TEST);
     gl_bind_fb(GL_READ_FRAMEBUFFER, (GLuint) rf);
     gl_bind_fb(GL_DRAW_FRAMEBUFFER, (GLuint) df);
     return c->rsfbo;
+}
+static GLuint frame_source(struct nv_ctx *c)
+{
+    return resolve_source(c, GL_COLOR_BUFFER_BIT);
 }
 
 /* NVIDIA's frame into the surface: the GPU copies framebuffer 0 into the pack buffer over its video memory. Returns the

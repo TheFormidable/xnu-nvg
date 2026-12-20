@@ -18,7 +18,8 @@
  *   second  an offscreen CGL context made current from here first (Chess has two: NVIDIA's objects shared)
  *   depth   a 24-bit depth buffer in the pixel format, as Chess
  *   metal   a Metal device and a buffer before any GL (Chess maps NVGMetal; ronda 11: the probe did not)
- *   msaa    a 4-sample pixel format: the resolved edge must have mixed pixels
+ *   msaa    a 4-sample pixel format: the resolved edge must have mixed pixels; with depth, framebuffer 0's depth is
+ *           read back as Chess picks (glReadPixels GL_DEPTH_COMPONENT/GL_FLOAT under the cursor): reinicio14, 0x502
  *   retina  wantsBestResolutionOpenGLSurface: the viewport must be the backing size
  *   big     the window starts at the WxH size */
 static int has_opt(int argc, char **argv, const char *o)
@@ -222,7 +223,12 @@ int main(int argc, char **argv)
             [ctx update];
             glGetIntegerv(GL_VIEWPORT, vp);
             glClearColor(0.0f, 0.2f, 0.8f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
+            if (msaa && depth) {   /* the triangle at z 0 (depth 0.5) over a depth of 1 */
+                glClearDepth(1.0);
+                glEnable(GL_DEPTH_TEST);
+                glDepthFunc(GL_LESS);
+            }
+            glClear(GL_COLOR_BUFFER_BIT | (msaa && depth ? GL_DEPTH_BUFFER_BIT : 0));
             if (legacy && p_begin) {
                 p_color3f(1.0f, 0.5f, 0.0f);
                 p_begin(GL_TRIANGLES);
@@ -254,7 +260,12 @@ int main(int argc, char **argv)
                 glViewport(0, 0, (GLsizei) bk.width, (GLsizei) bk.height);
             glGetIntegerv(GL_VIEWPORT, vp);
             glClearColor(0.0f, 0.2f, 0.8f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
+            if (msaa && depth) {   /* the triangle at z 0 (depth 0.5) over a depth of 1 */
+                glClearDepth(1.0);
+                glEnable(GL_DEPTH_TEST);
+                glDepthFunc(GL_LESS);
+            }
+            glClear(GL_COLOR_BUFFER_BIT | (msaa && depth ? GL_DEPTH_BUFFER_BIT : 0));
             if (legacy && p_begin) {
                 p_color3f(1.0f, 0.5f, 0.0f);
                 p_begin(GL_TRIANGLES);
@@ -279,6 +290,17 @@ int main(int argc, char **argv)
                 free(row);
                 printf("GLD_SPY_PROBE msaa sample_buffers=%d samples=%d mixed_edge_pixels=%d in %d rows\n", sb, sn, mixed, rows);
                 extra_ok &= sb == 1 && sn >= 4 && mixed >= rows;   /* at least one antialiased pixel per edge row */
+                if (depth) {
+                    while (glGetError())
+                        ;
+                    GLfloat zc = -1, zk = -1;
+                    glReadPixels(vp[2] / 2, vp[3] / 2, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &zc);
+                    glReadPixels(1, vp[3] - 2, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &zk);
+                    const GLenum ze = glGetError();
+                    printf("GLD_SPY_PROBE msaa depth readback centre %.4f corner %.4f glerror 0x%x\n", zc, zk, ze);
+                    extra_ok &= !ze && zc > 0.45f && zc < 0.55f && zk > 0.999f;
+                    glDisable(GL_DEPTH_TEST);
+                }
             }
             if (retina) {
                 printf("GLD_SPY_PROBE retina scale=%g view=%gx%g backing=%gx%g viewport=%dx%d\n", w.backingScaleFactor,
