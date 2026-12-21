@@ -572,7 +572,8 @@ struct Ctx {
     // the packed 32-bit formats (MTLAttributeFormat 40 Int1010102Normalized, 41 UInt1010102Normalized, 42
     // UChar4Normalized_BGRA): one word, its fields to floats as Metal's vertex fetch does (PB7)
     const unsigned fmtv = at->second.fmt;
-    const bool packed = fmtv == 40 || fmtv == 41 || fmtv == 42;
+    // 54 FloatRG11B10 and 55 FloatRGB9E5: unsigned small floats, three components (w reads 1)
+    const bool packed = fmtv == 40 || fmtv == 41 || fmtv == 42 || fmtv == 54 || fmtv == 55;
     auto fi = fmts.find(fmtv);
     if (!packed && fi == fmts.end()) fail("unsupported", "kernel stage-in attribute format " + Twine(fmtv) + " is not fetched yet");
     const F f = packed ? F{4, 4, 0} : fi->second;
@@ -607,6 +608,24 @@ struct Ctx {
       auto *w = B.CreateLoad(i32(), ep);
       w->setAlignment(Align(4));
       for (unsigned c = 0; c < 4; ++c) {
+        if ((fmtv == 54 || fmtv == 55) && c == 3) { pk[c] = ConstantFP::get(f32(), 1.0); continue; }
+        if (fmtv == 55) {   // 9-bit mantissas sharing the exponent in bits 27-31: m * 2^(e - 24)
+          Value *m = B.CreateAnd(B.CreateLShr(w, B.getInt32(9 * c)), B.getInt32(0x1ff));
+          Value *scale = B.CreateBitCast(B.CreateShl(B.CreateAdd(B.CreateLShr(w, B.getInt32(27)), B.getInt32(103)), B.getInt32(23)), f32());
+          pk[c] = B.CreateFMul(B.CreateUIToFP(m, f32()), scale);
+          continue;
+        }
+        if (fmtv == 54) {   // r, g: 5-bit exponent + 6-bit mantissa (bits 0-10, 11-21); b: 5 + 5 (bits 22-31)
+          const unsigned mb = c == 2 ? 5 : 6;
+          Value *v = B.CreateAnd(B.CreateLShr(w, B.getInt32(11 * c)), B.getInt32((1u << (mb + 5)) - 1));
+          Value *e = B.CreateLShr(v, B.getInt32(mb)), *m = B.CreateAnd(v, B.getInt32((1u << mb) - 1));
+          Value *frac = B.CreateShl(m, B.getInt32(23 - mb));
+          Value *biased = B.CreateSelect(B.CreateICmpEQ(e, B.getInt32(31)), B.getInt32(255), B.CreateAdd(e, B.getInt32(112)));
+          Value *normal = B.CreateBitCast(B.CreateOr(B.CreateShl(biased, B.getInt32(23)), frac), f32());
+          Value *tiny = B.CreateFMul(B.CreateUIToFP(m, f32()), ConstantFP::get(f32(), std::ldexp(1.0, -14 - (int)mb)));
+          pk[c] = B.CreateSelect(B.CreateICmpEQ(e, B.getInt32(0)), tiny, normal);
+          continue;
+        }
         if (fmtv == 42) {   // bytes b, g, r, a in memory
           Value *b = B.CreateAnd(B.CreateLShr(w, B.getInt32(8 * (c == 0 ? 2 : c == 2 ? 0 : c))), B.getInt32(0xff));
           pk[c] = B.CreateFMul(B.CreateUIToFP(b, f32()), ConstantFP::get(f32(), 1.0 / 255.0));

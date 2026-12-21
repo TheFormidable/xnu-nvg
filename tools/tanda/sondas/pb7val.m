@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // pb7val BUNDLE: audit PB7 on the GPU through NVGMetal. Kernel [[stage_in]] with the packed formats Int1010102Normalized,
-// UInt1010102Normalized and UChar4Normalized_BGRA, value by value, and [[barycentric_coord]] at centroid_perspective in a
+// UInt1010102Normalized, UChar4Normalized_BGRA, FloatRG11B10 and FloatRGB9E5, value by value, and [[barycentric_coord]] at centroid_perspective in a
 // pass without MSAA, which must give the same pixels as center_perspective. One line per case, then PB7VAL PASS|FAIL.
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -26,7 +26,15 @@ static void stageCase(const char *name, MTLAttributeFormat fmt)
     for (uint32_t i = 0; i < N; i++) {
         uint32_t w = i * 0x9e3779b9u + 0x12345u; words[i] = w;
         for (int c = 0; c < 4; c++) {
-            if (fmt == MTLAttributeFormatUChar4Normalized_BGRA) want[i][c] = ((w >> (8 * (c == 0 ? 2 : c == 2 ? 0 : c))) & 255) / 255.0f;
+            if (fmt == MTLAttributeFormatFloatRG11B10 || fmt == MTLAttributeFormatFloatRGB9E5) {
+                if (c == 3) want[i][c] = 1.0f;
+                else if (fmt == MTLAttributeFormatFloatRGB9E5) want[i][c] = ldexpf((w >> (9 * c)) & 511, (int)(w >> 27) - 24);
+                else {
+                    const int mb = c == 2 ? 5 : 6; const uint32_t v = (w >> (11 * c)) & ((1u << (mb + 5)) - 1), ex = v >> mb, m = v & ((1u << mb) - 1);
+                    want[i][c] = ex == 31 ? (m ? NAN : INFINITY) : ex ? ldexpf((1u << mb) + m, (int)ex - 15 - mb) : ldexpf(m, -14 - mb);
+                }
+            }
+            else if (fmt == MTLAttributeFormatUChar4Normalized_BGRA) want[i][c] = ((w >> (8 * (c == 0 ? 2 : c == 2 ? 0 : c))) & 255) / 255.0f;
             else {
                 const int bits = c == 3 ? 2 : 10; uint32_t f = (w >> (10 * c)) & ((1u << bits) - 1);
                 if (fmt == MTLAttributeFormatUInt1010102Normalized) want[i][c] = f / (float)((1u << bits) - 1);
@@ -48,7 +56,7 @@ static void stageCase(const char *name, MTLAttributeFormat fmt)
     [c setComputePipelineState:p]; [c setBuffer:in offset:0 atIndex:0]; [c setBuffer:out offset:0 atIndex:1];
     [c dispatchThreads:MTLSizeMake(N, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)]; [c endEncoding]; [cb commit]; [cb waitUntilCompleted];
     const float *r = out.contents; unsigned bad = 0, first = 0;
-    for (unsigned i = 0; i < N; i++) for (int k = 0; k < 4; k++) if (fabsf(r[i * 4 + k] - want[i][k]) > 1e-4f) { if (!bad++) first = i; break; }
+    for (unsigned i = 0; i < N; i++) for (int k = 0; k < 4; k++) if ((isnan(want[i][k]) ? !isnan(r[i * 4 + k]) : isinf(want[i][k]) ? r[i * 4 + k] != want[i][k] : fabsf(r[i * 4 + k] - want[i][k]) > 1e-4f * fmaxf(1.0f, fabsf(want[i][k])))) { if (!bad++) first = i; break; }
     if (bad) printf("%-12s FAIL %u of %u wrong, first %u: %g %g %g %g (want %g %g %g %g)\n", name, bad, N, first, r[first * 4], r[first * 4 + 1], r[first * 4 + 2], r[first * 4 + 3], want[first][0], want[first][1], want[first][2], want[first][3]);
     else printf("%-12s ok   %u values\n", name, N);
     fails += bad != 0 || cb.status != MTLCommandBufferStatusCompleted;
@@ -87,6 +95,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     stageCase("int1010102n", MTLAttributeFormatInt1010102Normalized);
     stageCase("uint1010102n", MTLAttributeFormatUInt1010102Normalized);
     stageCase("uchar4bgra", MTLAttributeFormatUChar4Normalized_BGRA);
+    stageCase("rg11b10f", MTLAttributeFormatFloatRG11B10);
+    stageCase("rgb9e5f", MTLAttributeFormatFloatRGB9E5);
     NSData *a = draw(@"fc"), *z = draw(@"fz");
     if (a && z) {
         const float *pa = a.bytes, *pz = z.bytes; unsigned covered = 0, diff = 0, sum = 0;
