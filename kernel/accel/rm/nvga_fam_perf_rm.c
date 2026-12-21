@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md §12), written from the clean-room specification (spec 09 §2),
- * NVIDIA's public open-gpu-kernel-modules 620.70.06 control headers and NVGA's own code only.
+ * NVIDIA's public open-gpu-kernel-modules control headers from the selected release and NVGA's own code only.
  *
  * PerformanceStatistics: the RM reads (nvga_fam_perf_rm.h).
  */

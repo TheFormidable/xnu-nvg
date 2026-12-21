@@ -3,7 +3,7 @@
  * callback. See nvga_rm.h and docs/NVGA-A4-copy-engine.md.
  *
  * The channel is NVKMS's kernel CE channel (src/common/unix/nvidia-push/src/nvidia-push-init.c, nvkms-difr.c and
- * nvkms-rm.c AllocGpuVASpace of 620.70.06) built through the same RM ops NVKMS calls (rm_kernel_rmapi_op): the client's
+ * nvkms-rm.c AllocGpuVASpace from the selected NVIDIA release) built through the same RM ops NVKMS calls (rm_kernel_rmapi_op): the client's
  * default VA space as NV01_MEMORY_VIRTUAL, notifiers and the error context DMA, a naturally aligned pushbuffer with
  * its GPFIFO, USERD in video memory, the GPFIFO channel on COPY(i), BIND and SCHEDULE, the work-submit token, the
  * usermode doorbell, the CE object and its SET_OBJECT. The copy methods are UVM's memcopy for this class family

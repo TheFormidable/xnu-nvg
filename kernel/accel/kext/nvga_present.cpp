@@ -50,20 +50,20 @@ extern "C" {
 #include "nvga_gamma_fb.h"   // C++ (IOService *): outside the extern "C" block
 
 // struct NvKmsKapiPrivImportSemaphoreSurfaceParams of src/nvidia-modeset/kapi/interface/nvkms-kapi-private.h
-// (620.70.06), copied: that header pulls the whole NVKMS API in. NVKMS refuses any other size (nvkms-kapi-sync.c).
+// from the selected OGKM release, copied: that header pulls the whole NVKMS API in. NVKMS refuses any other size (nvkms-kapi-sync.c).
 struct nvga_kapi_import_ss {
     NvHandle hClient;
     NvHandle hSemaphoreSurface;
     NvU64 semaphoreSurfaceSize;
 };
 static_assert(sizeof(struct nvga_kapi_import_ss) == 16 && offsetof(struct nvga_kapi_import_ss, semaphoreSurfaceSize) == 8,
-              "NvKmsKapiPrivImportSemaphoreSurfaceParams (620.70.06)");
+              "NvKmsKapiPrivImportSemaphoreSurfaceParams (selected OGKM release)");
 #if __has_include("nvga_wsurf.h")
 #include "nvga_wsurf.h"   // A6 (PR #53): WindowServer's legacy swap (submitSwapCopy) comes here
 #define NVGA_HAVE_WSURF 1
 #endif
 
-// The NVKMS formats nvga_present_core.h names by value are NVKMS's (620.70.06)
+// The NVKMS formats nvga_present_core.h names by value come from the selected OGKM release
 static_assert(NvKmsSurfaceMemoryFormatA8R8G8B8 == NVGA_NVKMS_A8R8G8B8, "nvkms format");
 static_assert(NvKmsSurfaceMemoryFormatX8R8G8B8 == NVGA_NVKMS_X8R8G8B8, "nvkms format");
 static_assert(NvKmsSurfaceMemoryFormatA2B10G10R10 == NVGA_NVKMS_A2B10G10R10, "nvkms format");
