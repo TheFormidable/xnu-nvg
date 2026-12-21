@@ -6,8 +6,8 @@
  * (OSKextRequestResource), but a kext that OpenCore injects has no bundle on disk for the kext daemon to read them
  * from, and gsp_ga10x.bin plus ucodes_ga10x.bin are 74 MB together. So the files are read from one fixed directory on
  * disk, NVXNU_FW_DIR, the way Linux reads its firmware directory:
- *   - only the four files the selected NVIDIA runfile ships its firmware (from the pinned versioned archive,
- *     sha256 29118e3a...afd4b1), each checked for its exact size and SHA-1 before the RM sees a byte of it. The GPU
+ *   - only firmware files recorded in the generated allowlist for the exact NVIDIA runfile used by this build; each
+ *     file is checked for its exact size and SHA-1 before the RM sees a byte of it. The GPU
  *     checks the signature of what it boots itself; this check only makes sure the file on disk is NVIDIA's file of
  *     this version and not a partial copy, another version or anything else;
  *   - any other name the RM asks for (gsp_log_*, bindata_image) is not shipped by that package, so the answer is "no
@@ -16,7 +16,7 @@
  *     after every volume is mounted (D-K21). The XNU side reads on a kernel thread of its own, with the kernel's
  *     credentials, so a sandboxed caller cannot make the read fail.
  * The files are NVIDIA's; this repository does not carry them. kernel/k1/install_firmware.sh puts them in place from
- * NVIDIA's package and checks the same sizes and digests.
+ * NVIDIA's matching package and checks the generated version-specific sizes and digests.
  */
 #define NV_FIRMWARE_FOR_NAME(name) name ".bin"  /* before nv.h, which includes nv-firmware.h */
 #include "os-interface.h"

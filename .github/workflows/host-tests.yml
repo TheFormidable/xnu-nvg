@@ -52,9 +52,9 @@ jobs:
 
       # NVGFramebuffer core against NVIDIA's official 620.85.02 KAPI headers (no GPU, no IOKit)
       - run: |
-          git clone -q --depth 1 --branch 620.85.02 --filter=blob:none --sparse https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm6208585-kapi
-          git -C /tmp/ogkm6208585-kapi sparse-checkout set src/nvidia-modeset/kapi/interface src/nvidia-modeset/interface src/common/inc src/common/sdk/nvidia/inc kernel-open/common/inc src/common/shared/inc
-          bash kernel/nvgfb/host/run_host_tests.sh /tmp/ogkm6208585-kapi /tmp/nvgfb
+          git clone -q --depth 1 --branch 620.85.02 --filter=blob:none --sparse https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm62085-kapi
+          git -C /tmp/ogkm62085-kapi sparse-checkout set src/nvidia-modeset/kapi/interface src/nvidia-modeset/interface src/common/inc src/common/sdk/nvidia/inc kernel-open/common/inc src/common/shared/inc
+          bash kernel/nvgfb/host/run_host_tests.sh /tmp/ogkm62085-kapi /tmp/nvgfb
 
   # K-UVM U1, a job of its own so it runs whatever the native steps above do
   ukc:
@@ -75,7 +75,16 @@ jobs:
           command -v llvm-nm >/dev/null || sudo ln -sf "$(ls /usr/bin/llvm-nm-* | sort -V | tail -1)" /usr/local/bin/llvm-nm
           git clone -q --depth 1 --branch 620.85.02 https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm-full
           bash kernel/k0c/build_rm_macho.sh /tmp/ogkm-full /tmp/k0c
-          bash kernel/xnu/build_layer.sh /tmp/ogkm-full /tmp/k0c /tmp/layer
+          mkdir -p /tmp/xnvg-fw-profile
+          cat > /tmp/xnvg-fw-profile/nvxnu_firmware_profile.h <<'EOF'
+          /* Compile-only fixture. Synthetic metadata, not firmware and never used for a kext build. */
+          static const struct nvxnu_fw_file nvxnu_fw_files[] = {
+              { "gsp_ga10x.bin", 1u, "0000000000000000000000000000000000000000" },
+              { "ucodes_ga10x.bin", 1u, "0000000000000000000000000000000000000000" },
+          };
+          #define NVXNU_FW_FILE_COUNT 2u
+          EOF
+          bash kernel/xnu/build_layer.sh /tmp/ogkm-full /tmp/k0c /tmp/layer /tmp/xnvg-fw-profile/nvxnu_firmware_profile.h 620.85.02
           test ! -s /tmp/layer/failed.txt || { cat /tmp/layer/failed.txt; head -60 /tmp/layer/errors.log; exit 1; }
           bash kernel/xnu/host/run_conformance.sh /tmp/ogkm-full /tmp/k0c /tmp/conf
           bash kernel/uvm/check_u2_link.sh /tmp/k0c /tmp/layer /tmp/ukc-gate

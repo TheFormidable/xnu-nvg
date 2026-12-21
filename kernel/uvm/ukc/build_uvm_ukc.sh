@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# U1 (K-UVM) gate: compile NVIDIA's nvidia-uvm 620.70.06 (kernel-open/nvidia-uvm, unmodified) against ukc, our own
+# U1 (K-UVM) gate: compile NVIDIA's nvidia-uvm from the selected supported OGKM tag (unmodified) against ukc, our own
 # Linux compatibility layer, as x86_64 macOS kernel objects; then list what the objects still leave undefined.
 # Cloud or Mac, no GPU; nothing is linked into a kext and nothing is loaded.
 #

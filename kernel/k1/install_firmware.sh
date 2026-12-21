@@ -25,7 +25,10 @@ TMP=$(mktemp -d "$BASE/.$VER.install.XXXXXX") || die "cannot create staging dire
 BACKUP=""
 cleanup() {
   [ -z "$TMP" ] || [ ! -d "$TMP" ] || rm -rf "$TMP"
-  if [ -n "$BACKUP" ] && [ -d "$BACKUP" ] && [ ! -d "$DST" ]; then mv "$BACKUP" "$DST"; fi
+  if [ -n "$BACKUP" ] && [ -d "$BACKUP" ]; then
+    [ ! -d "$DST" ] || rm -rf "$DST"
+    mv "$BACKUP" "$DST"
+  fi
 }
 trap cleanup EXIT
 for f in gsp_ga10x.bin ucodes_ga10x.bin gsp_tu10x.bin ucodes_tu10x.bin; do
