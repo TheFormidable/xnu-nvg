@@ -34,7 +34,8 @@ El instalador valida origen y copia, intercambia el directorio destino de forma 
 - Bibliotecas NVIDIA user-space con nombres `.so.620.85.02`.
 - Firmware extraído del `.run` oficial y validado contra su manifiesto.
 - Perfil GSP de XNU generado desde bytes reales, no desde tamaños/hashes de `.70.06`.
-- Build NVGRM/K1, NVGDisplay, NVGA y NVGUVM contra OGKM `.85.02`.
+- Build NVGRM/K1, NVGDisplay, NVGA/NVGAControl y NVGUVM contra OGKM `.85.02`.
+- Generación de stubs CUDA (`libcuda`, `libnvidia-ml`, PTX compiler) desde los SONAME de la versión seleccionada.
 - CI host-side y pruebas de contrato/compilación sin cargar kexts. Los harnesses que compilan `nvxnu_firmware.c` reciben un header sintético de pruebas como dependencia de compilación; jamás se instala ni se usa en un K1 real.
 
 No se mezclan OGKM, blobs GSP ni bibliotecas de versiones distintas. `620.70.06` se conserva como opción explícita de reproducción.

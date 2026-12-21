@@ -3,16 +3,21 @@
 # On macOS it builds the Mach-O library; on Linux the same sources as an ELF library, only to run the test.
 set -euo pipefail
 cd "$(dirname "$0")"; R=$(cd ../.. && pwd); O=${1:-$R/build}; mkdir -p "$O"
-D=$(printenv NVG_DRIVER_DIR || true); [ -n "$D" ] || D=$R/vendor-local/620.70.06
+DRIVER_VERSION=${NVG_DRIVER_VERSION:-620.85.02}
+case "$DRIVER_VERSION" in 620.70.06|620.85.02) ;; *) echo "CUDA_DYLIB unsupported NVIDIA version: $DRIVER_VERSION" >&2; exit 2;; esac
+D=$(printenv NVG_DRIVER_DIR || true); [ -n "$D" ] || D=$R/vendor-local/$DRIVER_VERSION
+[ "$(basename "$D")" = "$DRIVER_VERSION" ] || { echo "NVG_DRIVER_DIR must end in /$DRIVER_VERSION" >&2; exit 2; }
+D=$(cd "$D" && pwd -P)
+
 G=$O/cuda-gen; mkdir -p "$G"
 if [ "$(uname -s)" = Darwin ]; then
   cc=(xcrun --sdk macosx clang -arch x86_64); fmt=macho; lib=libcuda.dylib; rt=libnvg_vulkan.dylib
-  shared=(-dynamiclib -install_name @rpath/libcuda.dylib -compatibility_version 1 -current_version 620.70.6)
+  shared=(-dynamiclib -install_name @rpath/libcuda.dylib -compatibility_version 1 -current_version $DRIVER_VERSION)
   rpath=(-Wl,-rpath,@loader_path)
 else
   cc=(cc); fmt=elf; lib=libcuda.so; rt=libnvg_vulkan.so; shared=(-shared -fPIC -Wl,-soname,libcuda.so -Wl,-z,defs); rpath=(-Wl,-rpath,'$ORIGIN')
 fi
-python3 -I gen_cuda_dylib.py "$D/libcuda.so.620.70.06" "$G/nvg_cuda_stubs.S" "$G/nvg_cuda_names.h" $fmt
+python3 -I gen_cuda_dylib.py "$D/libcuda.so.$DRIVER_VERSION" "$G/nvg_cuda_stubs.S" "$G/nvg_cuda_names.h" $fmt
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -I"$G" "${shared[@]}" nvg_cuda_dylib.c "$G/nvg_cuda_stubs.S" -o "$O/$lib"
 # The CUDA toolkit's libraries, when their vendor files are in the driver directory: the same trampolines.
 #   toolkit VENDOR_FILE GUEST_SONAME NAME REGEX
@@ -29,9 +34,9 @@ toolkit libcudart.so.12 libcudart.so.12 cudart '^(cuda|__cuda)'
 toolkit libnvrtc.so.12 libnvrtc.so.12 nvrtc '^nvrtc'
 toolkit libcublas.so.12 libcublas.so.12 cublas '^cublas'
 toolkit libcublasLt.so.12 libcublasLt.so.12 cublasLt '^cublasLt'
-toolkit libnvidia-ml.so.620.70.06 libnvidia-ml.so.1 nvidia-ml '^nvml'   # NVML (driver pack), for monitoring tools
+toolkit libnvidia-ml.so.$DRIVER_VERSION libnvidia-ml.so.1 nvidia-ml '^nvml'   # NVML (driver pack), for monitoring tools
 # NVIDIA's PTX compiler and fat-binary library, behind the two commands a CUDA compiler driver runs (tools/)
-toolkit libnvidia-ptxjitcompiler.so.620.70.06 libnvidia-ptxjitcompiler.so.1 nvptxcompiler '^nvPTXCompiler'
+toolkit libnvidia-ptxjitcompiler.so.$DRIVER_VERSION libnvidia-ptxjitcompiler.so.1 nvptxcompiler '^nvPTXCompiler'
 toolkit libnvfatbin.so.12 libnvfatbin.so.12 nvfatbin '^nvFatbin'
 # host test: a stand-in runtime in a directory of its own, named like the real one
 T=$O/cuda-test; rm -rf "$T"; mkdir -p "$T"

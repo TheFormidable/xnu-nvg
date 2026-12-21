@@ -4,7 +4,7 @@
 #
 #   kernel/accel/control/build_kext.sh OGKM_TREE OUT_DIR
 #
-# OGKM_TREE: NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: vendor-local/ogkm620);
+# OGKM_TREE: NVIDIA's open-gpu-kernel-modules at the selected supported version, unmodified;
 # only its headers are used (nvga_rm.c speaks the RM's own structures). Steps, logged to OUT_DIR/build.log, summary in
 # OUT_DIR/nvga-a3a-build.txt:
 #   1. the C core (src/nvga_core.c) and the RM backend (rm/nvga_rm.c) as kernel objects; the IOKit side
@@ -27,7 +27,9 @@ LOG=$O/build.log; SUM=$O/nvga-a3a-build.txt
 : > "$LOG"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }
 die() { say "STOP: $*"; say "NVGA A3a BUILD FAIL"; exit 1; }
-grep -q '^NVIDIA_VERSION *= *620.70.06' "$T/version.mk" || die "$T is not open-gpu-kernel-modules 620.70.06"
+NVIDIA_VERSION=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
+case "$NVIDIA_VERSION" in 620.70.06|620.85.02) ;; *) die "$T has unsupported NVIDIA version $NVIDIA_VERSION";; esac
+say "NVIDIA kernel headers: $NVIDIA_VERSION"
 SDK=$(xcrun --show-sdk-path); KH="$SDK/System/Library/Frameworks/Kernel.framework/Headers"
 NV=(-I "$T/src/common/sdk/nvidia/inc" -I "$T/src/common/inc" -I "$T/kernel-open/common/inc"
     -I "$T/src/nvidia/arch/nvalloc/unix/include" -I "$T/src/common/shared/inc" -I "$T/src/nvidia/interface")
