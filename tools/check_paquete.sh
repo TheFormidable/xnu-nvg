@@ -47,24 +47,26 @@ paquete() {
   # 3) +x inside the package
   local f lst="" n=0
   while IFS= read -r -d '' f; do shebang "$f" && [ ! -x "$f" ] && { n=$((n+1)); lst="$lst ${f#"$P"/}"; }
-  done < <(find "$P" -type f ! -name '*.py' -print0)
+  done < <(find -L "$P" -type f ! -name '*.py' -print0)
   [ $n = 0 ] && ok "scripts del paquete ejecutables" || bad "$n scripts del paquete sin +x:$lst"
   # 4) one NVIDIA version in binaries and plists
   local V=""; [ -f "$P/DRIVER" ] && V=$(tr -d ' \n' < "$P/DRIVER"); [ -f "$P/payload/DRIVER" ] && V=$(tr -d ' \n' < "$P/payload/DRIVER")
   [ -n "$V" ] || V=$(default_ver)
   if [ -z "$V" ]; then skip "versión: sin DRIVER en el paquete ni driver_versions"; else
     local other
-    other=$( { find "$P" -type f -print | grep -E "$VRE" | grep -vF "$V" | sed 's#^#nombre #';
-      grep -rlaE "$VRE" "$P" 2>/dev/null | while IFS= read -r f; do
-        shebang "$f" && continue; case $f in *.md|*.txt|*/SHA256SUMS|*.log) continue;; esac
+    other=$( { find -L "$P" -type f -print | grep -E "$VRE" | grep -vF "$V" | sed 's#^#nombre #';
+      grep -RlaE "$VRE" "$P" 2>/dev/null | while IFS= read -r f; do
+        shebang "$f" && continue; case $f in (*.md|*.txt|*/SHA256SUMS|*.log) continue;; esac   # (pattern: bash 3.2 inside $( )
         o=$(grep -aoE "$VRE" "$f" | sort -u | grep -vxF "$V" | tr '\n' ' '); [ -n "$o" ] && echo "$o${f#"$P"/}"; done; } | head -20)
     [ -z "$other" ] && ok "todo el paquete es NVIDIA $V" || bad "piezas con otra versión que $V:
 $other"
   fi
   # 5) undefined symbols of every kext, against the kexts of the package it declares in OSBundleLibraries
   local k ids libs id pv r prov
-  KX=$(find "$P" -name '*.kext' -type d -prune ! -path '*/efi-kexts/*' | sort)   # bash 3.2 (macOS): no mapfile/declare -A
-  [ -n "$KX" ] || { skip "símbolos: no hay kexts en el paquete"; return; }
+  KX=$(find -L "$P" -name '*.kext' -type d -prune ! -path '*/efi-kexts/*' | sort)   # bash 3.2 (macOS): no mapfile/declare -A
+  if [ -z "$KX" ]; then   # symlinked nvgrm/nvgdisplay (reinicio15b) are followed; a kext folder with no kext is a FAIL
+    for d in nvgrm nvgdisplay nvga nvgfb; do [ -e "$P/$d" ] && { bad "símbolos: $d/ sin ningún .kext"; return; }; done
+    skip "símbolos: no hay kexts en el paquete"; return; fi
   if ! command -v nm >/dev/null || ! command -v kmutil >/dev/null || [ ! -x /usr/libexec/PlistBuddy ] \
      || ! nm -u /usr/bin/true >/dev/null 2>&1; then
     skip "símbolos de $(echo "$KX" | wc -l | tr -d ' ') kexts: sin nm/kmutil/PlistBuddy (Command Line Tools); compilar.sh sí lo comprueba"; return

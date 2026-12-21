@@ -15,5 +15,7 @@ mk; printf '\177ELF..620.70.06..' > "$T/p/nvgmetal/B.bundle/Contents/MacOS/libcu
 mk; : > "$T/p/nvgmetal/libnvidia-glcore.so.620.70.06"; want fail "$T/p"
 mk; chmod -x "$T/p/tools/x.sh"; want fail "$T/p"
 mk; mkdir -p "$T/p/payload"; mv "$T/p/DRIVER" "$T/p/payload/"; echo 620.70.06 > "$T/p/payload/DRIVER"; want fail "$T/p"
+mk; mkdir -p "$T/q"; ln -s "$T/p/nvgmetal" "$T/q/m"; printf '\177ELF 620.70.06' > "$T/p/nvgmetal/z.so"; echo 620.85.02 > "$T/q/DRIVER"; want fail "$T/q"; rm -rf "$T/q"
+mk; mkdir -p "$T/p/nvgrm"; want fail "$T/p"
 want pass --fuente
 [ $f = 0 ] && echo "TEST_CHECK_PAQUETE PASS $n/$n" || { echo "TEST_CHECK_PAQUETE FAIL $f/$n"; exit 1; }
