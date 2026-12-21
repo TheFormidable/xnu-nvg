@@ -249,6 +249,12 @@ int main(void) {
         if (memcmp(want, got, NVG_S3_STATE_SIZE)) { fprintf(stderr, "FAIL tess %s\n", r->name); fails++; }
     }
     { uint8_t st[NVG_S3_STATE_SIZE]; struct nvg_s3_tess bad = { 3, 0, 0, 0 }; CHECK(nvg_s3_state_tess_eval(st, &bad, 0) == -1); }
+    {   /* pb50 tq_st (store: 5) and tq_rst (load and store: 8), quad, fractional odd, ccw */
+        uint8_t st[NVG_S3_STATE_SIZE]; struct nvg_s3_tess q = { NVG_S3_TESS_QUADS, 1, 1, 0 }; uint32_t v;
+        CHECK(nvg_s3_state_tess_eval(st, &q, 1) == 0); memcpy(&v, st + 0x2dc, 4); CHECK(v == 5);
+        memcpy(&v, st + 0x008, 4); CHECK(v == 0x8e7b);
+        CHECK(nvg_s3_state_tess_eval(st, &q, 2) == 0); memcpy(&v, st + 0x2dc, 4); CHECK(v == 8);
+    }
     CHECK(nvg_s3_key_slot(NVG_S3_STAGE_TESS_CONTROL) == 3 && nvg_s3_key_slot(NVG_S3_STAGE_TESS_EVAL) == 4);
     /* K1 2026-12-11 22:45 math_precision: 0xe2a is DSETP with a uniform-register operand (nvdisasm 13.5.37: DSETP.LT.AND P2, PT, R20, UR6, P2) */
     static const uint32_t dsetp[][4] = { { 0x14007e2a, 0x00000006, 0x09741000, 0x001e2400 }, { 0x0000794d, 0, 0, 0 } };

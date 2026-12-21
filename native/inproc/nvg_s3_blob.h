@@ -137,6 +137,7 @@ enum { NVG_S3_TESS_EQUAL = 0, NVG_S3_TESS_ODD = 1, NVG_S3_TESS_EVEN = 2 };
 struct nvg_s3_tess { int domain, spacing, ccw, point_mode; };
 void nvg_s3_state_tess_control(uint8_t state[NVG_S3_STATE_SIZE], int global);
 /* returns 0, or -1 when a field is out of range (the state is then left as nvg_s3_state_graphics) */
+/* global: 0 no device memory, 1 device loads or stores (+0x2dc = 5), 2 both (+0x2dc = 8, pb50 tq_rst) */
 int nvg_s3_state_tess_eval(uint8_t state[NVG_S3_STATE_SIZE], const struct nvg_s3_tess *t, int global);
 
 /* The memory instructions of an NVuc's code, from the opcode classes nvdisasm named (nvg_s3_opclass.h). Returns

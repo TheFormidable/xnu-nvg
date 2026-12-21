@@ -944,7 +944,7 @@ VkResult nvg_shader_tess_plan(struct nvg_shader *s, const struct nvg_render_stat
     int a = nvg_s3_nvuc_memory(e->nvuc, e->nvuc_len, &me), b = nvg_s3_nvuc_memory(f->nvuc, f->nvuc_len, &mf);
     nvg_s3_mem_generic_as_global(&me); nvg_s3_mem_generic_as_global(&mf);
     const char *why = a || b ? "an opcode no disassembled NVuc has shown (nvg_s3_opclass.h)"
-                    : me.global_store || me.surface_store || me.surface_load ? "an evaluation stage that stores or reads storage textures"
+                    /* evaluation stores and storage textures: pb50 tq_st, tq_ss, tq_sl, tq_rst (k1-results/m43t-20261220) */
                     : NULL;   /* a fragment that only reads storage textures: no word (pb41 ofsld, k1-results/m43-20261220) */
     if (why) {
         const struct nvg_s3_mem *bad = a ? &me : &mf;
@@ -956,7 +956,8 @@ VkResult nvg_shader_tess_plan(struct nvg_shader *s, const struct nvg_render_stat
         goto fail;
     }
     struct nvg_s3_tess t = { rs->tess_domain == TESS_QUAD ? NVG_S3_TESS_QUADS : NVG_S3_TESS_TRIANGLES, (int)rs->tess_spacing, rs->tess_ccw != 0, 0 };
-    if (nvg_s3_state_tess_eval(estate, &t, me.global_load)) { if (error) *error = dup_str("nvg_shader: tessellation state out of range"); goto fail; }
+    const int eglobal = me.global_load && me.global_store ? 2 : me.global_load || me.global_store;
+    if (nvg_s3_state_tess_eval(estate, &t, eglobal)) { if (error) *error = dup_str("nvg_shader: tessellation state out of range"); goto fail; }
     nvg_s3_state_graphics_mem(fstate, 1, &mf);
     free(args);
     return VK_SUCCESS;

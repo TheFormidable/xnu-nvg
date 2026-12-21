@@ -208,6 +208,10 @@ int nvg_s3_state_tess_eval(uint8_t st[NVG_S3_STATE_SIZE], const struct nvg_s3_te
     if (t->domain < 0 || t->domain > 2 || t->spacing < 0 || t->spacing > 2) return -1;
     wr32(st + 0x004, domain[t->domain]); wr32(st + 0x008, spacing[t->spacing]); wr32(st + 0x00c, t->ccw ? 0x901 : 0x900);
     if (t->point_mode) wr32(st + 0x010, 1);
+    /* global 2: an evaluation that loads from and stores to device memory exports +0x2dc = 8 (pb50 tq_rst; a store alone,
+     * tq_st, and a load alone, tq_r, export 5; storage-texture loads and stores, tq_ss and tq_sl, nothing: K1 20-dic
+     * k1-results/m43t-20261220) */
+    if (global == 2) wr32(st + 0x2dc, 8);
     return 0;
 }
 
