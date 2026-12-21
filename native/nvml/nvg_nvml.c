@@ -40,6 +40,7 @@ static uint32_t family_of(uint32_t arch) {
 static uint32_t nvml_arch_of(uint32_t rm_arch) {
 #ifdef NVG_NVML_UNVERIFIED_TABLES
     (void)family_of(rm_arch);
+    (void)nvg_nvml_arch_by_family;
     return UINT32_MAX;
 #else
     uint32_t i = family_of(rm_arch) - 5u;   /* unsigned wrap for an unknown family, as in tsapi (subl $5; cmpl $0xd; jbe) */
@@ -49,6 +50,7 @@ static uint32_t nvml_arch_of(uint32_t rm_arch) {
 static uint32_t chip_of(uint32_t arch, uint32_t impl) {
 #ifdef NVG_NVML_UNVERIFIED_TABLES
     (void)arch; (void)impl;
+    (void)nvg_nvml_chips;
     return UINT32_MAX;
 #else
     for (unsigned k = 0; k < NVG_NVML_CHIPS; k++) if (nvg_nvml_chips[k].arch == arch && nvg_nvml_chips[k].impl == impl) return nvg_nvml_chips[k].chip;
