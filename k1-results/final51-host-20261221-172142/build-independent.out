@@ -1,0 +1,283 @@
+FIRMWARE_PROFILE PASS version=620.85.02 files=4
+NVG environment ready: /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/environment.txt
+OGKM: 620.85.02 | Vulkan-Headers: v1.4.370 | LLVM: 20.1.8 | SDK: 26.2
+===== BUILD air2nvvm =====
+air2nvvm.cpp:4162:137: warning: captured structured bindings are a C++20 extension [-Wc++20-extensions]
+ 4162 |       auto u = [&](unsigned i) { unsigned v = 0; if (i >= f.size() || f[i].getAsInteger(10, v)) fail("stage", "--stage-in: bad item " + item.str()); return v; };
+      |                                                                                                                                         ^
+air2nvvm.cpp:4160:13: note: 'item' declared here
+ 4160 |       auto [item, rest] = r.split(';'); r = rest;
+      |             ^
+air2nvvm.cpp:5174:150: warning: 'InsertPosition' is deprecated: Use BasicBlock::iterators for insertion instead [-Wdeprecated-declarations]
+ 5174 |           if (ci->getCalledFunction()->getName() == "llvm.nvvm.begin.psi") new FenceInst(M.getContext(), AtomicOrdering::Acquire, SyncScope::System, ci->getNextNode());
+      |                                                                                                                                                      ^~
+      |                                                                                                                                                      BasicBlock::iterator
+/opt/local/libexec/llvm-20/include/llvm/IR/Instruction.h:55:3: note: 'InsertPosition' has been explicitly marked deprecated here
+   55 |   LLVM_DEPRECATED("Use BasicBlock::iterators for insertion instead",
+      |   ^
+/opt/local/libexec/llvm-20/include/llvm/Support/Compiler.h:234:50: note: expanded from macro 'LLVM_DEPRECATED'
+  234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
+      |                                                  ^
+air2nvvm.cpp:5175:90: warning: 'InsertPosition' is deprecated: Use BasicBlock::iterators for insertion instead [-Wdeprecated-declarations]
+ 5175 |           else new FenceInst(M.getContext(), AtomicOrdering::Release, SyncScope::System, ci);
+      |                                                                                          ^~
+      |                                                                                          BasicBlock::iterator
+/opt/local/libexec/llvm-20/include/llvm/IR/Instruction.h:55:3: note: 'InsertPosition' has been explicitly marked deprecated here
+   55 |   LLVM_DEPRECATED("Use BasicBlock::iterators for insertion instead",
+      |   ^
+/opt/local/libexec/llvm-20/include/llvm/Support/Compiler.h:234:50: note: expanded from macro 'LLVM_DEPRECATED'
+  234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
+      |                                                  ^
+air2nvvm.cpp:5202:61: warning: 'insertBefore' is deprecated: Use iterators as instruction positions [-Wdeprecated-declarations]
+ 5202 |               Instruction *ni = ce->getAsInstruction(); ni->insertBefore(ci); ci->replaceUsesOfWith(ce, ni);
+      |                                                             ^
+/opt/local/libexec/llvm-20/include/llvm/IR/Instruction.h:214:3: note: 'insertBefore' has been explicitly marked deprecated here
+  214 |   LLVM_DEPRECATED("Use iterators as instruction positions", "")
+      |   ^
+/opt/local/libexec/llvm-20/include/llvm/Support/Compiler.h:234:50: note: expanded from macro 'LLVM_DEPRECATED'
+  234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
+      |                                                  ^
+4 warnings generated.
+air2nvvm.cpp:4162:137: warning: captured structured bindings are a C++20 extension [-Wc++20-extensions]
+ 4162 |       auto u = [&](unsigned i) { unsigned v = 0; if (i >= f.size() || f[i].getAsInteger(10, v)) fail("stage", "--stage-in: bad item " + item.str()); return v; };
+      |                                                                                                                                         ^
+air2nvvm.cpp:4160:13: note: 'item' declared here
+ 4160 |       auto [item, rest] = r.split(';'); r = rest;
+      |             ^
+air2nvvm.cpp:5174:150: warning: 'InsertPosition' is deprecated: Use BasicBlock::iterators for insertion instead [-Wdeprecated-declarations]
+ 5174 |           if (ci->getCalledFunction()->getName() == "llvm.nvvm.begin.psi") new FenceInst(M.getContext(), AtomicOrdering::Acquire, SyncScope::System, ci->getNextNode());
+      |                                                                                                                                                      ^~
+      |                                                                                                                                                      BasicBlock::iterator
+/opt/local/libexec/llvm-20/include/llvm/IR/Instruction.h:55:3: note: 'InsertPosition' has been explicitly marked deprecated here
+   55 |   LLVM_DEPRECATED("Use BasicBlock::iterators for insertion instead",
+      |   ^
+/opt/local/libexec/llvm-20/include/llvm/Support/Compiler.h:234:50: note: expanded from macro 'LLVM_DEPRECATED'
+  234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
+      |                                                  ^
+air2nvvm.cpp:5175:90: warning: 'InsertPosition' is deprecated: Use BasicBlock::iterators for insertion instead [-Wdeprecated-declarations]
+ 5175 |           else new FenceInst(M.getContext(), AtomicOrdering::Release, SyncScope::System, ci);
+      |                                                                                          ^~
+      |                                                                                          BasicBlock::iterator
+/opt/local/libexec/llvm-20/include/llvm/IR/Instruction.h:55:3: note: 'InsertPosition' has been explicitly marked deprecated here
+   55 |   LLVM_DEPRECATED("Use BasicBlock::iterators for insertion instead",
+      |   ^
+/opt/local/libexec/llvm-20/include/llvm/Support/Compiler.h:234:50: note: expanded from macro 'LLVM_DEPRECATED'
+  234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
+      |                                                  ^
+air2nvvm.cpp:5202:61: warning: 'insertBefore' is deprecated: Use iterators as instruction positions [-Wdeprecated-declarations]
+ 5202 |               Instruction *ni = ce->getAsInstruction(); ni->insertBefore(ci); ci->replaceUsesOfWith(ce, ni);
+      |                                                             ^
+/opt/local/libexec/llvm-20/include/llvm/IR/Instruction.h:214:3: note: 'insertBefore' has been explicitly marked deprecated here
+  214 |   LLVM_DEPRECATED("Use iterators as instruction positions", "")
+      |   ^
+/opt/local/libexec/llvm-20/include/llvm/Support/Compiler.h:234:50: note: expanded from macro 'LLVM_DEPRECATED'
+  234 | #define LLVM_DEPRECATED(MSG, FIX) __attribute__((deprecated(MSG, FIX)))
+      |                                                  ^
+4 warnings generated.
+AIR2NVVM_BUILD PASS LLVM 20.1.8 (static, /opt/local/libexec/llvm-20/bin/llvm-config) f321b5fd33ebe9b8
+AIR2NVVM_FIXTURES SKIPPED: NVG_BUILD_ONLY=1 (compile-only phase)
+PASS air2nvvm
+===== BUILD native-runtime =====
+Building ABI runtime: ../build/libnvg_abi.dylib
+Apple clang version 17.0.0 (clang-1700.6.4.2)
+Target: x86_64-apple-darwin24.6.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+ABI_RUNTIME_LOAD SKIPPED: NVG_BUILD_ONLY=1 (compile-only phase)
+ABI_RUNTIME_BUILD PASS: /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_abi.dylib
+PASS test_vkredirect (0 fallos)
+/Users/ike/xnu-nvg-work/wt-diario/build/inproc-inventory/icd-report.json
+STATIC_ONLY: 2 libraries, 0 blockers, exports={'vk_icdGetInstanceProcAddr': True, 'vk_icdNegotiateLoaderICDInterfaceVersion': True}
+  INVENTORY_BLOCKERS none
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libEGL_nvidia.so.620.85.02 count=101 (name-only; not a binding verdict)
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-glsi.so.620.85.02 count=129 (name-only; not a binding verdict)
+/Users/ike/xnu-nvg-work/wt-diario/build/inproc-inventory/eglcore-report.json
+STATIC_ONLY: 3 libraries, 1 blockers, exports={'vk_icdGetInstanceProcAddr': False, 'vk_icdNegotiateLoaderICDInterfaceVersion': False}
+  INVENTORY_BLOCKER missing-icd-exports names=vk_icdGetInstanceProcAddr,vk_icdNegotiateLoaderICDInterfaceVersion
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-eglcore.so.620.85.02 count=227 (name-only; not a binding verdict)
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-glsi.so.620.85.02 count=129 (name-only; not a binding verdict)
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-gpucomp.so.620.85.02 count=282 (name-only; not a binding verdict)
+/Users/ike/xnu-nvg-work/wt-diario/build/inproc-inventory/glvkspirv-report.json
+STATIC_ONLY: 1 libraries, 1 blockers, exports={'vk_icdGetInstanceProcAddr': False, 'vk_icdNegotiateLoaderICDInterfaceVersion': False}
+  INVENTORY_BLOCKER missing-icd-exports names=vk_icdGetInstanceProcAddr,vk_icdNegotiateLoaderICDInterfaceVersion
+  INVENTORY_IMPORTS_OUTSIDE_LOCAL_CLOSURE path=libnvidia-glvkspirv.so.620.85.02 count=199 (name-only; not a binding verdict)
+INPROC_INVENTORY PASS /Users/ike/xnu-nvg-work/wt-diario/build/inproc-inventory
+INPROC_MANIFEST PASS modules=5 sha256=5bf85674081b317b3ad4de7f43549ee547a0e172211dc037e5d3de653154d200 totals={"D": 11, "H": 108, "I": 10, "N": 805, "S": 11, "T": 3, "Z": 20}
+NVML_TEST SKIPPED: NVG_BUILD_ONLY=1 (compile-only phase)
+INPROC_OPTIONAL_MANIFEST PASS module=libcuda.so.620.85.02 sha256=945a26dc3cd8fcd8852677271f7b4815cf5e3cf4743d4c1cce2c989fa6930c87 base=5bf85674081b317b totals={"H": 28, "N": 217, "S": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-rtcore.so.620.85.02 sha256=dc753a77e8ea58e9dbe65441214d28f2350d531ec1c7bf38c0e614c97aca516b base=5bf85674081b317b totals={"D": 3, "H": 24, "N": 208, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ptxjitcompiler.so.620.85.02 sha256=30044af9114e419bff566a0aed115cd33dfccd32650cd31f54e3c83276d838d3 base=5bf85674081b317b totals={"H": 19, "N": 97, "S": 3, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvoptix.so.620.85.02 sha256=bec1fd8618b32ab07480e1f9ccafb73b76e8a74e01a560bcc99b758fca2a9298 base=5bf85674081b317b totals={"D": 1, "H": 33, "N": 303, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvrtc.so.12 sha256=fa68f6ccf56fe2b68f585cddc2d7a1df488e19b4937f705eea04f0269a034b46 base=5bf85674081b317b totals={"D": 3, "H": 30, "N": 266, "S": 3, "T": 1, "Z": 5}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvrtc-builtins.so.12.9 sha256=72c0a7a210255ae8e9324d8a2e090924439a2356556754f27d61ed2b01fb7a4a base=5bf85674081b317b totals={"N": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcudart.so.12 sha256=e18af78a57b991d14c5d99ca98cacce6f004e4ed6382467f838606f5c8333c4e base=5bf85674081b317b totals={"D": 1, "H": 14, "N": 138, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcublasLt.so.12 sha256=b5e8902a1f604d5215280da2c8b63b6b1fdd9a0918bf9b04e3702b04f1e32a69 base=5bf85674081b317b totals={"D": 23762, "H": 24, "N": 216, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcublas.so.12 sha256=b55b98a4810f2e1267c68c3398602eb43ad460b530a6f48fcabb6865ad09491c base=5bf85674081b317b totals={"D": 53, "H": 24, "I": 77, "N": 207, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ml.so.620.85.02 sha256=741d9ceb7159655d0f485ba50f6c4a0b35ff8b286d2bff5919ddd876028f0130 base=5bf85674081b317b totals={"H": 27, "I": 9, "N": 189, "S": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvfatbin.so.12 sha256=c35f439cce84e60fe2df9a614e5ae7d51b64a338ebc0375a7f94f9ba809ecbd9 base=5bf85674081b317b totals={"D": 1, "H": 24, "N": 161, "S": 3, "T": 1, "Z": 10}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvJitLink.so.12 sha256=96aec672245e6a225b1fadec44d0109f4a5c10bdc502b318c6c0fd544604308c base=5bf85674081b317b totals={"D": 3, "H": 30, "N": 253, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx.so.620.85.02 sha256=f6ca93175c0241591f9c0d7b76f8aa50b4293432be805e4983fdfffb07948307 base=5bf85674081b317b totals={"D": 1, "H": 32, "N": 174, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-dlss.so.310.9.16 sha256=ca5734375730585073b5697ff3f3f771e987f838fd9250609c8d0b294a33fd28 base=5bf85674081b317b totals={"D": 1, "H": 17, "N": 94, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvg_ngx_probe.so sha256=3f3f72ad97ba9595526c5b7de1c8f43aa3f15c35dc5d75d404ebf6d900e1dda5 base=5bf85674081b317b totals={"D": 2, "H": 17, "N": 56, "S": 2, "T": 1, "Z": 14}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-dlssd.so.310.9.16 sha256=7467e4d60e6577f38c2e64ff9de7e9ffbe68eb8c3a44323e0453765928ac2470 base=5bf85674081b317b totals={"D": 1, "H": 17, "N": 92, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_SKIP libnvidia-ngx-dlssg.so.310.9.16: not present in /Users/ike/xnu-nvg/vendor-local/620.85.02
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-builtin-dlssd.so.310.9.0 sha256=3cf4b0633257b797d8c20a608055c41da4d2d40642c6c40740f90563eb89087a base=5bf85674081b317b totals={"D": 1, "H": 17, "N": 92, "S": 3, "T": 1, "Z": 3}
+00000000000084d0 T _nvg_backend_cpu_rebind_v1
+0000000000008530 T _nvg_backend_cpu_unbind_v1
+0000000000008820 T _nvg_backend_driver_dir_v1
+0000000000008720 T _nvg_backend_errno_v1
+0000000000008400 T _nvg_backend_error_v1
+00000000000085c0 T _nvg_backend_fd_close_v1
+0000000000008580 T _nvg_backend_fd_dup_v1
+0000000000008840 T _nvg_backend_guest_dlerror_v1
+0000000000008780 T _nvg_backend_guest_dlopen_v1
+00000000000087d0 T _nvg_backend_guest_dlsym_v1
+00000000000083a0 T _nvg_backend_identity_v1
+0000000000008410 T _nvg_backend_independent_transport_v1
+0000000000008740 T _nvg_backend_optional_v1
+00000000000083f0 T _nvg_backend_owner_v1
+0000000000008430 T _nvg_backend_rm_stats_v1
+0000000000008420 T _nvg_backend_vendor_symbol_v1
+0000000000008370 T _vk_icdGetInstanceProcAddr
+0000000000008320 T _vk_icdNegotiateLoaderICDInterfaceVersion
+INPROC_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_vulkan.dylib
+PASS native-runtime
+===== BUILD native-ngi =====
+NGI_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_ngi.dylib
+NGI_BUILD_ONLY PASS: test executable compiled, not run
+PASS native-ngi
+===== BUILD native-tools =====
+PASS native-tools
+===== BUILD vulkan-caps-tool =====
+CAPS_DUMP_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvg_caps_dump
+PASS vulkan-caps-tool
+===== BUILD icd-caps-tool =====
+403 structures, 299 formats
+ICD_CAPS_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/icd_caps
+PASS icd-caps-tool
+===== BUILD s3-pipeline-binary =====
+PB_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/test_pipeline_binary 2ec4e25a87a72d9f
+PASS s3-pipeline-binary
+===== BUILD nvgrm-plus-uvm =====
+firmware profile: 620.85.02, generated from verified files in /Users/ike/xnu-nvg/vendor-local/620.85.02/firmware
+K1 build 2026-12-21T22:16:05Z repo cae16628 dirty=33
+sdk 26.2 Apple clang version 17.0.0 (clang-1700.6.4.2)
+k0c: reused /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/k0c
+layer: 33 objects
+uvm: 138 objects (nvidia-uvm, nv_uvm_interface, ukc, glue)
+executable: 17900440 bytes
+bundle: /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext (com.theformidable.xnu-nvg.NVGRM 620.85.02)
+check kmod_info: present
+check libraries (kmutil): 478 symbols resolved, 0 unresolved (libraries.txt, unresolved.txt)
+check OSBundleLibraries: 6 libraries needed, all declared unless listed above
+check FPU/SSE instructions (objects, jump tables excluded): 0
+check largest stack frames (bytes, frames.txt): 1592 _nvGpuOpsGetGpuInfo 1536 _nvGpuOpsQueryCaps 1512 _kmigmgrRestoreFromBootConfig_PF 1448 _kflcnCoreDumpDestructive_IMPL 1288 _knvlinkTrainP2pLinksToActive_IMPL 
+check kmutil print-diagnostics: rc 0, Dependencies: OK (diagnostics.txt, no staging, no load)
+check exports for NVGDisplay: 32 needed, 0 missing (exports.txt)
+check globals also defined by the kernel: 0 (collisions.txt) 
+K1 BUILD PASS
+PASS nvgrm-plus-uvm
+===== BUILD nvgdisplay =====
+D2 build 2026-12-21T22:17:10Z repo cae16628 dirty=33
+sdk 26.2 Apple clang version 17.0.0 (clang-1700.6.4.2)
+NVGRM /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext sha256 8819679d3a82a12a
+d0: reused /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgdisplay/d0
+layer: 6 objects; core still undefined: __bzero memcpy nvkms_lock_pm_from_kapi nvkms_unlock_pm_from_kapi 
+executable: 1642448 bytes
+bundle: /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgdisplay/NVGDisplay.kext (com.theformidable.xnu-nvg.NVGDisplay 620.85.02, needs com.theformidable.xnu-nvg.NVGRM 620.85.02)
+check kmod_info: present
+export nvKmsKapiGetFunctionsTable: yes
+export nvg_display_mem_bar1: yes
+export nvg_display_mem_bar1_put: yes
+from NVGRM: 32 symbols (from-nvgrm.txt)
+check globals also defined by the kernel: 0
+check libraries (kmutil): 300 resolved in Apple's KPIs, 0 not, of which not exported by NVGRM 0 (unresolved.txt)
+check FPU/SSE instructions (objects, jump tables excluded): 0
+check largest stack frames (bytes, frames.txt): 1096 _UpdateEvoLockState 1032 _nvEvoRestoreConsole 936 _nvReadCRC32Evo 936 _EvoUpdateCurrentPalette 936 _EnableLockGroupFlipLock 
+check kmutil print-diagnostics (NVGRM from /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm): rc 0, Dependencies: not checked (NVGRM not installed; the symbol check above stands) (diagnostics.txt, no staging, no load)
+D2 BUILD PASS
+PASS nvgdisplay
+===== BUILD nvgframebuffer =====
+/Users/ike/xnu-nvg-work/wt-diario/kernel/nvgfb/src/NVGFramebuffer.cpp:1994:83: warning: implicit conversion changes signedness: 'int' to 'IOPMPowerFlags' (aka 'unsigned long') [-Wsign-conversion]
+ 1994 |         for (unsigned i = 0; i < kNVGFBPowerStates; i++) st[i].capabilityFlags &= ~kIOPMPreventSystemSleep;
+      |                                                                                ~~ ^~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgframebuffer/target/NVGFramebuffer.kext/Contents/Info.plist: OK
+NVGFB target built: /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgframebuffer/target/NVGFramebuffer.kext/Contents (     430 undefined symbols, listed in /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgframebuffer/target/undefined.txt)
+NVGFB: kmutil resolved all undefined symbols; 5 library dependencies, all declared in OSBundleLibraries
+PASS nvgframebuffer
+===== BUILD nvgaccelerator =====
+family layer: 24H241
+objects: NVGAccelerator.o kmod_info.o nvga_agdc.o nvga_cache.o nvga_ce.o nvga_core.o nvga_event.o nvga_event_core.o nvga_fam_ctx.o nvga_fam_fbreg.o nvga_fam_fbreg_core.o nvga_fam_geom.o nvga_fam_perf.o nvga_fam_perf_core.o nvga_fam_perf_rm.o nvga_fam_pixconv.o nvga_fam_rmc.o nvga_fam_rmc_kext.o nvga_gamma_core.o nvga_gamma_fb.o nvga_gate.o nvga_gpusel.o nvga_layout.o nvga_present.o nvga_present_core.o nvga_rm.o nvga_surf.o nvga_vamap.o nvga_wsurf.o nvgsel_core.o 
+executable: 534768 bytes
+check kmod_info: present
+check __cxa_atexit: not referenced
+check libraries (kmutil): 1060 undefined, all resolved (libraries.txt)
+check public KPI only: check_kpi: 1060 undefined, 0 not linkable by a third-party kext
+check kmutil print-diagnostics: rc 0 (diagnostics.txt, no staging, no load)
+check globals: 0 outside C++/kmod/nvga_ (other-globals.txt), 0 C runtime collisions
+check FPU/SSE instructions: 0
+largest stack frames (bytes): 712 648 632 528 344 
+check vtables (family probe): PASS: 0 errors
+check vtables (kext classes): PASS: 0 errors
+check vtables (A8 contexts): PASS: 0 errors
+check vtables (RMT front): PASS: 0 errors
+NVGA A3m BUILD PASS
+PASS nvgaccelerator
+===== BUILD nvgacontrol =====
+NVIDIA kernel headers: 620.85.02
+objects: NVGAControl.o kmod_info.o nvga_ce.o nvga_core.o nvga_rm.o 
+executable: 152160 bytes
+check kmod_info: present
+check __cxa_atexit: not referenced
+check libraries (kmutil): 352 undefined, all resolved (libraries.txt)
+check public KPI only: check_kpi: 352 undefined, 0 not linkable by a third-party kext
+check kmutil print-diagnostics: rc 0 (diagnostics.txt, no staging, no load)
+check globals: 0 outside C++/kmod/nvga_ (other-globals.txt), 0 C runtime collisions
+check FPU/SSE instructions: 0
+largest stack frames (bytes): 312 240 216 216 200 
+nvga_ctl: built
+NVGA A3a BUILD PASS
+PASS nvgacontrol
+===== BUILD nvgmetal =====
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:31:18: warning: writable resources in non-void vertex function
+vertex probe_out probe_vertex_levels(uint vid [[vertex_id]], texture2d<uint, access::read_write> t [[texture(0)]],
+                 ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:31:98: note: writable texture defined here
+vertex probe_out probe_vertex_levels(uint vid [[vertex_id]], texture2d<uint, access::read_write> t [[texture(0)]],
+                                                                                                 ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:44:18: warning: writable resources in non-void vertex function
+vertex probe_out probe_vertex_writes(uint vid [[vertex_id]], device uint *out [[buffer(0)]], constant uint &base [[buffer(1)]],
+                 ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:44:75: note: writable buffer defined here
+vertex probe_out probe_vertex_writes(uint vid [[vertex_id]], device uint *out [[buffer(0)]], constant uint &base [[buffer(1)]],
+                                                                          ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:45:69: note: writable texture defined here
+                                     texture2d<uint, access::write> t [[texture(0)]])
+                                                                    ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:58:18: warning: writable resources in non-void vertex function
+vertex probe_out probe_vertex_store(uint vid [[vertex_id]], device uint *out [[buffer(0)]])
+                 ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:58:74: note: writable buffer defined here
+vertex probe_out probe_vertex_store(uint vid [[vertex_id]], device uint *out [[buffer(0)]])
+                                                                         ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:67:18: warning: writable resources in non-void vertex function
+vertex probe_out probe_vertex_texstore(uint vid [[vertex_id]], texture2d<uint, access::write> t [[texture(0)]])
+                 ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:67:95: note: writable texture defined here
+vertex probe_out probe_vertex_texstore(uint vid [[vertex_id]], texture2d<uint, access::write> t [[texture(0)]])
+                                                                                              ^
+4 warnings generated.
+warning: writable texture argument t used in non-void vertex function probe_vertex_levels
+warning: writable texture argument t used in non-void vertex function probe_vertex_writes
+warning: writable texture argument t used in non-void vertex function probe_vertex_texstore
+NVGMETAL_BUILD PASS 0679d9dffface888 /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/metal/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+PASS nvgmetal
+===== BUILD nvgmetal-package =====
+/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/metal/install/NVGMetal.bundle/Contents/MacOS/NVGVideoDecoder: replacing existing signature
+/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/metal/install/NVGMetal.bundle: replacing existing signature
+NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/metal/install/NVGMetal.bundle normal driver 620.85.02 frontal 2ffc0ebbd9a3dec9 2801 MiB
+PASS nvgmetal-package
+NVG_BUILD_ONLY PASS: compilation complete; no tests, GPU execution, install, or EFI/USB writes
+Artifacts: /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b
+Native runtime: /Users/ike/xnu-nvg-work/wt-diario/build
