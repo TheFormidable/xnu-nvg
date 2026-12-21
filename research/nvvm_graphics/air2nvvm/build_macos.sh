@@ -48,6 +48,11 @@ if "$LC" --link-static --libs core bitreader bitwriter irreader passes transform
     sys="$sys $l"
   done
   LIBS="$("$LC" --link-static --ldflags) $("$LC" --link-static --libs core bitreader bitwriter irreader passes transformutils analysis ipo)$sys"
+  # an LLVM prefix with its own libc++ (tools/toolchain.sh, conda-forge): no -L into it, or the link takes that
+  # @rpath/libc++.1.dylib instead of the system's and NVGMetal would not load on another Mac
+  if [ -f "$("$LC" --prefix)/lib/libc++.dylib" ]; then
+    LIBS="$("$LC" --link-static --libfiles core bitreader bitwriter irreader passes transformutils analysis ipo | tr '\n' ' ')$sys"
+  fi
   how=static
 else
   LIBS="$("$LC" --ldflags) -lLLVM -Wl,-rpath,$("$LC" --libdir)"; how=shared
