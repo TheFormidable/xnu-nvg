@@ -719,7 +719,8 @@ static NSString *pass_res_name(id r, NSUInteger usage)
     NSNumber *w = [pass_writer() objectForKey:t];
     os_unfair_lock_unlock(&writer_lk);
     return [NSString stringWithFormat:@"tex pf%lu %lux%lu st%lu u%lx%s from %@", (unsigned long)t.pixelFormat, (unsigned long)t.width,
-            (unsigned long)t.height, (unsigned long)t.storageMode, (unsigned long)usage, t.heap ? " heap" : "", w ?: @"-"];
+            (unsigned long)t.height, (unsigned long)t.storageMode, (unsigned long)usage, t.parentTexture ? " view" : t.heap ? " heap" : "",
+            w ?: (t.parentTexture ? [NSString stringWithFormat:@"parent pf%lu", (unsigned long)t.parentTexture.pixelFormat] : @"-")];
 }
 void NVGMTLPassDumpUse(id cb, id resource, NSUInteger usage, BOOL heap)
 {
