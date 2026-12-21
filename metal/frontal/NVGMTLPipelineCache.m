@@ -61,6 +61,35 @@ static NSString *app_id(void)
     return s.length && ![s isEqualToString:@"."] && ![s isEqualToString:@".."] ? s : @"_";
 }
 
+/* where NVGMetal's caches go: the first folder that takes a real write (access(W_OK) says yes for folders a sandbox then
+ * refuses). Chromium's GPU sandbox allows $TMPDIR/TemporaryItems, not the user cache folder; without it every GPU process
+ * compiled all of its pipelines again. */
+NSString *NVGMTLCacheBase(void)
+{
+    static NSString *base;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableArray<NSString *> *c = [NSMutableArray array];
+        char ucd[PATH_MAX];
+        const size_t n = confstr(_CS_DARWIN_USER_CACHE_DIR, ucd, sizeof ucd);
+        if (n && n <= sizeof ucd) [c addObject:[NSString stringWithUTF8String:ucd]];
+        [c addObject:[NSTemporaryDirectory() stringByAppendingPathComponent:@"TemporaryItems"]];
+        for (NSString *d in c) {
+            NSString *dir = [d stringByAppendingPathComponent:@"com.theformidable.nvgmetal"];
+            if (![[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL]) continue;
+            char probe[PATH_MAX];
+            if ((size_t)snprintf(probe, sizeof probe, "%s/.probe.XXXXXX", dir.fileSystemRepresentation) >= sizeof probe) continue;
+            const int fd = mkstemp(probe);
+            if (fd < 0) continue;
+            close(fd);
+            unlink(probe);
+            base = dir;
+            return;
+        }
+    });
+    return base;
+}
+
 struct nvg_shader_cache *NVGMTLAppCacheOpen(const struct nvg_device_caps *caps, NSString *templates, NSString *dp_templates,
                                             NSString *compute_layout, struct nvg_sc_id *identity, BOOL *has_identity)
 {
@@ -78,11 +107,9 @@ struct nvg_shader_cache *NVGMTLAppCacheOpen(const struct nvg_device_caps *caps, 
         return NULL;
     }
     *has_identity = YES;
-    char dir[PATH_MAX];
-    size_t n = confstr(_CS_DARWIN_USER_CACHE_DIR, dir, sizeof dir);
-    if (!n || n > sizeof dir) { NVGMTLLog("pipeline cache off: no user cache directory"); return NULL; }
-    NSString *base = [[[NSString stringWithUTF8String:dir] stringByAppendingPathComponent:@"com.theformidable.nvgmetal/pipelines"]
-                      stringByAppendingPathComponent:app_id()];
+    NSString *root = NVGMTLCacheBase();
+    if (!root) { NVGMTLLog("pipeline cache off: no writable cache directory"); return NULL; }
+    NSString *base = [[root stringByAppendingPathComponent:@"pipelines"] stringByAppendingPathComponent:app_id()];
     char app[PATH_MAX];
     if (nvg_shader_cache_app_dir(base.fileSystemRepresentation, identity, app, sizeof app)) {
         NVGMTLLog("pipeline cache off: cannot make %s", base.UTF8String);
@@ -100,12 +127,10 @@ struct nvg_shader_cache *NVGMTLAppCacheOpen(const struct nvg_device_caps *caps, 
 static struct nvg_recipes *recipes;   /* one journal per process, kept for its life */
 static NSString *recipes_path(void)
 {
-    char dir[PATH_MAX];
-    size_t n = confstr(_CS_DARWIN_USER_CACHE_DIR, dir, sizeof dir);
-    if (!n || n > sizeof dir) return nil;
-    NSString *base = [[[NSString stringWithUTF8String:dir] stringByAppendingPathComponent:@"com.theformidable.nvgmetal/pipelines"]
-                      stringByAppendingPathComponent:app_id()];
-    return [base stringByAppendingPathComponent:@"recipes.nvgrc"];
+    NSString *root = NVGMTLCacheBase();
+    if (!root) return nil;
+    return [[[root stringByAppendingPathComponent:@"pipelines"] stringByAppendingPathComponent:app_id()]
+            stringByAppendingPathComponent:@"recipes.nvgrc"];
 }
 /* the app's own compiles go first: after each recipe the lock is left free for a moment */
 static void warm_lock(void) { NVGMTLCompileLock(); }

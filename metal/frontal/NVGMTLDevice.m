@@ -64,16 +64,11 @@ static NSString *resource(NSString *name)
     return [[NSBundle bundleForClass:[NVGMTLDevice class]] pathForResource:name ofType:nil];
 }
 
-/* the S3 key cache: per user, outside any app's container when the sandbox allows it, else none (keys are donated
+/* the S3 key cache: per user, outside any app's container when the sandbox allows it, else $TMPDIR, else none (keys are donated
  * again in each process; nothing breaks) */
 static NSString *key_cache_path(void)
 {
-    char dir[PATH_MAX];
-    size_t n = confstr(_CS_DARWIN_USER_CACHE_DIR, dir, sizeof dir);
-    if (!n || n > sizeof dir) return nil;
-    NSString *d = [[NSString stringWithUTF8String:dir] stringByAppendingPathComponent:@"com.theformidable.nvgmetal"];
-    if (![[NSFileManager defaultManager] createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:NULL]) return nil;
-    return [d stringByAppendingPathComponent:@"s3keys.bin"];
+    return [NVGMTLCacheBase() stringByAppendingPathComponent:@"s3keys.bin"];
 }
 
 /* MTLDevice.architecture: the GPU's name as the driver gives it (VkPhysicalDeviceProperties.deviceName). Apple's own

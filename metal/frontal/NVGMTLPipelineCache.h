@@ -7,6 +7,9 @@
 #import "NVGMTLInternal.h"
 #include "nvg_shader_cache.h"
 
+/* <writable cache folder>/com.theformidable.nvgmetal (the user cache, else $TMPDIR/TemporaryItems), or nil. */
+NSString *NVGMTLCacheBase(void);
+
 /* The device's app cache: per app (bundle identifier, else the process name) under the user's cache directory, for the
  * identity of this NVGMetal binary, its resources (templates, dp_templates, compute_layout; each may be nil) and the
  * device's GPU and driver. NULL when it cannot be made (the reason is logged): pipelines are then compiled every time,
