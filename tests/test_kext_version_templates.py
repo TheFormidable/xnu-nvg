@@ -86,7 +86,7 @@ class KextVersionTemplateTests(unittest.TestCase):
 
     def test_nvga_surface_caps_report_runtime_rm_version(self) -> None:
         source = (ROOT / "kernel/accel/kext/nvga_surf.cpp").read_text(encoding="utf-8")
-        self.assertIn("parse_rm_version(s->ptrs.version, c.rm_version)", source)
+        self.assertIn("nvga_parse_version_triplet(s->ptrs.version, c.rm_version)", source)
         self.assertNotIn("c.rm_version[0] = 620", source)
 
     def test_nvga_rm_backend_version_is_selected_at_build_time(self) -> None:
