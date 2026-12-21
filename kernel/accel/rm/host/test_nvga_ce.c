@@ -286,8 +286,10 @@ static uint32_t d_alloc(NVOS64_PARAMETERS *a)
     }
     case NV01_MEMORY_SYSTEM_OS_DESCRIPTOR: {   /* PA4: NVGA's page list (NVGRM's struct nvg_sgt); here SYS's pages, in order */
         NV_OS_DESC_MEMORY_ALLOCATION_PARAMS *p = pp;
-        const struct nvg_sgt *sg = NvP64_VALUE(p->descriptor);
-        if (p->descriptorType != NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR || !sg || sg->magic != NVG_SGT_MAGIC || !sg->phys ||
+        /* as osCreateOsDescriptorFromSgtPtr: the descriptor is {sgt, gem}, the list behind sgt */
+        const NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR_PARAMETERS *sp = NvP64_VALUE(p->descriptor);
+        const struct nvg_sgt *sg = sp ? NvP64_VALUE(sp->sgt) : NULL;
+        if (p->descriptorType != NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR || !sp || sp->gem || !sg || sg->magic != NVG_SGT_MAGIC || !sg->phys ||
             (sg->page_count << 12) != p->limit + 1) { o->live = 0; gpu_error("os descriptor", p->descriptorType); return NV_ERR_INVALID_ARGUMENT; }
         for (uint64_t i = 1; i < sg->page_count; i++)
             if (sg->phys[i] != sg->phys[0] + (i << 12)) { o->live = 0; gpu_error("page list order", i); return NV_ERR_INVALID_ARGUMENT; }

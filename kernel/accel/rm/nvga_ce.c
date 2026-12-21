@@ -1061,12 +1061,17 @@ static uint32_t host_map(struct nvga_rm *rm, uint64_t cookie, uint64_t *gpu)
     uint32_t h = 0;
     if (st == NV_OK) {
         struct nvg_sgt sg = { NVG_SGT_MAGIC, 0, n, (const unsigned long long *) phys };   /* 64-bit on both sides */
+        /* the descriptor is the RM's {sgt, gem} pair (osCreateOsDescriptorFromSgtPtr reads params->sgt), not the list
+         * itself: reinicio15 answered NOT_SUPPORTED (error 86 "while trying to import sgt") for the bare list */
+        NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR_PARAMETERS sp;
+        nvga_zero(&sp, sizeof sp);
+        sp.sgt = NV_PTR_TO_NvP64(&sg);
         NV_OS_DESC_MEMORY_ALLOCATION_PARAMS p;
         nvga_zero(&p, sizeof p);
         p.type = NVOS32_TYPE_IMAGE;
         p.attr = DRF_DEF(OS32, _ATTR, _LOCATION, _PCI) | DRF_DEF(OS32, _ATTR, _COHERENCY, _CACHED) |
                  DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _4KB) | DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS);
-        p.descriptor = NV_PTR_TO_NvP64(&sg);
+        p.descriptor = NV_PTR_TO_NvP64(&sp);
         p.limit = bytes - 1;
         p.descriptorType = NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR;
         h = nvga_new_handle(rm);
