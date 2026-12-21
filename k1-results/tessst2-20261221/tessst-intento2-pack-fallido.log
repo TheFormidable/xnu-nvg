@@ -1,0 +1,2 @@
+NVG_INPROC REFUSED open /Users/ike/xnu-nvg-work/wt-metal13/build/m43/nvgmetal/NVGMetal.bundle/Contents/MacOS/../vendor-local/620.85.02/libnvidia-glsi.so.620.85.02: No such file or directory
+TESSST FAIL no NVGMTLDevice
