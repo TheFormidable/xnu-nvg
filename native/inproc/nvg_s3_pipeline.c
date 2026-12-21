@@ -689,6 +689,11 @@ VkResult nvg_s3_tess_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
                 r = refuse(c, VK_ERROR_INITIALIZATION_FAILED, "tessellation: SPIR-V of stage %d: %zu words (0: a spec it cannot express)", i, words[i]);
                 goto done;
             }
+        /* the vertex and control stages are the spec's (pow2 rounding, factor step, spacing): two pipelines whose evaluation and
+         * fragment binaries are the same but whose control stages differ must not share keys (tessst 21-dic: pow2 then integer
+         * of one function, the second donation's keys refused with COMPILE_REQUIRED) */
+        for (int i = 0; i < 2; i++)
+            for (size_t k = 0; k < words[i]; k++) { salt ^= spv[i][k]; salt *= 0x100000001b3ull; }
         const uint32_t *sp[4] = { spv[0], spv[1], spv[2], spv[3] };
         VkResult vr = VK_SUCCESS;
         pthread_mutex_lock(&c->mu);   /* the device and the counters (a rebind waits) */
