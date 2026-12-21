@@ -14,8 +14,8 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites
 **Arranque actual: `reinicio15-usb`** (21-dic, desde el USB K1; el primero sobre **NVIDIA 620.85.02**; preparación en `k1-results/reinicio15-prep/LEEME.md`, revisión en `k1-results/reinicio15-post/`).
 - Arranca con imagen: 1920x1080 a 99 Hz con Metal. El primer intento salió sin imagen porque a NVGDisplay le faltaban dos símbolos nuevos de 620.85.02. Arreglado en dbab92fd; desde entonces el build y `tools/check_paquete.sh` fallan si queda alguno.
 - Cargados XnuNvgRM, NVGDisplay y NVGAccelerator 620.85.02, y NVGFramebuffer 0.1.13. Entrega de usuario final51, firmada con B2.
-- **Tanda en curso** (a las 23:08Z): 30 PASS, 1 FAIL (nv12, plano 1), 9 SKIP y 0 Xid. Aún no es el resultado final.
-- **Sin probar sobre 620.85.02:** CUDA. Lo que la lista «Qué funciona hoy» da por validado se midió con 620.70.06 mientras no lo confirme la tanda.
+- **Tanda (8cf889b9): 79 PASS, 1 FAIL, 11 SKIP, 0 Xid y 0 pánicos.** NGX/DLSS 16/16 y la captura (A4) pasa. El FAIL (nv12, plano 1) venía de sondas compiladas para 620.70.06; con las de final51 pasa (58 PASS, 0 FAIL).
+- **Sin probar sobre 620.85.02:** CUDA. Las cifras de CUDA de «Qué funciona hoy» se midieron con 620.70.06.
 - **Espera al próximo reinicio (reinicio16):**
   - NVGA: el copy engine usa las páginas de la IOSurface sin staging también en 620.85.02 (9206ff7d; en reinicio15 el RM lo rechaza con error 86 y la copia va por staging);
   - NVGRM: la tarjeta aparece con su nombre en Información del sistema, en vez de «Pantalla» (29f9c789);
@@ -25,8 +25,6 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites
 - **CUDA:** Qwen se ejecuta con las 33 de 33 capas en la GPU gracias a la memoria unificada (~54 tokens/s). Se lanza con `tools/chat-qwen.command`.
 - **Minecraft** llega a 1000 FPS.
 - **No Man's Sky** sigue con la malla de bloques de 8 px sobre la geometría.
-- Última tanda completa: reinicio13 (620.70.06), 76 PASS, 1 FAIL y 13 SKIP, con 0 Xid.
-
 **Qué funciona hoy en la RTX 5050** (validado en la tarjeta):
 - **Escritorio acelerado.** WindowServer compone con NVG-MTL, AMFI está encendido (B2) y no hay pánicos ni Xid. Funcionan:
   - el cambio de Hz en caliente;

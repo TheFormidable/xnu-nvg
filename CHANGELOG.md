@@ -7,7 +7,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - reinicio15 arranca con imagen (1920x1080 a 99 Hz, Metal) con XnuNvgRM, NVGDisplay y NVGA 620.85.02, NVGFB 0.1.13 y final51. Faltaban en NVGDisplay `nvkms_lock/unlock_pm_from_kapi` (dbab92fd); el build falla ahora si un kext queda con símbolos sin resolver.
 - `tools/check_paquete.sh` comprueba antes de instalar los símbolos de los kexts, el bit de ejecución de los scripts y que haya una sola versión de NVIDIA.
 - `tools/compilar.sh` hace el paquete instalable en cualquier Mac Intel, también en el runner Intel de GitHub.
-- Tanda en curso: a las 23:08Z, 30 PASS, 1 FAIL (nv12, plano 1), 9 SKIP y 0 Xid. CUDA sin probar sobre 620.85.02.
+- Tanda: 79 PASS, 1 FAIL, 11 SKIP, 0 Xid y 0 pánicos; NGX/DLSS 16/16 y captura A4 PASS. El FAIL (nv12, plano 1) venía de sondas compiladas para 620.70.06; con las de final51 pasa (58/0). CUDA sigue sin probar sobre 620.85.02.
 - Validado en GPU antes del reinicio (620.70.06): teselado que escribe en device (M43, 10/10), lecturas de cube y cube array (PB7, 4/4) y el aviso de páginas movidas en el vídeo (PA7, 5/5).
 - Para reinicio16: copy engine sin staging en 620.85.02 (9206ff7d), nombre de la tarjeta en Información del sistema (29f9c789) y, en NVGMetal, M11 y más casos de PB7.
 - La referencia pasa a GPL-3.0-only: se puede copiar su código posterior a la 3.4.1, con su copyright y SPDX.
