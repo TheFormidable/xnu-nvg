@@ -1,0 +1,32 @@
+name: XNU-NVG Virtual Lab
+
+on:
+  push:
+    paths:
+      - "virtual_lab/**"
+      - "docs/VIRTUAL-LAB.md"
+      - ".github/workflows/virtual-lab.yml"
+  pull_request:
+    paths:
+      - "virtual_lab/**"
+      - "docs/VIRTUAL-LAB.md"
+      - ".github/workflows/virtual-lab.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  virtual-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Unit tests
+        run: python -m unittest discover -s virtual_lab/tests -v
+      - name: End-to-end simulated smoke and fault matrix
+        run: python -m virtual_lab --scenario all --json

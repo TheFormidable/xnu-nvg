@@ -10,6 +10,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins, firma B2 y carpeta de una tanda |
 | [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo que falta** frente al driver de referencia, por kext y componente (R, F, A, M, S, G, U, E, X, T) |
 | [COMPORTAMIENTOS-REFERENCIA.md](COMPORTAMIENTOS-REFERENCIA.md) | historial completo (1.x–3.x) del driver de referencia leído en sala limpia: 215 filas C/SEL/AIR con su estado y su sonda |
+| [VIRTUAL-LAB.md](VIRTUAL-LAB.md) | laboratorio host-side determinista: ciclo RM/GSP simulado, VRAM sintética e inyección de fallos; nunca sustituye pruebas K1 |
 | [CUDA-UVM.md](CUDA-UVM.md) | CUDA sobre `/dev/nvidia-uvm`: estado, pruebas, `libcuda.dylib`, compilar CUDA en macOS y llama.cpp |
 | [B1-B4-INTERNO.md](B1-B4-INTERNO.md) | arranque desde el disco interno con guardia de arranque (preparado, no instalado) |
 | [B2-AMFI.md](B2-AMFI.md) | AMFI encendido: CA propia con AMFIAnchor y gemelos Mach-O firmados del cierre ELF (en uso desde reinicio3) |

@@ -1,0 +1,21 @@
+{
+  "name": "NVIDIA GeForce RTX 5050 (project target)",
+  "architecture": "Blackwell / GB207",
+  "vendor_id": "0x10de",
+  "device_id": null,
+  "vram_bytes": 8589934592,
+  "reference_driver_version": "620.70.06",
+  "memory_alignment_bytes": 65536,
+  "bar_sizes": {
+    "0": null,
+    "1": null
+  },
+  "evidence": {
+    "vendor_id": "NVIDIA PCI vendor identifier",
+    "architecture": "XNU-NVG project target; confirm against the live PCI inventory before treating it as hardware evidence",
+    "vram_bytes": "8 GiB target capacity supplied for the project; synthetic allocator budget only",
+    "device_id": "Not pinned: populated from a captured PCI inventory when available",
+    "bar_sizes": "Not pinned: populated from a captured PCI inventory when available",
+    "reference_driver_version": "Current XNU-NVG branch baseline documented as 620.70.06"
+  }
+}
