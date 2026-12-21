@@ -9,7 +9,7 @@
 #   build  the toolkit tree, then llama.cpp (llama-cli, llama-bench) with -DGGML_CUDA=ON. No GPU use.
 #   run    one short generation with as many layers on the GPU as fit (GPU test: take the GPU lock first).
 set -euo pipefail
-X=$(cd "$(dirname "$0")/.." && pwd); V=$HOME/xnu-nvg/vendor-local; D=$V/620.70.06; W=$V/cuda-build; S=$V/cuda-sdk
+X=$(cd "$(dirname "$0")/.." && pwd); V=$HOME/xnu-nvg/vendor-local; D=$V/${NVG_DRIVER_VERSION:-620.85.02}; W=$V/cuda-build; S=$V/cuda-sdk
 LLVM=$W/LLVM-19.1.7-macOS-X64; CM=$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake; L=$W/llama.cpp
 LLAMA_COMMIT=b4db4ebf88c515e9d525c4065748741e0912e829
 fetch() {  # fetch URL SHA256 MARKER: download, check, unpack into $W

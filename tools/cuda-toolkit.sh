@@ -7,7 +7,7 @@
 #   libnvrtc.so.12, libnvrtc-builtins     run-time compilation of CUDA C++ (90 MB)
 #   libcublas.so.12, libcublasLt.so.12    cuBLAS (580 MB; skipped with NVG_TOOLKIT_NO_CUBLAS=1)
 set -euo pipefail
-D=${1:-$HOME/xnu-nvg/vendor-local/620.70.06}; [ -d "$D" ] || { echo "no existe $D" >&2; exit 2; }
+D=${1:-$HOME/xnu-nvg/vendor-local/${NVG_DRIVER_VERSION:-620.85.02}}; [ -d "$D" ] || { echo "no existe $D" >&2; exit 2; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 P=https://files.pythonhosted.org/packages
 get() {  # get URL SHA256 MEMBER...
