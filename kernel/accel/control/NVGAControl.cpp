@@ -120,6 +120,15 @@ bool NVGAControl::start(IOService *provider)
         stop(provider);
         return false;
     }
+#ifndef NVGA_RM_VERSION
+#error NVGA_RM_VERSION must be set from the selected OGKM version by build_kext.sh
+#endif
+    if (!ptrs.version || strcmp(ptrs.version, NVGA_RM_VERSION) != 0) {
+        IOLog("NVGA: control: RM NVIDIA %s, control built for %s; refusing to attach\n",
+              ptrs.version ? ptrs.version : "(null)", NVGA_RM_VERSION);
+        stop(provider);
+        return false;
+    }
     pci_bus = pci->getBusNumber();
     pci_slot = pci->getDeviceNumber();
     pci_function = pci->getFunctionNumber();
@@ -446,7 +455,17 @@ IOReturn NVGAControlUserClient::externalMethod(uint32_t selector, IOExternalMeth
         c.abi_major = NVGA_ABI_MAJOR;
         c.abi_minor = NVGA_ABI_MINOR;
         c.caps = 0;   // A3a: no capability is announced until it is validated on the card
-        c.rm_version[0] = 620, c.rm_version[1] = 70, c.rm_version[2] = 6;
+        const char *version = owner->ptrs.version;
+        for (unsigned i = 0; i < 3; i++) {
+            unsigned component = 0;
+            while (version && *version >= '0' && *version <= '9') {
+                component = component * 10u + (unsigned)(*version - '0');
+                ++version;
+            }
+            c.rm_version[i] = component;
+            if (version && *version == '.')
+                ++version;
+        }
         c.pci_vendor = owner->pci_vendor;
         c.pci_device = owner->pci_device;
         c.vram_budget = NVGA_CTL_BUDGET;
