@@ -49,6 +49,21 @@ class KextVersionTemplateTests(unittest.TestCase):
                 self.assertEqual(info["OSBundleLibraries"][RM_ID], version)
                 self.assertEqual(info["OSBundleLibraries"]["com.apple.kpi.iokit"], "8.0.0")
 
+    def test_nvgfb_and_nvga_control_record_selected_driver_version(self) -> None:
+        fb = render(ROOT / "kernel/nvgfb/kext/Info.plist.in", {
+            "BUNDLE_ID": "com.theformidable.xnu-nvg.NVGFramebuffer", "VERSION": "0.1.13",
+            "NVIDIA_DRIVER_VERSION": "620.85.02", "PROVIDER": "NVGDisplayDevice", "PROBE": "1000",
+            "EXTRA_LIBS": "", "EXTRA_PERSONALITIES": "",
+        })
+        self.assertEqual(fb["CFBundleVersion"], "0.1.13")
+        self.assertEqual(fb["NVGNvidiaDriverVersion"], "620.85.02")
+        ctl = render(ROOT / "kernel/accel/control/Info.plist.in", {
+            "BUNDLE_ID": "com.theformidable.xnu-nvg.NVGAControl", "VERSION": "0.3.0",
+            "NVIDIA_VERSION": "620.85.02",
+        })
+        self.assertEqual(ctl["CFBundleVersion"], "0.3.0")
+        self.assertEqual(ctl["NVGNvidiaDriverVersion"], "620.85.02")
+
     def test_templates_do_not_hardcode_old_driver_version(self) -> None:
         for relative in ("kernel/xnu/kext/Info.plist.in", "kernel/display/xnu/kext/Info.plist.in"):
             with self.subTest(template=relative):

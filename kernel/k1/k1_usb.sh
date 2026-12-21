@@ -181,12 +181,16 @@ k1)
   if [ -n "$NVGFB_DIR" ]; then
     NK=$NVGFB_DIR/NVGFramebuffer.kext; [ -d "$NK" ] || NK=$NVGFB_DIR/target/NVGFramebuffer.kext
     [ -d "$NK" ] || die "$NVGFB_DIR: no NVGFramebuffer.kext (kernel/nvgfb/build_kext.sh target ... OUT)"
+    FB_VERSION=$($PB -c 'Print :NVGNvidiaDriverVersion' "$NK/Contents/Info.plist" 2>/dev/null) || die "NVGFramebuffer has no NVIDIA driver version marker"
+    [ "$FB_VERSION" = "$RM_VERSION" ] || die "NVGFramebuffer was built for NVIDIA $FB_VERSION, but NVGRM is $RM_VERSION"
     set -- "$@" "NVGFramebuffer.kext|Contents/MacOS/NVGFramebuffer|K1: NVGFramebuffer on NVGDisplay (xnu-nvg)"
   fi
   if [ -n "$NVGA_DIR" ]; then
     [ "$K1MODE" = run ] || die "--nvga needs the GPU claimed (not with --inert or --nokext)"
     AK=$NVGA_DIR/NVGAControl.kext; [ -d "$AK" ] || die "$NVGA_DIR: no NVGAControl.kext (kernel/accel/control/build_kext.sh)"
     (cd "$NVGA_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$NVGA_DIR: NVGAControl does not match its SHA256SUMS"
+    NVGA_VERSION=$($PB -c 'Print :NVGNvidiaDriverVersion' "$AK/Contents/Info.plist" 2>/dev/null) || die "NVGAControl has no NVIDIA driver version marker"
+    [ "$NVGA_VERSION" = "$RM_VERSION" ] || die "NVGAControl was built for NVIDIA $NVGA_VERSION, but NVGRM is $RM_VERSION"
     set -- "$@" "NVGAControl.kext|Contents/MacOS/NVGAControl|K1: NVGAControl, NVGA RM side on XnuNvgRM (xnu-nvg)"
   fi
   backup; first_switch

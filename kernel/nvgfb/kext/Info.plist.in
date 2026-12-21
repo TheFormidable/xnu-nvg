@@ -24,6 +24,8 @@
 	<string>@VERSION@</string>
 	<key>CFBundleVersion</key>
 	<string>@VERSION@</string>
+	<key>NVGNvidiaDriverVersion</key>
+	<string>@NVIDIA_DRIVER_VERSION@</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>NVGFramebuffer</key>

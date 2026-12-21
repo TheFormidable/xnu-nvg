@@ -43,15 +43,16 @@ B="$O/$V/$KN.kext/Contents"
 mkdir -p "$B/MacOS"
 xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -lkmod -lkmodc++ -lcc_kext \
     "$O/obj-$V"/*.o -o "$B/MacOS/NVGFramebuffer"
-python3 -I - "$X/kext/Info.plist.in" "$B/Info.plist" "$ID" "$VERSION" "$PROVIDER" "$PROBE" "$EXTRA" "$PERS" <<'PY'
+python3 -I - "$X/kext/Info.plist.in" "$B/Info.plist" "$ID" "$VERSION" "$PROVIDER" "$PROBE" "$EXTRA" "$PERS" "$NVERSION" <<'PY'
 import sys
-src, dst, bid, ver, prov, probe, extra, pers = sys.argv[1:9]
+src, dst, bid, ver, prov, probe, extra, pers, nvidia_version = sys.argv[1:10]
 s = open(src).read()
-for k, v in (('@BUNDLE_ID@', bid), ('@VERSION@', ver), ('@PROVIDER@', prov), ('@PROBE@', probe), ('@EXTRA_LIBS@', extra), ('@EXTRA_PERSONALITIES@', pers)):
+for k, v in (('@BUNDLE_ID@', bid), ('@VERSION@', ver), ('@NVIDIA_DRIVER_VERSION@', nvidia_version), ('@PROVIDER@', prov), ('@PROBE@', probe), ('@EXTRA_LIBS@', extra), ('@EXTRA_PERSONALITIES@', pers)):
     s = s.replace(k, v)
 open(dst, 'w').write(s)
 PY
 plutil -lint "$B/Info.plist"
+/usr/libexec/PlistBuddy -c "Print :NVGNvidiaDriverVersion" "$B/Info.plist" | grep -qx "$NVERSION" || { echo "NVGFramebuffer: driver version marker mismatch"; exit 1; }
 xcrun nm -u "$B/MacOS/NVGFramebuffer" | sort > "$O/$V/undefined.txt"
 echo "NVGFB $V built: $B ($(wc -l < "$O/$V/undefined.txt") undefined symbols, listed in $O/$V/undefined.txt)"
 # kmutil's --undef-symbols prints only symbols it could NOT resolve; it does not list

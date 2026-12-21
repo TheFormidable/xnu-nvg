@@ -64,7 +64,8 @@ B=$O/NVGAControl.kext; rm -rf "$B"; mkdir -p "$B/Contents/MacOS"
 E=$B/Contents/MacOS/NVGAControl
 xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext "$O"/obj/*.o -lkmodc++ -lkmod -lcc_kext \
   -o "$E" >> "$LOG" 2>&1 || die "kext link failed (build.log)"
-sed -e "s/@BUNDLE_ID@/$ID/g" -e "s/@VERSION@/$VER/g" "$X/Info.plist.in" > "$B/Contents/Info.plist"
+sed -e "s/@BUNDLE_ID@/$ID/g" -e "s/@VERSION@/$VER/g" -e "s/@NVIDIA_VERSION@/$NVIDIA_VERSION/g" "$X/Info.plist.in" > "$B/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Print :NVGNvidiaDriverVersion" "$B/Contents/Info.plist" 2>/dev/null | grep -qx "$NVIDIA_VERSION" || die "NVGAControl driver version marker mismatch"
 plutil -lint "$B/Contents/Info.plist" >> "$LOG" 2>&1 || die "Info.plist does not parse"
 codesign --force --sign - "$B" >> "$LOG" 2>&1 || say "warning: ad-hoc signature failed (OpenCore does not need it)"
 say "executable: $(stat -f %z "$E") bytes"
