@@ -98,7 +98,7 @@ struct nvg_vertex_layout_desc { uint32_t stride, step_function, step_rate; };
  * vertex function's patch kind). control_points 0: not tessellated. A tessellated pipeline is a vertex stage that passes the control
  * points through, a control stage that reads Metal's factor buffer (half) and writes the Vulkan levels, and the evaluation stage
  * (Metal's vertex function); NVGMetal needs the device layout with the tessellation stages (NVG_TESSELLATION=1, nvg_device_caps.tess_layout).
- * Refused: pow2 partitioning (no Vulkan equivalent), a per-instance factor step, a factor format other than half, isolines (Metal has
+ * pow2 partitioning is integer partitioning of factors the control stage rounds up to a power of two. Refused: a per-instance factor step, a factor format other than half, isolines (Metal has
  * none), per-patch vertex step functions. */
 struct nvg_tess_desc {
     uint32_t control_points;      /* maxPatchControlPoints of the pipeline (the patch's control points), 1-32 */

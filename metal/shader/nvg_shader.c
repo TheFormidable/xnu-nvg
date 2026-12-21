@@ -925,6 +925,7 @@ VkResult nvg_shader_tess_plan(struct nvg_shader *s, const struct nvg_render_stat
     memset(spec, 0, sizeof *spec);
     spec->domain = (uint8_t)rs->tess_domain; spec->control_points = (uint8_t)rs->tess_control_points;
     spec->per_patch = rs->tess_factor_step == TESS_FACTOR_PER_PATCH; spec->spacing = (uint8_t)rs->tess_spacing; spec->ccw = rs->tess_ccw != 0;
+    spec->pow2 = rs->tess_pow2 != 0;
     for (unsigned i = 0; i < ei->n_patch; i++) {
         unsigned loc = ei->patch[i].location;
         if (loc >= 31 || !vertex_formats[loc]) {

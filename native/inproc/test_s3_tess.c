@@ -38,6 +38,8 @@ int main(int argc, char **argv) {
     bad |= stage("tq_vs", nvg_s3_tess_vs_spirv, &q, 1, dir);
     bad |= stage("tq_tcs", nvg_s3_tess_tcs_spirv, &q, 1, dir);
     bad |= stage("tq_twin", twin_f, &q, 1, dir);
+    struct nvg_s3_tess_spec q2 = q; q2.pow2 = 1;   /* Metal's pow2 partitioning: the factors rounded up in the control stage */
+    bad |= stage("tq_tcs_pow2", nvg_s3_tess_tcs_spirv, &q2, 1, dir);
     struct nvg_s3_tess_spec t = q;   /* triangles, constant factor, three attributes of three types, fractional odd, ccw, point */
     t.n_attrs = 3; t.domain = 1; t.control_points = 3; t.per_patch = 0; t.spacing = 1; t.ccw = 1; t.point_mode = 1;
     t.attr[1] = (struct nvg_s3_tess_attr){ 2, 2, NVG_S3_TWIN_I32, 1 };

@@ -354,7 +354,6 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
         if (!cp->tessellation || !cp->tess_layout) REFUSE("tessellation: the device was made without the tessellation stages (NVG_TESSELLATION=1 and tessellationShader)");
         if (t->control_points > 32 || t->control_points > lim->maxTessellationPatchSize) REFUSE("tessellation: %u control points past the device's %u", t->control_points, lim->maxTessellationPatchSize);
         if (t->domain != NVG_TESS_DOMAIN_TRIANGLE && t->domain != NVG_TESS_DOMAIN_QUAD) REFUSE("tessellation: patch kind %u (Metal has triangle and quad patches)", t->domain);
-        if (t->partition == NVG_TESS_PARTITION_POW2) REFUSE("tessellation: pow2 partitioning has no Vulkan equivalent");
         if (t->partition > NVG_TESS_PARTITION_FRACTIONAL_EVEN) REFUSE("tessellation: partition mode %u", t->partition);
         if (t->factor_step != NVG_TESS_FACTOR_CONSTANT && t->factor_step != NVG_TESS_FACTOR_PER_PATCH)
             REFUSE("tessellation: factor step function %u (per-instance factors: not supported)", t->factor_step);
@@ -433,7 +432,11 @@ static int pipeline_check(struct nvg_device *d, struct nvg_render_pipeline *p, c
     if (tess) {
         rs->tess_control_points = ds->tess.control_points;
         rs->tess_domain = ds->tess.domain;
-        rs->tess_spacing = ds->tess.partition == NVG_TESS_PARTITION_INTEGER ? 0 : ds->tess.partition == NVG_TESS_PARTITION_FRACTIONAL_ODD ? 1 : 2;
+        /* pow2: integer partitioning of the factors rounded up to a power of two (the control stage rounds them, as the
+         * reference driver does: exp2(ceil(log2(f)))) */
+        rs->tess_spacing = ds->tess.partition == NVG_TESS_PARTITION_INTEGER || ds->tess.partition == NVG_TESS_PARTITION_POW2 ? 0
+                         : ds->tess.partition == NVG_TESS_PARTITION_FRACTIONAL_ODD ? 1 : 2;
+        rs->tess_pow2 = ds->tess.partition == NVG_TESS_PARTITION_POW2;
         rs->tess_ccw = ds->tess.winding == NVG_WINDING_COUNTER_CLOCKWISE;
         rs->tess_factor_step = ds->tess.factor_step == NVG_TESS_FACTOR_PER_PATCH;
         rs->tess_max_factor = ds->tess.max_factor ? ds->tess.max_factor : 16;

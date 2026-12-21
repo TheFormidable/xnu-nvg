@@ -220,6 +220,12 @@ size_t nvg_s3_tess_tcs_spirv(const struct nvg_s3_tess_spec *s, uint32_t *out, si
         uint32_t hv = NEW(&c); BODY(&c, OpExtInst, t_v2f, hv, glsl, 62, wd);   /* UnpackHalf2x16 */
         uint32_t hf = body2(&c, OpVectorExtractDynamic, t_f32, hv, lane);
         uint32_t lv = body2(&c, OpFMul, t_f32, hf, scale);
+        if (s->pow2) {   /* exp2(ceil(log2(f))): 0 stays 0 (the patch is culled), as with integer partitioning */
+            uint32_t l2 = NEW(&c); BODY(&c, OpExtInst, t_f32, l2, glsl, 30, lv);   /* Log2 */
+            uint32_t ce = NEW(&c); BODY(&c, OpExtInst, t_f32, ce, glsl, 9, l2);    /* Ceil */
+            uint32_t e2 = NEW(&c); BODY(&c, OpExtInst, t_f32, e2, glsl, 29, ce);   /* Exp2 */
+            lv = e2;
+        }
         uint32_t dst = body2(&c, OpAccessChain, ptr(&c, SCOutput, t_f32), i < outer ? lo_v : li_v, KU(&c, i < outer ? i : i - outer));
         BODY(&c, OpStore, dst, lv);
     }

@@ -185,7 +185,6 @@ int main(void)
     /* the refusals */
     
     struct nvg_render_pipeline_desc p = base_desc();
-    p.tess.partition = NVG_TESS_PARTITION_POW2;           CHECK(refused(p, "pow2"));
     p = base_desc(); p.tess.factor_step = NVG_TESS_FACTOR_PER_INSTANCE; CHECK(refused(p, "per-instance"));
     p = base_desc(); p.tess.domain = 3;                   CHECK(refused(p, "patch kind"));
     p = base_desc(); p.tess.control_points = 33;          CHECK(refused(p, "control points"));

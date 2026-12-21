@@ -43,6 +43,7 @@ struct nvg_s3_tess_spec {
     uint8_t spacing;          /* 0 equal, 1 fractional odd, 2 fractional even (for the twin's execution mode) */
     uint8_t ccw;              /* the twin's vertex order */
     uint8_t point_mode;
+    uint8_t pow2;             /* Metal's pow2 partitioning: the control stage rounds every factor up to a power of two (spacing 0) */
 };
 
 /* SPIR-V 1.5 words (the twin's fragment spec is the input of its writes) into out (cap words). Return the word count, which may exceed cap (nothing written past it: call again with more),
