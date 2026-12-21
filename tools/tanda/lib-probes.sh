@@ -5,11 +5,16 @@ X=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 B=${NVGMETAL_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}
 to() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }   # macOS timeout: rc 142 = hung
 chk() { echo "CHECK $1 $2 $3 — $4"; }
-# the probes' folder: NVG_TANDA_PROBES, else the newest build/*/ (or build/*/nvgmetal/) that has nvgmetal_render + its metallib
+# the probes' folder: NVG_TANDA_PROBES, else the build folder whose NVGMetal.bundle is the INSTALLED one (probes built for
+# another NVIDIA release are refused by the device: reinicio15's tanda took reinicio14's), else the newest one that has
+# nvgmetal_render + its metallib
 probes_dir() {
   [ -n "${NVG_TANDA_PROBES:-}" ] && { echo "$NVG_TANDA_PROBES"; return; }
-  ls -td "$X"/build/*/nvgmetal_render "$X"/build/*/*/nvgmetal_render 2>/dev/null | while read -r f; do
-    [ -f "${f%/*}/nvgmetal_render.metallib" ] && { echo "${f%/*}"; break; }; done
+  local all f d
+  all=$(ls -td "$X"/build/*/nvgmetal_render "$X"/build/*/*/nvgmetal_render 2>/dev/null)
+  for f in $all; do d=${f%/*}
+    [ -f "$d/nvgmetal_render.metallib" ] && cmp -s "$d/NVGMetal.bundle/Contents/MacOS/NVGMetal" "$B/Contents/MacOS/NVGMetal" && { echo "$d"; return; }; done
+  for f in $all; do [ -f "${f%/*}/nvgmetal_render.metallib" ] && { echo "${f%/*}"; return; }; done
 }
 P=$(probes_dir)
 # run_probe NAME SECONDS [ENV=V ...]: P/nvgmetal_NAME B P/nvgmetal_NAME.metallib > R/NAME[.tag].log; echo its rc
