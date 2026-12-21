@@ -11,6 +11,7 @@ static NSString *const src = @"#include <metal_stdlib>\nusing namespace metal;\n
     "struct V { float4 p [[position]]; float4 c; };\n"
     "V at(patch_control_point<CP> cp, float2 uv) {\n"
     "  float4 a = mix(cp[0].p, cp[1].p, uv.x), b = mix(cp[3].p, cp[2].p, uv.x); V o; o.p = mix(a, b, uv.y); o.c = float4(0, 1, 0, 1); return o; }\n"
+    "[[patch(quad, 4)]] vertex V te_plain(patch_control_point<CP> cp [[stage_in]], float2 uv [[position_in_patch]]) { return at(cp, uv); }\n"
     "[[patch(quad, 4)]] vertex V te_st(patch_control_point<CP> cp [[stage_in]], float2 uv [[position_in_patch]], uint pid [[patch_id]],\n"
     "                                  device uint *out [[buffer(1)]]) { out[pid] = 1000 + pid; return at(cp, uv); }\n"
     "[[patch(quad, 4)]] vertex V te_rst(patch_control_point<CP> cp [[stage_in]], float2 uv [[position_in_patch]], uint pid [[patch_id]],\n"
@@ -42,15 +43,19 @@ int main(int argc, char **argv) { @autoreleasepool {
     MTLVertexDescriptor *vd = [MTLVertexDescriptor vertexDescriptor];
     vd.attributes[0].format = MTLVertexFormatFloat4; vd.attributes[0].bufferIndex = 0; vd.attributes[0].offset = 0;
     vd.layouts[0].stride = 16; vd.layouts[0].stepFunction = MTLVertexStepFunctionPerPatchControlPoint;
-    NSArray<NSString *> *names = @[ @"te_st", @"te_rst", @"te_ss", @"te_sl" ];
-    for (NSUInteger v = 0; v < names.count; v++) {
-        const char *nm = names[v].UTF8String;
+    /* te_plain (no memory) beside the four, each with pow2 (Metal's default) and integer partitioning: which of the two a
+     * failure follows */
+    NSArray<NSString *> *names = @[ @"te_st", @"te_rst", @"te_ss", @"te_sl", @"te_plain" ];
+    for (NSUInteger run = 0; run < 2 * names.count; run++) {
+        const NSUInteger v = run % names.count; const int integer = run >= names.count;
+        char nmb[32]; snprintf(nmb, sizeof nmb, "%s/%s", names[v].UTF8String, integer ? "int" : "pow2"); const char *nm = nmb;
         MTLRenderPipelineDescriptor *pd = [MTLRenderPipelineDescriptor new];
         pd.vertexFunction = [lib newFunctionWithName:names[v]]; pd.fragmentFunction = [lib newFunctionWithName:@"fs"];
         pd.vertexDescriptor = vd; pd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
         pd.tessellationFactorStepFunction = MTLTessellationFactorStepFunctionPerPatch; pd.maxTessellationFactor = 16;
+        pd.tessellationPartitionMode = integer ? MTLTessellationPartitionModeInteger : MTLTessellationPartitionModePow2;
         id<MTLRenderPipelineState> p = [d newRenderPipelineStateWithDescriptor:pd error:&e];
-        printf("pipeline %-6s %s\n", nm, p ? "ok" : e.localizedDescription.UTF8String);
+        printf("pipeline %-14s %s\n", nm, p ? "ok" : e.localizedDescription.UTF8String);
         if (!p) { fails++; continue; }
         id<MTLBuffer> out = [d newBufferWithLength:4 * NP options:MTLResourceStorageModeShared]; memset(out.contents, 0, 4 * NP);
         uint32_t inv[NP] = { 10, 20, 30, 40 };
