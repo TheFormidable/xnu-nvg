@@ -894,6 +894,7 @@ int main(void)
     test_radix();
     test_bitmap();
     test_lib();
+    test_math64();
     on_each_cpu(on_cpu, &ncpu, 1);
     CHECK(atomic_read(&ncpu) == (int)num_online_cpus());
     test_slab();
