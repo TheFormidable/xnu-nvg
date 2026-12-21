@@ -7,7 +7,7 @@ set -euo pipefail
 X=$(cd "$1" && pwd); G=$(cd "$2"/IOGraphicsFamily && pwd); T=$(cd "$3" && pwd)
 NVERSION=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
 case "$NVERSION" in 620.70.06|620.85.02) ;; *) echo "unsupported NVIDIA KAPI version: $NVERSION" >&2; exit 2;; esac
-KAPI_VERSION_DEFINE="-DNVGFB_KAPI_VERSION=\\"$NVERSION\\""
+KAPI_VERSION_DEFINE="-DNVGFB_KAPI_VERSION=\"$NVERSION\""
 D=$(cd "$(dirname "$0")/.." && pwd)
 S=$(mktemp -d); trap 'rm -rf "$S"' EXIT
 mkdir -p "$S/mach" "$S/DriverKit" "$S/IOKit/hidsystem" "$S/bsm"

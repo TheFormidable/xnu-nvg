@@ -21,7 +21,7 @@ void nvgd_module_stop(void);   /* after every NVGDisplayDevice has stopped */
  * 1 and *gpu_id when listed, 0 when not. Thread context. */
 int  nvgd_gpu_id_for_os_device(void *os_device, unsigned int *gpu_id);
 
-/* The NVKMS/KAPI version this layer was built from ("620.70.06"), for the nub's nvg-kapi-version property. */
+/* The NVKMS/KAPI version this layer was built from (NV_VERSION_STRING), for the nub's nvg-kapi-version property. */
 const char *nvgd_kapi_version(void);
 
 /* D-D14: the firmware console back on screen through NVKMS's console restore (nvgd_console.c). Called from the

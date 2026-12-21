@@ -41,7 +41,7 @@ void   nvg_display_mem_bar1_put(struct NvKmsKapiDevice *device, struct NvKmsKapi
  */
 /*
  * KAPI's completion notifier of the primary (or any) layer of head: the display writes it when a flip latches,
- * independently of the awaken interrupt that becomes FLIP_OCCURRED. 620.70.06's KAPI keeps two slots per layer and
+ * independently of the awaken interrupt that becomes FLIP_OCCURRED. the selected KAPI keeps two slots per layer and
  * resets them only at device allocation, and getFlipPendingStatus is not in its table, so NVGFramebuffer asks here.
  * op 0 (arm): reset the slot the next commit on (head, layer) will use; call before that commit. op 1 (query): 1 if
  * the slot of the last commit says finished (*ts its timestamp when valid, else 0), 0 if not. -1 for bad arguments

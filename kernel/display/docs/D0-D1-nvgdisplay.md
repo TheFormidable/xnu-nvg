@@ -1,8 +1,8 @@
-# NVGDisplay D0–D1: el NVKMS oficial de NVIDIA 620.70.06 sobre XNU
+# NVGDisplay D0–D1: el NVKMS oficial de NVIDIA 620.85.02 sobre XNU
 
 **Fecha:** 2026-12-04 · **Estado:** D0–D1 hechos en la nube; **D2 validado físicamente en el 12.º arranque K1** (1080p por EDID en la RTX 5050, junto con NVGFramebuffer). Lo que no esté en la tabla de resultados sigue sin validar.
 
-**Objetivo (Isaac, 2026-12-04 06:10Z):** portar el NVKMS oficial de NVIDIA 620.70.06 a XNU conservando su núcleo sin modificaciones y escribiendo solo la capa de integración. Primero la RTX 5050 (GB207) con una pantalla.
+**Objetivo de compilación actual:** portar el NVKMS oficial de NVIDIA 620.85.02 a XNU conservando el núcleo sin modificaciones y escribiendo solo la capa de integración. El último arranque físicamente validado documentado aquí corresponde al baseline 620.70.06. conservando su núcleo sin modificaciones y escribiendo solo la capa de integración. Primero la RTX 5050 (GB207) con una pantalla.
 
 ## Resultado
 
@@ -21,17 +21,17 @@
 
 ```
 NVGFramebuffer (kernel/nvgfb, IOFramebuffer)       ← consumidor de KAPI, como nvidia-drm en Linux
-      │  nvKmsKapiGetFunctionsTable (nvkms-kapi.h 620.70.06, sin cambios)
+      │  nvKmsKapiGetFunctionsTable (nvkms-kapi.h de OGKM 620.85.02, sin cambios)
       ▼
 NVGDisplay.kext  ┌──────────────────────────────────────────────┐
-                 │ núcleo NVKMS 620.70.06 SIN MODIFICAR (D0)     │  evo4 (Blackwell), DP, HDMI/FRL, VRR, HDR, LUT, cursor…
+                 │ núcleo NVKMS 620.85.02 SIN MODIFICAR (D0, objetivo)     │  evo4 (Blackwell), DP, HDMI/FRL, VRR, HDR, LUT, cursor…
                  ├──────────────────────────────────────────────┤
                  │ nvgd_os.c: las 59 nvkms_* (D1)                │  ≈ nvidia-modeset-linux.c
                  │ nvgd_service.cpp: kext + nub NVGDisplayDevice │  lado XNU
                  └──────────────────────────────────────────────┘
       │  nvidia_get_rm_ops (op = rm_kernel_rmapi_op)     nvxnu_kpi_* (spin, sleep, timers, rw, hilos, log)
       ▼
-NVGRM.kext (RM oficial 620.70.06 + capa XNU K0e/K0f + nvxnu_modeset.c)
+NVGRM.kext (RM oficial 620.85.02 + capa XNU K0e/K0f + nvxnu_modeset.c, objetivo)
 ```
 
 ## Decisiones
@@ -42,14 +42,14 @@ NVGRM.kext (RM oficial 620.70.06 + capa XNU K0e/K0f + nvxnu_modeset.c)
 - **D-D4. Frontera con el RM = `nvidia_get_rm_ops`.** `nvxnu_modeset.c` en NVGRM: `alloc_stack`/`free_stack` (en x86_64 no hay pila alternativa: NULL con éxito, como Linux), `enumerate_gpus` (toda la lista de GPU, también las excluidas, como Linux), `open_gpu`/`close_gpu` (= `nvidia_dev_get/put`: abre el dispositivo y cuenta un cliente de kernel externo salvo `reset_aware`), `op = rm_kernel_rmapi_op` (el del RM), `set_callbacks` (rechaza doble registro y doble borrado). `allow_write_combining = TRUE` como Linux 620. Ganchos `nvxnu_modeset_probe/remove/suspend/resume`: el hilo K1 los llama donde `nv-pci.c` y `nv.c` llaman a los suyos (probe tras `rm_notify_gpu_addition`; remove al principio).
 - **D-D5. Contextos y temporizadores.**
   - Un hilo de trabajo (`nvkms_kthread_q`) ejecuta temporizadores y eventos KAPI, en orden. El de temporizador toma el *PM lock* (lectura) y `nvkms_lock`, como `nvkms_kthread_q_callback`.
-  - **Los temporizadores con *ref_ptr* se piden desde el contexto de *callback* del RM** (vblank, hotplug, DP IRQ, HDMI FRL, framelock: los 6 llamadores de 620.70.06 piden retardo 0). En Linux es un *tasklet* con `GFP_ATOMIC`. Aquí no se reserva memoria en ese contexto: salen de un **pool preasignado de 256** y, si se vacía, se rechaza como puede rechazar `GFP_ATOMIC`. Un retardo distinto de 0 en ese camino también se rechaza (contado en `nvgd_get_stats`).
+  - **Los temporizadores con *ref_ptr* se piden desde el contexto de *callback* del RM** (vblank, hotplug, DP IRQ, HDMI FRL, framelock: los seis llamadores de la versión NVIDIA seleccionada piden retardo 0). En Linux es un *tasklet* con `GFP_ATOMIC`. Aquí no se reserva memoria en ese contexto: salen de un **pool preasignado de 256** y, si se vacía, se rechaza como puede rechazar `GFP_ATOMIC`. Un retardo distinto de 0 en ese camino también se rechaza (contado en `nvgd_get_stats`).
   - Al parar: los temporizadores con retardo que aún no dispararon se cancelan y liberan; lo que ya está en cola se ejecuta (como `nv_kthread_q_stop`).
   - **Para NVGFramebuffer:** `eventCallback` corre en el hilo de trabajo **sin** `nvkms_lock` (puede llamar a KAPI). Los *callbacks* de `registerVblankIntrCallback` corren en el mismo hilo **con** `nvkms_lock` (no llamar a KAPI desde ahí). Nunca en el filtro de interrupción.
 - **D-D6. Sin clientes de espacio de usuario.** No hay `/dev/nvidia-modeset`: el único cliente es KAPI (NVGFramebuffer). `nvkms_get_per_open_data(fd)` → NULL y `nvkms_fd_is_nvidia_chardev(fd)` → FALSE: es la respuesta de Linux para un fd que no es de NVKMS. Sin la cola de cierre diferido (solo existe para ficheros de usuario).
-- **D-D7. Parámetros del módulo** con los valores por defecto de Linux 620.70.06 (`hdmi_deepcolor=1`, `max_output_color_depth=10`, `opportunistic_flip_sync=1`, `output_rounding_fix=1`…). Se cambian con boot-args `nvgd_<nombre>=<valor>` (p. ej. `nvgd_debug=1`, `nvgd_disable_hdmi_frl=1`).
+- **D-D7. Parámetros del módulo** con los valores por defecto del Linux driver seleccionado (`hdmi_deepcolor=1`, `max_output_color_depth=10`, `opportunistic_flip_sync=1`, `output_rounding_fix=1`…). Se cambian con boot-args `nvgd_<nombre>=<valor>` (p. ej. `nvgd_debug=1`, `nvgd_disable_hdmi_frl=1`).
 - **D-D8. Sin syncpoints de Tegra, sin *backlight*, sin extcon:** las respuestas de Linux sin nvhost, sin clase backlight y sin `CONFIG_EXTCON_DISP_CABLE_STATE`. La 5050 de escritorio no tiene panel interno.
 - **D-D9. Exportaciones de KAPI** iguales a `nvidia-modeset.ko`: `nvKmsKapiGetFunctionsTable` y los siete helpers F16/F32.
-- **D-D10. Nub por GPU** `NVGDisplayDevice` (hijo de `XnuNvgRM`), con `nvg-gpu-id`, `nvg-kapi-version`=620.70.06 y `nvg-display-abi`=1. La GPU se identifica comparando el `IOPCIDevice` con `os_device_ptr` de `enumerate_gpus`. Contrato acordado con NVGFramebuffer (`kernel/nvgfb/docs/NVGFB-00-diseno.md` §2, PR #26).
+- **D-D10. Nub por GPU** `NVGDisplayDevice` (hijo de `XnuNvgRM`), con `nvg-gpu-id`, `nvg-kapi-version`=`NV_VERSION_STRING` (620.85.02 en el build objetivo) y `nvg-display-abi`=1. La GPU se identifica comparando el `IOPCIDevice` con `os_device_ptr` de `enumerate_gpus`. Contrato acordado con NVGFramebuffer (`kernel/nvgfb/docs/NVGFB-00-diseno.md` §2, PR #26).
 - **D-D11. Rango BAR1 para NVGFramebuffer** (`include/nvgd_display.h`, `src/nvgd_fb.c`): `nvg_display_mem_bar1(dev, mem, &phys, &len)` y `nvg_display_mem_bar1_put(dev, mem)`. Es lo que hace nvidia-drm en Linux (`__nv_drm_gem_nvkms_map`): `mapMemory(NVKMS_KAPI_MAPPING_TYPE_USER)` con el cliente RM de NVKMS. El RM sin modificar (`os.c`, `osMapPciMemoryAreaUser`) devuelve la dirección de bus de la ventana BAR1, porque el cliente de NVKMS es de kernel y no tiene fichero, así que no se registra contexto de mmap. No hace falta ninguna búsqueda nueva en NVGRM. Reglas tomadas de nvidia-drm y KAPI: solo vidmem; en GPU con memoria coherente, solo si es contigua; mientras exista el mapeo se mantiene el bloqueo de GC6 (KAPI lo exige a los mapeos USER). Varias llamadas sobre la misma memoria comparten un mapeo con contador de referencias, para no gastar BAR1 (sin ReBAR la ventana puede ser de 256 MiB). La clave es (dispositivo, memoria, `hRmHandle`), así que una `NvKmsKapiMemory` liberada y reutilizada no coincide. Tabla de 16 mapeos vivos. Cada `NV_TRUE` necesita su `put`, y el último `put` va antes de `freeMemory`. Si al parar falta algún `put`, se registra en el log. `nvgd_stats.bar1_live` cuenta los mapeos vivos.
 - **D-D12. Punteros por el nub para NVGFramebuffer.** OpenCore solo inyecta en el BootKC e IOGraphicsFamily solo está en el SystemKC (lo vio F1). Por eso NVGFramebuffer tiene que ir al auxKC desde /L/E. Ese auxKC se compila en el arranque normal, donde NVGDisplay no existe, así que NVGFramebuffer no puede enlazar sus símbolos. `NVGDisplayDevice` responde a `callPlatformFunction("nvgDisplayPointers", false, &p, 0, 0, 0)` con `struct nvgd_display_ptrs {abi=1; get_functions_table; mem_bar1; mem_bar1_put}`, la disposición que propuso el hilo F. Solo devuelve `kIOReturnSuccess` si el llamante pide `abi` 1; si NVKMS no arrancó, devuelve `kIOReturnNotReady`. Los símbolos se siguen exportando. Los punteros valen mientras el nub esté presente, porque el kext no puede descargarse con instancias vivas.
 - **D-D13. NVKMS arranca en el primer `start` del nub, no en el `kmod start`.** Durante `kmod start` la carga de kexts está bloqueada, y un cuelgue ahí tumbó el primer arranque K1 (D-K23, visto por el hilo K1). `nvKmsModuleLoad` llama al RM, así que se ejecuta en el hilo de *matching* de `NVGDisplayDevice::start`, protegido por un `IOLock`. Se intenta una sola vez: si falla, se registra "NVKMS did not start" y los nubs no arrancan. El `kmod start` solo reserva el cerrojo, y el `kmod stop` para NVKMS si llegó a arrancar.
@@ -64,7 +64,7 @@ Con el **núcleo NVKMS real** enlazado, no con un sustituto:
 - temporizadores: inmediato (en el hilo de trabajo y con `nvkms_lock`), con retardo (nunca antes de tiempo), cancelado antes de disparar (no corre y se libera), *ref_ptr* (recibe el objeto; si el objeto se libera antes, se cancela), pool (256 sí, el 257 no, retardo no; se rellena), parada con un temporizador pendiente (sin fuga);
 - *PM lock*: el camino `try` falla mientras la suspensión lo tiene;
 - arranque del módulo: un RM de otra versión se rechaza con el mensaje de Linux; con un RM que no está (todas las llamadas devuelven `NV_ERR_NOT_SUPPORTED`) NVKMS pide su cliente raíz una vez, registra "Failed to initialize client", y la capa deshace todo (callbacks puestos y quitados, hilo parado, sin fugas);
-- KAPI: la tabla de 620.70.06 se entrega completa y otra versión se rechaza;
+- KAPI: la tabla de la versión seleccionada se entrega completa y una versión diferente se rechaza;
 - cliente de consola (14; incluye el informe de D-D16), con dobles de las cuatro llamadas KAPI (sin RM, sin GPU y sin la restauración de NVKMS): orden `allocateDevice` → `grabOwnership` → `releaseOwnership` en el hilo de consola; un segundo `start` del nub no repite nada; si falla `allocateDevice` no se llama a `grab`; si falla `grab` no se llama a `release` y el paso queda en el log; la parada libera los dispositivos; apagado antes del arranque y después de la parada;
 - punteros del nub (3): ABI distinta rechazada, ABI 1 devuelve las tres funciones, NULL rechazado;
 - `nvg_display_mem_bar1` (23): la contabilidad de la tabla, con dobles de las cuatro llamadas KAPI que hace (`mapMemory`, `unmapMemory` y el bloqueo de GC6). No hay RM ni GPU detrás, y ninguna dirección es BAR1 real. Se comprueba: rechazo antes de arrancar, después de parar y con argumentos NULL; sysmem; GPU coherente con memoria no contigua; mapeo USER con su tamaño; mapeo compartido y su contador; el último `put` desmapea y suelta el GC6; memoria reutilizada; rechazo del RM sin dejar nada retenido; fallo del GC6 que deshace el mapeo; tabla llena (16); `put` desconocido; `put` que falta al parar.

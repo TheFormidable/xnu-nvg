@@ -1,5 +1,5 @@
 /*
- * NVGDisplay D1 host harness: the unmodified NVKMS core (620.70.06, built for the host with its own flags) linked
+ * NVGDisplay D1 host harness: the unmodified NVKMS core (selected OGKM release, built for the host with its own flags) linked
  * with the display layer (nvgd_os.c, nvgd_q.c) and NVGRM's pthread stand-in for nvxnu_kpi.h. Checks the layer's
  * behaviour against nvidia-modeset-linux.c: the worker queue, timers, ref pointers, the PM lock and the module
  * start with an RM that is not there. Nothing simulates a GPU or a working RM: the only RM here answers every call
@@ -276,7 +276,7 @@ static void test_module_start(void)
     log_reset();
     nvgd_os_set_rm_ops_source(old_rm_get_ops);
     CHECK(nvgd_module_start() == -22, "another release's RM is refused");
-    CHECK(strstr(nvxnu_host_log, "Version mismatch: NVGRM(580.95.05) NVGDisplay(620.70.06)") != NULL,
+    CHECK(strstr(nvxnu_host_log, "Version mismatch: NVGRM(580.95.05) NVGDisplay(" NV_VERSION_STRING ")") != NULL,
           "version mismatch is logged with both versions");
 
     log_reset();
@@ -295,8 +295,8 @@ static void test_module_start(void)
     memset(&ft, 0, sizeof(ft));
     ft.versionString = NV_VERSION_STRING;
     CHECK(nvKmsKapiGetFunctionsTable(&ft) == NV_TRUE && ft.applyModeSetConfig != NULL &&
-          ft.registerVblankIntrCallback != NULL, "KAPI 620.70.06 table is complete");
-    CHECK(strcmp(nvgd_kapi_version(), "620.70.06") == 0, "nub version string");
+          ft.registerVblankIntrCallback != NULL, "selected OGKM KAPI table is complete");
+    CHECK(strcmp(nvgd_kapi_version(), NV_VERSION_STRING) == 0, "nub version string matches selected OGKM");
 
     /* D-D12: the pointers NVGFramebuffer gets from the nub */
     {
