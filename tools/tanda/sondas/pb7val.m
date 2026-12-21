@@ -14,8 +14,10 @@ static const char *src =
 "kernel void si(In in [[stage_in]], device float4 *o [[buffer(1)]], uint i [[thread_position_in_grid]]) { o[i] = in.a; }\n"
 "struct V { float4 p [[position]]; };\n"
 "vertex V vs(uint i [[vertex_id]]) { float2 q[3] = { float2(-0.9, -0.8), float2(0.9, -0.6), float2(-0.2, 0.9) }; V v; v.p = float4(q[i], 0, 1); return v; }\n"
-"fragment float4 fc(float3 b [[barycentric_coord, center_perspective]]) { return float4(b, 1); }\n"
-"fragment float4 fz(float3 b [[barycentric_coord, centroid_perspective]]) { return float4(b, 1); }\n";
+"struct C { float3 b [[barycentric_coord, center_perspective]]; };\n"
+"struct Z { float3 b [[barycentric_coord, centroid_perspective]]; };\n"
+"fragment float4 fc(C in [[stage_in]]) { return float4(in.b, 1); }\n"
+"fragment float4 fz(Z in [[stage_in]]) { return float4(in.b, 1); }\n";
 
 static id<MTLDevice> d; static id<MTLLibrary> lib; static id<MTLCommandQueue> q; static int fails;
 enum { N = 64, W = 64 };

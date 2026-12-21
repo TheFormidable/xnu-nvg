@@ -3,6 +3,7 @@
 // right half black, with a gaussianBlur CAFilter) is drawn by CARenderer into a Metal texture of the system device
 // (the installed NVGMetal) and the pixels across the edge are read: a ramp means blurred, a step means the effect is
 // lost. Every request for a tile_* function prints its caller's stack once. Lines, then CABLUR BLUR|STEP|FAIL.
+// Link: Foundation, Metal, QuartzCore, CoreGraphics.
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
