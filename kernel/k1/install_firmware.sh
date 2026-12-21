@@ -1,55 +1,58 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# K1 (D-K20): put NVIDIA's 620.70.06 GSP firmware where NVGRM reads it, checked file by file.
+# Install firmware extracted from the exact, pinned NVIDIA runfile. No vendor installer is executed here.
 #
-#   sudo kernel/k1/install_firmware.sh SOURCE
+#   python3 prepare_driver.py --version 620.85.02 --download
+#   sudo kernel/k1/install_firmware.sh 620.85.02 [vendor-local/620.85.02/firmware]
 #
-# SOURCE is either NVIDIA's NVIDIA-Linux-x86_64-620.70.06.run (sha256 checked, then unpacked to a temporary folder) or a
-# folder that already holds the files (for example the copy another driver installed). Only gsp_ga10x.bin,
-# ucodes_ga10x.bin, gsp_tu10x.bin and ucodes_tu10x.bin are taken, and each only if its SHA-256 is the one in NVIDIA's
-# package (the same files and sizes kernel/xnu/src/nvxnu_firmware.c checks by SHA-1). They are copied, never moved:
-# the source is left as it was. Destination, root:wheel 0644, on the Data volume that both boots share:
-#   /Library/Application Support/xnu-nvg/firmware/620.70.06/
-# Nothing else is written. Undo: sudo rm -r "/Library/Application Support/xnu-nvg/firmware".
-set -u
+# The manifest binds file names, lengths and hashes to the pinned runfile. The
+# generator verifies every byte before installation and before K1 embeds the
+# same profile. Existing destination files are replaced as one directory swap.
+set -euo pipefail
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
+ROOT=$(cd "$(dirname "$0")/../.." && pwd -P)
 die() { echo "STOP: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run with sudo"
-SRC=${1:?SOURCE: NVIDIA-Linux-x86_64-620.70.06.run or a folder with the .bin files}
-DST="/Library/Application Support/xnu-nvg/firmware/620.70.06"
-RUN_SHA=29118e3abd08c07559bcca3d9c76238d039490af0362a2e5bcfcbe7204afd4b1
-want() {
-  case "$1" in
-    gsp_ga10x.bin)    echo 26a32926507e19e8c92911ed6a9b7981c9699c7a10bb78cc76b4f4abcbff84b6;;
-    ucodes_ga10x.bin) echo b8f3d94d33cc284da4e0b758f069271818694b2ce8b50769d6a14b46df5d3cbf;;
-    gsp_tu10x.bin)    echo 92af243e48c22325568ce24ef2edf5fa257b9bacc10a18fd38342cddeaf83fd8;;
-    ucodes_tu10x.bin) echo db482009e834e26e901bfdf1f3428d1ab54b59b645ea9b987d0f6f14f4567a4f;;
-  esac
+VER=${1:-620.85.02}
+FROM=${2:-"$ROOT/vendor-local/$VER/firmware"}
+case "$VER" in 620.70.06|620.85.02) ;; *) die "unsupported NVIDIA version: $VER";; esac
+python3 "$ROOT/kernel/k1/gen_firmware_profile.py" --version "$VER" --firmware-dir "$FROM" --validate-only \
+  || die "source firmware is not verified for $VER; run prepare_driver.py first"
+BASE="/Library/Application Support/xnu-nvg/firmware"
+DST="$BASE/$VER"
+mkdir -p "$BASE" || die "cannot create $BASE"
+TMP=$(mktemp -d "$BASE/.$VER.install.XXXXXX") || die "cannot create staging directory"
+BACKUP=""
+cleanup() {
+  [ -z "$TMP" ] || [ ! -d "$TMP" ] || rm -rf "$TMP"
+  if [ -n "$BACKUP" ] && [ -d "$BACKUP" ] && [ ! -d "$DST" ]; then mv "$BACKUP" "$DST"; fi
 }
-TMP=""
-trap '[ -n "$TMP" ] && rm -rf "$TMP"' EXIT
-if [ -f "$SRC" ]; then
-  [ "$(shasum -a 256 "$SRC" | cut -d' ' -f1)" = "$RUN_SHA" ] || die "$SRC is not NVIDIA's 620.70.06 .run"
-  TMP=$(mktemp -d /tmp/xnvg-fw.XXXXXX)
-  sh "$SRC" --extract-only --target "$TMP/x" >/dev/null 2>&1 || die "could not unpack $SRC"
-  FROM=$TMP/x/firmware
-else
-  FROM=$SRC
-fi
-[ -d "$FROM" ] || die "no folder $FROM"
-mkdir -p "$DST" || die "cannot create $DST"
-chown root:wheel "/Library/Application Support/xnu-nvg" "/Library/Application Support/xnu-nvg/firmware" "$DST"
-chmod 0755 "/Library/Application Support/xnu-nvg" "/Library/Application Support/xnu-nvg/firmware" "$DST"
-n=0
+trap cleanup EXIT
 for f in gsp_ga10x.bin ucodes_ga10x.bin gsp_tu10x.bin ucodes_tu10x.bin; do
-  [ -f "$FROM/$f" ] || { echo "skip $f: not in $FROM"; continue; }
-  [ ! -L "$FROM/$f" ] || die "$FROM/$f is a symbolic link"
-  got=$(shasum -a 256 "$FROM/$f" | cut -d' ' -f1)
-  [ "$got" = "$(want "$f")" ] || die "$f: sha256 $got is not NVIDIA's 620.70.06 file"
-  cp "$FROM/$f" "$DST/$f.tmp" && chown root:wheel "$DST/$f.tmp" && chmod 0644 "$DST/$f.tmp" && mv -f "$DST/$f.tmp" "$DST/$f" \
-    || die "copy of $f failed"
-  [ "$(shasum -a 256 "$DST/$f" | cut -d' ' -f1)" = "$got" ] || die "$DST/$f differs after the copy"
-  echo "ok $f $(stat -f %z "$DST/$f") bytes $got"; n=$((n + 1))
+  [ -e "$FROM/$f" ] || continue
+  [ -f "$FROM/$f" ] && [ ! -L "$FROM/$f" ] || die "$FROM/$f is not a regular file"
+  cp "$FROM/$f" "$TMP/$f" || die "copy failed: $f"
 done
-for f in gsp_ga10x.bin ucodes_ga10x.bin; do [ -f "$DST/$f" ] || die "$f is required for the RTX 5050 (GB20X) and is missing"; done
-echo "firmware installed: $n files in $DST"
+cp "$FROM/manifest.json" "$TMP/manifest.json" || die "firmware manifest copy failed"
+python3 "$ROOT/kernel/k1/gen_firmware_profile.py" --version "$VER" --firmware-dir "$TMP" --validate-only \
+  || die "staged firmware validation failed"
+chown -R root:wheel "$TMP"
+chmod 0755 "$TMP"
+find "$TMP" -type f -exec chmod 0644 {} +
+chown root:wheel "$BASE"
+chmod 0755 "$BASE"
+if [ -d "$DST" ]; then
+  BACKUP="$BASE/.$VER.previous.$$"
+  mv "$DST" "$BACKUP" || die "could not stage previous firmware directory"
+fi
+if ! mv "$TMP" "$DST"; then
+  [ -z "$BACKUP" ] || mv "$BACKUP" "$DST"
+  BACKUP=""
+  die "atomic firmware directory install failed"
+fi
+TMP=""
+python3 "$ROOT/kernel/k1/gen_firmware_profile.py" --version "$VER" --firmware-dir "$DST" --validate-only \
+  || die "installed firmware failed post-copy validation"
+[ -z "$BACKUP" ] || rm -rf "$BACKUP"
+BACKUP=""
+echo "FIRMWARE_INSTALL PASS version=$VER path=$DST"

@@ -5,6 +5,8 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+DRIVER_VERSION=${NVG_DRIVER_VERSION:-620.85.02}
+case "$DRIVER_VERSION" in 620.70.06|620.85.02) ;; *) echo "unsupported NVG_DRIVER_VERSION: $DRIVER_VERSION" >&2; exit 2;; esac
 MODE=all
 INSTALL_TOOLS=0
 TEST_ARGS=()
@@ -24,7 +26,8 @@ Usage: bash tools/build-independent.sh [setup|build|all|test] [--install-tools] 
 
 Environment overrides:
   NVG_OGKM_TREE, NVG_VENDOR_ROOT, NVG_DRIVER_DIR, NVG_VULKAN_HEADERS_DIR,
-  NVG_VULKAN_INCLUDE, NVG_DRIVER_ARCHIVE, LLVM_CONFIG, NVG_READELF, NVG_BUILD_OUT.
+  NVG_VULKAN_INCLUDE, NVG_DRIVER_ARCHIVE, NVG_DRIVER_VERSION (default 620.85.02),
+  LLVM_CONFIG, NVG_READELF, NVG_BUILD_OUT.
 USAGE
 }
 die() { echo "NVG_BUILD ERROR: $*" >&2; exit 2; }
@@ -183,14 +186,14 @@ VENDOR_ROOT=$(printenv NVG_VENDOR_ROOT 2>/dev/null || true)
 mkdir -p "$VENDOR_ROOT"
 VENDOR_ROOT=$(cd "$VENDOR_ROOT" && pwd -P)
 DRIVER_DIR=$(printenv NVG_DRIVER_DIR 2>/dev/null || true)
-[ -n "$DRIVER_DIR" ] || DRIVER_DIR="$VENDOR_ROOT/620.70.06"
-[ "$(basename "$DRIVER_DIR")" = 620.70.06 ] || die "NVG_DRIVER_DIR must end in /620.70.06"
+[ -n "$DRIVER_DIR" ] || DRIVER_DIR="$VENDOR_ROOT/$DRIVER_VERSION"
+[ "$(basename "$DRIVER_DIR")" = "$DRIVER_VERSION" ] || die "NVG_DRIVER_DIR must end in /$DRIVER_VERSION"
 mkdir -p "$(dirname "$DRIVER_DIR")"
 DRIVER_PARENT=$(cd "$(dirname "$DRIVER_DIR")" && pwd -P)
-DRIVER_DIR="$DRIVER_PARENT/620.70.06"
+DRIVER_DIR="$DRIVER_PARENT/$DRIVER_VERSION"
 VENDOR_ROOT="$DRIVER_PARENT"
 OGKM=$(printenv NVG_OGKM_TREE 2>/dev/null || true)
-[ -n "$OGKM" ] || OGKM="$VENDOR_ROOT/ogkm620"
+[ -n "$OGKM" ] || OGKM="$VENDOR_ROOT/ogkm-$DRIVER_VERSION"
 mkdir -p "$(dirname "$OGKM")"
 OGKM="$(cd "$(dirname "$OGKM")" && pwd -P)/$(basename "$OGKM")"
 VKH=$(printenv NVG_VULKAN_HEADERS_DIR 2>/dev/null || true)
@@ -198,7 +201,7 @@ VKH=$(printenv NVG_VULKAN_HEADERS_DIR 2>/dev/null || true)
 mkdir -p "$(dirname "$VKH")"
 VKH="$(cd "$(dirname "$VKH")" && pwd -P)/$(basename "$VKH")"
 
-OGKM_TAG=620.70.06
+OGKM_TAG=$DRIVER_VERSION
 VULKAN_TAG=v1.4.370
 if [ ! -r "$OGKM/version.mk" ]; then
   [ ! -e "$OGKM" ] || die "OGKM path exists but has no version.mk: $OGKM"
@@ -206,7 +209,7 @@ if [ ! -r "$OGKM/version.mk" ]; then
   echo "Fetching NVIDIA open-gpu-kernel-modules $OGKM_TAG"
   git clone --depth 1 --branch "$OGKM_TAG" https://github.com/NVIDIA/open-gpu-kernel-modules.git "$OGKM"
 fi
-grep -Eq '^NVIDIA_VERSION *= *620\.70\.06' "$OGKM/version.mk" || die "OGKM tree is not version 620.70.06"
+grep -Eq "^NVIDIA_VERSION *= *$DRIVER_VERSION$" "$OGKM/version.mk" || die "OGKM tree is not version $DRIVER_VERSION"
 if git -C "$OGKM" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   OGKM_CHECKOUT=$(git -C "$OGKM" describe --tags --exact-match HEAD 2>/dev/null || true)
   [ "$OGKM_CHECKOUT" = "$OGKM_TAG" ] || die "OGKM checkout must be exactly tag $OGKM_TAG (found $OGKM_CHECKOUT)"
@@ -215,7 +218,7 @@ if git -C "$OGKM" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 else
   [ -n "$(printenv NVG_OGKM_TREE 2>/dev/null || true)" ] || die "OGKM checkout has no Git metadata"
   OGKM_REV=external-version-file-only
-  echo "WARNING: external OGKM tree has version.mk 620.70.06 but no Git commit to record"
+  echo "WARNING: external OGKM tree has version.mk $DRIVER_VERSION but no Git commit to record"
 fi
 
 VK_OVERRIDE=$(printenv NVG_VULKAN_INCLUDE 2>/dev/null || true)
@@ -242,19 +245,26 @@ grep -q 'VK_KHR_pipeline_binary' "$VK_INCLUDE/vulkan/vulkan_core.h" || die "Vulk
 
 DRIVER_OK=1
 for lib in libEGL_nvidia libnvidia-eglcore libnvidia-glvkspirv libnvidia-ml; do
-  [ -r "$DRIVER_DIR/$lib.so.620.70.06" ] || DRIVER_OK=0
+  [ -r "$DRIVER_DIR/$lib.so.$DRIVER_VERSION" ] || DRIVER_OK=0
 done
+[ -r "$DRIVER_DIR/firmware/manifest.json" ] || DRIVER_OK=0
 if [ "$DRIVER_OK" != 1 ]; then
   [ ! -e "$DRIVER_DIR" ] || die "driver directory exists but is incomplete: $DRIVER_DIR; move it aside or set NVG_DRIVER_DIR to a fresh location"
   DRIVER_ARCHIVE=$(printenv NVG_DRIVER_ARCHIVE 2>/dev/null || true)
-  [ -n "$DRIVER_ARCHIVE" ] || DRIVER_ARCHIVE="$HOME/Downloads/NVIDIA-Linux-x86_64-620.70.06.run"
-  echo "Extracting the pinned NVIDIA 620.70.06 user-space libraries (no vendor binary is executed)"
-  python3 "$ROOT/prepare_driver.py" --archive "$DRIVER_ARCHIVE" --download --dest "$DRIVER_DIR"
+  if [ -n "$DRIVER_ARCHIVE" ]; then
+    python3 "$ROOT/prepare_driver.py" --version "$DRIVER_VERSION" --archive "$DRIVER_ARCHIVE" --dest "$DRIVER_DIR"
+  else
+    python3 "$ROOT/prepare_driver.py" --version "$DRIVER_VERSION" --download --dest "$DRIVER_DIR"
+  fi
 fi
 for lib in libEGL_nvidia libnvidia-eglcore libnvidia-glvkspirv libnvidia-ml; do
-  [ -r "$DRIVER_DIR/$lib.so.620.70.06" ] || die "required vendor library missing: $DRIVER_DIR/$lib.so.620.70.06"
+  [ -r "$DRIVER_DIR/$lib.so.$DRIVER_VERSION" ] || die "required vendor library missing: $DRIVER_DIR/$lib.so.$DRIVER_VERSION"
 done
+python3 "$ROOT/kernel/k1/gen_firmware_profile.py" --version "$DRIVER_VERSION" --firmware-dir "$DRIVER_DIR/firmware" --validate-only \
+  || die "firmware profile is missing or does not match NVIDIA $DRIVER_VERSION"
 
+export NVG_DRIVER_VERSION="$DRIVER_VERSION"
+export NVG_FIRMWARE_DIR="$DRIVER_DIR/firmware"
 export NVG_OGKM_TREE="$OGKM"
 export NVG_VENDOR_ROOT="$VENDOR_ROOT"
 export NVG_DRIVER_DIR="$DRIVER_DIR"
@@ -282,7 +292,9 @@ mkdir -p "$LOG_DIR" "$OUT/kernel"
   echo "vulkan_headers_tag $VK_TAG"
   echo "vulkan_headers_commit $VK_REV"
   echo "driver_dir $DRIVER_DIR"
-  echo "driver_lib_sha256 $(shasum -a 256 "$DRIVER_DIR/libEGL_nvidia.so.620.70.06" | awk '{print $1}')"
+  echo "driver_version $DRIVER_VERSION"
+  echo "firmware_manifest_sha256 $(shasum -a 256 "$DRIVER_DIR/firmware/manifest.json" | awk '{print $1}')"
+  echo "driver_lib_sha256 $(shasum -a 256 "$DRIVER_DIR/libEGL_nvidia.so.$DRIVER_VERSION" | awk '{print $1}')"
   echo "phase $MODE"
 } > "$OUT/environment.txt"
 echo "NVG environment ready: $OUT/environment.txt"

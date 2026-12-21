@@ -16,6 +16,7 @@ vendor code. No vendor bytes are written to the manifest, only offsets, names
 and hashes.
 """
 import argparse,hashlib,json,struct,sys
+from driver_versions import resolve_driver_version
 from collections import defaultdict
 from pathlib import Path
 from elf_plan import Image,require,combine_inventories
@@ -25,7 +26,7 @@ import abi_support
 from abi_support import BASE,DIRECT_ABI,GUEST_WRAPPED,WORKER_WRAPPED,WEAK_REVIEWED
 from abi_support import OPTIONAL_WRAPPED,OPTIONAL_DATA,OPTIONAL_DIRECT,OPTIONAL_WEAK,OPTIONAL_RUNTIME_LOOKUP,OPTIONAL_WEAK_UNVERSIONED
 
-VERSION='620.70.06'
+VERSION=resolve_driver_version()
 FORMAT=1
 SHIFT=40
 PROVIDERS=('libpthread.so.0','libc.so.6','libdl.so.2','libm.so.6','librt.so.1')

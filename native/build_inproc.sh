@@ -3,9 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [[ $(uname -s) == Darwin && $(uname -m) == x86_64 ]] || { echo "Intel macOS required" >&2; exit 2; }
+DRIVER_VERSION=${NVG_DRIVER_VERSION:-620.85.02}
+case "$DRIVER_VERSION" in 620.70.06|620.85.02) ;; *) echo "unsupported driver version: $DRIVER_VERSION" >&2; exit 2;; esac
 DRIVER_DIR=$(printenv NVG_DRIVER_DIR || true)
-[ -n "$DRIVER_DIR" ] || DRIVER_DIR="$(cd .. && pwd)/vendor-local/620.70.06"
+[ -n "$DRIVER_DIR" ] || DRIVER_DIR="$(cd .. && pwd)/vendor-local/$DRIVER_VERSION"
+[ "$(basename "$DRIVER_DIR")" = "$DRIVER_VERSION" ] || { echo "NVG_DRIVER_DIR must end in /$DRIVER_VERSION" >&2; exit 2; }
 DRIVER_DIR=$(cd "$DRIVER_DIR" && pwd -P)
+export NVG_DRIVER_VERSION="$DRIVER_VERSION"
 bash build_abi_runtime.sh
 bash build_tls_runtime.sh
 cc=(xcrun --sdk macosx clang -arch x86_64)
@@ -33,11 +37,11 @@ bash prepare_inproc_inventory.sh
   --inventory build/inproc-inventory/icd-report.json \
   --extra-inventory build/inproc-inventory/eglcore-report.json \
   --extra-inventory build/inproc-inventory/glvkspirv-report.json \
-  --output build/nvg-closure-620.70.06.manifest)
+  --output build/nvg-closure-$DRIVER_VERSION.manifest)
 # Stage 149: xnu-nvg's own NVML (libnvidia-ml.so.1 for the guest, link id 37), a host module loaded on the guest's first
 # dlopen of that name. nvml_tables.h is generated from the pinned NVIDIA NVML (gen_nvml_tables.py checks its sha256).
-if [[ -f "$DRIVER_DIR/libnvidia-ml.so.620.70.06" ]]; then
-  python3 nvml/gen_nvml_tables.py "$DRIVER_DIR/libnvidia-ml.so.620.70.06" nvml/nvml_tables.h >/dev/null
+if [[ -f "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" ]]; then
+  python3 nvml/gen_nvml_tables.py "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" nvml/nvml_tables.h >/dev/null
 fi
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -fvisibility=hidden -dynamiclib \
   -install_name @loader_path/libnvg_nvml.dylib nvml/nvg_nvml.c nvml/nvml_rm_backend.c -o ../build/libnvg_nvml.dylib
@@ -59,19 +63,19 @@ optional_manifest() {
     echo "INPROC_OPTIONAL_SKIP $module: not present in $DRIVER_DIR"
   fi
 }
-optional_manifest libcuda.so.620.70.06 libcuda
-optional_manifest libnvidia-rtcore.so.620.70.06 rtcore
-optional_manifest libnvidia-ptxjitcompiler.so.620.70.06 ptxjit
-optional_manifest libnvoptix.so.620.70.06 optix
+optional_manifest libcuda.so.$DRIVER_VERSION libcuda
+optional_manifest libnvidia-rtcore.so.$DRIVER_VERSION rtcore
+optional_manifest libnvidia-ptxjitcompiler.so.$DRIVER_VERSION ptxjit
+optional_manifest libnvoptix.so.$DRIVER_VERSION optix
 optional_manifest libnvrtc.so.12 nvrtc
 optional_manifest libnvrtc-builtins.so.12.9 nvrtcbuiltins
 optional_manifest libcudart.so.12 cudart
 optional_manifest libcublasLt.so.12 cublaslt
 optional_manifest libcublas.so.12 cublas   # CUDA toolkit runtime (not part of the driver pack; see docs/CUDA-UVM.md)
-optional_manifest libnvidia-ml.so.620.70.06 nvml   # NVIDIA's NVML; without it the runtime's own NVML answers
+optional_manifest libnvidia-ml.so.$DRIVER_VERSION nvml   # NVIDIA's NVML; without it the runtime's own NVML answers
 optional_manifest libnvfatbin.so.12 nvfatbin
 optional_manifest libnvJitLink.so.12 nvjitlink
-optional_manifest libnvidia-ngx.so.620.70.06 ngx
+optional_manifest libnvidia-ngx.so.$DRIVER_VERSION ngx
 optional_manifest libnvidia-ngx-dlss.so.310.9.16 dlss
 optional_manifest libnvg_ngx_probe.so ngxprobe
 for pair in dlssd:libnvidia-ngx-dlssd.so.310.9.16 dlssg:libnvidia-ngx-dlssg.so.310.9.16 builtindlssd:libnvidia-ngx-builtin-dlssd.so.310.9.0; do
