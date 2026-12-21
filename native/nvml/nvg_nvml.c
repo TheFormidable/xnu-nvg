@@ -9,9 +9,9 @@
  *   - the export table 6c3efec4-8fc9-4e6c-a327-ee696e12f7c4 has NVIDIA's size and NULL slots; slot 0x808/8 is
  *     tsapiDeviceGetChipArchitectureID ((architecture, implementation) -> chipId with NVIDIA's 0x4a-entry table);
  *     every other function slot answers NVML_ERROR_NOT_SUPPORTED and is logged once.
- * Both tables come from nvml_tables.h, generated from the pinned binary. Any fact the backend could not read stays
- * an error for the call that needs it. Functions NVML has and this module does not export are absent: dlsym of them
- * fails, as for any unexported name. */
+ * Architecture and export-table metadata are pinned to the inspected 620.70.06 NVML binary. For 620.85.02,
+ * NVG_NVML_UNVERIFIED_TABLES disables those version-sensitive answers until its binary is audited; general RM-backed
+ * facts remain available. Functions not exported by this module are absent from dlsym. */
 #include "nvg_nvml.h"
 #include "nvml_tables.h"
 #include <pthread.h>
@@ -38,12 +38,22 @@ static uint32_t family_of(uint32_t arch) {
     return UINT32_MAX;
 }
 static uint32_t nvml_arch_of(uint32_t rm_arch) {
+#ifdef NVG_NVML_UNVERIFIED_TABLES
+    (void)rm_arch;
+    return UINT32_MAX;
+#else
     uint32_t i = family_of(rm_arch) - 5u;   /* unsigned wrap for an unknown family, as in tsapi (subl $5; cmpl $0xd; jbe) */
     return i <= 13u ? nvg_nvml_arch_by_family[i] : UINT32_MAX;
+#endif
 }
 static uint32_t chip_of(uint32_t arch, uint32_t impl) {
+#ifdef NVG_NVML_UNVERIFIED_TABLES
+    (void)arch; (void)impl;
+    return UINT32_MAX;
+#else
     for (unsigned k = 0; k < NVG_NVML_CHIPS; k++) if (nvg_nvml_chips[k].arch == arch && nvg_nvml_chips[k].impl == impl) return nvg_nvml_chips[k].chip;
     return UINT32_MAX;
+#endif
 }
 
 /* ---------- init / shutdown ---------- */
@@ -140,7 +150,11 @@ EXPORT int nvg_nvml_DeviceGetArchitecture(void *h, unsigned *arch) {
     pthread_mutex_lock(&lock);
     struct device *d; int rc = device_call(h, arch, &d);
     if (!rc) rc = d->f.arch_status;
+#ifdef NVG_NVML_UNVERIFIED_TABLES
+    if (!rc) rc = NVG_NVML_ERROR_NOT_SUPPORTED;
+#else
     if (!rc) *arch = nvml_arch_of(d->f.rm_arch);
+#endif
     pthread_mutex_unlock(&lock);
     return rc;
 }
@@ -150,7 +164,11 @@ static int chip_architecture_id(void *h, unsigned *chip) {
     pthread_mutex_lock(&lock);
     struct device *d; int rc = device_call(h, chip, &d);
     if (!rc) rc = d->f.arch_status;
+#ifdef NVG_NVML_UNVERIFIED_TABLES
+    if (!rc) rc = NVG_NVML_ERROR_NOT_SUPPORTED;
+#else
     if (!rc) *chip = chip_of(d->f.rm_arch, d->f.rm_impl);
+#endif
     pthread_mutex_unlock(&lock);
     return rc;
 }
@@ -325,9 +343,13 @@ EXPORT int nvg_nvml_InternalGetExportTable(const void **table, const void *id) {
         fprintf(stderr, "NVG_NVML nvmlInternalGetExportTable unknown id %02x%02x%02x%02x...\n", u[0], u[1], u[2], u[3]);
         return NVG_NVML_ERROR_INVALID_ARGUMENT;
     }
+#ifdef NVG_NVML_UNVERIFIED_TABLES
+    return NVG_NVML_ERROR_NOT_SUPPORTED;
+#else
     pthread_once(&etbl_once, etbl_build);
     *table = etbl;
     return NVG_NVML_SUCCESS;
+#endif
 }
 
 /* ---------- module ---------- */

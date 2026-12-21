@@ -2,6 +2,9 @@
  * a fake guest RM ABI that checks the exact request order and arguments libcuda uses, and answers like RM did on the
  * RTX 5050 (GB207: architecture 0x1b0, implementation 7). No GPU, no vfd. */
 #include "nvg_nvml.h"
+#ifndef NVG_NVML_DRIVER_VERSION
+#define NVG_NVML_DRIVER_VERSION "620.70.06"
+#endif
 #include "../rm_card.h"
 #include "../rm_hierarchy.h"
 #include "../rm_register.h"
@@ -49,7 +52,11 @@ static void part1(void) {
     assert(nvg_nvml_DeviceGetHandleByIndex_v2(1, &d) == NVG_NVML_ERROR_INVALID_ARGUMENT);
     assert(!nvg_nvml_DeviceGetHandleByIndex_v2(0, &d) && d);
     void *d1 = NULL; assert(!nvg_nvml_DeviceGetHandleByIndex(0, &d1) && d1 == d);
+#ifdef NVG_NVML_UNVERIFIED_TABLES
+    assert(nvg_nvml_DeviceGetArchitecture(d, &a) == NVG_NVML_ERROR_NOT_SUPPORTED);
+#else
     assert(!nvg_nvml_DeviceGetArchitecture(d, &a) && a == 10);   /* NVML_DEVICE_ARCH_BLACKWELL */
+#endif
     assert(nvg_nvml_DeviceGetArchitecture((char *)d + 1, &a) == NVG_NVML_ERROR_INVALID_ARGUMENT);
     assert(nvg_nvml_DeviceGetArchitecture(d, NULL) == NVG_NVML_ERROR_INVALID_ARGUMENT);
     assert(nvg_nvml_DeviceGetUUID(d, u, 10) == NVG_NVML_ERROR_INSUFFICIENT_SIZE);
@@ -75,15 +82,25 @@ static void part1(void) {
     /* unknown pairs keep NVIDIA's answers: chip 0xFFFFFFFF, architecture 0xFFFFFFFF, both with success */
     fx_arch = 0x1b0; fx_impl = 0x1;
     assert(!nvg_nvml_InitWithFlags(0) && !nvg_nvml_DeviceGetHandleByIndex_v2(0, &d));
+    #ifndef NVG_NVML_UNVERIFIED_TABLES
     assert(!chipf(d, &chip) && chip == 0xffffffffu);
+#endif
     assert(!nvg_nvml_Shutdown());
     fx_arch = 0x1d0; fx_impl = 0; fx_uuid_status = NVG_NVML_ERROR_UNKNOWN;
     assert(!nvg_nvml_InitWithFlags(0) && !nvg_nvml_DeviceGetHandleByIndex_v2(0, &d));
+    #ifdef NVG_NVML_UNVERIFIED_TABLES
+    assert(nvg_nvml_DeviceGetArchitecture(d, &a) == NVG_NVML_ERROR_NOT_SUPPORTED);
+#else
     assert(!nvg_nvml_DeviceGetArchitecture(d, &a) && a == 0xffffffffu);
+#endif
     assert(nvg_nvml_DeviceGetUUID(d, u, sizeof u) == NVG_NVML_ERROR_UNKNOWN);   /* the RM error, not a made-up UUID */
     assert(!nvg_nvml_Shutdown());
     fx_arch = 0x190; assert(!nvg_nvml_InitWithFlags(0) && !nvg_nvml_DeviceGetHandleByIndex_v2(0, &d));
+    #ifdef NVG_NVML_UNVERIFIED_TABLES
+    assert(nvg_nvml_DeviceGetArchitecture(d, &a) == NVG_NVML_ERROR_NOT_SUPPORTED);
+#else
     assert(!nvg_nvml_DeviceGetArchitecture(d, &a) && a == 8);       /* Ada */
+#endif
     assert(!nvg_nvml_Shutdown());
     assert(!strcmp(nvg_nvml_ErrorString(3), "Not Supported") && !strcmp(nvg_nvml_ErrorString(12345), "Unknown Error"));
 }
@@ -138,7 +155,7 @@ static int fake_ioctl(int fd, unsigned long req, ...) {
     case 0x20801801u: { uint32_t *p = (void *)(uintptr_t)q->params; assert(q->object == 0x6e760002 && q->size == 16);
         p[0] = 0x2d8310de; p[1] = 0x53511462; return 0; }
     case 0x20800131u: { uint32_t *p = (void *)(uintptr_t)q->params; assert(q->object == 0x6e760002 && q->size == 4); *p = 0; return 0; }
-    case 0x13eu: { char *p = (void *)(uintptr_t)q->params; assert(q->object == 0xc1d00001 && q->size == 1032); strcpy(p, "620.70.06"); return 0; }
+    case 0x13eu: { char *p = (void *)(uintptr_t)q->params; assert(q->object == 0xc1d00001 && q->size == 1032); strcpy(p, NVG_NVML_DRIVER_VERSION); return 0; }
     case NVG_FB_INFO_V2: { struct nvg_fb_info *p = (void *)(uintptr_t)q->params; assert(q->object == 0x6e760002 && q->size == 1028 && p->count == 2);
         assert(p->entries[0].index == 8 && p->entries[1].index == 0x16); p->entries[0].data = 8u << 20; p->entries[1].data = 6u << 20; return 0; }
     case NVG_GPU_GID_INFO: { struct nvg_gid_info *p = (void *)(uintptr_t)q->params; assert(q->size == 268 && !p->index && p->flags == NVG_GID_FLAGS_ASCII);
@@ -160,7 +177,12 @@ static void part2(void) {
     printf("RM backend steps %d\n", step);
     assert(step == 18 && fds_open == 0);   /* card; card, client, probed, attach, register, id, device, subdevice, name, pci, compute, version, arch, gid, 3 frees */
     void *d; char u[96]; unsigned a;
-    assert(!nvg_nvml_DeviceGetHandleByIndex_v2(0, &d) && !nvg_nvml_DeviceGetArchitecture(d, &a) && a == 10);
+    assert(!nvg_nvml_DeviceGetHandleByIndex_v2(0, &d));
+#ifdef NVG_NVML_UNVERIFIED_TABLES
+    assert(nvg_nvml_DeviceGetArchitecture(d, &a) == NVG_NVML_ERROR_NOT_SUPPORTED);
+#else
+    assert(!nvg_nvml_DeviceGetArchitecture(d, &a) && a == 10);
+#endif
     assert(!uuidf(d, u, sizeof u) && !strcmp(u, "GPU-a1b2c3d4-0000-1111-2222-333344445555"));
     {   /* what libnvoptix asks: each answer is the fact RM gave */
         extern int nvg_nvml_DeviceGetName(void *, char *, unsigned), nvg_nvml_SystemGetDriverVersion(char *, unsigned), nvg_nvml_DeviceGetPciInfo(void *, void *);
@@ -171,7 +193,7 @@ static void part2(void) {
         struct { char bus[16]; uint32_t domain, busn, dev, id, sub, res[4]; } pci; uint64_t mem[3];
         assert(!nvg_nvml_DeviceGetName(d, name, sizeof name) && !strcmp(name, "NVIDIA GeForce RTX 5050"));
         assert(nvg_nvml_DeviceGetName(d, small, sizeof small) == NVG_NVML_ERROR_INSUFFICIENT_SIZE);
-        assert(!nvg_nvml_SystemGetDriverVersion(ver, sizeof ver) && !strcmp(ver, "620.70.06"));
+        assert(!nvg_nvml_SystemGetDriverVersion(ver, sizeof ver) && !strcmp(ver, NVG_NVML_DRIVER_VERSION));
         assert(!nvg_nvml_DeviceGetPciInfo(d, &pci) && !strcmp(pci.bus, "0000:01:00.0") && pci.busn == 1 && pci.id == 0x2d8310de && pci.sub == 0x53511462);
         assert(!nvg_nvml_DeviceGetHandleByPciBusId("00000000:01:00.0", &d2) && d2 == d);
         assert(nvg_nvml_DeviceGetHandleByPciBusId("0000:02:00.0", &d2) == NVG_NVML_ERROR_NOT_FOUND);

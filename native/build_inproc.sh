@@ -40,12 +40,18 @@ bash prepare_inproc_inventory.sh
   --output build/nvg-closure-$DRIVER_VERSION.manifest)
 # Stage 149: xnu-nvg's own NVML (libnvidia-ml.so.1 for the guest, link id 37), a host module loaded on the guest's first
 # dlopen of that name. nvml_tables.h is generated from the pinned NVIDIA NVML (gen_nvml_tables.py checks its sha256).
-if [[ -f "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" ]]; then
-  python3 nvml/gen_nvml_tables.py "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" nvml/nvml_tables.h >/dev/null
+NVML_DEFINES=("-DNVG_NVML_DRIVER_VERSION=\\"$DRIVER_VERSION\\"")
+if [ "$DRIVER_VERSION" = 620.70.06 ]; then
+  if [[ -f "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" ]]; then
+    python3 nvml/gen_nvml_tables.py "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" nvml/nvml_tables.h >/dev/null
+  fi
+else
+  NVML_DEFINES+=("-DNVG_NVML_UNVERIFIED_TABLES=1")
+  echo "NVML_TABLES_SKIP version=$DRIVER_VERSION: architecture/export-table metadata is not audited; those APIs return NOT_SUPPORTED"
 fi
-"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -fvisibility=hidden -dynamiclib \
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -fvisibility=hidden "${NVML_DEFINES[@]}" -dynamiclib \
   -install_name @loader_path/libnvg_nvml.dylib nvml/nvg_nvml.c nvml/nvml_rm_backend.c -o ../build/libnvg_nvml.dylib
-"${cc[@]}" -std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined \
+"${cc[@]}" -std=c11 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined "${NVML_DEFINES[@]}" \
   nvml/nvg_nvml.c nvml/nvml_rm_backend.c nvml/test_nvml.c -o ../build/test_nvml
 if [ "$(printenv NVG_BUILD_ONLY || echo 0)" = 1 ]; then
   echo "NVML_TEST SKIPPED: NVG_BUILD_ONLY=1 (compile-only phase)"
