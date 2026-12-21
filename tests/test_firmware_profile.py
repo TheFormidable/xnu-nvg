@@ -10,7 +10,7 @@ from gen_firmware_profile import FirmwareProfileError,load_firmware_profile,rend
 class DriverVersionTests(unittest.TestCase):
     def test_default_is_620_85_02(self): self.assertEqual(DEFAULT_VERSION,"620.85.02")
     def test_pinned_runfile_hash(self):
-        self.assertEqual(get_driver_info("620.85.02")["archive_sha256"],"7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d3a0b3a78dfcb84395e534")
+        self.assertEqual(get_driver_info("620.85.02")["archive_sha256"],"7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d0a8b3a74dfcb84395e534")
     def test_unknown_version_rejected(self):
         with self.assertRaises(ValueError): get_driver_info("620.99.99")
 

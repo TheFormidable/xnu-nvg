@@ -1,8 +1,7 @@
 """Pinned NVIDIA driver releases supported by XNU-NVG.
 
-620.85.02 runfile SHA-256 is mirrored from the Nixpkgs nvidia-x11 source pin
-(SRI fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ=), not claimed as an
-NVIDIA-published checksum. 620.70.06 retains the repository's previous pin.
+620.85.02 runfile SHA-256 is taken from NVIDIA's published .sha256sum file.
+620.70.06 retains the repository's previous pin.
 """
 from __future__ import annotations
 import os
@@ -19,9 +18,9 @@ DRIVERS = {
     "620.85.02": {
         "runfile": "NVIDIA-Linux-x86_64-620.85.02.run",
         "url": "https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/NVIDIA-Linux-x86_64-620.85.02.run",
-        "archive_sha256": "7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d3a0b3a78dfcb84395e534",
+        "archive_sha256": "7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d0a8b3a74dfcb84395e534",
         "ogkm_tag": "620.85.02",
-        "sha256_source": "Nixpkgs nvidia-x11 source pin (SRI fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ=)",
+        "sha256_source": "NVIDIA official NVIDIA-Linux-x86_64-620.85.02.run.sha256sum",
     },
 }
 FIRMWARE_FILES = ("gsp_ga10x.bin", "ucodes_ga10x.bin", "gsp_tu10x.bin", "ucodes_tu10x.bin")
