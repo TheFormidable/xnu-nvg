@@ -1,0 +1,4 @@
+CUDA sobre 620.85.02 (reinicio15, NVGRM 71A056C3, xnvg-uvm ready), worktree 8c228cd4, capa CUDA/NVML/SDK y llama.cpp recompilados
+70-cuda api,dylib,vk,optix,managed: 37 PASS 1 INFO 0 FAIL, 81 s, Xid 0 (optix, denoiser, cublas, nvrtc, nvml 620.85.02, managed, vk interop)
+llama ops: 14980 OK, 0 FAIL; cortado por el límite de 900 s (rc 142) en FLASH_ATTN_EXT, no completo
+Qwen3.5-9B Q4_K_M: PASS, offloaded 32/33, projected 5494 MiB vs 6466 MiB libres, 42.35 t/s generación, carga 7.9 s

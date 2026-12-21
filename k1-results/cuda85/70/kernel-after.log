@@ -1,0 +1,70 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-21 17:45:25.808 Df kernel[0:3fc] [    2.808474]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-21 17:45:25.808 Df kernel[0:3fc] [    2.808911]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-21 17:45:25.809 Df kernel[0:209] [    2.809460]: NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c00000000-0x7e01ffffff
+2026-12-21 17:45:25.809 Df kernel[0:3fc] [    2.809504]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000
+2026-12-21 17:45:26.310 Df kernel[0:3e6] [    3.310368]: NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+2026-12-21 17:45:26.310 Df kernel[0:3e6] [    3.310493]: NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+2026-12-21 17:45:26.310 Df kernel[0:3e6] [    3.310514]: NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+2026-12-21 17:45:27.809 Df displaypolicyd[140:2f4] [com.apple.GPUWrangler:default] gpu 0x5e4e flags 0xb2000020 (DG,published,quiet,pubSched,pubArmed) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000043a     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x1000003f9     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003d9     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-21 17:45:27.861 Df kernel[0:71e] Boot args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1
+2026-12-21 17:45:27.861 Df kernel[0:720] Boot args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1
+2026-12-21 17:45:29.009 E  kernel[0:38a] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-21 17:45:29.535 Df WindowServer[159:338] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000043a     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x1000003f9     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003d9     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-21 17:45:31.607 Df kernel[0:200] NVRM: GPU0 osCreateOsDescriptorFromSgtPtr: osCreateOsDescriptorFromSgtPtr(): Error (86) while trying to import sgt!
+2026-12-21 17:45:34.439 E  kernel[0:8a4] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-21 17:45:46.822 E  kernelmanager_helper[285:9e7] Couldn't load bundle 'com.theformidable.xnu-nvg.NVGRM' from history: Could not find: No bundle at /Library/Extensions/XnuNvgRM.kext
+2026-12-21 17:45:48.451 E  kernelmanager_helper[285:9e7] Couldn't load bundle 'com.theformidable.xnu-nvg.NVGRM' from history: Could not find: No bundle at /Library/Extensions/XnuNvgRM.kext
+2026-12-21 17:45:51.535 Df SafeEjectGPUService[631:14be] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000043a     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x1000003f9     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003d9     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-21 17:50:04.673 Df log[1659:31a7] [com.apple.log:] log run noninteractively, parent: 1657 (zsh), args: '/usr/bin/log' 'show' '--last' 'boot' '--predicate' 'sender == "NVGFramebuffer" OR sender == "NVGAccelerator" OR sender == "XnuNvgRM" OR eventMessage CONTAINS "DDC"'
+2026-12-21 17:53:53.227 Df log[10625:744c] [com.apple.log:] log run noninteractively, parent: 10536 (bash), args: 'log' 'show' '--last' '45m' '--style' 'compact' '--predicate' 'process == "kernel" AND (eventMessage CONTAINS[c] "NVG" OR eventMessage CONTAINS[c] "XnuNvgRM" OR eventMessage CONTAINS[c] "Xid")'
+2026-12-21 18:00:48.182 Df log[13262:a0c0] [com.apple.log:] log run noninteractively, parent: 13261 (bash), args: 'log' 'show' '--start' '2026-12-21 17:56:01' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 18:01:52.867 Df log[13726:a8a2] [com.apple.log:] log run noninteractively, parent: 13725 (bash), args: 'log' 'show' '--start' '2026-12-21 18:00:51' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 18:02:04.444 Df log[14122:ad08] [com.apple.log:] log run noninteractively, parent: 14121 (bash), args: 'log' 'show' '--start' '2026-12-21 18:01:53' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 18:02:15.682 Df log[14320:af39] [com.apple.log:] log run noninteractively, parent: 14319 (bash), args: 'log' 'show' '--start' '2026-12-21 18:02:05' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 18:02:27.041 Df log[14532:b322] [com.apple.log:] log run noninteractively, parent: 14531 (bash), args: 'log' 'show' '--start' '2026-12-21 18:02:16' '--predicate' 'process != "log" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 18:02:51.606 Df log[15009:b7f0] [com.apple.log:] log run noninteractively, parent: 15008 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-21 18:03:05.422 Df log[15315:baf1] [com.apple.log:] log run noninteractively, parent: 15314 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-21 18:04:02.571 Df log[16398:c682] [com.apple.log:] log run noninteractively, parent: 16215 (bash), args: 'log' 'show' '--start' '2026-12-21 18:03:29' '--style' 'compact' '--predicate' 'sender CONTAINS[c] "XnuNvgRM" OR sender CONTAINS[c] "NVGFramebuffer" OR sender CONTAINS[c] "NVGA" OR eventMessage CONTAIN
+2026-12-21 18:04:03.286 Df log[16415:c6a4] [com.apple.log:] log run noninteractively, parent: 16414 (bash), args: 'log' 'show' '--last' 'boot' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 18:04:09.179 Df log[16442:c707] [com.apple.log:] log run noninteractively, parent: 2112 (bash), args: 'log' 'show' '--last' 'boot' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 18:04:24.728 Df log[16976:cc58] [com.apple.log:] log run noninteractively, parent: 16864 (bash), args: 'log' 'show' '--last' '45m' '--style' 'compact' '--predicate' 'process == "kernel" AND (eventMessage CONTAINS[c] "NVG" OR eventMessage CONTAINS[c] "XnuNvgRM" OR eventMessage CONTAINS[c] "Xid")'
+2026-12-21 18:05:39.426 Df log[18104:d897] [com.apple.log:] log run noninteractively, parent: 18101 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 18:06:09.550 Df log[18272:dbd4] [com.apple.log:] log run noninteractively, parent: 18269 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "scrub" OR (eventMessage CONTAINS "XnuNvgRM" AND eventMessage CONTAINS[c] "clear")'
+2026-12-21 18:06:48.032 Df log[18532:dffb] [com.apple.log:] log run noninteractively, parent: 18487 (bash), args: '/usr/bin/log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVRM: Xid" AND process != "log"'
+2026-12-21 18:10:33.896 Df kmutil[27699:13219] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+2026-12-21 18:10:34.171 Df kmutil[27699:13219] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+2026-12-21 18:14:19.151 Df kmutil[33732:1719e] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+2026-12-21 18:14:19.486 Df kmutil[33732:1719e] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+2026-12-21 18:15:44.913 Df kmutil[46003:1c6ec] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+2026-12-21 18:15:45.113 Df kmutil[46003:1c6ec] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+2026-12-21 18:16:02.109 Df kmutil[46195:1c8d2] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+2026-12-21 18:16:02.311 Df kmutil[46195:1c8d2] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+2026-12-21 18:21:03.951 Df log[47207:1e350] [com.apple.log:] log run noninteractively, parent: 47171 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'
+2026-12-21 18:21:33.852 Df log[47752:1ea98] [com.apple.log:] log run noninteractively, parent: 47171 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"'

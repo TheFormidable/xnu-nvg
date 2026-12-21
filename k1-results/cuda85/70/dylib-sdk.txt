@@ -1,0 +1,1666 @@
+NVG_INPROC optional libcuda.so.1 (libcuda.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=945a26dc3cd8fcd8
+NVG_INPROC optional libnvidia-rtcore.so.620.85.02 (libnvidia-rtcore.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=dc753a77e8ea58e9
+NVG_INPROC optional libnvidia-ptxjitcompiler.so.1 (libnvidia-ptxjitcompiler.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=30044af9114e419b
+NVG_INPROC optional libnvidia-ngx.so.1 (libnvidia-ngx.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=f6ca93175c024159
+NVG_INPROC optional libnvidia-ngx-dlss.so.310.9.16 (libnvidia-ngx-dlss.so.310.9.16) deferred until the vendor closure dlopen()s it, manifest=ca57343757305850
+NVG_INPROC optional libnvg_ngx_probe.so (libnvg_ngx_probe.so) deferred until the vendor closure dlopen()s it, manifest=3f3f72ad97ba9595
+NVG_INPROC optional libnvidia-ngx-dlssd.so.310.9.16 (libnvidia-ngx-dlssd.so.310.9.16) deferred until the vendor closure dlopen()s it, manifest=7467e4d60e6577f3
+NVG_INPROC optional libnvidia-ngx-builtin-dlssd.so.310.9.0 (libnvidia-ngx-builtin-dlssd.so.310.9.0) deferred until the vendor closure dlopen()s it, manifest=3cf4b0633257b797
+NVG_INPROC optional libnvoptix.so.1 (libnvoptix.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=bec1fd8618b32ab0
+NVG_INPROC optional libcudart.so.12 (libcudart.so.12) deferred until the vendor closure dlopen()s it, manifest=e18af78a57b991d1
+NVG_INPROC optional libnvrtc.so.12 (libnvrtc.so.12) deferred until the vendor closure dlopen()s it, manifest=fa68f6ccf56fe2b6
+NVG_INPROC optional libnvrtc-builtins.so.12.9 (libnvrtc-builtins.so.12.9) deferred until the vendor closure dlopen()s it, manifest=72c0a7a210255ae8
+NVG_INPROC optional libcublas.so.12 (libcublas.so.12) deferred until the vendor closure dlopen()s it, manifest=b55b98a4810f2e12
+NVG_INPROC optional libcublasLt.so.12 (libcublasLt.so.12) deferred until the vendor closure dlopen()s it, manifest=b5e8902a1f604d52
+NVG_INPROC optional libnvidia-ml.so.1 (libnvidia-ml.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=741d9ceb7159655d
+NVG_INPROC optional libnvfatbin.so.12 (libnvfatbin.so.12) deferred until the vendor closure dlopen()s it, manifest=c35f439cce84e60f
+NVG_INPROC optional libnvJitLink.so.12 (libnvJitLink.so.12) deferred until the vendor closure dlopen()s it, manifest=96aec672245e6a22
+NVG_INPROC xnu-nvg NVML not offered: NVIDIA's libnvidia-ml.so.620.85.02 serves libnvidia-ml.so.1
+NVG_INPROC mapped libnvidia-glsi.so.620.85.02 base=0x104068000 span=0x9c000 sha256=d7dcb99e6856dab8 relocations=2388
+NVG_INPROC mapped libEGL_nvidia.so.620.85.02 base=0x10a85b000 span=0x129000 sha256=0cb538eececbc05c relocations=7991
+NVG_INPROC mapped libnvidia-gpucomp.so.620.85.02 base=0x11255a000 span=0x7caf000 sha256=ab2c29a8afa98d58 relocations=163594
+NVG_INPROC mapped libnvidia-eglcore.so.620.85.02 base=0x10c93a000 span=0x1fcf000 sha256=05615797fbe14a8a relocations=84820
+NVG_INPROC mapped libnvidia-glvkspirv.so.620.85.02 base=0x10b3ac000 span=0xa3d000 sha256=8c02cb0918477ff5 relocations=8319
+NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=71540
+NVG_INPROC init libnvidia-glsi.so.620.85.02 returned
+NVG_INPROC init libEGL_nvidia.so.620.85.02 returned
+NVG_INPROC init libnvidia-gpucomp.so.620.85.02 returned
+NVG_INPROC init libnvidia-eglcore.so.620.85.02 returned
+NVG_INPROC init libnvidia-glvkspirv.so.620.85.02 returned
+NVG_CONTROL_GENERIC cmd=0x20801701 object=0xfade0002 native=0xfade0002 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800110 object=0xfade0002 native=0xfade0002 size=68 rc=0 status=0x0
+NVG_EXPORT_FD_NATIVE object=0xcaf00000 size=0x0 map_bytes=0x0
+NVG_HEAP_FREE_NATIVE object=0xcaf00000 result=0x0
+NVG_SHARED_DEVICE_NATIVE client=0xc1d00b08 share=0xc1d00b06 native_object=0xbfef0300
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d00b08 native_object=0xbfef0300
+NVG_CONTROL_GENERIC cmd=0x800280 object=0xbfef0300 native=0xbfef0300 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbfef0301 native=0xbfef0301 size=588 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x800289 object=0xbfef0300 native=0xbfef0300 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbfef0301 native=0xbfef0301 size=32 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbfef0301 native=0xbfef0301 size=588 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d00b09 native_object=0xbeef0003
+NVG_ADVANCED_DEVICE_NATIVE client=0xc1d00b09 native_object=0xbeef0003 va_size=0x10000000000
+NVG_CONTROL_GENERIC cmd=0x800280 object=0xbeef0003 native=0xbeef0003 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_CONTROL_GENERIC cmd=0x800289 object=0xbeef0003 native=0xbeef0003 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbeef0004 native=0xbeef0004 size=32 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20808159 object=0xbeef0004 native=0xbeef0004 size=332 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=0 status=0x0
+NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x1010 limit=0xfff mapped=0 status=0x0
+NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0xffffff0000 size=0x10000
+NVG_CONTROL_GENERIC cmd=0x20800110 object=0xbeef0004 native=0xbeef0004 size=68 rc=0 status=0x0
+NVG_BINAPI_NATIVE cmd=0x20810107 size=2 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20803d07 object=0xbeef0004 native=0xbeef0004 size=1 rc=0 status=0x0
+NVG_VM_32BIT_UNAVAILABLE length=0xdbf00 prot=0x3 flags=0x62: no low 2 GB on Darwin, ENOMEM as Linux
+NVG_SCHED_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0x1
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0x1
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x1 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4000000 memory=0xcaf00003 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x10 dma=0xcaf00003 memory=0x1 at=0x4000000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x2 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x40000 offset=0x4020000 memory=0xcaf00004 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x40000 flags=0x10 dma=0xcaf00004 memory=0x2 at=0x4020000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x80000 offset=0x2ac0000 memory=0x3 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x80000 offset=0x4060000 memory=0xcaf00005 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x80000 flags=0x0 dma=0xcaf00005 memory=0x3 at=0x4060000
+NVG_CONTROL_GENERIC cmd=0x20800147 object=0xbeef0004 native=0xbeef0004 size=144 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x4 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x40e0000 memory=0xcaf00006 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x10 dma=0xcaf00006 memory=0x4 at=0x40e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x5 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x40000 offset=0x4100000 memory=0xcaf00007 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x40000 flags=0x10 dma=0xcaf00007 memory=0x5 at=0x4100000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x6 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4140000 memory=0xcaf00008 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x10 dma=0xcaf00008 memory=0x6 at=0x4140000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x7 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x40000 offset=0x4160000 memory=0xcaf00009 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x40000 flags=0x10 dma=0xcaf00009 memory=0x7 at=0x4160000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x8 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x41a0000 memory=0xcaf0000a address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130 dma=0xcaf0000a memory=0x8 at=0x41a0000
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d00b09 object=0xbeef000c memory=0x8 flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80000 engine=1 flags=0x0 entries=32768 fifo=0x4020000 ctx=0xcef00000 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7fe00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800147 object=0xbeef0004 native=0xbeef0004 size=144 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=13 flags=0x0 entries=32768 fifo=0x4100000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7fc00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=13 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0x4160000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7fa00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000 offset=0x0 memory=0x9 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000 offset=0x41b0000 memory=0xcaf00013 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x130 dma=0xcaf00013 memory=0x9 at=0x41b0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x2000 offset=0x0 memory=0xa address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x2000 offset=0x41c0000 memory=0xcaf00014 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x2000 flags=0x130 dma=0xcaf00014 memory=0xa at=0x41c0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x2a20000 memory=0xb address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x41d0000 memory=0xcaf00015 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x120 dma=0xcaf00015 memory=0xb at=0x41d0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x13000 offset=0x0 memory=0xc address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x13000 offset=0x41e0000 memory=0xcaf00016 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x13000 flags=0x10 dma=0xcaf00016 memory=0xc at=0x41e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x80000 offset=0x0 memory=0xd address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x80000 offset=0x4200000 memory=0xcaf00017 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x80000 flags=0x30 dma=0xcaf00017 memory=0xd at=0x4200000
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x0,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=0 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x1,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=1 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x2,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=2 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x3,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=3 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0101 size=8 p=0x1,0xd,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0102 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=13 client=0xc1d00b09 device=0xbeef0003 event_fd=13 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71570
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=14 client=0xc1d00b09 device=0xbeef0003 event_fd=14 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71571
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=15 client=0xc1d00b09 device=0xbeef0003 event_fd=15 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71572
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=16 client=0xc1d00b09 device=0xbeef0003 event_fd=16 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71573
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=17 client=0xc1d00b09 device=0xbeef0003 event_fd=17 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71574
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b09 parent=0xbeef0004 object=0xbeef0404 event_client=0xc1d00b09 resource=0x0 class=0x79 index=0x3800000c data=13
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x3800000c parent=subdevice via=device file_index=71570
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b09 parent=0xbeef4900 object=0xbeef0400 event_client=0xc1d00b09 resource=0x0 class=0x79 index=0x9 data=14
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=object via=device file_index=71571
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b09 parent=0xbeef4901 object=0xbeef0401 event_client=0xc1d00b09 resource=0x0 class=0x79 index=0x9 data=15
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=object via=device file_index=71572
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b09 parent=0xbeef4902 object=0xbeef0402 event_client=0xc1d00b09 resource=0x0 class=0x79 index=0x9 data=16
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=object via=device file_index=71573
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b09 parent=0xbeef4903 object=0xbeef0403 event_client=0xc1d00b09 resource=0x0 class=0x79 index=0x9 data=17
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=object via=device file_index=71574
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x60000 offset=0x3a60000 memory=0xe address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x60000 offset=0x4280000 memory=0xcaf00018 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x60000 flags=0x0 dma=0xcaf00018 memory=0xe at=0x4280000
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x4280000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x100000 offset=0x0 memory=0xf address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x100000 offset=0x42e0000 memory=0xcaf00019 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x100000 flags=0x10 dma=0xcaf00019 memory=0xf at=0x42e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000 offset=0x0 memory=0x10 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000 offset=0x43e0000 memory=0xcaf0001a address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x110 dma=0xcaf0001a memory=0x10 at=0x43e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x2a30000 memory=0x11 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0x43f0000 memory=0xcaf0001b address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x0 dma=0xcaf0001b memory=0x11 at=0x43f0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x80000 offset=0x3ac0000 memory=0x12 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x80000 offset=0x4400000 memory=0xcaf0001c address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x80000 flags=0x0 dma=0xcaf0001c memory=0x12 at=0x4400000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x14000 offset=0x2bb0000 memory=0x13 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x14000 offset=0x4480000 memory=0xcaf0001d address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x14000 flags=0x100 dma=0xcaf0001d memory=0x13 at=0x4480000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x14000 offset=0x2c50000 memory=0x14 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x14000 offset=0x44a0000 memory=0xcaf0001e address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x14000 flags=0x100 dma=0xcaf0001e memory=0x14 at=0x44a0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000 offset=0x2bd0000 memory=0x15 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000 offset=0x44c0000 memory=0xcaf0001f address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x100 dma=0xcaf0001f memory=0x15 at=0x44c0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x2bf0000 memory=0x16 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0x44d0000 memory=0xcaf00020 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x0 dma=0xcaf00020 memory=0x16 at=0x44d0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x2c80000 memory=0x17 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x44e0000 memory=0xcaf00021 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x100 dma=0xcaf00021 memory=0x17 at=0x44e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x2cb0000 memory=0x18 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x44f0000 memory=0xcaf00022 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x100 dma=0xcaf00022 memory=0x18 at=0x44f0000
+NVG_CONTROL_GENERIC cmd=0x90960106 object=0xbeef9960 native=0xbeef9960 size=12 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x3590000 memory=0x19 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000 memory=0xcaf00023 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0 dma=0xcaf00023 memory=0x19 at=0x4500000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x1b address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000 memory=0xcaf00024 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110 dma=0xcaf00024 memory=0x1b at=0x4520000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x1c address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000 memory=0xcaf00025 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130 dma=0xcaf00025 memory=0x1c at=0x4530000
+NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MEMFD_INPUT diagnostic_only=1 name_present=1 flags=0x13
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x3000 offset=0x0 memory=0x1e address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=12288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=12288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=12288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x3000 offset=0x4540000 memory=0xcaf00026 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x3000 flags=0x110 dma=0xcaf00026 memory=0x1e at=0x4540000
+NVG_INPROC icd negotiated version=5 manifest=5bf85674081b317b
+NVG_INPROC optional libcudart.so.12 requested by the vendor closure: mapping
+NVG_INPROC libcudart.so.12 eh_frame registered with the host unwinder
+NVG_INPROC mapped libcudart.so.12 base=0x10acd9000 span=0x2b7000 sha256=256e6409e4f06f61 relocations=931 (optional)
+NVG_INPROC init libcudart.so.12 returned
+NVG_INPROC init_array libcudart.so.12: 3 constructors returned
+NVG_INPROC optional libcudart.so.12 loaded in 4.7 ms
+NVG_LINK op=dlopen name=libcudart.so.12 version= flags=0x2 ok=1
+NVG_LINK op=lookup name=__cudaRegisterFatBinary version= flags=0x2b ok=1
+NVG_LINK op=lookup name=__cudaRegisterFunction version= flags=0x2b ok=1
+NVG_LINK op=lookup name=__cudaRegisterFatBinaryEnd version= flags=0x2b ok=1
+NVG_LINK op=lookup name=cudaMalloc version= flags=0x2b ok=1
+NVG_INPROC optional libcuda.so.1 requested by the vendor closure: mapping
+NVG_INPROC guest SANDBOX_RUNTIME not set (NVGRM default): libcuda's own choice of a cuda-uvmfd server
+NVG_INPROC libcuda.so.620.85.02 eh_frame registered with the host unwinder
+NVG_INPROC mapped libcuda.so.620.85.02 base=0x12027d000 span=0x60eb000 sha256=c53c4a75bb119ff8 relocations=76714 (optional)
+NVG_INPROC init libcuda.so.620.85.02 returned
+NVG_INPROC optional libcuda.so.620.85.02 loaded in 247.9 ms
+NVG_LINK op=dlopen name=libcuda.so.1 version= flags=0x2 ok=1
+NVG_LINK op=lookup name=cuGetProcAddress_v2 version= flags=0x20 ok=1
+NVG_LINK op=dlopen name=(null) version= flags=0x1 ok=1
+NVG_LINK op=lookup name=pipe2 version=GLIBC_2.9 flags=0x81 ok=1
+NVG_LINK op=dlopen name=(null) version= flags=0x1 ok=1
+NVG_LINK op=lookup name=accept4 version=GLIBC_2.10 flags=0x81 ok=1
+NVG_LINK op=dlopen name=(null) version= flags=0x1 ok=1
+NVG_LINK op=lookup name=pipe2 version=GLIBC_2.9 flags=0x81 ok=1
+NVG_LINK op=dlopen name=(null) version= flags=0x1 ok=1
+NVG_LINK op=lookup name=eventfd version=GLIBC_2.7 flags=0x81 ok=1
+NVG_LINK op=dlopen name=(null) version= flags=0x1 ok=1
+NVG_LINK op=lookup name=sched_getcpu version=GLIBC_2.6 flags=0x81 ok=0
+NVG_LINK op=dlopen name=(null) version= flags=0x1 ok=1
+NVG_LINK op=lookup name=bind version=GLIBC_2.2.5 flags=0x81 ok=1
+NVG_LINK op=dlopen name=(null) version= flags=0x1 ok=1
+NVG_LINK op=lookup name=pthread_setaffinity_np version=GLIBC_2.3.4 flags=0x81 ok=1
+NVG_LINK op=dlopen name=(null) version= flags=0x1 ok=1
+NVG_LINK op=lookup name=pthread_getaffinity_np version=GLIBC_2.3.4 flags=0x81 ok=0
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/sys/vm/mmap_min_addr"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/sys/vm/mmap_min_addr"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/cpuinfo"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/cpuinfo"
+NVG_IO op=openat rc=18 guest_errno=0 detail=0x0 text="/proc/self/maps"
+NVG_IO op=fopen rc=0 guest_errno=0 detail=0x72 text="/proc/self/maps"
+NVG_LINK op=dlopen name=libcuda.so.1 version= flags=0x1 ok=1
+NVG_IO op=syscall rc=127230 guest_errno=0 detail=0xba text="(null)"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x241 text="/proc/self/task/127230/comm"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x6277 text="/proc/self/task/127230/comm"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0xa0000 text="/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/nvg-shm/cuda_injection_path_shm"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/Users/ike/.nv/nvidia-application-profile-globals-rc"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/Users/ike/.nv/nvidia-application-profile-globals-rc"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/Users/ike/.nv/nvidia-application-profiles-rc"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/Users/ike/.nv/nvidia-application-profiles-rc"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/Users/ike/.nv/nvidia-application-profiles-rc.d"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/Users/ike/.nv/nvidia-application-profiles-rc.d"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/etc/nvidia/nvidia-application-profiles-rc"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/etc/nvidia/nvidia-application-profiles-rc"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/etc/nvidia/nvidia-application-profiles-rc.d/"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/etc/nvidia/nvidia-application-profiles-rc.d/"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/usr/share/nvidia/nvidia-application-profiles-620.85.02-rc"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/usr/share/nvidia/nvidia-application-profiles-620.85.02-rc"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/usr/share/nvidia/nvidia-application-profiles-rc"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/usr/share/nvidia/nvidia-application-profiles-rc"
+NVG_IO op=access rc=-1 guest_errno=2 detail=0x4 text="/sys/module/nvidia/initstate"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidiactl"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidiactl"
+NVG_IO op=device_open rc=23 guest_errno=0 detail=0x2 text="/dev/nvidiactl"
+NVG_IO op=openat rc=23 guest_errno=0 detail=0x2 text="/dev/nvidiactl"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/sys/devices/system/memory/block_size_bytes"
+NVG_IOCTL fd=23 request=0xc90046c8 rc=0 guest_errno=0
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/proc/driver/nvidia/gpus/0000:01:00.0/numa_status"
+NVG_ALLOC64 root=0x0 parent=0x0 object=0x0 class=0x0 params_present=0 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ALLOC64_RESULT guest_class=0x0 native_class=0x41 root=0x0 object=0xc1d00b0b status=0x0
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0b object=0xc1d00b0b cmd=0x101 flags=0x0 params_present=1 size=40
+NVG_CONTROL_RESULT cmd=0x101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_FREE root=0xc1d00b0b parent=0xc1d00b0b object=0xc1d00b0b
+NVG_FREE_RESULT status=0x0
+NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+NVG_IO op=access rc=-1 guest_errno=2 detail=0x4 text="/sys/module/nvidia/initstate"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidiactl"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidiactl"
+NVG_IO op=device_open rc=23 guest_errno=0 detail=0x2 text="/dev/nvidiactl"
+NVG_IO op=openat rc=23 guest_errno=0 detail=0x2 text="/dev/nvidiactl"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/sys/devices/system/memory/block_size_bytes"
+NVG_IOCTL fd=23 request=0xc90046c8 rc=0 guest_errno=0
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/proc/driver/nvidia/gpus/0000:01:00.0/numa_status"
+NVG_ALLOC64 root=0x0 parent=0x0 object=0x0 class=0x0 params_present=0 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ALLOC64_RESULT guest_class=0x0 native_class=0x41 root=0x0 object=0xc1d00b0c status=0x0
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xd04 flags=0x0 params_present=1 size=12
+NVG_SHARE_POLICY_INPUT target=0xc1d00b0c access_mask=0x1 type=4 action=0x0 tail=0x0
+NVG_CONTROL_RESULT cmd=0xd04 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xd04 flags=0x0 params_present=1 size=12
+NVG_SHARE_POLICY_INPUT target=0xc1d00b0c access_mask=0x4 type=4 action=0x4 tail=0x0
+NVG_CONTROL_RESULT cmd=0xd04 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0xc1d00b0c object=0x5c000001 class=0xcb33 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x1f0 flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x1f0 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/self/status"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/self/status"
+NVG_IO op=access rc=-1 guest_errno=2 detail=0x4 text="/sys/module/nvidia_uvm/initstate"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/devices"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/devices"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=device_open rc=24 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=openat rc=24 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=device_open rc=25 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_IO op=openat rc=25 guest_errno=0 detail=0x80002 text="/dev/nvidia-uvm"
+NVG_UVM request=0x30000001 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x30000001 rc=0 guest_errno=0
+NVG_UVM request=0x4b rc=0 rmStatus=0x10006
+NVG_IOCTL fd=25 request=0x4b rc=0 guest_errno=0
+NVG_UVM request=0x27 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x27 rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x214 flags=0x0 params_present=1 size=384
+NVG_CONTROL_RESULT cmd=0x214 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xa04 flags=0x0 params_present=1 size=2244
+NVG_CONTROL_RESULT cmd=0xa04 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x215 flags=0x0 params_present=1 size=132
+NVG_GPU_ASSOC_REQUEST cmd=0x215 first=0x100 second=0xffffffff terminator=1 non_sentinel_tail=30
+NVG_CONTROL_RESULT cmd=0x215 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidia0"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidia0"
+NVG_IO op=device_open rc=25 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=25 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_CONTROL client=0xc1d00b0c object=0x5c000001 cmd=0xcb330101 flags=0x0 params_present=1 size=6
+NVG_CONTROL_RESULT cmd=0xcb330101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x288 flags=0x0 params_present=1 size=3076
+NVG_CONTROL_RESULT cmd=0x288 status=0x0
+NVG_GPU_ACTIVE count=1 first=0x100 gpu_instance=0xffffffff compute_instance=0xffffffff
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x205 flags=0x0 params_present=1 size=32
+NVG_CONTROL_RESULT cmd=0x205 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_FREE root=0xc1d00b0c parent=0xc1d00b0c object=0x5c000002
+NVG_HEAP_WHERE free h=0x5c000002 at=0x0: root 0xc1d00b0c (fd object 36) does not hold it (unknown)
+NVG_HEAP_WHERE free h=0x5c000002 at=0x0: in no root of any fd
+NVG_FREE_REFUSED root=0xc1d00b0c parent=0xc1d00b0c object=0x5c000002 errno=22
+NVG_IOCTL fd=23 request=0xc0104629 rc=-1 guest_errno=22
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x201 flags=0x0 params_present=1 size=128
+NVG_CONTROL_RESULT cmd=0x201 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x202 flags=0x0 params_present=1 size=40
+NVG_CONTROL_RESULT cmd=0x202 status=0x0
+NVG_GPU_LEGACY_ID gpu=0x100 device=0 subdevice=0 flags=0x9 numa=-1 name_present=0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidia0"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidia0"
+NVG_IO op=device_open rc=26 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=26 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_REGISTER_FD device_fd=26 control_fd=23
+NVG_IOCTL fd=26 request=0xc00446c9 rc=0 guest_errno=0
+NVG_NUMA_REQUEST fd=26 offline_capacity=0
+NVG_NUMA_RESULT source=guest_disabled_topology nid=-1 status=0 mem_size=0 offline_count=0
+NVG_IOCTL fd=26 request=0xc23046d7 rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x205 flags=0x0 params_present=1 size=32
+NVG_CONTROL_RESULT cmd=0x205 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0xc1d00b0c object=0x5c000002 class=0x80 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_DEVICE_ALLOC64_INPUT diagnostic_only=1 bytes=56 device=0 share=0xc1d00b0c target_client=0x0 target_device=0x0 flags=0x0 va_size=0x0 va_start=0x0 va_limit=0x0 va_mode=2 pad=0x0 pad2=0x0
+NVG_MULTI_VA_DEVICE_NATIVE client=0xc1d00b0c native_object=0x5c000002
+NVG_DEVICE_ALLOC64_RESULT guest_object=0x5c000002 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x801402 flags=0x0 params_present=1 size=3
+NVG_CONTROL_RESULT cmd=0x801402 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x800292 flags=0x0 params_present=1 size=804
+NVG_CONTROL_RESULT cmd=0x800292 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x800280 flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x800280 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x202 flags=0x0 params_present=1 size=40
+NVG_CONTROL_RESULT cmd=0x202 status=0x0
+NVG_GPU_LEGACY_ID gpu=0x100 device=0 subdevice=0 flags=0x9 numa=-1 name_present=0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x201 flags=0x0 params_present=1 size=128
+NVG_CONTROL_RESULT cmd=0x201 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x202 flags=0x0 params_present=1 size=40
+NVG_CONTROL_RESULT cmd=0x202 status=0x0
+NVG_GPU_LEGACY_ID gpu=0x100 device=0 subdevice=0 flags=0x9 numa=-1 name_present=0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidia0"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/usr/bin/nvidia-modprobe"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/driver/nvidia/params"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/driver/nvidia/params"
+NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/dev/nvidia0"
+NVG_IO op=device_open rc=27 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=27 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_REGISTER_FD device_fd=27 control_fd=23
+NVG_IOCTL fd=27 request=0xc00446c9 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000003 class=0x2080 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_SUBDEVICE_ALLOC64_INPUT bytes=4 instance=0
+NVG_SUBDEVICE_ALLOC64_RESULT guest_object=0x5c000003 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000003 object=0x5c000004 class=0x2081 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_SUBRESOURCE_INPUT class=0x2081 bytes=4 bar1=0 priv=0 mask=0x0
+NVG_SUBRESOURCE_RESULT class=0x2081 guest_object=0x5c000004 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801303 flags=0x0 params_present=1 size=1028
+NVG_CONTROL_RESULT cmd=0x20801303 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801303 flags=0x0 params_present=1 size=1028
+NVG_CONTROL_RESULT cmd=0x20801303 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080014a flags=0x0 params_present=1 size=268
+NVG_CONTROL_RESULT cmd=0x2080014a status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x800289 flags=0x0 params_present=1 size=8
+NVG_CONTROL_RESULT cmd=0x800289 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000004 cmd=0x20810108 flags=0x0 params_present=1 size=1376
+NVG_BINAPI_NATIVE cmd=0x20810108 size=1376 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x20810108 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801303 flags=0x0 params_present=1 size=1028
+NVG_CONTROL_RESULT cmd=0x20801303 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801701 flags=0x0 params_present=1 size=16
+NVG_CONTROL_RESULT cmd=0x20801701 status=0x0
+NVG_ARCH_INFO_RESULT architecture=0x1b0 implementation=0x7 revision=0xa1 subrevision=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801823 flags=0x0 params_present=1 size=420
+NVG_CONTROL_RESULT cmd=0x20801823 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801801 flags=0x0 params_present=1 size=16
+NVG_CONTROL_RESULT cmd=0x20801801 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801823 flags=0x0 params_present=1 size=420
+NVG_CONTROL_RESULT cmd=0x20801823 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801803 flags=0x0 params_present=1 size=200
+NVG_CONTROL_RESULT cmd=0x20801803 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080182a flags=0x0 params_present=1 size=112
+NVG_CONTROL_RESULT cmd=0x2080182a status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080012f flags=0x0 params_present=1 size=1824
+NVG_CONTROL_RESULT cmd=0x2080012f status=0x56
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801303 flags=0x0 params_present=1 size=1028
+NVG_CONTROL_RESULT cmd=0x20801303 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20800170 flags=0x0 params_present=1 size=340
+NVG_CONTROL_RESULT cmd=0x20800170 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20800119 flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x20800119 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x27b flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x27b status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20800102 flags=0x0 params_present=1 size=588
+NVG_CONTROL_RESULT cmd=0x20800102 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x208001a3 flags=0x0 params_present=1 size=320
+NVG_CONTROL_RESULT cmd=0x208001a3 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=device_open rc=28 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=28 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_REGISTER_FD device_fd=28 control_fd=23
+NVG_IOCTL fd=28 request=0xc00446c9 rc=0 guest_errno=0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=28 client=0xc1d00b0c device=0x5c000003 event_fd=28 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71585
+NVG_IOCTL fd=28 request=0xc01046ce rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801201 flags=0x0 params_present=1 size=32
+NVG_CONTROL_RESULT cmd=0x20801201 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080122a flags=0x0 params_present=1 size=24
+NVG_CONTROL_RESULT cmd=0x2080122a status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080122b flags=0x0 params_present=1 size=24
+NVG_CONTROL_RESULT cmd=0x2080122b status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080122b flags=0x0 params_present=1 size=24
+NVG_CONTROL_RESULT cmd=0x2080122b status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801227 flags=0x0 params_present=1 size=48
+NVG_CONTROL_RESULT cmd=0x20801227 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20802a0a flags=0x0 params_present=1 size=136
+NVG_CONTROL_RESULT cmd=0x20802a0a status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20802a02 flags=0x0 params_present=1 size=8
+NVG_CONTROL_RESULT cmd=0x20802a02 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20802a0c flags=0x0 params_present=1 size=12
+NVG_CONTROL_RESULT cmd=0x20802a0c status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20802a02 flags=0x0 params_present=1 size=8
+NVG_CONTROL_RESULT cmd=0x20802a02 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20802a0c flags=0x0 params_present=1 size=12
+NVG_CONTROL_RESULT cmd=0x20802a0c status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801230 flags=0x0 params_present=1 size=32
+NVG_CONTROL_RESULT cmd=0x20801230 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080019f flags=0x0 params_present=1 size=688
+NVG_CONTROL_RESULT cmd=0x2080019f status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080121b flags=0x0 params_present=1 size=10264
+NVG_CONTROL_RESULT cmd=0x2080121b status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20803801 flags=0x0 params_present=1 size=1928
+NVG_CONTROL_RESULT cmd=0x20803801 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x801307 flags=0x0 params_present=1 size=3
+NVG_CONTROL_RESULT cmd=0x801307 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801303 flags=0x0 params_present=1 size=1028
+NVG_CONTROL_RESULT cmd=0x20801303 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000003 object=0x5c000005 class=0xc661 params_present=0 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_SUBRESOURCE_INPUT class=0xc661 bytes=0 bar1=0 priv=0 mask=0x0
+NVG_SUBRESOURCE_RESULT class=0xc661 guest_object=0x5c000005 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xd01 flags=0x0 params_present=1 size=12
+NVG_CONTROL_RESULT cmd=0xd01 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=device_open rc=29 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=29 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000003 object=0x5c000005 offset=0x0 length=0x10000 flags=0x80002 linear_present=0 map_fd=29 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x80002 hdevice=subdevice
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_GPU_MMAP fd=29 bytes=65536 prot=0x2 flags=0x1 offset=0x0 rc=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000003 object=0x5c000006 class=0xc661 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_SUBRESOURCE_INPUT class=0xc661 bytes=2 bar1=1 priv=0 mask=0x0
+NVG_SUBRESOURCE_RESULT class=0xc661 guest_object=0x5c000006 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xd01 flags=0x0 params_present=1 size=12
+NVG_CONTROL_RESULT cmd=0xd01 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=device_open rc=29 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=29 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000003 object=0x5c000006 offset=0x0 length=0x10000 flags=0x80002 linear_present=0 map_fd=29 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x80002 hdevice=subdevice
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_GPU_MMAP fd=29 bytes=65536 prot=0x2 flags=0x1 offset=0x0 rc=0
+NVG_UPDATE_MAPPING_INPUT root=0xc1d00b0c device=0x5c000003 object=0x5c000006 old_present=1 new_present=1 status=0x0
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_IOCTL fd=23 request=0xc028465e rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000003 object=0x5c000007 class=0xde params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_SUBRESOURCE_INPUT class=0xde bytes=8 bar1=0 priv=0 mask=0x0
+NVG_SUBRESOURCE_RESULT class=0xde guest_object=0x5c000007 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xd01 flags=0x0 params_present=1 size=12
+NVG_CONTROL_RESULT cmd=0xd01 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=device_open rc=29 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=29 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000003 object=0x5c000007 offset=0x0 length=0xc70 flags=0x80001 linear_present=0 map_fd=29 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x80001 hdevice=subdevice
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_GPU_MMAP fd=29 bytes=4096 prot=0x1 flags=0x1 offset=0x0 rc=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20803601 flags=0x0 params_present=1 size=72
+NVG_CONTROL_RESULT cmd=0x20803601 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000008 class=0x90f1 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_VASPACE_ALLOC64_INPUT bytes=56 index=0 flags=0x48 size=0x0 start=0x0 limit=0x0 big_page=0 base=0x1000 pasid=0
+NVG_VASPACE_ALLOC64_RESULT guest_object=0x5c000008 status=0x0 base=0x1000 size=0x1fffffffffff000 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000009 class=0x90f1 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_VASPACE_ALLOC64_INPUT bytes=56 index=0 flags=0x0 size=0x0 start=0x0 limit=0x0 big_page=0 base=0x5000000 pasid=0
+NVG_VA_SECOND client=0xc1d00b0c vaspace=0x5c000009 base=0x5000000 size=0x1fffffffb000000
+NVG_VASPACE_ALLOC64_RESULT guest_object=0x5c000009 status=0x0 base=0x5000000 size=0x1fffffffb000000 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20800111 flags=0x0 params_present=1 size=64
+NVG_CONTROL_RESULT cmd=0x20800111 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20800110 flags=0x0 params_present=1 size=68
+NVG_CONTROL_RESULT cmd=0x20800110 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080014a flags=0x0 params_present=1 size=268
+NVG_CONTROL_RESULT cmd=0x2080014a status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20800131 flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x20800131 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20808159 flags=0x0 params_present=1 size=332
+NVG_CONTROL_RESULT cmd=0x20808159 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080220c flags=0x0 params_present=0 size=0
+NVG_CONTROL_RESULT cmd=0x2080220c status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20802210 flags=0x0 params_present=0 size=0
+NVG_CONTROL_RESULT cmd=0x20802210 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x13a flags=0x0 params_present=1 size=1352
+NVG_CONTROL_RESULT cmd=0x13a status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20808162 flags=0x0 params_present=1 size=1
+NVG_CONTROL_RESULT cmd=0x20808162 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080182b flags=0x0 params_present=1 size=28
+NVG_CONTROL_RESULT cmd=0x2080182b status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20803002 flags=0x0 params_present=1 size=27704
+NVG_CONTROL_RESULT cmd=0x20803002 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=openat rc=29 guest_errno=0 detail=0x42 text="/Users/ike/.nv/ComputeCache/.metadata"
+NVG_IO op=openat rc=30 guest_errno=0 detail=0x441 text="/Users/ike/.nv/ComputeCache/.gclock"
+NVG_IO op=fopen rc=0 guest_errno=0 detail=0x6261 text="/Users/ike/.nv/ComputeCache/.gclock"
+NVG_UVM request=0x25 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x25 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c00000b class=0x50a0 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMVIRT_INPUT owner=0xc1d00b0c type=0 flags=0x8c415 attr=0x0 attr2=0x0 range=0x0-0x0 size=0xfb000000 align=0x0 offset=0x5000000 va=0x5c000009
+NVG_CUDA_RESERVE client=0xc1d00b0c object=0x5c00000b vaspace=0x5c000009 range=0x5000000-0xffffffff
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/proc/48109/ns/pid"
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/proc/48109/ns/pid"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/sys/vm/mmap_min_addr"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/sys/vm/mmap_min_addr"
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/proc/cpuinfo"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x72 text="/proc/cpuinfo"
+NVG_IO op=openat rc=32 guest_errno=0 detail=0x0 text="/proc/self/maps"
+NVG_IO op=fopen rc=0 guest_errno=0 detail=0x72 text="/proc/self/maps"
+NVG_LINK op=dlopen name=libnvcuextend.so.620.85.02 version= flags=0x2 ok=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20800110 flags=0x0 params_present=1 size=68
+NVG_CONTROL_RESULT cmd=0x20800110 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x3d0f flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x3d0f status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0x3d0e flags=0x0 params_present=1 size=1032
+NVG_CONTROL_RESULT cmd=0x3d0e status=0x1f
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20802209 flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x20802209 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20809009 flags=0x0 params_present=1 size=8
+NVG_CONTROL_RESULT cmd=0x20809009 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20809064 flags=0x0 params_present=1 size=520
+NVG_CONTROL_RESULT cmd=0x20809064 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20809001 flags=0x0 params_present=1 size=8
+NVG_CONTROL_RESULT cmd=0x20809001 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080a084 flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x2080a084 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080a026 flags=0x0 params_present=1 size=532
+NVG_CONTROL_RESULT cmd=0x2080a026 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20809009 flags=0x0 params_present=1 size=8
+NVG_CONTROL_RESULT cmd=0x20809009 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20809064 flags=0x0 params_present=1 size=520
+NVG_CONTROL_RESULT cmd=0x20809064 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20809001 flags=0x0 params_present=1 size=8
+NVG_CONTROL_RESULT cmd=0x20809001 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080a084 flags=0x0 params_present=1 size=4
+NVG_CONTROL_RESULT cmd=0x2080a084 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080a026 flags=0x0 params_present=1 size=532
+NVG_CONTROL_RESULT cmd=0x2080a026 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20803601 flags=0x0 params_present=1 size=72
+NVG_CONTROL_RESULT cmd=0x20803601 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x2080200a flags=0x0 params_present=1 size=8
+NVG_PERF_BOOST_INPUT diagnostic_only=0 flags=0x12 duration=4294967295
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x12 duration=4294967295 kind=cuda-until-clear
+NVG_CONTROL_RESULT cmd=0x2080200a status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=syscall rc=127232 guest_errno=0 detail=0xba text="(null)"
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20800145 flags=0x0 params_present=0 size=0
+NVG_IO op=syscall rc=127233 guest_errno=0 detail=0xba text="(null)"
+NVG_CONTROL_RESULT cmd=0x20800145 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_UVM request=0x19 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x19 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c00000c class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c00000c owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x40a00000 memory=0x5c00000c address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00000c size=0x200000 offset=0x40a00000 attr=0x11800000 attr2=0x100005
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x400000000 length=0x200000
+NVG_IOCTL fd=24 request=0x49 rc=0 guest_errno=0
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00000c base=0x400000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x21 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c00000f class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c00000f owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x41200000 memory=0x5c00000f address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00000f size=0x200000 offset=0x41200000 attr=0x11800000 attr2=0x100005
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x10000000000 length=0x200000
+NVG_IOCTL fd=24 request=0x49 rc=0 guest_errno=0
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00000f base=0x10000000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x21 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000010 class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000010 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x41600000 memory=0x5c000010 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000010 size=0x200000 offset=0x41600000 attr=0x11800000 attr2=0x100005
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x10002000000 length=0x200000
+NVG_IOCTL fd=24 request=0x49 rc=0 guest_errno=0
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000010 base=0x10002000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x21 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000011 class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000011 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x42600000 memory=0x5c000011 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000011 size=0x200000 offset=0x42600000 attr=0x11800000 attr2=0x100005
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11c000000 length=0x200000
+NVG_IOCTL fd=24 request=0x49 rc=0 guest_errno=0
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000011 base=0x11c000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x21 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000013 class=0xa06c params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_TSG_ALLOC64_INPUT diagnostic_only=0 error=0x0 ecc=0x0 vaspace=0x0 engine=0x1 vgpu=0 reserved=0x0 reserved2=0x0 internal_flags=0x0
+NVG_TSG_NATIVE rc=0 status=0x0 va=per-subcontext engine=0x1
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000013 object=0x5c000014 class=0x9067 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_CTXSHARE_INPUT vaspace=0x5c000008 flags=0x1 subctx=0 reserved=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000015 class=0x40 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000015 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x43000000 memory=0x5c000015 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000015 size=0x200000 offset=0x43000000 attr=0x11800000 attr2=0x100005
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xd01 flags=0x0 params_present=1 size=12
+NVG_CONTROL_RESULT cmd=0xd01 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000003 object=0x5c000015 offset=0x0 length=0x200000 flags=0xc0000 linear_present=0 map_fd=33 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0xc0000 hdevice=subdevice
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_MAP_FIXED_CLAIM rc=0 address=0x400200000 bytes=0x200000
+NVG_UPDATE_MAPPING_INPUT root=0xc1d00b0c device=0x5c000003 object=0x5c000015 old_present=1 new_present=1 status=0x0
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_IOCTL fd=23 request=0xc028465e rc=0 guest_errno=0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x400200000 length=0x200000
+NVG_IOCTL fd=24 request=0x49 rc=0 guest_errno=0
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000015 base=0x400200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x21 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000017 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000017 owner=0xc1d00b0c type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2900000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x2900000 offset=0x0 memory=0x5c000017 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000017 size=0x2900000 offset=0x0 attr=0x4a800000 attr2=0x9
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xd01 flags=0x0 params_present=1 size=12
+NVG_CONTROL_RESULT cmd=0xd01 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000002 object=0x5c000017 offset=0x0 length=0x2900000 flags=0xc0000 linear_present=0 map_fd=33 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=42991616 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=42991616 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=42991616 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_MAP_FIXED_CLAIM rc=0 address=0x400400000 bytes=0x2900000
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x400400000 length=0x2900000
+NVG_IOCTL fd=24 request=0x49 rc=0 guest_errno=0
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000017 base=0x400400000 length=0x2900000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x21 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000019 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000019 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000019 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000019 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000002 object=0x5c000019 offset=0x0 length=0x1000 flags=0xc0000 linear_present=0 map_fd=33 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb2a000 bytes=0x1000
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000013 object=0x5c00001a class=0xc96f params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x0 entries=1024 fifo=0x400200000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x2000 error=0x5c000019 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ALLOC64_RESULT class=0xc96f status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x80170d flags=0x0 params_present=1 size=24
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x44
+NVG_CONTROL_RESULT cmd=0x80170d status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c00001a object=0x5c00001b class=0xcec0 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0x5c00001a size=16 p=0x0,0x0,0xbbfd04d0,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ALLOC64_RESULT class=0xcec0 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c00001a cmd=0x906f0101 flags=0x0 params_present=1 size=16
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x906f0101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c00001a object=0x5c00001c class=0xcab5 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c00001a size=8 p=0x0,0x0,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ALLOC64_RESULT class=0xcab5 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c00001a cmd=0x906f0101 flags=0x0 params_present=1 size=16
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x906f0101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c00001a cmd=0xc36f0108 flags=0x0 params_present=1 size=4
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0xc36f0108 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801218 flags=0x0 params_present=1 size=16
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x3b32000
+NVG_CONTROL_RESULT cmd=0x20801218 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c00001d class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00001d owner=0xc1d00b0c type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x4 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0 memory=0x5c00001d address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00001d size=0x200000 offset=0x0 attr=0x2a800000 attr2=0x5
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0xc1d00b0c cmd=0xd01 flags=0x0 params_present=1 size=12
+NVG_CONTROL_RESULT cmd=0xd01 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000002 object=0x5c00001d offset=0x0 length=0x200000 flags=0xc8000 linear_present=0 map_fd=33 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0xc8000 hdevice=device
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_MAP_FIXED_CLAIM rc=0 address=0x406a00000 bytes=0x200000
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x406a00000 length=0x200000
+NVG_IOCTL fd=24 request=0x49 rc=0 guest_errno=0
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00001d base=0x406a00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IOCTL fd=24 request=0x21 rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c00001f class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00001f owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c00001f address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00001f size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000002 object=0x5c00001f offset=0x0 length=0x1000 flags=0xc0000 linear_present=0 map_fd=33 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb2b000 bytes=0x1000
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000013 object=0x5c000020 class=0xc96f params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x10 entries=1024 fifo=0x400203000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x5000 error=0x5c00001f ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ALLOC64_RESULT class=0xc96f status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x80170d flags=0x0 params_present=1 size=24
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x45
+NVG_CONTROL_RESULT cmd=0x80170d status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000020 object=0x5c000021 class=0xcec0 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0x5c000020 size=16 p=0x0,0x0,0xbbfd04d0,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ALLOC64_RESULT class=0xcec0 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000020 cmd=0x906f0101 flags=0x0 params_present=1 size=16
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x906f0101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000020 cmd=0xc36f0108 flags=0x0 params_present=1 size=4
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0xc36f0108 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801218 flags=0x0 params_present=1 size=16
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x3b32000
+NVG_CONTROL_RESULT cmd=0x20801218 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000022 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000022 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000022 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000022 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000002 object=0x5c000022 offset=0x0 length=0x1000 flags=0xc0000 linear_present=0 map_fd=33 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb2c000 bytes=0x1000
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000013 object=0x5c000023 class=0xc96f params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x0 entries=1024 fifo=0x400206000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x8000 error=0x5c000022 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ALLOC64_RESULT class=0xc96f status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x80170d flags=0x0 params_present=1 size=24
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x46
+NVG_CONTROL_RESULT cmd=0x80170d status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000023 object=0x5c000024 class=0xcec0 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0x5c000023 size=16 p=0x0,0x0,0xbbfd04d0,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ALLOC64_RESULT class=0xcec0 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000023 cmd=0x906f0101 flags=0x0 params_present=1 size=16
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x906f0101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000023 object=0x5c000025 class=0xcab5 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c000023 size=8 p=0x0,0x0,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ALLOC64_RESULT class=0xcab5 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000023 cmd=0x906f0101 flags=0x0 params_present=1 size=16
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x906f0101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000023 cmd=0xc36f0108 flags=0x0 params_present=1 size=4
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0xc36f0108 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801218 flags=0x0 params_present=1 size=16
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x3b32000
+NVG_CONTROL_RESULT cmd=0x20801218 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000026 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000026 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000026 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000026 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000002 object=0x5c000026 offset=0x0 length=0x1000 flags=0xc0000 linear_present=0 map_fd=33 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb2d000 bytes=0x1000
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000013 object=0x5c000027 class=0xc96f params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x10 entries=1024 fifo=0x400209000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0xb000 error=0x5c000026 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ALLOC64_RESULT class=0xc96f status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x80170d flags=0x0 params_present=1 size=24
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x47
+NVG_CONTROL_RESULT cmd=0x80170d status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000027 object=0x5c000028 class=0xcec0 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0x5c000027 size=16 p=0x0,0x0,0xbbfd04d0,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ALLOC64_RESULT class=0xcec0 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000027 cmd=0x906f0101 flags=0x0 params_present=1 size=16
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x906f0101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000027 cmd=0xc36f0108 flags=0x0 params_present=1 size=4
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0xc36f0108 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801218 flags=0x0 params_present=1 size=16
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x3b32000
+NVG_CONTROL_RESULT cmd=0x20801218 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c000029 class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000029 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000029 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000029 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_MEMORY_INPUT root=0xc1d00b0c device=0x5c000002 object=0x5c000029 offset=0x0 length=0x1000 flags=0xc0000 linear_present=0 map_fd=33 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_IOCTL fd=23 request=0xc038464e rc=0 guest_errno=0
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb2e000 bytes=0x1000
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000013 object=0x5c00002a class=0xc96f params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x0 entries=1024 fifo=0x40020c000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0xe000 error=0x5c000029 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_ALLOC64_RESULT class=0xc96f status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000002 cmd=0x80170d flags=0x0 params_present=1 size=24
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x48
+NVG_CONTROL_RESULT cmd=0x80170d status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c00002a object=0x5c00002b class=0xcec0 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0x5c00002a size=16 p=0x0,0x0,0xbbfd04d0,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ALLOC64_RESULT class=0xcec0 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c00002a cmd=0x906f0101 flags=0x0 params_present=1 size=16
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x906f0101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c00002a object=0x5c00002c class=0xcab5 params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c00002a size=8 p=0x0,0x0,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ALLOC64_RESULT class=0xcab5 status=0x0 source=native_rm
+NVG_IOCTL fd=23 request=0xc030462b rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c00002a cmd=0x906f0101 flags=0x0 params_present=1 size=16
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0x906f0101 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c00002a cmd=0xc36f0108 flags=0x0 params_present=1 size=4
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CONTROL_RESULT cmd=0xc36f0108 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_CONTROL client=0xc1d00b0c object=0x5c000003 cmd=0x20801218 flags=0x0 params_present=1 size=16
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x3b32000
+NVG_CONTROL_RESULT cmd=0x20801218 status=0x0
+NVG_IOCTL fd=23 request=0xc020462a rc=0 guest_errno=0
+NVG_ALLOC64 root=0xc1d00b0c parent=0x5c000002 object=0x5c00002d class=0x3e params_present=1 rights_present=0 size=0 flags=0x0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00002d owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c00002d address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00002d size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb2f000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x10 entries=1024 fifo=0x40020f000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x11000 error=0x5c00002d ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x49
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0x5c00002e size=16 p=0x0,0x0,0xbbfd04d0,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x3b32000
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000030 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000030 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000030 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb30000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x0 entries=1024 fifo=0x400212000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x14000 error=0x5c000030 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x4a
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0x5c000031 size=16 p=0x0,0x0,0xbbfd04d0,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c000031 size=8 p=0x0,0x0,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x3b32000
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000034 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000034 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000034 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb31000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000013 engine=0 flags=0x10 entries=1024 fifo=0x400215000 ctx=0x5c000014 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x17000 error=0x5c000034 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x4b
+NVG_ICD_ENGINE_INPUT class=0xcec0 parent=0x5c000035 size=16 p=0x0,0x0,0xbbfd04d0,0x7ff7
+NVG_ICD_ENGINE_NATIVE class=0xcec0 rc=0 status=0x0 gr_params=unversioned
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_GR_CTX_BUFFER_SIZE_NATIVE tsg=1 rc=0 status=0x0 size=0x3b32000
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_TSG_SCHEDULE_NATIVE enable=1 channels=8 rc=0 status=0x0
+NVG_IO op=device_open rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=33 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=33 client=0xc1d00b0c device=0x5c000003 event_fd=33 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71600
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b0c parent=0x5c000003 object=0x5c000037 event_client=0xc1d00b0c resource=0x0 class=0x79 index=0x3800000c data=33
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x3800000c parent=subdevice via=device file_index=71600
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0xd
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000039 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000039 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000039 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb32000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000038 engine=0 flags=0x0 entries=1024 fifo=0x400218000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x1a000 error=0x5c000039 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x59
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c00003a size=8 p=0x0,0x4,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00003c owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c00003c address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00003c size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb33000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000038 engine=0 flags=0x0 entries=1024 fifo=0x40021b000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x1d000 error=0x5c00003c ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x5a
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c00003d size=8 p=0x0,0x4,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00003f owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c00003f address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00003f size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb34000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000038 engine=0 flags=0x0 entries=1024 fifo=0x40021e000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x20000 error=0x5c00003f ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x5b
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c000040 size=8 p=0x0,0x4,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000042 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000042 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000042 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb35000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000038 engine=0 flags=0x0 entries=1024 fifo=0x400221000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x23000 error=0x5c000042 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x5c
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c000043 size=8 p=0x0,0x4,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_TSG_SCHEDULE_NATIVE enable=1 channels=4 rc=0 status=0x0
+NVG_IO op=device_open rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=35 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=35 client=0xc1d00b0c device=0x5c000003 event_fd=35 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71605
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b0c parent=0x5c000003 object=0x5c000045 event_client=0xc1d00b0c resource=0x0 class=0x79 index=0x3800001b data=35
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x3800001b parent=subdevice via=device file_index=71605
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0x10
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000047 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000047 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000047 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb36000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000046 engine=0 flags=0x0 entries=1024 fifo=0x400224000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x26000 error=0x5c000047 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x4d
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c000048 size=8 p=0x0,0x7,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00004a owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c00004a address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00004a size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb37000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000046 engine=0 flags=0x0 entries=1024 fifo=0x400227000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x29000 error=0x5c00004a ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x4e
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c00004b size=8 p=0x0,0x7,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00004d owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c00004d address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00004d size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb38000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000046 engine=0 flags=0x0 entries=1024 fifo=0x40022a000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x2c000 error=0x5c00004d ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x4f
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c00004e size=8 p=0x0,0x7,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000050 owner=0x5c000002 type=13 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x1000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x5c000050 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000050 size=0x1000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x10fb39000 bytes=0x1000
+NVG_ICD_CHANNEL_INPUT class=0xc96f parent=0x5c000046 engine=0 flags=0x0 entries=1024 fifo=0x40022d000 ctx=0x0 va=0x0 handle_va=0x0 userd=0x5c000015 userd_offset=0x2f000 error=0x5c000050 ecc=0x0 buffer=0x5c000015
+NVG_ICD_GPFIFO_NATIVE class=0xc96f rc=0 status=0x0 engine=0 (TSG's) fifo=uvm error=memory
+NVG_CHANNEL_LIST_NATIVE rc=0 status=0x0 count=1 known=1 chid0=0x50
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0x5c000051 size=8 p=0x0,0x7,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_UVM request=0x1b rc=0 rmStatus=0x0
+NVG_TSG_SCHEDULE_NATIVE enable=1 channels=4 rc=0 status=0x0
+NVG_IO op=device_open rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=37 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=37 client=0xc1d00b0c device=0x5c000003 event_fd=37 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71610
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b0c parent=0x5c000003 object=0x5c000053 event_client=0xc1d00b0c resource=0x0 class=0x79 index=0x3800001e data=37
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x3800001e parent=subdevice via=device file_index=71610
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000054 owner=0xc1d00b0c type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0 memory=0x5c000054 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000054 size=0x200000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=39 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=39 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x406c00000 bytes=0x200000
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x406c00000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000054 base=0x406c00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000056 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x57a00000 memory=0x5c000056 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000056 size=0x200000 offset=0x57a00000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11c200000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000056 base=0x11c200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x44 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x44 base=0x406e00000 length=0x200000
+NVG_UVM_MMAP fd=24 address=0x406e00000 bytes=0x200000 prot=0x3 flags=0x11 offset=0x406e00000 rc=0
+NVG_UVM request=0x48 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000058 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x57c00000 memory=0x5c000058 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000058 size=0x200000 offset=0x57c00000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11c400000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000058 base=0x11c400000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00005a owner=0xc1d00b0c type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x5a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0 memory=0x5c00005a address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00005a size=0x200000 offset=0x0 attr=0x4a800000 attr2=0x9
+NVG_IO op=device_open rc=40 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=40 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x11c600000 bytes=0x200000
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11c600000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00005a base=0x11c600000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_OSDESC_NATIVE rc=0 status=0x0 flags=0x40001010 limit=0x1fffff
+NVG_OSDESC_RESULT rc=0 errno=0 object=0x5c00005c flags=0x40001010 address=0x11c800000 limit=0x1fffff status=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11c800000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00005c base=0x11c800000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c00005e owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x57e00000 memory=0x5c00005e address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00005e size=0x200000 offset=0x57e00000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x407000000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00005e base=0x407000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000060 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x58000000 memory=0x5c000060 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000060 size=0x200000 offset=0x58000000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x407200000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000060 base=0x407200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_OSDESC_NATIVE rc=0 status=0x0 flags=0x40001010 limit=0x1fffff
+NVG_OSDESC_RESULT rc=0 errno=0 object=0x5c000062 flags=0x40001010 address=0x11ca00000 limit=0x1fffff status=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11ca00000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000062 base=0x11ca00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000064 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x58200000 memory=0x5c000064 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000064 size=0x200000 offset=0x58200000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11cc00000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000064 base=0x11cc00000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_UVM request=0x41 rc=0 rmStatus=0x0
+NVG_OSDESC_NATIVE rc=0 status=0x0 flags=0x40001010 limit=0x1fffff
+NVG_OSDESC_RESULT rc=0 errno=0 object=0x5c000067 flags=0x40001010 address=0x10c1e9000 limit=0x1fffff status=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x407400000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000067 base=0x407400000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000069 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x58c00000 memory=0x5c000069 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000069 size=0x200000 offset=0x58c00000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11d000000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000069 base=0x11d000000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c00006b owner=0xc1d00b0c type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x0 memory=0x5c00006b address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c00006b size=0x200000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=40 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=40 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=2097152 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=2097152 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=2097152 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x11d200000 bytes=0x200000
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11d200000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00006b base=0x11d200000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c00006d owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x58e00000 memory=0x5c00006d address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00006d size=0x200000 offset=0x58e00000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11d400000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00006d base=0x11d400000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c00006f owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x59000000 memory=0x5c00006f address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00006f size=0x200000 offset=0x59000000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11d600000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00006f base=0x11d600000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_OSDESC_NATIVE rc=0 status=0x0 flags=0x40041010 limit=0x1fffff
+NVG_OSDESC_RESULT rc=0 errno=0 object=0x5c000071 flags=0x40041010 address=0x11d800000 limit=0x1fffff status=0x0
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11d800000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000071 base=0x11d800000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_DEBUGGER_ALLOC size=12 app=0xc1d00b0c root=0xc1d00b0c object3d=0x5c00001b native3d=0x5c00001b ok=1
+NVG_ALLOC_GENERIC class=0x83de parent=0x5c000002 native_parent=0x5c000002 object=0x5c000073 native=0x5c000073 size=12 rc=0 status=0x0
+NVG_MEMSYS_INPUT class=0x3e root=0xc1d00b0c parent=0x5c000002 object=0x5c000074 owner=0xc1d00b0c type=0 flags=0xc001 width=0 height=0 pitch=0 attr=0x3a000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x5eb010 alignment=0x0 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x5ec000 offset=0x0 memory=0x5c000074 address=0x0
+NVG_MEMSYS_RESULT rc=0 errno=0 status=0x0 memory=0x5c000074 size=0x5ec000 offset=0x0 attr=0x2a800000 attr2=0x9
+NVG_IO op=device_open rc=40 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_IO op=openat rc=40 guest_errno=0 detail=0x80002 text="/dev/nvidiactl"
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=6209536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=6209536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=6209536 bar1=0 guest_flags=0xc0000 hdevice=device
+NVG_MAP_FIXED_CLAIM rc=0 address=0x11da00000 bytes=0x5ec000
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x11da00000 length=0x5ec000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000074 base=0x11da00000 length=0x5ec000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000076 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x7bcdc0 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x800000 offset=0x59600000 memory=0x5c000076 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000076 size=0x800000 offset=0x59600000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x32e000000 length=0x800000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000076 base=0x32e000000 length=0x800000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000078 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x200000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x200000 offset=0x59200000 memory=0x5c000078 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000078 size=0x200000 offset=0x59200000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x32e800000 length=0x200000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000078 base=0x32e800000 length=0x200000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IO op=device_open rc=40 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=40 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=40 client=0xc1d00b0c device=0x5c000003 event_fd=40 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71615
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b0c parent=0x5c00001b object=0x5c00007a event_client=0xc1d00b0c resource=0x0 class=0x79 index=0x30000001 data=40
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x30000001 parent=object via=device file_index=71615
+NVG_IO op=device_open rc=42 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=42 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=42 client=0xc1d00b0c device=0x5c000003 event_fd=42 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71616
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b0c parent=0x5c00001b object=0x5c00007b event_client=0xc1d00b0c resource=0x0 class=0x79 index=0x30000003 data=42
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x30000003 parent=object via=device file_index=71616
+NVG_IO op=device_open rc=44 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=44 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=44 client=0xc1d00b0c device=0x5c000003 event_fd=44 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71617
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b0c parent=0x5c00001b object=0x5c00007c event_client=0xc1d00b0c resource=0x0 class=0x79 index=0x30000004 data=44
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x30000004 parent=object via=device file_index=71617
+NVG_IO op=device_open rc=46 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_IO op=openat rc=46 guest_errno=0 detail=0x80002 text="/dev/nvidia0"
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=46 client=0xc1d00b0c device=0x5c000003 event_fd=46 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=71618
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d00b0c parent=0x5c00001b object=0x5c00007d event_client=0xc1d00b0c resource=0x0 class=0x79 index=0x30000002 data=46
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x30000002 parent=object via=device file_index=71618
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=2 rc=0 status=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c00007e owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x2ee0000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x3000000 offset=0x63400000 memory=0x5c00007e address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c00007e size=0x3000000 offset=0x63400000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x330000000 length=0x3000000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c00007e base=0x330000000 length=0x3000000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x241 text="/proc/self/task/127233/comm"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x6277 text="/proc/self/task/127233/comm"
+NVG_IO op=syscall rc=127234 guest_errno=0 detail=0xba text="(null)"
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000080 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x400000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x400000 offset=0x59e00000 memory=0x5c000080 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000080 size=0x400000 offset=0x59e00000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x333000000 length=0x400000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000080 base=0x333000000 length=0x400000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_MEMLOCAL_INPUT class=0x40 root=0xc1d00b0c parent=0x5c000002 object=0x5c000082 owner=0xc1d00b0c type=0 flags=0x1c101 width=0 height=0 pitch=0 attr=0x18000000 attr2=0x0 format=0 compr=0x0 zcull=0x0 range=0x0-0x0 size=0x400000 alignment=0x200000 offset=0x0 limit=0x0 address=0x0 ctag=0x0 vaspace=0x0 internal=0x0 tag=0x0 numa=0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x400000 offset=0x5a200000 memory=0x5c000082 address=0x0
+NVG_MEMLOCAL_RESULT rc=0 errno=0 status=0x0 memory=0x5c000082 size=0x400000 offset=0x5a200000 attr=0x11800000 attr2=0x100005
+NVG_UVM request=0x49 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x49 base=0x333400000 length=0x400000
+NVG_UVM_MAP_RECORD client=0xc1d00b0c memory=0x5c000082 base=0x333400000 length=0x400000 offset=0x0 recorded=1
+NVG_UVM request=0x21 rc=0 rmStatus=0x0
+NVG_LINK op=lookup name=cudaMemcpy version= flags=0x2b ok=1
+NVG_LINK op=lookup name=__cudaPushCallConfiguration version= flags=0x2b ok=1
+NVG_LINK op=lookup name=__cudaPopCallConfiguration version= flags=0x2b ok=1
+NVG_LINK op=lookup name=cudaLaunchKernel version= flags=0x2b ok=1
+NVG_IO op=openat rc=-1 guest_errno=2 detail=0x0 text="/Users/ike/.nv/ComputeCache/24/6f0ceb20280701c49aa8b7e7993e58f67b526cedbcd52ac4e4b0924702755b.bin"
+NVG_IO op=fopen rc=-1 guest_errno=2 detail=0x6272 text="/Users/ike/.nv/ComputeCache/24/6f0ceb20280701c49aa8b7e7993e58f67b526cedbcd52ac4e4b0924702755b.bin"
+NVG_INPROC optional libnvidia-ptxjitcompiler.so.1 requested by the vendor closure: mapping
+NVG_INPROC libnvidia-ptxjitcompiler.so.620.85.02 eh_frame registered with the host unwinder
+NVG_INPROC mapped libnvidia-ptxjitcompiler.so.620.85.02 base=0x3367d6000 span=0x27d7000 sha256=65512b8666a5732b relocations=97833 (optional)
+NVG_INPROC init libnvidia-ptxjitcompiler.so.620.85.02 returned
+NVG_INPROC optional libnvidia-ptxjitcompiler.so.620.85.02 loaded in 101.3 ms
+NVG_LINK op=dlopen name=libnvidia-ptxjitcompiler.so.1 version= flags=0x2 ok=1
+NVG_LINK op=lookup name=__cuda_CallJitEntryPoint version= flags=0x22 ok=1
+NVG_IO op=xstat rc=-1 guest_errno=2 detail=0x1 text="/Users/ike/.nv/ComputeCache/24/6f0ceb20280701c49aa8b7e7993e58f67b526cedbcd52ac4e4b0924702755b.bin"
+NVG_IO op=openat rc=53 guest_errno=0 detail=0x241 text="/Users/ike/.nv/ComputeCache/24/6f0ceb20280701c49aa8b7e7993e58f67b526cedbcd52ac4e4b0924702755b.tmp.48109.3866899264"
+NVG_IO op=fopen rc=0 guest_errno=0 detail=0x6277 text="/Users/ike/.nv/ComputeCache/24/6f0ceb20280701c49aa8b7e7993e58f67b526cedbcd52ac4e4b0924702755b.tmp.48109.3866899264"
+NVG_LINK op=lookup name=cudaGetLastError version= flags=0x2b ok=1
+NVG_LINK op=lookup name=cudaDeviceSynchronize version= flags=0x2b ok=1
+NVG_LINK op=lookup name=cudaFree version= flags=0x2b ok=1
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x333000000 length=0x0
+NVG_IOCTL fd=24 request=0x22 rc=0 guest_errno=0
+NVG_FREE root=0xc1d00b0c parent=0x5c000002 object=0x5c000080
+NVG_HEAP_FREE_NATIVE object=0x5c000080 result=0x0
+NVG_FREE_RESULT status=0x0
+NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+NVG_UVM request=0x22 rc=0 rmStatus=0x0
+NVG_UVM_RANGE request=0x22 base=0x333400000 length=0x0
+NVG_IOCTL fd=24 request=0x22 rc=0 guest_errno=0
+NVG_FREE root=0xc1d00b0c parent=0x5c000002 object=0x5c000082
+NVG_HEAP_FREE_NATIVE object=0x5c000082 result=0x0
+NVG_FREE_RESULT status=0x0
+NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+CUDA_SDK_GPU PASS kernel compiled by clang on this Mac, 1048576 of 1048576 values right
+NVG_LINK op=lookup name=__cudaUnregisterFatBinary version= flags=0x2b ok=1
+NVG_LOCK_WAIT lock=guest_fd waits=4 total_us=374 max_us=124
+NVG_LOCK_WAIT lock=vfd waits=8 total_us=404 max_us=128
+NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=2 total_us=2092 max_us=1087
+NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=2 total_us=2680 max_us=1359
+NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_map_prepare holds_over_1ms=1 total_us=1685 max_us=1685
