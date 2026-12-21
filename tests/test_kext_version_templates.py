@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import plistlib
+import re
 import unittest
 from pathlib import Path
 
@@ -16,7 +17,7 @@ def render(path: Path, replacements: dict[str, str]) -> dict:
     text = path.read_text(encoding="utf-8")
     for key, value in replacements.items():
         text = text.replace(f"@{key}@", value)
-    if "@" in text:
+    if re.search(r"@[A-Z_]+@", text):
         raise AssertionError(f"unexpanded template token in {path}")
     return plistlib.loads(text.encode("utf-8"))
 
