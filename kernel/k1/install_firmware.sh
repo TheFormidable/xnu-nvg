@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Install firmware extracted from the exact, pinned NVIDIA runfile. No vendor installer is executed here.
 #
-#   python3 prepare_driver.py --version 620.85.02 --download
-#   sudo kernel/k1/install_firmware.sh 620.85.02 [vendor-local/620.85.02/firmware]
+#   sudo kernel/k1/install_firmware.sh ~/Downloads/NVIDIA-Linux-x86_64-620.70.06.run
+#   or: python3 prepare_driver.py --version <ver> --download; sudo kernel/k1/install_firmware.sh <ver> [vendor-local/<ver>/firmware]
 #
 # The manifest binds file names, lengths and hashes to the pinned runfile. The
 # generator verifies every byte before installation and before K1 embeds the
@@ -15,6 +15,16 @@ die() { echo "STOP: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run with sudo"
 VER=${1:-620.85.02}
 FROM=${2:-"$ROOT/vendor-local/$VER/firmware"}
+RUN_TMP=""
+case "$VER" in
+  *.run)   # old form: install_firmware.sh NVIDIA-Linux-x86_64-<ver>.run; extracted (not executed) as the invoking user
+    RUN=$VER; VER=$(basename "$RUN" .run); VER=${VER#NVIDIA-Linux-x86_64-}
+    [ -n "${SUDO_USER:-}" ] || die "run through sudo from your own account, or pass the version and an extracted firmware directory"
+    RUN_TMP=$(sudo -u "$SUDO_USER" mktemp -d /tmp/xnvg-fw.XXXXXX) || die "cannot create extraction directory"
+    sudo -u "$SUDO_USER" python3 "$ROOT/prepare_driver.py" --version "$VER" --archive "$RUN" --dest "$RUN_TMP/driver" \
+      || die "extraction of $RUN failed"
+    FROM="$RUN_TMP/driver/firmware";;
+esac
 case "$VER" in 620.70.06|620.85.02) ;; *) die "unsupported NVIDIA version: $VER";; esac
 python3 "$ROOT/kernel/k1/gen_firmware_profile.py" --version "$VER" --firmware-dir "$FROM" --validate-only \
   || die "source firmware is not verified for $VER; run prepare_driver.py first"
@@ -24,6 +34,7 @@ mkdir -p "$BASE" || die "cannot create $BASE"
 TMP=$(mktemp -d "$BASE/.$VER.install.XXXXXX") || die "cannot create staging directory"
 BACKUP=""
 cleanup() {
+  [ -z "$RUN_TMP" ] || rm -rf "$RUN_TMP"
   [ -z "$TMP" ] || [ ! -d "$TMP" ] || rm -rf "$TMP"
   if [ -n "$BACKUP" ] && [ -d "$BACKUP" ]; then
     [ ! -d "$DST" ] || rm -rf "$DST"
@@ -36,7 +47,7 @@ for f in gsp_ga10x.bin ucodes_ga10x.bin gsp_tu10x.bin ucodes_tu10x.bin; do
   [ -f "$FROM/$f" ] && [ ! -L "$FROM/$f" ] || die "$FROM/$f is not a regular file"
   cp "$FROM/$f" "$TMP/$f" || die "copy failed: $f"
 done
-cp "$FROM/manifest.json" "$TMP/manifest.json" || die "firmware manifest copy failed"
+[ ! -f "$FROM/manifest.json" ] || cp "$FROM/manifest.json" "$TMP/manifest.json" || die "firmware manifest copy failed"
 python3 "$ROOT/kernel/k1/gen_firmware_profile.py" --version "$VER" --firmware-dir "$TMP" --validate-only \
   || die "staged firmware validation failed"
 chown -R root:wheel "$TMP"

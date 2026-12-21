@@ -37,6 +37,7 @@ die() { say "STOP: $*"; exit 1; }
 case "$VER" in 620.70.06|620.85.02) ;; *) die "unsupported NVIDIA tree version: $VER";; esac
 FW_DIR=$(printenv NVG_FIRMWARE_DIR 2>/dev/null || true)
 [ -n "$FW_DIR" ] || FW_DIR="$R/vendor-local/$VER/firmware"
+[ -d "$FW_DIR" ] || [ -n "$(printenv NVG_FIRMWARE_DIR 2>/dev/null || true)" ] || FW_DIR="/Library/Application Support/xnu-nvg/firmware/$VER"   # installed by install_firmware.sh
 FW_PROFILE_DIR="$O/generated-firmware"; FW_PROFILE="$FW_PROFILE_DIR/nvxnu_firmware_profile.h"
 mkdir -p "$FW_PROFILE_DIR"
 python3 "$R/kernel/k1/gen_firmware_profile.py" --version "$VER" --firmware-dir "$FW_DIR" --output "$FW_PROFILE" >> "$O/build.log" 2>&1 || die "firmware profile validation failed ($FW_DIR)"

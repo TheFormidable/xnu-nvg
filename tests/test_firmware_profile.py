@@ -25,6 +25,15 @@ class FirmwareProfileTests(unittest.TestCase):
         manifest={"schema":1,"driver_version":version,"archive_sha256":get_driver_info(version)["archive_sha256"],"files":records}
         (root/"manifest.json").write_text(json.dumps(manifest))
         return root
+    def test_without_manifest_pinned_release_checks_contents(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"fw"; root.mkdir()
+            (root/"gsp_ga10x.bin").write_bytes(b"not the real GSP"); (root/"ucodes_ga10x.bin").write_bytes(b"x")
+            with self.assertRaises(FirmwareProfileError): load_firmware_profile(root,"620.70.06")
+    def test_without_manifest_unpinned_release_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=self.make_fixture(Path(d)/"fw"); (root/"manifest.json").unlink()
+            with self.assertRaises(FirmwareProfileError): load_firmware_profile(root,"620.85.02")
     def test_valid_profile_generates_header(self):
         with tempfile.TemporaryDirectory() as d:
             rows=load_firmware_profile(self.make_fixture(Path(d)/"fw"),"620.85.02")

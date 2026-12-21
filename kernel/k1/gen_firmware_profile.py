@@ -21,6 +21,8 @@ def load_firmware_profile(firmware_dir: Path, version: str):
     root=firmware_dir.resolve(strict=True)
     if not root.is_dir(): raise FirmwareProfileError(f"not a firmware directory: {root}")
     mp=root/"manifest.json"
+    if not mp.exists() and not mp.is_symlink() and info.get("firmware_pins"):
+        return load_pinned_profile(root,info["firmware_pins"])
     if mp.is_symlink() or not mp.is_file(): raise FirmwareProfileError("missing regular firmware/manifest.json")
     try: manifest=json.loads(mp.read_text(encoding="utf-8"))
     except (OSError,json.JSONDecodeError) as e: raise FirmwareProfileError(f"invalid manifest: {e}") from e
@@ -41,6 +43,22 @@ def load_firmware_profile(firmware_dir: Path, version: str):
         rows.append({"name":name,"size":size,"sha256":s256,"sha1":s1})
     extra=set(records)-set(FIRMWARE_FILES)
     if extra: raise FirmwareProfileError(f"unexpected firmware names: {sorted(extra)}")
+    missing=set(REQUIRED_FIRMWARE_FILES)-{r["name"] for r in rows}
+    if missing: raise FirmwareProfileError(f"required Blackwell firmware missing: {sorted(missing)}")
+    return rows
+
+def load_pinned_profile(root: Path, pins):
+    """A directory without manifest.json (extracted or installed before it existed): every file present must match the
+    size and SHA-1 pinned for this release, and the Blackwell files must be there."""
+    rows=[]
+    for name in FIRMWARE_FILES:
+        path=root/name
+        if not path.exists() and not path.is_symlink(): continue
+        if path.is_symlink() or not path.is_file(): raise FirmwareProfileError(f"{name}: expected regular non-symlink file")
+        if name not in pins: raise FirmwareProfileError(f"{name}: no pin for this release")
+        size,s256,s1=hashes(path)
+        if (size,s1)!=tuple(pins[name]): raise FirmwareProfileError(f"{name}: contents differ from the pinned release firmware")
+        rows.append({"name":name,"size":size,"sha256":s256,"sha1":s1})
     missing=set(REQUIRED_FIRMWARE_FILES)-{r["name"] for r in rows}
     if missing: raise FirmwareProfileError(f"required Blackwell firmware missing: {sorted(missing)}")
     return rows

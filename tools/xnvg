@@ -16,6 +16,7 @@
 set -u
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 X=$(cd "$(dirname "$0")/.." && pwd)
+NV=$(python3 "$X/driver_versions.py" 2>/dev/null | sed -n 's/^version=//p'); NV=${NV:-620.85.02}   # versión NVIDIA del build (driver_versions.py)
 S="/Library/Application Support/xnu-nvg"; ST=$S/instalado.txt
 V_EFI=/Volumes/EFI
 if [ -t 1 ]; then G=$'\e[32m'; A=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'; else G='' A='' R='' N=''; fi
@@ -59,7 +60,7 @@ estado() {
   [ -d /Library/GPUBundles/NVGGL.bundle ] && ok "OpenGL de NVIDIA instalado" || aviso "OpenGL de NVIDIA no instalado"
   [ -d /Library/Video/Plug-Ins/NVGVideoDecoder.bundle ] && ok "vídeo por GPU instalado" || aviso "vídeo por GPU no instalado"
   [ -f /Library/GPUBundles/libnvg_vkapps.dylib ] && ok "Vulkan para apps instalado" || aviso "Vulkan para apps no instalado"
-  [ -d "$S/firmware/620.70.06" ] && ok "firmware GSP 620.70.06 presente" || fallo "falta el firmware GSP: sudo xnvg instalar"
+  [ -d "$S/firmware/$NV" ] && ok "firmware GSP $NV presente" || fallo "falta el firmware GSP: sudo xnvg instalar"
   local ba; ba=$(sysctl -n kern.bootargs 2>/dev/null)
   case " $ba " in *" xnvg=1 "*) ok "boot-args del driver activos";; *) aviso "boot-args sin xnvg=1: este arranque no lleva el driver";; esac
   case " $ba " in *amfi_get_out_of_my_way*) aviso "AMFI apagado en boot-args (B2 no aplicado): sudo xnvg instalar";; esac
@@ -91,9 +92,9 @@ instalar() {
   mkdir -p "$S"; local log=$S/instalar-$(date +%Y%m%d-%H%M%S).log
   echo "Instalando desde $d (registro: $log)"
   {
-    if [ ! -d "$S/firmware/620.70.06" ]; then
-      local run; run=$(ls "$d"/NVIDIA-Linux-x86_64-620.70.06.run "$X"/vendor-local/NVIDIA-Linux-x86_64-620.70.06.run "$UH"/Downloads/NVIDIA-Linux-x86_64-620.70.06.run 2>/dev/null | head -1)
-      [ -n "$run" ] || { echo "falta el firmware: pon NVIDIA-Linux-x86_64-620.70.06.run en Descargas y repite"; exit 1; }
+    if [ ! -d "$S/firmware/$NV" ]; then
+      local run; run=$(ls "$d"/NVIDIA-Linux-x86_64-$NV.run "$X"/vendor-local/NVIDIA-Linux-x86_64-$NV.run "$UH"/Downloads/NVIDIA-Linux-x86_64-$NV.run 2>/dev/null | head -1)
+      [ -n "$run" ] || { echo "falta el firmware: pon NVIDIA-Linux-x86_64-$NV.run en Descargas y repite"; exit 1; }
       "$X/kernel/k1/install_firmware.sh" "$run" || exit 1
     fi
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
