@@ -4866,9 +4866,9 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (fs && kind == "air.point_coord") v = X.readAttr(FixedVectorType::get(X.f32(), 2), 4, 7);
       else if (fs && kind == "air.barycentric_coord") {
         // VK_KHR_fragment_shader_barycentric as NVIDIA lowers it (CPU oracle 15-dic, bary.frag): one f32 centre read per
-        // component, BaryCoordKHR at slots 55-57 and BaryCoordNoPerspKHR at 52-54; the centroid and sample variants were
-        // not measured
-        if (has(n, "air.centroid") || has(n, "air.sample")) fail("unsupported", "[[barycentric_coord]] at centroid or sample: not measured");
+        // component, BaryCoordKHR at slots 55-57 and BaryCoordNoPerspKHR at 52-54. Centroid and sample variants are read at
+        // the centre, as the reference does (SPIR-V has no centroid or per-sample barycentric built-in): the same value
+        // without multisampling, and in a multisampled pass the pixel's centre instead of the covered samples' (PB7)
         unsigned base = has(n, "air.no_perspective") ? 52 : 55;
         unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
         if (k > 3 || !ty->getScalarType()->isFloatTy()) fail("legalization", "[[barycentric_coord]] of an unexpected type");
