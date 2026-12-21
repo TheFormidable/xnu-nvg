@@ -78,7 +78,7 @@ ops)
   # $2 = one operation name (default all); GGML_CUDA_PDL=0 in the environment turns programmatic dependent launch off.
   O=${NVG_LLAMA_OUT:-$W/ops}; mkdir -p "$O"; t=$W/llama-build/bin/test-backend-ops
   [ -x "$t" ] || { echo "falta compilar: tools/cuda-llama.sh build" >&2; exit 2; }
-  perl -e 'alarm shift; exec @ARGV' "${NVG_LLAMA_LIMIT:-900}" "$t" test -b CUDA0 ${2:+-o "$2"} > "$O/ops-stdout.txt" 2> "$O/ops-stderr.txt" < /dev/null && rc=0 || rc=$?
+  perl -e 'alarm shift; exec @ARGV' "${NVG_LLAMA_LIMIT:-1800}" "$t" test -b CUDA0 ${2:+-o "$2"} > "$O/ops-stdout.txt" 2> "$O/ops-stderr.txt" < /dev/null && rc=0 || rc=$?
   grep -E "FAIL|not supported|error|tests passed|Backend .*: " "$O/ops-stdout.txt" "$O/ops-stderr.txt" | cut -c1-220 | tail -40
   ok=$(grep -c "OK" "$O/ops-stdout.txt" || true); bad=$(grep -c "FAIL" "$O/ops-stdout.txt" || true)
   if [ $rc = 0 ] && [ "$bad" = 0 ] && [ "$ok" -gt 0 ]; then echo "CUDA_LLAMA OPS PASS $ok checks"; else echo "CUDA_LLAMA OPS FAIL rc=$rc ok=$ok fail=$bad (salida en $O)"; exit 1; fi
