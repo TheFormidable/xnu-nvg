@@ -171,7 +171,7 @@ static int run_clip(nvg_video *v, const char *path)
     size_t stride = 4096; uint8_t *planes[2] = { NULL, NULL };
     /* PA7: NVGVIDEO_GPU_HOST=1 reads every frame straight into these pages (nvg_vdec_read_host), one page-aligned block as an
      * IOSurface's planes, and the md5s against FFmpeg check it */
-    const char *hv = getenv("NVGVIDEO_GPU_HOST"); const int host = hv && hv[0] == '1';
+    const char *hv = getenv("NVGVIDEO_GPU_HOST"); const int host = hv && (hv[0] == '1' || hv[0] == '2'), keepi = hv && hv[0] == '2';
     uint8_t *block = NULL;
     if (host && !posix_memalign((void **)&block, 16384, stride * (2160 + 1080))) { planes[0] = block; planes[1] = block + stride * 2160; }
     else { planes[0] = malloc(stride * 2160); planes[1] = malloc(stride * 1080); }
@@ -182,7 +182,7 @@ static int run_clip(nvg_video *v, const char *path)
         size_t st2[2] = { stride, stride }; char m[33] = "read-failed"; \
         struct timespec t0_, t1_; clock_gettime(CLOCK_MONOTONIC, &t0_); \
         int hr = NVG_VIDEO_E_UNSUPPORTED; \
-        if (host) { hr = nvg_vdec_read_host(d, &fr[k], planes, st2, 1, &g_keep, why, sizeof why); \
+        if (host) { hr = nvg_vdec_read_host(d, &fr[k], planes, st2, keepi ? 1 : 0, &g_keep, why, sizeof why); \
             if (hr == NVG_VIDEO_OK) host_frames++; else if (hr == NVG_VIDEO_E_UNSUPPORTED && !host_refused++) printf("%s: host read refused: %s\n", path, why); } \
         int ok_ = hr == NVG_VIDEO_OK || (hr == NVG_VIDEO_E_UNSUPPORTED && !nvg_vdec_read(d, &fr[k], planes, st2, why, sizeof why)); \
         clock_gettime(CLOCK_MONOTONIC, &t1_); read_ns += (uint64_t)((t1_.tv_sec - t0_.tv_sec) * 1000000000ll + (t1_.tv_nsec - t0_.tv_nsec)); \
