@@ -1318,7 +1318,17 @@ struct Lower {
         if (!offset && v->getType()->isVectorTy() && v->getType()->getScalarType()->isIntegerTy(32) && t.dim != "cube") { offset = v; continue; }
         if (!grad && !lod && v->getType()->isFloatingPointTy() && i > at && arg(i - 1)->getType()->isIntegerTy(1)) {
           auto *flag = dyn_cast<ConstantInt>(arg(i - 1));
-          if (!flag) fail("intrinsic", "sample with a run-time level/bias choice");
+          if (!flag) {
+            // a run-time level/bias choice (a function constant Apple's compiler left as a value): both samples, unconditional
+            // (an implicit-derivative one stays in uniform control flow), and the one the flag names (PB7)
+            Value *c = arg(i - 1);
+            auto *a = cast<CallInst>(ci->clone()), *b = cast<CallInst>(ci->clone());
+            a->setArgOperand(i - 1, B.getTrue()); b->setArgOperand(i - 1, B.getFalse());
+            a->insertBefore(ci); b->insertBefore(ci);
+            Value *ra = texture(a, name), *rb = texture(b, name);
+            a->eraseFromParent(); b->eraseFromParent();
+            return B.CreateSelect(c, ra, rb);
+          }
           isLod = flag->isOne(); lod = v; ++i;  // skip the min-LOD clamp that follows
           continue;
         }
