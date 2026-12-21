@@ -39,6 +39,7 @@ extern "C" {
 #include "nvga_abi.h"
 #include "nvga_core.h"
 #include "nvga_rm.h"
+#include "nvga_version.h"
 }
 
 // IOSurface (com.apple.iokit.IOSurface 393.5.11, Boot KC) and IOAcceleratorFamily2 symbols that no SDK header
@@ -923,31 +924,6 @@ IOReturn NVGAUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
     return r;
 }
 
-static bool parse_rm_version(const char *version, uint32_t out[3])
-{
-    if (!version || !out)
-        return false;
-    const char *p = version;
-    for (unsigned i = 0; i < 3; ++i) {
-        if (*p < '0' || *p > '9')
-            return false;
-        uint32_t value = 0;
-        do {
-            const uint32_t digit = (uint32_t)(*p - '0');
-            if (value > ((~(uint32_t)0) - digit) / 10u)
-                return false;
-            value = value * 10u + digit;
-            ++p;
-        } while (*p >= '0' && *p <= '9');
-        out[i] = value;
-        if (i != 2) {
-            if (*p != '.')
-                return false;
-            ++p;
-        }
-    }
-    return *p == '\0';
-}
 
 static bool sizes(IOExternalMethodArguments *args, uint32_t in, uint32_t out)
 {
@@ -969,7 +945,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         c.abi_major = NVGA_ABI_MAJOR;
         c.abi_minor = NVGA_ABI_MINOR;
         c.caps = 0;   // A4: nothing is announced until nvga_ctl surf has validated it on the card
-        if (!parse_rm_version(s->ptrs.version, c.rm_version))
+        if (!nvga_parse_version_triplet(s->ptrs.version, c.rm_version))
             return kIOReturnNotReady;  // never advertise the historical .70.06 release for an unknown RM
         c.vram_budget = NVGA_A4_BUDGET;
         c.max_grants_per_plane = NVGA_MAX_GRANTS;

@@ -9,6 +9,7 @@
 
 extern "C" {
 #include "nvga_abi.h"
+#include "nvga_version.h"
 #include "nvga_core.h"
 #include "nvga_selftest.h"
 }
@@ -455,17 +456,8 @@ IOReturn NVGAControlUserClient::externalMethod(uint32_t selector, IOExternalMeth
         c.abi_major = NVGA_ABI_MAJOR;
         c.abi_minor = NVGA_ABI_MINOR;
         c.caps = 0;   // A3a: no capability is announced until it is validated on the card
-        const char *version = owner->ptrs.version;
-        for (unsigned i = 0; i < 3; i++) {
-            unsigned component = 0;
-            while (version && *version >= '0' && *version <= '9') {
-                component = component * 10u + (unsigned)(*version - '0');
-                ++version;
-            }
-            c.rm_version[i] = component;
-            if (version && *version == '.')
-                ++version;
-        }
+        if (!nvga_parse_version_triplet(owner->ptrs.version, c.rm_version))
+            return kIOReturnNotReady;  // do not report fabricated or malformed RM version metadata
         c.pci_vendor = owner->pci_vendor;
         c.pci_device = owner->pci_device;
         c.vram_budget = NVGA_CTL_BUDGET;

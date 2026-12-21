@@ -74,6 +74,16 @@ class KextVersionTemplateTests(unittest.TestCase):
         self.assertIn("strcmp(nvgd_kapi_version(), NV_VERSION_STRING)", host_test)
         self.assertNotIn('nvgd_kapi_version(), "620.70.06"', host_test)
 
+    def test_nvga_clients_share_the_host_tested_rm_version_parser(self) -> None:
+        parser = (ROOT / "kernel/accel/include/nvga_version.h").read_text(encoding="utf-8")
+        control = (ROOT / "kernel/accel/control/NVGAControl.cpp").read_text(encoding="utf-8")
+        surf = (ROOT / "kernel/accel/kext/nvga_surf.cpp").read_text(encoding="utf-8")
+        runner = (ROOT / "kernel/accel/host/run_host.sh").read_text(encoding="utf-8")
+        self.assertIn("nvga_parse_version_triplet", parser)
+        self.assertIn("nvga_parse_version_triplet(owner->ptrs.version, c.rm_version)", control)
+        self.assertIn("nvga_parse_version_triplet(s->ptrs.version, c.rm_version)", surf)
+        self.assertIn("test_nvga_version.c", runner)
+
     def test_nvga_surface_caps_report_runtime_rm_version(self) -> None:
         source = (ROOT / "kernel/accel/kext/nvga_surf.cpp").read_text(encoding="utf-8")
         self.assertIn("parse_rm_version(s->ptrs.version, c.rm_version)", source)

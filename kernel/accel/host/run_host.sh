@@ -12,6 +12,9 @@ CC=${CC:-cc}
 FLAGS="-std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wno-sign-conversion -Werror -g -O1"
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=all"
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" "$A/src/nvga_core.c" "$A/host/test_nvga_core.c" -o "$O/test_nvga_core"
+# The same RM version parser used by NVGA and NVGAControl, with valid .70/.85 releases and malformed inputs.
+$CC $FLAGS $SAN -I "$A/include" "$A/host/test_nvga_version.c" -o "$O/test_nvga_version"
+"$O/test_nvga_version"
 "$O/test_nvga_core"
 # P5: the family's events over the writers' semaphores (kext/nvga_event_core.c): mirrors, pairs, wrap, abandon, unbind
 $CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_event_core.c" "$A/host/test_nvga_event.c" -o "$O/test_nvga_event"
