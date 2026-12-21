@@ -1,4 +1,4 @@
-# xnu-nvg
+# XNU-NVIDIA-GRAPHICS (XNU-NVG)
 
 Pila de controladores NVIDIA **propios de XNU** para macOS x86_64 (OpenCore) sobre una RTX 5050 (Blackwell, GB207).
 Corre el driver **propietario NVIDIA 620.70.06** sin modificarlo (RM, NVKMS, UVM, ICD Vulkan y compilador) y le pone encima
