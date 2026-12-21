@@ -303,6 +303,34 @@ static void from_entry(struct nvg_shader_stage *out, struct nvg_sc_entry *e) {
  * and <key>.job (stage, air2nvvm's options, the pipeline-state keys, the error). tools/replay_refused.sh replays them
  * with air2nvvm in the cloud, so a refusal an app hit at run time joins the sweep. At most 512 records. */
 struct stage_capture { int n, stage, gstage, have; const char *sname; const char *a[66]; struct nvg_glvc_state gs; };
+/* At max records the oldest go (.job and .air), so new refusals keep being recorded (a full folder stopped them: PB7) */
+static void refused_evict(const char *dir, unsigned max) {
+    for (;;) {
+        unsigned count = 0;
+        time_t oldest_t = 0;
+        char oldest[80] = "";
+        DIR *dd = opendir(dir);
+        if (!dd) return;
+        struct dirent *e;
+        while ((e = readdir(dd))) {
+            const char *dot = strrchr(e->d_name, '.');
+            if (!dot || strcmp(dot, ".job") || dot - e->d_name != 64) continue;
+            char p[1300];
+            struct stat st;
+            snprintf(p, sizeof p, "%.1000s/%.69s", dir, e->d_name);
+            if (stat(p, &st)) continue;
+            count++;
+            if (!oldest[0] || st.st_mtime < oldest_t) { oldest_t = st.st_mtime; snprintf(oldest, sizeof oldest, "%.64s", e->d_name); }
+        }
+        closedir(dd);
+        if (count < max || !oldest[0]) return;
+        char p[1300];
+        snprintf(p, sizeof p, "%.1000s/%s.job", dir, oldest);
+        if (unlink(p)) return;
+        snprintf(p, sizeof p, "%.1000s/%s.air", dir, oldest);
+        unlink(p);
+    }
+}
 static void refused_capture(const struct nvg_shader_fn *fn, const struct stage_capture *cp, int r, const char *error) {
     if (!cp->have || r == NVG_SHADER_OK || r == NVG_SHADER_NO_MEMORY || r == NVG_SHADER_ARCHIVE_MISS || !fn->air || !fn->air_len) return;
     const char *env = getenv("NVG_REFUSED_DIR");
@@ -338,10 +366,7 @@ static void refused_capture(const struct nvg_shader_fn *fn, const struct stage_c
     snprintf(path, sizeof path, "%s/%s.job", dir, hex);
     struct stat sb;
     if (!stat(path, &sb)) return;   /* recorded before */
-    unsigned count = 0;
-    DIR *dd = opendir(dir);
-    if (dd) { struct dirent *e; while ((e = readdir(dd))) count += strstr(e->d_name, ".job") != NULL; closedir(dd); }
-    if (count >= 512) return;
+    refused_evict(dir, 512);
     snprintf(path, sizeof path, "%s/%s.air", dir, hex);
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) return;
