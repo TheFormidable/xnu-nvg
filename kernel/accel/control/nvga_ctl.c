@@ -186,7 +186,7 @@ static uint32_t conn_index(io_connect_t c)
 
 /* CPU mapping of an RM memory object as k1ladder maps VRAM: MAP_MEMORY on the control connection naming the GPU
  * connection by its index, then the RMT map on the GPU connection. 0 or the failing status.
- * Each mapping gets a GPU connection of its own, closed by unmap_cpu: as in Linux 620.70.06, a file keeps the one
+ * Each mapping gets a GPU connection of its own, closed by unmap_cpu: as in the selected Linux driver, a file keeps the one
  * mapping context MAP_MEMORY leaves on it until it is closed (os.c _osAddMappingContext; a second one is
  * NV_ERR_STATE_IN_USE, 0x63, 15th K1), and libnvidia opens a new fd for every mapping. The gpu argument is unused. */
 struct cpu_map { NvP64 linear; uint64_t addr, bytes; io_connect_t conn; };

@@ -79,7 +79,7 @@ enum nvga_selector {
 struct nvga_caps {
     uint32_t abi_major, abi_minor;
     uint32_t caps;              /* NVGA_CAP_*                                                       */
-    uint32_t rm_version[3];     /* 620, 70, 6                                                       */
+    uint32_t rm_version[3];     /* selected NVIDIA release: major, minor, patch                         */
     uint32_t pci_vendor, pci_device;
     uint64_t vram_bytes;        /* what the RM reports for the GPU                                  */
     uint64_t vram_budget;       /* what NVGA lets IOSurfaces take (the rest is the apps')           */

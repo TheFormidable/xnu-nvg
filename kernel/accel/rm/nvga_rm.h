@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * NVGA fase A3: the nvga core's backend on NVGRM (NVIDIA's RM 620.70.06 inside XnuNvgRM), through the nvgRmPointers
+ * NVGA fase A3: the nvga core's backend on NVGRM (the selected NVIDIA RM inside XnuNvgRM), through the nvgRmPointers
  * table (nvg_rm_ptrs.h, D-K24): NVGA's own kernel RM client, device and subdevice on the GPU of its PCI function;
  * video memory for IOSurface planes (NV01_MEMORY_LOCAL_USER, pitch); the RM share policy that lets a process's client
  * DUP that memory (the zero-copy grant, NVRMSurfShareEsc v2 path); ownership checks through NVGRM's connection
