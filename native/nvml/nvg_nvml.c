@@ -9,7 +9,7 @@
  *   - the export table 6c3efec4-8fc9-4e6c-a327-ee696e12f7c4 has NVIDIA's size and NULL slots; slot 0x808/8 is
  *     tsapiDeviceGetChipArchitectureID ((architecture, implementation) -> chipId with NVIDIA's 0x4a-entry table);
  *     every other function slot answers NVML_ERROR_NOT_SUPPORTED and is logged once.
- * Architecture and export-table metadata are pinned to the inspected 620.70.06 NVML binary. For 620.85.02,
+ * Architecture and export-table metadata come from the inspected NVML binary of the release (620.70.06 or 620.85.02). Otherwise,
  * NVG_NVML_UNVERIFIED_TABLES disables those version-sensitive answers until its binary is audited; general RM-backed
  * facts remain available. Functions not exported by this module are absent from dlsym. */
 #include "nvg_nvml.h"

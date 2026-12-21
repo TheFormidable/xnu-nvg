@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 inc="${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}"
 [[ -f "$inc/vulkan/vulkan.h" ]] || { echo "vulkan.h not found under $inc (set NVG_VULKAN_INCLUDE)" >&2; exit 2; }
 mkdir -p ../build
-cflags=(-arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -I"$inc" -I../include)
+cflags=(-arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -I"$inc" -I../include "-DNVG_DEFAULT_DRIVER_VERSION=\"${NVG_DRIVER_VERSION:-620.85.02}\"")
 xcrun --sdk macosx clang "${cflags[@]}" -dynamiclib -install_name @rpath/libnvg_ngi.dylib inproc/nvg_ngi.c -o ../build/libnvg_ngi.dylib
 xcrun --sdk macosx clang "${cflags[@]}" inproc/test_nvg_ngi.c -L../build -lnvg_ngi -Wl,-rpath,@executable_path -o ../build/test_nvg_ngi
 echo "NGI_BUILD PASS $(cd ../build && pwd)/libnvg_ngi.dylib"

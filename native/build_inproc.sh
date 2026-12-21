@@ -42,10 +42,10 @@ bash prepare_inproc_inventory.sh
 # Stage 149: xnu-nvg's own NVML (libnvidia-ml.so.1 for the guest, link id 37), a host module loaded on the guest's first
 # dlopen of that name. nvml_tables.h is generated from the pinned NVIDIA NVML (gen_nvml_tables.py checks its sha256).
 NVML_DEFINES=("-DNVG_NVML_DRIVER_VERSION=\"$DRIVER_VERSION\"")
-if [ "$DRIVER_VERSION" = 620.70.06 ]; then
-  if [[ -f "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" ]]; then
-    python3 nvml/gen_nvml_tables.py "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" nvml/nvml_tables.h >/dev/null
-  fi
+# Both pinned releases (620.70.06, 620.85.02) are audited in gen_nvml_tables.py; their tables are the same data.
+if [[ -f "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" ]] &&
+   python3 nvml/gen_nvml_tables.py "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" nvml/nvml_tables.h >/dev/null; then
+  :
 else
   NVML_DEFINES+=("-DNVG_NVML_UNVERIFIED_TABLES=1")
   echo "NVML_TABLES_SKIP version=$DRIVER_VERSION: architecture/export-table metadata is not audited; those APIs return NOT_SUPPORTED"

@@ -194,6 +194,14 @@ EXPORT void *nvg_runtime_backend_symbol(nvg_runtime *rt, const char *name)
     return NULL;
 }
 
+/* The vendor closure's SONAMEs carry the NVIDIA release the facade was built for (native/build_inproc.sh); the build
+ * passes the same NVG_DEFAULT_DRIVER_VERSION here, else the repository's default release (driver_versions.py). */
+#ifdef NVG_DEFAULT_DRIVER_VERSION
+#define NVG_NGI_DRIVER_VERSION NVG_DEFAULT_DRIVER_VERSION
+#else
+#define NVG_NGI_DRIVER_VERSION "620.85.02"
+#endif
+
 nvg_result nvg_runtime_vk(nvg_runtime *rt, nvg_vk_entry *out) {
     if (!rt || !header_ok(out, NVG_STRUCT_VK_ENTRY, sizeof *out)) return -EINVAL;
     out->icd_interface_version = rt->icd_interface;
@@ -205,8 +213,8 @@ EXPORT nvg_result nvg_runtime_compiler(nvg_runtime *rt, nvg_compiler_entry *out)
     if (!rt || !header_ok(out, NVG_STRUCT_COMPILER_ENTRY, sizeof *out)) return -EINVAL;
     void *(*vs)(const char *, const char *) = (void *(*)(const char *, const char *))dlsym(rt->lib, "nvg_backend_vendor_symbol_v1");
     if (!vs) return fail(rt, NVG_E_UNSUPPORTED, "the facade does not export its vendor symbols%s", NULL);
-    out->glv_lookup = (void *(*)(const char *))vs("libnvidia-glvkspirv.so.620.70.06", "__nvvm_p9Q27wN5qg");
-    out->compiler_interface = (int (*)(uint64_t, const uint64_t *, void **))vs("libnvidia-gpucomp.so.620.70.06", "nvGetCompilerInterface");
+    out->glv_lookup = (void *(*)(const char *))vs("libnvidia-glvkspirv.so." NVG_NGI_DRIVER_VERSION, "__nvvm_p9Q27wN5qg");
+    out->compiler_interface = (int (*)(uint64_t, const uint64_t *, void **))vs("libnvidia-gpucomp.so." NVG_NGI_DRIVER_VERSION, "nvGetCompilerInterface");
     if (!out->glv_lookup || !out->compiler_interface)
         return fail(rt, NVG_E_UNSUPPORTED, "the facade's closure lacks NVIDIA's compiler entry points%s", NULL);
     return NVG_OK;
@@ -216,7 +224,7 @@ EXPORT nvg_result nvg_runtime_egl(nvg_runtime *rt, nvg_egl_entry *out) {
     if (!rt || !header_ok(out, NVG_STRUCT_EGL_ENTRY, sizeof *out)) return -EINVAL;
     void *(*vs)(const char *, const char *) = (void *(*)(const char *, const char *))dlsym(rt->lib, "nvg_backend_vendor_symbol_v1");
     if (!vs) return fail(rt, NVG_E_UNSUPPORTED, "the facade does not export its vendor symbols%s", NULL);
-    out->egl_main = (unsigned int (*)(uint32_t, const void *, void *, void *))vs("libEGL_nvidia.so.620.70.06", "__egl_Main");
+    out->egl_main = (unsigned int (*)(uint32_t, const void *, void *, void *))vs("libEGL_nvidia.so." NVG_NGI_DRIVER_VERSION, "__egl_Main");
     if (!out->egl_main) return fail(rt, NVG_E_UNSUPPORTED, "the facade's closure lacks libEGL_nvidia's __egl_Main%s", NULL);
     return NVG_OK;
 }

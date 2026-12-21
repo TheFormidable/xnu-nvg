@@ -37,7 +37,7 @@ int main(void)
     printf("libnvidia-ml.dylib: NVML %s, driver %s, %u device(s): %s %s\n", ver, drv, n, name, uuid);
     printf("libnvidia-ml.dylib: memory %llu MiB total, %llu used; %u C, gpu %u%%, %.1f W, fan %u%%\n", m.total >> 20, m.used >> 20, temp, u.gpu, mw / 1000.0, fan);
     RT(nvmlShutdown());
-    const int ok = n >= 1 && !strcmp(drv, "620.70.06") && name[0] && !strncmp(uuid, "GPU-", 4) && m.total > (1ull << 30) && m.free <= m.total;
+    const int ok = n >= 1 && (!strcmp(drv, "620.70.06") || !strcmp(drv, "620.85.02")) && name[0] && !strncmp(uuid, "GPU-", 4) && m.total > (1ull << 30) && m.free <= m.total;
     printf("NVML_DYLIB_GPU %s %s, %llu MiB, driver %s\n", ok ? "PASS" : "FAIL", name, m.total >> 20, drv);
     return !ok;
 }

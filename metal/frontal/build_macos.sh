@@ -34,7 +34,7 @@ for f in $core metal/shader/nvg_shader.c metal/shader/nvg_shader_cache.c metal/s
          native/inproc/nvg_ngi.c native/inproc/nvg_s3_pipeline.c native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c \
          native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_tess.c native/inproc/nvg_s3_blob.c native/inproc/nvg_s3_compile.c \
          metal/frontal/nvg_frontal.c metal/frontal/nvg_frontal_rt.c metal/frontal/nvg_frontal_mfx.c; do
-  ob=$o/$(basename "$f" .c).o; $cc -std=c11 $inc -c "$X/$f" -o "$ob"; objs="$objs $ob"
+  ob=$o/$(basename "$f" .c).o; $cc -std=c11 $inc "-DNVG_DEFAULT_DRIVER_VERSION=\"${NVG_DRIVER_VERSION:-620.85.02}\"" -c "$X/$f" -o "$ob"; objs="$objs $ob"
 done
 for f in $(cd "$here" && ls NVGMTL*.m); do   # the integrator's files and one per package
   ob=$o/$(basename "$f" .m).o
