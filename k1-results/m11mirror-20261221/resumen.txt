@@ -1,0 +1,14 @@
+M11 mirror, build/m11 (HEAD 18f5bf59, libair2nvvm desde HEAD, driver 620.85.02, runtime del bundle instalado reinicio15, B2), NVG_MESH=1
+pipeline objecttex ok
+nvgmetal_render: commit mesh-object-tex
+mesh-object-tex status 4 0.165 ms
+mesh-object-tex: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+nvgmetal_render: commit mesh-object-tex-diag
+mesh-object-tex-diag status 4 0.104 ms
+mesh-object-tex-diag: left 0xff996633 right 0xff0099cc (object texture ff996633|ff0099cc, mesh texture ff00ff00|ffff0000)
+pipeline objecttexboth ok
+nvgmetal_render: commit mesh-object-tex-both
+mesh-object-tex-both status 4 0.159 ms
+mesh-object-tex-both: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+NVGMETAL_RENDER PASS 322/322
+Xid: 0 lineas

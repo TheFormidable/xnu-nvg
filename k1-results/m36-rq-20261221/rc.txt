@@ -1,0 +1,4 @@
+oracle rc=1
+rt rc=1
+oracle2 rc=1
+oracle3 rc=0
