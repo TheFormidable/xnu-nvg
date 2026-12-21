@@ -214,6 +214,19 @@ static void test_lib(void)
 }
 
 /* ---- context: spinlocks disable interrupts, preempt_disable nests ------------------------------------------- */
+/* ---- 64-bit arithmetic (linux/math64.h) -------------------------------------------------------------------- */
+static void test_math64(void)
+{
+    CHECK(div64_u64(0, 1) == 0);
+    CHECK(div64_u64(U64_MAX, 1) == U64_MAX);
+    CHECK(div64_u64(U64_MAX, 3) == U64_MAX / 3);
+    CHECK(div64_u64(0x8000000000000000ULL, 0x100000001ULL) ==
+          0x8000000000000000ULL / 0x100000001ULL);
+    CHECK(div64_u64(987654321987654321ULL, 1234567ULL) ==
+          987654321987654321ULL / 1234567ULL);
+    note("math64 ok\\n");
+}
+
 static void test_context(void)
 {
     DEFINE_SPINLOCK(l);

@@ -1,13 +1,13 @@
 # ukc: capa de compatibilidad Linux propia para `nvidia-uvm` dentro de NVGRM (K-UVM, tramos U0 y U1)
 
-ukc deja compilar y ejecutar el `nvidia-uvm` 620.70.06 de NVIDIA (MIT, `kernel-open/nvidia-uvm`, **sin modificar**) y su
+ukc deja compilar y ejecutar el `nvidia-uvm` NVIDIA del tag seleccionado (620.85.02 como objetivo actual; 620.70.06 como baseline anterior, MIT, `kernel-open/nvidia-uvm`, **sin modificar**) y su
 `kernel-open/nvidia/nv_uvm_interface.c` (MIT, sin modificar) dentro del kext NVGRM, sobre la misma KPI que usa la capa
 XNU del RM (`kernel/xnu/include/nvxnu_kpi.h`). Está escrita desde cero a partir del comportamiento documentado de la
 API del núcleo Linux. No lleva código GPL ni nada del `lkc` de la referencia. Licencia Apache-2.0.
 
 Plan y decisiones: `kernel/docs/K-UVM-nvgrm.md` (opción A, §4 y §8).
 
-## Qué hay
+## API incorporada para 620.85.02\n\nEl archivo NVIDIA `uvm_perf_dynamic_threshold.c` de 620.85.02 necesita `div64_u64`, que no consumían las fuentes del tag anterior. ukc proporciona esta operación en `include/ukc/math64.h` usando división unsigned de 64 bits nativa x86_64; el llamador garantiza divisor no cero. `host/test_ukc.c` prueba cocientes de rango completo, incluidos valores con el bit alto activo.\n\n## Qué hay
 
 | Ruta | Qué es |
 |---|---|

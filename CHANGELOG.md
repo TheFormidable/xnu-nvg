@@ -1,6 +1,6 @@
 # Cambios de xnu-nvg
 
-## 21-dic-2026: migración de build a NVIDIA 620.85.02
+## 21-dic-2026: compatibilidad UVM 620.85.02\n\n- Añadido `div64_u64` a ukc (`linux/math64.h`) para la nueva unidad `uvm_perf_dynamic_threshold.c` de NVIDIA 620.85.02. Pruebas host cubren la aritmética unsigned de 64 bits.\n\n## 21-dic-2026: migración de build a NVIDIA 620.85.02
 
 - `620.85.02` queda como versión predeterminada del build; OGKM, bibliotecas user-space y firmware se seleccionan desde `driver_versions.py` y se exigen de la misma versión.
 - `prepare_driver.py` verifica el SHA-256 oficial del `.run`, extrae bibliotecas y firmware sin ejecutar el instalador y registra hashes/tamaños del firmware real.

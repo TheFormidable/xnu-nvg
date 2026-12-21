@@ -19,6 +19,7 @@
 #define UKC_ALL_H
 
 #include <ukc/types.h>
+#include <ukc/math64.h>
 #include <ukc/compiler.h>
 #include <ukc/errno.h>
 #include <ukc/list.h>
