@@ -1402,7 +1402,7 @@ static int worker_free_engine(struct object *o,struct discovery_root *r,struct d
     else{*status=q.status;if(!q.status)*e=(struct discovery_engine){0};}
     return rc;
 }
-static int worker_free_channel(struct object *o,struct discovery_root *r,struct discovery_channel *c,uint32_t *status){
+static int worker_free_channel_at(struct object *o,struct discovery_root *r,struct discovery_channel *c,uint32_t *status,int unlocked_final){
     *status=0;
     {int rc=worker_free_events(o,r,c->native,status);if(rc||*status){fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=events rc=%d status=0x%x\n",rc,*status);return rc;}}
     /* A channel in a TSG is scheduled through its group, and libcuda frees it after UVM has unregistered it: a
@@ -1430,12 +1430,39 @@ static int worker_free_channel(struct object *o,struct discovery_root *r,struct 
         if(rc||*status){fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=engine class=0x%x rc=%d status=0x%x\n",cls,rc,*status);return rc;}
     }
     struct nvg_rm_free q={.root=r->handle,.parent=c->parent_native,.object=c->native,.status=UINT32_MAX};
-    int rc=root_free(context,o->cookie,&q);
+    int rc;
+    if(unlocked_final){
+        /* PA5 (k1-results/pa5-free: channel frees held vfd's lock 116 ms): the last step, RM's free of the channel
+         * itself, runs without vfd's lock. The entry is hidden (guest 0) and its slot kept (native pending), the object
+         * pinned; afterwards the entry is cleared, or given back as it was if RM refused. o, r and c are not used by the
+         * caller after this: it returns at once. */
+        const uint32_t client=r->handle,guest=c->guest,native=c->native,parent=c->parent_native;const uintptr_t cookie=o->cookie;
+        const unsigned j=(unsigned)(o-objects),k=(unsigned)(c-r->channels);
+        c->guest=0;c->native=NVG_HEAP_PENDING;o->refs++;
+        nvg_lock_release(&lock,&lock_wait);
+        rc=root_free(context,cookie,&q);
+        nvg_lock_timed(&lock,&lock_wait);
+        r=find_discovery_root(&objects[j],client);
+        if(!r||k>=LT_N(r,channels)||r->channels[k].native!=NVG_HEAP_PENDING){
+            fprintf(stderr,"NVG_CHANNEL_FREE_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+            release_object(j);return rc?rc:16;
+        }
+        c=&r->channels[k];c->guest=guest;c->native=native;
+        if(rc||q.status)fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=channel rc=%d status=0x%x\n",rc,q.status);
+        if(!rc&&(q.root!=client||q.parent!=parent||q.object!=native||q.status==UINT32_MAX))rc=5;
+        if(rc)NVG_UNCERTAIN(&objects[j]);
+        else{*status=q.status;if(!q.status)*c=(struct discovery_channel){0};}
+        release_object(j);return rc;
+    }
+    rc=root_free(context,o->cookie,&q);
     if(rc||q.status)fprintf(stderr,"NVG_CHANNEL_FREE_STEP step=channel rc=%d status=0x%x\n",rc,q.status);
     if(!rc&&(q.root!=r->handle||q.parent!=c->parent_native||q.object!=c->native||q.status==UINT32_MAX))rc=5;
     if(rc)NVG_UNCERTAIN(o);
     else{*status=q.status;if(!q.status)*c=(struct discovery_channel){0};}
     return rc;
+}
+static int worker_free_channel(struct object *o,struct discovery_root *r,struct discovery_channel *c,uint32_t *status){
+    return worker_free_channel_at(o,r,c,status,0);
 }
 /* RM makes a channel a dependant of its error and ECC error contexts and of its context share
  * (kchannelConstruct: refAddDependant), and of the TSG it sits in; freeing one of those frees the channel first.
@@ -1447,7 +1474,7 @@ static int worker_free_dependants(struct object *o,struct discovery_root *r,uint
     if(!h)return 0;
     for(unsigned k=LT_N(r,channels);k>0;k--){
         struct discovery_channel *c=&r->channels[k-1];
-        if(!c->native||c->parent_guest==r->device_guest)continue;
+        if(!c->native||c->native==NVG_HEAP_PENDING||c->parent_guest==r->device_guest)continue;
         const int by_tsg=what[0]=='t',by_ctx=what[0]=='c';
         if(by_tsg?h!=c->parent_guest:by_ctx?h!=c->ctx:(h!=c->error&&h!=c->ecc))continue;
         const uint32_t guest=c->guest;
@@ -1462,7 +1489,7 @@ static int worker_free_dependants(struct object *o,struct discovery_root *r,uint
 }
 static int worker_free_channels(struct object *o,struct discovery_root *r,uint32_t *status){
     *status=0;
-    for(unsigned k=LT_N(r,channels);k>0;k--)if(r->channels[k-1].native){
+    for(unsigned k=LT_N(r,channels);k>0;k--)if(r->channels[k-1].native&&r->channels[k-1].native!=NVG_HEAP_PENDING){
         int rc=worker_free_channel(o,r,&r->channels[k-1],status);if(rc||*status)return rc;
     }
     return 0;

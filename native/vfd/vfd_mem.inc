@@ -532,7 +532,7 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
              * only the same client's registered channel; native free uses
              * the exact parent saved at allocation. */
             if(arg->parent!=c->parent_guest&&arg->parent!=root->device_guest)return 22;
-            return lock_wait.holder="nvg_vfd_root_free:worker_free_channel",worker_free_channel(o,root,c,&arg->status);
+            return lock_wait.holder="nvg_vfd_root_free:worker_free_channel",worker_free_channel_at(o,root,c,&arg->status,1);
         }
         for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)if(c->engines[k].native&&c->engines[k].guest==arg->object){if(arg->parent!=c->guest)return 22;return lock_wait.holder="nvg_vfd_root_free:worker_free_engine",worker_free_engine(o,root,c,&c->engines[k],&arg->status);}
     }
