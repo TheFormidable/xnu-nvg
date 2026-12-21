@@ -3,7 +3,7 @@
  * RTX 5050 (GB207: architecture 0x1b0, implementation 7). No GPU, no vfd. */
 #include "nvg_nvml.h"
 #ifndef NVG_NVML_DRIVER_VERSION
-#define NVG_NVML_DRIVER_VERSION "620.70.06"
+#define NVG_NVML_DRIVER_VERSION "620.85.02"
 #endif
 #include "../rm_card.h"
 #include "../rm_hierarchy.h"
