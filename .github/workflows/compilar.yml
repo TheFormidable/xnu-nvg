@@ -23,6 +23,12 @@ jobs:
           xcrun --sdk macosx --show-sdk-version
       - name: Compilar (dependencias, kexts, Metal, GL, vídeo, Vulkan, tanda y paquete)
         run: tools/compilar.sh "${GITHUB_REF_NAME//\//-}"
+      - name: Qué falló
+        if: failure()
+        run: |
+          for n in $(sed -n 's/^FAIL \([^ ]*\) .*/\1/p' build/independent/build-summary.txt 2>/dev/null); do
+            echo "::group::$n"; tail -n 80 "build/independent/logs/$n.log"; echo "::endgroup::"; done
+          for f in build/compilar-logs/*.log; do echo "::group::$f"; tail -n 40 "$f"; echo "::endgroup::"; done
       - name: Registros
         if: always()
         uses: actions/upload-artifact@v4
