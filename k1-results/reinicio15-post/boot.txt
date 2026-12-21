@@ -1,0 +1,162 @@
+Timestamp                       Thread     Type        Activity             PID    TTL  
+2026-12-21 17:33:00.173228-0500 0x3c6      Default     0x0                  0      0    kernel: [    1.170233]: NVRM-xnu: STUB os_is_vgx_hyper
+2026-12-21 17:33:00.173230-0500 0x3c6      Default     0x0                  0      0    kernel: [    1.170265]: NVRM-xnu: STUB os_is_nvswitch_present
+2026-12-21 17:33:00.220743-0500 0x446      Default     0x0                  0      0    kernel: [    1.220739]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-21 17:33:00.221176-0500 0x446      Default     0x0                  0      0    kernel: [    1.221174]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-21 17:33:00.223557-0500 0x446      Default     0x0                  0      0    kernel: [    1.223505]: NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c00000000-0x7e01ffffff
+2026-12-21 17:33:00.223557-0500 0x446      Default     0x0                  0      0    kernel: [    1.223555]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000
+2026-12-21 17:33:00.723843-0500 0x459      Default     0x0                  0      0    kernel: [    1.723840]: NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+2026-12-21 17:33:00.723996-0500 0x459      Default     0x0                  0      0    kernel: [    1.723993]: NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+2026-12-21 17:33:00.724023-0500 0x459      Default     0x0                  0      0    kernel: [    1.724020]: NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+2026-12-21 17:33:03.652068-0500 0x71a      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: layout de la familia: ok: 27 classes, 0 vtables; macOS 24H241 (Darwin 24.6.0)
+2026-12-21 17:33:03.652072-0500 0x71a      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: vtables de la familia: differ: IOGraphicsAccelerator2 0/350, IOAccelResource2 0/79, IOAccelVidMemory 0/69, IOAccelSysMemory 0/66, IOAccelMemoryMap 0/57, IOAccelTask 0/51, IOAccelEventMachineFast2 0/95, IOAccelLegacyDisplayMachine 0/298, IOAccelLegacyDisplayPipe 0/318, IOAccelLegacySurface 0/334, IOAccelGLContext2 0/373, IOAccel2DContext2 0/368, IOAccelCLContext2 0/366, IOAccelVideoContext2 0/366, IOAccelDevice2 0/309, IOAccelSharedUserClient2 0/308, IOAccelCommandQueue 0/337 (virtual functions: this macOS/the driver); shorter: reported only, not a reason to refuse
+2026-12-21 17:33:03.652137-0500 0x71a      Default     0x0                  0      0    kernel: (NVGFramebuffer) NVGFB: K1 boot: holding VGA's framebuffer category (NVGFramebuffer is the only framebuffer on the RM's BAR1)
+2026-12-21 17:33:03.652968-0500 0x71a      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: gpusel: primary=0x100000416(only) 0x100000416:primary,headless,integrated
+2026-12-21 17:33:03.709745-0500 0x71a      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM 620.85.02; Metal sin armar
+2026-12-21 17:33:03.710036-0500 0x71a      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A8 fbreg: esperando la publicación de NVGFramebuffer (máquina de pantalla sí, campos de la familia conocidos)
+2026-12-21 17:33:05.067859-0500 0x7ee      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:07.113453-0500 0x975      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:09.561301-0500 0x9bd      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:09.627933-0500 0x9c6      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:11.667203-0500 0x9dc      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:13.734203-0500 0x9ed      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:15.753602-0500 0xa01      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:17.767452-0500 0xa09      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:19.835432-0500 0xa0d      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:21.877343-0500 0xa23      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:23.896381-0500 0xa2a      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:25.967311-0500 0xa50      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:28.033997-0500 0xa56      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:30.091227-0500 0xa5b      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:32.134075-0500 0xa6f      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:34.208976-0500 0xa73      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:36.221868-0500 0xaa8      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:38.292403-0500 0xab0      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:40.367351-0500 0xab7      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:42.400701-0500 0xad1      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:44.417742-0500 0xad6      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:46.467780-0500 0xadb      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:48.500645-0500 0xae5      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:50.566919-0500 0xaf4      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:52.600872-0500 0xb04      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:54.653470-0500 0xb08      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:56.667397-0500 0xb0c      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:33:58.700954-0500 0xb19      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:00.719781-0500 0xb31      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:02.726466-0500 0xb78      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:04.733906-0500 0xc6a      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:06.767491-0500 0xc98      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:08.843009-0500 0xccf      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:10.917417-0500 0xcd8      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:12.934109-0500 0xcf4      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:14.941943-0500 0xd09      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:17.004014-0500 0xd13      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:19.034148-0500 0xd1f      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:21.103144-0500 0xd2e      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:23.167568-0500 0xd44      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:25.214783-0500 0xd48      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:27.267287-0500 0xd4c      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:29.345836-0500 0xd55      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:31.377947-0500 0xd64      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:33.400811-0500 0xd7d      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:35.434604-0500 0xd85      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:37.500868-0500 0xd8e      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:39.536088-0500 0xda7      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:41.607139-0500 0xdf9      Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:42.070720-0500 0x364      Default     0x0                  164    5    loginwindow: [com.apple.loginwindow.logging:TAL] -[PersistentAppsSupport persistentAppPreLaunch] |     Calling CGSPersistenceWillLaunchASNsWithCompletionHandler with preLaunchASNsToSendToTAL
+2026-12-21 17:34:42.071336-0500 0x364      Default     0x0                  164    5    loginwindow: [com.apple.loginwindow.logging:TAL] -[PersistentAppsSupport persistentAppPreLaunch] |      Called CGSPersistenceWillLaunchASNs with 3.000000 second delay
+2026-12-21 17:34:44.579624-0500 0xdba      Error       0x0                  294    0    kernelmanager_helper: Couldn't load bundle 'com.nullmoth.NVRMFB' from history: Could not find: No bundle at /Library/Extensions/NVRMFB.kext
+2026-12-21 17:34:44.579666-0500 0xdba      Error       0x0                  294    0    kernelmanager_helper: Couldn't load bundle 'com.nullmoth.NVRM' from history: Could not find: No bundle at /Library/Extensions/NVRM.kext
+2026-12-21 17:34:44.579705-0500 0xdba      Error       0x0                  294    0    kernelmanager_helper: Couldn't load bundle 'com.nullmoth.NVRMAGDC' from history: Could not find: No bundle at /Library/Extensions/NVRMAGDC.kext
+2026-12-21 17:34:45.360431-0500 0x1543     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:46.075282-0500 0x1670     Default     0x0                  753    4    StocksWidget: (StocksCore) [com.apple.stocks:SCWDatabase] loaded zone Watchlist from disk with 0 server records, 2 client records, pending commands: (
+    "<SCWatchlistAddDefaultSymbolsCommand: 0x7fe28c10e860>",
+    "<SCWWatchlistAddToWatchlistOrderCommand: 0x7fe28c115a80>"
+), and client contents: (
+        {
+        recordName = watchlist;
+        symbols =         (
+            "^DJI",
+            "^GSPC",
+            AAPL,
+            BA,
+            "BRK-B",
+            DIS,
+            GE,
+            HD,
+            NKE,
+            SBUX
+        );
+    },
+        {
+        recordName = watchlistorder;
+        watchlistIDs =         (
+            watchlist
+        );
+    }
+)
+2026-12-21 17:34:46.082416-0500 0x167e     Default     0x6407               753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistManager] WatchlistManager prewarm resulted with
+ watchlists: ["watchlist": StocksCore.Watchlist(name: "Mis símbolos", symbols: ["^DJI", "^GSPC", "AAPL", "BA", "BRK-B", "DIS", "GE", "HD", "NKE", "SBUX"], identifier: "watchlist", sortState: StocksCore.WatchlistSortState.manual, displayState: StocksCore.PriceChangeDisplay.currency)] 
+ watchlistOrder: ["watchlist"]
+2026-12-21 17:34:46.082505-0500 0x167e     Default     0x6407               753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistManager] WatchlistManager active watchlist: Watchlist(name: "Mis símbolos", symbols: ["^DJI", "^GSPC", "AAPL", "BA", "BRK-B", "DIS", "GE", "HD", "NKE", "SBUX"], identifier: "watchlist", sortState: StocksCore.WatchlistSortState.manual, displayState: StocksCore.PriceChangeDisplay.currency)
+2026-12-21 17:34:46.082782-0500 0x167e     Default     0x0                  753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistManager] WatchlistManager prewarm resulted with
+ watchlists: ["watchlist": StocksCore.Watchlist(name: "Mis símbolos", symbols: ["^DJI", "^GSPC", "AAPL", "BA", "BRK-B", "DIS", "GE", "HD", "NKE", "SBUX"], identifier: "watchlist", sortState: StocksCore.WatchlistSortState.manual, displayState: StocksCore.PriceChangeDisplay.currency)] 
+ watchlistOrder: ["watchlist"]
+2026-12-21 17:34:46.082858-0500 0x167e     Default     0x0                  753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistManager] WatchlistManager active watchlist: Watchlist(name: "Mis símbolos", symbols: ["^DJI", "^GSPC", "AAPL", "BA", "BRK-B", "DIS", "GE", "HD", "NKE", "SBUX"], identifier: "watchlist", sortState: StocksCore.WatchlistSortState.manual, displayState: StocksCore.PriceChangeDisplay.currency)
+2026-12-21 17:34:46.099277-0500 0x1565     Default     0x6407               753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistService] fetched 10 stocks from watchlist: Mis símbolos with symbols: ^DJI, ^GSPC, AAPL, BA, BRK-B, DIS, GE, HD, NKE, SBUX
+2026-12-21 17:34:46.100329-0500 0x151c     Default     0x6407               753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistService] fetched 10 stocks from watchlist: Mis símbolos with symbols: ^DJI, ^GSPC, AAPL, BA, BRK-B, DIS, GE, HD, NKE, SBUX
+2026-12-21 17:34:46.103916-0500 0xcfb      Error       0x0                  294    0    kernelmanager_helper: Couldn't load bundle 'com.nullmoth.NVRMAGDC' from history: Could not find: No bundle at /Library/Extensions/NVRMAGDC.kext
+2026-12-21 17:34:46.135327-0500 0xcfb      Error       0x0                  294    0    kernelmanager_helper: Couldn't load bundle 'com.nullmoth.NVRMFB' from history: Could not find: No bundle at /Library/Extensions/NVRMFB.kext
+2026-12-21 17:34:46.154652-0500 0x151c     Default     0x7061               753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistManager] WatchlistManager prewarm resulted with
+ watchlists: ["watchlist": StocksCore.Watchlist(name: "Mis símbolos", symbols: ["^DJI", "^GSPC", "AAPL", "BA", "BRK-B", "DIS", "GE", "HD", "NKE", "SBUX"], identifier: "watchlist", sortState: StocksCore.WatchlistSortState.manual, displayState: StocksCore.PriceChangeDisplay.currency)] 
+ watchlistOrder: ["watchlist"]
+2026-12-21 17:34:46.154737-0500 0x151c     Default     0x7061               753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistManager] WatchlistManager active watchlist: Watchlist(name: "Mis símbolos", symbols: ["^DJI", "^GSPC", "AAPL", "BA", "BRK-B", "DIS", "GE", "HD", "NKE", "SBUX"], identifier: "watchlist", sortState: StocksCore.WatchlistSortState.manual, displayState: StocksCore.PriceChangeDisplay.currency)
+2026-12-21 17:34:46.166052-0500 0x1585     Default     0x7061               753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistService] fetched 10 stocks from watchlist: Mis símbolos with symbols: ^DJI, ^GSPC, AAPL, BA, BRK-B, DIS, GE, HD, NKE, SBUX
+2026-12-21 17:34:46.166601-0500 0x1670     Default     0x7061               753    0    StocksWidget: [com.apple.stocks.widget:Widget] did fetch stocks: [StocksCore.Stock(identifier: "Dow Jones:^DJI", symbol: "^DJI", name: "Dow Jones Industrial Average", exchange: "Dow Jones", type: StocksCore.StockType.index, shortName: "Dow Jones", compactName: "DOW", sector: nil, industry: nil), StocksCore.Stock(identifier: "SNP:^GSPC", symbol: "^GSPC", name: "Standard and Poor’s 500", exchange: "SNP", type: StocksCore.StockType.index, shortName: "S&P 500", compactName: "S&P", sector: nil, industry: nil), StocksCore.Stock(identifier: "NASDAQ:AAPL", symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ", type: StocksCore.StockType.equity, shortName: "AAPL", compactName: "AAPL", sector: nil, industry: nil), StocksCore.Stock(identifier: "NYSE:BA", symbol: "BA", name: "The Boeing Company", exchange: "NYSE", type: StocksCore.StockType.equity, shortName: "BA", compactName: "BA", sector: nil, industry: nil), StocksCore.Stock(identifier: "NYSE:BRK-B", symbol: "BRK-B", name: "Berkshire Hathaway Inc.", exchange: "NYSE", type: StocksCore.StockType.equity, shortName: "BRK-B<…>, id=<decode: missing data>
+2026-12-21 17:34:46.179019-0500 0x1565     Default     0x7061               753    0    StocksWidget: (TeaFoundation) [com.apple.stocks.widget:NetworkOperation] Network operation 915FCC7F73A19920 will issue request to URL: https://stocks-data-service.apple.com/api/v1/quote?language=es&region=CO&dataSet=quote&treatmentIDs=&symbol=AAPL%2CBA%2CBRK%2DB%2CDIS%2CGE%2CHD%2CNKE%2CSBUX%2C%5EDJI%2C%5EGSPC&accessKey=1798050988_1086285070058789794_Aj0ZvBeM7EVdzMvJ6zQ0EQ8mB5Cvyi1vckel0yTS56GTzAaL0NMSS46yx2Y0MMEt
+2026-12-21 17:34:46.185536-0500 0x1565     Default     0x7061               753    0    StocksWidget: (TeaFoundation) [com.apple.stocks.widget:NetworkOperation] Network operation FB133957832C8542 will issue request to URL: https://stocks-data-service.apple.com/sparklines?ticker=AAPL&ticker=BA&ticker=BRK-B&ticker=DIS&ticker=GE&ticker=HD&ticker=NKE&ticker=SBUX&ticker=%5EDJI&ticker=%5EGSPC
+2026-12-21 17:34:46.188691-0500 0xcfb      Error       0x0                  294    0    kernelmanager_helper: Couldn't load bundle 'com.nullmoth.NVRM' from history: Could not find: No bundle at /Library/Extensions/NVRM.kext
+2026-12-21 17:34:46.394743-0500 0x167e     Default     0x7061               753    0    StocksWidget: (StocksCore) Fetched sparkline model for ^GSPC with date range 2026-12-21 14:30:00 +0000...2026-12-21 21:00:00 +0000
+2026-12-21 17:34:46.437876-0500 0x16ef     Default     0x7061               753    0    StocksWidget: (TeaFoundation) [com.apple.stocks.widget:NetworkOperation] Network operation 74EB8162C675CF99 will issue request to URL: https://stocks-data-service.apple.com/api/v1/news?language=es&region=CO&symbol=%5EGSPC&treatmentIDs=&accessKey=1798424306_1866902894536873559_5YAyliVQrK00YbS7cK4nhTgd2uCqkY8N40N5yUXJghnzhMSEZMRQpTvYC95Rp%2F0I
+2026-12-21 17:34:47.079056-0500 0x1670     Default     0x0                  753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistManager] WatchlistManager mergeDuplicateWatchlist  all watchlists: [StocksCore.Watchlist(name: "", symbols: ["^DJI", "^GSPC", "AAPL", "BA", "BRK-B", "DIS", "GE", "HD", "NKE", "SBUX"], identifier: "watchlist", sortState: StocksCore.WatchlistSortState.manual, displayState: StocksCore.PriceChangeDisplay.currency)]
+2026-12-21 17:34:47.079221-0500 0x1670     Default     0x0                  753    0    StocksWidget: (StocksCore) [com.apple.stocks.widget:WatchlistManager] WatchlistManager mergeDuplicateWatchlist ordered watchlists: [StocksCore.Watchlist(name: "", symbols: ["^DJI", "^GSPC", "AAPL", "BA", "BRK-B", "DIS", "GE", "HD", "NKE", "SBUX"], identifier: "watchlist", sortState: StocksCore.WatchlistSortState.manual, displayState: StocksCore.PriceChangeDisplay.currency)]
+2026-12-21 17:34:47.409752-0500 0x1807     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:49.434561-0500 0x1951     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:51.514145-0500 0x19c2     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:53.522296-0500 0x1a16     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:55.560701-0500 0x1b1f     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:57.640084-0500 0x1c11     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:34:59.657265-0500 0x1da3     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:01.674900-0500 0x1df8     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:03.752552-0500 0x1e2d     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:05.799040-0500 0x1e3d     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:07.877486-0500 0x1f19     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:09.933223-0500 0x1f8f     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:12.011342-0500 0x2010     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:14.017912-0500 0x20d9     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:16.093611-0500 0x20ea     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:18.113434-0500 0x2111     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:20.177338-0500 0x213a     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:22.253336-0500 0x214e     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:24.260897-0500 0x2166     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:26.268035-0500 0x2174     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:28.275721-0500 0x2180     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:30.282403-0500 0x2192     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:32.288653-0500 0x21ca     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:34.296310-0500 0x21d4     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:36.369243-0500 0x21dc     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:38.433223-0500 0x2254     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:40.474515-0500 0x2262     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:42.502747-0500 0x2368     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:44.510286-0500 0x23a6     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:46.517862-0500 0x23c1     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:48.526246-0500 0x23d8     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:50.533070-0500 0x23e7     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:52.540656-0500 0x23f0     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:54.549205-0500 0x2407     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:56.555504-0500 0x2415     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:35:58.627659-0500 0x2427     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:36:00.676720-0500 0x243f     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:36:02.752632-0500 0x244d     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:36:04.826455-0500 0x2458     Default     0x0                  0      0    kernel: (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 17:36:29.504872-0500 0x2660     Default     0x0                  1272   0    log: [com.apple.log:] log run noninteractively, parent: 1252 (zsh), args: '/usr/bin/log' 'show' '--last' 'boot' '--predicate' 'sender CONTAINS "NVG" OR sender CONTAINS "XnuNvg" OR eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "Xid" OR eventMessage CONTAINS "GSP"'

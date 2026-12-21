@@ -1,0 +1,19 @@
+D2 build 2026-12-21T22:40:22Z repo f05724b8 dirty=45
+sdk 26.2 Apple clang version 17.0.0 (clang-1700.6.4.2)
+NVGRM /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext sha256 8819679d3a82a12a
+d0: 230 NVKMS objects
+layer: 6 objects; core still undefined: __bzero memcpy 
+executable: 1642272 bytes
+bundle: /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgdisplay/NVGDisplay.kext (com.theformidable.xnu-nvg.NVGDisplay 620.85.02, needs com.theformidable.xnu-nvg.NVGRM 620.85.02)
+check kmod_info: present
+export nvKmsKapiGetFunctionsTable: yes
+export nvg_display_mem_bar1: yes
+export nvg_display_mem_bar1_put: yes
+from NVGRM: 32 symbols (from-nvgrm.txt)
+check globals also defined by the kernel: 0
+check libraries (kmutil): 300 resolved in Apple's KPIs, 0 not, of which not exported by NVGRM 0 (unresolved.txt)
+check every undefined symbol resolves: KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
+check FPU/SSE instructions (objects, jump tables excluded): 0
+check largest stack frames (bytes, frames.txt): 1096 _UpdateEvoLockState 1032 _nvEvoRestoreConsole 936 _nvReadCRC32Evo 936 _EvoUpdateCurrentPalette 936 _EnableLockGroupFlipLock 
+check kmutil print-diagnostics (NVGRM from /Users/ike/xnu-nvg-work/wt-diario/build/reinicio15-usb/b/kernel/nvgrm): rc 0, Dependencies: not checked (NVGRM not installed; the symbol check above stands) (diagnostics.txt, no staging, no load)
+D2 BUILD PASS

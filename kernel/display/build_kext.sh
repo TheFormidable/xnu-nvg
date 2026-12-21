@@ -160,6 +160,10 @@ if [ -n "$tool" ]; then
   say "check libraries ($tool): ${found} resolved in Apple's KPIs, $(wc -l < "$O/not-in-kpis.txt" | tr -d ' ') not, of which not exported by NVGRM $(wc -l < "$O/unresolved.txt" | tr -d ' ') (unresolved.txt)"
   [ -s "$O/unresolved.txt" ] && { say "  unresolved: $(head -20 "$O/unresolved.txt" | tr '\n' ' ')"; fail=1; }
 else say "check libraries: neither kmutil nor kextlibs"; fi
+# kmutil lists only the symbols it places: an undefined symbol in neither the KPIs nor NVGRM is missing from its
+# listing, so the check above passes it. tools/check_kext_undef.sh compares nm -u against both (reinicio15).
+u=$(bash "$R/tools/check_kext_undef.sh" "$B" "$RMK" 2>&1); say "check every undefined symbol resolves: $u"
+case $u in "KEXT_UNDEF PASS"*) ;; *) fail=1;; esac
 for lib in $libs; do
   /usr/libexec/PlistBuddy -c "Print :OSBundleLibraries:$lib" "$B/Contents/Info.plist" >/dev/null 2>&1 \
     || { say "check OSBundleLibraries: $lib needed and not declared"; fail=1; }

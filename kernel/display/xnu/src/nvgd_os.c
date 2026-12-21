@@ -1028,6 +1028,10 @@ NvBool nvkms_ioctl_from_kapi(struct nvkms_per_open *popen, NvU32 cmd, void *para
     return ret;
 }
 
+/* 620.85.02: the KAPI takes the PM read lock around its own work (nvkms-kapi-sync.c), as nvidia-modeset-linux.c. */
+void nvkms_lock_pm_from_kapi(void)   { pm_read_lock(); }
+void nvkms_unlock_pm_from_kapi(void) { pm_read_unlock(); }
+
 NvBool nvkms_ioctl_from_kapi_try_pmlock(struct nvkms_per_open *popen, NvU32 cmd, void *params_address,
                                         const size_t params_size)
 {
