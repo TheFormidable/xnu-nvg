@@ -85,7 +85,7 @@ class KextVersionTemplateTests(unittest.TestCase):
         runner = (ROOT / "kernel/accel/rm/host/run_rm_host.sh").read_text(encoding="utf-8")
         control = (ROOT / "kernel/accel/control/NVGAControl.cpp").read_text(encoding="utf-8")
         self.assertIn("#ifndef NVGA_RM_VERSION", backend)
-        self.assertIn("strcmp(ptrs->version, NVGA_RM_VERSION)", backend)
+        self.assertIn("!str_eq(ptrs->version, NVGA_RM_VERSION)", backend)
         self.assertIn(".version = NVGA_RM_VERSION", host_test)
         self.assertIn('version.mk', runner)
         self.assertIn('strcmp(ptrs.version, NVGA_RM_VERSION)', control)
