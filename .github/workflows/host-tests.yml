@@ -79,7 +79,7 @@ jobs:
       - run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends llvm
+          sudo apt-get install -y --no-install-recommends llvm clang xz-utils
           LLVM_NM="$(command -v llvm-nm || true)"
           if [ -z "$LLVM_NM" ]; then
             LLVM_NM="$(find /usr/lib -type f -path '/usr/lib/llvm-*/bin/llvm-nm' -print | sort -V | tail -n 1)"
@@ -92,6 +92,12 @@ jobs:
           git clone -q --no-checkout https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm-full
           git -C /tmp/ogkm-full fetch -q --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2
           git -C /tmp/ogkm-full checkout -q --detach FETCH_HEAD
+          # NVGDisplay D0: NVIDIA's unmodified NVKMS core for the exact same 620.85.02 tag.
+          bash kernel/display/d0/build_nvkms_macho.sh /tmp/ogkm-full /tmp/nvgd-d0 2
+          test ! -s /tmp/nvgd-d0/failed.txt || { cat /tmp/nvgd-d0/failed.txt; head -60 /tmp/nvgd-d0/errors.log; exit 1; }
+          # D1: the XNU C adapter against the NVKMS D0 compile-line environment.
+          bash kernel/display/xnu/build_display.sh /tmp/ogkm-full /tmp/nvgd-d0 /tmp/nvgd-d1
+          test ! -s /tmp/nvgd-d1/failed.txt || { cat /tmp/nvgd-d1/failed.txt; head -60 /tmp/nvgd-d1/errors.log; exit 1; }
           bash kernel/k0c/build_rm_macho.sh /tmp/ogkm-full /tmp/k0c
           mkdir -p /tmp/xnvg-fw-profile
           cat > /tmp/xnvg-fw-profile/nvxnu_firmware_profile.h <<'EOF'

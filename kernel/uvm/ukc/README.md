@@ -58,7 +58,7 @@ El archivo NVIDIA `uvm_perf_dynamic_threshold.c` de 620.85.02 necesita `div64_u6
 ## Puerta y pruebas
 
 ```sh
-# puerta U1: nvidia-uvm (119 fuentes con nv_uvm_interface.c) + ukc como objetos x86_64 de kernel macOS,
+# puerta U1: nvidia-uvm (118 fuentes con nv_uvm_interface.c) + ukc como objetos x86_64 de kernel macOS,
 # comprobación de enlace y de D-K23 (en la nube o en el Mac; no hace falta GPU)
 kernel/uvm/ukc/build_uvm_ukc.sh OGKM_TREE OUT_DIR [JOBS]
 #   opcional: XNU_EXPORTS=fichero con los nombres que exporta el kernel (sin el '_') para la comprobación D-K23
