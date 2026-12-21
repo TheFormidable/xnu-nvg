@@ -843,6 +843,29 @@ extern "C" void nvxnu_kpi_pci_set_master(void *os_device, int on)
         (void)d->setBusMasterEnable(on != 0);
 }
 
+/*
+ * Publishing the RM's device name as "model" follows the driver of reference:
+ *   NullMoth NVIDIA driver for macOS
+ *   Copyright (c) 2026 NullMoth Systems.
+ *   SPDX-License-Identifier: GPL-3.0-only
+ * The name comes from the RM's released-chip table; "Unknown..." (no entry) publishes nothing rather than a guess.
+ */
+extern "C" void nvxnu_kpi_pci_set_model(void *os_device, const char *nm)
+{
+    IOPCIDevice *d = (IOPCIDevice *)os_device;
+    static const char u[] = "Unknown";
+    unsigned int len = 0, i;
+
+    if (d == NULL || nm == NULL || nm[0] == 0)
+        return;
+    for (i = 0; i < sizeof u - 1 && nm[i] == u[i]; i++) {}
+    if (i == sizeof u - 1)
+        return;
+    while (nm[len])
+        len++;
+    d->setProperty("model", (void *)nm, len + 1);
+}
+
 /* PCI Express capability (PCIe base spec 7.5.3): Device Capabilities at +4 (bit 28 FLR capable), Device Control at
  * +8 (bit 15 Initiate FLR), Device Status at +0xa (bit 5 Transactions Pending). */
 #define NVXNU_PCI_CAP_EXP          0x10

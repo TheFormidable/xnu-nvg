@@ -737,6 +737,8 @@ void *nvxnu_device_probe(void *os_device)
         NV_DEV_PRINTF(NV_DBG_ERRORS, nv, "rm_init_private_state() failed!\n");
         goto err_not_supported;
     }
+    /* RM's name for the card ("NVIDIA GeForce RTX 5050"), as the driver of reference publishes it */
+    nvxnu_kpi_pci_set_model(os_device, rm_get_device_name(pi.device, pi.subsystem_vendor, pi.subsystem_device));
     if (!nv->is_tegra_pci_igpu && !validate_bars(&pi, NV_FALSE))
         goto err_zero_dev;
 

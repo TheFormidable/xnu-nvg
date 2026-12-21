@@ -365,6 +365,7 @@ int nvxnu_kpi_pci_enable(void *os_device)
 }
 
 void nvxnu_kpi_pci_set_master(void *os_device, int on) { (void)os_device; nvxnu_host_pci_master = on; }
+void nvxnu_kpi_pci_set_model(void *os_device, const char *name) { (void)os_device; (void)name; }
 
 int nvxnu_host_pci_flr_count, nvxnu_host_pci_flr_result;
 int nvxnu_kpi_pci_flr(void *os_device)

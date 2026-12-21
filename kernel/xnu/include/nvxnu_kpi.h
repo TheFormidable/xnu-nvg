@@ -177,6 +177,8 @@ struct nvxnu_pci_info {
 int   nvxnu_kpi_pci_info(void *os_device, struct nvxnu_pci_info *info);  /* thread context; 0 ok */
 int   nvxnu_kpi_pci_enable(void *os_device);                  /* memory decoding on; 0 ok */
 void  nvxnu_kpi_pci_set_master(void *os_device, int on);      /* bus mastering */
+/* Publishes the RM's marketing name as the device's "model" (System Information, About This Mac). */
+void  nvxnu_kpi_pci_set_model(void *os_device, const char *name);
 /* A PCIe function level reset, as Linux's pcie_reset_flr between pci_save_state and pci_restore_state: waits for
  * pending transactions, sets Initiate FLR, waits 100 ms and until configuration space answers again, then restores
  * the saved configuration. 0 done; -1 the function has no FLR capability; -2 it did not come back within 1 s (the

@@ -79,6 +79,7 @@ void NV_API_CALL rm_cleanup_dynamic_power_management(nvidia_stack_t *sp, nv_stat
 { (void)sp; (void)nv; rec("dpm_cleanup"); }
 void NV_API_CALL rm_enable_dynamic_power_management(nvidia_stack_t *sp, nv_state_t *nv)
 { (void)sp; (void)nv; rec("dpm_enable"); }
+const char *NV_API_CALL rm_get_device_name(NvU16 d, NvU16 sv, NvU16 sd) { (void)d; (void)sv; (void)sd; return "Unknown"; }
 const NvU8 *NV_API_CALL rm_get_gpu_uuid_raw(nvidia_stack_t *sp, nv_state_t *nv) { (void)sp; (void)nv; rec("uuid_raw"); return NULL; }
 char *NV_API_CALL rm_get_gpu_uuid(nvidia_stack_t *sp, nv_state_t *nv)
 {
