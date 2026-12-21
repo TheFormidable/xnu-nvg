@@ -648,7 +648,7 @@ static const char *pass_dir(void)
     dispatch_once(&once, ^{ const char *e = getenv("NVG_PASS_DUMP"); d = e && *e ? strdup(e) : NULL; });
     return d;
 }
-static _Atomic int pass_state;          /* 0 waiting for a request, 1 recording until the next present */
+static _Atomic int pass_state;          /* 0 waiting for a request, 2 asked (waits for a present: a whole frame), 1 recording until the next present */
 static _Atomic unsigned pass_seq;       /* never reset: a second request goes on numbering, no file is overwritten */
 static _Atomic unsigned pass_base;      /* pass_seq when the current request started */
 static _Atomic uint64_t pass_bytes;
@@ -656,7 +656,9 @@ BOOL NVGMTLPassDumpArmed(void)
 {
     const char *d = pass_dir();
     if (!d) return NO;
-    if (atomic_load(&pass_state) == 1) return YES;
+    const int st = atomic_load(&pass_state);
+    if (st == 1) return YES;
+    if (st == 2) return NO;
     static _Atomic uint64_t next;
     const uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
     if (now < atomic_load(&next)) return NO;
@@ -664,14 +666,18 @@ BOOL NVGMTLPassDumpArmed(void)
     char r[700];
     snprintf(r, sizeof r, "%s/request", d);
     if (access(r, F_OK) || unlink(r)) return NO;
-    atomic_store(&pass_base, atomic_load(&pass_seq)); atomic_store(&pass_bytes, 0);
-    atomic_store(&pass_state, 1);
-    NVGMTLLog("pass dump: recording every pass until the next present, into %s", d);
-    return YES;
+    atomic_store(&pass_state, 2);   /* a request mid-frame would record only its tail: start at the next present */
+    NVGMTLLog("pass dump: asked; recording from the next present to the one after, into %s", d);
+    return NO;
 }
 void NVGMTLPassDumpPresent(void)
 {
-    int one = 1;
+    int one = 1, two = 2;
+    if (atomic_compare_exchange_strong(&pass_state, &two, 1)) {
+        atomic_store(&pass_base, atomic_load(&pass_seq)); atomic_store(&pass_bytes, 0);
+        NVGMTLLog("pass dump: recording every pass of one frame");
+        return;
+    }
     if (atomic_compare_exchange_strong(&pass_state, &one, 0))
         NVGMTLLog("pass dump: stopped at a present after %u passes", atomic_load(&pass_seq) - atomic_load(&pass_base));
 }
@@ -765,25 +771,35 @@ static void pass_write(id<MTLTexture> t, id<MTLCommandQueue> q, const char *dir,
     px[0] = 0x5047564e; px[1] = (uint32_t)w; px[2] = (uint32_t)h; px[3] = (uint32_t)pf; px[4] = f.bytes_per_block; px[5] = (uint32_t)row;
     /* Metal reads a Private texture's bytes only through the GPU: a blit to a Shared buffer on the app's queue, behind what
      * it submitted since (getBytes on Private is refused and would leave the file uninitialised) */
-    if (t.storageMode == MTLStorageModePrivate || t.storageMode == MTLStorageModeMemoryless) {
-        id<MTLBuffer> b = q ? [t.device newBufferWithLength:n options:MTLResourceStorageModeShared] : nil;
+    /* a depth-stencil texture is copied one aspect at a time: its depth, 4 bytes a texel (MTLBlitOptionDepthFromDepthStencil) */
+    const BOOL ds = pf == MTLPixelFormatDepth32Float_Stencil8 || pf == MTLPixelFormatDepth24Unorm_Stencil8;
+    const size_t brow = ds ? (size_t)w * 4 : row, bn = brow * h;
+    if (ds) px[4] = 4, px[5] = (uint32_t)brow;
+    if (ds || t.storageMode == MTLStorageModePrivate || t.storageMode == MTLStorageModeMemoryless) {
+        id<MTLBuffer> b = q ? [t.device newBufferWithLength:bn options:MTLResourceStorageModeShared] : nil;
         id<MTLCommandBuffer> c = b ? [q commandBuffer] : nil;
         id<MTLBlitCommandEncoder> e = [c blitCommandEncoder];
         if (!e) { free(px); [line appendString:@" (no blit for a Private texture)"]; return; }
         [e copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(w, h, 1)
-                  toBuffer:b destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:n];
+                  toBuffer:b destinationOffset:0 destinationBytesPerRow:brow destinationBytesPerImage:bn
+                   options:ds ? MTLBlitOptionDepthFromDepthStencil : MTLBlitOptionNone];
         [e endEncoding];
         [c commit];
         [c waitUntilCompleted];
-        if (c.status != MTLCommandBufferStatusCompleted) { free(px); [line appendString:@" (blit failed)"]; return; }
-        memcpy(px + 6, b.contents, n);
-        [line appendString:@" blit"];
+        if (c.status != MTLCommandBufferStatusCompleted) {
+            free(px);
+            [line appendFormat:@" (blit failed: %@)", c.error.localizedDescription ?: @"?"];
+            return;
+        }
+        memcpy(px + 6, b.contents, bn);
+        [line appendString:ds ? @" blit depth" : @" blit"];
     } else
         [t getBytes:px + 6 bytesPerRow:row fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0];
     char dst[700];
     snprintf(dst, sizeof dst, "%s/p%d-%03u-%u.nvgp", dir, (int)getpid(), idx, k);
     FILE *o = fopen(dst, "wb");
-    const int ok = o && fwrite(px, 1, n + 24, o) == n + 24;
+    const size_t out = (ds ? bn : n) + 24;
+    const int ok = o && fwrite(px, 1, out, o) == out;
     if (o) fclose(o);
     free(px);
     [line appendFormat:@" -> %s", ok ? strrchr(dst, '/') + 1 : "(write failed)"];

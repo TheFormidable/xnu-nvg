@@ -26,6 +26,7 @@ def fmt(pf):
         10: (1, lambda b: (u8(b, 0),) * 3), 30: (2, lambda b: (u8(b, 0), u8(b, 1), 0.0)),
         25: (2, lambda b: (half(struct.unpack_from('<H', b)[0]),) * 3),
         55: (4, lambda b: (struct.unpack_from('<f', b)[0],) * 3),
+        252: (4, lambda b: (struct.unpack_from('<f', b)[0],) * 3), 260: (4, lambda b: (struct.unpack_from('<f', b)[0],) * 3),   # Depth32Float; D32S8 dumped as its depth
         65: (4, lambda b: (half(struct.unpack_from('<H', b, 0)[0]), half(struct.unpack_from('<H', b, 2)[0]), 0.0)),
         115: (8, lambda b: tuple(half(struct.unpack_from('<H', b, 2 * i)[0]) for i in range(3))),
         125: (16, lambda b: struct.unpack_from('<3f', b)),
