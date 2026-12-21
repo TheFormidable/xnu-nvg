@@ -72,7 +72,7 @@ static NSData *draw(NSString *frag)
     td.usage = MTLTextureUsageRenderTarget; td.storageMode = MTLStorageModeShared;
     id<MTLTexture> t = [d newTextureWithDescriptor:td];
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
-    rp.colorAttachments[0].texture = t; rp.colorAttachments[0].loadAction = MTLLoadActionClear; rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+    rp.colorAttachments[0].texture = t; rp.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0); rp.colorAttachments[0].loadAction = MTLLoadActionClear; rp.colorAttachments[0].storeAction = MTLStoreActionStore;
     id<MTLCommandBuffer> cb = [q commandBuffer]; id<MTLRenderCommandEncoder> r = [cb renderCommandEncoderWithDescriptor:rp];
     [r setRenderPipelineState:p]; [r drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [r endEncoding]; [cb commit]; [cb waitUntilCompleted];
     NSMutableData *px = [NSMutableData dataWithLength:W * W * 16];
