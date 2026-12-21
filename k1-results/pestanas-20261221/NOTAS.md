@@ -28,3 +28,16 @@ Cada proceso GPU de Brave compila desde cero, en primer plano, todas las pipelin
 - Con la carpeta renombrada a bench_pipelines.bak-recetas: 19,0 / 13,4 ms; luego 17,0 / 12,0 ms, con «135 of 135 ready in 342 ms».
 - El diario crece: 683 KB tras una sola pasada.
 - No se confirma la hipótesis 50→20 ms: ya estaba en unos 18 ms y el archivo grande ni se cargaba.
+
+## A/B sin sandbox (18:49, bundle instalado sin 96af858f; perfil /tmp; datos en ~/xnu-nvg-work/k1-results/pestanas-20261221-184905)
+Con --disable-gpu-sandbox, NVGMetal escribe la caché en pipelines/com.brave.Browser.helper: 1 MB de pipelines y un recipes.nvgrc de 806 KB. A partir de la segunda pasada carga 97 recetas. La carpeta com.brave.Browser no cambia (0 KiB): el Helper usa su propio id.
+
+| 3 pasadas | A (normal) | B (sin sandbox, tras calentar) |
+|---|---|---|
+| SEQ, CPU del proceso GPU | 3,3 s | 1,6 s |
+| SEQ rAF >50 ms / máx. | 3 / 387 ms | 3 / 150 ms |
+| Ráfaga FCP p50 = p90 | 456 ms | 550 ms |
+| Ráfaga, CPU del proceso GPU | 1,0 s | 1,1 s |
+| Ráfaga rAF >50 ms / máx. | 2 / 153 ms | 2 / 153 ms |
+
+La caché reduce a la mitad la compilación del arranque y los saltos de rAF más largos. El FCP de la ráfaga no mejora: con 1 dato por pasada hay mucho ruido, y sin GPU daba 414 ms. Lo que queda en la ráfaga no es la compilación.
