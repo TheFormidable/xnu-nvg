@@ -697,24 +697,34 @@ VkResult nvg_s3_tess_pipeline(struct nvg_s3_ctx *c, const VkGraphicsPipelineCrea
         const uint32_t *sp[4] = { spv[0], spv[1], spv[2], spv[3] };
         VkResult vr = VK_SUCCESS;
         pthread_mutex_lock(&c->mu);   /* the device and the counters (a rebind waits) */
-        int ks = nvg_s3_keys_donate_tess(c->dev, c->gdpa, ci, sp, words, salt, &don, &vr);
-        c->st.donations++;
-        if (ks) {
-            pthread_mutex_unlock(&c->mu);
-            r = refuse(c, keys_status(ks, vr), "tessellation donation: nvg_s3_keys status %d, vk %d", ks, (int)vr);
-            goto done;
+        /* tessst 21-dic (k1-results/tessst4-20261221): in a first process, an evaluation that touches memory had its fresh
+         * keys refused (COMPILE_REQUIRED) and the same pipelines passed in the next process; as for vertex + fragment
+         * (NMS 18-dic, above), a refusal of keys donated just now is answered with one more donation */
+        int two = 0;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (attempt) { nvg_s3_tess_donation_free(&don); memset(&don, 0, sizeof don); }
+            int ks = nvg_s3_keys_donate_tess(c->dev, c->gdpa, ci, sp, words, salt, &don, &vr);
+            c->st.donations++;
+            if (ks) {
+                pthread_mutex_unlock(&c->mu);
+                r = refuse(c, keys_status(ks, vr), "tessellation donation: nvg_s3_keys status %d, vk %d", ks, (int)vr);
+                goto done;
+            }
+            /* the vertex and control binaries as the driver made them, then our evaluation and fragment under their keys */
+            uint8_t keys[4][NVG_S3_KEY_SIZE];
+            for (int i = 0; i < 4; i++) memcpy(keys[i], don.key[i], NVG_S3_KEY_SIZE);
+            uint8_t *bins[4] = { don.data[0], don.data[1], blob[2], blob[3] };
+            size_t sizes[4] = { don.size[0], don.size[1], n[2], n[3] };
+            r = from_binaries(c, 4, (const uint8_t (*)[NVG_S3_KEY_SIZE])keys, bins, sizes, NULL, ci, out);
+            if (r != VK_PIPELINE_COMPILE_REQUIRED) break;
+            c->st.refusals++; two = attempt;
         }
-        /* the vertex and control binaries as the driver made them, then our evaluation and fragment under their keys */
-        uint8_t keys[4][NVG_S3_KEY_SIZE];
-        for (int i = 0; i < 4; i++) memcpy(keys[i], don.key[i], NVG_S3_KEY_SIZE);
-        uint8_t *bins[4] = { don.data[0], don.data[1], blob[2], blob[3] };
-        size_t sizes[4] = { don.size[0], don.size[1], n[2], n[3] };
-        r = from_binaries(c, 4, (const uint8_t (*)[NVG_S3_KEY_SIZE])keys, bins, sizes, NULL, ci, out);
         pthread_mutex_unlock(&c->mu);
         if (r) {
             char fixed[256];
             refuse(c, r, "tessellation pipeline from the binaries with keys donated just now: vk %d%s%s", (int)r,
-                   r == VK_PIPELINE_COMPILE_REQUIRED ? " (the driver refused the fresh keys)" : "", gfx_state(ci, fixed, sizeof fixed));
+                   r == VK_PIPELINE_COMPILE_REQUIRED ? (two ? " (the driver refused the fresh keys of two donations)" : " (the driver refused the fresh keys)") : "",
+                   gfx_state(ci, fixed, sizeof fixed));
         }
     }
 done:
