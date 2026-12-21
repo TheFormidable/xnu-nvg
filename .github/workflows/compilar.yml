@@ -8,9 +8,12 @@ on:
   push:
     tags: ['v*']
     branches: [claude/nvga-24H241]
-    paths: [.github/workflows/compilar.yml, tools/compilar.sh, tools/paquete.sh, tools/build-independent.sh]
+    paths: [.github/workflows/compilar.yml, tools/compilar.sh, tools/toolchain.sh, tools/paquete.sh, tools/build-independent.sh, research/nvvm_graphics/air2nvvm/build_macos.sh]
 permissions:
   contents: write
+concurrency:
+  group: compilar-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   compilar:
     runs-on: macos-15-intel

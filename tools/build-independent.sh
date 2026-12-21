@@ -104,7 +104,7 @@ fi
 
 # On Intel macOS, Homebrew is not supported by the current upstream installer.
 # Prefer MacPorts; never invoke the Apple Silicon-only Homebrew bootstrap on x86_64.
-if [ "$INSTALL_TOOLS" = 1 ] && ! command -v brew >/dev/null 2>&1 && ! command -v port >/dev/null 2>&1; then
+if [ "$INSTALL_TOOLS" = 1 ] && [ -z "${LLVM_CONFIG:-}" ] && ! command -v brew >/dev/null 2>&1 && ! command -v port >/dev/null 2>&1; then
   die "no package manager found on Intel. Install MacPorts for this macOS release from https://www.macports.org/install.php, then rerun: bash tools/build-independent.sh all --install-tools. Alternatively install LLVM 20, xz, zstd and Python 3.9+ manually and rerun without --install-tools."
 fi
 

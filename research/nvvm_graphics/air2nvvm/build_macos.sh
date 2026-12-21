@@ -40,6 +40,8 @@ if "$LC" --link-static --libs core bitreader bitwriter irreader passes transform
   sdk=$(xcrun --sdk macosx --show-sdk-path); pre=$(cd "$("$LC" --prefix)/../.." && pwd); sys=
   for l in $("$LC" --link-static --system-libs); do
     n=${l#-l}
+    # a static zstd beside this LLVM (tools/toolchain.sh) is linked in: a package must not need a dylib of the build Mac
+    if [ "$n" = zstd ] && [ -f "$("$LC" --prefix)/lib/libzstd.a" ]; then sys="$sys $("$LC" --prefix)/lib/libzstd.a"; continue; fi
     if [ "$n" != "$l" ] && ! ls "$sdk"/usr/lib/lib$n.tbd "$sdk"/usr/lib/lib$n.dylib > /dev/null 2>&1 && [ -f "$pre/lib/lib$n.dylib" ]; then
       l=$pre/lib/lib$n.dylib
     fi

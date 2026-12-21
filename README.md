@@ -188,7 +188,7 @@ Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el dr
 
 ### Compilar el paquete (un comando, cualquier Mac Intel)
 
-No hace falta GPU ni ninguna máquina concreta. El script descarga y verifica por SHA-256 todo lo necesario (herramientas, fuentes de NVIDIA, Vulkan y el `.run` de NVIDIA) y no instala nada en el sistema:
+No hace falta GPU, Homebrew, MacPorts ni ninguna máquina concreta, solo Xcode 26 (o sus Command Line Tools). Las herramientas (LLVM 20, zstd, xz, cmake, Python) se bajan ya compiladas a `vendor-local/toolchain`, junto con las fuentes de NVIDIA, Vulkan y el `.run` de NVIDIA, y no se instala nada en el sistema:
 
 ```bash
 git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git && cd xnu-nvg && tools/compilar.sh

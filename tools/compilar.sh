@@ -3,8 +3,8 @@
 # compilar.sh: from a fresh clone to an installable package in one command, on any Intel Mac (macOS 15, no GPU needed,
 # nothing installed in the system). It assumes no particular machine: no user name, no fixed folders, no keys.
 #   tools/compilar.sh [VERSIÓN]
-#     1. tools/build-independent.sh all --install-tools: Command Line Tools, MacPorts/Homebrew tools (LLVM, xz, zstd,
-#        Python, cmake), Metal Toolchain, and the pinned sources (NVIDIA OGKM, Vulkan-Headers, NVIDIA's .run, checked
+#     0. tools/toolchain.sh: LLVM, xz, zstd, cmake and Python prebuilt in vendor-local (no Homebrew/MacPorts needed)
+#     1. tools/build-independent.sh all --install-tools: Command Line Tools, Metal Toolchain, and the pinned sources (NVIDIA OGKM, Vulkan-Headers, NVIDIA's .run, checked
 #        by SHA-256), then the kexts, the runtime, air2nvvm and NVGMetal
 #     2. NVGGL (OpenGL), NVGVideo (VideoToolbox plugin) and the Khronos Vulkan loader for apps
 #     3. build/tanda-VERSIÓN: the layout tools/tanda_final.sh and tools/xnvg install, plus NVIDIA's GSP firmware
@@ -23,13 +23,19 @@ DRV=${NVG_DRIVER_VERSION:-$(python3 -I -c 'import sys; sys.path.insert(0, "."); 
 L=$X/build/compilar-logs; mkdir -p "$L"
 OUT=$X/build/independent
 T=$X/build/tanda-$VER
-step() { local n=$1; shift; echo "== $n"; if "$@" > "$L/$n.log" 2>&1; then tail -n 1 "$L/$n.log"; else
-  tail -n 25 "$L/$n.log"; echo "COMPILAR FAIL en $n (registro: $L/$n.log)"; exit 1; fi; }
+step() {   # name command...: log to build/compilar-logs/name.log, with a line every 5 minutes so a long step shows life
+  local n=$1 pid hb; shift; echo "== $n"
+  "$@" > "$L/$n.log" 2>&1 & pid=$!
+  ( while sleep 300; do echo "   ... $n sigue: $(tail -n 1 "$L/$n.log" | cut -c1-160)"; done ) & hb=$!
+  if wait "$pid"; then kill "$hb" 2>/dev/null || true; tail -n 1 "$L/$n.log"
+  else kill "$hb" 2>/dev/null || true; tail -n 25 "$L/$n.log"; echo "COMPILAR FAIL en $n (registro: $L/$n.log)"; exit 1; fi
+}
 have() { command -v "$1" >/dev/null 2>&1; }
 
 [ "$(uname -s)-$(uname -m)" = Darwin-x86_64 ] || { echo "COMPILAR FAIL: hace falta un Mac Intel (o un runner macOS x86_64)"; exit 2; }
 [ "$(id -u)" != 0 ] || { echo "COMPILAR FAIL: sin sudo (lo pide solo cuando instala herramientas)"; exit 2; }
 
+if [ "${XNVG_SYSTEM_TOOLS:-0}" != 1 ]; then . "$X/tools/toolchain.sh" || { echo "COMPILAR FAIL: no pude preparar las herramientas"; exit 1; }; fi
 step dependencias-y-nucleo bash tools/build-independent.sh all --install-tools
 if ! have cmake; then
   if have port; then sudo port -N install cmake; elif have brew; then brew install cmake; else echo "COMPILAR FAIL: falta cmake"; exit 1; fi
