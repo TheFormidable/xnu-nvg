@@ -2,6 +2,42 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 20/21-dic-2026: reinicio14
+
+**reinicio14-usb** (`k1-results/reinicio14-prep/LEEME.md`) arrancó sin pánicos ni Xid. Lleva final49, NVGA 0.6.53, NVGFB 0.1.13 y NVGRM con DDC/CI.
+
+**Kexts**
+- DDC/CI por el RM: adaptadores I2C en NVGRM y `doI2CRequest` en NVGFB 0.1.13 (PB13).
+- Atributos de color de la conexión, como la referencia (PB14).
+- El copy engine lee y escribe las páginas de la IOSurface sin búfer intermedio (PA4, NVGA 0.6.53).
+
+**Metal y runtime**
+- Dispositivo perezoso: el VkDevice se crea con el primer trabajo de GPU (ff606aca), lo que ahorra VRAM en las apps que no lo usan.
+- El asignador crece en bloques de 8, 16, 32 y 64 MiB por tipo de memoria (60d9907a).
+- PA5: las altas de canal, heap, TSG, motor y espacio VA llaman al RM sin el candado de vfd.
+- ICB de render y de compute codificados por kernel, validados en GPU (M12).
+- ROG anunciado con evidencia en GPU (S6/M42).
+- Las etapas que escriben sin leer ya no se rechazan (M43, 318/318).
+- LD/ST genéricas tratadas como memoria de device (S3).
+
+**Vídeo**
+- NVGVideo deja de esperar con `QueueWaitIdle` y lee cada plano de una vez (PA7).
+- La escritura directa en la IOSurface queda apagada por defecto porque hacía parpadear el vídeo de Angry Birds. Se enciende con `NVGVIDEO_HOST=1` (b28f5e59).
+- Acepta H.264 Main (`screencapture -v`).
+
+**GL (NVGGL)**
+- El Ajedrez solo presentaba 2 cuadros; arreglado (013b9468 a 0b9bd0b7).
+- Los errores GL los informa NVIDIA, por KHR_debug.
+- `GL_EXT_texture_rectangle` se anuncia como en el GL de Apple.
+- glReadPixels de profundidad en un framebuffer multimuestra.
+
+**CUDA**
+- `tools/chat-qwen.command` usa la memoria unificada por defecto: 33 de 33 capas en GPU, ~54 tokens/s.
+
+**Herramientas**
+- `xnvg`: un solo comando para instalar, ver el estado, volver, quitar y sacar un informe. El paquete `.tar.gz`/`.pkg` se hace con `tools/paquete.sh`.
+- `tools/vram` (coste en VRAM de un dispositivo Metal) y `nvml_vram`.
+
 ## 19-dic-2026 (noche): runtime más rápido (nube, sin GPU todavía)
 
 - Los mutex, condiciones y rwlock de Linux que usa el ICD de NVIDIA ya no pasan por un candado global ni por una búsqueda lineal: tabla hash con 64 candados (PA1). En la nube, 8 hilos sobre 2000 mutex: 3411 → 83 ns por lock/unlock.

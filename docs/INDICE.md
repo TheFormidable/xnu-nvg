@@ -42,7 +42,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 ## Datos de hardware
 
 `k1-results/` guarda las salidas de los arranques K1:
-- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último es reinicio13);
+- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último es reinicio14; sus regresiones están en `regresion-r14/`);
 - `finalNN-*` son las entregas de usuario;
 - `cucNN` y `oxNN` son las rondas de CUDA;
 - `pixeles-<fecha>` son las pruebas de píxeles;

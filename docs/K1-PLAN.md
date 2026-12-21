@@ -8,7 +8,7 @@ Normas:
 - Isaac pega los comandos con `sudo`; la RC no tiene sudo.
 - Las pruebas en la GPU usan el cerrojo `~/xnu-nvg-work/.gpu-lock`: `mkdir` antes, escribir hilo y prueba en `owner`, y `rm -rf` al acabar. Nunca dos pruebas a la vez.
 
-**Arranque actual: reinicio13-usb** (19-dic, `k1-results/reinicio13-post-20261219-162641`): NVGA 0.6.52 con PA10, NVGDisplay con PB18, NVGFB 0.1.12, XnuNvgRM con UVM y final48. Tanda 76/1/13, 0 Xid y 0 pánicos.
+**Arranque actual: reinicio14-usb** (19-dic, `k1-results/reinicio14-prep/LEEME.md`): NVGA 0.6.53, NVGFB 0.1.13, XnuNvgRM con UVM y DDC/CI, y final49 más NVGGL 0b9bd0b7. Arrancó sin pánicos ni Xid. Desde ahora se instala con `sudo tools/xnvg instalar` (README §4).
 
 Para que pase la prueba de captura (A4), Terminal necesita permiso de Grabación de pantalla, que se da en Ajustes del Sistema → Privacidad y seguridad.
 

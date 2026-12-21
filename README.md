@@ -7,24 +7,28 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (19-dic-2026)
+## 1. Estado (21-dic-2026)
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio13-usb`** (19-dic por la tarde, desde el USB K1 con B2 y AMFI encendido; preparación en `k1-results/reinicio13-prep/LEEME.md`, revisión en `k1-results/reinicio13-post-20261219-162641`).
+**Arranque actual: `reinicio14-usb`** (19-dic por la noche, desde el USB K1 con B2 y AMFI encendido; preparación y sumas en `k1-results/reinicio14-prep/LEEME.md`). Arrancó sin pánicos ni Xid.
 - Kexts:
-  - XnuNvgRM 620.70.06 con UVM y memoria gestionada (`XnuNvgUVMFault`);
-  - NVGDisplay 620.70.06 con temporizadores con retardo (PB18);
-  - NVGFramebuffer 0.1.12;
-  - NVGAccelerator 0.6.52, sin esperas en bucle (PA10).
-- Entrega de usuario final48, firmada con B2. Desde esta entrega van por defecto en las apps:
-  - la compilación de pipelines en paralelo;
-  - las mejoras de rendimiento del runtime (PA1–PA3 y PA9);
-  - las familias Metal3 y ARGBUF Tier2;
-  - Vulkan para apps sin copia por CPU.
-- **Tanda: 76 PASS, 1 FAIL, 13 SKIP, 0 Xid y 0 pánicos.** NGX da 17/17. La VRAM en reposo queda en 1232 MiB.
-  - El único FAIL es la prueba de captura (A4): Terminal no tiene permiso de Grabación de pantalla.
-  - El negro de unos segundos durante la tanda es la prueba de DPMS.
+  - XnuNvgRM 620.70.06 con UVM, memoria gestionada y DDC/CI por el RM (PB13);
+  - NVGDisplay 620.70.06;
+  - NVGFramebuffer 0.1.13, con DDC/CI (`doI2CRequest`) y los atributos de color de la referencia (PB14);
+  - NVGAccelerator 0.6.53, cuyo copy engine lee y escribe las páginas de la IOSurface sin búfer intermedio (PA4).
+- Entrega de usuario final49, firmada con B2:
+  - el VkDevice de Metal se abre con el primer trabajo de GPU, así que las apps que no lo usan no gastan VRAM;
+  - el asignador crece en bloques de 8, 16, 32 y 64 MiB.
+  - Sobre ella se instaló después NVGGL 0b9bd0b7, que arregla el Ajedrez.
+- **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4).
+- **CUDA:** Qwen se ejecuta con las 33 de 33 capas en la GPU gracias a la memoria unificada (~54 tokens/s). Se lanza con `tools/chat-qwen.command`.
+- **Minecraft** llega a 1000 FPS.
+- **Regresiones de reinicio14** (`k1-results/regresion-r14/`):
+  - El vídeo de Angry Birds volvía a parpadear. Lo causaba la escritura directa de NVGVideo en la IOSurface (PA7), que ahora queda apagada por defecto (b28f5e59; se enciende con `NVGVIDEO_HOST=1`).
+  - El Ajedrez solo presentaba 2 cuadros. Está arreglado en NVGGL (013b9468 a 0b9bd0b7).
+- **No Man's Sky** sigue con la malla de bloques de 8 px sobre la geometría.
+- reinicio13 (final48) dio una tanda de 76 PASS, 1 FAIL y 13 SKIP, con 0 Xid. La VRAM en reposo quedó en 1232 MiB.
 - reinicio12 (final46) dio la misma tanda, 76/1/13. Esa entrega trajo dos cambios:
   - cuando la VRAM está llena, los buffers van a la memoria del sistema con el mismo acceso de CPU;
   - la recuperación tras Xid va por defecto en las apps.
@@ -50,7 +54,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Web del proyecto: [`s
   - la API del driver, la memoria gestionada, IPC, cudart, NVRTC, cuBLAS, nvJitLink, OptiX e interop con Vulkan;
   - el NVML de NVIDIA (memoria, temperatura y potencia);
   - `libcuda.dylib` para programas nativos;
-  - llama.cpp con Qwen3.5-9B a 35,4 tokens/s, y `test-backend-ops` 13 621 OK.
+  - llama.cpp con Qwen3.5-9B: 33/33 capas en GPU con memoria unificada, ~54 tokens/s (antes 35,4 con 30/33); `test-backend-ops` 13 621 OK.
 - **Seguridad.** Root solo puede usar el driver si es un proceso de plataforma de Apple (B6). La guardia de arranque y la instalación en el disco interno (B1/B4) están preparadas.
 
 **Lo que aún no está implementado o falta validar.** La lista única, fila a fila, está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
