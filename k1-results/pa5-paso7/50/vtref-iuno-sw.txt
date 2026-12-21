@@ -1,0 +1,1 @@
+/Users/ike/xnu-nvg-work/cuda/../vt-census/qt/iuno.mp4: 'avc1' 3840x2160 8-bit, software, 60 samples, 59 frames, 0 errors -> k1-results/pa5-paso7/50/iuno-sw.md5

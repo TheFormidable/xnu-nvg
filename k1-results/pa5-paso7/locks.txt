@@ -1,0 +1,206 @@
+46/args.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1562 max_us=1562
+46/args.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1187 max_us=1187
+46/args.log:NVG_LOCK_WAIT lock=guest_fd waits=4 total_us=227 max_us=156
+46/args.log:NVG_LOCK_WAIT lock=vfd waits=44 total_us=3422 max_us=377
+46/caps.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1465 max_us=1465
+46/caps.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1091 max_us=1091
+46/caps.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:free_discovery_heap holds_over_1ms=1 total_us=1004 max_us=1004
+46/caps.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:worker_free_channel holds_over_1ms=4 total_us=6260 max_us=1661
+46/caps.log:NVG_LOCK_WAIT lock=guest_fd waits=5 total_us=467 max_us=445
+46/caps.log:NVG_LOCK_WAIT lock=vfd waits=84 total_us=8200 max_us=625
+46/icb.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1488 max_us=1488
+46/icb.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1041 max_us=1041
+46/icb.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1175 max_us=1175
+46/icb.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:worker_free_channel holds_over_1ms=4 total_us=5970 max_us=1670
+46/icb.log:NVG_LOCK_WAIT lock=guest_fd waits=8 total_us=309 max_us=217
+46/icb.log:NVG_LOCK_WAIT lock=vfd waits=66 total_us=8089 max_us=1533
+46/render.mesh.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1331 max_us=1331
+46/render.mesh.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1050 max_us=1050
+46/render.mesh.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1062 max_us=1062
+46/render.mesh.log:NVG_LOCK_WAIT lock=guest_fd waits=7 total_us=844 max_us=486
+46/render.mesh.log:NVG_LOCK_WAIT lock=vfd waits=145 total_us=16970 max_us=669
+46/textures.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_dma_map holds_over_1ms=6 total_us=10999 max_us=3293
+46/textures.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_dma_unmap holds_over_1ms=1 total_us=1968 max_us=1968
+46/textures.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1448 max_us=1448
+46/textures.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_import_fd holds_over_1ms=6 total_us=14991 max_us=3997
+46/textures.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1110 max_us=1110
+46/textures.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:free_discovery_heap holds_over_1ms=3 total_us=7016 max_us=3460
+46/textures.log:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_surface_refresh holds_over_1ms=5 total_us=13003 max_us=3821
+46/textures.log:NVG_LOCK_WAIT lock=guest_fd waits=10 total_us=964 max_us=306
+46/textures.log:NVG_LOCK_WAIT lock=vfd waits=173 total_us=37154 max_us=3590
+50/bc3.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6244 max_us=6244
+50/bc3.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1063 max_us=1063
+50/bc3.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:worker_free_channel holds_over_1ms=4 total_us=6195 max_us=1949
+50/bc3.txt:NVG_LOCK_WAIT lock=guest_fd waits=4 total_us=482 max_us=277
+50/bc3.txt:NVG_LOCK_WAIT lock=vfd waits=62 total_us=6746 max_us=756
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=4 total_us=26434 max_us=7306
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_gpu_info holds_over_1ms=2 total_us=4692 max_us=3373
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_dma_unmap holds_over_1ms=1 total_us=1048 max_us=1048
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_event_poll holds_over_1ms=10 total_us=69650 max_us=46629
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_event_poll holds_over_1ms=3 total_us=11494 max_us=7438
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1606 max_us=1606
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1715 max_us=1715
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_import_fd holds_over_1ms=2 total_us=4676 max_us=3367
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1333 max_us=1333
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1103 max_us=1103
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1142 max_us=1142
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:free_discovery_heap holds_over_1ms=1 total_us=1406 max_us=1406
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_surface_refresh holds_over_1ms=190 total_us=362374 max_us=6662
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_WAIT lock=guest_fd waits=10 total_us=13473 max_us=5413
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_WAIT lock=vfd waits=10 total_us=293 max_us=104
+50/bgra-RELOADED_Tutorial_Wingman_1920x1080_30fp.txt:NVG_LOCK_WAIT lock=vfd waits=433 total_us=313403 max_us=19037
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=4 total_us=24045 max_us=6269
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_gpu_info holds_over_1ms=3 total_us=16612 max_us=11308
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_event_poll holds_over_1ms=1 total_us=2547 max_us=2547
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1378 max_us=1378
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1553 max_us=1553
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_import_fd holds_over_1ms=3 total_us=16588 max_us=11300
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1066 max_us=1066
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1051 max_us=1051
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1272 max_us=1272
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:free_discovery_heap holds_over_1ms=1 total_us=1308 max_us=1308
+50/bgra-iuno.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_surface_refresh holds_over_1ms=272 total_us=1381810 max_us=8648
+50/bgra-iuno.txt:NVG_LOCK_WAIT lock=guest_fd waits=1 total_us=80 max_us=80
+50/bgra-iuno.txt:NVG_LOCK_WAIT lock=guest_fd waits=12 total_us=16276 max_us=4949
+50/bgra-iuno.txt:NVG_LOCK_WAIT lock=vfd waits=6 total_us=531 max_us=265
+50/bgra-iuno.txt:NVG_LOCK_WAIT lock=vfd waits=615 total_us=1488325 max_us=12200
+50/binst.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6050 max_us=6050
+50/binst.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1452 max_us=1452
+50/binst.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1196 max_us=1196
+50/binst.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free holds_over_1ms=1 total_us=1194 max_us=1194
+50/binst.txt:NVG_LOCK_HOLD lock=vfd fn=worker_channel_command holds_over_1ms=1 total_us=1107 max_us=1107
+50/binst.txt:NVG_LOCK_WAIT lock=guest_fd waits=9 total_us=874 max_us=321
+50/binst.txt:NVG_LOCK_WAIT lock=vfd waits=38 total_us=4858 max_us=1346
+50/buftex.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6214 max_us=6214
+50/buftex.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1461 max_us=1461
+50/buftex.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_map_unmap holds_over_1ms=1 total_us=1905 max_us=1905
+50/buftex.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1234 max_us=1234
+50/buftex.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1054 max_us=1054
+50/buftex.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:worker_free_channel holds_over_1ms=5 total_us=8050 max_us=2081
+50/buftex.txt:NVG_LOCK_HOLD lock=vfd fn=worker_channel_command holds_over_1ms=1 total_us=1144 max_us=1144
+50/buftex.txt:NVG_LOCK_WAIT lock=guest_fd waits=7 total_us=517 max_us=222
+50/buftex.txt:NVG_LOCK_WAIT lock=vfd waits=64 total_us=6923 max_us=1105
+50/cigris.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6117 max_us=6117
+50/cigris.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_context_dma39 holds_over_1ms=1 total_us=1111 max_us=1111
+50/cigris.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1369 max_us=1369
+50/cigris.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1219 max_us=1219
+50/cigris.txt:NVG_LOCK_WAIT lock=guest_fd waits=22 total_us=2280 max_us=394
+50/cigris.txt:NVG_LOCK_WAIT lock=vfd waits=240 total_us=22392 max_us=804
+50/fcx.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6129 max_us=6129
+50/fcx.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1564 max_us=1564
+50/fcx.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=3 total_us=4746 max_us=2355
+50/fcx.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1077 max_us=1077
+50/fcx.txt:NVG_LOCK_WAIT lock=guest_fd waits=6 total_us=2124 max_us=1882
+50/fcx.txt:NVG_LOCK_WAIT lock=vfd waits=40 total_us=3304 max_us=720
+50/fpslimit.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6077 max_us=6077
+50/fpslimit.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1421 max_us=1421
+50/fpslimit.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=3 total_us=5706 max_us=2591
+50/fpslimit.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1119 max_us=1119
+50/fpslimit.txt:NVG_LOCK_HOLD lock=vfd fn=worker_extended_query holds_over_1ms=2 total_us=4130 max_us=3033
+50/fpslimit.txt:NVG_LOCK_WAIT lock=guest_fd waits=7 total_us=5891 max_us=4732
+50/fpslimit.txt:NVG_LOCK_WAIT lock=vfd waits=61 total_us=3607 max_us=520
+50/lanczos.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=5412 max_us=5412
+50/lanczos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1392 max_us=1392
+50/lanczos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_import_fd holds_over_1ms=4 total_us=62078 max_us=33066
+50/lanczos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_map_prepare holds_over_1ms=1 total_us=1286 max_us=1286
+50/lanczos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=3 total_us=4831 max_us=2226
+50/lanczos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1115 max_us=1115
+50/lanczos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_surface_refresh holds_over_1ms=4 total_us=42898 max_us=18646
+50/lanczos.txt:NVG_LOCK_WAIT lock=guest_fd waits=32 total_us=2704 max_us=401
+50/lanczos.txt:NVG_LOCK_WAIT lock=vfd waits=237 total_us=308109 max_us=31489
+50/mfxrun.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6830 max_us=6830
+50/mfxrun.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_alloc_event holds_over_1ms=1 total_us=1063 max_us=1063
+50/mfxrun.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1649 max_us=1649
+50/mfxrun.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1076 max_us=1076
+50/mfxrun.txt:NVG_LOCK_HOLD lock=vfd fn=worker_extended_query holds_over_1ms=1 total_us=1260 max_us=1260
+50/mfxrun.txt:NVG_LOCK_WAIT lock=guest_fd waits=8 total_us=324 max_us=151
+50/mfxrun.txt:NVG_LOCK_WAIT lock=vfd waits=52 total_us=5013 max_us=486
+50/pretrans.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6134 max_us=6134
+50/pretrans.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_alloc_event holds_over_1ms=1 total_us=1049 max_us=1049
+50/pretrans.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_event_poll holds_over_1ms=18 total_us=36427 max_us=4678
+50/pretrans.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1607 max_us=1607
+50/pretrans.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1074 max_us=1074
+50/pretrans.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1286 max_us=1286
+50/pretrans.txt:NVG_LOCK_WAIT lock=guest_fd waits=21 total_us=4097 max_us=3930
+50/pretrans.txt:NVG_LOCK_WAIT lock=vfd waits=167 total_us=19513 max_us=4384
+50/tgmem.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6215 max_us=6215
+50/tgmem.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_open_control holds_over_1ms=1 total_us=1143 max_us=1143
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_context_dma39 holds_over_1ms=1 total_us=1502 max_us=1502
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=2 total_us=3433 max_us=1944
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_map_prepare holds_over_1ms=1 total_us=1594 max_us=1594
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_open holds_over_1ms=1 total_us=1142 max_us=1142
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x2080 holds_over_1ms=1 total_us=1151 max_us=1151
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x73 holds_over_1ms=1 total_us=1375 max_us=1375
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=2 total_us=5699 max_us=3137
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1072 max_us=1072
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_va_dup holds_over_1ms=1 total_us=1215 max_us=1215
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=worker_channel_command holds_over_1ms=1 total_us=1205 max_us=1205
+50/tgmem.txt:NVG_LOCK_HOLD lock=vfd fn=worker_extended_query holds_over_1ms=1 total_us=1102 max_us=1102
+50/tgmem.txt:NVG_LOCK_WAIT lock=guest_fd waits=3 total_us=328 max_us=314
+50/tgmem.txt:NVG_LOCK_WAIT lock=vfd waits=50 total_us=5141 max_us=798
+50/upasync.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6300 max_us=6300
+50/upasync.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1800 max_us=1800
+50/upasync.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=2 total_us=2200 max_us=1177
+50/upasync.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1276 max_us=1276
+50/upasync.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free holds_over_1ms=1 total_us=1225 max_us=1225
+50/upasync.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:free_discovery_heap holds_over_1ms=1 total_us=1710 max_us=1710
+50/upasync.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:worker_free_channel holds_over_1ms=3 total_us=5877 max_us=2335
+50/upasync.txt:NVG_LOCK_WAIT lock=guest_fd waits=11 total_us=791 max_us=320
+50/upasync.txt:NVG_LOCK_WAIT lock=vfd waits=49 total_us=4884 max_us=1414
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=4 total_us=24630 max_us=6866
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1525 max_us=1525
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1554 max_us=1554
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1060 max_us=1060
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1076 max_us=1076
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1144 max_us=1144
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_WAIT lock=guest_fd waits=3 total_us=164 max_us=97
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_WAIT lock=guest_fd waits=7 total_us=4410 max_us=4206
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_WAIT lock=vfd waits=3 total_us=48 max_us=22
+50/vtref-RELOADED_Tutorial_Wingman_1920x1080_30fp-hw.txt:NVG_LOCK_WAIT lock=vfd waits=8 total_us=976 max_us=453
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=2 total_us=2369 max_us=1292
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=4 total_us=29772 max_us=11388
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_release_claim holds_over_1ms=1 total_us=1200 max_us=1200
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1633 max_us=1633
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1689 max_us=1689
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1044 max_us=1044
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1075 max_us=1075
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1308 max_us=1308
+50/vtref-iuno-hw.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:free_discovery_heap holds_over_1ms=1 total_us=1106 max_us=1106
+50/vtref-iuno-hw.txt:NVG_LOCK_WAIT lock=guest_fd waits=2 total_us=154 max_us=148
+50/vtref-iuno-hw.txt:NVG_LOCK_WAIT lock=guest_fd waits=6 total_us=13262 max_us=7105
+50/vtref-iuno-hw.txt:NVG_LOCK_WAIT lock=vfd waits=10 total_us=1358 max_us=595
+50/vtref-iuno-hw.txt:NVG_LOCK_WAIT lock=vfd waits=9 total_us=878 max_us=368
+50/yuv422.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=1 total_us=6193 max_us=6193
+50/yuv422.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1410 max_us=1410
+50/yuv422.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=2 total_us=2255 max_us=1184
+50/yuv422.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1172 max_us=1172
+50/yuv422.txt:NVG_LOCK_WAIT lock=guest_fd waits=9 total_us=825 max_us=302
+50/yuv422.txt:NVG_LOCK_WAIT lock=vfd waits=75 total_us=8194 max_us=497
+bench_eventos.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_close holds_over_1ms=6 total_us=7656 max_us=1587
+bench_eventos.txt:NVG_LOCK_HOLD lock=guest_fd fn=nvg_guest_open_control holds_over_1ms=9 total_us=20970 max_us=6792
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_alloc_event holds_over_1ms=35 total_us=61051 max_us=4555
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_close holds_over_1ms=6 total_us=7653 max_us=1587
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_dma_map holds_over_1ms=1 total_us=1151 max_us=1151
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_event_poll holds_over_1ms=15 total_us=45588 max_us=9053
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1539 max_us=1539
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_map_prepare holds_over_1ms=1 total_us=1428 max_us=1428
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_open holds_over_1ms=1 total_us=1065 max_us=1065
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_os_event holds_over_1ms=8 total_us=38294 max_us=24347
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_register holds_over_1ms=6 total_us=7354 max_us=1510
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=3 total_us=4054 max_us=1538
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x9096 holds_over_1ms=1 total_us=1100 max_us=1100
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1307 max_us=1307
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_free:free_discovery_heap holds_over_1ms=1 total_us=1443 max_us=1443
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=worker_addr_space holds_over_1ms=2 total_us=2609 max_us=1478
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=worker_event_trigger_fifo holds_over_1ms=10 total_us=12173 max_us=1475
+bench_eventos.txt:NVG_LOCK_HOLD lock=vfd fn=worker_free_event_unlocked holds_over_1ms=1 total_us=1870 max_us=1870
+bench_eventos.txt:NVG_LOCK_WAIT lock=guest_fd waits=976 total_us=135785 max_us=2860
+bench_eventos.txt:NVG_LOCK_WAIT lock=vfd waits=15935 total_us=817294 max_us=20665
+bench_pipelines-pa5j-1.txt:NVG_LOCK_HOLD lock=vfd fn=alloc_extra_heap holds_over_1ms=1 total_us=1659 max_us=1659
+bench_pipelines-pa5j-1.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_event_poll holds_over_1ms=12 total_us=23333 max_us=3142
+bench_pipelines-pa5j-1.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_heap holds_over_1ms=1 total_us=1628 max_us=1628
+bench_pipelines-pa5j-1.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0x80 holds_over_1ms=1 total_us=1044 max_us=1044
+bench_pipelines-pa5j-1.txt:NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_root_alloc:0xa06c holds_over_1ms=1 total_us=1486 max_us=1486
+bench_pipelines-pa5j-1.txt:NVG_LOCK_HOLD lock=vfd fn=worker_alloc_channel holds_over_1ms=1 total_us=2450 max_us=2450
+bench_pipelines-pa5j-1.txt:NVG_LOCK_WAIT lock=guest_fd waits=5 total_us=936 max_us=329
+bench_pipelines-pa5j-1.txt:NVG_LOCK_WAIT lock=vfd waits=129 total_us=17068 max_us=6423
