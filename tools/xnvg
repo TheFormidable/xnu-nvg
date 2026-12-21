@@ -16,7 +16,7 @@
 set -u
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
 X=$(cd "$(dirname "$0")/.." && pwd)
-NV=$(python3 "$X/driver_versions.py" 2>/dev/null | sed -n 's/^version=//p'); NV=${NV:-620.85.02}   # versión NVIDIA del build (driver_versions.py)
+NV=$(cat "$X/payload/DRIVER" 2>/dev/null || python3 "$X/driver_versions.py" 2>/dev/null | sed -n 's/^version=//p'); NV=${NV:-620.85.02}   # versión NVIDIA del build (driver_versions.py)
 S="/Library/Application Support/xnu-nvg"; ST=$S/instalado.txt
 V_EFI=/Volumes/EFI
 if [ -t 1 ]; then G=$'\e[32m'; A=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'; else G='' A='' R='' N=''; fi
@@ -92,13 +92,26 @@ instalar() {
   mkdir -p "$S"; local log=$S/instalar-$(date +%Y%m%d-%H%M%S).log
   echo "Instalando desde $d (registro: $log)"
   {
-    if [ ! -d "$S/firmware/$NV" ]; then
+    [ -f "$d/DRIVER" ] && NV=$(cat "$d/DRIVER")
+    if [ -f "$d/firmware/$NV/SHA256SUMS" ]; then   # the package carries NVIDIA's firmware, unmodified and checked
+      (cd "$d/firmware/$NV" && shasum -a 256 -c --quiet SHA256SUMS) || { echo "firmware del paquete dañado"; exit 1; }
+      local f=$S/firmware; mkdir -p "$f"; rm -rf "$f/.$NV.nuevo"; cp -R "$d/firmware/$NV" "$f/.$NV.nuevo" && rm -f "$f/.$NV.nuevo/SHA256SUMS"
+      chown -R root:wheel "$f"; chmod 755 "$f" "$f/.$NV.nuevo"; chmod 644 "$f/.$NV.nuevo"/*
+      rm -rf "$f/.$NV.viejo"; [ -d "$f/$NV" ] && mv "$f/$NV" "$f/.$NV.viejo"; mv "$f/.$NV.nuevo" "$f/$NV" && rm -rf "$f/.$NV.viejo"
+      echo "FIRMWARE $NV instalado desde el paquete"
+    elif [ ! -d "$S/firmware/$NV" ]; then
       local run; run=$(ls "$d"/NVIDIA-Linux-x86_64-$NV.run "$X"/vendor-local/NVIDIA-Linux-x86_64-$NV.run "$UH"/Downloads/NVIDIA-Linux-x86_64-$NV.run 2>/dev/null | head -1)
       [ -n "$run" ] || { echo "falta el firmware: pon NVIDIA-Linux-x86_64-$NV.run en Descargas y repite"; exit 1; }
       "$X/kernel/k1/install_firmware.sh" "$run" || exit 1
     fi
+    if [ -d "$d/nvgrm" ]; then   # AMFI: on (B2) when the package is signed with a B2 chain and the USB has its kexts
+      local k; for k in "$d"/efi-kexts/*.kext; do [ -d "$k" ] && [ ! -d "$V_EFI/EFI/OC/Kexts/$(basename "$k")" ] && cp -R "$k" "$V_EFI/EFI/OC/Kexts/"; done
+      rm -f "$d/AMFI-OFF"
+      if [ "$(cat "$d/FIRMA" 2>/dev/null || echo b2)" != b2 ] || [ ! -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ] || [ ! -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ]; then
+        : > "$d/AMFI-OFF"; echo "AVISO: sin firma B2 o sin Lilu/AMFIAnchor en el USB: AMFI apagado en boot-args"; fi
+    fi
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
-    if [ -d "$d/nvgrm" ] && [ -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ]; then "$X/tools/install/b2_usb.sh" "$V_EFI" || exit 1; fi
+    if [ -d "$d/nvgrm" ] && [ ! -f "$d/AMFI-OFF" ]; then "$X/tools/install/b2_usb.sh" "$V_EFI" || exit 1; fi
     if [ -f "$X/build/libnvg_vkapps.dylib" ]; then "$X/tools/vulkan-apps.sh" --install || exit 1; fi
   } 2>&1 | tee "$log"
   [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo $0 volver"

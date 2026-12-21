@@ -1,0 +1,43 @@
+name: Compilar paquete
+# Builds the installable package from a clean checkout on GitHub's Intel macOS runner, with nothing from any developer's
+# Mac: tools/compilar.sh fetches and verifies every dependency. Manual run (Actions > Compilar paquete > Run workflow)
+# or a tag v*; a tag also publishes the .pkg, .tar.gz and .sha256 as a GitHub Release. Ad hoc signed (no B2 key here):
+# xnvg instalar then writes the AMFI boot-args itself.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/compilar.yml, tools/compilar.sh, tools/paquete.sh, tools/build-independent.sh]
+permissions:
+  contents: write
+jobs:
+  compilar:
+    runs-on: macos-15-intel
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar (dependencias, kexts, Metal, GL, vídeo, Vulkan, tanda y paquete)
+        run: tools/compilar.sh "${GITHUB_REF_NAME//\//-}"
+      - name: Registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registros
+          path: |
+            build/compilar-logs
+            build/independent/build-summary.txt
+            build/independent/logs
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquete
+          path: build/paquete/xnu-nvg-*.*
+      - name: Publicar en Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/paquete/xnu-nvg-*.pkg build/paquete/xnu-nvg-*.tar.gz \
+            build/paquete/xnu-nvg-*.sha256 --title "xnu-nvg $GITHUB_REF_NAME" \
+            --notes "Instalar: doble clic en el .pkg (o tar -xzf, luego sudo ./instalar.command). Reiniciar, F12, la USB. Diagnóstico: xnvg estado."

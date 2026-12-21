@@ -1,0 +1,75 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# compilar.sh: from a fresh clone to an installable package in one command, on any Intel Mac (macOS 15, no GPU needed,
+# nothing installed in the system). It assumes no particular machine: no user name, no fixed folders, no keys.
+#   tools/compilar.sh [VERSIÓN]
+#     1. tools/build-independent.sh all --install-tools: Command Line Tools, MacPorts/Homebrew tools (LLVM, xz, zstd,
+#        Python, cmake), Metal Toolchain, and the pinned sources (NVIDIA OGKM, Vulkan-Headers, NVIDIA's .run, checked
+#        by SHA-256), then the kexts, the runtime, air2nvvm and NVGMetal
+#     2. NVGGL (OpenGL), NVGVideo (VideoToolbox plugin) and the Khronos Vulkan loader for apps
+#     3. build/tanda-VERSIÓN: the layout tools/tanda_final.sh and tools/xnvg install, plus NVIDIA's GSP firmware
+#        (unmodified, from the same verified .run) with its SHA256SUMS
+#     4. signature: with the B2 chain if this Mac has one (XNVG_FIRMA, default ~/xnu-nvg-signing, made by
+#        tools/make_amfi_anchor.sh); otherwise ad hoc, and the package is marked AMFI-OFF so xnvg instalar writes
+#        the AMFI boot-args the driver then needs
+#     5. tools/paquete.sh: build/paquete/xnu-nvg-VERSIÓN.{tar.gz,pkg,sha256}
+#   Ends with "COMPILAR PASS <paquete>" or the step that failed and its log (build/compilar-logs/).
+#   The same script runs in GitHub Actions (.github/workflows/compilar.yml) on GitHub's Intel macOS runner.
+set -euo pipefail
+X=$(cd "$(dirname "$0")/.." && pwd -P)
+cd "$X"
+VER=${1:-$(git describe --tags --always 2>/dev/null || date +%Y%m%d)}
+DRV=${NVG_DRIVER_VERSION:-$(python3 -I -c 'import sys; sys.path.insert(0, "."); import driver_versions as d; print(d.DEFAULT_VERSION)' 2>/dev/null || echo 620.85.02)}
+L=$X/build/compilar-logs; mkdir -p "$L"
+OUT=$X/build/independent
+T=$X/build/tanda-$VER
+step() { local n=$1; shift; echo "== $n"; if "$@" > "$L/$n.log" 2>&1; then tail -n 1 "$L/$n.log"; else
+  tail -n 25 "$L/$n.log"; echo "COMPILAR FAIL en $n (registro: $L/$n.log)"; exit 1; fi; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+[ "$(uname -s)-$(uname -m)" = Darwin-x86_64 ] || { echo "COMPILAR FAIL: hace falta un Mac Intel (o un runner macOS x86_64)"; exit 2; }
+[ "$(id -u)" != 0 ] || { echo "COMPILAR FAIL: sin sudo (lo pide solo cuando instala herramientas)"; exit 2; }
+
+step dependencias-y-nucleo bash tools/build-independent.sh all --install-tools
+if ! have cmake; then
+  if have port; then sudo port -N install cmake; elif have brew; then brew install cmake; else echo "COMPILAR FAIL: falta cmake"; exit 1; fi
+fi
+VKI=$X/vendor-local/Vulkan-Headers/include; [ -d "$VKI" ] || VKI=$(find "$X/vendor-local" -maxdepth 3 -type d -path '*Vulkan-Headers/include' | head -1)
+step opengl bash gl/gld/nvggl/build_nvggl_macos.sh
+step video sh metal/video/vtplugin/build_vtplugin.sh "$X/build/vtplugin" "$VKI"
+step vulkan-loader bash tools/build_vkloader.sh
+
+echo "== tanda $T"
+rm -rf "$T"; mkdir -p "$T"/{nvgrm,nvgdisplay,nvga,nvgfb,nvgmetal,nvggl,vtplugin,firmware}
+one() { find "$1" -maxdepth 3 -name "$2" -type d | head -1; }   # first DIR/**/NAME
+cp -R "$OUT/kernel/nvgrm/XnuNvgRM.kext" "$OUT/kernel/nvgrm/SHA256SUMS" "$T/nvgrm/"
+cp -R "$OUT/kernel/nvgdisplay/NVGDisplay.kext" "$OUT/kernel/nvgdisplay/SHA256SUMS" "$T/nvgdisplay/"
+cp -R "$OUT/kernel/nvgaccelerator/." "$T/nvga/"
+K=$(one "$OUT/kernel/nvgframebuffer" NVGFramebuffer.kext); [ -n "$K" ] || { echo "COMPILAR FAIL: sin NVGFramebuffer.kext"; exit 1; }
+cp -R "$K" "$T/nvgfb/"
+B=$OUT/metal/install/NVGMetal.bundle   # packed by make_bundle.sh (ELF closure inside); the bare frontal is not installable
+[ -d "$B" ] || { echo "COMPILAR FAIL: sin $B (mira nvgmetal-package en $OUT/build-summary.txt)"; exit 1; }
+cp -R "$B" "$T/nvgmetal/"
+cp -R build/NVGGL.bundle "$T/nvggl/"; for f in libnvggl_nv.dylib nvggl_publish; do [ -f "build/$f" ] && cp "build/$f" "$T/nvggl/"; done
+cp -R build/vtplugin/NVGVideoDecoder.bundle "$T/vtplugin/"
+F=$X/vendor-local/$DRV/firmware; [ -f "$F/manifest.json" ] || { echo "COMPILAR FAIL: sin firmware extraído en $F"; exit 1; }
+mkdir -p "$T/firmware/$DRV"; cp "$F"/*.bin "$F/manifest.json" "$T/firmware/$DRV/"
+(cd "$T/firmware/$DRV" && shasum -a 256 ./*.bin manifest.json > SHA256SUMS)
+echo "$DRV" > "$T/DRIVER"
+
+KD=${XNVG_FIRMA:-$HOME/xnu-nvg-signing}; KC=$KD/signing.keychain-db
+if [ -f "$KC" ]; then
+  [ -f "$KD/keychain.pass" ] && security unlock-keychain -p "$(cat "$KD/keychain.pass")" "$KC"
+  H=$(security find-identity -v -p codesigning "$KC" | awk 'NR==1{print $2}')
+  [ -n "$H" ] || { echo "COMPILAR FAIL: $KC no tiene identidad de firma"; exit 1; }
+  step firma-metal bash metal/install/nvgmetal_elfsign.sh "$T/nvgmetal/NVGMetal.bundle" "$H" "$KC"
+  step firma-resto bash tools/install/b2_sign_extra.sh "$T" "$H" "$KC"
+  for k in "$KD"/*AnchorInjector*.kext "$KD"/out/*AnchorInjector*.kext; do [ -d "$k" ] && { mkdir -p "$T/efi-kexts"; cp -R "$k" "$T/efi-kexts/AnchorInjector.kext"; break; }; done
+  echo b2 > "$T/FIRMA"
+else
+  echo adhoc > "$T/FIRMA"; : > "$T/AMFI-OFF"
+  echo "   firma ad hoc: xnvg instalar pondrá AMFI apagado en boot-args (para AMFI encendido: tools/make_amfi_anchor.sh)"
+fi
+(cd "$T" && find . -type f ! -name SHA256SUMS ! -name AMFI-OFF ! -path './firmware/*' | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
+step paquete bash tools/paquete.sh "$T" "$VER"
+echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER.tar.gz"

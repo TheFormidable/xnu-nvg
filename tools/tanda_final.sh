@@ -45,6 +45,7 @@ instalar)
     D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
     diskutil mount "$D" >/dev/null; V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
     DSP=(); [ -d "$DIR/nvgdisplay" ] && DSP=(--display "$DIR/nvgdisplay")
+    [ -f "$DIR/AMFI-OFF" ] && DSP+=(--amfioff)   # ad hoc signed tanda (tools/compilar.sh without a B2 chain): AMFI off
     step USB "$X/kernel/k1/k1_usb.sh" k1 "$DIR/nvgrm" "${DSP[@]}" "$V"
     "$X/kernel/k1/k1_usb.sh" status "$V" | tee -a "$LOG"
     echo "USB: volver al anterior = $X/kernel/k1/k1_usb.sh k1 <nvgrm anterior> ... (copia de config.plist junto al original)" >> "$R"
