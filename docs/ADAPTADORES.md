@@ -1,5 +1,7 @@
 # Norma: adaptar, no reimplementar (Isaac, 11-dic 21:26Z)
 
+**Compatibilidad de versión:** los builds de esta rama seleccionan NVIDIA 620.85.02. Las mediciones históricas, trazas, tablas y resultados K1 que indiquen 620.70.06 pertenecen al baseline anterior; no se extrapolan a .85.02. Cada adaptador compila contra el OGKM seleccionado y la validación de capacidades de .85.02 requiere un nuevo caps dump y un arranque K1.
+
 Si NVIDIA ya tiene una implementación propietaria reutilizable, nuestro código solo la conecta a XNU mediante adaptadores (ABI). No se construyen alternativas propias. Inventario inicial (por lectura de código, sin tocar nada aún):
 
 | Componente nuestro | ¿Duplica algo propietario? | Decisión |

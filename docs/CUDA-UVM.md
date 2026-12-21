@@ -1,5 +1,7 @@
 # /dev/nvidia-uvm for the optional CUDA module
 
+**Versión:** las tandas GPU descritas aquí corresponden al baseline físicamente validado 620.70.06. El objetivo de build actual es 620.85.02; la compilación de sus 119 fuentes UVM contra ukc no equivale a validar memoria gestionada ni CUDA en la RTX 5050. Repetir la tanda K1 CUDA/UVM antes de atribuirle esos resultados.
+
 ## Estado (19-dic-2026)
 
 CUDA no es prioritario, pero ya pasa de punta a punta en la RTX 5050. Necesita XnuNvgRM compilado con `--uvm` (`xnvg-uvm=ready`; desde reinicio10 también lleva `XnuNvgUVMFault` para la memoria gestionada). La prueba es `tools/tanda/70-cuda.sh DIR api,dylib,vk,optix,managed`, con el cerrojo de la GPU. Las rondas están en `k1-results/cucNN` y `k1-results/oxNN`.
@@ -13,7 +15,7 @@ CUDA no es prioritario, pero ya pasa de punta a punta en la RTX 5050. Necesita X
 - Programas nativos de macOS:
   - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y las de cudart, NVRTC y cuBLAS, que traen las bibliotecas ELF de NVIDIA.
   - `tools/cuda-toolkit.sh` baja las del toolkit 12.9 de PyPI, con SHA-256.
-- llama.cpp (`tools/cuda-llama.sh deps|build|run|ops`) compila con clang `-x cuda` y corre en la GPU. ox27 (reinicio11, 0 Xid): Qwen3.5-9B Q4_K_M con 30/33 capas a 35,4 tokens/s, `test-backend-ops` 13 621 OK y 0 FAIL, tanda `70-cuda.sh api,dylib,vk,optix,managed` 36 PASS (memoria gestionada incluida). El NVML de NVIDIA sirve por defecto (ox35–ox37: RTX 5050, 8151 MiB, temperatura y potencia; NGX arranca con él); `NVG_NVML=own` usa el propio. Validación final ox38 (todo por defecto, 0 Xid): `70-cuda.sh api,dylib,vk,optix,managed` 37 PASS, 0 FAIL, 1 INFO (el contexto primario que retiene la librería tras el denoiser) y NGX `Init` 0x1 con MetalFX PASS.
+- llama.cpp (`tools/cuda-llama.sh deps|build|run|ops`) compila con clang `-x cuda` y corre en la GPU. ox27 (reinicio11, 0 Xid): Qwen3.5-9B Q4_K_M con 30/33 capas a 35,4 tokens/s, `test-backend-ops` 13 621 OK y 0 FAIL, tanda `70-cuda.sh api,dylib,vk,optix,managed` 36 PASS (memoria gestionada incluida). En el baseline 620.70.06, el NVML de NVIDIA sirvió por defecto (ox35–ox37: RTX 5050, 8151 MiB, temperatura y potencia; NGX arrancó con él); para el build 620.85.02, el NVML propio es el predeterminado y las tablas de arquitectura/exportación no verificadas quedan desactivadas hasta auditar el binario nuevo. Validación final ox38 (todo por defecto, 0 Xid): `70-cuda.sh api,dylib,vk,optix,managed` 37 PASS, 0 FAIL, 1 INFO (el contexto primario que retiene la librería tras el denoiser) y NGX `Init` 0x1 con MetalFX PASS.
 
 ### Compilar programas CUDA en macOS
 

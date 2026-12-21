@@ -9,7 +9,7 @@
 - En NVML propio, las consultas RM generales se conservan. Las tablas internas de arquitectura/exportación medidas con `.70.06` quedan bloqueadas en `.85.02` hasta inspeccionar su binario.
 - Esta es una base de build y CI: la validación física de GB207/RTX 5050 con `.85.02` sigue pendiente.
 
-Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
+Rama de trabajo `improve/r14-p0-p1` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
 ## 21-dic-2026: mejoras de host de improve/r14-p0-p1 (sin instalar todavía)
 
