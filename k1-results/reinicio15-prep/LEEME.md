@@ -1,6 +1,6 @@
 # reinicio15-usb: primer reinicio con NVIDIA 620.85.02 (final50)
 
-Preparado el 21-dic en wt-diario (rama claude/nvga-24H241, punta 4736c73a + 8889fb0d), sin sudo, sin GPU y sin instalar nada.
+Preparado el 21-dic en wt-diario (rama claude/nvga-24H241, punta 4736c73a + bb6eefbe), sin sudo, sin GPU y sin instalar nada.
 Todo es 620.85.02: OGKM f6913565 (tag firmado 620.85.02), .run oficial (sha256 7e4d8a1e…, verificado), firmware GSP
 extraído del .run (FIRMWARE_PROFILE PASS, 4 ficheros), cierre vendor-local/620.85.02 dentro del bundle.
 
@@ -10,7 +10,7 @@ extraído del .run (FIRMWARE_PROFILE PASS, 4 ficheros), cierre vendor-local/620.
   libcudart.so.12, libnvrtc.so.12, libnvrtc-builtins.so.12.9, libcublas.so.12, libcublasLt.so.12, libnvJitLink.so.12,
   libnvfatbin.so.12 (toolkit CUDA 12.9), libnvidia-ngx-dlss.so.310.9.16, libnvidia-ngx-dlssd.so.310.9.16, libnvg_ngx_probe.so.
   nvoptix.bin sacado del .run 85.02 (sin ejecutarlo): fe7293e0…, igual byte a byte al de 70.06.
-- `NVG_DRIVER_VERSION=620.85.02 tools/build-independent.sh all` con salida en b/. Arreglos que hicieron falta (8889fb0d):
+- `NVG_DRIVER_VERSION=620.85.02 tools/build-independent.sh all` con salida en b/. Arreglos que hicieron falta (bb6eefbe):
   native/prepare_inproc_inventory.sh, elf_first_exec.py, pending_diagnostic.py y native_bind.py fijaban 620.70.06;
   libnvidia-eglcore 85.02 importa sched_getscheduler (nuevo: nvg_sched_getscheduler en text_time_bridge.c + abi_support.py);
   make_bundle.sh cogía el primer nvg-closure-*.manifest de build/ (el de 70.06) en vez del de la versión que se compila.
