@@ -930,20 +930,55 @@ static uint32_t g_icd_version;
 static int g_state;   /* 0 never, 1 ready, -1 refused */
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 
-static void locate(void) {
+#ifndef NVG_DEFAULT_DRIVER_VERSION
+#error "NVG_DEFAULT_DRIVER_VERSION must be provided by native/build_inproc.sh"
+#endif
+
+static int locate(void) {
     Dl_info info; const char *e;
     char here[PATH_MAX] = ".";
+    const char *selected = getenv("NVG_DRIVER_VERSION");
+    if (!selected || !*selected) selected = NVG_DEFAULT_DRIVER_VERSION;
+    /* This dylib, its base manifest and its vendor directory are one build unit. Never silently
+     * combine code built against .85.02 with a .70.06 closure (or the reverse). */
+    if (strcmp(selected, NVG_DEFAULT_DRIVER_VERSION))
+        REFUSE("NVG_DRIVER_VERSION=%s but this loader was built for %s; rebuild for that release",
+               selected, NVG_DEFAULT_DRIVER_VERSION);
+
     if (dladdr((const void *)locate, &info) && info.dli_fname) {
-        snprintf(here, sizeof here, "%s", info.dli_fname);
-        char *s = strrchr(here, '/'); if (s) *s = 0;
+        if (snprintf(here, sizeof here, "%s", info.dli_fname) >= (int)sizeof here)
+            REFUSE("loader path too long");
+        char *slash = strrchr(here, '/'); if (slash) *slash = 0;
     }
-    if ((e = getenv("NVG_MANIFEST")) && *e) snprintf(g_manifest, sizeof g_manifest, "%s", e);
-    else snprintf(g_manifest, sizeof g_manifest, "%s/nvg-closure-620.70.06.manifest", here);
-    for (unsigned k = 0; k < NOPT; k++) snprintf(OS[k].manifest, sizeof OS[k].manifest, "%s/nvg-optional-%s.manifest", here, OSPEC[k].stem);
-    snprintf(NV.path, sizeof NV.path, "%s/libnvg_nvml.dylib", here);
-    if ((e = getenv("NVG_OPTIONAL_MANIFEST")) && *e) snprintf(OS[0].manifest, sizeof OS[0].manifest, "%s", e);   /* libcuda */
-    if ((e = getenv("NVG_DRIVER_DIR")) && *e) snprintf(g_dir, sizeof g_dir, "%s", e);
-    else snprintf(g_dir, sizeof g_dir, "%s/../vendor-local/620.70.06", here);
+    if ((e = getenv("NVG_MANIFEST")) && *e) {
+        if (snprintf(g_manifest, sizeof g_manifest, "%s", e) >= (int)sizeof g_manifest)
+            REFUSE("NVG_MANIFEST path too long");
+    } else if (snprintf(g_manifest, sizeof g_manifest, "%s/nvg-closure-%s.manifest", here,
+                        NVG_DEFAULT_DRIVER_VERSION) >= (int)sizeof g_manifest) {
+        REFUSE("default manifest path too long");
+    }
+    for (unsigned k = 0; k < NOPT; k++)
+        if (snprintf(OS[k].manifest, sizeof OS[k].manifest, "%s/nvg-optional-%s.manifest",
+                     here, OSPEC[k].stem) >= (int)sizeof OS[k].manifest)
+            REFUSE("optional manifest path too long");
+    if (snprintf(NV.path, sizeof NV.path, "%s/libnvg_nvml.dylib", here) >= (int)sizeof NV.path)
+        REFUSE("NVML path too long");
+    if ((e = getenv("NVG_OPTIONAL_MANIFEST")) && *e) {
+        if (snprintf(OS[0].manifest, sizeof OS[0].manifest, "%s", e) >= (int)sizeof OS[0].manifest)
+            REFUSE("NVG_OPTIONAL_MANIFEST path too long");
+    }
+    if ((e = getenv("NVG_DRIVER_DIR")) && *e) {
+        if (snprintf(g_dir, sizeof g_dir, "%s", e) >= (int)sizeof g_dir)
+            REFUSE("NVG_DRIVER_DIR path too long");
+        const char *leaf = strrchr(g_dir, '/');
+        leaf = leaf ? leaf + 1 : g_dir;
+        if (strcmp(leaf, NVG_DEFAULT_DRIVER_VERSION))
+            REFUSE("NVG_DRIVER_DIR must end in /%s, got %s", NVG_DEFAULT_DRIVER_VERSION, g_dir);
+    } else if (snprintf(g_dir, sizeof g_dir, "%s/../vendor-local/%s", here,
+                        NVG_DEFAULT_DRIVER_VERSION) >= (int)sizeof g_dir) {
+        REFUSE("default driver directory path too long");
+    }
+    return 0;
 }
 
 /* The one process allowed a real uid of root (Isaac, 05-dic 07:00Z): Apple's WindowServer, the compositor, which
@@ -969,7 +1004,7 @@ static int windowserver_dropped(void) { return 0; }
 #endif
 
 static int load(void) {
-    locate();
+    if (locate()) return -1;
     /* B6: Apple's own platform processes as root too (loginwindow; native/nvg_root.h) */
     if ((geteuid() == 0 && !nvg_root_apple_platform()) || (getuid() == 0 && geteuid() != 0 && !windowserver_dropped()))
         REFUSE("refusing to host the vendor closure as root (only Apple's platform processes may)");

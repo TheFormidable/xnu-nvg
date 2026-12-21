@@ -16,7 +16,8 @@ cc=(xcrun --sdk macosx clang -arch x86_64)
 for lib in libnvg_abi libnvg_tls; do
   install_name_tool -id "@loader_path/$lib.dylib" "../build/$lib.dylib"
 done
-"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fvisibility=hidden -dynamiclib \
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fvisibility=hidden \
+  "-DNVG_DEFAULT_DRIVER_VERSION=\"$DRIVER_VERSION\"" -dynamiclib \
   -install_name @loader_path/libnvg_vulkan.dylib inproc/nvg_loader.c inproc/nvg_icd.c -o ../build/libnvg_vulkan.dylib
 # Auditoría G5: loader ICD for third-party Vulkan apps (VK_EXT_metal_surface + VK_KHR_swapchain over the facade).
 # Installed only by tools/vulkan-apps.sh; nothing else loads it.

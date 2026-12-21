@@ -3,7 +3,7 @@
 NVGMetal is the independent Metal implementation in xnu-nvg for NVIDIA's proprietary driver. Its production sources
 must build from this repository's contracts and the official NVIDIA/Khronos interfaces; they must not include or link
 the reference driver, Mesa NVK/NAK, or code staged under `reuse-own/`. Host tests and source comparisons are not
-runtime dependencies. On K1 (24H241) WindowServer already composes the desktop through NVGMetal; the current state is in the root README (section 1) and what is still missing in `../docs/AUDITORIA-REFERENCIA.md`; measured capabilities in `docs/09-capacidades-medidas.md`.
+runtime dependencies. On K1 (24H241) WindowServer already composes the desktop through NVGMetal with the physically tested 620.70.06 baseline. 620.85.02 is the selected build target, not yet a physically validated boot. The capability snapshots `features-620.70.06.txt` and `caps-620.70.06-decoded.json` remain historical measurements and must not be used to claim .85.02 features without a fresh caps dump.
 
 Decision: NVGMetal and its kernel interfaces are reconstructed here. The historical migration plan below is not
 current policy where it proposes installing or retaining the reference driver as a fallback. Production selection is exclusively

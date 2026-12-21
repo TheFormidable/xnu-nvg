@@ -1,6 +1,6 @@
 # gl/: NVGGL, el OpenGL propietario de NVIDIA en las apps
 
-**Estado (19-dic-2026):** el OpenGL de las apps es el GL propietario de NVIDIA 620.70.06 (`libnvidia-eglcore`), servido por `gl/gld/nvggl`.
+**Estado medido (19-dic-2026):** el OpenGL de las apps usó el GL propietario de NVIDIA 620.70.06 (`libnvidia-eglcore`), servido por `gl/gld/nvggl`. Esta evidencia es histórica y no demuestra aún ejecución de GL sobre 620.85.02. La versión 620.85.02 es ahora el objetivo de build/packaging; se debe repetir la validación de GL con sus bibliotecas extraídas antes de llamarla funcional.
 - Lo usan todas las apps salvo los procesos del sistema; validado con Ajedrez, WebGL de Firefox y el proceso GPU de Firefox.
 - Se instala con `sudo gl/gld/nvggl/nvggl_install.sh install`, o con `tools/tanda_final.sh instalar`.
 - `NVGGL.apps` solo guarda las anulaciones, y `NVGGL_APPLE=1` deja un proceso en el GL de Apple.

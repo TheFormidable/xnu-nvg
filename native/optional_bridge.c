@@ -381,7 +381,9 @@ int nvg_getentropy(void *buf, size_t n) {
     return rc ? fail(e == EFAULT ? 14 : 5) : 0;
 }
 
-/* ---------- Stage 149: NVML 620.70.06 (optional module 37) ----------
+/* ---------- Stage 149: NVIDIA NVML (optional module 37) ----------
+ * Architecture/export metadata is audited only for 620.70.06; 620.85.02 deliberately compiles with
+ * NVG_NVML_UNVERIFIED_TABLES and returns NOT_SUPPORTED for those table-dependent answers.
  * NGX needs only nvmlInit, the device count/handle, the architecture and MC_GET_ARCH_INFO through the
  * export table; the rest of NVML's surface (hwloc topology, persistence daemon, /proc/mounts, port I/O)
  * is refused honestly or implemented exactly. */

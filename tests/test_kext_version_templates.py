@@ -74,6 +74,16 @@ class KextVersionTemplateTests(unittest.TestCase):
         self.assertIn("strcmp(nvgd_kapi_version(), NV_VERSION_STRING)", host_test)
         self.assertNotIn('nvgd_kapi_version(), "620.70.06"', host_test)
 
+    def test_inproc_loader_binds_manifest_and_vendor_dir_to_its_build_release(self) -> None:
+        loader = (ROOT / "native/inproc/nvg_loader.c").read_text(encoding="utf-8")
+        build = (ROOT / "native/build_inproc.sh").read_text(encoding="utf-8")
+        self.assertIn("NVG_DEFAULT_DRIVER_VERSION", loader)
+        self.assertIn("nvg-closure-%s.manifest", loader)
+        self.assertIn("vendor-local/%s", loader)
+        self.assertIn("NVG_DRIVER_VERSION", loader)
+        self.assertIn("NVG_DEFAULT_DRIVER_VERSION=", build)
+        self.assertNotIn("nvg-closure-620.70.06.manifest", loader)
+        self.assertNotIn("vendor-local/620.70.06", loader)
     def test_nvga_clients_share_the_host_tested_rm_version_parser(self) -> None:
         parser = (ROOT / "kernel/accel/include/nvga_version.h").read_text(encoding="utf-8")
         control = (ROOT / "kernel/accel/control/NVGAControl.cpp").read_text(encoding="utf-8")
