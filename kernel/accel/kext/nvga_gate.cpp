@@ -407,7 +407,7 @@ bool NVGAccelerator::start(IOService *provider)
     // accelerator build. Refuse to attach before any RM-backed operation when the runtime and compile-time releases
     // differ. build_kext.sh derives the expected string from the same OGKM version.mk as the headers above.
     if (!ptrs.version || strcmp(ptrs.version, NVGA_EXPECTED_RM_VERSION) != 0) {
-        IOLog("NVGA: RM NVIDIA %s, backend built for %s; refusing to attach\\n",
+        IOLog("NVGA: RM NVIDIA %s, backend built for %s; refusing to attach\n",
               ptrs.version ? ptrs.version : "(null)", NVGA_EXPECTED_RM_VERSION);
         return false;
     }
