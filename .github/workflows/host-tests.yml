@@ -33,8 +33,9 @@ jobs:
       - run: sh kernel/accel/kext/host_check.sh
       - name: NVIDIA open-gpu-kernel-modules 620.85.02 headers (sparse, for the NVGA RM backend test)
         run: |
-          git clone -q --depth 1 --branch 620.85.02 --filter=blob:none --sparse \
-            https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm62085
+          git clone -q --filter=blob:none --no-checkout https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm62085
+          git -C /tmp/ogkm62085 fetch -q --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2
+          git -C /tmp/ogkm62085 checkout -q --detach FETCH_HEAD
           git -C /tmp/ogkm62085 sparse-checkout set src/common/sdk/nvidia/inc src/common/inc kernel-open/common/inc \
             src/nvidia/arch/nvalloc/unix/include src/common/shared/inc src/nvidia/interface
       - run: sh kernel/accel/rm/host/run_rm_host.sh /tmp/ogkm62085
@@ -52,7 +53,9 @@ jobs:
 
       # NVGFramebuffer core against NVIDIA's official 620.85.02 KAPI headers (no GPU, no IOKit)
       - run: |
-          git clone -q --depth 1 --branch 620.85.02 --filter=blob:none --sparse https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm62085-kapi
+          git clone -q --filter=blob:none --no-checkout https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm62085-kapi
+          git -C /tmp/ogkm62085-kapi fetch -q --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2
+          git -C /tmp/ogkm62085-kapi checkout -q --detach FETCH_HEAD
           git -C /tmp/ogkm62085-kapi sparse-checkout set src/nvidia-modeset/kapi/interface src/nvidia-modeset/interface src/common/inc src/common/sdk/nvidia/inc kernel-open/common/inc src/common/shared/inc
           bash kernel/nvgfb/host/run_host_tests.sh /tmp/ogkm62085-kapi /tmp/nvgfb
 
@@ -66,14 +69,18 @@ jobs:
       # K-UVM U1 gate: NVIDIA's nvidia-uvm 620.85.02 (unmodified) + nv_uvm_interface.c + ukc as x86_64 macOS kernel
       # objects, with the link and D-K23 checks (only kernel-open of the tag is fetched)
       - run: |
-          git clone -q --depth 1 --branch 620.85.02 --filter=blob:none --sparse https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm
+          git clone -q --filter=blob:none --no-checkout https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm
+          git -C /tmp/ogkm fetch -q --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2
+          git -C /tmp/ogkm checkout -q --detach FETCH_HEAD
           git -C /tmp/ogkm sparse-checkout set kernel-open
           bash kernel/uvm/ukc/build_uvm_ukc.sh /tmp/ogkm /tmp/ukc-gate
       # K-UVM U2: NVIDIA's RM as Mach-O objects (K0c), the NVIDIA side of the XNU layer, its host conformance test
       # (module and device life with the UVM hooks, nvidia_dev_*), and the symbol check of the kext's --uvm link
       - run: |
           command -v llvm-nm >/dev/null || sudo ln -sf "$(ls /usr/bin/llvm-nm-* | sort -V | tail -1)" /usr/local/bin/llvm-nm
-          git clone -q --depth 1 --branch 620.85.02 https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm-full
+          git clone -q --no-checkout https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm-full
+          git -C /tmp/ogkm-full fetch -q --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2
+          git -C /tmp/ogkm-full checkout -q --detach FETCH_HEAD
           bash kernel/k0c/build_rm_macho.sh /tmp/ogkm-full /tmp/k0c
           mkdir -p /tmp/xnvg-fw-profile
           cat > /tmp/xnvg-fw-profile/nvxnu_firmware_profile.h <<'EOF'

@@ -13,7 +13,7 @@ Desde la raíz del checkout:
 ```sh
 export NVG_DRIVER_VERSION=620.85.02
 python3 prepare_driver.py --version 620.85.02 --download
-git clone --depth 1 --branch 620.85.02 https://github.com/NVIDIA/open-gpu-kernel-modules.git vendor-local/ogkm-620.85.02
+git clone https://github.com/NVIDIA/open-gpu-kernel-modules.git vendor-local/ogkm-620.85.02\ngit -C vendor-local/ogkm-620.85.02 fetch --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2\ngit -C vendor-local/ogkm-620.85.02 checkout --detach FETCH_HEAD
 python3 kernel/k1/gen_firmware_profile.py --version 620.85.02 --firmware-dir vendor-local/620.85.02/firmware --validate-only
 bash tools/build-independent.sh all
 ```
@@ -30,7 +30,7 @@ El instalador valida origen y copia, intercambia el directorio destino de forma 
 
 ## Qué valida el build
 
-- Checkout limpio del tag NVIDIA OGKM `620.85.02`.
+- Checkout limpio del commit NVIDIA OGKM `f6913565e860631c94879f463d0f3e0a7e7da9e2` (tag firmado `620.85.02`).
 - Bibliotecas NVIDIA user-space con nombres `.so.620.85.02`.
 - Firmware extraído del `.run` oficial y validado contra su manifiesto.
 - Perfil GSP de XNU generado desde bytes reales, no desde tamaños/hashes de `.70.06`.
