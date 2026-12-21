@@ -651,6 +651,18 @@ struct Ctx {
     res.push_back(r);
     return m[slot] = g;
   }
+  // the sampler a texel read of a sampled cube samples with (PB7): nearest, clamp_to_edge on s/t/r, mip nearest,
+  // compare never, lod clamp [0, 65504] (nvg_sampler.c's word 0), in the first free constexpr sampler slot
+  GlobalVariable *cubeReadSmp = nullptr;
+  GlobalVariable *cubeReadSampler() {
+    if (cubeReadSmp) return cubeReadSmp;
+    unsigned slot = 16;
+    while (smpG.count(slot)) ++slot;
+    if (slot > 31) return nullptr;
+    cubeReadSmp = handleGlobal(smpG, "sampler", slot, nullptr);
+    res.back().words[0] = 1ull | 1ull << 3 | 1ull << 6 | 1ull << 13 | 8ull << 16 | 0x7bffull << 40;
+    return cubeReadSmp;
+  }
   Value *placeholderFor(int id, Type *ty) {
     unsigned as = cast<PointerType>(ty)->getAddressSpace();
     if (!placeholder[as])
@@ -1228,7 +1240,31 @@ struct Lower {
       Type *rt = texelTy(t);
       std::string sfx = t.comp == "f" ? "v4f32" : "v4i32";
       Value *r;
-      if (t.storage) {
+      if (!t.storage && cube) {
+        // a sampled cube has no texel fetch on NVIDIA (tex.load on its faces as a 2D array reads 0, K1 21-dic
+        // cubeval): the read samples the texel's centre, its direction on that face, at that level with a nearest
+        // sampler, as the reference does
+        GlobalVariable *sg = X.cubeReadSampler();
+        if (!sg) fail("resource", "read of a sampled cube texture: no constexpr sampler slot left for its nearest sampler");
+        Value *sz = B.CreateCall(X.decl("llvm.nvvm.tex.query.composite", FixedVectorType::get(I32, 4), {I32, I64, I32}),
+                                 {B.getInt32(0), B.CreateZExt(handle(t), I64), lv});
+        auto centre = [&](Value *p, Value *ext) {   // (2p + 1) / extent - 1
+          Value *pf = B.CreateUIToFP(p, F32), *ef = B.CreateUIToFP(ext, F32);
+          return B.CreateFSub(B.CreateFDiv(B.CreateFAdd(B.CreateFMul(pf, cf(B, F32, 2.0)), cf(B, F32, 1.0)), ef), cf(B, F32, 1.0));
+        };
+        Value *sc = centre(x0, B.CreateExtractElement(sz, (uint64_t)0)), *tc = centre(x1, B.CreateExtractElement(sz, (uint64_t)1));
+        Value *one = cf(B, F32, 1.0), *mone = cf(B, F32, -1.0), *ns = B.CreateFNeg(sc), *nt = B.CreateFNeg(tc);
+        Value *dirs[6][3] = {{one, nt, ns}, {mone, nt, sc}, {sc, one, tc}, {sc, mone, nt}, {sc, nt, one}, {ns, nt, mone}};
+        Value *face = layer ? B.CreateZExtOrTrunc(layer, I32) : B.getInt32(0), *d3[3];
+        for (unsigned c = 0; c < 3; ++c) {
+          d3[c] = dirs[5][c];
+          for (int f = 4; f >= 0; --f) d3[c] = B.CreateSelect(B.CreateICmpEQ(face, B.getInt32(f)), dirs[f][c], d3[c]);
+        }
+        Value *h = B.CreateZExt(B.CreateOr(handle(t), X.ldc(X.i32(), sg)), I64);
+        Value *li = slice ? B.CreateZExtOrTrunc(slice, I32) : (Value *)UndefValue::get(I32);
+        r = B.CreateCall(X.decl("llvm.nvvm.tex.fetch." + sfx, rt, {I32, I64, I64, F32, F32, F32, I32, F32}),
+                         {B.getInt32(64 | 32 | dimCode(t.dim)), h, B.getInt64(0), d3[0], d3[1], d3[2], li, B.CreateUIToFP(lv, F32)});
+      } else if (t.storage) {
         bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
         r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
                          {B.getInt64((X.rog ? 0x140 : 0x540) | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
