@@ -523,7 +523,7 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
     }
     for(unsigned k=0;k<LT_N(root,events);k++)if(root->events[k].native&&root->events[k].guest==arg->object){
         if(arg->parent!=root->events[k].parent_guest)return 22;
-        return lock_wait.holder="nvg_vfd_root_free:worker_free_event",worker_free_event(o,root,&root->events[k],&arg->status);
+        return lock_wait.holder="nvg_vfd_root_free:worker_free_event",worker_free_event_unlocked(o,root,&root->events[k],&arg->status);
     }
     for(unsigned i=0;i<LT_N(root,channels);i++){
         struct discovery_channel *c=&root->channels[i];if(!c->native)continue;

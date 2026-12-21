@@ -1381,12 +1381,35 @@ static int worker_free_event(struct object *o,struct discovery_root *r,struct di
     fprintf(stderr,"NVG_RM_EVENT_FREE_NATIVE rc=%d status=0x%x\n",rc,q.status);
     return rc;
 }
+static int worker_free_event_unlocked(struct object *o,struct discovery_root *r,struct discovery_event *e,uint32_t *status){
+    /* PA5 (k1-results/pa5-free: event frees held vfd's lock 73 ms): an explicit free of one event, RM's free without
+     * vfd's lock. Entry hidden (guest 0, native pending), object pinned; then cleared, or given back if RM refused.
+     * The caller returns at once and uses neither o, r nor e afterwards. */
+    const uint32_t client=r->handle,guest=e->guest,native=e->native,parent=e->parent_native;const uintptr_t cookie=o->cookie;
+    const unsigned j=(unsigned)(o-objects),k=(unsigned)(e-r->events);
+    struct nvg_rm_free q={.root=client,.parent=parent,.object=native,.status=UINT32_MAX};
+    e->guest=0;e->native=NVG_HEAP_PENDING;o->refs++;
+    nvg_lock_release(&lock,&lock_wait);
+    int rc=root_free(context,cookie,&q);
+    nvg_lock_timed(&lock,&lock_wait);
+    r=find_discovery_root(&objects[j],client);
+    if(!r||k>=LT_N(r,events)||r->events[k].native!=NVG_HEAP_PENDING){
+        fprintf(stderr,"NVG_EVENT_FREE_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+        release_object(j);return rc?rc:16;
+    }
+    e=&r->events[k];e->guest=guest;e->native=native;
+    if(!rc&&(q.root!=client||q.parent!=parent||q.object!=native||q.status==UINT32_MAX))rc=5;
+    if(rc)NVG_UNCERTAIN(&objects[j]);
+    else{*status=q.status;if(!q.status)event_unpin(e);}
+    fprintf(stderr,"NVG_RM_EVENT_FREE_NATIVE rc=%d status=0x%x\n",rc,q.status);
+    release_object(j);return rc;
+}
 /* Events go first: those under one parent (parent_native) or all (0). */
 static int worker_free_events(struct object *o,struct discovery_root *r,uint32_t parent_native,uint32_t *status){
     *status=0;
     for(unsigned k=LT_N(r,events);k>0;k--){
         struct discovery_event *e=&r->events[k-1];
-        if(!e->native||(parent_native&&e->parent_native!=parent_native))continue;
+        if(!e->native||e->native==NVG_HEAP_PENDING||(parent_native&&e->parent_native!=parent_native))continue;
         int rc=worker_free_event(o,r,e,status);if(rc||*status)return rc;
     }
     return 0;
