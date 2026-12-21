@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Same threading as nvgfb_core.h: every call on the work loop (command gate), except the pure helpers, which may run
- * anywhere. Everything that goes to NVKMS is the official 620.70.06 KAPI: the head's output LUT is a surface in the
+ * anywhere. Everything that goes to NVKMS is the official KAPI from the selected OGKM release: the head's output LUT is a surface in the
  * layout nvidia-drm uses for a CRTC gamma (R16G16B16A16, one row, VSS header zeroed, 1025 entries), the cursor is a
  * premultiplied A8R8G8B8 plane named in the head's cursorRequestedConfig. No NVKMS change.
  */

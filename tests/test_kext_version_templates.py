@@ -65,6 +65,15 @@ class KextVersionTemplateTests(unittest.TestCase):
         self.assertEqual(ctl["CFBundleVersion"], "0.3.0")
         self.assertEqual(ctl["NVGNvidiaDriverVersion"], "620.85.02")
 
+    def test_nvgdisplay_reports_the_selected_ogkm_kapi_release(self) -> None:
+        display = (ROOT / "kernel/display/xnu/src/nvgd_os.c").read_text(encoding="utf-8")
+        glue = (ROOT / "kernel/display/xnu/include/nvgd_glue.h").read_text(encoding="utf-8")
+        host_test = (ROOT / "kernel/display/xnu/host/test_nvgd.c").read_text(encoding="utf-8")
+        self.assertIn("return NV_VERSION_STRING;", display)
+        self.assertIn("NV_VERSION_STRING", glue)
+        self.assertIn("strcmp(nvgd_kapi_version(), NV_VERSION_STRING)", host_test)
+        self.assertNotIn('nvgd_kapi_version(), "620.70.06"', host_test)
+
     def test_nvga_rm_backend_version_is_selected_at_build_time(self) -> None:
         backend = (ROOT / "kernel/accel/rm/nvga_rm.c").read_text(encoding="utf-8")
         host_test = (ROOT / "kernel/accel/rm/host/test_nvga_rm.c").read_text(encoding="utf-8")

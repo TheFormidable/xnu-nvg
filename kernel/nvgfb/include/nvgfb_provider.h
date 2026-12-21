@@ -2,7 +2,7 @@
  * NVGFramebuffer: where the KAPI table and the scanout's physical address come from.
  * SPDX-License-Identifier: Apache-2.0
  *
- * NVGDisplay is the sole provider: the official NVIDIA KAPI 620.70.06 over NVGRM,
+ * NVGDisplay is the sole provider: the official NVIDIA KAPI from the selected OGKM release over NVGRM,
  * plus our reference-counted BAR1 mapping contract. The provider nub is
  * NVGDisplayDevice, a child of XnuNvgRM.
  */
@@ -44,7 +44,7 @@ struct nvgfb_display_ptrs {
  * NVGDisplayDevice answers callPlatformFunction("nvgDisplayMemRM", false, &a, 0, 0, 0) with kIOReturnSuccess and
  * a.h_client = NVKMS's RM client of device, a.h_memory = memory's handle in it; kIOReturnBadArgument for NULLs.
  * An NVGDisplay without it answers kIOReturnUnsupported (IOService's default). */
-/* K1 boot 15 (an accepted flip never reported done; 620.70.06's KAPI has no getFlipPendingStatus): NVGDisplayDevice
+/* K1 boot 15 (an accepted flip never reported done; the selected OGKM KAPI has no getFlipPendingStatus implementation): NVGDisplayDevice
  * answers callPlatformFunction("nvgDisplayFlipNotifier", false, &n, 0, 0, 0) with n.fn = its reader of KAPI's
  * per-layer completion notifiers, int fn(void *ctx, NvKmsKapiDevice *, head, layer, op, NvU64 *ts) as
  * nvgfb_notif_fn (nvgfb_core.h). Unsupported from an NVGDisplay without it: flips then rely on FLIP_OCCURRED. */
