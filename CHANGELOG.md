@@ -1,5 +1,14 @@
 # Cambios de xnu-nvg
 
+## 21-dic-2026: migración de build a NVIDIA 620.85.02
+
+- `620.85.02` queda como versión predeterminada del build; OGKM, bibliotecas user-space y firmware se seleccionan desde `driver_versions.py` y se exigen de la misma versión.
+- `prepare_driver.py` verifica el SHA-256 oficial del `.run`, extrae bibliotecas y firmware sin ejecutar el instalador y registra hashes/tamaños del firmware real.
+- NVGRM/K1 genera su allowlist desde los blobs extraídos y validados; ya no reutiliza tamaños/SHA-1 escritos para `620.70.06`.
+- NVGDisplay, NVGA y NVGUVM aceptan el árbol OGKM `620.85.02`; orquestador y CI pasan a usar ese tag.
+- En NVML propio, las consultas RM generales se conservan. Las tablas internas de arquitectura/exportación medidas con `.70.06` quedan bloqueadas en `.85.02` hasta inspeccionar su binario.
+- Esta es una base de build y CI: la validación física de GB207/RTX 5050 con `.85.02` sigue pendiente.
+
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
 ## 21-dic-2026: mejoras de host de improve/r14-p0-p1 (sin instalar todavía)

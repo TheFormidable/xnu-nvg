@@ -1,15 +1,15 @@
 # XNU-NVIDIA-GRAPHICS (XNU-NVG)
 
 Pila de controladores NVIDIA **propios de XNU** para macOS x86_64 (OpenCore) sobre una RTX 5050 (Blackwell, GB207).
-Corre el driver **propietario NVIDIA 620.70.06** sin modificarlo (RM, NVKMS, UVM, ICD Vulkan y compilador) y le pone encima
+La versión objetivo del build pasa a ser **NVIDIA 620.85.02** (RM, NVKMS, UVM, ICD Vulkan y compilador); la última versión con validación física documentada sigue siendo 620.70.06. La migración no se considera validada en GPU hasta completar el arranque K1 y las pruebas en la RTX 5050. El proyecto le pone encima
 solo **adaptadores** a XNU: nuestro código no reimplementa lo que NVIDIA ya ofrece ([docs/ADAPTADORES.md](docs/ADAPTADORES.md)).
 Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
 
-Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
+Rama de trabajo: **`improve/r14-p0-p1`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
 ## 1. Estado (21-dic-2026)
 
-Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
+Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620.85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
 **Arranque actual: `reinicio14-usb`** (19-dic por la noche, desde el USB K1 con B2 y AMFI encendido; preparación y sumas en `k1-results/reinicio14-prep/LEEME.md`). Arrancó sin pánicos ni Xid.
 - Kexts:
@@ -191,8 +191,13 @@ Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el dr
 
 **Orden vigente (Isaac, 17-dic):** primero se arranca desde el **USB K1** (OpenCore separado, F12). Las extensiones de sistema nuevas solo se habilitan así. Cuando el USB funcione, se pasa al **disco interno** (B1/B4). Reiniciar siempre **desde el menú Apple**: los apagados forzados dañan APFS. Todo lo que pide reiniciar va junto en un único reinicio. La guía completa, con pruebas, recogida y vuelta atrás, es [docs/K1-PLAN.md](docs/K1-PLAN.md).
 
-**1. Una vez, el firmware GSP** (se copia verificado por SHA-256 a `/Library/Application Support/xnu-nvg/firmware/620.70.06/`):
-`sudo ~/xnu-nvg/kernel/k1/install_firmware.sh ~/Downloads/NVIDIA-Linux-x86_64-620.70.06.run`
+**1. Una vez, el firmware GSP de 620.85.02** (se verifica el SHA-256 publicado por NVIDIA, se extraen los blobs sin ejecutar el instalador y se genera el manifiesto):
+
+```bash
+cd ~/xnu-nvg
+python3 prepare_driver.py --version 620.85.02 --download
+sudo kernel/k1/install_firmware.sh 620.85.02
+```
 
 **2. Instalar una tanda** (una carpeta `build/<tanda>` con lo que haya de `nvga/`, `nvgfb/`, `nvgmetal/`, `nvggl/`, `vtplugin/`, `nvgrm/` y `nvgdisplay/`). Cada instalador guarda copia y su línea de vuelta atrás en `build/<tanda>/vuelta-atras.txt`:
 

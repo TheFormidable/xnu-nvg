@@ -21,9 +21,9 @@ El proyecto fija las dependencias externas:
 
 | Dependencia | Origen | Pin |
 |---|---|---|
-| NVIDIA open-gpu-kernel-modules | NVIDIA oficial | 620.70.06 |
+| NVIDIA open-gpu-kernel-modules | NVIDIA oficial | 620.85.02 |
 | Vulkan-Headers | Khronos oficial | v1.4.370 |
-| Bibliotecas NVIDIA user-space | Archivo oficial NVIDIA, extraído sin ejecutar su instalador | 620.70.06 y SHA-256 verificado por prepare_driver.py |
+| Bibliotecas NVIDIA user-space | Archivo oficial NVIDIA, extraído sin ejecutar su instalador | 620.85.02 y SHA-256 verificado por prepare_driver.py |
 | LLVM | MacPorts o Homebrew | 18+; preferido 20 |
 
 ## Primera instalación desde macOS limpio
@@ -34,10 +34,10 @@ El único paso manual previo es instalar/aceptar las Apple Command Line Tools, p
 xcode-select --install
 ```
 
-Cuando termine la instalación, clona la rama de trabajo (`claude/nvga-24H241`) y ejecuta el bootstrap completo:
+Cuando termine la instalación, clona la rama de trabajo (`improve/r14-p0-p1`) y ejecuta el bootstrap completo:
 
 ```sh
-git clone --branch claude/nvga-24H241 --depth 1 https://github.com/TheFormidable/xnu-nvg.git
+git clone --branch improve/r14-p0-p1 --depth 1 https://github.com/TheFormidable/xnu-nvg.git
 cd xnu-nvg
 bash tools/build-independent.sh all --install-tools
 ```
@@ -91,21 +91,28 @@ bash tools/build-independent.sh all --install-tools
 
 La instalación de herramientas es opcional y explícita. En Intel, instala MacPorts previamente. Con `--install-tools`, el script instala LLVM/xz/zstd/Python mediante MacPorts y descarga Metal Toolchain con `xcodebuild -downloadComponent MetalToolchain` si hace falta. Nunca instala ni carga los kext del proyecto.
 
+## Selección de versión
+
+El valor predeterminado es `NVG_DRIVER_VERSION=620.85.02`. Para reproducir la versión histórica `620.70.06`, establece esa variable explícitamente antes de ejecutar el orquestador. No mezcles OGKM, bibliotecas ELF ni firmware de versiones distintas. El build `.85.02` sigue siendo compile-only hasta pasar validación física en la RTX 5050; las métricas K1 históricas no se atribuyen a esta versión.
+
 ## Dependencias y rutas
 
 Por defecto se crean bajo `vendor-local/`:
 
-- `ogkm620/`: checkout limpio del tag NVIDIA 620.70.06.
+- `ogkm-620.85.02/`: checkout limpio del tag NVIDIA 620.85.02.
 - `Vulkan-Headers/`: checkout limpio de Khronos v1.4.370.
-- `620.70.06/`: bibliotecas ELF extraídas de NVIDIA-Linux-x86_64-620.70.06.run.
+- `620.85.02/`: bibliotecas ELF extraídas de NVIDIA-Linux-x86_64-620.85.02.run.
 
 Si el archivo NVIDIA no está en `~/Downloads`, establecer `NVG_DRIVER_ARCHIVE`. El script lo descarga si hace falta y verifica el SHA-256 fijado en `prepare_driver.py`. Nunca ejecuta el archivo .run.
 
 Variables opcionales:
 
-- `NVG_OGKM_TREE`: checkout externo del OGKM 620.70.06.
+- `NVG_DRIVER_VERSION`: versión NVIDIA seleccionada; default `620.85.02`.
+- `NVG_DRIVER_ARCHIVE`: ruta alternativa al `.run` oficial (SHA-256 verificado).
+- `NVG_FIRMWARE_DIR`: firmware extraído y verificado para esa misma versión.
+- `NVG_OGKM_TREE`: checkout externo del OGKM 620.85.02.
 - `NVG_VENDOR_ROOT`: raíz alternativa para dependencias locales.
-- `NVG_DRIVER_DIR`: directorio de bibliotecas, debe terminar en `/620.70.06`.
+- `NVG_DRIVER_DIR`: directorio de bibliotecas, debe terminar en `/620.85.02`.
 - `NVG_VULKAN_HEADERS_DIR`: checkout alternativo de Vulkan-Headers.
 - `NVG_VULKAN_INCLUDE`: include alternativo explícito; omite el checkout fijado, pero debe contener `VK_KHR_pipeline_binary`.
 - `LLVM_CONFIG`: ruta a llvm-config.
