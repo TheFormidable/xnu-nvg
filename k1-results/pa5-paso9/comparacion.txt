@@ -1,0 +1,37 @@
+(paso9: 50, 46, bench_pipelines-pa5k-1, bench_eventos; paso7: 50, 46, bench_pipelines-pa5j-1, bench_eventos)
+== vfd WAIT: 18805/3112693/31489 -> 18673/2747917/31558
+nvg_vfd_surface_refresh                         471/1800085/18646 -> 457/1586455/7082
+nvg_vfd_event_poll                                59/189039/46629 -> 41/85581/6659
+nvg_vfd_import_fd                                  15/98333/33066 -> 16/101526/33892
+nvg_vfd_alloc_event                                 37/63163/4555 -> 11/17718/4078
+nvg_vfd_root_alloc:0x80                             29/41882/3137 -> 23/32465/2598
+nvg_vfd_heap                                        26/40303/1944 -> 26/38151/1660
+nvg_vfd_root_free:worker_free_channel               20/32352/2335 -> 21/38381/2510
+nvg_vfd_os_event                                    8/38294/24347 -> 11/20948/4497
+nvg_vfd_root_alloc:0xa06c                           26/30238/1486 -> 26/30160/1296
+nvg_vfd_root_free:free_discovery_heap                9/14993/3460 -> 13/20408/3571
+nvg_vfd_dma_map                                      7/12150/3293 -> 7/12324/3301
+worker_event_trigger_fifo                           10/12173/1475 -> 4/4900/1376
+nvg_vfd_close                                         6/7653/1587 -> 4/5211/1514
+nvg_vfd_register                                      6/7354/1510 -> 5/6806/1864
+worker_extended_query                                 4/6492/3033 -> 1/1293/1293
+nvg_vfd_map_prepare                                   3/4308/1594 -> 0/0/0
+worker_channel_command                                3/3456/1205 -> 1/1106/1106
+nvg_vfd_dma_unmap                                     2/3016/1968 -> 1/2063/2063
+worker_free_event_unlocked                            1/1870/1870 -> 1/2841/2841
+nvg_vfd_context_dma39                                 2/2613/1502 -> 2/2591/1546
+worker_addr_space                                     2/2609/1478 -> 2/2422/1318
+worker_alloc_channel                                  1/2450/2450 -> 0/0/0
+nvg_vfd_root_free                                     2/2419/1225 -> 0/0/0
+nvg_vfd_open                                          2/2207/1142 -> 0/0/0
+nvg_vfd_map_unmap                                     1/1905/1905 -> 0/0/0
+nvg_vfd_root_alloc:0x2080                             1/1151/1151 -> 1/1687/1687
+alloc_extra_heap                                      1/1659/1659 -> 0/0/0
+nvg_vfd_root_alloc:0x73                               1/1375/1375 -> 1/1052/1052
+nvg_vfd_va_dup                                        1/1215/1215 -> 0/0/0
+nvg_vfd_root_alloc:0x9096                             1/1100/1100 -> 0/0/0
+== guest_fd WAIT: 1195/208588/7105 -> 934/203481/10493
+nvg_guest_close                                   36/188821/11388 -> 32/176482/7255
+nvg_guest_open_control                              10/22113/6792 -> 8/19205/4986
+nvg_guest_gpu_info                                  5/21304/11308 -> 5/20131/10273
+nvg_guest_release_claim                               1/1200/1200 -> 1/1237/1237
