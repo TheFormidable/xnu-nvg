@@ -1,5 +1,5 @@
 /*
- * NVGFramebuffer: IOFramebuffer over NVIDIA's NVKMS (official nvkms-kapi.h 620.70.06). Phase: one display, its
+ * NVGFramebuffer: IOFramebuffer over NVIDIA's NVKMS (official nvkms-kapi.h from the selected OGKM release). Phase: one display, its
  * native mode, a CPU-visible scanout buffer in VRAM, hotplug, DPMS, EDID to
  * IODisplay, hardware vblank, gamma (output LUT) and hardware cursor (nvgfb_gc). No acceleration (NVGAccelerator).
  * SPDX-License-Identifier: Apache-2.0

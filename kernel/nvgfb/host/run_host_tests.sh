@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Host unit tests of the NVGFramebuffer core against NVIDIA's official 620.70.06 headers (no GPU, no IOKit).
-# usage: run_host_tests.sh <open-gpu-kernel-modules 620.70.06 tree> <out>
+# Host unit tests of NVGFramebuffer core against selected NVIDIA KAPI headers (no GPU, no IOKit).
+# usage: run_host_tests.sh <selected supported OGKM tree> <out>
 set -euo pipefail
 T=$(cd "$1" && pwd); mkdir -p "$2"; O=$(cd "$2" && pwd)
+NVERSION=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
+case "$NVERSION" in 620.70.06|620.85.02) ;; *) echo "unsupported NVIDIA KAPI version: $NVERSION" >&2; exit 2;; esac
+NVG_KAPI_VERSION_DEFINE="-DNVGFB_KAPI_VERSION=\"$NVERSION\""
 X=$(cd "$(dirname "$0")/.." && pwd)
 CC=${CC:-gcc}
 inc() {
@@ -15,15 +18,15 @@ inc() {
 SAN="-fsanitize=address,undefined -fno-sanitize-recover=all -g -O1"
 W="-std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-initializers"
 # core: the strict warnings the kext build uses on our code
-$CC $SAN $W -Wshadow -Wconversion -Wno-sign-conversion $(inc "$T/src/nvidia-modeset/kapi/interface") \
+$CC $SAN $W "$NVG_KAPI_VERSION_DEFINE" -Wshadow -Wconversion -Wno-sign-conversion $(inc "$T/src/nvidia-modeset/kapi/interface") \
     -c "$X/src/nvgfb_core.c" -o "$O/nvgfb_core.o"
-$CC $SAN $W -Wshadow -Wconversion -Wno-sign-conversion $(inc "$T/src/nvidia-modeset/kapi/interface") \
+$CC $SAN $W "$NVG_KAPI_VERSION_DEFINE" -Wshadow -Wconversion -Wno-sign-conversion $(inc "$T/src/nvidia-modeset/kapi/interface") \
     -c "$X/src/nvgfb_gc.c" -o "$O/nvgfb_gc.o"
-$CC $SAN $W $(inc "$T/src/nvidia-modeset/kapi/interface") -c "$X/host/test_core.c" -o "$O/test_core.o"
+$CC $SAN $W "$NVG_KAPI_VERSION_DEFINE" $(inc "$T/src/nvidia-modeset/kapi/interface") -c "$X/host/test_core.c" -o "$O/test_core.o"
 $CC $SAN -o "$O/test_core" "$O/nvgfb_core.o" "$O/nvgfb_gc.o" "$O/test_core.o"
 "$O/test_core" | tee "$O/test_core.txt"
 # gamma, hardware cursor and scanout reserve (nvgfb_gc)
-$CC $SAN $W $(inc "$T/src/nvidia-modeset/kapi/interface") -c "$X/host/test_gc.c" -o "$O/test_gc.o"
+$CC $SAN $W "$NVG_KAPI_VERSION_DEFINE" $(inc "$T/src/nvidia-modeset/kapi/interface") -c "$X/host/test_gc.c" -o "$O/test_gc.o"
 $CC $SAN -o "$O/test_gc" "$O/nvgfb_core.o" "$O/nvgfb_gc.o" "$O/test_gc.o"
 "$O/test_gc" | tee "$O/test_gc.txt"
 # HDR capability of the sink from its EDID (nvgfb_hdr), pure

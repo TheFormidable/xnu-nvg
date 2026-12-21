@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * NVGFramebuffer is to macOS what nvidia-drm is to Linux: a client of NVIDIA's NVKMS through the official
- * nvkms-kapi.h of 620.70.06, unmodified. NVKMS (ported by NVGDisplay) owns the display engine: DCB connectors,
+ * nvkms-kapi.h from the selected, unmodified OGKM release. NVKMS (ported by NVGDisplay) owns the display engine: DCB connectors,
  * link training, EDID parsing, mode validation, HDMI/DP, vblank. This core only decides WHAT to ask for (which
  * display, head, mode, scanout surface, flip) and turns NVKMS answers into the shapes IOFramebuffer needs.
  *
@@ -19,7 +19,9 @@ extern "C" {   /* NVIDIA's headers have no C++ guards; NVGDisplay defines these 
 #endif
 #include "nvkms-kapi.h"
 
-#define NVGFB_KAPI_VERSION   "620.70.06"
+#ifndef NVGFB_KAPI_VERSION
+#error "NVGFB_KAPI_VERSION must be set from the selected OGKM version.mk"
+#endif
 #define NVGFB_MAX_DISPLAYS   (NVKMS_KAPI_MAX_CONNECTORS * 2)
 #define NVGFB_MAX_MODES      64
 #define NVGFB_MAX_MODE_SCAN  4096      /* getDisplayMode indices tried before giving up (NVKMS lists < 1000) */
@@ -30,7 +32,7 @@ extern "C" {   /* NVIDIA's headers have no C++ guards; NVGDisplay defines these 
 enum nvgfb_status {
     NVGFB_OK = 0,
     NVGFB_ERR_ARGS,
-    NVGFB_ERR_VERSION,          /* KAPI table versionString is not 620.70.06 */
+    NVGFB_ERR_VERSION,          /* KAPI table versionString differs from the selected OGKM release */
     NVGFB_ERR_TABLE,            /* a KAPI entry this core needs is NULL */
     NVGFB_ERR_ALLOC_DEVICE,
     NVGFB_ERR_OWNERSHIP,
@@ -166,7 +168,8 @@ struct nvgfb_flip {
 /* After a cancel, vblanks to wait for a witness before the flip is dropped in software (its surface kept busy). */
 #define NVGFB_CANCEL_VBLANKS  120u
 
-/* NVGDisplay's reading of KAPI's per-layer completion notifiers (620.70.06 has no getFlipPendingStatus).
+/* NVGDisplay's reading of KAPI's per-layer completion notifiers. This port uses these notifiers rather than relying
+ * on getFlipPendingStatus, which is not part of the current completion path.
  * op NVGFB_NOTIF_ARM: reset the slot the next commit on (head, layer) will use, before that commit.
  * op NVGFB_NOTIF_QUERY: 1 when the slot of the last commit says finished (*ts: its timestamp, 0 if none), 0 when
  * not yet, -1 when it cannot be read. */

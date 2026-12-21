@@ -28,6 +28,7 @@ NVI=(-isystem "$KAPI" -isystem "$T/src/nvidia-modeset/interface" -isystem "$T/sr
      -isystem "$T/src/common/sdk/nvidia/inc" -isystem "$T/kernel-open/common/inc"
      -isystem "$T/src/common/unix/common/inc" -isystem "$T/src/common/shared/inc")
 COMMON=(-arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL
+        "-DNVGFB_KAPI_VERSION=\"$NVERSION\""
         -isystem "$KH" -I "$X/include" -I "$X/../audio/include" "${NVI[@]}" -Wall -Werror -Wno-unused-command-line-argument)
 mkdir -p "$O/obj-$V"
 xcrun clang "${COMMON[@]}" -std=gnu11 -c "$X/src/nvgfb_core.c" -o "$O/obj-$V/nvgfb_core.o"

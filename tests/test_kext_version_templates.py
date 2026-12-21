@@ -85,6 +85,17 @@ class KextVersionTemplateTests(unittest.TestCase):
         self.assertIn("NVGA_EXPECTED_RM_VERSION", build)
         self.assertIn("-DNVGA_EXPECTED_RM_VERSION=", build)
 
+    def test_nvgfb_kapi_version_comes_from_selected_ogkm_release(self) -> None:
+        header = (ROOT / "kernel/nvgfb/include/nvgfb_core.h").read_text(encoding="utf-8")
+        builder = (ROOT / "kernel/nvgfb/build_kext.sh").read_text(encoding="utf-8")
+        host = (ROOT / "kernel/nvgfb/host/run_host_tests.sh").read_text(encoding="utf-8")
+        self.assertIn("#ifndef NVGFB_KAPI_VERSION", header)
+        self.assertNotIn('NVGFB_KAPI_VERSION   "620.70.06"', header)
+        self.assertIn("NVGFB_KAPI_VERSION=", builder)
+        self.assertIn("NVERSION", builder)
+        self.assertIn("version.mk", host)
+        self.assertIn("NVGFB_KAPI_VERSION", host)
+
     def test_templates_do_not_hardcode_old_driver_version(self) -> None:
         for relative in ("kernel/xnu/kext/Info.plist.in", "kernel/display/xnu/kext/Info.plist.in"):
             with self.subTest(template=relative):
