@@ -1,4 +1,5 @@
 /* NVGVideo's VideoToolbox-shaped layer. See nvg_vt.h. Apache-2.0. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "nvg_vt.h"
@@ -10,6 +11,7 @@ struct nvg_vt {
     nvg_vt_ops ops;
     int annexb;
     uint64_t host_frames;                /* PA7: frames written straight into the buffer's pages */
+    uint64_t host_moved;                 /* PA7: frames whose kept import was on pages the surface no longer uses */
 };
 
 static int status_of(int rc)
@@ -81,6 +83,8 @@ static int emit(nvg_vt *s, const nvg_frame *fr, int nf, char *why, size_t why_le
                 const char *hk = getenv("NVGVIDEO_HOST");
                 rc = nvg_vdec_read_host(s->d, &fr[i], b.plane, b.stride, hk && hk[0] == '2' ? b.key : 0, &s->ops.keep, why, why_len);
                 s->host_frames += rc == NVG_VIDEO_OK;
+                if (rc == NVG_VIDEO_E_UNSUPPORTED && strstr(why, "pages moved") && s->host_moved++ < 8)
+                    fprintf(stderr, "NVGVideo: %s\n", why);   /* PA7: the evidence for the flicker of kept imports */
             }
             if (rc == NVG_VIDEO_E_UNSUPPORTED) rc = nvg_vdec_read(s->d, &fr[i], b.plane, b.stride, why, why_len);
             st = status_of(rc);

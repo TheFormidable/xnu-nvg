@@ -399,6 +399,7 @@ struct nvg_vdec {
     struct hostimp { uint64_t key, base, size, used; VkBuffer b; VkDeviceMemory m; nvg_host_keep keep; } host[8];
     uint64_t host_clock;
     struct hostimp host_tmp;             /* the import of a frame read without a key */
+    uint64_t host_moved;                 /* PA7: kept imports found on pages the surface no longer uses */
 };
 
 static void buf_destroy(nvg_vdec *d, buf *b)
@@ -1560,8 +1561,22 @@ int nvg_vdec_read_host(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const s
     img_barrier(d, cb, img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, rest, (uint32_t)f->slot, 1, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT,
                 VK_PIPELINE_STAGE_2_VIDEO_DECODE_BIT_KHR, VK_ACCESS_2_VIDEO_DECODE_READ_BIT_KHR | VK_ACCESS_2_VIDEO_DECODE_WRITE_BIT_KHR);
     v->vk.EndCommandBuffer(cb);
+    /* A kept import pins the physical pages it was made on. If the surface got other pages at the same address since
+     * (Angry Birds' video flickered with kept imports, reinicio14), the GPU writes the old ones and the picture keeps its
+     * previous content. So the first 16 bytes of each plane are set to the complement of what they hold; a GPU write
+     * that lands changes them (a frame equal to the complement of the last one in 16 bytes is not a real case). Unchanged:
+     * the import is dropped and the frame read the CPU way; the next one imports the new pages. */
+    uint8_t canary[2][16]; size_t cn = (size_t)f->width * bps < 16 ? 0 : 16;
+    if (h && cn)
+        for (int p = 0; p < 2; p++) for (size_t k = 0; k < cn; k++) { canary[p][k] = (uint8_t)~dst[p][k]; dst[p][k] = canary[p][k]; }
     rc = submit_wait(d, cb, why, wl);    /* the writes are in the pages when the fence signals (coherent memory) */
     if (!h) host_drop(d, &d->host_tmp);
+    else if (!rc && cn && (!memcmp(dst[0], canary[0], cn) || !memcmp(dst[1], canary[1], cn))) {
+        host_drop(d, h);
+        d->host_moved++;
+        say(why, wl, "the surface's pages moved under its import (%llu times): re-imported at the next frame", (unsigned long long)d->host_moved);
+        return NVG_VIDEO_E_UNSUPPORTED;
+    }
     return rc;
 }
 
