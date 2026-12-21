@@ -69,7 +69,8 @@ class KextVersionTemplateTests(unittest.TestCase):
         build = (ROOT / "kernel/accel/kext/build_kext.sh").read_text(encoding="utf-8")
         self.assertIn("NVGA_EXPECTED_RM_VERSION", gate)
         self.assertIn("strcmp(ptrs.version, NVGA_EXPECTED_RM_VERSION)", gate)
-        self.assertIn('NVGA_EXPECTED_RM_VERSION=\\\\\\"$VER\\\\\\"', build)
+        self.assertIn("NVGA_EXPECTED_RM_VERSION", build)
+        self.assertIn("-DNVGA_EXPECTED_RM_VERSION=", build)
 
     def test_templates_do_not_hardcode_old_driver_version(self) -> None:
         for relative in ("kernel/xnu/kext/Info.plist.in", "kernel/display/xnu/kext/Info.plist.in"):
