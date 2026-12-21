@@ -569,9 +569,13 @@ struct Ctx {
       {32, {1, 4, 5}}, {33, {2, 4, 5}}, {34, {3, 4, 5}}, {35, {4, 4, 5}}, {36, {1, 4, 4}}, {37, {2, 4, 4}}, {38, {3, 4, 4}}, {39, {4, 4, 4}},
       {45, {1, 1, 4}}, {46, {1, 1, 5}}, {47, {1, 1, 2}}, {48, {1, 1, 3}}, {49, {1, 2, 4}}, {50, {1, 2, 5}}, {51, {1, 2, 2}}, {52, {1, 2, 3}},
       {53, {1, 2, 1}}};
-    auto fi = fmts.find(at->second.fmt);
-    if (fi == fmts.end()) fail("unsupported", "kernel stage-in attribute format " + Twine(at->second.fmt) + " (packed formats) is not fetched yet");
-    const F f = fi->second;
+    // the packed 32-bit formats (MTLAttributeFormat 40 Int1010102Normalized, 41 UInt1010102Normalized, 42
+    // UChar4Normalized_BGRA): one word, its fields to floats as Metal's vertex fetch does (PB7)
+    const unsigned fmtv = at->second.fmt;
+    const bool packed = fmtv == 40 || fmtv == 41 || fmtv == 42;
+    auto fi = fmts.find(fmtv);
+    if (!packed && fi == fmts.end()) fail("unsupported", "kernel stage-in attribute format " + Twine(fmtv) + " is not fetched yet");
+    const F f = packed ? F{4, 4, 0} : fi->second;
     // the element index
     Value *gid = sreg3(44, "nv.glv.adjust_workgroup_id"), *sz = sreg3(41, "nv.glv.adjust_workgroup_size"), *lid = sreg3(38, "nv.glv.adjust_local_id");
     Value *base = UndefValue::get(gid->getType());
@@ -597,9 +601,34 @@ struct Ctx {
     Type *et = ty->getScalarType();
     unsigned k = ty->isVectorTy() ? cast<FixedVectorType>(ty)->getNumElements() : 1;
     Value *out = k > 1 ? (Value *)UndefValue::get(ty) : nullptr, *one = nullptr;
+    Value *pk[4] = {};
+    if (packed) {
+      if (!et->isFloatingPointTy()) fail("stage", "stage-in attribute " + Twine(loc) + ": a normalized format for an integer argument");
+      auto *w = B.CreateLoad(i32(), ep);
+      w->setAlignment(Align(4));
+      for (unsigned c = 0; c < 4; ++c) {
+        if (fmtv == 42) {   // bytes b, g, r, a in memory
+          Value *b = B.CreateAnd(B.CreateLShr(w, B.getInt32(8 * (c == 0 ? 2 : c == 2 ? 0 : c))), B.getInt32(0xff));
+          pk[c] = B.CreateFMul(B.CreateUIToFP(b, f32()), ConstantFP::get(f32(), 1.0 / 255.0));
+          continue;
+        }
+        const unsigned bits = c == 3 ? 2 : 10, sh = 10 * c;
+        if (fmtv == 41) {
+          Value *b = B.CreateAnd(B.CreateLShr(w, B.getInt32(sh)), B.getInt32((1u << bits) - 1));
+          pk[c] = B.CreateFMul(B.CreateUIToFP(b, f32()), ConstantFP::get(f32(), 1.0 / double((1u << bits) - 1)));
+        } else {   // signed fields: shift up to the sign bit, arithmetic shift down
+          Value *b = B.CreateAShr(B.CreateShl(w, B.getInt32(32 - sh - bits)), B.getInt32(32 - bits));
+          pk[c] = B.CreateBinaryIntrinsic(Intrinsic::maxnum, B.CreateFMul(B.CreateSIToFP(b, f32()), ConstantFP::get(f32(), 1.0 / double((1u << (bits - 1)) - 1))),
+                                         ConstantFP::get(f32(), -1.0));
+        }
+      }
+    }
     for (unsigned c = 0; c < k; ++c) {
       Value *e;
-      if (c < f.n) {
+      if (packed && c < 4) {
+        e = pk[c];
+        if (e->getType() != et) e = et->getPrimitiveSizeInBits() > 32 ? B.CreateFPExt(e, et) : B.CreateFPTrunc(e, et);
+      } else if (c < f.n) {
         auto *li = B.CreateLoad(ct, B.CreateGEP(ct, ep, B.getInt64(c)));
         li->setAlignment(Align(f.bytes));
         e = li;
