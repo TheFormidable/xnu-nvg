@@ -146,31 +146,29 @@ if [ -n "$LC" ]; then
 fi
 if [ -z "$LC" ]; then
   for p in \
-    /opt/local/libexec/llvm-21/bin/llvm-config \
     /opt/local/libexec/llvm-20/bin/llvm-config \
-    /opt/local/libexec/llvm-19/bin/llvm-config \
-    /opt/local/libexec/llvm-18/bin/llvm-config \
-    /usr/local/opt/llvm@21/bin/llvm-config \
     /usr/local/opt/llvm@20/bin/llvm-config \
-    /usr/local/opt/llvm@19/bin/llvm-config \
-    /usr/local/opt/llvm@18/bin/llvm-config \
+    /opt/local/libexec/llvm-21/bin/llvm-config \
+    /usr/local/opt/llvm@21/bin/llvm-config \
     /usr/local/opt/llvm/bin/llvm-config; do
-    if [ -x "$p" ]; then LC=$p; break; fi
+    # air2nvvm uses the LLVM 20 API (Intrinsic::getOrInsertDeclaration, iterator insertion): an older one already on
+    # the Mac (a CI runner ships llvm@18) is skipped, not taken
+    if [ -x "$p" ] && [ "$("$p" --version | cut -d. -f1)" -ge 20 ]; then LC=$p; break; fi
   done
 fi
 if [ -z "$LC" ] && [ "$INSTALL_TOOLS" = 1 ]; then
   if command -v port >/dev/null 2>&1; then sudo port install llvm-20
   elif command -v brew >/dev/null 2>&1; then brew install llvm@20
-  else die "LLVM 18+ missing; install llvm@20 with Homebrew or MacPorts"
+  else die "LLVM 20+ missing; install llvm@20 with Homebrew or MacPorts"
   fi
   for p in /opt/local/libexec/llvm-20/bin/llvm-config /usr/local/opt/llvm@20/bin/llvm-config; do
     if [ -x "$p" ]; then LC=$p; break; fi
   done
 fi
-[ -n "$LC" ] && [ -x "$LC" ] || die "LLVM 18+ missing; set LLVM_CONFIG or install llvm@20"
+[ -n "$LC" ] && [ -x "$LC" ] || die "LLVM 20+ missing; set LLVM_CONFIG or install llvm@20"
 LLVM_VERSION=$("$LC" --version)
 LLVM_MAJOR=$(printf '%s' "$LLVM_VERSION" | cut -d. -f1)
-[ "$LLVM_MAJOR" -ge 18 ] || die "LLVM 18+ required; found $LLVM_VERSION"
+[ "$LLVM_MAJOR" -ge 20 ] || die "LLVM 20+ required (air2nvvm); found $LLVM_VERSION"
 LLVM_BIN=$(cd "$(dirname "$LC")" && pwd -P)
 [ -x "$LLVM_BIN/llvm-as" ] || die "llvm-as missing beside $LC"
 READ_ELF=$(printenv NVG_READELF 2>/dev/null || true)
