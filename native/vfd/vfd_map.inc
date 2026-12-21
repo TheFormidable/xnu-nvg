@@ -613,35 +613,53 @@ int nvg_vfd_import_fd(nvg_vfd self,nvg_vfd from,struct nvg_rm_control *arg,const
             else for(k=0;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
             if(!rc&&k>=DISCOVERY_HEAP_EXTRA_MAX)rc=28;
             if(!rc){
+                /* PA5 (k1-results/pa5-free: imports held vfd's lock 80 ms, 33 ms peaks): the slot is reserved and both
+                 * objects pinned; RM's index query and import run without vfd's lock, recorded only if the reservation
+                 * is still there. */
+                const uint32_t client=r->handle,dev=r->device_native;const uintptr_t scookie=s->cookie,ecookie=e->cookie;
+                const uint64_t esize=e->export_size,emap=e->export_map_bytes;
+                const unsigned js=(unsigned)(s-objects),je=(unsigned)(e-objects);
+                r->heaps[k].handle=NVG_HEAP_PENDING;if(k>=r->heaps_hw)r->heaps_hw=k+1;
+                s->refs++;e->refs++;
+                nvg_lock_release(&lock,&lock_wait);
                 uint32_t idx=0;
-                rc=index_query(context,e->cookie,&idx);
+                rc=index_query(context,ecookie,&idx);
                 if(!rc&&idx>INT32_MAX)rc=5;
-                if(!rc){
-                    struct nvg_import_fd data={.fd=(int32_t)idx,.type=1,.device=r->device_native,.parent=r->device_native,
-                        .object=input->object};
+                struct nvg_rm_control q={.status=UINT32_MAX};
+                struct nvg_import_fd data={0};int sent=0;
+                if(!rc){sent=1;
+                    data=(struct nvg_import_fd){.fd=(int32_t)idx,.type=1,.device=dev,.parent=dev,.object=input->object};
                     const struct nvg_import_fd before=data;
-                    struct nvg_rm_control q={.client=r->handle,.object=r->handle,.cmd=NVG_IMPORT_OBJECT_FD,
+                    q=(struct nvg_rm_control){.client=client,.object=client,.cmd=NVG_IMPORT_OBJECT_FD,
                         .params=(uintptr_t)&data,.size=sizeof(data),.status=UINT32_MAX};
-                    rc=root_discovery(context,s->cookie,&q);
-                    if(!rc&&(q.client!=r->handle||q.object!=r->handle||q.cmd!=NVG_IMPORT_OBJECT_FD||q.flags||
+                    rc=root_discovery(context,scookie,&q);
+                    if(!rc&&(q.client!=client||q.object!=client||q.cmd!=NVG_IMPORT_OBJECT_FD||q.flags||
                        q.params!=(uintptr_t)&data||q.size!=sizeof(data)||q.status==UINT32_MAX||
                        memcmp(&data,&before,sizeof(data))))rc=5;
+                }
+                nvg_lock_timed(&lock,&lock_wait);
+                r=find_discovery_root(&objects[js],client);
+                if(!r||k>=r->heaps_hw||r->heaps[k].handle!=NVG_HEAP_PENDING){
+                    fprintf(stderr,"NVG_IMPORT_FD_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+                    if(!rc)rc=16;
+                }else{
+                    r->heaps[k].handle=0;
                     /* a transport failure may have committed the dup: the root's names are no longer known */
-                    if(rc)NVG_UNCERTAIN(s);
+                    if(rc){if(sent)NVG_UNCERTAIN(s);}
                     else{
                         if(!q.status){
-                            r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=e->export_size};
+                            r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.size=esize};
                             /* B5: the import of a plainly mappable heap of this process maps as the heap did (the same
                              * pages: a device made again after a GPU fault reads the old device's host-visible memory) */
-                            if(e->export_map_bytes)
+                            if(emap)
                                 r->heaps[k].mapping=(struct discovery_subres){.guest=input->object,.native=input->object,
-                                    .cls=NVG_HEAP_MAP_KIND,.map={.bytes=e->export_map_bytes}};
-                            if(k>=r->heaps_hw)r->heaps_hw=k+1;
+                                    .cls=NVG_HEAP_MAP_KIND,.map={.bytes=emap}};
                         }
                         arg->status=q.status;
                     }
-                    fprintf(stderr,"NVG_IMPORT_FD_NATIVE rc=%d status=0x%x size=0x%llx\n",rc,q.status,(unsigned long long)e->export_size);
                 }
+                fprintf(stderr,"NVG_IMPORT_FD_NATIVE rc=%d status=0x%x size=0x%llx\n",rc,q.status,(unsigned long long)esize);
+                release_object(je);release_object(js);
             }
         }
     }
@@ -796,7 +814,7 @@ static int sparse_unbind(struct object *o,struct discovery_root *r,struct discov
     *status=q.status;if(!q.status)*b=(struct discovery_sparse_bind){0};
     return 0;
 }
-static int free_discovery_heap(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){
+static int free_discovery_heap_at(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg,int unlocked){
     uint32_t *slot=arg->object&&arg->object==r->heap_virtual?&r->heap_virtual:&r->heap_memory;
     struct discovery_heap_extra *extra=NULL;
     if(arg->object)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle==arg->object){extra=&r->heaps[k];slot=&extra->handle;break;}
@@ -858,8 +876,29 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
         if(getenv("NVG_VM_TRACE"))fprintf(stderr,"NVG_VM_TRACE heap free 0x%x with mapping address=0x%llx claimed=%u\n",arg->object,(unsigned long long)extra->mapping.map.address,extra->mapping.claimed);
         uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=*slot,.status=UINT32_MAX};
-    int rc=root_free(context,o->cookie,&q);
-    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=*slot||q.status==UINT32_MAX))rc=5;
+    int rc;
+    if(unlocked&&extra){
+        /* PA5 (k1-results/pa5-free: heap frees held vfd's lock 54 ms): every dependency is gone, so RM's free of
+         * the memory itself runs without vfd's lock. The entry is kept pending (handle NVG_HEAP_PENDING), the
+         * object pinned; afterwards it is cleared, or given back if RM refused. The caller returns at once. */
+        const uint32_t client=r->handle,handle=extra->handle,parent=r->device_native;const uintptr_t cookie=o->cookie;
+        const unsigned j=(unsigned)(o-objects),k=(unsigned)(extra-r->heaps);
+        extra->handle=NVG_HEAP_PENDING;o->refs++;
+        nvg_lock_release(&lock,&lock_wait);
+        rc=root_free(context,cookie,&q);
+        nvg_lock_timed(&lock,&lock_wait);
+        r=find_discovery_root(&objects[j],client);
+        if(!r||k>=r->heaps_hw||r->heaps[k].handle!=NVG_HEAP_PENDING){
+            fprintf(stderr,"NVG_HEAP_FREE_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+            release_object(j);return rc?rc:16;
+        }
+        extra=&r->heaps[k];extra->handle=handle;slot=&extra->handle;
+        if(!rc&&(q.root!=client||q.parent!=parent||q.object!=handle||q.status==UINT32_MAX))rc=5;
+        o=&objects[j];release_object(j);   /* o stays valid: the fd holds its own reference */
+    }else{
+        rc=root_free(context,o->cookie,&q);
+        if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=*slot||q.status==UINT32_MAX))rc=5;
+    }
     if(rc){NVG_UNCERTAIN(o);return rc;}
     if(!q.status){
         /* a later heap may get the same handle: no UVM record keeps naming this one */
@@ -869,6 +908,7 @@ static int free_discovery_heap(struct object *o,struct discovery_root *r,struct 
     fprintf(stderr,"NVG_HEAP_FREE_NATIVE object=0x%x result=0x%x\n",q.object,q.status);
     arg->status=q.status;return 0;
 }
+static int free_discovery_heap(struct object *o,struct discovery_root *r,struct nvg_rm_free *arg){return free_discovery_heap_at(o,r,arg,0);}
 static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg_heap32 *arg,int kind){
     const struct nvg_heap_alloc *in=&arg->data.alloc;
     int virt=kind>=2,sparse=kind>=3;

@@ -544,7 +544,7 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
     if(root->display_native&&arg->object==root->display_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_display",free_discovery_display(o,root,arg);
     if(root->cc_native&&arg->object==root->cc_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_cc",free_discovery_cc(o,root,arg);
     if(root->legacy_native&&arg->object==root->legacy_guest)return lock_wait.holder="nvg_vfd_root_free:free_discovery_legacy",free_discovery_legacy(o,root,arg);
-    for(unsigned k=0;k<root->heaps_hw;k++)if(root->heaps[k].handle&&root->heaps[k].handle==arg->object)return lock_wait.holder="nvg_vfd_root_free:free_discovery_heap",free_discovery_heap(o,root,arg);
+    for(unsigned k=0;k<root->heaps_hw;k++)if(root->heaps[k].handle&&root->heaps[k].handle==arg->object)return lock_wait.holder="nvg_vfd_root_free:free_discovery_heap",free_discovery_heap_at(o,root,arg,1);
     if((root->heap_virtual&&arg->object==root->heap_virtual)||(root->heap_memory&&arg->object==root->heap_memory))return lock_wait.holder="nvg_vfd_root_free:free_discovery_heap",free_discovery_heap(o,root,arg);
     if(xvres_slot(root,arg->object)>=0)return lock_wait.holder="nvg_vfd_root_free:free_discovery_xvres",free_discovery_xvres(o,root,arg);
     if(xva_slot(root,arg->object)>=0)return lock_wait.holder="nvg_vfd_root_free:free_discovery_xva",free_discovery_xva(o,root,arg);
