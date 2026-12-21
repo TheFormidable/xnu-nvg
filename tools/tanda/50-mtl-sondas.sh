@@ -5,6 +5,8 @@
 R=${1:?carpeta de resultados}; mkdir -p "$R/bin" || exit 2
 X=$(cd "$(dirname "$0")/../.." && pwd); S=$X/tools/tanda/sondas
 B=${NVGMETAL_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}; PL=$B/Contents/MacOS/NVGVideoDecoder
+# the video probes measure the runtime under test: NVG_RUNTIME_LIB if given, else the bundle's own (k1-results/pa5-paso9)
+RT=${NVG_RUNTIME_LIB:-$B/Contents/MacOS/libnvg_vulkan.dylib}
 AB=/Applications/AngryBirdsReloaded.app/Contents/Resources/Data/StreamingAssets/Videos   # solo se leen sus MP4, el juego no se abre
 MP4S=${NVG_TANDA_MP4:-"$AB/RELOADED_Tutorial_Wingman_1920x1080_30fps_h264_2mbit.mp4 $X/../vt-census/qt/iuno.mp4"}
 FW="-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework CoreImage -framework CoreGraphics -framework MetalFX
@@ -55,7 +57,7 @@ for m in $MP4S; do
   k=$(basename "$m" .mp4 | cut -c1-40)
   # bgra: destino BGRA + MetalCompatibility (como Angry Birds), hw contra sw, cuenta negros y repetidos
   if [ ! -x "$R/bin/bgra" ]; then xcrun clang -fobjc-arc -O1 -w $FW "$S/bgra.m" -o "$R/bin/bgra" > "$R/bgra.build.txt" 2>&1; fi
-  NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/bgra" "$m" 90 > "$R/bgra-$k.txt" 2>&1; rc=$?
+  NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL NVG_RUNTIME_LIB=$RT to 120 "$R/bin/bgra" "$m" 90 > "$R/bgra-$k.txt" 2>&1; rc=$?
   l=$(grep -a 'BGRA hw vs sw' "$R/bgra-$k.txt" | cut -c1-220)
   if [ $rc = 142 ]; then chk FAIL VID 'VTDecompressionSession(BGRA)' "$k COLGADO"
   elif [[ $l == *'-> PASS' ]]; then chk PASS VID 'VTDecompressionSession(BGRA)' "$k: $l"
@@ -63,7 +65,7 @@ for m in $MP4S; do
   # vtref: framemd5 de 60 cuadros, --sw (oráculo) contra --hw (NVGVideoDecoder)
   [ -x "$R/bin/vtref" ] || xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$X/metal/video/gpu/vtref.m" -o "$R/bin/vtref" > "$R/vtref.build.txt" 2>&1
   to 120 "$R/bin/vtref" --sw --frames 60 "$m" "$R/$k-sw.md5" > "$R/vtref-$k-sw.txt" 2>&1
-  NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/vtref" --hw --frames 60 "$m" "$R/$k-hw.md5" > "$R/vtref-$k-hw.txt" 2>&1; rc=$?
+  NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL NVG_RUNTIME_LIB=$RT to 120 "$R/bin/vtref" --hw --frames 60 "$m" "$R/$k-hw.md5" > "$R/vtref-$k-hw.txt" 2>&1; rc=$?
   r=$(python3 -I - "$R/$k-sw.md5" "$R/$k-hw.md5" <<'PY'
 import sys
 def L(p):
