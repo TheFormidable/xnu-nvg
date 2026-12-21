@@ -4093,6 +4093,9 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
     for (auto &b : blocks(dt.substr(ta, tz - ta))) {
       std::string v = b.second; const std::string &k = b.first;
       if ((k == "glvSOLIDVersion" || k == "canReplaceConstantDepth") && ob.count(k)) v = ob[k];
+      // ray query: the RT cores' generation of sm_120 (4, as the driver's compile on the GPU; the compute template was
+      // derived without a GPU and says 0, which compiles a traversal that hits nothing)
+      else if (!strcmp(s, "dp") && k == "ttuGeneration" && bc.find("nv_rq_trace") != std::string::npos) v = "  ttuGeneration:   4";
       else if (!strcmp(s, "dp") && (k == "shaderModuleHash" || k == "appHash")) v = "  " + k + ": " + hex(k == "shaderModuleHash" ? h0 : h1, 16);
       else if (!strcmp(s, "cgopts") && k == "totalSharedMemory") v = "  totalSharedMemory: " + hex(shared, 8);
       else if (!strcmp(s, "cgopts") && (k == "numCtaRegTargets" || k == "ctaRegTargets") && model == 5) {
