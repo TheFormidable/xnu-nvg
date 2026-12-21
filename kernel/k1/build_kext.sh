@@ -96,7 +96,9 @@ xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -Xli
 say "executable: $(stat -f %z "$B/Contents/MacOS/XnuNvgRM") bytes"
 
 # 4 -------------------------------------------------------------------------------------------------------------------
-sed "s/@BUNDLE_ID@/$ID/g" "$X/kext/Info.plist.in" > "$B/Contents/Info.plist"
+sed -e "s/@BUNDLE_ID@/$ID/g" -e "s/@NVIDIA_VERSION@/$VER/g" "$X/kext/Info.plist.in" > "$B/Contents/Info.plist"
+grep -q "@[A-Z_][A-Z_]*@" "$B/Contents/Info.plist" && die "unexpanded Info.plist placeholder"
+/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$B/Contents/Info.plist" 2>/dev/null | grep -qx "$VER" || die "RM Info.plist version does not match OGKM $VER"
 plutil -lint "$B/Contents/Info.plist" >> "$LOG" 2>&1 || die "Info.plist does not parse"
 codesign --force --sign - "$B" >> "$LOG" 2>&1 || say "warning: ad-hoc signature failed (OpenCore does not need it)"
 (cd "$O" && shasum -a 256 XnuNvgRM.kext/Contents/MacOS/XnuNvgRM XnuNvgRM.kext/Contents/Info.plist > SHA256SUMS)

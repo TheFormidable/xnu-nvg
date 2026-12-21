@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- NVGDisplay (D1): template only. The bundle build (D2, after K1) fills the @...@ values. Separate kext so the
+<!-- NVGDisplay (D1): D2 fills bundle IDs and NVIDIA/KPI versions from the selected build. Separate kext so the
      first K1 boot runs NVGRM without display (D-D2). -->
 <plist version="1.0">
 <dict>
@@ -17,11 +17,11 @@
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>620.70.06</string>
+	<string>@NVIDIA_VERSION@</string>
 	<key>CFBundleVersion</key>
-	<string>620.70.06</string>
+	<string>@NVIDIA_VERSION@</string>
 	<key>OSBundleCompatibleVersion</key>
-	<string>620.70.06</string>
+	<string>@NVIDIA_VERSION@</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>NVGDisplayDevice</key>
@@ -39,7 +39,7 @@
 	<key>OSBundleLibraries</key>
 	<dict>
 		<key>@NVGRM_BUNDLE_ID@</key>
-		<string>620.70.06</string>
+		<string>@NVIDIA_VERSION@</string>
 		<key>com.apple.kpi.iokit</key>
 		<string>@KPI_VERSION@</string>
 		<key>com.apple.kpi.libkern</key>

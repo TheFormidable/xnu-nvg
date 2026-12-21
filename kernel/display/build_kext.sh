@@ -42,6 +42,8 @@ command -v xz >/dev/null || die "xz not found (MacPorts or Homebrew): NVKMS's sh
 [ -f "$RMX" ] || die "no XnuNvgRM.kext in $G (kernel/k1/build_kext.sh first)"
 rmid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$RMK/Contents/Info.plist" 2>/dev/null)
 [ "$rmid" = "$RMID" ] || die "$RMK is $rmid, not $RMID"
+rmver=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$RMK/Contents/Info.plist" 2>/dev/null)
+[ "$rmver" = "$VER" ] || die "$RMK is NVIDIA $rmver, but NVGDisplay sources are $VER; rebuild XnuNvgRM from the same OGKM tree"
 say "D2 build $(date -u +%FT%TZ) repo $(git -C "$R" rev-parse --short HEAD 2>/dev/null) dirty=$(git -C "$R" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
 say "sdk $(xcrun --show-sdk-version) $(xcrun clang --version | head -1)"
 say "NVGRM $RMK sha256 $(shasum -a 256 "$RMX" | cut -c1-16)"
@@ -90,9 +92,13 @@ xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -nostdlib -Xlinker -kext -Xli
 say "executable: $(stat -f %z "$B/Contents/MacOS/NVGDisplay") bytes"
 
 # 4 -------------------------------------------------------------------------------------------------------------------
-sed -e "s/@DISPLAY_BUNDLE_ID@/$ID/g" -e "s/@NVGRM_BUNDLE_ID@/$RMID/g" -e "s/@KPI_VERSION@/$KPI/g" \
+sed -e "s/@DISPLAY_BUNDLE_ID@/$ID/g" -e "s/@NVGRM_BUNDLE_ID@/$RMID/g" \
+    -e "s/@NVIDIA_VERSION@/$VER/g" -e "s/@KPI_VERSION@/$KPI/g" \
   "$X/xnu/kext/Info.plist.in" > "$B/Contents/Info.plist"
 grep -qE '@[A-Z_]+@' "$B/Contents/Info.plist" && die "Info.plist still has a @...@ value"
+displayver=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$B/Contents/Info.plist" 2>/dev/null)
+depver=$(/usr/libexec/PlistBuddy -c "Print :OSBundleLibraries:$RMID" "$B/Contents/Info.plist" 2>/dev/null)
+[ "$displayver" = "$VER" ] && [ "$depver" = "$VER" ] || die "NVGDisplay bundle/dependency versions do not match OGKM $VER"
 plutil -lint "$B/Contents/Info.plist" >> "$LOG" 2>&1 || die "Info.plist does not parse"
 codesign --force --sign - "$B" >> "$LOG" 2>&1 || say "warning: ad-hoc signature failed (OpenCore does not need it)"
 (cd "$O" && shasum -a 256 NVGDisplay.kext/Contents/MacOS/NVGDisplay NVGDisplay.kext/Contents/Info.plist > SHA256SUMS)

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  K1: kernel/k1/build_kext.sh fills @BUNDLE_ID@ and checks OSBundleLibraries against kextlibs on the Mac. Personality:
+  K1: kernel/k1/build_kext.sh fills @BUNDLE_ID@ and @NVIDIA_VERSION@ from the selected OGKM tree. Personality:
   an NVIDIA (0x10de) display-class (0x03) function, the class nvxnu_service.cpp defines. IOProbeScore 3000 is above
   the legacy NVIDIA personalities; the kext still claims nothing unless boot-args carry xnvg=1 (D-K21).
   OSBundleCompatibleVersion lets NVGDisplay link against this kext (nvidia_get_rm_ops).
@@ -21,11 +21,11 @@
 	<key>CFBundlePackageType</key>
 	<string>KEXT</string>
 	<key>CFBundleShortVersionString</key>
-	<string>620.70.06</string>
+	<string>@NVIDIA_VERSION@</string>
 	<key>CFBundleVersion</key>
-	<string>620.70.06</string>
+	<string>@NVIDIA_VERSION@</string>
 	<key>OSBundleCompatibleVersion</key>
-	<string>620.70.06</string>
+	<string>@NVIDIA_VERSION@</string>
 	<key>IOKitPersonalities</key>
 	<dict>
 		<key>XnuNvgRM</key>

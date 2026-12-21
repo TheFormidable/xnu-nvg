@@ -166,10 +166,16 @@ k1)
   (cd "$KD" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$KD: XnuNvgRM.kext does not match its SHA256SUMS"
   [ "$($PB -c 'Print :CFBundleIdentifier' "$KD/XnuNvgRM.kext/Contents/Info.plist")" = com.theformidable.xnu-nvg.NVGRM ] \
     || die "$KD/XnuNvgRM.kext is not NVGRM"
+  RM_VERSION=$($PB -c 'Print :CFBundleVersion' "$KD/XnuNvgRM.kext/Contents/Info.plist" 2>/dev/null) || die "RM bundle has no CFBundleVersion"
+  case "$RM_VERSION" in 620.70.06|620.85.02) ;; *) die "unsupported RM bundle version: $RM_VERSION";; esac
   set -- "XnuNvgRM.kext|Contents/MacOS/XnuNvgRM|K1: NVGRM (xnu-nvg)"
   [ "$K1MODE" = nokext ] && set --
   if [ -n "$DISPLAY_DIR" ]; then
     DK=$DISPLAY_DIR/NVGDisplay.kext; [ -d "$DK" ] || die "$DISPLAY_DIR: no NVGDisplay.kext (kernel/display/build_kext.sh)"
+    [ "$($PB -c 'Print :CFBundleIdentifier' "$DK/Contents/Info.plist" 2>/dev/null)" = com.theformidable.xnu-nvg.NVGDisplay ] || die "$DK is not NVGDisplay"
+    DISPLAY_VERSION=$($PB -c 'Print :CFBundleVersion' "$DK/Contents/Info.plist" 2>/dev/null) || die "NVGDisplay bundle has no CFBundleVersion"
+    DISPLAY_DEP_VERSION=$($PB -c "Print :OSBundleLibraries:com.theformidable.xnu-nvg.NVGRM" "$DK/Contents/Info.plist" 2>/dev/null) || die "NVGDisplay has no NVGRM dependency version"
+    [ "$DISPLAY_VERSION" = "$RM_VERSION" ] && [ "$DISPLAY_DEP_VERSION" = "$RM_VERSION" ] || die "NVGDisplay ($DISPLAY_VERSION, RM dependency $DISPLAY_DEP_VERSION) does not match NVGRM $RM_VERSION; rebuild both from one OGKM tree"
     set -- "$@" "NVGDisplay.kext|Contents/MacOS/NVGDisplay|K1: NVGDisplay, NVKMS (xnu-nvg)"
   fi
   if [ -n "$NVGFB_DIR" ]; then

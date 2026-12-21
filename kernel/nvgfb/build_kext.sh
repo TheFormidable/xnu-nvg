@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds NVGFramebuffer.kext on the Mac (Kernel.framework from the SDK). Compiles and links only: nothing is
 # installed or loaded. Only NVGDisplayDevice and the official NVIDIA KAPI are supported.
-# usage: build_kext.sh target <ogkm-620.70.06 tree> <out>
+# usage: build_kext.sh target <selected OGKM 620.70.06 or 620.85.02 tree> <out>
 set -euo pipefail
 V=$1; T=$(cd "$2" && pwd); mkdir -p "$3"; O=$(cd "$3" && pwd)
 X=$(cd "$(dirname "$0")" && pwd)
@@ -21,6 +21,8 @@ case "$V" in
           PERS+=$'\t\t\t<key>IOProbeScore</key>\n\t\t\t<integer>35000</integer>\n\t\t</dict>\n' ;;
   *) echo "usage: build_kext.sh target ..."; exit 2 ;;
 esac
+NVERSION=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
+case "$NVERSION" in 620.70.06|620.85.02) ;; *) echo "unsupported NVIDIA KAPI tree version: $NVERSION"; exit 2;; esac
 KH="$(xcrun --show-sdk-path)/System/Library/Frameworks/Kernel.framework/Headers"
 NVI=(-isystem "$KAPI" -isystem "$T/src/nvidia-modeset/interface" -isystem "$T/src/common/inc"
      -isystem "$T/src/common/sdk/nvidia/inc" -isystem "$T/kernel-open/common/inc"
