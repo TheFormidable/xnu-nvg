@@ -765,7 +765,9 @@ int main(void)
         NvU32 size = 0;
         unsigned char dg[20];
         char dir[] = "/tmp/nvxnu-fw-XXXXXX", path[256];
-        const char *real = getenv("NVXNU_HOST_REAL_FW_DIR");  /* NVIDIA's firmware/ from the 620.70.06 .run */
+        const char *real = getenv("NVXNU_HOST_REAL_FW_DIR");  /* NVIDIA firmware matching this build */
+        const struct nvxnu_fw_file *gsp_profile = nvxnu_fw_lookup("gsp_ga10x.bin");
+        const struct nvxnu_fw_file *ucodes_profile = nvxnu_fw_lookup("ucodes_ga10x.bin");
         FILE *f;
 
         nvxnu_kpi_sha1("abc", 3, dg);
@@ -785,13 +787,27 @@ int main(void)
         CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL &&
               nvxnu_host_files_live == 0, "a file of another size is refused and released");
         {
-            static char same[18266264];
-            f = fopen(path, "wb");
-            fwrite(same, 1, sizeof(same), f);
-            fclose(f);
-            CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL &&
-                  nvxnu_host_files_live == 0 && strncmp(nvxnu_host_last_crumb, "fw-mismatch", 11) == 0,
-                  "right size, wrong digest: refused");
+            unsigned char *same = NULL;
+            CHECK(gsp_profile != NULL && gsp_profile->size > 0, "GSP profile has a positive file size");
+            if (gsp_profile != NULL && gsp_profile->size > 0) {
+                same = calloc((size_t)gsp_profile->size, 1);
+                CHECK(same != NULL, "allocate profile-sized wrong-digest fixture");
+                if (same != NULL) {
+                    f = fopen(path, "wb");
+                    CHECK(f != NULL, "open profile-sized firmware fixture");
+                    if (f != NULL) {
+                        size_t written = fwrite(same, 1, (size_t)gsp_profile->size, f);
+                        CHECK(written == (size_t)gsp_profile->size, "write profile-sized firmware fixture");
+                        CHECK(fclose(f) == 0, "close profile-sized firmware fixture");
+                        if (written == (size_t)gsp_profile->size)
+                            CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X,
+                                                 &buf, &size) == NULL && nvxnu_host_files_live == 0 &&
+                                  strncmp(nvxnu_host_last_crumb, "fw-mismatch", 11) == 0,
+                                  "profile-sized, wrong digest: refused");
+                    }
+                    free(same);
+                }
+            }
         }
         unlink(path);
         rmdir(dir);
@@ -802,10 +818,12 @@ int main(void)
         if (real != NULL) {
             nvxnu_host_fw_dir = real;
             h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
-            CHECK(h != NULL && size == 18266264u && nvxnu_host_files_live == 1, "NVIDIA's gsp_ga10x.bin accepted");
+            CHECK(h != NULL && gsp_profile != NULL && size == gsp_profile->size && nvxnu_host_files_live == 1,
+                  "matching NVIDIA gsp_ga10x.bin accepted");
             nv_put_firmware(h);
             h = nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_UCODES, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size);
-            CHECK(h != NULL && size == 56128512u, "NVIDIA's ucodes_ga10x.bin accepted for GB20X");
+            CHECK(h != NULL && ucodes_profile != NULL && size == ucodes_profile->size,
+                  "matching NVIDIA ucodes_ga10x.bin accepted for GB20X");
             nv_put_firmware(h);
             nvxnu_kpi_set_interrupts(0);
             CHECK(nv_get_firmware(&fnv, NV_FIRMWARE_TYPE_GSP, NV_FIRMWARE_CHIP_FAMILY_GB20X, &buf, &size) == NULL,

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 
+from driver_versions import DEFAULT_VERSION
 from virtual_lab import (
     DeviceState,
     Fault,
@@ -28,6 +29,10 @@ class VirtualLabTests(unittest.TestCase):
         gpu.boot_gsp(self.profile.reference_driver_version)
         gpu.start()
         return gpu
+
+    def test_profile_tracks_selected_driver_build_target(self) -> None:
+        self.assertEqual(self.profile.reference_driver_version, DEFAULT_VERSION)
+        self.assertEqual(DEFAULT_VERSION, "620.85.02")
 
     def test_profile_does_not_guess_device_id_or_bar_sizes(self) -> None:
         self.assertEqual(self.profile.vendor_id, 0x10DE)

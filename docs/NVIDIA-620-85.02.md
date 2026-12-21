@@ -13,7 +13,9 @@ Desde la raíz del checkout:
 ```sh
 export NVG_DRIVER_VERSION=620.85.02
 python3 prepare_driver.py --version 620.85.02 --download
-git clone https://github.com/NVIDIA/open-gpu-kernel-modules.git vendor-local/ogkm-620.85.02\ngit -C vendor-local/ogkm-620.85.02 fetch --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2\ngit -C vendor-local/ogkm-620.85.02 checkout --detach FETCH_HEAD
+git clone --no-checkout https://github.com/NVIDIA/open-gpu-kernel-modules.git vendor-local/ogkm-620.85.02
+git -C vendor-local/ogkm-620.85.02 fetch --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2
+git -C vendor-local/ogkm-620.85.02 checkout --detach FETCH_HEAD
 python3 kernel/k1/gen_firmware_profile.py --version 620.85.02 --firmware-dir vendor-local/620.85.02/firmware --validate-only
 bash tools/build-independent.sh all
 ```

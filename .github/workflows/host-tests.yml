@@ -77,7 +77,18 @@ jobs:
       # K-UVM U2: NVIDIA's RM as Mach-O objects (K0c), the NVIDIA side of the XNU layer, its host conformance test
       # (module and device life with the UVM hooks, nvidia_dev_*), and the symbol check of the kext's --uvm link
       - run: |
-          command -v llvm-nm >/dev/null || sudo ln -sf "$(ls /usr/bin/llvm-nm-* | sort -V | tail -1)" /usr/local/bin/llvm-nm
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends llvm
+          LLVM_NM="$(command -v llvm-nm || true)"
+          if [ -z "$LLVM_NM" ]; then
+            LLVM_NM="$(find /usr/lib -type f -path '/usr/lib/llvm-*/bin/llvm-nm' -print | sort -V | tail -n 1)"
+          fi
+          if [ -z "$LLVM_NM" ]; then
+            LLVM_NM="$(find /usr/bin -maxdepth 1 -type f -name 'llvm-nm-[0-9]*' -print | sort -V | tail -n 1)"
+          fi
+          test -n "$LLVM_NM"
+          sudo ln -sf "$LLVM_NM" /usr/local/bin/llvm-nm
           git clone -q --no-checkout https://github.com/NVIDIA/open-gpu-kernel-modules /tmp/ogkm-full
           git -C /tmp/ogkm-full fetch -q --depth 1 origin f6913565e860631c94879f463d0f3e0a7e7da9e2
           git -C /tmp/ogkm-full checkout -q --detach FETCH_HEAD

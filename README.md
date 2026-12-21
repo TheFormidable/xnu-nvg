@@ -105,8 +105,8 @@ Nombres cortos (solo al hablar; el código y los bundles conservan los largos):
 
 | alias | componente | qué es | dónde |
 |---|---|---|---|
-| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales 620.70.06 compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, Apache-2.0). Publica el servicio `XnuNvgRM` y el user client `XnuNvgRMT` (transporte `xnvg-v1`). Carga el firmware GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
-| **NVG-DSP** | `NVGDisplay.kext` | NVKMS oficial 620.70.06 sin modificar sobre XNU (modos, EDID, flips por la KAPI) | `kernel/display` |
+| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales de la versión seleccionada, compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, Apache-2.0). El build nuevo selecciona 620.85.02; 620.70.06 sigue siendo el baseline probado físicamente. Publica `XnuNvgRM` y `XnuNvgRMT` (transporte `xnvg-v1`), carga GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
+| **NVG-DSP** | `NVGDisplay.kext` | NVKMS oficial de la versión seleccionada (620.85.02 por defecto; 620.70.06 baseline físico) sin modificar sobre XNU (modos, EDID, flips por la KAPI) | `kernel/display` |
 | **NVG-FBR** | `NVGFramebuffer.kext` | `IOFramebuffer` de macOS sobre la KAPI de NVKMS: modos por EDID, vblank, flips, cursor HW, gamma | `kernel/nvgfb` |
 | **NVG-ACC** | `NVGAccelerator.kext` (NVGA) y `NVGAControl.kext` | `IOAccelerator` en sala limpia sobre `IOAcceleratorFamily2`: lo que WindowServer, IOSurface y Metal abren. Superficies en VRAM, copy engine, cola de flips hacia NVG-FBR. `nvga_ctl` es su herramienta de diagnóstico | `kernel/accel` |
 | **NVG-MTL** | `NVGMetal.bundle` (en `/Library/GPUBundles`) | Plugin Metal: frontal Objective-C + `nvg-core` (C): colas, command buffers, texturas, sincronización, render, presentación de IOSurface | `metal/` |
@@ -120,10 +120,10 @@ Camino de un fotograma:
 App Metal ─► NVG-MTL ─► NVG-AIR (AIR→NVVM→S3) ─► ICD Vulkan propietario (ELF, en proceso)
                 │                                        │ ioctl del RM (libnvg_abi)
                 │ IOSurface                              ▼
-WindowServer ─► NVG-ACC ───────────────────────────► NVG-RMP (RM 620.70.06 + UVM) ─► GPU (GSP)
+WindowServer ─► NVG-ACC ───────────────────────────► NVG-RMP (RM/UVM 620.85.02 objetivo) ─► GPU (GSP)
                 │ flip
                 ▼
-          NVG-FBR ─► NVG-DSP (NVKMS 620.70.06) ─► monitor
+          NVG-FBR ─► NVG-DSP (NVKMS 620.85.02 objetivo) ─► monitor
 ```
 
 - **NVG-RMP** es el único que toca la tarjeta. NVG-DSP, NVG-ACC y el runtime de usuario piden todo al RM por sus tablas de operaciones y por `XnuNvgRMT`.
@@ -135,22 +135,29 @@ WindowServer ─► NVG-ACC ─────────────────�
 Requisitos: macOS Intel con SDK 26+ (Command Line Tools), MacPorts (LLVM 20, xz, zstd, Python 3.9+). Detalle: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
 Los kexts y el código Objective-C **no se compilan en la nube**.
 
-Primera vez (descarga y verifica OGKM 620.70.06, Vulkan-Headers 1.4.370 y las bibliotecas NVIDIA; compila runtime, air2nvvm y todos los kexts; no instala ni carga nada):
+Primera vez (rama de trabajo `improve/r14-p0-p1`; prepara las fuentes OGKM, descarga y verifica el runfile y el firmware de NVIDIA 620.85.02, obtiene Vulkan-Headers 1.4.370 y compila runtime, air2nvvm y los componentes compatibles. No instala ni carga nada):
 
 ```bash
-git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg && cd ~/xnu-nvg && bash tools/build-independent.sh all --install-tools
+git clone --branch improve/r14-p0-p1 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg
+cd ~/xnu-nvg
+export NVG_DRIVER_VERSION=620.85.02
+bash tools/build-independent.sh all --install-tools
 ```
 
-Recompilar un componente (tras `git pull --no-edit origin claude/nvga-24H241`; los nombres de salida bajo `build/` son libres):
+El orquestador fija OGKM al tag/commit de NVIDIA 620.85.02 y coloca sus fuentes en `vendor-local/ogkm-620.85.02`; las bibliotecas y el firmware extraídos quedan en `vendor-local/620.85.02`. Para reproducir el baseline anterior, selecciona explícitamente `NVG_DRIVER_VERSION=620.70.06`.
+
+Recompilar componentes por separado (en un checkout ya preparado; los directorios de salida bajo `build/` son libres):
 
 ```bash
-cd ~/xnu-nvg \
-&& bash kernel/k1/build_kext.sh vendor-local/ogkm620 build/nvgrm --uvm \
-&& bash kernel/display/build_kext.sh vendor-local/ogkm620 build/nvgrm build/nvgdisplay \
-&& bash kernel/nvgfb/build_kext.sh target vendor-local/ogkm620 build/nvgfb \
-&& bash kernel/accel/kext/build_kext.sh vendor-local/ogkm620 build/nvga \
-&& bash kernel/accel/control/build_kext.sh vendor-local/ogkm620 build/nvgacontrol \
-&& bash metal/frontal/build_macos.sh build/nvgmetal && bash metal/install/make_bundle.sh build/nvgmetal build
+cd ~/xnu-nvg
+T=vendor-local/ogkm-620.85.02
+bash kernel/k1/build_kext.sh "$T" build/nvgrm --uvm
+bash kernel/display/build_kext.sh "$T" build/nvgrm build/nvgdisplay
+bash kernel/nvgfb/build_kext.sh target "$T" build/nvgfb
+bash kernel/accel/kext/build_kext.sh "$T" build/nvga
+bash kernel/accel/control/build_kext.sh "$T" build/nvgacontrol
+bash metal/frontal/build_macos.sh build/nvgmetal
+bash metal/install/make_bundle.sh build/nvgmetal build
 ```
 
 Salidas: `build/nvgrm/XnuNvgRM.kext`, `build/nvgdisplay/…`, `build/nvgfb/target/NVGFramebuffer.kext`, `build/nvga/…`, `build/nvgmetal/install/NVGMetal.bundle`. Cada script termina con `… BUILD PASS` o `STOP:`.
@@ -169,7 +176,7 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ### Instalación fácil (un comando)
 
-Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Pon `NVIDIA-Linux-x86_64-620.70.06.run` en Descargas (de él sale el firmware de NVIDIA, sin modificar).
+Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque físicamente probado sigue siendo 620.70.06 hasta completar la validación K1 de .85.02.
 
 - **Con el paquete** (GitHub Releases): doble clic en `xnu-nvg-<versión>.pkg`, o bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
@@ -286,7 +293,7 @@ Lo superado está en [docs/historico/](docs/historico/README.md).
 ## 8. Reglas del proyecto
 
 - Nunca simular GPU, RM, fences ni extensiones; nunca quitar validaciones; nunca anunciar capacidades que no existen.
-- No parchear bibliotecas de NVIDIA ni modificar WindowServer. NVKMS y el RM 620.70.06 van sin modificar; nuestra capa es solo XNU.
+- No parchear bibliotecas de NVIDIA ni modificar WindowServer. NVKMS, RM y UVM se toman sin modificar del tag seleccionado; el objetivo de build es 620.85.02 y 620.70.06 queda como baseline anterior.
 - Nada operativo sin validación física; lo experimental, tras un selector y apagado por defecto.
-- No se distribuye ningún binario de NVIDIA. El paquete 620.70.06 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado); el código abierto de NVIDIA (MIT) se clona en la etiqueta 620.70.06.
+- No se distribuye ningún binario de NVIDIA. El runfile 620.85.02 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado); el código abierto de NVIDIA (MIT) se obtiene del tag y commit fijados. Las métricas K1 de 620.70.06 no se atribuyen a .85.02.
 - Licencia preferida Apache-2.0; no se copia código GPL. El driver de referencia es solo guía de comportamiento, salvo lo escrito por nosotros.

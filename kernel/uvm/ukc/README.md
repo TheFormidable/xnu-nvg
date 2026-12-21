@@ -7,7 +7,11 @@ API del núcleo Linux. No lleva código GPL ni nada del `lkc` de la referencia. 
 
 Plan y decisiones: `kernel/docs/K-UVM-nvgrm.md` (opción A, §4 y §8).
 
-## API incorporada para 620.85.02\n\nEl archivo NVIDIA `uvm_perf_dynamic_threshold.c` de 620.85.02 necesita `div64_u64`, que no consumían las fuentes del tag anterior. ukc proporciona esta operación en `include/ukc/math64.h` usando división unsigned de 64 bits nativa x86_64; el llamador garantiza divisor no cero. `host/test_ukc.c` prueba cocientes de rango completo, incluidos valores con el bit alto activo.\n\n## Qué hay
+## API incorporada para 620.85.02
+
+El archivo NVIDIA `uvm_perf_dynamic_threshold.c` de 620.85.02 necesita `div64_u64`, que no consumían las fuentes del tag anterior. ukc proporciona esta operación en `include/ukc/math64.h` usando división unsigned de 64 bits nativa x86_64; el llamador garantiza divisor no cero. `host/test_ukc.c` prueba cocientes de rango completo, incluidos valores con el bit alto activo.
+
+## Qué hay
 
 | Ruta | Qué es |
 |---|---|
@@ -64,7 +68,7 @@ kernel/uvm/ukc/host/run_ukc_host.sh [OUT_DIR]
 ```
 
 Ambas corren en `.github/workflows/host-tests.yml`. Del árbol de NVIDIA la puerta solo baja `kernel-open` de la
-etiqueta 620.70.06.
+etiqueta 620.85.02 (commit NVIDIA fijado en `driver_versions.py`).
 
 ## U2: dentro de NVGRM
 

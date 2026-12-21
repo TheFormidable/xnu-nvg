@@ -2,8 +2,8 @@
 #define NVG_RM_VERSION_H
 #include <stdint.h>
 #include <stddef.h>
-/* NVIDIA open kernel modules 620.70.06, nv-ioctl.h / nv-ioctl-numbers.h.
- * Linux _IOWR('F',210,72), not Darwin ioctl encoding. */
+/* NVIDIA OGKM 620.70.06 and 620.85.02: nv-ioctl.h and nv-ioctl-numbers.h
+ * have identical upstream blobs for this ABI. Linux _IOWR('F',210,72), not Darwin ioctl encoding. */
 #define NVG_ESC_CHECK_VERSION 210u
 #define NVG_IOCTL_CHECK_VERSION UINT64_C(0xc04846d2)
 #define NVG_VERSION_STRICT 0u
