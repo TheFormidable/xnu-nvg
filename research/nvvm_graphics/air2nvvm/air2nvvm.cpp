@@ -307,6 +307,7 @@ struct Ctx {
   // binding of constexpr sampler k: 176+k in NVMTL; MetalTest's translator puts them elsewhere (n7g: 160 in a shader
   // without sampler arguments), so build_payload.py passes the binding its SPIR-V declares (--static-sampler-base)
   unsigned staticSmpBase = kStaticSmpBase;
+  bool slotMirror = false;   // --slot-mirror (M11 object functions): texture/storage slot n at binding base + 127 - n, sampler n < 16 at 160 + 15 - n
   std::map<std::string, GlobalVariable *> heapG; std::map<unsigned, Value *> heapH;
   GlobalVariable *smpHeap = nullptr;  // sampler[] at set 2 binding 1: samplers an argument buffer selects
   std::map<int, TexInfo> resById;  // placeholder id -> texture / sampler
@@ -647,6 +648,11 @@ struct Ctx {
                                  "nvmtl." + kind + "." + std::to_string(slot), nullptr, GlobalValue::NotThreadLocal, 4);
     Res r; r.kind = kind; r.glob = g->getName().str(); r.set = set; r.slot = slot;
     r.binding = (kind == "sampler" && slot >= 16) ? staticSmpBase + (slot - 16) : base + slot;
+    // M11: the driver gives an object (task) stage the mesh stage's set 0 descriptors, so an object function's textures and
+    // samplers are written into the mesh's set; mirrored, they take the far end of each band and leave the mesh's own
+    // low slots alone (nvg_device.c nvg_args_object_mirror does the same to the writes)
+    if (slotMirror && kind != "sampler" && slot < 128) r.binding = base + 127 - slot;
+    if (slotMirror && kind == "sampler" && slot < 16) r.binding = base + 15 - slot;
     if (ti) { r.dim = ti->dim; r.comp = ti->comp; r.depth = ti->depth; }
     res.push_back(r);
     return m[slot] = g;
@@ -4076,7 +4082,7 @@ static int run(int argc, const char *const *argv, Io *io) {
   llvmErrorsRefuse();
   std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
   bool linkAuto = false;
-  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, heapRaw = false, metalMath = true; std::set<std::string> mathKeep; int setOverride = -1, tablePush = -1; unsigned staticSmpBase = kStaticSmpBase;
+  std::string in, out = "-", entryName, reflectPath; bool classify = false, fcDefault = false, texHeap = false, heapRaw = false, metalMath = true; std::set<std::string> mathKeep; int setOverride = -1, tablePush = -1; unsigned staticSmpBase = kStaticSmpBase; bool slotMirror = false;
   std::set<unsigned> fcDefaulted;  // constants --fc-default compiled as 0: not "defined" for is_function_constant_defined
   std::map<std::string, std::string> opt;
   Ctx *Xp = nullptr;
@@ -4107,6 +4113,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--no-smem-spill") glvcOpts.noSmemSpill = true;
       else if (a == "--set") setOverride = std::stoi(next());
       else if (a == "--table-push") tablePush = std::stoi(next());
+      else if (a == "--slot-mirror") slotMirror = true;
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
       else if (a == "--amplification") amplification = std::stoul(next());
@@ -4194,7 +4201,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         if (X.patch != "quad" && X.patch != "triangle") fail("metadata", "a [[patch(" + X.patch + ")]] post-tessellation vertex function");
       }
     X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
-    X.tablePush = tablePush;
+    X.tablePush = tablePush; X.slotMirror = slotMirror;
     X.allSsbo = buffersArg == "ssbo";
     for (StringRef rest = ssboArg; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; if (!item.empty()) X.ssboIdx.insert(std::stoul(item.str())); }
     auto *air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());

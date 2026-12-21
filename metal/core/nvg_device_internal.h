@@ -355,6 +355,7 @@ int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t
  * VK_NULL_HANDLE after nvg_cmd_fail */
 VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table);
 VkDescriptorSet nvg_cmd_args_set_merged(struct nvg_cmd *c, int stage, VkBuffer table, int also);
+uint32_t nvg_args_object_mirror(uint32_t binding);   /* M11: an object slot's binding in the mesh's set (air2nvvm --slot-mirror) */
 /* the command buffer's array of NVG_CMD_USES hazard uses for one dispatch/draw (NULL after nvg_cmd_fail) */
 struct nvg_hz_use *nvg_cmd_uses(struct nvg_cmd *c);
 /* every hook's prepare for stage (nvg_args_hook.prepare): 0, or -1 */

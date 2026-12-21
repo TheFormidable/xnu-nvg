@@ -1225,6 +1225,36 @@ int main(int argc, char **argv)
                     printf("mesh-object-tex-diag: left 0x%08x right 0x%08x (object texture ff996633|ff0099cc, mesh texture ff00ff00|ffff0000)\n",
                            rb ? px[32 * 64 + 8] : 0, rb ? px[32 * 64 + 56] : 0);
                 }
+                /* mesh-object-tex-both (M11, 21-dic): the mesh function reads its own texture(0) too; with the object's slots
+                 * mirrored in the mesh's set, each stage reads its own: the colours stay the object's */
+                md.meshFunction = [lib newFunctionWithName:@"probe_object_mesh_tex"];
+                id<MTLRenderPipelineState> bp = md.meshFunction ? [d newRenderPipelineStateWithMeshDescriptor:md options:MTLPipelineOptionNone reflection:nil error:&err] : nil;
+                printf("pipeline objecttexboth %s\n", bp ? "ok" : err.localizedDescription.UTF8String);
+                check(bp != nil, @"pipeline mesh-object-tex-both");
+                id<MTLCommandBuffer> cb3 = bp ? [q commandBuffer] : nil;
+                if (cb3) {
+                    id<MTLRenderCommandEncoder> e3 = [cb3 renderCommandEncoderWithDescriptor:rp];
+                    [e3 setRenderPipelineState:bp];
+                    [e3 setObjectTexture:ot atIndex:0];
+                    [e3 setObjectSamplerState:[d newSamplerStateWithDescriptor:od] atIndex:0];
+                    [e3 setMeshTexture:mt atIndex:0];
+                    [e3 drawMeshThreadgroups:MTLSizeMake(2, 1, 1) threadsPerObjectThreadgroup:MTLSizeMake(4, 1, 1)
+                      threadsPerMeshThreadgroup:MTLSizeMake(8, 1, 1)];
+                    [e3 endEncoding];
+                }
+                if (cb3 && commit(cb3, @"mesh-object-tex-both")) {
+                    id<MTLBuffer> rb = readback(q, rt, @"mesh-object-tex-both");
+                    const uint32_t *px = rb.contents;
+                    unsigned bad = 0;
+                    for (int y = 0; rb && y < 64; y++)
+                        for (int x = 0; x < 64; x++) {
+                            const uint32_t v = px[y * 64 + x], want = x < 32 ? 0xff996633u : 0xff0099ccu;
+                            for (int k = 0; k < 24; k += 8) bad += abs((int)((v >> k) & 0xff) - (int)((want >> k) & 0xff)) > 1;
+                        }
+                    printf("mesh-object-tex-both: left 0x%08x (want ff996633), right 0x%08x (want ff0099cc); %u wrong\n",
+                           rb ? px[32 * 64 + 8] : 0, rb ? px[32 * 64 + 56] : 0, bad);
+                    check(rb && !bad, [NSString stringWithFormat:@"mesh-object-tex-both: %u wrong", bad]);
+                }
             }
         }
         /* ---- mesh-object-icb (M11, 17-dic): mesh-object-tg as a mesh draw of an indirect command buffer (its object buffer,

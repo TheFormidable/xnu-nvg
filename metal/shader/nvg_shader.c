@@ -424,7 +424,9 @@ static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int 
     a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap: index 0 is "no resource" (Binding ABI v2) */
     /* the object layout's own set (nvg_device_object_layout, M11), with the address table in memory behind push words 10-11
      * (nvg_render.h NVG_OBJECT_PUSH_TABLE: the driver hands the task stage a wrong set 3 table) */
-    if (stage == AIR2NVVM_OBJECT) { a[n++] = "--set"; a[n++] = "3"; a[n++] = "--table-push"; a[n++] = "10"; }
+    /* --slot-mirror: the driver hands the task stage the mesh's set 0 descriptors, so the object's textures and samplers sit
+     * at the far end of each band there (nvg_device.c nvg_args_object_mirror), clear of the mesh's own */
+    if (stage == AIR2NVVM_OBJECT) { a[n++] = "--set"; a[n++] = "3"; a[n++] = "--table-push"; a[n++] = "10"; a[n++] = "--slot-mirror"; }
     if (fn->argc > (int)(sizeof a / sizeof *a) - n) { out->error = dup_str("nvg_shader: too many air2nvvm options"); return NVG_SHADER_WRONG_STAGE; }
     for (int i = 0; i < fn->argc; i++) a[n++] = fn->argv[i];
     cp->n = n; cp->stage = stage; cp->gstage = gstage; cp->gs = gs; cp->have = 1; cp->sname = stage_name[stage];

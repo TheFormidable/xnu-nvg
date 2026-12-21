@@ -2091,6 +2091,14 @@ static int args_set_content(const VkWriteDescriptorSet *w, size_t n, struct args
     }
     return 0;
 }
+/* M11: an object function's texture, storage texture and sampler slot n at the far end of its band (air2nvvm --slot-mirror) */
+uint32_t nvg_args_object_mirror(uint32_t b)
+{
+    if (b >= NVG_BIND_TEXTURE_FIRST && b < NVG_BIND_TEXTURE_FIRST + NVG_BIND_TEXTURE_COUNT) return 2 * NVG_BIND_TEXTURE_FIRST + NVG_BIND_TEXTURE_COUNT - 1 - b;
+    if (b >= NVG_BIND_STORAGE_FIRST && b < NVG_BIND_STORAGE_FIRST + NVG_BIND_STORAGE_COUNT) return 2 * NVG_BIND_STORAGE_FIRST + NVG_BIND_STORAGE_COUNT - 1 - b;
+    if (b >= NVG_BIND_SAMPLER_FIRST && b < NVG_BIND_SAMPLER_FIRST + 16) return 2 * NVG_BIND_SAMPLER_FIRST + 15 - b;   /* constexpr samplers (16+) stay */
+    return b;
+}
 VkDescriptorSet nvg_cmd_args_set(struct nvg_cmd *c, int stage, VkBuffer table) { return nvg_cmd_args_set_merged(c, stage, table, -1); }
 /* also >= 0: the writes the packages keep for layout `also` join the set at the bindings `stage` leaves free (M11: the
  * NVIDIA driver hands a task stage the mesh stage's set 0 descriptors, ronda 63 mesh-object-tex-diag, so an object
@@ -2121,6 +2129,8 @@ VkDescriptorSet nvg_cmd_args_set_merged(struct nvg_cmd *c, int stage, VkBuffer t
         int k = h->writes(c, also, VK_NULL_HANDLE, w, NVG_ARGS_BINDINGS - 1);
         if (k < 0) return VK_NULL_HANDLE;
         if (args_set_content(w, (size_t)k, aw)) continue;   /* not described: the object's writes stay out */
+        if (also == NVG_LAYOUT_OBJECT)   /* where the object function reads them (--slot-mirror): clear of the mesh's slots */
+            for (int j = 0; j < k; j++) aw[j].binding = nvg_args_object_mirror(aw[j].binding);
         for (int j = 0; j < k && n < NVG_ARGS_BINDINGS - 1; j++) {
             int taken = 0;
             for (size_t q = 0; q < n && !taken; q++) taken = sw[q].binding == aw[j].binding;

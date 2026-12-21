@@ -154,6 +154,20 @@ struct probe_obj_payload { float4 color; float x0; };
     }
 }
 using probe_quad = metal::mesh<probe_mesh_v, void, 4, 2, metal::topology::triangle>;
+// mesh-object-tex-both (M11): probe_object_mesh with a texture of its own at the object's index 0: its texel 0 is green
+// (g = 1), so the colour stays the object's when each stage reads its own texture (the object's slots are mirrored)
+[[mesh]] void probe_object_mesh_tex(probe_quad m, const object_data probe_obj_payload &pl [[payload]],
+                                    uint tid [[thread_index_in_threadgroup]], texture2d<float> mt [[texture(0)]])
+{
+    if (tid < 4) {
+        probe_mesh_v v;
+        v.position = float4(pl.x0 + float(tid & 1), float(tid >> 1) * 2.0 - 1.0, 0.5, 1.0);
+        v.color = float4(pl.color.rgb * mt.read(uint2(0, 0)).g, 1.0);
+        m.set_vertex(tid, v);
+    }
+    if (tid < 6) m.set_index(tid, (tid < 3) ? tid : (tid - 2));
+    if (tid == 0) m.set_primitive_count(2);
+}
 [[mesh]] void probe_object_mesh(probe_quad m, const object_data probe_obj_payload &pl [[payload]],
                                 uint tid [[thread_index_in_threadgroup]])
 {
