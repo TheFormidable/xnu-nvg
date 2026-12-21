@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-VERSION=620.70.06
+VERSION=${NVG_DRIVER_VERSION:-620.85.02}   # the pinned release being built (driver_versions.py)
 DRIVER=$(printenv NVG_DRIVER_DIR || true)
 [ -n "$DRIVER" ] || DRIVER="$ROOT/vendor-local/$VERSION"
 DRIVER=$(cd "$DRIVER" && pwd -P)

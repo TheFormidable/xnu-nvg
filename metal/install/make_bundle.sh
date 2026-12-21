@@ -25,7 +25,10 @@ else
   [ -e "$link" ] || { echo "NVGMETAL_PACK NO_RUNTIME: $link does not lead to a file (build the runtime, or pass RUNTIME_DIR)"; exit 2; }
   RT=$(dirname "$(realpath "$link")")   # through every link: the facade's own folder
 fi
-closure=$(ls "$RT"/nvg-closure-*.manifest 2>/dev/null | head -1)
+# the closure of the release being built (NVG_DRIVER_VERSION): build/ may still hold another release's manifest
+closure=
+[ -n "${NVG_DRIVER_VERSION:-}" ] && [ -f "$RT/nvg-closure-$NVG_DRIVER_VERSION.manifest" ] && closure=$RT/nvg-closure-$NVG_DRIVER_VERSION.manifest
+[ -n "$closure" ] || closure=$(ls "$RT"/nvg-closure-*.manifest 2>/dev/null | head -1)
 [ -n "$closure" ] || { echo "NVGMETAL_PACK NO_MANIFEST: no nvg-closure-*.manifest in $RT"; exit 2; }
 drv=$(nvgb_driver "$closure")
 VENDOR_ROOT=$(printenv NVG_VENDOR_ROOT || true)
@@ -61,7 +64,7 @@ rm -rf "$DST/Contents/_CodeSignature" "$DST/Contents/Resources/probe-claims.txt"
 for f in $NVGB_FACADE $NVGB_FACADE_OPTIONAL; do
   if [ -f "$RT/$f" ]; then cp -L "$RT/$f" "$DST/Contents/MacOS/$f"; fi
 done
-cp -L "$RT"/nvg-closure-*.manifest "$DST/Contents/MacOS/"
+cp -L "$closure" "$DST/Contents/MacOS/"
 for m in "$RT"/nvg-optional-*.manifest; do
   if [ -f "$m" ]; then cp -L "$m" "$DST/Contents/MacOS/"; fi
 done

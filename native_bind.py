@@ -24,7 +24,7 @@ def weak_null_allowed(name,binding,symbol_type,defined,provider,version,relocati
 def reviewed_morestack_zero(m,images,abi,worker_rw,name,binding,symbol_type,defined,provider,version,relocation,addend):
     # Standard ELF undefined weak GLOB_DAT semantics in this closed worker
     # namespace only; not an assertion that a subsequent call is safe.
-    return (worker_rw and abi is not None and m.path.name=='libnvidia-gpucomp.so.620.70.06'
+    return (worker_rw and abi is not None and m.path.name=='libnvidia-gpucomp.so.'+(__import__('os').environ.get('NVG_DRIVER_VERSION') or __import__('driver_versions').DEFAULT_VERSION)
             and name=='__morestack' and binding==2 and symbol_type==0 and not defined
             and provider is None and version is None and relocation==6 and addend==0
             and not any(name in x.exports for x in images)

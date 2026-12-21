@@ -7,7 +7,9 @@ from elf_plan import Image,require,combine_inventories,PAGE
 from elf_exec_preflight import HOST,page_permissions
 from native_bind import native_bind
 from pending_diagnostic import CORE,COMP,install_guards
-VERSION='620.70.06'
+import os as _os
+from driver_versions import DEFAULT_VERSION as _DV
+VERSION=_os.environ.get('NVG_DRIVER_VERSION') or _DV   # the pinned release being built
 GLSI='libnvidia-glsi.so.'+VERSION
 EGL='libEGL_nvidia.so.'+VERSION
 MODES=('glsi-init','egl-init','egl-negotiate','egl-gipa','egl-enumerate-version')

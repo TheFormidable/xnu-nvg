@@ -16,6 +16,7 @@
 #include <fnmatch.h>
 #include <locale.h>
 #include <pthread.h>
+#include <unistd.h>
 int *nvg_errno_location(void);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
 static int range(int c,int a,int b){return c>=a&&c<=b;}
@@ -196,6 +197,15 @@ static int priority_limit(int policy,int upper){
 }
 int nvg_sched_get_priority_min(int policy){return priority_limit(policy,0);}
 int nvg_sched_get_priority_max(int policy){return priority_limit(policy,1);}
+/* Linux sched_getscheduler (NVIDIA 620.85.02 eglcore asks it): the policy of the calling process, from the calling
+ * thread's own policy; Darwin has no per-process call and no other process's policy to read here. */
+int nvg_sched_getscheduler(int pid){
+    if(pid<0)return fail(22);
+    if(pid!=0&&pid!=(int)getpid())return fail(3);
+    int pol=0;struct sched_param sp;
+    if(pthread_getschedparam(pthread_self(),&pol,&sp))return 0;
+    return pol==SCHED_FIFO?1:pol==SCHED_RR?2:0;
+}
 
 /* Linux C-locale signal descriptions, not Darwin signal numbering. */
 char *nvg_strsignal(int signal){

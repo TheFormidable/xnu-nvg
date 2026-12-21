@@ -2,7 +2,9 @@
 import ctypes as C
 import struct
 from elf_plan import require
-VERSION='620.70.06'
+import os as _os
+from driver_versions import DEFAULT_VERSION as _DV
+VERSION=_os.environ.get('NVG_DRIVER_VERSION') or _DV   # the pinned release being built
 CORE='libnvidia-eglcore.so.'+VERSION
 COMP='libnvidia-gpucomp.so.'+VERSION
 BASE='GLIBC_2.2.5'
