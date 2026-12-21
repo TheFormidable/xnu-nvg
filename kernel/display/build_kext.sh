@@ -5,14 +5,14 @@
 #
 #   kernel/display/build_kext.sh OGKM_TREE NVGRM_OUT OUT_DIR
 #
-# OGKM_TREE  NVIDIA's open-gpu-kernel-modules at 620.70.06, unmodified (on the Mac: vendor-local/ogkm620).
+# OGKM_TREE  NVIDIA's open-gpu-kernel-modules at the selected supported tag, unmodified.
 # NVGRM_OUT  kernel/k1/build_kext.sh's OUT_DIR: XnuNvgRM.kext, built from a tree that has kernel/xnu/src/nvxnu_modeset.c
 #            (nvidia_get_rm_ops), so that NVGDisplay's NVGRM symbols can be checked against what that kext exports.
 # Steps, logged to OUT_DIR/build.log; the summary is OUT_DIR/d2-build.txt:
 #   1. D0: NVIDIA's NVKMS core as Mach-O kernel objects (d0/build_nvkms_macho.sh), reused when OUT_DIR/d0 is complete.
 #   2. D1: the display layer, both sides (xnu/build_display.sh).
 #   3. kmod_info, then one kext executable (-kext with libkmod, libkmodc++, libcc_kext), as K1.
-#   4. The bundle: Info.plist from xnu/kext/Info.plist.in (OSBundleLibraries: NVGRM 620.70.06 and the KPIs), plutil
+#   4. The bundle: Info.plist from xnu/kext/Info.plist.in (OSBundleLibraries: the matching NVGRM build and the KPIs), plutil
 #      -lint, ad-hoc signature, SHA256SUMS.
 #   5. Checks: kmod_info present; the exports NVGFramebuffer links (nvKmsKapiGetFunctionsTable, nvg_display_mem_bar1,
 #      nvg_display_mem_bar1_put); every undefined symbol resolves either in Apple's KPI libraries (kmutil libraries;
@@ -37,7 +37,7 @@ LOG=$O/build.log; SUM=$O/d2-build.txt
 : > "$LOG"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }
 die() { say "STOP: $*"; exit 1; }
-[ "$VER" = 620.70.06 ] || die "the NVIDIA tree is $VER, not 620.70.06"
+case "$VER" in 620.70.06|620.85.02) ;; *) die "unsupported NVIDIA tree version: $VER";; esac
 command -v xz >/dev/null || die "xz not found (MacPorts or Homebrew): NVKMS's shader blobs are xz streams"
 [ -f "$RMX" ] || die "no XnuNvgRM.kext in $G (kernel/k1/build_kext.sh first)"
 rmid=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$RMK/Contents/Info.plist" 2>/dev/null)

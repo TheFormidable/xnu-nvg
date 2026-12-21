@@ -2,9 +2,14 @@
 # K0e: compile the XNU layer with the same flags as the RM unit whose headers each file includes, then report which
 # of the RM's undefined symbols the layer now defines and which are still missing. Compilation only: nothing is linked
 # into a kext, nothing is loaded.
-# usage: build_layer.sh <ogkm-tree> <k0c-out> <out>
+# usage: build_layer.sh <ogkm-tree> <k0c-out> <out> <firmware-profile.h> <driver-version>
 set -euo pipefail
 T=$(cd "$1" && pwd); K=$(cd "$2" && pwd); mkdir -p "$3"; O=$(cd "$3" && pwd)
+FW_PROFILE=$(cd "$(dirname "$4")" && pwd)/$(basename "$4")
+VER=$5
+[ -s "$FW_PROFILE" ] || { echo "missing generated firmware profile: $FW_PROFILE" >&2; exit 2; }
+case "$VER" in 620.70.06|620.85.02) ;; *) echo "unsupported driver version: $VER" >&2; exit 2;; esac
+FW_PROFILE_DIR_Q=$(printf '%q' "$(dirname "$FW_PROFILE")")
 X=$(cd "$(dirname "$0")" && pwd)
 if [ "$(uname -s)" = Darwin ]; then CC=(xcrun clang -arch x86_64 -mmacosx-version-min=13.0); NM=(xcrun nm)
 else CC=(clang -target x86_64-apple-macos13); NM=(llvm-nm); fi
@@ -36,7 +41,7 @@ unit_of() {  # generated stubs by their suffix; hand-written files by name (fabr
 for f in "$X"/gen/*.c "$X"/src/*.c; do
   b=$(basename "$f" .c)
   fl=$(flags_of "$(unit_of "$b")")
-  if eval "${CC[*]} -mkernel -DNV_UNIX $fl -I $T -I $X/include -I $X/src -Wall -Wno-unused-command-line-argument -Werror -c $f -o $O/obj/$b.o" 2>>"$O/errors.log"
+  if eval "${CC[*]} -mkernel -DNV_UNIX $fl -I $T -I $X/include -I $X/src -I $FW_PROFILE_DIR_Q -DNVXNU_FW_VERSION=\\\"$VER\\\" -Wall -Wno-unused-command-line-argument -Werror -c $f -o $O/obj/$b.o" 2>>"$O/errors.log"
   then n=$((n+1)); else fail=$((fail+1)); echo "$f" >> "$O/failed.txt"; fi
 done
 if [ "$(uname -s)" = Darwin ]; then  # D-K17: the XNU side only compiles against Kernel.framework

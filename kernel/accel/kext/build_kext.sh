@@ -4,7 +4,7 @@
 #
 #   kernel/accel/kext/build_kext.sh OGKM_TREE OUT_DIR
 #
-# OGKM_TREE: NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: vendor-local/ogkm620);
+# OGKM_TREE: NVIDIA's open-gpu-kernel-modules at selected supported tag, unmodified (on the Mac: vendor-local/ogkm620);
 # only its headers are used, by rm/nvga_rm.c. Log in OUT_DIR/build.log, summary in OUT_DIR/nvga-a3m-build.txt:
 #   1. rm/nvga_rm.c (NVGA's RM client, validated on the card through NVGAControl in the 11th K1 boot), src/nvga_core.c
 #      (planes, grants, holds; host-tested), NVGAccelerator.cpp (the family slots), nvga_gate.cpp (probe, start, Metal
@@ -27,7 +27,8 @@ LOG=$O/build.log; SUM=$O/nvga-a3m-build.txt
 : > "$LOG"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }
 die() { say "STOP: $*"; say "NVGA A3m BUILD FAIL"; exit 1; }
-grep -q '^NVIDIA_VERSION *= *620.70.06' "$T/version.mk" || die "$T is not open-gpu-kernel-modules 620.70.06"
+VER=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
+case "$VER" in 620.70.06|620.85.02) ;; *) die "$T has unsupported NVIDIA version $VER";; esac
 SDK=$(xcrun --show-sdk-path); KH="$SDK/System/Library/Frameworks/Kernel.framework/Headers"
 NV=(-I "$T/src/common/sdk/nvidia/inc" -I "$T/src/common/inc" -I "$T/kernel-open/common/inc"
     -I "$T/src/nvidia/arch/nvalloc/unix/include" -I "$T/src/common/shared/inc" -I "$T/src/nvidia/interface")

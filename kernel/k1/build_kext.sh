@@ -8,7 +8,7 @@
 # (kernel/uvm/ukc/build_uvm_ukc.sh, the U1 gate), with kernel/uvm/glue in place of kernel/xnu/src/nvxnu_uvm_absent.c.
 # Without it the kext is the same as before U2: no /dev/nvidia-uvm.
 #
-# OGKM_TREE is NVIDIA's open-gpu-kernel-modules at tag 620.70.06, unmodified (on the Mac: vendor-local/ogkm620).
+# OGKM_TREE is NVIDIA's unmodified open-gpu-kernel-modules tree at a supported tag (620.85.02 by default).
 # Steps, each logged to OUT_DIR/build.log; the summary is OUT_DIR/k1-build.txt:
 #   1. K0c: NVIDIA's RM as Mach-O kernel objects (kernel/k0c/build_rm_macho.sh), reused when OUT_DIR/k0c is complete.
 #   2. K0e/K0f: the XNU layer, both sides (kernel/xnu/build_layer.sh).
@@ -34,7 +34,13 @@ LOG=$O/build.log; SUM=$O/k1-build.txt
 : > "$LOG"; : > "$SUM"
 say() { echo "$*" | tee -a "$SUM"; }
 die() { say "STOP: $*"; exit 1; }
-[ "$VER" = 620.70.06 ] || die "the NVIDIA tree is $VER, not 620.70.06"
+case "$VER" in 620.70.06|620.85.02) ;; *) die "unsupported NVIDIA tree version: $VER";; esac
+FW_DIR=$(printenv NVG_FIRMWARE_DIR 2>/dev/null || true)
+[ -n "$FW_DIR" ] || FW_DIR="$R/vendor-local/$VER/firmware"
+FW_PROFILE_DIR="$O/generated-firmware"; FW_PROFILE="$FW_PROFILE_DIR/nvxnu_firmware_profile.h"
+mkdir -p "$FW_PROFILE_DIR"
+python3 "$R/kernel/k1/gen_firmware_profile.py" --version "$VER" --firmware-dir "$FW_DIR" --output "$FW_PROFILE" >> "$O/build.log" 2>&1 || die "firmware profile validation failed ($FW_DIR)"
+say "firmware profile: $VER, generated from verified files in $FW_DIR"
 say "K1 build $(date -u +%FT%TZ) repo $(git -C "$R" rev-parse --short HEAD 2>/dev/null) dirty=$(git -C "$R" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
 say "sdk $(xcrun --show-sdk-version) $(xcrun clang --version | head -1)"
 
@@ -47,7 +53,7 @@ else
   say "k0c: $(ls "$O/k0c/obj" | wc -l | tr -d ' ') RM objects"
 fi
 rm -rf "$O/layer"
-bash "$X/build_layer.sh" "$T" "$O/k0c" "$O/layer" >> "$LOG" 2>&1 || die "layer script failed (build.log)"
+bash "$X/build_layer.sh" "$T" "$O/k0c" "$O/layer" "$FW_PROFILE" "$VER" >> "$LOG" 2>&1 || die "layer script failed (build.log)"
 [ ! -s "$O/layer/failed.txt" ] || die "layer: $(cat "$O/layer/failed.txt" | tr '\n' ' ') (layer/errors.log)"
 say "layer: $(ls "$O/layer/obj" | wc -l | tr -d ' ') objects"
 # K-UVM: nvidia-uvm on ukc and the glue, or the absent backend. nvidia-uvm's nvstatus.c is NVIDIA's

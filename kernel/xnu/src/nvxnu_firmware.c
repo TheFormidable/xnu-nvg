@@ -6,7 +6,7 @@
  * (OSKextRequestResource), but a kext that OpenCore injects has no bundle on disk for the kext daemon to read them
  * from, and gsp_ga10x.bin plus ucodes_ga10x.bin are 74 MB together. So the files are read from one fixed directory on
  * disk, NVXNU_FW_DIR, the way Linux reads its firmware directory:
- *   - only the four files NVIDIA's 620.70.06 Linux package ships (firmware/ in NVIDIA-Linux-x86_64-620.70.06.run,
+ *   - only the four files the selected NVIDIA runfile ships its firmware (from the pinned versioned archive,
  *     sha256 29118e3a...afd4b1), each checked for its exact size and SHA-1 before the RM sees a byte of it. The GPU
  *     checks the signature of what it boots itself; this check only makes sure the file on disk is NVIDIA's file of
  *     this version and not a partial copy, another version or anything else;
@@ -25,19 +25,13 @@
 #include "nvxnu_internal.h"
 #include "nvxnu_state.h"
 
-/* What NVIDIA's 620.70.06 package ships under firmware/ (measured from the .run, 2026-12-04). */
-static const struct nvxnu_fw_file nvxnu_fw_files[] = {
-    { "gsp_ga10x.bin",    18266264u, "6af82922e1a09b7dc4a8ce4c321fbb9d2f81894b" },
-    { "gsp_tu10x.bin",    16692112u, "e16ff38dd2f9db6958b02dea4582dc5dff9b21cc" },
-    { "ucodes_ga10x.bin", 56128512u, "62e74fcdd2c22765993a36a796cec536eb2eed4b" },
-    { "ucodes_tu10x.bin", 12532480u, "5ccef0d210a2cdc1f1a1becb3ff50dbad19c332b" },
-};
+#include "nvxnu_firmware_profile.h"
 
 const struct nvxnu_fw_file *nvxnu_fw_lookup(const char *name)
 {
     unsigned int i;
 
-    for (i = 0; i < sizeof(nvxnu_fw_files) / sizeof(nvxnu_fw_files[0]); i++)
+    for (i = 0; i < NVXNU_FW_FILE_COUNT; i++)
         if (os_string_compare(name, nvxnu_fw_files[i].name) == 0)
             return &nvxnu_fw_files[i];
     return NULL;
@@ -78,7 +72,7 @@ const void *NV_API_CALL nv_get_firmware(nv_state_t *nv, nv_firmware_type_t fw_ty
     }
     f = nvxnu_fw_lookup(name);
     if (f == NULL) {  /* not in NVIDIA's package: Linux's request_firmware finds no file either */
-        nv_printf(NV_DBG_INFO, "NVRM: firmware %s is not part of NVIDIA's 620.70.06 package\n", name);
+        nv_printf(NV_DBG_INFO, "NVRM: firmware %s is not part of NVIDIA %s package\n", name, NVXNU_FW_VERSION);
         return NULL;
     }
     if (os_snprintf(path, sizeof(path), "%s%s", NVXNU_FW_DIR, name) >= (int)sizeof(path))
@@ -91,13 +85,13 @@ const void *NV_API_CALL nv_get_firmware(nv_state_t *nv, nv_firmware_type_t fw_ty
         return NULL;
     }
     if (!nvxnu_fw_matches(f, data, size)) {
-        nv_printf(NV_DBG_ERRORS, "NVRM: firmware %s: %u bytes on disk are not NVIDIA's 620.70.06 file (%u bytes, "
-                  "sha1 %s); refusing it\n", name, size, f->size, f->sha1);
+        nv_printf(NV_DBG_ERRORS, "NVRM: firmware %s: %u bytes on disk are not NVIDIA %s file (%u bytes, "
+                  "sha1 %s); refusing it\n", name, size, NVXNU_FW_VERSION, f->size, f->sha1);
         nvxnu_kpi_file_release(h);
         nvxnu_kpi_crumb("fw-mismatch", (long long)size);
         return NULL;
     }
-    nv_printf(NV_DBG_INFO, "NVRM: firmware %s: %u bytes, NVIDIA 620.70.06\n", name, size);
+    nv_printf(NV_DBG_INFO, "NVRM: firmware %s: %u bytes, NVIDIA %s\n", name, size, NVXNU_FW_VERSION);
     nvxnu_kpi_crumb("fw-ok", (long long)size);
     /* RmFetchGspRmImages asks for the GSP image, then the ucodes; with both, the start goes on to boot the GSP-RM. */
     if (nv != NULL && fw_type == NV_FIRMWARE_TYPE_UCODES)
