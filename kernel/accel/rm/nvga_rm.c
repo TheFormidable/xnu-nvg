@@ -19,7 +19,9 @@
 
 _Static_assert(sizeof(nvidia_modeset_rm_ops_t) <= sizeof(((struct nvga_rm *)0)->rm_ops), "rm_ops storage");
 
-#define NVGA_RM_VERSION    "620.70.06"
+#ifndef NVGA_RM_VERSION
+#error "NVGA_RM_VERSION must come from the selected OGKM version.mk"
+#endif
 
 static struct nvga_rm_mem *mem_of(struct nvga_rm *rm, uint32_t h)
 {

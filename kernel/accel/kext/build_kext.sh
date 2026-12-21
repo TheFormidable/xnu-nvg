@@ -34,7 +34,7 @@ NV=(-I "$T/src/common/sdk/nvidia/inc" -I "$T/src/common/inc" -I "$T/kernel-open/
     -I "$T/src/nvidia/arch/nvalloc/unix/include" -I "$T/src/common/shared/inc" -I "$T/src/nvidia/interface")
 INC=(-I "$X" -I "$A/rm" -I "$A/src" -I "$A/include" -I "$A/../gpusel/include")
 KCC=(xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isystem "$KH" -Wall -Werror
-     -Wno-unused-parameter -O2)
+     -DNVGA_RM_VERSION=\\"$VER\\" -Wno-unused-parameter -O2)
 CXX=(xcrun clang++ -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isystem "$KH" -std=gnu++17
      -fno-rtti -fno-exceptions -fapple-kext -O2 -Wall -Werror -Wno-inconsistent-missing-override
      -Wno-overloaded-virtual -Wno-unused-parameter -Wno-unused-command-line-argument "${INC[@]}")
