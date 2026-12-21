@@ -638,6 +638,7 @@ static void dump_after(NVGMTLCommandBuffer *cb, id tex)
 @interface NVGMTLPassUses : NSObject
 @property (nonatomic) NSUInteger resources, heaps;
 @property (nonatomic) NSMapTable *usage;   /* texture -> MTLResourceUsage | 0x100 */
+@property (nonatomic) NSMutableArray *list; /* what was declared, in order, as the pass line names it */
 @end
 @implementation NVGMTLPassUses
 @end
@@ -702,6 +703,24 @@ void NVGMTLPassDumpName(id encoder, NSString *name)
     NVGMTLPassRec *r = objc_getAssociatedObject(encoder, pass_key);
     if (r && r.names.count < 32 && ![r.names containsObject:name]) [r.names addObject:name];
 }
+/* the pass that last drew into a texture, by the texture (weak): a texture an encoder declares names its writer */
+static NSMapTable *pass_writer(void)
+{
+    static NSMapTable *m; static dispatch_once_t once;
+    dispatch_once(&once, ^{ m = [NSMapTable weakToStrongObjectsMapTable]; });
+    return m;
+}
+static os_unfair_lock writer_lk = OS_UNFAIR_LOCK_INIT;
+static NSString *pass_res_name(id r, NSUInteger usage)
+{
+    if (![r conformsToProtocol:@protocol(MTLTexture)]) return [NSString stringWithFormat:@"buf %lu u%lx", (unsigned long)[(id<MTLBuffer>)r length], (unsigned long)usage];
+    id<MTLTexture> t = r;
+    os_unfair_lock_lock(&writer_lk);
+    NSNumber *w = [pass_writer() objectForKey:t];
+    os_unfair_lock_unlock(&writer_lk);
+    return [NSString stringWithFormat:@"tex pf%lu %lux%lu st%lu u%lx%s from %@", (unsigned long)t.pixelFormat, (unsigned long)t.width,
+            (unsigned long)t.height, (unsigned long)t.storageMode, (unsigned long)usage, t.heap ? " heap" : "", w ?: @"-"];
+}
 void NVGMTLPassDumpUse(id cb, id resource, NSUInteger usage, BOOL heap)
 {
     if (!pass_dir() || atomic_load(&pass_state) != 1 || !cb) return;
@@ -713,6 +732,8 @@ void NVGMTLPassDumpUse(id cb, id resource, NSUInteger usage, BOOL heap)
     }
     if (heap) { u.heaps++; return; }
     u.resources++;
+    if (!u.list) u.list = [NSMutableArray new];
+    if (u.list.count < 16) [u.list addObject:pass_res_name(resource, usage)];
     if ([resource conformsToProtocol:@protocol(MTLTexture)]) {
         NSNumber *was = [u.usage objectForKey:resource];
         [u.usage setObject:@((was ? was.unsignedIntegerValue : 0) | usage | 0x100) forKey:resource];
@@ -821,6 +842,10 @@ void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind)
     NSString *head = [NSString stringWithFormat:@"%03u %s \"%@\" cb \"%@\" %@", idx, kind, [encoder label] ?: @"", cb.label ?: @"",
                       [r.names componentsJoinedByString:@" ; "]];
     head = [head stringByAppendingFormat:@" | useResource %lu useHeap %lu", (unsigned long)uses.resources, (unsigned long)uses.heaps];
+    if (uses.list.count) head = [head stringByAppendingFormat:@" [%@]", [uses.list componentsJoinedByString:@", "]];
+    os_unfair_lock_lock(&writer_lk);
+    for (id<MTLTexture> t in tex) [pass_writer() setObject:@(idx) forKey:t];
+    os_unfair_lock_unlock(&writer_lk);
     static dispatch_queue_t q; static dispatch_once_t once;
     dispatch_once(&once, ^{ q = dispatch_queue_create("nvgmetal.passdump", DISPATCH_QUEUE_SERIAL); });
     id<MTLCommandQueue> queue = cb.commandQueue;
