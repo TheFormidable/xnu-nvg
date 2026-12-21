@@ -32,9 +32,14 @@ static int fx_enum(void *ctx, struct nvg_nvml_device_facts *out, unsigned cap, u
     *n = 1; return 0;
 }
 static void fx_release(void *ctx) { (void)ctx; fx_releases++; }
+#ifndef NVG_NVML_UNVERIFIED_TABLES
 typedef int (*chip_fn)(void *, unsigned *);
+#endif
 static void part1(void) {
-    unsigned n = 9, a = 0, chip = 0; void *d = NULL; char u[96];
+    unsigned n = 9, a = 0; void *d = NULL; char u[96];
+#ifndef NVG_NVML_UNVERIFIED_TABLES
+    unsigned chip = 0;
+#endif
     assert(nvg_nvml_DeviceGetCount_v2(&n) == NVG_NVML_ERROR_UNINITIALIZED && n == 9);
     assert(nvg_nvml_Shutdown() == NVG_NVML_ERROR_UNINITIALIZED);
     assert(nvg_nvml_InitWithFlags(0) == NVG_NVML_ERROR_DRIVER_NOT_LOADED);   /* no backend yet */
@@ -66,16 +71,22 @@ static void part1(void) {
     const void *t = NULL;
     assert(nvg_nvml_InternalGetExportTable(&t, other) == NVG_NVML_ERROR_INVALID_ARGUMENT && !t);
     assert(nvg_nvml_InternalGetExportTable(NULL, id) == NVG_NVML_ERROR_INVALID_ARGUMENT);
+#ifdef NVG_NVML_UNVERIFIED_TABLES
+    assert(nvg_nvml_InternalGetExportTable(&t, id) == NVG_NVML_ERROR_NOT_SUPPORTED && !t);
+    char js[2048]; nvg_nvml_describe(js, sizeof js); printf("%s\n", js);
+    assert(strstr(js, "\"chip\":\"0xffffffff\""));
+#else
     assert(!nvg_nvml_InternalGetExportTable(&t, id) && t);
     const void *const *slots = t;
     assert((uintptr_t)slots[0] == 0x9b8 && !slots[1] && !slots[2] && slots[3] && !slots[0x810 / 8]);
     chip_fn chipf = (chip_fn)(uintptr_t)slots[0x808 / 8];
-    assert(!chipf(d, &chip) && chip == 0x5a);                        /* GB207 */
+    assert(!chipf(d, &chip) && chip == 0x5a);
     assert(chipf(NULL, &chip) == NVG_NVML_ERROR_INVALID_ARGUMENT);
     int (*other_slot)(void) = (int (*)(void))(uintptr_t)slots[3];
     assert(other_slot() == NVG_NVML_ERROR_NOT_SUPPORTED && other_slot() == NVG_NVML_ERROR_NOT_SUPPORTED);
     char js[2048]; nvg_nvml_describe(js, sizeof js); printf("%s\n", js);
     assert(strstr(js, "\"chip\":\"0x5a\"") && strstr(js, "\"etbl_unsupported\":[\"0x18\"]"));
+#endif
     assert(!nvg_nvml_Shutdown() && !nvg_nvml_Shutdown() && fx_releases == 1);
     assert(!nvg_nvml_Shutdown() && fx_releases == 2);
     assert(nvg_nvml_DeviceGetArchitecture(d, &a) == NVG_NVML_ERROR_UNINITIALIZED);

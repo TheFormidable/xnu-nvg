@@ -58,7 +58,13 @@ if [ ${#SRCS[@]} -gt 0 ] && [ -z "${UKC_ONLY_UVM:-}" ]; then
 fi
 ok=$(ls "$O"/err/*.ok 2>/dev/null | wc -l); n=${#SRCS[@]}
 echo "U1 nvidia-uvm $VER compiled against ukc: $ok/$n"
-for s in "${SRCS[@]}"; do b=$(basename "$s" .c); [ -f "$O/err/$b.ok" ] || echo "  FAIL $s ($(grep -c 'error:' "$O/err/$b.txt") errors)"; done
+for s in "${SRCS[@]}"; do
+  b=$(basename "$s" .c)
+  if [ ! -f "$O/err/$b.ok" ]; then
+    echo "  FAIL $s ($(grep -c 'error:' "$O/err/$b.txt") errors)"
+    sed -n '1,100p' "$O/err/$b.txt"
+  fi
+done
 if [ "$ok" -gt 0 ]; then
   $NM -u "$O"/obj/*.o 2>/dev/null | awk 'NF==2{print $2} NF==1&&$1!~/:$/{print $1}' | sed 's/^_//' | sort -u > "$O/u.txt"
   $NM -g --defined-only "$O"/obj/*.o 2>/dev/null | awk 'NF==3{print $3}' | sed 's/^_//' | sort -u > "$O/d.txt"

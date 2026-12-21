@@ -40,7 +40,7 @@ bash prepare_inproc_inventory.sh
   --output build/nvg-closure-$DRIVER_VERSION.manifest)
 # Stage 149: xnu-nvg's own NVML (libnvidia-ml.so.1 for the guest, link id 37), a host module loaded on the guest's first
 # dlopen of that name. nvml_tables.h is generated from the pinned NVIDIA NVML (gen_nvml_tables.py checks its sha256).
-NVML_DEFINES=("-DNVG_NVML_DRIVER_VERSION=\\"$DRIVER_VERSION\\"")
+NVML_DEFINES=("-DNVG_NVML_DRIVER_VERSION=\"$DRIVER_VERSION\"")
 if [ "$DRIVER_VERSION" = 620.70.06 ]; then
   if [[ -f "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" ]]; then
     python3 nvml/gen_nvml_tables.py "$DRIVER_DIR/libnvidia-ml.so.$DRIVER_VERSION" nvml/nvml_tables.h >/dev/null

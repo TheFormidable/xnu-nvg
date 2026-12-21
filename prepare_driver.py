@@ -35,6 +35,10 @@ def library_candidate(name):
     if not re.fullmatch(r"lib[^/]+\.so(?:\.[A-Za-z0-9_.+-]+)?",p.name): return None
     return Path(*p.parts)
 
+def candidate(name):
+    return library_candidate(name)
+
+
 def firmware_candidate(name):
     p=PurePosixPath(name)
     if p.is_absolute() or ".." in p.parts or not p.name: return None

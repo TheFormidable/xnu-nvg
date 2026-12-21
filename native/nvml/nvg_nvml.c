@@ -39,7 +39,7 @@ static uint32_t family_of(uint32_t arch) {
 }
 static uint32_t nvml_arch_of(uint32_t rm_arch) {
 #ifdef NVG_NVML_UNVERIFIED_TABLES
-    (void)rm_arch;
+    (void)family_of(rm_arch);
     return UINT32_MAX;
 #else
     uint32_t i = family_of(rm_arch) - 5u;   /* unsigned wrap for an unknown family, as in tsapi (subl $5; cmpl $0xd; jbe) */
@@ -344,12 +344,11 @@ EXPORT int nvg_nvml_InternalGetExportTable(const void **table, const void *id) {
         return NVG_NVML_ERROR_INVALID_ARGUMENT;
     }
 #ifdef NVG_NVML_UNVERIFIED_TABLES
-    return NVG_NVML_ERROR_NOT_SUPPORTED;
-#else
+    if (NVG_NVML_UNVERIFIED_TABLES) return NVG_NVML_ERROR_NOT_SUPPORTED;
+#endif
     pthread_once(&etbl_once, etbl_build);
     *table = etbl;
     return NVG_NVML_SUCCESS;
-#endif
 }
 
 /* ---------- module ---------- */
