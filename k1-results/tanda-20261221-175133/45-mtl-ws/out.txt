@@ -1,0 +1,1 @@
+CHECK PASS MTL Presentación / WindowServer — en reposo: 13 % de CPU, RSS 511 MB (1 MB/min)

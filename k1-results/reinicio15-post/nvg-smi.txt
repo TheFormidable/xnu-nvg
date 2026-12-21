@@ -1,0 +1,15 @@
+NVIDIA GeForce RTX 5050, driver 620.85.02 (NVML de NVIDIA)
+  temperatura      : 48 C   ventilador 30 %
+  potencia         : 48.6 W de 130.0 W
+  relojes          : gráfico 2662 MHz (máx 3090), SM 2662, memoria 10001 MHz (máx 10001)
+  P-state          : P0   motivos de reloj: other(0x400)
+  uso              : GPU 4 %, memoria 0 %, codificador 0 %, decodificador 0 %
+  PCIe             : Gen 3 x8 (máx Gen 3 x16), TX 221254 KB/s, RX 2128011 KB/s
+  VRAM             : 8151 MiB, usada 1605, libre 6545
+  BAR1             : 8192 MiB, usada 98
+  procesos compute  : 20
+       159 ?                            VRAM 39 MiB
+       164 loginwindow                  VRAM 9 MiB
+       390 Terminal                     VRAM 25 MiB
+       455 NotificationCenter           VRAM 4 MiB
+       403 ControlCenter                VRAM 15 MiB

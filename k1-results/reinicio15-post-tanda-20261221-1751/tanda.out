@@ -1,0 +1,668 @@
+(sin pull: se usan los scripts locales)
+[17:51:33] boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+[17:51:33] rama: 6f769fca K1: reinicio15b arranca con imagen: NVGDisplay 620.85.02 cargado, 1920x1080 Metal
+>>> contraseña una sola vez (sueño del paso 6)
+sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper
+sudo: a password is required
+[17:51:33] 1/7 pitch de IOSurface
+IOSA alignment bytesPerRow 64, planeBytesPerRow 64, allocSize 1, offset 64
+IOSA   44x24   tight   176 align-prop   192 create   192 create(128)   256 -> kept
+IOSA 1904x954  tight  7616 align-prop  7616 create  7616 create(128)  7680 -> kept
+IOSA  585x371  tight  2340 align-prop  2368 create  2368 create(128)  2432 -> kept
+IOSA  141x24   tight   564 align-prop   576 create   576 create(128)   640 -> kept
+IOSA   16x33   tight    64 align-prop    64 create    64 create(128)   128 -> kept
+IOSA 1920x1080 tight  7680 align-prop  7680 create  7680 create(128)  7680 -> kept
+[17:51:33] 2/7 k1_todo.sh
+[17:56:01] rc=0
+[17:56:01] 3/7 k1_rendimiento.sh
+[18:02:27] rc=0
+[18:02:27] 4/7 k1_paridad.sh
+[18:03:25] rc=0
+[18:03:25] 5/7 a mano (anota nada: el script guarda la hora)
+
+>>> Abre y cierra Launchpad 3 veces
+    (Enter cuando termines) [18:03:25] hecho: Abre y cierra Launchpad 3 veces
+[18:03:25]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Abre el Centro de Control 3 veces (Xid 69)
+    (Enter cuando termines) [18:03:25] hecho: Abre el Centro de Control 3 veces (Xid 69)
+[18:03:26]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Abre Ajedrez 3 veces seguidas, juega 30 s, ciérralo (GL de NVIDIA: ¿tablero? ¿se cierra solo?)
+    (Enter cuando termines) [18:03:26] hecho: Abre Ajedrez 3 veces seguidas, juega 30 s, ciérralo (GL de NVIDIA: ¿tablero? ¿se cierra solo?)
+[18:03:27]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Firefox: VSBM (Start, anota FPS) y about:support > Versión del controlador WebGL 2 (debe decir NVIDIA 620.70.06)
+    (Enter cuando termines) [18:03:27] hecho: Firefox: VSBM (Start, anota FPS) y about:support > Versión del controlador WebGL 2 (debe decir NVIDIA 620.70.06)
+[18:03:27]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Abre un vídeo H.264 en QuickTime, reproduce 30 s y salta 2 veces (o Angry Birds 1 min)
+    (Enter cuando termines) [18:03:27] hecho: Abre un vídeo H.264 en QuickTime, reproduce 30 s y salta 2 veces (o Angry Birds 1 min)
+[18:03:28]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+
+>>> Ajustes > Pantallas: tasa 85 -> 60 -> 85 (si queda negro 10 s, desenchufa y enchufa HDMI)
+    (Enter cuando termines) [18:03:28] hecho: Ajustes > Pantallas: tasa 85 -> 60 -> 85 (si queda negro 10 s, desenchufa y enchufa HDMI)
+[18:03:28]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[18:03:28] 6/7 k1_auto.sh (rotación + sueño)
+[18:04:03] rc=0
+[18:04:03] 7/7 arranque completo
+[18:04:09] Xid desde el arranque: 6
+[18:04:15] auditoría F1/F2/F3/F18/R7/A7 (NVGFB lit, reintentos, cerrojo):
+[18:04:22] WindowServer: pid al empezar 159, ahora 159; informes de caída de hoy: 0
+[18:05:26] collect rc=0
+
+[17:51:33] boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+[17:51:33] rama: 6f769fca K1: reinicio15b arranca con imagen: NVGDisplay 620.85.02 cargado, 1920x1080 Metal
+[17:51:33] 1/7 pitch de IOSurface
+IOSA alignment bytesPerRow 64, planeBytesPerRow 64, allocSize 1, offset 64
+IOSA   44x24   tight   176 align-prop   192 create   192 create(128)   256 -> kept
+IOSA 1904x954  tight  7616 align-prop  7616 create  7616 create(128)  7680 -> kept
+IOSA  585x371  tight  2340 align-prop  2368 create  2368 create(128)  2432 -> kept
+IOSA  141x24   tight   564 align-prop   576 create   576 create(128)   640 -> kept
+IOSA   16x33   tight    64 align-prop    64 create    64 create(128)   128 -> kept
+IOSA 1920x1080 tight  7680 align-prop  7680 create  7680 create(128)  7680 -> kept
+[17:51:33] 2/7 k1_todo.sh
+[17:56:01] rc=0
+tests rc=0 PASS 47 FAIL 0 UNSUPPORTED 1 | AIR a NIR
+tests-probe rc=0 PASS 47 FAIL 0 UNSUPPORTED 1 | AIR a NIR
+micro rc=0 PASS 12 FAIL 0 UNSUPPORTED 0 | AIR a NIR
+scene rc=0 PASS 1 FAIL 0 UNSUPPORTED 0 | AIR a NIR:
+[17:56:01] 3/7 k1_rendimiento.sh
+[18:02:27] rc=0
+K1 rendimiento Mon Dec 21 17:56:01 -05 2026  6f769fca K1: reinicio15b arranca con imagen: NVGDisplay 620.85.02 cargado, 1920x1080 Metal
+ws_gpu base:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261221-175601)
+   2 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+ws_gpu copies:  707 RUN -  207 RUN OK  Xid 0 (/Users/ike/xnu-nvg-work/wt-diario/k1-results/ws-gpu-run-20261221-180051)
+base rc=0 PASS 48 FAIL 0 Xid 0
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+copies rc=0 PASS 48 FAIL 0 Xid 0
+d5 rc=0 PASS 48 FAIL 0 Xid 0
+   1 nvg: command buffer phases over the last 118 of 118 (us p50/p90/p99): commit->submit 20.2/32.9/21856.4; vkQueueSubmit2 17.8/29.7/299.4; submitted->seen done 28.4/911.0/48173.2; completion handler
+   1 nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+[18:02:27] 4/7 k1_paridad.sh
+[18:03:25] rc=0
+== XnuNvgRM
+  |   "xnvg-pm" = "running"
+  |   "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+  |   "xnvg-pat-wc" = 0x1
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+  |   "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+  |   "xnvg-pcie-narrow" = 0x1
+== NVGFramebuffer
+  |   "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff00000000000000000000000000000000000000000000>
+  |   "IOFBTransform" = 0x0
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+== log (this boot)
+  |   "xnvg-aspm" = "the upstream port does not support L1"
+2026-12-21 18:01:52.050 Df log[13668:a7cd] [com.apple.log:] log run noninteractively, parent: 13274 (bash), args: 'log' 'show' '--start' '2026-12-21 18:00:52' '
+2026-12-21 18:02:27.851 Df log[14576:b388] [com.apple.log:] log run noninteractively, parent: 14560 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compac
+[18:03:25] 5/7 a mano (anota nada: el script guarda la hora)
+[18:03:25] hecho: Abre y cierra Launchpad 3 veces
+[18:03:25]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[18:03:25] hecho: Abre el Centro de Control 3 veces (Xid 69)
+[18:03:26]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[18:03:26] hecho: Abre Ajedrez 3 veces seguidas, juega 30 s, ciérralo (GL de NVIDIA: ¿tablero? ¿se cierra solo?)
+[18:03:27]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[18:03:27] hecho: Firefox: VSBM (Start, anota FPS) y about:support > Versión del controlador WebGL 2 (debe decir NVIDIA 620.70.06)
+[18:03:27]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[18:03:27] hecho: Abre un vídeo H.264 en QuickTime, reproduce 30 s y salta 2 veces (o Angry Birds 1 min)
+[18:03:28]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[18:03:28] hecho: Ajustes > Pantallas: tasa 85 -> 60 -> 85 (si queda negro 10 s, desenchufa y enchufa HDMI)
+[18:03:28]   Xid 0  rechazos 0  NVGGL 0  vídeo 0  WS vivo: 159
+[18:03:28] 6/7 k1_auto.sh (rotación + sueño)
+[18:04:03] rc=0
+[18:03:29] sin sudo: no hay prueba de sueño
+[18:03:29] rotación 90
+[18:03:35] rotación 0
+[18:03:41] sueño: despertar programado en 45 s
+[18:03:41] despierto
+[18:04:01] WindowServer responde tras despertar
+[18:03:29] sin sudo: no hay prueba de sueño
+[18:03:29] rotación 90
+[18:03:35] rotación 0
+[18:03:41] sueño: despertar programado en 45 s
+[18:03:41] despierto
+[18:04:01] WindowServer responde tras despertar
+[18:04:03] 7/7 arranque completo
+[18:04:09] Xid desde el arranque: 6
+[18:04:15] auditoría F1/F2/F3/F18/R7/A7 (NVGFB lit, reintentos, cerrojo):
+Timestamp               Ty Process[PID:TID]
+2026-12-21 17:45:27.797 Df kernel[0:6c4] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-21 18:03:30.685 Df kernel[0:338] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 84.905 Hz, pitch 7680, 8323072 bytes
+2026-12-21 18:03:36.799 Df kernel[0:338] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-21 18:04:15.076 Df log[16530:c7f7] [com.apple.log:] log run noninteractively, parent: 2112 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "
+  |   "nvga-lock-waits" = "locks 912811 contended 8244 wait 12007 ms longest 167 ms over-100ms 1"
+NVG_INPROC optional libcuda.so.1 (libcuda.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=945a26dc3cd8fcd8
+NVG_INPROC optional libnvidia-rtcore.so.620.85.02 (libnvidia-rtcore.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=dc753a77e8ea58e9
+NVG_INPROC optional libnvidia-ptxjitcompiler.so.1 (libnvidia-ptxjitcompiler.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=30044af9114e419b
+NVG_INPROC optional libnvidia-ngx.so.1 (libnvidia-ngx.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=f6ca93175c024159
+NVG_INPROC optional libnvidia-ngx-dlss.so.310.9.16 (libnvidia-ngx-dlss.so.310.9.16) deferred until the vendor closure dlopen()s it, manifest=ca57343757305850
+NVG_INPROC optional libnvg_ngx_probe.so (libnvg_ngx_probe.so) deferred until the vendor closure dlopen()s it, manifest=3f3f72ad97ba9595
+NVG_INPROC optional libnvidia-ngx-dlssd.so.310.9.16 (libnvidia-ngx-dlssd.so.310.9.16) deferred until the vendor closure dlopen()s it, manifest=7467e4d60e6577f3
+NVG_INPROC optional libnvidia-ngx-builtin-dlssd.so.310.9.0 (libnvidia-ngx-builtin-dlssd.so.310.9.0) deferred until the vendor closure dlopen()s it, manifest=3cf4b0633257b797
+NVG_INPROC optional libnvoptix.so.1 (libnvoptix.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=bec1fd8618b32ab0
+NVG_INPROC optional libcudart.so.12 (libcudart.so.12) deferred until the vendor closure dlopen()s it, manifest=e18af78a57b991d1
+NVG_INPROC optional libnvrtc.so.12 (libnvrtc.so.12) deferred until the vendor closure dlopen()s it, manifest=fa68f6ccf56fe2b6
+NVG_INPROC optional libnvrtc-builtins.so.12.9 (libnvrtc-builtins.so.12.9) deferred until the vendor closure dlopen()s it, manifest=72c0a7a210255ae8
+NVG_INPROC optional libcublas.so.12 (libcublas.so.12) deferred until the vendor closure dlopen()s it, manifest=b55b98a4810f2e12
+NVG_INPROC optional libcublasLt.so.12 (libcublasLt.so.12) deferred until the vendor closure dlopen()s it, manifest=b5e8902a1f604d52
+NVG_INPROC optional libnvidia-ml.so.1 (libnvidia-ml.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=741d9ceb7159655d
+NVG_INPROC optional libnvfatbin.so.12 (libnvfatbin.so.12) deferred until the vendor closure dlopen()s it, manifest=c35f439cce84e60f
+NVG_INPROC optional libnvJitLink.so.12 (libnvJitLink.so.12) deferred until the vendor closure dlopen()s it, manifest=96aec672245e6a22
+NVG_INPROC xnu-nvg NVML not offered: NVIDIA's libnvidia-ml.so.620.85.02 serves libnvidia-ml.so.1
+NVG_INPROC mapped libnvidia-glsi.so.620.85.02 base=0x10e071000 span=0x9c000 sha256=d7dcb99e6856dab8 relocations=2388
+NVG_INPROC mapped libEGL_nvidia.so.620.85.02 base=0x114864000 span=0x129000 sha256=0cb538eececbc05c relocations=7991
+NVG_INPROC mapped libnvidia-gpucomp.so.620.85.02 base=0x11c563000 span=0x7caf000 sha256=ab2c29a8afa98d58 relocations=163594
+NVG_INPROC mapped libnvidia-eglcore.so.620.85.02 base=0x116943000 span=0x1fcf000 sha256=05615797fbe14a8a relocations=84820
+NVG_INPROC mapped libnvidia-glvkspirv.so.620.85.02 base=0x1153b5000 span=0xa3d000 sha256=8c02cb0918477ff5 relocations=8319
+NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=35501
+NVG_INPROC init libnvidia-glsi.so.620.85.02 returned
+NVG_INPROC init libEGL_nvidia.so.620.85.02 returned
+NVG_INPROC init libnvidia-gpucomp.so.620.85.02 returned
+NVG_INPROC init libnvidia-eglcore.so.620.85.02 returned
+NVG_INPROC init libnvidia-glvkspirv.so.620.85.02 returned
+NVG_CONTROL_GENERIC cmd=0x20801701 object=0xfade0002 native=0xfade0002 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800110 object=0xfade0002 native=0xfade0002 size=68 rc=0 status=0x0
+NVG_EXPORT_FD_NATIVE object=0xcaf00000 size=0x0 map_bytes=0x0
+NVG_HEAP_FREE_NATIVE object=0xcaf00000 result=0x0
+NVG_SHARED_DEVICE_NATIVE client=0xc1d007db share=0xc1d007d9 native_object=0xbfef0300
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d007db native_object=0xbfef0300
+NVG_CONTROL_GENERIC cmd=0x800280 object=0xbfef0300 native=0xbfef0300 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbfef0301 native=0xbfef0301 size=588 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x800289 object=0xbfef0300 native=0xbfef0300 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbfef0301 native=0xbfef0301 size=32 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbfef0301 native=0xbfef0301 size=588 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d007dc native_object=0xbeef0003
+NVG_ADVANCED_DEVICE_NATIVE client=0xc1d007dc native_object=0xbeef0003 va_size=0x10000000000
+NVG_CONTROL_GENERIC cmd=0x800280 object=0xbeef0003 native=0xbeef0003 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_CONTROL_GENERIC cmd=0x800289 object=0xbeef0003 native=0xbeef0003 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbeef0004 native=0xbeef0004 size=32 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20808159 object=0xbeef0004 native=0xbeef0004 size=332 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=0 status=0x0
+NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x1010 limit=0xfff mapped=0 status=0x0
+NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+NVG_HEAP_VIRTUAL_NATIVE rc=0 status=0x0 offset=0xffffff0000 size=0x10000
+NVG_CONTROL_GENERIC cmd=0x20800110 object=0xbeef0004 native=0xbeef0004 size=68 rc=0 status=0x0
+NVG_BINAPI_NATIVE cmd=0x20810107 size=2 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20803d07 object=0xbeef0004 native=0xbeef0004 size=1 rc=0 status=0x0
+NVG_VM_32BIT_UNAVAILABLE length=0xdbf00 prot=0x3 flags=0x62: no low 2 GB on Darwin, ENOMEM as Linux
+NVG_SCHED_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0x1
+NVG_TSG_NATIVE rc=0 status=0x0 va=own engine=0x1
+NVG_PERF_BOOST_NATIVE rc=0 status=0x0 flags=0x2 duration=2 kind=icd-2s
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x1 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4000000 memory=0xcaf00003 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x10 dma=0xcaf00003 memory=0x1 at=0x4000000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x2 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x40000 offset=0x4020000 memory=0xcaf00004 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x40000 flags=0x10 dma=0xcaf00004 memory=0x2 at=0x4020000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x80000 offset=0x23b40000 memory=0x3 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x80000 offset=0x4060000 memory=0xcaf00005 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x80000 flags=0x0 dma=0xcaf00005 memory=0x3 at=0x4060000
+NVG_CONTROL_GENERIC cmd=0x20800147 object=0xbeef0004 native=0xbeef0004 size=144 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x4 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x40e0000 memory=0xcaf00006 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x10 dma=0xcaf00006 memory=0x4 at=0x40e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x5 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x40000 offset=0x4100000 memory=0xcaf00007 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x40000 flags=0x10 dma=0xcaf00007 memory=0x5 at=0x4100000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x0 memory=0x6 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=131072 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=131072 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=131072 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4140000 memory=0xcaf00008 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x10 dma=0xcaf00008 memory=0x6 at=0x4140000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x40000 offset=0x0 memory=0x7 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=262144 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=262144 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=262144 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x40000 offset=0x4160000 memory=0xcaf00009 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x40000 flags=0x10 dma=0xcaf00009 memory=0x7 at=0x4160000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x8 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x41a0000 memory=0xcaf0000a address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130 dma=0xcaf0000a memory=0x8 at=0x41a0000
+NVG_ICD_NOTIFIER_NATIVE rc=0 status=0x0
+NVG_CONTEXT_DMA39 root=0xc1d007dc object=0xbeef000c memory=0x8 flags=0x20100002 offset=0x50 limit=0xfaf rc=0 status=0x0
+NVG_CTXSHARE_NATIVE rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xcef80000 engine=1 flags=0x0 entries=32768 fifo=0x4020000 ctx=0xcef00000 va=0x0 handle_va=0x0 userd=0x3 userd_offset=0x7fe00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=1 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800147 object=0xbeef0004 native=0xbeef0004 size=144 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a03 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20802a02 object=0xbeef0004 native=0xbeef0004 size=8 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=13 flags=0x0 entries=32768 fifo=0x4100000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7fc00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=13 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_ICD_CHANNEL_INPUT class=0xca6f parent=0xbeef0003 engine=16 flags=0x0 entries=32768 fifo=0x4160000 ctx=0x0 va=0xbeef0300 handle_va=0x0 userd=0x3 userd_offset=0x7fa00 error=0xbeef000c ecc=0x0 buffer=0x0
+NVG_ICD_GPFIFO_NATIVE class=0xca6f rc=0 status=0x0 engine=16 fifo=own_va error=context_dma
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0104 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xa06f0103 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f010a rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0xc36f0108 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000 offset=0x0 memory=0x9 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000 offset=0x41b0000 memory=0xcaf00013 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x130 dma=0xcaf00013 memory=0x9 at=0x41b0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x2000 offset=0x0 memory=0xa address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=8192 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=8192 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=8192 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x2000 offset=0x41c0000 memory=0xcaf00014 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x2000 flags=0x130 dma=0xcaf00014 memory=0xa at=0x41c0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x20400000 memory=0xb address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x41d0000 memory=0xcaf00015 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x120 dma=0xcaf00015 memory=0xb at=0x41d0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x13000 offset=0x0 memory=0xc address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=77824 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=77824 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=77824 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x13000 offset=0x41e0000 memory=0xcaf00016 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x13000 flags=0x10 dma=0xcaf00016 memory=0xc at=0x41e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x80000 offset=0x0 memory=0xd address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=524288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=524288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=524288 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x80000 offset=0x4200000 memory=0xcaf00017 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x80000 flags=0x30 dma=0xcaf00017 memory=0xd at=0x4200000
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x0,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=0 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x1,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=1 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x2,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=2 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0x9072 parent=0xbeef0100 size=12 p=0x3,0x0,0x0,0x0
+NVG_ICD_DISPLAY_SW_INPUT head=3 mask=0x0 caps=0x0
+NVG_ICD_ENGINE_NATIVE class=0x9072 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0x902d rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0100 size=8 p=0x1,0x9,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0101 size=8 p=0x1,0xd,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_INPUT class=0xcab5 parent=0xbeef0102 size=8 p=0x1,0x10,0x0,0x0
+NVG_ICD_ENGINE_NATIVE class=0xcab5 rc=0 status=0x0
+NVG_ICD_ENGINE_NATIVE class=0xcd40 rc=0 status=0x0
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=13 client=0xc1d007dc device=0xbeef0003 event_fd=13 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=35531
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=14 client=0xc1d007dc device=0xbeef0003 event_fd=14 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=35532
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=15 client=0xc1d007dc device=0xbeef0003 event_fd=15 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=35533
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=16 client=0xc1d007dc device=0xbeef0003 event_fd=16 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=35534
+NVG_OS_EVENT_INPUT diagnostic_only=0 op=alloc ioctl_fd=17 client=0xc1d007dc device=0xbeef0003 event_fd=17 status=0x0
+NVG_OS_EVENT_NATIVE op=alloc rc=0 status=0x0 index=35535
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d007dc parent=0xbeef0004 object=0xbeef0404 event_client=0xc1d007dc resource=0x0 class=0x79 index=0x3800000c data=13
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x3800000c parent=subdevice via=device file_index=35531
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d007dc parent=0xbeef4900 object=0xbeef0400 event_client=0xc1d007dc resource=0x0 class=0x79 index=0x9 data=14
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=object via=device file_index=35532
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d007dc parent=0xbeef4901 object=0xbeef0401 event_client=0xc1d007dc resource=0x0 class=0x79 index=0x9 data=15
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=object via=device file_index=35533
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d007dc parent=0xbeef4902 object=0xbeef0402 event_client=0xc1d007dc resource=0x0 class=0x79 index=0x9 data=16
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=object via=device file_index=35534
+NVG_RM_EVENT_INPUT diagnostic_only=0 client=0xc1d007dc parent=0xbeef4903 object=0xbeef0403 event_client=0xc1d007dc resource=0x0 class=0x79 index=0x9 data=17
+NVG_RM_EVENT_NATIVE class=0x79 rc=0 status=0x0 index=0x9 parent=object via=device file_index=35535
+NVG_ICD_ENGINE_NATIVE class=0xce97 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x906f0101 rc=0 status=0x0
+NVG_CONTEXT_PROPERTIES_NATIVE engine=8 alignment=0x1000 size=0x50400 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x60000 offset=0x20aa0000 memory=0xe address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x60000 offset=0x4280000 memory=0xcaf00018 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x60000 flags=0x0 dma=0xcaf00018 memory=0xe at=0x4280000
+NVG_ICD_ZCULL_BIND_NATIVE target=channel mode=2 buffer=0x4280000 rc=0 status=0x0
+NVG_ICD_CHANNEL_CONTROL cmd=0x90010b rc=0 status=0x0
+NVG_ICD_PREEMPTION_MODE_NATIVE target=tsg flags=0x1 gfxp=0 cilp=1 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x100000 offset=0x0 memory=0xf address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=1048576 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=1048576 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=1048576 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x100000 offset=0x42e0000 memory=0xcaf00019 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x100000 flags=0x10 dma=0xcaf00019 memory=0xf at=0x42e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000 offset=0x0 memory=0x10 address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=16384 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=16384 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=16384 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000 offset=0x43e0000 memory=0xcaf0001a address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x110 dma=0xcaf0001a memory=0x10 at=0x43e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x204b0000 memory=0x11 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0x43f0000 memory=0xcaf0001b address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x0 dma=0xcaf0001b memory=0x11 at=0x43f0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x80000 offset=0x241b0000 memory=0x12 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x80000 offset=0x4400000 memory=0xcaf0001c address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x80000 flags=0x0 dma=0xcaf0001c memory=0x12 at=0x4400000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x14000 offset=0x204c0000 memory=0x13 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x14000 offset=0x4480000 memory=0xcaf0001d address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x14000 flags=0x100 dma=0xcaf0001d memory=0x13 at=0x4480000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x14000 offset=0x20f20000 memory=0x14 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x14000 offset=0x44a0000 memory=0xcaf0001e address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x14000 flags=0x100 dma=0xcaf0001e memory=0x14 at=0x44a0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x4000 offset=0x20f40000 memory=0x15 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x4000 offset=0x44c0000 memory=0xcaf0001f address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x4000 flags=0x100 dma=0xcaf0001f memory=0x15 at=0x44c0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x10000 offset=0x237f0000 memory=0x16 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x10000 offset=0x44d0000 memory=0xcaf00020 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x10000 flags=0x0 dma=0xcaf00020 memory=0x16 at=0x44d0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x23880000 memory=0x17 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x44e0000 memory=0xcaf00021 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x100 dma=0xcaf00021 memory=0x17 at=0x44e0000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x23bc0000 memory=0x18 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x44f0000 memory=0xcaf00022 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x100 dma=0xcaf00022 memory=0x18 at=0x44f0000
+NVG_CONTROL_GENERIC cmd=0x90960106 object=0xbeef9960 native=0xbeef9960 size=12 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x242c0000 memory=0x19 address=0x0
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000 memory=0xcaf00023 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0 dma=0xcaf00023 memory=0x19 at=0x4500000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x1b address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000 memory=0xcaf00024 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110 dma=0xcaf00024 memory=0x1b at=0x4520000
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x1c address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000 memory=0xcaf00025 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130 dma=0xcaf00025 memory=0x1c at=0x4530000
+NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+NVG_MEMFD_INPUT diagnostic_only=1 name_present=1 flags=0x13
+NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x3000 offset=0x0 memory=0x1e address=0x0
+NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=12288 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=12288 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=12288 bar1=0 guest_flags=0x8000 hdevice=subdevice
+NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x3000 offset=0x4540000 memory=0xcaf00026 address=0x0
+NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x3000 flags=0x110 dma=0xcaf00026 memory=0x1e at=0x4540000
+NVG_INPROC icd negotiated version=5 manifest=5bf85674081b317b
+NVG_INPROC optional libnvidia-ml.so.1 requested by the vendor closure: mapping
+NVG_INPROC stack-protector guard served for libnvidia-ml.so.620.85.02
+NVG_INPROC libnvidia-ml.so.620.85.02 eh_frame registered with the host unwinder
+NVG_INPROC mapped libnvidia-ml.so.620.85.02 base=0x118912000 span=0x1680000 sha256=9338cf6d392c5c51 relocations=4048 (optional)
+NVG_INPROC init libnvidia-ml.so.620.85.02 returned
+NVG_INPROC optional libnvidia-ml.so.620.85.02 loaded in 12.3 ms
+NVG_INPROC optional libcuda.so.1 requested by the vendor closure: mapping
+NVG_INPROC guest SANDBOX_RUNTIME not set (NVGRM default): libcuda's own choice of a cuda-uvmfd server
+NVG_INPROC libcuda.so.620.85.02 eh_frame registered with the host unwinder
+NVG_INPROC mapped libcuda.so.620.85.02 base=0x12a286000 span=0x60eb000 sha256=c53c4a75bb119ff8 relocations=76714 (optional)
+NVG_INPROC init libcuda.so.620.85.02 returned
+NVG_INPROC optional libcuda.so.620.85.02 loaded in 260.2 ms
+NVG_SHARED_DEVICE_NATIVE client=0xc1d007de share=0x0 native_object=0xa55a0020
+NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=device
+NVG_BINAPI_NATIVE cmd=0x20810108 size=1376 rc=0 status=0x0
+NVIDIA GeForce RTX 5050, driver 620.85.02 (NVML de NVIDIA)
+  temperatura      : 48 C   ventilador 0 %
+  potencia         : 21.4 W de 130.0 W
+  relojes          : gráfico 1552 MHz (máx 3090), SM 1552, memoria 10001 MHz (máx 10001)
+  P-state          : P0   motivos de reloj: other(0x400)
+  uso              : GPU 1 %, memoria 1 %, codificador 0 %, decodificador 0 %
+  PCIe             : Gen 3 x8 (máx Gen 3 x16), TX 1296 KB/s, RX 2642 KB/s
+  VRAM             : 8151 MiB, usada 1682, libre 6468
+  BAR1             : 8192 MiB, usada 100
+  procesos compute  : 21
+       159 ?                            VRAM 46 MiB
+       390 Terminal                     VRAM 25 MiB
+       455 NotificationCenter           VRAM 4 MiB
+       403 ControlCenter                VRAM 15 MiB
+       412 Finder                       VRAM 4 MiB
+       469 WallpaperVideoExtension      VRAM 19 MiB
+       508 avconferenced                VRAM 4 MiB
+       553 Claude Helper                VRAM 82 MiB
+       391 Claude                       VRAM 4 MiB
+       577 CursorUIViewService          VRAM 4 MiB
+       584 Spotlight                    VRAM 33 MiB
+       619 TextInputMenuAgent           VRAM 4 MiB
+       631 SafeEjectGPUService          VRAM 4 MiB
+       649 TextInputSwitcher            VRAM 4 MiB
+       387 mediaanalysisd               VRAM 18 MiB
+     11346 System Information           VRAM 25 MiB
+     11506 com.apple.appkit.xpc.openAndSav VRAM 4 MiB
+     12192 Codex (Aperitif)             VRAM 49 MiB
+     12173 ChatGPT                      VRAM 4 MiB
+     12270 SkyComputerUseService        VRAM 4 MiB
+     12520 com.apple.appkit.xpc.openAndSav VRAM 4 MiB
+  procesos graphics : 24
+       159 ?                            VRAM 46 MiB
+       164 loginwindow                  VRAM 2 MiB
+       390 Terminal                     VRAM 25 MiB
+       455 NotificationCenter           VRAM 4 MiB
+       403 ControlCenter                VRAM 15 MiB
+       412 Finder                       VRAM 4 MiB
+       469 WallpaperVideoExtension      VRAM 19 MiB
+       508 avconferenced                VRAM 4 MiB
+       553 Claude Helper                VRAM 82 MiB
+       391 Claude                       VRAM 4 MiB
+       577 CursorUIViewService          VRAM 4 MiB
+       584 Spotlight                    VRAM 33 MiB
+       591 VTDecoderXPCService          VRAM 2 MiB
+       619 TextInputMenuAgent           VRAM 4 MiB
+       631 SafeEjectGPUService          VRAM 4 MiB
+       649 TextInputSwitcher            VRAM 4 MiB
+       387 mediaanalysisd               VRAM 18 MiB
+     11346 System Information           VRAM 25 MiB
+     11506 com.apple.appkit.xpc.openAndSav VRAM 4 MiB
+     12192 Codex (Aperitif)             VRAM 49 MiB
+     12173 ChatGPT                      VRAM 4 MiB
+     12270 SkyComputerUseService        VRAM 4 MiB
+     12520 com.apple.appkit.xpc.openAndSav VRAM 4 MiB
+     16777 nvg-gpu                      VRAM 1 MiB
+[18:04:22] WindowServer: pid al empezar 159, ahora 159; informes de caída de hoy: 0
+  |   "nvga-copy-stats" = {"page-off-max-ms"=0xb,"page-off-calls"=0x1f6,"page-on-mib"=0xfce0,"page-off-mib"=0x2b1,"page-on-ms"=0x685e,"page-on-failed"=0x0,"page-off-failed"=0x0,"page-on-calls"=0x59ea,
+  |   "nvga-present" = {"wl-gen-sleeps"=0x0,"nvgfb-dones"=0x8535,"pipe-full"=0x0,"formats"=0x9ffffefff,"nvgfb-forget-parked"=0x0,"wl-kicks"=0x18fcd,"flip-not-scanout"=0x0,"kapi-imports"=0x0,"root-subm
+[18:05:26] collect rc=0
+apfs unclean: 2
+listo: /Users/ike/xnu-nvg-work/k1/collect-20261221-180422.tgz  (y /Users/ike/xnu-nvg-work/k1/collect-20261221-180422/summary.txt)
+/Users/ike/xnu-nvg-work/wt-diario/k1-results/diario-20261221-175133
+Sube: cd /Users/ike/xnu-nvg-work/wt-diario && git add k1-results && git commit -qm 'K1 diario' && git push
+== 10-rmp
+CHECK PASS RMP Enlace PCIe / ReBAR (xnvg-pcie) — "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability" narrow=0x1
+CHECK SKIP RMP ASPM L1 — hardware: "the upstream port does not support L1" (the RM leaves it off, as it must)
+CHECK PASS RMP Política de BAR1 grande arranque/apagado — ] [    2.809504]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000 pat-wc=0x1
+CHECK SKIP RMP Reset y recuperación de fallos de canal — 0 Xid this boot: no channel fault to recover (not provoked)
+CHECK PASS RMP Telemetría, NVML y energía (DVFS/boost) — temperature/vram ok; under load:   temperatura      : 51 C   ventilador 0 %   uso              : GPU 0 %, memoria 0 %, codificador 0 %, decodificador 0 % 
+CHECK SKIP RMP Detach y apagado limpios — needs a shutdown: Isaac's list (sudo spindump -notarget 10 if it hangs)
+== 20-fbr
+CHECK PASS FBR Gamma (LUT) — gamma-commits 30 -> 32, fails 0
+CHECK SKIP FBR VRR — MP242L has no VRR (vrr-on=0): not checkable here
+CHECK PASS FBR HDR: leer capacidad — nvg-hdr = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+CHECK SKIP FBR Rotación y DSR — visual (Isaac's list: k1_auto.sh rotation); published:       "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff000000000000000000000000000000000000000000       "IOFBProbeOptions" = 0x400       "IOFBTransform" = 0x0 
+CHECK PASS FBR DPMS — off and on ok
+CHECK SKIP FBR Cola de bloques VRAM por clase y borrado por CE — no direct test of the RM scrub; CE copies with 0 failures ("nvga-copy-stats" = {"page-off-max-ms"=0xb,"page-off-calls"=0x1f7,"page-on-mib"=0x1228f,"page-off-mib"=0x2b9,"page-on-ms), 0 scrub/clear errors this boot
+CHECK PASS FBR Audio HDMI/DP (publicación de puertos/ELD) — 1 port(s): "0x1:HDMI:audio eld=36 sad=1 name=MSI MP242L;0x0:DP:off"
+CHECK SKIP FBR Multi-head — one monitor
+== 30-acc
+CHECK PASS ACC PerformanceStatistics y ritmo de telemetría — keys published, utilization reads 1232 -> 1235 in 3 s
+CHECK PASS ACC Captura / screen sharing — screencapture 1920 1080 (697015 bytes); Isaac's list: look at acc-capture.png
+CHECK PASS ACC Desalojo de residencia — NVG_PAGEABLE=1 MetalTest in diario-20261221-175133
+CHECK SKIP ACC Selección de GPU / multi-GPU — one GPU in this Mac
+CHECK PASS ACC Estabilidad en uso largo (0 Xid) — 0 Xid since boot, WindowServer up 20:56
+CHECK FAIL ACC Superficies multiplano (nv12 plano 1) — 0 ok, 0 FAIL: 
+== 35-acc-perf
+CHECK PASS ACC PerformanceStatistics y ritmo de telemetría — Device Utilization % publicado; nvga-perf: utilization=ok rm-status=0x0 reads=0x4d5 samples=0x6; log: 2026-12-21 17:45:34.183 Df kernel[0:70a] (NVGAccelerator) NVGA: perf: RM open 0x100 0xc1d00021 2026-12-21 17:45:34.183 Df kernel[0:70a] (NVGAccelerator) NVGA: perf: cliente RM de telemetría abierto (0x0) 
+== 36-acc-import
+CHECK PASS ACC IOSurface: import/export, page-on/off — no IMPORT_OBJECT_FROM_FD (0x3d06) refusal in WindowServer this boot
+== 37-acc-pitch
+CHECK PASS ACC IOSurface: filas de 64 B — NVGA da a esos planos VRAM con filas de 128 B (nvga-pitch-rows = driver)
+CHECK PASS MTL Presentación / IOSurface 64 B — 1 texturas de WindowServer por P3 este arranque, 0 por el pitch (ws-rutas.txt; 12-dic: 475 por el pitch)
+== 38-acc-captura
+CHECK PASS ACC Captura de pantalla (A4) — 5 s grabados, 1122587 bytes (captura.mov)
+CHECK PASS ACC Page-off en captura (A1) — 256 page-offs durante la captura, 0 fallidos, copia más larga del arranque 11 ms (A1: con el cerrojo de la familia tomado, WindowServer espera eso)
+CHECK PASS RMP Xid 69 (A5, Control Center / SecurityAgent) — 0 este arranque (0 Xid en total, xid.txt)
+== 40-air
+CHECK PASS AIR S6 — rog: rogbuf: 0 of 4096 words not 8 (first 8)
+CHECK PASS AIR M10 — amplification: amplification: 0 of 8192 pixels wrong
+CHECK PASS AIR S7 — barycentrics: barycentrics: 0 of 4096 pixels wrong
+CHECK PASS AIR S3 — stencil-export: stencil-export: 0 of 4096 pixels wrong
+CHECK PASS AIR M9 — sample-positions: sample-positions 0.75: 0 of 320 pixels wrong
+CHECK PASS AIR M8 — stagein: stagein-dyn: 0 of 2048 wrong
+CHECK PASS AIR S4 — simdmat: simdmat: 0 of 64 wrong
+CHECK PASS AIR M5 — vft: vft: 0 of 300 wrong
+CHECK PASS AIR M6 — dylib: dylib preloaded: 0 of 256 wrong
+CHECK PASS AIR M6 — compute exits cleanly (NVGMETAL_COMPUTE PASS 63/63)
+CHECK PASS AIR S10 — audit.metal: AIRPIPES PASS 10/10
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 6/6
+CHECK SKIP AIR M36 — en pausa, sin anunciar; rc=1: NVGMETAL_RT FAIL 15/16
+== 45-mtl-ws
+CHECK PASS MTL Presentación / WindowServer — en reposo: 13 % de CPU, RSS 511 MB (1 MB/min)
+== 46-mtl-rechazos
+CHECK PASS MTL M11 — mesh-resources: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+CHECK PASS MTL M11 — mesh-object[: ]: mesh-object: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tg: mesh-object-tg: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tex: mesh-object-tex-diag: left 0xff00ff00 right 0xffff0000 (object texture ff996633|ff0099cc, mesh texture ff00ff00|ffff0000)
+CHECK PASS MTL M11 — mesh-object-icb: mesh-object-icb: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M40 — mesh pipelines with NVG_MESH=1 (default-on pending)
+CHECK PASS MTL M15 — memoryless: memoryless: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M22 — restart: restart: centre 0xff000000, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M7 — dynamic-stride: dynamic-stride: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-private: visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-shared: visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(vertex) — vertex-writes: vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+CHECK PASS MTL RECHAZOS(storage-lod) — vertex-levels: vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+CHECK PASS MTL M12 — icb raster: raster                     PASS 7/7
+CHECK PASS MTL M12 — icb cpu-render: cpu-render                 PASS 8/8
+CHECK PASS MTL M12 — icb cpu-compute: cpu-compute                PASS 6/6
+CHECK PASS MTL M12 — icb cpu-range: cpu-range                  PASS 7/7
+CHECK PASS MTL M12 — icb blit-reset-copy-optimize: blit-reset-copy-optimize   PASS 12/12
+CHECK PASS MTL M12 — icb refusals: refusals                   PASS 2/2
+CHECK PASS MTL M12 — icb gpu-range: gpu-range                  PASS 7/7
+CHECK PASS MTL M37 — args: NVGMETAL_ARGS PASS 28/28
+CHECK PASS MTL M37 — textures: NVGMETAL_TEXTURES PASS 304/304
+CHECK PASS MTL M37 — caps: NVGMETAL_CAPS PASS 136/136
+== 50-mtl-sondas
+CHECK PASS MTL M38 — lanczos: LANCZOS PASS
+CHECK PASS MTL copyFromBuffer:toTexture:(BC3,mips_2x2/1x1) — bc3: BC3 PASS
+CHECK PASS MTL M14 — tgmem: TGMEM PASS
+CHECK PASS MTL M26 — fcx: FCX PASS
+CHECK PASS MTL M39 — buftex: BUFTEX PASS
+CHECK PASS MTL [[base_instance]] — binst: pixel 7 7 0 255 (esperado 7 7 0 255): BINST PASS
+CHECK PASS MTL M35 — mfxrun: centro 0.499 0.499 0.499 1.000 (esperado ~0.500 0.500 0.500 1); max diff vs bilineal 0.0099, media 0.00214: MFX PASS
+CHECK PASS MTL M17 — yuv422: YUV422 PASS
+CHECK PASS MTL M28 — upasync: UPASYNC PASS
+CHECK PASS MTL M27 — pretrans: PRETRANS PASS
+CHECK PASS MTL M32 — fpslimit: FPSLIMIT PASS
+CHECK PASS MTL M17(IOSurface) — yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS
+CHECK PASS MTL M38(CIColorKernel) — img0 kernel 64x64 centro RGBA 127 255 64 255 ;img1 lanczos 32x32 centro RGBA 127 255 64 255 ;
+CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 90 frames (hw 91, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS VID VTDecompressionSession(BGRA) — iuno: BGRA hw vs sw: 90 frames (hw 91, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+== 60-gl
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 97520478
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=52748
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK PASS GL Toma y present sin errores este arranque — 2 tomas desde la instalación (2026-12-21 17:30:09)
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto
+== 61-gl-respaldo
+CHECK PASS GL Respaldo GL de Apple sobre NVGMetal (G3) — 6 configuraciones dibujan bien; ms/cuadro NVIDIA 0.694, Apple 3.686, antes de d6b8559 3.689
+CHECK PASS GL G3 no empeora frente a antes de d6b8559 — 3.686 frente a 3.689 ms/cuadro (flush 3.688, evento 3.686, reciclado 3.687 con cada uno apagado)
+== 70-cuda
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK SKIP CUDA gpu - CUDA en GPU solo con el OK de Isaac (pánico de UVM FREE arreglado en dc9055a; NVGRM 71A056C3-08A2-3E16-BC38-EC519597E0B8; OK de Isaac en /Users/Shared/xnu-nvg/cuda-gpu-ok)
+
+RESUMEN: 79 PASS, 1 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261221-175133/checks.txt
+CHECK FAIL ACC Superficies multiplano (nv12 plano 1) — 0 ok, 0 FAIL: 
