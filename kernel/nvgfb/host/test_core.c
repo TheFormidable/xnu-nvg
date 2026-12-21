@@ -2,7 +2,7 @@
  * Host unit tests for the NVGFramebuffer core.
  * SPDX-License-Identifier: Apache-2.0
  *
- * What this proves: that the core calls the official 620.70.06 KAPI the way nvkms-kapi.h documents it (order of
+ * What this proves: that the core calls the selected official NVIDIA KAPI the way nvkms-kapi.h documents it (order of
  * calls, request contents, error paths, flip bookkeeping, hotplug diffing). What it does NOT prove: anything about
  * the GPU. The KAPI here is a recording test double with canned answers; no display engine is involved and no
  * result of this file may be reported as display functionality.
@@ -140,7 +140,7 @@ static NvBool f_unreg(struct NvKmsKapiDevice *d, struct NvKmsKapiSemaphoreSurfac
 { (void)d; (void)ss; (void)i; (void)w; (void)h; S.unregistered++; return NV_TRUE; }
 
 static struct NvKmsKapiFunctionsTable T = {
-    .versionString = "620.70.06",
+    .versionString = NVGFB_KAPI_VERSION,
     .allocateDevice = f_alloc, .freeDevice = f_free, .grabOwnership = f_grab, .releaseOwnership = f_release,
     .declareEventInterest = f_interest, .getDeviceResourcesInfo = f_res, .getDisplays = f_displays,
     .getConnectorInfo = f_conn, .getStaticDisplayInfo = f_static, .getDynamicDisplayInfo = f_dynamic,
@@ -224,12 +224,12 @@ int main(void)
     /* table checks */
     {
         struct NvKmsKapiFunctionsTable bad = T;
-        bad.versionString = "620.70.10";
+        bad.versionString = "not-the-selected-release";
         CHECK(nvgfb_check_table(&bad) == NVGFB_ERR_VERSION);
         bad = T; bad.applyModeSetConfig = NULL;
         CHECK(nvgfb_check_table(&bad) == NVGFB_ERR_TABLE);
         CHECK(nvgfb_check_table(&T) == NVGFB_OK);
-        CHECK(T.getFlipPendingStatus == NULL);   /* 620.70.06 does not put it in the table: the core never needs it */
+        CHECK(T.getFlipPendingStatus == NULL);   /* no selected OGKM implementation; core uses semaphore-surface notifiers */
     }
 
     /* open */

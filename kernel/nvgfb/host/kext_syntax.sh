@@ -2,9 +2,12 @@
 # Syntax and type check of NVGFramebuffer.cpp on Linux (no macOS SDK): clang -fsyntax-only against xnu's and
 # IOGraphics' public sources, with empty stand-ins for the headers those trees generate at build time (MIG, iig,
 # bsm). It catches compile errors in the cloud before the Mac builds the kext; it is not a build and links nothing.
-# usage: kext_syntax.sh <xnu src> <IOGraphics src> <ogkm-620.70.06 tree>
+# usage: kext_syntax.sh <xnu src> <IOGraphics src> <selected supported OGKM tree>
 set -euo pipefail
 X=$(cd "$1" && pwd); G=$(cd "$2"/IOGraphicsFamily && pwd); T=$(cd "$3" && pwd)
+NVERSION=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
+case "$NVERSION" in 620.70.06|620.85.02) ;; *) echo "unsupported NVIDIA KAPI version: $NVERSION" >&2; exit 2;; esac
+KAPI_VERSION_DEFINE="-DNVGFB_KAPI_VERSION=\\"$NVERSION\\""
 D=$(cd "$(dirname "$0")/.." && pwd)
 S=$(mktemp -d); trap 'rm -rf "$S"' EXIT
 mkdir -p "$S/mach" "$S/DriverKit" "$S/IOKit/hidsystem" "$S/bsm"
@@ -46,7 +49,7 @@ NV="-isystem $T/src/nvidia-modeset/kapi/interface -isystem $T/src/nvidia-modeset
     -isystem $T/src/common/shared/inc"
 run() {
   clang++ -fsyntax-only -std=gnu++17 -target x86_64-apple-macos13 -nostdinc -nostdinc++ -DKERNEL -DAPPLE -DNeXT \
-    -D__MACH30__ -fno-exceptions -fno-rtti -fapple-kext -Wall -Wno-unused-parameter "$@" -I "$D/include" -I "$D/../audio/include" -I "$S" \
+    "$KAPI_VERSION_DEFINE" -D__MACH30__ -fno-exceptions -fno-rtti -fapple-kext -Wall -Wno-unused-parameter "$@" -I "$D/include" -I "$D/../audio/include" -I "$S" \
     -I "$G" -I "$X/iokit" -I "$X/libkern" -I "$X/bsd" -I "$X/osfmk" -I "$X/osfmk/libsa" -I "$X/EXTERNAL_HEADERS" \
     -I "$X/pexpert" $NV "$D/src/NVGFramebuffer.cpp" 2>&1 | grep -E "NVGFramebuffer\.cpp|nvgfb_[a-z]*\.h" || true
 }

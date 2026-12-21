@@ -9,12 +9,12 @@ aparecen más abajo son parte del registro histórico; no se compilan, prueban n
 ## 1. Qué es
 
 NVGFramebuffer es para macOS lo que `nvidia-drm` es para Linux: un **cliente de NVKMS** a través del
-`nvkms-kapi.h` oficial de 620.70.06, **sin modificar**. El motor de pantalla no se reimplementa:
+`nvkms-kapi.h` oficial de la versión seleccionada (objetivo actual 620.85.02), **sin modificar**. El último baseline probado físicamente sigue siendo 620.70.06. El motor de pantalla no se reimplementa:
 
 | capa | quién | qué hace |
 |---|---|---|
-| GSP-RM 620.70.06 | NVGRM (hilo "Primer arranque") | lee la VBIOS, interpreta el **DCB** (conectores, OR, enlaces), controla el hardware |
-| NVKMS 620.70.06 sin cambios | NVGDisplay (hilo "Portar NVKMS") | conectores por `NV0073_*`, EDID por AUX/DDC, *link training* DP/HDMI, validación de modos, vblank, *flips* |
+| GSP-RM 620.85.02 (objetivo) | NVGRM (hilo "Primer arranque") | lee la VBIOS, interpreta el **DCB** (conectores, OR, enlaces), controla el hardware |
+| NVKMS 620.85.02 sin cambios (objetivo) | NVGDisplay (hilo "Portar NVKMS") | conectores por `NV0073_*`, EDID por AUX/DDC, *link training* DP/HDMI, validación de modos, vblank, *flips* |
 | **NVGFramebuffer** | este hilo | `IOFramebuffer`: elige pantalla, cabezal y modo, reserva el scanout en VRAM, se lo da a WindowServer, entrega vblank, hotplug, EDID y DPMS a IOGraphics |
 | NVGAccelerator | hilo "Reemplazar NVAccel" | IOAccelerator + IOSurface; hará *flip* de superficies al scanout (F3) |
 
@@ -38,12 +38,12 @@ Los objetivos de Isaac y dónde se cumplen:
 
 ## 2. Contrato con NVGDisplay (acordado con ese hilo el 2026-12-04)
 
-1. **Interfaz = `nvkms-kapi.h` 620.70.06 sin cambios.** NVGDisplay define `nvKmsKapiGetFunctionsTable` (como
+1. **Interfaz = `nvkms-kapi.h` del OGKM seleccionado, sin cambios (620.85.02 objetivo).** NVGDisplay define `nvKmsKapiGetFunctionsTable` (como
    `nvidia-modeset-linux.c`: comprueba `versionString` y llama a `nvKmsKapiGetFunctionsTableInternal`).
    NVGFramebuffer **no** enlaza contra NVGDisplay: pide `{abi, get_functions_table, mem_bar1, mem_bar1_put}` al nub
    con `callPlatformFunction("nvgDisplayPointers")` (PR #27, 1ad8fb5, D-D12), porque vive en el auxKC, que se
    construye en el arranque normal, donde NVGDisplay no existe. Los punteros valen mientras está enganchado al nub.
-2. **Nub por GPU `NVGDisplayDevice`**, hijo de `XnuNvgRM`, con `nvg-gpu-id`, `nvg-kapi-version = "620.70.06"` y
+2. **Nub por GPU `NVGDisplayDevice`**, hijo de `XnuNvgRM`, con `nvg-gpu-id`, `nvg-kapi-version = NV_VERSION_STRING` (620.85.02 en el target actual) y
    `nvg-display-abi = 1`. NVGFramebuffer hace *match* con `IOProviderClass = NVGDisplayDevice`.
 3. **Glue fuera del núcleo NVKMS:** `nvg_display_mem_bar1(dev, mem, &phys, &len)` da el rango físico BAR1 de una
    asignación de vidmem (WindowServer necesita un `IODeviceMemory`). Como nvidia-drm, NVGDisplay hace
@@ -64,7 +64,7 @@ Lo que **no** usamos de la referencia y por qué no hace falta:
 
 | parche de la referencia | sustituto sin tocar NVKMS |
 |---|---|
-| `610-display-completion` (`getFlipPendingStatus`, que 620 declara pero no pone en la tabla) | evento `NVKMS_EVENT_TYPE_FLIP_OCCURRED`, como `nvidia-drm` |
+| `610-display-completion` (`getFlipPendingStatus`, que el header declara pero el OGKM actual no implementa en la tabla) | evento `NVKMS_EVENT_TYPE_FLIP_OCCURRED`, como `nvidia-drm` |
 | `620-color-range` | `colorFormat`/`colorBpc` oficiales; rango de color: pendiente (F4), sin parche |
 | `615-viewport-scaling` (HiDPI escalado) | F2: escalar en NVGFramebuffer con el escalador del cabezal solo si KAPI oficial lo permite; si no, modos HiDPI a tamaño nativo (decisión pendiente, ver §7) |
 | `620-yuv420-hw` | F4 (HDMI 4K60 por adaptador); no afecta a la RTX 5050 por DP |
@@ -86,7 +86,7 @@ pila del kernel.
 
 | compilación | proveedor | cabecera KAPI | para qué |
 |---|---|---|---|
-| **target** | `NVGDisplayDevice` | oficial 620.70.06 | el producto, sobre NVGRM + NVGDisplay |
+| **target** | `NVGDisplayDevice` | oficial 620.85.02 (seleccionado) | el producto, sobre NVGRM + NVGDisplay |
 | **bridge** | `NVRMDisplay` (NVRM de la referencia) | copia de la oficial + solo el trozo de cabecera de `620-color-range.patch` | validar NVGFramebuffer en hardware **antes** de que NVGRM y NVGDisplay arranquen |
 
 Medido en la nube (`host/run_host_tests.sh` con el árbol de la referencia): el NVKMS de la referencia usa

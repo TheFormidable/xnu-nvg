@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * What this proves: the ramps, the LUT surface layout, the cursor plane and the requests built against the official
- * 620.70.06 KAPI, with a recording test double. It does NOT prove anything about the display engine.
+ * selected OGKM KAPI, with a recording test double. It does NOT prove anything about the display engine.
  */
 #include "nvgfb_gc.h"
 #include <stdio.h>
@@ -256,7 +256,7 @@ static void t_vrr(void)
 
 int main(void)
 {
-    T.versionString = "620.70.06";
+    T.versionString = NVGFB_KAPI_VERSION;
     T.allocateMemory = f_amem; T.freeMemory = f_fmem; T.mapMemory = f_map; T.unmapMemory = f_unmap;
     T.createSurface = f_csurf; T.destroySurface = f_dsurf; T.applyModeSetConfig = f_apply;
     t_pure(); t_gamma(); t_cursor(); t_vrr();
