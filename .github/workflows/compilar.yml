@@ -17,6 +17,10 @@ jobs:
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
+      - name: Xcode 26 (SDK de macOS 26, el que pide build-independent)
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); echo "$X"; sudo xcode-select -s "$X/Contents/Developer"
+          xcrun --sdk macosx --show-sdk-version
       - name: Compilar (dependencias, kexts, Metal, GL, vídeo, Vulkan, tanda y paquete)
         run: tools/compilar.sh "${GITHUB_REF_NAME//\//-}"
       - name: Registros
