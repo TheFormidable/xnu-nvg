@@ -22,6 +22,8 @@ case "${1:-}" in
 instalar)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   [ -d "$DIR" ] || { echo "no existe $DIR"; exit 2; }
+  # before touching anything: kext symbols, +x, one NVIDIA version (what failed in reinicio15)
+  if [ -f "$X/tools/check_paquete.sh" ]; then bash "$X/tools/check_paquete.sh" "$DIR" || { echo "FALLO: el paquete no pasa tools/check_paquete.sh; no se instala nada"; exit 1; }; fi
   LOG=$DIR/instalar.log; R=$DIR/vuelta-atras.txt; : > "$LOG"; : > "$R"
   step() { echo "== $1"; shift; "$@" 2>&1 | tee -a "$LOG"; local rc=${PIPESTATUS[0]}; [ "$rc" = 0 ] || { echo "FALLO ($rc): nada más se instala; vuelta atrás: sudo $0 vuelta-atras $DIR"; exit 1; }; }
   restores() { grep -Eo "(/Library/Application Support/[^\"' ]*restore\.sh)" "$LOG" | sort -u > "$R.tmp"; mv "$R.tmp" "$R"; }

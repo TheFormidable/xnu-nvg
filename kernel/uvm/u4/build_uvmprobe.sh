@@ -6,7 +6,7 @@ set -euo pipefail
 [ "$(uname -s)" = Darwin ] || { echo "build_uvmprobe.sh: macOS only"; exit 2; }
 X=$(cd "$(dirname "$0")/../../.." && pwd)
 OGKM=${1:-$X/vendor-local/ogkm620}
-[ -f "$OGKM/kernel-open/nvidia-uvm/uvm_ioctl.h" ] || { echo "build_uvmprobe.sh: no 620.70.06 tree at $OGKM"; exit 2; }
+[ -f "$OGKM/kernel-open/nvidia-uvm/uvm_ioctl.h" ] || { echo "build_uvmprobe.sh: no NVIDIA open-gpu-kernel-modules tree at $OGKM"; exit 2; }
 mkdir -p "$X/build"
 xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror \
   -I "$OGKM/src/common/sdk/nvidia/inc" -I "$OGKM/kernel-open/common/inc" \

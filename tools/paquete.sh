@@ -14,7 +14,8 @@ O=$X/build/paquete; P=$O/xnu-nvg-$VER
 rm -rf "$P"; mkdir -p "$P"
 FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/b2_usb.sh kernel/k1/k1_usb.sh
   kernel/k1/install_firmware.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh
-  metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh gl/gld/nvggl/nvggl_install.sh"
+  metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh gl/gld/nvggl/nvggl_install.sh
+  tools/check_paquete.sh tools/check_kext_undef.sh driver_versions.py"
 for f in $FILES; do mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; done
 for f in build/libnvg_vkapps.dylib build/libnvg_vkredirect.dylib build/vkloader/libvulkan.1.dylib; do
   [ -f "$X/$f" ] && { mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; }

@@ -71,5 +71,6 @@ else
   echo "   firma ad hoc: xnvg instalar pondrá AMFI apagado en boot-args (para AMFI encendido: tools/make_amfi_anchor.sh)"
 fi
 (cd "$T" && find . -type f ! -name SHA256SUMS ! -name AMFI-OFF ! -path './firmware/*' | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
+step comprobar bash tools/check_paquete.sh "$T"   # símbolos de los kexts, +x, una sola versión de NVIDIA (reinicio15)
 step paquete bash tools/paquete.sh "$T" "$VER"
 echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER.tar.gz"

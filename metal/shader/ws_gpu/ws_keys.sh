@@ -13,7 +13,7 @@ git -C "$G" fetch -q origin "$BR" || exit 2
 rm -rf "$W"; git -C "$G" worktree prune; git -C "$G" worktree add -q --detach "$W" FETCH_HEAD || exit 2
 # the runtime the video thread's bundle runs (its build/ has vendor-local/620.70.06 beside it; vt-census/wt's has not)
 L=$(readlink "$HOME/xnu-nvg-work/vt-census/NVGMetal-nvdec.bundle/Contents/MacOS/libnvg_vulkan.dylib"); RB=$(dirname "${L:-$HOME/xnu-nvg/build/x}")
-[ -d "$RB/../vendor-local/620.70.06" ] || RB=$HOME/xnu-nvg/build
+[ -n "$(ls -d "$RB"/../vendor-local/620.* 2>/dev/null)" ] || RB=$HOME/xnu-nvg/build
 echo "runtime: $RB"
 mkdir -p "$W/build"; for f in "$RB"/*; do ln -s "$f" "$W/build/"; done      # #228 lives in the bundle, the runtime is unchanged
 VK=""; for c in "$HOME/xnu-nvg/vendor-local/Vulkan-Headers/include" "$G/vendor-local/Vulkan-Headers/include" "$HOME/xnu-nvg-work/vendor-local/Vulkan-Headers/include"; do

@@ -26,13 +26,14 @@ MODE=${1:?"usage: k1-run.sh prepare | k1 TAG [L1..L5|R6|R7|R8] | after TAG"}
 [ "$(id -u)" = 0 ] && { echo "k1-run.sh: run as the logged-in user, not root"; exit 2; }
 [ "$(uname -s)" = Darwin ] || { echo "k1-run.sh: macOS only"; exit 2; }
 OGKM=${OGKM:-${NVG_OGKM_TREE:-$X/vendor-local/ogkm620}}
-FW="/Library/Application Support/xnu-nvg/firmware/620.70.06"
+DRV=${NVG_DRIVER_VERSION:-$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import driver_versions as d; print(d.DEFAULT_VERSION)' "$X")}
+FW="/Library/Application Support/xnu-nvg/firmware/$DRV"
 
 bootargs() { sysctl -n kern.bootargs 2>/dev/null; }
 has_arg() { case " $(bootargs) " in *" $1 "*) return 0;; esac; return 1; }
 
 if [ "$MODE" = prepare ]; then
-  [ -d "$OGKM/src/common/sdk/nvidia/inc" ] || { echo "prepare: NVIDIA's open-gpu-kernel-modules 620.70.06 not at $OGKM"; exit 2; }
+  [ -d "$OGKM/src/common/sdk/nvidia/inc" ] || { echo "prepare: NVIDIA's open-gpu-kernel-modules $DRV not at $OGKM"; exit 2; }
   mkdir -p "$X/build" || exit 2
   bash "$X/native/build_abi_runtime.sh" || { echo "prepare: libnvg_abi.dylib FAILED"; exit 1; }
   bash "$X/native/build_tls_runtime.sh" || { echo "prepare: libnvg_tls.dylib FAILED (R8)"; exit 1; }
@@ -175,7 +176,7 @@ if want R8; then
   # "--device-probe requires strict five-module instance mode and RM roots"). Its inputs are local, not in git:
   # NVIDIA's ELF driver (vendor-local/), the inventories (*.json) and the TLS runtime.
   miss=""
-  for f in vendor-local/620.70.06 icd-report.json eglcore-report.json glvkspirv-report.json build/libnvg_tls.dylib; do
+  for f in vendor-local/$DRV icd-report.json eglcore-report.json glvkspirv-report.json build/libnvg_tls.dylib; do
     [ -e "$X/$f" ] || miss="$miss $f"; done
   if [ -n "$miss" ] && [ $fail = 0 ]; then
     sum "FAIL R8 Vulkan offscreen fill: missing in $X:$miss (link them from the checkout that runs MetalTest; prepare builds the TLS runtime)"
