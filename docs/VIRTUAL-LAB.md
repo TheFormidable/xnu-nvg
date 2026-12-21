@@ -36,7 +36,8 @@ dependencies and does not require root privileges.
 
 The file virtual_lab/profiles/rtx5050-gb207.json records the project's RTX 5050 /
 GB207 target, NVIDIA's vendor ID, the project's stated 8 GiB capacity, and
-the current branch's documented 620.70.06 baseline.
+the selected build target 620.85.02. This remains simulation metadata only; the last
+physically validated driver baseline is 620.70.06.
 
 The profile intentionally leaves the PCI device ID and BAR aperture sizes
 unset. Those must come from a captured inventory on the actual machine; the
