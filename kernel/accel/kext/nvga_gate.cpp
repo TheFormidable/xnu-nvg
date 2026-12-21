@@ -400,10 +400,21 @@ bool NVGAccelerator::start(IOService *provider)
         IOLog("NVGA: A3m: nvgRmPointers 0x%x (abi %u)\n", r, ptrs.abi);
         return false;
     }
+#ifndef NVGA_EXPECTED_RM_VERSION
+#error NVGA_EXPECTED_RM_VERSION must be set from the selected OGKM version by build_kext.sh
+#endif
+    // The RM pointer-table ABI is not sufficient to prove that RM object layouts and ioctl semantics match this
+    // accelerator build. Refuse to attach before any RM-backed operation when the runtime and compile-time releases
+    // differ. build_kext.sh derives the expected string from the same OGKM version.mk as the headers above.
+    if (!ptrs.version || strcmp(ptrs.version, NVGA_EXPECTED_RM_VERSION) != 0) {
+        IOLog("NVGA: RM NVIDIA %s, backend built for %s; refusing to attach\\n",
+              ptrs.version ? ptrs.version : "(null)", NVGA_EXPECTED_RM_VERSION);
+        return false;
+    }
     // A3m opens no RM client: none of its slots uses one (no VRAM through the family, §4), and opening the GPU here, at
     // boot, would put a GPU open ahead of the K1 ladder (whose L2 is exactly that) and of every test of the boot. The RM
     // is opened when a slot first needs it (VRAM resources, D-A12's copy channel), as NVGAControl does on its first
-    // SELFTEST. Here only the table is checked: NVGRM answers and is the version the backend was written for.
+    // SELFTEST. Here only the table is checked: NVGRM answers and is the exact version this backend was built for.
     // A4: NVGA's RM client opens on the first use of NVGA's own user client (nvga_surf.cpp), not here
     if (!nvgak::a4_init(this, &ptrs, pci->getBusNumber(), pci->getDeviceNumber(), pci->getFunctionNumber())) {
         IOLog("NVGA: A4: sin memoria para el estado de superficies\n");

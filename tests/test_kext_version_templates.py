@@ -64,6 +64,13 @@ class KextVersionTemplateTests(unittest.TestCase):
         self.assertEqual(ctl["CFBundleVersion"], "0.3.0")
         self.assertEqual(ctl["NVGNvidiaDriverVersion"], "620.85.02")
 
+    def test_nvga_accelerator_refuses_runtime_rm_version_mismatch(self) -> None:
+        gate = (ROOT / "kernel/accel/kext/nvga_gate.cpp").read_text(encoding="utf-8")
+        build = (ROOT / "kernel/accel/kext/build_kext.sh").read_text(encoding="utf-8")
+        self.assertIn("NVGA_EXPECTED_RM_VERSION", gate)
+        self.assertIn("strcmp(ptrs.version, NVGA_EXPECTED_RM_VERSION)", gate)
+        self.assertIn('NVGA_EXPECTED_RM_VERSION=\\\\\\"$VER\\\\\\"', build)
+
     def test_templates_do_not_hardcode_old_driver_version(self) -> None:
         for relative in ("kernel/xnu/kext/Info.plist.in", "kernel/display/xnu/kext/Info.plist.in"):
             with self.subTest(template=relative):

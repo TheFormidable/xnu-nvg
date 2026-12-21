@@ -9,7 +9,7 @@
  * kIOReturnSuccess: p is filled up to min(p.size, NVGRM's size) and p.size says how much NVGRM filled.
  * kIOReturnUnsupported: another abi. kIOReturnBadArgument: size smaller than ABI 1's table. kIOReturnNotReady: the
  * GPU is not probed yet (or is going away). Plain C, no NVIDIA header: nvidia_modeset_rm_ops_t is
- * kernel-open/common/inc/nv-modeset-interface.h of the same 620.70.06 tree.
+ * kernel-open/common/inc/nv-modeset-interface.h from the same selected OGKM tree/version.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -38,7 +38,7 @@ struct nvg_rm_conn_closed {
 struct nvg_rm_ptrs {
     unsigned int  abi;          /* in: NVG_RM_PTRS_ABI; out: NVGRM's */
     unsigned int  size;         /* in: sizeof the caller's table; out: bytes NVGRM filled */
-    const char   *version;      /* "620.70.06" (NV_VERSION_STRING) */
+    const char   *version;      /* selected NVIDIA release (NV_VERSION_STRING) */
 
     /* 1. The RM ops NVKMS gets (nvidia_get_rm_ops): rm_ops points to an nvidia_modeset_rm_ops_t whose
      *    version_string the caller set to its own NV_VERSION_STRING; NV_OK (0) or NV_ERR_GENERIC on a mismatch.

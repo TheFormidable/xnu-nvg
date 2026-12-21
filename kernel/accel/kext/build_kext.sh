@@ -47,7 +47,7 @@ fi
 for f in "$A/interop/iofam2-$IOFAM.json" "$X/gen/iofam2_$IOFAM.h" "$X/gen/iofam2_${IOFAM}_fields.h"; do
   [ -s "$f" ] || die "family layer $IOFAM: missing $f"
 done
-CXX+=("-DNVGA_IOFAM_HEADER=\"gen/iofam2_$IOFAM.h\"" "-DNVGA_IOFAM_FIELDS_HEADER=\"gen/iofam2_${IOFAM}_fields.h\"")
+CXX+=("-DNVGA_IOFAM_HEADER=\"gen/iofam2_$IOFAM.h\"" "-DNVGA_IOFAM_FIELDS_HEADER=\"gen/iofam2_${IOFAM}_fields.h\" "-DNVGA_EXPECTED_RM_VERSION=\\"$VER\\"")
 say "family layer: $IOFAM"
 rm -rf "$O/obj"; mkdir -p "$O/obj"
 
