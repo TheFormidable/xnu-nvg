@@ -35,7 +35,7 @@ El instalador valida origen y copia, intercambia el directorio destino de forma 
 - Firmware extraído del `.run` oficial y validado contra su manifiesto.
 - Perfil GSP de XNU generado desde bytes reales, no desde tamaños/hashes de `.70.06`.
 - Build NVGRM/K1, NVGDisplay, NVGA y NVGUVM contra OGKM `.85.02`.
-- CI host-side y pruebas de contrato/compilación sin cargar kexts.
+- CI host-side y pruebas de contrato/compilación sin cargar kexts. Los harnesses que compilan `nvxnu_firmware.c` reciben un header sintético de pruebas como dependencia de compilación; jamás se instala ni se usa en un K1 real.
 
 No se mezclan OGKM, blobs GSP ni bibliotecas de versiones distintas. `620.70.06` se conserva como opción explícita de reproducción.
 

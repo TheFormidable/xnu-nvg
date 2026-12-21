@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # D-K14: build the NVIDIA side of the XNU layer for the host with the RM's own defines and includes, link it with
 # the pthread stand-in for nvxnu_kpi.h, and run the conformance test under ASan and UBSan.
-# usage: run_conformance.sh <ogkm-tree> <k0c-out> <out>
+# usage: run_conformance.sh <ogkm-tree> <k0c-out> <out> <firmware-profile.h> <driver-version>
 set -euo pipefail
 T=$(cd "$1" && pwd); K=$(cd "$2" && pwd); mkdir -p "$3"; O=$(cd "$3" && pwd)
+FW_PROFILE=$(cd "$(dirname "$4")" && pwd)/$(basename "$4")
+VER=$5
+[ -s "$FW_PROFILE" ] || { echo "missing generated firmware profile: $FW_PROFILE" >&2; exit 2; }
+case "$VER" in 620.70.06|620.85.02) ;; *) echo "unsupported driver version: $VER" >&2; exit 2;; esac
+FW_PROFILE_DIR=$(dirname "$FW_PROFILE")
 X=$(cd "$(dirname "$0")/.." && pwd)
 CC=${CC:-gcc}  # the compiler NVIDIA builds this code with on Linux; its ASan runtime is the one usually installed
 host_flags() {  # keep the RM's defines, includes, forced includes, language and warnings; drop kernel codegen flags
@@ -27,7 +32,7 @@ objs=()
 for f in "$X"/src/nvxnu_mem.c "$X"/src/nvxnu_sync.c "$X"/src/nvxnu_time.c "$X"/src/nvxnu_cpu.c "$X"/src/nvxnu_log.c "$X"/src/nvxnu_process.c "$X"/src/nvxnu_registry.c "$X"/src/nvxnu_state.c "$X"/src/nvxnu_pci.c "$X"/src/nvxnu_workq.c "$X"/src/nvxnu_platform.c "$X"/src/nvxnu_firmware.c "$X"/src/nvxnu_caps.c "$X"/src/nvxnu_absent.c "$X"/src/nvxnu_vm.c "$X"/src/nvxnu_device.c "$X"/src/nvxnu_rmt.c "$X"/src/nvxnu_modeset.c "$X"/src/nvxnu_ddc.c \
          "$X"/gen/nvxnu_stubs_os.c "$X"/host/test_conformance.c "$X"/host/test_device.c "$X"/host/test_rmt.c "$X"/host/test_modeset.c "$X"/host/test_ddc.c; do
   o="$O/$(basename "$f" .c).o"
-  eval "$CC $SAN -DNV_UNIX $OSF -I $T -I $X/include -I $X/src -Wno-unused-command-line-argument -Werror -c $f -o $o"
+  eval "$CC $SAN -DNV_UNIX $OSF -I $T -I $X/include -I $X/src -I $FW_PROFILE_DIR -DNVXNU_FW_VERSION=\\\"$VER\\\" -Wno-unused-command-line-argument -Werror -c $f -o $o"
   objs+=("$o")
 done
 $CC $SAN -Wall -Werror -I "$X/include" -c "$X/host/nvxnu_kpi_host.c" -o "$O/nvxnu_kpi_host.o"

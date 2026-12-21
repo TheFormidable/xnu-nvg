@@ -93,5 +93,5 @@ jobs:
           EOF
           bash kernel/xnu/build_layer.sh /tmp/ogkm-full /tmp/k0c /tmp/layer /tmp/xnvg-fw-profile/nvxnu_firmware_profile.h 620.85.02
           test ! -s /tmp/layer/failed.txt || { cat /tmp/layer/failed.txt; head -60 /tmp/layer/errors.log; exit 1; }
-          bash kernel/xnu/host/run_conformance.sh /tmp/ogkm-full /tmp/k0c /tmp/conf
+          bash kernel/xnu/host/run_conformance.sh /tmp/ogkm-full /tmp/k0c /tmp/conf /tmp/xnvg-fw-profile/nvxnu_firmware_profile.h 620.85.02
           bash kernel/uvm/check_u2_link.sh /tmp/k0c /tmp/layer /tmp/ukc-gate
