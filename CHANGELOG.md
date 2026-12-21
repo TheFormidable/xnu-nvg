@@ -1,5 +1,17 @@
 # Cambios de xnu-nvg
 
+Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
+
+## 21-dic-2026: reinicio15, primer arranque sobre NVIDIA 620.85.02
+
+- reinicio15 arranca con imagen (1920x1080 a 99 Hz, Metal) con XnuNvgRM, NVGDisplay y NVGA 620.85.02, NVGFB 0.1.13 y final51. Faltaban en NVGDisplay `nvkms_lock/unlock_pm_from_kapi` (dbab92fd); el build falla ahora si un kext queda con símbolos sin resolver.
+- `tools/check_paquete.sh` comprueba antes de instalar los símbolos de los kexts, el bit de ejecución de los scripts y que haya una sola versión de NVIDIA.
+- `tools/compilar.sh` hace el paquete instalable en cualquier Mac Intel, también en el runner Intel de GitHub.
+- Tanda en curso: a las 23:08Z, 30 PASS, 1 FAIL (nv12, plano 1), 9 SKIP y 0 Xid. CUDA sin probar sobre 620.85.02.
+- Validado en GPU antes del reinicio (620.70.06): teselado que escribe en device (M43, 10/10), lecturas de cube y cube array (PB7, 4/4) y el aviso de páginas movidas en el vídeo (PA7, 5/5).
+- Para reinicio16: copy engine sin staging en 620.85.02 (9206ff7d), nombre de la tarjeta en Información del sistema (29f9c789) y, en NVGMetal, M11 y más casos de PB7.
+- La referencia pasa a GPL-3.0-only: se puede copiar su código posterior a la 3.4.1, con su copyright y SPDX.
+
 ## 21-dic-2026: compatibilidad UVM 620.85.02
 
 - Añadido `div64_u64` a ukc (`linux/math64.h`) para la nueva unidad `uvm_perf_dynamic_threshold.c` de NVIDIA 620.85.02. Pruebas host cubren la aritmética unsigned de 64 bits.
@@ -12,8 +24,6 @@
 - NVGDisplay, NVGA y NVGUVM aceptan el árbol OGKM `620.85.02`; orquestador y CI pasan a usar ese tag.
 - En NVML propio, las consultas RM generales se conservan. Las tablas internas de arquitectura/exportación medidas con `.70.06` quedan bloqueadas en `.85.02` hasta inspeccionar su binario.
 - Esta es una base de build y CI: la validación física de GB207/RTX 5050 con `.85.02` sigue pendiente.
-
-Rama de trabajo `improve/r14-p0-p1` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
 ## 21-dic-2026: mejoras de host de improve/r14-p0-p1 (sin instalar todavía)
 

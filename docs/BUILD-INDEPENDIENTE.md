@@ -34,10 +34,10 @@ El único paso manual previo es instalar/aceptar las Apple Command Line Tools, p
 xcode-select --install
 ```
 
-Cuando termine la instalación, clona la rama de trabajo (`improve/r14-p0-p1`) y ejecuta el bootstrap completo:
+Cuando termine la instalación, clona la rama de trabajo (`claude/nvga-24H241`) y ejecuta el bootstrap completo:
 
 ```sh
-git clone --branch improve/r14-p0-p1 --depth 1 https://github.com/TheFormidable/xnu-nvg.git
+git clone --branch claude/nvga-24H241 --depth 1 https://github.com/TheFormidable/xnu-nvg.git
 cd xnu-nvg
 bash tools/build-independent.sh all --install-tools
 ```

@@ -5,33 +5,27 @@ La versión objetivo del build pasa a ser **NVIDIA 620.85.02** (RM, NVKMS, UVM, 
 solo **adaptadores** a XNU: nuestro código no reimplementa lo que NVIDIA ya ofrece ([docs/ADAPTADORES.md](docs/ADAPTADORES.md)).
 Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
 
-Rama de trabajo: **`improve/r14-p0-p1`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
+Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
 ## 1. Estado (21-dic-2026)
 
-Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620.85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
+Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio14-usb`** (19-dic por la noche, desde el USB K1 con B2 y AMFI encendido; preparación y sumas en `k1-results/reinicio14-prep/LEEME.md`). Arrancó sin pánicos ni Xid.
-- Kexts:
-  - XnuNvgRM 620.70.06 con UVM, memoria gestionada y DDC/CI por el RM (PB13);
-  - NVGDisplay 620.70.06;
-  - NVGFramebuffer 0.1.13, con DDC/CI (`doI2CRequest`) y los atributos de color de la referencia (PB14);
-  - NVGAccelerator 0.6.53, cuyo copy engine lee y escribe las páginas de la IOSurface sin búfer intermedio (PA4).
-- Entrega de usuario final49, firmada con B2:
-  - el VkDevice de Metal se abre con el primer trabajo de GPU, así que las apps que no lo usan no gastan VRAM;
-  - el asignador crece en bloques de 8, 16, 32 y 64 MiB.
-  - Sobre ella se instaló después NVGGL 0b9bd0b7, que arregla el Ajedrez.
+**Arranque actual: `reinicio15-usb`** (21-dic, desde el USB K1; el primero sobre **NVIDIA 620.85.02**; preparación en `k1-results/reinicio15-prep/LEEME.md`, revisión en `k1-results/reinicio15-post/`).
+- Arranca con imagen: 1920x1080 a 99 Hz con Metal. El primer intento salió sin imagen porque a NVGDisplay le faltaban dos símbolos nuevos de 620.85.02. Arreglado en dbab92fd; desde entonces el build y `tools/check_paquete.sh` fallan si queda alguno.
+- Cargados XnuNvgRM, NVGDisplay y NVGAccelerator 620.85.02, y NVGFramebuffer 0.1.13. Entrega de usuario final51, firmada con B2.
+- **Tanda en curso** (a las 23:08Z): 30 PASS, 1 FAIL (nv12, plano 1), 9 SKIP y 0 Xid. Aún no es el resultado final.
+- **Sin probar sobre 620.85.02:** CUDA. Lo que la lista «Qué funciona hoy» da por validado se midió con 620.70.06 mientras no lo confirme la tanda.
+- **Espera al próximo reinicio (reinicio16):**
+  - NVGA: el copy engine usa las páginas de la IOSurface sin staging también en 620.85.02 (9206ff7d; en reinicio15 el RM lo rechaza con error 86 y la copia va por staging);
+  - NVGRM: la tarjeta aparece con su nombre en Información del sistema, en vez de «Pantalla» (29f9c789);
+  - NVGMetal, sin validar en GPU: texturas y samplers de funciones object en mesh (M11) y más casos de shader (baricéntricas, nivel o bias elegidos en ejecución y formatos de stage-in).
+- El arranque anterior, reinicio14 (620.70.06, final49), arrancó sin pánicos ni Xid. Trajo el dispositivo Metal perezoso, DDC/CI por el RM y el copy engine sin staging. Sus regresiones (vídeo de Angry Birds y Ajedrez) están arregladas.
 - **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4).
 - **CUDA:** Qwen se ejecuta con las 33 de 33 capas en la GPU gracias a la memoria unificada (~54 tokens/s). Se lanza con `tools/chat-qwen.command`.
 - **Minecraft** llega a 1000 FPS.
-- **Regresiones de reinicio14** (`k1-results/regresion-r14/`):
-  - El vídeo de Angry Birds volvía a parpadear. Lo causaba la escritura directa de NVGVideo en la IOSurface (PA7), que ahora queda apagada por defecto (b28f5e59; se enciende con `NVGVIDEO_HOST=1`).
-  - El Ajedrez solo presentaba 2 cuadros. Está arreglado en NVGGL (013b9468 a 0b9bd0b7).
 - **No Man's Sky** sigue con la malla de bloques de 8 px sobre la geometría.
-- reinicio13 (final48) dio una tanda de 76 PASS, 1 FAIL y 13 SKIP, con 0 Xid. La VRAM en reposo quedó en 1232 MiB.
-- reinicio12 (final46) dio la misma tanda, 76/1/13. Esa entrega trajo dos cambios:
-  - cuando la VRAM está llena, los buffers van a la memoria del sistema con el mismo acceso de CPU;
-  - la recuperación tras Xid va por defecto en las apps.
+- Última tanda completa: reinicio13 (620.70.06), 76 PASS, 1 FAIL y 13 SKIP, con 0 Xid.
 
 **Qué funciona hoy en la RTX 5050** (validado en la tarjeta):
 - **Escritorio acelerado.** WindowServer compone con NVG-MTL, AMFI está encendido (B2) y no hay pánicos ni Xid. Funcionan:
@@ -135,10 +129,10 @@ WindowServer ─► NVG-ACC ─────────────────�
 Requisitos: macOS Intel con SDK 26+ (Command Line Tools), MacPorts (LLVM 20, xz, zstd, Python 3.9+). Detalle: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
 Los kexts y el código Objective-C **no se compilan en la nube**.
 
-Primera vez (rama de trabajo `improve/r14-p0-p1`; prepara las fuentes OGKM, descarga y verifica el runfile y el firmware de NVIDIA 620.85.02, obtiene Vulkan-Headers 1.4.370 y compila runtime, air2nvvm y los componentes compatibles. No instala ni carga nada):
+Primera vez (rama de trabajo `claude/nvga-24H241`; prepara las fuentes OGKM, descarga y verifica el runfile y el firmware de NVIDIA 620.85.02, obtiene Vulkan-Headers 1.4.370 y compila runtime, air2nvvm y los componentes compatibles. No instala ni carga nada):
 
 ```bash
-git clone --branch improve/r14-p0-p1 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg
+git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg
 cd ~/xnu-nvg
 export NVG_DRIVER_VERSION=620.85.02
 bash tools/build-independent.sh all --install-tools
@@ -306,4 +300,4 @@ Lo superado está en [docs/historico/](docs/historico/README.md).
 - No parchear bibliotecas de NVIDIA ni modificar WindowServer. NVKMS, RM y UVM se toman sin modificar del tag seleccionado; el objetivo de build es 620.85.02 y 620.70.06 queda como baseline anterior.
 - Nada operativo sin validación física; lo experimental, tras un selector y apagado por defecto.
 - No se distribuye ningún binario de NVIDIA. El runfile 620.85.02 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado); el código abierto de NVIDIA (MIT) se obtiene del tag y commit fijados. Las métricas K1 de 620.70.06 no se atribuyen a .85.02.
-- Licencia preferida Apache-2.0; no se copia código GPL. El driver de referencia es solo guía de comportamiento, salvo lo escrito por nosotros.
+- Licencias: nuestro código es Apache-2.0 (o la que diga su cabecera SPDX). El driver de referencia pasa a GPL-3.0-only desde la versión siguiente a la 3.4.1, así que de esas versiones se puede copiar código: el archivo copiado conserva su aviso de copyright y su SPDX `GPL-3.0-only`, y lo que se distribuya con él queda bajo GPL-3.0. Hasta la 3.4.1 (PolyForm-NC) es solo guía. Lo que ya tengamos escrito en otro lenguaje se continúa.
