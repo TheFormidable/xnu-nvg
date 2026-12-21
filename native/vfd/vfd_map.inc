@@ -560,11 +560,18 @@ int nvg_vfd_surface_refresh(uint32_t surface,uint32_t plane,uint64_t size,uint32
             for(unsigned k=0;k<o->roots_hw;k++){
                 struct discovery_root *r=&o->roots[k];
                 if(!r->handle||!root_access(r)||!r->device_native)continue;
-                struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=surface,.plane=plane,.client=r->handle,
+                /* PA5 (k1-results/pa5-paso7: ~5 ms per call inside the kext, 1.8 s of vfd's lock in VideoToolbox probes):
+                 * the share runs without vfd's lock, the object pinned; it touches no vfd state afterwards. */
+                const uint32_t client=r->handle;const uintptr_t cookie=o->cookie;
+                o->refs++;
+                nvg_lock_release(&lock,&lock_wait);
+                struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=surface,.plane=plane,.client=client,
                     .size=size,.status=UINT32_MAX};
-                rc=surface_share(context,o->cookie,NVG_ESC_SURF_VRAM,&g);
-                if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.surface!=surface||g.client!=r->handle||g.status==UINT32_MAX))rc=5;
+                rc=surface_share(context,cookie,NVG_ESC_SURF_VRAM,&g);
+                if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.surface!=surface||g.client!=client||g.status==UINT32_MAX))rc=5;
                 if(!rc){*status=g.status;*block=g.status?0:g.block;}
+                nvg_lock_timed(&lock,&lock_wait);
+                release_object(j);
                 break;
             }
         }
