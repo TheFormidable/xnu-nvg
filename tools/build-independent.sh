@@ -202,6 +202,7 @@ mkdir -p "$(dirname "$VKH")"
 VKH="$(cd "$(dirname "$VKH")" && pwd -P)/$(basename "$VKH")"
 
 OGKM_TAG=$DRIVER_VERSION
+OGKM_COMMIT=$(python3 -c 'from driver_versions import get_driver_info; print(get_driver_info("'"$DRIVER_VERSION"'").get("ogkm_commit", ""))')
 VULKAN_TAG=v1.4.370
 if [ ! -r "$OGKM/version.mk" ]; then
   [ ! -e "$OGKM" ] || die "OGKM path exists but has no version.mk: $OGKM"
@@ -215,6 +216,9 @@ if git -C "$OGKM" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   [ "$OGKM_CHECKOUT" = "$OGKM_TAG" ] || die "OGKM checkout must be exactly tag $OGKM_TAG (found $OGKM_CHECKOUT)"
   [ -z "$(git -C "$OGKM" status --porcelain)" ] || die "OGKM tree is modified; use a clean pinned checkout"
   OGKM_REV=$(git -C "$OGKM" rev-parse HEAD)
+  if [ -n "$OGKM_COMMIT" ]; then
+    [ "$OGKM_REV" = "$OGKM_COMMIT" ] || die "OGKM must be NVIDIA signed-tag commit $OGKM_COMMIT (found $OGKM_REV)"
+  fi
 else
   [ -n "$(printenv NVG_OGKM_TREE 2>/dev/null || true)" ] || die "OGKM checkout has no Git metadata"
   OGKM_REV=external-version-file-only

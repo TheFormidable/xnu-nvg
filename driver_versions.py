@@ -20,6 +20,7 @@ DRIVERS = {
         "url": "https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/NVIDIA-Linux-x86_64-620.85.02.run",
         "archive_sha256": "7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d0a8b3a74dfcb84395e534",
         "ogkm_tag": "620.85.02",
+        "ogkm_commit": "f6913565e860631c94879f463d0f3e0a7e7da9e2",
         "sha256_source": "NVIDIA official NVIDIA-Linux-x86_64-620.85.02.run.sha256sum",
     },
 }
