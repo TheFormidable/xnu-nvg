@@ -1,0 +1,8 @@
+M36 test_rt_probe NVG_PROBE_PHASES=3 (P3+P4), HEAD 4b364b42, ICD del bundle instalado 620.85.02
+ray-query pipeline compiled in 44.5 ms
+blas+tlas+ray-query: submit -> fence 0.24 ms
+RAYS hits=32 misses=224 wrong=0 edge_unchecked=0 max|t-1|=0
+RT_PROBE RAY_QUERY PASS
+RT_PROBE DONE rc=0
+rc=0
+Xid: 0 lineas
