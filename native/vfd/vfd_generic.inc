@@ -216,6 +216,15 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
         .offset=arg->offset,.length=arg->length,.flags=arg->flags,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
     int rc=dma_map(context,o->cookie,&q);
+    /* A reservation that starts on 2 MiB whose length is no multiple of it: with PAGE_SIZE default RM takes 2 MiB pages for
+     * 2 MiB-backed memory (NVGA's surfaces), runs past the reservation and refuses (0x1f, gpu_vaspace.c vaHi <= end); the
+     * driver then samples an unbacked range: black (22-dic, WindowServer, 1080p planes, 0x7f0000). Again with 64 KiB pages. */
+    if(!rc&&q.status==0x1fu&&!page&&!(arg->length&0xffffu)&&(arg->length&0x1fffffu)){
+        q=(struct nvg_dma_map){.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
+            .offset=arg->offset,.length=arg->length,.flags=arg->flags|0x200u,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
+        rc=dma_map(context,o->cookie,&q);
+        fprintf(stderr,"NVG_WORKER_SPARSE_MAP_BIG_PAGE rc=%d status=0x%x bytes=0x%llx\n",rc,q.status,(unsigned long long)arg->length);
+    }
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=phys->handle||
         q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status){
