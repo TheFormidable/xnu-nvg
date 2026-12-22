@@ -1,0 +1,11 @@
+M36 gate (2f2018ea): build/m36gate (todo desde HEAD, 620.85.02, B2, sin instalar); sondas sin NVGMETAL_RAYTRACING, cache vaciada antes de cada una; render con NVG_MESH=1
+inicio 2026-12-22T02:49:02Z
+fin 2026-12-22T02:49:44Z
+gate-rt: NVGMETAL_RT PASS 58/58, libcuda cargada: 1
+gate-compute: NVGMETAL_COMPUTE PASS 63/63, libcuda cargada: 0
+gate-render: NVGMETAL_RENDER PASS 322/322, libcuda cargada: 0
+device NVIDIA GeForce RTX 5050, supportsRaytracing 1
+rtcost NVGMETAL_RAYTRACING=sin: device_ms=971.7 supportsRaytracing=0  libcuda=0  phys_footprint: 229 MB
+rtcost NVGMETAL_RAYTRACING=0: device_ms=1049.4 supportsRaytracing=0  libcuda=0  phys_footprint: 212 MB
+rtcost NVGMETAL_RAYTRACING=1: device_ms=1476.6 supportsRaytracing=1  libcuda=1  phys_footprint: 347 MB
+Xid NVRM: 0 antes (30 min), 0 durante

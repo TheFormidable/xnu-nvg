@@ -1,0 +1,6 @@
+gate-rt rc=0
+gate-compute rc=0
+gate-render rc=0
+rtcost-sin rc=0
+rtcost-0 rc=0
+rtcost-1 rc=0
