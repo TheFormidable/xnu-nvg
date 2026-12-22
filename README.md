@@ -195,7 +195,7 @@ No hace falta GPU, Homebrew, MacPorts ni ninguna máquina concreta, solo Xcode 2
 git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git && cd xnu-nvg && tools/compilar.sh
 ```
 
-Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`; el `.pkg` y las sumas quedan en la misma carpeta. Si en `~/xnu-nvg-signing` hay una cadena B2 (`tools/make_amfi_anchor.sh`), firma con ella y AMFI queda encendido. Si no, firma ad hoc y `xnvg instalar` pone AMFI apagado en boot-args. Sin Mac: en GitHub, Actions › «Compilar paquete» › Run workflow (runner Intel de GitHub). Una etiqueta `v*` publicaría el paquete en Releases (aún no hay ninguna). **Ojo:** el paquete incluye bibliotecas y firmware propietarios de NVIDIA (sección 8).
+Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`; el `.pkg` y las sumas quedan en la misma carpeta. Si en `~/xnu-nvg-signing` hay una cadena B2 (`tools/make_amfi_anchor.sh`), firma con ella y AMFI queda encendido. Si no, firma ad hoc y `xnvg instalar` pone AMFI apagado en boot-args. Sin Mac: en GitHub, Actions › «Compilar paquete» › Run workflow (runner Intel de GitHub). El runner solo comprueba que compila: no sube ni publica el paquete. **Ojo:** el paquete incluye bibliotecas y firmware propietarios de NVIDIA (sección 8).
 
 ### Instalación pieza a pieza (desarrollo)
 
