@@ -510,6 +510,10 @@ static void ps_pool(void)
 {
     if (!g_ps.alive || !g_ps.armed)
         return;
+    // not while a mode change runs (displayModeWillChange to displayModeDidChange): WindowServer waits for this thread's
+    // transactions then, and the pool is made for the new mode once it is set (22-dic 17:38)
+    if (__atomic_load_n(&g_ps.mode_until, __ATOMIC_ACQUIRE) > ps_now())
+        return;
     uint64_t sizes[2 + PS_WANT];
     unsigned n = 0;
     IOLockLock(g_ps.lock);
@@ -1618,15 +1622,16 @@ nvga_ret_t NVGADisplayPipe::displayModeWillChange()   // slot 269
         IOLockUnlock(g_ps.lock);
         for (unsigned i = 0; i < n; i++)
             drop[i]->release();
-        if (n || queued) {
-            // ps_run sends this signal after it completes a record; nothing else wakes the family's queue, which sleeps
-            // in finishTransactionQueue until it hears one (the base call below), so it is sent here
-            nvga_pipe_signal(this, nullptr);
-            IOLockLock(g_ps.lock);
-            s->signal = false;
-            IOLockUnlock(g_ps.lock);
+        // ps_run sends this signal after it completes a record; nothing else wakes the family's queue, which sleeps
+        // in finishTransactionQueue until it hears one (the base call below), so it is sent here. Always (22-dic 17:38):
+        // ps_run may itself be waiting for the framebuffer's gate, which WindowServer holds through this call, and then
+        // it sends nothing
+        nvga_pipe_signal(this, nullptr);
+        IOLockLock(g_ps.lock);
+        s->signal = false;
+        IOLockUnlock(g_ps.lock);
+        if (n || queued)
             IOLog("NVGA: pipe: mode change, %u pending and %u queued transactions completed without waiting\n", n, queued);
-        }
     }
     return IOAccelLegacyDisplayPipe::displayModeWillChange();
 }

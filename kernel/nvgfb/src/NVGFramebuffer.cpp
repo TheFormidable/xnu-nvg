@@ -142,6 +142,7 @@ class NVGFramebuffer : public IOFramebuffer {
     uint64_t fHotplugDeadline = 0;  /* first observation, never renewed by an uncertain probe */
     struct nvgfb_hp fHP = {};       /* gate only */
     IOLock *fConnLock = nullptr;
+    IOLock *fMemLock = nullptr;   /* nvgfb_memory_rm vs. the device closing: not the gate (see nvgfb_memory_rm) */
     bool fConnOwed = false;
     unsigned fNotReadyLogs = 0;                     /* K1 boot 23: answers with no display, logged a few times */
     void logNotReady(const char *who);
@@ -260,6 +261,7 @@ public:   /* F3 exports (nvgfb_export.h) run these on the gate */
     struct nvgfb_dev *core() const { return fD; }
     const struct NvKmsKapiFunctionsTable *table() const { return &fTable; }
     bool opened() const { return fOpened; }
+    IOLock *memLock() const { return fMemLock; }
     static int sysctlOpen(struct sysctl_oid *oidp, void *arg1, int arg2, struct sysctl_req *req);
 private:
 
@@ -499,7 +501,8 @@ bool NVGFramebuffer::start(IOService *provider)
     if (nvgfbArgIs1("nvgfbdsr")) FBLOG("nvgfbdsr=1 ignored: NVKMS refuses the scaled modes through KAPI");
     fPending = (struct nvgfb_display *)IOMallocZero(sizeof *fPending * NVGFB_MAX_DISPLAYS);
     fConnLock = IOLockAlloc();
-    if (!fPending || !fConnLock) return false;
+    fMemLock = IOLockAlloc();
+    if (!fPending || !fConnLock || !fMemLock) return false;
     FBLOG("storage: device %llu bytes, display scratch %llu bytes",
           (unsigned long long)sizeof *fD, (unsigned long long)(sizeof *fPending * NVGFB_MAX_DISPLAYS));
     if (!getTable(provider)) return false;
@@ -751,6 +754,7 @@ void NVGFramebuffer::free()
     if (fD) { IOFree(fD, sizeof *fD); fD = nullptr; }
     if (fPending) { IOFree(fPending, sizeof *fPending * NVGFB_MAX_DISPLAYS); fPending = nullptr; }
     if (fConnLock) { IOLockFree(fConnLock); fConnLock = nullptr; }
+    if (fMemLock) { IOLockFree(fMemLock); fMemLock = nullptr; }
     if (fStartLock) { IOLockFree(fStartLock); fStartLock = nullptr; }
     IOFramebuffer::free();
 }
@@ -1028,8 +1032,10 @@ void NVGFramebuffer::closeDevice()
         OSCompareAndSwapPtr(this, nullptr, (void *volatile *)&gFB);
     }
     releaseAperture();   /* the last BAR1 put comes before nvgfb_close frees the memory */
+    IOLockLock(fMemLock);   /* no nvgfb_memory_rm on the device while it closes */
     nvgfb_close(fD);   /* abandons a pending external flip: done(status -1) */
     fOpened = false; fLit = false; fHead = -1;
+    IOLockUnlock(fMemLock);
 }
 
 void NVGFramebuffer::semDefer(void *ctx, NvU32 sem_index)
@@ -1207,10 +1213,17 @@ extern "C" int nvgfb_cancel(uint32_t head)
 
 extern "C" int nvgfb_memory_rm(struct NvKmsKapiMemory *mem, uint32_t *h_client, uint32_t *h_memory)
 {
+    /* Not on the gate. NVGAccelerator asks from ps_run, the thread that completes the display pipe's transactions; on
+     * a hotplug mode change WindowServer holds the framebuffer's gate in IOGraphics and waits in
+     * IOAccelDisplayPipe::displayModeWillChange for those transactions: ps_run waiting for the gate there was a deadlock
+     * (22-dic 17:38, the userspace watchdog panicked the Mac). The NVKMS handles of a memory need only the device to
+     * stay open, which fMemLock gives (close takes it). */
     NVGFramebuffer *fb = gFB;
-    if (!fb || !fb->gate() || !h_client || !h_memory) return NVGFB_ERR_ARGS;
+    if (!fb || !fb->memLock() || !h_client || !h_memory) return NVGFB_ERR_ARGS;
     struct nvgfb_mem_rm_args a = { mem, 0, 0, NVGFB_ERR_ARGS };
-    fb->gate()->runAction(NVGFramebuffer::gMemRM, &a);
+    IOLockLock(fb->memLock());
+    NVGFramebuffer::gMemRM(fb, &a, nullptr, nullptr, nullptr);
+    IOLockUnlock(fb->memLock());
     if (a.result == 0) { *h_client = a.h_client; *h_memory = a.h_memory; }
     return a.result;
 }
