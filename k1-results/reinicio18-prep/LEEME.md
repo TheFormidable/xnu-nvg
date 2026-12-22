@@ -34,7 +34,7 @@ cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{
 | pieza | cambio frente a reinicio17 |
 |---|---|
 | NVGAccelerator | Terminal vuelve a redibujar (09917926), menos ruido «prepared read only» (d71582be), contadores de copia directa (8879209a) |
-| NVGMetal y su runtime | tile shading con MSAA (8db8ec42), atómicos sobre texturas de argument buffer (8f6c0125, sin GPU), carrera al reconstruir el dispositivo (d11acfaf), eventos correctos solo al anillo de registro (af8a1a4f), arreglos del cargador para las librerías CUDA, y lo que el hilo de Metal cierre de PolyStrata |
+| NVGMetal y su runtime | tile shading con MSAA (8db8ec42), atómicos sobre texturas de argument buffer (8f6c0125, sin GPU), límite de tiempo al compilar (66de9e02), carrera al reconstruir el dispositivo (d11acfaf), eventos correctos solo al anillo de registro (af8a1a4f), arreglos del cargador para las librerías CUDA, y lo que el hilo de Metal cierre de PolyStrata |
 | XnuNvgRM, NVGDisplay (USB) | los mismos binarios de reinicio17 |
 | NVGFramebuffer, NVGGL, NVGVideo | no se tocan |
 | NMHDA (audio HDMI) | fuera: colgó el Mac al activarlo (22-dic 08:27Z). Vuelve SimpleHDA |
@@ -53,6 +53,9 @@ Además, con el bundle ya instalado:
 - PolyStrata, resto: validar la sección 0x1204 (`poly_mul_q*`) y exp2/MUFU (flash MMA) con
   `k1-results/polystrata-repros/`, y sacar una muestra del proceso si `poly_mm_m3` no termina.
 - Atómicos sobre texturas de argument buffer (8f6c0125): compilado solo en la nube, sin prueba en GPU.
+- Compilación con límite de 60 s (66de9e02, `NVG_COMPILE_TIMEOUT`): ningún shader de WindowServer ni de la tanda debe
+  caer en el reintento sin optimizar. Lo cuenta `80-mtl-compilacion` en la tanda (0 líneas). Si sale alguna, no se da
+  por bueno: avisar al coordinador con las líneas.
 
 ## Solo se puede en el Mac (pendiente)
 
