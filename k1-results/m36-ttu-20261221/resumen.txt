@@ -1,0 +1,22 @@
+M36 ttuGeneration 4 (e9462c67), build/m36, driver 620.85.02 (runtime instalado), B2, sin instalar; NVGMETAL_RAYTRACING=1, sin cache vieja
+device NVIDIA GeForce RTX 5050, supportsRaytracing 0
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace                  status 4 0.269 ms
+trace: 0 0 0 0
+FAIL rays at x = 0 hit at distance 1, rays at x = 3 miss
+section trace      FAIL 1/2
+NVGMETAL_RT FAIL 15/16
+S3 propio:
+all-13425-0 compute local 32,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-13425-1 compute local 4,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+nvuc 3824 B (antes 3184; driver 3696)
+Xid: 0 lineas
+air2nvvm.log:AIR2NVVM_BUILD PASS LLVM 20.1.8 (static, /opt/local/libexec/llvm-20/bin/llvm-config) 6ccb3b689f454e9f
+elfsign.log:NVGMETAL_ELFSIGN PASS /Users/ike/xnu-nvg-work/wt-metal13/build/m36/nvgmetal/NVGMetal.bundle: 65 twins, identity 02ae432783b20192
+frontal.log:NVGMETAL_BUILD PASS 1d12ed786c3b4d97 /Users/ike/xnu-nvg-work/wt-metal13/build/m36/nvgmetal-build/NVGMetal.bundle (MTLIOAccelDevi
+make_bundle.log:NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-metal13/build/m36/nvgmetal-build/install/NVGMetal.bundle normal driver 620.85.
