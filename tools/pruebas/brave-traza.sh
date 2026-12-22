@@ -5,7 +5,8 @@
 # después: el Brave de la prueba), abre un Brave aislado en la página del proyecto, con GPU y con --disable-gpu,
 # y mide reposo, desplazamiento y 6 pestañas nuevas: rAF de la página, líneas «nvg: slow» y «command buffer phases»
 # del registro, y flips de NVGFB (registra 1 de cada 64). Al salir (también con Ctrl+C) quita la línea, cierra solo
-# su Brave y suelta el cerrojo. Para al primer Xid nuevo. Nada queda en segundo plano: Brave se abre con open -na.
+# su Brave y suelta el cerrojo. El proceso GPU de Brave (sandbox) no lee env.txt: la traza le llega por open --env y sus
+# líneas por su stderr (brave-gpu.stderr). Para al primer Xid nuevo. Nada queda en segundo plano: Brave se abre con open -na.
 # Uso: tools/pruebas/brave-traza.sh   (sin sudo)
 . "$(dirname "$0")/comun.sh"
 APP="/Applications/Brave Browser.app"; PORT=9336; UD=/private/tmp/brave-traza; E=/Users/Shared/xnu-nvg/env.txt
@@ -31,7 +32,7 @@ mark escritorio_ini; sleep 10; mark escritorio_fin
 for modo in gpu sw; do
   extra=(); [ $modo = sw ] && extra=(--disable-gpu)
   rm -rf "$UD"
-  lim 20 open -na "$APP" --args --user-data-dir="$UD" --remote-debugging-port=$PORT --no-first-run --no-default-browser-check \
+  lim 20 open -na "$APP" --env NVG_CB_TRACE=1 --stderr "$O/brave-$modo.stderr" --args --user-data-dir="$UD" --remote-debugging-port=$PORT --no-first-run --no-default-browser-check \
     --disable-features=BraveRewards --window-size=1280,900 "${extra[@]+"${extra[@]}"}" about:blank || die "no abre Brave"
   sleep 6
   for c in idle scroll newtab; do
@@ -45,6 +46,7 @@ done
 quitar; mark fin; echo "xid_fin $(xid)" >> "$O/marcas.txt"
 T1=$(date '+%Y-%m-%d %H:%M:%S')
 lim 120 /usr/bin/log show --style compact --start "$T0" --end "$T1" --predicate 'eventMessage CONTAINS "nvg: slow" OR eventMessage CONTAINS "command buffer phases"' 2>/dev/null | grep -v '^Timestamp' > "$O/traza.log"
+cat "$O"/brave-*.stderr 2>/dev/null | grep -E 'nvg: (slow|command buffer phases)' >> "$O/traza.log"   # el proceso GPU de Brave (sandbox) no lee env.txt ni llega al registro
 lim 120 /usr/bin/log show --style compact --start "$T0" --end "$T1" --predicate 'process == "kernel" AND eventMessage CONTAINS "flip_ext #"' 2>/dev/null \
   | sed -n 's/^[0-9-]* \([0-9:.]*\).*flip_ext #\([0-9]*\).*/\1 \2/p' > "$O/flips.txt"
 echo; echo "== rAF (fps, p50/max ms) =="
