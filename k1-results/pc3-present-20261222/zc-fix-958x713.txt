@@ -1,0 +1,11 @@
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present surface 47 for 0x7fc81703ee00: 958x713, row 3840, 2740224 bytes, block 0x8196, Apple texture complete
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 1.670 ms per frame over 120 (IOSurface), Apple's blit 1.342 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 1.473 ms per frame over 120 (IOSurface), Apple's blit 1.377 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 1.242 ms per frame over 120 (IOSurface), Apple's blit 1.122 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 1.205 ms per frame over 120 (IOSurface), Apple's blit 1.081 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 1.071 ms per frame over 120 (IOSurface), Apple's blit 0.973 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 1.036 ms per frame over 120 (IOSurface), Apple's blit 0.938 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 1.287 ms per frame over 120 (IOSurface), Apple's blit 1.145 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 1.289 ms per frame over 120 (IOSurface), Apple's blit 1.145 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 0.995 ms per frame over 120 (IOSurface), Apple's blit 0.899 ms of it
+theformidable.xnu-nvg.gl:nvggl] NVGGL NVIDIA present 0x7fc81703ee00 958x713: 0.980 ms per frame over 120 (IOSurface), Apple's blit 0.857 ms of it

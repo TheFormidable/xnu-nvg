@@ -237,7 +237,11 @@ static inline int generic_va_profile(const struct nvg_heap_alloc *a){
     if((a->flags!=0xa0000u&&a->flags!=0xa0100u)||a->memory||!nvg_va_type_ok(a->type)||a->width||a->height||!a->size||(a->size&4095u)||
        a->size>NVG_WORKER_HEAP_MAX-65536)return 0;
     if(a->flags==0xa0000u?a->alignment!=0:(a->alignment<512||a->alignment>0x200000u||(a->alignment&(a->alignment-1))||(a->size&(a->alignment-1))))return 0;
-    if((a->attr2>>20)&3u)return ((a->attr>>23)&3u)==3&&!(a->size&0x1fffffu);   /* PAGE_SIZE_HUGE_2MB needs whole 2 MiB pages */
+    /* PAGE_SIZE_HUGE_2MB needs PAGE_SIZE HUGE; any whole 4 KiB pages: RM rounds the reservation up to 2 MiB pages and
+     * answers the size it made (kept in alloc_extra_heap). 22-dic, NVGGL's 1080p present surface: NVIDIA's GL imports the
+     * 2 MiB-backed NVGA plane (0x7e9000, granted 0x870000) and reserves its VA huge (attr 0x1822004, attr2 0x100004); the
+     * refusal here made glImportMemoryFdEXT GL_OUT_OF_MEMORY and every present a CPU copy. */
+    if((a->attr2>>20)&3u)return ((a->attr>>23)&3u)==3;
     if(((a->attr>>23)&3u)==2)return (!a->alignment||a->alignment>=65536)&&!(a->size&65535u);   /* PAGE_SIZE_BIG: 64 KiB pages */
     return 1;
 }

@@ -218,6 +218,13 @@ int main(void)
     CHECK(generic_va_profile(&a) == 0);
     a.size = 0x4000000; a.attr2 = 0x100005u;                 /* 2 MiB pages need PAGE_SIZE HUGE */
     CHECK(generic_va_profile(&a) == 0);
+    /* NVGGL's 1080p present surface: the imported NVGA plane's VA, huge pages, partial 2 MiB (RM rounds it up) */
+    a = mk(0xa0000u, 0x1822004u, 0x100004u, 0x7e9000, 0); a.memory = 0;
+    CHECK(heap_extra_profile(&a) == 2);
+    a.attr = 0x1022004u;                                       /* 2 MiB pages without PAGE_SIZE HUGE */
+    CHECK(generic_va_profile(&a) == 0);
+    a.attr = 0x1822004u; a.size = 0x7e9800;                    /* partial 4 KiB pages */
+    CHECK(generic_va_profile(&a) == 0);
     printf("test_heap_profile: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
