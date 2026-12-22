@@ -7,7 +7,7 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (21-dic-2026)
+## 1. Estado (22-dic-2026)
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
@@ -15,14 +15,15 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites
 - Arranca con imagen: 1920x1080 a 99 Hz con Metal. El primer intento salió sin imagen porque a NVGDisplay le faltaban dos símbolos nuevos de 620.85.02. Arreglado en dbab92fd; desde entonces el build y `tools/check_paquete.sh` fallan si queda alguno.
 - Cargados XnuNvgRM, NVGDisplay y NVGAccelerator 620.85.02, y NVGFramebuffer 0.1.13. Entrega de usuario final51, firmada con B2.
 - **Tanda (8cf889b9): 79 PASS, 1 FAIL, 11 SKIP, 0 Xid y 0 pánicos.** NGX/DLSS 16/16 y la captura (A4) pasa. El FAIL (nv12, plano 1) venía de sondas compiladas para 620.70.06; con las de final51 pasa (58 PASS, 0 FAIL).
-- **Sin probar sobre 620.85.02:** CUDA. Las cifras de CUDA de «Qué funciona hoy» se midieron con 620.70.06.
+- **CUDA y OptiX sobre 620.85.02:** 37 PASS, 0 FAIL y 0 Xid; `test-backend-ops` 14 980 OK. Qwen3.5-9B con 33/33 capas a ~53 tokens/s. La VRAM en reposo queda en unos 1,6 GiB.
+- **Ray tracing de Metal en GPU:** 44/44, con funciones de intersección. Es opt-in (`NVGMETAL_RAYTRACING=1`) y todavía no se anuncia a las apps.
+- **Probado por Isaac:** Asphalt 8 funciona. El sonido por HDMI **no** funciona (se está arreglando). Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
 - **Espera al próximo reinicio (reinicio16):**
   - NVGA: el copy engine usa las páginas de la IOSurface sin staging también en 620.85.02 (9206ff7d; en reinicio15 el RM lo rechaza con error 86 y la copia va por staging);
   - NVGRM: la tarjeta aparece con su nombre en Información del sistema, en vez de «Pantalla» (29f9c789);
   - NVGMetal, sin validar en GPU: texturas y samplers de funciones object en mesh (M11) y más casos de shader (baricéntricas, nivel o bias elegidos en ejecución y formatos de stage-in).
 - El arranque anterior, reinicio14 (620.70.06, final49), arrancó sin pánicos ni Xid. Trajo el dispositivo Metal perezoso, DDC/CI por el RM y el copy engine sin staging. Sus regresiones (vídeo de Angry Birds y Ajedrez) están arregladas.
 - **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4).
-- **CUDA:** Qwen se ejecuta con las 33 de 33 capas en la GPU gracias a la memoria unificada (~54 tokens/s). Se lanza con `tools/chat-qwen.command`.
 - **Minecraft** llega a 1000 FPS.
 - **No Man's Sky** sigue con la malla de bloques de 8 px sobre la geometría.
 **Qué funciona hoy en la RTX 5050** (validado en la tarjeta):
@@ -40,23 +41,23 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites
 - **Shaders.** La ruta AIR → NVVM → compilador de NVIDIA traduce los de WindowServer, las apps y No Man's Sky, incluidos los phi de texturas y samplers de argument buffers. Los shaders rechazados se guardan para repetirlos (`tools/refused_shaders.sh`).
 - **OpenGL de NVIDIA en todo el sistema** (NVGGL): Ajedrez, WebGL de Firefox, y Brave por ANGLE Metal.
 - **Vulkan propietario para cualquier app** (`tools/vulkan-apps.sh`): vkcube por el loader de Khronos y Minecraft 26.4.1 con su MoltenVK redirigido (145 FPS en pantalla). La presentación tiene FIFO real (un cuadro por refresco), MAILBOX e IMMEDIATE.
-- **Juegos y apps.** Funcionan Angry Birds (con el vídeo de Apple Arcade sin parpadeo), No Man's Sky (entra al mundo), Minecraft, Vista Previa, QuickTime, TextEdit, Calculadora, Ajustes y la app de Claude. La captura de pantalla también funciona: el status del RM llega tal cual a screencaptureui.
+- **Juegos y apps.** Funcionan Asphalt 8, Angry Birds (con el vídeo de Apple Arcade sin parpadeo), No Man's Sky (entra al mundo), Minecraft, Vista Previa, QuickTime, TextEdit, Calculadora, Ajustes y la app de Claude. La captura de pantalla también funciona: el status del RM llega tal cual a screencaptureui.
 - **Vídeo.** Decodificación H.264/HEVC por NVGVideo (VT) con los cuadros idénticos al software.
-- **CUDA completo** (tanda 37 PASS, 0 FAIL, 0 Xid; [docs/CUDA-UVM.md](docs/CUDA-UVM.md)):
+- **CUDA completo** (sobre 620.85.02: 37 PASS, 0 FAIL, 0 Xid; [docs/CUDA-UVM.md](docs/CUDA-UVM.md)):
   - la API del driver, la memoria gestionada, IPC, cudart, NVRTC, cuBLAS, nvJitLink, OptiX e interop con Vulkan;
   - el NVML de NVIDIA (memoria, temperatura y potencia);
   - `libcuda.dylib` para programas nativos;
-  - llama.cpp con Qwen3.5-9B: 33/33 capas en GPU con memoria unificada, ~54 tokens/s (antes 35,4 con 30/33); `test-backend-ops` 13 621 OK.
+  - llama.cpp con Qwen3.5-9B: 33/33 capas en GPU con memoria unificada, ~53 tokens/s; `test-backend-ops` 14 980 OK.
 - **Seguridad.** Root solo puede usar el driver si es un proceso de plataforma de Apple (B6). La guardia de arranque y la instalación en el disco interno (B1/B4) están preparadas.
 
-**Lo que aún no está implementado o falta validar.** La lista única, fila a fila, está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
+**Lo que aún no está implementado o falta validar.** La lista única, fila a fila, está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md); ordenado por lo que lo bloquea, en [docs/PENDIENTES.md](docs/PENDIENTES.md).
 - Pantalla:
   - multi-monitor y surround;
   - DSC y modos que necesitan compresión;
   - HiDPI sobre el panel completo;
   - DSR;
   - controles de color (profundidad, formato, rango, vibrance);
-  - DDC/CI (brillo);
+  - brillo por DDC/CI (el bus está publicado; el ajuste sin probar);
   - gamma de la ventana de inicio de sesión;
   - monitor conectado en caliente tras arrancar sin ninguno;
   - DPMS apagado de verdad;
@@ -69,14 +70,12 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites
   - desalojo de residencia;
   - quedan rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
 - Metal:
-  - ray tracing en GPU (en pausa, 15/16, no se anuncia);
-  - `raster_order_group`;
+  - anunciar ray tracing a las apps (faltan movimiento, curvas y estructuras en heap);
   - imageblocks y tile shading;
   - texturas dispersas;
   - mapas de tasa de rasterización;
-  - timestamps reales de GPU;
   - `presentedTime`;
-  - barycentrics y otras familias que aún no se anuncian;
+  - otras familias que aún no se anuncian;
   - selectores SPI de CoreImage;
   - apps con SDK anterior a 11;
   - Metal 4 (solo existe en macOS 26, y el proyecto sigue en 15.8.3).
@@ -84,7 +83,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites
 - Otros:
   - Safari no tiene GPU (su sandbox no deja mapear código de `/Library/GPUBundles`);
   - el GL de Apple sobre NVGMetal (respaldo) está sin medir;
-  - audio HDMI sin ELD y volumen de audio de pantalla;
+  - sonido por HDMI/DP (no funciona) y volumen de audio de pantalla;
   - PCIe va a x8 8 GT/s y el puerto no admite ASPM L1;
   - no hay RTD3;
   - el arranque desde el disco interno (B1/B4) está preparado, pero no se instala por ahora.

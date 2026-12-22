@@ -1,5 +1,7 @@
 # P9: qué le falta a NVGMetal para Asphalt 8+ y Angry Birds Reloaded
 
+> **Nota (22-dic-2026):** Inventario del 5 de diciembre. Asphalt 8 funciona (probado por Isaac el 22-dic) y Angry Birds también. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 Fecha: 2026-12-05. Base: `claude/nvgmetal-m3` en 00350a9 (con Render, Texturas, Sync, Presentación, Argumentos y
 Capacidades ya fusionados). Los datos del juego están en [`datos/RESUMEN.md`](datos/RESUMEN.md). Se sacaron en el Mac
 solo con CPU y lectura, sin abrir los juegos. El cruce con el frontal lo hacen dos scripts:

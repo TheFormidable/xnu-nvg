@@ -5,7 +5,7 @@ Ryzen sin VT-d, sobremesa, un monitor SDR, Sequoia 24H241). Cada función lleva 
   código: 1 hecho (activo, u opt-in porque la norma no enciende nada sin K1: el 5.º campo dice el interruptor),
           0.5 parcial / sin enganchar, 0 no hay
   GPU:    1 validado en un K1 (con dónde), 0.5 validado en parte, 0 sin probar en la tarjeta
-% código = suma código / n; % GPU = suma GPU / n. Actualizar la tabla y ejecutar:  python3 tools/paridad_pct.py > docs/PARIDAD-PORCENTAJE.md"""
+% código = suma código / n; % GPU = suma GPU / n. Actualizar la tabla y ejecutar:  python3 tools/paridad_pct.py > docs/historico/PARIDAD-PORCENTAJE.md"""
 import datetime
 A = {
  'NVG-RMP': [

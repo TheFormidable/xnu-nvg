@@ -1,5 +1,7 @@
 # 02. Modelo de recursos, pipelines, colas, memoria y sincronización
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Parte de:** [00-INDICE.md](00-INDICE.md) · **Estado:** diseño · **Fecha:** 2026-12-03
 
 Cómo nvg-core realiza la semántica de Metal sobre el driver propietario NVIDIA (ICD Vulkan 620.70.06 alojado por xnu-nvg). Todo lo que depende de una extensión cuya presencia no consta lleva **[P]**: hay que leer la lista real del ICD antes de cerrar esa parte ([01](01-contrato-metal.md) §7).

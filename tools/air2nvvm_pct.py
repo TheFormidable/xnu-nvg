@@ -9,7 +9,7 @@ memory). Cada entrada lleva tres notas:
   MetalTest 81/81 a NVuc: research/nvvm_graphics/tools/cobertura_metaltest.sh   (nube, libs 620.70.06 Linux)
   RT: research/nvvm_graphics/tools/check_rt.sh                                     (nube)
   WindowServer 258: metal/shader/ws_gpu (GPU 242/258, 12-dic)
-Actualizar la tabla y ejecutar:  python3 tools/air2nvvm_pct.py > docs/AIR2NVVM-PORCENTAJE.md"""
+Actualizar la tabla y ejecutar:  python3 tools/air2nvvm_pct.py > docs/historico/AIR2NVVM-PORCENTAJE.md"""
 import datetime
 F = [
  # (función, trad, cpu, gpu, nota)

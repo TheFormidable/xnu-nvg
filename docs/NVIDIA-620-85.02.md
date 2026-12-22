@@ -4,7 +4,7 @@
 
 `620.85.02` es ahora la versión predeterminada del orquestador y la etiqueta fijada para OGKM. NVIDIA exige que los módulos del kernel, el firmware GSP y los componentes user-space procedan de la misma versión. El tag oficial `620.85.02` está firmado y verificado por NVIDIA.
 
-El 21-dic, reinicio15 arrancó con imagen sobre `.85.02` en la RTX 5050 (`k1-results/reinicio15-post/`). La tanda dio 79 PASS, 1 FAIL, 11 SKIP, 0 Xid y 0 pánicos; el FAIL venía de sondas compiladas para `.70.06` y pasa con las de final51. CUDA no se ha probado sobre `.85.02`.
+El 21-dic, reinicio15 arrancó con imagen sobre `.85.02` en la RTX 5050 (`k1-results/reinicio15-post/`). La tanda dio 79 PASS, 1 FAIL, 11 SKIP, 0 Xid y 0 pánicos; el FAIL venía de sondas compiladas para `.70.06` y pasa con las de final51. CUDA y OptiX dieron 37 PASS sobre `.85.02`.
 
 ## Preparación en el Mac
 

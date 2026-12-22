@@ -1,4 +1,4 @@
-# Índice de documentación (19-dic-2026)
+# Índice de documentación (22-dic-2026)
 
 Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se construye y cómo se instala. Cambios por fecha: [CHANGELOG.md](../CHANGELOG.md). Web: [`site/`](../site/index.html).
 
@@ -6,6 +6,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 
 | documento | para qué |
 |---|---|
+| [PENDIENTES.md](PENDIENTES.md) | lo que falta, ordenado por lo que lo bloquea |
 | [K1-PLAN.md](K1-PLAN.md) | preparar, instalar, probar y volver atrás en un arranque K1 desde el USB |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins, firma B2 y carpeta de una tanda |
 | [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo que falta** frente al driver de referencia, por kext y componente (R, F, A, M, S, G, U, E, X, T) |
@@ -17,12 +18,11 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [B2-AMFI.md](B2-AMFI.md) | AMFI encendido: CA propia con AMFIAnchor y gemelos Mach-O firmados del cierre ELF (en uso desde reinicio3) |
 | [B5-RECONSTRUIR.md](B5-RECONSTRUIR.md) | rehacer el dispositivo NVGMetal tras un Xid (`NVG_RECOVER`, por defecto en las apps) |
 | [A1-pageoff-sin-cerrojo.md](A1-pageoff-sin-cerrojo.md) | diseño del page-off de NVGA sin el cerrojo de la familia (fila A1) |
-| [RECHAZOS.md](RECHAZOS.md) | rechazos de NVGMetal quitados y los oráculos CPU/GPU que los respaldan |
 | [WEBGL.md](WEBGL.md) | WebGL en navegadores (VSBM): causas y arreglos |
-| [AIR2NVVM-PORCENTAJE.md](AIR2NVVM-PORCENTAJE.md) | cobertura de intrínsecos AIR traducidos (`tools/air2nvvm_pct.py`) |
-| [PARIDAD-PORCENTAJE.md](PARIDAD-PORCENTAJE.md) | % de código, activo y validado en GPU por kext (`tools/paridad_pct.py`; cifras del 15-dic) |
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
 | [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md) | ramas borradas con su SHA (lo lee `tools/borrar_ramas.sh`) |
+
+Los documentos de diseño de `kernel/*/docs` y `metal/docs` llevan arriba una nota con lo que ya no vale.
 
 ## Por componente
 
@@ -53,5 +53,3 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 ## Histórico (docs/historico/)
 
 Planes, tandas, inventarios y estados superados. No describen el estado actual, pero conservan la evidencia: [historico/README.md](historico/README.md).
-
-Lo que falta, ordenado por lo que lo bloquea: [PENDIENTES.md](PENDIENTES.md).

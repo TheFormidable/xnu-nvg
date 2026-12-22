@@ -1,6 +1,6 @@
 # Tanda del 15-dic: un único reinicio (instalada)
 
-**Histórica:** esta tanda se instaló el 15-dic. El próximo arranque es reinicio3-usb (`k1-results/reinicio3-prep/LEEME.md`) y el estado vigente está en el [README](../README.md) y en [K1-PLAN.md](K1-PLAN.md).
+**Histórica:** esta tanda se instaló el 15-dic. El próximo arranque es reinicio3-usb (`k1-results/reinicio3-prep/LEEME.md`) y el estado vigente está en el [README](README.md) y en [K1-PLAN.md](../K1-PLAN.md).
 
 Por norma de Isaac, todo lo que pide reiniciar o cerrar sesión entra en un solo reinicio.
 - Instalación: `sudo tools/tanda_final.sh instalar build/siguiente`.

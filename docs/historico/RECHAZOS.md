@@ -1,5 +1,7 @@
 # Rechazos de NVGMetal frente al driver de referencia (14-dic-2026)
 
+> **Nota (22-dic-2026):** Inventario de mediados de diciembre, ya superado por [AUDITORIA-REFERENCIA.md](../AUDITORIA-REFERENCIA.md). El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../PENDIENTES.md).
+
 Inventario de lo que NVGMetal (frontal, nvg-core, air2nvvm) rechaza y Metal permite, comparado con lo que hace el driver
 de referencia (solo como guía). "Hecho" = ya no se rechaza en `claude/nvga-24H241`, con pruebas en la nube. "Honesto" =
 se sigue rechazando con el motivo porque aceptarlo sería simular o daría resultados distintos.

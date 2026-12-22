@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # NVGA fase A7: las cabeceras de la familia desde los Kernel Debug Kits
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 Estado: generadas y comprobadas en la nube para 25G342 (macOS 26.7.3) y 24G517 (macOS 15.7.4). No se ha probado
 nada en un Mac con macOS 15.
 

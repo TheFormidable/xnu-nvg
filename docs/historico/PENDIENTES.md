@@ -1,12 +1,12 @@
 # Pendientes de xnu-nvg (inventario único, actualizado 14-dic 2026)
 
-**Lista única de fallos frente a la referencia (15-dic): [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md).**
+**Lista única de fallos frente a la referencia (15-dic): [AUDITORIA-REFERENCIA.md](../AUDITORIA-REFERENCIA.md).**
 
 Rama `claude/nvga-24H241` (Sequoia 15.8.3 / 24H241). Recopilado de: memoria del proyecto, `docs/PARIDAD-REFERENCIA.md`, `docs/K1-PLAN.md`,
 `docs/historico/PLAN-ESCRITORIO.md`, `docs/historico/ESTADO-MAIN.md`, PRs abiertos, `TODO(...)` del código y **todos los hilos del proyecto, resueltos incluidos**.
 Es un inventario, no un plan: solo lectura del código. Nada de esto está validado en GPU salvo lo marcado "K1 OK".
 
-**Plan de pruebas en K1 para todo esto: [K1-PLAN.md](K1-PLAN.md)** (compilación, instalación, boot-args, pruebas B1–B11, recogida con `tools/k1_collect.sh` y vuelta atrás). Cómo funciona la pila, cómo se construye y cómo se arranca: [README](../README.md).
+**Plan de pruebas en K1 para todo esto: [K1-PLAN.md](../K1-PLAN.md)** (compilación, instalación, boot-args, pruebas B1–B11, recogida con `tools/k1_collect.sh` y vuelta atrás). Cómo funciona la pila, cómo se construye y cómo se arranca: [README](README.md).
 
 Leyenda. **Prio**: P0 = impide un escritorio usable hoy; P1 = siguiente tras P0; P2 = paridad/funciones; P3 = largo plazo.
 **K1**: sí = exige un arranque físico (hardware); nube = se puede avanzar sin Mac/GPU; Mac = compilar/leer en el Mac sin GPU.
@@ -228,7 +228,7 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 ## 14. Ramas y PRs
 
 - Rama de trabajo e integradora: `claude/nvga-24H241`. `main` (39d51150) va muy por detrás: se lleva 24H241 a main cuando Isaac valide la paridad.
-- Integrado y listo para borrar (12-dic): todas las ramas salvo la de trabajo; qué entró de cada una en [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) (incluida la pila CUDA/NGX, #194). Lo ejecuta Isaac: `sh tools/borrar_ramas_restantes.sh` (lease por SHA). Al borrar ramas se cierran los PR #20, #30, #100, #113, #158 y #163, cuyo contenido ya está dentro. Las 159 borradas el 11-dic y sus SHA: [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md).
+- Integrado y listo para borrar (12-dic): todas las ramas salvo la de trabajo; qué entró de cada una en [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) (incluida la pila CUDA/NGX, #194). Lo ejecuta Isaac: `sh tools/borrar_ramas_restantes.sh` (lease por SHA). Al borrar ramas se cierran los PR #20, #30, #100, #113, #158 y #163, cuyo contenido ya está dentro. Las 159 borradas el 11-dic y sus SHA: [RAMAS-BORRADAS.md](../RAMAS-BORRADAS.md).
 - Un `git push` a una rama sin prefijo `claude/` crea una rama basura que no se puede borrar desde la nube.
 
 ## 15. Procesos y entorno (para no repetir)
@@ -264,7 +264,7 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 
 ## 17. Boot-args y normas vigentes (11–12-dic)
 
-- Norma 11-dic 21:26Z: adaptar, no reimplementar ([ADAPTADORES.md](ADAPTADORES.md)); candidatos a sustituir = fetch por copias → `VK_KHR_dynamic_rendering_local_read` y paginador propio → `pageable_device_local_memory` (el segundo ya cableado y apagado: `NVG_PAGEABLE=1`, falta la reserva de VA que el K1 dirá).
+- Norma 11-dic 21:26Z: adaptar, no reimplementar ([ADAPTADORES.md](../ADAPTADORES.md)); candidatos a sustituir = fetch por copias → `VK_KHR_dynamic_rendering_local_read` y paginador propio → `pageable_device_local_memory` (el segundo ya cableado y apagado: `NVG_PAGEABLE=1`, falta la reserva de VA que el K1 dirá).
 - Norma 12-dic 03:31Z: lo que escribimos nosotros (Claude) en el driver de referencia se puede usar directamente; lo de la referencia sigue siendo solo guía (PolyForm-NC). Distinguir por autoría antes de traer código.
 - **Boot-args reducidos**: `xnvg>=1` enciende NVGA/NVGAccelerator/NVGFB; `nvgfbearly`, `nvgahold` y `nvgadesk` son por defecto (`=0` los apaga). Validado y por defecto desde el K1 del 12-dic: `nvgpatwc` (B10; `=0` apaga; subida 3,5→6,3 GB/s, CB vacío 94→77 µs, escena 156→174 FPS). Opt-in hasta validarse en K1: `nvgfbgamma` (B5), `nvgace`, `NVG_VRAM_GATE`, `NVG_PAGER`, `NVG_PAGEABLE`, `NVG_TEXEL_BUFFER`.
 - **Reserva del 29 %** (copiada de la referencia): sustituida por el gestor de memoria unificado (#186, bajo demanda, pool de ≤2 bloques); `NVG_WS_RESERVE_MB` sigue como único override.

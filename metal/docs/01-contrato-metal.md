@@ -1,5 +1,7 @@
 # 01. Contrato de la implementación Metal
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Parte de:** [00-INDICE.md](00-INDICE.md) · **Estado:** diseño, nada implementado · **Fecha:** 2026-12-03
 
 Este documento fija qué promete la nueva implementación Metal a las aplicaciones y a los frameworks de Apple, y cómo se demuestra que lo cumple sin derivar del plugin de la referencia. Etiquetas de evidencia como en el informe consolidado: **[DF]** demostrado físicamente, **[DC]** demostrado en CPU, **[H]** hipótesis, **[P]** pendiente.

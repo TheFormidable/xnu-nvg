@@ -1,5 +1,7 @@
 # NVGDisplay D0–D1: el NVKMS oficial de NVIDIA 620.85.02 sobre XNU
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 **Fecha:** 2026-12-04 · **Estado:** D0–D1 hechos en la nube; **D2 validado físicamente en el 12.º arranque K1** (1080p por EDID en la RTX 5050, junto con NVGFramebuffer). Lo que no esté en la tabla de resultados sigue sin validar.
 
 **Objetivo de compilación actual:** portar el NVKMS oficial de NVIDIA 620.85.02 a XNU conservando el núcleo sin modificaciones y escribiendo solo la capa de integración. El último arranque físicamente validado documentado aquí corresponde al baseline 620.70.06. conservando su núcleo sin modificaciones y escribiendo solo la capa de integración. Primero la RTX 5050 (GB207) con una pantalla.

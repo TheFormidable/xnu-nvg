@@ -1,5 +1,7 @@
 # K1. Primer arranque con NVGRM propio
 
+> **Nota (22-dic-2026):** Plan de los primeros arranques K1 (4 de diciembre). El procedimiento vigente es [K1-PLAN.md](../../docs/K1-PLAN.md). El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Estado de esta rama independiente:** los pasos vigentes usan solo los kexts xnu-nvg y `xnvg=1`. Las sesiones de la
 sección 8 y sus notas comparativas son registros históricos del entorno anterior, no procedimientos ni validación actual.
 

@@ -1,5 +1,7 @@
 # NVGA-A5. Flips de NVGA en pantalla
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 **Paquete 3 del reparto de NVGAccelerator** (`/mnt/project-files/nvga-reparto/PAQUETES.md`) · **Rama:**
 `claude/nvga-present` sobre `claude/nvga-a4-referencia-reuse` (8143135) · **Estado:** compilado y probado en la nube; nada
 cargado ni ejecutado en la tarjeta. Nada de este documento es operativo hasta su validación física.

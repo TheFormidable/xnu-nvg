@@ -1,5 +1,7 @@
 # NVGA A4 (D-A12): page-on/off por el copy engine y esperas por callback
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 Estado: **escrito y probado en la nube** (2026-12-05, rama `claude/nvga-ce`, paquete 2 de `nvga-reparto`). Nada de
 esto está validado en la tarjeta: el modo por defecto es AUTO, que usa el copy engine si sube y BAR1 si no, y
 `NVGA_CAP_HOLDS` no se anuncia hasta que el K1 de §7 pase.

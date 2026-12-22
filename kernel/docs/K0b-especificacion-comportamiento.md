@@ -1,5 +1,7 @@
 # K0b. Especificación de comportamiento de la frontera RM↔SO para el controlador XNU propio
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Parte de:** [K0-estudio-port.md](K0-estudio-port.md) · **Fecha:** 2026-12-04 · **Estado:** investigación en CPU. Nada se ha compilado para XNU ni se ha cargado.
 
 **Fuente:** la capa SO de Linux de open-gpu-kernel-modules 620.70.06 (`kernel-open/`, MIT) y el *glue* unix del RM (`src/nvidia/arch/nvalloc/unix`). Se leen para extraer hechos (firma, códigos de error, contexto y asignaciones), **nunca para copiar código**.

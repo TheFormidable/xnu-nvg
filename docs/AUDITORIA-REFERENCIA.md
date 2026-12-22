@@ -2,7 +2,7 @@
 
 Pedido de Isaac (15-dic 01:15Z): comparar todo lo actual con la referencia y dejar **una sola lista de lo que falta por
 arreglar** para tener el driver completo. Esta lista sustituye como índice a las de `PENDIENTES.md`, `TANDA-FUNCIONAL.md`,
-`RECHAZOS.md` y `PARIDAD-PORCENTAJE.md`: cada fila dice si ya estaba en alguna (columna "Ya en") para no duplicar trabajo.
+`historico/RECHAZOS.md` y `historico/PARIDAD-PORCENTAJE.md`: cada fila dice si ya estaba en alguna (columna "Ya en") para no duplicar trabajo.
 
 **Referencia comparada (solo como guía, licencia PolyForm-Noncommercial: no se copia código):**
 - rama antigua del fork de Isaac, commit `7ae653d` (3.0.20), y
@@ -178,7 +178,7 @@ Cada una rechaza el pipeline entero.
 | S3 | `air.stencil` (stencil export) y su caída a ruta sin export si no se puede | Juegos (#193) | P1 | nube | Hecho ebfa0173 (sin export en NVIDIA: pases por bit como la referencia; exacto con Always+Replace sin blending); GPU OK ronda 13, 0/4096 |
 | S4 | `air.simdgroup_matrix_8x8_*` (load/store/mul-acc/init) sobre cooperative matrix | MPS, Core ML, llama.cpp-Metal | P1 | nube | Hecho 68faf8fa/ccbd556f (matriz entera por hilo; correcto, lento); GPU OK ronda 14, 0/64 |
 | S5 | Atómicos de textura (`air.atomic_fetch_*_texture_*`) y `air.fence_texture` | Metal 3.1, juegos modernos | P1 | nube | Hecho 3831407a (SUATOM, fence → membar) |
-| S6 | `air.raster_order_group` (fragment shader interlock) | ROG; `AIR2NVVM-PORCENTAJE.md` lo da por traducido y no aparece en el código: **corregir el documento** | P2 | nube | **Cerrada 20-dic.** Imágenes en modo coherente 0x140 (SULD/SUST .STRONG.SYS, 88bab93). Con memoria de device: vallas de sistema tras begin.psi y antes de end.psi (MEMBAR.ALL.SYS + CCTL.IVALL, 0c5854c), y estado S3 del fragment que escribe en buffers medido con ofst/ofsts/ofsib (4eccd22). En GPU rog 0/4096 y rogbuf 0/4096 (rogbuf2-20261220). areRasterOrderGroupsSupported pasa a YES (claim RASTER_ORDER_GROUPS); la referencia dice NO |
+| S6 | `air.raster_order_group` (fragment shader interlock) | ROG; `historico/AIR2NVVM-PORCENTAJE.md` lo da por traducido y no aparece en el código: **corregir el documento** | P2 | nube | **Cerrada 20-dic.** Imágenes en modo coherente 0x140 (SULD/SUST .STRONG.SYS, 88bab93). Con memoria de device: vallas de sistema tras begin.psi y antes de end.psi (MEMBAR.ALL.SYS + CCTL.IVALL, 0c5854c), y estado S3 del fragment que escribe en buffers medido con ofst/ofsts/ofsib (4eccd22). En GPU rog 0/4096 y rogbuf 0/4096 (rogbuf2-20261220). areRasterOrderGroupsSupported pasa a YES (claim RASTER_ORDER_GROUPS); la referencia dice NO |
 | S7 | `air.barycentric_coord` en fragment | barycentrics (claim pending) | P2 | nube | Hecho c913c308 (igual que NVIDIA en CPU); GPU OK ronda 12, 0/4096 |
 | S8 | `air.get_sample_position` | MSAA personalizado | P3 | nube | Hecho 3831407a |
 | S9 | Atómicos threadgroup float/64 bits y `atomic.global.add.f32`/`max.u.i64` | Compute moderno | P2 | nube | Hecho 3831407a (REDG F32 / MAX.64) |
@@ -259,10 +259,10 @@ Solo se cuentan los nuestros; los de Apple (AutoAsset, widgets, powerd) no aplic
 
 ## Errores encontrados en nuestros documentos
 
-- `AIR2NVVM-PORCENTAJE.md` da "Raster order groups" como traducido (1/1); `air2nvvm.cpp` no contiene `raster_order_group`.
+- `historico/AIR2NVVM-PORCENTAJE.md` da "Raster order groups" como traducido (1/1); `air2nvvm.cpp` no contiene `raster_order_group`.
 - `PARIDAD-REFERENCIA.md` y `TANDA-FUNCIONAL.md` comparan con 3.0.20; la referencia vigente es 3.4.1+ (este documento).
 - `PENDIENTES.md` §1: "DDC/I2C no lo expone la KAPI de NVKMS"; la referencia lo hace por el RM (`nvrm_ddc.cpp`).
-- `PARIDAD-PORCENTAJE.md` cuenta NVG-MTL al 92 % de código; con M1–M20 y S1–S11 abiertos la cifra real es menor
+- `historico/PARIDAD-PORCENTAJE.md` cuenta NVG-MTL al 92 % de código; con M1–M20 y S1–S11 abiertos la cifra real es menor
   (recalcular `tools/paridad_pct.py` añadiendo estas filas).
 
 ## Cómo seguir

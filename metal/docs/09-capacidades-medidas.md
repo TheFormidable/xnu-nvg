@@ -1,5 +1,7 @@
 # 09. Lo que el driver NVIDIA 620.70.06 ofrece de verdad, y qué decisiones cierra
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Parte de:** [00-INDICE.md](00-INDICE.md) · **Fecha:** 2026-12-03 · **Fuente:** [features-620.70.06.txt](../caps/features-620.70.06.txt), enumeración del ICD propietario a través de la fachada en la ventana P1 del grupo F: 293 extensiones de dispositivo y 14 structs de features, idénticos en dos ejecuciones **[DF]**. La copia original está en la raíz de la carpeta del proyecto.
 
 **Cómo leerlo:** que una extensión aparezca significa que el driver la anuncia. No demuestra que funcione con la fachada ni que acepte lo que NVGMetal le quiera dar. Cada fila marca qué queda por probar.

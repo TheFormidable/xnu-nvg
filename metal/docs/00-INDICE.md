@@ -1,5 +1,7 @@
 # Independencia de reference driver: diseño técnico (grupo E)
 
+> **Nota (22-dic-2026):** Diseño de la independencia (3 y 4 de diciembre). La pila ya está construida y en uso. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Documento histórico, actualizado para la decisión vigente.** El plan de 2026-12-03 está supersedido: el objetivo actual
 es reconstruir independientemente la pila dentro de `xnu-nvg`, incluido el kernel. No se permite dependencia de
 producción en la referencia/ref ni en Mesa NVK/NAK. Las secciones que describen esas piezas como ruta actual son archivo

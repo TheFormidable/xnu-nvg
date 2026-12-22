@@ -1,5 +1,7 @@
 # Porcentaje de paridad por kext (2026-12-15)
 
+> **Nota (22-dic-2026):** Inventario de mediados de diciembre, ya superado por [AUDITORIA-REFERENCIA.md](../AUDITORIA-REFERENCIA.md). El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../PENDIENTES.md).
+
 Generado por `tools/paridad_pct.py`; el método está en su cabecera. Código: 1 hecho (activo u opt-in hasta su K1), 0,5 parcial. GPU: 1 validado en K1.
 
 | Kext | Funciones | % código | % activo por defecto | % validado en GPU |

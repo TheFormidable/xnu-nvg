@@ -1,5 +1,7 @@
 # NVGGL: OpenGL renderer bundle (E4b)
 
+> **Nota (22-dic-2026):** Describe la etapa E4b-0. Hoy NVGGL sirve el GL propietario de NVIDIA a las apps; ver [gl/README.md](../../README.md). El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 GLEngine loads the renderer bundle named by the accelerator's `IOGLBundleName`. NVGA publishes Apple's
 (`AppleMetalOpenGLRenderer`) by default and, when root chooses it, `../../../Library/GPUBundles/NVGGL` (the same relative
 trick as NVGMetal's `MetalPluginName`).

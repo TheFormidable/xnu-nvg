@@ -1,5 +1,7 @@
 # AIR → NVVM gráfico (620.70.06)
 
+> **Nota (22-dic-2026):** Cuadernos de investigación de principios de diciembre. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Fuente canónica (grupo G, 2026-12-03):** la rama `claude/air2nvvm` (que sale de `stage145-metal-proprietary`)
 es la única fuente de desarrollo de air2nvvm, `tools/`, el interposer (`interpose/`) y el runner
 `s145/air2nvvm-run.sh`. Las ramas anteriores quedan congeladas como snapshots reproducibles:
