@@ -23,7 +23,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 - **CUDA y OptiX:** no se han repetido en reinicio16. Las cifras son de reinicio15 (620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
 - **Ray tracing de Metal** (620.85.02): 58/58 en GPU. Va por defecto en las apps que crean estructuras de aceleración; las demás no lo cargan.
 - **En la rama, sin probar en GPU** (piden recompilar NVGDisplay y NVGFramebuffer, para el próximo reinicio; apagados por defecto): HiDPI (`nvgfbhidpi=1`), controles de color (`nvgfbbpc`, `nvgfbformat`, `nvgfbvib`) y HDR10 (`nvgfbhdr=1`).
-- **Probado por Isaac:** Asphalt 8 funciona (en reinicio15). Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
+- **Probado por Isaac:** en reinicio16b van bien Ajedrez y un vídeo, y Acerca de este Mac muestra la RTX 5050 (nombre que da el RM de NVIDIA). Asphalt 8 funciona (en reinicio15). Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
 - El arranque anterior, reinicio14 (620.70.06, final49), arrancó sin pánicos ni Xid. Trajo el dispositivo Metal perezoso, DDC/CI por el RM y el copy engine sin staging. Sus regresiones (vídeo de Angry Birds y Ajedrez) están arregladas.
 - **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4). Sin publicar y aún sin probar de principio a fin en el Mac.
 - **Minecraft** llega a ~1000 FPS (620.70.06, contador del juego visto por Isaac el 20-dic; no constan resolución, ajustes ni escena; el monitor es de 99 Hz).

@@ -5,6 +5,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 ## 22-dic-2026: reinicio16
 
 - reinicio16 sin NMHDA (reinicio16b) es el arranque actual, sobre 620.85.02: tanda 79 PASS, 0 FAIL, 11 SKIP, 0 Xid y 0 pánicos. DPMS y CUDA sin repetir.
+- Isaac confirma Ajedrez, un vídeo y el nombre RTX 5050 (el que da el RM) en Acerca de este Mac.
 - El primer arranque, con NMHDA (audio HDMI), se quedó sin escritorio. NMHDA queda fuera; su freno (no engancharse al arrancar) está sin probar. El sonido por HDMI sigue sin funcionar.
 - Ray tracing de Metal por defecto en las apps que crean estructuras de aceleración (58/58 en GPU), con curvas, instancias indirectas e `intersection_query`.
 - PB7: textura nula, `air.atomic.fence`, arrays de buffers y funciones visibles.

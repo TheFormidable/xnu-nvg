@@ -28,7 +28,7 @@ hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Aspha
 |---|---|
 | HiDPI, controles de color y HDR10 (recompilar NVGDisplay y NVGFramebuffer, `k1-results/reinicio17-prep`) | Completar audio HDMI y pantalla |
 | Máscara reactiva de DLSS, medida en GPU | Superar el Metal de la referencia |
-| Confirmar de reinicio16b: nombre "RTX 5050" en Información del sistema (29f9c789) y copia de IOSurface sin intermedio (9206ff7d) | Cerrar el reinicio único |
+| Confirmar de reinicio16b la copia de IOSurface sin intermedio (9206ff7d) | Cerrar el reinicio único |
 
 ## 3. Necesita a Isaac (o hardware)
 
