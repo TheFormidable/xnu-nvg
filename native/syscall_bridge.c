@@ -7,6 +7,7 @@
 #include "guest_fd.h"
 #include "system_bridge.h"
 #include "signal_bridge.h"
+#include "fs_bridge.h"
 #include <stdarg.h>
 #include <stdint.h>
 #include <unistd.h>
@@ -75,6 +76,8 @@ long nvg_worker_syscall(long nr,...){
             atomic_fetch_add_explicit(&unknown,1,memory_order_relaxed);
             *nvg_errno_location()=38;break;
         }
+        case 332:{int dirfd=(int)ARG();const char *p=(const char*)ARG();int flags=(int)ARG();unsigned mask=(unsigned)ARG();
+            struct nvg_statx *out=(struct nvg_statx*)ARG();rc=nvg_statx(dirfd,p,flags,mask,out);break;}
         default:{
             unsigned n=atomic_fetch_add_explicit(&unknown,1,memory_order_relaxed);
             if(n<32){int saved=errno;fprintf(stderr,"NVG_SYSCALL_UNSUPPORTED nr=%ld\n",nr);errno=saved;}

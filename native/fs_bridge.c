@@ -272,4 +272,35 @@ int nvg___fxstatat(int v,int dirfd,const char *p,struct nvg_stat *out,int flags)
     if(rc)return fail(e);
     convert(&s,out);return 0;
 }
+/* statx (syscall 332), the Linux struct: CUPTI's boost::filesystem calls it directly and has no fallback. Answered from
+ * the same data as __fxstatat (basic stats; no birth time or attributes, which the mask says). Flags: SYMLINK_NOFOLLOW,
+ * NO_AUTOMOUNT, the two sync hints and EMPTY_PATH (the descriptor itself). */
+int nvg_statx(int dirfd,const char *p,int flags,unsigned mask,struct nvg_statx *out){
+    (void)mask;
+    if(flags&~(0x100|0x800|0x6000|0x1000))return fail(EINVAL);
+    if(!p||!out)return fail(EFAULT);
+    struct nvg_stat s;
+    if(!*p){
+        if(!(flags&0x1000))return fail(ENOENT);
+        if(dirfd==-100){if(nvg___xstat(1,".",&s))return -1;}
+        else{
+            int pin=nvg_guest_pin_native(dirfd);if(pin<0)return -1;
+            struct stat h;int old=errno,rc=fstat(pin,&h),e=errno;
+            (void)close(pin);errno=old;
+            if(rc)return fail(e);
+            convert(&h,&s);
+        }
+    }else if(nvg___fxstatat(1,dirfd,p,&s,flags&0x100))return -1;
+    struct nvg_statx x={0};
+    x.mask=0x7ff;x.blksize=(uint32_t)s.blksize;x.nlink=(uint32_t)s.nlink;x.uid=s.uid;x.gid=s.gid;x.mode=(uint16_t)s.mode;
+    x.ino=s.ino;x.size=(uint64_t)s.size;x.blocks=(uint64_t)s.blocks;
+    x.atime.sec=s.atime_sec;x.atime.nsec=(uint32_t)s.atime_nsec;
+    x.mtime.sec=s.mtime_sec;x.mtime.nsec=(uint32_t)s.mtime_nsec;
+    x.ctime.sec=s.ctime_sec;x.ctime.nsec=(uint32_t)s.ctime_nsec;
+    x.rdev_major=(uint32_t)(((s.rdev>>8)&0xfff)|((s.rdev>>32)&~UINT64_C(0xfff)));
+    x.rdev_minor=(uint32_t)((s.rdev&0xff)|((s.rdev>>12)&~UINT64_C(0xff)));
+    x.dev_major=(uint32_t)(((s.dev>>8)&0xfff)|((s.dev>>32)&~UINT64_C(0xfff)));
+    x.dev_minor=(uint32_t)((s.dev&0xff)|((s.dev>>12)&~UINT64_C(0xff)));
+    *out=x;return 0;
+}
 void nvg_rewinddir(struct nvg_dir *g){if(g)rewinddir(g->host);}

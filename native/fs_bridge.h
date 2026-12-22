@@ -46,4 +46,14 @@ struct nvg_statfs {int64_t type,bsize;uint64_t blocks,bfree,bavail,files,ffree;i
 _Static_assert(sizeof(struct nvg_statfs)==120&&offsetof(struct nvg_statfs,namelen)==64,"Linux x86-64 statfs");
 int nvg_statfs(const char *,struct nvg_statfs *);
 int nvg_statfs64(const char *,struct nvg_statfs *);
+struct nvg_statx_time {int64_t sec;uint32_t nsec;int32_t pad;};
+struct nvg_statx {
+    uint32_t mask,blksize;uint64_t attributes;uint32_t nlink,uid,gid;uint16_t mode,pad0;
+    uint64_t ino,size,blocks,attributes_mask;
+    struct nvg_statx_time atime,btime,ctime,mtime;
+    uint32_t rdev_major,rdev_minor,dev_major,dev_minor;
+    uint64_t spare[14];
+};
+_Static_assert(sizeof(struct nvg_statx)==256&&offsetof(struct nvg_statx,ino)==32&&offsetof(struct nvg_statx,atime)==64&&offsetof(struct nvg_statx,rdev_major)==128,"Linux statx");
+int nvg_statx(int,const char *,int,unsigned,struct nvg_statx *);
 #endif
