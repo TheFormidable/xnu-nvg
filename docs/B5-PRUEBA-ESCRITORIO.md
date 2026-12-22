@@ -3,6 +3,8 @@
 Con Isaac delante, después de reinicio16 y con un NVGMetal que incluya `nvgFaultTestIfAsked` (NVGMTLDevice.m). Guardar el
 trabajo abierto antes: si falla, se pierde la sesión.
 
+Todo en un guion, sin reiniciar: `sh tools/pruebas/recuperacion.sh activar`, luego `probar`; vuelta atrás `quitar`.
+
 ## 1. Activar (una vez)
 
 El bundle se recompila tras reinicio16 sobre lo instalado (no usar uno armado antes: bajaría de versión). Instalarlo
