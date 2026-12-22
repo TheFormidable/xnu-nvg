@@ -85,9 +85,9 @@ static int emit(nvg_vt *s, const nvg_frame *fr, int nf, char *why, size_t why_le
         if (st == NVG_VT_OK) {
             int rc = NVG_VIDEO_E_UNSUPPORTED;
             if (b.key && s->ops.keep.keep && s->ops.keep.drop) {
-                /* NVGVIDEO_HOST=2 keeps the import for the surface's next pictures; =1 (key 0) imports for this frame only */
+                /* the import is kept for the surface's next pictures; NVGVIDEO_HOST=1 (key 0) imports for this frame only */
                 const char *hk = getenv("NVGVIDEO_HOST");
-                rc = nvg_vdec_read_host(s->d, &fr[i], b.plane, b.stride, hk && hk[0] == '2' ? b.key : 0, &s->ops.keep, why, why_len);
+                rc = nvg_vdec_read_host(s->d, &fr[i], b.plane, b.stride, hk && hk[0] == '1' ? 0 : b.key, &s->ops.keep, why, why_len);
                 s->host_frames += rc == NVG_VIDEO_OK;
                 if (rc == NVG_VIDEO_E_UNSUPPORTED && strstr(why, "pages moved") && s->host_moved++ < 8)
                     fprintf(stderr, "NVGVideo: %s\n", why);   /* PA7: the evidence for the flicker of kept imports */

@@ -288,14 +288,12 @@ int nvg_video_open(PFN_vkGetInstanceProcAddr gipa, const char *app, nvg_video **
         static const char *const eexts[] = { "VK_KHR_video_encode_h264", "VK_KHR_video_encode_h265", "VK_KHR_video_encode_av1" };
         for (size_t k = 0; k < 3; k++) if (has_ext(ext, ne, eexts[k])) names[nn++] = eexts[k];
     }
-    /* PA7: frames written straight into the CVPixelBuffer's pages (nvg_vdec_read_host). Opt-in (NVGVIDEO_HOST=1): on by
-     * default it brought back the flicker of Angry Birds' Apple Arcade video (reinicio14, 20-dic; gone with =0). The GPU's
-     * write into the pages is not ordered with NVGA's page-off/page-on of the same surface, which the CPU route goes through
-     * under the IOSurface lock. A kept import pins the physical pages it was made on; if the surface's pages are swapped
-     * under the same address the frames go to the old ones, the way the reference re-imports when a surface's pages move.
-     * So =1 imports the pages for each frame and lets them go after it (nvg_vt.c), =2 keeps them as 529d09c did. */
+    /* PA7: frames written straight into the CVPixelBuffer's pages (nvg_vdec_read_host). On by default, with the pages'
+     * import kept for the surface's next pictures and a canary that drops it if the surface's pages moved (that frame goes
+     * by the CPU and "pages moved" is logged). NVGVIDEO_HOST=0 turns it off, =1 imports the pages for each frame (slower).
+     * Checked by eye on Angry Birds' Apple Arcade video (21-dic): no flicker, the case that made it opt-in on 20-dic. */
     const char *hs = getenv("NVGVIDEO_HOST");
-    const int want_host = hs && (hs[0] == '1' || hs[0] == '2') && has_ext(ext, ne, "VK_EXT_external_memory_host") && v->vk.GetPhysicalDeviceProperties2;
+    const int want_host = !(hs && hs[0] == '0') && has_ext(ext, ne, "VK_EXT_external_memory_host") && v->vk.GetPhysicalDeviceProperties2;
     if (want_host) names[nn++] = "VK_EXT_external_memory_host";
     free(ext);
     VkPhysicalDeviceVulkan13Features f13 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
