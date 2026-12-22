@@ -1,4 +1,4 @@
-# reinicio17 (620.85.02, HEAD b54d6cf6): preparación
+# reinicio17 (620.85.02, HEAD b54c34d7): preparación
 
 ## Si se queda sin imagen: arranca desde el disco y pega esto
 
@@ -20,19 +20,19 @@ cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{
 
 Se reinicia solo si todo sale bien; arranca la USB (F12).
 
-## Qué lleva (kexts-sha256.txt, final54-SHA256SUMS.txt)
+## Qué lleva (kexts-sha256.txt, final56-SHA256SUMS.txt)
 
 | pieza | sha256 | cambio frente a reinicio16 |
 |---|---|---|
 | XnuNvgRM (USB) | 51dc227f | igual (sin cambios en kernel/k1, kernel/xnu) |
 | NVGDisplay (USB) | 0e55c356 | parche 615 (escalado del viewport, para HiDPI) |
 | NVGFramebuffer (aux KC) | f82961a9 | HiDPI, color y HDR en código, APAGADOS por defecto |
-| NVGAccelerator (aux KC) | 8a1708ea | igual |
+| NVGAccelerator (aux KC) | 8a1708ea | igual: el ya instalado y validado (el de 8879209a, solo contadores, no entra) |
 | NMHDA (USB) | 2146870b | reconstruido desde f036efe7: inerte al arrancar, solo engancha con `debug.nmhda_on=1` |
-| NVGMetal (final54) | firmado B2 a4911a8c, frontal a2738fa9 | 2483d679 (Load+DontCare se guarda), máscara reactiva DLSS (57aa1ee), NVG_CB_TRACE (db3df06c) |
-| libnvg_abi.dylib (en el bundle) | 88a9997a | arreglo de los rectángulos negros ampliado (a37e2c32 + e24ec5d9; traza NVG_WORKER_MAP_BIG_PAGE) |
-| NVGGL | fa76d7ab | recompilado de HEAD |
-| NVGVideo | 42f67c0e | PA7 por defecto (9e27a130) |
+| NVGMetal (final56) | firmado B2 bcf431c6, frontal 029c8636 | 2483d679 (Load+DontCare), máscara reactiva DLSS (57aa1ee), NVG_CB_TRACE (db3df06c), tile shading M14 (d6aebf71), convolución MPSGraph (b54c34d7) |
+| libnvg_abi.dylib (en el bundle) | 0919d43f | arreglo de los rectángulos negros ampliado (a37e2c32 + c606b511, antes e24ec5d9; traza NVG_WORKER_MAP_BIG_PAGE) |
+| NVGGL | 22850c25 | recompilado de HEAD |
+| NVGVideo | 31e63c5f | PA7 por defecto (9e27a130) |
 
 check_paquete del paquete y --fuente: PASS. test_abi_runtime: 0 FAIL.
 
@@ -69,7 +69,7 @@ Tras cada paso que pide reiniciar: arranca la USB y avísame antes del siguiente
    sin ventanas ni rectángulos negros, con 0 Xid y sin «NVG_WORKER_MAP_BIG_PAGE … status=0x1f» (un primer «rmt refused»
    seguido de BIG_PAGE status=0x0 es normal). Lo compruebo yo en el log.
 
-## Tanda en GPU sin instalar (final54)
+## Tanda en GPU sin instalar (final56)
 
 Pendiente.
 
