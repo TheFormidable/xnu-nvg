@@ -126,3 +126,8 @@ if [ -n "$lc" ] && [ "$($lc --version | cut -d. -f1)" -ge 20 ] 2>/dev/null; then
 else
     echo "test_vertex_attrs skipped: no LLVM 20"
 fi
+# a shader compile that never returns ends in an error, and the next one still runs (nvg_s3_compile.c, fake compiler)
+$cc -std=c11 -O1 -Wall -Wextra -Werror -o "$out.watch" "$root/native/inproc/test_s3_watch.c" \
+    "$root/native/inproc/nvg_s3_compile.c" "$root/native/inproc/nvg_s3_blob.c" -lpthread
+"$out.watch"
+rm -f "$out.watch"
