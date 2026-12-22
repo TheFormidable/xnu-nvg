@@ -1,0 +1,1 @@
+apple        version="2.1 Metal - 89.4" GL_BENCH frames=60 total_ms=270.3 fps=222.0 frame_ms=3.692 flush_us=35.0 finish_us=1170.0 tex_us=1779.0 (medians)
