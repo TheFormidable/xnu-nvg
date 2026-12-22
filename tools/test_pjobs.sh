@@ -4,7 +4,8 @@
 set -euo pipefail
 X=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 NVG_JOBS=3; . "$X/pjobs.sh"
-job() { mkdir "$T/run.$1"; ls -d "$T"/run.* | wc -l >> "$T/seen"; sleep 0.1; rmdir "$T/run.$1"; : > "$T/done.$1"; [ "$1" != "${BAD:-}" ]; }
+running() { echo $#; }   # a glob alone: ls would fail on a folder another job removed meanwhile
+job() { mkdir "$T/run.$1"; running "$T"/run.* >> "$T/seen"; sleep 0.1; rmdir "$T/run.$1"; : > "$T/done.$1"; [ "$1" != "${BAD:-}" ]; }
 for i in 1 2 3 4 5 6 7 8; do par job $i; done
 par_wait || { echo "PJOBS FAIL: a good batch failed"; exit 1; }
 [ "$(ls "$T"/done.* | wc -l)" -eq 8 ] || { echo "PJOBS FAIL: not every job ran"; exit 1; }
