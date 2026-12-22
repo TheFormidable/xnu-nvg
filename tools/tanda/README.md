@@ -3,7 +3,7 @@
 `tools/tanda_final.sh pruebas` lanza primero `tools/k1_diario.sh` y después `tools/tanda/run.sh`, que lanza cada `tools/tanda/NN-nombre.sh` en orden (45-mtl-ws mide mientras corren los demás y, si falla, se repite en reposo). `pruebas --solo 50` repite solo esa. Todo va en un solo K1, después del reinicio.
 
 Cada script tiene que cumplir esto:
-- Sin sudo y sin reinicio. No abre apps ni ventanas en pantalla (Isaac está delante); solo sondas offscreen, lecturas de ioreg/sysctl/log o binarios de prueba.
+- Sin sudo y sin reinicio. No abre apps ni ventanas en pantalla (Isaac está delante); solo sondas offscreen, lecturas de ioreg/sysctl/log o binarios de prueba. Única excepción: 39-acc-f4 (el fallo solo se da si WindowServer compone la superficie: ventana de 256x256 unos 10 s).
 - Recibe un argumento: la carpeta de resultados. Deja allí sus ficheros y escribe en stdout líneas `CHECK PASS|FAIL|SKIP <componente> <fila de tools/paridad_pct.py> — detalle`.
 - Termina en menos de 5 minutos y nunca se cuelga: pon `timeout` a cada sonda.
 
