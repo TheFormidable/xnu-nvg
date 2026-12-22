@@ -1,0 +1,5 @@
+PA5 paso 10 (3caaa07c), compilado con 620.85.02 (arranque reinicio15, NVGRM 71A056C3); bench_pipelines alterna rt-cuda85 (8c228cd4) y pa5l
+50: 17 PASS (M27 pretrans PASS: A 328.4 / B 150.1 = 2.19); 46: 23 PASS; benches PASS; bgra-iuno 90 PASS 71.2 ms/cuadro; Xid 0
+NVG_HEAP_FREE_ROOT_GONE 0, NVG_IMPORT_FD_ROOT_GONE 0, ROOT_GONE total 0
+HOLD (pa5-free -> paso10): free_discovery_heap 14/53607/6786 -> 1/2086/2086; import_fd 11/79746/33066 -> 15/93913/31330 (sigue: lanczos 60 ms, pico 31 ms)
+WAIT vfd 18972/983505/29574 -> 19003/756414/28273; guest_fd 1722/501623/39036 -> 809/86966/5395
