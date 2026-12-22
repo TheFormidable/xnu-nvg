@@ -4,3 +4,4 @@ reinicio18 con nvgfbbpc=10 (22-dic 12:02), solo lectura.
 - El escritorio de macOS sigue en 8 bits (ARGB8888): los 10 bits son solo del enlace.
 - NO demostrado: nvgfb_light reintenta sin color si NVKMS lo rechaza y no lo anota; no hay lectura del bpc real.
   El siguiente NVGFramebuffer anota "color: asked and accepted bpc N" (0 = rechazado).
+- Isaac (17:13Z): la imagen se ve normal. No confirma que el enlace vaya a 10 bits.
