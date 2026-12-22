@@ -13,7 +13,9 @@ INSTALLED=b54c34d7   # the commit reinicio17 was built from
 die() { echo "REINICIO18 FAIL: $*"; exit 1; }
 [ -d "$BASE/nvgrm" ] && [ -d "$BASE/nvgdisplay" ] || die "falta $BASE (nvgrm y nvgdisplay)"
 git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTALLED (git fetch)"
-ch=$(git diff --name-only "$INSTALLED" -- kernel gl metal/video ':!kernel/accel' ':!kernel/audio' ':!*/host/*' ':!*.md')
+# the two build scripts left out only gained an optional ccache (af8a1a4f): the binaries they make do not change
+ch=$(git diff --name-only "$INSTALLED" -- kernel gl metal/video ':!kernel/accel' ':!kernel/audio' ':!*/host/*' ':!*.md' \
+  ':!kernel/k0c/build_rm_macho.sh' ':!kernel/uvm/ukc/build_uvm_ukc.sh')
 [ -z "$ch" ] || die "cambiaron piezas que este guion reutiliza o no toca: $ch"
 rm -rf "$S"
 bash tools/compilar.sh reinicio18
@@ -25,3 +27,4 @@ cp "$S/DRIVER" "$S/FIRMA" "$T/"
 bash tools/check_paquete.sh "$T" || die "el paquete no pasa check_paquete"
 (cd "$T" && find . -type f -path '*Contents/MacOS/*' | sort | while read -r f; do shasum -a 256 "$f"; done) > "$T/SHA256SUMS"
 echo "REINICIO18 PASS $T ($(git rev-parse --short HEAD))"
+echo "Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas build/reinicio18-usb build/independent/metal"
