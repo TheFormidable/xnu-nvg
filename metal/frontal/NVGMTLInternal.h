@@ -76,7 +76,6 @@ struct nvg_fence *NVGMTLFenceCore(id<MTLFence> fence);
 void NVGMTLBridgeCommit(NVGMTLCommandBuffer *cb, struct nvg_cmd *c);
 /* MTLResidencySet (NVGMTLResidency.m): a new set, and the pins of the committed allocations of sets for command buffer c */
 id<MTLResidencySet> NVGMTLNewResidencySet(id<MTLDevice> device, MTLResidencySetDescriptor *d, NSError **error);
-void NVGMTLResidencyPin(struct nvg_cmd *c, NSArray *sets);
 
 @interface NVGMTLComputeCommandEncoder : NSObject <MTLComputeCommandEncoder>
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb dispatchType:(MTLDispatchType)type;

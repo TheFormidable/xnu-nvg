@@ -14,7 +14,6 @@
 
 @interface NVGMTLResidencySet : NSObject <MTLResidencySet>
 - (instancetype)initWithDevice:(id<MTLDevice>)device descriptor:(MTLResidencySetDescriptor *)d;
-- (void)nvgPin:(struct nvg_cmd *)c;
 @end
 
 @implementation NVGMTLResidencySet {
@@ -111,34 +110,12 @@ static uint64_t alloc_size(id<MTLAllocation> a)
     _committed = [_pending copy];
     os_unfair_lock_unlock(&_lock);
 }
-/* every committed allocation stays where it is until command buffer c is done (heaps: each resource placed in them) */
-- (void)nvgPin:(struct nvg_cmd *)c
-{
-    if (!c) return;
-    os_unfair_lock_lock(&_lock);
-    NSArray *all = _committed;
-    os_unfair_lock_unlock(&_lock);
-    for (id a in all) {
-        if ([a respondsToSelector:@selector(nvgForEachRid:)]) {
-            [(id<NVGMTLTracked>)a nvgForEachRid:^(uint64_t rid) { if (rid) nvg_texture_pin_rid(c, rid); }];
-        } else if ([a respondsToSelector:@selector(nvgRid)]) {
-            uint64_t rid = [(id<NVGMTLTracked>)a nvgRid];
-            if (rid) nvg_texture_pin_rid(c, rid);
-        }
-    }
-}
 @end
 
 id<MTLResidencySet> NVGMTLNewResidencySet(id<MTLDevice> device, MTLResidencySetDescriptor *d, NSError **error)
 {
     (void)error;
     return [[NVGMTLResidencySet alloc] initWithDevice:device descriptor:d];
-}
-
-void NVGMTLResidencyPin(struct nvg_cmd *c, NSArray *sets)
-{
-    for (id s in sets)
-        if ([s isKindOfClass:[NVGMTLResidencySet class]]) [(NVGMTLResidencySet *)s nvgPin:c];
 }
 
 @implementation NVGMTLDevice (Residency)

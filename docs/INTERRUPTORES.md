@@ -1,6 +1,6 @@
 # Interruptores de entorno (NVG_*)
 
-Generado por `tools/interruptores.py`; no editar a mano. 109 interruptores que lee el código (sin pruebas).
+Generado por `tools/interruptores.py`; no editar a mano. 107 interruptores que lee el código (sin pruebas).
 
 | Interruptor | Se lee en |
 |---|---|
@@ -80,7 +80,6 @@ Generado por `tools/interruptores.py`; no editar a mano. 109 interruptores que l
 | `NVG_OPTIX_CACHE_DIR` | `native/inproc/rt_probe_optix.h` |
 | `NVG_P3_DIRECT` | `metal/core/nvg_present.c` |
 | `NVG_PAGEABLE` | `metal/core/nvg_device.c` |
-| `NVG_PAGER` | `metal/core/nvg_texture.c` |
 | `NVG_PASS_DUMP` | `metal/frontal/NVGMTLPresent.m` |
 | `NVG_PASS_DUMP_AIR` | `metal/frontal/NVGMTLPresent.m` |
 | `NVG_PIPELINE_PLACEHOLDER` | `metal/frontal/NVGMTLRender.m` |
@@ -98,7 +97,6 @@ Generado por `tools/interruptores.py`; no editar a mano. 109 interruptores que l
 | `NVG_SPI_CENSUS_SECONDS` | `metal/tools/spi-census/spi_census.c` |
 | `NVG_SPI_STRICT` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_SUBMIT_SPIN_US` | `metal/core/nvg_queue.c` |
-| `NVG_SYSMEM` | `native/nvrm_backend.c` |
 | `NVG_TESSELLATION` | `metal/core/nvg_device.c` |
 | `NVG_TEXEL_BUFFER` | `metal/core/nvg_device.c` |
 | `NVG_TEX_RECYCLE` | `metal/core/nvg_texture.c` |

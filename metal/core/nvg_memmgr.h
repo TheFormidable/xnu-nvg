@@ -13,8 +13,8 @@
  *  - how much working set to advertise (recommendedMaxWorkingSetSize): the budget the driver gives this process now,
  *    as it is. heapBudget is already the driver's own answer (the heap less what other processes and the driver itself
  *    hold), so no margin of ours is taken off it (it was 1/10, clamped to [128 MiB, 1 GiB]: about 815 MiB of an 8 GiB card
- *    an idle desktop never saw; the reference driver holds a fixed 29 % back). The safety is run time: the allocator collects and retries, the soft gate and the pager
- *    (nvg_vramgate.h, nvg_pager.h) move what is cold to system memory, an allocation the card refuses spills to
+ *    an idle desktop never saw; the reference driver holds a fixed 29 % back). The safety is run time: the allocator collects and retries, the soft gate
+ *    (nvg_vramgate.h) move what is cold to system memory, an allocation the card refuses spills to
  *    system memory;
  *  - how many empty 64 MiB blocks the allocator keeps for reuse instead of handing them back to the driver the moment
  *    the last allocation in them dies (allocating a block from the RM is the slow part of a frame that needs one):
