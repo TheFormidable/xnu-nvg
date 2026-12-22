@@ -1019,9 +1019,11 @@ struct Lower {
       auto it = selInfo.find(si);
       if (it != selInfo.end()) return it->second;
       TexInfo &a = texOf(si->getTrueValue(), what, fn), &b = texOf(si->getFalseValue(), what, fn);
-      if (a.dim != b.dim || a.comp != b.comp || a.depth != b.depth || a.storage != b.storage || a.null || b.null)
+      // one arm may be Metal's null texture (useTex ? tex : texture2d<float>()): the type is the other arm's (handle())
+      const bool oneNull = a.null != b.null && X.heapRaw && !(a.null ? b : a).storage;
+      if (!oneNull && (a.dim != b.dim || a.comp != b.comp || a.depth != b.depth || a.storage != b.storage || a.null || b.null))
         fail("resource", "a texture selected between textures of different types");
-      TexInfo t = a; t.sel = si; t.selT = &a; t.selF = &b; t.dyn = nullptr; t.handleGlobal = nullptr;
+      TexInfo t = a.null && oneNull ? b : a; t.sel = si; t.selT = &a; t.selF = &b; t.dyn = nullptr; t.handleGlobal = nullptr; t.heap = false; t.null = false;
       return selInfo[si] = t;
     }
     // the heap path: MetalTest's ABI (--tex-heap) and NVGMetal's (--heap-index raw, nvg_args.h: set 2, binding 0 the
@@ -1081,7 +1083,15 @@ struct Lower {
   Value *handle(TexInfo &t) {
     // Metal's null texture (texture2d<T>()): what a null descriptor's handle is on NVIDIA has not been measured
     if (t.null) fail("resource", "a null texture (air.get_null_texture_*) used for more than is_null_texture: the null-descriptor handle is not measured yet");
-    if (t.sel) return B.CreateSelect(t.sel->getCondition(), handle(*t.selT), handle(*t.selF));
+    if (t.sel) {
+      // one branch nil (useTex ? tex : texture2d<float>()): NVGMetal's heap entry 0 stands for it, as for a nil binding
+      // (the reference binds a default texture there); sampled textures of the heap only
+      auto side = [&](TexInfo &a, TexInfo &other) {
+        if (a.null && X.heapRaw && !other.null && !other.storage && !other.sel && !other.dyn) return X.heapAt(X.heapGlobal(other), B.getInt32(0));
+        return handle(a);
+      };
+      return B.CreateSelect(t.sel->getCondition(), side(*t.selT, *t.selF), side(*t.selF, *t.selT));
+    }
     if (t.dyn) return X.dynHandle(t);
     if (t.heap) return X.heapHandle(t);
     auto *g = cast<GlobalVariable>(t.handleGlobal);

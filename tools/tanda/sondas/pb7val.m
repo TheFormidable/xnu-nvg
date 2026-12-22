@@ -12,6 +12,7 @@ static const char *src =
 "#include <metal_stdlib>\n using namespace metal;\n"
 "struct In { float4 a [[attribute(0)]]; };\n"
 "kernel void si(In in [[stage_in]], device float4 *o [[buffer(1)]], uint i [[thread_position_in_grid]]) { o[i] = in.a; }\n"
+"kernel void nt(texture2d<float> t [[texture(0)]], device float4 *o [[buffer(1)]], uint i [[thread_position_in_grid]]) { texture2d<float> n; o[i] = (i & 1 ? t : n).read(uint2(0)); }\n"
 "struct V { float4 p [[position]]; };\n"
 "vertex V vs(uint i [[vertex_id]]) { float2 q[3] = { float2(-0.9, -0.8), float2(0.9, -0.6), float2(-0.2, 0.9) }; V v; v.p = float4(q[i], 0, 1); return v; }\n"
 "struct C { float3 b [[barycentric_coord, center_perspective]]; };\n"
@@ -61,6 +62,26 @@ static void stageCase(const char *name, MTLAttributeFormat fmt)
     else printf("%-12s ok   %u values\n", name, N);
     fails += bad != 0 || cb.status != MTLCommandBufferStatusCompleted;
 }
+/* a texture picked between an argument and Metal's null texture: the argument's texel where it is picked; the nil
+ * arm reads the device's placeholder (any value), and the command buffer completes */
+static void nullCase(void)
+{
+    NSError *e = nil; id<MTLComputePipelineState> p = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"nt"] error:&e];
+    if (!p) { printf("%-12s FAIL pipeline: %s\n", "nulltex", e.localizedDescription.UTF8String ?: "?"); fails++; return; }
+    MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA32Float width:1 height:1 mipmapped:NO];
+    td.storageMode = MTLStorageModeShared;
+    id<MTLTexture> t = [d newTextureWithDescriptor:td]; const float px[4] = { 1, 2, 3, 4 };
+    [t replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 withBytes:px bytesPerRow:16];
+    id<MTLBuffer> out = [d newBufferWithLength:N * 16 options:MTLResourceStorageModeShared];
+    id<MTLCommandBuffer> cb = [q commandBuffer]; id<MTLComputeCommandEncoder> c = [cb computeCommandEncoder];
+    [c setComputePipelineState:p]; [c setTexture:t atIndex:0]; [c setBuffer:out offset:0 atIndex:1];
+    [c dispatchThreads:MTLSizeMake(N, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)]; [c endEncoding]; [cb commit]; [cb waitUntilCompleted];
+    const float *r = out.contents; unsigned bad = 0;
+    for (unsigned i = 1; i < N; i += 2) bad += r[i * 4] != 1 || r[i * 4 + 1] != 2 || r[i * 4 + 2] != 3 || r[i * 4 + 3] != 4;
+    const int ok = !bad && cb.status == MTLCommandBufferStatusCompleted;
+    printf("%-12s %s %u wrong; nil arm read %g %g %g %g\n", "nulltex", ok ? "ok  " : "FAIL", bad, r[0], r[1], r[2], r[3]);
+    fails += !ok;
+}
 static NSData *draw(NSString *frag)
 {
     MTLRenderPipelineDescriptor *pd = [MTLRenderPipelineDescriptor new];
@@ -97,6 +118,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     stageCase("uchar4bgra", MTLAttributeFormatUChar4Normalized_BGRA);
     stageCase("rg11b10f", MTLAttributeFormatFloatRG11B10);
     stageCase("rgb9e5f", MTLAttributeFormatFloatRGB9E5);
+    nullCase();
     NSData *a = draw(@"fc");
     if (a) {
         const float *pa = a.bytes; unsigned covered = 0, sum = 0;
