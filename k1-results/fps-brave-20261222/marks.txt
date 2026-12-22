@@ -1,0 +1,16 @@
+xid0 1
+desk_ini 2026-12-22 14:01:19
+desk_fin 2026-12-22 14:01:31
+gpu_idle_ini 2026-12-22 14:01:37
+gpu_idle_fin 2026-12-22 14:01:52
+gpu_scroll_ini 2026-12-22 14:01:52
+gpu_scroll_fin 2026-12-22 14:02:07
+gpu_newtab_ini 2026-12-22 14:02:07
+gpu_newtab_fin 2026-12-22 14:02:17
+sw_idle_ini 2026-12-22 14:02:52
+sw_idle_fin 2026-12-22 14:03:08
+sw_scroll_ini 2026-12-22 14:03:08
+sw_scroll_fin 2026-12-22 14:03:23
+sw_newtab_ini 2026-12-22 14:03:23
+sw_newtab_fin 2026-12-22 14:03:33
+xid end 1
