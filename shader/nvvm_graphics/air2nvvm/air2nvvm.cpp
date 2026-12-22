@@ -1047,9 +1047,10 @@ struct Lower {
           if (!c || !c->getCalledFunction() || c->getArgOperand(0)->stripPointerCasts() != ld) continue;
           StringRef nm = c->getCalledFunction()->getName();
           bool wr = nm.starts_with("air.write_texture_"), rd = nm.starts_with("air.read_texture_");
+          bool at = nm.starts_with("air.atomic_") && nm.contains("_texture_");   // read_write textures only: the storage heap
           auto *acc = (wr || rd) ? dyn_cast<ConstantInt>(c->getArgOperand(c->arg_size() - 1)) : nullptr;
-          if (wr || (rd && acc && acc->getZExtValue() >= 2)) storage = true;
-          if (fn.empty() && (wr || rd || nm.starts_with("air.sample_") || nm.starts_with("air.gather_"))) fn = nm;
+          if (wr || at || (rd && acc && acc->getZExtValue() >= 2)) storage = true;
+          if (fn.empty() && (wr || rd || at || nm.starts_with("air.sample_") || nm.starts_with("air.gather_"))) fn = nm;
           // a handle only sized (get_width/height/... of a texture_2d...): the query's name carries the texture type
           if (fn.empty() && nm.starts_with("air.get_") && (nm.contains("_texture") || nm.contains("_depth"))) fn = nm;
         }
@@ -1215,7 +1216,6 @@ struct Lower {
     if (name.starts_with("air.atomic_") && name.contains("_texture_")) {
       TexInfo &t = texOf(arg(0), "texture atomic");
       if (!t.storage) fail("resource", "atomic on a texture not declared access::read_write");
-      if (t.dyn) fail("resource", "texture atomics on a texture from an argument buffer are not translated yet");
       if (t.comp == "f") fail("resource", "atomics on a float texture");
       bool sgn = name.contains(".s.v4i32");
       StringRef op = name.drop_front(11);   // after "air.atomic_"
