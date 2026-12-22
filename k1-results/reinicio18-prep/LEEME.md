@@ -23,6 +23,15 @@ cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{
 
 Se reinicia solo si todo sale bien; arranca la USB (F12).
 
+### Con el color a 10 bits en el mismo reinicio
+
+```sh
+cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && diskutil mount "$D" && V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p') && sudo tools/tanda_final.sh instalar build/reinicio18-usb && sudo kernel/k1/k1_usb.sh k1 build/reinicio18-usb/nvgrm --display build/reinicio18-usb/nvgdisplay --with "nvgfbbpc=10" "$V" && sudo tools/install/b2_usb.sh "$V" && sudo tools/vulkan-apps.sh --install && sudo shutdown -r now
+```
+
+Tras arrancar: `~/xnu-nvg-work/wt-diario/tools/pruebas/pantalla.sh estado`. Para quitar el color, el comando normal de
+arriba (sin `--with`). HiDPI y HDR siguen apagados. No usar `pantalla.sh apagar`: escribe la USB de reinicio17.
+
 ## Vuelta atrás (a reinicio17, desde el disco si no hay imagen)
 
 ```sh
