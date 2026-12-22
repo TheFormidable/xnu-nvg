@@ -4419,7 +4419,7 @@ static void llvmErrorsRefuse() {
 // Method from the driver of reference (translator/src/native/tile_imageblock.rs, commit 9b26f25, GPL-3.0-only),
 // Copyright (C) NullMoth Systems; rewritten on LLVM IR.
 static constexpr unsigned kTileTextureBase = 120;
-static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, unsigned th, unsigned samples) {
+static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, unsigned th, unsigned samples, bool optional = false) {
   LLVMContext &C = M.getContext();
   // a multisampled attachment is a storage image written per sample: the translator has no such store yet
   if (samples > 1) fail("unsupported", "tile function: multisampled attachments are not carried yet");
@@ -4433,6 +4433,7 @@ static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, 
     if (F) fail("stage", "the module has several entries: pass --entry");
     ei = i; desc = d; F = f;
   }
+  if (!F && optional) return;
   if (!F) fail("stage", "--tile: no tile (kernel) entry " + entry);
   auto *list = cast<MDNode>(desc->getOperand(2));
   int ib = -1;
@@ -4442,6 +4443,7 @@ static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, 
     if (!has(n, "implicit")) fail("unsupported", "tile function: explicit-layout imageblocks are not carried");
     ib = (int)mdint(n->getOperand(0));
   }
+  if (ib < 0 && optional) return;
   if (ib < 0 || (unsigned)ib >= F->arg_size()) fail("unsupported", "tile function without an implicit imageblock argument");
   for (Function &g : M)
     if (!g.use_empty() && (g.getName().starts_with("air.get_imageblock_width") || g.getName().starts_with("air.get_imageblock_height") ||
@@ -4632,7 +4634,8 @@ static int run(int argc, const char *const *argv, Io *io) {
       unsigned w = 0, h = 0;
       if (sscanf(tileArg.c_str(), "%ux%u", &w, &h) != 2 || !w || !h) fail("stage", "--tile WxH");
       lowerTileFunction(M, entryName, w, h, samples);
-    }
+    } else if (infoLocal)   // reflection only (static samplers): no tile size is known or matters
+      lowerTileFunction(M, entryName, 32, 32, samples, true);
     std::unique_ptr<Ctx> keep = std::make_unique<Ctx>(M); Ctx &X = *keep; Xp = keep.get();
     auto splitList = [](StringRef s, auto fn) {
       for (StringRef rest = s; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; auto [k, v] = item.rsplit('='); fn(k.str(), v.str()); }

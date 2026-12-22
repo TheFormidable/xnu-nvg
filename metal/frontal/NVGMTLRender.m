@@ -167,6 +167,7 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
     struct nvg_render_color_desc _color[8];   /* NVG_PASS_DUMP: its attachments' blending and write masks */
     NVGMTLFunction *_tileFn;            /* a tile pipeline (NVGMTLTile.m): no Vulkan pipeline, a compute kernel per tile size */
     NSMutableDictionary *_tileKernels;  /* "WxH" -> NVGMTLComputePipelineState */
+}
 @synthesize label = _label;
 - (void)dealloc
 {
