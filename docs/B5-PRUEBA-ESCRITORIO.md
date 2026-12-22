@@ -5,7 +5,8 @@ trabajo abierto antes: si falla, se pierde la sesión.
 
 ## 1. Activar (una vez)
 
-Instalar el bundle (`sudo metal/install/nvgmetal_install.sh install <bundle>`), y luego:
+El bundle se recompila tras reinicio16 sobre lo instalado (no usar uno armado antes: bajaría de versión). Instalarlo
+(`sudo metal/install/nvgmetal_install.sh install <bundle>`), y luego:
 
 ```sh
 f=/Users/Shared/xnu-nvg/env.txt; grep -q '^NVG_RECOVER=1$' "$f" 2>/dev/null || echo NVG_RECOVER=1 >> "$f"; mkdir -p /Users/Shared/xnu-nvg/live; sudo reboot
