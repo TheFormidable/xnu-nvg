@@ -6,7 +6,7 @@
 # usage: test_s3_compile.sh <lib dir> <air2nvvm> <probe_stages3>
 set -eu
 L=$1; A=$2; P=$3
-here=$(cd "$(dirname "$0")" && pwd); R=$(cd "$here/.." && pwd); G=$R/research/nvvm_graphics
+here=$(cd "$(dirname "$0")" && pwd); R=$(cd "$here/.." && pwd); G=$R/shader/nvvm_graphics
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 cc -std=c11 -O1 -g -Wall -Wextra -Werror -o "$t/tc" "$here/inproc/test_s3_compile.c" "$here/inproc/nvg_s3_compile.c" "$here/inproc/nvg_s3_blob.c" -ldl -lpthread
 o="--templates $G/air2nvvm/templates --dp-templates $G/interpose/dp-templates --opt 2"

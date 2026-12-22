@@ -3,7 +3,7 @@
  * NVGMetal's shader compiler: a Metal function's AIR to a VkPipeline of NVIDIA's proprietary driver in one call, in
  * NVGMetal's own process, through the only production path (Isaac, 2026-12-04 06:10Z): AIR -> NVVM -> S3.
  *
- *   1. libair2nvvm (research/nvvm_graphics/air2nvvm/air2nvvm_api.h): the AIR into NVVM and the GLVC, with the device
+ *   1. libair2nvvm (shader/nvvm_graphics/air2nvvm/air2nvvm_api.h): the AIR into NVVM and the GLVC, with the device
  *      template's dp/cgopts (no SPIR-V, no driver GLVC);
  *   2. metal/core nvg_glvc_with_state: the GLVC's pipeline-state keys from the Metal render pipeline (pb32, pb35);
  *   3. nvg_s3_compile: NVIDIA's own compiler (libnvidia-glvkspirv + libnvidia-gpucomp, unmodified) to NVuc;

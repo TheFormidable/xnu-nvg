@@ -32,7 +32,7 @@ heaps and argument buffers, intersection/visible function tables, GPU-written in
 
 ## Shaders (phase 2)
 air2nvvm does not translate `air.intersect.*` yet. NVIDIA lowers `rayQuery*` to `nv_rq_*` intrinsics; the rest of that ABI
-is learned from the corpus `research/nvvm_graphics/shaders/rq_*.comp` (request: `/mnt/project-files/rt/PEDIDO-MAC.md`).
+is learned from the corpus `shader/nvvm_graphics/shaders/rq_*.comp` (request: `/mnt/project-files/rt/PEDIDO-MAC.md`).
 The probe's shader phase reports PENDING until then.
 
 ## Tests

@@ -325,13 +325,13 @@ run() {
   fi
 }
 
-run air2nvvm bash "$ROOT/research/nvvm_graphics/air2nvvm/build_macos.sh"
+run air2nvvm bash "$ROOT/shader/nvvm_graphics/air2nvvm/build_macos.sh"
 run native-runtime bash "$ROOT/native/build_inproc.sh"
 run native-ngi bash "$ROOT/native/build_ngi.sh" --build-only
 run native-tools bash "$ROOT/native/build.sh"
 run vulkan-caps-tool bash "$ROOT/native/build_caps_dump.sh"
 run icd-caps-tool bash "$ROOT/native/inproc/build_icd_caps.sh"
-run s3-pipeline-binary env NVG_PB_SHADER=1 bash "$ROOT/research/nvvm_graphics/pb/build_macos.sh"
+run s3-pipeline-binary env NVG_PB_SHADER=1 bash "$ROOT/shader/nvvm_graphics/pb/build_macos.sh"
 run nvgrm-plus-uvm bash "$ROOT/kernel/k1/build_kext.sh" "$OGKM" "$OUT/kernel/nvgrm" --uvm
 run nvgdisplay bash "$ROOT/kernel/display/build_kext.sh" "$OGKM" "$OUT/kernel/nvgrm" "$OUT/kernel/nvgdisplay"
 run nvgframebuffer bash "$ROOT/kernel/nvgfb/build_kext.sh" target "$OGKM" "$OUT/kernel/nvgframebuffer"

@@ -33,7 +33,7 @@ Los documentos de diseño de `kernel/*/docs` y `metal/docs` llevan arriba una no
 | NVG-FBR | `kernel/nvgfb/docs/NVGFB-00-diseno.md` |
 | NVG-ACC | `kernel/accel/README.md` y `kernel/accel/docs/NVGA-*.md` |
 | NVG-MTL | `metal/docs/00-INDICE.md` (diseño, empezar aquí), `metal/README.md`, `metal/core/README-*.md`, `metal/install/README.md`, `metal/video/README.md` |
-| NVG-AIR | `research/nvvm_graphics/` (README de cada carpeta; sondas `pb*` y oráculos) |
+| NVG-AIR | `shader/nvvm_graphics/` (README de cada carpeta; sondas `pb*` y oráculos) |
 | OpenGL (NVGGL) | `gl/README.md`, `gl/gld/nvggl/` |
 | Vulkan para apps | `tools/vulkan-apps.sh` (cabecera), `native/build_inproc.sh`, `tools/build_vkloader.sh` |
 | CUDA / NGX | [CUDA-UVM.md](CUDA-UVM.md), `native/cuda/`, `s148/` (`ngx/`, `fence-latency.md`) |

@@ -118,7 +118,7 @@ Dónde está el MSL fuente:
 
 ## Cobertura de air2nvvm
 
-air2nvvm se compiló en el worktree con `research/nvvm_graphics/air2nvvm/build_macos.sh` (LLVM 20.1.8 de MacPorts,
+air2nvvm se compiló en el worktree con `shader/nvvm_graphics/air2nvvm/build_macos.sh` (LLVM 20.1.8 de MacPorts,
 estático, `AIR2NVVM_BUILD PASS`), sobre la base 5d9286f. A cada función se le pasó
 `air2nvvm <lib> --entry <f> --classify --link-auto --fc-default -o /dev/null`.
 

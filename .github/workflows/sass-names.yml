@@ -2,7 +2,7 @@ name: SASS names
 on:
   push:
     branches: [claude/nvga-24H241]
-    paths: ['.github/workflows/sass-names.yml', 'research/nvvm_graphics/tools/oracle/**']
+    paths: ['.github/workflows/sass-names.yml', 'shader/nvvm_graphics/tools/oracle/**']
 permissions:
   contents: read
 jobs:
@@ -20,4 +20,4 @@ jobs:
           bin=$(find "$RUNNER_TEMP/nvg-disasm" -type f -name nvdisasm -print -quit)
           test -n "$bin"
           chmod +x "$bin"
-          python3 research/nvvm_graphics/tools/oracle/decode.py "$bin"
+          python3 shader/nvvm_graphics/tools/oracle/decode.py "$bin"

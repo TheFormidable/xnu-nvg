@@ -117,7 +117,7 @@ struct nvg_tess_desc {
 /* an object function's address table: its device address, low and high words (air2nvvm --table-push). Set 3's table reaches
  * the task stage wrong on the proprietary driver: with a dynamic uniform buffer in the task and another in the mesh stage
  * the task reads the mesh's, and a plain one hangs the GPU once the layout's other sets are NVGMetal's (K1 rondas 45-53,
- * research/nvvm_graphics/pb/task); push words reach it. Mesh and tessellation never share a pipeline, so the words are free. */
+ * shader/nvvm_graphics/pb/task); push words reach it. Mesh and tessellation never share a pipeline, so the words are free. */
 #define NVG_OBJECT_PUSH_TABLE 10u
 #define NVG_RENDER_VIEWPORTS 16   /* Metal's most viewports and scissor rectangles */
 struct nvg_render_pipeline_desc {

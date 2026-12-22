@@ -30,7 +30,7 @@ recoger)
   ;;
 repetir)
   a2n=$2; dir=$3
-  tpl=$here/research/nvvm_graphics/air2nvvm/templates; dpt=$here/research/nvvm_graphics/interpose/dp-templates
+  tpl=$here/shader/nvvm_graphics/air2nvvm/templates; dpt=$here/shader/nvvm_graphics/interpose/dp-templates
   w=$(mktemp -d); pass=0; fail=0
   printf 'clave\tetapa\tresultado\tmotivo en la app\tmotivo ahora\n' > "$dir/repetir.tsv"
   for j in "$dir"/*.job; do

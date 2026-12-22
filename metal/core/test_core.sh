@@ -20,13 +20,13 @@ else
     echo "gen_formats.py --check skipped: no vulkan_core.h"
 fi
 # the bundle's measured layouts are consistent with their rules (fingerprints), the fixed ones and the tessellation ones (pb50/pb51)
-python3 -I "$root/research/nvvm_graphics/tools/check_layout_data.py" "$root/metal/frontal"
+python3 -I "$root/shader/nvvm_graphics/tools/check_layout_data.py" "$root/metal/frontal"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out" "$here/test_core.c" "$here/nvg_rules.c" "$here/nvg_sparse.c" "$here/nvg_glvc_state.c"
-"$out" "$root/metal/caps/sparse-formats-620.70.06.txt" "$root/metal/caps/glvc-state-pb32.txt" "$root/research/nvvm_graphics/interpose/dp-templates"
+"$out" "$root/metal/caps/sparse-formats-620.70.06.txt" "$root/metal/caps/glvc-state-pb32.txt" "$root/shader/nvvm_graphics/interpose/dp-templates"
 # glvc_state_tool (the cloud's command for nvg_glvc_with_state): builds, and an object stage's keys leave pb37's task GLVC as it is
 $cc -std=c11 -O1 -Wall -Wextra -Werror -pedantic -o "$out.tool" "$here/glvc_state_tool.c" "$here/nvg_glvc_state.c" "$here/nvg_rules.c" "$here/nvg_sparse.c"
-g=$root/research/nvvm_graphics/pb/payload/blobs/tk-0.glvc
+g=$root/shader/nvvm_graphics/pb/payload/blobs/tk-0.glvc
 "$out.tool" "$g" "$out.glvc" object > /dev/null && cmp -s "$g" "$out.glvc" && echo "glvc_state_tool PASS" || { echo "glvc_state_tool FAIL"; rm -f "$out.tool" "$out.glvc"; exit 1; }
 rm -f "$out.tool" "$out.glvc"
 # the soft VRAM gate policy
@@ -96,7 +96,7 @@ else
     echo "test_device skipped: no Vulkan loader"
 fi
 # NVGMetal frontal, C side: compiles (it runs only on the Mac, with the runtime)
-fi_="-I$root/include -I$here -I$root/metal/shader -I$root/native/inproc -I$root/research/nvvm_graphics/air2nvvm -I$root/metal/frontal"
+fi_="-I$root/include -I$here -I$root/metal/shader -I$root/native/inproc -I$root/shader/nvvm_graphics/air2nvvm -I$root/metal/frontal"
 if [ -r /usr/include/vulkan/vulkan_core.h ]; then
     for f in "$root/metal/frontal/nvg_frontal.c" "$root/metal/frontal/nvg_frontal_rt.c"; do
         $cc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wno-missing-field-initializers -fsyntax-only $fi_ "$f"
@@ -120,7 +120,7 @@ done
 # (libair2nvvm needs LLVM 20 or later; skipped without it)
 lc=${LLVM_CONFIG:-$(command -v llvm-config-20 || true)}
 if [ -n "$lc" ] && [ "$($lc --version | cut -d. -f1)" -ge 20 ] 2>/dev/null; then
-    sh "$root/research/nvvm_graphics/tools/check_vertex_attributes.sh" "$lc" 2>/dev/null | grep "test_vertex_attrs" \
+    sh "$root/shader/nvvm_graphics/tools/check_vertex_attributes.sh" "$lc" 2>/dev/null | grep "test_vertex_attrs" \
         | tee "$out.va" && grep -q " 0 failures" "$out.va" || { rm -f "$out.va"; echo "test_vertex_attrs FAIL"; exit 1; }
     rm -f "$out.va"
 else

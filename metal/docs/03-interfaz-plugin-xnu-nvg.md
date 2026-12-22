@@ -109,7 +109,7 @@ Pendiente en esta cadena: liberar los objetos del compilador tras cada compilaci
 
 ## 6. Ubicación del compilador AIR→NVVM
 
-- `libnvgsc.dylib` dentro de xnu-nvg (hoy `research/nvvm_graphics/`, que pasa a `sc/` cuando cubra el corpus de la escena). Contiene air2nvvm sobre LLVM 18 y la construcción del `contract`.
+- `libnvgsc.dylib` dentro de xnu-nvg (hoy `shader/nvvm_graphics/`, que pasa a `sc/` cuando cubra el corpus de la escena). Contiene air2nvvm sobre LLVM 18 y la construcción del `contract`.
 - Se carga perezosamente desde nvg-core: `nvg_sc_compile(air, función, opciones, binding_abi) → nvg_shader_blob`.
 - Va en xnu-nvg y no en el plugin porque su salida depende de la versión del compilador NVIDIA (adaptador) y la consume el runtime.
 
@@ -118,7 +118,7 @@ Pendiente en esta cadena: liberar los objetos del compilador tras cada compilaci
 | componente | repo | ruta propuesta |
 |---|---|---|
 | runtime (cargador ELF, shim, vfd) + NGI | xnu-nvg | `native/`, `include/nvg_api.h` |
-| compilador AIR→NVVM | xnu-nvg | `sc/` (desde `research/nvvm_graphics/`) |
+| compilador AIR→NVVM | xnu-nvg | `sc/` (desde `shader/nvvm_graphics/`) |
 | NVGMetal (frontal + nvg-core) | xnu-nvg | `metal/frontal/`, `metal/core/` |
 | especificaciones y tabla de capacidades | xnu-nvg | `metal/spec/`, `metal/caps/` |
 | driver de referencia | driver de referencia | sin cambios: referencia y recuperación |

@@ -10,7 +10,7 @@ vendor-local/
 *.run.part
 s145/runs/
 render-out/
-research/nvvm_graphics/pb/runs/
+shader/nvvm_graphics/pb/runs/
 kernel/k1/runs/
-research/nvvm_graphics/air2nvvm/air2nvvm
-research/nvvm_graphics/ulp/runs/
+shader/nvvm_graphics/air2nvvm/air2nvvm
+shader/nvvm_graphics/ulp/runs/

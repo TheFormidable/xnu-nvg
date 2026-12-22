@@ -27,7 +27,7 @@ if not DIS: sys.exit('ws_pipelines.py: no llvm-dis (set LLVM_DIS)')
 B, L, MLD, OUT = sys.argv[1:5]
 J = int(sys.argv[5]) if len(sys.argv) > 5 else 4
 X = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-R = X + '/research/nvvm_graphics'
+R = X + '/shader/nvvm_graphics'
 RUN = [B, 'run', L, R + '/air2nvvm/templates', R + '/interpose/dp-templates', X + '/metal/frontal/compute-layout',
        X + '/metal/frontal/graphics-layout']
 LIBS = [('QuartzCore', 'QuartzCore.framework_Versions_A_Resources_default.metallib'),

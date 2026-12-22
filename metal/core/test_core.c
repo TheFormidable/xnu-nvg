@@ -446,7 +446,7 @@ static void test_layers_and_3d(void)
     nvg_sparse_heap_destroy(heap);
 }
 
-/* ---- GLVC state keys: every pb32 configuration (research/nvvm_graphics/pb/p17_sweep.c), as a Metal pipeline, against
+/* ---- GLVC state keys: every pb32 configuration (shader/nvvm_graphics/pb/p17_sweep.c), as a Metal pipeline, against
  * the driver's own text of its keys (metal/caps/glvc-state-pb32.txt, tools/state_sweep.py --vectors) ---- */
 enum { FS_NONE, FS_F, FS_U, FS_R, FS_D, FS_K };
 enum { B_OFF, B_ALPHA, B_ADD, B_CONST, B_MAX };
@@ -721,7 +721,7 @@ int main(int argc, char **argv)
     test_update();
     test_layers_and_3d();
     test_glvc_state(argc > 2 ? argv[2] : "metal/caps/glvc-state-pb32.txt");
-    test_glvc_splice(argc > 3 ? argv[3] : "research/nvvm_graphics/interpose/dp-templates");
+    test_glvc_splice(argc > 3 ? argv[3] : "shader/nvvm_graphics/interpose/dp-templates");
     printf("%s %d checks, %d failed\n", fails ? "NVG_CORE_TEST FAIL" : "NVG_CORE_TEST PASS", checks, fails);
     return fails != 0;
 }

@@ -11,7 +11,7 @@ set -u
 X=$(cd "$(dirname "$0")/.." && pwd); O=${1:?carpeta de salida}; mkdir -p "$O" || exit 2
 F=$X/build/libnvg_vulkan.dylib
 [ -f "$F" ] || { echo "apps_shaders: no $F"; exit 2; }
-[ -f "$X/build/libair2nvvm.a" ] || { echo "apps_shaders: no build/libair2nvvm.a (research/nvvm_graphics/air2nvvm/build_macos.sh)"; exit 2; }
+[ -f "$X/build/libair2nvvm.a" ] || { echo "apps_shaders: no build/libair2nvvm.a (shader/nvvm_graphics/air2nvvm/build_macos.sh)"; exit 2; }
 W=$O/wsp; bash "$X/metal/shader/ws_pipelines_build.sh" "$W" > "$O/ws-build.log" 2>&1 || { echo "apps_shaders: ws_pipelines build failed"; tail -5 "$O/ws-build.log"; exit 2; }
 args=()
 for a in /Applications/*.app "$HOME"/Applications/*.app; do

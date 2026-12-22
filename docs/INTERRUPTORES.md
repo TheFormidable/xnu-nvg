@@ -1,6 +1,6 @@
 # Interruptores de entorno (NVG_*)
 
-Generado por `tools/interruptores.py`; no editar a mano. 107 interruptores que lee el código (sin pruebas).
+Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que lee el código (sin pruebas).
 
 | Interruptor | Se lee en |
 |---|---|
@@ -82,6 +82,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 107 interruptores que l
 | `NVG_PAGEABLE` | `metal/core/nvg_device.c` |
 | `NVG_PASS_DUMP` | `metal/frontal/NVGMTLPresent.m` |
 | `NVG_PASS_DUMP_AIR` | `metal/frontal/NVGMTLPresent.m` |
+| `NVG_PB_ANY_DEVICE` | `shader/nvvm_graphics/pb/fsi/fsi_baseline.c`, `shader/nvvm_graphics/pb/task/pair/task_pair.c`, `shader/nvvm_graphics/pb/task/task_baseline.c` |
 | `NVG_PIPELINE_PLACEHOLDER` | `metal/frontal/NVGMTLRender.m` |
 | `NVG_RECOVER` | `metal/core/nvg_device.c` |
 | `NVG_RECOVER_TEST` | `metal/core/nvg_device.c` |

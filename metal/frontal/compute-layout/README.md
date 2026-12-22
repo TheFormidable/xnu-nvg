@@ -6,7 +6,7 @@ makes. `build_macos.sh` puts it in the bundle as `Resources/compute-layout`; the
 "compute layout NOT measured"), and one file without the other refuses the device.
 
 **Measured (pb41, 05-dic 01:08Z, 13th K1):** `rules.txt` and `layout.txt` here are
-research/nvvm_graphics/pb/payload/nvgmetal/rules.txt and layout-compute.txt (provenance in that README): the fixed
+shader/nvvm_graphics/pb/payload/nvgmetal/rules.txt and layout-compute.txt (provenance in that README): the fixed
 compute layout of metal/core/nvg_device.h (eba69bd), lr_fp 0d2611a5200dfc98, 741 rules for models 0, 4 and 5. With
 them nvg_shader compiles and builds the S3 state of kernels that use the address table, push constants and
 threadgroup memory (nvglTable's NVuc equals the one pb40d ran 4096/4096 on the GPU). Kernels with textures, samplers,

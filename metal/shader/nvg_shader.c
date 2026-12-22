@@ -11,7 +11,7 @@
 #include "nvg_core.h"
 #include "nvg_shader.h"
 #include "nvg_shader_cache.h"
-#include "../../research/nvvm_graphics/interpose/layout_resolve.h"   /* lr_load, lr_resolve (the hook's own) */
+#include "../../shader/nvvm_graphics/interpose/layout_resolve.h"   /* lr_load, lr_resolve (the hook's own) */
 #include "nvg_s3_blob.h"   /* nvg_s3_state_compute_used, nvg_s3_state_graphics_used, nvg_s3_nvuc_memory */
 #include "nvg_s3_compile.h"
 
@@ -712,7 +712,7 @@ VkResult nvg_shader_compute_plan(struct nvg_shader *s, const struct nvg_shader_f
     int mr = nvg_s3_nvuc_memory(k->nvuc, k->nvuc_len, &m);
     nvg_s3_mem_generic_as_global(&m);   /* generic LD/ST: device memory (+0x2dc = 5), not refused */
     if (mr) {   /* NVuc that does not parse */
-        /* the whole 128-bit word goes in the message: it is what research/nvvm_graphics/tools/oracle/words.txt takes to
+        /* the whole 128-bit word goes in the message: it is what shader/nvvm_graphics/tools/oracle/words.txt takes to
          * have nvdisasm name the opcode (K1 24H241 2026-12-11, math_precision: 0x310) */
         if (error) *error = mr == NVG_S3_UNSUPPORTED
             ? fmt("nvg_shader: the kernel's code has opcode 0x%03x, which no disassembled NVuc has shown (nvg_s3_opclass.h): "

@@ -78,7 +78,7 @@ run rmt-abi-suite bash "$ROOT/native/test_rmt_table.sh"
 run s3-host-suite bash "$ROOT/native/test_s3_blob.sh"
 run nvml-fixture "$BUILD/test_nvml"
 run ngi-refusal-suite env -u NVG_RUNTIME_LIB bash "$ROOT/native/build_ngi.sh"
-run air2nvvm-fixtures bash "$ROOT/research/nvvm_graphics/air2nvvm/build_macos.sh"
+run air2nvvm-fixtures bash "$ROOT/shader/nvvm_graphics/air2nvvm/build_macos.sh"
 
 if [ "$WITH_REAL_ICD" = 1 ]; then
   # Loads the vendor closure and enumerates the physical GPU; never creates VkDevice.

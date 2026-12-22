@@ -3,7 +3,7 @@
 # test_shader: libair2nvvm, nvg_shader, nvg_s3, nvg_metallib. Linux or macOS (libnvg_vulkan.dylib as <lib dir>).  usage: ws_pipelines_build.sh OUT [llvm-config]
 set -euo pipefail
 O=$1; LC=${2:-${LLVM_CONFIG:-llvm-config-18}}
-here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); A2=$X/research/nvvm_graphics/air2nvvm
+here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); A2=$X/shader/nvvm_graphics/air2nvvm
 VK=${VULKAN_INCLUDE:-}; [ -n "$VK" ] || { [ "$(uname -s)" = Darwin ] && VK=$X/vendor-local/Vulkan-Headers/include || VK=/usr/include; }
 mkdir -p "$O"
 [ "$(uname -s)" = Darwin ] || LLVM_CONFIG=$LC sh "$A2/build.sh" --lib "$O" 2> "$O/air2nvvm-build.log"
