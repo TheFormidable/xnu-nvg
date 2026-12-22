@@ -111,13 +111,19 @@ static id<MTLBuffer> ift_buffer(id<MTLIntersectionFunctionTable> t)
 /* ==== heap ========================================================================================================== */
 @implementation NVGMTLHeap (ProtocolGaps)
 - (NSUInteger)allocatedSize { return self.currentAllocatedSize; }   /* MTLAllocation (macOS 15) */
-/* the structure is made on its own, outside the heap's memory: what it holds is the same, only aliasing with the heap's
- * other resources is lost (logged once) */
+/* The driver keeps a structure in its own allocation. The heap is charged for it with a buffer of the same size that lives
+ * as long as the structure (usedSize, maxAvailableSize and a full heap behave as Metal's), as the reference accounts it;
+ * only aliasing with the heap's other resources is lost. */
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithSize:(NSUInteger)size offset:(NSUInteger)offset
 {
-    (void)offset;
-    NVGMTLLogOnce("heap newAccelerationStructure: made outside the heap's memory (no aliasing with its other resources)", nil);
-    return [self.nvgDevice newAccelerationStructureWithSize:size];
+    NSUInteger charge = [self.nvgDevice heapAccelerationStructureSizeAndAlignWithSize:size].size;
+    id<MTLBuffer> place = self.type == MTLHeapTypePlacement
+        ? [self newBufferWithLength:charge options:self.resourceOptions offset:offset]
+        : [self newBufferWithLength:charge options:self.resourceOptions];
+    if (!place) return nil;
+    id<MTLAccelerationStructure> a = [self.nvgDevice newAccelerationStructureWithSize:size];
+    if (a) [(NVGMTLAccelerationStructure *)a setNvgPlace:place];
+    return a;
 }
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithDescriptor:(MTLAccelerationStructureDescriptor *)d offset:(NSUInteger)offset
 {
