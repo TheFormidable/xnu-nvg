@@ -12,8 +12,8 @@ import sys
 import tempfile
 
 X = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-sys.path.insert(0, os.path.join(X, 'research', 'nvvm_graphics', 'tools'))
-B = os.path.join(X, 'research', 'nvvm_graphics', 'pb', 'payload', 'blobs')
+sys.path.insert(0, os.path.join(X, 'shader', 'nvvm_graphics', 'tools'))
+B = os.path.join(X, 'shader', 'nvvm_graphics', 'pb', 'payload', 'blobs')
 
 
 def main():

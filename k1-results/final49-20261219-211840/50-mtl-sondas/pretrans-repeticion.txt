@@ -1,6 +1,0 @@
-pipelines de 16 kernels: A al momento 705.6 ms, B tras el segundo plano 567.7 ms
-PRETRANS FAIL
-pipelines de 16 kernels: A al momento 701.9 ms, B tras el segundo plano 558.4 ms
-PRETRANS FAIL
-final48: pipelines de 16 kernels: A al momento 867.4 ms, B tras el segundo plano 550.4 ms
-final49: pipelines de 16 kernels: A al momento 709.6 ms, B tras el segundo plano 563.9 ms

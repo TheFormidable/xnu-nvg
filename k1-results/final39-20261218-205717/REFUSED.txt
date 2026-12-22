@@ -1,4 +1,0 @@
-REFUSED en log: 30.
-- 16 NVG_FREE_REFUSED object=0x5c000002 errno=22 (libcuda, ya explicado).
-- 14 NVG_CONTROL_REFUSED cmd=0x216 size=128 errno=22 sobre el cliente (object=client), facade #7 y #9, uno o dos por sonda de 50-mtl-sondas. NUEVO frente a final37/38; probablemente NVML/libcuda cargados en cada proceso Metal (commits CUDA 02f87191/89c14e00: controles del cliente sin adjuntar). Hilo dueño: CUDA.
-- fs_guard: no aparece en build_inproc.sh ni en los manifiestos del bundle.

@@ -18,4 +18,16 @@ mk; mkdir -p "$T/p/payload"; mv "$T/p/DRIVER" "$T/p/payload/"; echo 620.70.06 > 
 mk; mkdir -p "$T/q"; ln -s "$T/p/nvgmetal" "$T/q/m"; printf '\177ELF 620.70.06' > "$T/p/nvgmetal/z.so"; echo 620.85.02 > "$T/q/DRIVER"; want fail "$T/q"; rm -rf "$T/q"
 mk; mkdir -p "$T/p/nvgrm"; want fail "$T/p"
 want pass --fuente
+# a kext with a dependency outside the package (NMHDA -> Lilu), macOS with Command Line Tools only
+NM=${NVG_TEST_NMHDA:-$HOME/xnu-nvg-work/lilu-sdk/out/NMHDA.kext}; LI=${NVG_TEST_LILU:-$HOME/xnu-nvg-work/lilu-sdk/efi/Lilu.kext}
+if [ -d "$NM" ] && [ -d "$LI" ] && command -v kmutil >/dev/null; then
+  mk; mkdir -p "$T/p/nmhda" "$T/lilu" "$T/old"; cp -R "$NM" "$T/p/nmhda/"; cp -R "$LI" "$T/lilu/"; cp -R "$LI" "$T/old/"
+  /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 1.1.0' "$T/old/Lilu.kext/Contents/Info.plist"
+  NVG_EXTRA_KEXTS=$T/lilu want pass "$T/p"
+  NVG_EXTRA_KEXTS=$T/nada want fail "$T/p"
+  NVG_EXTRA_KEXTS=$T/old want fail "$T/p"
+  mkdir -p "$T/oc/Kexts"; cp -R "$LI" "$T/oc/Kexts/"; printf '<?xml version="1.0"?><plist version="1.0"><dict><key>Kernel</key><dict><key>Add</key><array><dict><key>BundlePath</key><string>Lilu.kext</string><key>Enabled</key><false/></dict></array></dict></dict></plist>' > "$T/oc/config.plist"
+  NVG_EXTRA_KEXTS=$T/oc/Kexts want fail "$T/p"
+  /usr/libexec/PlistBuddy -c 'Set :Kernel:Add:0:Enabled true' "$T/oc/config.plist"; NVG_EXTRA_KEXTS=$T/oc/Kexts want pass "$T/p"
+fi
 [ $f = 0 ] && echo "TEST_CHECK_PAQUETE PASS $n/$n" || { echo "TEST_CHECK_PAQUETE FAIL $f/$n"; exit 1; }

@@ -1,5 +1,7 @@
 # NVGAudio: audio HDMI / DisplayPort (diseño y estado)
 
+> **Nota (22-dic-2026):** Isaac probó el sonido por HDMI el 22-dic y **no funciona**. El puerto y el ELD sí se publican; se está arreglando. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 **Estado:** código y pruebas de host. **Nada de esto está validado en el Mac ni en K1** (sin monitor con altavoces probado, sin
 leer pines HDA). Fecha: 2026-12-10. Base: `claude/nvga-24H241`. Licencia: Apache-2.0, escrito desde las especificaciones
 públicas (VESA E-EDID, CTA-861, ELD de Intel HDA); no se copió código de la referencia la referencia (PolyForm NC) ni GPL.

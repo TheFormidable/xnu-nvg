@@ -1,5 +1,7 @@
 # K0f. La cola del kext: el módulo y la vida de cada GPU
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Parte de:** [K0-estudio-port.md](K0-estudio-port.md) · **Sigue a:** [K0e-capa-xnu.md](K0e-capa-xnu.md) · **Fecha:** 2026-12-04 · **Estado:** completo y compilado en el Mac, solo compilación. No se ha enlazado ningún kext ni se ha cargado nada; K1 sigue sin estar autorizado.
 
 K0e dio al RM los 425 símbolos que pide al sistema. Faltaba quien llame al RM: el arranque del módulo, el probe de la GPU, su apertura y cierre, las interrupciones y, más adelante, la conexión con los procesos (RMT). K0f escribe esa parte por tramos.

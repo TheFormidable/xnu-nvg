@@ -1,5 +1,7 @@
 # 05. Contrato de IOSurface y presentación
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Parte de:** [00-INDICE.md](00-INDICE.md) · **Estado:** diseño · **Fecha:** 2026-12-03
 
 El grupo C investiga y mide (100 Hz, zero-copy, frames en vuelo). Este documento fija el contrato que esa implementación debe cumplir para que NVGMetal no herede ni la copia actual ni el modelo de NVK. WindowServer no se toca.

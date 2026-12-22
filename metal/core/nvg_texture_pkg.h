@@ -68,16 +68,8 @@ struct tdev {
         uint64_t row, rows;
     } ajob[4];
     struct nvg_cq *cq;
-    struct nvg_cq *pcq;               /* the pager's copies (pmu) */
     struct nvg_buffer *stage;         /* their staging buffer (Shared), grown by powers of two */
     atomic_int hooked;                /* the argument hook is registered */
-    /* the VRAM pager (nvg_texture_pager.c): textures it may move, the pager's own serial lock, and the wait of a pin
-     * that meets a move in progress */
-    struct nvg_texture *mv_head;      /* td->mu */
-    pthread_mutex_t pmu;
-    pthread_cond_t mvcv;              /* td->mu */
-    int pager_on;
-    _Atomic uint64_t pg_moves, pg_bytes, pg_refused, pg_failed;   /* statistics */
     /* the recycle cache (reuse-own/nvmtl_texrc.h): dead images of a recurring shape keep their own memory, td->mu */
     int rc_on;
     nvmtl_texrc_state rc;
@@ -107,18 +99,11 @@ struct tpkg {
     struct att *att; size_t natt, capatt;
     void (*on_release)(struct nvg_device *, void *);   /* a heap's range, given back once the GPU is done */
     void *on_release_arg;
-    /* the pager (roots only) */
-    int movable;                      /* own memory, optimal tiling, one sample, colour: the pager may move it */
     int rc_ok;                        /* made recyclable: rc_key, and the image and memory it was made with */
     nvmtl_texrc_key rc_key;
     VkImage rc_img;
     uint64_t rc_mem;
     _Atomic int vram;                         /* its memory is device-local */
-    _Atomic int pins;                 /* command buffers that hold this image's handles (nvg_tex_pin) */
-    _Atomic int moving;               /* a move is in progress: pins wait for it */
-    _Atomic uint64_t last_use;        /* nvg_pq_committed + 1 at the latest pin */
-    struct nvg_texture *mv_prev, *mv_next;   /* td->mu: the list of movable textures */
-    int mv_on;
     /* B5 (device rebuild): how it was made, to make its Vulkan objects again in place */
     int rb_kind;                      /* 1 root (own memory or on memory), 2 view, 3 texel buffer */
     uint64_t rb_mem, rb_off, rb_row;  /* root: memory key and offset, linear row bytes */
@@ -145,20 +130,13 @@ void nvg_tex_on_release(struct nvg_texture *t, void (*fn)(struct nvg_device *, v
 /* B5: a texture on an import its owner made again on the rebuilt device: its image and views on the new memory */
 int nvg_tex_rebind(struct nvg_device *d, struct nvg_texture *t, VkDeviceMemory memory);
 
-/* ---- pins and the pager (nvg_texture_pager.c) ---------------------------------------------------------------------- */
+/* ---- command buffer references ------------------------------------------------------------------------------------- */
 struct nvg_cmd;
 /* The command buffer of c keeps t's handles (image, views, descriptor slot) valid until it completes: call before
- * reading any of them. A failure to pin fails the command buffer. Cheap and idempotent per command buffer. */
+ * reading any of them. A failure fails the command buffer. Cheap and idempotent per command buffer. */
 void nvg_tex_pin(struct nvg_cmd *c, struct nvg_texture *t);
-/* The same for a resource id (useResource); ids that are not movable textures are ignored. */
-void nvg_tex_pin_rid(struct nvg_cmd *c, nvg_rid rid);
-/* Registration of a movable root texture, and its removal (before its last reference goes). */
-void nvg_tex_pager_add(struct nvg_device *d, struct tdev *td, struct nvg_texture *t);
-void nvg_tex_pager_remove(struct tdev *td, struct nvg_texture *t);
-/* Drops one reference of a root (pager and pins use it). */
+/* Drops one reference of a texture. */
 void nvg_tex_unref(struct nvg_device *d, struct nvg_texture *t);
-/* Makes the pager hook of the device when NVG_PAGER=1 (called once, when the device's texture state is made). */
-void nvg_tex_pager_init(struct nvg_device *d, struct tdev *td);
 
 /* aspect for copies of the texture's format: color, depth, stencil, or both */
 VkImageAspectFlags nvg_tex_aspect(const struct nvg_texture *t);

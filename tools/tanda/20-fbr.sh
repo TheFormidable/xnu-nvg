@@ -23,12 +23,16 @@ if [ -n "$h" ]; then check PASS FBR "HDR: leer capacidad" "nvg-hdr = $h"; else c
 t=$(printf '%s\n' "$fb" | grep -E '"IOFBTransform"|"IOFBScalerInfo"|"IOFBProbeOptions"' | cut -c1-120 | tr '\n' ' ')
 check SKIP FBR "Rotación y DSR" "visual (Isaac's list: k1_auto.sh rotation); published: ${t:-none}"
 # DPMS without hands: the display sleeps 5 s and a user-activity assertion wakes it (the screen goes black ~5 s)
+if [ "${NVG_TANDA_NO_DPMS:-0}" = 1 ]; then   # a tanda without the user told: no black screen
+  check SKIP FBR "DPMS" "NVG_TANDA_NO_DPMS=1 (pmset displaysleepnow not run)"
+else
 pmset displaysleepnow >/dev/null 2>&1 && sleep 5 && caffeinate -u -t 2 >/dev/null 2>&1; sleep 3
 d=$(lastboot 'eventMessage CONTAINS "NVGFB" AND (eventMessage CONTAINS "DPMS" OR eventMessage CONTAINS "power state")' | tail -4 | cut -c1-200)
 echo "$d" > "$R/fbr-dpms.txt"
 if printf '%s' "$d" | grep -q "DPMS off: ok" && printf '%s' "$d" | grep -q "DPMS on: ok"; then check PASS FBR "DPMS" "off and on ok"
 elif printf '%s' "$d" | grep -q DPMS; then check FAIL FBR "DPMS" "$(echo "$d" | grep DPMS | tail -1 | cut -c40-190)"
 else check SKIP FBR "DPMS" "pmset displaysleepnow left no DPMS line"; fi
+fi
 # nvga-ce-state is published by NVGAControl (the CE test kext), not by NVGAccelerator; NVGAccelerator's CE work shows in
 # nvga-copy-stats. The VRAM clear on free is the RM's PMA scrubber: no user-visible counter, so only its errors are looked for.
 acc=$(ior NVGAccelerator); ce=$(prop "$(ior NVGAControl)" nvga-ce-state); cs=$(printf '%s\n' "$acc" | grep -o '"nvga-copy-stats" = {[^}]*}' | head -1)

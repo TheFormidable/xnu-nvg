@@ -1,5 +1,7 @@
 # NVGA-P7. Blits y copias heredadas de WindowServer
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 **Paquete P7 del reparto de NVGAccelerator** · **Rama:** `claude/nvga-p7-wsurf` sobre `claude/nvga-a4-referencia-reuse`
 (7c7eea8) · **Estado:** compilado y probado en la nube; nada cargado ni ejecutado en la tarjeta. **Apagado por defecto**
 (boot-arg `nvgawsurf=1`); decisión de Isaac del 05-dic, 01:09Z: "Implementar ya, apagado por defecto". Nada de este

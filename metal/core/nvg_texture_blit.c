@@ -232,7 +232,7 @@ static int buffer_copy_(struct nvg_cmd *c, const struct nvg_buffer *b, uint64_t 
     *step = 0;
     if (c->error || !tdc(c)) return -1;
     if (!b || !t) { nvg_cmd_fail(c, -1, "buffer copy with no buffer or texture"); return -1; }
-    nvg_tex_pin(c, t);   /* the pager keeps its hands off the image until this command buffer is done */
+    nvg_tex_pin(c, t);   /* the image stays until this command buffer is done */
     struct nvg_texfmt f8 = tpkg(t)->fmt;
     if (f8.flags & NVG_TEXFMT_Y422) {
         if (!(options & NVG_BLIT_Y422_SAMPLES) || !to_texture) {

@@ -16,6 +16,9 @@
 #include <stdarg.h>
 #include "../../include/nvg_log.h"
 #include <unistd.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <time.h>
 #include <pthread.h>
 #include "nvg_frontal.h"
 #include "nvg_shader_cache.h"
@@ -27,6 +30,17 @@ void NVGMTLLog(const char *fmt, ...)
     char t[1280];
     va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
     nvg_log("NVGMetal: %s", t);
+}
+
+void NVGMTLLogOnce(const char *what, NSString *detail)
+{
+    static NSMutableSet<NSString *> *seen;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ seen = [NSMutableSet new]; });
+    NSString *k = @(what);
+    BOOL first;
+    @synchronized (seen) { first = ![seen containsObject:k]; if (first) [seen addObject:k]; }
+    if (first) NVGMTLLog("%s%s%s", what, detail ? ": " : "", detail ? detail.UTF8String : "");
 }
 
 NSError *NVGMTLError(NSInteger code, NSString *fmt, ...)
@@ -611,9 +625,7 @@ static void nvg_crash_log(void)
     nvg_zombies();
     /* A surface whose rows the driver's linear image cannot match (Chromium/Electron's 7616 against 7680, IOSurface's
      * 64 against the driver's 128) goes by the CPU route, as in the reference driver (nvmtlSurfaceIn: the seed and the VRAM
-     * generation decide, the pages are read under the IOSurface lock), not by the GPU copy route, which copies the plane
-     * twice a frame and left an app's window old on K1 24H241. NVG_PRESENT_NO_COPY_ROUTE=0 brings the copy route back. */
-    setenv("NVG_PRESENT_NO_COPY_ROUTE", "1", 0);
+     * generation decide, the pages are read under the IOSurface lock). */
     nvg_name_missing_selectors();
     nvg_add_protection_options();
     nvg_add_resource_spi();
@@ -766,8 +778,43 @@ static void nvg_crash_log(void)
     @synchronized (self) { if (!_icbPipelines) _icbPipelines = [NSHashTable weakObjectsHashTable]; [_icbPipelines addObject:pipeline]; }
 }
 - (NSArray *)nvgICBPipelines { @synchronized (self) { return _icbPipelines ? _icbPipelines.allObjects : @[]; } }
+/* M1/PB1 on the desktop: a real GPU fault on request, to see this process (WindowServer included) rebuild its device.
+ * Only for a file /Users/Shared/xnu-nvg/live/FAULT_TEST-<process> owned by root (sudo) and less than 60 s old, once per
+ * process: a kernel writes to an unmapped address (one Xid, this process's). docs/B5-PRUEBA-ESCRITORIO.md */
+- (void)nvgFaultTestIfAsked
+{
+    static _Atomic int done;
+    static _Atomic long next;
+    const long now = (long)time(NULL);
+    if (atomic_load(&done) || now < atomic_load(&next)) return;
+    atomic_store(&next, now + 1);
+    char path[256];
+    struct stat st;
+    snprintf(path, sizeof path, "/Users/Shared/xnu-nvg/live/FAULT_TEST-%s", getprogname());
+    if (stat(path, &st) || st.st_uid != 0 || now - (long)st.st_mtime > 60 || atomic_exchange(&done, 1)) return;
+    NVGMTLLog("fault test asked (%s): one write to an unmapped GPU address", path);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSError *e = nil;
+        id<MTLLibrary> lib = [self newLibraryWithSource:@"kernel void nvg_fault(constant ulong &a [[buffer(0)]]) "
+                                                         "{ *reinterpret_cast<device uint *>(a) = 1; }" options:nil error:&e];
+        id<MTLFunction> fn = [lib newFunctionWithName:@"nvg_fault"];
+        id<MTLComputePipelineState> ps = fn ? [self newComputePipelineStateWithFunction:fn error:&e] : nil;
+        if (!ps) { NVGMTLLog("fault test: no pipeline: %s", e.localizedDescription.UTF8String ?: "?"); return; }
+        id<MTLCommandBuffer> cb = [[self newCommandQueue] commandBuffer];
+        id<MTLComputeCommandEncoder> c = [cb computeCommandEncoder];
+        const uint64_t bad = 0xdead00000000ull;
+        [c setComputePipelineState:ps];
+        [c setBytes:&bad length:sizeof bad atIndex:0];
+        [c dispatchThreadgroups:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+        [c endEncoding];
+        [cb commit];
+        [cb waitUntilCompleted];
+        NVGMTLLog("fault test: command buffer status %lu error %s", (unsigned long)cb.status, cb.error.localizedDescription.UTF8String ?: "none");
+    });
+}
 - (void)nvgRecoverIfLost
 {
+    [self nvgFaultTestIfAsked];
     struct nvg_device *core = atomic_load(&_core);
     if (!core || !nvg_device_lost(core)) return;
     static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;

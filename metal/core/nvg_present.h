@@ -130,8 +130,6 @@ struct nvg_nocopy;
 struct nvg_surface_texture {
     struct nvg_texture *tex;       /* the texture Metal sees (its memory is the plane's VRAM); NULL for a buffer */
     struct nvg_buffer *buf;        /* or the buffer Metal sees (nvg_present_buffer_create); with copy, the plane's memory */
-    uint32_t copy;                 /* the copy route (P2): tex is an image of the device's own memory, buf the plane's */
-    uint32_t row_texels;           /* copy route: the plane's row in texels (bufferRowLength) */
     VkDeviceMemory memory;
     uint32_t surface, plane;
     uint32_t block;                /* NVGA's name of the plane's video memory when imported (0: not known) */
@@ -218,7 +216,7 @@ int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_pla
  * who destroys it right after. st is freed. */
 void nvg_present_buffer_forget(struct nvg_device *d, struct nvg_surface_texture *st);
 /* A texture over a buffer the driver cannot alias (row pitch or offset): a private image kept in step with the buffer's
- * rows by GPU copies at each commit that uses it (in before, back after a write), as route P2. Needs presentation
+ * rows by GPU copies at each commit that uses it (in before, back after a write). Needs presentation
  * attached. 0, a VkResult (< 0) or -1 (why). The buffer must outlive the view. */
 struct nvg_buffer_view;
 int nvg_present_buffer_view_create(struct nvg_device *d, const struct nvg_texture_desc *desc, struct nvg_buffer *buf,
@@ -245,8 +243,7 @@ int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len);
 struct nvg_present_stats {
     uint64_t textures, imports, import_refused;   /* textures and buffers over IOSurface planes */
     uint64_t buffers;              /* of textures: buffers (nvg_present_buffer_create) */
-    uint64_t copy_textures;        /* of textures: by the copy route (P2: the exact import was refused) */
-    uint64_t copies_in, copies_out;   /* copy route: plane -> image before a commit that uses it, image -> plane after a write */
+    uint64_t copies_in, copies_out;   /* buffer views: buffer -> image before a commit that uses it, image -> buffer after a write */
     uint64_t cpu_textures;         /* of textures: P3 images made (a shared one counts once) */
     uint64_t cpu_shared;           /* P3 textures that found their image (live or cached) instead of making one */
     uint64_t cpu_uploads, cpu_upload_bytes;   /* P3: the plane's bytes copied into the image */

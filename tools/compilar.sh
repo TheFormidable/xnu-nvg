@@ -80,4 +80,12 @@ fi
 (cd "$T" && find . -type f ! -name SHA256SUMS ! -name AMFI-OFF ! -path './firmware/*' | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
 step comprobar bash tools/check_paquete.sh "$T"   # símbolos de los kexts, +x, una sola versión de NVIDIA (reinicio15)
 step paquete bash tools/paquete.sh "$T" "$VER"
+# the published package, completed on a copy from NVIDIA's real .run exactly as a user's Mac does it
+rm -rf "$X/build/prueba-instalar"; cp -Rp "$X/build/paquete/xnu-nvg-$VER" "$X/build/prueba-instalar"
+step poner-nvidia bash "$X/build/prueba-instalar/tools/nvidia.sh" poner "$X/build/prueba-instalar/payload"
+if sudo -n true 2>/dev/null; then   # and signed as root with a throwaway CA, as xnvg instalar does (CI)
+  step firmar sudo env XNVG_SIGNING_DIR="$(mktemp -d /tmp/xnvg-ca.XXXXXX)/ca" bash "$X/build/prueba-instalar/tools/firmar.sh" "$X/build/prueba-instalar/payload"
+  sudo rm -rf "$X/build/prueba-instalar"
+fi
+step sin-nvidia env XNVG_SIN_NVIDIA=1 bash tools/check_paquete.sh "$X/build/paquete/xnu-nvg-$VER"
 echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER.tar.gz"

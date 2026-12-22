@@ -42,9 +42,10 @@ while [ $# -gt 0 ]; do
 done
 
 command -v openssl >/dev/null || die "openssl not found"
-[ -n "$AMFIANCHOR" ] || die "pass --amfianchor <path to a b00t0x/AMFIAnchor checkout> so the anchor kext is built by its own tool"
-MKINJ="$AMFIANCHOR/tools/make_injector.py"
-[ -f "$MKINJ" ] || die "$MKINJ not found (clone https://github.com/b00t0x/AMFIAnchor)"
+# Without --amfianchor (a user's Mac: no Python) the codeless provider is written here, in the format of AMFIAnchor
+# 0.1.2's tools/make_injector.py (SPDX BSD-3-Clause, Copyright (c) 2026 b00t0x).
+MKINJ=${AMFIANCHOR:+$AMFIANCHOR/tools/make_injector.py}
+[ -z "$MKINJ" ] || [ -f "$MKINJ" ] || die "$MKINJ not found (clone https://github.com/b00t0x/AMFIAnchor)"
 
 # Refuse to drop private keys inside any git repository: keys must never be committed or pushed.
 abs() { ( cd "$(dirname "$1")" 2>/dev/null && printf '%s/%s\n' "$(pwd -P)" "$(basename "$1")" ); }
@@ -121,8 +122,41 @@ chmod 600 ./*.key.pem
 ANCHOR_KEXT="$KEYDIR/${BUNDLE_ID##*.}.kext"
 rm -rf "$ANCHOR_KEXT"
 echo "== building the codeless anchor kext with AMFIAnchor's own tool"
-python3 "$MKINJ" --certificate "$KEYDIR/root.cert.pem" \
-  --bundle "$ANCHOR_KEXT" --bundle-id "$BUNDLE_ID" --anchor-id "$ANCHOR_ID" >/dev/null
+if [ -n "$MKINJ" ]; then
+  python3 "$MKINJ" --certificate "$KEYDIR/root.cert.pem" \
+    --bundle "$ANCHOR_KEXT" --bundle-id "$BUNDLE_ID" --anchor-id "$ANCHOR_ID" >/dev/null
+else
+  SPKI=$(openssl x509 -in root.cert.pem -pubkey -noout | openssl pkey -pubin -outform DER | openssl base64 -A)
+  SKID=$(openssl x509 -in root.cert.pem -noout -text | awk '/Subject Key Identifier/ { getline; gsub(/[[:space:]:]/, ""); print; exit }')
+  [ ${#SKID} = 40 ] && [ -n "$SPKI" ] || die "cannot read the root certificate's key"
+  SKID=$(printf "$(printf '%s' "$SKID" | sed 's/../\\x&/g')" | openssl base64 -A)
+  mkdir -p "$ANCHOR_KEXT/Contents"
+  cat > "$ANCHOR_KEXT/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
+<key>CFBundleName</key><string>${BUNDLE_ID##*.}</string>
+<key>CFBundleVersion</key><string>1.0.0</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundlePackageType</key><string>KEXT</string>
+<key>OSBundleRequired</key><string>Root</string>
+<key>OSBundleLibraries</key><dict><key>org.b00t0x.AMFIAnchor</key><string>0.1.0</string></dict>
+<key>IOKitPersonalities</key><dict><key>$BUNDLE_ID</key><dict>
+  <key>CFBundleIdentifier</key><string>org.b00t0x.AMFIAnchor</string>
+  <key>IOClass</key><string>AMFIAnchorProvider</string>
+  <key>IOProviderClass</key><string>IOResources</string>
+  <key>IOResourceMatch</key><string>IOKit</string>
+  <key>IOMatchCategory</key><string>$BUNDLE_ID</string>
+  <key>AMFIAnchorProviderID</key><string>$BUNDLE_ID</string>
+  <key>AMFIAnchorConfig</key><dict><key>SchemaVersion</key><integer>1</integer>
+    <key>Anchors</key><dict><key>$ANCHOR_ID</key><dict>
+      <key>Enabled</key><true/><key>SPKI</key><data>$SPKI</data><key>SKID</key><data>$SKID</data>
+    </dict></dict></dict>
+</dict></dict>
+</dict></plist>
+PLIST
+fi
 
 LEAF_FP=$(openssl x509 -in leaf.cert.pem -noout -fingerprint -sha1 | sed 's/.*=//; s/://g' | tr 'A-F' 'a-f')
 

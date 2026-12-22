@@ -15,12 +15,3 @@ for t in "$root"/metal/reuse-own/tests/test_*.c; do
 done
 echo "reference header tests: $n passed"
 
-# The reference driver's MIT presentation queue, retained for comparison and not used by any production caller.
-pq="$root/metal/reuse-own/present-queue"
-$cc -std=gnu11 -O1 -g -Wall -Wextra -Werror -pthread -DNVK_PQ_WAIT_MS=400 \
-    -I"$pq" -o "$out" "$pq/zink_present_queue_fixture.c" "$pq/nvk_present_queue.c"
-"$out"
-$cc -std=gnu11 -O1 -g -Wall -Wextra -Werror -pthread -DNVK_PQ_WAIT_MS=400 -DPQ_NO_FORK \
-    -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
-    -I"$pq" -o "$out" "$pq/zink_present_queue_fixture.c" "$pq/nvk_present_queue.c"
-"$out"

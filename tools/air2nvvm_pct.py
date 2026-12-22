@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Porcentaje de AIR->NVVM (research/nvvm_graphics/air2nvvm + nvg_shader/S3). Lista fija y repetible de lo que Metal
+"""Porcentaje de AIR->NVVM (shader/nvvm_graphics/air2nvvm + nvg_shader/S3). Lista fija y repetible de lo que Metal
 puede pedir a un shader en este equipo (RTX 5050, Sequoia 24H241; Metal 3, sin Metal 4 ni Apple-GPU-only como tile
 memory). Cada entrada lleva tres notas:
   trad: 1 air2nvvm lo traduce siempre, 0.5 parcial (refusa con motivo una parte), 0 refusa
   cpu:  1 el compilador de NVIDIA 620.70.06 (GLVCompileNVVMIRToUCode, CPU) da NVuc, 0.5 en parte, 0 sin probar
   gpu:  1 validado en la RTX (K1 o proceso de usuario), 0.5 en parte, 0 sin ejecutar en la tarjeta
 % = suma / n por columna. Corpus medidos (se regeneran con sus scripts):
-  MetalTest 81/81 a NVuc: research/nvvm_graphics/tools/cobertura_metaltest.sh   (nube, libs 620.70.06 Linux)
-  RT: research/nvvm_graphics/tools/check_rt.sh                                     (nube)
+  MetalTest 81/81 a NVuc: shader/nvvm_graphics/tools/cobertura_metaltest.sh   (nube, libs 620.70.06 Linux)
+  RT: shader/nvvm_graphics/tools/check_rt.sh                                     (nube)
   WindowServer 258: metal/shader/ws_gpu (GPU 242/258, 12-dic)
-Actualizar la tabla y ejecutar:  python3 tools/air2nvvm_pct.py > docs/AIR2NVVM-PORCENTAJE.md"""
+Actualizar la tabla y ejecutar:  python3 tools/air2nvvm_pct.py > docs/historico/AIR2NVVM-PORCENTAJE.md"""
 import datetime
 F = [
  # (función, trad, cpu, gpu, nota)

@@ -24,6 +24,8 @@ NVGB_LAYOUTS="compute-layout/rules.txt compute-layout/layout.txt graphics-layout
 # what a validation install adds (make_bundle.sh --validation), and where its ids come from
 nvgb_variant() { [ -f "$1/Contents/Resources/probe-claims.txt" ] && echo "validation ($(tr '\n' ' ' < "$1/Contents/Resources/probe-claims.txt" | sed 's/ $//'))" || echo normal; }
 
+# true when nm/otool/lipo really run (a test's shims in PATH count); without the CLT, macOS only ships stubs
+nvgb_devtools() { case $(command -v otool) in /usr/bin/otool) xcode-select -p >/dev/null 2>&1;; '') return 1;; esac; }
 nvgb_sha() { shasum -a 256 "$1" | awk '{print $1}'; }
 
 # the driver version a closure manifest names (its "NVGM 1 <driver> <modules>" line)
@@ -91,8 +93,9 @@ nvgb_verify() {
     done < <(awk '$1 == "M" { print $3, $5 }' "$m")
   done
   # 5. what the Mach-O files load: only the system, or a sibling by @loader_path
+  # otool comes with the Command Line Tools, which a user's Mac lacks (the build checked this bundle with them)
   for f in "$M"/*; do
-    [ -f "$f" ] || continue
+    [ -f "$f" ] && nvgb_devtools || continue
     case $(basename "$f") in *.manifest) continue ;; esac
     while read -r dep; do
       case $dep in

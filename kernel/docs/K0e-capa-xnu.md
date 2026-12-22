@@ -1,5 +1,7 @@
 # K0e. La capa XNU del RM de NVIDIA
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Parte de:** [K0-estudio-port.md](K0-estudio-port.md) · **Fecha:** 2026-12-04 · **Estado:** solo compilación. No se ha enlazado ningún kext ni se ha cargado nada; K1 sigue sin estar autorizado.
 
 K0c dejó el RM compilado como Mach-O de kernel, pidiendo 426 símbolos al sistema ([K0c-rm-macho.md](K0c-rm-macho.md)). K0e escribe la capa que los da. Este documento crece con cada tramo.

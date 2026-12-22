@@ -24,7 +24,7 @@ cd /Users/ike/xnu-nvg && git pull --no-edit origin claude/nvga-24H241 \
 && bash metal/frontal/build_macos.sh build/nvgmetal-k1plan2 && bash metal/install/make_bundle.sh build/nvgmetal-k1plan2 build
 ```
 
-Cada uno debe acabar en `BUILD PASS` (NVGA: vtables 0 errores y `host_check` PASS; NVGFB: `kmutil` resuelve todos los símbolos; NVGMetal: `nvgmetal_install.sh check` PASS). Entorno desde cero: [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md).
+Cada uno debe acabar en `BUILD PASS` (NVGA: vtables 0 errores y `host_check` PASS; NVGFB: `kmutil` resuelve todos los símbolos; NVGMetal: `nvgmetal_install.sh check` PASS). Entorno desde cero: [BUILD-INDEPENDIENTE.md](../BUILD-INDEPENDIENTE.md).
 
 **A2. Instalar** (Isaac, con sudo; cada uno guarda copia y se puede deshacer):
 

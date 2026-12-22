@@ -16,8 +16,7 @@ call is refused with that reason.
   at creation (a mismatch refuses the build). A shader receives it as a u64 in its buffer table entry
   (`setAccelerationStructure:atBufferIndex:` -> `nvg_compute_set_buffer`).
 - Metal instance descriptors (64 B; user-ID 68 B) and triangle transforms are converted to Vulkan layouts on the CPU at
-  commit (`nvg_cmd_on_commit`). **Instance and transform buffers must be CPU-visible** (Shared/Managed): a Private or
-  GPU-written one is refused with the reason (a conversion kernel is future work).
+  build executes, by a compute kernel (`nvg_as_convert.comp`): instance and transform buffers may be Private or GPU-written.
 - Winding: Metal default (clockwise front) -> Vulkan instance flip bit set; `FrontFacingWindingCounterClockwise` -> clear.
   Established on lavapipe; **to confirm on the RTX** before announcing anything.
 - Indexed triangles: `maxVertex` = vertex count if given, else the buffer extent, else 3*tris-1.
@@ -33,7 +32,7 @@ heaps and argument buffers, intersection/visible function tables, GPU-written in
 
 ## Shaders (phase 2)
 air2nvvm does not translate `air.intersect.*` yet. NVIDIA lowers `rayQuery*` to `nv_rq_*` intrinsics; the rest of that ABI
-is learned from the corpus `research/nvvm_graphics/shaders/rq_*.comp` (request: `/mnt/project-files/rt/PEDIDO-MAC.md`).
+is learned from the corpus `shader/nvvm_graphics/shaders/rq_*.comp` (request: `/mnt/project-files/rt/PEDIDO-MAC.md`).
 The probe's shader phase reports PENDING until then.
 
 ## Tests
@@ -41,3 +40,6 @@ The probe's shader phase reports PENDING until then.
   conversions, a scene (3 BLAS, 4-instance TLAS) checked against a CPU ray tracer on 384 rays, compaction, copy, refit,
   refusals. Needs `mesa-vulkan-drivers vulkan-validationlayers glslang-tools`.
 - GPU: `tools/nvgmetal_rt` (+ `nvgmetal_rt.metal`), run with `NVGMETAL_RAYTRACING=1`. Last line `NVGMETAL_RT PASS k/n`.
+
+## Default
+Ray tracing is enabled per process when the application's own images (not macOS's) name a selector that makes an acceleration structure (`accelerationStructureSizesWithDescriptor:`, `newAccelerationStructureWithDescriptor:`, `newAccelerationStructureWithSize:`); never for macOS's own processes. Cost when enabled: +0.5 s device creation and +146 MiB of private memory per process (NVIDIA loads its CUDA module). `NVGMETAL_RAYTRACING=1` or `0` overrides. A library loaded after the device is made is not seen: use the variable.

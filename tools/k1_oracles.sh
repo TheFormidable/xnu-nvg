@@ -10,7 +10,7 @@
 #                 shared; result used and ignored); tools/atomic_ops.py decodes the op words from the dumps
 #   pb50 --widened, --widened-tess   the same graphics oracle (pb41) and tessellated pipelines on the device's own widened layout
 #                 (NVG_TESSELLATION=1): the rules of every model for the fingerprint tessellation will use, and the resource variants
-# Output: research/nvvm_graphics/pb/runs/pb47..pb51-<date> (the oracle's probe.log, exports, hook dumps) and
+# Output: shader/nvvm_graphics/pb/runs/pb47..pb51-<date> (the oracle's probe.log, exports, hook dumps) and
 # k1-results/oracles-<date>/pb4{7,8,9}/pb5{0,1}.tar.xz to commit and push. Needs the Mac's s145/ scripts and vendor-local/Vulkan-Headers as pb41 did.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
@@ -25,10 +25,10 @@ runs=("pb50 --widened" "pb51 --widened-tess"); [ "${PB49:-0}" = 1 ] && runs=("pb
 for r in "${runs[@]}"; do
   set -- $r; n=$1; f=$2
   echo "== $n $f"
-  bash "$X/research/nvvm_graphics/pb/pb-oracle-run.sh" "$n-$T" "$S" "$f" 2>&1 | tail -40 | tee "$D/$n.out"
-  run=$X/research/nvvm_graphics/pb/runs/$n-$T
+  bash "$X/shader/nvvm_graphics/pb/pb-oracle-run.sh" "$n-$T" "$S" "$f" 2>&1 | tail -40 | tee "$D/$n.out"
+  run=$X/shader/nvvm_graphics/pb/runs/$n-$T
   [ -d "$run" ] && tar -C "$run" -cJf "$D/$n.tar.xz" . || { echo "k1_oracles.sh: no run dir for $n"; rc=1; }
 done
-grep -h -E '^ORACLE (PASS|FAIL|tb_|tm_|tq_|tt_|ti_|layout|probe)' "$X"/research/nvvm_graphics/pb/runs/pb4[789]-$T/o1/probe.log "$X"/research/nvvm_graphics/pb/runs/pb5[01]-$T/o1/probe.log 2>/dev/null | cut -c1-160
+grep -h -E '^ORACLE (PASS|FAIL|tb_|tm_|tq_|tt_|ti_|layout|probe)' "$X"/shader/nvvm_graphics/pb/runs/pb4[789]-$T/o1/probe.log "$X"/shader/nvvm_graphics/pb/runs/pb5[01]-$T/o1/probe.log 2>/dev/null | cut -c1-160
 ls -la "$D"; echo "$D"
 exit $rc

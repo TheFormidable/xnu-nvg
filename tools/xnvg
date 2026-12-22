@@ -4,7 +4,7 @@
 #   xnvg                     igual que "xnvg estado"
 #   xnvg estado              diagnóstico legible sin sudo: OK / AVISO / FALLO por línea y qué hacer
 #   sudo xnvg instalar [DIR] todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
-#                            firmware si falta, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
+#                            baja de NVIDIA lo que es de NVIDIA (.run con SHA-256; vale uno ya en Descargas), firmware, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
@@ -89,6 +89,13 @@ preflight() { # DIR: everything checked before anything changes
 
 instalar() {
   root instalar; local d; d=$(payload "${1:-}") || true; preflight "$d"
+  if [ -f "$d/NVIDIA.sha256" ]; then   # published package: NVIDIA's files come from NVIDIA, before anything changes
+    local w; w=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local)
+    rm -rf "$w"; mkdir -p "$S/tandas"; cp -Rp "$d" "$w" || die "no pude copiar el paquete a $w"
+    "$X/tools/nvidia.sh" poner "$w" || die "no pude preparar los archivos de NVIDIA; no se ha cambiado nada del sistema"
+    [ "$(cat "$w/FIRMA" 2>/dev/null)" != local ] || "$X/tools/firmar.sh" "$w" || die "no pude firmar para AMFI; no se ha cambiado nada del sistema"
+    d=$w
+  fi
   mkdir -p "$S"; local log=$S/instalar-$(date +%Y%m%d-%H%M%S).log
   echo "Instalando desde $d (registro: $log)"
   {
@@ -107,6 +114,11 @@ instalar() {
     if [ -d "$d/nvgrm" ]; then   # AMFI: on (B2) when the package is signed with a B2 chain and the USB has its kexts
       local k; for k in "$d"/efi-kexts/*.kext; do [ -d "$k" ] && [ ! -d "$V_EFI/EFI/OC/Kexts/$(basename "$k")" ] && cp -R "$k" "$V_EFI/EFI/OC/Kexts/"; done
       rm -f "$d/AMFI-OFF"
+      local a=$d/efi-kexts/AnchorInjector.kext u=$V_EFI/EFI/OC/Kexts/AnchorInjector.kext
+      if [ -d "$a" ] && [ -d "$u" ] && ! cmp -s "$a/Contents/Info.plist" "$u/Contents/Info.plist"; then   # another CA's anchor
+        rm -rf "$S/AnchorInjector.anterior.kext"; cp -R "$u" "$S/AnchorInjector.anterior.kext"; rm -rf "$u"; cp -R "$a" "$u"
+        echo "ancla AMFI cambiada en el USB (la anterior: $S/AnchorInjector.anterior.kext)"
+      fi
       if [ "$(cat "$d/FIRMA" 2>/dev/null || echo b2)" != b2 ] || [ ! -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ] || [ ! -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ]; then
         : > "$d/AMFI-OFF"; echo "AVISO: sin firma B2 o sin Lilu/AMFIAnchor en el USB: AMFI apagado en boot-args"; fi
     fi

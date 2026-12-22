@@ -13,8 +13,8 @@ die() { echo "B2_SIGN FAIL $*"; exit 1; }
 KC_ABS=$(cd "$(dirname "$KC")" && pwd)/$(basename "$KC")
 kc_orig=(); while IFS= read -r l; do l=${l#"${l%%[![:space:]]*}"}; l=${l#\"}; l=${l%\"}; [ -n "$l" ] && kc_orig+=("$l"); done \
   < <(security list-keychains -d user)
-case " ${kc_orig[*]} " in *" $KC_ABS "*) ;; *) security list-keychains -d user -s "${kc_orig[@]}" "$KC_ABS"; kc_restore=1;; esac
-trap '[ -n "${kc_restore:-}" ] && security list-keychains -d user -s "${kc_orig[@]}"' EXIT
+case " ${kc_orig[*]-} " in *" $KC_ABS "*) ;; *) security list-keychains -d user -s ${kc_orig[@]+"${kc_orig[@]}"} "$KC_ABS"; kc_restore=1;; esac
+trap '[ -n "${kc_restore:-}" ] && security list-keychains -d user -s ${kc_orig[@]+"${kc_orig[@]}"}' EXIT
 sign() {  # sign PATH [IDENTIFIER]
   local p=$1 meta=() idf=()
   codesign -d "$p" >/dev/null 2>&1 && meta=(--preserve-metadata=entitlements,flags)

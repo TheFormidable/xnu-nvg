@@ -5,19 +5,19 @@
 # compiler reached through NGI, libair2nvvm with LLVM linked in) and NGI; Resources/templates and Resources/dp-templates
 # (air2nvvm's GLVC templates and the device templates); Contents/MacOS/libnvg_vulkan.dylib, a link to this checkout's
 # build/libnvg_vulkan.dylib (NGI opens it by its real path, next to its manifest and vendor closure).
-# Needs build/libair2nvvm.a (research/nvvm_graphics/air2nvvm/build_macos.sh) and Vulkan headers (NVG_VULKAN_INCLUDE, or
+# Needs build/libair2nvvm.a (shader/nvvm_graphics/air2nvvm/build_macos.sh) and Vulkan headers (NVG_VULKAN_INCLUDE, or
 # the path the other Mac scripts use). Installing the bundle (/Library/GPUBundles) is a separate step that needs sudo.
 set -euo pipefail
 [[ $(uname -s) == Darwin ]] || { echo "macOS only" >&2; exit 2; }
 [ $# -eq 1 ] || { echo "usage: $0 OUT_DIR" >&2; exit 2; }
-here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); R=$X/research/nvvm_graphics
+here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); R=$X/shader/nvvm_graphics
 OUT=$1; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 VK=${NVG_VULKAN_INCLUDE:-$X/vendor-local/Vulkan-Headers/include}
 [ -r "$VK/vulkan/vulkan_core.h" ] || { echo "NVGMETAL_BUILD NO_VULKAN_HEADERS: $VK"; exit 2; }
-[ -f "$X/build/libair2nvvm.a" ] && [ -f "$X/build/libair2nvvm.link" ] || { echo "NVGMETAL_BUILD NO_AIR2NVVM: run research/nvvm_graphics/air2nvvm/build_macos.sh first"; exit 2; }
+[ -f "$X/build/libair2nvvm.a" ] && [ -f "$X/build/libair2nvvm.link" ] || { echo "NVGMETAL_BUILD NO_AIR2NVVM: run shader/nvvm_graphics/air2nvvm/build_macos.sh first"; exit 2; }
 # a stale libair2nvvm.a (older than its sources or its header) read with the new frontal gave "the reflection has no resources" on every pipeline (K1 12-dic)
 for f in "$R"/air2nvvm/air2nvvm.cpp "$R"/air2nvvm/air2nvvm_api.h; do
-  [ ! "$f" -nt "$X/build/libair2nvvm.a" ] || { echo "NVGMETAL_BUILD STALE_AIR2NVVM: $f is newer than build/libair2nvvm.a; run research/nvvm_graphics/air2nvvm/build_macos.sh again"; exit 2; }
+  [ ! "$f" -nt "$X/build/libair2nvvm.a" ] || { echo "NVGMETAL_BUILD STALE_AIR2NVVM: $f is newer than build/libair2nvvm.a; run shader/nvvm_graphics/air2nvvm/build_macos.sh again"; exit 2; }
 done
 [ -f "$X/build/libnvg_vulkan.dylib" ] || echo "note: build/libnvg_vulkan.dylib is missing; the bundle's link will dangle until it is built"
 o=$(mktemp -d); trap 'rm -rf "$o"' EXIT

@@ -1,0 +1,25 @@
+nvg: fill mode and depth clamp as dynamic state (extended_dynamic_state3)
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+nvg: device rebuild armed (same GPU addresses)
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+LIB 215
+FN had128_f32
+FN had128_f16
+FN had128_f16_rows
+FN xprep
+FN mtp_pick
+FN mtp_embed_30
+FN mtp_embed_8
+FN mtp_embed_2
+FN mtp_embed_6
+FN mtp_embed_20
+FN mtp_embed_23
+FN mtp_embed_42
+FN mtp_embed_21
+FN mtp_embed_11
+FN mtp_embed_12
+FN mtp_embed_13
+FN mtp_embed_14
+FN mtp_embed_18

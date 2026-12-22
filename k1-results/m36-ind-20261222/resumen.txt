@@ -1,0 +1,28 @@
+M36 indirect repeticion: sonda de HEAD b925dff3 (incluye f5dbc211) recompilada en build/m36ind (bundle 18a6b3ca, 620.85.02, B2), NVGMETAL_RAYTRACING=1, sin cache vieja. La primera corrida (FAIL 52/53) queda en run1/
+inicio 2026-12-22T01:53:05Z
+fin 2026-12-22T01:53:17Z
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace: 1 0 1 0
+trace-split: 1 0 1 0
+trace-indexed: 1 0 1 0
+trace-instance: 1 0 1 0
+kernel-prim-on-inst: 1 0 1 0
+kernel-inst-on-wrapper: 1 0 1 0
+trace-argbuf: 1 0 1 0
+trace-table-reject: 2 0 2 0
+trace-table-accept: 3 0 3 0
+trace-box-accept: 1 0 1 0
+trace-box-reject: 0 0 0 0
+trace-geometry-offset: 3 0 3 0
+trace-query: 1 0 1 0
+trace-fragment: 255 0 255 0
+trace-vertex: 255 255 255 255
+trace-indirect: 1 0 1 0
+section trace      PASS 40/40
+NVGMETAL_RT PASS 54/54
+Xid 30 min antes: 8 lineas (winograd); durante y despues: 0

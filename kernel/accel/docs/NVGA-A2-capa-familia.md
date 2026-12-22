@@ -1,5 +1,7 @@
 # NVGA fase A2: la capa C++ de IOAcceleratorFamily2
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 Estado: generada y comprobada en la nube, y compilada y enlazada en el Mac (§9). Nada de esta fase funciona todavía: el
 kext rechaza todo hasta A3.
 

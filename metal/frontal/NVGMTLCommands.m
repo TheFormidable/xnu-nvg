@@ -472,8 +472,6 @@ static void log_cb_failure(const char *why, NSString *label)
     os_unfair_lock_unlock(&_hlock);
     if (again) { NVGMTLLog("commit of a committed command buffer"); return; }
     if (_encoder) { NVGMTLLog("commit with an open encoder: ended"); [_encoder endEncoding]; }
-    NVGMTLResidencyPin(_nvcmd, _residency);
-    NVGMTLResidencyPin(_nvcmd, [_queue nvgResidencySets]);
     nvg_cmd_commit_hooks(_nvcmd);   /* the packages' last work before submission (a failure is the command buffer's error) */
     NVGMTLBridgeCommit(self, _nvcmd);   /* shared events signaled after the CPU route's copies out (audit 14-dic) */
     if (nvg_cmd_error(_nvcmd) && !_encodeError)

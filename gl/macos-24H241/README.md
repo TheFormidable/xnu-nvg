@@ -1,6 +1,6 @@
 # GL0b §5 answers from the Mac (macOS 15.8.3, 24H241, x86_64)
 
-Names only, for GL3 (gl/docs/00-diseno-gl-zink.md §5.3). Read 2026-12-10 without the K1 GPU stack.
+Names only, for GL3 (docs/historico/00-diseno-gl-zink.md §5.3). Read 2026-12-10 without the K1 GPU stack.
 
 - `AppleMetalOpenGLRenderer.exports.txt`: `nm -gU -arch x86_64` of
   /System/Library/Extensions/AppleMetalOpenGLRenderer.bundle/Contents/MacOS/AppleMetalOpenGLRenderer

@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+// nvg_rt: Metal's instance descriptors and packed 4x3 matrices to Vulkan's layouts, on the GPU, when the build executes
+// (the descriptors may be Private or written by earlier GPU work). Regenerate nvg_as_convert_spv.h with:
+//   glslangValidator -V --target-env vulkan1.2 --vn nvg_as_convert_spv -o nvg_as_convert_spv.h nvg_as_convert.comp
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = 64) in;
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer U32 { uint v[]; };
+layout(push_constant, std430) uniform Push {
+    // table: 32 bytes per instanced structure { resource id (indirect: sorted by it), address, curve table, geometry offsets }
+    uint64_t src, dst, table, live, curves;   // live: indirect's instance count; curves: per instance curve table (0: none)
+    uint count, stride, mode, nblas, base;  // mode: 1 row-major, 2 user id, 4 one matrix only, 8 indirect descriptors
+} pc;
+void main() {
+    uint k = gl_GlobalInvocationID.x;
+    if (k >= pc.count) return;
+    U32 s = U32(pc.src + uint64_t(k) * uint64_t(pc.stride)), d = U32(pc.dst + uint64_t(k) * 64ul);
+    if ((pc.mode & 8u) != 0u && pc.base + k >= U32(pc.live).v[0]) {   // past the GPU's instance count: inactive
+        for (uint i = 0u; i < 16u; i++) d.v[i] = 0u;
+        if (pc.curves != 0ul) { U32 c = U32(pc.curves + uint64_t(pc.base + k) * 8ul); c.v[0] = 0u; c.v[1] = 0u; }
+        return;
+    }
+    for (uint r = 0u; r < 3u; r++)
+        for (uint c = 0u; c < 4u; c++) d.v[r * 4u + c] = s.v[(pc.mode & 1u) != 0u ? r * 4u + c : c * 3u + r];
+    if ((pc.mode & 4u) != 0u) return;
+    uint options = s.v[12], mask = s.v[13] & 0xffu, sbt = s.v[14] & 0xffffffu;
+    bool indirect = (pc.mode & 8u) != 0u;
+    uint user = indirect ? s.v[15] & 0xffffffu : (pc.mode & 2u) != 0u ? s.v[16] & 0xffffffu : 0u;
+    // Metal's default winding is clockwise, Vulkan's counter-clockwise: the flip bit unless the instance says CCW
+    uint flags = ((options & 1u) != 0u ? 1u : 0u) | ((options & 2u) != 0u ? 0u : 2u) | (options & 4u) | (options & 8u);
+    uvec2 address = uvec2(0u);          // an index or id outside the list: an inactive instance
+    uint geo = 0u;
+    uvec2 curve = uvec2(0u);
+    if (indirect) {
+        uint64_t id = packUint2x32(uvec2(s.v[16], s.v[17]));
+        uint lo = 0u, hi = pc.nblas;
+        while (lo < hi) {
+            uint mid = (lo + hi) / 2u;
+            U32 t = U32(pc.table + uint64_t(mid) * 32ul);
+            uint64_t key = packUint2x32(uvec2(t.v[0], t.v[1]));
+            if (key == id) { address = uvec2(t.v[2], t.v[3]); curve = uvec2(t.v[4], t.v[5]); geo = t.v[6]; break; }
+            if (key < id) lo = mid + 1u; else hi = mid;
+        }
+    } else if (s.v[15] < pc.nblas) {
+        U32 t = U32(pc.table + uint64_t(s.v[15]) * 32ul);
+        address = uvec2(t.v[2], t.v[3]);
+        curve = uvec2(t.v[4], t.v[5]);
+        geo = t.v[6];
+    }
+    // the structure's geometry offsets ride on the instance's table offset
+    if (geo != 0u) sbt = ((sbt + (geo & 0x7fffffu)) & 0x7fffffu) | (geo & 0x800000u);
+    d.v[12] = user | (mask << 24);
+    d.v[13] = sbt | (flags << 24);
+    d.v[14] = address.x;
+    d.v[15] = address.y;
+    if (pc.curves != 0ul) { U32 c = U32(pc.curves + uint64_t(pc.base + k) * 8ul); c.v[0] = curve.x; c.v[1] = curve.y; }
+}

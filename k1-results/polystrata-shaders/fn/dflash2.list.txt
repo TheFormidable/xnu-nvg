@@ -1,0 +1,64 @@
+nvg: fill mode and depth clamp as dynamic state (extended_dynamic_state3)
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+nvg: device rebuild armed (same GPU addresses)
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+LIB 549
+FN df2_rms
+FN df2_conv
+FN df2_norm_rope
+FN df2_copy_rows
+FN df2_swiglu
+FN df2_attn_part
+FN df2_attn_merge
+FN df2_topk_part
+FN df2_topk_merge
+FN df2_select
+FN df2_select_q4
+FN df2_tap
+FN df2_mm_1_4
+FN df2_mm_1_8
+FN df2_mm_1_16
+FN df2_mm_2_4
+FN df2_mm_2_8
+FN df2_mm_2_16
+FN df2_mm_4_4
+FN df2_mm_4_8
+FN df2_mm_4_16
+FN df2_mm_8_4
+FN df2_mm_8_8
+FN df2_mm4_1_4
+FN df2_mm4_1_8
+FN df2_mm4_2_4
+FN df2_mm4_2_8
+FN df2_mm4_2_16
+FN df2_mm4_4_4
+FN df2_mm4_4_8
+FN df2_mm4_4_16
+FN df2_mm4_8_4
+FN df2_mm4_8_8
+FN df2_mma4_1_2
+FN df2_mma4_1_4
+FN df2_mma4_1_8
+FN df2_mma4_2_2
+FN df2_mma4_2_4
+FN df2_mma4_4_2
+FN df2_mma4_4_4
+FN df2_f16
+FN df2_mma4s_1_2
+FN df2_mma4s_1_4
+FN df2_mma4s_1_8
+FN df2_mma4s_2_4
+FN df2_mma4s_2_8
+FN df2_mma8_1_4
+FN df2_mma8_1_8
+FN df2_mma8_2_4
+FN df2_mma8_2_8
+FN df2_mma8_4_4
+FN df2_rms_h
+FN df2_conv_h
+FN df2_swiglu_h
+FN df2_attn_merge_h
+FN df2_log_rows
+FN df2_gather_rows

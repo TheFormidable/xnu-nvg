@@ -53,7 +53,7 @@ va como "no aplica".
    sus pruebas o marcadores internos y ~45 ya las cubre un prefijo nuestro (`air.get_width_*`, `air.quad_*`,
    `air.sample_*_grad`…). **Faltan de verdad 83 familias**, agrupadas en AIR-001…AIR-025; 12 de ellas no aplican
    (tensores y matrices 16x16x16 de Metal 4, built-ins de OpenCL).
-4. **Cruce** con `AUDITORIA-REFERENCIA.md` (ids R/F/A/M/S/V/G/U/E/X), `RECHAZOS.md`, `PENDIENTES.md` y `grep` en el árbol.
+4. **Cruce** con `AUDITORIA-REFERENCIA.md` (ids R/F/A/M/S/V/G/U/E/X), `historico/RECHAZOS.md`, `PENDIENTES.md` y `grep` en el árbol.
    Estado: **hecho** (+commit o fichero), **=ID** (ya es fila de la auditoría; mirar allí su estado), **NUEVA** (no hay
    fila ni código que lo haga; "comprobar: fichero" = hay código relacionado que hay que leer o probar antes de cerrarlo),
    **no aplica** (+motivo).

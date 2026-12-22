@@ -1,5 +1,7 @@
 # NVGA-0. NVGAccelerator: el contrato IOAccelerator de macOS y el diseño del reemplazo de NVAccel
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 **Pedido por:** Isaac, 2026-12-04 (punto 4 del plan de arranque independiente) · **Fase:** A0, diseño y núcleo probado en la nube · **Estado:** nada compilado como kext, nada cargado, nada ejecutado en la GPU. Ninguna función de este documento es operativa hasta su validación física.
 
 Leyenda (la del informe consolidado): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[C]** leído en código fuente (NVIDIA 620.70.06 o la referencia), **[H]** hipótesis, **[P]** pendiente.

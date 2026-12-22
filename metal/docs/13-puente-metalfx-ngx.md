@@ -1,5 +1,7 @@
 # 12. Puente MetalFX → NGX (DLSS SR/DLAA, RR y FG para juegos de Mac)
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Grupo F · 2026-12-04 · Estado: [DC] traducción en CPU con pruebas de host. Nada de esto está validado en la tarjeta y
 no se anuncia hasta la ronda del §6.** Decisión de Isaac (2026-12-04): se harán las dos rutas de DLSS para juegos, R1
 (este puente) y R2 (Wine + DXVK/vkd3d), pero ahora no son la prioridad. Wine/DXVK no se empieza todavía

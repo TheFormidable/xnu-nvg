@@ -1,5 +1,7 @@
 # NVGMetal frontal (M3: compute)
 
+> **Nota (22-dic-2026):** Describe el hito M3 (solo compute). Hoy el frontal cubre render, presentación, texturas, ICB y ray tracing (sin anunciar). El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 The Objective-C side of NVGMetal: the classes Metal talks to. Metal loads `NVGMetal.bundle` for the accelerator whose
 `MetalPluginName` names it (NVGAccelerator) and creates `NVGMTLDevice` with `-initWithAcceleratorPort:`.
 

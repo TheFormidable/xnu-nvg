@@ -1,1 +1,0 @@
-REFUSED en log: 14, todos NVG_FREE_REFUSED object=0x5c000002 errno=22 (libcuda; 12 de las sondas, el resto de otros procesos Metal en la misma ventana); 0 de otro tipo.

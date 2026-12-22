@@ -20,7 +20,7 @@ VK=""; for c in "$HOME/xnu-nvg/vendor-local/Vulkan-Headers/include" "$G/vendor-l
   [ -r "$c/vulkan/vulkan_core.h" ] && { VK=$c; break; }; done
 [ -n "$VK" ] || VK=$(dirname "$(dirname "$(find "$HOME/xnu-nvg" "$HOME/xnu-nvg-work" -name vulkan_core.h -path '*Vulkan-Headers*' 2>/dev/null | head -1)")")
 echo "Vulkan headers: $VK"
-( cd "$W" && bash research/nvvm_graphics/air2nvvm/build_macos.sh > "$D/air2nvvm-build.log" 2>&1 ); [ -f "$W/build/libair2nvvm.a" ] || { tail -5 "$D/air2nvvm-build.log"; exit 2; }
+( cd "$W" && bash shader/nvvm_graphics/air2nvvm/build_macos.sh > "$D/air2nvvm-build.log" 2>&1 ); [ -f "$W/build/libair2nvvm.a" ] || { tail -5 "$D/air2nvvm-build.log"; exit 2; }
 NVG_VULKAN_INCLUDE=$VK bash "$W/metal/frontal/build_macos.sh" "$D/out" > "$D/bundle-build.log" 2>&1 || { tail -15 "$D/bundle-build.log"; exit 2; }
 clang -fobjc-arc -O1 -framework Metal -framework Foundation -framework IOKit "$W/metal/shader/ws_gpu/ws_gpu.m" -o "$D/ws_gpu" || exit 2
 S=/System/Library; QC=$S/Frameworks/QuartzCore.framework/Versions/A/Resources/default.metallib

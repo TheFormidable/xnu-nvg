@@ -1,5 +1,7 @@
 # K0. Estudio del port del controlador XNU desde open-gpu-kernel-modules 620.70.06
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Parte de:** diseño de independencia de la referencia (`metal/docs/00-INDICE.md`), pista K · **Fecha:** 2026-12-03 · **Estado:** investigación en CPU. Nada se ha compilado para XNU ni se ha cargado en ningún kernel.
 
 **Autorización (Isaac, 2026-12-03):** diseño e investigación del controlador XNU independiente, la formalización de RMT, las especificaciones de comportamiento, las interfaces RM/GSP y el estudio del port desde los componentes oficiales de NVIDIA. **No** está autorizado sustituir físicamente el kext operativo.

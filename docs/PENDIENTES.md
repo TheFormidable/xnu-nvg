@@ -1,25 +1,26 @@
-# Pendientes (22-dic-2026 01:00Z, sobre `767560a`)
+# Pendientes (22-dic-2026)
 
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md); la lista
 antigua está en [historico/PENDIENTES.md](historico/PENDIENTES.md).
 
 Fuentes: hilos del proyecto (los recientes, mensaje final; los anteriores al 15-dic, releídos uno a uno por su final y contrastados con el
 código), auditoría, README, CHANGELOG, `k1-results` de reinicio15, CI y memoria. "Sin confirmar" = no comprobado
-hoy. No se usó la GPU.
+hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Asphalt 8 funciona.
 
 ## 1. Se puede hacer ya (arranque actual: reinicio15, 620.85.02)
 
 | Qué | Hilo | Estado |
 |---|---|---|
-| Ray tracing: funciones de intersección y anunciar `supportsRaytracing` (M36) | Superar el Metal de la referencia | en marcha; base 34/34 en GPU |
+| Ray tracing (M36): movimiento, curvas, estructuras en heap, `intersection_query`, y anunciar `supportsRaytracing` | Superar el Metal de la referencia | en marcha; 44/44 en GPU |
 | Shader de PolyStrata que deja a NVGMetal compilando sin fin (fallo del driver, aunque el port esté en pausa) | Arreglar la compilación eterna de shaders Metal | en marcha |
 | MPSGraph aborta (símbolo duplicado); después textura nula e `intersect()` con tablas (PB7) | Acelerar el runtime | en marcha |
 | Confirmar que `NVGVIDEO_HOST=2` estuvo activo en Angry Birds antes de dejarlo por defecto | Acelerar el runtime | Isaac no vio parpadeo; falta prueba de que estaba activo |
 | CI que compila todo el driver | Hacer el driver fácil de instalar y usar | última ejecución de `compilar.yml` en verde (0b68788) |
-| CI "Host tests" en rojo (las 89 últimas terminadas fallaron en `unittest discover -s tests`) | nadie | |
+| CI "Host tests": en verde desde 7e84355; fallos sueltos en `metal/core/test_core.sh` (e497558, 47f65b9), sin revisar | nadie | |
 | Recuperación tras un fallo de GPU: probar con un Xid real y en WindowServer (`NVG_RECOVER=1`, M1/PB1) | nadie | sin validar |
 | DLSS Ray Reconstruction y máscara reactiva en el puente MetalFX | nadie | RR solo en sonda |
-| Asphalt 8+, el juego objetivo del primer plan, nunca se ha ejecutado (sus 324 shaders solo se clasificaron) | nadie | sin evidencia de ejecución en el repo |
+| Sonido por HDMI: **no funciona** (probado por Isaac) | Arreglar el sonido por HDMI | NMHDA compilado y NVGFramebuffer listo; instalar y probar en reinicio16 (`kernel/audio/docs/AUDIO-00-diseno.md` §5) |
+| Limpiar el repositorio (código y archivos sobrantes) | Limpiar el repositorio | en marcha |
 
 ## 2. Necesita reinicio (reinicio16)
 
@@ -38,11 +39,10 @@ Hilo "Cerrar el reinicio único": kexts compilados y revisados (182005f3); falta
 | Qué | Nota |
 |---|---|
 | Probar brillo del monitor por DDC/CI | el bus se publica en reinicio15; el ajuste no consta probado |
-| Oír audio por HDMI/DP y volumen (U1, U3) | no sale salida (21-dic): falta NMHDA, reinicio16; `kernel/audio/docs/AUDIO-00-diseno.md` §5 |
 | Desenchufar/enchufar el monitor y arrancar sin monitor (F2, F3) | código hecho, sin validar |
 | Apagado/detach de XnuNvgRM que se colgaba (R1/PB16): spindump si vuelve a pasar | sin confirmar que siga |
 | Menús o contenido que no se refrescaban hasta reabrir la app (11-dic) | sin confirmar que siga |
-| Segundo monitor: multi-monitor, surround, ELD, perfiles de color (F10, F11, U2), multi-GPU (A8) | falta hardware |
+| Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) y multi-GPU (A8) | sin probar: no hay otro monitor ni otra tarjeta |
 | Monitor de más de 100 Hz: DSC y latch del flip (F4, F5), VRR | falta hardware |
 | Decidir sobre `chatgpt/reflex2-desktop` (baja latencia): se recomendó traer solo la prueba de `VK_NV_low_latency2` (14-dic) | sin respuesta; nada integrado |
 | Instalar en el disco interno (B1/B4) | preparado; "no por ahora" (17-dic) |
@@ -60,10 +60,8 @@ Pantalla sin código y de baja prioridad, sin hilo: emitir HDR, HiDPI sobre el p
 
 ## 5. Limpieza (sin hilo)
 
-- PC1 IOSurface solo P1 en VRAM; PC3 quitar Zink; PC5 retirar paginador opt-in; PC6 capas Linux duplicadas; PC7 código repetido;
+- PC1 IOSurface solo P1 en VRAM; PC3 presentar la IOSurface sin blit extra (Zink ya quitado); PC5 retirar paginador opt-in; PC6 capas Linux duplicadas; PC7 código repetido;
   PC8 sacar traductor de `research/`; PC10 tabla única de interruptores `NVG_*`; PC11 terminar de partir `vfd.c`/`air2nvvm.cpp`.
-- PC9: `k1-results/` pesa 1,4 GB.
-- 12 ramas en GitHub y la PR #285 abierta desde el 19-dic (probablemente superada; sin confirmar).
+- PC9: el árbol bajó de 1,4 GB a 625 MB (d6de726c).
+- Ramas y PR #285: pendientes de que Isaac ejecute el comando del hilo «Limpiar el repositorio».
 - `~/xnu-nvg` del Mac con conflictos sin resolver (nota del 21-dic).
-- `main` va por detrás de la rama de trabajo.
-- README, "lo que falta": aún cita DDC/CI, `raster_order_group` y timestamps como no hechos (tienen código).

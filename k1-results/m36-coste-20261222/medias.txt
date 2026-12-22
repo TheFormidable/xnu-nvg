@@ -1,0 +1,2 @@
+rt=0 media: device_ms 960 pipeline_ms 342 rss_mib 232 vram_proc_mib 15
+rt=1 media: device_ms 1521 pipeline_ms 388 rss_mib 394 vram_proc_mib 29

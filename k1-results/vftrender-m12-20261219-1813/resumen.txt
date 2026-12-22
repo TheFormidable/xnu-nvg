@@ -1,9 +1,0 @@
-nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
-JIT session error: Operation not supported
-JIT session error: Operation not supported
-JIT session error: Operation not supported
-supportsFunctionPointersFromRender = 1
-pick 0 (blue): 0 of 4096 wrong; pixel 0 = 0,0,255,255, pixel 1 = 0,0,127,127
-pick 1 (red): 0 of 4096 wrong; pixel 0 = 255,0,0,255, pixel 1 = 127,0,0,127
-VFTRENDER PASS
-Xid (log show --last 6m): ninguno

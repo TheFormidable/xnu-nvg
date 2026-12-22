@@ -1,5 +1,7 @@
 # NVGA-A4. Superficies y memoria reales sobre el RM
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 Estado (2026-12-04): incremento 1 escrito, comprobado en la nube (§6) y compilado en el Mac (c469688), sin probar en la
 tarjeta. Incremento 2a (holds, `NVGA_HOLD_ARM_FD`, `nvga_ctl hold`) escrito y comprobado en la nube (§8). `nvga-selectors` está en
 el PR #42 (§2.1 de `NVGA-A3m-metal.md`). Por decisión de Isaac (22:50Z), la prueba física de A4 con Metal se hace con

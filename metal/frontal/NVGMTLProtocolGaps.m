@@ -14,17 +14,6 @@
 #import "NVGMTLRayTracing.h"
 #import <objc/runtime.h>
 
-static void gap_log_once(const char *what)
-{
-    static NSMutableSet<NSString *> *seen;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ seen = [NSMutableSet set]; });
-    NSString *k = @(what);
-    BOOL first;
-    @synchronized (seen) { first = ![seen containsObject:k]; if (first) [seen addObject:k]; }
-    if (first) NVGMTLLog("%s", what);
-}
-
 /* ==== intersection function tables ================================================================================== */
 /* The layout air2nvvm's intersectTable() reads: 31 buffer addresses ([[buffer(n)]] of an intersection function,
  * setBuffer:offset:atIndex:) padded to 32 slots, then one 64-bit function id per entry (the visible function table's ids,
@@ -104,7 +93,7 @@ static id<MTLBuffer> ift_buffer(id<MTLIntersectionFunctionTable> t)
 - (id<MTLCommandQueue>)newCommandQueueWithDescriptor:(MTLCommandQueueDescriptor *)d
 {
     if (d && [d respondsToSelector:@selector(logState)] && [(id)d valueForKey:@"logState"])
-        gap_log_once("newCommandQueueWithDescriptor: the descriptor's MTLLogState is not collected (shader logging); the queue is made without it");
+        NVGMTLLogOnce("newCommandQueueWithDescriptor: the descriptor's MTLLogState is not collected (shader logging); the queue is made without it", nil);
     return [self newCommandQueueWithMaxCommandBufferCount:d ? d.maxCommandBufferCount : 0];
 }
 /* an acceleration structure placed in a heap: the structure's size, aligned to Vulkan's 256 bytes */
@@ -122,13 +111,19 @@ static id<MTLBuffer> ift_buffer(id<MTLIntersectionFunctionTable> t)
 /* ==== heap ========================================================================================================== */
 @implementation NVGMTLHeap (ProtocolGaps)
 - (NSUInteger)allocatedSize { return self.currentAllocatedSize; }   /* MTLAllocation (macOS 15) */
-/* the structure is made on its own, outside the heap's memory: what it holds is the same, only aliasing with the heap's
- * other resources is lost (logged once) */
+/* The driver keeps a structure in its own allocation. The heap is charged for it with a buffer of the same size that lives
+ * as long as the structure (usedSize, maxAvailableSize and a full heap behave as Metal's), as the reference accounts it;
+ * only aliasing with the heap's other resources is lost. */
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithSize:(NSUInteger)size offset:(NSUInteger)offset
 {
-    (void)offset;
-    gap_log_once("heap newAccelerationStructure: made outside the heap's memory (no aliasing with its other resources)");
-    return [self.nvgDevice newAccelerationStructureWithSize:size];
+    NSUInteger charge = [self.nvgDevice heapAccelerationStructureSizeAndAlignWithSize:size].size;
+    id<MTLBuffer> place = self.type == MTLHeapTypePlacement
+        ? [self newBufferWithLength:charge options:self.resourceOptions offset:offset]
+        : [self newBufferWithLength:charge options:self.resourceOptions];
+    if (!place) return nil;
+    id<MTLAccelerationStructure> a = [self.nvgDevice newAccelerationStructureWithSize:size];
+    if (a) [(NVGMTLAccelerationStructure *)a setNvgPlace:place];
+    return a;
 }
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithDescriptor:(MTLAccelerationStructureDescriptor *)d offset:(NSUInteger)offset
 {
@@ -154,7 +149,7 @@ static id<MTLBuffer> ift_buffer(id<MTLIntersectionFunctionTable> t)
 - (void)setImageblockWidth:(NSUInteger)w height:(NSUInteger)h
 {
     (void)w; (void)h;
-    gap_log_once("compute encoder: setImageblockWidth:height: taken, imageblocks are not supported (no kernel with them is made)");
+    NVGMTLLogOnce("compute encoder: setImageblockWidth:height: taken, imageblocks are not supported (no kernel with them is made)", nil);
 }
 - (void)setIntersectionFunctionTable:(id<MTLIntersectionFunctionTable>)t atBufferIndex:(NSUInteger)i
 {
@@ -236,7 +231,7 @@ static void tile_taken(const char *sel)
 {
     char m[192];
     snprintf(m, sizeof m, "render encoder: %s taken, tile shading is not supported (no tile pipeline is made)", sel);
-    gap_log_once(m);
+    NVGMTLLogOnce(m, nil);
 }
 /* the tile size of a pass without tile memory: Metal's default */
 - (NSUInteger)tileWidth { return 32; }
@@ -306,7 +301,7 @@ static void no_sparse(const char *sel)
 {
     char m[192];
     snprintf(m, sizeof m, "resource state encoder: %s taken, no sparse texture exists to map", sel);
-    gap_log_once(m);
+    NVGMTLLogOnce(m, nil);
 }
 - (void)updateTextureMappings:(id<MTLTexture>)t mode:(const MTLSparseTextureMappingMode)mode regions:(const MTLRegion *)r
                     mipLevels:(const NSUInteger *)l slices:(const NSUInteger *)s numRegions:(NSUInteger)n

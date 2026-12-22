@@ -1,5 +1,7 @@
 # NVGA-A3m. NVGAccelerator mínimo para que Metal vea la GPU en K1
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 Estado: diseño e implementación en la nube (rama `claude/nvga-a3m`, sobre `claude/nvga-a4`). Isaac aprobó instalarlo en
 el auxKC cuando compile (2026-12-04 20:48Z). Nada de esto se da por funcionando sin la prueba en la tarjeta.
 

@@ -4,28 +4,15 @@
  *   -[MTLDevice accelerationStructureSizesWithDescriptor:], newAccelerationStructureWithSize:/WithDescriptor:,
  *   -[MTLCommandBuffer accelerationStructureCommandEncoder], setAccelerationStructure:atBufferIndex: of the compute encoder
  *   and of the render encoder's vertex and fragment stages.
- * Nothing here announces ray tracing: supportsRaytracing is package P6's claim RAYTRACING (NVGMTLCaps.m), pending until a
- * run on the RTX passes. The objects exist only when the device was made with NVGMETAL_RAYTRACING=1 (nvg_frontal.c): the
- * proprietary driver loads its CUDA module for a device with acceleration structures, which WindowServer and games that do
- * not ray trace must not pay. Without it every call below is refused with that reason.
- * Refused with the reason, never pretended: motion blur, curves, indirect instance descriptors, primitive data, instance
- * descriptors in GPU-written buffers, acceleration structures in argument buffers (the AIR translation of intersect()
- * decides how a shader receives them). A heap's acceleration structures are made outside its memory, and intersection
+ * On for applications, off for macOS's own processes (nvg_frontal.c, NVGMETAL_RAYTRACING=1/0 overrides): the proprietary
+ * driver loads its CUDA module for a device with acceleration structures. Without it every call below is refused.
+ * Refused with the reason, never pretended: motion blur and primitive data.
+ * A heap is charged for its acceleration structures, which keep their own memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
+#import "NVGMTLInternal.h"
 #import "NVGMTLRayTracing.h"
 #import "NVGMTLRender.h"
 #include "nvg_render.h"
-
-static void log_once(const char *what)
-{
-    static NSMutableSet<NSString *> *seen;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ seen = [NSMutableSet set]; });
-    NSString *k = @(what);
-    BOOL first;
-    @synchronized (seen) { first = ![seen containsObject:k]; if (first) [seen addObject:k]; }
-    if (first) NVGMTLLog("%s", what);
-}
 
 static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 {
@@ -38,8 +25,10 @@ static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
     NVGMTLDevice *_device;
     struct nvg_as *_as;
     NSString *_label;
+    id<MTLBuffer> _place;
 }
 @synthesize label = _label;
+- (void)setNvgPlace:(id<MTLBuffer>)place { _place = place; }
 - (instancetype)initWithDevice:(NVGMTLDevice *)device as:(struct nvg_as *)as
 {
     if (!(self = [super init])) { nvg_as_destroy(device.core, as); return nil; }
@@ -58,8 +47,8 @@ static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 - (MTLCPUCacheMode)cpuCacheMode { return MTLCPUCacheModeDefaultCache; }
 - (MTLHazardTrackingMode)hazardTrackingMode { return MTLHazardTrackingModeTracked; }
 - (NSUInteger)allocatedSize { return (NSUInteger)nvg_as_size(_as); }
-- (id<MTLHeap>)heap { return nil; }
-- (NSUInteger)heapOffset { return 0; }
+- (id<MTLHeap>)heap { return _place.heap; }
+- (NSUInteger)heapOffset { return _place.heapOffset; }
 - (BOOL)isAliasable { return NO; }
 - (void)makeAliasable {}
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }
@@ -78,6 +67,12 @@ static uint32_t matrix_row_major(id descriptor, NSString *key)
 }
 
 /* ==== Metal's descriptors to nvg_rt's ================================================================================ */
+static BOOL is_curve_geometry(id g)
+{
+    Class k = NSClassFromString(@"MTLAccelerationStructureCurveGeometryDescriptor");
+    return k && [g isKindOfClass:k];
+}
+
 /* nil, or why a descriptor cannot be built. geoms and blas are the callers' storage for the arrays nvg_as_desc points to. */
 static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g, struct nvg_as_geometry *o)
 {
@@ -115,7 +110,28 @@ static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g,
         o->boxes_stride = (uint32_t)b.boundingBoxStride;
         return nil;
     }
-    return [NSString stringWithFormat:@"geometry descriptor of class %s (motion, curves and other geometry are not supported)", object_getClassName(g)];
+    if (is_curve_geometry(g)) {   /* macOS 14: read through KVC, the SDK may be older */
+        id<MTLBuffer> cp = [g valueForKey:@"controlPointBuffer"], rb = [g valueForKey:@"radiusBuffer"], ib = [g valueForKey:@"indexBuffer"];
+        o->kind = NVG_AS_GEOM_CURVES;
+        o->count = (uint32_t)[[g valueForKey:@"segmentCount"] unsignedLongValue];
+        o->points = buffer_core(cp); o->radii = buffer_core(rb); o->index = buffer_core(ib);
+        if (!o->points || !o->radii || !o->index) return @"a curve geometry needs NVGMetal control point, radius and index buffers";
+        o->points_offset = [[g valueForKey:@"controlPointBufferOffset"] unsignedLongValue];
+        o->radii_offset = [[g valueForKey:@"radiusBufferOffset"] unsignedLongValue];
+        o->index_offset = [[g valueForKey:@"indexBufferOffset"] unsignedLongValue];
+        o->points_stride = (uint32_t)[[g valueForKey:@"controlPointStride"] unsignedLongValue];
+        o->radii_stride = (uint32_t)[[g valueForKey:@"radiusStride"] unsignedLongValue];
+        const long cpf = [[g valueForKey:@"controlPointFormat"] longValue], rf = [[g valueForKey:@"radiusFormat"] longValue];
+        if ((cpf != MTLAttributeFormatFloat3 && cpf != MTLAttributeFormatHalf3) || (rf != MTLAttributeFormatFloat && rf != MTLAttributeFormatHalf))
+            return [NSString stringWithFormat:@"curve control point format %ld or radius format %ld", cpf, rf];
+        const long basis = [[g valueForKey:@"curveBasis"] longValue], points = [[g valueForKey:@"segmentControlPointCount"] longValue],
+                   type = [[g valueForKey:@"curveType"] longValue], caps = [[g valueForKey:@"curveEndCaps"] longValue];
+        if (basis < 0 || basis > 3 || points < 2 || points > 4 || type < 0 || type > 1 || caps < 0 || caps > 2) return @"curve basis, type or end caps out of range";
+        o->curve_flags = (uint32_t)NVG_AS_CURVE_FLAGS(basis, points, type, caps, cpf == MTLAttributeFormatHalf3, rf == MTLAttributeFormatHalf,
+                                                     [[g valueForKey:@"indexType"] longValue] == MTLIndexTypeUInt32);
+        return nil;
+    }
+    return [NSString stringWithFormat:@"geometry descriptor of class %s (motion and other geometry are not supported)", object_getClassName(g)];
 }
 
 static NSString *convert_descriptor(MTLAccelerationStructureDescriptor *d, struct nvg_as_desc *o, NSMutableData *geoms, NSMutableData *blas)
@@ -155,7 +171,22 @@ static NSString *convert_descriptor(MTLAccelerationStructureDescriptor *d, struc
         o->blas = (struct nvg_as *const *)list; o->nblas = (uint32_t)a.count;
         return nil;
     }
-    return [NSString stringWithFormat:@"descriptor of class %s (indirect instance and motion descriptors are not supported)", object_getClassName(d)];
+    if ([d isKindOfClass:[MTLIndirectInstanceAccelerationStructureDescriptor class]]) {
+        MTLIndirectInstanceAccelerationStructureDescriptor *t = (MTLIndirectInstanceAccelerationStructureDescriptor *)d;
+        o->type = NVG_AS_INSTANCE;
+        o->ninstances = (uint32_t)t.maxInstanceCount;
+        o->instances = buffer_core(t.instanceDescriptorBuffer);
+        if (t.instanceDescriptorBuffer && !o->instances) return @"the instance descriptor buffer is not an NVGMetal buffer";
+        o->instances_offset = t.instanceDescriptorBufferOffset;
+        o->instance_stride = (uint32_t)t.instanceDescriptorStride;
+        o->instance_type = NVG_AS_INSTANCE_INDIRECT;
+        o->matrix_row_major = matrix_row_major(t, @"instanceTransformationMatrixLayout");
+        o->count = buffer_core(t.instanceCountBuffer);
+        if (t.instanceCountBuffer && !o->count) return @"the instance count buffer is not an NVGMetal buffer";
+        o->count_offset = t.instanceCountBufferOffset;
+        return nil;
+    }
+    return [NSString stringWithFormat:@"descriptor of class %s (motion descriptors are not supported)", object_getClassName(d)];
 }
 
 /* the objects a descriptor reads must outlive the command buffer (retainedReferences) */
@@ -168,11 +199,16 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
                 [cb keep:t.vertexBuffer]; [cb keep:t.indexBuffer]; [cb keep:t.transformationMatrixBuffer];
             } else if ([g isKindOfClass:[MTLAccelerationStructureBoundingBoxGeometryDescriptor class]])
                 [cb keep:((MTLAccelerationStructureBoundingBoxGeometryDescriptor *)g).boundingBoxBuffer];
+            else if (is_curve_geometry(g))
+                for (NSString *k in @[ @"controlPointBuffer", @"radiusBuffer", @"indexBuffer" ]) [cb keep:[(NSObject *)g valueForKey:k]];
         }
     } else if ([d isKindOfClass:[MTLInstanceAccelerationStructureDescriptor class]]) {
         MTLInstanceAccelerationStructureDescriptor *t = (MTLInstanceAccelerationStructureDescriptor *)d;
         [cb keep:t.instanceDescriptorBuffer];
         for (id<MTLAccelerationStructure> a in t.instancedAccelerationStructures) [cb keep:a];
+    } else if ([d isKindOfClass:[MTLIndirectInstanceAccelerationStructureDescriptor class]]) {
+        MTLIndirectInstanceAccelerationStructureDescriptor *t = (MTLIndirectInstanceAccelerationStructureDescriptor *)d;
+        [cb keep:t.instanceDescriptorBuffer]; [cb keep:t.instanceCountBuffer];
     }
 }
 
@@ -183,7 +219,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (MTLAccelerationStructureSizes)accelerationStructureSizesWithDescriptor:(MTLAccelerationStructureDescriptor *)descriptor
 {
     MTLAccelerationStructureSizes z = { 0, 0, 0 };
-    if (![self nvgRayTracingEnabled]) { log_once("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)"); return z; }
+    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (off for system processes and apps that build no acceleration structure; NVGMETAL_RAYTRACING=1 forces it)", nil); return z; }
     struct nvg_as_desc d;
     NSMutableData *geoms = [NSMutableData data], *blas = [NSMutableData data];
     NSString *why = convert_descriptor(descriptor, &d, geoms, blas);
@@ -200,7 +236,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 }
 - (id<MTLAccelerationStructure>)nvgNewAccelerationStructureOfSize:(uint64_t)size
 {
-    if (![self nvgRayTracingEnabled]) { log_once("newAccelerationStructure: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)"); return nil; }
+    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("newAccelerationStructure: ray tracing is not enabled on this device (off for system processes and apps that build no acceleration structure; NVGMETAL_RAYTRACING=1 forces it)", nil); return nil; }
     struct nvg_as *a = NULL;
     char err[256];
     if (nvg_as_create(self.core, size, &a, err, sizeof err)) { NVGMTLLog("newAccelerationStructure of %llu bytes refused: %s", (unsigned long long)size, err); return nil; }
@@ -329,7 +365,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (id<MTLAccelerationStructureCommandEncoder>)accelerationStructureCommandEncoder
 {
     if (!nvg_rt_supported(self.nvgDevice.core)) {
-        log_once("accelerationStructureCommandEncoder: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)");
+        NVGMTLLogOnce("accelerationStructureCommandEncoder: ray tracing is not enabled on this device (off for system processes and apps that build no acceleration structure; NVGMETAL_RAYTRACING=1 forces it)", nil);
         [self failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"accelerationStructureCommandEncoder: ray tracing is not enabled on this device")];
         return nil;
     }
@@ -356,7 +392,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
         return;
     }
     [self.nvgCommandBuffer keep:as];
-    nvg_compute_set_buffer(self.core, (uint32_t)index, nvg_as_query_storage(a), 0);
+    nvg_compute_set_buffer(self.core, (uint32_t)index, nvg_as_query_storage(a), NVG_AS_HEADER);
 }
 @end
 @implementation NVGMTLRenderCommandEncoder (RayTracing)
@@ -365,7 +401,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
     struct nvg_as *a = NVGMTLAccelerationStructureCore(as);
     if (as && !a) { [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"setAccelerationStructure: not an NVGMetal acceleration structure")]; return; }
     if (as) [self.nvgCommandBuffer keep:as];
-    nvg_render_set_buffer(self.core, stage, (uint32_t)index, a ? nvg_as_query_storage(a) : NULL, 0);
+    nvg_render_set_buffer(self.core, stage, (uint32_t)index, a ? nvg_as_query_storage(a) : NULL, a ? NVG_AS_HEADER : 0);
 }
 - (void)setVertexAccelerationStructure:(id<MTLAccelerationStructure>)as atBufferIndex:(NSUInteger)index
 {

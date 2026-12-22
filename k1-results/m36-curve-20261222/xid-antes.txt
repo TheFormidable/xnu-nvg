@@ -1,0 +1,8 @@
+2026-12-21 21:02:27.156601-0500 0xbfd15    Default     0x0                  18337  0    mdwrite: -[MDPrivateXattrServices copyPrivateXattrsForXpcFd:uuids:xids:]
+2026-12-21 21:02:27.156634-0500 0xbfd15    Default     0x0                  18337  0    mdwrite: -[MDPrivateXattrServices copyPrivateXattrsForFd:uuids:xids:cryptoCallback:]
+2026-12-21 21:02:31.642871-0500 0xb5cc7    Default     0x0                  18337  0    mdwrite: -[MDPrivateXattrServices copyPrivateXattrsForXpcFd:uuids:xids:]
+2026-12-21 21:02:31.642922-0500 0xb5cc7    Default     0x0                  18337  0    mdwrite: -[MDPrivateXattrServices copyPrivateXattrsForFd:uuids:xids:cryptoCallback:]
+2026-12-21 21:03:51.569332-0500 0xc036f    Default     0x0                  18337  0    mdwrite: -[MDPrivateXattrServices copyPrivateXattrsForXpcFd:uuids:xids:]
+2026-12-21 21:03:51.569373-0500 0xc036f    Default     0x0                  18337  0    mdwrite: -[MDPrivateXattrServices copyPrivateXattrsForFd:uuids:xids:cryptoCallback:]
+2026-12-21 21:04:33.389431-0500 0xc0807    Default     0x0                  18337  0    mdwrite: -[MDPrivateXattrServices copyPrivateXattrsForXpcFd:uuids:xids:]
+2026-12-21 21:04:33.389460-0500 0xc0807    Default     0x0                  18337  0    mdwrite: -[MDPrivateXattrServices copyPrivateXattrsForFd:uuids:xids:cryptoCallback:]

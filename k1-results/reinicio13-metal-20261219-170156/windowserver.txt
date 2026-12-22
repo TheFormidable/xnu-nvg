@@ -1,2 +1,0 @@
-WindowServer inicio 159
-WindowServer final 159

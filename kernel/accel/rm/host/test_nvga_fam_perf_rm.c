@@ -204,7 +204,7 @@ static void d_op(nvidia_modeset_stack_ptr sp, void *cmd)
 static unsigned d_get_rm_ops(void *p)
 {
     nvidia_modeset_rm_ops_t *o = p;
-    if (strcmp(o->version_string, "620.70.06")) return NV_ERR_GENERIC;
+    if (strcmp(o->version_string, NVGA_RM_VERSION)) return NV_ERR_GENERIC;
     o->alloc_stack = d_alloc_stack; o->free_stack = d_free_stack; o->enumerate_gpus = d_enum;
     o->open_gpu = d_open; o->close_gpu = d_close; o->op = d_op;
     return NV_OK;
@@ -215,7 +215,7 @@ static void s_log(void *ctx, const char *what, uint64_t a, uint64_t b) { (void) 
 static uint64_t s_now(void *ctx) { (void) ctx; return 1; }
 static uint32_t s_copy(void *ctx, uint64_t c, uint64_t off, volatile void *va, uint64_t n, int to) { (void) ctx; (void) c; (void) off; (void) va; (void) n; (void) to; return 1; }
 
-static struct nvg_rm_ptrs PTRS = { .abi = NVG_RM_PTRS_ABI, .size = sizeof(struct nvg_rm_ptrs), .version = "620.70.06",
+static struct nvg_rm_ptrs PTRS = { .abi = NVG_RM_PTRS_ABI, .size = sizeof(struct nvg_rm_ptrs), .version = NVGA_RM_VERSION,
                                    .get_rm_ops = d_get_rm_ops };
 static struct nvga_rm_sys SYSI = { .copy = s_copy, .log = s_log, .now_ns = s_now };
 static struct nvga_perf_rm P;

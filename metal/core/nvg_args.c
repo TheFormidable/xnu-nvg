@@ -9,8 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* package "texturas", weak: the pager's pin of a texture named by resource id (nvg_texture_ext.h) */
-void nvg_texture_pin_rid(struct nvg_cmd *c, nvg_rid rid) __attribute__((weak));
 
 /* ==== per-device state (slot NVG_EXT_ARGS) ========================================================================== */
 struct space {                     /* one index space of the heap: 1..limit, freed indices reused after the GPU */
@@ -646,7 +644,6 @@ int nvg_args_use(struct nvg_cmd *c, nvg_rid rid, uint32_t usage, uint64_t stages
     int known = nvg_hz_shape(h, rid, &mips, &layers);
     nvg_pq_hazards_unlock(c->d->pq);
     if (known) { nvg_cmd_fail(c, -1, "useResource of a resource the device does not track (0x%llx)", (unsigned long long)rid); return -1; }
-    if (nvg_texture_pin_rid) nvg_texture_pin_rid(c, rid);   /* a movable texture stays where it is until this command buffer is done */
     uint64_t access = 0;
     if (usage & (NVG_USAGE_READ | NVG_USAGE_SAMPLE) || !usage) access |= NVG_ACCESS_SHADER_READ;
     if (usage & NVG_USAGE_WRITE) access |= NVG_ACCESS_SHADER_WRITE;

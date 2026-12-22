@@ -2,7 +2,7 @@
  *
  * S3 (design metal/docs/03 §5): a VK_KHR_pipeline_binary blob for NVIDIA's proprietary ICD 620.70.06, built from an
  * NVuc that NVIDIA's own compiler (GLVCompileNVVMIRToUCode) produced from air2nvvm's NVVM. No SPIR-V, no hook, no
- * driver export: what pb4-pb6 (research/nvvm_graphics/pb/payload/blobs/README.md) showed the driver needs.
+ * driver export: what pb4-pb6 (shader/nvvm_graphics/pb/payload/blobs/README.md) showed the driver needs.
  *
  *   blob  = u32 inflated size | one zstd frame of:
  *   inner = "NVDANVVM" | NVuc (section pointers as offsets, total size at +0x18) | 748-byte state block [| GLVC tail]

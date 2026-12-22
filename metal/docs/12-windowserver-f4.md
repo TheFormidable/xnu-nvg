@@ -1,5 +1,7 @@
 # 12. F4: WindowServer sobre NVGMetal
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Paquete P10 de NVGMetal** (hito "escritorio acelerado + juego Metal", fase F4) · rama `claude/nvgmetal-p10-ws` sobre
 `claude/nvgmetal-m3` · **Estado:** preparado y probado en la nube; nada de esto se ha ejecutado en la tarjeta.
 

@@ -42,7 +42,7 @@ if command -v spirv-val >/dev/null; then for f in "$kc.d"/salted-*.spv; do spirv
 # reaches the donation and the creation from binaries; any other pNext is refused, named (14th K1 msaa-N, rw-fragment)
 "${cc[@]}" -std=c11 -O1 -g -Wall -Wextra -Werror -Wpedantic -Wno-missing-field-initializers ${san_flag:+"$san_flag"} ${inc_opt:+"$inc_opt"} -I. \
   nvg_s3_pipeline.c nvg_s3_keycache.c nvg_s3_keys.c nvg_s3_blob.c nvg_s3_twin.c nvg_s3_tess.c test_s3_pipeline.c -o "$kc.d/tp"
-"$kc.d/tp" ../../research/nvvm_graphics/pb/payload/blobs/z1.nvuc
+"$kc.d/tp" ../../shader/nvvm_graphics/pb/payload/blobs/z1.nvuc
 # the S3 state words that follow what a pipeline uses, against the 45 driver exports of NVGMetal's layouts (pb41, pb42),
 # and the memory-class scan of an NVuc's code (nvg_s3_opclass.h)
 st="${TMPDIR:-/tmp}/nvg_s3_state.$$"

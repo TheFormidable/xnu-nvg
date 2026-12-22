@@ -1,5 +1,7 @@
 # Documentación histórica
 
+22-dic: se archivan `RECHAZOS.md`, `PARIDAD-PORCENTAJE.md` y `AIR2NVVM-PORCENTAJE.md` (superados por la auditoría).
+
 Registros de etapas y planes **superados**. Se conservan por la evidencia que citan (validaciones físicas, decisiones) pero **no describen el estado actual ni el procedimiento vigente**: para eso, el [README](../../README.md) y [docs/INDICE.md](../INDICE.md).
 
 - `Stage N` (RM-*, WORKER-*, ELF-*, GUEST-*, FD-*, PTHREAD-*, *-ABI, NATIVE-BIND, LINK-ABI…): laboratorio del runtime ELF/glibc y de las sondas del RM (stages 0.1–144), cuando el objetivo era sustituir NVK/NAK en el fork de la referencia. El resumen está en `HISTORIAL-STAGES.md`.

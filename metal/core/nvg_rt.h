@@ -12,10 +12,10 @@
  *    buffers (the u64 of the structure).
  *  - Metal's descriptors are not Vulkan's: instance descriptors (column-major packed 4x3 matrix, 32-bit mask and ids,
  *    an index into the instanced structures) and triangle transformation matrices are converted to Vulkan's layouts
- *    on the CPU when the command buffer is committed (the same moment the GPU would read them in Metal's model), into
- *    the command buffer's upload memory. They must therefore be in CPU-visible buffers; a descriptor buffer the GPU
- *    writes is refused with the reason (a conversion kernel is future work, README-rt.md).
- *  - Refused with the reason, never approximated: motion blur, indirect and motion instance descriptors, curves, 32-bit
+ *    by a compute kernel (nvg_as_convert.comp) when the build executes, so the buffers may be Private or GPU-written.
+ *    As Metal's hardware, only the low 8 bits of a mask and 24 of an id count; an index outside the instanced
+ *    structures gives an inactive instance.
+ *  - Refused with the reason, never approximated: motion blur, motion instance descriptors, curves, 32-bit
  *    ranges the hardware lacks (instance mask above 8 bits, user id above 24), vertex formats Vulkan cannot build from,
  *    unaligned addresses. */
 #ifndef NVG_RT_H
@@ -27,7 +27,12 @@
 struct nvg_as;
 
 enum { NVG_AS_PRIMITIVE = 1, NVG_AS_INSTANCE = 2 };                       /* the descriptor's type */
-enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2 };
+enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2, NVG_AS_GEOM_CURVES = 3 };
+/* a curve geometry's flags word: MTLCurveBasis, points per segment (2..4), MTLCurveType, MTLCurveEndCaps, formats */
+#define NVG_AS_CURVE_FLAGS(basis, points, flat, caps, half_points, half_radii, index32) \
+    ((basis) | (points) << 2 | (flat) << 5 | (caps) << 6 | (half_points) << 8 | (half_radii) << 9 | (index32) << 10)
+/* the table a primitive structure with curves keeps, one entry per geometry (flags 0 entries: not a curve) */
+struct nvg_as_curve_entry { uint64_t points, radii, indices; uint32_t point_stride, radius_stride, flags, segments; };
 /* MTLAccelerationStructureUsage */
 #define NVG_AS_USAGE_REFIT          1u
 #define NVG_AS_USAGE_PREFER_FAST_BUILD 2u
@@ -38,10 +43,10 @@ enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2 };
 #define NVG_AS_INST_OPAQUE          4u
 #define NVG_AS_INST_NON_OPAQUE      8u
 /* MTLAccelerationStructureInstanceDescriptorType */
-enum { NVG_AS_INSTANCE_DEFAULT = 0, NVG_AS_INSTANCE_USER_ID = 1 };        /* Motion (2), Indirect (3), IndirectMotion (4): refused */
+enum { NVG_AS_INSTANCE_DEFAULT = 0, NVG_AS_INSTANCE_USER_ID = 1, NVG_AS_INSTANCE_INDIRECT = 3 };   /* Motion (2), IndirectMotion (4): refused */
 /* MTLAttributeFormat values a vertex position can have (Vulkan builds from Float2, Float3, Half2, Half4, Short2/4Normalized) */
 enum { NVG_AS_VF_HALF2 = 25, NVG_AS_VF_HALF4 = 27, NVG_AS_VF_FLOAT2 = 29, NVG_AS_VF_FLOAT3 = 30,
-       NVG_AS_VF_SHORT2N = 22, NVG_AS_VF_SHORT4N = 24 };
+       NVG_AS_VF_HALF3 = 26, NVG_AS_VF_SHORT2N = 22, NVG_AS_VF_SHORT4N = 24 };
 
 struct nvg_as_geometry {
     uint32_t kind;                              /* NVG_AS_GEOM_* */
@@ -53,23 +58,31 @@ struct nvg_as_geometry {
     const struct nvg_buffer *vertex; uint64_t vertex_offset; uint32_t vertex_stride, vertex_format;
     uint32_t vertex_count;                      /* vertices the buffer holds, when known (0: bounded by the buffer's length) */
     const struct nvg_buffer *index; uint64_t index_offset; uint32_t index_type;
-    const struct nvg_buffer *transform; uint64_t transform_offset; uint32_t transform_row_major;   /* packed 4x3, 48 bytes, CPU-visible */
+    const struct nvg_buffer *transform; uint64_t transform_offset; uint32_t transform_row_major;   /* packed 4x3, 48 bytes */
     /* boxes: MTLAxisAlignedBoundingBox (packed min and max), stride 0 = 24 */
     const struct nvg_buffer *boxes; uint64_t boxes_offset; uint32_t boxes_stride;
+    /* curves (count = segments): float3/half3 points, float/half radii, one first-point index per segment */
+    const struct nvg_buffer *points, *radii; uint64_t points_offset, radii_offset; uint32_t points_stride, radii_stride, curve_flags;
 };
 struct nvg_as_desc {
     uint32_t type;                              /* NVG_AS_PRIMITIVE or NVG_AS_INSTANCE */
     uint32_t usage;                             /* NVG_AS_USAGE_* */
     const struct nvg_as_geometry *geom; uint32_t ngeom;   /* primitive */
-    /* instance: the descriptor buffer is read when the command buffer is committed (CPU-visible) */
+    /* instance: the descriptor buffer is read when the build executes */
     uint32_t ninstances;
     const struct nvg_buffer *instances; uint64_t instances_offset; uint32_t instance_stride;   /* 0: the type's size */
     uint32_t instance_type;                     /* NVG_AS_INSTANCE_* */
     uint32_t matrix_row_major;                  /* MTLMatrixLayout of the instance matrices: 0 column major (Metal's default), 1 row major */
     struct nvg_as *const *blas; uint32_t nblas; /* instancedAccelerationStructures */
+    const struct nvg_buffer *count; uint64_t count_offset;   /* indirect: the instance count (ninstances is the maximum) */
 };
 struct nvg_as_sizes { uint64_t as_size, build_scratch, refit_scratch; };
 
+/* 0, or the GPU address of the structure's curve table (struct nvg_as_curve_entry per geometry) */
+VkDeviceAddress nvg_as_curve_table(const struct nvg_as *as);
+/* the bytes of a structure's storage before the structure: the shader reads at (structure address - NVG_AS_HEADER) the
+ * address of a per-instance array of curve tables (0: no curves) */
+#define NVG_AS_HEADER 256u
 /* 1 when the device can build acceleration structures (caps.accel_struct) */
 int nvg_rt_supported(const struct nvg_device *d);
 /* accelerationStructureSizesWithDescriptor: 0, or -1 with the reason. Needs no buffers. */
@@ -106,10 +119,6 @@ int nvg_as_write_compacted_size(struct nvg_cmd *c, struct nvg_as *as, const stru
 int nvg_as_use(struct nvg_cmd *c, struct nvg_as *as);
 
 /* ---- pure helpers (host-tested without a device) -------------------------------------------------------------------- */
-/* a Metal instance descriptor (default 64 bytes, user id 68) to Vulkan's VkAccelerationStructureInstanceKHR (64 bytes);
- * 0, or -1 with the reason in why (mask above 8 bits, user id above 24 bits, SBT offset above 24 bits, bad type) */
-int nvg_as_convert_instance(const void *metal, uint32_t type, uint32_t matrix_row_major, uint64_t blas_address, void *vk64,
-                            char *why, size_t why_len);
 /* Metal's packed 4x3 (column-major 12 floats, or row-major 3x4 when row_major) to Vulkan's 3x4 row-major */
 void nvg_as_convert_matrix(const float *metal12, uint32_t row_major, float *vk12);
 size_t nvg_as_instance_size(uint32_t type);   /* 0 for a type that is refused */

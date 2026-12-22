@@ -1,5 +1,7 @@
 # Independencia de reference driver: diseño técnico (grupo E)
 
+> **Nota (22-dic-2026):** Diseño de la independencia (3 y 4 de diciembre). La pila ya está construida y en uso. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 **Documento histórico, actualizado para la decisión vigente.** El plan de 2026-12-03 está supersedido: el objetivo actual
 es reconstruir independientemente la pila dentro de `xnu-nvg`, incluido el kernel. No se permite dependencia de
 producción en la referencia/ref ni en Mesa NVK/NAK. Las secciones que describen esas piezas como ruta actual son archivo
@@ -75,4 +77,4 @@ Lo que **no** aparece en ningún proceso NVGMetal: NVK, NAK, NIR, AIR→NIR, el 
 
 ## Leyenda
 
-Como en el informe consolidado (en la carpeta de proyecto, no en el repo): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[ISV]** implementado sin validar, **[IP]** investigación parcial, **[H]** hipótesis, **[P]** pendiente, **[B]** bloqueado. Fuentes revisadas: informe consolidado (§1, 2, 7, 8, 11-16, 19-29), xnu-nvg `stage145-metal-proprietary` b055341 (`native/`, `docs/PRODUCTION-ROADMAP.md`, `research/nvvm_graphics/interpose/`), referencia `claude/nvmtl-proprietary-backend` e48d686 (`plugin/`, `kexts/NVRM/*_abi.h`, `docs/HOW-IT-WORKS.md`, `NVMTL-BACKEND-CONTRACT.md`, `SURFACE-FENCE.md`, `CHANNEL-RECOVERY.md`, `PROVENANCE.md`) y MetalTest `nvidia-proprietary-strict` f5b9ab7.
+Como en el informe consolidado (en la carpeta de proyecto, no en el repo): **[DF]** demostrado físicamente en la RTX 5050, **[DC]** demostrado en CPU, **[ISV]** implementado sin validar, **[IP]** investigación parcial, **[H]** hipótesis, **[P]** pendiente, **[B]** bloqueado. Fuentes revisadas: informe consolidado (§1, 2, 7, 8, 11-16, 19-29), xnu-nvg `stage145-metal-proprietary` b055341 (`native/`, `docs/PRODUCTION-ROADMAP.md`, `shader/nvvm_graphics/interpose/`), referencia `claude/nvmtl-proprietary-backend` e48d686 (`plugin/`, `kexts/NVRM/*_abi.h`, `docs/HOW-IT-WORKS.md`, `NVMTL-BACKEND-CONTRACT.md`, `SURFACE-FENCE.md`, `CHANNEL-RECOVERY.md`, `PROVENANCE.md`) y MetalTest `nvidia-proprietary-strict` f5b9ab7.

@@ -1,0 +1,35 @@
+======================================================================
+rtcost [30099]: 64-bit    Footprint: 180 MB (4096 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  69 MB        0 B          0 B         27    untagged (VM_ALLOCATE)
+  62 MB        0 B        29 MB          8    MALLOC_MEDIUM
+  39 MB        0 B          0 B        117    IOKit
+4287 KB      60 KB          0 B        287    __DATA
+2152 KB        0 B          0 B          8    MALLOC_SMALL
+1188 KB        0 B          0 B         12    MALLOC_TINY
+ 888 KB        0 B          0 B          2    app-specific tag 12
+ 480 KB        0 B          0 B        304    __DATA_CONST
+ 304 KB        0 B          0 B         34    stack
+ 154 KB        0 B          0 B         90    __DATA_DIRTY
+ 120 KB        0 B          0 B         12    MALLOC metadata
+  76 KB        0 B          0 B          2    MALLOC_LARGE
+  32 KB        0 B          0 B          1    libdispatch
+  28 KB        0 B          0 B          3    IOAccelerator
+  27 KB        0 B          0 B        525    unused dyld shared cache area
+  24 KB        0 B          0 B          1    Activity Tracing
+ 8192 B        0 B          0 B          1    os_alloc_once
+   16 B        0 B          0 B          2    __TPRO_CONST
+    0 B    8560 KB          0 B          8    mapped file
+    0 B    6044 KB          0 B        310    __TEXT
+    0 B    2832 KB          0 B         12    __LINKEDIT
+    0 B        0 B          0 B          1    __FONT_DATA
+    ---        ---          ---        ---    ---
+ 180 MB      17 MB        29 MB       1769    TOTAL
+
+Auxiliary data:
+    phys_footprint: 219 MB
+    phys_footprint_peak: 253 MB
+

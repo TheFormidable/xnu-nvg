@@ -4,7 +4,7 @@
  *
  * tools/dp_template.py splits every dp/cgopts key into device (a per-model template), shader (ours) and state. The
  * state keys are what the ICD derives from the pipeline create info; S3 has no driver GLVC to take them from, so NVGMetal
- * computes them here. Every rule is measured: pb32 (research/nvvm_graphics/pb/p17_sweep.c, 35 pipelines under the hook,
+ * computes them here. Every rule is measured: pb32 (shader/nvvm_graphics/pb/p17_sweep.c, 35 pipelines under the hook,
  * metal/caps/glvc-state-pb32.txt) against the driver's GLVC of each, and the code effect of each key checked on the
  * driver's NVuc of the same shader:
  *
@@ -115,7 +115,7 @@ const char *nvg_glvc_key_name(int key);
  * (truncated past cap), 0 for a key the stage does not have (blendOptParams before the rasterizer) */
 size_t nvg_glvc_state_block(const struct nvg_glvc_state *s, int stage, int key, char *out, size_t cap);
 
-/* A GLVC v4 container (research/nvvm_graphics/tools/glvc.py): 24-byte header (version 4, entry points, binding
+/* A GLVC v4 container (shader/nvvm_graphics/tools/glvc.py): 24-byte header (version 4, entry points, binding
  * records, bitcode length, mode, tag) | YAML, NUL | binary tables | bitcode. */
 struct nvg_glvc_view { size_t yaml_end; /* offset of the YAML's NUL */ uint32_t bc_len; };
 int nvg_glvc_view(const uint8_t *glvc, size_t n, struct nvg_glvc_view *v);   /* 0, or -1 when it is not one */

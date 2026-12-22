@@ -10,6 +10,7 @@
 - (instancetype)initWithDevice:(NVGMTLDevice *)device as:(struct nvg_as *)as;
 - (struct nvg_as *)core;
 - (uint64_t)nvgRid;
+- (void)setNvgPlace:(id<MTLBuffer>)place;   /* made by a heap: the buffer that charges it */
 @end
 
 @interface NVGMTLAccelerationStructureCommandEncoder : NSObject <MTLAccelerationStructureCommandEncoder>

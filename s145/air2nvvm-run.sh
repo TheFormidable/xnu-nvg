@@ -8,7 +8,7 @@
 #   TAG-capture  NVG_LINK_INTERPOSE with no map: every shader compiles as today; the hook saves, per compile, the
 #                driver's own GLVC (real dp / glvlo / cgopts / records), the SPIR-V, the req/creq words and the NVuc
 #   TAG-compute  the same, with integerOracle, atomicOracle and specialize compiled from air2nvvm's GLVC instead,
-#                matched by the exact SPIR-V (research/nvvm_graphics/interpose/compute.map); the strict oracles decide
+#                matched by the exact SPIR-V (shader/nvvm_graphics/interpose/compute.map); the strict oracles decide
 #   TAG-all      all seven kernels of the payload (all.map)
 # AIR2NVVM_VARIANTS picks the runs (default "capture compute all"); any other name runs with interpose/<name>.map,
 # e.g. AIR2NVVM_VARIANTS="group all" (group.map: groupOracle alone). NVG_AIR2NVVM_SPLICE and NVG_AIR2NVVM_RULES pass
@@ -32,7 +32,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 set -- ${rest[@]+"${rest[@]}"}
-I=$X/research/nvvm_graphics/interpose
+I=$X/shader/nvvm_graphics/interpose
 bash "$I/build_macos.sh" || exit 2
 H=$X/build/libair2nvvm_hook.dylib
 # rules for NVG_AIR2NVVM_SPLICE=...,layout (record words from the pipeline layout instead of the driver's GLVC)

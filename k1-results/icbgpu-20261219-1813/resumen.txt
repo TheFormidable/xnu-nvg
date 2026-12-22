@@ -1,8 +1,0 @@
-nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
-JIT session error: Operation not supported
-JIT session error: Operation not supported
-JIT session error: Operation not supported
-JIT session error: Operation not supported
-icb 0x67c2000 pso 0x7fa3a084b400 idx 0x67c0300
-ICBGPU FAIL command buffer: useResource of a NVGMTLIndirectCommandBuffer, which NVGMetal does not track
-Xid (log show --last 6m): ninguno

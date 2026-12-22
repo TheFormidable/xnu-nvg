@@ -1,5 +1,7 @@
 # Diseño: ASTC, recursos sparse y memoria tile en NVGMetal
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+
 2026-12-04 · Copia del documento de diseño (Claude Doc: https://claude.ai/artifact/L9Uh2F5BJ9yeJ6cJJsRBGe). El documento vivo es la fuente; esta copia es para los demás hilos.
 
 ## Resumen
@@ -235,6 +237,6 @@ No se hará: sparse tier 2 (contadores), la página sparse de 16 KiB, tile shade
 ### Fuentes
 
 - Capacidades medidas: `metal/caps/features-620.70.06.txt`, `caps-620.70.06-decoded.json`, `n8-icd-caps.json` (captura n8), [family-answers.md](https://github.com/TheFormidable/xnu-nvg/blob/stage145-metal-proprietary/metal/docs/spec/family-answers.md), [09-capacidades-medidas.md](https://github.com/TheFormidable/xnu-nvg/blob/stage145-metal-proprietary/metal/docs/09-capacidades-medidas.md).
-- Código: `native/vfd.c` (`worker_sparse_map_locked`, `DISCOVERY_SPARSE_BIND_MAX`), `native/rm_root.h`, `research/nvvm_graphics/air2nvvm/air2nvvm.cpp`, rama `stage145-metal-proprietary` (b814916).
+- Código: `native/vfd.c` (`worker_sparse_map_locked`, `DISCOVERY_SPARSE_BIND_MAX`), `native/rm_root.h`, `shader/nvvm_graphics/air2nvvm/air2nvvm.cpp`, rama `stage145-metal-proprietary` (b814916).
 - Apple: [creating sparse heaps and sparse textures](https://developer.apple.com/documentation/metal/creating-sparse-heaps-and-sparse-textures), [assigning memory to sparse textures](https://developer.apple.com/documentation/metal/assigning-memory-to-sparse-textures), [managing sparse texture memory](https://developer.apple.com/documentation/metal/managing-sparse-texture-memory), [MTLSparsePageSize](https://developer.apple.com/documentation/metal/mtlsparsepagesize), [MTLHeapDescriptor.sparsePageSize](https://developer.apple.com/documentation/metal/mtlheapdescriptor/sparsepagesize), [sparse tier 2](https://developer.apple.com/documentation/metal/mtltexturesparsetier/tier2), [texture access counters](https://developer.apple.com/documentation/metal/estimating-how-often-a-texture-region-is-accessed), [MTL4CommandQueue updateMappings](<https://developer.apple.com/documentation/metal/mtl4commandqueue/updatemappings(texture:heap:operations:)>).
 - Mesa: [MR 19886](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/19886) (decodificación ASTC por cómputo, basada en Granite, MIT) y [MR 25467](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/25467) (emulación ASTC LDR en ANV).

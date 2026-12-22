@@ -1,4 +1,5 @@
 XnuNvgRM 620.85.02 51dc227f2119723beaf8570f7a53c47c206a30d994fdf47e4a5d838e015c6f2f b/kernel/nvgrm/XnuNvgRM.kext
 NVGDisplay 620.85.02 34a7acba05e54ae250bffc9fe6433477056054c7938d3cf447a8ddf17e7c51e1 b/kernel/nvgdisplay/NVGDisplay.kext
 NVGAccelerator 620.85.02 8a1708eac1874b342b10498163fa27a1f3911554f5e86e9f2349b5c25d613e29 b/kernel/nvgaccelerator/NVGAccelerator.kext
-NVGFramebuffer 0.1.13 c561a58367d994f0c078b8e7d18e9e7a5e61cf24ca43e3fd942433455be2ba29 b/kernel/nvgframebuffer/target/NVGFramebuffer.kext
+NVGFramebuffer 0.1.13 65a5cc3c8be9c60bed5d8a1821d5ca430f4f981ba454f4f8672cba0c0bdc535f b/kernel/nvgframebuffer/target/NVGFramebuffer.kext
+NMHDA 1.0.0 5f0686a9f2deb29a9a1bf1c37f0c215dfb99da50bf0ba9c1e3d3b8a0a9f12bdd nmhda/NMHDA.kext

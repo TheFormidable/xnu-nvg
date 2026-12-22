@@ -14,17 +14,6 @@
 #include "nvg_icb.h"
 #include <stdatomic.h>
 
-static void log_once(const char *what)
-{
-    static NSMutableSet<NSString *> *seen;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ seen = [NSMutableSet set]; });
-    NSString *k = @(what);
-    BOOL first;
-    @synchronized (seen) { first = ![seen containsObject:k]; if (first) [seen addObject:k]; }
-    if (first) NVGMTLLog("%s", what);
-}
-
 static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 {
     if (!b) return NULL;
@@ -135,7 +124,7 @@ enum { SLOT_PIPELINE = 0, SLOT_INDEX = 1, SLOT_BUFFERS = 2 };
     char why[200];
     @synchronized (self) {
         if (nvg_icb_gpu_enable(_device.core, _icb, &a, why, sizeof why)) {
-            log_once([NSString stringWithFormat:@"indirect command buffer for kernels: %s; 0 returned", why].UTF8String);
+            NVGMTLLogOnce([NSString stringWithFormat:@"indirect command buffer for kernels: %s; 0 returned", why].UTF8String, nil);
             return 0;
         }
     }

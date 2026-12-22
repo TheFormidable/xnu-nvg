@@ -19,8 +19,8 @@ S=$D/summary.txt
   log show --last boot --style compact --predicate 'eventMessage CONTAINS[c] "bar1-auto" OR eventMessage CONTAINS[c] "aspm" OR eventMessage CONTAINS[c] "suspend" OR eventMessage CONTAINS[c] "resume" OR eventMessage CONTAINS[c] "NVGFB: HDR" OR eventMessage CONTAINS[c] "rotation" OR eventMessage CONTAINS "Xid" OR eventMessage CONTAINS "stalling for detach"' 2>/dev/null | tail -60 | cut -c1-220
 } > "$S" 2>&1
 echo "== pb53+pb54" >> "$S"
-bash "$X/research/nvvm_graphics/pb/pb-oracle-run.sh" "pb53-$T" 300 --icb > "$D/pb53.out" 2>&1
-run=$X/research/nvvm_graphics/pb/runs/pb53-$T
+bash "$X/shader/nvvm_graphics/pb/pb-oracle-run.sh" "pb53-$T" 300 --icb > "$D/pb53.out" 2>&1
+run=$X/shader/nvvm_graphics/pb/runs/pb53-$T
 [ -d "$run" ] && tar -C "$run" -cJf "$D/pb53.tar.xz" .
 grep -E '^ORACLE (PASS|FAIL|probe|dgc|ip_|ib_|layout)' "$run/o1/probe.log" 2>/dev/null | cut -c1-160 >> "$S"
 echo "== NVG_PAGEABLE=1" >> "$S"

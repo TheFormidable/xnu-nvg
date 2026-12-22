@@ -12,7 +12,7 @@ run_probe render 90 ""
 L=$R/render.log
 # S6: the pipeline must build (raster_order_group translated); the ordering itself is not announced
 # (areRasterOrderGroupsSupported NO, as the reference driver): NVIDIA's own interlock from SPIR-V loses increments
-# on this stack too (ronda 25, research/nvvm_graphics/pb/fsi), so a lost-increment count is reported, not failed
+# on this stack too (ronda 25, shader/nvvm_graphics/pb/fsi), so a lost-increment count is reported, not failed
 if grep -aq '^pipeline rog *ok (areRasterOrderGroupsSupported 0)' "$L"; then
   chk SKIP AIR S6 "rog: pipeline ok, ordering not announced (driver's own interlock does not serialize here, M42): $(grep -a '^rog:' "$L" | head -1 | cut -c1-120)"
 else section "$L" AIR S6  rog; fi
@@ -29,7 +29,7 @@ section "$L" AIR M6  'dylib' '^dylib (linked|preloaded):'
 grep -aq "objc_release\|zombie\|Segmentation" "$L" && chk FAIL AIR M6 "compute exit: $(grep -a 'objc_release\|zombie\|Segmentation' "$L" | head -1 | cut -c1-150)" \
   || { [ "$(cat "$L.rc")" = 0 ] && chk PASS AIR M6 "compute exits cleanly ($(grep -a '^NVGMETAL_COMPUTE' "$L" | tail -1))"; }
 # the audit fixtures through the installed bundle (Apple's front end on the Mac, then ours)
-F=$X/research/nvvm_graphics/air2nvvm/fixtures/audit-src
+F=$X/shader/nvvm_graphics/air2nvvm/fixtures/audit-src
 if xcrun clang -fobjc-arc -O1 -w -framework Foundation -framework Metal -framework IOKit "$X/tools/tanda/sondas/airpipes.m" -o "$R/bin/airpipes" > "$R/airpipes.build.txt" 2>&1; then
   for s in audit audit3; do   # audit2* are the dylib fixtures (M6, above)
     to 60 "$R/bin/airpipes" "$B" "$F/$s.metal" a_tile > "$R/airpipes-$s.txt" 2>&1; rc=$?

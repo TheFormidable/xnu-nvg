@@ -27,9 +27,9 @@ if [ $# -eq 3 ]; then
   kc_orig=()
   while IFS= read -r l; do l=${l#"${l%%[![:space:]]*}"}; l=${l#\"}; l=${l%\"}; [ -n "$l" ] && kc_orig+=("$l"); done \
     < <(security list-keychains -d user)
-  case " ${kc_orig[*]} " in
+  case " ${kc_orig[*]-} " in
     *" $KC_ABS "*) ;;
-    *) security list-keychains -d user -s "${kc_orig[@]}" "$KC_ABS"
+    *) security list-keychains -d user -s ${kc_orig[@]+"${kc_orig[@]}"} "$KC_ABS"
        kc_restore=1;;
   esac
 fi
@@ -40,13 +40,19 @@ drv=$(nvgb_driver "$closure")
 V=$B/Contents/vendor-local/$drv
 [ -d "$V" ] || { echo "NVGMETAL_ELFSIGN NO_VENDOR: $V"; exit 2; }
 T=$(mktemp -d "${TMPDIR:-/tmp}/nvgelfsign.XXXXXX")
-trap 'rm -rf "$T"; [ -n "${kc_restore:-}" ] && security list-keychains -d user -s "${kc_orig[@]}"' EXIT
+trap 'rm -rf "$T"; [ -n "${kc_restore:-}" ] && security list-keychains -d user -s ${kc_orig[@]+"${kc_orig[@]}"}' EXIT
 n=0
 for f in "$V"/*; do
   [ -f "$f" ] || continue
   case "$f" in *.nvgx) continue ;; esac
   [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = 7f454c46 ] || continue
   name=$(basename "$f")
+  W=${NVG_MACHOWRAP:-$here/../../tools/nvg_machowrap}
+  if [ -x "$W" ]; then   # a user's Mac: no clang nor otool; the tool writes the container itself (same layout)
+    "$W" "$f" "$T/$name.nvgx"
+    "${SIGN[@]}" "$T/$name.nvgx" > /dev/null
+    cmp -s <(tail -c +16385 "$T/$name.nvgx" | head -c "$(stat -f %z "$f")") "$f" || { echo "NVGMETAL_ELFSIGN FAIL $name: bytes differ"; exit 1; }
+  else
   # 16 KiB alignment: the section's file offset is then page aligned (the __TEXT segment starts at file offset 0)
   printf '.section __TEXT,__nvg_elf\n.p2align 14\n.incbin "%s"\n' "$f" > "$T/w.s"
   clang -arch x86_64 -dynamiclib -nostdlib -lSystem -Wl,-install_name,"@rpath/$name.nvgx" "$T/w.s" -o "$T/$name.nvgx"
@@ -57,6 +63,7 @@ for f in "$V"/*; do
   [ $((off % 4096)) = 0 ] || { echo "NVGMETAL_ELFSIGN FAIL $name: section offset $off"; exit 1; }
   [ "$size" = "$(stat -f %z "$f")" ] || { echo "NVGMETAL_ELFSIGN FAIL $name: section $size bytes, ELF $(stat -f %z "$f")"; exit 1; }
   cmp -s <(tail -c +$((off + 1)) "$T/$name.nvgx" | head -c "$size") "$f" || { echo "NVGMETAL_ELFSIGN FAIL $name: bytes differ"; exit 1; }
+  fi
   mv "$T/$name.nvgx" "$V/$name.nvgx"
   n=$((n + 1))
 done

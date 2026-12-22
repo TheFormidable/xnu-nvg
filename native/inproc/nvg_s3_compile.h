@@ -3,7 +3,7 @@
  * S3's compile step: a GLVC (air2nvvm --glvc, with the pipeline's state keys from metal/core nvg_glvc_state) to the
  * NVuc NVIDIA's own compiler makes of it, called directly in NVGMetal's process: GLVDeserializeGLVC +
  * GLVCompileNVVMIRToUCode of the unmodified 620.70.06 libraries (libnvidia-glvkspirv, libnvidia-gpucomp), the
- * same calls the interposer made inside the ICD (S2) and the CPU harness makes (research/nvvm_graphics/harness/
+ * same calls the interposer made inside the ICD (S2) and the CPU harness makes (shader/nvvm_graphics/harness/
  * probe_stages.c), with no SPIR-V, no hook and no driver GLVC. The NVuc goes into nvg_s3_blob_build(_graphics).
  *
  * The two entry points come from the caller: on the Mac from the in-process runtime's vendor images, on Linux

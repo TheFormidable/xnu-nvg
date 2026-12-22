@@ -8,6 +8,7 @@
  * is exactly the output of the same compile (nvg_shader_cache.h: key and identity), so nothing is assumed: on any
  * doubt (another NVGMetal build, other templates, another driver, a damaged file) it is a miss and the stage is
  * compiled. The pipeline itself (S3 keys, VkPipeline) is still made at every creation, from the cached NVuc. */
+#import "NVGMTLInternal.h"
 #import "NVGMTLPipelineCache.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -19,16 +20,6 @@
 #include "air2nvvm_api.h"
 #include <string.h>
 #include <time.h>
-
-static void log_once(NSString *what)
-{
-    static NSMutableSet<NSString *> *seen;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ seen = [NSMutableSet new]; });
-    BOOL first;
-    @synchronized(seen) { first = ![seen containsObject:what]; if (first) [seen addObject:what]; }
-    if (first) NVGMTLLog("%s", what.UTF8String);
-}
 
 /* ==== the app cache ================================================================================================= */
 /* the LC_UUID of the image that holds NVGMetal's compiler: it changes with every link of the bundle */
@@ -460,7 +451,7 @@ NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
 - (void)setShouldMaximizeConcurrentCompilation:(BOOL)v
 {
     objc_setAssociatedObject(self, @selector(shouldMaximizeConcurrentCompilation), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (v) log_once(@"shouldMaximizeConcurrentCompilation: NVGMetal compiles one pipeline at a time (maximumConcurrentCompilationTaskCount is 1)");
+    if (v) NVGMTLLogOnce("shouldMaximizeConcurrentCompilation: NVGMetal compiles one pipeline at a time (maximumConcurrentCompilationTaskCount is 1)", nil);
 }
 
 - (void)newComputePipelineStateWithFunction:(id<MTLFunction>)function options:(MTLPipelineOption)options

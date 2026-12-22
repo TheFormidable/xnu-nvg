@@ -8,7 +8,7 @@
 # usage: check_shader.sh <NVIDIA lib dir> <probe_stages3> [llvm-config]
 set -euo pipefail
 L=$1; P=$2; LC=${3:-${LLVM_CONFIG:-llvm-config-18}}
-here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); R=$X/research/nvvm_graphics
+here=$(cd "$(dirname "$0")" && pwd); X=$(cd "$here/../.." && pwd); R=$X/shader/nvvm_graphics
 A2=$R/air2nvvm; TPL=$A2/templates; DPT=$R/interpose/dp-templates; BL=$R/pb/payload/blobs; F=$A2/fixtures
 VK=${VULKAN_INCLUDE:-/usr/include}
 # nvg_s3_pipeline.c needs VK_KHR_pipeline_binary (Vulkan-Headers 1.4.290 or later; Ubuntu 24.04 has 1.3.275), as the CI clones

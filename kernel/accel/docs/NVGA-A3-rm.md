@@ -1,5 +1,7 @@
 # NVGA fase A3: el lado RM de NVGAccelerator sobre NVGRM
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 Estado: **validado en la tarjeta** el 2026-12-04 (11.º arranque K1, RTX 5050, BAR1 de 8 GB): `nvga_ctl selftest` con 40
 y 200 MiB, 0 fallos (§7). La concesión zero-copy por el RM de NVGRM funciona. Lo que no queda validado es lo que esta
 prueba no toca: IOSurface, WindowServer, export a descriptor, holds y flips.

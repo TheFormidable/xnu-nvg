@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvgmetal_rt BUNDLE METALLIB [SERVICE]: NVGMetal's ray tracing probe on the GPU, through public Metal only (package "rt",
- * metal/core/README-rt.md). Run with NVGMETAL_RAYTRACING=1 (the device enables the acceleration structure extensions only
+ * metal/core/README-rt.md). Ray tracing is on by default for applications (the device enables the acceleration structure extensions
  * then); with BUNDLE "-" it runs on MTLCreateSystemDefaultDevice() (the reference: Apple's driver). Every result is read
  * back and checked on the CPU. One line per section:
  *   sizes     accelerationStructureSizesWithDescriptor: of a triangle and a box geometry and of an instance descriptor
@@ -63,6 +63,7 @@ int main(int argc, char **argv)
         }
         if (!d) { printf("NVGMETAL_RT FAIL no device (see the NVGMetal lines of the log)\n"); return 1; }
         printf("device %s, supportsRaytracing %d\n", d.name.UTF8String, (int)d.supportsRaytracing);
+        if (!d.supportsRaytracing) { printf("NVGMETAL_RT FAIL supportsRaytracing is NO\n"); return 1; }
         id<MTLCommandQueue> q = [d newCommandQueue];
         if (!q) { printf("NVGMETAL_RT FAIL no command queue\n"); return 1; }
 
@@ -360,6 +361,177 @@ int main(int argc, char **argv)
                         check(o[0] == want && o[1] == 0 && o[2] == want && o[3] == 0, vn);
                     }
                 }
+            }
+            /* intersection_query, and ray tracing from the fragment and vertex stages */
+            {
+                const float tri3[9] = { -1, -1, 0, 1, -1, 0, 0, 1, 0 };
+                id<MTLBuffer> vb = [d newBufferWithBytes:tri3 length:sizeof tri3 options:MTLResourceStorageModeShared];
+                MTLAccelerationStructureTriangleGeometryDescriptor *tg = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+                tg.vertexBuffer = vb; tg.vertexStride = 12; tg.triangleCount = 1;
+                MTLPrimitiveAccelerationStructureDescriptor *gd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+                gd.geometryDescriptors = @[ tg ];
+                MTLAccelerationStructureSizes gz = [d accelerationStructureSizesWithDescriptor:gd];
+                id<MTLAccelerationStructure> a4 = [d newAccelerationStructureWithDescriptor:gd];
+                id<MTLBuffer> s4 = [d newBufferWithLength:gz.buildScratchBufferSize + 4096 options:MTLResourceStorageModePrivate];
+                cb = [q commandBuffer];
+                e = [cb accelerationStructureCommandEncoder];
+                [e buildAccelerationStructure:a4 descriptor:gd scratchBuffer:s4 scratchBufferOffset:0];
+                [e endEncoding];
+                commit(cb, @"trace-stages build");
+
+                id<MTLFunction> qf = [lib newFunctionWithName:@"rayQuery"];
+                id<MTLComputePipelineState> qp = qf ? [d newComputePipelineStateWithFunction:qf error:&err] : nil;
+                if (!qp) { printf("trace-query: no pipeline: %s\n", err.localizedDescription.UTF8String); check(0, @"trace-query"); }
+                else {
+                    memset(out.contents, 0xff, 16);
+                    cb = [q commandBuffer];
+                    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                    [ce setComputePipelineState:qp];
+                    [ce setAccelerationStructure:a4 atBufferIndex:0];
+                    [ce setBuffer:out offset:0 atIndex:1];
+                    [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                    [ce endEncoding];
+                    if (commit(cb, @"trace-query")) {
+                        const uint32_t *o = out.contents;
+                        printf("trace-query: %u %u %u %u\n", o[0], o[1], o[2], o[3]);
+                        check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, @"trace-query");
+                    }
+                }
+
+                MTLTextureDescriptor *xd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:4 height:1 mipmapped:NO];
+                xd.usage = MTLTextureUsageRenderTarget;
+                xd.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> rt = [d newTextureWithDescriptor:xd];
+                for (int stage = 0; stage < 2; stage++) {
+                    NSString *vn = stage ? @"trace-vertex" : @"trace-fragment";
+                    MTLRenderPipelineDescriptor *rd = [MTLRenderPipelineDescriptor new];
+                    rd.vertexFunction = [lib newFunctionWithName:stage ? @"rtVertexTrace" : @"rtVertex"];
+                    rd.fragmentFunction = [lib newFunctionWithName:stage ? @"rtPass" : @"rtFragment"];
+                    rd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+                    id<MTLRenderPipelineState> rp = [d newRenderPipelineStateWithDescriptor:rd error:&err];
+                    if (!rp) { printf("%s: no pipeline: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
+                    id<MTLBuffer> rb = [d newBufferWithLength:256 options:MTLResourceStorageModeShared];
+                    MTLRenderPassDescriptor *pd = [MTLRenderPassDescriptor renderPassDescriptor];
+                    pd.colorAttachments[0].texture = rt;
+                    pd.colorAttachments[0].loadAction = MTLLoadActionClear;
+                    pd.colorAttachments[0].storeAction = MTLStoreActionStore;
+                    pd.colorAttachments[0].clearColor = MTLClearColorMake(0.5, 0.5, 0.5, 1);
+                    cb = [q commandBuffer];
+                    id<MTLRenderCommandEncoder> re = [cb renderCommandEncoderWithDescriptor:pd];
+                    [re setRenderPipelineState:rp];
+                    if (stage) [re setVertexAccelerationStructure:a4 atBufferIndex:0];
+                    else [re setFragmentAccelerationStructure:a4 atBufferIndex:0];
+                    [re drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                    [re endEncoding];
+                    id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder];
+                    [be copyFromTexture:rt sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(4, 1, 1)
+                               toBuffer:rb destinationOffset:0 destinationBytesPerRow:256 destinationBytesPerImage:256];
+                    [be endEncoding];
+                    if (commit(cb, vn)) {
+                        const uint8_t *o = rb.contents;
+                        printf("%s: %u %u %u %u\n", vn.UTF8String, o[0], o[4], o[8], o[12]);
+                        check(o[0] == 255 && o[4] == (stage ? 255 : 0) && o[8] == 255 && o[12] == (stage ? 255 : 0), vn);
+                    }
+                }
+            }
+            {   /* indirect instance descriptors (resource ids, GPU-read count), from a Private buffer */
+                const float tri3[9] = { -1, -1, 0, 1, -1, 0, 0, 1, 0 };
+                id<MTLBuffer> vb = [d newBufferWithBytes:tri3 length:sizeof tri3 options:MTLResourceStorageModeShared];
+                MTLAccelerationStructureTriangleGeometryDescriptor *tg = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+                tg.vertexBuffer = vb; tg.vertexStride = 12; tg.triangleCount = 1;
+                MTLPrimitiveAccelerationStructureDescriptor *gd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+                gd.geometryDescriptors = @[ tg ];
+                id<MTLAccelerationStructure> p5 = [d newAccelerationStructureWithDescriptor:gd];
+                MTLIndirectAccelerationStructureInstanceDescriptor one;
+                memset(&one, 0, sizeof one);
+                one.transformationMatrix.columns[0].x = one.transformationMatrix.columns[1].y = one.transformationMatrix.columns[2].z = 1;
+                one.mask = 0xff;
+                one.accelerationStructureID = p5.gpuResourceID;
+                uint32_t count = 1;
+                id<MTLBuffer> src = [d newBufferWithBytes:&one length:sizeof one options:MTLResourceStorageModeShared];
+                id<MTLBuffer> priv = [d newBufferWithLength:4 * sizeof one options:MTLResourceStorageModePrivate];
+                id<MTLBuffer> cnt = [d newBufferWithBytes:&count length:4 options:MTLResourceStorageModeShared];
+                MTLIndirectInstanceAccelerationStructureDescriptor *id5 = [MTLIndirectInstanceAccelerationStructureDescriptor descriptor];
+                id5.instanceDescriptorBuffer = priv; id5.instanceDescriptorStride = sizeof one;
+                id5.instanceCountBuffer = cnt; id5.maxInstanceCount = 4;
+                MTLAccelerationStructureSizes z5 = [d accelerationStructureSizesWithDescriptor:id5];
+                id<MTLAccelerationStructure> t5 = [d newAccelerationStructureWithDescriptor:id5];
+                id<MTLBuffer> s5 = [d newBufferWithLength:z5.buildScratchBufferSize + 65536 options:MTLResourceStorageModePrivate];
+                id<MTLFunction> kf = [lib newFunctionWithName:@"rayInst"];
+                id<MTLComputePipelineState> ip = kf ? [d newComputePipelineStateWithFunction:kf error:&err] : nil;
+                if (!ip || !t5) { printf("trace-indirect: no pipeline or structure: %s\n", err.localizedDescription.UTF8String); check(0, @"trace-indirect"); }
+                else {
+                    memset(out.contents, 0xff, 16);
+                    cb = [q commandBuffer];
+                    id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder];
+                    [be copyFromBuffer:src sourceOffset:0 toBuffer:priv destinationOffset:0 size:sizeof one];
+                    [be endEncoding];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:p5 descriptor:gd scratchBuffer:s5 scratchBufferOffset:0];
+                    [e endEncoding];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:t5 descriptor:id5 scratchBuffer:s5 scratchBufferOffset:0];
+                    [e endEncoding];
+                    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                    [ce setComputePipelineState:ip];
+                    [ce setAccelerationStructure:t5 atBufferIndex:0];
+                    [ce setBuffer:out offset:0 atIndex:1];
+                    [ce useResource:p5 usage:MTLResourceUsageRead];
+                    [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                    [ce endEncoding];
+                    if (commit(cb, @"trace-indirect")) {
+                        const uint32_t *o = out.contents;
+                        printf("trace-indirect: %u %u %u %u\n", o[0], o[1], o[2], o[3]);
+                        check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, @"trace-indirect");
+                    }
+                }
+            }
+            if (@available(macOS 14, *)) {   /* curve geometry: intersector and intersection_query */
+                const float cp[6] = { -1, 0, 0, 1, 0, 0 }, rad[2] = { 0.1f, 0.1f };
+                const uint16_t first = 0;
+                MTLAccelerationStructureCurveGeometryDescriptor *cg = [MTLAccelerationStructureCurveGeometryDescriptor descriptor];
+                cg.controlPointBuffer = [d newBufferWithBytes:cp length:sizeof cp options:MTLResourceStorageModeShared];
+                cg.controlPointCount = 2; cg.controlPointStride = 12; cg.controlPointFormat = MTLAttributeFormatFloat3;
+                cg.radiusBuffer = [d newBufferWithBytes:rad length:sizeof rad options:MTLResourceStorageModeShared];
+                cg.radiusStride = 4; cg.radiusFormat = MTLAttributeFormatFloat;
+                cg.indexBuffer = [d newBufferWithBytes:&first length:2 options:MTLResourceStorageModeShared];
+                cg.indexType = MTLIndexTypeUInt16; cg.segmentCount = 1; cg.segmentControlPointCount = 2;
+                cg.curveBasis = MTLCurveBasisLinear; cg.curveType = MTLCurveTypeRound; cg.curveEndCaps = MTLCurveEndCapsSphere;
+                MTLPrimitiveAccelerationStructureDescriptor *gd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+                gd.geometryDescriptors = @[ cg ];
+                MTLAccelerationStructureSizes gz = [d accelerationStructureSizesWithDescriptor:gd];
+                id<MTLAccelerationStructure> a6 = [d newAccelerationStructureWithDescriptor:gd];
+                id<MTLBuffer> s6 = [d newBufferWithLength:gz.buildScratchBufferSize + 4096 options:MTLResourceStorageModePrivate];
+                for (NSString *kn in @[ @"rayCurve", @"queryCurve" ]) {
+                    NSString *vn = [kn isEqualToString:@"rayCurve"] ? @"trace-curve" : @"trace-curve-query";
+                    id<MTLFunction> kf = [lib newFunctionWithName:kn];
+                    id<MTLComputePipelineState> kp = kf ? [d newComputePipelineStateWithFunction:kf error:&err] : nil;
+                    if (!kp || !a6) { printf("%s: no pipeline or structure: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
+                    memset(out.contents, 0xff, 16);
+                    cb = [q commandBuffer];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:a6 descriptor:gd scratchBuffer:s6 scratchBufferOffset:0];
+                    [e endEncoding];
+                    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                    [ce setComputePipelineState:kp];
+                    [ce setAccelerationStructure:a6 atBufferIndex:0];
+                    [ce setBuffer:out offset:0 atIndex:1];
+                    [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                    [ce endEncoding];
+                    if (commit(cb, vn)) {
+                        const uint32_t *o = out.contents;
+                        printf("%s: %u %u %u %u\n", vn.UTF8String, o[0], o[1], o[2], o[3]);
+                        check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, vn);
+                    }
+                }
+            }
+            {   /* a heap's structure is charged to it */
+                MTLHeapDescriptor *hd = [MTLHeapDescriptor new];
+                hd.size = 1 << 20; hd.storageMode = MTLStorageModePrivate;
+                id<MTLHeap> hp = [d newHeapWithDescriptor:hd];
+                NSUInteger before = hp.usedSize;
+                id<MTLAccelerationStructure> ha = [hp newAccelerationStructureWithSize:4096];
+                check(ha && ha.heap == hp && hp.usedSize >= before + 4096, @"heap structure is charged to its heap");
             }
             section_end("trace");
         }

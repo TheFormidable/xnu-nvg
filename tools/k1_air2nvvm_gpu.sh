@@ -10,7 +10,7 @@ X=$(cd "$(dirname "$0")/.." && pwd); M=${NVG_RUNTIME_X:-$HOME/xnu-nvg}
 D=$X/k1-results/air2nvvm-gpu-$(date +%Y%m%d-%H%M%S); mkdir -p "$D" "$X/build" || exit 2
 [ -f "$M/build/libnvg_vulkan.dylib" ] || { echo "no runtime in $M/build"; exit 2; }
 [ "$X" = "$M" ] || ln -sf "$M/build/libnvg_vulkan.dylib" "$X/build/libnvg_vulkan.dylib"
-echo "== libair2nvvm"; "$X/research/nvvm_graphics/air2nvvm/build_macos.sh" > "$D/build-air2nvvm.log" 2>&1 || { tail -5 "$D/build-air2nvvm.log"; exit 3; }
+echo "== libair2nvvm"; "$X/shader/nvvm_graphics/air2nvvm/build_macos.sh" > "$D/build-air2nvvm.log" 2>&1 || { tail -5 "$D/build-air2nvvm.log"; exit 3; }
 echo "== NVGMetal.bundle"
 NVG_VULKAN_INCLUDE=${NVG_VULKAN_INCLUDE:-$M/vendor-local/Vulkan-Headers/include} "$X/metal/frontal/build_macos.sh" "$D/out" > "$D/build-bundle.log" 2>&1 || { tail -5 "$D/build-bundle.log"; exit 3; }
 echo "== probe"
@@ -24,6 +24,6 @@ log show --start "$t0" --predicate 'eventMessage CONTAINS "Xid"' --style compact
 echo "$D"
 # --rq: also the driver's own compile of a ray query (pb51) to diff the state words in the cloud
 if [ "${1:-}" = --rq ]; then
-  T=pb51-$(date +%H%M%S); "$X/research/nvvm_graphics/pb/pb-oracle-run.sh" "$T" 60 --rq | tail -4
-  tar czf "$D/diag.tgz" -C "$D" s3 rt.log -C "$X/research/nvvm_graphics/pb/runs" "$T" && echo "diag: $D/diag.tgz"
+  T=pb51-$(date +%H%M%S); "$X/shader/nvvm_graphics/pb/pb-oracle-run.sh" "$T" 60 --rq | tail -4
+  tar czf "$D/diag.tgz" -C "$D" s3 rt.log -C "$X/shader/nvvm_graphics/pb/runs" "$T" && echo "diag: $D/diag.tgz"
 fi

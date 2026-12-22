@@ -5,7 +5,7 @@
 # The previous config.plist is kept next to it and under the repository's build/k1/stick-backups directory.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
-#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--nvga DIR] [--applebars N] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
+#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--nvga DIR] [--nmhda DIR] [--applebars N] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
 #                                                --amfioff adds amfi_get_out_of_my_way=1; --inert injects XnuNvgRM with
 #                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection);
 #                                                --without "debug=0x100" leaves a K1 boot-arg out (bisection);
@@ -19,6 +19,12 @@
 #                                                --applebars N sets OpenCore's Booter > Quirks > ResizeAppleGpuBars
 #                                                (-1: the BARs as the firmware sized them; N: at most 2^N MB). The
 #                                                stick's value before the first change is restored by "uvm" (D-K31)
+#                                                --nmhda DIR adds NMHDA.kext (HDMI/DP audio, Lilu plugin,
+#                                                kernel/audio/nmhda; DIR holds NMHDA.kext and SHA256SUMS) after Lilu
+#                                                and AppleALC, and disables SimpleHDA.kext (remembered: "uvm", or k1
+#                                                without --nmhda, enables it again). Lilu must be in Kernel > Add before
+#                                                it, enabled, at a version NMHDA links against. Off for one boot:
+#                                                --with -nmhdaoff (or the config.plist kept next to the new one)
 #   kernel/k1/k1_usb.sh uvm [VOLUME]              restore the saved profile after independent K1
 #
 # K1 profile:
@@ -40,7 +46,7 @@ die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1 or uvm}; shift
 [ "$cmd" != f1 ] || die "the F1 bridge profile was removed; use independent NVGDisplay + NVGFramebuffer in K1"
 KD=""; case "$cmd" in k1) KD=${1:?KEXT_DIR}; shift;; esac
-DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; APPLEBARS=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
+DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; NMHDA_DIR=""; APPLEBARS=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 amfi=0x80, this boot only
@@ -51,11 +57,12 @@ while [ $# -gt 0 ]; do
     --display) DISPLAY_DIR=${2:?--display DIR}; shift 2;;
     --nvgfb) NVGFB_DIR=${2:?--nvgfb DIR}; shift 2;;
     --nvga) NVGA_DIR=${2:?--nvga DIR}; shift 2;;   # NVGAControl (A3a): matches XnuNvgRM, only with nvga=1
+    --nmhda) NMHDA_DIR=${2:?--nmhda DIR}; shift 2;;   # NMHDA: HDMI/DP audio as the reference (Lilu plugin), replaces SimpleHDA
     --applebars) APPLEBARS=${2:?--applebars N}; shift 2;;  # D-K31: Booter > Quirks > ResizeAppleGpuBars (-1 = firmware's BARs)
     *) break;;
   esac
 done
-[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR$NVGA_DIR$APPLEBARS" ] || { echo "STOP: --display, --nvgfb, --nvga and --applebars go with k1 only" >&2; exit 1; }
+[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR$NVGA_DIR$NMHDA_DIR$APPLEBARS" ] || { echo "STOP: --display, --nvgfb, --nvga, --nmhda and --applebars go with k1 only" >&2; exit 1; }
 case "$APPLEBARS" in ""|-1|[0-9]|1[0-9]) ;; *) echo "STOP: --applebars $APPLEBARS: OpenCore takes -1 (off) or 0..19 (2^N MB)" >&2; exit 1;; esac
 [ -z "$NVGFB_DIR" ] || [ -n "$DISPLAY_DIR" ] || { echo "STOP: --nvgfb needs --display (NVGFramebuffer sits on NVGDisplay)" >&2; exit 1; }
 V=${1:-/Volumes/NVUVMEXP}
@@ -100,7 +107,7 @@ backup() {
 
 # Kernel > Add entry of a profile's kext: enable it (add it when missing); disable every other NVIDIA kext the stick injects
 # and the other profile's kext. What was enabled before is remembered in the state file (disabled=), for "uvm".
-OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGAControl.kext "
+OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGAControl.kext NMHDA.kext "
 enable_set() {  # enable_set "BUNDLE|EXECUTABLE|COMMENT" ... : in load order (each one depends on the previous)
   local spec want="" n i=0 b last=-1 idx
   disabled=$(sed -n 's/^disabled=//p' "$STATE")
@@ -143,6 +150,45 @@ put_kext() {  # put_kext SRC_KEXT BUNDLE_ID : copy a checked kext to the stick
   [ "$($PB -c 'Print :CFBundleIdentifier' "$src/Contents/Info.plist")" = "$id" ] || die "$src is not $id"
   rm -rf "${E:?}/Kexts/$name" && cp -R "$src" "$E/Kexts/" || die "kext copy failed ($name)"
   echo "$name $(find "$E/Kexts/$name/Contents/MacOS" -type f -exec shasum -a 256 {} + | cut -c1-64)"
+}
+kadd_idx() { local i=0 n; n=$(kadd_list); while [ $i -lt "$n" ]; do [ "$(kadd_get $i BundlePath)" = "$1" ] && { echo $i; return; }; i=$((i + 1)); done; }
+ver_ge() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$2" ]; }   # ver_ge HAVE WANT
+nmhda_check() {  # before anything changes: Lilu in Kernel > Add, enabled, on the stick, at a version NMHDA links against
+  local li lv lc want
+  li=$(kadd_idx Lilu.kext); [ -n "$li" ] || die "--nmhda: no Lilu.kext in Kernel > Add (NMHDA is a Lilu plugin)"
+  [ "$(kadd_get "$li" Enabled)" = true ] || die "--nmhda: Lilu.kext is in Kernel > Add but disabled"
+  [ -d "$E/Kexts/Lilu.kext" ] || die "--nmhda: Kernel > Add lists Lilu.kext but $E/Kexts has none"
+  want=$($PB -c 'Print :OSBundleLibraries:as.vit9696.Lilu' "$MK/Contents/Info.plist" 2>/dev/null) || die "NMHDA declares no Lilu dependency"
+  lv=$($PB -c 'Print :CFBundleVersion' "$E/Kexts/Lilu.kext/Contents/Info.plist" 2>/dev/null)
+  lc=$($PB -c 'Print :OSBundleCompatibleVersion' "$E/Kexts/Lilu.kext/Contents/Info.plist" 2>/dev/null)
+  ver_ge "$lv" "$want" && ver_ge "$want" "${lc:-0}" || die "--nmhda: NMHDA needs Lilu $want; the stick has $lv (compatible from ${lc:-?})"
+  echo "NMHDA: Lilu $lv on the stick (NMHDA asks $want)"
+}
+nmhda_set() {  # NMHDA enabled after Lilu and AppleALC; SimpleHDA off and remembered in disabled= (restored by uvm)
+  local li ai mi sh n
+  li=$(kadd_idx Lilu.kext); ai=$(kadd_idx AppleALC.kext); mi=$(kadd_idx NMHDA.kext)
+  if [ -z "$mi" ]; then
+    n=$(kadd_list)
+    $PB -c "Add :Kernel:Add:$n dict" -c "Add :Kernel:Add:$n:Arch string x86_64" \
+        -c "Add :Kernel:Add:$n:BundlePath string NMHDA.kext" -c "Add :Kernel:Add:$n:Comment string K1: NMHDA, HDMI/DP audio (Lilu plugin, GPL-3.0)" \
+        -c "Add :Kernel:Add:$n:Enabled bool true" -c "Add :Kernel:Add:$n:ExecutablePath string Contents/MacOS/NMHDA" \
+        -c "Add :Kernel:Add:$n:MaxKernel string" -c "Add :Kernel:Add:$n:MinKernel string" \
+        -c "Add :Kernel:Add:$n:PlistPath string Contents/Info.plist" "$C" || die "Kernel > Add failed (NMHDA)"
+    mi=$n
+  fi
+  [ "$mi" -gt "$li" ] || die "Kernel > Add has NMHDA.kext before Lilu.kext; fix the order by hand"
+  [ -z "$ai" ] || [ "$mi" -gt "$ai" ] || die "Kernel > Add has NMHDA.kext before AppleALC.kext; fix the order by hand"
+  $PB -c "Set :Kernel:Add:$mi:Enabled true" "$C"
+  sh=$(kadd_idx SimpleHDA.kext)
+  if [ -n "$sh" ] && [ "$(kadd_get "$sh" Enabled)" = true ]; then
+    $PB -c "Set :Kernel:Add:$sh:Enabled false" "$C"
+    case " $disabled " in *" SimpleHDA.kext "*) ;; *) disabled="$disabled SimpleHDA.kext";; esac
+  fi
+}
+nmhda_unset() {  # k1 without --nmhda: NMHDA is already off (enable_set); SimpleHDA back on if we turned it off
+  local sh; case " $disabled " in *" SimpleHDA.kext "*) ;; *) return;; esac
+  sh=$(kadd_idx SimpleHDA.kext); [ -z "$sh" ] || $PB -c "Set :Kernel:Add:$sh:Enabled true" "$C"
+  disabled=$(echo " $disabled " | sed 's/ SimpleHDA.kext / /g')
 }
 first_switch() {  # remember the UVM profile's boot-args exactly, once
   [ -f "$STATE" ] && return
@@ -193,12 +239,19 @@ k1)
     [ "$NVGA_VERSION" = "$RM_VERSION" ] || die "NVGAControl was built for NVIDIA $NVGA_VERSION, but NVGRM is $RM_VERSION"
     set -- "$@" "NVGAControl.kext|Contents/MacOS/NVGAControl|K1: NVGAControl, NVGA RM side on XnuNvgRM (xnu-nvg)"
   fi
+  if [ -n "$NMHDA_DIR" ]; then
+    MK=$NMHDA_DIR/NMHDA.kext; [ -d "$MK" ] || die "$NMHDA_DIR: no NMHDA.kext (kernel/audio/nmhda/build.sh)"
+    (cd "$NMHDA_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$NMHDA_DIR: NMHDA does not match its SHA256SUMS"
+    nmhda_check
+  fi
   backup; first_switch
   put_kext "$KD/XnuNvgRM.kext" com.theformidable.xnu-nvg.NVGRM
   [ -z "$DISPLAY_DIR" ] || put_kext "$DK" com.theformidable.xnu-nvg.NVGDisplay
   [ -z "$NVGFB_DIR" ] || put_kext "$NK" com.theformidable.xnu-nvg.NVGFramebuffer
   [ -z "$NVGA_DIR" ] || put_kext "$AK" com.theformidable.xnu-nvg.NVGAControl
+  [ -z "$NMHDA_DIR" ] || put_kext "$MK" com.nullmoth.NMHDA
   enable_set "$@"
+  if [ -n "$NMHDA_DIR" ]; then nmhda_set; else nmhda_unset; fi
   args=$K1ARGS; name=k1
   [ "$K1MODE" = inert ] && { args=$(echo "$args" | sed 's/xnvg=1/xnvg=0/'); name=k1-inert; }
   [ "$K1MODE" = nokext ] && name=k1-nokext
@@ -217,6 +270,7 @@ k1)
       xnvgpm=[01]) ;;   # sleep/resume with VRAM kept: on by default since 14-dic (validated K1 13-dic), =0 turns it off
       xnvg*) die "--with $t: the independent K1 gate's boot-args are set by the profile";;
       nvga=*) die "--with $t: use --nvga DIR (it injects NVGAControl too)";;
+      -nmhdaoff) [ -n "$NMHDA_DIR" ] || die "--with -nmhdaoff: only with --nmhda";;
     esac
     case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
     args="$args $t"; name="$name-with$(echo "$t" | sed 's/^-//; s/=.*//')"

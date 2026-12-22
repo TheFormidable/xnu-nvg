@@ -1,5 +1,7 @@
 # NVGA: reutilización de nuestro código del NVAccel de la referencia
 
+> **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
+
 Isaac (2026-12-05 00:06Z) pidió reutilizar directamente el código que él y Claude añadieron a la referencia
 (the reference driver, `kexts/NVRM/accel/`). El código original de reference driver queda solo como referencia.
 

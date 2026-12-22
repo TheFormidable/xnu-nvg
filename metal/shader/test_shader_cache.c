@@ -7,7 +7,7 @@
  * identity. That NVIDIA's compiler gives the same NVuc is check_shader.sh's job, on the real libraries.
  *
  * usage: test_shader_cache <vertex GLVC> <fragment GLVC>  (made from the device templates: they carry the state keys;
- *        test_core.sh passes research/nvvm_graphics/pb/payload/mesh/mt.glvc and fp.glvc) */
+ *        test_core.sh passes shader/nvvm_graphics/pb/payload/mesh/mt.glvc and fp.glvc) */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif

@@ -1,9 +1,0 @@
-GOT after 0 min
-build rc=0 secs=473
-CUDA_SDK BUILD PASS sdk_feat_gpu
-CUDA_LLAMA BUILD PASS /Users/ike/xnu-nvg/vendor-local/cuda-build/llama-build/bin/llama-completion
-redux en libggml-cuda:
-STEP feat-redux rc=0 secs=1 xid "count"=114,"last"=43 -> "count"=114,"last"=43 start=2026-12-18 20:08:21
-CUDA_FEAT PASS redux: 0 wrong
-STEP ops-mulmat rc=1 secs=901 xid "count"=114,"last"=43 -> "count"=114,"last"=43 start=2026-12-18 20:08:22
-CUDA_LLAMA OPS FAIL rc=142 ok=263 fail=1 (salida en k1-results/ox26/ops-mulmat)

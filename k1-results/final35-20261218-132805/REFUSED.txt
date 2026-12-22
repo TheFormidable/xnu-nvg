@@ -1,2 +1,0 @@
-REFUSED en log: 12 NVG_FREE_REFUSED errno=22 (facade #5, object 0x5c000002), uno al salir de cada sonda de 50-mtl-sondas.
-Repetido con pretrans y el cerrojo: final34 refused=0, final35 refused=1. Regresión entre a4c3c4b5 y 46235b34 (cc949673, bf2d75cc, c4f9c36, 2820e066, 46235b34).

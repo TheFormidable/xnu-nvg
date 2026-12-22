@@ -1,7 +1,7 @@
 # graphics-layout: the resolved words of NVGMetal's graphics pipeline layout
 
 `rules.txt` (pb41, models 0 and 4; the same file as compute-layout/rules.txt), `vertex.txt` and `fragment.txt` are
-research/nvvm_graphics/pb/payload/nvgmetal/rules.txt, layout-vertex.txt and layout-fragment.txt: the ICD's descriptor
+shader/nvvm_graphics/pb/payload/nvgmetal/rules.txt, layout-vertex.txt and layout-fragment.txt: the ICD's descriptor
 layout entries of the fixed graphics layout (metal/core/nvg_device.h: set 0 vertex, set 1 fragment, set 2 heap, push
 48 B VERTEX|FRAGMENT, fp 539be6755f7e8500) as each stage's compile got them. `build_macos.sh` puts the directory in the
 bundle as `Resources/graphics-layout`; the device hands it to `nvg_shader_set_graphics_layout` (AIR->NVVM 72977cb).
@@ -20,4 +20,4 @@ those words and writes it at that binding of the stage's set.
 for models 0, 1, 2 and 4, f3a76a5eb989f60c for compute, whose heap set is the same one). `nvg_frontal_open` takes them instead when the
 device has `caps.tess_layout`. rules.txt is the union of pb50 (models 0, 4, 5) and pb51 (0, 1, 2, 4), no conflicts; the compute
 context 1 5 0 50 0 1 w29/w42 reads `const 288` there and `layout 14` in the fixed layout (the entry words differ), so the two
-files are not interchangeable. `research/nvvm_graphics/tools/check_layout_data.py metal/frontal` checks every directory's dumps against its `#layout` lines.
+files are not interchangeable. `shader/nvvm_graphics/tools/check_layout_data.py metal/frontal` checks every directory's dumps against its `#layout` lines.

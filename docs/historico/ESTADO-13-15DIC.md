@@ -11,7 +11,7 @@ Copia de la sección «Estado» del README antes de la actualización del 17-dic
 - Leído en la tarjeta por primera vez: BAR1 automático (8 GiB en 0x7c00000000 con write-combining), PCIe x8 8 GT/s, capacidad HDR del monitor, DPMS, captura de pantalla, desalojo con `NVG_PAGEABLE=1`.
 - NVG-MTL: MetalTest 44/1 (solo `mesh_shader`, que necesita `NVG_MESH=1`), ICB 6/6, args 25/25, compute 44/44, Lanczos, BC3, YUV 4:2:2 sobre IOSurface, MetalFX espacial; vídeo VT con decodificador NVG: 59/59 cuadros idénticos y BGRA igual que el software. Shaders de WindowServer en GPU: 207/220 sin fallos y 13 sin pipeline, 0 Xid.
 - **FAIL abiertos** (detalle y fila en [docs/AUDITORIA-REFERENCIA.md](../AUDITORIA-REFERENCIA.md), "K1 15-dic"): gamma (Night Shift sin commits), cola de VRAM/borrado por CE, utilización en PerformanceStatistics, AIR `raster_order_group` (S6), `amplification_id` (M10), `audit.metal` 3/10 por interpolación sin vertex (S10), RT 15/16 (M36), mesh-object (M11), texturas/caps (Memoryless y MSAA 2x), **caídas del Ajedrez** con el GL de NVIDIA (18 informes) y CUDA sin contexto primario (801). ASPM L1 falla por hardware (el puerto no lo admite).
-- Paridad recalculada: % validado en GPU RMP 65, FBR 53, ACC 68, MTL 83 ([docs/PARIDAD-PORCENTAJE.md](../PARIDAD-PORCENTAJE.md)).
+- Paridad recalculada: % validado en GPU RMP 65, FBR 53, ACC 68, MTL 83 ([docs/PARIDAD-PORCENTAJE.md](PARIDAD-PORCENTAJE.md)).
 
 **Anterior (14-dic):**
 
@@ -35,10 +35,10 @@ Copia de la sección «Estado» del README antes de la actualización del 17-dic
 - **Pantalla de carga de Apple**: ya no retrocede (misma causa que la barra). La copia de la imagen GOP de bf2eb13a tumbaba el arranque (dirección física mapeada como virtual); arreglada en 8fc59f34 y apagada por defecto (`nvgbootshot=1` la enciende, sin validar).
 - **Rotación**: NVGFB publica los bits del escalador (IOFBTransform 0x30) y CoreDisplay genera y aplica timings girados (4d8b7c75); volver a 0 al primer intento (2be98b41).
 - **Ajedrez** (GL de NVIDIA), **Launchpad** y **WebGL en Firefox** (vsbm, d0d39ae: sample positions y depth-stencil state) funcionan. Blit BC en niveles menores que un bloque (09da40f).
-- **Abiertos**: parpadeo del vídeo de Apple Arcade al entrar a Angry Birds (volvió con la 0648) y WebGL en Brave (vsbm). En la 0650 van el arreglo de constantes por etapa de air2nvvm (`--fc` que una etapa no declara) y las texturas sobre buffer de WindowServer por la ruta de copia (8f3cd55). Detalle de WebGL en [docs/WEBGL.md](../WEBGL.md). **Safari descartado**: su sandbox no deja mapear código de /Library/GPUBundles. Plan: [docs/TANDA-FUNCIONAL.md](../TANDA-FUNCIONAL.md); causas visuales: [docs/AUDITORIA-VISUAL.md](../AUDITORIA-VISUAL.md).
+- **Abiertos**: parpadeo del vídeo de Apple Arcade al entrar a Angry Birds (volvió con la 0648) y WebGL en Brave (vsbm). En la 0650 van el arreglo de constantes por etapa de air2nvvm (`--fc` que una etapa no declara) y las texturas sobre buffer de WindowServer por la ruta de copia (8f3cd55). Detalle de WebGL en [docs/WEBGL.md](../WEBGL.md). **Safari descartado**: su sandbox no deja mapear código de /Library/GPUBundles. Plan: [docs/TANDA-FUNCIONAL.md](TANDA-FUNCIONAL.md); causas visuales: [docs/AUDITORIA-VISUAL.md](AUDITORIA-VISUAL.md).
 
 **Límites conocidos:** el driver exige filas de 128 B en imágenes lineales también con el pitch explícito, e IOSurface da 64 B, así que parte de las superficies de WindowServer va por la copia P3. El Xid 109 de la prueba ws_gpu (`fbs_slice_trilinear` de CoreImage) era de la prueba: leía rangos de bucle de una textura Private sin inicializar; ws_gpu ya rellena todas las texturas (no es del driver ni del escritorio). PCIe a x8 8 GT/s y sin ASPM L1 en el puerto.
-**Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](../PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](../PARIDAD-REFERENCIA.md).
+**Nada se da por operativo sin validación física**; lo experimental va detrás de un selector. Detalle: [docs/PENDIENTES.md](../PENDIENTES.md) y [docs/PARIDAD-REFERENCIA.md](PARIDAD-REFERENCIA.md).
 
 
 

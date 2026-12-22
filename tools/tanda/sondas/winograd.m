@@ -209,6 +209,49 @@ static void run_case(id<MTLCommandQueue> q, unsigned W, unsigned H, unsigned cin
 }
 
 /* MPSGraph convolution2D, NHWC float16, weights HWIO: the path apps such as mediaanalysisd's networks take */
+// WINO_ENC=1: every call the compute encoder gets (selector, index, length, offset, first bytes): what MPS binds
+static void hex(const void *p, size_t n, char *o) { const unsigned char *b = p; for (size_t i = 0; i < n; i++) sprintf(o + 3 * i, "%02x ", b[i]); }
+static void hook_enc(Class c) {
+    hook(c, @selector(setComputePipelineState:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, id ps) {
+        id n = [ps respondsToSelector:@selector(nvgTraceName)] ? [ps performSelector:@selector(nvgTraceName)] : [ps label];
+        printf("ENC pso %s tew %lu maxtpt %lu stml %lu\n", [[n description] UTF8String], (unsigned long)[ps threadExecutionWidth],
+               (unsigned long)[ps maxTotalThreadsPerThreadgroup], (unsigned long)[ps staticThreadgroupMemoryLength]);
+        ((void (*)(id, SEL, id))old)(self, @selector(setComputePipelineState:), ps); }); });
+    hook(c, @selector(setBuffer:offset:atIndex:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, id<MTLBuffer> b, NSUInteger o, NSUInteger i) {
+        if (getenv("WINO_SENT") && i == 2 && b && b.storageMode == MTLStorageModeShared) {   /* sentinel: NaN f16 in the output */
+            uint16_t *q = (uint16_t *)((char *)b.contents + o); for (NSUInteger k = 0; k < (b.length - o) / 2; k++) q[k] = 0x7E00; }
+        char h[3 * 32 + 1] = ""; if (b && b.storageMode != MTLStorageModePrivate && b.length >= o + 32) hex((char *)b.contents + o, 32, h);
+        printf("ENC setBuffer %lu len %lu off %lu storage %lu [%s]\n", (unsigned long)i, (unsigned long)b.length, (unsigned long)o, (unsigned long)b.storageMode, h);
+        ((void (*)(id, SEL, id, NSUInteger, NSUInteger))old)(self, @selector(setBuffer:offset:atIndex:), b, o, i); }); });
+    hook(c, @selector(setBufferOffset:atIndex:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, NSUInteger o, NSUInteger i) {
+        printf("ENC setBufferOffset %lu off %lu\n", (unsigned long)i, (unsigned long)o);
+        ((void (*)(id, SEL, NSUInteger, NSUInteger))old)(self, @selector(setBufferOffset:atIndex:), o, i); }); });
+    hook(c, @selector(setBytes:length:atIndex:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, const void *p, NSUInteger l, NSUInteger i) {
+        char h[3 * 48 + 1] = ""; hex(p, l < 48 ? l : 48, h);
+        printf("ENC setBytes %lu len %lu [%s]\n", (unsigned long)i, (unsigned long)l, h);
+        if (getenv("WINO_DUMP")) { char fn[512]; snprintf(fn, sizeof fn, "%s/bytes%lu.bin", getenv("WINO_DUMP"), (unsigned long)i);
+            FILE *f = fopen(fn, "wb"); if (f) { fwrite(p, 1, l, f); fclose(f); } }
+        ((void (*)(id, SEL, const void *, NSUInteger, NSUInteger))old)(self, @selector(setBytes:length:atIndex:), p, l, i); }); });
+    hook(c, @selector(setThreadgroupMemoryLength:atIndex:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, NSUInteger l, NSUInteger i) {
+        printf("ENC tgmem %lu len %lu\n", (unsigned long)i, (unsigned long)l);
+        ((void (*)(id, SEL, NSUInteger, NSUInteger))old)(self, @selector(setThreadgroupMemoryLength:atIndex:), l, i); }); });
+    hook(c, @selector(setTexture:atIndex:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, id t, NSUInteger i) {
+        printf("ENC setTexture %lu %s\n", (unsigned long)i, t ? "set" : "nil");
+        ((void (*)(id, SEL, id, NSUInteger))old)(self, @selector(setTexture:atIndex:), t, i); }); });
+    hook(c, @selector(useResource:usage:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, id r, MTLResourceUsage u) {
+        printf("ENC useResource usage %lu\n", (unsigned long)u);
+        ((void (*)(id, SEL, id, MTLResourceUsage))old)(self, @selector(useResource:usage:), r, u); }); });
+    hook(c, @selector(useHeap:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, id hp) {
+        printf("ENC useHeap\n"); ((void (*)(id, SEL, id))old)(self, @selector(useHeap:), hp); }); });
+    hook(c, @selector(dispatchThreadgroups:threadsPerThreadgroup:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, MTLSize g, MTLSize t) {
+        printf("ENC dispatchThreadgroups %lux%lux%lu tpt %lux%lux%lu\n", (unsigned long)g.width, (unsigned long)g.height, (unsigned long)g.depth,
+               (unsigned long)t.width, (unsigned long)t.height, (unsigned long)t.depth);
+        ((void (*)(id, SEL, MTLSize, MTLSize))old)(self, @selector(dispatchThreadgroups:threadsPerThreadgroup:), g, t); }); });
+    hook(c, @selector(dispatchThreads:threadsPerThreadgroup:), ^IMP(IMP old) { return imp_implementationWithBlock(^(id self, MTLSize g, MTLSize t) {
+        printf("ENC dispatchThreads %lux%lux%lu tpt %lux%lux%lu\n", (unsigned long)g.width, (unsigned long)g.height, (unsigned long)g.depth,
+               (unsigned long)t.width, (unsigned long)t.height, (unsigned long)t.depth);
+        ((void (*)(id, SEL, MTLSize, MTLSize))old)(self, @selector(dispatchThreads:threadsPerThreadgroup:), g, t); }); });
+}
 static void graph_case(id<MTLCommandQueue> q, unsigned W, unsigned H, unsigned cin, unsigned cout) {
     @autoreleasepool {
         [fns removeAllObjects];
@@ -250,6 +293,7 @@ static void graph_case(id<MTLCommandQueue> q, unsigned W, unsigned H, unsigned c
             if (e > maxerr) maxerr = e;
             if (fabs(s) > maxref) maxref = fabs(s);
             if (e > 2e-2 * (1 + fabs(s))) bad++;
+            if (getenv("WINO_ENC") && yy == 0 && xx < (getenv("WINO_VALALL") ? 4 : 2) && o < (getenv("WINO_VALALL") ? 32 : 4)) printf("VAL y0 x%u o%u got %g ref %g\n", xx, o, gv, s);
         }
         const BOOL ok = !bad && !nan;
         if (!ok) fails++;
@@ -275,6 +319,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     id<MTLLibrary> probe = [d newLibraryWithSource:@"kernel void z() {}" options:[MTLCompileOptions new] error:&e];
     if (probe) hook_library([probe class]);
     if (getenv("WINO_TRACE")) hook_stitch([(id)d class]);
+    if (getenv("WINO_ENC")) { Class ce = NSClassFromString(@"NVGMTLComputeCommandEncoder"); if (ce) hook_enc(ce); else printf("ENC no encoder class\n"); }
     if (getenv("WINO_GRAPH_ONLY")) { graph_case(q0(), 16, 16, 16, 32); printf(fails ? "WINOGRAD FAIL\n" : "WINOGRAD PASS\n"); return fails != 0; }
     printf("device %s, library class %s, MPSSupportsMTLDevice %d\n", d.name.UTF8String, probe ? class_getName([probe class]) : "-",
            MPSSupportsMTLDevice(d));

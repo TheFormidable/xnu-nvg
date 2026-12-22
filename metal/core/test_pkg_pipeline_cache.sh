@@ -13,10 +13,10 @@ if ! [ -r /usr/include/vulkan/vulkan_core.h ]; then
     echo "test_pkg_pipeline_cache skipped: no Vulkan headers"
     exit 0
 fi
-P=$root/research/nvvm_graphics/pb/payload/mesh
+P=$root/shader/nvvm_graphics/pb/payload/mesh
 for san in address thread; do
     $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=$san,undefined -fno-sanitize-recover=all \
-        -fno-omit-frame-pointer -D_GNU_SOURCE -I"$root/native/inproc" -I"$here" -I"$root/research/nvvm_graphics/air2nvvm" \
+        -fno-omit-frame-pointer -D_GNU_SOURCE -I"$root/native/inproc" -I"$here" -I"$root/shader/nvvm_graphics/air2nvvm" \
         -I"$root/metal/shader" -o "$out" "$root/metal/shader/test_shader_cache.c" "$root/metal/shader/nvg_shader_cache.c" \
         "$root/metal/shader/nvg_shader_recipes.c" \
         "$root/metal/shader/nvg_shader.c" "$here/nvg_glvc_state.c" "$here/nvg_rules.c" "$here/nvg_sparse.c"

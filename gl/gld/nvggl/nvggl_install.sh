@@ -67,7 +67,7 @@ install)
   root
   S=${2:-$H/build/NVGGL.bundle}
   codesign -v "$S" || { echo "NVGGL_INSTALL FAIL $S: signature"; exit 1; }
-  [ "$(lipo -archs "$S/Contents/MacOS/NVGGL")" = x86_64 ] || { echo "NVGGL_INSTALL FAIL not x86_64"; exit 1; }
+  file -b "$S/Contents/MacOS/NVGGL" | grep -q '^Mach-O 64-bit.*x86_64' || { echo "NVGGL_INSTALL FAIL not x86_64"; exit 1; }
   mkdir -p /Library/GPUBundles
   rm -rf /Library/GPUBundles/.NVGGL.bundle.new
   ditto "$S" /Library/GPUBundles/.NVGGL.bundle.new
