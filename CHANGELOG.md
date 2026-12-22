@@ -2,6 +2,15 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 22-dic-2026: reinicio16c y reinicio17
+
+- reinicio16c: arreglados los rectángulos negros (binds de 2 MiB repetidos con páginas de 64 KiB). Tanda 79/0/11, 0 Xid.
+- reinicio17 (final56, b54c34d7), arrancado por Isaac: tile shading (también MSAA) y convolución de MPSGraph. Tanda previa a instalar 78/2/10; comprobaciones tras arrancar pendientes.
+- Librerías CUDA opcionales: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP y nvJPEG pasan en GPU; cuDNN 9 aún no.
+- Nueva guía [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
+- Conocido: Terminal a veces no redibuja.
+- Historial del repositorio reescrito para quitar capturas de escritorio: hay que clonar de nuevo y nunca fusionar el historial viejo.
+
 ## 22-dic-2026: reinicio16
 
 - reinicio16 sin NMHDA (reinicio16b) es el arranque actual, sobre 620.85.02: tanda 79 PASS, 0 FAIL, 11 SKIP, 0 Xid y 0 pánicos. DPMS y CUDA sin repetir.
