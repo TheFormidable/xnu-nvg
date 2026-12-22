@@ -1,1 +1,1 @@
-cudnn rc=4 CUDA_LIBS cudnn FAIL cudnnCreateTensorDescriptor(&t) = 3009
+cupti rc=134 terminate called recursively
