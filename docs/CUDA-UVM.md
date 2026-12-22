@@ -11,7 +11,7 @@ CUDA no es prioritario, pero ya pasa de punta a punta en la RTX 5050. Necesita X
   - IPC entre dos procesos;
   - interop con Vulkan (memoria y semáforo);
   - cudart, NVRTC y cuBLAS;
-  - cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 (ids 51-81, con libstdc++, libgcc_s y zlib de conda-forge): validadas en GPU con una prueba básica cada una salvo cuDNN, pendiente de repetir (`tools/cuda-libs-prueba.sh`, `k1-results/cuda-libs1`);
+  - cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 (ids 51-81, con libstdc++, libgcc_s y zlib de conda-forge): validadas en GPU con una prueba básica cada una (`tools/cuda-libs-prueba.sh`, `k1-results/cuda-libs1`; cuDNN sobre reinicio17);
   - OptiX trace y denoiser.
 - Programas nativos de macOS:
   - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y las de cudart, NVRTC y cuBLAS, que traen las bibliotecas ELF de NVIDIA.
