@@ -1,6 +1,6 @@
 # tools/tanda: comprobaciones automáticas del reinicio único
 
-`tools/tanda_final.sh pruebas` lanza primero `tools/k1_diario.sh` y después cada `tools/tanda/NN-nombre.sh`, en orden. Todo va en un solo K1, después del reinicio.
+`tools/tanda_final.sh pruebas` lanza primero `tools/k1_diario.sh` y después `tools/tanda/run.sh`, que lanza cada `tools/tanda/NN-nombre.sh` en orden (45-mtl-ws mide mientras corren los demás y, si falla, se repite en reposo). `pruebas --solo 50` repite solo esa. Todo va en un solo K1, después del reinicio.
 
 Cada script tiene que cumplir esto:
 - Sin sudo y sin reinicio. No abre apps ni ventanas en pantalla (Isaac está delante); solo sondas offscreen, lecturas de ioreg/sysctl/log o binarios de prueba.

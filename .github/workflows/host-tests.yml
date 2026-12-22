@@ -10,6 +10,8 @@ jobs:
       - run: sh tools/test_check_paquete.sh
       - run: bash tools/install/test_nvidia.sh
       - run: bash tools/install/test_xnvg.sh
+      - run: bash tools/test_pjobs.sh
+      - run: bash tools/tanda/test_run.sh
       - run: git clone -q --depth 1 -b v1.4.370 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh-video
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: sh tools/pixeles/test_pixeles.sh

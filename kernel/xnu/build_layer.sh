@@ -38,12 +38,19 @@ unit_of() {  # generated stubs by their suffix; hand-written files by name (fabr
     *) unit os ;;
   esac
 }
-for f in "$X"/gen/*.c "$X"/src/*.c; do
+. "$X/../../tools/pjobs.sh"
+# one unit: compiles in the pool; a failure goes to failed.txt, a success leaves its object (counted after par_wait)
+unit1() {
+  local f=$1 b fl
   b=$(basename "$f" .c)
-  fl=$(flags_of "$(unit_of "$b")")
-  if eval "${CC[*]} -mkernel -DNV_UNIX $fl -I $T -I $X/include -I $X/src -I $FW_PROFILE_DIR_Q -DNVXNU_FW_VERSION=\\\"$VER\\\" -Wall -Wno-unused-command-line-argument -Werror -c $f -o $O/obj/$b.o" 2>>"$O/errors.log"
-  then n=$((n+1)); else fail=$((fail+1)); echo "$f" >> "$O/failed.txt"; fi
-done
+  fl=$(flags_of "$(unit_of "$b")") || { echo "$f" >> "$O/failed.txt"; return 0; }
+  eval "${CC[*]} -mkernel -DNV_UNIX $fl -I $T -I $X/include -I $X/src -I $FW_PROFILE_DIR_Q -DNVXNU_FW_VERSION=\\\"$VER\\\" -Wall -Wno-unused-command-line-argument -Werror -c $f -o $O/obj/$b.o" 2>>"$O/errors.log" \
+    || echo "$f" >> "$O/failed.txt"
+}
+units=0
+for f in "$X"/gen/*.c "$X"/src/*.c; do par unit1 "$f"; units=$((units+1)); done
+par_wait || true
+bad=0; if [ -f "$O/failed.txt" ]; then bad=$(wc -l < "$O/failed.txt"); fi; n=$((n+units-bad)); fail=$((fail+bad))
 if [ "$(uname -s)" = Darwin ]; then  # D-K17: the XNU side only compiles against Kernel.framework
   KH="$(xcrun --show-sdk-path)/System/Library/Frameworks/Kernel.framework/Headers"  # -mkernel does not add it
   if xcrun clang -arch x86_64 -mmacosx-version-min=13.0 -mkernel -DKERNEL -isystem "$KH" -I "$X/include" -Wall -Werror \

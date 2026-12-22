@@ -329,7 +329,7 @@ static uint32_t a4_copy_rows(void *ctx, uint32_t rm_memory, uint64_t sys_cookie,
 // at 12 flips a second and nothing said where.
 void nvgak::a4_publish_copy_stats(NVGAccelerator *a)
 {
-    OSDictionary *d = OSDictionary::withCapacity(12);
+    OSDictionary *d = OSDictionary::withCapacity(16);
     if (!d)
         return;
     static const char *const names[2] = { "page-off", "page-on" };
@@ -344,6 +344,17 @@ void nvgak::a4_publish_copy_stats(NVGAccelerator *a)
             snprintf(key, sizeof key, "%s%s", names[k], kv[i].suffix);
             if (OSNumber *n = OSNumber::withNumber(kv[i].v, 64)) { d->setObject(key, n); n->release(); }
         }
+    }
+    // the direct copy on the IOSurface's own pages (PA4): host-copies still 0 means every copy goes through staging, and
+    // host-status is then the RM's refusal (0: none). Read without the lock: perf_stop has run before a4_stop frees a4.
+    if (const struct nvga_a4 *s = a->a4; s && s->rm_open) {
+        const struct nvga_ce &ce = s->rm.ce;
+        const struct { const char *key; uint64_t v; } host[] = {
+            { "host-copies", ce.st.host_copies }, { "host-maps", ce.st.host_maps }, { "host-hits", ce.st.host_hits },
+            { "host-evicted", ce.st.host_evicted }, { "host-refused", ce.st.host_refused }, { "host-status", ce.host_status },
+        };
+        for (const auto &h : host)
+            if (OSNumber *n = OSNumber::withNumber(h.v, 64)) { d->setObject(h.key, n); n->release(); }
     }
     a->setProperty("nvga-copy-stats", d);
     d->release();
