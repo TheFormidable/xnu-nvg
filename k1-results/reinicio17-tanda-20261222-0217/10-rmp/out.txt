@@ -1,0 +1,6 @@
+CHECK PASS RMP Enlace PCIe / ReBAR (xnvg-pcie) — "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability" narrow=0x1
+CHECK SKIP RMP ASPM L1 — hardware: "the upstream port does not support L1" (the RM leaves it off, as it must)
+CHECK FAIL RMP Política de BAR1 grande arranque/apagado — no bar1-auto line or it failed: 
+CHECK PASS RMP Reset y recuperación de fallos de canal — 14 Xid this boot, 0 recovery lines, WindowServer alive
+CHECK PASS RMP Telemetría, NVML y energía (DVFS/boost) — temperature/vram ok; under load:   temperatura      : 51 C   ventilador 0 %   uso              : GPU 0 %, memoria 0 %, codificador 0 %, decodificador 0 % 
+CHECK SKIP RMP Detach y apagado limpios — needs a shutdown: Isaac's list (sudo spindump -notarget 10 if it hangs)
