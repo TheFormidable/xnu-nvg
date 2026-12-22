@@ -1,0 +1,39 @@
+Bundle B2 de 828c3cb9a (claude/nvga-24H241), NVGMetal 6f01879700a50b38, sin instalar, cargado por ruta; cache apartada por paso; un cerrojo por paso
+inicio 2026-12-22T15:29:15Z
+fin aprox 2026-12-22T15:39:09Z
+compute rc=0 5s
+  tras compute: Xid acumulados 0
+render rc=0 6s
+  tras render: Xid acumulados 0
+tile rc=0 5s
+  tras tile: Xid acumulados 0
+poly_mul_q4_0 rc=0 69s
+  tras poly_mul_q4_0: Xid acumulados 0
+poly_mul_q4_1 rc=0 3s
+  tras poly_mul_q4_1: Xid acumulados 0
+poly_mul_q5_0 rc=0 63s
+  tras poly_mul_q5_0: Xid acumulados 0
+poly_mul_q5_1 rc=0 61s
+  tras poly_mul_q5_1: Xid acumulados 0
+poly_mul_q8_0 rc=0 63s
+  tras poly_mul_q8_0: Xid acumulados 0
+poly_flash_256_mma_0 rc=0 3s
+  tras poly_flash_256_mma_0: Xid acumulados 0
+poly_mm_m3_q4_K_64_64_32_4 TIMEOUT 120s
+  tras poly_mm_m3_q4_K_64_64_32_4: Xid acumulados 0
+gemv_parity rc=1 116s
+  tras gemv_parity: Xid acumulados 0
+PARO: cuelgue
+
+compute 63/63 PASS, render 322/322 PASS, tile PASS (5/5)
+poly_mul_q4_0: PIPE poly_mul_q4_0 6449 0 60523 1024
+poly_mul_q4_1: PIPE poly_mul_q4_1 42 0 611 1024
+poly_mul_q5_0: PIPE poly_mul_q5_0 19 0 60681 1024
+poly_mul_q5_1: PIPE poly_mul_q5_1 24 0 60462 1024
+poly_mul_q8_0: PIPE poly_mul_q8_0 27 0 60407 1024
+poly_flash_256_mma_0: PIPE poly_flash_256_mma_0 303 0 1734 1024
+poly_mm_m3_q4_K_64_64_32_4: FAIL pipeline poly_mm_m3_q4_K_64_64_32_4 120198 ms: compute pipeline poly_mm_m3_q4_K_64_64_32_4: poly_mm_m3_q4_K_64_64_32_4 (32x1x1): nvg_s3_compile 6 (-3)
+(PIPE nombre lib_ms fn_ms pipe_ms max_threads); solo compilar, nada despachado
+gemv_parity (binario de PolyStrata sin tocar, devhook.dylib por DYLD_INSERT_LIBRARIES con NVG_BUNDLE): SOME FAILED, 51 lineas FAIL; 3 lineas salen mezcladas con stderr (Q4_0 10240 1, Q2_0 10240 3, Q5_K 2560 8), que antes eran PASS; mismos tipos que antes
+kernel: 0 Xid, 0 rmt refused
+Nota: 'PARO: cuelgue' tras gemv_parity es un fallo del script (arrastra el TIMEOUT de mm_m3); gemv_parity terminó solo en 116 s

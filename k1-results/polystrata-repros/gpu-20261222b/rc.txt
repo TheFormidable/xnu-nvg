@@ -1,0 +1,23 @@
+compute rc=0 5s
+  tras compute: Xid acumulados 0
+render rc=0 6s
+  tras render: Xid acumulados 0
+tile rc=0 5s
+  tras tile: Xid acumulados 0
+poly_mul_q4_0 rc=0 69s
+  tras poly_mul_q4_0: Xid acumulados 0
+poly_mul_q4_1 rc=0 3s
+  tras poly_mul_q4_1: Xid acumulados 0
+poly_mul_q5_0 rc=0 63s
+  tras poly_mul_q5_0: Xid acumulados 0
+poly_mul_q5_1 rc=0 61s
+  tras poly_mul_q5_1: Xid acumulados 0
+poly_mul_q8_0 rc=0 63s
+  tras poly_mul_q8_0: Xid acumulados 0
+poly_flash_256_mma_0 rc=0 3s
+  tras poly_flash_256_mma_0: Xid acumulados 0
+poly_mm_m3_q4_K_64_64_32_4 TIMEOUT 120s
+  tras poly_mm_m3_q4_K_64_64_32_4: Xid acumulados 0
+gemv_parity rc=1 116s
+  tras gemv_parity: Xid acumulados 0
+PARO: cuelgue
