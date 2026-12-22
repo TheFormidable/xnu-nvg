@@ -27,8 +27,8 @@ jobs:
           xcrun --sdk macosx --show-sdk-version
       - name: ccache (RM y UVM)
         run: |
-          brew list ccache >/dev/null 2>&1 || brew install ccache
-          echo "NVG_CCACHE=$(command -v ccache)" >> "$GITHUB_ENV"
+          # only if the runner already has it: brew has no Intel bottle and built it from source for more than 40 min
+          if command -v ccache; then echo "NVG_CCACHE=$(command -v ccache)" >> "$GITHUB_ENV"; else echo "sin ccache"; fi
           echo "CCACHE_DIR=$HOME/ccache" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
