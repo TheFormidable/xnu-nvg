@@ -28,6 +28,8 @@ publicar versiones o licencia, y todo lo irreversible.
 | D18 | 22-dic 09:40 | Limpieza PC11: solo mover las pruebas a `native/tests` | Sí |
 | D19 | 22-dic 09:40 | Limpieza PC2 y PC10: sin más cambios | Sí |
 | D20 | 22-dic 09:42 | Optimización: hechos los puntos 1 a 6 (la tarjeta recomendaba 1 a 3; ver nota) | Sí |
+| D21 | 22-dic 09:53 | Fusionar los arreglos del traductor para PolyStrata sin validar en GPU | Sí |
+| D22 | 22-dic 09:53 | Safari con GPU como prueba opt-in en reinicio18 | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -38,6 +40,7 @@ Arrastrados de antes de esta noche, según las notas del proyecto:
 - Identidad del proyecto: elegir 1 de las 3 propuestas antes de aplicarla.
 - Purga en GitHub Support de las capturas borradas del historial (aún visibles por SHA antiguo y en `refs/pull/285` y `286`).
 - Borrar las ramas `cuda-libs1`, `cuda-libs2`, `f4-sonda`, `mfx-mask` y `tile-msaa` (ya enteras en la rama de trabajo, según «Limpiar el repositorio»).
+- Safari con GPU (`nvgmetal_safari.sh`): pide desactivar Filesystem Protections en el Mac. Decides tú si se hace.
 
 ## Registro
 
@@ -159,3 +162,17 @@ Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Inst
 - **Nota:** el hilo informa «se tomó la recomendada», pero 4 a 6 iban solo en la opción C.
 - **Detalle:** 4) modo «sondas DIR» sin instalar (otra: instalar el bundle suelto, descartada por la norma de un solo reinicio). 5) los eventos con éxito van solo al anillo y los fallos se imprimen igual (otra: dejarlo). 6) registros de más de 2 MB comprimidos en `.gz` sin reescribir historial (otras: borrarlos o moverlos a otro repositorio).
 - **Deshacer:** `git revert af8a1a4` (quita ccache y 4 a 6).
+
+### D21 · 22-dic 09:53Z · «Superar el Metal de la referencia» · arreglos del traductor para PolyStrata
+
+- **Opciones:** A (recomendada): fusionar ya `0x1204` y `exp2`/MUFU en la rama de trabajo para que entren en reinicio18; se prueban en GPU antes de instalar (D6). B: dejarlos en rama aparte hasta validarlos.
+- **Tomada:** A. **Sin validar en GPU.**
+- **Deshacer:** revertir esos commits antes de compilar reinicio18.
+
+### D22 · 22-dic 09:53Z · «Superar el Metal de la referencia» · Safari con GPU
+
+- **Opciones:** A (recomendada): prueba opt-in en el Mac para reinicio18. B: seguir sin GPU en Safari.
+- **Tomada:** A. Desactivar Filesystem Protections queda pendiente de Isaac.
+- **Deshacer:** no ejecutar la prueba.
+
+Además, sin decisión: carrera corregida en el runtime (`d11acfaf`).
