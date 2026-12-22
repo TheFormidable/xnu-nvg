@@ -10,7 +10,7 @@ X=$(cd "$(dirname "$0")/../.." && pwd)
 L=/usr/bin/log
 G=/Library/GPUBundles/Library/GPUBundles
 check() { echo "CHECK $1 GL $2 — $3"; }
-runfor() { local t=$1; shift; "$@" & local p=$!; (sleep "$t"; kill -9 $p 2>/dev/null) & local k=$!; wait $p; local rc=$?; kill $k 2>/dev/null; wait $k 2>/dev/null; return $rc; }
+runfor() { local t=$1; shift; "$@" & local p=$!; (sleep "$t"; kill -9 $p) >/dev/null 2>&1 & local k=$!; wait $p; local rc=$?; kill $k 2>/dev/null; wait $k 2>/dev/null; return $rc; }
 
 b=$(ioreg -rxw0 -c NVGAccelerator -d1 2>/dev/null | grep -o '"IOGLBundleName" = "[^"]*"' | head -1)
 if echo "$b" | grep -qi nvggl && [ -f "$G/NVGGL" ] && [ -f "$G/libnvggl_nv.dylib" ]; then

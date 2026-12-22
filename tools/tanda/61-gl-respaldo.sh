@@ -9,7 +9,7 @@ O=${1:?carpeta de resultados}; mkdir -p "$O/gl-respaldo"; O=$O/gl-respaldo
 X=$(cd "$(dirname "$0")/../.." && pwd)
 long=${NVG_TANDA_LARGA:-0}; F=${GL_BENCH_FRAMES:-60}; [ "$long" = 1 ] && F=${GL_BENCH_FRAMES:-300}
 check() { echo "CHECK $1 GL $2 — $3"; }
-runfor() { local t=$1; shift; "$@" & local p=$!; (sleep "$t"; kill -9 $p 2>/dev/null) & local k=$!; wait $p; local rc=$?; kill $k 2>/dev/null; wait $k 2>/dev/null; return $rc; }
+runfor() { local t=$1; shift; "$@" & local p=$!; (sleep "$t"; kill -9 $p) >/dev/null 2>&1 & local k=$!; wait $p; local rc=$?; kill $k 2>/dev/null; wait $k 2>/dev/null; return $rc; }
 
 if ! clang -O1 -w -framework OpenGL "$X/tools/tanda/gl_bench.c" -o "$O/gl_bench" 2> "$O/build.txt"; then
   check FAIL "Respaldo GL de Apple sobre NVGMetal (G3)" "gl_bench no compila: $(head -1 "$O/build.txt")"; exit 0
