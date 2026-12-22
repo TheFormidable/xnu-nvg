@@ -25,11 +25,8 @@ jobs:
         run: |
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); echo "$X"; sudo xcode-select -s "$X/Contents/Developer"
           xcrun --sdk macosx --show-sdk-version
-      - name: ccache (RM y UVM)
-        run: |
-          # only if the runner already has it: brew has no Intel bottle and built it from source for more than 40 min
-          if command -v ccache; then echo "NVG_CCACHE=$(command -v ccache)" >> "$GITHUB_ENV"; else echo "sin ccache"; fi
-          echo "CCACHE_DIR=$HOME/ccache" >> "$GITHUB_ENV"
+      - name: Carpeta de ccache (RM y UVM; ccache llega con tools/toolchain.sh)
+        run: echo "CCACHE_DIR=$HOME/ccache" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: ~/ccache
@@ -42,7 +39,7 @@ jobs:
         run: cat build/independent/build-summary.txt 2>/dev/null || true
       - name: Aciertos de ccache
         if: always()
-        run: ccache -s || true
+        run: vendor-local/toolchain/env/bin/ccache -s || true
       - name: Qué falló
         if: failure()
         run: |
