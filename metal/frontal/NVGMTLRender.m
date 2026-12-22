@@ -167,6 +167,7 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
     struct nvg_render_color_desc _color[8];   /* NVG_PASS_DUMP: its attachments' blending and write masks */
     NVGMTLFunction *_tileFn;            /* a tile pipeline (NVGMTLTile.m): no Vulkan pipeline, a compute kernel per tile size */
     NSMutableDictionary *_tileKernels;  /* "WxH" -> NVGMTLComputePipelineState */
+    uint32_t _tileSamples;
 }
 @synthesize label = _label;
 - (void)dealloc
@@ -175,13 +176,14 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
     free(_src.vfc); free(_src.ffc); free(_src.ofc);
 }
 - (struct nvg_render_pipeline *)core { return _p; }
+- (uint32_t)nvgTileSamples { return _tileSamples; }
 - (NVGMTLComputePipelineState *)nvgTileKernelWidth:(NSUInteger)w height:(NSUInteger)h error:(NSError **)error
 {
     if (!_tileFn) { if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"not a tile pipeline"); return nil; }
     NSString *size = [NSString stringWithFormat:@"%lux%lu", (unsigned long)w, (unsigned long)h];
     @synchronized (self) {
         NVGMTLComputePipelineState *k = _tileKernels[size];
-        if (!k && (k = NVGMTLMakeTileKernel(_device, _tileFn, w, h, error))) _tileKernels[size] = k;
+        if (!k && (k = NVGMTLMakeTileKernel(_device, _tileFn, w, h, _tileSamples, error))) _tileKernels[size] = k;
         return k;
     }
 }
@@ -642,13 +644,10 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
         if (error) *error = pipe_error(d.label, @"tile pipeline: no tile function of this device");
         return nil;
     }
-    if (d.rasterSampleCount > 1) {
-        if (error) *error = pipe_error(d.label, @"tile pipeline: multisampled tile functions are not carried yet");
-        return nil;
-    }
     NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
     p->_device = (NVGMTLDevice *)self; p->_label = d.label;
     p->_tileFn = (NVGMTLFunction *)d.tileFunction; p->_tileKernels = [NSMutableDictionary new];
+    p->_tileSamples = d.rasterSampleCount ? (uint32_t)d.rasterSampleCount : 1;
     NSError *e = nil;   /* the usual size now, so a function that cannot be carried fails here */
     if (![p nvgTileKernelWidth:32 height:32 error:&e]) {
         if (error) *error = pipe_error(d.label, @"tile pipeline: %@", e.localizedDescription);
