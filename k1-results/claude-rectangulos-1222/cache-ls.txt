@@ -1,0 +1,34 @@
+total 4120
+drwx------@   4 ike  staff      128 Dec 21 22:57 .
+drwx------@   5 ike  staff      160 Dec 21 23:43 ..
+drwx------@ 293 ike  staff     9376 Dec 22 00:13 bd47214418f50107b073c9a776982a2caac0f2bca6daec65c5c0e733d34908cd
+-rw-------@   1 ike  staff  1386639 Dec 22 00:13 recipes.nvgrc
+
+/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/TemporaryItems/com.theformidable.nvgmetal/pipelines/com.anthropic.claudefordesktop.helper/bd47214418f50107b073c9a776982a2caac0f2bca6daec65c5c0e733d34908cd:
+total 3536
+drwx------@ 293 ike  staff   9376 Dec 22 00:13 .
+drwx------@   4 ike  staff    128 Dec 21 22:57 ..
+-rw-r--r--@   1 ike  staff    440 Dec 21 22:58 0016a67cf585415f764f17c3976774f924f9b66579fa20680f99da38609a8e38.nvgsc
+-rw-r--r--@   1 ike  staff   4483 Dec 21 22:58 004dccdb12f48f36ca8847e72951f7dcc185034be937e435c3873c74ab7ea02f.nvgsc
+-rw-r--r--@   1 ike  staff    440 Dec 21 22:58 00e6b19fafd2e2cc5dc5ddb4c7ff57df3b9a06dc76df538aa2ed8208650d46cd.nvgsc
+-rw-r--r--@   1 ike  staff   2403 Dec 21 22:58 0124ab92ec7893f6c41330c339c74b4e875564890069d89d8f55f0d6d42b3739.nvgsc
+-rw-r--r--@   1 ike  staff   9619 Dec 21 23:02 017857413148b2e90bc69209596f34ba562aa282181a57bece3a4a767b9ab96c.nvgsc
+-rw-r--r--@   1 ike  staff   3368 Dec 21 22:57 034c9c878140e1e303a6713362a9c40916c53dd0a3ded9483756c87aa850e860.nvgsc
+-rw-r--r--@   1 ike  staff   7720 Dec 21 22:57 03e86aff94ef9416bc9821c1f3252fb798e0d14993a9d8f587dcc680373f56a2.nvgsc
+-rw-r--r--@   1 ike  staff  12563 Dec 21 22:58 03fc8c9a1d7898811a8a34709c4196f63183a497b292e76b9c2fb755a2dcbca6.nvgsc
+-rw-r--r--@   1 ike  staff  10408 Dec 21 22:57 0402df0845360746d306b20b1c8029b0c3c924baf2dd1f912ab5648a469ae5a6.nvgsc
+-rw-r--r--@   1 ike  staff   3215 Dec 21 22:57 042da6838531aac05eb6256a020b6658902460b12d0134e0101af40db6aa6053.nvgsc
+/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/TemporaryItems/com.theformidable.nvgmetal:
+total 32
+drwxr-xr-x@ 4 ike  staff    128 Dec 22 00:13 .
+drwx------@ 3 ike  staff     96 Dec 22 00:13 ..
+drwx------@ 5 ike  staff    160 Dec 21 23:43 pipelines
+-rw-r--r--@ 1 ike  staff  15064 Dec 22 00:13 s3keys.bin
+
+/private/var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/T/TemporaryItems/com.theformidable.nvgmetal/pipelines:
+total 0
+drwx------@ 5 ike  staff  160 Dec 21 23:43 .
+drwxr-xr-x@ 4 ike  staff  128 Dec 22 00:13 ..
+drwx------@ 4 ike  staff  128 Dec 21 22:57 com.anthropic.claudefordesktop.helper
+drwx------@ 4 ike  staff  128 Dec 21 23:43 com.apple.iconservicesagent
+drwx------@ 4 ike  staff  128 Dec 21 23:11 com.brave.Browser.helper

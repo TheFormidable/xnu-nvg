@@ -1,0 +1,2 @@
+  PID  ELAPSED    RSS COMMAND
+  553 01:17:19 617788 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper --type=gpu-process --gpu-recent-crash-count=0 --user-data-dir=/Users/ike/Library/Application Support/Claude --gpu-preferences=WAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAQAAAAAAAAAADAAAAAAAAADgAAAAA
