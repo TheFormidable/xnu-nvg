@@ -1,0 +1,14 @@
+libsystem_kernel.dylib __pthread_kill + 10
+libsystem_pthread.dylib pthread_kill + 259
+libsystem_c.dylib abort + 126
+libsystem_c.dylib __assert_rtn + 314
+NVGMetal llvm::SmallVectorTemplateCommon<llvm::StringRef, void>::operator[](unsigned long) + 31
+NVGMetal Lower::atomic(llvm::CallInst*, llvm::StringRef) + 2077
+NVGMetal Lower::call(llvm::CallInst*) + 1051
+NVGMetal run(int, char const* const*, Io*) + 101680
+NVGMetal air2nvvm_translate + 591
+NVGMetal NVGMTLAttachStaticSamplers + 575
+NVGMetal make + 271
+NVGMetal -[NVGMTLDevice newComputePipelineStateWithDescriptor:options:reflection:error:] + 1529
+compile_each main + 2902
+dyld start + 3056

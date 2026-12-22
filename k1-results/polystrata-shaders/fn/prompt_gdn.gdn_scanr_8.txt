@@ -1,0 +1,11 @@
+nvg: fill mode and depth clamp as dynamic state (extended_dynamic_state3)
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+nvg: device rebuild armed (same GPU addresses)
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+JIT session error: Operation not supported
+nvg: fill mode and depth clamp as dynamic state (extended_dynamic_state3)
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+nvg: device rebuild armed (same GPU addresses)
+JIT session error: Operation not supported
+PIPE gdn_scanr_8 6 0 365 1024

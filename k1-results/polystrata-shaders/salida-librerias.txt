@@ -1,0 +1,143 @@
+lock 19:59:47
+xid antes "count"=0
+LIBRERIA coop_probe rc=1 s=2 FAIL library 45 ms: mm_bench.metal:5:10: fatal error: 'MetalPerformancePrimitives/MetalPerformancePrimitives.h' file not found
+LIBRERIA core TIMEOUT 
+LIBRERIA dflash2 rc=0 s=2 LIB 549
+dflash2 df2_rms rc=0 s=2 PIPE df2_rms 8 0 469 1024
+dflash2 df2_conv rc=0 s=2 PIPE df2_conv 8 0 373 1024
+dflash2 df2_norm_rope rc=0 s=2 PIPE df2_norm_rope 8 0 377 1024
+dflash2 df2_copy_rows rc=0 s=2 PIPE df2_copy_rows 10 0 371 1024
+dflash2 df2_swiglu rc=0 s=2 PIPE df2_swiglu 8 0 374 1024
+dflash2 df2_attn_part rc=0 s=2 PIPE df2_attn_part 8 0 374 1024
+dflash2 df2_attn_merge rc=0 s=2 PIPE df2_attn_merge 8 0 433 1024
+dflash2 df2_topk_part rc=0 s=2 PIPE df2_topk_part 8 0 387 1024
+dflash2 df2_topk_merge rc=0 s=2 PIPE df2_topk_merge 7 0 365 1024
+dflash2 df2_select rc=0 s=2 PIPE df2_select 8 0 371 1024
+dflash2 df2_select_q4 rc=0 s=2 PIPE df2_select_q4 8 0 366 1024
+dflash2 df2_tap rc=0 s=2 PIPE df2_tap 10 0 471 1024
+dflash2 df2_mm_1_4 rc=0 s=2 PIPE df2_mm_1_4 7 0 385 1024
+dflash2 df2_mm_1_8 rc=0 s=2 PIPE df2_mm_1_8 8 0 247 1024
+dflash2 df2_mm_1_16 rc=0 s=2 PIPE df2_mm_1_16 8 0 268 1024
+dflash2 df2_mm_2_4 rc=0 s=2 PIPE df2_mm_2_4 8 0 264 1024
+dflash2 df2_mm_2_8 rc=0 s=2 PIPE df2_mm_2_8 8 0 254 1024
+dflash2 df2_mm_2_16 rc=0 s=2 PIPE df2_mm_2_16 8 0 254 1024
+dflash2 df2_mm_4_4 rc=0 s=2 PIPE df2_mm_4_4 8 0 251 1024
+dflash2 df2_mm_4_8 rc=0 s=2 PIPE df2_mm_4_8 8 0 253 1024
+dflash2 df2_mm_4_16 rc=0 s=2 PIPE df2_mm_4_16 8 0 252 1024
+dflash2 df2_mm_8_4 rc=0 s=2 PIPE df2_mm_8_4 8 0 250 1024
+dflash2 df2_mm_8_8 rc=0 s=2 PIPE df2_mm_8_8 8 0 238 1024
+dflash2 df2_mm4_1_4 rc=0 s=2 PIPE df2_mm4_1_4 8 0 248 1024
+dflash2 df2_mm4_1_8 rc=0 s=2 PIPE df2_mm4_1_8 8 0 248 1024
+dflash2 df2_mm4_2_4 rc=0 s=2 PIPE df2_mm4_2_4 8 0 252 1024
+dflash2 df2_mm4_2_8 rc=0 s=2 PIPE df2_mm4_2_8 8 0 246 1024
+dflash2 df2_mm4_2_16 rc=0 s=2 PIPE df2_mm4_2_16 8 0 251 1024
+dflash2 df2_mm4_4_4 rc=0 s=2 PIPE df2_mm4_4_4 8 0 248 1024
+dflash2 df2_mm4_4_8 rc=0 s=2 PIPE df2_mm4_4_8 8 0 246 1024
+dflash2 df2_mm4_4_16 rc=0 s=2 PIPE df2_mm4_4_16 8 0 250 1024
+dflash2 df2_mm4_8_4 rc=0 s=2 PIPE df2_mm4_8_4 8 0 247 1024
+dflash2 df2_mm4_8_8 rc=0 s=2 PIPE df2_mm4_8_8 8 0 244 1024
+dflash2 df2_mma4_1_2 rc=0 s=2 PIPE df2_mma4_1_2 7 0 377 1024
+dflash2 df2_mma4_1_4 rc=0 s=2 PIPE df2_mma4_1_4 8 0 371 1024
+dflash2 df2_mma4_1_8 rc=0 s=2 PIPE df2_mma4_1_8 7 0 370 1024
+dflash2 df2_mma4_2_2 rc=0 s=2 PIPE df2_mma4_2_2 8 0 362 1024
+dflash2 df2_mma4_2_4 rc=0 s=2 PIPE df2_mma4_2_4 8 0 371 1024
+dflash2 df2_mma4_4_2 rc=0 s=2 PIPE df2_mma4_4_2 8 0 368 1024
+dflash2 df2_mma4_4_4 rc=0 s=2 PIPE df2_mma4_4_4 8 0 361 1024
+dflash2 df2_f16 rc=0 s=2 PIPE df2_f16 8 0 361 1024
+dflash2 df2_mma4s_1_2 rc=0 s=2 PIPE df2_mma4s_1_2 8 0 374 1024
+dflash2 df2_mma4s_1_4 rc=0 s=2 PIPE df2_mma4s_1_4 8 0 376 1024
+dflash2 df2_mma4s_1_8 rc=0 s=2 PIPE df2_mma4s_1_8 8 0 371 1024
+dflash2 df2_mma4s_2_4 rc=0 s=2 PIPE df2_mma4s_2_4 8 0 366 1024
+dflash2 df2_mma4s_2_8 rc=0 s=2 PIPE df2_mma4s_2_8 8 0 376 1024
+dflash2 df2_mma8_1_4 rc=0 s=2 PIPE df2_mma8_1_4 8 0 362 1024
+dflash2 df2_mma8_1_8 rc=0 s=2 PIPE df2_mma8_1_8 8 0 382 1024
+dflash2 df2_mma8_2_4 rc=0 s=2 PIPE df2_mma8_2_4 8 0 373 1024
+dflash2 df2_mma8_2_8 rc=0 s=2 PIPE df2_mma8_2_8 8 0 388 1024
+dflash2 df2_mma8_4_4 rc=0 s=2 PIPE df2_mma8_4_4 8 0 385 1024
+dflash2 df2_rms_h rc=0 s=2 PIPE df2_rms_h 8 0 386 1024
+dflash2 df2_conv_h rc=0 s=2 PIPE df2_conv_h 8 0 367 1024
+dflash2 df2_swiglu_h rc=0 s=2 PIPE df2_swiglu_h 8 0 362 1024
+dflash2 df2_attn_merge_h rc=0 s=2 PIPE df2_attn_merge_h 8 0 365 1024
+dflash2 df2_log_rows rc=0 s=2 PIPE df2_log_rows 8 0 357 1024
+dflash2 df2_gather_rows rc=0 s=2 PIPE df2_gather_rows 7 0 370 1024
+LIBRERIA gdn rc=0 s=1 LIB 110
+gdn gdn_step rc=0 s=2 PIPE gdn_step 3 0 372 512
+gdn gdn_step8 rc=0 s=2 PIPE gdn_step8 3 0 254 1024
+LIBRERIA mtp rc=0 s=1 LIB 62
+mtp mtp_rms rc=0 s=2 PIPE mtp_rms 3 0 373 1024
+mtp mtp_rms_b10 rc=0 s=2 PIPE mtp_rms_b10 3 0 371 1024
+mtp mtp_rms_b40 rc=0 s=2 PIPE mtp_rms_b40 3 0 359 1024
+mtp mtp_xprep rc=0 s=2 PIPE mtp_xprep 3 0 378 1024
+mtp mtp_combine rc=0 s=3 PIPE mtp_combine 3 0 369 1024
+LIBRERIA mtp_chain rc=0 s=2 LIB 215
+mtp_chain had128_f32 rc=0 s=2 PIPE had128_f32 6 0 369 1024
+mtp_chain had128_f16 rc=0 s=2 PIPE had128_f16 6 0 373 1024
+mtp_chain had128_f16_rows rc=0 s=2 PIPE had128_f16_rows 6 0 375 1024
+mtp_chain xprep rc=0 s=2 PIPE xprep 6 0 250 1024
+mtp_chain mtp_pick rc=0 s=2 PIPE mtp_pick 6 0 368 1024
+mtp_chain mtp_embed_30 rc=0 s=2 PIPE mtp_embed_30 6 0 379 1024
+mtp_chain mtp_embed_8 rc=0 s=2 PIPE mtp_embed_8 6 0 364 1024
+mtp_chain mtp_embed_2 rc=0 s=2 PIPE mtp_embed_2 6 0 366 1024
+mtp_chain mtp_embed_6 rc=0 s=2 PIPE mtp_embed_6 5 0 365 1024
+mtp_chain mtp_embed_20 rc=0 s=2 PIPE mtp_embed_20 6 0 375 1024
+mtp_chain mtp_embed_23 rc=0 s=2 PIPE mtp_embed_23 5 0 369 1024
+mtp_chain mtp_embed_42 rc=0 s=2 PIPE mtp_embed_42 6 0 365 1024
+mtp_chain mtp_embed_21 rc=0 s=2 PIPE mtp_embed_21 6 0 366 1024
+mtp_chain mtp_embed_11 rc=0 s=2 PIPE mtp_embed_11 9 0 372 1024
+mtp_chain mtp_embed_12 rc=0 s=3 PIPE mtp_embed_12 5 0 370 1024
+mtp_chain mtp_embed_13 rc=0 s=2 PIPE mtp_embed_13 5 0 380 1024
+mtp_chain mtp_embed_14 rc=0 s=2 PIPE mtp_embed_14 5 0 357 1024
+mtp_chain mtp_embed_18 rc=0 s=2 PIPE mtp_embed_18 6 0 376 1024
+LIBRERIA ple rc=0 s=1 LIB 61
+ple ple_gnorm rc=0 s=2 PIPE ple_gnorm 3 0 389 1024
+ple ple_gate_norm rc=0 s=2 PIPE ple_gate_norm 3 0 378 1024
+ple ple_conv_add rc=0 s=2 PIPE ple_conv_add 3 0 385 1024
+LIBRERIA prompt rc=1 s=2 FAIL library 197 ms: dense_mm.metal:6:10: fatal error: 'MetalPerformancePrimitives/MetalPerformancePrimitives.h' file not found
+LIBRERIA prompt_gdn rc=0 s=3 LIB 353
+prompt_gdn gdn_step rc=0 s=2 PIPE gdn_step 6 0 272 512
+prompt_gdn gdn_step8 rc=0 s=2 PIPE gdn_step8 6 0 264 1024
+prompt_gdn gdn_pre rc=0 s=2 PIPE gdn_pre 6 0 370 1024
+prompt_gdn gdn_scan_v rc=0 s=2 PIPE gdn_scan_v 6 0 372 1024
+prompt_gdn gdn_post rc=0 s=2 PIPE gdn_post 6 0 389 1024
+prompt_gdn gdn_scan_1 rc=0 s=2 PIPE gdn_scan_1 6 0 370 1024
+prompt_gdn gdn_scan_2 rc=0 s=2 PIPE gdn_scan_2 6 0 364 1024
+prompt_gdn gdn_scan_4 rc=0 s=3 PIPE gdn_scan_4 6 0 367 1024
+prompt_gdn gdn_scanr_2 rc=0 s=2 PIPE gdn_scanr_2 6 0 378 1024
+prompt_gdn gdn_scanr_4 rc=0 s=2 PIPE gdn_scanr_4 6 0 372 1024
+prompt_gdn gdn_scanr_8 rc=0 s=2 PIPE gdn_scanr_8 6 0 365 1024
+prompt_gdn gdn_scanr_4_8 rc=0 s=2 PIPE gdn_scanr_4_8 6 0 378 1024
+prompt_gdn gdn_scanr_4_4 rc=0 s=2 PIPE gdn_scanr_4_4 6 0 381 1024
+prompt_gdn gdn_scanr_4_2 rc=0 s=2 PIPE gdn_scanr_4_2 6 0 373 1024
+prompt_gdn gdn_scanr_8_8 rc=0 s=3 PIPE gdn_scanr_8_8 6 0 372 1024
+prompt_gdn gdn_scanr_8_4 rc=0 s=2 PIPE gdn_scanr_8_4 6 0 381 1024
+prompt_gdn gdn_scanr_2_8 rc=0 s=2 PIPE gdn_scanr_2_8 6 0 366 1024
+prompt_gdn gdn_scanr_2_4 rc=0 s=2 PIPE gdn_scanr_2_4 6 0 413 1024
+prompt_gdn gdn_scanf_8 rc=0 s=2 PIPE gdn_scanf_8 6 0 390 1024
+prompt_gdn gdn_scanf_4 rc=0 s=2 PIPE gdn_scanf_4 6 0 382 1024
+prompt_gdn gdn_scanf_2 rc=0 s=2 PIPE gdn_scanf_2 6 0 371 1024
+prompt_gdn gdn_cprep rc=0 s=2 PIPE gdn_cprep 6 0 367 1024
+prompt_gdn gdn_cstate rc=0 s=2 PIPE gdn_cstate 6 0 373 1024
+prompt_gdn gdn_cout rc=0 s=2 PIPE gdn_cout 6 0 371 1024
+prompt_gdn gdn_cprep2 rc=0 s=2 PIPE gdn_cprep2 6 0 371 1024
+prompt_gdn gdn_cstate2 rc=0 s=6 PIPE gdn_cstate2 6 0 5013 1024
+LIBRERIA prompt_qsa rc=1 s=1 FAIL library 73 ms: qsa_prompt.metal:9:10: fatal error: 'MetalPerformancePrimitives/MetalPerformancePrimitives.h' file not found
+LIBRERIA qsa rc=0 s=1 LIB 146
+qsa qsa_prep rc=0 s=2 PIPE qsa_prep 4 0 371 1024
+qsa qsa_score rc=0 s=2 PIPE qsa_score 4 0 366 1024
+qsa qsa_topk rc=0 s=3 PIPE qsa_topk 4 0 373 1024
+qsa qsa_attn rc=0 s=2 PIPE qsa_attn 4 0 368 1024
+qsa qsa_merge rc=0 s=2 PIPE qsa_merge 3 0 374 1024
+qsa qsa_attn2 rc=0 s=2 PIPE qsa_attn2 3 0 368 1024
+qsa qsa_merge2 rc=0 s=2 PIPE qsa_merge2 4 0 368 1024
+qsa qsa_topk2 rc=0 s=2 PIPE qsa_topk2 3 0 360 1024
+qsa qsa_attn3 rc=0 s=2 PIPE qsa_attn3 4 0 368 1024
+LIBRERIA sample rc=0 s=1 LIB 78
+sample argmax_part rc=0 s=3 PIPE argmax_part 3 0 370 1024
+sample argmax_final rc=0 s=2 PIPE argmax_final 3 0 368 1024
+sample samp_part rc=0 s=2 PIPE samp_part 3 0 372 1024
+sample samp_pick rc=0 s=2 PIPE samp_pick 3 0 373 1024
+xid despues "count"=0
+script rc=0
+lock-freed
+
+[exited with code 0]
