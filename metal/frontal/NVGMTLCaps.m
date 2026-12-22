@@ -93,6 +93,15 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 {
     return (BOOL)ws("supportsDynamicLibraries", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_DYNAMIC_LIBRARIES, NULL, 0));
 }
+/* M36: the claim and a device made with ray tracing (answered from the init-time caps: the query opens no lazy device) */
+- (BOOL)supportsRaytracing
+{
+    return (BOOL)ws("supportsRaytracing", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_RAYTRACING, NULL, 0));
+}
+- (BOOL)supportsRaytracingFromRender
+{
+    return (BOOL)ws("supportsRaytracingFromRender", 0, nvg_caps_claim(self.nvgCaps, claims(), NVG_CLAIM_RAYTRACING, NULL, 0));
+}
 /* M5: calls through visible function tables (a switch over the pipeline's linked functions, air2nvvm) */
 - (BOOL)supportsFunctionPointers
 {

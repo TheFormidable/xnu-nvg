@@ -129,6 +129,9 @@ static int driver_gate(const struct nvg_device_caps *c, int id, char *why, size_
     case NVG_CLAIM_FUNCTION_POINTERS_RENDER:
     case NVG_CLAIM_DYNAMIC_LIBRARIES:          /* linked statically at pipeline creation (M6) */
         return 1;
+    case NVG_CLAIM_RAYTRACING:   /* both 1 only when the device was made asking for them (NVG_DEV_RAY_TRACING) */
+        if (!c->accel_struct || !c->ray_query) { say(why, why_len, "the device was made without ray tracing (acceleration structures and ray query)"); return 0; }
+        return 1;
     case NVG_CLAIM_VERTEX_AMPLIFICATION:
         if (c->multiview < 2) { say(why, why_len, "the device has no multiview of 2 or more views"); return 0; }
         return 1;

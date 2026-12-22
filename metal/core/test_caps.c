@@ -98,9 +98,12 @@ static void table_as_shipped(void)
                                       NVG_CLAIM_ARGBUF_TIER2, NVG_CLAIM_FAMILY_METAL3 };
     for (unsigned j = 0; j < sizeof on_final42 / sizeof *on_final42; j++)
         CHECK(nvg_claim_row(on_final42[j])->state == NVG_CLAIM_ON, "%s validated in final42", nvg_claim_row(on_final42[j])->id);
+    /* M36 (22-dic, k1-results/m36-gate-20261222): nvgmetal_rt 58/58; follows its driver gate */
+    CHECK(nvg_claim_row(NVG_CLAIM_RAYTRACING)->state == NVG_CLAIM_ON, "RAYTRACING validated by nvgmetal_rt");
     for (int i = 0; i < NVG_CLAIM_COUNT; i++) {
         int listed = i == NVG_CLAIM_ICB || i == NVG_CLAIM_RW_TEXTURE_TIER1 || i == NVG_CLAIM_RW_TEXTURE_TIER2 || i == NVG_CLAIM_BARYCENTRICS ||
-                     i == NVG_CLAIM_FUNCTION_POINTERS || i == NVG_CLAIM_FUNCTION_POINTERS_RENDER || i == NVG_CLAIM_RASTER_ORDER_GROUPS || i == NVG_CLAIM_ICB_GPU;
+                     i == NVG_CLAIM_FUNCTION_POINTERS || i == NVG_CLAIM_FUNCTION_POINTERS_RENDER || i == NVG_CLAIM_RASTER_ORDER_GROUPS || i == NVG_CLAIM_ICB_GPU ||
+                     i == NVG_CLAIM_RAYTRACING;
         for (unsigned j = 0; j < sizeof on_k1_0645 / sizeof *on_k1_0645; j++) listed |= i == on_k1_0645[j];
         for (unsigned j = 0; j < sizeof on_final42 / sizeof *on_final42; j++) listed |= i == on_final42[j];
         CHECK(listed || nvg_claim_row(i)->state != NVG_CLAIM_ON, "%s is ON: add its run here", nvg_claim_row(i)->id);
