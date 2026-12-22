@@ -5,3 +5,4 @@ fillclamp (sonda nueva, carga el bundle por ruta; fillclamp.m/.metal aquí): un 
 VK_ERROR 0 en todo; REFUSED solo los conocidos (16 FREE libcuda, 16 OPTIONAL fork)
 No hay línea que diga si dyn_fill_clamp quedó activo (nvg_device.c no la imprime) ni recuento de variantes por pipeline
 bench_pipelines carga el NVGMetal instalado (solo cambia NVG_RUNTIME_LIB): mide el runtime, no PA8
+cd449b2e (línea de aviso): bundle pa8 recompilado (NVGMETAL_BUILD PASS 78bc5edf); fillclamp con dinámico: sale "nvg: fill mode and depth clamp as dynamic state (extended_dynamic_state3)" y PASS 1352/204/0/1352; con NVG_DYN_FILL_CLAMP=0 no sale la línea y PASS igual; Xid 0, sin VK_ERROR ni REFUSED
