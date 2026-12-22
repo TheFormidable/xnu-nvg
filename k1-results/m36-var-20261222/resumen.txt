@@ -1,0 +1,30 @@
+M36 variantes nvgmetal_rt (cde0c6ec, sonda+metallib en build/m36var) contra build/m36 (e9462c67, 620.85.02), NVGMETAL_RAYTRACING=1, sin cache vieja
+device NVIDIA GeForce RTX 5050, supportsRaytracing 0
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace                  status 4 0.187 ms
+trace: 0 0 0 0
+FAIL trace: rays at x = 0 hit at distance 1, rays at x = 3 miss
+trace-split build      status 4 0.171 ms
+trace-split            status 4 0.132 ms
+trace-split: 0 0 0 0
+FAIL trace-split: rays at x = 0 hit at distance 1, rays at x = 3 miss
+trace-indexed build    status 4 0.172 ms
+trace-indexed          status 4 0.149 ms
+trace-indexed: 0 0 0 0
+FAIL trace-indexed: rays at x = 0 hit at distance 1, rays at x = 3 miss
+trace-instance build   status 4 0.159 ms
+trace-instance         status 4 0.264 ms
+trace-instance: 1 0 1 0
+section trace      FAIL 8/11
+NVGMETAL_RT FAIL 22/25
+S3:
+all-20072-0 compute local 32,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-20072-1 compute local 32,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-20072-2 compute local 4,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-20072-3 compute local 4,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+Xid: 0 lineas
