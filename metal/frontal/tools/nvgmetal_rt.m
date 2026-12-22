@@ -448,7 +448,7 @@ int main(int argc, char **argv)
                 one.accelerationStructureID = p5.gpuResourceID;
                 uint32_t count = 1;
                 id<MTLBuffer> src = [d newBufferWithBytes:&one length:sizeof one options:MTLResourceStorageModeShared];
-                id<MTLBuffer> priv = [d newBufferWithLength:sizeof one options:MTLResourceStorageModePrivate];
+                id<MTLBuffer> priv = [d newBufferWithLength:4 * sizeof one options:MTLResourceStorageModePrivate];
                 id<MTLBuffer> cnt = [d newBufferWithBytes:&count length:4 options:MTLResourceStorageModeShared];
                 MTLIndirectInstanceAccelerationStructureDescriptor *id5 = [MTLIndirectInstanceAccelerationStructureDescriptor descriptor];
                 id5.instanceDescriptorBuffer = priv; id5.instanceDescriptorStride = sizeof one;
