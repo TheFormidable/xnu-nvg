@@ -27,6 +27,9 @@ jobs:
           xcrun --sdk macosx --show-sdk-version
       - name: Compilar (dependencias, kexts, Metal, GL, vídeo, Vulkan, tanda y paquete)
         run: tools/compilar.sh "${GITHUB_REF_NAME//\//-}"
+      - name: Segundos por módulo
+        if: always()
+        run: cat build/independent/build-summary.txt 2>/dev/null || true
       - name: Qué falló
         if: failure()
         run: |
