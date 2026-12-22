@@ -19,6 +19,9 @@ $CC $FLAGS $SAN -I "$A/include" "$A/host/test_nvga_version.c" -o "$O/test_nvga_v
 # P5: the family's events over the writers' semaphores (kext/nvga_event_core.c): mirrors, pairs, wrap, abandon, unbind
 $CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_event_core.c" "$A/host/test_nvga_event.c" -o "$O/test_nvga_event"
 "$O/test_nvga_event"
+# the surfaces not to wire for writing again for a while (kext/nvga_ro_memo.h)
+$CC $FLAGS $SAN -I "$A/kext" "$A/host/test_nvga_ro_memo.c" -o "$O/test_nvga_ro_memo"
+"$O/test_nvga_ro_memo"
 # A5: the display side over the core (kext/nvga_present_core.c): formats, scan-out memory, free order, semaphore imports
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/src/nvga_core.c" "$A/kext/nvga_present_core.c" "$A/host/test_nvga_present.c" -o "$O/test_nvga_present"
 "$O/test_nvga_present"

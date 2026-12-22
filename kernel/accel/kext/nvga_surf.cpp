@@ -22,6 +22,7 @@
 // Nothing here is declared working until it ran on the card.
 #include "NVGAccelerator.h"
 #include "nvga_selstat.h"
+#include "nvga_ro_memo.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOMemoryDescriptor.h>
@@ -169,6 +170,8 @@ static uint32_t sys_copy(void *ctx, uint64_t cookie, uint64_t off, volatile void
     return n == bytes ? 0 : 1;
 }
 
+static struct nvga_ro_memo g_ro_memo;   // surfaces not to ask for writable pages for a while (nvga_ro_memo.h)
+
 // PA4 (19-dic): the plane's memory wired for as long as the copy engine keeps its pages registered (nvga_ce.c host_map),
 // and its pages listed for the RM. A plane's memory descriptor is its IOSurface's range; while it is prepared its pages
 // stay where they are, so the list stays true until host_unwire completes it.
@@ -180,8 +183,16 @@ static uint32_t sys_host_pages(void *ctx, uint64_t cookie, const uint64_t **phys
     const uint64_t len = md ? md->getLength() : 0;
     if (!len || len > (1ull << 32))
         return 1;
-    if (md->prepare(kIODirectionInOut) != kIOReturnSuccess)
+    uint64_t now = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &now);
+    if (nvga_ro_memo_has(&g_ro_memo, cookie, now))
         return 1;
+    if (md->prepare(kIODirectionInOut) != kIOReturnSuccess) {
+        if (nvga_ro_memo_add(&g_ro_memo, cookie, now))
+            IOLog("NVGA: host pages of a plane (%llu bytes) not wired for writing: copied through staging\n",
+                  (unsigned long long) len);
+        return 1;
+    }
     IOByteCount seg = 0;
     const addr64_t first = md->getPhysicalSegment(0, &seg, kIOMemoryMapperNone);
     const uint64_t lead = first & 0xfffull;
@@ -281,6 +292,8 @@ static uint32_t a4_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint
         IOLog("NVGA: A4: prepare de la IOSurface 0x%x\n", p);
         return 1;
     }
+    if (!to_vram)
+        nvga_ro_memo_forget(&g_ro_memo, sys_cookie);   // wired for writing now: the host registration can be tried
     uint64_t t0 = 0, t1 = 0;
     absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
     uint32_t st = s->rm_copy(ctx, rm_memory, sys_cookie, bytes, to_vram);
@@ -309,6 +322,8 @@ static uint32_t a4_copy_rows(void *ctx, uint32_t rm_memory, uint64_t sys_cookie,
         IOLog("NVGA: A4: prepare de la IOSurface 0x%x\n", p);
         return 1;
     }
+    if (!to_vram)
+        nvga_ro_memo_forget(&g_ro_memo, sys_cookie);   // wired for writing now: the host registration can be tried
     uint64_t t0 = 0, t1 = 0;
     absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
     uint32_t st = s->rm_copy_rows(ctx, rm_memory, sys_cookie, sys_pitch, vram_pitch, row_bytes, rows, to_vram);
