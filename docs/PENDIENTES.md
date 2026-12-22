@@ -38,7 +38,7 @@ Hilo "Cerrar el reinicio único": kexts compilados y revisados (182005f3); falta
 | Qué | Nota |
 |---|---|
 | Probar brillo del monitor por DDC/CI | el bus se publica en reinicio15; el ajuste no consta probado |
-| Oír audio por HDMI/DP y volumen (U1, U3) | nunca oído |
+| Oír audio por HDMI/DP y volumen (U1, U3) | no sale salida (21-dic): falta NMHDA, reinicio16; `kernel/audio/docs/AUDIO-00-diseno.md` §5 |
 | Desenchufar/enchufar el monitor y arrancar sin monitor (F2, F3) | código hecho, sin validar |
 | Apagado/detach de XnuNvgRM que se colgaba (R1/PB16): spindump si vuelve a pasar | sin confirmar que siga |
 | Menús o contenido que no se refrescaban hasta reabrir la app (11-dic) | sin confirmar que siga |

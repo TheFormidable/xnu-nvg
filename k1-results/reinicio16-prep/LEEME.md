@@ -14,3 +14,10 @@ Compilado el 21-dic en wt-diario desde la punta 75b8f1f0 (contiene 9206ff7d PA4 
 - `tools/check_paquete.sh build/reinicio16-usb`: PAQUETE PASS (scripts ejecutables, todo 620.85.02 según DRIVER,
   los 4 kexts resuelven todos sus símbolos). `tools/check_paquete.sh --fuente`: PAQUETE PASS.
 - Falta: el bundle NVGMetal (final52), NVGGL/NVGVideo, la firma B2 y el comando de instalación.
+
+## Audio HDMI (21-dic)
+
+- NVGFramebuffer hay que recompilarlo (asociación de audio, `nvgfb_audio.inc`); el hash de la tabla queda viejo.
+- OpenCore: añadir `NMHDA.kext` (`kernel/audio/nmhda`, después de Lilu y AppleALC) y desactivar `SimpleHDA.kext`
+  (`MinKernel` 25: en Sequoia nunca cargó). Falta compilar NMHDA: necesita Lilu DEBUG y MacKernelSDK.
+- Comprobar: `sysctl debug.nmhda` y `system_profiler SPAudioDataType` (salida HDMI).

@@ -42,3 +42,11 @@ públicas (VESA E-EDID, CTA-861, ELD de Intel HDA); no se copió código de la r
 4. Orden de K1 sugerido (una sola vez): arrancar con HDMI y DP conectados y un monitor con altavoces; `ioreg -r -c NVGFramebuffer`
    (`nvg-audio`), `ioreg -c AppleHDAController`, y probar sonido por cada salida; anotar si el despertar de la función 1
    (crumb `audio-wake`) llegó a verse.
+
+## 5. Medido en Sequoia 24H241 (21-dic, RTX 5050 + MSI MP242L por HDMI)
+
+- `nvg-audio` = `HDMI:audio eld=36 sad=1`: nuestro lado detecta el audio del monitor. macOS no muestra salida HDMI.
+- La función `10de:22ec` queda sin driver: la tabla de `AppleHDAController` solo trae NVIDIA Kepler. `SimpleHDA.kext`
+  está en OpenCore con `MinKernel` 25, así que en Sequoia no carga. Esto corrige el punto 1 (`AppleHDAController` solo no basta).
+- Arreglo como la referencia: `kernel/audio/nmhda` (NMHDA, GPL-3.0) y `nvgfb_audio.inc` en NVGFramebuffer (asocia
+  pantalla y pin HDA con `audio-codec-info`/`port-number`; sin NMHDA cargado no hace nada). **Sin probar en la GPU.**
