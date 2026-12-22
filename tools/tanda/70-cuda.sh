@@ -96,7 +96,7 @@ case ",${2:-}," in *,dylib,*)
       l=$(grep -m1 '^CUBLAS_DYLIB_GPU' "$O/dylib-cublas.txt" | cut -c1-240); case "$l" in "CUBLAS_DYLIB_GPU PASS"*) c PASS dylib-cublas "${l#CUBLAS_DYLIB_GPU PASS }";; *) c FAIL dylib-cublas "${l:-sin línea CUBLAS_DYLIB_GPU: $(tail -1 "$O/dylib-cublas.txt" | cut -c1-160)}";; esac
     else c SKIP dylib-cublas "libcublas.so.12 (toolkit de CUDA) no está en el directorio del driver"; fi
     if [ -x "$X/build/cuda_libs_gpu" ]; then       # the rest of the toolkit, one library per process
-      for n in curand cufft cusparse cusolver npp nvjpeg cudnn; do
+      for n in curand cufft cusparse cusolver npp nvjpeg cudnn cupti; do
         NVG_OPTIONAL_TRACE=1 timeout 600 "$X/build/cuda_libs_gpu" $n > "$O/dylib-$n.txt" 2>&1
         l=$(grep -m1 "^CUDA_LIBS $n " "$O/dylib-$n.txt" | cut -c1-200); case "$l" in "CUDA_LIBS $n PASS"*) c PASS "dylib-$n" "en GPU, verificado por CPU";; *) c FAIL "dylib-$n" "${l:-sin línea CUDA_LIBS: $(tail -1 "$O/dylib-$n.txt" | cut -c1-160)}";; esac
       done

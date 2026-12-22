@@ -19,6 +19,6 @@ run() {  # run NAME COMMAND...
 }
 : > "$O/resumen.txt"
 [ $# = 0 ] && [ -x "$X/build/cublas_dylib_gpu" ] && run cublas "$X/build/cublas_dylib_gpu"
-[ $# = 0 ] && set -- curand cufft cusparse cusolver npp nvjpeg cudnn
+[ $# = 0 ] && set -- curand cufft cusparse cusolver npp nvjpeg cudnn cupti
 for n in "$@"; do run "$n" "$X/build/cuda_libs_gpu" "$n"; done
 echo "Listo. Resumen:"; cat "$O/resumen.txt"

@@ -58,6 +58,9 @@ if [ "${NVG_TOOLKIT_NO_EXTRAS:-0}" != 1 ]; then
   get $P/57/68/d3526394584134a23f2500833c62d3352e1feda7547041f4612b1a183aa3/nvidia_nvjpeg_cu12-12.4.0.76-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
       3888f10b32fbd58e80166c48e01073732d752fa5f167b7cb5b9615f1c6375a20 \
       nvidia/nvjpeg/lib/libnvjpeg.so.12
+  get $P/c1/2e/b84e32197e33f39907b455b83395a017e697c07a449a2b15fd07fc1c9981/nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl \
+      096bcf334f13e1984ba36685ad4c1d6347db214de03dbb6eebb237b41d9d934f \
+      nvidia/cuda_cupti/lib/libcupti.so.12
   get $P/b0/d4/61e0dbc4673928440c8be78293ae2eb8c485889d29e71b09cc3041934c59/nvidia_cudnn_cu12-9.29.0.40-py3-none-manylinux_2_27_x86_64.whl \
       d9b9184290e7f9997bcd7ccaef4e992f7f736e0717755bbd6002afac611e97aa \
       nvidia/cudnn/lib/libcudnn.so.9 nvidia/cudnn/lib/libcudnn_adv.so.9 nvidia/cudnn/lib/libcudnn_cnn.so.9 nvidia/cudnn/lib/libcudnn_engines_precompiled.so.9 nvidia/cudnn/lib/libcudnn_engines_runtime_compiled.so.9 nvidia/cudnn/lib/libcudnn_engines_tensor_ir.so.9 nvidia/cudnn/lib/libcudnn_ext.so.9 nvidia/cudnn/lib/libcudnn_graph.so.9 nvidia/cudnn/lib/libcudnn_heuristic.so.9 nvidia/cudnn/lib/libcudnn_ops.so.9
@@ -113,6 +116,8 @@ if [ "${2:-}" = sdk ]; then
         3888f10b32fbd58e80166c48e01073732d752fa5f167b7cb5b9615f1c6375a20 nvjpeg.h
     hdr $P/b0/d4/61e0dbc4673928440c8be78293ae2eb8c485889d29e71b09cc3041934c59/nvidia_cudnn_cu12-9.29.0.40-py3-none-manylinux_2_27_x86_64.whl \
         d9b9184290e7f9997bcd7ccaef4e992f7f736e0717755bbd6002afac611e97aa cudnn.h
+    hdr $P/c1/2e/b84e32197e33f39907b455b83395a017e697c07a449a2b15fd07fc1c9981/nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl \
+        096bcf334f13e1984ba36685ad4c1d6347db214de03dbb6eebb237b41d9d934f cupti.h
   fi
   echo "CUDA_SDK cabeceras en $S/include ($(ls "$S/include" | wc -l | tr -d ' ') entradas), libdevice: $(ls "$S/nvvm/libdevice")"
 fi

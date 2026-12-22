@@ -34,6 +34,7 @@ WRAPPED={**GUEST_WRAPPED,**WORKER_WRAPPED}
 
 OPTIONAL_WEAK_NULL=set('_ITM_RU1 _ITM_RU8 _ITM_addUserCommitAction _ITM_memcpyRnWt _ITM_memcpyRtWn _ZGTtnam _ZGTtdlPv __cxa_pure_virtual'.split())
 OPTIONAL_WEAK_NULL|={'strtof128','strfromf128','_ZN9__gnu_cxx21zoneinfo_dir_overrideEv'}   # libstdc++'s optional hooks
+OPTIONAL_WEAK_NULL.add('acc_get_device_type')   # CUPTI's OpenACC hook: no OpenACC runtime here
 OPTIONAL_WEAK_NULL.add('_ZTH16cufft_status_tls')   # cuFFT's TLS init hook, defined nowhere
 # libnvrtc's weak references to its builtins library, which it dlopen()s and reads with dlsym: unbound (0) at load, as in glibc
 OPTIONAL_WEAK_NULL|=set('__nvrtc_builtins__12_9_getBuiltinHeader __nvrtc_builtins__12_9_getArchBuiltins'.split())
@@ -306,7 +307,9 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   'libcudnn_engines_runtime_compiled.so.9':76,'libcudnn_engines_tensor_ir.so.9':77,'libcudnn_heuristic.so.9':78,
                   # Not NVIDIA's: the C++ runtime, libgcc's helpers and zlib those libraries are linked against
                   # (conda-forge builds, fetched by tools/cuda-toolkit.sh like the rest).
-                  'libstdc++.so.6':79,'libgcc_s.so.1':80,'libz.so.1':81}
+                  'libstdc++.so.6':79,'libgcc_s.so.1':80,'libz.so.1':81,
+                  # CUPTI: CUDA activity and callback tracing for profilers (not its hardware-metrics libraries, nvperf)
+                  'libcupti.so.12':82}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
 OPTIONAL_NEEDS={'libcublas.so.12':['libcublasLt.so.12'],

@@ -277,6 +277,13 @@ OPTIONAL_WRAPPED.update({('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'freope
 OPTIONAL_WRAPPED.update({('libc.so.6',BASE,'freopen64'):'nvg_optional_freopen',('libc.so.6',BASE,'nl_langinfo'):'nvg_nl_langinfo',
     ('libc.so.6','GLIBC_2.4','unlinkat'):'nvg_optional_unlinkat',('libc.so.6','GLIBC_2.4','fchmodat'):'nvg_optional_fchmodat',
     ('libc.so.6','GLIBC_2.6','utimensat'):'nvg_optional_utimensat'})
+# CUPTI (id 82).
+OPTIONAL_WRAPPED.update({('libc.so.6',BASE,n):'nvg_'+n for n in 'aligned_alloc basename fdatasync getpwuid wcstombs'.split()})
+OPTIONAL_WRAPPED.update({('libc.so.6',BASE,'readdir64'):'nvg_readdir',('libc.so.6',BASE,'truncate64'):'nvg_truncate',
+    ('libc.so.6',BASE,'posix_fadvise64'):'nvg_posix_fadvise',('libc.so.6',BASE,'fstatfs64'):'nvg_optional_fstatfs',
+    ('libc.so.6',BASE,'statvfs64'):'nvg_optional_statvfs',('libc.so.6','GLIBC_2.3','sendfile64'):'nvg_optional_sendfile',
+    ('libc.so.6','GLIBC_2.16','aligned_alloc'):'nvg_aligned_alloc',('libc.so.6','GLIBC_2.4','__fxstatat64'):'nvg___fxstatat',
+    ('libc.so.6','GLIBC_2.25','getentropy'):'nvg_getentropy',('libc.so.6','GLIBC_2.25','getrandom'):'nvg_getrandom'})
 OPTIONAL_RUNTIME_LOOKUP={'libcuda':[('libc.so.6','GLIBC_2.7','eventfd'),('libc.so.6','GLIBC_2.10','accept4')]}
 # Data objects (R_X86_64_GLOB_DAT to an OBJECT): the address of the bridge's own variable.
 # libgcc_s unwinder ABI for optional modules with their own static C++ runtime (rtcore): forwarded to the host
