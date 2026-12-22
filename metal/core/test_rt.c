@@ -234,7 +234,7 @@ static void cast(const struct nvg_as *as, struct hit *out, uint32_t *words /* NR
     struct nvg_cmd *c = begin();
     CHECK(nvg_compute_begin(c) == 0);
     nvg_compute_set_kernel(c, KERNEL);
-    nvg_compute_set_buffer(c, 0, nvg_as_query_storage(as), 0);
+    nvg_compute_set_buffer(c, 0, nvg_as_query_storage(as), NVG_AS_HEADER);
     nvg_compute_set_buffer(c, 1, RAYBUF, 0);
     nvg_compute_set_buffer(c, 2, RMBUF, 0);
     nvg_compute_set_buffer(c, 3, o, 0);
@@ -300,7 +300,7 @@ static void scene_tests(void)
         s.blas[i] = mk_as(&pd[i], &sz[i]);
         if (sz[i].build_scratch > scratch_need) scratch_need = sz[i].build_scratch;
         CHECK(nvg_as_type(s.blas[i]) == 0 && nvg_as_handle(s.blas[i]) == VK_NULL_HANDLE);
-        CHECK(nvg_as_address(s.blas[i]) == nvg_as_storage(s.blas[i])->address && nvg_as_size(s.blas[i]) >= sz[i].as_size);
+        CHECK(nvg_as_address(s.blas[i]) == nvg_as_storage(s.blas[i])->address + NVG_AS_HEADER && nvg_as_size(s.blas[i]) >= sz[i].as_size);
     }
     printf("  sizes: quad %llu/%llu, triangle %llu/%llu, box %llu/%llu bytes (structure/scratch)\n", (unsigned long long)sz[0].as_size,
            (unsigned long long)sz[0].build_scratch, (unsigned long long)sz[1].as_size, (unsigned long long)sz[1].build_scratch,

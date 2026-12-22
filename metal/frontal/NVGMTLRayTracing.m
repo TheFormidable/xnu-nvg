@@ -365,7 +365,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
         return;
     }
     [self.nvgCommandBuffer keep:as];
-    nvg_compute_set_buffer(self.core, (uint32_t)index, nvg_as_query_storage(a), 0);
+    nvg_compute_set_buffer(self.core, (uint32_t)index, nvg_as_query_storage(a), NVG_AS_HEADER);
 }
 @end
 @implementation NVGMTLRenderCommandEncoder (RayTracing)
@@ -374,7 +374,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
     struct nvg_as *a = NVGMTLAccelerationStructureCore(as);
     if (as && !a) { [self.nvgCommandBuffer failEncoding:NVGMTLError(MTLCommandBufferErrorInvalidResource, @"setAccelerationStructure: not an NVGMetal acceleration structure")]; return; }
     if (as) [self.nvgCommandBuffer keep:as];
-    nvg_render_set_buffer(self.core, stage, (uint32_t)index, a ? nvg_as_query_storage(a) : NULL, 0);
+    nvg_render_set_buffer(self.core, stage, (uint32_t)index, a ? nvg_as_query_storage(a) : NULL, a ? NVG_AS_HEADER : 0);
 }
 - (void)setVertexAccelerationStructure:(id<MTLAccelerationStructure>)as atBufferIndex:(NSUInteger)index
 {

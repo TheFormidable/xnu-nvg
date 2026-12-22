@@ -52,10 +52,10 @@ struct nvg_as {
     uint32_t geo;
     struct nvg_as *next, **prev;    /* rt_dev's list of live structures */
     /* curve geometries: the boxes the kernel writes (read by this and later refits) and the table intersection reads */
-    struct nvg_buffer *curve_boxes, *curve_table;
+    struct nvg_buffer *curve_boxes, *curve_table, *curve_array;   /* array: instance structures over curves */
 };
 
-struct convert_push { uint64_t src, dst, table, live; uint32_t count, stride, mode, nblas, base, pad; };
+struct convert_push { uint64_t src, dst, table, live, curves; uint32_t count, stride, mode, nblas, base, pad; };
 struct curve_push { uint64_t points, radii, indices, boxes; uint32_t point_stride, radius_stride, flags, count; };
 enum { CONV_ROW_MAJOR = 1, CONV_USER_ID = 2, CONV_MATRIX = 4, CONV_INDIRECT = 8 };
 /* the conversion kernel (nvg_as_convert.comp): push constants only, every buffer by address */
@@ -199,6 +199,7 @@ static const struct vkfmt *fmt_of(uint32_t metal)
 }
 
 struct geoms {
+    int curves;               /* an instance build over structures with curves */
     struct curve_push *curve; size_t ncurve, capcurve;   /* boxes: offsets into the structure's box buffer */
     uint64_t curve_box_bytes; struct nvg_as_curve_entry *entry;
     struct convert_push *conv; size_t nconv, capconv;
@@ -289,13 +290,13 @@ static int in_buffer(const struct nvg_buffer *b, uint64_t off, uint64_t len) { r
 /* c == NULL: a size query (no addresses, no conversions) */
 /* indirect descriptors name a primitive structure by its resource id (the query address): the built ones alive now,
  * sorted by id, for the conversion kernel to search */
-struct live { uint64_t id, address; uint32_t geo, pad[3]; };
+struct live { uint64_t id, address, curve; uint32_t geo, pad; };
 static int live_cmp(const void *a, const void *b)
 {
     const uint64_t x = ((const struct live *)a)->id, y = ((const struct live *)b)->id;
     return x < y ? -1 : x > y;
 }
-static int live_table(struct nvg_cmd *c, struct geoms *o, VkDeviceAddress *address, uint32_t *count)
+static int live_table(struct nvg_cmd *c, struct geoms *o, VkDeviceAddress *address, uint32_t *count, int *curves)
 {
     struct rt_dev *rt = rt_get(c->d);
     uint32_t n = 0, k = 0;
@@ -307,7 +308,8 @@ static int live_table(struct nvg_cmd *c, struct geoms *o, VkDeviceAddress *addre
     struct live *t = cpu;
     for (struct nvg_as *a = rt->list; a && k < n; a = a->next) {
         if (!(a->type == NVG_AS_PRIMITIVE && a->built && a->wrap)) continue;
-        t[k++] = (struct live){ nvg_as_query_address(a), nvg_as_address(a), a->geo, { 0 } };
+        t[k++] = (struct live){ nvg_as_query_address(a), nvg_as_address(a), nvg_as_curve_table(a), a->geo, 0 };
+        if (a->curve_table) { *curves = 1; if (use_add(o, a->curve_table, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto done; }
         if (use_add(o, a->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ)) goto done;
     }
     qsort(t, k, sizeof *t, live_cmp);
@@ -369,18 +371,19 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                 uint32_t nt = desc->nblas;
                 if (indirect) {
                     live = desc->count->address + desc->count_offset;
-                    if (live_table(c, o, &ta, &nt)) { nvg_say(why, n, "upload memory for the live structures"); goto fail; }
+                    if (live_table(c, o, &ta, &nt, &o->curves)) { nvg_say(why, n, "upload memory for the live structures"); goto fail; }
                     if (use_add(o, desc->count, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ)) goto oom;
                 } else {
                     void *tcpu;
-                    if (nvg_cmd_upload(c, (nt ? nt : 1) * 16u, 16, &tcpu, &b, &off, &ta)) { nvg_say(why, n, "upload memory for %u instanced structures", nt); goto fail; }
-                    uint32_t *t = tcpu;
+                    if (nvg_cmd_upload(c, (nt ? nt : 1) * (uint32_t)sizeof(struct live), 16, &tcpu, &b, &off, &ta)) { nvg_say(why, n, "upload memory for %u instanced structures", nt); goto fail; }
+                    struct live *t = tcpu;
                     for (uint32_t i = 0; i < nt; i++) {
-                        uint64_t ba = nvg_as_address(desc->blas[i]);
-                        memcpy(t + 4 * i, &ba, 8); t[4 * i + 2] = desc->blas[i]->geo; t[4 * i + 3] = 0;
+                        const struct nvg_as *x2 = desc->blas[i];
+                        t[i] = (struct live){ 0, nvg_as_address(x2), nvg_as_curve_table(x2), x2->geo, 0 };
+                        if (x2->curve_table) o->curves = 1;
                     }
                 }
-                if (conv_add(o, (struct convert_push){ desc->instances->address + desc->instances_offset, a, ta, live, desc->ninstances, stride,
+                if (conv_add(o, (struct convert_push){ desc->instances->address + desc->instances_offset, a, ta, live, 0, desc->ninstances, stride,
                              (desc->matrix_row_major ? CONV_ROW_MAJOR : 0) | (desc->instance_type == NVG_AS_INSTANCE_USER_ID ? CONV_USER_ID : 0) |
                              (indirect ? CONV_INDIRECT : 0), nt, 0, 0 })) goto oom;
             }
@@ -434,7 +437,7 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                     VkDeviceAddress a; void *cpu; VkBuffer b; uint64_t off;
                     if (nvg_cmd_upload(c, 48, 16, &cpu, &b, &off, &a)) { nvg_say(why, n, "upload memory for a transformation matrix"); goto fail; }
                     t->transformData.deviceAddress = a;
-                    if (conv_add(o, (struct convert_push){ s->transform->address + s->transform_offset, a, 0, 0, 1, 48,
+                    if (conv_add(o, (struct convert_push){ s->transform->address + s->transform_offset, a, 0, 0, 0, 1, 48,
                                  CONV_MATRIX | (s->transform_row_major ? CONV_ROW_MAJOR : 0), 0, 0, 0 })) goto oom;
                     if (use_add(o, s->transform, NVG_STAGE_AS_BUILD | NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ)) goto oom;
                 }
@@ -521,7 +524,7 @@ int nvg_as_create(struct nvg_device *d, uint64_t size, struct nvg_as **out, char
     struct nvg_as *a = calloc(1, sizeof *a);
     if (!a) { nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     size = (size + 255) & ~255ull;
-    int r = nvg_buffer_create(d, size, NVG_STORAGE_PRIVATE, &a->storage);
+    int r = nvg_buffer_create(d, size + NVG_AS_HEADER, NVG_STORAGE_PRIVATE, &a->storage);
     if (r) { free(a); nvg_say(why, n, "storage for %llu bytes: %d", (unsigned long long)size, r); return r; }
     a->storage->accel = 1;
     a->d = d; a->size = size;
@@ -536,10 +539,10 @@ int nvg_as_create(struct nvg_device *d, uint64_t size, struct nvg_as **out, char
     return 0;
 }
 uint64_t nvg_as_size(const struct nvg_as *a) { return a->size; }
-VkDeviceAddress nvg_as_address(const struct nvg_as *a) { return a->storage->address; }
+VkDeviceAddress nvg_as_address(const struct nvg_as *a) { return a->storage->address + NVG_AS_HEADER; }
 const struct nvg_buffer *nvg_as_storage(const struct nvg_as *a) { return a->storage; }
 const struct nvg_buffer *nvg_as_query_storage(const struct nvg_as *a) { return a->wrap ? a->wrap->storage : a->storage; }
-VkDeviceAddress nvg_as_query_address(const struct nvg_as *a) { return nvg_as_query_storage(a)->address; }
+VkDeviceAddress nvg_as_query_address(const struct nvg_as *a) { return nvg_as_query_storage(a)->address + NVG_AS_HEADER; }
 VkAccelerationStructureKHR nvg_as_handle(const struct nvg_as *a) { return a->handle; }
 uint32_t nvg_as_type(const struct nvg_as *a) { return a->type; }
 nvg_rid nvg_as_rid(const struct nvg_as *a) { return a->storage->rid; }
@@ -563,6 +566,7 @@ void nvg_as_destroy(struct nvg_device *d, struct nvg_as *a)
     if (a->wrap_inst) { nvg_buffer_destroy(d, a->wrap_inst); a->wrap_inst = NULL; }
     if (a->curve_boxes) { nvg_buffer_destroy(d, a->curve_boxes); a->curve_boxes = NULL; }
     if (a->curve_table) { nvg_buffer_destroy(d, a->curve_table); a->curve_table = NULL; }
+    if (a->curve_array) { nvg_buffer_destroy(d, a->curve_array); a->curve_array = NULL; }
     struct rt_dev *lr = rt_get(d);
     if (lr && a->prev) {
         pthread_mutex_lock(&lr->list_mu);
@@ -593,13 +597,13 @@ static int as_ensure(struct nvg_cmd *c, struct nvg_as *a, uint32_t type)
                                             a->type == NVG_AS_INSTANCE ? "instance" : "primitive", type == NVG_AS_INSTANCE ? "instance" : "primitive"); rc = -1; }
         goto out;
     }
-    VkAccelerationStructureCreateInfoKHR ci = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR, NULL, 0, a->storage->buffer, 0,
+    VkAccelerationStructureCreateInfoKHR ci = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR, NULL, 0, a->storage->buffer, NVG_AS_HEADER,
                                                 a->size, vk_type(type), 0 };
     VkResult r = rt->Create(a->d->dev, &ci, NULL, &a->handle);
     if (r) { a->handle = VK_NULL_HANDLE; nvg_cmd_fail(c, r, "vkCreateAccelerationStructureKHR: %d", r); rc = -1; goto out; }
     VkAccelerationStructureDeviceAddressInfoKHR ai = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR, NULL, a->handle };
     VkDeviceAddress addr = rt->Address(a->d->dev, &ai);
-    if (addr != a->storage->address) {
+    if (addr != nvg_as_address(a)) {
         rt->Destroy(a->d->dev, a->handle, NULL); a->handle = VK_NULL_HANDLE;
         nvg_cmd_fail(c, -1, "the driver gives an acceleration structure the address 0x%llx, not its storage's 0x%llx",
                      (unsigned long long)addr, (unsigned long long)a->storage->address);
@@ -659,11 +663,22 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
         if (dst != src && dst->size < src->size) { nvg_cmd_fail(c, -1, "refit destination is smaller than its source"); goto done; }
     }
     if (g.ncurve && curve_prepare(c, dst, &g)) goto done;
+    if (!g.ncurve && desc->type == NVG_AS_PRIMITIVE && dst->curve_table) { nvg_buffer_destroy(d, dst->curve_table); dst->curve_table = NULL; }
+    VkDeviceAddress curves = 0;
+    if (desc->type == NVG_AS_INSTANCE && g.curves) {
+        const uint64_t need = (desc->ninstances ? desc->ninstances : 1) * 8ull;
+        if (dst->curve_array && dst->curve_array->length < need) { nvg_buffer_destroy(d, dst->curve_array); dst->curve_array = NULL; }
+        if (!dst->curve_array && nvg_buffer_create(d, need, NVG_STORAGE_PRIVATE, &dst->curve_array)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "curve table array"); goto done; }
+        curves = dst->curve_array->address;
+        for (size_t i = 0; i < g.nconv; i++) g.conv[i].curves = curves;
+        if (use_add(&g, dst->curve_array, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); goto done; }
+    }
     if (as_ensure(c, dst, desc->type)) goto done;
     bi.dstAccelerationStructure = dst->handle;
     if (update) bi.srcAccelerationStructure = src->handle;
     bi.scratchData.deviceAddress = scratch->address + scratch_off;
-    if (use_add(&g, dst->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE) ||
+    if (use_add(&g, dst->storage, NVG_STAGE_AS_BUILD | (desc->type == NVG_AS_INSTANCE ? VK_PIPELINE_STAGE_2_TRANSFER_BIT : 0),
+                NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE | (desc->type == NVG_AS_INSTANCE ? VK_ACCESS_2_TRANSFER_WRITE_BIT : 0)) ||
         use_add(&g, scratch, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE) ||
         (update && src != dst && use_add(&g, src->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ))) {
         nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); goto done;
@@ -672,6 +687,8 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
     const VkAccelerationStructureBuildRangeInfoKHR *pr = g.range;
     convert_record(c, rt, &g);
     curve_record(c, rt, &g);
+    if (desc->type == NVG_AS_INSTANCE) c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->storage->buffer, 0, 4, (uint32_t)curves),
+        c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->storage->buffer, 4, 4, (uint32_t)(curves >> 32));
     rt->Build(nvg_cb_vk(c->cb), 1, &bi, &pr);
     dst->built = 1; dst->built_usage = desc->usage; dst->ngeom = g.n; dst->nprim = g.nprim;
     if (desc->type == NVG_AS_PRIMITIVE) dst->geo = geo;
@@ -765,6 +782,31 @@ int nvg_as_refit(struct nvg_cmd *c, struct nvg_as *src, const struct nvg_as_desc
     return build_common(c, src, dst ? dst : src, desc, scratch, off, 1) || wrap_build(c, dst ? dst : src) ? -1 : 0;
 }
 
+/* an instance structure's header (its per-instance curve tables): the copy gets its own array */
+static int header_copy(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst)
+{
+    struct nvg_device *d = c->d;
+    if (dst->curve_array) { nvg_buffer_destroy(d, dst->curve_array); dst->curve_array = NULL; }
+    if (src->curve_array && nvg_buffer_create(d, src->curve_array->length, NVG_STORAGE_PRIVATE, &dst->curve_array)) {
+        nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "curve table array"); return -1;
+    }
+    struct nvg_hz_use u[3] = { { dst->storage->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, 0 } };
+    size_t n = 1;
+    if (dst->curve_array) {
+        u[n++] = (struct nvg_hz_use){ src->curve_array->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, 0 };
+        u[n++] = (struct nvg_hz_use){ dst->curve_array->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, 0 };
+    }
+    if (nvg_cmd_point(c, u, n)) return -1;
+    const uint64_t at = dst->curve_array ? dst->curve_array->address : 0;
+    VkCommandBuffer cb = nvg_cb_vk(c->cb);
+    d->vk.CmdFillBuffer(cb, dst->storage->buffer, 0, 4, (uint32_t)at);
+    d->vk.CmdFillBuffer(cb, dst->storage->buffer, 4, 4, (uint32_t)(at >> 32));
+    if (dst->curve_array) {
+        VkBufferCopy r = { 0, 0, src->curve_array->length };
+        d->vk.CmdCopyBuffer(cb, src->curve_array->buffer, dst->curve_array->buffer, 1, &r);
+    }
+    return 0;
+}
 static int copy_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst, VkCopyAccelerationStructureModeKHR mode)
 {
     if (c->error) return -1;
@@ -774,6 +816,7 @@ static int copy_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst
     if (!src->built) { nvg_cmd_fail(c, -1, "copy of an acceleration structure that was never built"); return -1; }
     if (mode == VK_COPY_ACCELERATION_STRUCTURE_MODE_CLONE_KHR && dst->size < src->size) { nvg_cmd_fail(c, -1, "copy destination is smaller than its source"); return -1; }
     if (as_ensure(c, dst, src->type)) return -1;
+    if (src->type == NVG_AS_INSTANCE && header_copy(c, src, dst)) return -1;
     /* rayTracingMaintenance1 is not enabled: the copy runs in the BUILD stage (the COPY stage needs that extension) */
     struct nvg_hz_use u[2] = { { src->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ, 0 },
                                { dst->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_WRITE | NVG_ACCESS_AS_READ, 0 } };

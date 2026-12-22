@@ -80,6 +80,9 @@ struct nvg_as_sizes { uint64_t as_size, build_scratch, refit_scratch; };
 
 /* 0, or the GPU address of the structure's curve table (struct nvg_as_curve_entry per geometry) */
 VkDeviceAddress nvg_as_curve_table(const struct nvg_as *as);
+/* the bytes of a structure's storage before the structure: the shader reads at (structure address - NVG_AS_HEADER) the
+ * address of a per-instance array of curve tables (0: no curves) */
+#define NVG_AS_HEADER 256u
 /* 1 when the device can build acceleration structures (caps.accel_struct) */
 int nvg_rt_supported(const struct nvg_device *d);
 /* accelerationStructureSizesWithDescriptor: 0, or -1 with the reason. Needs no buffers. */
