@@ -28,6 +28,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | Fallos sueltos de `metal/core/test_core.sh` en CI (47f65b9, e497558, 010e151, 6e3779c): sin reproducir en la nube (22-dic); desde ahora el fallo deja sus últimas líneas como anotación del run (`gh api …/check-runs/<id>/annotations`) | esperar al próximo fallo |
 | Borrar las ramas `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (ya traído lo útil, 22-dic) | Isaac |
 | PolyStrata CUDA genera a 49,9 t/s y llama.cpp a 54 t/s con Qwen3.5-9B Q4_K_M (RTX 5050, mismo prompt): medido 22-dic: real (+8,4%, IC95 8,2-8,6%), ambos al 100% de GPU y 130 W; memoria 88% contra 94%: son los kernels de decode de PolyStrata. Falta perfilarlos por kernel y mejorarlos (importante para Isaac) | Portar PolyStrata a Mac Intel |
+| PolyStrata CUDA, tests en GPU: 60 de 248 con el código actual, fallan gemm_w16_parity y prefill_fused_iq_test_q2n (con el anterior también native_dense_parity, native_dense_types_parity, poly_bell_test); causa sin mirar. Comando para retomar en docs/MAC_INTEL_CUDA.md del fork (experimental/macos-intel-cuda) | Portar PolyStrata a Mac Intel |
 | RTD3/GC6 y ACPI (PB20), P3 | sin hilo |
 
 ## B. Solo se verifica en el Mac
