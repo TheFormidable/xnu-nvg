@@ -5,7 +5,7 @@ trabajo abierto antes: si falla, se pierde la sesión.
 
 ## 1. Activar (una vez)
 
-Instalar el bundle (`sudo tools/nvgmetal_install.sh install <bundle>`), y luego:
+Instalar el bundle (`sudo metal/install/nvgmetal_install.sh install <bundle>`), y luego:
 
 ```sh
 f=/Users/Shared/xnu-nvg/env.txt; grep -q '^NVG_RECOVER=1$' "$f" 2>/dev/null || echo NVG_RECOVER=1 >> "$f"; mkdir -p /Users/Shared/xnu-nvg/live; sudo reboot
@@ -41,4 +41,4 @@ fallo ya no vale y el fallo no se repite.
 sed -i '' '/^NVG_RECOVER=1$/d' /Users/Shared/xnu-nvg/env.txt; sudo rm -f /Users/Shared/xnu-nvg/live/FAULT_TEST-WindowServer
 ```
 
-El bundle anterior se repone con `sudo tools/nvgmetal_install.sh install <bundle anterior>` y un reinicio.
+El bundle anterior se repone con `sudo metal/install/nvgmetal_install.sh install <bundle anterior>` y un reinicio.
