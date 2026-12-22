@@ -66,6 +66,13 @@ paquete() {
     [ -z "$other" ] && ok "todo el paquete es NVIDIA $V" || bad "piezas con otra versión que $V:
 $other"
   fi
+  # 6) a published package (NVIDIA.env, or XNVG_SIN_NVIDIA=1) holds no ELF, GSP firmware or signed twin of NVIDIA's
+  if [ "${XNVG_SIN_NVIDIA:-0}" = 1 ]; then
+    local nv; nv=$(find "$P" -type f \( -name '*.so' -o -name '*.so.*' -o -name '*.nvgx' -o -name 'gsp_*.bin' -o -name 'ucodes_*.bin' -o -name '*.run' \) | head -5)
+    [ -n "$nv" ] || nv=$(find "$P" -type f -exec sh -c '[ "$(head -c4 "$1" | od -An -tx1 | tr -d " \n")" = 7f454c46 ] && echo "$1"' _ {} \; | head -5)
+    [ -z "$nv" ] && ok "el paquete no lleva nada de NVIDIA" || bad "lleva archivos de NVIDIA:
+$nv"
+  fi
   # 5) undefined symbols of every kext, against the kexts of the package it declares in OSBundleLibraries
   local k ids libs id pv r prov
   KX=$(find -L "$P" -name '*.kext' -type d -prune ! -path '*/efi-kexts/*' | sort)   # bash 3.2 (macOS): no mapfile/declare -A

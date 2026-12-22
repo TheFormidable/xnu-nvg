@@ -1,0 +1,28 @@
+#!/bin/bash
+# Host test of tools/nvidia.sh: a fake tanda loses NVIDIA's files (quitar) and gets them back from a fake .run (poner).
+set -eu
+X=$(cd "$(dirname "$0")/../.." && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+V=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import driver_versions as d; print(d.DEFAULT_VERSION)' "$X")
+d=$T/tanda; L=$d/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V
+mkdir -p "$L/firmware" "$d/firmware/$V" "$T/run/sub/firmware"
+echo lib-one > "$T/run/sub/libA.so.$V"; echo lib-two > "$T/run/libB.so.$V"; echo fw > "$T/run/sub/firmware/gsp_ga10x.bin"
+cp "$T/run/sub/libA.so.$V" "$L/"; cp "$T/run/libB.so.$V" "$L/"; cp "$T/run/libB.so.$V" "$L/libB.so.1"
+cp "$T/run/sub/firmware/gsp_ga10x.bin" "$L/firmware/"; cp "$T/run/sub/firmware/gsp_ga10x.bin" "$d/firmware/$V/"
+echo '{}' > "$d/firmware/$V/manifest.json"; echo twin > "$L/libA.so.$V.nvgx"; echo "$V" > "$d/DRIVER"; echo ours > "$d/nuestro"
+(cd "$d" && find . -type f | sed 's#^\./##' | xargs sha256sum > SHA256SUMS)
+cp -R "$d" "$T/antes"
+bash "$X/tools/nvidia.sh" quitar "$d"
+left=$(grep -rlE '^(lib-one|lib-two|fw|twin)$' "$d" || true)
+[ -z "$left" ] || { echo "FAIL queda NVIDIA: $left"; exit 1; }
+[ -f "$d/AMFI-OFF" ] && [ -f "$d/nuestro" ] && (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "FAIL paquete"; exit 1; }
+tar -cf - -C "$T/run" . | zstd -q > "$T/payload.zst"
+{ printf '#!/bin/sh\nskip=4\n# cabecera\n'; cat "$T/payload.zst"; } > "$T/fake.run"
+sed -i "s/^NV_SHA=.*/NV_SHA=$(sha256sum "$T/fake.run" | awk '{print $1}')/" "$d/NVIDIA.env"
+XNVG_CACHE=$T/cache bash "$X/tools/nvidia.sh" poner "$d" "$T/fake.run"
+for f in "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/libA.so.$V" "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/libB.so.1" \
+         "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/firmware/gsp_ga10x.bin" "firmware/$V/gsp_ga10x.bin"; do
+  cmp "$d/$f" "$T/antes/$f" || { echo "FAIL $f"; exit 1; }
+done
+echo bad >> "$T/fake.run"
+if XNVG_CACHE=$T/cache bash "$X/tools/nvidia.sh" poner "$d" "$T/fake.run" 2>/dev/null; then echo "FAIL aceptó un .run alterado"; exit 1; fi
+echo TEST_NVIDIA PASS

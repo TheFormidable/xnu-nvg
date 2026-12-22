@@ -4,7 +4,7 @@
 #   xnvg                     igual que "xnvg estado"
 #   xnvg estado              diagnóstico legible sin sudo: OK / AVISO / FALLO por línea y qué hacer
 #   sudo xnvg instalar [DIR] todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
-#                            firmware si falta, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
+#                            baja de NVIDIA lo que es de NVIDIA (.run con SHA-256; vale uno ya en Descargas), firmware, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
@@ -89,6 +89,12 @@ preflight() { # DIR: everything checked before anything changes
 
 instalar() {
   root instalar; local d; d=$(payload "${1:-}") || true; preflight "$d"
+  if [ -f "$d/NVIDIA.sha256" ]; then   # published package: NVIDIA's files come from NVIDIA, before anything changes
+    local w; w=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local)
+    rm -rf "$w"; mkdir -p "$S/tandas"; cp -Rp "$d" "$w" || die "no pude copiar el paquete a $w"
+    "$X/tools/nvidia.sh" poner "$w" || die "no pude preparar los archivos de NVIDIA; no se ha cambiado nada del sistema"
+    d=$w
+  fi
   mkdir -p "$S"; local log=$S/instalar-$(date +%Y%m%d-%H%M%S).log
   echo "Instalando desde $d (registro: $log)"
   {

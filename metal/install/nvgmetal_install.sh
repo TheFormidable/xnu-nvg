@@ -105,11 +105,13 @@ ws_check() {
   local probs
   if probs=$(nvgb_verify "$B"); then wsl PASS "bundle $B: check"; else wsl FAIL "bundle $B: $(echo "$probs" | head -3 | tr '\n' ' ')"; fi
   # nm's whole output first: with pipefail, grep -q stopping early would kill nm by SIGPIPE (141) on a large binary
+  if nvgb_devtools; then
   local syms; syms=$(nm -U "$B/Contents/MacOS/NVGMetal" 2>/dev/null || true)
   grep -q "_OBJC_CLASS_\$_$WS_CLASS\$" <<< "$syms" \
     && wsl PASS "NVGMetal defines $WS_CLASS (nm)" || wsl FAIL "NVGMetal does not define _OBJC_CLASS_\$_$WS_CLASS (nm -U)"
   local a; a=$(lipo -archs "$B/Contents/MacOS/NVGMetal" 2>/dev/null || true)
   [[ " $a " == *" x86_64 "* ]] && wsl PASS "arch $a" || wsl FAIL "arch '$a': WindowServer here is x86_64"
+  else wsl INFO "sin Command Line Tools: nm/lipo no se comprueban"; fi
   wsl INFO "variant $(nvgb_variant "$B")"
   # 3. _windowserver reaches it: every folder on the way searchable by others
   local d=$GPUB
