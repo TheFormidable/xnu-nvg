@@ -5862,6 +5862,13 @@ static int run(int argc, const char *const *argv, Io *io) {
     // turns the arrays back into the table's values, so no generic pointer to private memory reaches NVIDIA's compiler
     // (ndArrayConvolution2D kept one in _MPSNDArrays and the GLV compiler faulted on it)
     if (X.bufArr) {
+      // TEMPORARY (PB7): a buffer array in a kernel that calls stitched functions (!air.signature: Apple's stitcher,
+      // MPSGraph's DAGs) translates and runs, but MPSGraph's convolution read zeros on the RTX 5050 (its loads, its
+      // threadgroup staging and its multiply all checked good; the accumulation was not isolated). Refused with a
+      // reason until it is, so the app gets an error and not wrong results. Plain buffer arrays, linked [[visible]]
+      // functions and threadgroup loops are verified (tools/tanda/sondas/bufarr.m) and not refused.
+      if (X.M.getNamedMetadata("air.signature"))
+        fail("resource", "a buffer array in a kernel that calls stitched functions: result not verified yet (PB7)");
       LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
       PassBuilder pb;
       pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);

@@ -293,7 +293,7 @@ static void graph_case(id<MTLCommandQueue> q, unsigned W, unsigned H, unsigned c
             if (e > maxerr) maxerr = e;
             if (fabs(s) > maxref) maxref = fabs(s);
             if (e > 2e-2 * (1 + fabs(s))) bad++;
-            if (getenv("WINO_ENC") && yy == 0 && xx < 2 && o < 4) printf("VAL y0 x%u o%u got %g ref %g\n", xx, o, gv, s);
+            if (getenv("WINO_ENC") && yy == 0 && xx < (getenv("WINO_VALALL") ? 4 : 2) && o < (getenv("WINO_VALALL") ? 32 : 4)) printf("VAL y0 x%u o%u got %g ref %g\n", xx, o, gv, s);
         }
         const BOOL ok = !bad && !nan;
         if (!ok) fails++;
