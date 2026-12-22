@@ -42,8 +42,8 @@ int main(void)
     memset(&a, 0, sizeof a);
     unsetenv("NVGMETAL_MFX_PROBE_JITTER");
     nvg_ngx_conventions(&a, 1);
-    /* the card round of 18-dic: SR/DLAA on with jitter +1 (H1, H2); reactive mask (H3) and RR (H4) not yet */
-    CHECK(a.conventions_validated && a.jitter_sign == 1 && !a.mask_validated && !a.rr_validated, "measured conventions without a hypothesis");
+    /* the card round of 18-dic: SR/DLAA on with jitter +1 (H1, H2); reactive mask passed (H3, 22-dic); RR (H4) not yet */
+    CHECK(a.conventions_validated && a.jitter_sign == 1 && a.mask_validated && !a.rr_validated, "measured conventions without a hypothesis");
     setenv("NVGMETAL_MFX_PROBE_JITTER", "-1", 1);
     nvg_ngx_conventions(&a, 0);
     CHECK(a.jitter_sign == 1 && !a.rr_validated, "the hypothesis is for the probe only");

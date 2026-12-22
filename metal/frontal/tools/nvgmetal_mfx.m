@@ -1,8 +1,9 @@
 /* H3: MetalFX's reactive mask reaches DLSS. A static fine pattern is sampled with a jittered camera for 32 frames. With
  * the mask at 0 DLSS accumulates the frames and nears the true picture; with the mask at 1 it must drop the history, so
- * the error against the true picture (supersampled per output pixel) has to be clearly larger.
+ * the error against the true picture (supersampled per output pixel) would be clearly larger if the model honoured it.
+ * 22-dic, DLSS 310.9.16 default (transformer) model: equal errors (H3 "FAIL"), NVIDIA ignores the hint there.
  * clang -fobjc-arc -framework Metal -framework MetalFX -framework Foundation -framework IOKit nvgmetal_mfx.m
- * run: NVGMETAL_MFX_PROBE=1 NVGMETAL_MFX_PROBE_MASK=1 ./nvgmetal_mfx NVGMetal.bundle   (the bundle as in nvgmetal_rt) */
+ * run: NVGMETAL_MFX_PROBE=1 ./nvgmetal_mfx NVGMetal.bundle   (the bundle as in nvgmetal_rt) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <MetalFX/MetalFX.h>
