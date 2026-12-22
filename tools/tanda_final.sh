@@ -21,12 +21,21 @@ set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
 DIR=${2:-$X/build/final}
 L=/Users/Shared/xnu-nvg/live
+usb_efi() {   # the OpenCore stick's partition: named EFI, or else (22-dic: the FAT lost its name, "NO NAME") the external one with OpenCore on it
+  local d v
+  d=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$d" ] && { echo "$d"; return; }
+  for d in $(diskutil list external physical | awk '$NF ~ /^disk[0-9]+s[0-9]+$/{print $NF}'); do
+    diskutil mount "$d" >/dev/null 2>&1 || continue
+    v=$(diskutil info "$d" | sed -n 's/^ *Mount Point: *//p')
+    [ -f "$v/EFI/OC/config.plist" ] && { echo "$d"; return; }
+  done
+}
 case "${1:-}" in
 instalar)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   [ -d "$DIR" ] || { echo "no existe $DIR"; exit 2; }
   if [ -d "$DIR/nvgrm" ]; then   # the stick first: check_paquete resolves NMHDA's Lilu against the OpenCore that will load it
-    D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
+    D=$(usb_efi); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
     diskutil mount "$D" >/dev/null; V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
     [ -d "$V/EFI/OC/Kexts" ] || { echo "FALLO: $D montada en '$V' sin EFI/OC/Kexts"; exit 1; }
     export NVG_EXTRA_KEXTS="$V/EFI/OC/Kexts"
@@ -53,7 +62,7 @@ instalar)
     rm -rf "$P/NVGVideoDecoder.bundle.tmp"; [ -d "$P/NVGVideoDecoder.bundle" ] || { echo "FALLO vtplugin"; exit 1; }
   fi
   if [ -d "$DIR/nvgrm" ]; then
-    D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
+    D=$(usb_efi); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
     diskutil mount "$D" >/dev/null; V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
     DSP=(); [ -d "$DIR/nvgdisplay" ] && DSP=(--display "$DIR/nvgdisplay")
     [ -d "$DIR/nmhda" ] && DSP+=(--nmhda "$DIR/nmhda")   # NMHDA after Lilu and AppleALC; SimpleHDA off (k1_usb.sh)
