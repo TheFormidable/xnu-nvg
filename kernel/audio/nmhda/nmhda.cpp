@@ -3,6 +3,10 @@
 // NMHDA adds NVIDIA HD Audio device IDs to AppleHDAController's table. When
 // AppleALC applies its shared Intel device-ID spoof, AppleHDA's native
 // HwFactoryPrefixTranslation restores the NVIDIA ID before codec probing.
+//
+// Copyright (c) 2026 NullMoth Systems. SPDX-License-Identifier: GPL-3.0-only
+// Modified 2026-12-21 (TheFormidable, xnu-nvg): inert at boot. NVIDIA audio functions are refused and not rematched
+// until root writes `sysctl debug.nmhda_on=1` with the desktop up (a boot with NMHDA active stayed black).
 
 // Lilu's bundled headers trigger these warnings; NMHDA source remains checked.
 #pragma clang diagnostic push
@@ -132,7 +136,14 @@ static bool restoreNvidiaDeviceId(IOService *self, IOService *provider) {
     if (entries) entries->release();
     return ok;
 }
+// Both stay 0 through boot; nothing in the kext sets gEnabled by itself.
+static int gEnabled;   // written once by root: debug.nmhda_on=1
+static bool gReady;    // probe/start wrapped and the table accepts the NVIDIA function
 static IOService *wrapProbe(IOService *self, IOService *provider, SInt32 *score) {
+    if (!gEnabled && isNvidiaAudio(provider)) {
+        report("probe", "probe %s held until debug.nmhda_on=1", provider->getName());
+        return nullptr;
+    }
     if (isNvidiaAudio(provider) && !restoreNvidiaDeviceId(self, provider)) {
         report("probe", "cannot prepare NVIDIA native device-id translation");
         return nullptr;
@@ -186,6 +197,18 @@ static void rematchNvidiaAudio() {
     report("nmhda-rematch", "matching restarted on %lu NVIDIA audio function(s)", (unsigned long)n);
 }
 
+static int sysctlEnable SYSCTL_HANDLER_ARGS {
+    int value = gEnabled;
+    int err = sysctl_handle_int(oidp, &value, 0, req);
+    if (err || !req->newptr) return err;
+    if (value != 1) return EINVAL;          // one way: a reboot turns it off
+    if (!gReady) return ENXIO;              // hooks not in place, see debug.nmhda
+    if (!gEnabled) { gEnabled = 1; rematchNvidiaAudio(); }
+    return 0;
+}
+SYSCTL_PROC(_debug, OID_AUTO, nmhda_on, CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_KERN, nullptr, 0, sysctlEnable, "I",
+            "write 1 (root) to attach NVIDIA HDMI/DP audio");
+
 static void onHdaLoaded(void *, KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
     if (orgProbe) return;
     auto probe = patcher.solveSymbol(index, "__ZN18AppleHDAController5probeEP9IOServicePi", address, size);
@@ -210,11 +233,10 @@ static void onHdaLoaded(void *, KernelPatcher &patcher, size_t index, mach_vm_ad
     uint16_t ids[arrsize(kKepler)] {};
     size_t n = nvidiaAudioIds(ids, arrsize(ids));
     if (n == 0) { report("nmhda-result", "no NVIDIA HD Audio function found - nothing to do"); return; }
-    bool patched = false;
     for (size_t i = 0; i < n; i++) {
         bool kepler = false;
         for (auto k : kKepler) kepler |= ids[i] == k;
-        if (kepler) { report("nmhda-result", "10DE:%04X is already in the controller's table", ids[i]); continue; }
+        if (kepler) { report("nmhda-result", "10DE:%04X is already in the controller's table", ids[i]); gReady = true; continue; }
         // entry prefix: vendor (LE), device (LE), flags 0x00000001 as the Kepler entries carry
         const uint8_t find[8] { 0xDE, 0x10, (uint8_t)(kKepler[i] & 0xFF), (uint8_t)(kKepler[i] >> 8), 0x01, 0x00, 0x00, 0x00 };
         const uint8_t repl[8] { 0xDE, 0x10, (uint8_t)(ids[i] & 0xFF), (uint8_t)(ids[i] >> 8), 0x01, 0x00, 0x00, 0x00 };
@@ -223,14 +245,12 @@ static void onHdaLoaded(void *, KernelPatcher &patcher, size_t index, mach_vm_ad
         patcher.applyLookupPatch(&p);
         if (patcher.getError() == KernelPatcher::Error::NoError) {
             report("nmhda-result", "HD Audio table: 10DE:%04X now accepted (in place of Kepler 10DE:%04X)", ids[i], kKepler[i]);
-            patched = true;
+            gReady = true;
         } else
             report("nmhda-result", "HD Audio table: could not add 10DE:%04X (patcher error %d)", ids[i], patcher.getError());
     }
-    // AppleHDAController is usually loaded (for the board's own audio) before Lilu reaches it, so the NVIDIA function was
-    // already probed against the unpatched table and refused, and I/O Kit does not probe a device twice by itself. Matching
-    // runs again for each NVIDIA audio function now that the table accepts it.
-    if (patched) rematchNvidiaAudio();
+    // AppleHDAController is usually loaded before Lilu reaches it, so the NVIDIA function is not probed again by itself:
+    // debug.nmhda_on=1 runs matching again once the desktop is up.
 }
 
 static const char *topologyFamilyPaths[] = {
@@ -290,6 +310,7 @@ static void onAudioFamilyLoaded(void *, KernelPatcher &patcher, size_t index, ma
 }
 static void pluginStart() {
     sysctl_register_oid(&sysctl__debug_nmhda);
+    sysctl_register_oid(&sysctl__debug_nmhda_on);
     report("nmhda-started", "waiting for AppleHDAController");
     lilu.onKextLoadForce(&topologyFamily, 1, topologyFamilyLoaded);
     lilu.onKextLoadForce(&kHda, 1, onHdaLoaded);

@@ -33,3 +33,10 @@
   códec, registro ocupado 60 s); (2) NVGMetal 0566466b dentro de WindowServer (lo nuevo en espacio de usuario; en la
   tanda funcionó en procesos normales, no en WS). Primero (1): un solo cambio, en la USB, que no toca lo instalado.
   Si vuelve el negro, (2): restaurar NVGMetal de final51 con su restore.sh desde el disco.
+
+## Después (22:57): sin NMHDA hay escritorio
+
+- Mismo paquete reinicio16 sin NMHDA: WindowServer arranca (22:57:26.9) y hay imagen. En los registros desde el 20-dic,
+  "Sound assertion ... line 146", "HDAU: match category" y el busy timeout solo salen en el arranque fallido.
+- NMHDA queda como causa por bisección; el mecanismo NO está probado (WindowServer calla desde 16.92, antes del audio).
+- Arreglo: NMHDA no engancha nada en el arranque; se activa con `sudo sysctl debug.nmhda_on=1` con escritorio. Sin probar.
