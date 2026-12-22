@@ -8,7 +8,7 @@
  * run on the RTX passes. The objects exist only when the device was made with NVGMETAL_RAYTRACING=1 (nvg_frontal.c): the
  * proprietary driver loads its CUDA module for a device with acceleration structures, which WindowServer and games that do
  * not ray trace must not pay. Without it every call below is refused with that reason.
- * Refused with the reason, never pretended: motion blur, curves and primitive data.
+ * Refused with the reason, never pretended: motion blur and primitive data.
  * A heap is charged for its acceleration structures, which keep their own memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
 #import "NVGMTLInternal.h"
@@ -69,6 +69,12 @@ static uint32_t matrix_row_major(id descriptor, NSString *key)
 }
 
 /* ==== Metal's descriptors to nvg_rt's ================================================================================ */
+static BOOL is_curve_geometry(id g)
+{
+    Class k = NSClassFromString(@"MTLAccelerationStructureCurveGeometryDescriptor");
+    return k && [g isKindOfClass:k];
+}
+
 /* nil, or why a descriptor cannot be built. geoms and blas are the callers' storage for the arrays nvg_as_desc points to. */
 static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g, struct nvg_as_geometry *o)
 {
@@ -106,7 +112,28 @@ static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g,
         o->boxes_stride = (uint32_t)b.boundingBoxStride;
         return nil;
     }
-    return [NSString stringWithFormat:@"geometry descriptor of class %s (motion, curves and other geometry are not supported)", object_getClassName(g)];
+    if (is_curve_geometry(g)) {   /* macOS 14: read through KVC, the SDK may be older */
+        id<MTLBuffer> cp = [g valueForKey:@"controlPointBuffer"], rb = [g valueForKey:@"radiusBuffer"], ib = [g valueForKey:@"indexBuffer"];
+        o->kind = NVG_AS_GEOM_CURVES;
+        o->count = (uint32_t)[[g valueForKey:@"segmentCount"] unsignedLongValue];
+        o->points = buffer_core(cp); o->radii = buffer_core(rb); o->index = buffer_core(ib);
+        if (!o->points || !o->radii || !o->index) return @"a curve geometry needs NVGMetal control point, radius and index buffers";
+        o->points_offset = [[g valueForKey:@"controlPointBufferOffset"] unsignedLongValue];
+        o->radii_offset = [[g valueForKey:@"radiusBufferOffset"] unsignedLongValue];
+        o->index_offset = [[g valueForKey:@"indexBufferOffset"] unsignedLongValue];
+        o->points_stride = (uint32_t)[[g valueForKey:@"controlPointStride"] unsignedLongValue];
+        o->radii_stride = (uint32_t)[[g valueForKey:@"radiusStride"] unsignedLongValue];
+        const long cpf = [[g valueForKey:@"controlPointFormat"] longValue], rf = [[g valueForKey:@"radiusFormat"] longValue];
+        if ((cpf != MTLAttributeFormatFloat3 && cpf != MTLAttributeFormatHalf3) || (rf != MTLAttributeFormatFloat && rf != MTLAttributeFormatHalf))
+            return [NSString stringWithFormat:@"curve control point format %ld or radius format %ld", cpf, rf];
+        const long basis = [[g valueForKey:@"curveBasis"] longValue], points = [[g valueForKey:@"segmentControlPointCount"] longValue],
+                   type = [[g valueForKey:@"curveType"] longValue], caps = [[g valueForKey:@"curveEndCaps"] longValue];
+        if (basis < 0 || basis > 3 || points < 2 || points > 4 || type < 0 || type > 1 || caps < 0 || caps > 2) return @"curve basis, type or end caps out of range";
+        o->curve_flags = (uint32_t)NVG_AS_CURVE_FLAGS(basis, points, type, caps, cpf == MTLAttributeFormatHalf3, rf == MTLAttributeFormatHalf,
+                                                     [[g valueForKey:@"indexType"] longValue] == MTLIndexTypeUInt32);
+        return nil;
+    }
+    return [NSString stringWithFormat:@"geometry descriptor of class %s (motion and other geometry are not supported)", object_getClassName(g)];
 }
 
 static NSString *convert_descriptor(MTLAccelerationStructureDescriptor *d, struct nvg_as_desc *o, NSMutableData *geoms, NSMutableData *blas)
@@ -174,6 +201,8 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
                 [cb keep:t.vertexBuffer]; [cb keep:t.indexBuffer]; [cb keep:t.transformationMatrixBuffer];
             } else if ([g isKindOfClass:[MTLAccelerationStructureBoundingBoxGeometryDescriptor class]])
                 [cb keep:((MTLAccelerationStructureBoundingBoxGeometryDescriptor *)g).boundingBoxBuffer];
+            else if (is_curve_geometry(g))
+                for (NSString *k in @[ @"controlPointBuffer", @"radiusBuffer", @"indexBuffer" ]) [cb keep:[(NSObject *)g valueForKey:k]];
         }
     } else if ([d isKindOfClass:[MTLInstanceAccelerationStructureDescriptor class]]) {
         MTLInstanceAccelerationStructureDescriptor *t = (MTLInstanceAccelerationStructureDescriptor *)d;

@@ -485,6 +485,45 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            if (@available(macOS 14, *)) {   /* curve geometry: intersector and intersection_query */
+                const float cp[6] = { -1, 0, 0, 1, 0, 0 }, rad[2] = { 0.1f, 0.1f };
+                const uint16_t first = 0;
+                MTLAccelerationStructureCurveGeometryDescriptor *cg = [MTLAccelerationStructureCurveGeometryDescriptor descriptor];
+                cg.controlPointBuffer = [d newBufferWithBytes:cp length:sizeof cp options:MTLResourceStorageModeShared];
+                cg.controlPointCount = 2; cg.controlPointStride = 12; cg.controlPointFormat = MTLAttributeFormatFloat3;
+                cg.radiusBuffer = [d newBufferWithBytes:rad length:sizeof rad options:MTLResourceStorageModeShared];
+                cg.radiusStride = 4; cg.radiusFormat = MTLAttributeFormatFloat;
+                cg.indexBuffer = [d newBufferWithBytes:&first length:2 options:MTLResourceStorageModeShared];
+                cg.indexType = MTLIndexTypeUInt16; cg.segmentCount = 1; cg.segmentControlPointCount = 2;
+                cg.curveBasis = MTLCurveBasisLinear; cg.curveType = MTLCurveTypeRound; cg.curveEndCaps = MTLCurveEndCapsSphere;
+                MTLPrimitiveAccelerationStructureDescriptor *gd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+                gd.geometryDescriptors = @[ cg ];
+                MTLAccelerationStructureSizes gz = [d accelerationStructureSizesWithDescriptor:gd];
+                id<MTLAccelerationStructure> a6 = [d newAccelerationStructureWithDescriptor:gd];
+                id<MTLBuffer> s6 = [d newBufferWithLength:gz.buildScratchBufferSize + 4096 options:MTLResourceStorageModePrivate];
+                for (NSString *kn in @[ @"rayCurve", @"queryCurve" ]) {
+                    NSString *vn = [kn isEqualToString:@"rayCurve"] ? @"trace-curve" : @"trace-curve-query";
+                    id<MTLFunction> kf = [lib newFunctionWithName:kn];
+                    id<MTLComputePipelineState> kp = kf ? [d newComputePipelineStateWithFunction:kf error:&err] : nil;
+                    if (!kp || !a6) { printf("%s: no pipeline or structure: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
+                    memset(out.contents, 0xff, 16);
+                    cb = [q commandBuffer];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:a6 descriptor:gd scratchBuffer:s6 scratchBufferOffset:0];
+                    [e endEncoding];
+                    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                    [ce setComputePipelineState:kp];
+                    [ce setAccelerationStructure:a6 atBufferIndex:0];
+                    [ce setBuffer:out offset:0 atIndex:1];
+                    [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                    [ce endEncoding];
+                    if (commit(cb, vn)) {
+                        const uint32_t *o = out.contents;
+                        printf("%s: %u %u %u %u\n", vn.UTF8String, o[0], o[1], o[2], o[3]);
+                        check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, vn);
+                    }
+                }
+            }
             {   /* a heap's structure is charged to it */
                 MTLHeapDescriptor *hd = [MTLHeapDescriptor new];
                 hd.size = 1 << 20; hd.storageMode = MTLStorageModePrivate;

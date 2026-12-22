@@ -66,6 +66,7 @@
 #include <vector>
 
 #include "../../../metal/core/nvg_icb_gpu.h"  // the ICB record layout NVGMetal reads (M12 phase 2)
+#include "mathlib/curve_rt_bc.inc"    // kCurveBC: mathlib/curve_rt.c as nvptx64 bitcode (build_bc.sh)
 #include "mathlib/metal_math_bc.inc"  // kMetalMathBC: mathlib/metal_math.c as nvptx64 bitcode (build_bc.sh)
 
 using namespace llvm;
@@ -1691,7 +1692,7 @@ struct Lower {
       auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(c0 + 9));
       if (!c || !c->isZero()) fail("unsupported", "ray tracing call with operand " + std::to_string(c0 + 9) + " set (not measured)");
     }
-    const int64_t top[6] = {1, 2, 2, 2, 2, 3};  // largest measured value of c0..c5
+    const int64_t top[6] = {1, 2, 2, 2, 2, 7};  // largest of c0..c5 (c5: assumed geometry types, triangle 1, box 2, curve 4; a hint)
     for (unsigned k = 0; k < 6; ++k)
       if (auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(c0 + k)); c && (c->getSExtValue() < 0 || c->getSExtValue() > top[k]))
         fail("unsupported", "ray tracing call with option operand " + std::to_string(c0 + k) + " = " + std::to_string(c->getSExtValue()) + " (not measured)");
@@ -1729,13 +1730,14 @@ struct Lower {
     return B.CreateCall(X.decl(cast, B.getPtrTy(), {g->getType()}), {g});
   }
   // tags of an intersect / intersection_query family: [instancing.][triangle_data] only
-  void rqTags(StringRef tags, const std::string &what, bool &inst, bool &tri, bool *ws = nullptr) {
-    inst = tri = false; if (ws) *ws = false;
+  void rqTags(StringRef tags, const std::string &what, bool &inst, bool &tri, bool &cd, bool *ws = nullptr) {
+    inst = tri = cd = false; if (ws) *ws = false;
     if (tags.empty()) return;
     SmallVector<StringRef, 4> tok; tags.split(tok, '.');
     for (StringRef t : tok) {
       if (t == "instancing" && !inst) inst = true;
       else if (t == "triangle_data" && !tri) tri = true;
+      else if (t == "curve_data" && !cd) cd = true;
       else if (t == "world_space_data" && ws && inst && !*ws) *ws = true;
       else fail("unsupported", what + " with " + t.str() + " (only [instancing,] triangle_data[, world_space_data] is lowered)");
     }
@@ -1754,6 +1756,60 @@ struct Lower {
   Value *rqRead(Value *q, const std::string &fn, Type *t) {
     return B.CreateCall(X.decl("nv_rq_" + fn, t, {B.getPtrTy(), B.getInt16Ty()}), {q, B.getInt16(0)});
   }
+  // M36 curves: a box candidate of a curve geometry is intersected by the linked __nvg_curve (mathlib/curve_rt.c, which
+  // finds the segment through the structure's header) and committed like a box; the query never shows it to the shader.
+  // st: allocas of the committed curve {u, instance, geometry, primitive} and of the query's {structure, flags}
+  struct CurveState { Value *u, *inst, *geom, *prim, *as, *flags, *t; };
+  CurveState curveState(Function *F) {
+    IRBuilder<> A(&*F->getEntryBlock().getFirstInsertionPt());
+    CurveState s = {A.CreateAlloca(A.getFloatTy()), A.CreateAlloca(A.getInt32Ty()), A.CreateAlloca(A.getInt32Ty()),
+                    A.CreateAlloca(A.getInt32Ty()), A.CreateAlloca(A.getInt64Ty()), A.CreateAlloca(A.getInt32Ty()),
+                    A.CreateAlloca(A.getFloatTy())};
+    return s;
+  }
+  void curveReset(const CurveState &s, Value *structure, Value *flags) {
+    B.CreateStore(B.CreatePtrToInt(structure, B.getInt64Ty()), s.as);
+    B.CreateStore(B.CreateZExt(flags, B.getInt32Ty()), s.flags);
+    B.CreateStore(ConstantFP::get(B.getFloatTy(), 0.0), s.u);
+    B.CreateStore(B.getInt32(-1), s.prim);
+  }
+  // at a box candidate: branches to other (not a curve), or to head (the curve was committed or missed)
+  void curveCandidate(Value *q, const CurveState &s, BasicBlock *head, BasicBlock *other) {
+    Type *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy(), *pt = B.getPtrTy();
+    Function *F = head->getParent();
+    Value *inst = rqRead(q, "read_candidate_instance_idx", i32), *geom = rqRead(q, "read_candidate_geometry_idx", i32),
+          *prim = rqRead(q, "read_candidate_primitive_idx", i32);
+    std::vector<Value *> a = {B.CreateLoad(i64, s.as), B.CreateLoad(i32, s.flags), inst, geom, prim};
+    for (const char *w : {"origin", "direction"})
+      for (char c : {'x', 'y', 'z'}) a.push_back(rqRead(q, std::string("read_candidate_object_ray_") + w + "_" + c, f));
+    a.push_back(rqRead(q, "read_ray_tmin", f));
+    a.push_back(rqRead(q, "read_committed_ray_tmax", f));
+    Value *u = B.CreateAlloca(f);   // moved to the entry block below
+    cast<AllocaInst>(u)->moveBefore(&*F->getEntryBlock().getFirstInsertionPt());
+    a.push_back(s.t); a.push_back(u);
+    Value *r = B.CreateCall(X.decl("__nvg_curve", i32, {i64, i32, i32, i32, i32, f, f, f, f, f, f, f, f, pt, pt}), a);
+    BasicBlock *hit = BasicBlock::Create(X.C, "curve.commit", F);
+    SwitchInst *sw = B.CreateSwitch(r, head);
+    sw->addCase(B.getInt32(0), other);
+    sw->addCase(B.getInt32(1), hit);
+    B.SetInsertPoint(hit);
+    B.CreateStore(B.CreateLoad(f, u), s.u);
+    B.CreateStore(inst, s.inst); B.CreateStore(geom, s.geom); B.CreateStore(prim, s.prim);
+    B.CreateCall(X.decl("nv_rq_commit_procedural_primitive_hit", B.getVoidTy(), {pt, B.getInt16Ty(), f}),
+                 {q, B.getInt16(0), B.CreateLoad(f, s.t)});
+    B.CreateBr(head);
+  }
+  // Metal's committed intersection type: a committed box that is the curve committed above is a curve (3)
+  Value *curveStatus(Value *q, const CurveState &s) {
+    Type *i32 = B.getInt32Ty();
+    Value *st = B.CreateZExt(rqRead(q, "read_committed_status", B.getInt8Ty()), i32);
+    Value *is = B.CreateICmpEQ(st, B.getInt32(2));
+    const std::pair<const char *, Value *> ids[] = {{"instance_idx", s.inst}, {"geometry_idx", s.geom}, {"primitive_idx", s.prim}};
+    for (auto &k : ids)
+      is = B.CreateAnd(is, B.CreateICmpEQ(rqRead(q, std::string("read_committed_") + k.first, i32), B.CreateLoad(i32, k.second)));
+    return B.CreateSelect(is, B.getInt32(3), st);
+  }
+  std::map<Value *, CurveState> rqCurve;
   // M36: intersect() with a table. The table's buffer is 31 buffer addresses (the table's [[buffer(n)]] bindings), padding
   // to 256 bytes, then one 64-bit id per entry: 0 empty, ~0 the opaque triangle function, else 1 + the function's position
   // among the pipeline's linked functions (!nvg.isect, written by air2nvvm_link). Entry = the instance's offset (Vulkan's
@@ -1866,9 +1922,9 @@ struct Lower {
   }
   // air.intersect[.instancing][.triangle_data]: intersector<>::intersect(), a whole query in one call
   Value *intersect(CallInst *ci, StringRef name) {
-    bool inst, tri, ws;
+    bool inst, tri, cd, ws;
     StringRef tags = name == "air.intersect" ? StringRef() : name.drop_front(strlen("air.intersect."));
-    rqTags(tags, "intersect()", inst, tri, &ws);
+    rqTags(tags, "intersect()", inst, tri, cd, &ws);
     unsigned argc = ci->arg_size(), want = inst ? 20 : 18;
     if (argc != want) fail("legalization", name.str() + " with " + std::to_string(argc) + " operands");
     unsigned ift = inst ? 6 : 5;
@@ -1877,6 +1933,8 @@ struct Lower {
     const bool table = !isa<ConstantPointerNull>(ta) && !(tg && tg->getCalledFunction() && tg->getCalledFunction()->getName() == "air.get_null_intersection_function_table");
     RqOpts o = rqOpts(ci, ift + 3, argc - 1, inst);
     Value *q = rqQuery();
+    CurveState cs = {};
+    if (cd) { cs = curveState(ci->getFunction()); curveReset(cs, ci->getArgOperand(4), o.flags); }
     rqTrace(q, ci, 0, inst, o.flags);
     Type *pt = B.getPtrTy(), *i16 = B.getInt16Ty();
     Value *z = B.getInt16(0), *two = B.getInt16(2);
@@ -1894,6 +1952,13 @@ struct Lower {
     B.CreateCondBr(more, body, after);
     B.SetInsertPoint(body);
     Value *ct = rqRead(q, "read_candidate_type", B.getInt8Ty());
+    if (cd) {
+      BasicBlock *other = BasicBlock::Create(X.C, "rq.other", F, conf), *cur = BasicBlock::Create(X.C, "rq.curve", F, conf);
+      B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), other, cur);
+      B.SetInsertPoint(cur);
+      curveCandidate(q, cs, head, other);
+      B.SetInsertPoint(other);
+    }
     if (table) intersectTable(ci, name, q, o, ift, ct, head, conf);
     else B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), conf, head);
     B.SetInsertPoint(conf);
@@ -1905,7 +1970,7 @@ struct Lower {
     auto *rt = dyn_cast<StructType>(ci->getType());
     if (!rt) fail("legalization", "intersect() result is not a struct");
     std::vector<Value *> fld;
-    fld.push_back(B.CreateZExt(rd("status", B.getInt8Ty()), i32));  // 0 none, 1 triangle, 2 box: Metal's intersection_type
+    fld.push_back(cd ? curveStatus(q, cs) : B.CreateZExt(rd("status", B.getInt8Ty()), i32));  // 0 none, 1 triangle, 2 box, 3 curve
     fld.push_back(rd("ray_tmax", f));
     fld.push_back(rd("primitive_idx", i32));
     fld.push_back(rd("geometry_idx", i32));
@@ -1933,6 +1998,7 @@ struct Lower {
         }
       }
     }
+    if (cd) fld.push_back(B.CreateLoad(f, cs.u));
     if (rt->getNumElements() != fld.size()) fail("unsupported", name.str() + " result with " + std::to_string(rt->getNumElements()) + " fields (world_space_data is not lowered)");
     for (User *u : ci->users()) {
       auto *ev = dyn_cast<ExtractValueInst>(u);
@@ -1952,11 +2018,11 @@ struct Lower {
     size_t at = name.find("_intersection_query");
     StringRef op = name.slice(4, at), tags = name.drop_front(at + strlen("_intersection_query"));
     tags.consume_front(".");
-    bool inst, tri;
-    rqTags(tags, "intersection_query", inst, tri);
+    bool inst, tri, cd;
+    rqTags(tags, "intersection_query", inst, tri, cd);
     Type *pt = B.getPtrTy(), *i16 = B.getInt16Ty(), *f = B.getFloatTy(), *i32 = B.getInt32Ty();
     Value *z = B.getInt16(0);
-    if (op == "allocate") { Value *q = rqQuery(); rqCcw[q] = B.getFalse(); return q; }
+    if (op == "allocate") { Value *q = rqQuery(); rqCcw[q] = B.getFalse(); if (cd) rqCurve[q] = curveState(ci->getFunction()); return q; }
     Value *q = ci->getArgOperand(0);
     if (!rqCcw.count(q)) fail("unsupported", "intersection_query through a value that is not its allocation (phi/select/memory)");
     if (op == "deallocate") { erased = true; return nullptr; }
@@ -1965,8 +2031,31 @@ struct Lower {
       if (argc != want) fail("legalization", name.str() + " with " + std::to_string(argc) + " operands");
       RqOpts o = rqOpts(ci, inst ? 7 : 6, argc - 1, inst);
       rqCcw[q] = o.ccw;
+      if (cd) curveReset(rqCurve[q], ci->getArgOperand(5), o.flags);
       rqTrace(q, ci, 1, inst, o.flags);
       return nullptr;
+    }
+    if (cd && !rqCurve.count(q)) fail("unsupported", "curve intersection_query through a value that is not its allocation");
+    if (op == "next" && cd) {   // curve candidates are consumed here
+      BasicBlock *pre = ci->getParent();
+      Function *F = pre->getParent();
+      BasicBlock *done = pre->splitBasicBlock(ci->getIterator(), "rq.next.done");
+      pre->getTerminator()->eraseFromParent();
+      BasicBlock *head = BasicBlock::Create(X.C, "rq.next", F, done), *body = BasicBlock::Create(X.C, "rq.cand", F, done),
+                 *cur = BasicBlock::Create(X.C, "rq.curve", F, done), *yes = BasicBlock::Create(X.C, "rq.yes", F, done);
+      B.SetInsertPoint(pre); B.CreateBr(head);
+      B.SetInsertPoint(head);
+      B.CreateCondBr(B.CreateCall(X.decl("nv_rq_proceed", B.getInt1Ty(), {pt, i16, i16}), {q, z, B.getInt16(2)}), body, done);
+      B.SetInsertPoint(body);
+      B.CreateCondBr(B.CreateICmpEQ(rqRead(q, "read_candidate_type", B.getInt8Ty()), B.getInt8(0)), yes, cur);
+      B.SetInsertPoint(cur);
+      curveCandidate(q, rqCurve[q], head, yes);
+      B.SetInsertPoint(yes); B.CreateBr(done);
+      B.SetInsertPoint(&done->front());
+      PHINode *p = B.CreatePHI(B.getInt1Ty(), 2);
+      p->addIncoming(B.getTrue(), yes); p->addIncoming(B.getFalse(), head);
+      B.SetInsertPoint(ci);
+      return p;
     }
     if (op == "next") return B.CreateCall(X.decl("nv_rq_proceed", B.getInt1Ty(), {pt, i16, i16}), {q, z, B.getInt16(2)});
     if (op == "abort") { B.CreateCall(X.decl("nv_rq_abort", B.getVoidTy(), {pt, i16}), {q, z}); return nullptr; }
@@ -1981,7 +2070,9 @@ struct Lower {
     Value *r = nullptr;
     if (op == "get_candidate_intersection_type")
       r = B.CreateSelect(B.CreateICmpEQ(rqRead(q, "read_candidate_type", B.getInt8Ty()), B.getInt8(0)), B.getInt32(1), B.getInt32(2));
-    else if (op == "get_committed_intersection_type") r = B.CreateZExt(rqRead(q, "read_committed_status", B.getInt8Ty()), i32);
+    else if (op == "get_committed_intersection_type")
+      r = cd ? curveStatus(q, rqCurve[q]) : B.CreateZExt(rqRead(q, "read_committed_status", B.getInt8Ty()), i32);
+    else if (op == "get_committed_curve_parameter" && cd) r = B.CreateLoad(f, rqCurve[q].u);
     else if (op == "get_committed_distance") r = rqRead(q, "read_committed_ray_tmax", f);
     else if (op == "get_committed_primitive_id") r = rqRead(q, "read_committed_primitive_idx", i32);
     else if (op == "get_committed_geometry_id") r = rqRead(q, "read_committed_geometry_idx", i32);
@@ -3140,6 +3231,21 @@ static void fuseMathCalls(Ctx &X, Function *F) {
       used.insert(cc);
       break;
     }
+}
+
+static void linkCurveLib(Ctx &X) {
+  Module &M = X.M;
+  Function *d = M.getFunction("__nvg_curve");
+  if (!d || !d->isDeclaration() || d->use_empty()) return;
+  Expected<std::unique_ptr<Module>> lib = parseBitcodeFile(MemoryBufferRef(StringRef((const char *)kCurveBC, sizeof kCurveBC), "curve_rt"), X.C);
+  if (!lib) fail("legalization", "curve bitcode: " + toString(lib.takeError()));
+  Module &L = **lib;
+  L.setDataLayout(M.getDataLayout()); L.setTargetTriple(M.getTargetTriple());
+  for (Function &F : L) {
+    for (const char *a : {"target-cpu", "target-features", "frame-pointer", "no-builtins", "stack-protector-buffer-size"}) F.removeFnAttr(a);
+    F.removeFnAttr(Attribute::NoBuiltin);
+  }
+  if (Linker::linkModules(M, std::move(*lib), Linker::LinkOnlyNeeded)) fail("legalization", "curve: link failed");
 }
 
 static void linkMathLib(Ctx &X, Function *entry) {
@@ -5760,6 +5866,7 @@ static int run(int argc, const char *const *argv, Io *io) {
         if (auto *a = dyn_cast<AllocaInst>(&I); a && a->getName().starts_with("nvmtl.bufarr"))
           fail("resource", "a buffer array indexed by a variable (its private array of addresses is not resolved yet)");
     }
+    linkCurveLib(X);
     linkMathLib(X, entry);
     normalizeAddressSpaces(X, entry);
     {
