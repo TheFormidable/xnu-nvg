@@ -361,6 +361,78 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            /* intersection_query, and ray tracing from the fragment and vertex stages */
+            {
+                const float tri3[9] = { -1, -1, 0, 1, -1, 0, 0, 1, 0 };
+                id<MTLBuffer> vb = [d newBufferWithBytes:tri3 length:sizeof tri3 options:MTLResourceStorageModeShared];
+                MTLAccelerationStructureTriangleGeometryDescriptor *tg = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+                tg.vertexBuffer = vb; tg.vertexStride = 12; tg.triangleCount = 1;
+                MTLPrimitiveAccelerationStructureDescriptor *gd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+                gd.geometryDescriptors = @[ tg ];
+                MTLAccelerationStructureSizes gz = [d accelerationStructureSizesWithDescriptor:gd];
+                id<MTLAccelerationStructure> a4 = [d newAccelerationStructureWithDescriptor:gd];
+                id<MTLBuffer> s4 = [d newBufferWithLength:gz.buildScratchBufferSize + 4096 options:MTLResourceStorageModePrivate];
+                cb = [q commandBuffer];
+                e = [cb accelerationStructureCommandEncoder];
+                [e buildAccelerationStructure:a4 descriptor:gd scratchBuffer:s4 scratchBufferOffset:0];
+                [e endEncoding];
+                commit(cb, @"trace-stages build");
+
+                id<MTLFunction> qf = [lib newFunctionWithName:@"rayQuery"];
+                id<MTLComputePipelineState> qp = qf ? [d newComputePipelineStateWithFunction:qf error:&err] : nil;
+                if (!qp) { printf("trace-query: no pipeline: %s\n", err.localizedDescription.UTF8String); check(0, @"trace-query"); }
+                else {
+                    memset(out.contents, 0xff, 16);
+                    cb = [q commandBuffer];
+                    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                    [ce setComputePipelineState:qp];
+                    [ce setAccelerationStructure:a4 atBufferIndex:0];
+                    [ce setBuffer:out offset:0 atIndex:1];
+                    [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                    [ce endEncoding];
+                    if (commit(cb, @"trace-query")) {
+                        const uint32_t *o = out.contents;
+                        printf("trace-query: %u %u %u %u\n", o[0], o[1], o[2], o[3]);
+                        check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, @"trace-query");
+                    }
+                }
+
+                MTLTextureDescriptor *xd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:4 height:1 mipmapped:NO];
+                xd.usage = MTLTextureUsageRenderTarget;
+                xd.storageMode = MTLStorageModePrivate;
+                id<MTLTexture> rt = [d newTextureWithDescriptor:xd];
+                for (int stage = 0; stage < 2; stage++) {
+                    NSString *vn = stage ? @"trace-vertex" : @"trace-fragment";
+                    MTLRenderPipelineDescriptor *rd = [MTLRenderPipelineDescriptor new];
+                    rd.vertexFunction = [lib newFunctionWithName:stage ? @"rtVertexTrace" : @"rtVertex"];
+                    rd.fragmentFunction = [lib newFunctionWithName:stage ? @"rtPass" : @"rtFragment"];
+                    rd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+                    id<MTLRenderPipelineState> rp = [d newRenderPipelineStateWithDescriptor:rd error:&err];
+                    if (!rp) { printf("%s: no pipeline: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
+                    id<MTLBuffer> rb = [d newBufferWithLength:256 options:MTLResourceStorageModeShared];
+                    MTLRenderPassDescriptor *pd = [MTLRenderPassDescriptor renderPassDescriptor];
+                    pd.colorAttachments[0].texture = rt;
+                    pd.colorAttachments[0].loadAction = MTLLoadActionClear;
+                    pd.colorAttachments[0].storeAction = MTLStoreActionStore;
+                    pd.colorAttachments[0].clearColor = MTLClearColorMake(0.5, 0.5, 0.5, 1);
+                    cb = [q commandBuffer];
+                    id<MTLRenderCommandEncoder> re = [cb renderCommandEncoderWithDescriptor:pd];
+                    [re setRenderPipelineState:rp];
+                    if (stage) [re setVertexAccelerationStructure:a4 atBufferIndex:0];
+                    else [re setFragmentAccelerationStructure:a4 atBufferIndex:0];
+                    [re drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                    [re endEncoding];
+                    id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder];
+                    [be copyFromTexture:rt sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(4, 1, 1)
+                               toBuffer:rb destinationOffset:0 destinationBytesPerRow:256 destinationBytesPerImage:256];
+                    [be endEncoding];
+                    if (commit(cb, vn)) {
+                        const uint8_t *o = rb.contents;
+                        printf("%s: %u %u %u %u\n", vn.UTF8String, o[0], o[4], o[8], o[12]);
+                        check(o[0] == 255 && o[4] == (stage ? 255 : 0) && o[8] == 255 && o[12] == (stage ? 255 : 0), vn);
+                    }
+                }
+            }
             section_end("trace");
         }
         printf("NVGMETAL_RT %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);
