@@ -18,6 +18,7 @@ publicar versiones o licencia, y todo lo irreversible.
 | D8 | 22-dic 09:33 | Audio: activar NMHDA en 4 pasos anotados en NVRAM (lo activa Isaac) | Sí (el plan); un cuelgue no se evita |
 | D9 | 22-dic 09:33 | Audio: NMHDA fuera de reinicio18 (confirma D5) | Sí, antes de instalar |
 | D10 | 22-dic 09:33 | Audio: reintento de NVGFramebuffer guardado como parche sin aplicar | Sí |
+| D11 | 22-dic 09:34 | Audio: activar el snoop de DMA antes de arrancar el controlador (sin probar) | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -103,3 +104,9 @@ Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Inst
 - **Opciones:** A (recomendada): guardarlo como parche sin aplicar, así reinicio18 no obliga a recompilar NVGFramebuffer. B: aplicarlo ya.
 - **Tomada:** A.
 - **Deshacer:** aplicar el parche.
+
+### D11 · 22-dic 09:34Z · «Completar audio HDMI y pantalla» · snoop de DMA
+
+- **Opciones:** A (recomendada): activar el snoop de DMA (bits `0x4c`-`0x4e` de la función de audio NVIDIA, como Linux). Es la hipótesis 1 de cinco, ninguna demostrada (`kernel/audio/docs/AUDIO-01-cuelgue.md`). B: no tocar nada hasta tener la marca de NVRAM de un nuevo cuelgue.
+- **Tomada:** A (`064f60f5`, sin probar). NMHDA sigue fuera de reinicio18.
+- **Deshacer:** `git revert 064f60f5`.
