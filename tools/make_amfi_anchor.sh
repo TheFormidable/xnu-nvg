@@ -70,6 +70,7 @@ cat > "$CNF" <<'PROFILE'
 prompt = no
 distinguished_name = subject
 [subject]
+CN = xnu-nvg
 [root_ca]
 basicConstraints = critical,CA:TRUE
 subjectKeyIdentifier = hash
