@@ -1,0 +1,2 @@
+antes: "nvga-copy-stats" = {"page-off-max-ms"=17,"page-off-calls"=1553,"page-on-mib"=436373,"page-off-mib"=14665,"page-on-ms"=184060,"page-on-failed"=0,"page-off-failed"=0,"page-on-calls"=66090,"page-on-max-ms"=139,"page-off-ms"=2456}
+después: "nvga-copy-stats" = {"page-off-max-ms"=17,"page-off-calls"=1818,"page-on-mib"=440697,"page-off-mib"=15619,"page-on-ms"=185164,"page-on-failed"=0,"page-off-failed"=0,"page-on-calls"=66882,"page-on-max-ms"=139,"page-off-ms"=2617}
