@@ -27,6 +27,16 @@ import sys; sys.path.insert(0, sys.argv[1]); import driver_versions as d
 i = d.DRIVERS[sys.argv[2]]
 print(f"NV_VER={sys.argv[2]}\nNV_RUN={i['runfile']}\nNV_URL={i['url']}\nNV_SHA={i['archive_sha256']}")
 PY
+  # CUDA toolkit libraries (tools/cuda-toolkit.sh, only on a builder who ran it) are not in the driver's .run: they and
+  # their optional manifests stay out of the package; CUDA's cuBLAS/cuDNN are added later with that same script
+  local t m
+  for t in "$d/$B"/Contents/vendor-local/*/lib{cublas,cudart,cudnn,cufft,curand,cusolver,cusparse,npp,nvblas,nvfatbin,nvJitLink,nvjpeg,nvrtc}*; do
+    [ -f "$t" ] || continue
+    for m in "$d/$B"/Contents/MacOS/nvg-optional-*.manifest; do
+      [ -f "$m" ] && awk -v n="$(basename "$t")" '$1 == "M" && $3 == n { f = 1 } END { exit !f }' "$m" && rm -f "$m"
+    done
+    rm -f "$t"; echo "fuera del paquete (toolkit de CUDA, no viene en el .run): $(basename "$t")"
+  done
   : > "$d/NVIDIA.sha256"
   local roots=()
   [ -d "$d/$B/Contents/vendor-local" ] && roots+=("$B/Contents/vendor-local")
@@ -35,7 +45,7 @@ PY
   find "$d/$B/Contents/vendor-local" -name '*.nvgx' -type f -delete 2>/dev/null || true
   while IFS= read -r f; do
     (cd "$d" && sum "$f") >> "$d/NVIDIA.sha256"; rm -f "$d/$f"; n=$((n + 1))
-  done < <(cd "$d" && find "${roots[@]}" -type f ! -name '*.json' ! -name SHA256SUMS | LC_ALL=C sort)
+  done < <(cd "$d" && find "${roots[@]}" -type f ! -name '*.json' ! -name SHA256SUMS ! -name 'libnvg_*' | LC_ALL=C sort)
   [ $n -gt 0 ] || die "no quité ningún archivo"
   # the builder's signature covered NVIDIA's files and his CA: the user's Mac signs again (tools/firmar.sh)
   echo local > "$d/FIRMA"; rm -rf "$d/efi-kexts" "$d/AMFI-OFF"

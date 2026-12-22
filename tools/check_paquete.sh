@@ -68,8 +68,8 @@ $other"
   fi
   # 6) a published package (NVIDIA.env, or XNVG_SIN_NVIDIA=1) holds no ELF, GSP firmware or signed twin of NVIDIA's
   if [ "${XNVG_SIN_NVIDIA:-0}" = 1 ]; then
-    local nv; nv=$(find "$P" -type f \( -name '*.so' -o -name '*.so.*' -o -name '*.nvgx' -o -name 'gsp_*.bin' -o -name 'ucodes_*.bin' -o -name '*.run' \) | head -5)
-    [ -n "$nv" ] || nv=$(find "$P" -type f -exec sh -c '[ "$(head -c4 "$1" | od -An -tx1 | tr -d " \n")" = 7f454c46 ] && echo "$1"' _ {} \; | head -5)
+    local nv; nv=$(find "$P" -type f ! -name 'libnvg_*' \( -name '*.so' -o -name '*.so.*' -o -name '*.nvgx' -o -name 'gsp_*.bin' -o -name 'ucodes_*.bin' -o -name '*.run' \) | head -5)
+    [ -n "$nv" ] || nv=$(find "$P" -type f ! -name 'libnvg_*' -exec sh -c '[ "$(head -c4 "$1" | od -An -tx1 | tr -d " \n")" = 7f454c46 ] && echo "$1"' _ {} \; | head -5)
     [ -z "$nv" ] && ok "el paquete no lleva nada de NVIDIA" || bad "lleva archivos de NVIDIA:
 $nv"
   fi
