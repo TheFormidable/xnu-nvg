@@ -50,7 +50,8 @@ Pantalla: controles de color (F13) hechos sin probar en GPU; HiDPI (F7, `nvgfbhi
 - PolyStrata en Mac Intel: en pausa (compila; no hace inferencia). Rama `experimental/macos-intel-cuda` del fork.
 - No Man's Sky (rejilla de bloques y tinte morado): al final. Siguiente paso: qué textura lee el pase `GetHighLowZ`.
 - Más adelante: Tahoe y Metal 4 (PB5: campos privados de IOAccelerator sin confirmar), RTD3/GC6 (PB20), inyección de fallos en pruebas host.
-- Descartado: tile shading/imageblocks (M14, S11), laboratorio virtual, ASTC, Frame Generation, GPU en Safari.
+- Aplazado, se hará (Isaac, 22-dic): tile shading/imageblocks (M14, S11) y GPU en Safari.
+- Descartado: laboratorio virtual, ASTC, Frame Generation.
 
 ## 5. Limpieza (sin hilo)
 
