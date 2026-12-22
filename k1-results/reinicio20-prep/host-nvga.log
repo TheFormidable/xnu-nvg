@@ -1,0 +1,25 @@
+NVGA version parser: PASS
+nvga core: 328/328 checks passed
+nvga event core: 154/154 checks PASS
+nvga_ro_memo: ok
+nvga present: 148/148 checks passed
+wsurf plan: 121949/121949 PASS
+test_nvga_selstat: PASS
+test_nvga_selstat: PASS
+PASS
+PASS
+PASS
+all passed
+all passed
+test_lock_owner: 22/22
+test_lock_owner: 22/22
+test_cache_model: 20828/20828
+cache headers as C++: PASS
+test_nvga_fam_pixconv: 165/165
+test_nvga_fam_geom: 54/54
+test_nvga_fam_rmc: 764/764
+test_nvga_fam_rmc: 764/764
+test_nvga_fam_perf: 263/263
+test_nvga_gamma: 32/32
+nvga_fam_fbreg: 172/172 checks passed
+rc=0

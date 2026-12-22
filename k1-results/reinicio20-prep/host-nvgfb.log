@@ -1,0 +1,9 @@
+nvgfb core: 545/545 checks passed
+storage: sizeof nvgfb_dev=300096 display=8752 scratch=280064 bytes
+abi: sizeof RequestedModeSetConfig=16904 HeadModeSetConfig=288 LayerConfig=480 ResourcesInfo=656
+nvgfb gc: 100/100 checks passed
+nvgfb_hdr: 31 checks, 0 failed
+test_dtrot: 17/17
+test_once: 13/13 (runs 94544 for 800000 requests)
+console reserve: OK (firmware console VRAM kept reserved)
+rc=0
