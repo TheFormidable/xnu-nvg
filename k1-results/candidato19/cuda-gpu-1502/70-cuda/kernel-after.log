@@ -1,0 +1,242 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-22 12:02:56.220 Df kernel[0:3cb] [    1.220746]: NVRM: loading NVIDIA open RM, XNU layer
+2026-12-22 12:02:56.221 Df kernel[0:3cb] [    1.221162]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-22 12:02:56.221 Df kernel[0:3cb] [    1.221671]: NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c00000000-0x7e01ffffff
+2026-12-22 12:02:56.221 Df kernel[0:3cb] [    1.221721]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000
+2026-12-22 12:02:56.722 Df kernel[0:78] [    1.722359]: NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+2026-12-22 12:02:56.722 Df kernel[0:78] [    1.722500]: NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+2026-12-22 12:02:56.722 Df kernel[0:78] [    1.722521]: NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+2026-12-22 12:02:56.728 Df kernel[0:86] [    1.728389]: NVRM: GPU start waits for the firmware volume (/Library/Application Support/xnu-nvg/firmware/620.85.02/ not readable yet)
+2026-12-22 12:02:57.729 Df kernel[0:49b] [    2.729894]: NVRM: firmware volume wait ended after 1001 ms
+2026-12-22 12:02:59.392 E  kernel[0:395] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-22 12:03:00.511 Df displaypolicyd[140:302] [com.apple.GPUWrangler:default] gpu 0x5e4e flags 0xb2000020 (DG,published,quiet,pubSched,pubArmed) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 12:03:00.561 Df kernel[0:782] Boot args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10
+2026-12-22 12:03:00.561 Df kernel[0:780] Boot args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10
+2026-12-22 12:03:01.052 E  kernel[0:65c] [com.apple.sandbox.reporting:violation] Sandbox: softwareupdated(111) deny(1) nvram-get xnvg-crumb
+2026-12-22 12:03:01.586 Df WindowServer[159:33a] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 12:03:24.451 E  kernelmanager_helper[299:989] Couldn't load bundle 'com.theformidable.xnu-nvg.NVGRM' from history: Could not find: No bundle at /Library/Extensions/XnuNvgRM.kext
+2026-12-22 12:03:26.030 E  kernelmanager_helper[299:989] Couldn't load bundle 'com.theformidable.xnu-nvg.NVGRM' from history: Could not find: No bundle at /Library/Extensions/XnuNvgRM.kext
+2026-12-22 12:03:28.933 Df SafeEjectGPUService[604:1470] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 12:04:00.177 Df system_profiler[817:1d6e] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 12:04:00.216 Df system_profiler[817:1d6e] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 12:05:38.418 Df log[1025:271f] [com.apple.log:] log run noninteractively, parent: 1024 (zsh), args: '/usr/bin/log' 'show' '--start' '2026-12-22 12:02:56' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 12:06:50.405 Df log[1315:2d48] [com.apple.log:] log run noninteractively, parent: 1312 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 12:07:04.336 Df log[1428:2f95] [com.apple.log:] log run noninteractively, parent: 1425 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "scrub" OR (eventMessage CONTAINS "XnuNvgRM" AND eventMessage CONTAINS[c] "clear")'
+2026-12-22 12:07:17.913 Df kernel[0:776] [  262.535492]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-22 12:07:17.913 Df kernel[0:776] [  262.535500]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-22 12:07:17.913 Df kernel[0:776] [  262.535508]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdf74800000
+2026-12-22 12:07:19.680 Df kernel[0:776] NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-22 12:07:19.680 Df kernel[0:776] [  263.716567]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-22 12:07:19.680 Df kernel[0:776] [  263.716575]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdf74800000
+2026-12-22 12:07:41.250 Df log[1720:3434] [com.apple.log:] log run noninteractively, parent: 1665 (bash), args: '/usr/bin/log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVRM: Xid" AND process != "log"'
+2026-12-22 12:11:34.620 Df log[3046:5183] [com.apple.log:] log run noninteractively, parent: 3045 (zsh), args: '/usr/bin/log' 'show' '--start' '2026-12-22 12:02:56' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 12:11:44.514 Df system_profiler[3217:540f] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 12:11:44.574 Df system_profiler[3217:540f] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 12:12:21.726 Df kernel[0:33a] [  566.662699]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-22 12:12:21.726 Df kernel[0:33a] [  566.662708]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-22 12:12:21.726 Df kernel[0:33a] [  566.662725]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdf74800000
+2026-12-22 12:41:57.731 Df kernel[0:c355e] [ 2342.718574]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-22 12:41:57.731 Df kernel[0:c355e] [ 2342.718582]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-22 12:41:57.731 Df kernel[0:c355e] [ 2342.718595]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdeb6a00000
+2026-12-22 13:47:33.565 Df kernel[0:1330] [ 6278.246165]: NVRM: GPU at PCI:0000:01:00: GPU-ed597e12-fdac-ab84-914c-1a9f12a2e609
+2026-12-22 13:47:33.565 Df kernel[0:1330] [ 6278.246168]: NVRM: GPU Board Serial Number: 0
+2026-12-22 13:47:33.565 Df kernel[0:1330] [ 6278.246170]: NVRM: Xid (PCI:0000:01:00): 109, pid=27934, name=gp-volexit, channel 0x00000048, errorString CTX SWITCH TIMEOUT, Info 0x5c061
+2026-12-22 13:49:49.180 Df kmutil[31786:d56f0] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 13:49:49.659 Df kmutil[31786:d56f0] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 13:49:55.091 Df kmutil[31794:d573e] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 13:49:55.305 Df kmutil[31794:d573e] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 13:50:34.986 Df kmutil[32268:d5f7f] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 13:50:35.362 E  kmutil[32268:d5f7f] Validation Error: Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents/_CodeSignature
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents/_CodeSignature/CodeResources
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents/MacOS
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents/MacOS/XnuNvgRM
+Filesystem error: Invalid ownership (501:20) sh<…>
+2026-12-22 13:56:58.806 Df kmutil[40404:db733] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/tanda-candidato19/nvgrm/XnuNvgRM.kext
+2026-12-22 13:56:59.040 Df kmutil[40404:db733] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/tanda-candidato19/nvgrm/XnuNvgRM.kext
+2026-12-22 13:58:08.901 Df system_profiler[41111:dc297] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 13:58:08.952 Df system_profiler[41111:dc297] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 13:58:34.379 Df system_profiler[41318:dc4b1] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 13:58:34.413 Df system_profiler[41318:dc4b1] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 13:59:16.352 Df system_profiler[41900:dcc7f] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 13:59:16.403 Df system_profiler[41900:dcc7f] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 13:59:53.554 Df system_profiler[42349:dd4bb] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 13:59:53.606 Df system_profiler[42349:dd4bb] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 14:00:14.890 Df kmutil[45180:deca0] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:00:15.093 Df kmutil[45180:deca0] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:00:19.440 Df kmutil[45183:ded13] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:00:19.638 Df kmutil[45183:ded13] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:02:45.622 Df kmutil[48801:e13eb] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:02:45.827 Df kmutil[48801:e13eb] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:02:50.245 Df kmutil[48822:e1595] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:02:50.445 Df kmutil[48822:e1595] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:03:33.644 Df kmutil[48931:e19f4] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+2026-12-22 14:03:34.032 E  kmutil[48931:e19f4] Validation Error: Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents/_CodeSignature
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents/_CodeSignature/CodeResources
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents/MacOS
+Filesystem error: Invalid ownership (501:20) should be (0:0) on /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext/Contents/MacOS/XnuNvgRM
+Filesystem error: Invalid ownership (501:20) sh<…>
+2026-12-22 14:08:51.222 Df kmutil[56160:e60dc] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/tanda-candidato19/nvgrm/XnuNvgRM.kext
+2026-12-22 14:08:51.424 Df kmutil[56160:e60dc] finding bundles at additional paths: 
+	/Users/ike/xnu-nvg-work/wt-diario/build/tanda-candidato19/nvgrm/XnuNvgRM.kext
+2026-12-22 14:09:44.160 Df log[56961:e6b03] [com.apple.log:] log run noninteractively, parent: 56960 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-22 14:09:41' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 14:09:57.637 Df log[57110:e6cb2] [com.apple.log:] log run noninteractively, parent: 57109 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-22 14:09:41' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 14:10:19.519 Df log[57865:e73ec] [com.apple.log:] log run noninteractively, parent: 57864 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-22 14:09:41' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 14:10:32.445 Df log[58314:e777e] [com.apple.log:] log run noninteractively, parent: 58313 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-22 14:09:41' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 14:12:42.286 Df log[59164:e84f7] [com.apple.log:] log run noninteractively, parent: 59163 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-22 14:09:41' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 14:14:47.206 Df log[59473:e8bbe] [com.apple.log:] log run noninteractively, parent: 59472 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-22 14:09:41' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 14:17:34.661 Df log[60309:e9bdb] [com.apple.log:] log run noninteractively, parent: 60308 (zsh), args: '/usr/bin/log' 'show' '--start' '2026-12-22 14:15:21' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 14:20:40.432 Df system_profiler[60671:ea87c] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 14:20:40.485 Df system_profiler[60671:ea87c] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 14:21:24.819 Df system_profiler[60809:eacbb] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 14:21:24.873 Df system_profiler[60809:eacbb] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 14:27:35.045 Df system_profiler[61487:ebe4d] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 14:27:35.099 Df system_profiler[61487:ebe4d] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x10000045e     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000415     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fc     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-22 14:30:24.783 Df log[62165:ecbfa] [com.apple.log:] log run noninteractively, parent: 62164 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-22 14:30:24' '--style' 'compact' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+2026-12-22 14:34:38.220 Df kernel[0:33a] NVRM: Xid (PCI:0000:01:00): 109, pid=62858, name=gp-volexit, channel 0x00000051, errorString CTX SWITCH TIMEOUT, Info 0x5c066
