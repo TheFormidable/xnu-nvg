@@ -6,7 +6,7 @@ publicar versiones o licencia, y todo lo irreversible.
 
 ## Resumen
 
-De D1 a D24 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
+De D1 a D25 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
 
 | N.º | Hora (Z) | Decisión | ¿Reversible? |
 |---|---|---|---|
@@ -34,6 +34,7 @@ De D1 a D24 todo es reversible: lo irreversible no se decide, queda en «Pendien
 | D22 | 22-dic 09:53 | Safari con GPU como prueba opt-in en reinicio18 | Sí |
 | D23 | 22-dic 10:23 | Límite de 60 s por compilación de shader y reintento sin optimizar | Sí |
 | D24 | 22-dic 15:15 | El arreglo del pánico de NMHDA queda fuera de reinicio18 | Sí, antes de instalar |
+| D25 | 22-dic 15:57 | reinicio18 sale de `96381ab1` sin esperar el arreglo de gemv | Sí, recompilando |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -194,3 +195,10 @@ Además, sin decisión: carrera corregida en el runtime (`d11acfaf`).
 - **Opciones:** A (recomendada): fuera de reinicio18, va al siguiente. B: meterlo ahora recompilando NMHDA y NVGFramebuffer, y activarlo a mano contigo delante.
 - **Tomada:** A. El audio HDMI sigue sin funcionar en reinicio18.
 - **Deshacer:** pedir B antes de instalar.
+
+### D25 · 22-dic 15:57Z · «Superar el Metal de la referencia» · fallos de gemv en PolyStrata
+
+- **Contexto:** según ese hilo, 39 de 51 fallos los causa la optimización de NVIDIA; quedan 12, solo en IQ3.
+- **Opciones:** A (recomendada): no retener reinicio18; sale de `96381ab1`. B: esperar al arreglo de gemv.
+- **Tomada:** A.
+- **Deshacer:** recompilar cuando haya arreglo.
