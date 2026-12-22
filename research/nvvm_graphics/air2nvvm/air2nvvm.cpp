@@ -1753,6 +1753,115 @@ struct Lower {
   Value *rqRead(Value *q, const std::string &fn, Type *t) {
     return B.CreateCall(X.decl("nv_rq_" + fn, t, {B.getPtrTy(), B.getInt16Ty()}), {q, B.getInt16(0)});
   }
+  // M36: intersect() with a table. The table's buffer is 31 buffer addresses (the table's [[buffer(n)]] bindings), padding
+  // to 256 bytes, then one 64-bit id per entry: 0 empty, ~0 the opaque triangle function, else 1 + the function's position
+  // among the pipeline's linked functions (!nvg.isect, written by air2nvvm_link). Entry = the instance's offset (Vulkan's
+  // instance shader binding table record offset); geometry offsets are 0 (NVGMetal refuses others). An empty entry
+  // accepts a triangle and ignores a box. Each candidate is a switch over the linked functions; the call is expanded
+  // before main_4 is built, so that the functions are inlined and lowered like the rest of the kernel (the reference driver
+  // does the same with its translator).
+  void intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts &o, unsigned ift, Value *ct,
+                      BasicBlock *head, BasicBlock *conf) {
+    Type *i8 = B.getInt8Ty(), *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy(), *pt = B.getPtrTy(), *i16 = B.getInt16Ty();
+    Function *F = head->getParent();
+    Value *tbl = ci->getArgOperand(ift), *payload = ci->getArgOperand(ift + 1);
+    const unsigned as = tbl->getType()->getPointerAddressSpace();
+    Value *base = B.CreatePtrToInt(tbl, i64);
+    auto load64 = [&](Value *addr) { return B.CreateAlignedLoad(i64, B.CreateIntToPtr(addr, PointerType::get(X.C, as)), Align(8)); };
+    Value *off = B.CreateZExt(rqRead(q, "read_candidate_instance_contribution_to_hit_group_index", i32), i64);
+    Value *id = load64(B.CreateAdd(base, B.CreateAdd(B.getInt64(256), B.CreateShl(off, 3))));
+    Value *isTri = B.CreateICmpEQ(ct, B.getInt8(0));
+    BasicBlock *tri = BasicBlock::Create(X.C, "ift.tri", F, conf), *box = BasicBlock::Create(X.C, "ift.box", F, conf);
+    B.CreateCondBr(isTri, tri, box);
+    NamedMDNode *nm = X.M.getNamedMetadata("nvg.isect");
+    for (int isBox = 0; isBox < 2; ++isBox) {
+      B.SetInsertPoint(isBox ? box : tri);
+      SwitchInst *sw = B.CreateSwitch(id, head);
+      if (!isBox) { sw->addCase(B.getInt64(0), conf); sw->addCase(B.getInt64(~0ull), conf); }
+      for (unsigned k = 0; nm && k < nm->getNumOperands(); ++k) {
+        MDNode *e = nm->getOperand(k);
+        auto *vm = dyn_cast_or_null<ValueAsMetadata>(e->getOperand(0).get());
+        auto *fn = vm ? dyn_cast<Function>(vm->getValue()->stripPointerCasts()) : nullptr;
+        if (!fn || fn->isDeclaration()) fail("metadata", "a linked intersection function has no definition");
+        if ((mdstr(e->getOperand(2)) == "air.bounding_box") != (isBox != 0)) continue;
+        int64_t fid = mdint(e->getOperand(1));
+        auto *outs = dyn_cast<MDNode>(e->getOperand(3)), *ins = dyn_cast<MDNode>(e->getOperand(4));
+        if (!outs || !ins || ins->getNumOperands() != fn->arg_size()) fail("metadata", "intersection function " + fn->getName().str() + ": arguments not described");
+        BasicBlock *cb = BasicBlock::Create(X.C, "ift." + fn->getName(), F, conf);
+        sw->addCase(B.getInt64(fid), cb);
+        B.SetInsertPoint(cb);
+        auto rd = [&](const std::string &what, Type *t) { return rqRead(q, "read_" + what, t); };
+        auto vec3 = [&](const std::string &what) {
+          Value *v = UndefValue::get(FixedVectorType::get(f, 3));
+          const char *c = "xyz";
+          for (unsigned i = 0; i < 3; ++i) v = B.CreateInsertElement(v, rd(what + "_" + c[i], f), (uint64_t)i);
+          return v;
+        };
+        std::vector<Value *> args;
+        for (unsigned a = 0; a < fn->arg_size(); ++a) {
+          auto *an = dyn_cast<MDNode>(ins->getOperand(a));
+          if (!an || an->getNumOperands() < 2) fail("metadata", "intersection function argument without a role");
+          std::string role = mdstr(an->getOperand(1));
+          Type *ty = fn->getArg(a)->getType();
+          Value *v = nullptr;
+          if (role == "air.primitive_id") v = rd("candidate_primitive_idx", i32);
+          else if (role == "air.geometry_id") v = rd("candidate_geometry_idx", i32);
+          else if (role == "air.instance_id") v = rd("candidate_instance_idx", i32);
+          else if (role == "air.user_instance_id") v = rd("candidate_instance_id", i32);
+          else if (role == "air.instance_intersection_function_table_offset") v = rd("candidate_instance_contribution_to_hit_group_index", i32);
+          else if (role == "air.geometry_intersection_function_table_offset") v = B.getInt32(0);
+          else if (role == "air.min_distance") v = rd("ray_tmin", f);
+          else if (role == "air.max_distance") v = rd("committed_ray_tmax", f);
+          else if (role == "air.distance" && !isBox) v = rd("candidate_ray_tmax", f);
+          else if (role == "air.front_facing" && !isBox) v = B.CreateXor(rd("candidate_triangle_face", B.getInt1Ty()), o.ccw);
+          else if (role == "air.barycentric_coord" && !isBox) {
+            v = UndefValue::get(FixedVectorType::get(f, 2));
+            v = B.CreateInsertElement(v, rd("candidate_triangle_u", f), (uint64_t)0);
+            v = B.CreateInsertElement(v, rd("candidate_triangle_v", f), (uint64_t)1);
+          } else if (role == "air.origin") v = vec3("candidate_object_ray_origin");
+          else if (role == "air.direction") v = vec3("candidate_object_ray_direction");
+          else if (role == "air.world_space_origin") v = vec3("world_ray_origin");
+          else if (role == "air.world_space_direction") v = vec3("world_ray_direction");
+          else if (role == "air.payload") {
+            if (isa<ConstantPointerNull>(payload)) fail("unsupported", "an intersection function takes a payload but intersect() passes none");
+            v = B.CreatePointerBitCastOrAddrSpaceCast(payload, ty);
+          } else if (role == "air.buffer") {
+            int64_t loc = after(an, "air.location_index", -1);
+            if (loc < 0 || loc >= 31 || !ty->isPointerTy()) fail("unsupported", "intersection function buffer argument without a buffer slot");
+            v = B.CreateIntToPtr(load64(B.CreateAdd(base, B.getInt64(8 * loc))), ty);
+          }
+          if (!v || v->getType() != ty) fail("unsupported", "intersection function argument " + role + " is not lowered");
+          args.push_back(v);
+        }
+        CallInst *dc = B.CreateCall(fn, args);
+        // the function's {accept, distance}: located by the outputs' roles
+        int accept = -1, dist = -1;
+        for (unsigned r = 0; r < outs->getNumOperands(); ++r) {
+          auto *on = dyn_cast<MDNode>(outs->getOperand(r));
+          std::string role = on && on->getNumOperands() ? mdstr(on->getOperand(0)) : "";
+          if (role == "air.accept_intersection") accept = (int)r;
+          else if (role == "air.distance") dist = (int)r;
+          else fail("unsupported", "intersection function result " + role + " is not lowered");
+        }
+        if (accept < 0 || (isBox && dist < 0)) fail("unsupported", "intersection function without an accept (and, for a box, a distance) result");
+        const bool st = fn->getReturnType()->isStructTy();
+        Value *ok = st ? B.CreateExtractValue(dc, (unsigned)accept) : (Value *)dc;
+        ok = B.CreateTrunc(ok, B.getInt1Ty());
+        if (!isBox) {
+          B.CreateCondBr(ok, conf, head);
+        } else {
+          Value *t = B.CreateExtractValue(dc, (unsigned)dist);
+          ok = B.CreateAnd(ok, B.CreateAnd(B.CreateFCmpOGE(t, rd("ray_tmin", f)), B.CreateFCmpOLE(t, rd("committed_ray_tmax", f))));
+          BasicBlock *hit = BasicBlock::Create(X.C, "ift.box.commit", F, conf);
+          B.CreateCondBr(ok, hit, head);
+          B.SetInsertPoint(hit);
+          B.CreateCall(X.decl("nv_rq_commit_procedural_primitive_hit", B.getVoidTy(), {pt, i16, f}), {q, B.getInt16(0), t});
+          B.CreateBr(head);
+        }
+      }
+    }
+    B.SetInsertPoint(ci);
+  }
   // air.intersect[.instancing][.triangle_data]: intersector<>::intersect(), a whole query in one call
   Value *intersect(CallInst *ci, StringRef name) {
     bool inst, tri, ws;
@@ -1761,8 +1870,9 @@ struct Lower {
     unsigned argc = ci->arg_size(), want = inst ? 20 : 18;
     if (argc != want) fail("legalization", name.str() + " with " + std::to_string(argc) + " operands");
     unsigned ift = inst ? 6 : 5;
-    if (!isa<ConstantPointerNull>(ci->getArgOperand(ift)->stripPointerCasts()))
-      fail("unsupported", "intersect() with an intersection function table (custom intersection functions)");
+    Value *ta = ci->getArgOperand(ift)->stripPointerCasts();
+    auto *tg = dyn_cast<CallInst>(ta);
+    const bool table = !isa<ConstantPointerNull>(ta) && !(tg && tg->getCalledFunction() && tg->getCalledFunction()->getName() == "air.get_null_intersection_function_table");
     RqOpts o = rqOpts(ci, ift + 3, argc - 1, inst);
     Value *q = rqQuery();
     rqTrace(q, ci, 0, inst, o.flags);
@@ -1782,7 +1892,8 @@ struct Lower {
     B.CreateCondBr(more, body, after);
     B.SetInsertPoint(body);
     Value *ct = rqRead(q, "read_candidate_type", B.getInt8Ty());
-    B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), conf, head);
+    if (table) intersectTable(ci, name, q, o, ift, ct, head, conf);
+    else B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), conf, head);
     B.SetInsertPoint(conf);
     B.CreateCall(X.decl("nv_rq_commit_nonopaque_triangle_hit", B.getVoidTy(), {pt, i16}), {q, z});
     B.CreateBr(head);
@@ -4624,6 +4735,32 @@ static int run(int argc, const char *const *argv, Io *io) {
       gfp->eraseFromParent();
     }
 
+    // ---- intersection function tables (M36): intersect() with a table is expanded here (intersectTable) ----
+    {
+      std::vector<CallInst *> withTable;
+      for (Function &F : M)
+        for (Instruction &I : instructions(F)) {
+          auto *ci = dyn_cast<CallInst>(&I);
+          Function *f = ci ? ci->getCalledFunction() : nullptr;
+          if (!f || (f->getName() != "air.intersect" && !f->getName().starts_with("air.intersect."))) continue;
+          unsigned t = f->getName().contains(".instancing") ? 6 : 5;
+          if (ci->arg_size() <= t) continue;
+          Value *a = ci->getArgOperand(t)->stripPointerCasts();
+          auto *g = dyn_cast<CallInst>(a);
+          if (isa<ConstantPointerNull>(a) || (g && g->getCalledFunction() && g->getCalledFunction()->getName() == "air.get_null_intersection_function_table")) continue;
+          withTable.push_back(ci);
+        }
+      if (!withTable.empty()) {
+        Lower L(X);
+        for (CallInst *ci : withTable) {
+          X.B.SetInsertPoint(ci);
+          Value *r = L.intersect(ci, ci->getCalledFunction()->getName());
+          ci->replaceAllUsesWith(r);
+          ci->eraseFromParent();
+        }
+      }
+    }
+
     // ---- main_4 ----
     Function *entry = Function::Create(FunctionType::get(Type::getVoidTy(C), false), GlobalValue::ExternalLinkage, "main_4", M);
     entry->addFnAttr(Attribute::NoInline);
@@ -4750,10 +4887,10 @@ static int run(int argc, const char *const *argv, Io *io) {
         if (!ty->isPointerTy()) fail("resource", "an acceleration structure passed by value");
         v = X.tableEntry(loc, ty);
       } else if (kind == "air.intersection_function_table") {
-        // custom intersection functions (NVIDIA: an intersection shader of a ray tracing pipeline) are not lowered: a
-        // kernel that passes a table to intersect() is refused there; a table that is never used costs nothing
-        v = ConstantPointerNull::get(cast<PointerType>(ty));
-        X.notes.push_back("intersection function table argument: only accepted when intersect() does not use it");
+        // M36: an intersection function table is its buffer (the layout intersectTable() reads)
+        int loc = after(n, "air.location_index");
+        if (loc < 0) fail("metadata", "intersection function table without location_index");
+        v = X.tableEntry(loc, ty);
       } else if (kind == "air.texture") {
         std::string tn = afterStr(n, "air.arg_type_name");
         int tloc = (int)after(n, "air.location_index");
@@ -5825,6 +5962,8 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
     Io io; io.data = (const char *)air; io.len = air_len;
     std::unique_ptr<Module> M = loadModule("air", entry, C, &io);
     std::vector<std::string> visNames;   // the linked visible functions, in the order of mods: a table entry's id is 1 + its position
+    struct Isect { std::string fn, kind; int id; MDNode *outs, *ins; };
+    std::vector<Isect> isects;           // the linked intersection functions (M36): id = 1 + the position of their module
     for (int i = 0; i < n; ++i) {
       Io li; li.data = (const char *)mods[i]; li.len = lens[i];
       std::unique_ptr<Module> L = loadModule("linked", "", C, &li);
@@ -5838,6 +5977,14 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
                 if (std::find(visNames.begin(), visNames.end(), vf->getName().str()) == visNames.end()) visNames.push_back(vf->getName().str());
                 if (!M->getFunction(vf->getName())) M->getOrInsertFunction(vf->getName(), vf->getFunctionType());
               }
+      if (NamedMDNode *ni = L->getNamedMetadata("air.intersection"))
+        for (MDNode *in : ni->operands()) {
+          auto *vm = in->getNumOperands() >= 4 ? dyn_cast_or_null<ValueAsMetadata>(in->getOperand(0).get()) : nullptr;
+          auto *vf = vm ? dyn_cast<Function>(vm->getValue()->stripPointerCasts()) : nullptr;
+          if (!vf || vf->isDeclaration()) continue;
+          isects.push_back({vf->getName().str(), mdstr(in->getOperand(3)), i + 1, dyn_cast<MDNode>(in->getOperand(1)), dyn_cast<MDNode>(in->getOperand(2))});
+          if (!M->getFunction(vf->getName())) M->getOrInsertFunction(vf->getName(), vf->getFunctionType());
+        }
       // a linked function is called, not an entry of its own: its stage metadata stays behind
       for (const char *st : {"air.kernel", "air.vertex", "air.fragment", "air.mesh", "air.object", "air.intersection", "air.visible"})
         if (NamedMDNode *nm = L->getNamedMetadata(st)) L->eraseNamedMetadata(nm);
@@ -5852,6 +5999,14 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
       nv->clearOperands();
       for (const std::string &nm : visNames)
         if (Function *vf = M->getFunction(nm); vf && !vf->isDeclaration()) nv->addOperand(MDNode::get(C, {ValueAsMetadata::get(vf)}));
+    }
+    if (!isects.empty()) {
+      NamedMDNode *nv = M->getOrInsertNamedMetadata("nvg.isect");
+      nv->clearOperands();
+      for (const Isect &e : isects)
+        if (Function *vf = M->getFunction(e.fn); vf && !vf->isDeclaration())
+          nv->addOperand(MDNode::get(C, {ValueAsMetadata::get(vf), ConstantAsMetadata::get(ConstantInt::get(Type::getInt32Ty(C), e.id)),
+                                         MDString::get(C, e.kind), e.outs, e.ins}));
     }
     std::string bc; { raw_string_ostream bs(bc); WriteBitcodeToFile(*M, bs); }
     *out = (uint8_t *)dupBytes(bc); *out_len = bc.size();
