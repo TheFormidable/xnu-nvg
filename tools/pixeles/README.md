@@ -26,3 +26,16 @@ bien en la app (entonces el fallo es de la composición en WindowServer) o no (f
 sandbox lo buscan en su TMPDIR, no en /tmp.
 
 Test de host: `sh tools/pixeles/test_pixeles.sh` (también en CI). `gen_assets.py` regenera `recursos/`.
+
+Pases: con `NVG_PASS_DUMP=DIR` (y `NVG_PASS_DUMP_AIR=1` para guardar también la AIR de cada función) NVGMetal vuelca
+cada destino de todos los pases de un cuadro (`touch DIR/request`; empieza en el siguiente present) y escribe
+`DIR/passes-PID.txt` con los destinos, load/store, pipelines y lo declarado con useResource. `pases.py DIR` lo pasa a
+PNG; `bloques.c` busca el primer pase que estropea la imagen:
+
+    cc -O2 -o bloques tools/pixeles/bloques.c && ./bloques DIR/p*.nvgp     # bx/by > ~1.3: bordes cada 8 px marcados
+    PER=4 ./bloques DIR/p*-003-*.nvgp                                       # otro periodo (destino a media resolución)
+    ./bloques --recorte X Y DIR/pPID-011-0.nvgp                             # 16x16 valores del canal 0
+
+Por imagen da también % no finitos, % de celdas a cero, valores saturados a 65504 (half) y el color medio arriba y en
+total (tintes). El pase sospechoso es el primero con rejilla cuyas entradas salen limpias; después se compara lo que
+lee su shader (AIR) con lo que el pase declaró con useResource. Los volcados son datos de la app: no se suben al repo.
