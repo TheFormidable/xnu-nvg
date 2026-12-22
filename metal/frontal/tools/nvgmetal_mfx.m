@@ -1,0 +1,107 @@
+/* H3: MetalFX's reactive mask reaches DLSS. A bright square moves over a dark background with motion vectors of zero
+ * (wrong on purpose), so history leaves a trail; with the mask at 1 the trail must be shorter.
+ * clang -fobjc-arc -framework Metal -framework MetalFX -framework Foundation -framework IOKit nvgmetal_mfx.m
+ * run: NVGMETAL_MFX_PROBE=1 NVGMETAL_MFX_PROBE_MASK=1 ./nvgmetal_mfx NVGMetal.bundle   (the bundle as in nvgmetal_rt) */
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#import <MetalFX/MetalFX.h>
+#import <IOKit/IOKitLib.h>
+
+enum { IW = 960, IH = 540, OW = 1920, OH = 1080, FRAMES = 16, SIDE = 64, STEP = 24, Y0 = 220 };
+
+static uint16_t half(float f) { union { float f; uint32_t u; } x = { f }; if (f == 0) return 0;
+    return (uint16_t)(((x.u >> 16) & 0x8000) | ((((x.u >> 23) & 0xff) - 112) << 10) | ((x.u >> 13) & 0x3ff)); }
+static float unhalf(uint16_t h) { int e = (h >> 10) & 31; float m = (h & 1023) / 1024.0f;
+    float v = e ? ldexpf(1 + m, e - 15) : ldexpf(m, -14); return h & 0x8000 ? -v : v; }
+
+static id<MTLTexture> tex(id<MTLDevice> d, MTLPixelFormat f, int w, int h, MTLTextureUsage u)
+{
+    MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:f width:w height:h mipmapped:NO];
+    td.storageMode = MTLStorageModePrivate; td.usage = u;
+    return [d newTextureWithDescriptor:td];
+}
+static void upload(id<MTLBlitCommandEncoder> b, id<MTLBuffer> from, id<MTLTexture> to, int bpp)
+{
+    [b copyFromBuffer:from sourceOffset:0 sourceBytesPerRow:to.width * bpp sourceBytesPerImage:to.width * to.height * bpp
+           sourceSize:MTLSizeMake(to.width, to.height, 1) toTexture:to destinationSlice:0 destinationLevel:0
+    destinationOrigin:MTLOriginMake(0, 0, 0)];
+}
+
+/* mean red over the output pixels the square covered 2..6 frames before the last and does not cover now; < 0 = failed */
+static float trail(id<MTLDevice> dev, id<MTLCommandQueue> q, float mask)
+{
+    MTLFXTemporalScalerDescriptor *d = [MTLFXTemporalScalerDescriptor new];
+    d.inputWidth = IW; d.inputHeight = IH; d.outputWidth = OW; d.outputHeight = OH;
+    d.colorTextureFormat = MTLPixelFormatRGBA16Float; d.depthTextureFormat = MTLPixelFormatDepth32Float;
+    d.motionTextureFormat = MTLPixelFormatRG16Float; d.outputTextureFormat = MTLPixelFormatRGBA16Float;
+    d.reactiveMaskTextureEnabled = YES; d.reactiveMaskTextureFormat = MTLPixelFormatR8Unorm;
+    id<MTLFXTemporalScaler> s = [d newTemporalScalerWithDevice:dev];
+    if (!s) { printf("no scaler\n"); return -1; }
+    if (![NSStringFromClass([(id)s class]) hasPrefix:@"NVG"]) {
+        printf("scaler is %s, not the DLSS one\n", NSStringFromClass([(id)s class]).UTF8String); return -1; }
+    id<MTLTexture> color = tex(dev, d.colorTextureFormat, IW, IH, s.colorTextureUsage | MTLTextureUsageShaderRead);
+    id<MTLTexture> depth = tex(dev, d.depthTextureFormat, IW, IH, s.depthTextureUsage | MTLTextureUsageShaderRead);
+    id<MTLTexture> motion = tex(dev, d.motionTextureFormat, IW, IH, s.motionTextureUsage | MTLTextureUsageShaderRead);
+    id<MTLTexture> react = tex(dev, d.reactiveMaskTextureFormat, IW, IH, s.reactiveTextureUsage | MTLTextureUsageShaderRead);
+    id<MTLTexture> out = tex(dev, d.outputTextureFormat, OW, OH, s.outputTextureUsage);
+    id<MTLBuffer> cbuf = [dev newBufferWithLength:IW * IH * 8 options:0], zbuf = [dev newBufferWithLength:IW * IH * 4 options:0];
+    id<MTLBuffer> mbuf = [dev newBufferWithLength:IW * IH * 4 options:0], rbuf = [dev newBufferWithLength:IW * IH options:0];
+    id<MTLBuffer> back = [dev newBufferWithLength:OW * OH * 8 options:0];
+    memset(mbuf.contents, 0, mbuf.length); memset(rbuf.contents, (int)(mask * 255), rbuf.length);
+    for (int f = 0; f < FRAMES; f++) {
+        uint16_t *c = cbuf.contents; float *z = zbuf.contents;
+        const int x0 = 100 + f * STEP;
+        for (int y = 0; y < IH; y++)
+            for (int x = 0; x < IW; x++) {
+                const int in = x >= x0 && x < x0 + SIDE && y >= Y0 && y < Y0 + SIDE;
+                const uint16_t v = half(in ? 0.9f : 0.05f);
+                uint16_t *p = c + (y * IW + x) * 4; p[0] = p[1] = p[2] = v; p[3] = half(1);
+                z[y * IW + x] = in ? 0.4f : 0.6f;
+            }
+        id<MTLCommandBuffer> cb = [q commandBuffer];
+        id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
+        upload(b, cbuf, color, 8); upload(b, zbuf, depth, 4); upload(b, mbuf, motion, 4); upload(b, rbuf, react, 1);
+        [b endEncoding];
+        s.colorTexture = color; s.depthTexture = depth; s.motionTexture = motion; s.outputTexture = out;
+        s.reactiveMaskTexture = react; s.motionVectorScaleX = 1; s.motionVectorScaleY = 1;
+        s.jitterOffsetX = 0; s.jitterOffsetY = 0; s.depthReversed = NO; s.reset = f == 0;
+        s.inputContentWidth = IW; s.inputContentHeight = IH;
+        [s encodeToCommandBuffer:cb];
+        b = [cb blitCommandEncoder];
+        [b copyFromTexture:out sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(OW, OH, 1)
+                  toBuffer:back destinationOffset:0 destinationBytesPerRow:OW * 8 destinationBytesPerImage:OW * OH * 8];
+        [b endEncoding];
+        [cb commit]; [cb waitUntilCompleted];
+        if (cb.status != MTLCommandBufferStatusCompleted) { printf("frame %d: %s\n", f, cb.error.description.UTF8String); return -1; }
+    }
+    const uint16_t *o = back.contents;
+    const int last = 100 + (FRAMES - 1) * STEP;
+    double sum = 0, hot = 0; int n = 0, nh = 0;
+    for (int y = (Y0 + 8) * 2; y < (Y0 + SIDE - 8) * 2; y++) {
+        for (int x = (100 + (FRAMES - 7) * STEP) * 2; x < (last - 8) * 2; x++) { sum += unhalf(o[(y * OW + x) * 4]); n++; }
+        for (int x = (last + 16) * 2; x < (last + SIDE - 16) * 2; x++) { hot += unhalf(o[(y * OW + x) * 4]); nh++; }
+    }
+    printf("mask %.0f: trail %.4f, square %.4f\n", mask, sum / n, hot / nh);
+    return hot / nh > 0.5 ? (float)(sum / n) : -1;
+}
+
+int main(int argc, char **argv)
+{
+    @autoreleasepool {
+        if (argc < 2) { printf("usage: nvgmetal_mfx NVGMetal.bundle\n"); return 2; }
+        NSBundle *bundle = [NSBundle bundleWithPath:@(argv[1])];
+        NSError *err = nil;
+        if (![bundle loadAndReturnError:&err]) { printf("bundle: %s\n", err.description.UTF8String); return 2; }
+        io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+        if (!svc) { printf("no NVGAccelerator service\n"); return 2; }
+        id<MTLDevice> dev = [[bundle.principalClass alloc] performSelector:@selector(initWithAcceleratorPort:)
+                                                                withObject:(__bridge id)(void *)(uintptr_t)svc];
+        IOObjectRelease(svc);
+        if (!dev) { printf("no device\n"); return 2; }
+        id<MTLCommandQueue> q = [dev newCommandQueue];
+        const float off = trail(dev, q, 0), on = trail(dev, q, 1);
+        const int ok = off >= 0 && on >= 0 && off > 0.07f && on - 0.05f < 0.7f * (off - 0.05f);
+        printf("NVGMETAL_MFX H3 %s\n", ok ? "PASS" : "FAIL");
+        return !ok;
+    }
+}
