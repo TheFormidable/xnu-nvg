@@ -1,73 +1,69 @@
-# Pendientes (22-dic-2026)
+# Pendientes (22-dic-2026, 09:35Z)
 
-Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md); la lista
-antigua está en [historico/PENDIENTES.md](historico/PENDIENTES.md).
+Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
+decisiones en [DECISIONES-22DIC.md](DECISIONES-22DIC.md) y la lista antigua en [historico/PENDIENTES.md](historico/PENDIENTES.md).
 
-Fuentes: hilos del proyecto (los recientes, mensaje final; los anteriores al 15-dic, releídos uno a uno por su final y contrastados con el
-código), auditoría, README, CHANGELOG, `k1-results` de reinicio15, CI y memoria. "Sin confirmar" = no comprobado
-hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Asphalt 8 funciona.
+Arranque actual: reinicio17 (final56, 620.85.02). Tanda instalada 78 PASS, 1 FAIL (M27, de tiempo), 11 SKIP, 0 Xid, sin pánicos.
 
-## 1. Se puede hacer ya (arranque actual: reinicio17, 620.85.02)
+**Cerrado hoy:** tile shading (también MSAA), convolución de MPSGraph (15/15), las 7 librerías CUDA opcionales (con cuDNN),
+compilación sin fin de shaders Metal, nombre de la GPU y Asphalt 8.
 
-| Qué | Hilo | Estado |
-|---|---|---|
-| Shader de PolyStrata que deja a NVGMetal compilando sin fin (fallo del driver, aunque el port esté en pausa) | Arreglar la compilación eterna de shaders Metal | en marcha |
-| Terminal a veces no redibuja (texto invisible) | Arreglar el texto invisible en Terminal | fallo conocido, abierto |
-| cuDNN 9: repetir `tools/cuda-libs-prueba.sh cudnn`; CUPTI sin conectar | Completar las librerías de CUDA | en marcha |
-| Confirmar que `NVGVIDEO_HOST=2` estuvo activo en Angry Birds antes de dejarlo por defecto | Acelerar el runtime | Isaac no vio parpadeo; falta prueba de que estaba activo |
-| CI que compila todo el driver | Hacer el driver fácil de instalar y usar | última ejecución de `compilar.yml` en verde (0b68788) |
-| CI "Host tests": en verde desde 7e84355; fallos sueltos en `metal/core/test_core.sh` (e497558, 47f65b9), sin revisar | nadie | |
-| Recuperación tras un fallo de GPU: probar con un Xid real y en WindowServer (`NVG_RECOVER=1`, M1/PB1) | nadie | sin validar |
-| DLSS Ray Reconstruction y máscara reactiva en el puente MetalFX | nadie | RR solo en sonda |
-| Sonido por HDMI: **no funciona** | Completar audio HDMI y pantalla | NMHDA dejó reinicio16 sin escritorio; queda fuera. Freno f036efe7 sin probar (`sysctl debug.nmhda_on=1` con el escritorio arriba) |
-| Repetir CUDA y DPMS en el arranque actual | Cerrar el reinicio único | sin hacer |
-| Limpiar el repositorio (código y archivos sobrantes) | Limpiar el repositorio | en marcha |
+**Fallos abiertos:**
+- **Cuelgue del Mac al activar NMHDA** (audio HDMI, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6). No activarlo hasta tener arreglo. El sonido por HDMI sigue sin funcionar.
+- **Terminal no redibuja el texto nuevo.** Arreglo en NVGA (09917926), sin verificar: entra en reinicio18 con la prueba `39-acc-f4`.
 
-## 2. Tras arrancar reinicio17, y para el siguiente
+## A. Se puede cerrar en la nube
 
 | Qué | Hilo |
 |---|---|
-| Instalar el arreglo de Terminal sin redibujar (09917926) | Arreglar el texto invisible en Terminal |
-| Encender de uno en uno audio HDMI, HiDPI, color, HDR10 y recuperación en WindowServer | Completar audio HDMI y pantalla; Recuperar la GPU tras un fallo real |
-| Contadores de copia directa en NVGA (8879209a), en el kext del siguiente | Cerrar el reinicio único |
+| Preparar reinicio18 (Terminal, registro limitado, contadores 8879209a, tile MSAA, PolyStrata; NMHDA solo si hay arreglo) | Cerrar el reinicio único |
+| Causa y arreglo del cuelgue de NMHDA | Completar audio HDMI y pantalla |
+| PolyStrata: resultados de `gemv` y compilación; filas M/S de la auditoría; Safari | Superar el Metal de la referencia |
+| PolyStrata en Intel Mac: setup | Portar PolyStrata a Mac Intel |
+| CUPTI (compila en CI; sin probar en GPU) y guía de otros motores | Completar las librerías de CUDA |
+| Pestañas de Brave, recuperación de GPU, rendimiento y arquitectura | Recuperar la GPU tras un fallo real |
+| ccache para RM+UVM y puntos 4 a 6 de la auditoría externa | Auditar el proyecto para optimizarlo |
+| Anotar las decisiones | Llevar el registro de decisiones |
+| Presentar la IOSurface sin el blit extra (PC3) | sin hilo |
+| Limpieza de código: PC2 (reglas del RM en `vfd`), PC10 (interruptores `NVG_*`), PC11 (partir ficheros grandes) | sin hilo |
+| Fallos sueltos de `metal/core/test_core.sh` en CI (e497558, 47f65b9), sin revisar | sin hilo |
+| CHANGELOG y README al día con reinicio17 (aún dicen que cuDNN no pasa) | sin hilo |
+| Revisar qué falta por traer de `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (borrarlas es de Isaac) | sin hilo |
+| RTD3/GC6 y ACPI (PB20), P3 | sin hilo |
 
-## 3. Necesita a Isaac (o hardware)
+## B. Solo se verifica en el Mac
 
 | Qué | Nota |
 |---|---|
-| Probar brillo del monitor por DDC/CI | el bus se publica en reinicio15; el ajuste no consta probado |
-| Desenchufar/enchufar el monitor y arrancar sin monitor (F2, F3) | código hecho, sin validar |
-| Apagado/detach de XnuNvgRM que se colgaba (R1/PB16): spindump si vuelve a pasar | sin confirmar que siga |
-| Menús o contenido que no se refrescaban hasta reabrir la app (11-dic) | sin confirmar que siga |
-| Decidir sobre `chatgpt/reflex2-desktop` (baja latencia): se recomendó traer solo la prueba de `VK_NV_low_latency2` (14-dic) | sin respuesta; nada integrado |
-| Instalar en el disco interno (B1/B4) | preparado; "no por ahora" (17-dic) |
+| Terminal (`39-acc-f4`), contadores de copia directa y tile MSAA instalado | reinicio18 |
+| NMHDA y sonido por HDMI | con el arreglo, en reinicio18 |
+| Encender de uno en uno HiDPI (F7), color (F13), HDR10 (F6) y recuperación en WindowServer | con Isaac |
+| CUPTI en GPU; repetir CUDA y DPMS en este arranque | |
+| Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
+| Prueba del instalador v0.1.0 (`xnvg`) | tras reinicio18 |
+| Brillo por DDC/CI; desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
+| EDID provisional al despertar (F9) | sin código: hace falta el EDID real |
+| Apagado de XnuNvgRM colgado (R1/PB16) y menús que no refrescaban | spindump si vuelve a pasar |
+| No Man's Sky (malla y tinte) | al final |
 
-Pantalla: controles de color (F13) hechos sin probar en GPU; HiDPI (F7, `nvgfbhidpi=1`) hecho sin probar en GPU (recompila NVGDisplay y NVGFramebuffer); HDR (F6, `nvgfbhdr=1`) hecho sin probar en GPU; gamma de inicio de sesión (F12) falta verla; EDID provisional al despertar (F9) sin código. Detalle en `AUDITORIA-REFERENCIA.md`.
+## Esperan una decisión de Isaac
 
-### No validado físicamente (no cuenta como completo)
+Licencia, publicar la v0.1.0, identidad visual, purga de las capturas en GitHub Support, traer o no la prueba de
+`chatgpt/reflex2-desktop` (si la rama se borró, se da por cerrado) e instalar en el disco interno (tras un reinicio que salga bien).
+
+## No validado físicamente (no cuenta como completo)
 
 Regla de Isaac (22-dic): lo que no se pueda validar en su equipo (Ryzen 5 5500, RTX 5050, MSI MP242L) no está completo,
 aunque tenga código.
 
-| Qué | Falta | Estado |
-|---|---|---|
-| Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) | otro monitor | no validado físicamente |
-| Varias tarjetas gráficas (A8) | otra tarjeta | no validado físicamente |
-| Más de 100 Hz: DSC y latch del flip (F4, F5) | monitor de más de 100 Hz | no validado físicamente |
-| VRR | monitor con VRR | no validado físicamente |
+| Qué | Falta |
+|---|---|
+| Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) | otro monitor |
+| Varias tarjetas gráficas (A8) | otra tarjeta |
+| Más de 100 Hz: DSC y latch del flip (F4, F5) | monitor de más de 100 Hz |
+| VRR | monitor con VRR |
 
-## 4. En pausa o al final
+## En pausa o descartado
 
-- PolyStrata en Mac Intel: en pausa (compila; no hace inferencia). Rama `experimental/macos-intel-cuda` del fork.
-- No Man's Sky (rejilla de bloques y tinte morado): al final. Siguiente paso: qué textura lee el pase `GetHighLowZ`.
-- Más adelante: Tahoe y Metal 4 (PB5: campos privados de IOAccelerator sin confirmar), RTD3/GC6 (PB20), inyección de fallos en pruebas host.
-- Aplazado, se hará (Isaac, 22-dic): tile shading/imageblocks (M14, S11) y GPU en Safari.
+- Tahoe y Metal 4 (PB5), inyección de fallos en pruebas host: más adelante.
 - Descartado: laboratorio virtual, ASTC, Frame Generation.
-
-## 5. Limpieza (sin hilo)
-
-- PC1 IOSurface solo P1 en VRAM; PC3 presentar la IOSurface sin blit extra (Zink ya quitado); PC5 retirar paginador opt-in; PC6 capas Linux duplicadas; PC7 código repetido;
-  PC8 sacar traductor de `research/`; PC10 tabla única de interruptores `NVG_*`; PC11 terminar de partir `vfd.c`/`air2nvvm.cpp`.
-- PC9: el árbol bajó de 1,4 GB a 625 MB (d6de726c).
-- Ramas y PR #285: pendientes de que Isaac ejecute el comando del hilo «Limpiar el repositorio».
-- `~/xnu-nvg` del Mac con conflictos sin resolver (nota del 21-dic).
