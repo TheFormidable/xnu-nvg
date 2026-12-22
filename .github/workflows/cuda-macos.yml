@@ -20,8 +20,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Herramientas
         run: |
-          command -v zstd || brew install zstd
-          brew install binutils && echo "NVG_READELF=$(brew --prefix binutils)/bin/readelf" >> "$GITHUB_ENV"
+          . tools/toolchain.sh
+          B=$(dirname "$LLVM_CONFIG"); echo "$B" >> "$GITHUB_PATH"; echo "NVG_READELF=$B/llvm-readelf" >> "$GITHUB_ENV"
+          ls -l "$B/llvm-readelf" "$B/zstd"
       - name: Vulkan-Headers y driver NVIDIA
         run: |
           T=$(sed -n 's/^VULKAN_TAG=//p' tools/build-independent.sh | tr -d '"'); echo "Vulkan-Headers $T"
