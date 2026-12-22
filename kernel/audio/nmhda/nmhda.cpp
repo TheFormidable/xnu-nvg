@@ -9,6 +9,7 @@
 // until root writes `sysctl debug.nmhda_on=1` with the desktop up (a boot with NMHDA active stayed black).
 // Modified 2026-12-22: activation in four steps (debug.nmhda_on=1..4), one per write, each step written to NVRAM
 // ("nmhda-crumb") before and after, because activating everything at once hung the machine and left nothing behind.
+// Modified 2026-12-22: the NVIDIA function uses the legacy interrupt line, not MSI.
 
 // Lilu's bundled headers trigger these warnings; NMHDA source remains checked.
 #pragma clang diagnostic push
@@ -189,22 +190,41 @@ static uint32_t enableSnoop(IOPCIDevice *pci) {
     return (uint32_t)trans << 16 | (uint32_t)in << 8 | out;
 }
 
-// What the function looked like just before AppleHDAController touched it, for the crumb that survives a hang.
-static void crumbBeforeStart(IOPCIDevice *pci) {
-    uint8_t pm = 0;
+// NVIDIA audio must run on the legacy line (Linux: AZX_DCAPS_NO_MSI). With MSI the machine hung on 22-dic with
+// "Local APIC error, ESR: 8". onHdaLoaded makes the controller use interrupt source 0; this refuses to start unless
+// source 0 really is a line interrupt. It also notes in NVRAM what the function looked like just before the start.
+static bool prepareStart(IOPCIDevice *pci) {
+    if (!pci) return false;
+    int type0 = -1, type1 = -1;
+    const bool line0 = pci->getInterruptType(0, &type0) == kIOReturnSuccess && !(type0 & kIOInterruptTypePCIMessaged);
+    if (pci->getInterruptType(1, &type1) != kIOReturnSuccess) type1 = -1;
+    uint8_t pm = 0, msi = 0;
     const uint16_t pmcsr = pci->findPCICapability(0x01, &pm) ? pci->configRead16((uint8_t)(pm + 4)) : 0xFFFF;
+    uint16_t control = 0xFFFF, data = 0;
+    uint32_t low = 0, high = 0;
+    if (pci->findPCICapability(0x05, &msi)) {
+        control = pci->configRead16((uint8_t)(msi + 2));
+        low = pci->configRead32((uint8_t)(msi + 4));
+        const bool wide = control & 0x80;
+        if (wide) high = pci->configRead32((uint8_t)(msi + 8));
+        data = pci->configRead16((uint8_t)(msi + (wide ? 12 : 8)));
+    }
+    if (line0) pci->configWrite16(0x04, (uint16_t)(pci->configRead16(0x04) & ~0x0400));  // INTx enabled
     const uint16_t command = pci->configRead16(0x04);
     const uint32_t bar0 = pci->configRead32(0x10);
     const uint8_t line = pci->configRead8(0x3c);
     const uint32_t snoop = enableSnoop(pci);
-    char text[96];
-    snprintf(text, sizeof text, "2 start: antes cmd=%04x pm=%04x bar0=%08x irq=%u snoop=%06x", command, pmcsr, bar0, line, snoop);
+    char text[192];
+    snprintf(text, sizeof text, "2 start: %s cmd=%04x pm=%04x bar0=%08x irq=%u snoop=%06x int0=%x int1=%x msi=%04x:%08x%08x/%04x",
+             line0 ? "antes INTx" : "sin INTx, no se arranca", command, pmcsr, bar0, line, snoop,
+             (unsigned)type0, (unsigned)type1, control, high, low, data);
     crumb(text);
+    return line0;
 }
 
 static bool wrapStart(IOService *self, IOService *provider) {
     if (!isNvidiaAudio(provider)) return FunctionCast(wrapStart, orgStart)(self, provider);
-    crumbBeforeStart(OSDynamicCast(IOPCIDevice, provider));
+    if (!prepareStart(OSDynamicCast(IOPCIDevice, provider))) return false;
     bool r = FunctionCast(wrapStart, orgStart)(self, provider);
     crumb(r ? "2 start: ok" : "2 start: fallo");
     if (r && !gController) { self->retain(); gController = self; }
@@ -300,15 +320,16 @@ static void onHdaLoaded(void *, KernelPatcher &patcher, size_t index, mach_vm_ad
     for (size_t i = 0; i < n; i++) {
         bool kepler = false;
         for (auto k : kKepler) kepler |= ids[i] == k;
-        if (kepler) { report("nmhda-result", "10DE:%04X is already in the controller's table", ids[i]); gReady = true; continue; }
-        // entry prefix: vendor (LE), device (LE), flags 0x00000001 as the Kepler entries carry
-        const uint8_t find[8] { 0xDE, 0x10, (uint8_t)(kKepler[i] & 0xFF), (uint8_t)(kKepler[i] >> 8), 0x01, 0x00, 0x00, 0x00 };
-        const uint8_t repl[8] { 0xDE, 0x10, (uint8_t)(ids[i] & 0xFF), (uint8_t)(ids[i] >> 8), 0x01, 0x00, 0x00, 0x00 };
+        const uint16_t old = kepler ? ids[i] : kKepler[i];
+        // entry prefix: vendor (LE), device (LE), flags 0x00000001 as the Kepler entries carry, then the interrupt source
+        // index the controller registers: 1 (MSI) in those entries, 0 (the legacy line) after this patch.
+        const uint8_t find[10] { 0xDE, 0x10, (uint8_t)(old & 0xFF), (uint8_t)(old >> 8), 0x01, 0x00, 0x00, 0x00, 0x01, 0x00 };
+        const uint8_t repl[10] { 0xDE, 0x10, (uint8_t)(ids[i] & 0xFF), (uint8_t)(ids[i] >> 8), 0x01, 0x00, 0x00, 0x00, 0x00, 0x00 };
         KernelPatcher::LookupPatch p { &kHda, find, repl, sizeof(find), 1 };
         patcher.clearError();
         patcher.applyLookupPatch(&p);
         if (patcher.getError() == KernelPatcher::Error::NoError) {
-            report("nmhda-result", "HD Audio table: 10DE:%04X now accepted (in place of Kepler 10DE:%04X)", ids[i], kKepler[i]);
+            report("nmhda-result", "HD Audio table: 10DE:%04X now accepted on INTx (entry of 10DE:%04X)", ids[i], old);
             gReady = true;
         } else
             report("nmhda-result", "HD Audio table: could not add 10DE:%04X (patcher error %d)", ids[i], patcher.getError());
