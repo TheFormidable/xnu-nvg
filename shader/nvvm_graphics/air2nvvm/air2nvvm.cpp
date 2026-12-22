@@ -4430,6 +4430,7 @@ static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, 
     auto *vm = d->getNumOperands() > 2 ? dyn_cast_or_null<ValueAsMetadata>(d->getOperand(0)) : nullptr;
     auto *f = vm ? dyn_cast<Function>(vm->getValue()) : nullptr;
     if (!f || (!entry.empty() && f->getName() != entry)) continue;
+    if (F && optional) return;
     if (F) fail("stage", "the module has several entries: pass --entry");
     ei = i; desc = d; F = f;
   }
