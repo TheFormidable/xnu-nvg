@@ -3,7 +3,7 @@ R=$PWD; W=$(mktemp -d /tmp/pf.XXXXXX); clang -O1 tools/nvg_machowrap.c -o $W/wra
 cat > $W/probar.sh <<'IN'
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 R=$1; W=$2; V=$3; KD=$W/$V
-bash $R/tools/make_amfi_anchor.sh --keydir $KD 2>&1; ls $KD; openssl version
+bash $R/tools/make_amfi_anchor.sh --keydir $KD 2>&1 | grep -E "^Done|rror"
 KC=$KD/signing.keychain-db; H=$(openssl x509 -in $KD/leaf.cert.pem -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')
 echo "uid=$(id -u) HOME=$HOME"; echo "lista:"; security list-keychains -d user
 security unlock-keychain -p "$(cat $KD/keychain.pass)" $KC

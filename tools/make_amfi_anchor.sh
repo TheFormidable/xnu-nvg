@@ -48,7 +48,7 @@ MKINJ=${AMFIANCHOR:+$AMFIANCHOR/tools/make_injector.py}
 [ -z "$MKINJ" ] || [ -f "$MKINJ" ] || die "$MKINJ not found (clone https://github.com/b00t0x/AMFIAnchor)"
 
 # Refuse to drop private keys inside any git repository: keys must never be committed or pushed.
-abs() { ( cd "$(dirname "$1")"  && printf '%s/%s\n' "$(pwd -P)" "$(basename "$1")" ); }
+abs() { ( cd "$(dirname "$1")" 2>/dev/null && printf '%s/%s\n' "$(pwd -P)" "$(basename "$1")" ); }
 probe=$KEYDIR
 while :; do
   parent=$(dirname "$probe")
@@ -58,7 +58,7 @@ while :; do
 done
 
 if [ -e "$KEYDIR" ] && [ "$FORCE" != 1 ]; then
-  [ -z "$(ls -A "$KEYDIR" )" ] || die "$KEYDIR is not empty; move it aside or pass --force to add to it"
+  [ -z "$(ls -A "$KEYDIR" 2>/dev/null)" ] || die "$KEYDIR is not empty; move it aside or pass --force to add to it"
 fi
 mkdir -p "$KEYDIR"
 chmod 700 "$KEYDIR"
@@ -70,7 +70,7 @@ cat > "$CNF" <<'PROFILE'
 prompt = no
 distinguished_name = subject
 [subject]
-CN = xnu-nvg
+CN = @CN@
 [root_ca]
 basicConstraints = critical,CA:TRUE
 subjectKeyIdentifier = hash
@@ -93,25 +93,27 @@ extendedKeyUsage = critical,codeSigning
 PROFILE
 
 cd "$KEYDIR"
+# LibreSSL (macOS's openssl) refuses an empty subject section and then ignores -subj: one config per name
+cnf() { sed "s/@CN@/$1/" "$CNF" > "$KEYDIR/req.cnf"; printf '%s' "$KEYDIR/req.cnf"; }
 
 gen() {  # make a key only if it is not there, so --force can resume without discarding a chain already in use
-  [ -s "$1" ] || openssl genpkey -algorithm RSA -pkeyopt "rsa_keygen_bits:$2" -out "$1" 
+  [ -s "$1" ] || openssl genpkey -algorithm RSA -pkeyopt "rsa_keygen_bits:$2" -out "$1" 2>/dev/null
 }
 
 echo "== generating the signing chain in $KEYDIR (private; keep it off GitHub)"
 gen root.key.pem 4096
 [ -s root.cert.pem ] || openssl req -new -x509 -sha256 -days 3650 -key root.key.pem \
-  -subj "/CN=$ROOT_CN" -config "$CNF" -extensions root_ca -out root.cert.pem
+  -config "$(cnf "$ROOT_CN")" -extensions root_ca -out root.cert.pem
 
 gen intermediate.key.pem 4096
-openssl req -new -sha256 -key intermediate.key.pem -subj "/CN=$IM_CN" -config "$CNF" -out intermediate.csr.pem
+openssl req -new -sha256 -key intermediate.key.pem -config "$(cnf "$IM_CN")" -out intermediate.csr.pem
 openssl x509 -req -sha256 -days 1825 -in intermediate.csr.pem -CA root.cert.pem -CAkey root.key.pem \
-  -CAcreateserial -extfile "$CNF" -extensions intermediate_ca -out intermediate.cert.pem 
+  -CAcreateserial -extfile "$CNF" -extensions intermediate_ca -out intermediate.cert.pem 2>/dev/null
 
 gen leaf.key.pem 2048
-openssl req -new -sha256 -key leaf.key.pem -subj "/CN=$LEAF_CN" -config "$CNF" -out leaf.csr.pem
+openssl req -new -sha256 -key leaf.key.pem -config "$(cnf "$LEAF_CN")" -out leaf.csr.pem
 openssl x509 -req -sha256 -days 365 -in leaf.csr.pem -CA intermediate.cert.pem -CAkey intermediate.key.pem \
-  -CAcreateserial -extfile "$CNF" -extensions code_signing -out leaf.cert.pem 
+  -CAcreateserial -extfile "$CNF" -extensions code_signing -out leaf.cert.pem 2>/dev/null
 
 openssl verify -CAfile root.cert.pem -untrusted intermediate.cert.pem leaf.cert.pem >/dev/null \
   || die "the generated chain does not verify"
@@ -168,7 +170,7 @@ if [ ! -f "$KC" ]; then
   openssl rand -hex 24 > keychain.pass; chmod 600 keychain.pass
   P12PW=$(openssl rand -hex 16)
   openssl pkcs12 -export -legacy -inkey leaf.key.pem -in leaf.cert.pem -certfile intermediate.cert.pem \
-    -passout "pass:$P12PW" -out leaf.p12  \
+    -passout "pass:$P12PW" -out leaf.p12 2>/dev/null \
     || openssl pkcs12 -export -inkey leaf.key.pem -in leaf.cert.pem -certfile intermediate.cert.pem -passout "pass:$P12PW" -out leaf.p12
   chmod 600 leaf.p12
   security create-keychain -p "$(cat keychain.pass)" "$KC"
