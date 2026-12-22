@@ -433,6 +433,58 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            {   /* indirect instance descriptors (resource ids, GPU-read count), from a Private buffer */
+                const float tri3[9] = { -1, -1, 0, 1, -1, 0, 0, 1, 0 };
+                id<MTLBuffer> vb = [d newBufferWithBytes:tri3 length:sizeof tri3 options:MTLResourceStorageModeShared];
+                MTLAccelerationStructureTriangleGeometryDescriptor *tg = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+                tg.vertexBuffer = vb; tg.vertexStride = 12; tg.triangleCount = 1;
+                MTLPrimitiveAccelerationStructureDescriptor *gd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+                gd.geometryDescriptors = @[ tg ];
+                id<MTLAccelerationStructure> p5 = [d newAccelerationStructureWithDescriptor:gd];
+                MTLIndirectAccelerationStructureInstanceDescriptor one;
+                memset(&one, 0, sizeof one);
+                one.transformationMatrix.columns[0].x = one.transformationMatrix.columns[1].y = one.transformationMatrix.columns[2].z = 1;
+                one.mask = 0xff;
+                one.accelerationStructureID = p5.gpuResourceID;
+                uint32_t count = 1;
+                id<MTLBuffer> src = [d newBufferWithBytes:&one length:sizeof one options:MTLResourceStorageModeShared];
+                id<MTLBuffer> priv = [d newBufferWithLength:sizeof one options:MTLResourceStorageModePrivate];
+                id<MTLBuffer> cnt = [d newBufferWithBytes:&count length:4 options:MTLResourceStorageModeShared];
+                MTLIndirectInstanceAccelerationStructureDescriptor *id5 = [MTLIndirectInstanceAccelerationStructureDescriptor descriptor];
+                id5.instanceDescriptorBuffer = priv; id5.instanceDescriptorStride = sizeof one;
+                id5.instanceCountBuffer = cnt; id5.maxInstanceCount = 4;
+                MTLAccelerationStructureSizes z5 = [d accelerationStructureSizesWithDescriptor:id5];
+                id<MTLAccelerationStructure> t5 = [d newAccelerationStructureWithDescriptor:id5];
+                id<MTLBuffer> s5 = [d newBufferWithLength:z5.buildScratchBufferSize + 65536 options:MTLResourceStorageModePrivate];
+                id<MTLFunction> kf = [lib newFunctionWithName:@"rayInst"];
+                id<MTLComputePipelineState> ip = kf ? [d newComputePipelineStateWithFunction:kf error:&err] : nil;
+                if (!ip || !t5) { printf("trace-indirect: no pipeline or structure: %s\n", err.localizedDescription.UTF8String); check(0, @"trace-indirect"); }
+                else {
+                    memset(out.contents, 0xff, 16);
+                    cb = [q commandBuffer];
+                    id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder];
+                    [be copyFromBuffer:src sourceOffset:0 toBuffer:priv destinationOffset:0 size:sizeof one];
+                    [be endEncoding];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:p5 descriptor:gd scratchBuffer:s5 scratchBufferOffset:0];
+                    [e endEncoding];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:t5 descriptor:id5 scratchBuffer:s5 scratchBufferOffset:0];
+                    [e endEncoding];
+                    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                    [ce setComputePipelineState:ip];
+                    [ce setAccelerationStructure:t5 atBufferIndex:0];
+                    [ce setBuffer:out offset:0 atIndex:1];
+                    [ce useResource:p5 usage:MTLResourceUsageRead];
+                    [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                    [ce endEncoding];
+                    if (commit(cb, @"trace-indirect")) {
+                        const uint32_t *o = out.contents;
+                        printf("trace-indirect: %u %u %u %u\n", o[0], o[1], o[2], o[3]);
+                        check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, @"trace-indirect");
+                    }
+                }
+            }
             {   /* a heap's structure is charged to it */
                 MTLHeapDescriptor *hd = [MTLHeapDescriptor new];
                 hd.size = 1 << 20; hd.storageMode = MTLStorageModePrivate;

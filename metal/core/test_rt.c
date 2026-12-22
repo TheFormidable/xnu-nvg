@@ -411,6 +411,35 @@ static void scene_tests(void)
         nvg_buffer_destroy(D, pinst);
     }
 
+    /* indirect descriptors: structures named by resource id, the instance count read by the GPU */
+    {
+        struct nvg_buffer *ii = mk(NINST * 72 + 72, NVG_STORAGE_SHARED, NULL), *cnt = mk(4, NVG_STORAGE_SHARED, NULL);
+        const uint8_t *src = s.inst->contents;
+        for (int i = 0; i < NINST + 1; i++) {   /* the extra one is past the count */
+            const uint8_t *m = src + 68 * (i % NINST);
+            uint8_t *o = (uint8_t *)ii->contents + 72 * i;
+            uint32_t index;
+            memcpy(&index, m + 60, 4);
+            memcpy(o, m, 60); memcpy(o + 60, m + 64, 4);
+            uint64_t id = nvg_as_query_address(s.blas[index]);
+            memcpy(o + 64, &id, 8);
+        }
+        *(uint32_t *)cnt->contents = NINST;
+        struct nvg_as_desc d4 = td;
+        d4.usage = 0; d4.instances = ii; d4.instance_type = NVG_AS_INSTANCE_INDIRECT; d4.ninstances = NINST + 1;
+        d4.blas = NULL; d4.nblas = 0; d4.count = cnt;
+        struct nvg_as_sizes z4;
+        struct nvg_as *t4 = mk_as(&d4, &z4);
+        struct nvg_cmd *c = begin();
+        CHECK(nvg_as_build(c, t4, &d4, s.scratch, 0) == 0);
+        CHECK(finish(c));
+        cast(t4, again, NULL);
+        for (int i = 0; i < NRAYS; i++)
+            CHECK(again[i].type == got[i].type && (!got[i].type || (again[i].inst == got[i].inst && again[i].user == got[i].user && again[i].prim == got[i].prim)));
+        nvg_as_destroy(D, t4);
+        nvg_buffer_destroy(D, ii); nvg_buffer_destroy(D, cnt);
+    }
+
     /* compaction: size written by the GPU, a new structure of that size, the same answers from a top level built over it */
     {
         struct nvg_buffer *cs = mk(16, NVG_STORAGE_SHARED, NULL);

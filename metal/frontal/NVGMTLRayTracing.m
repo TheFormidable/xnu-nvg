@@ -8,7 +8,7 @@
  * run on the RTX passes. The objects exist only when the device was made with NVGMETAL_RAYTRACING=1 (nvg_frontal.c): the
  * proprietary driver loads its CUDA module for a device with acceleration structures, which WindowServer and games that do
  * not ray trace must not pay. Without it every call below is refused with that reason.
- * Refused with the reason, never pretended: motion blur, curves, indirect instance descriptors and primitive data.
+ * Refused with the reason, never pretended: motion blur, curves and primitive data.
  * A heap is charged for its acceleration structures, which keep their own memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
 #import "NVGMTLInternal.h"
@@ -146,7 +146,22 @@ static NSString *convert_descriptor(MTLAccelerationStructureDescriptor *d, struc
         o->blas = (struct nvg_as *const *)list; o->nblas = (uint32_t)a.count;
         return nil;
     }
-    return [NSString stringWithFormat:@"descriptor of class %s (indirect instance and motion descriptors are not supported)", object_getClassName(d)];
+    if ([d isKindOfClass:[MTLIndirectInstanceAccelerationStructureDescriptor class]]) {
+        MTLIndirectInstanceAccelerationStructureDescriptor *t = (MTLIndirectInstanceAccelerationStructureDescriptor *)d;
+        o->type = NVG_AS_INSTANCE;
+        o->ninstances = (uint32_t)t.maxInstanceCount;
+        o->instances = buffer_core(t.instanceDescriptorBuffer);
+        if (t.instanceDescriptorBuffer && !o->instances) return @"the instance descriptor buffer is not an NVGMetal buffer";
+        o->instances_offset = t.instanceDescriptorBufferOffset;
+        o->instance_stride = (uint32_t)t.instanceDescriptorStride;
+        o->instance_type = NVG_AS_INSTANCE_INDIRECT;
+        o->matrix_row_major = matrix_row_major(t, @"instanceTransformationMatrixLayout");
+        o->count = buffer_core(t.instanceCountBuffer);
+        if (t.instanceCountBuffer && !o->count) return @"the instance count buffer is not an NVGMetal buffer";
+        o->count_offset = t.instanceCountBufferOffset;
+        return nil;
+    }
+    return [NSString stringWithFormat:@"descriptor of class %s (motion descriptors are not supported)", object_getClassName(d)];
 }
 
 /* the objects a descriptor reads must outlive the command buffer (retainedReferences) */
@@ -164,6 +179,9 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
         MTLInstanceAccelerationStructureDescriptor *t = (MTLInstanceAccelerationStructureDescriptor *)d;
         [cb keep:t.instanceDescriptorBuffer];
         for (id<MTLAccelerationStructure> a in t.instancedAccelerationStructures) [cb keep:a];
+    } else if ([d isKindOfClass:[MTLIndirectInstanceAccelerationStructureDescriptor class]]) {
+        MTLIndirectInstanceAccelerationStructureDescriptor *t = (MTLIndirectInstanceAccelerationStructureDescriptor *)d;
+        [cb keep:t.instanceDescriptorBuffer]; [cb keep:t.instanceCountBuffer];
     }
 }
 

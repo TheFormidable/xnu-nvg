@@ -15,7 +15,7 @@
  *    by a compute kernel (nvg_as_convert.comp) when the build executes, so the buffers may be Private or GPU-written.
  *    As Metal's hardware, only the low 8 bits of a mask and 24 of an id count; an index outside the instanced
  *    structures gives an inactive instance.
- *  - Refused with the reason, never approximated: motion blur, indirect and motion instance descriptors, curves, 32-bit
+ *  - Refused with the reason, never approximated: motion blur, motion instance descriptors, curves, 32-bit
  *    ranges the hardware lacks (instance mask above 8 bits, user id above 24), vertex formats Vulkan cannot build from,
  *    unaligned addresses. */
 #ifndef NVG_RT_H
@@ -38,7 +38,7 @@ enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2 };
 #define NVG_AS_INST_OPAQUE          4u
 #define NVG_AS_INST_NON_OPAQUE      8u
 /* MTLAccelerationStructureInstanceDescriptorType */
-enum { NVG_AS_INSTANCE_DEFAULT = 0, NVG_AS_INSTANCE_USER_ID = 1 };        /* Motion (2), Indirect (3), IndirectMotion (4): refused */
+enum { NVG_AS_INSTANCE_DEFAULT = 0, NVG_AS_INSTANCE_USER_ID = 1, NVG_AS_INSTANCE_INDIRECT = 3 };   /* Motion (2), IndirectMotion (4): refused */
 /* MTLAttributeFormat values a vertex position can have (Vulkan builds from Float2, Float3, Half2, Half4, Short2/4Normalized) */
 enum { NVG_AS_VF_HALF2 = 25, NVG_AS_VF_HALF4 = 27, NVG_AS_VF_FLOAT2 = 29, NVG_AS_VF_FLOAT3 = 30,
        NVG_AS_VF_HALF3 = 26, NVG_AS_VF_SHORT2N = 22, NVG_AS_VF_SHORT4N = 24 };
@@ -67,6 +67,7 @@ struct nvg_as_desc {
     uint32_t instance_type;                     /* NVG_AS_INSTANCE_* */
     uint32_t matrix_row_major;                  /* MTLMatrixLayout of the instance matrices: 0 column major (Metal's default), 1 row major */
     struct nvg_as *const *blas; uint32_t nblas; /* instancedAccelerationStructures */
+    const struct nvg_buffer *count; uint64_t count_offset;   /* indirect: the instance count (ninstances is the maximum) */
 };
 struct nvg_as_sizes { uint64_t as_size, build_scratch, refit_scratch; };
 
