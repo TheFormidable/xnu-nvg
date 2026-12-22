@@ -38,12 +38,22 @@ hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Aspha
 | Desenchufar/enchufar el monitor y arrancar sin monitor (F2, F3) | código hecho, sin validar |
 | Apagado/detach de XnuNvgRM que se colgaba (R1/PB16): spindump si vuelve a pasar | sin confirmar que siga |
 | Menús o contenido que no se refrescaban hasta reabrir la app (11-dic) | sin confirmar que siga |
-| Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) y multi-GPU (A8) | sin probar: no hay otro monitor ni otra tarjeta |
-| Monitor de más de 100 Hz: DSC y latch del flip (F4, F5), VRR | falta hardware |
 | Decidir sobre `chatgpt/reflex2-desktop` (baja latencia): se recomendó traer solo la prueba de `VK_NV_low_latency2` (14-dic) | sin respuesta; nada integrado |
 | Instalar en el disco interno (B1/B4) | preparado; "no por ahora" (17-dic) |
 
 Pantalla: controles de color (F13) hechos sin probar en GPU; HiDPI (F7, `nvgfbhidpi=1`) hecho sin probar en GPU (recompila NVGDisplay y NVGFramebuffer); HDR (F6, `nvgfbhdr=1`) hecho sin probar en GPU; gamma de inicio de sesión (F12) falta verla; EDID provisional al despertar (F9) sin código. Detalle en `AUDITORIA-REFERENCIA.md`.
+
+### No validado físicamente (no cuenta como completo)
+
+Regla de Isaac (22-dic): lo que no se pueda validar en su equipo (Ryzen 5 5500, RTX 5050, MSI MP242L) no está completo,
+aunque tenga código.
+
+| Qué | Falta | Estado |
+|---|---|---|
+| Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) | otro monitor | no validado físicamente |
+| Varias tarjetas gráficas (A8) | otra tarjeta | no validado físicamente |
+| Más de 100 Hz: DSC y latch del flip (F4, F5) | monitor de más de 100 Hz | no validado físicamente |
+| VRR | monitor con VRR | no validado físicamente |
 
 ## 4. En pausa o al final
 
