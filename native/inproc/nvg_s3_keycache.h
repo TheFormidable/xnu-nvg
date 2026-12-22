@@ -46,7 +46,11 @@ struct nvg_s3_kc {
     struct nvg_s3_device_id dev;
     size_t n, cap;
     struct nvg_s3_kc_entry *e;
+    uint32_t *idx;       /* open addressing over e: entry number + 1, 0 empty */
+    size_t idx_cap;      /* a power of two, or 0 */
 };
+/* a save keeps the newest entries: an older one is only donated again (one driver compile) */
+#define NVG_S3_KC_MAX 4096u
 
 enum nvg_s3_kc_status {
     NVG_S3_KC_OK = 0,

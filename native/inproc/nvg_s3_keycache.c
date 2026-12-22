@@ -109,13 +109,35 @@ void nvg_s3_kc_init(struct nvg_s3_kc *kc, const struct nvg_s3_device_id *dev) {
     if (dev) kc->dev = *dev;
 }
 
-void nvg_s3_kc_free(struct nvg_s3_kc *kc) { free(kc->e); kc->e = NULL; kc->n = kc->cap = 0; }
+void nvg_s3_kc_free(struct nvg_s3_kc *kc) { free(kc->e); free(kc->idx); kc->e = NULL; kc->idx = NULL; kc->n = kc->cap = kc->idx_cap = 0; }
+
+/* the ids are hashes already */
+static size_t slot_of(int kind, const struct nvg_s3_id *layout, const struct nvg_s3_id *twin) {
+    uint32_t a, b;
+    memcpy(&a, layout->b, 4); memcpy(&b, twin->b, 4);
+    return (size_t)((a * 31u) ^ b ^ (uint32_t)kind) * 2654435761u;
+}
+
+static void idx_add(struct nvg_s3_kc *kc, size_t i) {
+    size_t m = kc->idx_cap - 1, s = slot_of(kc->e[i].kind, &kc->e[i].layout, &kc->e[i].twin) & m;
+    while (kc->idx[s]) s = (s + 1) & m;
+    kc->idx[s] = (uint32_t)i + 1;
+}
+
+static void idx_fill(struct nvg_s3_kc *kc) {
+    if (!kc->idx_cap) return;
+    memset(kc->idx, 0, kc->idx_cap * sizeof *kc->idx);
+    for (size_t i = 0; i < kc->n; i++) idx_add(kc, i);
+}
 
 struct nvg_s3_kc_entry *nvg_s3_kc_find(struct nvg_s3_kc *kc, int kind, const struct nvg_s3_id *layout,
                                        const struct nvg_s3_id *twin) {
-    for (size_t i = 0; i < kc->n; i++)
-        if (kc->e[i].kind == kind && !memcmp(&kc->e[i].layout, layout, sizeof *layout) && !memcmp(&kc->e[i].twin, twin, sizeof *twin))
-            return &kc->e[i];
+    if (!kc->idx_cap) return NULL;
+    size_t m = kc->idx_cap - 1;
+    for (size_t s = slot_of(kind, layout, twin) & m; kc->idx[s]; s = (s + 1) & m) {
+        struct nvg_s3_kc_entry *e = &kc->e[kc->idx[s] - 1];
+        if (e->kind == kind && !memcmp(&e->layout, layout, sizeof *layout) && !memcmp(&e->twin, twin, sizeof *twin)) return e;
+    }
     return NULL;
 }
 
@@ -124,11 +146,16 @@ int nvg_s3_kc_put(struct nvg_s3_kc *kc, const struct nvg_s3_kc_entry *e) {
     if (have) { *have = *e; return NVG_S3_KC_OK; }
     if (kc->n == kc->cap) {
         size_t cap = kc->cap ? kc->cap * 2 : 16;
+        uint32_t *ni = malloc(cap * 2 * sizeof *ni);
+        if (!ni) return NVG_S3_KC_NO_MEMORY;
         struct nvg_s3_kc_entry *ne = realloc(kc->e, cap * sizeof *ne);
-        if (!ne) return NVG_S3_KC_NO_MEMORY;
+        if (!ne) { free(ni); return NVG_S3_KC_NO_MEMORY; }
         kc->e = ne; kc->cap = cap;
+        free(kc->idx); kc->idx = ni; kc->idx_cap = cap * 2;
+        idx_fill(kc);
     }
-    kc->e[kc->n++] = *e;
+    kc->e[kc->n] = *e;
+    idx_add(kc, kc->n++);
     return NVG_S3_KC_OK;
 }
 
@@ -136,6 +163,7 @@ int nvg_s3_kc_drop(struct nvg_s3_kc *kc, int kind, const struct nvg_s3_id *layou
     struct nvg_s3_kc_entry *e = nvg_s3_kc_find(kc, kind, layout, twin);
     if (!e) return 0;
     *e = kc->e[--kc->n];
+    idx_fill(kc);
     return 1;
 }
 
@@ -238,8 +266,19 @@ int nvg_s3_kc_load(struct nvg_s3_kc *kc, const char *path) {
 }
 
 int nvg_s3_kc_save(struct nvg_s3_kc *kc, const char *path) {
-    int st = nvg_s3_kc_load(kc, path);   /* another process's entries; a stale or bad file is simply replaced */
-    if (st == NVG_S3_KC_NO_MEMORY || st == NVG_S3_KC_IO) return st;
+    struct nvg_s3_kc all;
+    nvg_s3_kc_init(&all, &kc->dev);
+    int st = nvg_s3_kc_load(&all, path);   /* another process's entries; a stale or bad file is simply replaced */
+    if (st == NVG_S3_KC_NO_MEMORY || st == NVG_S3_KC_IO) { nvg_s3_kc_free(&all); return st; }
+    for (size_t i = 0; i < kc->n; i++)
+        if (nvg_s3_kc_put(&all, &kc->e[i])) { nvg_s3_kc_free(&all); return NVG_S3_KC_NO_MEMORY; }
+    if (all.n > NVG_S3_KC_MAX) {   /* the oldest are first */
+        memmove(all.e, all.e + (all.n - NVG_S3_KC_MAX), NVG_S3_KC_MAX * sizeof *all.e);
+        all.n = NVG_S3_KC_MAX;
+        idx_fill(&all);
+    }
+    nvg_s3_kc_free(kc);
+    *kc = all;
     size_t n = nvg_s3_kc_serialize(kc, NULL, 0);
     uint8_t *buf = malloc(n);
     if (!buf) return NVG_S3_KC_NO_MEMORY;
@@ -252,7 +291,7 @@ int nvg_s3_kc_save(struct nvg_s3_kc *kc, const char *path) {
     st = NVG_S3_KC_IO;
     if (f) {
         int ok = fwrite(buf, 1, n, f) == n;
-        ok &= fflush(f) == 0 && fsync(fileno(f)) == 0;
+        ok &= fflush(f) == 0;   /* no fsync: a cache with a checksum, and this runs inside pipeline creation */
         ok &= fclose(f) == 0;
         if (ok && rename(tmp, path) == 0) st = NVG_S3_KC_OK;
         else remove(tmp);

@@ -187,6 +187,26 @@ int main(int argc, char **argv) {
     struct nvg_s3_kc pe; nvg_s3_kc_init(&pe, &dev); CHECK(nvg_s3_kc_load(&pe, path) == NVG_S3_KC_STALE);
     remove(path);
 
+    /* M27: the file is shared by every app and lives across builds: each save rewrote it with a quadratic merge (41 ms at
+     * 5000 entries), so pipeline creation slowed with use. A save keeps the newest NVG_S3_KC_MAX entries. */
+    {
+        struct nvg_s3_kc big, rd; nvg_s3_kc_init(&big, &dev); nvg_s3_kc_init(&rd, &dev);
+        const uint32_t total = NVG_S3_KC_MAX + 500;
+        struct nvg_s3_kc_entry x = ec;
+        for (uint32_t v = 0; v < total; v++) { memcpy(x.twin.b, &v, sizeof v); CHECK(!nvg_s3_kc_put(&big, &x)); }
+        CHECK(big.n == total);
+        CHECK(nvg_s3_kc_save(&big, path) == NVG_S3_KC_OK && big.n == NVG_S3_KC_MAX);
+        CHECK(nvg_s3_kc_load(&rd, path) == NVG_S3_KC_OK && rd.n == NVG_S3_KC_MAX);
+        uint32_t v = total - 1; memcpy(x.twin.b, &v, sizeof v); CHECK(nvg_s3_kc_find(&rd, x.kind, &x.layout, &x.twin));
+        v = 0; memcpy(x.twin.b, &v, sizeof v); CHECK(!nvg_s3_kc_find(&rd, x.kind, &x.layout, &x.twin));
+        /* a newer entry another process saved stays; drop keeps the index right */
+        v = total; memcpy(x.twin.b, &v, sizeof v); CHECK(!nvg_s3_kc_put(&rd, &x)); CHECK(nvg_s3_kc_save(&rd, path) == NVG_S3_KC_OK);
+        CHECK(nvg_s3_kc_save(&big, path) == NVG_S3_KC_OK && nvg_s3_kc_find(&big, x.kind, &x.layout, &x.twin));
+        CHECK(nvg_s3_kc_drop(&big, x.kind, &x.layout, &x.twin) == 1 && !nvg_s3_kc_find(&big, x.kind, &x.layout, &x.twin));
+        v = total - 1; memcpy(x.twin.b, &v, sizeof v); CHECK(nvg_s3_kc_find(&big, x.kind, &x.layout, &x.twin));
+        nvg_s3_kc_free(&big); nvg_s3_kc_free(&rd); remove(path);
+    }
+
     nvg_s3_kc_free(&kc); nvg_s3_kc_free(&k2); nvg_s3_kc_free(&k3); nvg_s3_kc_free(&pa); nvg_s3_kc_free(&pb);
     nvg_s3_kc_free(&pc_); nvg_s3_kc_free(&pd); nvg_s3_kc_free(&pe); free(buf);
     /* nvgm-c3: an id per distinct binary set, and salted donors that differ from each other and from the plain one */
