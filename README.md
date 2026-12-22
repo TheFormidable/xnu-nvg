@@ -63,7 +63,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
   - gamma de la ventana de inicio de sesión;
   - monitor conectado en caliente tras arrancar sin ninguno;
   - DPMS apagado de verdad;
-  - emitir HDR (hoy solo se lee la capacidad del monitor);
+  - HDR (en código, apagado: `nvgfbhdr=1`; sin probar en GPU);
   - VRR.
 - Acelerador:
   - multi-GPU;
@@ -248,10 +248,10 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 
 **Boot-args** (los pone el perfil K1 del USB; con B2, `b2_usb.sh` quita los de AMFI): `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`. Solo `xnvg=1` es imprescindible; los demás son de diagnóstico. Todo lo validado va por defecto:
 - BAR1 se coloca por `_CRS` del puente. `xnvgbar1=0x7c00000000` lo fuerza a mano.
-- Van por defecto el sueño y el despertar, el PAT write-combining, el copy engine, la gamma, HDR, la rotación y ASPM L1.
+- Van por defecto el sueño y el despertar, el PAT write-combining, el copy engine, la gamma, la lectura de la capacidad HDR del monitor, la rotación y ASPM L1.
 - Con `xnvg=1` se encienden NVGA, NVGAccelerator y NVGFB.
 
-Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbhdr`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGEABLE` y `NVG_VRAM_GATE`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US`, `NVG_TESSELLATION`, `NVG_MESH` y `NVG_RECOVER` (los dos últimos en las apps; WindowServer los toma con `=1`).
+Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGEABLE` y `NVG_VRAM_GATE`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US`, `NVG_TESSELLATION`, `NVG_MESH` y `NVG_RECOVER` (los dos últimos en las apps; WindowServer los toma con `=1`). La salida HDR (`nvgfbhdr=1`) y HiDPI (`nvgfbhidpi=1`) van apagadas.
 
 ## 5. Pruebas
 
