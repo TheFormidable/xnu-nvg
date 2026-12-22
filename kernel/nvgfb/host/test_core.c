@@ -424,6 +424,15 @@ int main(void)
             CHECK(pl->config.srcWidth == D.disp[0].modes[small].width && pl->config.dstWidth == D.disp[0].modes[small].width);
             CHECK(pl->config.srcHeight == D.disp[0].modes[small].height);
             CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK && D.buf[0].surf == surf0 && D.mode == nat);
+            /* F7: a HiDPI desktop grows the buffer and is what the layer reads; the raster stays the mode */
+            D.desk_w = D.disp[0].modes[nat].width * 3 / 2; D.desk_h = D.disp[0].modes[nat].height * 3 / 2;
+            CHECK(nvgfb_light_reallocates(&D, di, nat) == 1);
+            CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK && D.buf[0].width == D.desk_w && D.buf[0].height == D.desk_h);
+            const struct NvKmsKapiLayerConfig *hl = &F.last_cfg.headRequestedConfig[0].layerRequestedConfig[0].config;
+            CHECK(hl->srcWidth == D.desk_w && hl->srcHeight == D.desk_h && hl->dstWidth == D.disp[0].modes[nat].width);
+            D.desk_w = D.desk_h = 0;
+            CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK && D.buf[0].width == sw);
+            surf0 = D.buf[0].surf;
             /* F13: the colour controls reach the modeset; a refused commit drops them */
             D.color_bpc = 10; D.color_format = 3; D.vibrance = 50;
             CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK);

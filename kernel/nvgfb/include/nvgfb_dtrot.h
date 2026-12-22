@@ -39,7 +39,7 @@ struct nvgfb_dtrot_raster {
 
 /* Index of the raster the timing is built on, or -1 with *why set. */
 static inline int nvgfb_dtrot_verdict(const struct nvgfb_dtrot_req *r, const struct nvgfb_dtrot_raster *ras, uint32_t n,
-                                      const char **why)
+                                      uint32_t hidpi_w, uint32_t hidpi_h, const char **why)
 {
     const char *w = 0;
     int idx = -1;
@@ -53,8 +53,12 @@ static inline int nvgfb_dtrot_verdict(const struct nvgfb_dtrot_req *r, const str
     else if (!rot) {
         /* an unrotated timing of one of our rasters is valid too: CoreDisplay builds its rotated variants only from
          * timings the driver accepted (K1 14-dic: every base timing refused, no rotated one was ever proposed) */
-        if ((r->h_scaled || r->v_scaled) && (r->h_scaled != r->h_active || r->v_scaled != r->v_active))
-            w = "scaled desktop (needs the head scaler)";
+        if ((r->h_scaled || r->v_scaled) && (r->h_scaled != r->h_active || r->v_scaled != r->v_active)) {
+            /* HiDPI (nvgfbhidpi=1; hidpi_w x hidpi_h is the panel's raster): a desktop 1x to 2x that raster */
+            if (r->h_active != hidpi_w || r->v_active != hidpi_h || r->h_scaled < hidpi_w || r->v_scaled < hidpi_h ||
+                r->h_scaled > 2u * hidpi_w || r->v_scaled > 2u * hidpi_h)
+                w = "scaled desktop (needs the head scaler)";
+        }
     }
     else if (!r->h_scaled || !r->v_scaled) w = "rotation without a desktop size";
     else {

@@ -192,6 +192,9 @@ struct nvgfb_dev {
      * 3 YCbCr 4:4:4, vibrance -100..100 */
     NvU8   color_bpc, color_format;
     int    vibrance;
+    /* F7 HiDPI: the desktop WindowServer draws when it is larger than the mode's raster (the head scales it down, needs
+     * kernel/display/patches/615-viewport-scaling.patch). 0: the raster itself. Set before nvgfb_light. */
+    NvU32  desk_w, desk_h;
     /* the one pipe this phase drives */
     NvU32  active_disp;          /* index into disp, NVGFB_NO_INDEX if none */
     NvU32  head;
@@ -361,6 +364,7 @@ enum nvgfb_status nvgfb_set_rotation(struct nvgfb_dev *d, NvU32 rot);
  * Taken by the next modeset (the caller re-lights the mode). */
 enum nvgfb_status nvgfb_set_hdr(struct nvgfb_dev *d, const struct NvKmsHDRStaticMetadata *md);
 /* The scanout size of mode m as the compositor draws it: its width x height, sides swapped at 90/270. */
+void nvgfb_desk_dims(const struct nvgfb_dev *d, const struct nvgfb_mode *m, NvU32 *w, NvU32 *h);
 void nvgfb_src_dims(const struct nvgfb_dev *d, const struct nvgfb_mode *m, NvU32 *w, NvU32 *h);
 /* DSR: adds rendered-larger modes over the native timing (factors in percent, e.g. 150 and 200), each scaled down
  * by the head to the panel. Only sizes within max_w x max_h (0: no limit). Returns how many were added. NVKMS
