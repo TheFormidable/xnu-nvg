@@ -1,0 +1,28 @@
+M36 fix envoltorio (c0ac6fe0), build/m36fix (frontal+nucleo+air2nvvm desde HEAD, 620.85.02, B2, sin instalar), NVGMETAL_RAYTRACING=1, sin cache vieja
+device NVIDIA GeForce RTX 5050, supportsRaytracing 0
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace                  status 4 0.287 ms
+trace: 1 0 1 0
+trace-split build      status 4 0.199 ms
+trace-split            status 4 0.056 ms
+trace-split: 1 0 1 0
+trace-indexed build    status 4 0.125 ms
+trace-indexed          status 4 0.057 ms
+trace-indexed: 1 0 1 0
+trace-instance build   status 4 0.162 ms
+trace-instance         status 4 0.268 ms
+trace-instance: 1 0 1 0
+kernel-prim-on-inst build status 4 0.257 ms
+kernel-prim-on-inst    status 4 0.149 ms
+kernel-prim-on-inst: 1 0 1 0
+kernel-inst-on-wrapper build status 4 0.154 ms
+kernel-inst-on-wrapper status 4 0.108 ms
+kernel-inst-on-wrapper: 1 0 1 0
+section trace      PASS 17/17
+NVGMETAL_RT PASS 31/31
+Xid: 0 lineas
