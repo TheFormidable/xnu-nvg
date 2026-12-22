@@ -7,3 +7,12 @@ texels read back by a second kernel (t.read), returned values checked to be 0..2
 The argument-buffer path behaves as the direct one: texture atomics themselves are wrong on the GPU, not 8f6c0125's
 heap routing. The first run read the texels with getBytes after a blit synchronize and got host garbage (pointer-like
 values): that readback was replaced by the texread kernel.
+
+CORRECTION (same day): the two FAILs above are not texture atomics failing. newTextureWithDescriptor returned nil for any
+usage with MTLTextureUsageShaderAtomic (nvg_rules.c answered PENDING "atomic lowering not integrated", left from before
+air2nvvm lowered them), so the probe ran on a nil texture. texatomic.m now stops on a nil texture.
+With the rule fixed (R32Uint and R32Sint accepted), frontal of the tip + this change, bundle by path, 0 Xid:
+  texatomic direct and argument buffer: PASS (all 16 texels 256, every returned value 0..255 once per texel)
+  texatom1 (one thread, one op per step, every texel read back): 2d 4x4 managed/private/shared, 2d 64x64, 1d 16: PASS;
+           write control PASS; texture_buffer: texture refused (atomics on texture buffers not supported, nvg_texture.c)
+Full log: texatom1.txt.

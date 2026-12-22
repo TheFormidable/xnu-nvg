@@ -1,0 +1,52 @@
+xid0=0
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 2d 4 managed add 0,0 1,0 0,1 2,3 0,0
+TEXATOM1 2d 4x4 managed add
+  op at (0,0): returned 0 (want 0); non-zero texels: (0,0)=1  -> ok
+  op at (1,0): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1  -> ok
+  op at (0,1): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (0,1)=1  -> ok
+  op at (2,3): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (0,1)=1 (2,3)=1  -> ok
+  op at (0,0): returned 1 (want 1); non-zero texels: (0,0)=2 (1,0)=1 (0,1)=1 (2,3)=1  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 2d 4 managed write 0,0 1,0 0,1 2,3
+TEXATOM1 2d 4x4 managed write
+  op at (0,0): returned 4008636142 (want 0); non-zero texels: (0,0)=7  -> ok
+  op at (1,0): returned 4008636142 (want 0); non-zero texels: (0,0)=7 (1,0)=7  -> ok
+  op at (0,1): returned 4008636142 (want 0); non-zero texels: (0,0)=7 (1,0)=7 (0,1)=7  -> ok
+  op at (2,3): returned 4008636142 (want 0); non-zero texels: (0,0)=7 (1,0)=7 (0,1)=7 (2,3)=7  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 2d 64 managed add 0,0 1,0 0,1 37,21
+TEXATOM1 2d 64x64 managed add
+  op at (0,0): returned 0 (want 0); non-zero texels: (0,0)=1  -> ok
+  op at (1,0): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1  -> ok
+  op at (0,1): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (0,1)=1  -> ok
+  op at (37,21): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (0,1)=1 (37,21)=1  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 1d 16 managed add 0,0 1,0 5,0
+TEXATOM1 1d 16x1 managed add
+  op at (0,0): returned 0 (want 0); non-zero texels: (0,0)=1  -> ok
+  op at (1,0): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1  -> ok
+  op at (5,0): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (5,0)=1  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib buf 16 shared add 0,0 1,0 5,0
+TEXATOM1 FAIL texture
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 2d 4 private add 0,0 1,0 0,1 2,3
+TEXATOM1 2d 4x4 private add
+  op at (0,0): returned 0 (want 0); non-zero texels: (0,0)=1  -> ok
+  op at (1,0): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1  -> ok
+  op at (0,1): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (0,1)=1  -> ok
+  op at (2,3): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (0,1)=1 (2,3)=1  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 2d 4 shared add 0,0 1,0
+TEXATOM1 2d 4x4 shared add
+  op at (0,0): returned 0 (want 0); non-zero texels: (0,0)=1  -> ok
+  op at (1,0): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatomic /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatomic_direct.metallib direct
+TEXATOMIC old[0..15] 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 old[16..31] 29 29 29 29 29 29 29 29 29 29 29 29 29 29 29 29 texels 256 256 256 256 256 256 256 256 256 256 256 256 256 256 256 256
+TEXATOMIC direct texels 256 256 256 256 ... (want 256) bad 0 returned-values bad 0
+TEXATOMIC PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatomic /Users/ike/xnu-nvg-work/b5/NVGMetal-texatomic.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatomic.metallib
+TEXATOMIC old[0..15] 84 84 84 84 84 84 84 84 84 84 84 84 84 84 84 84 old[16..31] 104 104 104 104 104 104 104 104 104 104 104 104 104 104 104 104 texels 256 256 256 256 256 256 256 256 256 256 256 256 256 256 256 256
+TEXATOMIC argbuf texels 256 256 256 256 ... (want 256) bad 0 returned-values bad 0
+TEXATOMIC PASS
+xid end 0

@@ -27,6 +27,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     if (@available(macOS 14.0, *)) td.usage |= MTLTextureUsageShaderAtomic;
     td.storageMode = MTLStorageModeManaged;
     id<MTLTexture> t = [d newTextureWithDescriptor:td];
+    if (!t) { printf("TEXATOMIC FAIL texture (R32Uint with ShaderAtomic refused)\n"); return 1; }
     uint32_t zero[W * W] = {0};
     [t replaceRegion:MTLRegionMake2D(0, 0, W, W) mipmapLevel:0 withBytes:zero bytesPerRow:W * 4];
     const BOOL direct = argc == 4 && !strcmp(argv[3], "direct");
