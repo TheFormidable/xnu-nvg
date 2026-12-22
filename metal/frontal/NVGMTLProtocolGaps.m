@@ -5,8 +5,7 @@
  * (metal/tools/selectores/cruce_sdk.py), not another plugin's.
  *
  * Each selector does what Metal asks where this GPU can; where it cannot, it takes the call and degrades with the reason
- * in the log, never pretending a feature: tile shading and imageblocks stay refused at pipeline creation (NVGMTLRender.m),
- * so their encoder calls have no tile pipeline to feed; intersection function tables are made, and bind as their buffer,
+ * in the log, never pretending a feature: tile shading is in NVGMTLTile.m; intersection function tables are made, and bind as their buffer,
  * but a kernel that calls intersect() with one is still refused by the translator until it is measured. */
 #import "NVGMTLInternal.h"
 #import "NVGMTLRender.h"
@@ -225,50 +224,6 @@ static NSUInteger cap_min(NSUInteger asked, NSUInteger limit) { return asked && 
 {
     for (NSUInteger k = 0; k < r.length; k++) [self setFragmentIntersectionFunctionTable:t ? t[k] : nil atBufferIndex:r.location + k];
 }
-
-/* -- the tile stage: tile pipelines are refused at creation, so no tile function is bound to read any of these -- */
-static void tile_taken(const char *sel)
-{
-    char m[192];
-    snprintf(m, sizeof m, "render encoder: %s taken, tile shading is not supported (no tile pipeline is made)", sel);
-    NVGMTLLogOnce(m, nil);
-}
-/* the tile size of a pass without tile memory: Metal's default */
-- (NSUInteger)tileWidth { return 32; }
-- (NSUInteger)tileHeight { return 32; }
-- (void)dispatchThreadsPerTile:(MTLSize)s { (void)s; tile_taken("dispatchThreadsPerTile:"); }
-- (void)setThreadgroupMemoryLength:(NSUInteger)l offset:(NSUInteger)o atIndex:(NSUInteger)i { (void)l; (void)o; (void)i; tile_taken("setThreadgroupMemoryLength:offset:atIndex:"); }
-- (void)setTileBytes:(const void *)b length:(NSUInteger)l atIndex:(NSUInteger)i { (void)b; (void)l; (void)i; tile_taken("setTileBytes:length:atIndex:"); }
-- (void)setTileBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { (void)b; (void)o; (void)i; tile_taken("setTileBuffer:offset:atIndex:"); }
-- (void)setTileBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { (void)o; (void)i; tile_taken("setTileBufferOffset:atIndex:"); }
-- (void)setTileBuffers:(const id<MTLBuffer> __unsafe_unretained *)b offsets:(const NSUInteger *)o withRange:(NSRange)r
-{
-    (void)b; (void)o; (void)r; tile_taken("setTileBuffers:offsets:withRange:");
-}
-- (void)setTileTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { (void)t; (void)i; tile_taken("setTileTexture:atIndex:"); }
-- (void)setTileTextures:(const id<MTLTexture> __unsafe_unretained *)t withRange:(NSRange)r { (void)t; (void)r; tile_taken("setTileTextures:withRange:"); }
-- (void)setTileSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { (void)s; (void)i; tile_taken("setTileSamplerState:atIndex:"); }
-- (void)setTileSamplerState:(id<MTLSamplerState>)s lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)i
-{
-    (void)s; (void)lo; (void)hi; (void)i; tile_taken("setTileSamplerState:lodMinClamp:lodMaxClamp:atIndex:");
-}
-- (void)setTileSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s withRange:(NSRange)r { (void)s; (void)r; tile_taken("setTileSamplerStates:withRange:"); }
-- (void)setTileSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)s lodMinClamps:(const float *)lo lodMaxClamps:(const float *)hi
-                   withRange:(NSRange)r
-{
-    (void)s; (void)lo; (void)hi; (void)r; tile_taken("setTileSamplerStates:lodMinClamps:lodMaxClamps:withRange:");
-}
-- (void)setTileVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atBufferIndex:(NSUInteger)i { (void)t; (void)i; tile_taken("setTileVisibleFunctionTable:atBufferIndex:"); }
-- (void)setTileVisibleFunctionTables:(const id<MTLVisibleFunctionTable> __unsafe_unretained *)t withBufferRange:(NSRange)r
-{
-    (void)t; (void)r; tile_taken("setTileVisibleFunctionTables:withBufferRange:");
-}
-- (void)setTileIntersectionFunctionTable:(id<MTLIntersectionFunctionTable>)t atBufferIndex:(NSUInteger)i { (void)t; (void)i; tile_taken("setTileIntersectionFunctionTable:atBufferIndex:"); }
-- (void)setTileIntersectionFunctionTables:(const id<MTLIntersectionFunctionTable> __unsafe_unretained *)t withBufferRange:(NSRange)r
-{
-    (void)t; (void)r; tile_taken("setTileIntersectionFunctionTables:withBufferRange:");
-}
-- (void)setTileAccelerationStructure:(id<MTLAccelerationStructure>)a atBufferIndex:(NSUInteger)i { (void)a; (void)i; tile_taken("setTileAccelerationStructure:atBufferIndex:"); }
 @end
 
 /* ==== resource state encoder ======================================================================================== */

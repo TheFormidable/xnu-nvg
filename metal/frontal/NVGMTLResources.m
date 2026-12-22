@@ -753,6 +753,7 @@ struct kernel_src {
     const void *air; size_t air_len;
     char entry[256];
     char *fc;                       /* air2nvvm --fc (malloc'd, freed with the pipeline), or NULL */
+    char tile[16];                  /* air2nvvm --tile "WxH": a tile function, or empty */
     char *stage_in;                 /* air2nvvm --stage-in (the descriptor's stageInputDescriptor, malloc'd), or NULL */
     char error[512];
 };
@@ -764,8 +765,9 @@ static VkResult build_variant(void *ctx, VkPipelineLayout layout, const uint32_t
     char tg[NVG_TG_SLOTS * 24] = "", *p = tg;
     for (unsigned i = 0; i < NVG_TG_SLOTS; i++)
         if (tg_len[i]) p += snprintf(p, (size_t)(tg + sizeof tg - p), "%s%u=%u", p == tg ? "" : ",", i, tg_len[i]);
-    const char *argv[6];
+    const char *argv[8];
     int argc = 0;
+    if (k->tile[0]) { argv[argc++] = "--tile"; argv[argc++] = k->tile; }
     if (tg[0]) { argv[argc++] = "--tg-len"; argv[argc++] = tg; }
     if (k->fc) { argv[argc++] = "--fc"; argv[argc++] = k->fc; }
     if (k->stage_in) { argv[argc++] = "--stage-in"; argv[argc++] = k->stage_in; }
@@ -832,7 +834,7 @@ void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void
 - (MTLShaderValidation)shaderValidation { return MTLShaderValidationDefault; }
 
 static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label, NSUInteger max_threads,
-                                        NSString *stage_in, NSError **error)
+                                        NSString *stage_in, NSString *tile, NSError **error)
 {
     if (function.functionType != MTLFunctionTypeKernel) {
         if (error) *error = NVGMTLError(5, @"%@ is not a kernel", function.name);
@@ -852,6 +854,7 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->air = function.air.bytes; k->air_len = function.air.length;
     snprintf(k->entry, sizeof k->entry, "%s", function.name.UTF8String);
+    if (tile) snprintf(k->tile, sizeof k->tile, "%s", tile.UTF8String);
     if (function.fcArgument && !(k->fc = strdup(function.fcArgument.UTF8String))) {
         if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);
         return nil;
@@ -865,7 +868,8 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
         if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);
         return nil;
     }
-    const char *ra[4]; int rn = 0;
+    const char *ra[6]; int rn = 0;
+    if (k->tile[0]) { ra[rn++] = "--tile"; ra[rn++] = k->tile; }
     if (k->fc) { ra[rn++] = "--fc"; ra[rn++] = k->fc; }
     if (k->stage_in) { ra[rn++] = "--stage-in"; ra[rn++] = k->stage_in; }
     struct nvg_shader_fn rf = { k->air, k->air_len, k->entry, { 0, 0, 0 }, rn, ra };
@@ -909,10 +913,14 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
 NVGMTLComputePipelineState *NVGMTLMakeComputePipeline(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
                                                       NSUInteger maxThreads, NSError **error)
 {
-    return make(device, function, label, maxThreads, nil, error);
+    return make(device, function, label, maxThreads, nil, nil, error);
 }
 NVGMTLComputePipelineState *NVGMTLMakeComputePipelineStageIn(NVGMTLDevice *device, NVGMTLFunction *function, NSString *label,
                                                              NSUInteger maxThreads, NSString *stageIn, NSError **error)
 {
-    return make(device, function, label, maxThreads, stageIn, error);
+    return make(device, function, label, maxThreads, stageIn, nil, error);
+}
+NVGMTLComputePipelineState *NVGMTLMakeTileKernel(NVGMTLDevice *device, NVGMTLFunction *function, NSUInteger w, NSUInteger h, NSError **error)
+{
+    return make(device, function, function.name, 0, nil, [NSString stringWithFormat:@"%lux%lu", (unsigned long)w, (unsigned long)h], error);
 }

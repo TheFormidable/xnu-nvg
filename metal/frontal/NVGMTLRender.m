@@ -165,7 +165,8 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
     BOOL _icb;
     BOOL _skip;   /* a placeholder of a pipeline that could not be built (compositor only): its draws are left out */
     struct nvg_render_color_desc _color[8];   /* NVG_PASS_DUMP: its attachments' blending and write masks */
-}
+    NVGMTLFunction *_tileFn;            /* a tile pipeline (NVGMTLTile.m): no Vulkan pipeline, a compute kernel per tile size */
+    NSMutableDictionary *_tileKernels;  /* "WxH" -> NVGMTLComputePipelineState */
 @synthesize label = _label;
 - (void)dealloc
 {
@@ -173,9 +174,19 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
     free(_src.vfc); free(_src.ffc); free(_src.ofc);
 }
 - (struct nvg_render_pipeline *)core { return _p; }
+- (NVGMTLComputePipelineState *)nvgTileKernelWidth:(NSUInteger)w height:(NSUInteger)h error:(NSError **)error
+{
+    if (!_tileFn) { if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"not a tile pipeline"); return nil; }
+    NSString *size = [NSString stringWithFormat:@"%lux%lu", (unsigned long)w, (unsigned long)h];
+    @synchronized (self) {
+        NVGMTLComputePipelineState *k = _tileKernels[size];
+        if (!k && (k = NVGMTLMakeTileKernel(_device, _tileFn, w, h, error))) _tileKernels[size] = k;
+        return k;
+    }
+}
 - (id<MTLDevice>)device { return _device; }
 - (BOOL)supportIndirectCommandBuffers { return _icb; }
-- (NSUInteger)maxTotalThreadsPerThreadgroup { return 0; }   /* tile functions: none */
+- (NSUInteger)maxTotalThreadsPerThreadgroup { return _tileFn ? _device.nvgCaps->max_threads_per_group : 0; }   /* tile functions */
 - (BOOL)threadgroupSizeMatchesTileSize { return NO; }
 - (NSUInteger)imageblockSampleLength { return 0; }
 
@@ -626,8 +637,23 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
 { if (error) *error = nil;
     (void)options;
     if (reflection) *reflection = nil;
-    if (error) *error = pipe_error(d.label, @"tile pipelines: tile memory is not supported");
-    return nil;
+    if (![(id)d.tileFunction isKindOfClass:[NVGMTLFunction class]]) {
+        if (error) *error = pipe_error(d.label, @"tile pipeline: no tile function of this device");
+        return nil;
+    }
+    if (d.rasterSampleCount > 1) {
+        if (error) *error = pipe_error(d.label, @"tile pipeline: multisampled tile functions are not carried yet");
+        return nil;
+    }
+    NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
+    p->_device = (NVGMTLDevice *)self; p->_label = d.label;
+    p->_tileFn = (NVGMTLFunction *)d.tileFunction; p->_tileKernels = [NSMutableDictionary new];
+    NSError *e = nil;   /* the usual size now, so a function that cannot be carried fails here */
+    if (![p nvgTileKernelWidth:32 height:32 error:&e]) {
+        if (error) *error = pipe_error(d.label, @"tile pipeline: %@", e.localizedDescription);
+        return nil;
+    }
+    return p;
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithMeshDescriptor:(MTLMeshRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                             reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
@@ -792,7 +818,6 @@ static NSString *pass_desc(MTLRenderPassDescriptor *d, struct nvg_render_pass_de
             return @"visibility result buffer is not an NVGMetal buffer";
         [cb keep:b];
     }
-    if (d.tileWidth || d.tileHeight || d.imageblockSampleLength || d.threadgroupMemoryLength) return @"tile memory (tile size, imageblocks, threadgroup memory) is not supported";
     if (d.rasterizationRateMap) return @"rasterization rate maps are not supported";
     if ((bad = sample_positions(d, p))) return bad;
     /* counter sample buffers: sampled around the pass (NVGMTLSampleRenderPass, NVGMTLSync.m) */
@@ -853,6 +878,7 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
                      (unsigned long)d.renderTargetArrayLength, (unsigned long)d.defaultRasterSampleCount, (__bridge void *)d.visibilityResultBuffer);
     }
     if (samples) [e nvgSampleAtEnd:[d copy]];
+    [e nvgSetTileWidth:d.tileWidth height:d.tileHeight];
     char why[256];
     if (nvg_render_begin(self.cmd, &p, why, sizeof why)) {
         [self endEncoder:e];
@@ -896,6 +922,11 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 /* -- state -- */
 - (void)setRenderPipelineState:(id<MTLRenderPipelineState>)state
 {
+    if (state && ((NVGMTLRenderPipelineState *)state)->_tileFn) {   /* used by dispatchThreadsPerTile: only */
+        [_cb keep:state];
+        [self nvgSetTilePipeline:(NVGMTLRenderPipelineState *)state];
+        return;
+    }
     if (state && state == _pipeline) return;   /* the pipeline is held, so the same pointer is the same pipeline */
     _pipeline = state;
     _skip = state && ((NVGMTLRenderPipelineState *)state)->_skip;
