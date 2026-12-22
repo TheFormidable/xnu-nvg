@@ -41,3 +41,47 @@ Compilado el 21-dic en wt-diario desde la punta 75b8f1f0 (contiene 9206ff7d PA4 
   tocar, md5 igual); `tools/check_paquete.sh build/reinicio16-usb` PAQUETE PASS (NMHDA: 341 símbolos, 330 en KPIs, 11
   de Lilu 1.7.3 de OpenCore); `--fuente` PAQUETE PASS; `tools/test_check_paquete.sh` 13/13.
 - Falta: el bundle NVGMetal (final52), NVGGL/NVGVideo, la firma B2 y el comando de instalación.
+
+## Versión final (22-dic): paquete completo
+
+- Fuente: e6d53bec (código de 2f2018ea: rt solo en las apps que crean estructuras de aceleración; 46a27637, b925dff3,
+  02e9326c dentro). Kexts sin cambios en kernel/ desde 268f2b6b (los de la tabla de arriba).
+- final52 (build/final52, enlazado desde build/reinicio16-usb): NVGMetal frontal sin firmar 7f4523eb, firmado B2
+  `0566466b2fc655686a80cd0e2173cf47a538c287c854c847555ab240bdc97685` (NVGMETAL_PACK, ELFSIGN, B2_SIGN, CHECK y codesign
+  --deep PASS); NVGGL `7bbc34ef`, NVGVideoDecoder `ae90afcb` (final52-SHA256SUMS.txt). test_abi_runtime: 0 FAIL.
+- check_paquete build/reinicio16-usb y --fuente: PAQUETE PASS; test_check_paquete 13/13; test_k1_usb_nmhda 12/12.
+- Tanda en GPU contra final52 SIN instalar (NVGMETAL_DIR/BUNDLE y sondas del build, sin DPMS, k1_diario ni CUDA):
+  79 PASS / 1 FAIL / 10 SKIP (`k1-results/reinicio16-tanda-20261221-2204/checks-final.txt`).
+  - FAIL ACC "0 Xid": 8 líneas Xid 13 (MMU Fault) a las 20:18 y 20:23 del proceso `winograd` de otro hilo (PB7);
+    ninguna durante la tanda (22:04-22:17). No es del paquete.
+  - BAR1 dio FAIL en la tanda por la prueba: `log show --last boot` tardaba más de 90 s con 4 h de log. Arreglado
+    (`earlyboot`, solo los 5 primeros min del arranque): PASS "BAR1 placed: 8192 MiB".
+  - Ray tracing por defecto: `nvgmetal_rt` sin NVGMETAL_RAYTRACING: supportsRaytracing 1, NVGMETAL_RT PASS 58/58.
+  - IOSurface: import/export, filas de 64 B, P3 (2 texturas de WS, 0 por pitch), yuvs/2vuy, glff PASS. Pero
+    45-mtl-ws y las filas de WindowServer miden el bundle INSTALADO (final51): para final52 solo tras arrancar.
+
+### Comando único (Isaac, con la USB puesta; monta la EFI él mismo)
+
+```
+cd ~/xnu-nvg-work/wt-diario && sudo tools/tanda_final.sh instalar build/reinicio16-usb && V=$(diskutil info "$(diskutil list external physical | awk '/EFI/{print $NF; exit}')" | sed -n 's/^ *Mount Point: *//p') && sudo tools/install/b2_usb.sh "$V" && sudo tools/vulkan-apps.sh --install
+```
+
+tanda_final monta la EFI de la USB, pasa check_paquete contra el Lilu de esa EFI, instala NVGA, NVGFB, NVGMetal, NVGGL,
+NVGVideo y la USB (XnuNvgRM, NVGDisplay, NMHDA después de Lilu y AppleALC, SimpleHDA apagado). Luego reiniciar y F12.
+
+### Vuelta atrás
+
+```
+cd ~/xnu-nvg-work/wt-diario && sudo tools/tanda_final.sh vuelta-atras build/reinicio16-usb && V=$(diskutil info "$(diskutil list external physical | awk '/EFI/{print $NF; exit}')" | sed -n 's/^ *Mount Point: *//p') && sudo kernel/k1/k1_usb.sh k1 build/reinicio15-usb/nvgrm --display build/reinicio15-usb/nvgdisplay "$V" && sudo tools/install/b2_usb.sh "$V"
+```
+
+(restaura NVGA/NVGFB/NVGMetal/NVGGL/NVGVideo de reinicio15b y vuelve a poner XnuNvgRM 8819679d; k1 sin --nmhda apaga
+NMHDA y enciende SimpleHDA). Solo el audio un arranque: boot-arg -nmhdaoff (`k1_usb.sh ... --nmhda ... --with -nmhdaoff`).
+
+### Tras arrancar
+
+1. kextstat: XnuNvgRM, NVGDisplay 620.85.02, NVGFB 0.1.13 (sha 65a5cc3c), NVGA, NMHDA; 0 Xid, 0 pánicos, 0 AMFI deny.
+2. Audio HDMI: `sysctl debug.nmhda`, `system_profiler SPAudioDataType` (salida HDMI/DP) y Isaac lo oye en el monitor.
+3. WindowServer en Metal con el frontal 0566466b; 45-mtl-ws (CPU/RSS) e IOSurface/P3 con final52 instalado.
+4. RT: una app que no crea estructuras no paga el coste (phys_footprint); apps con RT, supportsRaytracing 1.
+5. NVGGL (Ajedrez/Firefox) y NVGVideo instalados: lo que no se pudo sin instalar.

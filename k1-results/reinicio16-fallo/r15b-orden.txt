@@ -1,0 +1,5 @@
+2026-12-21 17:45:27.789 Df kernel[0:6be] (NVGAccelerator) NVGA: A3m: acelerador arrancado sin pantalla sobre NVGRM 620.85.02; Metal sin armar
+2026-12-21 17:45:27.805 Df kernel[0:6c4] (NVGFramebuffer) NVGFB: started on NVGDisplayDevice (gpu 0x100)
+2026-12-21 17:45:27.805 Df kernel[0:70d] (NVGAccelerator) NVGA: 0.6.9 boot hold: WindowServer espera al armado (tope 75 s)
+2026-12-21 17:45:27.805 Df kernel[0:200] (NVGAccelerator) NVGA: 0.6.9 boot hold liberado (display and Metal armed); WindowServer puede arrancar
+2026-12-21 17:45:31.288 Df kernel[0:338] (NVGAccelerator) NVGA: NVGA2DContext::blitCopy: sin implementar en A3m; se rechaza

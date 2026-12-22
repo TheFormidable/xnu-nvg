@@ -1,0 +1,1 @@
+RESUMEN: 78 PASS, 2 FAIL, 10 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/reinicio16-tanda-20261221-2204/checks.txt

@@ -1,0 +1,2 @@
+2026-12-21 22:05:40.648430-0500 0xf7bbd    Default     0x0                  14071  0    log: [com.apple.log:] log run noninteractively, parent: 14068 (bash), args: 'log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVRM: Xid"'
+2026-12-21 22:10:27.929765-0500 0xfb04c    Default     0x0                  18504  0    log: [com.apple.log:] log run noninteractively, parent: 18420 (bash), args: '/usr/bin/log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "NVRM: Xid" AND process != "log"'

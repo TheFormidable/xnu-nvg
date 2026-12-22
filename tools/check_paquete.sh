@@ -61,7 +61,7 @@ paquete() {
     local other
     other=$( { find -L "$P" -type f -print | grep -E "$VRE" | grep -vF "$V" | sed 's#^#nombre #';
       find -L "$P" -type f -print0 | xargs -0 grep -laE "$VRE" 2>/dev/null | while IFS= read -r f; do
-        shebang "$f" && continue; case $f in (*.md|*.txt|*/SHA256SUMS|*.log) continue;; esac   # (pattern: bash 3.2 inside $( )
+        shebang "$f" && continue; case $f in (*.md|*.txt|*/SHA256SUMS|*.log|*/driver_versions.py) continue;; esac   # (pattern: bash 3.2 inside $( )
         o=$(grep -aoE "$VRE" "$f" | sort -u | grep -vxF "$V" | tr '\n' ' '); [ -n "$o" ] && echo "$o${f#"$P"/}"; done; } | head -20)
     [ -z "$other" ] && ok "todo el paquete es NVIDIA $V" || bad "piezas con otra versión que $V:
 $other"
@@ -84,7 +84,7 @@ $nv"
     skip "símbolos de $(echo "$KX" | wc -l | tr -d ' ') kexts: sin nm/kmutil/PlistBuddy (Command Line Tools); compilar.sh sí lo comprueba"; return
   fi
   local ex xd xk xid xv xc want oc xi xn found xs
-  ex=${NVG_EXTRA_KEXTS:-/Volumes/EFI/EFI/OC/Kexts:$HOME/xnu-nvg-work/lilu-sdk/efi}
+  ex=${NVG_EXTRA_KEXTS:-/Volumes/EFI/EFI/OC/Kexts:$X/../lilu-sdk/efi:$HOME/xnu-nvg-work/lilu-sdk/efi}   # $X/..: under sudo $HOME is root's
   ids=$(echo "$KX" | while IFS= read -r k; do echo "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$k/Contents/Info.plist" 2>/dev/null) $k"; done)
   while IFS= read -r k; do
     [ -f "$k/Contents/Info.plist" ] || continue

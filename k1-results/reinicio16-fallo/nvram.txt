@@ -1,0 +1,3 @@
+boot-args	-v debug=0x100 keepsyms=1 nvfb=1 nvaccel=1 nvfbheads=4 -nvkmsnosmooth amfi_get_out_of_my_way=0x1 amfi=0x80 ipc_control_port_options=0
+xnvg-crumb	18 shutdown 1 t=18153820ms
+csr-active-config	C%0a%00%00

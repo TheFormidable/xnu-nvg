@@ -23,6 +23,12 @@ case "${1:-}" in
 instalar)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   [ -d "$DIR" ] || { echo "no existe $DIR"; exit 2; }
+  if [ -d "$DIR/nvgrm" ]; then   # the stick first: check_paquete resolves NMHDA's Lilu against the OpenCore that will load it
+    D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
+    diskutil mount "$D" >/dev/null; V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
+    [ -d "$V/EFI/OC/Kexts" ] || { echo "FALLO: $D montada en '$V' sin EFI/OC/Kexts"; exit 1; }
+    export NVG_EXTRA_KEXTS="$V/EFI/OC/Kexts"
+  fi
   # before touching anything: kext symbols, +x, one NVIDIA version (what failed in reinicio15)
   if [ -f "$X/tools/check_paquete.sh" ]; then bash "$X/tools/check_paquete.sh" "$DIR" || { echo "FALLO: el paquete no pasa tools/check_paquete.sh; no se instala nada"; exit 1; }; fi
   LOG=$DIR/instalar.log; R=$DIR/vuelta-atras.txt; : > "$LOG"; : > "$R"

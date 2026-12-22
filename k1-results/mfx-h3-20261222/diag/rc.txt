@@ -1,0 +1,12 @@
+1-noreact rc=0
+2-noreact-lazy0 rc=0
+3-rtprobe-ptx-ngx rc=2
+4-rtprobe-cubin rc=0
+5-noreact-traza rc=0
+6-rtprobe-ngx rc=0
+7-mask-traza rc=1
+8-mask-repite rc=1
+9-noreact-a rc=0
+10-noreact-b rc=0
+11-mask-a rc=1
+12-mask-b rc=1

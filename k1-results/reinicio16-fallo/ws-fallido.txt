@@ -1,0 +1,6 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-21 22:48:16.918 Df launchd[1:1ec] [system/com.apple.WindowServer [159]:] Successfully spawned WindowServer[159] because ipc (mach)
+2026-12-21 22:48:16.921 Df WindowServer[159:340] [com.apple.xpc.bundle:] bundle /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer tainted with reason "missing executable"
+2026-12-21 22:48:16.921 Df WindowServer[159:340] [com.apple.xpc.bundle:] bundle /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer tainted with reason "missing executable"
+2026-12-21 22:48:16.923 Df WindowServer[159:340] [com.apple.xpc.bundle:] bundle /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer tainted with reason "missing executable"
+2026-12-21 22:48:19.455 Df kernelmanagerd[120:574] Received kext load notification: com.nullmoth.NMHDA

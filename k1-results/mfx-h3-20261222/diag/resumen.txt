@@ -1,0 +1,42 @@
+Diagnostico DLSS 620.85.02 (claude/mfx-mask 22986ec3, build/mfxh3 de a2844339+efebf58b, sonda recompilada de HEAD; sin instalar)
+inicio 2026-12-22T03:23:15Z
+1-noreact 03:23:15Z
+2-noreact-lazy0 03:23:21Z
+3-rtprobe-ptx-ngx 03:23:24Z
+4-rtprobe-cubin 03:23:26Z
+5-noreact-traza 03:23:27Z
+fin 2026-12-22T03:23:31Z
+inicio 2026-12-22T03:24:09Z
+inicio 2026-12-22T03:24:34Z
+6-rtprobe-ngx 03:24:34Z
+7-mask-traza 03:24:37Z
+fin 2026-12-22T03:24:41Z
+inicio 2026-12-22T03:26:00Z
+8-mask-repite 03:26:00Z
+fin 2026-12-22T03:26:04Z
+1-noreact rc=0
+2-noreact-lazy0 rc=0
+3-rtprobe-ptx-ngx rc=2
+4-rtprobe-cubin rc=0
+5-noreact-traza rc=0
+6-rtprobe-ngx rc=0
+7-mask-traza rc=1
+8-mask-repite rc=1
+1-noreact: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: trail 0.0499, square 0.8997; NVGMETAL_MFX SR PASS
+2-noreact-lazy0: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: trail 0.0499, square 0.8997; NVGMETAL_MFX SR PASS
+5-noreact-traza: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: trail 0.0499, square 0.8997; NVGMETAL_MFX SR PASS
+7-mask-traza: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: trail 0.0499, square 0.8997;mask 1: trail 0.0499, square 0.8997; NVGMETAL_MFX H3 FAIL
+8-mask-repite: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: trail 0.0499, square 0.8997;mask 1: trail 0.0499, square 0.8997; NVGMETAL_MFX H3 FAIL
+3-rtprobe P4 PTX: RT_PROBE NVX_KERNEL PTX PASS; P7 sin NVG_NGX_APP_DIR -> NGX_FAIL (rc=2, uso)
+4-rtprobe P4 cubin k_sm120: RT_PROBE NVX_KERNEL cubin PASS
+6-rtprobe P7 (APP_DIR/SNIPPET_DIR = vendor-local del bundle): RT_PROBE NGX_INIT PASS;RT_PROBE DLSS_SR_AVAILABLE YES;
+Conclusion: SR normal crea y evalua; con mascara tambien crea desde 03:23Z (7 y 8). Los -3 de rrlite_* (03:18Z, mfx.log y mfx-rt1.log) no se repitieron. H3 sigue FAIL porque sin mascara no hay estela (trail 0.0499 < 0.07), asi que la sonda no puede medir la mascara
+Bundle final52 de reinicio16 (wt-diario 55c9eec2): lleva libnvg_ngx_probe.so, libnvidia-ngx 620.85.02, dlss/dlssd 310.9.16 y builtin-dlssd 310.9.0 con sus .nvgx y manifiestos; MetalFX ofrece DLSS SR/DLAA a las apps por defecto (nvg_ngx_conventions: conventions_validated=1); mascara y RR quedan mask_validated=rr_validated=0 salvo en modo sonda con NVGMETAL_MFX_PROBE_JITTER (no puesto en estas corridas)
+Xid NVRM: 0 en todas (xid.txt, xid-2.txt, xid-3.txt)
+
+-- 03:27Z sonda 4ff20aa8 (patron estatico con jitter), sin variables extra:
+9-noreact-a: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: error 0.0144; NVGMETAL_MFX SR PASS
+10-noreact-b: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: error 0.0144; NVGMETAL_MFX SR PASS
+11-mask-a: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: error 0.0144;mask 1: error 0.0144; NVGMETAL_MFX H3 FAIL
+12-mask-b: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: error 0.0144;mask 1: error 0.0144; NVGMETAL_MFX H3 FAIL
+Otros en la GPU antes (gpu-otros-antes.txt, nvg-gpu-antes.txt): solo el escritorio y apps; MTLCompilerService; VRAM usada 2396 MiB; Xid 0 (xid-4.txt)
