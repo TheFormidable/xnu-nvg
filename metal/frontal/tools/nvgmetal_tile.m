@@ -12,6 +12,13 @@ static NSString *const SRC = @"#include <metal_stdlib>\nusing namespace metal;\n
     "                     constant float &add [[buffer(0)]])\n"
     "{ P p = ib.read(tid); p.c = half4(1.0h - p.c.r + half(add), 1.0h - p.c.g, 1.0h - p.c.b, 1.0h); ib.write(p, tid); }\n";
 
+static NSString *const SRC_MS = @"#include <metal_stdlib>\nusing namespace metal;\n"
+    "struct P { half4 c [[color(0)]]; };\n"
+    "kernel void tile_inv(imageblock<P, imageblock_layout_implicit> ib, ushort2 tid [[thread_position_in_threadgroup]],\n"
+    "                     constant float &add [[buffer(0)]])\n"
+    "{ for (ushort s = 0; s < ib.get_num_samples(); s++) { P p = ib.read(tid, s, imageblock_data_rate::sample);\n"
+    "  p.c = half4(1.0h - p.c.r + half(add), 1.0h - p.c.g, 1.0h - p.c.b, 1.0h); ib.write(p, tid, s, imageblock_data_rate::sample); } }\n";
+
 enum { W = 100, H = 70 };   /* not a multiple of the tile */
 
 int main(int argc, char **argv)
@@ -35,21 +42,27 @@ int main(int argc, char **argv)
             { "bgra8 twin", MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget },
             { "bgra8 direct", MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget | MTLTextureUsageShaderWrite },
             { "srgb", MTLPixelFormatBGRA8Unorm_sRGB, MTLTextureUsageRenderTarget },
+            { "bgra8 4x", MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget },
         };
         int bad = 0;
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 4; k++) {
+            const int ms = k == 3;
+            if (ms && !(lib = [dev newLibraryWithSource:SRC_MS options:nil error:&err])) { printf("msaa library: %s\n", err.description.UTF8String); return 1; }
             MTLTileRenderPipelineDescriptor *pd = [MTLTileRenderPipelineDescriptor new];
             pd.tileFunction = [lib newFunctionWithName:@"tile_inv"];
             pd.colorAttachments[0].pixelFormat = cases[k].f;
+            if (ms) pd.rasterSampleCount = 4;
             id<MTLRenderPipelineState> ps = [dev newRenderPipelineStateWithTileDescriptor:pd options:0 reflection:nil error:&err];
             if (!ps) { printf("%s: pipeline: %s\n", cases[k].name, err.localizedDescription.UTF8String); return 1; }
             MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:cases[k].f width:W height:H mipmapped:NO];
             d.usage = cases[k].u; d.storageMode = MTLStorageModePrivate;
-            id<MTLTexture> t = [dev newTextureWithDescriptor:d];
+            id<MTLTexture> t = [dev newTextureWithDescriptor:d], multi = nil;
+            if (ms) { d.textureType = MTLTextureType2DMultisample; d.sampleCount = 4; multi = [dev newTextureWithDescriptor:d]; }
             MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor new];
-            rp.colorAttachments[0].texture = t;
+            rp.colorAttachments[0].texture = multi ?: t;
+            if (ms) rp.colorAttachments[0].resolveTexture = t;
             rp.colorAttachments[0].loadAction = MTLLoadActionClear;
-            rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+            rp.colorAttachments[0].storeAction = ms ? MTLStoreActionMultisampleResolve : MTLStoreActionStore;
             rp.colorAttachments[0].clearColor = MTLClearColorMake(0.25, 0.5, 0.75, 1);
             id<MTLCommandBuffer> cb = [q commandBuffer];
             id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];

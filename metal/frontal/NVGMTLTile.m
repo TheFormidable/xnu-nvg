@@ -123,7 +123,7 @@ static void put(NSMutableDictionary *d, NSUInteger i, id v) { if (v) d[@(i)] = v
     uint32_t w = 0, h = 0;
     struct nvg_texture *att[8];
     char why[200];
-    if (nvg_render_tile_begin(c, &w, &h, att, why, sizeof why)) { [self refuse:@(why)]; return; }
+    if (nvg_render_tile_begin(c, s->pipeline.nvgTileSamples, &w, &h, att, why, sizeof why)) { [self refuse:@(why)]; return; }
     /* the compute encoder's own setters, on the compute state nvg_render_tile_begin opened; it is not an encoder of the
      * command buffer and is never ended */
     NVGMTLComputeCommandEncoder *ce = [[NVGMTLComputeCommandEncoder alloc] initWithCommandBuffer:self.nvgCommandBuffer

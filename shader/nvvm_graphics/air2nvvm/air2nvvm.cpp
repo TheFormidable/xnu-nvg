@@ -1255,6 +1255,15 @@ struct Lower {
       if (store) return nullptr;
       return ci->getType()->isVectorTy() ? B.CreateVectorSplat(cast<FixedVectorType>(ci->getType())->getNumElements(), r) : r;
     }
+    // a sample of a multisampled storage image: NVIDIA's lowering of imageLoad/imageStore(image2DMS) moves the
+    // coordinate into the sample's place and then reads or writes it as a 2D surface (CPU oracle 22-dic)
+    auto msCoord = [&](TexInfo &t, Value *sample, Value *&x0, Value *&x1) {
+      Type *v2 = FixedVectorType::get(I32, 2);
+      Value *c = B.CreateInsertElement(B.CreateInsertElement(PoisonValue::get(v2), x0, (uint64_t)0), x1, (uint64_t)1);
+      Value *r = B.CreateCall(X.decl("nv.glv.multisample.image.coord_v2i", v2, {v2, I64, I32}),
+                              {c, B.CreateZExt(handle(t), I64), B.CreateZExtOrTrunc(sample, I32)});
+      x0 = B.CreateExtractElement(r, (uint64_t)0); x1 = B.CreateExtractElement(r, (uint64_t)1);
+    };
     if (name.starts_with("air.write_texture_")) {
       TexInfo &t = texOf(arg(0), "texture write");
       if (!t.storage) fail("resource", "write to a texture not declared access::write/read_write");
@@ -1264,13 +1273,16 @@ struct Lower {
       // slice * 6 + face of a 2D array to the surface instructions, as a cube's
       const bool cubeArr = t.dim == "cubearray", cube = t.dim == "cube" || cubeArr;
       unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) || cube ? arg(at++) : nullptr;
-      Value *slice = cubeArr ? arg(at++) : nullptr, *texel = arg(at++);
+      Value *slice = cubeArr ? arg(at++) : nullptr;
+      Value *sample = t.dim == "2dms" ? arg(at++) : nullptr;   // (texture, coord, sample, texel, lod, access)
+      Value *texel = arg(at++);
       Value *lod = at + 1 < n ? arg(at) : nullptr;
       bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero()) && !StringRef(t.dim).starts_with("2dms");
       Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
       Value *x2 = spatial(t.dim) > 2 && !cube ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
       if (slice) l = B.CreateAdd(B.CreateMul(B.CreateZExtOrTrunc(slice, I32), B.getInt32(6)), l);
+      if (sample) msCoord(t, sample, x0, x1);
       bool f = t.comp == "f";
       Value *v = f ? toF32(texel) : toI32(texel);
       Type *vt = v->getType();
@@ -1332,7 +1344,9 @@ struct Lower {
         r = B.CreateCall(X.decl("llvm.nvvm.tex.fetch." + sfx, rt, {I32, I64, I64, F32, F32, F32, I32, F32}),
                          {B.getInt32(64 | 32 | dimCode(t.dim)), h, B.getInt64(0), d3[0], d3[1], d3[2], li, B.CreateUIToFP(lv, F32)});
       } else if (t.storage) {
-        bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
+        const bool ms = t.dim == "2dms";   // its "lod" operand is the sample
+        if (ms) msCoord(t, lv, x0, x1);
+        bool levelled = !ms && lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
         r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
                          {B.getInt64((X.rog ? 0x140 : 0x540) | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
       } else {
@@ -4421,8 +4435,6 @@ static void llvmErrorsRefuse() {
 static constexpr unsigned kTileTextureBase = 120;
 static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, unsigned th, unsigned samples, bool optional = false) {
   LLVMContext &C = M.getContext();
-  // a multisampled attachment is a storage image written per sample: the translator has no such store yet
-  if (samples > 1) fail("unsupported", "tile function: multisampled attachments are not carried yet");
   NamedMDNode *nm = M.getNamedMetadata("air.kernel");
   unsigned ei = 0; MDNode *desc = nullptr; Function *F = nullptr;
   for (unsigned i = 0; nm && i < nm->getNumOperands(); ++i) {
@@ -4466,6 +4478,9 @@ static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, 
       auto *a = dyn_cast<ConstantInt>(ci->getArgOperand(load ? 0 : 1));
       if (!a) fail("unsupported", "tile function: imageblock access with a computed attachment index");
       if (a->getZExtValue() >= 8) fail("unsupported", "tile function: a render pass has at most 8 colour attachments");
+      auto *rate = dyn_cast<ConstantInt>(ci->getArgOperand(load ? 2 : 3));
+      if (samples > 1 && (!rate || rate->getZExtValue() != 2))
+        fail("unsupported", "tile function: a multisampled attachment is accessed per sample only (imageblock_data_rate::sample)");
       const bool half = t->getScalarType()->isHalfTy();
       auto [it, fresh] = atts.insert({(unsigned)a->getZExtValue(), half});
       if (!fresh && it->second != half) fail("unsupported", "tile function: one attachment accessed as both half and float");
@@ -4500,15 +4515,16 @@ static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, 
     const bool load = ci->getCalledFunction()->getName().starts_with("air.load.");
     const unsigned a = (unsigned)cast<ConstantInt>(ci->getArgOperand(load ? 0 : 1))->getZExtValue();
     Type *et = atts[a] ? Type::getHalfTy(C) : Type::getFloatTy(C), *t4 = FixedVectorType::get(et, 4);
-    const std::string sfx = atts[a] ? ".v4f16" : ".v4f32";
+    const std::string sfx = std::string(samples > 1 ? "_ms" : "") + (atts[a] ? ".v4f16" : ".v4f32");
     Value *coord = ci->getArgOperand(load ? 1 : 2);
+    Value *smp = samples > 1 ? B.CreateZExtOrTrunc(ci->getArgOperand(load ? 3 : 4), i32) : nullptr;
     Value *p = B.CreateAdd(B.CreateMul(tg, ConstantVector::get({B.getInt32(tw), B.getInt32(th)})), B.CreateZExtOrTrunc(coord, v2));
     auto emit = [&](const std::string &fn, Type *ret, std::vector<Value *> args) {
       std::vector<Type *> ts; for (Value *v : args) ts.push_back(v->getType());
       return B.CreateCall(M.getOrInsertFunction(fn, FunctionType::get(ret, ts, false)), args);
     };
     if (load) {
-      std::vector<Value *> args{tex[a], p, B.getInt32(0), B.getInt32(1)};  // lod, access::read
+      std::vector<Value *> args{tex[a], p, smp ? smp : B.getInt32(0), B.getInt32(1)};  // sample or lod, access::read
       Value *r = B.CreateExtractValue(emit("air.read_texture_2d" + sfx, StructType::get(C, {t4, B.getInt8Ty()}), args), 0);
       if (auto *vt = dyn_cast<FixedVectorType>(ci->getType())) {
         if (vt->getNumElements() != 4) {
@@ -4525,7 +4541,9 @@ static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, 
           v4 = B.CreateShuffleVector(v, Constant::getNullValue(vt), m);
         }
       } else v4 = B.CreateInsertElement(Constant::getNullValue(t4), v, (uint64_t)0);
-      std::vector<Value *> args{tex[a], p, v4, B.getInt32(0), B.getInt32(3)};  // texel, lod, access::read_write
+      std::vector<Value *> args{tex[a], p};
+      if (smp) args.push_back(smp);
+      args.insert(args.end(), {v4, B.getInt32(0), B.getInt32(3)});  // texel, lod, access::read_write
       emit("air.write_texture_2d" + sfx, B.getVoidTy(), args);
     }
     ci->eraseFromParent();
@@ -4550,7 +4568,7 @@ static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, 
   }
   unsigned at = base;
   for (auto &[a, half] : atts) {
-    const std::string type = std::string("texture2d<") + (half ? "half" : "float") + ", read_write>";
+    const std::string type = std::string(samples > 1 ? "texture2d_ms<" : "texture2d<") + (half ? "half" : "float") + ", read_write>";
     nodes.push_back(MDNode::get(C, {num(at++), str("air.texture"), str("air.location_index"), num(kTileTextureBase + a), num(1), str("air.read_write"),
                                     str("air.arg_type_name"), str(type), str("air.arg_name"), str("tile_attachment" + std::to_string(a))}));
   }

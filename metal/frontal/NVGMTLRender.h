@@ -11,6 +11,7 @@ struct nvg_render_pipeline;
 @interface NVGMTLRenderPipelineState : NSObject <MTLRenderPipelineState>
 @property (nonatomic, readonly) struct nvg_render_pipeline *core;
 /* a tile pipeline's kernel for the pass's tile size, built once per size */
+- (uint32_t)nvgTileSamples;   /* the descriptor's rasterSampleCount */
 - (NVGMTLComputePipelineState *)nvgTileKernelWidth:(NSUInteger)w height:(NSUInteger)h error:(NSError **)error;
 @end
 
