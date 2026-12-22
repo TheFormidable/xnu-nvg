@@ -131,6 +131,7 @@ void nvg_ngx_conventions(struct nvg_ngx_answers *caps, int probe)
     caps->conventions_validated = 1;
     caps->mask_validated = 0; caps->rr_validated = 0;
     if (probe) {
+        caps->mask_validated = getenv("NVGMETAL_MFX_PROBE_MASK") != NULL;   /* H3: tools/nvgmetal_mfx.m */
         const char *e = getenv("NVGMETAL_MFX_PROBE_JITTER");
         if (e && (!strcmp(e, "+1") || !strcmp(e, "1") || !strcmp(e, "-1"))) {
             caps->jitter_sign = e[0] == '-' ? -1 : 1;
