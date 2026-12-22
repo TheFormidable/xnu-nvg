@@ -469,5 +469,5 @@ páginas: llegan por fallos (`uvm_vm_ops_managed.fault`) y se retiran con `unmap
   sobre ese puntero) da `EFAULT` en vez de servirse. Un proceso con puerto de excepciones Mach propio (informadores de
   fallos) ve el fallo antes que la señal.
 - **Pruebas de host.** `kernel/uvm/ukc/host/run_ukc_host.sh` (VMA con fallos, permisos, retirada, cierre),
-  `kernel/xnu/host/test_uvm_conn.c` (selector), `native/test_uvm_fd.c` y `native/test_guest_consumers.c` (fallos reales
+  `kernel/xnu/host/test_uvm_conn.c` (selector), `native/tests/test_uvm_fd.c` y `native/tests/test_guest_consumers.c` (fallos reales
   con señales). En GPU: `tools/tanda/70-cuda.sh DIR optix,managed`.

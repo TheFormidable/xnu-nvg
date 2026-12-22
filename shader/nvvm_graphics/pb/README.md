@@ -114,7 +114,7 @@ pb23 (2026-12-04 05:12Z, guard clean): a fragment that reads, live, exactly g3.f
 the pair takes, with the donor vertex (s1, s4) or a twin vertex (s3); g3v+tf2 gives g3v+g3f's very key (s5). One
 component more (tf3, uv.y) and it is refused (s2). The fragment key never matters.
 pb24 (`pb-gkey-run.sh --twin pb24 60`): twins generated from the interface alone by `native/inproc/nvg_s3_twin.c`
-(SPIR-V 1.0, every read component xored into one output; host test in native/test_s3_blob.sh, spirv-val clean): t1/t2
+(SPIR-V 1.0, every read component xored into one output; host test in native/tests/test_s3_blob.sh, spirv-val clean): t1/t2
 tw3 on the g3 pair, t3/t4 twg on hp, t5 tw3 on hp (the wrong twin, which must be refused).
 
 pb24 (2026-12-04 05:17Z, guard clean): the generated twins give, byte for byte, the keys of the hand-written ones

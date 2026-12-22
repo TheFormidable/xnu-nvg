@@ -159,7 +159,7 @@ unchanged. `s148/uvm-exp-check.sh` records the boot and runs the Stage 146 guard
 
 ## Checks
 
-- `native/test_uvm_fd.c` (in `native/test_abi_runtime.sh`) uses a recording transport to check:
+- `native/tests/test_uvm_fd.c` (in `native/tests/test_abi_runtime.sh`) uses a recording transport to check:
   - ENODEV when there is no kext
   - open flags, and an open whose connection cannot be bound is closed and fails
   - each connection bound to its kext number

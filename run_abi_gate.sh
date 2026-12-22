@@ -8,7 +8,7 @@ case "$(uname -s)" in
 esac
 bash native/build_tls_runtime.sh
 bash native/build_abi_runtime.sh
-bash native/test_abi_runtime.sh
+bash native/tests/test_abi_runtime.sh
 test -s "build/libnvg_abi.$ext"
 python3 native_bind.py \
   --driver-dir vendor-local/620.70.06 \

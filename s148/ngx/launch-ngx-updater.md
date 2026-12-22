@@ -68,7 +68,7 @@ Diferencias conocidas con el hijo de Linux, ninguna visible para NGX en el subco
 
 ## Pruebas
 
-`native/test_fork_exec_bridge.c` (en `native/test_abi_runtime.sh`) simula el padre de `LaunchNGXUpdater` sobre los
+`native/tests/test_fork_exec_bridge.c` (en `native/tests/test_abi_runtime.sh`) simula el padre de `LaunchNGXUpdater` sobre los
 puentes de descriptores del invitado y hace el `fork` desde un marco con la misma forma. Sin armar: ENOSYS y la fuga
 de 2 fds (el problema conocido). Armado: 16 Init con 16 hijos reales (estado 1), `errno=2` leído y los fds del
 invitado y del host sin cambios; atfork `prepare`/`parent` 16 veces y `child` 0. Rechazos sin hijo: candidato

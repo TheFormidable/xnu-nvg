@@ -34,4 +34,4 @@ jobs:
           native/cuda/build_cuda_dylib.sh
           ls -l build/libcuda.dylib build/libcudnn.dylib build/libcupti.dylib build/cuda_libs_gpu
       - name: Pruebas de host del runtime
-        run: native/test_abi_runtime.sh
+        run: native/tests/test_abi_runtime.sh
