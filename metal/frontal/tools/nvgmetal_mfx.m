@@ -1,5 +1,6 @@
-/* H3: MetalFX's reactive mask reaches DLSS. A bright square moves over a dark background with motion vectors of zero
- * (wrong on purpose), so history leaves a trail; with the mask at 1 the trail must be shorter.
+/* H3: MetalFX's reactive mask reaches DLSS. A static fine pattern is sampled with a jittered camera for 32 frames. With
+ * the mask at 0 DLSS accumulates the frames and nears the true picture; with the mask at 1 it must drop the history, so
+ * the error against the true picture (supersampled per output pixel) has to be clearly larger.
  * clang -fobjc-arc -framework Metal -framework MetalFX -framework Foundation -framework IOKit nvgmetal_mfx.m
  * run: NVGMETAL_MFX_PROBE=1 NVGMETAL_MFX_PROBE_MASK=1 ./nvgmetal_mfx NVGMetal.bundle   (the bundle as in nvgmetal_rt) */
 #import <Foundation/Foundation.h>
@@ -7,7 +8,7 @@
 #import <MetalFX/MetalFX.h>
 #import <IOKit/IOKitLib.h>
 
-enum { IW = 960, IH = 540, OW = 1920, OH = 1080, FRAMES = 16, SIDE = 64, STEP = 24, Y0 = 220 };
+enum { IW = 960, IH = 540, OW = 1920, OH = 1080, FRAMES = 32 };
 
 static uint16_t half(float f) { union { float f; uint32_t u; } x = { f }; if (f == 0) return 0;
     return (uint16_t)(((x.u >> 16) & 0x8000) | ((((x.u >> 23) & 0xff) - 112) << 10) | ((x.u >> 13) & 0x3ff)); }
@@ -27,9 +28,17 @@ static void upload(id<MTLBlitCommandEncoder> b, id<MTLBuffer> from, id<MTLTextur
     destinationOrigin:MTLOriginMake(0, 0, 0)];
 }
 
-/* mean red over the output pixels the square covered 2..6 frames before the last and does not cover now; < 0 = failed */
+/* rings of growing frequency, in input pixel units */
+static float pattern(float x, float y)
+{
+    const float dx = x - IW / 2.0f, dy = y - IH / 2.0f;
+    return 0.5f + 0.4f * sinf((dx * dx + dy * dy) * 0.004f);
+}
+static float halton(int i, int base) { float f = 1, r = 0; for (; i > 0; i /= base) { f /= base; r += f * (i % base); } return r; }
+
+/* mean absolute error of the last output against the supersampled pattern, in the middle of the picture; < 0 = failed */
 static int noreact;   /* "noreact": a plain temporal scaler, to tell a DLSS failure from a mask one */
-static float trail(id<MTLDevice> dev, id<MTLCommandQueue> q, float mask)
+static float error_of(id<MTLDevice> dev, id<MTLCommandQueue> q, float mask)
 {
     MTLFXTemporalScalerDescriptor *d = [MTLFXTemporalScalerDescriptor new];
     d.inputWidth = IW; d.inputHeight = IH; d.outputWidth = OW; d.outputHeight = OH;
@@ -51,13 +60,13 @@ static float trail(id<MTLDevice> dev, id<MTLCommandQueue> q, float mask)
     memset(mbuf.contents, 0, mbuf.length); memset(rbuf.contents, (int)(mask * 255), rbuf.length);
     for (int f = 0; f < FRAMES; f++) {
         uint16_t *c = cbuf.contents; float *z = zbuf.contents;
-        const int x0 = 100 + f * STEP;
+        /* MetalFX's jitterOffset is minus the sample's offset from the pixel centre */
+        const float jx = halton(f + 1, 2) - 0.5f, jy = halton(f + 1, 3) - 0.5f;
         for (int y = 0; y < IH; y++)
             for (int x = 0; x < IW; x++) {
-                const int in = x >= x0 && x < x0 + SIDE && y >= Y0 && y < Y0 + SIDE;
-                const uint16_t v = half(in ? 0.9f : 0.05f);
+                const uint16_t v = half(pattern(x + 0.5f - jx, y + 0.5f - jy));
                 uint16_t *p = c + (y * IW + x) * 4; p[0] = p[1] = p[2] = v; p[3] = half(1);
-                z[y * IW + x] = in ? 0.4f : 0.6f;
+                z[y * IW + x] = 0.5f;
             }
         id<MTLCommandBuffer> cb = [q commandBuffer];
         id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
@@ -65,7 +74,7 @@ static float trail(id<MTLDevice> dev, id<MTLCommandQueue> q, float mask)
         [b endEncoding];
         s.colorTexture = color; s.depthTexture = depth; s.motionTexture = motion; s.outputTexture = out;
         s.reactiveMaskTexture = noreact ? nil : react; s.motionVectorScaleX = 1; s.motionVectorScaleY = 1;
-        s.jitterOffsetX = 0; s.jitterOffsetY = 0; s.depthReversed = NO; s.reset = f == 0;
+        s.jitterOffsetX = jx; s.jitterOffsetY = jy; s.depthReversed = NO; s.reset = f == 0;
         s.inputContentWidth = IW; s.inputContentHeight = IH;
         [s encodeToCommandBuffer:cb];
         b = [cb blitCommandEncoder];
@@ -76,14 +85,15 @@ static float trail(id<MTLDevice> dev, id<MTLCommandQueue> q, float mask)
         if (cb.status != MTLCommandBufferStatusCompleted) { printf("frame %d: %s\n", f, cb.error.description.UTF8String); return -1; }
     }
     const uint16_t *o = back.contents;
-    const int last = 100 + (FRAMES - 1) * STEP;
-    double sum = 0, hot = 0; int n = 0, nh = 0;
-    for (int y = (Y0 + 8) * 2; y < (Y0 + SIDE - 8) * 2; y++) {
-        for (int x = (100 + (FRAMES - 7) * STEP) * 2; x < (last - 8) * 2; x++) { sum += unhalf(o[(y * OW + x) * 4]); n++; }
-        for (int x = (last + 16) * 2; x < (last + SIDE - 16) * 2; x++) { hot += unhalf(o[(y * OW + x) * 4]); nh++; }
-    }
-    printf("mask %.0f: trail %.4f, square %.4f\n", mask, sum / n, hot / nh);
-    return hot / nh > 0.5 ? (float)(sum / n) : -1;
+    double err = 0; int n = 0;
+    for (int y = OH / 4; y < OH * 3 / 4; y++)
+        for (int x = OW / 4; x < OW * 3 / 4; x++, n++) {
+            float want = 0;
+            for (int k = 0; k < 16; k++) want += pattern((x + (k % 4 + 0.5f) / 4) / 2, (y + (k / 4 + 0.5f) / 4) / 2);
+            err += fabsf(unhalf(o[(y * OW + x) * 4]) - want / 16);
+        }
+    printf("mask %.0f: error %.4f\n", mask, err / n);
+    return (float)(err / n);
 }
 
 int main(int argc, char **argv)
@@ -100,10 +110,10 @@ int main(int argc, char **argv)
         IOObjectRelease(svc);
         if (!dev) { printf("no device\n"); return 2; }
         id<MTLCommandQueue> q = [dev newCommandQueue];
-        if (argc > 2 && !strcmp(argv[2], "noreact")) { noreact = 1; const float t = trail(dev, q, 0);
-            printf("NVGMETAL_MFX SR %s\n", t >= 0 ? "PASS" : "FAIL"); return t < 0; }
-        const float off = trail(dev, q, 0), on = trail(dev, q, 1);
-        const int ok = off >= 0 && on >= 0 && off > 0.07f && on - 0.05f < 0.7f * (off - 0.05f);
+        if (argc > 2 && !strcmp(argv[2], "noreact")) { noreact = 1; const float t = error_of(dev, q, 0);
+            printf("NVGMETAL_MFX SR %s\n", t >= 0 && t < 0.2f ? "PASS" : "FAIL"); return !(t >= 0 && t < 0.2f); }
+        const float off = error_of(dev, q, 0), on = error_of(dev, q, 1);
+        const int ok = off >= 0 && on >= 0 && off < 0.8f * on;
         printf("NVGMETAL_MFX H3 %s\n", ok ? "PASS" : "FAIL");
         return !ok;
     }
