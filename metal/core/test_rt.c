@@ -482,10 +482,10 @@ static void scene_tests(void)
         struct nvg_cmd *c = begin();
         struct nvg_as_desc bad = pd[0];
         struct nvg_as_geometry g = s.gq;
-        g.vertex_format = 26;   /* Half3 */
+        g.vertex_format = 31;   /* Half3 */
         bad.geom = &g;
         CHECK(nvg_as_build(c, s.blas[0], &bad, s.scratch, 0) == -1);
-        refused(c, "vertex format 26");
+        refused(c, "vertex format 31");
         c = begin();
         CHECK(nvg_as_build(c, s.blas[0], &pd[0], s.scratch, 1) == (al > 1 ? -1 : 0));   /* not aligned to the scratch alignment */
         if (al > 1) refused(c, "aligned"); else nvg_cmd_release(c);
