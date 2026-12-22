@@ -1,0 +1,33 @@
+Started file system verification on disk1s1 (os - Datos)
+Verifying file system
+Volume could not be unmounted
+Using live mode
+Performing fsck_apfs -n -l -x /dev/rdisk1s1
+Checking the container superblock
+Checking the checkpoint with transaction ID 253846
+Checking the EFI jumpstart record
+Checking the space manager
+Checking the space manager free queue trees
+Checking the object map
+Checking the encryption key structures
+Checking volume /dev/rdisk1s1
+Checking the APFS volume superblock
+The volume os - Datos was formatted by storagekitd (2332.101.1) and last modified by apfs_kext (2332.140.13.704.3)
+Checking the object map
+Checking the snapshot metadata tree
+Checking the snapshot metadata
+Checking the document ID tree
+Checking the fsroot tree
+warning: inode (id 3112602): Resource Fork xattr is missing or empty for compressed file
+warning: inode (id 3138693): Resource Fork xattr is missing or empty for compressed file
+warning: inode (id 3138716): Resource Fork xattr is missing or empty for compressed file
+Checking the extent ref tree
+Verifying volume object map space
+The volume /dev/rdisk1s1 with UUID F9729735-5620-4949-8511-DEC5D105F2DE was found to be corrupt and needs to be repaired
+Verifying allocated space
+Performing deferred repairs
+The volume /dev/rdisk1s1 with UUID F9729735-5620-4949-8511-DEC5D105F2DE appears to be OK
+File system check exit code is 0
+Restoring the original state found as mounted
+Finished file system verification on disk1s1 (os - Datos)
+A repair action has been taken on your disk
