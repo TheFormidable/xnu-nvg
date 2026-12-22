@@ -30,10 +30,15 @@ sonda() {
   else chk FAIL $c $f "$n rc=$rc: $last"; fi
 }
 
-# compile every probe first, several at once (CPU only; the probes then run one by one on the GPU)
+# compile every probe first, several at once (CPU only; the probes then run one by one on the GPU). A probe whose source
+# did not change since another run is taken from the cache instead
+C=${NVG_TANDA_CACHE:-$HOME/Library/Caches/nvg-tanda}; mkdir -p "$C"
 . "$X/tools/pjobs.sh"
 cc1() { local src=$S/$1.m; [ $1 = vtref ] && src=$X/metal/video/gpu/vtref.m; rm -f "$R/bin/$1"
-  xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$src" -o "$R/bin/$1" > "$R/$1.build.txt" 2>&1; }
+  local k; k=$C/$1-$( { echo "$FW"; cat "$src" "$X"/metal/video/gpu/*.h; } | shasum | cut -c1-16)
+  if [ -x "$k" ]; then cp "$k" "$R/bin/$1"; return; fi
+  xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$src" -o "$R/bin/$1" > "$R/$1.build.txt" 2>&1 || return
+  cp "$R/bin/$1" "$k.$$" && mv "$k.$$" "$k"; }
 t0=$SECONDS
 for n in lanczos bc3 tgmem fcx buftex binst mfxrun yuv422 upasync pretrans fpslimit cigris bgra vtref; do par cc1 $n; done
 par_wait || true

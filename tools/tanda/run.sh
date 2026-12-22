@@ -34,7 +34,7 @@ bg=; bgpid=
 for t in "${list[@]}"; do [ "$(basename "$t")" = 45-mtl-ws.sh ] && [ ${#list[@]} -gt 1 ] && bg=$t; done
 start_bg() {
   mkdir -p "$R/45-mtl-ws"; echo "== 45-mtl-ws $(date +%H:%M:%S) (en paralelo)" >> "$R/progreso.txt"
-  ( t0=$SECONDS; "$bg" "$R/45-mtl-ws"; echo "== 45-mtl-ws fin $((SECONDS - t0)) s" >> "$R/progreso.txt" ) > "$R/45-mtl-ws/out.txt" 2>&1 & bgpid=$!
+  ( t0=$SECONDS; rm -f "$R/45-mtl-ws/stop"; NVG_TANDA_STOP="$R/45-mtl-ws/stop" "$bg" "$R/45-mtl-ws"; echo "== 45-mtl-ws fin $((SECONDS - t0)) s" >> "$R/progreso.txt" ) > "$R/45-mtl-ws/out.txt" 2>&1 & bgpid=$!
 }
 for t in "${list[@]}"; do
   [ "$t" = "$bg" ] && continue
@@ -44,7 +44,7 @@ for t in "${list[@]}"; do
 done
 if [ -n "$bg" ]; then
   [ -n "$bgpid" ] || start_bg
-  echo "== esperando a 45-mtl-ws"; wait "$bgpid"
+  : > "$R/45-mtl-ws/stop"; echo "== esperando a 45-mtl-ws"; wait "$bgpid"
   if grep -q '^CHECK FAIL .*umbral' "$R/45-mtl-ws/out.txt"; then
     echo "== 45-mtl-ws: se repite en reposo"
     mv "$R/45-mtl-ws/out.txt" "$R/45-mtl-ws/en-paralelo.txt"
