@@ -834,6 +834,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         eeds3.extendedDynamicState3PolygonMode = VK_TRUE; eeds3.extendedDynamicState3DepthClampEnable = VK_TRUE;
         eeds3.pNext = e13.pNext; e13.pNext = &eeds3;
         want[nw++] = "VK_EXT_extended_dynamic_state3";
+        fprintf(stderr, "nvg: fill mode and depth clamp as dynamic state (extended_dynamic_state3)\n");
     }
     if (want_floop && ffl.on && ffd.on && flr.on) {
         d->caps.fetch_local = 1;
