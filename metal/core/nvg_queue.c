@@ -1001,6 +1001,12 @@ void nvg_pq_destroy(struct nvg_pq *pq)
 }
 
 /* B5 (device rebuild): the queue's objects on a lost device end, the structs stay (nvg_queue.h) */
+void nvg_pq_wait_idle_lost(struct nvg_pq *pq, PFN_vkDeviceWaitIdle wait_idle)
+{
+    pthread_mutex_lock(&pq->sig_mu);
+    (void)wait_idle(pq->dev);
+    pthread_mutex_unlock(&pq->sig_mu);
+}
 int nvg_pq_detach(struct nvg_pq *pq)
 {
     pthread_mutex_lock(&pq->mu);
