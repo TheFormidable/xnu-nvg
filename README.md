@@ -13,9 +13,10 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio17-usb`** (22-dic, desde el USB K1, NVIDIA 620.85.02; final56, b54c34d7; comando y vuelta atrás en `k1-results/reinicio17-prep/LEEME.md`). Isaac arrancó hoy; falta confirmar qué quedó cargado y pasar la tanda sobre lo instalado.
-- Antes de instalar, final56 pasó en GPU: 78 PASS, 2 FAIL (Xid ajenos anteriores y BAR1 fuera del registro) y 10 SKIP.
-- **Base comprobada anterior, `reinicio16c`** (b54d6cf6→4d8bf733): tanda instalada **79 PASS, 0 FAIL, 11 SKIP, 0 Xid**, sin DPMS, `k1_diario` ni CUDA (`k1-results/reinicio16c-post/`).
+**Arranque actual: `reinicio17-usb`** (22-dic 07:44Z, desde el USB K1, NVIDIA 620.85.02; final56, b54c34d7; `k1-results/reinicio17-post/`).
+- Arranque limpio: 0 Xid, 0 AMFI deny, sin pánicos.
+- **Tanda instalada: 78 PASS, 1 FAIL, 11 SKIP, 0 Xid.** El FAIL (M27) es de tiempo: la compilación en segundo plano fue 1,41 veces más rápida y la prueba pide 1,5.
+- Probado en GPU: tile shading, convolución de MPSGraph (15/15) y superficies 1080p sin mosaicos negros (0 de 64).
 - Nuevo desde reinicio16:
   - arreglados los rectángulos negros (un bind que el RM rechazaba con páginas de 2 MiB se repite con 64 KiB; 0 fallos de 64);
   - **tile shading** de Metal, también con MSAA, validado en GPU (render 322/322, compute 63/63);
@@ -23,7 +24,8 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
   - librerías CUDA: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP y nvJPEG pasan una prueba básica en GPU; **cuDNN aún no funciona**;
   - guía para usar otros motores de inferencia: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
 - **Apagado y sin probar:** audio HDMI (NMHDA no se engancha al arrancar), HiDPI, controles de color, HDR10 y la recuperación en WindowServer. El sonido por HDMI sigue sin funcionar.
-- **Fallo conocido:** Terminal a veces no redibuja y el texto queda invisible.
+- **Fallo conocido:** Terminal a veces no redibuja y el texto queda invisible. El arreglo (09917926) está en la rama y aún no está instalado.
+- **Sin validar físicamente** (los 11 SKIP): ASPM, reset de canal, detach, VRR, rotación, DPMS, borrado de VRAM, multi-head, multi-GPU, Firefox y CUDA.
 - Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
 - **CUDA y OptiX** (tanda completa, reinicio15, 620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
 - **Ray tracing de Metal** (620.85.02): 58/58 en GPU, por defecto en las apps que crean estructuras de aceleración.

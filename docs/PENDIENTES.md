@@ -27,7 +27,7 @@ hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Aspha
 
 | Qué | Hilo |
 |---|---|
-| Comprobaciones sobre el sistema arrancado | Cerrar el reinicio único |
+| Instalar el arreglo de Terminal sin redibujar (09917926) | Arreglar el texto invisible en Terminal |
 | Encender de uno en uno audio HDMI, HiDPI, color, HDR10 y recuperación en WindowServer | Completar audio HDMI y pantalla; Recuperar la GPU tras un fallo real |
 | Contadores de copia directa en NVGA (8879209a), en el kext del siguiente | Cerrar el reinicio único |
 
