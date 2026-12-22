@@ -63,6 +63,21 @@ F=$X/vendor-local/$DRV/firmware; [ -f "$F/manifest.json" ] || { echo "COMPILAR F
 mkdir -p "$T/firmware/$DRV"; cp "$F"/*.bin "$F/manifest.json" "$T/firmware/$DRV/"
 (cd "$T/firmware/$DRV" && shasum -a 256 ./*.bin manifest.json > SHA256SUMS)
 echo "$DRV" > "$T/DRIVER"
+# HDMI/DP audio (NMHDA, GPL-3.0, inert until sysctl debug.nmhda_on=1): the tanda Isaac validates carries it. Lilu 1.7.2
+# (BSD-3) and MacKernelSDK are only build inputs; the user's OpenCore already has its own Lilu.
+fetch() { [ -f "$2" ] || curl -fsSL -o "$2" "$1"; echo "$3  $2" | shasum -a 256 -c --quiet || { rm -f "$2"; echo "COMPILAR FAIL: SHA-256 de $1"; exit 1; }; }
+L=$X/vendor-local/lilu-1.7.2; mkdir -p "$L"
+for v in DEBUG:e95df95d82e8b151047abf359ecd9c853755c59293e19dfcc3907da8fbd8cf89 RELEASE:53967d7dcfaab01023a33df2e969a89522f13d6654a6a56ac4711b62dabf3ab8; do
+  fetch "https://github.com/acidanthera/Lilu/releases/download/1.7.2/Lilu-1.7.2-${v%:*}.zip" "$L/${v%:*}.zip" "${v#*:}"
+  rm -rf "$L/${v%:*}"; unzip -q "$L/${v%:*}.zip" -d "$L/${v%:*}"
+done
+MKS=$X/vendor-local/MacKernelSDK; MKC=3f750085caa17ec3a7880f11c11bf4f48cd6a164
+[ -d "$MKS/.git" ] || git clone -q https://github.com/acidanthera/MacKernelSDK "$MKS"
+git -C "$MKS" checkout -q "$MKC"
+rm -rf "$X/build/nmhda"; step audio-hdmi bash kernel/audio/nmhda/build.sh "$L/DEBUG/Lilu.kext" "$MKS" "$X/build/nmhda"
+mkdir -p "$T/nmhda"; cp -R "$X/build/nmhda/NMHDA.kext" "$T/nmhda/"; cp kernel/audio/nmhda/LICENSE "$T/nmhda/"
+(cd "$T/nmhda" && find NMHDA.kext -type f | sort | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
+export NVG_EXTRA_KEXTS="$L/RELEASE:${NVG_EXTRA_KEXTS:-/Volumes/EFI/EFI/OC/Kexts}"   # check_paquete: NMHDA's Lilu
 
 KD=${XNVG_FIRMA:-$HOME/xnu-nvg-signing}; KC=$KD/signing.keychain-db
 if [ -f "$KC" ]; then
