@@ -11,7 +11,7 @@ El ejemplo real es llama.cpp con Qwen3.5-9B. Todo lo que hace está en [`tools/c
 | libcuda, libcudart, NVRTC, cuBLAS, NVML, memoria unificada | Sí ([CUDA-UVM.md](CUDA-UVM.md)) |
 | llama.cpp + Qwen3.5-9B Q4_K_M, `test-backend-ops` | Sí (driver 620.85.02: 32/33 capas ~42 t/s; con memoria unificada 33/33 ~54 t/s; 14 980 OK) |
 | cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG, cuDNN 9 | Sí, una prueba básica de cada una verificada por CPU (`tools/cuda-libs-prueba.sh`, driver 620.85.02; cuDNN sobre reinicio17) |
-| CUPTI (trazado de actividad y callbacks) | **No.** Conectada, sin probar en GPU |
+| CUPTI (trazado de actividad y callbacks) | **No.** Conectada, pero en GPU no entrega registros (`CUPTI_ERROR_INVALID_DEVICE`) |
 | nvperf (métricas de hardware del Profiler API), NCCL (varias GPUs) | No conectadas |
 | PolyStrata | No (ver al final) |
 

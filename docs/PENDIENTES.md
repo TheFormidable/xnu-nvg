@@ -19,7 +19,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | PolyStrata (con GPU): validar 0x1204 y exp2/MUFU (flash MMA); repetir `gemv_parity` (en CPU el traductor da bien, `tools/oraculo-cpu`); muestra del proceso cuando `poly_mm_m3` no termina | Superar el Metal de la referencia | sin validar físicamente |
 | Safari con GPU: probar `sudo metal/install/nvgmetal_safari.sh install` (opt-in, sin probar, necesita Filesystem Protections desactivadas) | Superar el Metal de la referencia | solo en el Mac |
 | PolyStrata en Intel Mac: setup | Portar PolyStrata a Mac Intel |
-| CUPTI (compila en CI; sin probar en GPU) y guía de otros motores | Completar las librerías de CUDA |
+| CUPTI no entrega registros en GPU (INVALID_DEVICE; causa sin determinar) | Completar las librerías de CUDA |
 | Pestañas de Brave, recuperación de GPU, rendimiento y arquitectura | Recuperar la GPU tras un fallo real |
 | ccache para RM+UVM y puntos 4 a 6 de la auditoría externa | Auditar el proyecto para optimizarlo |
 | Anotar las decisiones | Llevar el registro de decisiones |
@@ -37,7 +37,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | Color a 10 bits: confirmar que el enlace lo acepta (F13) | encendido en reinicio18 |
 | NMHDA y sonido por HDMI | con el arreglo, en un reinicio posterior |
 | Encender de uno en uno HiDPI (F7), HDR10 (F6) y recuperación en WindowServer | con Isaac |
-| CUPTI en GPU; repetir CUDA y DPMS en este arranque | |
+| Repetir CUDA y DPMS en este arranque | |
 | Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
 | Brillo por DDC/CI: validado a ojo el 22-dic (30→80→30; la relectura tras escribir 80 dio 30, sin explicar). Desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
