@@ -1,0 +1,17 @@
+{ sec = 1797918644, usec = 738518 } Tue Dec 22 00:50:44 2026
+-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+as.vit9696.Lilu (1.7.3)
+com.theformidable.xnu-nvg.NVGRM (620.85.02)
+com.theformidable.xnu-nvg.NVGDisplay (620.85.02)
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.13)
+com.theformidable.xnu-nvg.NVGAccelerator (620.85.02)
+"nvga-rm-version" = "620.85.02"
+NVGMetal 7479f4c98c77b94d
+libnvg_abi.dylib d881401cf702bbf4
+WS pid 159: 
+  7.2 593564
+-rw-rw----@ 1 root  _analyticsusers   324432 Dec 21 13:29 JetsamEvent-2026-12-21-132929.ips
+-rw-rw----@ 1 root  _analyticsusers    82655 Dec 17 17:39 WindowServer-2026-12-17-173909.ips
+-rw-rw-rw-@ 1 root  _analyticsusers     5644 Dec 15 16:36 Kernel-2026-12-15-163601.panic
+-rw-rw-rw-@ 1 root  _analyticsusers     6465 Dec 15 01:37 Kernel-2026-12-15-013729.panic
+-rw-------@ 1 ike  _analyticsusers    6987 Dec 22 00:30 test_abi_runtime-2026-12-18-005452.000.ips
