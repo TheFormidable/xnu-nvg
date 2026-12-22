@@ -863,7 +863,9 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
                         else{d->event_registered=1;d->event_client=arg->client;d->event_device=arg->device;d->event_index=index;d->event_seen=(uint32_t)now;}
                     }
                 }
-                fprintf(stderr,"NVG_OS_EVENT_NATIVE op=%s rc=%d status=0x%x index=%u\n",release?"free":"alloc",rc,q.status,index);
+                if(rc||q.status)fprintf(stderr,"NVG_OS_EVENT_NATIVE op=%s rc=%d status=0x%x index=%u\n",release?"free":"alloc",rc,q.status,index);
+                else if(release)nvg_note_trail("NVG_OS_EVENT_NATIVE op=free index=%llu",index);
+                else nvg_note_trail("NVG_OS_EVENT_NATIVE op=alloc index=%llu",index);
             }
         }
     }

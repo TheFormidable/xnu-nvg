@@ -1198,7 +1198,8 @@ static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg){
             rc=root_discovery(context,o->cookie,&q);
             if(!rc&&(q.client!=r->handle||q.object!=r->subdevice_native||q.cmd!=NVG_EVENT_SET_TRIGGER_FIFO||q.flags||q.params!=(uintptr_t)&n||q.size!=sizeof(n)||q.status==UINT32_MAX))rc=5;
             if(rc)NVG_UNCERTAIN(o);else arg->status=q.status;
-            fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_NATIVE rc=%d status=0x%x\n",rc,q.status);
+            if(rc||q.status)fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_NATIVE rc=%d status=0x%x\n",rc,q.status);
+            else nvg_note_trail("NVG_EVENT_TRIGGER_FIFO_NATIVE rc=0 status=0x0");
         }
     }
     if(rc&&rc!=5)fprintf(stderr,"NVG_EVENT_TRIGGER_FIFO_REFUSED guest=0x%x owned=%d errno=%d\n",h,native!=0,rc);
