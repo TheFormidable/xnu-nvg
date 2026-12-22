@@ -203,9 +203,9 @@ int main(int argc, char **argv)
             id<MTLComputePipelineState> pi = fi ? [d newComputePipelineStateWithFunction:fi error:&err] : nil;
             const uint16_t ti[3] = { 0, 1, 2 };
             id<MTLBuffer> tib = [d newBufferWithBytes:ti length:sizeof ti options:MTLResourceStorageModeShared];
-            for (int v = 0; v < 4; v++) {
-                NSString *vn = @[ @"trace", @"trace-split", @"trace-indexed", @"trace-instance" ][v];
-                if (v == 3 && !pi) { printf("%s: no rayInst pipeline: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
+            for (int v = 0; v < 6; v++) {
+                NSString *vn = @[ @"trace", @"trace-split", @"trace-indexed", @"trace-instance", @"kernel-prim-on-inst", @"kernel-inst-on-wrapper" ][v];
+                if (v >= 3 && !pi) { printf("%s: no rayInst pipeline: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
                 g.indexBuffer = v == 2 ? tib : nil; g.indexType = MTLIndexTypeUInt16;
                 id<MTLAccelerationStructure> a1 = [d newAccelerationStructureWithDescriptor:pd], top = a1;
                 memset(out.contents, 0xff, 16);
@@ -217,7 +217,7 @@ int main(int argc, char **argv)
                     if (!commit(cb, [vn stringByAppendingString:@" build"])) continue;
                     cb = [q commandBuffer];
                 }
-                if (v == 3) {
+                if (v == 3 || v == 4) {
                     Inst one = { { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 }, 0, 0xff, 0, 0, 0 };
                     id<MTLBuffer> one_b = [d newBufferWithBytes:&one length:sizeof one options:MTLResourceStorageModeShared];
                     MTLInstanceAccelerationStructureDescriptor *id1 = [MTLInstanceAccelerationStructureDescriptor descriptor];
@@ -233,7 +233,7 @@ int main(int argc, char **argv)
                     [e endEncoding];
                 }
                 id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
-                [ce setComputePipelineState:v == 3 ? pi : ps];
+                [ce setComputePipelineState:v == 3 || v == 5 ? pi : ps];
                 [ce setAccelerationStructure:top atBufferIndex:0];
                 [ce setBuffer:out offset:0 atIndex:1];
                 [ce useResource:top usage:MTLResourceUsageRead];
