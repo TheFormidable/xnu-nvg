@@ -13,17 +13,21 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio16b-usb`** (21-dic 22:57, desde el USB K1, NVIDIA 620.85.02; es el paquete de reinicio16 sin NMHDA; revisión en `k1-results/reinicio16b-post/`).
-- Cargados XnuNvgRM, NVGDisplay y NVGAccelerator 620.85.02, NVGFramebuffer 0.1.13 y NVGMetal final52, firmado con B2.
-- **Tanda: 79 PASS, 0 FAIL, 11 SKIP, 0 Xid y 0 pánicos** (bb114c32), sin DPMS, `k1_diario` ni CUDA. La captura del vídeo (A4) pasa.
-- Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque y la consola queda callada hasta el primer cuadro. Ya pasaba en reinicio15.
-- **Lo que no salió:**
-  - El primer arranque de reinicio16, con NMHDA (audio HDMI), se quedó sin escritorio: WindowServer no llegó a dibujar, sin Xid ni pánico (48fcef20). NMHDA queda fuera del paquete.
-  - El sonido por HDMI sigue sin funcionar. El freno para que NMHDA no se enganche al arrancar (f036efe7) está sin probar.
-- **CUDA y OptiX:** no se han repetido en reinicio16. Las cifras son de reinicio15 (620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
-- **Ray tracing de Metal** (620.85.02): 58/58 en GPU. Va por defecto en las apps que crean estructuras de aceleración; las demás no lo cargan.
-- **En la rama, sin probar en GPU** (piden recompilar NVGDisplay y NVGFramebuffer, para el próximo reinicio; apagados por defecto): HiDPI (`nvgfbhidpi=1`), controles de color (`nvgfbbpc`, `nvgfbformat`, `nvgfbvib`) y HDR10 (`nvgfbhdr=1`).
-- **Probado por Isaac:** en reinicio16b van bien Ajedrez y un vídeo, y Acerca de este Mac muestra la RTX 5050 (nombre que da el RM de NVIDIA). Asphalt 8 funciona (en reinicio15). Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
+**Arranque actual: `reinicio17-usb`** (22-dic, desde el USB K1, NVIDIA 620.85.02; final56, b54c34d7; comando y vuelta atrás en `k1-results/reinicio17-prep/LEEME.md`). Isaac lo ha arrancado; las comprobaciones sobre el sistema arrancado aún no están subidas.
+- Antes de instalar, final56 pasó en GPU: 78 PASS, 2 FAIL (Xid ajenos anteriores y BAR1 fuera del registro) y 10 SKIP.
+- **Base comprobada anterior, `reinicio16c`** (b54d6cf6→4d8bf733): tanda instalada **79 PASS, 0 FAIL, 11 SKIP, 0 Xid**, sin DPMS, `k1_diario` ni CUDA (`k1-results/reinicio16c-post/`).
+- Nuevo desde reinicio16:
+  - arreglados los rectángulos negros (un bind que el RM rechazaba con páginas de 2 MiB se repite con 64 KiB; 0 fallos de 64);
+  - **tile shading** de Metal, también con MSAA, validado en GPU (render 322/322, compute 63/63);
+  - la convolución de MPSGraph ya compila (se quitó el rechazo temporal);
+  - librerías CUDA: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP y nvJPEG pasan una prueba básica en GPU; **cuDNN aún no funciona**;
+  - guía para usar otros motores de inferencia: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
+- **Apagado y sin probar:** audio HDMI (NMHDA no se engancha al arrancar), HiDPI, controles de color, HDR10 y la recuperación en WindowServer. El sonido por HDMI sigue sin funcionar.
+- **Fallo conocido:** Terminal a veces no redibuja y el texto queda invisible.
+- Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
+- **CUDA y OptiX** (tanda completa, reinicio15, 620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
+- **Ray tracing de Metal** (620.85.02): 58/58 en GPU, por defecto en las apps que crean estructuras de aceleración.
+- **Probado por Isaac:** en reinicio16b, Ajedrez, un vídeo y el nombre RTX 5050 en Acerca de este Mac; Asphalt 8 en reinicio15. Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
 - El arranque anterior, reinicio14 (620.70.06, final49), arrancó sin pánicos ni Xid. Trajo el dispositivo Metal perezoso, DDC/CI por el RM y el copy engine sin staging. Sus regresiones (vídeo de Angry Birds y Ajedrez) están arregladas.
 - **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4). Sin publicar y aún sin probar de principio a fin en el Mac.
 - **Minecraft** llega a ~1000 FPS (620.70.06, contador del juego visto por Isaac el 20-dic; no constan resolución, ajustes ni escena; el monitor es de 99 Hz).
@@ -73,7 +77,6 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
   - quedan rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
 - Metal:
   - ray tracing: desenfoque de movimiento (NVIDIA no lo da con ray query);
-  - imageblocks y tile shading;
   - texturas dispersas;
   - mapas de tasa de rasterización;
   - `presentedTime`;
@@ -169,7 +172,7 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ### Instalación fácil (un comando)
 
-Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque actual (reinicio16b) ya va sobre 620.85.02; el paquete en sí está sin probar en el Mac.
+Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque actual ya va sobre 620.85.02; el paquete en sí está sin probar en el Mac.
 
 - **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>.pkg`. No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`

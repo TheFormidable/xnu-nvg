@@ -7,28 +7,29 @@ Fuentes: hilos del proyecto (los recientes, mensaje final; los anteriores al 15-
 código), auditoría, README, CHANGELOG, `k1-results` de reinicio15, CI y memoria. "Sin confirmar" = no comprobado
 hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Asphalt 8 funciona.
 
-## 1. Se puede hacer ya (arranque actual: reinicio16b, 620.85.02)
+## 1. Se puede hacer ya (arranque actual: reinicio17, 620.85.02)
 
 | Qué | Hilo | Estado |
 |---|---|---|
 | Shader de PolyStrata que deja a NVGMetal compilando sin fin (fallo del driver, aunque el port esté en pausa) | Arreglar la compilación eterna de shaders Metal | en marcha |
-| MPSGraph aborta (símbolo duplicado); después textura nula e `intersect()` con tablas (PB7) | Acelerar el runtime | en marcha |
+| Terminal a veces no redibuja (texto invisible) | Arreglar el texto invisible en Terminal | fallo conocido, abierto |
+| cuDNN 9: repetir `tools/cuda-libs-prueba.sh cudnn`; CUPTI sin conectar | Completar las librerías de CUDA | en marcha |
 | Confirmar que `NVGVIDEO_HOST=2` estuvo activo en Angry Birds antes de dejarlo por defecto | Acelerar el runtime | Isaac no vio parpadeo; falta prueba de que estaba activo |
 | CI que compila todo el driver | Hacer el driver fácil de instalar y usar | última ejecución de `compilar.yml` en verde (0b68788) |
 | CI "Host tests": en verde desde 7e84355; fallos sueltos en `metal/core/test_core.sh` (e497558, 47f65b9), sin revisar | nadie | |
 | Recuperación tras un fallo de GPU: probar con un Xid real y en WindowServer (`NVG_RECOVER=1`, M1/PB1) | nadie | sin validar |
 | DLSS Ray Reconstruction y máscara reactiva en el puente MetalFX | nadie | RR solo en sonda |
 | Sonido por HDMI: **no funciona** | Completar audio HDMI y pantalla | NMHDA dejó reinicio16 sin escritorio; queda fuera. Freno f036efe7 sin probar (`sysctl debug.nmhda_on=1` con el escritorio arriba) |
-| Repetir CUDA y DPMS en reinicio16b | Cerrar el reinicio único | sin hacer |
+| Repetir CUDA y DPMS en el arranque actual | Cerrar el reinicio único | sin hacer |
 | Limpiar el repositorio (código y archivos sobrantes) | Limpiar el repositorio | en marcha |
 
-## 2. Necesita reinicio (el siguiente)
+## 2. Tras arrancar reinicio17, y para el siguiente
 
 | Qué | Hilo |
 |---|---|
-| HiDPI, controles de color y HDR10 (recompilar NVGDisplay y NVGFramebuffer, `k1-results/reinicio17-prep`) | Completar audio HDMI y pantalla |
-| Máscara reactiva de DLSS, medida en GPU | Superar el Metal de la referencia |
-| Confirmar de reinicio16b la copia de IOSurface sin intermedio (9206ff7d) | Cerrar el reinicio único |
+| Comprobaciones sobre el sistema arrancado | Cerrar el reinicio único |
+| Encender de uno en uno audio HDMI, HiDPI, color, HDR10 y recuperación en WindowServer | Completar audio HDMI y pantalla; Recuperar la GPU tras un fallo real |
+| Contadores de copia directa en NVGA (8879209a), en el kext del siguiente | Cerrar el reinicio único |
 
 ## 3. Necesita a Isaac (o hardware)
 
