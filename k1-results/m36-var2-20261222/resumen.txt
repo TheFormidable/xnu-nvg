@@ -1,0 +1,32 @@
+M36 cruce nvgmetal_rt (b862b89c, build/m36var) contra build/m36 (e9462c67, 620.85.02), NVGMETAL_RAYTRACING=1, sin cache vieja
+device NVIDIA GeForce RTX 5050, supportsRaytracing 0
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace                  status 4 0.401 ms
+trace: 0 0 0 0
+FAIL trace: rays at x = 0 hit at distance 1, rays at x = 3 miss
+trace-split build      status 4 0.194 ms
+trace-split            status 4 0.117 ms
+trace-split: 0 0 0 0
+FAIL trace-split: rays at x = 0 hit at distance 1, rays at x = 3 miss
+trace-indexed build    status 4 0.159 ms
+trace-indexed          status 4 0.054 ms
+trace-indexed: 0 0 0 0
+FAIL trace-indexed: rays at x = 0 hit at distance 1, rays at x = 3 miss
+trace-instance build   status 4 0.155 ms
+trace-instance         status 4 0.310 ms
+trace-instance: 1 0 1 0
+kernel-prim-on-inst build status 4 0.179 ms
+kernel-prim-on-inst    status 4 0.280 ms
+kernel-prim-on-inst: 1 0 1 0
+kernel-inst-on-wrapper build status 4 0.174 ms
+kernel-inst-on-wrapper status 4 0.102 ms
+kernel-inst-on-wrapper: 0 0 0 0
+FAIL kernel-inst-on-wrapper: rays at x = 0 hit at distance 1, rays at x = 3 miss
+section trace      FAIL 13/17
+NVGMETAL_RT FAIL 27/31
+Xid: 0 lineas
