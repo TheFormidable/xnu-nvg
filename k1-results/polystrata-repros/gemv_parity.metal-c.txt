@@ -1,0 +1,76 @@
+gemv_parity.metal:504:27: warning: unused variable 'kmask_iq2xs' [-Wunused-const-variable]
+GGML_TABLE_BEGIN(uint8_t, kmask_iq2xs, 8)
+                          ^
+gemv_parity.metal:521:28: warning: unused variable 'ksigns64' [-Wunused-const-variable]
+GGML_TABLE_BEGIN(uint64_t, ksigns64, 128)
+                           ^
+quant.metal:385:25: warning: unused function 'load_tab<144>' [-Wunused-function]
+template <> inline void load_tab<T_TQ2T>(threadgroup uint* tab, ushort tid, ushort nth) { load_tab_tq<T_TQ2T>(tab, tid, nth); }
+                        ^
+quant.metal:386:25: warning: unused function 'load_tab<145>' [-Wunused-function]
+template <> inline void load_tab<T_TQK6>(threadgroup uint* tab, ushort tid, ushort nth) { load_tab_tq<T_TQK6>(tab, tid, nth); }
+                        ^
+quant.metal:387:25: warning: unused function 'load_tab<146>' [-Wunused-function]
+template <> inline void load_tab<T_TQK7>(threadgroup uint* tab, ushort tid, ushort nth) { load_tab_tq<T_TQK7>(tab, tid, nth); }
+                        ^
+quant.metal:388:25: warning: unused function 'load_tab<147>' [-Wunused-function]
+template <> inline void load_tab<T_TQP5>(threadgroup uint* tab, ushort tid, ushort nth) { load_tab_tq<T_TQP5>(tab, tid, nth); }
+                        ^
+quant.metal:389:25: warning: unused function 'load_tab<148>' [-Wunused-function]
+template <> inline void load_tab<T_TQP6>(threadgroup uint* tab, ushort tid, ushort nth) { load_tab_tq<T_TQP6>(tab, tid, nth); }
+                        ^
+quant.metal:390:25: warning: unused function 'load_tab<149>' [-Wunused-function]
+template <> inline void load_tab<T_TQP7>(threadgroup uint* tab, ushort tid, ushort nth) { load_tab_tq<T_TQP7>(tab, tid, nth); }
+                        ^
+quant.metal:395:25: warning: unused function 'load_tab<7>' [-Wunused-function]
+template <> inline void load_tab<T_Q5_1>(threadgroup uint*, ushort, ushort) {}
+                        ^
+quant.metal:419:25: warning: unused function 'load_tab<16>' [-Wunused-function]
+template <> inline void load_tab<T_IQ2_XXS>(threadgroup uint* tab, ushort tid, ushort nth) {
+                        ^
+quant.metal:424:25: warning: unused function 'load_tab<17>' [-Wunused-function]
+template <> inline void load_tab<T_IQ2_XS>(threadgroup uint* tab, ushort tid, ushort nth) {
+                        ^
+quant.metal:430:25: warning: unused function 'load_tab<29>' [-Wunused-function]
+template <> inline void load_tab<T_IQ1_M>(threadgroup uint*, ushort, ushort) {}
+                        ^
+quant.metal:431:25: warning: unused function 'load_tab<19>' [-Wunused-function]
+template <> inline void load_tab<T_IQ1_S>(threadgroup uint*, ushort, ushort) {}   // (same: iq1s_grid from the constants)
+                        ^
+quant.metal:432:25: warning: unused function 'load_tab<22>' [-Wunused-function]
+template <> inline void load_tab<T_IQ2_S>(threadgroup uint* tab, ushort tid, ushort nth) {
+                        ^
+quant.metal:451:26: warning: unused function 'deq<42>' [-Wunused-function]
+template <> inline float deq<T_Q2_0>(device const uchar* b, int ui, thread float* q, threadgroup const uint*) {
+                         ^
+quant.metal:485:26: warning: unused function 'deq<16>' [-Wunused-function]
+template <> inline float deq<T_IQ2_XXS>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) {
+                         ^
+quant.metal:499:26: warning: unused function 'deq<17>' [-Wunused-function]
+template <> inline float deq<T_IQ2_XS>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) {
+                         ^
+quant.metal:513:26: warning: unused function 'deq<22>' [-Wunused-function]
+template <> inline float deq<T_IQ2_S>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) {
+                         ^
+quant.metal:533:26: warning: unused function 'deq<29>' [-Wunused-function]
+template <> inline float deq<T_IQ1_M>(device const uchar* b, int ui, thread float* q, threadgroup const uint*) {
+                         ^
+quant.metal:703:26: warning: unused function 'deq<144>' [-Wunused-function]
+template <> inline float deq<T_TQ2T>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) { return deq_tq<8>(b, ui, q, tab); }
+                         ^
+quant.metal:704:26: warning: unused function 'deq<145>' [-Wunused-function]
+template <> inline float deq<T_TQK6>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) { return deq_tq<6>(b, ui, q, tab); }
+                         ^
+quant.metal:705:26: warning: unused function 'deq<146>' [-Wunused-function]
+template <> inline float deq<T_TQK7>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) { return deq_tq<7>(b, ui, q, tab); }
+                         ^
+quant.metal:737:26: warning: unused function 'deq<147>' [-Wunused-function]
+template <> inline float deq<T_TQP5>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) { return deq_tqp<5>(b, ui, q, tab); }
+                         ^
+quant.metal:738:26: warning: unused function 'deq<148>' [-Wunused-function]
+template <> inline float deq<T_TQP6>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) { return deq_tqp<6>(b, ui, q, tab); }
+                         ^
+quant.metal:739:26: warning: unused function 'deq<149>' [-Wunused-function]
+template <> inline float deq<T_TQP7>(device const uchar* b, int ui, thread float* q, threadgroup const uint* tab) { return deq_tqp<7>(b, ui, q, tab); }
+                         ^
+25 warnings generated.
