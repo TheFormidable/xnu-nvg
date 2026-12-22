@@ -2361,8 +2361,10 @@ struct Lower {
         return st->isFloatTy() ? r : B.CreateFPTrunc(r, st);
       });
     };
+    // compute too: 620.85.02 gives no NVuc for a kernel with llvm.exp2 inside a subgroup reduction (PolyStrata's
+    // flash-attention MMA, reduced in the cloud); MUFU.EX2 is what it lowers to where it does compile
     auto ex2 = [&](Value *x) -> Value * {
-      return X.stage == "vertex" ? mufu(x, "llvm.nvvm.ex2.approx.f32") : B.CreateUnaryIntrinsic(Intrinsic::exp2, x);
+      return X.stage != "fragment" ? mufu(x, "llvm.nvvm.ex2.approx.f32") : B.CreateUnaryIntrinsic(Intrinsic::exp2, x);
     };
     auto lg2 = [&](Value *x) -> Value * {
       Type *xt = x->getType();

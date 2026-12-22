@@ -43,7 +43,9 @@ static int kind_known(uint32_t stage, uint32_t k) {
      * through the stitcher, K1 14-dic: 40 and 48 KiB, no section 24). pb52 (layout_oracle shared, 0.5-96 KiB): the driver's
      * exports carry the size in the launch word 0x44 alone; nvg_s3_pipeline.c raises that word to it (nvg_s3_nvuc_shared_bytes).
      * Accepted without the raise, the kernels ran and wrote nothing; with it they match the software renderer. */
-    case NVG_S3_STAGE_COMPUTE: return k == 24 || k == 16 || k == 0x1210u || k == 23 || k == 55 || k == 58 || k == 83 || k == 60;
+    /* 0x1204 in compute: a record with no data (aux 1) in the kernels that call libdevice's 64-bit division
+     * (__cuda_sm20_div_u64), PolyStrata's poly_mul_q4_0..q8_0 (22-dic) */
+    case NVG_S3_STAGE_COMPUTE: return k == 24 || k == 16 || k == 0x1210u || k == 0x1204u || k == 23 || k == 55 || k == 58 || k == 83 || k == 60;
     /* 23 in a vertex stage: pb43 v_quad (BSSY/BSYNC around gl_InstanceIndex branches), whose state words were those of
      * the instance index alone (nvg_s3_state_graphics_mem) */
     /* 78 (no data, aux 0xffff0000) in a vertex stage that instances the views of a multiview pass in the shader
