@@ -1,0 +1,5 @@
+GPU {"glRenderer": "ANGLE (NVIDIA, ANGLE Metal Renderer: NVIDIA GeForce RTX 5050, Version 15.8.3 (Build 24H241))", "glVersion": "OpenGL ES 3.0 (ANGLE 2.1.29422 git hash: a7c669049dfa)", "skiaBackendType": "GraphiteDawnMetal", "displayType": "ANGLE_METAL"} | GPU pid 14133
+SEQ: 10 pestañas en 1.56 s | inicio p50 1.6 ms | FCP p50 None p90 None max None ms | load p50 111.8 ms
+  CPU s {'renderer': 2.04, 'browser': 1.12, 'network.mojom.NetworkService': 0.06, 'storage.mojom.StorageService': 0.01, 'GPU': 2.37} | rAF 3 s {'frames': 276, 'max_ms': 192.19999999995343, 'over50': 1, 'over100': 1}
+RAFAGA: 8 pestañas en 1.27 s | inicio p50 17.5 ms | FCP p50 865.8 p90 865.8 max 865.8 ms | load p50 805.6 ms
+  CPU s {'renderer': 1.43, 'browser': 0.83, 'network.mojom.NetworkService': 0.02, 'storage.mojom.StorageService': 0.0, 'GPU': 1.5} | rAF 3 s {'frames': 287, 'max_ms': 130.19999999995343, 'over50': 1, 'over100': 1}

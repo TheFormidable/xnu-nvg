@@ -1,0 +1,73 @@
+Tue Dec 22 12:31:39 -05 2026
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+Darwin Mac-Pro-de-ike.local 24.6.0 Darwin Kernel Version 24.6.0: Sun Oct 11 23:36:58 PDT 2026; root:xnu-11417.140.69.713.47~2/RELEASE_X86_64 x86_64
+AMD Ryzen 5 5500                               
+--- env.txt
+NVG_CRASH_LOG=1
+NVG_HANG_TRACE=Claude Helper
+--- kexts
+   14    0 0xffffff8002fd9000 0x2000     0x2000     com.apple.kec.XrtHostedXnu (1) 1C19EB47-A7D2-3835-BB54-C8D7685A4483 <8 6>
+   92    1 0xffffff8004313000 0x11bd000  0x11bd000  com.theformidable.xnu-nvg.NVGRM (620.85.02) F9E3FE13-17AA-31C7-BAA8-07148583E1FE <18 9 7 6 3 1>
+   98    0 0xffffff80054d0000 0x1a8000   0x1a8000   com.theformidable.xnu-nvg.NVGDisplay (620.85.02) 3D13A789-3618-3623-A1A4-2A2085A5666A <92 7 6 3>
+  119    0 0xffffff7f971e0000 0x20d74    0x20d74    com.theformidable.xnu-nvg.NVGFramebuffer (0.1.13) 72533653-8AA4-38C4-A9A6-10F676D5A857 <118 9 7 6 3 1>
+  131    1 0xffffff7f97177000 0x40354    0x40354    com.theformidable.xnu-nvg.NVGAccelerator (620.85.02) 86F42A5A-D6CA-37B7-89F9-9BF7EF78BE23 <130 127 118 81 18 9 7 6 3 1>
+--- boot-args
+boot-args	-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10
+--- nvg-gpu
+NVG_INPROC optional libcuda.so.1 (libcuda.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=945a26dc3cd8fcd8
+NVG_INPROC optional libnvidia-rtcore.so.620.85.02 (libnvidia-rtcore.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=dc753a77e8ea58e9
+NVG_INPROC optional libnvidia-ptxjitcompiler.so.1 (libnvidia-ptxjitcompiler.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=30044af9114e419b
+NVG_INPROC optional libnvidia-ngx.so.1 (libnvidia-ngx.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=f6ca93175c024159
+NVG_INPROC optional libnvidia-ngx-dlss.so.310.9.16 (libnvidia-ngx-dlss.so.310.9.16) deferred until the vendor closure dlopen()s it, manifest=ca57343757305850
+NVG_INPROC optional libnvg_ngx_probe.so (libnvg_ngx_probe.so) deferred until the vendor closure dlopen()s it, manifest=3f3f72ad97ba9595
+NVG_INPROC optional libnvidia-ngx-dlssd.so.310.9.16 (libnvidia-ngx-dlssd.so.310.9.16) deferred until the vendor closure dlopen()s it, manifest=7467e4d60e6577f3
+NVG_INPROC optional libnvidia-ngx-builtin-dlssd.so.310.9.0 (libnvidia-ngx-builtin-dlssd.so.310.9.0) deferred until the vendor closure dlopen()s it, manifest=3cf4b0633257b797
+NVG_INPROC optional libnvoptix.so.1 (libnvoptix.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=bec1fd8618b32ab0
+NVG_INPROC optional libcudart.so.12 (libcudart.so.12) deferred until the vendor closure dlopen()s it, manifest=e18af78a57b991d1
+NVG_INPROC optional libnvrtc.so.12 (libnvrtc.so.12) deferred until the vendor closure dlopen()s it, manifest=fa68f6ccf56fe2b6
+NVG_INPROC optional libnvrtc-builtins.so.12.9 (libnvrtc-builtins.so.12.9) deferred until the vendor closure dlopen()s it, manifest=72c0a7a210255ae8
+NVG_INPROC optional libcublas.so.12 (libcublas.so.12) deferred until the vendor closure dlopen()s it, manifest=b55b98a4810f2e12
+NVG_INPROC optional libcublasLt.so.12 (libcublasLt.so.12) deferred until the vendor closure dlopen()s it, manifest=b5e8902a1f604d52
+NVG_INPROC optional libnvidia-ml.so.1 (libnvidia-ml.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=741d9ceb7159655d
+NVG_INPROC optional libnvfatbin.so.12 (libnvfatbin.so.12) deferred until the vendor closure dlopen()s it, manifest=c35f439cce84e60f
+NVG_INPROC optional libnvJitLink.so.12 (libnvJitLink.so.12) deferred until the vendor closure dlopen()s it, manifest=96aec672245e6a22
+NVG_INPROC xnu-nvg NVML not offered: NVIDIA's libnvidia-ml.so.620.85.02 serves libnvidia-ml.so.1
+NVG_INPROC mapped libnvidia-glsi.so.620.85.02 base=0x10a1a5000 span=0x9c000 sha256=d7dcb99e6856dab8 relocations=2388
+NVG_INPROC mapped libEGL_nvidia.so.620.85.02 base=0x110998000 span=0x129000 sha256=0cb538eececbc05c relocations=7991
+NVG_INPROC mapped libnvidia-gpucomp.so.620.85.02 base=0x118697000 span=0x7caf000 sha256=ab2c29a8afa98d58 relocations=163594
+NVG_INPROC mapped libnvidia-eglcore.so.620.85.02 base=0x112a77000 span=0x1fcf000 sha256=05615797fbe14a8a relocations=84820
+NVG_INPROC mapped libnvidia-glvkspirv.so.620.85.02 base=0x1114e9000 span=0xa3d000 sha256=8c02cb0918477ff5 relocations=8319
+NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=77995
+NVG_INPROC init libnvidia-glsi.so.620.85.02 returned
+NVG_INPROC init libEGL_nvidia.so.620.85.02 returned
+NVG_INPROC init libnvidia-gpucomp.so.620.85.02 returned
+NVG_INPROC init libnvidia-eglcore.so.620.85.02 returned
+NVG_INPROC init libnvidia-glvkspirv.so.620.85.02 returned
+NVG_CONTROL_GENERIC cmd=0x20801701 object=0xfade0002 native=0xfade0002 size=16 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800110 object=0xfade0002 native=0xfade0002 size=68 rc=0 status=0x0
+NVG_EXPORT_FD_NATIVE object=0xcaf00000 size=0x0 map_bytes=0x0
+NVG_HEAP_FREE_NATIVE object=0xcaf00000 result=0x0
+NVG_SHARED_DEVICE_NATIVE client=0xc1d00f84 share=0xc1d00f80 native_object=0xbfef0300
+NVG_OBSERVED_DEVICE_NATIVE client=0xc1d00f84 native_object=0xbfef0300
+NVG_CONTROL_GENERIC cmd=0x800280 object=0xbfef0300 native=0xbfef0300 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbfef0301 native=0xbfef0301 size=4 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbfef0301 native=0xbfef0301 size=588 rc=0 status=0x0
+NVG_CONTROL_GENERIC cmd=0x800289 object=0xbfef0300 native=0xbfef0300 size=8 rc=0 status=0x0
+--- carga
+12:31  up 29 mins, 1 user, load averages: 10.30 12.97 13.49
+
+PID    COMMAND          %CPU MEM  
+19224  tail             0.0  396K 
+19223  top              0.0  3128K
+19218  native_expert_pa 0.0  291M 
+19206  zsh              0.0  728K 
+19205  native_expert_pa 0.0  311M 
+19204  native_expert_pa 0.0  307M 
+19186  mdworker_shared  0.0  1604K
+19185  native_expert_pa 0.0  312M 
+Note: No thermal warning level has been recorded
+Note: No performance warning level has been recorded
+Note: No CPU power status has been recorded

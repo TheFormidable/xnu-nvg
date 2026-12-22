@@ -1,0 +1,4 @@
+19249 19232 /Applications/Brave Browser.app/Contents/Frameworks/Brave Browser Framework.framework/Versions/159.1.101.67/
+19250 19232 /Applications/Brave Browser.app/Contents/Frameworks/Brave Browser Framework.framework/Versions/159.1.101.67/
+19414 19232 /Applications/Brave Browser.app/Contents/Frameworks/Brave Browser Framework.framework/Versions/159.1.101.67/
+19736 19232 /Applications/Brave Browser.app/Contents/Frameworks/Brave Browser Framework.framework/Versions/159.1.101.67/

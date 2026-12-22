@@ -13,7 +13,10 @@ APP="/Applications/Brave Browser.app"; [[ -d $APP ]] || { echo "falta $APP"; exi
 mkdir $LOCK 2>/dev/null || { echo "GPU en uso: $(cat $LOCK/owner 2>/dev/null)"; exit 3; }
 echo "pestanas.sh $(date +%T)" > $LOCK/owner
 brave_pids() { pgrep -f -- "--user-data-dir=/tmp/brave-pestanas" }
-cerrar() { local p; p=($(brave_pids)); [[ -n "${p:-}" ]] && kill -9 $p 2>/dev/null; sleep 1 }
+# SIGTERM first (the GPU process then exits normally: NVG_CB_TRACE prints its phases at exit), -9 after 8 s
+cerrar() { local p i; p=($(brave_pids)); [[ -z "${p:-}" ]] && return; kill -TERM $p 2>/dev/null
+  for i in $(seq 1 80); do [[ -z "$(brave_pids)" ]] && break; sleep 0.1; done
+  p=($(brave_pids)); [[ -n "${p:-}" ]] && kill -9 $p 2>/dev/null; sleep 1 }
 trap 'cerrar; rm -rf $LOCK' EXIT INT TERM
 # contexto del arranque
 { date; sw_vers; uname -a; sysctl -n machdep.cpu.brand_string
@@ -27,8 +30,12 @@ pmset -g therm >> $O/contexto.txt 2>&1
 for modo in $MODOS; do for r in $(seq 1 $REP); do
   T=$O/$modo-$r; cerrar; rm -rf /tmp/brave-pestanas; ini=$(date "+%Y-%m-%d %H:%M:%S")
   extra=(); [[ $modo == sw ]] && extra=(--disable-gpu --disable-gpu-compositing)
-  open -na "$APP" --args --user-data-dir=/tmp/brave-pestanas --remote-debugging-port=$PORT --no-first-run \
-    --no-default-browser-check --disable-features=BraveRewards $extra about:blank
+  args=(--user-data-dir=/tmp/brave-pestanas --remote-debugging-port=$PORT --no-first-run
+        --no-default-browser-check --disable-features=BraveRewards $extra about:blank)
+  # PESTANAS_STDERR=1: Brave started directly, its stderr (and its GPU process's: NVG_CB_TRACE's phases, which the
+  # GPU process cannot put in the unified log) kept in $T.stderr.txt; Brave is not one of the jobs waited for below
+  if [[ ${PESTANAS_STDERR:-0} == 1 ]]; then ( "$APP/Contents/MacOS/Brave Browser" $args 2> $T.stderr.txt >/dev/null & )
+  else open -na "$APP" --args $args; fi
   sleep 6
   /usr/bin/python3 -I $D/pestanas.py $PORT $SEQ $RAF $T > $T.txt 2>&1 &
   py=$!
@@ -39,8 +46,12 @@ for modo in $MODOS; do for r in $(seq 1 $REP); do
     [[ ${g:-0} != 0 ]] && sample $g 5 -file $T.sample-gpu.txt >/dev/null 2>&1 &
     [[ ${b:-0} != 0 ]] && sample $b 5 -file $T.sample-browser.txt >/dev/null 2>&1 &
   fi
+  # pestanas.py and the two samples, bounded: 180 s, then the measurement is stopped
+  for _ in $(seq 1 1800); do kill -0 $py 2>/dev/null || break; sleep 0.1; done
+  kill -0 $py 2>/dev/null && { echo "  pestanas.py sin terminar en 180 s: parado" | tee -a $T.txt; kill $py 2>/dev/null; }
   wait
   cat $T.txt
+  cerrar
   /usr/bin/log show --style compact --start "$ini" --predicate 'subsystem BEGINSWITH "com.theformidable" OR eventMessage CONTAINS[c] "xid" OR eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "nvg: command buffer phases"' > $T.log.txt 2>/dev/null
   echo "  log NVG: $(wc -l < $T.log.txt) líneas, Xid: $(grep -ci 'xid' $T.log.txt)"
 done; done

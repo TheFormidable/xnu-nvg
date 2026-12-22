@@ -1,0 +1,28 @@
+xid0=0
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Library/GPUBundles/NVGMetal.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 2d 4 managed add 0,0 1,0 0,1 2,3 0,0
+TEXATOM1 2d 4x4 managed add
+  op at (0,0): returned 0 (want 0); non-zero texels: (0,0)=1  -> ok
+  op at (1,0): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1  -> ok
+  op at (0,1): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (0,1)=1  -> ok
+  op at (2,3): returned 0 (want 0); non-zero texels: (0,0)=1 (1,0)=1 (0,1)=1 (2,3)=1  -> ok
+  op at (0,0): returned 1 (want 1); non-zero texels: (0,0)=2 (1,0)=1 (0,1)=1 (2,3)=1  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Library/GPUBundles/NVGMetal.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 2d 64 private add 0,0 37,21
+TEXATOM1 2d 64x64 private add
+  op at (0,0): returned 0 (want 0); non-zero texels: (0,0)=1  -> ok
+  op at (37,21): returned 0 (want 0); non-zero texels: (0,0)=1 (37,21)=1  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1 /Library/GPUBundles/NVGMetal.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatom1.metallib 1d 16 shared add 0,0 5,0
+TEXATOM1 1d 16x1 shared add
+  op at (0,0): returned 0 (want 0); non-zero texels: (0,0)=1  -> ok
+  op at (5,0): returned 0 (want 0); non-zero texels: (0,0)=1 (5,0)=1  -> ok
+TEXATOM1 PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatomic /Library/GPUBundles/NVGMetal.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatomic_direct.metallib direct
+TEXATOMIC old[0..15] 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 old[16..31] 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 21 texels 256 256 256 256 256 256 256 256 256 256 256 256 256 256 256 256
+TEXATOMIC direct texels 256 256 256 256 ... (want 256) bad 0 returned-values bad 0
+TEXATOMIC PASS
+== /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatomic /Library/GPUBundles/NVGMetal.bundle /Users/ike/xnu-nvg-work/wt-pb7fix/build/texatomic.metallib
+TEXATOMIC old[0..15] 82 82 82 82 82 82 82 82 82 82 82 82 82 82 82 82 old[16..31] 102 102 102 102 102 102 102 102 102 102 102 102 102 102 102 102 texels 256 256 256 256 256 256 256 256 256 256 256 256 256 256 256 256
+TEXATOMIC argbuf texels 256 256 256 256 ... (want 256) bad 0 returned-values bad 0
+TEXATOMIC PASS
+xid end 0
