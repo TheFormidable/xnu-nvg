@@ -1,0 +1,200 @@
+23:47:00.840 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+23:47:00.840 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+23:47:34.870 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+23:47:34.870 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+23:48:15.577 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+23:48:15.577 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0x8f00
+23:48:23.528 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 86 plano 0: escrita por CPU sin page-off (seed 169 -> 170), se vuelve a subir; 36864
+23:48:23.528 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5600000000 0x2
+23:48:23.528 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x5600000000 0x9000
+23:48:54.379 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+23:48:54.379 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0x9100
+23:49:07.144 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+23:49:07.144 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0x9200
+23:52:17.992 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:52:17.992 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0x9300
+23:52:35.938 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+23:52:35.938 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+23:52:36.341 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 86 plano 0: escrita por CPU sin page-off (seed 282 -> 283), se vuelve a subir; 37888
+23:52:36.341 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5600000000 0x2
+23:52:36.341 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x5600000000 0x9400
+23:52:53.292 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7500000000 0x1
+23:52:53.292 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x7500000000 0x9500
+23:53:06.856 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xca00000000 0x2
+23:53:06.856 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0xca00000000 0x9600
+23:53:06.996 Df kernel[0:217] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+23:53:06.996 Df kernel[0:217] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+23:53:32.392 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3500000000 0x1
+23:53:32.392 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x3500000000 0x9700
+23:53:41.436 Df kernel[0:217] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+23:53:41.436 Df kernel[0:217] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+23:54:14.502 Df kernel[0:217] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+23:54:14.502 Df kernel[0:217] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+23:54:48.570 Df kernel[0:217] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+23:54:48.570 Df kernel[0:217] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+23:54:55.308 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 47 plano 0: escrita por CPU sin page-off (seed 9611 -> 9612), se vuelve a subir; 38912
+23:54:55.320 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:54:55.320 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0x9800
+23:55:01.630 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xba00000000 0x1
+23:55:01.630 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0xba00000000 0x9900
+23:55:11.778 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:55:11.778 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0x9a00
+23:55:21.395 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:55:21.395 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0x9b00
+23:58:32.959 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 47 plano 1: escrita por CPU sin page-off (seed 10034 -> 10035), se vuelve a subir; 39936
+23:58:32.961 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+23:58:32.961 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0x9c00
+23:58:36.714 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:58:36.714 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0x9d00
+23:58:40.245 Df kernel[0:3e35e] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x10500000000 0x1
+23:58:40.245 Df kernel[0:3e35e] (NVGAccelerator) NVGA:   ... b 0x10500000000 0x9e00
+23:58:40.982 Df kernel[0:3e35e] (NVGAccelerator) NVGA: 0.6.37 A4: tabla de planos de 256 a 512
+23:58:42.047 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+23:58:42.047 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+23:58:43.139 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+23:58:43.139 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0x9f00
+23:58:48.050 Df kernel[0:3e35e] (NVGAccelerator) NVGA: 0.6.38 superficie 318 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 40960
+23:58:48.050 Df kernel[0:3e35e] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x13e00000000 0x1
+23:58:48.050 Df kernel[0:3e35e] (NVGAccelerator) NVGA:   ... b 0x13e00000000 0xa000
+23:58:52.769 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:58:52.769 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xa100
+23:58:57.138 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:58:57.138 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xa200
+23:58:59.704 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+23:58:59.704 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0xa300
+23:59:02.282 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 47 plano 0: escrita por CPU sin page-off (seed 10806 -> 10807), se vuelve a subir; 41984
+23:59:02.286 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:59:02.286 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xa400
+23:59:04.967 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:59:04.967 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xa500
+23:59:11.669 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:59:11.669 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xa600
+23:59:16.245 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:59:16.245 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xa700
+23:59:17.942 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+23:59:17.942 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+23:59:20.887 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 47 plano 0: escrita por CPU sin page-off (seed 11257 -> 11258), se vuelve a subir; 43008
+23:59:20.891 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+23:59:20.891 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xa800
+23:59:33.086 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb700000000 0x2
+23:59:33.086 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0xb700000000 0xa900
+00:00:02.858 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+00:00:02.858 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+00:00:05.006 Df kernel[0:33b] [ 3759.683093]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+00:00:05.006 Df kernel[0:33b] [ 3759.683100]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+00:00:05.006 Df kernel[0:33b] [ 3759.683107]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdf72800000
+00:00:05.006 Df kernel[0:33b] [ 3759.683113]: NVRM-xnu: rmt refused #3 (pid 159): RM_MAP_MEMORY_DMA memory/flags/offset/length 0xfe 0x8 0x0 0x7f0000: status 0x1f
+00:00:05.433 Df kernel[0:3fc63] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6e00000000 0x2
+00:00:05.433 Df kernel[0:3fc63] (NVGAccelerator) NVGA:   ... b 0x6e00000000 0xaa00
+00:00:07.005 Df kernel[0:3fc63] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6e00000000 0x2
+00:00:07.005 Df kernel[0:3fc63] (NVGAccelerator) NVGA:   ... b 0x6e00000000 0xab00
+00:00:08.545 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 47 plano 0: escrita por CPU sin page-off (seed 11414 -> 11415), se vuelve a subir; 44032
+00:00:08.549 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+00:00:08.549 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xac00
+00:00:25.566 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+00:00:25.566 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xad00
+00:00:27.684 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+00:00:27.684 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xae00
+00:00:32.420 Df kernel[0:705] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+00:00:32.420 Df kernel[0:705] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+00:00:32.580 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+00:00:32.580 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xaf00
+00:00:36.229 Df kernel[0:11c7] (NVGAccelerator) NVGA: 0.6.38 superficie 106 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 45056
+00:00:36.229 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6a00000000 0x1
+00:00:36.229 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x6a00000000 0xb000
+00:00:39.893 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+00:00:39.893 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0xb100
+00:00:42.696 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+00:00:42.696 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xb200
+00:00:44.800 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x15900000000 0x2
+00:00:44.800 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x15900000000 0xb300
+00:00:47.084 Df kernel[0:11c7] (NVGAccelerator) NVGA: 0.6.38 superficie 63 plano 0: escrita por CPU sin page-off (seed 31 -> 32), se vuelve a subir; 46080
+00:00:47.084 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3f00000000 0x2
+00:00:47.084 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x3f00000000 0xb400
+00:01:09.768 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa500000000 0x1
+00:01:09.768 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0xa500000000 0xb500
+00:01:23.657 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa600000000 0x4
+00:01:23.657 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0xa600000000 0xb600
+00:01:27.786 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+00:01:27.786 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+00:01:28.406 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa600000000 0x4
+00:01:28.406 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0xa600000000 0xb700
+00:01:31.659 Df kernel[0:11c7] (NVGAccelerator) NVGA: 0.6.38 superficie 154 plano 0: escrita por CPU sin page-off (seed 293 -> 294), se vuelve a subir; 47104
+00:01:31.659 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000000 0x4
+00:01:31.659 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x9a00000000 0xb800
+00:01:35.974 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000000 0x4
+00:01:35.974 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x9a00000000 0xb900
+00:01:39.756 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7500000000 0x2
+00:01:39.756 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x7500000000 0xba00
+00:01:42.630 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7100000000 0x2
+00:01:42.630 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x7100000000 0xbb00
+00:01:47.142 Df kernel[0:11c7] (NVGAccelerator) NVGA: 0.6.38 superficie 64 plano 0: escrita por CPU sin page-off (seed 30 -> 31), se vuelve a subir; 48128
+00:01:47.142 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4000000000 0x2
+00:01:47.142 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x4000000000 0xbc00
+00:01:57.026 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa500000000 0x2
+00:01:57.026 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0xa500000000 0xbd00
+00:02:17.299 Df kernel[0:33b] (NVGAccelerator) NVGA: AGDC link config of framebuffer 0 not answered
+00:02:17.301 Df kernel[0:33b] (NVGAccelerator) NVGA: AGDC link config of framebuffer 0 not answered
+00:02:17.301 Df kernel[0:33b] (NVGAccelerator) NVGA: AGDC link config of framebuffer 0 not answered
+00:02:18.352 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4c00000000 0x4
+00:02:18.352 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0xbe00
+00:02:18.596 Df kernel[0:33b] [ 3893.158765]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+00:02:18.596 Df kernel[0:33b] [ 3893.158772]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+00:02:18.596 Df kernel[0:33b] [ 3893.158783]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdf7bc00000
+00:02:18.596 Df kernel[0:33b] [ 3893.158789]: NVRM-xnu: rmt refused #4 (pid 159): RM_MAP_MEMORY_DMA memory/flags/offset/length 0xb1 0x8 0x0 0x7f0000: status 0x1f
+00:02:23.645 Df kernel[0:33b] [ 3898.331867]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+00:02:23.645 Df kernel[0:33b] [ 3898.331877]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+00:02:23.645 Df kernel[0:33b] [ 3898.331902]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdf7bc00000
+00:02:23.645 Df kernel[0:33b] [ 3898.331910]: NVRM-xnu: rmt refused #5 (pid 159): RM_MAP_MEMORY_DMA memory/flags/offset/length 0x9d 0x8 0x0 0x7f0000: status 0x1f
+00:02:54.671 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+00:02:54.671 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+00:02:55.481 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6a00000000 0x4
+00:02:55.481 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x6a00000000 0xbf00
+00:02:56.800 Df kernel[0:11c7] (NVGAccelerator) NVGA: 0.6.38 superficie 99 plano 0: escrita por CPU sin page-off (seed 1257 -> 1258), se vuelve a subir; 49152
+00:02:56.800 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6300000000 0x4
+00:02:56.800 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x6300000000 0xc000
+00:02:58.121 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6e00000000 0x4
+00:02:58.121 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x6e00000000 0xc100
+00:03:00.267 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5600000000 0x2
+00:03:00.267 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x5600000000 0xc200
+00:03:14.041 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5600000000 0x2
+00:03:14.041 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x5600000000 0xc300
+00:03:28.112 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 289 plano 0: escrita por CPU sin page-off (seed 101 -> 102), se vuelve a subir; 50176
+00:03:28.112 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x12100000000 0x4
+00:03:28.112 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x12100000000 0xc400
+00:03:34.185 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb800000000 0x1
+00:03:34.185 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0xb800000000 0xc500
+00:03:44.351 Df kernel[0:217] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+00:03:44.351 Df kernel[0:217] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+00:04:18.409 Df kernel[0:217] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+00:04:18.409 Df kernel[0:217] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+00:04:42.085 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+00:04:42.085 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0xc600
+00:04:49.452 Df kernel[0:217] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+00:04:49.452 Df kernel[0:217] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+00:05:16.991 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa100000000 0x1
+00:05:16.991 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0xa100000000 0xc700
+00:08:12.112 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 158 plano 0: escrita por CPU sin page-off (seed 16 -> 17), se vuelve a subir; 51200
+00:08:12.113 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9e00000000 0x2
+00:08:12.113 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x9e00000000 0xc800
+00:08:24.451 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+00:08:24.451 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+00:09:22.612 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7f00000000 0x1
+00:09:22.612 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0x7f00000000 0xc900
+00:09:31.689 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+00:09:31.689 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0xca00
+00:09:44.148 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+00:09:44.148 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0xcb00
+00:10:03.487 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 47 plano 1: escrita por CPU sin page-off (seed 12199 -> 12200), se vuelve a subir; 52224
+00:10:03.491 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+00:10:03.491 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0xcc00
+00:11:21.190 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+00:11:21.190 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xcd00
+00:11:38.958 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+00:11:38.958 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x100000000 0x1000001000201
+00:11:42.020 Df kernel[0:11c7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xab00000000 0x1
+00:11:42.020 Df kernel[0:11c7] (NVGAccelerator) NVGA:   ... b 0xab00000000 0xce00
+00:12:02.744 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+00:12:02.744 Df kernel[0:33b] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0xcf00
+00:12:09.451 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+00:12:09.451 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
