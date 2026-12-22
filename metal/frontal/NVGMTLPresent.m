@@ -787,7 +787,41 @@ NSString *NVGMTLPassDumpFunction(id<MTLFunction> f)
     }
     return [NSString stringWithFormat:@"%@#%016llx", f.name ?: @"?", (unsigned long long)h];
 }
-static void pass_write(id<MTLTexture> t, id<MTLCommandQueue> q, const char *dir, unsigned idx, unsigned k, NSMutableString *line, NSUInteger use)
+/* the depth of a depth-stencil texture is copied alone, 4 bytes a texel (MTLBlitOptionDepthFromDepthStencil) */
+static BOOL pass_ds(MTLPixelFormat pf) { return pf == MTLPixelFormatDepth32Float_Stencil8 || pf == MTLPixelFormatDepth24Unorm_Stencil8; }
+/* the bytes a dumped texture takes in its file (0: not dumped) */
+static size_t pass_size(id<MTLTexture> t)
+{
+    struct nvg_texfmt f;
+    if (nvg_texfmt_get((uint32_t)t.pixelFormat, &f) || f.block_w != 1 || f.block_h != 1 || !f.bytes_per_block || t.sampleCount != 1 ||
+        (t.textureType != MTLTextureType2D && t.textureType != MTLTextureType2DArray) || t.storageMode == MTLStorageModeMemoryless) return 0;
+    return (size_t)t.width * (pass_ds(t.pixelFormat) ? 4 : f.bytes_per_block) * t.height;
+}
+/* the pass's targets as the pass left them: a blit in the app's command buffer right after the pass, into Shared buffers.
+ * Read after the command buffer completes, a target shows what later passes (of this frame or the next) wrote into it. */
+static NSArray *pass_snapshot(NVGMTLCommandBuffer *cb, NSArray *tex)
+{
+    NSMutableArray *snap = [NSMutableArray arrayWithCapacity:tex.count];
+    id<MTLBlitCommandEncoder> e = nil;
+    for (id<MTLTexture> t in tex) {
+        const size_t bn = pass_size(t);
+        id<MTLBuffer> b = nil;
+        if (bn && atomic_fetch_add(&pass_bytes, bn) + bn <= (1ull << 30)) {
+            b = [t.device newBufferWithLength:bn options:MTLResourceStorageModeShared];
+            if (b && !e) e = [cb blitCommandEncoder];
+            if (b && e)
+                [e copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(t.width, t.height, 1)
+                          toBuffer:b destinationOffset:0 destinationBytesPerRow:bn / t.height destinationBytesPerImage:bn
+                           options:pass_ds(t.pixelFormat) ? MTLBlitOptionDepthFromDepthStencil : MTLBlitOptionNone];
+            else b = nil;
+        }
+        [snap addObject:b ?: (id)[NSNull null]];
+    }
+    [e endEncoding];
+    return snap;
+}
+static void pass_write(id<MTLTexture> t, id<MTLCommandQueue> q, const char *dir, unsigned idx, unsigned k, NSMutableString *line, NSUInteger use,
+                       id<MTLBuffer> snap)
 {
     struct nvg_texfmt f;
     const MTLPixelFormat pf = t.pixelFormat;
@@ -801,7 +835,7 @@ static void pass_write(id<MTLTexture> t, id<MTLCommandQueue> q, const char *dir,
         (t.textureType != MTLTextureType2D && t.textureType != MTLTextureType2DArray)) { [line appendString:@" (not dumped)"]; return; }
     const NSUInteger w = t.width, h = t.height;
     const size_t row = (size_t)w * f.bytes_per_block, n = row * h;
-    if (atomic_fetch_add(&pass_bytes, n) + n > (1ull << 30)) { [line appendString:@" (over 1 GiB)"]; return; }
+    if (!snap && atomic_fetch_add(&pass_bytes, n) + n > (1ull << 30)) { [line appendString:@" (over 1 GiB)"]; return; }
     uint32_t *px = malloc(n + 24);
     if (!px) return;
     px[0] = 0x5047564e; px[1] = (uint32_t)w; px[2] = (uint32_t)h; px[3] = (uint32_t)pf; px[4] = f.bytes_per_block; px[5] = (uint32_t)row;
@@ -811,7 +845,10 @@ static void pass_write(id<MTLTexture> t, id<MTLCommandQueue> q, const char *dir,
     const BOOL ds = pf == MTLPixelFormatDepth32Float_Stencil8 || pf == MTLPixelFormatDepth24Unorm_Stencil8;
     const size_t brow = ds ? (size_t)w * 4 : row, bn = brow * h;
     if (ds) px[4] = 4, px[5] = (uint32_t)brow;
-    if (ds || t.storageMode == MTLStorageModePrivate || t.storageMode == MTLStorageModeMemoryless) {
+    if (snap) {
+        memcpy(px + 6, snap.contents, bn);
+        [line appendString:ds ? @" snap depth" : @" snap"];
+    } else if (ds || t.storageMode == MTLStorageModePrivate || t.storageMode == MTLStorageModeMemoryless) {
         id<MTLBuffer> b = q ? [t.device newBufferWithLength:bn options:MTLResourceStorageModeShared] : nil;
         id<MTLCommandBuffer> c = b ? [q commandBuffer] : nil;
         id<MTLBlitCommandEncoder> e = [c blitCommandEncoder];
@@ -861,6 +898,7 @@ void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind)
     os_unfair_lock_lock(&writer_lk);
     for (id<MTLTexture> t in tex) [pass_writer() setObject:@(idx) forKey:t];
     os_unfair_lock_unlock(&writer_lk);
+    NSArray *snap = pass_snapshot(cb, tex);
     static dispatch_queue_t q; static dispatch_once_t once;
     dispatch_once(&once, ^{ q = dispatch_queue_create("nvgmetal.passdump", DISPATCH_QUEUE_SERIAL); });
     id<MTLCommandQueue> queue = cb.commandQueue;
@@ -869,7 +907,7 @@ void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind)
         dispatch_async(q, ^{
             NSMutableString *line = [head mutableCopy];
             unsigned k = 0;
-            for (id<MTLTexture> t in tex) { pass_write(t, queue, dir, idx, k, line, [use[k] unsignedIntegerValue]); k++; }
+            for (id<MTLTexture> t in tex) { id s = snap[k]; pass_write(t, queue, dir, idx, k, line, [use[k] unsignedIntegerValue], s == [NSNull null] ? nil : s); k++; }
             char ip[700];
             snprintf(ip, sizeof ip, "%s/passes-%d.txt", dir, (int)getpid());
             FILE *o = fopen(ip, "a");
