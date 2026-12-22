@@ -1,7 +1,9 @@
 # XNU-NVIDIA-GRAPHICS (XNU-NVG)
 
 Pila de controladores NVIDIA **propios de XNU** para macOS x86_64 (OpenCore) sobre una RTX 5050 (Blackwell, GB207).
-La versión objetivo del build pasa a ser **NVIDIA 620.85.02** (RM, NVKMS, UVM, ICD Vulkan y compilador); la última versión con validación física documentada sigue siendo 620.70.06. La migración no se considera validada en GPU hasta completar el arranque K1 y las pruebas en la RTX 5050. El proyecto le pone encima
+El build usa **NVIDIA 620.85.02** (RM, NVKMS, UVM, ICD Vulkan y compilador), que arranca y pasa las pruebas en la RTX 5050 desde reinicio15 (21-dic). 620.70.06 queda como base anterior seleccionable.
+
+**No hay ninguna versión publicada todavía**: para instalar hay que compilar (sección 3). El proyecto le pone encima
 solo **adaptadores** a XNU: nuestro código no reimplementa lo que NVIDIA ya ofrece ([docs/ADAPTADORES.md](docs/ADAPTADORES.md)).
 Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
 
@@ -9,24 +11,24 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 ## 1. Estado (22-dic-2026)
 
-Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
+Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
 **Arranque actual: `reinicio15-usb`** (21-dic, desde el USB K1; el primero sobre **NVIDIA 620.85.02**; preparación en `k1-results/reinicio15-prep/LEEME.md`, revisión en `k1-results/reinicio15-post/`).
 - Arranca con imagen: 1920x1080 a 99 Hz con Metal. El primer intento salió sin imagen porque a NVGDisplay le faltaban dos símbolos nuevos de 620.85.02. Arreglado en dbab92fd; desde entonces el build y `tools/check_paquete.sh` fallan si queda alguno.
 - Cargados XnuNvgRM, NVGDisplay y NVGAccelerator 620.85.02, y NVGFramebuffer 0.1.13. Entrega de usuario final51, firmada con B2.
 - **Tanda (8cf889b9): 79 PASS, 1 FAIL, 11 SKIP, 0 Xid y 0 pánicos.** NGX/DLSS 16/16 y la captura (A4) pasa. El FAIL (nv12, plano 1) venía de sondas compiladas para 620.70.06; con las de final51 pasa (58 PASS, 0 FAIL).
 - **CUDA y OptiX sobre 620.85.02:** 37 PASS, 0 FAIL y 0 Xid; `test-backend-ops` 14 980 OK. Qwen3.5-9B con 33/33 capas a ~53 tokens/s. La VRAM en reposo queda en unos 1,6 GiB.
-- **Ray tracing de Metal en GPU:** 44/44, con funciones de intersección. Es opt-in (`NVGMETAL_RAYTRACING=1`) y todavía no se anuncia a las apps.
+- **Ray tracing de Metal en GPU** (620.85.02): 44/44, con funciones de intersección. Es opt-in (`NVGMETAL_RAYTRACING=1`) y todavía no se anuncia a las apps.
 - **Probado por Isaac:** Asphalt 8 funciona. El sonido por HDMI **no** funciona (se está arreglando). Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
 - **Espera al próximo reinicio (reinicio16):**
   - NVGA: el copy engine usa las páginas de la IOSurface sin staging también en 620.85.02 (9206ff7d; en reinicio15 el RM lo rechaza con error 86 y la copia va por staging);
   - NVGRM: la tarjeta aparece con su nombre en Información del sistema, en vez de «Pantalla» (29f9c789);
   - NVGMetal, sin validar en GPU: texturas y samplers de funciones object en mesh (M11) y más casos de shader (baricéntricas, nivel o bias elegidos en ejecución y formatos de stage-in).
 - El arranque anterior, reinicio14 (620.70.06, final49), arrancó sin pánicos ni Xid. Trajo el dispositivo Metal perezoso, DDC/CI por el RM y el copy engine sin staging. Sus regresiones (vídeo de Angry Birds y Ajedrez) están arregladas.
-- **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4).
-- **Minecraft** llega a 1000 FPS.
+- **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4). Sin publicar y aún sin probar de principio a fin en el Mac.
+- **Minecraft** llega a ~1000 FPS (620.70.06, contador del juego visto por Isaac el 20-dic; no constan resolución, ajustes ni escena; el monitor es de 99 Hz).
 - **No Man's Sky** sigue con la malla de bloques de 8 px sobre la geometría.
-**Qué funciona hoy en la RTX 5050** (validado en la tarjeta):
+**Qué funciona hoy en la RTX 5050** (validado en la tarjeta). Salvo donde diga 620.85.02, las cifras de este bloque se midieron con 620.70.06 y no se han repetido como tales. Solo hay un monitor (99 Hz) y una tarjeta:
 - **Escritorio acelerado.** WindowServer compone con NVG-MTL, AMFI está encendido (B2) y no hay pánicos ni Xid. Funcionan:
   - el cambio de Hz en caliente;
   - la gamma por el display pipe (Night Shift);
@@ -40,7 +42,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Migración y límites
   - Se han arreglado los selectores de macOS 15 y unas 42 filas del historial del driver de referencia ([docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md)).
 - **Shaders.** La ruta AIR → NVVM → compilador de NVIDIA traduce los de WindowServer, las apps y No Man's Sky, incluidos los phi de texturas y samplers de argument buffers. Los shaders rechazados se guardan para repetirlos (`tools/refused_shaders.sh`).
 - **OpenGL de NVIDIA en todo el sistema** (NVGGL): Ajedrez, WebGL de Firefox, y Brave por ANGLE Metal.
-- **Vulkan propietario para cualquier app** (`tools/vulkan-apps.sh`): vkcube por el loader de Khronos y Minecraft 26.4.1 con su MoltenVK redirigido (145 FPS en pantalla). La presentación tiene FIFO real (un cuadro por refresco), MAILBOX e IMMEDIATE.
+- **Vulkan propietario para cualquier app** (`tools/vulkan-apps.sh`): vkcube por el loader de Khronos y Minecraft 26.4.1 con su MoltenVK redirigido (620.70.06: 145 FPS vistos en pantalla el 18-dic; no constan resolución, ajustes ni escena). La presentación tiene FIFO real (un cuadro por refresco), MAILBOX e IMMEDIATE.
 - **Juegos y apps.** Funcionan Asphalt 8, Angry Birds (con el vídeo de Apple Arcade sin parpadeo), No Man's Sky (entra al mundo), Minecraft, Vista Previa, QuickTime, TextEdit, Calculadora, Ajustes y la app de Claude. La captura de pantalla también funciona: el status del RM llega tal cual a screencaptureui.
 - **Vídeo.** Decodificación H.264/HEVC por NVGVideo (VT) con los cuadros idénticos al software.
 - **CUDA completo** (sobre 620.85.02: 37 PASS, 0 FAIL, 0 Xid; [docs/CUDA-UVM.md](docs/CUDA-UVM.md)):
@@ -167,9 +169,9 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ### Instalación fácil (un comando)
 
-Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque físicamente probado sigue siendo 620.70.06 hasta completar la validación K1 de .85.02.
+Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque actual (reinicio15) ya va sobre 620.85.02; el paquete en sí está sin probar en el Mac.
 
-- **Con el paquete** (GitHub Releases): doble clic en `xnu-nvg-<versión>.pkg`, o bien
+- **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>.pkg`. No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
 - **Desde el repositorio** (tras compilar, sección 3): `sudo tools/xnvg instalar`
 
@@ -193,7 +195,7 @@ No hace falta GPU, Homebrew, MacPorts ni ninguna máquina concreta, solo Xcode 2
 git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git && cd xnu-nvg && tools/compilar.sh
 ```
 
-Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`; el `.pkg` y las sumas quedan en la misma carpeta. Si en `~/xnu-nvg-signing` hay una cadena B2 (`tools/make_amfi_anchor.sh`), firma con ella y AMFI queda encendido. Si no, firma ad hoc y `xnvg instalar` pone AMFI apagado en boot-args. Sin Mac: en GitHub, Actions › «Compilar paquete» › Run workflow (runner Intel de GitHub). Una etiqueta `v*` publica el paquete en Releases.
+Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`; el `.pkg` y las sumas quedan en la misma carpeta. Si en `~/xnu-nvg-signing` hay una cadena B2 (`tools/make_amfi_anchor.sh`), firma con ella y AMFI queda encendido. Si no, firma ad hoc y `xnvg instalar` pone AMFI apagado en boot-args. Sin Mac: en GitHub, Actions › «Compilar paquete» › Run workflow (runner Intel de GitHub). Una etiqueta `v*` publicaría el paquete en Releases (aún no hay ninguna). **Ojo:** el paquete incluye bibliotecas y firmware propietarios de NVIDIA (sección 8).
 
 ### Instalación pieza a pieza (desarrollo)
 
@@ -296,5 +298,6 @@ Lo superado está en [docs/historico/](docs/historico/README.md).
 - Nunca simular GPU, RM, fences ni extensiones; nunca quitar validaciones; nunca anunciar capacidades que no existen.
 - No parchear bibliotecas de NVIDIA ni modificar WindowServer. NVKMS, RM y UVM se toman sin modificar del tag seleccionado; el objetivo de build es 620.85.02 y 620.70.06 queda como baseline anterior.
 - Nada operativo sin validación física; lo experimental, tras un selector y apagado por defecto.
-- No se distribuye ningún binario de NVIDIA. El runfile 620.85.02 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado); el código abierto de NVIDIA (MIT) se obtiene del tag y commit fijados. Las métricas K1 de 620.70.06 no se atribuyen a .85.02.
-- Licencias: nuestro código es Apache-2.0 (o la que diga su cabecera SPDX). El driver de referencia pasa a GPL-3.0-only desde la versión siguiente a la 3.4.1, así que de esas versiones se puede copiar código: el archivo copiado conserva su aviso de copyright y su SPDX `GPL-3.0-only`, y lo que se distribuya con él queda bajo GPL-3.0. Hasta la 3.4.1 (PolyForm-NC) es solo guía. Lo que ya tengamos escrito en otro lenguaje se continúa.
+- El repositorio no contiene bibliotecas ni firmware de NVIDIA: el runfile 620.85.02 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado) y el código abierto de NVIDIA (MIT) se obtiene del tag y commit fijados. **El paquete sí los contiene**: `NVGMetal.bundle` lleva las bibliotecas de usuario de NVIDIA sin modificar (con firma B2, además, gemelos `.nvgx` con los mismos bytes envueltos en Mach-O) y `firmware/` el GSP. No debe publicarse hasta resolver esa redistribución.
+- Las métricas K1 de 620.70.06 no se atribuyen a 620.85.02.
+- Licencias: el repositorio aún no tiene `LICENSE` en la raíz (pendiente de decidir), así que solo vale lo que declara cada cabecera SPDX o `LICENSE` de carpeta. Nuestro código es Apache-2.0 (o la que diga su cabecera SPDX). El driver de referencia pasa a GPL-3.0-only desde la versión siguiente a la 3.4.1, así que de esas versiones se puede copiar código: el archivo copiado conserva su aviso de copyright y su SPDX `GPL-3.0-only`, y lo que se distribuya con él queda bajo GPL-3.0. Hasta la 3.4.1 (PolyForm-NC) es solo guía. Lo que ya tengamos escrito en otro lenguaje se continúa.

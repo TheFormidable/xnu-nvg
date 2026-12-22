@@ -16,7 +16,7 @@ hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Aspha
 | MPSGraph aborta (símbolo duplicado); después textura nula e `intersect()` con tablas (PB7) | Acelerar el runtime | en marcha |
 | Confirmar que `NVGVIDEO_HOST=2` estuvo activo en Angry Birds antes de dejarlo por defecto | Acelerar el runtime | Isaac no vio parpadeo; falta prueba de que estaba activo |
 | CI que compila todo el driver | Hacer el driver fácil de instalar y usar | última ejecución de `compilar.yml` en verde (0b68788) |
-| CI "Host tests" en rojo (las 89 últimas terminadas fallaron en `unittest discover -s tests`) | nadie | |
+| CI "Host tests": en verde desde 7e84355; fallos sueltos en `metal/core/test_core.sh` (e497558, 47f65b9), sin revisar | nadie | |
 | Recuperación tras un fallo de GPU: probar con un Xid real y en WindowServer (`NVG_RECOVER=1`, M1/PB1) | nadie | sin validar |
 | DLSS Ray Reconstruction y máscara reactiva en el puente MetalFX | nadie | RR solo en sonda |
 | Sonido por HDMI: **no funciona** (probado por Isaac) | Arreglar el sonido por HDMI | NMHDA compilado y NVGFramebuffer listo; instalar y probar en reinicio16 (`kernel/audio/docs/AUDIO-00-diseno.md` §5) |
