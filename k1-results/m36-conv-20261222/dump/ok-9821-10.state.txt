@@ -1,0 +1,16 @@
+flags 0x0 layout 0x7fc60e118050 renderPass 0x0 subpass 0 stageCount 2
+gci.pNext sType 1000044002
+rendering viewMask 0x0 colors 1: 37 depth 0 stencil 0
+stage 0: stage 0x1 flags 0x0 name rtVertex spec 0
+stage 1: stage 0x10 flags 0x0 name rtFragment spec 0
+vertex input flags 0x0 bindings 0 attributes 0
+input assembly topology 3 restart 0
+viewport state viewports 1 (null) scissors 1 (null)
+rasterization depthClamp 0 discard 0 polygon 0 cull 0x0 front 1 depthBias 0 (0 0 0) lineWidth 1
+multisample samples 1 sampleShading 0 (0) mask none 0x0 alphaToCoverage 0 alphaToOne 0
+blend logicOp 0 (3) attachments 1
+  0: enable 0 color 0 0 0 alpha 0 0 0 mask 0xf
+dynamic states 19: 0 1 1000267000 1000267001 3 1000377002 4 8 6 7 1000267006 1000267007 1000267008 1000267010 1000267011 1000267002 1000377004 1000455004 1000455003
+donor vertex inputs: (none)
+fragment twin inputs: bi15
+fragment twin outputs: 0:f32x4
