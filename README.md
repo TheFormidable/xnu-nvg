@@ -254,7 +254,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 - `tools/cuda-llama.sh deps|build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
 
 **Después de arrancar:**
-- Pruebas: `tools/tanda_final.sh pruebas` (k1_diario + `tools/tanda/NN-*.sh`).
+- Pruebas (automáticas, dan TODO BIEN o FALLOS): `tools/tanda_final.sh pruebas`. Con lo largo y lo manual (k1_diario): `pruebas --larga`.
 - Píxeles de apps reales: `tools/tanda_final.sh apps`.
 - Estado: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-`.
 - Recogida: `tools/k1_collect.sh 45`.
@@ -270,7 +270,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 
 - **CI de host** (`.github/workflows/host-tests.yml`, Linux, sin GPU): ABI y runtime, `nvg-core` de NVGMetal, NVGA (núcleo, RM, vtables), NVGFB contra las cabeceras KAPI, `ukc` con ASan/UBSan, UVM y conformidad de la capa XNU contra el RM real como Mach-O. En local: `bash kernel/accel/host/run_host.sh`, `bash kernel/nvgfb/host/run_host_tests.sh <ogkm> <out>`, `sh metal/core/test_core.sh`, `bash tools/build-independent.sh test`.
 - **Virtual Lab** ([docs/VIRTUAL-LAB.md](docs/VIRTUAL-LAB.md), `.github/workflows/virtual-lab.yml`): simulaciones host-side etiquetadas `SIMULATED` para ciclo RM/GSP, presupuesto VRAM, UVM sintético, fences y diez rutas de fallo. No accede a hardware y nunca cuenta como prueba K1.
-- **En la tarjeta** (solo K1): `tools/tanda_final.sh pruebas` (k1_diario + `tools/tanda/NN-*.sh`, una línea `CHECK PASS|FAIL|SKIP` por función en `k1-results/tanda-<fecha>/checks.txt`), `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `s145/`, `s148/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
+- **En la tarjeta** (solo K1): `tools/tanda_final.sh pruebas` (`tools/tanda/NN-*.sh`, una línea `CHECK PASS|FAIL|SKIP` por función en `k1-results/tanda-<fecha>/checks.txt`), `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `s145/`, `s148/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
 - **Píxeles de apps reales** (en el Mac, con el cerrojo `~/xnu-nvg-work/.gpu-lock`): `tools/pixeles/apps_pixeles.sh [escenas]` deja `k1-results/pixeles-<fecha>/checks.txt` ([tools/pixeles/README.md](tools/pixeles/README.md)). Test de host: `sh tools/pixeles/test_pixeles.sh`.
 - **Medición** (`tools/medicion`, [README](tools/medicion/README.md)): `nvg-gpu` lee el NVML de NVIDIA (potencia, relojes, temperatura), y hay herramientas de FPS, pipelines, eventos, VT, GL y VRAM con llama.cpp. Se compilan con `tools/medicion/compilar.sh`.
 - **Shaders rechazados en apps**: `tools/refused_shaders.sh recoger` (Mac) y `tools/refused_shaders.sh repetir <air2nvvm> <dir>` (nube).

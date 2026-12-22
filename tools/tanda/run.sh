@@ -5,7 +5,7 @@
 # 45-mtl-ws watches WindowServer doing nothing itself, so in a run with other checks it watches WHILE they run
 # (started once 10 and 20 are done: 20 sleeps the display). Same window and same thresholds. Other work can only raise
 # WindowServer's CPU and memory, so a PASS holds; a FAIL is measured again alone, at rest, and that is the verdict (a
-# WindowServer restart is never measured again). Writes OUT/progreso.txt, OUT/checks.txt and OUT/resumen.txt.
+# WindowServer restart is never measured again). Writes OUT/progreso.txt, OUT/checks.txt and OUT/resumen.txt; exit 0 = TODO BIEN.
 set -u
 S=${NVG_TANDA_DIR:-$(cd "$(dirname "$0")" && pwd)}
 R=${1:?carpeta de resultados}; shift
@@ -60,4 +60,6 @@ for t in "${list[@]}"; do grep -h '^CHECK ' "$R/$(basename "$t" .sh)/out.txt" >>
 st() { awk -v s="$1" '$2 == s' "$R/checks.txt"; }
 { echo "RESUMEN: $(st PASS | wc -l | tr -d ' ') PASS, $(st FAIL | wc -l | tr -d ' ') FAIL, $(st SKIP | wc -l | tr -d ' ') SKIP -> $R/checks.txt"
   echo "TIEMPO: $SECONDS s$([ "${NVG_TANDA_LARGA:-0}" = 1 ] && echo ' (larga)')"
-  st FAIL; } | tee "$R/resumen.txt"
+  st FAIL
+  if [ -z "$(st FAIL)" ] && [ -n "$(st PASS)" ]; then echo "RESULTADO: TODO BIEN"; else echo "RESULTADO: $(st FAIL | wc -l | tr -d ' ') FALLOS (arriba)"; fi; } | tee "$R/resumen.txt"
+grep -q '^RESULTADO: TODO BIEN' "$R/resumen.txt"   # exit 1 on any FAIL, or if nothing passed

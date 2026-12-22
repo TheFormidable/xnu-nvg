@@ -16,8 +16,10 @@ grep -q '^RESUMEN: 3 PASS, 0 FAIL, 1 SKIP' "$T/r1/resumen.txt" || die "failed at
 grep -q '^== 30-b fin [0-9]* s' "$T/r1/progreso.txt" && grep -q '^== 45-mtl-ws fin [0-9]* s' "$T/r1/progreso.txt" || die "no timings"
 grep -q 'umbral' "$T/r1/45-mtl-ws/en-paralelo.txt" || die "first measure not kept"
 [ "$(grep -E '^== (10-a|45-mtl-ws|30-b) [0-9:]' "$T/r1/progreso.txt" | awk '{print $2}' | head -3 | tr '\n' ' ')" = "10-a 45-mtl-ws 30-b " ] || die "45 must start after 10, before 30"
+grep -q '^RESULTADO: TODO BIEN' "$T/r1/resumen.txt" || die "verdict"
 mk 45-mtl-ws 'echo "CHECK FAIL MTL ws — WindowServer se reinició durante la medida"'
-run "$T/r2" || die "run.sh status"
+! run "$T/r2" || die "a FAIL must exit 1"
+grep -q '^RESULTADO: 1 FALLOS' "$T/r2/resumen.txt" || die "verdict"
 grep -q '^RESUMEN: 2 PASS, 1 FAIL, 1 SKIP' "$T/r2/resumen.txt" || die "a restart must stay FAIL"
 [ ! -e "$T/r2/45-mtl-ws/en-paralelo.txt" ] || die "a restart must not be measured again"
 run "$T/r3" 50 || die "run.sh status"

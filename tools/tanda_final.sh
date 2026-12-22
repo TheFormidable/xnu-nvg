@@ -12,8 +12,8 @@
 #      Each installer's restore line goes to DIR/vuelta-atras.txt; the log to DIR/instalar.log.
 #   tools/tanda_final.sh parpadeo a|b|ab|off   flicker switches LIVE, no logout (nvg_live.h): a = NVG_P3_GEN=0,
 #        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
-#   tools/tanda_final.sh pruebas               after the reboot: tools/k1_diario.sh (docs/historico/TANDA-SIGUIENTE.md)
-#   tools/tanda_final.sh pruebas --larga       with the long versions of the checks (quick by default)
+#   tools/tanda_final.sh pruebas               after the reboot: every check, automatic (no sudo, no Enter), TODO BIEN or FALLOS
+#   tools/tanda_final.sh pruebas --larga       long versions, and first tools/k1_diario.sh (sudo, steps by hand, sleep)
 #   tools/tanda_final.sh pruebas --solo NN..   only those tools/tanda checks (e.g. 50), without k1_diario
 #   tools/tanda_final.sh sondas DIR          GPU probes against the bundle built in DIR (e.g. build/independent/metal), no install
 #   tools/tanda_final.sh apps [ESCENAS]        PÍXELES de apps reales en pantalla (tools/pixeles/apps_pixeles.sh), lo lanza Isaac
@@ -84,16 +84,15 @@ parpadeo)
   case "${2:-}" in a) touch "$L/NVG_P3_GEN=0";; b) touch "$L/NVG_BRIDGE_AFTER_P3=0";; ab) touch "$L/NVG_P3_GEN=0" "$L/NVG_BRIDGE_AFTER_P3=0";; off) ;;
     *) echo "parpadeo a|b|ab|off"; exit 2;; esac
   echo "parpadeo ${2}: $(ls "$L" | tr '\n' ' ') (efecto en 1 s, sin cerrar sesión)" ;;
-pruebas)   # after the reboot: the whole K1 check (docs/historico/TANDA-SIGUIENTE.md); on-screen apps are Isaac's
+pruebas)   # after the reboot: the automatic checks; on-screen apps are Isaac's (--larga: k1_diario)
   git -C "$X" pull -q --ff-only origin claude/nvga-24H241 2>/dev/null || echo "(sin pull: se usan los scripts locales)"   # the threads' latest checks
   R=$X/k1-results/tanda-$(date +%Y%m%d-%H%M%S); mkdir -p "$R" || exit 2
   if [ "${2:-}" = --solo ]; then   # only these tools/tanda checks, without k1_diario: what failed, again
     [ $# -ge 3 ] || { echo "pruebas --solo NN [NN ...]"; exit 2; }
     "$X/tools/tanda/run.sh" "$R" "${@:3}"; exit $?
   fi
-  if [ "${2:-}" = --larga ]; then export NVG_TANDA_LARGA=1; shift; fi
-  "$X/tools/k1_diario.sh" "${@:2}" 2>&1 | tee "$R/diario.out"
-  "$X/tools/tanda/run.sh" "$R" ;;
+  if [ "${2:-}" = --larga ]; then export NVG_TANDA_LARGA=1; "$X/tools/k1_diario.sh" "${@:3}" 2>&1 | tee "$R/diario.out"; fi
+  exec "$X/tools/tanda/run.sh" "$R" ;;
 sondas)   # the NVGMetal GPU probes (40, 46, 50) against a BUILT bundle, nothing installed (not validated on the Mac yet)
   [ -n "${2:-}" ] || { echo "sondas BUILD_DIR [PROBES_DIR]"; exit 2; }
   d=$(cd "$2" 2>/dev/null && pwd) || { echo "no existe $2"; exit 2; }
