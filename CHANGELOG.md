@@ -6,9 +6,11 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 - reinicio16c: arreglados los rectángulos negros (binds de 2 MiB repetidos con páginas de 64 KiB). Tanda 79/0/11, 0 Xid.
 - reinicio17 (final56, b54c34d7), arrancado limpio: tile shading (también MSAA) y convolución de MPSGraph. Tanda instalada 78 PASS, 1 FAIL (de tiempo), 11 SKIP, 0 Xid, sin pánicos.
-- Librerías CUDA opcionales: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP y nvJPEG pasan en GPU; cuDNN 9 aún no.
+- Librerías CUDA opcionales: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 (08:23Z, sobre reinicio17) pasan una prueba básica en GPU.
 - Nueva guía [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
-- Conocido: Terminal a veces no redibuja.
+- Conocido: activar el audio HDMI (NMHDA) colgó el Mac (08:27Z); queda para reinicio18 y sale de la v0.1.0.
+- Conocido: Terminal a veces no redibuja; reproducido con `tools/f4sonda` (8/8), arreglo 09917926 sin instalar.
+- [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/DECISIONES-22DIC.md](docs/DECISIONES-22DIC.md) recogen lo que falta y lo decidido.
 - Historial del repositorio reescrito para quitar capturas de escritorio: hay que clonar de nuevo y nunca fusionar el historial viejo.
 
 ## 22-dic-2026: reinicio16
