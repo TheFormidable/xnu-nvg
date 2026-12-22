@@ -1,0 +1,34 @@
+M36 curves (bd9ebec2), build/m36curve (todo desde HEAD, 620.85.02, B2, sin instalar), NVGMETAL_RAYTRACING=1, sin cache vieja
+inicio 2026-12-22T02:22:04Z
+fin 2026-12-22T02:22:12Z
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace: 1 0 1 0
+trace-split: 1 0 1 0
+trace-indexed: 1 0 1 0
+trace-instance: 1 0 1 0
+kernel-prim-on-inst: 1 0 1 0
+kernel-inst-on-wrapper: 1 0 1 0
+trace-argbuf: 1 0 1 0
+trace-table-reject: 2 0 2 0
+trace-table-accept: 3 0 3 0
+trace-box-accept: 1 0 1 0
+trace-box-reject: 0 0 0 0
+trace-geometry-offset: 3 0 3 0
+trace-query: 1 0 1 0
+trace-fragment: 255 0 255 0
+trace-vertex: 255 255 255 255
+trace-indirect: 1 0 1 0
+trace-curve: no pipeline or structure: compute pipeline rayCurve: rayCurve (32x1x1): nvg_s3_compile 4 (-3)
+FAIL trace-curve
+trace-curve-query: no pipeline or structure: compute pipeline queryCurve: queryCurve (32x1x1): nvg_s3_compile 4 (-3)
+FAIL trace-curve-query
+section trace      FAIL 40/42
+NVGMETAL_RT FAIL 54/56
+nvg_s3_compile 4 = NVG_S3_COMPILE_NO_NVUC: el compilador de NVIDIA no devolvio NVuc (codigo -3)
+ir/: rayCurve y queryCurve traducidos por build/air2nvvm (rc=0, .bc/.ll); frente a rayOracle/rayTable/rayBox solo anaden llvm.convert.from.fp16.f32 (17 usos, de load_f con __fp16 en mathlib/curve_rt.c:12), llvm.sqrt/minnum/maxnum y lecturas nv_rq_* de candidato/objeto
+Xid NVRM: 0 antes (las 8 lineas de xid-antes son mdwrite, falso positivo) y 0 durante
