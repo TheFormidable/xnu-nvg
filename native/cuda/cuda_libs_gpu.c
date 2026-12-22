@@ -1,5 +1,5 @@
 /* GPU check of the rest of the toolkit's dylibs from a native program: cuda_libs_gpu LIB, one library per process, LIB =
- * curand | cufft | cusparse | cusolver | npp | nvjpeg | cudnn. Each result is checked by CPU. */
+ * curand | cufft | cusparse | cusolver | npp | nvjpeg | cudnn | cupti. Each result is checked by CPU. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +12,7 @@
 #include <npp.h>
 #include <nvjpeg.h>
 #include <cudnn.h>
+#include <cupti.h>
 static const char *lib;
 #define OK(call) do { long e_ = (long)(call); if (e_) { printf("CUDA_LIBS %s FAIL %s = %ld\n", lib, #call, e_); exit(4); } } while (0)
 #define CHECK(c) do { if (!(c)) { printf("CUDA_LIBS %s FAIL check: %s\n", lib, #c); exit(5); } } while (0)
@@ -107,12 +108,27 @@ static void cudnn(void)
     for (int i = 0; i < N; i++) CHECK(y[i] == (x[i] > 0 ? x[i] : 0));
     OK(cudnnDestroy(h));
 }
+static int copies;
+static void CUPTIAPI give(uint8_t **buf, size_t *size, size_t *max) { *size = 1 << 16; *buf = aligned_alloc(8, *size); *max = 0; }
+static void CUPTIAPI take(CUcontext c, uint32_t stream, uint8_t *buf, size_t size, size_t valid)
+{
+    CUpti_Activity *r = NULL; (void)c; (void)stream; (void)size;
+    while (cuptiActivityGetNextRecord(buf, valid, &r) == CUPTI_SUCCESS) if (r->kind == CUPTI_ACTIVITY_KIND_MEMCPY) copies++;
+    free(buf);
+}
+static void cupti(void)
+{
+    static float x[1 << 16];
+    OK(cuptiActivityRegisterCallbacks(give, take)); OK(cuptiActivityEnable(CUPTI_ACTIVITY_KIND_MEMCPY));
+    float *d = dev(x, sizeof x); back(x, d, sizeof x); OK(cudaDeviceSynchronize()); OK(cuptiActivityFlushAll(0));
+    CHECK(copies == 2);
+}
 int main(int argc, char **argv)
 {
     static const struct { const char *n; void (*f)(void); } t[] = { { "curand", curand }, { "cufft", cufft }, { "cusparse", cusparse },
-        { "cusolver", cusolver }, { "npp", npp }, { "nvjpeg", nvjpeg }, { "cudnn", cudnn } };
+        { "cusolver", cusolver }, { "npp", npp }, { "nvjpeg", nvjpeg }, { "cudnn", cudnn }, { "cupti", cupti } };
     setvbuf(stdout, NULL, _IOLBF, 0);
     for (unsigned i = 0; argc == 2 && i < sizeof t / sizeof *t; i++)
         if (!strcmp(argv[1], t[i].n)) { lib = t[i].n; t[i].f(); printf("CUDA_LIBS %s PASS\n", lib); return 0; }
-    fprintf(stderr, "uso: cuda_libs_gpu curand|cufft|cusparse|cusolver|npp|nvjpeg|cudnn\n"); return 2;
+    fprintf(stderr, "uso: cuda_libs_gpu curand|cufft|cusparse|cusolver|npp|nvjpeg|cudnn|cupti\n"); return 2;
 }

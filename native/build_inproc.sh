@@ -89,7 +89,8 @@ for pair in zlib:libz.so.1 gccs:libgcc_s.so.1 stdcxx:libstdc++.so.6 cufft:libcuf
     nppist:libnppist.so.12 nppisu:libnppisu.so.12 nppitc:libnppitc.so.12 npps:libnpps.so.12 cudnn:libcudnn.so.9 cudnngraph:libcudnn_graph.so.9 \
     cudnnops:libcudnn_ops.so.9 cudnncnn:libcudnn_cnn.so.9 cudnnadv:libcudnn_adv.so.9 cudnnext:libcudnn_ext.so.9 \
     cudnnprecompiled:libcudnn_engines_precompiled.so.9 cudnnrtc:libcudnn_engines_runtime_compiled.so.9 \
-    cudnntensorir:libcudnn_engines_tensor_ir.so.9 cudnnheuristic:libcudnn_heuristic.so.9; do
+    cudnntensorir:libcudnn_engines_tensor_ir.so.9 cudnnheuristic:libcudnn_heuristic.so.9 \
+    cupti:libcupti.so.12; do
   optional_manifest "${pair#*:}" "${pair%%:*}"
 done
 optional_manifest libnvidia-ngx.so.$DRIVER_VERSION ngx
