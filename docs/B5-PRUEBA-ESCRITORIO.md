@@ -1,0 +1,44 @@
+# Prueba de recuperación en WindowServer (M1/PB1)
+
+Con Isaac delante, después de reinicio16 y con un NVGMetal que incluya `nvgFaultTestIfAsked` (NVGMTLDevice.m). Guardar el
+trabajo abierto antes: si falla, se pierde la sesión.
+
+## 1. Activar (una vez)
+
+Instalar el bundle (`sudo tools/nvgmetal_install.sh install <bundle>`), y luego:
+
+```sh
+f=/Users/Shared/xnu-nvg/env.txt; grep -q '^NVG_RECOVER=1$' "$f" 2>/dev/null || echo NVG_RECOVER=1 >> "$f"; mkdir -p /Users/Shared/xnu-nvg/live; sudo reboot
+```
+
+## 2. Provocar el fallo
+
+Con un par de ventanas abiertas, en Terminal (un solo comando; mover el ratón mientras tanto):
+
+```sh
+a=$(pgrep -x WindowServer); x=$(sudo dmesg | grep -c 'Xid'); sudo touch /Users/Shared/xnu-nvg/live/FAULT_TEST-WindowServer; sleep 30; echo "WindowServer $a -> $(pgrep -x WindowServer)"; echo "Xid $x -> $(sudo dmesg | grep -c 'Xid')"; log show --last 2m --style compact --predicate 'process == "WindowServer" AND eventMessage CONTAINS "NVGMetal:"' | grep -E "fault test|rebuilt|not rebuilt"; sudo rm /Users/Shared/xnu-nvg/live/FAULT_TEST-WindowServer
+```
+
+El fichero solo vale si es de root y tiene menos de 60 s; cada proceso lo atiende una vez.
+
+## Éxito (todo)
+
+1. Sale `fault test asked` y después `device rebuilt after a GPU fault (generation 1)`.
+2. El pid de WindowServer no cambia (no vuelve la pantalla de inicio de sesión).
+3. La pantalla sigue dibujando (un parón de pocos segundos vale) y se pueden abrir ventanas nuevas.
+4. Sube el contador de Xid solo por ese fallo (una tanda, no sigue creciendo).
+
+Con éxito: `NVG_RECOVER` pasa a activo por defecto también en WindowServer (metal/core/nvg_device.c, `rec_on`), se anota
+M1/PB1 y se quita la línea de env.txt.
+
+## Fallo y vuelta atrás
+
+Pantalla de inicio de sesión, pid distinto, pantalla negra más de 30 s o `not rebuilt: <motivo>`: copiar la salida (o el
+`log show`) y quitar la activación. Si la pantalla no responde, apagar con el botón y arrancar otra vez: el fichero de
+fallo ya no vale y el fallo no se repite.
+
+```sh
+sed -i '' '/^NVG_RECOVER=1$/d' /Users/Shared/xnu-nvg/env.txt; sudo rm -f /Users/Shared/xnu-nvg/live/FAULT_TEST-WindowServer
+```
+
+El bundle anterior se repone con `sudo tools/nvgmetal_install.sh install <bundle anterior>` y un reinicio.
