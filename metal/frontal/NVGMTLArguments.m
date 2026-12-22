@@ -271,8 +271,16 @@ static void run_deallocator(void *x)
 {
     for (NSUInteger k = 0; k < r.length; k++) [self setVisibleFunctionTable:t ? t[k] : nil atIndex:r.location + k];
 }
-- (void)setIntersectionFunctionTable:(id<MTLIntersectionFunctionTable>)t atIndex:(NSUInteger)i { (void)t; (void)i; log_once("function tables are not supported (no function pointers)", nil); }
-- (void)setIntersectionFunctionTables:(const id<MTLIntersectionFunctionTable> __unsafe_unretained *)t withRange:(NSRange)r { (void)t; (void)r; log_once("function tables are not supported (no function pointers)", nil); }
+/* M36: a table is its buffer's address */
+- (void)setIntersectionFunctionTable:(id<MTLIntersectionFunctionTable>)t atIndex:(NSUInteger)i
+{
+    uint8_t *s = [self slot:i kind:NVG_DT_POINTER what:"setIntersectionFunctionTable"];
+    if (s) nvg_args_put64(s, 0, t ? t.gpuResourceID._impl : 0);
+}
+- (void)setIntersectionFunctionTables:(const id<MTLIntersectionFunctionTable> __unsafe_unretained *)t withRange:(NSRange)r
+{
+    for (NSUInteger k = 0; k < r.length; k++) [self setIntersectionFunctionTable:t ? t[k] : nil atIndex:r.location + k];
+}
 - (id<MTLArgumentEncoder>)newArgumentEncoderForBufferAtIndex:(NSUInteger)index
 {
     NVGMTLLog("newArgumentEncoderForBufferAtIndex:%lu: a nested argument buffer's encoder comes from its function "

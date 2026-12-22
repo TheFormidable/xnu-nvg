@@ -208,7 +208,7 @@ static std::string argReflection(const MDNode *args) {
               id = after(ia, "air.location_index", -1);
               std::string ik = ia->getNumOperands() > 1 ? mdstr(ia->getOperand(1)) : "";
               // M36: an acceleration structure member is an 8-byte handle (its query address), as a buffer is
-              mk = ik == "air.buffer" || ik == "air.primitive_acceleration_structure" || ik == "air.instance_acceleration_structure" ? "buffer" : ik == "air.texture" ? "texture" : ik == "air.sampler" ? "sampler" : ik;
+              mk = ik == "air.buffer" || ik == "air.intersection_function_table" || ik == "air.primitive_acceleration_structure" || ik == "air.instance_acceleration_structure" ? "buffer" : ik == "air.texture" ? "texture" : ik == "air.sampler" ? "sampler" : ik;
               if (ik != "air.sampler") macc = has(ia, "air.read_write") ? "read_write" : has(ia, "air.write") ? "write" : "read";
             }
           i += 2;

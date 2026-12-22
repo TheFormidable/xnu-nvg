@@ -26,11 +26,11 @@ static void gap_log_once(const char *what)
 }
 
 /* ==== intersection function tables ================================================================================== */
-/* A visible function table's layout (64-bit function ids, NVGMTLFunctionTables.m), followed by the addresses of the
- * buffers its functions read ([[buffer(n)]] of an intersection function, setBuffer:offset:atIndex:). An entry with no
- * function, an opaque-triangle or opaque-curve signature included, is 0: the built-in test that accepts the hit, which is
- * what Metal does for those signatures. */
-enum { NVG_IFT_BUFFERS = 31 };
+/* The layout air2nvvm's intersectTable() reads: 31 buffer addresses ([[buffer(n)]] of an intersection function,
+ * setBuffer:offset:atIndex:) padded to 32 slots, then one 64-bit function id per entry (the visible function table's ids,
+ * NVGMTLFunctionTables.m). An entry with no function, an opaque-triangle or opaque-curve signature included, is 0: the
+ * built-in test that accepts a triangle hit, which is what Metal does for those signatures. */
+enum { NVG_IFT_BUFFERS = 31, NVG_IFT_FIRST = 32 };
 @interface NVGMTLIntersectionFunctionTable : NVGMTLVisibleFunctionTable <MTLIntersectionFunctionTable>
 - (instancetype)initWithDevice:(id<MTLDevice>)device functionCount:(NSUInteger)count;
 @end
@@ -40,20 +40,20 @@ enum { NVG_IFT_BUFFERS = 31 };
 }
 - (instancetype)initWithDevice:(id<MTLDevice>)device functionCount:(NSUInteger)count
 {
-    if (!(self = [super initWithDevice:device count:count + NVG_IFT_BUFFERS])) return nil;
+    if (!(self = [super initWithDevice:device count:count + NVG_IFT_FIRST])) return nil;
     _n = count;
     return self;
 }
 - (void)setFunction:(id<MTLFunctionHandle>)h atIndex:(NSUInteger)i
 {
     if (i >= _n) { NVGMTLLog("intersection function table: index %lu past its %lu functions", (unsigned long)i, (unsigned long)_n); return; }
-    [super setFunction:h atIndex:i];
+    [super setFunction:h atIndex:NVG_IFT_FIRST + i];
 }
 - (void)setOpaqueTriangleIntersectionFunctionWithSignature:(MTLIntersectionFunctionSignature)s atIndex:(NSUInteger)i
 {
     (void)s;
     if (i >= _n) { NVGMTLLog("intersection function table: index %lu past its %lu functions", (unsigned long)i, (unsigned long)_n); return; }
-    [super setFunction:nil atIndex:i];
+    [super setFunction:nil atIndex:NVG_IFT_FIRST + i];
 }
 - (void)setOpaqueTriangleIntersectionFunctionWithSignature:(MTLIntersectionFunctionSignature)s withRange:(NSRange)r
 {
@@ -70,7 +70,7 @@ enum { NVG_IFT_BUFFERS = 31 };
 - (void)nvgPutAddress:(uint64_t)a of:(id)o atIndex:(NSUInteger)i
 {
     if (i >= NVG_IFT_BUFFERS) { NVGMTLLog("intersection function table: buffer index %lu past %d", (unsigned long)i, NVG_IFT_BUFFERS); return; }
-    ((uint64_t *)self.buffer.contents)[_n + i] = a;
+    ((uint64_t *)self.buffer.contents)[i] = a;
     _kept[i] = o;
 }
 - (void)setBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { [self nvgPutAddress:b ? b.gpuAddress + o : 0 of:b atIndex:i]; }
@@ -91,7 +91,6 @@ enum { NVG_IFT_BUFFERS = 31 };
 
 static id<MTLIntersectionFunctionTable> new_ift(id<MTLDevice> device, MTLIntersectionFunctionTableDescriptor *d)
 {
-    gap_log_once("intersection function table made: it binds as its buffer; intersect() with a table is not translated yet");
     return [[NVGMTLIntersectionFunctionTable alloc] initWithDevice:device functionCount:d.functionCount];
 }
 static id<MTLBuffer> ift_buffer(id<MTLIntersectionFunctionTable> t)

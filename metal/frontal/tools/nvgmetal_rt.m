@@ -258,6 +258,48 @@ int main(int argc, char **argv)
                     check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, [vn stringByAppendingString:@": rays at x = 0 hit at distance 1, rays at x = 3 miss"]);
                 }
             }
+            /* intersection function table: non-opaque geometry, the linked function accepts or rejects by its buffer */
+            {
+                id<MTLFunction> kf = [lib newFunctionWithName:@"rayTable"], rf = [lib newFunctionWithName:@"rtReject"];
+                MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
+                cd.computeFunction = kf;
+                MTLLinkedFunctions *lf = [MTLLinkedFunctions linkedFunctions];
+                if (rf) lf.functions = @[ rf ];
+                cd.linkedFunctions = lf;
+                id<MTLComputePipelineState> pt = kf && rf ? [d newComputePipelineStateWithDescriptor:cd options:0 reflection:NULL error:&err] : nil;
+                if (!pt) { printf("trace-table: no pipeline: %s\n", err.localizedDescription.UTF8String); check(0, @"trace-table pipeline"); }
+                for (uint32_t acc = 0; pt && acc < 2; acc++) {
+                    MTLIntersectionFunctionTableDescriptor *td = [MTLIntersectionFunctionTableDescriptor intersectionFunctionTableDescriptor];
+                    td.functionCount = 1;
+                    id<MTLIntersectionFunctionTable> tab = [pt newIntersectionFunctionTableWithDescriptor:td];
+                    id<MTLFunctionHandle> h = [pt functionHandleWithFunction:rf];
+                    [tab setFunction:h atIndex:0];
+                    id<MTLBuffer> ab = [d newBufferWithBytes:&acc length:4 options:MTLResourceStorageModeShared];
+                    [tab setBuffer:ab offset:0 atIndex:0];
+                    g.indexBuffer = nil; g.opaque = NO;
+                    id<MTLAccelerationStructure> a2 = [d newAccelerationStructureWithDescriptor:pd];
+                    memset(out.contents, 0xff, 16);
+                    cb = [q commandBuffer];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:a2 descriptor:pd scratchBuffer:sc scratchBufferOffset:0];
+                    [e endEncoding];
+                    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                    [ce setComputePipelineState:pt];
+                    [ce setAccelerationStructure:a2 atBufferIndex:0];
+                    [ce setBuffer:out offset:0 atIndex:1];
+                    [ce setIntersectionFunctionTable:tab atBufferIndex:2];
+                    [ce useResource:a2 usage:MTLResourceUsageRead];
+                    [ce useResource:ab usage:MTLResourceUsageRead];
+                    [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                    [ce endEncoding];
+                    NSString *vn = acc ? @"trace-table-accept" : @"trace-table-reject";
+                    if (commit(cb, vn)) {
+                        const uint32_t *o = out.contents, want = acc ? 3 : 2;
+                        printf("%s: %u %u %u %u\n", vn.UTF8String, o[0], o[1], o[2], o[3]);
+                        check(o[0] == want && o[1] == 0 && o[2] == want && o[3] == 0, [vn stringByAppendingString:@": the function is called on the hit rays and its answer decides"]);
+                    }
+                }
+            }
             section_end("trace");
         }
         printf("NVGMETAL_RT %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);

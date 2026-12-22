@@ -50,3 +50,25 @@ kernel void rayArg(constant RtArgs &a [[buffer(0)]], device uint *out [[buffer(1
     if (res.type == intersection_type::triangle) ok = fabs(res.distance - 1.0f) < 0.001f ? 1u : 0u;
     out[i] = ok;
 }
+
+// intersection function table: a triangle function that rejects barycentric x >= 0.5 of the second ray's kind
+struct RtPayload { uint calls; };
+[[intersection(triangle, triangle_data)]]
+bool rtReject(uint prim [[primitive_id]], ray_data RtPayload &p [[payload]], const device uint *accept [[buffer(0)]])
+{
+    p.calls += 1;
+    return accept[0] != 0;
+}
+kernel void rayTable(primitive_acceleration_structure accel [[buffer(0)]], device uint *out [[buffer(1)]],
+                     intersection_function_table<triangle_data> table [[buffer(2)]], uint i [[thread_position_in_grid]])
+{
+    ray r;
+    r.origin = float3((i & 1u) ? 3.0f : 0.0f, 0.0f, 1.0f);
+    r.direction = float3(0.0f, 0.0f, -1.0f);
+    r.min_distance = 0.001f;
+    r.max_distance = 10.0f;
+    RtPayload p = { 0 };
+    intersector<triangle_data> isect;
+    intersection_result<triangle_data> res = isect.intersect(r, accel, table, p);
+    out[i] = (res.type == intersection_type::triangle ? 1u : 0u) | (p.calls ? 2u : 0u);
+}

@@ -718,8 +718,7 @@ struct nvg_arg_layout *nvg_args_layout(const struct nvg_arg_desc *in, uint32_t n
             a[i].data_type = NVG_DT_POINTER; size = al = 8; break;
         /* M5: a visible function table is its buffer's address (64-bit ids: the translator's switch, air2nvvm) */
         case NVG_DT_VISIBLE_FUNCTION_TABLE: a[i].data_type = NVG_DT_POINTER; size = al = 8; break;
-        case NVG_DT_INTERSECTION_FUNCTION_TABLE:
-            nvg_say(why, why_len, "argument %u: intersection function tables are not supported", a[i].index); goto fail;
+        case NVG_DT_INTERSECTION_FUNCTION_TABLE: a[i].data_type = NVG_DT_POINTER; size = al = 8; break;
         /* M36: an acceleration structure is the address a ray query takes (nvg_as_query_address) */
         case NVG_DT_PRIMITIVE_ACCELERATION_STRUCTURE: case NVG_DT_INSTANCE_ACCELERATION_STRUCTURE:
             a[i].data_type = NVG_DT_POINTER; size = al = 8; break;

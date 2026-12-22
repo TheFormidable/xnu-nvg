@@ -122,7 +122,11 @@ static void pure_tests(void)
     CHECK(vl && vl->length == 8 && nvg_args_find(vl, 0, NULL) && nvg_args_find(vl, 0, NULL)->data_type == NVG_DT_POINTER);
     free(vl);
     struct nvg_arg_desc ift = { NVG_DT_INTERSECTION_FUNCTION_TABLE, 0, 0, 0, 0, 0 };
-    CHECK(nvg_args_layout(&ift, 1, why, sizeof why) == NULL && strstr(why, "function"));
+    {   /* M36: the table's address, 8 bytes */
+        struct nvg_arg_layout *l = nvg_args_layout(&ift, 1, why, sizeof why);
+        CHECK(l && l->length == 8 && l->m[0].data_type == NVG_DT_POINTER);
+        free(l);
+    }
     struct nvg_arg_desc bad = { 57, 0, 0, 0, 0, 0 };
     CHECK(nvg_args_layout(&bad, 1, why, sizeof why) == NULL && strstr(why, "57"));
     CHECK(nvg_args_layout(a, 0, why, sizeof why) == NULL);
