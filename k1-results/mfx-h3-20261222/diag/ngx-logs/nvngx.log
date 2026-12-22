@@ -1,0 +1,613 @@
+[2026-12-21 22:24:35] [NGXSafeInitializeLog:139] App logging hooks successfully initialized
+[2026-12-21 22:24:35] [nvmlArchToNGX:46] Blackwell detected, chip is 5a
+[2026-12-21 22:24:35] [NGXIsUpdaterEnabledBase:622] OTA disabled by environment. Using embedded snippet only
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:35] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:35] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:35] [LoadProjectIdMappingFile:1840] failed to find mapping file path
+[2026-12-21 22:24:35] [LaunchNGXUpdater:396] error: failed to fork process in order to launch nvidia-ngx-updater!
+[2026-12-21 22:24:35] [NGXInitContext:264] unable to launch NGX Updater to download newer updates for app independent files. Can only use files that have already been downloaded to the cache.
+[2026-12-21 22:24:35] [NGXDRSInit:210] Linux: Skipping DRS Init.
+[2026-12-21 22:24:35] [NGXInitContext:278] called from module libnvg_ngx_probe.so at .
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:35] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:35] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:35] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dldenoiser.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:35] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:35] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dldenoiser.so' snippet from '.'...
+[2026-12-21 22:24:35] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:35] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dldenoiser.so' snippet from ''...
+[2026-12-21 22:24:35] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:35] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dldenoiser.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:35] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:35] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:35] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:35] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:35] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlss.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:35] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:35] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:35] [NGXLoadLibrary:44] failed to load signed snippet - Unable to find correct signature ELF section, dlerr: (null)
+[2026-12-21 22:24:35] [NGXLoadAndValidateSnippet:1586] nvLoadSignedLibraryW() failed on snippet '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02/libnvidia-ngx-dlss.so.310.9.16.nvgx' missing or corrupted - last error Operation not supported
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlss.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlss.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXSecureLoadFeature:1617] app E658702 feature dlss snippet: /Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02/libnvidia-ngx-dlss.so version: 310.9.16
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlinpainting.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlinpainting.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlinpainting.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlinpainting.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlisr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlisr.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlisr.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlisr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlslowmo.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlslowmo.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlslowmo.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlslowmo.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlvsr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlvsr.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlvsr.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlvsr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlcolorize.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlcolorize.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlcolorize.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlcolorize.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlstyletransfer.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlstyletransfer.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlstyletransfer.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlstyletransfer.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlvdenoiser.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlvdenoiser.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlvdenoiser.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlvdenoiser.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlisp.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlisp.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlisp.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlisp.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlresolve.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlresolve.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlresolve.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlresolve.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlssg.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlssg.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlssg.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlssg.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-deepdvc.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-deepdvc.so' snippet from '.'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-deepdvc.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-deepdvc.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:36] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:36] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:36] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlssd.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadLibrary:44] failed to load signed snippet - Unable to find correct signature ELF section, dlerr: (null)
+[2026-12-21 22:24:36] [NGXLoadAndValidateSnippet:1586] nvLoadSignedLibraryW() failed on snippet '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02/libnvidia-ngx-dlssd.so.310.9.16.nvgx' missing or corrupted - last error Operation not supported
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlssd.so' snippet from ''...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:36] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlssd.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:36] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:36] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:36] [NGXLoadLibrary:44] failed to load signed snippet - Unable to find correct signature ELF section, dlerr: (null)
+[2026-12-21 22:24:36] [NGXLoadAndValidateSnippet:1586] nvLoadSignedLibraryW() failed on snippet '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02/libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx' missing or corrupted - last error Operation not supported
+[2026-12-21 22:24:37] [NGXSecureLoadFeature:1527] Found dlssd driver builtin snippet at /Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02
+[2026-12-21 22:24:37] [NGXSecureLoadFeature:1617] app E658702 feature dlssd snippet: /Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02/libnvidia-ngx-dlssd.so version: 310.9.16
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:37] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:37] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-truehdr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-truehdr.so' snippet from '.'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-truehdr.so' snippet from ''...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-truehdr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:37] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:37] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-latewarp.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-latewarp.so' snippet from '.'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-latewarp.so' snippet from ''...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-latewarp.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:37] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:37] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-vsr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-vsr.so' snippet from '.'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-vsr.so' snippet from ''...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-vsr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:37] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:37] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-fgx.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-fgx.so' snippet from '.'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-fgx.so' snippet from ''...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-fgx.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '(null)'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/Users/ike/.config/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadConfigFile:716] error: Invalid configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXReadJSONConfigFile:826] warning: Unable to read configuration file '/usr/share/nvidia/nvidia-ngx-conf.json'
+[2026-12-21 22:24:37] [NGXGetPath:1023] warning: Defaulting to '/usr/share/nvidia/ngx' models directory
+[2026-12-21 22:24:37] [NGXCreateDirectoryRecursively:61] failed to create directory /usr/share/nvidia/ngx - Read-only file system
+[2026-12-21 22:24:37] [NGXCreateModelsFolder:1069] error: could not create model folder
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlssnr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlssnr.so' snippet from '.'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-dlssnr.so' snippet from ''...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1735]     Found no snippets
+[2026-12-21 22:24:37] [NGXLoadFromPath:1716] Loading most recent 'libnvidia-ngx-builtin-dlssnr.so' snippet from '/Users/ike/xnu-nvg-work/wt-mfxmask/build/mfxh3/nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02'...
+[2026-12-21 22:24:37] [NGXLoadFromPath:1739]     Found 6 snippets:
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlssd.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-dlss.so.310.9.16
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0.nvgx
+[2026-12-21 22:24:37] [NGXLoadFromPath:1741]         libnvidia-ngx-builtin-dlssd.so.310.9.0
