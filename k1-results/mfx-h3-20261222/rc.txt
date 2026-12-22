@@ -1,0 +1,3 @@
+mfx rc=1
+mfx-rt1 rc=1
+mfx-nomask rc=1
