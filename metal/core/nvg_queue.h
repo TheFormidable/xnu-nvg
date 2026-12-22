@@ -57,6 +57,7 @@ struct nvg_vk_fns {
     PFN_vkBeginCommandBuffer BeginCommandBuffer;
     PFN_vkEndCommandBuffer EndCommandBuffer;
     PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
+    PFN_vkResetCommandPool ResetCommandPool;   /* a reused command buffer resets its whole pool (nvg_cb_create) */
 };
 
 /* What nvg_sync adds (nvg_pq_set_sync): host signals, the watcher, and the timestamp queries of command buffers. */

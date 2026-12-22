@@ -1,0 +1,3 @@
+nvg: device rebuild armed (same GPU addresses)
+nvg: slow commit gap 156.2 ms
+nvg: slow commit gap 1692.5 ms

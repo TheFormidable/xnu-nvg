@@ -1,0 +1,19 @@
+xid0 0
+escritorio_ini 2026-12-22 16:56:32
+escritorio_fin 2026-12-22 16:56:42
+gpu_idle_ini 2026-12-22 16:56:48
+gpu_idle_fin 2026-12-22 16:57:03
+gpu_scroll_ini 2026-12-22 16:57:03
+gpu_scroll_fin 2026-12-22 16:57:19
+gpu_newtab_ini 2026-12-22 16:57:19
+gpu_newtab_fin 2026-12-22 16:57:28
+muestra_ini 2026-12-22 16:57:34
+muestra_fin 2026-12-22 16:57:43
+sw_idle_ini 2026-12-22 16:58:06
+sw_idle_fin 2026-12-22 16:58:21
+sw_scroll_ini 2026-12-22 16:58:21
+sw_scroll_fin 2026-12-22 16:58:37
+sw_newtab_ini 2026-12-22 16:58:37
+sw_newtab_fin 2026-12-22 16:58:46
+fin 2026-12-22 16:59:03
+xid_fin 0

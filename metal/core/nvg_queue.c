@@ -1355,7 +1355,11 @@ struct nvg_cb *nvg_cb_create(struct nvg_cq *cq)
 
     VkResult r;
     if (cb && cb->pool) {
-        r = pq->vk.ResetCommandBuffer(cb->vk, 0);
+        /* the whole pool (part 0, the parts, the prologue) back to initial at once, letting the driver keep its memory
+         * (NVIDIA advises resetting pools, not command buffers). With ResetCommandBuffer, Brave's GPU process (22-dic)
+         * showed per command buffer a 1.25 MiB heap alloc and free, a map and unmap and an RM event alloc and free;
+         * whether the pool reset removes them is still to be measured */
+        r = pq->vk.ResetCommandPool(pq->dev, cb->pool, 0);
     } else {
         const int fresh = !cb;   /* else a struct whose pool went with a lost device (nvg_pq_detach) */
         if (fresh) {

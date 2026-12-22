@@ -1019,7 +1019,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     DPA(CmdCopyBuffer); DPA(CmdFillBuffer);
     QPA(CreateSemaphore); QPA(DestroySemaphore); QPA(GetSemaphoreCounterValue); QPA(WaitSemaphores); QPA(QueueSubmit2);
     QPA(CreateCommandPool); QPA(DestroyCommandPool); QPA(AllocateCommandBuffers); QPA(ResetCommandBuffer);
-    QPA(BeginCommandBuffer); QPA(EndCommandBuffer); QPA(CmdPipelineBarrier2);
+    QPA(BeginCommandBuffer); QPA(EndCommandBuffer); QPA(CmdPipelineBarrier2); QPA(ResetCommandPool);
     for (void **p = (void **)&d->vk; p < (void **)(&d->vk + 1); p++)
         if (!*p) { nvg_say(why, why_len, "the device lacks a core entry point"); goto fail; }
     for (void **p = (void **)&d->qf; p < (void **)(&d->qf + 1); p++)

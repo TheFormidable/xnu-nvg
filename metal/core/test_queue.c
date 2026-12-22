@@ -156,6 +156,7 @@ static VkResult d_AllocateCommandBuffers(VkDevice d, const VkCommandBufferAlloca
     (void)d; pthread_mutex_lock(&mu); *cb = (VkCommandBuffer)(uintptr_t)((uintptr_t)ai->commandPool * 100 + (uintptr_t)++allocs); pthread_mutex_unlock(&mu); return VK_SUCCESS;
 }
 static VkResult d_ResetCommandBuffer(VkCommandBuffer c, VkCommandBufferResetFlags f) { (void)c; (void)f; resets++; return VK_SUCCESS; }
+static VkResult d_ResetCommandPool(VkDevice d, VkCommandPool p, VkCommandPoolResetFlags f) { (void)d; (void)p; (void)f; resets++; return VK_SUCCESS; }
 static VkResult d_BeginCommandBuffer(VkCommandBuffer c, const VkCommandBufferBeginInfo *b) { (void)c; (void)b; begins++; return VK_SUCCESS; }
 static VkResult d_EndCommandBuffer(VkCommandBuffer c) { (void)c; ends++; return VK_SUCCESS; }
 
@@ -177,7 +178,7 @@ static int lookup(void *ctx, nvg_rid rid, VkImage *image, VkImageAspectFlags *as
 static const struct nvg_vk_fns fns = { d_CreateSemaphore, d_DestroySemaphore, d_GetSemaphoreCounterValue, d_WaitSemaphores,
                                        d_QueueSubmit2, d_CreateCommandPool, d_DestroyCommandPool, d_AllocateCommandBuffers,
                                        d_ResetCommandBuffer, d_BeginCommandBuffer, d_EndCommandBuffer,
-                                       d_CmdPipelineBarrier2 };
+                                       d_CmdPipelineBarrier2, d_ResetCommandPool };
 
 /* the test plays the driver: physical timeline (semaphore 1) reaches v */
 static void reach(uint64_t v)
