@@ -1,0 +1,10 @@
+sistema(off) /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+sistema(off) /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+sistema(off) /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock
+sistema(off) /usr/libexec/trustd
+sistema(off) /usr/sbin/coreaudiod
+sistema(off) /Library/Apple/System/Library/CoreServices/XProtect.app/Contents/MacOS/XProtect
+app(on)      /System/Applications/Chess.app/Contents/MacOS/Chess
+app(on)      /usr/local/bin/foo
+app(on)      /Applications/AngryBirdsReloaded.app/Contents/MacOS/AngryBirdsReloaded
+app(on)      /Users/ike/xnu-nvg-work/wt-metal13/build/m36def/nvgmetal-build/nvgmetal_rt

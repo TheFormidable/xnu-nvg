@@ -1,0 +1,13 @@
+M36 default (f2f5caea): build/m36def (todo desde HEAD, 620.85.02, B2, sin instalar); base = build/m36curve (0c0f06b7, rt apagado por defecto). Todo SIN NVGMETAL_RAYTRACING, cache de pipelines vaciada antes de cada sonda; render con NVG_MESH=1
+inicio 2026-12-22T02:37:26Z
+fin 2026-12-22T02:37:57Z
+base-compute: NVGMETAL_COMPUTE PASS 63/63
+def-compute: NVGMETAL_COMPUTE PASS 63/63
+base-render: NVGMETAL_RENDER PASS 322/322
+def-render: NVGMETAL_RENDER PASS 322/322
+def-rt: NVGMETAL_RT PASS 58/58
+device NVIDIA GeForce RTX 5050, supportsRaytracing 1
+rtcost sin variable (app): supportsRaytracing=1, libcuda cargada, device_ms 1476
+rtcost NVGMETAL_RAYTRACING=0: supportsRaytracing=0, libcuda no cargada, device_ms 945
+Procesos del sistema: copia de process_is_system (sys.c) -> sistema-logica.txt (WindowServer, Finder, Dock, /usr/libexec, /usr/sbin, /Library/Apple: off; /System/Applications, /usr/local, /Applications, build: on)
+Xid NVRM: 0 antes (30 min), 0 durante
