@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/nvga-24H241]
-    paths: [.github/workflows/cuda-macos.yml, 'native/*.c', 'native/inproc/**', 'native/cuda/**', abi_support.py, inproc_manifest.py, elf_plan.py, tools/cuda-toolkit.sh]
+    paths: [.github/workflows/cuda-macos.yml, 'native/*.c', 'native/inproc/**', 'native/cuda/**', 'native/tests/**', abi_support.py, inproc_manifest.py, elf_plan.py, tools/cuda-toolkit.sh]
 permissions:
   contents: read
 concurrency:
