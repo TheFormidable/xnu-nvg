@@ -2,6 +2,7 @@
 /* nvg-core, package "rt": acceleration structures over VK_KHR_acceleration_structure (nvg_rt.h, README-rt.md). */
 #include "nvg_rt.h"
 #include "nvg_as_convert_spv.h"
+#include "nvg_as_curve_boxes_spv.h"
 #include "nvg_device_internal.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -12,7 +13,7 @@
 #define RT_POOL_QUERIES 64u
 
 struct rt_dev {                     /* the device's entry points, loaded once */
-    VkPipelineLayout conv_layout; VkPipeline conv;
+    VkPipelineLayout conv_layout; VkPipeline conv, curve;
     pthread_mutex_t list_mu; struct nvg_as *list;   /* every live structure: indirect descriptors name them by resource id */
     PFN_vkCmdBindPipeline Bind; PFN_vkCmdPushConstants Push; PFN_vkCmdDispatch Dispatch;
     PFN_vkCreateAccelerationStructureKHR Create;
@@ -50,9 +51,12 @@ struct nvg_as {
      * first geometry's offset | per-geometry step (0 or 1) << 23 (air2nvvm's intersectTable reads it back) */
     uint32_t geo;
     struct nvg_as *next, **prev;    /* rt_dev's list of live structures */
+    /* curve geometries: the boxes the kernel writes (read by this and later refits) and the table intersection reads */
+    struct nvg_buffer *curve_boxes, *curve_table;
 };
 
 struct convert_push { uint64_t src, dst, table, live; uint32_t count, stride, mode, nblas, base, pad; };
+struct curve_push { uint64_t points, radii, indices, boxes; uint32_t point_stride, radius_stride, flags, count; };
 enum { CONV_ROW_MAJOR = 1, CONV_USER_ID = 2, CONV_MATRIX = 4, CONV_INDIRECT = 8 };
 /* the conversion kernel (nvg_as_convert.comp): push constants only, every buffer by address */
 static void convert_destroy(struct nvg_device *d, struct rt_dev *r)
@@ -60,6 +64,8 @@ static void convert_destroy(struct nvg_device *d, struct rt_dev *r)
     PFN_vkDestroyPipeline pipe = (PFN_vkDestroyPipeline)nvg_dev_proc(d, "vkDestroyPipeline");
     PFN_vkDestroyPipelineLayout lay = (PFN_vkDestroyPipelineLayout)nvg_dev_proc(d, "vkDestroyPipelineLayout");
     if (r->conv) pipe(d->dev, r->conv, NULL);
+    if (r->curve) pipe(d->dev, r->curve, NULL);
+    r->curve = VK_NULL_HANDLE;
     if (r->conv_layout) lay(d->dev, r->conv_layout, NULL);
     r->conv = VK_NULL_HANDLE; r->conv_layout = VK_NULL_HANDLE;
 }
@@ -73,15 +79,22 @@ static int convert_make(struct nvg_device *d, struct rt_dev *r)
     VkPushConstantRange pr = { VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(struct convert_push) };
     VkPipelineLayoutCreateInfo li = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL, 1, &pr };
     if (lay(d->dev, &li, NULL, &r->conv_layout)) return -1;
-    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof nvg_as_convert_spv, nvg_as_convert_spv };
-    VkShaderModule m;
-    if (mod_make(d->dev, &mi, NULL, &m)) return -1;
-    VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
-        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, m, "main", NULL },
-        r->conv_layout, VK_NULL_HANDLE, 0 };
-    VkResult res = make(d->dev, VK_NULL_HANDLE, 1, &ci, NULL, &r->conv);
-    mod_free(d->dev, m, NULL);
-    return res ? -1 : 0;
+    const struct { const uint32_t *code; size_t size; VkPipeline *out; } k[2] = {
+        { nvg_as_convert_spv, sizeof nvg_as_convert_spv, &r->conv },
+        { nvg_as_curve_boxes_spv, sizeof nvg_as_curve_boxes_spv, &r->curve },
+    };
+    for (int n = 0; n < 2; n++) {
+        VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, k[n].size, k[n].code };
+        VkShaderModule m;
+        if (mod_make(d->dev, &mi, NULL, &m)) return -1;
+        VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+            { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, m, "main", NULL },
+            r->conv_layout, VK_NULL_HANDLE, 0 };
+        VkResult res = make(d->dev, VK_NULL_HANDLE, 1, &ci, NULL, k[n].out);
+        mod_free(d->dev, m, NULL);
+        if (res) return -1;
+    }
+    return 0;
 }
 static int rt_fns(struct nvg_device *d, struct rt_dev *r)
 {
@@ -186,6 +199,8 @@ static const struct vkfmt *fmt_of(uint32_t metal)
 }
 
 struct geoms {
+    struct curve_push *curve; size_t ncurve, capcurve;   /* boxes: offsets into the structure's box buffer */
+    uint64_t curve_box_bytes; struct nvg_as_curve_entry *entry;
     struct convert_push *conv; size_t nconv, capconv;
     VkAccelerationStructureGeometryKHR *g;
     VkAccelerationStructureBuildRangeInfoKHR *range;
@@ -195,7 +210,7 @@ struct geoms {
     struct nvg_hz_use *use; size_t nuse, capuse;      /* the hazard uses of what the build reads */
     VkBuildAccelerationStructureFlagsKHR flags;
 };
-static void geoms_free(struct geoms *g) { free(g->g); free(g->range); free(g->prims); free(g->use); free(g->conv); memset(g, 0, sizeof *g); }
+static void geoms_free(struct geoms *g) { free(g->g); free(g->range); free(g->prims); free(g->use); free(g->conv); free(g->curve); free(g->entry); memset(g, 0, sizeof *g); }
 static int conv_add(struct geoms *g, struct convert_push p)
 {
     if (g->nconv == g->capconv && nvg_grow((void **)&g->conv, &g->capconv, g->nconv + 1, sizeof *g->conv)) return -1;
@@ -231,6 +246,44 @@ static int use_add(struct geoms *g, const struct nvg_buffer *b, uint64_t stages,
     g->use[g->nuse++] = (struct nvg_hz_use){ b->rid, 0, 0, 0, 0, stages, access, 0 };
     return 0;
 }
+/* the structure's box buffer and table; the dispatches and the build's box addresses point into them */
+static int curve_prepare(struct nvg_cmd *c, struct nvg_as *a, struct geoms *g)
+{
+    if (a->curve_boxes && a->curve_boxes->length < g->curve_box_bytes) { nvg_buffer_destroy(c->d, a->curve_boxes); a->curve_boxes = NULL; }
+    if (a->curve_table && a->curve_table->length < g->n * sizeof *g->entry) { nvg_buffer_destroy(c->d, a->curve_table); a->curve_table = NULL; }
+    if ((!a->curve_boxes && nvg_buffer_create(c->d, g->curve_box_bytes, NVG_STORAGE_PRIVATE, &a->curve_boxes)) ||
+        (!a->curve_table && nvg_buffer_create(c->d, g->n * sizeof *g->entry, NVG_STORAGE_SHARED, &a->curve_table))) {
+        nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "curve boxes of %llu bytes", (unsigned long long)g->curve_box_bytes);
+        return -1;
+    }
+    memcpy(a->curve_table->contents, g->entry, g->n * sizeof *g->entry);
+    for (size_t i = 0, k = 0; i < g->n; i++)
+        if (g->entry[i].flags) {
+            g->g[i].geometry.aabbs.data.deviceAddress += a->curve_boxes->address;
+            g->curve[k++].boxes += a->curve_boxes->address;
+        }
+    if (use_add(g, a->curve_boxes, NVG_STAGE_AS_BUILD | NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE)) {
+        nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory");
+        return -1;
+    }
+    return 0;
+}
+static void curve_record(struct nvg_cmd *c, struct rt_dev *rt, const struct geoms *g)
+{
+    if (!g->ncurve) return;
+    VkCommandBuffer cb = nvg_cb_vk(c->cb);
+    rt->Bind(cb, VK_PIPELINE_BIND_POINT_COMPUTE, rt->curve);
+    c->bound = VK_NULL_HANDLE;
+    for (size_t i = 0; i < g->ncurve; i++) {   /* segment counts are bounded by the device's maximum primitives */
+        rt->Push(cb, rt->conv_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof g->curve[i], &g->curve[i]);
+        rt->Dispatch(cb, (g->curve[i].count + 63u) / 64u, 1, 1);
+    }
+    VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE,
+                            NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ };
+    VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+    c->d->qf.CmdPipelineBarrier2(cb, &di);
+}
+VkDeviceAddress nvg_as_curve_table(const struct nvg_as *a) { return a->curve_table ? a->curve_table->address : 0; }
 static int in_buffer(const struct nvg_buffer *b, uint64_t off, uint64_t len) { return b && off <= b->length && len <= b->length - off; }
 
 /* c == NULL: a size query (no addresses, no conversions) */
@@ -399,6 +452,36 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                 g->geometry.aabbs.data.deviceAddress = s->boxes->address + s->boxes_offset;
                 if (use_add(o, s->boxes, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
             }
+        } else if (s->kind == NVG_AS_GEOM_CURVES) {
+            const uint32_t fl = s->curve_flags, pts = fl >> 2 & 7u, es = fl & 256u ? 2u : 4u, rs = fl & 512u ? 2u : 4u,
+                           is = fl & 1024u ? 4u : 2u, basis = fl & 3u;
+            const uint32_t ps = s->points_stride ? s->points_stride : 3 * es, ss = s->radii_stride ? s->radii_stride : rs;
+            if (pts < 2 || pts > 4 || (basis == 2 && pts != 2) || (basis != 2 && pts == 2) || (basis == 1 && pts != 4)) {
+                nvg_say(why, n, "geometry %u: basis %u does not go with %u control points per segment", i, basis, pts); goto fail;
+            }
+            if (ps < 3 * es || ps % es || ss < rs || ss % rs) { nvg_say(why, n, "geometry %u: curve strides %u and %u", i, ps, ss); goto fail; }
+            g->geometryType = VK_GEOMETRY_TYPE_AABBS_KHR;
+            g->flags |= VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR;
+            g->geometry.aabbs = (VkAccelerationStructureGeometryAabbsDataKHR){
+                VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_AABBS_DATA_KHR, NULL, { 0 }, 24 };
+            if (c) {
+                if (!s->count) { nvg_say(why, n, "geometry %u: no curve segments", i); goto fail; }
+                if (!s->points || !s->radii || !s->index || s->points_offset >= s->points->length || s->radii_offset >= s->radii->length ||
+                    !in_buffer(s->index, s->index_offset, (uint64_t)s->count * is)) { nvg_say(why, n, "geometry %u: curve data outside its buffers", i); goto fail; }
+                if ((s->points->address + s->points_offset) % es || (s->radii->address + s->radii_offset) % rs ||
+                    (s->index->address + s->index_offset) % is) { nvg_say(why, n, "geometry %u: curve data is not aligned", i); goto fail; }
+                if (!o->entry && !(o->entry = calloc(ng, sizeof *o->entry))) goto oom;
+                o->entry[i] = (struct nvg_as_curve_entry){ s->points->address + s->points_offset, s->radii->address + s->radii_offset,
+                                                           s->index->address + s->index_offset, ps, ss, fl, s->count };
+                if (o->ncurve == o->capcurve && nvg_grow((void **)&o->curve, &o->capcurve, o->ncurve + 1, sizeof *o->curve)) goto oom;
+                o->curve[o->ncurve++] = (struct curve_push){ o->entry[i].points, o->entry[i].radii, o->entry[i].indices,
+                                                             o->curve_box_bytes, ps, ss, fl, s->count };
+                g->geometry.aabbs.data.deviceAddress = o->curve_box_bytes;   /* patched once the box buffer exists */
+                o->curve_box_bytes += ((uint64_t)s->count * 24 + 255) & ~255ull;
+                const uint64_t st = NVG_STAGE_COMPUTE_SHADER;
+                if (use_add(o, s->points, st, NVG_ACCESS_SHADER_READ) || use_add(o, s->radii, st, NVG_ACCESS_SHADER_READ) ||
+                    use_add(o, s->index, st, NVG_ACCESS_SHADER_READ)) goto oom;
+            }
         } else { nvg_say(why, n, "geometry %u: kind %u", i, s->kind); goto fail; }
     }
     return 0;
@@ -478,6 +561,8 @@ void nvg_as_destroy(struct nvg_device *d, struct nvg_as *a)
     if (a->wrap) { nvg_as_destroy(d, a->wrap); a->wrap = NULL; }
     if (a->wrap_scratch) { nvg_buffer_destroy(d, a->wrap_scratch); a->wrap_scratch = NULL; }
     if (a->wrap_inst) { nvg_buffer_destroy(d, a->wrap_inst); a->wrap_inst = NULL; }
+    if (a->curve_boxes) { nvg_buffer_destroy(d, a->curve_boxes); a->curve_boxes = NULL; }
+    if (a->curve_table) { nvg_buffer_destroy(d, a->curve_table); a->curve_table = NULL; }
     struct rt_dev *lr = rt_get(d);
     if (lr && a->prev) {
         pthread_mutex_lock(&lr->list_mu);
@@ -573,6 +658,7 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
         if (src->type != desc->type || src->ngeom != g.n || src->nprim != g.nprim) { nvg_cmd_fail(c, -1, "refit descriptor does not match the structure's build (type, geometry or primitive counts)"); goto done; }
         if (dst != src && dst->size < src->size) { nvg_cmd_fail(c, -1, "refit destination is smaller than its source"); goto done; }
     }
+    if (g.ncurve && curve_prepare(c, dst, &g)) goto done;
     if (as_ensure(c, dst, desc->type)) goto done;
     bi.dstAccelerationStructure = dst->handle;
     if (update) bi.srcAccelerationStructure = src->handle;
@@ -585,6 +671,7 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
     if (nvg_cmd_point(c, g.use, g.nuse)) goto done;
     const VkAccelerationStructureBuildRangeInfoKHR *pr = g.range;
     convert_record(c, rt, &g);
+    curve_record(c, rt, &g);
     rt->Build(nvg_cb_vk(c->cb), 1, &bi, &pr);
     dst->built = 1; dst->built_usage = desc->usage; dst->ngeom = g.n; dst->nprim = g.nprim;
     if (desc->type == NVG_AS_PRIMITIVE) dst->geo = geo;

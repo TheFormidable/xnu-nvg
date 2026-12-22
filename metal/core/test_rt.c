@@ -440,6 +440,26 @@ static void scene_tests(void)
         nvg_buffer_destroy(D, ii); nvg_buffer_destroy(D, cnt);
     }
 
+    /* a curve geometry: one box per segment written by the kernel, the structure built over them */
+    {
+        const float cp[12] = { 0, 0, 0,  1, 0, 0,  2, 1, 0,  3, 1, 0 }, rad[4] = { 0.1f, 0.2f, 0.2f, 0.1f };
+        const uint16_t first[1] = { 0 };
+        struct nvg_as_geometry g = { .kind = NVG_AS_GEOM_CURVES, .count = 1, .opaque = 1,
+            .points = mk(sizeof cp, NVG_STORAGE_SHARED, cp), .radii = mk(sizeof rad, NVG_STORAGE_SHARED, rad),
+            .index = mk(4, NVG_STORAGE_SHARED, NULL), .curve_flags = NVG_AS_CURVE_FLAGS(0, 4, 0, 2, 0, 0, 0) };
+        memcpy(g.index->contents, first, sizeof first);
+        struct nvg_as_desc cd = { .type = NVG_AS_PRIMITIVE, .geom = &g, .ngeom = 1 };
+        struct nvg_as_sizes z;
+        struct nvg_as *a = mk_as(&cd, &z);
+        struct nvg_cmd *c = begin();
+        CHECK(nvg_as_build(c, a, &cd, s.scratch, 0) == 0);
+        CHECK(finish(c));
+        CHECK(nvg_as_type(a) == NVG_AS_PRIMITIVE && nvg_as_curve_table(a) != 0);
+        nvg_as_destroy(D, a);
+        nvg_buffer_destroy(D, (struct nvg_buffer *)g.points); nvg_buffer_destroy(D, (struct nvg_buffer *)g.radii);
+        nvg_buffer_destroy(D, (struct nvg_buffer *)g.index);
+    }
+
     /* compaction: size written by the GPU, a new structure of that size, the same answers from a top level built over it */
     {
         struct nvg_buffer *cs = mk(16, NVG_STORAGE_SHARED, NULL);

@@ -27,7 +27,12 @@
 struct nvg_as;
 
 enum { NVG_AS_PRIMITIVE = 1, NVG_AS_INSTANCE = 2 };                       /* the descriptor's type */
-enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2 };
+enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2, NVG_AS_GEOM_CURVES = 3 };
+/* a curve geometry's flags word: MTLCurveBasis, points per segment (2..4), MTLCurveType, MTLCurveEndCaps, formats */
+#define NVG_AS_CURVE_FLAGS(basis, points, flat, caps, half_points, half_radii, index32) \
+    ((basis) | (points) << 2 | (flat) << 5 | (caps) << 6 | (half_points) << 8 | (half_radii) << 9 | (index32) << 10)
+/* the table a primitive structure with curves keeps, one entry per geometry (flags 0 entries: not a curve) */
+struct nvg_as_curve_entry { uint64_t points, radii, indices; uint32_t point_stride, radius_stride, flags, segments; };
 /* MTLAccelerationStructureUsage */
 #define NVG_AS_USAGE_REFIT          1u
 #define NVG_AS_USAGE_PREFER_FAST_BUILD 2u
@@ -56,6 +61,8 @@ struct nvg_as_geometry {
     const struct nvg_buffer *transform; uint64_t transform_offset; uint32_t transform_row_major;   /* packed 4x3, 48 bytes */
     /* boxes: MTLAxisAlignedBoundingBox (packed min and max), stride 0 = 24 */
     const struct nvg_buffer *boxes; uint64_t boxes_offset; uint32_t boxes_stride;
+    /* curves (count = segments): float3/half3 points, float/half radii, one first-point index per segment */
+    const struct nvg_buffer *points, *radii; uint64_t points_offset, radii_offset; uint32_t points_stride, radii_stride, curve_flags;
 };
 struct nvg_as_desc {
     uint32_t type;                              /* NVG_AS_PRIMITIVE or NVG_AS_INSTANCE */
@@ -71,6 +78,8 @@ struct nvg_as_desc {
 };
 struct nvg_as_sizes { uint64_t as_size, build_scratch, refit_scratch; };
 
+/* 0, or the GPU address of the structure's curve table (struct nvg_as_curve_entry per geometry) */
+VkDeviceAddress nvg_as_curve_table(const struct nvg_as *as);
 /* 1 when the device can build acceleration structures (caps.accel_struct) */
 int nvg_rt_supported(const struct nvg_device *d);
 /* accelerationStructureSizesWithDescriptor: 0, or -1 with the reason. Needs no buffers. */
