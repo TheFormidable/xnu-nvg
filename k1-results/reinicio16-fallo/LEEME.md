@@ -17,3 +17,19 @@
   no hay spindump del arranque fallido.
 - Paso mínimo: misma USB sin NMHDA (k1 sin --nmhda: NMHDA apagado, SimpleHDA encendido) y B2. El resto de reinicio16
   queda instalado (NVGMetal 0566466b, NVGGL, NVGVideo, NVGA, NVGFB 65a5cc3c).
+
+## Con lo que vio Isaac (verbose, negro 1 s, verbose, negro definitivo)
+
+- Negro 1 s y vuelta al verbose = el modeset de NVGFB (22:48:18.861 "lit: 1920x1080 @ 99,65 Hz", consola redibujada).
+- WindowServer siguió vivo tras lanzarse: a las 22:48:20.384 NVGA atendió "A6: OpenGL .../NVGGL" (la consulta del
+  acelerador que en reinicio15b hizo WS 1,5 s antes de cargar NVGMetal). Pero de WindowServer no se guardó NINGUNA
+  línea propia del arranque (ni "Server is starting up", ni las de NVGMetal "env ... from env.txt" que en reinicio15b
+  salen 0,3 s después de A6): no se puede saber si NVGMetal 0566466b llegó a cargarse. Ningún .ips ni crash de WS o
+  loginwindow (DiagnosticReports: solo el shutdownStall de las 22:47 del arranque anterior). Sin flips después del
+  modeset en el log.
+- El sistema siguió vivo sin imagen: núcleo hasta 22:49:18, launchd hasta 22:49:42; luego nada hasta el arranque
+  del disco a las 22:50:48 (apagado a mano).
+- Dos sospechosos, sin prueba definitiva: (1) NMHDA/audio de la GPU (lo único nuevo en el núcleo, assertion del
+  códec, registro ocupado 60 s); (2) NVGMetal 0566466b dentro de WindowServer (lo nuevo en espacio de usuario; en la
+  tanda funcionó en procesos normales, no en WS). Primero (1): un solo cambio, en la USB, que no toca lo instalado.
+  Si vuelve el negro, (2): restaurar NVGMetal de final51 con su restore.sh desde el disco.
