@@ -10,7 +10,7 @@ set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd -P); cd "$X"
 BASE=$X/build/reinicio17-usb; S=$X/build/tanda-reinicio18; T=$X/build/reinicio18-usb
 INSTALLED=b54c34d7   # the commit reinicio17 was built from
-MINIMUM=3073d4e2     # reinicio18 needs at least this one (shader-atomic textures are created)
+MINIMUM=e6508f5f     # reinicio18 needs at least this one (persistent compiler thread)
 die() { echo "REINICIO18 FAIL: $*"; exit 1; }
 [ -d "$BASE/nvgrm" ] && [ -d "$BASE/nvgdisplay" ] || die "falta $BASE (nvgrm y nvgdisplay)"
 git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTALLED (git fetch)"

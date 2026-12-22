@@ -8,7 +8,7 @@ Nada de esto está instalado ni validado en GPU.
 cd ~/xnu-nvg-work/wt-diario && git pull --ff-only origin claude/nvga-24H241 && tools/reinicio18.sh
 ```
 
-Construye la punta de la rama que haya al hacer el `git pull` (como mínimo 3073d4e2). Termina en `REINICIO18 PASS`. Después Claude pasa las
+Construye la punta de la rama que haya al hacer el `git pull` (como mínimo e6508f5f). Termina en `REINICIO18 PASS`. Después Claude pasa las
 sondas 40, 46 y 50 contra el bundle sin instalar, con el cerrojo de GPU (modo nuevo, sin probar aún en el Mac):
 
 ```sh
