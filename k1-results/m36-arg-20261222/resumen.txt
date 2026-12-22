@@ -1,0 +1,39 @@
+M36 argbuf (8c937b39), build/m36arg (todo desde HEAD, 620.85.02, B2, sin instalar), NVGMETAL_RAYTRACING=1, sin cache vieja
+section sizes      PASS 2/2
+section build      PASS 5/5
+section compact    PASS 4/4
+section refit      PASS 1/1
+section copy       PASS 1/1
+section refusals   PASS 1/1
+trace                  status 4 0.304 ms
+trace: 1 0 1 0
+trace-split build      status 4 0.207 ms
+trace-split            status 4 0.124 ms
+trace-split: 1 0 1 0
+trace-indexed build    status 4 0.200 ms
+trace-indexed          status 4 0.090 ms
+trace-indexed: 1 0 1 0
+trace-instance build   status 4 0.155 ms
+trace-instance         status 4 0.224 ms
+trace-instance: 1 0 1 0
+kernel-prim-on-inst build status 4 0.175 ms
+kernel-prim-on-inst    status 4 0.189 ms
+kernel-prim-on-inst: 1 0 1 0
+kernel-inst-on-wrapper build status 4 0.159 ms
+kernel-inst-on-wrapper status 4 0.108 ms
+kernel-inst-on-wrapper: 1 0 1 0
+trace-argbuf build     status 4 0.167 ms
+trace-argbuf           status 4 0.142 ms
+trace-argbuf: 0 0 0 0
+FAIL trace-argbuf: rays at x = 0 hit at distance 1, rays at x = 3 miss
+section trace      FAIL 19/20
+NVGMETAL_RT FAIL 33/34
+pipeline/encoder: sin error; trace-argbuf status 4 (completado). Unico aviso: 'JIT session error: Operation not supported' x4 (x3 tambien en m36-fix que pasa)
+S3 (6 pipelines, nvuc 3824 todos):
+all-47824-0 compute local 32,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-47824-1 compute local 32,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-47824-2 compute local 4,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-47824-3 compute local 4,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-47824-4 compute local 32,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+all-47824-5 compute local 4,1,1 tg 0 nvuc 3824: +0x030=0x1 +0x034=0x0 +0x050=0x100 +0x064=0x2 +0x068=0x3 +0x2dc=0x5
+Xid: 0 lineas
