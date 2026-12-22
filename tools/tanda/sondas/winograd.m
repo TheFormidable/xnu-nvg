@@ -37,6 +37,89 @@ static void hook_library(Class c) {
     });
 }
 
+/* WINO_TRACE: what MPS hands the device's stitcher (functions, their libraries and Apple twins, the graphs), and which
+ * of those libraries define each graph's function names, to tell a duplicated symbol's origin */
+static void trace_stitch(MTLStitchedLibraryDescriptor *sd) {
+    printf("STITCH functions %lu graphs %lu\n", (unsigned long)sd.functions.count, (unsigned long)sd.functionGraphs.count);
+    NSMutableSet *names = [NSMutableSet set];
+    for (MTLFunctionStitchingGraph *g in sd.functionGraphs) {
+        NSMutableArray *nn = [NSMutableArray array];
+        for (MTLFunctionStitchingFunctionNode *n in g.nodes) { [nn addObject:n.name]; [names addObject:n.name]; }
+        printf("STITCH graph %s nodes [%s] out %s\n", g.functionName.UTF8String, [nn componentsJoinedByString:@","].UTF8String,
+               g.outputNode.name.UTF8String);
+    }
+    NSMutableArray *alibs = [NSMutableArray array];
+    for (id f in sd.functions) {
+        id lib = [f respondsToSelector:@selector(nvgLibrary)] ? [f performSelector:@selector(nvgLibrary)] : nil;
+        id twin = [f respondsToSelector:@selector(appleTwin)] ? [f performSelector:@selector(appleTwin)] : nil;
+        id al = [lib respondsToSelector:@selector(appleLibrary)] ? [lib performSelector:@selector(appleLibrary)] : nil;
+        id tl = [twin respondsToSelector:@selector(library)] ? [twin performSelector:@selector(library)] : nil;
+        NSData *ld = [lib respondsToSelector:@selector(data)] ? [lib performSelector:@selector(data)] : nil;
+        printf("STITCH fn %s %s lib %p (%s) twin %p %s twinlib %p applelib %p fc %d\n", [[f name] UTF8String], object_getClassName(f),
+               (__bridge void *)lib, object_getClassName(lib), (__bridge void *)twin, object_getClassName(twin), (__bridge void *)tl,
+               (__bridge void *)al, [f respondsToSelector:@selector(functionConstantsDictionary)] ? (int)[[f functionConstantsDictionary] count] : -1);
+        printf("STITCH   data %p %lu B\n", ld.bytes, (unsigned long)ld.length);
+        id l2 = tl ?: al ?: lib;
+        if (l2 && ![alibs containsObject:l2]) [alibs addObject:l2];
+    }
+    for (id l in alibs) {
+        NSArray *fn = [l respondsToSelector:@selector(functionNames)] ? [l functionNames] : @[];
+        NSMutableArray *hit = [NSMutableArray array];
+        for (NSString *n in fn) if ([n isEqualToString:@"read_f"] || [names containsObject:n]) [hit addObject:n];
+        printf("STITCH lib %p %s functions %lu defines [%s]\n", (__bridge void *)l, object_getClassName(l), (unsigned long)fn.count,
+               [hit componentsJoinedByString:@","].UTF8String);
+    }
+}
+static void hook_stitch(Class c) {
+    hook(c, @selector(newLibraryWithStitchedDescriptor:error:), ^IMP(IMP old) {
+        return imp_implementationWithBlock(^id(id self, MTLStitchedLibraryDescriptor *sd, NSError **e) {
+            printf("STITCH via newLibraryWithStitchedDescriptor:error:\n"); trace_stitch(sd);
+            id r = ((id (*)(id, SEL, id, NSError **))old)(self, @selector(newLibraryWithStitchedDescriptor:error:), sd, e);
+            printf("STITCH -> %p %s\n", (__bridge void *)r, r ? "" : (e && *e ? (*e).localizedDescription.UTF8String : "nil"));
+            return r; });
+    });
+    SEL sa = sel_registerName("newLibraryWithStitchedDescriptorSPI:error:");
+    hook(c, sa, ^IMP(IMP old) {
+        return imp_implementationWithBlock(^id(id self, id sd, NSError **e) {
+            printf("STITCH via SPI (%s)\n", object_getClassName(sd)); if ([sd isKindOfClass:[MTLStitchedLibraryDescriptor class]]) trace_stitch(sd);
+            id r = ((id (*)(id, SEL, id, NSError **))old)(self, sa, sd, e);
+            printf("STITCH SPI -> %p %s\n", (__bridge void *)r, r ? "" : (e && *e ? (*e).localizedDescription.UTF8String : "nil"));
+            return r; });
+    });
+    SEL sb = sel_registerName("newLibraryWithStitchedDescriptor:destinationBinaryArchive:error:");
+    hook(c, sb, ^IMP(IMP old) {
+        return imp_implementationWithBlock(^id(id self, id sd, id ar, NSError **e) {
+            printf("STITCH via destinationBinaryArchive (%s, archive %s)\n", object_getClassName(sd), object_getClassName(ar));
+            if ([sd isKindOfClass:[MTLStitchedLibraryDescriptor class]]) trace_stitch(sd);
+            id r = ((id (*)(id, SEL, id, id, NSError **))old)(self, sb, sd, ar, e);
+            printf("STITCH archive -> %p %s\n", (__bridge void *)r, r ? "" : (e && *e ? (*e).localizedDescription.UTF8String : "nil"));
+            return r; });
+    });
+    SEL sc = sel_registerName("newLibraryWithDAG:functions:error:");
+    hook(c, sc, ^IMP(IMP old) {
+        return imp_implementationWithBlock(^id(id self, NSString *dag, NSArray *fns, NSError **e) {
+            printf("STITCH via DAG: %s\nSTITCH DAG END\n", dag.UTF8String);
+            for (id f in fns) {
+                NSData *air = [f respondsToSelector:@selector(air)] ? [f performSelector:@selector(air)] : nil;
+                uint64_t h = 1469598103934665603ull; const uint8_t *bp = air.bytes; for (NSUInteger i = 0; i < air.length; i++) { h ^= bp[i]; h *= 1099511628211ull; }
+                id lib = [f respondsToSelector:@selector(nvgLibrary)] ? [f performSelector:@selector(nvgLibrary)] : nil;
+                id twin = [f respondsToSelector:@selector(appleTwin)] ? [f performSelector:@selector(appleTwin)] : nil;
+                NSString *fa = [f respondsToSelector:@selector(fcArgument)] ? [f performSelector:@selector(fcArgument)] : nil;
+                printf("STITCH dagfn %s %p lib %p data %lu air %lu %016llx fc [%s] twin %p\n", [[f name] UTF8String], (__bridge void *)f,
+                       (__bridge void *)lib, (unsigned long)[[lib performSelector:@selector(data)] length], (unsigned long)air.length,
+                       (unsigned long long)h, fa.UTF8String ?: "", (__bridge void *)twin);
+            }
+            id r = ((id (*)(id, SEL, id, id, NSError **))old)(self, sc, dag, fns, e);
+            printf("STITCH DAG -> %p %s\n", (__bridge void *)r, r ? "" : (e && *e ? (*e).localizedDescription.UTF8String : "nil"));
+            return r; });
+    });
+    SEL sd2 = sel_registerName("newLibraryWithStitchedDescriptor:completionHandler:");
+    hook(c, sd2, ^IMP(IMP old) {
+        return imp_implementationWithBlock(^void(id self, id sd, id h) {
+            printf("STITCH via completionHandler\n"); if ([sd isKindOfClass:[MTLStitchedLibraryDescriptor class]]) trace_stitch(sd);
+            ((void (*)(id, SEL, id, id))old)(self, sd2, sd, h); });
+    });
+}
 @interface WDS : NSObject <MPSCNNConvolutionDataSource>
 @property (nonatomic) NSUInteger cin, cout;
 @property (nonatomic) float *w, *b;
@@ -62,6 +145,7 @@ static uint32_t rng = 12345;
 static float rnd(void) { rng = rng * 1664525u + 1013904223u; return (float)((rng >> 8) & 0xffff) / 32768.0f - 1.0f; }
 
 static int fails;
+static id<MTLCommandQueue> q0(void) { static id<MTLCommandQueue> q; if (!q) q = [d newCommandQueue]; return q; }
 enum { WH = 1, ACCH = 2 };
 static void run_case(id<MTLCommandQueue> q, unsigned W, unsigned H, unsigned cin, unsigned cout, BOOL half, unsigned fl) {
     @autoreleasepool {
@@ -190,6 +274,8 @@ int main(int argc, char **argv) { @autoreleasepool {
     fns = [NSMutableOrderedSet orderedSet];
     id<MTLLibrary> probe = [d newLibraryWithSource:@"kernel void z() {}" options:[MTLCompileOptions new] error:&e];
     if (probe) hook_library([probe class]);
+    if (getenv("WINO_TRACE")) hook_stitch([(id)d class]);
+    if (getenv("WINO_GRAPH_ONLY")) { graph_case(q0(), 16, 16, 16, 32); printf(fails ? "WINOGRAD FAIL\n" : "WINOGRAD PASS\n"); return fails != 0; }
     printf("device %s, library class %s, MPSSupportsMTLDevice %d\n", d.name.UTF8String, probe ? class_getName([probe class]) : "-",
            MPSSupportsMTLDevice(d));
     id<MTLCommandQueue> q = [d newCommandQueue];

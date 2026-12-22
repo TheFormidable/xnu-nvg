@@ -318,6 +318,7 @@ static void shader_dump_function(NSString *name, NSData *air, NSString *fc)
 }
 @synthesize label = _label;
 @synthesize fcValues = _fcValues;
+@synthesize specializedName = _specializedName;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device name:(NSString *)name type:(MTLFunctionType)type air:(NSData *)air
                             fc:(NSString *)fc
 {
@@ -335,7 +336,7 @@ static void shader_dump_function(NSString *name, NSData *air, NSString *fc)
 - (NVGMTLFunction *)copyWithAir:(NSData *)air
 {
     NVGMTLFunction *c = [[NVGMTLFunction alloc] initWithDevice:_device name:_name type:_type air:air fc:_fc];
-    [c setLibrary:_library]; c.fcValues = _fcValues; c.label = _label;
+    [c setLibrary:_library]; c.fcValues = _fcValues; c.label = _label; c.specializedName = _specializedName;
     return c;
 }
 - (id)forwardingTargetForSelector:(SEL)s
@@ -357,6 +358,21 @@ static void shader_dump_function(NSString *name, NSData *air, NSString *fc)
 {
     if (!_library) return nil;
     @synchronized (self) {
+        if (_specializedName.length) {
+            /* MPS's MPSKernelDAG names each specialisation (MTLFunctionDescriptor.specializedName, read_0_268435472__f and
+             * read_1_268435472__f of one read_f) in its DAG: the twin is Apple's function made from the same descriptor,
+             * else two twins named read_f made Apple's stitcher refuse "duplicated symbol 'read_f'" (PB7, MPSGraph) */
+            if (!_appleFc) {
+                id lib = _library.appleLibrary;
+                MTLFunctionDescriptor *fd = [MTLFunctionDescriptor functionDescriptor];
+                fd.name = _name; fd.specializedName = _specializedName; fd.constantValues = _fcValues;
+                NSError *e = nil;
+                _appleFc = [lib respondsToSelector:@selector(newFunctionWithDescriptor:error:)] ? [lib newFunctionWithDescriptor:fd error:&e] : nil;
+                if (!_appleFc) NVGMTLLog("function %s (%s): no Apple twin: %s", _name.UTF8String, _specializedName.UTF8String,
+                                         e ? e.localizedDescription.UTF8String : (lib ? "Apple's library cannot make it" : "no Apple library"));
+            }
+            return _appleFc;
+        }
         if (_fc.length) {
             /* constant values (CoreImage's _ci_early_out...): the twin is Apple's function specialised with the same values */
             if (!_appleFc && _fcValues) {
@@ -713,9 +729,17 @@ static NSString *fc_argument(MTLFunctionConstantValues *values, NSString **why)
 { if (error) *error = nil;
     /* MTLFunctionOptionCompileToBinary (M5): a binary function is the function itself, its AIR linked into each pipeline
      * that lists it in binaryFunctions (NVGMTLLinkFunction): nothing is compiled ahead */
-    if (d.constantValues) return [self newFunctionWithName:d.name constantValues:d.constantValues error:error];
-    id<MTLFunction> f = [self newFunctionWithName:d.name];
-    if (!f && error) *error = NVGMTLError(MTLLibraryErrorFunctionNotFound, @"no function %@ in the library", d.name);
+    id<MTLFunction> f = d.constantValues ? [self newFunctionWithName:d.name constantValues:d.constantValues error:error]
+                                         : [self newFunctionWithName:d.name];
+    if (!f && !d.constantValues && error) *error = NVGMTLError(MTLLibraryErrorFunctionNotFound, @"no function %@ in the library", d.name);
+    /* a specialised name (MPS's stitched DAGs) belongs to this function object alone: a copy, as the library may hand
+     * the same object to every request of this name and these constants */
+    if (f && d.specializedName.length && [(id)f isKindOfClass:[NVGMTLFunction class]]) {
+        NVGMTLFunction *c = [(NVGMTLFunction *)f copyWithAir:((NVGMTLFunction *)f).air];
+        c.fcValues = d.constantValues ?: ((NVGMTLFunction *)f).fcValues;
+        c.specializedName = d.specializedName;
+        return c;
+    }
     return f;
 }
 @end

@@ -83,6 +83,7 @@ int NVGMTLCompileParallel(void);     /* NVG_COMPILE_PARALLEL=1: pipelines on sev
 @property (nonatomic, readonly) NSString *fcArgument;  /* air2nvvm --fc for its constant values, or nil */
 - (id)appleTwin;   /* Apple's function of the same container, for Apple's stitcher (nil: none) */
 @property (nonatomic, copy) MTLFunctionConstantValues *fcValues;   /* the constant values it was made with (its Apple twin's) */
+@property (nonatomic, copy) NSString *specializedName;   /* its descriptor's (MTLFunctionDescriptor): its Apple twin's name, the one a stitched DAG names */
 - (NVGMTLFunction *)copyWithAir:(NSData *)air;   /* the same function over other AIR (its linked module) */
 @end
 /* MTLLinkedFunctions' functions and privateFunctions, and every function of the dynamic libraries it imports from
