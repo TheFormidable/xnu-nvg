@@ -19,7 +19,7 @@ cd "$W" || die "falta $W"
 B=${NVG_PAQUETE:-build/reinicio18-usb}
 for d in nvgrm nvgdisplay; do [ -d $B/$d ] || die "falta $W/$B/$d"; done
 sudo -v || die "sin sudo"
-D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$D" ] || die "no veo la EFI de la USB"
+D=$(usb_efi); [ -n "$D" ] || die "no veo la EFI de la USB"
 diskutil mount "$D" >/dev/null || die "no monta $D"
 V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
 carpeta "pantalla-${1}"; estado antes

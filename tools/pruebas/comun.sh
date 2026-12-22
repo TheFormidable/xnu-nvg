@@ -21,4 +21,13 @@ cerrojo() {  # cerrojo NOMBRE : toma el cerrojo de la GPU o sale sin tocar nada;
   echo "prueba $1 con Isaac" > "$L/owner"
   trap fin EXIT; trap 'exit 130' INT TERM HUP
 }
+usb_efi() {  # partición de OpenCore: la llamada EFI o, si la USB perdió el nombre ("NO NAME"), la externa que lleva OpenCore
+  local d v
+  d=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$d" ] && { echo "$d"; return; }
+  for d in $(diskutil list external physical | awk '$NF ~ /^disk[0-9]+s[0-9]+$/{print $NF}'); do
+    diskutil mount "$d" >/dev/null 2>&1 || continue
+    v=$(diskutil info "$d" | sed -n 's/^ *Mount Point: *//p')
+    [ -f "$v/EFI/OC/config.plist" ] && { echo "$d"; return; }
+  done
+}
 P=""; fin() { [ -n "$P" ] && kill $P 2>/dev/null; rm -rf "$HOME/xnu-nvg-work/.gpu-lock"; sync; }
