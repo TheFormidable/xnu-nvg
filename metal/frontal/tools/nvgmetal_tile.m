@@ -65,7 +65,7 @@ int main(int argc, char **argv)
             rp.colorAttachments[0].texture = multi ?: t;
             if (ms) rp.colorAttachments[0].resolveTexture = t;
             rp.colorAttachments[0].loadAction = MTLLoadActionClear;
-            rp.colorAttachments[0].storeAction = ms ? MTLStoreActionMultisampleResolve : MTLStoreActionStore;
+            rp.colorAttachments[0].storeAction = ms ? MTLStoreActionStoreAndMultisampleResolve : MTLStoreActionStore;   /* read_ms reads the samples afterwards */
             rp.colorAttachments[0].clearColor = MTLClearColorMake(0.25, 0.5, 0.75, 1);
             id<MTLCommandBuffer> cb = [q commandBuffer];
             id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:rp];
