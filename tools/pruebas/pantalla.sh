@@ -14,6 +14,7 @@ case "${1:-}" in
   *) die "uso: pantalla.sh hidpi | hdr | color [\"nvgfbbpc=10 ...\"] | estado | apagar";;
 esac
 for f in $A; do case "$f" in nvgfbhidpi=1|nvgfbhdr=1|nvgfbbpc=6|nvgfbbpc=8|nvgfbbpc=10|nvgfbbpc=12|nvgfbformat=[012]|nvgfbvib=[0-9]*) ;; *) die "boot-arg no admitido: $f";; esac; done
+cerrojo "pantalla $1"
 cd "$W" || die "falta $W"
 B=build/reinicio17-usb
 for d in nvgrm nvgdisplay nmhda; do [ -d $B/$d ] || die "falta $W/$B/$d"; done
@@ -30,5 +31,5 @@ sync
 echo; echo "Tras reiniciar arranca la USB (F12) y mira: $VER."
 [ -n "$A" ] && echo "Luego: $0 estado   y para quitarlo: $0 apagar"
 echo "Si queda negra: el primer bloque de $W/k1-results/reinicio17-prep/LEEME.md (desde el disco)."
-read -r -p "Enter para reiniciar (Ctrl+C si prefieres hacerlo luego). " _
+read -r -p "Enter para reiniciar (Ctrl+C si prefieres hacerlo luego). " _ || die "cancelado"
 sudo shutdown -r now

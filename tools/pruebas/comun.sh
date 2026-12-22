@@ -12,3 +12,13 @@ estado() {  # estado NOMBRE : foto de lo cargado, audio, pantalla y registro del
   /usr/bin/log show --last "${2:-10m}" --style compact --predicate "($PRED) AND processID == 0" 2>/dev/null | tail -3000 > "$O/$1-nucleo.log"
   sync
 }
+cerrojo() {  # cerrojo NOMBRE : toma el cerrojo de la GPU o sale sin tocar nada; se suelta al salir
+  L=$HOME/xnu-nvg-work/.gpu-lock
+  # uno nuestro que quedó de antes de este arranque (cuelgue a media prueba) ya no vale
+  local t; t=$(sysctl -n kern.boottime | sed 's/^{ sec = \([0-9]*\).*/\1/')
+  case "$(cat "$L/owner" 2>/dev/null)" in "prueba "*"con Isaac"*) [ "$(stat -f %m "$L/owner")" -lt "$t" ] && rm -rf "$L";; esac
+  mkdir "$L" 2>/dev/null || die "cerrojo de la GPU ocupado por: $(cat "$L/owner" 2>/dev/null || echo 'sin dueño anotado'). No he activado nada; avisa en el hilo."
+  echo "prueba $1 con Isaac" > "$L/owner"
+  trap fin EXIT; trap 'exit 130' INT TERM HUP
+}
+P=""; fin() { [ -n "$P" ] && kill $P 2>/dev/null; rm -rf "$HOME/xnu-nvg-work/.gpu-lock"; sync; }
