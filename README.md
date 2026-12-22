@@ -21,14 +21,16 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
   - arreglados los rectángulos negros (un bind que el RM rechazaba con páginas de 2 MiB se repite con 64 KiB; 0 fallos de 64);
   - **tile shading** de Metal, también con MSAA, validado en GPU (render 322/322, compute 63/63);
   - la convolución de MPSGraph ya compila (se quitó el rechazo temporal);
-  - librerías CUDA: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP y nvJPEG pasan una prueba básica en GPU; **cuDNN aún no funciona**;
+  - librerías CUDA: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 pasan una prueba básica en GPU (cuDNN sobre reinicio17);
   - guía para usar otros motores de inferencia: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
-- **Apagado y sin probar:** audio HDMI (NMHDA no se engancha al arrancar), HiDPI, controles de color, HDR10 y la recuperación en WindowServer. El sonido por HDMI sigue sin funcionar.
-- **Fallo conocido:** Terminal a veces no redibuja y el texto queda invisible. El arreglo (09917926) está en la rama y aún no está instalado.
+- **Fallo conocido, audio HDMI:** activar NMHDA colgó el Mac (22-dic 08:27Z). No activarlo; queda para reinicio18. El sonido por HDMI sigue sin funcionar.
+- **Apagado y sin probar:** HiDPI, controles de color, HDR10 y la recuperación en WindowServer.
+- **Fallo conocido:** Terminal a veces no redibuja y el texto queda invisible. Se reproduce con `tools/f4sonda` (8 de 8); el arreglo (09917926) está en la rama, sin instalar ni verificar.
 - **Sin validar físicamente** (los 11 SKIP): ASPM, reset de canal, detach, VRR, rotación, DPMS, borrado de VRAM, multi-head, multi-GPU, Firefox y CUDA.
 - Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
 - **CUDA y OptiX** (tanda completa, reinicio15, 620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
 - **Ray tracing de Metal** (620.85.02): 58/58 en GPU, por defecto en las apps que crean estructuras de aceleración.
+- Lo pendiente está en [docs/PENDIENTES.md](docs/PENDIENTES.md) y lo decidido sin Isaac, en [docs/DECISIONES-22DIC.md](docs/DECISIONES-22DIC.md).
 - **Probado por Isaac:** en reinicio16b, Ajedrez, un vídeo y el nombre RTX 5050 en Acerca de este Mac; Asphalt 8 en reinicio15. Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
 - El arranque anterior, reinicio14 (620.70.06, final49), arrancó sin pánicos ni Xid. Trajo el dispositivo Metal perezoso, DDC/CI por el RM y el copy engine sin staging. Sus regresiones (vídeo de Angry Birds y Ajedrez) están arregladas.
 - **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4). Sin publicar y aún sin probar de principio a fin en el Mac.

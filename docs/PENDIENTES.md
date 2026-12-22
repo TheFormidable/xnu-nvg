@@ -27,7 +27,6 @@ compilación sin fin de shaders Metal, nombre de la GPU y Asphalt 8.
 | Presentar la IOSurface sin el blit extra (PC3) | sin hilo |
 | Limpieza de código: PC2 (reglas del RM en `vfd`), PC10 (interruptores `NVG_*`), PC11 (partir ficheros grandes) | sin hilo |
 | Fallos sueltos de `metal/core/test_core.sh` en CI (e497558, 47f65b9), sin revisar | sin hilo |
-| CHANGELOG y README al día con reinicio17 (aún dicen que cuDNN no pasa) | sin hilo |
 | Revisar qué falta por traer de `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (borrarlas es de Isaac) | sin hilo |
 | RTD3/GC6 y ACPI (PB20), P3 | sin hilo |
 
