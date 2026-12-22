@@ -55,6 +55,8 @@ int nvg_vt_decode(nvg_vt *s, const uint8_t *sample, size_t n, uint64_t user, cha
 /* VTDecompressionSessionFinishDelayedFrames / seek / end: delivers every frame still held back. */
 int nvg_vt_finish(nvg_vt *s, char *why, size_t why_len);
 void nvg_vt_destroy(nvg_vt *s);
+/* PA7 (NVGVIDEO_HOST): frames written straight into the buffer's pages, and kept imports found on moved pages */
+void nvg_vt_host_stats(const nvg_vt *s, uint64_t *frames, uint64_t *moved);
 /* The pixel formats the hardware decodes for this codec (VTDecoder's supported pixel format list): 0-terminated copy into out (up to cap). */
 size_t nvg_vt_pixel_formats(const nvg_video *v, uint32_t codec, uint32_t *out, size_t cap);
 

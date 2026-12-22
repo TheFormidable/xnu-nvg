@@ -66,6 +66,12 @@ void nvg_vt_destroy(nvg_vt *s)
     free(s);
 }
 
+void nvg_vt_host_stats(const nvg_vt *s, uint64_t *frames, uint64_t *moved)
+{
+    *frames = s ? s->host_frames : 0;
+    *moved = s ? s->host_moved : 0;
+}
+
 /* Writes each frame into the buffer the plugin gives and delivers it; the slot is released either way. */
 static int emit(nvg_vt *s, const nvg_frame *fr, int nf, char *why, size_t why_len)
 {

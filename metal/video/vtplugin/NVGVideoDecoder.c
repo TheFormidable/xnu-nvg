@@ -496,7 +496,11 @@ static OSStatus decode_frame(NVGObjectRef d, NVGFrameRef frame, CMSampleBufferRe
         p = (char *)copy;
     }
     char why[256] = "";
+    uint64_t hf0 = 0, hf = 0, hm = 0;
+    nvg_vt_host_stats(s->vt, &hf0, &hm);
     int e = nvg_vt_decode(s->vt, (const uint8_t *)p, n, (uint64_t)(uintptr_t)frame, why, sizeof why);
+    nvg_vt_host_stats(s->vt, &hf, &hm);
+    if (!hf0 && hf) os_log(lg(), "host: first frame written into the buffer's pages (NVGVIDEO_HOST)");
     free(copy);
     if (e) {                                             /* this frame never reached the DPB: report it here */
         os_log_error(lg(), "decode (%d): %{public}s", e, why);
@@ -539,6 +543,9 @@ static Boolean can_accept_format_description(NVGObjectRef d, CMFormatDescription
 static void finalize(NVGObjectRef o)
 {
     NVGDecoder *s = st_base(o);
+    uint64_t hf = 0, hm = 0;
+    nvg_vt_host_stats(s->vt, &hf, &hm);
+    if (hf || hm) os_log(lg(), "host: %llu frames into the buffer's pages, %llu moved", (unsigned long long)hf, (unsigned long long)hm);
     nvg_vt_destroy(s->vt); s->vt = NULL;
     if (s->extradata) CFRelease(s->extradata);
     if (s->colour) CFRelease(s->colour);
