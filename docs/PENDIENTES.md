@@ -7,11 +7,10 @@ Fuentes: hilos del proyecto (los recientes, mensaje final; los anteriores al 15-
 código), auditoría, README, CHANGELOG, `k1-results` de reinicio15, CI y memoria. "Sin confirmar" = no comprobado
 hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Asphalt 8 funciona.
 
-## 1. Se puede hacer ya (arranque actual: reinicio15, 620.85.02)
+## 1. Se puede hacer ya (arranque actual: reinicio16b, 620.85.02)
 
 | Qué | Hilo | Estado |
 |---|---|---|
-| Ray tracing (M36): movimiento, curvas, estructuras en heap, `intersection_query`, y anunciar `supportsRaytracing` | Superar el Metal de la referencia | en marcha; 44/44 en GPU |
 | Shader de PolyStrata que deja a NVGMetal compilando sin fin (fallo del driver, aunque el port esté en pausa) | Arreglar la compilación eterna de shaders Metal | en marcha |
 | MPSGraph aborta (símbolo duplicado); después textura nula e `intersect()` con tablas (PB7) | Acelerar el runtime | en marcha |
 | Confirmar que `NVGVIDEO_HOST=2` estuvo activo en Angry Birds antes de dejarlo por defecto | Acelerar el runtime | Isaac no vio parpadeo; falta prueba de que estaba activo |
@@ -19,20 +18,17 @@ hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Aspha
 | CI "Host tests": en verde desde 7e84355; fallos sueltos en `metal/core/test_core.sh` (e497558, 47f65b9), sin revisar | nadie | |
 | Recuperación tras un fallo de GPU: probar con un Xid real y en WindowServer (`NVG_RECOVER=1`, M1/PB1) | nadie | sin validar |
 | DLSS Ray Reconstruction y máscara reactiva en el puente MetalFX | nadie | RR solo en sonda |
-| Sonido por HDMI: **no funciona** (probado por Isaac) | Arreglar el sonido por HDMI | NMHDA compilado y NVGFramebuffer listo; instalar y probar en reinicio16 (`kernel/audio/docs/AUDIO-00-diseno.md` §5) |
+| Sonido por HDMI: **no funciona** | Completar audio HDMI y pantalla | NMHDA dejó reinicio16 sin escritorio; queda fuera. Freno f036efe7 sin probar (`sysctl debug.nmhda_on=1` con el escritorio arriba) |
+| Repetir CUDA y DPMS en reinicio16b | Cerrar el reinicio único | sin hacer |
 | Limpiar el repositorio (código y archivos sobrantes) | Limpiar el repositorio | en marcha |
 
-## 2. Necesita reinicio (reinicio16)
-
-Hilo "Cerrar el reinicio único": kexts compilados y revisados (182005f3); faltan bundle final52, NVGGL/NVGVideo, firma y comando.
+## 2. Necesita reinicio (el siguiente)
 
 | Qué | Hilo |
 |---|---|
-| Caché de shaders en apps con sandbox (Brave, "Nueva pestaña", 96af858f) y repetir `tools/pestanas`. La ráfaga de 8 pestañas sigue algo más lenta por otra causa sin identificar | Encontrar la lentitud al abrir pestañas |
-| Copia de IOSurface sin intermedio en 620.85.02 (9206ff7d) y medir `page-on-ms` | Cerrar el reinicio único |
-| Nombre "RTX 5050" en Información del sistema (29f9c789) | Cerrar el reinicio único |
-| `-[MTLTexture swizzleKey]` e `importedLibraries` (PB6), sin compilar en el Mac | entra con el bundle |
-| Quitar de `env.txt` los ajustes de diagnóstico (`NVG_LAZY_DEVICE`, `NVGVIDEO_HOST`, `NVG_RECOVER`, logs) — sin confirmar cuáles siguen | Cerrar el reinicio único |
+| HiDPI, controles de color y HDR10 (recompilar NVGDisplay y NVGFramebuffer, `k1-results/reinicio17-prep`) | Completar audio HDMI y pantalla |
+| Máscara reactiva de DLSS, medida en GPU | Superar el Metal de la referencia |
+| Confirmar de reinicio16b: nombre "RTX 5050" en Información del sistema (29f9c789) y copia de IOSurface sin intermedio (9206ff7d) | Cerrar el reinicio único |
 
 ## 3. Necesita a Isaac (o hardware)
 
@@ -53,7 +49,6 @@ Pantalla: controles de color (F13) hechos sin probar en GPU; HiDPI (F7, `nvgfbhi
 
 - PolyStrata en Mac Intel: en pausa (compila; no hace inferencia). Rama `experimental/macos-intel-cuda` del fork.
 - No Man's Sky (rejilla de bloques y tinte morado): al final. Siguiente paso: qué textura lee el pase `GetHighLowZ`.
-- Web: después del próximo reinicio que funcione.
 - Más adelante: Tahoe y Metal 4 (PB5: campos privados de IOAccelerator sin confirmar), RTD3/GC6 (PB20), inyección de fallos en pruebas host.
 - Descartado: tile shading/imageblocks (M14, S11), laboratorio virtual, ASTC, Frame Generation, GPU en Safari.
 

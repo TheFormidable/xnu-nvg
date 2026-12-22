@@ -44,7 +44,7 @@ Los documentos de diseño de `kernel/*/docs` y `metal/docs` llevan arriba una no
 ## Datos de hardware
 
 `k1-results/` guarda las salidas de los arranques K1:
-- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último es reinicio15, sobre 620.85.02);
+- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último es reinicio16b, sobre 620.85.02);
 - `finalNN-*` son las entregas de usuario;
 - `cucNN` y `oxNN` son las rondas de CUDA;
 - `pixeles-<fecha>` son las pruebas de píxeles;
