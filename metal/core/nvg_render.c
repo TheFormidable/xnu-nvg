@@ -1555,7 +1555,12 @@ static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int firs
     o->imageLayout = layout;
     o->loadOp = !first ? VK_ATTACHMENT_LOAD_OP_LOAD : a->load == NVG_LOAD_LOAD ? VK_ATTACHMENT_LOAD_OP_LOAD
               : a->load == NVG_LOAD_CLEAR ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    int store = !last || a->store == NVG_STORE_STORE || a->store == NVG_STORE_STORE_AND_RESOLVE || a->store == NVG_STORE_UNKNOWN;
+    /* Metal's DontCare after Load: on the tile GPUs Metal was made for, nothing is written back and memory keeps what the
+     * pass loaded, and apps rely on it (No Man's Sky: G-buffer pass with depth Load/DontCare, then 8x8 blocks in what reads it).
+     * NVIDIA's DONT_CARE drops the compressed tiles instead (8x8 blocks of garbage): a loaded attachment is stored. */
+    const int loaded = !first || a->load == NVG_LOAD_LOAD;
+    int store = !last || a->store == NVG_STORE_STORE || a->store == NVG_STORE_STORE_AND_RESOLVE || a->store == NVG_STORE_UNKNOWN ||
+                (loaded && a->store == NVG_STORE_DONT_CARE);
     o->storeOp = store ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
     o->clearValue = a->clear;
     if (last && a->res && (a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE)) {
