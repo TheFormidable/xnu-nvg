@@ -1,0 +1,1 @@
+Captura, vídeo y binario de la sonda fuera de git (en el Mac: build/reinicio18-extra/post-fuera-de-git).

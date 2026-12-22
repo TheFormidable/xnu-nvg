@@ -6,7 +6,7 @@ set -u
 O=${1:?carpeta de resultados}; mkdir -p "$O" || exit 2
 R="MTL Compilación de shaders: ninguno recompilado sin optimizar"
 if ! perl -e 'alarm shift; exec @ARGV' 170 /usr/bin/log show --last boot --style compact \
-    --predicate 'eventMessage CONTAINS "compiled again without optimization"' > "$O/log.txt" 2> "$O/log.err"; then
+    --predicate 'eventMessage CONTAINS "compiled again without optimization" AND process != "log"' > "$O/log.txt" 2> "$O/log.err"; then
   echo "CHECK SKIP $R — no pude leer el registro (log.err)"; exit 0; fi
 n=$(grep -c 'compiled again without' "$O/log.txt")
 if [ "$n" = 0 ]; then echo "CHECK PASS $R — 0 líneas en este arranque"
