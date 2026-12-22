@@ -55,9 +55,7 @@ void NVGFramebuffer::audioFire(thread_call_param_t p, thread_call_param_t)
     }
     OSSafeReleaseNULL(data);
     if (changed) fb->notifyConnection(true);
-    /* NMHDA publishes its service only when the user activates it, long after boot: keep looking, slowly. */
-    if (!service) { fb->fAudTries = 0; if (!fb->fStopping) fb->audioRetry(10000); }
-    else if (fb->fAudValid && !fb->fAudExact && fb->fAudTries++ < 6) fb->audioRetry(300);
+    if ((!service || (fb->fAudValid && !fb->fAudExact)) && fb->fAudTries++ < 6) fb->audioRetry(service ? 300 : 2000);
     fb->release();
 }
 
