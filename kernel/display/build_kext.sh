@@ -52,6 +52,7 @@ say "NVGRM $RMK sha256 $(shasum -a 256 "$RMX" | cut -c1-16)"
 d0_complete() {
   [ -s "$O/d0/undefined.txt" ] && [ ! -s "$O/d0/failed.txt" ] && [ -n "$(ls "$O/d0/obj" 2>/dev/null)" ] || return 1
   for a in turing ampere hopper blackwell gb20x; do [ -s "$O/d0/${a}_shaders.xz" ] || return 1; done
+  [ "$(cat "$O/d0/patches.sha" 2>/dev/null)" = "$(shasum -a 256 "$X/patches/615-viewport-scaling.patch" | cut -d' ' -f1)" ] || return 1
 }
 if d0_complete; then
   say "d0: reused $O/d0"

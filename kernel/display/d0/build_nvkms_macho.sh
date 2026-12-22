@@ -23,6 +23,7 @@ if [ "$(uname -s)" = Darwin ]; then
 else
   CC=(clang -target x86_64-apple-macos13); CXX=(clang++ -target x86_64-apple-macos13); NM=(llvm-nm); LDR=()
 fi
+PATCH=$(cd "$(dirname "$0")/../patches" && pwd)/615-viewport-scaling.patch
 cd "$M"
 # OUTPUTDIR outside NVIDIA's tree: make -n still runs the Makefile's $(shell) probes, which create OUTPUTDIR. Nothing
 # is written inside OGKM_TREE, so a tree shared between builds stays pristine.
@@ -33,6 +34,12 @@ MK=(make -n -B NV_VERBOSE=1 CC=__CC__ CXX=__CXX__ TARGET_OS=Linux TARGET_ARCH=x8
 v=$(sed -n 's/^NVIDIA_VERSION *= *//p' "$T/version.mk")
 printf 'const char  NV_KMS_ID[] = "nvidia id: NVIDIA UNIX Open Kernel Mode Setting Driver for x86_64  %s  Release Build  (nvgdisplay-d0)";\nconst char *const pNV_KMS_ID =  NV_KMS_ID + 11;\n' "$v" > "$O/mk/g_nvid_string.c"
 echo "D0 sources $(wc -l < "$O/compile-lines.txt")"
+# HiDPI (F7): the one patched unit is compiled from a patched copy in the output; OGKM_TREE stays pristine. The patch
+# only acts when the primary layer's source and destination sizes differ (NVGFramebuffer: nvgfbhidpi=1).
+rm -rf "$O/patched"; mkdir -p "$O/patched/kapi/src"
+cp "$M/kapi/src/nvkms-kapi.c" "$O/patched/kapi/src/"
+patch -s -p1 -d "$O/patched" < "$PATCH" || { echo "D0: $PATCH does not apply"; exit 1; }
+grep -q '^__CC__ .* -c kapi/src/nvkms-kapi\.c ' "$O/compile-lines.txt" || { echo "D0: nvkms-kapi.c is not in the build"; exit 1; }
 DROP='s/ -mcmodel=kernel//; s/ -mindirect-branch=[^ ]+//; s/ -mindirect-branch-register//; s/ -mfunction-return=[^ ]+//; s/ -fcf-protection=[^ ]+//; s/ -mno-3dnow//; s/ -MMD -MF [^ ]+ -MP -MT [^ ]+//'
 rm -rf "$O/obj" "$O/failed.txt"; mkdir -p "$O/obj"; : > "$O/errors.log"
 while IFS= read -r line; do
@@ -40,6 +47,7 @@ while IFS= read -r line; do
   src=$(echo "$line" | sed -E 's/.* -c ([^ ]+\.(c|cpp)) .*/\1/')
   flags=$(echo "$line" | sed -E 's/^__(CC|CXX)__ //; s/ -c [^ ]+\.(c|cpp) .*//' | sed -E "$DROP")
   obj=$O/obj/$(echo "$src" | sed 's/^\.\.\//common_/' | tr '/' '_' | sed -E 's/\.(c|cpp)$/.o/')
+  if [ "$src" = kapi/src/nvkms-kapi.c ]; then src=$O/patched/$src; flags="$flags -iquote $M/kapi/src"; fi
   printf '%s\0%s\0%s\0%s\0' "$kind" "$flags" "$src" "$obj"
 done < "$O/compile-lines.txt" > "$O/jobs.bin"
 export O; export CCS="${CC[*]}"; export CXXS="${CXX[*]}"
@@ -54,6 +62,7 @@ for a in turing ampere hopper blackwell gb20x; do
   "${CC[@]}" -c "$O/${a}_shaders.s" -o "$O/obj/${a}_shaders.xz.o" 2>>"$O/errors.log" || echo "${a}_shaders.s" >> "$O/failed.txt"
 done
 fail=$( [ -f "$O/failed.txt" ] && wc -l < "$O/failed.txt" || echo 0 )
+shasum -a 256 "$PATCH" | cut -d" " -f1 > "$O/patches.sha"
 echo "D0 compiled $(ls "$O/obj" | wc -l) failed $fail"
 if [ ${#LDR[@]} -gt 0 ]; then
   "${LDR[@]}" -o "$O/nv-modeset-kernel-macho.o" "$O"/obj/*.o

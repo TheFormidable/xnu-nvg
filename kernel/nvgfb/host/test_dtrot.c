@@ -12,28 +12,37 @@ int main(void)
     const char *why = 0;
     uint32_t w = 0, h = 0;
 
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 0 && !why);                 /* 90: turned desktop */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) == 0 && !why);                 /* 90: turned desktop */
     r.pixel_clock = 210100000ull;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 1);                          /* within 0.5 % of the second */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) == 1);                          /* within 0.5 % of the second */
     r.pixel_clock = 220000000ull;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0 && why);                    /* no such raster */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) < 0 && why);                    /* no such raster */
     r.pixel_clock = 148500000ull;
     r.scaler_flags = NVGFB_SCALE_INVERT_X | NVGFB_SCALE_INVERT_Y; r.h_scaled = 1920; r.v_scaled = 1080;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 0);                          /* 180 keeps the sides */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) == 0);                          /* 180 keeps the sides */
     r.h_scaled = 1600; r.v_scaled = 900;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* scaled: head scaler */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) < 0);                           /* scaled: head scaler */
     r.scaler_flags = 0; r.h_scaled = 2880; r.v_scaled = 1620;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* HiDPI/DSR: refused */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) < 0);                           /* HiDPI/DSR: refused */
     r.h_scaled = 0; r.v_scaled = 0;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 0);                          /* plain base timing: accepted */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) == 0);                          /* plain base timing: accepted */
     r.h_scaled = 1920; r.v_scaled = 1080;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) == 0);                          /* desktop = raster: accepted */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) == 0);                          /* desktop = raster: accepted */
     r.scaler_flags = NVGFB_SCALE_SWAP_AXES; r.h_scaled = r.v_scaled = 0;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);                           /* rotation needs the size */
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) < 0);                           /* rotation needs the size */
     r.h_scaled = 1080; r.v_scaled = 1920; r.borders = 2;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) < 0);
     r.borders = 0; r.scaler_flags = 0x100;
-    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, &why) < 0);
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 0, 0, &why) < 0);
+    /* HiDPI: 1x to 2x the panel raster, and only on it */
+    r.scaler_flags = 0; r.h_scaled = 2560; r.v_scaled = 1440;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 1920, 1080, &why) == 0);
+    r.h_scaled = 4096; r.v_scaled = 2304;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 1920, 1080, &why) < 0);                     /* over 2x */
+    r.h_scaled = 1600; r.v_scaled = 900;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 1920, 1080, &why) < 0);                     /* upscaling stays refused */
+    r.h_scaled = 2560; r.v_scaled = 1440;
+    CHECK(nvgfb_dtrot_verdict(&r, ras, 3, 3840, 2160, &why) < 0);                     /* not the panel's raster */
     nvgfb_dtrot_desktop(1920, 1080, NVGFB_SCALE_SWAP_AXES, &w, &h);
     CHECK(w == 1080 && h == 1920);
     nvgfb_dtrot_desktop(1920, 1080, NVGFB_SCALE_INVERT_X | NVGFB_SCALE_INVERT_Y, &w, &h);

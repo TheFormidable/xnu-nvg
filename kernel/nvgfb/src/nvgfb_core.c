@@ -763,12 +763,23 @@ static void xform_decorate(const struct nvgfb_dev *d, struct NvKmsKapiRequestedM
                 NvU16 t = l->srcWidth; l->srcWidth = l->srcHeight; l->srcHeight = t;
             }
         }
-        if (hc->flags.modeChanged && d->hdr_touched) {   /* never set: the infoframe and colorimetry stay NVKMS's own */
+        /* every config of an active head, flips included: KAPI copies the infoframe and colorimetry of each one, so a
+         * flip that left them out would fall back to SDR (as the reference's applyModeSetConfig). Never set: NVKMS's own */
+        if (d->hdr_touched && hc->modeSetConfig.bActive) {
             hc->modeSetConfig.hdrInfoFrame.enabled = d->hdr_on ? NV_TRUE : NV_FALSE;
             hc->modeSetConfig.hdrInfoFrame.eotf = d->hdr_on ? NVKMS_INFOFRAME_EOTF_ST2084 : NVKMS_INFOFRAME_EOTF_SDR_GAMMA;
             if (d->hdr_on) cp(&hc->modeSetConfig.hdrInfoFrame.staticMetadata, &d->hdr_md, sizeof d->hdr_md);
             hc->modeSetConfig.colorimetry = d->hdr_on ? NVKMS_OUTPUT_COLORIMETRY_BT2100 : NVKMS_OUTPUT_COLORIMETRY_DEFAULT;
-            hc->flags.hdrInfoFrameChanged = NV_TRUE; hc->flags.colorimetryChanged = NV_TRUE;
+            hc->modeSetConfig.postcompColorPassthrough = d->hdr_on ? NV_TRUE : NV_FALSE;   /* PQ pixels untouched */
+            if (d->hdr_on) {
+                if (!hc->modeSetConfig.colorBpc) hc->modeSetConfig.colorBpc = NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_10;
+                hc->modeSetConfig.olut.enabled = NV_FALSE;   /* no gamma ramp on PQ content */
+                hc->modeSetConfig.olut.lutSurface = 0; hc->modeSetConfig.olut.lutEntries = 0;
+            }
+            if (hc->flags.modeChanged) {
+                hc->flags.hdrInfoFrameChanged = NV_TRUE; hc->flags.colorimetryChanged = NV_TRUE;
+                hc->flags.postcompColorPassthroughChanged = NV_TRUE; hc->flags.olutChanged = NV_TRUE;
+            }
         }
     }
 }
@@ -825,11 +836,32 @@ void nvgfb_scanout_dims_rot(const struct nvgfb_dev *d, const struct nvgfb_displa
     if (h) *h = sh;
 }
 
+/* desk_w x desk_h when it fits this raster (1x to 2x), else the raster. */
+void nvgfb_desk_dims(const struct nvgfb_dev *d, const struct nvgfb_mode *m, NvU32 *w, NvU32 *h)
+{
+    NvU32 sw = m ? m->width : 0, sh = m ? m->height : 0;
+    if (d && m && d->desk_w >= sw && d->desk_h >= sh && d->desk_w <= 2u * sw && d->desk_h <= 2u * sh) {
+        sw = d->desk_w; sh = d->desk_h;
+    }
+    if (w) *w = sw;
+    if (h) *h = sh;
+}
+
+/* The buffer mode mi needs: the shared scanout size, grown for a HiDPI desktop. */
+static void light_dims(const struct nvgfb_dev *d, const struct nvgfb_display *p, NvU32 mi, NvU32 *w, NvU32 *h)
+{
+    NvU32 dw, dh;
+    nvgfb_scanout_dims_rot(d, p, w, h);
+    nvgfb_desk_dims(d, &p->modes[mi], &dw, &dh);
+    if (d->rot == NVKMS_ROTATION_0 && dw > *w) *w = dw;
+    if (d->rot == NVKMS_ROTATION_0 && dh > *h) *h = dh;
+}
+
 int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi)
 {
     NvU32 w, h;
     if (!d || di >= d->ndisplays || mi >= d->disp[di].nmodes) return 1;
-    nvgfb_scanout_dims_rot(d, &d->disp[di], &w, &h);
+    light_dims(d, &d->disp[di], mi, &w, &h);
     return !d->buf[0].surf || d->buf[0].width != w || d->buf[0].height != h;
 }
 
@@ -891,18 +923,20 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     struct nvgfb_buffer *next = &d->buf[0];
     if (replace) {
         NvU32 sw, sh;
-        nvgfb_scanout_dims_rot(d, p, &sw, &sh);
+        light_dims(d, p, mi, &sw, &sh);
         s = nvgfb_buffer_alloc(d, &candidate, sw, sh, d->buf[0].format, d->no_kernel_map ? NV_FALSE : NV_TRUE);
         if (s != NVGFB_OK) return s;
         next = &candidate;
     }
-    nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, next->surf, m->width, m->height, NV_TRUE);
+    NvU32 dw, dh;
+    nvgfb_desk_dims(d, m, &dw, &dh);
+    nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, next->surf, dw, dh, NV_TRUE);
     nvgfb_gc_decorate(d, &cfg->headRequestedConfig[head]);   /* the gamma and the cursor survive a mode change */
     const int coloured = color_decorate(d, &cfg->headRequestedConfig[head]);
     s = nvgfb_apply(d, cfg, 0);
     if (s != NVGFB_OK && coloured) {   /* a combination this link refuses must not leave the screen dark */
         d->color_bpc = d->color_format = 0; d->vibrance = 0;
-        nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, next->surf, m->width, m->height, NV_TRUE);
+        nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, next->surf, dw, dh, NV_TRUE);
         nvgfb_gc_decorate(d, &cfg->headRequestedConfig[head]);
         s = nvgfb_apply(d, cfg, 0);
     }
@@ -937,7 +971,9 @@ enum nvgfb_status nvgfb_flip_to(struct nvgfb_dev *d, NvU32 bi, NvBool tearing)
         NvU32 sw, sh;
         nvgfb_src_dims(d, m, &sw, &sh);
         if (b->width < sw || b->height < sh) return fail(d, NVGFB_ERR_SIZE, "flip: buffer smaller than mode");
-        nvgfb_build_flip(cfg, d->head, d->disp[d->active_disp].handle, &m->kmode, b->surf, m->width, m->height, tearing);
+        NvU32 fw, fh;
+        nvgfb_desk_dims(d, m, &fw, &fh);
+        nvgfb_build_flip(cfg, d->head, d->disp[d->active_disp].handle, &m->kmode, b->surf, fw, fh, tearing);
     }
     d->flip.waited_vblanks = 0; d->flip.ev_seen = 0; d->flip.cancelled = 0;
     d->flip.queued = bi;                                 /* before commit: the event may beat the return */
@@ -992,7 +1028,9 @@ enum nvgfb_status nvgfb_head_power(struct nvgfb_dev *d, NvBool on)
         const NvU32 bi = external ? 0 : d->flip.front;
         if (bi >= NVGFB_NUM_BUFFERS || !d->buf[bi].surf)
             return fail(d, NVGFB_ERR_ARGS, "power: invalid front buffer");
-        nvgfb_build_modeset(cfg, d->head, p->handle, &m->kmode, d->buf[bi].surf, m->width, m->height, NV_TRUE);
+        NvU32 pw, ph;
+        nvgfb_desk_dims(d, m, &pw, &ph);
+        nvgfb_build_modeset(cfg, d->head, p->handle, &m->kmode, d->buf[bi].surf, pw, ph, NV_TRUE);
     } else {
         /* Head-off does not use a buffer; NVGFB_EXT_BUF is not an array index. */
         nvgfb_build_head_off(cfg, d->head, p->handle, &m->kmode);
@@ -1037,7 +1075,9 @@ enum nvgfb_status nvgfb_wake(struct nvgfb_dev *d)
         return fail(d, NVGFB_ERR_NO_DISPLAY, "wake: the display or its mode is gone");
     }
     m = &p->modes[d->mode];
-    nvgfb_build_modeset(&d->cfg, d->head, p->handle, &m->kmode, d->buf[0].surf, m->width, m->height, NV_TRUE);
+    NvU32 hw, hh;
+    nvgfb_desk_dims(d, m, &hw, &hh);
+    nvgfb_build_modeset(&d->cfg, d->head, p->handle, &m->kmode, d->buf[0].surf, hw, hh, NV_TRUE);
     nvgfb_gc_decorate(d, &d->cfg.headRequestedConfig[d->head]);
     s = nvgfb_apply(d, &d->cfg, 0);
     if (s != NVGFB_OK) return s;             /* wake_lit stays: the caller may try again */
@@ -1149,9 +1189,10 @@ enum nvgfb_status nvgfb_flip_ext(struct nvgfb_dev *d, struct NvKmsKapiMemory *me
     d->ext.surf = surf; d->ext.done = done; d->ext.ctx = ctx;
     cfg = &d->cfg;
     /* in the mode's orientation: nvgfb_apply swaps the sides at 90/270 (w x h already are the swapped ones) */
+    NvU32 xw, xh;
+    nvgfb_desk_dims(d, &d->disp[d->active_disp].modes[d->mode], &xw, &xh);
     nvgfb_build_flip(cfg, d->head, d->disp[d->active_disp].handle, &d->disp[d->active_disp].modes[d->mode].kmode,
-                     surf, d->disp[d->active_disp].modes[d->mode].width, d->disp[d->active_disp].modes[d->mode].height,
-                     tearing);
+                     surf, xw, xh, tearing);
     l = &cfg->headRequestedConfig[d->head].layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX].config;
 
     if (ss) {
@@ -1437,7 +1478,8 @@ enum nvgfb_status nvgfb_set_hdr(struct nvgfb_dev *d, const struct NvKmsHDRStatic
 
 void nvgfb_src_dims(const struct nvgfb_dev *d, const struct nvgfb_mode *m, NvU32 *w, NvU32 *h)
 {
-    NvU32 sw = m ? m->width : 0, sh = m ? m->height : 0;
+    NvU32 sw, sh;
+    nvgfb_desk_dims(d, m, &sw, &sh);
     if (d && (d->rot == NVKMS_ROTATION_90 || d->rot == NVKMS_ROTATION_270)) { NvU32 t = sw; sw = sh; sh = t; }
     if (w) *w = sw;
     if (h) *h = sh;

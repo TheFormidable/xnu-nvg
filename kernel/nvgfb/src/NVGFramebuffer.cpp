@@ -172,6 +172,7 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fCurVis = false, fCurSent = false;
     bool fNoGamma = true, fNoCursor = true;         /* gamma: boot-arg nvgfbgamma=1; cursor: on unless nvgfbcursor=0 */
     bool fVrrArg = false;                           /* boot-arg nvgfbvrr=1: variable refresh is offered to IOGraphics */
+    bool fHidpiArg = false;                         /* boot-arg nvgfbhidpi=1 (with nvgfbxform): HiDPI desktops */
     bool fXformArg = false;                         /* boot-arg nvgfbxform=1: rotation composited by WindowServer (nvgfb_dtrot.h) */
     /* rotated detailed timings CoreDisplay proposed and this driver took (setDetailedTimings). The head scans the
      * raster mode they are built on, unrotated; WindowServer turns the desktop into it. The base mode is matched again
@@ -204,6 +205,8 @@ class NVGFramebuffer : public IOFramebuffer {
     NvU32 dtBase(const IODetailedTimingInformationV2 &t, const char **why) const;
     bool fHdrArg = false;                           /* boot-arg nvgfbhdr=1: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
     static IOReturn gHdr(OSObject *o, void *md, void *, void *, void *);
+    bool fHdrSink = false, fHdrByMode = false;      /* the sink takes PQ; HDR came on with an HDR10 timing */
+    void hdrFromMode(bool on);
     UInt32 fGammaScale[3] = { 0x10000, 0x10000, 0x10000 };   /* red, green, blue gamma scale (16.16), 1.0 until WindowServer sets one */
     static IOReturn gVrr(OSObject *o, void *on, void *, void *, void *);
     static void curFire(thread_call_param_t p, thread_call_param_t);
@@ -517,7 +520,8 @@ bool NVGFramebuffer::start(IOService *provider)
     fNoCursor = PE_parse_boot_argn("nvgfbcursor", &cursorArg, sizeof cursorArg) && cursorArg == 0;
     fVrrArg = nvgfbArgIs1("nvgfbvrr");
     fXformArg = nvgfbArgNot0("nvgfbxform");
-    fHdrArg = nvgfbArgNot0("nvgfbhdr");
+    fHidpiArg = fXformArg && nvgfbArgIs1("nvgfbhidpi");
+    fHdrArg = nvgfbArgIs1("nvgfbhdr");   /* off until it has been seen on a screen */
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     fRotCall = thread_call_allocate(rotFire, this);
@@ -634,6 +638,7 @@ void NVGFramebuffer::publishAudio()
             break;
         }
         setProperty("nvg-hdr", hdr);
+        fHdrSink = nvgfb_hdr_pick(&hc, "pq") != 0;
     }
     if (fXformArg) {   /* rotation by WindowServer: CoreDisplay proposes rotated timings (validateDetailedTiming) */
         IODisplayScalerInformation si = {};
@@ -675,6 +680,11 @@ void NVGFramebuffer::publishAudio()
         r.supportedPixelEncoding = kIORangePixelEncodingRGB444; r.supportedBitsPerColorComponent = kIORangeBitsPerColorComponent8;
         r.supportedColorimetryModes = kIORangeColorimetryNativeRGB | kIORangeColorimetrysRGB;
         r.supportedDynamicRangeModes = kIORangeDynamicRangeSDR;
+        if (fHdrArg && fHdrSink) {   /* as the reference: HDR10 timings in BT.2020/BT.2100 next to the SDR ones */
+            r.supportedBitsPerColorComponent |= kIORangeBitsPerColorComponent10;
+            r.supportedColorimetryModes |= kIORangeColorimetryBT2020 | kIORangeColorimetryBT2100;
+            r.supportedDynamicRangeModes |= kIORangeDynamicRangeHDR10;
+        }
         setProperty(kIOFBTimingRangeKey, &r, sizeof r);
     }
     char line[256];
@@ -1094,7 +1104,7 @@ IOReturn NVGFramebuffer::gHeadInfo(OSObject *o, void *args, void *, void *, void
     if (!fb->fOpened || !fb->fLit || d->active_disp == NVGFB_NO_INDEX || d->mode == NVGFB_NO_INDEX ||
         d->mode >= d->disp[d->active_disp].nmodes) { a->result = NVGFB_ERR_ARGS; return kIOReturnSuccess; }
     const struct nvgfb_mode *m = &d->disp[d->active_disp].modes[d->mode];
-    a->head = d->head; a->w = m->width; a->h = m->height;
+    a->head = d->head; nvgfb_desk_dims(d, m, &a->w, &a->h);
     a->pitch_align = d->caps.pitch_align; a->formats = d->caps.primary_formats;
     a->result = 0;
     return kIOReturnSuccess;
@@ -1474,13 +1484,14 @@ void NVGFramebuffer::clearFront()
     int pattern = 0;
     pattern = (nvgfbArgs() & NVGFB_ARG_PATTERN) != 0;
     const struct nvgfb_display *p = activeDisplay();
-    const bool modeOk = p && fD->mode < p->nmodes &&
-        p->modes[fD->mode].width <= b->width && p->modes[fD->mode].height <= b->height;
+    NvU32 vw = 0, vh = 0;
+    if (p && fD->mode < p->nmodes) nvgfb_desk_dims(fD, &p->modes[fD->mode], &vw, &vh);
+    const bool modeOk = vw && vw <= b->width && vh <= b->height;
     if (pattern && modeOk) {
         bzero(va, (size_t)b->pitch * b->height);
-        nvgfb_pattern(va, b->pitch, p->modes[fD->mode].width, p->modes[fD->mode].height);   /* the visible rectangle */
+        nvgfb_pattern(va, b->pitch, vw, vh);   /* the visible rectangle */
         FBLOG("test pattern drawn on the scanout (nvgfbpattern=1)");
-    } else if (!(modeOk && paintBootScreen(va, b->pitch, p->modes[fD->mode].width, p->modes[fD->mode].height, b->height))) {
+    } else if (!(modeOk && paintBootScreen(va, b->pitch, vw, vh, b->height))) {
         bzero(va, (size_t)b->pitch * b->height);
     }
     if (map) map->release();
@@ -1628,7 +1639,8 @@ NvU32 NVGFramebuffer::dtBase(const IODetailedTimingInformationV2 &t, const char 
     }
     struct nvgfb_dtrot_req r;
     dtReq(t, &r);
-    const int k = nvgfb_dtrot_verdict(&r, ras, n, why);
+    const bool hi = fHidpiArg && p->native < p->nmodes;
+    const int k = nvgfb_dtrot_verdict(&r, ras, n, hi ? p->modes[p->native].width : 0, hi ? p->modes[p->native].height : 0, why);
     return k < 0 ? NVGFB_NO_INDEX : map[k];
 }
 
@@ -1881,11 +1893,15 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
     strlcpy(pi->pixelFormat, IO32BitDirectPixels, sizeof pi->pixelFormat);
     NvU32 aw = 0, ah = 0;
     nvgfb_src_dims(fD, m, &aw, &ah);   /* the size WindowServer draws: sides swapped at 90/270 */
+    if (fD->desk_w && mode && dtSlot(mode) < 0) { aw = m->width; ah = m->height; }   /* a plain mode asked while a HiDPI one is on */
     {   /* a rotated timing (mode 0 = current): the turned desktop */
         const int ds = dtSlot(mode ? mode : fCurDtId);
         if (ds >= 0 && (mode || fCurDtId)) {
             nvgfb_dtrot_desktop(m->width, m->height, fDt[ds].scalerFlags, &aw, &ah);
-            pi->bytesPerRow = nvgfb_pitch(aw, 4, fD->caps.pitch_align);
+            const bool hi = fHidpiArg && !(fDt[ds].scalerFlags & NVGFB_SCALE_ROTATE_MASK) &&
+                            fDt[ds].horizontalScaled > m->width;
+            if (hi) { aw = fDt[ds].horizontalScaled; ah = fDt[ds].verticalScaled; }
+            pi->bytesPerRow = nvgfb_pitch(hi && sw > aw ? sw : aw, 4, fD->caps.pitch_align);
         }
     }
     pi->activeWidth = aw;
@@ -1924,6 +1940,27 @@ IOReturn NVGFramebuffer::setDisplayMode(IODisplayModeID mode, IOIndex depth)
     return fGate ? fGate->runAction(gSetMode, (void *)(uintptr_t)mode) : kIOReturnNotReady;
 }
 
+/* HDR10 chosen as a mode (an HDR10 timing): the sink's own luminance until IOGraphics sends content metadata. Turns off
+ * only what a mode turned on. */
+void NVGFramebuffer::hdrFromMode(bool on)
+{
+    const struct nvgfb_display *p = activeDisplay();
+    struct nvgfb_hdr_caps hc = {};
+    if (on && p && nvgfb_hdr_parse(p->edid, p->edid_len, &hc)) {
+        struct nvgfb_hdr_meta m;
+        nvgfb_hdr_meta(&hc, &m);
+        struct NvKmsHDRStaticMetadata md = {};
+        for (int i = 0; i < 3; i++) { md.displayPrimaries[i].x = m.prim_x[i]; md.displayPrimaries[i].y = m.prim_y[i]; }
+        md.whitePoint.x = m.white_x; md.whitePoint.y = m.white_y;
+        md.maxDisplayMasteringLuminance = m.max_lum; md.minDisplayMasteringLuminance = m.min_lum;
+        md.maxCLL = m.max_cll; md.maxFALL = m.max_fall;
+        fHdrByMode = nvgfb_set_hdr(fD, &md) == NVGFB_OK;
+    } else if (!on && fHdrByMode) {
+        nvgfb_set_hdr(fD, nullptr);
+        fHdrByMode = false;
+    }
+}
+
 IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
@@ -1937,10 +1974,25 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
     if (fb->fD->rot != NVKMS_ROTATION_0 && nvgfb_set_rotation(fb->fD, NVKMS_ROTATION_0) == NVGFB_OK) rotChanged = true;
     const IODisplayModeID want = (IODisplayModeID)(uintptr_t)mode;
     const IODisplayModeID dtId = fb->dtSlot(want) >= 0 ? want : 0;
-    if (fb->fLit && mi == fb->fD->mode && !rotChanged) { fb->fCurDtId = dtId; return kIOReturnSuccess; }
+    const NvU32 wasW = fb->fD->desk_w, wasH = fb->fD->desk_h;
+    NvU32 deskW = 0, deskH = 0;
+    const int slot = dtId ? fb->dtSlot(dtId) : -1;
+    if (fb->fHidpiArg && slot >= 0 && !(fb->fDt[slot].scalerFlags & NVGFB_SCALE_ROTATE_MASK) &&
+        (fb->fDt[slot].horizontalScaled > fb->fDt[slot].horizontalActive || fb->fDt[slot].verticalScaled > fb->fDt[slot].verticalActive)) {
+        deskW = fb->fDt[slot].horizontalScaled; deskH = fb->fDt[slot].verticalScaled;
+    }
+    const bool wasHdr = fb->fHdrByMode;
+    const bool hdr = fb->fHdrArg && fb->fHdrSink && slot >= 0 && fb->fDt[slot].dynamicRange == kIODynamicRangeHDR10;
+    if (fb->fLit && mi == fb->fD->mode && !rotChanged && deskW == wasW && deskH == wasH && hdr == wasHdr) { fb->fCurDtId = dtId; return kIOReturnSuccess; }
     if (fb->fHP.state == NVGFB_HP_STALE) return kIOReturnNotReady;
+    fb->fD->desk_w = deskW; fb->fD->desk_h = deskH;
+    if (hdr != wasHdr) fb->hdrFromMode(hdr);
     const IOReturn r = fb->lightMode(fb->fD->active_disp, mi);
     if (r == kIOReturnSuccess) fb->fCurDtId = dtId;
+    else {
+        fb->fD->desk_w = wasW; fb->fD->desk_h = wasH;
+        if (hdr != wasHdr) fb->hdrFromMode(wasHdr);
+    }
     if (dtId) FBLOG("rotated timing 0x%x on raster mode %u -> 0x%x", (unsigned)dtId, (unsigned)mi, (unsigned)r);
     return r;
 }

@@ -41,11 +41,3 @@ Compilado el 21-dic en wt-diario desde la punta 75b8f1f0 (contiene 9206ff7d PA4 
   tocar, md5 igual); `tools/check_paquete.sh build/reinicio16-usb` PAQUETE PASS (NMHDA: 341 símbolos, 330 en KPIs, 11
   de Lilu 1.7.3 de OpenCore); `--fuente` PAQUETE PASS; `tools/test_check_paquete.sh` 13/13.
 - Falta: el bundle NVGMetal (final52), NVGGL/NVGVideo, la firma B2 y el comando de instalación.
-
-## Audio HDMI (21-dic)
-
-- NVGFramebuffer hay que recompilarlo (asociación de audio, `nvgfb_audio.inc`); el hash de la tabla queda viejo.
-- OpenCore: añadir `NMHDA.kext` (`kernel/audio/nmhda`, después de Lilu y AppleALC) y desactivar `SimpleHDA.kext`
-  (`MinKernel` 25: en Sequoia nunca cargó). NMHDA compilado sin avisos (Lilu 1.7.2 DEBUG, MacKernelSDK 3f75008) en
-  `~/xnu-nvg-work/lilu-sdk/out/NMHDA.kext`, sha256 `5f0686a9f2deb29a9a1bf1c37f0c215dfb99da50bf0ba9c1e3d3b8a0a9f12bdd`. Sin instalar. Lilu cargado en el Mac: 1.7.3.
-- Comprobar: `sysctl debug.nmhda` y `system_profiler SPAudioDataType` (salida HDMI).
