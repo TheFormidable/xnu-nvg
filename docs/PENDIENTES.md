@@ -19,7 +19,7 @@ hoy. No se usó la GPU. Actualizado el 22-dic con las respuestas de Isaac: Aspha
 | CI "Host tests" en rojo (las 89 últimas terminadas fallaron en `unittest discover -s tests`) | nadie | |
 | Recuperación tras un fallo de GPU: probar con un Xid real y en WindowServer (`NVG_RECOVER=1`, M1/PB1) | nadie | sin validar |
 | DLSS Ray Reconstruction y máscara reactiva en el puente MetalFX | nadie | RR solo en sonda |
-| Sonido por HDMI: **no funciona** (probado por Isaac) | Arreglar el sonido por HDMI | en marcha |
+| Sonido por HDMI: **no funciona** (probado por Isaac) | Arreglar el sonido por HDMI | NMHDA compilado y NVGFramebuffer listo; instalar y probar en reinicio16 (`kernel/audio/docs/AUDIO-00-diseno.md` §5) |
 | Limpiar el repositorio (código y archivos sobrantes) | Limpiar el repositorio | en marcha |
 
 ## 2. Necesita reinicio (reinicio16)
