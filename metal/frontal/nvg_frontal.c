@@ -12,6 +12,8 @@
 #include <sys/stat.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
+#include <mach-o/getsect.h>
+#include <dlfcn.h>
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 
@@ -112,6 +114,48 @@ static int process_is_system(void)
 #endif
 }
 
+#ifdef __APPLE__
+/* a NUL-separated string table holds one of the calls that make an acceleration structure */
+static int strings_make_as(const char *p, unsigned long n)
+{
+    static const char *const sel[] = { "accelerationStructureSizesWithDescriptor:",
+                                       "newAccelerationStructureWithDescriptor:", "newAccelerationStructureWithSize:" };
+    for (const char *end = p + n; p < end; ) {
+        const char *z = memchr(p, 0, (size_t)(end - p));
+        if (!z) return 0;
+        for (size_t i = 0; i < sizeof sel / sizeof *sel; i++)
+            if (!strcmp(p, sel[i])) return 1;
+        p = z + 1;
+    }
+    return 0;
+}
+#endif
+
+/* does the application's own code (its executable and the libraries it ships; not macOS's, not this bundle) build
+ * acceleration structures: the selector is there for Objective-C (__objc_methname) and metal-cpp (__cstring) */
+static int process_uses_rt(void)
+{
+#ifdef __APPLE__
+    Dl_info self;
+    if (!dladdr((const void *)process_uses_rt, &self)) return 1;
+    for (uint32_t i = 0, count = _dyld_image_count(); i < count; i++) {
+        const char *path = _dyld_get_image_name(i);
+        const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(i);
+        if (!path || !h || (const void *)h == self.dli_fbase) continue;
+        if (strncmp(path, "/System/Applications/", 21) &&
+            (!strncmp(path, "/System/", 8) || !strncmp(path, "/usr/lib/", 9) || !strncmp(path, "/Library/Apple/", 15)))
+            continue;
+        static const char *const sect[] = { "__objc_methname", "__cstring" };
+        for (int k = 0; k < 2; k++) {
+            unsigned long n = 0;
+            const uint8_t *p = getsectiondata(h, "__TEXT", sect[k], &n);
+            if (p && strings_make_as((const char *)p, n)) return 1;
+        }
+    }
+#endif
+    return 0;
+}
+
 static int frontal_open_here(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *f, char *why, size_t why_len)
 {
@@ -119,10 +163,11 @@ static int frontal_open_here(const char *app, const char *templates, const char 
     PFN_vkGetInstanceProcAddr gipa = NULL;
     void *lk = NULL, *gi = NULL;
     if (nvg_frontal_runtime_open(app, &f->runtime, &gipa, &lk, &gi, why, why_len)) return -1;
-    /* ray tracing is on for applications and off for macOS's own processes: the driver loads its CUDA module for a device with
-     * acceleration structures (+0.5 s, +160 MB per process, README-rt.md). NVGMETAL_RAYTRACING=1 or 0 overrides. */
+    /* ray tracing is on for applications whose code builds acceleration structures and off for the rest: the driver loads
+     * its CUDA module for a device with them (+0.5 s, +146 MB per process, README-rt.md). NVGMETAL_RAYTRACING=1 or 0
+     * overrides. */
     const char *rt = getenv("NVGMETAL_RAYTRACING");
-    const int rt_on = rt ? !strcmp(rt, "1") : !process_is_system();
+    const int rt_on = rt ? !strcmp(rt, "1") : !process_is_system() && process_uses_rt();
     struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt_on ? NVG_DEV_RAY_TRACING : 0) |
                                   (getenv("NVG_GAME_GPU_PRIORITY") && process_is_game() ? NVG_DEV_GAME : 0), app,
                                   NULL, 0 };

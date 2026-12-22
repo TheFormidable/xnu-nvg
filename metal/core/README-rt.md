@@ -42,6 +42,4 @@ The probe's shader phase reports PENDING until then.
 - GPU: `tools/nvgmetal_rt` (+ `nvgmetal_rt.metal`), run with `NVGMETAL_RAYTRACING=1`. Last line `NVGMETAL_RT PASS k/n`.
 
 ## Default
-Ray tracing is enabled for applications and not for macOS's own processes (executables under /System except /System/Applications,
-/usr except /usr/local, /Library/Apple): it costs about 0.5 s and 160 MB of RAM per process (k1-results/m36-coste-20261222).
-`NVGMETAL_RAYTRACING=1` or `0` overrides.
+Ray tracing is enabled per process when the application's own images (not macOS's) name a selector that makes an acceleration structure (`accelerationStructureSizesWithDescriptor:`, `newAccelerationStructureWithDescriptor:`, `newAccelerationStructureWithSize:`); never for macOS's own processes. Cost when enabled: +0.5 s device creation and +146 MiB of private memory per process (NVIDIA loads its CUDA module). `NVGMETAL_RAYTRACING=1` or `0` overrides. A library loaded after the device is made is not seen: use the variable.

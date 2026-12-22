@@ -219,7 +219,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (MTLAccelerationStructureSizes)accelerationStructureSizesWithDescriptor:(MTLAccelerationStructureDescriptor *)descriptor
 {
     MTLAccelerationStructureSizes z = { 0, 0, 0 };
-    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (off for system processes; NVGMETAL_RAYTRACING=1 forces it)", nil); return z; }
+    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (off for system processes and apps that build no acceleration structure; NVGMETAL_RAYTRACING=1 forces it)", nil); return z; }
     struct nvg_as_desc d;
     NSMutableData *geoms = [NSMutableData data], *blas = [NSMutableData data];
     NSString *why = convert_descriptor(descriptor, &d, geoms, blas);
@@ -236,7 +236,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 }
 - (id<MTLAccelerationStructure>)nvgNewAccelerationStructureOfSize:(uint64_t)size
 {
-    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("newAccelerationStructure: ray tracing is not enabled on this device (off for system processes; NVGMETAL_RAYTRACING=1 forces it)", nil); return nil; }
+    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("newAccelerationStructure: ray tracing is not enabled on this device (off for system processes and apps that build no acceleration structure; NVGMETAL_RAYTRACING=1 forces it)", nil); return nil; }
     struct nvg_as *a = NULL;
     char err[256];
     if (nvg_as_create(self.core, size, &a, err, sizeof err)) { NVGMTLLog("newAccelerationStructure of %llu bytes refused: %s", (unsigned long long)size, err); return nil; }
@@ -365,7 +365,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (id<MTLAccelerationStructureCommandEncoder>)accelerationStructureCommandEncoder
 {
     if (!nvg_rt_supported(self.nvgDevice.core)) {
-        NVGMTLLogOnce("accelerationStructureCommandEncoder: ray tracing is not enabled on this device (off for system processes; NVGMETAL_RAYTRACING=1 forces it)", nil);
+        NVGMTLLogOnce("accelerationStructureCommandEncoder: ray tracing is not enabled on this device (off for system processes and apps that build no acceleration structure; NVGMETAL_RAYTRACING=1 forces it)", nil);
         [self failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"accelerationStructureCommandEncoder: ray tracing is not enabled on this device")];
         return nil;
     }
