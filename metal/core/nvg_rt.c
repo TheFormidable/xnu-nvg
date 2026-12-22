@@ -42,6 +42,9 @@ struct nvg_as {
      * primitive structure; shaders get its address (nvg_as_query_storage). */
     struct nvg_as *wrap;
     struct nvg_buffer *wrap_scratch, *wrap_inst;
+    /* a primitive structure's geometry intersectionFunctionTableOffsets, added to the offset of every instance of it:
+     * first geometry's offset | per-geometry step (0 or 1) << 23 (air2nvvm's intersectTable reads it back) */
+    uint32_t geo;
 };
 
 static int rt_fns(struct nvg_device *d, struct rt_dev *r)
@@ -135,6 +138,7 @@ struct fixup {
     const struct nvg_buffer *src; uint64_t src_off;
     uint32_t stride, count, itype, row_major;
     uint64_t *blas;                 /* instances: the address of each instanced structure (count of them: nblas) */
+    uint32_t *geo;                  /* their geometry offsets (struct nvg_as), in the same allocation */
     uint32_t nblas;
     uint8_t *dst;                   /* upload memory */
 };
@@ -171,6 +175,14 @@ static int commit_fixups(struct nvg_cmd *c, void *arg)
             if (index >= f->nblas) { nvg_cmd_fail(c, -1, "instance %u uses acceleration structure %u of %u", k, index, f->nblas); return -1; }
             if (nvg_as_convert_instance(m, f->itype, f->row_major, f->blas[index], f->dst + (size_t)k * 64, why, sizeof why)) {
                 nvg_cmd_fail(c, -1, "instance %u: %s", k, why); return -1;
+            }
+            if (f->geo[index]) {   /* the structure's geometry offsets ride on the instance's table offset */
+                uint8_t *o = f->dst + (size_t)k * 64 + 52;
+                uint32_t w1; memcpy(&w1, o, 4);
+                uint32_t off = (w1 & 0xffffffu) + (f->geo[index] & 0x7fffffu);
+                if (off >= 0x800000u) { nvg_cmd_fail(c, -1, "instance %u: intersection function table offset %u does not fit", k, off); return -1; }
+                w1 = (w1 & 0xff000000u) | off | (f->geo[index] & 0x800000u);
+                memcpy(o, &w1, 4);
             }
         }
     }
@@ -298,9 +310,10 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                 if (!f) goto fail;
                 f->kind = 1; f->src = desc->instances; f->src_off = desc->instances_offset; f->stride = stride; f->count = desc->ninstances;
                 f->itype = desc->instance_type; f->row_major = desc->matrix_row_major; f->dst = cpu; f->nblas = desc->nblas;
-                f->blas = calloc(desc->nblas ? desc->nblas : 1, sizeof *f->blas);
+                f->blas = calloc(desc->nblas ? desc->nblas : 1, sizeof *f->blas + sizeof *f->geo);
                 if (!f->blas) { nvg_say(why, n, "out of memory"); goto fail; }
-                for (uint32_t i = 0; i < desc->nblas; i++) f->blas[i] = nvg_as_address(desc->blas[i]);
+                f->geo = (uint32_t *)(f->blas + (desc->nblas ? desc->nblas : 1));
+                for (uint32_t i = 0; i < desc->nblas; i++) { f->blas[i] = nvg_as_address(desc->blas[i]); f->geo[i] = desc->blas[i]->geo; }
             }
             if (use_add(o, desc->instances, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
             for (uint32_t i = 0; i < desc->nblas; i++) if (use_add(o, desc->blas[i]->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ)) goto oom;
@@ -503,6 +516,16 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
     struct rt_dev *rt = rt_get(d);
     if (!rt) { nvg_cmd_fail(c, -1, "ray tracing is not enabled on this device"); return -1; }
     if (!dst || !desc) { nvg_cmd_fail(c, -1, "no acceleration structure or descriptor"); return -1; }
+    uint32_t geo = 0;
+    if (desc->type == NVG_AS_PRIMITIVE && desc->ngeom) {
+        const uint32_t o0 = desc->geom[0].ift_offset, step = desc->ngeom > 1 ? desc->geom[1].ift_offset - o0 : 0;
+        for (uint32_t i = 0; i < desc->ngeom; i++)
+            if (step > 1 || desc->geom[i].ift_offset != o0 + i * step || o0 >= 0x800000u) {
+                nvg_cmd_fail(c, -1, "geometry intersectionFunctionTableOffsets other than a constant or consecutive ones are not supported");
+                return -1;
+            }
+        geo = o0 | step << 23;
+    }
     char why[200];
     struct geoms g;
     if (geoms_make(c, d, desc, &g, why, sizeof why)) { if (!c->error) nvg_cmd_fail(c, -1, "%s", why); return -1; }
@@ -535,6 +558,7 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
     const VkAccelerationStructureBuildRangeInfoKHR *pr = g.range;
     rt->Build(nvg_cb_vk(c->cb), 1, &bi, &pr);
     dst->built = 1; dst->built_usage = desc->usage; dst->ngeom = g.n; dst->nprim = g.nprim;
+    if (desc->type == NVG_AS_PRIMITIVE) dst->geo = geo;
     rc = 0;
 done:
     geoms_free(&g);
@@ -640,7 +664,7 @@ static int copy_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst
     if (nvg_cmd_point(c, u, 2)) return -1;
     VkCopyAccelerationStructureInfoKHR ci = { VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR, NULL, src->handle, dst->handle, mode };
     rt->Copy(nvg_cb_vk(c->cb), &ci);
-    dst->built = 1; dst->built_usage = src->built_usage; dst->ngeom = src->ngeom; dst->nprim = src->nprim;
+    dst->built = 1; dst->built_usage = src->built_usage; dst->ngeom = src->ngeom; dst->nprim = src->nprim; dst->geo = src->geo;
     return 0;
 }
 int nvg_as_copy(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst)

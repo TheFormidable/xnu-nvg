@@ -72,3 +72,23 @@ kernel void rayTable(primitive_acceleration_structure accel [[buffer(0)]], devic
     intersection_result<triangle_data> res = isect.intersect(r, accel, table, p);
     out[i] = (res.type == intersection_type::triangle ? 1u : 0u) | (p.calls ? 2u : 0u);
 }
+
+// a bounding box function: accepts at distance 1 when its buffer says so
+struct RtBoxHit { bool accept [[accept_intersection]]; float distance [[distance]]; };
+[[intersection(bounding_box)]]
+RtBoxHit rtBox(const device uint *accept [[buffer(0)]])
+{
+    return { accept[0] != 0, 1.0f };
+}
+kernel void rayBox(primitive_acceleration_structure accel [[buffer(0)]], device uint *out [[buffer(1)]],
+                   intersection_function_table<> table [[buffer(2)]], uint i [[thread_position_in_grid]])
+{
+    ray r;
+    r.origin = float3((i & 1u) ? 3.0f : 0.0f, 0.0f, 1.0f);
+    r.direction = float3(0.0f, 0.0f, -1.0f);
+    r.min_distance = 0.001f;
+    r.max_distance = 10.0f;
+    intersector<> isect;
+    intersection_result<> res = isect.intersect(r, accel, table);
+    out[i] = res.type == intersection_type::bounding_box && fabs(res.distance - 1.0f) < 0.001f ? 1u : 0u;
+}

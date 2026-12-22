@@ -300,6 +300,67 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            /* bounding box function, and two geometries with consecutive intersectionFunctionTableOffsets */
+            {
+                const float ab3[6] = { -0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f };
+                id<MTLBuffer> bx = [d newBufferWithBytes:ab3 length:sizeof ab3 options:MTLResourceStorageModeShared];
+                MTLAccelerationStructureBoundingBoxGeometryDescriptor *bgd = [MTLAccelerationStructureBoundingBoxGeometryDescriptor descriptor];
+                bgd.boundingBoxBuffer = bx; bgd.boundingBoxCount = 1; bgd.boundingBoxStride = 24; bgd.opaque = NO;
+                const Vtx two[6] = { { -1, -1, 0, 0 }, { 2, -1, 0, 0 }, { 0, 2, 0, 0 }, { -1, -1, -.5f, 0 }, { 2, -1, -.5f, 0 }, { 0, 2, -.5f, 0 } };
+                id<MTLBuffer> t2 = [d newBufferWithBytes:two length:sizeof two options:MTLResourceStorageModeShared];
+                MTLAccelerationStructureTriangleGeometryDescriptor *g0 = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+                MTLAccelerationStructureTriangleGeometryDescriptor *g1 = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+                g0.vertexBuffer = t2; g0.vertexStride = sizeof(Vtx); g0.triangleCount = 1; g0.opaque = NO;
+                g1.vertexBuffer = t2; g1.vertexStride = sizeof(Vtx); g1.triangleCount = 1; g1.opaque = NO;
+                g1.vertexBufferOffset = 3 * sizeof(Vtx); g1.intersectionFunctionTableOffset = 1;
+                struct { const char *name, *kernel, *fn; NSArray *geoms; uint32_t accept, want; } cases[3] = {
+                    { "trace-box-accept", "rayBox", "rtBox", @[ bgd ], 1, 1 },
+                    { "trace-box-reject", "rayBox", "rtBox", @[ bgd ], 0, 0 },
+                    { "trace-geometry-offset", "rayTable", "rtReject", @[ g0, g1 ], 0, 3 },
+                };
+                for (int c = 0; c < 3; c++) {
+                    NSString *vn = @(cases[c].name);
+                    id<MTLFunction> kf = [lib newFunctionWithName:@(cases[c].kernel)], rf = [lib newFunctionWithName:@(cases[c].fn)];
+                    MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
+                    cd.computeFunction = kf;
+                    MTLLinkedFunctions *lf = [MTLLinkedFunctions linkedFunctions];
+                    if (rf) lf.functions = @[ rf ];
+                    cd.linkedFunctions = lf;
+                    id<MTLComputePipelineState> pt = kf && rf ? [d newComputePipelineStateWithDescriptor:cd options:0 reflection:NULL error:&err] : nil;
+                    if (!pt) { printf("%s: no pipeline: %s\n", cases[c].name, err.localizedDescription.UTF8String); check(0, vn); continue; }
+                    MTLPrimitiveAccelerationStructureDescriptor *gd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+                    gd.geometryDescriptors = cases[c].geoms;
+                    MTLAccelerationStructureSizes gz = [d accelerationStructureSizesWithDescriptor:gd];
+                    id<MTLAccelerationStructure> a3 = [d newAccelerationStructureWithDescriptor:gd];
+                    id<MTLBuffer> s3 = [d newBufferWithLength:gz.buildScratchBufferSize + 4096 options:MTLResourceStorageModePrivate];
+                    MTLIntersectionFunctionTableDescriptor *td = [MTLIntersectionFunctionTableDescriptor intersectionFunctionTableDescriptor];
+                    td.functionCount = 2;
+                    id<MTLIntersectionFunctionTable> tab = [pt newIntersectionFunctionTableWithDescriptor:td];
+                    [tab setFunction:[pt functionHandleWithFunction:rf] atIndex:0];
+                    uint32_t acc = cases[c].accept;
+                    id<MTLBuffer> ab = [d newBufferWithBytes:&acc length:4 options:MTLResourceStorageModeShared];
+                    [tab setBuffer:ab offset:0 atIndex:0];
+                    memset(out.contents, 0xff, 16);
+                    cb = [q commandBuffer];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:a3 descriptor:gd scratchBuffer:s3 scratchBufferOffset:0];
+                    [e endEncoding];
+                    id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                    [ce setComputePipelineState:pt];
+                    [ce setAccelerationStructure:a3 atBufferIndex:0];
+                    [ce setBuffer:out offset:0 atIndex:1];
+                    [ce setIntersectionFunctionTable:tab atBufferIndex:2];
+                    [ce useResource:a3 usage:MTLResourceUsageRead];
+                    [ce useResource:ab usage:MTLResourceUsageRead];
+                    [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                    [ce endEncoding];
+                    if (commit(cb, vn)) {
+                        const uint32_t *o = out.contents, want = cases[c].want;
+                        printf("%s: %u %u %u %u\n", cases[c].name, o[0], o[1], o[2], o[3]);
+                        check(o[0] == want && o[1] == 0 && o[2] == want && o[3] == 0, vn);
+                    }
+                }
+            }
             section_end("trace");
         }
         printf("NVGMETAL_RT %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);

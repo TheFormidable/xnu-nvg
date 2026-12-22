@@ -1768,7 +1768,10 @@ struct Lower {
     const unsigned as = tbl->getType()->getPointerAddressSpace();
     Value *base = B.CreatePtrToInt(tbl, i64);
     auto load64 = [&](Value *addr) { return B.CreateAlignedLoad(i64, B.CreateIntToPtr(addr, PointerType::get(X.C, as)), Align(8)); };
-    Value *off = B.CreateZExt(rqRead(q, "read_candidate_instance_contribution_to_hit_group_index", i32), i64);
+    // the instance's offset (low 23 bits) plus its structure's geometry offsets (bit 23: one entry per geometry)
+    Value *sbt = rqRead(q, "read_candidate_instance_contribution_to_hit_group_index", i32);
+    Value *off = B.CreateZExt(B.CreateAdd(B.CreateAnd(sbt, B.getInt32(0x7fffff)),
+                                          B.CreateMul(B.CreateLShr(sbt, 23), rqRead(q, "read_candidate_geometry_idx", i32))), i64);
     Value *id = load64(B.CreateAdd(base, B.CreateAdd(B.getInt64(256), B.CreateShl(off, 3))));
     Value *isTri = B.CreateICmpEQ(ct, B.getInt8(0));
     BasicBlock *tri = BasicBlock::Create(X.C, "ift.tri", F, conf), *box = BasicBlock::Create(X.C, "ift.box", F, conf);
@@ -1808,8 +1811,6 @@ struct Lower {
           else if (role == "air.geometry_id") v = rd("candidate_geometry_idx", i32);
           else if (role == "air.instance_id") v = rd("candidate_instance_idx", i32);
           else if (role == "air.user_instance_id") v = rd("candidate_instance_id", i32);
-          else if (role == "air.instance_intersection_function_table_offset") v = rd("candidate_instance_contribution_to_hit_group_index", i32);
-          else if (role == "air.geometry_intersection_function_table_offset") v = B.getInt32(0);
           else if (role == "air.min_distance") v = rd("ray_tmin", f);
           else if (role == "air.max_distance") v = rd("committed_ray_tmax", f);
           else if (role == "air.distance" && !isBox) v = rd("candidate_ray_tmax", f);

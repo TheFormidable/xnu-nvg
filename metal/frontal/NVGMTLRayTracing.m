@@ -85,10 +85,6 @@ static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g,
     o->opaque = g.opaque ? 1 : 0;
     o->allow_duplicate = g.allowDuplicateIntersectionFunctionInvocation ? 1 : 0;
     o->ift_offset = (uint32_t)g.intersectionFunctionTableOffset;
-    if (o->ift_offset) {   /* the shader's table index is the instance's offset alone (air2nvvm, intersectTable) */
-        static dispatch_once_t once;
-        dispatch_once(&once, ^{ NVGMTLLog("geometry intersectionFunctionTableOffset %lu is not applied yet", (unsigned long)g.intersectionFunctionTableOffset); });
-    }
     if (g.primitiveDataBuffer) return @"primitive data (primitiveDataBuffer) is not supported";
     if ([g isKindOfClass:[MTLAccelerationStructureTriangleGeometryDescriptor class]]) {
         MTLAccelerationStructureTriangleGeometryDescriptor *t = (MTLAccelerationStructureTriangleGeometryDescriptor *)g;
