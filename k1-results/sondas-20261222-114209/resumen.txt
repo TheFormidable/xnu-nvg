@@ -1,0 +1,2 @@
+RESUMEN: 52 PASS, 1 FAIL, 0 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/sondas-20261222-114209/checks.txt
+CHECK FAIL MTL M27 — pretrans rc=1: [ngx] (lvl 1 feat 32765) [2026-12-22 11:43:20] [NGXReadConfigFile:716] error: Invalid configuration file '(null)';[ngx] (lvl 1 feat 32765) [2026-12-22 11:43:20] [NGXReadConfigFile:716] error: Invalid configuration file '
