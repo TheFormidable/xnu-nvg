@@ -147,7 +147,7 @@ if (!reduce) {
       animate(rest, { opacity: [0, 1], y: [30, 0], duration: 1200, ease, delay: 400 });
     });
   });
-  ['.metrics', '.milestones', '.flow', '.status-grid', '.roadmap', '.manifesto', '.footer'].forEach(sel => $(sel).forEach(el => {
+  ['.metrics', '.milestones', '.shots', '.flow', '.status-grid', '.roadmap', '.manifesto', '.footer'].forEach(sel => $(sel).forEach(el => {
     const kids = [...el.children];
     utils.set(kids, { opacity: 0 });
     reveal(el, () => animate(kids, { opacity: [0, 1], y: [50, 0], rotateX: [-25, 0], scale: [.94, 1], duration: 1200, ease, delay: stagger(120) }));
