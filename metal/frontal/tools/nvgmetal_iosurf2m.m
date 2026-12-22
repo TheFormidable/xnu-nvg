@@ -1,4 +1,4 @@
-/* 64 live 1080p IOSurface textures (8294400 bytes, 0x7f0000 of video memory): each must read back its CPU pattern on the
+/* 64 live IOSurface textures (default 1080p, 0x7f0000 of video memory): each must read back its CPU pattern on the
  * GPU. Reservations that start on 2 MiB were left unbacked (22-dic): those planes read as zero.
  * clang -fobjc-arc -framework Metal -framework Foundation -framework IOSurface -framework IOKit nvgmetal_iosurf2m.m
  * run: ./nvgmetal_iosurf2m NVGMetal.bundle   (the bundle as in nvgmetal_rt) */
@@ -7,12 +7,14 @@
 #import <IOSurface/IOSurface.h>
 #import <IOKit/IOKitLib.h>
 
-enum { W = 1920, H = 1080, N = 64 };
+enum { N = 64 };
+static int W = 1920, H = 1080;   /* optional argv: width height (other sizes off the 2 MiB grid) */
 
 int main(int argc, char **argv)
 {
     @autoreleasepool {
-        if (argc < 2) { printf("usage: nvgmetal_iosurf2m NVGMetal.bundle\n"); return 2; }
+        if (argc < 2) { printf("usage: nvgmetal_iosurf2m NVGMetal.bundle [width height]\n"); return 2; }
+        if (argc > 3) { W = atoi(argv[2]); H = atoi(argv[3]); }
         NSBundle *bundle = [NSBundle bundleWithPath:@(argv[1])];
         NSError *err = nil;
         if (![bundle loadAndReturnError:&err]) { printf("bundle: %s\n", err.description.UTF8String); return 2; }
