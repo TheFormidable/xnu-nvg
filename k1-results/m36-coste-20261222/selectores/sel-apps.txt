@@ -1,0 +1,8 @@
+Brave Browser.app: (ninguno)
+Claude.app: (ninguno)
+Antigravity.app: (ninguno)
+sklauncher.app: (ninguno)
+Firefox.app: accelerationStructureSizesWithDescriptor: supportsRaytracing supportsRaytracingFromRender 
+No Man's Sky.app: (ninguno)
+/Applications/Asphalt 8+.app/Contents/MacOS/Asphalt 8+: no existe
+Asphalt 8+.app: (ninguno)

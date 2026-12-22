@@ -1,0 +1,58 @@
+Selectores supportsRaytracing / supportsRaytracingFromRender / accelerationStructureSizesWithDescriptor:
+-- sistema (selrefs de la imagen cargada, selrefs.m):
+/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight (1649 selrefs): (ninguno)
+/System/Library/Frameworks/Metal.framework/Versions/A/Metal (3948 selrefs): accelerationStructureSizesWithDescriptor: supportsRaytracing supportsRaytracingFromRender 
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/MetalPerformanceShaders (7 selrefs): (ninguno)
+/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore (2648 selrefs): (ninguno)
+/usr/lib/swift/libswiftMetal.dylib (214 selrefs): accelerationStructureSizesWithDescriptor: supportsRaytracing supportsRaytracingFromRender 
+/usr/lib/swift/libswiftQuartzCore.dylib (4 selrefs): (ninguno)
+/System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage (4326 selrefs): (ninguno)
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSCore.framework/Versions/A/MPSCore (626 selrefs): (ninguno)
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSImage.framework/Versions/A/MPSImage (411 selrefs): (ninguno)
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSNeuralNetwork.framework/Versions/A/MPSNeuralNetwork (1288 selrefs): (ninguno)
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSMatrix.framework/Versions/A/MPSMatrix (210 selrefs): (ninguno)
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSRayIntersector.framework/Versions/A/MPSRayIntersector (409 selrefs): (ninguno)
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSNDArray.framework/Versions/A/MPSNDArray (651 selrefs): (ninguno)
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSFunctions.framework/Versions/A/MPSFunctions (90 selrefs): (ninguno)
+/System/Library/Frameworks/MetalPerformanceShaders.framework/Versions/A/Frameworks/MPSBenchmarkLoop.framework/Versions/A/MPSBenchmarkLoop (898 selrefs): accelerationStructureSizesWithDescriptor: supportsRaytracing supportsRaytracingFromRender 
+/System/Library/PrivateFrameworks/MetalTools.framework/Versions/A/MetalTools (2633 selrefs): supportsRaytracing accelerationStructureSizesWithDescriptor: supportsRaytracingFromRender 
+/System/Library/Frameworks/MetalPerformanceShadersGraph.framework/Versions/A/MetalPerformanceShadersGraph (1690 selrefs): (ninguno)
+/System/Library/Frameworks/MetalFX.framework/Versions/A/MetalFX (317 selrefs): (ninguno)
+/System/Library/Frameworks/MetalKit.framework/Versions/A/MetalKit (419 selrefs): (ninguno)
+/usr/lib/swift/libswiftCoreImage.dylib (0 selrefs): (ninguno)
+/System/Library/Frameworks/SceneKit.framework/Versions/A/SceneKit (5246 selrefs): accelerationStructureSizesWithDescriptor: supportsRaytracing supportsRaytracingFromRender 
+/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation (0 selrefs): (ninguno)
+/System/Library/Frameworks/RealityKit.framework/Versions/A/RealityKit (319 selrefs): accelerationStructureSizesWithDescriptor: supportsRaytracing supportsRaytracingFromRender 
+/usr/lib/swift/libswiftMetalKit.dylib (1 selrefs): (ninguno)
+/System/Library/PrivateFrameworks/AVFoundationCF.framework/Versions/A/AVFoundationCF (55 selrefs): (ninguno)
+/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit (6515 selrefs): (ninguno)
+/System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebKitLegacy.framework/Versions/A/WebKitLegacy (4752 selrefs): (ninguno)
+/System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebCore.framework/Versions/A/Frameworks/libwebrtc.dylib (274 selrefs): (ninguno)
+/System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebCore.framework/Versions/A/WebCore (2586 selrefs): (ninguno)
+/System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebCore.framework/Versions/A/Frameworks/libANGLE-shared.dylib (263 selrefs): (ninguno)
+/usr/lib/swift/libswiftAVFoundation.dylib (145 selrefs): (ninguno)
+-- apps (strings):
+Brave Browser.app: (ninguno)
+Claude.app: (ninguno)
+Antigravity.app: (ninguno)
+sklauncher.app: (ninguno)
+Firefox.app: accelerationStructureSizesWithDescriptor: supportsRaytracing supportsRaytracingFromRender 
+No Man's Sky.app: (ninguno)
+/Applications/Asphalt 8+.app/Contents/MacOS/Asphalt 8+: no existe
+Asphalt 8+.app: (ninguno)
+-- rthook (m36def, hooks en NVGMTLDevice tras crear el dispositivo):
+inicio 2026-12-22T02:43:34Z
+fin 2026-12-22T02:43:39Z
+clase NVGMTLDevice supportsRaytracing: enganchado
+clase NVGMTLDevice supportsRaytracingFromRender: enganchado
+clase NVGMTLDevice accelerationStructureSizesWithDescriptor:: enganchado
+PASO cola creada 0x7f81f6813a80
+PASO MPSSupportsMTLDevice 1
+HOOK supportsRaytracingFromRender fase=CIContext llamador=-[_MTLDeviceFeatureQueries initWithDevice:] (Metal)
+HOOK supportsRaytracing fase=CIContext llamador=h1 (rthook)
+PASO CIContext render ok
+PASO CAMetalLayer
+PASO MTKView
+PASO MTKTextureLoader
+PASO MPS blur ok
+RTHOOK fin

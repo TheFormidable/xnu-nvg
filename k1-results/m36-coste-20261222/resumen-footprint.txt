@@ -1,0 +1,14 @@
+M36 footprint: rtcost (RTCOST_SLEEP) contra build/m36def (f2f5caea, 620.85.02, B2, sin instalar), NVGMETAL_RAYTRACING=0 y =1, 3 veces; footprint(1) y vmmap -wide del 1er proceso, footprint del 2o vivo a la vez, vm_stat (activas+inactivas+wired+compresor)
+inicio 2026-12-22T02:39:34Z
+fin 2026-12-22T02:40:45Z
+modo run fp1_mib privdirty1_mib shareddirty1_mib fp2_mib usado_base usado_1 usado_2 delta1 delta2
+rt=0 1 225 78 109 209 32450 32678 32602 228 -76
+rt=1 1 359 83 220 356 32200 32724 32722 524 -2
+rt=0 2 218 71 109 219 31730 32077 32455 347 378
+rt=1 2 363 87 220 369 31358 32222 32728 864 506
+rt=0 3 192 44 109 220 31758 32076 31619 318 -457
+rt=1 3 352 76 220 377 31140 32131 32714 991 583
+rt=0 media: phys_footprint 1o 212 MiB, 2o 216 MiB; vmmap sucia privada (PRV+COW) 64 MiB, sucia compartida (SHM, IOKit de la GPU) 109 MiB; vm_stat +1o 298 MiB, +2o -52 MiB
+rt=1 media: phys_footprint 1o 358 MiB, 2o 367 MiB; vmmap sucia privada (PRV+COW) 82 MiB, sucia compartida (SHM, IOKit de la GPU) 220 MiB; vm_stat +1o 793 MiB, +2o 362 MiB
+Categorias footprint (media 1o proceso): untagged VM_ALLOCATE 69 -> 164 MiB, IOKit 39 -> 56 MiB; MALLOC ~igual
+Xid NVRM: 0
