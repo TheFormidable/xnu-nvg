@@ -358,6 +358,21 @@ static int edid_other_sink(const struct nvgfb_display *a, const struct nvgfb_dis
     return 0;
 }
 
+NvBool nvgfb_edid_valid(const NvU8 *e, NvU32 n)
+{
+    static const NvU8 hdr[8] = { 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0 };
+    NvU32 i, b;
+    if (!e || n < 128 || n % 128) return NV_FALSE;
+    for (i = 0; i < 8; i++) if (e[i] != hdr[i]) return NV_FALSE;
+    if (n / 128 != (NvU32)e[126] + 1u) return NV_FALSE;
+    for (b = 0; b < n; b += 128) {
+        NvU8 sum = 0;
+        for (i = 0; i < 128; i++) sum = (NvU8)(sum + e[b + i]);
+        if (sum) return NV_FALSE;
+    }
+    return NV_TRUE;
+}
+
 static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvBool guarded, NvBool confirm_offline)
 {
     NvKmsKapiDisplay handles[NVGFB_MAX_DISPLAYS];
@@ -434,7 +449,14 @@ static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvB
     if (active != NVGFB_NO_INDEX) {
         for (i = 0; i < n; i++)
             if (list[i].handle == active && list[i].connected && (!guarded || list[i].nmodes)) still = i;
-        if (still != NVGFB_NO_INDEX && edid_other_sink(&d->disp[d->active_disp], &list[still])) {
+        const struct nvgfb_display *was = &d->disp[d->active_disp];
+        /* 22-dic: an HDMI plug read mid-insertion left a malformed EDID and only NVKMS's fallback modes (800x600, black
+         * on the monitor); the next reads were good, but the guard kept the old list (STALE) and stopped. As the
+         * reference does with any EDID that differs on reconnect: a valid EDID that replaces an invalid one is taken
+         * with its modes and the head is lit again, the same path as another monitor on the port. */
+        const NvBool repaired = still != NVGFB_NO_INDEX && !nvgfb_edid_valid(was->edid, was->edid_len) &&
+                                nvgfb_edid_valid(list[still].edid, list[still].edid_len);
+        if (still != NVGFB_NO_INDEX && (repaired || edid_other_sink(was, &list[still]))) {
             /* C-154: another monitor on the same port, its disconnect never seen. Its EDID and modes are taken and the
              * active display is gone (the caller lights the new one); keeping the old mode IDs would leave macOS with
              * the previous monitor's name and modes. */
@@ -516,7 +538,8 @@ enum nvgfb_status nvgfb_enumerate_guarded(struct nvgfb_dev *d, NvU32 *changed, N
 }
 
 /* Bounded policy: no busy retry and no false offline. After the finite
- * automatic attempts, a genuine HPD or explicit probe can recover. */
+ * fast attempts, a slow probe keeps going (22-dic: a reconnect after the
+ * last fast retry was never seen), besides a genuine HPD. */
 NvU32 nvgfb_hp_step(struct nvgfb_hp *hp, NvU32 changed, NvBool expired)
 {
     if (changed & NVGFB_CHANGED_PENDING) {
@@ -527,7 +550,7 @@ NvU32 nvgfb_hp_step(struct nvgfb_hp *hp, NvU32 changed, NvBool expired)
     } else {
         hp->state = NVGFB_HP_READY; hp->retries = 0; return 0;
     }
-    if (hp->retries >= NVGFB_HP_RETRIES) return 0;
+    if (hp->retries >= NVGFB_HP_RETRIES) return NVGFB_HP_SLOW_MS;   /* never stop listening: an HPD can be missed */
     hp->retries++;
     return NVGFB_HP_RETRY_MS;
 }

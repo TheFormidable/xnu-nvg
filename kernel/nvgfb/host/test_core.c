@@ -29,6 +29,7 @@ static struct {
     struct NvKmsKapiRequestedModeSetConfig last_cfg;
     int refuse_commit;
     int edid_alt;       /* display 0 answers another monitor's EDID (vendor, product, serial) on the same port */
+    int edid_real;      /* display 0: 1 a valid 2-block EDID, 2 the same with a bad base-block checksum */
     int mem_live, surf_live, maps_live;
     struct fake_mem *last_mem; struct fake_surf *last_surf;
     void (*cb)(const struct NvKmsKapiEvent *); void *priv;
@@ -82,6 +83,17 @@ static NvBool f_dynamic(struct NvKmsKapiDevice *d, struct NvKmsKapiDynamicDispla
         p->edid.bufferSize = 256;
         for (int b = 0; b < 256; b++) p->edid.buffer[b] = (NvU8)(b ^ i);
         if (i == 0 && F.edid_alt) for (int b = 8; b < 18; b++) p->edid.buffer[b] ^= 0x55;
+        if (i == 0 && F.edid_real) {
+            static const NvU8 hdr[8] = { 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0 };
+            for (int b = 0; b < 8; b++) p->edid.buffer[b] = hdr[b];
+            p->edid.buffer[126] = 1;
+            for (int blk = 0; blk < 256; blk += 128) {
+                NvU8 sum = 0;
+                for (int b = 0; b < 127; b++) sum = (NvU8)(sum + p->edid.buffer[blk + b]);
+                p->edid.buffer[blk + 127] = (NvU8)(0u - sum);
+            }
+            if (F.edid_real == 2) p->edid.buffer[127] ^= 1;
+        }
     }
     return NV_TRUE;
 }
@@ -752,11 +764,12 @@ int main(void)
         for (NvU32 i = 0; i < NVGFB_HP_RETRIES; i++)
             CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == NVGFB_HP_RETRY_MS);
         CHECK(hp.state == NVGFB_HP_DEGRADED && !nvgfb_hp_can_flip(&hp));
-        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == 0);
-        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == 0);
-        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_STALE, NV_TRUE) == 0 && nvgfb_hp_can_flip(&hp));
-        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == 0 && !nvgfb_hp_can_flip(&hp));
-        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_STALE, NV_TRUE) == 0 && nvgfb_hp_can_flip(&hp));
+        /* past the fast retries the probe goes on, slowly (22-dic: it stopped and a reconnect was never seen) */
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == NVGFB_HP_SLOW_MS);
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == NVGFB_HP_SLOW_MS);
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_STALE, NV_TRUE) == NVGFB_HP_SLOW_MS && nvgfb_hp_can_flip(&hp));
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_PENDING, NV_TRUE) == NVGFB_HP_SLOW_MS && !nvgfb_hp_can_flip(&hp));
+        CHECK(nvgfb_hp_step(&hp, NVGFB_CHANGED_STALE, NV_TRUE) == NVGFB_HP_SLOW_MS && nvgfb_hp_can_flip(&hp));
         CHECK(nvgfb_hp_step(&hp, 0, NV_TRUE) == 0 && hp.state == NVGFB_HP_READY && !hp.retries);
     }
     /* Real active timing remains, another advertised mode is absent. */
@@ -806,6 +819,29 @@ int main(void)
         CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0);
         /* the same monitor whose EDID changes in place (same identity) keeps the guarded path */
         F.edid_alt = 0; F.nmodes = saved;
+        CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK);
+    }
+
+    /* 22-dic: an HDMI plug read mid-insertion gives a malformed EDID and fallback modes; the next good read (same
+     * monitor, other mode list) is taken and the head lit again, instead of STALE forever */
+    {
+        CHECK(nvgfb_edid_valid(NULL, 0) == NV_FALSE);
+        int saved = F.nmodes;
+        F.edid_real = 2; F.nmodes = saved - 1;
+        CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK);
+        NvU32 di = 0;   /* the port the plug went into */
+        CHECK(!nvgfb_edid_valid(D.disp[0].edid, D.disp[0].edid_len));
+        CHECK(nvgfb_light(&D, di, D.disp[0].native) == NVGFB_OK && D.active_disp == 0);
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0);   /* still bad: nothing */
+        F.edid_real = 1; F.nmodes = saved;
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK);
+        CHECK((changed & NVGFB_CHANGED_ACTIVE) && (changed & NVGFB_CHANGED_EDID) && D.active_disp == NVGFB_NO_INDEX);
+        CHECK(nvgfb_edid_valid(D.disp[0].edid, D.disp[0].edid_len));
+        CHECK(nvgfb_light(&D, 0, D.disp[0].native) == NVGFB_OK && D.active_disp == 0);
+        /* valid to valid on the same monitor keeps the guarded path (a mode list change alone is STALE, not a relight) */
+        F.nmodes = saved - 1;
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && !(changed & NVGFB_CHANGED_ACTIVE));
+        F.nmodes = saved; F.edid_real = 0;
         CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK);
     }
 

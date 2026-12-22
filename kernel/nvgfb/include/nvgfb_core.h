@@ -271,9 +271,14 @@ enum nvgfb_hp_state { NVGFB_HP_READY, NVGFB_HP_DEBOUNCE, NVGFB_HP_DEGRADED, NVGF
 #define NVGFB_HP_RETRIES 3u
 #define NVGFB_HP_DEBOUNCE_MS 2000u
 #define NVGFB_HP_RETRY_MS 5000u
+#define NVGFB_HP_SLOW_MS 30000u   /* after the fast retries: keep probing, slowly, until the link is settled */
 struct nvgfb_hp { enum nvgfb_hp_state state; NvU32 retries; };
 NvU32 nvgfb_hp_step(struct nvgfb_hp *hp, NvU32 changed, NvBool expired); /* delay ms; 0 = event only */
 NvBool nvgfb_hp_can_flip(const struct nvgfb_hp *hp);
+/* EDID 1.x as a sink sends it: the 8-byte header, base block byte 126 matching the extension count, every 128-byte
+ * block summing to 0. An HDMI plug read mid-insertion gives NVKMS a malformed one; NVKMS then validates only its
+ * fallback modes (640x480, 800x600, 1024x768). */
+NvBool nvgfb_edid_valid(const NvU8 *e, NvU32 n);
 enum nvgfb_status nvgfb_enumerate_guarded(struct nvgfb_dev *d, NvU32 *changed, NvBool confirm_offline);
 
 /* First phase policy: one display. Internal panel first, then the lowest physical connector index; MST last. */

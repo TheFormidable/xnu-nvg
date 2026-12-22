@@ -155,6 +155,8 @@ class NVGFramebuffer : public IOFramebuffer {
     void publishDeferred();
     struct nvgau_ports *fAudio = nullptr;           /* display audio per connector (kernel/audio), allocated on first use */
     void publishAudio();                            /* after every enumeration: ELD per HDMI/DP connector, registry line */
+    void publishEdid();                             /* after every enumeration: the active display's EDID as NVKMS read it */
+    UInt32 fEdidRereads = 0;                        /* re-reads asked for while that EDID is malformed */
     thread_call_t fAudCall = nullptr;               /* nvgfb_audio.inc */
     uint8_t fAudCodec[4] = {};
     bool fAudValid = false, fAudExact = false;
@@ -601,6 +603,38 @@ void NVGFramebuffer::stop(IOService *provider)
 /* Display audio, F5 of kernel/audio/docs: from the EDID NVKMS read, decide per HDMI/DP connector whether the sink takes
  * audio and which ELD the HDA pin must show, and publish it (property "nvg-audio") for the audio side and for K1
  * checks. Nothing is written to the hardware here: the RM programs the ELD itself. Needs no KAPI call. */
+/* 22-dic: a plug read mid-insertion left a malformed EDID, fallback modes only and a black monitor; nothing showed
+ * which bytes NVKMS had. The EDID is published as read (NVGFBEDID, NVGFBEDIDValid), and while it is malformed the
+ * hotplug path asks again, 2 s apart, a bounded number of times: NVKMS reads the sink again on each query, and the
+ * core takes a good EDID that replaces a malformed one and lights the head again with its native mode. */
+enum { NVGFB_EDID_REREADS = 15, NVGFB_EDID_REREAD_MS = 2000 };
+void NVGFramebuffer::publishEdid()
+{
+    const NvU32 a = fD->active_disp;
+    if (a == NVGFB_NO_INDEX || a >= fD->ndisplays || !fD->disp[a].connected) {
+        removeProperty("NVGFBEDID"); removeProperty("NVGFBEDIDValid"); fEdidRereads = 0;
+        return;
+    }
+    const struct nvgfb_display *p = &fD->disp[a];
+    OSData *e = OSData::withBytes(p->edid, p->edid_len);
+    if (e) { setProperty("NVGFBEDID", e); e->release(); }
+    const bool ok = nvgfb_edid_valid(p->edid, p->edid_len);
+    setProperty("NVGFBEDIDValid", ok ? kOSBooleanTrue : kOSBooleanFalse);
+    if (ok) { fEdidRereads = 0; return; }
+    if (fEdidRereads >= NVGFB_EDID_REREADS || !fHotplugCall || fStopping) return;
+    fEdidRereads++;
+    NvU8 sum = 0;
+    for (NvU32 i = 0; i < 128 && i < p->edid_len; i++) sum = (NvU8)(sum + p->edid[i]);
+    FBLOG("EDID malformed (%u B, bytes %02x %02x, block 0 sum %02x, ext %u): re-read %u/%u in %u ms",
+          (unsigned)p->edid_len, p->edid_len > 1 ? p->edid[0] : 0u, p->edid_len > 1 ? p->edid[1] : 0u, (unsigned)sum,
+          p->edid_len >= 128 ? (unsigned)p->edid[126] : 0u, (unsigned)fEdidRereads, (unsigned)NVGFB_EDID_REREADS,
+          (unsigned)NVGFB_EDID_REREAD_MS);
+    uint64_t next;
+    clock_interval_to_deadline(NVGFB_EDID_REREAD_MS, kMillisecondScale, &next);
+    retain();
+    if (thread_call_enter_delayed(fHotplugCall, next)) release();
+}
+
 void NVGFramebuffer::publishAudio()
 {
     if (!fD) return;
@@ -933,6 +967,7 @@ IOReturn NVGFramebuffer::gHotplug(OSObject *o, void *notification, void *, void 
         if (di != NVGFB_NO_INDEX && fb->lightMode(di, nvgfb_start_mode(&fb->fD->disp[di], nvgfbHz())) == kIOReturnSuccess) changed |= NVGFB_CHANGED_ACTIVE;
         else if (di != NVGFB_NO_INDEX && !fb->fEverLit) fb->bootLookAgain();   /* F18: the first mode set refused again */
     }
+    fb->publishEdid();                           /* after a relight too: the EDID of the display now active */
     if (changed && notification) *static_cast<bool *>(notification) = true;
     return kIOReturnSuccess;
 }
@@ -1310,6 +1345,7 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
         FBLOG("first mode set refused (0x%x): dark for now, trying again in 3 s", r);
         fb->bootLookAgain();
     }
+    fb->publishEdid();
     return kIOReturnSuccess;
 }
 
