@@ -27,6 +27,7 @@ publicar versiones o licencia, y todo lo irreversible.
 | D17 | 22-dic 09:40 | Limpieza: omitir `kernel-ws.txt` | Sí |
 | D18 | 22-dic 09:40 | Limpieza PC11: solo mover las pruebas a `native/tests` | Sí |
 | D19 | 22-dic 09:40 | Limpieza PC2 y PC10: sin más cambios | Sí |
+| D20 | 22-dic 09:42 | Optimización: hechos los puntos 1 a 6 (la tarjeta recomendaba 1 a 3; ver nota) | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -150,3 +151,11 @@ Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Inst
 - **D17, `kernel-ws.txt`.** Tomada: omitirlo (log de sistema sin filtrar; sigue en su rama). Otra: incluirlo. Deshacer: traerlo de su rama.
 - **D18, PC11.** Tomada: solo las pruebas a `native/tests`; `air2nvvm.cpp` sin partir (otros hilos lo editan) y los `.py` sin mover (rutas del Mac). Otra: hacerlo ya. Deshacer: pedirlo.
 - **D19, PC2 y PC10.** Tomada: sin más cambios porque alteran el comportamiento. Otra: borrar ya los opt-in. Deshacer: pedirlo.
+
+### D20 · 22-dic 09:42Z · «auditoría de optimización»
+
+- **Opciones de la tarjeta:** A (recomendada): puntos 1, 2 y 3. B: solo 2 y 3 (solo scripts). C: todo, 1 a 6.
+- **Tomada:** 1 a 3 antes; ahora ccache para RM/UVM y 4 a 6 (`af8a1a4`, sin Mac ni GPU).
+- **Nota:** el hilo informa «se tomó la recomendada», pero 4 a 6 iban solo en la opción C.
+- **Detalle:** 4) modo «sondas DIR» sin instalar (otra: instalar el bundle suelto, descartada por la norma de un solo reinicio). 5) los eventos con éxito van solo al anillo y los fallos se imprimen igual (otra: dejarlo). 6) registros de más de 2 MB comprimidos en `.gz` sin reescribir historial (otras: borrarlos o moverlos a otro repositorio).
+- **Deshacer:** `git revert af8a1a4` (quita ccache y 4 a 6).
