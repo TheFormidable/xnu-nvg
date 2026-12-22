@@ -433,6 +433,14 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            {   /* a heap's structure is charged to it */
+                MTLHeapDescriptor *hd = [MTLHeapDescriptor new];
+                hd.size = 1 << 20; hd.storageMode = MTLStorageModePrivate;
+                id<MTLHeap> hp = [d newHeapWithDescriptor:hd];
+                NSUInteger before = hp.usedSize;
+                id<MTLAccelerationStructure> ha = [hp newAccelerationStructureWithSize:4096];
+                check(ha && ha.heap == hp && hp.usedSize >= before + 4096, @"heap structure is charged to its heap");
+            }
             section_end("trace");
         }
         printf("NVGMETAL_RT %s %d/%d\n", failed ? "FAIL" : "PASS", checks - failed, checks);

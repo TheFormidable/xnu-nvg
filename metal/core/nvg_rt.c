@@ -172,7 +172,8 @@ static struct rt_cmd *rtc_get(struct nvg_cmd *c)
 struct vkfmt { uint32_t metal; VkFormat vk; uint32_t bytes, comp; };
 static const struct vkfmt vk_formats[] = {
     { NVG_AS_VF_FLOAT3, VK_FORMAT_R32G32B32_SFLOAT, 12, 4 }, { NVG_AS_VF_FLOAT2, VK_FORMAT_R32G32_SFLOAT, 8, 4 },
-    { NVG_AS_VF_HALF4, VK_FORMAT_R16G16B16A16_SFLOAT, 8, 2 }, { NVG_AS_VF_HALF2, VK_FORMAT_R16G16_SFLOAT, 4, 2 },
+    { NVG_AS_VF_HALF4, VK_FORMAT_R16G16B16A16_SFLOAT, 8, 2 },
+    { NVG_AS_VF_HALF3, VK_FORMAT_R16G16B16A16_SFLOAT, 6, 2 },   /* the hardware ignores w */ { NVG_AS_VF_HALF2, VK_FORMAT_R16G16_SFLOAT, 4, 2 },
     { NVG_AS_VF_SHORT4N, VK_FORMAT_R16G16B16A16_SNORM, 8, 2 }, { NVG_AS_VF_SHORT2N, VK_FORMAT_R16G16_SNORM, 4, 2 },
 };
 static const struct vkfmt *fmt_of(uint32_t metal)
@@ -299,7 +300,7 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
         if (s->count > cap->as_max_primitives) { nvg_say(why, n, "geometry %u has %u primitives, the device builds %llu", i, s->count, (unsigned long long)cap->as_max_primitives); goto fail; }
         if (s->kind == NVG_AS_GEOM_TRIANGLES) {
             const struct vkfmt *f = fmt_of(s->vertex_format);
-            if (!f) { nvg_say(why, n, "geometry %u: vertex format %u cannot be built from (Float2, Float3, Half2, Half4, Short2Normalized, Short4Normalized)", i, s->vertex_format); goto fail; }
+            if (!f) { nvg_say(why, n, "geometry %u: vertex format %u cannot be built from (Float2, Float3, Half2, Half3, Half4, Short2Normalized, Short4Normalized)", i, s->vertex_format); goto fail; }
             uint32_t stride = s->vertex_stride ? s->vertex_stride : f->bytes;
             uint32_t comp = f->comp;
             if (stride < f->bytes || stride % comp) { nvg_say(why, n, "geometry %u: vertex stride %u", i, stride); goto fail; }

@@ -41,7 +41,7 @@ enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2 };
 enum { NVG_AS_INSTANCE_DEFAULT = 0, NVG_AS_INSTANCE_USER_ID = 1 };        /* Motion (2), Indirect (3), IndirectMotion (4): refused */
 /* MTLAttributeFormat values a vertex position can have (Vulkan builds from Float2, Float3, Half2, Half4, Short2/4Normalized) */
 enum { NVG_AS_VF_HALF2 = 25, NVG_AS_VF_HALF4 = 27, NVG_AS_VF_FLOAT2 = 29, NVG_AS_VF_FLOAT3 = 30,
-       NVG_AS_VF_SHORT2N = 22, NVG_AS_VF_SHORT4N = 24 };
+       NVG_AS_VF_HALF3 = 26, NVG_AS_VF_SHORT2N = 22, NVG_AS_VF_SHORT4N = 24 };
 
 struct nvg_as_geometry {
     uint32_t kind;                              /* NVG_AS_GEOM_* */

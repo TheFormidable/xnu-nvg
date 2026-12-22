@@ -9,7 +9,7 @@
  * proprietary driver loads its CUDA module for a device with acceleration structures, which WindowServer and games that do
  * not ray trace must not pay. Without it every call below is refused with that reason.
  * Refused with the reason, never pretended: motion blur, curves, indirect instance descriptors and primitive data.
- * A heap's acceleration structures are made outside its memory, and intersection
+ * A heap is charged for its acceleration structures, which keep their own memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
 #import "NVGMTLInternal.h"
 #import "NVGMTLRayTracing.h"
@@ -27,8 +27,10 @@ static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
     NVGMTLDevice *_device;
     struct nvg_as *_as;
     NSString *_label;
+    id<MTLBuffer> _place;
 }
 @synthesize label = _label;
+- (void)setNvgPlace:(id<MTLBuffer>)place { _place = place; }
 - (instancetype)initWithDevice:(NVGMTLDevice *)device as:(struct nvg_as *)as
 {
     if (!(self = [super init])) { nvg_as_destroy(device.core, as); return nil; }
@@ -47,8 +49,8 @@ static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 - (MTLCPUCacheMode)cpuCacheMode { return MTLCPUCacheModeDefaultCache; }
 - (MTLHazardTrackingMode)hazardTrackingMode { return MTLHazardTrackingModeTracked; }
 - (NSUInteger)allocatedSize { return (NSUInteger)nvg_as_size(_as); }
-- (id<MTLHeap>)heap { return nil; }
-- (NSUInteger)heapOffset { return 0; }
+- (id<MTLHeap>)heap { return _place.heap; }
+- (NSUInteger)heapOffset { return _place.heapOffset; }
 - (BOOL)isAliasable { return NO; }
 - (void)makeAliasable {}
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }
