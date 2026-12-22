@@ -13,7 +13,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio17-usb`** (22-dic, desde el USB K1, NVIDIA 620.85.02; final56, b54c34d7; comando y vuelta atrás en `k1-results/reinicio17-prep/LEEME.md`). Isaac lo ha arrancado; las comprobaciones sobre el sistema arrancado aún no están subidas.
+**Arranque actual: `reinicio17-usb`** (22-dic, desde el USB K1, NVIDIA 620.85.02; final56, b54c34d7; comando y vuelta atrás en `k1-results/reinicio17-prep/LEEME.md`). Isaac arrancó hoy; falta confirmar qué quedó cargado y pasar la tanda sobre lo instalado.
 - Antes de instalar, final56 pasó en GPU: 78 PASS, 2 FAIL (Xid ajenos anteriores y BAR1 fuera del registro) y 10 SKIP.
 - **Base comprobada anterior, `reinicio16c`** (b54d6cf6→4d8bf733): tanda instalada **79 PASS, 0 FAIL, 11 SKIP, 0 Xid**, sin DPMS, `k1_diario` ni CUDA (`k1-results/reinicio16c-post/`).
 - Nuevo desde reinicio16:
