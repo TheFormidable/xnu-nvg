@@ -5,6 +5,7 @@
  *
  * Capability answers stay those of M3 until the GPU probe (tools/nvgmetal_args.m) passes on the RTX: argument buffers
  * Tier 1, no function pointers, no dynamic libraries, no indirect command buffers. */
+#import "NVGMTLInternal.h"
 #import "NVGMTLArguments.h"
 #if __has_include("NVGMTLTextures.h")
 #import "NVGMTLRayTracing.h"   /* acceleration structures in useResource */
@@ -18,17 +19,6 @@
 #include "nvg_shader.h"   /* nvg_shader_keep_refused */
 
 /* each kind of refusal logged once per process (an app may call it every frame) */
-static void log_once(const char *what, NSString *detail)
-{
-    static NSMutableSet<NSString *> *seen;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ seen = [NSMutableSet new]; });
-    NSString *k = @(what);
-    BOOL first;
-    @synchronized(seen) { first = ![seen containsObject:k]; if (first) [seen addObject:k]; }
-    if (first) NVGMTLLog("%s%s%s", what, detail ? ": " : "", detail ? detail.UTF8String : "");
-}
-
 /* ==== no-copy buffers ============================================================================================== */
 /* A Shared buffer over the app's own pages. Not an NVGMTLBuffer subclass: that class destroys its nvg_buffer itself,
  * and this one must free the import and run the app's deallocator after the GPU (nvg_args_nocopy_destroy). It answers
@@ -107,7 +97,7 @@ static void run_deallocator(void *x)
     return NVGMTLTextureOnBuffer(self, _b, d, o, r, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT);
 #else
     (void)d; (void)o; (void)r;
-    log_once("a texture over a no-copy buffer needs the textures package", nil);
+    NVGMTLLogOnce("a texture over a no-copy buffer needs the textures package", nil);
     return nil;
 #endif
 }
@@ -168,7 +158,7 @@ static void run_deallocator(void *x)
     _buffer = buffer; _base = NULL; _room = 0;
     if (!buffer) return;
     uint8_t *p = buffer.contents;
-    if (!p) { log_once("an argument buffer the CPU cannot write (Private) given to an MTLArgumentEncoder", nil); return; }
+    if (!p) { NVGMTLLogOnce("an argument buffer the CPU cannot write (Private) given to an MTLArgumentEncoder", nil); return; }
     if (offset > buffer.length || buffer.length - offset < _l->length) {
         NVGMTLLog("argument buffer: %lu bytes at offset %lu do not fit a buffer of %lu: nothing is encoded", (unsigned long)_l->length,
                   (unsigned long)offset, (unsigned long)buffer.length);
@@ -185,7 +175,7 @@ static void run_deallocator(void *x)
 /* the element of [[id(index)]] if it holds kind (NVG_DT_POINTER / TEXTURE / SAMPLER, or 0 for a constant) */
 - (uint8_t *)slot:(NSUInteger)index kind:(uint32_t)kind what:(const char *)what
 {
-    if (!_base) { log_once("MTLArgumentEncoder used without an argument buffer", nil); return NULL; }
+    if (!_base) { NVGMTLLogOnce("MTLArgumentEncoder used without an argument buffer", nil); return NULL; }
     uint32_t off = 0;
     const struct nvg_arg_member *m = index <= UINT32_MAX ? nvg_args_find(_l, (uint32_t)index, &off) : NULL;
     int handle = m && (m->data_type == NVG_DT_POINTER || m->data_type == NVG_DT_TEXTURE || m->data_type == NVG_DT_SAMPLER);

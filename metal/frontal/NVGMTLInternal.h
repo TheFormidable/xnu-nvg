@@ -22,6 +22,8 @@
 #import "NVGMetal.h"
 
 /* package P6 (NVGMTLCaps.m): logs what the device announces and why, one line per claim */
+/* Logs `what` (and the first detail seen with it) once per process. */
+void NVGMTLLogOnce(const char *what, NSString *detail);
 void NVGMTLCapsLog(NVGMTLDevice *device);
 
 /* ==== command buffers and encoders (NVGMTLCommands.m) ================================================================ */

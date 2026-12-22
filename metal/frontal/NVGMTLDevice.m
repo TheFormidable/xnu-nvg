@@ -29,6 +29,17 @@ void NVGMTLLog(const char *fmt, ...)
     nvg_log("NVGMetal: %s", t);
 }
 
+void NVGMTLLogOnce(const char *what, NSString *detail)
+{
+    static NSMutableSet<NSString *> *seen;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ seen = [NSMutableSet new]; });
+    NSString *k = @(what);
+    BOOL first;
+    @synchronized (seen) { first = ![seen containsObject:k]; if (first) [seen addObject:k]; }
+    if (first) NVGMTLLog("%s%s%s", what, detail ? ": " : "", detail ? detail.UTF8String : "");
+}
+
 NSError *NVGMTLError(NSInteger code, NSString *fmt, ...)
 {
     va_list a; va_start(a, fmt);

@@ -12,20 +12,10 @@
  * descriptors in GPU-written buffers, acceleration structures in argument buffers (the AIR translation of intersect()
  * decides how a shader receives them). A heap's acceleration structures are made outside its memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
+#import "NVGMTLInternal.h"
 #import "NVGMTLRayTracing.h"
 #import "NVGMTLRender.h"
 #include "nvg_render.h"
-
-static void log_once(const char *what)
-{
-    static NSMutableSet<NSString *> *seen;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ seen = [NSMutableSet set]; });
-    NSString *k = @(what);
-    BOOL first;
-    @synchronized (seen) { first = ![seen containsObject:k]; if (first) [seen addObject:k]; }
-    if (first) NVGMTLLog("%s", what);
-}
 
 static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 {
@@ -183,7 +173,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (MTLAccelerationStructureSizes)accelerationStructureSizesWithDescriptor:(MTLAccelerationStructureDescriptor *)descriptor
 {
     MTLAccelerationStructureSizes z = { 0, 0, 0 };
-    if (![self nvgRayTracingEnabled]) { log_once("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)"); return z; }
+    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)", nil); return z; }
     struct nvg_as_desc d;
     NSMutableData *geoms = [NSMutableData data], *blas = [NSMutableData data];
     NSString *why = convert_descriptor(descriptor, &d, geoms, blas);
@@ -200,7 +190,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 }
 - (id<MTLAccelerationStructure>)nvgNewAccelerationStructureOfSize:(uint64_t)size
 {
-    if (![self nvgRayTracingEnabled]) { log_once("newAccelerationStructure: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)"); return nil; }
+    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("newAccelerationStructure: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)", nil); return nil; }
     struct nvg_as *a = NULL;
     char err[256];
     if (nvg_as_create(self.core, size, &a, err, sizeof err)) { NVGMTLLog("newAccelerationStructure of %llu bytes refused: %s", (unsigned long long)size, err); return nil; }
@@ -329,7 +319,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (id<MTLAccelerationStructureCommandEncoder>)accelerationStructureCommandEncoder
 {
     if (!nvg_rt_supported(self.nvgDevice.core)) {
-        log_once("accelerationStructureCommandEncoder: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)");
+        NVGMTLLogOnce("accelerationStructureCommandEncoder: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)", nil);
         [self failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"accelerationStructureCommandEncoder: ray tracing is not enabled on this device")];
         return nil;
     }
