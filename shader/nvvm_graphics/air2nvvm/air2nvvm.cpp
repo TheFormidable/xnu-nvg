@@ -41,6 +41,7 @@
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Analysis/ConstantFolding.h"
+#include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/ValueTracking.h"
 #include "llvm/IR/ReplaceConstant.h"
 #include "llvm/Transforms/Utils/Local.h"
@@ -6029,13 +6030,6 @@ static int run(int argc, const char *const *argv, Io *io) {
     // turns the arrays back into the table's values, so no generic pointer to private memory reaches NVIDIA's compiler
     // (ndArrayConvolution2D kept one in _MPSNDArrays and the GLV compiler faulted on it)
     if (X.bufArr) {
-      // TEMPORARY (PB7): a buffer array in a kernel that calls stitched functions (!air.signature: Apple's stitcher,
-      // MPSGraph's DAGs) translates and runs, but MPSGraph's convolution read zeros on the RTX 5050 (its loads, its
-      // threadgroup staging and its multiply all checked good; the accumulation was not isolated). Refused with a
-      // reason until it is, so the app gets an error and not wrong results. Plain buffer arrays, linked [[visible]]
-      // functions and threadgroup loops are verified (tools/tanda/sondas/bufarr.m) and not refused.
-      if (X.M.getNamedMetadata("air.signature"))
-        fail("resource", "a buffer array in a kernel that calls stitched functions: result not verified yet (PB7)");
       LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
       PassBuilder pb;
       pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
@@ -6158,6 +6152,42 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (Function &f : M)
         if (!f.isDeclaration()) fpm.run(f, fam);
     }
+
+    // PB7: MPSGraph's conv2D wrote 0 on the RTX 5050 where its two float4 accumulators leave the loop through a merge
+    // with zero from the guard that skips the loop (phi [acc, exit], [zeroinitializer, guard]): the accumulators were
+    // right at the stores (instrumented) and the same IR computes right with that merge through volatile private
+    // memory, without the skip path or without contraction (NVIDIA's compiler, its FFMA chain). Such a merge of a
+    // float vector from inside a loop with a constant goes through a volatile private slot: one store on each
+    // incoming edge, one load where the phi was.
+    if (X.stage == "kernel")
+      for (Function &f : M) {
+        if (f.isDeclaration()) continue;
+        DominatorTree dt(f); LoopInfo li(dt);
+        std::vector<PHINode *> merges;
+        for (BasicBlock &bb : f)
+          for (PHINode &p : bb.phis()) {
+            auto *vt = dyn_cast<FixedVectorType>(p.getType());
+            if (!vt || !vt->getElementType()->isFloatingPointTy() || li.isLoopHeader(&bb)) continue;
+            bool cst = false, fromLoop = false;
+            for (Value *v : p.incoming_values()) {
+              if (isa<Constant>(v)) cst = true;
+              else if (auto *I = dyn_cast<Instruction>(v))
+                if (Loop *l = li.getLoopFor(I->getParent()); l && !l->contains(&bb)) fromLoop = true;
+            }
+            if (cst && fromLoop) merges.push_back(&p);
+          }
+        for (PHINode *p : merges) {
+          IRBuilder<> eb(&*f.getEntryBlock().getFirstInsertionPt());
+          AllocaInst *slot = eb.CreateAlloca(p->getType(), nullptr, "nvmtl.loopmerge");
+          SmallPtrSet<BasicBlock *, 4> seen;
+          for (unsigned i = 0; i < p->getNumIncomingValues(); i++)
+            if (seen.insert(p->getIncomingBlock(i)).second)
+              IRBuilder<>(p->getIncomingBlock(i)->getTerminator()).CreateStore(p->getIncomingValue(i), slot, true);
+          IRBuilder<> lb(&*p->getParent()->getFirstInsertionPt());
+          LoadInst *ld = lb.CreateLoad(p->getType(), slot, true);
+          ld->takeName(p); p->replaceAllUsesWith(ld); p->eraseFromParent();
+        }
+      }
 
     std::string verr; raw_string_ostream vos(verr);
     if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));
