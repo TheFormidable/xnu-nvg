@@ -1255,14 +1255,17 @@ struct Lower {
       if (store) return nullptr;
       return ci->getType()->isVectorTy() ? B.CreateVectorSplat(cast<FixedVectorType>(ci->getType())->getNumElements(), r) : r;
     }
-    // a sample of a multisampled storage image: NVIDIA's lowering of imageLoad/imageStore(image2DMS) moves the
-    // coordinate into the sample's place and then reads or writes it as a 2D surface (CPU oracle 22-dic)
-    auto msCoord = [&](TexInfo &t, Value *sample, Value *&x0, Value *&x1) {
-      Type *v2 = FixedVectorType::get(I32, 2);
-      Value *c = B.CreateInsertElement(B.CreateInsertElement(PoisonValue::get(v2), x0, (uint64_t)0), x1, (uint64_t)1);
-      Value *r = B.CreateCall(X.decl("nv.glv.multisample.image.coord_v2i", v2, {v2, I64, I32}),
-                              {c, B.CreateZExt(handle(t), I64), B.CreateZExtOrTrunc(sample, I32)});
-      x0 = B.CreateExtractElement(r, (uint64_t)0); x1 = B.CreateExtractElement(r, (uint64_t)1);
+    // a sample of a multisampled storage image is a texel of the 2D surface that holds all of them: NVIDIA's samples of a
+    // pixel lie in a 1x1, 2x1, 2x2 or 4x2 block, sample i at (i & 1 | i >> 1 & 2, i >> 1 & 1). NVIDIA's own lowering of
+    // imageLoad(image2DMS) (nv.glv.multisample.image.coord_v2i, CPU oracle 22-dic) reads the block's shape from the
+    // driver's per-binding table, which a heap handle has no entry in (MMU fault on K1 22-dic): the pipeline's count is
+    // used instead (--samples, the tile kernel's)
+    auto msCoord = [&](Value *sample, Value *&x0, Value *&x1) {
+      if (X.samples < 2) fail("unsupported", "storage access to a multisampled texture without a known sample count");
+      Value *s = B.CreateZExtOrTrunc(sample, I32);
+      Value *dx = B.CreateOr(B.CreateAnd(s, 1), B.CreateAnd(B.CreateLShr(s, 1), 2)), *dy = B.CreateAnd(B.CreateLShr(s, 1), 1);
+      x0 = B.CreateAdd(B.CreateShl(x0, X.samples >= 8 ? 2 : 1), dx);
+      x1 = B.CreateAdd(B.CreateShl(x1, X.samples >= 4 ? 1 : 0), dy);
     };
     if (name.starts_with("air.write_texture_")) {
       TexInfo &t = texOf(arg(0), "texture write");
@@ -1282,7 +1285,7 @@ struct Lower {
       Value *x2 = spatial(t.dim) > 2 && !cube ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
       if (slice) l = B.CreateAdd(B.CreateMul(B.CreateZExtOrTrunc(slice, I32), B.getInt32(6)), l);
-      if (sample) msCoord(t, sample, x0, x1);
+      if (sample) msCoord(sample, x0, x1);
       bool f = t.comp == "f";
       Value *v = f ? toF32(texel) : toI32(texel);
       Type *vt = v->getType();
@@ -1345,7 +1348,7 @@ struct Lower {
                          {B.getInt32(64 | 32 | dimCode(t.dim)), h, B.getInt64(0), d3[0], d3[1], d3[2], li, B.CreateUIToFP(lv, F32)});
       } else if (t.storage) {
         const bool ms = t.dim == "2dms";   // its "lod" operand is the sample
-        if (ms) msCoord(t, lv, x0, x1);
+        if (ms) msCoord(lv, x0, x1);
         bool levelled = !ms && lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
         r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
                          {B.getInt64((X.rog ? 0x140 : 0x540) | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
