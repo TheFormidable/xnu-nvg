@@ -30,10 +30,14 @@ ioreg_of() { ioreg -r -c "$1" -d 1 -w 0 2>/dev/null; }
 KL=""
 loaded()   { [ -n "$KL" ] || KL=$(kmutil showloaded --list-only 2>/dev/null || kextstat 2>/dev/null); printf '%s\n' "$KL" | grep -q "$1"; }
 UH=$(eval echo "~${SUDO_USER:-$(id -un)}")   # the user's home, also under sudo
-usb_efi() { # the external OpenCore partition, mounted; prints its mount point
-  local d v; d=$(diskutil list external physical 2>/dev/null | awk '/EFI/{print $NF; exit}'); [ -n "$d" ] || return 1
-  diskutil mount "$d" >/dev/null 2>&1; v=$(diskutil info "$d" | sed -n 's/^ *Mount Point: *//p')
-  [ -f "$v/EFI/OC/config.plist" ] && echo "$v"
+usb_efi() { # the external OpenCore partition, mounted; prints its mount point, whatever the volume is called ("NO NAME" too)
+  local d v l; l=$(diskutil list external physical 2>/dev/null)
+  for d in $( { echo "$l" | awk '/EFI/{print $NF}'; echo "$l" | awk '$NF ~ /^disk[0-9]+s[0-9]+$/{print $NF}'; } | awk '!seen[$0]++'); do
+    diskutil mount "$d" >/dev/null 2>&1 || continue
+    v=$(diskutil info "$d" | sed -n 's/^ *Mount Point: *//p')
+    [ -f "$v/EFI/OC/config.plist" ] && { echo "$v"; return 0; }
+  done
+  return 1
 }
 payload() { # DIR given, else the package payload, else the newest tanda in build/
   if [ -n "${1:-}" ]; then (cd "$1" 2>/dev/null && pwd); return; fi
