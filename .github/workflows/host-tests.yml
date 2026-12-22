@@ -29,7 +29,12 @@ jobs:
       - run: sh gl/gld/test/run.sh
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers
       - run: sh tools/ci/vvl_reciente.sh /tmp/vvl | sed 's/^export //' >> "$GITHUB_ENV"
-      - run: sh metal/core/test_core.sh
+      - name: sh metal/core/test_core.sh
+        # The job log is not readable through the API everywhere; on failure the last lines become an annotation.
+        run: |
+          set -o pipefail
+          sh metal/core/test_core.sh 2>&1 | tee /tmp/test_core.log || {
+            echo "::error title=test_core.sh::$(tail -n 40 /tmp/test_core.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - run: sh kernel/accel/host/run_host.sh
       - run: sh kernel/audio/host/run_host.sh
       - run: sh kernel/gpusel/host/run_host.sh
