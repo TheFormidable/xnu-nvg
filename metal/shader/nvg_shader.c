@@ -14,6 +14,7 @@
 #include "../../shader/nvvm_graphics/interpose/layout_resolve.h"   /* lr_load, lr_resolve (the hook's own) */
 #include "nvg_s3_blob.h"   /* nvg_s3_state_compute_used, nvg_s3_state_graphics_used, nvg_s3_nvuc_memory */
 #include "nvg_s3_compile.h"
+#include "../../include/nvg_log.h"
 
 struct nvg_shader {
     struct nvg_s3_compiler *cc;
@@ -562,6 +563,11 @@ again:;
         no_opt = 1;
         fprintf(stderr, "nvg_shader: %s: NVIDIA's compiler did not return; compiled again without optimization\n",
                 fn->entry ? fn->entry : "(the entry)");
+#ifdef __APPLE__
+        /* stderr goes nowhere in WindowServer; tools/tanda/80-mtl-compilacion.sh counts these lines */
+        nvg_log("NVGMetal: %s: NVIDIA's compiler did not return; compiled again without optimization",
+                fn->entry ? fn->entry : "(the entry)");
+#endif
         nvg_shader_stage_free(out);
         goto again;
     }
