@@ -1,0 +1,12 @@
+name: prueba-firma
+on:
+  push:
+    branches: [claude/prueba-firma]
+permissions:
+  contents: read
+jobs:
+  firma:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash prueba-firma.sh
