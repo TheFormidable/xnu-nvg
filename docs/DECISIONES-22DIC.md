@@ -6,7 +6,7 @@ publicar versiones o licencia, y todo lo irreversible.
 
 ## Resumen
 
-De D1 a D27 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
+De D1 a D28 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
 
 | N.º | Hora (Z) | Decisión | ¿Reversible? |
 |---|---|---|---|
@@ -37,6 +37,7 @@ De D1 a D27 todo es reversible: lo irreversible no se decide, queda en «Pendien
 | D25 | 22-dic 15:57 | reinicio18 sale de `96381ab1` sin esperar el arreglo de gemv | Sí, recompilando |
 | D26 | 22-dic 16:33 | No compilar todo sin optimizar por los fallos de gemv; reinicio18 lleva `e6508f5f` | Sí, recompilando |
 | D27 | 22-dic 16:38 | PolyStrata: probar un modelo real con CUDA en la 5050 | Sí |
+| D28 | 22-dic 21:32 | Tanda rápida por defecto; lo largo en `pruebas --larga` | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -216,3 +217,9 @@ Además, sin decisión: carrera corregida en el runtime (`d11acfaf`).
 - **Opciones:** A (recomendada): probar en la 5050 un modelo ya descargado si es compatible; si no, el más pequeño de 8 GB, en `~/xnu-nvg-work/modelos` y solo si sobra disco. B: esperar a que Isaac lo confirme. C: quedarse con los modelos tiny.
 - **Tomada:** A.
 - **Deshacer:** parar la prueba y, si se descargó algo, borrarlo de `~/xnu-nvg-work/modelos`.
+
+### D28 · 22-dic 21:32Z · «auditoría de optimización» · tanda de pruebas
+
+- **Opciones:** A (recomendada): la tanda corre rápida por defecto y lo largo va en `pruebas --larga` (ventana de 3 min de WindowServer, rendimiento GL y sus interruptores, carga de 10, BGRA de todos los clips). B: dejar la larga por defecto. C: borrar esas partes.
+- **Tomada:** A. Una pasada sin `--larga` no cubre esas comprobaciones.
+- **Deshacer:** correr `pruebas --larga`, o pedir B.
