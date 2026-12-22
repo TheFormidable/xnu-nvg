@@ -20,6 +20,10 @@ if case in ("idle", "scroll"):
     tid = br.call("Target.createTarget", url=URL).get("targetId"); time.sleep(4)
     p = g["WS"](g["page_ws"](tid)); p.call("Page.bringToFront"); time.sleep(1)
     res["t0"] = time.time(); res["raf"] = json.loads(p.ev(RAF % ("true" if case == "scroll" else "false"), True) or "{}"); res["t1"] = time.time()
+elif case == "muestra":   # starts 10 s of scrolling and returns at once, so the caller can sample the GPU process meanwhile
+    tid = br.call("Target.createTarget", url=URL).get("targetId"); time.sleep(4)
+    p = g["WS"](g["page_ws"](tid)); p.call("Page.bringToFront"); time.sleep(1)
+    res["t0"] = time.time(); p.ev(RAF % "true", False)
 elif case == "newtab":
     res["t0"] = time.time(); last = None
     for i in range(6):

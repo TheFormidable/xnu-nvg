@@ -1,0 +1,1 @@
+tools/pruebas/brave-traza.sh: line 26:  5903 Alarm clock: 14         perl -e 'alarm shift; exec @ARGV' "$@"

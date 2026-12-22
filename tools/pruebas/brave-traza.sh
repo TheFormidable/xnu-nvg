@@ -40,6 +40,11 @@ for modo in gpu sw; do
     lim 45 python3 -I "$PY" $PORT $c "$O/$modo-$c.json" "$PP" > "$O/$modo-$c.out" 2>&1; echo "$modo $c rc=$? $(cut -c1-160 "$O/$modo-$c.out" | tail -1)"
     mark ${modo}_${c}_fin
   done
+  if [ $modo = gpu ]; then   # muestra del proceso GPU de Brave mientras se desplaza (solo lectura, 8 s)
+    G=$(ps -axo pid=,ppid=,args= | awk -v m=" $(mine | tr '\n' ' ')" '/--type=gpu-process/ && index(m, " " $2 " ") {print $1; exit}')
+    lim 30 python3 -I "$PY" $PORT muestra "$O/gpu-muestra.json" "$PP" > /dev/null 2>&1
+    [ -n "$G" ] && { mark muestra_ini; lim 40 sample "$G" 8 -file "$O/gpu-muestra.txt" >/dev/null 2>&1; mark muestra_fin; }
+  fi
   cerrar
   X1=$(xid); [ "$X1" != "$X0" ] && { echo "PARO: Xid nuevo ($X0 -> $X1)"; mark "xid $X1"; break; }
 done
