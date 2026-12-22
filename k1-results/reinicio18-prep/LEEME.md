@@ -32,6 +32,12 @@ cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI|N
 Tras arrancar: `~/xnu-nvg-work/wt-diario/tools/pruebas/pantalla.sh estado`. Para quitar el color, el comando normal de
 arriba (sin `--with`). HiDPI y HDR siguen apagados. No usar `pantalla.sh apagar`: escribe la USB de reinicio17.
 
+Lo mismo en un guion que espera el cerrojo de GPU y no reinicia sin Enter:
+
+```sh
+cd ~/xnu-nvg-work/wt-diario && git pull --ff-only origin claude/nvga-24H241 && tools/reinicio18_instalar.sh
+```
+
 ## Vuelta atrás (a reinicio17, desde el disco si no hay imagen)
 
 ```sh
