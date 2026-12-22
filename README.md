@@ -13,20 +13,15 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio17-usb`** (22-dic 07:44Z, desde el USB K1, NVIDIA 620.85.02; final56, b54c34d7; `k1-results/reinicio17-post/`).
-- Arranque limpio: 0 Xid, 0 AMFI deny, sin pánicos.
-- **Tanda instalada: 78 PASS, 1 FAIL, 11 SKIP, 0 Xid.** El FAIL (M27) es de tiempo: la compilación en segundo plano fue 1,41 veces más rápida y la prueba pide 1,5.
-- Probado en GPU: tile shading, convolución de MPSGraph (15/15) y superficies 1080p sin mosaicos negros (0 de 64).
-- Nuevo desde reinicio16:
-  - arreglados los rectángulos negros (un bind que el RM rechazaba con páginas de 2 MiB se repite con 64 KiB; 0 fallos de 64);
-  - **tile shading** de Metal, también con MSAA, validado en GPU (render 322/322, compute 63/63);
-  - la convolución de MPSGraph ya compila (se quitó el rechazo temporal);
-  - librerías CUDA: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 pasan una prueba básica en GPU (cuDNN sobre reinicio17);
-  - guía para usar otros motores de inferencia: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
-- **Fallo conocido, audio HDMI:** activar NMHDA colgó el Mac (22-dic 08:27Z). No activarlo; queda para reinicio18. El sonido por HDMI sigue sin funcionar.
-- **Apagado y sin probar:** HiDPI, controles de color, HDR10 y la recuperación en WindowServer.
-- **Fallo conocido:** Terminal a veces no redibuja y el texto queda invisible. Se reproduce con `tools/f4sonda` (8 de 8); el arreglo (09917926) está en la rama, sin instalar ni verificar.
-- **Sin validar físicamente** (los 11 SKIP): ASPM, reset de canal, detach, VRR, rotación, DPMS, borrado de VRAM, multi-head, multi-GPU, Firefox y CUDA.
+**Arranque actual: `reinicio18-usb`** (22-dic 12:02, desde el USB K1, NVIDIA 620.85.02; eabbc24d; `k1-results/reinicio18-post/`). Sin pánicos.
+- **Tanda instalada: 79 PASS, 2 FAIL, 10 SKIP, 0 Xid**, sin DPMS, CUDA ni `k1_diario`. Los FAIL son M27 (prueba de tiempo, conocido) y un falso positivo de la prueba 80, ya corregido.
+- **Terminal vuelve a redibujar** (`f4sonda` 0 de 8 escrituras perdidas; Isaac lo confirma).
+- Nuevo: compilador en un hilo persistente, límite de tiempo al compilar shaders con reintento sin optimizar, atómicos sobre texturas y arreglo de `timerfd`.
+- **Color a 10 bits encendido** (`nvgfbbpc=10`), **sin validar**: el driver no registra si el monitor lo acepta o vuelve a 8 bits.
+- **Apagado y sin probar:** HiDPI, HDR10 y la recuperación en WindowServer.
+- **Audio HDMI no funciona.** NMHDA queda fuera: activarlo colgó el Mac en reinicio17 (08:27Z). Hay un arreglo en la rama, sin probar.
+- **Sin validar físicamente** (los SKIP): ASPM, reset de canal, detach, VRR, rotación, DPMS, borrado de VRAM, multi-head, multi-GPU y Firefox; tampoco CUDA en este arranque.
+- En reinicio17 se probaron tile shading (también MSAA), convolución de MPSGraph (15/15) y las siete librerías CUDA opcionales con una prueba básica ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)).
 - Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
 - **CUDA y OptiX** (tanda completa, reinicio15, 620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
 - **Ray tracing de Metal** (620.85.02): 58/58 en GPU, por defecto en las apps que crean estructuras de aceleración.

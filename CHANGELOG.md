@@ -2,6 +2,13 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 22-dic-2026: reinicio18
+
+- Arranque actual (eabbc24d), sin pánicos. Tanda instalada 79 PASS, 2 FAIL (M27 de tiempo y un falso positivo ya corregido), 10 SKIP, 0 Xid.
+- Terminal vuelve a redibujar (`f4sonda` 0/8).
+- Compilador en hilo persistente, límite de tiempo de compilación con reintento sin optimizar, atómicos sobre texturas, `timerfd` corregido y menos ruido «prepared read only».
+- Color a 10 bits encendido, sin validar. HiDPI y HDR apagados. NMHDA fuera.
+
 ## 22-dic-2026: reinicio16c y reinicio17
 
 - reinicio16c: arreglados los rectángulos negros (binds de 2 MiB repetidos con páginas de 64 KiB). Tanda 79/0/11, 0 Xid.
