@@ -205,6 +205,8 @@ class NVGFramebuffer : public IOFramebuffer {
     NvU32 dtBase(const IODetailedTimingInformationV2 &t, const char **why) const;
     bool fHdrArg = false;                           /* boot-arg nvgfbhdr=1: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
     static IOReturn gHdr(OSObject *o, void *md, void *, void *, void *);
+    bool fHdrSink = false, fHdrByMode = false;      /* the sink takes PQ; HDR came on with an HDR10 timing */
+    void hdrFromMode(bool on);
     UInt32 fGammaScale[3] = { 0x10000, 0x10000, 0x10000 };   /* red, green, blue gamma scale (16.16), 1.0 until WindowServer sets one */
     static IOReturn gVrr(OSObject *o, void *on, void *, void *, void *);
     static void curFire(thread_call_param_t p, thread_call_param_t);
@@ -519,7 +521,7 @@ bool NVGFramebuffer::start(IOService *provider)
     fVrrArg = nvgfbArgIs1("nvgfbvrr");
     fXformArg = nvgfbArgNot0("nvgfbxform");
     fHidpiArg = fXformArg && nvgfbArgIs1("nvgfbhidpi");
-    fHdrArg = nvgfbArgNot0("nvgfbhdr");
+    fHdrArg = nvgfbArgIs1("nvgfbhdr");   /* off until it has been seen on a screen */
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     fRotCall = thread_call_allocate(rotFire, this);
@@ -636,6 +638,7 @@ void NVGFramebuffer::publishAudio()
             break;
         }
         setProperty("nvg-hdr", hdr);
+        fHdrSink = nvgfb_hdr_pick(&hc, "pq") != 0;
     }
     if (fXformArg) {   /* rotation by WindowServer: CoreDisplay proposes rotated timings (validateDetailedTiming) */
         IODisplayScalerInformation si = {};
@@ -677,6 +680,11 @@ void NVGFramebuffer::publishAudio()
         r.supportedPixelEncoding = kIORangePixelEncodingRGB444; r.supportedBitsPerColorComponent = kIORangeBitsPerColorComponent8;
         r.supportedColorimetryModes = kIORangeColorimetryNativeRGB | kIORangeColorimetrysRGB;
         r.supportedDynamicRangeModes = kIORangeDynamicRangeSDR;
+        if (fHdrArg && fHdrSink) {   /* as the reference: HDR10 timings in BT.2020/BT.2100 next to the SDR ones */
+            r.supportedBitsPerColorComponent |= kIORangeBitsPerColorComponent10;
+            r.supportedColorimetryModes |= kIORangeColorimetryBT2020 | kIORangeColorimetryBT2100;
+            r.supportedDynamicRangeModes |= kIORangeDynamicRangeHDR10;
+        }
         setProperty(kIOFBTimingRangeKey, &r, sizeof r);
     }
     char line[256];
@@ -1932,6 +1940,27 @@ IOReturn NVGFramebuffer::setDisplayMode(IODisplayModeID mode, IOIndex depth)
     return fGate ? fGate->runAction(gSetMode, (void *)(uintptr_t)mode) : kIOReturnNotReady;
 }
 
+/* HDR10 chosen as a mode (an HDR10 timing): the sink's own luminance until IOGraphics sends content metadata. Turns off
+ * only what a mode turned on. */
+void NVGFramebuffer::hdrFromMode(bool on)
+{
+    const struct nvgfb_display *p = activeDisplay();
+    struct nvgfb_hdr_caps hc = {};
+    if (on && p && nvgfb_hdr_parse(p->edid, p->edid_len, &hc)) {
+        struct nvgfb_hdr_meta m;
+        nvgfb_hdr_meta(&hc, &m);
+        struct NvKmsHDRStaticMetadata md = {};
+        for (int i = 0; i < 3; i++) { md.displayPrimaries[i].x = m.prim_x[i]; md.displayPrimaries[i].y = m.prim_y[i]; }
+        md.whitePoint.x = m.white_x; md.whitePoint.y = m.white_y;
+        md.maxDisplayMasteringLuminance = m.max_lum; md.minDisplayMasteringLuminance = m.min_lum;
+        md.maxCLL = m.max_cll; md.maxFALL = m.max_fall;
+        fHdrByMode = nvgfb_set_hdr(fD, &md) == NVGFB_OK;
+    } else if (!on && fHdrByMode) {
+        nvgfb_set_hdr(fD, nullptr);
+        fHdrByMode = false;
+    }
+}
+
 IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void *)
 {
     NVGFramebuffer *fb = (NVGFramebuffer *)o;
@@ -1952,12 +1981,18 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
         (fb->fDt[slot].horizontalScaled > fb->fDt[slot].horizontalActive || fb->fDt[slot].verticalScaled > fb->fDt[slot].verticalActive)) {
         deskW = fb->fDt[slot].horizontalScaled; deskH = fb->fDt[slot].verticalScaled;
     }
-    if (fb->fLit && mi == fb->fD->mode && !rotChanged && deskW == wasW && deskH == wasH) { fb->fCurDtId = dtId; return kIOReturnSuccess; }
+    const bool wasHdr = fb->fHdrByMode;
+    const bool hdr = fb->fHdrArg && fb->fHdrSink && slot >= 0 && fb->fDt[slot].dynamicRange == kIODynamicRangeHDR10;
+    if (fb->fLit && mi == fb->fD->mode && !rotChanged && deskW == wasW && deskH == wasH && hdr == wasHdr) { fb->fCurDtId = dtId; return kIOReturnSuccess; }
     if (fb->fHP.state == NVGFB_HP_STALE) return kIOReturnNotReady;
     fb->fD->desk_w = deskW; fb->fD->desk_h = deskH;
+    if (hdr != wasHdr) fb->hdrFromMode(hdr);
     const IOReturn r = fb->lightMode(fb->fD->active_disp, mi);
     if (r == kIOReturnSuccess) fb->fCurDtId = dtId;
-    else { fb->fD->desk_w = wasW; fb->fD->desk_h = wasH; }
+    else {
+        fb->fD->desk_w = wasW; fb->fD->desk_h = wasH;
+        if (hdr != wasHdr) fb->hdrFromMode(wasHdr);
+    }
     if (dtId) FBLOG("rotated timing 0x%x on raster mode %u -> 0x%x", (unsigned)dtId, (unsigned)mi, (unsigned)r);
     return r;
 }
