@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvgmetal_rt BUNDLE METALLIB [SERVICE]: NVGMetal's ray tracing probe on the GPU, through public Metal only (package "rt",
- * metal/core/README-rt.md). Run with NVGMETAL_RAYTRACING=1 (the device enables the acceleration structure extensions only
+ * metal/core/README-rt.md). Ray tracing is on by default for applications (the device enables the acceleration structure extensions
  * then); with BUNDLE "-" it runs on MTLCreateSystemDefaultDevice() (the reference: Apple's driver). Every result is read
  * back and checked on the CPU. One line per section:
  *   sizes     accelerationStructureSizesWithDescriptor: of a triangle and a box geometry and of an instance descriptor
@@ -63,6 +63,7 @@ int main(int argc, char **argv)
         }
         if (!d) { printf("NVGMETAL_RT FAIL no device (see the NVGMetal lines of the log)\n"); return 1; }
         printf("device %s, supportsRaytracing %d\n", d.name.UTF8String, (int)d.supportsRaytracing);
+        if (!d.supportsRaytracing) { printf("NVGMETAL_RT FAIL supportsRaytracing is NO\n"); return 1; }
         id<MTLCommandQueue> q = [d newCommandQueue];
         if (!q) { printf("NVGMETAL_RT FAIL no command queue\n"); return 1; }
 

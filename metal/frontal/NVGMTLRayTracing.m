@@ -4,10 +4,8 @@
  *   -[MTLDevice accelerationStructureSizesWithDescriptor:], newAccelerationStructureWithSize:/WithDescriptor:,
  *   -[MTLCommandBuffer accelerationStructureCommandEncoder], setAccelerationStructure:atBufferIndex: of the compute encoder
  *   and of the render encoder's vertex and fragment stages.
- * Nothing here announces ray tracing: supportsRaytracing is package P6's claim RAYTRACING (NVGMTLCaps.m), pending until a
- * run on the RTX passes. The objects exist only when the device was made with NVGMETAL_RAYTRACING=1 (nvg_frontal.c): the
- * proprietary driver loads its CUDA module for a device with acceleration structures, which WindowServer and games that do
- * not ray trace must not pay. Without it every call below is refused with that reason.
+ * On for applications, off for macOS's own processes (nvg_frontal.c, NVGMETAL_RAYTRACING=1/0 overrides): the proprietary
+ * driver loads its CUDA module for a device with acceleration structures. Without it every call below is refused.
  * Refused with the reason, never pretended: motion blur and primitive data.
  * A heap is charged for its acceleration structures, which keep their own memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
@@ -221,7 +219,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (MTLAccelerationStructureSizes)accelerationStructureSizesWithDescriptor:(MTLAccelerationStructureDescriptor *)descriptor
 {
     MTLAccelerationStructureSizes z = { 0, 0, 0 };
-    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)", nil); return z; }
+    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (off for system processes; NVGMETAL_RAYTRACING=1 forces it)", nil); return z; }
     struct nvg_as_desc d;
     NSMutableData *geoms = [NSMutableData data], *blas = [NSMutableData data];
     NSString *why = convert_descriptor(descriptor, &d, geoms, blas);
@@ -238,7 +236,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 }
 - (id<MTLAccelerationStructure>)nvgNewAccelerationStructureOfSize:(uint64_t)size
 {
-    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("newAccelerationStructure: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)", nil); return nil; }
+    if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("newAccelerationStructure: ray tracing is not enabled on this device (off for system processes; NVGMETAL_RAYTRACING=1 forces it)", nil); return nil; }
     struct nvg_as *a = NULL;
     char err[256];
     if (nvg_as_create(self.core, size, &a, err, sizeof err)) { NVGMTLLog("newAccelerationStructure of %llu bytes refused: %s", (unsigned long long)size, err); return nil; }
@@ -367,7 +365,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (id<MTLAccelerationStructureCommandEncoder>)accelerationStructureCommandEncoder
 {
     if (!nvg_rt_supported(self.nvgDevice.core)) {
-        NVGMTLLogOnce("accelerationStructureCommandEncoder: ray tracing is not enabled on this device (NVGMETAL_RAYTRACING=1)", nil);
+        NVGMTLLogOnce("accelerationStructureCommandEncoder: ray tracing is not enabled on this device (off for system processes; NVGMETAL_RAYTRACING=1 forces it)", nil);
         [self failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"accelerationStructureCommandEncoder: ray tracing is not enabled on this device")];
         return nil;
     }

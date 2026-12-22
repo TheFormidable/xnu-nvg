@@ -99,6 +99,19 @@ static int device_attach(struct nvg_frontal *f, char *why, size_t why_len)
     return 0;
 }
 
+/* macOS's own processes (WindowServer, Finder, Dock, daemons; not the applications of /System/Applications) */
+static int process_is_system(void)
+{
+#ifdef __APPLE__
+    char path[1024]; uint32_t n = sizeof path;
+    if (_NSGetExecutablePath(path, &n)) return 0;
+    if (!strncmp(path, "/System/Applications/", 21) || !strncmp(path, "/usr/local/", 11)) return 0;
+    return !strncmp(path, "/System/", 8) || !strncmp(path, "/usr/", 5) || !strncmp(path, "/Library/Apple/", 15);
+#else
+    return 0;
+#endif
+}
+
 static int frontal_open_here(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *f, char *why, size_t why_len)
 {
@@ -106,16 +119,24 @@ static int frontal_open_here(const char *app, const char *templates, const char 
     PFN_vkGetInstanceProcAddr gipa = NULL;
     void *lk = NULL, *gi = NULL;
     if (nvg_frontal_runtime_open(app, &f->runtime, &gipa, &lk, &gi, why, why_len)) return -1;
-    /* ray tracing is opt-in: the driver loads its CUDA module for a device with acceleration structures (README-rt.md) */
+    /* ray tracing is on for applications and off for macOS's own processes: the driver loads its CUDA module for a device with
+     * acceleration structures (+0.5 s, +160 MB per process, README-rt.md). NVGMETAL_RAYTRACING=1 or 0 overrides. */
     const char *rt = getenv("NVGMETAL_RAYTRACING");
-    struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt && !strcmp(rt, "1") ? NVG_DEV_RAY_TRACING : 0) |
+    const int rt_on = rt ? !strcmp(rt, "1") : !process_is_system();
+    struct nvg_device_info di = { gipa, 0x10de, NVG_DEV_EXPORTABLE_TIMELINE | (rt_on ? NVG_DEV_RAY_TRACING : 0) |
                                   (getenv("NVG_GAME_GPU_PRIORITY") && process_is_game() ? NVG_DEV_GAME : 0), app,
                                   NULL, 0 };
     struct nvg_ngx *ngx = ngx_load(f->runtime);
     if (ngx) nvg_ngx_device_extensions(ngx, &di.ngx_exts, &di.n_ngx_exts);
     f->di = di;
     snprintf(f->key_cache, sizeof f->key_cache, "%s", key_cache ? key_cache : "");
-    if (!(f->device = nvg_device_create(&di, why, why_len))) { nvg_ngx_free(ngx); goto fail; }
+    f->device = nvg_device_create(&di, why, why_len);
+    if (!f->device && rt_on && !rt) {   /* on by default only: a process that cannot have it (sandbox) keeps its device */
+        fprintf(stderr, "NVGMetal: device with ray tracing failed (%s); made without it\n", why);
+        di.flags &= ~NVG_DEV_RAY_TRACING; f->di = di;
+        f->device = nvg_device_create(&di, why, why_len);
+    }
+    if (!f->device) { nvg_ngx_free(ngx); goto fail; }
     if (ngx && nvg_device_caps(f->device)->ngx) ngx_start(f, ngx, gipa);
     else if (ngx) snprintf(ngx_why, sizeof ngx_why, "the driver lacks one of NGX's device extensions");
     if (ngx && !f->ngx) nvg_ngx_free(ngx);

@@ -40,3 +40,8 @@ The probe's shader phase reports PENDING until then.
   conversions, a scene (3 BLAS, 4-instance TLAS) checked against a CPU ray tracer on 384 rays, compaction, copy, refit,
   refusals. Needs `mesa-vulkan-drivers vulkan-validationlayers glslang-tools`.
 - GPU: `tools/nvgmetal_rt` (+ `nvgmetal_rt.metal`), run with `NVGMETAL_RAYTRACING=1`. Last line `NVGMETAL_RT PASS k/n`.
+
+## Default
+Ray tracing is enabled for applications and not for macOS's own processes (executables under /System except /System/Applications,
+/usr except /usr/local, /Library/Apple): it costs about 0.5 s and 160 MB of RAM per process (k1-results/m36-coste-20261222).
+`NVGMETAL_RAYTRACING=1` or `0` overrides.
