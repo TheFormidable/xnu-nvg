@@ -763,12 +763,23 @@ static void xform_decorate(const struct nvgfb_dev *d, struct NvKmsKapiRequestedM
                 NvU16 t = l->srcWidth; l->srcWidth = l->srcHeight; l->srcHeight = t;
             }
         }
-        if (hc->flags.modeChanged && d->hdr_touched) {   /* never set: the infoframe and colorimetry stay NVKMS's own */
+        /* every config of an active head, flips included: KAPI copies the infoframe and colorimetry of each one, so a
+         * flip that left them out would fall back to SDR (as the reference's applyModeSetConfig). Never set: NVKMS's own */
+        if (d->hdr_touched && hc->modeSetConfig.bActive) {
             hc->modeSetConfig.hdrInfoFrame.enabled = d->hdr_on ? NV_TRUE : NV_FALSE;
             hc->modeSetConfig.hdrInfoFrame.eotf = d->hdr_on ? NVKMS_INFOFRAME_EOTF_ST2084 : NVKMS_INFOFRAME_EOTF_SDR_GAMMA;
             if (d->hdr_on) cp(&hc->modeSetConfig.hdrInfoFrame.staticMetadata, &d->hdr_md, sizeof d->hdr_md);
             hc->modeSetConfig.colorimetry = d->hdr_on ? NVKMS_OUTPUT_COLORIMETRY_BT2100 : NVKMS_OUTPUT_COLORIMETRY_DEFAULT;
-            hc->flags.hdrInfoFrameChanged = NV_TRUE; hc->flags.colorimetryChanged = NV_TRUE;
+            hc->modeSetConfig.postcompColorPassthrough = d->hdr_on ? NV_TRUE : NV_FALSE;   /* PQ pixels untouched */
+            if (d->hdr_on) {
+                if (!hc->modeSetConfig.colorBpc) hc->modeSetConfig.colorBpc = NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_10;
+                hc->modeSetConfig.olut.enabled = NV_FALSE;   /* no gamma ramp on PQ content */
+                hc->modeSetConfig.olut.lutSurface = 0; hc->modeSetConfig.olut.lutEntries = 0;
+            }
+            if (hc->flags.modeChanged) {
+                hc->flags.hdrInfoFrameChanged = NV_TRUE; hc->flags.colorimetryChanged = NV_TRUE;
+                hc->flags.postcompColorPassthroughChanged = NV_TRUE; hc->flags.olutChanged = NV_TRUE;
+            }
         }
     }
 }
