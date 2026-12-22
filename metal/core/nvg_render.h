@@ -221,6 +221,11 @@ void nvg_render_end(struct nvg_cmd *c);
 void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset);
 /* memoryBarrierWithScope / memoryBarrierWithResources: ends the segment, so the next one's barriers order after it */
 void nvg_render_memory_barrier(struct nvg_cmd *c);
+struct nvg_texture;
+/* dispatchThreadsPerTile: between two segments of the pass (nvg_render.c): begin gives the area and the textures the tile
+ * kernel writes, and opens compute state; dispatch with nvg_compute_*; end copies back and resumes */
+int nvg_render_tile_begin(struct nvg_cmd *c, uint32_t *width, uint32_t *height, struct nvg_texture *tex[8], char *why, size_t why_len);
+void nvg_render_tile_end(struct nvg_cmd *c);
 /* Commands of other packages inside the pass (waitForFence:beforeStages:, sampleCountersInBuffer:atSampleIndex:
  * withBarrier:): ends the segment when it has draws, so what the caller records next into the primary command buffer
  * (nvg_cmd_fence_wait, nvg_cmd_sample_counter) runs after the draws before it and before the ones after it. 0, or -1

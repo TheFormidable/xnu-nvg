@@ -882,6 +882,8 @@ int nvg_texture_create_on_buffer_ex(struct nvg_device *d, const struct nvg_textu
     if (!r && b->contents) nvg_texture_set_cpu(*out, (uint8_t *)b->contents + offset);
     return r;
 }
+/* shaders can write it as it is (its usage gave it VK_IMAGE_USAGE_STORAGE_BIT) */
+int nvg_texture_is_storage(const struct nvg_texture *t) { return t && (tpkg(t)->usage & VK_IMAGE_USAGE_STORAGE_BIT) != 0; }
 int nvg_texture_is_linear(const struct nvg_texture *t) { return t && tpkg(t)->linear; }
 void nvg_texture_set_cpu(struct nvg_texture *t, void *base) { if (t && tpkg(t)->linear) tpkg(t)->cpu = base; }
 void nvg_tex_on_release(struct nvg_texture *t, void (*fn)(struct nvg_device *, void *), void *arg)

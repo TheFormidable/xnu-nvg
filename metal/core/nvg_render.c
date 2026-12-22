@@ -24,6 +24,9 @@ int nvg_texture_create_view(struct nvg_device *, struct nvg_texture *, uint32_t,
 VkImageView nvg_texture_sampled_view(const struct nvg_texture *) __attribute__((weak));
 void nvg_texture_pin(struct nvg_cmd *, struct nvg_texture *) __attribute__((weak));
 int nvg_texture_is_linear(const struct nvg_texture *) __attribute__((weak));
+int nvg_texture_is_storage(const struct nvg_texture *) __attribute__((weak));
+void nvg_blit_convert(struct nvg_cmd *, struct nvg_texture *, uint32_t, uint32_t, struct nvg_texture *, uint32_t, uint32_t, uint32_t,
+                      uint32_t) __attribute__((weak));
 uint32_t nvg_texture_levels_gen(struct nvg_cmd *, int) __attribute__((weak));
 int nvg_texture_levels_table(struct nvg_cmd *, int, uint64_t *) __attribute__((weak));
 void nvg_blit_copy_aspect(struct nvg_cmd *, struct nvg_texture *, uint32_t, uint32_t, struct nvg_texture *, uint32_t, uint32_t, int,
@@ -806,6 +809,8 @@ struct rcmd {
     uint64_t pipe_fkey;            /* fmt_key of the pipeline for this pass (valid with pipe_checked) */
     uint32_t fc_rec;   /* the fill << 1 | clip recorded in this command buffer as dynamic state (caps.dyn_fill_clamp), UINT32_MAX none */
     uint64_t last_key; VkPipeline last_vp; unsigned last_gen;   /* the last variant of this pipeline drawn with (PA8): no lock, no search */
+    struct nvg_texture *tscratch[8];   /* tile functions: the storage twin of colour attachment n */
+    uint32_t tile_twins;               /* ... the attachments the running tile function reaches through their twin */
     struct nvg_texture *fscratch[8];   /* framebuffer fetch: the copy of colour attachment n a draw reads (2D array, the attachment's size) */
     struct nvg_texture *fview[8];      /* ... or, without copies (caps.fetch_local), a 2D array view of attachment n itself (its level and slices) */
     VkImageView fview_of[8];           /* the attachment view fview[n] was made for (a new pass or attachment makes it again) */
@@ -847,6 +852,7 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
     for (size_t i = 0; i < x->npools; i++)
         r->DestroyQueryPool(d->dev, x->vis_pools[i], NULL);
     free(x->vis_pools); free(x->vis);
+    for (int i = 0; i < 8; i++) if (x->tscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->tscratch[i]);
     for (int i = 0; i < 8; i++) if (x->fscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fscratch[i]);   /* once the GPU is done with them */
     for (int i = 0; i < 8; i++) if (x->fview[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fview[i]);
     for (size_t i = 0; i < x->nstandins; i++) nvg_texture_destroy(d, x->standins[i].t);
@@ -1674,6 +1680,85 @@ int nvg_render_break(struct nvg_cmd *c, const char *what)
     x->st.breaks++;
     return 0;
 }
+/* dispatchThreadsPerTile:. Vulkan has no tile memory, so the tile function runs as a compute kernel between two segments of
+ * the pass (air2nvvm --tile): the draws so far run, the kernel reads and writes the colour attachments as storage images,
+ * and the next segment loads them. An attachment the kernel cannot write as it is (no STORAGE usage: a plain render
+ * target, sRGB, a level or slice of a larger texture) goes through a twin, copied in and back. Method from the driver of
+ * reference (plugin/NVMTLObjects.m, commit 9b26f25, GPL-3.0-only), Copyright (C) NullMoth Systems.
+ * begin: tex[n] is what the kernel's texture 120+n must be; the caller binds it and the rest with nvg_compute_* and
+ * dispatches, then calls end. */
+static void tile_barrier(struct nvg_cmd *c)
+{
+    VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                            VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT };
+    VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+    PFN_vkCmdPipelineBarrier2 pb = (PFN_vkCmdPipelineBarrier2)c->d->gdpa(c->d->dev, "vkCmdPipelineBarrier2");
+    if (pb) pb(nvg_cb_vk(c->cb), &di);
+}
+int nvg_render_tile_begin(struct nvg_cmd *c, uint32_t *width, uint32_t *height, struct nvg_texture *tex[8], char *why, size_t why_len)
+{
+    nvg_say(why, why_len, "ok");
+    struct rcmd *x = enc(c, "dispatchThreadsPerTile");
+    if (!x || c->error) REFUSE("dispatchThreadsPerTile: no render encoder");
+    if (x->layers > 1) REFUSE("dispatchThreadsPerTile on a layered pass");
+    for (uint32_t i = 0; i < 8; i++)
+        if (i < x->ncolor && x->color[i].tex && x->color[i].tex->desc.sample_count > 1) REFUSE("dispatchThreadsPerTile on a multisampled pass");
+    /* the first segment has not begun its pass: end it even with no draws, so its load action (a clear) is applied */
+    if (x->seg || x->segment == 0) segment_end(x, 0);
+    if (c->error) REFUSE("dispatchThreadsPerTile: the pass so far failed");
+    *width = x->extent.width; *height = x->extent.height;
+    x->tile_twins = 0;
+    for (uint32_t i = 0; i < 8; i++) {
+        tex[i] = NULL;
+        if (i >= x->ncolor || !x->color[i].tex) continue;
+        struct att *a = &x->color[i];
+        if (!a->level && !a->base && nvg_texture_is_storage && nvg_texture_is_storage(a->tex)) { tex[i] = a->tex; continue; }
+        if (!nvg_texture_create || !nvg_blit_convert || !nvg_texture_is_storage) REFUSE("dispatchThreadsPerTile: no textures package");
+        uint32_t w = a->tex->desc.width >> a->level, h = a->tex->desc.height >> a->level;
+        w = w ? w : 1; h = h ? h : 1;
+        struct nvg_texture *t = x->tscratch[i];
+        if (t && (t->desc.width != w || t->desc.height != h || (x->color_vk[i] != t->format && t->desc.pixel_format != 115))) { nvg_texture_destroy(c->d, t); x->tscratch[i] = t = NULL; }
+        if (!t) {
+            struct nvg_texture_desc td = { NVG_TEX_2D, a->tex->desc.pixel_format, w, h, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE,
+                                           NVG_STORAGE_PRIVATE, 0 };
+            char twhy[160] = "";
+            if (nvg_texture_create(c->d, &td, &t, twhy, sizeof twhy)) t = NULL;
+            if (!t || !nvg_texture_is_storage(t)) {   /* sRGB and the like: values travel as linear half floats */
+                if (t) nvg_texture_destroy(c->d, t);
+                t = NULL;
+                td.pixel_format = 115;   /* MTLPixelFormatRGBA16Float */
+                if (nvg_texture_create(c->d, &td, &t, twhy, sizeof twhy)) t = NULL;
+            }
+            if (!t) REFUSE("dispatchThreadsPerTile: no storage twin for colour attachment %u: %s", i, twhy);
+            x->tscratch[i] = t;
+        }
+        nvg_blit_convert(c, a->tex, a->base, a->level, t, 0, 0, w, h);
+        x->tile_twins |= 1u << i;
+        tex[i] = t;
+    }
+    if (c->error) REFUSE("dispatchThreadsPerTile: copying the attachments failed");
+    tile_barrier(c);
+    if (nvg_compute_begin(c)) REFUSE("dispatchThreadsPerTile: a compute encoder is open");
+    return 0;
+}
+void nvg_render_tile_end(struct nvg_cmd *c)
+{
+    struct rcmd *x = enc(c, "dispatchThreadsPerTile");
+    if (!x || !c->in_compute) return;
+    /* the kernel's bindings end with it; not nvg_compute_end, which would also drop the render encoder's useResource */
+    if (nvg_stage_set_texture) for (uint32_t i = 0; i < NVG_BIND_TEXTURE_COUNT; i++) nvg_stage_set_texture(c, NVG_LAYOUT_COMPUTE, i, NULL);
+    c->in_compute = 0; c->kernel = NULL; c->bound = VK_NULL_HANDLE;
+    tile_barrier(c);
+    for (uint32_t i = 0; i < 8; i++) {
+        if (!(x->tile_twins >> i & 1)) continue;
+        struct att *a = &x->color[i];
+        nvg_blit_convert(c, x->tscratch[i], 0, 0, a->tex, a->base, a->level, x->tscratch[i]->desc.width, x->tscratch[i]->desc.height);
+    }
+    x->tile_twins = 0;
+    x->fetch_valid = 0;   /* [[color(n)]] copies are stale now */
+    tile_barrier(c);
+}
+
 /* a sub-encoder of a parallel render encoder starts as a new encoder does: Metal's default state and no bindings,
  * in the same pass (and segment) as the one before it */
 void nvg_render_reset_state(struct nvg_cmd *c)
