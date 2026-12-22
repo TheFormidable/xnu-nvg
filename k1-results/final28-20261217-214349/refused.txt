@@ -1,1 +1,0 @@
-REFUSED: 0 en la tanda; 16 NVG_VM_MMAP_REFUSED en el log a las 21:44 son de test_fd_vm_bridge_jit (test unitario de otro hilo), no de la GPU

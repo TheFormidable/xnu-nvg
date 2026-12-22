@@ -1,6 +1,0 @@
-Testing 3 devices
-
-Backend 1/3: CUDA0
-  Device description: NVIDIA GeForce RTX 5050
-  Device memory: 7759 MB (4570 MB free)
-

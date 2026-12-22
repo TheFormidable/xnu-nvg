@@ -1,3 +1,0 @@
-"gamma-commits"=1
-"gamma-fails"=0
-"vbl-on"=0

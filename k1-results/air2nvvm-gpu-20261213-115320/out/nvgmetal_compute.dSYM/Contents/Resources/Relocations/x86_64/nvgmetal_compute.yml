@@ -1,5 +1,0 @@
----
-triple:          'x86_64-apple-darwin'
-binary-path:     '/Users/ike/xnu-nvg-work/wt-rt/k1-results/air2nvvm-gpu-20261213-115320/out/nvgmetal_compute'
-relocations:     []
-...

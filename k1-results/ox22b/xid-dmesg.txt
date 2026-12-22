@@ -1,4 +1,0 @@
-[15411.967765]: tx_flush:1362: disk2 xid 188260 tx stats: # 5800 owait 203 2192us finish 5782 bar2 5765 f 1401 enter 132 fq 29 32 110us close 0us prep 350us flush 516us
-[15471.980439]: tx_flush:1362: disk2 xid 188280 tx stats: # 5820 owait 203 2192us finish 5802 bar2 5785 f 1411 enter 28 fq 24 34 136us close 0us prep 146us flush 507us
-[15512.277253]: tx_flush:1362: disk2 xid 188300 tx stats: # 5840 owait 203 2192us finish 5822 bar2 5805 f 1416 enter 66 fq 16 24 107us close 0us prep 260us flush 542us
-[15585.214518]: Sandbox apply: bluetoothd[42734] <bytes>tx_flush:1362: disk2 xid 188320 tx stats: # 5860 owait 203 2192us finish 5842 bar2 5825 f 1421 enter 112 fq 45 576 326us close 0us prep 324us flush 597us

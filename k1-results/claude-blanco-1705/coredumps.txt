@@ -1,6 +1,0 @@
-2026-12-19 16:26:17.219 Df kernel[0:1186] (AppleMobileFileIntegrity) AMFI: Denying core dump for pid 568 (Claude Helper)
-2026-12-19 16:33:52.430 Df kernel[0:1a98] (AppleMobileFileIntegrity) AMFI: Denying core dump for pid 754 (Claude Helper)
-2026-12-19 16:34:21.311 Df kernel[0:3e5a] (AppleMobileFileIntegrity) AMFI: Denying core dump for pid 2811 (Claude Helper)
-2026-12-19 16:52:57.663 Df kernel[0:4110] (AppleMobileFileIntegrity) AMFI: Denying core dump for pid 2841 (Claude Helper)
-2026-12-19 17:05:13.308 Df kernel[0:7749] (AppleMobileFileIntegrity) AMFI: Denying core dump for pid 4675 (Claude Helper)
-2026-12-19 17:10:01.062 Df log[10078:fcb4] [com.apple.log:] log run noninteractively, parent: 10076 (zsh), args: '/usr/bin/log' 'show' '--start' '2026-12-19 16:

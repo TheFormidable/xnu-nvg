@@ -1,1 +1,0 @@
-Compilado desde 75588dc3 (lleva 4afe8a72 y 9f6a0002). test_abi_runtime 0 FAIL. Tanda SIN correr: No Man's Sky abierto (pid 4777) al firmar; espera a que Isaac cierre el juego.

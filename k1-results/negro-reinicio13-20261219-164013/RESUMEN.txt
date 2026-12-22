@@ -1,9 +1,0 @@
-Pantalla en negro con reinicio13 (19-dic, ~16:39 hora del Mac)
-- Era la prueba de DPMS de la tanda (tools/tanda/20-fbr.sh, «FBR DPMS — off and on ok»), que apaga la pantalla a propósito:
-  16:39:22.509 NVGFB power state 1, 16:39:22.549 «DPMS off: ok»; 16:39:27.476 power state 2, 16:39:27.538 «DPMS on: ok».
-  Unos 5 s en negro. Los flips siguen normales antes y después (flip_ext #20224 -> #20288 ...), WindowServer pid 159 vivo.
-- 0 «NVRM: Xid» desde el arranque (el «Xid desde el arranque: 6» de k1_diario cuenta otras líneas, no Xid del RM). 0 pánicos.
-  Nuevo en DiagnosticReports solo MetalTest .diag (escrituras a disco, informativo) y el shutdownStall del reinicio.
-- Antes, 16:37:27-16:37:40: rotación 90/0 y sueño (k1_auto), también con NVGFB lit correcto al volver (84.9 Hz -> 99.65 Hz).
-Causa: la prueba DPMS, no los kexts nuevos (NVGA PA10 f613ff7c, NVGDisplay PB18 f2dfa52e). Recuperación en caliente: no hace
-falta; la imagen volvió sola a los 5 s (DPMS on).

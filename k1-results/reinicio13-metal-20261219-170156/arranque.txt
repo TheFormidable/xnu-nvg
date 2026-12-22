@@ -1,3 +1,0 @@
-Darwin Kernel Version 24.6.0: Sun Oct 11 23:36:58 PDT 2026; root:xnu-11417.140.69.713.47~2/RELEASE_X86_64
--nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
-{ sec = 1797715534, usec = 751917 } Sat Dec 19 16:25:34 2026
