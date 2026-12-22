@@ -20,7 +20,7 @@ ch=$(git diff --name-only "$INSTALLED" -- kernel gl metal/video ':!kernel/accel'
   ':!kernel/k0c/build_rm_macho.sh' ':!kernel/uvm/ukc/build_uvm_ukc.sh')
 [ -z "$ch" ] || die "cambiaron piezas que este guion reutiliza o no toca: $ch"
 rm -rf "$S"
-bash tools/compilar.sh reinicio18
+XNVG_SIN_PAQUETE=1 bash tools/compilar.sh reinicio18
 [ "$(cat "$S/FIRMA")" = b2 ] || die "sin firma B2 (~/xnu-nvg-signing); el equipo arranca con AMFI encendido"
 rm -rf "$T"; mkdir -p "$T"
 cp -Rp "$S/nvga" "$S/nvgmetal" "$T/"

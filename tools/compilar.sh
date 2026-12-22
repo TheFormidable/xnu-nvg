@@ -80,6 +80,8 @@ else
 fi
 (cd "$T" && find . -type f ! -name SHA256SUMS ! -name AMFI-OFF ! -path './firmware/*' | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
 step comprobar bash tools/check_paquete.sh "$T"   # símbolos de los kexts, +x, una sola versión de NVIDIA (reinicio15)
+# XNVG_SIN_PAQUETE=1: only the tanda (a reinicio built on the developer's Mac does not publish anything)
+if [ "${XNVG_SIN_PAQUETE:-0}" = 1 ]; then echo "COMPILAR PASS $T (sin paquete)"; exit 0; fi
 step paquete bash tools/paquete.sh "$T" "$VER"
 # the published package, completed on a copy from NVIDIA's real .run exactly as a user's Mac does it
 rm -rf "$X/build/prueba-instalar"; cp -Rp "$X/build/paquete/xnu-nvg-$VER" "$X/build/prueba-instalar"
