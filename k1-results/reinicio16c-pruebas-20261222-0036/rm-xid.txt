@@ -1,0 +1,1 @@
+2026-12-22 00:42:38.698 Df log[77717:62930] [com.apple.log:] log run noninteractively, parent: 72865 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-22 00:36:56' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "RM_MAP_MEMORY_DMA refused" OR eventMessage CONTAINS "SPARSE_MAP_BIG_PAGE" OR (eventMessag
