@@ -256,7 +256,12 @@ static void run_deallocator(void *x)
 {
     for (NSUInteger k = 0; k < r.length; k++) [self setIndirectCommandBuffer:b[k] atIndex:r.location + k];
 }
-- (void)setAccelerationStructure:(id<MTLAccelerationStructure>)a atIndex:(NSUInteger)i { (void)a; (void)i; log_once("acceleration structures in argument buffers are not supported", nil); }
+- (void)setAccelerationStructure:(id<MTLAccelerationStructure>)a atIndex:(NSUInteger)i
+{
+    uint8_t *s = [self slot:i kind:NVG_DT_POINTER what:"setAccelerationStructure"];
+    struct nvg_as *as = a ? NVGMTLAccelerationStructureCore(a) : NULL;
+    if (s) nvg_args_put64(s, 0, as ? nvg_as_query_address(as) : 0);
+}
 /* M5: a table is its buffer's address (NVGMTLFunctionTables.m) */
 - (void)setVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atIndex:(NSUInteger)i
 {

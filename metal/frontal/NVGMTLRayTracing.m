@@ -210,7 +210,10 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithDescriptor:(MTLAccelerationStructureDescriptor *)descriptor
 {
     MTLAccelerationStructureSizes z = [self accelerationStructureSizesWithDescriptor:descriptor];
-    return z.accelerationStructureSize ? [self nvgNewAccelerationStructureOfSize:z.accelerationStructureSize] : nil;
+    id<MTLAccelerationStructure> a = z.accelerationStructureSize ? [self nvgNewAccelerationStructureOfSize:z.accelerationStructureSize] : nil;
+    if (a && [descriptor isKindOfClass:[MTLPrimitiveAccelerationStructureDescriptor class]])
+        nvg_as_prepare_primitive(self.core, NVGMTLAccelerationStructureCore(a));
+    return a;
 }
 @end
 

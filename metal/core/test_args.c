@@ -112,7 +112,11 @@ static void pure_tests(void)
         free(l);
     }
     struct nvg_arg_desc as = { NVG_DT_INSTANCE_ACCELERATION_STRUCTURE, 0, 0, 0, 0, 0 };
-    CHECK(nvg_args_layout(&as, 1, why, sizeof why) == NULL && strstr(why, "acceleration"));
+    {   /* M36: the structure's address, 8 bytes */
+        struct nvg_arg_layout *l = nvg_args_layout(&as, 1, why, sizeof why);
+        CHECK(l && l->length == 8 && l->m[0].data_type == NVG_DT_POINTER);
+        free(l);
+    }
     struct nvg_arg_desc vft = { NVG_DT_VISIBLE_FUNCTION_TABLE, 0, 0, 0, 0, 0 };   /* M5: the table's address, 8 bytes */
     struct nvg_arg_layout *vl = nvg_args_layout(&vft, 1, why, sizeof why);
     CHECK(vl && vl->length == 8 && nvg_args_find(vl, 0, NULL) && nvg_args_find(vl, 0, NULL)->data_type == NVG_DT_POINTER);

@@ -541,6 +541,50 @@ done:
     return rc;
 }
 
+/* the wrapper's instance descriptor, storage and scratch; c: where a failure is recorded (may be NULL) */
+static int wrap_alloc(struct nvg_cmd *c, struct nvg_device *d, struct nvg_as *prim)
+{
+    struct nvg_as *blas[1] = { prim };
+    struct nvg_as_desc desc = { .type = NVG_AS_INSTANCE, .ninstances = 1, .instance_type = NVG_AS_INSTANCE_DEFAULT,
+                                .blas = blas, .nblas = 1 };
+    if (!prim->wrap_inst) {
+        /* Metal's default instance: identity (column major 4x3), options 0, mask 0xff, structure 0 */
+        uint8_t m[64] = { 0 };
+        const float id[12] = { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+        const uint32_t mask = 0xff;
+        memcpy(m, id, 48); memcpy(m + 52, &mask, 4);
+        if (nvg_buffer_create(d, sizeof m, NVG_STORAGE_SHARED, &prim->wrap_inst)) {
+            if (c) nvg_cmd_fail(c, -1, "query wrapper: instance buffer");
+            return -1;
+        }
+        memcpy(prim->wrap_inst->contents, m, sizeof m);
+    }
+    desc.instances = prim->wrap_inst;
+    if (!prim->wrap) {
+        struct nvg_as_sizes si;
+        char why[160];
+        if (nvg_as_sizes(d, &desc, &si, why, sizeof why) || nvg_as_create(d, si.as_size, &prim->wrap, why, sizeof why)) {
+            if (c) nvg_cmd_fail(c, -1, "query wrapper: %s", why);
+            return -1;
+        }
+        uint64_t sc = (si.build_scratch + d->caps.as_scratch_align + 255) & ~255ull;
+        if (nvg_buffer_create(d, sc, NVG_STORAGE_PRIVATE, &prim->wrap_scratch)) {
+            nvg_as_destroy(d, prim->wrap); prim->wrap = NULL;
+            if (c) nvg_cmd_fail(c, -1, "query wrapper: scratch of %llu bytes", (unsigned long long)sc);
+            return -1;
+        }
+    }
+    return 0;
+}
+
+int nvg_as_prepare_primitive(struct nvg_device *d, struct nvg_as *as)
+{
+    pthread_mutex_lock(&as->mu);
+    int r = wrap_alloc(NULL, d, as);
+    pthread_mutex_unlock(&as->mu);
+    return r;
+}
+
 /* the query wrapper of a primitive structure just written by a build, refit, copy or compaction (see struct nvg_as): the
  * same path as an application's one-instance structure (its descriptor converted at commit) */
 static int wrap_build(struct nvg_cmd *c, struct nvg_as *prim)
@@ -560,17 +604,7 @@ static int wrap_build(struct nvg_cmd *c, struct nvg_as *prim)
         memcpy(prim->wrap_inst->contents, m, sizeof m);
     }
     desc.instances = prim->wrap_inst;
-    if (!prim->wrap) {
-        struct nvg_as_sizes si;
-        char why[160];
-        if (nvg_as_sizes(d, &desc, &si, why, sizeof why) || nvg_as_create(d, si.as_size, &prim->wrap, why, sizeof why)) {
-            nvg_cmd_fail(c, -1, "query wrapper: %s", why); return -1;
-        }
-        uint64_t sc = (si.build_scratch + d->caps.as_scratch_align + 255) & ~255ull;
-        if (nvg_buffer_create(d, sc, NVG_STORAGE_PRIVATE, &prim->wrap_scratch)) {
-            nvg_as_destroy(d, prim->wrap); prim->wrap = NULL; nvg_cmd_fail(c, -1, "query wrapper: scratch of %llu bytes", (unsigned long long)sc); return -1;
-        }
-    }
+    if (wrap_alloc(c, d, prim)) return -1;
     /* the structure just written is complete before the wrapper reads it */
     VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_WRITE,
                             NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE };

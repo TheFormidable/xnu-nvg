@@ -84,6 +84,9 @@ const struct nvg_buffer *nvg_as_storage(const struct nvg_as *as);   /* the struc
 /* bind this to [[buffer(n)]] (nvg_compute_set_buffer, the render encoder's): a primitive structure's one-instance top-level
  * wrapper (Vulkan's ray queries take a top-level structure; Metal's intersect() takes either), an instance one's storage */
 const struct nvg_buffer *nvg_as_query_storage(const struct nvg_as *as);
+/* for a structure known to be primitive before its first build: allocates the wrapper, so that the query address is
+ * already final (an argument buffer may be written before the build) */
+int nvg_as_prepare_primitive(struct nvg_device *d, struct nvg_as *as);
 VkDeviceAddress nvg_as_query_address(const struct nvg_as *as);     /* its address: what an argument buffer holds */
 VkAccelerationStructureKHR nvg_as_handle(const struct nvg_as *as); /* VK_NULL_HANDLE until the first build or copy */
 uint32_t nvg_as_type(const struct nvg_as *as);                      /* 0 not built yet, else NVG_AS_PRIMITIVE / NVG_AS_INSTANCE */

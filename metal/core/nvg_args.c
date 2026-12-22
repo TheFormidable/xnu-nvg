@@ -720,8 +720,9 @@ struct nvg_arg_layout *nvg_args_layout(const struct nvg_arg_desc *in, uint32_t n
         case NVG_DT_VISIBLE_FUNCTION_TABLE: a[i].data_type = NVG_DT_POINTER; size = al = 8; break;
         case NVG_DT_INTERSECTION_FUNCTION_TABLE:
             nvg_say(why, why_len, "argument %u: intersection function tables are not supported", a[i].index); goto fail;
+        /* M36: an acceleration structure is the address a ray query takes (nvg_as_query_address) */
         case NVG_DT_PRIMITIVE_ACCELERATION_STRUCTURE: case NVG_DT_INSTANCE_ACCELERATION_STRUCTURE:
-            nvg_say(why, why_len, "argument %u: acceleration structures are not supported", a[i].index); goto fail;
+            a[i].data_type = NVG_DT_POINTER; size = al = 8; break;
         case NVG_DT_STRUCT: case NVG_DT_ARRAY:
             nvg_say(why, why_len, "argument %u: an inline %s has no size in an MTLArgumentDescriptor (encode it from the "
                     "function's reflection)", a[i].index, a[i].data_type == NVG_DT_STRUCT ? "struct" : "array");
