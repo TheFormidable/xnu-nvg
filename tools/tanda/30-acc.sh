@@ -8,9 +8,10 @@ acc=$(ior NVGAccelerator); echo "$acc" > "$R/acc-ioreg.txt"
 [ -n "$acc" ] || { check FAIL ACC "IOSurface: import/export, page-on/off" "no NVGAccelerator in ioreg"; exit 0; }
 # PerformanceStatistics: published and moving (two reads 3 s apart)
 ps0=$(printf '%s\n' "$acc" | grep '"PerformanceStatistics"' | head -1); r0=$(num "$(printf '%s\n' "$acc" | grep '"nvga-perf"')" utilization-reads)
-sleep 3; acc2=$(ior NVGAccelerator); r1=$(num "$(printf '%s\n' "$acc2" | grep '"nvga-perf"')" utilization-reads)
+# wait for the counter to move, 3 s at most
+for i in 1 2 3 4 5 6; do sleep 0.5; acc2=$(ior NVGAccelerator); r1=$(num "$(printf '%s\n' "$acc2" | grep '"nvga-perf"')" utilization-reads); [ -n "$r1" ] && [ "$r1" != "$r0" ] && break; done
 if printf '%s' "$ps0" | grep -q 'Device Utilization %' && printf '%s' "$ps0" | grep -q 'vramUsedBytes' && [ "$r1" -gt "$r0" ]; then
-  check PASS ACC "PerformanceStatistics y ritmo de telemetría" "keys published, utilization reads $r0 -> $r1 in 3 s"
+  check PASS ACC "PerformanceStatistics y ritmo de telemetría" "keys published, utilization reads $r0 -> $r1"
 else check FAIL ACC "PerformanceStatistics y ritmo de telemetría" "utilization reads $r0 -> $r1; $(printf '%s' "$ps0" | cut -c1-120)"; fi
 # capture: WindowServer's screen capture (the path screen sharing and screenshots take), silent, to a file
 tmo 30 screencapture -x -t png "$R/acc-capture.png" 2>"$R/acc-capture.err"

@@ -31,10 +31,10 @@ acc=$(ior NVGAccelerator); perf=$(printf '%s\n' "$acc" | grep '"nvga-perf"' | cu
 if printf '%s' "$perf" | grep -q '"temperature"="ok"' && printf '%s' "$perf" | grep -q '"vram"="ok"'; then
   # boost: utilization under a short offscreen load (MetalTest compute, if built), read twice
   M=${METALTEST:-$HOME/xnu-nvg-work/k1/metaltest-src}
-  if [ -x "$M/build/MetalTest" ]; then
+  if [ "${NVG_TANDA_LARGA:-0}" = 1 ] && [ -x "$M/build/MetalTest" ]; then   # the load reading is only detail: long run
     ( cd "$M" && tmo 60 ./build/MetalTest --libs "$M/build" --tests-only --only math_precision > "$R/rmp-load.log" 2>&1 ) &
     sleep 3; u=$(tmo 10 "$(dirname "$0")/../nvg-smi" 2>&1 | grep -iE 'util|%' | head -3 | tr '\n' ' '); wait
     check PASS RMP "Telemetría, NVML y energía (DVFS/boost)" "temperature/vram ok; under load: $u"
-  else check PASS RMP "Telemetría, NVML y energía (DVFS/boost)" "temperature/vram ok (no MetalTest for the load reading)"; fi
+  else check PASS RMP "Telemetría, NVML y energía (DVFS/boost)" "temperature/vram ok (load reading: long run with MetalTest)"; fi
 else check FAIL RMP "Telemetría, NVML y energía (DVFS/boost)" "nvga-perf: $(printf '%s' "$perf" | cut -c1-160)"; fi
 check SKIP RMP "Detach y apagado limpios" "needs a shutdown: Isaac's list (sudo spindump -notarget 10 if it hangs)"

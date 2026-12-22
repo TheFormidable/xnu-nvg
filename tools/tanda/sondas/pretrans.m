@@ -21,11 +21,14 @@ int main(int c, char **v) { @autoreleasepool {
  id<MTLCommandQueue> q = [d newCommandQueue];
  id<MTLBuffer> o = [d newBufferWithLength:64 * 4 options:MTLResourceStorageModeShared];
  double t[2];
- for (int w = 0; w < 2; w++) {
+ // w=0 is A; then B, waiting 3 s for the background and, only if that was not enough, again with a new library and 12 s
+ const unsigned waits[] = { 0, 3, N / 2 + 4 };
+ for (int k = 0; k < 3; k++) {
+  const int w = k > 0;
   NSError *e = nil;
-  id<MTLLibrary> lib = [d newLibraryWithSource:src(salt + w * 1000, N) options:nil error:&e];
+  id<MTLLibrary> lib = [d newLibraryWithSource:src(salt + k * 1000, N) options:nil error:&e];
   if (!lib) { printf("PRETRANS FAIL library: %s\n", e.localizedDescription.UTF8String); return 1; }
-  if (w == 1) sleep(N / 2 + 4);   // B: deja trabajar al segundo plano
+  if (w) sleep(waits[k]);   // B: deja trabajar al segundo plano
   uint64_t a = mach_absolute_time();
   NSMutableArray *ps = [NSMutableArray array];
   for (unsigned i = 0; i < N; i++) {
@@ -39,9 +42,10 @@ int main(int c, char **v) { @autoreleasepool {
    [ce setComputePipelineState:ps[i]]; [ce setBuffer:o offset:0 atIndex:0];
    [ce dispatchThreads:MTLSizeMake(64, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)]; [ce endEncoding];
    [cb commit]; [cb waitUntilCompleted];
-   const uint32_t *r = o.contents; unsigned m = salt + w * 1000 + i;
+   const uint32_t *r = o.contents; unsigned m = salt + k * 1000 + i;
    for (unsigned x = 0; x < 64; x++) if (r[x] != x * m + i) { bad = 1; printf("k%u (%s) mal en %u: %u\n", i, w ? "B" : "A", x, r[x]); break; }
   }
+  if (w && t[1] * 3 < t[0] * 2) break;
  }
  printf("pipelines de %u kernels: A al momento %.1f ms, B tras el segundo plano %.1f ms\n", N, t[0], t[1]);
  // B tiene que ganar claramente a A (1,5x). Antes se pedía 2x, pero con NVG_COMPILE_PARALLEL=1 A ya no espera detrás del

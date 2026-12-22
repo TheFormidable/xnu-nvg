@@ -13,6 +13,7 @@
 #   tools/tanda_final.sh parpadeo a|b|ab|off   flicker switches LIVE, no logout (nvg_live.h): a = NVG_P3_GEN=0,
 #        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
 #   tools/tanda_final.sh pruebas               after the reboot: tools/k1_diario.sh (docs/historico/TANDA-SIGUIENTE.md)
+#   tools/tanda_final.sh pruebas --larga       with the long versions of the checks (quick by default)
 #   tools/tanda_final.sh pruebas --solo NN..   only those tools/tanda checks (e.g. 50), without k1_diario
 #   tools/tanda_final.sh sondas DIR          GPU probes against the bundle built in DIR (e.g. build/independent/metal), no install
 #   tools/tanda_final.sh apps [ESCENAS]        PÍXELES de apps reales en pantalla (tools/pixeles/apps_pixeles.sh), lo lanza Isaac
@@ -90,6 +91,7 @@ pruebas)   # after the reboot: the whole K1 check (docs/historico/TANDA-SIGUIENT
     [ $# -ge 3 ] || { echo "pruebas --solo NN [NN ...]"; exit 2; }
     "$X/tools/tanda/run.sh" "$R" "${@:3}"; exit $?
   fi
+  if [ "${2:-}" = --larga ]; then export NVG_TANDA_LARGA=1; shift; fi
   "$X/tools/k1_diario.sh" "${@:2}" 2>&1 | tee "$R/diario.out"
   "$X/tools/tanda/run.sh" "$R" ;;
 sondas)   # the NVGMetal GPU probes (40, 46, 50) against a BUILT bundle, nothing installed (not validated on the Mac yet)
@@ -106,5 +108,5 @@ vuelta-atras)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done
   echo "Hecho. Reinicia." ;;
-*) sed -n '3,18p' "$0"; exit 2 ;;
+*) sed -n '3,19p' "$0"; exit 2 ;;
 esac

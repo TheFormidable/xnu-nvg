@@ -1,13 +1,16 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# tools/tanda/run.sh OUT [NN ...]: the NN-*.sh checks (all of them, or only those whose number is given), in order.
-# 45-mtl-ws watches WindowServer for 3 min doing nothing itself, so in a run with other checks it watches WHILE they run
+# tools/tanda/run.sh OUT [--larga] [NN ...]: the NN-*.sh checks (all of them, or only those whose number is given), in order.
+# Quick by default; --larga (NVG_TANDA_LARGA=1) runs the long versions: 3 min window, every GL switch, every clip.
+# 45-mtl-ws watches WindowServer doing nothing itself, so in a run with other checks it watches WHILE they run
 # (started once 10 and 20 are done: 20 sleeps the display). Same window and same thresholds. Other work can only raise
 # WindowServer's CPU and memory, so a PASS holds; a FAIL is measured again alone, at rest, and that is the verdict (a
 # WindowServer restart is never measured again). Writes OUT/progreso.txt, OUT/checks.txt and OUT/resumen.txt.
 set -u
 S=${NVG_TANDA_DIR:-$(cd "$(dirname "$0")" && pwd)}
-R=${1:?carpeta de resultados}; shift; mkdir -p "$R" || exit 2; R=$(cd "$R" && pwd)
+R=${1:?carpeta de resultados}; shift
+if [ "${1:-}" = --larga ]; then export NVG_TANDA_LARGA=1; shift; fi
+mkdir -p "$R" || exit 2; R=$(cd "$R" && pwd)
 list=()
 for t in "$S"/[0-9]*.sh; do
   [ -x "$t" ] || continue
@@ -22,14 +25,16 @@ done
 
 stage() {   # script, output folder name
   mkdir -p "$R/$2"; echo "== $2 $(date +%H:%M:%S)" >> "$R/progreso.txt"; echo "== $2"
+  local t0=$SECONDS
   "$1" "$R/$2" > "$R/$2/out.txt" 2>&1
+  echo "== $2 fin $((SECONDS - t0)) s" >> "$R/progreso.txt"
   grep -E '^CHECK ' "$R/$2/out.txt" || true
 }
 bg=; bgpid=
 for t in "${list[@]}"; do [ "$(basename "$t")" = 45-mtl-ws.sh ] && [ ${#list[@]} -gt 1 ] && bg=$t; done
 start_bg() {
   mkdir -p "$R/45-mtl-ws"; echo "== 45-mtl-ws $(date +%H:%M:%S) (en paralelo)" >> "$R/progreso.txt"
-  "$bg" "$R/45-mtl-ws" > "$R/45-mtl-ws/out.txt" 2>&1 & bgpid=$!
+  ( t0=$SECONDS; "$bg" "$R/45-mtl-ws"; echo "== 45-mtl-ws fin $((SECONDS - t0)) s" >> "$R/progreso.txt" ) > "$R/45-mtl-ws/out.txt" 2>&1 & bgpid=$!
 }
 for t in "${list[@]}"; do
   [ "$t" = "$bg" ] && continue
@@ -43,7 +48,7 @@ if [ -n "$bg" ]; then
   if grep -q '^CHECK FAIL .*umbral' "$R/45-mtl-ws/out.txt"; then
     echo "== 45-mtl-ws: se repite en reposo"
     mv "$R/45-mtl-ws/out.txt" "$R/45-mtl-ws/en-paralelo.txt"
-    stage "$bg" 45-mtl-ws
+    NVG_TANDA_LARGA=1 stage "$bg" 45-mtl-ws   # a quick FAIL is confirmed with the long window
   else
     grep -E '^CHECK ' "$R/45-mtl-ws/out.txt" || true
   fi
@@ -54,4 +59,5 @@ for t in "${list[@]}"; do grep -h '^CHECK ' "$R/$(basename "$t" .sh)/out.txt" >>
 # the status is the 2nd field (CHECK PASS|FAIL|SKIP ...): a SKIP whose detail says FAIL is still a SKIP
 st() { awk -v s="$1" '$2 == s' "$R/checks.txt"; }
 { echo "RESUMEN: $(st PASS | wc -l | tr -d ' ') PASS, $(st FAIL | wc -l | tr -d ' ') FAIL, $(st SKIP | wc -l | tr -d ' ') SKIP -> $R/checks.txt"
+  echo "TIEMPO: $SECONDS s$([ "${NVG_TANDA_LARGA:-0}" = 1 ] && echo ' (larga)')"
   st FAIL; } | tee "$R/resumen.txt"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # tools/tanda/45-mtl-ws.sh OUT: WindowServer's cost on NVG-MTL at rest (the D5 work: #240 P3 without CPU copies, #242 the leak,
-# #246 staging without zero fill, #248 large allocations reused). CPU from its CPU time over 3 min, memory from its RSS every 30 s.
-# Thresholds: < 20 % CPU and < 5 MB/min (12-dic before the fixes: 34-41 % and ~800 MB/min). No sudo, no windows, ~3 min.
+# #246 staging without zero fill, #248 large allocations reused). CPU from its CPU time and memory from its RSS, over 60 s (3 min with NVG_TANDA_LARGA=1).
+# Thresholds: < 20 % CPU and < 5 MB/min (12-dic before the fixes: 34-41 % and ~800 MB/min). No sudo, no windows.
 set -u
 O=${1:?carpeta de resultados}; mkdir -p "$O" || exit 2
 ck() { echo "CHECK $1 MTL $2 — $3"; }
@@ -9,7 +9,10 @@ p=$(pgrep -x WindowServer) || { ck FAIL "Presentación / WindowServer" "WindowSe
 secs() { ps -o time= -p "$p" | awk -F'[:.]' '{ if (NF == 4) print $1 * 3600 + $2 * 60 + $3; else print $1 * 60 + $2 }'; }
 c0=$(secs); t0=$(date +%s); r0=$(ps -o rss= -p "$p")
 echo "t rss_kb cpu_time_s" > "$O/ws-rest.txt"
-for i in 1 2 3 4 5 6; do sleep 30; echo "$(( $(date +%s) - t0 )) $(ps -o rss= -p "$p") $(secs)" >> "$O/ws-rest.txt"; done
+# quick run: 60 s (the leak and CPU it was written for, 800 MB/min and 34-41 %, show in seconds; 5 MB/min is 5 MB in 60 s).
+# NVG_TANDA_LARGA=1: the 3 min window. run.sh repeats a quick FAIL with the long one.
+paso=10; [ "${NVG_TANDA_LARGA:-0}" = 1 ] && paso=30
+for i in 1 2 3 4 5 6; do sleep "${NVG_TANDA_PASO:-$paso}"; echo "$(( $(date +%s) - t0 )) $(ps -o rss= -p "$p") $(secs)" >> "$O/ws-rest.txt"; done
 c1=$(secs); t1=$(date +%s); r1=$(ps -o rss= -p "$p")
 [ "$(pgrep -x WindowServer)" = "$p" ] || { ck FAIL "Presentación / WindowServer" "WindowServer se reinició durante la medida"; exit 0; }
 cpu=$(( (c1 - c0) * 100 / (t1 - t0) )); mbmin=$(( (r1 - r0) * 60 / (t1 - t0) / 1024 ))

@@ -8,3 +8,5 @@ Cada script tiene que cumplir esto:
 - Termina en menos de 5 minutos y nunca se cuelga: pon `timeout` a cada sonda.
 
 Componentes: RMP, FBR, ACC, MTL, AIR, GL, VID. Al acabar, `pruebas` junta las líneas CHECK en `checks.txt`. Con eso se actualizan a mano las notas de GPU de `tools/paridad_pct.py`.
+
+Rápida por defecto; `pruebas --larga` añade lo lento (ventana de 3 min de 45, cada interruptor de 61, la carga de 10, BGRA de todos los clips a 90 cuadros). Los segundos por script quedan en `progreso.txt` y por sonda en `50-mtl-sondas/tiempos.txt`.

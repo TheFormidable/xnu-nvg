@@ -19,15 +19,25 @@ chk() { echo "CHECK $1 $2 $3 — $4"; }
 sonda() {
   local n=$1 c=$2 f=$3 ok=$4 t=$5; shift 5
   local src=$S/$n.m; [ $n = vtref ] && src=$X/metal/video/gpu/vtref.m
-  if ! xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$src" -o "$R/bin/$n" > "$R/$n.build.txt" 2>&1; then
-    chk FAIL $c $f "$n no compila: $(head -1 "$R/$n.build.txt")"; return; fi
+  [ -x "$R/bin/$n" ] || { chk FAIL $c $f "$n no compila: $(head -1 "$R/$n.build.txt")"; return; }
+  local t0=$SECONDS
   to $t "$R/bin/$n" "$@" > "$R/$n.txt" 2>&1; local rc=$?
   local last; last=$(grep -a -- "$ok" "$R/$n.txt" | tail -1); [ -n "$last" ] || last=$(grep -av '^NVG_\|^nvg:\|JIT session' "$R/$n.txt" | grep -aiE 'fail|nil|error' | head -2 | tr '\n' ';')
   [ -n "$last" ] || last=$(grep -av '^NVG_' "$R/$n.txt" | tail -1); last=$(echo "$last" | cut -c1-220)
+  echo "$n $((SECONDS - t0)) s" >> "$R/tiempos.txt"
   if [ $rc = 142 ]; then chk FAIL $c $f "$n COLGADO (>${t}s)"
   elif grep -aq -- "$ok" "$R/$n.txt"; then chk PASS $c $f "$n: $last"
   else chk FAIL $c $f "$n rc=$rc: $last"; fi
 }
+
+# compile every probe first, several at once (CPU only; the probes then run one by one on the GPU)
+. "$X/tools/pjobs.sh"
+cc1() { local src=$S/$1.m; [ $1 = vtref ] && src=$X/metal/video/gpu/vtref.m; rm -f "$R/bin/$1"
+  xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$src" -o "$R/bin/$1" > "$R/$1.build.txt" 2>&1; }
+t0=$SECONDS
+for n in lanczos bc3 tgmem fcx buftex binst mfxrun yuv422 upasync pretrans fpslimit cigris bgra vtref; do par cc1 $n; done
+par_wait || true
+echo "compilar $((SECONDS - t0)) s" >> "$R/tiempos.txt"
 
 sonda lanczos MTL M38 'LANCZOS PASS' 90 "$B"
 sonda bc3     MTL 'copyFromBuffer:toTexture:(BC3,mips_2x2/1x1)' 'BC3 PASS' 30 "$B"
@@ -55,15 +65,19 @@ else chk FAIL MTL 'M38(CIColorKernel)' "$(grep -av '^NVG_INPROC' "$R/cigris.txt"
 for m in $MP4S; do
   [ -f "$m" ] || { chk SKIP VID 'VTDecompressionSession' "falta $m"; continue; }
   k=$(basename "$m" .mp4 | cut -c1-40)
-  # bgra: destino BGRA + MetalCompatibility (como Angry Birds), hw contra sw, cuenta negros y repetidos
-  if [ ! -x "$R/bin/bgra" ]; then xcrun clang -fobjc-arc -O1 -w $FW "$S/bgra.m" -o "$R/bin/bgra" > "$R/bgra.build.txt" 2>&1; fi
-  NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/bgra" "$m" 90 > "$R/bgra-$k.txt" 2>&1; rc=$?
+  # bgra: destino BGRA + MetalCompatibility (como Angry Birds), hw contra sw, cuenta negros y repetidos. Rápida: solo el
+  # primer clip (el de Angry Birds) y 45 cuadros; el decodificado exacto de todos los clips lo comprueba vtref abajo
+  if [ "${NVG_TANDA_LARGA:-0}" = 1 ] || [ "$m" = "${MP4S%% *}" ]; then
+  nb=45; [ "${NVG_TANDA_LARGA:-0}" = 1 ] && nb=90; t0=$SECONDS
+  NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/bgra" "$m" $nb > "$R/bgra-$k.txt" 2>&1; rc=$?
   l=$(grep -a 'BGRA hw vs sw' "$R/bgra-$k.txt" | cut -c1-220)
   if [ $rc = 142 ]; then chk FAIL VID 'VTDecompressionSession(BGRA)' "$k COLGADO"
   elif [[ $l == *'-> PASS' ]]; then chk PASS VID 'VTDecompressionSession(BGRA)' "$k: $l"
   else chk FAIL VID 'VTDecompressionSession(BGRA)' "$k rc=$rc: ${l:-$(tail -1 "$R/bgra-$k.txt" | cut -c1-200)}"; fi
+  echo "bgra $k $((SECONDS - t0)) s" >> "$R/tiempos.txt"
+  fi
   # vtref: framemd5 de 60 cuadros, --sw (oráculo) contra --hw (NVGVideoDecoder)
-  [ -x "$R/bin/vtref" ] || xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$X/metal/video/gpu/vtref.m" -o "$R/bin/vtref" > "$R/vtref.build.txt" 2>&1
+  t0=$SECONDS
   to 120 "$R/bin/vtref" --sw --frames 60 "$m" "$R/$k-sw.md5" > "$R/vtref-$k-sw.txt" 2>&1
   NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/vtref" --hw --frames 60 "$m" "$R/$k-hw.md5" > "$R/vtref-$k-hw.txt" 2>&1; rc=$?
   r=$(python3 -I - "$R/$k-sw.md5" "$R/$k-hw.md5" <<'PY'
@@ -76,6 +90,7 @@ print("%s %d/%d cuadros iguales (hw %d); distintos: %s" % ("PASS" if s and not b
 PY
 )
   [ $rc = 142 ] && r="FAIL hw COLGADO"
+  echo "vtref $k $((SECONDS - t0)) s" >> "$R/tiempos.txt"
   chk "${r%% *}" VID 'VTDecompressionSession(hw,framemd5)' "$k: ${r#* }; $(grep -a "$k" "$R/vtref-$k-hw.txt" | tail -1 | cut -d, -f2- | sed "s/ ->.*//" | cut -c1-100)"
 done
 exit 0
