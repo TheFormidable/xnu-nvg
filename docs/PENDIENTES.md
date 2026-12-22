@@ -3,8 +3,8 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md); la lista
 antigua está en [historico/PENDIENTES.md](historico/PENDIENTES.md).
 
-Fuentes: hilos del proyecto (los recientes, mensaje final; los anteriores al 15-dic, a través del inventario del 11-dic y
-de la auditoría), auditoría, README, CHANGELOG, `k1-results` de reinicio15, CI y memoria. "Sin confirmar" = no comprobado
+Fuentes: hilos del proyecto (los recientes, mensaje final; los anteriores al 15-dic, releídos uno a uno por su final y contrastados con el
+código), auditoría, README, CHANGELOG, `k1-results` de reinicio15, CI y memoria. "Sin confirmar" = no comprobado
 hoy. No se usó la GPU.
 
 ## 1. Se puede hacer ya (arranque actual: reinicio15, 620.85.02)
@@ -19,6 +19,7 @@ hoy. No se usó la GPU.
 | CI "Host tests" en rojo (las 89 últimas terminadas fallaron en `unittest discover -s tests`) | nadie | |
 | Recuperación tras un fallo de GPU: probar con un Xid real y en WindowServer (`NVG_RECOVER=1`, M1/PB1) | nadie | sin validar |
 | DLSS Ray Reconstruction y máscara reactiva en el puente MetalFX | nadie | RR solo en sonda |
+| Asphalt 8+, el juego objetivo del primer plan, nunca se ha ejecutado (sus 324 shaders solo se clasificaron) | nadie | sin evidencia de ejecución en el repo |
 
 ## 2. Necesita reinicio (reinicio16)
 
@@ -41,8 +42,9 @@ Hilo "Cerrar el reinicio único": kexts compilados y revisados (182005f3); falta
 | Desenchufar/enchufar el monitor y arrancar sin monitor (F2, F3) | código hecho, sin validar |
 | Apagado/detach de XnuNvgRM que se colgaba (R1/PB16): spindump si vuelve a pasar | sin confirmar que siga |
 | Menús o contenido que no se refrescaban hasta reabrir la app (11-dic) | sin confirmar que siga |
-| Segundo monitor: multi-monitor, surround, ELD, perfiles de color (F10, F11, U2) | falta hardware |
+| Segundo monitor: multi-monitor, surround, ELD, perfiles de color (F10, F11, U2), multi-GPU (A8) | falta hardware |
 | Monitor de más de 100 Hz: DSC y latch del flip (F4, F5), VRR | falta hardware |
+| Decidir sobre `chatgpt/reflex2-desktop` (baja latencia): se recomendó traer solo la prueba de `VK_NV_low_latency2` (14-dic) | sin respuesta; nada integrado |
 | Instalar en el disco interno (B1/B4) | preparado; "no por ahora" (17-dic) |
 
 Pantalla sin código y de baja prioridad, sin hilo: emitir HDR, HiDPI sobre el panel completo (F7), controles de color
