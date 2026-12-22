@@ -14,3 +14,7 @@ shader/nvvm_graphics/pb/runs/
 kernel/k1/runs/
 shader/nvvm_graphics/air2nvvm/air2nvvm
 shader/nvvm_graphics/ulp/runs/
+
+# capturas de escritorio completo: nunca al repo (privacidad)
+acc-capture.png
+captura.mov
