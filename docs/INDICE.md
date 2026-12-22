@@ -53,3 +53,5 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 ## Histórico (docs/historico/)
 
 Planes, tandas, inventarios y estados superados. No describen el estado actual, pero conservan la evidencia: [historico/README.md](historico/README.md).
+
+Lo que falta, ordenado por lo que lo bloquea: [PENDIENTES.md](PENDIENTES.md).
