@@ -19,6 +19,7 @@ publicar versiones o licencia, y todo lo irreversible.
 | D9 | 22-dic 09:33 | Audio: NMHDA fuera de reinicio18 (confirma D5) | Sí, antes de instalar |
 | D10 | 22-dic 09:33 | Audio: reintento de NVGFramebuffer guardado como parche sin aplicar | Sí |
 | D11 | 22-dic 09:34 | Audio: activar el snoop de DMA antes de arrancar el controlador (sin probar) | Sí |
+| D12 | 22-dic 09:34 | PC3: dejar el diseño escrito y medir el coste del blit antes de programar | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -110,3 +111,9 @@ Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Inst
 - **Opciones:** A (recomendada): activar el snoop de DMA (bits `0x4c`-`0x4e` de la función de audio NVIDIA, como Linux). Es la hipótesis 1 de cinco, ninguna demostrada (`kernel/audio/docs/AUDIO-01-cuelgue.md`). B: no tocar nada hasta tener la marca de NVRAM de un nuevo cuelgue.
 - **Tomada:** A (`064f60f5`, sin probar). NMHDA sigue fuera de reinicio18.
 - **Deshacer:** `git revert 064f60f5`.
+
+### D12 · 22-dic 09:34Z · «Recuperar la GPU tras un fallo real» · PC3, presentar IOSurface sin el blit de Apple
+
+- **Opciones:** A (recomendada): dejar el diseño escrito (`docs/PC3-PRESENTAR-SIN-BLIT.md`) y medir en el Mac lo que cuesta el blit. B: programarlo ya a ciegas y apagado; no compila en la nube y podría romper NVGGL en el próximo reinicio. C: descartarlo.
+- **Tomada:** A (`c41e656a`). La medida en el Mac está por hacer.
+- **Deshacer:** pedir B o C; solo hay un documento.
