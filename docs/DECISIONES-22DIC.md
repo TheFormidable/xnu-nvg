@@ -6,6 +6,8 @@ publicar versiones o licencia, y todo lo irreversible.
 
 ## Resumen
 
+De D1 a D27 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
+
 | N.º | Hora (Z) | Decisión | ¿Reversible? |
 |---|---|---|---|
 | D1 | 22-dic 08:27 | No reintentar NMHDA; fuera del instalador v0.1.0 | Sí |
@@ -31,6 +33,10 @@ publicar versiones o licencia, y todo lo irreversible.
 | D21 | 22-dic 09:53 | Fusionar los arreglos del traductor para PolyStrata sin validar en GPU | Sí |
 | D22 | 22-dic 09:53 | Safari con GPU como prueba opt-in en reinicio18 | Sí |
 | D23 | 22-dic 10:23 | Límite de 60 s por compilación de shader y reintento sin optimizar | Sí |
+| D24 | 22-dic 15:15 | El arreglo del pánico de NMHDA queda fuera de reinicio18 | Sí, antes de instalar |
+| D25 | 22-dic 15:57 | reinicio18 sale de `96381ab1` sin esperar el arreglo de gemv | Sí, recompilando |
+| D26 | 22-dic 16:33 | No compilar todo sin optimizar por los fallos de gemv; reinicio18 lleva `e6508f5f` | Sí, recompilando |
+| D27 | 22-dic 16:38 | PolyStrata: probar un modelo real con CUDA en la 5050 | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -184,3 +190,29 @@ Además, sin decisión: carrera corregida en el runtime (`d11acfaf`).
 - **Opciones:** A (recomendada): límite de 60 s (`NVG_COMPILE_TIMEOUT`) y reintento sin optimizar, para cualquier app; ese shader corre más lento. B: devolver solo el error a la app. C: compilar siempre sin optimizar; todo más lento.
 - **Tomada:** A (`66de9e02`, sin GPU).
 - **Deshacer:** cambiar `NVG_COMPILE_TIMEOUT` o `git revert 66de9e02`.
+
+### D24 · 22-dic 15:15Z · «Cerrar el reinicio único» · arreglo del pánico de NMHDA
+
+- **Contexto:** llegó `6ac693b7` (audio en INTx), sin probar.
+- **Opciones:** A (recomendada): fuera de reinicio18, va al siguiente. B: meterlo ahora recompilando NMHDA y NVGFramebuffer, y activarlo a mano contigo delante.
+- **Tomada:** A. El audio HDMI sigue sin funcionar en reinicio18.
+- **Deshacer:** pedir B antes de instalar.
+
+### D25 · 22-dic 15:57Z · «Superar el Metal de la referencia» · fallos de gemv en PolyStrata
+
+- **Contexto:** según ese hilo, 39 de 51 fallos los causa la optimización de NVIDIA; quedan 12, solo en IQ3.
+- **Opciones:** A (recomendada): no retener reinicio18; sale de `96381ab1`. B: esperar al arreglo de gemv.
+- **Tomada:** A.
+- **Deshacer:** recompilar cuando haya arreglo.
+
+### D26 · 22-dic 16:33Z · «Superar el Metal de la referencia» · cómo tratar los fallos de gemv
+
+- **Opciones:** A (recomendada): las apps siguen con optimización de nivel 2 y queda pendiente aislar el patrón que falla. B: compilar todo sin optimizar, con mucha pérdida de rendimiento.
+- **Tomada:** A. reinicio18 lleva el commit final `e6508f5f` (sustituye a `96381ab1` de D25).
+- **Deshacer:** pedir B y recompilar.
+
+### D27 · 22-dic 16:38Z · PolyStrata · modelo real con CUDA
+
+- **Opciones:** A (recomendada): probar en la 5050 un modelo ya descargado si es compatible; si no, el más pequeño de 8 GB, en `~/xnu-nvg-work/modelos` y solo si sobra disco. B: esperar a que Isaac lo confirme. C: quedarse con los modelos tiny.
+- **Tomada:** A.
+- **Deshacer:** parar la prueba y, si se descargó algo, borrarlo de `~/xnu-nvg-work/modelos`.

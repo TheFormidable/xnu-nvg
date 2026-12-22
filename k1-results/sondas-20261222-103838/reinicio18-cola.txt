@@ -1,0 +1,5 @@
+PAQUETE PASS reinicio18
+== poner-nvidia
+Desempaquetando (1-2 min)...
+NVIDIA FAIL el .run no contiene nvgmetal/NVGMetal.bundle/Contents/vendor-local/620.85.02/libcublas.so.12 (9b6997d8ac06badb59b90fd08cb89b1f807576306f6b0d762f3e72000b69d260)
+COMPILAR FAIL en poner-nvidia (registro: /Users/ike/xnu-nvg-work/wt-diario/build/compilar-logs/poner-nvidia.log)

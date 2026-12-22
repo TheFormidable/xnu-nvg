@@ -1,0 +1,3 @@
+Filtering the log data using "(sender CONTAINS "NVG" OR sender CONTAINS "NMHDA" OR sender CONTAINS "HDA" OR composedMessage CONTAINS "NMHDA" OR composedMessage CONTAINS "Xid" OR composedMessage CONTAINS "HDAU") AND processIdentifier == 0"
+Timestamp               Ty Process[PID:TID]
+2026-12-22 03:27:01.710 Df kernel[0:770] (NVGFramebuffer) NVGFB: flip_ext #72832: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080

@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "nvg_shared_place.h"
 #include "nvg_core.h"
 #include "nvg_shader.h"
 #include "nvg_shader_cache.h"
@@ -166,21 +167,6 @@ static uint32_t reflect_banks(const struct lr_layout *lay, const char *reflect) 
     return u;
 }
 
-/* Threadgroup arrays (records of class 0x20000: the array, then its element): each at its own byte offset, element
- * word 29, 16-byte aligned, in record order. The rules leave word 29 0 (pb41 measured one array per kernel), and with
- * two arrays at 0 the compiler merges them: nvgm-c5 (13th K1) probe_shared's static own[64] and its [[threadgroup(0)]]
- * read the same words (out = 2 * dyn[63 - tid]). Returns the bytes they span. */
-static uint32_t place_shared(uint32_t *rec, uint32_t nrec) {
-    uint32_t off = 0;
-    for (uint32_t i = 0; i + 1 < nrec; i++) {
-        uint32_t *a = rec + 66u * i, *e = a + 66;
-        if (a[1] != 2 || (a[2] & 0x3ffffu) != 0x20000u || (e[2] & 0x3ffffu) != 0x20000u) continue;
-        e[29] = off;
-        off = (off + a[22] + 15u) & ~15u;
-        i++;
-    }
-    return off;
-}
 
 static int resolve_records(uint8_t *glvc, size_t len, uint32_t model, const struct lr_layout *lay, const struct lr_rules *rules,
                            char *note, size_t cap, uint32_t *shared_span) {
@@ -192,7 +178,7 @@ static int resolve_records(uint8_t *glvc, size_t len, uint32_t model, const stru
     if (!rec) { snprintf(note, cap, "no record table in the GLVC"); return -1; }
     memcpy(rec, glvc + at, 264u * (size_t)nrec);
     int k = lr_resolve(rec, nrec, model, lay, rules, note, cap);
-    if (k >= 0 && shared_span) *shared_span = place_shared(rec, nrec);
+    if (k >= 0 && shared_span) *shared_span = nvg_place_shared(rec, nrec);
     if (k >= 0) memcpy(glvc + at, rec, 264u * (size_t)nrec);
     free(rec);
     return k < 0 ? -1 : 0;
@@ -264,7 +250,7 @@ static void stage_key(const struct nvg_shader *s, int stage, int gstage, const s
                       const char *const *argv, const void *air, size_t air_len, uint8_t key[32]) {
     struct nvg_sha256 h;
     nvg_sha256_init(&h);
-    nvg_sha256_field(&h, "nvg_shader stage 2", 18);   /* 2: location globals, switch lowering, spill retry */
+    nvg_sha256_field(&h, "nvg_shader stage 3", 18);   /* 3: threadgroup stride; 2: location globals, switch lowering, spill retry */
     nvg_sha256_u32(&h, (uint32_t)stage);
     nvg_sha256_u32(&h, (uint32_t)(stage == AIR2NVVM_KERNEL ? s->has_layout : 0));
     if (stage != AIR2NVVM_KERNEL) {   /* the GLVC's state keys, field by field (no padding bytes) */

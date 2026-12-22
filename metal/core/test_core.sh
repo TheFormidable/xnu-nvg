@@ -126,6 +126,10 @@ if [ -n "$lc" ] && [ "$($lc --version | cut -d. -f1)" -ge 20 ] 2>/dev/null; then
 else
     echo "test_vertex_attrs skipped: no LLVM 20"
 fi
+# threadgroup records: offsets and the element stride of 8/16-bit arrays (nvg_shared_place.h)
+$cc -std=c11 -O1 -Wall -Wextra -Werror -o "$out.sp" "$root/metal/shader/test_shared_place.c"
+"$out.sp"
+rm -f "$out.sp"
 # a shader compile that never returns ends in an error, and the next one still runs (nvg_s3_compile.c, fake compiler)
 $cc -std=c11 -O1 -Wall -Wextra -Werror -o "$out.watch" "$root/native/inproc/test_s3_watch.c" \
     "$root/native/inproc/nvg_s3_compile.c" "$root/native/inproc/nvg_s3_blob.c" -lpthread

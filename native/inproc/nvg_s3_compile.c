@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <time.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -17,9 +18,11 @@ typedef int (*deser_fn)(void *blob_len, void *iface, void *req_creq);
 typedef int (*compile_fn)(void *req, void *creq, void *res);
 typedef int (*destroy_fn)(void *req);
 
+struct nvg_s3_worker;
 struct nvg_s3_compiler {
-    pthread_mutex_t *lock, swap;   /* lock: one compile at a time; swap guards replacing it */
-    unsigned stuck;               /* compiles left behind past the limit (under swap): their thread still uses this */
+    pthread_mutex_t lock;          /* one compile at a time */
+    struct nvg_s3_worker *worker;
+    unsigned stuck;               /* compiles left behind past the limit (under lock): their thread still uses this */
     void *iface;
     void *alloc_tbl[16];                               /* 0x80-byte callback table: alloc, free, the rest null */
     create_fn create; deser_fn deser; compile_fn compile; destroy_fn destroy;
@@ -33,10 +36,7 @@ struct nvg_s3_compiler *nvg_s3_compiler_create(nvg_s3_lookup_fn lookup, nvg_s3_g
     if (!lookup || !getif) return NULL;
     struct nvg_s3_compiler *c = calloc(1, sizeof *c);
     if (!c) return NULL;
-    c->lock = malloc(sizeof *c->lock);
-    if (!c->lock) { free(c); return NULL; }
-    pthread_mutex_init(c->lock, NULL);
-    pthread_mutex_init(&c->swap, NULL);
+    pthread_mutex_init(&c->lock, NULL);
     c->alloc_tbl[0] = (void *)a_alloc;
     c->alloc_tbl[1] = (void *)a_free;
     c->create = (create_fn)lookup("GLVCreateGLVCompilerInstance");
@@ -65,9 +65,7 @@ void nvg_s3_compiler_destroy(struct nvg_s3_compiler *c)
 {
     if (!c) return;
     if (c->stuck) return;                 /* leaked on purpose: a compile that never returned still reads it */
-    pthread_mutex_destroy(c->lock);
-    free(c->lock);
-    pthread_mutex_destroy(&c->swap);
+    pthread_mutex_destroy(&c->lock);   /* an idle worker stays parked: it does not touch c without a job */
     free(c);
 }
 
@@ -76,7 +74,7 @@ int nvg_s3_compile(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, u
     return nvg_s3_compile_info(c, glvc, len, nvuc, nvuc_len, NULL);
 }
 
-static int compile_locked(pthread_mutex_t *lock, struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len,
+static int compile_unwatched(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len,
                         struct nvg_s3_compile_info *info)
 {
     *nvuc = NULL; *nvuc_len = 0;
@@ -86,14 +84,13 @@ static int compile_locked(pthread_mutex_t *lock, struct nvg_s3_compiler *c, cons
     int rc = NVG_S3_COMPILE_NO_MEMORY;
     if (!req || !creq || !res || !blob) goto out;
     memcpy(blob, glvc, len);                           /* the compiler may keep pointers into it */
-    pthread_mutex_lock(lock);
     /* the ICD's own order for every compile (pb35's trace of GLV* calls): GLVCreateGLVCompilerInstance(req), the
      * module, GLVCompileNVVMIRToUCode, then GLVDestroyGLVCompilerInstance(req) on the same request, a stack block
      * the ICD reuses afterwards; so once destroyed nothing of the compiler points into ours */
     *(void **)req = c->alloc_tbl;
     *(void **)(req + 0x200) = c->iface;
     *(uint32_t *)(req + 0x208) = 3;
-    if (!c->create(req)) { rc = NVG_S3_COMPILE_FAILED; goto unlock; }
+    if (!c->create(req)) { rc = NVG_S3_COMPILE_FAILED; goto out; }
     void *a0[2] = { blob, (void *)(uintptr_t)len }, *a1[2] = { req, creq };
     if (c->deser(a0, c->iface, a1)) { rc = NVG_S3_COMPILE_DESERIALIZE; goto destroy; }
     *(void **)req = c->alloc_tbl;
@@ -113,47 +110,61 @@ static int compile_locked(pthread_mutex_t *lock, struct nvg_s3_compiler *c, cons
     rc = NVG_S3_COMPILE_OK;
 destroy:
     c->destroy(req);
-unlock:
-    pthread_mutex_unlock(lock);
 out:
     free(req); free(creq); free(res); free(blob);
     return rc;
 }
 
 /* A watched compile: NVIDIA's compiler has kernels it never returns from at NVVM_OPT_LEVEL_1..3 (PolyStrata's
- * poly_mm_m3_q4_K, reproduced in the cloud with 620.85.02), and no call of an app may block for ever. The compile
- * runs on a thread of its own; past the limit the caller gets NVG_S3_COMPILE_TIMEOUT and the thread is left behind
- * (it cannot be cancelled inside the compiler): it keeps its core and its instance, so the lock it holds is given up
- * for a new one, and frees its job if it ever returns. */
-struct job {
+ * poly_mm_m3_q4_K, reproduced in the cloud with 620.85.02), and no call of an app may block for ever. Compiles run on
+ * one worker thread per compiler; past the limit the caller gets NVG_S3_COMPILE_TIMEOUT and the worker is left behind
+ * (it cannot be cancelled inside the compiler, and keeps a core until the process ends). The worker never exits: the
+ * compiler's thread-local state is not torn down between compiles. */
+struct nvg_s3_worker {
     struct nvg_s3_compiler *c;
-    pthread_mutex_t *lock, mu;
-    pthread_cond_t done;
+    pthread_mutex_t mu;
+    pthread_cond_t wake, done;
+    pid_t pid;                                  /* a forked child has no worker thread: it makes its own */
     uint8_t *glvc, *nvuc;
     size_t len, nvuc_len;
     struct nvg_s3_compile_info info;
-    int rc, finished, abandoned;
+    int rc, pending, finished;
 };
 
-static void job_free(struct job *j)
+static void *worker_run(void *arg)
 {
-    pthread_cond_destroy(&j->done);
-    pthread_mutex_destroy(&j->mu);
-    free(j->glvc); free(j->nvuc); free(j);
+    struct nvg_s3_worker *w = arg;
+    pthread_mutex_lock(&w->mu);
+    for (;;) {
+        while (!w->pending) pthread_cond_wait(&w->wake, &w->mu);
+        w->pending = 0;
+        pthread_mutex_unlock(&w->mu);
+        const int rc = compile_unwatched(w->c, w->glvc, w->len, &w->nvuc, &w->nvuc_len, &w->info);
+        pthread_mutex_lock(&w->mu);
+        w->rc = rc;
+        w->finished = 1;
+        pthread_cond_signal(&w->done);
+    }
+    return NULL;
 }
 
-static void *job_run(void *arg)
+static struct nvg_s3_worker *worker_start(struct nvg_s3_compiler *c)
 {
-    struct job *j = arg;
-    const int rc = compile_locked(j->lock, j->c, j->glvc, j->len, &j->nvuc, &j->nvuc_len, &j->info);
-    pthread_mutex_lock(&j->mu);
-    j->rc = rc;
-    j->finished = 1;
-    pthread_cond_signal(&j->done);
-    const int abandoned = j->abandoned;
-    pthread_mutex_unlock(&j->mu);
-    if (abandoned) job_free(j);
-    return NULL;
+    struct nvg_s3_worker *w = calloc(1, sizeof *w);
+    if (!w) return NULL;
+    w->c = c; w->pid = getpid();
+    pthread_mutex_init(&w->mu, NULL);
+    pthread_cond_init(&w->wake, NULL);
+    pthread_cond_init(&w->done, NULL);
+    pthread_attr_t at;
+    pthread_t t;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    pthread_attr_setstacksize(&at, 16u << 20);          /* the compiler recurses deeply */
+    const int started = !pthread_create(&t, &at, worker_run, w);
+    pthread_attr_destroy(&at);
+    if (!started) { free(w); return NULL; }
+    return w;
 }
 
 /* NVG_COMPILE_TIMEOUT: seconds (default 60); 0 waits for ever on the caller's thread */
@@ -163,56 +174,46 @@ static unsigned limit_seconds(void)
     return e ? (unsigned)strtoul(e, NULL, 10) : 60u;
 }
 
+/* c->lock held */
+static int compile_watched(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len,
+                           struct nvg_s3_compile_info *info, unsigned limit)
+{
+    if (!c->worker || c->worker->pid != getpid()) c->worker = worker_start(c);
+    struct nvg_s3_worker *w = c->worker;
+    uint8_t *copy = w ? malloc(len) : NULL;            /* an abandoned worker keeps reading it */
+    if (!copy) return NVG_S3_COMPILE_NO_MEMORY;
+    memcpy(copy, glvc, len);
+    struct timespec until;
+    clock_gettime(CLOCK_REALTIME, &until);
+    until.tv_sec += limit;
+    pthread_mutex_lock(&w->mu);
+    w->glvc = copy; w->len = len; w->pending = 1; w->finished = 0;
+    pthread_cond_signal(&w->wake);
+    while (!w->finished && pthread_cond_timedwait(&w->done, &w->mu, &until) != ETIMEDOUT) { }
+    if (!w->finished) {
+        pthread_mutex_unlock(&w->mu);
+        c->worker = NULL;
+        c->stuck++;
+        return NVG_S3_COMPILE_TIMEOUT;
+    }
+    const int rc = w->rc;
+    *nvuc = w->nvuc; *nvuc_len = w->nvuc_len; w->nvuc = NULL;
+    if (info) *info = w->info;
+    pthread_mutex_unlock(&w->mu);
+    free(copy);
+    return rc;
+}
+
 int nvg_s3_compile_info(struct nvg_s3_compiler *c, const uint8_t *glvc, size_t len, uint8_t **nvuc, size_t *nvuc_len,
                         struct nvg_s3_compile_info *info)
 {
     *nvuc = NULL; *nvuc_len = 0;
     if (info) memset(info, 0, sizeof *info);
-    pthread_mutex_lock(&c->swap);
-    pthread_mutex_t *lock = c->lock;
-    pthread_mutex_unlock(&c->swap);
+    if (len < 28 || glvc[0] != 4) return NVG_S3_COMPILE_BAD_GLVC;
     const unsigned limit = limit_seconds();
-    struct job *j = limit ? calloc(1, sizeof *j) : NULL;
-    if (j) j->glvc = malloc(len ? len : 1);
-    if (!j || !j->glvc) {
-        free(j);
-        return limit ? NVG_S3_COMPILE_NO_MEMORY : compile_locked(lock, c, glvc, len, nvuc, nvuc_len, info);
-    }
-    memcpy(j->glvc, glvc, len);
-    j->c = c; j->lock = lock; j->len = len;
-    pthread_mutex_init(&j->mu, NULL);
-    pthread_cond_init(&j->done, NULL);
-    pthread_attr_t at;
-    pthread_t t;
-    pthread_attr_init(&at);
-    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
-    pthread_attr_setstacksize(&at, 16u << 20);          /* the compiler recurses deeply */
-    const int started = !pthread_create(&t, &at, job_run, j);
-    pthread_attr_destroy(&at);
-    if (!started) { job_free(j); return NVG_S3_COMPILE_NO_MEMORY; }
-
-    struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
-    until.tv_sec += limit;
-    pthread_mutex_lock(&j->mu);
-    while (!j->finished && pthread_cond_timedwait(&j->done, &j->mu, &until) != ETIMEDOUT) { }
-    if (!j->finished) {
-        /* the lock before the thread can free the job: a stuck compile keeps it for ever */
-        pthread_mutex_lock(&c->swap);
-        c->stuck++;
-        if (c->lock == lock) {
-            pthread_mutex_t *fresh = malloc(sizeof *fresh);
-            if (fresh) { pthread_mutex_init(fresh, NULL); c->lock = fresh; }
-        }
-        pthread_mutex_unlock(&c->swap);
-        j->abandoned = 1;
-        pthread_mutex_unlock(&j->mu);
-        return NVG_S3_COMPILE_TIMEOUT;
-    }
-    const int rc = j->rc;
-    *nvuc = j->nvuc; *nvuc_len = j->nvuc_len; j->nvuc = NULL;
-    if (info) *info = j->info;
-    pthread_mutex_unlock(&j->mu);
-    job_free(j);
+    pthread_mutex_lock(&c->lock);
+    const int rc = limit ? compile_watched(c, glvc, len, nvuc, nvuc_len, info, limit)
+                         : compile_unwatched(c, glvc, len, nvuc, nvuc_len, info);
+    pthread_mutex_unlock(&c->lock);
     return rc;
 }

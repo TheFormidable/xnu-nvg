@@ -1,0 +1,229 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-22 10:25:30.063 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 44 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-22 10:25:30.065 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 44 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:30.067 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 48 plane 0 imported: alloc 6144 vs granted 8192 (NVGA says 8192), 192 bytes a row
+2026-12-22 10:25:30.069 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 44 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:30.071 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 49 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-22 10:25:30.077 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 25 plane 0 imported: alloc 491520 vs granted 491520 (NVGA says 491520), 3840 bytes a row
+2026-12-22 10:25:30.079 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 101 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.250 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 64 plane 0 imported: alloc 1966080 vs granted 1966080 (NVGA says 1966080), 7680 bytes a row
+2026-12-22 10:25:30.252 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 62 plane 0 imported: alloc 1966080 vs granted 1966080 (NVGA says 1966080), 7680 bytes a row
+2026-12-22 10:25:30.255 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 58 plane 0 imported: alloc 1966080 vs granted 1966080 (NVGA says 1966080), 7680 bytes a row
+2026-12-22 10:25:30.256 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 55 plane 0 imported: alloc 1966080 vs granted 1966080 (NVGA says 1966080), 7680 bytes a row
+2026-12-22 10:25:30.257 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 57 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.259 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 50 plane 0 imported: alloc 491520 vs granted 491520 (NVGA says 491520), 3840 bytes a row
+2026-12-22 10:25:30.261 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 66 plane 0 imported: alloc 540672 vs granted 540672 (NVGA says 540672), 2816 bytes a row
+2026-12-22 10:25:30.263 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 137 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.264 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 18 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.268 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 63 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.270 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 52 plane 0 imported: alloc 1228800 vs granted 1228800 (NVGA says 1228800), 1280 bytes a row
+2026-12-22 10:25:30.310 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 71 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.311 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 69 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.312 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 68 plane 0 imported: alloc 491520 vs granted 491520 (NVGA says 491520), 3840 bytes a row
+2026-12-22 10:25:30.343 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 75 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.344 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 74 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.347 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 72 plane 0 imported: alloc 491520 vs granted 491520 (NVGA says 491520), 3840 bytes a row
+2026-12-22 10:25:30.348 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 96 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.349 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 129 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.352 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 130 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.382 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 78 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.383 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 77 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.384 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 59 plane 0 imported: alloc 491520 vs granted 491520 (NVGA says 491520), 3840 bytes a row
+2026-12-22 10:25:30.412 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 80 plane 0 imported: alloc 1966080 vs granted 1966080 (NVGA says 1966080), 7680 bytes a row
+2026-12-22 10:25:30.413 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 81 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.414 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 79 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:30.415 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 23 plane 0 imported: alloc 491520 vs granted 491520 (NVGA says 491520), 3840 bytes a row
+2026-12-22 10:25:30.416 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 82 plane 0 imported: alloc 540672 vs granted 540672 (NVGA says 540672), 2816 bytes a row
+2026-12-22 10:25:30.533 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 89 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.853 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 143 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.855 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 67 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:30.856 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 113 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.038 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 61 plane 0 imported: alloc 540672 vs granted 540672 (NVGA says 540672), 2816 bytes a row
+2026-12-22 10:25:31.041 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 76 plane 0 imported: alloc 1228800 vs granted 1228800 (NVGA says 1228800), 1280 bytes a row
+2026-12-22 10:25:31.052 Df kernel[0:41e8] (apfs) tx_flush:1362: disk1 xid 254659 tx stats: # 1420 owait 202 2323us finish 1294 bar2 1265 f 211 enter 43927 fq 197 10401 1926us close 0us prep 1506us flush 1097us
+2026-12-22 10:25:31.115 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 25 plane 0 imported: alloc 491520 vs granted 491520 (NVGA says 491520), 3840 bytes a row
+2026-12-22 10:25:31.156 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 21 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 4096 bytes a row
+2026-12-22 10:25:31.187 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 65 plane 0 imported: alloc 540672 vs granted 540672 (NVGA says 540672), 2816 bytes a row
+2026-12-22 10:25:31.188 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 138 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.190 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 102 plane 0 imported: alloc 32768 vs granted 32768 (NVGA says 32768), 512 bytes a row
+2026-12-22 10:25:31.192 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 136 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.192 Df kernel[0:41e8] (apfs) tx_flush:1362: disk1 xid 254679 tx stats: # 1440 owait 214 2293us finish 1316 bar2 1285 f 211 enter 24 fq 97 115 569us close 31us prep 217us flush 494us
+2026-12-22 10:25:31.225 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 68 plane 0 imported: alloc 491520 vs granted 491520 (NVGA says 491520), 3840 bytes a row
+2026-12-22 10:25:31.349 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_CRASH_LOG=1 from /Users/Shared/xnu-nvg/env.txt (already set: kept)
+2026-12-22 10:25:31.349 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_HANG_TRACE=Claude Helper from /Users/Shared/xnu-nvg/env.txt (already set: kept)
+2026-12-22 10:25:31.349 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_CB_TRACE=1 from /Users/Shared/xnu-nvg/env.txt
+2026-12-22 10:25:31.349 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT/SIGTRAP backtraces go to the unified log
+2026-12-22 10:25:31.355 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 141 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.356 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 24 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.357 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 110 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.586 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 137 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.587 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 18 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.588 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 63 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.846 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 95 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.847 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 132 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:31.848 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 105 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:32.079 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 96 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:32.081 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 129 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:32.083 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 130 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d000bb class=0x0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x204 size=4 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x301 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d000bc class=0x0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bc cmd=0x288 size=3076 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x201 size=128 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x202 size=40 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x205 size=32 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d000bb native_object=0xbeef0003
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d000bb native_object=0xbeef0003 va_size=0x10000000000
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xc1d000bb object=0xbeef0003 class=0x80 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800280 object=0xbeef0003 native=0xbeef0003 size=4 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x202 size=40 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x201 size=128 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x202 size=40 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x205 size=32 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0xd01 size=12 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0xd01 size=12 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800289 object=0xbeef0003 native=0xbeef0003 size=8 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbeef0004 native=0xbeef0004 size=32 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20808159 object=0xbeef0004 native=0xbeef0004 size=332 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0x102 size=108 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000bb cmd=0xd01 size=12 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #1: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=0 status=0x0
+2026-12-22 10:25:32.147 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-22 10:25:32.148 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+2026-12-22 10:25:32.148 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-22 10:25:32.148 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x1010 limit=0xfff mapped=0 status=0x0
+2026-12-22 10:25:32.148 Df Brave Browser[43394:1bf16] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-22 10:25:32.655 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device parked for Brave Browser: the Vulkan device is made with the first GPU work
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/com.brave.Browser/40b05cd2db527194bf4dffa79237d5886868f547039ade7e7daedfe4abdcf65b: 0 KiB
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON1    YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON2    YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB               YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB_GPU           YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON3    YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_MAC2       YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ARGBUF_TIER2      YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLE_POSITIONS  YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BARYCENTRICS      YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS_RENDER YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: DYNAMIC_LIBRARIES YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: VERTEX_AMPLIFICATION YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RASTER_ORDER_GROUPS YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RAYTRACING        NO: RAYTRACING: the device was made without ray tracing (acceleration structures and ray query)
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_2         YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_4         YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_8         YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BC                YES
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: maxBufferLength   8546942976 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 25769803776)
+2026-12-22 10:25:32.658 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 90115 (registry id 0x100000422) for Brave Browser: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-22 10:25:32.661 Df Brave Browser[43394:1bec7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: MetalFX: no DLSS on this device: MetalFX is not loaded in this process
+2026-12-22 10:25:32.662 Df Brave Browser[43394:1bec6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: video: H.264/HEVC decoder registered in Brave Browser: 0
+2026-12-22 10:25:32.798 Df kernel[0:41e8] (apfs) tx_flush:1362: disk1 xid 254699 tx stats: # 1460 owait 224 2213us finish 1336 bar2 1305 f 211 enter 4140 fq 30 34 126us close 5us prep 252us flush 546us
+2026-12-22 10:25:32.811 Df Brave Browser[43394:1bec6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: video: encoders registered in Brave Browser: 0
+2026-12-22 10:25:32.962 Df kernel[0:41e8] (apfs) tx_flush:1362: disk1 xid 254719 tx stats: # 1480 owait 233 2150us finish 1355 bar2 1325 f 211 enter 250 fq 19 22 74us close 0us prep 218us flush 445us
+2026-12-22 10:25:33.110 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 91 plane 0 imported: alloc 184320 vs granted 184320 (NVGA says 184320), 7680 bytes a row
+2026-12-22 10:25:33.116 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 91 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:33.118 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 92 plane 0 imported: alloc 6144 vs granted 8192 (NVGA says 8192), 192 bytes a row
+2026-12-22 10:25:33.120 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 91 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:33.122 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 94 plane 0 imported: alloc 181248 vs granted 184320 (NVGA says 184320), 7552 bytes a row
+2026-12-22 10:25:33.131 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 90 plane 0 imported: alloc 4504064 vs granted 4505600 (NVGA says 4448256), 4800 bytes a row
+2026-12-22 10:25:33.175 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 99 plane 0 imported: alloc 4504064 vs granted 4505600 (NVGA says 4448256), 4800 bytes a row
+2026-12-22 10:25:33.194 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 98 plane 0 imported: alloc 4504064 vs granted 4505600 (NVGA says 4448256), 4800 bytes a row
+2026-12-22 10:25:34.217 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 103 plane 0 imported: alloc 4504064 vs granted 4505600 (NVGA says 4448256), 4800 bytes a row
+2026-12-22 10:25:38.932 Df kernel[0:41e8] (apfs) tx_flush:1362: disk1 xid 254739 tx stats: # 1500 owait 240 2109us finish 1368 bar2 1338 f 211 enter 50559 fq 93 557 610us close 0us prep 592us flush 776us
+2026-12-22 10:25:40.273 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 103 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:40.274 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 103 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:40.274 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 103 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:41.147 Df kernel[0:41e8] (apfs) tx_flush:1362: disk1 xid 254759 tx stats: # 1520 owait 244 2084us finish 1386 bar2 1356 f 215 enter 2849 fq 32 139 285us close 0us prep 218us flush 512us
+2026-12-22 10:25:49.812 Df kernel[0:41e8] (apfs) tx_flush:1362: disk1 xid 254779 tx stats: # 1540 owait 251 2050us finish 1396 bar2 1366 f 216 enter 94435 fq 124 505 1162us close 0us prep 561us flush 1406us
+2026-12-22 10:25:52.209 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 103 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:52.209 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 103 plane 0: another texture on the memory this process imported already
+2026-12-22 10:25:52.820 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 95 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:52.821 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 132 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:52.822 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 105 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:53.412 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 96 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:53.413 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 129 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:53.414 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 130 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:53.954 Df log[44173:1ceb3] [com.apple.log:] log run noninteractively, parent: 37557 (zsh), args: '/usr/bin/log' 'show' '--style' 'compact' '--start' '2026-12-22 10:25:30' '--predicate' 'subsystem BEGINSWITH "com.theformidable" OR eventMessage CONTAINS[c] "xid" OR eventMessage CONTAINS "NVRM" OR eve
+2026-12-22 10:25:54.014 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 140 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:54.015 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 148 plane 0 imported: alloc 16384 vs granted 16384 (NVGA says 16384), 256 bytes a row
+2026-12-22 10:25:54.016 Df WindowServer[159:336] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 192 plane 0 imported: alloc 32768 vs granted 32768 (NVGA says 32768), 512 bytes a row

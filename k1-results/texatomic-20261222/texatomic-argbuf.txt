@@ -1,0 +1,2 @@
+TEXATOMIC argbuf texels 64 0 1 0 ... (want 256) bad 16 returned-values bad 3825
+TEXATOMIC FAIL

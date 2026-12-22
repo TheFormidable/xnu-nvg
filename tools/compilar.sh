@@ -67,7 +67,8 @@ echo "$DRV" > "$T/DRIVER"
 KD=${XNVG_FIRMA:-$HOME/xnu-nvg-signing}; KC=$KD/signing.keychain-db
 if [ -f "$KC" ]; then
   [ -f "$KD/keychain.pass" ] && security unlock-keychain -p "$(cat "$KD/keychain.pass")" "$KC"
-  H=$(security find-identity -v -p codesigning "$KC" | awk 'NR==1{print $2}')
+  # not -v: the leaf is CSSMERR_TP_NOT_TRUSTED (own CA), so -v lists none and NR==1 read "valid" as the identity
+  H=$(security find-identity -p codesigning "$KC" | awk '/^ *[0-9]+\)/{print $2; exit}')
   [ -n "$H" ] || { echo "COMPILAR FAIL: $KC no tiene identidad de firma"; exit 1; }
   step firma-metal bash metal/install/nvgmetal_elfsign.sh "$T/nvgmetal/NVGMetal.bundle" "$H" "$KC"
   step firma-resto bash tools/install/b2_sign_extra.sh "$T" "$H" "$KC"
@@ -79,6 +80,8 @@ else
 fi
 (cd "$T" && find . -type f ! -name SHA256SUMS ! -name AMFI-OFF ! -path './firmware/*' | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
 step comprobar bash tools/check_paquete.sh "$T"   # símbolos de los kexts, +x, una sola versión de NVIDIA (reinicio15)
+# XNVG_SIN_PAQUETE=1: only the tanda (a reinicio built on the developer's Mac does not publish anything)
+if [ "${XNVG_SIN_PAQUETE:-0}" = 1 ]; then echo "COMPILAR PASS $T (sin paquete)"; exit 0; fi
 step paquete bash tools/paquete.sh "$T" "$VER"
 # the published package, completed on a copy from NVIDIA's real .run exactly as a user's Mac does it
 rm -rf "$X/build/prueba-instalar"; cp -Rp "$X/build/paquete/xnu-nvg-$VER" "$X/build/prueba-instalar"

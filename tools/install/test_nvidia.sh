@@ -10,10 +10,15 @@ cp "$T/run/sub/libA.so.$V" "$L/"; cp "$T/run/libB.so.$V" "$L/"; cp "$T/run/libB.
 cp "$T/run/sub/firmware/gsp_ga10x.bin" "$L/firmware/"; cp "$T/run/sub/firmware/gsp_ga10x.bin" "$d/firmware/$V/"
 echo '{}' > "$d/firmware/$V/manifest.json"; echo twin > "$L/libA.so.$V.nvgx"; echo "$V" > "$d/DRIVER"; echo ours > "$d/nuestro"
 (cd "$d" && find . -type f | sed 's#^\./##' | xargs sha256sum > SHA256SUMS)
+mkdir -p "$d/nvgmetal/NVGMetal.bundle/Contents/MacOS"
+echo ours-probe > "$L/libnvg_ngx_probe.so"; echo toolkit > "$L/libcublas.so.12"
+printf 'M x libcublas.so.12 1 aa\n' > "$d/nvgmetal/NVGMetal.bundle/Contents/MacOS/nvg-optional-cublas.manifest"
+(cd "$d" && find . -type f ! -name SHA256SUMS | sed 's#^\./##' | xargs sha256sum > SHA256SUMS)
 cp -R "$d" "$T/antes"
 bash "$X/tools/nvidia.sh" quitar "$d"
 left=$(grep -rlE '^(lib-one|lib-two|fw|twin)$' "$d" || true)
 [ -z "$left" ] || { echo "FAIL queda NVIDIA: $left"; exit 1; }
+[ ! -e "$L/libcublas.so.12" ] && [ ! -e "$d/nvgmetal/NVGMetal.bundle/Contents/MacOS/nvg-optional-cublas.manifest" ] && [ -f "$L/libnvg_ngx_probe.so" ] || { echo "FAIL toolkit"; exit 1; }
 [ "$(cat "$d/FIRMA")" = local ] && [ -f "$d/nuestro" ] && (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "FAIL paquete"; exit 1; }
 tar -cf - -C "$T/run" . | zstd -q > "$T/payload.zst"
 { printf '#!/bin/sh\nskip=4\n# cabecera\n'; cat "$T/payload.zst"; } > "$T/fake.run"

@@ -93,7 +93,7 @@ struct nv_ctx {
     int err_logs;                       /* errors at a present logged with where they came from (3 per context) */
     int dbg_on;                         /* NVIDIA's debug output on in this context (nv_debug_message) */
     size_t zrow;
-    uint64_t t_sum, t_n;
+    uint64_t t_sum, t_n, t_blit;   /* present time, and Apple's glBlitFramebuffer + glGetError in it (PC3) */
 };
 
 static void (*g_log)(const char *fmt, ...);
@@ -2069,8 +2069,10 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
                 (void *) cgl, ds, rs, pe);
         goto restore;
     }
+    const uint64_t tb0 = mach_absolute_time();
     a->blit_framebuffer_EXT(r, 0, 0, c->w, c->h, 0, 0, c->w, c->h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     GLenum ae = a->get_error(r);
+    c->t_blit += mach_absolute_time() - tb0;
     if (ae)
         c->apple_ok = 0;
     c->t_sum += mach_absolute_time() - t0, c->t_n++;
@@ -2086,9 +2088,10 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
     if (c->t_n == 120) {
         mach_timebase_info_data_t tb;
         mach_timebase_info(&tb);
-        LOG("NVGGL NVIDIA present %p: %.3f ms per frame over 120 (%s)", (void *) cgl,
-            (double) c->t_sum * tb.numer / tb.denom / 1e6 / 120.0, zc ? "IOSurface" : "CPU copy");
-        c->t_sum = c->t_n = 0;
+        LOG("NVGGL NVIDIA present %p %dx%d: %.3f ms per frame over 120 (%s), Apple's blit %.3f ms of it", (void *) cgl,
+            c->w, c->h, (double) c->t_sum * tb.numer / tb.denom / 1e6 / 120.0, zc ? "IOSurface" : "CPU copy",
+            (double) c->t_blit * tb.numer / tb.denom / 1e6 / 120.0);
+        c->t_sum = c->t_n = c->t_blit = 0;
     }
 restore:
     a->bind_texture(r, GL_TEXTURE_2D, (GLuint) s_t2d);

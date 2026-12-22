@@ -16,3 +16,10 @@ Diseño (apagado; `NVGGL_LAYER=1` para probar):
 Riesgos: orden de capas con controles encima, sincronía con `swapInterval`, `glReadPixels(GL_FRONT)`.
 Antes de programarlo, medir en el Mac lo que cuesta el blit (NVGGL ya cronometra el present): si es < 0,3 ms a
 1080p, no compensa.
+
+## Medida (22-dic)
+
+Logs del 21-dic (Ajedrez, ventana 958x713, ruta IOSurface): el present cuesta 1,2–4,7 ms por cuadro (p50 3,6 ms en
+11 tandas de 120 cuadros). Esa cifra junta la copia de NVIDIA a la IOSurface (`zc_write`) y el blit de Apple, que el log
+no separaba. Desde este cambio la línea «ms per frame over 120» da el tamaño y, aparte, lo que tarda en la CPU
+`glBlitFramebuffer` + `glGetError` de Apple («Apple's blit X ms of it»). Falta instalar NVGGL y leerlo a 1080p.

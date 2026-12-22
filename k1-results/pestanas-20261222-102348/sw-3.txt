@@ -1,0 +1,5 @@
+GPU {"glRenderer": "Disabled", "glVersion": "Disabled", "skiaBackendType": "None", "displayType": ""} | GPU pid 45903
+SEQ: 10 pestañas en 1.14 s | inicio p50 1.5 ms | FCP p50 None p90 None max None ms | load p50 78.0 ms
+  CPU s {'storage.mojom.StorageService': 0.01, 'GPU': 0.33, 'network.mojom.NetworkService': 0.04, 'renderer': 1.99, 'browser': 1.47} | rAF 3 s {'frames': 298, 'max_ms': 44.20000000006985, 'over50': 0, 'over100': 0}
+RAFAGA: 8 pestañas en 1.16 s | inicio p50 15.8 ms | FCP p50 664.5 p90 664.5 max 664.5 ms | load p50 753.4 ms
+  CPU s {'storage.mojom.StorageService': 0.0, 'GPU': 0.15, 'network.mojom.NetworkService': 0.01, 'renderer': 1.36, 'browser': 0.71} | rAF 3 s {'frames': 301, 'max_ms': 15, 'over50': 0, 'over100': 0}

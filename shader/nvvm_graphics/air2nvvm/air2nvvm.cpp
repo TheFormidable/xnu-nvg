@@ -4411,7 +4411,9 @@ static std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
     size_t a, z;
     if (section(y, s, a, z)) y.replace(a, z - a, text); else y += text;
   }
-  for (auto kv : {std::make_pair("glvOptLevel", "NVVM_OPT_LEVEL_2"), std::make_pair("glvDebugInfoLevel", "NVVM_DEBUG_INFO_NONE")}) {
+  // level 2 is the driver's; --opt overrides it (nvg_shader.c's retry without optimization depends on that)
+  const std::string level = "NVVM_OPT_LEVEL_" + (o.opt.empty() ? std::string("2") : o.opt);
+  for (auto kv : {std::make_pair("glvOptLevel", level.c_str()), std::make_pair("glvDebugInfoLevel", "NVVM_DEBUG_INFO_NONE")}) {
     size_t vs, ve, c;
     if (fieldAt(y, kv.first, vs, ve, c)) y.replace(c + 1, ve - c - 1, std::string(" ") + kv.second);
   }
