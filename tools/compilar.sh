@@ -27,8 +27,8 @@ step() {   # name command...: log to build/compilar-logs/name.log, with a line e
   local n=$1 pid hb; shift; echo "== $n"
   "$@" > "$L/$n.log" 2>&1 & pid=$!
   ( while sleep 300; do echo "   ... $n sigue: $(tail -n 1 "$L/$n.log" | cut -c1-160)"; done ) & hb=$!
-  if wait "$pid"; then kill "$hb" 2>/dev/null || true; tail -n 1 "$L/$n.log"
-  else kill "$hb" 2>/dev/null || true; tail -n 25 "$L/$n.log"; echo "COMPILAR FAIL en $n (registro: $L/$n.log)"; exit 1; fi
+  if wait "$pid"; then kill "$hb" 2>/dev/null; wait "$hb" 2>/dev/null || true; tail -n 1 "$L/$n.log"
+  else kill "$hb" 2>/dev/null; wait "$hb" 2>/dev/null || true; tail -n 25 "$L/$n.log"; echo "COMPILAR FAIL en $n (registro: $L/$n.log)"; exit 1; fi
 }
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -56,7 +56,8 @@ cp -R "$K" "$T/nvgfb/"
 B=$OUT/metal/install/NVGMetal.bundle   # packed by make_bundle.sh (ELF closure inside); the bare frontal is not installable
 [ -d "$B" ] || { echo "COMPILAR FAIL: sin $B (mira nvgmetal-package en $OUT/build-summary.txt)"; exit 1; }
 cp -R "$B" "$T/nvgmetal/"
-cp -R build/NVGGL.bundle "$T/nvggl/"; for f in libnvggl_nv.dylib nvggl_publish; do [ -f "build/$f" ] && cp "build/$f" "$T/nvggl/"; done
+G=gl/gld/nvggl/build   # where build_nvggl_macos.sh writes
+cp -R "$G/NVGGL.bundle" "$T/nvggl/"; cp "$G/libnvggl_nv.dylib" "$G/nvggl_publish" "$T/nvggl/"
 cp -R build/vtplugin/NVGVideoDecoder.bundle "$T/vtplugin/"
 F=$X/vendor-local/$DRV/firmware; [ -f "$F/manifest.json" ] || { echo "COMPILAR FAIL: sin firmware extraído en $F"; exit 1; }
 mkdir -p "$T/firmware/$DRV"; cp "$F"/*.bin "$F/manifest.json" "$T/firmware/$DRV/"
