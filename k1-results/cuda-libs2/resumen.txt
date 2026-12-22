@@ -1,1 +1,1 @@
-cupti rc=134 terminate called recursively
+cupti rc=4 CUDA_LIBS cupti FAIL flush = 2
