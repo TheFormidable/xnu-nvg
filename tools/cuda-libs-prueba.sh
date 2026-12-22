@@ -1,9 +1,9 @@
 #!/bin/bash
 # tools/cuda-libs-prueba.sh: GPU check of the new CUDA libraries, for a person at the Terminal. Waits for the shared GPU
 # lock, runs cuBLAS (already validated, as a control) and then one library per process, stops at the first Xid, and
-# keeps the outputs in k1-results/cuda-libs1. Needs native/build_inproc.sh and native/cuda/build_cuda_dylib.sh done.
+# keeps the outputs in k1-results/cuda-libs1. With arguments (e.g. cudnn) only those libraries, in k1-results/cuda-libs2. Needs native/build_inproc.sh and native/cuda/build_cuda_dylib.sh done.
 set -u
-X=$(cd "$(dirname "$0")/.." && pwd); O=$X/k1-results/cuda-libs1; mkdir -p "$O"
+X=$(cd "$(dirname "$0")/.." && pwd); O=$X/k1-results/cuda-libs1; [ $# = 0 ] || O=$X/k1-results/cuda-libs2; mkdir -p "$O"
 [ -x "$X/build/cuda_libs_gpu" ] || { echo "falta compilar: native/build_inproc.sh y native/cuda/build_cuda_dylib.sh"; exit 2; }
 ioreg -r -c XnuNvgRM -d 1 -w0 | grep -q '"xnvg-uvm" = "ready"' || { echo "NVGRM sin UVM en este arranque: no se prueba"; exit 2; }
 L=$HOME/xnu-nvg-work/.gpu-lock
@@ -18,6 +18,7 @@ run() {  # run NAME COMMAND...
   if xid; then echo "Xid detectado: paro (ver $O/xid.txt)" | tee -a "$O/resumen.txt"; exit 1; fi
 }
 : > "$O/resumen.txt"
-[ -x "$X/build/cublas_dylib_gpu" ] && run cublas "$X/build/cublas_dylib_gpu"
-for n in curand cufft cusparse cusolver npp nvjpeg cudnn; do run "$n" "$X/build/cuda_libs_gpu" "$n"; done
+[ $# = 0 ] && [ -x "$X/build/cublas_dylib_gpu" ] && run cublas "$X/build/cublas_dylib_gpu"
+[ $# = 0 ] && set -- curand cufft cusparse cusolver npp nvjpeg cudnn
+for n in "$@"; do run "$n" "$X/build/cuda_libs_gpu" "$n"; done
 echo "Listo. Resumen:"; cat "$O/resumen.txt"

@@ -10,7 +10,8 @@ El ejemplo real es llama.cpp con Qwen3.5-9B. Todo lo que hace está en [`tools/c
 | --- | --- |
 | libcuda, libcudart, NVRTC, cuBLAS, NVML, memoria unificada | Sí ([CUDA-UVM.md](CUDA-UVM.md)) |
 | llama.cpp + Qwen3.5-9B Q4_K_M, `test-backend-ops` | Sí (driver 620.85.02: 32/33 capas ~42 t/s; con memoria unificada 33/33 ~54 t/s; 14 980 OK) |
-| cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, cuDNN 9 | **No.** Solo se genera su manifiesto en la nube |
+| cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG | Sí, una prueba básica de cada una verificada por CPU (`tools/cuda-libs-prueba.sh`, driver 620.85.02, 0 Xid nuevos) |
+| cuDNN 9 | **No.** Falló al crear el handle; arreglado el cargador, falta repetir |
 | CUPTI (profiling), NCCL (varias GPUs) | No conectadas |
 | PolyStrata | No (ver al final) |
 
