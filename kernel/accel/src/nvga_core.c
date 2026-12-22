@@ -137,7 +137,10 @@ uint32_t nvga_compositor(struct nvga *g, uint64_t task, int on)
     return NVGA_ST_LIMIT;
 }
 
-/* F4: the plane's writer is the first task that takes it to the GPU. */
+/* F4: the plane's writer is the first task that asks to write it (a hold). A grant or an export is not a write:
+ * WindowServer may take an app's surface to the GPU to read it before the app's first draw (Terminal, 22-dic: every
+ * later write of the app was refused and the window kept its old content). As the reference, which marks a surface
+ * on a WindowServer command buffer that renders it. */
 static void first_writer(struct nvga *g, struct nvga_plane *p, uint64_t task)
 {
     if (p->first_writer) return;
@@ -339,7 +342,6 @@ void nvga_grant(struct nvga *g, uint64_t task, int holds_surface, struct nvga_su
     }
     r->source_client = g->be->client; r->source_memory = p->rm_memory;
     r->size = p->vram_bytes; r->block = p->block; r->status = NVGA_ST_OK;
-    first_writer(g, p, task);
     g->stats.grants++;
     return;
 out:
@@ -364,7 +366,6 @@ void nvga_export(struct nvga *g, uint64_t task, int holds_surface, struct nvga_s
         p->grants[k] = (struct nvga_grant){ .client = 0, .fd = r->fd, .task = task };
     }
     r->size = p->vram_bytes; r->block = p->block; r->status = NVGA_ST_OK;
-    first_writer(g, p, task);
     g->stats.exports++;
     return;
 out:
@@ -405,6 +406,7 @@ void nvga_hold(struct nvga *g, uint64_t task, uint32_t writer, struct nvga_hold_
             if (p->holds[k].id && p->holds[k].task != task) {
                 r->status = NVGA_ST_BUSY; return;
             }
+        first_writer(g, p, task);
         if (p->compositor_owned && !is_compositor(g, task)) {
             g->stats.holds_refused_compositor++; r->status = NVGA_ST_COMPOSITOR; return;
         }
@@ -773,7 +775,7 @@ static void diag_flip(struct nvga *g, uint32_t head, struct nvga_plane *p, int w
     for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) nh++;
     const uint64_t b = (uint64_t) (p->valid & 0xff) | (uint64_t) ng << 8 | (uint64_t) nh << 16 | (uint64_t) (p->compositor_owned & 1) << 24 |
                        (uint64_t) (waited & 1) << 25 | (uint64_t) (p->cpu_locks & 0xff) << 32 |
-                       (uint64_t) (p->owner_task != p->first_writer) << 40 | (uint64_t) (p->desc.layout & 0xff) << 48;
+                       (uint64_t) (p->first_writer && p->owner_task != p->first_writer) << 40 | (uint64_t) (p->desc.layout & 0xff) << 48;
     lg(g, changed ? "diag: head scans a new plane (rm<<32|block, flags)" : "diag: head scans (rm<<32|block, flags)", p,
        (uint64_t) p->rm_memory << 32 | p->block, b);
 }

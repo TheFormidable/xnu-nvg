@@ -599,6 +599,10 @@ static void test_compositor(void)
     struct nvga_surf_share r = share_req(5, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r); CHECK(r.status == NVGA_ST_OK);
     r = share_req(5, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
     struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 5 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &h); CHECK(h.status == NVGA_ST_OK);   /* WindowServer writes it first */
+    struct nvga_hold_req c0 = { .op = NVGA_HOLD_CANCEL, .surface = 5, .hold = h.hold };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &c0); CHECK(c0.status == NVGA_ST_OK);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 5 };
     nvga_hold(&G, TASK_APP, APP_CLIENT, &h); CHECK(h.status == NVGA_ST_COMPOSITOR && G.stats.holds_refused_compositor == 1);
     CHECK(nvga_ready(&G, 5, 0));                                  /* nothing held: the compositor is not stalled */
     h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 5 };
@@ -615,6 +619,12 @@ static void test_compositor(void)
     struct nvga_hold_req w = { .op = NVGA_HOLD_OPEN, .surface = 6 };
     nvga_hold(&G, TASK_WS, WS_CLIENT, &w); CHECK(w.status == NVGA_ST_BUSY);
     CHECK(G.stats.holds_refused_compositor == 1);
+    /* WindowServer takes an app's surface to the GPU to read it before the app draws: a grant is not a write */
+    nvga_plane_add(&G, 7, 0, TASK_APP, &D1080, 0x7000);
+    r = share_req(7, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r); CHECK(r.status == NVGA_ST_OK);
+    r = share_req(7, 0, APP_CLIENT, D1080.bytes); nvga_grant(&G, TASK_APP, 1, &r); CHECK(r.status == NVGA_ST_OK);
+    h = (struct nvga_hold_req){ .op = NVGA_HOLD_OPEN, .surface = 7 };
+    nvga_hold(&G, TASK_APP, APP_CLIENT, &h); CHECK(h.status == NVGA_ST_OK && G.stats.holds_refused_compositor == 1);
     /* the plane goes and its slot is reused: ownership goes with it */
     nvga_plane_remove(&G, 5, 0);
     nvga_plane_add(&G, 5, 0, TASK_APP, &D1080, 0x5000);
