@@ -84,7 +84,7 @@ $nv"
     skip "símbolos de $(echo "$KX" | wc -l | tr -d ' ') kexts: sin nm/kmutil/PlistBuddy (Command Line Tools); compilar.sh sí lo comprueba"; return
   fi
   local ex xd xk xid xv xc want oc xi xn found xs
-  ex=${NVG_EXTRA_KEXTS:-/Volumes/EFI/EFI/OC/Kexts:$HOME/xnu-nvg-work/lilu-sdk/efi}
+  ex=${NVG_EXTRA_KEXTS:-/Volumes/EFI/EFI/OC/Kexts:$X/../lilu-sdk/efi:$HOME/xnu-nvg-work/lilu-sdk/efi}   # $X/..: under sudo $HOME is root's
   ids=$(echo "$KX" | while IFS= read -r k; do echo "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$k/Contents/Info.plist" 2>/dev/null) $k"; done)
   while IFS= read -r k; do
     [ -f "$k/Contents/Info.plist" ] || continue
