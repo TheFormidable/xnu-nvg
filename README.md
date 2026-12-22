@@ -175,7 +175,7 @@ Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB 
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
 - **Desde el repositorio** (tras compilar, sección 3): `sudo tools/xnvg instalar`
 
-El paquete no lleva nada de NVIDIA. Al instalar, `tools/nvidia.sh` toma el `.run` oficial de Descargas (o lo baja de NVIDIA, ~400 MB), comprueba su SHA-256 y saca de él las bibliotecas y el firmware. Al instalar aceptas la licencia de NVIDIA para esos archivos. El paquete va firmado ad hoc, con AMFI apagado.
+El paquete no lleva nada de NVIDIA. Al instalar, `tools/nvidia.sh` toma el `.run` oficial de Descargas (o lo baja de NVIDIA, ~400 MB), comprueba su SHA-256 y saca de él las bibliotecas y el firmware. Al instalar aceptas la licencia de NVIDIA para esos archivos. AMFI queda encendido: el instalador crea una clave de firma propia de cada Mac, firma con ella y añade AMFIAnchor al USB (sin Xcode ni Python).
 
 Luego reinicia desde el menú Apple, pulsa F12 y elige la USB. Todo lo demás lo hace `xnvg`:
 

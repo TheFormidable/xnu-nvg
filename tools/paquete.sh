@@ -14,7 +14,7 @@ rm -rf "$P"; mkdir -p "$P"
 FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/b2_usb.sh kernel/k1/k1_usb.sh
   kernel/k1/install_firmware.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh
   metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh gl/gld/nvggl/nvggl_install.sh
-  tools/check_paquete.sh tools/check_kext_undef.sh tools/nvidia.sh driver_versions.py"
+  tools/check_paquete.sh tools/check_kext_undef.sh tools/nvidia.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py"
 for f in $FILES; do mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; done
 for f in build/libnvg_vkapps.dylib build/libnvg_vkredirect.dylib build/vkloader/libvulkan.1.dylib; do
   [ -f "$X/$f" ] && { mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; }
@@ -29,6 +29,15 @@ if [ "${XNVG_CON_NVIDIA:-0}" != 1 ]; then
     Z=$X/vendor-local/toolchain/env; [ -f "$Z/lib/libzstd.a" ] || Z=${XNVG_ZSTD_PREFIX:?falta libzstd.a: compila con tools/compilar.sh o define XNVG_ZSTD_PREFIX}
     clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -Wall -Wextra -Werror -I"$Z/include" "$X/tools/nvg_unzstd.c" "$Z/lib/libzstd.a" -o "$P/tools/nvg_unzstd"
     codesign -s - --force "$P/tools/nvg_unzstd"
+    clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -Wall -Wextra -Werror "$X/tools/nvg_machowrap.c" -o "$P/tools/nvg_machowrap"
+    codesign -s - --force "$P/tools/nvg_machowrap"
+    # AMFI stays on: AMFIAnchor (b00t0x, BSD-3-Clause) trusts the CA that tools/firmar.sh makes on the user's Mac
+    A=$X/vendor-local/AMFIAnchor-0.1.2.zip
+    [ -f "$A" ] || curl -fsSL -o "$A" https://github.com/b00t0x/AMFIAnchor/releases/download/0.1.2/AMFIAnchor-0.1.2-RELEASE.zip
+    echo "7c4f416bf97e599cf9fe85347ad55a3c454e0eb9944a439a1b04ad16e8beb8bd  $A" | shasum -a 256 -c --quiet
+    mkdir -p "$P/payload/efi-kexts"; unzip -q "$A" 'AMFIAnchor-0.1.2-Release/AMFIAnchor.kext/*' -d "$O/amfi"
+    cp -R "$O/amfi/AMFIAnchor-0.1.2-Release/AMFIAnchor.kext" "$P/payload/efi-kexts/"; rm -rf "$O/amfi"
+    printf 'AMFIAnchor.kext 0.1.2, BSD-3-Clause, Copyright (c) 2026 b00t0x: https://github.com/b00t0x/AMFIAnchor/blob/main/LICENSE.txt\n' > "$P/payload/efi-kexts/AMFIAnchor.LICENSE"
     printf 'nvg_unzstd enlaza libzstd (BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and affiliates): https://github.com/facebook/zstd/blob/dev/LICENSE\n' > "$P/tools/nvg_unzstd.LICENSE"
   fi
 fi

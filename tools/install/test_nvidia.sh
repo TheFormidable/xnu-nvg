@@ -14,7 +14,7 @@ cp -R "$d" "$T/antes"
 bash "$X/tools/nvidia.sh" quitar "$d"
 left=$(grep -rlE '^(lib-one|lib-two|fw|twin)$' "$d" || true)
 [ -z "$left" ] || { echo "FAIL queda NVIDIA: $left"; exit 1; }
-[ -f "$d/AMFI-OFF" ] && [ -f "$d/nuestro" ] && (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "FAIL paquete"; exit 1; }
+[ "$(cat "$d/FIRMA")" = local ] && [ -f "$d/nuestro" ] && (cd "$d" && sha256sum -c --quiet SHA256SUMS) || { echo "FAIL paquete"; exit 1; }
 tar -cf - -C "$T/run" . | zstd -q > "$T/payload.zst"
 { printf '#!/bin/sh\nskip=4\n# cabecera\n'; cat "$T/payload.zst"; } > "$T/fake.run"
 sed -i "s/^NV_SHA=.*/NV_SHA=$(sha256sum "$T/fake.run" | awk '{print $1}')/" "$d/NVIDIA.env"

@@ -3,7 +3,7 @@
 # nvidia.sh: the published package carries nothing of NVIDIA's driver; each user's Mac takes it from NVIDIA's own .run.
 #   tools/nvidia.sh quitar DIR [VERSION]   (build, paquete.sh) takes NVIDIA's libraries, firmware and their signed
 #       twins (*.nvgx) out of the tanda DIR and writes DIR/NVIDIA.sha256 ("sha256  path" of each) and DIR/NVIDIA.env
-#       (version, URL and SHA-256 of the .run, from driver_versions.py). Without the B2 twins the package is AMFI off.
+#       (version, URL and SHA-256 of the .run, from driver_versions.py). FIRMA=local: tools/firmar.sh signs at install.
 #   tools/nvidia.sh poner DIR [FILE.run]   (install, xnvg) finds or downloads that .run, checks its SHA-256, unpacks it
 #       (nothing of it is executed), puts every file of NVIDIA.sha256 back by content and re-signs NVGMetal.bundle ad hoc.
 # Needs only what macOS ships (curl, shasum, tar, codesign) plus tools/nvg_unzstd (in the package). No Xcode, no Python.
@@ -37,7 +37,8 @@ PY
     (cd "$d" && sum "$f") >> "$d/NVIDIA.sha256"; rm -f "$d/$f"; n=$((n + 1))
   done < <(cd "$d" && find "${roots[@]}" -type f ! -name '*.json' ! -name SHA256SUMS | LC_ALL=C sort)
   [ $n -gt 0 ] || die "no quité ningún archivo"
-  echo adhoc > "$d/FIRMA"; : > "$d/AMFI-OFF"; rm -rf "$d/efi-kexts"
+  # the builder's signature covered NVIDIA's files and his CA: the user's Mac signs again (tools/firmar.sh)
+  echo local > "$d/FIRMA"; rm -rf "$d/efi-kexts" "$d/AMFI-OFF"
   [ ! -f "$d/SHA256SUMS" ] || resumir "$d"   # the sums of what the package still holds
   echo "NVIDIA QUITADO $n archivos ($ver)"
 }
@@ -88,5 +89,6 @@ poner() {
 case ${1:-} in
   quitar) quitar "${2:?quitar DIR}" "${3:-}";;
   poner) poner "${2:?poner DIR}" "${3:-}";;
+  resumir) resumir "${2:?resumir DIR}";;
   *) sed -n 3,9p "$0"; exit 2;;
 esac
