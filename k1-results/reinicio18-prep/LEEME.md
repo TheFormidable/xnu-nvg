@@ -8,7 +8,7 @@ Nada de esto está instalado ni validado en GPU.
 cd ~/xnu-nvg-work/wt-diario && git pull --ff-only origin claude/nvga-24H241 && tools/reinicio18.sh
 ```
 
-Construye la punta de la rama que haya al hacer el `git pull`. Termina en `REINICIO18 PASS`. Después Claude pasa las
+Construye la punta de la rama que haya al hacer el `git pull` (como mínimo 4dcaf793). Termina en `REINICIO18 PASS`. Después Claude pasa las
 sondas 40, 46 y 50 contra el bundle sin instalar, con el cerrojo de GPU (modo nuevo, sin probar aún en el Mac):
 
 ```sh
@@ -34,7 +34,7 @@ cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{
 | pieza | cambio frente a reinicio17 |
 |---|---|
 | NVGAccelerator | Terminal vuelve a redibujar (09917926), menos ruido «prepared read only» (d71582be), contadores de copia directa (8879209a) |
-| NVGMetal y su runtime | tile shading con MSAA (8db8ec42), atómicos sobre texturas de argument buffer (8f6c0125, sin GPU), límite de tiempo al compilar (66de9e02), carrera al reconstruir el dispositivo (d11acfaf), eventos correctos solo al anillo de registro (af8a1a4f), arreglos del cargador para las librerías CUDA, y lo que el hilo de Metal cierre de PolyStrata |
+| NVGMetal y su runtime | tile shading con MSAA (8db8ec42), atómicos sobre texturas de argument buffer (8f6c0125, sin GPU), límite de tiempo al compilar (66de9e02), cuenta de expiraciones del timerfd (4dcaf793), carrera al reconstruir el dispositivo (d11acfaf), eventos correctos solo al anillo de registro (af8a1a4f), arreglos del cargador para las librerías CUDA, y lo que el hilo de Metal cierre de PolyStrata |
 | XnuNvgRM, NVGDisplay (USB) | los mismos binarios de reinicio17 |
 | NVGFramebuffer, NVGGL, NVGVideo | no se tocan |
 | NMHDA (audio HDMI) | fuera: colgó el Mac al activarlo (22-dic 08:27Z). Vuelve SimpleHDA |

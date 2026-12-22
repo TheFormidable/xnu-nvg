@@ -10,9 +10,11 @@ set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd -P); cd "$X"
 BASE=$X/build/reinicio17-usb; S=$X/build/tanda-reinicio18; T=$X/build/reinicio18-usb
 INSTALLED=b54c34d7   # the commit reinicio17 was built from
+MINIMUM=4dcaf793     # reinicio18 needs at least this one (timerfd expiry count)
 die() { echo "REINICIO18 FAIL: $*"; exit 1; }
 [ -d "$BASE/nvgrm" ] && [ -d "$BASE/nvgdisplay" ] || die "falta $BASE (nvgrm y nvgdisplay)"
 git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTALLED (git fetch)"
+git merge-base --is-ancestor "$MINIMUM" HEAD 2>/dev/null || die "el checkout es anterior a $MINIMUM (git pull)"
 # the two build scripts left out only gained an optional ccache (af8a1a4f): the binaries they make do not change
 ch=$(git diff --name-only "$INSTALLED" -- kernel gl metal/video ':!kernel/accel' ':!kernel/audio' ':!*/host/*' ':!*.md' \
   ':!kernel/k0c/build_rm_macho.sh' ':!kernel/uvm/ukc/build_uvm_ukc.sh')
