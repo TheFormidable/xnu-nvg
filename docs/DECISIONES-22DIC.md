@@ -20,6 +20,9 @@ publicar versiones o licencia, y todo lo irreversible.
 | D10 | 22-dic 09:33 | Audio: reintento de NVGFramebuffer guardado como parche sin aplicar | Sí |
 | D11 | 22-dic 09:34 | Audio: activar el snoop de DMA antes de arrancar el controlador (sin probar) | Sí |
 | D12 | 22-dic 09:34 | PC3: dejar el diseño escrito y medir el coste del blit antes de programar | Sí |
+| D13 | 22-dic 09:40 | CUDA: conectar solo libcupti; nvperf sin conectar | Sí |
+| D14 | 22-dic 09:40 | CUDA: verificar en un runner Intel de GitHub, sin GPU | Sí |
+| D15 | 22-dic 09:40 | CUDA: libstdc++, libgcc_s y zlib de conda-forge | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -117,3 +120,21 @@ Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Inst
 - **Opciones:** A (recomendada): dejar el diseño escrito (`docs/PC3-PRESENTAR-SIN-BLIT.md`) y medir en el Mac lo que cuesta el blit. B: programarlo ya a ciegas y apagado; no compila en la nube y podría romper NVGGL en el próximo reinicio. C: descartarlo.
 - **Tomada:** A (`c41e656a`). La medida en el Mac está por hacer.
 - **Deshacer:** pedir B o C; solo hay un documento.
+
+### D13 · 22-dic 09:40Z · «librerías CUDA» · CUPTI
+
+- **Opciones:** A (recomendada): conectar solo `libcupti` (trazado y callbacks). Las métricas de hardware del Profiler API (`nvperf`) no funcionan. B: conectar `nvperf` emulando el `FILE` de glibc; más trabajo y riesgo de cuelgue.
+- **Tomada:** A.
+- **Deshacer:** pedir B.
+
+### D14 · 22-dic 09:40Z · «librerías CUDA» · verificar sin el Mac
+
+- **Opciones:** A (recomendada): workflow «CUDA en macOS» en un runner Intel de GitHub (compila y pasa pruebas de host, sin GPU: no vale como validación física). B: esperar a tener el Mac.
+- **Tomada:** A.
+- **Deshacer:** quitar el workflow.
+
+### D15 · 22-dic 09:40Z · «librerías CUDA» · libstdc++, libgcc_s y zlib
+
+- **Opciones:** A (recomendada): paquetes de conda-forge verificados con SHA-256. B: puentes propios a las del sistema.
+- **Tomada:** A.
+- **Deshacer:** pedir B.
