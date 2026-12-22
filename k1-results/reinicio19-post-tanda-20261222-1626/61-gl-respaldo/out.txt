@@ -1,0 +1,8 @@
+nvidia       version="4.6.0 NVIDIA 620.85.02" GL_BENCH frames=300 total_ms=224.2 fps=1338.2 frame_ms=0.708 flush_us=0.0 finish_us=9.0 tex_us=135.0 (medians)
+apple        version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=1170.1 fps=256.4 frame_ms=3.692 flush_us=38.0 finish_us=1169.0 tex_us=1788.0 (medians)
+sin_flush    version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=1166.4 fps=257.2 frame_ms=3.690 flush_us=74.0 finish_us=1137.0 tex_us=1765.0 (medians)
+sin_evento   version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=1164.7 fps=257.6 frame_ms=3.683 flush_us=39.0 finish_us=1167.0 tex_us=1779.0 (medians)
+sin_recicla  version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=1162.3 fps=258.1 frame_ms=3.678 flush_us=38.0 finish_us=1171.0 tex_us=1774.0 (medians)
+antes        version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=1169.9 fps=256.4 frame_ms=3.690 flush_us=74.0 finish_us=1138.0 tex_us=1764.0 (medians)
+CHECK PASS GL Respaldo GL de Apple sobre NVGMetal (G3) — 6 configuraciones dibujan bien; ms/cuadro NVIDIA 0.708, Apple 3.692, antes de d6b8559 3.690
+CHECK PASS GL G3 no empeora frente a antes de d6b8559 — 3.692 frente a 3.690 ms/cuadro (flush 3.690, evento 3.683, reciclado 3.678 con cada uno apagado)

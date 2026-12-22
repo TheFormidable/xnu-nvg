@@ -1,0 +1,5 @@
+/Users/ike/xnu-nvg-work/wt-diario/tools/tanda/38-acc-captura.sh: line 21:  1648 Terminated: 15          ( sleep "$t"; kill -TERM "$p" 2> /dev/null; sleep 2; kill -KILL "$p" 2> /dev/null )
+CHECK PASS ACC Captura de pantalla (A4) — 5 s grabados, 1859439 bytes (captura.mov)
+CHECK PASS ACC Page-off en captura (A1) — 182 page-offs durante la captura, 0 fallidos, copia más larga del arranque 13 ms (A1: con el cerrojo de la familia tomado, WindowServer espera eso)
+/Users/ike/xnu-nvg-work/wt-diario/tools/tanda/38-acc-captura.sh: line 31:  1690 Terminated: 15          ( sleep "$t"; kill -TERM "$p" 2> /dev/null; sleep 2; kill -KILL "$p" 2> /dev/null )
+CHECK PASS RMP Xid 69 (A5, Control Center / SecurityAgent) — 0 este arranque (0 Xid en total, xid.txt)

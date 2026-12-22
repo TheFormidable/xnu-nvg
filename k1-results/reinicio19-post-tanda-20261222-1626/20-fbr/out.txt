@@ -1,0 +1,8 @@
+CHECK PASS FBR Gamma (LUT) — gamma-commits 12 -> 14, fails 0
+CHECK SKIP FBR VRR — MP242L has no VRR (vrr-on=0): not checkable here
+CHECK PASS FBR HDR: leer capacidad — nvg-hdr = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+CHECK SKIP FBR Rotación y DSR — visual (Isaac's list: k1_auto.sh rotation); published:       "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff000000000000000000000000000000000000000000       "IOFBProbeOptions" = 0x400       "IOFBTransform" = 0x0 
+CHECK SKIP FBR DPMS — NVG_TANDA_NO_DPMS=1 (pmset displaysleepnow not run)
+CHECK SKIP FBR Cola de bloques VRAM por clase y borrado por CE — no direct test of the RM scrub; CE copies with 0 failures ("nvga-copy-stats" = {"page-on-ms"=0x18bf,"host-hits"=0x2,"host-refused"=0xc24,"host-status"=0x0,"page-off-failed"=0x0,"p), 0 scrub/clear errors this boot
+CHECK PASS FBR Audio HDMI/DP (publicación de puertos/ELD) — 1 port(s): "0x1:HDMI:audio eld=36 sad=1 name=MSI MP242L;0x0:DP:off"
+CHECK SKIP FBR Multi-head — one monitor

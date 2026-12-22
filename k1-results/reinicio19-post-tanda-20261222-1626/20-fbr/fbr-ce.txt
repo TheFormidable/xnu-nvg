@@ -1,0 +1,1 @@
+ce-state= "nvga-copy-stats" = {"page-on-ms"=0x18bf,"host-hits"=0x2,"host-refused"=0xc24,"host-status"=0x0,"page-off-failed"=0x0,"page-on-failed"=0x0,"page-off-mib"=0xd4,"page-on-calls"=0xc26,"page-off-max-ms"=0xd,"host-copies"=0xf5,"host-maps"=0xf3,"host-evicted"=0x0,"page-on-max-ms"=0x39,"page-off-calls"=0xf3,"page-off-ms"=0x71,"page-on-mib"=0x354f}
