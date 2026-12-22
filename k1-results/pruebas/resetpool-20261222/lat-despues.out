@@ -1,0 +1,12 @@
+LATENCIAS device NVIDIA GeForce RTX 5050, IOSurface render pass, 300 frames per pass
+LATENCIAS chain: 300 frames in 328 ms = 914.4 frames/s; scheduled 300 completed 300 listener 300
+  commit -> scheduled        p50   0.092  p90   0.101  max   1.541 ms  (n 300)
+  commit -> completed        p50   0.139  p90   0.149  max   1.604 ms  (n 300)
+  commit -> listener         p50   0.187  p90   0.199  max   1.654 ms  (n 300)
+  waitUntilScheduled         p50   0.093  p90   0.101  max   1.534 ms  (n 300)
+LATENCIAS paced 10 ms: 300 frames in 3722 ms = 80.6 frames/s; scheduled 300 completed 300 listener 300
+  commit -> scheduled        p50   0.120  p90   0.142  max   0.201 ms  (n 300)
+  commit -> completed        p50   0.180  p90   0.214  max   0.251 ms  (n 300)
+  commit -> listener         p50   0.238  p90   0.274  max   0.339 ms  (n 300)
+  waitUntilScheduled         p50   0.120  p90   0.141  max   0.201 ms  (n 300)
+LATENCIAS PASS
