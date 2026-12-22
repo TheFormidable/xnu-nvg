@@ -11,7 +11,7 @@ permissions:
   contents: read
 concurrency:
   group: cuda-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false   # other work pushes often; let a run finish
 jobs:
   cuda:
     runs-on: macos-15-intel
