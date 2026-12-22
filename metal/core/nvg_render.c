@@ -1559,7 +1559,12 @@ static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int firs
     if (!a->tex) return;
     o->imageView = a->view;
     o->imageLayout = layout;
-    o->loadOp = !first ? VK_ATTACHMENT_LOAD_OP_LOAD : a->load == NVG_LOAD_LOAD ? VK_ATTACHMENT_LOAD_OP_LOAD
+    /* Metal's DontCare/DontCare: on the tile GPUs nothing is loaded or written back, so memory keeps what earlier passes
+     * left, and apps read it later (No Man's Sky: the second G-buffer pass has its RG16Float target DontCare/DontCare, then
+     * a pass samples it; NVIDIA's DONT_CARE leaves NaN and 65504 there). The pass loads it and the store touches nothing:
+     * STORE_OP_NONE keeps what the pass does not write. */
+    const int untouched = a->load == NVG_LOAD_DONT_CARE && a->store == NVG_STORE_DONT_CARE && !a->res;
+    o->loadOp = !first ? VK_ATTACHMENT_LOAD_OP_LOAD : a->load == NVG_LOAD_LOAD || untouched ? VK_ATTACHMENT_LOAD_OP_LOAD
               : a->load == NVG_LOAD_CLEAR ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     /* Metal's DontCare after Load: on the tile GPUs Metal was made for, nothing is written back and memory keeps what the
      * pass loaded, and apps rely on it (No Man's Sky: G-buffer pass with depth Load/DontCare, then 8x8 blocks in what reads it).
@@ -1567,7 +1572,7 @@ static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int firs
     const int loaded = !first || a->load == NVG_LOAD_LOAD;
     int store = !last || a->store == NVG_STORE_STORE || a->store == NVG_STORE_STORE_AND_RESOLVE || a->store == NVG_STORE_UNKNOWN ||
                 (loaded && a->store == NVG_STORE_DONT_CARE);
-    o->storeOp = store ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    o->storeOp = store ? VK_ATTACHMENT_STORE_OP_STORE : untouched ? VK_ATTACHMENT_STORE_OP_NONE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
     o->clearValue = a->clear;
     if (last && a->res && (a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE)) {
         o->resolveMode = a->mode;
