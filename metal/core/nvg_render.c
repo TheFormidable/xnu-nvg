@@ -131,6 +131,7 @@ struct rdev {
     PFN_vkCmdCopyQueryPoolResults CmdCopyQueryPoolResults;
     /* framebuffer fetch without copies (caps.fetch_local): spelled out, local_read is newer than some headers */
     void (*CmdSetAttachmentFeedbackLoopEnableEXT)(VkCommandBuffer, VkImageAspectFlags);
+    PFN_vkCmdSetPolygonModeEXT CmdSetPolygonModeEXT; PFN_vkCmdSetDepthClampEnableEXT CmdSetDepthClampEnableEXT;   /* caps.dyn_fill_clamp (PA8) */
     PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
     PFN_vkCmdDrawMeshTasksEXT CmdDrawMeshTasksEXT;   /* caps.mesh_layout */
     PFN_vkCmdDrawMeshTasksIndirectEXT CmdDrawMeshTasksIndirectEXT;
@@ -157,6 +158,10 @@ static void rdev_fns(struct nvg_device *d, struct rdev *r)
     RPA(CmdPipelineBarrier2);   /* synchronization2 is required of the device (nvg_device.h) */
     if (d->caps.mesh_layout) { RPA(CmdDrawMeshTasksEXT); RPA(CmdDrawMeshTasksIndirectEXT); }
     if (d->caps.sample_locations) r->CmdSetSampleLocationsEXT = (void (*)(VkCommandBuffer, const void *))nvg_dev_proc(d, "vkCmdSetSampleLocationsEXT");
+    if (d->caps.dyn_fill_clamp) {
+        r->CmdSetPolygonModeEXT = (PFN_vkCmdSetPolygonModeEXT)nvg_dev_proc(d, "vkCmdSetPolygonModeEXT");
+        r->CmdSetDepthClampEnableEXT = (PFN_vkCmdSetDepthClampEnableEXT)nvg_dev_proc(d, "vkCmdSetDepthClampEnableEXT");
+    }
     if (d->caps.fetch_local)
         r->CmdSetAttachmentFeedbackLoopEnableEXT = (void (*)(VkCommandBuffer, VkImageAspectFlags))nvg_dev_proc(d, "vkCmdSetAttachmentFeedbackLoopEnableEXT");
     r->family = d->caps.queue_family;
@@ -551,6 +556,7 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint64_t key64, VkP
     memcpy(dynf, dyn, ndyn * sizeof *dyn);
     if (p->desc.fetch_mask && p->d->caps.fetch_local) dynf[ndyn++] = (VkDynamicState)1000524000;   /* VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT */
     if (p->desc.dynamic_stride_mask && !mesh) dynf[ndyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;   /* Vulkan 1.3 */
+    if (p->d->caps.dyn_fill_clamp) { dynf[ndyn++] = VK_DYNAMIC_STATE_POLYGON_MODE_EXT; dynf[ndyn++] = VK_DYNAMIC_STATE_DEPTH_CLAMP_ENABLE_EXT; }
     if (key & NVG_KEY_SLOC) dynf[ndyn++] = (VkDynamicState)1000143000;   /* VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT */
     VkPipelineDynamicStateCreateInfo dy = { VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, ndyn, dynf };
     VkPipelineRenderingCreateInfo ri = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, p->view_mask, ncolor, color_vk,
@@ -798,6 +804,7 @@ struct rcmd {
     VkPipeline bound;
     int pipe_checked;
     uint64_t pipe_fkey;            /* fmt_key of the pipeline for this pass (valid with pipe_checked) */
+    uint32_t fc_rec;   /* the fill << 1 | clip recorded in this command buffer as dynamic state (caps.dyn_fill_clamp), UINT32_MAX none */
     uint64_t last_key; VkPipeline last_vp; unsigned last_gen;   /* the last variant of this pipeline drawn with (PA8): no lock, no search */
     struct nvg_texture *fscratch[8];   /* framebuffer fetch: the copy of colour attachment n a draw reads (2D array, the attachment's size) */
     struct nvg_texture *fview[8];      /* ... or, without copies (caps.fetch_local), a 2D array view of attachment n itself (its level and slices) */
@@ -1304,7 +1311,7 @@ static VkCommandBuffer segment(struct rcmd *x)
     if (x->vis_resume) { x->vis_resume = 0; visibility_begin(x, x->vis_cur, x->vis_flags); }
     /* nothing carries over from another command buffer: every binding and dynamic state is recorded again */
     x->bound = VK_NULL_HANDLE; x->lay = VK_NULL_HANDLE;
-    x->dyn_dirty = DYN_ALL;
+    x->dyn_dirty = DYN_ALL; x->fc_rec = UINT32_MAX;   /* fill and clip too (caps.dyn_fill_clamp) */
     nvg_draw_cache_reset(&x->dc);
     for (int s = 0; s < NSTAGES; s++) x->s[s].bind_dirty = 1;
     x->st.segments++;
@@ -1670,7 +1677,7 @@ void nvg_render_reset_state(struct nvg_cmd *c)
     if (!x) return;
     visibility_end(x);
     state_defaults(x);
-    x->dyn_dirty = DYN_ALL;
+    x->dyn_dirty = DYN_ALL; x->fc_rec = UINT32_MAX;   /* fill and clip too (caps.dyn_fill_clamp) */
     nvg_draw_cache_reset(&x->dc);
     for (int s = 0; s < NSTAGES; s++) x->s[s].bind_dirty = 1;
     nvg_cmd_args_encoder_end(c);   /* textures, samplers, useResource/useHeap of the packages: per encoder */
@@ -2345,7 +2352,8 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
     }
     char why[160];
     VkPipeline vp;
-    uint64_t vkey = x->pipe_fkey | cls | x->fill << 2 | x->clip << 3 | mk | (x->nsloc ? NVG_KEY_SLOC : 0);
+    const int dfc = c->d->caps.dyn_fill_clamp && x->r->CmdSetPolygonModeEXT && x->r->CmdSetDepthClampEnableEXT;   /* PA8 */
+    uint64_t vkey = x->pipe_fkey | cls | (dfc ? 0 : (uint64_t)x->fill << 2 | (uint64_t)x->clip << 3) | mk | (x->nsloc ? NVG_KEY_SLOC : 0);
     unsigned gen = __atomic_load_n(&p->gen, __ATOMIC_ACQUIRE);
     if (x->last_vp && x->last_key == vkey && x->last_gen == gen) vp = x->last_vp;   /* same state as the last draw (PA8) */
     else {
@@ -2378,6 +2386,14 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
         if (n != x->vp_recorded) { x->vp_recorded = n; x->dyn_dirty |= DYN_VIEWPORT | DYN_SCISSOR; }
     }
     if (x->dyn_dirty) dynamic_state(x, cb);
+    if (dfc) {
+        const uint32_t fc = x->fill << 1 | x->clip;
+        if (fc != x->fc_rec) {
+            r->CmdSetPolygonModeEXT(cb, x->fill ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL);
+            r->CmdSetDepthClampEnableEXT(cb, x->clip ? VK_TRUE : VK_FALSE);
+            x->fc_rec = fc;
+        }
+    }
     if (tess) {   /* topology and restart are the pipeline's; the control stage gets the factors' address and the scale by push words */
         const VkPushConstantRange *pr = NULL;
         nvg_device_graphics_layout(d, NULL, &pr);

@@ -1448,7 +1448,8 @@ static void t_features(struct nvg_buffer *zero)
             CHECK_PX(px, 32, 38, mode == 2 ? RED : BLACK);
         }
     }
-    CHECK(nvg_render_pipeline_variant_count(p) == 1u + (cp->fill_mode_non_solid != 0) + (cp->depth_clamp != 0));
+    /* PA8: with the driver's dynamic polygon mode and depth clamp, fill and clip are no pipeline variants */
+    CHECK(nvg_render_pipeline_variant_count(p) == (cp->dyn_fill_clamp ? 1u : 1u + (cp->fill_mode_non_solid != 0) + (cp->depth_clamp != 0)));
     {   /* setVertexBytes as the vertex descriptor's buffer: the upload memory is a vertex buffer too */
         struct nvg_cmd *c = nvg_cmd_create(D, Q);
         struct nvg_render_pass_desc pp = pass1(rt, NVG_LOAD_CLEAR, CLEAR_BLACK);

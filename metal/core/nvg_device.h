@@ -108,6 +108,7 @@ struct nvg_device_caps {
     uint32_t max_task_groups[3];       /* maxTaskWorkGroupCount */
     uint32_t max_task_shared;          /* maxTaskSharedMemorySize (object threadgroup memory) */
     uint32_t texel_buffers;            /* NVG_TEXEL_BUFFER=1 and the device took VK_EXT_mutable_descriptor_type: MTLTextureTypeTextureBuffer works (set 0's texture and storage bands take texel buffer views too) */
+    uint32_t dyn_fill_clamp;           /* PA8: VK_EXT_extended_dynamic_state3 polygon mode + depth clamp enable: fill/clip are not pipeline variants */
     uint32_t fetch_local;              /* NVG_FETCH_LOCAL=1 and the device took the feedback loop layout, its dynamic state and dynamic_rendering_local_read:
                                           [[color(n)]] reads the attachment itself (nvg_render.c fetch_prepare), no copies */
     uint32_t fragment_stores, vertex_stores;      /* fragment/vertexPipelineStoresAndAtomics (write textures, buffers) */

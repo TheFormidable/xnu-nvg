@@ -585,6 +585,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
      * comparison shows both the same; the apps keep it. NVG_FETCH_LOCAL=1 forces it on, =0 off. */
     const int fl_ws = info->app && !strcmp(info->app, "WindowServer");
     const int fl_on = fl_env ? fl_env[0] == '1' : info->require_vendor == 0x10de && !fl_ws;
+    /* PA8: fill mode and depth clip as dynamic state (the driver's VK_EXT_extended_dynamic_state3) instead of pipeline
+     * variants; NVG_DYN_FILL_CLAMP=0 keeps the variants */
+    const char *dfc_env = getenv("NVG_DYN_FILL_CLAMP");
+    const int want_eds3 = !(dfc_env && dfc_env[0] == '0') && has_ext(ext, ne, "VK_EXT_extended_dynamic_state3");
     const int want_floop = fl_on && has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_layout") &&
                            has_ext(ext, ne, "VK_EXT_attachment_feedback_loop_dynamic_state") &&
                            has_ext(ext, ne, "VK_KHR_dynamic_rendering_local_read");
@@ -636,6 +640,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         ffd = { (VkStructureType)1000524000, NULL, 0 },   /* ..._ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT */
         flr = { (VkStructureType)1000232000, NULL, 0 };   /* ..._DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR */
     if (want_floop) { ffl.pNext = ftail; ffd.pNext = &ffl; flr.pNext = &ffd; ftail = &flr; }
+    VkPhysicalDeviceExtendedDynamicState3FeaturesEXT feds3 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT };
+    if (want_eds3) { feds3.pNext = ftail; ftail = &feds3; }
     VkPhysicalDeviceMeshShaderFeaturesEXT fmesh = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT };
     if (want_mesh) { fmesh.pNext = ftail; ftail = &fmesh; }
     /* VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR, spelled out for older headers */
@@ -822,6 +828,13 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     }
     struct { VkStructureType sType; void *pNext; VkBool32 on; } efl = { (VkStructureType)1000339000, NULL, VK_TRUE },
         efd = { (VkStructureType)1000524000, NULL, VK_TRUE }, elr = { (VkStructureType)1000232000, NULL, VK_TRUE };
+    VkPhysicalDeviceExtendedDynamicState3FeaturesEXT eeds3 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT };
+    if (want_eds3 && feds3.extendedDynamicState3PolygonMode && feds3.extendedDynamicState3DepthClampEnable) {
+        d->caps.dyn_fill_clamp = 1;
+        eeds3.extendedDynamicState3PolygonMode = VK_TRUE; eeds3.extendedDynamicState3DepthClampEnable = VK_TRUE;
+        eeds3.pNext = e13.pNext; e13.pNext = &eeds3;
+        want[nw++] = "VK_EXT_extended_dynamic_state3";
+    }
     if (want_floop && ffl.on && ffd.on && flr.on) {
         d->caps.fetch_local = 1;
         efl.pNext = e13.pNext; efd.pNext = &efl; elr.pNext = &efd; e13.pNext = &elr;
