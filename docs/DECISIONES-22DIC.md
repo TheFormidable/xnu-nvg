@@ -23,6 +23,10 @@ publicar versiones o licencia, y todo lo irreversible.
 | D13 | 22-dic 09:40 | CUDA: conectar solo libcupti; nvperf sin conectar | Sí |
 | D14 | 22-dic 09:40 | CUDA: verificar en un runner Intel de GitHub, sin GPU | Sí |
 | D15 | 22-dic 09:40 | CUDA: libstdc++, libgcc_s y zlib de conda-forge | Sí |
+| D16 | 22-dic 09:40 | Limpieza: traer a la rama de trabajo polystrata-repros, hdmi-replug y rectángulos | Sí |
+| D17 | 22-dic 09:40 | Limpieza: omitir `kernel-ws.txt` | Sí |
+| D18 | 22-dic 09:40 | Limpieza PC11: solo mover las pruebas a `native/tests` | Sí |
+| D19 | 22-dic 09:40 | Limpieza PC2 y PC10: sin más cambios | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -32,6 +36,7 @@ Arrastrados de antes de esta noche, según las notas del proyecto:
 - Primera versión publicada: recomendado sin binarios NVIDIA y tras probar `xnvg` en el Mac.
 - Identidad del proyecto: elegir 1 de las 3 propuestas antes de aplicarla.
 - Purga en GitHub Support de las capturas borradas del historial (aún visibles por SHA antiguo y en `refs/pull/285` y `286`).
+- Borrar las ramas `cuda-libs1`, `cuda-libs2`, `f4-sonda`, `mfx-mask` y `tile-msaa` (ya enteras en la rama de trabajo, según «Limpiar el repositorio»).
 
 ## Registro
 
@@ -138,3 +143,10 @@ Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Inst
 - **Opciones:** A (recomendada): paquetes de conda-forge verificados con SHA-256. B: puentes propios a las del sistema.
 - **Tomada:** A.
 - **Deshacer:** pedir B.
+
+### D16-D19 · 22-dic 09:40Z · «Limpiar el repositorio» (`3cb47dd2`, `eb7058ec`; ninguna rama borrada)
+
+- **D16, qué ramas traer.** Tomada: `polystrata-repros`, `hdmi-replug` y rectángulos; no `prueba-firma` (temporal) ni `audio/NMHDA` viejos (superados). Otra: traer todo. Deshacer: revertir lo traído o traer el resto, las ramas siguen.
+- **D17, `kernel-ws.txt`.** Tomada: omitirlo (log de sistema sin filtrar; sigue en su rama). Otra: incluirlo. Deshacer: traerlo de su rama.
+- **D18, PC11.** Tomada: solo las pruebas a `native/tests`; `air2nvvm.cpp` sin partir (otros hilos lo editan) y los `.py` sin mover (rutas del Mac). Otra: hacerlo ya. Deshacer: pedirlo.
+- **D19, PC2 y PC10.** Tomada: sin más cambios porque alteran el comportamiento. Otra: borrar ya los opt-in. Deshacer: pedirlo.
