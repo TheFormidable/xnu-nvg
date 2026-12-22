@@ -40,7 +40,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | CUPTI en GPU; repetir CUDA y DPMS en este arranque | |
 | Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
-| Brillo por DDC/CI; desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
+| Brillo por DDC/CI: validado a ojo el 22-dic (30→80→30; la relectura tras escribir 80 dio 30, sin explicar). Desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
 | EDID provisional al despertar (F9) | sin código: hace falta el EDID real |
 | Apagado de XnuNvgRM colgado (R1/PB16) y menús que no refrescaban | spindump si vuelve a pasar |
 | No Man's Sky (malla y tinte) | al final |

@@ -82,7 +82,8 @@ int main(int argc, char **argv)
     printf("Brillo actual: %d de %d. Lo pongo en %d durante 4 segundos: mira la pantalla.\n", cur, max, low);
     signal(SIGINT, SIG_IGN); signal(SIGTERM, SIG_IGN); signal(SIGHUP, SIG_IGN);
     int ok = set_brightness(low);
-    if (ok) { sleep(1); if (get_brightness(&now, &m)) printf("Leído tras cambiar: %d\n", now); sleep(3); }
+    /* 22-dic: el monitor cambió a la vista pero una lectura al segundo dio el valor viejo; se relee varias veces */
+    if (ok) for (int i = 1; i <= 4; i++) { sleep(1); if (get_brightness(&now, &m)) printf("Leído a los %d s: %d\n", i, now); }
     int back = set_brightness(cur) && (sleep(1), get_brightness(&now, &m)) && now == cur;
     if (back) printf("Restaurado a %d.\n", cur);
     else printf("AVISO: no confirmo la restauración. Pon el brillo en %d con los botones del monitor.\n", cur);
