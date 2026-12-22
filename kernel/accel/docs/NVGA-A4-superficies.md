@@ -431,10 +431,11 @@ plano**, no por si está en la ruta de presentación.
   no basta: cualquier usuario puede llamar así a un ejecutable. `NVGAUserClient::initWithTask` lo decide en el contexto
   del que abre; la primera llamada con el núcleo abierto lo registra (`nvga_compositor`), y `nvga_task_gone` lo olvida
   al cerrar la conexión (un WindowServer que se reinicia se registra de nuevo).
-- **Dueño del plano:** la primera tarea que lo lleva a la GPU (GRANT o EXPORT). En la práctica es la que creó la
-  IOSurface: una app renderiza su drawable antes de presentarlo, y WindowServer sus propios búferes. La familia no
-  exporta quién creó la IOSurface (no hay KPI), por eso no se usa la tarea que registró el plano: WindowServer puede
-  registrar el drawable de una app (set_transaction_args) antes que nadie.
+- **Dueño del plano:** la primera tarea que pide **escribirlo** (`NVGA_HOLD_OPEN`). GRANT y EXPORT no cuentan: WindowServer
+  puede llevar a la GPU la superficie de una app para leerla antes del primer dibujo de la app, y con la regla anterior
+  («la primera que la lleva a la GPU») la app quedaba sin poder escribirla (Terminal, 22-dic: texto sin refrescar hasta
+  redimensionar; `NVGA_ST_COMPOSITOR` en cada cuadro). La referencia también marca por escritura (`nvSurfGpuEscape`,
+  sobre las superficies que renderiza un command buffer de WindowServer).
 - **Regla:** un `NVGA_HOLD_OPEN` sobre un plano cuyo dueño fue un compositor, pedido por una tarea que no lo es, da
   `NVGA_ST_COMPOSITOR` (ABI 1.3; `NVGA_ST_NOT_OWNER` sigue siendo "sin grant"), contado en `holds_refused_compositor`
   y publicado en ioreg como `nvga-holds-refused-compositor`. Así ninguna otra app puede frenar lo que WindowServer
