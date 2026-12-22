@@ -469,30 +469,43 @@ static int import_surface(struct object *s,struct object *e,struct nvg_rm_contro
     for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
     if(k>=DISCOVERY_HEAP_EXTRA_MAX)return 28;
     e->surf_token=2;   /* spent, whatever follows */
-    struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=e->surf_id,.plane=e->surf_plane,.client=r->handle,
-        .size=e->surf_size,.status=UINT32_MAX};
-    int rc=surface_share(context,s->cookie,NVG_ESC_SURF_VRAM,&g);
-    if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.surface!=e->surf_id||g.client!=r->handle||g.status==UINT32_MAX))rc=5;
+    /* PA5 (k1-results/pa5-paso10: surface imports held vfd's lock 94 ms, 31 ms peaks in lanczos): the grant and the
+     * dup run without vfd's lock; slot reserved (NVG_HEAP_PENDING), both objects pinned, recorded only if the
+     * reservation is still there. */
+    const uint32_t client=r->handle,dev=r->device_native,sid=e->surf_id,splane=e->surf_plane;const uint64_t ssize=e->surf_size;
+    const uintptr_t cookie=s->cookie;const unsigned js=(unsigned)(s-objects),je=(unsigned)(e-objects);
+    r->heaps[k].handle=NVG_HEAP_PENDING;if(k>=r->heaps_hw)r->heaps_hw=k+1;
+    s->refs++;e->refs++;
+    nvg_lock_release(&lock,&lock_wait);
+    struct nvg_surf_share g={.version=NVG_SURF_SHARE_VERSION,.surface=sid,.plane=splane,.client=client,.size=ssize,.status=UINT32_MAX};
+    struct nvg_dup55 q={.status=UINT32_MAX};
+    int rc=surface_share(context,cookie,NVG_ESC_SURF_VRAM,&g),dup_sent=0;
+    if(!rc&&(g.version!=NVG_SURF_SHARE_VERSION||g.surface!=sid||g.client!=client||g.status==UINT32_MAX))rc=5;
     fprintf(stderr,"NVG_SURFACE_GRANT rc=%d status=0x%x surface=%u plane=0x%x size=0x%llx granted=0x%llx block=0x%x\n",
-        rc,g.status,e->surf_id,e->surf_plane,(unsigned long long)e->surf_size,(unsigned long long)g.size,g.block);
-    if(rc)return rc;
+        rc,g.status,sid,splane,(unsigned long long)ssize,(unsigned long long)g.size,g.block);
     /* refused by the kernel, or not usable here: the ICD sees a failed import and the plugin keeps its copy path */
     /* a ranged plane grant (plane bit 0x20000000) carries offset << 32 | bytes in its size word */
-    const uint64_t need=(e->surf_plane&0x20000000u)?(e->surf_size&0xffffffffu):e->surf_size;
-    if(g.status||!g.source_client||!g.source_memory||!g.size||(g.size&65535u)||g.size<need||
-       g.source_client==r->handle)return 22;
-    struct nvg_dup55 q={.client=r->handle,.parent=r->device_native,.object=input->object,.source_client=g.source_client,
-        .source_object=g.source_memory,.status=UINT32_MAX};
-    rc=va_dup(context,s->cookie,&q);
-    if(!rc&&(q.client!=r->handle||q.parent!=r->device_native||q.object!=input->object||q.source_client!=g.source_client||
-       q.source_object!=g.source_memory||q.flags||q.status==UINT32_MAX))rc=5;
-    fprintf(stderr,"NVG_SURFACE_DUP rc=%d status=0x%x\n",rc,q.status);
-    if(rc){NVG_UNCERTAIN(s);return rc;}
-    if(!q.status){
-        r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.imported=need,.size=g.size};
-        if(k>=r->heaps_hw)r->heaps_hw=k+1;
+    const uint64_t need=(splane&0x20000000u)?(ssize&0xffffffffu):ssize;
+    if(!rc&&(g.status||!g.source_client||!g.source_memory||!g.size||(g.size&65535u)||g.size<need||g.source_client==client))rc=22;
+    if(!rc){
+        dup_sent=1;
+        q=(struct nvg_dup55){.client=client,.parent=dev,.object=input->object,.source_client=g.source_client,
+            .source_object=g.source_memory,.status=UINT32_MAX};
+        rc=va_dup(context,cookie,&q);
+        if(!rc&&(q.client!=client||q.parent!=dev||q.object!=input->object||q.source_client!=g.source_client||
+           q.source_object!=g.source_memory||q.flags||q.status==UINT32_MAX))rc=5;
+        fprintf(stderr,"NVG_SURFACE_DUP rc=%d status=0x%x\n",rc,q.status);
     }
-    arg->status=q.status;return 0;
+    nvg_lock_timed(&lock,&lock_wait);
+    r=find_discovery_root(&objects[js],client);
+    if(!r||k>=r->heaps_hw||r->heaps[k].handle!=NVG_HEAP_PENDING){
+        fprintf(stderr,"NVG_SURFACE_IMPORT_ROOT_GONE client=0x%x rc=%d status=0x%x\n",client,rc,q.status);
+        release_object(je);release_object(js);return rc?rc:16;
+    }
+    r->heaps[k].handle=0;
+    if(rc){if(dup_sent)NVG_UNCERTAIN(s);release_object(je);release_object(js);return rc;}
+    if(!q.status)r->heaps[k]=(struct discovery_heap_extra){.handle=input->object,.owner=r->handle,.imported=need,.size=g.size};
+    arg->status=q.status;release_object(je);release_object(js);return 0;
 }
 int nvg_vfd_enable_surface_share(nvg_surf_share_fn fn){
     nvg_lock_timed(&lock,&lock_wait);
