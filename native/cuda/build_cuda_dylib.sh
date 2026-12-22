@@ -62,6 +62,10 @@ NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>/dev/null
 [ $fmt = macho ] && [ -r "$O/libnvrtc.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvrtc_dylib_gpu.c -L"$O" -lnvrtc -lcuda "${rpath[@]}" -o "$O/nvrtc_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cudart_dylib_gpu.c -L"$O" -lcudart "${rpath[@]}" -o "$O/cudart_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libcublas.dylib" ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cublas_dylib_gpu.c -L"$O" -lcublas -lcudart "${rpath[@]}" -o "$O/cublas_dylib_gpu"
+I=$(cd "$D/.." && pwd)/cuda-sdk/include
+if [ $fmt = macho ] && [ -r "$I/cudnn.h" ] && [ -r "$I/cufft.h" ] && [ -r "$I/cuda_runtime.h" ] && [ -r "$O/libcudnn.dylib" ] && [ -r "$O/libcudart.dylib" ]; then
+  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -isystem "$I" cuda_libs_gpu.c -L"$O" -lcurand -lcufft -lcusparse -lcusolver -lnppc -lnpps -lnvjpeg -lcudnn -lcudart "${rpath[@]}" -o "$O/cuda_libs_gpu"
+fi
 [ $fmt = macho ] && [ -r "$O/libnvidia-ml.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvml_dylib_gpu.c -L"$O" -lnvidia-ml "${rpath[@]}" -o "$O/nvml_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libnvidia-ml.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvml_vram.c -L"$O" -lnvidia-ml "${rpath[@]}" -o "$O/nvml_vram"
 [ $fmt = macho ] && codesign -f -s - "$O/$lib" >/dev/null 2>&1 || true
