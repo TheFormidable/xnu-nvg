@@ -47,8 +47,7 @@ Hilo "Cerrar el reinicio único": kexts compilados y revisados (182005f3); falta
 | Decidir sobre `chatgpt/reflex2-desktop` (baja latencia): se recomendó traer solo la prueba de `VK_NV_low_latency2` (14-dic) | sin respuesta; nada integrado |
 | Instalar en el disco interno (B1/B4) | preparado; "no por ahora" (17-dic) |
 
-Pantalla sin código y de baja prioridad, sin hilo: emitir HDR, HiDPI sobre el panel completo (F7), controles de color
-(F13), gamma de la ventana de inicio de sesión (F12), EDID provisional al despertar (F9).
+Pantalla: controles de color (F13) hechos sin probar en GPU; HDR (F6) e HiDPI (F7) abiertos; gamma de inicio de sesión (F12) falta verla; EDID provisional al despertar (F9) sin código. Detalle en `AUDITORIA-REFERENCIA.md`.
 
 ## 4. En pausa o al final
 

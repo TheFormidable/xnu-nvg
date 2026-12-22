@@ -833,6 +833,38 @@ int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     return !d->buf[0].surf || d->buf[0].width != w || d->buf[0].height != h;
 }
 
+/* nvrmSaturationMatrix, copied from nullmoth/nvidia-macos-driver kexts/NVRMFB/fb/nvrm-fb-safety.h.
+ * Copyright (c) 2026 NullMoth Systems. SPDX-License-Identifier: GPL-3.0-only */
+static void nvrmSaturationMatrix(int vibrance, int m[3][3])
+{
+    if (vibrance < -100) vibrance = -100;
+    if (vibrance > 100) vibrance = 100;
+    static const long long w[3] = { 13933, 46871, 4732 };    // 0.2126, 0.7152, 0.0722 in 16.16 (sum 65536)
+    const long long gain = 65536 + (long long)vibrance * 65536 / 100;   // 1 + v/100
+    for (int r = 0; r < 3; r++) {
+        long long sum = 0;
+        for (int c = 0; c < 3; c++) {
+            long long v = w[c] * (65536 - gain) / 65536 + (r == c ? gain : 0);
+            if (c < 2) { m[r][c] = (int)v; sum += v; }
+        }
+        m[r][2] = (int)(65536 - sum);
+    }
+}
+
+/* F13: the requested colour controls on a modeset. Returns whether anything was changed. */
+static int color_decorate(const struct nvgfb_dev *d, struct NvKmsKapiHeadRequestedConfig *h)
+{
+    if (d->color_bpc) h->modeSetConfig.colorBpc = (enum NvKmsDpyAttributeColorBpcValue)d->color_bpc;
+    if (d->color_format) h->modeSetConfig.colorFormat = (enum NvKmsDpyAttributeRequestedColorFormatValue)(d->color_format - 1);
+    if (d->vibrance) {
+        int m[3][3];
+        struct NvKmsKapiLayerRequestedConfig *pl = &h->layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX];
+        nvrmSaturationMatrix(d->vibrance, m);
+        for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) pl->config.csc.m[r][c] = m[r][c];
+    }
+    return d->color_bpc || d->color_format || d->vibrance;
+}
+
 enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
 {
     struct nvgfb_display *p;
@@ -866,7 +898,14 @@ enum nvgfb_status nvgfb_light(struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     }
     nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, next->surf, m->width, m->height, NV_TRUE);
     nvgfb_gc_decorate(d, &cfg->headRequestedConfig[head]);   /* the gamma and the cursor survive a mode change */
+    const int coloured = color_decorate(d, &cfg->headRequestedConfig[head]);
     s = nvgfb_apply(d, cfg, 0);
+    if (s != NVGFB_OK && coloured) {   /* a combination this link refuses must not leave the screen dark */
+        d->color_bpc = d->color_format = 0; d->vibrance = 0;
+        nvgfb_build_modeset(cfg, head, p->handle, &m->kmode, next->surf, m->width, m->height, NV_TRUE);
+        nvgfb_gc_decorate(d, &cfg->headRequestedConfig[head]);
+        s = nvgfb_apply(d, cfg, 0);
+    }
     if (s != NVGFB_OK) {
         if (replace) nvgfb_buffer_free(d, &candidate);
         return s;

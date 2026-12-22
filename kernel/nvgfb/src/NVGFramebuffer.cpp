@@ -1244,6 +1244,12 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     enum nvgfb_status s = nvgfb_open(fb->fD, &fb->fTable, gid->unsigned32BitValue(), fb, kapiEvent);
     if (s != NVGFB_OK) { FBLOG("open: %s at %s", nvgfb_status_name(s), fb->fD->last_step); return kIOReturnNoDevice; }
     fb->fD->pending_disp = fb->fPending; /* nvgfb_open zeroes the core */
+    {   /* F13, as the reference's nvfbbpc/format/vib; range needs a patched KAPI and is not offered */
+        uint32_t v = 0;
+        if (PE_parse_boot_argn("nvgfbbpc", &v, sizeof v) && (v == 6 || v == 8 || v == 10 || v == 12)) fb->fD->color_bpc = (NvU8)v;
+        if (PE_parse_boot_argn("nvgfbformat", &v, sizeof v) && v <= 2) fb->fD->color_format = (NvU8)(v + 1);
+        if (PE_parse_boot_argn("nvgfbvib", &v, sizeof v) && v <= 200) fb->fD->vibrance = (int)v - 100;
+    }
     if (!fb->fNoGamma || !fb->fNoCursor) {
         if (!fb->fGc) fb->fGc = (struct nvgfb_gc *)IOMallocZero(sizeof *fb->fGc);
         if (fb->fGc) nvgfb_gc_attach(fb->fD, fb->fGc);   /* the LUT and the cursor now survive every modeset */

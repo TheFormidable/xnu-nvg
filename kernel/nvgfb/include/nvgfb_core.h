@@ -188,6 +188,10 @@ struct nvgfb_dev {
     struct nvgfb_display disp[NVGFB_MAX_DISPLAYS];
     /* Scratch enumeration: never erase the published modes on a transient HPD. */
     struct nvgfb_display *pending_disp; /* caller-owned NVGFB_MAX_DISPLAYS entries; set after open */
+    /* F13 output colour controls (all 0 = NVKMS decides); set after open. bpc 6/8/10/12, format: 1 RGB, 2 YCbCr 4:2:2,
+     * 3 YCbCr 4:4:4, vibrance -100..100 */
+    NvU8   color_bpc, color_format;
+    int    vibrance;
     /* the one pipe this phase drives */
     NvU32  active_disp;          /* index into disp, NVGFB_NO_INDEX if none */
     NvU32  head;
