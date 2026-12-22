@@ -22,3 +22,11 @@ común que AppleHDAController arranca sobre la función 1 de la GPU. Los pasos s
 5. **Verbos de topología**. Prueba: pasos 1 a 3 limpios y fallo en `4 topologia`.
 
 La referencia no hace nada de 1, 2 ni 4 (`nv_audio_dynamic_power` es un stub en su NVRM).
+
+## Pánico del 22-dic y arreglo (INTx)
+`panic(cpu 5): Local APIC error, ESR: 8 @lapic_native.c:960`, 1 s después de `debug.nmhda_on=1` (versión de un solo paso;
+registros en k1-results/pruebas/audio-hdmi-20261222-032637). ESR 8 = un mensaje de interrupción que ningún APIC aceptó.
+En el binario de AppleHDAController (24H241), `setupHostInterrupt` registra la fuente de interrupción del byte +8 de la
+entrada de su tabla; la entrada 10de:0e0a que NMHDA reutiliza tiene 1 (MSI). NMHDA pone ahora 0 (línea INTx) en esa
+entrada y no arranca el controlador si la fuente 0 no es de línea.
+Demostrado: la entrada pedía MSI. No demostrado: que el MSI causara el pánico; hace falta probarlo en el Mac.
