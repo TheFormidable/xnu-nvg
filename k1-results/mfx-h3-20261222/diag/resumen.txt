@@ -33,3 +33,10 @@ fin 2026-12-22T03:26:04Z
 Conclusion: SR normal crea y evalua; con mascara tambien crea desde 03:23Z (7 y 8). Los -3 de rrlite_* (03:18Z, mfx.log y mfx-rt1.log) no se repitieron. H3 sigue FAIL porque sin mascara no hay estela (trail 0.0499 < 0.07), asi que la sonda no puede medir la mascara
 Bundle final52 de reinicio16 (wt-diario 55c9eec2): lleva libnvg_ngx_probe.so, libnvidia-ngx 620.85.02, dlss/dlssd 310.9.16 y builtin-dlssd 310.9.0 con sus .nvgx y manifiestos; MetalFX ofrece DLSS SR/DLAA a las apps por defecto (nvg_ngx_conventions: conventions_validated=1); mascara y RR quedan mask_validated=rr_validated=0 salvo en modo sonda con NVGMETAL_MFX_PROBE_JITTER (no puesto en estas corridas)
 Xid NVRM: 0 en todas (xid.txt, xid-2.txt, xid-3.txt)
+
+-- 03:27Z sonda 4ff20aa8 (patron estatico con jitter), sin variables extra:
+9-noreact-a: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: error 0.0144; NVGMETAL_MFX SR PASS
+10-noreact-b: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: error 0.0144; NVGMETAL_MFX SR PASS
+11-mask-a: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: error 0.0144;mask 1: error 0.0144; NVGMETAL_MFX H3 FAIL
+12-mask-b: vkCreateCuModuleNVX errores=0; mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0x00000001; mask 0: error 0.0144;mask 1: error 0.0144; NVGMETAL_MFX H3 FAIL
+Otros en la GPU antes (gpu-otros-antes.txt, nvg-gpu-antes.txt): solo el escritorio y apps; MTLCompilerService; VRAM usada 2396 MiB; Xid 0 (xid-4.txt)

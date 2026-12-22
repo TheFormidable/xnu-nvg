@@ -1,0 +1,63 @@
+NVIDIA GeForce RTX 5050, driver 620.85.02 (NVML de NVIDIA)
+  temperatura      : 53 C   ventilador 0 %
+  potencia         : 30.6 W de 130.0 W
+  relojes          : gráfico 2655 MHz (máx 3090), SM 2655, memoria 10001 MHz (máx 10001)
+  P-state          : P0   motivos de reloj: other(0x400)
+  uso              : GPU 2 %, memoria 0 %, codificador 0 %, decodificador 1 %
+  PCIe             : Gen 3 x8 (máx Gen 3 x16), TX 90198 KB/s, RX 84255 KB/s
+  VRAM             : 8151 MiB, usada 2396, libre 5754
+  BAR1             : 8192 MiB, usada 116
+  procesos compute  : 25
+       159 ?                            VRAM 40 MiB
+       164 loginwindow                  VRAM 9 MiB
+       390 Terminal                     VRAM 25 MiB
+       455 NotificationCenter           VRAM 27 MiB
+       403 ControlCenter                VRAM 15 MiB
+       412 Finder                       VRAM 4 MiB
+       469 WallpaperVideoExtension      VRAM 19 MiB
+       508 avconferenced                VRAM 4 MiB
+       553 Claude Helper                VRAM 52 MiB
+       391 Claude                       VRAM 4 MiB
+       577 CursorUIViewService          VRAM 4 MiB
+       584 Spotlight                    VRAM 33 MiB
+       619 TextInputMenuAgent           VRAM 4 MiB
+       631 SafeEjectGPUService          VRAM 4 MiB
+       649 TextInputSwitcher            VRAM 4 MiB
+       387 mediaanalysisd               VRAM 241 MiB
+     12520 com.apple.appkit.xpc.openAndSav VRAM 4 MiB
+     28186 DockHelper                   VRAM 4 MiB
+       439 iconservicesagent            VRAM 16 MiB
+       617 AirPlayUIAgent               VRAM 4 MiB
+     90651 LinkedNotesUIService         VRAM 4 MiB
+      5573 UserNotificationCenter       VRAM 4 MiB
+     12273 universalAccessAuthWarn      VRAM 4 MiB
+     10055 Brave Browser Helper (Aperitif) VRAM 80 MiB
+     10047 Brave Browser                VRAM 4 MiB
+  procesos graphics : 27
+       159 ?                            VRAM 40 MiB
+       164 loginwindow                  VRAM 9 MiB
+       390 Terminal                     VRAM 25 MiB
+       455 NotificationCenter           VRAM 27 MiB
+       403 ControlCenter                VRAM 15 MiB
+       412 Finder                       VRAM 4 MiB
+       469 WallpaperVideoExtension      VRAM 19 MiB
+       508 avconferenced                VRAM 4 MiB
+       553 Claude Helper                VRAM 52 MiB
+       391 Claude                       VRAM 4 MiB
+       577 CursorUIViewService          VRAM 4 MiB
+       584 Spotlight                    VRAM 33 MiB
+       591 VTDecoderXPCService          VRAM 2 MiB
+       619 TextInputMenuAgent           VRAM 4 MiB
+       631 SafeEjectGPUService          VRAM 4 MiB
+       649 TextInputSwitcher            VRAM 4 MiB
+       387 mediaanalysisd               VRAM 241 MiB
+     12520 com.apple.appkit.xpc.openAndSav VRAM 4 MiB
+     28186 DockHelper                   VRAM 4 MiB
+       439 iconservicesagent            VRAM 16 MiB
+       617 AirPlayUIAgent               VRAM 4 MiB
+     90651 LinkedNotesUIService         VRAM 4 MiB
+      5573 UserNotificationCenter       VRAM 4 MiB
+     12273 universalAccessAuthWarn      VRAM 4 MiB
+     10055 Brave Browser Helper (Aperitif) VRAM 80 MiB
+     10047 Brave Browser                VRAM 4 MiB
+     32417 nvg-gpu                      VRAM 1 MiB
