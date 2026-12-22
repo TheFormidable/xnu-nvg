@@ -1999,6 +1999,7 @@ struct Lower {
   Value *atomic(CallInst *ci, StringRef name) {
     // air.atomic.{global,local}.<op>[.s|.u|.f].<ty>(ptr, [args,] order, scope, volatile)
     SmallVector<StringRef, 6> p; name.split(p, '.');
+    if (p.size() < 5 || ci->arg_size() < 3) fail("intrinsic", name);   // a refusal, never an out-of-range read
     StringRef op = p[3];
     bool sgn = p.size() > 5 && p[4] == "s";
     Value *ptr = ci->getArgOperand(0);
@@ -2740,7 +2741,7 @@ struct Lower {
     B.SetInsertPoint(ci);
     Value *r = nullptr; bool handled = true;
     if (n.starts_with("air.convert.")) r = convert(ci, n);
-    else if (n.starts_with("air.atomic.")) r = atomic(ci, n);
+    else if (n.starts_with("air.atomic.") && n != "air.atomic.fence") r = atomic(ci, n);   // the fence is a barrier (below)
     else if (n == "air.intersect" || n.starts_with("air.intersect.")) r = intersect(ci, n);
     else if (n.contains("_intersection_query")) { bool gone = false; r = query(ci, n, gone); }
     else if (n == "air.get_null_intersection_function_table") r = Constant::getNullValue(ci->getType());
