@@ -120,8 +120,11 @@ static void cupti(void)
 {
     static float x[1 << 16];
     OK(cuptiActivityRegisterCallbacks(give, take)); OK(cuptiActivityEnable(CUPTI_ACTIVITY_KIND_MEMCPY));
-    float *d = dev(x, sizeof x); back(x, d, sizeof x); OK(cudaDeviceSynchronize()); OK(cuptiActivityFlushAll(0));
-    CHECK(copies == 2);
+    float *d = dev(x, sizeof x); back(x, d, sizeof x); OK(cudaDeviceSynchronize());
+    /* say where it breaks: the asynchronous error CUPTI kept, and whether records arrived anyway */
+    const char *m = "?"; CUptiResult last = cuptiGetLastError(); cuptiGetResultString(last, &m); printf("CUPTI last error before flush: %d %s\n", (int)last, m);
+    CUptiResult flush = cuptiActivityFlushAll(1); cuptiGetResultString(flush, &m); printf("CUPTI forced flush: %d %s, memcpy records %d\n", (int)flush, m, copies);
+    OK(flush); CHECK(copies == 2);
 }
 int main(int argc, char **argv)
 {
