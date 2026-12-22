@@ -1,0 +1,22 @@
+H3 mascara reactiva -> DLSS: claude/mfx-mask a2844339 + efebf58b (build_macos.sh enlaza MetalFX), worktree wt-mfxmask, build/mfxh3 (620.85.02, B2, sin instalar; DLSS 310.9.16 y libnvg_ngx_probe.so del bundle)
+-- corrida principal: inicio 2026-12-22T03:18:01Z fin 2026-12-22T03:18:13Z 
+-- corrida-rt1: inicio 2026-12-22T03:18:55Z fin 2026-12-22T03:19:06Z 
+-- corrida-nomask: inicio 2026-12-22T03:19:13Z fin 2026-12-22T03:19:23Z 
+mfx rc=1
+mfx-rt1 rc=1
+mfx-nomask rc=1
+-- principal (NVGMETAL_MFX_PROBE=1 NVGMETAL_MFX_PROBE_MASK=1, mfx.log):
+[ngx] (lvl 1 feat 1) [CreateKernel:498] Error: vkCreateCuModuleNVX() for rrlite_enc0_4x4_mvlo_hdr_folded failed -3
+[ngx] (lvl 1 feat 1) [CreateKernel:498] Error: vkCreateCuModuleNVX() for rrlite_enc1_4x4 failed -3
+[ngx] (lvl 1 feat 1) [CreateKernel:498] Error: vkCreateCuModuleNVX() for rrlite_enc2_4x4 failed -3
+[ngx] (lvl 1 feat 1) [CreateKernel:498] Error: vkCreateCuModuleNVX() for rrlite_enc3_tube_4x4 failed -3
+[ngx] (lvl 1 feat 1) [CreateKernel:498] Error: vkCreateCuModuleNVX() for rrlite_dec2_4x4 failed -3
+[ngx] (lvl 1 feat 1) [CreateKernel:498] Error: vkCreateCuModuleNVX() for rrlite_dec1_4x4 failed -3
+[ngx] (lvl 1 feat 1) [CreateKernel:498] Error: vkCreateCuModuleNVX() for rrlite_dec0_4x4_folded failed -3
+[ngx] (lvl 1 feat 1) [CreateKernel:498] Error: vkCreateCuModuleNVX() for rrlite_post_3_1_mvlo_hdr_folded failed -3
+[nvg_ngx_probe] mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0xbad00002
+frame 0: Error Domain=NVGMetal Code=9 "MetalFX (DLSS): DLSS encode failed (see the command buffer's error)" UserInfo={NSLocalizedDescription=MetalFX (DLSS): DLSS encode failed (see the command buffer's error)}
+NVGMETAL_MFX H3 FAIL
+-- con NVGMETAL_RAYTRACING=1 (mfx-rt1.log): igual, 16 errores vkCreateCuModuleNVX, [nvg_ngx_probe] mfx create SR 960x540 -> 1920x1080 pq 0 flags 0x3 -> 0xbad00002, NVGMETAL_MFX H3 FAIL
+-- sin la mascara (mfx-nomask.log, solo PROBE=1): scaler is _MFXTemporalScalingEffectNRS, not the DLSS one; NVGMETAL_MFX H3 FAIL
+Xid NVRM: 0 en las tres (las 2 lineas de xid-antes.txt son 'log run', falso positivo)
