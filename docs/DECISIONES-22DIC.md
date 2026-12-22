@@ -11,6 +11,10 @@ publicar versiones o licencia, y todo lo irreversible.
 | D1 | 22-dic 08:27 | No reintentar NMHDA; fuera del instalador v0.1.0 | Sí |
 | D2 | 22-dic 09:31 | PolyStrata en Mac Intel evita solo lo que NVGMetal no compila | Sí |
 | D3 | 22-dic 09:31 | Dejar la diferencia de redondeo del kernel CPU de 8 filas | Sí |
+| D4 | 22-dic 09:32 | reinicio18: reconstruir solo NVGAccelerator y NVGMetal | Sí, antes de instalar |
+| D5 | 22-dic 09:32 | reinicio18: NMHDA fuera, vuelve SimpleHDA | Sí, antes de instalar |
+| D6 | 22-dic 09:32 | reinicio18: sondas en GPU antes de instalar | Sí |
+| D7 | 22-dic 09:32 | reinicio18: vuelta atrás a build/reinicio17-usb | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -52,3 +56,29 @@ Arrastrados de antes de esta noche, según las notas del proyecto:
   - C: reescribirlo para que coincida bit a bit. Más trabajo.
 - **Tomada:** A (sin cambios).
 - **Deshacer:** poner `STRATA_POLY_CPU_IQ8=0`, o pedir la reescritura.
+
+Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Instalar y reiniciar sigue siendo cosa de Isaac.
+
+### D4 · 22-dic 09:32Z · qué se reconstruye
+
+- **Opciones:** A (recomendada): solo NVGAccelerator y NVGMetal; XnuNvgRM y NVGDisplay quedan como están instalados. B: todo, con más cambios que vigilar. C: solo NVGMetal, sin el arreglo de Terminal.
+- **Tomada:** A.
+- **Deshacer:** pedir otra combinación antes de instalar.
+
+### D5 · 22-dic 09:32Z · audio HDMI
+
+- **Opciones:** A (recomendada): NMHDA fuera y vuelve SimpleHDA, salvo que su hilo lo arregle antes. B: dejar en la USB el NMHDA actual, inerte si no se activa.
+- **Tomada:** A.
+- **Deshacer:** pedir B antes de instalar.
+
+### D6 · 22-dic 09:32Z · antes de instalar
+
+- **Opciones:** A (recomendada): pasar sondas en GPU sobre el bundle sin instalar. B: instalar directamente, sin esa comprobación.
+- **Tomada:** A.
+- **Deshacer:** instalar sin esperar a las sondas.
+
+### D7 · 22-dic 09:32Z · vuelta atrás
+
+- **Opciones:** A (recomendada): reinstalar `build/reinicio17-usb`. B: volver a reinicio16c, más antigua.
+- **Tomada:** A.
+- **Deshacer:** usar reinicio16c en su lugar.
