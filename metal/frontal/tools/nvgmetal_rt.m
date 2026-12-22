@@ -203,9 +203,9 @@ int main(int argc, char **argv)
             id<MTLComputePipelineState> pi = fi ? [d newComputePipelineStateWithFunction:fi error:&err] : nil;
             const uint16_t ti[3] = { 0, 1, 2 };
             id<MTLBuffer> tib = [d newBufferWithBytes:ti length:sizeof ti options:MTLResourceStorageModeShared];
-            for (int v = 0; v < 6; v++) {
-                NSString *vn = @[ @"trace", @"trace-split", @"trace-indexed", @"trace-instance", @"kernel-prim-on-inst", @"kernel-inst-on-wrapper" ][v];
-                if (v >= 3 && !pi) { printf("%s: no rayInst pipeline: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
+            for (int v = 0; v < 7; v++) {
+                NSString *vn = @[ @"trace", @"trace-split", @"trace-indexed", @"trace-instance", @"kernel-prim-on-inst", @"kernel-inst-on-wrapper", @"trace-argbuf" ][v];
+                if (v >= 3 && v <= 5 && !pi) { printf("%s: no rayInst pipeline: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
                 g.indexBuffer = v == 2 ? tib : nil; g.indexType = MTLIndexTypeUInt16;
                 id<MTLAccelerationStructure> a1 = [d newAccelerationStructureWithDescriptor:pd], top = a1;
                 memset(out.contents, 0xff, 16);
@@ -233,8 +233,20 @@ int main(int argc, char **argv)
                     [e endEncoding];
                 }
                 id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
-                [ce setComputePipelineState:v == 3 || v == 5 ? pi : ps];
-                [ce setAccelerationStructure:top atBufferIndex:0];
+                if (v == 6) {
+                    id<MTLFunction> fa = [lib newFunctionWithName:@"rayArg"];
+                    id<MTLComputePipelineState> pa = fa ? [d newComputePipelineStateWithFunction:fa error:&err] : nil;
+                    id<MTLArgumentEncoder> ae = pa ? [fa newArgumentEncoderWithBufferIndex:0] : nil;
+                    if (!ae) { printf("trace-argbuf: no pipeline or encoder: %s\n", err.localizedDescription.UTF8String); check(0, vn); [ce endEncoding]; continue; }
+                    id<MTLBuffer> ab = [d newBufferWithLength:ae.encodedLength options:MTLResourceStorageModeShared];
+                    [ae setArgumentBuffer:ab offset:0];
+                    [ae setAccelerationStructure:top atIndex:0];
+                    [ce setComputePipelineState:pa];
+                    [ce setBuffer:ab offset:0 atIndex:0];
+                } else {
+                    [ce setComputePipelineState:v == 3 || v == 5 ? pi : ps];
+                    [ce setAccelerationStructure:top atBufferIndex:0];
+                }
                 [ce setBuffer:out offset:0 atIndex:1];
                 [ce useResource:top usage:MTLResourceUsageRead];
                 if (top != a1) [ce useResource:a1 usage:MTLResourceUsageRead];

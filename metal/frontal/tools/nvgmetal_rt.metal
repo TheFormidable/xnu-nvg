@@ -34,3 +34,19 @@ kernel void rayInst(instance_acceleration_structure accel [[buffer(0)]], device 
     if (res.type == intersection_type::triangle) ok = fabs(res.distance - 1.0f) < 0.001f ? 1u : 0u;
     out[i] = ok;
 }
+
+// the structure inside an argument buffer (its member is the structure's address)
+struct RtArgs { primitive_acceleration_structure accel [[id(0)]]; };
+kernel void rayArg(constant RtArgs &a [[buffer(0)]], device uint *out [[buffer(1)]], uint i [[thread_position_in_grid]])
+{
+    ray r;
+    r.origin = float3((i & 1u) ? 3.0f : 0.0f, 0.0f, 1.0f);
+    r.direction = float3(0.0f, 0.0f, -1.0f);
+    r.min_distance = 0.001f;
+    r.max_distance = 10.0f;
+    intersector<triangle_data> isect;
+    intersection_result<triangle_data> res = isect.intersect(r, a.accel);
+    uint ok = 0;
+    if (res.type == intersection_type::triangle) ok = fabs(res.distance - 1.0f) < 0.001f ? 1u : 0u;
+    out[i] = ok;
+}
