@@ -1,0 +1,46 @@
+[gpu RAFAGA] n=3
+  FCP p50             548.3
+  FCP p90             548.3
+  inicio p50           16.4
+  load p50            546.4
+  wall s                0.8
+  CPU GPU s             1.2
+  CPU renderer s        1.3
+  CPU browser s         0.6
+  rAF >50ms               2
+  rAF max ms          137.8
+[gpu SEQ] n=3
+  FCP p50              None
+  FCP p90              None
+  inicio p50            1.6
+  load p50            107.8
+  wall s                1.3
+  CPU GPU s             2.1
+  CPU renderer s        1.8
+  CPU browser s         1.4
+  rAF >50ms               3
+  rAF max ms            312
+[sw RAFAGA] n=3
+  FCP p50             664.5
+  FCP p90             664.5
+  inicio p50           15.1
+  load p50            691.6
+  wall s                1.0
+  CPU GPU s             0.1
+  CPU renderer s        1.3
+  CPU browser s         0.7
+  rAF >50ms               0
+  rAF max ms           12.6
+[sw SEQ] n=3
+  FCP p50              None
+  FCP p90              None
+  inicio p50            1.5
+  load p50             78.0
+  wall s                1.1
+  CPU GPU s             0.3
+  CPU renderer s        2.1
+  CPU browser s         1.5
+  rAF >50ms               0
+  rAF max ms           44.2
+
+Ráfaga FCP p50: GPU 548.3 ms frente a sin GPU 664.5 ms (-17 %). Mucho peor con GPU = la causa está en nuestra pila; mirar *.sample-gpu.txt (pilas del proceso GPU) y *.log.txt.
