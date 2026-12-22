@@ -30,6 +30,7 @@ publicar versiones o licencia, y todo lo irreversible.
 | D20 | 22-dic 09:42 | Optimización: hechos los puntos 1 a 6 (la tarjeta recomendaba 1 a 3; ver nota) | Sí |
 | D21 | 22-dic 09:53 | Fusionar los arreglos del traductor para PolyStrata sin validar en GPU | Sí |
 | D22 | 22-dic 09:53 | Safari con GPU como prueba opt-in en reinicio18 | Sí |
+| D23 | 22-dic 10:23 | Límite de 60 s por compilación de shader y reintento sin optimizar | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -176,3 +177,10 @@ Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Inst
 - **Deshacer:** no ejecutar la prueba.
 
 Además, sin decisión: carrera corregida en el runtime (`d11acfaf`).
+
+### D23 · 22-dic 10:23Z · «Superar el Metal de la referencia» · compilación sin fin
+
+- **Contexto:** el optimizador de NVIDIA (niveles 1 a 3) no termina un kernel de PolyStrata; sin optimizar compila en 1 s.
+- **Opciones:** A (recomendada): límite de 60 s (`NVG_COMPILE_TIMEOUT`) y reintento sin optimizar, para cualquier app; ese shader corre más lento. B: devolver solo el error a la app. C: compilar siempre sin optimizar; todo más lento.
+- **Tomada:** A (`66de9e02`, sin GPU).
+- **Deshacer:** cambiar `NVG_COMPILE_TIMEOUT` o `git revert 66de9e02`.
