@@ -24,6 +24,44 @@ get $P/b8/85/e4af82cc9202023862090bfca4ea827d533329e925c758f0cde964cb54b7/nvidia
     210cf05005a447e29214e9ce50851e83fc5f4358df8b453155d5e1918094dcb4 nvidia/cuda_nvrtc/lib/libnvrtc.so.12 nvidia/cuda_nvrtc/lib/libnvrtc-builtins.so.12.9
 [ "${NVG_TOOLKIT_NO_CUBLAS:-0}" = 1 ] || get $P/7b/ea/9b6c36aef90766eebb4763aded157039e797ae9789c9c216e960d1d3cd47/nvidia_cublas_cu12-12.9.3.13-py3-none-manylinux_2_27_x86_64.whl \
     d7d51055f161b317c7105ddaae90e71eda059026074ffef93cf7cde2886bfe72 nvidia/cublas/lib/libcublas.so.12 nvidia/cublas/lib/libcublasLt.so.12
+# The rest of the toolkit: cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG and cuDNN 9 (about 2 GB of downloads; skipped
+# with NVG_TOOLKIT_NO_EXTRAS=1), and what they are linked against that is not NVIDIA's: GNU libstdc++ and libgcc_s
+# and zlib, as conda-forge builds them for glibc 2.17.
+conda() {  # conda URL SHA256 MEMBER: one library of a .tar.bz2 package
+  [ -s "$D/${3##*/}" ] && { echo "ya está: ${3##*/}"; return 0; }
+  echo "descargando ${1##*/}"; curl -fL --retry 3 -sS -o "$T/p.tar.bz2" "$1"
+  [ "$(shasum -a 256 "$T/p.tar.bz2" | cut -d' ' -f1)" = "$2" ] || { echo "SHA-256 distinto: ${1##*/}" >&2; exit 1; }
+  rm -rf "$T/c"; mkdir "$T/c"; tar -xjf "$T/p.tar.bz2" -C "$T/c"; cp -L "$T/c/$3" "$D/${3##*/}"; rm -rf "$T/c" "$T/p.tar.bz2"
+}
+if [ "${NVG_TOOLKIT_NO_EXTRAS:-0}" != 1 ]; then
+  conda https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-ng-12.2.0-h46fd767_19.tar.bz2 \
+      0289e6a7b9a5249161a3967909e12dcfb4ab4475cdede984635d3fb65c606f08 lib/libstdc++.so.6
+  conda https://conda.anaconda.org/conda-forge/linux-64/libgcc-ng-12.2.0-h65d4601_19.tar.bz2 \
+      f3899c26824cee023f1e360bd0859b0e149e2b3e8b1668bc6dd04bfc70dcd659 lib/libgcc_s.so.1
+  conda https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.2.13-h166bdaf_4.tar.bz2 \
+      22f3663bcf294d349327e60e464a51cd59664a71b8ed70c28a9f512d10bc77dd lib/libz.so.1
+  get $P/95/f4/61e6996dd20481ee834f57a8e9dca28b1869366a135e0d42e2aa8493bdd4/nvidia_cufft_cu12-11.4.1.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
+      c67884f2a7d276b4b80eb56a79322a95df592ae5e765cf1243693365ccab4e28 \
+      nvidia/cufft/lib/libcufft.so.11 nvidia/cufft/lib/libcufftw.so.11
+  get $P/31/44/193a0e171750ca9f8320626e8a1f2381e4077a65e69e2fb9708bd479e34a/nvidia_curand_cu12-10.3.10.19-py3-none-manylinux_2_27_x86_64.whl \
+      49b274db4780d421bd2ccd362e1415c13887c53c214f0d4b761752b8f9f6aa1e \
+      nvidia/curand/lib/libcurand.so.10
+  get $P/33/40/79b0c64d44d6c166c0964ec1d803d067f4a145cca23e23925fd351d0e642/nvidia_cusolver_cu12-11.7.5.82-py3-none-manylinux_2_27_x86_64.whl \
+      15da72d1340d29b5b3cf3fd100e3cd53421dde36002eda6ed93811af63c40d88 \
+      nvidia/cusolver/lib/libcusolver.so.11 nvidia/cusolver/lib/libcusolverMg.so.11
+  get $P/12/46/b0fd4b04f86577921feb97d8e2cf028afe04f614d17fb5013de9282c9216/nvidia_cusparse_cu12-12.5.10.65-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
+      73060ce019ac064a057267c585bf1fd5a353734151f87472ff02b2c5c9984e78 \
+      nvidia/cusparse/lib/libcusparse.so.12
+  get $P/a6/8e/efdf6ffa8a63e0bc8c90d1fcbf0cd5d0e8fcc52e68de12fc79c36b587f0e/nvidia_npp_cu12-12.4.1.87-py3-none-manylinux_2_27_x86_64.whl \
+      a586435420f08a804ebe83c09f2757d53fdee65364f2129e36d7476ab66c6197 \
+      nvidia/npp/lib/libnppc.so.12 nvidia/npp/lib/libnppial.so.12 nvidia/npp/lib/libnppicc.so.12 nvidia/npp/lib/libnppidei.so.12 nvidia/npp/lib/libnppif.so.12 nvidia/npp/lib/libnppig.so.12 nvidia/npp/lib/libnppim.so.12 nvidia/npp/lib/libnppist.so.12 nvidia/npp/lib/libnppisu.so.12 nvidia/npp/lib/libnppitc.so.12 nvidia/npp/lib/libnpps.so.12
+  get $P/57/68/d3526394584134a23f2500833c62d3352e1feda7547041f4612b1a183aa3/nvidia_nvjpeg_cu12-12.4.0.76-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
+      3888f10b32fbd58e80166c48e01073732d752fa5f167b7cb5b9615f1c6375a20 \
+      nvidia/nvjpeg/lib/libnvjpeg.so.12
+  get $P/b0/d4/61e0dbc4673928440c8be78293ae2eb8c485889d29e71b09cc3041934c59/nvidia_cudnn_cu12-9.29.0.40-py3-none-manylinux_2_27_x86_64.whl \
+      d9b9184290e7f9997bcd7ccaef4e992f7f736e0717755bbd6002afac611e97aa \
+      nvidia/cudnn/lib/libcudnn.so.9 nvidia/cudnn/lib/libcudnn_adv.so.9 nvidia/cudnn/lib/libcudnn_cnn.so.9 nvidia/cudnn/lib/libcudnn_engines_precompiled.so.9 nvidia/cudnn/lib/libcudnn_engines_runtime_compiled.so.9 nvidia/cudnn/lib/libcudnn_engines_tensor_ir.so.9 nvidia/cudnn/lib/libcudnn_ext.so.9 nvidia/cudnn/lib/libcudnn_graph.so.9 nvidia/cudnn/lib/libcudnn_heuristic.so.9 nvidia/cudnn/lib/libcudnn_ops.so.9
+fi
 # "sdk" as second argument: what building CUDA programs on this Mac needs besides the libraries above. NVIDIA ships no
 # CUDA compiler for macOS; clang compiles CUDA (-x cuda) when it finds a toolkit tree, which native/cuda/build_cuda_sdk.sh
 # assembles in $D/../cuda-sdk from these files: the toolkit's headers, libdevice, and NVIDIA's libnvfatbin and
@@ -62,6 +100,20 @@ if [ "${2:-}" = sdk ]; then
       49b274db4780d421bd2ccd362e1415c13887c53c214f0d4b761752b8f9f6aa1e curand_mtgp32_kernel.h
   [ "${NVG_TOOLKIT_NO_CUBLAS:-0}" = 1 ] || hdr $P/7b/ea/9b6c36aef90766eebb4763aded157039e797ae9789c9c216e960d1d3cd47/nvidia_cublas_cu12-12.9.3.13-py3-none-manylinux_2_27_x86_64.whl \
       d7d51055f161b317c7105ddaae90e71eda059026074ffef93cf7cde2886bfe72 cublas_v2.h
+  if [ "${NVG_TOOLKIT_NO_EXTRAS:-0}" != 1 ]; then
+    hdr $P/95/f4/61e6996dd20481ee834f57a8e9dca28b1869366a135e0d42e2aa8493bdd4/nvidia_cufft_cu12-11.4.1.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
+        c67884f2a7d276b4b80eb56a79322a95df592ae5e765cf1243693365ccab4e28 cufft.h
+    hdr $P/12/46/b0fd4b04f86577921feb97d8e2cf028afe04f614d17fb5013de9282c9216/nvidia_cusparse_cu12-12.5.10.65-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
+        73060ce019ac064a057267c585bf1fd5a353734151f87472ff02b2c5c9984e78 cusparse.h
+    hdr $P/33/40/79b0c64d44d6c166c0964ec1d803d067f4a145cca23e23925fd351d0e642/nvidia_cusolver_cu12-11.7.5.82-py3-none-manylinux_2_27_x86_64.whl \
+        15da72d1340d29b5b3cf3fd100e3cd53421dde36002eda6ed93811af63c40d88 cusolverDn.h
+    hdr $P/a6/8e/efdf6ffa8a63e0bc8c90d1fcbf0cd5d0e8fcc52e68de12fc79c36b587f0e/nvidia_npp_cu12-12.4.1.87-py3-none-manylinux_2_27_x86_64.whl \
+        a586435420f08a804ebe83c09f2757d53fdee65364f2129e36d7476ab66c6197 npp.h
+    hdr $P/57/68/d3526394584134a23f2500833c62d3352e1feda7547041f4612b1a183aa3/nvidia_nvjpeg_cu12-12.4.0.76-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
+        3888f10b32fbd58e80166c48e01073732d752fa5f167b7cb5b9615f1c6375a20 nvjpeg.h
+    hdr $P/b0/d4/61e0dbc4673928440c8be78293ae2eb8c485889d29e71b09cc3041934c59/nvidia_cudnn_cu12-9.29.0.40-py3-none-manylinux_2_27_x86_64.whl \
+        d9b9184290e7f9997bcd7ccaef4e992f7f736e0717755bbd6002afac611e97aa cudnn.h
+  fi
   echo "CUDA_SDK cabeceras en $S/include ($(ls "$S/include" | wc -l | tr -d ' ') entradas), libdevice: $(ls "$S/nvvm/libdevice")"
 fi
 ls -l "$D"/libcudart.so.12 "$D"/libnvrtc*.so.12* "$D"/libcublas*.so.12 2>/dev/null

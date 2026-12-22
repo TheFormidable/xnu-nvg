@@ -94,6 +94,12 @@ class Image:
                 self.export_sizes[(name,val)]=size if self.contains(val,size) else 0
         self.needed=[self.string(i) for i in self.tags.get(1,[])]
         self.raw_hints=sorted({m.decode('ascii') for m in re.findall(rb'lib[A-Za-z0-9_.+-]{1,100}\.so(?:\.[0-9.]+)?',raw)})
+    def tls_definition(self,name):
+        """Offset of this module's own exported thread-local variable, else None."""
+        for i in range(1,self.nsym):
+            n,bind,typ,vis,ndx,val,size,version=self.symbol(i)
+            if n==name and typ==6 and ndx not in (0,0xfff1,0xfff2) and bind in (1,2) and vis in (0,3):return val
+        return None
     def contains(self,va,n,flags=0):
         return n>=0 and any(a<=va and va+n<=b and fl&flags==flags for a,b,fl,_,_ in self.loads)
     def check(self,va,n,flags=0):

@@ -34,6 +34,16 @@ toolkit libcudart.so.12 libcudart.so.12 cudart '^(cuda|__cuda)'
 toolkit libnvrtc.so.12 libnvrtc.so.12 nvrtc '^nvrtc'
 toolkit libcublas.so.12 libcublas.so.12 cublas '^cublas'
 toolkit libcublasLt.so.12 libcublasLt.so.12 cublasLt '^cublasLt'
+# The rest of the toolkit. cuDNN's engines and libstdc++ have no dylib: the guest libraries load them themselves.
+toolkit libcufft.so.11 libcufft.so.11 cufft '^cufft'
+toolkit libcufftw.so.11 libcufftw.so.11 cufftw '^fftw'
+toolkit libcurand.so.10 libcurand.so.10 curand '^curand'
+toolkit libcusparse.so.12 libcusparse.so.12 cusparse '^cusparse'
+toolkit libcusolver.so.11 libcusolver.so.11 cusolver '^cusolver'
+toolkit libcusolverMg.so.11 libcusolverMg.so.11 cusolverMg '^cusolver'
+toolkit libcudnn.so.9 libcudnn.so.9 cudnn '^cudnn'
+toolkit libnvjpeg.so.12 libnvjpeg.so.12 nvjpeg '^nvjpeg'
+for n in nppc nppial nppicc nppidei nppif nppig nppim nppist nppisu nppitc npps; do toolkit lib$n.so.12 lib$n.so.12 $n '^npp'; done
 toolkit libnvidia-ml.so.$DRIVER_VERSION libnvidia-ml.so.1 nvidia-ml '^nvml'   # NVML (driver pack), for monitoring tools
 # NVIDIA's PTX compiler and fat-binary library, behind the two commands a CUDA compiler driver runs (tools/)
 toolkit libnvidia-ptxjitcompiler.so.$DRIVER_VERSION libnvidia-ptxjitcompiler.so.1 nvptxcompiler '^nvPTXCompiler'
@@ -64,7 +74,7 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   mkdir -p "$S/bin" "$S/lib"; ln -sfn lib "$S/lib64"
   "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/nvg_ptxas.c -L"$O" -lnvptxcompiler -Wl,-rpath,"$O" -o "$S/bin/ptxas"
   "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/nvg_fatbinary.c -L"$O" -lnvfatbin -Wl,-rpath,"$O" -o "$S/bin/fatbinary"
-  for l in "$O"/libcuda.dylib "$O"/libcudart.dylib "$O"/libcublas.dylib "$O"/libcublasLt.dylib "$O"/libnvrtc.dylib "$O"/libnvidia-ml.dylib "$O"/libnvfatbin.dylib; do [ -r "$l" ] && ln -sf "$l" "$S/lib/"; done
+  for l in "$O"/libcuda.dylib "$O"/libcudart.dylib "$O"/libcublas*.dylib "$O"/libcu{fft,fftw,rand,sparse,solver,solverMg,dnn}.dylib "$O"/libnpp*.dylib "$O"/libnvjpeg.dylib "$O"/libnvrtc.dylib "$O"/libnvidia-ml.dylib "$O"/libnvfatbin.dylib; do [ -r "$l" ] && ln -sf "$l" "$S/lib/"; done
   printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
   echo "CUDA Version 12.9.79" > "$S/version.txt"
   mkdir -p "$S/nvg-compat"; cp compat/math.h compat/nvg_cuda_clang_fix.h "$S/nvg-compat/"   # see the header

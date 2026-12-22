@@ -33,6 +33,8 @@ PROVIDERS=('libpthread.so.0','libc.so.6','libdl.so.2','libm.so.6','librt.so.1')
 WRAPPED={**GUEST_WRAPPED,**WORKER_WRAPPED}
 
 OPTIONAL_WEAK_NULL=set('_ITM_RU1 _ITM_RU8 _ITM_addUserCommitAction _ITM_memcpyRnWt _ITM_memcpyRtWn _ZGTtnam _ZGTtdlPv __cxa_pure_virtual'.split())
+OPTIONAL_WEAK_NULL|={'strtof128','strfromf128','_ZN9__gnu_cxx21zoneinfo_dir_overrideEv'}   # libstdc++'s optional hooks
+OPTIONAL_WEAK_NULL.add('_ZTH16cufft_status_tls')   # cuFFT's TLS init hook, defined nowhere
 # libnvrtc's weak references to its builtins library, which it dlopen()s and reads with dlsym: unbound (0) at load, as in glibc
 OPTIONAL_WEAK_NULL|=set('__nvrtc_builtins__12_9_getBuiltinHeader __nvrtc_builtins__12_9_getArchBuiltins'.split())
 def resolve_name(name,provider,version,binding,optional=False):
@@ -79,7 +81,8 @@ def module_lines(m,images,summary,sym_ref,optional=False):
         require(initsz%8==0 and 0<initsz//8<=65536 and initarr%8==0,'init array size/alignment: '+m.path.name)
         m.check(initarr,initsz)
         rel8={dst:add for dst,typ,si,add in m.relocations() if typ==8}
-        other={dst for dst,typ,si,add in m.relocations() if typ!=8}
+        rel8.update({dst:m.symbol(si)[5]+add for dst,typ,si,add in m.relocations() if typ==1 and si and m.symbol(si)[4]})
+        other={dst for dst,typ,si,add in m.relocations() if typ not in (1,8)}
         for k in range(initsz//8):
             d=initarr+8*k
             require(d in rel8 and d not in other,'init array slot %d without a RELATIVE relocation: %s'%(k,m.path.name))
@@ -157,16 +160,30 @@ def module_lines(m,images,summary,sym_ref,optional=False):
             # no bridge provides it, so the reference binds to the module's own definition.
             if ref is None and optional and si and ndx and ndx<0xff00 and bind==1 and vis==0 and st in (1,2) and typ in (1,6,7) \
                and m.contains(val,1) and (typ==1 or add==0) \
-               and not any(name in x.exports for x in images if x is not m) \
+               and not any(name in x.exports for x in images if x is not m and x.path.name not in OPTIONAL_NEEDS.get(m.path.name,[])) \
                and not any(n==name for _,_,n in WRAPPED) and not any(n==name for _,_,n in OPTIONAL_WRAPPED):
+                kind='I';ref=(m.module_id,val+(add if typ==1 else 0))
+            # ...and their own exported thread-local variables (libstdc++: std::__once_callable)
+            if ref is None and optional and m.module_id>=51 and si and ndx and ndx<0xff00 and st==6 and typ in (16,17):
+                kind,ref=('D',(m.module_id,0)) if typ==16 else ('O',(val+add,0))
+            # The toolkit's C++ libraries (ids 51 and up): a definition of the module's own that the rule above leaves
+            # out (weak or STB_GNU_UNIQUE vague linkage, or a name an earlier module also has) binds to itself, which is
+            # where the search order of a dlopen()ed library looks first after the global scope; bridged names above win.
+            if ref is None and optional and m.module_id>=51 and si and ndx and ndx<0xff00 and bind in (1,2,10) and st in (0,1,2) \
+               and typ in (1,6,7) and m.contains(val,1) and (typ==1 or add==0):
                 kind='I';ref=(m.module_id,val+(add if typ==1 else 0))
             # Optional module that needs another optional module (OPTIONAL_NEEDS): an import versioned by that
             # module (provider = its file name) binds to its default-version definition, as ld.so binds it.
-            if ref is None and optional and not ndx and bind==1 and st in (0,1,2) and typ in (1,6,7) and (typ==1 or add==0):
+            if ref is None and optional and not ndx and bind in (1,2) and st in (0,1,2,6) and typ in (1,6,7,16,17) and (typ in (1,17) or add==0):
                 for x in images:
-                    if x is not m and x.path.name==provider and x.path.name in OPTIONAL_NEEDS.get(m.path.name,[]) \
-                       and len(x.default_exports.get(name,[]))==1 and x.default_exports[name][0][1]==1:
-                        kind='I';ref=(x.module_id,x.default_exports[name][0][0]+(add if typ==1 else 0))
+                    if x is m or provider not in (x.path.name,None) or x.path.name not in OPTIONAL_NEEDS.get(m.path.name,[]):continue
+                    if st==6 and typ in (16,17):   # the dependency's thread-local variable: its module id, or its offset there
+                        val2=x.tls_definition(name)
+                        if val2 is not None:kind,ref=('D',(x.module_id,0)) if typ==16 else ('O',(val2+add,0))
+                        continue
+                    found=x.default_exports.get(name) or x.exports.get(name) or []
+                    if len(found)==1 and st!=6 and typ in (1,6,7):
+                        kind='I';ref=(x.module_id,found[0][0]+(add if typ==1 else 0))
             require(ref is not None,'unresolved import %s %s %s in %s'%(name,provider,version,m.path.name))
         stats[kind]+=1
         symname=name if si else '-'
@@ -276,10 +293,38 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   'libnvidia-ml.so.'+VERSION:48,
                   # CUDA build tools' libraries (fat binaries and the device linker): what a CUDA compiler driver
                   # needs to turn PTX into the image a program registers with the runtime.
-                  'libnvfatbin.so.12':49,'libnvJitLink.so.12':50}
+                  'libnvfatbin.so.12':49,'libnvJitLink.so.12':50,
+                  # The rest of the CUDA toolkit's libraries (FFT, random numbers, sparse and dense solvers, images, JPEG).
+                  'libcufft.so.11':51,'libcufftw.so.11':52,'libcurand.so.10':53,'libcusparse.so.12':54,
+                  'libcusolver.so.11':55,'libcusolverMg.so.11':56,
+                  'libnppc.so.12':57,'libnppial.so.12':58,'libnppicc.so.12':59,'libnppidei.so.12':60,'libnppif.so.12':61,
+                  'libnppig.so.12':62,'libnppim.so.12':63,'libnppist.so.12':64,'libnppisu.so.12':65,'libnppitc.so.12':66,
+                  'libnpps.so.12':67,'libnvjpeg.so.12':68,
+                  # cuDNN 9 and its engines
+                  'libcudnn.so.9':69,'libcudnn_graph.so.9':70,'libcudnn_ops.so.9':71,'libcudnn_cnn.so.9':72,
+                  'libcudnn_adv.so.9':73,'libcudnn_ext.so.9':74,'libcudnn_engines_precompiled.so.9':75,
+                  'libcudnn_engines_runtime_compiled.so.9':76,'libcudnn_engines_tensor_ir.so.9':77,'libcudnn_heuristic.so.9':78,
+                  # Not NVIDIA's: the C++ runtime, libgcc's helpers and zlib those libraries are linked against
+                  # (conda-forge builds, fetched by tools/cuda-toolkit.sh like the rest).
+                  'libstdc++.so.6':79,'libgcc_s.so.1':80,'libz.so.1':81}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
-OPTIONAL_NEEDS={'libcublas.so.12':['libcublasLt.so.12']}
+OPTIONAL_NEEDS={'libcublas.so.12':['libcublasLt.so.12'],
+                'libcufftw.so.11':['libcufft.so.11'],
+                'libcusparse.so.12':['libnvJitLink.so.12'],
+                'libcusolver.so.11':['libnvJitLink.so.12','libcusparse.so.12','libcublas.so.12','libcublasLt.so.12'],
+                'libcusolverMg.so.11':['libnvJitLink.so.12','libcublas.so.12','libcublasLt.so.12','libstdc++.so.6'],
+                **{'libnpp%s.so.12'%n:['libnppc.so.12'] for n in 'ial icc idei if ig im ist isu itc s'.split()},
+                'libstdc++.so.6':['libgcc_s.so.1'],
+                **{'libcudnn%s.so.9'%n:['libstdc++.so.6']+d for n,d in {
+                    '':[],'_graph':['libz.so.1'],'_ext':['libz.so.1'],
+                    '_ops':['libcudnn_graph.so.9','libz.so.1'],
+                    '_cnn':['libcudnn_ops.so.9','libcudnn_graph.so.9','libz.so.1'],
+                    '_adv':['libcudnn_ops.so.9','libcudnn_graph.so.9','libz.so.1'],
+                    '_engines_precompiled':['libcudnn_graph.so.9','libz.so.1'],
+                    '_engines_runtime_compiled':['libcudnn_graph.so.9','libz.so.1'],
+                    '_engines_tensor_ir':['libcudnn_graph.so.9','libz.so.1'],
+                    '_heuristic':['libcudnn_graph.so.9','libz.so.1']}.items()}}
 
 def build_optional(root,base_manifest,name):
     """Stage 146: manifest of one optional module, loaded only when the vendor closure dlopen()s it.
