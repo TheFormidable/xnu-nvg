@@ -48,7 +48,7 @@ MKINJ=${AMFIANCHOR:+$AMFIANCHOR/tools/make_injector.py}
 [ -z "$MKINJ" ] || [ -f "$MKINJ" ] || die "$MKINJ not found (clone https://github.com/b00t0x/AMFIAnchor)"
 
 # Refuse to drop private keys inside any git repository: keys must never be committed or pushed.
-abs() { ( cd "$(dirname "$1")" 2>/dev/null && printf '%s/%s\n' "$(pwd -P)" "$(basename "$1")" ); }
+abs() { ( cd "$(dirname "$1")"  && printf '%s/%s\n' "$(pwd -P)" "$(basename "$1")" ); }
 probe=$KEYDIR
 while :; do
   parent=$(dirname "$probe")
@@ -58,7 +58,7 @@ while :; do
 done
 
 if [ -e "$KEYDIR" ] && [ "$FORCE" != 1 ]; then
-  [ -z "$(ls -A "$KEYDIR" 2>/dev/null)" ] || die "$KEYDIR is not empty; move it aside or pass --force to add to it"
+  [ -z "$(ls -A "$KEYDIR" )" ] || die "$KEYDIR is not empty; move it aside or pass --force to add to it"
 fi
 mkdir -p "$KEYDIR"
 chmod 700 "$KEYDIR"
@@ -94,7 +94,7 @@ PROFILE
 cd "$KEYDIR"
 
 gen() {  # make a key only if it is not there, so --force can resume without discarding a chain already in use
-  [ -s "$1" ] || openssl genpkey -algorithm RSA -pkeyopt "rsa_keygen_bits:$2" -out "$1" 2>/dev/null
+  [ -s "$1" ] || openssl genpkey -algorithm RSA -pkeyopt "rsa_keygen_bits:$2" -out "$1" 
 }
 
 echo "== generating the signing chain in $KEYDIR (private; keep it off GitHub)"
@@ -105,12 +105,12 @@ gen root.key.pem 4096
 gen intermediate.key.pem 4096
 openssl req -new -sha256 -key intermediate.key.pem -subj "/CN=$IM_CN" -config "$CNF" -out intermediate.csr.pem
 openssl x509 -req -sha256 -days 1825 -in intermediate.csr.pem -CA root.cert.pem -CAkey root.key.pem \
-  -CAcreateserial -extfile "$CNF" -extensions intermediate_ca -out intermediate.cert.pem 2>/dev/null
+  -CAcreateserial -extfile "$CNF" -extensions intermediate_ca -out intermediate.cert.pem 
 
 gen leaf.key.pem 2048
 openssl req -new -sha256 -key leaf.key.pem -subj "/CN=$LEAF_CN" -config "$CNF" -out leaf.csr.pem
 openssl x509 -req -sha256 -days 365 -in leaf.csr.pem -CA intermediate.cert.pem -CAkey intermediate.key.pem \
-  -CAcreateserial -extfile "$CNF" -extensions code_signing -out leaf.cert.pem 2>/dev/null
+  -CAcreateserial -extfile "$CNF" -extensions code_signing -out leaf.cert.pem 
 
 openssl verify -CAfile root.cert.pem -untrusted intermediate.cert.pem leaf.cert.pem >/dev/null \
   || die "the generated chain does not verify"
@@ -167,7 +167,7 @@ if [ ! -f "$KC" ]; then
   openssl rand -hex 24 > keychain.pass; chmod 600 keychain.pass
   P12PW=$(openssl rand -hex 16)
   openssl pkcs12 -export -legacy -inkey leaf.key.pem -in leaf.cert.pem -certfile intermediate.cert.pem \
-    -passout "pass:$P12PW" -out leaf.p12 2>/dev/null \
+    -passout "pass:$P12PW" -out leaf.p12  \
     || openssl pkcs12 -export -inkey leaf.key.pem -in leaf.cert.pem -certfile intermediate.cert.pem -passout "pass:$P12PW" -out leaf.p12
   chmod 600 leaf.p12
   security create-keychain -p "$(cat keychain.pass)" "$KC"
