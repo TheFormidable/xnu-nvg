@@ -43,7 +43,7 @@ while IFS= read -r line; do
   printf '%s\0%s\0%s\0' "$flags" "$src" "$obj"
   i=$((i+1))
 done < "$O/compile-lines.txt" > "$O/jobs.bin"
-export O; export CCS="${CC[*]}"
+export O; export CCS="${NVG_CCACHE:+$NVG_CCACHE }${CC[*]}"   # NVG_CCACHE: ccache's path, to reuse objects
 xargs -0 -n3 -P "$J" sh -c 'eval "$CCS -mkernel -DNV_UNIX $0 -Wno-unused-command-line-argument -c $1 -o $2" 2>>"$O/errors.log" || echo "$1" >> "$O/failed.txt"' < "$O/jobs.bin"
 fail=$( [ -f "$O/failed.txt" ] && wc -l < "$O/failed.txt" || echo 0 )
 echo "K0C compiled $(ls "$O/obj" | wc -l) failed $fail"

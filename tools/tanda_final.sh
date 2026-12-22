@@ -14,6 +14,7 @@
 #        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
 #   tools/tanda_final.sh pruebas               after the reboot: tools/k1_diario.sh (docs/historico/TANDA-SIGUIENTE.md)
 #   tools/tanda_final.sh pruebas --solo NN..   only those tools/tanda checks (e.g. 50), without k1_diario
+#   tools/tanda_final.sh sondas DIR          GPU probes against the bundle built in DIR (e.g. build/independent/metal), no install
 #   tools/tanda_final.sh apps [ESCENAS]        PÍXELES de apps reales en pantalla (tools/pixeles/apps_pixeles.sh), lo lanza Isaac
 #   sudo tools/tanda_final.sh vuelta-atras [DIR]   runs every restore of DIR/vuelta-atras.txt (reboot after)
 set -u
@@ -82,11 +83,19 @@ pruebas)   # after the reboot: the whole K1 check (docs/historico/TANDA-SIGUIENT
   fi
   "$X/tools/k1_diario.sh" "${@:2}" 2>&1 | tee "$R/diario.out"
   "$X/tools/tanda/run.sh" "$R" ;;
+sondas)   # the NVGMetal GPU probes (40, 46, 50) against a BUILT bundle, nothing installed (not validated on the Mac yet)
+  [ -n "${2:-}" ] || { echo "sondas BUILD_DIR [PROBES_DIR]"; exit 2; }
+  d=$(cd "$2" 2>/dev/null && pwd) || { echo "no existe $2"; exit 2; }
+  B=; for c in "$d/install/NVGMetal.bundle" "$d/nvgmetal/NVGMetal.bundle" "$d/NVGMetal.bundle"; do [ -d "$c" ] && { B=$c; break; }; done
+  [ -n "$B" ] || { echo "sin NVGMetal.bundle en $d"; exit 2; }
+  R=$X/k1-results/sondas-$(date +%Y%m%d-%H%M%S)
+  echo "bundle: $B"
+  NVGMETAL_BUNDLE=$B NVG_TANDA_PROBES=${3:-$d} "$X/tools/tanda/run.sh" "$R" 40 46 50 ;;
 apps)   # pixels of real apps on screen (Isaac launches it: it opens windows)
   exec "$X/tools/pixeles/apps_pixeles.sh" "${@:2}" ;;
 vuelta-atras)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done
   echo "Hecho. Reinicia." ;;
-*) sed -n '3,17p' "$0"; exit 2 ;;
+*) sed -n '3,18p' "$0"; exit 2 ;;
 esac
