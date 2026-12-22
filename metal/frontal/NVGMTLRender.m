@@ -909,6 +909,14 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     return self;
 }
 - (struct nvg_cmd *)core { return _c; }
+/* the next sub-encoder of a parallel encoder starts from Metal's defaults: the core's state and what this encoder keeps
+ * to skip a pipeline or depth-stencil state set again (else the next sub-encoder's same state never reaches the core,
+ * whose own was reset: its draws then ran with depth test and writes off, No Man's Sky's plants over its character) */
+- (void)nvgResetState
+{
+    _pipeline = nil; _skip = NO; _dss = nil;
+    nvg_render_reset_state(_c);
+}
 - (void)nvgSampleAtEnd:(MTLRenderPassDescriptor *)d { _samplePass = d; }
 - (NVGMTLCommandBuffer *)nvgCommandBuffer { return _cb; }
 - (id<MTLCommandBuffer>)commandBuffer { return _cb; }   /* the encoder's command buffer (C-120: engines ask it) */

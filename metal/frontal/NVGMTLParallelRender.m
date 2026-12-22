@@ -273,7 +273,7 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
         }
     NSUInteger i = 0;
     for (NVGMTLRenderSubEncoder *s in subs) {
-        if (i++) nvg_render_reset_state(real.core);   /* each sub-encoder starts from Metal's defaults */
+        if (i++) [real nvgResetState];   /* each sub-encoder starts from Metal's defaults */
         [s nvgReplayInto:real];
     }
     [real endEncoding];

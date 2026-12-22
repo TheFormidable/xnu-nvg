@@ -26,6 +26,7 @@ struct nvg_depth_stencil_desc;
 - (NVGMTLCommandBuffer *)nvgCommandBuffer;
 - (void)refuse:(NSString *)what;   /* the command buffer fails with the reason */
 - (void)nvgSampleAtEnd:(MTLRenderPassDescriptor *)d;   /* counter samples of the pass, taken again after it ends */
+- (void)nvgResetState;   /* a parallel encoder's next sub-encoder: Metal's defaults, in the core and here */
 @end
 @interface NVGMTLRenderCommandEncoder (Tile)   /* NVGMTLTile.m */
 - (void)nvgSetTilePipeline:(NVGMTLRenderPipelineState *)p;
