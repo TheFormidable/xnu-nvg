@@ -9,6 +9,8 @@ publicar versiones o licencia, y todo lo irreversible.
 | N.º | Hora (Z) | Decisión | ¿Reversible? |
 |---|---|---|---|
 | D1 | 22-dic 08:27 | No reintentar NMHDA; fuera del instalador v0.1.0 | Sí |
+| D2 | 22-dic 09:31 | PolyStrata en Mac Intel evita solo lo que NVGMetal no compila | Sí |
+| D3 | 22-dic 09:31 | Dejar la diferencia de redondeo del kernel CPU de 8 filas | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -30,3 +32,23 @@ Arrastrados de antes de esta noche, según las notas del proyecto:
 - **Tomada:** A (`5db038b6`, revierte `002169da`).
 - **Motivo:** no arriesgar otro cuelgue del Mac.
 - **Deshacer:** `git revert 5db038b6` devuelve NMHDA al instalador. Activarlo en el Mac lo decide Isaac.
+
+### D2 · 22-dic 09:31Z · «Portar PolyStrata a Mac Intel» · lo que NVGMetal no compila
+
+- **Pregunta:** ¿cómo correr PolyStrata en Mac Intel mientras NVGMetal no compila parte de sus shaders?
+- **Opciones:**
+  - A (recomendada): el motor lo evita por defecto (matrices en modo scalar; prompt por la ventana de decodificación).
+  - B: exigir variables de entorno puestas a mano. Fácil olvidarlas.
+  - C: esperar el arreglo de Metal. PolyStrata quedaría bloqueado hasta entonces.
+- **Tomada:** A (repo de PolyStrata, `9dbef2282`, sin probar en el Mac).
+- **Deshacer:** `git revert 9dbef2282` en el repo de PolyStrata.
+
+### D3 · 22-dic 09:31Z · «Portar PolyStrata a Mac Intel» · redondeo del kernel CPU de 8 filas
+
+- **Pregunta:** el kernel redondea distinto (también en Linux). ¿Qué hacer?
+- **Opciones:**
+  - A (recomendada): dejarlo. Los resultados no coinciden bit a bit.
+  - B: desactivarlo por defecto (`STRATA_POLY_CPU_IQ8=0`).
+  - C: reescribirlo para que coincida bit a bit. Más trabajo.
+- **Tomada:** A (sin cambios).
+- **Deshacer:** poner `STRATA_POLY_CPU_IQ8=0`, o pedir la reescritura.
