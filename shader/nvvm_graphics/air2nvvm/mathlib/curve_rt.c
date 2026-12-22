@@ -8,8 +8,15 @@ typedef unsigned int u32;
 #define G __attribute__((address_space(1)))
 struct entry { u64 points, radii, indices; u32 point_stride, radius_stride, flags, segments; };
 
+/* half to float in integer ops: NVIDIA's compiler gives no NVuc for llvm.convert.from.fp16 */
+static inline float half_f(u32 h) {
+    const u32 s = (h & 0x8000u) << 16, e = h >> 10 & 31u, m = h & 0x3ffu;
+    const float sub = (float)m * 0x1p-24f;                        /* e == 0: zero or subnormal */
+    const u32 bits = e == 31u ? s | 0x7f800000u | m << 13 : e ? s | (e + 112u) << 23 | m << 13 : s | __builtin_bit_cast(u32, sub);
+    return __builtin_bit_cast(float, bits);
+}
 static inline float load_f(u64 a, int half) {
-    return half ? (float)*(const G __fp16 *)a : *(const G float *)a;
+    return half ? half_f(*(const G unsigned short *)a) : *(const G float *)a;
 }
 /* 0: the box is not a curve's; 1: the curve is hit at *t (curve parameter *u) within [tmin, tmax]; 2: a curve, missed */
 u32 __nvg_curve(u64 as, u32 flags, u32 instance, u32 geometry, u32 primitive, float ox, float oy, float oz, float dx, float dy,
