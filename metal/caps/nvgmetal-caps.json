@@ -226,14 +226,16 @@
   },
   {
    "metal": "supportsRaytracing",
+   "frontal": "RAYTRACING",
    "requires": [
     "VK_KHR_acceleration_structure",
     "VK_KHR_ray_query",
     "module:cuda"
    ],
-   "test": "metaltest:hardware_ray_intersection",
-   "state": "off",
-   "reference": "reference (proprietary route): UNSUPPORTED (libcuda.so.1 outside the closure)"
+   "test": "nvgmetal_rt",
+   "state": "on",
+   "evidence": "22-dic (k1-results/m36-curve-20261222, m36-def-20261222, m36-gate-20261222): nvgmetal_rt 58/58 on the RTX 5050, driver 620.85.02, 0 Xid; supportsRaytracingFromRender is the same claim (vertex and fragment traces in that run)",
+   "reference": "reference (proprietary route): UNSUPPORTED (libcuda.so.1 outside the closure); here the driver loads its CUDA module, only in apps that build acceleration structures"
   },
   {
    "metal": "supportsFunctionPointers",
