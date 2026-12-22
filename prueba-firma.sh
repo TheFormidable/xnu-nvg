@@ -7,6 +7,9 @@ bash $R/tools/make_amfi_anchor.sh --keydir $KD 2>&1 | grep -E "^Done|rror"
 KC=$KD/signing.keychain-db; H=$(openssl x509 -in $KD/leaf.cert.pem -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')
 echo "uid=$(id -u) HOME=$HOME"; echo "lista:"; security list-keychains -d user
 security unlock-keychain -p "$(cat $KD/keychain.pass)" $KC
+if [ $V = certs ]; then
+  for c in intermediate root; do security add-certificates -k /Library/Keychains/System.keychain $KD/$c.cert.pem; echo "add $c rc=$?"; done
+fi
 if [ $V = system ]; then
   security import $KD/leaf.p12 -k /Library/Keychains/System.keychain -P x -T /usr/bin/codesign 2>&1
 fi
@@ -19,8 +22,6 @@ codesign -s $H --force --timestamp=none --keychain $KC $W/$V.nvgx; echo "rc=$?"
 codesign --verify --strict -v $W/$V.nvgx; codesign -dvv $W/$V.nvgx 2>&1 | grep Authority
 security list-keychains -d user -s $old
 IN
-echo "=== A usuario"; bash $W/probar.sh $R $W user
-echo "=== B sudo"; sudo bash $W/probar.sh $R $W sudo
-echo "=== C sudo -H"; sudo -H bash $W/probar.sh $R $W sudoH
-echo "=== D sudo env -i"; sudo env -i HOME=/var/root bash $W/probar.sh $R $W envi
+echo "=== E sudo certs en System"; sudo -H bash $W/probar.sh $R $W certs
+echo "=== F sudo -u usuario desde root"; sudo -H sh -c "sudo -u runner -H bash $W/probar.sh $R $W back"
 true
