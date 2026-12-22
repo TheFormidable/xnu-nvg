@@ -1475,6 +1475,32 @@ struct Lower {
     if (t->isHalfTy()) return B.CreateBitCast(B.CreateTrunc(r, B.getInt16Ty()), t);
     return B.CreateTrunc(r, t);
   }
+  // llvm.agx2.{f16,f32}matmad{4x4,8x8}(a, b, c): the simdgroup's 4x4 or 8x8 c + a * b, two elements per lane (MPS's A14
+  // Winograd kernels, mediaanalysisd). Lane layout after metal2vulkan's translator (C) Anees Iqbal, LGPL-3.0-or-later:
+  // for step k a lane takes element k & 1 of the a held by lane (l & maskA) | ak and both elements of the b held by lane
+  // (l & maskB) | bk, inside its 32-lane group
+  Value *agxMatmad(CallInst *ci, StringRef n) {
+    unsigned dim = n == "llvm.agx2.f16matmad4x4.v2f16" || n == "llvm.agx2.f32matmad4x4.v2f32" ? 4 :
+                   n == "llvm.agx2.f16matmad8x8.v2f16" || n == "llvm.agx2.f32matmad8x8.v2f32" ? 8 : 0;
+    auto *vt = dyn_cast<FixedVectorType>(ci->getType());
+    if (!dim || X.stage != "kernel" || ci->arg_size() != 3 || !vt || vt->getNumElements() != 2)
+      fail("unsupported", "Apple GPU intrinsic " + n.str());
+    X.usesSubgroup = true;
+    Value *lane = X.sreg(12), *r = ci->getArgOperand(2);
+    Value *keyA = B.CreateAnd(lane, B.getInt32(dim == 4 ? 0x1e : 0x16));
+    Value *keyB = B.CreateAnd(lane, B.getInt32(dim == 4 ? 0x19 : 0x09));
+    Type *et = vt->getElementType();
+    auto fma = X.decl(std::string("llvm.fma.") + (et->isHalfTy() ? "f16" : "f32"), et, {et, et, et});
+    for (unsigned k = 0; k < dim; k++) {
+      const unsigned ak = dim == 4 ? (k >> 1) & 1 : ((k & 4) << 1) | ((k >> 1) & 1);
+      const unsigned bk = dim == 4 ? k << 1 : ((k & 3) << 1) | ((k & 4) << 2);
+      Value *a = shfl("idx", B.CreateExtractElement(ci->getArgOperand(0), uint64_t(k & 1)), B.CreateOr(keyA, B.getInt32(ak)), 31);
+      Value *b = shfl("idx", ci->getArgOperand(1), B.CreateOr(keyB, B.getInt32(bk)), 31);
+      for (unsigned c = 0; c < 2; c++)
+        r = B.CreateInsertElement(r, B.CreateCall(fma, {a, B.CreateExtractElement(b, uint64_t(c)), B.CreateExtractElement(r, uint64_t(c))}), uint64_t(c));
+    }
+    return r;
+  }
   Value *ballot(Value *p) {
     auto f = X.decl("llvm.nvvm.vote", StructType::get(X.C, {X.i32(), B.getInt1Ty()}), {X.i32(), B.getInt1Ty()});
     return B.CreateExtractValue(B.CreateCall(f, {B.getInt32(3), p}), 0);
@@ -2591,6 +2617,12 @@ struct Lower {
       fail("legalization", ci->isInlineAsm() ? "inline asm that is not empty" : "indirect call (visible functions need linking)");
     }
     StringRef n = f->getName();
+    if (n.starts_with("llvm.agx")) {   // Apple GPU intrinsics: NVIDIA's compiler returns no code for one, without a word
+      B.SetInsertPoint(ci);
+      Value *m = agxMatmad(ci, n);
+      ci->replaceAllUsesWith(m); ci->eraseFromParent();
+      return;
+    }
     if (!n.starts_with("air.")) return;
     B.SetInsertPoint(ci);
     Value *r = nullptr; bool handled = true;
