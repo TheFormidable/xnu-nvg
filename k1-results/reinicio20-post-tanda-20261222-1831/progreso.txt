@@ -1,0 +1,34 @@
+== 10-rmp 18:31:15
+== 10-rmp fin 15 s
+== 20-fbr 18:31:30
+== 20-fbr fin 10 s
+== 45-mtl-ws 18:31:40 (en paralelo)
+== 30-acc 18:31:40
+== 30-acc fin 9 s
+== 35-acc-perf 18:31:49
+== 35-acc-perf fin 4 s
+== 36-acc-import 18:31:53
+== 36-acc-import fin 7 s
+== 37-acc-pitch 18:32:00
+== 37-acc-pitch fin 2 s
+== 38-acc-captura 18:32:02
+== 38-acc-captura fin 10 s
+== 39-acc-f4 18:32:12
+== 39-acc-f4 fin 10 s
+== 40-air 18:32:22
+== 40-air fin 15 s
+== 46-mtl-rechazos 18:32:37
+== 46-mtl-rechazos fin 18 s
+== 47-mtl-parallel-ds 18:32:55
+== 47-mtl-parallel-ds fin 2 s
+== 48-mtl-dontcare 18:32:57
+== 48-mtl-dontcare fin 3 s
+== 50-mtl-sondas 18:33:00
+== 50-mtl-sondas fin 67 s
+== 60-gl 18:34:07
+== 60-gl fin 4 s
+== 61-gl-respaldo 18:34:11
+== 61-gl-respaldo fin 32 s
+== 80-mtl-compilacion 18:34:43
+== 80-mtl-compilacion fin 4 s
+== 45-mtl-ws fin 191 s

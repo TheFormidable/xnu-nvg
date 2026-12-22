@@ -1,0 +1,2 @@
+apple        version="2.1 Metal - 89.4" GL_BENCH frames=60 total_ms=271.5 fps=221.0 frame_ms=3.715 flush_us=38.0 finish_us=1168.0 tex_us=1782.0 (medians)
+CHECK PASS GL Respaldo GL de Apple sobre NVGMetal (G3) — 1 configuraciones dibujan bien; ms/cuadro Apple 3.715 (NVIDIA -, antes de d6b8559 -; solo en larga)

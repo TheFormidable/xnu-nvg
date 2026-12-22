@@ -1,0 +1,1 @@
+CHECK PASS MTL Parallel encoder: pipeline y depth-stencil en el 2.º sub-encoder — PARALLEL_DS PASS
