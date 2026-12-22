@@ -19,5 +19,6 @@ Compilado el 21-dic en wt-diario desde la punta 75b8f1f0 (contiene 9206ff7d PA4 
 
 - NVGFramebuffer hay que recompilarlo (asociación de audio, `nvgfb_audio.inc`); el hash de la tabla queda viejo.
 - OpenCore: añadir `NMHDA.kext` (`kernel/audio/nmhda`, después de Lilu y AppleALC) y desactivar `SimpleHDA.kext`
-  (`MinKernel` 25: en Sequoia nunca cargó). Falta compilar NMHDA: necesita Lilu DEBUG y MacKernelSDK.
+  (`MinKernel` 25: en Sequoia nunca cargó). NMHDA compilado sin avisos (Lilu 1.7.2 DEBUG, MacKernelSDK 3f75008) en
+  `~/xnu-nvg-work/lilu-sdk/out/NMHDA.kext`, sha256 `5f0686a9f2deb29a9a1bf1c37f0c215dfb99da50bf0ba9c1e3d3b8a0a9f12bdd`. Sin instalar. Lilu cargado en el Mac: 1.7.3.
 - Comprobar: `sysctl debug.nmhda` y `system_profiler SPAudioDataType` (salida HDMI).
