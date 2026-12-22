@@ -1,0 +1,7 @@
+^DNVG_INPROC optional libcuda.so.1 (libcuda.so.620.85.02) deferred until the vendor closure dlopen()s it, manifest=945a26dc3cd8fcd8
+nvg: fill mode and depth clamp as dynamic state (extended_dynamic_state3)
+nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
+nvg: device rebuild armed (same GPU addresses)
+bgra8 twin: PASS 0/7000 wrong, first pixel 64 128 223, status 4 
+bgra8 direct: PASS 0/7000 wrong, first pixel 64 128 223, status 4 
+srgb: PASS 0/7000 wrong, first pixel 136 187 241, status 4 
