@@ -6,7 +6,7 @@ publicar versiones o licencia, y todo lo irreversible.
 
 ## Resumen
 
-De D1 a D26 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
+De D1 a D27 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
 
 | N.º | Hora (Z) | Decisión | ¿Reversible? |
 |---|---|---|---|
@@ -36,6 +36,7 @@ De D1 a D26 todo es reversible: lo irreversible no se decide, queda en «Pendien
 | D24 | 22-dic 15:15 | El arreglo del pánico de NMHDA queda fuera de reinicio18 | Sí, antes de instalar |
 | D25 | 22-dic 15:57 | reinicio18 sale de `96381ab1` sin esperar el arreglo de gemv | Sí, recompilando |
 | D26 | 22-dic 16:33 | No compilar todo sin optimizar por los fallos de gemv; reinicio18 lleva `e6508f5f` | Sí, recompilando |
+| D27 | 22-dic 16:38 | PolyStrata: probar un modelo real con CUDA en la 5050 | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -209,3 +210,9 @@ Además, sin decisión: carrera corregida en el runtime (`d11acfaf`).
 - **Opciones:** A (recomendada): las apps siguen con optimización de nivel 2 y queda pendiente aislar el patrón que falla. B: compilar todo sin optimizar, con mucha pérdida de rendimiento.
 - **Tomada:** A. reinicio18 lleva el commit final `e6508f5f` (sustituye a `96381ab1` de D25).
 - **Deshacer:** pedir B y recompilar.
+
+### D27 · 22-dic 16:38Z · PolyStrata · modelo real con CUDA
+
+- **Opciones:** A (recomendada): probar en la 5050 un modelo ya descargado si es compatible; si no, el más pequeño de 8 GB, en `~/xnu-nvg-work/modelos` y solo si sobra disco. B: esperar a que Isaac lo confirme. C: quedarse con los modelos tiny.
+- **Tomada:** A.
+- **Deshacer:** parar la prueba y, si se descargó algo, borrarlo de `~/xnu-nvg-work/modelos`.
