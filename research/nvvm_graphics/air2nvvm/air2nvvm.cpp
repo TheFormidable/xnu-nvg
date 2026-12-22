@@ -313,6 +313,7 @@ struct Ctx {
   GlobalVariable *smpHeap = nullptr;  // sampler[] at set 2 binding 1: samplers an argument buffer selects
   std::map<int, TexInfo> resById;  // placeholder id -> texture / sampler
   Function *placeholder[8] = {};
+  bool bufArr = false;   // a [[buffer(L)]] array was given as a private array of addresses (nvmtl.bufarr)
   std::map<std::string, Value *> cache;
   uint32_t bufferMask = 0;
   bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false, stencilExport = false, rog = false;
@@ -4879,6 +4880,23 @@ static int run(int argc, const char *const *argv, Io *io) {
         if (loc < 0) fail("metadata", "buffer without location_index");
         if (!ty->isPointerTy()) fail("resource", "a buffer argument passed by value");
         bool ro = cast<PointerType>(ty)->getAddressSpace() == 2 || has(n, "air.read");
+        // an array of buffers (array_ref<T>, [[buffer(L)]] with a count, MPSNDArray's "buffers" whose count is a
+        // function-constant expression the static initializers evaluated): the function gets a pointer to the N buffer
+        // addresses of slots L..L+N-1 and loads entry i, so it receives a private array of them, as an array of textures
+        int64_t cnt = 1; bool cntKnown = true;
+        for (unsigned q = 0; q + 2 < n->getNumOperands(); ++q)
+          if (mdstr(n->getOperand(q)) == "air.location_index") cntKnown = intValue(n->getOperand(q + 2), cnt);
+        bool arr = cast<PointerType>(ty)->getAddressSpace() == 0;
+        if ((arr || cnt != 1) && kind == "air.buffer") {
+          if (!cntKnown || cnt < 1) fail("resource", "a buffer array of unknown size (its count is not a constant once the function constants are applied)");
+          if (!arr) fail("resource", "a buffer array passed other than as a pointer to its addresses");
+          Type *et = PointerType::get(C, 1);
+          auto *A = B.CreateAlloca(ArrayType::get(et, (uint64_t)cnt), nullptr, "nvmtl.bufarr");
+          for (int64_t k = 0; k < cnt; ++k)
+            B.CreateStore((X.allSsbo || X.ssboIdx.count(loc + k)) ? X.ssboBase(loc + k, et, ro) : X.tableEntry(loc + k, et),
+                          B.CreateConstInBoundsGEP2_64(A->getAllocatedType(), A, 0, (uint64_t)k));
+          v = A; X.bufArr = true;
+        } else
         v = (X.allSsbo || X.ssboIdx.count(loc)) ? X.ssboBase(loc, ty, ro) : X.tableEntry(loc, ty);
       } else if (kind == "air.primitive_acceleration_structure" || kind == "air.instance_acceleration_structure") {
         // an acceleration structure: NVGMetal binds it as the buffer that holds it (setAccelerationStructure:atBufferIndex:),
@@ -5345,6 +5363,17 @@ static int run(int argc, const char *const *argv, Io *io) {
     if (X.rog) B.CreateCall(X.decl("llvm.nvvm.end.psi", B.getVoidTy(), {}));
     B.CreateRetVoid();
 
+    // [[visible]] functions called through their reference (NAME.MTL_VISIBLE_FN_REF, a declaration in section
+    // air.externally_defined: MPSNDArray's ndArrayConvolution2D calls prefixPrimary_f, postfixPrimary_f... of the library
+    // MPSKernelDAG stitched, PB7 MPSGraph): once the pipeline's linked functions are in the module (--link), the
+    // reference is the function NAME itself, as Apple's linker resolves it; then it inlines as any other call
+    for (Function &d : make_early_inc_range(X.M)) {
+      if (!d.isDeclaration() || !d.getName().ends_with(".MTL_VISIBLE_FN_REF")) continue;
+      Function *def = X.M.getFunction(d.getName().drop_back(strlen(".MTL_VISIBLE_FN_REF")));
+      if (!def || def->isDeclaration() || def->getFunctionType() != d.getFunctionType()) continue;   // one a constant turns off
+      d.replaceAllUsesWith(def);
+      d.eraseFromParent();
+    }
     // ---- inline everything into main_4 ----
     for (bool again = true; again;) {
       again = false;
@@ -5669,9 +5698,40 @@ static int run(int argc, const char *const *argv, Io *io) {
       }
     }
     // the placeholders were consumed by the texture lowering; anything left means a texture escaped into memory
+    // a handle stored into a field of a private struct that nothing reads back (MPSNDArray's _MPSNDArrays keeps a null
+    // texture2d beside its buffers, PB7 MPSGraph ndArrayConvolution2D; the other fields are read, so SROA keeps the
+    // alloca): every access to the alloca is at a constant offset and none overlaps the handle's bytes, so the store is dead
+    auto deadSlot = [&](StoreInst *st) {
+      const DataLayout &DL = X.M.getDataLayout();
+      APInt off(64, 0);
+      Value *base = st->getPointerOperand()->stripAndAccumulateConstantOffsets(DL, off, true);
+      auto *a = dyn_cast<AllocaInst>(base);
+      if (!a) return false;
+      int64_t lo = off.getSExtValue(), hi = lo + (int64_t)DL.getTypeStoreSize(st->getValueOperand()->getType());
+      SmallVector<std::pair<Value *, int64_t>, 16> ws{{a, 0}};
+      for (size_t w = 0; w < ws.size(); ++w)
+        for (User *u : ws[w].first->users()) {
+          int64_t at = ws[w].second;
+          if (auto *g = dyn_cast<GetElementPtrInst>(u)) {
+            APInt o(64, 0);
+            if (!g->accumulateConstantOffset(DL, o)) return false;
+            ws.push_back({g, at + o.getSExtValue()}); continue;
+          }
+          if (isa<BitCastInst>(u) || isa<AddrSpaceCastInst>(u)) { ws.push_back({u, at}); continue; }
+          if (auto *ii = dyn_cast<IntrinsicInst>(u); ii && ii->isLifetimeStartOrEnd()) continue;
+          Type *t = nullptr;
+          if (auto *l = dyn_cast<LoadInst>(u)) t = l->getType();
+          else if (auto *s2 = dyn_cast<StoreInst>(u); s2 && s2->getPointerOperand() == ws[w].first) { if (s2 == st) continue; t = nullptr; }
+          else return false;   // a call, a memcpy, the address escaping: it may be read
+          if (t) { int64_t e = at + (int64_t)DL.getTypeStoreSize(t); if (at < hi && lo < e) return false; }
+        }
+      return true;
+    };
     for (Function *p : X.placeholder) if (p) {
       for (User *u : make_early_inc_range(p->users())) {
         auto *ci = cast<CallInst>(u);
+        for (User *uu : make_early_inc_range(ci->users()))
+          if (auto *st = dyn_cast<StoreInst>(uu); st && st->getValueOperand() == ci && deadSlot(st)) st->eraseFromParent();
         if (!ci->use_empty()) {
           bool deadOnly = true;
           for (User *uu : ci->users()) if (!isa<Instruction>(uu) || !cast<Instruction>(uu)->use_empty() || !isa<CastInst>(uu)) deadOnly = false;
@@ -5681,6 +5741,24 @@ static int run(int argc, const char *const *argv, Io *io) {
         ci->eraseFromParent();
       }
       p->eraseFromParent();
+    }
+    // a buffer array (nvmtl.bufarr) reaches its loads through private memory: with the dead handle stores gone, SROA
+    // turns the arrays back into the table's values, so no generic pointer to private memory reaches NVIDIA's compiler
+    // (ndArrayConvolution2D kept one in _MPSNDArrays and the GLV compiler faulted on it)
+    if (X.bufArr) {
+      LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+      PassBuilder pb;
+      pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+      pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+      FunctionPassManager fpm;
+      fpm.addPass(SROAPass(SROAOptions::PreserveCFG));
+      fpm.run(*entry, fam);
+      for (Instruction &I : instructions(entry))
+        if (auto *ci = dyn_cast<CallInst>(&I); ci && ci->getCalledFunction() && ci->getCalledFunction()->getName().ends_with(".MTL_VISIBLE_FN_REF"))
+          fail("resource", "a [[visible]] function called through its reference that the pipeline does not link: " + ci->getCalledFunction()->getName().drop_back(strlen(".MTL_VISIBLE_FN_REF")).str());
+      for (Instruction &I : instructions(entry))
+        if (auto *a = dyn_cast<AllocaInst>(&I); a && a->getName().starts_with("nvmtl.bufarr"))
+          fail("resource", "a buffer array indexed by a variable (its private array of addresses is not resolved yet)");
     }
     linkMathLib(X, entry);
     normalizeAddressSpaces(X, entry);
