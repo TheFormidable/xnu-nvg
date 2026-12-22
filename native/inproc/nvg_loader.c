@@ -36,8 +36,8 @@
 #define MAXPROV 8
 #define PAGE 4096u
 
-struct reloc { uint64_t dst; uint32_t type; int64_t addend; char kind; char sym[96]; char arg[96]; uint64_t a, b; };
-struct expo { char name[128]; uint64_t value, size, record; };
+struct reloc { uint64_t dst; uint32_t type; int64_t addend; char kind; char sym[256]; char arg[96]; uint64_t a, b; };
+struct expo { char name[256]; uint64_t value, size, record; };
 struct prov_entry { char name[64]; char version[24]; char kind; char target[64]; };
 struct module {
     unsigned id; char name[64], soname[64], sha[65];
@@ -215,7 +215,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
         } else if (!strcmp(t, "R")) {
             struct reloc r = {0}; long long add; unsigned long long dst;
             char kind[4];
-            if (sscanf(line, "R %u %llu %u %lld %95s %3s %95[^\n]", &id, &dst, &r.type, &add, r.sym, kind, r.arg) != 7 || !(m = module_by_id(id))) goto bad;
+            if (sscanf(line, "R %u %llu %u %lld %255s %3s %95[^\n]", &id, &dst, &r.type, &add, r.sym, kind, r.arg) != 7 || !(m = module_by_id(id))) goto bad;
             r.dst = dst; r.addend = add; r.kind = kind[0];
             if (kind[1] || !strchr("INHSZDOT", r.kind) || dst + 8 > m->span || dst % 8) goto bad;
             if (r.kind == 'I') { unsigned long long a, b; if (sscanf(r.arg, "%llu %llu", &a, &b) != 2) goto bad; r.a = a; r.b = b; }
@@ -228,7 +228,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
             m->count = c; m->relative = r;
         } else if (!strcmp(t, "E")) {
             struct expo e = {0}; unsigned long long v, s, rec;
-            if (sscanf(line, "E %u %127s %llu %llu %llu", &id, e.name, &v, &s, &rec) != 5 || !(m = module_by_id(id))) goto bad;
+            if (sscanf(line, "E %u %255s %llu %llu %llu", &id, e.name, &v, &s, &rec) != 5 || !(m = module_by_id(id))) goto bad;
             e.value = v; e.size = s; e.record = rec;
             if (v >= m->span || rec + 24 > m->span) goto bad;
             if (m->nexp == m->capexp) { m->capexp = m->capexp ? 2 * m->capexp : 32; m->exp = realloc(m->exp, m->capexp * sizeof *m->exp); if (!m->exp) goto bad; }
