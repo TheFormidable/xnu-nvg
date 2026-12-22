@@ -214,9 +214,16 @@ static void *tfd_main(void *unused){
         }
         if(!first)pthread_cond_wait(&tfd_changed,&tfd_lock);
         else{
+#ifdef __APPLE__
+            /* relative wait: a step of the wall clock must not move the deadline */
+            uint64_t left=first-now;
+            struct timespec rel={(time_t)(left/1000000000ull),(long)(left%1000000000ull)};
+            (void)pthread_cond_timedwait_relative_np(&tfd_changed,&tfd_lock,&rel);
+#else
             uint64_t wall=tfd_now(CLOCK_REALTIME)+(first-now);
             struct timespec until={(time_t)(wall/1000000000ull),(long)(wall%1000000000ull)};
             (void)pthread_cond_timedwait(&tfd_changed,&tfd_lock,&until);
+#endif
         }
     }
     return NULL;
