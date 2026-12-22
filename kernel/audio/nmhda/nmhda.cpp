@@ -178,9 +178,33 @@ static IOService *wrapProbe(IOService *self, IOService *provider, SInt32 *score)
     crumb(r ? "1 probe: aceptado" : "1 probe: rechazado por AppleHDAController");
     return gStep >= kStepStart ? r : nullptr;
 }
+// NVIDIA HD Audio does not snoop the CPU caches until these config bits are set; Linux sets them on every NVIDIA
+// controller (sound/pci/hda, NVIDIA_HDA_TRANSREG_ADDR / _ISTRM_COH / _OSTRM_COH). Without them the CORB/RIRB the
+// controller reads over DMA may be stale. Returns the three bytes as they were, high to low: 0x4e, 0x4d, 0x4c.
+static uint32_t enableSnoop(IOPCIDevice *pci) {
+    const uint8_t trans = pci->configRead8(0x4e), in = pci->configRead8(0x4d), out = pci->configRead8(0x4c);
+    pci->configWrite8(0x4e, (uint8_t)(trans | 0x0f));
+    pci->configWrite8(0x4d, (uint8_t)(in | 0x01));
+    pci->configWrite8(0x4c, (uint8_t)(out | 0x01));
+    return (uint32_t)trans << 16 | (uint32_t)in << 8 | out;
+}
+
+// What the function looked like just before AppleHDAController touched it, for the crumb that survives a hang.
+static void crumbBeforeStart(IOPCIDevice *pci) {
+    uint8_t pm = 0;
+    const uint16_t pmcsr = pci->findPCICapability(0x01, &pm) ? pci->configRead16((uint8_t)(pm + 4)) : 0xFFFF;
+    const uint16_t command = pci->configRead16(0x04);
+    const uint32_t bar0 = pci->configRead32(0x10);
+    const uint8_t line = pci->configRead8(0x3c);
+    const uint32_t snoop = enableSnoop(pci);
+    char text[96];
+    snprintf(text, sizeof text, "2 start: antes cmd=%04x pm=%04x bar0=%08x irq=%u snoop=%06x", command, pmcsr, bar0, line, snoop);
+    crumb(text);
+}
+
 static bool wrapStart(IOService *self, IOService *provider) {
     if (!isNvidiaAudio(provider)) return FunctionCast(wrapStart, orgStart)(self, provider);
-    crumb("2 start: antes");
+    crumbBeforeStart(OSDynamicCast(IOPCIDevice, provider));
     bool r = FunctionCast(wrapStart, orgStart)(self, provider);
     crumb(r ? "2 start: ok" : "2 start: fallo");
     if (r && !gController) { self->retain(); gController = self; }
