@@ -27,6 +27,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | Limpieza de código: PC2 (con PA6 paso 2), PC10 (borrar opt-in), PC11 (partir `air2nvvm.cpp`, mover `.py`) | hilos sobre esos ficheros |
 | Fallos sueltos de `metal/core/test_core.sh` en CI (e497558, 47f65b9), sin revisar | sin hilo |
 | Borrar las ramas `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (ya traído lo útil, 22-dic) | Isaac |
+| PolyStrata CUDA genera a 49,9 t/s y llama.cpp a 54 t/s con Qwen3.5-9B Q4_K_M (RTX 5050, mismo prompt): investigar la diferencia (importante para Isaac) | sin hilo |
 | RTD3/GC6 y ACPI (PB20), P3 | sin hilo |
 
 ## B. Solo se verifica en el Mac
