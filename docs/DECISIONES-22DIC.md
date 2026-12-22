@@ -15,6 +15,9 @@ publicar versiones o licencia, y todo lo irreversible.
 | D5 | 22-dic 09:32 | reinicio18: NMHDA fuera, vuelve SimpleHDA | Sí, antes de instalar |
 | D6 | 22-dic 09:32 | reinicio18: sondas en GPU antes de instalar | Sí |
 | D7 | 22-dic 09:32 | reinicio18: vuelta atrás a build/reinicio17-usb | Sí |
+| D8 | 22-dic 09:33 | Audio: activar NMHDA en 4 pasos anotados en NVRAM (lo activa Isaac) | Sí (el plan); un cuelgue no se evita |
+| D9 | 22-dic 09:33 | Audio: NMHDA fuera de reinicio18 (confirma D5) | Sí, antes de instalar |
+| D10 | 22-dic 09:33 | Audio: reintento de NVGFramebuffer guardado como parche sin aplicar | Sí |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -82,3 +85,21 @@ Las D4 a D7 son el plan de reinicio18 (hilo «Cerrar el reinicio único»). Inst
 - **Opciones:** A (recomendada): reinstalar `build/reinicio17-usb`. B: volver a reinicio16c, más antigua.
 - **Tomada:** A.
 - **Deshacer:** usar reinicio16c en su lugar.
+
+### D8 · 22-dic 09:33Z · «audio» · cómo seguir tras el cuelgue
+
+- **Opciones:** A (recomendada): activar NMHDA en 4 pasos, anotando cada uno en NVRAM para saber dónde se cuelga. B: un tiempo límite por software, que no salva de un cuelgue de hardware. C: abandonar el audio HDMI.
+- **Tomada:** A. Ejecutar la activación en el Mac queda pendiente de Isaac y puede volver a colgarlo.
+- **Deshacer:** no ejecutar los pasos, o pedir B o C.
+
+### D9 · 22-dic 09:33Z · «audio» · NMHDA en reinicio18
+
+- **Opciones:** A (recomendada): fuera, porque la causa del cuelgue se desconoce. B: incluirlo apagado.
+- **Tomada:** A. Coincide con D5.
+- **Deshacer:** pedir B antes de instalar.
+
+### D10 · 22-dic 09:33Z · «audio» · reintento de NVGFramebuffer para la activación tardía
+
+- **Opciones:** A (recomendada): guardarlo como parche sin aplicar, así reinicio18 no obliga a recompilar NVGFramebuffer. B: aplicarlo ya.
+- **Tomada:** A.
+- **Deshacer:** aplicar el parche.
