@@ -30,3 +30,8 @@ En el binario de AppleHDAController (24H241), `setupHostInterrupt` registra la f
 entrada de su tabla; la entrada 10de:0e0a que NMHDA reutiliza tiene 1 (MSI). NMHDA pone ahora 0 (línea INTx) en esa
 entrada y no arranca el controlador si la fuente 0 no es de línea.
 Demostrado: la entrada pedía MSI. No demostrado: que el MSI causara el pánico; hace falta probarlo en el Mac.
+
+Comprobado con ioreg (solo lectura): la función de audio (HDAU) tiene la fuente 0 de línea (io-apic-1, entrada 1, flags
+0x7; ningún otro dispositivo visto con ese mismo especificador) y la fuente 1 MSI (flags 0x10000). El arreglo tiene línea
+que usar. `nvgfb-reintento-nmhda.patch` aplica y NVGFramebuffer compila y enlaza con él (KEXT_UNDEF PASS, en una copia;
+el parche sigue sin aplicar en el árbol).
