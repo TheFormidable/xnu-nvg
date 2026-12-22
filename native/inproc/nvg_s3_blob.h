@@ -197,6 +197,10 @@ int nvg_s3_blob_build_graphics_state(const uint8_t *uc, size_t uc_len, const uin
 /* the shared memory a compute NVuc declares itself in section 60 (bytes, word 5 of its record; 0 without it): CoreImage's
  * lanczosDownH/V, 40 and 48 KiB, through the stitcher; the launch word NVG_S3_STATE_THREADGROUP must hold at least that */
 uint32_t nvg_s3_nvuc_shared_bytes(const uint8_t *uc, size_t len);
+/* what the launch word must hold: the kernel's declared threadgroup bytes and, after them (rounded to 128, the GLVC's
+ * totalSharedMemory), the section 60 bytes, where the compiler spills with STS (gemv at O1/O2: STS at 0x200..0xc00 with
+ * 512 declared and 2560 in section 60; with the larger of the two alone the top lanes read 0) */
+uint32_t nvg_s3_shared_total(uint32_t declared, uint32_t section60);
 int nvg_s3_blob_pack(const uint8_t *uc, size_t uc_len, const uint8_t state[NVG_S3_STATE_SIZE], unsigned flags,
                      uint8_t *out, size_t *out_size);
 

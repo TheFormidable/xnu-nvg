@@ -41,7 +41,8 @@ static int kind_known(uint32_t stage, uint32_t k) {
      * compute (pb49) will compare them, tools/k1_oracles.sh */
     /* 60 in compute: shared memory the NVuc declares itself, its size in word 5 of the record (CoreImage's lanczosDownH/V
      * through the stitcher, K1 14-dic: 40 and 48 KiB, no section 24). pb52 (layout_oracle shared, 0.5-96 KiB): the driver's
-     * exports carry the size in the launch word 0x44 alone; nvg_s3_pipeline.c raises that word to it (nvg_s3_nvuc_shared_bytes).
+     * exports carry the size in the launch word 0x44 alone; nvg_s3_pipeline.c adds it to the declared bytes there
+     * (nvg_s3_shared_total).
      * Accepted without the raise, the kernels ran and wrote nothing; with it they match the software renderer. */
     /* 0x1204 in compute: a record with no data (aux 1) in the kernels that call libdevice's 64-bit division
      * (__cuda_sm20_div_u64), PolyStrata's poly_mul_q4_0..q8_0 (22-dic) */
@@ -242,6 +243,10 @@ uint32_t nvg_s3_nvuc_shared_bytes(const uint8_t *uc, size_t len) {
         if (rd32(r) == 60 && rd32(r + 20) > m) m = rd32(r + 20);
     }
     return m;
+}
+
+uint32_t nvg_s3_shared_total(uint32_t declared, uint32_t section60) {
+    return section60 ? ((declared + 127u) & ~127u) + section60 : declared;
 }
 
 void nvg_s3_nvuc_describe(const uint8_t *uc, size_t len, char *out, size_t n) {

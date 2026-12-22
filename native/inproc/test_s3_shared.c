@@ -34,6 +34,12 @@ int main(void) {
     int rc = nvg_s3_blob_build(uc, n, NULL, 32, 32, 1, 0, out, &sz);
     if (rc) { printf("FAIL section 60 refused: %d\n", rc); bad = 1; }
     n = mk(uc, NVG_S3_STAGE_COMPUTE, 0);
+    /* the compiler's own shared memory (spills: STS past the declared arrays) comes after them: gemv 512 + 2560, 22-dic */
+    if ((got = nvg_s3_shared_total(512, 2560)) != 3072) { printf("FAIL total 512+2560: %u\n", got); bad = 1; }
+    if ((got = nvg_s3_shared_total(1152, 128)) != 1280) { printf("FAIL total 1152+128: %u\n", got); bad = 1; }
+    if ((got = nvg_s3_shared_total(100, 64)) != 192) { printf("FAIL total rounds the declared to 128: %u\n", got); bad = 1; }
+    if ((got = nvg_s3_shared_total(100, 0)) != 100) { printf("FAIL total without section 60: %u\n", got); bad = 1; }
+    if ((got = nvg_s3_shared_total(0, 40960)) != 40960) { printf("FAIL total, nothing declared: %u\n", got); bad = 1; }
     if ((got = nvg_s3_nvuc_shared_bytes(uc, n))) { printf("FAIL no section 60: %u\n", got); bad = 1; }
     n = mk(uc, NVG_S3_STAGE_FRAGMENT, 0xc000);
     if ((got = nvg_s3_nvuc_shared_bytes(uc, n))) { printf("FAIL fragment: %u\n", got); bad = 1; }
