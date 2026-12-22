@@ -1,0 +1,11 @@
+lock 19:27:11 load 1.37
+xid antes "count"=0,"last"=0
+pa5m-bgra-iuno-a rc=0 secs=17 load 2.22 xid "count"=0,"last"=0
+pa5m-bgra-iuno-b rc=0 secs=16 load 2.01 xid "count"=0,"last"=0
+pa5m-bench_eventos rc=0 secs=13 load 2.09 xid "count"=0,"last"=0
+pa5l-bgra-iuno-a rc=0 secs=16 load 2.39 xid "count"=0,"last"=0
+pa5l-bgra-iuno-b rc=0 secs=16 load 2.46 xid "count"=0,"last"=0
+pa5l-bench_eventos rc=0 secs=15 load 3.46 xid "count"=0,"last"=0
+lock-freed
+
+[exited with code 0]

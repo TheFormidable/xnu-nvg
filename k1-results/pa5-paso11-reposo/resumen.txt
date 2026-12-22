@@ -1,0 +1,9 @@
+PA5 paso 11 en reposo (carga 1.4 al empezar, 2.0-3.5 durante); Xid 0; bgra compilado de tools/tanda/sondas/bgra.m
+caso                 ms/cuadro  event_poll HOLD (holds/total_us/max_us)  WAIT vfd (waits/total_us/max_us)
+pa5m bgra-iuno a     63.71      5/14973/6063                              492/18876/3226
+pa5m bgra-iuno b     61.36      2/8307/7217                               516/13862/976
+pa5m bench_eventos   PASS       2/20031/17024                             19265/560900/3012
+pa5l bgra-iuno a     57.62      0                                         338/24038/9757
+pa5l bgra-iuno b     65.62      0                                         479/26053/6227
+pa5l bench_eventos   PASS       10/18044/2789                             14927/420841/6786
+-> los 513 ms de event_poll en 50/bgra-iuno del paso 11 eran de la carga (10-11): en reposo son 8-15 ms con pa5m y 0 con pa5l; bench_eventos igual en los dos (20 vs 18 ms)
