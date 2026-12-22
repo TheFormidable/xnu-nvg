@@ -146,6 +146,10 @@ void nvg_pq_destroy(struct nvg_pq *pq);
  * functions are forgotten (nvg_pq_set_sync again). nvg_pq_attach puts them on the new device: timelines made again at
  * the values reached (physical and every logical queue's), threads restarted; a command buffer struct gets a new pool at
  * its next use. Between the two the old device can be destroyed. */
+/* vkDeviceWaitIdle of a lost device, with the queue held: vkDeviceWaitIdle needs every queue externally synchronized,
+ * and the submit thread may still be in vkQueueSubmit2. Only for a lost queue: a live one may wait on a host signal
+ * that needs the same lock. */
+void nvg_pq_wait_idle_lost(struct nvg_pq *pq, PFN_vkDeviceWaitIdle wait_idle);
 int nvg_pq_detach(struct nvg_pq *pq);
 VkResult nvg_pq_attach(struct nvg_pq *pq, VkDevice dev, const struct nvg_vk_fns *vk, VkQueue queue);
 /* The physical timeline: value of the last submission the GPU finished (for nvg_rid_retire), and of the last one

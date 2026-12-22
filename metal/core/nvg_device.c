@@ -2512,7 +2512,7 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len)
     PFN_vkGetMemoryFdKHR get_fd = (PFN_vkGetMemoryFdKHR)d->gdpa(d->dev, "vkGetMemoryFdKHR");
     if (!get_fd) { nvg_say(why, why_len, "no vkGetMemoryFdKHR"); return -1; }
     /* 1. what is still queued ends in error; every deferred release runs (they name objects of the lost device) */
-    (void)d->vk.DeviceWaitIdle(d->dev);
+    nvg_pq_wait_idle_lost(d->pq, d->vk.DeviceWaitIdle);
     if (nvg_pq_detach(d->pq)) { nvg_say(why, why_len, "queue not lost"); return -1; }
     pthread_mutex_lock(&d->mu); collect_locked(d, UINT64_MAX, UINT64_MAX); pthread_mutex_unlock(&d->mu);
     run_ready(d);
