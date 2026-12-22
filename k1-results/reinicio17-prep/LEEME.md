@@ -41,7 +41,7 @@ check_paquete del paquete y --fuente: PASS. test_abi_runtime: 0 FAIL.
 Tras cada paso que pide reiniciar: arranca la USB y avísame antes del siguiente.
 
 1. **Imagen con todo apagado.** Solo arrancar. Yo compruebo: kexts y sha cargados, NMHDA cargado pero sin enganchar
-   (`sysctl debug.nmhda`), 0 Xid, 0 AMFI, NVGMetal a4911a8c y libnvg_abi 88a9997a instalados, 0 «RM_MAP_MEMORY_DMA refused» sin su BIG_PAGE status=0x0, y la tanda.
+   (`sysctl debug.nmhda`), 0 Xid, 0 AMFI, NVGMetal bcf431c6 y libnvg_abi 0919d43f instalados, 0 «RM_MAP_MEMORY_DMA refused» sin su BIG_PAGE status=0x0, y la tanda.
 2. **Audio HDMI** (con el escritorio arriba y nada importante abierto): `sudo sysctl debug.nmhda_on=1`, luego Ajustes >
    Sonido > Salida: la pantalla NVIDIA. Se apaga reiniciando (no admite 0). Si se cuelga: reinicia; si no hay imagen,
    el bloque de arriba.
@@ -71,7 +71,13 @@ Tras cada paso que pide reiniciar: arranca la USB y avísame antes del siguiente
 
 ## Tanda en GPU sin instalar (final56)
 
-Pendiente.
+Corrida el 22-dic de 02:17 a 02:31, con el cerrojo de la GPU, sobre el bundle de final56 sin instalarlo (sin DPMS, k1_diario ni CUDA). Resultados en k1-results/reinicio17-tanda-20261222-0217.
+
+- Primero: iosurf2m 0 de 64 malas; nvgmetal_tile PASS (bgra8 twin, bgra8 direct y srgb, 0/7000 cada una); winograd 15/15 (incluye las 3 convoluciones de MPSGraph, error máximo 0,0005); accout PASS.
+- Tanda: 78 PASS, 2 FAIL, 10 SKIP. 0 Xid, 0 «RM_MAP_MEMORY_DMA refused» y 0 BIG_PAGE status=0x1f durante la tanda. M27 pretrans pasa (894 frente a 505 ms).
+- FAIL «Estabilidad en uso largo (0 Xid)»: cuenta los 14 Xid 13 desde el arranque, todos anteriores a esta tanda y de sondas de otros hilos (nvgmetal_tile de desarrollo a la 01:53 y las 02:08, q36_metal_parity a las 02:13). Ninguno es de final56.
+- FAIL «Política de BAR1 grande arranque/apagado»: la línea bar1-auto del arranque (00:50) ya no está en el registro, que la rotó tras 1 h 40 min. En reinicio16c-post, con el mismo XnuNvgRM, pasó.
+- SKIP: ASPM L1 (el puerto no lo admite), detach y apagado, VRR, rotación y DSR, DPMS, borrado de VRAM por el RM, multi-head, multi-GPU, Firefox y CUDA. No se pueden validar en este equipo sin Isaac delante; quedan como «no validado físicamente».
 
 ---
 

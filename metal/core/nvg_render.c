@@ -1695,14 +1695,24 @@ static void tile_barrier(struct nvg_cmd *c)
     PFN_vkCmdPipelineBarrier2 pb = (PFN_vkCmdPipelineBarrier2)c->d->gdpa(c->d->dev, "vkCmdPipelineBarrier2");
     if (pb) pb(nvg_cb_vk(c->cb), &di);
 }
-int nvg_render_tile_begin(struct nvg_cmd *c, uint32_t *width, uint32_t *height, struct nvg_texture *tex[8], char *why, size_t why_len)
+/* one sample: a converting blit; several: a raw copy between images of the same format (a blit takes one sample only) */
+static void tile_copy(struct nvg_cmd *c, struct nvg_texture *src, uint32_t ss, uint32_t sm, struct nvg_texture *dst, uint32_t ds,
+                      uint32_t dm, uint32_t w, uint32_t h)
+{
+    const uint32_t o[3] = { 0, 0, 0 }, size[3] = { w, h, 1 };
+    if (src->desc.sample_count > 1) nvg_blit_copy_texture(c, src, ss, sm, o, size, dst, ds, dm, o);
+    else nvg_blit_convert(c, src, ss, sm, dst, ds, dm, w, h);
+}
+int nvg_render_tile_begin(struct nvg_cmd *c, uint32_t samples, uint32_t *width, uint32_t *height, struct nvg_texture *tex[8], char *why, size_t why_len)
 {
     nvg_say(why, why_len, "ok");
     struct rcmd *x = enc(c, "dispatchThreadsPerTile");
     if (!x || c->error) REFUSE("dispatchThreadsPerTile: no render encoder");
     if (x->layers > 1) REFUSE("dispatchThreadsPerTile on a layered pass");
     for (uint32_t i = 0; i < 8; i++)
-        if (i < x->ncolor && x->color[i].tex && x->color[i].tex->desc.sample_count > 1) REFUSE("dispatchThreadsPerTile on a multisampled pass");
+        if (i < x->ncolor && x->color[i].tex && x->color[i].tex->desc.sample_count != samples)
+            REFUSE("dispatchThreadsPerTile: colour attachment %u has %u sample(s), the tile pipeline was made for %u",
+                   i, x->color[i].tex->desc.sample_count, samples);
     /* the first segment has not begun its pass: end it even with no draws, so its load action (a clear) is applied */
     if (x->seg || x->segment == 0) segment_end(x, 0);
     if (c->error) REFUSE("dispatchThreadsPerTile: the pass so far failed");
@@ -1717,12 +1727,19 @@ int nvg_render_tile_begin(struct nvg_cmd *c, uint32_t *width, uint32_t *height, 
         uint32_t w = a->tex->desc.width >> a->level, h = a->tex->desc.height >> a->level;
         w = w ? w : 1; h = h ? h : 1;
         struct nvg_texture *t = x->tscratch[i];
-        if (t && (t->desc.width != w || t->desc.height != h || (x->color_vk[i] != t->format && t->desc.pixel_format != 115))) { nvg_texture_destroy(c->d, t); x->tscratch[i] = t = NULL; }
+        if (t && (t->desc.width != w || t->desc.height != h || t->desc.sample_count != samples ||
+                  (x->color_vk[i] != t->format && t->desc.pixel_format != 115))) { nvg_texture_destroy(c->d, t); x->tscratch[i] = t = NULL; }
         if (!t) {
-            struct nvg_texture_desc td = { NVG_TEX_2D, a->tex->desc.pixel_format, w, h, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE,
+            struct nvg_texture_desc td = { samples > 1 ? NVG_TEX_2D_MS : NVG_TEX_2D, a->tex->desc.pixel_format, w, h, 1, 1, 1, samples,
+                                           NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE,
                                            NVG_STORAGE_PRIVATE, 0 };
             char twhy[160] = "";
             if (nvg_texture_create(c->d, &td, &t, twhy, sizeof twhy)) t = NULL;
+            if (samples > 1 && (!t || !nvg_texture_is_storage(t))) {
+                /* a multisampled image converts only through a shader: not carried */
+                if (t) nvg_texture_destroy(c->d, t);
+                REFUSE("dispatchThreadsPerTile: a multisampled colour attachment whose format shaders cannot write (sRGB and the like): %s", twhy);
+            }
             if (!t || !nvg_texture_is_storage(t)) {   /* sRGB and the like: values travel as linear half floats */
                 if (t) nvg_texture_destroy(c->d, t);
                 t = NULL;
@@ -1732,7 +1749,7 @@ int nvg_render_tile_begin(struct nvg_cmd *c, uint32_t *width, uint32_t *height, 
             if (!t) REFUSE("dispatchThreadsPerTile: no storage twin for colour attachment %u: %s", i, twhy);
             x->tscratch[i] = t;
         }
-        nvg_blit_convert(c, a->tex, a->base, a->level, t, 0, 0, w, h);
+        tile_copy(c, a->tex, a->base, a->level, t, 0, 0, w, h);
         x->tile_twins |= 1u << i;
         tex[i] = t;
     }
@@ -1752,7 +1769,7 @@ void nvg_render_tile_end(struct nvg_cmd *c)
     for (uint32_t i = 0; i < 8; i++) {
         if (!(x->tile_twins >> i & 1)) continue;
         struct att *a = &x->color[i];
-        nvg_blit_convert(c, x->tscratch[i], 0, 0, a->tex, a->base, a->level, x->tscratch[i]->desc.width, x->tscratch[i]->desc.height);
+        tile_copy(c, x->tscratch[i], 0, 0, a->tex, a->base, a->level, x->tscratch[i]->desc.width, x->tscratch[i]->desc.height);
     }
     x->tile_twins = 0;
     x->fetch_valid = 0;   /* [[color(n)]] copies are stale now */

@@ -84,7 +84,8 @@ id<MTLResidencySet> NVGMTLNewResidencySet(id<MTLDevice> device, MTLResidencySetD
 @end
 /* a tile function as a compute kernel for tiles of w x h (air2nvvm --tile; NVGMTLResources.m) */
 @class NVGMTLComputePipelineState, NVGMTLFunction, NVGMTLDevice;
-NVGMTLComputePipelineState *NVGMTLMakeTileKernel(NVGMTLDevice *device, NVGMTLFunction *function, NSUInteger w, NSUInteger h, NSError **error);
+NVGMTLComputePipelineState *NVGMTLMakeTileKernel(NVGMTLDevice *device, NVGMTLFunction *function, NSUInteger w, NSUInteger h, uint32_t samples,
+                                                NSError **error);
 /* a compute pipeline whose stage-in has layouts of dynamic stride (NVGMTLDevice.m): the variant for the encoder's strides
  * (31, by buffer index), built once per set; the pipeline itself when it has none; nil with *error when it cannot be built */
 @class NVGMTLComputePipelineState, NVGMTLFunction;

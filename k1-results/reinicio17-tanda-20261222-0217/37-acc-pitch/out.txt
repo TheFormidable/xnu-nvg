@@ -1,0 +1,2 @@
+CHECK PASS ACC IOSurface: filas de 64 B — NVGA da a esos planos VRAM con filas de 128 B (nvga-pitch-rows = driver)
+CHECK PASS MTL Presentación / IOSurface 64 B — 1 texturas de WindowServer por P3 este arranque, 0 por el pitch (ws-rutas.txt; 12-dic: 475 por el pitch)

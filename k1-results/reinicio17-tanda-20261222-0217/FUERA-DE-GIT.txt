@@ -1,0 +1,1 @@
+Capturas, vídeo y logs de NVGGL de más de 5 MB quedan fuera de git (en el Mac: build/reinicio17-extra/tanda-final56-fuera-de-git).
