@@ -6,7 +6,7 @@ publicar versiones o licencia, y todo lo irreversible.
 
 ## Resumen
 
-De D1 a D25 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
+De D1 a D26 todo es reversible: lo irreversible no se decide, queda en «Pendientes de Isaac».
 
 | N.º | Hora (Z) | Decisión | ¿Reversible? |
 |---|---|---|---|
@@ -35,6 +35,7 @@ De D1 a D25 todo es reversible: lo irreversible no se decide, queda en «Pendien
 | D23 | 22-dic 10:23 | Límite de 60 s por compilación de shader y reintento sin optimizar | Sí |
 | D24 | 22-dic 15:15 | El arreglo del pánico de NMHDA queda fuera de reinicio18 | Sí, antes de instalar |
 | D25 | 22-dic 15:57 | reinicio18 sale de `96381ab1` sin esperar el arreglo de gemv | Sí, recompilando |
+| D26 | 22-dic 16:33 | No compilar todo sin optimizar por los fallos de gemv; reinicio18 lleva `e6508f5f` | Sí, recompilando |
 
 ## Pendientes de Isaac (no se deciden solos)
 
@@ -202,3 +203,9 @@ Además, sin decisión: carrera corregida en el runtime (`d11acfaf`).
 - **Opciones:** A (recomendada): no retener reinicio18; sale de `96381ab1`. B: esperar al arreglo de gemv.
 - **Tomada:** A.
 - **Deshacer:** recompilar cuando haya arreglo.
+
+### D26 · 22-dic 16:33Z · «Superar el Metal de la referencia» · cómo tratar los fallos de gemv
+
+- **Opciones:** A (recomendada): las apps siguen con optimización de nivel 2 y queda pendiente aislar el patrón que falla. B: compilar todo sin optimizar, con mucha pérdida de rendimiento.
+- **Tomada:** A. reinicio18 lleva el commit final `e6508f5f` (sustituye a `96381ab1` de D25).
+- **Deshacer:** pedir B y recompilar.
