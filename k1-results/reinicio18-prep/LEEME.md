@@ -48,7 +48,10 @@ Además, con el bundle ya instalado:
 
 - `gemv_parity` de PolyStrata (binario en `~/xnu-nvg-work/polystrata/engine/build-metal`), con el cerrojo. Con
   reinicio17 fallaba con 3 tokens (error L2 0,42 a 0,46 en F32; referencia en
-  `k1-results/polystrata-repros/gemv_parity-run.txt`). No hay arreglo confirmado: se anota si cambia.
+  `k1-results/polystrata-repros/gemv_parity-run.txt`). No hay arreglo confirmado: se anota si cambia. En CPU el traductor da bien
+  (`tools/oraculo-cpu`).
+- PolyStrata, resto: validar la sección 0x1204 (`poly_mul_q*`) y exp2/MUFU (flash MMA) con
+  `k1-results/polystrata-repros/`, y sacar una muestra del proceso si `poly_mm_m3` no termina.
 - Atómicos sobre texturas de argument buffer (8f6c0125): compilado solo en la nube, sin prueba en GPU.
 
 ## Solo se puede en el Mac (pendiente)
