@@ -1,0 +1,28 @@
+Xid 13 del 21-dic (hora local -05). Fuente: log show --predicate 'process == "kernel"' 20:10-20:26. Solo lectura.
+Contador XnuNvgRM: 0 antes de las 20:17, 4 a las 20:21, 8 a las 20:24 (last=13). Son 2 eventos de 4 líneas cada uno.
+
+== Evento 1: 20:18:16.708, pid 68920 winograd, canal 0x3e, clase 0xcec0 (compute Blackwell)
+NVRM: Xid (PCI:0000:01:00): 13, pid=68920, name=winograd, Graphics SM Warp Exception on (GPC 1, TPC 0, SM 0): MMU Fault
+NVRM: Xid (PCI:0000:01:00): 13, pid=68920, name=winograd, Graphics SM Global Exception on (GPC 1, TPC 0, SM 0): Multiple Warp Errors
+NVRM: Xid (PCI:0000:01:00): 13, pid=68920, name=winograd, Graphics Exception: ESR 0x515730=0x8000017 0x515734=0x4 0x515728=0x1c813b60 0x51572c=0x1104
+NVRM: Xid (PCI:0000:01:00): 13, pid=68920, name=winograd, Graphics Exception: channel 0x0000003e, Class 0000cec0, Offset 00000000, Data 00000000
+  justo antes (20:18:16.457): IOAccelDisplayPipeTransaction time out after 300ms, framebufferIndex=0
+
+== Evento 2: 20:23:59.333, pid 72609 winograd, canal 0x4b, clase 0xcec0
+NVRM: Xid (PCI:0000:01:00): 13, pid=72609, name=winograd, Graphics SM Warp Exception on (GPC 1, TPC 0, SM 0): MMU Fault
+NVRM: Xid (PCI:0000:01:00): 13, pid=72609, name=winograd, Graphics SM Global Exception on (GPC 1, TPC 0, SM 0): Multiple Warp Errors
+NVRM: Xid (PCI:0000:01:00): 13, pid=72609, name=winograd, Graphics Exception: ESR 0x515730=0x8000017 0x515734=0x4 0x515728=0x1c813b60 0x51572c=0x1104
+NVRM: Xid (PCI:0000:01:00): 13, pid=72609, name=winograd, Graphics Exception: channel 0x0000004b, Class 0000cec0, Offset 00000000, Data 00000000
+
+== Cronología (kernel log + .ips + mtime)
+20:09:44  cerrojo "hilo CUDA polystrata-core" (compile_each pid 63267, core --from 0)
+20:17:04  compile_each 63267 aborta (assert air2nvvm en router_route_30), cerrojo liberado
+20:17:51  winograd 68920 arranca (/private/tmp/nvg-pb7d/build/winograd, bundle /private/tmp/nvg-pb7d/build/bundle; cerrojo "PB7 winograd graph", hilo «Acelerar el runtime»)
+20:18:16  Xid 13 evento 1 (pid 68920)
+20:20:24  winograd 68920 termina como corpse (crash)
+20:21:34  compile_each 70952 (core --from 1033), aborta 20:21:35; 70968 (router_route_30 solo), aborta 20:21:36. Cerrojo mío ("hilo CUDA polystrata core resto")
+20:23:55  winograd 72609 arranca de nuevo (cerrojo "PB7 winograd graph", visto a las 20:23)
+20:23:59  Xid 13 evento 2 (pid 72609)
+
+Conclusión: los 2 eventos (8 líneas) son de winograd (PB7), con el cerrojo de PB7. Ninguno es de compile_each, que no despacha trabajo a la GPU. Mi informe anterior los atribuyó a mi ventana por error: el contador de XnuNvgRM no da el pid.
+Las dos veces es la misma firma: SM Warp Exception MMU Fault en GPC 1/TPC 0/SM 0, ESR 0x515730=0x8000017 0x515728=0x1c813b60 0x51572c=0x1104. Es determinista: algún kernel del grafo Winograd lee o escribe una VA no mapeada.
