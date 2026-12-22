@@ -1,0 +1,62 @@
+mp_kdp_enter() timed-out on cpu 5, NMI-ing
+mp_kdp_enter() NMI pending on cpus: 0 1 2 3 4 6 7 8 9 10 11
+mp_kdp_enter() timed-out during locked wait after NMI;expected 12 acks but received 1 after 4214019 loops in 418309451 ticks
+panic(cpu 5 caller 0xffffff800cb4138d): Local APIC error, ESR: 8 @lapic_native.c:960
+Panicked task 0xffffff966f879980: 235 threads: pid 0: kernel_task
+Backtrace (CPU 5), panicked thread: 0xffffff880afe2b30, Frame : Return Address
+0xfffffffffd210b90 : 0xffffff800c9d18a1 mach_kernel : _handle_debugger_trap + 0x4c1
+0xfffffffffd210be0 : 0xffffff800cb48426 mach_kernel : _kdp_i386_trap + 0x126
+0xfffffffffd210c20 : 0xffffff800cb3757c mach_kernel : _kernel_trap + 0x75c
+0xfffffffffd210ce0 : 0xffffff800c966971 mach_kernel : _return_from_trap + 0xc1
+0xfffffffffd210d00 : 0xffffff800c9d1b97 mach_kernel : _DebuggerTrapWithState + 0x67
+0xfffffffffd210e00 : 0xffffff800c9d121b mach_kernel : _panic_trap_to_debugger + 0x1fb
+0xfffffffffd210e70 : 0xffffff800d1d0c2d mach_kernel : _panic + 0x81
+0xfffffffffd210f60 : 0xffffff800cb4138d mach_kernel : _lapic_interrupt + 0x1fd
+0xfffffffffd210f80 : 0xffffff800cb36b41 mach_kernel : _interrupt + 0xc1
+0xfffffffffd210fe0 : 0xffffff800c966a9a mach_kernel : _hndl_allintrs + 0x9a
+0xffffffe9e6007ef0 : 0xffffff800ca08842 mach_kernel : _processor_idle + 0x132
+0xffffffe9e6007f60 : 0xffffff800ca08aac mach_kernel : _idle_thread + 0x5c
+0xffffffe9e6007fa0 : 0xffffff800c96619e mach_kernel : _call_continuation + 0x2e
+
+Process name corresponding to current thread (0xffffff880afe2b30): kernel_task
+Boot args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 
+
+Mac OS version:
+24H241
+
+Kernel version:
+Darwin Kernel Version 24.6.0: Sun Oct 11 23:36:58 PDT 2026; root:xnu-11417.140.69.713.47~2/RELEASE_X86_64
+Kernel UUID: 747934E9-FD01-36AB-8E97-06A578AB22F9
+roots installed: 0
+KernelCache slide: 0x000000000c600000
+KernelCache base:  0xffffff800c800000
+Kernel slide:      0x000000000c6e8000
+Kernel text base:  0xffffff800c8e8000
+__HIB  text base: 0xffffff800c700000
+System model name: MacPro7,1 (Mac-27AD2F918AE68F61)
+System shutdown begun: NO
+Panic diags file available: YES (0x0)
+Hibernation exit count: 0
+
+System uptime in nanoseconds: 2555558645897
+Last Sleep:           absolute           base_tsc          base_nano
+  Uptime  : 0x00000253032a5328
+  Sleep   : 0x0000000000000000 0x0000000000000000 0x0000000000000000
+  Wake    : 0x0000000000000000 0x0000000d86d9bc00 0x0000000000000000
+Compressor Info: 0% of compressed pages limit (OK) and 0% of segments limit (OK) with 0 swapfiles and OK swap space
+Zone info:
+  Zone map: 0xffffff81a151d000 - 0xffffffa1a151d000
+  . PGZ   : 0xffffff81a151d000 - 0xffffff81a551e000
+  . VM    : 0xffffff81a551e000 - 0xffffff8671850000
+  . RO    : 0xffffff8671850000 - 0xffffff880aec0000
+  . GEN0  : 0xffffff880aec0000 - 0xffffff8cd71f2000
+  . GEN1  : 0xffffff8cd71f2000 - 0xffffff91a3524000
+  . GEN2  : 0xffffff91a3524000 - 0xffffff966f856000
+  . GEN3  : 0xffffff966f856000 - 0xffffff9b3bb89000
+  . DATA  : 0xffffff9b3bb89000 - 0xffffffa1a151d000
+  Metadata: 0xffffff817b50d000 - 0xffffff819b50d000
+  Bitmaps : 0xffffff819b50d000 - 0xffffff81a150d000
+  Extra   : 0 - 0
+
+
+
