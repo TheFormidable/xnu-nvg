@@ -13,14 +13,25 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio18-usb`** (22-dic 12:02, desde el USB K1, NVIDIA 620.85.02; eabbc24d; `k1-results/reinicio18-post/`). Sin pánicos.
-- **Tanda instalada: 79 PASS, 2 FAIL, 10 SKIP, 0 Xid**, sin DPMS, CUDA ni `k1_diario`. Los FAIL son M27 (prueba de tiempo, conocido) y un falso positivo de la prueba 80, ya corregido.
-- **Terminal vuelve a redibujar** (`f4sonda` 0 de 8 escrituras perdidas; Isaac lo confirma).
-- Nuevo: compilador en un hilo persistente, límite de tiempo al compilar shaders con reintento sin optimizar, atómicos sobre texturas y arreglo de `timerfd`.
-- **Color a 10 bits encendido** (`nvgfbbpc=10`), **sin validar**: el driver no registra si el monitor lo acepta o vuelve a 8 bits.
-- **Apagado y sin probar:** HiDPI, HDR10 y la recuperación en WindowServer.
-- **Audio HDMI no funciona.** NMHDA queda fuera: activarlo colgó el Mac en reinicio17 (08:27Z). Hay un arreglo en la rama, sin probar.
-- **Sin validar físicamente** (los SKIP): ASPM, reset de canal, detach, VRR, rotación, DPMS, borrado de VRAM, multi-head, multi-GPU y Firefox; tampoco CUDA en este arranque.
+**Arranque actual: `reinicio19-usb`** (22-dic 16:23, desde el USB K1, NVIDIA 620.85.02; f28bbf2f; `k1-results/reinicio19-post/`). Sin pánicos; 1920x1080 a 99 Hz.
+- **Tanda instalada: 82 PASS, 0 FAIL, 10 SKIP, 0 Xid**, sin DPMS, CUDA ni `k1_diario`.
+- **Color a 10 bits** (`nvgfbbpc=10`): el driver registra que el enlace lo aceptó.
+- `gemv_parity` de PolyStrata (117/117) y el personaje de No Man's Sky pasan en las pruebas.
+- Terminal redibuja (reinicio18). El brillo por DDC/CI y apagar y encender la pantalla (DPMS) están probados a ojo.
+
+**Por confirmar a mano** (no cuenta como validado):
+
+| Punto | Estado (22-dic) |
+|---|---|
+| Imagen HDMI al reconectar el cable | arreglo del EDID instalado, sin probar |
+| Personaje de No Man's Sky dentro del juego | sin probar |
+| Recuperación del escritorio tras un fallo de GPU | sin probar |
+| HiDPI | apagado, sin probar |
+| HDR10 | apagado, sin probar |
+| Audio HDMI | NMHDA cargado sin activar, sin probar; el sonido no funciona |
+
+- **Abiertos:** Brave con GPU va lento (14-16 fps de animación frente a 63-73 sin GPU, medido el 22-dic) y CUPTI no entrega registros.
+- **Sin validar físicamente** (los SKIP): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head, multi-GPU y Firefox.
 - En reinicio17 se probaron tile shading (también MSAA), convolución de MPSGraph (15/15) y las siete librerías CUDA opcionales con una prueba básica ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)).
 - Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
 - **CUDA y OptiX** (tanda completa, reinicio15, 620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.

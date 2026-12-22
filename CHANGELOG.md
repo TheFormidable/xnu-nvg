@@ -2,6 +2,13 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 22-dic-2026: reinicio19
+
+- Arranque actual (f28bbf2f), sin pánicos. Tanda instalada 82 PASS, 0 FAIL, 10 SKIP, 0 Xid.
+- 10 bits aceptados por el enlace; `gemv_parity` 117/117 y el personaje de No Man's Sky pasan en pruebas.
+- Arreglo del EDID al reconectar HDMI instalado, sin probar. NMHDA cargado sin activar.
+- Sin validar: No Man's Sky en el juego, recuperación de escritorio, HiDPI, HDR y audio HDMI. Abiertos: Brave lento y CUPTI.
+
 ## 22-dic-2026: reinicio18
 
 - Arranque actual (eabbc24d), sin pánicos. Tanda instalada 79 PASS, 2 FAIL (M27 de tiempo y un falso positivo ya corregido), 10 SKIP, 0 Xid.

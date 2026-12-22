@@ -9,7 +9,7 @@ Arranque actual: reinicio17 (final56, 620.85.02). Tanda instalada 78 PASS, 1 FAI
 compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal sin redibujar (reinicio18).
 
 **Fallos abiertos:**
-- **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; arreglo 6ac693b7 sin probar. No activarlo hasta tener arreglo. El sonido por HDMI sigue sin funcionar.
+- **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; en reinicio19 NMHDA carga sin activar, sin probar. No activarlo hasta tener arreglo. El sonido por HDMI sigue sin funcionar.
 
 ## A. Se puede cerrar en la nube
 
@@ -35,7 +35,8 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 
 | Qué | Nota |
 |---|---|
-| Color a 10 bits: confirmar que el enlace lo acepta (F13) | encendido en reinicio18 |
+| Imagen HDMI al reconectar el cable | arreglo instalado en reinicio19, sin probar |
+| Personaje de No Man's Sky dentro del juego | pasa en pruebas |
 | NMHDA y sonido por HDMI | con el arreglo, en un reinicio posterior |
 | Encender de uno en uno HiDPI (F7), HDR10 (F6) y recuperación en WindowServer | con Isaac |
 | Repetir CUDA y DPMS en este arranque | |

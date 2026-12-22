@@ -8,7 +8,7 @@ Normas:
 - Isaac pega los comandos con `sudo`; la RC no tiene sudo.
 - Las pruebas en la GPU usan el cerrojo `~/xnu-nvg-work/.gpu-lock`: `mkdir` antes, escribir hilo y prueba en `owner`, y `rm -rf` al acabar. Nunca dos pruebas a la vez.
 
-**Arranque actual: reinicio18-usb** (22-dic, `k1-results/reinicio18-post/`): NVIDIA 620.85.02, color a 10 bits (`nvgfbbpc=10`), sin NMHDA. Tanda 79/2/10, 0 Xid. Instalar y vuelta atrás a reinicio17: `k1-results/reinicio18-prep/LEEME.md`. Antes de instalar, `sudo kernel/k1/install_firmware.sh 620.85.02`, porque `tanda_final.sh instalar` no copia el firmware. Vuelta atrás a 620.70.06: el LEEME. Antes de cada reinicio, `tools/check_paquete.sh`.
+**Arranque actual: reinicio19-usb** (22-dic, `k1-results/reinicio19-post/`): NVIDIA 620.85.02, color a 10 bits, NMHDA cargado sin activar. Tanda 82/0/10, 0 Xid. Instalar y vuelta atrás a reinicio18: `k1-results/reinicio19-prep/`. Antes de instalar, `sudo kernel/k1/install_firmware.sh 620.85.02`, porque `tanda_final.sh instalar` no copia el firmware. Vuelta atrás a 620.70.06: el LEEME. Antes de cada reinicio, `tools/check_paquete.sh`.
 
 Para que pase la prueba de captura (A4), Terminal necesita permiso de Grabación de pantalla, que se da en Ajustes del Sistema → Privacidad y seguridad.
 
