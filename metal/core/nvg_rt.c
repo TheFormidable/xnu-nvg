@@ -41,7 +41,7 @@ struct nvg_as {
      * 0xff, Metal's default winding (the flip bit, as nvg_as_convert_instance), rebuilt after every write of the
      * primitive structure; shaders get its address (nvg_as_query_storage). */
     struct nvg_as *wrap;
-    struct nvg_buffer *wrap_scratch;
+    struct nvg_buffer *wrap_scratch, *wrap_inst;
 };
 
 static int rt_fns(struct nvg_device *d, struct rt_dev *r)
@@ -444,6 +444,7 @@ void nvg_as_destroy(struct nvg_device *d, struct nvg_as *a)
     if (!a) return;
     if (a->wrap) { nvg_as_destroy(d, a->wrap); a->wrap = NULL; }
     if (a->wrap_scratch) { nvg_buffer_destroy(d, a->wrap_scratch); a->wrap_scratch = NULL; }
+    if (a->wrap_inst) { nvg_buffer_destroy(d, a->wrap_inst); a->wrap_inst = NULL; }
     struct as_dead *x = malloc(sizeof *x);
     if (x) { x->a = a; x->h = a->handle; if (!nvg_dev_defer_fn(d, as_dead_fn, x)) return; }
     /* no memory to defer it: the handle is destroyed now (the caller's rule: no GPU work in flight uses it) */
@@ -540,53 +541,44 @@ done:
     return rc;
 }
 
-/* the query wrapper of a primitive structure just written by a build, refit, copy or compaction (see struct nvg_as) */
+/* the query wrapper of a primitive structure just written by a build, refit, copy or compaction (see struct nvg_as): the
+ * same path as an application's one-instance structure (its descriptor converted at commit) */
 static int wrap_build(struct nvg_cmd *c, struct nvg_as *prim)
 {
     if (c->error || prim->type != NVG_AS_PRIMITIVE) return c->error ? -1 : 0;
     struct nvg_device *d = c->d;
-    struct rt_dev *rt = rt_get(d);
-    VkAccelerationStructureGeometryKHR g = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR, NULL, VK_GEOMETRY_TYPE_INSTANCES_KHR,
-        { .instances = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR, NULL, VK_FALSE, { 0 } } }, 0 };
-    VkAccelerationStructureBuildGeometryInfoKHR bi = { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR, NULL,
-        VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR,
-        VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR, VK_NULL_HANDLE, VK_NULL_HANDLE, 1, &g, NULL, { 0 } };
+    struct nvg_as *blas[1] = { prim };
+    struct nvg_as_desc desc = { .type = NVG_AS_INSTANCE, .ninstances = 1, .instance_type = NVG_AS_INSTANCE_DEFAULT,
+                                .blas = blas, .nblas = 1 };
+    if (!prim->wrap_inst) {
+        /* Metal's default instance: identity (column major 4x3), options 0, mask 0xff, structure 0 */
+        uint8_t m[64] = { 0 };
+        const float id[12] = { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+        const uint32_t mask = 0xff;
+        memcpy(m, id, 48); memcpy(m + 52, &mask, 4);
+        if (nvg_buffer_create(d, sizeof m, NVG_STORAGE_SHARED, &prim->wrap_inst)) { nvg_cmd_fail(c, -1, "query wrapper: instance buffer"); return -1; }
+        memcpy(prim->wrap_inst->contents, m, sizeof m);
+    }
+    desc.instances = prim->wrap_inst;
     if (!prim->wrap) {
-        uint32_t one = 1;
-        VkAccelerationStructureBuildSizesInfoKHR si = { .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR };
-        rt->Sizes(d->dev, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &bi, &one, &si);
+        struct nvg_as_sizes si;
         char why[160];
-        uint64_t sc = (si.buildScratchSize + d->caps.as_scratch_align + 255) & ~255ull;
-        if (nvg_as_create(d, si.accelerationStructureSize, &prim->wrap, why, sizeof why)) { nvg_cmd_fail(c, -1, "query wrapper: %s", why); return -1; }
+        if (nvg_as_sizes(d, &desc, &si, why, sizeof why) || nvg_as_create(d, si.as_size, &prim->wrap, why, sizeof why)) {
+            nvg_cmd_fail(c, -1, "query wrapper: %s", why); return -1;
+        }
+        uint64_t sc = (si.build_scratch + d->caps.as_scratch_align + 255) & ~255ull;
         if (nvg_buffer_create(d, sc, NVG_STORAGE_PRIVATE, &prim->wrap_scratch)) {
             nvg_as_destroy(d, prim->wrap); prim->wrap = NULL; nvg_cmd_fail(c, -1, "query wrapper: scratch of %llu bytes", (unsigned long long)sc); return -1;
         }
     }
-    struct nvg_as *w = prim->wrap;
+    /* the structure just written is complete before the wrapper reads it */
+    VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_WRITE,
+                            NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE };
+    VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+    d->qf.CmdPipelineBarrier2(nvg_cb_vk(c->cb), &di);
     uint32_t al = d->caps.as_scratch_align ? d->caps.as_scratch_align : 256;
-    VkDeviceAddress sa = ((prim->wrap_scratch->address + al - 1) / al) * al;
-    void *cpu; VkBuffer b; uint64_t off; VkDeviceAddress ia;
-    if (nvg_cmd_upload(c, 64, 16, &cpu, &b, &off, &ia)) { if (!c->error) nvg_cmd_fail(c, -1, "query wrapper: upload memory"); return -1; }
-    /* Metal's default instance: identity, options 0 (so the flip bit), mask 0xff, user id 0 */
-    uint8_t m[64] = { 0 };
-    const float id[12] = { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };   /* column major 4x3 */
-    uint32_t mask = 0xff;
-    memcpy(m, id, 48); memcpy(m + 52, &mask, 4);
-    char why[160];
-    if (nvg_as_convert_instance(m, NVG_AS_INSTANCE_DEFAULT, 0, nvg_as_address(prim), cpu, why, sizeof why)) { nvg_cmd_fail(c, -1, "query wrapper: %s", why); return -1; }
-    if (as_ensure(c, w, NVG_AS_INSTANCE)) return -1;
-    struct nvg_hz_use u[3] = { { prim->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ, 0 },
-                               { w->storage->rid, 0, 0, 0, 0, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE, 0 },
-                               { prim->wrap_scratch->rid, 0, 0, 0, 0, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ | NVG_ACCESS_AS_WRITE, 0 } };
-    if (nvg_cmd_point(c, u, 3)) return -1;
-    g.geometry.instances.data.deviceAddress = ia;
-    bi.dstAccelerationStructure = w->handle;
-    bi.scratchData.deviceAddress = sa;
-    VkAccelerationStructureBuildRangeInfoKHR r = { 1, 0, 0, 0 };
-    const VkAccelerationStructureBuildRangeInfoKHR *pr = &r;
-    rt->Build(nvg_cb_vk(c->cb), 1, &bi, &pr);
-    w->built = 1; w->ngeom = 1; w->nprim = 1;
-    return 0;
+    uint64_t off = ((prim->wrap_scratch->address + al - 1) / al) * al - prim->wrap_scratch->address;
+    return build_common(c, NULL, prim->wrap, &desc, prim->wrap_scratch, off, 0);
 }
 
 int nvg_as_build(struct nvg_cmd *c, struct nvg_as *dst, const struct nvg_as_desc *desc, const struct nvg_buffer *scratch, uint64_t off)
