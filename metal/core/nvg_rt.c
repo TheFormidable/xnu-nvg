@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core, package "rt": acceleration structures over VK_KHR_acceleration_structure (nvg_rt.h, README-rt.md). */
 #include "nvg_rt.h"
+#include "nvg_as_convert_spv.h"
 #include "nvg_device_internal.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -11,6 +12,8 @@
 #define RT_POOL_QUERIES 64u
 
 struct rt_dev {                     /* the device's entry points, loaded once */
+    VkPipelineLayout conv_layout; VkPipeline conv;
+    PFN_vkCmdBindPipeline Bind; PFN_vkCmdPushConstants Push; PFN_vkCmdDispatch Dispatch;
     PFN_vkCreateAccelerationStructureKHR Create;
     PFN_vkDestroyAccelerationStructureKHR Destroy;
     PFN_vkGetAccelerationStructureBuildSizesKHR Sizes;
@@ -47,6 +50,37 @@ struct nvg_as {
     uint32_t geo;
 };
 
+struct convert_push { uint64_t src, dst, table; uint32_t count, stride, mode, nblas; };
+enum { CONV_ROW_MAJOR = 1, CONV_USER_ID = 2, CONV_MATRIX = 4 };
+/* the conversion kernel (nvg_as_convert.comp): push constants only, every buffer by address */
+static void convert_destroy(struct nvg_device *d, struct rt_dev *r)
+{
+    PFN_vkDestroyPipeline pipe = (PFN_vkDestroyPipeline)nvg_dev_proc(d, "vkDestroyPipeline");
+    PFN_vkDestroyPipelineLayout lay = (PFN_vkDestroyPipelineLayout)nvg_dev_proc(d, "vkDestroyPipelineLayout");
+    if (r->conv) pipe(d->dev, r->conv, NULL);
+    if (r->conv_layout) lay(d->dev, r->conv_layout, NULL);
+    r->conv = VK_NULL_HANDLE; r->conv_layout = VK_NULL_HANDLE;
+}
+static int convert_make(struct nvg_device *d, struct rt_dev *r)
+{
+    PFN_vkCreateShaderModule mod_make = (PFN_vkCreateShaderModule)nvg_dev_proc(d, "vkCreateShaderModule");
+    PFN_vkDestroyShaderModule mod_free = (PFN_vkDestroyShaderModule)nvg_dev_proc(d, "vkDestroyShaderModule");
+    PFN_vkCreatePipelineLayout lay = (PFN_vkCreatePipelineLayout)nvg_dev_proc(d, "vkCreatePipelineLayout");
+    PFN_vkCreateComputePipelines make = (PFN_vkCreateComputePipelines)nvg_dev_proc(d, "vkCreateComputePipelines");
+    if (!mod_make || !mod_free || !lay || !make) return -1;
+    VkPushConstantRange pr = { VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(struct convert_push) };
+    VkPipelineLayoutCreateInfo li = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL, 1, &pr };
+    if (lay(d->dev, &li, NULL, &r->conv_layout)) return -1;
+    VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof nvg_as_convert_spv, nvg_as_convert_spv };
+    VkShaderModule m;
+    if (mod_make(d->dev, &mi, NULL, &m)) return -1;
+    VkComputePipelineCreateInfo ci = { VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0,
+        { VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, m, "main", NULL },
+        r->conv_layout, VK_NULL_HANDLE, 0 };
+    VkResult res = make(d->dev, VK_NULL_HANDLE, 1, &ci, NULL, &r->conv);
+    mod_free(d->dev, m, NULL);
+    return res ? -1 : 0;
+}
 static int rt_fns(struct nvg_device *d, struct rt_dev *r)
 {
 #define L(f, n) (r->f = (PFN_vk##n)nvg_dev_proc(d, "vk" #n))
@@ -55,16 +89,18 @@ static int rt_fns(struct nvg_device *d, struct rt_dev *r)
     L(Build, CmdBuildAccelerationStructuresKHR); L(Copy, CmdCopyAccelerationStructureKHR);
     L(WriteProps, CmdWriteAccelerationStructuresPropertiesKHR); L(CreatePool, CreateQueryPool);
     L(DestroyPool, DestroyQueryPool); L(ResetPool, CmdResetQueryPool); L(CopyResults, CmdCopyQueryPoolResults);
+    L(Bind, CmdBindPipeline); L(Push, CmdPushConstants); L(Dispatch, CmdDispatch);
 #undef L
     if (!r->Create || !r->Destroy || !r->Sizes || !r->Address || !r->Build || !r->Copy || !r->WriteProps || !r->CreatePool ||
-        !r->DestroyPool || !r->ResetPool || !r->CopyResults) return -1;
-    return 0;
+        !r->DestroyPool || !r->ResetPool || !r->CopyResults ||
+        !r->Bind || !r->Push || !r->Dispatch) return -1;
+    return convert_make(d, r);
 }
 static void *rt_make(struct nvg_device *d)
 {
     struct rt_dev *r = calloc(1, sizeof *r);
     if (!r) return NULL;
-    if (rt_fns(d, r)) { free(r); return NULL; }
+    if (rt_fns(d, r)) { convert_destroy(d, r); free(r); return NULL; }
     atomic_init(&r->live, 0); atomic_init(&r->hooked, 0);
     return r;
 }
@@ -80,7 +116,7 @@ static int rb_can(struct nvg_device *d, void *p, char *why, size_t n)
 }
 static void rb_detach(struct nvg_device *d, void *p);
 static int rb_attach(struct nvg_device *d, void *p) { return rt_fns(d, p); }
-static void rt_free(struct nvg_device *d, void *p) { (void)d; free(p); }
+static void rt_free(struct nvg_device *d, void *p) { convert_destroy(d, p); free(p); }
 static struct rt_dev *rt_get(struct nvg_device *d)
 {
     if (!d->caps.accel_struct) return NULL;
@@ -100,97 +136,15 @@ void nvg_as_convert_matrix(const float *m, uint32_t row_major, float *vk)
         for (unsigned r = 0; r < 3; r++) vk[r * 4 + c] = m[c * 3 + r];
 }
 
-int nvg_as_convert_instance(const void *metal, uint32_t type, uint32_t row_major, uint64_t blas_address, void *vk64, char *why, size_t n)
-{
-    if (!nvg_as_instance_size(type)) { nvg_say(why, n, "instance descriptor type %u (motion and indirect descriptors are not supported)", type); return -1; }
-    const uint8_t *m = metal;
-    uint32_t options, mask, ift, index, user = 0;
-    memcpy(&options, m + 48, 4); memcpy(&mask, m + 52, 4); memcpy(&ift, m + 56, 4); memcpy(&index, m + 60, 4);
-    if (type == NVG_AS_INSTANCE_USER_ID) memcpy(&user, m + 64, 4);
-    (void)index;
-    if (mask == 0xFFFFFFFFu) mask = 0xFFu;       /* "every bit": the 8 bits the hardware has */
-    if (mask > 0xFFu) { nvg_say(why, n, "instance mask 0x%x has bits above the 8 the hardware tests", mask); return -1; }
-    if (user > 0xFFFFFFu) { nvg_say(why, n, "instance user id %u does not fit in 24 bits", user); return -1; }
-    if (ift > 0xFFFFFFu) { nvg_say(why, n, "intersection function table offset %u does not fit in 24 bits", ift); return -1; }
-    if ((options & NVG_AS_INST_OPAQUE) && (options & NVG_AS_INST_NON_OPAQUE)) { nvg_say(why, n, "instance is both opaque and non-opaque"); return -1; }
-    if (options & ~0xFu) { nvg_say(why, n, "unknown instance options 0x%x", options); return -1; }
-    /* Vulkan's default facing is counter-clockwise seen from the ray origin (measured: Mesa lavapipe reports a counter-
-     * clockwise triangle seen from its origin as front facing with no flag), Metal's default is clockwise: so Metal's
-     * default sets Vulkan's flip bit and Metal's FrontFacingWindingCounterClockwise clears it. The RTX has to confirm
-     * this with the rt probe's winding case before anything is announced (README-rt.md). */
-    uint32_t flags = (options & NVG_AS_INST_DISABLE_CULL ? VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR : 0) |
-                     (options & NVG_AS_INST_FRONT_CCW ? 0 : 0x2u /* VK_GEOMETRY_INSTANCE_TRIANGLE_FLIP_FACING_BIT_KHR */) |
-                     (options & NVG_AS_INST_OPAQUE ? VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR : 0) |
-                     (options & NVG_AS_INST_NON_OPAQUE ? VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR : 0);
-    float mat[12], v[12];
-    memcpy(mat, m, 48);
-    nvg_as_convert_matrix(mat, row_major, v);
-    uint8_t *o = vk64;
-    memcpy(o, v, 48);
-    uint32_t w0 = user | (mask << 24), w1 = ift | (flags << 24);
-    memcpy(o + 48, &w0, 4); memcpy(o + 52, &w1, 4); memcpy(o + 56, &blas_address, 8);
-    return 0;
-}
-
-/* ---- the command buffer's state: conversions at commit, query pools ------------------------------------------------- */
-struct fixup {
-    int kind;                       /* 1 instances, 2 triangle transform */
-    const struct nvg_buffer *src; uint64_t src_off;
-    uint32_t stride, count, itype, row_major;
-    uint64_t *blas;                 /* instances: the address of each instanced structure (count of them: nblas) */
-    uint32_t *geo;                  /* their geometry offsets (struct nvg_as), in the same allocation */
-    uint32_t nblas;
-    uint8_t *dst;                   /* upload memory */
-};
+/* ---- the command buffer's state: query pools ------------------------------------------------- */
 struct rt_cmd {
-    struct fixup *fx; size_t nfx, capfx;
-    int hooked;
     struct rt_dev *rt;
     VkQueryPool *pool; unsigned npools, cappools, used;   /* pools grow: no cap of our own */   /* used: queries taken in the last pool */
 };
 
-static int commit_fixups(struct nvg_cmd *c, void *arg)
-{
-    struct rt_cmd *x = arg;
-    char why[160];
-    for (size_t i = 0; i < x->nfx; i++) {
-        struct fixup *f = &x->fx[i];
-        if (!f->src->contents) { nvg_cmd_fail(c, -1, "acceleration structure input buffer is not CPU-visible at commit"); return -1; }
-        const uint8_t *s = (const uint8_t *)f->src->contents + f->src_off;
-        if (f->kind == 2) {
-            if (f->src_off + 48 > f->src->length) { nvg_cmd_fail(c, -1, "triangle transformation matrix outside its buffer"); return -1; }
-            float m[12], v[12];
-            memcpy(m, s, 48);
-            nvg_as_convert_matrix(m, f->row_major, v);
-            memcpy(f->dst, v, 48);
-            continue;
-        }
-        size_t isz = nvg_as_instance_size(f->itype);
-        uint64_t need = (uint64_t)(f->count ? f->count - 1 : 0) * f->stride + isz;
-        if (f->count && f->src_off + need > f->src->length) { nvg_cmd_fail(c, -1, "instance descriptors outside their buffer"); return -1; }
-        for (uint32_t k = 0; k < f->count; k++) {
-            const uint8_t *m = s + (uint64_t)k * f->stride;
-            uint32_t index;
-            memcpy(&index, m + 60, 4);
-            if (index >= f->nblas) { nvg_cmd_fail(c, -1, "instance %u uses acceleration structure %u of %u", k, index, f->nblas); return -1; }
-            if (nvg_as_convert_instance(m, f->itype, f->row_major, f->blas[index], f->dst + (size_t)k * 64, why, sizeof why)) {
-                nvg_cmd_fail(c, -1, "instance %u: %s", k, why); return -1;
-            }
-            if (f->geo[index]) {   /* the structure's geometry offsets ride on the instance's table offset */
-                uint8_t *o = f->dst + (size_t)k * 64 + 52;
-                uint32_t w1; memcpy(&w1, o, 4);
-                uint32_t off = (w1 & 0xffffffu) + (f->geo[index] & 0x7fffffu);
-                if (off >= 0x800000u) { nvg_cmd_fail(c, -1, "instance %u: intersection function table offset %u does not fit", k, off); return -1; }
-                w1 = (w1 & 0xff000000u) | off | (f->geo[index] & 0x800000u);
-                memcpy(o, &w1, 4);
-            }
-        }
-    }
-    return 0;
-}
 static void rb_detach(struct nvg_device *d, void *p)
 {
-    (void)p;
+    convert_destroy(d, p);
     pthread_mutex_lock(&d->mu);
     for (struct nvg_cmd *c = d->cmds; c; c = c->cnext) {   /* query pools of command buffers held across the loss */
         struct rt_cmd *x = c->ext[NVG_EXT_RT];
@@ -205,30 +159,15 @@ static void rtc_release(struct nvg_cmd *c, void *p)
 {
     struct rt_cmd *x = p;
     for (unsigned i = 0; x->rt && i < x->npools; i++) x->rt->DestroyPool(c->d->dev, x->pool[i], NULL);
-    for (size_t i = 0; i < x->nfx; i++) free(x->fx[i].blas);
-    free(x->pool); free(x->fx); free(x);
+    free(x->pool); free(x);
 }
 static struct rt_cmd *rtc_get(struct nvg_cmd *c)
 {
     struct rt_cmd *x = nvg_cmd_ext(c, NVG_EXT_RT, rtc_make, rtc_release);
     if (!x) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); return NULL; }
     if (!x->rt && !(x->rt = rt_get(c->d))) { nvg_cmd_fail(c, -1, "ray tracing is not enabled on this device"); return NULL; }
-    if (!x->hooked) {
-        if (nvg_cmd_on_commit(c, commit_fixups, x)) return NULL;
-        x->hooked = 1;
-    }
     return x;
 }
-static struct fixup *fixup_add(struct nvg_cmd *c, struct rt_cmd *x)
-{
-    if (x->nfx == x->capfx) {
-        if (nvg_grow((void **)&x->fx, &x->capfx, x->nfx + 1, sizeof *x->fx)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); return NULL; }
-    }
-    struct fixup *f = &x->fx[x->nfx++];
-    memset(f, 0, sizeof *f);
-    return f;
-}
-
 /* ---- descriptors to Vulkan's --------------------------------------------------------------------------------------- */
 struct vkfmt { uint32_t metal; VkFormat vk; uint32_t bytes, comp; };
 static const struct vkfmt vk_formats[] = {
@@ -243,6 +182,7 @@ static const struct vkfmt *fmt_of(uint32_t metal)
 }
 
 struct geoms {
+    struct convert_push *conv; size_t nconv, capconv;
     VkAccelerationStructureGeometryKHR *g;
     VkAccelerationStructureBuildRangeInfoKHR *range;
     uint32_t *prims;
@@ -251,7 +191,35 @@ struct geoms {
     struct nvg_hz_use *use; size_t nuse, capuse;      /* the hazard uses of what the build reads */
     VkBuildAccelerationStructureFlagsKHR flags;
 };
-static void geoms_free(struct geoms *g) { free(g->g); free(g->range); free(g->prims); free(g->use); memset(g, 0, sizeof *g); }
+static void geoms_free(struct geoms *g) { free(g->g); free(g->range); free(g->prims); free(g->use); free(g->conv); memset(g, 0, sizeof *g); }
+static int conv_add(struct geoms *g, struct convert_push p)
+{
+    if (g->nconv == g->capconv && nvg_grow((void **)&g->conv, &g->capconv, g->nconv + 1, sizeof *g->conv)) return -1;
+    g->conv[g->nconv++] = p;
+    return 0;
+}
+/* records the conversions of a build; the build reads their results */
+static void convert_record(struct nvg_cmd *c, struct rt_dev *rt, const struct geoms *g)
+{
+    if (!g->nconv) return;
+    VkCommandBuffer cb = nvg_cb_vk(c->cb);
+    rt->Bind(cb, VK_PIPELINE_BIND_POINT_COMPUTE, rt->conv);
+    c->bound = VK_NULL_HANDLE;              /* the compute encoder binds its own again */
+    const uint32_t most = 65535u * 64u;
+    for (size_t i = 0; i < g->nconv; i++)
+        for (uint32_t done = 0; done < g->conv[i].count; ) {
+            struct convert_push p = g->conv[i];
+            p.count = g->conv[i].count - done < most ? g->conv[i].count - done : most;
+            p.src += (uint64_t)done * p.stride; p.dst += (uint64_t)done * 64u;
+            rt->Push(cb, rt->conv_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof p, &p);
+            rt->Dispatch(cb, (p.count + 63u) / 64u, 1, 1);
+            done += p.count;
+        }
+    VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE,
+                            NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ | NVG_ACCESS_AS_READ };
+    VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+    c->d->qf.CmdPipelineBarrier2(cb, &di);
+}
 static int use_add(struct geoms *g, const struct nvg_buffer *b, uint64_t stages, uint64_t access)
 {
     if (!b) return 0;
@@ -271,8 +239,7 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                (desc->usage & NVG_AS_USAGE_PREFER_FAST_BUILD ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR
                                                              : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR);
     if (desc->usage & ~7u) { nvg_say(why, n, "unknown acceleration structure usage 0x%x", desc->usage); return -1; }
-    struct rt_cmd *x = NULL;
-    if (c && !(x = rtc_get(c))) { nvg_say(why, n, "%s", nvg_cmd_error_text(c) ? nvg_cmd_error_text(c) : "command buffer state"); return -1; }
+    if (c && !rtc_get(c)) { nvg_say(why, n, "%s", nvg_cmd_error_text(c) ? nvg_cmd_error_text(c) : "command buffer state"); return -1; }
     uint32_t ng = desc->type == NVG_AS_INSTANCE ? 1 : desc->ngeom;
     if (desc->type != NVG_AS_PRIMITIVE && desc->type != NVG_AS_INSTANCE) { nvg_say(why, n, "acceleration structure type %u", desc->type); return -1; }
     if (!ng || (desc->type == NVG_AS_PRIMITIVE && !desc->geom)) { nvg_say(why, n, "no geometry"); return -1; }
@@ -294,7 +261,8 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
         o->range[0].primitiveCount = desc->ninstances;
         o->nprim = desc->ninstances;
         if (c) {
-            if (!desc->instances || !desc->instances->contents) { nvg_say(why, n, "the instance descriptor buffer must be CPU-visible (Shared or Managed)"); goto fail; }
+            if (!desc->instances) { nvg_say(why, n, "no instance descriptor buffer"); goto fail; }
+            if ((desc->instances->address + desc->instances_offset) & 3) { nvg_say(why, n, "instance descriptors are not aligned to 4"); goto fail; }
             if (!desc->blas && desc->ninstances) { nvg_say(why, n, "no instanced acceleration structures"); goto fail; }
             uint64_t need = desc->ninstances ? (uint64_t)(desc->ninstances - 1) * stride + isz : 0;
             if (!in_buffer(desc->instances, desc->instances_offset, need)) { nvg_say(why, n, "instance descriptors outside their buffer"); goto fail; }
@@ -306,16 +274,18 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
             if (desc->ninstances) {
                 if (nvg_cmd_upload(c, desc->ninstances * 64u, 16, &cpu, &b, &off, &a)) { nvg_say(why, n, "upload memory for %u instances", desc->ninstances); goto fail; }
                 o->g[0].geometry.instances.data.deviceAddress = a;
-                struct fixup *f = fixup_add(c, x);
-                if (!f) goto fail;
-                f->kind = 1; f->src = desc->instances; f->src_off = desc->instances_offset; f->stride = stride; f->count = desc->ninstances;
-                f->itype = desc->instance_type; f->row_major = desc->matrix_row_major; f->dst = cpu; f->nblas = desc->nblas;
-                f->blas = calloc(desc->nblas ? desc->nblas : 1, sizeof *f->blas + sizeof *f->geo);
-                if (!f->blas) { nvg_say(why, n, "out of memory"); goto fail; }
-                f->geo = (uint32_t *)(f->blas + (desc->nblas ? desc->nblas : 1));
-                for (uint32_t i = 0; i < desc->nblas; i++) { f->blas[i] = nvg_as_address(desc->blas[i]); f->geo[i] = desc->blas[i]->geo; }
+                VkDeviceAddress ta; void *tcpu;
+                if (nvg_cmd_upload(c, (desc->nblas ? desc->nblas : 1) * 16u, 16, &tcpu, &b, &off, &ta)) { nvg_say(why, n, "upload memory for %u instanced structures", desc->nblas); goto fail; }
+                uint32_t *t = tcpu;
+                for (uint32_t i = 0; i < desc->nblas; i++) {
+                    uint64_t ba = nvg_as_address(desc->blas[i]);
+                    memcpy(t + 4 * i, &ba, 8); t[4 * i + 2] = desc->blas[i]->geo; t[4 * i + 3] = 0;
+                }
+                if (conv_add(o, (struct convert_push){ desc->instances->address + desc->instances_offset, a, ta, desc->ninstances, stride,
+                             (desc->matrix_row_major ? CONV_ROW_MAJOR : 0) | (desc->instance_type == NVG_AS_INSTANCE_USER_ID ? CONV_USER_ID : 0),
+                             desc->nblas })) goto oom;
             }
-            if (use_add(o, desc->instances, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
+            if (use_add(o, desc->instances, NVG_STAGE_AS_BUILD | NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ)) goto oom;
             for (uint32_t i = 0; i < desc->nblas; i++) if (use_add(o, desc->blas[i]->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ)) goto oom;
         }
         return 0;
@@ -360,15 +330,14 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                 }
                 if (use_add(o, s->vertex, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
                 if (s->transform) {
-                    if (!s->transform->contents) { nvg_say(why, n, "geometry %u: the transformation matrix buffer must be CPU-visible", i); goto fail; }
+                    if ((s->transform->address + s->transform_offset) & 3) { nvg_say(why, n, "geometry %u: transformation matrix is not aligned to 4", i); goto fail; }
                     if (!in_buffer(s->transform, s->transform_offset, 48)) { nvg_say(why, n, "geometry %u: transformation matrix outside its buffer", i); goto fail; }
                     VkDeviceAddress a; void *cpu; VkBuffer b; uint64_t off;
                     if (nvg_cmd_upload(c, 48, 16, &cpu, &b, &off, &a)) { nvg_say(why, n, "upload memory for a transformation matrix"); goto fail; }
                     t->transformData.deviceAddress = a;
-                    struct fixup *fx = fixup_add(c, x);
-                    if (!fx) goto fail;
-                    fx->kind = 2; fx->src = s->transform; fx->src_off = s->transform_offset; fx->row_major = s->transform_row_major; fx->dst = cpu;
-                    if (use_add(o, s->transform, NVG_STAGE_AS_BUILD, NVG_ACCESS_SHADER_READ)) goto oom;
+                    if (conv_add(o, (struct convert_push){ s->transform->address + s->transform_offset, a, 0, 1, 48,
+                                 CONV_MATRIX | (s->transform_row_major ? CONV_ROW_MAJOR : 0), 0 })) goto oom;
+                    if (use_add(o, s->transform, NVG_STAGE_AS_BUILD | NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ)) goto oom;
                 }
             } else if (s->transform) t->transformData.deviceAddress = 16;   /* only "present" counts for a size query */
         } else if (s->kind == NVG_AS_GEOM_BOXES) {
@@ -556,6 +525,7 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
     }
     if (nvg_cmd_point(c, g.use, g.nuse)) goto done;
     const VkAccelerationStructureBuildRangeInfoKHR *pr = g.range;
+    convert_record(c, rt, &g);
     rt->Build(nvg_cb_vk(c->cb), 1, &bi, &pr);
     dst->built = 1; dst->built_usage = desc->usage; dst->ngeom = g.n; dst->nprim = g.nprim;
     if (desc->type == NVG_AS_PRIMITIVE) dst->geo = geo;
@@ -610,7 +580,7 @@ int nvg_as_prepare_primitive(struct nvg_device *d, struct nvg_as *as)
 }
 
 /* the query wrapper of a primitive structure just written by a build, refit, copy or compaction (see struct nvg_as): the
- * same path as an application's one-instance structure (its descriptor converted at commit) */
+ * same path as an application's one-instance structure (its descriptor converted by the kernel) */
 static int wrap_build(struct nvg_cmd *c, struct nvg_as *prim)
 {
     if (c->error || prim->type != NVG_AS_PRIMITIVE) return c->error ? -1 : 0;

@@ -8,9 +8,8 @@
  * run on the RTX passes. The objects exist only when the device was made with NVGMETAL_RAYTRACING=1 (nvg_frontal.c): the
  * proprietary driver loads its CUDA module for a device with acceleration structures, which WindowServer and games that do
  * not ray trace must not pay. Without it every call below is refused with that reason.
- * Refused with the reason, never pretended: motion blur, curves, indirect instance descriptors, primitive data, instance
- * descriptors in GPU-written buffers, acceleration structures in argument buffers (the AIR translation of intersect()
- * decides how a shader receives them). A heap's acceleration structures are made outside its memory, and intersection
+ * Refused with the reason, never pretended: motion blur, curves, indirect instance descriptors and primitive data.
+ * A heap's acceleration structures are made outside its memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
 #import "NVGMTLInternal.h"
 #import "NVGMTLRayTracing.h"

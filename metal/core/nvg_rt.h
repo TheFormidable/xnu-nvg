@@ -12,9 +12,9 @@
  *    buffers (the u64 of the structure).
  *  - Metal's descriptors are not Vulkan's: instance descriptors (column-major packed 4x3 matrix, 32-bit mask and ids,
  *    an index into the instanced structures) and triangle transformation matrices are converted to Vulkan's layouts
- *    on the CPU when the command buffer is committed (the same moment the GPU would read them in Metal's model), into
- *    the command buffer's upload memory. They must therefore be in CPU-visible buffers; a descriptor buffer the GPU
- *    writes is refused with the reason (a conversion kernel is future work, README-rt.md).
+ *    by a compute kernel (nvg_as_convert.comp) when the build executes, so the buffers may be Private or GPU-written.
+ *    As Metal's hardware, only the low 8 bits of a mask and 24 of an id count; an index outside the instanced
+ *    structures gives an inactive instance.
  *  - Refused with the reason, never approximated: motion blur, indirect and motion instance descriptors, curves, 32-bit
  *    ranges the hardware lacks (instance mask above 8 bits, user id above 24), vertex formats Vulkan cannot build from,
  *    unaligned addresses. */
@@ -53,7 +53,7 @@ struct nvg_as_geometry {
     const struct nvg_buffer *vertex; uint64_t vertex_offset; uint32_t vertex_stride, vertex_format;
     uint32_t vertex_count;                      /* vertices the buffer holds, when known (0: bounded by the buffer's length) */
     const struct nvg_buffer *index; uint64_t index_offset; uint32_t index_type;
-    const struct nvg_buffer *transform; uint64_t transform_offset; uint32_t transform_row_major;   /* packed 4x3, 48 bytes, CPU-visible */
+    const struct nvg_buffer *transform; uint64_t transform_offset; uint32_t transform_row_major;   /* packed 4x3, 48 bytes */
     /* boxes: MTLAxisAlignedBoundingBox (packed min and max), stride 0 = 24 */
     const struct nvg_buffer *boxes; uint64_t boxes_offset; uint32_t boxes_stride;
 };
@@ -61,7 +61,7 @@ struct nvg_as_desc {
     uint32_t type;                              /* NVG_AS_PRIMITIVE or NVG_AS_INSTANCE */
     uint32_t usage;                             /* NVG_AS_USAGE_* */
     const struct nvg_as_geometry *geom; uint32_t ngeom;   /* primitive */
-    /* instance: the descriptor buffer is read when the command buffer is committed (CPU-visible) */
+    /* instance: the descriptor buffer is read when the build executes */
     uint32_t ninstances;
     const struct nvg_buffer *instances; uint64_t instances_offset; uint32_t instance_stride;   /* 0: the type's size */
     uint32_t instance_type;                     /* NVG_AS_INSTANCE_* */
@@ -106,10 +106,6 @@ int nvg_as_write_compacted_size(struct nvg_cmd *c, struct nvg_as *as, const stru
 int nvg_as_use(struct nvg_cmd *c, struct nvg_as *as);
 
 /* ---- pure helpers (host-tested without a device) -------------------------------------------------------------------- */
-/* a Metal instance descriptor (default 64 bytes, user id 68) to Vulkan's VkAccelerationStructureInstanceKHR (64 bytes);
- * 0, or -1 with the reason in why (mask above 8 bits, user id above 24 bits, SBT offset above 24 bits, bad type) */
-int nvg_as_convert_instance(const void *metal, uint32_t type, uint32_t matrix_row_major, uint64_t blas_address, void *vk64,
-                            char *why, size_t why_len);
 /* Metal's packed 4x3 (column-major 12 floats, or row-major 3x4 when row_major) to Vulkan's 3x4 row-major */
 void nvg_as_convert_matrix(const float *metal12, uint32_t row_major, float *vk12);
 size_t nvg_as_instance_size(uint32_t type);   /* 0 for a type that is refused */

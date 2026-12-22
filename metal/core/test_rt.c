@@ -6,8 +6,8 @@
  * translation, masks, user ids, SBT offsets, opaque and winding options) is built through nvg_rt from Metal-shaped
  * descriptors; a compute kernel (testdata/rt_kernel.comp, reading the structure's address from the argument table, as
  * the production design does) casts 384 rays with ray queries and every answer is compared with a CPU ray tracer:
- * type, distance, instance, user id, primitive, geometry, SBT offset. Then: compaction, refit, copy, instance
- * conversion (pure), and every refusal with its reason. Without such a device the test says so and passes. */
+ * type, distance, instance, user id, primitive, geometry, SBT offset (which checks the conversion kernel, also from a
+ * Private instance buffer written by the GPU). Then: compaction, refit, copy and every refusal with its reason. Without such a device the test says so and passes. */
 #include "nvg_rt.h"
 #include "nvg_device_internal.h"
 #include <math.h>
@@ -23,7 +23,7 @@ static int checks, failures;
 static struct nvg_device *D;
 static struct nvg_cq *Q;
 
-/* ---- pure: instance and matrix conversion ----------------------------------------------------------------------------- */
+/* ---- pure: matrix layout and descriptor sizes ----------------------------------------------------------------------------- */
 static void conversion(void)
 {
     /* Metal column-major packed 4x3: columns (1,2,3) (4,5,6) (7,8,9) (10,11,12) -> Vulkan rows (1 4 7 10) (2 5 8 11) (3 6 9 12) */
@@ -34,36 +34,6 @@ static void conversion(void)
     nvg_as_convert_matrix(rows, 1, v);
     CHECK(!memcmp(v, rows, sizeof v));
     CHECK(nvg_as_instance_size(NVG_AS_INSTANCE_DEFAULT) == 64 && nvg_as_instance_size(NVG_AS_INSTANCE_USER_ID) == 68 && nvg_as_instance_size(2) == 0);
-    uint8_t in[68] = { 0 }, out[64];
-    memcpy(in, m, 48);
-    uint32_t options = NVG_AS_INST_OPAQUE | NVG_AS_INST_FRONT_CCW, mask = 0x5a, ift = 0x123456, idx = 3, user = 0xabcdef;
-    memcpy(in + 48, &options, 4); memcpy(in + 52, &mask, 4); memcpy(in + 56, &ift, 4); memcpy(in + 60, &idx, 4); memcpy(in + 64, &user, 4);
-    char why[160];
-    CHECK(nvg_as_convert_instance(in, NVG_AS_INSTANCE_USER_ID, 0, 0x1122334455667788ull, out, why, sizeof why) == 0);
-    uint32_t w0, w1; uint64_t ref;
-    memcpy(&w0, out + 48, 4); memcpy(&w1, out + 52, 4); memcpy(&ref, out + 56, 8);
-    CHECK(!memcmp(out, rows, 48));
-    CHECK((w0 & 0xffffffu) == user && (w0 >> 24) == mask);
-    CHECK((w1 & 0xffffffu) == ift && (w1 >> 24) == 0x4u);   /* opaque, and CCW cleared the flip bit */
-    CHECK(ref == 0x1122334455667788ull);
-    uint32_t bad = 0x1ffu;
-    memcpy(in + 52, &bad, 4);
-    CHECK(nvg_as_convert_instance(in, NVG_AS_INSTANCE_USER_ID, 0, 1, out, why, sizeof why) == -1 && strstr(why, "mask"));
-    uint32_t all = 0xffffffffu;
-    memcpy(in + 52, &all, 4);
-    CHECK(nvg_as_convert_instance(in, NVG_AS_INSTANCE_USER_ID, 0, 1, out, why, sizeof why) == 0);
-    memcpy(&w0, out + 48, 4);
-    CHECK((w0 >> 24) == 0xff);
-    memcpy(in + 52, &mask, 4);
-    uint32_t big = 0x1000000u;
-    memcpy(in + 64, &big, 4);
-    CHECK(nvg_as_convert_instance(in, NVG_AS_INSTANCE_USER_ID, 0, 1, out, why, sizeof why) == -1 && strstr(why, "24 bits"));
-    memcpy(in + 64, &user, 4); memcpy(in + 56, &big, 4);
-    CHECK(nvg_as_convert_instance(in, NVG_AS_INSTANCE_USER_ID, 0, 1, out, why, sizeof why) == -1 && strstr(why, "24 bits"));
-    memcpy(in + 56, &ift, 4);
-    options = NVG_AS_INST_OPAQUE | NVG_AS_INST_NON_OPAQUE; memcpy(in + 48, &options, 4);
-    CHECK(nvg_as_convert_instance(in, NVG_AS_INSTANCE_USER_ID, 0, 1, out, why, sizeof why) == -1);
-    CHECK(nvg_as_convert_instance(in, 2, 0, 1, out, why, sizeof why) == -1 && strstr(why, "motion"));
 }
 
 /* ---- harness ------------------------------------------------------------------------------------------------------------ */
@@ -111,16 +81,6 @@ static void refused(struct nvg_cmd *c, const char *want)
     const char *t = nvg_cmd_error_text(c);
     checks++;
     if (!nvg_cmd_error(c) || !t || !strstr(t, want)) { failures++; fprintf(stderr, "FAIL %s:%d wanted a refusal with \"%s\", got \"%s\"\n", __FILE__, __LINE__, want, t ? t : "none"); }
-    nvg_cmd_release(c);
-}
-/* a commit that must fail with the reason */
-static void refused_at_commit(struct nvg_cmd *c, const char *want)
-{
-    CHECK(nvg_cmd_error(c) == 0);
-    int r = nvg_cmd_commit_hooks(c);
-    const char *t = nvg_cmd_error_text(c);
-    checks++;
-    if (r != -1 || !t || !strstr(t, want)) { failures++; fprintf(stderr, "FAIL %s:%d wanted a commit refusal with \"%s\", got \"%s\"\n", __FILE__, __LINE__, want, t ? t : "none"); }
     nvg_cmd_release(c);
 }
 
@@ -432,6 +392,25 @@ static void scene_tests(void)
         nvg_buffer_destroy(D, inst2);
     }
 
+    /* the same descriptors in a Private buffer the GPU writes in the same command buffer (a mask above 8 bits keeps its
+     * low byte, an index outside the list is an inactive instance) */
+    {
+        struct nvg_buffer *pinst = mk(NINST * 68, NVG_STORAGE_PRIVATE, NULL);
+        struct nvg_as_desc d3 = td;
+        d3.usage = 0; d3.instances = pinst;
+        struct nvg_as_sizes z3;
+        struct nvg_as *t3 = mk_as(&d3, &z3);
+        struct nvg_cmd *c = begin();
+        CHECK(nvg_blit_copy_buffer(c, s.inst, 0, pinst, 0, NINST * 68) == 0);
+        CHECK(nvg_as_build(c, t3, &d3, s.scratch, 0) == 0);
+        CHECK(finish(c));
+        cast(t3, again, NULL);
+        for (int i = 0; i < NRAYS; i++)
+            CHECK(again[i].type == got[i].type && (!got[i].type || (again[i].inst == got[i].inst && again[i].user == got[i].user && again[i].prim == got[i].prim)));
+        nvg_as_destroy(D, t3);
+        nvg_buffer_destroy(D, pinst);
+    }
+
     /* compaction: size written by the GPU, a new structure of that size, the same answers from a top level built over it */
     {
         struct nvg_buffer *cs = mk(16, NVG_STORAGE_SHARED, NULL);
@@ -525,13 +504,6 @@ static void scene_tests(void)
         refused(c, "never built");
         nvg_as_destroy(D, never);
         c = begin();
-        struct nvg_as_desc priv = td;
-        struct nvg_buffer *pinst = mk(NINST * 68, NVG_STORAGE_PRIVATE, NULL);
-        priv.instances = pinst;
-        CHECK(nvg_as_build(c, s.tlas, &priv, tscratch, 0) == -1);
-        refused(c, "CPU-visible");
-        nvg_buffer_destroy(D, pinst);
-        c = begin();
         struct nvg_as_desc motion = td;
         motion.instance_type = 2;
         CHECK(nvg_as_build(c, s.tlas, &motion, tscratch, 0) == -1);
@@ -542,20 +514,6 @@ static void scene_tests(void)
         inst_bad.blas = notbuilt;
         CHECK(nvg_as_build(c, s.tlas, &inst_bad, tscratch, 0) == -1);
         refused(c, "not a built primitive structure");
-        /* an instance the CPU reads at commit: a mask above 8 bits and an index outside the list fail the commit, not the GPU */
-        uint8_t *ip = s.inst->contents;
-        uint32_t badmask = 0x1ffu, badidx = 9, keep;
-        memcpy(&keep, ip + 52, 4);
-        memcpy(ip + 52, &badmask, 4);
-        c = begin();
-        CHECK(nvg_as_build(c, s.tlas, &td, tscratch, 0) == 0);
-        refused_at_commit(c, "mask");
-        memcpy(ip + 52, &keep, 4);
-        memcpy(ip + 60, &badidx, 4);
-        c = begin();
-        CHECK(nvg_as_build(c, s.tlas, &td, tscratch, 0) == 0);
-        refused_at_commit(c, "uses acceleration structure 9");
-        fill_instances(s.inst->contents, 0, 1);
     }
 
     dsm(nvg_device_vk(D), bc.module, NULL);
