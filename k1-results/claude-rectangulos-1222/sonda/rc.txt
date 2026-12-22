@@ -1,0 +1,3 @@
+instalado rc=1
+arreglo rc=1
+arreglo-abi rc=0
