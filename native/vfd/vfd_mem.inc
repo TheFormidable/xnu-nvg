@@ -557,6 +557,10 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
         fprintf(stderr,"NVG_ORPHAN_NOTIFIER_FREE_ACK object=0x%x\n",arg->object);
         return 0;
     }
+    if(arg->object!=arg->root&&arg->object!=root->device_guest&&handle_unknown(root,arg->object)){
+        fprintf(stderr,"NVG_FREE_UNKNOWN parent=0x%x object=0x%x: NV_ERR_OBJECT_NOT_FOUND, as RM\n",arg->parent,arg->object);
+        arg->status=NVG_ERR_OBJECT_NOT_FOUND;return 0;
+    }
     if(arg->object!=arg->root){
         int rc=free_discovery_device(o,root,arg);
         if(rc==22&&arg->object!=root->device_guest)where_heap_known("free",root->handle,arg->object,0);

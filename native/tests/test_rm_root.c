@@ -188,7 +188,7 @@ int main(void){
     q.client=q.object=second.object;
     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
     f=(struct nvg_rm_free){.root=second.object,.object=b.a.object};
-    assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_FREE,&f)==-1&&*e==22&&!frees);
+    assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_FREE,&f)&&f.status==0x57&&!frees);   /* another client's root, unknown here: RM's NV_ERR_OBJECT_NOT_FOUND */
     f.object=second.object;f.parent=second.object+1;
     assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_FREE,&f)==-1&&*e==22&&!frees);
     f.parent=second.object;

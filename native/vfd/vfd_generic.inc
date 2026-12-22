@@ -350,6 +350,15 @@ static const char *handle_kind(struct discovery_root *r,uint32_t h){
     }
     return "unknown";
 }
+/* a handle this root has no object for (never made here, or freed): RM answers an NVOS00 free or NVOS47 unmap naming
+ * it with NV_ERR_OBJECT_NOT_FOUND in the status (resserv clientGetResourceRef), not with an ioctl failure. The ICD,
+ * evicting under VRAM pressure, unmaps and frees a context DMA it has just freed (No Man's Sky, reinicio19: errno 22
+ * there, then a NULL read in the driver). */
+static int handle_unknown(struct discovery_root *r,uint32_t h){
+    if(!h||h==r->handle||strcmp(handle_kind(r,h),"unknown"))return 0;
+    for(unsigned k=0;k<LT_N(r,generic);k++)if(r->generic[k].native&&r->generic[k].guest==h)return 0;
+    return 1;
+}
 /* R2/R3: RM's name for a guest handle of this root, by the same tables as handle_kind; 0 when it names nothing this
  * root owns. Heap memory and the client are the same name in both namespaces. */
 static uint32_t handle_native(struct discovery_root *r,uint32_t h){
@@ -609,6 +618,10 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
         if(b->sparse!=virt->handle||b->offset!=arg->dma_offset)continue;
         if(arg->flags||(arg->memory&&arg->memory!=b->memory)||(arg->size&&arg->size!=b->size))return 95;
         return sparse_unbind(o,r,virt,b,&arg->status);
+    }
+    if(!virt&&handle_unknown(r,arg->dma)){
+        fprintf(stderr,"NVG_DMA_UNMAP_UNKNOWN dma=0x%x memory=0x%x at=0x%llx: NV_ERR_OBJECT_NOT_FOUND, as RM\n",arg->dma,arg->memory,(unsigned long long)arg->dma_offset);
+        arg->status=NVG_ERR_OBJECT_NOT_FOUND;return 0;
     }
     if(!virt||!virt->virt||!virt->bound_memory||(arg->memory&&virt->bound_memory!=arg->memory)||arg->dma_offset!=virt->bound_offset){
         where_heap_known("unmap",arg->root,arg->dma,arg->dma_offset);

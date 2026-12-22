@@ -885,6 +885,8 @@ static int worker_zcull_bind(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_preemption_mode(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_ctx_buffer_size(nvg_vfd fd,struct nvg_rm_control *arg);
 static const char *handle_kind(struct discovery_root *r,uint32_t h);
+static int handle_unknown(struct discovery_root *r,uint32_t h);   /* vfd_generic.inc */
+#define NVG_ERR_OBJECT_NOT_FOUND 0x57u
 static struct discovery_heap_extra *worker_heap(struct discovery_root *r,uint32_t h);
 static int worker_event_notification(nvg_vfd fd,struct nvg_rm_control *arg);
 static int worker_event_trigger_fifo(nvg_vfd fd,struct nvg_rm_control *arg);

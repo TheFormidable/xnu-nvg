@@ -1359,7 +1359,7 @@ int main(void){
             assert(nvg_guest_root_alloc(c,&vc)==-1&&*e==16&&vas==1);
             struct nvg_rm_free vf={.root=a.object,.parent=dc.object,.object=vc.object};
             assert(!nvg_guest_root_free(c,&vf)&&!vf.status&&vas_freed==1);
-            assert(nvg_guest_root_free(c,&vf)==-1&&*e==22&&vas_freed==1);
+            assert(!nvg_guest_root_free(c,&vf)&&vf.status==0x57&&vas_freed==1);   /* freed already: RM's NV_ERR_OBJECT_NOT_FOUND */
             vp=(struct nvg_va_params){.flags=NVG_VA_RETRY_SYS,.base=4096};
             assert(nvg_guest_root_alloc(c,&vc)==-1&&*e==95&&vas==1);
             vp.base=0;
@@ -1404,7 +1404,7 @@ int main(void){
                     assert(nvg_vfd_uvm_object(a.object,NVG_UVM_OBJ_VASPACE,xc.object,&native)==22);   /* not nvidia-uvm's */
                     struct nvg_rm_free xf={.root=a.object,.parent=dc.object,.object=xc.object};
                     assert(!nvg_guest_root_free(c,&xf)&&!xf.status&&xvas_freed==1);
-                    assert(nvg_guest_root_free(c,&xf)==-1&&*e==22&&xvas_freed==1);
+                    assert(!nvg_guest_root_free(c,&xf)&&xf.status==0x57&&xvas_freed==1);   /* freed already: RM's NV_ERR_OBJECT_NOT_FOUND */
                     xp=(struct nvg_va_params){.flags=NVG_VA_CUDA_FLAGS,.base=NVG_VA_CUDA_BASE};
                     assert(!nvg_guest_root_alloc(c,&xc)&&!xc.status&&xvas==2);   /* left for the Device free below */
                     /* libcuda's reservation of [0x5000000, 4 GiB) in it, left for the Device free below too */
@@ -2051,7 +2051,7 @@ int main(void){
                 MP_RESET();assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&ma)==-1&&memlocal_allocs==1);   /* the name is taken */
                 struct nvg_rm_free mf={.root=a.object,.parent=dc.object,.object=0x5c0c};
                 assert(!nvg_guest_root_free(c,&mf)&&!mf.status&&memlocal_frees==1);
-                assert(nvg_guest_root_free(c,&mf)==-1&&memlocal_frees==1);
+                assert(!nvg_guest_root_free(c,&mf)&&mf.status==0x57&&memlocal_frees==1);
                 /* libcuda's own form (k1cuctx3): client-owned 2 MiB VIDMEM, 2 MiB aligned, map not required */
                 #define MP_CUDA() (memset(&mp,0,sizeof mp),mp.owner=a.object,mp.flags=0x1c101,mp.attr=0x18000000u,mp.size=0x200000,mp.alignment=0x200000)
                 ma.object=0x5c0d;ma.size=0;
@@ -2476,7 +2476,7 @@ int main(void){
             assert(nvg_guest_root_alloc(c,&sc)==-1&&*e==16&&subs==1);
             assert(nvg_guest_root_alloc(c,&dc)==-1&&*e==16&&devices==1);
             struct nvg_rm_free df={.root=a.object,.parent=a.object,.object=0x6789};
-            assert(nvg_guest_root_free(c,&df)==-1&&*e==22&&!devices_freed&&!subs_freed);
+            assert(!nvg_guest_root_free(c,&df)&&df.status==0x57&&!devices_freed&&!subs_freed);
             /* Recreate VA, then exercise actual ICD parent-only free. */
             vp=(struct nvg_va_params){.flags=NVG_VA_RETRY_SYS,.base=0};
             assert(!nvg_guest_root_alloc(c,&vc)&&!vc.status&&vas==3+uvm_va);
@@ -2484,9 +2484,9 @@ int main(void){
             assert(!nvg_guest_root_free(c,&df)&&!df.status&&df.object==dc.object&&devices_freed==1&&subs_freed==1&&vas_freed==3+uvm_va&&xvas_freed==xvas&&reserves_freed==reserves);
             assert(boost_clears==2);   /* the CUDA boost still held was CLEARed before its subdevice was freed */
             struct nvg_rm_free sf={.root=a.object,.parent=dc.object,.object=sc.object};
-            assert(nvg_guest_root_free(c,&sf)==-1&&*e==22&&subs_freed==1);
-            assert(nvg_guest_root_free(c,&vf)==-1&&*e==22&&vas_freed==3+uvm_va);
-            assert(nvg_guest_root_free(c,&df)==-1&&*e==22&&devices_freed==1);
+            assert(!nvg_guest_root_free(c,&sf)&&sf.status==0x57&&subs_freed==1);
+            assert(!nvg_guest_root_free(c,&vf)&&vf.status==0x57&&vas_freed==3+uvm_va);
+            assert(!nvg_guest_root_free(c,&df)&&df.status==0x57&&devices_freed==1);
             unsigned char raw_heap[184]={0},before[184]={0};
             assert(nvg_guest_ioctl_abi(c,UINT64_C(0xc0b8464a),raw_heap)==-1&&*e==95&&!memcmp(raw_heap,before,sizeof(raw_heap)));
             struct nvg_dup55 dup={0};assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&dup)==-1&&*e==22);
@@ -3206,7 +3206,7 @@ int main(void){
                     const unsigned cf0=channel_frees,ef0=engine_frees;
                     struct nvg_rm_free ccf={.root=oroot.object,.parent=group_a.object,.object=context_a.object};
                     assert(!nvg_guest_root_free(oc,&ccf)&&!ccf.status&&channel_frees==cf0+1&&engine_frees>=ef0);
-                    chf.parent=group_a.object;assert(nvg_guest_root_free(oc,&chf)==-1&&*e==22);   /* already gone */
+                    chf.parent=group_a.object;assert(!nvg_guest_root_free(oc,&chf)&&chf.status==0x57);   /* already gone */
                 }
             }
             assert(channel_allocs==2&&channel_frees==2&&engine_allocs==8&&engine_frees==8&&channel_schedules==3&&sem_unbinds==1);   /* the cascaded channel is freed with no unschedule, as RM frees a dependant */
@@ -3220,7 +3220,7 @@ int main(void){
             puts("RM_WORKER_MEMORY_MAPPER_FIXTURE PASS: owned semaphore surface and heap status word, queue and alignment bounds, pins and free");
             assert(!nvg_guest_root_free(oc,&sf)&&!sf.status&&sem_frees==1);
             struct nvg_rm_free cf={.root=oroot.object,.parent=group_a.object,.object=context_a.object};
-            assert(nvg_guest_root_free(oc,&cf)==-1&&*e==22);   /* freed with the TSG channel's cascade above */
+            assert(!nvg_guest_root_free(oc,&cf)&&cf.status==0x57);   /* freed with the TSG channel's cascade above */
             struct nvg_rm_free gf={.root=oroot.object,.parent=oda.object,.object=group_a.object};
             assert(!nvg_guest_root_free(oc,&gf)&&!gf.status);
             struct nvg_rm_free rvf={.root=oroot.object,.parent=oda.object,.object=ring_va.data.alloc.memory};
@@ -3236,9 +3236,9 @@ int main(void){
          * free stay refused, and no extra native free is sent. */
         if(!k){
             struct nvg_rm_free nf={.root=oroot.object,.parent=osa.object,.object=0xfade1103};
-            assert(nvg_guest_root_free(oc,&nf)==-1&&*e==22);
+            assert(!nvg_guest_root_free(oc,&nf)&&nf.status==0x57);
             nf.parent=oda.object;nf.status=UINT32_MAX;assert(!nvg_guest_root_free(oc,&nf)&&!nf.status&&notifier_frees==1);
-            nf.status=0;assert(nvg_guest_root_free(oc,&nf)==-1&&*e==22&&notifier_frees==1);
+            nf.status=0;assert(!nvg_guest_root_free(oc,&nf)&&nf.status==0x57&&notifier_frees==1);
         }
         puts("RM_WORKER_ORPHAN_NOTIFIER_FIXTURE PASS: backing memory free retires unused native notifier after channels and other dependents; deferred NVOS00 acknowledged once with the RM status");
     }
