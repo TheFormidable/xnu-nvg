@@ -57,7 +57,7 @@ static int read_encoded(const uint8_t **p,const uint8_t *end,uint8_t enc,uintptr
     if(enc&0x80)return -1;   /* indirect: not used by an eh_frame_hdr */
     *p=q;*out=v;return 0;
 }
-enum { IMAGES=8 };
+enum { IMAGES=128 };   /* one per optional module with eh_frame (cuDNN alone brings twelve); link_bridge MODULES */
 static struct {uintptr_t base,eh_frame;} images[IMAGES];
 static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 /* Finds the image's .eh_frame from PT_GNU_EH_FRAME (eh_frame_hdr) and hands
