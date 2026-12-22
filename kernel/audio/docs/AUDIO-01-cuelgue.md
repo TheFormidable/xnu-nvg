@@ -35,3 +35,9 @@ Comprobado con ioreg (solo lectura): la función de audio (HDAU) tiene la fuente
 0x7; ningún otro dispositivo visto con ese mismo especificador) y la fuente 1 MSI (flags 0x10000). El arreglo tiene línea
 que usar. `nvgfb-reintento-nmhda.patch` aplica y NVGFramebuffer compila y enlaza con él (KEXT_UNDEF PASS, en una copia;
 el parche sigue sin aplicar en el árbol).
+
+## Preparado para el siguiente reinicio (sin instalar)
+
+El reintento de NVGFB ya está aplicado en el árbol. Compilados en `~/xnu-nvg-work/build-audio-pantalla/` (`nmhda/`,
+`nvgfb/`, los dos KEXT_UNDEF PASS): copiados al directorio del paquete, `tools/tanda_final.sh instalar` los instala.
+NMHDA queda inerte hasta `debug.nmhda_on`.

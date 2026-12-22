@@ -1396,6 +1396,8 @@ IOReturn NVGFramebuffer::lightMode(NvU32 di, NvU32 mi)
     fEverLit = true;
     FBLOG("lit: dpy %u head %u %ux%u @ %u.%03u Hz, pitch %u, %llu bytes",
           di, fD->head, m->width, m->height, m->refresh_mhz / 1000, m->refresh_mhz % 1000, fD->buf[0].pitch, fD->buf[0].size);
+    if (PE_parse_boot_argn("nvgfbbpc", nullptr, 0) || fD->color_bpc || fD->color_format || fD->vibrance)   /* all 0 = refused */
+        FBLOG("color: asked and accepted bpc %u format %u vibrance %d", fD->color_bpc, fD->color_format, fD->vibrance);
     fHead = (SInt32)fD->head;
     {
         NvBool pending = NV_FALSE;

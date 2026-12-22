@@ -1,0 +1,6 @@
+reinicio18 con nvgfbbpc=10 (22-dic 12:02), solo lectura.
+- boot-arg presente; un modeset respondido con flipResult 0; 0 Xid.
+- El monitor declara color profundo 30 y 36 bits (HDMI VSDB byte6=0x38, TMDS max 340 MHz; a 10 bits el modo pide 285).
+- El escritorio de macOS sigue en 8 bits (ARGB8888): los 10 bits son solo del enlace.
+- NO demostrado: nvgfb_light reintenta sin color si NVKMS lo rechaza y no lo anota; no hay lectura del bpc real.
+  El siguiente NVGFramebuffer anota "color: asked and accepted bpc N" (0 = rechazado).

@@ -1,0 +1,9 @@
+   1     |         "boot-args" = "-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10"
+   1     | |   |   | |     |   "IOFBCurrentPixelClock" = 228000000
+   1     | |   |   | |     |   "IOFBCurrentPixelCount" = 2288000
+   1     | |   |   | |     |   "IOFBCurrentPixelCountReal" = 2288000
+   1     | |   |   | |     |   "NVGFBScanoutReady" = Yes
+   1     | |   |   | |     |   "nvgfb-flips" = {"poll-dropped"=0,"gamma-commits"=14,"vbl-delivered"=53118,"vbl-state-changes"=53115,"vbl-on"=0,"stale-events"=9347,"by-notifier"=0,"event-only"=9347,"submitted"=9347,"completed"
+   1     | |   |   | | |   "nvga-present" = {"wl-gen-sleeps"=0,"nvgfb-dones"=9347,"pipe-full"=0,"formats"=42949668863,"nvgfb-forget-parked"=0,"wl-kicks"=28107,"flip-not-scanout"=0,"kapi-imports"=0,"root-submits"=0,"wl-passes"
+   1     | |   |   | | |   "nvga-wsurf" = {"fill-color"=0,"copy-to-buffer"=0,"dirty-bits"=17,"swap-presented"=0,"blit-clipped"=0,"blit-unlocked"=0,"blit-geometry"=0,"slot327"=0,"slot327-presented"=0,"blit-dst-type"=197184,"co
+   1   |   "IOKitDiagnostics" = {"Instance allocation"=4764080,"Container allocation"=6039562,"Pageable allocation"=251228160,"Classes"={"IONDRVFramebuffer"=0,"IOHIDEventServiceFastPathUserClient"=0,"IOKitDiagnosticsClient"=0

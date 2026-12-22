@@ -30,7 +30,9 @@ cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI|N
 ```
 
 Tras arrancar: `~/xnu-nvg-work/wt-diario/tools/pruebas/pantalla.sh estado`. Para quitar el color, el comando normal de
-arriba (sin `--with`). HiDPI y HDR siguen apagados. No usar `pantalla.sh apagar`: escribe la USB de reinicio17.
+arriba (sin `--with`). HiDPI y HDR siguen apagados. Para encenderlos, de uno en uno y con Isaac delante (cada uno escribe la USB con los
+binarios de reinicio18, pide Enter y reinicia): `tools/pruebas/pantalla.sh hidpi`, luego `estado`, `apagar`, y lo mismo
+con `hdr`. Con HiDPI o HDR el boot-arg de color no se conserva; para los dos juntos: `pantalla.sh color "nvgfbbpc=10 ..."`.
 
 Lo mismo en un guion que espera el cerrojo de GPU y no reinicia sin Enter:
 
