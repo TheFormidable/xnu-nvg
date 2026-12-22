@@ -1,0 +1,7 @@
+2026-12-21 22:57:26.894 Df WindowServer[159:33b] [com.apple.SkyLight:default] Server is starting up
+2026-12-21 22:57:28.557 Df kernel[0:6b9] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-21 22:57:28.565 Df kernel[0:704] (NVGAccelerator) NVGA: 0.6.9 boot hold: WindowServer espera al armado (tope 75 s)
+2026-12-21 22:57:28.565 Df kernel[0:20d] (NVGAccelerator) NVGA: 0.6.9 boot hold liberado (display and Metal armed); WindowServer puede arrancar
+2026-12-21 22:57:30.059 Df kernel[0:7cf] (NVGAccelerator) NVGA: A6: OpenGL ../../../Library/GPUBundles/NVGGL
+2026-12-21 22:57:30.576 Df WindowServer[159:33b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_CRASH_LOG=1 from /Users/Shared/xnu-nvg/env.txt
+2026-12-21 22:57:30.576 Df WindowServer[159:33b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_HANG_TRACE=Claude Helper from /Users/Shared/xnu-nvg/env.txt
