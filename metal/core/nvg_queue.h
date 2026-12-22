@@ -222,6 +222,10 @@ int nvg_cb_signal_event(struct nvg_cb *cb, struct nvg_timeline *tl, uint64_t val
 /* GPU timestamps (device ticks) when the command buffer started and ended; 0 when measured, -1 when not (timestamps
  * off, the command buffer not completed, or ended in error). */
 int nvg_cb_gpu_ticks(struct nvg_cb *cb, uint64_t *start, uint64_t *end);
+/* NVG_CB_TRACE=1 (nvg_queue.c, D5b): events between command buffers, kept and printed with the phases; ns. */
+enum { NVG_TRACE_COMMIT_GAP, NVG_TRACE_WAIT, NVG_TRACE_PRESENT_GAP, NVG_TRACE_PRESENT_DELAY, NVG_TRACE_EV_N };
+int nvg_trace_on(void);
+void nvg_trace_event(int kind, uint64_t ns);
 /* Host times (nvg_host_ns) around the vkQueueSubmit2 calls that carried the first and the last part; 0 before. */
 void nvg_cb_kernel_ns(struct nvg_cb *cb, uint64_t *start, uint64_t *end);
 /* enqueue reserves the position; commit ends recording and submits once every earlier-enqueued command buffer of

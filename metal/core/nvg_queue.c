@@ -289,18 +289,43 @@ static uint32_t trace_ph[4][TRACE_N];   /* ns, clamped to 4 s */
 static uint64_t trace_count;
 static int trace_cmp(const void *a, const void *b) { uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b; return x < y ? -1 : x > y; }
 /* to stderr and syslog: a sandboxed GPU process leaves by _exit (no atexit) and its stderr is not kept */
+/* D5b (Brave's tab burst, 22-dic: rAF stalls of 100-300 ms that no phase above explains): what happens between command
+ * buffers, with NVG_CB_TRACE=1 too. Kinds (nvg_queue.h): the gap from one commit to the next in the process, each
+ * waitUntilScheduled/Completed, the gap from one present to the next and the delay from a command buffer's scheduling to
+ * its drawable's present. Rings of TRACE_N each, in the same line. Any phase or event of NVG_CB_TRACE_SLOW_MS (50) or
+ * more is also logged on its own ("nvg: slow ..."), so the log's timestamps line up with the app's stalls. */
+static uint32_t trace_ev[NVG_TRACE_EV_N][TRACE_N];
+static uint64_t trace_ev_count[NVG_TRACE_EV_N];
+static uint64_t trace_slow_ns;
+static void trace_slow(const char *what, uint64_t ns)
+{
+    if (ns < trace_slow_ns) return;
+    char t[160];
+    snprintf(t, sizeof t, "nvg: slow %s %.1f ms", what, ns / 1e6);
+    fprintf(stderr, "%s\n", t);
+    syslog(LOG_NOTICE, "%s", t);
+}
 static void trace_print_locked(void)
 {
     static const char *name[4] = { "commit->submit", "vkQueueSubmit2", "submitted->seen done", "completion handlers" };
     static uint32_t sorted[TRACE_N];
     size_t n = trace_count < TRACE_N ? (size_t)trace_count : TRACE_N;
     if (!n) return;
-    char t[600];
+    char t[1200];
     int at = snprintf(t, sizeof t, "nvg: command buffer phases over the last %zu of %llu (us p50/p90/p99):", n, (unsigned long long)trace_count);
     for (int k = 0; k < 4; k++) {
         memcpy(sorted, trace_ph[k], n * sizeof *sorted);   /* the ring keeps its order for later samples */
         qsort(sorted, n, sizeof *sorted, trace_cmp);
         at += snprintf(t + at, sizeof t - (size_t)at, " %s %.1f/%.1f/%.1f;", name[k], sorted[n / 2] / 1e3, sorted[n * 9 / 10] / 1e3, sorted[n * 99 / 100] / 1e3);
+    }
+    static const char *ev_name[NVG_TRACE_EV_N] = { "commit gap", "waits", "present gap", "scheduled->present" };
+    for (int k = 0; k < NVG_TRACE_EV_N && at < (int)sizeof t - 80; k++) {
+        size_t m = trace_ev_count[k] < TRACE_N ? (size_t)trace_ev_count[k] : TRACE_N;
+        if (!m) continue;
+        memcpy(sorted, trace_ev[k], m * sizeof *sorted);
+        qsort(sorted, m, sizeof *sorted, trace_cmp);
+        at += snprintf(t + at, sizeof t - (size_t)at, " %s %.1f/%.1f/%.1f max %.1f (%llu);", ev_name[k], sorted[m / 2] / 1e3,
+                       sorted[m * 9 / 10] / 1e3, sorted[m * 99 / 100] / 1e3, sorted[m - 1] / 1e3, (unsigned long long)trace_ev_count[k]);
     }
     fprintf(stderr, "%s\n", t);
     syslog(LOG_NOTICE, "%s", t);
@@ -316,6 +341,8 @@ static int trace_enabled(void)
     if (trace_on < 0) {
         const char *e = getenv("NVG_CB_TRACE");
         trace_on = e && e[0] == '1';
+        const char *ms = getenv("NVG_CB_TRACE_SLOW_MS");
+        trace_slow_ns = (ms && atoi(ms) > 0 ? (uint64_t)atoi(ms) : 50u) * 1000000ull;
         if (trace_on) atexit(trace_print);
     }
     return trace_on;
@@ -327,7 +354,20 @@ static void trace_add(const struct nvg_cb *cb, uint64_t t_done)
     pthread_mutex_lock(&trace_mu);
     size_t i = (size_t)(trace_count++ % TRACE_N);
     for (int k = 0; k < 4; k++) trace_ph[k][i] = d[k] > 4000000000ull ? 4000000000u : (uint32_t)d[k];
+    static const char *name[4] = { "commit->submit", "vkQueueSubmit2", "submitted->seen done", "completion handlers" };
+    for (int k = 0; k < 4; k++) trace_slow(name[k], d[k]);
     if (!(trace_count % 256)) trace_print_locked();
+    pthread_mutex_unlock(&trace_mu);
+}
+
+int nvg_trace_on(void) { return trace_enabled(); }
+void nvg_trace_event(int kind, uint64_t ns)
+{
+    static const char *name[NVG_TRACE_EV_N] = { "commit gap", "wait", "present gap", "scheduled->present" };
+    if (kind < 0 || kind >= NVG_TRACE_EV_N || !trace_enabled()) return;
+    pthread_mutex_lock(&trace_mu);
+    trace_ev[kind][trace_ev_count[kind]++ % TRACE_N] = ns > 4000000000ull ? 4000000000u : (uint32_t)ns;
+    trace_slow(name[kind], ns);
     pthread_mutex_unlock(&trace_mu);
 }
 
@@ -1532,6 +1572,11 @@ int nvg_cb_commit(struct nvg_cb *cb)
     if (cb->committed) return -1;
     cb->t_commit = trace_enabled() ? nvg_host_ns() : 0;
     cb->t_seen = 0;
+    if (cb->t_commit) {
+        static _Atomic uint64_t last_commit;
+        const uint64_t prev = atomic_exchange(&last_commit, cb->t_commit);
+        if (prev && cb->t_commit > prev) nvg_trace_event(NVG_TRACE_COMMIT_GAP, cb->t_commit - prev);
+    }
     if (atomic_load(&cb->status) == NVG_CB_NOT_ENQUEUED && nvg_cb_enqueue(cb)) return -1;
     VkCommandBuffer last = cb->parts[cb->nparts - 1].vk;
     if (cb->timed) pq->sf.CmdWriteTimestamp2(last, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, cb->qpool, cb->qidx + 1);
@@ -1567,6 +1612,7 @@ int nvg_cb_commit(struct nvg_cb *cb)
 static void wait_for(struct nvg_cb *cb, int target)
 {
     struct nvg_pq *pq = cb->cq->pq;
+    const uint64_t t0 = trace_enabled() ? nvg_host_ns() : 0;
     pthread_mutex_lock(&pq->mu);
     for (;;) {
         int s = atomic_load(&cb->status);
@@ -1575,6 +1621,7 @@ static void wait_for(struct nvg_cb *cb, int target)
         pthread_cond_wait(&pq->state, &pq->mu);
     }
     pthread_mutex_unlock(&pq->mu);
+    if (t0) nvg_trace_event(NVG_TRACE_WAIT, nvg_host_ns() - t0);
 }
 void nvg_cb_wait_scheduled(struct nvg_cb *cb) { wait_for(cb, NVG_CB_SCHEDULED); }
 void nvg_cb_wait_submitted(struct nvg_cb *cb)

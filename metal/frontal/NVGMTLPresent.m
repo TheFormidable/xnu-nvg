@@ -541,6 +541,20 @@ static dispatch_queue_t present_queue(void)
     });
     return q;
 }
+/* NVG_CB_TRACE=1 (D5b, nvg_queue.c): the present as it runs on the present queue, timed from when it was released
+ * (the scheduled handler, or the P3 copy) and from the previous present of the process */
+static _Atomic uint64_t last_present_ns;
+static void (^present_traced(void (^present)(void)))(void)
+{
+    if (!nvg_trace_on()) return present;
+    const uint64_t released = nvg_host_ns();
+    return ^{
+        const uint64_t now = nvg_host_ns(), prev = atomic_exchange(&last_present_ns, now);
+        nvg_trace_event(NVG_TRACE_PRESENT_DELAY, now - released);
+        if (prev && now > prev) nvg_trace_event(NVG_TRACE_PRESENT_GAP, now - prev);
+        present();
+    };
+}
 #ifdef NVGMTL_HAVE_TEXTURES
 /* A drawable whose texture is a route P3 image is shown only when its pixels are in the surface's pages (the copy after
  * the GPU, nvg_present_after_out); every other drawable on the scheduled handler, as Metal does. The completed handler
@@ -549,7 +563,7 @@ static dispatch_queue_t present_queue(void)
 - (void)fire;
 @end
 @implementation NVGMTLDeferredPresent
-- (void)fire { if (!atomic_exchange(&done, 1)) dispatch_async(present_queue(), present); }
+- (void)fire { if (!atomic_exchange(&done, 1)) dispatch_async(present_queue(), present_traced(present)); }
 @end
 static void deferred_fire(void *ctx) { [(__bridge NVGMTLDeferredPresent *)ctx fire]; }
 #endif
@@ -910,7 +924,7 @@ static void fps_limit(void)
         }
     }
 #endif
-    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; dispatch_async(present_queue(), present); }];   /* C-114 */
+    [self addScheduledHandler:^(id<MTLCommandBuffer> cb) { (void)cb; dispatch_async(present_queue(), present_traced(present)); }];   /* C-114 */
 }
 - (void)presentDrawable:(id<MTLDrawable>)drawable
 {
