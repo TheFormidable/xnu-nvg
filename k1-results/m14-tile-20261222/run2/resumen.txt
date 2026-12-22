@@ -1,0 +1,13 @@
+run2: air2nvvm con lowerTileFunction opcional en --info-local; NVGMetal f03479866b523d38
+inicio 2026-12-22T06:32:31Z
+fin 2026-12-22T06:32:43Z
+tile rc=0
+render rc=0
+compute rc=0
+bgra8 twin: PASS 0/7000 wrong, first pixel 64 128 223, status 4 
+bgra8 direct: PASS 0/7000 wrong, first pixel 64 128 223, status 4 
+srgb: PASS 0/7000 wrong, first pixel 136 187 241, status 4 
+NVGMETAL_TILE PASS
+NVGMETAL_RENDER PASS 322/322
+NVGMETAL_COMPUTE PASS 63/63
+kernel: rmt refused 0, Xid 0; tile.log: 5 'JIT session error: Operation not supported'
