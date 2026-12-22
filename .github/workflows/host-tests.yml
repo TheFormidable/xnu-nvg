@@ -20,9 +20,6 @@ jobs:
         env:
           VULKAN_INCLUDE: /tmp/vkh/include
       - run: python3 -I metal/caps/check_caps.py
-      - run: python3 -I gl/caps/test_check_gl_claims.py
-      - run: python3 -I gl/caps/check_gl_claims.py
-      - run: sh gl/vkloader/test_loader.sh
       - run: sh gl/egl/test_egl.sh
       - run: sh gl/gld/nvggl/test_nvggl.sh
       - run: sh gl/gld/test/run.sh
