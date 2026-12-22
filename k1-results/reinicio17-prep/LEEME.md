@@ -1,25 +1,26 @@
-# reinicio17 (620.85.02, HEAD 2483d679): preparación
+# reinicio17 (620.85.02, HEAD b54d6cf6): preparación
 
 ## Si se queda sin imagen: arranca desde el disco y pega esto
 
 ```sh
-cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && diskutil mount "$D" && V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p') && sudo tools/tanda_final.sh instalar build/reinicio16b-usb && sudo tools/install/b2_usb.sh "$V"
+cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && diskutil mount "$D" && V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p') && sudo tools/tanda_final.sh instalar build/reinicio16c-full && sudo tools/install/b2_usb.sh "$V" && sudo shutdown -r now
 ```
 
-Deja todo como reinicio16b (lo que arrancó bien el 21-dic 22:57): NVGA, NVGFB 65a5cc3c, NVGMetal 0566466b, NVGGL
-7bbc34ef y NVGVideo de reinicio16; en la USB XnuNvgRM 51dc227f y NVGDisplay 34a7acba, NMHDA apagado y SimpleHDA
-encendido. Luego reinicia y arranca la USB (F12). Probado sobre una copia del stick: `tools/test_vuelta_r17.sh` 6/6
-(test_vuelta.txt): tras instalar reinicio17 y volver, Kernel > Add, boot-args y kexts quedan idénticos a hoy.
+Deja todo como reinicio16c (lo instalado y probado el 22-dic 00:50: 79 PASS, 0 FAIL): NVGA, NVGFB 65a5cc3c, NVGGL
+7bbc34ef y NVGVideo de reinicio16, NVGMetal 7479f4c9 (libnvg_abi d881401c); en la USB XnuNvgRM 51dc227f y NVGDisplay
+34a7acba, NMHDA apagado y SimpleHDA encendido. Reinicia solo si todo sale bien; luego F12 y la USB. Probado sobre una
+copia del stick: `tools/test_vuelta_r17.sh build/reinicio17-usb build/reinicio16c-full` 6/6 (test_vuelta.txt): tras
+instalar reinicio17 y volver, Kernel > Add, boot-args y kexts quedan idénticos a hoy.
 
 ## Instalar (un solo comando, sin git pull)
 
 ```sh
-cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && diskutil mount "$D" && V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p') && sudo tools/tanda_final.sh instalar build/reinicio17-usb && sudo tools/install/b2_usb.sh "$V" && sudo tools/vulkan-apps.sh --install
+cd ~/xnu-nvg-work/wt-diario && D=$(diskutil list external physical | awk '/EFI/{print $NF; exit}') && diskutil mount "$D" && V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p') && sudo tools/tanda_final.sh instalar build/reinicio17-usb && sudo tools/install/b2_usb.sh "$V" && sudo tools/vulkan-apps.sh --install && sudo shutdown -r now
 ```
 
-Después reinicia y arranca la USB (F12).
+Se reinicia solo si todo sale bien; arranca la USB (F12).
 
-## Qué lleva (kexts-sha256.txt, final53-SHA256SUMS.txt)
+## Qué lleva (kexts-sha256.txt, final54-SHA256SUMS.txt)
 
 | pieza | sha256 | cambio frente a reinicio16 |
 |---|---|---|
@@ -28,9 +29,10 @@ Después reinicia y arranca la USB (F12).
 | NVGFramebuffer (aux KC) | f82961a9 | HiDPI, color y HDR en código, APAGADOS por defecto |
 | NVGAccelerator (aux KC) | 8a1708ea | igual |
 | NMHDA (USB) | 2146870b | reconstruido desde f036efe7: inerte al arrancar, solo engancha con `debug.nmhda_on=1` |
-| NVGMetal (final53) | firmado B2 c5612a96, frontal 2e7f2ae5 | 2483d679 (Load+DontCare se guarda), máscara reactiva DLSS (57aa1ee), NVG_CB_TRACE (db3df06c) |
-| NVGGL | 48e0254b | recompilado de HEAD |
-| NVGVideo | 2a231405 | PA7 por defecto (9e27a130) |
+| NVGMetal (final54) | firmado B2 a4911a8c, frontal a2738fa9 | 2483d679 (Load+DontCare se guarda), máscara reactiva DLSS (57aa1ee), NVG_CB_TRACE (db3df06c) |
+| libnvg_abi.dylib (en el bundle) | 88a9997a | arreglo de los rectángulos negros ampliado (a37e2c32 + e24ec5d9; traza NVG_WORKER_MAP_BIG_PAGE) |
+| NVGGL | fa76d7ab | recompilado de HEAD |
+| NVGVideo | 42f67c0e | PA7 por defecto (9e27a130) |
 
 check_paquete del paquete y --fuente: PASS. test_abi_runtime: 0 FAIL.
 
@@ -39,7 +41,7 @@ check_paquete del paquete y --fuente: PASS. test_abi_runtime: 0 FAIL.
 Tras cada paso que pide reiniciar: arranca la USB y avísame antes del siguiente.
 
 1. **Imagen con todo apagado.** Solo arrancar. Yo compruebo: kexts y sha cargados, NMHDA cargado pero sin enganchar
-   (`sysctl debug.nmhda`), 0 Xid, 0 AMFI, WindowServer en NVGMetal c5612a96, y la tanda.
+   (`sysctl debug.nmhda`), 0 Xid, 0 AMFI, NVGMetal a4911a8c y libnvg_abi 88a9997a instalados, 0 «RM_MAP_MEMORY_DMA refused» sin su BIG_PAGE status=0x0, y la tanda.
 2. **Audio HDMI** (con el escritorio arriba y nada importante abierto): `sudo sysctl debug.nmhda_on=1`, luego Ajustes >
    Sonido > Salida: la pantalla NVIDIA. Se apaga reiniciando (no admite 0). Si se cuelga: reinicia; si no hay imagen,
    el bloque de arriba.
@@ -62,11 +64,14 @@ Tras cada paso que pide reiniciar: arranca la USB y avísame antes del siguiente
    el cerrojo) y, si sale lento, una vuelta con `NVG_CB_TRACE=1` para ver por fases dónde se va el tiempo. Abre Brave en
    pantalla: solo contigo delante.
 
-## Tanda en GPU sin instalar
-## Tanda en GPU sin instalar (final53, cerrojo, sin DPMS, k1_diario ni CUDA)
+8. **Desconectar y reconectar el HDMI** (lo que provocó los rectángulos negros el 22-dic): con la app de Claude y un par
+   de ventanas abiertas, desconecta el HDMI 10 s y vuelve a conectarlo; repítelo una vez. Pasa si vuelve a 1920x1080,
+   sin ventanas ni rectángulos negros, con 0 Xid y sin «NVG_WORKER_MAP_BIG_PAGE … status=0x1f» (un primer «rmt refused»
+   seguido de BIG_PAGE status=0x0 es normal). Lo compruebo yo en el log.
 
-Parada a petición a las 00:04:09 (Isaac desconectó el HDMI): de 10-rmp a 46-mtl-rechazos, 55 PASS / 0 FAIL
-(reinicio17-tanda-20261221-2357). Falta de 50-mtl-sondas en adelante.
+## Tanda en GPU sin instalar (final54)
+
+Pendiente.
 
 ---
 
