@@ -41,7 +41,7 @@ for modo in $MODOS; do for r in $(seq 1 $REP); do
   fi
   wait
   cat $T.txt
-  /usr/bin/log show --style compact --start "$ini" --predicate 'subsystem BEGINSWITH "com.theformidable" OR eventMessage CONTAINS[c] "xid" OR eventMessage CONTAINS "NVRM"' > $T.log.txt 2>/dev/null
+  /usr/bin/log show --style compact --start "$ini" --predicate 'subsystem BEGINSWITH "com.theformidable" OR eventMessage CONTAINS[c] "xid" OR eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "nvg: command buffer phases"' > $T.log.txt 2>/dev/null
   echo "  log NVG: $(wc -l < $T.log.txt) líneas, Xid: $(grep -ci 'xid' $T.log.txt)"
 done; done
 cerrar
