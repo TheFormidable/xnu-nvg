@@ -1,0 +1,2 @@
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK SKIP CUDA gpu - CUDA en GPU solo con el OK de Isaac (pánico de UVM FREE arreglado en dc9055a; NVGRM F9E3FE13-17AA-31C7-BAA8-07148583E1FE; OK de Isaac en /Users/Shared/xnu-nvg/cuda-gpu-ok)
