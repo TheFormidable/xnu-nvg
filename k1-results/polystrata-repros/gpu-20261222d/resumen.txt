@@ -1,0 +1,23 @@
+Bundle local (96381ab19 + diag-local.diff, sin subir, ya deshecho) NVGMetal 5157581963d875c8; variante por variable; cache vacia por paso; gemv_parity con devhook
+inicio 2026-12-22T16:03:02Z
+fin 2026-12-22T16:14:00Z
+gemv_A rc=1 142s
+  tras gemv_A: Xid acumulados 0
+  A (NVG_DIAG_OPT=1): 51 FAIL
+gemv_B rc=1 135s
+  tras gemv_B: Xid acumulados 0
+  B (NVG_DIAG_STRIP=1): 51 FAIL
+gemv_C rc=1 154s
+  tras gemv_C: Xid acumulados 0
+  C (NVG_DIAG_STRIP=2): 51 FAIL
+A NVG_DIAG_OPT=1: 51 FAIL (F32 3, IQ3_S 6, IQ3_XXS 6, IQ4_NL 9, IQ4_XS 6, Q2_0 3, Q3_K 6, Q4_K 6, Q6_K 6) = nivel 2
+B NVG_DIAG_STRIP=1 (sin !tbaa/!alias.scope/!noalias): 51 FAIL, mismo reparto; el primer modulo solo tenia 4 metadatos
+C NVG_DIAG_STRIP=2 (y sin fast-math/nsw/nuw/inbounds): 51 FAIL, mismo reparto; 0 flags en el primer modulo
+control NVG_DIAG_OPT=NONE: gemv_parity cae a los 2 s dos veces (SIGILL heap_fatal en nvg_free de libnvg_abi; luego SIGSEGV): no valida que la variable llegue; con NONE fijo en el codigo (gpu-20261222c) daba 12
+Xid 0, rmt refused 0
+gemv_NONE rc=132 2s
+  tras gemv_NONE: Xid acumulados 0
+  NONE (NVG_DIAG_OPT=NONE): 0 FAIL
+gemv_NONE rc=139 2s
+  tras gemv_NONE: Xid acumulados 0
+  NONE (NVG_DIAG_OPT=NONE): 0 FAIL

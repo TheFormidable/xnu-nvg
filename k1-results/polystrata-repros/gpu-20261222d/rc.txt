@@ -1,0 +1,9 @@
+gemv_A rc=1 142s
+  tras gemv_A: Xid acumulados 0
+  A (NVG_DIAG_OPT=1): 51 FAIL
+gemv_B rc=1 135s
+  tras gemv_B: Xid acumulados 0
+  B (NVG_DIAG_STRIP=1): 51 FAIL
+gemv_C rc=1 154s
+  tras gemv_C: Xid acumulados 0
+  C (NVG_DIAG_STRIP=2): 51 FAIL

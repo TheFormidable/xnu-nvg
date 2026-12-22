@@ -1,0 +1,6 @@
+gemv_NONE rc=132 2s
+  tras gemv_NONE: Xid acumulados 0
+  NONE (NVG_DIAG_OPT=NONE): 0 FAIL
+gemv_NONE rc=139 2s
+  tras gemv_NONE: Xid acumulados 0
+  NONE (NVG_DIAG_OPT=NONE): 0 FAIL
