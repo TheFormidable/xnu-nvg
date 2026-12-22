@@ -94,7 +94,7 @@ chat)
   echo "Isaac: chat Qwen $(date)" > "$L/owner"; trap 'rm -rf "$L"' EXIT INT TERM
   ngl="-ngl ${NVG_LLAMA_NGL:-99}"   # 33/33 fits on the 5050 with 620.85.02 (k1-results/qwen-33, 53 t/s)
   echo "Primera respuesta: ~3-4 min compilando kernels (luego va a caché). Salir: Ctrl+C dos veces o /exit."
-  "$c" -m "$m" $ngl -c 8192 -cnv --jinja
+  "$c" -m "$m" $ngl -c 8192 -cnv   # sin --jinja: con la plantilla jinja de Qwen cae (out_of_range) en el 2.º mensaje
   ;;
 *) echo "uso: tools/cuda-llama.sh deps | build | run MODEL.gguf [PROMPT] | chat [MODEL.gguf] | ops [OP]" >&2; exit 2;;
 esac
