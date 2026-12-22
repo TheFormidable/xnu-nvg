@@ -195,25 +195,56 @@ int main(int argc, char **argv)
             MTLPrimitiveAccelerationStructureDescriptor *pd = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
             pd.geometryDescriptors = @[ g ];
             MTLAccelerationStructureSizes z = [d accelerationStructureSizesWithDescriptor:pd];
-            id<MTLAccelerationStructure> as = [d newAccelerationStructureWithDescriptor:pd];
             id<MTLBuffer> out = [d newBufferWithLength:16 options:MTLResourceStorageModeShared];
             memset(out.contents, 0xff, 16);
             id<MTLBuffer> sc = [d newBufferWithLength:z.buildScratchBufferSize + 4096 options:MTLResourceStorageModePrivate];
-            cb = [q commandBuffer];
-            e = [cb accelerationStructureCommandEncoder];
-            [e buildAccelerationStructure:as descriptor:pd scratchBuffer:sc scratchBufferOffset:0];
-            [e endEncoding];
-            id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
-            [ce setComputePipelineState:ps];
-            [ce setAccelerationStructure:as atBufferIndex:0];
-            [ce setBuffer:out offset:0 atIndex:1];
-            [ce useResource:as usage:MTLResourceUsageRead];
-            [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
-            [ce endEncoding];
-            if (commit(cb, @"trace")) {
-                const uint32_t *o = out.contents;
-                printf("trace: %u %u %u %u\n", o[0], o[1], o[2], o[3]);
-                check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, @"rays at x = 0 hit at distance 1, rays at x = 3 miss");
+            /* variants, to localize a miss: build in its own command buffer, indexed geometry, an explicit instance structure */
+            id<MTLFunction> fi = [lib newFunctionWithName:@"rayInst"];
+            id<MTLComputePipelineState> pi = fi ? [d newComputePipelineStateWithFunction:fi error:&err] : nil;
+            const uint16_t ti[3] = { 0, 1, 2 };
+            id<MTLBuffer> tib = [d newBufferWithBytes:ti length:sizeof ti options:MTLResourceStorageModeShared];
+            for (int v = 0; v < 4; v++) {
+                NSString *vn = @[ @"trace", @"trace-split", @"trace-indexed", @"trace-instance" ][v];
+                if (v == 3 && !pi) { printf("%s: no rayInst pipeline: %s\n", vn.UTF8String, err.localizedDescription.UTF8String); check(0, vn); continue; }
+                g.indexBuffer = v == 2 ? tib : nil; g.indexType = MTLIndexTypeUInt16;
+                id<MTLAccelerationStructure> a1 = [d newAccelerationStructureWithDescriptor:pd], top = a1;
+                memset(out.contents, 0xff, 16);
+                cb = [q commandBuffer];
+                e = [cb accelerationStructureCommandEncoder];
+                [e buildAccelerationStructure:a1 descriptor:pd scratchBuffer:sc scratchBufferOffset:0];
+                [e endEncoding];
+                if (v) {
+                    if (!commit(cb, [vn stringByAppendingString:@" build"])) continue;
+                    cb = [q commandBuffer];
+                }
+                if (v == 3) {
+                    Inst one = { { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 }, 0, 0xff, 0, 0, 0 };
+                    id<MTLBuffer> one_b = [d newBufferWithBytes:&one length:sizeof one options:MTLResourceStorageModeShared];
+                    MTLInstanceAccelerationStructureDescriptor *id1 = [MTLInstanceAccelerationStructureDescriptor descriptor];
+                    id1.instanceCount = 1; id1.instanceDescriptorBuffer = one_b;
+                    id1.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeUserID;
+                    id1.instanceDescriptorStride = sizeof one;
+                    id1.instancedAccelerationStructures = @[ a1 ];
+                    MTLAccelerationStructureSizes zi = [d accelerationStructureSizesWithDescriptor:id1];
+                    top = [d newAccelerationStructureWithDescriptor:id1];
+                    id<MTLBuffer> si = [d newBufferWithLength:zi.buildScratchBufferSize + 4096 options:MTLResourceStorageModePrivate];
+                    e = [cb accelerationStructureCommandEncoder];
+                    [e buildAccelerationStructure:top descriptor:id1 scratchBuffer:si scratchBufferOffset:0];
+                    [e endEncoding];
+                }
+                id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+                [ce setComputePipelineState:v == 3 ? pi : ps];
+                [ce setAccelerationStructure:top atBufferIndex:0];
+                [ce setBuffer:out offset:0 atIndex:1];
+                [ce useResource:top usage:MTLResourceUsageRead];
+                if (top != a1) [ce useResource:a1 usage:MTLResourceUsageRead];
+                [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+                [ce endEncoding];
+                if (commit(cb, vn)) {
+                    const uint32_t *o = out.contents;
+                    printf("%s: %u %u %u %u\n", vn.UTF8String, o[0], o[1], o[2], o[3]);
+                    check(o[0] == 1 && o[1] == 0 && o[2] == 1 && o[3] == 0, [vn stringByAppendingString:@": rays at x = 0 hit at distance 1, rays at x = 3 miss"]);
+                }
             }
             section_end("trace");
         }

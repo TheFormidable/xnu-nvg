@@ -19,3 +19,18 @@ kernel void rayOracle(primitive_acceleration_structure accel [[buffer(0)]], devi
     if (res.type == intersection_type::triangle) ok = fabs(res.distance - 1.0f) < 0.001f ? 1u : 0u;
     out[i] = ok;
 }
+
+// the same rays against an explicit instance structure (no query wrapper): tells the wrapper from the structure's build
+kernel void rayInst(instance_acceleration_structure accel [[buffer(0)]], device uint *out [[buffer(1)]], uint i [[thread_position_in_grid]])
+{
+    ray r;
+    r.origin = float3((i & 1u) ? 3.0f : 0.0f, 0.0f, 1.0f);
+    r.direction = float3(0.0f, 0.0f, -1.0f);
+    r.min_distance = 0.001f;
+    r.max_distance = 10.0f;
+    intersector<triangle_data, instancing> isect;
+    intersection_result<triangle_data, instancing> res = isect.intersect(r, accel);
+    uint ok = 0;
+    if (res.type == intersection_type::triangle) ok = fabs(res.distance - 1.0f) < 0.001f ? 1u : 0u;
+    out[i] = ok;
+}
