@@ -95,9 +95,12 @@ int main(void){
         assert(nvg_guest_read(t,&n,8)==8&&n==1);
         assert(nvg_guest_read(t,&n,8)==-1&&*err==11);                     /* one shot */
         ts.in=20000000;ts.vn=20000000;                                    /* every 20 ms */
+        struct timespec t0,t1;clock_gettime(CLOCK_MONOTONIC,&t0);
         assert(!nvg_guest_timerfd_settime(t,0,&ts,NULL));
         nap.tv_nsec=130000000;nanosleep(&nap,NULL);
-        assert(nvg_guest_read(t,&n,8)==8&&n>=3&&n<=7);
+        assert(nvg_guest_read(t,&n,8)==8);
+        clock_gettime(CLOCK_MONOTONIC,&t1);                                /* a loaded host may oversleep */
+        assert(n>=6&&n<=(uint64_t)((t1.tv_sec-t0.tv_sec)*1000000000ll+(t1.tv_nsec-t0.tv_nsec))/20000000u);
         assert(!nvg_guest_timerfd_settime(t,0,&zero,&old)&&old.in==20000000&&!old.is&&(old.vn>0||old.vs>0));
         nap.tv_nsec=60000000;nanosleep(&nap,NULL);
         assert(nvg_guest_read(t,&n,8)==-1&&*err==11);                     /* disarmed, counter cleared */
