@@ -1256,7 +1256,7 @@ struct Lower {
       return ci->getType()->isVectorTy() ? B.CreateVectorSplat(cast<FixedVectorType>(ci->getType())->getNumElements(), r) : r;
     }
     // a sample of a multisampled storage image is a texel of the 2D surface that holds all of them: NVIDIA's samples of a
-    // pixel lie in a 1x1, 2x1, 2x2 or 4x2 block, sample i at (i & 1 | i >> 1 & 2, i >> 1 & 1). NVIDIA's own lowering of
+    // pixel lie in a 1x1, 2x1, 2x2 or 4x2 block, sample i at (i & 1, i >> 1) up to four. NVIDIA's own lowering of
     // imageLoad(image2DMS) (nv.glv.multisample.image.coord_v2i, CPU oracle 22-dic) reads the block's shape from the
     // driver's per-binding table, which a heap handle has no entry in (MMU fault on K1 22-dic): the pipeline's count is
     // used instead (--samples, the tile kernel's)
@@ -1264,6 +1264,10 @@ struct Lower {
       if (X.samples < 2) fail("unsupported", "storage access to a multisampled texture without a known sample count");
       Value *s = B.CreateZExtOrTrunc(sample, I32);
       Value *dx = B.CreateOr(B.CreateAnd(s, 1), B.CreateAnd(B.CreateLShr(s, 1), 2)), *dy = B.CreateAnd(B.CreateLShr(s, 1), 1);
+      if (X.samples >= 8) {   // 4x2, not in that order: read sample by sample with texture2d_ms on K1 22-dic
+        dx = B.CreateAnd(B.CreateLShr(B.getInt32(0xE076), B.CreateShl(s, 1)), 3);
+        dy = B.CreateAnd(B.CreateLShr(B.getInt32(0x56), s), 1);
+      }
       x0 = B.CreateAdd(B.CreateShl(x0, X.samples >= 8 ? 2 : 1), dx);
       x1 = B.CreateAdd(B.CreateShl(x1, X.samples >= 4 ? 1 : 0), dy);
     };
