@@ -1,0 +1,2 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-22 12:11:11.300 Df log[2737:4cfa] [com.apple.log:] log run noninteractively, parent: 2735 (bash), args: '/usr/bin/log' 'show' '--last' 'boot' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "compiled again without optimization"'
