@@ -18,7 +18,8 @@ compilación sin fin de shaders Metal, nombre de la GPU y Asphalt 8.
 |---|---|
 | Preparar reinicio18 (Terminal, registro limitado, contadores 8879209a, tile MSAA, PolyStrata; NMHDA solo si hay arreglo) | Cerrar el reinicio único |
 | Causa y arreglo del cuelgue de NMHDA | Completar audio HDMI y pantalla |
-| PolyStrata: resultados de `gemv` y compilación; filas M/S de la auditoría; Safari | Superar el Metal de la referencia |
+| PolyStrata (reinicio18, con GPU): validar 0x1204 y exp2/MUFU (flash MMA); repetir `gemv_parity` (en CPU el traductor da bien, `tools/oraculo-cpu`); muestra del proceso cuando `poly_mm_m3` no termina | Superar el Metal de la referencia | sin validar físicamente |
+| Safari con GPU: probar `sudo metal/install/nvgmetal_safari.sh install` (opt-in, sin probar, necesita Filesystem Protections desactivadas) | Superar el Metal de la referencia | solo en el Mac |
 | PolyStrata en Intel Mac: setup | Portar PolyStrata a Mac Intel |
 | CUPTI (compila en CI; sin probar en GPU) y guía de otros motores | Completar las librerías de CUDA |
 | Pestañas de Brave, recuperación de GPU, rendimiento y arquitectura | Recuperar la GPU tras un fallo real |
