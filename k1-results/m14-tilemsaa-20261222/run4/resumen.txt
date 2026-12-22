@@ -1,0 +1,13 @@
+run4: f6278552e, NVGMetal 790d72d673313822, sin instalar
+inicio 2026-12-22T07:37:43Z
+fin 2026-12-22T07:37:57Z
+tile rc=0
+render rc=0
+compute rc=0
+bgra8 twin: PASS 0/7000 wrong, first pixel 64 128 223, status 4 
+bgra8 direct: PASS 0/7000 wrong, first pixel 64 128 223, status 4 
+srgb: PASS 0/7000 wrong, first pixel 136 187 241, status 4 
+bgra8 4x: PASS 0/7000 wrong, first pixel 64 128 80, status 4 
+bgra8 8x: PASS 0/7000 wrong, first pixel 64 128 143, status 4 
+NVGMETAL_TILE PASS
+render 322/322 PASS, compute 63/63 PASS, Xid 0, rmt refused 0
