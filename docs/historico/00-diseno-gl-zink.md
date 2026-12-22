@@ -1,6 +1,6 @@
 # NVGGL: diseño de OpenGL sobre el Vulkan propietario
 
-> **Nota (22-dic-2026):** Histórico: la ruta Mesa Zink se sustituyó por el GL propietario de NVIDIA (NVGGL). El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+> **Nota (22-dic-2026):** Histórico: la ruta Mesa Zink se sustituyó por el GL propietario de NVIDIA (NVGGL) y su código se quitó el 22-dic. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../PENDIENTES.md).
 
 Decisión de partida (Isaac, 10-dic): reescribir hasta la paridad funcional con la referencia (`docs/historico/PARIDAD-REFERENCIA.md`, fila
 «OpenGL/Zink»), con la pila propia. Reglas: no simular GPU, RM ni fences; no parchear librerías NVIDIA; no anunciar lo

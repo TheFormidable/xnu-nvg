@@ -60,8 +60,8 @@ Pantalla sin código y de baja prioridad, sin hilo: emitir HDR, HiDPI sobre el p
 
 ## 5. Limpieza (sin hilo)
 
-- PC1 IOSurface solo P1 en VRAM; PC3 quitar Zink; PC5 retirar paginador opt-in; PC6 capas Linux duplicadas; PC7 código repetido;
+- PC1 IOSurface solo P1 en VRAM; PC3 presentar la IOSurface sin blit extra (Zink ya quitado); PC5 retirar paginador opt-in; PC6 capas Linux duplicadas; PC7 código repetido;
   PC8 sacar traductor de `research/`; PC10 tabla única de interruptores `NVG_*`; PC11 terminar de partir `vfd.c`/`air2nvvm.cpp`.
-- PC9: `k1-results/` pesa 1,4 GB.
-- 12 ramas en GitHub y la PR #285 abierta desde el 19-dic (probablemente superada; sin confirmar).
+- PC9: el árbol bajó de 1,4 GB a 625 MB (d6de726c).
+- Ramas y PR #285: pendientes de que Isaac ejecute el comando del hilo «Limpiar el repositorio».
 - `~/xnu-nvg` del Mac con conflictos sin resolver (nota del 21-dic).
