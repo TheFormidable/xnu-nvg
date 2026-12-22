@@ -1,0 +1,10 @@
+poly_mm_m3.metal:520:28: warning: unused variable 'ksigns64' [-Wunused-const-variable]
+GGML_TABLE_BEGIN(uint64_t, ksigns64, 128)
+                           ^
+poly_mm_m3.metal:1120:26: warning: unused variable 'kvalues_iq4nl' [-Wunused-const-variable]
+GGML_TABLE_BEGIN(int8_t, kvalues_iq4nl, 16)
+                         ^
+poly_mm_m3.metal:1125:26: warning: unused variable 'kvalues_fp4' [-Wunused-const-variable]
+GGML_TABLE_BEGIN(int8_t, kvalues_fp4, 16)
+                         ^
+3 warnings generated.

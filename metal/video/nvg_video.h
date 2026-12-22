@@ -110,7 +110,7 @@ int nvg_vdec_read(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t
  * surface's pages. key (not 0) names the memory dst lies in, the CVPixelBuffer's IOSurface, which keep->keep(key) holds
  * (retains) for as long as the import of its pages is kept for the next frames; keep->drop(key) lets it go. key 0: the
  * import is made for this frame only. NVG_VIDEO_E_UNSUPPORTED: these pages cannot be imported (alignment, no extension,
- * odd crop); the caller then uses nvg_vdec_read. Opt-in: NVGVIDEO_HOST=1 (reinicio14: Angry Birds video flicker). */
+ * odd crop); the caller then uses nvg_vdec_read. On by default; NVGVIDEO_HOST=0 turns it off. */
 typedef struct nvg_host_keep { void *ctx; void (*keep)(void *ctx, uint64_t key); void (*drop)(void *ctx, uint64_t key); } nvg_host_keep;
 int nvg_vdec_read_host(nvg_vdec *d, const nvg_frame *f, uint8_t *dst[2], const size_t stride[2], uint64_t key,
                        const nvg_host_keep *keep, char *why, size_t why_len);

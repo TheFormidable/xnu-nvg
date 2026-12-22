@@ -1,0 +1,55 @@
+FIRMWARE_PROFILE PASS version=620.85.02 files=4
+AIR2NVVM_BUILD PASS LLVM 20.1.8 (static, /opt/local/libexec/llvm-20/bin/llvm-config) d6fc82f8aff7f4aa
+PASS air2nvvm
+ABI_RUNTIME_BUILD PASS: /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_abi.dylib
+PASS test_vkredirect (0 fallos)
+INPROC_INVENTORY PASS /Users/ike/xnu-nvg-work/wt-diario/build/inproc-inventory
+INPROC_MANIFEST PASS modules=5 sha256=5bf85674081b317b3ad4de7f43549ee547a0e172211dc037e5d3de653154d200 totals={"D": 11, "H": 108, "I": 10, "N": 805, "S": 11, "T": 3, "Z": 20}
+INPROC_OPTIONAL_MANIFEST PASS module=libcuda.so.620.85.02 sha256=945a26dc3cd8fcd8852677271f7b4815cf5e3cf4743d4c1cce2c989fa6930c87 base=5bf85674081b317b totals={"H": 28, "N": 217, "S": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-rtcore.so.620.85.02 sha256=dc753a77e8ea58e9dbe65441214d28f2350d531ec1c7bf38c0e614c97aca516b base=5bf85674081b317b totals={"D": 3, "H": 24, "N": 208, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ptxjitcompiler.so.620.85.02 sha256=30044af9114e419bff566a0aed115cd33dfccd32650cd31f54e3c83276d838d3 base=5bf85674081b317b totals={"H": 19, "N": 97, "S": 3, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvoptix.so.620.85.02 sha256=bec1fd8618b32ab07480e1f9ccafb73b76e8a74e01a560bcc99b758fca2a9298 base=5bf85674081b317b totals={"D": 1, "H": 33, "N": 303, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvrtc.so.12 sha256=fa68f6ccf56fe2b68f585cddc2d7a1df488e19b4937f705eea04f0269a034b46 base=5bf85674081b317b totals={"D": 3, "H": 30, "N": 266, "S": 3, "T": 1, "Z": 5}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvrtc-builtins.so.12.9 sha256=72c0a7a210255ae8e9324d8a2e090924439a2356556754f27d61ed2b01fb7a4a base=5bf85674081b317b totals={"N": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcudart.so.12 sha256=e18af78a57b991d14c5d99ca98cacce6f004e4ed6382467f838606f5c8333c4e base=5bf85674081b317b totals={"D": 1, "H": 14, "N": 138, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcublasLt.so.12 sha256=b5e8902a1f604d5215280da2c8b63b6b1fdd9a0918bf9b04e3702b04f1e32a69 base=5bf85674081b317b totals={"D": 23762, "H": 24, "N": 216, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libcublas.so.12 sha256=b55b98a4810f2e1267c68c3398602eb43ad460b530a6f48fcabb6865ad09491c base=5bf85674081b317b totals={"D": 53, "H": 24, "I": 77, "N": 207, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ml.so.620.85.02 sha256=741d9ceb7159655d0f485ba50f6c4a0b35ff8b286d2bff5919ddd876028f0130 base=5bf85674081b317b totals={"H": 27, "I": 9, "N": 189, "S": 2, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvfatbin.so.12 sha256=c35f439cce84e60fe2df9a614e5ae7d51b64a338ebc0375a7f94f9ba809ecbd9 base=5bf85674081b317b totals={"D": 1, "H": 24, "N": 161, "S": 3, "T": 1, "Z": 10}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvJitLink.so.12 sha256=96aec672245e6a225b1fadec44d0109f4a5c10bdc502b318c6c0fd544604308c base=5bf85674081b317b totals={"D": 3, "H": 30, "N": 253, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx.so.620.85.02 sha256=f6ca93175c0241591f9c0d7b76f8aa50b4293432be805e4983fdfffb07948307 base=5bf85674081b317b totals={"D": 1, "H": 32, "N": 174, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-dlss.so.310.9.16 sha256=ca5734375730585073b5697ff3f3f771e987f838fd9250609c8d0b294a33fd28 base=5bf85674081b317b totals={"D": 1, "H": 17, "N": 94, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvg_ngx_probe.so sha256=3f3f72ad97ba9595526c5b7de1c8f43aa3f15c35dc5d75d404ebf6d900e1dda5 base=5bf85674081b317b totals={"D": 2, "H": 17, "N": 56, "S": 2, "T": 1, "Z": 14}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-dlssd.so.310.9.16 sha256=7467e4d60e6577f38c2e64ff9de7e9ffbe68eb8c3a44323e0453765928ac2470 base=5bf85674081b317b totals={"D": 1, "H": 17, "N": 92, "S": 3, "T": 1, "Z": 3}
+INPROC_OPTIONAL_MANIFEST PASS module=libnvidia-ngx-builtin-dlssd.so.310.9.0 sha256=3cf4b0633257b797d8c20a608055c41da4d2d40642c6c40740f90563eb89087a base=5bf85674081b317b totals={"D": 1, "H": 17, "N": 92, "S": 3, "T": 1, "Z": 3}
+INPROC_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_vulkan.dylib
+PASS native-runtime
+NGI_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_ngi.dylib
+NGI_BUILD_ONLY PASS: test executable compiled, not run
+PASS native-ngi
+PASS native-tools
+CAPS_DUMP_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvg_caps_dump
+PASS vulkan-caps-tool
+ICD_CAPS_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/icd_caps
+PASS icd-caps-tool
+PB_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/test_pipeline_binary c1f4bff2d3f163ff
+PASS s3-pipeline-binary
+K1 BUILD PASS
+PASS nvgrm-plus-uvm
+check every undefined symbol resolves: KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by /Users/ike/xnu-nvg-work/wt-diario/build/reinicio17-usb/b/kernel/nvgrm/XnuNvgRM.kext
+D2 BUILD PASS
+PASS nvgdisplay
+PASS nvgframebuffer
+check vtables (family probe): PASS: 0 errors
+check vtables (kext classes): PASS: 0 errors
+check vtables (A8 contexts): PASS: 0 errors
+check vtables (RMT front): PASS: 0 errors
+NVGA A3m BUILD PASS
+PASS nvgaccelerator
+NVGA A3a BUILD PASS
+PASS nvgacontrol
+NVGMETAL_BUILD PASS eb7fd513dc836fab /Users/ike/xnu-nvg-work/wt-diario/build/reinicio17-usb/b/metal/NVGMetal.bundle (MTLIOAccelDevice import: 1)
+PASS nvgmetal
+NVGMETAL_PACK PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio17-usb/b/metal/install/NVGMetal.bundle normal driver 620.85.02 frontal 2e7f2ae54a4a0c64 2801 MiB
+PASS nvgmetal-package
+NVG_BUILD_ONLY PASS: compilation complete; no tests, GPU execution, install, or EFI/USB writes

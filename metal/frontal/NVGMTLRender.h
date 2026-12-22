@@ -10,6 +10,9 @@ struct nvg_render_pipeline;
 
 @interface NVGMTLRenderPipelineState : NSObject <MTLRenderPipelineState>
 @property (nonatomic, readonly) struct nvg_render_pipeline *core;
+/* a tile pipeline's kernel for the pass's tile size, built once per size */
+- (uint32_t)nvgTileSamples;   /* the descriptor's rasterSampleCount */
+- (NVGMTLComputePipelineState *)nvgTileKernelWidth:(NSUInteger)w height:(NSUInteger)h error:(NSError **)error;
 @end
 
 struct nvg_depth_stencil_desc;
@@ -21,6 +24,11 @@ struct nvg_depth_stencil_desc;
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb;
 - (struct nvg_cmd *)core;
 - (NVGMTLCommandBuffer *)nvgCommandBuffer;
+- (void)refuse:(NSString *)what;   /* the command buffer fails with the reason */
 - (void)nvgSampleAtEnd:(MTLRenderPassDescriptor *)d;   /* counter samples of the pass, taken again after it ends */
+@end
+@interface NVGMTLRenderCommandEncoder (Tile)   /* NVGMTLTile.m */
+- (void)nvgSetTilePipeline:(NVGMTLRenderPipelineState *)p;
+- (void)nvgSetTileWidth:(NSUInteger)w height:(NSUInteger)h;   /* the pass descriptor's; 0: 32 */
 @end
 #endif

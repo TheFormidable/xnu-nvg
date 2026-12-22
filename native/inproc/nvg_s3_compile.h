@@ -31,7 +31,8 @@ struct nvg_s3_compiler *nvg_s3_compiler_create(nvg_s3_lookup_fn lookup, nvg_s3_g
 void nvg_s3_compiler_destroy(struct nvg_s3_compiler *c);
 
 enum { NVG_S3_COMPILE_OK = 0, NVG_S3_COMPILE_BAD_GLVC = 1, NVG_S3_COMPILE_DESERIALIZE = 2, NVG_S3_COMPILE_FAILED = 3,
-       NVG_S3_COMPILE_NO_NVUC = 4, NVG_S3_COMPILE_NO_MEMORY = 5 };
+       NVG_S3_COMPILE_NO_NVUC = 4, NVG_S3_COMPILE_NO_MEMORY = 5,
+       NVG_S3_COMPILE_TIMEOUT = 6 };   /* NVIDIA's compiler did not return within NVG_COMPILE_TIMEOUT seconds (nvg_s3_compile.c) */
 
 /* The NVuc of glvc, copied into *nvuc (malloc'd, the caller frees it) with its size in *nvuc_len, normalized
  * (nvg_s3_nvuc_normalize: section pointers as offsets, so equal compiles give equal bytes in any process). Serialized: the

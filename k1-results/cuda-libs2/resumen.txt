@@ -1,0 +1,1 @@
+cudnn rc=4 CUDA_LIBS cudnn FAIL cudnnCreateTensorDescriptor(&t) = 3009

@@ -126,9 +126,11 @@ static int efd_unref(nvg_vfd token){
     if(a>=0){int saved=errno;close(a);close(b);errno=saved;}
     return rc;
 }
+static void tfd_flush(nvg_vfd token);
 static ssize_t efd_read(nvg_vfd token,void *buf,size_t n){
     if(n<8)return fail(22);
     if(!buf)return fail(14);
+    tfd_flush(token);
     pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int rc=0;uint64_t v=0;
     while(o&&!o->count&&!o->nonblock)pthread_cond_wait(&o->changed,&efd_lock);
     if(!o)rc=9;
@@ -193,6 +195,26 @@ static void tfd_forget(nvg_vfd token){
     pthread_cond_broadcast(&tfd_changed);
     pthread_mutex_unlock(&tfd_lock);
 }
+/* Adds the expirations due at `now` to the timer's counter. Called with tfd_lock held. */
+static void tfd_expire(struct tfd *t,uint64_t now){
+    if(!t->used||!t->next||t->next>now)return;
+    uint64_t n=1;
+    if(t->interval){n+=(now-t->next)/t->interval;t->next+=n*t->interval;}else t->next=0;
+    pthread_mutex_lock(&efd_lock);
+    struct efd *o=efd_get(t->token);
+    if(!o)t->used=0;
+    else{o->count=UINT64_MAX-1-o->count<n?UINT64_MAX-1:o->count+n;(void)efd_sync(o);pthread_cond_broadcast(&o->changed);}
+    pthread_mutex_unlock(&efd_lock);
+}
+/* A read sees every expiration up to now, as on Linux, even if the host woke the timer thread late. */
+static void tfd_flush(nvg_vfd token){
+    pthread_mutex_lock(&efd_lock);struct efd *o=efd_get(token);int timer=o&&o->timer;pthread_mutex_unlock(&efd_lock);
+    if(!timer)return;
+    pthread_mutex_lock(&tfd_lock);
+    uint64_t now=tfd_now(CLOCK_MONOTONIC);
+    for(int i=0;i<TFD_LIMIT;i++)if(tfds[i].used&&tfds[i].token==token)tfd_expire(&tfds[i],now);
+    pthread_mutex_unlock(&tfd_lock);
+}
 static void *tfd_main(void *unused){
     (void)unused;
     pthread_mutex_lock(&tfd_lock);
@@ -201,22 +223,21 @@ static void *tfd_main(void *unused){
         for(int i=0;i<TFD_LIMIT;i++){
             struct tfd *t=&tfds[i];
             if(!t->used||!t->next)continue;
-            if(t->next<=now){
-                uint64_t n=1;
-                if(t->interval){n+=(now-t->next)/t->interval;t->next+=n*t->interval;}else t->next=0;
-                pthread_mutex_lock(&efd_lock);
-                struct efd *o=efd_get(t->token);
-                if(!o)t->used=0;
-                else{o->count=UINT64_MAX-1-o->count<n?UINT64_MAX-1:o->count+n;(void)efd_sync(o);pthread_cond_broadcast(&o->changed);}
-                pthread_mutex_unlock(&efd_lock);
-            }
+            tfd_expire(t,now);
             if(t->used&&t->next&&(!first||t->next<first))first=t->next;
         }
         if(!first)pthread_cond_wait(&tfd_changed,&tfd_lock);
         else{
+#ifdef __APPLE__
+            /* relative wait: a step of the wall clock must not move the deadline */
+            uint64_t left=first-now;
+            struct timespec rel={(time_t)(left/1000000000ull),(long)(left%1000000000ull)};
+            (void)pthread_cond_timedwait_relative_np(&tfd_changed,&tfd_lock,&rel);
+#else
             uint64_t wall=tfd_now(CLOCK_REALTIME)+(first-now);
             struct timespec until={(time_t)(wall/1000000000ull),(long)(wall%1000000000ull)};
             (void)pthread_cond_timedwait(&tfd_changed,&tfd_lock,&until);
+#endif
         }
     }
     return NULL;

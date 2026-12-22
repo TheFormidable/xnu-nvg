@@ -99,7 +99,8 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
         if((x.cls==0x79u||x.cls==0x5u)&&x.params&&!x.flags&&!x.rights&&(!x.size||x.size==24)){
             struct {uint32_t client,resource,cls,index;uint64_t data;} p={0};mach_vm_size_t copied=0;
             if(mach_vm_read_overwrite(mach_task_self(),x.params,sizeof(p),(mach_vm_address_t)(uintptr_t)&p,&copied)==KERN_SUCCESS&&copied==sizeof(p))
-                fprintf(stderr,"NVG_RM_EVENT_INPUT diagnostic_only=1 client=0x%x resource=0x%x class=0x%x index=0x%x data_present=%u\n",p.client,p.resource,p.cls,p.index,!!p.data);
+                nvg_note_trail("NVG_RM_EVENT_INPUT diagnostic_only=1 client=0x%llx resource=0x%llx class=0x%llx index=0x%llx data_present=%llu",
+                    p.client,p.resource,p.cls,p.index,!!p.data);
         }
         /* Diagnostic only: the current standalone channel path does not
          * establish ownership for ICD clients. Capture the reviewed scalar
@@ -220,10 +221,8 @@ static int alloc64(int fd,struct nvg_rm_alloc64 *arg){
 #else
         memcpy(&p,(const void*)(uintptr_t)x.params,sizeof(p));
 #endif
-        {int saved=errno;
-        fprintf(stderr,"NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x%x parent=0x%x object=0x%x event_client=0x%x resource=0x%x class=0x%x index=0x%x data=%llu\n",
-                x.root,x.parent,x.object,p.client,p.resource,p.cls,p.index,(unsigned long long)p.data);
-        errno=saved;}
+        nvg_note_trail("NVG_RM_EVENT_INPUT diagnostic_only=0 client=0x%llx parent=0x%llx object=0x%llx event_client=0x%llx resource=0x%llx class=0x%llx index=0x%llx data=%llu",
+            x.root,x.parent,x.object,p.client,p.resource,p.cls,p.index,p.data);
         struct nvg_rm_alloc a={.root=x.root,.parent=x.parent,.object=x.object,.cls=x.cls,.params=(uintptr_t)&p,.size=sizeof(p),.status=x.status};
         int rc=nvg_guest_alloc_event(fd,&a,p.data);
         if(!rc)arg->status=a.status;

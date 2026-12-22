@@ -52,6 +52,7 @@ struct nvg_texture {
 
 /* A texture with its own memory. 0, or a VkResult (< 0), or -1 for a descriptor Metal or the device refuses (why). */
 int nvg_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc, struct nvg_texture **out, char *why, size_t why_len);
+int nvg_texture_is_storage(const struct nvg_texture *);   /* shaders can write it as it is */
 /* A texture over memory the caller owns and keeps alive longer than the texture: an IOSurface plane imported by the
  * presentation package (VkDeviceMemory from VkImportMemoryFdInfoKHR), a heap's range. row_bytes: the linear layout's
  * row pitch, or 0 for an optimal-tiling image. */

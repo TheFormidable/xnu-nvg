@@ -375,6 +375,31 @@ void nvg_blit_generate_mipmaps(struct nvg_cmd *c, struct nvg_texture *t)
     }
 }
 
+/* A 1:1 copy of one level and slice that converts between colour formats (vkCmdBlitImage: sRGB decoded and encoded):
+ * the tile functions' twins of attachments that cannot be storage images themselves. */
+void nvg_blit_convert(struct nvg_cmd *c, struct nvg_texture *src, uint32_t src_slice, uint32_t src_mip, struct nvg_texture *dst,
+                      uint32_t dst_slice, uint32_t dst_mip, uint32_t width, uint32_t height)
+{
+    struct tdev *td;
+    if (c->error || !(td = tdc(c))) return;
+    if (!src || !dst || src->image == dst->image) { nvg_cmd_fail(c, -1, "converting copy needs two textures"); return; }
+    nvg_tex_pin(c, src); nvg_tex_pin(c, dst);
+    if (transfer_usage(c, src, VK_IMAGE_USAGE_TRANSFER_SRC_BIT) || transfer_usage(c, dst, VK_IMAGE_USAGE_TRANSFER_DST_BIT)) return;
+    if (!(tpkg(src)->fmt.features & 0x400) || !(tpkg(dst)->fmt.features & 0x800)) {   /* BLIT_SRC, BLIT_DST */
+        nvg_cmd_fail(c, -1, "converting copy %s to %s: the driver cannot blit it", tpkg(src)->fmt.name, tpkg(dst)->fmt.name); return;
+    }
+    struct nvg_hz_use u[2] = {
+        nvg_texture_use(src, src_mip, 1, src_slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
+        nvg_texture_use(dst, dst_mip, 1, dst_slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
+    if (nvg_cmd_point(c, u, 2)) return;
+    VkImageBlit b = { { VK_IMAGE_ASPECT_COLOR_BIT, nvg_tex_mip(src, src_mip), nvg_tex_layer(src, src_slice), 1 },
+                      { { 0, 0, 0 }, { (int32_t)width, (int32_t)height, 1 } },
+                      { VK_IMAGE_ASPECT_COLOR_BIT, nvg_tex_mip(dst, dst_mip), nvg_tex_layer(dst, dst_slice), 1 },
+                      { { 0, 0, 0 }, { (int32_t)width, (int32_t)height, 1 } } };
+    td->vk.CmdBlitImage(nvg_cb_vk(c->cb), src->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->image,
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, VK_FILTER_NEAREST);
+}
+
 /* ---- argument tables: textures and samplers per stage (the device's argument hook, slot NVG_EXT_TEXTURE) ----------- */
 struct tstage {
     struct nvg_texture *tex[NVG_BIND_TEXTURE_COUNT];

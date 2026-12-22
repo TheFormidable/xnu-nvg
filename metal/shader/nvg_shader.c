@@ -14,6 +14,7 @@
 #include "../../shader/nvvm_graphics/interpose/layout_resolve.h"   /* lr_load, lr_resolve (the hook's own) */
 #include "nvg_s3_blob.h"   /* nvg_s3_state_compute_used, nvg_s3_state_graphics_used, nvg_s3_nvuc_memory */
 #include "nvg_s3_compile.h"
+#include "../../include/nvg_log.h"
 
 struct nvg_shader {
     struct nvg_s3_compiler *cc;
@@ -477,7 +478,7 @@ static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int 
         return NVG_SHADER_OK;
     }
 
-    int no_spill = 0;
+    int no_spill = 0, no_opt = 0;
 again:;
     struct air2nvvm_out t;
     int r = air2nvvm_translate(fn->air, fn->air_len, n, a, &t);
@@ -555,6 +556,21 @@ again:;
     air2nvvm_out_free(&t);
     struct nvg_s3_compile_info ci;
     int c = nvg_s3_compile_info(s->cc, out->glvc, out->glvc_len, &out->nvuc, &out->nvuc_len, &ci);
+    /* NVIDIA's optimizer never returns on some kernels (nvg_s3_compile.c): the same stage at NVVM_OPT_LEVEL_NONE
+     * compiles in a second and computes the same, only slower. Cached under the first attempt's key, so once. */
+    if (c == NVG_S3_COMPILE_TIMEOUT && !no_opt) {
+        for (int i = 0; i + 1 < n; i++) if (!strcmp(a[i], "--opt")) a[i + 1] = "NONE";
+        no_opt = 1;
+        fprintf(stderr, "nvg_shader: %s: NVIDIA's compiler did not return; compiled again without optimization\n",
+                fn->entry ? fn->entry : "(the entry)");
+#ifdef __APPLE__
+        /* stderr goes nowhere in WindowServer; tools/tanda/80-mtl-compilacion.sh counts these lines */
+        nvg_log("NVGMetal: %s: NVIDIA's compiler did not return; compiled again without optimization",
+                fn->entry ? fn->entry : "(the entry)");
+#endif
+        nvg_shader_stage_free(out);
+        goto again;
+    }
     if (c) { out->error = fmt("nvg_s3_compile %d", c); return c == NVG_S3_COMPILE_NO_MEMORY ? NVG_SHADER_NO_MEMORY : NVG_SHADER_COMPILE; }
     uint32_t kind = 0;
     /* section 0x3c: NVIDIA's compiler spilled registers to shared memory, which the state words of no export cover.

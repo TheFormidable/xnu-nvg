@@ -189,6 +189,7 @@ char *nvg___nl_langinfo_l(int item,void *l){
             fail(95);return (char*)"";
     }
 }
+char *nvg_nl_langinfo(int item){return nvg___nl_langinfo_l(item,&c_locale);}   /* libstdc++ */
 /* C locale is stateless, so Linux's 8-byte mbstate_t never stores native
  * state. Reject noninitial state, and preserve caller pointers on size queries. */
 static int initial(const void *state){

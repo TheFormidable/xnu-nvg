@@ -1,0 +1,17 @@
+run3: 8cdcccd9a, NVGMetal 8be10fc5ecc94cf2
+inicio 2026-12-22T07:17:00Z
+fin 2026-12-22T07:17:14Z
+tile rc=1
+render rc=0
+compute rc=0
+bgra8 twin: PASS 0/7000 wrong, first pixel 64 128 223, status 4 
+bgra8 direct: PASS 0/7000 wrong, first pixel 64 128 223, status 4 
+srgb: PASS 0/7000 wrong, first pixel 136 187 241, status 4 
+bgra8 4x: FAIL 1/7000 wrong, first pixel 64 128 80, status 4 
+bgra8 8x: FAIL 1/7000 wrong, first pixel 64 128 143, status 4 
+NVGMETAL_TILE FAIL
+render 322/322 PASS, compute 63/63 PASS, Xid 0, rmt refused 0
+
+dump/ (tile_dump.m = la sonda + volcado por muestra; KEEP=1 usa StoreAndMultisampleResolve), 07:32:23Z-07:32:27Z, Xid 0:
+- resolve (como la sonda, MultisampleResolve): la textura multimuestra queda indefinida (basura/ceros): el fallo por muestra de la sonda es de la propia sonda
+- keep: 4x PASS muestra a muestra (s0..s3 = 32,64,96,127); 8x: el indice hw s lee el rojo que escribio la muestra tile [4,3,7,1,2,0,6,5] (s0=159 s1=127 s2=255 s3=64 s4=96 s5=32 s6=223 s7=191); solo s6 coincide; resolve 8x correcto (143)

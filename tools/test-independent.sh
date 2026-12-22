@@ -72,10 +72,10 @@ run() {
 }
 
 run abi-runtime-load bash "$ROOT/native/build_abi_runtime.sh"
-run abi-unit-suite bash "$ROOT/native/test_abi_runtime.sh"
-run tls-suite bash "$ROOT/native/test_tls.sh"
-run rmt-abi-suite bash "$ROOT/native/test_rmt_table.sh"
-run s3-host-suite bash "$ROOT/native/test_s3_blob.sh"
+run abi-unit-suite bash "$ROOT/native/tests/test_abi_runtime.sh"
+run tls-suite bash "$ROOT/native/tests/test_tls.sh"
+run rmt-abi-suite bash "$ROOT/native/tests/test_rmt_table.sh"
+run s3-host-suite bash "$ROOT/native/tests/test_s3_blob.sh"
 run nvml-fixture "$BUILD/test_nvml"
 run ngi-refusal-suite env -u NVG_RUNTIME_LIB bash "$ROOT/native/build_ngi.sh"
 run air2nvvm-fixtures bash "$ROOT/shader/nvvm_graphics/air2nvvm/build_macos.sh"

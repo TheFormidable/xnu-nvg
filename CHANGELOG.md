@@ -2,6 +2,28 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 22-dic-2026: reinicio16c y reinicio17
+
+- reinicio16c: arreglados los rectángulos negros (binds de 2 MiB repetidos con páginas de 64 KiB). Tanda 79/0/11, 0 Xid.
+- reinicio17 (final56, b54c34d7), arrancado limpio: tile shading (también MSAA) y convolución de MPSGraph. Tanda instalada 78 PASS, 1 FAIL (de tiempo), 11 SKIP, 0 Xid, sin pánicos.
+- Librerías CUDA opcionales: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 (08:23Z, sobre reinicio17) pasan una prueba básica en GPU.
+- Nueva guía [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
+- Conocido: activar el audio HDMI (NMHDA) colgó el Mac (08:27Z); queda para reinicio18 y sale de la v0.1.0.
+- Conocido: Terminal a veces no redibuja; reproducido con `tools/f4sonda` (8/8), arreglo 09917926 sin instalar.
+- [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/DECISIONES-22DIC.md](docs/DECISIONES-22DIC.md) recogen lo que falta y lo decidido.
+- Historial del repositorio reescrito para quitar capturas de escritorio: hay que clonar de nuevo y nunca fusionar el historial viejo.
+
+## 22-dic-2026: reinicio16
+
+- reinicio16 sin NMHDA (reinicio16b) es el arranque actual, sobre 620.85.02: tanda 79 PASS, 0 FAIL, 11 SKIP, 0 Xid y 0 pánicos. DPMS y CUDA sin repetir.
+- Isaac confirma Ajedrez, un vídeo y el nombre RTX 5050 (el que da el RM) en Acerca de este Mac.
+- El primer arranque, con NMHDA (audio HDMI), se quedó sin escritorio. NMHDA queda fuera; su freno (no engancharse al arrancar) está sin probar. El sonido por HDMI sigue sin funcionar.
+- Ray tracing de Metal por defecto en las apps que crean estructuras de aceleración (58/58 en GPU), con curvas, instancias indirectas e `intersection_query`.
+- PB7: textura nula, `air.atomic.fence`, arrays de buffers y funciones visibles.
+- En la rama, apagados y sin probar en GPU: HiDPI, controles de color y HDR10.
+- El paquete ya no lleva binarios de NVIDIA: se sacan del `.run` oficial verificado al instalar.
+- Limpieza: fuera el paginador y la ruta de copia P2 de IOSurface; el traductor de shaders pasa a `shader/nvvm_graphics`.
+
 ## 22-dic-2026: ray tracing, CUDA sobre 620.85.02 y repaso de la documentación
 
 - CUDA y OptiX validados sobre 620.85.02 (37 PASS, 0 Xid). Qwen 33/33 capas a ~53 tokens/s.

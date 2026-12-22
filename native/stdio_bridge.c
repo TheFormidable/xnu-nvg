@@ -84,6 +84,7 @@ FILE *nvg_fopen(const char *p,const char *m){
     int old=begin();FILE *v=fopen(p,m);end(old);return v;
 }
 FILE *nvg_fopen64(const char *p,const char *m){return nvg_fopen(p,m);}
+FILE *nvg_tmpfile(void){int old=begin();FILE *v=tmpfile();end(old);return v;}   /* cuSOLVER */
 FILE *nvg_fdopen(int fd,const char *m){
     if(!mode_ok(m)){invalid();return NULL;}
     int old=begin();FILE *v=fdopen(fd,m);end(old);return v;

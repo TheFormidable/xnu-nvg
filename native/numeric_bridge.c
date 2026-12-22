@@ -54,6 +54,9 @@ UNARY(double,tanh)
 UNARY(float,acosf)
 UNARY(float,cosf)
 UNARY(float,expf)
+UNARY(float,exp2f)
+UNARY(float,expm1f)
+UNARY(float,log1pf)
 UNARY(float,sinf)
 UNARY(float,tanf)
 BINARY(double,atan2)
@@ -68,6 +71,7 @@ PLAIN(double,logb)
 PLAIN(double,round)
 PLAIN(double,trunc)
 PLAIN(float,ceilf)
+PLAIN(float,fabsf)
 PLAIN(float,floorf)
 PLAIN(float,truncf)
 /* Linux domain/pole errors must not depend on Darwin libm's errno policy
@@ -174,6 +178,7 @@ INTCONV(long long,strtoll)
 INTCONV(unsigned long long,strtoull)
 FPCONV(double,strtod)
 FPCONV(float,strtof)
+FPCONV(long double,strtold)
 char *nvg_strdup(const char *s){
     size_t n=strlen(s);
     if(n>=PTRDIFF_MAX){*nvg_errno_location()=12;return NULL;}
@@ -193,3 +198,14 @@ float nvg_roundf(float a){return roundf(a);}
 /* libgcc's 128-bit unsigned division (cuBLAS): the host compiler's own, same ABI (two 128-bit integers by value) */
 unsigned __int128 nvg___udivti3(unsigned __int128 a,unsigned __int128 b){return a/b;}
 float nvg_fmaf(float a,float b,float c){return fmaf(a,b,c);}   /* cuBLAS */
+/* cuRAND, cuSOLVER, NPP and libstdc++ */
+double nvg_fmin(double a,double b){return fmin(a,b);}
+float nvg_frexpf(float x,int *e){return frexpf(x,e);}
+long double nvg_frexpl(long double x,int *e){return frexpl(x,e);}
+int nvg___isnan(double x){return isnan(x)?1:0;}
+/* glibc x86 rounding modes (the x87 control word's bits); Darwin x86-64 uses the same values */
+int nvg_fegetround(void){int m=fegetround();return m==FE_DOWNWARD?0x400:m==FE_UPWARD?0x800:m==FE_TOWARDZERO?0xc00:0;}
+int nvg_fesetround(int m){
+    if(m&~0xc00)return 1;
+    return fesetround(m==0x400?FE_DOWNWARD:m==0x800?FE_UPWARD:m==0xc00?FE_TOWARDZERO:FE_TONEAREST);
+}

@@ -56,6 +56,9 @@ PATH_OP(chdir,chdir(p),(const char *p),p)
 PATH_OP(rename,rename(from,p),(const char *from,const char *p),from&&p)
 PATH_OP(rmdir,rmdir(p),(const char *p),p)
 PATH_OP(mkfifo,mkfifo(p,(mode_t)(mode&07777u)),(const char *p,unsigned mode),p)
+/* libstdc++ (std::filesystem). */
+PATH_OP(link,link(from,p),(const char *from,const char *p),from&&p)
+PATH_OP(truncate,truncate(p,(off_t)len),(const char *p,int64_t len),p)
 int nvg_access(const char *p,int mode){
     int rc;
     if(!p)rc=fail(14);

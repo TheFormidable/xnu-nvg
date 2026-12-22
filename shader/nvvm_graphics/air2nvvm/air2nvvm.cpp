@@ -41,6 +41,7 @@
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Analysis/ConstantFolding.h"
+#include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/ValueTracking.h"
 #include "llvm/IR/ReplaceConstant.h"
 #include "llvm/Transforms/Utils/Local.h"
@@ -1046,9 +1047,10 @@ struct Lower {
           if (!c || !c->getCalledFunction() || c->getArgOperand(0)->stripPointerCasts() != ld) continue;
           StringRef nm = c->getCalledFunction()->getName();
           bool wr = nm.starts_with("air.write_texture_"), rd = nm.starts_with("air.read_texture_");
+          bool at = nm.starts_with("air.atomic_") && nm.contains("_texture_");   // read_write textures only: the storage heap
           auto *acc = (wr || rd) ? dyn_cast<ConstantInt>(c->getArgOperand(c->arg_size() - 1)) : nullptr;
-          if (wr || (rd && acc && acc->getZExtValue() >= 2)) storage = true;
-          if (fn.empty() && (wr || rd || nm.starts_with("air.sample_") || nm.starts_with("air.gather_"))) fn = nm;
+          if (wr || at || (rd && acc && acc->getZExtValue() >= 2)) storage = true;
+          if (fn.empty() && (wr || rd || at || nm.starts_with("air.sample_") || nm.starts_with("air.gather_"))) fn = nm;
           // a handle only sized (get_width/height/... of a texture_2d...): the query's name carries the texture type
           if (fn.empty() && nm.starts_with("air.get_") && (nm.contains("_texture") || nm.contains("_depth"))) fn = nm;
         }
@@ -1214,7 +1216,6 @@ struct Lower {
     if (name.starts_with("air.atomic_") && name.contains("_texture_")) {
       TexInfo &t = texOf(arg(0), "texture atomic");
       if (!t.storage) fail("resource", "atomic on a texture not declared access::read_write");
-      if (t.dyn) fail("resource", "texture atomics on a texture from an argument buffer are not translated yet");
       if (t.comp == "f") fail("resource", "atomics on a float texture");
       bool sgn = name.contains(".s.v4i32");
       StringRef op = name.drop_front(11);   // after "air.atomic_"
@@ -1255,6 +1256,22 @@ struct Lower {
       if (store) return nullptr;
       return ci->getType()->isVectorTy() ? B.CreateVectorSplat(cast<FixedVectorType>(ci->getType())->getNumElements(), r) : r;
     }
+    // a sample of a multisampled storage image is a texel of the 2D surface that holds all of them: NVIDIA's samples of a
+    // pixel lie in a 1x1, 2x1, 2x2 or 4x2 block, sample i at (i & 1, i >> 1) up to four. NVIDIA's own lowering of
+    // imageLoad(image2DMS) (nv.glv.multisample.image.coord_v2i, CPU oracle 22-dic) reads the block's shape from the
+    // driver's per-binding table, which a heap handle has no entry in (MMU fault on K1 22-dic): the pipeline's count is
+    // used instead (--samples, the tile kernel's)
+    auto msCoord = [&](Value *sample, Value *&x0, Value *&x1) {
+      if (X.samples < 2) fail("unsupported", "storage access to a multisampled texture without a known sample count");
+      Value *s = B.CreateZExtOrTrunc(sample, I32);
+      Value *dx = B.CreateOr(B.CreateAnd(s, 1), B.CreateAnd(B.CreateLShr(s, 1), 2)), *dy = B.CreateAnd(B.CreateLShr(s, 1), 1);
+      if (X.samples >= 8) {   // 4x2, not in that order: read sample by sample with texture2d_ms on K1 22-dic
+        dx = B.CreateAnd(B.CreateLShr(B.getInt32(0xE076), B.CreateShl(s, 1)), 3);
+        dy = B.CreateAnd(B.CreateLShr(B.getInt32(0x56), s), 1);
+      }
+      x0 = B.CreateAdd(B.CreateShl(x0, X.samples >= 8 ? 2 : 1), dx);
+      x1 = B.CreateAdd(B.CreateShl(x1, X.samples >= 4 ? 1 : 0), dy);
+    };
     if (name.starts_with("air.write_texture_")) {
       TexInfo &t = texOf(arg(0), "texture write");
       if (!t.storage) fail("resource", "write to a texture not declared access::write/read_write");
@@ -1264,13 +1281,16 @@ struct Lower {
       // slice * 6 + face of a 2D array to the surface instructions, as a cube's
       const bool cubeArr = t.dim == "cubearray", cube = t.dim == "cube" || cubeArr;
       unsigned at = 1; Value *coord = arg(at++), *layer = isArray(t.dim) || cube ? arg(at++) : nullptr;
-      Value *slice = cubeArr ? arg(at++) : nullptr, *texel = arg(at++);
+      Value *slice = cubeArr ? arg(at++) : nullptr;
+      Value *sample = t.dim == "2dms" ? arg(at++) : nullptr;   // (texture, coord, sample, texel, lod, access)
+      Value *texel = arg(at++);
       Value *lod = at + 1 < n ? arg(at) : nullptr;
       bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero()) && !StringRef(t.dim).starts_with("2dms");
       Value *x0 = icomp(coord, 0), *x1 = spatial(t.dim) > 1 ? icomp(coord, 1) : UndefValue::get(I32);
       Value *x2 = spatial(t.dim) > 2 && !cube ? icomp(coord, 2) : UndefValue::get(I32);
       Value *l = layer ? B.CreateZExtOrTrunc(layer, I32) : UndefValue::get(I32);
       if (slice) l = B.CreateAdd(B.CreateMul(B.CreateZExtOrTrunc(slice, I32), B.getInt32(6)), l);
+      if (sample) msCoord(sample, x0, x1);
       bool f = t.comp == "f";
       Value *v = f ? toF32(texel) : toI32(texel);
       Type *vt = v->getType();
@@ -1332,7 +1352,9 @@ struct Lower {
         r = B.CreateCall(X.decl("llvm.nvvm.tex.fetch." + sfx, rt, {I32, I64, I64, F32, F32, F32, I32, F32}),
                          {B.getInt32(64 | 32 | dimCode(t.dim)), h, B.getInt64(0), d3[0], d3[1], d3[2], li, B.CreateUIToFP(lv, F32)});
       } else if (t.storage) {
-        bool levelled = lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
+        const bool ms = t.dim == "2dms";   // its "lod" operand is the sample
+        if (ms) msCoord(lv, x0, x1);
+        bool levelled = !ms && lod && !(isa<ConstantInt>(lod) && cast<ConstantInt>(lod)->isZero());
         r = B.CreateCall(X.decl("llvm.nvvm.surface.load." + sfx, rt, {I64, I64, I32, I32, I32, I32}),
                          {B.getInt64((X.rog ? 0x140 : 0x540) | dimCode(cube ? "2darray" : t.dim)), B.CreateZExt(levelled ? X.storageLevelHandle(t, lod) : handle(t), I64), x0, x1, x2, l});
       } else {
@@ -2339,8 +2361,10 @@ struct Lower {
         return st->isFloatTy() ? r : B.CreateFPTrunc(r, st);
       });
     };
+    // compute too: 620.85.02 gives no NVuc for a kernel with llvm.exp2 inside a subgroup reduction (PolyStrata's
+    // flash-attention MMA, reduced in the cloud); MUFU.EX2 is what it lowers to where it does compile
     auto ex2 = [&](Value *x) -> Value * {
-      return X.stage == "vertex" ? mufu(x, "llvm.nvvm.ex2.approx.f32") : B.CreateUnaryIntrinsic(Intrinsic::exp2, x);
+      return X.stage != "fragment" ? mufu(x, "llvm.nvvm.ex2.approx.f32") : B.CreateUnaryIntrinsic(Intrinsic::exp2, x);
     };
     auto lg2 = [&](Value *x) -> Value * {
       Type *xt = x->getType();
@@ -4412,6 +4436,160 @@ static void llvmErrorsRefuse() {
     install_fatal_error_handler([](void *, const char *why, bool) { fail("stage", std::string("corrupt AIR (LLVM: ") + (why ? why : "fatal error") + ")"); });
   });
 }
+// --tile WxH: a tile function as a compute kernel (Vulkan has no tile memory, so the frontal runs it between two segments
+// of the render pass, one threadgroup per tile). Every implicit-imageblock access of colour attachment a becomes a read or
+// write of a read_write texture at location kTileTextureBase + a, at threadgroup_position_in_grid * WxH + coordinate.
+// What cannot be carried exactly is refused by name.
+// Method from the driver of reference (translator/src/native/tile_imageblock.rs, commit 9b26f25, GPL-3.0-only),
+// Copyright (C) NullMoth Systems; rewritten on LLVM IR.
+static constexpr unsigned kTileTextureBase = 120;
+static void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, unsigned th, unsigned samples, bool optional = false) {
+  LLVMContext &C = M.getContext();
+  NamedMDNode *nm = M.getNamedMetadata("air.kernel");
+  unsigned ei = 0; MDNode *desc = nullptr; Function *F = nullptr;
+  for (unsigned i = 0; nm && i < nm->getNumOperands(); ++i) {
+    MDNode *d = nm->getOperand(i);
+    auto *vm = d->getNumOperands() > 2 ? dyn_cast_or_null<ValueAsMetadata>(d->getOperand(0)) : nullptr;
+    auto *f = vm ? dyn_cast<Function>(vm->getValue()) : nullptr;
+    if (!f || (!entry.empty() && f->getName() != entry)) continue;
+    if (F && optional) return;
+    if (F) fail("stage", "the module has several entries: pass --entry");
+    ei = i; desc = d; F = f;
+  }
+  if (!F && optional) return;
+  if (!F) fail("stage", "--tile: no tile (kernel) entry " + entry);
+  auto *list = cast<MDNode>(desc->getOperand(2));
+  int ib = -1;
+  for (const MDOperand &op : list->operands()) {
+    auto *n = cast<MDNode>(op);
+    if (!has(n, "air.imageblock")) continue;
+    if (!has(n, "implicit")) fail("unsupported", "tile function: explicit-layout imageblocks are not carried");
+    ib = (int)mdint(n->getOperand(0));
+  }
+  if (ib < 0 && optional) return;
+  if (ib < 0 || (unsigned)ib >= F->arg_size()) fail("unsupported", "tile function without an implicit imageblock argument");
+  for (Function &g : M)
+    if (!g.use_empty() && (g.getName().starts_with("air.get_imageblock_width") || g.getName().starts_with("air.get_imageblock_height") ||
+                           g.getName().contains("imageblock_data") || g.getName().contains("explicit_imageblock") || g.getName().contains("threadgroup_imageblock")))
+      fail("unsupported", "tile function uses " + g.getName() + ", which is not carried (only implicit-layout imageblocks)");
+
+  // the accesses, and the type each attachment is read or written as
+  std::vector<CallInst *> calls; std::map<unsigned, bool> atts;  // attachment -> half
+  for (Function &g : M) {
+    StringRef name = g.getName();
+    const bool load = name.starts_with("air.load.implicit_imageblock."), store = name.starts_with("air.store.implicit_imageblock.");
+    if (!load && !store) continue;
+    for (User *u : g.users()) {
+      auto *ci = dyn_cast<CallInst>(u);
+      if (!ci || ci->getFunction() != F) fail("unsupported", "tile function: imageblock access outside the tile function's own body");
+      Type *t = load ? ci->getType() : ci->getArgOperand(0)->getType();
+      if (!t->getScalarType()->isHalfTy() && !t->getScalarType()->isFloatTy())
+        fail("unsupported", "tile function: only half and float attachments are carried (" + name + ")");
+      auto *a = dyn_cast<ConstantInt>(ci->getArgOperand(load ? 0 : 1));
+      if (!a) fail("unsupported", "tile function: imageblock access with a computed attachment index");
+      if (a->getZExtValue() >= 8) fail("unsupported", "tile function: a render pass has at most 8 colour attachments");
+      auto *rate = dyn_cast<ConstantInt>(ci->getArgOperand(load ? 2 : 3));
+      if (samples > 1 && (!rate || rate->getZExtValue() != 2))
+        fail("unsupported", "tile function: a multisampled attachment is accessed per sample only (imageblock_data_rate::sample)");
+      const bool half = t->getScalarType()->isHalfTy();
+      auto [it, fresh] = atts.insert({(unsigned)a->getZExtValue(), half});
+      if (!fresh && it->second != half) fail("unsupported", "tile function: one attachment accessed as both half and float");
+      calls.push_back(ci);
+    }
+  }
+  if (calls.empty()) fail("unsupported", "tile function has no implicit imageblock access");
+
+  // the same function without the imageblock, with the attachment textures and the tile's index appended
+  Type *i32 = Type::getInt32Ty(C), *v2 = FixedVectorType::get(i32, 2);
+  std::vector<Type *> params; AttributeList old = F->getAttributes(); std::vector<AttributeSet> attrs;
+  for (unsigned i = 0; i < F->arg_size(); ++i)
+    if ((int)i != ib) { params.push_back(F->getArg(i)->getType()); attrs.push_back(old.getParamAttrs(i)); }
+  const unsigned base = params.size();
+  for (size_t k = 0; k < atts.size(); ++k) params.push_back(PointerType::get(C, 1));
+  params.push_back(v2);
+  attrs.resize(params.size());
+  if (!F->getArg(ib)->use_empty()) fail("unsupported", "tile function uses the imageblock object itself");
+  Function *N = Function::Create(FunctionType::get(F->getReturnType(), params, false), F->getLinkage(), F->getAddressSpace());
+  M.getFunctionList().insert(F->getIterator(), N);
+  N->takeName(F);
+  N->setAttributes(AttributeList::get(C, old.getFnAttrs(), old.getRetAttrs(), attrs));
+  N->splice(N->begin(), F);
+  for (unsigned i = 0, j = 0; i < F->arg_size(); ++i)
+    if ((int)i != ib) { N->getArg(j)->takeName(F->getArg(i)); F->getArg(i)->replaceAllUsesWith(N->getArg(j++)); }
+  std::map<unsigned, Value *> tex; unsigned slot = base;
+  for (auto &[a, half] : atts) tex[a] = N->getArg(slot++);
+  Value *tg = N->getArg(slot);
+
+  for (CallInst *ci : calls) {
+    IRBuilder<> B(ci);
+    const bool load = ci->getCalledFunction()->getName().starts_with("air.load.");
+    const unsigned a = (unsigned)cast<ConstantInt>(ci->getArgOperand(load ? 0 : 1))->getZExtValue();
+    Type *et = atts[a] ? Type::getHalfTy(C) : Type::getFloatTy(C), *t4 = FixedVectorType::get(et, 4);
+    const std::string sfx = std::string(samples > 1 ? "_ms" : "") + (atts[a] ? ".v4f16" : ".v4f32");
+    Value *coord = ci->getArgOperand(load ? 1 : 2);
+    Value *smp = samples > 1 ? B.CreateZExtOrTrunc(ci->getArgOperand(load ? 3 : 4), i32) : nullptr;
+    Value *p = B.CreateAdd(B.CreateMul(tg, ConstantVector::get({B.getInt32(tw), B.getInt32(th)})), B.CreateZExtOrTrunc(coord, v2));
+    auto emit = [&](const std::string &fn, Type *ret, std::vector<Value *> args) {
+      std::vector<Type *> ts; for (Value *v : args) ts.push_back(v->getType());
+      return B.CreateCall(M.getOrInsertFunction(fn, FunctionType::get(ret, ts, false)), args);
+    };
+    if (load) {
+      std::vector<Value *> args{tex[a], p, smp ? smp : B.getInt32(0), B.getInt32(1)};  // sample or lod, access::read
+      Value *r = B.CreateExtractValue(emit("air.read_texture_2d" + sfx, StructType::get(C, {t4, B.getInt8Ty()}), args), 0);
+      if (auto *vt = dyn_cast<FixedVectorType>(ci->getType())) {
+        if (vt->getNumElements() != 4) {
+          std::vector<int> m; for (unsigned i = 0; i < vt->getNumElements(); ++i) m.push_back(i);
+          r = B.CreateShuffleVector(r, m);
+        }
+      } else r = B.CreateExtractElement(r, (uint64_t)0);
+      ci->replaceAllUsesWith(r);
+    } else {
+      Value *v = ci->getArgOperand(0), *v4 = v;
+      if (auto *vt = dyn_cast<FixedVectorType>(v->getType())) {
+        if (vt->getNumElements() != 4) {
+          std::vector<int> m; for (unsigned i = 0; i < 4; ++i) m.push_back(i < vt->getNumElements() ? i : vt->getNumElements());
+          v4 = B.CreateShuffleVector(v, Constant::getNullValue(vt), m);
+        }
+      } else v4 = B.CreateInsertElement(Constant::getNullValue(t4), v, (uint64_t)0);
+      std::vector<Value *> args{tex[a], p};
+      if (smp) args.push_back(smp);
+      args.insert(args.end(), {v4, B.getInt32(0), B.getInt32(3)});  // texel, lod, access::read_write
+      emit("air.write_texture_2d" + sfx, B.getVoidTy(), args);
+    }
+    ci->eraseFromParent();
+  }
+  if (Function *g = M.getFunction("air.get_imageblock_samples")) {
+    std::vector<User *> users(g->user_begin(), g->user_end());
+    for (User *u : users)
+      if (auto *ci = dyn_cast<CallInst>(u)) { ci->replaceAllUsesWith(ConstantInt::get(ci->getType(), samples)); ci->eraseFromParent(); }
+  }
+
+  // the argument list: the imageblock's node goes, the later ones move down, ours follow
+  auto num = [&](unsigned v) -> Metadata * { return ConstantAsMetadata::get(ConstantInt::get(i32, v)); };
+  auto str = [&](StringRef v) -> Metadata * { return MDString::get(C, v); };
+  std::vector<Metadata *> nodes;
+  for (const MDOperand &op : list->operands()) {
+    auto *n = cast<MDNode>(op);
+    const int at = (int)mdint(n->getOperand(0));
+    if (at == ib) continue;
+    std::vector<Metadata *> f(n->op_begin(), n->op_end());
+    if (at > ib) f[0] = num(at - 1);
+    nodes.push_back(MDNode::get(C, f));
+  }
+  unsigned at = base;
+  for (auto &[a, half] : atts) {
+    const std::string type = std::string(samples > 1 ? "texture2d_ms<" : "texture2d<") + (half ? "half" : "float") + ", read_write>";
+    nodes.push_back(MDNode::get(C, {num(at++), str("air.texture"), str("air.location_index"), num(kTileTextureBase + a), num(1), str("air.read_write"),
+                                    str("air.arg_type_name"), str(type), str("air.arg_name"), str("tile_attachment" + std::to_string(a))}));
+  }
+  nodes.push_back(MDNode::get(C, {num(at), str("air.threadgroup_position_in_grid"), str("air.arg_type_name"), str("uint2"), str("air.arg_name"), str("tile_index")}));
+  std::vector<Metadata *> d(desc->op_begin(), desc->op_end());
+  d[0] = ValueAsMetadata::get(N); d[2] = MDNode::get(C, nodes);
+  nm->setOperand(ei, MDNode::get(C, d));
+  F->replaceAllUsesWith(N);
+  F->eraseFromParent();
+}
+
 static int run(int argc, const char *const *argv, Io *io) {
   llvmErrorsRefuse();
   std::unique_ptr<LLVMContext> ownC = std::make_unique<LLVMContext>();
@@ -4422,7 +4600,7 @@ static int run(int argc, const char *const *argv, Io *io) {
   Ctx *Xp = nullptr;
   std::string stageForJson;
   try {
-    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg, stageInArg; unsigned amplification = 1, samples = 1;
+    std::string linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg, stageInArg, tileArg; unsigned amplification = 1, samples = 1;
     bool infoLocal = false;
     std::string glvcPath; glvcw::Opts glvcOpts;
     uint32_t outputMask = 0xffffffffu;  // --output-mask: the pipeline's fragmentOutputMask, for the fragment twin
@@ -4451,6 +4629,7 @@ static int run(int argc, const char *const *argv, Io *io) {
       else if (a == "--classify") classify = true;
       else if (a == "--fc-default") fcDefault = true;
       else if (a == "--amplification") amplification = std::stoul(next());
+      else if (a == "--tile") tileArg = next();
       else if (a == "--samples") { samples = std::stoul(next()); if (!samples) samples = 1; }
       else if (a == "--output-mask") outputMask = (uint32_t)std::stoul(next(), nullptr, 0);
       else if (a == "--buffers") { std::string v = next(); if (v != "ssbo" && v != "table") fail("stage", "--buffers ssbo|table"); buffersArg = v; }
@@ -4473,13 +4652,19 @@ static int run(int argc, const char *const *argv, Io *io) {
       in = "<air>";
     }
     if (in.empty()) fail("stage", "usage: air2nvvm <x.metallib|x.air|x.bc|x.ll> [--entry f] [-o out.bc] [--reflect r.json] "
-                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx|name=value,.. (a vector: idx=x:y:z:w)] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] "
+                                  "[--local-size x,y,z] [--tg-len n=bytes,..] [--fc idx|name=value,.. (a vector: idx=x:y:z:w)] [--link key=loc,..] [--link-auto] [--set s] [--classify] [--fc-default] [--amplification n] [--output-mask m] [--tile WxH [--samples n]] "
                                   "[--buffers ssbo|table] [--ssbo n,..] [--tex-heap] [--heap-index raw|metaltest] [--static-sampler-base b] [--visible f,..] "
                                   "[--math metal|approx (experimental)] [--math-keep fn,.. (experimental)] "
                                   "[--glvc out.glvc --templates dir --dp-templates dir [--opt n] [--tess spacing,order]]");
     LLVMContext &C = *ownC;
     std::unique_ptr<Module> Mp = loadModule(in, entryName, C, io);
     Module &M = *Mp;
+    if (!tileArg.empty()) {
+      unsigned w = 0, h = 0;
+      if (sscanf(tileArg.c_str(), "%ux%u", &w, &h) != 2 || !w || !h) fail("stage", "--tile WxH");
+      lowerTileFunction(M, entryName, w, h, samples);
+    } else if (infoLocal)   // reflection only (static samplers): no tile size is known or matters
+      lowerTileFunction(M, entryName, 32, 32, samples, true);
     std::unique_ptr<Ctx> keep = std::make_unique<Ctx>(M); Ctx &X = *keep; Xp = keep.get();
     auto splitList = [](StringRef s, auto fn) {
       for (StringRef rest = s; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; auto [k, v] = item.rsplit('='); fn(k.str(), v.str()); }
@@ -5872,13 +6057,6 @@ static int run(int argc, const char *const *argv, Io *io) {
     // turns the arrays back into the table's values, so no generic pointer to private memory reaches NVIDIA's compiler
     // (ndArrayConvolution2D kept one in _MPSNDArrays and the GLV compiler faulted on it)
     if (X.bufArr) {
-      // TEMPORARY (PB7): a buffer array in a kernel that calls stitched functions (!air.signature: Apple's stitcher,
-      // MPSGraph's DAGs) translates and runs, but MPSGraph's convolution read zeros on the RTX 5050 (its loads, its
-      // threadgroup staging and its multiply all checked good; the accumulation was not isolated). Refused with a
-      // reason until it is, so the app gets an error and not wrong results. Plain buffer arrays, linked [[visible]]
-      // functions and threadgroup loops are verified (tools/tanda/sondas/bufarr.m) and not refused.
-      if (X.M.getNamedMetadata("air.signature"))
-        fail("resource", "a buffer array in a kernel that calls stitched functions: result not verified yet (PB7)");
       LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
       PassBuilder pb;
       pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
@@ -6001,6 +6179,42 @@ static int run(int argc, const char *const *argv, Io *io) {
       for (Function &f : M)
         if (!f.isDeclaration()) fpm.run(f, fam);
     }
+
+    // PB7: MPSGraph's conv2D wrote 0 on the RTX 5050 where its two float4 accumulators leave the loop through a merge
+    // with zero from the guard that skips the loop (phi [acc, exit], [zeroinitializer, guard]): the accumulators were
+    // right at the stores (instrumented) and the same IR computes right with that merge through volatile private
+    // memory, without the skip path or without contraction (NVIDIA's compiler, its FFMA chain). Such a merge of a
+    // float vector from inside a loop with a constant goes through a volatile private slot: one store on each
+    // incoming edge, one load where the phi was.
+    if (X.stage == "kernel")
+      for (Function &f : M) {
+        if (f.isDeclaration()) continue;
+        DominatorTree dt(f); LoopInfo li(dt);
+        std::vector<PHINode *> merges;
+        for (BasicBlock &bb : f)
+          for (PHINode &p : bb.phis()) {
+            auto *vt = dyn_cast<FixedVectorType>(p.getType());
+            if (!vt || !vt->getElementType()->isFloatingPointTy() || li.isLoopHeader(&bb)) continue;
+            bool cst = false, fromLoop = false;
+            for (Value *v : p.incoming_values()) {
+              if (isa<Constant>(v)) cst = true;
+              else if (auto *I = dyn_cast<Instruction>(v))
+                if (Loop *l = li.getLoopFor(I->getParent()); l && !l->contains(&bb)) fromLoop = true;
+            }
+            if (cst && fromLoop) merges.push_back(&p);
+          }
+        for (PHINode *p : merges) {
+          IRBuilder<> eb(&*f.getEntryBlock().getFirstInsertionPt());
+          AllocaInst *slot = eb.CreateAlloca(p->getType(), nullptr, "nvmtl.loopmerge");
+          SmallPtrSet<BasicBlock *, 4> seen;
+          for (unsigned i = 0; i < p->getNumIncomingValues(); i++)
+            if (seen.insert(p->getIncomingBlock(i)).second)
+              IRBuilder<>(p->getIncomingBlock(i)->getTerminator()).CreateStore(p->getIncomingValue(i), slot, true);
+          IRBuilder<> lb(&*p->getParent()->getFirstInsertionPt());
+          LoadInst *ld = lb.CreateLoad(p->getType(), slot, true);
+          ld->takeName(p); p->replaceAllUsesWith(ld); p->eraseFromParent();
+        }
+      }
 
     std::string verr; raw_string_ostream vos(verr);
     if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));

@@ -1,0 +1,11 @@
+sonda2: e24ec5d9, build/rect2 (libnvg_abi recompilado + frontal + bundle B2, 620.85.02, sin instalar), cache apartada
+inicio 2026-12-22T06:00:22Z
+fin 2026-12-22T06:00:43Z
+iosurf-1280x720.log: NVGMETAL_IOSURF2M PASS (0 of 64 bad) NVG_WORKER_MAP_BIG_PAGE=0
+iosurf-1920x1080.log: NVGMETAL_IOSURF2M PASS (0 of 64 bad) NVG_WORKER_MAP_BIG_PAGE=2
+iosurf-2560x1440.log: NVGMETAL_IOSURF2M PASS (0 of 64 bad) NVG_WORKER_MAP_BIG_PAGE=0
+iosurf-3840x2160.log: NVGMETAL_IOSURF2M PASS (0 of 64 bad) NVG_WORKER_MAP_BIG_PAGE=0
+iosurf-512x512.log: NVGMETAL_IOSURF2M PASS (0 of 64 bad) NVG_WORKER_MAP_BIG_PAGE=0
+compute: NVGMETAL_COMPUTE PASS 63/63
+render NVG_MESH=1: NVGMETAL_RENDER PASS 322/322
+kernel: rmt refused 2 (ambos 0x7f0000, pid 6599 = la corrida 1920x1080, reintentados con 64 KiB), vaHi 2, Xid 0

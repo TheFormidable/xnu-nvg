@@ -1,0 +1,44 @@
+name: CUDA en macOS
+# Everything of the CUDA libraries that needs macOS but no GPU, on GitHub's Intel runner: the ABI runtime and its host
+# tests, the in-process loader and the manifests of every optional module, the .dylib trampolines and the GPU probes
+# (compiled only). Nothing is uploaded: it handles NVIDIA binaries.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/cuda-macos.yml, 'native/*.c', 'native/inproc/**', 'native/cuda/**', abi_support.py, inproc_manifest.py, elf_plan.py, tools/cuda-toolkit.sh]
+permissions:
+  contents: read
+concurrency:
+  group: cuda-${{ github.ref }}
+  cancel-in-progress: false   # other work pushes often; let a run finish
+jobs:
+  cuda:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Herramientas
+        run: |
+          . tools/toolchain.sh
+          B=$(dirname "$LLVM_CONFIG"); echo "$B" >> "$GITHUB_PATH"; echo "NVG_READELF=$B/llvm-readelf" >> "$GITHUB_ENV"
+          ls -l "$B/llvm-readelf" "$B/zstd"
+      - name: Vulkan-Headers y driver NVIDIA
+        run: |
+          T=$(sed -n 's/^VULKAN_TAG=//p' tools/build-independent.sh | tr -d '"'); echo "Vulkan-Headers $T"
+          git clone -q --depth 1 ${T:+--branch "$T"} https://github.com/KhronosGroup/Vulkan-Headers vendor-local/Vulkan-Headers
+          python3 prepare_driver.py --download --archive "$RUNNER_TEMP/driver.run"; rm -f "$RUNNER_TEMP/driver.run"
+      - name: Toolkit CUDA y cabeceras
+        run: tools/cuda-toolkit.sh "$PWD/vendor-local/620.85.02" sdk
+      - name: Cargador, puentes y manifiestos
+        run: native/build_inproc.sh
+      - name: Dylibs y sondas
+        run: |
+          native/cuda/build_cuda_dylib.sh
+          ls -l build/libcuda.dylib build/libcudnn.dylib build/libcupti.dylib build/cuda_libs_gpu
+      - name: Pruebas de host del runtime
+        run: native/tests/test_abi_runtime.sh
+      - name: Puentes de las librerías CUDA (aunque falle otra prueba anterior)
+        if: always()
+        run: |
+          cd native && { sed -n '1,/^"\${compiler/{/^"\${compiler/!p;}' tests/test_abi_runtime.sh | grep -v '^cd '; grep 'test_optional_bridge' tests/test_abi_runtime.sh; } > "$RUNNER_TEMP/opt.sh" && bash "$RUNNER_TEMP/opt.sh" && echo "test_optional_bridge PASS"

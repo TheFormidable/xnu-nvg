@@ -267,6 +267,23 @@ OPTIONAL_WRAPPED={
 # published (manifest V lines), so the base closure's namespace never changes before that dlopen.
 # Stage 149: accept4 for libcuda's SEQPACKET servers (cuda-uvmfd, guest_events.c framed SOCK_SEQPACKET).
 OPTIONAL_WRAPPED[('libc.so.6','GLIBC_2.10','accept4')]='nvg_guest_accept4'
+# The rest of the CUDA toolkit (cuFFT .. cuDNN, ids 51-78) and the libstdc++ they use.
+OPTIONAL_WRAPPED.update({('libm.so.6',v,n):'nvg_'+t for v,n,t in (
+    ('GLIBC_2.27','expf','expf'),('GLIBC_2.27','logf','logf'),('GLIBC_2.27','exp2f','exp2f'),('GLIBC_2.27','powf','powf'),
+    (BASE,'expm1f','expm1f'),(BASE,'log1pf','log1pf'),(BASE,'fmin','fmin'),(BASE,'fabsf','fabsf'),(BASE,'frexpf','frexpf'),
+    (BASE,'frexpl','frexpl'),(BASE,'fegetround','fegetround'),(BASE,'fesetround','fesetround'))})
+OPTIONAL_WRAPPED.update({('libc.so.6',BASE,n):'nvg_'+n for n in '__isnan strtold tmpfile link truncate'.split()})
+OPTIONAL_WRAPPED.update({('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'freopen __sysv_signal statvfs sendfile'.split()})
+OPTIONAL_WRAPPED.update({('libc.so.6',BASE,'freopen64'):'nvg_optional_freopen',('libc.so.6',BASE,'nl_langinfo'):'nvg_nl_langinfo',
+    ('libc.so.6','GLIBC_2.4','unlinkat'):'nvg_optional_unlinkat',('libc.so.6','GLIBC_2.4','fchmodat'):'nvg_optional_fchmodat',
+    ('libc.so.6','GLIBC_2.6','utimensat'):'nvg_optional_utimensat'})
+# CUPTI (id 82).
+OPTIONAL_WRAPPED.update({('libc.so.6',BASE,n):'nvg_'+n for n in 'aligned_alloc basename fdatasync getpwuid wcstombs'.split()})
+OPTIONAL_WRAPPED.update({('libc.so.6',BASE,'readdir64'):'nvg_readdir',('libc.so.6',BASE,'truncate64'):'nvg_truncate',
+    ('libc.so.6',BASE,'posix_fadvise64'):'nvg_posix_fadvise',('libc.so.6',BASE,'fstatfs64'):'nvg_optional_fstatfs',
+    ('libc.so.6',BASE,'statvfs64'):'nvg_optional_statvfs',('libc.so.6','GLIBC_2.3','sendfile64'):'nvg_optional_sendfile',
+    ('libc.so.6','GLIBC_2.16','aligned_alloc'):'nvg_aligned_alloc',('libc.so.6','GLIBC_2.4','__fxstatat64'):'nvg___fxstatat',
+    ('libc.so.6','GLIBC_2.25','getentropy'):'nvg_getentropy',('libc.so.6','GLIBC_2.25','getrandom'):'nvg_getrandom'})
 OPTIONAL_RUNTIME_LOOKUP={'libcuda':[('libc.so.6','GLIBC_2.7','eventfd'),('libc.so.6','GLIBC_2.10','accept4')]}
 # Data objects (R_X86_64_GLOB_DAT to an OBJECT): the address of the bridge's own variable.
 # libgcc_s unwinder ABI for optional modules with their own static C++ runtime (rtcore): forwarded to the host
@@ -277,6 +294,8 @@ OPTIONAL_WRAPPED.update({('libgcc_s.so.1',v,n):'nvg_'+n for v,names in {
     'GCC_3.3':'_Unwind_Resume_or_Rethrow','GCC_3.4':'__popcountdi2','GCC_4.2.0':'_Unwind_GetIPInfo'}.items() for n in names.split()})
 # Weak imports an optional module may bind to the reviewed strong wrapper (rtcore: weak pthread_self).
 OPTIONAL_WEAK=set('pthread_self pthread_mutex_lock pthread_mutex_unlock pthread_setaffinity_np pthread_getaffinity_np pthread_cond_wait pthread_cond_broadcast pthread_join'.split())
+# libstdc++ 13 also names these weakly (gthr weak symbols).
+OPTIONAL_WEAK|=set('sched_yield pthread_cond_destroy pthread_cond_signal pthread_cond_timedwait pthread_key_create pthread_key_delete pthread_getspecific pthread_setspecific pthread_once pthread_create pthread_detach pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock __pthread_key_create pthread_mutex_trylock pthread_mutex_init pthread_mutex_destroy'.split())
 # Stage 149 (DLSS-D snippets): quick_exit runs only at_quick_exit handlers, which no guest can register here (at_quick_exit
 # is not offered), then _exit without flushing stdio: exactly nvg_worker__exit.
 OPTIONAL_WRAPPED[('libc.so.6','GLIBC_2.10','quick_exit')]='nvg_worker__exit'
@@ -285,7 +304,9 @@ OPTIONAL_WRAPPED[('libc.so.6','GLIBC_2.10','quick_exit')]='nvg_worker__exit'
 # They bind to the same reviewed bridges as the versioned names.
 OPTIONAL_WEAK_UNVERSIONED={'__pthread_key_create':'nvg_pthread_key_create','pthread_once':'nvg_pthread_once',
                            'getentropy':'nvg_getentropy'}
+# libstdc++ and libgcc_s (conda-forge, built against glibc 2.17) name the pthread functions weakly and unversioned.
+OPTIONAL_WEAK_UNVERSIONED.update({n:'nvg_'+n for n in 'pthread_key_delete pthread_getspecific pthread_setspecific pthread_key_create pthread_create pthread_join pthread_detach pthread_rwlock_rdlock pthread_rwlock_wrlock pthread_rwlock_unlock'.split()})
 OPTIONAL_DATA={('libc.so.6',BASE,'optarg'):'nvg_optarg',('libc.so.6',BASE,'optind'):'nvg_optind',
                ('libc.so.6',BASE,'program_invocation_name'):'nvg_program_invocation_name'}
 # Stateless string functions with identical LP64 behaviour in the pinned C locale.
-OPTIONAL_DIRECT=set('strcspn strcasestr strspn wcsncpy wcsncat wmemcmp strsep atoi'.split())
+OPTIONAL_DIRECT=set('strcspn strcasestr strspn wcsncpy wcsncat wmemcmp strsep atoi ffs sched_yield'.split())

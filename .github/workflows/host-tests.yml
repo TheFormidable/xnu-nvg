@@ -10,15 +10,17 @@ jobs:
       - run: sh tools/test_check_paquete.sh
       - run: bash tools/install/test_nvidia.sh
       - run: bash tools/install/test_xnvg.sh
+      - run: bash tools/test_pjobs.sh
+      - run: bash tools/tanda/test_run.sh
       - run: git clone -q --depth 1 -b v1.4.370 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh-video
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: sh tools/pixeles/test_pixeles.sh
       - run: sh metal/video/test_video.sh
         env:
           NVG_VULKAN_INCLUDE: /tmp/vkh-video/include
-      - run: bash native/test_rmt_table.sh
+      - run: bash native/tests/test_rmt_table.sh
       - run: git clone -q --depth 1 -b v1.4.309 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh
-      - run: bash native/test_s3_blob.sh
+      - run: bash native/tests/test_s3_blob.sh
         env:
           VULKAN_INCLUDE: /tmp/vkh/include
       - run: python3 -I metal/caps/check_caps.py
@@ -44,12 +46,12 @@ jobs:
       - run: python3 nvprovk.py --host-only --output /tmp/host.json
       - run: bash -n native/build.sh
 
-      - run: bash native/test_tls.sh
+      - run: bash native/tests/test_tls.sh
       - run: bash native/build_tls_runtime.sh
       - run: python3 elf_exec_fixture.py
 
       - run: bash native/build_abi_runtime.sh
-      - run: bash native/test_abi_runtime.sh
+      - run: bash native/tests/test_abi_runtime.sh
       - run: python3 -m unittest discover -s tests -p test_abi_support.py -v
 
       # NVGFramebuffer core against NVIDIA's official 620.85.02 KAPI headers (no GPU, no IOKit)

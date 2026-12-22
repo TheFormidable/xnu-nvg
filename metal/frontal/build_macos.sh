@@ -28,21 +28,26 @@ inc="-I$X/metal/frontal -I$VK -I$X/include -I$X/metal/core -I$X/metal/shader -I$
 cc="xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O2 -g -Wall -Wextra -Werror -Wno-missing-field-initializers"
 rm -f "$OUT/objc-warnings.txt"
 objs=
+. "$X/tools/pjobs.sh"
 # every nvg-core source (each package adds its own metal/core/nvg_*.c), the shader compiler, NGI and S3
 core=$(cd "$X" && ls metal/core/nvg_*.c)
 for f in $core metal/shader/nvg_shader.c metal/shader/nvg_shader_cache.c metal/shader/nvg_shader_recipes.c \
          native/inproc/nvg_ngi.c native/inproc/nvg_s3_pipeline.c native/inproc/nvg_s3_keys.c native/inproc/nvg_s3_keycache.c \
          native/inproc/nvg_s3_twin.c native/inproc/nvg_s3_tess.c native/inproc/nvg_s3_blob.c native/inproc/nvg_s3_compile.c \
          metal/frontal/nvg_frontal.c metal/frontal/nvg_frontal_rt.c metal/frontal/nvg_frontal_mfx.c; do
-  ob=$o/$(basename "$f" .c).o; $cc -std=c11 $inc "-DNVG_DEFAULT_DRIVER_VERSION=\"${NVG_DRIVER_VERSION:-620.85.02}\"" -c "$X/$f" -o "$ob"; objs="$objs $ob"
+  ob=$o/$(basename "$f" .c).o; par $cc -std=c11 $inc "-DNVG_DEFAULT_DRIVER_VERSION=\"${NVG_DRIVER_VERSION:-620.85.02}\"" -c "$X/$f" -o "$ob"; objs="$objs $ob"
 done
 for f in $(cd "$here" && ls NVGMTL*.m); do   # the integrator's files and one per package
   ob=$o/$(basename "$f" .m).o
   # protocol methods NVGMetal does not offer yet are left out on purpose (logged when asked): not an error here
   # ...but a warning that means wrong code (an ivar hidden by self/_cmd, a pointer of another type) is an error
-  $cc -Wno-error -Werror=shadow-ivar -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=objc-method-access -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-method-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
-    $inc -c "$here/$f" -o "$ob" 2>> "$OUT/objc-warnings.txt"; objs="$objs $ob"
+  par sh -c 'w=$1; shift; "$@" 2> "$w"' cc "$o/$(basename "$f" .m).warn" \
+    $cc -Wno-error -Werror=shadow-ivar -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=objc-method-access -fobjc-arc -Wno-protocol -Wno-incomplete-implementation -Wno-objc-protocol-method-implementation -Wno-objc-protocol-property-synthesis -Wno-unused-parameter \
+    $inc -c "$here/$f" -o "$ob"; objs="$objs $ob"
 done
+rc=0; par_wait || rc=1
+cat "$o"/*.warn >> "$OUT/objc-warnings.txt" 2>/dev/null || true
+[ $rc = 0 ] || { grep -h 'error:' "$o"/*.warn | head -20; echo "NVGMETAL_BUILD COMPILE failed"; exit 2; }
 B=$OUT/NVGMetal.bundle; rm -rf "$B"
 [ -s "$OUT/objc-warnings.txt" ] && echo "note: $(grep -c "warning:" "$OUT/objc-warnings.txt") Objective-C warnings in $OUT/objc-warnings.txt"; mkdir -p "$B/Contents/MacOS" "$B/Contents/Resources"
 # the bundle is loaded into every Metal process (sandboxed apps, WindowServer): it may depend only on the system.

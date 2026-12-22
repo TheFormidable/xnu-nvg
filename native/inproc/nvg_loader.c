@@ -36,14 +36,14 @@
 #define MAXPROV 8
 #define PAGE 4096u
 
-struct reloc { uint64_t dst; uint32_t type; int64_t addend; char kind; char sym[96]; char arg[96]; uint64_t a, b; };
-struct expo { char name[128]; uint64_t value, size, record; };
+struct reloc { uint64_t dst; uint32_t type; int64_t addend; char kind; char sym[256]; char arg[96]; uint64_t a, b; };
+struct expo { char name[256]; uint64_t value, size, record; };
 struct prov_entry { char name[64]; char version[24]; char kind; char target[64]; };
 struct module {
     unsigned id; char name[64], soname[64], sha[65];
     uint64_t span, init, dyn, phnum, tls_va, tls_filesz, tls_memsz, tls_align;
     uint64_t init_array, init_count;   /* Stage 149: DT_INIT_ARRAY of an optional module (manifest line Y) */
-    unsigned ndep, dep[4]; char depsha[4][65];   /* optional modules this one's DT_NEEDED names (manifest line N), mapped first */
+    unsigned ndep, dep[8]; char depsha[8][65];   /* optional modules this one's DT_NEEDED names (manifest line N), mapped first */
     unsigned char phdr[56 * 32];
     unsigned nload; struct { uint64_t va, memsz, off, filesz; unsigned flags; } load[MAXLOAD];
     unsigned nprot; struct { uint64_t off, size; unsigned prot; } prot[MAXPROT];
@@ -72,7 +72,7 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 18u
+#define NOPT 50u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
                                                                         { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
                                                                         { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" },
@@ -80,7 +80,16 @@ static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "l
                                                                         { 43u, "cudart" },
                                                                         { 44u, "nvrtc" }, { 45u, "nvrtcbuiltins" },
                                                                         { 46u, "cublas" }, { 47u, "cublaslt" },
-                                                                        { 48u, "nvml" }, { 49u, "nvfatbin" }, { 50u, "nvjitlink" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 48u, "nvml" }, { 49u, "nvfatbin" }, { 50u, "nvjitlink" },
+                                                                        { 51u, "cufft" }, { 52u, "cufftw" }, { 53u, "curand" }, { 54u, "cusparse" },
+                                                                        { 55u, "cusolver" }, { 56u, "cusolvermg" }, { 57u, "nppc" }, { 58u, "nppial" },
+                                                                        { 59u, "nppicc" }, { 60u, "nppidei" }, { 61u, "nppif" }, { 62u, "nppig" },
+                                                                        { 63u, "nppim" }, { 64u, "nppist" }, { 65u, "nppisu" }, { 66u, "nppitc" },
+                                                                        { 67u, "npps" }, { 68u, "nvjpeg" }, { 69u, "cudnn" }, { 70u, "cudnngraph" },
+                                                                        { 71u, "cudnnops" }, { 72u, "cudnncnn" }, { 73u, "cudnnadv" }, { 74u, "cudnnext" },
+                                                                        { 75u, "cudnnprecompiled" }, { 76u, "cudnnrtc" }, { 77u, "cudnntensorir" },
+                                                                        { 78u, "cudnnheuristic" }, { 79u, "stdcxx" }, { 80u, "gccs" }, { 81u, "zlib" },
+                                                                        { 82u, "cupti" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -167,7 +176,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
             }
             if (t[0] == 'N') {   /* N id dep sha256: another optional module this one's imports bind to (its DT_NEEDED) */
                 m = &OPTM[slot]; unsigned dep; char sha[80];
-                if (m->ndep >= 4 || sscanf(line, "N %u %u %79s", &id, &dep, sha) != 3 || strlen(sha) != 64 || dep == want) goto bad;
+                if (m->ndep >= 8 || sscanf(line, "N %u %u %79s", &id, &dep, sha) != 3 || strlen(sha) != 64 || dep == want) goto bad;
                 unsigned kd = 0; while (kd < NOPT && OSPEC[kd].id != dep) kd++;
                 if (kd == NOPT) goto bad;
                 m->dep[m->ndep] = dep; snprintf(m->depsha[m->ndep], 65, "%s", sha); m->ndep++; continue;
@@ -207,7 +216,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
         } else if (!strcmp(t, "R")) {
             struct reloc r = {0}; long long add; unsigned long long dst;
             char kind[4];
-            if (sscanf(line, "R %u %llu %u %lld %95s %3s %95[^\n]", &id, &dst, &r.type, &add, r.sym, kind, r.arg) != 7 || !(m = module_by_id(id))) goto bad;
+            if (sscanf(line, "R %u %llu %u %lld %255s %3s %95[^\n]", &id, &dst, &r.type, &add, r.sym, kind, r.arg) != 7 || !(m = module_by_id(id))) goto bad;
             r.dst = dst; r.addend = add; r.kind = kind[0];
             if (kind[1] || !strchr("INHSZDOT", r.kind) || dst + 8 > m->span || dst % 8) goto bad;
             if (r.kind == 'I') { unsigned long long a, b; if (sscanf(r.arg, "%llu %llu", &a, &b) != 2) goto bad; r.a = a; r.b = b; }
@@ -220,7 +229,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
             m->count = c; m->relative = r;
         } else if (!strcmp(t, "E")) {
             struct expo e = {0}; unsigned long long v, s, rec;
-            if (sscanf(line, "E %u %127s %llu %llu %llu", &id, e.name, &v, &s, &rec) != 5 || !(m = module_by_id(id))) goto bad;
+            if (sscanf(line, "E %u %255s %llu %llu %llu", &id, e.name, &v, &s, &rec) != 5 || !(m = module_by_id(id))) goto bad;
             e.value = v; e.size = s; e.record = rec;
             if (v >= m->span || rec + 24 > m->span) goto bad;
             if (m->nexp == m->capexp) { m->capexp = m->capexp ? 2 * m->capexp : 32; m->exp = realloc(m->exp, m->capexp * sizeof *m->exp); if (!m->exp) goto bad; }
@@ -1153,7 +1162,7 @@ int nvg_inproc_identity(char *out, size_t cap) {
     for (unsigned i = 0; i < M.nmod; i++)
         PUT("%s{\"name\":\"%s\",\"sha256\":\"%s\",\"base\":\"%p\",\"span\":%llu}", i ? "," : "", M.mod[i].name, M.mod[i].sha, (void *)M.mod[i].base, (unsigned long long)M.mod[i].span);
     PUT("]");
-    { char opt[24576]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
+    { char opt[65536]; nvg_inproc_optional(opt, sizeof opt); PUT(",\"optional\":[%s]", opt); }
     if (g_ip.fn) PUT(",\"interpose\":{\"path\":\"%s\",\"sha256\":\"%s\",\"replaced\":%u}", g_ip.path, g_ip.sha, g_ip.replaced);
     PUT("}");
     return (int)n;

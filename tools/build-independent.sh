@@ -315,9 +315,10 @@ fi
 run() {
   name=$1
   shift
+  local t0=$SECONDS
   echo "===== BUILD $name ====="
   if "$@" 2>&1 | tee "$LOG_DIR/$name.log"; then
-    echo "PASS $name" | tee -a "$OUT/build-summary.txt"
+    echo "PASS $name $((SECONDS - t0))s" | tee -a "$OUT/build-summary.txt"
   else
     rc=$?
     echo "FAIL $name rc=$rc (see $LOG_DIR/$name.log)" | tee -a "$OUT/build-summary.txt"

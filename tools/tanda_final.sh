@@ -13,6 +13,8 @@
 #   tools/tanda_final.sh parpadeo a|b|ab|off   flicker switches LIVE, no logout (nvg_live.h): a = NVG_P3_GEN=0,
 #        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
 #   tools/tanda_final.sh pruebas               after the reboot: tools/k1_diario.sh (docs/historico/TANDA-SIGUIENTE.md)
+#   tools/tanda_final.sh pruebas --solo NN..   only those tools/tanda checks (e.g. 50), without k1_diario
+#   tools/tanda_final.sh sondas DIR          GPU probes against the bundle built in DIR (e.g. build/independent/metal), no install
 #   tools/tanda_final.sh apps [ESCENAS]        PÍXELES de apps reales en pantalla (tools/pixeles/apps_pixeles.sh), lo lanza Isaac
 #   sudo tools/tanda_final.sh vuelta-atras [DIR]   runs every restore of DIR/vuelta-atras.txt (reboot after)
 set -u
@@ -75,22 +77,25 @@ parpadeo)
 pruebas)   # after the reboot: the whole K1 check (docs/historico/TANDA-SIGUIENTE.md); on-screen apps are Isaac's
   git -C "$X" pull -q --ff-only origin claude/nvga-24H241 2>/dev/null || echo "(sin pull: se usan los scripts locales)"   # the threads' latest checks
   R=$X/k1-results/tanda-$(date +%Y%m%d-%H%M%S); mkdir -p "$R" || exit 2
+  if [ "${2:-}" = --solo ]; then   # only these tools/tanda checks, without k1_diario: what failed, again
+    [ $# -ge 3 ] || { echo "pruebas --solo NN [NN ...]"; exit 2; }
+    "$X/tools/tanda/run.sh" "$R" "${@:3}"; exit $?
+  fi
   "$X/tools/k1_diario.sh" "${@:2}" 2>&1 | tee "$R/diario.out"
-  for t in "$X"/tools/tanda/[0-9]*.sh; do
-    [ -x "$t" ] || continue
-    n=$(basename "$t" .sh); mkdir -p "$R/$n"; echo "== $n"
-    "$t" "$R/$n" 2>&1 | tee "$R/$n/out.txt" | grep -E '^CHECK ' || true
-  done
-  grep -h '^CHECK ' "$R"/*/out.txt > "$R/checks.txt" 2>/dev/null
-  # the status is the 2nd field (CHECK PASS|FAIL|SKIP ...): a SKIP whose detail says FAIL is still a SKIP
-  st() { awk -v s="$1" '$2 == s' "$R/checks.txt"; }
-  echo; echo "RESUMEN: $(st PASS | wc -l | tr -d ' ') PASS, $(st FAIL | wc -l | tr -d ' ') FAIL, $(st SKIP | wc -l | tr -d ' ') SKIP -> $R/checks.txt"
-  st FAIL ;;
+  "$X/tools/tanda/run.sh" "$R" ;;
+sondas)   # the NVGMetal GPU probes (40, 46, 50) against a BUILT bundle, nothing installed (not validated on the Mac yet)
+  [ -n "${2:-}" ] || { echo "sondas BUILD_DIR [PROBES_DIR]"; exit 2; }
+  d=$(cd "$2" 2>/dev/null && pwd) || { echo "no existe $2"; exit 2; }
+  B=; for c in "$d/install/NVGMetal.bundle" "$d/nvgmetal/NVGMetal.bundle" "$d/NVGMetal.bundle"; do [ -d "$c" ] && { B=$c; break; }; done
+  [ -n "$B" ] || { echo "sin NVGMetal.bundle en $d"; exit 2; }
+  R=$X/k1-results/sondas-$(date +%Y%m%d-%H%M%S)
+  echo "bundle: $B"
+  NVGMETAL_BUNDLE=$B NVG_TANDA_PROBES=${3:-$d} "$X/tools/tanda/run.sh" "$R" 40 46 50 ;;
 apps)   # pixels of real apps on screen (Isaac launches it: it opens windows)
   exec "$X/tools/pixeles/apps_pixeles.sh" "${@:2}" ;;
 vuelta-atras)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done
   echo "Hecho. Reinicia." ;;
-*) sed -n '3,16p' "$0"; exit 2 ;;
+*) sed -n '3,18p' "$0"; exit 2 ;;
 esac

@@ -16,6 +16,7 @@
  * Locks: cq->mu before pq->mu, never the other way; sig_mu before hz_mu and before pq->mu; wmu alone. Handlers and
  * notifications run with no lock held. */
 #include "nvg_queue.h"
+#include <syslog.h>
 #include <pthread.h>
 #include <sys/time.h>
 #include <stdio.h>
@@ -287,19 +288,27 @@ static pthread_mutex_t trace_mu = PTHREAD_MUTEX_INITIALIZER;
 static uint32_t trace_ph[4][TRACE_N];   /* ns, clamped to 4 s */
 static uint64_t trace_count;
 static int trace_cmp(const void *a, const void *b) { uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b; return x < y ? -1 : x > y; }
-static void trace_print(void)
+/* to stderr and syslog: a sandboxed GPU process leaves by _exit (no atexit) and its stderr is not kept */
+static void trace_print_locked(void)
 {
     static const char *name[4] = { "commit->submit", "vkQueueSubmit2", "submitted->seen done", "completion handlers" };
-    pthread_mutex_lock(&trace_mu);
+    static uint32_t sorted[TRACE_N];
     size_t n = trace_count < TRACE_N ? (size_t)trace_count : TRACE_N;
-    if (n) {
-        fprintf(stderr, "nvg: command buffer phases over the last %zu of %llu (us p50/p90/p99):", n, (unsigned long long)trace_count);
-        for (int k = 0; k < 4; k++) {
-            qsort(trace_ph[k], n, sizeof *trace_ph[k], trace_cmp);
-            fprintf(stderr, " %s %.1f/%.1f/%.1f;", name[k], trace_ph[k][n / 2] / 1e3, trace_ph[k][n * 9 / 10] / 1e3, trace_ph[k][n * 99 / 100] / 1e3);
-        }
-        fputc('\n', stderr);
+    if (!n) return;
+    char t[600];
+    int at = snprintf(t, sizeof t, "nvg: command buffer phases over the last %zu of %llu (us p50/p90/p99):", n, (unsigned long long)trace_count);
+    for (int k = 0; k < 4; k++) {
+        memcpy(sorted, trace_ph[k], n * sizeof *sorted);   /* the ring keeps its order for later samples */
+        qsort(sorted, n, sizeof *sorted, trace_cmp);
+        at += snprintf(t + at, sizeof t - (size_t)at, " %s %.1f/%.1f/%.1f;", name[k], sorted[n / 2] / 1e3, sorted[n * 9 / 10] / 1e3, sorted[n * 99 / 100] / 1e3);
     }
+    fprintf(stderr, "%s\n", t);
+    syslog(LOG_NOTICE, "%s", t);
+}
+static void trace_print(void)
+{
+    pthread_mutex_lock(&trace_mu);
+    trace_print_locked();
     pthread_mutex_unlock(&trace_mu);
 }
 static int trace_enabled(void)
@@ -318,6 +327,7 @@ static void trace_add(const struct nvg_cb *cb, uint64_t t_done)
     pthread_mutex_lock(&trace_mu);
     size_t i = (size_t)(trace_count++ % TRACE_N);
     for (int k = 0; k < 4; k++) trace_ph[k][i] = d[k] > 4000000000ull ? 4000000000u : (uint32_t)d[k];
+    if (!(trace_count % 256)) trace_print_locked();
     pthread_mutex_unlock(&trace_mu);
 }
 
@@ -991,6 +1001,12 @@ void nvg_pq_destroy(struct nvg_pq *pq)
 }
 
 /* B5 (device rebuild): the queue's objects on a lost device end, the structs stay (nvg_queue.h) */
+void nvg_pq_wait_idle_lost(struct nvg_pq *pq, PFN_vkDeviceWaitIdle wait_idle)
+{
+    pthread_mutex_lock(&pq->sig_mu);
+    (void)wait_idle(pq->dev);
+    pthread_mutex_unlock(&pq->sig_mu);
+}
 int nvg_pq_detach(struct nvg_pq *pq)
 {
     pthread_mutex_lock(&pq->mu);

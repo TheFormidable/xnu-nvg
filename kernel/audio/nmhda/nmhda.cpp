@@ -7,6 +7,8 @@
 // Copyright (c) 2026 NullMoth Systems. SPDX-License-Identifier: GPL-3.0-only
 // Modified 2026-12-21 (TheFormidable, xnu-nvg): inert at boot. NVIDIA audio functions are refused and not rematched
 // until root writes `sysctl debug.nmhda_on=1` with the desktop up (a boot with NMHDA active stayed black).
+// Modified 2026-12-22: activation in four steps (debug.nmhda_on=1..4), one per write, each step written to NVRAM
+// ("nmhda-crumb") before and after, because activating everything at once hung the machine and left nothing behind.
 
 // Lilu's bundled headers trigger these warnings; NMHDA source remains checked.
 #pragma clang diagnostic push
@@ -22,6 +24,8 @@
 #pragma clang diagnostic ignored "-Woverloaded-virtual"
 #include <IOKit/pci/IOPCIDevice.h>
 #pragma clang diagnostic pop
+#include <IOKit/IONVRAM.h>
+#include <libkern/c++/OSBoolean.h>
 #include <libkern/c++/OSData.h>
 #include <libkern/c++/OSArray.h>
 #include <libkern/c++/OSNumber.h>
@@ -136,48 +140,96 @@ static bool restoreNvidiaDeviceId(IOService *self, IOService *provider) {
     if (entries) entries->release();
     return ok;
 }
-// Both stay 0 through boot; nothing in the kext sets gEnabled by itself.
-static int gEnabled;   // written once by root: debug.nmhda_on=1
-static bool gReady;    // probe/start wrapped and the table accepts the NVIDIA function
+// Steps, each one reached by one write of debug.nmhda_on and never skipped. Nothing here goes back: a reboot does.
+//   1  AppleHDAController probes the NVIDIA function and is then refused (table patch and probe only)
+//   2  the controller starts; the codec link stays down
+//   3  the graphics link is announced; the codec appears
+//   4  the topology service is published for NVGFramebuffer
+enum { kStepOff = 0, kStepProbe = 1, kStepStart = 2, kStepLink = 3, kStepTopology = 4 };
+static int gStep;               // 0 through boot; only the sysctl writes it
+static bool gReady;             // probe/start wrapped and the table accepts the NVIDIA function
+static IOService *gController;  // the started NVIDIA controller, retained
+
+// The last step reached survives a hang: NVRAM is synced at once. Never written before the first write of the sysctl.
+static void crumb(const char *text) {
+    report("step", "%s", text);
+    auto options = IORegistryEntry::fromPath("/options", gIODTPlane);
+    if (!options) return;
+    auto data = OSData::withBytes(text, (unsigned)strlen(text));
+    if (data) {
+        options->setProperty("nmhda-crumb", data);
+        options->setProperty(kIONVRAMSyncNowPropertyKey, kOSBooleanTrue);
+        data->release();
+    }
+    options->release();
+}
 static IOService *wrapProbe(IOService *self, IOService *provider, SInt32 *score) {
-    if (!gEnabled && isNvidiaAudio(provider)) {
+    if (!isNvidiaAudio(provider)) return FunctionCast(wrapProbe, orgProbe)(self, provider, score);
+    if (gStep == kStepOff) {
         report("probe", "probe %s held until debug.nmhda_on=1", provider->getName());
         return nullptr;
     }
-    if (isNvidiaAudio(provider) && !restoreNvidiaDeviceId(self, provider)) {
+    if (!restoreNvidiaDeviceId(self, provider)) {
         report("probe", "cannot prepare NVIDIA native device-id translation");
         return nullptr;
     }
+    crumb("1 probe: antes");
     auto r = FunctionCast(wrapProbe, orgProbe)(self, provider, score);
-    if (isNvidiaAudio(provider)) {
-        report("probe", "probe %s -> %s (10DE:%04x)", provider->getName(), r ? "accepted" : "REFUSED",
-               (unsigned)(readU32(provider, "device-id") & 0xFFFF));
-    }
+    crumb(r ? "1 probe: aceptado" : "1 probe: rechazado por AppleHDAController");
+    return gStep >= kStepStart ? r : nullptr;
+}
+// NVIDIA HD Audio does not snoop the CPU caches until these config bits are set; Linux sets them on every NVIDIA
+// controller (sound/pci/hda, NVIDIA_HDA_TRANSREG_ADDR / _ISTRM_COH / _OSTRM_COH). Without them the CORB/RIRB the
+// controller reads over DMA may be stale. Returns the three bytes as they were, high to low: 0x4e, 0x4d, 0x4c.
+static uint32_t enableSnoop(IOPCIDevice *pci) {
+    const uint8_t trans = pci->configRead8(0x4e), in = pci->configRead8(0x4d), out = pci->configRead8(0x4c);
+    pci->configWrite8(0x4e, (uint8_t)(trans | 0x0f));
+    pci->configWrite8(0x4d, (uint8_t)(in | 0x01));
+    pci->configWrite8(0x4c, (uint8_t)(out | 0x01));
+    return (uint32_t)trans << 16 | (uint32_t)in << 8 | out;
+}
+
+// What the function looked like just before AppleHDAController touched it, for the crumb that survives a hang.
+static void crumbBeforeStart(IOPCIDevice *pci) {
+    uint8_t pm = 0;
+    const uint16_t pmcsr = pci->findPCICapability(0x01, &pm) ? pci->configRead16((uint8_t)(pm + 4)) : 0xFFFF;
+    const uint16_t command = pci->configRead16(0x04);
+    const uint32_t bar0 = pci->configRead32(0x10);
+    const uint8_t line = pci->configRead8(0x3c);
+    const uint32_t snoop = enableSnoop(pci);
+    char text[96];
+    snprintf(text, sizeof text, "2 start: antes cmd=%04x pm=%04x bar0=%08x irq=%u snoop=%06x", command, pmcsr, bar0, line, snoop);
+    crumb(text);
+}
+
+static bool wrapStart(IOService *self, IOService *provider) {
+    if (!isNvidiaAudio(provider)) return FunctionCast(wrapStart, orgStart)(self, provider);
+    crumbBeforeStart(OSDynamicCast(IOPCIDevice, provider));
+    bool r = FunctionCast(wrapStart, orgStart)(self, provider);
+    crumb(r ? "2 start: ok" : "2 start: fallo");
+    if (r && !gController) { self->retain(); gController = self; }
     return r;
 }
-static bool wrapStart(IOService *self, IOService *provider) {
-    bool r = FunctionCast(wrapStart, orgStart)(self, provider);
-    if (isNvidiaAudio(provider)) {
-        report("start", "start %s -> %s", provider->getName(), r ? "ok" : "FAILED");
-        // On a GPU audio link (hda-gfx) the controller keeps the codec link down until the GPU's audio driver announces
-        // itself with iokit_vendor_specific_msg(0) (0xE3FF8000, sender = that driver); AppleGFXHDA does this for AMD and
-        // Intel, and nothing does it for NVIDIA. The GPU function (function 0 of the same slot) stands in as the sender.
-        if (r) {
-            startTopologyService(self);
-            IOService *gpu = nullptr;
-            if (auto parent = provider->getParentEntry(gIOServicePlane))
-                if (auto it = parent->getChildIterator(gIOServicePlane)) {
-                    while (auto o = it->getNextObject()) {
-                        auto pci = OSDynamicCast(IOPCIDevice, o);
-                        if (pci && (readU32(pci, "vendor-id") & 0xFFFF) == 0x10DE && (readU32(pci, "class-code") & 0xFF0000) == 0x030000) { gpu = pci; break; }
-                    }
-                    it->release();
-                }
-            IOReturn m = gpu ? self->message(0xE3FF8000, gpu, nullptr) : kIOReturnNotFound;
-            report("link", "graphics link announce via %s -> 0x%x", gpu ? gpu->getName() : "(no GPU found)", m);
+
+// On a GPU audio link (hda-gfx) the controller keeps the codec link down until the GPU's audio driver announces itself
+// with iokit_vendor_specific_msg(0) (0xE3FF8000, sender = that driver); AppleGFXHDA does this for AMD and Intel, and
+// nothing does it for NVIDIA. The GPU function (function 0 of the same slot) stands in as the sender.
+static IOReturn announceLink(IOService *controller) {
+    IOService *gpu = nullptr;
+    auto provider = controller->getProvider();
+    if (auto parent = provider ? provider->getParentEntry(gIOServicePlane) : nullptr)
+        if (auto it = parent->getChildIterator(gIOServicePlane)) {
+            while (auto o = it->getNextObject()) {
+                auto pci = OSDynamicCast(IOPCIDevice, o);
+                if (pci && (readU32(pci, "vendor-id") & 0xFFFF) == 0x10DE && (readU32(pci, "class-code") & 0xFF0000) == 0x030000) { gpu = pci; break; }
+            }
+            it->release();
         }
-    }
-    return r;
+    crumb("3 anuncio: antes");
+    IOReturn m = gpu ? controller->message(0xE3FF8000, gpu, nullptr) : kIOReturnNotFound;
+    crumb("3 anuncio: hecho");
+    report("link", "graphics link announce via %s -> 0x%x", gpu ? gpu->getName() : "(no GPU found)", m);
+    return m;
 }
 
 static void rematchNvidiaAudio() {
@@ -198,16 +250,28 @@ static void rematchNvidiaAudio() {
 }
 
 static int sysctlEnable SYSCTL_HANDLER_ARGS {
-    int value = gEnabled;
+    int value = gStep;
     int err = sysctl_handle_int(oidp, &value, 0, req);
     if (err || !req->newptr) return err;
-    if (value != 1) return EINVAL;          // one way: a reboot turns it off
-    if (!gReady) return ENXIO;              // hooks not in place, see debug.nmhda
-    if (!gEnabled) { gEnabled = 1; rematchNvidiaAudio(); }
+    // one step per write; the same step again only repeats a start that did not happen
+    const bool retry = value == gStep && value == kStepStart && !gController;
+    if (!retry && (value != gStep + 1 || value > kStepTopology)) return EINVAL;
+    if (!gReady) return ENXIO;                          // hooks not in place, see debug.nmhda
+    if (value > kStepStart && !gController) return EAGAIN;  // step 2 has not started a controller yet
+    gStep = value;
+    if (value <= kStepStart) {
+        rematchNvidiaAudio();
+    } else if (value == kStepLink) {
+        announceLink(gController);
+    } else {
+        crumb("4 topologia: antes");
+        startTopologyService(gController);
+        crumb("4 topologia: publicada");
+    }
     return 0;
 }
 SYSCTL_PROC(_debug, OID_AUTO, nmhda_on, CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_KERN, nullptr, 0, sysctlEnable, "I",
-            "write 1 (root) to attach NVIDIA HDMI/DP audio");
+            "write 1, 2, 3, 4 in turn (root) to attach NVIDIA HDMI/DP audio step by step");
 
 static void onHdaLoaded(void *, KernelPatcher &patcher, size_t index, mach_vm_address_t address, size_t size) {
     if (orgProbe) return;
@@ -250,7 +314,7 @@ static void onHdaLoaded(void *, KernelPatcher &patcher, size_t index, mach_vm_ad
             report("nmhda-result", "HD Audio table: could not add 10DE:%04X (patcher error %d)", ids[i], patcher.getError());
     }
     // AppleHDAController is usually loaded before Lilu reaches it, so the NVIDIA function is not probed again by itself:
-    // debug.nmhda_on=1 runs matching again once the desktop is up.
+    // debug.nmhda_on runs matching again once the desktop is up.
 }
 
 static const char *topologyFamilyPaths[] = {

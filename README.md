@@ -13,17 +13,25 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio15-usb`** (21-dic, desde el USB K1; el primero sobre **NVIDIA 620.85.02**; preparación en `k1-results/reinicio15-prep/LEEME.md`, revisión en `k1-results/reinicio15-post/`).
-- Arranca con imagen: 1920x1080 a 99 Hz con Metal. El primer intento salió sin imagen porque a NVGDisplay le faltaban dos símbolos nuevos de 620.85.02. Arreglado en dbab92fd; desde entonces el build y `tools/check_paquete.sh` fallan si queda alguno.
-- Cargados XnuNvgRM, NVGDisplay y NVGAccelerator 620.85.02, y NVGFramebuffer 0.1.13. Entrega de usuario final51, firmada con B2.
-- **Tanda (8cf889b9): 79 PASS, 1 FAIL, 11 SKIP, 0 Xid y 0 pánicos.** NGX/DLSS 16/16 y la captura (A4) pasa. El FAIL (nv12, plano 1) venía de sondas compiladas para 620.70.06; con las de final51 pasa (58 PASS, 0 FAIL).
-- **CUDA y OptiX sobre 620.85.02:** 37 PASS, 0 FAIL y 0 Xid; `test-backend-ops` 14 980 OK. Qwen3.5-9B con 33/33 capas a ~53 tokens/s. La VRAM en reposo queda en unos 1,6 GiB.
-- **Ray tracing de Metal en GPU** (620.85.02): 44/44, con funciones de intersección. Es opt-in (`NVGMETAL_RAYTRACING=1`) y todavía no se anuncia a las apps.
-- **Probado por Isaac:** Asphalt 8 funciona. El sonido por HDMI **no** funciona (se está arreglando). Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
-- **Espera al próximo reinicio (reinicio16):**
-  - NVGA: el copy engine usa las páginas de la IOSurface sin staging también en 620.85.02 (9206ff7d; en reinicio15 el RM lo rechaza con error 86 y la copia va por staging);
-  - NVGRM: la tarjeta aparece con su nombre en Información del sistema, en vez de «Pantalla» (29f9c789);
-  - NVGMetal, sin validar en GPU: texturas y samplers de funciones object en mesh (M11) y más casos de shader (baricéntricas, nivel o bias elegidos en ejecución y formatos de stage-in).
+**Arranque actual: `reinicio17-usb`** (22-dic 07:44Z, desde el USB K1, NVIDIA 620.85.02; final56, b54c34d7; `k1-results/reinicio17-post/`).
+- Arranque limpio: 0 Xid, 0 AMFI deny, sin pánicos.
+- **Tanda instalada: 78 PASS, 1 FAIL, 11 SKIP, 0 Xid.** El FAIL (M27) es de tiempo: la compilación en segundo plano fue 1,41 veces más rápida y la prueba pide 1,5.
+- Probado en GPU: tile shading, convolución de MPSGraph (15/15) y superficies 1080p sin mosaicos negros (0 de 64).
+- Nuevo desde reinicio16:
+  - arreglados los rectángulos negros (un bind que el RM rechazaba con páginas de 2 MiB se repite con 64 KiB; 0 fallos de 64);
+  - **tile shading** de Metal, también con MSAA, validado en GPU (render 322/322, compute 63/63);
+  - la convolución de MPSGraph ya compila (se quitó el rechazo temporal);
+  - librerías CUDA: cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 pasan una prueba básica en GPU (cuDNN sobre reinicio17);
+  - guía para usar otros motores de inferencia: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
+- **Fallo conocido, audio HDMI:** activar NMHDA colgó el Mac (22-dic 08:27Z). No activarlo; queda para reinicio18. El sonido por HDMI sigue sin funcionar.
+- **Apagado y sin probar:** HiDPI, controles de color, HDR10 y la recuperación en WindowServer.
+- **Fallo conocido:** Terminal a veces no redibuja y el texto queda invisible. Se reproduce con `tools/f4sonda` (8 de 8); el arreglo (09917926) está en la rama, sin instalar ni verificar.
+- **Sin validar físicamente** (los 11 SKIP): ASPM, reset de canal, detach, VRR, rotación, DPMS, borrado de VRAM, multi-head, multi-GPU, Firefox y CUDA.
+- Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
+- **CUDA y OptiX** (tanda completa, reinicio15, 620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
+- **Ray tracing de Metal** (620.85.02): 58/58 en GPU, por defecto en las apps que crean estructuras de aceleración.
+- Lo pendiente está en [docs/PENDIENTES.md](docs/PENDIENTES.md) y lo decidido sin Isaac, en [docs/DECISIONES-22DIC.md](docs/DECISIONES-22DIC.md).
+- **Probado por Isaac:** en reinicio16b, Ajedrez, un vídeo y el nombre RTX 5050 en Acerca de este Mac; Asphalt 8 en reinicio15. Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
 - El arranque anterior, reinicio14 (620.70.06, final49), arrancó sin pánicos ni Xid. Trajo el dispositivo Metal perezoso, DDC/CI por el RM y el copy engine sin staging. Sus regresiones (vídeo de Angry Birds y Ajedrez) están arregladas.
 - **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4). Sin publicar y aún sin probar de principio a fin en el Mac.
 - **Minecraft** llega a ~1000 FPS (620.70.06, contador del juego visto por Isaac el 20-dic; no constan resolución, ajustes ni escena; el monitor es de 99 Hz).
@@ -56,9 +64,9 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 - Pantalla:
   - multi-monitor y surround;
   - DSC y modos que necesitan compresión;
-  - HiDPI sobre el panel completo;
+  - HiDPI sobre el panel completo (en código, `nvgfbhidpi=1`, sin probar);
   - DSR;
-  - controles de color (profundidad, formato, rango, vibrance);
+  - controles de color (en código, sin probar);
   - brillo por DDC/CI (el bus está publicado; el ajuste sin probar);
   - gamma de la ventana de inicio de sesión;
   - monitor conectado en caliente tras arrancar sin ninguno;
@@ -72,8 +80,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
   - desalojo de residencia;
   - quedan rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
 - Metal:
-  - anunciar ray tracing a las apps (faltan movimiento, curvas y estructuras en heap);
-  - imageblocks y tile shading;
+  - ray tracing: desenfoque de movimiento (NVIDIA no lo da con ray query);
   - texturas dispersas;
   - mapas de tasa de rasterización;
   - `presentedTime`;
@@ -169,7 +176,7 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ### Instalación fácil (un comando)
 
-Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque actual (reinicio15) ya va sobre 620.85.02; el paquete en sí está sin probar en el Mac.
+Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque actual ya va sobre 620.85.02; el paquete en sí está sin probar en el Mac.
 
 - **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>.pkg`. No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`

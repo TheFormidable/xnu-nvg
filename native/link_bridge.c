@@ -13,7 +13,7 @@
 #include <errno.h>
 #include <stdatomic.h>
 #define MODULES 128
-#define SYMBOLS 16384
+#define SYMBOLS 65536
 #define NAME 256
 /* deferred: 0 ordinary module; Stage 146 optional module 1 registered-not-loaded, 2 published, 3 refused. */
 enum {D_NONE,D_PENDING,D_PUBLISHED,D_REFUSED};

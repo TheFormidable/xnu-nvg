@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Host test (native/test_s3_blob.sh): a compute NVuc with section 60 (the shared memory it declares itself; CoreImage's
+ * Host test (native/tests/test_s3_blob.sh): a compute NVuc with section 60 (the shared memory it declares itself; CoreImage's
  * lanczosDownH/V through the stitcher, K1 14-dic: 40 and 48 KiB) is accepted, and nvg_s3_nvuc_shared_bytes reads its size;
  * without the section, or in another stage, it reads 0. pb52 (layout_oracle shared): the driver's own exports carry the
  * size in the launch word NVG_S3_STATE_THREADGROUP only, which nvg_s3_pipeline.c raises to it. */

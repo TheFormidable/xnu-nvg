@@ -44,7 +44,7 @@ mkdir -p "$O/obj" "$O/err"
 # one compile per source, J at a time. No xargs -I: BSD xargs (macOS) refuses a substituted line over 255 bytes.
 cat > "$O/cc1.sh" <<EOC
 b=\$(basename "\$1" .c)
-if $CC $(echo $FLAGS) -c "$S/\$1" -o "$O/obj/\$b.o" 2> "$O/err/\$b.txt"; then echo ok > "$O/err/\$b.ok"; else rm -f "$O/err/\$b.ok"; fi
+if ${NVG_CCACHE:-} $CC $(echo $FLAGS) -c "$S/\$1" -o "$O/obj/\$b.o" 2> "$O/err/\$b.txt"; then echo ok > "$O/err/\$b.ok"; else rm -f "$O/err/\$b.ok"; fi
 EOC
 printf '%s\n' "${SRCS[@]}" | xargs -P "$J" -n 1 sh "$O/cc1.sh"
 # NVIDIA's kernel-open/nvidia/nv_uvm_interface.c (MIT, unmodified; K-UVM §7) builds with nvidia.ko's defines

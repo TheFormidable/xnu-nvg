@@ -172,6 +172,20 @@ int nvg_vfd_zero_memory(nvg_vfd fd,uint32_t memory,struct nvg_map_result *out){r
  * A fixed offset must lie in the reservation; RM's chosen offset is checked
  * against the reservation and the binding is recorded so the physical
  * memory cannot be freed while mapped. */
+/* NVOS46, and again with 64 KiB pages when RM refused a default-page-size bind whose length is no multiple of 2 MiB: at a
+ * virtual address on 2 MiB RM takes 2 MiB pages for 2 MiB-backed memory (NVGA's surfaces), runs past the block and answers
+ * 0x1f (gpu_vaspace.c vaHi <= end); the range stays unbacked and reads black (22-dic, WindowServer, 1080p planes,
+ * 0x7f0000). Only a bind that had already failed is asked again. */
+static int dma_map_fit(uintptr_t cookie,struct nvg_dma_map *q){
+    const struct nvg_dma_map in=*q;
+    int rc=dma_map(context,cookie,q);
+    if(!rc&&q->status==0x1fu&&!((in.flags>>8)&15u)&&(in.length&0x1fffffu)){
+        *q=in;q->flags|=0x200u;
+        rc=dma_map(context,cookie,q);
+        fprintf(stderr,"NVG_WORKER_MAP_BIG_PAGE rc=%d status=0x%x bytes=0x%llx\n",rc,q->status,(unsigned long long)in.length);
+    }
+    return rc;
+}
 /* Sparse binds into a reservation (NVOS46 with an NV01_MEMORY_VIRTUAL
  * sparse handle). The reservation itself is admitted only 64 KiB-aligned and
  * 64 KiB-granular, so every bind is checked at that granularity on input and
@@ -215,7 +229,7 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
         .offset=arg->offset,.length=arg->length,.flags=arg->flags,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
-    int rc=dma_map(context,o->cookie,&q);
+    int rc=dma_map_fit(o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=phys->handle||
         q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status){
@@ -492,7 +506,7 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     }
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,.offset=arg->offset,
         .dma_offset=fixed?arg->dma_offset:0,.length=arg->length,.flags=arg->flags,.flags2=arg->flags2,.status=UINT32_MAX};
-    int rc=dma_map(context,o->cookie,&q);
+    int rc=dma_map_fit(o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=phys->handle||
         q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(!rc&&!q.status&&more){
@@ -849,7 +863,9 @@ int nvg_vfd_os_event(nvg_vfd fd,int guest_fd,int release,struct nvg_os_event *ar
                         else{d->event_registered=1;d->event_client=arg->client;d->event_device=arg->device;d->event_index=index;d->event_seen=(uint32_t)now;}
                     }
                 }
-                fprintf(stderr,"NVG_OS_EVENT_NATIVE op=%s rc=%d status=0x%x index=%u\n",release?"free":"alloc",rc,q.status,index);
+                if(rc||q.status)fprintf(stderr,"NVG_OS_EVENT_NATIVE op=%s rc=%d status=0x%x index=%u\n",release?"free":"alloc",rc,q.status,index);
+                else if(release)nvg_note_trail("NVG_OS_EVENT_NATIVE op=free index=%llu",index);
+                else nvg_note_trail("NVG_OS_EVENT_NATIVE op=alloc index=%llu",index);
             }
         }
     }

@@ -179,6 +179,43 @@ static uint32_t px_at(struct scene *s, int x, int y)
 }
 #define BGRA(r, g, b) (0xff000000u | (uint32_t)(r) << 16 | (uint32_t)(g) << 8 | (uint32_t)(b))
 
+/* dispatchThreadsPerTile: without a kernel: the pass splits, the attachment goes to its twin (or is bound itself when
+ * shaders can write it) and comes back, and the draws after it see the content */
+struct tile { struct scene *s; struct nvg_texture *rt; int direct; uint32_t samples; };
+static void rec_tile(struct nvg_cmd *c, void *arg)
+{
+    struct tile *k = arg;
+    struct nvg_render_pass_desc pd;
+    memset(&pd, 0, sizeof pd);
+    pd.color[0].texture = k->rt; pd.color[0].load = NVG_LOAD_CLEAR; pd.color[0].store = NVG_STORE_STORE;
+    pd.color[0].clear[0] = 0.4; pd.color[0].clear[1] = 0.6; pd.color[0].clear[2] = 0.8; pd.color[0].clear[3] = 1;
+    char why[256];
+    if (nvg_render_begin(c, &pd, why, sizeof why)) DIE("render begin (tile): %s", why);
+    for (int i = 0; i < 2; i++) {   /* twice: the twin is reused */
+        uint32_t w = 0, h = 0;
+        struct nvg_texture *tex[8];
+        if (nvg_render_tile_begin(c, k->rt->desc.sample_count, &w, &h, tex, why, sizeof why)) DIE("tile begin: %s", why);
+        CHECK(w == W && h == H && tex[0] && !tex[1]);
+        CHECK(k->direct ? tex[0] == k->rt : tex[0] != k->rt);
+        CHECK(nvg_texture_is_storage(tex[0]));
+        nvg_render_tile_end(c);
+    }
+    nvg_render_end(c);
+    if (k->samples > 1) return;
+    const uint32_t o[3] = { 0, 0, 0 }, sz[3] = { W, H, 1 };
+    nvg_blit_texture_to_buffer(c, k->rt, 0, 0, o, sz, k->s->px, 0, W * 4, W * H * 4);
+}
+static void t_tile(struct scene *s, uint32_t format, uint32_t samples, uint32_t usage, int direct, uint32_t want)
+{
+    struct nvg_texture_desc td = { samples > 1 ? NVG_TEX_2D_MS : NVG_TEX_2D, format, W, H, 1, 1, 1, samples, usage, NVG_STORAGE_PRIVATE, 0 };
+    struct tile k = { s, NULL, direct, samples };
+    char why[160];
+    if (nvg_texture_create(D, &td, &k.rt, why, sizeof why)) DIE("tile target %u: %s", format, why);
+    run_once(s->q, rec_tile, &k);
+    if (samples == 1) CHECK(near(((uint32_t *)s->px->contents)[5 * W + 7], want, 1));
+    nvg_texture_destroy(D, k.rt);
+}
+
 int main(void)
 {
     (void)dlopen("libvulkan_lvp.so", RTLD_NOW | RTLD_NODELETE);
@@ -275,6 +312,13 @@ int main(void)
         nvg_texture_destroy(D, k.dt); nvg_texture_destroy(D, k.st);
         nvg_render_pipeline_destroy(D, k.p);
     }
+    /* tile dispatch: clear (102, 153, 204) through the twin (no ShaderWrite), directly (ShaderWrite), and through the
+     * half-float twin of an sRGB target (81: the clear is stored encoded, and comes back so) */
+    t_tile(&s, 80, 1, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, 0, BGRA(102, 153, 204));
+    t_tile(&s, 80, 1, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_WRITE, 1, BGRA(102, 153, 204));
+    t_tile(&s, 81, 1, NVG_TEX_USAGE_RENDER_TARGET, 0, BGRA(170, 203, 231));
+    t_tile(&s, 80, 4, NVG_TEX_USAGE_RENDER_TARGET, 0, 0);   /* multisampled: copied per sample, validation only */
+    t_tile(&s, 80, 4, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_WRITE, 1, 0);
     printf("test_fetch: %d checks, %d failures\n", checks, fails);
     nvg_buffer_destroy(D, s.vb); nvg_buffer_destroy(D, s.zero); nvg_buffer_destroy(D, s.px);
     nvg_texture_destroy(D, s.rt);

@@ -1,0 +1,15 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-22 01:53:11.075 Df kernel[0:75a] [ 3747.418799]: NVRM: Xid (PCI:0000:01:00): 13, pid=70595, name=nvgmetal_tile, Graphics SM Warp Exception on (GPC 0, TPC 4, SM 0): MMU Fault
+2026-12-22 01:53:11.075 Df kernel[0:75a] [ 3747.419079]: NVRM: Xid (PCI:0000:01:00): 13, pid=70595, name=nvgmetal_tile, Graphics Exception: ESR 0x509730=0x8110017 0x509734=0x0 0x509728=0x1c813b60 0x50972c=0x1104
+2026-12-22 01:53:11.075 Df kernel[0:75a] [ 3747.421105]: NVRM: Xid (PCI:0000:01:00): 13, pid=70595, name=nvgmetal_tile, Graphics SM Warp Exception on (GPC 1, TPC 2, SM 1): MMU Fault
+2026-12-22 01:53:11.075 Df kernel[0:75a] [ 3747.421375]: NVRM: Xid (PCI:0000:01:00): 13, pid=70595, name=nvgmetal_tile, Graphics Exception: ESR 0x5177b0=0x8120017 0x5177b4=0x0 0x5177a8=0x1c813b60 0x5177ac=0x1104
+2026-12-22 01:53:11.075 Df kernel[0:75a] [ 3747.429745]: NVRM: Xid (PCI:0000:01:00): 13, pid=70595, name=nvgmetal_tile, Graphics Exception: channel 0x0000001a, Class 0000cec0, Offset 00000000, Data 00000000
+2026-12-22 02:08:55.222 Df kernel[0:207] [ 4691.565514]: NVRM: Xid (PCI:0000:01:00): 13, pid=30390, name=nvgmetal_tile, Graphics SM Warp Exception on (GPC 0, TPC 4, SM 0): MMU Fault
+2026-12-22 02:08:55.222 Df kernel[0:207] [ 4691.565775]: NVRM: Xid (PCI:0000:01:00): 13, pid=30390, name=nvgmetal_tile, Graphics Exception: ESR 0x509730=0x8100017 0x509734=0x0 0x509728=0x1c813b60 0x50972c=0x1104
+2026-12-22 02:08:55.222 Df kernel[0:207] [ 4691.568168]: NVRM: Xid (PCI:0000:01:00): 13, pid=30390, name=nvgmetal_tile, Graphics SM Warp Exception on (GPC 1, TPC 2, SM 1): MMU Fault
+2026-12-22 02:08:55.222 Df kernel[0:207] [ 4691.568455]: NVRM: Xid (PCI:0000:01:00): 13, pid=30390, name=nvgmetal_tile, Graphics Exception: ESR 0x5177b0=0x8100017 0x5177b4=0x0 0x5177a8=0x1c813b60 0x5177ac=0x1104
+2026-12-22 02:08:55.222 Df kernel[0:207] [ 4691.577033]: NVRM: Xid (PCI:0000:01:00): 13, pid=30390, name=nvgmetal_tile, Graphics Exception: channel 0x0000001a, Class 0000cec0, Offset 00000000, Data 00000000
+2026-12-22 02:13:59.249 Df kernel[0:336] NVRM: Xid (PCI:0000:01:00): 13, pid=45467, name=q36_metal_parity, Graphics SM Warp Exception on (GPC 1, TPC 0, SM 0): MMU Fault
+2026-12-22 02:13:59.249 Df kernel[0:336] [ 4995.235604]: NVRM: Xid (PCI:0000:01:00): 13, pid=45467, name=q36_metal_parity, Graphics SM Global Exception on (GPC 1, TPC 0, SM 0): Multiple Warp Errors
+2026-12-22 02:13:59.249 Df kernel[0:336] [ 4995.235907]: NVRM: Xid (PCI:0000:01:00): 13, pid=45467, name=q36_metal_parity, Graphics Exception: ESR 0x515730=0x80c0017 0x515734=0x4 0x515728=0x1c813b60 0x51572c=0x1104
+2026-12-22 02:13:59.249 Df kernel[0:336] [ 4995.244655]: NVRM: Xid (PCI:0000:01:00): 13, pid=45467, name=q36_metal_parity, Graphics Exception: channel 0x0000001a, Class 0000cec0, Offset 00000000, Data 00000000

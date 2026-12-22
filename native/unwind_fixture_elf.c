@@ -1,4 +1,4 @@
-/* x86-64 ELF fixture for test_unwind_bridge.cpp: two frames with ordinary
+/* x86-64 ELF fixture for tests/test_unwind_bridge.cpp: two frames with ordinary
  * DWARF CFI and no imports. Built with clang -target x86_64-linux-gnu and
  * ld.lld --eh-frame-hdr; the entry point is the e_entry of the ELF header. */
 typedef int (*nvg_raise_fn)(void *);
