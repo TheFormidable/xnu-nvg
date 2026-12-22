@@ -11,6 +11,10 @@
 #                                        symbols (tools/check_kext_undef.sh; reinicio15: NVGDisplay without
 #                                        nvkms_*_pm_from_kapi was dropped by OpenCore, no picture). 5 needs nm, kmutil
 #                                        and PlistBuddy (Command Line Tools): without them it is SKIP, not FAIL.
+#                                        A dependency that is neither Apple's nor in DIR (NMHDA -> as.vit9696.Lilu) is
+#                                        taken from NVG_EXTRA_KEXTS (folders, ':'; default the stick's EFI/OC/Kexts,
+#                                        then ~/xnu-nvg-work/lilu-sdk/efi): not found, older than the kext asks, or off
+#                                        in that OpenCore's Kernel > Add is FAIL, not SKIP.
 # Prints CHECK lines and ends with "PAQUETE PASS|FAIL"; exit 1 on FAIL.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd -P)
@@ -20,6 +24,7 @@ bad() { echo "CHECK FAIL $*"; fail=1; }
 skip(){ echo "CHECK SKIP $*"; }
 VRE='620\.[0-9]{2}\.[0-9]{2}'
 default_ver() { python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import driver_versions as d; print(d.DEFAULT_VERSION)' "$X" 2>/dev/null; }
+vge() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$2" ]; }   # vge HAVE WANT
 shebang() { [ "$(head -c2 "$1" 2>/dev/null)" = '#!' ]; }
 
 fuente() {
@@ -55,7 +60,7 @@ paquete() {
   if [ -z "$V" ]; then skip "versión: sin DRIVER en el paquete ni driver_versions"; else
     local other
     other=$( { find -L "$P" -type f -print | grep -E "$VRE" | grep -vF "$V" | sed 's#^#nombre #';
-      grep -RlaE "$VRE" "$P" 2>/dev/null | while IFS= read -r f; do
+      find -L "$P" -type f -print0 | xargs -0 grep -laE "$VRE" 2>/dev/null | while IFS= read -r f; do
         shebang "$f" && continue; case $f in (*.md|*.txt|*/SHA256SUMS|*.log) continue;; esac   # (pattern: bash 3.2 inside $( )
         o=$(grep -aoE "$VRE" "$f" | sort -u | grep -vxF "$V" | tr '\n' ' '); [ -n "$o" ] && echo "$o${f#"$P"/}"; done; } | head -20)
     [ -z "$other" ] && ok "todo el paquete es NVIDIA $V" || bad "piezas con otra versión que $V:
@@ -71,13 +76,36 @@ $other"
      || ! nm -u /usr/bin/true >/dev/null 2>&1; then
     skip "símbolos de $(echo "$KX" | wc -l | tr -d ' ') kexts: sin nm/kmutil/PlistBuddy (Command Line Tools); compilar.sh sí lo comprueba"; return
   fi
+  local ex xd xk xid xv xc want oc xi xn found xs
+  ex=${NVG_EXTRA_KEXTS:-/Volumes/EFI/EFI/OC/Kexts:$HOME/xnu-nvg-work/lilu-sdk/efi}
   ids=$(echo "$KX" | while IFS= read -r k; do echo "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$k/Contents/Info.plist" 2>/dev/null) $k"; done)
   while IFS= read -r k; do
     [ -f "$k/Contents/Info.plist" ] || continue
     libs=$(/usr/libexec/PlistBuddy -c 'Print OSBundleLibraries' "$k/Contents/Info.plist" 2>/dev/null | sed -nE 's/^[[:space:]]+([^ ]+) = .*/\1/p')
     set --
-    for id in $libs; do pv=$(echo "$ids" | awk -v i="$id" '$1==i{sub(/^[^ ]+ /,""); print; exit}'); [ -n "$pv" ] && set -- "$@" "$pv"; done
-    r=$(bash "$X/tools/check_kext_undef.sh" "$k" "$@" 2>&1) && ok "${k#"$P"/}: $r" || bad "${k#"$P"/}: $r"
+    xs=""
+    for id in $libs; do pv=$(echo "$ids" | awk -v i="$id" '$1==i{sub(/^[^ ]+ /,""); print; exit}'); [ -n "$pv" ] && { set -- "$@" "$pv"; continue; }
+      case $id in com.apple.*) continue;; esac   # Apple's: kmutil places them
+      want=$(/usr/libexec/PlistBuddy -c "Print :OSBundleLibraries:$id" "$k/Contents/Info.plist" 2>/dev/null); found=""
+      IFS=: read -ra xd <<< "$ex"
+      for d in "${xd[@]}"; do [ -d "$d" ] || continue
+        for xk in "$d"/*.kext; do [ -f "$xk/Contents/Info.plist" ] || continue
+          xid=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$xk/Contents/Info.plist" 2>/dev/null); [ "$xid" = "$id" ] && { found=$xk; break 2; }
+        done; done
+      [ -n "$found" ] || { bad "${k#"$P"/}: depende de $id, que no va en el paquete ni está en NVG_EXTRA_KEXTS ($ex)"; continue 2; }
+      xv=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$found/Contents/Info.plist" 2>/dev/null)
+      xc=$(/usr/libexec/PlistBuddy -c 'Print OSBundleCompatibleVersion' "$found/Contents/Info.plist" 2>/dev/null)
+      vge "$xv" "$want" && vge "$want" "${xc:-0}" || { bad "${k#"$P"/}: pide $id $want; $found es $xv (compatible desde ${xc:-?})"; continue 2; }
+      oc=$(dirname "$found")/../config.plist; xn=""
+      if [ -f "$oc" ]; then   # an OpenCore Kexts folder: the dependency must be enabled in its Kernel > Add
+        xi=0; while b=$(/usr/libexec/PlistBuddy -c "Print :Kernel:Add:$xi:BundlePath" "$oc" 2>/dev/null); do
+          [ "$b" = "$(basename "$found")" ] && xn=$(/usr/libexec/PlistBuddy -c "Print :Kernel:Add:$xi:Enabled" "$oc"); xi=$((xi+1)); done
+        [ "$xn" = true ] || { bad "${k#"$P"/}: $id está en $found pero OpenCore no lo carga (Kernel > Add: ${xn:-ausente})"; continue 2; }
+        xs="$xs $id $xv (OpenCore, pide $want)"
+      else xs="$xs $id $xv de $(dirname "$found") (pide $want; no es una EFI)"; fi
+      set -- "$@" "$found"
+    done
+    r=$(bash "$X/tools/check_kext_undef.sh" "$k" "$@" 2>&1) && ok "${k#"$P"/}: $r${xs:+;$xs}" || bad "${k#"$P"/}: $r"
   done <<< "$KX"
 }
 
