@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * RMT v1 allowlist: the Linux RM ioctls the in-process guest ABI accepts today (native/guest_entry.c,
- * nvg_guest_ioctl_abi), each with its exact argument size. Pure data; test_rmt_table.c checks every row against the
+ * nvg_guest_ioctl_abi), each with its exact argument size. Pure data; tests/test_rmt_table.c checks every row against the
  * ABI headers (rm_*.h) so the table cannot drift from what vfd really does.
  *
  * RM_CONTROL (0x2a) is one row here, but the controls it carries need their own allowlist by command. That list comes

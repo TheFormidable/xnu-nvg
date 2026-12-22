@@ -29,7 +29,7 @@
 #include "nvg_note.h"   /* refusals reach the unified log too */
 #include <string.h>
 
-/* --- event counts (any host; native/test_rmt_xnvg_count.c) ---------------------------------------------------------
+/* --- event counts (any host; native/tests/test_rmt_xnvg_count.c) ---------------------------------------------------------
  *
  * XnuNvgRMT's event wait is Linux's poll on the file: it returns 0 once an event is queued or the file's dataless
  * flag is up, and a 0 return lowers that flag (nvxnu_file_wait_event, as nvidia_poll reporting it). The backend speaks

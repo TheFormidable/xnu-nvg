@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Host test of nvg_s3_tess (native/test_s3_blob.sh): the vertex, control and evaluation-twin stages build, refuse bad specs, and (when
+ * Host test of nvg_s3_tess (native/tests/test_s3_blob.sh): the vertex, control and evaluation-twin stages build, refuse bad specs, and (when
  * spirv-val is on PATH) validate as Vulkan 1.2 SPIR-V; the files are written for the render test of metal/core (test_tess.c). */
 #include "nvg_s3_tess.h"
 #include <stdio.h>

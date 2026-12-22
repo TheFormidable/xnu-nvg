@@ -43,7 +43,7 @@ exactamente el de antes, y la prueba de host lo comprueba.
   el código de error de cada consulta. Es solo lectura y no cambia el veredicto de NVML. Si NVGRM rechaza la consulta, la
   línea lo dice, y entonces hace falta otra forma de leerlo.
 
-Pruebas de host (`native/test_abi_runtime.sh` completo): pasan.
+Pruebas de host (`native/tests/test_abi_runtime.sh` completo): pasan.
 
 - `RM_WORKER_PERF_BOOST_FIXTURE` cubre lo siguiente:
   - el rechazo por defecto;

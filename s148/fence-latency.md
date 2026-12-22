@@ -99,8 +99,8 @@ consumía el aviso y el siguiente muestreo no lo veía: uno de cada cinco submit
 
 **Arreglo.** 4be7345 y e503ac1 en `claude/nvgrm-k1`: un contador por conexión (hasta 1024 ficheros de evento por
 proceso; una línea `NVG_XNVG_EVENT_TABLE_FULL` si se llena). Solo cambia el lado de usuario; el kext no cambia. Nada
-se sintetiza: el contador solo avanza cuando el kernel devuelve 0. Prueba de host: `native/test_rmt_xnvg_count.c`
-(en `native/test_rmt_table.sh`).
+se sintetiza: el contador solo avanza cuando el kernel devuelve 0. Prueba de host: `native/tests/test_rmt_xnvg_count.c`
+(en `native/tests/test_rmt_table.sh`).
 
 **Medido en la RTX 5050 sobre NVGRM:**
 - lat12b: 291 polls ready y 0 por plazo; mediana 0,018 ms, p90 de 10,17 a 0,037 ms (un pico aislado de 3,1 ms).

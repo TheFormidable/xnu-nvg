@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* The registry's admitted NVOS32 allocation profiles (what the driver may ask the RM for through the native layer),
- * kept apart from vfd.c so a host test (test_heap_profile.c) runs the same predicates. Nothing here allocates: it
+ * kept apart from vfd.c so a host test (tests/test_heap_profile.c) runs the same predicates. Nothing here allocates: it
  * answers 0 (refuse), 1 (the ICD's heap families) or 2..4 (VA reservations). */
 #ifndef NVG_RM_HEAP_PROFILE_H
 #define NVG_RM_HEAP_PROFILE_H
@@ -11,7 +11,7 @@
 /* NVIDIA's own GL (EGL/eglcore through NVGGL), for any app: general rules by NVOS32 field (nvos.h 620.70.06), not a
  * list of observed words. Isaac 13-dic: a fix must hold for every app with the same need, not only the one that showed
  * it. Every word seen on K1 (the probes, Chess and the format sweep of 12-13 dic) is an instance of these rules
- * (test_heap_profile.c keeps them all), and RM still places, sizes, compresses and refuses.
+ * (tests/test_heap_profile.c keeps them all), and RM still places, sizes, compresses and refuses.
  *
  * attr: DEPTH 8..128 bits; COMPR_COVG default; AA_SAMPLES 1..16 (no virtual modes); ZCULL none/required/any; COMPR any
  * mode; never ALLOCATE_FROM_RESERVED_HEAP; FORMAT pitch/swizzled/block-linear; Z_TYPE and ZS_PACKING any; PAGE_SIZE
