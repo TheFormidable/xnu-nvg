@@ -1,13 +1,14 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
 # tools/reinicio20_instalar.sh: what Isaac runs (no sudo in front). Installs build/reinicio20-usb and restarts only
-# after Enter. "reinicio20_instalar.sh vuelta" puts reinicio19 back. Both work from a boot of the internal disk with
+# after Enter. "pantalla" adds HiDPI and HDR10. "reinicio20_instalar.sh vuelta" puts reinicio19 back. Both work from a boot of the internal disk with
 # the OpenCore stick plugged in. Waits for the GPU lock (a lock left from before this boot is dropped); the stick must
 # keep a test write across a remount; its EFI is copied first; after installing every file is compared again.
 set -u
 [ "$(id -u)" != 0 ] || { echo "sin sudo delante: el guion lo pide"; exit 2; }
 X=$(cd "$(dirname "$0")/.." && pwd -P); cd "$X" || exit 2
-case "${1:-}" in "") N=reinicio20;; vuelta) N=reinicio19;; *) echo "uso: $0 [vuelta]"; exit 2;; esac
+PAN=   # "pantalla": HiDPI and HDR10 on together (Isaac 22-dic: one reboot for both); without it they are off
+case "${1:-}" in "") N=reinicio20;; pantalla) N=reinicio20; PAN="nvgfbhidpi=1 nvgfbhdr=1";; vuelta) N=reinicio19;; *) echo "uso: $0 [pantalla|vuelta]"; exit 2;; esac
 B=build/$N-usb
 FB=/Library/Extensions/NVGFramebuffer.kext
 die() { echo; echo "FALLÓ: $*. NO se reinicia. Pega las últimas líneas."; exit 1; }
@@ -47,7 +48,7 @@ echo "Copia de la EFI de la USB en $R/EFI"
 echo "Instalando $N. No lo cortes."
 sudo tools/tanda_final.sh instalar $B || die "tanda_final"
 AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda")
-sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "nvgfbbpc=10" "$V" || die "USB (k1_usb)"
+sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "nvgfbbpc=10${PAN:+ $PAN}" "$V" || die "USB (k1_usb)"
 sudo tools/install/b2_usb.sh "$V" || die "USB (b2_usb)"
 sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
 # the WindowServer recovery switch stays off at boot
@@ -66,7 +67,8 @@ done
 cmp -s "$B/nvgfb/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer" $FB/Contents/MacOS/NVGFramebuffer || die "el NVGFramebuffer instalado no es el de $N"
 plutil -lint "$V/EFI/OC/config.plist" >/dev/null || die "config.plist de la USB no se lee"
 grep -q 'nvgfbbpc=10' "$V/EFI/OC/config.plist" || die "config.plist sin nvgfbbpc=10"
-! grep -qE 'nvgfbhidpi=1|nvgfbhdr=1' "$V/EFI/OC/config.plist" || die "config.plist lleva HiDPI o HDR encendidos"
+if [ -n "$PAN" ]; then grep -q 'nvgfbhidpi=1' "$V/EFI/OC/config.plist" && grep -q 'nvgfbhdr=1' "$V/EFI/OC/config.plist" || die "config.plist sin HiDPI y HDR"
+else ! grep -qE 'nvgfbhidpi=1|nvgfbhdr=1' "$V/EFI/OC/config.plist" || die "config.plist lleva HiDPI o HDR encendidos"; fi
 [ -s "$V/EFI/BOOT/BOOTx64.efi" ] && [ -s "$V/EFI/OC/OpenCore.efi" ] || die "falta el arranque de OpenCore en la USB"
 echo "USB comprobada: $(wc -l < "$R/releido.sha256" | tr -d ' ') ficheros iguales tras remontar."
 echo
@@ -76,6 +78,7 @@ echo "  Cierra antes lo que no quieras perder. Arranca la USB (F12)."
 if [ $N = reinicio20 ]; then
   echo "  Si no hay imagen: arranca el disco, abre Terminal y pega:"
   echo "    $X/tools/reinicio20_instalar.sh vuelta"
+  [ -z "$PAN" ] || echo "  (para quitar solo HiDPI y HDR: el mismo guion sin ninguna palabra detrás)"
 fi
 echo "========================================================"
 read -r -p "Enter para reiniciar (Ctrl+C para reiniciar más tarde) " _ || exit 0
