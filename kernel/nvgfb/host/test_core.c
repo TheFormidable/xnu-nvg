@@ -424,6 +424,17 @@ int main(void)
             CHECK(pl->config.srcWidth == D.disp[0].modes[small].width && pl->config.dstWidth == D.disp[0].modes[small].width);
             CHECK(pl->config.srcHeight == D.disp[0].modes[small].height);
             CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK && D.buf[0].surf == surf0 && D.mode == nat);
+            /* F13: the colour controls reach the modeset; a refused commit drops them */
+            D.color_bpc = 10; D.color_format = 3; D.vibrance = 50;
+            CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK);
+            const struct NvKmsKapiHeadRequestedConfig *ch = &F.last_cfg.headRequestedConfig[0];
+            CHECK(ch->modeSetConfig.colorBpc == 10 && ch->modeSetConfig.colorFormat == 2);
+            const struct NvKmsCscMatrix *m = &ch->layerRequestedConfig[0].config.csc;
+            CHECK(m->m[0][0] > 0x10000 && m->m[0][1] < 0 && m->m[0][0] + m->m[0][1] + m->m[0][2] == 0x10000);
+            F.refuse_commit = 1;
+            CHECK(nvgfb_light(&D, di, nat) != NVGFB_OK && !D.color_bpc && !D.color_format && !D.vibrance);
+            F.refuse_commit = 0;
+            CHECK(nvgfb_light(&D, di, nat) == NVGFB_OK);
         }
     }
 
