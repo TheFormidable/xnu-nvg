@@ -41,7 +41,7 @@ check_paquete del paquete y --fuente: PASS. test_abi_runtime: 0 FAIL.
 Tras cada paso que pide reiniciar: arranca la USB y avísame antes del siguiente.
 
 1. **Imagen con todo apagado.** Solo arrancar. Yo compruebo: kexts y sha cargados, NMHDA cargado pero sin enganchar
-   (`sysctl debug.nmhda`), 0 Xid, 0 AMFI, NVGMetal a4911a8c y libnvg_abi 88a9997a instalados, 0 «RM_MAP_MEMORY_DMA refused» sin su BIG_PAGE status=0x0, y la tanda.
+   (`sysctl debug.nmhda`), 0 Xid, 0 AMFI, NVGMetal bcf431c6 y libnvg_abi 0919d43f instalados, 0 «RM_MAP_MEMORY_DMA refused» sin su BIG_PAGE status=0x0, y la tanda.
 2. **Audio HDMI** (con el escritorio arriba y nada importante abierto): `sudo sysctl debug.nmhda_on=1`, luego Ajustes >
    Sonido > Salida: la pantalla NVIDIA. Se apaga reiniciando (no admite 0). Si se cuelga: reinicia; si no hay imagen,
    el bloque de arriba.
