@@ -28,13 +28,14 @@ static void upload(id<MTLBlitCommandEncoder> b, id<MTLBuffer> from, id<MTLTextur
 }
 
 /* mean red over the output pixels the square covered 2..6 frames before the last and does not cover now; < 0 = failed */
+static int noreact;   /* "noreact": a plain temporal scaler, to tell a DLSS failure from a mask one */
 static float trail(id<MTLDevice> dev, id<MTLCommandQueue> q, float mask)
 {
     MTLFXTemporalScalerDescriptor *d = [MTLFXTemporalScalerDescriptor new];
     d.inputWidth = IW; d.inputHeight = IH; d.outputWidth = OW; d.outputHeight = OH;
     d.colorTextureFormat = MTLPixelFormatRGBA16Float; d.depthTextureFormat = MTLPixelFormatDepth32Float;
     d.motionTextureFormat = MTLPixelFormatRG16Float; d.outputTextureFormat = MTLPixelFormatRGBA16Float;
-    d.reactiveMaskTextureEnabled = YES; d.reactiveMaskTextureFormat = MTLPixelFormatR8Unorm;
+    d.reactiveMaskTextureEnabled = !noreact; d.reactiveMaskTextureFormat = MTLPixelFormatR8Unorm;
     id<MTLFXTemporalScaler> s = [d newTemporalScalerWithDevice:dev];
     if (!s) { printf("no scaler\n"); return -1; }
     if (![NSStringFromClass([(id)s class]) hasPrefix:@"NVG"]) {
@@ -63,7 +64,7 @@ static float trail(id<MTLDevice> dev, id<MTLCommandQueue> q, float mask)
         upload(b, cbuf, color, 8); upload(b, zbuf, depth, 4); upload(b, mbuf, motion, 4); upload(b, rbuf, react, 1);
         [b endEncoding];
         s.colorTexture = color; s.depthTexture = depth; s.motionTexture = motion; s.outputTexture = out;
-        s.reactiveMaskTexture = react; s.motionVectorScaleX = 1; s.motionVectorScaleY = 1;
+        s.reactiveMaskTexture = noreact ? nil : react; s.motionVectorScaleX = 1; s.motionVectorScaleY = 1;
         s.jitterOffsetX = 0; s.jitterOffsetY = 0; s.depthReversed = NO; s.reset = f == 0;
         s.inputContentWidth = IW; s.inputContentHeight = IH;
         [s encodeToCommandBuffer:cb];
@@ -99,6 +100,8 @@ int main(int argc, char **argv)
         IOObjectRelease(svc);
         if (!dev) { printf("no device\n"); return 2; }
         id<MTLCommandQueue> q = [dev newCommandQueue];
+        if (argc > 2 && !strcmp(argv[2], "noreact")) { noreact = 1; const float t = trail(dev, q, 0);
+            printf("NVGMETAL_MFX SR %s\n", t >= 0 ? "PASS" : "FAIL"); return t < 0; }
         const float off = trail(dev, q, 0), on = trail(dev, q, 1);
         const int ok = off >= 0 && on >= 0 && off > 0.07f && on - 0.05f < 0.7f * (off - 0.05f);
         printf("NVGMETAL_MFX H3 %s\n", ok ? "PASS" : "FAIL");
