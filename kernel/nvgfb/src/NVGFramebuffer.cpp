@@ -1707,9 +1707,9 @@ IOReturn NVGFramebuffer::validateDetailedTiming(void *description, IOByteCount s
     readGated([&]() -> IOReturn { base = dtBase(*t, &why); return kIOReturnSuccess; });
     if (fDtLogs < 24 || base != NVGFB_NO_INDEX) {
         fDtLogs++;
-        FBLOG("validateDetailedTiming %ux%u desktop %ux%u flags 0x%x pclk %llu -> %s", (unsigned)t->horizontalActive,
+        FBLOG("validateDetailedTiming %ux%u desktop %ux%u flags 0x%x dr 0x%x pclk %llu -> %s", (unsigned)t->horizontalActive,
               (unsigned)t->verticalActive, (unsigned)t->horizontalScaled, (unsigned)t->verticalScaled, (unsigned)t->scalerFlags,
-              (unsigned long long)t->pixelClock, base != NVGFB_NO_INDEX ? "OK" : why);
+              (unsigned)t->dynamicRange, (unsigned long long)t->pixelClock, base != NVGFB_NO_INDEX ? "OK" : why);
     }
     if (base == NVGFB_NO_INDEX) return kIOReturnUnsupportedMode;
     if (!t->minPixelClock) t->minPixelClock = t->pixelClock;
@@ -1908,10 +1908,18 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
     info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
     const int ds = dtSlot(mode);
-    if (ds >= 0) {   /* a rotated timing: WindowServer draws the turned desktop and composites it into the raster */
+    if (ds >= 0) {   /* a rotated or scaled timing: WindowServer draws the desktop and the head fits it into the raster */
         info->nominalWidth = fDt[ds].horizontalScaled ? fDt[ds].horizontalScaled : fDt[ds].horizontalActive;
         info->nominalHeight = fDt[ds].verticalScaled ? fDt[ds].verticalScaled : fDt[ds].verticalActive;
         info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | kDisplayModeAcceleratorBackedFlag;
+        /* a desktop of another size than the raster (turned when the axes are swapped) stays out of macOS's mode list,
+         * and no HiDPI size shows, without ValidForHiRes (as the reference; K1 23-dic: 2560x1440 on 1080p validated,
+         * no HiDPI mode offered) */
+        const bool turned = (fDt[ds].scalerFlags & NVGFB_SCALE_SWAP_AXES) != 0;
+        if (fDt[ds].horizontalScaled && fDt[ds].verticalScaled &&
+            (fDt[ds].horizontalScaled != (turned ? fDt[ds].verticalActive : fDt[ds].horizontalActive) ||
+             fDt[ds].verticalScaled != (turned ? fDt[ds].horizontalActive : fDt[ds].verticalActive)))
+            info->flags |= kDisplayModeNotPresetFlag | kDisplayModeValidForHiResFlag;
     }
     return kIOReturnSuccess;
     });
