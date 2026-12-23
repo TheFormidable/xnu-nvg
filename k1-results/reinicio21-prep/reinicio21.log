@@ -1,30 +1,28 @@
 toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
 == dependencias-y-nucleo
-   ... dependencias-y-nucleo sigue: NVGMETAL_PACK LEFT_OUT libnppim.so.12
-NVGB_BAD nvg-optional-cudnntensorir.manifest: module libcudnn_engines_tensor_ir.so.9 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-cufft.manifest: module libcufft.so.11 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-cufftw.manifest: module libcufftw.so.11 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-cupti.manifest: module libcupti.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-curand.manifest: module libcurand.so.10 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-cusolver.manifest: module libcusolver.so.11 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-cusolvermg.manifest: module libcusolverMg.so.11 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-cusparse.manifest: module libcusparse.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-gccs.manifest: module libgcc_s.so.1 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppc.manifest: module libnppc.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppial.manifest: module libnppial.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppicc.manifest: module libnppicc.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppidei.manifest: module libnppidei.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppif.manifest: module libnppif.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppig.manifest: module libnppig.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppim.manifest: module libnppim.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppist.manifest: module libnppist.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppisu.manifest: module libnppisu.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nppitc.manifest: module libnppitc.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-npps.manifest: module libnpps.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-nvjpeg.manifest: module libnvjpeg.so.12 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-stdcxx.manifest: module libstdc++.so.6 missing from vendor-local/620.85.02
-NVGB_BAD nvg-optional-zlib.manifest: module libz.so.1 missing from vendor-local/620.85.02
-NVGMETAL_PACK FAIL /Users/ike/xnu-nvg-work/wt-diario/build/independent/metal/install/NVGMetal.bundle
-FAIL nvgmetal-package rc=1 (see /Users/ike/xnu-nvg-work/wt-diario/build/independent/logs/nvgmetal-package.log)
-COMPILAR FAIL en dependencias-y-nucleo (registro: /Users/ike/xnu-nvg-work/wt-diario/build/compilar-logs/dependencias-y-nucleo.log)
-rc=1
+Native runtime: /Users/ike/xnu-nvg-work/wt-diario/build
+== opengl
+NVGGL_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/NVGGL.bundle (134 symbols) + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/libnvggl_nv.dylib + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/gld_spy_probe
+== video
+BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vtplugin/NVGVideoDecoder.bundle
+== vulkan-loader
+VKLOADER_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vkloader/libvulkan.1.dylib (v1.4.370, libvulkan.1.4.370.dylib)
+== tanda /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio21
+== firma-metal
+NVGMETAL_ELFSIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio21/nvgmetal/NVGMetal.bundle: 65 twins, identity 02AE432783B2019242EFBDEE5D0F8487DBBE16AC
+== firma-resto
+B2_SIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio21
+== comprobar
+PAQUETE PASS
+COMPILAR PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio21 (sin paquete)
+CHECK PASS scripts del paquete ejecutables
+CHECK PASS todo el paquete es NVIDIA 620.85.02
+CHECK PASS nmhda/NMHDA.kext: KEXT_UNDEF PASS NMHDA: 350 undefined, 339 in Apple's KPIs, the rest exported by /Volumes/EFI/EFI/OC/Kexts/Lilu.kext; as.vit9696.Lilu 1.7.3 (OpenCore, pide 1.2.0)
+CHECK PASS nvga/NVGAccelerator.kext: KEXT_UNDEF PASS NVGAccelerator: 1060 undefined, 1060 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgdisplay/NVGDisplay.kext: KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by /Users/ike/xnu-nvg-work/wt-diario/build/reinicio21-usb/nvgrm/XnuNvgRM.kext
+CHECK PASS nvgfb/NVGFramebuffer.kext: KEXT_UNDEF PASS NVGFramebuffer: 432 undefined, 432 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgrm/XnuNvgRM.kext: KEXT_UNDEF PASS XnuNvgRM: 478 undefined, 478 in Apple's KPIs, the rest exported by nothing
+PAQUETE PASS
+REINICIO21 PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio21-usb (43e64ca6d)
+Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas build/reinicio21-usb build/independent/metal
+rc=0
