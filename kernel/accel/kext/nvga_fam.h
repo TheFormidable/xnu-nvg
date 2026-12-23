@@ -55,9 +55,6 @@ IOReturn rmc_new_client(NVGAccelerator *a, task *owner, void *security, unsigned
 void rmc_start(NVGAccelerator *a);
 // From stop(), first: no RMT open enters any more, those in flight finish, and the carriers are let go.
 void rmc_stop(NVGAccelerator *a);
-// Whether RMT opens can succeed: carriers exist and NVGRM answered the probe of its nvgRmNewClient at start (for
-// NVGA_CAP_RMT in NVGA_SEL_CAPS, nvga_surf.cpp's owner). Advisory: each open still asks NVGRM.
-bool rmc_available();
 
 // nvga_fam_perf.cpp (spec 09 §2): NVGA's keys of PerformanceStatistics, from RM controls only.
 // From start(), once the family has started: the sampler (private work loop) and the merge (the accelerator's work

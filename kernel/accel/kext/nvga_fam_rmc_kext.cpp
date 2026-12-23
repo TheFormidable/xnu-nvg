@@ -108,7 +108,6 @@ OSDefineMetaClassAndStructors(NVGARMCarrier, IOService)
 static struct nvga_rmc g_rmc;
 static IOLock *g_lock;
 static NVGAccelerator *g_owner;   // the accelerator whose carriers the table holds; NULL when none
-static bool g_rm_answers;         // NVGRM answered the probe of nvgRmNewClient at start (rmc_available)
 static volatile uint32_t g_logged;
 
 static void op_lock(void *) { IOLockLock(g_lock); }
@@ -164,12 +163,6 @@ static bool probe_rm(NVGAccelerator *a)
                                                                 nullptr, nullptr);
     op_put_rm(a, rm);
     return r == kIOReturnBadArgument;
-}
-
-bool nvgak::rmc_available()
-{
-    NVGAccelerator *a = __atomic_load_n(&g_owner, __ATOMIC_ACQUIRE);
-    return a && g_rm_answers && g_rmc.count;
 }
 
 bool nvgak::rmc_type(unsigned int type)
@@ -270,8 +263,7 @@ void nvgak::rmc_start(NVGAccelerator *a)
         made++;
     }
     a->setProperty("nvga-rmc-carriers", (unsigned long long) made, 32);
-    g_rm_answers = probe_rm(a);
-    a->setProperty("nvga-rmc-rm", g_rm_answers ? NVGA_RMC_RM_FUNCTION : "sin " NVGA_RMC_RM_FUNCTION);
+    a->setProperty("nvga-rmc-rm", probe_rm(a) ? NVGA_RMC_RM_FUNCTION : "sin " NVGA_RMC_RM_FUNCTION);
     __atomic_store_n(&g_owner, a, __ATOMIC_RELEASE);
 }
 

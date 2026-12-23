@@ -397,11 +397,8 @@ static void fr_desk_maybe(void)
         return;
     // thread_call_enter returns TRUE when the call was already pending: a fresh call answers FALSE (the 24H241 K1 log
     // said "ya en cola" for the call that then armed the display)
-    // Opt-in (nvgahold=1) since its first boot (K1 24H241, 2026-12-10): NVGFramebuffer opens its device only once
-    // the registry is quiet (IOFramebuffer::open, "power driver" right after the release), so the hold waited the
-    // whole 60 s for a device it was itself keeping closed, and nvgadesk gave up. Kept for a framebuffer that opens
-    // inside its own start, as the reference driver's NVRMFB does.
-    if (nvga_default_on("nvgahold")) {   // on by default (K1 11-dic: nvgfbearly + nvgahold gave the desktop); nvgahold=0 turns it off
+    // The boot hold, on by default (K1 11-dic: nvgfbearly + nvgahold gave the desktop); nvgahold=0 turns it off.
+    if (nvga_default_on("nvgahold")) {
         IOLockLock(g_fr.lock);
         NVGAccelerator *a = g_fr.stopping ? nullptr : g_fr.a;
         if (a)
