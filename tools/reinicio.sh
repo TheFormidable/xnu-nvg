@@ -5,8 +5,8 @@
 #   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N
 #        changes into build/N-usb. No sudo, no GPU, nothing is installed. NMHDA is reused from BASE (sources unchanged),
 #        NVGVideo stays as installed.
-#   tools/reinicio.sh instalar N VUELTA [safari] [sinpantalla|sinhidpi] [vuelta]   what Isaac runs (no sudo in front):
-#        installs N with HiDPI and HDR10 on and restarts only after Enter; "vuelta" puts VUELTA back (no HiDPI, no HDR).
+#   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [vuelta]   what Isaac runs (no sudo in front):
+#        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
 #        Works from a boot of the internal disk with the OpenCore stick plugged in.
 set -u
 [ "$(id -u)" != 0 ] || { echo "sin sudo delante: el guion lo pide"; exit 2; }
@@ -48,8 +48,8 @@ echo "Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas b
 }
 instalar() {
   NUEVO=${1:?N}; VUELTA=${2:?VUELTA}; shift 2
-  N=$NUEVO; PAN="nvgfbhidpi=1 nvgfbhdr=1"; SAF=; SAFMSG=
-  for a in "$@"; do case "$a" in safari) SAF=1;; sinpantalla) PAN=;; sinhidpi) PAN="nvgfbhdr=1";; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
+  N=$NUEVO; PAN=; SAF=; SAFMSG=
+  for a in "$@"; do case "$a" in safari) SAF=1;; hidpi) PAN="$PAN nvgfbhidpi=1";; hdr) PAN="$PAN nvgfbhdr=1";; sinpantalla) ;; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
   [ "$N" = "$NUEVO" ] || SAF=
   B=build/$N-usb; FB=/Library/Extensions/NVGFramebuffer.kext
 [ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
