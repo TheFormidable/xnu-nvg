@@ -1162,8 +1162,17 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         const bool accepted = !fail && (selector == NVGA_SEL_SURF_EXPORT
                                       ? r.exp.status == NVGA_ST_OK
                                       : r.share.status == NVGA_ST_OK);
-        if (accepted && surf)
+        if (accepted && surf) {
+            // setCurrent moves the seed itself: not a CPU write, or the next grant uploads system memory again (and,
+            // after a DIRTY with nvgaseedorder=1, over what the GPU wrote)
+            const uint32_t before = nvga_ios_unlock_seed(surf);
             nvgak::cache_current(cache, surf);
+            const uint32_t after = nvga_ios_unlock_seed(surf);
+            if (before != after && family_lock(accel_)) {
+                nvga_seed_absorb(&s->core, id, before, after);
+                family_unlock(accel_);
+            }
+        }
         cache->release();
     }
     a4_drain(accel_);

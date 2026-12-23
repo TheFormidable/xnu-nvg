@@ -30,3 +30,10 @@ podría subir páginas viejas) y cubrir ambos casos en `host/test_nvga_core.c`.
 
 Estado 23-dic: regla hecha en el kext (`nvga_cpu_seed`, `nvga_seed_note`), con prueba de host, **apagada** salvo
 `nvgaseedorder=1`; sin validar en GPU. Riesgo abierto: una escritura parcial de CPU sin page-off subiría páginas viejas.
+
+Revisión 23-dic 22Z: la regla registraba el seed en el DIRTY **antes** de `IOSurfaceDeviceCache::setCurrent`, que mueve
+el propio seed: el grant siguiente lo tomaba por escritura de CPU y subía páginas viejas sobre lo pintado por la GPU
+(probable causa de reinicio23, donde 900448ba hacía lo mismo). Corregido con `nvga_seed_absorb` (prueba de host).
+Sin confirmar en el Mac que `getUnlockSeed` sea ese contador. Sigue abierto el riesgo de escritura parcial sin
+page-off; `nvgaseedorder` se queda apagado. Los dos rastreadores del kext (`nv.seen` de la caché y `plane->seed`)
+deben quedar en uno.

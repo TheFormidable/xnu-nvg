@@ -288,6 +288,9 @@ void     nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane);
 int      nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane);
 /* Records the seed without asking for an upload: what the CPU wrote until here is older than what happens now. */
 void     nvga_seed_note(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t seed);
+/* NVGA's own IOSurfaceDeviceCache::setCurrent moved the seed of the surface from before to after: planes that had
+ * seen `before` have now seen `after` (as nvga_po_absorb_own for the cache's own counters). */
+void     nvga_seed_absorb(struct nvga *g, uint32_t surface, uint32_t before, uint32_t after);
 /* The IOSurface's seed as seen at a grant: moved since the last record = the CPU wrote, nvga_cpu_wrote. Its result. */
 int      nvga_cpu_seed(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t seed);
 
