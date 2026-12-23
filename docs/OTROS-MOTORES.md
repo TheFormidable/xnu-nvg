@@ -65,7 +65,8 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 | --- | --- | --- | --- |
 | `setup` | No aplica | Funciona: sin las librerías extra y, al repetirlo, con ellas | Sin probar |
 | Proyecto de ejemplo, con CMake y con `nvcc` | Compila | Compila | Sin probar |
-| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (35 a 37 min) | Sin probar |
+| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (35 a 48 min) | Sin probar |
+| Ollama **sin modificar** (`v0.40.25`): `ollama`, `llama-server` y `llama-quantize` | Sin probar | Compila (43 min) | Sin probar |
 | Ejecutar en la tarjeta algo compilado así | | | **No validado físicamente** |
 
 En ese Mac, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
@@ -160,9 +161,24 @@ Estado en la RTX 5050 (una sola corrida, la comparación de `docs/MAC_INTEL_CUDA
 
 Las dos son la app Strata (Tauri) para x86_64: la de PolyStrata en la rama `experimental/macos-intel-app` y la de Strata original en `experimental/macos-intel-strata` (un comando, `tools/macos_intel_app.sh`). Su estado está en `app/desktop/MAC_INTEL.md` de cada rama. Las dos ramas tienen además `tools/install_app.sh`, que prepara el toolkit con `xnvg-cuda setup` si falta; está escrito desde la nube y **sin probar en un Mac**.
 
+### Ollama
+
+Sin cambiar ninguna línea (etiqueta `v0.40.25`), con la forma sencilla y en dos pasos: su servidor, que es un proyecto CMake (`llama/server`, que descarga su propio llama.cpp), y el programa `ollama`, que es Go:
+
+```sh
+git clone --depth 1 --branch v0.40.25 https://github.com/ollama/ollama && cd ollama
+~/xnu-nvg/tools/xnvg-cuda cmake -S llama/server -B build-server -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+  -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DCMAKE_CUDA_ARCHITECTURES=90 \
+  -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
+~/xnu-nvg/tools/xnvg-cuda cmake --build build-server --target llama-server llama-quantize -j 8
+CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X github.com/ollama/ollama/version.Version=0.40.25" -o ollama .
+```
+
+La última línea de flags (`-DGGML_NATIVE=OFF` y las de AVX) hace que lo compilado sirva en cualquier procesador con AVX2 y no solo en el que compila. Así lo compila [`motores.yml`](../.github/workflows/motores.yml) en el Mac de GitHub (43 min, Go 1.27), y los tres programas arrancan allí fuera de su árbol de compilación. Cargar un modelo con él está **sin probar**, con tarjeta y sin ella.
+
 ### Con la forma sencilla
 
-PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
+llama.cpp y Ollama compilan así sin cambios. PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
 
 ## Repartir lo compilado
 
