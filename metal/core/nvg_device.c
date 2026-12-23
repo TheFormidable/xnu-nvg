@@ -52,6 +52,12 @@ int nvg_grow(void **p, size_t *cap, size_t need, size_t elem)
 }
 
 static void buf_unlist(struct nvg_device *d, struct nvg_buffer *b);
+static uint64_t mono_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+}
 #include "nvg_device_mem.inc"
 /* ---- device -------------------------------------------------------------------------------------------------------- */
 static int has_ext(const VkExtensionProperties *e, uint32_t n, const char *name)
@@ -75,12 +81,6 @@ int nvg_texfmt_a8_native(uint32_t *features)
 #define QPA(name) (d->qf.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 
 /* ---- idle release (nvg_memmgr.h NVG_MM_IDLE_*) ------------------------------------------------------------------------ */
-static uint64_t mono_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
-}
 /* one tick: the packages' parked memory first (it goes back to the allocator), then the allocator's pool if idle */
 static void idle_tick(struct nvg_device *d)
 {
