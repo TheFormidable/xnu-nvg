@@ -25,6 +25,7 @@ for f in "$P"/bin/*; do
   done
 done
 ! find "$P" -name 'libcu*' -o -name 'libnv*' | grep . || { echo "$name: lleva bibliotecas CUDA/NVIDIA" >&2; exit 1; }
+[ "$name" != strata ] || "$X/girar.sh" "$P" strata
 sed "s/@REF@/${XNVG_REF:?}/" "$X/instalar.command" > "$P/instalar.command"; chmod +x "$P/instalar.command"
 printf '%s\n\n%s\n\n%s\n' "$name para Mac Intel + GPU NVIDIA (xnu-nvg)" "$note" \
   "Requisitos: macOS 15 en Intel/AMD x86-64 con AVX2, el driver xnu-nvg instalado con memoria unificada (UVM) y las
