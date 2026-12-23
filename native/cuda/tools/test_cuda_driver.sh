@@ -66,6 +66,8 @@ t "an architecture this clang cannot write becomes its newest" eval 'has --cuda-
 t "and it says so" grep -q 'sm_120.*sm_90' "$T/err"
 FAKE_CLANG=21 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120
 t "an architecture this clang can write is kept" has --cuda-gpu-arch=sm_120
+run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_90 --no-cuda-include-ptx=sm_90
+t "CMake's NN-real does not take the PTX out: a card newer than what clang writes runs only that" eval 'has --cuda-gpu-arch=sm_90 && no grep -q -- no-cuda-include-ptx "$T/argv"'
 NVG_CUDA_ARCH=sm_80 run "$D" -x cuda -c k.cu -o k.o
 t "NVG_CUDA_ARCH is the architecture when none is given" eval 'has --cuda-gpu-arch=sm_80 && no has --cuda-gpu-arch=sm_90'
 

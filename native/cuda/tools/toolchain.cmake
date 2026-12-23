@@ -16,6 +16,9 @@ endif()
 set(CUDAToolkit_ROOT "${_nvg_tree}" CACHE PATH "The xnu-nvg CUDA toolkit tree")
 # The newest architecture clang 19 writes. A newer card runs it: the driver compiles the PTX for the card on load.
 set(CMAKE_CUDA_ARCHITECTURES 90 CACHE STRING "CUDA device architectures")
+# What "native" means here. CMake would find it out by running a CUDA program on the card while it configures, and
+# that program links the static runtime, which the tree does not have.
+set(CMAKE_CUDA_ARCHITECTURES_NATIVE 90)
 # The tree has the shared CUDA runtime only (no libcudart_static.a, which CMake picks for clang).
 set(CMAKE_CUDA_RUNTIME_LIBRARY Shared CACHE STRING "CUDA runtime library")
 

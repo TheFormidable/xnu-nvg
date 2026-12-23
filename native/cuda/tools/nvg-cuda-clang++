@@ -53,6 +53,8 @@ while [ $# -gt 0 ]; do
     -arch|--gpu-architecture) case ${1:-} in sm_*|compute_*|native|all|all-major) cuda=1; arch "$1"; shift ;; *) out+=("$a") ;; esac ;;
     -gencode=*|--generate-code=*) cuda=1; gencode "${a#*=}" ;;
     -gencode|--generate-code) cuda=1; gencode "${1:-}"; shift ;;
+    # CMake's NN-real: the PTX stays in. A card newer than what clang writes can run nothing else of this build
+    --no-cuda-include-ptx=*) ;;
     -x) case ${1:-} in cu|cuda) cuda=1; out+=(-x cuda); shift ;; *) out+=("$a") ;; esac ;;
     -c|-S|-E|-fsyntax-only|-M|-MM) nolink=1; out+=("$a") ;;
     --cuda-path=*) have_path=1; out+=("$a") ;;

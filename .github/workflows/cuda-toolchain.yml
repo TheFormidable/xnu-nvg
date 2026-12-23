@@ -1,18 +1,19 @@
 name: CUDA sin cambios (xnvg-cuda)
-# tools/xnvg-cuda on GitHub's Intel runner, from a fresh checkout and with no GPU: setup with one command, the example
-# project built as a CMake project and as an nvcc command line, and llama.cpp at the commit tools/cuda-llama.sh pins,
+# tools/xnvg-cuda on GitHub's Intel runner, from a fresh checkout, with no NVIDIA card and no xnu-nvg driver (NVIDIA's
+# compilers run in the loader's compile-only mode): the tool's host test, setup with one command, the example project
+# built as a CMake project and as an nvcc command line, and llama.cpp at the commit tools/cuda-llama.sh pins,
 # unmodified, through the toolchain file. It proves that these build; only a card proves that they run
 # (docs/OTROS-MOTORES.md). Nothing is uploaded: it handles NVIDIA binaries.
 on:
   workflow_dispatch:
   push:
     branches: [claude/nvga-24H241]
-    paths: [.github/workflows/cuda-toolchain.yml, tools/xnvg-cuda, 'native/cuda/tools/**', 'native/cuda/compat/**', 'native/cuda/example/**']
+    paths: [.github/workflows/cuda-toolchain.yml, tools/xnvg-cuda, tools/test_xnvg_cuda.sh, 'native/cuda/tools/**', 'native/cuda/compat/**', 'native/cuda/example/**']
 permissions:
   contents: read
 concurrency:
   group: cuda-toolchain-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false   # a run is long and other work pushes often: let it finish
 jobs:
   toolchain:
     runs-on: macos-15-intel
@@ -21,6 +22,8 @@ jobs:
       NVG_TOOLKIT_NO_EXTRAS: 1   # cudart, NVRTC and cuBLAS are enough here
     steps:
       - uses: actions/checkout@v4
+      - name: Prueba de host de la herramienta
+        run: bash tools/test_xnvg_cuda.sh
       - name: Preparar todo con un comando
         run: tools/xnvg-cuda setup
       - name: Proyecto de ejemplo, con cmake y con nvcc
