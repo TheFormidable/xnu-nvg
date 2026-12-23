@@ -278,7 +278,7 @@ static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t
 // The seed-order rule (docs/REFACTOR.md), off unless asked: `sudo sysctl debug.nvga_seedorder=1|0` turns it on and off
 // while running; the boot-arg nvgaseedorder=1 sets the initial value. Read at each grant.
 static int g_seed_order;
-SYSCTL_INT(_debug, OID_AUTO, nvga_seedorder, CTLFLAG_RW | CTLFLAG_KERN, &g_seed_order, 0, "NVGA: upload CPU writes by seed order");
+static SYSCTL_INT(_debug, OID_AUTO, nvga_seedorder, CTLFLAG_RW | CTLFLAG_KERN, &g_seed_order, 0, "NVGA: upload CPU writes by seed order");
 static struct nvga_a4 *g_a4;   // one accelerator: a4_copy finds the wrapped copy here
 
 // The core's page-on/page-off: the IOSurface's pages are wired (prepare) for the copy and only for it.
