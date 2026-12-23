@@ -22,6 +22,10 @@ ch=$(git diff --name-only "$INSTALLED" -- kernel metal/video ':!*/host/*' ':!*.m
 rm -rf "$S"
 XNVG_SIN_PAQUETE=1 bash tools/compilar.sh reinicio21
 [ "$(cat "$S/FIRMA")" = b2 ] || die "sin firma B2 (~/xnu-nvg-signing); el equipo arranca con AMFI encendido"
+# make_bundle.sh copies all of vendor-local: the bundle must carry the same vendor files as reinicio20's (same driver),
+# or something stray (CUDA libraries of another job) got in
+vl() { (cd "$1/nvgmetal/NVGMetal.bundle/Contents/vendor-local" && find . -type f | LC_ALL=C sort); }
+diff <(vl "$BASE") <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que reinicio20 (arriba); limpiar vendor-local"
 rm -rf "$T"; mkdir -p "$T/nmhda"
 cp -Rp "$S/nvgmetal" "$S/nvggl" "$T/"
 cp -Rp "$BASE/nvgrm" "$BASE/nvgdisplay" "$BASE/nvga" "$BASE/nvgfb" "$T/"
