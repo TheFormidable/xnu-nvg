@@ -1,0 +1,18 @@
+toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
+== dependencias-y-nucleo
+Native runtime: /Users/ike/xnu-nvg-work/wt-diario/build
+== opengl
+NVGGL_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/NVGGL.bundle (134 symbols) + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/libnvggl_nv.dylib + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/gld_spy_probe
+== video
+BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vtplugin/NVGVideoDecoder.bundle
+== vulkan-loader
+VKLOADER_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vkloader/libvulkan.1.dylib (v1.4.370, libvulkan.1.4.370.dylib)
+== tanda /Users/ike/xnu-nvg-work/wt-diario/build/tanda-refactor-r22
+== firma-metal
+NVGMETAL_ELFSIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-refactor-r22/nvgmetal/NVGMetal.bundle: 65 twins, identity 02AE432783B2019242EFBDEE5D0F8487DBBE16AC
+== firma-resto
+B2_SIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-refactor-r22
+== comprobar
+PAQUETE PASS
+COMPILAR PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-refactor-r22 (sin paquete)
+rc=0

@@ -1,0 +1,29 @@
+toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
+== dependencias-y-nucleo
+NVGMETAL_PACK LEFT_OUT libGLESv2.so.2.1.0
+NVGMETAL_PACK LEFT_OUT libnvidia-cfg.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libGLX_nvidia.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libnvidia-tileiras.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libcudadebugger.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libnvidia-rtcore.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libnvrtc-builtins.so.12.9
+NVGMETAL_PACK LEFT_OUT libnvidia-vksc-core.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libnvidia-ptxjitcompiler.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libglvnd_install_checker/libGLX_installcheck.so.0
+NVGMETAL_PACK LEFT_OUT libnvg_ngx_probe.so
+NVGMETAL_PACK LEFT_OUT libOpenCL.so.1.0.0
+NVGMETAL_PACK LEFT_OUT libGLESv1_CM.so.1.2.0
+NVGMETAL_PACK LEFT_OUT libglxserver_nvidia.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libnvidia-glsi.so.620.85.02
+NVGMETAL_PACK LEFT_OUT libEGL.so.620.85.02
+/Users/ike/xnu-nvg-work/wt-diario/build/independent/metal/install/NVGMetal.bundle/Contents/MacOS/NVGVideoDecoder: replacing existing signature
+/Users/ike/xnu-nvg-work/wt-diario/build/independent/metal/install/NVGMetal.bundle: replacing existing signature
+NVGB_BAD nvg-closure-620.85.02.manifest: module libnvidia-glsi.so.620.85.02 missing from vendor-local/620.85.02
+NVGB_BAD nvg-closure-620.85.02.manifest: module libEGL_nvidia.so.620.85.02 missing from vendor-local/620.85.02
+NVGB_BAD nvg-closure-620.85.02.manifest: module libnvidia-gpucomp.so.620.85.02 missing from vendor-local/620.85.02
+NVGB_BAD nvg-closure-620.85.02.manifest: module libnvidia-eglcore.so.620.85.02 missing from vendor-local/620.85.02
+NVGB_BAD nvg-closure-620.85.02.manifest: module libnvidia-glvkspirv.so.620.85.02 missing from vendor-local/620.85.02
+NVGMETAL_PACK FAIL /Users/ike/xnu-nvg-work/wt-diario/build/independent/metal/install/NVGMetal.bundle
+FAIL nvgmetal-package rc=1 (see /Users/ike/xnu-nvg-work/wt-diario/build/independent/logs/nvgmetal-package.log)
+COMPILAR FAIL en dependencias-y-nucleo (registro: /Users/ike/xnu-nvg-work/wt-diario/build/compilar-logs/dependencias-y-nucleo.log)
+rc=1

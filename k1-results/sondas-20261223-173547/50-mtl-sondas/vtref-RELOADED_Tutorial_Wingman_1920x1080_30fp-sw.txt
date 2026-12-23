@@ -1,0 +1,1 @@
+/Applications/AngryBirdsReloaded.app/Contents/Resources/Data/StreamingAssets/Videos/RELOADED_Tutorial_Wingman_1920x1080_30fps_h264_2mbit.mp4: 'avc1' 1920x1080 8-bit, software, 60 samples, 59 frames, 0 errors -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/sondas-20261223-173547/50-mtl-sondas/RELOADED_Tutorial_Wingman_1920x1080_30fp-sw.md5

@@ -1,0 +1,11 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 17:37:41.805 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate (1 so far)
+2026-12-23 17:37:41.982 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate (2 so far)
+2026-12-23 17:37:42.078 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer SPILLED to system memory (67108864 bytes): soft VRAM gate (3 so far)
+2026-12-23 17:37:42.176 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate (4 so far)
+2026-12-23 17:37:42.270 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer SPILLED to system memory (67108864 bytes): soft VRAM gate (5 so far)
+2026-12-23 17:37:42.367 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate (6 so far)
+2026-12-23 17:37:42.462 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer SPILLED to system memory (67108864 bytes): soft VRAM gate (7 so far)
+2026-12-23 17:37:42.561 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate (8 so far)
+2026-12-23 17:37:43.374 Df vramgate[30597:1ac08] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate (16 so far)
+2026-12-23 17:37:45.824 Df vramgate[31196:1b154] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: image 256x256 RGBA8Unorm SPILLED to system memory (262144 bytes): soft VRAM gate (1 so far)
