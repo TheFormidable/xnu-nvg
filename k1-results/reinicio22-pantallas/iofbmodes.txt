@@ -1,0 +1,140 @@
+IOFBDetailedTimings 36
+   0010008000000000
+   0110008000000000
+   0210008000000000
+   0310008000000000
+   0410008000000000
+   0510008000000000
+   0610008000000000
+   0710008000000000
+   0810008000000000
+   0910008000000000
+   0a10008000000000
+   0b10008000000000
+   0c10008000000000
+   0d10008000000000
+   0e10008000000000
+   0f10008000000000
+   1010008000000000
+   1110008000000000
+   1210008000000000
+   1310008000000000
+   1410008000000000
+   1510008000000000
+   1610008000000000
+   1710008000000000
+   1810008000000000
+   1910008000000000
+   1a10008000000000
+   1b10008000000000
+   1c10008000000000
+   1d10008000000000
+   1e10008000000000
+   1f10008000000000
+   2010008000000000
+   2110008000000000
+   2210008000000000
+   2310008000000000
+IOFBScalerInfo bytes 48 0000000000000000000000000000000026000000ffff0000ffff00000000000000000000000000000000000000000000
+IOFBTimingRange bytes 240 000000000000000000000000000000000000000000000000000000000000000040787d01000000000001970d000000000000000001000000000000000100000017000000640000001027000040420f000040000000400000000000000000000001010101
+IOFBConfig {'IOFBDetailedTimings': [b'\x00\x10\x00\x80\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00 \xee\xd9\x08\x00\x00\x00\x00 \xee\xd9\x08\x00\x00\x00\x00 \xee\xd9\x08\x00\x00\x00\x00\x80\x07\x00\x00\x18\x01\x00\x00X\x00\x00\x00,\x00\x00\x008\x04\x00\x00-\x00\x00\x00\x04\x00\x00\x00\x05\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x01\x00\x04\x00\x00\x01\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', b'\x01\x10\x00\x80\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00 \xee\xd9\x08\x00\x00\x00\x00 \xee\xd9\x08\x00\x00\x00\x00 \xee\xd9\x08\x00\x00\x00\x00\x80\x07\x00\x00\xd0\x02\x00\x00\x10\x02\x00\x00,\x00\x00\x008\x04\x00\x00-\x00\x00\x00\x04\x00\x00\x00\x05\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x01\x00\x04\x00\x00\x01\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', b'\x02\x10\x00\x80\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x10\xf7l\x04\x00\x00\x00\x00\x10\xf7l\x04\x00\x00\x00\x00\x10
+IOFBCurrentPixelCount 2288000
+IOFBModes 61
+ ID 0x80001000 1920x1080 refresh 60.000 maxDepth 0 flags 0x2500007  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001001 1920x1080 refresh 50.000 maxDepth 0 flags 0x500003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001002 1280x720 refresh 60.000 maxDepth 0 flags 0x500003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001003 1280x720 refresh 50.000 maxDepth 0 flags 0x500003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001004 720x480 refresh 59.940 maxDepth 0 flags 0x500003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001005 720x576 refresh 50.000 maxDepth 0 flags 0x500003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001006 640x480 refresh 59.940 maxDepth 0 flags 0x500003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001007 1920x1080 refresh 84.905 maxDepth 0 flags 0x500003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001008 1920x1080 refresh 99.650 maxDepth 0 flags 0x500003  claves=['ID', 'TM'] dmlen=36
+ ID 0x1 1920x1080 refresh 60.000 maxDepth 0 flags 0x2100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x2 1920x1080 refresh 99.650 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x3 1920x1080 refresh 84.905 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x4 1920x1080 refresh 59.939 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x5 1920x1080 refresh 50.000 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x6 1680x1050 refresh 59.954 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x7 1280x1024 refresh 75.025 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x8 1280x1024 refresh 60.020 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x9 1440x900 refresh 59.887 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0xa 1280x960 refresh 60.000 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0xb 1280x720 refresh 60.000 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0xc 1280x720 refresh 59.943 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0xd 1280x720 refresh 50.000 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0xe 1024x768 refresh 75.029 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0xf 1024x768 refresh 70.069 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x10 1024x768 refresh 60.004 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x11 800x600 refresh 75.000 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x12 800x600 refresh 72.188 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x13 800x600 refresh 60.317 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x14 800x600 refresh 56.250 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x15 720x576 refresh 50.000 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x16 720x480 refresh 59.940 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x17 640x480 refresh 75.000 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x18 640x480 refresh 72.809 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x19 640x480 refresh 59.929 maxDepth 0 flags 0x100003  claves=['DF', 'ID', 'TM'] dmlen=36
+ ID 0x80001009 1920x1200 refresh 60.000 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000100a 2560x1440 refresh 60.000 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000100b 2560x1600 refresh 60.000 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000100c 1920x1200 refresh 99.650 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000100d 2560x1440 refresh 99.650 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000100e 2560x1600 refresh 99.650 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000100f 1920x1200 refresh 84.905 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001010 2560x1440 refresh 84.905 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001011 2560x1600 refresh 84.905 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001012 1920x1200 refresh 59.939 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001013 2560x1440 refresh 59.939 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001014 2560x1600 refresh 59.939 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001015 1920x1200 refresh 50.000 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001016 2560x1440 refresh 50.000 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001017 2560x1600 refresh 50.000 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001018 1920x1200 refresh 60.000 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001019 2560x1440 refresh 60.000 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000101a 2560x1600 refresh 60.000 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000101b 1920x1200 refresh 50.000 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000101c 2560x1440 refresh 50.000 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000101d 2560x1600 refresh 50.000 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000101e 1920x1200 refresh 84.905 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x8000101f 2560x1440 refresh 84.905 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001020 2560x1600 refresh 84.905 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001021 1920x1200 refresh 99.650 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001022 2560x1440 refresh 99.650 maxDepth 0 flags 0x700003  claves=['ID', 'TM'] dmlen=36
+ ID 0x80001023 2560x1600 refresh 99.650 maxDepth 0 flags 0x700203  claves=['ID', 'TM'] dmlen=36
+IOFBDetailedTimings 36
+   0010008000000000
+   0110008000000000
+   0210008000000000
+   0310008000000000
+   0410008000000000
+   0510008000000000
+   0610008000000000
+   0710008000000000
+   0810008000000000
+   0910008000000000
+   0a10008000000000
+   0b10008000000000
+   0c10008000000000
+   0d10008000000000
+   0e10008000000000
+   0f10008000000000
+   1010008000000000
+   1110008000000000
+   1210008000000000
+   1310008000000000
+   1410008000000000
+   1510008000000000
+   1610008000000000
+   1710008000000000
+   1810008000000000
+   1910008000000000
+   1a10008000000000
+   1b10008000000000
+   1c10008000000000
+   1d10008000000000
+   1e10008000000000
+   1f10008000000000
+   2010008000000000
+   2110008000000000
+   2210008000000000
+   2310008000000000
