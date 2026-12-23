@@ -34,7 +34,10 @@
 #include <mach-o/loader.h>
 #include <mach-o/nlist.h>
 #include <execinfo.h>
+#include <objc/message.h>
 #include <objc/runtime.h>
+#include <CoreGraphics/CGAffineTransform.h>
+#include <CoreGraphics/CGGeometry.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -62,6 +65,16 @@ static void w_swap(GLIContext ctx);
 #define EXPORT __attribute__((visibility("default")))
 #define NVGGL_MAX_CTX 4096   /* GL contexts at once in one process: no cap of our own; loops stop at g_nctx */
 #define SLOTS (sizeof(GLIFunctionDispatch) / sizeof(void *))
+
+/* one present surface, as struct nv_ctx's zero-copy fields: PC3's layer keeps two spares so the one on screen is not
+ * written while CoreAnimation shows it */
+struct zc_slot {
+    IOSurfaceRef surf;
+    uint32_t block;
+    GLuint pbo, mem, rtex, rfbo;
+    int zc, zw, zh;
+    size_t zrow;
+};
 
 struct nv_ctx {
     CGLContextObj cgl;
@@ -94,6 +107,10 @@ struct nv_ctx {
     int dbg_on;                         /* NVIDIA's debug output on in this context (nv_debug_message) */
     size_t zrow;
     uint64_t t_sum, t_n, t_blit;   /* present time, and Apple's glBlitFramebuffer + glGetError in it (PC3) */
+    /* PC3 (NVGGL_LAYER=1): a CALayer over the view shows the IOSurface itself; layer_state 1 on, -1 off for good */
+    id layer, view;
+    int layer_state, ring_i;
+    struct zc_slot ring[2];
 };
 
 static void (*g_log)(const char *fmt, ...);
@@ -1598,6 +1615,119 @@ static void remember_apple(CGLContextObj cgl)
         g_apple[g_napple].cgl = cgl, g_apple[g_napple].rend = cgl->rend, g_napple++;
 }
 
+/* ---- PC3 (docs/PC3-PRESENTAR-SIN-BLIT.md), off unless NVGGL_LAYER=1: the window shows our IOSurface in a sublayer of
+ * the view, without Apple's blit. Anything out of the simple case keeps the blit. ---- */
+#define MSG(ret, ...) ((ret (*)(id, SEL, ##__VA_ARGS__)) objc_msgSend)
+static id msg0(id o, const char *sel) { return MSG(id)(o, sel_registerName(sel)); }
+static void msg1(id o, const char *sel, id a) { MSG(void, id)(o, sel_registerName(sel), a); }
+
+static int layer_wanted(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("NVGGL_LAYER");
+        on = e && e[0] == '1';
+    }
+    return on;
+}
+
+static void tx_begin(void)
+{
+    const id t = (id) objc_getClass("CATransaction");
+    msg0(t, "begin");
+    MSG(void, BOOL)(t, sel_registerName("setDisableActions:"), YES);
+}
+static void tx_commit(void)
+{
+    const id t = (id) objc_getClass("CATransaction");
+    msg0(t, "commit");
+    if (!pthread_main_np())
+        msg0(t, "flush");   /* a thread without a run loop commits nothing by itself */
+}
+
+static void layer_off(struct nv_ctx *c, const char *why)
+{
+    if (c->layer) {
+        tx_begin();
+        msg0(c->layer, "removeFromSuperlayer");
+        tx_commit();
+        msg0(c->layer, "release");
+        msg0(c->view, "release");
+        c->layer = c->view = nil;
+        LOG("NVGGL NVIDIA %p: layer present off (%s): Apple's blit", (void *) c->cgl, why);
+    }
+    c->layer_state = -1;
+}
+
+/* the view of the current NSOpenGLContext, if it is this CGL context's and a layer can safely cover it: AppKit is only
+ * asked on the main thread */
+static id plain_view(struct nv_ctx *c, id *under)
+{
+    const Class k = objc_getClass("NSOpenGLContext");
+    const id cur = k ? msg0((id) k, "currentContext") : nil;
+    if (!cur || MSG(void *)(cur, sel_registerName("CGLContextObj")) != (void *) c->cgl)
+        return nil;
+    const id view = msg0(cur, "view");
+    if (!view || MSG(unsigned long)(msg0(view, "subviews"), sel_registerName("count")))
+        return nil;
+    *under = msg0(view, "layer");
+    return *under ? view : nil;
+}
+
+/* 1: the layer is up and this present goes to it */
+static int layer_ready(struct nv_ctx *c)
+{
+    if (!layer_wanted() || c->layer_state < 0)
+        return 0;
+    if (!pthread_main_np())
+        return c->layer != nil;   /* setting contents is CoreAnimation's and thread safe; the view is not asked */
+    id under = nil;
+    const id view = plain_view(c, &under);
+    if (c->layer) {
+        if (view == c->view)
+            return 1;
+        layer_off(c, "the view changed or has subviews");
+        return 0;
+    }
+    if (!view)
+        return 0;   /* not an NSOpenGLView-like present (yet) */
+    const id subs = msg0(under, "sublayers");
+    if (subs && MSG(unsigned long)(subs, sel_registerName("count"))) {
+        layer_off(c, "the view's layer has sublayers");
+        return 0;
+    }
+    const id l = msg0((id) objc_getClass("CALayer"), "new");
+    if (!l) {
+        layer_off(c, "no CALayer");
+        return 0;
+    }
+    CGRect r;
+    ((void (*)(CGRect *, id, SEL)) objc_msgSend_stret)(&r, under, sel_registerName("bounds"));
+    const CGAffineTransform flip = { 1, 0, 0, -1, 0, 0 };   /* GL's first row is the bottom one */
+    tx_begin();
+    MSG(void, BOOL)(l, sel_registerName("setOpaque:"), YES);   /* the app's alpha is not the window's */
+    MSG(void, CGRect)(l, sel_registerName("setFrame:"), r);
+    MSG(void, unsigned)(l, sel_registerName("setAutoresizingMask:"), 2u | 16u);   /* width, height */
+    MSG(void, CGAffineTransform)(l, sel_registerName("setAffineTransform:"), flip);
+    msg1(under, "addSublayer:", l);
+    tx_commit();
+    c->layer = l, c->view = msg0(view, "retain"), c->layer_state = 1;
+    LOG("NVGGL NVIDIA %p: presenting through a CALayer over the view (%gx%g)", (void *) c->cgl, r.size.width,
+        r.size.height);
+    return 1;
+}
+
+/* the next surface of the ring becomes the one zc_setup and zc_write work on */
+static void layer_rotate(struct nv_ctx *c)
+{
+    const struct zc_slot now = { c->surf, c->block, c->pbo, c->mem, c->rtex, c->rfbo, c->zc, c->zw, c->zh, c->zrow };
+    const struct zc_slot n = c->ring[c->ring_i];
+    c->ring[c->ring_i] = now;
+    c->ring_i = (c->ring_i + 1) % 2;
+    c->surf = n.surf, c->block = n.block, c->pbo = n.pbo, c->mem = n.mem, c->rtex = n.rtex, c->rfbo = n.rfbo;
+    c->zc = n.zc, c->zw = n.zw, c->zh = n.zh, c->zrow = n.zrow;
+}
+
 /* a CGL context we had was destroyed and its address reused: let NVIDIA's go (its table is gone with the old one) */
 static void drop_ctx(struct nv_ctx *c)
 {
@@ -1611,6 +1741,10 @@ static void drop_ctx(struct nv_ctx *c)
         p_destroy_surface(g_dpy, c->pb);
     if (c->surf)
         CFRelease(c->surf);
+    layer_off(c, "context gone");
+    for (int i = 0; i < 2; i++)
+        if (c->ring[i].surf)
+            CFRelease(c->ring[i].surf);
     free(c->px);
     memset(c, 0, sizeof *c);
 }
@@ -2012,7 +2146,14 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
                 (void *) cgl, c->presents + 1, app_e);
         }
     }
+    int layer = c->zc >= 0 && layer_ready(c);
+    if (layer)
+        layer_rotate(c);
     int zc = zc_setup(c, r);
+    if (layer && !zc) {
+        layer_off(c, "no present surface");
+        layer = 0;
+    }
     if (zc) {
         ne = zc_write(c);
         if (c->presents == 0)
@@ -2051,6 +2192,16 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
         a->tex_sub_image2D(r, GL_TEXTURE_2D, 0, 0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
         a->bind_framebuffer_EXT(r, GL_READ_FRAMEBUFFER, c->afbo);
     }
+    if (layer) {
+        if (!ne) {
+            tx_begin();
+            msg1(c->layer, "setContents:", (id) c->surf);
+            tx_commit();
+            c->t_sum += mach_absolute_time() - t0, c->t_n++, c->presents++;
+            goto timing;
+        }
+        layer_off(c, "the surface was not written");
+    }
     a->bind_framebuffer_EXT(r, GL_DRAW_FRAMEBUFFER, 0);
     GLenum ds = GL_FRAMEBUFFER_COMPLETE, rs = GL_FRAMEBUFFER_COMPLETE;
     if (c->apple_ok != 1 + zc) {   /* once per size and route: Apple validates on every status query */
@@ -2085,11 +2236,13 @@ static void present_locked(struct nv_ctx *c, const char *why_called)
             c->presents, (void *) cgl, c->w, c->h, zc ? "IOSurface" : "CPU copy", m[0], m[1], m[2], m[3], ne, ae,
             a->get_error(r));
     }
+timing:
     if (c->t_n == 120) {
         mach_timebase_info_data_t tb;
         mach_timebase_info(&tb);
         LOG("NVGGL NVIDIA present %p %dx%d: %.3f ms per frame over 120 (%s), Apple's blit %.3f ms of it", (void *) cgl,
-            c->w, c->h, (double) c->t_sum * tb.numer / tb.denom / 1e6 / 120.0, zc ? "IOSurface" : "CPU copy",
+            c->w, c->h, (double) c->t_sum * tb.numer / tb.denom / 1e6 / 120.0,
+            c->layer ? "layer" : zc ? "IOSurface" : "CPU copy",
             (double) c->t_blit * tb.numer / tb.denom / 1e6 / 120.0);
         c->t_sum = c->t_n = c->t_blit = 0;
     }

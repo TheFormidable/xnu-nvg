@@ -1,0 +1,28 @@
+name: NVGGL (compila en macOS)
+# Only compiles libnvggl_nv.dylib on GitHub's Intel Mac, with build_nvggl_macos.sh's flags; no GPU, nothing uploaded.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [gl/gld/**, gl/egl/**, .github/workflows/nvggl-macos.yml]
+permissions:
+  contents: read
+jobs:
+  nvggl:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar libnvggl_nv.dylib
+        run: |
+          git clone -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh
+          H=gl/gld/nvggl; O=/tmp/o; mkdir -p $O/gen
+          SDK=$(xcrun --sdk macosx --show-sdk-path)
+          python3 -I $H/gen_forward.py gl/macos-24H241/AppleMetalOpenGLRenderer.exports.txt $O/gen 2>/dev/null \
+            || python3 -I $H/gen_forward.py $H/../../macos-24H241/AppleMetalOpenGLRenderer.exports.txt $O/gen
+          python3 -I $H/../gen_dispatch.py --headers "$SDK/System/Library/Frameworks/OpenGL.framework/Headers" --out $O/gen > /dev/null
+          clang -arch x86_64 -mmacosx-version-min=13.0 -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-parameter -O2 \
+            -fvisibility=hidden -dynamiclib -I $O/gen -I $H -I include -I gl/egl -I /tmp/vkh/include -I kernel/accel/include \
+            '-DNVG_DEFAULT_DRIVER_VERSION="620.85.02"' $H/nvggl_nvidia.c gl/egl/nvg_egl.c native/inproc/nvg_ngi.c \
+            -framework CoreFoundation -framework OpenGL -framework IOSurface -framework IOKit -lobjc -o $O/libnvggl_nv.dylib
+          nm -gU $O/libnvggl_nv.dylib | awk '{print $3}' | grep '^_nvggl_nv_'
