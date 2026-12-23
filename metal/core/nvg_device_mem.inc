@@ -251,17 +251,10 @@ static int rm_vram_read(uint64_t *total, uint64_t *free_b)
 #endif
 }
 
-static uint64_t now_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
-}
-
 /* the RM's total and free (0, 0 when not known); `fresh` forces a read (after a refusal) */
 static void nvg_dev_rm_vram(struct nvg_device *d, uint64_t *total, uint64_t *free_b, int fresh)
 {
-    const uint64_t now = now_ms();
+    const uint64_t now = mono_ms();
     pthread_mutex_lock(&d->mu);
     const int due = fresh || !d->rm_ms || now - d->rm_ms >= 250;
     if (due) d->rm_ms = now;
