@@ -93,6 +93,11 @@ struct rdev {
     uint32_t family, max_divisor;
     VkPhysicalDeviceDepthStencilResolveProperties resolve;
     struct segpool *cpools; size_t ncpools, capcpools;
+    /* optimal stand-ins of linear attachments that the GPU is done with (rcmd_free), kept for the next command buffer:
+     * an app that draws to its drawable beside a depth needs one every frame, and with VRAM full a new one each frame is
+     * refused (No Man's Sky, reinicio21: a 1280x720 stand-in refused, its command buffer failed and the game stopped) */
+#define NVG_STANDIN_SPARES 4
+    struct nvg_texture *spare[NVG_STANDIN_SPARES]; uint32_t nspare;
     atomic_int hooked;                   /* B5 hooks registered */
     struct nvg_render_pipeline *pipes;   /* every live pipeline: its variants end with a lost device (B5) */
     PFN_vkCreateCommandPool CreateCommandPool;
@@ -198,6 +203,7 @@ static void rdev_destroy(struct nvg_device *d, void *e)
     struct rdev *r = e;
     for (size_t i = 0; i < r->ncpools; i++) { r->DestroyCommandPool(d->dev, r->cpools[i].pool, NULL); free(r->cpools[i].cbs); }
     free(r->cpools);
+    for (uint32_t i = 0; i < r->nspare; i++) if (nvg_texture_destroy) nvg_texture_destroy(d, r->spare[i]);
     pthread_mutex_destroy(&r->mu);
     free(r);
 }
@@ -856,7 +862,15 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
     for (int i = 0; i < 8; i++) if (x->tscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->tscratch[i]);
     for (int i = 0; i < 8; i++) if (x->fscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fscratch[i]);   /* once the GPU is done with them */
     for (int i = 0; i < 8; i++) if (x->fview[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fview[i]);
-    for (size_t i = 0; i < x->nstandins; i++) nvg_texture_destroy(d, x->standins[i].t);
+    for (size_t i = 0; i < x->nstandins; i++) {
+        struct nvg_texture *t = x->standins[i].t, *old = NULL;
+        pthread_mutex_lock(&r->mu);
+        if (r->nspare < NVG_STANDIN_SPARES) r->spare[r->nspare++] = t, t = NULL;
+        else old = r->spare[0], memmove(r->spare, r->spare + 1, (NVG_STANDIN_SPARES - 1) * sizeof *r->spare),
+             r->spare[NVG_STANDIN_SPARES - 1] = t, t = NULL;   /* the oldest goes: the newest are what the app draws now */
+        pthread_mutex_unlock(&r->mu);
+        if (old) nvg_texture_destroy(d, old);
+    }
     free(x->standins);
     for (size_t i = 0; i < x->nvias; i++) nvg_buffer_destroy(d, x->vias[i]);
     free(x->vias);
@@ -1089,6 +1103,19 @@ static struct nvg_texture *standin_make(struct rcmd *x, uint32_t pixel_format, u
             s->t->desc.pixel_format == pixel_format) { s->pass = x->pass; return s->t; }
     }
     if (nvg_grow((void **)&x->standins, &x->capstandins, x->nstandins + 1, sizeof *x->standins)) return NULL;
+    struct nvg_texture *k = NULL;
+    pthread_mutex_lock(&x->r->mu);
+    for (uint32_t i = 0; i < x->r->nspare; i++) {
+        struct nvg_texture *t = x->r->spare[i];
+        if (t->desc.width == width && t->desc.height == height && t->desc.pixel_format == pixel_format) {
+            k = t;
+            memmove(&x->r->spare[i], &x->r->spare[i + 1], (x->r->nspare - i - 1) * sizeof *x->r->spare);
+            x->r->nspare--;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&x->r->mu);
+    if (k) { x->standins[x->nstandins++] = (struct standin){ k, x->pass }; return k; }
     struct nvg_texture_desc td = { NVG_TEX_2D, pixel_format, width, height, 1, 1, 1, 1,
                                    NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
     struct nvg_texture *n = NULL;
