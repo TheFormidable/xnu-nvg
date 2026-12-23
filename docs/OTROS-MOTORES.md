@@ -23,8 +23,8 @@ No hay que cambiar el código ni el `CMakeLists.txt`: `project(... LANGUAGES CUD
 | Makefile que llama a `nvcc` | `eval "$(~/xnu-nvg/tools/xnvg-cuda env)"` y luego `make`: pone `nvcc` en el PATH y define `CUDA_HOME` y `CUDA_PATH` |
 | Un archivo suelto | `~/xnu-nvg/tools/xnvg-cuda c++ -O2 programa.cu -o programa -lcudart` |
 
-- **Para compilar** basta un Mac Intel con macOS 15 y las Command Line Tools de Apple (`xcode-select --install`). No hace falta la tarjeta ni tener xnu-nvg instalado: los compiladores de NVIDIA se cargan sin tocar el driver. **Para ejecutar**, sí ([Requisitos](#requisitos-para-ejecutar)).
-- En un Mac sin nada, `setup` descarga unos 5 GB y ocupa unos 16 GB (8,5 son el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 3 GB y 13 GB, y tarda unos 9 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los tamaños se midieron sumando las descargas y desempaquetando en Linux.
+- **Para compilar** basta un Mac Intel con macOS 15 y las Command Line Tools de Apple (`xcode-select --install`; en el Mac de GitHub se probó con las de Xcode 16.4). No hace falta la tarjeta ni tener xnu-nvg instalado: los compiladores de NVIDIA se cargan sin tocar el driver. **Para ejecutar**, sí ([Requisitos](#requisitos-para-ejecutar)).
+- En un Mac sin nada, `setup` descarga unos 5 GB y ocupa unos 16 GB (más de la mitad es el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 3 GB y 13 GB, y tarda de 9 a 12 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los 16 GB se midieron en el Mac de GitHub; los 13 GB, en Linux; las descargas, sumándolas.
 - Todo queda dentro del clon: lo descargado en `vendor-local/` y nuestras librerías en `build/`. No instala nada en el sistema.
 - Un proyecto mínimo de muestra está en [`native/cuda/example`](../native/cuda/example). `xnvg-cuda test` lo compila con CMake y con `nvcc`.
 
@@ -63,12 +63,12 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 
 | Qué | Linux (nube, clang 18) | Mac Intel de GitHub, sin tarjeta ni driver | Mac con RTX 5050 |
 | --- | --- | --- | --- |
-| `setup` | No aplica | Funciona (sin las librerías extra) | Sin probar |
+| `setup` | No aplica | Funciona: sin las librerías extra y, al repetirlo, con ellas | Sin probar |
 | Proyecto de ejemplo, con CMake y con `nvcc` | Compila | Compila | Sin probar |
-| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (37 min) | Sin probar |
+| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (35 a 37 min) | Sin probar |
 | Ejecutar en la tarjeta algo compilado así | | | **No validado físicamente** |
 
-En ese Mac, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Pendiente allí: un segundo `setup` que añade las librerías extra (comprobado solo con pruebas de host).
+En ese Mac, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
 
 Para cerrarlo falta una ventana de GPU: `xnvg-cuda test gpu`, y `test-backend-ops` y Qwen con ese llama.cpp. Lo que sí está validado en la tarjeta es la ruta manual de más abajo, con los mismos flags. El compilador y la herramienta tienen pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
@@ -123,6 +123,8 @@ git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
 ```
 
 `-DGGML_METAL=OFF` y `-DGGML_OPENMP=OFF` son de llama.cpp en un Mac, no de CUDA: por defecto activa Metal y busca OpenMP.
+
+Si el Mac tiene el OpenSSL de Homebrew, llama.cpp lo enlaza (pasó en el Mac de GitHub, con `/usr/local/opt/openssl@3`) y el programa no arranca en un Mac que no lo tenga. Para repartirlo, añade `-DLLAMA_OPENSSL=OFF`: queda sin HTTPS, que llama.cpp usa para descargar modelos.
 
 ### PolyStrata (`strata-poly`)
 
@@ -244,6 +246,7 @@ En el código:
 - `/proc`, `/sys` y `/dev/nvidia*` en el programa: en macOS no existen (dentro de las librerías de NVIDIA los atendemos nosotros).
 - `linux/mman.h`, *huge pages* y otras cabeceras de Linux en el código de host.
 - `-lrt`, `-ldl`, nombres `.so`, `LD_LIBRARY_PATH`: en macOS son `.dylib` y rpath.
+- C++20 reciente de la biblioteca estándar: depende de las Command Line Tools. PolyStrata usa `std::jthread` y con las de Xcode 16.4 no compila (`no type named 'jthread' in namespace 'std'`, visto en el Mac de GitHub); [`motores.yml`](../.github/workflows/motores.yml) elige por eso Xcode 26 para PolyStrata y Strata (aún sin resultado).
 - `fork` sin `exec`, memoria compartida SysV o red dentro de las librerías de NVIDIA: se rechazan.
 - Un motor distribuido solo como binario de Linux (wheels de PyTorch, contenedores) **no** funciona: hay que compilarlo.
 
