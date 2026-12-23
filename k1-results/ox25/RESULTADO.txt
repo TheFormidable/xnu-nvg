@@ -1,9 +1,0 @@
-ox25: kernel culpable de los Xid 13 "Illegal Instruction Parameter" de llama.cpp
-Kernel: _ZL13quantize_q8_1IfEvPKT_Pvxxxxxj5uint3 (ggml/src/ggml-cuda/quantize.cu), no mmvq: con ret; al inicio de
-los 393 kernels de mmvq.cu el Xid sigue; con ret; al inicio de quantize_q8_1 desaparece.
-Linea PTX: redux.sync.add.s32 %r3, %r18, %r17;   (%r18 = -1 = mascara, %r17 = valor)
-PTX exige redux.sync.add.s32 dst, src, membermask: clang 19.1.7 pone la mascara como src y el valor como mascara
-(__reduce_add_sync(mask,value) -> __nvvm_redux_sync_add(mask,value) en __clang_cuda_intrinsics.h:516-518).
-Cambiando los dos operandos en las 18 redux.sync de quantize.cu: caso q4_0 m=16 n=1 k=256 63 OK, 0 Xid;
-MUL_MAT completo 211 OK hasta un fallo distinto: mmq mxfp4 n=9 ERR=inf FAIL y despues Xid 43 solo (sin Xid 13).
-Intentos en tries.txt. Recompilado limpio al final (sin filtro).

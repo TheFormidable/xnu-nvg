@@ -1,3 +1,0 @@
-boot: K1 XnuNvgRM
-windowserver before: 159 Mon Dec 14 23:30:12 2026    
-counters before: k1_xid_assert_lines=2 

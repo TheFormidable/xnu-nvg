@@ -1,7 +1,0 @@
-19:27:12 mmvq PTX  19177966 bytes -> original
-19:35:43 mmvq PTX  19177966 bytes -> /Users/ike/xnu-nvg-work/ox25-ptx/t1.ptx
-19:38:06 mmvq PTX  19177966 bytes -> /Users/ike/xnu-nvg-work/ox25-ptx/t2.ptx
-19:39:32 _ZL13quantize_q8_1 PTX   681227 bytes -> original
-19:39:58 _ZL13quantize_q8_1 PTX   681227 bytes -> /Users/ike/xnu-nvg-work/ox25-ptx/q1.ptx
-19:40:35 _ZL13quantize_q8_1 PTX   681227 bytes -> /Users/ike/xnu-nvg-work/ox25-ptx/q2-swap.ptx
-19:41:30 _ZL13mul_mat_vec_q PTX  19177966 bytes -> original

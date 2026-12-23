@@ -1,6 +1,0 @@
-PA5 pasos 7-8 (c8acb285), runtime con NVG_DRIVER_VERSION=620.70.06 (RM cargado 620.70.06 F087E1A1, NVGA 0.6.53, NVGFB 0.1.13)
-50: 16 PASS 1 FAIL (M27 pretrans A 788.8 / B 655.4 = 1.20); 46: 23 PASS; benches PASS; Xid 0
-NVG_CHANNEL_FREE_ROOT_GONE 0, NVG_EVENT_FREE_ROOT_GONE 0, otros ROOT_GONE 0
-surface_refresh: 1.8 s en vfd, casi todo bgra-iuno (272/1.38 s) y bgra-RELOADED (190/0.36 s); en pa5-paso6 bgra-iuno no lo tenía.
-  bgra-alt: runtime paso 6 (rt-pa5h) y paso 7-8 dan lo mismo (1.34-1.67 s); bgra-plugin-pa5h: plugin y runtime del paso 6 también (1.29-1.37 s)
-  -> no es de PA5 ni del plugin: viene de este arranque (kexts nuevos)

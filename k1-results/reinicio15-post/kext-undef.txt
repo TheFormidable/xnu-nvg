@@ -1,6 +1,0 @@
-KEXT_UNDEF FAIL NVGDisplay: 2 unresolved: _nvkms_lock_pm_from_kapi _nvkms_unlock_pm_from_kapi 
-(arriba: el NVGDisplay instalado en reinicio15, 4600d9e8)
-KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
-KEXT_UNDEF PASS XnuNvgRM: 478 undefined, 478 in Apple's KPIs, the rest exported by nothing
-KEXT_UNDEF PASS NVGAccelerator: 1060 undefined, 1060 in Apple's KPIs, the rest exported by build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext
-KEXT_UNDEF PASS NVGFramebuffer: 430 undefined, 430 in Apple's KPIs, the rest exported by build/reinicio15-usb/b/kernel/nvgrm/XnuNvgRM.kext

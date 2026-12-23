@@ -1,9 +1,0 @@
-nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
-nvg: device rebuild armed (same GPU addresses)
-pipeline te_st  render pipeline : te_st + fs: nvg_s3_tess_pipeline 1000297000: tessellation pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 10 colors 1 format 37 depth 0 stencil 0 dynamic 15 stageflags 0x0/0x0 (1000297000)
-pipeline te_rst render pipeline : te_rst + fs: nvg_s3_tess_pipeline 1000297000: tessellation pipeline from the binaries with keys donated just now: vk 1000297000 (the driver refused the fresh keys); flags 0x0 samples 1 topology 10 colors 1 format 37 depth 0 stencil 0 dynamic 15 stageflags 0x0/0x0 (1000297000)
-pipeline te_ss  render pipeline : te_ss + fs: nvg_shader: resolved record words (tessellation evaluation): record 0 class 0x1 set 0 binding 480 w3: no rule for this context (-3)
-pipeline te_sl  render pipeline : te_sl + fs: nvg_shader: resolved record words (tessellation evaluation): record 0 class 0x1 set 0 binding 480 w3: no rule for this context (-3)
-TESSST FAIL
-rc=1; Xid (log show --last 5m, sin apfs): ninguno
-intento1: sin NVG_DRIVER_VERSION el frontal busca nvg-closure-620.85.02.manifest (REFUSED); intento2: wt-diario/build ya es 620.85.02 (pack FAIL); intento3: NVG_DRIVER_VERSION=620.70.06 + runtime copiado del bundle final48

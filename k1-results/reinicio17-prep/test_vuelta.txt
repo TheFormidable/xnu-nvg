@@ -1,7 +1,0 @@
-ok   instalar NEW: rc 0, NMHDA on, SimpleHDA off
-ok   NEW: NVGDisplay de NEW en el stick
-ok   NEW: NMHDA de NEW en el stick
-ok   NEW: sin boot-args amfi
-ok   vuelta atrás: rc 0
-ok   vuelta atrás = estado de hoy (Kernel > Add, boot-args, XnuNvgRM, NVGDisplay)
-TEST_VUELTA PASS 6/6

@@ -1,7 +1,0 @@
-xid antes "count"=0,"last"=0
-ngl33 rc=0 secs=14 CUDA_LLAMA RUN PASS offloaded 33/33 layers on the GPU, 53.42 tokens per second xid "count"=0,"last"=0
-ngl99 rc=0 secs=4 CUDA_LLAMA RUN PASS offloaded 33/33 layers on the GPU, 53.60 tokens per second xid "count"=0,"last"=0
-ngl99-um rc=0 secs=5 CUDA_LLAMA RUN PASS offloaded 33/33 layers on the GPU, 53.02 tokens per second xid "count"=0,"last"=0
-lock-freed
-
-[exited with code 0]

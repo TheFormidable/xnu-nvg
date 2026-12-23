@@ -1,7 +1,0 @@
-Timestamp                       Thread     Type        Activity             PID    TTL  
-2026-12-21 17:33:05.537788-0500 0x32b      Default     0x0                  159    0    WindowServer: (GPUWrangler) [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
-gpu 0x5e4e        pci 0x100000249 IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
-gpu 0x5e4e       agdc 0x000000000 
-gpu 0x5e4e       gpuc 0x000000000 
-gpu 0x5e4e agdpclient 0x000000000 
-gpu 0x5e4e      accel 0x100000416     /NVGAccelerator

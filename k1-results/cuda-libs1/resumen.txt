@@ -1,8 +1,0 @@
-cublas rc=0 xid=14 :: CUBLAS_DYLIB_GPU PASS sgemm 192x160x224 max err 1.85e-06 (0 bad), saxpy max err 2.00e-06 (0 bad), sdot -1736.1809 vs CPU -1736.1810, dgemm 64 (0 bad)
-curand rc=0 xid=14 :: CUDA_LIBS curand PASS
-cufft rc=0 xid=14 :: CUDA_LIBS cufft PASS
-cusparse rc=0 xid=14 :: CUDA_LIBS cusparse PASS
-cusolver rc=0 xid=14 :: CUDA_LIBS cusolver PASS
-npp rc=0 xid=14 :: CUDA_LIBS npp PASS
-nvjpeg rc=0 xid=14 :: CUDA_LIBS nvjpeg PASS
-cudnn rc=4 xid=14 :: CUDA_LIBS cudnn FAIL cudnnCreate(&h) = 100

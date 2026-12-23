@@ -1,6 +1,0 @@
-chat Qwen3.5-9B (tools/cuda-llama.sh chat, llama-completion -cnv --jinja -c 8192), commit 5d2dd5cc, runtime build/ de d95b938d
-entrada: printf 'Responde en una frase: ¿qué es una GPU?\n' | perl alarm 600 (shell con LC_CTYPE=C: el prompt llega como "Â¿quÃ©", en el Terminal de Isaac (UTF-8) no debería pasar)
-rc=0, 72 s en total; sale solo con "> EOF by user"; cerrojo libre después (trap); Xid 0 -> 0
-respuesta (tras </think>): Una GPU es una Unidad de Procesamiento Gráfico diseñada específicamente para acelerar la renderización de imágenes y el procesamiento paralelo de datos.
-load 22.3 s; prompt 25 tokens 70.46 t/s; generación 1151 tokens a 24.79 t/s (40.34 ms/token); graphs reused 1146
-offloaded: el modo chat no imprime la línea "offloaded N/33" (sin -v); con -v en ox27 eran 30/33

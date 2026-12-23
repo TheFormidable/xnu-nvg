@@ -1,8 +1,0 @@
-nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
-JIT session error: Operation not supported
-JIT session error: Operation not supported
-JIT session error: Operation not supported
-GL: NVIDIA Corporation | NVIDIA GeForce RTX 5050/PCIe/SSE2 | 4.1.0 NVIDIA 620.70.06
-4000 dibujos/cuadro, 300 cuadros: 1228.2 cuadros/s, 0.20 us por dibujo; píxel 64,127,191 (dibujado), glGetError 0x0
-GLBENCH PASS
-rc=0

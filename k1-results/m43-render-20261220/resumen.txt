@@ -1,7 +1,0 @@
-pipeline vstore   ok
-pipeline vtexstore ok
-pipeline ftexread ok
-store-only     status 4 0.081 ms
-store-only: buffer 500 501 502, texture 600 601 602 (want 500 501 502, 600 601 602); ftexread 0 of 256 pixels not green (first 0xff00ff00)
-NVGMETAL_RENDER PASS 318/318
-rc=0; Xid (log show --last 5m, sin apfs): ninguno

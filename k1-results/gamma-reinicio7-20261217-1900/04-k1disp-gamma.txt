@@ -1,1 +1,0 @@
-gamma: formula 0, ColorSync restored

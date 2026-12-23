@@ -1,6 +1,0 @@
-PA5 paso 11 (8d487c51), 620.85.02, pa5m; bench_pipelines alterna rt-pa5l (paso 10) y pa5m. Carga de la máquina 10-11 (otros hilos compilando)
-50: 17 PASS (M27 1.78); 46: 23 PASS; benches PASS; Xid 0; NVG_SURFACE_IMPORT_ROOT_GONE 0, ROOT_GONE 0
-import_fd HOLD: 15/93913/31330 -> 0/0/0 en todas las sondas (lanczos, bgra-iuno, bgra-RELOADED, textures)
-bgra-iuno-90: PASS 75.44 ms/cuadro (paso 10: 71.20); 50/bgra-iuno PASS 115.62 ms/cuadro (paso 10: 71.00) con la carga alta
-WAIT vfd 19003/756414/28273 -> 18304/1001671/24184; guest_fd 809/86966/5395 -> 1023/113318/8436
-  la subida es nvg_vfd_event_poll 0 -> 293/700355 (bgra-iuno de 50: 233/513417): no estaba en el paso 10; con la carga 10-11 no se puede separar

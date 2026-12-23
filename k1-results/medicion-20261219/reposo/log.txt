@@ -1,2 +1,0 @@
-Timestamp                       Thread     Type        Activity             PID    TTL  
-2026-12-19 16:18:33.089230-0500 0x1e254    Default     0x0                  32051  0    log: [com.apple.log:] log run noninteractively, parent: 31344 (bash), args: 'log' 'show' '--last' '2m' '--predicate' 'eventMessage CONTAINS "PERF_BOOST" OR eventMessage CONTAINS "0x20802096" OR eventMessage CONTAINS "pstate" OR eventMessage CONTAINS "PSTATE"'

@@ -1,1 +1,0 @@
-2026-12-17 18:35:46.095 Df log[8180:8e5b] [com.apple.log:] log run noninteractively, parent: 8179 (bash), args: 'log' 'show' '--start' '2026-12-17 18:35:46' '--style' 'compact' '--predicate' 'eventMes

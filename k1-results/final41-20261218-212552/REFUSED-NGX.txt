@@ -1,1 +1,0 @@
-REFUSED en log: 16, todos NVG_FREE_REFUSED 0x5c000002 de libcuda; 0 CONTROL 0x216. NGX: 16/16 NVSDK_NGX_VULKAN_Init -> 0x1, 16 «Blackwell detected», 0 «unsupported hw» (NVML propio por defecto, e127ffe).

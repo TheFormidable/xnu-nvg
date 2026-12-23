@@ -1,1 +1,0 @@
-      |   "IOFBCurrentPixelClock" = 228000000

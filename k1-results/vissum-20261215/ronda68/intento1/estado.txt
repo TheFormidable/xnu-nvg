@@ -1,3 +1,0 @@
-inicio 2026-12-17 10:52:35 commit 37c7e56b ws 159
-bundle rc=2
-FALTA nvgmetal_compute

@@ -1,5 +1,0 @@
-NVGAControl 0.3.0 1e643c1117b1cefc5f6da63f156f2c60d222e0ad262ea01a77a93174e7bea477 85=1 70=0 b/kernel/nvgacontrol/NVGAControl.kext
-XnuNvgRM 620.85.02 8819679d3a82a12ae1fc6dc319e8c944ebef605b93b661fa81b78d87584416c6 85=75 70=0 b/kernel/nvgrm/XnuNvgRM.kext
-NVGDisplay 620.85.02 4600d9e86e37bd92fae48f3b7a91c4760174bed221e3cf57ec07b2ad8a18a86e 85=3 70=0 b/kernel/nvgdisplay/NVGDisplay.kext
-NVGAccelerator 620.85.02 294913c679d843c3508848397195ea1c529e4e4351b2ece61580e50a7dd99720 85=2 70=0 b/kernel/nvgaccelerator/NVGAccelerator.kext
-NVGFramebuffer 0.1.13 c561a58367d994f0c078b8e7d18e9e7a5e61cf24ca43e3fd942433455be2ba29 85=3 70=0 b/kernel/nvgframebuffer/target/NVGFramebuffer.kext

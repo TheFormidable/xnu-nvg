@@ -1,6 +1,0 @@
-PA5 paso 9 (02a713b7), runtime NVG_DRIVER_VERSION=620.70.06; nvml_tables.h restaurado al del commit
-50: 16 PASS 1 FAIL (M27 pretrans A 994.0 / B 709.2 = 1.40); 46: 23 PASS; benches PASS; ROOT_GONE 0; Xid 0
-bgra-iuno 90 frames con el runtime del paso 9 (bgra-iuno-90.txt): 0 con diff, 0 negros, PASS; 79.75 ms/cuadro, 19 s; sin HOLD de surface_refresh > 1 ms; vfd WAIT 293/123450/24235
-  mismo comando con runtime paso 7 (../pa5-paso7/bgra-alt-j1): 82.23 ms/cuadro, surface_refresh 272/1340647, vfd WAIT 918/1870470
-OJO: la bgra de 50-mtl-sondas no usa el runtime del worktree (no pone NVG_RUNTIME_LIB): carga el instalado en /Library/GPUBundles (libnvg_vulkan del 19-dic 21:24).
-  Por eso 50/bgra-iuno sigue con surface_refresh 272/1249221 aquí y en el paso 7; la conclusión "viene del arranque" del paso 7 era errónea: era el runtime instalado.

@@ -1,5 +1,0 @@
-Explain in two sentences what a GPU does.
-
-A Graphics Processing Unit (GPU) is a specialized electronic circuit designed to rapidly manipulate and alter memory to accelerate the creation of images and visual data for a display. Unlike a central processor, it excels at handling massive parallel computations, making it highly efficient for rendering graphics and accelerating complex tasks like machine learning and scientific simulations. [end of text]
-
-

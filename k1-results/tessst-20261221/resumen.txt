@@ -1,8 +1,0 @@
-nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read)
-nvg: device rebuild armed (same GPU addresses)
-pipeline te_st  render pipeline : tessellation: pow2 partitioning has no Vulkan equivalent (-1)
-pipeline te_rst render pipeline : tessellation: pow2 partitioning has no Vulkan equivalent (-1)
-pipeline te_ss  render pipeline : tessellation: pow2 partitioning has no Vulkan equivalent (-1)
-pipeline te_sl  render pipeline : tessellation: pow2 partitioning has no Vulkan equivalent (-1)
-TESSST FAIL
-rc=1; Xid (log show --last 5m, sin apfs): ninguno

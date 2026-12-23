@@ -1,4 +1,0 @@
-inicio 2026-12-19 17:22:22 WS 159
-fin 17:23:19 WS 159 Xid 1
-inicio 2026-12-19 17:23:32 WS 159
-fin 17:24:38 WS 159 Xid 0 (el 'Xid 1' de la 1.ª vuelta era la propia línea de 'log show')

@@ -1,4 +1,0 @@
-cerrojo tomado 17:58:40 ws 159
-import rc=0
-fin 17:59:56 ws 159
-cerrojo soltado 17:59:56

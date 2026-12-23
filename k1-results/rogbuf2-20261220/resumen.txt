@@ -1,6 +1,0 @@
-pipeline rog      ok (areRasterOrderGroupsSupported 0)
-rog: 0 of 4096 texels not 8 (first 8)
-pipeline rogbuf   ok
-rogbuf: 0 of 4096 words not 8 (first 8)
-NVGMETAL_RENDER PASS 312/312
-rc=0; Xid (log show --last 4m, sin apfs): ninguno

@@ -1,6 +1,0 @@
-nvidia       version="4.6.0 NVIDIA 620.70.06" GL_BENCH frames=300 total_ms=233.2 fps=1286.4 frame_ms=0.711 flush_us=1.0 finish_us=10.0 tex_us=135.0 (medians)
-apple        version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=625.2 fps=479.8 frame_ms=1.783 flush_us=42.0 finish_us=599.0 tex_us=354.0 (medians)
-sin_flush    version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=594.6 fps=504.6 frame_ms=1.736 flush_us=70.0 finish_us=547.0 tex_us=337.0 (medians)
-sin_evento   version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=577.8 fps=519.2 frame_ms=1.679 flush_us=37.0 finish_us=573.0 tex_us=326.0 (medians)
-sin_recicla  version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=584.8 fps=513.0 frame_ms=1.704 flush_us=38.0 finish_us=577.0 tex_us=327.0 (medians)
-antes        version="2.1 Metal - 89.4" GL_BENCH frames=300 total_ms=586.3 fps=511.6 frame_ms=1.705 flush_us=66.0 finish_us=541.0 tex_us=333.0 (medians)
