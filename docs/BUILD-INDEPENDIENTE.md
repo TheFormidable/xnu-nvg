@@ -139,7 +139,7 @@ La validación de NVGFramebuffer usa `kmutil libraries -p <bundle> --xml`: el co
 - `build/independent/kernel/`: bundles de kext compilados.
 - `build/`: runtime, librerías, manifiestos y herramientas nativas.
 
-Los scripts `tools/k1-30-build.sh` y `tools/k1-32-build.sh` permanecen como entradas de compatibilidad y delegan en este orquestador.
+
 
 ## Separación de fases
 

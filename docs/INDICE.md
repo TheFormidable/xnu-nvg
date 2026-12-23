@@ -22,7 +22,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [A1-pageoff-sin-cerrojo.md](A1-pageoff-sin-cerrojo.md) | diseño del page-off de NVGA sin el cerrojo de la familia (fila A1) |
 | [WEBGL.md](WEBGL.md) | WebGL en navegadores (VSBM): causas y arreglos |
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
-| [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md) | ramas borradas con su SHA (lo lee `tools/borrar_ramas.sh`) |
+| [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md) | ramas borradas con su SHA |
 
 Los documentos de diseño de `kernel/*/docs` y `metal/docs` llevan arriba una nota con lo que ya no vale.
 

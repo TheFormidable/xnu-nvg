@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/k1_auto.sh: the K1's display and sleep tests with no hands (after tools/k1_13dic.sh's automatic part, or alone).
+# tools/k1_auto.sh: the K1's display and sleep tests with no hands (alone).
 # Rotation 90 -> 0 by tools/k1disp (composited by WindowServer, nvgfbxform=1), then a real system sleep with an automatic
 # wake 45 s later (sudo asks the password once, at the start), a WindowServer liveness check after wake, then the kernel
 # reads and the log. DSR is not tried: the head scaler refused it (K1 13-dic) and a refused mode is not worth a black screen. Output: k1-results/k1-auto-<date>/auto.txt.

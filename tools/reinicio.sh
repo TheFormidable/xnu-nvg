@@ -1,26 +1,60 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# tools/reinicio23_instalar.sh [safari] [sinpantalla] | vuelta : what Isaac runs (no sudo in front).
-# Installs build/reinicio23-usb with HDR10 on (HiDPI: the driver decides by the panel) and restarts only after Enter.
-#   sinpantalla  the same without HDR10
-#   safari       also metal/install/nvgmetal_safari.sh install (experimental, writes to Preboot, needs SIP's file
-#                protection off; WebKit apps may load NVGMetal then). If it fails the rest stays installed.
-#   vuelta       puts reinicio20 back (no HiDPI, no HDR) and removes the Safari copy
-# Works from a boot of the internal disk with the OpenCore stick plugged in. Waits for the GPU lock (a lock left from
-# before this boot is dropped); the stick must keep a test write across a remount; its EFI is copied first; after
-# installing every file is compared again.
+# tools/reinicio.sh: the one script for a reboot's tanda (replaces the per-reboot reinicioN*.sh). N is a name such as
+# reinicio24; the packages live in build/N-usb.
+#   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N
+#        changes into build/N-usb. No sudo, no GPU, nothing is installed. NMHDA is reused from BASE (sources unchanged),
+#        NVGVideo stays as installed.
+#   tools/reinicio.sh instalar N VUELTA [safari] [sinpantalla|sinhidpi] [vuelta]   what Isaac runs (no sudo in front):
+#        installs N with HiDPI and HDR10 on and restarts only after Enter; "vuelta" puts VUELTA back (no HiDPI, no HDR).
+#        Works from a boot of the internal disk with the OpenCore stick plugged in.
 set -u
 [ "$(id -u)" != 0 ] || { echo "sin sudo delante: el guion lo pide"; exit 2; }
 X=$(cd "$(dirname "$0")/.." && pwd -P); cd "$X" || exit 2
-N=reinicio23; PAN="nvgfbhdr=1"; SAF=; SAFMSG=
-for a in "$@"; do case "$a" in safari) SAF=1;; sinpantalla) PAN=;; vuelta) N=reinicio20; PAN=;; *) echo "uso: $0 [safari] [sinpantalla] | vuelta"; exit 2;; esac; done
-[ $N = reinicio23 ] || SAF=
-B=build/$N-usb
-FB=/Library/Extensions/NVGFramebuffer.kext
+uso() { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 die() { echo; echo "FALLÓ: $*. NO se reinicia. Pega las últimas líneas."; exit 1; }
+compilar() {
+  set -euo pipefail
+  N=${1:?N}; BN=${2:?BASE}; INSTALLED=${3:?COMMIT}
+  BASE=$X/build/$BN-usb; S=$X/build/tanda-$N; T=$X/build/$N-usb; A=$BASE/nmhda
+[ -d "$BASE/nvgrm" ] && [ -d "$BASE/nvgdisplay" ] && [ -d "$BASE/nvga" ] && [ -d "$BASE/nvgfb" ] || die "falta $BASE (nvgrm, nvgdisplay, nvga, nvgfb, nmhda)"
+[ -d "$A/NMHDA.kext" ] || die "falta $A/NMHDA.kext"
+git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTALLED (git fetch)"
+git merge-base --is-ancestor "$INSTALLED" HEAD 2>/dev/null || die "el checkout no lleva $INSTALLED (git pull)"
+ch=$(git diff --name-only "$INSTALLED" -- metal/video ':!*.md')
+[ -z "$ch" ] || die "cambió NVGVideo, que este guion no instala: $ch"
+git diff --quiet 9e93846f -- kernel/audio/nmhda ':!*.md' || die "NMHDA cambió desde que se compiló $A; recompilar (kernel/audio/nmhda/build.sh)"
+rm -rf "$S"
+export NVG_VENDOR_LIKE="$BASE/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$(cat "$BASE/DRIVER")"   # make_bundle.sh
+XNVG_SIN_PAQUETE=1 bash tools/compilar.sh $N
+[ "$(cat "$S/FIRMA")" = b2 ] || die "sin firma B2 (~/xnu-nvg-signing); el equipo arranca con AMFI encendido"
+# make_bundle.sh copies all of vendor-local: the bundle must carry the same vendor files as $BN's (same driver),
+# or something stray (CUDA libraries of another job) got in
+vl() { (cd "$1/nvgmetal/NVGMetal.bundle/Contents/vendor-local" && find . -type f | LC_ALL=C sort); }
+diff <(vl "$BASE") <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
+rm -rf "$T"; mkdir -p "$T/nmhda"
+cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$T/"
+cp -Rp "$A/NMHDA.kext" "$T/nmhda/"
+(cd "$T/nmhda" && find NMHDA.kext -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done) > "$T/nmhda/SHA256SUMS"   # k1_usb.sh checks it
+cp "$S/DRIVER" "$S/FIRMA" "$T/"
+# NMHDA is a Lilu plugin: check it against the OpenCore that will load it
+D=$(diskutil list external physical | awk '/EFI|NO NAME/{print $NF; exit}'); [ -n "$D" ] || die "no veo la USB de OpenCore"
+diskutil mount "$D" >/dev/null || die "no monta la USB"
+V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p'); [ -d "$V/EFI/OC/Kexts" ] || die "en '$V' no está OpenCore"
+NVG_EXTRA_KEXTS="$V/EFI/OC/Kexts" bash tools/check_paquete.sh "$T" || die "el paquete no pasa check_paquete"
+(cd "$T" && find . -type f -path '*Contents/MacOS/*' | sort | while read -r f; do shasum -a 256 "$f"; done) > "$T/SHA256SUMS"
+echo "REINICIO PASS $T ($(git rev-parse --short HEAD))"
+echo "Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas build/$N-usb build/independent/metal"
+}
+instalar() {
+  NUEVO=${1:?N}; VUELTA=${2:?VUELTA}; shift 2
+  N=$NUEVO; PAN="nvgfbhidpi=1 nvgfbhdr=1"; SAF=; SAFMSG=
+  for a in "$@"; do case "$a" in safari) SAF=1;; sinpantalla) PAN=;; sinhidpi) PAN="nvgfbhdr=1";; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
+  [ "$N" = "$NUEVO" ] || SAF=
+  B=build/$N-usb; FB=/Library/Extensions/NVGFramebuffer.kext
 [ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
-for n in reinicio20 reinicio23; do   # the package and the one "vuelta" needs
-  [ $n = $N ] || [ $N = reinicio23 ] || continue
+for n in "$VUELTA" "$NUEVO"; do   # the package and the one "vuelta" needs
+  [ $n = $N ] || [ $N = "$NUEVO" ] || continue
   P=build/$n-usb
   [ -d $P/nvgrm ] && [ -d $P/nvga ] && [ -d $P/nvgfb/NVGFramebuffer.kext ] && [ -d $P/nmhda/NMHDA.kext ] || die "falta $X/$P o está incompleto"
 done
@@ -60,7 +94,7 @@ sudo tools/install/b2_usb.sh "$V" || die "USB (b2_usb)"
 sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
 # Safari/WebKit copy of the bundle: optional, never fatal. "vuelta" removes it; a copy already there is refreshed.
 S=metal/install/nvgmetal_safari.sh
-if [ $N != reinicio23 ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safari no se pudo quitar (sudo $X/$S remove)"
+if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safari no se pudo quitar (sudo $X/$S remove)"
 elif [ -n "$SAF" ] || ! bash $S status | grep -q 'NVGMETAL_SAFARI off'; then
   sudo bash $S install || SAFMSG="OJO: el paso de Safari FALLÓ (mira arriba); lo demás sí quedó instalado"
 fi
@@ -91,12 +125,18 @@ echo "================  $N INSTALADO  ================"
 echo "  AL PULSAR ENTER EL MAC SE REINICIA."
 echo "  Cierra antes lo que no quieras perder. Arranca la USB (F12)."
 [ -z "$SAFMSG" ] || echo "  $SAFMSG"
-if [ $N = reinicio23 ]; then
+if [ $N = $NUEVO ]; then
   echo "  Si no hay imagen: arranca el disco, abre Terminal y pega:"
-  echo "    $X/tools/reinicio23_instalar.sh vuelta"
-  [ -z "$PAN" ] || echo "  (para quitar solo HDR: el mismo guion con sinpantalla en vez de vuelta)"
+  echo "    $X/tools/reinicio.sh instalar $NUEVO $VUELTA vuelta"
+  [ -z "$PAN" ] || echo "  (para quitar solo HiDPI y HDR: el mismo guion con sinpantalla en vez de vuelta)"
 fi
 echo "========================================================"
 read -r -p "Enter para reiniciar (Ctrl+C para reiniciar más tarde) " _ || exit 0
 rm -rf "$L"; trap - EXIT
 sudo shutdown -r now
+}
+case "${1:-}" in
+  compilar) shift; [ $# = 3 ] || uso; compilar "$@" ;;
+  instalar) shift; [ $# -ge 2 ] || uso; instalar "$@" ;;
+  *) uso ;;
+esac

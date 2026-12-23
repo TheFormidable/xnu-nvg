@@ -1,4 +1,4 @@
-/* tools/k1disp: the K1's display tests without hands (tools/k1_13dic.sh). No sudo.
+/* tools/k1disp: the K1's display tests without hands (tools/k1_auto.sh). No sudo.
  *   k1disp rot DEG   rotate NVGFramebuffer to 0/90/180/270 the way System Settings does (IOServiceRequestProbe with
  *                    kIOFBSetTransform: IOFramebuffer stores IOFBTransform and sets the mode again)
  *   k1disp dsr SECS  switch the main display to its SMALLEST mode above the current one (1.5x before 2x) (NVGFB's DSR modes), hold SECS, put
