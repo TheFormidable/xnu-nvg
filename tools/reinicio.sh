@@ -3,8 +3,8 @@
 # tools/reinicio.sh: the one script for a reboot's tanda (replaces the per-reboot reinicioN*.sh). N is a name such as
 # reinicio24; the packages live in build/N-usb.
 #   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N
-#        changes into build/N-usb. No sudo, no GPU, nothing is installed. NMHDA is reused from BASE (sources unchanged),
-#        NVGVideo stays as installed.
+#        changes into build/N-usb. No sudo, no GPU, nothing is installed. NMHDA is reused from BASE (sources unchanged).
+#        If NVGVideo changed, its VideoToolbox plug-in goes in too, and BASE keeps the installed one for "vuelta".
 #   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [vuelta]   what Isaac runs (no sudo in front):
 #        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
 #        Works from a boot of the internal disk with the OpenCore stick plugged in.
@@ -22,7 +22,10 @@ compilar() {
 git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTALLED (git fetch)"
 git merge-base --is-ancestor "$INSTALLED" HEAD 2>/dev/null || die "el checkout no lleva $INSTALLED (git pull)"
 ch=$(git diff --name-only "$INSTALLED" -- metal/video ':!*.md')
-[ -z "$ch" ] || die "cambió NVGVideo, que este guion no instala: $ch"
+VT=; P=/Library/Video/Plug-Ins/NVGVideoDecoder.bundle   # the decoder is also inside NVGMetal.bundle
+if [ -n "$ch" ] && [ -d "$P" ]; then
+  VT=1; [ -d "$BASE/vtplugin" ] || { mkdir -p "$BASE/vtplugin" && cp -Rp "$P" "$BASE/vtplugin/" || die "no pude guardar $P en $BASE"; }
+fi
 git diff --quiet 9e93846f -- kernel/audio/nmhda ':!*.md' || die "NMHDA cambió desde que se compiló $A; recompilar (kernel/audio/nmhda/build.sh)"
 rm -rf "$S"
 export NVG_VENDOR_LIKE="$BASE/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$(cat "$BASE/DRIVER")"   # make_bundle.sh
@@ -35,6 +38,7 @@ diff <(vl "$BASE") <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficher
 rm -rf "$T"; mkdir -p "$T/nmhda"
 cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$T/"
 cp -Rp "$A/NMHDA.kext" "$T/nmhda/"
+[ -z "$VT" ] || cp -Rp "$S/vtplugin" "$T/"
 (cd "$T/nmhda" && find NMHDA.kext -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done) > "$T/nmhda/SHA256SUMS"   # k1_usb.sh checks it
 cp "$S/DRIVER" "$S/FIRMA" "$T/"
 # NMHDA is a Lilu plugin: check it against the OpenCore that will load it
