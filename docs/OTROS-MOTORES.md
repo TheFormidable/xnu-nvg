@@ -64,15 +64,16 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 
 | Qué | Linux (nube, clang 18) | Mac Intel de GitHub, sin tarjeta ni driver | Mac con RTX 5050 |
 | --- | --- | --- | --- |
-| `setup` | No aplica | Funciona: sin las librerías extra y, al repetirlo, con ellas | Sin probar |
-| Proyecto de ejemplo, con CMake y con `nvcc` | Compila | Compila | Sin probar |
-| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (35 a 48 min) | Sin probar |
+| `setup` | No aplica | Funciona: sin las librerías extra y, al repetirlo, con ellas | Funciona: en un clon nuevo, con las librerías extra (8 min, 15 GB) |
+| Proyecto de ejemplo, con CMake y con `nvcc` | Compila | Compila | Compila y **pasa en la tarjeta**, de las dos formas: 1 048 576 valores iguales a los de la CPU |
+| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (35 a 48 min) | Compila (21 min con 3 trabajos) y **pasa en la tarjeta**: `test-backend-ops` 24 832 de 24 832 (14 min) y Qwen3.5-9B Q4_K_M, con 31 de 33 capas en la tarjeta, a 39,9 t/s |
 | Ollama **sin modificar** (`v0.40.25`): `ollama`, `llama-server` y `llama-quantize` | Sin probar | Compila (43 min) | Sin probar |
-| Ejecutar en la tarjeta algo compilado así | | | **No validado físicamente** |
 
-En ese Mac, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
+En el Mac de GitHub, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
 
-Para cerrarlo falta una ventana de GPU: `xnvg-cuda test gpu`, y `test-backend-ops` y Qwen con ese llama.cpp. Lo que sí está validado en la tarjeta es la ruta manual de más abajo, con los mismos flags. El compilador y la herramienta tienen pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
+En el Mac con la tarjeta (driver 620.85.02) esta guía se repitió entera desde un clon nuevo, con [`tools/probar-guia-cuda.sh`](../tools/probar-guia-cuda.sh). Un primer intento falló al preparar, porque `setup` usaba la carpeta de otro clon (corregido). Con eso, preparar, compilar y el ejemplo en la tarjeta pasaron. `test-backend-ops` se abortó la primera vez con `CUDA error: out of memory`, porque otro motor tenía un modelo cargado; con la tarjeta libre pasó, y Qwen después, con las órdenes de [«Probar en GPU»](#probar-en-gpu). Ningún Xid. Es una corrida de cada cosa, y la velocidad no se comparó con la de la ruta manual.
+
+**No validado físicamente:** Ollama compilado así, y cualquier tarjeta que no sea la RTX 5050. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
 ## Qué está validado en la tarjeta
 
@@ -80,6 +81,7 @@ Para cerrarlo falta una ventana de GPU: `xnvg-cuda test gpu`, y `test-backend-op
 | --- | --- |
 | libcuda, libcudart, NVRTC, cuBLAS, NVML, memoria unificada | Sí ([CUDA-UVM.md](CUDA-UVM.md)) |
 | llama.cpp + Qwen3.5-9B Q4_K_M, `test-backend-ops` | Sí, con `tools/cuda-llama.sh` (driver 620.85.02: 32/33 capas ~42 t/s; con memoria unificada 33/33 ~54 t/s; 14 980 OK) |
+| Lo mismo **sin modificar**, compilado con `xnvg-cuda` | Sí: la pasada completa de `test-backend-ops`, 24 832 de 24 832, y Qwen con 31/33 capas a 39,9 t/s (una corrida). El proyecto de ejemplo también |
 | PolyStrata (`strata-poly`) + Qwen3.5-9B Q4_K_M | Sí: mismos tokens que llama.cpp, 50,3 t/s. Pruebas CUDA: 60 de 248 corridas (50 pasan, 8 se omiten, 2 fallan) |
 | PolyStrata y Strata original (motor `strata`, `q4_lite`) + Qwen4-35B-A3B IQ2_XXS | Generan, sin Xid, en una sola corrida: 60–63 y 36–43 t/s. Sin comparar con CPU |
 | Las apps de escritorio de PolyStrata y de Strata | Compilan. La de PolyStrata carga el modelo y chatea por su API; con clics, sin probar |
@@ -279,7 +281,10 @@ Con `xnvg-cuda gpu` delante, una orden espera su turno (una prueba de GPU cada v
 
 Si una falla con un Xid, parar: no repetirla sin saber por qué.
 
-Para repetir esta guía entera de una vez, en una carpeta propia (`~/xnu-nvg-work/guia-motores`) y con un informe al final, está [`tools/probar-guia-cuda.sh`](../tools/probar-guia-cuda.sh): clona, prepara, compila el ejemplo y llama.cpp sin modificar y, con `gpu`, lanza esas tres órdenes (el modelo, con `MODELO=ruta.gguf`). Tarda más de una hora:
+- La memoria de la tarjeta es una sola para todos los programas. Si otro tiene un modelo cargado, estas pruebas se quedan sin ella y acaban con `CUDA error: out of memory`: no es un fallo del driver. `~/xnu-nvg/tools/nvg-smi` enseña la memoria usada y la total.
+- La salida de error de tu programa lleva líneas `NVG_...` de nuestro cargador, varias por cada reserva de memoria en la tarjeta. Son trazas, no errores.
+
+Para repetir esta guía entera de una vez, en una carpeta propia (`~/xnu-nvg-work/guia-motores`) y con un informe al final, está [`tools/probar-guia-cuda.sh`](../tools/probar-guia-cuda.sh): clona, prepara, compila el ejemplo y llama.cpp sin modificar y, con `gpu`, lanza esas tres órdenes (el modelo, con `MODELO=ruta.gguf`; si no, el primer `.gguf` de `~/Downloads`), apuntando antes de cada una la memoria libre de la tarjeta. Tarda más de una hora:
 
 ```sh
 nohup ~/xnu-nvg/tools/probar-guia-cuda.sh gpu > /dev/null 2>&1 &
@@ -302,4 +307,4 @@ cd your-engine
 - Makefiles that call `nvcc`: `eval "$(~/xnu-nvg/tools/xnvg-cuda env)"`, then `make`.
 - Device code is built as `sm_90` PTX and JIT-compiled by the driver for the card. For cards older than the RTX 50 series pass `-DCMAKE_CUDA_ARCHITECTURES=75` (untested). Relocatable device code (`-rdc=true`) is not available.
 - What you build looks for the CUDA libraries in that xnu-nvg checkout's `build/`: see `tools/motores/empaquetar.sh` to ship it.
-- Status: the example project and unmodified llama.cpp build this way on a GitHub Mac; **running** on a card what was built this way is not validated yet. The GPU-validated route is `tools/cuda-llama.sh`, with the same flags by hand.
+- Status: the example project and unmodified llama.cpp build this way on a GitHub Mac and on the RTX 5050 Mac, and there they **run on the card**: the example matches the CPU, llama.cpp's `test-backend-ops` passes 24,832 of 24,832 and Qwen3.5-9B Q4_K_M generates at 39.9 tokens/s with 31 of 33 layers on the card (one run each). Not validated: Ollama built this way, and any card other than the RTX 5050. `tools/cuda-llama.sh` is the older route, with the same flags by hand.
