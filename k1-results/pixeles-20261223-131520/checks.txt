@@ -1,0 +1,25 @@
+CHECK PASS MTL pixeles-preview — capturas 12, sin patrón 0, código mal 0, paleta mal 0 (peor 1), parpadeo 0 (máx 0.000)
+INFO pixeles-preview-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver preview/drawable/*.txt)
+CHECK PASS GL pixeles-firefox-css — panel 0: visible 20/20, cuadro mezclado 0, paleta mal 0 (peor 1), códigos distintos 20, repetido seguido máx 1, retrocesos 0
+CHECK PASS GL pixeles-firefox-canvas — panel 1: visible 20/20, cuadro mezclado 0, paleta mal 0 (peor 1), códigos distintos 20, repetido seguido máx 1, retrocesos 0
+CHECK PASS GL pixeles-firefox-webgl — panel 2: visible 20/20, cuadro mezclado 0, paleta mal 0 (peor 1), códigos distintos 20, repetido seguido máx 1, retrocesos 0
+CHECK PASS VID pixeles-firefox-video — panel 3: visible 20/20, cuadro mezclado 0, paleta mal 0 (peor 73), códigos distintos 20, repetido seguido máx 1, retrocesos 0
+INFO pixeles-firefox-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver firefox/drawable/*.txt)
+CHECK PASS VID pixeles-quicktime-h264 — panel 0: visible 20/20, cuadro mezclado 0, paleta mal 0 (peor 39), códigos distintos 20, repetido seguido máx 1, retrocesos 0
+INFO pixeles-quicktime-h264-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver quicktime-h264/drawable/*.txt)
+CHECK PASS VID pixeles-quicktime-hevc — panel 0: visible 20/20, cuadro mezclado 0, paleta mal 0 (peor 39), códigos distintos 20, repetido seguido máx 1, retrocesos 0
+INFO pixeles-quicktime-hevc-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver quicktime-hevc/drawable/*.txt)
+CHECK PASS MTL pixeles-textedit — capturas 8, negras 0, planas 0, parpadeo 0 (máx 0.000)
+CHECK PASS MTL pixeles-textedit-refresco — distintos 0.0168 media 2.42
+INFO pixeles-textedit-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver textedit/drawable/*.txt)
+CHECK FAIL GL pixeles-ajedrez — capturas 10, negras 0, planas 0, parpadeo 1 (máx 0.030)
+CHECK SKIP GL pixeles-ajedrez-oro — tamaño distinto (958x741 frente a 1081x856)
+INFO pixeles-ajedrez-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver ajedrez/drawable/*.txt)
+CHECK PASS MTL pixeles-calculadora — capturas 10, negras 0, planas 0, parpadeo 0 (máx 0.000)
+CHECK FAIL MTL pixeles-calculadora-oro — distintos 0.8824 media 35.09
+INFO pixeles-calculadora-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver calculadora/drawable/*.txt)
+CHECK PASS MTL pixeles-ajustes — capturas 10, negras 0, planas 0, parpadeo 0 (máx 0.000)
+CHECK SKIP MTL pixeles-ajustes-oro — tamaño distinto (846x804 frente a 846x928)
+INFO pixeles-ajustes-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver ajustes/drawable/*.txt)
+CHECK PASS MTL pixeles-angrybirds — capturas 20, negras 0, planas 0, con movimiento 0
+INFO pixeles-angrybirds-drawable — drawables de NVGMetal volcados 0, con patrón 0 (ver angrybirds/drawable/*.txt)
