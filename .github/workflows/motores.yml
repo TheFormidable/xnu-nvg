@@ -17,34 +17,43 @@ env:
   OLLAMA_TAG: v0.40.25
   TAG: motores-0.1
 jobs:
-  motores:
+  # one job per engine, in parallel: each CUDA build takes half an hour or more, and one failing does not lose the rest
+  motor:
     runs-on: macos-15-intel
-    timeout-minutes: 330
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [llama, strata-poly, strata, ollama]
     env:
       NVG_TOOLKIT_NO_EXTRAS: 1
+      ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v4
       - name: Toolkit CUDA
         run: tools/xnvg-cuda setup
       - name: llama.cpp
+        if: matrix.engine == 'llama'
         run: |
           L=$RUNNER_TEMP/llama.cpp; c=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)
           git init -q "$L"; git -C "$L" fetch -q --depth 1 https://github.com/ggml-org/llama.cpp "$c"; git -C "$L" checkout -q FETCH_HEAD
           tools/xnvg-cuda cmake -S "$L" -B "$L/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
             -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON \
-            -DLLAMA_CURL=OFF -DLLAMA_BUILD_SERVER=OFF
+            -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_SERVER=OFF
           tools/xnvg-cuda cmake --build "$L/build" --target llama-completion llama-bench -j "$(sysctl -n hw.ncpu)"
           B=$L/build/bin
           XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh llama.cpp "$RUNNER_TEMP/out" \
             "llama.cpp $c sin modificar. Uso: bin/llama-completion -m MODELO.gguf -ngl 99 -p \"Hola\"" \
             "$B/llama-completion" "$B/llama-bench" "$B"/lib*.dylib LICENSE="$L/LICENSE"
-      - name: PolyStrata y Strata
+      - name: PolyStrata / Strata
+        if: startsWith(matrix.engine, 'strata')
         run: |
           # their build scripts, plus STRATA_PORTABLE (no -march=native of the runner in the package)
           cm=$(ls "$PWD"/vendor-local/cuda-build/cmake-*/CMake.app/Contents/bin/cmake)
           printf '#!/bin/bash\ncase $1 in --build) exec "%s" "$@";; *) exec "%s" "$@" -DSTRATA_PORTABLE=ON;; esac\n' "$cm" "$cm" > "$RUNNER_TEMP/cmake-portable"
           chmod +x "$RUNNER_TEMP/cmake-portable"
           for e in "strata-poly $POLY_REF strata-poly" "strata $STRATA_REF strata"; do
+            case $e in "$ENGINE "*) ;; *) continue ;; esac
             set -- $e; S=$RUNNER_TEMP/$1
             git clone -q https://github.com/TheFormidable/PolyStrata "$S"; git -C "$S" checkout -q "$2"
             CMAKE=$RUNNER_TEMP/cmake-portable XNU_NVG_VENDOR_ROOT=$PWD/vendor-local "$S/tools/macos_cuda_build.sh"
@@ -53,14 +62,13 @@ jobs:
             XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh "$1" "$RUNNER_TEMP/out" \
               "Motor de línea de órdenes $3 (PolyStrata $2; strata es la forma q4_lite, para Qwen4). Sin interfaz gráfica ni modelos." "$bin" "${lic[@]}"
           done
-      # Ollama is last and may fail without holding the other three back
       - uses: actions/setup-go@v5
+        if: matrix.engine == 'ollama'
         with:
           go-version: stable
           cache: false
       - name: Ollama
-        id: ollama
-        continue-on-error: true
+        if: matrix.engine == 'ollama'
         run: |
           O=$RUNNER_TEMP/ollama; git clone -q --depth 1 --branch "$OLLAMA_TAG" https://github.com/ollama/ollama "$O"
           tools/xnvg-cuda cmake -S "$O/llama/server" -B "$O/build-server" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
@@ -77,22 +85,34 @@ jobs:
         run: |
           T=$RUNNER_TEMP/prueba; mkdir -p "$T"
           for z in "$RUNNER_TEMP"/out/*.tar.gz; do tar -xzf "$z" -C "$T"; done
-          rm -rf "$RUNNER_TEMP"/{llama.cpp,strata-poly,strata}
+          rm -rf "$RUNNER_TEMP"/{llama.cpp,strata-poly,strata,ollama}
           for p in "$T"/*; do
             ln -s "$GITHUB_WORKSPACE/build" "$p/cuda"
             for b in "$p"/bin/*; do
               case $b in *.dylib) continue ;; esac
               out=$(perl -e 'alarm shift; exec @ARGV' 120 "$b" --help 2>&1) && rc=0 || rc=$?
-              echo "== ${b#$T/}: rc=$rc"; echo "$out" | head -8
-              ! echo "$out" | grep -qE 'Library not loaded|Symbol not found|Illegal instruction' && [ $rc -lt 128 ]
+              echo "== ${b#$T/}: rc=$rc"; printf '%s\n' "$out" | head -8 || true
+              case $out in *'Library not loaded'*|*'Symbol not found'*|*'Illegal instruction'*) exit 1 ;; esac
+              [ $rc -lt 128 ] || exit 1
             done
           done
-      - name: SHA256SUMS
-        run: cd "$RUNNER_TEMP/out" && shasum -a 256 *.tar.gz | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: motores
-          path: ${{ runner.temp }}/out/*
+          name: motor-${{ matrix.engine }}
+          path: ${{ runner.temp }}/out/*.tar.gz
+  borrador:
+    needs: motor
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: motor-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/out
+      - name: SHA256SUMS
+        run: cd "$RUNNER_TEMP/out" && sha256sum *.tar.gz | tee SHA256SUMS
       - name: Borrador de Release
         env:
           GH_TOKEN: ${{ github.token }}
