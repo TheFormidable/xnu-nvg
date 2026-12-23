@@ -1,0 +1,28 @@
+toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
+== dependencias-y-nucleo
+sdk 26.2 Apple clang version 17.0.0 (clang-1700.6.4.2)
+k0c: reused /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/k0c
+layer: 33 objects
+uvm: 138 objects (nvidia-uvm, nv_uvm_interface, ukc, glue)
+executable: 17904880 bytes
+bundle: /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext (com.theformidable.xnu-nvg.NVGRM 620.85.02)
+check kmod_info: present
+check libraries (kmutil): 478 symbols resolved, 0 unresolved (libraries.txt, unresolved.txt)
+check OSBundleLibraries: 6 libraries needed, all declared unless listed above
+check FPU/SSE instructions (objects, jump tables excluded): 0
+check largest stack frames (bytes, frames.txt): 1592 _nvGpuOpsGetGpuInfo 1536 _nvGpuOpsQueryCaps 1512 _kmigmgrRestoreFromBootConfig_PF 1448 _kflcnCoreDumpDestructive_IMPL 1288 _knvlinkTrainP2pLinksToActive_IMPL 
+check kmutil print-diagnostics: rc 0, Dependencies: OK (diagnostics.txt, no staging, no load)
+check exports for NVGDisplay: 32 needed, 0 missing (exports.txt)
+check globals also defined by the kernel: 0 (collisions.txt) 
+K1 BUILD PASS
+PASS nvgrm-plus-uvm 52s
+===== BUILD nvgdisplay =====
+D2 build 2026-12-23T23:30:16Z repo 04b540bad dirty=54
+sdk 26.2 Apple clang version 17.0.0 (clang-1700.6.4.2)
+NVGRM /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/XnuNvgRM.kext sha256 8bba4f944141318a
+d0: reused /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgdisplay/d0
+layer: 6 objects; core still undefined: __bzero memcpy 
+tools/build-independent.sh: line 315:  6673 Terminated: 15          "$@" 2>&1
+      6674 Done                    | tee "$LOG_DIR/$name.log"
+FAIL nvgdisplay rc=143 (see /Users/ike/xnu-nvg-work/wt-diario/build/independent/logs/nvgdisplay.log)
+COMPILAR FAIL en dependencias-y-nucleo (registro: /Users/ike/xnu-nvg-work/wt-diario/build/compilar-logs/dependencias-y-nucleo.log)

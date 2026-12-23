@@ -1,0 +1,29 @@
+toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
+== dependencias-y-nucleo
+vertex probe_out probe_vertex_writes(uint vid [[vertex_id]], device uint *out [[buffer(0)]], constant uint &base [[buffer(1)]],
+                                                                          ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:45:69: note: writable texture defined here
+                                     texture2d<uint, access::write> t [[texture(0)]])
+                                                                    ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:58:18: warning: writable resources in non-void vertex function
+vertex probe_out probe_vertex_store(uint vid [[vertex_id]], device uint *out [[buffer(0)]])
+                 ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:58:74: note: writable buffer defined here
+vertex probe_out probe_vertex_store(uint vid [[vertex_id]], device uint *out [[buffer(0)]])
+                                                                         ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:67:18: warning: writable resources in non-void vertex function
+vertex probe_out probe_vertex_texstore(uint vid [[vertex_id]], texture2d<uint, access::write> t [[texture(0)]])
+                 ^
+/Users/ike/xnu-nvg-work/wt-diario/metal/frontal/tools/nvgmetal_render.metal:67:95: note: writable texture defined here
+vertex probe_out probe_vertex_texstore(uint vid [[vertex_id]], texture2d<uint, access::write> t [[texture(0)]])
+                                                                                              ^
+4 warnings generated.
+warning: writable texture argument t used in non-void vertex function probe_vertex_levels
+warning: writable texture argument t used in non-void vertex function probe_vertex_writes
+warning: writable texture argument t used in non-void vertex function probe_vertex_texstore
+xcrun: error: couldn't stat toolchain: '/Users/ike/Library/Developer/DVTDownloads/MetalToolchain/mounts/058e1b31129b642e40598a87b55aa54b2a29e538/Metal.xctoolchain' (errno=No such file or directory)
+error: error: cannot execute tool 'metal' due to missing Metal Toolchain; use: xcodebuild -downloadComponent MetalToolchain
+NVGMETAL_BUILD PROBE_METALLIB nvgmetal_rt failed
+FAIL nvgmetal rc=2 (see /Users/ike/xnu-nvg-work/wt-diario/build/independent/logs/nvgmetal.log)
+COMPILAR FAIL en dependencias-y-nucleo (registro: /Users/ike/xnu-nvg-work/wt-diario/build/compilar-logs/dependencias-y-nucleo.log)
+rc=1
