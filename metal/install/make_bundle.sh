@@ -71,7 +71,8 @@ done
 mkdir -p "$DST/Contents/vendor-local"
 cp -RL "$VEND" "$DST/Contents/vendor-local/$drv"
 # NVG_VENDOR_LIKE=DIR: pack only the vendor files DIR also has (another package's copy), leaving out whatever else
-# was put into vendor-local, e.g. CUDA toolkit libraries of another job (23-dic: 5 GB of them got into a bundle)
+# was put into vendor-local, e.g. CUDA toolkit libraries of another job (23-dic: 5 GB of them got into a bundle).
+# native/build_inproc.sh honors it too and writes no optional manifest for them.
 if [ -n "${NVG_VENDOR_LIKE:-}" ]; then
   [ -d "$NVG_VENDOR_LIKE" ] || { echo "NVGMETAL_PACK NO_VENDOR_LIKE: $NVG_VENDOR_LIKE"; exit 2; }
   (cd "$DST/Contents/vendor-local/$drv" && find . -type f | while IFS= read -r f; do

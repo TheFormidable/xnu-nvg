@@ -63,11 +63,11 @@ fi
 # This keeps the base Vulkan closure build independent of separately shipped CUDA/NGX/DLSS components.
 optional_manifest() {
   local module="$1" stem="$2" output="build/nvg-optional-$2.manifest"
-  if [ -r "$DRIVER_DIR/$module" ]; then
+  if [ -r "$DRIVER_DIR/$module" ] && { [ -z "${NVG_VENDOR_LIKE:-}" ] || [ -f "$NVG_VENDOR_LIKE/$module" ]; }; then
     (cd .. && python3 inproc_manifest.py --driver-dir "$DRIVER_DIR" --optional "$module" --output "$output")
   else
     rm -f "../$output" "../$output.json"
-    echo "INPROC_OPTIONAL_SKIP $module: not present in $DRIVER_DIR"
+    echo "INPROC_OPTIONAL_SKIP $module: not present in $DRIVER_DIR${NVG_VENDOR_LIKE:+ (or not in NVG_VENDOR_LIKE)}"
   fi
 }
 optional_manifest libcuda.so.$DRIVER_VERSION libcuda
