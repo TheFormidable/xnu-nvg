@@ -65,8 +65,10 @@ jobs:
             CMAKE=$RUNNER_TEMP/cmake-portable XNU_NVG_VENDOR_ROOT=$PWD/vendor-local "$S/tools/macos_cuda_build.sh"
             bin=$(find "$S/engine/build-cuda" -type f -name "$3" -perm +111 | head -1); [ -n "$bin" ]
             lic=("LICENSE=$S/LICENSE"); while IFS= read -r l; do lic+=("LICENSE=$l"); done < <(find "$S/engine" "$S/third_party" -path '*build*' -prune -o -type f \( -name 'LICENSE*' -o -name 'NOTICE*' \) -print)
+            extra=
+            [ "$1" != strata ] || extra=" Uso avanzado: la ayuda dice 'strata generate' pero esa palabra no se escribe (bin/strata ...). Solo acepta IDs de tokens (--tokens), y un pack nativo (IQ) exige además --native SHARD1 --spec 2 --prefill 4096. Este paquete no crea packs: los prepara la app Strata."
             XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh "$1" "$RUNNER_TEMP/out" \
-              "Motor de línea de órdenes $3 (PolyStrata $2; strata es la forma q4_lite, para Qwen4). Sin interfaz gráfica ni modelos." "$bin" "${lic[@]}"
+              "Motor de línea de órdenes $3 (PolyStrata $2; strata es la forma q4_lite, para Qwen4). Sin interfaz gráfica ni modelos.$extra" "$bin" "${lic[@]}"
           done
       - uses: actions/setup-go@v5
         if: matrix.engine == 'ollama'
@@ -77,6 +79,13 @@ jobs:
         if: matrix.engine == 'ollama'
         run: |
           O=$RUNNER_TEMP/ollama; git clone -q --depth 1 --branch "$OLLAMA_TAG" https://github.com/ollama/ollama "$O"
+          # the kernels here are sm_90 PTX, which the driver compiles for any newer card: Ollama only admits a card whose
+          # compute capability is in the compiled list, and without this it treats an RTX 50 (12.0) as CPU only
+          python3 - "$O/discover/llama_server.go" <<'PY2'
+          import sys; p=sys.argv[1]; s=open(p).read(); a='if !cudaArchSet[cc.arch] {'
+          assert s.count(a)==1, 'Ollama changed its CUDA architecture filter'
+          open(p,'w').write(s.replace(a,'if !cudaArchSet[cc.arch] && !(cudaArchSet[900] && cc.arch > 900) {'))
+          PY2
           tools/xnvg-cuda cmake -S "$O/llama/server" -B "$O/build-server" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
             -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DCMAKE_CUDA_ARCHITECTURES=90 \
             -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
@@ -85,7 +94,7 @@ jobs:
           bins=("$O/ollama"); while IFS= read -r f; do bins+=("$f"); done < <(find "$O/build-server" \( -name llama-server -o -name llama-quantize -o -name 'lib*.dylib' \))
           src=$(find "$O/build-server" -type d -name llama_cpp-src | head -1)
           XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh Ollama "$RUNNER_TEMP/out" \
-            "Ollama $OLLAMA_TAG con su llama-server y CUDA. Uso: bin/ollama serve (en otra ventana: bin/ollama run MODELO)." \
+            "Ollama $OLLAMA_TAG con su llama-server y CUDA (un cambio propio: admite en la GPU tarjetas más nuevas que sm_90). Uso: bin/ollama serve (en otra ventana: bin/ollama run MODELO)." \
             "${bins[@]}" LICENSE="$O/LICENSE" LICENSE="$src/LICENSE"
       - name: Los paquetes arrancan fuera del árbol de compilación
         run: |

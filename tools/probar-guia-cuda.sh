@@ -10,6 +10,7 @@ set -u
 W=${GUIA_DIR:-$HOME/xnu-nvg-work/guia-motores}; X=$W/xnu-nvg; L=$W/llama.cpp; R=$W/resultado; mkdir -p "$R"
 M=${MODELO:-$HOME/Downloads/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M.gguf}
 export NVG_GPU_OWNER="${NVG_GPU_OWNER:-probar-guia-cuda}"
+export NVG_VENDOR_ROOT="$X/vendor-local"   # todo en esta carpeta, haya lo que haya en el Mac o en el entorno
 fin() { echo "FIN $2" >> "$R/estado.txt"; echo "FIN $2 (detalle en $R)"; exit "$1"; }
 ejecuta() {  # ejecuta NOMBRE ORDEN...: guarda su salida y apunta cómo acabó y cuánto tardó
   local n=$1 t0 rc; shift; t0=$(date +%s); echo "$(date '+%H:%M:%S') empieza $n" >> "$R/estado.txt"

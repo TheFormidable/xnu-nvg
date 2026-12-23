@@ -5,6 +5,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 ## 23-dic-2026: CUDA para otros motores (sin reinicio)
 
 - `tools/xnvg-cuda`: un comando prepara el compilador y el toolkit CUDA, y otro compila un proyecto CMake con CUDA sin cambiarlo. Compilar no pide tarjeta ni driver.
+- `xnvg-cuda setup` ya no usa el `vendor-local` de otro clon: un clon nuevo prepara el suyo, y avisa si monta un árbol de CUDA que servía a otro clon.
 - En el Mac de GitHub, sin tarjeta ni driver, compilan el proyecto de ejemplo y llama.cpp sin modificar, y un segundo `setup` añade las librerías extra. Nada de esto se ha ejecutado aún en la GPU.
 - [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md) reescrita para autores de motores: llama.cpp, PolyStrata y Strata.
 

@@ -18,13 +18,13 @@
 #   xnvg-cuda gpu [-t S] ORDEN...   una orden en la tarjeta: espera su turno (cerrojo ~/xnu-nvg-work/.gpu-lock, una
 #                             prueba de GPU cada vez), la para a los S segundos (1800 si no se dice) y falla si el
 #                             driver apuntó un error de la tarjeta (Xid) mientras corría
-# NVG_VENDOR_ROOT: dónde se guarda todo (por defecto vendor-local del repositorio; si no existe, ~/xnu-nvg/vendor-local).
+# NVG_VENDOR_ROOT: dónde se guarda todo. Por defecto, vendor-local de este clon, y nunca el de otro clon. Si se nombra
+# otra carpeta, setup deja vendor-local como enlace a ella: ahí busca el driver de NVIDIA lo que se compile.
 # NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 3 GB de
 # descarga y 13 GB en disco). Para añadirlas después, setup otra vez sin la variable.
 set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd -P); NV=${NVG_DRIVER_VERSION:-620.85.02}
 V=${NVG_VENDOR_ROOT:-$X/vendor-local}
-[ -n "${NVG_VENDOR_ROOT:-}" ] || [ -d "$V" ] || [ ! -d "$HOME/xnu-nvg/vendor-local" ] || V=$HOME/xnu-nvg/vendor-local   # un worktree sin vendor-local usa el del clon principal
 D=$V/$NV; W=$V/cuda-build; S=$V/cuda-sdk; LLVM=$W/LLVM-19.1.7-macOS-X64
 CM=$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake; [ -x "$CM" ] || CM=cmake
 die() { echo "XNVG_CUDA FALLO: $*" >&2; exit 1; }
@@ -48,6 +48,13 @@ setup)
   [ "$(uname -s)-$(uname -m)" = Darwin-x86_64 ] || die "hace falta un Mac Intel"
   [ "$(id -u)" != 0 ] || die "sin sudo"
   xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || die "faltan las Command Line Tools de Apple: xcode-select --install"
+  # El cargador que se compila en build/ busca el driver de NVIDIA en vendor-local de este clon
+  # (native/inproc/nvg_loader.c), y el árbol se monta apuntando a ese build/. Así que lo que aquí se prepara tiene que
+  # verse desde ahí: si se guarda en otra carpeta, vendor-local del clon es un enlace a ella.
+  P=$X/vendor-local; fisico() { (cd "$1" 2>/dev/null && pwd -P); }
+  if [ -e "$P" ] || [ -L "$P" ]; then
+    [ -d "$V" ] && [ "$(fisico "$P")" = "$(fisico "$V")" ] || die "este clon ya tiene su vendor-local ($P) y NVG_VENDOR_ROOT nombra otra carpeta ($V): lo que se compile buscaría el driver de NVIDIA en la primera. Quita NVG_VENDOR_ROOT, o usa un clon sin vendor-local"
+  else mkdir -p "$V"; [ -e "$P" ] || ln -s "$(fisico "$V")" "$P"; fi
   mkdir -p "$W"
   # el clang que compila CUDA (el de Apple no tiene el destino NVPTX) y un CMake que conoce las arquitecturas nuevas;
   # las mismas versiones que tools/cuda-llama.sh, las validadas en la tarjeta
@@ -77,7 +84,9 @@ setup)
     fi
     NVG_DRIVER_DIR="$D" NVG_VULKAN_INCLUDE="$V/Vulkan-Headers/include" bash "$X/native/build_inproc.sh"
   fi
+  de=$(readlink "$S/lib/libcudart.dylib" 2>/dev/null || true)   # para qué clon estaba montado el árbol, si lo estaba
   NVG_DRIVER_DIR="$D" NVG_CUDA_CLANG="$LLVM/bin/clang++" bash "$X/native/cuda/build_cuda_dylib.sh"
+  [ -z "$de" ] || [ "$(fisico "${de%/*}")" = "$X/build" ] || echo "XNVG_CUDA: aviso: el árbol $S estaba montado para otro clon (${de%/*}) y ahora es de este: lo que se compile con él usará $X/build" >&2
   [ -x "$S/bin/ptxas" ] && [ -x "$S/bin/fatbinary" ] && [ -x "$S/bin/nvg-cuda-clang++" ] || die "el árbol $S no se montó (mira la salida de arriba)"
   compila || { sin_compilador; die "el árbol quedó montado en $S, pero su compilador de PTX no arranca"; }
   echo "XNVG_CUDA SETUP OK: $S"

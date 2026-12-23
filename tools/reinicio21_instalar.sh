@@ -1,8 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# tools/reinicio21_instalar.sh [safari] [sinpantalla] | vuelta : what Isaac runs (no sudo in front).
+# tools/reinicio21_instalar.sh [safari] [sinpantalla] [base] | vuelta : what Isaac runs (no sudo in front).
 # Installs build/reinicio21-usb with HiDPI and HDR10 on (one reboot for both) and restarts only after Enter.
 #   sinpantalla  the same without HiDPI and HDR10
+#   base         build/reinicio21-base-usb: without a3de20ec (NVGA IOSurface seed at registration, for the black
+#                WebKit tile; NOT validated, the default package carries it)
 #   safari       also metal/install/nvgmetal_safari.sh install (experimental, writes to Preboot, needs SIP's file
 #                protection off; WebKit apps may load NVGMetal then). If it fails the rest stays installed.
 #   vuelta       puts reinicio20 back (no HiDPI, no HDR) and removes the Safari copy
@@ -12,12 +14,14 @@
 set -u
 [ "$(id -u)" != 0 ] || { echo "sin sudo delante: el guion lo pide"; exit 2; }
 X=$(cd "$(dirname "$0")/.." && pwd -P); cd "$X" || exit 2
-N=reinicio21; PAN="nvgfbhidpi=1 nvgfbhdr=1"; SAF=; SAFMSG=
-for a in "$@"; do case "$a" in safari) SAF=1;; sinpantalla) PAN=;; vuelta) N=reinicio20; PAN=;; *) echo "uso: $0 [safari] [sinpantalla] | vuelta"; exit 2;; esac; done
-[ $N = reinicio21 ] || SAF=
+N=reinicio21; PAN="nvgfbhidpi=1 nvgfbhdr=1"; SAF=; SAFMSG=; BASEPKG=
+for a in "$@"; do case "$a" in safari) SAF=1;; base) BASEPKG=1;; sinpantalla) PAN=;; vuelta) N=reinicio20; PAN=;; *) echo "uso: $0 [safari] [sinpantalla] [base] | vuelta"; exit 2;; esac; done
+[ $N = reinicio21 ] || { SAF=; BASEPKG=; }
 B=build/$N-usb
+[ -z "$BASEPKG" ] || B=build/reinicio21-base-usb
 FB=/Library/Extensions/NVGFramebuffer.kext
 die() { echo; echo "FALLÓ: $*. NO se reinicia. Pega las últimas líneas."; exit 1; }
+[ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
 for n in reinicio20 reinicio21; do   # the package and the one "vuelta" needs
   [ $n = $N ] || [ $N = reinicio21 ] || continue
   P=build/$n-usb
