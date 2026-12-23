@@ -1,0 +1,175 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 16:26:16.644 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x1
+2026-12-23 16:26:16.665 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:16.742 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x200000000 0x2
+2026-12-23 16:26:16.748 Df kernel[0:71d] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e47000f00000002
+2026-12-23 16:26:16.831 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 16:26:16.878 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:16.880 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+2026-12-23 16:26:21.198 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:21.469 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:21.843 Df kernel[0:9d5] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x600000000 0x2
+2026-12-23 16:26:23.235 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:24.821 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-23 16:26:34.911 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x300000000 0x2
+2026-12-23 16:26:57.282 Df kernel[0:af3] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x500000000 0x2
+2026-12-23 16:27:09.465 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x600000000 0x2
+2026-12-23 16:27:09.465 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x700000000 0x2
+2026-12-23 16:27:11.810 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2500000001 0x2
+2026-12-23 16:27:18.267 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x300000000 0x2
+2026-12-23 16:27:29.929 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2500000000 0x2
+2026-12-23 16:27:34.286 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x3
+2026-12-23 16:27:35.481 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6500000000 0x2
+2026-12-23 16:27:35.481 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6600000000 0x2
+2026-12-23 16:27:35.483 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6800000000 0x2
+2026-12-23 16:27:35.483 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6900000000 0x2
+2026-12-23 16:27:35.484 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6a00000000 0x2
+2026-12-23 16:27:35.484 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6c00000000 0x2
+2026-12-23 16:27:35.485 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6e00000000 0x2
+2026-12-23 16:27:35.485 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6f00000000 0x2
+2026-12-23 16:27:35.486 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7100000000 0x2
+2026-12-23 16:27:35.486 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7200000000 0x2
+2026-12-23 16:27:35.488 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7400000000 0x2
+2026-12-23 16:27:35.488 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7600000000 0x2
+2026-12-23 16:27:35.488 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7700000000 0x2
+2026-12-23 16:27:35.490 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7900000000 0x2
+2026-12-23 16:27:35.490 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7b00000000 0x2
+2026-12-23 16:27:37.787 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6b00000000 0x3
+2026-12-23 16:27:38.309 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7700000000 0x3
+2026-12-23 16:27:38.585 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2500000000 0x2
+2026-12-23 16:27:38.901 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:27:39.680 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:27:41.015 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3c00000000 0x4
+2026-12-23 16:27:41.808 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:27:43.143 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:27:44.589 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:27:45.711 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:27:46.700 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:27:47.057 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 16:27:47.650 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:27:48.742 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:27:49.784 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x800000000 0x2
+2026-12-23 16:27:50.881 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:27:51.946 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:27:53.048 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb600000000 0x4
+2026-12-23 16:27:54.141 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:27:55.214 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:27:56.280 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb600000000 0x4
+2026-12-23 16:27:57.345 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:27:58.419 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:27:59.511 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:00.613 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:28:01.707 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:02.720 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:28:03.787 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:04.879 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:05.951 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x300000000 0x2
+2026-12-23 16:28:07.098 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000000 0x1
+2026-12-23 16:28:07.678 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:08.283 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:08.886 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:09.544 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:10.117 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:28:10.693 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:11.281 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:28:11.973 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:28:13.048 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:14.142 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:15.246 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:16.352 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:17.445 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:18.576 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:28:19.679 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:28:20.453 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 16:28:20.773 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:28:21.877 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:28:22.981 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6700000000 0x4
+2026-12-23 16:28:24.075 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:25.179 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:26.283 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:27.377 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:28:28.405 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9d00000000 0x4
+2026-12-23 16:28:29.016 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb600000000 0x4
+2026-12-23 16:28:29.645 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x4
+2026-12-23 16:28:30.259 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:30.880 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:31.648 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7c00000000 0x1
+2026-12-23 16:28:32.044 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:32.651 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x300000000 0x2
+2026-12-23 16:28:33.278 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:28:33.890 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:28:34.585 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:35.319 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:35.947 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000000 0x4
+2026-12-23 16:28:36.513 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:37.141 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:28:37.914 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4c00000000 0x4
+2026-12-23 16:28:38.548 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:39.168 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4500000000 0x4
+2026-12-23 16:28:39.481 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:40.144 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:40.578 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9c00000000 0x4
+2026-12-23 16:28:40.977 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:41.279 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:41.587 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7000000000 0x4
+2026-12-23 16:28:41.980 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:42.380 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:42.817 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:43.358 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xbe00000000 0x1
+2026-12-23 16:28:43.756 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:44.347 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:44.950 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:28:45.511 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xe00000000 0x2
+2026-12-23 16:28:45.512 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xc400000000 0x2
+2026-12-23 16:28:45.513 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xcb00000000 0x2
+2026-12-23 16:28:45.544 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:46.212 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:28:46.878 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:28:47.479 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:47.879 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xbb00000000 0x4
+2026-12-23 16:28:48.481 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8c00000000 0x4
+2026-12-23 16:28:49.112 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:49.678 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:50.177 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:50.679 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x4
+2026-12-23 16:28:51.286 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4c00000000 0x4
+2026-12-23 16:28:51.719 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:28:52.354 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6700000000 0x4
+2026-12-23 16:28:52.948 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:53.552 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:28:54.153 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 16:28:54.241 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4f00000000 0x4
+2026-12-23 16:28:54.914 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6a00000000 0x4
+2026-12-23 16:28:55.479 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:56.109 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xbb00000000 0x4
+2026-12-23 16:28:56.753 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:57.442 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9c00000000 0x4
+2026-12-23 16:28:58.078 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:58.695 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4500000000 0x2
+2026-12-23 16:28:59.147 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:59.716 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:29:00.247 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8f00000000 0x2
+2026-12-23 16:29:00.614 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:01.047 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:29:01.646 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:29:02.250 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:02.866 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5600000000 0x2
+2026-12-23 16:29:03.183 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:03.813 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:29:04.347 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6a00000000 0x4
+2026-12-23 16:29:04.938 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7200000000 0x4
+2026-12-23 16:29:05.380 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:29:05.842 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:06.316 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:06.760 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb100000000 0x4
+2026-12-23 16:29:07.176 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:29:07.695 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb200000000 0x4
+2026-12-23 16:29:08.179 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xcf00000000 0x4
+2026-12-23 16:29:08.794 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:29:09.215 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:29:09.776 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:29:10.381 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5400000000 0x4
+2026-12-23 16:29:10.954 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:11.484 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000000 0x1
+2026-12-23 16:29:11.983 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:29:12.260 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9b00000000 0x2

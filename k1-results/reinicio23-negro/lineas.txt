@@ -1,0 +1,485 @@
+2026-12-23 16:26:09.217 Df kernel[0:78] (apfs) nx_mount:1630: disk0s2 checkpoint search: largest xid 290253, best xid 290253 @ 7
+2026-12-23 16:26:09.239 Df kernel[0:1b8] (apfs) nx_mount:1630: disk1 checkpoint search: largest xid 290253, best xid 290253 @ 7
+2026-12-23 16:26:09.239 Df kernel[0:1b8] (apfs) apfs_vfsop_mount:2763: disk1s4 Rooting from snapshot with xid 238.
+2026-12-23 16:26:09.239 Df kernel[0:1b8] (apfs) handle_snapshot_mount:1156: disk1s4 mounting snapshot w/snap_xid 238 and sblock oid 0x1fe9a0
+2026-12-23 16:26:09.240 Df kernel[0:1b8] (apfs) is_root_hash_authentication_required_osx:387: disk1s4 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-23 16:26:09.240 Df kernel[0:1b8] (apfs) nx_volume_group_update:793: disk1s4 Set volume (role 0x1) to 58d xid ee
+2026-12-23 16:26:09.262 Df kernel[0:343] (apfs) nx_mount:1630: os.dmg checkpoint search: largest xid 23, best xid 23 @ 9
+2026-12-23 16:26:09.274 Df kernel[0:2fe] (apfs) is_root_hash_authentication_required_osx:387: os.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-23 16:26:09.282 Df kernel[0:343] (apfs) nx_mount:1630: app.dmg checkpoint search: largest xid 38, best xid 38 @ 7
+2026-12-23 16:26:09.288 Df kernel[0:2fe] (apfs) is_root_hash_authentication_required_osx:387: app.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-23 16:26:09.298 Df kernel[0:343] (apfs) nx_mount:1630: os.clone.dmg checkpoint search: largest xid 23, best xid 23 @ 9
+2026-12-23 16:26:09.300 Df kernel[0:2fe] (apfs) is_root_hash_authentication_required_osx:387: os.clone.dmgs1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-23 16:26:10.709 Df kernel[0:380] (apfs) nx_volume_group_update:793: disk1s1 Set volume (role 0x40) to 402 xid 0
+2026-12-23 16:26:11.268 Df kernel[0:380] [System Event] [3268827597] [INFO] [Subsystem: launchd] [Event: prng_seedctl] Doing boot task
+2026-12-23 16:26:11.269 Df kernel[0:1b8] (AppleMobileFileIntegrity) AMFI: [non-fatal] unable to accelerate context: com.apple.prng_seedctl | 245
+2026-12-23 16:26:13.321 Df kernel[0:77b] (apfs) nx_mount:1630: disk4 checkpoint search: largest xid 31, best xid 31 @ 1
+2026-12-23 16:26:13.327 Df kernel[0:761] (apfs) nx_mount:1630: disk5 checkpoint search: largest xid 31, best xid 31 @ 1
+2026-12-23 16:26:13.328 Df kernel[0:761] (apfs) is_root_hash_authentication_required_osx:387: disk5s1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-23 16:26:13.328 Df kernel[0:761] (apfs) is_root_hash_authentication_required_osx:387: disk5s1 Release kext with internal build: 0, ARV disabled: 1, booting xid: 0
+2026-12-23 16:26:16.642 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 1
+2026-12-23 16:26:16.644 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x1
+2026-12-23 16:26:16.646 Df WindowServer[159:33b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer texture by the copy route (first: format 80, 896x56, offset 7868416, bytesPerRow 7680; alias refused: the memory given does not fit the image (offset 7868416, alignment 128, 430080 bytes needed, 425984 there))
+2026-12-23 16:26:16.663 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 1 -> 3), se vuelve a subir; 2
+2026-12-23 16:26:16.665 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:16.740 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 2 plano 0: escrita por CPU sin page-off (seed 1 -> 3), se vuelve a subir; 4
+2026-12-23 16:26:16.742 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x200000000 0x2
+2026-12-23 16:26:16.748 Df kernel[0:71d] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x200000000 0x4e47000f00000002
+2026-12-23 16:26:16.831 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 16:26:16.875 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 5 -> 6), se vuelve a subir; 8
+2026-12-23 16:26:16.878 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:16.880 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+2026-12-23 16:26:18.133 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 3 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 3 waits 0 done 3 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 3 failed 0 plain 0
+2026-12-23 16:26:19.441 Df kernel[0:982] (apfs) handle_revert_to_snapshot:8039: disk1s4 On next mount, volume will revert to snapshot 'com.apple.os.update-MSUPrepareUpdate' w/snap xid 3630
+2026-12-23 16:26:19.444 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290273 tx stats: # 20 owait 5 37431us finish 17 bar2 17 f 0 enter 1734 fq 164 221 1706us close 0us prep 849us flush 1212us
+2026-12-23 16:26:19.444 Df kernel[0:982] (apfs) authapfs_seal_restore:567: disk1s4 broken in xid: 3202, fsroot tree xid: 3623
+2026-12-23 16:26:19.450 Df kernel[0:990] (apfs) revert_to_snapshot:1610: disk1s4 Reverting to snapshot w/xid 3630 and old sblock oid 1989009.
+2026-12-23 16:26:19.803 Df kernel[0:990] (apfs) revert_to_snapshot:1710: disk1s4 DONE reverting to snapshot w/xid 3630
+2026-12-23 16:26:21.017 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 4 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 3 waits 0 done 3 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 3 failed 0 plain 0
+2026-12-23 16:26:21.092 Df kernel[0:33f] (Sandbox) /usr/libexec/dirhelper set rootless flags on /private/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T/SubmitDiagInfo with flags=1048576
+2026-12-23 16:26:21.196 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 12 -> 14), se vuelve a subir; 16
+2026-12-23 16:26:21.198 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:21.467 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 28 -> 30), se vuelve a subir; 32
+2026-12-23 16:26:21.469 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:21.520 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 28 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 28 waits 0 done 27 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 4 failed 0 plain 0
+2026-12-23 16:26:21.843 Df kernel[0:9d5] (NVGAccelerator) NVGA: 0.6.38 superficie 6 plano 0: escrita por CPU sin page-off (seed 7 -> 9), se vuelve a subir; 64
+2026-12-23 16:26:21.843 Df kernel[0:9d5] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x600000000 0x2
+2026-12-23 16:26:22.388 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 50 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 50 waits 0 done 50 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 4 failed 0 plain 2
+2026-12-23 16:26:22.891 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 72 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 72 waits 0 done 72 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 4 failed 0 plain 2
+2026-12-23 16:26:23.233 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 98 -> 100), se vuelve a subir; 128
+2026-12-23 16:26:23.235 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:26:23.772 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 95 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 95 waits 0 done 95 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 4 failed 0 plain 2
+2026-12-23 16:26:24.666 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 96 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 96 waits 0 done 96 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 5 failed 0 plain 2
+2026-12-23 16:26:24.821 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x800000000 0x4e47001500000008
+2026-12-23 16:26:25.367 Df SecurityAgent[329:9bf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 129 of 129 ready in 3685 ms (0 refused, 0 of another build)
+2026-12-23 16:26:25.411 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 117 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 117 waits 0 done 116 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:25.919 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 120 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 119 waits 0 done 119 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:26.559 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 144 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 143 waits 0 done 143 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:27.218 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 153 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 153 waits 0 done 152 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:27.934 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 160 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 159 waits 0 done 159 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:28.547 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 164 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 163 waits 0 done 163 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:29.049 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 175 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 174 waits 0 done 174 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:29.550 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 176 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 175 waits 0 done 175 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:30.052 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 185 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 184 waits 0 done 184 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:30.554 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 186 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 185 waits 0 done 185 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:30.599 Df WindowServer[159:84b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 446 of 446 ready in 13449 ms (0 refused, 0 of another build)
+2026-12-23 16:26:31.058 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 195 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 194 waits 0 done 194 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:31.560 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 198 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 197 waits 0 done 197 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:32.553 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 209 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 208 waits 0 done 208 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:33.055 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 218 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 217 waits 0 done 217 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:33.580 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 220 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 219 waits 0 done 219 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:34.260 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 222 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 221 waits 0 done 221 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:34.771 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 222 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 222 waits 0 done 222 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:34.905 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 3 plano 0: escrita por CPU sin page-off (seed 227 -> 229), se vuelve a subir; 256
+2026-12-23 16:26:34.911 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x300000000 0x2
+2026-12-23 16:26:35.282 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 228 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 227 waits 0 done 227 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:35.904 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 232 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 231 waits 0 done 231 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:36.898 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 242 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 241 waits 0 done 241 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:37.400 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 251 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 250 waits 0 done 250 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:37.901 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 252 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 251 waits 0 done 251 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:38.635 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 261 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 260 waits 0 done 260 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:39.160 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 263 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 262 waits 0 done 262 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:39.899 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 285 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 285 waits 0 done 285 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:40.418 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 291 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 290 waits 0 done 290 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:41.030 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 295 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 294 waits 0 done 294 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:41.534 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 304 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 303 waits 0 done 303 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:42.036 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 306 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 305 waits 0 done 305 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:43.029 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 315 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 314 waits 0 done 314 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:43.531 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 324 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 323 waits 0 done 323 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:44.033 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 325 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 324 waits 0 done 324 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:44.534 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 334 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 333 waits 0 done 333 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:45.036 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 335 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 334 waits 0 done 334 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:46.030 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 345 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 344 waits 0 done 344 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:46.532 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 356 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 355 waits 0 done 355 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:47.034 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 357 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 356 waits 0 done 356 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:47.535 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 366 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 365 waits 0 done 365 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:48.037 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 367 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 366 waits 0 done 366 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:48.538 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 376 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 375 waits 0 done 375 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:49.040 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 378 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 377 waits 0 done 377 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:49.704 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 384 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 383 waits 0 done 383 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:50.326 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 388 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 387 waits 0 done 387 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:51.118 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 389 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 389 waits 0 done 389 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:51.649 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 395 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 394 waits 0 done 394 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:52.262 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 398 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 398 waits 0 done 398 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:53.255 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 408 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 408 waits 0 done 408 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:53.757 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 418 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 417 waits 0 done 417 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:54.259 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 419 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 418 waits 0 done 418 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:54.760 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 428 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 427 waits 0 done 427 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:55.262 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 429 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 428 waits 0 done 428 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:55.764 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 438 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 437 waits 0 done 437 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:56.285 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 445 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 444 waits 0 done 444 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 6 failed 0 plain 2
+2026-12-23 16:26:56.789 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 460 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 460 waits 0 done 460 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 2
+2026-12-23 16:26:57.282 Df kernel[0:af3] (NVGAccelerator) NVGA: 0.6.38 superficie 5 plano 0: escrita por CPU sin page-off (seed 25 -> 27), se vuelve a subir; 512
+2026-12-23 16:26:57.282 Df kernel[0:af3] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x500000000 0x2
+2026-12-23 16:26:57.291 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 473 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 473 waits 0 done 473 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 2
+2026-12-23 16:26:57.602 E  kernel[0:cae] [com.apple.sandbox.reporting:violation] Sandbox: suggestd(439) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:26:57.640 E  kernel[0:e01] [com.apple.sandbox.reporting:violation] 1 duplicate report for Sandbox: suggestd(439) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:26:57.806 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 489 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 488 waits 0 done 488 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 7 failed 0 plain 2
+2026-12-23 16:26:58.159 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290293 tx stats: # 40 owait 7 27657us finish 36 bar2 37 f 1 enter 15 fq 107 160 1341us close 0us prep 136us flush 479us
+2026-12-23 16:26:58.180 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290313 tx stats: # 60 owait 7 27657us finish 56 bar2 57 f 1 enter 4 fq 13 15 48us close 5us prep 110us flush 385us
+2026-12-23 16:26:58.323 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 505 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 505 waits 0 done 504 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 8 failed 0 plain 2
+2026-12-23 16:26:58.605 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290333 tx stats: # 80 owait 9 21566us finish 76 bar2 77 f 1 enter 22 fq 14 19 223us close 0us prep 200us flush 461us
+2026-12-23 16:26:59.179 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290353 tx stats: # 100 owait 9 21566us finish 96 bar2 97 f 1 enter 53 fq 25 38 189us close 0us prep 219us flush 536us
+2026-12-23 16:26:59.306 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 514 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 514 waits 0 done 514 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 3
+2026-12-23 16:27:00.008 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 516 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 515 waits 0 done 515 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 3
+2026-12-23 16:27:00.521 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 516 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 516 waits 0 done 516 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 3
+2026-12-23 16:27:01.452 E  kernel[0:fd8] [com.apple.sandbox.reporting:violation] Sandbox: diagnosticextensionsd(589) deny(1) mach-lookup com.apple.SystemConfiguration.configd
+2026-12-23 16:27:01.930 Df com.apple.dock.extra[530:fe9] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for com.apple.dock.extra: the runtime refused (-1000): ICD interface negotiation failed (VkResult -9, interface 5, facade /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib: libnvidia-gpucomp.so.620.85.02: relocation census 163589/163594 relative 163301/163306 manifest 288/288)
+2026-12-23 16:27:02.057 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290373 tx stats: # 120 owait 9 21566us finish 116 bar2 117 f 1 enter 106 fq 25 37 178us close 0us prep 261us flush 596us
+2026-12-23 16:27:02.130 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 531 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 531 waits 0 done 531 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 13
+2026-12-23 16:27:02.324 Df ControlCenter[412:c95] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 9 of 9 ready in 406 ms (0 refused, 0 of another build)
+2026-12-23 16:27:02.516 E  kernel[0:12fc] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:02.597 E  kernel[0:1111] [com.apple.sandbox.reporting:violation] 1 duplicate report for Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:02.694 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 535 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 534 waits 0 done 534 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 15
+2026-12-23 16:27:02.707 E  kernel[0:12fc] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:02.882 E  kernel[0:12f6] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:02.922 E  kernel[0:eb8] [com.apple.sandbox.reporting:violation] 4 duplicate reports for Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:03.200 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 535 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 535 waits 0 done 535 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 17
+2026-12-23 16:27:03.709 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 536 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 535 waits 0 done 535 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 21
+2026-12-23 16:27:03.820 E  kernel[0:14c0] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(619) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:03.835 E  kernel[0:b4b] [com.apple.sandbox.reporting:violation] 1 duplicate report for Sandbox: CloudTelemetryService(619) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:03.835 E  kernel[0:b4b] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(619) deny(1) user-preference-read com.apple.submitdiaginfo
+2026-12-23 16:27:04.271 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 537 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 537 waits 0 done 537 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 22
+2026-12-23 16:27:04.490 Df WallpaperVideoExtension[477:dfc] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 5 of 5 ready in 429 ms (0 refused, 0 of another build)
+2026-12-23 16:27:05.300 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 538 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 538 waits 0 done 537 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 25
+2026-12-23 16:27:05.684 E  kernel[0:12fc] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:05.686 E  kernel[0:14e6] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:05.801 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 551 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 551 waits 0 done 551 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 25
+2026-12-23 16:27:06.081 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290393 tx stats: # 140 owait 12 16506us finish 136 bar2 137 f 1 enter 56 fq 79 1814 875us close 0us prep 369us flush 686us
+2026-12-23 16:27:06.164 E  kernel[0:12fc] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:06.277 E  kernel[0:1388] [com.apple.sandbox.reporting:violation] 15 duplicate reports for Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:06.782 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 553 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 553 waits 0 done 553 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 25
+2026-12-23 16:27:07.405 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 554 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 554 waits 0 done 554 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 25
+2026-12-23 16:27:08.305 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 555 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 554 waits 0 done 554 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:09.148 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 559 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 559 waits 0 done 558 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:09.397 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290413 tx stats: # 160 owait 13 15304us finish 156 bar2 157 f 2 enter 1024 fq 100 147 752us close 4us prep 1418us flush 2160us
+2026-12-23 16:27:09.465 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x600000000 0x2
+2026-12-23 16:27:09.465 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x700000000 0x2
+2026-12-23 16:27:09.928 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 562 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 562 waits 0 done 561 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:10.897 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 565 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 565 waits 0 done 565 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:11.469 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290433 tx stats: # 180 owait 16 13249us finish 176 bar2 177 f 3 enter 210 fq 112 145 842us close 3us prep 411us flush 671us
+2026-12-23 16:27:11.695 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 568 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 568 waits 0 done 567 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:11.810 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2500000001 0x2
+2026-12-23 16:27:12.402 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 573 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 573 waits 0 done 573 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:13.235 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 589 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 589 waits 0 done 589 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:13.446 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290453 tx stats: # 200 owait 16 13249us finish 196 bar2 197 f 3 enter 21 fq 43 66 575us close 0us prep 165us flush 477us
+2026-12-23 16:27:13.753 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 596 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 595 waits 0 done 595 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:14.257 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 618 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 618 waits 0 done 617 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:14.648 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290473 tx stats: # 220 owait 16 13249us finish 216 bar2 217 f 3 enter 11 fq 25 29 171us close 0us prep 117us flush 473us
+2026-12-23 16:27:15.222 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 640 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 640 waits 0 done 640 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 26
+2026-12-23 16:27:15.306 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290493 tx stats: # 240 owait 19 11292us finish 234 bar2 235 f 3 enter 32 fq 29 33 86us close 0us prep 931us flush 2982us
+2026-12-23 16:27:16.331 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290513 tx stats: # 260 owait 19 11292us finish 254 bar2 255 f 3 enter 24 fq 24 42 204us close 0us prep 67us flush 380us
+2026-12-23 16:27:17.112 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 641 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 640 waits 0 done 640 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:17.884 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 644 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 643 waits 0 done 643 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:18.263 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 3 plano 0: escrita por CPU sin page-off (seed 811 -> 816), se vuelve a subir; 1024
+2026-12-23 16:27:18.267 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x300000000 0x2
+2026-12-23 16:27:18.435 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 647 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 646 waits 0 done 646 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:19.121 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 650 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 649 waits 0 done 649 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:19.783 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 652 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 651 waits 0 done 651 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:20.294 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 652 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 652 waits 0 done 652 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:20.801 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 653 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 653 waits 0 done 653 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:21.305 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 655 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 655 waits 0 done 655 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:21.830 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 658 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 657 waits 0 done 657 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:22.432 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 661 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 660 waits 0 done 660 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:22.984 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 665 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 664 waits 0 done 664 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:23.626 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 668 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 667 waits 0 done 667 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:24.419 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 670 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 669 waits 0 done 669 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:24.926 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 670 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 670 waits 0 done 670 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:25.518 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 671 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 671 waits 0 done 671 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:26.070 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 672 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 672 waits 0 done 672 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:26.637 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 674 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 673 waits 0 done 673 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:27.143 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 674 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 674 waits 0 done 674 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:27.213 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290533 tx stats: # 280 owait 21 10259us finish 274 bar2 275 f 3 enter 232 fq 61 82 232us close 0us prep 326us flush 673us
+2026-12-23 16:27:27.680 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 675 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 674 waits 0 done 674 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:27.953 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290553 tx stats: # 300 owait 28 7954us finish 285 bar2 286 f 3 enter 28 fq 969 1067 2751us close 5us prep 886us flush 3624us
+2026-12-23 16:27:28.182 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 684 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 683 waits 0 done 683 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:28.692 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 697 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 696 waits 0 done 696 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:29.071 E  kernel[0:1afd] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:29.072 E  kernel[0:39f] [com.apple.sandbox.reporting:violation] 1 duplicate report for Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:29.072 E  kernel[0:39f] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) user-preference-read com.apple.submitdiaginfo
+2026-12-23 16:27:29.186 E  kernel[0:1afd] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:29.197 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 709 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 708 waits 0 done 708 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:29.376 E  kernel[0:1aff] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:29.627 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290573 tx stats: # 320 owait 32 7287us finish 315 bar2 306 f 3 enter 23 fq 95 103 364us close 6us prep 404us flush 1143us
+2026-12-23 16:27:29.698 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 720 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 719 waits 0 done 719 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:29.929 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2500000000 0x2
+2026-12-23 16:27:30.200 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 740 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 740 waits 0 done 739 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 28
+2026-12-23 16:27:30.526 E  kernel[0:1afd] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:30.805 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 756 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 755 waits 0 done 755 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 32
+2026-12-23 16:27:30.859 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290593 tx stats: # 340 owait 34 6927us finish 333 bar2 324 f 5 enter 25 fq 30 38 296us close 0us prep 243us flush 451us
+2026-12-23 16:27:31.378 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 757 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 757 waits 0 done 757 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 33
+2026-12-23 16:27:31.479 E  kernel[0:ccd] [com.apple.sandbox.reporting:violation] 1 duplicate report for Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:31.890 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 759 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 758 waits 0 done 758 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 36
+2026-12-23 16:27:32.300 E  kernel[0:1afd] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:32.394 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290613 tx stats: # 360 owait 34 6927us finish 353 bar2 344 f 8 enter 142 fq 88 99 428us close 0us prep 416us flush 687us
+2026-12-23 16:27:32.513 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 762 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 762 waits 0 done 761 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 40
+2026-12-23 16:27:33.425 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 763 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 763 waits 0 done 763 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 52
+2026-12-23 16:27:34.107 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290633 tx stats: # 380 owait 35 6746us finish 373 bar2 364 f 17 enter 25 fq 117 132 683us close 187us prep 238us flush 538us
+2026-12-23 16:27:34.238 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 764 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 764 waits 0 done 764 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 77
+2026-12-23 16:27:34.286 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x3
+2026-12-23 16:27:34.906 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 769 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 768 waits 0 done 768 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 127
+2026-12-23 16:27:35.481 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6500000000 0x2
+2026-12-23 16:27:35.481 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6600000000 0x2
+2026-12-23 16:27:35.483 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6800000000 0x2
+2026-12-23 16:27:35.483 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6900000000 0x2
+2026-12-23 16:27:35.484 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6a00000000 0x2
+2026-12-23 16:27:35.484 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6c00000000 0x2
+2026-12-23 16:27:35.485 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6e00000000 0x2
+2026-12-23 16:27:35.485 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6f00000000 0x2
+2026-12-23 16:27:35.486 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7100000000 0x2
+2026-12-23 16:27:35.486 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7200000000 0x2
+2026-12-23 16:27:35.488 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7400000000 0x2
+2026-12-23 16:27:35.488 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7600000000 0x2
+2026-12-23 16:27:35.488 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7700000000 0x2
+2026-12-23 16:27:35.490 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7900000000 0x2
+2026-12-23 16:27:35.490 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7b00000000 0x2
+2026-12-23 16:27:35.738 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 770 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 770 waits 0 done 770 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 130
+2026-12-23 16:27:36.255 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 771 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 771 waits 0 done 771 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 130
+2026-12-23 16:27:36.862 Df kernel[0:71d] (NVGAccelerator) NVGA: present: txn 773 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 772 waits 0 done 772 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 133
+2026-12-23 16:27:37.787 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6b00000000 0x3
+2026-12-23 16:27:37.859 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290653 tx stats: # 400 owait 36 6570us finish 393 bar2 384 f 26 enter 164 fq 36 48 319us close 0us prep 461us flush 700us
+2026-12-23 16:27:38.308 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 119 plano 0: escrita por CPU sin page-off (seed 5 -> 6), se vuelve a subir; 2048
+2026-12-23 16:27:38.309 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7700000000 0x3
+2026-12-23 16:27:38.585 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2500000000 0x2
+2026-12-23 16:27:38.901 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:27:39.680 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:27:40.255 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290673 tx stats: # 420 owait 36 6570us finish 413 bar2 404 f 37 enter 183 fq 83 119 619us close 0us prep 621us flush 829us
+2026-12-23 16:27:41.014 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 60 plano 0: escrita por CPU sin page-off (seed 28 -> 29), se vuelve a subir; 3072
+2026-12-23 16:27:41.015 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3c00000000 0x4
+2026-12-23 16:27:41.808 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:27:43.143 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:27:44.589 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:27:45.711 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 55 plano 0: escrita por CPU sin page-off (seed 64 -> 65), se vuelve a subir; 4096
+2026-12-23 16:27:45.711 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:27:46.700 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:27:47.057 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 16:27:47.109 E  kernel[0:2071] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:47.650 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:27:48.742 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:27:49.319 E  kernel[0:20f0] [com.apple.sandbox.reporting:violation] 2 duplicate reports for Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:27:49.778 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 8 plano 0: escrita por CPU sin page-off (seed 99 -> 104), se vuelve a subir; 5120
+2026-12-23 16:27:49.784 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x800000000 0x2
+2026-12-23 16:27:50.881 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:27:51.946 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:27:53.048 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb600000000 0x4
+2026-12-23 16:27:54.140 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 101 plano 0: escrita por CPU sin page-off (seed 158 -> 159), se vuelve a subir; 6144
+2026-12-23 16:27:54.141 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:27:55.214 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:27:56.280 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb600000000 0x4
+2026-12-23 16:27:57.345 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:27:58.417 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 91 plano 0: escrita por CPU sin page-off (seed 605 -> 606), se vuelve a subir; 7168
+2026-12-23 16:27:58.418 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290693 tx stats: # 440 owait 36 6570us finish 433 bar2 424 f 46 enter 358 fq 61 121 491us close 0us prep 437us flush 660us
+2026-12-23 16:27:58.419 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:27:59.511 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:00.613 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:28:01.707 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:02.714 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 2179 -> 2181), se vuelve a subir; 8192
+2026-12-23 16:28:02.720 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:28:03.787 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:04.797 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290713 tx stats: # 460 owait 39 6160us finish 449 bar2 440 f 50 enter 47 fq 36 42 107us close 2us prep 1048us flush 2664us
+2026-12-23 16:28:04.879 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:05.951 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x300000000 0x2
+2026-12-23 16:28:06.040 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290733 tx stats: # 480 owait 43 5683us finish 464 bar2 455 f 50 enter 26 fq 79 90 498us close 0us prep 270us flush 688us
+2026-12-23 16:28:07.097 Df kernel[0:1cfd] (NVGAccelerator) NVGA: 0.6.38 superficie 85 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 9216
+2026-12-23 16:28:07.098 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000000 0x1
+2026-12-23 16:28:07.678 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:08.283 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:08.886 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:09.460 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290753 tx stats: # 500 owait 43 5683us finish 484 bar2 475 f 50 enter 19 fq 27 31 82us close 4us prep 182us flush 562us
+2026-12-23 16:28:09.544 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 98 plano 0: escrita por CPU sin page-off (seed 314 -> 315), se vuelve a subir; 10240
+2026-12-23 16:28:09.544 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:10.117 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:28:10.693 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:11.281 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:28:11.973 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 55 plano 0: escrita por CPU sin page-off (seed 324 -> 325), se vuelve a subir; 11264
+2026-12-23 16:28:11.973 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:28:12.621 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290773 tx stats: # 520 owait 50 5032us finish 500 bar2 491 f 52 enter 102 fq 198 217 1454us close 7us prep 167us flush 469us
+2026-12-23 16:28:13.039 E  kernel[0:2384] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(587) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:28:13.048 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:14.142 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:15.246 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:16.350 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 91 plano 0: escrita por CPU sin page-off (seed 1150 -> 1151), se vuelve a subir; 12288
+2026-12-23 16:28:16.352 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:17.445 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:18.576 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:28:19.679 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:28:20.453 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 16:28:20.773 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 92 plano 0: escrita por CPU sin page-off (seed 442 -> 443), se vuelve a subir; 13312
+2026-12-23 16:28:20.773 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:28:21.877 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:28:22.981 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6700000000 0x4
+2026-12-23 16:28:24.075 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:24.125 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290793 tx stats: # 540 owait 50 5032us finish 520 bar2 511 f 52 enter 6 fq 58 808 388us close 0us prep 95us flush 414us
+2026-12-23 16:28:25.179 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 98 plano 0: escrita por CPU sin page-off (seed 467 -> 468), se vuelve a subir; 14336
+2026-12-23 16:28:25.179 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:25.602 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290813 tx stats: # 560 owait 52 4890us finish 536 bar2 527 f 52 enter 20 fq 33 683 333us close 0us prep 657us flush 1498us
+2026-12-23 16:28:26.283 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:27.377 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:28:28.405 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9d00000000 0x4
+2026-12-23 16:28:28.790 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290833 tx stats: # 580 owait 58 4503us finish 548 bar2 539 f 52 enter 128 fq 338 358 1331us close 0us prep 526us flush 1205us
+2026-12-23 16:28:29.014 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 182 plano 0: escrita por CPU sin page-off (seed 1289 -> 1290), se vuelve a subir; 15360
+2026-12-23 16:28:29.016 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb600000000 0x4
+2026-12-23 16:28:29.645 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x4
+2026-12-23 16:28:30.259 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:30.880 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:31.648 Df kernel[0:1cfd] (NVGAccelerator) NVGA: 0.6.38 superficie 124 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 16384
+2026-12-23 16:28:31.648 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7c00000000 0x1
+2026-12-23 16:28:32.044 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:32.651 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x300000000 0x2
+2026-12-23 16:28:33.278 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:28:33.884 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 3507 -> 3509), se vuelve a subir; 17408
+2026-12-23 16:28:33.890 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:28:34.585 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:35.319 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:35.947 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000000 0x4
+2026-12-23 16:28:36.447 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290853 tx stats: # 600 owait 60 4399us finish 564 bar2 555 f 52 enter 21 fq 68 116 422us close 0us prep 595us flush 1447us
+2026-12-23 16:28:36.512 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 91 plano 0: escrita por CPU sin page-off (seed 1757 -> 1758), se vuelve a subir; 18432
+2026-12-23 16:28:36.513 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:37.141 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:28:37.914 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4c00000000 0x4
+2026-12-23 16:28:38.548 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:39.168 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 69 plano 0: escrita por CPU sin page-off (seed 7 -> 8), se vuelve a subir; 19456
+2026-12-23 16:28:39.168 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4500000000 0x4
+2026-12-23 16:28:39.481 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:40.144 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:40.578 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9c00000000 0x4
+2026-12-23 16:28:40.977 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 81 plano 0: escrita por CPU sin page-off (seed 1824 -> 1825), se vuelve a subir; 20480
+2026-12-23 16:28:40.977 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:41.279 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:41.587 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7000000000 0x4
+2026-12-23 16:28:41.980 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:42.380 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 101 plano 0: escrita por CPU sin page-off (seed 658 -> 659), se vuelve a subir; 21504
+2026-12-23 16:28:42.380 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:42.817 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:28:43.358 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xbe00000000 0x1
+2026-12-23 16:28:43.756 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:44.347 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 101 plano 0: escrita por CPU sin page-off (seed 677 -> 678), se vuelve a subir; 22528
+2026-12-23 16:28:44.347 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:44.950 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:28:45.511 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xe00000000 0x2
+2026-12-23 16:28:45.512 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xc400000000 0x2
+2026-12-23 16:28:45.513 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xcb00000000 0x2
+2026-12-23 16:28:45.544 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:46.212 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:28:46.877 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 149 plano 0: escrita por CPU sin page-off (seed 278 -> 279), se vuelve a subir; 23552
+2026-12-23 16:28:46.878 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:28:47.479 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:47.879 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xbb00000000 0x4
+2026-12-23 16:28:48.481 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8c00000000 0x4
+2026-12-23 16:28:49.112 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 98 plano 0: escrita por CPU sin page-off (seed 703 -> 704), se vuelve a subir; 24576
+2026-12-23 16:28:49.112 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:49.678 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:50.177 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:28:50.679 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x4
+2026-12-23 16:28:51.285 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 76 plano 0: escrita por CPU sin page-off (seed 237 -> 238), se vuelve a subir; 25600
+2026-12-23 16:28:51.286 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4c00000000 0x4
+2026-12-23 16:28:51.719 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:28:52.354 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6700000000 0x4
+2026-12-23 16:28:52.948 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:28:53.550 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 149 plano 0: escrita por CPU sin page-off (seed 471 -> 472), se vuelve a subir; 26624
+2026-12-23 16:28:53.552 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:28:54.153 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 16:28:54.241 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4f00000000 0x4
+2026-12-23 16:28:54.914 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6a00000000 0x4
+2026-12-23 16:28:55.479 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:56.108 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 187 plano 0: escrita por CPU sin page-off (seed 441 -> 442), se vuelve a subir; 27648
+2026-12-23 16:28:56.109 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xbb00000000 0x4
+2026-12-23 16:28:56.753 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:28:57.442 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9c00000000 0x4
+2026-12-23 16:28:58.078 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:28:58.695 Df kernel[0:1cfd] (NVGAccelerator) NVGA: 0.6.38 superficie 69 plano 0: escrita por CPU sin page-off (seed 3 -> 4), se vuelve a subir; 28672
+2026-12-23 16:28:58.695 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4500000000 0x2
+2026-12-23 16:28:59.147 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:28:59.716 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:29:00.221 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290873 tx stats: # 620 owait 60 4399us finish 584 bar2 575 f 64 enter 581 fq 81 123 452us close 0us prep 566us flush 858us
+2026-12-23 16:29:00.247 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8f00000000 0x2
+2026-12-23 16:29:00.348 E  kernel[0:275d] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:29:00.614 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 149 plano 0: escrita por CPU sin page-off (seed 676 -> 677), se vuelve a subir; 29696
+2026-12-23 16:29:00.614 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:01.047 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:29:01.646 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:29:02.250 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:02.865 Df kernel[0:1cfd] (NVGAccelerator) NVGA: 0.6.38 superficie 86 plano 0: escrita por CPU sin page-off (seed 6 -> 7), se vuelve a subir; 30720
+2026-12-23 16:29:02.866 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5600000000 0x2
+2026-12-23 16:29:03.183 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:03.813 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-23 16:29:04.347 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6a00000000 0x4
+2026-12-23 16:29:04.938 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 114 plano 0: escrita por CPU sin page-off (seed 184 -> 185), se vuelve a subir; 31744
+2026-12-23 16:29:04.938 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7200000000 0x4
+2026-12-23 16:29:05.380 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:29:05.842 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:06.316 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:06.760 Df kernel[0:1cfd] (NVGAccelerator) NVGA: 0.6.38 superficie 177 plano 0: escrita por CPU sin page-off (seed 15 -> 16), se vuelve a subir; 32768
+2026-12-23 16:29:06.760 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb100000000 0x4
+2026-12-23 16:29:07.176 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:29:07.695 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb200000000 0x4
+2026-12-23 16:29:08.179 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xcf00000000 0x4
+2026-12-23 16:29:08.790 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 5209 -> 5211), se vuelve a subir; 33792
+2026-12-23 16:29:08.794 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:29:09.215 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:29:09.776 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:29:10.381 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5400000000 0x4
+2026-12-23 16:29:10.952 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 91 plano 0: escrita por CPU sin page-off (seed 2836 -> 2837), se vuelve a subir; 34816
+2026-12-23 16:29:10.954 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:11.484 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000000 0x1
+2026-12-23 16:29:11.983 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:29:12.138 Df kernel[0:228] (apfs) tx_flush:1362: disk1 xid 290893 tx stats: # 640 owait 60 4399us finish 604 bar2 595 f 64 enter 375 fq 37 53 162us close 0us prep 426us flush 722us
+2026-12-23 16:29:12.260 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9b00000000 0x2
+2026-12-23 16:29:12.603 Df Spotlight[590:1328] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 586 of 586 ready in 126099 ms (0 refused, 0 of another build)
+2026-12-23 16:29:12.875 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 103 plano 0: escrita por CPU sin page-off (seed 916 -> 917), se vuelve a subir; 35840
+2026-12-23 16:29:12.875 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6700000000 0x4
+2026-12-23 16:29:13.477 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:29:14.082 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:29:14.684 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:29:15.358 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 91 plano 0: escrita por CPU sin page-off (seed 2981 -> 2982), se vuelve a subir; 36864
+2026-12-23 16:29:15.359 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:15.981 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:16.584 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:17.101 E  kernel[0:2618] [com.apple.sandbox.reporting:violation] 1 duplicate report for Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:29:17.169 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7000000000 0x4
+2026-12-23 16:29:17.584 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 81 plano 0: escrita por CPU sin page-off (seed 2860 -> 2861), se vuelve a subir; 37888
+2026-12-23 16:29:17.584 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:29:18.045 Df kernel[0:1cfd] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6600000000 0x4
+2026-12-23 16:29:18.445 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000000 0x4
+2026-12-23 16:29:19.054 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x100000000 0x2
+2026-12-23 16:29:19.653 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 81 plano 0: escrita por CPU sin page-off (seed 2921 -> 2922), se vuelve a subir; 38912
+2026-12-23 16:29:19.653 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:29:20.282 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa700000000 0x4
+2026-12-23 16:29:20.943 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x4
+2026-12-23 16:29:21.579 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:22.208 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 97 plano 0: escrita por CPU sin page-off (seed 73 -> 74), se vuelve a subir; 39936
+2026-12-23 16:29:22.209 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6100000000 0x4
+2026-12-23 16:29:22.811 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8800000000 0x4
+2026-12-23 16:29:23.412 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6100000000 0x4
+2026-12-23 16:29:24.115 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6100000000 0x4
+2026-12-23 16:29:24.747 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 101 plano 0: escrita por CPU sin page-off (seed 1095 -> 1096), se vuelve a subir; 40960
+2026-12-23 16:29:24.747 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:29:25.360 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:29:25.945 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5100000000 0x4
+2026-12-23 16:29:26.095 Df kernel[0:218] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x100000000 0x4e47000100000001
+2026-12-23 16:29:26.573 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6700000000 0x4
+2026-12-23 16:29:27.275 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 94 plano 0: escrita por CPU sin page-off (seed 1040 -> 1041), se vuelve a subir; 41984
+2026-12-23 16:29:27.275 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5e00000000 0x4
+2026-12-23 16:29:27.880 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6a00000000 0x4
+2026-12-23 16:29:28.480 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000000 0x4
+2026-12-23 16:29:29.111 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:29:29.716 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 91 plano 0: escrita por CPU sin page-off (seed 3432 -> 3433), se vuelve a subir; 43008
+2026-12-23 16:29:29.717 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:30.407 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6500000000 0x4
+2026-12-23 16:29:31.012 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1600000000 0x4
+2026-12-23 16:29:31.640 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3700000000 0x4
+2026-12-23 16:29:32.615 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 83 plano 0: escrita por CPU sin page-off (seed 3301 -> 3302), se vuelve a subir; 44032
+2026-12-23 16:29:32.615 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:29:33.583 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:34.581 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6700000000 0x4
+2026-12-23 16:29:35.507 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6200000000 0x4
+2026-12-23 16:29:36.021 E  kernel[0:2ad3] [com.apple.sandbox.reporting:violation] Sandbox: CloudTelemetryService(752) deny(1) file-read-data /Library/Application Support/CrashReporter/DiagnosticMessagesHistory.plist
+2026-12-23 16:29:36.297 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 88 plano 0: escrita por CPU sin page-off (seed 1149 -> 1150), se vuelve a subir; 45056
+2026-12-23 16:29:36.297 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5800000000 0x4
+2026-12-23 16:29:37.212 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
+2026-12-23 16:29:38.177 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5b00000000 0x4
+2026-12-23 16:29:39.138 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-23 16:29:40.080 Df kernel[0:33b] (NVGAccelerator) NVGA: 0.6.38 superficie 88 plano 0: escrita por CPU sin page-off (seed 1182 -> 1183), se vuelve a subir; 46080
+2026-12-23 16:29:40.080 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5800000000 0x4
+2026-12-23 16:29:41.044 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6a00000000 0x4
+2026-12-23 16:29:42.008 Df kernel[0:33b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x4
