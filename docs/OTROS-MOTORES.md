@@ -198,7 +198,7 @@ XNVG_REF=$(git -C ~/xnu-nvg rev-parse HEAD) ~/xnu-nvg/tools/motores/empaquetar.s
 - Falla si queda una dependencia fuera del paquete o una librería de NVIDIA dentro.
 - Añade `instalar.command`: en el Mac de cada usuario clona xnu-nvg en ese commit, ejecuta `xnvg-cuda setup` y enlaza `cuda` a su `build/`.
 
-[`motores.yml`](../.github/workflows/motores.yml) compila y empaqueta así llama.cpp, PolyStrata, Strata y Ollama en el Mac de GitHub y los deja como borrador de Release. Los cuatro compilan y arrancan fuera de su árbol de compilación (corrida 51247575610, sin tarjeta). **Ningún paquete se ha probado en GPU.**
+[`motores.yml`](../.github/workflows/motores.yml) compila y empaqueta así llama.cpp, PolyStrata, Strata y Ollama en el Mac de GitHub y los deja como borrador de Release. Los cuatro compilan y arrancan fuera de su árbol de compilación (corrida 51247575610, sin tarjeta). Los cuatro paquetes generan texto en una RTX 5050 (Qwen3.5-9B: llama.cpp 53 t/s, Ollama 53,8 t/s; 23-12-2026). No está probada una instalación desde cero ni otra tarjeta.
 
 ## Qué hace por dentro
 
