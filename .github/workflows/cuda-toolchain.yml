@@ -1,0 +1,50 @@
+name: CUDA sin cambios (xnvg-cuda)
+# tools/xnvg-cuda on GitHub's Intel runner, from a fresh checkout and with no GPU: setup with one command, the example
+# project built as a CMake project and as an nvcc command line, and llama.cpp at the commit tools/cuda-llama.sh pins,
+# unmodified, through the toolchain file. It proves that these build; only a card proves that they run
+# (docs/OTROS-MOTORES.md). Nothing is uploaded: it handles NVIDIA binaries.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/cuda-toolchain.yml, tools/xnvg-cuda, 'native/cuda/tools/**', 'native/cuda/compat/**', 'native/cuda/example/**']
+permissions:
+  contents: read
+concurrency:
+  group: cuda-toolchain-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  toolchain:
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    env:
+      NVG_TOOLKIT_NO_EXTRAS: 1   # cudart, NVRTC and cuBLAS are enough here
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar todo con un comando
+        run: tools/xnvg-cuda setup
+      - name: Proyecto de ejemplo, con cmake y con nvcc
+        run: tools/xnvg-cuda test
+      - name: El ejemplo sin tarjeta (informativo, debe decir REFUSED y terminar)
+        continue-on-error: true
+        run: |
+          for p in vendor-local/cuda-build/example/cmake/example vendor-local/cuda-build/example/nvcc/example; do
+            otool -L "$p" | sed 1d
+            perl -e 'alarm shift; exec @ARGV' 120 "$p" && rc=0 || rc=$?
+            echo "$p: rc=$rc"
+          done
+      - name: llama.cpp sin modificar
+        run: |
+          X=$PWD; L=$RUNNER_TEMP/llama.cpp; c=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)
+          git init -q "$L"; git -C "$L" remote add origin https://github.com/ggml-org/llama.cpp
+          git -C "$L" fetch -q --depth 1 origin "$c"; git -C "$L" checkout -q FETCH_HEAD
+          tools/xnvg-cuda cmake -S "$L" -B "$L/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
+            -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=ON -DLLAMA_BUILD_SERVER=OFF
+          tools/xnvg-cuda cmake --build "$L/build" --target llama-completion test-backend-ops -j "$(sysctl -n hw.ncpu)"
+          [ -z "$(git -C "$L" status --porcelain --untracked-files=no)" ] || { git -C "$L" status --short; echo "llama.cpp was modified"; exit 1; }
+          lib=$L/build/bin/libggml-cuda.dylib; otool -L "$lib"; otool -l "$lib" | grep -A2 LC_RPATH | grep ' path '
+          otool -D "$lib" | grep -q '^@rpath/libggml-cuda' || { echo "libggml-cuda.dylib has no @rpath install name"; exit 1; }
+          otool -l "$lib" | grep -A2 LC_RPATH | grep -q " path $X/build " || { echo "libggml-cuda.dylib does not look for the CUDA libraries in $X/build"; exit 1; }
+          otool -L "$lib" | grep -q '@rpath/libcudart.dylib' && otool -L "$lib" | grep -q '@rpath/libcublas.dylib' || { echo "libggml-cuda.dylib does not link our CUDA runtime and cuBLAS"; exit 1; }
+          ls -l "$L/build/bin/llama-completion" "$L/build/bin/test-backend-ops"
+          echo "XNVG_CUDA LLAMA BUILD PASS: llama.cpp $c, unmodified"

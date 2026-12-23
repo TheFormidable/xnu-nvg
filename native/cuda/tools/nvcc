@@ -1,9 +1,15 @@
 #!/bin/sh
-# Where the toolkit is, in the form build systems read from `nvcc -v` (CMake's CUDA support with clang as the CUDA
-# compiler asks this before anything else). It compiles nothing: NVIDIA ships no nvcc for macOS; the CUDA compiler
-# of this tree is clang (-x cuda --cuda-path=TOP).
-top=$(cd "$(dirname "$0")/.." && pwd)
-case " $* " in *" -v "*|*" --version "*|*" -V "*)
+# nvcc for this toolkit tree. NVIDIA ships no nvcc for macOS; the CUDA compiler here is clang (-x cuda), run through
+# bin/nvg-cuda-clang++. This file is what a build system that only knows the name "nvcc" finds:
+#   - nvcc --version, -V, or -v with nothing to compile: where the toolkit is and its version, in the form build
+#     systems read (CMake's CUDA support with clang as the CUDA compiler asks `nvcc -v` before anything else).
+#   - any other command line: the same compile or link through bin/nvg-cuda-clang++, which translates nvcc's options
+#     and links the CUDA runtime as nvcc does.
+top=$(cd "$(dirname "$0")/.." && pwd); info=0; work=0
+for a in "$@"; do case $a in --version|-V) info=2;; -v) [ $info != 0 ] || info=1;; *.cu|*.c|*.cc|*.cpp|*.cxx|*.o|*.a) work=1;; esac; done
+if [ $info = 2 ] || { [ $info = 1 ] && [ $work = 0 ]; }; then
   echo "#\$ TOP=$top"; echo "#\$ NVVMIR_LIBRARY_DIR=$top/nvvm/libdevice"; echo "#\$ CUDA_VERSION=12.9"
-  echo "nvcc: xnu-nvg toolkit tree, CUDA 12.9 (compile with clang -x cuda --cuda-path=$top)"; exit 0;; esac
-echo "nvcc: this toolkit tree has no nvcc compiler; use clang -x cuda --cuda-path=$top" >&2; exit 1
+  echo "nvcc: xnu-nvg toolkit tree (the compiler is clang -x cuda, through $top/bin/nvg-cuda-clang++)"
+  echo "Cuda compilation tools, release 12.9, V12.9.79"; exit 0
+fi
+NVG_CUDA_AS_NVCC=1 exec "$top/bin/nvg-cuda-clang++" "$@"

@@ -1,0 +1,172 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Host test of the toolkit tree's CUDA compiler driver (bin/nvg-cuda-clang++ and bin/nvcc): what it hands to clang.
+# No clang, CUDA or GPU needed: clang, uname and xcrun are stand-ins that record what they were asked. Linux and macOS.
+set -uo pipefail
+H=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+S=$T/cuda-sdk; SDK=$T/MacOSX.sdk; LL=$T/llvm; REAL=$T/repo/build
+mkdir -p "$S/bin" "$S/lib" "$S/nvg-compat" "$REAL" "$T/bin" "$LL/bin" "$SDK/usr/include/c++/v1"
+cp "$H/nvg-cuda-clang++" "$H/nvcc" "$S/bin/" 2>/dev/null; chmod +x "$S/bin/"* 2>/dev/null
+: > "$REAL/libcudart.dylib"; ln -s "$REAL/libcudart.dylib" "$S/lib/libcudart.dylib"   # lib/ holds links, as in the real tree
+# stand-ins
+cat > "$LL/bin/clang++" <<EOF
+#!/bin/sh
+for a in "\$@"; do
+  case \$a in
+    -print-resource-dir) echo "$LL/lib/clang/\${FAKE_CLANG:-19}"; exit 0;;
+    --print-supported-cpus) echo "Available CPUs for this target:"; echo "  sm_80"; echo "  sm_90"; echo "  sm_90a"; [ "\${FAKE_CLANG:-19}" -lt 21 ] || echo "  sm_120"; exit 0;;
+  esac
+done
+printf '%s\n' "\$@" > "$T/argv"
+EOF
+printf '#!/bin/sh\necho "${FAKE_OS:-Darwin}"\n' > "$T/bin/uname"
+printf '#!/bin/sh\necho "%s"\n' "$SDK" > "$T/bin/xcrun"
+chmod +x "$LL/bin/clang++" "$T/bin/uname" "$T/bin/xcrun"
+export PATH="$T/bin:$PATH" NVG_CUDA_CLANG="$LL/bin/clang++"; unset SDKROOT NVG_CUDA_ARCH
+D=$S/bin/nvg-cuda-clang++; RES=$LL/lib/clang/19; fails=0; n=0
+run() { rm -f "$T/argv"; "$@" > "$T/out" 2> "$T/err"; rc=$?; }           # run COMMAND...: argv, out, err, rc
+has() { grep -Fxq -- "$1" "$T/argv" 2>/dev/null; }                        # one whole argument
+seq_() {                                                                  # these whole arguments, one after another
+  local -a a=(); local l i j; [ -e "$T/argv" ] || return 1
+  while IFS= read -r l; do a[${#a[@]}]=$l; done < "$T/argv"
+  for ((i = 0; i + $# <= ${#a[@]}; i++)); do
+    for ((j = 0; j < $#; j++)); do [ "${a[i + j]}" = "${@:j + 1:1}" ] || continue 2; done
+    return 0
+  done
+  return 1
+}
+t() { n=$((n + 1)); if "${@:2}"; then :; else fails=$((fails + 1)); echo "FAIL $1"; [ ! -s "$T/argv" ] || sed 's/^/     | /' "$T/argv"; [ ! -s "$T/err" ] || sed 's/^/     ! /' "$T/err"; fi; }
+no() { ! "$@"; }
+
+run "$D" -x cuda -c k.cu -o k.o -use_fast_math
+t "nvcc's fast math is fast math for the device that keeps inf and NaN" seq_ -Xarch_device -ffast-math -Xarch_device -fno-finite-math-only
+t "nvcc's spelling of fast math does not reach clang" no has -use_fast_math
+
+run "$D" -x cuda -c k.cu -o k.o --extended-lambda -extended-lambda --expt-relaxed-constexpr -Wno-deprecated-gpu-targets
+t "extended lambdas, relaxed constexpr and the deprecated-target warning need no flag" no grep -Eq 'lambda|constexpr|deprecated-gpu' "$T/argv"
+t "the compile still happens" has k.cu
+
+run "$D" -x cuda -c k.cu -o k.o -arch=sm_80
+t "-arch=sm_80 names the device architecture" has --cuda-gpu-arch=sm_80
+t "the architecture list nvcc defines follows it" has -D__CUDA_ARCH_LIST__=800
+run "$D" -x cuda -c k.cu -o k.o --gpu-architecture sm_80
+t "--gpu-architecture with its value apart" has --cuda-gpu-arch=sm_80
+run "$D" -x cuda -c k.cu -o k.o -gencode arch=compute_80,code=sm_80 -gencode=arch=compute_90,code=sm_90
+t "-gencode names each device architecture" eval 'has --cuda-gpu-arch=sm_80 && has --cuda-gpu-arch=sm_90'
+t "and the list holds both" has -D__CUDA_ARCH_LIST__=800,900
+run "$D" -x cuda -c k.cu -o k.o --gpu-architecture=sm_80 --generate-code arch=compute_86,code=sm_86 --generate-code=arch=compute_89,code=sm_89
+t "the long spellings of both" has -D__CUDA_ARCH_LIST__=800,860,890
+run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120 --cuda-gpu-arch=sm_121 --cuda-gpu-arch=sm_90 --cuda-gpu-arch=sm_90a
+t "architectures that end up the same are compiled once" eval '[ "$(grep -c -- --cuda-gpu-arch= "$T/argv")" = 1 ] && has -D__CUDA_ARCH_LIST__=900'
+run "$D" -x cuda -arch x86_64 -c k.cu -o k.o
+t "-arch x86_64 stays the Mach-O architecture" seq_ -arch x86_64
+t "with no device architecture given it is sm_90" eval 'has --cuda-gpu-arch=sm_90 && has -D__CUDA_ARCH_LIST__=900'
+run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120
+t "an architecture this clang cannot write becomes its newest" eval 'has --cuda-gpu-arch=sm_90 && no has --cuda-gpu-arch=sm_120 && has -D__CUDA_ARCH_LIST__=900'
+t "and it says so" grep -q 'sm_120.*sm_90' "$T/err"
+FAKE_CLANG=21 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120
+t "an architecture this clang can write is kept" has --cuda-gpu-arch=sm_120
+NVG_CUDA_ARCH=sm_80 run "$D" -x cuda -c k.cu -o k.o
+t "NVG_CUDA_ARCH is the architecture when none is given" eval 'has --cuda-gpu-arch=sm_80 && no has --cuda-gpu-arch=sm_90'
+
+run "$D" -x cuda -c k.cu -o k.o -Xcompiler=-fPIC,-Wall -Xcompiler -Wextra --std c++17 -ccbin /usr/bin/g++
+t "-Xcompiler options go to the compiler" eval 'has -fPIC && has -Wall && has -Wextra && no has -Xcompiler'
+t "--std with its value apart" has -std=c++17
+t "the host compiler nvcc would use is not asked for" no grep -q 'g++\|ccbin' "$T/argv"
+run "$D" -x cu -c k.cu -o k.o
+t "nvcc's language name" seq_ -x cuda
+
+run "$D" -x cuda -c k.cu -o k.o; cp "$T/argv" "$T/plain"
+run "$D" -x cuda -c k.cu -o k.o -lineinfo --generate-line-info -compress-mode=size --compress-mode=balance --diag-suppress=20012 -diag-suppress 177 \
+  --threads 4 --threads=2 -rdc=false --relocatable-device-code=false -expt-extended-lambda --expt-extended-lambda -expt-relaxed-constexpr \
+  --Wno-deprecated-gpu-targets -ccbin=/usr/bin/g++ --compiler-bindir /usr/bin/g++ --compiler-bindir=/usr/bin/g++
+t "nvcc's options about its own messages, host compiler, threads and image change nothing" cmp -s "$T/argv" "$T/plain"
+run "$D" -x cuda -c k.cu -o k.o -Werror all-warnings
+t "nvcc's -Werror names a kind of warning, clang's does not" eval 'has -Werror && no has all-warnings'
+run "$D" -x cuda -c k.cu -o k.o -Werror -O2
+t "clang's own -Werror takes nothing with it" eval 'has -Werror && has -O2'
+run "$D" -x cuda -c k.cu -o k.o -Xcompiler "-Wall -Wextra" --compiler-options=-fPIC
+t "-Xcompiler options joined in one argument, as CMake projects pass them" eval 'has -Wall && has -Wextra && has -fPIC'
+run "$D" k.o -o prog -Xlinker -rpath,/x --linker-options=-dead_strip
+t "-Xlinker options go to the linker" eval 'has -Wl,-rpath,/x && has -Wl,-dead_strip && no has -Xlinker'
+run "$D" -x cuda -c k.cu -o k.o -G
+t "-G is debug information for the device code" eval 'has -g && has --cuda-noopt-device-debug && no has -G'
+run "$D" -x cuda -c k.cu -o k.o -arch=native
+t "-arch=native is the default architecture" eval 'has --cuda-gpu-arch=sm_90 && no grep -q native "$T/argv"'
+run "$D" -x cuda -c k.cu -o k.o -gencode "arch=compute_80,code=[sm_80,compute_80]"
+t "-gencode with a list of code targets" eval 'has --cuda-gpu-arch=sm_80 && has -D__CUDA_ARCH_LIST__=800'
+run "$D" .c -Xcompiler --version
+t "the host compiler's version, as llama.cpp asks nvcc for it, is clang's" has --version
+
+for f in -rdc=true --relocatable-device-code=true -dc --device-c -dlink --device-link; do
+  run "$D" -x cuda -c k.cu -o k.o $f
+  t "$f (relocatable device code) is refused by name, and nothing is compiled" eval '[ "$rc" = 2 ] && grep -q -- "$f" "$T/err" && [ ! -e "$T/argv" ]'
+done
+
+run "$D" -x cuda -c "$T/a b/k.cu" -o k.o "-DNAME=two words" -I"$T/a b/inc"
+t "arguments with spaces arrive whole" eval 'has "$T/a b/k.cu" && has "-DNAME=two words" && has "-I$T/a b/inc"'
+
+run "$D" -x cuda -c k.cu -o k.o
+t "macOS: this tree is the CUDA installation" has "--cuda-path=$S"
+t "macOS: the SDK's libc++, behind our math.h and clang's CUDA wrappers" seq_ -nostdinc++ -isystem "$S/nvg-compat" -isystem "$RES/include/cuda_wrappers" -isystem "$SDK/usr/include/c++/v1"
+t "macOS: the SDK" seq_ -isysroot "$SDK"
+t "macOS: CUDA's version, not the SDK's, picks the launch ABI" seq_ -Xclang -target-sdk-version=12.5
+t "macOS: the clang < 21 fix is included" seq_ -include "$S/nvg-compat/nvg_cuda_clang_fix.h"
+t "macOS: libc++ is allowed and the toolkit's version is not warned about" eval 'has -D_ALLOW_UNSUPPORTED_LIBCPP && has -Wno-unknown-cuda-version'
+t "compiling adds nothing for the linker" no grep -q -- '-Wl,\|^-L' "$T/argv"
+
+run "$D" -x cuda -c k.cu -o k.o "--cuda-path=/elsewhere" -isysroot /my/sdk -D__CUDA_ARCH_LIST__=700
+t "what the caller already chose is not chosen again" eval 'no has "--cuda-path=$S" && no has "$SDK" && no has -D__CUDA_ARCH_LIST__=900'
+
+run "$D" -x cuda -c k.cu -o k.o -nostdinc++ -isystem /my/libcxx
+t "nor a C++ library, when the caller brings its own" no has "$SDK/usr/include/c++/v1"
+SDKROOT=/env/sdk run "$D" -x cuda -c k.cu -o k.o
+t "macOS: SDKROOT names the SDK" seq_ -isysroot /env/sdk
+for f in -S -E -fsyntax-only -M -MM; do
+  run "$D" -x cuda $f k.cu
+  t "$f produces nothing to link, so nothing is added for the linker" no grep -q -- '-Wl,\|^-L' "$T/argv"
+done
+
+run "$D" -c main.cpp -o main.o
+t "a C++ file is compiled without CUDA options" no grep -q 'cuda' "$T/argv"
+t "macOS: but with the SDK and its libc++" eval 'seq_ -isysroot "$SDK" && seq_ -nostdinc++ -isystem "$SDK/usr/include/c++/v1"'
+
+run "$D" k.o main.o -o prog -lcublas
+t "linking: the tree's libraries" has "-L$S/lib"
+t "linking: the directory the libraries are really in is the rpath" has "-Wl,-rpath,$REAL"
+t "linking, macOS: no chained fixups (Apple's ld fails on CUDA objects) and the SDK" eval 'has -Wl,-no_fixup_chains && seq_ -isysroot "$SDK"'
+t "linking adds nothing for the compiler" no grep -q 'cuda-path\|nostdinc\|-include' "$T/argv"
+run "$D" k.o -o prog "-Wl,-rpath,$REAL" -Wl,-no_fixup_chains
+t "linking: an rpath already there is not repeated" [ "$(grep -Fxc -- "-Wl,-rpath,$REAL" "$T/argv")" = 1 ]
+t "linking: nor the fixups option" [ "$(grep -Fxc -- -Wl,-no_fixup_chains "$T/argv")" = 1 ]
+run "$D" k.o -o prog
+t "linking as clang: the runtime is the build system's to name" no has -lcudart
+
+FAKE_OS=Linux run "$D" -x cuda -c k.cu -o k.o
+t "Linux: the tree and the architecture, none of the macOS options" eval 'has "--cuda-path=$S" && has --cuda-gpu-arch=sm_90 && no grep -q "isysroot\|nostdinc\|target-sdk-version\|UNSUPPORTED_LIBCPP" "$T/argv"'
+FAKE_OS=Linux run "$D" k.o -o prog
+t "Linux: no Mach-O linker option" eval 'has "-L$S/lib" && no has -Wl,-no_fixup_chains'
+
+run "$D" --version
+t "asking clang its version adds nothing" [ "$(cat "$T/argv" 2>/dev/null)" = --version ]
+
+N=$S/bin/nvcc
+run "$N" -v __cmake_determine_cuda
+t "nvcc -v says where the tree is, as CMake reads it" eval '[ "$rc" = 0 ] && grep -Fxq "#\$ TOP=$S" "$T/out" && [ ! -e "$T/argv" ]'
+run "$N" --version
+t "nvcc --version names the CUDA release" grep -q 'release 12\.9' "$T/out"
+run "$N" -v -c k.cu -o k.o
+t "nvcc -v with something to compile is a verbose compile" eval 'has k.cu && has -v'
+run "$N" -O3 -arch=sm_80 -use_fast_math -c k.cu -o k.o
+t "nvcc compiles through the driver" eval 'has --cuda-gpu-arch=sm_80 && has -ffast-math && has k.cu && has -O3'
+run "$N" k.o -o prog
+t "nvcc links the CUDA runtime itself" has -lcudart
+mkdir -p "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin"; printf '#!/bin/sh\necho setup-clang > "%s/argv"\n' "$T" > "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin/clang++"; chmod +x "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin/clang++"
+NVG_CUDA_CLANG= run "$D" --version
+t "with no clang named, the one tools/xnvg-cuda setup put next to the tree" has setup-clang
+rm -rf "$T/cuda-build"
+NVG_CUDA_CLANG=$T/absent run "$D" -x cuda -c k.cu -o k.o
+t "without a clang it says how to get one" eval '[ "$rc" = 2 ] && grep -q "xnvg-cuda setup" "$T/err"'
+
+[ $fails = 0 ] && { echo "CUDA_DRIVER PASS $n checks"; exit 0; }
+echo "CUDA_DRIVER FAIL $fails of $n"; exit 1

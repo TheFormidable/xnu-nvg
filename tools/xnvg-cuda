@@ -1,0 +1,97 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# xnvg-cuda: compilar programas CUDA en este Mac (Intel, con una NVIDIA bajo xnu-nvg) sin cambiar su código.
+# NVIDIA no publica CUDA para macOS. Aquí el compilador es clang (LLVM) contra un árbol de toolkit propio: las cabeceras
+# de CUDA 12.9 y, detrás de nuestros .dylib, las librerías de NVIDIA para Linux sin modificar. docs/OTROS-MOTORES.md
+# cuenta qué hace cada pieza y cómo se portó cada motor.
+#   xnvg-cuda setup           lo prepara todo, una vez (sin sudo y sin GPU; unos 6 GB de descargas, cada una con su
+#                             SHA-256): LLVM 19.1.7, CMake 3.31.8, el driver y el toolkit CUDA 12.9 de NVIDIA, y el árbol
+#   xnvg-cuda cmake ARGS...   cmake con el toolkit ya elegido; un proyecto CMake que pide CUDA se compila tal cual:
+#                               xnvg-cuda cmake -B build && xnvg-cuda cmake --build build -j 8
+#   xnvg-cuda c++ ARGS...     el compilador CUDA; entiende también las opciones de nvcc:
+#                               xnvg-cuda c++ -O2 programa.cu -o programa -lcudart
+#   xnvg-cuda env             para proyectos con Makefile: eval "$(xnvg-cuda env)" pone nvcc y cmake en el PATH y define
+#                             CUDA_HOME, CUDA_PATH y CMAKE_TOOLCHAIN_FILE
+#   xnvg-cuda test [gpu]      compila el proyecto de ejemplo (native/cuda/example) con cmake y con nvcc; sin GPU.
+#                             Con "gpu" además lo ejecuta en la tarjeta (antes, el cerrojo ~/xnu-nvg-work/.gpu-lock)
+# NVG_VENDOR_ROOT: dónde se guarda todo (por defecto vendor-local del repositorio; si no existe, ~/xnu-nvg/vendor-local).
+# NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG ni cuDNN (2 GB menos).
+set -euo pipefail
+X=$(cd "$(dirname "$0")/.." && pwd -P); NV=${NVG_DRIVER_VERSION:-620.85.02}
+V=${NVG_VENDOR_ROOT:-$X/vendor-local}
+[ -n "${NVG_VENDOR_ROOT:-}" ] || [ -d "$V" ] || [ ! -d "$HOME/xnu-nvg/vendor-local" ] || V=$HOME/xnu-nvg/vendor-local   # un worktree sin vendor-local usa el del clon principal
+D=$V/$NV; W=$V/cuda-build; S=$V/cuda-sdk; LLVM=$W/LLVM-19.1.7-macOS-X64
+CM=$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake; [ -x "$CM" ] || CM=cmake
+die() { echo "XNVG_CUDA FALLO: $*" >&2; exit 1; }
+listo() { [ -x "$S/bin/nvg-cuda-clang++" ] && [ -r "$S/toolchain.cmake" ] || die "falta preparar el toolkit: $0 setup"; }
+fetch() {  # fetch URL SHA256 MARCA: descarga, comprueba y desempaqueta en $W
+  [ -e "$3" ] && { echo "ya está: ${3##*/}"; return 0; }
+  echo "descargando ${1##*/}"; curl -fL --retry 3 -sS -o "$W/dl.tmp" "$1"
+  [ "$(shasum -a 256 "$W/dl.tmp" | cut -d' ' -f1)" = "$2" ] || die "SHA-256 distinto: ${1##*/}"
+  tar -xf "$W/dl.tmp" -C "$W"; rm -f "$W/dl.tmp"
+}
+case "${1:-}" in
+setup)
+  [ "$(uname -s)-$(uname -m)" = Darwin-x86_64 ] || die "hace falta un Mac Intel"
+  [ "$(id -u)" != 0 ] || die "sin sudo"
+  xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || die "faltan las Command Line Tools de Apple: xcode-select --install"
+  mkdir -p "$W"
+  # el clang que compila CUDA (el de Apple no tiene el destino NVPTX) y un CMake que conoce las arquitecturas nuevas;
+  # las mismas versiones que tools/cuda-llama.sh, las validadas en la tarjeta
+  fetch https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/LLVM-19.1.7-macOS-X64.tar.xz \
+        49405e75fbe7ad6f8139a33f59ec8c5112b75b3027405c7b92d19f4c6f02c78a "$LLVM/bin/clang++"
+  fetch https://github.com/Kitware/CMake/releases/download/v3.31.8/cmake-3.31.8-macos-universal.tar.gz \
+        d1449f969c54d5c00886d5b643340d493dfb3c81cb39ee29b35453395c11ebf7 "$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
+  # lo que en un Mac con xnu-nvg ya compilado está hecho: las librerías del driver de NVIDIA y nuestro cargador, con
+  # los manifiestos de los módulos de CUDA (se escriben al compilarlo, con las librerías del toolkit ya descargadas)
+  cargador=1; for f in libnvg_vulkan.dylib nvg-optional-cudart.manifest nvg-optional-nvfatbin.manifest nvg-optional-ptxjit.manifest; do [ -r "$X/build/$f" ] || cargador=0; done
+  if [ ! -r "$D/libcuda.so.$NV" ] || [ $cargador = 0 ]; then
+    . "$X/tools/toolchain.sh"; export NVG_READELF; NVG_READELF=$(dirname "$LLVM_CONFIG")/llvm-readelf
+    if [ ! -r "$D/libcuda.so.$NV" ]; then
+      (cd "$X" && python3 prepare_driver.py --download --archive "$W/driver.run" --dest "$D"); rm -f "$W/driver.run"
+    fi
+    if [ ! -d "$V/Vulkan-Headers/include" ]; then
+      t=$(sed -n 's/^VULKAN_TAG=//p' "$X/tools/build-independent.sh" | tr -d '"')
+      git clone -q --depth 1 ${t:+--branch "$t"} https://github.com/KhronosGroup/Vulkan-Headers "$V/Vulkan-Headers"
+    fi
+  fi
+  bash "$X/tools/cuda-toolkit.sh" "$D" sdk
+  [ $cargador = 1 ] || NVG_DRIVER_DIR="$D" NVG_VULKAN_INCLUDE="$V/Vulkan-Headers/include" bash "$X/native/build_inproc.sh"
+  NVG_DRIVER_DIR="$D" NVG_CUDA_CLANG="$LLVM/bin/clang++" bash "$X/native/cuda/build_cuda_dylib.sh"
+  [ -x "$S/bin/ptxas" ] && [ -x "$S/bin/fatbinary" ] && [ -x "$S/bin/nvg-cuda-clang++" ] || die "el árbol $S no se montó (mira la salida de arriba)"
+  echo "XNVG_CUDA SETUP OK: $S"
+  echo "  ahora, en tu proyecto:  $0 cmake -B build && $0 cmake --build build"
+  ;;
+cmake) listo; shift; CMAKE_TOOLCHAIN_FILE="$S/toolchain.cmake" exec "$CM" "$@" ;;
+c++) listo; shift; exec "$S/bin/nvg-cuda-clang++" "$@" ;;
+env)
+  listo; c=$(command -v "$CM" || true); q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+  echo "export CUDA_HOME=$(q "$S") CUDA_PATH=$(q "$S") CMAKE_TOOLCHAIN_FILE=$(q "$S/toolchain.cmake") PATH=$(q "$S/bin${c:+:${c%/*}}"):\"\$PATH\""
+  ;;
+test)
+  listo; B=$W/example; E=$X/native/cuda/example; rm -rf "$B"; mkdir -p "$B/nvcc"
+  # 1. como un proyecto CMake cualquiera
+  CMAKE_TOOLCHAIN_FILE="$S/toolchain.cmake" "$CM" -S "$E" -B "$B/cmake" -DCMAKE_BUILD_TYPE=Release > "$B/cmake.log" 2>&1 || { tail -30 "$B/cmake.log"; die "el ejemplo no se configuró con cmake ($B/cmake.log)"; }
+  "$CM" --build "$B/cmake" >> "$B/cmake.log" 2>&1 || { tail -30 "$B/cmake.log"; die "el ejemplo no compiló con cmake ($B/cmake.log)"; }
+  # 2. como un Makefile que llama a nvcc
+  so=so; nombre=; [ "$(uname -s)" != Darwin ] || { so=dylib; nombre="-Xlinker -install_name,@rpath/libkernels.dylib"; }
+  ( cd "$B/nvcc" && "$S/bin/nvcc" -O2 -std=c++17 -use_fast_math --extended-lambda -Xcompiler -fPIC -shared $nombre "$E/kernels.cu" -o libkernels.$so \
+      && "$S/bin/nvcc" -O2 -std=c++17 "$E/main.cpp" -L. -lkernels -Xlinker -rpath,"$B/nvcc" -o example ) > "$B/nvcc.log" 2>&1 || { tail -30 "$B/nvcc.log"; die "el ejemplo no compiló con nvcc ($B/nvcc.log)"; }
+  [ -x "$B/cmake/example" ] && [ -x "$B/nvcc/example" ] || die "no están los programas del ejemplo en $B"
+  if [ $so = dylib ]; then   # lo que un programa necesita para encontrar sus librerías al arrancar
+    otool -D "$B/cmake/libkernels.dylib" | grep -q '^@rpath/libkernels.dylib$' || die "libkernels.dylib (cmake) no tiene nombre de instalación @rpath"
+    r=$(readlink "$S/lib/libcudart.dylib"); r=${r%/*}
+    for p in "$B/cmake/example" "$B/cmake/libkernels.dylib" "$B/nvcc/example" "$B/nvcc/libkernels.dylib"; do
+      otool -l "$p" | grep -A2 LC_RPATH | grep -q " path $r " || die "$p no busca las librerías CUDA en $r"
+    done
+  fi
+  echo "XNVG_CUDA TEST COMPILADO: el ejemplo, con cmake y con nvcc ($B)"
+  [ "${2:-}" = gpu ] || exit 0
+  for p in "$B/cmake/example" "$B/nvcc/example"; do
+    perl -e 'alarm shift; exec @ARGV' 300 "$p" > "$B/run.txt" 2>&1 && rc=0 || rc=$?; tail -3 "$B/run.txt"
+    [ $rc = 0 ] && grep -q '^CUDA_EXAMPLE PASS' "$B/run.txt" || die "$p no pasó en la tarjeta (rc=$rc, salida en $B/run.txt)"
+  done
+  echo "XNVG_CUDA TEST GPU PASS"
+  ;;
+*) sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; [ "${1:-}" = ayuda ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
+esac

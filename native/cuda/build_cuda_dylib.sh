@@ -57,6 +57,7 @@ cp "$O/$lib" "$T/$lib"
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror test_cuda_dylib.c -L"$T" -lcuda "$T/$rt" "${rpath[@]}" -o "$T/test_cuda_dylib"
 NVG_CUDA_RUNTIME="$T/$rt" "$T/test_cuda_dylib"
 NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>/dev/null
+bash tools/test_cuda_driver.sh   # the tree's CUDA compiler driver (bin/nvg-cuda-clang++, bin/nvcc): what it hands to clang
 # the GPU check (run by hand or by tools/tanda with Isaac's OK): a native program that only links libcuda.dylib
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_gpu.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_gpu"
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_ipc.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_ipc"
@@ -83,7 +84,9 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
   echo "CUDA Version 12.9.79" > "$S/version.txt"
   mkdir -p "$S/nvg-compat"; cp compat/math.h compat/nvg_cuda_clang_fix.h "$S/nvg-compat/"   # see the header
-  cp tools/nvcc "$S/bin/nvcc"; chmod +x "$S/bin/nvcc"   # says where the tree is (CMake asks `nvcc -v`); compiles nothing
+  # the CUDA compiler of the tree (clang with what it needs here), nvcc's name for it, and the CMake toolchain file
+  # that makes a CMake project use them: what tools/xnvg-cuda runs
+  cp tools/nvcc tools/nvg-cuda-clang++ "$S/bin/"; chmod +x "$S/bin/nvcc" "$S/bin/nvg-cuda-clang++"; cp tools/toolchain.cmake "$S/"
   # libcudadevrt is device-side code (dynamic parallelism) that nvcc links into the device image; build systems name
   # it on the host link line too, where it holds nothing: an archive with one empty object
   echo "" > "$O/cuda-gen/empty.c"; "${cc[@]}" -c "$O/cuda-gen/empty.c" -o "$O/cuda-gen/empty.o"; rm -f "$S/lib/libcudadevrt.a"; ar rcs "$S/lib/libcudadevrt.a" "$O/cuda-gen/empty.o" 2>/dev/null
