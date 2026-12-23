@@ -1,0 +1,2 @@
+CHECK PASS ACC IOSurface: import/export, page-on/off — no IMPORT_OBJECT_FROM_FD (0x3d06) refusal in WindowServer this boot
+txn-dump:       29 lines in /Users/ike/xnu-nvg-work/wt-diario/k1-results/reinicio22-post/tanda/36-acc-import/txn-dump.txt (NVGA 0.6.42+; for the gamma format)

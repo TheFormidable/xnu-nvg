@@ -1,0 +1,1 @@
+2026-12-23 14:41:53.718 Df WindowServer[159:33b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer texture by the copy route (first: format 80, 896x56, offset 7868416, bytesPerRow 7680; alias refused: the memory given does not fit the image (offset 7868416, alignment 128, 430080 bytes needed, 425984 there))

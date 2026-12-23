@@ -1,0 +1,1 @@
+CHECK PASS MTL Adjunto DontCare/DontCare sin escribir: conserva su contenido — DONTCARE_KEEP PASS

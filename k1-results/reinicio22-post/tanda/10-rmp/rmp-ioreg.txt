@@ -1,0 +1,135 @@
++-o XnuNvgRM  <class XnuNvgRM, id 0x100000294, registered, matched, active, busy 0 (766 ms), retain 2441>
+    {
+      "IOClass" = "XnuNvgRM"
+      "xnvg-pm" = "running"
+      "IOMatchedAtBoot" = Yes
+      "xnvg-uvm" = "ready"
+      "IOPowerManagement" = {"ChildrenPowerState"=0x1,"CurrentPowerState"=0x1,"CapabilityFlags"=0x8002,"MaxPowerState"=0x1,"DriverPowerState"=0x1}
+      "IOProviderClass" = "IOPCIDevice"
+      "xnvg-sysmem" = {"pid-1228"=0xd22000,"pid-3630"=0x88000,"pid-1726"=0xa0000,"pid-1664"=0x98000,"pid-164"=0x56d000,"pid-3571"=0xa0000,"pid-159"=0x3a76000,"pid-5034"=0x98000,"pid-5041"=0xa0000,"pid-4000"=0x9b000,"pid-402"=0x27bc000,"pid-3569"=0xa0000,"pid-406"=0xd22000,"pid-1911"=0x88000,"pid-339"=0xa6000,"pid-1913"=0x88000,"pid-4931"=0x97000,"pid-1852"=0xa0000,"pid-3322"=0x9a000,"pid-4933"=0x9a000,"pid-1790"=0xa0000,"pid-506"=0xd22000,"pid-1512"=0x9a000,"pid-5160"=0xa0000,"pid-390"=0x29bc000,"pid-1786"=0xd22000,"pid-391"=0xd22000,"pid-3334"=0x9b000,"pid-462"=0xd22000,"pid-387"=0x347c000,"pid-1390"=0xa0000,"pid-5164"=0x88000,"peak"=0x6ae8e000,"pid-467"=0x1fbc000,"pid-4885"=0x98000,"pid-608"=0xd22000,"pid-3696"=0x88000,"pid-624"=0xa0000,"pid-1114"=0xa0000,"pid-5099"=0xa0000,"pid-3510"=0xa0000,"pid-635"=0xd22000,"pid-1550"=0x9a000,"pid-573"=0x3b14000,"pid-1054"=0xa0000,"pid-0"=0x16dd000,"pid-652"=0xa0000,"pid-1048"=0xd22000,"pid-576"=0x570000,"pid-590"=0x1285c000,"pid-646"=0xd22000,"pid-578"=0xd22000,"pid-1057"=0xd22000,"bytes"=0x340ae000,"pid-1554"=0x9a000,"pid-3383"=0x9b000,"pid-1144"=0x97000,"pid-122"=0x9d000,"pid-830"=0xa0000,"pid-3456"=0x9a000,"pid-761"=0xa0000,"pid-831"=0xa0000,"pid-692"=0xa0000,"pid-1224"=0xd22000,"pid-693"=0xa0000,"pid-1170"=0x9b000}
+      "IOProbeScore" = 0xbb8
+      "IOUserClientClass" = "XnuNvgRMT"
+      "xnvg-level" = 0x1
+      "xnvg-pcie" = "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability"
+      "xnvg-state" = "ready"
+      "xnvg-crumb" = "19 gpu-init-ok 0 t=3942ms"
+      "CFBundleIdentifierKernel" = "com.theformidable.xnu-nvg.NVGRM"
+      "IOPCIPrimaryMatch" = "0x000010de&0x0000ffff"
+      "xnvg-pat-wc" = 0x1
+      "IOMatchCategory" = "IODefaultMatchCategory"
+      "CFBundleIdentifier" = "com.theformidable.xnu-nvg.NVGRM"
+      "xnvg-aspm" = "the upstream port does not support L1"
+      "xnvg-log" = "NVRM-xnu: STUB nv_acpi_is_battery_present
+NVRM-xnu: STUB os_is_vgx_hyper
+NVRM-xnu: STUB os_is_nvswitch_present
+NVRM: loading NVIDIA open RM, XNU layer
+NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c00000000-0x7e01ffffff
+NVRM: BAR1 placed: 8192 MiB at 0x7c00000000
+NVRM: boot console silenced until a framebuffer takes over (it sat in the old BAR1)
+NVRM: BAR1 (BAR1) 0x7c00000000, 8192 MiB; Resizable BAR set to 8192 MiB, offers 64 MiB to 8192 MiB (mask 0x3fc0)
+NVRM: console: phys 0x7c00000000 1920x1080 pitch 8192; BAR1 0x7c00000000 BAR2 0x7e00000000: BAR1 base: the RM keeps the console's BAR1 mapping
+nvidia-modeset: Loading NVIDIA UNIX Open Kernel Mode Setting Driver for x86_64  620.85.02  Release Build  (nvgdisplay-d0)
+nvidia-modeset: console (GPU 0x00000100): opening the device (the RM brings the GPU up)
+NVRM: GPU start waits for the firmware volume (/Library/Application Support/xnu-nvg/firmware/620.85.02/ not readable yet)
+NVRM: firmware volume wait ended after 1004 ms
+NVRM-xnu: STUB os_get_acpi_rsdp_from_uefi
+NVRM-xnu: STUB nv_acpi_methods_init
+NVRM-xnu: STUB nv_acpi_dsm_method
+NVRM-xnu: STUB nv_acpi_dod_method
+NVRM-xnu: STUB os_flush_cpu_cache_all
+NVRM-xnu: STUB os_get_grid_csp_support
+NVRM-xnu: STUB os_is_grid_supported
+NVRM-xnu: STUB os_cgroup_implementation
+NVRM-xnu: STUB nv_acpi_ddc_method
+nvidia-modeset: console (GPU 0x00000100): ownership released: NVKMS ran its console restore
+nvidia-modeset: console (GPU 0x00000100): report: heads 4 connectors 7 vtFb base 0x7c00000000 size 8847360
+nvidia-modeset: console (GPU 0x00000100): report: connector 0x1 physical 3 type 6 signal 2
+nvidia-modeset: console (GPU 0x00000100): report: connector 0x2 physical 2 type 0 signal 3
+nvidia-modeset: console (GPU 0x00000100): report: connector 0x3 physical 2 type 0 signal 2
+nvidia-modeset: console (GPU 0x00000100): report: connector 0x4 physical 1 type 0 signal 3
+nvidia-modeset: console (GPU 0x00000100): report: connector 0x5 physical 1 type 0 signal 2
+nvidia-modeset: console (GPU 0x00000100): report: connector 0x6 physical 0 type 0 signal 3
+nvidia-modeset: console (GPU 0x00000100): report: connector 0x7 physical 0 type 0 signal 2
+nvidia-modeset: console (GPU 0x00000100): report: display 0x100 connector 0x1 heads 0xf connected 1 edid 256 B
+nvidia-modeset: console (GPU 0x00000100): report: display 0x100 preferred mode 1920x1080 @ 60000 mHz (index 0)
+nvidia-modeset: console (GPU 0x00000100): report: display 0x200 connector 0x2 heads 0xf connected 0 edid 0 B
+nvidia-modeset: console (GPU 0x00000100): report: display 0x400 connector 0x3 heads 0xf connected 0 edid 0 B
+nvidia-modeset: console (GPU 0x00000100): report: display 0x800 connector 0x4 heads 0xf connected 0 edid 0 B
+nvidia-modeset: console (GPU 0x00000100): report: display 0x1000 connector 0x5 heads 0xf connected 0 edid 0 B
+nvidia-modeset: console (GPU 0x00000100): report: display 0x2000 connector 0x6 heads 0xf connected 0 edid 0 B
+nvidia-modeset: console (GPU 0x00000100): report: display 0x4000 connector 0x7 heads 0xf connected 0 edid 0 B
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 128 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 4 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 1 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: pages freed with 1 live kernel mapping(s): 2 pages, discontiguous, order 0, cache 0; kept until unmapped
+NVRM-xnu: STUB os_cgroup_for_pid
+"
+      "xnvg-pat" = "0x0001010600070106 (found 0x0007010600070106; entry 6 WC, entry 2 UC-; unrecognised): write-combined mappings are write-combined"
+      "xnvg-xid" = {"log-lines-not-printed"=0x0,"count"=0x0,"last"=0x0,"last-uptime-ns"=0x0}
+      "xnvg-boot-hold" = "GPU ready"
+      "xnvg-pcie-narrow" = 0x1
+      "IOPCIClassMatch" = "0x03000000&0xff000000"
+    }
+    
+      "xnvg-xid" = {"log-lines-not-printed"=0x0,"count"=0x0,"last"=0x0,"last-uptime-ns"=0x0}

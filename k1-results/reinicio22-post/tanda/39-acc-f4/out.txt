@@ -1,0 +1,1 @@
+CHECK PASS ACC IOSurface: lector antes que el primer escritor (F4) — F4SONDA PASS: 0 of 8 writes lost; nvga-holds-refused-compositor -1 -> -1

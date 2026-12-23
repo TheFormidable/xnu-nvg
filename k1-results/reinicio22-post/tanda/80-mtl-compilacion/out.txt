@@ -1,0 +1,1 @@
+CHECK PASS MTL Compilación de shaders: ninguno recompilado sin optimizar — 0 líneas en este arranque
