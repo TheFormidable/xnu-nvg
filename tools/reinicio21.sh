@@ -17,7 +17,7 @@ git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTA
 for c in 3f863f5e dfbbfe14; do
   git merge-base --is-ancestor "$c" HEAD 2>/dev/null || die "el checkout no lleva $c (git pull)"
 done
-ch=$(git diff --name-only "$INSTALLED" -- kernel metal/video ':!*/host/*' ':!*.md')
+ch=$(git diff --name-only "$INSTALLED" -- kernel metal/video ':!*/host/*' ':!*.md' ':!kernel/*/mac/*.sh')   # install scripts are not what the reused kexts were built from
 [ -z "$ch" ] || die "cambiaron piezas que este guion reutiliza o no toca: $ch"
 rm -rf "$S"
 XNVG_SIN_PAQUETE=1 bash tools/compilar.sh reinicio21
