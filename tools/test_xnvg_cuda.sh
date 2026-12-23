@@ -180,7 +180,10 @@ cat > "$S/bin/nvcc" <<EOF
 while [ \$# -gt 1 ]; do [ "\$1" != -o ] || cp "$T/example" "\$2"; shift; done
 EOF
 chmod +x "$S/bin/nvcc"
-NVG_GPU_LOCK="$G" NVG_GPU_POLL=0 NVG_GPU_TRIES=2 run "$X" test gpu
+# The example built here is a stand-in, so what `test` asks otool about the real programs on a Mac (install name, where
+# they look for the CUDA libraries) is left to the workflow that builds them: this check is told it is not on a Mac.
+mkdir "$T/nomac"; printf '#!/bin/sh\necho Linux\n' > "$T/nomac/uname"; chmod +x "$T/nomac/uname"
+PATH="$T/nomac:$PATH" NVG_GPU_LOCK="$G" NVG_GPU_POLL=0 NVG_GPU_TRIES=2 run "$X" test gpu
 t "test gpu runs the example built with cmake and the one built with nvcc, each with the card taken" eval '[ "$rc" = 0 ] && grep -q "TEST GPU PASS" "$T/out" && [ "$(grep -c held "$T/held" 2>/dev/null)" = 2 ] && [ ! -e "$G" ]'
 
 # probar-guia-cuda.sh: the whole guide in one go, in a folder of its own. xnu-nvg and llama.cpp are cloned from two
