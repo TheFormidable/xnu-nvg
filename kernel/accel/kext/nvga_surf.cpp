@@ -30,6 +30,7 @@
 #include <IOKit/IOUserClient.h>
 #include <kern/clock.h>
 #include <sys/proc.h>
+#include <sys/sysctl.h>
 #include <sys/kauth.h>
 #include <kern/sched_prim.h>
 #include <libkern/OSAtomic.h>
@@ -274,6 +275,10 @@ static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t
     thread_block(THREAD_CONTINUE_NULL);
 }
 
+// The seed-order rule (docs/REFACTOR.md), off unless asked: `sudo sysctl debug.nvga_seedorder=1|0` turns it on and off
+// while running; the boot-arg nvgaseedorder=1 sets the initial value. Read at each grant.
+static int g_seed_order;
+SYSCTL_INT(_debug, OID_AUTO, nvga_seedorder, CTLFLAG_RW | CTLFLAG_KERN, &g_seed_order, 0, "NVGA: upload CPU writes by seed order");
 static struct nvga_a4 *g_a4;   // one accelerator: a4_copy finds the wrapped copy here
 
 // The core's page-on/page-off: the IOSurface's pages are wired (prepare) for the copy and only for it.
@@ -438,7 +443,8 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         if (PE_parse_boot_argn("nvgapitch", &pitch_rows, sizeof pitch_rows) && pitch_rows == 0)
             nvga_set_pitch_rows(&s->core, 0);
         int order = 0;
-        s->core.seed_order = PE_parse_boot_argn("nvgaseedorder", &order, sizeof order) && order == 1;
+        g_seed_order = PE_parse_boot_argn("nvgaseedorder", &order, sizeof order) && order == 1;
+        sysctl_register_oid(&sysctl__debug_nvga_seedorder);
         a->setProperty("nvga-pitch-rows", s->core.pitch_rows ? "driver" : "iosurface");
     }
     IOLog("NVGA: A4: RM %s (0x%x), gpu 0x%x, cliente 0x%x\n", s->rm_open ? "abierto" : "no abierto", s->open_status,
@@ -847,6 +853,7 @@ void nvgak::a4_stop(NVGAccelerator *a)
     if (s->rm_open) {
         for (uint32_t k = 0; k < s->cap; k++)
             a4_sweep(s, k, true);
+        sysctl_unregister_oid(&sysctl__debug_nvga_seedorder);
         nvga_rm_close(&s->rm);
         s->rm_open = false;
     }
@@ -1129,6 +1136,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                         // between new ones): a CPU write the family did not page off before is seen by the seed, and
                         // the system memory goes on again at this grant
                         const uint32_t seed = nvga_ios_unlock_seed(surf);
+                        s->core.seed_order = g_seed_order == 1;
                         if (nvga_cpu_seed(&s->core, id, idx, seed)) {
                             diag_tile(s, surf, id, idx, "upload");
                             static uint64_t n_cpu;

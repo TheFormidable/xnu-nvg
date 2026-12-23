@@ -48,3 +48,8 @@ Comprobado en el Mac (23-dic, IOSurface.kext 24H241): `getUnlockSeed` lee +0x10 
 +0xc. El contador que mueve `setCurrent` es +0xc, así que no explica reinicio23 (la corrección 8e43011c se revirtió).
 La causa de reinicio23 sigue sin confirmar. Los dos rastreadores del kext miran contadores distintos (`nv.seen`: +0xc;
 `plane->seed`: +0x10). `nvgaseedorder` se queda apagado.
+
+Interruptor en caliente: `sudo sysctl debug.nvga_seedorder=1` (0 lo apaga), se lee en cada grant; apagado = reinicio22.
+No se porta literal el seed+gen de la referencia: allí cada proceso copia a su propia textura y etiqueta la IOSurface;
+aquí la copia de VRAM es un plano del kext compartido por todos, así que la etiqueta equivalente es `plane->seed`,
+anotada en el DIRTY y en la subida (esta regla). Portar la etiqueta añadiría un tercer rastreador.

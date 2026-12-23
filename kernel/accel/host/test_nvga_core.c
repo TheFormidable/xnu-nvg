@@ -221,7 +221,10 @@ static void test_seed_order(void)
     CHECK(nvga_cpu_seed(&G, 3, 0, 3) == 1);      /* written after it */
     nvga_grant(&G, TASK_APP, 1, &r);
     CHECK(F.copies_on == on + 1);
+    /* off (reinicio22): the same CPU write after a DIRTY is refused */
     G.seed_order = 0;
+    nvga_dirty(&G, TASK_APP, 1, &d); CHECK(d.status == NVGA_ST_OK);
+    CHECK(nvga_cpu_seed(&G, 3, 0, 4) == 0);
 }
 
 static void test_holds(void)
