@@ -60,6 +60,15 @@ void NVGMTLPassDumpUse(id cb, id resource, NSUInteger usage, BOOL heap);   /* us
 BOOL NVGMTLPassDumpRecording(id encoder);   /* this encoder is being recorded */
 NSString *NVGMTLPassDumpFunction(id<MTLFunction> f);   /* name#hash of its AIR; NVG_PASS_DUMP_AIR=1 keeps the AIR */
 void NVGMTLPassDumpEnd(NVGMTLCommandBuffer *cb, id encoder, const char *kind);
+/* the buffers a recorded pass binds (stage 'v' 'f' 'o' 'm' or 'k' for a kernel): set*Buffer, set*BufferOffset (the buffer
+ * last set at that index) and set*Bytes; the pass line lists them with a hash of their first 2 KiB at the pass's end and
+ * at its completion, and the addresses of known buffers they hold (argument buffers) */
+void NVGMTLPassDumpBuffer(id encoder, char stage, NSUInteger index, id<MTLBuffer> b, NSUInteger offset);
+void NVGMTLPassDumpOffset(id encoder, char stage, NSUInteger index, NSUInteger offset);
+void NVGMTLPassDumpBytes(id encoder, char stage, NSUInteger index, const void *bytes, NSUInteger len);
+/* while a frame is recorded, the CPU time (mach_absolute_time) a buffer's contents or didModifyRange was last called;
+ * 0 otherwise. NVGMTLBuffer keeps it as nvgTouched. */
+uint64_t NVGMTLPassDumpNow(void);
 void NVGMTLPassDumpPresent(void);
 /* one traced command of a command buffer (blit, draw, event), formatted only when the trace is on */
 /* up to 16 little-endian 64-bit words of p (n bytes), hex, for a traced argument buffer or bytes */

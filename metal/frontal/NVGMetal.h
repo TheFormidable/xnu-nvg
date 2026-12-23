@@ -74,6 +74,7 @@ int NVGMTLCompileParallel(void);     /* NVG_COMPILE_PARALLEL=1: pipelines on sev
 @interface NVGMTLBuffer : NSObject <MTLBuffer>
 - (instancetype)initWithDevice:(NVGMTLDevice *)device buffer:(struct nvg_buffer *)b options:(MTLResourceOptions)options;
 @property (nonatomic, readonly) struct nvg_buffer *core;
+@property (nonatomic, readonly) uint64_t nvgTouched;   /* NVG_PASS_DUMP: last contents/didModifyRange while recording */
 @end
 
 @class NVGMTLLibrary;

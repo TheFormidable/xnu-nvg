@@ -30,7 +30,13 @@ Test de host: `sh tools/pixeles/test_pixeles.sh` (también en CI). `gen_assets.p
 Pases: con `NVG_PASS_DUMP=DIR` (y `NVG_PASS_DUMP_AIR=1` para guardar también la AIR de cada función) NVGMetal vuelca
 cada destino de todos los pases de un cuadro (`touch DIR/request`; empieza en el siguiente present) y escribe
 `DIR/passes-PID.txt` con los destinos, load/store, pipelines y lo declarado con useResource. `pases.py DIR` lo pasa a
-PNG; `bloques.c` busca el primer pase que estropea la imagen:
+PNG. Cada línea acaba en `| binds N [...]`: los búferes del pase (setBuffer, setBufferOffset y setBytes de cada etapa:
+`v` `f` `o` y `k` en compute). Cada entrada lleva índice, dirección GPU, storage, longitud y offset, y el hash FNV de sus
+primeros 2 KiB al acabar el pase (`h`) y al completarse (`done`, con `changed` si difiere: la CPU lo reescribió con la
+GPU en vuelo). `cpu` es cuándo tocó la CPU `contents` o `didModifyRange` por última vez (relativo al fin del pase;
+`+Nus` es después). `ptr` da las palabras que apuntan dentro de un búfer conocido del cuadro (argument buffers:
+`+offset=@búfer+offset`). Los setBytes llevan el hash de lo copiado. `pases.py --binds DIR` lo resume y marca los
+reescritos y la misma dirección y offset con otro contenido en otro pase (anillos por cuadro). `bloques.c` busca el primer pase que estropea la imagen:
 
     cc -O2 -o bloques tools/pixeles/bloques.c && ./bloques DIR/p*.nvgp     # bx/by > ~1.3: bordes cada 8 px marcados
     PER=4 ./bloques DIR/p*-003-*.nvgp                                       # otro periodo (destino a media resolución)

@@ -4,6 +4,7 @@
 #include <sys/stat.h>
 #include <stdio.h>
 #import "NVGMetal.h"
+#import "NVGMTLInternal.h"   /* NVGMTLPassDumpNow */
 #import "NVGMTLArguments.h"
 #import "NVGMTLTextures.h"
 #import <objc/message.h>
@@ -50,8 +51,10 @@ void NVGMTLCompileExclusive(void) { pthread_rwlock_wrlock(&compile_rw); }
     struct nvg_buffer *_b;
     MTLResourceOptions _options;
     NSString *_label;
+    uint64_t _touched;
 }
 @synthesize label = _label;
+@synthesize nvgTouched = _touched;
 - (instancetype)initWithDevice:(NVGMTLDevice *)device buffer:(struct nvg_buffer *)b options:(MTLResourceOptions)options
 {
     if (!(self = [super init])) { nvg_buffer_destroy(device.core, b); return nil; }
@@ -80,7 +83,7 @@ void NVGMTLCompileExclusive(void) { pthread_rwlock_wrlock(&compile_rw); }
 - (struct nvg_buffer *)core { return _b; }
 - (id<MTLDevice>)device { return _device; }
 - (NSUInteger)length { return (NSUInteger)_b->length; }
-- (void *)contents { return _b->contents; }
+- (void *)contents { const uint64_t t = NVGMTLPassDumpNow(); if (t) _touched = t; return _b->contents; }
 - (uint64_t)gpuAddress { return _b->address; }
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _b->rid; return r; }
 - (MTLResourceOptions)resourceOptions { return _options; }
@@ -94,7 +97,7 @@ void NVGMTLCompileExclusive(void) { pthread_rwlock_wrlock(&compile_rw); }
 - (void)makeAliasable {}
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }
 /* Managed is placed in coherent memory (nvg_buffer_create): the CPU's writes are visible without a copy */
-- (void)didModifyRange:(NSRange)range { (void)range; }
+- (void)didModifyRange:(NSRange)range { (void)range; const uint64_t t = NVGMTLPassDumpNow(); if (t) _touched = t; }
 - (void)addDebugMarker:(NSString *)marker range:(NSRange)range { (void)marker; (void)range; }
 - (void)removeAllDebugMarkers {}
 /* newTextureWithDescriptor:offset:bytesPerRow: is the textures package's (NVGMTLTextures.m) */

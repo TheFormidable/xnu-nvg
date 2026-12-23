@@ -2,9 +2,12 @@
 # Volcado por pases de NVGMetal (NVG_PASS_DUMP=<dir>, NVGMTLPresent.m): cada <dir>/p<pid>-<orden>-<k>.nvgp a PNG y, por
 # imagen, una medida de rejilla (autocorrelación de la luminancia a 1..8 px en x e y sobre el centro). Sin dependencias.
 #   pases.py <dir> [salida]       convierte y mide (salida: <dir>/png)
+#   pases.py --binds <dir>        los búferes de cada pase (passes-<pid>.txt, segmento «binds»): reescritos en vuelo
+#                                 (hash al acabar el pase distinto del de al completarse) y la misma dirección y offset con
+#                                 otro contenido en otro pase (anillo reutilizado)
 #   pases.py --prueba             prueba de host: un .nvgp sintético de cada formato con una rejilla de 4 px
 # Formatos: RGBA8/BGRA8 (+sRGB), RGBA16F, RG16F, R16F, R32F, RGBA32F, RGB10A2, RG11B10F, R8, RG8. Los demás se anotan.
-import os, struct, sys, zlib
+import os, re, struct, sys, zlib
 
 MAGIC = 0x5047564e
 
@@ -81,6 +84,51 @@ def run(d, out):
         png(os.path.join(out, f[:-5] + '.png'), img)
         print('%s %dx%d format %d: %s' % (f, w, h, pf, grid(img)))
 
+BIND = re.compile(r'^(?P<st>[a-z])(?P<i>\d+) (?:bytes len (?P<blen>\d+) h (?P<bh>[0-9a-f]{16})|buf @(?P<addr>[0-9a-f]+) st(?P<sm>\d+) '
+                  r'len (?P<len>\d+) off 0x(?P<off>[0-9a-f]+) h (?P<h>[0-9a-f]{16}|-)(?: cpu (?P<cpu>-|-?\d+us))?(?: ptr (?P<ptr>\S+))?'
+                  r'(?: done (?P<done>[0-9a-f]{16})(?P<chg> changed)?)?(?: cpu \+(?P<after>\d+)us)?)$')
+
+def binds(line):
+    # (pase, [dict]) de una línea de passes-<pid>.txt; [] si no trae el segmento binds
+    idx = int(line[:3]) if line[:3].isdigit() else -1
+    for seg in line.rstrip('\n').split(' | '):
+        m = re.match(r'^binds (\d+) \[(.*)\]$', seg)
+        if not m: continue
+        out = []
+        for e in filter(None, m.group(2).split(', ')):
+            b = BIND.match(e)
+            if not b: out.append({'raw': e}); continue
+            d = {k: v for k, v in b.groupdict().items() if v is not None}
+            d['ptr'] = [tuple(x.split('=')) for x in d['ptr'].split('/')] if 'ptr' in d else []
+            out.append(d)
+        return idx, out
+    return idx, []
+
+def run_binds(d):
+    seen, rewrites, reused = {}, 0, 0
+    for f in sorted(x for x in os.listdir(d) if x.startswith('passes-') and x.endswith('.txt')):
+        for line in open(os.path.join(d, f), errors='replace'):
+            idx, bs = binds(line)
+            if idx < 0 or not bs: continue
+            parts = []
+            for b in bs:
+                if 'raw' in b: parts.append('?' + b['raw']); continue
+                if 'bh' in b: parts.append('%s%s bytes %s h%s' % (b['st'], b['i'], b['blen'], b['bh'][-8:])); continue
+                tag = '%s%s @%s+%s %s' % (b['st'], b['i'], b['addr'], b['off'], b['h'][-8:])
+                if b.get('chg'): tag += ' REESCRITO(%s)' % b['done'][-8:]; rewrites += 1
+                if b.get('after'): tag += ' cpu+%sus' % b['after']
+                if b['ptr']: tag += ' ->' + ','.join(t[1] for t in b['ptr'])
+                parts.append(tag)
+                key = (b['addr'], b['off'])
+                if b['h'] != '-':
+                    was = seen.get(key)
+                    if was and was[1] != b['h']: tag2 = 'pase %03d %s%s @%s+%s: %s en el pase %03d, ahora %s' % (
+                        idx, b['st'], b['i'], b['addr'], b['off'], was[1][-8:], was[0], b['h'][-8:]); print('  mismo sitio, otro contenido:', tag2); reused += 1
+                    seen[key] = (idx, b['h'])
+            print('%03d %s' % (idx, '; '.join(parts)))
+    print('binds: %d reescritos en vuelo, %d sitios con otro contenido en otro pase' % (rewrites, reused))
+    return rewrites, reused
+
 def prueba():
     import tempfile
     d = tempfile.mkdtemp()
@@ -95,10 +143,21 @@ def prueba():
         ok = img and img[0][0] == (1.0, 1.0, 1.0) and img[0][4] == (0.0, 0.0, 0.0) and float(grid(img, 32).split('|')[0].split()[4]) < -0.9
         print('format %d: %s' % (pf, 'PASS' if ok else 'FAIL')); fails += not ok
     run(d, os.path.join(d, 'png'))
+    # el segmento binds tal como lo escribe NVGMTLPresent.m: dos pases con el mismo PerFrame (índice 1), el segundo
+    # reescrito por la CPU mientras la GPU lo leía, y un setBytes
+    ln = ('000 render "" cb "" x | useResource 0 useHeap 0 | binds 3 [f1 buf @7f0000 st0 len 4096 off 0x0 h 00000000000000aa cpu -12us '
+          'ptr +0x648=@7f8000+0x10 done 00000000000000aa, v2 bytes len 64 h 00000000000000bb]\n'
+          '001 render "" cb "" x | binds 1 [f1 buf @7f0000 st0 len 4096 off 0x0 h 00000000000000cc cpu - done 00000000000000dd changed cpu +40us]\n')
+    open(os.path.join(d, 'passes-1.txt'), 'w').write(ln)
+    i0, b0 = binds(ln.splitlines()[0])
+    ok = i0 == 0 and len(b0) == 2 and b0[0]['addr'] == '7f0000' and b0[0]['ptr'] == [('+0x648', '@7f8000+0x10')] and b0[1]['blen'] == '64'
+    ok = ok and run_binds(d) == (1, 1)
+    print('binds: %s' % ('PASS' if ok else 'FAIL')); fails += not ok
     print('pases.py prueba: %s' % ('PASS' if not fails else 'FAIL'))
     return 1 if fails else 0
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['--prueba']: sys.exit(prueba())
+    if sys.argv[1:2] == ['--binds'] and len(sys.argv) == 3: run_binds(sys.argv[2]); sys.exit(0)
     if len(sys.argv) < 2: print(__doc__ or 'uso: pases.py <dir> [salida] | --prueba'); sys.exit(2)
     run(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(sys.argv[1], 'png'))

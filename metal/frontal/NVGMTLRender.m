@@ -1048,9 +1048,22 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 - (void)setStencilStoreActionOptions:(MTLStoreActionOptions)o { if (o != MTLStoreActionOptionNone) [self refuse:@"stencil store action options are not supported"]; }
 
 /* -- buffers ([[buffer(n)]] of each stage; also vertex buffer n when the vertex descriptor reads it) -- */
+/* NVG_PASS_DUMP's letter for a render stage */
+static char dump_stage(uint32_t stage) { return stage == NVG_RENDER_STAGE_FRAGMENT ? 'f' : stage == NVG_RENDER_STAGE_OBJECT ? 'o' : 'v'; }
+static void set_off(NVGMTLRenderCommandEncoder *e, uint32_t stage, NSUInteger o, NSUInteger i)
+{
+    NVGMTLPassDumpOffset(e, dump_stage(stage), i, o);
+    nvg_render_set_offset(e->_c, stage, (uint32_t)i, o);
+}
+static void set_bytes(NVGMTLRenderCommandEncoder *e, uint32_t stage, const void *bytes, NSUInteger len, NSUInteger i)
+{
+    NVGMTLPassDumpBytes(e, dump_stage(stage), i, bytes, len);
+    nvg_render_set_bytes(e->_c, stage, (uint32_t)i, bytes, len);
+}
 static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer> b, NSUInteger off, NSUInteger i)
 {
     [e->_cb keep:b];
+    NVGMTLPassDumpBuffer(e, dump_stage(stage), i, b, off);
     if (NVGMTLHangTrace() && b) {
         const BOOL cpu = b.storageMode != MTLStorageModePrivate && b.storageMode != MTLStorageModeMemoryless && off < b.length;
         NVGMTL_TRACE(e->_cb, @"%s buffer %lu off %lu of %lu storage %lu%s%@", stage == NVG_RENDER_STAGE_VERTEX ? "vertex" : "fragment",
@@ -1061,8 +1074,8 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 }
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { set_buf(self, NVG_RENDER_STAGE_VERTEX, b, o, i); }
 - (void)setFragmentBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { set_buf(self, NVG_RENDER_STAGE_FRAGMENT, b, o, i); }
-- (void)setVertexBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { nvg_render_set_offset(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, o); }
-- (void)setFragmentBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { nvg_render_set_offset(_c, NVG_RENDER_STAGE_FRAGMENT, (uint32_t)i, o); }
+- (void)setVertexBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { set_off(self, NVG_RENDER_STAGE_VERTEX, o, i); }
+- (void)setFragmentBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { set_off(self, NVG_RENDER_STAGE_FRAGMENT, o, i); }
 - (void)setVertexBuffers:(const id<MTLBuffer> __unsafe_unretained[])b offsets:(const NSUInteger[])o withRange:(NSRange)r
 {
     for (NSUInteger k = 0; k < r.length; k++) set_buf(self, NVG_RENDER_STAGE_VERTEX, b[k], o[k], r.location + k);
@@ -1074,12 +1087,12 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 - (void)setVertexBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
 {
     NVGMTL_TRACE(_cb, @"vertex bytes %lu len %lu: %@", (unsigned long)i, (unsigned long)len, NVGMTLTraceWords(bytes, len));
-    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, bytes, len);
+    set_bytes(self, NVG_RENDER_STAGE_VERTEX, bytes, len, i);
 }
 - (void)setFragmentBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
 {
     NVGMTL_TRACE(_cb, @"fragment bytes %lu len %lu: %@", (unsigned long)i, (unsigned long)len, NVGMTLTraceWords(bytes, len));
-    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_FRAGMENT, (uint32_t)i, bytes, len);
+    set_bytes(self, NVG_RENDER_STAGE_FRAGMENT, bytes, len, i);
 }
 /* dynamic strides (MTLBufferLayoutStrideDynamic in the pipeline's vertex descriptor): the stride rides with the buffer */
 - (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
@@ -1094,36 +1107,36 @@ static void set_buf(NVGMTLRenderCommandEncoder *e, uint32_t stage, id<MTLBuffer>
 }
 - (void)setVertexBufferOffset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
 {
-    nvg_render_set_offset(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, o);
+    set_off(self, NVG_RENDER_STAGE_VERTEX, o, i);
     nvg_render_set_vertex_stride(_c, (uint32_t)i, s > UINT32_MAX ? UINT32_MAX : (uint32_t)s);
 }
 - (void)setVertexBytes:(const void *)bytes length:(NSUInteger)len attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
 {
-    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, bytes, len);
+    set_bytes(self, NVG_RENDER_STAGE_VERTEX, bytes, len, i);
     nvg_render_set_vertex_stride(_c, (uint32_t)i, s > UINT32_MAX ? UINT32_MAX : (uint32_t)s);
 }
 
 /* -- the mesh stage (Metal 3): its [[buffer(n)]] are set 0's, as the vertex stage's (the two never share a pipeline); object
  * functions are refused at pipeline creation, so their bindings are only refused if a draw would need them -- */
 - (void)setMeshBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { set_buf(self, NVG_RENDER_STAGE_VERTEX, b, o, i); }
-- (void)setMeshBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { nvg_render_set_offset(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, o); }
+- (void)setMeshBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { set_off(self, NVG_RENDER_STAGE_VERTEX, o, i); }
 - (void)setMeshBuffers:(const id<MTLBuffer> __unsafe_unretained[])b offsets:(const NSUInteger[])o withRange:(NSRange)r
 {
     for (NSUInteger k = 0; k < r.length; k++) set_buf(self, NVG_RENDER_STAGE_VERTEX, b[k], o[k], r.location + k);
 }
 - (void)setMeshBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
 {
-    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_VERTEX, (uint32_t)i, bytes, len);
+    set_bytes(self, NVG_RENDER_STAGE_VERTEX, bytes, len, i);
 }
 - (void)setObjectBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { set_buf(self, NVG_RENDER_STAGE_OBJECT, b, o, i); }
-- (void)setObjectBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { nvg_render_set_offset(_c, NVG_RENDER_STAGE_OBJECT, (uint32_t)i, o); }
+- (void)setObjectBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i { set_off(self, NVG_RENDER_STAGE_OBJECT, o, i); }
 - (void)setObjectBuffers:(const id<MTLBuffer> __unsafe_unretained[])b offsets:(const NSUInteger[])o withRange:(NSRange)r
 {
     for (NSUInteger k = 0; k < r.length; k++) set_buf(self, NVG_RENDER_STAGE_OBJECT, b[k], o[k], r.location + k);
 }
 - (void)setObjectBytes:(const void *)bytes length:(NSUInteger)len atIndex:(NSUInteger)i
 {
-    nvg_render_set_bytes(_c, NVG_RENDER_STAGE_OBJECT, (uint32_t)i, bytes, len);
+    set_bytes(self, NVG_RENDER_STAGE_OBJECT, bytes, len, i);
 }
 /* threadgroup memory of an object function ([[threadgroup(n)]] sized by the encoder): the mesh variant is built with it
  * (air2nvvm --tg-len on the object stage), as setThreadgroupMemoryLength does for kernels */

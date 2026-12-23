@@ -29,4 +29,7 @@ for nm, f in (('rejilla', lambda x, y: float((x // 8 * 7 + y // 8 * 3) % 5)), ('
 PY
 "$B/bloques" "$B/rejilla.nvgp" "$B/suave.nvgp" | awk '{r[NR]=$6} END {if (r[1] < 3 || r[2] > 1.2) {print "bloques: FALLO", r[1], r[2]; exit 1} print "bloques: rejilla", r[1], "suave", r[2], "ok"}'
 rm -rf "$B"
+# pases.py: conversión de .nvgp y el segmento «binds» de passes-<pid>.txt
+python3 -I "$(dirname "$0")/pases.py" --prueba | tail -1 | grep -q "PASS" || { echo "pases.py: FALLO"; exit 1; }
+echo "pases.py: ok"
 rm -f "$T"

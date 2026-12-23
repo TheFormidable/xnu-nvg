@@ -44,9 +44,10 @@
 - (void)setBuffer:(id<MTLBuffer>)buffer offset:(NSUInteger)offset atIndex:(NSUInteger)index
 {
     [_cb keep:buffer];
+    NVGMTLPassDumpBuffer(self, 'k', index, buffer, offset);
     nvg_compute_set_buffer(_c, (uint32_t)index, buffer ? ((NVGMTLBuffer *)buffer).core : NULL, offset);
 }
-- (void)setBufferOffset:(NSUInteger)offset atIndex:(NSUInteger)index { nvg_compute_set_offset(_c, (uint32_t)index, offset); }
+- (void)setBufferOffset:(NSUInteger)offset atIndex:(NSUInteger)index { NVGMTLPassDumpOffset(self, 'k', index, offset); nvg_compute_set_offset(_c, (uint32_t)index, offset); }
 /* the stride of a stage-in layout of dynamic stride (MTLBufferLayoutStrideDynamic): the dispatch runs that variant */
 static void set_stride(uint32_t *strides, NSUInteger i, NSUInteger s) { if (i < 31) strides[i] = s > UINT32_MAX ? UINT32_MAX : (uint32_t)s; }
 - (void)setBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o attributeStride:(NSUInteger)s atIndex:(NSUInteger)i
@@ -84,6 +85,7 @@ static void set_stride(uint32_t *strides, NSUInteger i, NSUInteger s) { if (i < 
 }
 - (void)setBytes:(const void *)bytes length:(NSUInteger)length atIndex:(NSUInteger)index
 {
+    NVGMTLPassDumpBytes(self, 'k', index, bytes, length);
     nvg_compute_set_bytes(_c, (uint32_t)index, bytes, length);
 }
 - (void)setThreadgroupMemoryLength:(NSUInteger)length atIndex:(NSUInteger)index
