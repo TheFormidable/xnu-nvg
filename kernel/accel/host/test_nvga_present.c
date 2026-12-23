@@ -355,6 +355,26 @@ static void test_sem_shared(void)
     CHECK(K.ss_live[0] == 0 && strcmp(LOG, "ss_free rm_sem_unref:107 ") == 0);
 }
 
+/* the same semaphore at another index while the first holder is alive: the entry is reused, its holders still count */
+static void test_sem_reindexed(void)
+{
+    reset();
+    nvga_plane_add(&G, 1, 0, TASK_WS, &D1080, 1);
+    nvga_plane_add(&G, 2, 0, TASK_WS, &D1080, 2);
+    grant(1); grant(2);
+    struct nvga_hold_req h1 = { .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h1);
+    struct nvga_hold_req a1 = { .op = NVGA_HOLD_ARM, .surface = 1, .hold = h1.hold, .sem_client = WS_CLIENT, .sem_object = 7, .sem_index = 2, .value = 1 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a1);
+    struct nvga_hold_req h2 = { .op = NVGA_HOLD_OPEN, .surface = 2 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h2);
+    struct nvga_hold_req a2 = { .op = NVGA_HOLD_ARM, .surface = 2, .hold = h2.hold, .sem_client = WS_CLIENT, .sem_object = 7, .sem_index = 3, .value = 2 };
+    nvga_hold(&G, TASK_WS, WS_CLIENT, &a2);
+    CHECK(a1.status == NVGA_ST_OK && a2.status == NVGA_ST_OK);
+    R.sem[7] = 1; nvga_ready(&G, 1, 0);   /* the first holder lets go; the second still needs its import */
+    CHECK(nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK);
+    uint32_t refs[2], idx[2];
+    CHECK(nvga_pres_imports_to_do(&P, refs, idx, 2) == 1 && refs[0] == 107 && idx[0] == 3);
+}
+
 static void test_invalidate(void)
 {
     reset();
@@ -456,7 +476,7 @@ static void test_table_full(void)
 int main(void)
 {
     test_table_full();
-    test_formats(); test_arming(); test_sem_arm_forwarded(); test_waits_woken(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_invalidate();
+    test_formats(); test_arming(); test_sem_arm_forwarded(); test_waits_woken(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_sem_reindexed(); test_invalidate();
     printf("nvga present: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }
