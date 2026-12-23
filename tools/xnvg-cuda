@@ -141,7 +141,9 @@ gpu)
   start=$(date '+%Y-%m-%d %H:%M:%S')
   perl -e 'alarm shift; exec @ARGV' "$lim" "$@" && rc=0 || rc=$?
   [ $rc != 142 ] || echo "XNVG_CUDA: la orden no terminó en $lim s y se paró" >&2
-  x=$(log show --start "$start" --predicate 'eventMessage CONTAINS "Xid"' 2>/dev/null) || { x=; echo "XNVG_CUDA: aviso: no pude leer el registro del sistema, así que no sé si la tarjeta dio un error (Xid)" >&2; }
+  # macOS apunta en ese registro cada uso de `log` con sus argumentos: quien busque Xid a la vez deja una línea que lo
+  # nombra, y no es un error de la tarjeta
+  x=$(log show --start "$start" --predicate 'process != "log" AND eventMessage CONTAINS "Xid"' 2>/dev/null) || { x=; echo "XNVG_CUDA: aviso: no pude leer el registro del sistema, así que no sé si la tarjeta dio un error (Xid)" >&2; }
   x=$(printf '%s\n' "$x" | grep 'NVRM.*Xid' | tail -3 || true)
   [ -z "$x" ] || { echo "XNVG_CUDA FALLO: la tarjeta dio un error (Xid) mientras corría la orden:" >&2; echo "$x" >&2; exit 99; }
   exit $rc

@@ -44,6 +44,11 @@ jobs:
           tools/xnvg-cuda gpu -t 60 sh -c 'cat "$HOME/xnu-nvg-work/.gpu-lock/owner"' 2> "$RUNNER_TEMP/gpu.err" && rc=0 || rc=$?
           cat "$RUNNER_TEMP/gpu.err"; [ $rc = 0 ] && [ ! -s "$RUNNER_TEMP/gpu.err" ] && [ ! -e "$HOME/xnu-nvg-work/.gpu-lock" ]
           tools/xnvg-cuda gpu -t 2 sleep 30 && rc=0 || rc=$?; [ $rc = 142 ]
+          # macOS notes every run of `log`, with its arguments, in that same log: a command that looks there for Xid while
+          # it has the card is not an Xid (it counted as one on the Mac with the card)
+          tools/xnvg-cuda gpu -t 60 sh -c 'log show --last 2s --predicate "process == \"kernel\" AND eventMessage CONTAINS \"NVRM: Xid\"" > /dev/null 2>&1; sleep 3' 2> "$RUNNER_TEMP/gpu.err" && rc=0 || rc=$?
+          cat "$RUNNER_TEMP/gpu.err"; [ $rc = 0 ] && [ ! -s "$RUNNER_TEMP/gpu.err" ]
+          log show --last 3m --predicate 'process == "log" AND eventMessage CONTAINS "NVRM: Xid"' 2>/dev/null | grep -c 'log run' || echo "note: this macOS did not note that run of log, so the check above proves nothing here"
           # the example through it: with no driver it ends refused, and that is this command's result too
           tools/xnvg-cuda gpu -t 120 vendor-local/cuda-build/example/cmake/example && rc=0 || rc=$?; [ $rc = 4 ]
       - name: llama.cpp sin modificar

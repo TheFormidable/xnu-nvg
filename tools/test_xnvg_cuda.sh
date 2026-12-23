@@ -140,8 +140,16 @@ setup "$R3" NVG_VENDOR_ROOT="$T/v3"
 t "a checkout with a vendor-local of its own refuses to keep everything in another folder, before doing anything: its programs would look for the driver in the first (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps$got" ] && [ ! -e "$T/v3" ] && grep -q "NVG_VENDOR_ROOT" "$T/err"'
 
 # gpu: one command at a time on the card. Here the lock is a folder of the test, `log` (the system log) is a stand-in
-# that prints what the test left in $T/xid, and the wait between two looks at the lock is the test's.
-G=$T/lock; printf '#!/bin/sh\n[ ! -e "%s/no-log" ] || exit 1\ncat "%s/xid" 2>/dev/null\nexit 0\n' "$T" "$T" > "$T/bin/log"; chmod +x "$T/bin/log"
+# that prints what the test left in $T/xid, and the wait between two looks at the lock is the test's. Like the real one,
+# it also returns what the `log` program itself left there ($T/log-own), unless the predicate leaves that process out.
+G=$T/lock; cat > "$T/bin/log" <<EOF
+#!/bin/sh
+[ ! -e "$T/no-log" ] || exit 1
+cat "$T/xid" 2>/dev/null
+case "\$*" in *'process != "log"'*) ;; *) cat "$T/log-own" 2>/dev/null;; esac
+exit 0
+EOF
+chmod +x "$T/bin/log"
 gpu() { NVG_GPU_LOCK="$G" NVG_GPU_POLL="${poll:-0}" NVG_GPU_TRIES="${tries:-2}" run "$X" gpu "$@"; }
 NVG_GPU_OWNER="thread A" gpu sh -c 'echo "ran $*"; cat "$NVG_GPU_LOCK/owner"; exit 7' x a b
 t "gpu runs the command with its arguments and ends with its exit code" eval '[ "$rc" = 7 ] && grep -q "^ran a b$" "$T/out"'
@@ -164,6 +172,17 @@ t "when the system log cannot be read it says that it could not look for Xid, an
 rm -f "$T/no-log"
 gpu true
 t "and with a readable log and no Xid it has nothing to add" eval '[ "$rc" = 0 ] && [ ! -s "$T/err" ]'
+# macOS notes every run of `log` in the system log, with its arguments: this line is from the Mac, left by somebody
+# else's look for Xid while a command of ours ran. It names NVRM: Xid, and it is not an error of the card.
+cat > "$T/log-own" <<'EOF'
+2026-12-23 05:29:19.417063-0500 0x72127    Default     0x0                  49493  0    log: [com.apple.log:] log run noninteractively, parent: 49492 (bash), args: 'log' 'show' '--last' '2s' '--predicate' 'process == "kernel" AND eventMessage CONTAINS "NVRM: Xid"'
+EOF
+gpu true
+t "somebody's search of the system log for Xid, noted there by macOS, is not an Xid" eval '[ "$rc" = 0 ] && [ ! -s "$T/err" ]'
+echo "2026-12-23 01:02:03 kernel: (NVGRM) NVRM: Xid (PCI:0000:01:00): 31, pid=1, name=x" > "$T/xid"
+gpu true
+t "and a real one next to it still is, and is the line it shows" eval '[ "$rc" = 99 ] && grep -q "Xid (PCI:0000:01:00): 31" "$T/err" && no grep -q "log run" "$T/err"'
+rm -f "$T/xid" "$T/log-own"
 gpu
 t "without a command it says how to use it, and takes nothing" eval '[ "$rc" != 0 ] && grep -q "gpu" "$T/err" && [ ! -e "$G" ]'
 
@@ -194,9 +213,16 @@ git init -q "$A" && mkdir "$A/tools" && echo "LLAMA_COMMIT=$(git -C "$B" rev-par
 printf '#!/bin/sh\necho "$*" >> "%s/asked"\necho "${NVG_VENDOR_ROOT:-not set}" >> "%s/roots"\n[ ! -e "%s/fail-$1" ] || exit 1\n[ ! -e "%s/code-$1-$2" ] || exit "$(cat "%s/code-$1-$2")"\n' "$T" "$T" "$T" "$T" "$T" > "$A/tools/xnvg-cuda"; chmod +x "$A/tools/xnvg-cuda"
 git -C "$A" add . && git -C "$A" -c user.name=t -c user.email=t@t commit -qm xnu && git -C "$A" branch -qM rama
 printf '#!/bin/sh\necho "Filesystem 1G-blocks Used Available Capacity"; echo "/dev/disk1s1 465 300 $(cat "%s/free") 72%%"\n' "$T" > "$T/bin/df"
-printf '#!/bin/sh\n[ -e "%s/no-driver" ] || echo "    \\"xnvg-uvm\\" = \\"ready\\""\n' "$T" > "$T/bin/ioreg"; chmod +x "$T/bin/df" "$T/bin/ioreg"
+cat > "$T/bin/ioreg" <<EOF
+#!/bin/sh
+case "\$*" in
+*NVGAccelerator*) [ -e "$T/no-vram" ] || echo '    | "PerformanceStatistics" = {"Device Utilization %"=0,"vramUsedBytes"=7495483392,"vramFreeBytes"=640811008,"Temperature(C)"=46}';;
+*) [ -e "$T/no-driver" ] || echo '    "xnvg-uvm" = "ready"';;
+esac
+EOF
+chmod +x "$T/bin/df" "$T/bin/ioreg"
 echo 120 > "$T/free"; : > "$T/model.gguf"
-guia() { rm -f "$T/asked"; GUIA_DIR="$U" XNVG_REPO="$A" XNVG_REF=rama LLAMA_REPO="$B" MODELO="$T/model.gguf" run bash "$PG" "$@"; asked=$(cut -d' ' -f1,2 "$T/asked" 2>/dev/null | tr '\n' ',' ); last=$(tail -1 "$U/resultado/estado.txt" 2>/dev/null); }
+guia() { rm -f "$T/asked"; GUIA_DIR="$U" XNVG_REPO="$A" XNVG_REF=rama LLAMA_REPO="$B" MODELO="${modelo-$T/model.gguf}" run bash "$PG" "$@"; asked=$(cut -d' ' -f1,2 "$T/asked" 2>/dev/null | tr '\n' ',' ); last=$(tail -1 "$U/resultado/estado.txt" 2>/dev/null); }
 guia
 t "the guide without the card: setup, the example, llama.cpp configured and built with the guide's options, and it stops there (asked: $asked; last: $last)" eval '[ "$rc" = 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build," ] && [ "$last" = "FIN compilado (sin tarjeta)" ] && grep -q -- "-DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DLLAMA_BUILD_SERVER=OFF" "$T/asked" && grep -q -- "--target llama-completion test-backend-ops" "$T/asked"'
 t "every step is told to keep everything in the guide's own folder, whatever the machine or the environment has (told: $(sort -u "$T/roots" 2>/dev/null | tr "\n" " "))" eval '[ "$(sort -u "$T/roots")" = "$U/xnu-nvg/vendor-local" ]'
@@ -210,7 +236,20 @@ rm -f "$T/fail-test"; echo 1 > "$T/code-test-gpu"; guia gpu
 t "on the card, a check that fails goes on to the others, and the end names it (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build,test gpu,gpu -t,gpu -t," ] && [ "$last" = "FIN en la tarjeta falló: 6-gpu-ejemplo" ]'
 echo 99 > "$T/code-test-gpu"; guia gpu
 t "but after an Xid nothing else is sent to the card (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build,test gpu," ] && echo "$last" | grep -q "^FIN .*Xid.*6-gpu-ejemplo"'
-rm -f "$T/code-test-gpu"; rm -rf "$U"; echo 12 > "$T/free"; guia gpu
+rm -f "$T/code-test-gpu"; guia gpu
+t "before each check on the card it notes how much of the card's memory is free, as the driver publishes it ($(grep -c "memoria libre" "$U/resultado/estado.txt") notes)" eval '[ "$(tail -11 "$U/resultado/estado.txt" | grep -c "^memoria libre en la tarjeta: 611 MiB$")" = 3 ]'
+: > "$T/no-vram"; guia gpu
+t "and says so when the driver does not publish it, and goes on (last: $last)" eval '[ "$rc" = 0 ] && [ "$last" = "FIN todo" ] && [ "$(tail -11 "$U/resultado/estado.txt" | grep -c "^memoria libre en la tarjeta: no se sabe$")" = 3 ]'
+rm -f "$T/no-vram"
+# the model: the one named, or else the first .gguf of the Downloads folder
+mkdir -p "$T/home/Downloads"; : > "$T/home/Downloads/notes.txt"; : > "$T/home/Downloads/b.gguf"; : > "$T/home/Downloads/c.gguf"
+HOME="$T/home" modelo= guia gpu
+t "with no model named it takes the first .gguf of Downloads, and notes which (last: $last)" eval '[ "$rc" = 0 ] && [ "$last" = "FIN todo" ] && grep -q "llama-completion -m $T/home/Downloads/b.gguf" "$T/asked" && grep -q "^modelo: $T/home/Downloads/b.gguf$" "$U/resultado/estado.txt"'
+rm "$T/home/Downloads/"*.gguf; HOME="$T/home" modelo= guia gpu
+t "with none there either, the other two checks run and the end says how to name one (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build,test gpu,gpu -t," ] && [ "$last" = "FIN en la tarjeta falló: 8-gpu-modelo (sin modelo: MODELO=ruta.gguf)" ]'
+modelo="$T/gone.gguf" guia gpu
+t "and a named model that is not there is named in the end (last: $last)" eval '[ "$rc" != 0 ] && [ "$last" = "FIN en la tarjeta falló: 8-gpu-modelo (no está $T/gone.gguf)" ]'
+rm -rf "$U"; echo 12 > "$T/free"; guia gpu
 t "without room on the disk it starts nothing (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ -z "$asked" ] && [ ! -e "$U/xnu-nvg" ] && echo "$last" | grep -q "^FIN .*disco"'
 
 [ $fails = 0 ] && { echo "XNVG_CUDA_TOOL PASS $n checks"; exit 0; }
