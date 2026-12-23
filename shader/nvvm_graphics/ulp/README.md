@@ -1,5 +1,7 @@
 # ULP probe: Metal math precision through air2nvvm and NVIDIA's compiler
 
+> `s145/` se retiró el 23-dic-2026 (está en el historial antes de `1296b7e3`); las órdenes `s145/...` de estas notas son registro, no se ejecutan.
+
 Metal fixes the accuracy of its math functions (Metal Shading Language 4.1, section 8.4). Table 8.1 covers precise
 float, table 8.2 fast float and table 8.3 half. MetalTest builds with `-fno-fast-math`
 (`air.compile.fast_math_disable`), so its shaders use the precise table. This probe measures what air2nvvm emits

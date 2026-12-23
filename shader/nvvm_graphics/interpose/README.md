@@ -1,5 +1,7 @@
 # air2nvvm on the proprietary backend: the GLV interposer
 
+> `s145/` se retiró el 23-dic-2026 (está en el historial antes de `1296b7e3`); las órdenes `s145/...` de estas notas son registro, no se ejecutan.
+
 Research path only. It puts the NVVM SOLID that air2nvvm makes from Metal AIR into the stage-145 in-process
 driver, compiled by NVIDIA's own compiler inside the same VkDevice. The default path is unchanged: without
 `NVG_LINK_INTERPOSE` the loader behaves exactly as before.

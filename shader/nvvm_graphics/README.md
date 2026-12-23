@@ -1,5 +1,7 @@
 # AIR → NVVM gráfico (620.70.06)
 
+> `s145/` se retiró el 23-dic-2026 (está en el historial antes de `1296b7e3`); las órdenes `s145/...` de estas notas son registro, no se ejecutan.
+
 > **Nota (22-dic-2026):** Cuadernos de investigación de principios de diciembre. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
 
 **Fuente canónica (grupo G, 2026-12-03):** la rama `claude/air2nvvm` (que sale de `stage145-metal-proprietary`)

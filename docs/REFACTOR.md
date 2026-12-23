@@ -50,3 +50,8 @@ el propio seed: el grant siguiente lo tomaba por escritura de CPU y subía pági
 Sin confirmar en el Mac que `getUnlockSeed` sea ese contador. Sigue abierto el riesgo de escritura parcial sin
 page-off; `nvgaseedorder` se queda apagado. Los dos rastreadores del kext (`nv.seen` de la caché y `plane->seed`)
 deben quedar en uno.
+
+## Traductor y vídeo (hecho 23-dic, sin cambio de salida)
+- `air2nvvm.cpp` -> `air2nvvm/src/` (fases en `translation.h`, orden en `translate.cpp`): 1388 traducciones idénticas;
+  compila en macOS (CI «Compilar paquete», módulo air2nvvm PASS).
+- `metal/video`: `nvg_vdec*.c` y `nvg_venc*.c`; `test_video.sh` PASS. Sin validar en GPU ni compilar el plugin VT en macOS.
