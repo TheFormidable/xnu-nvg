@@ -1,0 +1,13 @@
+# Registro 22-dic (arranque 18:27), WebKit.GPU sin NVGMetal
+21:41:29.105 (Sandbox) [com.apple.sandbox.reporting:violation] Sandbox: com.apple.WebKit.GPU(41698) deny(1) file-map-executable /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal
+21:41:29.106 com.apple.WebKit.GPU: (CoreFoundation) [com.apple.CFBundle:loading] Error loading /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (59):  dlopen(/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal, 0x0109): tried: '/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal' (file system sandbox blocked mmap() of '/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal'), '/System/Volumes/Preboot/Cryptexes/OS/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal' (no such file), '/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal' (file system sandbox blocked mmap() of '/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal')
+21:41:29.106 com.apple.WebKit.GPU: (CoreFoundation) [com.apple.CFBundle:loading] Error loading /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal (59):  dlopen(/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal, 0x0109): tried: '/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal' (file system sandbox blocked mmap() of '/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal'), '/System/Volumes/Preboot/Cryptexes/OS/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal' (no such file), '/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal' (file system sandbox blocked mmap() of '/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal')
+# procesos WebKit.GPU denegados desde el arranque:
+com.apple.WebKit.GPU(10696) deny(1) file-map-executable
+com.apple.WebKit.GPU(10699) deny(1) file-map-executable
+com.apple.WebKit.GPU(10962) deny(1) file-map-executable
+com.apple.WebKit.GPU(23642) deny(1) file-map-executable
+com.apple.WebKit.GPU(32409) deny(1) file-map-executable
+com.apple.WebKit.GPU(41698) deny(1) file-map-executable
+com.apple.WebKit.GPU(677) deny(1) file-map-executable
+com.apple.WebKit.GPU(685) deny(1) file-map-executable
