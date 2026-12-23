@@ -138,6 +138,8 @@ jobs:
           if gh release view "$TAG" --json isDraft -q .isDraft >/dev/null 2>&1; then
             [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
             gh release upload "$TAG" "$RUNNER_TEMP"/out/* --clobber
+            # a run that built only some engines must not leave the others out of SHA256SUMS
+            mkdir all && gh release download "$TAG" -p '*.tar.gz' -D all && (cd all && sha256sum *.tar.gz > SHA256SUMS) && gh release upload "$TAG" all/SHA256SUMS --clobber
           else
             gh release create "$TAG" --draft --prerelease --title "Motores de IA para Mac Intel 0.1" --notes-file notas.md "$RUNNER_TEMP"/out/*
           fi
