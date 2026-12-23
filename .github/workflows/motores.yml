@@ -84,7 +84,7 @@ jobs:
           python3 - "$O/discover/llama_server.go" <<'PY2'
           import sys; p=sys.argv[1]; s=open(p).read(); a='if !cudaArchSet[cc.arch] {'
           assert s.count(a)==1, 'Ollama changed its CUDA architecture filter'
-          open(p,'w').write(s.replace(a,'if !cudaArchSet[cc.arch] && !(cudaArchSet[900] && cc.arch > 900) {'))
+          open(p,'w').write(s.replace(a,'if n, _ := strconv.Atoi(cc.arch); !cudaArchSet[cc.arch] && !(cudaArchSet["900"] && n > 900) {'))
           PY2
           tools/xnvg-cuda cmake -S "$O/llama/server" -B "$O/build-server" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
             -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DCMAKE_CUDA_ARCHITECTURES=90 \
