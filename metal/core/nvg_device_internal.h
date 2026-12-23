@@ -144,6 +144,8 @@ struct nvg_device {
     struct nvg_allocator *alloc;
     PFN_vkSetDeviceMemoryPriorityEXT set_priority;   /* loaded on first use */
     uint64_t pool_ms;                 /* last time the allocator's pool followed the card's room (mu) */
+    uint64_t rm_ms;                   /* last read of the RM's VRAM figures (nvg_dev_rm_vram, mu) */
+    uint64_t rm_total, rm_free;       /* NVGAccelerator PerformanceStatistics: used + free, free (0 = not known) */
     struct nvg_rid_table *rids;
     struct mapping *maps; size_t nmaps, capmaps;
     struct deferred *def; size_t ndef, capdef;

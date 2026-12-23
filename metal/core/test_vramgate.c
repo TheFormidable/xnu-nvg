@@ -25,6 +25,33 @@ int main(void)
     CHECK(nvg_vg_should_spill(MB(10), b8, b8 + MB(5), MB(512)) == 1);                  /* usage over budget */
     CHECK(nvg_vg_shortfall(MB(10), b8, MB(1000), MB(512)) == 0);
     CHECK(nvg_vg_shortfall(MB(10), b8, b8 - MB(500), MB(512)) == MB(22));
+    /* the RM's figures (K1 reinicio22: Vulkan heap 8151 MiB, RM 7759 MiB) */
+    {
+        const uint64_t heap = MB(8151), rmt = MB(7759);
+        CHECK(nvg_vg_rm_gap(heap, rmt) == MB(392));
+        CHECK(nvg_vg_rm_gap(heap, 0) == 0 && nvg_vg_rm_gap(rmt, heap) == 0);
+        /* budget says 1000 free; the gap takes 392; the RM snapshot says 2000: 608 really free */
+        CHECK(nvg_vg_real_free(heap, heap - MB(1000), heap, rmt, MB(2000)) == MB(608));
+        /* the RM snapshot is smaller: it wins */
+        CHECK(nvg_vg_real_free(heap, heap - MB(1000), heap, rmt, MB(300)) == MB(300));
+        /* RM not known: the budget alone, as before */
+        CHECK(nvg_vg_real_free(heap, heap - MB(1000), heap, 0, 0) == MB(1000));
+        CHECK(nvg_vg_real_free(heap, heap - MB(100), heap, rmt, MB(2000)) == 0);   /* the gap eats it all */
+        /* pressure: under 1 GiB really free the headroom is at least 512 MiB; an explicit override is kept */
+        CHECK(nvg_vg_pressure_headroom(MB(64), MB(1023), 0) == MB(512));
+        CHECK(nvg_vg_pressure_headroom(MB(64), MB(1024), 0) == MB(64));
+        CHECK(nvg_vg_pressure_headroom(MB(600), MB(100), 0) == MB(600));
+        CHECK(nvg_vg_pressure_headroom(MB(64), MB(100), 1) == MB(64));
+        /* the case of reinicio22: budget-usage 900 MiB, headroom 1/16 ~ 509 MiB, a 4 MiB texture. Before: admitted
+         * (4 + 509 <= 900). With the RM: 900 - 392 = 508 really free, under pressure: 4 + 512 > 508, spilled. */
+        const uint64_t head = nvg_vg_headroom(heap, 0);
+        CHECK(nvg_vg_should_spill(MB(4), heap, heap - MB(900), head) == 0);
+        CHECK(nvg_vg_should_spill_rm(MB(4), heap, heap - MB(900), heap, rmt, MB(3000), head, 0) == 1);
+        CHECK(nvg_vg_should_spill_rm(MB(4), heap, heap - MB(900), heap, 0, 0, head, 0) == 0);   /* no RM: as before */
+        CHECK(nvg_vg_should_spill_rm(MB(4), heap, MB(1000), heap, rmt, MB(6000), head, 0) == 0); /* plenty free */
+        CHECK(nvg_vg_should_spill_rm(NVG_VG_MIN_GATED - 1, heap, heap, heap, rmt, 0, head, 0) == 0);   /* tiny: never */
+        CHECK(nvg_vg_should_spill_rm(MB(4), 0, 0, heap, rmt, MB(10), head, 0) == 0);   /* no budget: never */
+    }
     CHECK(nvg_vg_enabled(NULL, 0) == 1);                        /* on by default in apps */
     CHECK(nvg_vg_enabled("", 0) == 1);
     CHECK(nvg_vg_enabled("0", 0) == 0);                          /* NVG_VRAM_GATE=0 */

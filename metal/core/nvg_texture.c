@@ -662,6 +662,10 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         r = type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : gated ? VK_ERROR_OUT_OF_DEVICE_MEMORY : nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
         if (r && !gated && type >= 0 && rc_give_back(d, td))   /* refused: try once more without what is parked */
             r = nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
+        if (r && !gated && type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type)) {
+            nvg_dev_make_room(d);   /* and without the pool's kept blocks */
+            r = nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
+        }
         if (r && type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type)) {
             /* as the reference driver does when VRAM is full: the image goes to system memory (slower, still correct) and the
              * window keeps compositing instead of the texture failing. Collect+retry already ran in the allocator. */
@@ -701,6 +705,14 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         p->bytes = mr.size;
     }
     r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, (uint64_t)memory), offset);
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && own) {
+        /* K1 reinicio22 (No Man's Sky, MetalFX): the bind's own VIDMEM (64 KiB from the RM) was refused even for 32x32
+         * images, and in system memory too. What is parked and what the pool keeps go back first, then the same bind
+         * again, before it moves to system memory below. */
+        rc_give_back(d, td);
+        nvg_dev_make_room(d);
+        r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, (uint64_t)memory), offset);
+    }
     if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && own && p->vram) {
         /* the memory was given but the bind itself still needs VRAM the card no longer has (No Man's Sky, reinicio12: 45
          * binds answered -2 and a frozen game): as when the allocation is refused, the image goes to system memory */
@@ -718,7 +730,27 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
             } else nvg_dev_free_memory(d, &al2);
         }
     }
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && own && !p->vram) {
+        /* already in system memory (the soft gate sent it there) and its bind refused: with the room made above, the card
+         * is asked after all, as the gate does when system memory fails */
+        int vt = nvg_dev_pick_type(d, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+        uint64_t g = td->granularity, align = mr.alignment > g ? mr.alignment : g;
+        struct nvg_allocation al2;
+        if (vt >= 0 && nvg_dev_type_device_local(d, (uint32_t)vt) && !nvg_dev_alloc_memory(d, (uint32_t)vt, p->bytes, align, &al2, NULL)) {
+            r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, al2.memory), al2.offset);
+            if (!r) {
+                nvg_dev_free_memory(d, &t->al);
+                t->al = al2; memory = (VkDeviceMemory)al2.memory; offset = al2.offset; p->vram = 1;
+            } else nvg_dev_free_memory(d, &al2);
+        }
+    }
     if (r) {
+        if (own) {
+            char held[256];
+            nvg_dev_mem_note(d, held, sizeof held);
+            fprintf(stderr, "nvg: image %ux%u %s: bind refused (%d) after giving back what was kept, %s memory; device %s\n",
+                    desc->width, desc->height, ic.fmt.name, r, p->vram ? "video" : "system", held);
+        }
         nvg_say(why, n, "vkBindImageMemory: %d", r);
         goto fail;
     }

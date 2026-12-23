@@ -19,6 +19,10 @@ int nvg_texture_levels_table(struct nvg_cmd *, int, uint64_t *) __attribute__((w
 #include <unistd.h>
 #ifdef __APPLE__
 #include "../../include/nvg_log.h"
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#include <IOKit/IOKitLib.h>
+#endif
 #endif
 
 /* types shared with the other nvg-core files: nvg_device_internal.h */
@@ -268,6 +272,84 @@ static int heap_budget(struct nvg_device *d, uint32_t type, uint64_t *budget, ui
     return *budget != 0;
 }
 
+/* The RM's VRAM figures for the card. Source: NVGAccelerator's PerformanceStatistics, vramUsedBytes and vramFreeBytes,
+ * which the kext reads from the RM (NV2080_CTRL_CMD_FB_GET_INFO_V2, heap size and heap free) every 250 ms
+ * (kernel/accel/kext/nvga_fam_perf_core.h); the same keys nvg-smi --ioreg prints. Read at most every 250 ms here too.
+ * 0 when not known (no NVGA, no keys yet, not macOS): then the budget alone decides, as before. */
+static int rm_vram_read(uint64_t *total, uint64_t *free_b)
+{
+#ifdef __APPLE__
+    int ok = 0;
+    io_service_t s = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("NVGAccelerator"));
+    if (!s) return 0;
+    CFTypeRef p = IORegistryEntryCreateCFProperty(s, CFSTR("PerformanceStatistics"), kCFAllocatorDefault, 0);
+    IOObjectRelease(s);
+    if (p && CFGetTypeID(p) == CFDictionaryGetTypeID()) {
+        CFTypeRef u = CFDictionaryGetValue((CFDictionaryRef)p, CFSTR("vramUsedBytes"));
+        CFTypeRef f = CFDictionaryGetValue((CFDictionaryRef)p, CFSTR("vramFreeBytes"));
+        int64_t uv = 0, fv = 0;
+        if (u && f && CFGetTypeID(u) == CFNumberGetTypeID() && CFGetTypeID(f) == CFNumberGetTypeID() &&
+            CFNumberGetValue((CFNumberRef)u, kCFNumberSInt64Type, &uv) && CFNumberGetValue((CFNumberRef)f, kCFNumberSInt64Type, &fv) &&
+            uv >= 0 && fv >= 0 && uv + fv > 0) {
+            *total = (uint64_t)uv + (uint64_t)fv; *free_b = (uint64_t)fv; ok = 1;
+        }
+    }
+    if (p) CFRelease(p);
+    return ok;
+#else
+    (void)total; (void)free_b;
+    return 0;
+#endif
+}
+
+static uint64_t now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+}
+
+/* the RM's total and free (0, 0 when not known); `fresh` forces a read (after a refusal) */
+static void nvg_dev_rm_vram(struct nvg_device *d, uint64_t *total, uint64_t *free_b, int fresh)
+{
+    const uint64_t now = now_ms();
+    pthread_mutex_lock(&d->mu);
+    const int due = fresh || !d->rm_ms || now - d->rm_ms >= 250;
+    if (due) d->rm_ms = now;
+    pthread_mutex_unlock(&d->mu);
+    if (due) {
+        uint64_t t = 0, f = 0;
+        if (!rm_vram_read(&t, &f)) t = f = 0;
+        pthread_mutex_lock(&d->mu);
+        d->rm_total = t; d->rm_free = f;
+        pthread_mutex_unlock(&d->mu);
+    }
+    pthread_mutex_lock(&d->mu);
+    *total = d->rm_total; *free_b = d->rm_free;
+    pthread_mutex_unlock(&d->mu);
+}
+
+static uint64_t type_heap_size(const struct nvg_device *d, uint32_t type)
+{
+    if (type >= d->mem.memoryTypeCount) return 0;
+    const uint32_t h = d->mem.memoryTypes[type].heapIndex;
+    return h < d->mem.memoryHeapCount ? d->mem.memoryHeaps[h].size : 0;
+}
+
+uint32_t nvg_dev_make_room(struct nvg_device *d)
+{
+    uint32_t n = 0;
+    uint64_t t, f;
+    nvg_device_collect(d);
+    if (d->alloc) {
+        pthread_mutex_lock(&d->mu);
+        n = nvg_alloc_trim(d->alloc);
+        pthread_mutex_unlock(&d->mu);
+    }
+    nvg_dev_rm_vram(d, &t, &f, 1);
+    return n;
+}
+
 /* 1 when an allocation of `size` in a device-local type should go to system memory instead. First the dead memory is
  * collected (releases wait for their commit), then the figures are read again; who is gated is nvg_vg_enabled
  * (NVG_VRAM_GATE) and NVG_VRAM_HEADROOM_MB sets the headroom. */
@@ -278,11 +360,14 @@ int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
     const uint64_t head_mb = h ? (uint64_t)strtoull(h, NULL, 10) : 0;
     if (!nvg_vg_enabled(getenv("NVG_VRAM_GATE"), d->ws) || !nvg_dev_type_device_local(d, type) || size < NVG_VG_MIN_GATED) return 0;
     if (!heap_budget(d, type, &budget, &usage)) return 0;
+    uint64_t rm_total, rm_free;
+    const uint64_t heap = type_heap_size(d, type);
+    nvg_dev_rm_vram(d, &rm_total, &rm_free, 0);
     head = nvg_vg_headroom(budget, head_mb);
-    if (!nvg_vg_should_spill(size, budget, usage, head)) return 0;
+    if (!nvg_vg_should_spill_rm(size, budget, usage, heap, rm_total, rm_free, head, head_mb != 0)) return 0;
     nvg_device_collect(d);
     if (!heap_budget(d, type, &budget, &usage)) return 0;
-    return nvg_vg_should_spill(size, budget, usage, head);
+    return nvg_vg_should_spill_rm(size, budget, usage, heap, rm_total, rm_free, head, head_mb != 0);
 }
 
 int nvg_dev_type_device_local(const struct nvg_device *d, uint32_t type)
@@ -319,7 +404,9 @@ uint64_t nvg_device_working_set(struct nvg_device *d)
         heap = d->mem.memoryHeaps[d->mem.memoryTypes[type].heapIndex].size;
         (void)heap_budget(d, type, &budget, &usage);
     }
-    return nvg_mm_working_set(heap, budget, e && *e, e && *e ? (uint64_t)atoll(e) : 0);
+    uint64_t rm_total, rm_free;
+    nvg_dev_rm_vram(d, &rm_total, &rm_free, 0);
+    return nvg_mm_working_set_rm(heap, budget, rm_total, e && *e, e && *e ? (uint64_t)atoll(e) : 0);
 }
 /* the allocator's pool of empty blocks follows the room on the card; at most every 100 ms */
 static void pool_tune(struct nvg_device *d)
@@ -1536,6 +1623,10 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
     }
     if (e) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return e < 0 ? (VkResult)e : VK_ERROR_OUT_OF_DEVICE_MEMORY; }
     r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset);
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY) {   /* K1 reinicio22: room first (collect, the pool's blocks), the same bind again */
+        nvg_dev_make_room(d);
+        r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset);
+    }
     if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && nvg_dev_type_device_local(d, al->memory_type)) {
         /* the bind itself needs VRAM the card no longer has: the buffer goes to system memory, as above */
         const VkMemoryPropertyFlags host = d->mem.memoryTypes[al->memory_type].propertyFlags &
@@ -1551,6 +1642,9 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
         }
     }
     if (r) {
+        if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY)
+            fprintf(stderr, "nvg: buffer of %llu bytes: bind refused (%d) after making room, in video and system memory\n",
+                    (unsigned long long)mr.size, r);
         d->vk.DestroyBuffer(d->dev, *buf, NULL);
         pthread_mutex_lock(&d->mu); nvg_free(d->alloc, al); pthread_mutex_unlock(&d->mu);
         return r;

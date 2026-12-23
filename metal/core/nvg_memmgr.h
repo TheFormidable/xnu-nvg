@@ -53,6 +53,16 @@ static inline uint64_t nvg_mm_working_set(uint64_t heap, uint64_t budget, int ha
     return all > m ? all - m : all;
 }
 
+/* The same with the RM's figure for the card (rm_total, 0 = not known): the part of the Vulkan heap the RM does not
+ * have (heap - rm_total, K1 reinicio22: 8151 against 7759 MiB) is not offered to the app. No fixed margin here: the
+ * gate's pressure headroom (nvg_vramgate.h) is not part of the working set. */
+static inline uint64_t nvg_mm_working_set_rm(uint64_t heap, uint64_t budget, uint64_t rm_total, int have_override, uint64_t override_mb)
+{
+    const uint64_t gap = rm_total && heap > rm_total ? heap - rm_total : 0;
+    if (gap) { heap -= gap; budget = budget > gap ? budget - gap : (budget ? 1 : 0); }
+    return nvg_mm_working_set(heap, budget, have_override, override_mb);
+}
+
 /* How many empty blocks the allocator may keep, given the heap's budget and usage (budget 0 = unknown: the default). */
 static inline uint32_t nvg_mm_pool_target(uint64_t budget, uint64_t usage, uint64_t block_bytes)
 {
