@@ -70,6 +70,14 @@ for m in "$RT"/nvg-optional-*.manifest; do
 done
 mkdir -p "$DST/Contents/vendor-local"
 cp -RL "$VEND" "$DST/Contents/vendor-local/$drv"
+# NVG_VENDOR_LIKE=DIR: pack only the vendor files DIR also has (another package's copy), leaving out whatever else
+# was put into vendor-local, e.g. CUDA toolkit libraries of another job (23-dic: 5 GB of them got into a bundle)
+if [ -n "${NVG_VENDOR_LIKE:-}" ]; then
+  [ -d "$NVG_VENDOR_LIKE" ] || { echo "NVGMETAL_PACK NO_VENDOR_LIKE: $NVG_VENDOR_LIKE"; exit 2; }
+  (cd "$DST/Contents/vendor-local/$drv" && find . -type f | while IFS= read -r f; do
+    [ -f "$NVG_VENDOR_LIKE/$f" ] || { rm -f "$f"; echo "NVGMETAL_PACK LEFT_OUT ${f#./}"; }
+  done)
+fi
 # what was packed, for whoever reads an installed bundle later
 {
   echo "NVGMetal.bundle packed $(date -u +%Y-%m-%dT%H:%M:%SZ)"
