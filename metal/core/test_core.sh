@@ -33,6 +33,10 @@ rm -f "$out.tool" "$out.glvc"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.vg" "$here/test_vramgate.c" && "$out.vg" || { rm -f "$out.vg"; exit 1; }
 rm -f "$out.vg"
+# the placement chain of images and buffers (nvg_place.h)
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.pl" "$here/test_place.c" && "$out.pl" > /dev/null && echo "test_place PASS" || { echo "test_place FAIL"; rm -f "$out.pl"; exit 1; }
+rm -f "$out.pl"
 # M32: the frame-rate limiter (setting and pacing)
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.fl" "$here/test_fps_limit.c" && "$out.fl" || { rm -f "$out.fl"; exit 1; }
