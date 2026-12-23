@@ -1,0 +1,25 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 15:57:20.448 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #1: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:20.541 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer of 67108864 bytes SPILLED to system memory (type 1 -> 0): soft VRAM gate (1 so far)
+2026-12-23 15:57:20.635 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #2: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:20.729 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer of 67108864 bytes SPILLED to system memory (type 1 -> 0): soft VRAM gate (2 so far)
+2026-12-23 15:57:20.823 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:20.916 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer of 67108864 bytes SPILLED to system memory (type 1 -> 0): soft VRAM gate (3 so far)
+2026-12-23 15:57:21.009 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:21.102 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer of 67108864 bytes SPILLED to system memory (type 1 -> 0): soft VRAM gate (4 so far)
+2026-12-23 15:57:21.196 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #5: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:21.291 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer of 67108864 bytes SPILLED to system memory (type 1 -> 0): soft VRAM gate (5 so far)
+2026-12-23 15:57:21.383 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #6: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:21.478 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer of 67108864 bytes SPILLED to system memory (type 1 -> 0): soft VRAM gate (6 so far)
+2026-12-23 15:57:21.571 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:21.675 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer of 67108864 bytes SPILLED to system memory (type 1 -> 0): soft VRAM gate (7 so far)
+2026-12-23 15:57:21.768 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #8: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:21.862 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer of 67108864 bytes SPILLED to system memory (type 1 -> 0): soft VRAM gate (8 so far)
+2026-12-23 15:57:21.962 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #9: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:22.152 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #10: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:22.362 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #11: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:22.559 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #12: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:22.756 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #13: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:22.953 Df vramgate[41820:6fc10] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #14: nvg: image 4096x4096 RGBA8Unorm SPILLED to system memory (67108864 bytes): soft VRAM gate
+2026-12-23 15:57:24.293 Df vramgate[42406:7017b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #1: nvg: image 256x256 RGBA8Unorm SPILLED to system memory (262144 bytes): soft VRAM gate
+2026-12-23 15:57:24.947 Df log[42417:701ac] [com.apple.log:] log run noninteractively, parent: 34806 (bash), args: '/usr/bin/log' 'show' '--start' '2026-12-23 15:57:12' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "SPILLED" OR eventMessage CONTAINS "HEAP32_REFUSED"'
