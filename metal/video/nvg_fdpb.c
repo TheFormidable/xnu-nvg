@@ -40,9 +40,3 @@ int nvg_fdpb_hold(nvg_fdpb *f, int slot, int delta)
     if (f->held[slot] < 0) { f->held[slot] = 0; return -1; }
     return 0;
 }
-
-int nvg_fdpb_in_use(const nvg_fdpb *f)
-{
-    for (int s = 0; s < f->nslots; s++) if (slot_used(f, s)) return 1;
-    return 0;
-}

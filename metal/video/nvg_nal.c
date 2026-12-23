@@ -46,28 +46,6 @@ long nvg_lenpfx_split(const uint8_t *buf, size_t n, int ls, nvg_nal *out, size_t
     return (long)cnt;
 }
 
-size_t nvg_lenpfx_to_annexb(const uint8_t *buf, size_t n, int ls, uint8_t *out, size_t cap, size_t *offs, size_t max_offs, size_t *noffs)
-{
-    size_t i = 0, o = 0, k = 0;
-    if (ls < 1 || ls > 4) return 0;
-    while (i < n) {
-        if (i + (size_t)ls > n) return 0;
-        size_t len = 0;
-        for (int j = 0; j < ls; j++) len = (len << 8) | buf[i + j];
-        if (len > n - i - (size_t)ls) return 0;
-        if (len) {
-            if (o + 4 + len > cap) return 0;
-            if (offs && k < max_offs) offs[k] = o;
-            k++;
-            out[o++] = 0; out[o++] = 0; out[o++] = 0; out[o++] = 1;
-            memcpy(out + o, buf + i + ls, len); o += len;
-        }
-        i += (size_t)ls + len;
-    }
-    if (noffs) *noffs = k;
-    return o;
-}
-
 static int add(nvg_ps_list *o, const uint8_t *p, size_t len)
 {
     if (o->count >= NVG_MAX_PS_NALS) return -1;

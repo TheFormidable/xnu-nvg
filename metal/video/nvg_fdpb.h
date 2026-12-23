@@ -22,5 +22,4 @@ void nvg_fdpb_done(nvg_fdpb *f, int slot);         /* the decode of the slot end
 void nvg_fdpb_map(nvg_fdpb *f, int name, int slot);/* name now refers to slot (-1 clears) */
 void nvg_fdpb_refresh(nvg_fdpb *f, unsigned flags, int slot);   /* every name whose bit is set refers to slot */
 int nvg_fdpb_hold(nvg_fdpb *f, int slot, int delta);
-int nvg_fdpb_in_use(const nvg_fdpb *f);            /* any slot referenced, held or busy */
 #endif

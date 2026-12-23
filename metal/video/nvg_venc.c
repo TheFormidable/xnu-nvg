@@ -678,7 +678,7 @@ static void fill_av1(nvg_venc *e, fctl *f, int idr, int setup, int32_t order)
     h->sbw[0] = (uint16_t)((mi_cols + sb4 - 1) / sb4 - 1); h->sbh[0] = (uint16_t)((mi_rows + sb4 - 1) / sb4 - 1);
     h->tile.flags.uniform_tile_spacing_flag = 1; h->tile.TileCols = 1; h->tile.TileRows = 1; h->tile.tile_size_bytes_minus_1 = 3;
     h->tile.pMiColStarts = h->mi_col; h->tile.pMiRowStarts = h->mi_row; h->tile.pWidthInSbsMinus1 = h->sbw; h->tile.pHeightInSbsMinus1 = h->sbh;
-    h->quant.base_q_idx = (uint8_t)(e->cfg.rate_control ? e->cfg.qp : e->cfg.qp);
+    h->quant.base_q_idx = (uint8_t)e->cfg.qp;
     h->lf.flags.loop_filter_delta_enabled = 1;
     h->lf.loop_filter_level[0] = h->lf.loop_filter_level[1] = (uint8_t)(e->cfg.qp / 6 > 63 ? 63 : e->cfg.qp / 6);
     h->lf.loop_filter_level[2] = h->lf.loop_filter_level[3] = h->lf.loop_filter_level[0] / 2;

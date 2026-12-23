@@ -20,7 +20,6 @@ long nvg_lenpfx_split(const uint8_t *buf, size_t n, int nal_len_size, nvg_nal *o
 
 /* Rewrites a length-prefixed sample as Annex B (4-byte start codes) into out (capacity cap). Returns bytes written, or 0
  * when it does not fit or the sample is malformed. When offs is not NULL it receives each NAL's start-code offset. */
-size_t nvg_lenpfx_to_annexb(const uint8_t *buf, size_t n, int nal_len_size, uint8_t *out, size_t cap, size_t *offs, size_t max_offs, size_t *noffs);
 
 /* avcC (ISO 14496-15) and hvcC extradata: collects the parameter-set NALs (as pointers into the extradata) and the NAL
  * length size. Returns 0 on success. */
