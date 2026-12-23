@@ -314,6 +314,19 @@ int nvg_dev_alloc_memory(struct nvg_device *d, uint32_t type, uint64_t size, uin
 /* What the device's allocator holds, for a refusal's reason: "in use ... MiB in ... allocations, ... blocks, ... dedicated". */
 void nvg_dev_mem_note(struct nvg_device *d, char *buf, size_t n);
 void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al);
+/* Placement (nvg_place.h, the one chain for images and buffers): memory of `type` (or system memory, or video memory again)
+ * for a resource that `bind` binds to it; give_back (may be NULL) returns what the package keeps parked before room is made.
+ * 0 with *al (and *map when host visible, *in_vram) set and bound; the driver's error, after one line on stderr, when
+ * nothing could be found. The caller must not hold d->mu. */
+struct nvg_dev_place_req {
+    uint32_t type, type_bits;
+    uint64_t size, align;
+    int (*bind)(void *ctx, VkDeviceMemory memory, uint64_t offset);
+    void (*give_back)(struct nvg_device *d, void *ctx);
+    void *ctx;
+    const char *what;   /* for the SPILLED and refused lines: "image 512x512 BC7_RGBAUnorm", "buffer" */
+};
+int nvg_dev_place(struct nvg_device *d, const struct nvg_dev_place_req *q, struct nvg_allocation *al, void **map, int *in_vram);
 /* fn(d, arg) once the physical queue completed everything submitted so far (at once if nothing is in flight), run
  * without d->mu held (fn may free memory). 0, or -1 on no memory (fn was not queued). */
 int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void *), void *arg);

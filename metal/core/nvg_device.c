@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core device layer (nvg_device.h). */
 #include "nvg_device_internal.h"
+#include "nvg_place.h"
 #include "nvg_memmgr.h"
 #include "nvg_vramgate.h"
 #include "nvg_facade_flush.h"
@@ -1059,6 +1060,69 @@ void nvg_dev_free_memory(struct nvg_device *d, const struct nvg_allocation *al)
     pthread_mutex_lock(&d->mu);
     nvg_free(d->alloc, al);
     pthread_mutex_unlock(&d->mu);
+}
+
+/* ---- placement: one chain for images and buffers (nvg_place.h) ------------------------------------------------------ */
+struct place_ctx { struct nvg_device *d; const struct nvg_dev_place_req *q; int sys; };
+static int pl_device_local(void *x, uint32_t type) { return nvg_dev_type_device_local(((struct place_ctx *)x)->d, type); }
+static int pl_gate(void *x, uint32_t type, uint64_t size) { return nvg_dev_vram_gate(((struct place_ctx *)x)->d, type, size); }
+static int pl_sys_type(void *x) { return ((struct place_ctx *)x)->sys; }
+static int pl_alloc(void *x, uint32_t type, struct nvg_place_alloc *a)
+{
+    struct place_ctx *c = x;
+    a->type = type; a->map = NULL;
+    return nvg_dev_alloc_memory(c->d, type, c->q->size, c->q->align, &a->al, &a->map);
+}
+static void pl_free(void *x, struct nvg_place_alloc *a) { nvg_dev_free_memory(((struct place_ctx *)x)->d, &a->al); }
+static int pl_bind(void *x, const struct nvg_place_alloc *a)
+{
+    struct place_ctx *c = x;
+    return c->q->bind(c->q->ctx, nvg_dev_memory(c->d, a->al.memory), a->al.offset);
+}
+static void pl_make_room(void *x)
+{
+    struct place_ctx *c = x;
+    if (c->q->give_back) c->q->give_back(c->d, c->q->ctx);   /* what the package keeps parked goes back first */
+    nvg_dev_make_room(c->d);
+}
+int nvg_dev_place(struct nvg_device *d, const struct nvg_dev_place_req *q, struct nvg_allocation *al, void **map, int *in_vram)
+{
+    atomic_store_explicit(&d->mem_ms, mono_ms(), memory_order_relaxed);   /* the process is working: its pool is in use */
+    /* system memory with the type's own host access (a Shared buffer stays mapped; a Private resource has none) */
+    const VkMemoryPropertyFlags host = q->type < d->mem.memoryTypeCount ? d->mem.memoryTypes[q->type].propertyFlags &
+                                       (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) : 0;
+    int sys = nvg_dev_pick_type(d, q->type_bits, host, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (sys >= 0 && nvg_dev_type_device_local(d, (uint32_t)sys)) sys = -1;
+    struct place_ctx c = { d, q, sys };
+    const struct nvg_place_ops o = { &c, pl_device_local, pl_gate, pl_sys_type, pl_alloc, pl_free, pl_bind, pl_make_room };
+    struct nvg_place_alloc a;
+    memset(&a, 0, sizeof a);
+    const struct nvg_place_result r = nvg_place(&o, q->type, q->size, &a);
+    const char *what = q->what ? q->what : "resource";
+    if (r.err) {
+        char held[256];
+        nvg_dev_mem_note(d, held, sizeof held);
+        fprintf(stderr, "nvg: %s (%llu bytes): refused (%d) after %d room(s), video %s, system %s; device %s\n", what,
+                (unsigned long long)q->size, r.err, r.rooms, r.tried_vram ? "tried" : "not tried", r.tried_sys ? "tried" : "not tried", held);
+        return r.err;
+    }
+    if (r.why != NVG_PLACE_VRAM && r.why != NVG_PLACE_HOST) {
+        static _Atomic unsigned spilled;
+        const unsigned k = atomic_fetch_add(&spilled, 1);
+        const int to_sys = r.why != NVG_PLACE_VRAM_BIND;
+        if (k < 8 || !(k & (k + 1))) {
+            fprintf(stderr, "nvg: %s SPILLED to %s memory (%llu bytes): %s (%u so far)\n", what, to_sys ? "system" : "video",
+                    (unsigned long long)q->size, nvg_place_why_name(r.why), k + 1);
+#ifdef __APPLE__
+            nvg_log("NVGMetal: %s SPILLED to %s memory (%llu bytes): %s (%u so far)", what, to_sys ? "system" : "video",
+                    (unsigned long long)q->size, nvg_place_why_name(r.why), k + 1);
+#endif
+        }
+    }
+    *al = a.al;
+    if (map) *map = a.map;
+    if (in_vram) *in_vram = nvg_dev_type_device_local(d, a.type);
+    return 0;
 }
 int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void *), void *arg)
 {

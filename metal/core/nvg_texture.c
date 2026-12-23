@@ -545,6 +545,14 @@ static uint64_t rc_give_back(struct nvg_device *d, struct tdev *td)
     rc_free(d, td, out, k);
     return k ? bytes : 0;
 }
+/* nvg_dev_place's callbacks for an image of its own: the bind, and what the cache keeps parked going back first */
+struct tex_bind { struct tdev *td; struct nvg_device *d; VkImage image; };
+static int tex_bind(void *x, VkDeviceMemory m, uint64_t off)
+{
+    struct tex_bind *c = x;
+    return c->td->vk.BindImageMemory(c->d->dev, c->image, m, off);
+}
+static void tex_give_back(struct nvg_device *d, void *x) { rc_give_back(d, ((struct tex_bind *)x)->td); }
 /* the device's idle thread, about once a second: what was parked more than NVMTL_TEXRC_AGE_NS ago goes back. Before
  * this, aging ran only at a submit or a park, so an app that stopped kept up to NVMTL_TEXRC_BYTES parked. */
 static void tex_idle(struct nvg_device *d, void *p)
@@ -654,32 +662,15 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         if (type < 0) type = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, 0, 0);
         uint64_t g = td->granularity, align = mr.alignment > g ? mr.alignment : g;
         uint64_t size = (mr.size + g - 1) / g * g;
-        /* the soft VRAM gate: the card is near full, so the image goes to system memory now, before the driver refuses
-         * it and the frame that wanted it fails */
-        int gated = type >= 0 && nvg_dev_vram_gate(d, (uint32_t)type, size);
-        if (gated && rc_give_back(d, td))   /* parked images are the first thing VRAM gets back */
-            gated = nvg_dev_vram_gate(d, (uint32_t)type, size);
-        r = type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : gated ? VK_ERROR_OUT_OF_DEVICE_MEMORY : nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
-        if (r && !gated && type >= 0 && rc_give_back(d, td))   /* refused: try once more without what is parked */
-            r = nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
-        if (r && !gated && type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type)) {
-            nvg_dev_make_room(d);   /* and without the pool's kept blocks */
-            r = nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
-        }
-        if (r && type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type)) {
-            /* as the reference driver does when VRAM is full: the image goes to system memory (slower, still correct) and the
-             * window keeps compositing instead of the texture failing. Collect+retry already ran in the allocator. */
-            int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-            if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) &&
-                !(r = nvg_dev_alloc_memory(d, (uint32_t)sys, size, align, &t->al, NULL))) {
-                fprintf(stderr, "nvg: image %ux%u %s SPILLED to system memory (%llu bytes): %s\n",
-                        desc->width, desc->height, ic.fmt.name, (unsigned long long)size,
-                        gated ? "soft VRAM gate" : "VRAM refused it");
-                type = sys;
-            }
-            /* the gate is a guess, not a refusal: system memory failing too, the card is asked after all */
-            if (r && gated) r = nvg_dev_alloc_memory(d, (uint32_t)type, size, align, &t->al, NULL);
-        }
+        /* one chain for every resource (nvg_place.h): the soft gate, video memory, what is parked and the pool's blocks
+         * given back, system memory, the bind and its retry; with the card full the image is slower but there (No Man's
+         * Sky reinicio12 and reinicio22: binds -2 even for 32x32, nil textures and a game waiting forever) */
+        char what[96];
+        snprintf(what, sizeof what, "image %ux%u %s", desc->width, desc->height, ic.fmt.name);
+        struct tex_bind bc = { td, d, t->image };
+        const struct nvg_dev_place_req q = { type < 0 ? 0 : (uint32_t)type, mr.memoryTypeBits, size, align, tex_bind, tex_give_back, &bc, what };
+        int in_vram = 0;
+        r = type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : nvg_dev_place(d, &q, &t->al, NULL, &in_vram);
         if (r) {
             char held[256];
             nvg_dev_mem_note(d, held, sizeof held);
@@ -687,14 +678,13 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
             nvg_facade_flush("image memory refused");
             nvg_say(why, n, "image memory (%llu bytes, type %d): %d; device %s", (unsigned long long)size, type, type < 0 ? -1 : r, held);
             td->vk.DestroyImage(d->dev, t->image, NULL); free(a);
-            return type < 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : r;
+            return type < 0 || r > 0 ? VK_ERROR_OUT_OF_DEVICE_MEMORY : r;
         }
-        memory = (VkDeviceMemory)t->al.memory; offset = t->al.offset;
         p->bytes = size;
         /* what a frame draws into stays resident longest when the driver has to page something out */
         if (ic.ci.usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))
             nvg_dev_memory_priority(d, &t->al, 0.8f);
-        p->vram = type >= 0 && nvg_dev_type_device_local(d, (uint32_t)type);
+        p->vram = in_vram;
     } else {
         if (!memory || (mr.alignment && offset % mr.alignment) || (limit && mr.size > limit)) {
             nvg_say(why, n, "the memory given does not fit the image (offset %llu, alignment %llu, %llu bytes needed, %llu there)",
@@ -703,56 +693,8 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
             return -1;
         }
         p->bytes = mr.size;
-    }
-    r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, (uint64_t)memory), offset);
-    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && own) {
-        /* K1 reinicio22 (No Man's Sky, MetalFX): the bind's own VIDMEM (64 KiB from the RM) was refused even for 32x32
-         * images, and in system memory too. What is parked and what the pool keeps go back first, then the same bind
-         * again, before it moves to system memory below. */
-        rc_give_back(d, td);
-        nvg_dev_make_room(d);
         r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, (uint64_t)memory), offset);
-    }
-    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && own && p->vram) {
-        /* the memory was given but the bind itself still needs VRAM the card no longer has (No Man's Sky, reinicio12: 45
-         * binds answered -2 and a frozen game): as when the allocation is refused, the image goes to system memory */
-        int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, 0, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        uint64_t g = td->granularity, align = mr.alignment > g ? mr.alignment : g;
-        struct nvg_allocation al2;
-        if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) &&
-            !nvg_dev_alloc_memory(d, (uint32_t)sys, p->bytes, align, &al2, NULL)) {
-            r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, al2.memory), al2.offset);
-            if (!r) {
-                nvg_dev_free_memory(d, &t->al);
-                t->al = al2; memory = (VkDeviceMemory)al2.memory; offset = al2.offset; p->vram = 0;
-                fprintf(stderr, "nvg: image %ux%u %s SPILLED to system memory (%llu bytes): its bind was refused\n",
-                        desc->width, desc->height, ic.fmt.name, (unsigned long long)p->bytes);
-            } else nvg_dev_free_memory(d, &al2);
-        }
-    }
-    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && own && !p->vram) {
-        /* already in system memory (the soft gate sent it there) and its bind refused: with the room made above, the card
-         * is asked after all, as the gate does when system memory fails */
-        int vt = nvg_dev_pick_type(d, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
-        uint64_t g = td->granularity, align = mr.alignment > g ? mr.alignment : g;
-        struct nvg_allocation al2;
-        if (vt >= 0 && nvg_dev_type_device_local(d, (uint32_t)vt) && !nvg_dev_alloc_memory(d, (uint32_t)vt, p->bytes, align, &al2, NULL)) {
-            r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, al2.memory), al2.offset);
-            if (!r) {
-                nvg_dev_free_memory(d, &t->al);
-                t->al = al2; memory = (VkDeviceMemory)al2.memory; offset = al2.offset; p->vram = 1;
-            } else nvg_dev_free_memory(d, &al2);
-        }
-    }
-    if (r) {
-        if (own) {
-            char held[256];
-            nvg_dev_mem_note(d, held, sizeof held);
-            fprintf(stderr, "nvg: image %ux%u %s: bind refused (%d) after giving back what was kept, %s memory; device %s\n",
-                    desc->width, desc->height, ic.fmt.name, r, p->vram ? "video" : "system", held);
-        }
-        nvg_say(why, n, "vkBindImageMemory: %d", r);
-        goto fail;
+        if (r) { nvg_say(why, n, "vkBindImageMemory: %d", r); goto fail; }
     }
     if (p->rc_ok) p->rc_img = t->image, p->rc_mem = t->al.memory;
 bound:

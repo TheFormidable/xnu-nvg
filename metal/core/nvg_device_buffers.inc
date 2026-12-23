@@ -22,6 +22,15 @@ static uint64_t buffer_capture(const struct nvg_device *d, VkBuffer b)
     VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b };
     return d->buf_capture(d->dev, &ai);
 }
+struct buf_bind { struct nvg_device *d; VkBuffer buf; };
+static int buf_bind(void *x, VkDeviceMemory m, uint64_t off)
+{
+    struct buf_bind *c = x;
+    return c->d->vk.BindBufferMemory(c->d->dev, c->buf, m, off);
+}
+/* the memory goes where nvg_dev_place puts it (nvg_place.h: the soft gate, video memory, room, system memory, the bind
+ * and its retry): with the card full the buffer is slower but there, instead of newBuffer returning nil (No Man's Sky,
+ * reinicio12: 290 refusals and its own GPU-hang loop, frozen) */
 static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type, VkBufferUsageFlags usage, VkBuffer *buf,
                             struct nvg_allocation *al, void **map, VkDeviceAddress *addr)
 {
@@ -31,61 +40,12 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
     VkMemoryRequirements mr;
     d->vk.GetBufferMemoryRequirements(d->dev, *buf, &mr);
     if (!(mr.memoryTypeBits >> type & 1)) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return VK_ERROR_FEATURE_NOT_PRESENT; }
-    uint8_t *base = NULL;
-    /* the soft VRAM gate, as images (nvg_texture.c): with the card near full the buffer goes to system memory below,
-     * leaving room for the next process's channel; system memory failing too, the card is asked after all */
-    const int gated = nvg_dev_vram_gate(d, type, mr.size);
-    int e = gated ? VK_ERROR_OUT_OF_DEVICE_MEMORY : alloc_retry(d, type, mr.size, mr.alignment, al, &base);
-    if (e && nvg_dev_type_device_local(d, type)) {
-        /* the card is full (another process, or the app past its budget): as images do (nvg_texture.c) and as Metal
-         * does on a discrete GPU, the buffer goes to system memory with the same host access, slower but there, instead
-         * of newBuffer returning nil (No Man's Sky, reinicio12: 290 refusals and its own GPU-hang loop, frozen) */
-        const VkMemoryPropertyFlags host = d->mem.memoryTypes[type].propertyFlags &
-                                           (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-        const int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, host, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) && !(e = alloc_retry(d, (uint32_t)sys, mr.size, mr.alignment, al, &base))) {
-            static _Atomic unsigned spilled;
-            const unsigned k = atomic_fetch_add(&spilled, 1);
-            if (k < 8 || !(k & (k + 1))) {
-                fprintf(stderr, "nvg: buffer of %llu bytes SPILLED to system memory (type %u -> %d): %s (%u so far)\n",
-                        (unsigned long long)mr.size, type, sys, gated ? "soft VRAM gate" : "VRAM refused it", k + 1);
-#ifdef __APPLE__
-                nvg_log("NVGMetal: buffer of %llu bytes SPILLED to system memory (type %u -> %d): %s (%u so far)",
-                        (unsigned long long)mr.size, type, sys, gated ? "soft VRAM gate" : "VRAM refused it", k + 1);
-#endif
-            }
-        }
-        if (e && gated) e = alloc_retry(d, type, mr.size, mr.alignment, al, &base);
-    }
+    struct buf_bind bc = { d, *buf };
+    const struct nvg_dev_place_req q = { type, mr.memoryTypeBits, mr.size, mr.alignment, buf_bind, NULL, &bc, "buffer" };
+    void *base = NULL;
+    const int e = nvg_dev_place(d, &q, al, &base, NULL);
     if (e) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return e < 0 ? (VkResult)e : VK_ERROR_OUT_OF_DEVICE_MEMORY; }
-    r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset);
-    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY) {   /* K1 reinicio22: room first (collect, the pool's blocks), the same bind again */
-        nvg_dev_make_room(d);
-        r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset);
-    }
-    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && nvg_dev_type_device_local(d, al->memory_type)) {
-        /* the bind itself needs VRAM the card no longer has: the buffer goes to system memory, as above */
-        const VkMemoryPropertyFlags host = d->mem.memoryTypes[al->memory_type].propertyFlags &
-                                           (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-        const int sys = nvg_dev_pick_type(d, mr.memoryTypeBits, host, 0, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        struct nvg_allocation al2; uint8_t *b2 = NULL;
-        if (sys >= 0 && !nvg_dev_type_device_local(d, (uint32_t)sys) && !alloc_retry(d, (uint32_t)sys, mr.size, mr.alignment, &al2, &b2)) {
-            if (!(r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al2.memory), al2.offset))) {
-                pthread_mutex_lock(&d->mu); nvg_free(d->alloc, al); pthread_mutex_unlock(&d->mu);
-                *al = al2; base = b2;
-                fprintf(stderr, "nvg: buffer of %llu bytes SPILLED to system memory: its bind was refused\n", (unsigned long long)mr.size);
-            } else { pthread_mutex_lock(&d->mu); nvg_free(d->alloc, &al2); pthread_mutex_unlock(&d->mu); }
-        }
-    }
-    if (r) {
-        if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY)
-            fprintf(stderr, "nvg: buffer of %llu bytes: bind refused (%d) after making room, in video and system memory\n",
-                    (unsigned long long)mr.size, r);
-        d->vk.DestroyBuffer(d->dev, *buf, NULL);
-        pthread_mutex_lock(&d->mu); nvg_free(d->alloc, al); pthread_mutex_unlock(&d->mu);
-        return r;
-    }
-    *map = base ? base + al->offset : NULL;
+    *map = base;
     VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, *buf };
     *addr = d->vk.GetBufferDeviceAddress(d->dev, &ai);
     return VK_SUCCESS;
