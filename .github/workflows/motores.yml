@@ -13,8 +13,9 @@ concurrency:
   cancel-in-progress: false      # a build takes an hour: a new push waits, it does not throw the running one away
 env:
   POLY_REF: f0be19d5            # TheFormidable/PolyStrata experimental/macos-intel-cuda
-  STRATA_REF: 7169b97c          # TheFormidable/PolyStrata experimental/macos-intel-strata
+  STRATA_REF: d5aa9c3e9         # TheFormidable/Strata mac-intel-cuda
   OLLAMA_TAG: v0.40.25
+  OLLAMA_REF: 370dbc51be0d99d9de6c72e86fa7fb145fe6ee7f   # TheFormidable/ollama mac-intel-cuda
   TAG: motores-0.1
 jobs:
   # one job per engine, in parallel: each CUDA build takes half an hour or more, and one failing does not lose the rest
@@ -61,14 +62,15 @@ jobs:
           for e in "strata-poly $POLY_REF strata-poly" "strata $STRATA_REF strata"; do
             case $e in "$ENGINE "*) ;; *) continue ;; esac
             set -- $e; S=$RUNNER_TEMP/$1
-            git clone -q https://github.com/TheFormidable/PolyStrata "$S"; git -C "$S" checkout -q "$2"
+            repo=PolyStrata; [ "$1" != strata ] || repo=Strata
+            git clone -q "https://github.com/TheFormidable/$repo" "$S"; git -C "$S" checkout -q "$2"
             CMAKE=$RUNNER_TEMP/cmake-portable XNU_NVG_VENDOR_ROOT=$PWD/vendor-local "$S/tools/macos_cuda_build.sh"
             bin=$(find "$S/engine/build-cuda" -type f -name "$3" -perm +111 | head -1); [ -n "$bin" ]
             lic=("LICENSE=$S/LICENSE"); while IFS= read -r l; do lic+=("LICENSE=$l"); done < <(find "$S/engine" "$S/third_party" -path '*build*' -prune -o -type f \( -name 'LICENSE*' -o -name 'NOTICE*' \) -print)
             extra=
             [ "$1" != strata ] || extra=" Uso avanzado: la ayuda dice 'strata generate' pero esa palabra no se escribe (bin/strata ...). Solo acepta IDs de tokens (--tokens), y un pack nativo (IQ) exige además --native SHARD1 --spec 2 --prefill 4096. Este paquete no crea packs: los prepara la app Strata."
             XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh "$1" "$RUNNER_TEMP/out" \
-              "Motor de línea de órdenes $3 (PolyStrata $2; strata es la forma q4_lite, para Qwen4). Sin interfaz gráfica ni modelos.$extra" "$bin" "${lic[@]}"
+              "Motor de línea de órdenes $3 ($repo $2; strata es la forma q4_lite, para Qwen4). Sin interfaz gráfica ni modelos.$extra" "$bin" "${lic[@]}"
           done
       - uses: actions/setup-go@v5
         if: matrix.engine == 'ollama'
@@ -78,14 +80,8 @@ jobs:
       - name: Ollama
         if: matrix.engine == 'ollama'
         run: |
-          O=$RUNNER_TEMP/ollama; git clone -q --depth 1 --branch "$OLLAMA_TAG" https://github.com/ollama/ollama "$O"
-          # the kernels here are sm_90 PTX, which the driver compiles for any newer card: Ollama only admits a card whose
-          # compute capability is in the compiled list, and without this it treats an RTX 50 (12.0) as CPU only
-          python3 - "$O/discover/llama_server.go" <<'PY2'
-          import sys; p=sys.argv[1]; s=open(p).read(); a='if !cudaArchSet[cc.arch] {'
-          assert s.count(a)==1, 'Ollama changed its CUDA architecture filter'
-          open(p,'w').write(s.replace(a,'if n, _ := strconv.Atoi(cc.arch); !cudaArchSet[cc.arch] && !(cudaArchSet["900"] && n > 900) {'))
-          PY2
+          O=$RUNNER_TEMP/ollama; git init -q "$O"   # our fork: the upstream tag plus one commit (branch mac-intel-cuda)
+          git -C "$O" fetch -q --depth 1 https://github.com/TheFormidable/ollama "$OLLAMA_REF"; git -C "$O" checkout -q FETCH_HEAD
           tools/xnvg-cuda cmake -S "$O/llama/server" -B "$O/build-server" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
             -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DCMAKE_CUDA_ARCHITECTURES=90 \
             -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
