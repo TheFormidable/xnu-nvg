@@ -58,6 +58,11 @@ BK=/Library/Application\ Support/xnu-nvg/aux-backup-$(date +%Y%m%d-%H%M%S)
 mkdir -p "$BK" || die "cannot create $BK"
 [ -f "$KC" ] && { cp -p "$KC" "$BK/" || die "cannot back up $KC"; }
 [ -d "$DST" ] && { mv "$DST" "$BK/" || die "cannot set aside the old $NAME"; }
+{ echo '#!/bin/sh'; echo "# puts back the auxiliary collection and $NAME.kext (or its absence) from before $(date)"
+  echo "rm -rf \"$DST\""
+  [ -d "$BK/$NAME.kext" ] && echo "cp -Rp \"$BK/$NAME.kext\" \"$DST\""
+  [ -f "$BK/$(basename "$KC")" ] && echo "cp -p \"$BK/$(basename "$KC")\" \"$KC\""; } > "$BK/restore.sh"
+chmod 755 "$BK/restore.sh"; echo "to undo: sudo \"$BK/restore.sh\""
 if [ "$MODE" = install ]; then cp -R "$T/repo/$NAME.kext" "$DST" || die "cannot copy $NAME (backup in $BK)"; fi
 kmutil create -n aux --volume-root / "${KARG[@]}" -B "$KB" -S "$KS" --repository "$EXT" --repository "$AEXT" -A "$KC.xnu-nvg-new" -z >"$T/kmutil2.log" 2>&1 \
   || { tail -20 "$T/kmutil2.log"; die "the collection could not be built (backup in $BK; /L/E already changed)"; }

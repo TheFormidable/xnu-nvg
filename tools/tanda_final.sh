@@ -43,13 +43,22 @@ instalar)
   fi
   # before touching anything: kext symbols, +x, one NVIDIA version (what failed in reinicio15)
   if [ -f "$X/tools/check_paquete.sh" ]; then bash "$X/tools/check_paquete.sh" "$DIR" || { echo "FALLO: el paquete no pasa tools/check_paquete.sh; no se instala nada"; exit 1; }; fi
-  LOG=$DIR/instalar.log; R=$DIR/vuelta-atras.txt; : > "$LOG"; : > "$R"
+  LOG=$DIR/instalar.log; R=$DIR/vuelta-atras.txt; : > "$LOG"; [ -f "$R" ] || : > "$R"   # a retry keeps the earlier restores
   step() { echo "== $1"; shift; "$@" 2>&1 | tee -a "$LOG"; local rc=${PIPESTATUS[0]}; [ "$rc" = 0 ] || { echo "FALLO ($rc): nada más se instala; vuelta atrás: sudo $0 vuelta-atras $DIR"; exit 1; }; }
-  restores() { grep -Eo "(/Library/Application Support/[^\"' ]*restore\.sh)" "$LOG" | sort -u > "$R.tmp"; mv "$R.tmp" "$R"; }
+  restores() { { cat "$R"; grep -Eo "(/Library/Application Support/[^\"' ]*restore\.sh)" "$LOG"; } | awk '!v[$0]++' > "$R.tmp"; mv "$R.tmp" "$R"; }   # install order
+  trap restores EXIT   # a step that fails halfway still leaves the way back written
   [ -d "$DIR/nvga" ] && step NVGA "$X/kernel/accel/kext/install_auxkc.sh" install "$DIR/nvga"
   [ -d "$DIR/nvgfb/NVGFramebuffer.kext" ] && step NVGFB bash "$X/kernel/nvgfb/mac/aux_nvgfb.sh" install "$DIR/nvgfb/NVGFramebuffer.kext"
   [ -d "$DIR/nvgmetal/NVGMetal.bundle" ] && step NVGMetal "$X/metal/install/nvgmetal_install.sh" install "$DIR/nvgmetal/NVGMetal.bundle"
   if [ -d "$DIR/nvggl/NVGGL.bundle" ]; then   # with libnvggl_nv.dylib and libnvg_vulkan.dylib beside it (build_nvggl_macos.sh)
+    B="/Library/Application Support/xnu-nvg/nvggl-previo-$(date -u +%Y%m%dT%H%M%SZ)"; mkdir -p "$B/root"
+    G=/Library/GPUBundles; PL=/Library/LaunchDaemons/com.theformidable.xnu-nvg.nvggl-publish.plist
+    NVGGL_FILES="$G/NVGGL.bundle $G/Library/GPUBundles/NVGGL $G/Library/GPUBundles/NVGGL.apps $G/Library/GPUBundles/libnvggl_nv.dylib $G/Library/GPUBundles/libnvg_vulkan.dylib /Library/Application%Support/xnu-nvg/nvggl_publish $PL"
+    { echo '#!/bin/sh'; echo "B=\"$B/root\""; echo "launchctl bootout system/com.theformidable.xnu-nvg.nvggl-publish 2>/dev/null"
+      for f in $NVGGL_FILES; do f=${f//\%/ }; echo "rm -rf \"$f\""
+        if [ -e "$f" ] || [ -L "$f" ]; then mkdir -p "$B/root$(dirname "$f")"; cp -RPp "$f" "$B/root$f"; echo "cp -RPp \"\$B$f\" \"$f\""; fi; done
+      echo "[ ! -f \"$PL\" ] || launchctl bootstrap system \"$PL\""; echo "exit 0"; } > "$B/restore.sh"
+    chmod +x "$B/restore.sh"; echo "nvggl backup: $B/restore.sh" >> "$LOG"
     step NVGGL "$X/gl/gld/nvggl/nvggl_install.sh" install "$DIR/nvggl/NVGGL.bundle"
     step NVGGL-apps "$X/gl/gld/nvggl/nvggl_install.sh" apps   # no overrides: NVIDIA's GL for every app but system processes
     rm -f /Library/GPUBundles/Library/GPUBundles/libnvggl_nv-dev.dylib
@@ -105,8 +114,12 @@ apps)   # pixels of real apps on screen (Isaac launches it: it opens windows)
   exec "$X/tools/pixeles/apps_pixeles.sh" "${@:2}" ;;
 vuelta-atras)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
-  grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done
-  bash "$X/metal/install/nvgmetal_safari.sh" remove   # the optional Safari copy (reinicio21 safari); no-op without it
-  echo "Hecho. Reinicia." ;;
+  [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove   # the optional Safari copy (reinicio21 safari); no-op without it
+  [ -f "$DIR/vuelta-atras.txt" ] || { echo "nada que deshacer en $DIR"; exit 0; }
+  f=0   # newest first: each restore puts back the state its own installer found
+  while IFS= read -r s <&3; do echo "== $s"; "$s" || { echo "FALLO: $s"; f=1; }
+  done 3< <(grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | awk '{a[NR]=$0} END{for(i=NR;i>0;i--)print a[i]}')
+  [ $f = 0 ] || { echo "Vuelta atrás incompleta."; exit 1; }
+  mv -f "$DIR/vuelta-atras.txt" "$DIR/vuelta-atras.hecha.txt"; echo "Hecho. Reinicia." ;;
 *) sed -n '3,19p' "$0"; exit 2 ;;
 esac

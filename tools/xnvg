@@ -72,6 +72,7 @@ estado() {
   local e=/Users/Shared/xnu-nvg/env.txt
   if [ -s "$e" ] && grep -q '^NVG' "$e"; then aviso "ajustes forzados en $e: $(grep '^NVG' "$e" | tr '\n' ' ')(lo normal es no tener ninguno)"
   else ok "sin ajustes forzados (valores validados por defecto)"; fi
+  [ -f "$ST" ] && grep -q "^estado=incompleta" "$ST" && aviso "instalación a medias: sudo $0 volver"
   [ -f "$ST" ] && echo "       instalado: $(sed -n 's/^fecha=//p' "$ST") desde $(sed -n 's/^dir=//p' "$ST") ($(sed -n 's/^version=//p' "$ST"))"
   echo
   if [ $NFA -gt 0 ]; then echo "${R}$NFA fallos${N}, $NAV avisos. Si no lo arreglas: xnvg informe"; return 1
@@ -123,13 +124,28 @@ instalar() {
   root instalar; local d; d=$(payload "${1:-}") || true; preflight "$d"
   if [ -f "$d/NVIDIA.sha256" ]; then   # published package: NVIDIA's files come from NVIDIA, before anything changes
     local w; w=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local)
+    local va=; [ -f "$w/vuelta-atras.txt" ] && va=$(cat "$w/vuelta-atras.txt")   # an unfinished install's way back
     rm -rf "$w"; mkdir -p "$S/tandas"; cp -Rp "$d" "$w" || die "no pude copiar el paquete a $w"
+    [ -z "$va" ] || printf '%s\n' "$va" > "$w/vuelta-atras.txt"
     "$X/tools/nvidia.sh" poner "$w" || die "no pude preparar los archivos de NVIDIA; no se ha cambiado nada del sistema"
     [ "$(cat "$w/FIRMA" 2>/dev/null)" != local ] || "$X/tools/firmar.sh" "$w" || die "no pude firmar para AMFI; no se ha cambiado nada del sistema"
     d=$w
   fi
   mkdir -p "$S"; local log=$S/instalar-$(date +%Y%m%d-%H%M%S).log
   echo "Instalando desde $d (registro: $log)"
+  # the way back is written before anything changes, so that "volver" also works after a failed install
+  local vk=; [ -f /Library/GPUBundles/libnvg_vkapps.dylib ] || vk=nuevo
+  local bk=; if [ -f "$ST" ]; then
+    if [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then bk=$(sed -n 's/^usbbak=//p' "$ST"); vk=$(sed -n 's/^vkapps=//p' "$ST")   # same tanda: its restores accumulate
+    elif grep -q '^estado=incompleta' "$ST"; then die "hay otra instalación a medias: primero sudo $0 volver"; fi
+  fi
+  if [ -d "$d/nvgrm" ] && [ -z "$bk" ]; then   # the stick as it is now (a retry keeps the first copy)
+    bk=$S/usb-previo-$(date +%Y%m%d-%H%M%S); mkdir -p "$bk"
+    cp -Rp "$V_EFI/EFI/OC/config.plist" "$V_EFI/EFI/OC/Kexts" "$bk/" || die "no pude copiar la EFI de la USB; no se ha cambiado nada del sistema"
+    [ ! -f "$V_EFI/EFI/OC/xnvg-profile.txt" ] || cp -p "$V_EFI/EFI/OC/xnvg-profile.txt" "$bk/"
+  fi
+  { echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
+    echo "usb=$V_EFI"; echo "log=$log"; echo "usbbak=$bk"; echo "vkapps=$vk"; echo "estado=incompleta"; } > "$ST"
   {
     [ -f "$d/DRIVER" ] && NV=$(cat "$d/DRIVER")
     if [ -f "$d/firmware/$NV/SHA256SUMS" ]; then   # the package carries NVIDIA's firmware, unmodified and checked
@@ -159,8 +175,7 @@ instalar() {
     if [ -f "$X/build/libnvg_vkapps.dylib" ]; then "$X/tools/vulkan-apps.sh" --install || exit 1; fi
   } 2>&1 | tee "$log"
   [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo $0 volver"
-  { echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
-    echo "usb=$V_EFI"; echo "log=$log"; } > "$ST"
+  grep -v '^estado=' "$ST" > "$ST.tmp"; mv "$ST.tmp" "$ST"
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
   echo; echo "${G}XNVG INSTALADO.${N} Reinicia, pulsa F12 y elige la USB. Luego: xnvg estado"
   echo "Si algo va mal: F12 y el disco interno arranca sin el driver; después sudo xnvg volver"
@@ -168,9 +183,15 @@ instalar() {
 
 volver() {
   root volver; [ -f "$ST" ] || die "no hay instalación registrada"
-  local d; d=$(sed -n 's/^dir=//p' "$ST")
+  local d bk u; d=$(sed -n 's/^dir=//p' "$ST"); bk=$(sed -n 's/^usbbak=//p' "$ST")
   "$X/tools/tanda_final.sh" vuelta-atras "$d" || die "vuelta atrás incompleta: mira $d/vuelta-atras.txt"
-  local u; u=$(usb_efi) && [ -f "$u/EFI/OC/config.plist.antes-b2" ] && cp "$u/EFI/OC/config.plist.antes-b2" "$u/EFI/OC/config.plist"
+  if [ -d "$bk" ]; then   # the stick exactly as it was before installing
+    u=$(usb_efi) || die "conecta la USB de OpenCore y repite: sudo $0 volver"
+    rm -rf "$u/EFI/OC/Kexts.xnvg" && cp -R "$bk/Kexts" "$u/EFI/OC/Kexts.xnvg" && rm -rf "$u/EFI/OC/Kexts" && mv "$u/EFI/OC/Kexts.xnvg" "$u/EFI/OC/Kexts" \
+      && cp "$bk/config.plist" "$u/EFI/OC/config.plist" || die "no pude reponer la USB; la copia está en $bk"
+    rm -f "$u/EFI/OC/xnvg-profile.txt"; [ ! -f "$bk/xnvg-profile.txt" ] || cp "$bk/xnvg-profile.txt" "$u/EFI/OC/"
+  fi
+  [ "$(sed -n 's/^vkapps=//p' "$ST")" != nuevo ] || [ ! -f /Library/GPUBundles/libnvg_vkapps.dylib ] || "$X/tools/vulkan-apps.sh" --remove
   mv "$ST" "$ST.anterior"; echo "${G}XNVG VUELTA ATRÁS HECHA.${N} Reinicia."
 }
 
