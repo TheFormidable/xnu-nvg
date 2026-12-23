@@ -1,0 +1,28 @@
+toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
+== dependencias-y-nucleo
+Native runtime: /Users/ike/xnu-nvg-work/wt-diario/build
+== opengl
+NVGGL_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/NVGGL.bundle (134 symbols) + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/libnvggl_nv.dylib + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/gld_spy_probe
+== video
+BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vtplugin/NVGVideoDecoder.bundle
+== vulkan-loader
+VKLOADER_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vkloader/libvulkan.1.dylib (v1.4.370, libvulkan.1.4.370.dylib)
+== tanda /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio23
+== firma-metal
+NVGMETAL_ELFSIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio23/nvgmetal/NVGMetal.bundle: 65 twins, identity 02AE432783B2019242EFBDEE5D0F8487DBBE16AC
+== firma-resto
+B2_SIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio23
+== comprobar
+PAQUETE PASS
+COMPILAR PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio23 (sin paquete)
+CHECK PASS scripts del paquete ejecutables
+CHECK PASS todo el paquete es NVIDIA 620.85.02
+CHECK PASS nmhda/NMHDA.kext: KEXT_UNDEF PASS NMHDA: 350 undefined, 339 in Apple's KPIs, the rest exported by /Volumes/EFI/EFI/OC/Kexts/Lilu.kext; as.vit9696.Lilu 1.7.3 (OpenCore, pide 1.2.0)
+CHECK PASS nvga/NVGAccelerator.kext: KEXT_UNDEF PASS NVGAccelerator: 1060 undefined, 1060 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgdisplay/NVGDisplay.kext: KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by /Users/ike/xnu-nvg-work/wt-diario/build/reinicio23-usb/nvgrm/XnuNvgRM.kext
+CHECK PASS nvgfb/NVGFramebuffer.kext: KEXT_UNDEF PASS NVGFramebuffer: 432 undefined, 432 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgrm/XnuNvgRM.kext: KEXT_UNDEF PASS XnuNvgRM: 478 undefined, 478 in Apple's KPIs, the rest exported by nothing
+PAQUETE PASS
+REINICIO23 PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio23-usb (a1dd1b1a7)
+Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas build/reinicio23-usb build/independent/metal
+rc=0

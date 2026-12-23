@@ -1,0 +1,149 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 15:25:59.832 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT/SIGTRAP backtraces go to the unified log
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d00190 class=0x0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x204 size=4 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x301 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d00191 class=0x0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00191 cmd=0x288 size=3076 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x201 size=128 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x202 size=40 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x205 size=32 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d00190 native_object=0xbeef0003
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d00190 native_object=0xbeef0003 va_size=0x10000000000
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xc1d00190 object=0xbeef0003 class=0x80 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800280 object=0xbeef0003 native=0xbeef0003 size=4 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x202 size=40 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x201 size=128 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x202 size=40 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x205 size=32 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0xd01 size=12 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0xd01 size=12 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800289 object=0xbeef0003 native=0xbeef0003 size=8 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbeef0004 native=0xbeef0004 size=32 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20808159 object=0xbeef0004 native=0xbeef0004 size=332 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0x102 size=108 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00190 cmd=0xd01 size=12 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #1: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=0 status=0x0
+2026-12-23 15:26:00.494 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-23 15:26:00.495 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+2026-12-23 15:26:00.495 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-23 15:26:00.495 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x1010 limit=0xfff mapped=0 status=0x0
+2026-12-23 15:26:00.495 Df Preview[23931:14fe6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-23 15:26:00.795 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device parked for Preview: the Vulkan device is made with the first GPU work
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.apple.Preview/com.theformidable.nvgmetal/pipelines/com.apple.Preview/1d8cf426f65c6ba55f1f0104b85a21190e67c3e130059df04c5a0242fe6525bc: 66 KiB
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON1    YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON2    YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB               YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB_GPU           YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON3    YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_MAC2       YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ARGBUF_TIER2      YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLE_POSITIONS  YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BARYCENTRICS      YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS_RENDER YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: DYNAMIC_LIBRARIES YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: VERTEX_AMPLIFICATION YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RASTER_ORDER_GROUPS YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RAYTRACING        NO: RAYTRACING: the device was made without ray tracing (acceleration structures and ray query)
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_2         YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_4         YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_8         YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BC                YES
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: maxBufferLength   8546942976 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 25769803776)
+2026-12-23 15:26:00.797 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 29187 (registry id 0x1000003f4) for Preview: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.apple.Preview/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-23 15:26:00.799 Df Preview[23931:14fbf] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: MetalFX: no DLSS on this device: MetalFX is not loaded in this process
+2026-12-23 15:26:00.800 Df Preview[23931:14fc0] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: video: H.264/HEVC decoder registered in Preview: 0
+2026-12-23 15:26:00.920 Df Preview[23931:14fc0] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: video: encoders registered in Preview: 0
+2026-12-23 15:26:01.582 Df Preview[23931:14ffe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: lazy device opened for Preview in 138 ms
+2026-12-23 15:26:01.582 Df Preview[23931:14ffe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.apple.Preview/com.theformidable.nvgmetal/pipelines/com.apple.Preview/recipes.nvgrc: 12
+2026-12-23 15:26:01.591 Df Preview[23931:14ffe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: visible function clamp_alpha: returns 6, 2 argument(s)
+2026-12-23 15:26:01.592 Df Preview[23931:14ffe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: IOSurface texture usage 0x2 (as asked), pixel format 70, 512x512, storage 1
+2026-12-23 15:26:01.594 Df Preview[23931:14ffe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 99 plane 0 imported: alloc 1048576 vs granted 1048576 (NVGA says 1048576), 2048 bytes a row
+2026-12-23 15:26:01.682 Df Preview[23931:14fbe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 12 of 12 ready in 99 ms (0 refused, 0 of another build)
+2026-12-23 15:26:01.821 Df Preview[23931:15011] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: newLibraryWithStitchedDescriptor: Apple's _MTLLibrary (9316 B container) -> ours
+2026-12-23 15:26:01.848 Df Preview[23931:14fc0] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pretranslate: 1 of 1 kernels of a new library ready in 27 ms
+2026-12-23 15:26:02.010 Df Preview[23931:14ffe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 102 plane 0 imported: alloc 720896 vs granted 720896 (NVGA says 688128), 1344 bytes a row
+2026-12-23 15:26:02.013 Df Preview[23931:14ffe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 104 plane 0 imported: alloc 598016 vs granted 598016 (NVGA says 598016), 2048 bytes a row
+2026-12-23 15:26:02.019 Df Preview[23931:15011] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: newLibraryWithStitchedDescriptor: Apple's _MTLLibrary (9292 B container) -> ours
+2026-12-23 15:26:02.042 Df Preview[23931:14fc0] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pretranslate: 1 of 1 kernels of a new library ready in 22 ms
+2026-12-23 15:26:02.059 Df Preview[23931:14ffe] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: presentation: IOSurface 105 plane 0 imported: alloc 411136 vs granted 413696 (NVGA says 393216), 1344 bytes a row
+2026-12-23 15:26:07.595 Df Preview[23931:15031] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: idle 5536 ms: 1 kept memories given back (8 MiB)

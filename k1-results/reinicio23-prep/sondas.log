@@ -1,0 +1,59 @@
+bundle: /Users/ike/xnu-nvg-work/wt-diario/build/reinicio23-usb/nvgmetal/NVGMetal.bundle
+== 40-air
+CHECK PASS AIR S6 — rog: rogbuf: 0 of 4096 words not 8 (first 8)
+CHECK PASS AIR M10 — amplification: amplification: 0 of 8192 pixels wrong
+CHECK PASS AIR S7 — barycentrics: barycentrics: 0 of 4096 pixels wrong
+CHECK PASS AIR S3 — stencil-export: stencil-export: 0 of 4096 pixels wrong
+CHECK PASS AIR M9 — sample-positions: sample-positions 0.75: 0 of 320 pixels wrong
+CHECK PASS AIR M8 — stagein: stagein-dyn: 0 of 2048 wrong
+CHECK PASS AIR S4 — simdmat: simdmat: 0 of 64 wrong
+CHECK PASS AIR M5 — vft: vft: 0 of 300 wrong
+CHECK PASS AIR M6 — dylib: dylib preloaded: 0 of 256 wrong
+CHECK PASS AIR M6 — compute exits cleanly (NVGMETAL_COMPUTE PASS 63/63)
+CHECK PASS AIR S10 — audit.metal: AIRPIPES PASS 10/10
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 6/6
+CHECK PASS AIR M36 — NVGMETAL_RT PASS 58/58
+== 46-mtl-rechazos
+CHECK PASS MTL M11 — mesh-resources: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+CHECK PASS MTL M11 — mesh-object[: ]: mesh-object: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tg: mesh-object-tg: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tex: mesh-object-tex-both: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-icb: mesh-object-icb: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M40 — mesh pipelines with NVG_MESH=1 (default-on pending)
+CHECK PASS MTL M15 — memoryless: memoryless: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M22 — restart: restart: centre 0xff000000, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M7 — dynamic-stride: dynamic-stride: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-private: visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-shared: visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(vertex) — vertex-writes: vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+CHECK PASS MTL RECHAZOS(storage-lod) — vertex-levels: vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+CHECK PASS MTL M12 — icb raster: raster                     PASS 7/7
+CHECK PASS MTL M12 — icb cpu-render: cpu-render                 PASS 8/8
+CHECK PASS MTL M12 — icb cpu-compute: cpu-compute                PASS 6/6
+CHECK PASS MTL M12 — icb cpu-range: cpu-range                  PASS 7/7
+CHECK PASS MTL M12 — icb blit-reset-copy-optimize: blit-reset-copy-optimize   PASS 12/12
+CHECK PASS MTL M12 — icb refusals: refusals                   PASS 2/2
+CHECK PASS MTL M12 — icb gpu-range: gpu-range                  PASS 7/7
+CHECK PASS MTL M37 — args: NVGMETAL_ARGS PASS 28/28
+CHECK PASS MTL M37 — textures: NVGMETAL_TEXTURES PASS 304/304
+CHECK PASS MTL M37 — caps: NVGMETAL_CAPS PASS 136/136
+== 50-mtl-sondas
+CHECK PASS MTL M38 — lanczos: LANCZOS PASS
+CHECK PASS MTL copyFromBuffer:toTexture:(BC3,mips_2x2/1x1) — bc3: BC3 PASS
+CHECK PASS MTL M14 — tgmem: TGMEM PASS
+CHECK PASS MTL M26 — fcx: FCX PASS
+CHECK PASS MTL M39 — buftex: BUFTEX PASS
+CHECK PASS MTL [[base_instance]] — binst: pixel 7 7 0 255 (esperado 7 7 0 255): BINST PASS
+CHECK PASS MTL M35 — mfxrun: centro 0.499 0.499 0.499 1.000 (esperado ~0.500 0.500 0.500 1); max diff vs bilineal 0.0099, media 0.00214: MFX PASS
+CHECK PASS MTL M17 — yuv422: YUV422 PASS
+CHECK PASS MTL M28 — upasync: UPASYNC PASS
+CHECK PASS MTL M27 — pretrans: PRETRANS PASS
+CHECK PASS MTL M32 — fpslimit: FPSLIMIT PASS
+CHECK PASS MTL M17(IOSurface) — yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS
+CHECK PASS MTL M38(CIColorKernel) — img0 kernel 64x64 centro RGBA 127 255 64 255 ;img1 lanczos 32x32 centro RGBA 127 255 64 255 ;
+CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 45 frames (hw 49, sw 45), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+RESUMEN: 52 PASS, 0 FAIL, 0 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/sondas-20261223-152617/checks.txt
+TIEMPO: 99 s
+RESULTADO: TODO BIEN
