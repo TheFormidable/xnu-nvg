@@ -18,14 +18,14 @@ if [ -n "${2:-}" ]; then   # task-run.sh TAG export|import DIR...: the binaries 
   V=ubodyn; M=$2; case $M in import-*) V=${M#import-}; M=import;; swap-*) V=$M; M=swap;; esac
   for dd in "${@:3}"; do
     [ "$M" = swap ] || mkdir -p "$dd"; n=$(basename "$dd")
-    ( cd "$D" && "$X/s145/run_to.sh" 30 "$B" "$ICD" $V $M "$dd" > "$D/$2-$n.log" 2>&1 ); echo "rc $2 $n $?" >> "$D/env.txt"
+    ( cd "$D" && "$X/tools/run_to.sh" 30 "$B" "$ICD" $V $M "$dd" > "$D/$2-$n.log" 2>&1 ); echo "rc $2 $n $?" >> "$D/env.txt"
     echo "$2 $n: $(grep '^TASK' "$D/$2-$n.log" | grep -v device= | tr '\n' ' ')"
     sleep 3
   done
   guard_end "$D/env.txt" || exit 10; exit 0
 fi
 for v in const ubo ubodyn ssbo bda; do
-  ( cd "$D" && "$X/s145/run_to.sh" 30 "$B" "$ICD" $v > "$D/$v.log" 2>&1 ); echo "rc $v $?" >> "$D/env.txt"
+  ( cd "$D" && "$X/tools/run_to.sh" 30 "$B" "$ICD" $v > "$D/$v.log" 2>&1 ); echo "rc $v $?" >> "$D/env.txt"
   grep '^TASK' "$D/$v.log" | grep -v device=
   sleep 3
 done

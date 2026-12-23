@@ -1,13 +1,13 @@
 #!/bin/bash
-# s146/rt-probe-run.sh TAG [SECONDS] : Stage 146 physical probe of the optional libcuda.so.1 module
+# tools/cuinit/rt-probe-run.sh TAG [SECONDS] : Stage 146 physical probe of the optional libcuda.so.1 module
 # (build/test_rt_probe against this checkout's build/libnvg_vulkan.dylib). Same guard as s145/metaltest-run.sh:
 # WindowServer's PID and start time and 30 NVRM/NVAccel fault counters before and after; any change is exit 10
-# whatever the probe says. Results: s146/runs/TAG/{probe.log,env.txt,features.txt}.
+# whatever the probe says. Results: tools/cuinit/runs/TAG/{probe.log,env.txt,features.txt}.
 # Extra environment is passed through (NVG_PROBE_PHASES, NVG_LINK_TRACE=1, NVG_OPTIONAL_CUDA=0, ...).
 set -u
-X=$(cd "$(dirname "$0")/.." && pwd)
+X=$(cd "$(dirname "$0")/../.." && pwd)
 T=${1:?tag}; S=${2:-120}
-D=$X/s146/runs/$T
+D=$X/tools/cuinit/runs/$T
 [ -e "$D" ] && { echo "rt-probe-run.sh: $D exists"; exit 2; }
 mkdir -p "$D" || exit 2
 FAULTS="nvrm_xid_count nvrm_chan_recovered nvrm_chan_gave_up nvrm_chan_dropped nvrm_bugchecks nvrm_rm_asserts
@@ -29,11 +29,11 @@ w0=$(ws); c0=$(counters); g0=$(gauges)
   env | grep -E '^NVG_' | sed 's/^/env /'
   echo "windowserver before: $w0"; echo "counters before: $c0"; echo "gauges before: $g0"; } > "$D/env.txt"
 cd "$D" || exit 2
-"$X/s145/run_to.sh" "$S" ${NVG_RT_PROBE_WRAP:+"$NVG_RT_PROBE_WRAP"} "$P" "$ICD" > "$D/probe.log" 2>&1
+"$X/tools/run_to.sh" "$S" ${NVG_RT_PROBE_WRAP:+"$NVG_RT_PROBE_WRAP"} "$P" "$ICD" > "$D/probe.log" 2>&1
 rc=$?
 w1=$(ws); c1=$(counters); g1=$(gauges)
 { echo "rc $rc"; echo "windowserver after: $w1"; echo "counters after: $c1"; echo "gauges after: $g1"; } >> "$D/env.txt"
-python3 "$X/s146/decode_probe_features.py" "$D/probe.log" > "$D/features.txt" 2>&1 || true
+python3 "$X/tools/cuinit/decode_probe_features.py" "$D/probe.log" > "$D/features.txt" 2>&1 || true
 echo "rc=$rc"; echo "WindowServer before: $w0"; echo "WindowServer after:  $w1"
 guard=0
 [ "$w0" = "$w1" ] || { echo "GUARD FAIL: WINDOWSERVER CHANGED"; guard=1; }

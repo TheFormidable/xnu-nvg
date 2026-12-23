@@ -18,9 +18,9 @@ mkdir -p "$D" || exit 2
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"
   echo "commit $(git -C "$X" rev-parse HEAD) $(git -C "$X" status --short | wc -l | tr -d ' ') dirty"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
-( cd "$D" && "$X/s145/run_to.sh" "$S" "$B" "$ICD" 8 4 > "$D/probe.log" 2>&1 ); rc=$?
-( cd "$D" && "$X/s145/run_to.sh" "$S" "$B" "$ICD" 64 2 > "$D/probe64.log" 2>&1 ); rc2=$?
-( cd "$D" && "$X/s145/run_to.sh" "$S" "$B" "$ICD" 8 4 vram > "$D/probevram.log" 2>&1 ); rc3=$?
+( cd "$D" && "$X/tools/run_to.sh" "$S" "$B" "$ICD" 8 4 > "$D/probe.log" 2>&1 ); rc=$?
+( cd "$D" && "$X/tools/run_to.sh" "$S" "$B" "$ICD" 64 2 > "$D/probe64.log" 2>&1 ); rc2=$?
+( cd "$D" && "$X/tools/run_to.sh" "$S" "$B" "$ICD" 8 4 vram > "$D/probevram.log" 2>&1 ); rc3=$?
 echo "rc $rc rc64 $rc2 rcvram $rc3" >> "$D/env.txt"
 grep '^FSI' "$D/probe.log"; grep '^FSI' "$D/probe64.log" | grep -v features; grep '^FSI' "$D/probevram.log" | grep 'sb memory\|buf_\|FSI [PF]'
 guard_end "$D/env.txt" || exit 10

@@ -2,7 +2,7 @@
  *
  * Stage 149: the NVML backend over the guest RM ABI. It reads each GPU's facts from the real RM through
  * nvg_guest_open/nvg_guest_ioctl_abi, i.e. exactly the path, validations and ownership rules (vfd.c) libcuda's cuInit
- * goes through, in the order libcuda uses on the RTX 5050 (s146/runs/s148-abi5h/probe.log):
+ * goes through, in the order libcuda uses on the RTX 5050 (tools/cuinit/runs/s148-abi5h/probe.log):
  *   open /dev/nvidiactl; NV_ESC_CARD_INFO; RM_ALLOC NV01_ROOT_CLIENT;
  *   NV0000 GPU_GET_PROBED_IDS (0x214), GPU_ATTACH_IDS (0x215);
  *   open /dev/nvidiaN, NV_ESC_REGISTER_FD; NV0000 GPU_GET_ID_INFO_V2 (0x205);

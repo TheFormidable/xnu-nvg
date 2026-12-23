@@ -8,7 +8,7 @@ nvrm-caps.txt
 
 vendor-local/
 *.run.part
-s145/runs/
+tools/cuinit/runs/
 render-out/
 shader/nvvm_graphics/pb/runs/
 kernel/k1/runs/

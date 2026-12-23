@@ -1,4 +1,4 @@
-# Sourced by pb-run.sh and pb-inject-run.sh: the guard of s146/rt-probe-run.sh (WindowServer PID and start time, 30
+# Sourced by pb-run.sh and pb-inject-run.sh: the guard of tools/cuinit/rt-probe-run.sh (WindowServer PID and start time, 30
 # NVRM/NVAccel fault counters before and after; any change is exit 10). guard_begin <env.txt>, guard_end <env.txt>.
 FAULTS="nvrm_xid_count nvrm_chan_recovered nvrm_chan_gave_up nvrm_chan_dropped nvrm_bugchecks nvrm_rm_asserts
  nvrm_rc_refused nvrm_rc_wait_timeouts nvrm_nano_leaked nvrm_nano_bad_handle nvrm_dma_fail nvrm_dma_leaked nvrm_kmap_nomem

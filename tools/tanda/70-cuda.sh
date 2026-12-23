@@ -1,7 +1,7 @@
 #!/bin/bash
 # tools/tanda/70-cuda.sh OUT : CUDA (libcuda 620.70.06 in-process over NVGRM + its UVM), cuc10 of the CUDA thread.
 # No sudo, no windows: phase c of rt_probe offscreen (cuInit, primary context, cuMemAlloc, sm_120 cubin launched with
-# AUTO and BLOCKING_SYNC, 1024 words checked by CPU), via s148/k1-cuinit.sh with cudaboost,cubin,curep=4.
+# AUTO and BLOCKING_SYNC, 1024 words checked by CPU), via tools/cuinit/cuinit.sh with cudaboost,cubin,curep=4.
 # CUDA is not a row of tools/paridad_pct.py (the reference offers none): the row field is "-".
 set -u
 X=$(cd "$(dirname "$0")/../.." && pwd); O=${1:?out}; mkdir -p "$O" || exit 2
@@ -32,11 +32,11 @@ case ",${2:-}," in *,api,*) PH=${PH}a; LIM=720;; esac
 case ",${2:-}," in *,vk,*) PH=${PH}v; LIM=$((LIM + 60));; esac
 case ",${2:-}," in *,optix,*) PH=${PH}o; LIM=$((LIM + 120));; esac
 case ",${2:-}," in *,managed,*) OPT=$OPT,cumanaged;; esac
-timeout $LIM "$X/s148/k1-cuinit.sh" "$T" $PH $OPT > "$O/cuinit.txt" 2>&1; rc=$?
-D=$X/s148/runs/$T; P=$X/s146/runs/s148-$T/probe.log
+timeout $LIM "$X/tools/cuinit/cuinit.sh" "$T" $PH $OPT > "$O/cuinit.txt" 2>&1; rc=$?
+D=$X/tools/cuinit/runs/$T; P=$X/tools/cuinit/runs/s148-$T/probe.log
 cp "$D"/*.txt "$D"/*.log "$O/" 2>/dev/null; cp "$P" "$O/probe.log" 2>/dev/null
 [ "$rc" = 3 ] && { c SKIP rm "XnuNvgRM no ready"; exit 0; }
-[ "$rc" = 124 ] && c FAIL tiempo "k1-cuinit.sh pasó de $LIM s"
+[ "$rc" = 124 ] && c FAIL tiempo "cuinit.sh pasó de $LIM s"
 g() { grep -E "$1" "$O/probe.log" 2>/dev/null | head -1 | cut -c1-200; }
 l=$(g 'cuInit\(0\) in'); [ -n "$l" ] && c PASS cuInit "$l" || c FAIL cuInit "$(g 'CUDA_(REFUSED|FAIL)')"
 l=$(g 'CUDA_(REFUSED|FAIL)'); [ -z "$l" ] && grep -q 'module+function (cubin' "$O/probe.log" 2>/dev/null && c PASS contexto "primary ctx + cuMemAlloc + cubin sm_120" || c FAIL contexto "${l:-sin module+function}"

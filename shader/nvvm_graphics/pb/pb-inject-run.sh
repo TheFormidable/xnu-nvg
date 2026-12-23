@@ -32,7 +32,7 @@ one() {  # one <x> [env...]
   local x=$1; shift
   mkdir -p "$D/$x"
   ( cd "$D/$x" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/$x/glcache" "$@" \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$x/probe.log" 2>&1 )
+      "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/$x/probe.log" 2>&1 )
   local rc=$?
   echo "== $x rc=$rc"; grep -E '^(P[0-9]|PB |AIR2NVVM (SUBSTITUTE|interposed|map))' "$D/$x/probe.log" | grep -v ' ascii:' | cut -c1-240
   echo "lowerings in $x: $(grep -c 'AIR2NVVM lower' "$D/$x/probe.log")"

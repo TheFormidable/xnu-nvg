@@ -69,8 +69,8 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_MANIFEST` | `native/inproc/nvg_loader.c` |
 | `NVG_MESH` | `metal/core/nvg_device.c` |
 | `NVG_MT_BUNDLE` | `metal/shader/ws_gpu/ws_gpu.m` |
-| `NVG_NGX_LOG` | `s148/ngx/nvg_ngx_probe.cpp`, `s148/ngx/v2/nvg_ngx_probe.cpp` |
-| `NVG_NGX_PROFILE` | `s148/ngx/v2/nvg_ngx_probe.cpp` |
+| `NVG_NGX_LOG` | `native/ngx/nvg_ngx_probe.cpp`, `native/ngx/v2/nvg_ngx_probe.cpp` |
+| `NVG_NGX_PROFILE` | `native/ngx/v2/nvg_ngx_probe.cpp` |
 | `NVG_NOTE_ALL` | `native/nvg_note.h` |
 | `NVG_NVML` | `native/inproc/nvg_loader.c` |
 | `NVG_OFFLINE_COMPILE` | `native/inproc/nvg_loader.c` |

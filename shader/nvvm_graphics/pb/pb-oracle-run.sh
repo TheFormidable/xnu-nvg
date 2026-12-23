@@ -49,11 +49,11 @@ mkdir -p "$D/o1" || exit 2; [ $SW = 1 ] || mkdir -p "$D/hook-o1" || exit 2
 guard_begin "$D/env.txt"
 if [ $SW = 1 ]; then
   ( cd "$D/o1" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/o1/glcache" \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" "$MODE" > "$D/o1/probe.log" 2>&1 )
+      "$X/tools/run_to.sh" "$S" "$B" "$ICD" "$MODE" > "$D/o1/probe.log" 2>&1 )
 else
   ( cd "$D/o1" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/o1/glcache" NVG_LINK_INTERPOSE="$H" \
       NVG_AIR2NVVM_DIR="$D/hook-o1" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET= \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" $HM > "$D/o1/probe.log" 2>&1 )
+      "$X/tools/run_to.sh" "$S" "$B" "$ICD" $HM > "$D/o1/probe.log" 2>&1 )
 fi
 rc=$?
 echo "== o1 rc=$rc"; grep -E '^ORACLE ' "$D/o1/probe.log" | cut -c1-200

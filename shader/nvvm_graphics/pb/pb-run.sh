@@ -1,6 +1,6 @@
 #!/bin/bash
 # shader/nvvm_graphics/pb/pb-run.sh TAG [SECONDS] : the S3 probe (test_pipeline_binary.c) on the RTX 5050 through this
-# checkout's build/libnvg_vulkan.dylib, in three processes, all under the guard of s146/rt-probe-run.sh (WindowServer PID
+# checkout's build/libnvg_vulkan.dylib, in three processes, all under the guard of tools/cuinit/rt-probe-run.sh (WindowServer PID
 # and start time, 30 NVRM/NVAccel fault counters before and after the whole run; any change is exit 10):
 #   a  P0 P1 P2 P4   export the pipeline and shader-object binaries, re-import them in the same process
 #   b  P0 P1 P2 P3 P4  the same plus a pipeline from binaries with no SPIR-V module (NVG_PB_NOSPIRV=1)
@@ -41,7 +41,7 @@ one() {  # one <x> [env...]
   mkdir -p "$D/$x" "$D/hook-$x"
   ( cd "$D/$x" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/hook-$x/glcache" \
       ${H:+NVG_LINK_INTERPOSE=$H NVG_AIR2NVVM_DIR=$D/hook-$x NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=} "$@" \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$x/probe.log" 2>&1 )
+      "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/$x/probe.log" 2>&1 )
   local rc=$?
   echo "== $x rc=$rc"; grep -E '^(P[0-9]|PB )' "$D/$x/probe.log" | cut -c1-240
   [ -n "$H" ] && echo "hook $x: $(grep -c 'AIR2NVVM lower' "$D/$x/probe.log") SPIR-V lowerings"

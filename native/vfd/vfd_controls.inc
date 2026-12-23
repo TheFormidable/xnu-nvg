@@ -1424,7 +1424,7 @@ static int worker_addr_space(nvg_vfd fd,struct nvg_rm_control *arg){
 /* Read-only ZBC range query on an owned class 0x9096 resource. */
 /* The ICD requests a documented, client-scoped two-second P-state
  * boost. No custom clock, voltage or power setting.
- * The one other request seen is forwarded too (NVG_CUDA_PERF_BOOST=0 turns it off; s148/cuda-perf-boost.md): libcuda's
+ * The one other request seen is forwarded too (NVG_CUDA_PERF_BOOST=0 turns it off; docs/historico/cuda-perf-boost.md): libcuda's
  * at cuDevicePrimaryCtxRetain: flags 0x12 (BOOST_TO_MAX | CUDA) with duration NV2080_CTRL_PERF_BOOST_DURATION_INFINITE,
  * the same request it makes on Linux, and its CLEAR (flags 0x0 or 0x10). RM tracks boosts per client (ctrl2080perf.h);
  * the runtime adds its own guarantee: a client that still holds a CUDA boost gets an explicit CLEAR on its subdevice

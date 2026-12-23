@@ -46,7 +46,7 @@ The text below is the original design (December). "NVRM.kext" there means the ol
 through the RM handshake: build version (0x101), the PID share policies (0xd04) and the confidential-compute object
 (0xcb33). It then reads `/sys/module/nvidia_uvm` and `/proc/devices` and opens `/dev/nvidia-uvm`. That open returned
 ENODEV, so `cuInit` called `UVM_DEINITIALIZE` on the failed descriptor and gave up. This was observed on hardware with
-the guard clean (`s146/runs/f2-*`, `f3-cc`). CUDA cannot start without a UVM device. NVRM.kext has none, and other kexts
+the guard clean (`tools/cuinit/runs/f2-*`, `f3-cc`). CUDA cannot start without a UVM device. NVRM.kext has none, and other kexts
 cannot link against it because it declares no `OSBundleCompatibleVersion`.
 
 ## Shape

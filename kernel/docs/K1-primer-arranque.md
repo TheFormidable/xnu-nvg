@@ -498,7 +498,7 @@ en el undécimo).
 - UVM (`uvmprobe`, U4-SECUENCIA): U1 servicio XnuNvgUVM ABI 1, U2 apertura y SET_FD, U3 UVM_INITIALIZE, U4
   PAGEABLE_MEM_ACCESS y U5 UVM_REGISTER_GPU / UNREGISTER_GPU: todos ret 0, rmStatus 0x0. **nvidia-uvm registra la RTX
   5050 sobre NVGRM.**
-- CUDA (cuda-gate stage149-nvgrm 5c8e05b, `s148/k1-cuinit.sh`): k1cu2 rc 0. libcuda abre /dev/nvidia-uvm,
+- CUDA (cuda-gate stage149-nvgrm 5c8e05b, `tools/cuinit/cuinit.sh`): k1cu2 rc 0. libcuda abre /dev/nvidia-uvm,
   REGISTER_GPU y REGISTER_GPU_VASPACE rc 0, y **el primer kernel PTX corre en la GPU sin la referencia** (1024/1024).
   k1rt1 (fases 3479) rc 0: ray query, NVX PTX, NGX_INIT, DLSS SR, DLAA, RR, FG y MFG PASS en la sonda (UltraQuality no
   disponible, igual que con la referencia).

@@ -18,7 +18,7 @@ mkdir -p "$D" || exit 2
 { echo "probe $(shasum -a256 "$B" | cut -c1-64)"; echo "icd $(shasum -a256 "$ICD" | cut -c1-64)"
   echo "commit $(git -C "$X" rev-parse HEAD) $(git -C "$X" status --short | wc -l | tr -d ' ') dirty"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
-( cd "$D" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_P9=1 "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/probe.log" 2>&1 )
+( cd "$D" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_P9=1 "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/probe.log" 2>&1 )
 rc=$?
 grep -E '^(P0 features|P9 .*(created|dispatch|binary key)|PB )' "$D/probe.log" | cut -c1-200
 ls -l "$D"/*-0.bin 2>/dev/null

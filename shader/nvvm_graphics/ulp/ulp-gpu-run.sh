@@ -31,7 +31,7 @@ guard_begin "$D/env.txt"
 rc_all=0
 while read -r e fn ty md; do
   base=${e%_a}
-  env __GL_SHADER_DISK_CACHE=0 "$X/s145/run_to.sh" "$S" "$D/gpu_run" "$ICD" "$D/blobs/$e" "$D/io/$base.in" "$D/io/$e.out" 20 \
+  env __GL_SHADER_DISK_CACHE=0 "$X/tools/run_to.sh" "$S" "$D/gpu_run" "$ICD" "$D/blobs/$e" "$D/io/$base.in" "$D/io/$e.out" 20 \
     >> "$D/gpu.log" 2>&1
   rc=$?
   echo "$e rc=$rc $(grep "^ULP .*/$e " "$D/gpu.log" | tail -1 | cut -d' ' -f3-)"

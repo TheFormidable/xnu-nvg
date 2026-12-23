@@ -1,30 +1,30 @@
 #!/bin/bash
-# s148/k1-cuinit.sh TAG [PHASES] [OPTS] : cuInit over NVGRM on a K1 boot (kernel/docs/K-UVM-nvgrm.md §5). No sudo, nothing loaded.
+# tools/cuinit/cuinit.sh TAG [PHASES] [OPTS] : cuInit over NVGRM on a K1 boot (kernel/docs/K-UVM-nvgrm.md §5). No sudo, nothing loaded.
 #
 # NVGRM has no UVM yet (U2), so the expected result is cuInit failing with its real error after the guest's open of
 # /dev/nvidia-uvm gets ENODEV (native/uvm_fd.c: XnuNvgRM is registered, XnuNvgUVM is not). What this run checks:
 #   - libcuda's RM traffic reaches NVGRM through xnvg-v1 and fails cleanly, never with a faked /dev/nvidia-uvm;
 #   - no Xid, no RM assert, WindowServer unchanged, and the process's RM clients released (RES lines, rm_live 0).
 # PHASES (second argument, else NVG_PROBE_PHASES, else 4 = cuInit only) selects more of rt_probe once cuInit passes,
-# e.g. `s148/k1-cuinit.sh k1rt1 3479` for RT, NVX and NGX.
+# e.g. `tools/cuinit/cuinit.sh k1rt1 3479` for RT, NVX and NGX.
 # Needs build/ from this checkout's stage149-nvgrm (bash native/build_inproc.sh). The probe has 100 s.
-# Results: s148/runs/TAG/{boot.txt,kernel-before.log,kernel-after.log,run.txt,summary.txt}.
+# Results: tools/cuinit/runs/TAG/{boot.txt,kernel-before.log,kernel-after.log,run.txt,summary.txt}.
 set -u
-X=$(cd "$(dirname "$0")/.." && pwd)
-T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
+X=$(cd "$(dirname "$0")/../.." && pwd)
+T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/tools/cuinit/runs/$T
 # OPTS (third argument, comma-separated, no environment needed in front of the command):
 #   cycles=N  NGX init/shutdown N times in one process (NVG_NGX_CYCLES, 1..20): RES/RES_FD lines compare the cycles
-#   par=N     N probe processes at once (s148/par.sh, 2..4)
+#   par=N     N probe processes at once (tools/cuinit/par.sh, 2..4)
 #   sbx=0|1   force SANDBOX_RUNTIME off or on for libcuda (the loader's default: off over NVGRM, on over the stick)
 #   fdtrace   NVG_FD_TRACE=1
-#   rtpipe    phase 5 (VK_KHR_ray_tracing_pipeline) with the SPIR-V in s148/rtpipe (NVG_PROBE_RTPIPE)
+#   rtpipe    phase 5 (VK_KHR_ray_tracing_pipeline) with the SPIR-V in tools/cuinit/rtpipe (NVG_PROBE_RTPIPE)
 #   evtrace   NVG_EVENT_TRACE=1: one NVG_EVENT_POLL line per guest poll on RM event files (caller, timeout, ready, wait)
 #   nvxrep=N  NVG_NVX_REPEAT=N (1..1000): phase 4's NVX kernel resubmitted N times, each submit -> fence timed
 #   curep=N   NVG_CUDA_REPEAT=N (1..1000): phase c (CUDA driver API, needs 'c' in PHASES) launches per scheduling mode
 #   cumanaged NVG_CUDA_MANAGED=1: phase m (CUDA memory API) also runs the unified-memory subtest (cuMemAllocManaged)
-#   cubin     NVG_CUDA_CUBIN=1: phase c loads the sm_120 cubin (s148/cubin/nvg_store_sm120.cubin) instead of the PTX
+#   cubin     NVG_CUDA_CUBIN=1: phase c loads the sm_120 cubin (native/inproc/cubin/nvg_store_sm120.cubin) instead of the PTX
 #   cudaboost NVG_CUDA_PERF_BOOST=1: forward libcuda's PERF_BOOST (flags 0x12, until cleared) and its CLEAR; the runtime
-#             CLEARs a boost still held before the subdevice is freed (s148/cuda-perf-boost.md). Off by default.
+#             CLEARs a boost still held before the subdevice is freed (docs/historico/cuda-perf-boost.md). Off by default.
 #   sustain=N NVG_NGX_SUSTAIN=N (1..1000): after the checked NGX evaluations, N more per feature back to back with no CPU
 #             comparison between them (labels "... sustain #i"), so the GPU stays busy and its clocks up
 #   reuse     NVG_NGX_REUSE=1 (with sustain): the sustained evaluations reuse the previous one's images, memory and inputs
@@ -34,14 +34,14 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/s148/runs/$T
 #   slow=N    NVG_SLOW_US=N (1..10000000): every guest ioctl, device mmap or GPU munmap taking N microseconds or more
 #             prints one "NVG_SLOW kind=..." line (request, first argument words, us); diagnostics only
 # Phase 6 also prints NVML_PSTATE (P-state, graphics and memory clocks), read-only.
-# Phase c: cuLaunchKernel -> cuStreamSynchronize with CU_CTX_SCHED_AUTO and BLOCKING_SYNC (s148/fence-latency.md).
+# Phase c: cuLaunchKernel -> cuStreamSynchronize with CU_CTX_SCHED_AUTO and BLOCKING_SYNC (docs/historico/fence-latency.md).
 for o in $(echo "${3:-}" | tr ',' ' '); do
   case $o in
     cycles=[0-9]*) export NVG_NGX_CYCLES=${o#cycles=} ;;
-    par=[2-4]) export NVG_RT_PROBE_WRAP="$X/s148/par.sh" NVG_PAR=${o#par=} ;;
+    par=[2-4]) export NVG_RT_PROBE_WRAP="$X/tools/cuinit/par.sh" NVG_PAR=${o#par=} ;;
     sbx=[01]) export NVG_SANDBOX_RUNTIME_DEFAULT=${o#sbx=} ;;
     fdtrace) export NVG_FD_TRACE=1 ;;
-    rtpipe) export NVG_PROBE_RTPIPE="$X/s148/rtpipe" ;;
+    rtpipe) export NVG_PROBE_RTPIPE="$X/tools/cuinit/rtpipe" ;;
     evtrace) export NVG_EVENT_TRACE=1 ;;
     nvxrep=[0-9]*) export NVG_NVX_REPEAT=${o#nvxrep=} ;;
     curep=[0-9]*) export NVG_CUDA_REPEAT=${o#curep=} ;;
@@ -52,7 +52,7 @@ for o in $(echo "${3:-}" | tr ',' ' '); do
     reuse) export NVG_NGX_REUSE=1 ;;
     profile) export NVG_NGX_PROFILE=1 ;;
     slow=[0-9]*) export NVG_SLOW_US=${o#slow=} ;;
-    *) echo "k1-cuinit.sh: unknown option $o"; exit 2 ;;
+    *) echo "cuinit.sh: unknown option $o"; exit 2 ;;
   esac
 done
 case $PH in *c*)  # pánico cuc9/cuc11 en UVM FREE: la fase c solo con el OK de Isaac para el NVGRM cargado (tools/tanda/70-cuda.sh)
@@ -63,7 +63,7 @@ case $PH in *c*)  # pánico cuc9/cuc11 en UVM FREE: la fase c solo con el OK de 
   [ "$(cat "$S" 2>/dev/null)" = "$bt" ] && { echo "STOP: ya hubo un proceso CUDA en este arranque ($bt): el segundo es el que da el pánico"; exit 4; }
   mkdir -p /Users/Shared/xnu-nvg && echo "$bt" > "$S" ;;
 esac
-[ -e "$D" ] && { echo "k1-cuinit.sh: $D exists"; exit 2; }
+[ -e "$D" ] && { echo "cuinit.sh: $D exists"; exit 2; }
 mkdir -p "$D" || exit 2
 
 klog() {
@@ -92,11 +92,11 @@ klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
 LIM=100; [ -n "${NVG_PAR:-}" ] && LIM=130  # par.sh gives each copy 100 s itself
 case $PH in *o*|*a*|*v*) LIM=240 ;; esac  # OptiX compiles its module and pipeline on first use
 case $PH in *o*) mkdir -p "$D/optix-cache"; export NVG_OPTIX_CACHE_DIR="$D/optix-cache" ;; esac  # OptiX's disk cache stays inside the run
-NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/s146/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
+NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/tools/cuinit/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
 rc=$?
 sleep 5  # RM lines reach the unified log a few seconds late (cuc3: ~3 s)
 klog "$D/kernel-after.log"; x1=$(xids "$D/kernel-after.log")
-P=$X/s146/runs/s148-$T/probe.log
+P=$X/tools/cuinit/runs/s148-$T/probe.log
 { echo "rc $rc"; echo "kernel Xid/assert lines before $x0 after $x1"
   echo "--- UVM traffic"; grep -E 'nvidia-uvm|NVG_UVM|NVG_MMAP_FD_REFUSED' "$P" 2>/dev/null | cut -c1-300
   echo "--- cuInit"; grep -E 'cuInit|OPTIONAL|RT_PROBE' "$P" 2>/dev/null | cut -c1-300
@@ -105,7 +105,7 @@ P=$X/s146/runs/s148-$T/probe.log
   echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in|^cuda api: |^cuda vk: ' "$P" 2>/dev/null | cut -c1-300
   echo "--- OptiX (phase o)"; grep -E 'RT_PROBE OPTIX|^optix |OPTIX_LOG' "$P" 2>/dev/null | cut -c1-400 | head -60
   echo "--- PERF_BOOST and P-state"; grep -E 'NVG_PERF_BOOST|NVML_PSTATE|NVG_MEMLOCAL|NVG_ALLOC64_REFUSED|NVG_CONTROL_REFUSED' "$P" 2>/dev/null | cut -c1-300
-  echo "--- submit -> fence (s148/fence_latency.py)"; python3 -I "$X/s148/fence_latency.py" "$P" 2>&1
+  echo "--- submit -> fence (tools/cuinit/fence_latency.py)"; python3 -I "$X/tools/cuinit/fence_latency.py" "$P" 2>&1
   echo "--- new kernel lines"; diff <(cut -c1-400 "$D/kernel-before.log") <(cut -c1-400 "$D/kernel-after.log") | grep '^>' | tail -40
 } > "$D/summary.txt"
 cat "$D/run.txt" "$D/summary.txt"

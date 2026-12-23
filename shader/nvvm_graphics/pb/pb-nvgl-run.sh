@@ -54,7 +54,7 @@ guard_begin "$D/env.txt"
 rc=0
 one() {   # name, then the probe's environment
   local n=$1; shift; mkdir -p "$D/$n"
-  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/$n/glcache" "$@" "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
+  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/$n/glcache" "$@" "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
   local r=$?; echo "== $n rc=$r"; grep -E '^(P0 device|P15 |P19 |PB )' "$D/$n/probe.log" | cut -c1-220
   [ $r = 0 ] || rc=$r
   return $r

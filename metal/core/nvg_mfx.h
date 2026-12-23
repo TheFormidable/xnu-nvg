@@ -17,7 +17,7 @@
  * shows them (caps.conventions_validated). Until then every plan is NVG_PENDING: complete, inspectable, and off.
  *
  * NGX values below are those of NVIDIA's DLSS SDK (MIT, nvsdk_ngx_defs.h / nvsdk_ngx_defs_dlssd.h), the ones the
- * validated probe passes (s148/ngx/v2/nvg_ngx_probe.cpp). Pure C11, no Vulkan, NGX or Objective-C dependency. */
+ * validated probe passes (native/ngx/v2/nvg_ngx_probe.cpp). Pure C11, no Vulkan, NGX or Objective-C dependency. */
 #ifndef NVG_MFX_H
 #define NVG_MFX_H
 #include "nvg_core.h"

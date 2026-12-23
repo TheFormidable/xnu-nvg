@@ -112,7 +112,7 @@ if [ $VAR = 4 ]; then
   SET=3; IN=$BL/a3; SPECS="a0:none:3 a1:dv,twj:3 a2:dv,tw3:3"
 elif [ $VAR != 0 ]; then
   SET=3; IN=$D/r0/gfx; mkdir -p "$D/r0"
-  ( cd "$D/r0" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=1 NVG_PB_GFX_SET=3 "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/r0/probe.log" 2>&1 )
+  ( cd "$D/r0" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=1 NVG_PB_GFX_SET=3 "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/r0/probe.log" 2>&1 )
   r=$?; echo "== r0 g3 pair from SPIR-V rc=$r"; grep -E '^(P1[12] (pipeline|draw|binary [0-9] key)|PB )' "$D/r0/probe.log" | cut -c1-200
   [ $r = 0 ] || rc=$r
   [ -f "$D/r0/gfx-0.bin" ] || { guard_end "$D/env.txt"; g=$?; echo "rc $rc" >> "$D/env.txt"; [ $g = 10 ] && exit 10; exit ${rc/#0/2}; }
@@ -126,7 +126,7 @@ for spec in $SPECS; do
   mkdir -p "$D/$n"
   gfx=4; [ "$gk" = none ] && gfx=2   # none: the blobs' own key files, no donation
   ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_TWIN="$(cat "$BL/a3.twin")" NVG_PB_GFX=$gfx NVG_PB_GFX_SET=$set_ NVG_PB_GKEY=$gk NVG_PB_DONOR_SLOTS=$sl NVG_PB_GFX_IN="$in" \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
+      "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
   r=$?
   echo "== $n $gk slots=$sl rc=$r"; grep -E '^(P14 |P12 (slot|pipeline|draw)|PB )' "$D/$n/probe.log" | cut -c1-200
   [ $r = 0 ] || rc=$r

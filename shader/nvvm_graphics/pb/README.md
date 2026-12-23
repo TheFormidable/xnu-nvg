@@ -14,7 +14,7 @@ GPU through the public API, with no SPIR-V lowering and no interposer at pipelin
   separate the two w28 hypotheses, but it showed that the kind and slot words are per stage and w41/w44 belong to the
   whole layout (CONTRACT §11j).
 - `build_macos.sh`, `pb-run.sh TAG [SECONDS]`: three processes (a, b with no SPIR-V module, c cross-process from a's
-  binary) under the guard of `s146/rt-probe-run.sh`; `PB_HOOK=1` adds the air2nvvm hook in capture mode, so the
+  binary) under the guard of `tools/cuinit/rt-probe-run.sh`; `PB_HOOK=1` adds the air2nvvm hook in capture mode, so the
   driver's NVuc of the same shader sits next to the blobs and the log counts SPIR-V lowerings per process.
 
 Cloud self-test against lavapipe (no pipeline binaries there; P1, P4 and P6 only):

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core: NGX (DLSS) on an NVGMetal device, the GPU half of the MetalFX -> NGX bridge (metal/docs/13). nvg_mfx.h
  * decides what a MetalFX descriptor and each encode become; this file runs it: NVIDIA's own NGX core and DLSS snippets,
- * reached through xnu-nvg's guest module libnvg_ngx_probe.so (API v3, s148/ngx/v2/nvg_ngx_probe.h) in the process's one
+ * reached through xnu-nvg's guest module libnvg_ngx_probe.so (API v3, native/ngx/v2/nvg_ngx_probe.h) in the process's one
  * ELF runtime, on the device's own VkDevice and the app's own images. Nothing is emulated: a missing module, extension,
  * feature or answer is an error with its reason, and the caller then keeps Apple's MetalFX.
  *

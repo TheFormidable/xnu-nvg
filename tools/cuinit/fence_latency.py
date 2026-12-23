@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""s148/fence_latency.py PROBE_LOG [PROBE_LOG_AFTER] : submit -> fence latency of a rt_probe run (s148/fence-latency.md).
+"""tools/cuinit/fence_latency.py PROBE_LOG [PROBE_LOG_AFTER] : submit -> fence latency of a rt_probe run (docs/historico/fence-latency.md).
 
 Reads the probe's own lines and nothing else:
   "LABEL: submit -> fence X ms"                 Vulkan submits (vkQueueSubmit -> vkWaitForFences), NGX evaluations included

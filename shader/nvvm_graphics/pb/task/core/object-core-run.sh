@@ -19,7 +19,7 @@ guard_begin "$D/env.txt"
 while read -r v f; do
   n=$v${f/-/}; n=${n//+/}; n=${n//,/_}
   if [ "$f" = - ]; then unset NVG_RESEARCH_OBJ_FLAGS; else export NVG_RESEARCH_OBJ_FLAGS=$f; fi
-  ( cd "$D" && "$X/s145/run_to.sh" 30 "$B" "$ICD" $v > "$D/$n.log" 2>&1 ); echo "rc $n $?" >> "$D/env.txt"
+  ( cd "$D" && "$X/tools/run_to.sh" 30 "$B" "$ICD" $v > "$D/$n.log" 2>&1 ); echo "rc $n $?" >> "$D/env.txt"
   echo "[$n] $(grep '^OBJCORE' "$D/$n.log" | grep -v device | tr '\n' ' ')"
   sleep 3
 done <<'L'

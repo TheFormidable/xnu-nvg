@@ -5,7 +5,7 @@
 **Grupo F · 2026-12-04 · Estado: [DC] traducción en CPU con pruebas de host. Nada de esto está validado en la tarjeta y
 no se anuncia hasta la ronda del §6.** Decisión de Isaac (2026-12-04): se harán las dos rutas de DLSS para juegos, R1
 (este puente) y R2 (Wine + DXVK/vkd3d), pero ahora no son la prioridad. Wine/DXVK no se empieza todavía
-([juegos-medicion](../../s148/ngx/juegos-medicion.md) §2).
+([juegos-medicion](../../native/ngx/juegos-medicion.md) §2).
 
 ## 1. Qué hace y qué no
 
@@ -49,7 +49,7 @@ las da el driver. El núcleo no inventa ningún tamaño. Mientras `conventions_v
   sirve con el rango medido de Balanced, nunca con UltraQuality.
 - Sin modo que lo cubra, el veredicto es `UNSUPPORTED` y la implementación de Apple se queda con él.
 
-Datos de la prueba, medidos en la RTX 5050 con 1920×1080 (20 ejecuciones idénticas, `s146/runs/s148-ngx3*`):
+Datos de la prueba, medidos en la RTX 5050 con 1920×1080 (20 ejecuciones idénticas, `tools/cuinit/runs/s148-ngx3*`):
 
 | pq | modo | óptimo | mín | máx |
 |---|---|---|---|---|
@@ -145,7 +145,7 @@ En una ventana de GPU autorizada por Isaac, ampliando `test_rt_probe` y la sonda
 2. H1–H6, cada una con MAE frente a la referencia de CPU, como SR, RR y FG en K-UVM §9.
 3. Solo si todas pasan: `conventions_validated = 1` para esa versión del driver y de NGX.
 
-Después, la medición en juegos sigue [juegos-medicion](../../s148/ngx/juegos-medicion.md), con las columnas Nativo,
+Después, la medición en juegos sigue [juegos-medicion](../../native/ngx/juegos-medicion.md), con las columnas Nativo,
 SR/DLAA, FG/MFG y Calidad separadas.
 
 ## 7. Límites y decisiones pendientes

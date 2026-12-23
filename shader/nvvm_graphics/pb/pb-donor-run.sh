@@ -38,7 +38,7 @@ rc=0
 one() {   # name, then env assignments
   local n=$1; shift
   mkdir -p "$D/$n"
-  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 "$@" "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
+  ( cd "$D/$n" && env __GL_SHADER_DISK_CACHE=0 "$@" "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/$n/probe.log" 2>&1 )
   local r=$?
   echo "== $n rc=$r"; grep -E '^(P13 |P8 (slot|pipeline|donate|like|[a-z0-9]+ dispatch)|P12 (slot|pipeline|draw|donate|like)|PB )' "$D/$n/probe.log" | cut -c1-200
   [ $r = 0 ] || rc=$r

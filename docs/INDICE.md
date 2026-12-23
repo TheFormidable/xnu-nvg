@@ -38,7 +38,7 @@ Los documentos de diseño de `kernel/*/docs` y `metal/docs` llevan arriba una no
 | NVG-AIR | `shader/nvvm_graphics/` (README de cada carpeta; sondas `pb*` y oráculos) |
 | OpenGL (NVGGL) | `gl/README.md`, `gl/gld/nvggl/` |
 | Vulkan para apps | `tools/vulkan-apps.sh` (cabecera), `native/build_inproc.sh`, `tools/build_vkloader.sh` |
-| CUDA / NGX | [CUDA-UVM.md](CUDA-UVM.md), `native/cuda/`, `s148/` (`ngx/`, `fence-latency.md`) |
+| CUDA / NGX | [CUDA-UVM.md](CUDA-UVM.md), `native/cuda/`, `native/ngx/`, `tools/cuinit/` |
 | Píxeles de apps | `tools/pixeles/README.md` |
 | Medición | `tools/medicion/README.md` (`nvg-gpu`, FPS, pipelines, VT, GL) |
 | audio / selección de GPU | `kernel/audio/docs/AUDIO-00-diseno.md`, `kernel/gpusel/docs/GPUSEL-00-diseno.md` |

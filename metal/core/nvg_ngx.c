@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* s148/ngx/v2/nvg_ngx_probe.h v3, spelled out (the guest header pulls in the SDK's conventions, not needed here) */
+/* native/ngx/v2/nvg_ngx_probe.h v3, spelled out (the guest header pulls in the SDK's conventions, not needed here) */
 struct ngx_res { VkImage image; VkImageView view; VkFormat format; uint32_t width, height; };
 struct ngx_create { uint32_t in_w, in_h, out_w, out_h; int perf_quality, flags, rr, roughness_mode, depth_type, denoise_mode; };
 struct ngx_eval {

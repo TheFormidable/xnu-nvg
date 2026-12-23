@@ -1,4 +1,4 @@
-/* Stage 149: a guest fork that exists only to exec, served with a real child process (s148/ngx/known-issues.md §1).
+/* Stage 149: a guest fork that exists only to exec, served with a real child process (native/ngx/known-issues.md §1).
  *
  * libnvidia-ngx.so.620.70.06 LaunchNGXUpdater (core+0xaa450) runs, on every NVSDK_NGX_*_Init:
  *   pipe(p)                      core+0xaa51b   p at the caller's [rsp+8], [rsp+0xc]

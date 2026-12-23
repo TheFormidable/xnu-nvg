@@ -29,7 +29,7 @@ for spec in $SPECS; do
   mkdir -p "$D/$x"
   ins=$(echo "$x" | tr '+' '\n' | sed "s#^#$P/payload/blobs/#" | paste -sd, -)   # a+b: both in one process (pb13)
   ( cd "$D/$x" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_INJ_IN="$ins" NVG_PB_INJ_BIAS=$(echo "$bias" | tr + ,) NVG_PB_INJ_KERN=$(echo "${kern:-inj}" | tr + ,) NVG_PB_KEYTEST=${kt:-0} \
-      "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/$x/probe.log" 2>&1 )
+      "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/$x/probe.log" 2>&1 )
   rc=$?
   echo "== $x (expects +$bias if only the NVuc decides) rc=$rc"; grep -E '^(P8 (input /|pipeline|binary|[a-z0-9]+ dispatch)|P10 |PB )' "$D/$x/probe.log" | cut -c1-200
   [ $rc = 0 ] || rc_all=$rc

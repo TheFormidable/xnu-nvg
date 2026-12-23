@@ -1,4 +1,4 @@
-# Usage: python3 -I s148/cubin/gen_nvg_store.py LIBNVRTC.so.12 OUT.cubin  (pip nvidia-cuda-nvrtc-cu12 12.9)
+# Usage: python3 -I native/inproc/cubin/gen_nvg_store.py LIBNVRTC.so.12 OUT.cubin  (pip nvidia-cuda-nvrtc-cu12 12.9)
 import ctypes,sys
 nvrtc=ctypes.CDLL(sys.argv[1]); out=sys.argv[2]
 src=b'extern "C" __global__ void nvg_store(unsigned *out, unsigned base){unsigned i=blockIdx.x*blockDim.x+threadIdx.x; out[i]=i^base;}\n'

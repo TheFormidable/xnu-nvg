@@ -24,7 +24,7 @@ rc=0
 if [ -n "$NAMES" ]; then
   for f in "$P"/payload/blobs/*.bin; do echo "blob $(basename "$f") $(shasum -a256 "$f" | cut -c1-64)"; done >> "$D/env.txt"
   for x in $NAMES; do
-    ( cd "$D" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=2 NVG_PB_GFX_IN="$P/payload/blobs/$x" "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/probe-$x.log" 2>&1 )
+    ( cd "$D" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=2 NVG_PB_GFX_IN="$P/payload/blobs/$x" "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/probe-$x.log" 2>&1 )
     r=$?
     echo "== $x rc=$r"; grep -E '^(P12 (pipeline|draw|binaries)|PB )' "$D/probe-$x.log" | cut -c1-200
     [ $r = 0 ] || rc=$r
@@ -32,7 +32,7 @@ if [ -n "$NAMES" ]; then
   done
 else
 for m in 1 2; do
-  ( cd "$D" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=$m "$X/s145/run_to.sh" "$S" "$B" "$ICD" > "$D/probe$m.log" 2>&1 )
+  ( cd "$D" && env __GL_SHADER_DISK_CACHE=0 NVG_PB_GFX=$m "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/probe$m.log" 2>&1 )
   r=$?
   echo "== process $m rc=$r"; grep -E '^(P0 features|P1[12] |PB )' "$D/probe$m.log" | cut -c1-200
   [ $r = 0 ] || rc=$r

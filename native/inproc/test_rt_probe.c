@@ -20,7 +20,7 @@
  *   Pc  (only when NVG_PROBE_PHASES names it) CUDA driver API through the guest's libcuda.so.1: the PTX kernel of P5,
  *       launched NVG_CUDA_REPEAT times (default 64) on the primary context, first with CU_CTX_SCHED_AUTO, then with
  *       CU_CTX_SCHED_BLOCKING_SYNC, each submit -> cuStreamSynchronize timed on the CPU and with CUDA events on the GPU,
- *       and the words checked. Measures how libcuda waits for its work (s148/fence-latency.md).
+ *       and the words checked. Measures how libcuda waits for its work (docs/historico/fence-latency.md).
  * NVG_PROBE_PHASES=0123 (default all) limits the phases: 3 covers P3+P4, 4 covers P5, 5 covers P6, 6 covers P7.
  * NVG_NVX_REPEAT=N (1..1000) re-records and resubmits P5's kernel N times, each submit -> fence printed. */
 #define VK_NO_PROTOTYPES
@@ -444,7 +444,7 @@ static int binary_import(void) {
 /* ---------------- P7: NVML through the guest's own dlopen (what NGX core does) ---------------- */
 static void *(*g_dlopen)(const char *); static void *(*g_dlsym)(void *, const char *); static const char *(*g_dlerror)(void);
 
-/* ---------------- Pc: CUDA driver API submit -> fence (s148/fence-latency.md) ---------------- */
+/* ---------------- Pc: CUDA driver API submit -> fence (docs/historico/fence-latency.md) ---------------- */
 static int cmp_double(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
 static double pct(const double *sorted, int n, double p) { int i = (int)(p * n); return sorted[i >= n ? n - 1 : i]; }
 static void res_mark_fwd(const char *label);
@@ -541,7 +541,7 @@ static int nvml_check(void) {
     G(f_da, nvmlDeviceGetArchitecture) G(f_et, nvmlInternalGetExportTable) G(f_es, nvmlErrorString)
 #undef G
     int (*uuidf)(void *, char *, unsigned) = (int (*)(void *, char *, unsigned))g_dlsym(h, "nvmlDeviceGetUUID");
-    /* read-only P-state and graphics clock (s148/cuda-perf-boost.md): shows whether a CUDA boost outlived its process.
+    /* read-only P-state and graphics clock (docs/historico/cuda-perf-boost.md): shows whether a CUDA boost outlived its process.
      * Optional: a refused or missing query is printed with its error and never changes the NVML verdict. */
     int (*pstatef)(void *, int *) = (int (*)(void *, int *))g_dlsym(h, "nvmlDeviceGetPerformanceState");
     int (*clockf)(void *, int, unsigned *) = (int (*)(void *, int, unsigned *))g_dlsym(h, "nvmlDeviceGetClockInfo");
@@ -578,7 +578,7 @@ static int nvml_check(void) {
 }
 
 /* ---------------- P7: NGX core Init and DLSS SR capabilities through the guest NGX probe ---------------- */
-/* libnvg_ngx_probe.so (s148/ngx, DLSS SDK 310.9.16's libnvsdk_ngx.a) is a guest ELF module: it is dlopen()ed in the
+/* libnvg_ngx_probe.so (native/ngx, DLSS SDK 310.9.16's libnvsdk_ngx.a) is a guest ELF module: it is dlopen()ed in the
  * guest namespace like any vendor module, and it reaches libnvidia-ngx.so.1, NVML and the DLSS snippet by itself. */
 /* Stage 149: DLSS SR on the RTX 5050 through the probe (DLSS SDK 310.9.16): CreateFeature 960x540 -> 1920x1080, then
  * EvaluateFeature on inputs cleared to known values (colour (0.25,0.5,0.75,1), motion 0, depth 0.5, InReset=1) and a
@@ -629,7 +629,7 @@ out:
     return rc;
 }
 
-/* Stage 149: NGX probe v2 sequence (s148/ngx/v2/ngx-analisis.md section 5): DLSS SR on a gradient+checker pattern
+/* Stage 149: NGX probe v2 sequence (native/ngx/v2/ngx-analisis.md section 5): DLSS SR on a gradient+checker pattern
  * against a CPU bilinear reference, DLAA (in == out), the other quality modes, Ray Reconstruction (DLSS-D) and Frame
  * Generation / Multi Frame Generation (DLSS-G) against a shifted-pattern reference. Thresholds are provisional; every
  * number is printed. gpu_ms is the GPU time of one EvaluateFeature (timestamps), never a frame rate, and generated
@@ -652,7 +652,7 @@ static int ngx_stats_ok(const char *what, const ngx_stats *st, float mae_max) {
  * compares 2 MPix on the CPU after every evaluation, so the GPU idles most of the time and its DVFS settles at a low
  * P-state once the ICD's 2 s boost ends (K1 boot 12, k1perf: RR in P5 at ~800 MHz, a sustained load stays in P0).
  * These evaluations keep the GPU busy, so their submit -> fence times are comparable with a game's. Labels carry
- * "sustain"; s148/fence_latency.py groups them apart. */
+ * "sustain"; tools/cuinit/fence_latency.py groups them apart. */
 static int ngx_sustain_count(void) {
     const char *e = getenv("NVG_NGX_SUSTAIN");
     int n = e ? atoi(e) : 0;

@@ -69,7 +69,7 @@ página de GPU en un canal registrado, entra el resto de UVM.
 
 **B. Solo las seis ioctls de §2, escritas por nosotros.** Rechazada: tendríamos que reimplementar `REGISTER_GPU` y
 `REGISTER_GPU_VASPACE` con todos sus efectos (retención, canales de UVM, fallos), o fingirlos. Lo primero es reescribir
-UVM; lo segundo choca con «nunca simules capacidades». En el experimento U1 del stick (`s148/runs/u1`) solo se enrutaban
+UVM; lo segundo choca con «nunca simules capacidades». En el experimento U1 del stick (`tools/cuinit/runs/u1`) solo se enrutaban
 `INITIALIZE`, `MM_INITIALIZE`, `PAGEABLE_MEM_ACCESS` y `DEINITIALIZE`, y el device NVX no se creó (vkCreateDevice -3).
 La tabla de §2 muestra que lo que falta es justo lo pesado.
 
@@ -82,7 +82,7 @@ La tabla de §2 muestra que lo que falta es justo lo pesado.
 | U2 | `nv_uvm_interface` para NVGRM y los callbacks del ISR; `nvidia-uvm` compila y enlaza dentro de NVGRM | Mac, solo compilar |
 | U3 | user client `XnuNvgUVM` y la selección en `uvm_fd.c`; pruebas de contrato en el host | nube y Mac sin GPU |
 | U4 | arranque K1 con UVM: `UVM_INITIALIZE`, `REGISTER_GPU`, `REGISTER_GPU_VASPACE`, cuInit (fase 4 de rt_probe) | stick K1, ventana GPU |
-| U5 | RT ray query, PTX por NVX, NGX completo (fases 3479) y concurrencia (`s148/par.sh`) sobre NVGRM | stick K1, ventana GPU |
+| U5 | RT ray query, PTX por NVX, NGX completo (fases 3479) y concurrencia (`tools/cuinit/par.sh`) sobre NVGRM | stick K1, ventana GPU |
 
 Reglas de siempre: no se parchean las librerías de NVIDIA, no se toca WindowServer, no se quita ninguna validación,
 contadores y guarda antes y después, y nada se anuncia sin demostrarlo en la 5050.
@@ -342,8 +342,8 @@ Falta compilar en el Mac `nvxnu_kpi_xnu.c` y `nvxnu_service.cpp`, que solo compi
 
 ## 11. Medida en la 5050: k1cu1 (11.º arranque K1, 2026-12-04, rama 73add3d, sin sudo)
 
-`s148/k1-cuinit.sh k1cu1`, lanzado por el hilo del arranque con la autorización escrita de Isaac. Ficheros:
-archivo local del laboratorio anterior (ruta no disponible) y `s146/runs/s148-k1cu1/probe.log`.
+`tools/cuinit/cuinit.sh k1cu1`, lanzado por el hilo del arranque con la autorización escrita de Isaac. Ficheros:
+archivo local del laboratorio anterior (ruta no disponible) y `tools/cuinit/runs/s148-k1cu1/probe.log`.
 
 - rc 4 (cuInit no llega a terminar, como se esperaba). Líneas Xid/assert del kernel: 0 antes y 0 después.
   WindowServer no cambió.
@@ -352,7 +352,7 @@ archivo local del laboratorio anterior (ruta no disponible) y `s146/runs/s148-k1
 - `/dev/nvidia-uvm`: `ENODEV` (no hay servicio `XnuNvgUVM`). Es el único fallo nuevo respecto al stick con la referencia,
   y es el error real: no se finge un dispositivo. El device NVX no se crea (`vkCreateDevice` -3), igual que en U1.
 - Los rechazos del runtime que aparecen antes (`NV0000_CTRL_CMD_SYSTEM_GET_FEATURES` 0x1f0, el control 0x20810107 y
-  la ioctl 0xc0384627, todos con errno 95) ya salían igual en el stick (`s146/runs/s148-abi2f`), donde CUDA y NGX
+  la ioctl 0xc0384627, todos con errno 95) ya salían igual en el stick (`tools/cuinit/runs/s148-abi2f`), donde CUDA y NGX
   pasaron después. No son de NVGRM. Quedan anotados aparte; no se habilitan sin medirlos.
 - `RES done rm_live=37`: objetos RM que el proceso tenía al llegar a la marca final, antes de salir. El cierre de las
   conexiones RMT (`clientClose`) los libera al terminar el proceso; NVGRM no publica todavía un contador para
@@ -366,7 +366,7 @@ antes que U2 compile y enlace.
 
 Lanzados por el hilo del arranque con la autorización escrita de Isaac, sobre NVGRM con `nvidia-uvm` dentro
 (`claude/nvgrm-uvm-u4`, U0–U2 y U4 del hilo de la nube sobre el U3 de este documento). Ficheros:
-archivo local del laboratorio anterior (ruta no disponible) y `s146/runs/s148-{k1cu2,k1rt1}/probe.log`.
+archivo local del laboratorio anterior (ruta no disponible) y `tools/cuinit/runs/s148-{k1cu2,k1rt1}/probe.log`.
 
 **Kexts del arranque** (`kmutil showloaded`): el RM es `com.theformidable.xnu-nvg.NVGRM`, que publica `XnuNvgUVM`
 (`xnvg-uvm` = ready). No está cargado ni el NVRM ni el NVGUVM de la referencia. Sí siguen cargados NVRMFB, NVRMAGDC,
@@ -389,7 +389,7 @@ NVAccel y NMXAudio de la referencia, que con `-nvoff` dejan la tarjeta (D-K21).
 
 Conclusión: **CUDA, ray query, PTX por NVX y NGX/DLSS (SR, DLAA, RR, FG, MFG) funcionan en la RTX 5050 sobre NVGRM,
 con su propio `/dev/nvidia-uvm`, sin el RM ni el UVM de la referencia.** Es una validación de la sonda (corrección contra
-referencia); no mide FPS. DLSS y FG se medirán aparte en juegos. Pendiente: concurrencia (`s148/par.sh`) y varios
+referencia); no mide FPS. DLSS y FG se medirán aparte en juegos. Pendiente: concurrencia (`tools/cuinit/par.sh`) y varios
 ciclos NGX sobre NVGRM, y retirar `SANDBOX_RUNTIME` (sbx2a) también aquí.
 
 ## 13. Ciclos, concurrencia y SANDBOX_RUNTIME sobre NVGRM (12.º K1, rama 646f44c)

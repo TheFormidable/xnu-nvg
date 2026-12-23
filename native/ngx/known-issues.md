@@ -7,7 +7,7 @@ hijo real (`nvg-exec-child`, `posix_spawn`) que intenta el `execvp` y escribe el
 NGX sigue su camino normal y cierra el pipe. Detalle y desensamblado: [launch-ngx-updater.md](launch-ngx-updater.md).
 No se parchea la librería de NVIDIA.
 
-**Validación física (k1leak1, 12.º arranque K1 sobre NVGRM, RTX 5050, `s148/k1-cuinit.sh k1leak1 3479
+**Validación física (k1leak1, 12.º arranque K1 sobre NVGRM, RTX 5050, `tools/cuinit/cuinit.sh k1leak1 3479
 cycles=3,fdtrace`): PASS, 0 Xid.** Tres líneas `NVG_FORK_EXEC site=LaunchNGXUpdater`, ninguna `NVG_FORK_EXEC_REFUSED`
 y ya no aparece `NVG_OPTIONAL_REFUSED fork`. NGX registra «child failed to exec nvidia-ngx-updater, errno=2». Los
 descriptores quedan en 32/32/32 en los tres ciclos (antes 34/36/38) y no queda ningún pipe abierto.
@@ -25,10 +25,10 @@ order to launch nvidia-ngx-updater!» y sigue, pero su camino de error no cierra
   los hilos (3) no cambian entre ciclos.
 - La RSS sube +146, +31, +22 y +7 MB entre ciclos, así que tiende a estabilizarse.
 - Las funciones NGX pasan en los 5 ciclos: SR, DLAA, modos, RR, FG y MFG.
-- Logs: `s146/runs/s148-res1c/probe.log` y `s146/runs/s148-res1b/probe.log` (líneas `RES_FD`).
+- Logs: `tools/cuinit/runs/s148-res1c/probe.log` y `tools/cuinit/runs/s148-res1b/probe.log` (líneas `RES_FD`).
 
 **Lo mismo sobre NVGRM (k1cyc1, 12.º arranque K1, 2026-12-04, sin el RM ni el UVM de la referencia).**
-`s148/k1-cuinit.sh k1cyc1 3479 cycles=3,fdtrace` da rc 1 solo por el detector `NGX_CYCLES LEAK`. Hay 0 Xid y los tres
+`tools/cuinit/cuinit.sh k1cyc1 3479 cycles=3,fdtrace` da rc 1 solo por el detector `NGX_CYCLES LEAK`. Hay 0 Xid y los tres
 ciclos pasan enteros. Los fds suben 34, 36 y 38, y cada ciclo deja el par de `pipe2` del mismo llamador del core NGX
 (46/47, 48/49 y 50/54, las líneas `NVG_FD op=pipe2 ... caller=...f520`), mientras el otro par (42/43) se cierra.
 Sockets (5), `rm_live` (58) e hilos (3) se mantienen estables. Es la misma fuga, no una regresión de NVGRM. Datos: archivo local del laboratorio anterior (ruta no disponible).
