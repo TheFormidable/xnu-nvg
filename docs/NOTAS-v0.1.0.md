@@ -25,6 +25,9 @@ El paquete en sí todavía no se ha instalado en ningún equipo desde cero.
 tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnvg comprobar && sudo ./instalar.command
 ```
 
+Si usas el `.pkg`: no está notarizado, así que macOS lo bloquea la primera vez; permítelo en Ajustes › Privacidad y
+seguridad.
+
 Después reinicia, pulsa F12 y elige la USB. Comprueba con `xnvg estado`.
 
 El paquete no lleva nada de NVIDIA: el instalador baja el `.run` oficial (o usa el de Descargas), verifica su SHA-256 y
