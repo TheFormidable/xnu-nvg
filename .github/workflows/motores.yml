@@ -1,5 +1,5 @@
 name: Motores de IA (paquetes)
-# llama.cpp, PolyStrata and Strata built with tools/xnvg-cuda on GitHub's Intel runner, packaged relocatable and with
+# llama.cpp, PolyStrata, Strata and Ollama built with tools/xnvg-cuda on GitHub's Intel runner, packaged relocatable and with
 # nothing of NVIDIA inside (tools/motores/empaquetar.sh), and left as a DRAFT release: publishing it is done by hand.
 on:
   workflow_dispatch:
@@ -14,6 +14,7 @@ concurrency:
 env:
   POLY_REF: f0be19d5            # TheFormidable/PolyStrata experimental/macos-intel-cuda
   STRATA_REF: 7169b97c          # TheFormidable/PolyStrata experimental/macos-intel-strata
+  OLLAMA_TAG: v0.40.25
   TAG: motores-0.1
 jobs:
   motores:
@@ -52,6 +53,26 @@ jobs:
             XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh "$1" "$RUNNER_TEMP/out" \
               "Motor de línea de órdenes $3 (PolyStrata $2). Sin interfaz gráfica ni modelos." "$bin" "${lic[@]}"
           done
+      # Ollama is last and may fail without holding the other three back
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Ollama
+        id: ollama
+        continue-on-error: true
+        run: |
+          O=$RUNNER_TEMP/ollama; git clone -q --depth 1 --branch "$OLLAMA_TAG" https://github.com/ollama/ollama "$O"
+          tools/xnvg-cuda cmake -S "$O/llama/server" -B "$O/build-server" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+            -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DCMAKE_CUDA_ARCHITECTURES=90 \
+            -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
+          tools/xnvg-cuda cmake --build "$O/build-server" --target llama-server llama-quantize -j "$(sysctl -n hw.ncpu)"
+          (cd "$O" && CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X github.com/ollama/ollama/version.Version=${OLLAMA_TAG#v}" -o "$O/ollama" .)
+          bins=("$O/ollama"); while IFS= read -r f; do bins+=("$f"); done < <(find "$O/build-server" \( -name llama-server -o -name llama-quantize -o -name 'lib*.dylib' \))
+          src=$(find "$O/build-server" -type d -name llama_cpp-src | head -1)
+          XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh Ollama "$RUNNER_TEMP/out" \
+            "Ollama $OLLAMA_TAG con su llama-server y CUDA. Uso: bin/ollama serve (en otra ventana: bin/ollama run MODELO)." \
+            "${bins[@]}" LICENSE="$O/LICENSE" LICENSE="$src/LICENSE"
       - name: Los paquetes arrancan fuera del árbol de compilación
         run: |
           T=$RUNNER_TEMP/prueba; mkdir -p "$T"
@@ -75,8 +96,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           printf '%s\n' "Motores de IA compilados para Mac Intel con GPU NVIDIA, sobre el driver xnu-nvg." "" \
-            "**Versión previa.** Probado por el autor solo en una RTX 5050; estos paquetes, compilados en CI, aún no se han ejecutado en una tarjeta. No llevan bibliotecas de NVIDIA: \`instalar.command\` las descarga de NVIDIA." \
-            "Licencias: MIT (llama.cpp, Strata, PolyStrata); van dentro de cada paquete." > notas.md
+            "**Versión previa.** Probado por el autor solo en una RTX 5050; estos paquetes, compilados en CI, **no se han probado en GPU**. No llevan bibliotecas de NVIDIA: \`instalar.command\` las descarga de NVIDIA." \
+            "Licencias: MIT (llama.cpp, Strata, PolyStrata, Ollama); van dentro de cada paquete. Todo está **sin probar en GPU**." > notas.md
           if gh release view "$TAG" --json isDraft -q .isDraft >/dev/null 2>&1; then
             [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
             gh release upload "$TAG" "$RUNNER_TEMP"/out/*.tar.gz --clobber
