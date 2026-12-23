@@ -27,3 +27,6 @@ Espacio de usuario y kext usan esa misma regla (la referencia GPL usa seed + gen
 
 Antes de cambiar el kext: confirmar que toda escritura de CPU pasa por un page-off (si no, una escritura parcial
 podría subir páginas viejas) y cubrir ambos casos en `host/test_nvga_core.c`.
+
+Estado 23-dic: regla hecha en el kext (`nvga_cpu_seed`, `nvga_seed_note`), con prueba de host, **apagada** salvo
+`nvgaseedorder=1`; sin validar en GPU. Riesgo abierto: una escritura parcial de CPU sin page-off subiría páginas viejas.

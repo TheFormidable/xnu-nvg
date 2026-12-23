@@ -83,8 +83,6 @@ struct nvga_a4_side {
     NVGAResource *res;            // A4 2b: the IOSurface's device cache resource that owns the plane (nvga_cache.cpp),
                                   // not retained: its free unbinds it first
     bool detached;                 // cache destroyed before safe retirement; prevent rebinding stale backing
-    bool seed_known;               // 0.6.38: the IOSurface's unlock seed at the registration, then at the last grant
-    uint32_t seed;
 };
 
 struct nvga_a4 {
@@ -439,6 +437,8 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         uint32_t pitch_rows = 1;
         if (PE_parse_boot_argn("nvgapitch", &pitch_rows, sizeof pitch_rows) && pitch_rows == 0)
             nvga_set_pitch_rows(&s->core, 0);
+        int order = 0;
+        s->core.seed_order = PE_parse_boot_argn("nvgaseedorder", &order, sizeof order) && order == 1;
         a->setProperty("nvga-pitch-rows", s->core.pitch_rows ? "driver" : "iosurface");
     }
     IOLog("NVGA: A4: RM %s (0x%x), gpu 0x%x, cliente 0x%x\n", s->rm_open ? "abierto" : "no abierto", s->open_status,
@@ -677,8 +677,8 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
     s->side[k].detached = false;
     // 0.6.38, from the registration on: a CPU write between the first page-on (at the bind) and the first grant was not
     // seen (seed unknown) and video memory kept the bind's content (black WebKit tile, 23-dic)
-    s->side[k].seed = surf ? nvga_ios_unlock_seed(surf) : 0;
-    s->side[k].seed_known = surf != nullptr;
+    if (surf)
+        nvga_seed_note(&s->core, id, plane, nvga_ios_unlock_seed(surf));
     return NVGA_ST_OK;
 }
 
@@ -1111,15 +1111,13 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                         // between new ones): a CPU write the family did not page off before is seen by the seed, and
                         // the system memory goes on again at this grant
                         const uint32_t seed = nvga_ios_unlock_seed(surf);
-                        if (s->side[k].seed_known && s->side[k].seed != seed && nvga_cpu_wrote(&s->core, id, idx)) {
+                        if (nvga_cpu_seed(&s->core, id, idx, seed)) {
                             static uint64_t n_cpu;
                             const uint64_t n = ++n_cpu;
                             if (!(n & (n - 1)) || !(n & 1023))
-                                IOLog("NVGA: 0.6.38 superficie %u plano %u: escrita por CPU sin page-off (seed %u -> %u), se vuelve a subir; %llu\n",
-                                      id, idx, s->side[k].seed, seed, (unsigned long long) n);
+                                IOLog("NVGA: 0.6.38 superficie %u plano %u: escrita por CPU sin page-off (seed %u), se vuelve a subir; %llu\n",
+                                      id, idx, seed, (unsigned long long) n);
                         }
-                        s->side[k].seed = seed;
-                        s->side[k].seed_known = true;
                         nvga_grant(&s->core, task, 1, &r.share);
                     }
                     else
@@ -1130,6 +1128,8 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
             }
             case NVGA_SEL_SURF_DIRTY: {
                 nvga_dirty(&s->core, task, surf != nullptr, &r.share);
+                if (r.share.status == NVGA_ST_OK && surf)   // the GPU is newer than any CPU write seen until now
+                    nvga_seed_note(&s->core, id, idx, nvga_ios_unlock_seed(surf));
                 const int k = r.share.status == NVGA_ST_OK ? plane_slot(s, id, idx) : -1;
                 if (k >= 0 && s->side[k].res) {   // the video memory is newer: a CPU lock must page it off
                     nvgak::cache_words(accel_, s->side[k].res);

@@ -155,6 +155,8 @@ struct nvga_plane {
     /* A1 (page-off without the family's lock): a copy to system memory runs with the lock let go (nvga_pageoff_begin/end);
      * the plane's video memory and system memory stay put meanwhile (no eviction, no removal: removal waits for end) */
     uint32_t po_inflight, po_remove;
+    /* the IOSurface's seed at the last event that ordered the two copies (registration, grant, GPU DIRTY) */
+    uint32_t seed, seed_known;
 };
 
 /* A1: what an unlocked page-off copies, taken under the lock by nvga_pageoff_begin and given back to nvga_pageoff_end */
@@ -207,6 +209,7 @@ struct nvga {
     uint64_t diag_pageoff;                         /* page-offs of planes up to 1 MiB (black WebKit tiles, 23-dic) */
     uint32_t pitch_rows;                           /* 0.6.43: 1 = planes of rows not a multiple of 128 B get video
                                                     * memory of the driver's rows (nvga_set_pitch_rows) */
+    uint32_t seed_order;          /* nvgaseedorder=1: a CPU write after the last DIRTY is uploaded (docs/REFACTOR.md) */
     uint32_t pitched_planes;                       /* planes added with such video memory (diagnostic) */
 };
 
@@ -283,6 +286,10 @@ void     nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane);
 /* 0.6.38: the IOSurface's seed moved (a CPU write lock) and no page-off came before it: the system memory is the newest
  * copy, the next grant pages it on. Refused (0) while a GPU write or a scan-out holds the plane. 1 when marked. */
 int      nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane);
+/* Records the seed without asking for an upload: what the CPU wrote until here is older than what happens now. */
+void     nvga_seed_note(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t seed);
+/* The IOSurface's seed as seen at a grant: moved since the last record = the CPU wrote, nvga_cpu_wrote. Its result. */
+int      nvga_cpu_seed(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t seed);
 
 /* Memory pressure: give back the video memory of planes nobody holds (no grant, hold, CPU lock or scanout),
  * paging them off first. Returns the bytes freed. */

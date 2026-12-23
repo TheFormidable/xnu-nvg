@@ -670,6 +670,7 @@ void nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     if (!p || !p->rm_memory) return;
     p->valid = NVGA_VALID_VRAM;   /* the kext's copy engine (or BAR1) wrote it: the system-memory copy is stale */
     p->vram_why = 3;
+    p->seed_known = 0;   /* no IOSurface at hand: the next grant records the seed, uploading nothing */
     g->stats.kernel_writes++;
     p->writes++; p->gen++;
 }
@@ -679,13 +680,28 @@ int nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     struct nvga_plane *p = find(g, surface, plane);
     if (!p || !p->sys_cookie || !(p->valid & NVGA_VALID_VRAM)) return 0;
     /* a refusal here leaves video memory with the old content: say so for a tile (diagnostic, black squares 23-dic) */
-    if ((!(p->valid & NVGA_VALID_SYS) && p->writes) || p->scanout || p->kernel_pins || p->po_inflight || !plane_ready(g, p)) {
+    if ((!g->seed_order && !(p->valid & NVGA_VALID_SYS) && p->writes) || p->scanout || p->kernel_pins || p->po_inflight || !plane_ready(g, p)) {
         if (tile_size(p)) lg(g, "diag: CPU write of a tile not uploaded again (valid, why)", p, p->valid, p->vram_why);
         return 0;
     }
     p->valid = NVGA_VALID_SYS;
     p->writes++; p->gen++;
     return 1;
+}
+
+void nvga_seed_note(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t seed)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (p) { p->seed = seed; p->seed_known = 1; }
+}
+
+int nvga_cpu_seed(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t seed)
+{
+    struct nvga_plane *p = find(g, surface, plane);
+    if (!p) return 0;
+    const int moved = p->seed_known && p->seed != seed;
+    p->seed = seed; p->seed_known = 1;   /* also when refused, as 0.6.38 did: a later GPU write is newer anyway */
+    return moved && nvga_cpu_wrote(g, surface, plane);
 }
 
 uint32_t nvga_cpu_lock(struct nvga *g, uint32_t surface, uint32_t plane, int write)

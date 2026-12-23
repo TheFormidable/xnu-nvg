@@ -203,6 +203,27 @@ static void test_stale_sys_never_covers_gpu(void)
     CHECK(s.valid == NVGA_VALID_VRAM && F.copies_on == on);
 }
 
+/* seed_order: a CPU write after the GPU's DIRTY is the newest copy and is uploaded (black band in WebKit tiles,
+ * 23-dic); one before it is not (900448ba). */
+static void test_seed_order(void)
+{
+    reset(1ull << 30);
+    G.seed_order = 1;
+    nvga_plane_add(&G, 3, 0, TASK_APP, &D1080, 0x5000);
+    nvga_seed_note(&G, 3, 0, 1);
+    struct nvga_surf_share r = share_req(3, 0, APP_CLIENT, D1080.bytes);
+    struct nvga_surf_share d = { .version = NVGA_SURF_SHARE_VERSION, .surface = 3 };
+    nvga_grant(&G, TASK_APP, 1, &r);
+    d.block = r.block; nvga_dirty(&G, TASK_APP, 1, &d); CHECK(d.status == NVGA_ST_OK);
+    nvga_seed_note(&G, 3, 0, 2);                 /* the CPU had written (seed 2) before this DIRTY */
+    CHECK(nvga_cpu_seed(&G, 3, 0, 2) == 0);
+    const uint32_t on = F.copies_on;
+    CHECK(nvga_cpu_seed(&G, 3, 0, 3) == 1);      /* written after it */
+    nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(F.copies_on == on + 1);
+    G.seed_order = 0;
+}
+
 static void test_holds(void)
 {
     reset(1ull << 30);
@@ -824,7 +845,8 @@ static void test_pitch_rows(void)
 int main(void)
 {
     test_vram_min();
-    test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_stale_sys_never_covers_gpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
+    test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_stale_sys_never_covers_gpu();
+    test_seed_order(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
     test_present_a5();
     test_hold_wakeups();
     test_compositor();
