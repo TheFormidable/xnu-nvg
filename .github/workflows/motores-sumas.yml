@@ -20,7 +20,10 @@ jobs:
       - run: |
           [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
           mkdir all; gh release download "$TAG" -p '*.tar.gz' -D all
-          mkdir x; tar -xzf all/strata-macos-x86_64.tar.gz -C x; tools/motores/girar.sh x/strata strata
-          tar -czf all/strata-macos-x86_64.tar.gz -C x strata; tar -tvzf all/strata-macos-x86_64.tar.gz | grep bin/; cat x/strata/bin/strata
+          mkdir x
+          for e in strata strata-poly; do
+            tar -xzf all/$e-macos-x86_64.tar.gz -C x; tools/motores/girar.sh x/$e $e
+            tar -czf all/$e-macos-x86_64.tar.gz -C x $e; tar -tzf all/$e-macos-x86_64.tar.gz | grep "bin/$e"
+          done
           (cd all && sha256sum *.tar.gz | tee SHA256SUMS)
-          gh release upload "$TAG" all/strata-macos-x86_64.tar.gz all/SHA256SUMS --clobber
+          gh release upload "$TAG" all/strata*.tar.gz all/SHA256SUMS --clobber
