@@ -47,7 +47,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | Apagado de XnuNvgRM colgado (R1/PB16) y menús que no refrescaban | spindump si vuelve a pasar |
 | No Man's Sky (malla y tinte) | al final |
 | CUDA sin cambios (`tools/xnvg-cuda`): Ollama compilado así, en la tarjeta | el ejemplo y llama.cpp sin modificar ya pasan en la tarjeta (23-dic, dos corridas en dos arranques); [OTROS-MOTORES.md](OTROS-MOTORES.md) |
-| CUDA: código propio para la serie RTX 50 (sm_120, sm_120a) en un motor entero | el ejemplo compilado con clang 23.1.7 ya corre en la RTX 5050 con su código sm_120 (23-dic); falta ejecutar en la tarjeta llama.cpp compilado para sm_120a y lo hecho con clang 20.1.7, y medir lo que se gana en el primer arranque; [OTROS-MOTORES.md](OTROS-MOTORES.md#código-propio-para-la-serie-rtx-50-sm_120) |
+| CUDA: código propio para la serie RTX 50 (sm_120, sm_120a) hecho con clang 20.1.7, en la tarjeta | el ejemplo y llama.cpp sin modificar, compilados con clang 23.1.7, ya pasan en la RTX 5050 con su código sm_120, y el primer arranque está medido una vez (23-dic); falta ejecutar lo hecho con clang 20.1.7 (traerlo al Mac son 1,5 GB) y comparar la velocidad al generar entre sm_90 y sm_120a con las mismas capas; [OTROS-MOTORES.md](OTROS-MOTORES.md#código-propio-para-la-serie-rtx-50-sm_120) |
 
 ## Esperan una decisión de Isaac
 
