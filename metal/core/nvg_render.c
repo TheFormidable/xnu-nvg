@@ -788,6 +788,7 @@ struct rcmd {
     VkCommandBuffer seg;
     unsigned segment;
     struct standin *standins; size_t nstandins, capstandins;   /* optimal-tiled, destroyed with the command buffer */
+    char standin_why[160];   /* why the last stand-in could not be made (nvg_texture_create) */
     struct nvg_buffer **vias; size_t nvias, capvias;           /* split depth/stencil copies' buffers, destroyed with it too */
     struct nvg_buffer *via;                                     /* this pass's (split_ds_begin) */
     unsigned pass;
@@ -1092,7 +1093,10 @@ static struct nvg_texture *standin_make(struct rcmd *x, uint32_t pixel_format, u
                                    NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
     struct nvg_texture *n = NULL;
     char why[160];
-    if (nvg_texture_create(x->c->d, &td, &n, why, sizeof why)) return NULL;
+    if (nvg_texture_create(x->c->d, &td, &n, why, sizeof why)) {
+        snprintf(x->standin_why, sizeof x->standin_why, "%s", why);
+        return NULL;
+    }
     x->standins[x->nstandins++] = (struct standin){ n, x->pass };
     return n;
 }
@@ -1146,10 +1150,11 @@ static int split_ds_begin(struct rcmd *x, const struct nvg_render_pass_desc *p, 
 static int standin_swap(struct rcmd *x, struct nvg_texture **tex, VkImageView *view, struct nvg_hz_use *use,
                         struct nvg_texture **linear)
 {
+    x->standin_why[0] = 0;
     struct nvg_texture *s = standin_get(x, *tex);
     if (!s) return -1;
     VkImageView v = nvg_texture_attachment_view(x->c->d, s, 0, 0, 1);
-    if (!v) return -1;
+    if (!v) { snprintf(x->standin_why, sizeof x->standin_why, "no attachment view of the stand-in"); return -1; }
     struct nvg_hz_use u = nvg_texture_use(s, 0, 1, 0, 1, use->stages, use->access, use->layout);
     *linear = *tex; *tex = s; *view = v; *use = u;
     return 0;
@@ -1170,9 +1175,10 @@ static int standins_begin(struct rcmd *x, char *why, size_t why_len)
         struct att *a = &x->color[i];
         if (!a->tex) continue;
         if (beside && nvg_texture_is_linear(a->tex) && standin_swap(x, &a->tex, &a->view, &a->use, &a->linear))
-            REFUSE("color attachment %u: no optimal stand-in for the linear texture", i);
+            REFUSE("color attachment %u: no optimal stand-in for the linear texture (%ux%u, pixel format %u): %s", i,
+                   a->tex->desc.width, a->tex->desc.height, a->tex->desc.pixel_format, x->standin_why);
         if (a->res && nvg_texture_is_linear(a->res) && standin_swap(x, &a->res, &a->res_view, &a->res_use, &a->res_linear))
-            REFUSE("color attachment %u: no optimal stand-in for the linear resolve texture", i);
+            REFUSE("color attachment %u: no optimal stand-in for the linear resolve texture: %s", i, x->standin_why);
     }
     return 0;
 }
