@@ -3,7 +3,7 @@
 # tools/reinicio23.sh: on the Mac that has reinicio22 installed, build what reinicio23 changes and leave it in
 # build/reinicio23-usb for tools/reinicio23_instalar.sh. No sudo, no GPU, nothing is installed.
 #   new: the four kexts (NVGA re-uploads a CPU write after a DIRTY; NVGFramebuffer turns HiDPI on by itself only on
-#        dense panels), NVGMetal, NVGGL
+#        dense panels), NVGMetal (the VRAM gate measures against the RM), NVGGL
 #   reused from build/reinicio22-usb (sources unchanged): NMHDA
 #   left as installed: NVGVideo
 set -euo pipefail
@@ -15,7 +15,7 @@ die() { echo "REINICIO23 FAIL: $*"; exit 1; }
 [ -d "$BASE/nvgrm" ] && [ -d "$BASE/nvgdisplay" ] && [ -d "$BASE/nvga" ] && [ -d "$BASE/nvgfb" ] || die "falta $BASE (nvgrm, nvgdisplay, nvga, nvgfb, nmhda)"
 [ -d "$A/NMHDA.kext" ] || die "falta $A/NMHDA.kext"
 git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTALLED (git fetch)"
-for c in 588ad0e3 66a6e2bd 900448ba 7e77adf4; do
+for c in 588ad0e3 66a6e2bd 900448ba 7e77adf4 f67edb8e; do
   git merge-base --is-ancestor "$c" HEAD 2>/dev/null || die "el checkout no lleva $c (git pull)"
 done
 ch=$(git diff --name-only "$INSTALLED" -- metal/video ':!*.md')
