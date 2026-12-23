@@ -272,6 +272,10 @@ __attribute__((noinline)) static void ps_bind(void)
         g_ps.invalidate_set = true;
     }
     IOLockLock(g_ps.kapi_lock);
+    if (g_ps.need_invalidate) {   // invalidated after the check above: dev is gone, the next pass binds again
+        IOLockUnlock(g_ps.kapi_lock);
+        return;
+    }
     g_ps.dev = dev, g_ps.kapi = kapi;
     g_ps.alive = true;
     IOLockUnlock(g_ps.kapi_lock);
