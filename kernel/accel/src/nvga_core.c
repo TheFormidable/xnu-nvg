@@ -380,6 +380,7 @@ void nvga_dirty(struct nvga *g, uint64_t task, int holds_surface, struct nvga_su
     if (!grant_of(p, task)) { r->status = NVGA_ST_NOT_OWNER; return; }
     if (!p->rm_memory || (r->block && r->block != p->block)) { r->status = NVGA_ST_MOVED; g->stats.moved++; return; }
     p->valid = NVGA_VALID_VRAM;   /* the GPU wrote it: the system-memory copy is stale */
+    p->vram_why = 2;
     p->gen++;
     r->status = NVGA_ST_OK;
 }
@@ -531,6 +532,15 @@ void nvga_task_gone(struct nvga *g, uint64_t task)
     }
 }
 
+/* A page-off writes video memory over the IOSurface's pages: which small planes (WebKit's 512x512 tiles among them)
+ * get one, and who had left video memory newest. The first 256, then every 256th. */
+static void diag_pageoff(struct nvga *g, struct nvga_plane *p)
+{
+    if (p->desc.bytes > (1u << 20)) return;
+    const uint64_t n = ++g->diag_pageoff;
+    if (n <= 256 || !(n & 255)) lg(g, "diag: page-off of a small plane (why 2 GPU / 3 blit, count)", p, p->vram_why, n);
+}
+
 /* CPU visibility requires completed GPU writes. A wait deadline is not a fence.
  * The historical force argument now records a refused forced read, never authorizes it. */
 static uint32_t pageoff(struct nvga *g, struct nvga_plane *p, int force)
@@ -548,6 +558,7 @@ static uint32_t pageoff(struct nvga *g, struct nvga_plane *p, int force)
         lg(g, "page-off: no copy is valid", p, p->valid, 0);
         return NVGA_ST_INVALID;
     }
+    diag_pageoff(g, p);
     if (plane_copy(g, p, 0)) {
         lg(g, "page-off failed", p, 0, 0);
         return NVGA_ST_RM;
@@ -573,6 +584,7 @@ uint32_t nvga_pageoff_begin(struct nvga *g, uint32_t surface, uint32_t plane, st
     t->surface = surface; t->plane = plane; t->rm_memory = p->rm_memory; t->block = p->block; t->gen = p->gen;
     t->sys_cookie = p->sys_cookie; t->desc = p->desc;
     p->po_inflight = 1;
+    diag_pageoff(g, p);
     *copy = 1;
     return NVGA_ST_OK;
 }
@@ -655,6 +667,7 @@ void nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     struct nvga_plane *p = find(g, surface, plane);
     if (!p || !p->rm_memory) return;
     p->valid = NVGA_VALID_VRAM;   /* the kext's copy engine (or BAR1) wrote it: the system-memory copy is stale */
+    p->vram_why = 3;
     g->stats.kernel_writes++;
     p->writes++; p->gen++;
 }

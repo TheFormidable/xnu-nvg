@@ -136,6 +136,7 @@ struct nvga_plane {
     uint64_t vram_bytes;
     uint32_t block;               /* name of the current video memory; never 0 while rm_memory != 0              */
     uint32_t valid;               /* NVGA_VALID_*                                                                */
+    uint32_t vram_why;           /* who last left video memory as the only copy: 2 GPU (DIRTY), 3 the kext's blit */
     uint32_t cpu_locks, cpu_write;
     uint32_t kernel_pins;        /* transient native RM operation; excludes internal budget eviction */
     uint32_t scanout;             /* heads scanning it out, or holding it as the next flip                       */
@@ -203,6 +204,7 @@ struct nvga {
     uint64_t diag_recent[NVGA_MAX_HEADS][4];   /* 0.6.51: the planes a head scanned lately (surface << 32 | plane + 1) */
     uint32_t diag_recent_next[NVGA_MAX_HEADS];
     uint64_t diag_pageon_granted;                  /* page-ons over a plane some task already imported */
+    uint64_t diag_pageoff;                         /* page-offs of planes up to 1 MiB (black WebKit tiles, 23-dic) */
     uint32_t pitch_rows;                           /* 0.6.43: 1 = planes of rows not a multiple of 128 B get video
                                                     * memory of the driver's rows (nvga_set_pitch_rows) */
     uint32_t pitched_planes;                       /* planes added with such video memory (diagnostic) */
