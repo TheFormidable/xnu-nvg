@@ -34,13 +34,16 @@ uint64_t ps_now(void)
     return ns;
 }
 
+// kick_inflight keeps the event source alive for a kick running while present_stop takes it away (any caller's thread)
 void ps_kick(void)
 {
-    IOInterruptEventSource *k = __atomic_load_n(&g_ps.kick, __ATOMIC_ACQUIRE);
+    __atomic_add_fetch(&g_ps.kick_inflight, 1u, __ATOMIC_SEQ_CST);
+    IOInterruptEventSource *k = __atomic_load_n(&g_ps.kick, __ATOMIC_SEQ_CST);
     if (k && !g_ps.stopping) {
         g_ps.st.kicks++;
         k->interruptOccurred(nullptr, nullptr, 0);
     }
+    __atomic_sub_fetch(&g_ps.kick_inflight, 1u, __ATOMIC_SEQ_CST);
 }
 
 static struct ps_km *km_of(struct NvKmsKapiMemory *mem)   // under g_ps.lock
@@ -915,12 +918,10 @@ void nvgak::present_wake(void)
 {
     if (!__atomic_load_n(&g_ps.on_gen, __ATOMIC_ACQUIRE))
         return;
-    __atomic_add_fetch(&g_ps.wake_inflight, 1u, __ATOMIC_SEQ_CST);
     if (__atomic_exchange_n(&g_ps.on_gen, 0u, __ATOMIC_SEQ_CST)) {
         g_ps.st.gen_wakes++;
         ps_kick();
     }
-    __atomic_sub_fetch(&g_ps.wake_inflight, 1u, __ATOMIC_SEQ_CST);
 }
 
 static void ps_work(OSObject *owner, IOInterruptEventSource *src, int count)
@@ -1380,7 +1381,7 @@ void nvgak::present_stop(NVGAccelerator *a)
     g_ps.stopping = true;
     IOInterruptEventSource *k = __atomic_exchange_n(&g_ps.kick, (IOInterruptEventSource *) nullptr, __ATOMIC_SEQ_CST);
     __atomic_store_n(&g_ps.on_gen, 0u, __ATOMIC_SEQ_CST);
-    while (__atomic_load_n(&g_ps.wake_inflight, __ATOMIC_SEQ_CST))   // a present_wake that may still use k
+    while (__atomic_load_n(&g_ps.kick_inflight, __ATOMIC_SEQ_CST))   // a ps_kick that may still use k
         IODelay(10);
     if (g_ps.wl) {   // removeEventSource takes the work loop's gate: no pass runs after it returns
         if (g_ps.timer) {

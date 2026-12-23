@@ -183,8 +183,7 @@ struct nvga_ps {
     struct ps_stats st;
     volatile uint32_t stop_home_done;
     // P8: the worker sleeps until a hold's wake-up (nvga-hold-wakeups callback): present_wake kicks while on_gen;
-    // wake_inflight keeps the kick source alive for a wake-up running while present_stop takes it away
-    volatile uint32_t on_gen, wake_inflight;
+    volatile uint32_t on_gen, kick_inflight;   // kick_inflight: see ps_kick
     // 0.6.29: until when (ps_now) the display is changing its mode; performTransaction completes at once meanwhile
     volatile uint64_t mode_until;
 };
