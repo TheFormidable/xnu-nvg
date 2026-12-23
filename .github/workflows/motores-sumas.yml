@@ -21,9 +21,12 @@ jobs:
           [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
           mkdir all; gh release download "$TAG" -p '*.tar.gz' -D all
           mkdir x
-          for e in strata strata-poly; do
-            tar -xzf all/$e-macos-x86_64.tar.gz -C x; tools/motores/girar.sh x/$e $e
-            tar -czf all/$e-macos-x86_64.tar.gz -C x $e; tar -tzf all/$e-macos-x86_64.tar.gz | grep "bin/$e"
+          for z in all/*.tar.gz; do
+            n=$(basename "$z" -macos-x86_64.tar.gz); tar -xzf "$z" -C x
+            case $n in strata|strata-poly) tools/motores/girar.sh "x/$n" "$n" ;; esac
+            sed -i 's/descarga unos 4 GB de LLVM y de/descarga varios GB de LLVM y de/; s/NVIDIA; al hacerlo aceptas sus licencias)\./NVIDIA y ocupa 13 GB de disco; al hacerlo aceptas sus licencias)./' "x/$n/LEEME.txt"
+            grep -q '13 GB' "x/$n/LEEME.txt"
+            tar -czf "$z" -C x "$n"
           done
           (cd all && sha256sum *.tar.gz | tee SHA256SUMS)
-          gh release upload "$TAG" all/strata*.tar.gz all/SHA256SUMS --clobber
+          gh release upload "$TAG" all/*.tar.gz all/SHA256SUMS --clobber
