@@ -165,6 +165,28 @@ bool XnuNvgRM::serializeProperties(OSSerialize *s) const
             d->release();
         }
     }
+    {   /* RAM audit 23-dic: how much of the wired memory is the RM's system pages, and whose */
+        unsigned long long bytes = 0, peak = 0, b = 0;
+        unsigned int pid = 0;
+        nvxnu_vm_usage(&bytes, &peak);
+        OSDictionary *d = OSDictionary::withCapacity(8);
+        if (d != nullptr) {
+            OSNumber *a = OSNumber::withNumber(bytes, 64), *c = OSNumber::withNumber(peak, 64);
+            if (a) { d->setObject("bytes", a); a->release(); }
+            if (c) { d->setObject("peak", c); c->release(); }
+            for (unsigned int i = 0; nvxnu_vm_owner(i, &pid, &b); i++) {
+                char key[24];
+                OSNumber *n = b != 0 ? OSNumber::withNumber(b, 64) : nullptr;
+                if (n == nullptr)
+                    continue;
+                snprintf(key, sizeof(key), "pid-%u", pid);
+                d->setObject(key, n);
+                n->release();
+            }
+            self->setProperty("xnvg-sysmem", d);
+            d->release();
+        }
+    }
     return IOService::serializeProperties(s);
 }
 

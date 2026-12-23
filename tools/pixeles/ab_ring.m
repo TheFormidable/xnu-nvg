@@ -63,6 +63,7 @@ int main(void)
         id<MTLCommandQueue> q = [dev newCommandQueue];
         const char *modes[] = { "t2", "t2-uno", "enc" };
         int fails = 0;
+        setvbuf(stdout, NULL, _IOLBF, 0);   /* the lines reach the log even if the probe dies */
         printf("argumentBuffersSupport: tier %d\n", (int)dev.argumentBuffersSupport + 1);
         for (int m = 0; m < 3; m++) {
             id<MTLBuffer> pf[SLOTS], rb[SLOTS], ab[SLOTS];
@@ -143,6 +144,8 @@ int main(void)
             }
             [last waitUntilCompleted];
             for (int s = 0; s < SLOTS; s++) dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+            /* back to its initial value: libdispatch traps (SIGILL) on a semaphore freed below the value it was made with */
+            for (int s = 0; s < SLOTS; s++) dispatch_semaphore_signal(sem);
             const int nb = atomic_load(&bad), ne = atomic_load(&cberr);
             if (nb || ne) {
                 printf("%s: FAIL %d of %d frames read another frame's constants, %d command buffers failed", modes[m], nb, FRAMES, ne);

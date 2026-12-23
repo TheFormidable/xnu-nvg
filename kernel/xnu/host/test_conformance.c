@@ -959,7 +959,11 @@ int main(void)
 
         EXPECT(nvxnu_gpu_init(&mg, (void *)0x3, 2), NV_OK);
         /* contiguous, zeroed, write-combined, 32-bit device: one aligned chunk below 4 GiB */
+        unsigned long long sys0 = 0, sys1 = 0, peak = 0;
+        nvxnu_vm_usage(&sys0, &peak);
         EXPECT(nv_alloc_pages(&mg.nv, 3, 4096, NV_TRUE, NV_MEMORY_WRITECOMBINED, NV_TRUE, NV_FALSE, -1, pte, &at), NV_OK);
+        nvxnu_vm_usage(&sys1, &peak);
+        CHECK(sys1 == sys0 + 3 * 4096 && peak >= sys1, "xnvg-sysmem counts the pages");
         CHECK(nvxnu_host_mem_live == 1 && nvxnu_host_mem_last_contig == 1 && nvxnu_host_mem_last_cache == NVXNU_CACHE_WC &&
               nvxnu_host_mem_last_mask == 0xffffffffull && nvxnu_host_mem_last_align == 16384, "contiguous chunk");
         k = nv_alloc_kernel_mapping(&mg.nv, at, 0, 16, 3 * 4096 - 16, &kp);
@@ -979,6 +983,8 @@ int main(void)
         CHECK(nvxnu_host_mem_live == 1, "the layer's own mapping still out: pages kept (cuc9)");
         nv_free_kernel_mapping(&mg.nv, at, k, kp);
         CHECK(nvxnu_host_mem_live == 0, "last reference and last mapping free");
+        nvxnu_vm_usage(&sys1, &peak);
+        CHECK(sys1 == sys0, "xnvg-sysmem back after the free");
         /* the usual order: unmapped first, then freed at once */
         EXPECT(nv_alloc_pages(&mg.nv, 2, 4096, NV_TRUE, NV_MEMORY_CACHED, NV_FALSE, NV_FALSE, -1, pte, &at), NV_OK);
         k = nv_alloc_kernel_mapping(&mg.nv, at, 0, 0, 8192, &kp);

@@ -16,7 +16,8 @@
 # Estado de la última instalación: /Library/Application Support/xnu-nvg/instalado.txt.
 set -u
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
-X=$(cd "$(dirname "$0")/.." && pwd)
+me=$0; [ ! -L "$me" ] || me=$(readlink "$me")   # /usr/local/bin/xnvg is a link into the package
+X=$(cd "$(dirname "$me")/.." && pwd)
 NV=$(cat "$X/payload/DRIVER" 2>/dev/null || python3 "$X/driver_versions.py" 2>/dev/null | sed -n 's/^version=//p'); NV=${NV:-620.85.02}   # versión NVIDIA del build (driver_versions.py)
 S="/Library/Application Support/xnu-nvg"; ST=$S/instalado.txt
 V_EFI=/Volumes/EFI
