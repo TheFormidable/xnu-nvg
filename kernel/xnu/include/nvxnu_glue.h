@@ -110,6 +110,9 @@ void  nvxnu_log_ring_put(const char *text);
 unsigned int nvxnu_log_ring_copy(char *buf, unsigned int size);
 /* Xids the RM printed (count, last number and its uptime) and log lines kept from IOLog by the pacing */
 void nvxnu_log_xid(unsigned long long *total, unsigned int *last, unsigned long long *last_ns, unsigned long long *dropped);
+/* wired system memory the RM holds (nv_alloc_pages): total and peak; owner i < 64: its pid and bytes, 0 = past the table */
+void nvxnu_vm_usage(unsigned long long *bytes, unsigned long long *peak);
+int nvxnu_vm_owner(unsigned int i, unsigned int *pid, unsigned long long *bytes);
 
 #ifdef __cplusplus
 }

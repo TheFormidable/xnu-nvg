@@ -43,6 +43,8 @@ typedef struct nvxnu_alloc {
     void  **chunks;         /* XNU memory handles, for memory the layer allocated */
     void   *user_lock;      /* nvxnu_user_lock_t, for registered user pages */
     void   *import_priv;
+    NvBool  counted;        /* in sys_bytes */
+    NvU32   owner;          /* 1 + slot of sys_owner that counts these pages, 0 = not counted */
     nvxnu_pte_t pages[];
 } nvxnu_alloc_t;
 
@@ -55,6 +57,54 @@ typedef struct {
 typedef struct {
     void  *kpi;
 } nvxnu_dma_map_t;
+
+/* xnvg-sysmem (RAM audit, 23-dic): wired system memory the RM holds through nv_alloc_pages, in all and per process.
+ * Diagnostic only: two processes racing for a free slot can at worst share it. A process past the table is only in the
+ * totals. */
+#define SYS_OWNERS 64
+static volatile NvU64 sys_bytes, sys_peak;
+static struct { volatile NvU32 key; volatile NvU64 bytes; } sys_owner[SYS_OWNERS];  /* key = pid + 1 */
+
+static void sys_count(nvxnu_alloc_t *at)
+{
+    NvU64 b = at->num_pages * PG, total = __atomic_add_fetch(&sys_bytes, b, __ATOMIC_RELAXED);
+    NvU32 key = at->pid + 1, i, slot = SYS_OWNERS;
+
+    if (total > __atomic_load_n(&sys_peak, __ATOMIC_RELAXED))
+        __atomic_store_n(&sys_peak, total, __ATOMIC_RELAXED);
+    for (i = 0; i < SYS_OWNERS; i++) {
+        if (__atomic_load_n(&sys_owner[i].key, __ATOMIC_RELAXED) == key) { slot = i; break; }
+        if (slot == SYS_OWNERS && __atomic_load_n(&sys_owner[i].bytes, __ATOMIC_RELAXED) == 0)
+            slot = i;
+    }
+    if (slot == SYS_OWNERS)
+        return;
+    __atomic_store_n(&sys_owner[slot].key, key, __ATOMIC_RELAXED);
+    __atomic_add_fetch(&sys_owner[slot].bytes, b, __ATOMIC_RELAXED);
+    at->owner = slot + 1;
+}
+
+static void sys_uncount(nvxnu_alloc_t *at)
+{
+    __atomic_sub_fetch(&sys_bytes, at->num_pages * PG, __ATOMIC_RELAXED);
+    if (at->owner != 0)
+        __atomic_sub_fetch(&sys_owner[at->owner - 1].bytes, at->num_pages * PG, __ATOMIC_RELAXED);
+}
+
+void nvxnu_vm_usage(unsigned long long *bytes, unsigned long long *peak)
+{
+    *bytes = __atomic_load_n(&sys_bytes, __ATOMIC_RELAXED);
+    *peak = __atomic_load_n(&sys_peak, __ATOMIC_RELAXED);
+}
+
+int nvxnu_vm_owner(unsigned int i, unsigned int *pid, unsigned long long *bytes)
+{
+    if (i >= SYS_OWNERS)
+        return 0;
+    *pid = __atomic_load_n(&sys_owner[i].key, __ATOMIC_RELAXED) - 1;
+    *bytes = __atomic_load_n(&sys_owner[i].bytes, __ATOMIC_RELAXED);
+    return 1;
+}
 
 static int cache_of(NvU32 cache_type)
 {
@@ -88,6 +138,8 @@ static void alloc_destroy(nvxnu_alloc_t *at)
 {
     NvU32 i;
 
+    if (at->counted)
+        sys_uncount(at);
     for (i = 0; i < at->nchunks; i++)
         if (at->chunks[i] != NULL)
             nvxnu_kpi_mem_free(at->chunks[i]);
@@ -211,6 +263,8 @@ NV_STATUS NV_API_CALL nv_alloc_pages(nv_state_t *nv, NvU32 page_count, NvU64 pag
     for (i = 0; i < (contiguous ? (page_count ? 1u : 0u) : page_count); i++)
         pte_array[i] = at->pages[i].phys;  /* CPU physical: nv_requires_dma_remap is true */
 
+    at->counted = NV_TRUE;
+    sys_count(at);
     __atomic_store_n(&at->usage_count, 1, __ATOMIC_SEQ_CST);
     *priv_data = at;
     return NV_OK;
