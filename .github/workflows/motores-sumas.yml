@@ -1,0 +1,21 @@
+name: Motores de IA (SHA256SUMS del borrador)
+# Rewrites SHA256SUMS from the packages that are in the draft release now.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/motores-sumas.yml]
+permissions:
+  contents: write
+jobs:
+  sumas:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: motores-0.1
+    steps:
+      - run: |
+          [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
+          mkdir all; gh release download "$TAG" -p '*.tar.gz' -D all
+          cd all; sha256sum *.tar.gz | tee SHA256SUMS; gh release upload "$TAG" SHA256SUMS --clobber
