@@ -83,7 +83,7 @@ struct nvga_a4_side {
     NVGAResource *res;            // A4 2b: the IOSurface's device cache resource that owns the plane (nvga_cache.cpp),
                                   // not retained: its free unbinds it first
     bool detached;                 // cache destroyed before safe retirement; prevent rebinding stale backing
-    bool seed_known;               // 0.6.38: the IOSurface's unlock seed at the last grant
+    bool seed_known;               // 0.6.38: the IOSurface's unlock seed at the registration, then at the last grant
     uint32_t seed;
 };
 
@@ -675,7 +675,10 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
     s->side[k].whole_off = off;
     s->side[k].res = nullptr;
     s->side[k].detached = false;
-    s->side[k].seed_known = false;
+    // 0.6.38, from the registration on: a CPU write between the first page-on (at the bind) and the first grant was not
+    // seen (seed unknown) and video memory kept the bind's content (black WebKit tile, 23-dic)
+    s->side[k].seed = surf ? nvga_ios_unlock_seed(surf) : 0;
+    s->side[k].seed_known = surf != nullptr;
     return NVGA_ST_OK;
 }
 
