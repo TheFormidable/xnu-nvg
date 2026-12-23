@@ -7,7 +7,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - `tools/xnvg-cuda`: un comando prepara el compilador y el toolkit CUDA, y otro compila un proyecto CMake con CUDA sin cambiarlo. Compilar no pide tarjeta ni driver.
 - `xnvg-cuda setup` ya no usa el `vendor-local` de otro clon: un clon nuevo prepara el suyo, y avisa si monta un árbol de CUDA que servía a otro clon.
 - En el Mac de GitHub, sin tarjeta ni driver, compilan el proyecto de ejemplo y llama.cpp sin modificar, y un segundo `setup` añade las librerías extra.
-- En el Mac con la RTX 5050, desde un clon nuevo, lo compilado así corre en la tarjeta: el ejemplo, `test-backend-ops` de llama.cpp (24 832 de 24 832) y Qwen3.5-9B (31/33 capas, 39,9 t/s). Una corrida de cada cosa, sin Xid.
+- En el Mac con la RTX 5050, desde un clon nuevo, lo compilado así corre en la tarjeta: el ejemplo, `test-backend-ops` de llama.cpp (24 832 de 24 832) y Qwen3.5-9B (31/33 capas, 39,9 t/s), sin Xid. Repetido tras reiniciar con los módulos del kernel actualizados: mismo resultado (38,3 t/s).
 - `xnvg-cuda gpu` ya no toma por error de la tarjeta que otro programa busque «Xid» en el registro del sistema. `probar-guia-cuda.sh` usa el modelo que haya en Descargas y apunta la memoria libre de la tarjeta antes de cada prueba.
 - [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md) reescrita para autores de motores: llama.cpp, PolyStrata y Strata.
 
