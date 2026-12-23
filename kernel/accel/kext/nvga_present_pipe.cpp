@@ -270,10 +270,17 @@ static void ps_gamma_take(struct nvga_pipe_state *s, const void *txn)
         IOLockUnlock(g_gam.lock);
         return;
     }
-    g_gam.fb = s->fb;
+    IOService *old = nullptr;
+    if (g_gam.fb != s->fb) {   // held: the pipe may go before the thread call runs
+        old = g_gam.fb;
+        s->fb->retain();
+        g_gam.fb = s->fb;
+    }
     g_gam.pending = true;
     g_gam.last_count = n;
     IOLockUnlock(g_gam.lock);
+    if (old)
+        old->release();
     thread_call_enter(g_gam.call);
 }
 
