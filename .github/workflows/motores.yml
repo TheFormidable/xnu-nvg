@@ -1,0 +1,85 @@
+name: Motores de IA (paquetes)
+# llama.cpp, PolyStrata and Strata built with tools/xnvg-cuda on GitHub's Intel runner, packaged relocatable and with
+# nothing of NVIDIA inside (tools/motores/empaquetar.sh), and left as a DRAFT release: publishing it is done by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/motores.yml, 'tools/motores/**']
+permissions:
+  contents: write
+concurrency:
+  group: motores-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  POLY_REF: f0be19d5            # TheFormidable/PolyStrata experimental/macos-intel-cuda
+  STRATA_REF: 7169b97c          # TheFormidable/PolyStrata experimental/macos-intel-strata
+  TAG: motores-0.1
+jobs:
+  motores:
+    runs-on: macos-15-intel
+    timeout-minutes: 330
+    env:
+      NVG_TOOLKIT_NO_EXTRAS: 1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolkit CUDA
+        run: tools/xnvg-cuda setup
+      - name: llama.cpp
+        run: |
+          L=$RUNNER_TEMP/llama.cpp; c=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)
+          git init -q "$L"; git -C "$L" fetch -q --depth 1 https://github.com/ggml-org/llama.cpp "$c"; git -C "$L" checkout -q FETCH_HEAD
+          tools/xnvg-cuda cmake -S "$L" -B "$L/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
+            -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON \
+            -DLLAMA_CURL=OFF -DLLAMA_BUILD_SERVER=OFF
+          tools/xnvg-cuda cmake --build "$L/build" --target llama-completion llama-bench -j "$(sysctl -n hw.ncpu)"
+          B=$L/build/bin
+          XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh llama.cpp "$RUNNER_TEMP/out" \
+            "llama.cpp $c sin modificar. Uso: bin/llama-completion -m MODELO.gguf -ngl 99 -p \"Hola\"" \
+            "$B/llama-completion" "$B/llama-bench" "$B"/lib*.dylib LICENSE="$L/LICENSE"
+      - name: PolyStrata y Strata
+        run: |
+          # their build scripts, plus STRATA_PORTABLE (no -march=native of the runner in the package)
+          cm=$(ls "$PWD"/vendor-local/cuda-build/cmake-*/CMake.app/Contents/bin/cmake)
+          printf '#!/bin/bash\ncase $1 in --build) exec "%s" "$@";; *) exec "%s" "$@" -DSTRATA_PORTABLE=ON;; esac\n' "$cm" "$cm" > "$RUNNER_TEMP/cmake-portable"
+          chmod +x "$RUNNER_TEMP/cmake-portable"
+          for e in "PolyStrata $POLY_REF strata-poly" "Strata-Qwen4 $STRATA_REF strata"; do
+            set -- $e; S=$RUNNER_TEMP/$1
+            git clone -q https://github.com/TheFormidable/PolyStrata "$S"; git -C "$S" checkout -q "$2"
+            CMAKE=$RUNNER_TEMP/cmake-portable XNU_NVG_VENDOR_ROOT=$PWD/vendor-local "$S/tools/macos_cuda_build.sh"
+            bin=$(find "$S/engine/build-cuda" -type f -name "$3" -perm +111 | head -1); [ -n "$bin" ]
+            lic=("LICENSE=$S/LICENSE"); while IFS= read -r l; do lic+=("LICENSE=$l"); done < <(find "$S/engine" "$S/third_party" -path '*build*' -prune -o -type f \( -name 'LICENSE*' -o -name 'NOTICE*' \) -print)
+            XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh "$1" "$RUNNER_TEMP/out" \
+              "Motor de línea de órdenes $3 (PolyStrata $2). Sin interfaz gráfica ni modelos." "$bin" "${lic[@]}"
+          done
+      - name: Los paquetes arrancan fuera del árbol de compilación
+        run: |
+          T=$RUNNER_TEMP/prueba; mkdir -p "$T"
+          for z in "$RUNNER_TEMP"/out/*.tar.gz; do tar -xzf "$z" -C "$T"; done
+          rm -rf "$RUNNER_TEMP"/{llama.cpp,PolyStrata,Strata-Qwen4}
+          for p in "$T"/*; do
+            ln -s "$GITHUB_WORKSPACE/build" "$p/cuda"
+            for b in "$p"/bin/*; do
+              case $b in *.dylib) continue ;; esac
+              out=$(perl -e 'alarm shift; exec @ARGV' 120 "$b" --help 2>&1) && rc=0 || rc=$?
+              echo "== ${b#$T/}: rc=$rc"; echo "$out" | head -8
+              ! echo "$out" | grep -qE 'Library not loaded|Symbol not found|Illegal instruction' && [ $rc -lt 128 ]
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motores
+          path: ${{ runner.temp }}/out/*.tar.gz
+      - name: Borrador de Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s\n' "Motores de IA compilados para Mac Intel con GPU NVIDIA, sobre el driver xnu-nvg." "" \
+            "**Versión previa.** Probado por el autor solo en una RTX 5050; estos paquetes, compilados en CI, aún no se han ejecutado en una tarjeta. No llevan bibliotecas de NVIDIA: \`instalar.command\` las descarga de NVIDIA." \
+            "Licencias: MIT (llama.cpp, Strata, PolyStrata); van dentro de cada paquete." > notas.md
+          if gh release view "$TAG" --json isDraft -q .isDraft >/dev/null 2>&1; then
+            [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
+            gh release upload "$TAG" "$RUNNER_TEMP"/out/*.tar.gz --clobber
+          else
+            gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" --title "Motores de IA para Mac Intel 0.1" --notes-file notas.md "$RUNNER_TEMP"/out/*.tar.gz
+          fi
