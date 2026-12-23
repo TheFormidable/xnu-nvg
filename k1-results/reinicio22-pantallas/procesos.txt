@@ -1,0 +1,14 @@
+  140 Ss     02:53   0.0 /usr/libexec/displaypolicyd
+  155 Ss     02:53   0.0 /usr/libexec/corebrightnessd
+  159 Ss     02:53   8.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  328 Ss     02:47   0.0 /usr/libexec/colorsync.displayservices
+  329 Ss     02:47   0.0 /System/Library/Frameworks/ColorSync.framework/Versions/A/XPCServices/com.apple.ColorSyncXPCAgent.xpc/Contents/MacO
+  330 Ss     02:47   0.0 /usr/libexec/colorsyncd
+  363 Ss     02:38   0.0 /System/Library/Frameworks/ColorSync.framework/Versions/A/XPCServices/com.apple.ColorSyncXPCAgent.xpc/Contents/MacO
+  432 S      02:34   0.0 /System/Library/CoreServices/WallpaperAgent.app/Contents/MacOS/WallpaperAgent
+  460 Ss     02:33   0.0 /usr/libexec/wallpaperexportd
+  467 Ss     02:33   0.7 /System/Library/ExtensionKit/Extensions/WallpaperVideoExtension.appex/Contents/MacOS/WallpaperVideoExtension
+  539 S      02:31   0.0 /System/Library/Frameworks/ColorSync.framework/Support/colorsync.useragent
+ 1048 S      01:07   0.1 /System/Applications/System Settings.app/Contents/MacOS/System Settings
+ 1057 Ss     01:06   0.1 /System/Applications/System Settings.app/Contents/PlugIns/GeneralSettings.appex/Contents/MacOS/GeneralSettings
+ 1228 Ss     00:58   0.1 /System/Library/ExtensionKit/Extensions/DisplaysExt.appex/Contents/MacOS/DisplaysExt

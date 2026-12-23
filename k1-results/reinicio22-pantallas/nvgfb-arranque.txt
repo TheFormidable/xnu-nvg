@@ -1,0 +1,286 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 14:41:49.704 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: storage: device 300096 bytes, display scratch 280064 bytes
+2026-12-23 14:41:49.704 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: boot-arg nvgfb=1 (wait 0, pattern 0)
+2026-12-23 14:41:49.705 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: flip witnesses: FLIP_OCCURRED events + completion notifier (NVGDisplay)
+2026-12-23 14:41:49.705 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: device: heads 4 connectors 7 pitch 256 max 65535x65535 vidmem 1 primary formats 0x9ffffefff vtfb 0x7c00000000+8847360
+2026-12-23 14:41:49.726 Df kernel[0:6bb] (NVGFramebuffer) NVGFB: K1 boot: holding VGA's framebuffer category (NVGFramebuffer is the only framebuffer on the RM's BAR1)
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 handle 0x100 connected 1 connector 1 type 6 signal 2 phys 3 heads 0xf edid 256 B modes 25 native 0
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 1: 1920x1080 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+ EDID-preferred native(default)
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 2: 1920x1080 @ 99.650 Hz, clock 228000 kHz, htotal 2080 vtotal 1100, flags hs+ vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 3: 1920x1080 @ 84.905 Hz, clock 198500 kHz, htotal 2080 vtotal 1124, flags hs+ vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 4: 1920x1080 @ 59.940 Hz, clock 148350 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 5: 1920x1080 @ 50.000 Hz, clock 148500 kHz, htotal 2640 vtotal 1125, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 6: 1680x1050 @ 59.954 Hz, clock 146250 kHz, htotal 2240 vtotal 1089, flags hs- vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 7: 1280x1024 @ 75.025 Hz, clock 135000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 8: 1280x1024 @ 60.020 Hz, clock 108000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 9: 1440x900 @ 59.887 Hz, clock 106500 kHz, htotal 1904 vtotal 934, flags hs- vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 10: 1280x960 @ 60.000 Hz, clock 108000 kHz, htotal 1800 vtotal 1000, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 11: 1280x720 @ 60.000 Hz, clock 74250 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 12: 1280x720 @ 59.940 Hz, clock 74180 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 13: 1280x720 @ 50.000 Hz, clock 74250 kHz, htotal 1980 vtotal 750, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 14: 1024x768 @ 75.029 Hz, clock 78750 kHz, htotal 1312 vtotal 800, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 15: 1024x768 @ 70.069 Hz, clock 75000 kHz, htotal 1328 vtotal 806, flags hs- vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 16: 1024x768 @ 60.004 Hz, clock 65000 kHz, htotal 1344 vtotal 806, flags hs- vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 17: 800x600 @ 75.000 Hz, clock 49500 kHz, htotal 1056 vtotal 625, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 18: 800x600 @ 72.188 Hz, clock 50000 kHz, htotal 1040 vtotal 666, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 19: 800x600 @ 60.317 Hz, clock 40000 kHz, htotal 1056 vtotal 628, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 20: 800x600 @ 56.250 Hz, clock 36000 kHz, htotal 1024 vtotal 625, flags hs+ vs+
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 21: 720x576 @ 50.000 Hz, clock 27000 kHz, htotal 864 vtotal 625, flags hs- vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 22: 720x480 @ 59.940 Hz, clock 27000 kHz, htotal 858 vtotal 525, flags hs- vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 23: 640x480 @ 75.000 Hz, clock 31500 kHz, htotal 840 vtotal 500, flags hs- vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 24: 640x480 @ 72.000 Hz, clock 31500 kHz, htotal 832 vtotal 520, flags hs- vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 0 mode id 25: 640x480 @ 59.940 Hz, clock 25170 kHz, htotal 800 vtotal 525, flags hs- vs-
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 1 handle 0x200 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 2 handle 0x400 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 3 handle 0x800 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 4 handle 0x1000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 5 handle 0x2000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: dpy 6 handle 0x4000 connected 0 connector 0 type 0 signal 0 phys 0 heads 0x0 edid 0 B modes 0 native -1
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: audio: connector 1 HDMI connected 1 changes 0x9 (ok)
+2026-12-23 14:41:49.762 Df kernel[0:6c1] (NVGFramebuffer) NVGFramebuffer: kernel console silenced before the first scanout
+2026-12-23 14:41:49.798 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-23 14:41:49.798 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: color: asked and accepted bpc 10 format 0 vibrance 0
+2026-12-23 14:41:49.798 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 1920x1080 buffer, pitch 7680), flip pending 0 (query 0)
+2026-12-23 14:41:49.798 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-23 14:41:49.798 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: boot screen: none from the RM (0xe00002f0)
+2026-12-23 14:41:49.800 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-23 14:41:49.807 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-23 14:41:49.807 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: nvgfbearly: GPU opened before registering: 0x0, lit 1
+2026-12-23 14:41:49.807 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: DDC/CI bus published
+2026-12-23 14:41:49.807 Df kernel[0:6c1] (NVGFramebuffer) NVGFB: started on NVGDisplayDevice (gpu 0x100)
+2026-12-23 14:41:51.537 Df kernel[0:33b] (NVGFramebuffer) NVGFB: power driver: 0x0
+2026-12-23 14:41:51.537 Df kernel[0:33b] (NVGFramebuffer) NVGFB: enable: GPU already open, lit 1
+2026-12-23 14:41:51.538 Df kernel[0:6d8] (NVGFramebuffer) NVGFB: power state 2
+2026-12-23 14:41:51.543 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.543 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.543 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.543 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-23 14:41:51.543 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-23 14:41:51.543 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 640x480 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 800x600 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1024x768 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1024x576 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x720 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x960 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1280x720 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1344x1008 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1344x756 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1440x900 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1680x1050 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1600x900 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 228000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 228000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 228000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 228000000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148350000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 148350000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 148350000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 148350000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-23 14:41:51.544 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-23 14:41:51.545 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-23 14:41:51.545 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-23 14:41:51.545 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-23 14:41:51.545 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: 36 timings from macOS, 36 kept
+2026-12-23 14:41:53.568 Df kernel[0:33b] (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-23 14:41:53.570 Df kernel[0:33b] (NVGFramebuffer) NVGFB: cursor image 32x32 hot 4,4: ok
+2026-12-23 14:41:53.581 Df kernel[0:33b] (NVGFramebuffer) NVGFB: cursor image 8x8 hot 4,4: ok
+2026-12-23 14:41:53.817 Df kernel[0:1e4] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied
+2026-12-23 14:41:53.818 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #0: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:41:53.851 Df kernel[0:1e4] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied
+2026-12-23 14:41:53.852 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #1: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:41:53.904 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:41:57.861 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #3: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:41:57.913 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #4: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:41:57.918 Df kernel[0:1e4] (NVGFramebuffer) NVGFB: gamma: 3-channel 1024 x 16-bit table applied
+2026-12-23 14:41:57.918 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:41:57.979 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:41:57.990 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #7: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:41:59.552 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #64: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:02.805 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #128: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:06.630 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #192: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:11.036 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #256: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:14.511 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #320: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:16.325 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #384: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:20.259 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #448: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:23.760 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #512: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:24.690 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #576: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:26.789 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #640: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:28.628 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #704: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:29.459 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #768: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:31.445 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #832: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:33.571 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #896: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:39.068 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #960: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:45.635 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1024: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:52.578 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1088: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:54.487 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1152: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:56.582 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1216: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:42:58.278 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1280: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:00.215 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1344: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:02.319 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1408: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:04.289 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1472: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:06.313 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1536: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:07.894 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1600: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:09.578 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1664: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:11.772 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1728: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:13.529 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1792: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:15.830 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #1856: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:17.545 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #1920: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:19.784 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #1984: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:21.741 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2048: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:23.577 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2112: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:25.242 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2176: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:27.279 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2240: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:29.317 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2304: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:31.386 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2368: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:33.050 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2432: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:34.758 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2496: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:36.552 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #2560: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:41.942 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2624: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:45.060 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #2688: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:46.867 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #2752: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:48.132 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #2816: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:49.577 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #2880: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:50.492 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #2944: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:51.433 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3008: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:52.123 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3072: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:53.310 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3136: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:53.962 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3200: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:55.186 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3264: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:56.029 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3328: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:56.875 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #3392: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:57.537 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #3456: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:58.220 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #3520: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:58.882 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #3584: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:43:59.559 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3648: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:00.276 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #3712: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:00.930 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #3776: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:01.641 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3840: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:02.303 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #3904: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:02.946 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #3968: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:03.607 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4032: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:04.329 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4096: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:04.972 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4160: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:05.624 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4224: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:06.276 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4288: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:06.929 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4352: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:07.601 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4416: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:08.253 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4480: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:08.895 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4544: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:09.547 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4608: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:10.301 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4672: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:10.983 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4736: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:11.635 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4800: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:12.298 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4864: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:12.946 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #4928: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:13.663 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #4992: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:14.314 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5056: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:14.957 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #5120: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:15.623 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5184: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:16.398 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5248: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:17.045 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5312: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:18.104 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip: cancel on head 0 after 0 vblanks (queued 4294967294, ext sem 0 released 0, producer callbacks 0)
+2026-12-23 14:44:20.954 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5376: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:21.636 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5440: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:22.433 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5504: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:23.075 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5568: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:23.912 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #5632: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:24.631 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5696: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:25.344 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #5760: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:25.985 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5824: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:26.627 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5888: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:27.269 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #5952: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:27.911 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #6016: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:28.575 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6080: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:29.219 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6144: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:29.859 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6208: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:30.500 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #6272: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:31.174 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #6336: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:31.836 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6400: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:32.478 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #6464: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:34.895 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #6528: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:41.017 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6592: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:43.946 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #6656: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:46.246 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #6720: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:46.898 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6784: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:44:50.674 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6848: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:04.072 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6912: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:05.708 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #6976: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:09.202 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #7040: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:26.851 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7104: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:30.586 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7168: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:31.375 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7232: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:32.037 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7296: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:32.734 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #7360: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:33.376 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #7424: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:34.048 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #7488: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:34.696 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7552: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:35.347 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #7616: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:35.989 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #7680: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:36.633 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7744: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:37.296 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7808: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:37.937 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7872: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:38.579 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #7936: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:39.221 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #8000: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:39.868 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #8064: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:40.507 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #8128: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:41.196 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8192: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:41.840 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8256: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:42.482 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8320: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:43.127 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #8384: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:43.826 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8448: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:44.488 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8512: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:45.130 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8576: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:45.773 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8640: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:46.415 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8704: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:47.077 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8768: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:47.740 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8832: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:48.391 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8896: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:49.044 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #8960: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:49.686 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9024: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:50.358 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9088: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:51.001 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9152: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:51.643 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9216: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:52.366 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #9280: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:53.059 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #9344: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:53.712 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #9408: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:54.352 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9472: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:54.995 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9536: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:55.638 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #9600: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:56.401 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip_ext #9664: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:57.052 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9728: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:45:58.565 Df kernel[0:969] (NVGFramebuffer) NVGFB: flip: cancel on head 0 after 0 vblanks (queued 4294967294, ext sem 0 released 0, producer callbacks 0)
+2026-12-23 14:46:07.584 Df kernel[0:33b] (NVGFramebuffer) NVGFB: getPixelInformation refused: mode 0x2 depth 0 aperture 170 info yes opened 1 lit 1 active 0 current 1
+2026-12-23 14:46:07.584 Df kernel[0:33b] (NVGFramebuffer) NVGFB: getPixelInformation refused: mode 0x2 depth 0 aperture 187 info yes opened 1 lit 1 active 0 current 1
+2026-12-23 14:46:15.282 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9792: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 14:46:15.975 Df kernel[0:70e] (NVGFramebuffer) NVGFB: flip_ext #9856: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080

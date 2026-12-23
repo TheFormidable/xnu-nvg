@@ -1,0 +1,32 @@
+active 1 online 1 main 0x1a4c3540
+id 0x1a4c3540 uuid D437843A-5C43-B1DE-6269-9AEB8989E1E5 vendor 13929 model 12501 serial 0 builtin 0
+colorspace (sin nombre)
+modo actual 1920x1080 px 1920x1080 @99.63 flags 0x100003 id 2
+modos sin duplicados: 25 (HiDPI 0)
+  1920x1080 px 1920x1080 @60.00 flags 0x2100003 id 1 usable 1
+  1920x1080 px 1920x1080 @99.63 flags 0x100003 id 2 usable 1
+  1920x1080 px 1920x1080 @84.88 flags 0x100003 id 3 usable 1
+  1920x1080 px 1920x1080 @59.88 flags 0x100003 id 4 usable 1
+  1920x1080 px 1920x1080 @50.00 flags 0x100003 id 5 usable 1
+  1680x1050 px 1680x1050 @59.88 flags 0x100003 id 6 usable 1
+  1280x1024 px 1280x1024 @75.00 flags 0x100003 id 7 usable 1
+  1280x1024 px 1280x1024 @60.00 flags 0x100003 id 8 usable 1
+  1440x900 px 1440x900 @59.88 flags 0x100003 id 9 usable 1
+  1280x960 px 1280x960 @60.00 flags 0x100003 id 10 usable 1
+  1280x720 px 1280x720 @60.00 flags 0x100003 id 11 usable 1
+  1280x720 px 1280x720 @59.88 flags 0x100003 id 12 usable 1
+  1280x720 px 1280x720 @50.00 flags 0x100003 id 13 usable 1
+  1024x768 px 1024x768 @75.00 flags 0x100003 id 14 usable 1
+  1024x768 px 1024x768 @70.00 flags 0x100003 id 15 usable 1
+  1024x768 px 1024x768 @60.00 flags 0x100003 id 16 usable 1
+  800x600 px 800x600 @75.00 flags 0x100003 id 17 usable 1
+  800x600 px 800x600 @72.13 flags 0x100003 id 18 usable 1
+  800x600 px 800x600 @60.25 flags 0x100003 id 19 usable 1
+  800x600 px 800x600 @56.25 flags 0x100003 id 20 usable 1
+  720x576 px 720x576 @50.00 flags 0x100003 id 21 usable 1
+  720x480 px 720x480 @59.88 flags 0x100003 id 22 usable 1
+  640x480 px 640x480 @75.00 flags 0x100003 id 23 usable 1
+  640x480 px 640x480 @72.75 flags 0x100003 id 24 usable 1
+  640x480 px 640x480 @59.88 flags 0x100003 id 25 usable 1
+modos con duplicados: 25 (HiDPI 0)
+NSScreen MSI MP242L frame 1920x1080 scale 1.0
