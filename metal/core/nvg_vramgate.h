@@ -6,7 +6,10 @@
  * next frame has already failed. The reference driver asks first (VK_EXT_memory_budget: heapBudget - heapUsage) and puts a
  * resource that would not leave headroom in system memory, keeping the window compositing. Same idea here, own
  * numbers: allocations below kMinGated are never gated (cursors, tiny textures), the headroom is 1/16 of the budget
- * clamped to [64, 512] MiB, off unless NVG_VRAM_GATE=1 (no K1 has run it), and a budget the driver did not report (0) never gates (the RM decides, as before).
+ * clamped to [64, 512] MiB, and a budget the driver did not report (0) never gates (the RM decides, as before). On in
+ * every app, with the driver's own pager too: it moves what Vulkan allocated, but a new process's channel needs video
+ * memory for its context buffers from the kernel, and with the card full it gets none (K1 reinicio21: a game open, no
+ * GPU for any app started after it). Not in WindowServer, the one the room is for. NVG_VRAM_GATE=0 off, =1 on everywhere.
  */
 #ifndef NVG_VRAMGATE_H
 #define NVG_VRAMGATE_H
@@ -15,6 +18,13 @@
 #define NVG_VG_MIN_GATED   (256ull << 10)
 #define NVG_VG_HEAD_MIN    (64ull << 20)
 #define NVG_VG_HEAD_MAX    (512ull << 20)
+
+/* env: NVG_VRAM_GATE as read (NULL = unset). */
+static inline int nvg_vg_enabled(const char *env, int windowserver)
+{
+    if (env && *env) return *env != '0';
+    return !windowserver;
+}
 
 /* Headroom to keep free: override_mb (NVG_VRAM_HEADROOM_MB, 0 = none) wins, capped at half the budget. */
 static inline uint64_t nvg_vg_headroom(uint64_t budget, uint64_t override_mb)

@@ -126,6 +126,7 @@ struct nvg_device {
     struct nvg_kernel *icb_gather_compute_kernel;   /* nvg_device_set_icb_gather_compute_kernel: nvg_icb_gather_compute */
     struct nvg_kernel *icb_gather_kernel;   /* nvg_device_set_icb_gather_kernel: the frontal's nvg_icb_gather (M12 phase 2) */
     struct nvg_kernel *vis_sum_kernel;   /* nvg_device_set_vis_sum_kernel: the frontal's, for a Private visibility sum */
+    int ws;   /* the compositor: not behind the soft VRAM gate */
     VkInstance instance;
     VkPhysicalDevice phys;
     VkDevice dev;

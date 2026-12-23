@@ -25,6 +25,11 @@ int main(void)
     CHECK(nvg_vg_should_spill(MB(10), b8, b8 + MB(5), MB(512)) == 1);                  /* usage over budget */
     CHECK(nvg_vg_shortfall(MB(10), b8, MB(1000), MB(512)) == 0);
     CHECK(nvg_vg_shortfall(MB(10), b8, b8 - MB(500), MB(512)) == MB(22));
+    CHECK(nvg_vg_enabled(NULL, 0) == 1);                        /* on by default in apps */
+    CHECK(nvg_vg_enabled("", 0) == 1);
+    CHECK(nvg_vg_enabled("0", 0) == 0);                          /* NVG_VRAM_GATE=0 */
+    CHECK(nvg_vg_enabled(NULL, 1) == 0);                         /* the compositor is who the room is for */
+    CHECK(nvg_vg_enabled("1", 1) == 1);                          /* asked for */
     printf("test_vramgate: %d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

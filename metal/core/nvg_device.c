@@ -269,19 +269,14 @@ static int heap_budget(struct nvg_device *d, uint32_t type, uint64_t *budget, ui
 }
 
 /* 1 when an allocation of `size` in a device-local type should go to system memory instead. First the dead memory is
- * collected (releases wait for their commit), then the figures are read again; the gate is NVG_VRAM_GATE=1 on (off by default until a K1 has run it) and
- * NVG_VRAM_HEADROOM_MB sets the headroom. */
+ * collected (releases wait for their commit), then the figures are read again; who is gated is nvg_vg_enabled
+ * (NVG_VRAM_GATE) and NVG_VRAM_HEADROOM_MB sets the headroom. */
 int nvg_dev_vram_gate(struct nvg_device *d, uint32_t type, uint64_t size)
 {
-    static int off = -1;
-    static uint64_t head_mb;
     uint64_t budget, usage, head;
-    if (off < 0) {
-        const char *e = getenv("NVG_VRAM_GATE"), *h = getenv("NVG_VRAM_HEADROOM_MB");
-        head_mb = h ? (uint64_t)strtoull(h, NULL, 10) : 0;
-        off = (e && *e == '1') ? 0 : 1;   /* opt-in (NVG_VRAM_GATE=1) until a K1 has run it */
-    }
-    if (off || d->caps.pageable || !nvg_dev_type_device_local(d, type) || size < NVG_VG_MIN_GATED) return 0;   /* the driver pages */
+    const char *h = getenv("NVG_VRAM_HEADROOM_MB");
+    const uint64_t head_mb = h ? (uint64_t)strtoull(h, NULL, 10) : 0;
+    if (!nvg_vg_enabled(getenv("NVG_VRAM_GATE"), d->ws) || !nvg_dev_type_device_local(d, type) || size < NVG_VG_MIN_GATED) return 0;
     if (!heap_budget(d, type, &budget, &usage)) return 0;
     head = nvg_vg_headroom(budget, head_mb);
     if (!nvg_vg_should_spill(size, budget, usage, head)) return 0;
@@ -583,6 +578,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
      * order between overlapping fragments of one draw, which Metal's fetch has: WindowServer keeps the copies until a pixel
      * comparison shows both the same; the apps keep it. NVG_FETCH_LOCAL=1 forces it on, =0 off. */
     const int fl_ws = info->app && !strcmp(info->app, "WindowServer");
+    d->ws = fl_ws;
     const int fl_on = fl_env ? fl_env[0] == '1' : info->require_vendor == 0x10de && !fl_ws;
     /* PA8: fill mode and depth clip as dynamic state (the driver's VK_EXT_extended_dynamic_state3) instead of pipeline
      * variants; NVG_DYN_FILL_CLAMP=0 keeps the variants */
@@ -1513,7 +1509,10 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
     d->vk.GetBufferMemoryRequirements(d->dev, *buf, &mr);
     if (!(mr.memoryTypeBits >> type & 1)) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return VK_ERROR_FEATURE_NOT_PRESENT; }
     uint8_t *base = NULL;
-    int e = alloc_retry(d, type, mr.size, mr.alignment, al, &base);
+    /* the soft VRAM gate, as images (nvg_texture.c): with the card near full the buffer goes to system memory below,
+     * leaving room for the next process's channel; system memory failing too, the card is asked after all */
+    const int gated = nvg_dev_vram_gate(d, type, mr.size);
+    int e = gated ? VK_ERROR_OUT_OF_DEVICE_MEMORY : alloc_retry(d, type, mr.size, mr.alignment, al, &base);
     if (e && nvg_dev_type_device_local(d, type)) {
         /* the card is full (another process, or the app past its budget): as images do (nvg_texture.c) and as Metal
          * does on a discrete GPU, the buffer goes to system memory with the same host access, slower but there, instead
@@ -1525,14 +1524,15 @@ static VkResult make_buffer(struct nvg_device *d, uint64_t length, uint32_t type
             static _Atomic unsigned spilled;
             const unsigned k = atomic_fetch_add(&spilled, 1);
             if (k < 8 || !(k & (k + 1))) {
-                fprintf(stderr, "nvg: buffer of %llu bytes SPILLED to system memory (type %u -> %d): VRAM refused it (%u so far)\n",
-                        (unsigned long long)mr.size, type, sys, k + 1);
+                fprintf(stderr, "nvg: buffer of %llu bytes SPILLED to system memory (type %u -> %d): %s (%u so far)\n",
+                        (unsigned long long)mr.size, type, sys, gated ? "soft VRAM gate" : "VRAM refused it", k + 1);
 #ifdef __APPLE__
-                nvg_log("NVGMetal: buffer of %llu bytes SPILLED to system memory (type %u -> %d): VRAM refused it (%u so far)",
-                        (unsigned long long)mr.size, type, sys, k + 1);
+                nvg_log("NVGMetal: buffer of %llu bytes SPILLED to system memory (type %u -> %d): %s (%u so far)",
+                        (unsigned long long)mr.size, type, sys, gated ? "soft VRAM gate" : "VRAM refused it", k + 1);
 #endif
             }
         }
+        if (e && gated) e = alloc_retry(d, type, mr.size, mr.alignment, al, &base);
     }
     if (e) { d->vk.DestroyBuffer(d->dev, *buf, NULL); return e < 0 ? (VkResult)e : VK_ERROR_OUT_OF_DEVICE_MEMORY; }
     r = d->vk.BindBufferMemory(d->dev, *buf, nvg_dev_memory(d, al->memory), al->offset);
