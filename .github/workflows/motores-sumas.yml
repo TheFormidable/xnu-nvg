@@ -1,5 +1,6 @@
-name: Motores de IA (SHA256SUMS del borrador)
-# Rewrites SHA256SUMS from the packages that are in the draft release now.
+name: Motores de IA (retocar el borrador)
+# Without rebuilding: puts the CPU spin launcher (tools/motores/girar.sh) in the strata package of the draft release
+# and rewrites SHA256SUMS from the packages that are there. Never touches a published release.
 on:
   workflow_dispatch:
   push:
@@ -8,14 +9,18 @@ on:
 permissions:
   contents: write
 jobs:
-  sumas:
+  retocar:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: motores-0.1
     steps:
+      - uses: actions/checkout@v4
       - run: |
           [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
           mkdir all; gh release download "$TAG" -p '*.tar.gz' -D all
-          cd all; sha256sum *.tar.gz | tee SHA256SUMS; gh release upload "$TAG" SHA256SUMS --clobber
+          mkdir x; tar -xzf all/strata-macos-x86_64.tar.gz -C x; tools/motores/girar.sh x/strata strata
+          tar -czf all/strata-macos-x86_64.tar.gz -C x strata; tar -tvzf all/strata-macos-x86_64.tar.gz | grep bin/; cat x/strata/bin/strata
+          (cd all && sha256sum *.tar.gz | tee SHA256SUMS)
+          gh release upload "$TAG" all/strata-macos-x86_64.tar.gz all/SHA256SUMS --clobber
