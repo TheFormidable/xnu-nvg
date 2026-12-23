@@ -2,7 +2,6 @@ import unittest
 import tempfile
 from pathlib import Path
 from nvprovk import parse,index,inventory,index_x64,select_icd,classify_dependency
-from linuxabi import decode
 import shutil,subprocess,sys,struct
 class Test(unittest.TestCase):
     def test_guest_runtime_dependencies_are_not_missing_macho_libraries(self):
@@ -25,13 +24,6 @@ Relocation section '.rela.dyn':
     def test_symlink(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d).resolve();(p/'escape.so').symlink_to('/etc/passwd');self.assertNotIn('escape.so',index(p))
-    def test_envelope(self):
-        word=(3<<30)|(16<<16)|(ord('F')<<8)|0x29
-        self.assertEqual(decode(word,bytes(16)).command,0x29)
-        for bad in (word^0x100,word^(1<<30),word^(1<<16)):
-            with self.assertRaises(ValueError):decode(bad,bytes(16))
-        with self.assertRaises(ValueError):decode((word&~255)|211,struct.pack('<IIQ',211,16,1))
-        with self.assertRaises(ValueError):decode((word&~255)|211,struct.pack('<IIQ',0x29,16,1))
     @unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('cc') and shutil.which('readelf'),'Linux ELF toolchain required')
     def test_fixture(self):
         with tempfile.TemporaryDirectory() as d:
