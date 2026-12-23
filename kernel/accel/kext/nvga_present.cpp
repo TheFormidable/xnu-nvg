@@ -19,9 +19,11 @@
 //    card (D-A8). Nothing here is declared working until it ran there.
 #include "nvga_present_internal.h"
 
+namespace nvga_present_shared {
 volatile uint32_t g_plane_pick;
 struct nvga_ps g_ps;
 struct ps_gam g_gam;
+}
 static IOReturn ps_arm(NVGAccelerator *a, OSBoolean *arm);
 static bool ps_setup_loop(NVGAccelerator *a);
 

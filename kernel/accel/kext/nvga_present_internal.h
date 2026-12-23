@@ -88,7 +88,6 @@ void nvga_gamma_entry(const void *table, uint32_t i, uint32_t *r, uint32_t *g, u
 #define PS_FORGET_DONE   2u                // nvgfb_forget agreed
 #define PS_FORGET_PARKED 3u                // nvgfb_forget said busy: no kick until a done or PS_FORGET_RETRY_MS
 
-extern volatile uint32_t g_plane_pick;     // 0.6.34: see ps_txn_find
 enum { KM_FREE = 0, KM_POOL = 1, KM_TAKEN = 2 };
 struct ps_km {                             // one NVKMS scan-out allocation NVGA made
     uint32_t state;
@@ -190,7 +189,6 @@ struct nvga_ps {
     volatile uint64_t mode_until;
 };
 
-extern struct nvga_ps g_ps;   // one accelerator; NVGA stays loaded once started, so this lives as long as the kext
 // 0.6.46: gamma by the pipe (see ps_gamma_take)
 #define PS_GAMMA_SAMPLES 4096u   // a longer table is sampled down to this many entries before resampling to the LUT
 struct ps_gam {
@@ -204,7 +202,15 @@ struct ps_gam {
     uint32_t last_count;
     IOReturn last_rc;
 };
+// Shared by the two files. In a namespace so their symbols are C++ ones (build_kext.sh, D-K23: no other globals).
+namespace nvga_present_shared {
+extern volatile uint32_t g_plane_pick;     // 0.6.34: see ps_txn_find
+extern struct nvga_ps g_ps;   // one accelerator; NVGA stays loaded once started, so this lives as long as the kext
 extern struct ps_gam g_gam;
+}
+using nvga_present_shared::g_plane_pick;
+using nvga_present_shared::g_ps;
+using nvga_present_shared::g_gam;
 
 bool ps_setup(NVGAccelerator *a);
 void ps_kick(void);
