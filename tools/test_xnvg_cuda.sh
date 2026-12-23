@@ -168,7 +168,7 @@ t "a release there is no build of for Intel Macs is refused before doing anythin
 # 23.1.7: LLVM publishes no build of it for Intel Macs; conda-forge does. The tool brings micromamba (by its hash) and
 # has it install the packages of the list in the repository (each by its hash), all inside cuda-build
 LOCK=$H/../native/cuda/tools/llvm-23.1.7-osx-64.lock; C23=$L5/cuda-build/LLVM-23.1.7-macOS-X64
-t "the list of clang 23.1.7: conda-forge packages for Intel Macs, each with its SHA-256, the compiler last" eval '[ "$(grep -c "^https://conda.anaconda.org/conda-forge/\(osx-64\|noarch\)/[^#]*\.conda#sha256:[0-9a-f]\{64\}\$" "$LOCK")" = 13 ] && [ "$(grep -vc "^#\|^@EXPLICIT\$\|^https://" "$LOCK")" = 0 ] && tail -1 "$LOCK" | grep -q "/clang-23-23\.1\.7-"'
+t "the list of clang 23.1.7: conda-forge packages for Intel Macs, each with its SHA-256, the compiler last" eval '[ "$(grep -Ec "^https://conda\.anaconda\.org/conda-forge/(osx-64|noarch)/[^#]*\.conda#sha256:[0-9a-f]{64}\$" "$LOCK")" = 13 ] && [ "$(grep -Evc "^#|^@EXPLICIT\$|^https://" "$LOCK")" = 0 ] && tail -1 "$LOCK" | grep -q "/clang-23-23\.1\.7-"'
 rm -f "$T/mamba.runs"; touch "$T/mamba-fail"
 setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=23.1.7
 t "NVG_CUDA_LLVM=23.1.7, when a package does not arrive whole: setup stops there, shows what micromamba said, and leaves no half clang behind nor changes the tree's (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps" ] && [ "$got" = "micromamba-2.10.0-1.tar.bz2 " ] && grep -q "conda-forge" "$T/err" && cat "$T/out" "$T/err" | grep -q "incorrect downloads" && [ ! -e "$C23" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
