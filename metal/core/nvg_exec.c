@@ -104,7 +104,8 @@ struct hz_sub {
     uint64_t r_stages;               /* stages that read since that write */
     uint64_t vis_stages, vis_access; /* where the last write is already visible */
     uint32_t layout;
-    uint8_t has_write;
+    uint8_t has_write;               /* something to order after: a write or a layout transition */
+    uint8_t wrote;                   /* sticky: a use with write access (the content changed) */
     uint32_t pt_serial, pt_index;    /* dedup inside one barrier point */
     /* command-buffer (local) trackers only: the first use, resolved against the queue at submit time */
     uint8_t first;                   /* 0 untouched, 1 only reads in one layout so far, 2 closed */
@@ -246,7 +247,7 @@ int nvg_hz_written(const struct nvg_hz *h, nvg_rid rid)
     if (!r) return -1;
     size_t n = r->mips ? (size_t)r->mips * r->layers : 1;
     for (size_t i = 0; i < n; i++)
-        if (r->sub[i].has_write || (r->sub[i].first_access & NVG_ACCESS_WRITE_MASK)) return 1;
+        if (r->sub[i].wrote) return 1;
     return 0;
 }
 uint64_t nvg_hz_access(const struct nvg_hz *h, nvg_rid rid)
@@ -278,6 +279,7 @@ static void hz_eval(const struct hz_res *r, const struct hz_sub *s, const struct
     uint64_t wr = p->access & NVG_ACCESS_WRITE_MASK;
     memset(o, 0, sizeof *o);
     o->next = *s;
+    if (wr) o->next.wrote = 1;
     if (r->mips && s->layout != p->layout) {
         /* layout transition: it is itself a write, ordered after every earlier write and read of the subresource */
         o->image_barrier = 1;
@@ -334,6 +336,7 @@ static void hz_step_local(const struct hz_res *r, const struct hz_sub *s, const 
     }
     memset(o, 0, sizeof *o);
     o->next = *s;
+    if (wr) o->next.wrote = 1;
     if (s->first == 0) {
         o->next.first_stages = p->stages;
         o->next.first_access = p->access;

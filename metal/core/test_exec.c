@@ -220,6 +220,16 @@ static void test_hazards_local(void)
     struct nvg_hz_use unknown = buf(999, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ);
     CHECK(nvg_hz_point(c2, &unknown, 1, &o) == -1, "unknown resource in a command buffer");
     CHECK(nvg_hz_written(c2, 301) == 0 && (nvg_hz_access(c2, 301) & NVG_ACCESS_SHADER_READ), "cb2 only read 301");
+    {   /* read in two layouts: the transition orders, it writes no content (a sampled WebKit tile was marked DIRTY) */
+        struct nvg_hz *c3 = nvg_hz_create_local(shape_of, NULL);
+        struct nvg_hz_use cp = img(301, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+        CHECK(nvg_hz_point(c3, &s1, 1, &o) == 0 && nvg_hz_point(c3, &cp, 1, &o) == 0 && o.image_count == 1, "c3 transition");
+        CHECK(nvg_hz_written(c3, 301) == 0, "a transition between reads is not a GPU write of the content");
+        struct nvg_hz_use wr = img(301, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+        CHECK(nvg_hz_point(c3, &wr, 1, &o) == 0 && nvg_hz_point(c3, &s1, 1, &o) == 0 && nvg_hz_written(c3, 301) == 1,
+              "written, then read in another layout: still written");
+        nvg_hz_destroy(c3);
+    }
 
     /* submit cb1: prologue = the transition UNDEFINED -> COLOR of mip 0; the buffer had no write before */
     CHECK(nvg_hz_resolve(q, c1, &o) == 0 && o.image_count == 1 && o.src_stages == 0, "cb1 prologue");

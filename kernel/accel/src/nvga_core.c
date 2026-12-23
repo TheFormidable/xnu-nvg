@@ -533,12 +533,14 @@ void nvga_task_gone(struct nvga *g, uint64_t task)
 }
 
 /* A page-off writes video memory over the IOSurface's pages: which small planes (WebKit's 512x512 tiles among them)
- * get one, and who had left video memory newest. The first 256, then every 256th. */
+ * get one, and who had left video memory newest. Every one of a WebKit tile's sizes (the sampled log ran out before the
+ * black squares appeared), the other small ones the first 256 and then every 256th. */
+static int tile_size(const struct nvga_plane *p) { return p->desc.bytes == 1048576 || p->desc.bytes == 778240; }
 static void diag_pageoff(struct nvga *g, struct nvga_plane *p)
 {
     if (p->desc.bytes > (1u << 20)) return;
     const uint64_t n = ++g->diag_pageoff;
-    if (n <= 256 || !(n & 255)) lg(g, "diag: page-off of a small plane (why 2 GPU / 3 blit, count)", p, p->vram_why, n);
+    if (tile_size(p) || n <= 256 || !(n & 255)) lg(g, "diag: page-off of a small plane (why 2 GPU / 3 blit, count)", p, p->vram_why, n);
 }
 
 /* CPU visibility requires completed GPU writes. A wait deadline is not a fence.
@@ -675,8 +677,12 @@ void nvga_kernel_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
 int nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
 {
     struct nvga_plane *p = find(g, surface, plane);
-    if (!p || !p->sys_cookie || !(p->valid & NVGA_VALID_VRAM) || (!(p->valid & NVGA_VALID_SYS) && p->writes)) return 0;
-    if (p->scanout || p->kernel_pins || p->po_inflight || !plane_ready(g, p)) return 0;
+    if (!p || !p->sys_cookie || !(p->valid & NVGA_VALID_VRAM)) return 0;
+    /* a refusal here leaves video memory with the old content: say so for a tile (diagnostic, black squares 23-dic) */
+    if ((!(p->valid & NVGA_VALID_SYS) && p->writes) || p->scanout || p->kernel_pins || p->po_inflight || !plane_ready(g, p)) {
+        if (tile_size(p)) lg(g, "diag: CPU write of a tile not uploaded again (valid, why)", p, p->valid, p->vram_why);
+        return 0;
+    }
     p->valid = NVGA_VALID_SYS;
     p->writes++; p->gen++;
     return 1;

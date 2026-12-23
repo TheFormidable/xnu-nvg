@@ -12,3 +12,10 @@
   WindowServer no vuelve a pedir grant, asi que no se resube hasta que la zona se repinta.
   Siguiente paso: registrar en nvga_surf el seed al grant y al unlock de planos 1048576/778240 B.
 - Capturas solo en pantalla/ventana; la IOSurface sigue sin poder volcarse.
+
+## Nube (19:40Z)
+- Fallo real hallado y arreglado: una textura solo leida en dos layouts contaba como escrita por la GPU
+  (nvg_exec `has_write` de la transicion) -> presentacion la marcaba DIRTY -> una escritura CPU posterior
+  no se volvia a subir (nvga_cpu_wrote la rechaza) y un page-off podia pisarla. test_exec: fallaba y ahora pasa.
+  SIN confirmar que sea la causa de los negros (validar en el proximo reinicio).
+- Kext: registra todos los page-off de teselas (1048576/778240 B) y cada escritura CPU no re-subida.
