@@ -682,6 +682,24 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
     return NVGA_ST_OK;
 }
 
+// Black WebKit tiles (23-dic), no behaviour change: who marks a tile-sized plane GPU-written and what the IOSurface's
+// counters said then and at each upload. A mark with no later move of +0xc by the writer, followed by refused CPU writes,
+// names the process that only reads it. Under the family's lock; the first 4000 lines of a boot.
+static void diag_tile(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_t plane, const char *what)
+{
+    static uint32_t n;
+    struct nvga_surf_state st = { .surface = id, .plane = plane };
+    nvga_state(&s->core, &st);
+    if (st.status != NVGA_ST_OK || (st.bytes != 1048576 && st.bytes != 778240) || n >= 4000)
+        return;
+    ++n;
+    char who[32] = "";
+    proc_selfname(who, (int) sizeof(who));
+    const uint64_t c = nvgak::cache_counters(surf);
+    IOLog("NVGA: diag tile %s: superficie %u plano %u por %s[%d], valid %u, +0xc %u, +0x10 %u\n", what, id, plane, who,
+          proc_selfpid(), st.valid, (uint32_t) c, (uint32_t) (c >> 32));
+}
+
 // Under the family's lock: an IOSurface to release once the lock is let go.
 static void a4_defer(struct nvga_a4 *s, OSObject *o)
 {
@@ -1112,6 +1130,7 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                         // the system memory goes on again at this grant
                         const uint32_t seed = nvga_ios_unlock_seed(surf);
                         if (nvga_cpu_seed(&s->core, id, idx, seed)) {
+                            diag_tile(s, surf, id, idx, "upload");
                             static uint64_t n_cpu;
                             const uint64_t n = ++n_cpu;
                             if (!(n & (n - 1)) || !(n & 1023))
@@ -1128,6 +1147,8 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
             }
             case NVGA_SEL_SURF_DIRTY: {
                 nvga_dirty(&s->core, task, surf != nullptr, &r.share);
+                if (r.share.status == NVGA_ST_OK && surf)
+                    diag_tile(s, surf, id, idx, "DIRTY");
                 if (r.share.status == NVGA_ST_OK && surf)   // the GPU is newer than any CPU write seen until now
                     nvga_seed_note(&s->core, id, idx, nvga_ios_unlock_seed(surf));
                 const int k = r.share.status == NVGA_ST_OK ? plane_slot(s, id, idx) : -1;

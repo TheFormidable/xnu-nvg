@@ -108,6 +108,11 @@ static uint64_t ios_counters(OSObject *surf)
     return (uint64_t) *(const volatile uint32_t *) (sh + 0xc) | (uint64_t) *(const volatile uint32_t *) (sh + 0x10) << 32;
 }
 
+uint64_t nvgak::cache_counters(OSObject *surf)
+{
+    return ios_counters(surf);
+}
+
 static volatile uint16_t *res_words(NVGAResource *r)
 {
     if (*at(r, RES_NWORDS) < 1)

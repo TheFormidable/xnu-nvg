@@ -957,6 +957,14 @@ static int collect(struct present_dev *pd, struct nvg_hz *local, struct nvg_pres
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *st = pd->list; st; st = st->next) {
         if (st->cpu || nvg_hz_written(local, rid_of(st)) != 1) continue;   /* not written by this command buffer (P3: no NVGA) */
+        /* diagnostic (black WebKit tiles, 23-dic): how a tile-sized plane came to be written; the log names the process */
+        static atomic_uint tile_lines;
+        if ((st->bytes == 1048576 || st->bytes == 778240) && pd->k.log && atomic_fetch_add(&tile_lines, 1) < 200) {
+            char line[128];
+            snprintf(line, sizeof line, "diag tile written: surface %u plane %u, access 0x%llx", st->surface, st->plane,
+                     (unsigned long long)nvg_hz_access(local, rid_of(st)));
+            pd->k.log(pd->k.ctx, line);
+        }
         /* Bound each record so command-buffer bookkeeping cannot grow without limit. */
         size_t r = 0;
         for (; r < *nrecs; r++) {
