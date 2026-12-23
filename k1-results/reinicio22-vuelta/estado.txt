@@ -1,0 +1,20 @@
+5908 } Wed Dec 23 16:44:39 2026
+-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10 
+com.nullmoth.NMHDA (1.0.0)
+com.theformidable.xnu-nvg.NVGRM (620.85.02)
+com.theformidable.xnu-nvg.NVGDisplay (620.85.02)
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.13)
+com.theformidable.xnu-nvg.NVGAccelerator (620.85.02)
+NVGAccelerator inst=986ad0e0 r22=986ad0e0
+NVGFramebuffer inst=df81477b r22=df81477b
+XnuNvgRM inst=8bba4f94 r22=8bba4f94
+NVGDisplay inst=0e55c356 r22=0e55c356
+NMHDA inst=509e70af r22=509e70af
+NVGMetal inst=70bd8208 r22=70bd8208
+NVGVideoDecoder inst=b89cf5e1 r22=b89cf5e1
+NVGGL inst=74f21d9e r22=74f21d9e
+libnvg_abi inst=e2eefa7e r22=e2eefa7e
+cerrojo: libre
+ditto_2026-12-23-164233_Mac-Pro-de-ike.diag
+shutdown_stall_2026-12-23-162520_Mac-Pro-de-ike.shutdownStall
+shutdown_stall_2026-12-23-161749_Mac-Pro-de-ike.shutdownStall

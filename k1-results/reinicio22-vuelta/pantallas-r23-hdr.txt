@@ -1,0 +1,6 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 16:26:14.552 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: 9 timings from macOS, 9 kept
+2026-12-23 16:26:16.872 E  MirrorDisplays[319:895] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 16:26:17.812 E  MirrorDisplays[319:8a0] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 16:26:57.430 E  ControlCenter[412:bf6] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 16:26:57.664 E  ControlCenter[412:ddc] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!

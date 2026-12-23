@@ -1,0 +1,13 @@
+2026-12-23 16:44:47.687 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 1
+2026-12-23 16:44:47.709 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 2 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 2
+2026-12-23 16:44:47.872 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 1 plano 0: escrita por CPU sin page-off (seed 5 -> 6), se vuelve a subir; 4
+2026-12-23 16:44:54.248 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 7 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 8
+2026-12-23 16:45:04.202 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 7 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 16
+2026-12-23 16:45:05.492 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 29 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 32
+2026-12-23 16:45:06.589 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 55 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 64
+2026-12-23 16:45:09.542 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 49 plano 0: escrita por CPU sin page-off (seed 27 -> 28), se vuelve a subir; 128
+2026-12-23 16:45:13.562 Df kernel[0:1452] (NVGAccelerator) NVGA: 0.6.38 superficie 4 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 256
+2026-12-23 16:45:16.559 Df kernel[0:1452] (NVGAccelerator) NVGA: 0.6.38 superficie 173 plano 0: escrita por CPU sin page-off (seed 0 -> 1), se vuelve a subir; 512
+2026-12-23 16:45:50.841 Df kernel[0:341] (NVGAccelerator) NVGA: 0.6.38 superficie 49 plano 1: escrita por CPU sin page-off (seed 152 -> 153), se vuelve a subir; 1024
+2026-12-23 16:46:25.430 Df kernel[0:2391] (NVGAccelerator) NVGA: 0.6.38 superficie 189 plano 0: escrita por CPU sin page-off (seed 20 -> 23), se vuelve a subir; 2048
+2026-12-23 16:47:01.331 Df kernel[0:2551] (NVGAccelerator) NVGA: 0.6.38 superficie 170 plano 1: escrita por CPU sin page-off (seed 16 -> 19), se vuelve a subir; 3072
