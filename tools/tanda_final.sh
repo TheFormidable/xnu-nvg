@@ -77,6 +77,7 @@ instalar)
     DSP=(); [ -d "$DIR/nvgdisplay" ] && DSP=(--display "$DIR/nvgdisplay")
     [ -d "$DIR/nmhda" ] && DSP+=(--nmhda "$DIR/nmhda")   # NMHDA after Lilu and AppleALC; SimpleHDA off (k1_usb.sh)
     [ -f "$DIR/AMFI-OFF" ] && DSP+=(--amfioff)   # ad hoc signed tanda (tools/compilar.sh without a B2 chain): AMFI off
+    [ -f "$DIR/BOOT-WITH" ] && DSP+=(--with "$(cat "$DIR/BOOT-WITH")")   # optional boot-args (xnvg: HiDPI, HDR10)
     step USB "$X/kernel/k1/k1_usb.sh" k1 "$DIR/nvgrm" "${DSP[@]}" "$V"
     "$X/kernel/k1/k1_usb.sh" status "$V" | tee -a "$LOG"
     echo "USB: volver al anterior = $X/kernel/k1/k1_usb.sh k1 <nvgrm anterior> ... (copia de config.plist junto al original)" >> "$R"

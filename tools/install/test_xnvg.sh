@@ -35,6 +35,17 @@ out=$(FAKE_PROTO=SATA comp); chk "rechaza EFI no USB" "USB externo"
 out=$(FAKE_DEL=csr-active-config comp); chk "rechaza sin NVRAM Delete" "NVRAM > Delete"
 out=$(FAKE_KADD=Otro.kext comp); chk "rechaza sin Lilu" "falta Lilu"
 
+# CUDA option: the same commands as the engine packages, as the user, pinned to the package's commit
+C=$T/cu; mkdir -p "$C/pkg" "$C/home"; echo abc123 > "$C/pkg/COMMIT"
+mk xcrun 'exit ${FAKE_NOCLT:-0}'; mk xcode-select 'echo CLT'; mk df 'printf "h\nd 1 1 ${FAKE_FREE:-100}\n"'
+mk git 'echo "git $*" >> '"$C"'/log; case "$1 $2" in "init -q") mkdir -p "$3/.git" "$3/tools"; printf "#!/bin/sh\necho setup \$* \$NVG_TOOLKIT_NO_EXTRAS >> '"$C"'/log\n" > "$3/tools/xnvg-cuda"; chmod +x "$3/tools/xnvg-cuda";; esac'
+cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/log"; PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home bash -c 'id() { echo me; }; como_usuario() { "$@"; }; eval "$(sed -n "/^cuda() {/,/^}/p;/^quiere() {/,/^}/p" "$0" | sed "s#home=\$(eval echo \"~\$CU\")#home=\$H#")"; cuda' "$X/tools/xnvg" 2>&1; }
+out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup sin extras" "^setup setup 1$"
+out=$(FAKE_NOCLT=1 cu); chk "cuda: sin Command Line Tools avisa" "faltan las Command Line Tools"
+out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 16 GB"
+q() { bash -c 'eval "$(sed -n "/^quiere() {/,/^}/p" "$0")"; quiere "$1" x </dev/null && echo SI || echo NO' "$X/tools/xnvg" "$1"; }
+out=$(q ""); chk "extras: sin terminal no se instala" "^NO$"; out=$(q si); chk "extras: XNVG_*=si" "^SI$"
+
 L=$(mktemp -d); mkdir -p "$L/bin"; ln -s "$(cd "$(dirname "$0")/.." && pwd)/xnvg" "$L/bin/xnvg"
 if bash -x "$L/bin/xnvg" ayuda 2>&1 | grep -q "^+* *X=$(cd "$(dirname "$0")/../.." && pwd)$"; then echo "PASS el enlace /usr/local/bin/xnvg halla su paquete"; else echo "TEST_XNVG FAIL enlace"; exit 1; fi
 rm -rf "$L"

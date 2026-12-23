@@ -34,11 +34,22 @@ El paquete no lleva nada de NVIDIA: el instalador baja el `.run` oficial (o usa 
 saca de él bibliotecas y firmware. Al instalar aceptas la licencia de NVIDIA. AMFI queda encendido: se crea una clave
 de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
 
+## Extras: el instalador pregunta (por defecto, no)
+
+| Extra | Qué hace | Estado | Sin terminal / después |
+|---|---|---|---|
+| CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | `xnvg cuda` |
+| HiDPI y HDR10 | `boot-args` de la USB | **Experimental, sin validar** | `XNVG_HIDPI=si` |
+| Safari (WebGL/WebGPU) | Copia de NVGMetal en Preboot; solo se ofrece con la protección de archivos de SIP apagada | **Experimental, sin validar** | `XNVG_SAFARI=si` |
+
+El `.pkg` no puede preguntar: instala solo el driver; luego `xnvg cuda`.
+
+Pasos que el instalador no puede hacer: crear la USB de OpenCore de tu placa, tocar la BIOS o elegir la USB con F12,
+aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y apagar SIP (desde Recuperación).
+
 ## Apagado por defecto o fuera
 
 - **Audio HDMI/DisplayPort:** no va en el paquete (activarlo colgaba el equipo).
-- **HiDPI y HDR10:** apagados, sin validar. No los enciendas.
-- **CUDA:** cuBLAS, cuDNN y el resto del toolkit no van incluidos (`tools/cuda-toolkit.sh`).
 
 ## Fallos conocidos
 
@@ -46,7 +57,7 @@ de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
 - Imagen al desconectar y reconectar el cable HDMI: arreglo sin confirmar; hubo un cuelgue.
 - Suspensión, varios monitores, rotación y arrancar sin monitor: sin validar.
 - No Man's Sky con fallos de malla y color.
-- Safari no usa la GPU. No hay Frame Generation ni ASTC.
+- Safari no usa la GPU (salvo el extra experimental). No hay Frame Generation ni ASTC.
 
 ## Volver atrás
 

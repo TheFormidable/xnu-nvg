@@ -6,6 +6,8 @@
 #   sudo xnvg instalar [DIR] todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
 #                            baja de NVIDIA lo que es de NVIDIA (.run con SHA-256; vale uno ya en Descargas), firmware, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
+#                            Pregunta por los extras (CUDA, HiDPI/HDR); sin terminal: XNVG_CUDA=si, XNVG_HIDPI=si, XNVG_SAFARI=si
+#   xnvg cuda                prepara CUDA para compilar y usar motores de IA (sin sudo; baja ~5 GB y ocupa ~13 GB)
 #   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
@@ -73,6 +75,7 @@ estado() {
   local e=/Users/Shared/xnu-nvg/env.txt
   if [ -s "$e" ] && grep -q '^NVG' "$e"; then aviso "ajustes forzados en $e: $(grep '^NVG' "$e" | tr '\n' ' ')(lo normal es no tener ninguno)"
   else ok "sin ajustes forzados (valores validados por defecto)"; fi
+  if [ -e "$UH/xnu-nvg-motores/xnu-nvg/build/libcuda.dylib" ]; then ok "CUDA preparado ($UH/xnu-nvg-motores)"; else echo "       CUDA sin preparar (opcional): xnvg cuda"; fi
   [ -f "$ST" ] && grep -q "^estado=incompleta" "$ST" && aviso "instalación a medias: sudo $0 volver"
   [ -f "$ST" ] && echo "       instalado: $(sed -n 's/^fecha=//p' "$ST") desde $(sed -n 's/^dir=//p' "$ST") ($(sed -n 's/^version=//p' "$ST"))"
   echo
@@ -111,6 +114,29 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   fi
   return $bad
 }
+quiere() { # VALUE "question": the answer given in VALUE (si/no), else asked on a terminal (default no)
+  case "$1" in si|s|1) return 0;; no|n|0) return 1;; esac
+  [ -t 0 ] || return 1
+  local r; read -r -p "$2 [s/N] " r; case "$r" in s|S|si|sí|SI) return 0;; *) return 1;; esac
+}
+como_usuario() { # run as the person, not as root (tools/xnvg-cuda refuses root)
+  if [ "$(id -u)" = 0 ]; then sudo -u "$CU" -H "$@"; else "$@"; fi
+}
+cuda() {   # the CUDA libraries and compiler, in the same folder the engine packages use (tools/motores/instalar.command)
+  CU=${SUDO_USER:-$(id -un)}
+  [ "$CU" != root ] || { echo "CUDA: ejecútalo con tu usuario (xnvg cuda)"; return 1; }
+  local home ref R libre; home=$(eval echo "~$CU"); R=$home/xnu-nvg-motores/xnu-nvg
+  ref=$(cat "$X/COMMIT" 2>/dev/null || git -C "$X" rev-parse HEAD 2>/dev/null) || ref=
+  [ -n "$ref" ] || { echo "CUDA: no sé de qué versión es este paquete"; return 1; }
+  como_usuario xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || {
+    como_usuario xcode-select --install 2>/dev/null; echo "CUDA: faltan las Command Line Tools de Apple. Acepta su ventana y luego: xnvg cuda"; return 1; }
+  libre=$(df -g "$home" | awk 'NR==2{print $4}')
+  [ -d "$R/vendor-local" ] || [ "${libre:-0}" -ge 16 ] || { echo "CUDA: hacen falta 16 GB libres y hay $libre"; return 1; }
+  [ -d "$R/.git" ] || { como_usuario git init -q "$R" && como_usuario git -C "$R" remote add origin https://github.com/TheFormidable/xnu-nvg; } || return 1
+  como_usuario git -C "$R" fetch -q --depth 1 origin "$ref" && como_usuario git -C "$R" checkout -q FETCH_HEAD || { echo "CUDA: no pude bajar xnu-nvg $ref"; return 1; }
+  como_usuario env NVG_TOOLKIT_NO_EXTRAS=1 NVG_VENDOR_ROOT="$R/vendor-local" "$R/tools/xnvg-cuda" setup || return 1
+  echo "CUDA listo. Compilar: $R/tools/xnvg-cuda cmake -B build"
+}
 comprobar() { root comprobar; compatible usb || die "este equipo no es compatible; no se ha cambiado nada"; ok "equipo compatible. Para instalar: sudo $0 instalar"; }
 preflight() { # DIR: everything checked before anything changes
   local d=$1 p; [ -d "$d" ] || die "no hay paquete que instalar ($d). Compila primero o descarga la versión publicada"
@@ -123,6 +149,13 @@ preflight() { # DIR: everything checked before anything changes
 
 instalar() {
   root instalar; local d; d=$(payload "${1:-}") || true; preflight "$d"
+  # every question first, so that the rest runs unattended
+  local con_cuda= con_hidpi= con_safari=
+  quiere "${XNVG_CUDA:-}" "¿Instalar CUDA (IA: llama.cpp, Ollama...)? Baja ~5 GB de NVIDIA y LLVM, ocupa ~13 GB y aceptas sus licencias." && con_cuda=1
+  quiere "${XNVG_HIDPI:-}" "¿Encender HiDPI y HDR10? EXPERIMENTAL, sin validar." && con_hidpi=1
+  if [ -f "$X/metal/install/nvgmetal_safari.sh" ] && csrutil status 2>/dev/null | grep -qiE 'filesystem protections: disabled|status: disabled'; then
+    quiere "${XNVG_SAFARI:-}" "¿Dar la GPU a Safari (WebGL/WebGPU)? EXPERIMENTAL, sin validar; escribe en Preboot." && con_safari=1
+  fi
   if [ -f "$d/NVIDIA.sha256" ]; then   # published package: NVIDIA's files come from NVIDIA, before anything changes
     local w; w=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local)
     local va=; [ -f "$w/vuelta-atras.txt" ] && va=$(cat "$w/vuelta-atras.txt")   # an unfinished install's way back
@@ -171,6 +204,7 @@ instalar() {
       if [ "$(cat "$d/FIRMA" 2>/dev/null || echo b2)" != b2 ] || [ ! -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ] || [ ! -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ]; then
         : > "$d/AMFI-OFF"; echo "AVISO: sin firma B2 o sin Lilu/AMFIAnchor en el USB: AMFI apagado en boot-args"; fi
     fi
+    rm -f "$d/BOOT-WITH"; [ -z "$con_hidpi" ] || echo "nvgfbhidpi=1 nvgfbhdr=1" > "$d/BOOT-WITH"
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
     if [ -d "$d/nvgrm" ] && [ ! -f "$d/AMFI-OFF" ]; then "$X/tools/install/b2_usb.sh" "$V_EFI" || exit 1; fi
     if [ -f "$X/build/libnvg_vkapps.dylib" ]; then "$X/tools/vulkan-apps.sh" --install || exit 1; fi
@@ -178,6 +212,10 @@ instalar() {
   [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo $0 volver"
   grep -v '^estado=' "$ST" > "$ST.tmp"; mv "$ST.tmp" "$ST"
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
+  # optional extras: a failure here leaves the driver installed
+  if [ -n "$con_safari" ]; then bash "$X/metal/install/nvgmetal_safari.sh" install || aviso "Safari: no se pudo (lo demás sí está instalado)"; fi
+  if [ -n "$con_cuda" ]; then cuda || aviso "CUDA no quedó listo (el driver sí). Repite cuando quieras: xnvg cuda"
+  else echo "Para usar CUDA o motores de IA más adelante: xnvg cuda"; fi
   echo; echo "${G}XNVG INSTALADO.${N} Reinicia, pulsa F12 y elige la USB. Luego: xnvg estado"
   echo "Si algo va mal: F12 y el disco interno arranca sin el driver; después sudo xnvg volver"
 }
@@ -209,6 +247,8 @@ quitar() {
     [ -f "$u/EFI/OC/config.plist.antes-b2" ] && cp "$u/EFI/OC/config.plist.antes-b2" "$u/EFI/OC/config.plist"
     [ -f "$u/EFI/OC/xnvg-profile.txt" ] && "$X/kernel/k1/k1_usb.sh" uvm "$u"
   fi
+  [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove
+  [ ! -d "$UH/xnu-nvg-motores" ] || echo "CUDA sigue en $UH/xnu-nvg-motores (~13 GB); bórralo si no lo quieres."
   rm -f /usr/local/bin/xnvg; [ -f "$ST" ] && mv "$ST" "$ST.quitado"
   echo "${G}XNVG QUITADO.${N} Copias en $S. Reinicia. (El firmware sigue en $S/firmware; bórralo si quieres.)"
 }
@@ -249,6 +289,7 @@ case "${1:-estado}" in
   informe) informe ;;
   comprobar) comprobar ;;
   normal) normal ;;
-  ayuda|-h|--help) sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "orden desconocida: $1"; sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  cuda) cuda || exit 1 ;;
+  ayuda|-h|--help) sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "orden desconocida: $1"; sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
