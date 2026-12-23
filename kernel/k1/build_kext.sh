@@ -46,7 +46,8 @@ say "K1 build $(date -u +%FT%TZ) repo $(git -C "$R" rev-parse --short HEAD 2>/de
 say "sdk $(xcrun --show-sdk-version) $(xcrun clang --version | head -1)"
 
 # 1-2 -----------------------------------------------------------------------------------------------------------------
-if [ -f "$O/k0c/nv-kernel-macho.o" ] && [ ! -s "$O/k0c/failed.txt" ]; then say "k0c: reused $O/k0c"
+if [ -f "$O/k0c/nv-kernel-macho.o" ] && [ ! -s "$O/k0c/failed.txt" ] &&
+   [ "$(cat "$O/k0c/patches.sha" 2>/dev/null)" = "$(cat "$R"/kernel/k0c/patches/*.patch | cksum)" ]; then say "k0c: reused $O/k0c"
 else
   rm -rf "$O/k0c"
   bash "$R/kernel/k0c/build_rm_macho.sh" "$T" "$O/k0c" >> "$LOG" 2>&1 || die "K0c failed (build.log)"

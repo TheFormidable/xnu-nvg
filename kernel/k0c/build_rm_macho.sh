@@ -14,6 +14,7 @@
 # On macOS it uses xcrun clang and ld -r; on Linux, clang -target x86_64-apple-macos13 and ld64.lld when present
 # (otherwise it stops after compiling and reports the per-object undefined set from llvm-nm).
 set -euo pipefail
+PATCHES=$(cd "$(dirname "$0")/patches" && pwd)
 T=$(cd "${1:?OGKM_TREE}" && pwd); O=$(mkdir -p "${2:?OUT_DIR}" && cd "$2" && pwd); J=${3:-$(getconf _NPROCESSORS_ONLN)}
 R=$T/src/nvidia
 if [ "$(uname -s)" = Darwin ]; then CC=(xcrun clang -arch x86_64 -mmacosx-version-min=13.0); NM=(xcrun nm); LDR=(xcrun ld -r -arch x86_64)
@@ -21,7 +22,7 @@ else CC=(clang -target x86_64-apple-macos13); NM=(llvm-nm); LDR=(); command -v l
 cd "$R"
 # Same compile lines on any host: NVIDIA's make derives the OS from uname, and on Darwin it adds no OS define at all, so
 # nvUnixVersion.h (NV_VERSION_STRING) refuses to build. TARGET_OS=Linux selects the RM's unix kernel interface, the one
-# the XNU layer implements (D-K16 in kernel/docs/K0c-rm-macho.md); NVIDIA's sources stay unmodified.
+# the XNU layer implements (D-K16 in kernel/docs/K0c-rm-macho.md); NVIDIA's tree is never modified.
 mkdir -p "$O/mk"
 MK=(make -n -B NV_VERBOSE=1 CC=__CC__ TARGET_OS=Linux TARGET_ARCH=x86_64 OUTPUTDIR="$O/mk")
 "${MK[@]}" 2>/dev/null | grep -E '^__CC__ .* -c [^ ]+\.c ' > "$O/compile-lines.txt"
@@ -34,12 +35,23 @@ if [ ! -f "$nvid" ]; then
 fi
 echo "K0C sources $(wc -l < "$O/compile-lines.txt")"
 mkdir -p "$O/obj"
+# Fixes to NVIDIA's RM (patches/*.patch): each patched unit is compiled from a copy in the output; a patch that does not
+# apply stops the build. patches.sha lets kernel/k1/build_kext.sh rebuild the objects when a patch changes.
+rm -rf "$O/patched"; mkdir -p "$O/patched"
+for p in "$PATCHES"/*.patch; do
+  for f in $(sed -n 's/^+++ b\/\([^[:space:]]*\).*/\1/p' "$p"); do
+    mkdir -p "$O/patched/$(dirname "$f")"; [ -f "$O/patched/$f" ] || cp "$T/$f" "$O/patched/$f"
+  done
+  patch -s -p1 -d "$O/patched" < "$p" || { echo "K0C: $p does not apply"; exit 1; }
+done
+cat "$PATCHES"/*.patch | cksum > "$O/patches.sha"
 i=0
 while IFS= read -r line; do
   src=$(echo "$line" | sed -E 's/.* -c ([^ ]+\.c) .*/\1/')
   flags=$(echo "$line" | sed -E 's/^__CC__ //; s/ -c [^ ]+\.c .*//' \
     | sed -E 's/ -mcmodel=kernel//; s/ -mindirect-branch=[^ ]+//; s/ -mindirect-branch-register//; s/ -fcf-protection=[^ ]+//; s/ -mno-3dnow//')
   obj=$O/obj/$(echo "$src" | sed 's/^\.\.\//common_/' | tr '/' '_' | sed 's/\.c$/.o/')
+  if [ -f "$O/patched/src/nvidia/$src" ]; then flags="$flags -iquote $R/$(dirname "$src")"; src=$O/patched/src/nvidia/$src; fi
   printf '%s\0%s\0%s\0' "$flags" "$src" "$obj"
   i=$((i+1))
 done < "$O/compile-lines.txt" > "$O/jobs.bin"

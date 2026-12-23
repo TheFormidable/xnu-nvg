@@ -1,0 +1,43 @@
+kchangrpapiConstruct leaves the channel group allocated in GSP-RM when a step after its alloc RPC fails.
+NVIDIA open-gpu-kernel-modules 620.70.06 and 620.85.02 (same file in both), MIT. K1 reinicio21: with video memory
+full, ctxBufPoolReserve failed and every later TSG got NV_ERR_INSERT_DUPLICATE_NAME / NV_ERR_STATE_IN_USE.
+Applied by kernel/k0c/build_rm_macho.sh to a copy of the file; the OGKM tree is never modified.
+
+--- a/src/nvidia/src/kernel/gpu/fifo/kernel_channel_group_api.c
++++ b/src/nvidia/src/kernel/gpu/fifo/kernel_channel_group_api.c
+@@ -55,6 +55,7 @@
+ )
+ {
+     NvBool                                  bTsgAllocated       = NV_FALSE;
++    NvBool                                  bRpcAllocated       = NV_FALSE;
+     RsResourceRef                          *pResourceRef        = pCallContext->pResourceRef;
+     NV_STATUS                               rmStatus;
+     OBJVASPACE                             *pVAS                = NULL;
+@@ -477,6 +478,7 @@
+                       "KernelChannelGroupApi alloc RPC to vGpu Host failed\n");
+             goto failed;
+         }
++        bRpcAllocated = NV_TRUE;
+ 
+         if (IS_VIRTUAL_WITH_FULL_SRIOV(pGpu) || IS_GSP_CLIENT(pGpu))
+         {
+@@ -554,6 +556,19 @@
+ failed:
+     if (rmStatus != NV_OK)
+     {
++        //
++        // xnu-nvg: the RPC alloc succeeded and a later step failed (ctxBufPoolReserve with video memory full). The
++        // destructor is not called, so GSP-RM is told here, as kchannelConstruct does; otherwise it keeps the object
++        // and the grpID, which kernel RM hands out again (NV_ERR_STATE_IN_USE for every later TSG).
++        //
++        if (bRpcAllocated)
++        {
++            NV_STATUS freeStatus = NV_OK;
++            NV_RM_RPC_FREE(pGpu, pParams->hClient, pParams->hParent, pParams->hResource, freeStatus);
++            if (freeStatus != NV_OK)
++                NV_PRINTF(LEVEL_ERROR, "Failed to free the channel group on GSP: 0x%x\n", freeStatus);
++        }
++
+         if (pKernelChannelGroupApi->hKernelGraphicsContext != NV01_NULL_OBJECT)
+         {
+             pRmApi->Free(pRmApi, pParams->hClient,
