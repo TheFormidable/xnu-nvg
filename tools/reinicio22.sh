@@ -3,7 +3,8 @@
 # tools/reinicio22.sh: on the Mac that has reinicio21 installed, build what reinicio22 changes and leave it in
 # build/reinicio22-usb for tools/reinicio22_instalar.sh. No sudo, no GPU, nothing is installed.
 #   new: the four kexts (XnuNvgRM frees the channel group on GSP when its memory reservation fails; NVGFramebuffer
-#        with 512 timings and HiDPI modes visible), NVGMetal (stand-ins reused across command buffers), NVGGL
+#        with 512 timings and HiDPI modes visible; NVGA tile page-off diag), NVGMetal (stand-ins reused across command
+#        buffers, soft VRAM gate on, a layout transition is not a GPU write), NVGGL
 #   reused from build/reinicio21-usb (sources unchanged): NMHDA
 #   left as installed: NVGVideo
 set -euo pipefail
@@ -15,7 +16,7 @@ die() { echo "REINICIO22 FAIL: $*"; exit 1; }
 [ -d "$BASE/nvgrm" ] && [ -d "$BASE/nvgdisplay" ] && [ -d "$BASE/nvga" ] && [ -d "$BASE/nvgfb" ] || die "falta $BASE (nvgrm, nvgdisplay, nvga, nvgfb, nmhda)"
 [ -d "$A/NMHDA.kext" ] || die "falta $A/NMHDA.kext"
 git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTALLED (git fetch)"
-for c in ba4e2cc5 fe92165f 1b7853b5 6bc1ba70; do
+for c in ba4e2cc5 fe92165f 1b7853b5 6bc1ba70 588ad0e3 66a6e2bd; do
   git merge-base --is-ancestor "$c" HEAD 2>/dev/null || die "el checkout no lleva $c (git pull)"
 done
 ch=$(git diff --name-only "$INSTALLED" -- metal/video ':!*.md')
