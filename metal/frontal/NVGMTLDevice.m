@@ -294,7 +294,7 @@ static void nvg_dnrs(id self, SEL _cmd, SEL missing)
  * comes from Apple's own declaration of the same selector (any MTL* protocol or the system's _MTL/MTLIOAccel classes),
  * else it is synthesised from the colons; the call returns zero and is named in the log as "SPI-STUB ... NOT
  * IMPLEMENTED" (with a warning when the return is a pointer), so the list of missing selectors is closed from the
- * system's own callers instead of one crash at a time. NVG_SPI_STRICT=1 restores log-then-abort. */
+ * system's own callers instead of one crash at a time. */
 static IMP nvg_msfs_super;
 static NSMutableDictionary<NSString *, NSString *> *nvg_enc_cache;
 static NSMutableDictionary<NSString *, NSNumber *> *nvg_stub_count;
@@ -380,13 +380,11 @@ static void nvg_name_missing_selectors(void)
     nvg_dnrs_super = class_getMethodImplementation([NSObject class], dnrs);
     SEL msfs = @selector(methodSignatureForSelector:), fwd = @selector(forwardInvocation:);
     nvg_msfs_super = class_getMethodImplementation([NSObject class], msfs);
-    const char *st = getenv("NVG_SPI_STRICT");
-    const int strict = st && *st && *st != '0';
     for (unsigned i = 0; names && i < n; i++) {
         Class c = objc_getClass(names[i]);
         /* only classes whose own -doesNotRecognizeSelector: is NSObject's (Metal's base classes keep theirs) */
         if (c && class_getMethodImplementation(c, dnrs) == nvg_dnrs_super) class_addMethod(c, dnrs, (IMP)nvg_dnrs, "v@::");
-        if (!strict && c && class_getMethodImplementation(c, msfs) == nvg_msfs_super) {
+        if (c && class_getMethodImplementation(c, msfs) == nvg_msfs_super) {
             class_addMethod(c, msfs, (IMP)nvg_msfs, "@@::");
             class_addMethod(c, fwd, (IMP)nvg_forward, "v@:@");
         }
@@ -504,104 +502,6 @@ static void nvg_crash_handler(int sig, siginfo_t *si, void *uc)
     else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) { p->sa_handler(sig); if (log) alarm(0); return; }
     signal(sig, SIG_DFL); raise(sig);
 }
-/* NVG_TLV_GUARD=1: No Man's Sky died in its own thread-local accessor (SetTexture -> AllocShaderBufferMemory: callq
- * *(%rdi) through the TLV descriptor jumped to 0, to the stack, or faulted at 0x18; 15/16-dic) although dyld had set the
- * descriptor: something in the process wrote over its __thread_vars. The pages that hold only the thread-local sections
- * (__thread_vars, __thread_data, __thread_bss: descriptors and initial values, never written once dyld has bound them)
- * of every image loaded before NVGMetal are made read-only, so the write that would corrupt them faults where it is
- * made, and NVG_CRASH_LOG prints who made it. Diagnostic only: off unless asked. */
-#include <mach-o/dyld.h>
-#include <mach-o/getsect.h>
-#include <sys/mman.h>
-struct nvg_tlv_desc { void *thunk; unsigned long key, offset; };
-static void nvg_tlv_guard(void)
-{
-    const char *e = getenv("NVG_TLV_GUARD");
-    if (!e || e[0] != '1') return;
-    const uintptr_t pg = (uintptr_t)getpagesize();
-    unsigned guarded = 0;
-    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
-        const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(i);
-        if (!h || h->magic != MH_MAGIC_64) continue;
-        unsigned long nv = 0, nd = 0, nb = 0;
-        uint8_t *v = getsectiondata(h, "__DATA", "__thread_vars", &nv);
-        if (!v || !nv) continue;
-        uint8_t *dd = getsectiondata(h, "__DATA", "__thread_data", &nd);
-        uint8_t *bb = getsectiondata(h, "__DATA", "__thread_bss", &nb);
-        /* every descriptor bound: else dyld has yet to write them (an image still being set up) */
-        const struct nvg_tlv_desc *t = (const struct nvg_tlv_desc *)v;
-        int bound = 1;
-        for (unsigned long k = 0; k < nv / sizeof *t; k++) if (!t[k].thunk) bound = 0;
-        if (!bound) continue;
-        uintptr_t lo = (uintptr_t)v, hi = lo + nv;
-        if (dd && nd && (uintptr_t)dd >= hi && (uintptr_t)dd - hi < 64) hi = (uintptr_t)dd + nd;
-        if (bb && nb && (uintptr_t)bb >= hi && (uintptr_t)bb - hi < 64) hi = (uintptr_t)bb + nb;
-        const uintptr_t a = (lo + pg - 1) & ~(pg - 1), b = hi & ~(pg - 1);   /* whole pages only: nothing else shares them */
-        const char *name = _dyld_get_image_name(i);
-        if (b <= a) {
-            NVGMTLLog("TLV guard: %s: thread-local sections %p-%p fill no whole page (not guarded)", name ?: "?", (void *)lo, (void *)hi);
-            continue;
-        }
-        const int r = mprotect((void *)a, b - a, PROT_READ);
-        NVGMTLLog("TLV guard: %s: %lu descriptors at %p, pages %p-%p read-only%s", name ?: "?", nv / sizeof *t, (void *)lo,
-                  (void *)a, (void *)b, r ? " FAILED" : "");
-        if (!r) guarded++;
-    }
-    NVGMTLLog("TLV guard: %u images guarded (a write to them faults: NVG_CRASH_LOG names the writer)", guarded);
-}
-/* NVG_ZOMBIES=1: NVGMetal's objects are never freed. Their -dealloc runs (ivars and C state are released) and the
- * object becomes an NVGZombie: any later message (an app or Metal using an encoder, buffer, texture ... after its last
- * release) logs the class it was, the selector and the caller, then aborts. No Man's Sky jumped to 0, to its stack or
- * faulted at 0x18 right after objc_msgSend to an argument encoder (AllocShaderBufferMemory, 16/17-dic): the pattern of a
- * message to a freed object. Diagnostic only: memory grows; off unless asked. */
-static const char *nvg_zombie_image;
-static IMP nvg_nsobject_dealloc;
-static Class nvg_zombie_class;
-static id nvg_zombie_forward(__unsafe_unretained id self, SEL _cmd, SEL sel)
-{
-    (void)_cmd;
-    const char *was = ((const char *const *)(__bridge void *)self)[1];   /* the class name, kept in the word after isa */
-    void *pcs[16];
-    const int n = backtrace(pcs, 16);
-    char **sym = backtrace_symbols(pcs, n);
-    os_log_fault(nvg_log_handle(), "NVGMetal: zombie: -[%{public}s %{public}s] sent to a freed object %{public}p",
-                 was ?: "?", sel_getName(sel), (__bridge void *)self);
-    for (int i = 1; i < n; i++) os_log_fault(nvg_log_handle(), "NVGMetal: zombie: #%{public}d %{public}s", i, sym ? sym[i] : "?");
-    abort();
-}
-static void nvg_zombie_initialize(__unsafe_unretained id self, SEL _cmd) { (void)self; (void)_cmd; }
-static void nvg_zombie_dealloc(__unsafe_unretained id self, SEL _cmd)
-{
-    Class c = object_getClass(self);
-    const char *img = c ? class_getImageName(c) : NULL;
-    if (!img || !nvg_zombie_image || strcmp(img, nvg_zombie_image)) { ((void (*)(id, SEL))nvg_nsobject_dealloc)(self, _cmd); return; }
-    const char *name = class_getName(c);
-    /* ivars released, associated objects removed, as a real free would (objc_destructInstance: not callable under ARC) */
-    static void *(*destruct)(id);
-    if (!destruct) destruct = (void *(*)(id))dlsym(RTLD_DEFAULT, "objc_destructInstance");
-    if (!destruct) { ((void (*)(id, SEL))nvg_nsobject_dealloc)(self, _cmd); return; }
-    destruct(self);
-    object_setClass(self, nvg_zombie_class);
-    /* the class name, in the word after isa (every object has at least 16 bytes) */
-    if (class_getInstanceSize(c) >= 2 * sizeof(void *)) ((const char **)(__bridge void *)self)[1] = name;
-    else ((const char **)(__bridge void *)self)[1] = "?";
-}
-static void nvg_zombies(void)
-{
-    const char *e = getenv("NVG_ZOMBIES");
-    if (!e || e[0] != '1') return;
-    Dl_info di;
-    if (!dladdr((const void *)nvg_zombies, &di) || !di.dli_fname) return;
-    nvg_zombie_image = class_getImageName([NVGMTLDevice class]) ?: di.dli_fname;
-    nvg_zombie_class = objc_allocateClassPair(Nil, "NVGZombie", 0);
-    if (!nvg_zombie_class) { NVGMTLLog("zombies: NVGZombie class not made"); return; }
-    class_addMethod(nvg_zombie_class, @selector(forwardingTargetForSelector:), (IMP)nvg_zombie_forward, "@@::");
-    class_addMethod(object_getClass(nvg_zombie_class), @selector(initialize), (IMP)nvg_zombie_initialize, "v@:");   /* a root class: its own +initialize */
-    objc_registerClassPair(nvg_zombie_class);
-    Method m = class_getInstanceMethod([NSObject class], NSSelectorFromString(@"dealloc"));
-    nvg_nsobject_dealloc = method_setImplementation(m, (IMP)nvg_zombie_dealloc);
-    NVGMTLLog("zombies on (NVG_ZOMBIES=1): NVGMetal objects of %s are kept as NVGZombie after their last release", nvg_zombie_image);
-}
 static void nvg_crash_log(void)
 {
     const char *e = getenv("NVG_CRASH_LOG");
@@ -621,8 +521,6 @@ static void nvg_crash_log(void)
 {
     nvg_env_files();
     nvg_crash_log();
-    nvg_tlv_guard();
-    nvg_zombies();
     /* A surface whose rows the driver's linear image cannot match (Chromium/Electron's 7616 against 7680, IOSurface's
      * 64 against the driver's 128) goes by the CPU route, as in the reference driver (nvmtlSurfaceIn: the seed and the VRAM
      * generation decide, the pages are read under the IOSurface lock). */

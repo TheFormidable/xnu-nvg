@@ -55,3 +55,13 @@ deben quedar en uno.
 - `air2nvvm.cpp` -> `air2nvvm/src/` (fases en `translation.h`, orden en `translate.cpp`): 1388 traducciones idénticas;
   compila en macOS (CI «Compilar paquete», módulo air2nvvm PASS).
 - `metal/video`: `nvg_vdec*.c` y `nvg_venc*.c`; `test_video.sh` PASS. Sin validar en GPU ni compilar el plugin VT en macOS.
+
+## NVGMetal (hecho 23-dic, sin GPU)
+- nvg_device.c y nvg_render.c partidos en `.inc` (preprocesado idéntico). Una sola cadena de colocación de memoria
+  (`nvg_place.h` + `nvg_dev_place`, prueba `test_place`) para imágenes y buffers. Un solo pool de temporales de render.
+  Los volcados de diagnóstico pasan a `NVGMTLDiagDump.m`.
+- Interruptores quitados. Regla: ninguna prueba, tanda ni script los usaba.
+  - Borrados (diagnóstico de No Man's Sky ya cerrado): `NVG_ZOMBIES`, `NVG_TLV_GUARD`, `NVG_TEX_UPLOAD_SYNC`.
+  - Fijos como ya eran por defecto: `NVG_PIPELINE_PLACEHOLDER` (siempre en WindowServer),
+    `NVG_SPI_STRICT` (siempre la red de reenvío), `NVG_ICB_INDEX_CAP` (65536) y `NVG_A8_NATIVE`
+    (A8 nativo con VK_KHR_maintenance5).

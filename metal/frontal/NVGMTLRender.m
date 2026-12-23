@@ -389,7 +389,7 @@ static BOOL skip_listed(NSString *label)
 
 /* K1 24H241 18:03: CoreAnimation got nil for one pipeline and WindowServer died, a 40 s watchdog and a hard reboot
  * after it. In the compositor a pipeline that cannot be built is now one that draws nothing: a layer is missing on
- * screen and the session lives. Every one is logged. NVG_PIPELINE_PLACEHOLDER=0 gives nil as Metal would. */
+ * screen and the session lives. Every one is logged. */
 static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPipelineDescriptor *d, MTLPipelineOption options,
                                               NSError **error)
 {
@@ -400,8 +400,7 @@ static NVGMTLRenderPipelineState *make_render(NVGMTLDevice *device, MTLRenderPip
         NVGMTLSetTableFunctions(p, 1, d.vertexLinkedFunctions); NVGMTLSetTableFunctions(p, 2, d.fragmentLinkedFunctions);
         NVGMTLSetPipelineDescriptor(p, d, options);
     }
-    const char *env = getenv("NVG_PIPELINE_PLACEHOLDER");
-    if (!p && !strcmp(getprogname(), "WindowServer") && !(env && env[0] == '0') && d.vertexFunction && d.fragmentFunction) {
+    if (!p && !strcmp(getprogname(), "WindowServer") && d.vertexFunction && d.fragmentFunction) {
         p = [NVGMTLRenderPipelineState new];
         p->_device = device; p->_label = d.label; p->_skip = YES;
         NVGMTLLog("placeholder pipeline %s (%s + %s): its draws are left out: %s", (d.label ?: @"").UTF8String,

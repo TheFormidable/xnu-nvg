@@ -274,8 +274,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     const int texel_env = !(tb_env && tb_env[0] == '0');
     const int probe_mut = ((info->flags & NVG_DEV_PROBE) || texel_env) && has_ext(ext, ne, "VK_EXT_mutable_descriptor_type");
     /* ICB by GPU, phase 2 (README-icb.md): only the oracle (NVG_DEV_PROBE) turns VK_EXT_device_generated_commands on, to measure it (pb54) */
-    const char *a8_env = getenv("NVG_A8_NATIVE");   /* A8Unorm on VK_FORMAT_A8_UNORM_KHR (see the feature query) */
-    const int want_a8 = !(a8_env && a8_env[0] == '0') && has_ext(ext, ne, "VK_KHR_maintenance5");
+    const int want_a8 = has_ext(ext, ne, "VK_KHR_maintenance5");   /* A8Unorm on VK_FORMAT_A8_UNORM_KHR (see the feature query) */
     const int probe_dgc = (info->flags & NVG_DEV_PROBE) && has_ext(ext, ne, "VK_EXT_device_generated_commands") &&
                           has_ext(ext, ne, "VK_KHR_maintenance5");
     /* framebuffer fetch ([[color(n)]]) without copies (docs/ADAPTADORES.md): the attachment itself is read in a feedback loop
@@ -338,8 +337,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     struct { VkStructureType sType; void *pNext; VkBool32 dgc, dynamic_layout; } fdgc = { (VkStructureType)1000572000, NULL, 0, 0 };
     struct { VkStructureType sType; void *pNext; VkBool32 m5; } fm5 = { (VkStructureType)1000470000, NULL, 0 };
     /* A8Unorm as a render target and shader-written (audit 14-dic: CoreAnimation's text and badge masks): the driver's
-     * VK_FORMAT_A8_UNORM_KHR (VK_KHR_maintenance5) with color attachment and blending; NVG_A8_NATIVE=0 keeps the
-     * sampled-only R8 + swizzle of before */
+     * VK_FORMAT_A8_UNORM_KHR (VK_KHR_maintenance5) with color attachment and blending */
     if (probe_dgc) { fdgc.pNext = ftail; fm5.pNext = &fdgc; ftail = &fm5; }
     else if (want_a8) { fm5.pNext = ftail; ftail = &fm5; }
     /* the three feature structs of the fetch without copies, spelled out (local_read is newer than some headers) */

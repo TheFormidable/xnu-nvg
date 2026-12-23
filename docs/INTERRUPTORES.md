@@ -30,7 +30,6 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVGVIDEO_OWN_POOL` | `metal/video/vtplugin/NVGVideoDecoder.c` |
 | `NVGVIDEO_PLUGIN` | `metal/video/gpu/avplay.m`, `metal/video/gpu/vtenc.m`, `metal/video/gpu/vthw.m`, `metal/video/gpu/vtref.m`, `tools/tanda/sondas/bgra.m` |
 | `NVGVIDEO_RUNTIME` | `metal/video/vtplugin/NVGVideoDecoder.c` |
-| `NVG_A8_NATIVE` | `metal/core/nvg_device.c` |
 | `NVG_ALLOC_RETRY_MS` | `metal/core/nvg_device.c` |
 | `NVG_ANGLE_METAL` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_BUFFER_VIEW` | `metal/frontal/NVGMTLPresent.m` |
@@ -58,7 +57,6 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_GL_PLUGIN_VERSION` | `metal/frontal/NVGMTLGL.m` |
 | `NVG_GL_WAIT_EVENT` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_HANG_TRACE` | `metal/frontal/NVGMTLCommands.m` |
-| `NVG_ICB_INDEX_CAP` | `metal/core/nvg_icb.c` |
 | `NVG_IDLE_RELEASE` | `metal/core/nvg_device.c` |
 | `NVG_INPROC_QUIET` | `native/inproc/nvg_loader.c` |
 | `NVG_IO_TRACE` | `native/inproc/nvg_loader.c` |
@@ -83,7 +81,6 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_PASS_DUMP` | `metal/frontal/NVGMTLDiagDump.m` |
 | `NVG_PASS_DUMP_AIR` | `metal/frontal/NVGMTLDiagDump.m` |
 | `NVG_PB_ANY_DEVICE` | `shader/nvvm_graphics/pb/fsi/fsi_baseline.c`, `shader/nvvm_graphics/pb/task/pair/task_pair.c`, `shader/nvvm_graphics/pb/task/task_baseline.c` |
-| `NVG_PIPELINE_PLACEHOLDER` | `metal/frontal/NVGMTLRender.m` |
 | `NVG_RECOVER` | `metal/core/nvg_device.c` |
 | `NVG_RECOVER_TEST` | `metal/core/nvg_device.c` |
 | `NVG_REFUSED_DIR` | `metal/frontal/tools/nvgmetal_compute.m`, `metal/shader/nvg_shader.c` |
@@ -96,13 +93,10 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_SLOW_US` | `native/guest_consumers.c`, `native/guest_entry.c`, `native/nvrm_backend.c` |
 | `NVG_SPI_CENSUS` | `metal/tools/spi-census/spi_census.c` |
 | `NVG_SPI_CENSUS_SECONDS` | `metal/tools/spi-census/spi_census.c` |
-| `NVG_SPI_STRICT` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_SUBMIT_SPIN_US` | `metal/core/nvg_queue.c` |
 | `NVG_TESSELLATION` | `metal/core/nvg_device.c` |
 | `NVG_TEXEL_BUFFER` | `metal/core/nvg_device.c` |
 | `NVG_TEX_RECYCLE` | `metal/core/nvg_texture.c` |
-| `NVG_TEX_UPLOAD_SYNC` | `metal/core/nvg_texture.c` |
-| `NVG_TLV_GUARD` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_VKAPPS_DUMP` | `native/wsi/nvg_vkapps.m` |
 | `NVG_VKAPPS_DUMP_AT` | `native/wsi/nvg_vkapps.m` |
 | `NVG_VM_EXEC` | `native/fd_vm_bridge.c` |
@@ -111,4 +105,3 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_VRAM_GATE` | `metal/core/nvg_device.c` |
 | `NVG_VRAM_HEADROOM_MB` | `metal/core/nvg_device.c` |
 | `NVG_WS_RESERVE_MB` | `metal/core/nvg_device.c` |
-| `NVG_ZOMBIES` | `metal/frontal/NVGMTLDevice.m` |

@@ -1376,7 +1376,7 @@ static int cpu_access_f(struct nvg_device *d, struct nvg_texture *t, const struc
 #ifdef __APPLE__
         if (ws < 0) ws = !strcmp(getprogname(), "WindowServer");
 #else
-        if (ws < 0) ws = getenv("NVG_TEX_UPLOAD_SYNC") != NULL;   /* host tests of the waiting path */
+        if (ws < 0) ws = 0;
 #endif
         struct tdev *ta = nvg_tex_dev(d);
         if (!ws && ta && !nvg_live_off(&async_live, "NVG_TEX_UPLOAD_ASYNC")) {

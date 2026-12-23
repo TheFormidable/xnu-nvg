@@ -463,12 +463,7 @@ static void gather_free(void *ctx, struct nvg_cb *cb)
 static int prim_fits(uint32_t cls, uint32_t t) { return !cls || (cls == 1 ? t == 0 : cls == 2 ? (t == 1 || t == 2) : (t == 3 || t == 4)); }
 static uint32_t index_cap(uint32_t n)
 {
-    static uint32_t want;
-    if (!want) {
-        const char *e = getenv("NVG_ICB_INDEX_CAP");
-        long v = e ? strtol(e, NULL, 10) : 0;
-        want = v > 0 && v <= (1L << 26) ? (uint32_t)v : 65536u;
-    }
+    const uint32_t want = 65536u;
     uint64_t fit = n ? GATHER_INDEX_BUDGET / 4 / n : want;
     return fit < want ? (uint32_t)fit : want;
 }
