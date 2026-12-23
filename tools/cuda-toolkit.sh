@@ -10,13 +10,19 @@ set -euo pipefail
 D=${1:-$HOME/xnu-nvg/vendor-local/${NVG_DRIVER_VERSION:-620.85.02}}; [ -d "$D" ] || { echo "no existe $D" >&2; exit 2; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 P=https://files.pythonhosted.org/packages
+SDK=0; [ "${2:-}" = sdk ] && SDK=1
+whl() {  # whl URL SHA256: leaves the checked wheel in $T/SHA256.whl; with "sdk" one download serves get and hdr
+  [ -s "$T/$2.whl" ] && return 0
+  echo "descargando ${1##*/}"; curl -fL --retry 3 -sS -o "$T/part.whl" "$1"
+  [ "$(shasum -a 256 "$T/part.whl" | cut -d' ' -f1)" = "$2" ] || { echo "SHA-256 distinto: ${1##*/}" >&2; exit 1; }
+  mv "$T/part.whl" "$T/$2.whl"
+}
 get() {  # get URL SHA256 MEMBER...
   local url=$1 sha=$2; shift 2
   local have=1; for m in "$@"; do [ -s "$D/${m##*/}" ] || have=0; done
   [ $have = 1 ] && { echo "ya está: ${*##*/}"; return 0; }
-  echo "descargando ${url##*/}"; curl -fL --retry 3 -sS -o "$T/w.whl" "$url"
-  [ "$(shasum -a 256 "$T/w.whl" | cut -d' ' -f1)" = "$sha" ] || { echo "SHA-256 distinto: ${url##*/}" >&2; exit 1; }
-  unzip -j -o -q "$T/w.whl" "$@" -d "$D"; rm -f "$T/w.whl"
+  whl "$url" "$sha"
+  unzip -j -o -q "$T/$sha.whl" "$@" -d "$D"; [ $SDK = 1 ] || rm -f "$T/$sha.whl"
 }
 get $P/bc/46/a92db19b8309581092a3add7e6fceb4c301a3fd233969856a8cbf042cd3c/nvidia_cuda_runtime_cu12-12.9.79-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
     25bba2dfb01d48a9b59ca474a1ac43c6ebf7011f1b0b8cc44f54eb6ac48a96c3 nvidia/cuda_runtime/lib/libcudart.so.12
@@ -69,15 +75,14 @@ fi
 # CUDA compiler for macOS; clang compiles CUDA (-x cuda) when it finds a toolkit tree, which native/cuda/build_cuda_sdk.sh
 # assembles in $D/../cuda-sdk from these files: the toolkit's headers, libdevice, and NVIDIA's libnvfatbin and
 # libnvJitLink (loaded as optional modules, like the rest).
-if [ "${2:-}" = sdk ]; then
+if [ $SDK = 1 ]; then
   S=$(cd "$D/.." && pwd)/cuda-sdk; mkdir -p "$S/include" "$S/nvvm/libdevice"
   hdr() {  # hdr URL SHA256 MARKER [LIB_MEMBER...]: headers of a wheel (and libdevice), plus libraries into $D
     local url=$1 sha=$2 mark=$3; shift 3
     local have=1; [ -s "$S/include/$mark" ] || have=0; for m in "$@"; do [ -s "$D/${m##*/}" ] || have=0; done
-    [ $have = 1 ] && { echo "ya está: $mark ${*##*/}"; return 0; }
-    echo "descargando ${url##*/}"; curl -fL --retry 3 -sS -o "$T/w.whl" "$url"
-    [ "$(shasum -a 256 "$T/w.whl" | cut -d' ' -f1)" = "$sha" ] || { echo "SHA-256 distinto: ${url##*/}" >&2; exit 1; }
-    rm -rf "$T/x"; mkdir "$T/x"; unzip -o -q "$T/w.whl" 'nvidia/*' -d "$T/x"; rm -f "$T/w.whl"
+    [ $have = 1 ] && { echo "ya está: $mark ${*##*/}"; rm -f "$T/$sha.whl"; return 0; }
+    whl "$url" "$sha"
+    rm -rf "$T/x"; mkdir "$T/x"; unzip -o -q "$T/$sha.whl" 'nvidia/*' -d "$T/x"; rm -f "$T/$sha.whl"
     for inc in "$T"/x/nvidia/*/include; do [ -d "$inc" ] && cp -R "$inc/." "$S/include/"; done
     for bc in "$T"/x/nvidia/*/nvvm/libdevice/*.bc; do [ -f "$bc" ] && cp "$bc" "$S/nvvm/libdevice/"; done
     for m in "$@"; do cp "$T/x/$m" "$D/"; done
@@ -121,5 +126,5 @@ if [ "${2:-}" = sdk ]; then
   fi
   echo "CUDA_SDK cabeceras en $S/include ($(ls "$S/include" | wc -l | tr -d ' ') entradas), libdevice: $(ls "$S/nvvm/libdevice")"
 fi
-ls -l "$D"/libcudart.so.12 "$D"/libnvrtc*.so.12* "$D"/libcublas*.so.12 2>/dev/null
+ls -l "$D"/libcudart.so.12 "$D"/libnvrtc*.so.12* "$D"/libcublas*.so.12 2>/dev/null || true   # sin cuBLAS no es un fallo
 echo "CUDA_TOOLKIT OK en $D"
