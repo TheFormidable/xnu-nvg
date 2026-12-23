@@ -10,7 +10,7 @@ permissions:
   contents: write
 concurrency:
   group: motores-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false      # a build takes an hour: a new push waits, it does not throw the running one away
 env:
   POLY_REF: f0be19d5            # TheFormidable/PolyStrata experimental/macos-intel-cuda
   STRATA_REF: 7169b97c          # TheFormidable/PolyStrata experimental/macos-intel-strata
@@ -28,6 +28,7 @@ jobs:
     env:
       NVG_TOOLKIT_NO_EXTRAS: 1
       ENGINE: ${{ matrix.engine }}
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
     steps:
       - uses: actions/checkout@v4
       - name: Toolkit CUDA
@@ -45,6 +46,11 @@ jobs:
           XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh llama.cpp "$RUNNER_TEMP/out" \
             "llama.cpp $c sin modificar. Uso: bin/llama-completion -m MODELO.gguf -ngl 99 -p \"Hola\"" \
             "$B/llama-completion" "$B/llama-bench" "$B"/lib*.dylib LICENSE="$L/LICENSE"
+      # std::jthread: the libc++ of the runner's default Xcode 16 does not have it; Xcode 26's (the one they are built
+      # with on the author's Mac) does
+      - name: Xcode 26
+        if: startsWith(matrix.engine, 'strata')
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - name: PolyStrata / Strata
         if: startsWith(matrix.engine, 'strata')
         run: |
