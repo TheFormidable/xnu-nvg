@@ -162,6 +162,14 @@ static inline int nvga_po_cpu_may_have_written(uint64_t seen, int seen_valid, ui
     return !seen_valid || (uint32_t) seen != (uint32_t) now;
 }
 
+/* cache_bind runs again each time the family wires the video memory anew (allocPhysical), with the plane already bound.
+ * Only the first bind takes the surface's counters as seen: after that they are cache_acquire's to record, or a CPU write
+ * made while the memory was unwired would be absorbed and never uploaded. */
+static inline int nvga_po_bind_takes_counters(uint32_t bound_id)
+{
+    return !bound_id;
+}
+
 /* NVGA's own IOSurfaceDeviceCache::setCurrent bumps the seed too (the reference driver records the seed after its own dirty mark for the same
  * reason): when nothing else had moved it since the acquire (seen == before), the bump is NVGA's own and the seed seen becomes
  * what the call left; otherwise seen stays and the next acquire pages on. */

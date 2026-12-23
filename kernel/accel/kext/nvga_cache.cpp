@@ -605,7 +605,8 @@ uint32_t nvgak::cache_bind(NVGAccelerator *a, NVGAResource *res, OSObject *surf)
                   (unsigned long long) res->nv.bytes, res->nv.id, surf ? 1 : 0);
         return NVGA_ST_UNSUPPORTED;
     }
-    uint32_t id = res->nv.id;
+    const uint32_t bound = res->nv.id;
+    uint32_t id = bound;
     uint32_t st = id ? NVGA_ST_OK : nvgak::a4_bind(a, surf, res->nv.plane, res, &id);
     struct nvga *g = nvgak::a4_core(a);
     if (st == NVGA_ST_OK)
@@ -613,7 +614,7 @@ uint32_t nvgak::cache_bind(NVGAccelerator *a, NVGAResource *res, OSObject *surf)
     struct nvga_plane *p = st == NVGA_ST_OK ? core_plane(g, id, res->nv.plane) : nullptr;
     if (!p)
         return st ? st : (uint32_t) NVGA_ST_INVALID;
-    if (surf) {
+    if (surf && nvga_po_bind_takes_counters(bound)) {
         res->nv.seen = ios_counters(surf);
         res->nv.seen_valid = 1;
     }

@@ -225,6 +225,10 @@ static void words(void)
     CHECK(!nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x600000004ull));   /* +0x10 only: an unlock, a read-only lock's too */
     CHECK(nvga_po_cpu_may_have_written(0x500000004ull, 1, 0x500000005ull));    /* the seed (+0xc) moved: a CPU write */
     /* NVGA's own setCurrent (+0xc) is absorbed only when nothing else moved the seed */
+    /* cache_bind: a resource bound for the first time starts from the counters; a second bind (the family wired its video
+     * memory again) keeps what was seen, or a CPU write made meanwhile is taken as uploaded */
+    CHECK(nvga_po_bind_takes_counters(0));
+    CHECK(!nvga_po_bind_takes_counters(1));
     CHECK(nvga_po_absorb_own(0x500000004ull, 1, 0x500000004ull, 0x500000005ull) == 0x500000005ull);
     CHECK(nvga_po_absorb_own(0x500000004ull, 1, 0x500000004ull, 0x600000005ull) == 0x500000005ull);   /* an unlock in the call: not the seed */
     CHECK(nvga_po_absorb_own(0x500000003ull, 1, 0x500000004ull, 0x500000005ull) == 0x500000003ull);   /* moved since the acquire */
