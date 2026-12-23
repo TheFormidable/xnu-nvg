@@ -181,9 +181,18 @@ static int frontal_open_here(const char *app, const char *templates, const char 
         di.flags &= ~NVG_DEV_RAY_TRACING; f->di = di;
         f->device = nvg_device_create(&di, why, why_len);
     }
+    /* NGX's device extensions make the driver load its CUDA module; a sandboxed process that may not open UVM (Safari:
+     * WebGL empty, K1 reinicio21) cannot have it and keeps its device without DLSS */
+    const int ngx_dropped = !f->device && di.n_ngx_exts;
+    if (ngx_dropped) {
+        fprintf(stderr, "NVGMetal: device with NGX failed (%s); made without it\n", why);
+        di.ngx_exts = NULL; di.n_ngx_exts = 0; f->di = di;
+        f->device = nvg_device_create(&di, why, why_len);
+    }
     if (!f->device) { nvg_ngx_free(ngx); goto fail; }
     if (ngx && nvg_device_caps(f->device)->ngx) ngx_start(f, ngx, gipa);
-    else if (ngx) snprintf(ngx_why, sizeof ngx_why, "the driver lacks one of NGX's device extensions");
+    else if (ngx) snprintf(ngx_why, sizeof ngx_why, "%s", ngx_dropped ? "the device could not be made with NGX's extensions"
+                                                              : "the driver lacks one of NGX's device extensions");
     if (ngx && !f->ngx) nvg_ngx_free(ngx);
     const struct nvg_device_caps *caps = nvg_device_caps(f->device);
     if (!caps->pipeline_binary) { snprintf(why, why_len, "the driver offers no VK_KHR_pipeline_binary (S3 is the only shader path)"); goto fail; }

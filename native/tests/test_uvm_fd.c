@@ -19,8 +19,8 @@
 int *nvg_errno_location(void);
 static int present,opened,closed,calls,fail_call,fail_bind;static long ret_value;static uint32_t init_status=0x1000;
 static uintptr_t last_cookie;static uint32_t last_cmd;static uint64_t last_arg;static int32_t seen_fd;
-static int bound[8],open_rc;
-static int op(void *c,uintptr_t *out){(void)c;if(!present)return 19;if(open_rc)return open_rc;*out=(uintptr_t)++opened;return 0;}
+static int bound[8];
+static int op(void *c,uintptr_t *out){(void)c;if(!present)return 19;*out=(uintptr_t)++opened;return 0;}
 static int bind(void *c,uintptr_t cookie,int kfd){(void)c;if(fail_bind)return fail_bind;bound[cookie]=kfd;return 0;}
 static int call(void *c,uintptr_t cookie,uint32_t cmd,uint64_t arg,long *ret){
     (void)c;calls++;last_cookie=cookie;last_cmd=cmd;last_arg=arg;
@@ -71,11 +71,6 @@ int main(void){
     present=1;
     assert(nvg_guest_open("/dev/nvidia-uvm",0,0)<0&&*err==22);          /* O_RDONLY */
     assert(nvg_guest_open("/dev/nvidia-uvm",0x80042,0)<0&&*err==22);    /* O_CREAT */
-    /* A sandbox that denies the user client (WebKit: iokit-open-user-client XnuNvgUVMC) is the same as no UVM: with
-     * EACCES the Vulkan driver failed the whole device; ENODEV is what it saw before UVM existed. */
-    open_rc=13;assert(nvg_guest_open("/dev/nvidia-uvm",2,0)<0&&*err==19&&!opened);
-    open_rc=1;assert(nvg_guest_open("/dev/nvidia-uvm",2,0)<0&&*err==19&&!opened);
-    open_rc=12;assert(nvg_guest_open("/dev/nvidia-uvm",2,0)<0&&*err==12);open_rc=0;   /* other errors as they are */
     /* a connection the kext cannot bind is closed and the open fails with its error */
     fail_bind=16;assert(nvg_guest_open("/dev/nvidia-uvm",2,0)<0&&*err==16&&opened==1&&closed==1);fail_bind=0;
     int a=nvg_guest_open("/dev/nvidia-uvm",0x80002,0);assert(a>=3&&opened==2&&bound[2]==NVG_UVM_KERNEL_FD_BASE);
