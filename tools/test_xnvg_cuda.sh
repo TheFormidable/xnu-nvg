@@ -64,5 +64,49 @@ t "setup again, with everything there: the loader is not built again (ran: $step
 setup
 t "setup when the toolkit step brings a library the loader was built without: the loader is built again, for its manifest (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit toolchain loader dylibs " ]'
 
+# gpu: one command at a time on the card. Here the lock is a folder of the test, `log` (the system log) is a stand-in
+# that prints what the test left in $T/xid, and the wait between two looks at the lock is the test's.
+G=$T/lock; printf '#!/bin/sh\n[ ! -e "%s/no-log" ] || exit 1\ncat "%s/xid" 2>/dev/null\nexit 0\n' "$T" "$T" > "$T/bin/log"; chmod +x "$T/bin/log"
+gpu() { NVG_GPU_LOCK="$G" NVG_GPU_POLL="${poll:-0}" NVG_GPU_TRIES="${tries:-2}" run "$X" gpu "$@"; }
+NVG_GPU_OWNER="thread A" gpu sh -c 'echo "ran $*"; cat "$NVG_GPU_LOCK/owner"; exit 7' x a b
+t "gpu runs the command with its arguments and ends with its exit code" eval '[ "$rc" = 7 ] && grep -q "^ran a b$" "$T/out"'
+t "while it runs the card is taken, in the name it was given and the command's" eval 'grep -q "^thread A: sh " "$T/out"'
+t "and it is given back afterwards, also when the command fails" eval '[ ! -e "$G" ]'
+mkdir "$G"; echo "another thread: its test" > "$G/owner"
+gpu touch "$T/ran"
+t "with the card taken it waits, then gives up naming who has it, and runs nothing" eval '[ "$rc" != 0 ] && grep -q "another thread: its test" "$T/err" && [ ! -e "$T/ran" ]'
+t "and leaves the other's lock as it was" eval '[ "$(cat "$G/owner" 2>/dev/null)" = "another thread: its test" ]'
+( sleep 1; rm -rf "$G" ) & poll=1 tries=8 gpu touch "$T/ran"; wait
+t "when the card is given back while it waits, it runs" eval '[ "$rc" = 0 ] && [ -e "$T/ran" ] && [ ! -e "$G" ]'
+gpu -t 1 sleep 6
+t "a command over its time limit is stopped, and it says so" eval '[ "$rc" != 0 ] && grep -q "1 s" "$T/err" && [ ! -e "$G" ]'
+echo "2026-12-23 01:02:03 kernel: (NVGRM) NVRM: Xid (PCI:0000:01:00): 31, pid=1, name=x" > "$T/xid"
+gpu true
+t "an Xid in the system log during the command is an error although the command ended well, and it shows the line" eval '[ "$rc" != 0 ] && grep -q "Xid (PCI:0000:01:00): 31" "$T/err"'
+rm -f "$T/xid"; : > "$T/no-log"
+gpu sh -c 'exit 3'
+t "when the system log cannot be read it says that it could not look for Xid, and the command's result stands" eval '[ "$rc" = 3 ] && grep -q "Xid" "$T/err"'
+rm -f "$T/no-log"
+gpu true
+t "and with a readable log and no Xid it has nothing to add" eval '[ "$rc" = 0 ] && [ ! -s "$T/err" ]'
+gpu
+t "without a command it says how to use it, and takes nothing" eval '[ "$rc" != 0 ] && grep -q "gpu" "$T/err" && [ ! -e "$G" ]'
+
+# test gpu: cmake and nvcc are stand-ins that leave, as the built example, a program that notes whether the card was
+# taken when it ran.
+printf '#!/bin/sh\n[ ! -d "$NVG_GPU_LOCK" ] || echo held >> "%s/held"\necho "CUDA_EXAMPLE PASS n=1"\n' "$T" > "$T/example"; chmod +x "$T/example"
+cat > "$T/bin/cmake" <<EOF
+#!/bin/sh
+[ "\$1" != --build ] || cp "$T/example" "\$2/example"
+while [ \$# -gt 1 ]; do [ "\$1" != -B ] || { mkdir -p "\$2"; echo ' --cuda-gpu-arch=sm_90 ' > "\$2/compile_commands.json"; }; shift; done
+EOF
+cat > "$S/bin/nvcc" <<EOF
+#!/bin/sh
+while [ \$# -gt 1 ]; do [ "\$1" != -o ] || cp "$T/example" "\$2"; shift; done
+EOF
+chmod +x "$S/bin/nvcc"
+NVG_GPU_LOCK="$G" NVG_GPU_POLL=0 NVG_GPU_TRIES=2 run "$X" test gpu
+t "test gpu runs the example built with cmake and the one built with nvcc, each with the card taken" eval '[ "$rc" = 0 ] && grep -q "TEST GPU PASS" "$T/out" && [ "$(grep -c held "$T/held" 2>/dev/null)" = 2 ] && [ ! -e "$G" ]'
+
 [ $fails = 0 ] && { echo "XNVG_CUDA_TOOL PASS $n checks"; exit 0; }
 echo "XNVG_CUDA_TOOL FAIL $fails of $n"; exit 1

@@ -14,7 +14,10 @@
 #   xnvg-cuda env             para proyectos con Makefile: eval "$(xnvg-cuda env)" pone nvcc y cmake en el PATH y define
 #                             CUDA_HOME, CUDA_PATH y CMAKE_TOOLCHAIN_FILE
 #   xnvg-cuda test [gpu]      compila el proyecto de ejemplo (native/cuda/example) con cmake y con nvcc; sin GPU.
-#                             Con "gpu" además lo ejecuta en la tarjeta (antes, el cerrojo ~/xnu-nvg-work/.gpu-lock)
+#                             Con "gpu" además lo ejecuta en la tarjeta
+#   xnvg-cuda gpu [-t S] ORDEN...   una orden en la tarjeta: espera su turno (cerrojo ~/xnu-nvg-work/.gpu-lock, una
+#                             prueba de GPU cada vez), la para a los S segundos (1800 si no se dice) y falla si el
+#                             driver apuntó un error de la tarjeta (Xid) mientras corría
 # NVG_VENDOR_ROOT: dónde se guarda todo (por defecto vendor-local del repositorio; si no existe, ~/xnu-nvg/vendor-local).
 # NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 3 GB de
 # descarga y 13 GB en disco). Para añadirlas después, setup otra vez sin la variable.
@@ -110,10 +113,29 @@ test)
   echo "XNVG_CUDA TEST COMPILADO: el ejemplo, con cmake y con nvcc ($B)"
   [ "${2:-}" = gpu ] || exit 0
   for p in "$B/cmake/example" "$B/nvcc/example"; do
-    perl -e 'alarm shift; exec @ARGV' 300 "$p" > "$B/run.txt" 2>&1 && rc=0 || rc=$?; tail -3 "$B/run.txt"
+    "$0" gpu -t 300 "$p" > "$B/run.txt" 2>&1 && rc=0 || rc=$?; tail -3 "$B/run.txt"
     [ $rc = 0 ] && grep -q '^CUDA_EXAMPLE PASS' "$B/run.txt" || die "$p no pasó en la tarjeta (rc=$rc, salida en $B/run.txt)"
   done
   echo "XNVG_CUDA TEST GPU PASS"
   ;;
-*) sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'; [ "${1:-}" = ayuda ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
+gpu)
+  shift; lim=1800; [ "${1:-}" != -t ] || { lim=${2:?segundos}; shift 2; }
+  [ $# -gt 0 ] || die "uso: $0 gpu [-t SEGUNDOS] ORDEN [ARGUMENTOS...]"
+  # El cerrojo es una carpeta: quien la crea tiene la tarjeta. Nunca se quita el de otro: se espera (una hora) o se deja.
+  L=${NVG_GPU_LOCK:-$HOME/xnu-nvg-work/.gpu-lock}; mkdir -p "$(dirname "$L")"; n=0
+  until mkdir "$L" 2>/dev/null; do
+    [ $n -lt "${NVG_GPU_TRIES:-240}" ] || die "la tarjeta sigue ocupada por: $(cat "$L/owner" 2>/dev/null)"
+    [ $n != 0 ] || echo "XNVG_CUDA: tarjeta ocupada por: $(cat "$L/owner" 2>/dev/null); espero" >&2
+    n=$((n + 1)); sleep "${NVG_GPU_POLL:-15}"
+  done
+  echo "${NVG_GPU_OWNER:-xnvg-cuda gpu}: ${1##*/} $(date)" > "$L/owner"; trap 'rm -rf "$L"' EXIT; trap 'exit 130' INT TERM
+  start=$(date '+%Y-%m-%d %H:%M:%S')
+  perl -e 'alarm shift; exec @ARGV' "$lim" "$@" && rc=0 || rc=$?
+  [ $rc != 142 ] || echo "XNVG_CUDA: la orden no terminó en $lim s y se paró" >&2
+  x=$(log show --start "$start" --predicate 'eventMessage CONTAINS "Xid"' 2>/dev/null) || { x=; echo "XNVG_CUDA: aviso: no pude leer el registro del sistema, así que no sé si la tarjeta dio un error (Xid)" >&2; }
+  x=$(printf '%s\n' "$x" | grep 'NVRM.*Xid' | tail -3 || true)
+  [ -z "$x" ] || { echo "XNVG_CUDA FALLO: la tarjeta dio un error (Xid) mientras corría la orden:" >&2; echo "$x" >&2; exit 99; }
+  exit $rc
+  ;;
+*) sed -n '3,23p' "$0" | sed 's/^# \{0,1\}//'; [ "${1:-}" = ayuda ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
 esac

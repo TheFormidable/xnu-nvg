@@ -38,6 +38,14 @@ jobs:
             perl -e 'alarm shift; exec @ARGV' 120 "$p" && rc=0 || rc=$?
             echo "$p: rc=$rc"
           done
+      - name: La orden gpu en macOS, sin tarjeta (turno, límite de tiempo y registro del sistema)
+        run: |
+          # the real `log show` of macOS, which the host test replaces: no Xid here, so it has nothing to add
+          tools/xnvg-cuda gpu -t 60 sh -c 'cat "$HOME/xnu-nvg-work/.gpu-lock/owner"' 2> "$RUNNER_TEMP/gpu.err" && rc=0 || rc=$?
+          cat "$RUNNER_TEMP/gpu.err"; [ $rc = 0 ] && [ ! -s "$RUNNER_TEMP/gpu.err" ] && [ ! -e "$HOME/xnu-nvg-work/.gpu-lock" ]
+          tools/xnvg-cuda gpu -t 2 sleep 30 && rc=0 || rc=$?; [ $rc = 142 ]
+          # the example through it: with no driver it ends refused, and that is this command's result too
+          tools/xnvg-cuda gpu -t 120 vendor-local/cuda-build/example/cmake/example && rc=0 || rc=$?; [ $rc = 4 ]
       - name: llama.cpp sin modificar
         run: |
           X=$PWD; L=$RUNNER_TEMP/llama.cpp; c=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)

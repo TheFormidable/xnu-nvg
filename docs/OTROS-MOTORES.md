@@ -268,11 +268,15 @@ En el código:
 
 ## Probar en GPU
 
-1. `xnvg-cuda test gpu` (el ejemplo: un kernel comprobado por CPU).
-2. La verificación contra CPU de tu motor (en llama.cpp, `test-backend-ops test -b CUDA0`).
-3. Un modelo real.
+Con `xnvg-cuda gpu` delante, una orden espera su turno (una prueba de GPU cada vez), se para si no termina a tiempo (30 minutos, o `-t SEGUNDOS`) y falla si la tarjeta dio un error (Xid) mientras corría. En este orden:
 
-No lanzar dos pruebas de GPU a la vez. Si aparece un Xid (`log show --last boot | grep Xid`), parar.
+```sh
+~/xnu-nvg/tools/xnvg-cuda test gpu                                          # 1. el ejemplo: un kernel comprobado por CPU
+~/xnu-nvg/tools/xnvg-cuda gpu build/bin/test-backend-ops test -b CUDA0      # 2. tu motor contra la CPU (esta es la de llama.cpp)
+~/xnu-nvg/tools/xnvg-cuda gpu -t 900 build/bin/llama-completion -m MODELO.gguf -c 2048 -n 96 -no-cnv -p "Hola"   # 3. un modelo real
+```
+
+Si una falla con un Xid, parar: no repetirla sin saber por qué.
 
 ## Quick start (English)
 
