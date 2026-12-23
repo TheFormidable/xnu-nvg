@@ -8,6 +8,19 @@ Base: reinicio22 (9714abd3), último arranque con imagen buena. reinicio23 retir
 - Todo cambio de kext lleva prueba de host de la decisión en C puro (`kernel/accel/src`): las sondas previas a un
   reinicio corren con el kext antiguo y no lo prueban.
 
+## Reparto (23-dic)
+| Ruta | Hilo |
+|---|---|
+| `kernel/accel`, coherencia CPU/GPU, `metal/core/nvg_present*` | Quitar cuadrados negros en Strata |
+| resto de `metal/` (política única de VRAM) | Validar MetalFX y DLSS con No Man's Sky |
+| scripts de la raíz, `tools/`, instalador | Hacer el driver fácil de instalar y usar |
+| `shader/`, `metal/video` | Refactorizar el traductor de shaders y vídeo |
+| `kernel/nvgfb`, `kernel/display`, `kernel/uvm`, `kernel/k1`, `kernel/xnu`, `native/`, `gl/`, este documento | Auditar y refactorizar todo el driver (integra) |
+
+Cada hilo audita línea por línea su ruta. Commits pequeños en `claude/nvga-24H241` con `git pull --rebase`; no tocar rutas
+de otro hilo sin avisarle; pruebas de host en verde; ningún interruptor nuevo permanente (la ruta vieja se borra al
+validar la nueva: `nvgaseedorder` es temporal).
+
 ## Fases
 0. Red de pruebas.
 1. Limpieza: registros antiguos fuera de la punta (siguen en el historial), scripts de etapas, carpetas `s14x`.
