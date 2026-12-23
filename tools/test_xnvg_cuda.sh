@@ -307,5 +307,24 @@ t "and a named model that is not there is named in the end (last: $last)" eval '
 rm -rf "$U"; echo 12 > "$T/free"; guia gpu
 t "without room on the disk it starts nothing (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ -z "$asked" ] && [ ! -e "$U/xnu-nvg" ] && echo "$last" | grep -q "^FIN .*disco"'
 
+# tools/toolchain.sh, the real one (setup sources it for the tools that unpack the driver and build the loader): micromamba
+# notes every environment it makes in the home folder of whoever runs it (~/.conda/environments.txt) and opens a package
+# folder there (~/.mamba), unless it is given another home. curl and shasum are stand-ins, and what curl leaves as
+# micromamba only notes the home it was given and makes the llvm-config the script looks for
+K=$T/tc; mkdir -p "$K/tools" "$K/bin" "$K/casa"; cp "$H/toolchain.sh" "$K/tools/"
+cat > "$K/bin/curl" <<EOF
+#!/bin/sh
+while [ \$# -gt 1 ]; do [ "\$1" != -o ] || o=\$2; shift; done
+cat > "\$o" <<'MM'
+#!/bin/sh
+echo "\$HOME" > "$T/tc.home"
+while [ \$# -gt 1 ]; do [ "\$1" != -p ] || d=\$2; shift; done
+mkdir -p "\$d/bin"; printf '#!/bin/sh\necho 20.1.8\n' > "\$d/bin/llvm-config"; chmod +x "\$d/bin/llvm-config"
+MM
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$K/bin/shasum"; chmod +x "$K/bin/"*
+run env HOME="$K/casa" PATH="$K/bin:$PATH" bash -c ". '$K/tools/toolchain.sh'"
+t "the build tools' micromamba is given a home inside vendor-local/toolchain, not the user's (it got: $(cat "$T/tc.home" 2>/dev/null))" eval '[ "$rc" = 0 ] && case $(cat "$T/tc.home") in "$(cd "$K" && pwd -P)/vendor-local/toolchain/"*) true ;; *) false ;; esac'
+
 [ $fails = 0 ] && { echo "XNVG_CUDA_TOOL PASS $n checks"; exit 0; }
 echo "XNVG_CUDA_TOOL FAIL $fails of $n"; exit 1

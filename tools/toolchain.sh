@@ -13,8 +13,10 @@ nvg_toolchain() {
     curl -fsSL --retry 3 -o "$mm" "https://github.com/mamba-org/micromamba-releases/releases/download/$v/micromamba-osx-64" || return 1
     echo "$sha  $mm" | shasum -a 256 -c --quiet || { echo "toolchain: micromamba no coincide con su SHA-256" >&2; return 1; }
     chmod +x "$mm" || return 1
-    rm -rf "$env"
-    "$mm" create -y -q --no-rc -r "$root/root" -p "$env" --override-channels -c conda-forge \
+    rm -rf "$env"; mkdir -p "$root/home" || return 1
+    # micromamba notes each environment it makes in the home folder (~/.conda/environments.txt) and opens a package
+    # folder there (~/.mamba): it is given a home of its own, so that nothing is left outside vendor-local
+    HOME="$root/home" "$mm" create -y -q --no-rc -r "$root/root" -p "$env" --override-channels -c conda-forge \
       llvmdev=20.1.8 llvm-tools=20.1.8 zstd zstd-static xz cmake python=3.12 ccache || return 1
     : > "$env/.listo"
   fi

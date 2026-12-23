@@ -112,11 +112,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Preparar todo con ese clang
         run: |
-          # micromamba, which installs conda-forge's clang, writes in the home folder unless it is given another
-          casa() { for d in "$HOME/.conda" "$HOME/.mamba"; do [ ! -e "$d" ] || find "$d" -exec ls -ld {} +; done 2>/dev/null | cksum; }
-          antes=$(casa)
+          # micromamba brings the build tools (tools/toolchain.sh) and conda-forge's clang. It notes each environment it
+          # makes in the home folder (~/.conda/environments.txt) and opens a package folder there (~/.mamba) unless it
+          # is given another home: both give it one inside vendor-local
+          casa() { for d in "$HOME/.conda" "$HOME/.mamba"; do [ ! -e "$d" ] || find "$d" -exec ls -ld {} +; done 2>/dev/null; }
+          antes=$(casa | cksum)
           NVG_CUDA_LLVM=$V tools/xnvg-cuda setup
-          [ "$(casa)" = "$antes" ] || { ls -la "$HOME/.conda" "$HOME/.mamba"; echo "setup wrote in the home folder"; exit 1; }
+          [ "$(casa | cksum)" = "$antes" ] || { casa; cat "$HOME/.conda/environments.txt" || true; echo "setup wrote in the home folder"; exit 1; }
+          cat vendor-local/toolchain/home/.conda/environments.txt vendor-local/cuda-build/conda/home/.conda/environments.txt 2>/dev/null || true
           # the tree keeps the choice: the orders below do not name it
           [ "$(basename "$(readlink vendor-local/cuda-sdk/llvm)")" = "LLVM-$V-macOS-X64" ] || { echo "the tree did not keep the clang chosen"; exit 1; }
           v=$(tools/xnvg-cuda c++ --version | head -1); echo "$v"
