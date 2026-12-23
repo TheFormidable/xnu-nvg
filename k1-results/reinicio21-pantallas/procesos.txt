@@ -1,0 +1,17 @@
+  140 Ss     08:08   0.0 /usr/libexec/displaypolicyd
+  155 Ss     08:08   0.0 /usr/libexec/corebrightnessd
+  159 Ss     08:07  17.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  319 Ss     08:02   0.0 /System/Library/PrivateFrameworks/MobileAccessoryUpdater.framework/XPCServices/UARPUpdaterServiceDisplay.xpc/Contents/MacOS/UARPUpdaterServiceDisplay
+  326 Ss     08:02   0.0 /usr/libexec/colorsync.displayservices
+  327 Ss     08:02   0.0 /System/Library/Frameworks/ColorSync.framework/Versions/A/XPCServices/com.apple.ColorSyncXPCAgent.xpc/Contents/MacOS/com.apple.ColorSyncXPCAgent
+  328 Ss     08:02   0.0 /usr/libexec/colorsyncd
+  354 Ss     07:53   0.0 /System/Library/PrivateFrameworks/AmbientDisplay.framework/Versions/A/XPCServices/com.apple.AmbientDisplayAgent.xpc/Contents/MacOS/com.apple.AmbientDisplayAgent
+  355 Ss     07:53   0.0 /System/Library/Frameworks/ColorSync.framework/Versions/A/XPCServices/com.apple.ColorSyncXPCAgent.xpc/Contents/MacOS/com.apple.ColorSyncXPCAgent
+  425 S      07:42   1.0 /System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter
+  442 S      07:41   0.0 /System/Library/CoreServices/WallpaperAgent.app/Contents/MacOS/WallpaperAgent
+  465 Ss     07:41   0.0 /usr/libexec/wallpaperexportd
+  472 S      07:41   0.0 /System/Library/Frameworks/ManagedSettings.framework/Versions/A/ManagedSettingsAgent
+  477 Ss     07:41   1.1 /System/Library/ExtensionKit/Extensions/WallpaperVideoExtension.appex/Contents/MacOS/WallpaperVideoExtension
+  538 Ss     07:39   0.0 /System/Applications/VoiceMemos.app/Contents/PlugIns/VoiceMemosSettingsWidgetExtension.appex/Contents/MacOS/VoiceMemosSettingsWidgetExtension
+  544 S      07:39   0.0 /System/Library/Frameworks/ColorSync.framework/Support/colorsync.useragent
+ 1171 Ss     06:04   0.0 /System/Library/PrivateFrameworks/RemoteManagement.framework/XPCServices/PasscodeSettingsSubscriber.xpc/Contents/MacOS/PasscodeSettingsSubscriber

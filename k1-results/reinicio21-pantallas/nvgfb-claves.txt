@@ -1,0 +1,6 @@
+2026-12-23 11:58:33.456 Df kernel[0:703] (NVGFramebuffer) NVGFB: DDC/CI bus published
+2026-12-23 11:58:34.553 Df kernel[0:33a] (NVGFramebuffer) NVGFB: setDetailedTimings: 36 timings from macOS, 32 kept
+2026-12-23 11:58:34.559 Df kernel[0:33a] (NVGFramebuffer) NVGFB: getPixelInformation refused: mode 0x80001020 depth 0 aperture 0 info yes opened 1 lit 1 active 0 current 1
+2026-12-23 11:58:34.559 Df kernel[0:33a] (NVGFramebuffer) NVGFB: getPixelInformation refused: mode 0x80001021 depth 0 aperture 0 info yes opened 1 lit 1 active 0 current 1
+2026-12-23 11:58:34.559 Df kernel[0:33a] (NVGFramebuffer) NVGFB: getPixelInformation refused: mode 0x80001022 depth 0 aperture 0 info yes opened 1 lit 1 active 0 current 1
+2026-12-23 11:58:34.559 Df kernel[0:33a] (NVGFramebuffer) NVGFB: getPixelInformation refused: mode 0x80001023 depth 0 aperture 0 info yes opened 1 lit 1 active 0 current 1
