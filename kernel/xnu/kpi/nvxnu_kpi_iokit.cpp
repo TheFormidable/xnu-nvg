@@ -10,6 +10,7 @@
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IOMemoryDescriptor.h>
 #include <IOKit/IODMACommand.h>
+#include "nvxnu_dma_fill.h"
 #include <IOKit/IOWorkLoop.h>
 #include <IOKit/IOInterruptEventSource.h>
 #include <IOKit/pci/IOPCIDevice.h>
@@ -718,11 +719,24 @@ struct nvxnu_dma {
     IOMemoryDescriptor *md;
 };
 
+static int nvxnu_dma_seg(void *cmd, unsigned long long off, unsigned long long *addr, unsigned long long *len)
+{
+    UInt64 offset = off;
+    UInt32 nseg = 1;
+    IODMACommand::Segment64 seg;
+
+    if (static_cast<IODMACommand *>(cmd)->gen64IOVMSegments(&offset, &seg, &nseg) != kIOReturnSuccess || nseg != 1)
+        return -1;
+    *addr = seg.fIOVMAddr;
+    *len = seg.fLength;
+    return 0;
+}
+
 extern "C" void *nvxnu_kpi_dma_map(void *os_device, const unsigned long long *phys, unsigned long long count,
                                    int contiguous, int read_only, unsigned long long *bus)
 {
     struct nvxnu_dma *d;
-    unsigned long long i, n = contiguous ? 1 : count;
+    unsigned long long n = contiguous ? 1 : count;
 
     (void)os_device;  /* the system mapper serves every device on macOS x86 */
     (void)read_only;
@@ -733,15 +747,13 @@ extern "C" void *nvxnu_kpi_dma_map(void *os_device, const unsigned long long *ph
     d->cmd = IODMACommand::withSpecification(IODMACommand::OutputHost64, 64, 0, IODMACommand::kMapped, 0, 1);
     if (d->md == NULL || d->cmd == NULL || d->cmd->setMemoryDescriptor(d->md, true) != kIOReturnSuccess)
         goto fail;
-    for (i = 0; i < n; i++) {
-        UInt64 offset = i * PAGE_SIZE;
-        UInt32 nseg = 1;
-        IODMACommand::Segment64 seg;
-        if (d->cmd->gen64IOVMSegments(&offset, &seg, &nseg) != kIOReturnSuccess || nseg != 1)
-            goto fail;
-        if (contiguous && seg.fLength < count * PAGE_SIZE)
+    if (contiguous) {
+        unsigned long long addr = 0, len = 0;
+        if (nvxnu_dma_seg(d->cmd, 0, &addr, &len) || len < count * PAGE_SIZE)
             goto fail;  /* the mapper split a run the device needs contiguous */
-        bus[i] = seg.fIOVMAddr;
+        bus[0] = addr;
+    } else if (nvxnu_dma_fill(nvxnu_dma_seg, d->cmd, n, PAGE_SIZE, bus)) {
+        goto fail;
     }
     return d;
 fail:
