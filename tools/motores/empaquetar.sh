@@ -28,7 +28,8 @@ done
 sed "s/@REF@/${XNVG_REF:?}/" "$X/instalar.command" > "$P/instalar.command"; chmod +x "$P/instalar.command"
 printf '%s\n\n%s\n\n%s\n' "$name para Mac Intel + GPU NVIDIA (xnu-nvg)" "$note" \
   "Requisitos: macOS 15 en Intel/AMD x86-64 con AVX2, el driver xnu-nvg instalado con memoria unificada (UVM) y las
-Command Line Tools. Probado solo en una RTX 5050. Ejecuta una vez instalar.command (descarga unos 4 GB de LLVM y de
+Command Line Tools. Solo tarjetas RTX 50 (compute 12.0; el código es sm_90, una RTX 30/40 no lo ejecuta).
+Probado solo en una RTX 5050. Ejecuta una vez instalar.command (descarga unos 4 GB de LLVM y de
 NVIDIA; al hacerlo aceptas sus licencias). La primera ejecución tarda varios minutos: el driver compila los kernels." > "$P/LEEME.txt"
 tar -czf "$out/$name-macos-x86_64.tar.gz" -C "$out" "$name"
 echo "PAQUETE OK $out/$name-macos-x86_64.tar.gz"
