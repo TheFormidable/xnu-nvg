@@ -2,6 +2,12 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+## 23-dic-2026: CUDA para otros motores (sin reinicio)
+
+- `tools/xnvg-cuda`: un comando prepara el compilador y el toolkit CUDA, y otro compila un proyecto CMake con CUDA sin cambiarlo. Compilar no pide tarjeta ni driver.
+- En el Mac de GitHub compila el proyecto de ejemplo; llama.cpp sin modificar compila en la nube. Nada de esto se ha ejecutado aún en la GPU.
+- [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md) reescrita para autores de motores: llama.cpp, PolyStrata y Strata.
+
 ## 22-dic-2026: reinicio19
 
 - Arranque actual (f28bbf2f), sin pánicos. Tanda instalada 82 PASS, 0 FAIL, 10 SKIP, 0 Xid.

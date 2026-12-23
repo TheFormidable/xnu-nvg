@@ -46,6 +46,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | EDID provisional al despertar (F9) | sin código: hace falta el EDID real |
 | Apagado de XnuNvgRM colgado (R1/PB16) y menús que no refrescaban | spindump si vuelve a pasar |
 | No Man's Sky (malla y tinte) | al final |
+| CUDA sin cambios (`tools/xnvg-cuda`): `setup` y `test` en el Mac con el driver, y en GPU `test gpu`, `test-backend-ops` y Qwen con el llama.cpp sin modificar | el ejemplo compila en la nube y en el Mac de GitHub, sin tarjeta; [OTROS-MOTORES.md](OTROS-MOTORES.md) |
 
 ## Esperan una decisión de Isaac
 
@@ -61,6 +62,7 @@ aunque tenga código.
 |---|---|
 | Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) | otro monitor |
 | Varias tarjetas gráficas (A8) | otra tarjeta |
+| CUDA compilado para RTX 20, 30 o 40 (sm_75, sm_86, sm_89) | una de esas tarjetas |
 | Más de 100 Hz: DSC y latch del flip (F4, F5) | monitor de más de 100 Hz |
 | VRR | monitor con VRR |
 

@@ -252,6 +252,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 - `tools/cuda-toolkit.sh` descarga cudart, NVRTC y cuBLAS de CUDA 12.9 (wheels oficiales de NVIDIA en PyPI, con SHA-256) junto al driver.
 - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y sus hermanas.
 - `tools/cuda-llama.sh deps|build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
+- `tools/xnvg-cuda setup` lo prepara todo con un comando, y `tools/xnvg-cuda cmake ...` compila un proyecto CUDA cualquiera sin cambiarlo (también `c++`, `env` y `test`). Compilar no necesita la tarjeta ni el driver. Guía: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md). Ejecutar en la GPU lo compilado así está sin validar.
 
 **Después de arrancar:**
 - Pruebas (automáticas, dan TODO BIEN o FALLOS): `tools/tanda_final.sh pruebas`. Con lo largo y lo manual (k1_diario): `pruebas --larga`.

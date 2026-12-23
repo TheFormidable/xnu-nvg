@@ -2,43 +2,186 @@
 
 Para autores y usuarios de motores de inferencia: cómo compilar un motor con backend CUDA y ejecutarlo en una GPU NVIDIA en macOS Intel con xnu-nvg. Las librerías son las de NVIDIA para Linux, sin modificar; nuestro código solo adapta la ABI.
 
-El ejemplo real es llama.cpp con Qwen3.5-9B. Todo lo que hace está en [`tools/cuda-llama.sh`](../tools/cuda-llama.sh).
+*English quick start: [al final](#quick-start-english).*
 
-## Qué está validado
+## La forma sencilla
+
+```sh
+git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg   # si aún no lo tienes
+~/xnu-nvg/tools/xnvg-cuda setup                       # una vez, sin sudo y sin usar la GPU
+
+cd tu-motor                                           # tu proyecto, sin tocarlo
+~/xnu-nvg/tools/xnvg-cuda cmake -B build              # el cmake de siempre, con tus opciones
+~/xnu-nvg/tools/xnvg-cuda cmake --build build -j 8
+```
+
+No hay que cambiar el código ni el `CMakeLists.txt`: `project(... LANGUAGES CUDA)`, `enable_language(CUDA)`, `find_package(CUDAToolkit)` y las opciones de `nvcc` que el proyecto ya pasa funcionan tal cual.
+
+| Tu proyecto usa | Qué hacer |
+| --- | --- |
+| CMake | `xnvg-cuda cmake ...`, o tu propio cmake con `-DCMAKE_TOOLCHAIN_FILE=~/xnu-nvg/vendor-local/cuda-sdk/toolchain.cmake` (probado con CMake 3.28 y 3.31) |
+| Makefile que llama a `nvcc` | `eval "$(~/xnu-nvg/tools/xnvg-cuda env)"` y luego `make`: pone `nvcc` en el PATH y define `CUDA_HOME` y `CUDA_PATH` |
+| Un archivo suelto | `~/xnu-nvg/tools/xnvg-cuda c++ -O2 programa.cu -o programa -lcudart` |
+
+- **Para compilar** basta un Mac Intel con macOS 15 y las Command Line Tools de Apple (`xcode-select --install`). No hace falta la tarjeta ni tener xnu-nvg instalado: los compiladores de NVIDIA se cargan sin tocar el driver. **Para ejecutar**, sí ([Requisitos](#requisitos-para-ejecutar)).
+- En un Mac sin nada, `setup` descarga unos 8 GB y ocupa unos 16 GB (8,5 son el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 4 GB y 13 GB, y tarda unos 9 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los tamaños se midieron sumando las descargas y desempaquetando en Linux.
+- Todo queda dentro del clon: lo descargado en `vendor-local/` y nuestras librerías en `build/`. No instala nada en el sistema.
+- Un proyecto mínimo de muestra está en [`native/cuda/example`](../native/cuda/example). `xnvg-cuda test` lo compila con CMake y con `nvcc`.
+
+### En GitHub Actions
+
+Un autor puede compilar su motor para Mac Intel sin tener el equipo. Adaptado de nuestro CI ([`cuda-toolchain.yml`](../.github/workflows/cuda-toolchain.yml)), que hace lo mismo con el repositorio ya clonado:
+
+```yaml
+jobs:
+  mac-intel-cuda:
+    runs-on: macos-15-intel
+    env:
+      NVG_TOOLKIT_NO_EXTRAS: 1        # quítalo si tu motor usa cuDNN, cuFFT, cuSPARSE...
+    steps:
+      - uses: actions/checkout@v4
+      - run: git clone -q --depth 1 --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git "$RUNNER_TEMP/xnu-nvg"
+      - run: $RUNNER_TEMP/xnu-nvg/tools/xnvg-cuda setup
+      - run: |
+          $RUNNER_TEMP/xnu-nvg/tools/xnvg-cuda cmake -B build -DCMAKE_BUILD_TYPE=Release
+          $RUNNER_TEMP/xnu-nvg/tools/xnvg-cuda cmake --build build -j 4
+```
+
+Lo compilado así hay que [prepararlo para repartirlo](#repartir-lo-compilado).
+
+### Qué instala
+
+NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vendor-local/cuda-sdk` con:
+
+- `bin/nvg-cuda-clang++`: el compilador CUDA. Es el clang de LLVM 19.1.7 con todo lo de [«Qué hace por dentro»](#qué-hace-por-dentro) ya puesto.
+- `bin/nvcc`: el mismo compilador con el nombre y las opciones de `nvcc`.
+- `toolchain.cmake`: le dice a CMake que use los dos.
+- `bin/ptxas` y `bin/fatbinary`: llaman al compilador de PTX y a `libnvfatbin` de NVIDIA.
+- `include/` (cabeceras de CUDA 12.9) y `lib/` (nuestras `.dylib`, detrás de las cuales están las librerías de NVIDIA).
+
+### Estado de la forma sencilla (23-dic-2026)
+
+| Qué | Linux (nube, clang 18) | Mac Intel de GitHub, sin tarjeta ni driver | Mac con RTX 5050 |
+| --- | --- | --- | --- |
+| `setup` | No aplica | Funciona (sin las librerías extra) | Sin probar |
+| Proyecto de ejemplo, con CMake y con `nvcc` | Compila | Compila | Sin probar |
+| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Pendiente (CI en marcha) | Sin probar |
+| Ejecutar en la tarjeta algo compilado así | | | **No validado físicamente** |
+
+Pendiente en el Mac de GitHub: llama.cpp sin modificar y un segundo `setup` que añade las librerías extra (comprobado solo con pruebas de host).
+
+Para cerrarlo falta una ventana de GPU: `xnvg-cuda test gpu`, y `test-backend-ops` y Qwen con ese llama.cpp. Lo que sí está validado en la tarjeta es la ruta manual de más abajo, con los mismos flags. El compilador y la herramienta tienen pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
+
+## Qué está validado en la tarjeta
 
 | Qué | En GPU (RTX 5050) |
 | --- | --- |
 | libcuda, libcudart, NVRTC, cuBLAS, NVML, memoria unificada | Sí ([CUDA-UVM.md](CUDA-UVM.md)) |
-| llama.cpp + Qwen3.5-9B Q4_K_M, `test-backend-ops` | Sí (driver 620.85.02: 32/33 capas ~42 t/s; con memoria unificada 33/33 ~54 t/s; 14 980 OK) |
+| llama.cpp + Qwen3.5-9B Q4_K_M, `test-backend-ops` | Sí, con `tools/cuda-llama.sh` (driver 620.85.02: 32/33 capas ~42 t/s; con memoria unificada 33/33 ~54 t/s; 14 980 OK) |
+| PolyStrata (`strata-poly`) + Qwen3.5-9B Q4_K_M | Sí: mismos tokens que llama.cpp, 50,3 t/s. Pruebas CUDA: 60 de 248 corridas (50 pasan, 8 se omiten, 2 fallan) |
+| PolyStrata y Strata original (motor `strata`, `q4_lite`) + Qwen4-35B-A3B IQ2_XXS | Generan, sin Xid, en una sola corrida: 60–63 y 36–43 t/s. Sin comparar con CPU |
+| Las apps de escritorio de PolyStrata y de Strata | Compilan. La de PolyStrata carga el modelo y chatea por su API; con clics, sin probar |
 | cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG, cuDNN 9 | Sí, una prueba básica de cada una verificada por CPU (`tools/cuda-libs-prueba.sh`, driver 620.85.02; cuDNN sobre reinicio17) |
 | CUPTI (trazado de actividad y callbacks) | **No.** Conectada, pero en GPU no entrega registros (`CUPTI_ERROR_INVALID_DEVICE`) |
 | nvperf (métricas de hardware del Profiler API), NCCL (varias GPUs) | No conectadas |
-| PolyStrata | No (ver al final) |
 
-## Requisitos
+## Requisitos para ejecutar
 
 - macOS 15 en Intel/AMD x86-64 con xnu-nvg instalado, y el NVGRM compilado con `--uvm` (`ioreg -r -c XnuNvgRM -d 1 | grep xnvg-uvm` debe decir `ready`).
-- Las librerías del driver y del toolkit CUDA 12.9 en `~/xnu-nvg/vendor-local/620.85.02`.
+- Una tarjeta que el driver maneje. Todo lo de arriba está probado solo en una RTX 5050.
+- El toolkit preparado en ese Mac (`xnvg-cuda setup`): los programas cargan las librerías desde `build/` del clon.
 
-## Pasos (llama.cpp)
+## Arquitectura de la tarjeta
 
-Desde el repositorio, en Terminal:
+- Por defecto se compila para **sm_90**, lo validado en la RTX 5050. clang 19 no escribe nada más nuevo, así que el driver compila ese PTX para la tarjeta al cargarlo. Por eso la primera ejecución tarda minutos; luego va a la caché.
+- Regla de NVIDIA: el PTX de una arquitectura solo sirve para tarjetas de esa capacidad o mayor. Un programa compilado para sm_90 no arranca en una RTX 20, 30 o 40 (sm_75, sm_86, sm_89). Para esas, `-DCMAKE_CUDA_ARCHITECTURES=75` (o `export NVG_CUDA_ARCH=sm_75` sin CMake). **Sin probar:** no tenemos esas tarjetas.
+- El compilador de PTX del driver 620.85.02 acepta sm_75, 80, 86, 87, 89 y 90, también varias a la vez (`"75;89"`). Rechaza sm_50 a sm_72, y con ellas los valores `all` y `all-major` de CMake.
+- `native` vale 90. Una arquitectura más nueva de lo que clang escribe (sm_120) pasa a sm_90, con un aviso.
+- `NN-real` de CMake pide solo el binario, sin PTX. Aquí el PTX se queda siempre: una tarjeta más nueva que sm_90 no puede usar otra cosa.
+
+## Cómo se portó cada motor
+
+### llama.cpp
+
+**Ruta validada en la tarjeta** ([`tools/cuda-llama.sh`](../tools/cuda-llama.sh)):
 
 ```sh
 tools/cuda-llama.sh deps && tools/cuda-llama.sh build && tools/cuda-llama.sh run ~/Downloads/MODELO.gguf
 ```
 
-- `deps` descarga, con SHA-256 o commit fijo: LLVM 19.1.7, CMake 3.31.8, llama.cpp y las cabeceras y librerías CUDA 12.9.
-- `build` crea las `.dylib` (`native/cuda/build_cuda_dylib.sh`), monta el árbol de toolkit en `vendor-local/cuda-sdk` y compila.
+- `deps` descarga, con SHA-256 o commit fijo: LLVM 19.1.7, CMake 3.31.8, llama.cpp (`b4db4ebf`) y las cabeceras y librerías CUDA 12.9.
+- `build` crea las `.dylib` y el árbol, añade tres líneas a `ggml/src/ggml-cuda/CMakeLists.txt` (las opciones de `nvcc` por las de clang) y pasa a CMake los flags de [«Qué hace por dentro»](#qué-hace-por-dentro).
 - `run`, `ops` (compara cada operación GPU con CPU) y `chat` usan la GPU. La primera ejecución tarda unos 3,5 min (el JIT de NVIDIA compila el PTX; luego va a la caché).
+- Para Qwen: sin `--jinja` (con su plantilla cae con `out_of_range` en el 2.º mensaje). Si no caben todas las capas: `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1 ... -ngl 99`, o `-ngl auto -fitt 256 -ub 256`.
 
-Para otra librería del toolkit: `tools/cuda-toolkit.sh ~/xnu-nvg/vendor-local/620.85.02 sdk && native/cuda/build_cuda_dylib.sh`.
+**Ruta sencilla**, sin cambiar ninguna línea de llama.cpp (sin ejecutar aún en la tarjeta). Probada con el commit `b4db4ebf`; el CI compila además `test-backend-ops`:
 
-## Adaptar tu motor
+```sh
+git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
+~/xnu-nvg/tools/xnvg-cuda cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DLLAMA_BUILD_SERVER=OFF
+~/xnu-nvg/tools/xnvg-cuda cmake --build build --target llama-completion -j 8
+```
 
-No hay `nvcc` para macOS. Se compila con **clang `-x cuda`** (LLVM oficial; el clang de Apple no tiene NVPTX).
+`-DGGML_METAL=OFF` y `-DGGML_OPENMP=OFF` son de llama.cpp en un Mac, no de CUDA: por defecto activa Metal y busca OpenMP.
 
-Opciones comunes para los `.cu`:
+### PolyStrata (`strata-poly`)
+
+Fork [TheFormidable/polystrata](https://github.com/TheFormidable/polystrata), rama `experimental/macos-intel-cuda`; todo en su `docs/MAC_INTEL_CUDA.md`.
+
+```sh
+cd ~/xnu-nvg && tools/cuda-llama.sh deps && tools/cuda-llama.sh build   # el toolkit, como se hizo en el Mac
+cd /ruta/a/polystrata && tools/macos_cuda_build.sh                      # engine/build-cuda/strata-poly
+tools/macos_cuda_ask.sh "tu pregunta"                                   # GPU
+```
+
+Se compiló con su propio guion, que pone a mano los flags comunes. Además hizo falta:
+
+- `tools/macos_cuda_clang.sh` como compilador: traduce las dos opciones de `nvcc` que pasa su CMake (`--extended-lambda`, `-use_fast_math`).
+- `tools/macos_cuda_compat.h`, incluido a la fuerza, sin tocar los kernels:
+  - `__shared__ alignas(16) T x[]`: clang lo rechaza y `nvcc` lo acepta. Se escribe como `__attribute__((aligned(N)))`.
+  - `__ldcs`, `__ldcg`, `__stcs`: el SDK solo los declara para `nvcc`. Quedan como lecturas y escrituras normales.
+- El kernel TMA de `prefill_q8_gemm.cu` pide PTX 8.6 y clang 19 escribe 8.5: `STRATA_CUDA_NO_TMA` toma la ruta sin TMA.
+- `-DSTRATA_POLY_MINIMAL_UPSTREAM=ON`.
+
+Estado en la RTX 5050: Qwen3.5-9B Q4_K_M da los mismos tokens que llama.cpp (16 contra CPU, 48 contra GPU), 0 Xid, 50,29 ± 0,03 t/s frente a 54,52 ± 0,06 de llama.cpp. De 466 pruebas CUDA, 248 necesitan la tarjeta y se han corrido 60: 50 pasan, 8 se omiten y 2 fallan (`gemm_w16_parity`, `prefill_fused_iq_test_q2n`, causa sin determinar).
+
+### Strata original (motor `strata`, forma `q4_lite`, para Qwen4)
+
+Misma receta, rama `experimental/macos-intel-strata` del fork (Strata 0.2.39).
+
+- Motor: los mismos flags, compilador y cabecera que PolyStrata, con `-DSTRATA_GEOMETRY=q4_lite`.
+- Único cambio de código del motor: `engine/src/core/pinned.cu` incluía `linux/mman.h` y pedía *huge pages*; en macOS usa `mmap` normal.
+
+Estado en la RTX 5050 (una sola corrida, la comparación de `docs/MAC_INTEL_CUDA.md`): con Qwen4-35B-A3B IQ2_XXS, que no cabe en los 8 GB, genera a 36–43 t/s y `strata-poly` a 60–63, sin Xid. La primera carga tardó unos 6 minutos, casi todo compilando los kernels (PTX) una vez. Los tokens no se compararon con una referencia de CPU.
+
+### Las apps de escritorio
+
+Las dos son la app Strata (Tauri) para x86_64: la de PolyStrata en la rama `experimental/macos-intel-app` y la de Strata original en `experimental/macos-intel-strata` (un comando, `tools/macos_intel_app.sh`). Su estado está en `app/desktop/MAC_INTEL.md` de cada rama. Las dos ramas tienen además `tools/install_app.sh`, que prepara el toolkit con `xnvg-cuda setup` si falta; está escrito desde la nube y **sin probar en un Mac**.
+
+### Con la forma sencilla
+
+PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
+
+## Repartir lo compilado
+
+Lo compilado busca las librerías CUDA en la carpeta `build/` del xnu-nvg con el que se compiló (ruta absoluta), así que tal cual solo arranca en ese Mac. Las librerías de NVIDIA no se reparten: cada usuario las descarga de NVIDIA con `xnvg-cuda setup`.
+
+[`tools/motores/empaquetar.sh`](../tools/motores/empaquetar.sh) hace un paquete reubicable (`.tar.gz`):
+
+```sh
+XNVG_REF=$(git -C ~/xnu-nvg rev-parse HEAD) ~/xnu-nvg/tools/motores/empaquetar.sh mi-motor salida "Texto del LEEME" \
+  build/bin/mi-motor build/bin/lib*.dylib LICENSE=LICENSE
+```
+
+- Cambia las rutas de búsqueda de cada binario por `@loader_path` y `@loader_path/../cuda`, y lo firma.
+- Falla si queda una dependencia fuera del paquete o una librería de NVIDIA dentro.
+- Añade `instalar.command`: en el Mac de cada usuario clona xnu-nvg en ese commit, ejecuta `xnvg-cuda setup` y enlaza `cuda` a su `build/`.
+
+[`motores.yml`](../.github/workflows/motores.yml) está hecho para compilar y empaquetar así llama.cpp, PolyStrata, Strata y Ollama en el Mac de GitHub y dejarlos como borrador de Release; su primera corrida completa aún no ha terminado. **Ningún paquete se ha probado en GPU.**
+
+## Qué hace por dentro
+
+Esto es lo que ponen `bin/nvg-cuda-clang++` y `toolchain.cmake`. A mano, para los `.cu`:
 
 ```sh
 S=~/xnu-nvg/vendor-local/cuda-sdk; LLVM=~/xnu-nvg/vendor-local/cuda-build/LLVM-19.1.7-macOS-X64; sdk=$(xcrun --sdk macosx --show-sdk-path)
@@ -47,7 +190,7 @@ CUDA_FLAGS="--cuda-path=$S --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_AL
  -isystem $S/nvg-compat -isystem $LLVM/lib/clang/19/include/cuda_wrappers -isystem $sdk/usr/include/c++/v1"
 ```
 
-Con CMake, además:
+Y con CMake:
 
 ```sh
 -DCMAKE_CUDA_COMPILER=$LLVM/bin/clang++ -DCUDAToolkit_ROOT=$S -DCMAKE_CUDA_FLAGS="$CUDA_FLAGS" -DCMAKE_CUDA_ARCHITECTURES=90 \
@@ -55,34 +198,76 @@ Con CMake, además:
 -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-no_fixup_chains -DCMAKE_BUILD_RPATH=<repo>/build
 ```
 
-## Fallos concretos y su arreglo
+Por qué cada cosa:
 
 | Síntoma o causa | Arreglo |
 | --- | --- |
-| No existe `nvcc` en macOS | `-DCMAKE_CUDA_COMPILER=clang++` de LLVM; `bin/ptxas` y `bin/fatbinary` del árbol llaman a las librerías de NVIDIA |
-| El proyecto pasa flags de `nvcc` (`-use_fast_math`, lambdas extendidas) | Cambiarlos por `-Xarch_device -ffast-math -Xarch_device -fno-finite-math-only`; sin lo segundo se rompen las máscaras con `-inf` |
+| No existe `nvcc` en macOS | clang de LLVM (el de Apple no tiene NVPTX) con `-x cuda`; `bin/ptxas` y `bin/fatbinary` del árbol llaman a las librerías de NVIDIA |
+| clang no escribe código para tarjetas posteriores a sm_90 | `--cuda-gpu-arch=sm_90`: el driver compila ese PTX para la tarjeta al cargarlo (no es un binario sm_120 nativo) |
 | clang rechaza libc++ | `-D_ALLOW_UNSUPPORTED_LIBCPP` |
 | Con `-isysroot`, clang toma la versión del SDK de macOS como versión de CUDA y usa la API de lanzamiento antigua | `-Xclang -target-sdk-version=12.5` |
 | `__signbitd` declarado dos veces (SDK de macOS y clang) | `-isystem $S/nvg-compat` (nuestro `math.h`) |
 | `-nostdinc++` quita los envoltorios CUDA | `-isystem .../clang/19/include/cuda_wrappers` |
-| El `ld` de Apple se cae al enlazar la librería CUDA | `-Wl,-no_fixup_chains` |
-| La librería no se encuentra al ejecutar | `install_name` `@rpath/` y rpath a `<repo>/build` (no mover esa carpeta) |
 | El código de host elige rutas según la arquitectura y no la ve | `-D__CUDA_ARCH_LIST__=900` (lo define `nvcc`) |
 | Xid 13 «Illegal Instruction Parameter» en `__reduce_*_sync` | clang < 21 invierte valor y máscara: `-include nvg_cuda_clang_fix.h` |
-| Qwen se cae (`out_of_range`) en el 2.º mensaje del chat | No usar `--jinja` |
-| No caben todas las capas en VRAM | `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1 ... -ngl 99` (memoria unificada), o `-ngl auto -fitt 256 -ub 256` |
+| CMake elige el runtime estático, que no tenemos | `-DCMAKE_CUDA_RUNTIME_LIBRARY=Shared` |
+| Una librería de `.cu` queda apuntada por su ruta de compilación | `-DCMAKE_SHARED_LIBRARY_SONAME_CUDA_FLAG=-Wl,-install_name,@rpath/` |
+| El `ld` de Apple se cae al enlazar objetos CUDA | `-Wl,-no_fixup_chains` |
+| La librería no se encuentra al ejecutar | rpath a `<repo>/build`, donde están de verdad las `.dylib` (no mover esa carpeta) |
+
+## Diferencias entre `nvcc` y clang
+
+Opciones de `nvcc`, y qué hace con ellas el compilador del árbol:
+
+| Opción de `nvcc` | Aquí |
+| --- | --- |
+| `-use_fast_math` | `-Xarch_device -ffast-math -Xarch_device -fno-finite-math-only`: sin lo segundo se rompen las máscaras con `-inf` |
+| `--extended-lambda`, `--expt-relaxed-constexpr` | No hacen falta: clang siempre los admite |
+| `-arch=sm_NN`, `--gpu-architecture`, `-gencode arch=...,code=...` | `--cuda-gpu-arch=sm_NN`, y define `__CUDA_ARCH_LIST__` (ver [Arquitectura de la tarjeta](#arquitectura-de-la-tarjeta)) |
+| `-Xcompiler a,b`, `-Xlinker a,b` | Van al compilador y al enlazador |
+| `--std c++17`, `-x cu`, `-G`, `-Werror all-warnings` | `-std=c++17`, `-x cuda`, `-g --cuda-noopt-device-debug`, `-Werror` |
+| `-ccbin`, `-lineinfo`, `--diag-suppress`, `--threads`, `-compress-mode`, `-Wno-deprecated-gpu-targets`, `-rdc=false` | Se ignoran |
+| `-rdc=true`, `-dc`, `-dlink` (código de dispositivo reubicable) | Error que nombra la opción: necesitan `nvlink`, que no existe para macOS |
+| Otra exclusiva de `nvcc` (`-fmad`, `-Xptxas`...) | Llega a clang, que la rechaza por su nombre |
+
+En el código:
+
+- `__shared__ alignas(N)`: escribirlo como `__attribute__((aligned(N)))`.
+- `__ldcs`, `__ldcg`, `__stcs` y otros intrínsecos que el SDK solo declara para `nvcc`: definirlos o evitarlos.
+- PTX: clang 19 escribe la versión 8.5. Lo que pida 8.6 o instrucciones de Blackwell (TMA, FP4) necesita una ruta alternativa.
+- CMake dice `Detecting CUDA compiler ABI info - failed`. Es lo esperado y no afecta: esa prueba enlaza el runtime estático de NVIDIA, que no tenemos.
+- Si el compilador de PTX de NVIDIA no arranca, `xnvg-cuda` lo dice antes de llamar a CMake y enseña el motivo.
 
 ## Cosas que un motor hecho para Linux da por hecho
 
 - `/proc`, `/sys` y `/dev/nvidia*` en el programa: en macOS no existen (dentro de las librerías de NVIDIA los atendemos nosotros).
-- `nvcc`, `-lrt`, `-ldl`, nombres `.so`, `LD_LIBRARY_PATH`: en macOS son `.dylib` y rpath.
+- `linux/mman.h`, *huge pages* y otras cabeceras de Linux en el código de host.
+- `-lrt`, `-ldl`, nombres `.so`, `LD_LIBRARY_PATH`: en macOS son `.dylib` y rpath.
 - `fork` sin `exec`, memoria compartida SysV o red dentro de las librerías de NVIDIA: se rechazan.
 - Un motor distribuido solo como binario de Linux (wheels de PyTorch, contenedores) **no** funciona: hay que compilarlo.
 
 ## Probar en GPU
 
-Primero `tools/cuda-llama.sh ops` (o la verificación contra CPU de tu motor). No lanzar dos pruebas de GPU a la vez. Si aparece un Xid (`log show --last boot | grep Xid`), parar.
+1. `xnvg-cuda test gpu` (el ejemplo: un kernel comprobado por CPU).
+2. La verificación contra CPU de tu motor (en llama.cpp, `test-backend-ops test -b CUDA0`).
+3. Un modelo real.
 
-## PolyStrata
+No lanzar dos pruebas de GPU a la vez. Si aparece un Xid (`log show --last boot | grep Xid`), parar.
 
-Pendiente: se rellenará cuando el puerto a Mac Intel funcione.
+## Quick start (English)
+
+CUDA on an Intel Mac (NVIDIA card through xnu-nvg). NVIDIA ships no `nvcc` for macOS: the compiler is LLVM clang 19.1.7 against a CUDA 12.9 toolkit tree whose libraries are NVIDIA's unmodified Linux ones behind our `.dylib` files.
+
+```sh
+git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg
+~/xnu-nvg/tools/xnvg-cuda setup                      # once: about 8 GB to download, 16 GB on disk, no sudo, no GPU use
+cd your-engine
+~/xnu-nvg/tools/xnvg-cuda cmake -B build             # your usual cmake options; no source or CMakeLists changes
+~/xnu-nvg/tools/xnvg-cuda cmake --build build -j 8
+```
+
+- Building needs an Intel Mac with macOS 15 and Apple's Command Line Tools, no NVIDIA card and no driver: GitHub's `macos-15-intel` runner works. Running needs xnu-nvg and the card.
+- Makefiles that call `nvcc`: `eval "$(~/xnu-nvg/tools/xnvg-cuda env)"`, then `make`.
+- Device code is built as `sm_90` PTX and JIT-compiled by the driver for the card. For cards older than the RTX 50 series pass `-DCMAKE_CUDA_ARCHITECTURES=75` (untested). Relocatable device code (`-rdc=true`) is not available.
+- What you build looks for the CUDA libraries in that xnu-nvg checkout's `build/`: see `tools/motores/empaquetar.sh` to ship it.
+- Status: the example project builds this way on a GitHub Mac; **running** on a card what was built this way is not validated yet. The GPU-validated route is `tools/cuda-llama.sh`, with the same flags by hand.

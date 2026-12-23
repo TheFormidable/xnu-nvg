@@ -27,7 +27,7 @@ jobs:
         run: bash tools/test_xnvg_cuda.sh
       - name: Preparar todo con un comando
         id: setup
-        run: tools/xnvg-cuda setup
+        run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/tools/xnvg-cuda" setup   # from another folder, as a project of its own calls it
       - name: Proyecto de ejemplo, con cmake y con nvcc
         run: tools/xnvg-cuda test
       - name: El ejemplo sin tarjeta (informativo, debe decir REFUSED y terminar)
