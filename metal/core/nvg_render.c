@@ -93,11 +93,12 @@ struct rdev {
     uint32_t family, max_divisor;
     VkPhysicalDeviceDepthStencilResolveProperties resolve;
     struct segpool *cpools; size_t ncpools, capcpools;
-    /* optimal stand-ins of linear attachments that the GPU is done with (rcmd_free), kept for the next command buffer:
-     * an app that draws to its drawable beside a depth needs one every frame, and with VRAM full a new one each frame is
-     * refused (No Man's Sky, reinicio21: a 1280x720 stand-in refused, its command buffer failed and the game stopped) */
-#define NVG_STANDIN_SPARES 4
-    struct nvg_texture *spare[NVG_STANDIN_SPARES]; uint32_t nspare;
+    /* the pool of render temporaries (stand-ins, tile-function twins, framebuffer-fetch copies) that the GPU is done with
+     * (rcmd_free), kept for the next command buffer: an app that draws to its drawable beside a depth needs one every
+     * frame, and with VRAM full a new one each frame is refused (No Man's Sky, reinicio21: a 1280x720 stand-in refused,
+     * its command buffer failed and the game stopped) */
+#define NVG_RENDER_TMP 8
+    struct nvg_texture *spare[NVG_RENDER_TMP]; uint32_t nspare;
     atomic_int hooked;                   /* B5 hooks registered */
     struct nvg_render_pipeline *pipes;   /* every live pipeline: its variants end with a lost device (B5) */
     PFN_vkCreateCommandPool CreateCommandPool;
@@ -206,6 +207,44 @@ static void rdev_destroy(struct nvg_device *d, void *e)
     for (uint32_t i = 0; i < r->nspare; i++) if (nvg_texture_destroy) nvg_texture_destroy(d, r->spare[i]);
     pthread_mutex_destroy(&r->mu);
     free(r);
+}
+/* the pool of render temporaries: a parked image whose whole description is the one asked for, or NULL */
+static struct nvg_texture *tmp_take(struct rdev *r, const struct nvg_texture_desc *want)
+{
+    struct nvg_texture *k = NULL;
+    pthread_mutex_lock(&r->mu);
+    for (uint32_t i = r->nspare; i-- > 0;) {   /* newest first: what the app draws now */
+        if (memcmp(&r->spare[i]->desc, want, sizeof *want)) continue;
+        k = r->spare[i];
+        memmove(&r->spare[i], &r->spare[i + 1], (r->nspare - i - 1) * sizeof *r->spare);
+        r->nspare--;
+        break;
+    }
+    pthread_mutex_unlock(&r->mu);
+    return k;
+}
+/* an image the GPU is done with goes back; with the pool full the oldest one is freed */
+static void tmp_give(struct nvg_device *d, struct rdev *r, struct nvg_texture *t)
+{
+    if (!t || !nvg_texture_destroy) return;
+    struct nvg_texture *old = NULL;
+    pthread_mutex_lock(&r->mu);
+    if (r->nspare == NVG_RENDER_TMP) {
+        old = r->spare[0];
+        memmove(r->spare, r->spare + 1, (NVG_RENDER_TMP - 1) * sizeof *r->spare);
+        r->nspare--;
+    }
+    r->spare[r->nspare++] = t;
+    pthread_mutex_unlock(&r->mu);
+    if (old) nvg_texture_destroy(d, old);
+}
+/* a temporary of exactly `want`: from the pool, else a new one (0, or the textures package's answer with its why) */
+static int tmp_get(struct nvg_device *d, struct rdev *r, const struct nvg_texture_desc *want, struct nvg_texture **out,
+                   char *why, size_t n)
+{
+    if ((*out = tmp_take(r, want))) return 0;
+    if (!nvg_texture_create) { snprintf(why, n, "the textures package is not linked"); return -1; }
+    return nvg_texture_create(d, want, out, why, n);
 }
 static int rb_can(struct nvg_device *d, void *p, char *why, size_t n) { (void)d; (void)p; (void)why; (void)n; return 1; }
 static void rb_detach(struct nvg_device *d, void *p);
@@ -362,18 +401,11 @@ static void rcmd_free(struct nvg_cmd *c, void *e)
     for (size_t i = 0; i < x->npools; i++)
         r->DestroyQueryPool(d->dev, x->vis_pools[i], NULL);
     free(x->vis_pools); free(x->vis);
-    for (int i = 0; i < 8; i++) if (x->tscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->tscratch[i]);
-    for (int i = 0; i < 8; i++) if (x->fscratch[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fscratch[i]);   /* once the GPU is done with them */
+    /* the GPU is done with them: images of their own go back to the pool, views of the attachments are let go */
+    for (int i = 0; i < 8; i++) tmp_give(d, r, x->tscratch[i]);
+    for (int i = 0; i < 8; i++) tmp_give(d, r, x->fscratch[i]);
     for (int i = 0; i < 8; i++) if (x->fview[i] && nvg_texture_destroy) nvg_texture_destroy(d, x->fview[i]);
-    for (size_t i = 0; i < x->nstandins; i++) {
-        struct nvg_texture *t = x->standins[i].t, *old = NULL;
-        pthread_mutex_lock(&r->mu);
-        if (r->nspare < NVG_STANDIN_SPARES) r->spare[r->nspare++] = t, t = NULL;
-        else old = r->spare[0], memmove(r->spare, r->spare + 1, (NVG_STANDIN_SPARES - 1) * sizeof *r->spare),
-             r->spare[NVG_STANDIN_SPARES - 1] = t, t = NULL;   /* the oldest goes: the newest are what the app draws now */
-        pthread_mutex_unlock(&r->mu);
-        if (old) nvg_texture_destroy(d, old);
-    }
+    for (size_t i = 0; i < x->nstandins; i++) tmp_give(d, r, x->standins[i].t);
     free(x->standins);
     for (size_t i = 0; i < x->nvias; i++) nvg_buffer_destroy(d, x->vias[i]);
     free(x->vias);

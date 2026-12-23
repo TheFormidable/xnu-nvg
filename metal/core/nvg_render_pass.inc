@@ -128,24 +128,11 @@ static struct nvg_texture *standin_make(struct rcmd *x, uint32_t pixel_format, u
             s->t->desc.pixel_format == pixel_format) { s->pass = x->pass; return s->t; }
     }
     if (nvg_grow((void **)&x->standins, &x->capstandins, x->nstandins + 1, sizeof *x->standins)) return NULL;
-    struct nvg_texture *k = NULL;
-    pthread_mutex_lock(&x->r->mu);
-    for (uint32_t i = 0; i < x->r->nspare; i++) {
-        struct nvg_texture *t = x->r->spare[i];
-        if (t->desc.width == width && t->desc.height == height && t->desc.pixel_format == pixel_format) {
-            k = t;
-            memmove(&x->r->spare[i], &x->r->spare[i + 1], (x->r->nspare - i - 1) * sizeof *x->r->spare);
-            x->r->nspare--;
-            break;
-        }
-    }
-    pthread_mutex_unlock(&x->r->mu);
-    if (k) { x->standins[x->nstandins++] = (struct standin){ k, x->pass }; return k; }
-    struct nvg_texture_desc td = { NVG_TEX_2D, pixel_format, width, height, 1, 1, 1, 1,
-                                   NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
+    const struct nvg_texture_desc td = { NVG_TEX_2D, pixel_format, width, height, 1, 1, 1, 1,
+                                         NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
     struct nvg_texture *n = NULL;
     char why[160];
-    if (nvg_texture_create(x->c->d, &td, &n, why, sizeof why)) {
+    if (tmp_get(x->c->d, x->r, &td, &n, why, sizeof why)) {
         snprintf(x->standin_why, sizeof x->standin_why, "%s", why);
         return NULL;
     }
@@ -797,17 +784,17 @@ int nvg_render_tile_begin(struct nvg_cmd *c, uint32_t samples, uint32_t *width, 
                                            NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE,
                                            NVG_STORAGE_PRIVATE, 0 };
             char twhy[160] = "";
-            if (nvg_texture_create(c->d, &td, &t, twhy, sizeof twhy)) t = NULL;
+            if (tmp_get(c->d, x->r, &td, &t, twhy, sizeof twhy)) t = NULL;
             if (samples > 1 && (!t || !nvg_texture_is_storage(t))) {
                 /* a multisampled image converts only through a shader: not carried */
-                if (t) nvg_texture_destroy(c->d, t);
+                tmp_give(c->d, x->r, t);   /* unused by this command buffer */
                 REFUSE("dispatchThreadsPerTile: a multisampled colour attachment whose format shaders cannot write (sRGB and the like): %s", twhy);
             }
             if (!t || !nvg_texture_is_storage(t)) {   /* sRGB and the like: values travel as linear half floats */
-                if (t) nvg_texture_destroy(c->d, t);
+                tmp_give(c->d, x->r, t);
                 t = NULL;
                 td.pixel_format = 115;   /* MTLPixelFormatRGBA16Float */
-                if (nvg_texture_create(c->d, &td, &t, twhy, sizeof twhy)) t = NULL;
+                if (tmp_get(c->d, x->r, &td, &t, twhy, sizeof twhy)) t = NULL;
             }
             if (!t) REFUSE("dispatchThreadsPerTile: no storage twin for colour attachment %u: %s", i, twhy);
             x->tscratch[i] = t;
