@@ -180,7 +180,9 @@ class NVGFramebuffer : public IOFramebuffer {
     /* rotated detailed timings CoreDisplay proposed and this driver took (setDetailedTimings). The head scans the
      * raster mode they are built on, unrotated; WindowServer turns the desktop into it. The base mode is matched again
      * at each use (nvgfb_dtrot_verdict), so a hotplug that changes the mode list cannot leave a stale index. */
-    enum { kNVGFBMaxDt = 32 };
+    /* 512 as in the reference: with nvgfbhidpi=1 macOS offers 36 timings; 32 left four modes listed in
+     * kIOFBDetailedTimingsKey that getPixelInformation then refused (System Settings > Displays never loaded) */
+    enum { kNVGFBMaxDt = 512 };
     IODetailedTimingInformationV2 fDt[kNVGFBMaxDt];
     NvU32 fNDt = 0;
     IODisplayModeID fCurDtId = 0;                   /* the rotated timing on the head, 0: a plain mode */
