@@ -23,7 +23,6 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | Pestañas de Brave, recuperación de GPU, rendimiento y arquitectura | Recuperar la GPU tras un fallo real |
 | ccache para RM+UVM y puntos 4 a 6 de la auditoría externa | Auditar el proyecto para optimizarlo |
 | Anotar las decisiones | Llevar el registro de decisiones |
-| Presentar la IOSurface sin el blit extra (PC3) | sin hilo |
 | Limpieza de código: PC2 (con PA6 paso 2), PC10 (borrar opt-in), PC11 (partir `air2nvvm.cpp`, mover `.py`) | hilos sobre esos ficheros |
 | Fallos sueltos de `metal/core/test_core.sh` en CI (47f65b9, e497558, 010e151, 6e3779c): sin reproducir en la nube (22-dic); desde ahora el fallo deja sus últimas líneas como anotación del run (`gh api …/check-runs/<id>/annotations`) | esperar al próximo fallo |
 | Borrar las ramas `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (ya traído lo útil, 22-dic) | Isaac |
@@ -35,11 +34,12 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 
 | Qué | Nota |
 |---|---|
-| Imagen HDMI al reconectar el cable | arreglo instalado en reinicio19, sin probar |
+| Imagen HDMI al reconectar el cable | reinicio19 se colgó (interbloqueo NVGA↔NVGFB); arreglo 58996c94e sin instalar. Hasta entonces no tocar el cable ni cambiar resolución o Hz |
 | Personaje de No Man's Sky dentro del juego | pasa en pruebas |
 | NMHDA y sonido por HDMI | con el arreglo, en un reinicio posterior |
 | Encender de uno en uno HiDPI (F7), HDR10 (F6) y recuperación en WindowServer | con Isaac |
 | Repetir CUDA y DPMS en este arranque | |
+| OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | programado y compilado en el Mac de GitHub, no validado |
 | Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
 | Brillo por DDC/CI: validado a ojo el 22-dic (30→80→30; la relectura tras escribir 80 dio 30, sin explicar). Desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
