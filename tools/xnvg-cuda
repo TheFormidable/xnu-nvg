@@ -22,10 +22,17 @@
 # otra carpeta, setup deja vendor-local como enlace a ella: ahí busca el driver de NVIDIA lo que se compile.
 # NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 3 GB de
 # descarga y 13 GB en disco). Para añadirlas después, setup otra vez sin la variable.
+# NVG_CUDA_LLVM=20.1.7 o 23.1.7 en setup: ese clang en vez del 19.1.7. Los dos escriben además sm_120 y sm_120a, la
+# arquitectura de la serie RTX 50. El 20.1.7 es el último que LLVM publica para Mac Intel (1,5 GB); el 23.1.7 es el de
+# conda-forge (90 MB, cada paquete con su SHA-256) y hace falta para código que el 20 no compila. El árbol guarda la
+# elección: otro setup sin la variable la mantiene.
 set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd -P); NV=${NVG_DRIVER_VERSION:-620.85.02}
 V=${NVG_VENDOR_ROOT:-$X/vendor-local}
-D=$V/$NV; W=$V/cuda-build; S=$V/cuda-sdk; LLVM=$W/LLVM-19.1.7-macOS-X64
+D=$V/$NV; W=$V/cuda-build; S=$V/cuda-sdk
+# el clang que compila CUDA: el que se nombre; si no, el que el árbol ya tiene (su enlace llvm); si no, 19.1.7
+LV=${NVG_CUDA_LLVM:-}; [ -n "$LV" ] || { LV=$(readlink "$S/llvm" 2>/dev/null || true); LV=${LV##*/LLVM-}; LV=${LV%-macOS-X64}; }
+LLVM=$W/LLVM-${LV:-19.1.7}-macOS-X64
 CM=$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake; [ -x "$CM" ] || CM=cmake
 die() { echo "XNVG_CUDA FALLO: $*" >&2; exit 1; }
 listo() { [ -x "$S/bin/nvg-cuda-clang++" ] && [ -r "$S/toolchain.cmake" ] || die "falta preparar el toolkit: $0 setup"; }
@@ -36,18 +43,21 @@ sin_compilador() {
   echo "XNVG_CUDA: aquí no se puede compilar CUDA ahora: el compilador de PTX de NVIDIA (bin/ptxas) no arranca. Dice:" >&2
   { "$S/bin/ptxas" --version 2>&1 || true; } | tail -2 | sed 's/^/    /' >&2
 }
-fetch() {  # fetch URL SHA256 MARCA: descarga (reanuda si se corta), comprueba y desempaqueta en $W
+fetch() {  # fetch URL SHA256 MARCA [CARPETA]: descarga (reanuda si se corta), comprueba y desempaqueta en $W[/CARPETA]
   local t=$W/${1##*/}.part
   [ -e "$3" ] && { echo "ya está: ${3##*/}"; return 0; }
   echo "descargando ${1##*/}"; curl -fL --retry 8 --retry-all-errors -C - -sS -o "$t" "$1"
   [ "$(shasum -a 256 "$t" | cut -d' ' -f1)" = "$2" ] || { rm -f "$t"; die "SHA-256 distinto: ${1##*/}"; }
-  tar -xf "$t" -C "$W"; rm -f "$t"
+  mkdir -p "$W/${4:-}"; tar -xf "$t" -C "$W/${4:-}"; rm -f "$t"
 }
 case "${1:-}" in
 setup)
   [ "$(uname -s)-$(uname -m)" = Darwin-x86_64 ] || die "hace falta un Mac Intel"
   [ "$(id -u)" != 0 ] || die "sin sudo"
   xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || die "faltan las Command Line Tools de Apple: xcode-select --install"
+  case ${LLVM##*/} in LLVM-19.1.7-macOS-X64|LLVM-20.1.7-macOS-X64|LLVM-23.1.7-macOS-X64) ;;
+  *) die "no hay clang ${LV:-} para Mac Intel que esta herramienta sepa traer: 19.1.7 (el que se usa si no se nombra otro), y con NVG_CUDA_LLVM, 20.1.7 o 23.1.7, que además escriben sm_120" ;;
+  esac
   # El cargador que se compila en build/ busca el driver de NVIDIA en vendor-local de este clon
   # (native/inproc/nvg_loader.c), y el árbol se monta apuntando a ese build/. Así que lo que aquí se prepara tiene que
   # verse desde ahí: si se guarda en otra carpeta, vendor-local del clon es un enlace a ella.
@@ -56,10 +66,29 @@ setup)
     [ -d "$V" ] && [ "$(fisico "$P")" = "$(fisico "$V")" ] || die "este clon ya tiene su vendor-local ($P) y NVG_VENDOR_ROOT nombra otra carpeta ($V): lo que se compile buscaría el driver de NVIDIA en la primera. Quita NVG_VENDOR_ROOT, o usa un clon sin vendor-local"
   else mkdir -p "$V"; [ -e "$P" ] || ln -s "$(fisico "$V")" "$P"; fi
   mkdir -p "$W"
-  # el clang que compila CUDA (el de Apple no tiene el destino NVPTX) y un CMake que conoce las arquitecturas nuevas;
-  # las mismas versiones que tools/cuda-llama.sh, las validadas en la tarjeta
-  fetch https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/LLVM-19.1.7-macOS-X64.tar.xz \
-        49405e75fbe7ad6f8139a33f59ec8c5112b75b3027405c7b92d19f4c6f02c78a "$LLVM/bin/clang++"
+  # el clang que compila CUDA (el de Apple no tiene el destino NVPTX) y un CMake que conoce las arquitecturas nuevas.
+  # 19.1.7 y ese CMake son las versiones de tools/cuda-llama.sh, las validadas en la tarjeta
+  case ${LLVM##*/} in
+  LLVM-19.1.7-macOS-X64)
+    fetch https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/LLVM-19.1.7-macOS-X64.tar.xz \
+          49405e75fbe7ad6f8139a33f59ec8c5112b75b3027405c7b92d19f4c6f02c78a "$LLVM/bin/clang++" ;;
+  LLVM-20.1.7-macOS-X64)
+    fetch https://github.com/llvm/llvm-project/releases/download/llvmorg-20.1.7/LLVM-20.1.7-macOS-X64.tar.xz \
+          ccf82ffe7e136ee49659cb57157856a7963d0950fac3d05aabba0db75bfba26f "$LLVM/bin/clang++" ;;
+  LLVM-23.1.7-macOS-X64)
+    # LLVM no publica binario de esta para Mac Intel: es el clang de conda-forge. Sus paquetes, cada uno con su SHA-256,
+    # están en native/cuda/tools/llvm-23.1.7-osx-64.lock, y los instala micromamba, al que se le da esta carpeta también
+    # como HOME para que no deje nada fuera de ella
+    if [ ! -x "$LLVM/bin/clang++" ]; then
+      fetch https://conda.anaconda.org/conda-forge/osx-64/micromamba-2.10.0-1.tar.bz2 \
+            535116f6c9ef426f43ca9500615954951fc6f0664f98d43f0d20bc02d6ee8acf "$W/conda/bin/micromamba" conda
+      echo "instalando clang 23.1.7 de conda-forge"; rm -rf "$LLVM"; mkdir -p "$W/conda/home"
+      HOME="$W/conda/home" "$W/conda/bin/micromamba" create --no-rc --no-env -y -r "$W/conda/root" -p "$LLVM" --file "$X/native/cuda/tools/llvm-23.1.7-osx-64.lock" > "$W/conda/create.log" 2>&1 \
+        || { grep -v '^ *$' "$W/conda/create.log" | tail -8 || true; rm -rf "$LLVM"; die "no se pudo instalar clang 23.1.7 de conda-forge (lo que dijo micromamba: $W/conda/create.log)"; }
+      [ -x "$LLVM/bin/clang-23" ] || { rm -rf "$LLVM"; die "micromamba no dejó clang 23.1.7 de conda-forge en $LLVM ($W/conda/create.log)"; }
+      ln -s clang-23 "$LLVM/bin/clang++"   # lo último: es la marca de que está entero
+    fi ;;
+  esac
   fetch https://github.com/Kitware/CMake/releases/download/v3.31.8/cmake-3.31.8-macos-universal.tar.gz \
         d1449f969c54d5c00886d5b643340d493dfb3c81cb39ee29b35453395c11ebf7 "$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
   # lo que en un Mac con xnu-nvg ya compilado está hecho: las librerías del driver de NVIDIA y nuestro cargador, con
@@ -88,6 +117,7 @@ setup)
   NVG_DRIVER_DIR="$D" NVG_CUDA_CLANG="$LLVM/bin/clang++" bash "$X/native/cuda/build_cuda_dylib.sh"
   [ -z "$de" ] || [ "$(fisico "${de%/*}")" = "$X/build" ] || echo "XNVG_CUDA: aviso: el árbol $S estaba montado para otro clon (${de%/*}) y ahora es de este: lo que se compile con él usará $X/build" >&2
   [ -x "$S/bin/ptxas" ] && [ -x "$S/bin/fatbinary" ] && [ -x "$S/bin/nvg-cuda-clang++" ] || die "el árbol $S no se montó (mira la salida de arriba)"
+  ln -sfn "$LLVM" "$S/llvm"   # el clang de este árbol: lo usa su compilador (bin/nvg-cuda-clang++) y lo mantiene otro setup
   compila || { sin_compilador; die "el árbol quedó montado en $S, pero su compilador de PTX no arranca"; }
   echo "XNVG_CUDA SETUP OK: $S"
   echo "  ahora, en tu proyecto:  $0 cmake -B build && $0 cmake --build build"
@@ -119,7 +149,18 @@ test)
       otool -l "$p" | grep -A2 LC_RPATH | grep -q " path $r " || die "$p no busca las librerías CUDA en $r"
     done
   fi
+  # con un clang que también escribe sm_120a (setup con NVG_CUDA_LLVM), además como lo pide a CMake un proyecto
+  # solo para la serie RTX 50: lo que se empaqueta entonces es código de NVIDIA para esa tarjeta, que no tiene que esperar
+  # a que el driver compile el PTX al cargarlo
+  nuevo=; cpus=$("$S/bin/nvg-cuda-clang++" --target=nvptx64-nvidia-cuda --print-supported-cpus 2>&1 || true)
+  if grep -qw sm_120a <<< "$cpus"; then
+    { CMAKE_TOOLCHAIN_FILE="$S/toolchain.cmake" "$CM" -S "$E" -B "$B/sm120a" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120a-real -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        && "$CM" --build "$B/sm120a"; } > "$B/sm120a.log" 2>&1 || { tail -30 "$B/sm120a.log"; die "el ejemplo no compiló para sm_120a ($B/sm120a.log)"; }
+    grep -Eq -- '--cuda-gpu-arch=sm_120a([ "]|$)' "$B/sm120a/compile_commands.json" || die "pedida la arquitectura 120a-real, el ejemplo no se compila para sm_120a ($B/sm120a/compile_commands.json)"
+    nuevo=1
+  fi
   echo "XNVG_CUDA TEST COMPILADO: el ejemplo, con cmake y con nvcc ($B)"
+  [ -z "$nuevo" ] || echo "XNVG_CUDA TEST COMPILADO también para sm_120a, la serie RTX 50. En una de esas tarjetas: $0 gpu $B/sm120a/example"
   [ "${2:-}" = gpu ] || exit 0
   for p in "$B/cmake/example" "$B/nvcc/example"; do
     "$0" gpu -t 300 "$p" > "$B/run.txt" 2>&1 && rc=0 || rc=$?; tail -3 "$B/run.txt"
@@ -148,5 +189,5 @@ gpu)
   [ -z "$x" ] || { echo "XNVG_CUDA FALLO: la tarjeta dio un error (Xid) mientras corría la orden:" >&2; echo "$x" >&2; exit 99; }
   exit $rc
   ;;
-*) sed -n '3,23p' "$0" | sed 's/^# \{0,1\}//'; [ "${1:-}" = ayuda ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
+*) sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//'; [ "${1:-}" = ayuda ] || [ "${1:-}" = -h ] || [ "${1:-}" = --help ] || exit 2 ;;
 esac

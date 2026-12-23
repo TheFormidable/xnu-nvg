@@ -14,7 +14,7 @@ cat > "$LL/bin/clang++" <<EOF
 for a in "\$@"; do
   case \$a in
     -print-resource-dir) echo "$LL/lib/clang/\${FAKE_CLANG:-19}"; exit 0;;
-    --print-supported-cpus) echo "Available CPUs for this target:"; echo "  sm_80"; echo "  sm_90"; echo "  sm_90a"; [ "\${FAKE_CLANG:-19}" -lt 21 ] || echo "  sm_120"; exit 0;;
+    --print-supported-cpus) echo "Available CPUs for this target:"; echo "  sm_80"; echo "  sm_90"; echo "  sm_90a"; [ "\${FAKE_CLANG:-19}" -lt 20 ] || { echo "  sm_100"; echo "  sm_100a"; echo "  sm_120"; echo "  sm_120a"; }; exit 0;;
   esac
 done
 printf '%s\n' "\$@" > "$T/argv"
@@ -64,8 +64,14 @@ t "with no device architecture given it is sm_90" eval 'has --cuda-gpu-arch=sm_9
 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120
 t "an architecture this clang cannot write becomes its newest" eval 'has --cuda-gpu-arch=sm_90 && no has --cuda-gpu-arch=sm_120 && has -D__CUDA_ARCH_LIST__=900'
 t "and it says so" grep -q 'sm_120.*sm_90' "$T/err"
-FAKE_CLANG=21 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120
-t "an architecture this clang can write is kept" has --cuda-gpu-arch=sm_120
+FAKE_CLANG=20 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120
+t "an architecture this clang can write is kept" eval 'has --cuda-gpu-arch=sm_120 && has -D__CUDA_ARCH_LIST__=1200 && [ ! -s "$T/err" ]'
+FAKE_CLANG=20 run "$D" -x cuda -c k.cu -o k.o -arch=sm_120a
+t "and so is its variant with the features only that architecture has (sm_120a)" eval 'has --cuda-gpu-arch=sm_120a && no has --cuda-gpu-arch=sm_120 && has -D__CUDA_ARCH_LIST__=1200'
+run "$D" -x cuda -c k.cu -o k.o -arch=sm_120a
+t "which a clang that cannot write it replaces by its newest, saying so" eval 'has --cuda-gpu-arch=sm_90 && grep -q "sm_120a.*sm_90" "$T/err"'
+run "$D" -x cuda -c k.cu -o k.o
+t "clang's first CUDA pipeline, not the new offloading driver: that one links device code with nvlink, which does not exist here, and leaves the PTX out" has --no-offload-new-driver
 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_90 --no-cuda-include-ptx=sm_90
 t "CMake's NN-real does not take the PTX out: a card newer than what clang writes runs only that" eval 'has --cuda-gpu-arch=sm_90 && no grep -q -- no-cuda-include-ptx "$T/argv"'
 NVG_CUDA_ARCH=sm_80 run "$D" -x cuda -c k.cu -o k.o
@@ -130,14 +136,20 @@ for f in -S -E -fsyntax-only -M -MM; do
 done
 
 run "$D" -c main.cpp -o main.o
-t "a C++ file is compiled without CUDA options" no grep -q 'cuda' "$T/argv"
+t "a C++ file is compiled without CUDA options" no grep -q 'cuda\|offload' "$T/argv"
 t "macOS: but with the SDK and its libc++" eval 'seq_ -isysroot "$SDK" && seq_ -nostdinc++ -isystem "$SDK/usr/include/c++/v1"'
 
 run "$D" k.o main.o -o prog -lcublas
 t "linking: the tree's libraries" has "-L$S/lib"
 t "linking: the directory the libraries are really in is the rpath" has "-Wl,-rpath,$REAL"
 t "linking, macOS: no chained fixups (Apple's ld fails on CUDA objects) and the SDK" eval 'has -Wl,-no_fixup_chains && seq_ -isysroot "$SDK"'
-t "linking adds nothing for the compiler" no grep -q 'cuda-path\|nostdinc\|-include' "$T/argv"
+t "linking adds nothing for the compiler" no grep -q 'cuda-path\|nostdinc\|-include\|offload' "$T/argv"
+# CMake 4 and later, with clang 20 and later, ask for the device link of the new offloading driver on every CUDA link
+# line; there is none to do here (each object already carries its device code) and nothing that could do it
+run "$D" --offload-link k.o main.o -o prog -lcublas
+t "linking: the new driver's device link CMake 4 asks for is left out, and the link goes on" eval 'no grep -q offload "$T/argv" && has k.o && has -lcublas && has "-L$S/lib"'
+run "$D" -shared --offload-link -Wl,-install_name,@rpath/libk.dylib -o libk.dylib k.o
+t "linking a library: the same" eval 'no grep -q offload "$T/argv" && has -shared && has k.o'
 run "$D" k.o -o prog "-Wl,-rpath,$REAL" -Wl,-no_fixup_chains
 t "linking: an rpath already there is not repeated" [ "$(grep -Fxc -- "-Wl,-rpath,$REAL" "$T/argv")" = 1 ]
 t "linking: nor the fixups option" [ "$(grep -Fxc -- -Wl,-no_fixup_chains "$T/argv")" = 1 ]
@@ -163,10 +175,16 @@ run "$N" -O3 -arch=sm_80 -use_fast_math -c k.cu -o k.o
 t "nvcc compiles through the driver" eval 'has --cuda-gpu-arch=sm_80 && has -ffast-math && has k.cu && has -O3'
 run "$N" k.o -o prog
 t "nvcc links the CUDA runtime itself" has -lcudart
+run "$N" k.cu -o prog
+t "nvcc compiling and linking in one step: the first CUDA pipeline too" eval 'has --no-offload-new-driver && has -lcudart'
 mkdir -p "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin"; printf '#!/bin/sh\necho setup-clang > "%s/argv"\n' "$T" > "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin/clang++"; chmod +x "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin/clang++"
 NVG_CUDA_CLANG= run "$D" --version
 t "with no clang named, the one tools/xnvg-cuda setup put next to the tree" has setup-clang
-rm -rf "$T/cuda-build"
+mkdir -p "$T/cuda-build/LLVM-20.1.7-macOS-X64/bin"; printf '#!/bin/sh\necho setup-clang-20 > "%s/argv"\n' "$T" > "$T/cuda-build/LLVM-20.1.7-macOS-X64/bin/clang++"; chmod +x "$T/cuda-build/LLVM-20.1.7-macOS-X64/bin/clang++"
+ln -s "$T/cuda-build/LLVM-20.1.7-macOS-X64" "$S/llvm"
+NVG_CUDA_CLANG= run "$D" --version
+t "with two of them there, the one setup chose for this tree (its llvm link)" has setup-clang-20
+rm -rf "$T/cuda-build" "$S/llvm"
 NVG_CUDA_CLANG=$T/absent run "$D" -x cuda -c k.cu -o k.o
 t "without a clang it says how to get one" eval '[ "$rc" = 2 ] && grep -q "xnvg-cuda setup" "$T/err"'
 

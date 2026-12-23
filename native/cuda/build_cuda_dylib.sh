@@ -94,9 +94,11 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   [ -n "$K" ] || for k in /usr/local/opt/llvm/bin/clang++ /opt/homebrew/opt/llvm/bin/clang++; do [ -x "$k" ] && { K=$k; break; }; done
   if [ -n "$K" ] && "$K" --print-targets 2>/dev/null | grep -q nvptx64; then
     sdk=$(xcrun --sdk macosx --show-sdk-path)
-    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -std=c++17 -O2 -arch x86_64 -isysroot "$sdk" sdk_axpy_gpu.cu \
+    # --no-offload-new-driver, as the tree's compiler passes it (tools/nvg-cuda-clang++): without it clang 20 and later
+    # pack no PTX, and these two would hold sm_90 code alone, which no newer card runs
+    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 --no-offload-new-driver -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -std=c++17 -O2 -arch x86_64 -isysroot "$sdk" sdk_axpy_gpu.cu \
       -L"$O" -lcudart -Wl,-rpath,"$O" -o "$O/sdk_axpy_gpu" && echo "CUDA_SDK BUILD PASS $S ($("$K" --version | head -1))"
-    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -std=c++17 -O3 -arch x86_64 -isysroot "$sdk" -include "$S/nvg-compat/nvg_cuda_clang_fix.h" sdk_feat_gpu.cu \
+    "$K" -x cuda --cuda-path="$S" --cuda-gpu-arch=sm_90 --no-offload-new-driver -Wno-unknown-cuda-version -D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5 -std=c++17 -O3 -arch x86_64 -isysroot "$sdk" -include "$S/nvg-compat/nvg_cuda_clang_fix.h" sdk_feat_gpu.cu \
       -L"$O" -lcudart -Wl,-rpath,"$O" -o "$O/sdk_feat_gpu" && echo "CUDA_SDK BUILD PASS sdk_feat_gpu"
   else echo "CUDA_SDK SKIP compile test: no clang with the NVPTX target (brew install llvm, or NVG_CUDA_CLANG)"; fi
 else [ $fmt = macho ] && echo "CUDA_SDK SKIP: $S/include or the nvfatbin/nvptxcompiler/cudart dylibs are missing (tools/cuda-toolkit.sh DIR sdk)"; fi

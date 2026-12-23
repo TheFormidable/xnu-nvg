@@ -14,7 +14,9 @@ if(NOT DEFINED CMAKE_CUDA_COMPILER)
   set(CMAKE_CUDA_COMPILER "${_nvg_tree}/bin/nvg-cuda-clang++")
 endif()
 set(CUDAToolkit_ROOT "${_nvg_tree}" CACHE PATH "The xnu-nvg CUDA toolkit tree")
-# The newest architecture clang 19 writes. A newer card runs it: the driver compiles the PTX for the card on load.
+# The newest architecture the default clang (LLVM 19.1.7) writes. A newer card runs it: the driver compiles the PTX for
+# the card on load. With a newer clang, which setup brings when asked (NVG_CUDA_LLVM=20.1.7 or 23.1.7),
+# -DCMAKE_CUDA_ARCHITECTURES=120 (or 120a) packs code for the RTX 50 series itself.
 set(CMAKE_CUDA_ARCHITECTURES 90 CACHE STRING "CUDA device architectures")
 # What "native" means here. CMake would find it out by running a CUDA program on the card while it configures, and
 # that program links the static runtime, which the tree does not have.

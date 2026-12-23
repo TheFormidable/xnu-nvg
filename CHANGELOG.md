@@ -10,6 +10,8 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - En el Mac con la RTX 5050, desde un clon nuevo, lo compilado así corre en la tarjeta: el ejemplo, `test-backend-ops` de llama.cpp (24 832 de 24 832) y Qwen3.5-9B (31/33 capas, 39,9 t/s), sin Xid. Repetido tras reiniciar con los módulos del kernel actualizados: mismo resultado (38,3 t/s).
 - `xnvg-cuda gpu` ya no toma por error de la tarjeta que otro programa busque «Xid» en el registro del sistema. `probar-guia-cuda.sh` usa el modelo que haya en Descargas y apunta la memoria libre de la tarjeta antes de cada prueba.
 - [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md) reescrita para autores de motores: llama.cpp, PolyStrata y Strata.
+- Código propio para la serie RTX 50: `NVG_CUDA_LLVM=20.1.7` o `23.1.7` en `xnvg-cuda setup` trae un clang que escribe sm_120 y sm_120a, y con `-DCMAKE_CUDA_ARCHITECTURES=120` lo compilado lleva código de NVIDIA para esa tarjeta en vez de PTX que el driver compila al cargar. El tope de sm_90 era de clang 19, no de NVIDIA. Compila en la nube (el ejemplo y llama.cpp sin modificar); **no validado físicamente**.
+- El árbol de CUDA trae las cabeceras de NVTX. Con clang 20 o posterior el PTX se sigue guardando junto al código.
 
 ## 22-dic-2026: reinicio19
 

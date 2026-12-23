@@ -68,6 +68,7 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 | Proyecto de ejemplo, con CMake y con `nvcc` | Compila | Compila | Compila y **pasa en la tarjeta**, de las dos formas: 1 048 576 valores iguales a los de la CPU |
 | llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (35 a 48 min) | Compila (21 min con 3 trabajos) y **pasa en la tarjeta**: `test-backend-ops` 24 832 de 24 832 (14 min) y Qwen3.5-9B Q4_K_M, con 31 de 33 capas en la tarjeta, a 38 a 40 t/s. Dos veces, en dos arranques |
 | Ollama **sin modificar** (`v0.40.25`): `ollama`, `llama-server` y `llama-quantize` | Sin probar | Compila (43 min) | Sin probar |
+| El ejemplo y llama.cpp para **sm_120a**, con clang 20.1.7 o 23.1.7 ([código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120)) | Compilan | Sin comprobar | **No validado físicamente** |
 
 En el Mac de GitHub, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
 
@@ -75,7 +76,7 @@ En el Mac con la tarjeta (driver 620.85.02) esta guía se repitió entera desde 
 
 El mismo día se actualizaron nuestros módulos del kernel (el driver de NVIDIA es el mismo) y, tras reiniciar, las tres pruebas de la tarjeta se repitieron con lo ya compilado: el ejemplo pasó de las dos formas, `test-backend-ops` dio otra vez 24 832 de 24 832 (13,6 min) y Qwen generó con 31/33 capas a 38,3 t/s. Ningún Xid. Son dos corridas de cada prueba de tarjeta y una sola de preparar y compilar. Las dos velocidades (39,9 y 38,3 t/s) son de una corrida cada una, la segunda con otra compilación en marcha en el Mac: no sirven para comparar arranques, y ninguna se comparó con la de la ruta manual.
 
-**No validado físicamente:** Ollama compilado así, y cualquier tarjeta que no sea la RTX 5050. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
+**No validado físicamente:** Ollama compilado así, el código propio para sm_120 (compila; no se ha cargado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
 ## Qué está validado en la tarjeta
 
@@ -99,11 +100,34 @@ El mismo día se actualizaron nuestros módulos del kernel (el driver de NVIDIA 
 
 ## Arquitectura de la tarjeta
 
-- Por defecto se compila para **sm_90**, lo validado en la RTX 5050. clang 19 no escribe nada más nuevo, así que el driver compila ese PTX para la tarjeta al cargarlo. Por eso la primera ejecución tarda minutos; luego va a la caché.
+- Por defecto se compila para **sm_90**, lo validado en la RTX 5050. El clang por defecto (LLVM 19.1.7) no escribe nada más nuevo, así que el driver compila ese PTX para la tarjeta al cargarlo. Por eso la primera ejecución tarda minutos; luego va a la caché.
 - Regla de NVIDIA: el PTX de una arquitectura solo sirve para tarjetas de esa capacidad o mayor. Un programa compilado para sm_90 no arranca en una RTX 20, 30 o 40 (sm_75, sm_86, sm_89). Para esas, `-DCMAKE_CUDA_ARCHITECTURES=75` (o `export NVG_CUDA_ARCH=sm_75` sin CMake). **Sin probar:** no tenemos esas tarjetas.
-- El compilador de PTX del driver 620.85.02 acepta sm_75, 80, 86, 87, 89 y 90, también varias a la vez (`"75;89"`). Rechaza sm_50 a sm_72, y con ellas los valores `all` y `all-major` de CMake.
-- `native` vale 90. Una arquitectura más nueva de lo que clang escribe (sm_120) pasa a sm_90, con un aviso.
-- `NN-real` de CMake pide solo el binario, sin PTX. Aquí el PTX se queda siempre: una tarjeta más nueva que sm_90 no puede usar otra cosa.
+- `native` vale 90. Una arquitectura más nueva de lo que escribe el clang del árbol pasa a la más nueva que sí escribe, con un aviso: con el clang por defecto, sm_120 pasa a sm_90.
+- `NN-real` de CMake pide solo el binario, sin PTX. Aquí el PTX se queda siempre: de un programa compilado para sm_90, una tarjeta más nueva no puede usar otra cosa.
+
+### Código propio para la serie RTX 50 (sm_120)
+
+El tope de sm_90 lo pone clang 19, no NVIDIA: el compilador de PTX del driver 620.85.02 genera código para sm_120 y sm_120a. `setup` puede traer un clang más nuevo, que escribe esas arquitecturas:
+
+```sh
+NVG_CUDA_LLVM=20.1.7 ~/xnu-nvg/tools/xnvg-cuda setup        # una vez; o 23.1.7
+~/xnu-nvg/tools/xnvg-cuda cmake -B build -DCMAKE_CUDA_ARCHITECTURES=120
+~/xnu-nvg/tools/xnvg-cuda cmake --build build -j 8
+```
+
+| `NVG_CUDA_LLVM` | Qué clang es | Descarga | Escribe |
+| --- | --- | --- | --- |
+| sin nombrar | LLVM 19.1.7, binario oficial. El validado en la tarjeta | La de siempre | Hasta sm_90. PTX 8.5 |
+| `20.1.7` | El último binario oficial de LLVM para Mac Intel | 1,5 GB más | Además sm_100, sm_120 y sm_120a. PTX 8.7 |
+| `23.1.7` | El de conda-forge (LLVM no publica binario): 13 paquetes, cada uno con su SHA-256, que instala micromamba dentro de `vendor-local` | 90 MB más | Lo mismo, con PTX 8.8, y compila código que el 20 no: `__ldcs`, `__ldcg`, `__stcs` y `__stwt`, por ejemplo |
+
+- El árbol guarda la elección: los `cmake`, `c++` y `setup` siguientes usan ese clang sin nombrarlo. `NVG_CUDA_LLVM=19.1.7` en otro `setup` vuelve al de antes.
+- Qué cambia: el programa lleva código de NVIDIA para esa tarjeta, que el driver no tiene que compilar al cargarlo, y puede usar lo que solo existe ahí. `120a` añade las instrucciones FP4 de Blackwell; llama.cpp cambia 120 por 120a él solo.
+- Ese programa es solo para la serie RTX 50. Sin la opción de arquitectura se sigue compilando para sm_90, también con estos clang.
+- `xnvg-cuda test` compila entonces el ejemplo también para sm_120a y dice cómo ejecutarlo en la tarjeta.
+- Límites. El PTX que escribe clang depende del toolkit, que aquí es CUDA 12.9: lo que pida PTX 9.x (por ejemplo `cvt.rn.bf16x2.e2m1x2`, que pide 9.2) no compila así. Enlazar código de tarjeta entre archivos (`-rdc=true`) sigue sin poderse: no existe `nvlink` para macOS.
+- El compilador de PTX del driver 620.85.02 acepta sm_75, 80, 86 a 90, 100, 103, 110, 120 y 121, las variantes `a` de 90, 100, 103, 120 y 121, y varias a la vez (`"75;89"`). Rechaza sm_50 a sm_72, y con ellas los valores `all` y `all-major` de CMake.
+- **Estado:** compila en la nube, en Linux y con el compilador de NVIDIA: el ejemplo para sm_120a con los dos clang, y llama.cpp sin modificar para sm_120a (una compilación, hecha a medias con cada clang; sus 166 archivos de tarjeta llevan código sm_120 y su PTX). En Mac, sin comprobar todavía. **No validado físicamente:** ese código no se ha cargado aún en la tarjeta.
 
 ## Cómo se portó cada motor
 
@@ -226,7 +250,8 @@ Por qué cada cosa:
 | Síntoma o causa | Arreglo |
 | --- | --- |
 | No existe `nvcc` en macOS | clang de LLVM (el de Apple no tiene NVPTX) con `-x cuda`; `bin/ptxas` y `bin/fatbinary` del árbol llaman a las librerías de NVIDIA |
-| clang no escribe código para tarjetas posteriores a sm_90 | `--cuda-gpu-arch=sm_90`: el driver compila ese PTX para la tarjeta al cargarlo (no es un binario sm_120 nativo) |
+| clang 19 no escribe código para tarjetas posteriores a sm_90 | `--cuda-gpu-arch=sm_90`: el driver compila ese PTX para la tarjeta al cargarlo (no es un binario sm_120 nativo). Con clang 20.1.7 sí se escribe sm_120: ver [Arquitectura de la tarjeta](#arquitectura-de-la-tarjeta) |
+| clang 20 y posteriores no guardan el PTX junto al binario, y clang 23 pasa a enlazar el código de tarjeta con `nvlink`, que no existe en macOS | `--no-offload-new-driver`, y se quita el `--offload-link` que CMake 4 añade al enlazar |
 | clang rechaza libc++ | `-D_ALLOW_UNSUPPORTED_LIBCPP` |
 | Con `-isysroot`, clang toma la versión del SDK de macOS como versión de CUDA y usa la API de lanzamiento antigua | `-Xclang -target-sdk-version=12.5` |
 | `__signbitd` declarado dos veces (SDK de macOS y clang) | `-isystem $S/nvg-compat` (nuestro `math.h`) |
@@ -257,7 +282,7 @@ En el código:
 
 - `__shared__ alignas(N)`: escribirlo como `__attribute__((aligned(N)))`.
 - `__ldcs`, `__ldcg`, `__stcs` y otros intrínsecos que el SDK solo declara para `nvcc`: definirlos o evitarlos.
-- PTX: clang 19 escribe la versión 8.5. Lo que pida 8.6 o instrucciones de Blackwell (TMA, FP4) necesita una ruta alternativa.
+- PTX: clang 19 escribe la versión 8.5. Lo que pida 8.6 o instrucciones de Blackwell (TMA, FP4) necesita una ruta alternativa, o el clang 20.1.7 (PTX 8.7, sm_120a): ver [Arquitectura de la tarjeta](#arquitectura-de-la-tarjeta).
 - CMake dice `Detecting CUDA compiler ABI info - failed`. Es lo esperado y no afecta: esa prueba enlaza el runtime estático de NVIDIA, que no tenemos.
 - clang avisa más que `nvcc`. En llama.cpp salen miles de `-Wpass-failed` (un `#pragma unroll` que no puede aplicar); son avisos, no errores.
 - Si el compilador de PTX de NVIDIA no arranca, `xnvg-cuda` lo dice antes de llamar a CMake y enseña el motivo.
@@ -307,6 +332,6 @@ cd your-engine
 
 - Building needs an Intel Mac with macOS 15 and Apple's Command Line Tools, no NVIDIA card and no driver: GitHub's `macos-15-intel` runner works. Running needs xnu-nvg and the card.
 - Makefiles that call `nvcc`: `eval "$(~/xnu-nvg/tools/xnvg-cuda env)"`, then `make`.
-- Device code is built as `sm_90` PTX and JIT-compiled by the driver for the card. For cards older than the RTX 50 series pass `-DCMAKE_CUDA_ARCHITECTURES=75` (untested). Relocatable device code (`-rdc=true`) is not available.
+- Device code is built as `sm_90` PTX and JIT-compiled by the driver for the card. For cards older than the RTX 50 series pass `-DCMAKE_CUDA_ARCHITECTURES=75` (untested). `NVG_CUDA_LLVM=20.1.7` (or `23.1.7`) at setup brings a clang that writes `sm_120`: `-DCMAKE_CUDA_ARCHITECTURES=120` then packs native code for the RTX 50 series (it builds; not yet run on the card). Relocatable device code (`-rdc=true`) is not available.
 - What you build looks for the CUDA libraries in that xnu-nvg checkout's `build/`: see `tools/motores/empaquetar.sh` to ship it.
 - Status: the example project and unmodified llama.cpp build this way on a GitHub Mac and on the RTX 5050 Mac, and there they **run on the card**: the example matches the CPU, llama.cpp's `test-backend-ops` passes 24,832 of 24,832 and Qwen3.5-9B Q4_K_M generates at 38 to 40 tokens/s with 31 of 33 layers on the card (two runs each, before and after updating our kernel modules). Not validated: Ollama built this way, and any card other than the RTX 5050. `tools/cuda-llama.sh` is the older route, with the same flags by hand.

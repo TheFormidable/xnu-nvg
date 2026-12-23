@@ -106,6 +106,9 @@ if [ $SDK = 1 ]; then
   # cuRAND: only its headers (clang's CUDA wrapper includes curand_mtgp32_kernel.h)
   hdr $P/31/44/193a0e171750ca9f8320626e8a1f2381e4077a65e69e2fb9708bd479e34a/nvidia_curand_cu12-10.3.10.19-py3-none-manylinux_2_27_x86_64.whl \
       49b274db4780d421bd2ccd362e1415c13887c53c214f0d4b761752b8f9f6aa1e curand_mtgp32_kernel.h
+  # NVTX: only its headers, which are the whole of it (with no tool listening, its calls do nothing)
+  hdr $P/86/ed/bb230dce7741f2778ba2ae3e8778fdb8bc58eee9fd95f07bf7b2d18e8081/nvidia_nvtx_cu12-12.9.79-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl \
+      fec150986817f2b4e7eed72ed059f2dcb9ba3856b9a96134e448eac946a6952f nvtx3/nvToolsExt.h
   [ "${NVG_TOOLKIT_NO_CUBLAS:-0}" = 1 ] || hdr $P/7b/ea/9b6c36aef90766eebb4763aded157039e797ae9789c9c216e960d1d3cd47/nvidia_cublas_cu12-12.9.3.13-py3-none-manylinux_2_27_x86_64.whl \
       d7d51055f161b317c7105ddaae90e71eda059026074ffef93cf7cde2886bfe72 cublas_v2.h
   if [ "${NVG_TOOLKIT_NO_EXTRAS:-0}" != 1 ]; then

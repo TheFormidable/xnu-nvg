@@ -2,9 +2,10 @@ name: CUDA sin cambios (xnvg-cuda)
 # tools/xnvg-cuda on GitHub's Intel runner, from a fresh checkout, with no NVIDIA card and no xnu-nvg driver (NVIDIA's
 # compilers run in the loader's compile-only mode): the tool's host test, setup with one command, the example project
 # built as a CMake project and as an nvcc command line, llama.cpp at the commit tools/cuda-llama.sh pins, unmodified,
-# through the toolchain file, and at the end setup once more, to add the libraries the first one left out. It proves
-# that these build; only a card proves that they run (docs/OTROS-MOTORES.md). Nothing is uploaded: it handles NVIDIA
-# binaries.
+# through the toolchain file, and at the end setup once more, to add the libraries the first one left out. A second job
+# does it with each of the other clangs setup can bring (20.1.7 and 23.1.7), which write sm_120: the example and
+# llama.cpp built for the RTX 50 series. It proves that these build; only a card proves that they run
+# (docs/OTROS-MOTORES.md). Nothing is uploaded: it handles NVIDIA binaries.
 on:
   workflow_dispatch:
   push:
@@ -29,7 +30,13 @@ jobs:
         id: setup
         run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/tools/xnvg-cuda" setup   # from another folder, as a project of its own calls it
       - name: Proyecto de ejemplo, con cmake y con nvcc
-        run: tools/xnvg-cuda test
+        run: |
+          tools/xnvg-cuda test
+          # what a binary packs for the card can be read in it: the PTX is text. The two probes the tree's assembly builds
+          # by itself (native/cuda/build_cuda_dylib.sh) and the example hold theirs, which is all an RTX 50 can use of them
+          for p in build/sdk_axpy_gpu build/sdk_feat_gpu vendor-local/cuda-build/example/cmake/libkernels.dylib vendor-local/cuda-build/example/nvcc/libkernels.dylib; do
+            ls -l "$p"; strings -a "$p" | grep -q '^\.target sm_90' || { echo "$p holds no PTX for sm_90"; exit 1; }
+          done
       - name: El ejemplo sin tarjeta (informativo, debe decir REFUSED y terminar)
         continue-on-error: true
         run: |
@@ -78,3 +85,75 @@ jobs:
           done
           ls -l build/cuda_libs_gpu   # the probe that links them all: built only when their headers and libraries are there
           du -sm vendor-local/cuda-build/LLVM-* vendor-local/cuda-build/cmake-* vendor-local/620.85.02 vendor-local/cuda-sdk vendor-local/toolchain build || true   # what the guide says it takes
+      - name: Cabeceras NVTX del árbol
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          # NVTX is its headers: a program that marks ranges builds with them, as host code and inside a .cu file, and with
+          # no tool listening it runs and does nothing
+          printf '#include <nvtx3/nvToolsExt.h>\nint main() { nvtxMarkA("xnvg"); nvtxRangePushA("r"); nvtxRangePop(); return 0; }\n' > "$RUNNER_TEMP/nvtx.cpp"
+          c++ -std=c++17 -I vendor-local/cuda-sdk/include "$RUNNER_TEMP/nvtx.cpp" -o "$RUNNER_TEMP/nvtx" && "$RUNNER_TEMP/nvtx"
+          cp "$RUNNER_TEMP/nvtx.cpp" "$RUNNER_TEMP/nvtx.cu"; tools/xnvg-cuda c++ -std=c++17 -c "$RUNNER_TEMP/nvtx.cu" -o "$RUNNER_TEMP/nvtx.o"
+          echo "XNVG_CUDA NVTX PASS"
+  sm120:
+    # from a fresh checkout too, with each of the other clangs: LLVM 20.1.7, the newest release LLVM builds for Intel
+    # Macs, and 23.1.7, conda-forge's build. They write sm_120, the RTX 50 series, so what is built can pack code for
+    # that card instead of PTX for the driver to compile on load
+    strategy:
+      fail-fast: false
+      matrix:
+        llvm: ['20.1.7', '23.1.7']
+    name: sm120 (clang ${{ matrix.llvm }})
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    env:
+      NVG_TOOLKIT_NO_EXTRAS: 1
+      V: ${{ matrix.llvm }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar todo con ese clang
+        run: |
+          # micromamba, which installs conda-forge's clang, writes in the home folder unless it is given another
+          casa() { for d in "$HOME/.conda" "$HOME/.mamba"; do [ ! -e "$d" ] || find "$d" -exec ls -ld {} +; done 2>/dev/null | cksum; }
+          antes=$(casa)
+          NVG_CUDA_LLVM=$V tools/xnvg-cuda setup
+          [ "$(casa)" = "$antes" ] || { ls -la "$HOME/.conda" "$HOME/.mamba"; echo "setup wrote in the home folder"; exit 1; }
+          # the tree keeps the choice: the orders below do not name it
+          [ "$(basename "$(readlink vendor-local/cuda-sdk/llvm)")" = "LLVM-$V-macOS-X64" ] || { echo "the tree did not keep the clang chosen"; exit 1; }
+          v=$(tools/xnvg-cuda c++ --version | head -1); echo "$v"
+          case $v in *"clang version $V"*) ;; *) echo "the tree's compiler is not clang $V"; exit 1 ;; esac
+          # clang 20 packs no PTX unless told: the probes the assembly builds by itself, for sm_90, have to hold theirs
+          for p in build/sdk_axpy_gpu build/sdk_feat_gpu; do
+            ls -l "$p"; strings -a "$p" | grep -q '^\.target sm_90' || { echo "$p holds no PTX for sm_90"; exit 1; }
+          done
+      - name: Proyecto de ejemplo, también para sm_120a
+        run: |
+          tools/xnvg-cuda test > "$RUNNER_TEMP/test.txt" 2>&1 && rc=0 || rc=$?; cat "$RUNNER_TEMP/test.txt"; [ $rc = 0 ]
+          grep -q 'también para sm_120a' "$RUNNER_TEMP/test.txt" || { echo "the example was not built for sm_120a"; exit 1; }
+          B=vendor-local/cuda-build/example
+          strings -a "$B/cmake/libkernels.dylib" | grep -q '^\.target sm_90' || { echo "the default build holds no PTX for sm_90"; exit 1; }
+          strings -a "$B/sm120a/libkernels.dylib" | grep -q '^\.target sm_120a' || { echo "the sm_120a build holds no PTX for sm_120a"; exit 1; }
+          # with no driver it ends refused, as the sm_90 one does
+          perl -e 'alarm shift; exec @ARGV' 120 "$B/sm120a/example" && rc=0 || rc=$?; echo "rc=$rc"; [ $rc = 4 ]
+      - name: llama.cpp sin modificar, para sm_120
+        run: |
+          L=$RUNNER_TEMP/llama.cpp; c=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)
+          git init -q "$L"; git -C "$L" remote add origin https://github.com/ggml-org/llama.cpp
+          git -C "$L" fetch -q --depth 1 origin "$c"; git -C "$L" checkout -q FETCH_HEAD
+          tools/xnvg-cuda cmake -S "$L" -B "$L/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=ON -DLLAMA_BUILD_SERVER=OFF
+          # llama.cpp turns 120 into 120a by itself (its FP4 kernels need it)
+          grep -o -- '--cuda-gpu-arch=[a-z_0-9]*' "$L/build/compile_commands.json" | sort | uniq -c
+          grep -q -- '--cuda-gpu-arch=sm_120' "$L/build/compile_commands.json" || { echo "llama.cpp is not compiled for sm_120"; exit 1; }
+          tools/xnvg-cuda cmake --build "$L/build" --target llama-completion test-backend-ops -j "$(sysctl -n hw.ncpu)"
+          [ -z "$(git -C "$L" status --porcelain --untracked-files=no)" ] || { git -C "$L" status --short; echo "llama.cpp was modified"; exit 1; }
+          lib=$L/build/bin/libggml-cuda.dylib; ls -l "$lib" "$L/build/bin/llama-completion" "$L/build/bin/test-backend-ops"
+          strings -a "$lib" | grep '^\.target' | sort | uniq -c
+          strings -a "$lib" | grep -q '^\.target sm_120' || { echo "libggml-cuda.dylib holds no PTX for sm_120"; exit 1; }
+          echo "XNVG_CUDA LLAMA BUILD PASS: llama.cpp $c, unmodified, for sm_120 with clang $V"
+      - name: Otro setup, sin nombrar el clang, mantiene el elegido
+        run: |
+          tools/xnvg-cuda setup
+          [ "$(basename "$(readlink vendor-local/cuda-sdk/llvm)")" = "LLVM-$V-macOS-X64" ] || { echo "setup changed the tree's clang"; exit 1; }
+          ls vendor-local/cuda-build | grep -c '^LLVM-' | grep -qx 1 || { ls vendor-local/cuda-build; echo "setup brought another clang"; exit 1; }
+          du -sm vendor-local/cuda-build/LLVM-* vendor-local/cuda-build/cmake-* vendor-local/620.85.02 vendor-local/cuda-sdk vendor-local/toolchain build || true
+          df -g . | tail -1

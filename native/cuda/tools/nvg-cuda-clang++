@@ -12,10 +12,11 @@
 #     refused by name.
 # What the command line already chooses (--cuda-path, -isysroot, -nostdinc++, an rpath) is not chosen again.
 # Environment: NVG_CUDA_CLANG, the clang++ to run (one with the NVPTX target; Apple's has none). Without it, the one
-#              tools/xnvg-cuda setup downloads next to the tree (../cuda-build/LLVM-*).
+#              tools/xnvg-cuda setup chose for the tree (its llvm link), or downloaded next to it (../cuda-build/LLVM-*).
 #              NVG_CUDA_ARCH, the device architecture when the command line names none (sm_90).
 top=$(cd "$(dirname "$0")/.." && pwd); me=${0##*/}
 clang=${NVG_CUDA_CLANG:-}
+[ -n "$clang" ] || [ ! -x "$top/llvm/bin/clang++" ] || clang=$top/llvm/bin/clang++
 if [ -z "$clang" ]; then for c in "$top"/../cuda-build/LLVM-*/bin/clang++; do [ -x "$c" ] && { clang=$c; break; }; done; fi
 [ -n "$clang" ] && [ -x "$clang" ] || { echo "$me: no clang++ with the NVPTX target (NVG_CUDA_CLANG, or the one tools/xnvg-cuda setup downloads)" >&2; exit 2; }
 
@@ -55,6 +56,9 @@ while [ $# -gt 0 ]; do
     -gencode|--generate-code) cuda=1; gencode "${1:-}"; shift ;;
     # CMake's NN-real: the PTX stays in. A card newer than what clang writes can run nothing else of this build
     --no-cuda-include-ptx=*) ;;
+    # CMake 4 and later, with clang 20 and later, on every CUDA link line: the device link of the new offloading driver.
+    # Not used here (see --no-offload-new-driver below): each object already carries its device code
+    --offload-link) ;;
     -x) case ${1:-} in cu|cuda) cuda=1; out+=(-x cuda); shift ;; *) out+=("$a") ;; esac ;;
     -c|-S|-E|-fsyntax-only|-M|-MM) nolink=1; out+=("$a") ;;
     --cuda-path=*) have_path=1; out+=("$a") ;;
@@ -92,7 +96,9 @@ if [ $src = 1 ] && [ $cuda = 1 ]; then
   done
   [ $have_path = 1 ] || out+=("--cuda-path=$top")
   [ $have_list = 1 ] || out+=("-D__CUDA_ARCH_LIST__=$codes")   # nvcc defines it; programs choose host code paths by it
-  out+=(-Wno-unknown-cuda-version -include "$top/nvg-compat/nvg_cuda_clang_fix.h")
+  # clang 20 and later would use their new offloading driver, which links device code with nvlink (NVIDIA ships none
+  # for macOS) and packs no PTX: this is the pipeline every clang has, with the PTX next to the device code
+  out+=(--no-offload-new-driver -Wno-unknown-cuda-version -include "$top/nvg-compat/nvg_cuda_clang_fix.h")
   if [ $mac = 1 ]; then
     # clang takes the macOS SDK's version for CUDA's and would use the old launch ABI: CUDA 12.5 is the newest it knows
     out+=(-D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5)

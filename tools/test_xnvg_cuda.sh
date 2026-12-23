@@ -44,7 +44,8 @@ t "test stops before compiling anything and gives the reason too" eval '[ "$rc" 
 # looks for NVIDIA's driver in the checkout's vendor-local (native/inproc/nvg_loader.c), so the tree's ptxas starts
 # only when the driver that setup prepared can be found from there.
 checkout() {  # checkout DIR
-  mkdir -p "$1/tools" "$1/native/cuda"; cp "$X" "$1/tools/xnvg-cuda"; echo 'VULKAN_TAG="v0"' > "$1/tools/build-independent.sh"
+  mkdir -p "$1/tools" "$1/native/cuda/tools"; cp "$X" "$1/tools/xnvg-cuda"; echo 'VULKAN_TAG="v0"' > "$1/tools/build-independent.sh"
+  cp "$H/../native/cuda/tools/"*.lock "$1/native/cuda/tools/" 2>/dev/null
   cat > "$1/tools/toolchain.sh" <<EOF
 echo toolchain >> "$T/steps"; LLVM_CONFIG=$T/bin/llvm-config
 mkdir -p "\$(cd "\$(dirname "\${BASH_SOURCE[0]}")/.." && pwd -P)/vendor-local/toolchain"
@@ -66,6 +67,7 @@ EOF
   # the tree goes next to the driver the step was given, and its ptxas runs through the loader of the checkout's build
   cat > "$1/native/cuda/build_cuda_dylib.sh" <<EOF
 echo dylibs >> "$T/steps"; r=\$(cd "\$(dirname "\$0")/../.." && pwd -P); s=\$(dirname "\$NVG_DRIVER_DIR")/cuda-sdk; mkdir -p "\$s/bin"
+echo "\$NVG_CUDA_CLANG" > "$T/dylibs-clang"
 cp "$S/bin/nvg-cuda-clang++" "\$s/bin/"; : > "\$s/toolchain.cmake"
 printf '#!/bin/sh\n[ -e "%s/vendor-local/620.85.02/libcuda.so.620.85.02" ] || { echo "NVG_INPROC REFUSED open %s/build/../vendor-local/620.85.02: No such file or directory" >&2; exit 1; }\necho "PTX compiler API 13.5"\n' "\$r" "\$r" > "\$s/bin/ptxas"
 cp "\$s/bin/ptxas" "\$s/bin/fatbinary"; chmod +x "\$s/bin/ptxas" "\$s/bin/fatbinary"
@@ -89,10 +91,19 @@ EOF
 cat > "$M/tar" <<EOF
 #!/bin/sh
 case \$(cat "\$2") in
-LLVM*) p=LLVM-19.1.7-macOS-X64/bin/clang++ ;;
+LLVM*) p=\$(cat "\$2"); p=\${p%.tar.xz}/bin/clang++ ;;
 cmake*) p=cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake ;;
+micromamba*) p=bin/micromamba ;;
 esac
 mkdir -p "\$4/\${p%/*}"; : > "\$4/\$p"
+[ "\$p" != bin/micromamba ] || { cp "$T/micromamba" "\$4/\$p"; chmod +x "\$4/\$p"; }
+EOF
+cat > "$T/micromamba" <<EOF
+#!/bin/sh
+printf '%s\n' "\$@" > "$T/mamba.argv"; echo "\$HOME" > "$T/mamba.home"; echo run >> "$T/mamba.runs"
+while [ \$# -gt 1 ]; do [ "\$1" != -p ] || d=\$2; shift; done
+mkdir -p "\$d/bin"; : > "\$d/bin/clang-23"; chmod +x "\$d/bin/clang-23"
+[ ! -e "$T/mamba-fail" ] || { echo "critical libmamba Found incorrect downloads. Aborting"; exit 1; }
 EOF
 cat > "$M/git" <<EOF
 #!/bin/sh
@@ -138,6 +149,35 @@ t "after which cmake there runs with the checkout's own tree" eval '[ "$rc" = 0 
 R3=$T/repo3; checkout "$R3"; mkdir "$R3/vendor-local"
 setup "$R3" NVG_VENDOR_ROOT="$T/v3"
 t "a checkout with a vendor-local of its own refuses to keep everything in another folder, before doing anything: its programs would look for the driver in the first (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps$got" ] && [ ! -e "$T/v3" ] && grep -q "NVG_VENDOR_ROOT" "$T/err"'
+
+# the clang that compiles CUDA: 19.1.7, or with NVG_CUDA_LLVM the other LLVM release that has a build for Intel Macs,
+# 20.1.7, which also writes sm_100 and sm_120. The tree keeps the choice (its llvm link) for its compiler and for a
+# later setup
+R5=$T/repo5; checkout "$R5"; L5=$(cd "$R5" && pwd -P)/vendor-local; tree5() { readlink "$L5/cuda-sdk/llvm" 2>/dev/null; }
+setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5"
+t "setup with no clang named downloads 19.1.7, and the tree says which one is its own (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && echo "$got" | grep -q "^LLVM-19.1.7-macOS-X64.tar.xz " && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
+setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=20.1.7
+t "NVG_CUDA_LLVM=20.1.7 downloads that one, and it becomes the tree's (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ "$got" = "LLVM-20.1.7-macOS-X64.tar.xz " ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64" ]'
+t "and the tree is put together and checked with it" eval '[ "$(cat "$T/dylibs-clang")" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64/bin/clang++" ]'
+setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5"
+t "setup again without naming one keeps the tree's (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64" ] && [ "$(cat "$T/dylibs-clang")" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64/bin/clang++" ]'
+setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=19.1.7
+t "and naming the other goes back to it without downloading it again (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
+setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=21.1.8
+t "a release there is no build of for Intel Macs is refused before doing anything, naming the three there are (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps$got" ] && grep -q "19\.1\.7" "$T/err" && grep -q "20\.1\.7" "$T/err" && grep -q "23\.1\.7" "$T/err" && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
+# 23.1.7: LLVM publishes no build of it for Intel Macs; conda-forge does. The tool brings micromamba (by its hash) and
+# has it install the packages of the list in the repository (each by its hash), all inside cuda-build
+LOCK=$H/../native/cuda/tools/llvm-23.1.7-osx-64.lock; C23=$L5/cuda-build/LLVM-23.1.7-macOS-X64
+t "the list of clang 23.1.7: conda-forge packages for Intel Macs, each with its SHA-256, the compiler last" eval '[ "$(grep -c "^https://conda.anaconda.org/conda-forge/\(osx-64\|noarch\)/[^#]*\.conda#sha256:[0-9a-f]\{64\}\$" "$LOCK")" = 13 ] && [ "$(grep -vc "^#\|^@EXPLICIT\$\|^https://" "$LOCK")" = 0 ] && tail -1 "$LOCK" | grep -q "/clang-23-23\.1\.7-"'
+rm -f "$T/mamba.runs"; touch "$T/mamba-fail"
+setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=23.1.7
+t "NVG_CUDA_LLVM=23.1.7, when a package does not arrive whole: setup stops there, shows what micromamba said, and leaves no half clang behind nor changes the tree's (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps" ] && [ "$got" = "micromamba-2.10.0-1.tar.bz2 " ] && grep -q "conda-forge" "$T/err" && cat "$T/out" "$T/err" | grep -q "incorrect downloads" && [ ! -e "$C23" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
+rm -f "$T/mamba-fail" "$T/mamba.runs"
+setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=23.1.7
+t "NVG_CUDA_LLVM=23.1.7 brings it with the list of the repository and becomes the tree's, without downloading micromamba again (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$C23" ] && [ -x "$C23/bin/clang++" ] && grep -Fxq -- "$(cd "$R5" && pwd -P)/native/cuda/tools/llvm-23.1.7-osx-64.lock" "$T/mamba.argv" && [ "$(cat "$T/dylibs-clang")" = "$C23/bin/clang++" ]'
+t "micromamba keeps to cuda-build: its packages, its settings and its HOME, with no settings of the user (home: $(cat "$T/mamba.home" 2>/dev/null))" eval 'case $(cat "$T/mamba.home") in "$L5/cuda-build/"*) true ;; *) false ;; esac && grep -Fxq -- --no-rc "$T/mamba.argv" && grep -Fxq -- --no-env "$T/mamba.argv" && grep -q "^$L5/cuda-build/" <<< "$(grep -A1 -Fx -- -r "$T/mamba.argv" | tail -1)" && [ ! -e "$T/home5/.conda" ] && [ ! -e "$T/home5/.mamba" ]'
+setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5"
+t "setup again keeps it and does not run micromamba again (fetched: $got; runs: $(wc -l < "$T/mamba.runs" | tr -d " "))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$C23" ] && [ "$(wc -l < "$T/mamba.runs" | tr -d " ")" = 1 ]'
 
 # gpu: one command at a time on the card. Here the lock is a folder of the test, `log` (the system log) is a stand-in
 # that prints what the test left in $T/xid, and the wait between two looks at the lock is the test's. Like the real one,
@@ -191,8 +231,10 @@ t "without a command it says how to use it, and takes nothing" eval '[ "$rc" != 
 printf '#!/bin/sh\n[ ! -d "$NVG_GPU_LOCK" ] || echo held >> "%s/held"\necho "CUDA_EXAMPLE PASS n=1"\n' "$T" > "$T/example"; chmod +x "$T/example"
 cat > "$T/bin/cmake" <<EOF
 #!/bin/sh
-[ "\$1" != --build ] || cp "$T/example" "\$2/example"
-while [ \$# -gt 1 ]; do [ "\$1" != -B ] || { mkdir -p "\$2"; echo ' --cuda-gpu-arch=sm_90 ' > "\$2/compile_commands.json"; }; shift; done
+echo "\$*" >> "$T/cmake.all"
+[ "\$1" != --build ] || { case \$2 in */sm120a) [ ! -e "$T/fail120" ] || exit 1 ;; esac; cp "$T/example" "\$2/example"; }
+a=sm_90; for x; do [ "\$x" != -DCMAKE_CUDA_ARCHITECTURES=120a-real ] || a=sm_120a; done
+while [ \$# -gt 1 ]; do [ "\$1" != -B ] || { mkdir -p "\$2"; echo " --cuda-gpu-arch=\$a " > "\$2/compile_commands.json"; }; shift; done
 EOF
 cat > "$S/bin/nvcc" <<EOF
 #!/bin/sh
@@ -204,6 +246,19 @@ chmod +x "$S/bin/nvcc"
 mkdir "$T/nomac"; printf '#!/bin/sh\necho Linux\n' > "$T/nomac/uname"; chmod +x "$T/nomac/uname"
 PATH="$T/nomac:$PATH" NVG_GPU_LOCK="$G" NVG_GPU_POLL=0 NVG_GPU_TRIES=2 run "$X" test gpu
 t "test gpu runs the example built with cmake and the one built with nvcc, each with the card taken" eval '[ "$rc" = 0 ] && grep -q "TEST GPU PASS" "$T/out" && [ "$(grep -c held "$T/held" 2>/dev/null)" = 2 ] && [ ! -e "$G" ]'
+# test with a tree whose clang also writes sm_120a (setup with NVG_CUDA_LLVM=20.1.7): the example is built for the RTX 50
+# series too, the way a project for those cards alone asks CMake for it. The tree's compiler is asked what it writes.
+cat > "$S/bin/nvg-cuda-clang++" <<EOF
+#!/bin/sh
+for a; do [ "\$a" != --print-supported-cpus ] || { echo "  sm_90"; [ ! -e "$T/clang20" ] || { echo "  sm_120"; echo "  sm_120a"; }; exit 0; }; done
+EOF
+rm -f "$T/cmake.all"; PATH="$T/nomac:$PATH" run "$X" test
+t "test with a clang that writes up to sm_90 builds the example for nothing newer" eval '[ "$rc" = 0 ] && grep -q "TEST COMPILADO" "$T/out" && no grep -q 120 "$T/cmake.all" "$T/out"'
+: > "$T/clang20"; rm -f "$T/cmake.all"; PATH="$T/nomac:$PATH" run "$X" test
+t "test with a clang that writes sm_120a also builds the example for it, asked as CMake projects do (120a-real), and says so" eval '[ "$rc" = 0 ] && grep -q -- "-B .*/sm120a .*-DCMAKE_CUDA_ARCHITECTURES=120a-real" "$T/cmake.all" && grep -q -- "--build .*/sm120a" "$T/cmake.all" && grep -q "TEST COMPILADO.*sm_120a" "$T/out"'
+: > "$T/fail120"; PATH="$T/nomac:$PATH" run "$X" test
+t "and when that build fails, test fails and names it" eval '[ "$rc" != 0 ] && grep -q "sm_120a" "$T/err" && no grep -q "TEST COMPILADO" "$T/out"'
+rm -f "$T/clang20" "$T/fail120"
 
 # probar-guia-cuda.sh: the whole guide in one go, in a folder of its own. xnu-nvg and llama.cpp are cloned from two
 # stand-in repositories of the test; the xnvg-cuda of the first only notes what it was asked, and fails when told to.
