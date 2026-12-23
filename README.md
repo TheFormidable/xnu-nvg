@@ -182,7 +182,7 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ### Instalación fácil (un comando)
 
-Requisitos: macOS 15.8.3 (24H241), una NVIDIA RTX (Turing o posterior) y el USB de OpenCore conectado. Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque actual ya va sobre 620.85.02; el paquete en sí está sin probar en el Mac.
+Requisitos: macOS 15.8.3 (24H241), una sola GeForce RTX 50 (Blackwell; probada la RTX 5050) y el USB de OpenCore conectado (`sudo tools/xnvg comprobar` lo verifica sin instalar; notas de la versión previa en [docs/NOTAS-v0.1.0.md](docs/NOTAS-v0.1.0.md)). Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque actual ya va sobre 620.85.02; el paquete en sí está sin probar en el Mac.
 
 - **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>.pkg`. No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
@@ -200,7 +200,7 @@ Luego reinicia desde el menú Apple, pulsa F12 y elige la USB. Todo lo demás lo
 | `sudo xnvg volver` | vuelve a la versión anterior |
 | `sudo xnvg quitar` | quita todo (el USB vuelve a su perfil guardado) |
 
-Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el driver. Comprueba antes de cambiar nada (macOS, tarjeta NVIDIA, sumas SHA-256 del paquete, USB escribible) y escribe solo los boot-args y AMFI en el `config.plist` del USB, con copia. Para hacer el paquete en el Mac: `tools/paquete.sh build/reinicioN-usb VERSIÓN` (crea `.tar.gz`, `.pkg` y sus sumas en `build/paquete/`). Prueba sin Mac: `tools/install/test_xnvg.sh`.
+Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el driver. Comprueba antes de cambiar nada (macOS 24H241, GPU RTX 50, USB con OpenCore y Lilu, sumas SHA-256 del paquete, USB escribible) y escribe solo los boot-args y AMFI en el `config.plist` del USB, con copia. Para hacer el paquete en el Mac: `tools/paquete.sh build/reinicioN-usb VERSIÓN` (crea `.tar.gz`, `.pkg` y sus sumas en `build/paquete/`). Prueba sin Mac: `tools/install/test_xnvg.sh`.
 
 ### Compilar el paquete (un comando, cualquier Mac Intel)
 
@@ -210,7 +210,7 @@ No hace falta GPU, Homebrew, MacPorts ni ninguna máquina concreta, solo Xcode 2
 git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git && cd xnu-nvg && tools/compilar.sh
 ```
 
-Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`; el `.pkg` y las sumas quedan en la misma carpeta. Si en `~/xnu-nvg-signing` hay una cadena B2 (`tools/make_amfi_anchor.sh`), firma con ella y AMFI queda encendido. Si no, firma ad hoc y `xnvg instalar` pone AMFI apagado en boot-args. Sin Mac: en GitHub, Actions › «Compilar paquete» › Run workflow (runner Intel de GitHub). El runner solo comprueba que compila: no sube ni publica el paquete. **Ojo:** el paquete incluye bibliotecas y firmware propietarios de NVIDIA (sección 8).
+Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`; el `.pkg` y las sumas quedan en la misma carpeta. Si en `~/xnu-nvg-signing` hay una cadena B2 (`tools/make_amfi_anchor.sh`), firma con ella y AMFI queda encendido. Si no, firma ad hoc y `xnvg instalar` pone AMFI apagado en boot-args. Sin Mac: en GitHub, Actions › «Compilar paquete» › Run workflow (runner Intel de GitHub). El runner solo comprueba que compila: no sube ni publica el paquete. El paquete no lleva bibliotecas ni firmware de NVIDIA.
 
 ### Instalación pieza a pieza (desarrollo)
 

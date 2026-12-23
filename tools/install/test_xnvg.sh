@@ -17,4 +17,22 @@ out=$(FAKE_XID=3 run); chk "xid" "3 errores de GPU"
 out=$(FAKE_BA="amfi_get_out_of_my_way=1" run); chk "amfi" "AMFI apagado"
 out=$(FAKE_BUILD=25A1 run); chk "build" "solo está validado 24H241"
 out=$(PATH=$F:/usr/bin:/bin bash "$X/tools/xnvg" nada 2>&1); chk "orden desconocida" "orden desconocida"
+# compatible: the supported Mac passes; each unsupported thing is refused with its reason
+V=$T/usb; mkdir -p "$V/EFI/OC/Kexts/Lilu.kext"; : > "$V/EFI/OC/config.plist"
+mk uname 'echo ${FAKE_ARCH:-x86_64}'
+mk ioreg 'for g in ${FAKE_GPUS-832d0000}; do printf "+-o GFX@0  <class IOPCIDevice>\n    {\n      \"vendor-id\" = <de100000>\n      \"device-id\" = <$g>\n      \"class-code\" = <00000300>\n    }\n"; done
+printf "+-o HDA@0  <class IOPCIDevice>\n      \"vendor-id\" = <de100000>\n      \"device-id\" = <be220000>\n      \"class-code\" = <00030400>\n"'
+mk diskutil 'case "$1" in list) echo "   1:  EFI EFI  200 MB  disk2s1";; info) echo "   Mount Point:  '"$V"'"; echo "   Protocol:  ${FAKE_PROTO:-USB}";; esac'
+mk PlistBuddy 'case "$2" in *NVRAM:Delete*) echo "${FAKE_DEL-boot-args}";; *) echo "  BundlePath = ${FAKE_KADD-Lilu.kext}";; esac'
+comp() { PATH=$F:/usr/bin:/bin XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; eval "$(sed -n "/^usb_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p" "$0")"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
+out=$(comp); chk "compatible: RTX 5050" "^SI$"
+out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "solo vale 15.8.3"
+out=$(FAKE_ARCH=arm64 comp); chk "rechaza arm64" "no es x86_64"
+out=$(FAKE_GPUS=841f0000 comp); chk "rechaza GPU no RTX 50" "0x1f84: solo se admite"
+out=$(FAKE_GPUS= comp); chk "rechaza sin NVIDIA" "no hay ninguna tarjeta"
+out=$(FAKE_GPUS="832d0000 852b0000" comp); chk "rechaza dos GPU" "hay 2 tarjetas"
+out=$(FAKE_PROTO=SATA comp); chk "rechaza EFI no USB" "USB externo"
+out=$(FAKE_DEL=csr-active-config comp); chk "rechaza sin NVRAM Delete" "NVRAM > Delete"
+out=$(FAKE_KADD=Otro.kext comp); chk "rechaza sin Lilu" "falta Lilu"
+
 [ $fail = 0 ] && echo "TEST_XNVG PASS" || { echo "TEST_XNVG FAIL"; exit 1; }

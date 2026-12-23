@@ -6,6 +6,7 @@
 #   sudo xnvg instalar [DIR] todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
 #                            baja de NVIDIA lo que es de NVIDIA (.run con SHA-256; vale uno ya en Descargas), firmware, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
+#   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
 #   xnvg normal              quita los ajustes NVG_* forzados (copia en env.txt.antes-normal): valores validados
@@ -77,18 +78,45 @@ estado() {
   elif [ $NAV -gt 0 ]; then echo "${A}Funciona con $NAV avisos.${N}"; else echo "${G}Todo bien.${N}"; fi
 }
 
+# What has been validated; anything else is refused (an unknown GPU or macOS build can hang or panic the machine)
+nvidia_gpus() { # one PCI device id (hex) per NVIDIA display controller
+  ioreg -r -c IOPCIDevice -d 1 -w 0 2>/dev/null | awk '
+    function hex(s) { sub(/.*</, "", s); sub(/>.*/, "", s); return s }
+    function flush() { if (v == "de100000" && substr(c, 5, 2) == "03") print substr(d, 3, 2) substr(d, 1, 2); v = d = c = "" }
+    /\+-o / { flush() } /"vendor-id"/ { v = hex($0) } /"device-id"/ { d = hex($0) } /"class-code"/ { c = hex($0) } END { flush() }'
+}
+compatible() { # [usb]: every reason why this Mac is not supported, one line each; "usb" also checks the OpenCore stick
+  local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
+  no() { echo "${R}NO COMPATIBLE${N} $*"; bad=1; }
+  [ "$(uname -m)" = x86_64 ] || no "este Mac no es x86_64"
+  b=$(sw_vers -buildVersion); [ "$b" = 24H241 ] || no "macOS $(sw_vers -productVersion) ($b): solo vale 15.8.3 (24H241)"
+  g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
+  if [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
+  elif [ "$n" != 1 ]; then no "hay $n tarjetas NVIDIA: solo está probado con una"
+  elif [ $((16#$g)) -lt $((16#2B80)) ] || [ $((16#$g)) -gt $((16#2FFF)) ]; then
+    no "GPU NVIDIA 0x$g: solo se admite GeForce RTX 50 (Blackwell); probado en RTX 5050"
+  fi
+  if [ "${1:-}" = usb ]; then
+    if V_EFI=$(usb_efi); then
+      local c=$V_EFI/EFI/OC/config.plist
+      [ -w "$c" ] || no "$V_EFI está en solo lectura (¿sin sudo?)"
+      [ "$(diskutil info "$V_EFI" | sed -n 's/^ *Protocol: *//p')" = USB ] || no "OpenCore tiene que arrancar desde un USB externo"
+      "$PB" -c 'Print :NVRAM:Delete:7C436110-AB2A-4BBB-A880-FE41995C9F82' "$c" 2>/dev/null | grep -q boot-args \
+        || no "el config.plist no tiene boot-args en NVRAM > Delete"
+      "$PB" -c 'Print :Kernel:Add' "$c" 2>/dev/null | grep -q 'BundlePath = Lilu.kext' && [ -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ] \
+        || no "falta Lilu.kext en OpenCore (Kernel > Add)"
+    else no "no encuentro un USB con OpenCore conectado"; fi
+  fi
+  return $bad
+}
+comprobar() { root comprobar; compatible usb || die "este equipo no es compatible; no se ha cambiado nada"; ok "equipo compatible. Para instalar: sudo $0 instalar"; }
 preflight() { # DIR: everything checked before anything changes
   local d=$1 p; [ -d "$d" ] || die "no hay paquete que instalar ($d). Compila primero o descarga la versión publicada"
-  [ "$(uname -m)" = x86_64 ] || die "solo Mac x86_64 (hackintosh)"
-  [ "$(sw_vers -buildVersion)" = 24H241 ] || echo "AVISO: macOS $(sw_vers -buildVersion); solo está validado 24H241"
-  ioreg -r -c IOPCIDevice -d 1 -w 0 2>/dev/null | grep -q '"vendor-id" = <de100000>' || die "no hay ninguna tarjeta NVIDIA en el bus PCI"
+  local usb=""; [ -d "$d/nvgrm" ] && usb=usb
+  compatible $usb || die "este equipo no es compatible; no se ha cambiado nada"
   [ "$(csrutil status 2>/dev/null | grep -c enabled)" = 0 ] || echo "AVISO: SIP parece activo; el USB de OpenCore lo ajusta al arrancar"
   if [ -f "$d/SHA256SUMS" ]; then (cd "$d" && shasum -a 256 -c --quiet SHA256SUMS) || die "las sumas de $d no cuadran: paquete dañado"; fi
   for p in nvga nvgfb nvgmetal nvgrm; do [ -d "$d/$p" ] || echo "AVISO: el paquete no trae $p (se queda lo instalado)"; done
-  if [ -d "$d/nvgrm" ]; then
-    V_EFI=$(usb_efi) || die "no encuentro el USB de OpenCore conectado"
-    [ -w "$V_EFI/EFI/OC/config.plist" ] || die "$V_EFI está en solo lectura"
-  fi
 }
 
 instalar() {
@@ -197,7 +225,8 @@ case "${1:-estado}" in
   volver|vuelta-atras) volver ;;
   quitar|desinstalar) quitar ;;
   informe) informe ;;
+  comprobar) comprobar ;;
   normal) normal ;;
-  ayuda|-h|--help) sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "orden desconocida: $1"; sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  ayuda|-h|--help) sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "orden desconocida: $1"; sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -1,0 +1,69 @@
+# xnu-nvg v0.1.0 (versión previa) — BORRADOR, sin publicar
+
+Drivers NVIDIA para macOS en PC (hackintosh). Es una versión de prueba: puede colgar el equipo. Úsala solo si tienes
+un disco que arranque sin ella y copia de tus datos.
+
+## Requisitos
+
+| | |
+|---|---|
+| macOS | 15.8.3 (24H241), x86_64. Ninguna otra versión |
+| GPU | Una sola NVIDIA GeForce RTX 50 (Blackwell). Probada solo la RTX 5050 |
+| Arranque | OpenCore en una **USB externa**, con Lilu y con `boot-args` en `NVRAM > Delete` |
+| Red y disco | ~400 MB del driver oficial de NVIDIA 620.85.02 y ~6 GB libres |
+
+El instalador comprueba esto y se niega si no se cumple. Para comprobar sin instalar nada: `sudo tools/xnvg comprobar`.
+
+## Equipo probado
+
+Un único equipo: Ryzen 5 5500, RTX 5050, monitor MSI MP242L (1080p) por HDMI, macOS 15.8.3, OpenCore 1.x en USB.
+El paquete en sí todavía no se ha instalado en ningún equipo desde cero.
+
+## Instalar
+
+```bash
+tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnvg comprobar && sudo ./instalar.command
+```
+
+Después reinicia, pulsa F12 y elige la USB. Comprueba con `xnvg estado`.
+
+El paquete no lleva nada de NVIDIA: el instalador baja el `.run` oficial (o usa el de Descargas), verifica su SHA-256 y
+saca de él bibliotecas y firmware. Al instalar aceptas la licencia de NVIDIA. AMFI queda encendido: se crea una clave
+de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
+
+## Apagado por defecto o fuera
+
+- **Audio HDMI/DisplayPort:** no va en el paquete (activarlo colgaba el equipo).
+- **HiDPI y HDR10:** apagados, sin validar. No los enciendas.
+- **CUDA:** cuBLAS, cuDNN y el resto del toolkit no van incluidos (`tools/cuda-toolkit.sh`).
+
+## Fallos conocidos
+
+- No hay sonido por el monitor (HDMI/DP).
+- Imagen al desconectar y reconectar el cable HDMI: arreglo sin confirmar; hubo un cuelgue.
+- Suspensión, varios monitores, rotación y arrancar sin monitor: sin validar.
+- No Man's Sky con fallos de malla y color.
+- Safari no usa la GPU. No hay Frame Generation ni ASTC.
+
+## Volver atrás
+
+1. Sin terminal y en cualquier momento: reinicia, F12 y arranca el **disco interno** (no carga el driver).
+2. `sudo xnvg volver`: deja lo que había antes de la última instalación.
+3. `sudo xnvg quitar`: quita xnu-nvg y devuelve la USB a su perfil guardado.
+
+Cada cambio del `config.plist` deja una copia al lado en la USB.
+
+## Avisar de fallos
+
+Abre una incidencia en <https://github.com/TheFormidable/xnu-nvg/issues> con:
+
+1. El archivo que genera `xnvg informe` (va al Escritorio; quita serie, usuario y MAC, pero revísalo antes de subirlo).
+2. Placa, CPU, GPU, monitor y conexión, y versión de OpenCore.
+3. Qué hacías, la hora exacta y si se colgó, reinició o solo fue la app. Una foto de la pantalla si hay pánico.
+
+Si el equipo se colgó: arranca de nuevo con la USB y ejecuta `xnvg informe` cuanto antes.
+
+## Antes de publicar (quitar esta sección)
+
+- Licencia del proyecto sin elegir.
+- Instalación del paquete sin probar en ningún Mac.
