@@ -77,6 +77,15 @@ static inline int nvgfb_dtrot_verdict(const struct nvgfb_dtrot_req *r, const str
     return idx;
 }
 
+/* HiDPI without being asked (no nvgfbhidpi boot-arg): 4K and wider, or 1440p-class at 150 pixels per inch or more
+ * (nat_w and width_mm: the EDID's preferred width and image width; 0 mm = not given). macOS does the same: scaled
+ * HiDPI sizes are for dense panels, not for a 1080p or 27" 1440p desktop monitor. */
+static inline int nvgfb_hidpi_wanted(uint32_t nat_w, uint32_t width_mm)
+{
+    if (nat_w >= 3840u) return 1;
+    return nat_w >= 2560u && width_mm && (uint64_t)nat_w * 254u >= 1500u * (uint64_t)width_mm;
+}
+
 /* The size WindowServer draws for a rotated timing: the turned raster. */
 static inline void nvgfb_dtrot_desktop(uint32_t raster_w, uint32_t raster_h, uint32_t scaler_flags, uint32_t *w, uint32_t *h)
 {

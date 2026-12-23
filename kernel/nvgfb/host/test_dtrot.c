@@ -47,6 +47,16 @@ int main(void)
     CHECK(w == 1080 && h == 1920);
     nvgfb_dtrot_desktop(1920, 1080, NVGFB_SCALE_INVERT_X | NVGFB_SCALE_INVERT_Y, &w, &h);
     CHECK(w == 1920 && h == 1080);
+    /* HiDPI on its own only on a dense panel (EDID preferred width and size in mm) */
+    CHECK(!nvgfb_hidpi_wanted(1920, 527));    /* 24" 1080p, 93 ppi */
+    CHECK(!nvgfb_hidpi_wanted(2560, 597));    /* 27" 1440p, 109 ppi */
+    CHECK(!nvgfb_hidpi_wanted(1920, 344));    /* 15.6" 1080p, 142 ppi, under 2560 wide */
+    CHECK(nvgfb_hidpi_wanted(3840, 597));     /* 27" 4K */
+    CHECK(nvgfb_hidpi_wanted(3840, 710));     /* 32" 4K */
+    CHECK(nvgfb_hidpi_wanted(3840, 0));       /* 4K with no size in the EDID */
+    CHECK(nvgfb_hidpi_wanted(2560, 345));     /* 15.6" 1440p, 188 ppi */
+    CHECK(!nvgfb_hidpi_wanted(2560, 0));
+    CHECK(!nvgfb_hidpi_wanted(0, 0));
     printf("test_dtrot: %d/%d\n", checks - fails, checks);
     return fails != 0;
 }

@@ -175,7 +175,14 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fCurVis = false, fCurSent = false;
     bool fNoGamma = true, fNoCursor = true;         /* gamma: boot-arg nvgfbgamma=1; cursor: on unless nvgfbcursor=0 */
     bool fVrrArg = false;                           /* boot-arg nvgfbvrr=1: variable refresh is offered to IOGraphics */
-    bool fHidpiArg = false;                         /* boot-arg nvgfbhidpi=1 (with nvgfbxform): HiDPI desktops */
+    int fHidpiArg = 0;   /* boot-arg nvgfbhidpi (with nvgfbxform): 1 HiDPI desktops, 0 none, -1 by the panel */
+    bool hidpiOn(const struct nvgfb_display *p) const
+    {
+        if (fHidpiArg >= 0) return fHidpiArg == 1;
+        if (!p || p->native >= p->nmodes) return false;
+        const struct nvgfb_mode *m = &p->modes[p->native];
+        return nvgfb_hidpi_wanted(m->width, (uint32_t)m->kmode.timings.widthMM) != 0;
+    }
     bool fXformArg = false;                         /* boot-arg nvgfbxform=1: rotation composited by WindowServer (nvgfb_dtrot.h) */
     /* rotated detailed timings CoreDisplay proposed and this driver took (setDetailedTimings). The head scans the
      * raster mode they are built on, unrotated; WindowServer turns the desktop into it. The base mode is matched again
@@ -527,7 +534,7 @@ bool NVGFramebuffer::start(IOService *provider)
     fNoCursor = PE_parse_boot_argn("nvgfbcursor", &cursorArg, sizeof cursorArg) && cursorArg == 0;
     fVrrArg = nvgfbArgIs1("nvgfbvrr");
     fXformArg = nvgfbArgNot0("nvgfbxform");
-    fHidpiArg = fXformArg && nvgfbArgIs1("nvgfbhidpi");
+    { int v = -1; fHidpiArg = fXformArg ? (PE_parse_boot_argn("nvgfbhidpi", &v, sizeof v) ? (v == 1 ? 1 : 0) : -1) : 0; }
     fHdrArg = nvgfbArgIs1("nvgfbhdr");   /* off until it has been seen on a screen */
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
@@ -1692,7 +1699,7 @@ NvU32 NVGFramebuffer::dtBase(const IODetailedTimingInformationV2 &t, const char 
     }
     struct nvgfb_dtrot_req r;
     dtReq(t, &r);
-    const bool hi = fHidpiArg && p->native < p->nmodes;
+    const bool hi = hidpiOn(p) && p->native < p->nmodes;
     const int k = nvgfb_dtrot_verdict(&r, ras, n, hi ? p->modes[p->native].width : 0, hi ? p->modes[p->native].height : 0, why);
     return k < 0 ? NVGFB_NO_INDEX : map[k];
 }
@@ -1959,7 +1966,7 @@ IOReturn NVGFramebuffer::getPixelInformation(IODisplayModeID mode, IOIndex depth
         const int ds = dtSlot(mode ? mode : fCurDtId);
         if (ds >= 0 && (mode || fCurDtId)) {
             nvgfb_dtrot_desktop(m->width, m->height, fDt[ds].scalerFlags, &aw, &ah);
-            const bool hi = fHidpiArg && !(fDt[ds].scalerFlags & NVGFB_SCALE_ROTATE_MASK) &&
+            const bool hi = hidpiOn(activeDisplay()) && !(fDt[ds].scalerFlags & NVGFB_SCALE_ROTATE_MASK) &&
                             fDt[ds].horizontalScaled > m->width;
             if (hi) { aw = fDt[ds].horizontalScaled; ah = fDt[ds].verticalScaled; }
             pi->bytesPerRow = nvgfb_pitch(hi && sw > aw ? sw : aw, 4, fD->caps.pitch_align);
@@ -2038,7 +2045,7 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
     const NvU32 wasW = fb->fD->desk_w, wasH = fb->fD->desk_h;
     NvU32 deskW = 0, deskH = 0;
     const int slot = dtId ? fb->dtSlot(dtId) : -1;
-    if (fb->fHidpiArg && slot >= 0 && !(fb->fDt[slot].scalerFlags & NVGFB_SCALE_ROTATE_MASK) &&
+    if (fb->hidpiOn(fb->activeDisplay()) && slot >= 0 && !(fb->fDt[slot].scalerFlags & NVGFB_SCALE_ROTATE_MASK) &&
         (fb->fDt[slot].horizontalScaled > fb->fDt[slot].horizontalActive || fb->fDt[slot].verticalScaled > fb->fDt[slot].verticalActive)) {
         deskW = fb->fDt[slot].horizontalScaled; deskH = fb->fDt[slot].verticalScaled;
     }
