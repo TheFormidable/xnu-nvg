@@ -212,6 +212,9 @@ int nvg_uvm_open(int flags,uint32_t *out){
     else{
         uintptr_t cookie=0;
         rc=ops->open(context,&cookie);
+        /* a sandbox that denies the user client (WebKit, LookupViewService) has no UVM: EACCES failed the whole Vulkan
+         * device, ENODEV is what the driver saw before UVM existed (K1 reinicio21, Safari WebGL empty) */
+        if(rc==13||rc==1){fprintf(stderr,"NVG_UVM_DENIED rc=%d: this process runs without UVM\n",rc);rc=19;}
         /* the kext's number for this open, so that a uvmFd naming it (rewritten to it) finds its file */
         if(!rc&&(rc=ops->bind(context,cookie,NVG_UVM_KERNEL_FD_BASE+c)))ops->close(context,cookie);
         if(!rc){
