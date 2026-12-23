@@ -54,8 +54,8 @@ CHECK PASS MTL M38(CIColorKernel) — img0 kernel 64x64 centro RGBA 127 255 64 2
 CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 45 frames (hw 49, sw 45), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
 CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
 CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
-RESUMEN: 52 PASS, 0 FAIL, 0 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/sondas-20261223-040543/checks.txt
-TIEMPO: 102 s
+RESUMEN: 52 PASS, 0 FAIL, 0 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/sondas-20261223-043626/checks.txt
+TIEMPO: 104 s
 RESULTADO: TODO BIEN
 rc=0
 xid=0

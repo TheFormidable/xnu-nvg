@@ -1,5 +1,6 @@
 toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
 == dependencias-y-nucleo
+   ... dependencias-y-nucleo sigue: family layer: 24H241
 Native runtime: /Users/ike/xnu-nvg-work/wt-diario/build
 == opengl
 NVGGL_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/NVGGL.bundle (134 symbols) + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/libnvggl_nv.dylib + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/gld_spy_probe
@@ -23,6 +24,6 @@ CHECK PASS nvgdisplay/NVGDisplay.kext: KEXT_UNDEF PASS NVGDisplay: 332 undefined
 CHECK PASS nvgfb/NVGFramebuffer.kext: KEXT_UNDEF PASS NVGFramebuffer: 432 undefined, 432 in Apple's KPIs, the rest exported by nothing
 CHECK PASS nvgrm/XnuNvgRM.kext: KEXT_UNDEF PASS XnuNvgRM: 478 undefined, 478 in Apple's KPIs, the rest exported by nothing
 PAQUETE PASS
-REINICIO21 PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio21-usb (43e64ca6d)
+REINICIO21 PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio21-usb (acdb705f9)
 Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas build/reinicio21-usb build/independent/metal
 rc=0
