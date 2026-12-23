@@ -108,5 +108,31 @@ chmod +x "$S/bin/nvcc"
 NVG_GPU_LOCK="$G" NVG_GPU_POLL=0 NVG_GPU_TRIES=2 run "$X" test gpu
 t "test gpu runs the example built with cmake and the one built with nvcc, each with the card taken" eval '[ "$rc" = 0 ] && grep -q "TEST GPU PASS" "$T/out" && [ "$(grep -c held "$T/held" 2>/dev/null)" = 2 ] && [ ! -e "$G" ]'
 
+# probar-guia-cuda.sh: the whole guide in one go, in a folder of its own. xnu-nvg and llama.cpp are cloned from two
+# stand-in repositories of the test; the xnvg-cuda of the first only notes what it was asked, and fails when told to.
+PG=$H/probar-guia-cuda.sh; U=$T/guia; A=$T/src-xnu; B=$T/src-llama
+git init -q "$B" && : > "$B/CMakeLists.txt" && git -C "$B" add . && git -C "$B" -c user.name=t -c user.email=t@t commit -qm llama && git -C "$B" config uploadpack.allowAnySHA1InWant true
+git init -q "$A" && mkdir "$A/tools" && echo "LLAMA_COMMIT=$(git -C "$B" rev-parse HEAD)" > "$A/tools/cuda-llama.sh"
+printf '#!/bin/sh\necho "$*" >> "%s/asked"\n[ ! -e "%s/fail-$1" ] || exit 1\n[ ! -e "%s/code-$1-$2" ] || exit "$(cat "%s/code-$1-$2")"\n' "$T" "$T" "$T" "$T" > "$A/tools/xnvg-cuda"; chmod +x "$A/tools/xnvg-cuda"
+git -C "$A" add . && git -C "$A" -c user.name=t -c user.email=t@t commit -qm xnu && git -C "$A" branch -qM rama
+printf '#!/bin/sh\necho "Filesystem 1G-blocks Used Available Capacity"; echo "/dev/disk1s1 465 300 $(cat "%s/free") 72%%"\n' "$T" > "$T/bin/df"
+printf '#!/bin/sh\n[ -e "%s/no-driver" ] || echo "    \\"xnvg-uvm\\" = \\"ready\\""\n' "$T" > "$T/bin/ioreg"; chmod +x "$T/bin/df" "$T/bin/ioreg"
+echo 120 > "$T/free"; : > "$T/model.gguf"
+guia() { rm -f "$T/asked"; GUIA_DIR="$U" XNVG_REPO="$A" XNVG_REF=rama LLAMA_REPO="$B" MODELO="$T/model.gguf" run bash "$PG" "$@"; asked=$(cut -d' ' -f1,2 "$T/asked" 2>/dev/null | tr '\n' ',' ); last=$(tail -1 "$U/resultado/estado.txt" 2>/dev/null); }
+guia
+t "the guide without the card: setup, the example, llama.cpp configured and built with the guide's options, and it stops there (asked: $asked; last: $last)" eval '[ "$rc" = 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build," ] && [ "$last" = "FIN compilado (sin tarjeta)" ] && grep -q -- "-DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DLLAMA_BUILD_SERVER=OFF" "$T/asked" && grep -q -- "--target llama-completion test-backend-ops" "$T/asked"'
+guia gpu
+t "with gpu, then the example, llama.cpp against the CPU and a model, each through the card's turn (asked: $asked; last: $last)" eval '[ "$rc" = 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build,test gpu,gpu -t,gpu -t," ] && [ "$last" = "FIN todo" ] && grep -q "test-backend-ops test -b CUDA0" "$T/asked" && grep -q "llama-completion -m $T/model.gguf" "$T/asked"'
+: > "$T/no-driver"; guia gpu
+t "with the driver not loaded it builds and leaves the card alone (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build," ] && echo "$last" | grep -q "^FIN .*driver"'
+rm -f "$T/no-driver"; : > "$T/fail-test"; guia gpu
+t "a step that fails ends it there, with that step's name (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ "$asked" = "setup,test," ] && [ "$last" = "FIN falló 3-ejemplo" ]'
+rm -f "$T/fail-test"; echo 1 > "$T/code-test-gpu"; guia gpu
+t "on the card, a check that fails goes on to the others, and the end names it (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build,test gpu,gpu -t,gpu -t," ] && [ "$last" = "FIN en la tarjeta falló: 6-gpu-ejemplo" ]'
+echo 99 > "$T/code-test-gpu"; guia gpu
+t "but after an Xid nothing else is sent to the card (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build,test gpu," ] && echo "$last" | grep -q "^FIN .*Xid.*6-gpu-ejemplo"'
+rm -f "$T/code-test-gpu"; rm -rf "$U"; echo 12 > "$T/free"; guia gpu
+t "without room on the disk it starts nothing (asked: $asked; last: $last)" eval '[ "$rc" != 0 ] && [ -z "$asked" ] && [ ! -e "$U/xnu-nvg" ] && echo "$last" | grep -q "^FIN .*disco"'
+
 [ $fails = 0 ] && { echo "XNVG_CUDA_TOOL PASS $n checks"; exit 0; }
 echo "XNVG_CUDA_TOOL FAIL $fails of $n"; exit 1
