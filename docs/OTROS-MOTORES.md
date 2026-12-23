@@ -24,7 +24,7 @@ No hay que cambiar el código ni el `CMakeLists.txt`: `project(... LANGUAGES CUD
 | Un archivo suelto | `~/xnu-nvg/tools/xnvg-cuda c++ -O2 programa.cu -o programa -lcudart` |
 
 - **Para compilar** basta un Mac Intel con macOS 15 y las Command Line Tools de Apple (`xcode-select --install`; en el Mac de GitHub se probó con las de Xcode 16.4). No hace falta la tarjeta ni tener xnu-nvg instalado: los compiladores de NVIDIA se cargan sin tocar el driver. **Para ejecutar**, sí ([Requisitos](#requisitos-para-ejecutar)).
-- En un Mac sin nada, `setup` descarga unos 5 GB y ocupa unos 16 GB (más de la mitad es el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 3 GB y 13 GB, y tarda de 9 a 12 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los 16 GB se midieron en el Mac de GitHub; los 13 GB, en Linux; las descargas, sumándolas.
+- En un Mac sin nada, `setup` descarga unos 5 GB y ocupa unos 16 GB (más de la mitad es el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 3 GB y 13 GB, y tarda entre 9 y 15 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los 16 GB se midieron en el Mac de GitHub; los 13 GB, en Linux; las descargas, sumándolas.
 - Todo queda dentro del clon: lo descargado en `vendor-local/` y nuestras librerías en `build/`. No instala nada en el sistema.
 - Un proyecto mínimo de muestra está en [`native/cuda/example`](../native/cuda/example). `xnvg-cuda test` lo compila con CMake y con `nvcc`.
 
@@ -124,7 +124,7 @@ git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
 
 `-DGGML_METAL=OFF` y `-DGGML_OPENMP=OFF` son de llama.cpp en un Mac, no de CUDA: por defecto activa Metal y busca OpenMP.
 
-Si el Mac tiene el OpenSSL de Homebrew, llama.cpp lo enlaza (pasó en el Mac de GitHub, con `/usr/local/opt/openssl@3`) y el programa no arranca en un Mac que no lo tenga. Para repartirlo, añade `-DLLAMA_OPENSSL=OFF`: queda sin HTTPS, que llama.cpp usa para descargar modelos.
+Si el Mac tiene el OpenSSL de Homebrew, llama.cpp lo enlaza (pasó en el Mac de GitHub, con `/usr/local/opt/openssl@3`) y el programa no arranca en un Mac que no lo tenga. Para repartirlo, añade `-DLLAMA_OPENSSL=OFF` (así pasa la comprobación de `empaquetar.sh` en el Mac de GitHub): queda sin HTTPS, que llama.cpp usa para descargar modelos.
 
 ### PolyStrata (`strata-poly`)
 
