@@ -6,7 +6,7 @@
 # cuenta qué hace cada pieza y cómo se portó cada motor.
 #   xnvg-cuda setup           lo prepara todo, una vez (sin sudo y sin GPU): LLVM 19.1.7, CMake 3.31.8, el driver y el
 #                             toolkit CUDA 12.9 de NVIDIA (cada uno con su SHA-256) y el árbol. En un Mac sin nada
-#                             descarga unos 8 GB y ocupa unos 16 GB. Repetirlo solo trae lo que falte
+#                             descarga unos 5 GB y ocupa unos 16 GB. Repetirlo solo trae lo que falte
 #   xnvg-cuda cmake ARGS...   cmake con el toolkit ya elegido; un proyecto CMake que pide CUDA se compila tal cual:
 #                               xnvg-cuda cmake -B build && xnvg-cuda cmake --build build -j 8
 #   xnvg-cuda c++ ARGS...     el compilador CUDA; entiende también las opciones de nvcc:
@@ -16,7 +16,7 @@
 #   xnvg-cuda test [gpu]      compila el proyecto de ejemplo (native/cuda/example) con cmake y con nvcc; sin GPU.
 #                             Con "gpu" además lo ejecuta en la tarjeta (antes, el cerrojo ~/xnu-nvg-work/.gpu-lock)
 # NVG_VENDOR_ROOT: dónde se guarda todo (por defecto vendor-local del repositorio; si no existe, ~/xnu-nvg/vendor-local).
-# NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 4 GB de
+# NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 3 GB de
 # descarga y 13 GB en disco). Para añadirlas después, setup otra vez sin la variable.
 set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd -P); NV=${NVG_DRIVER_VERSION:-620.85.02}

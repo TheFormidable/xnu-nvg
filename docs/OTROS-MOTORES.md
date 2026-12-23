@@ -24,7 +24,7 @@ No hay que cambiar el código ni el `CMakeLists.txt`: `project(... LANGUAGES CUD
 | Un archivo suelto | `~/xnu-nvg/tools/xnvg-cuda c++ -O2 programa.cu -o programa -lcudart` |
 
 - **Para compilar** basta un Mac Intel con macOS 15 y las Command Line Tools de Apple (`xcode-select --install`). No hace falta la tarjeta ni tener xnu-nvg instalado: los compiladores de NVIDIA se cargan sin tocar el driver. **Para ejecutar**, sí ([Requisitos](#requisitos-para-ejecutar)).
-- En un Mac sin nada, `setup` descarga unos 8 GB y ocupa unos 16 GB (8,5 son el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 4 GB y 13 GB, y tarda unos 9 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los tamaños se midieron sumando las descargas y desempaquetando en Linux.
+- En un Mac sin nada, `setup` descarga unos 5 GB y ocupa unos 16 GB (8,5 son el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 3 GB y 13 GB, y tarda unos 9 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los tamaños se midieron sumando las descargas y desempaquetando en Linux.
 - Todo queda dentro del clon: lo descargado en `vendor-local/` y nuestras librerías en `build/`. No instala nada en el sistema.
 - Un proyecto mínimo de muestra está en [`native/cuda/example`](../native/cuda/example). `xnvg-cuda test` lo compila con CMake y con `nvcc`.
 
@@ -65,10 +65,10 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 | --- | --- | --- | --- |
 | `setup` | No aplica | Funciona (sin las librerías extra) | Sin probar |
 | Proyecto de ejemplo, con CMake y con `nvcc` | Compila | Compila | Sin probar |
-| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Pendiente (CI en marcha) | Sin probar |
+| llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (37 min) | Sin probar |
 | Ejecutar en la tarjeta algo compilado así | | | **No validado físicamente** |
 
-Pendiente en el Mac de GitHub: llama.cpp sin modificar y un segundo `setup` que añade las librerías extra (comprobado solo con pruebas de host).
+En ese Mac, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Pendiente allí: un segundo `setup` que añade las librerías extra (comprobado solo con pruebas de host).
 
 Para cerrarlo falta una ventana de GPU: `xnvg-cuda test gpu`, y `test-backend-ops` y Qwen con ese llama.cpp. Lo que sí está validado en la tarjeta es la ruta manual de más abajo, con los mismos flags. El compilador y la herramienta tienen pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
@@ -236,6 +236,7 @@ En el código:
 - `__ldcs`, `__ldcg`, `__stcs` y otros intrínsecos que el SDK solo declara para `nvcc`: definirlos o evitarlos.
 - PTX: clang 19 escribe la versión 8.5. Lo que pida 8.6 o instrucciones de Blackwell (TMA, FP4) necesita una ruta alternativa.
 - CMake dice `Detecting CUDA compiler ABI info - failed`. Es lo esperado y no afecta: esa prueba enlaza el runtime estático de NVIDIA, que no tenemos.
+- clang avisa más que `nvcc`. En llama.cpp salen miles de `-Wpass-failed` (un `#pragma unroll` que no puede aplicar); son avisos, no errores.
 - Si el compilador de PTX de NVIDIA no arranca, `xnvg-cuda` lo dice antes de llamar a CMake y enseña el motivo.
 
 ## Cosas que un motor hecho para Linux da por hecho
@@ -260,7 +261,7 @@ CUDA on an Intel Mac (NVIDIA card through xnu-nvg). NVIDIA ships no `nvcc` for m
 
 ```sh
 git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git ~/xnu-nvg
-~/xnu-nvg/tools/xnvg-cuda setup                      # once: about 8 GB to download, 16 GB on disk, no sudo, no GPU use
+~/xnu-nvg/tools/xnvg-cuda setup                      # once: about 5 GB to download, 16 GB on disk, no sudo, no GPU use
 cd your-engine
 ~/xnu-nvg/tools/xnvg-cuda cmake -B build             # your usual cmake options; no source or CMakeLists changes
 ~/xnu-nvg/tools/xnvg-cuda cmake --build build -j 8
@@ -270,4 +271,4 @@ cd your-engine
 - Makefiles that call `nvcc`: `eval "$(~/xnu-nvg/tools/xnvg-cuda env)"`, then `make`.
 - Device code is built as `sm_90` PTX and JIT-compiled by the driver for the card. For cards older than the RTX 50 series pass `-DCMAKE_CUDA_ARCHITECTURES=75` (untested). Relocatable device code (`-rdc=true`) is not available.
 - What you build looks for the CUDA libraries in that xnu-nvg checkout's `build/`: see `tools/motores/empaquetar.sh` to ship it.
-- Status: the example project builds this way on a GitHub Mac; **running** on a card what was built this way is not validated yet. The GPU-validated route is `tools/cuda-llama.sh`, with the same flags by hand.
+- Status: the example project and unmodified llama.cpp build this way on a GitHub Mac; **running** on a card what was built this way is not validated yet. The GPU-validated route is `tools/cuda-llama.sh`, with the same flags by hand.

@@ -46,7 +46,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | EDID provisional al despertar (F9) | sin código: hace falta el EDID real |
 | Apagado de XnuNvgRM colgado (R1/PB16) y menús que no refrescaban | spindump si vuelve a pasar |
 | No Man's Sky (malla y tinte) | al final |
-| CUDA sin cambios (`tools/xnvg-cuda`): `setup` y `test` en el Mac con el driver, y en GPU `test gpu`, `test-backend-ops` y Qwen con el llama.cpp sin modificar | el ejemplo compila en la nube y en el Mac de GitHub, sin tarjeta; [OTROS-MOTORES.md](OTROS-MOTORES.md) |
+| CUDA sin cambios (`tools/xnvg-cuda`): `setup` y `test` en el Mac con el driver, y en GPU `test gpu`, `test-backend-ops` y Qwen con el llama.cpp sin modificar | el ejemplo y llama.cpp sin modificar compilan en el Mac de GitHub, sin tarjeta; [OTROS-MOTORES.md](OTROS-MOTORES.md) |
 
 ## Esperan una decisión de Isaac
 
