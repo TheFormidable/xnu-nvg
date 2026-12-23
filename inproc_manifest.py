@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 145: build the in-process link manifest of the reviewed five-module closure.
-
-The Python worker (elf_first_exec.py) stays the reviewed reference for which
+"""Stage 145: build the in-process link manifest of the reviewed five-module closure: which
 symbol binds to what. This tool runs the very same resolution rules
 (elf_plan.Image.plan, native_bind.versions/weak rules, abi_support.ABI with the
 guest+worker profile, link_support's registry and ABI providers) but records
@@ -20,7 +18,7 @@ from driver_versions import resolve_driver_version
 from collections import defaultdict
 from pathlib import Path
 from elf_plan import Image,require,combine_inventories
-from elf_exec_preflight import page_permissions
+from elf_exec_preflight import HOST,page_permissions
 from native_bind import versions,DIRECT,weak_null_allowed
 import abi_support
 from abi_support import BASE,DIRECT_ABI,GUEST_WRAPPED,WORKER_WRAPPED,WEAK_REVIEWED
@@ -376,6 +374,33 @@ def build_optional(root,base_manifest,name):
     summary['totals']=dict(summary['totals']);summary['manifest_sha256']=sha
     return out+'END %s\n'%sha,summary
 
+# The base closure in constructor order: libEGL_nvidia and its DT_NEEDED, then eglcore (and gpucomp) and glvkspirv,
+# which the driver dlopen()s.
+GLSI='libnvidia-glsi.so.'+VERSION
+EGL='libEGL_nvidia.so.'+VERSION
+CORE='libnvidia-eglcore.so.'+VERSION
+COMP='libnvidia-gpucomp.so.'+VERSION
+SPIRV='libnvidia-glvkspirv.so.'+VERSION
+def closure(images,target):
+    by={m.path.name:m for m in images}
+    order=[];active=set();done=set()
+    def visit(name):
+        require(name in by,'missing module '+name)
+        if name in done:return
+        require(name not in active,'dependency cycle '+name)
+        active.add(name)
+        for dep in by[name].needed:
+            if dep not in HOST:visit(dep)
+        active.remove(name);done.add(name);order.append(name)
+    visit(target)
+    return order
+def execution_order(images):
+    order=closure(images,EGL)
+    for target in (CORE,SPIRV):
+        for name in closure(images,target):
+            if name not in order:order.append(name)
+    require(set(order)=={GLSI,EGL,CORE,COMP,SPIRV},'unexpected full closure: '+str(order))
+    return order
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--driver-dir',default='vendor-local/'+VERSION)
@@ -402,8 +427,7 @@ def main():
     for row in inv['elf']['libraries']:
         path=(root/row['path']).resolve(strict=True)
         images.append(Image(path,0))
-    from elf_first_exec import execution_order,PROBE_MODE
-    order=execution_order(images,PROBE_MODE,True,True)
+    order=execution_order(images)
     try:
         body,summary=build(root,inv,order)
     except (ValueError,OSError,KeyError,struct.error) as exc:

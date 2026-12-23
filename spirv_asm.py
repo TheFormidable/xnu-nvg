@@ -389,7 +389,7 @@ PI=3.14159265358979
 def fragment_pbr():
     """Cook-Torrance: GGX D, Smith-Schlick G (k=(r+1)^2/8), Schlick F with
     F0=mix(0.04,albedo,metallic), Lambert diffuse, point light, ambient
-    0.03*albedo, Reinhard c/(c+1). Same math as vk_graphics.pbr_shade."""
+    0.03*albedo, Reinhard c/(c+1). Lambert + Blinn-Phong, then Reinhard."""
     m=Module();_common(m);m.ext('%glsl','GLSL.std.450')
     m.entry('Fragment','%main','main','%iwp','%inr','%ial','%ima','%out')
     m.mode('%main',7)
