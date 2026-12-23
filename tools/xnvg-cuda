@@ -24,11 +24,12 @@ D=$V/$NV; W=$V/cuda-build; S=$V/cuda-sdk; LLVM=$W/LLVM-19.1.7-macOS-X64
 CM=$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake; [ -x "$CM" ] || CM=cmake
 die() { echo "XNVG_CUDA FALLO: $*" >&2; exit 1; }
 listo() { [ -x "$S/bin/nvg-cuda-clang++" ] && [ -r "$S/toolchain.cmake" ] || die "falta preparar el toolkit: $0 setup"; }
-fetch() {  # fetch URL SHA256 MARCA: descarga, comprueba y desempaqueta en $W
+fetch() {  # fetch URL SHA256 MARCA: descarga (reanuda si se corta), comprueba y desempaqueta en $W
+  local t=$W/${1##*/}.part
   [ -e "$3" ] && { echo "ya está: ${3##*/}"; return 0; }
-  echo "descargando ${1##*/}"; curl -fL --retry 3 -sS -o "$W/dl.tmp" "$1"
-  [ "$(shasum -a 256 "$W/dl.tmp" | cut -d' ' -f1)" = "$2" ] || die "SHA-256 distinto: ${1##*/}"
-  tar -xf "$W/dl.tmp" -C "$W"; rm -f "$W/dl.tmp"
+  echo "descargando ${1##*/}"; curl -fL --retry 8 --retry-all-errors -C - -sS -o "$t" "$1"
+  [ "$(shasum -a 256 "$t" | cut -d' ' -f1)" = "$2" ] || { rm -f "$t"; die "SHA-256 distinto: ${1##*/}"; }
+  tar -xf "$t" -C "$W"; rm -f "$t"
 }
 case "${1:-}" in
 setup)
