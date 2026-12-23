@@ -1,0 +1,2 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 02:58:47.885 Df com.apple.dock.extra[537:ffb] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for com.apple.dock.extra: the runtime refused (-1000): ICD interface negotiation failed (VkResult -9, interface 5, facade /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib: libnvidia-gpucomp.so.620.85.02: relocation census 163589/163594 relative 163301/163306 manifest 288/288)

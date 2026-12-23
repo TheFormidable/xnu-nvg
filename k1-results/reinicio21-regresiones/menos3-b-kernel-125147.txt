@@ -1,0 +1,47 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 12:51:46.250 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 26 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:51:46.252 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 290 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:51:46.254 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:46.256 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 306 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:51:46.259 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:46.378 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (32768 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:46.858 Df kernel[0:8d15] (NVGFramebuffer) NVGFB: flip_ext #80320: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 12:51:46.886 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8294400 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:47.150 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 278 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:51:47.157 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:47.921 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3c00000000 0x2
+2026-12-23 12:51:47.921 Df kernel[0:33a] NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00161; hParent=0xbeef0003; hObject=0xcef80000; hClass=0x0000a06c; paramsSize=0x00000020; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.659976]: NVRM: GPU0 kchangrpapiConstruct_IMPL: KernelChannelGroupApi alloc RPC to vGpu Host failed
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.671589]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from pmaAllocatePages(pMemReserveInfo->pPma, pageSize / PMA_CHUNK_SIZE_64K, PMA_CHUNK_SIZE_64K, &allocOptions, &pageBegin) @ pool_alloc.c:274
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.671599]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: (status == NV_OK) || ((status == NV_ERR_NO_MEMORY) && (flags & VASPACE_FLAGS_RETRY_PTE_ALLOC_IN_SYS)) @ pool_alloc.c:605
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.671606]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from rmMemPoolReserve(pCtxBufPool->pMemPool[i], totalSize[i], 0) @ ctx_buf_pool.c:300
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.671611]: NVRM: GPU0 ctxBufPoolReserve: Failed to reserve memory. trimming all pools
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.671614]: NVRM: GPU0 nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from ctxBufPoolReserve(pGpu, pKernelChannelGroup->pCtxBufPool, bufInfoList, bufCount) @ kernel_channel_group_api.c:589
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.671669]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from pRmApi->AllocWithSecInfo(pRmApi, hClient, hParent, &pChannelGpfifoParams->hPhysChannelGroup, KEPLER_CHANNEL_GROUP_A, NV_PTR_TO_NvP64(&tsgParams), sizeof(tsgParams), RMAPI_ALLOC_FLAGS_SKIP_RPC, NvP64_NULL, &pRmApi->defaultSecInfo) @ kernel_channel.c:415
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.676480]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00161; hParent=0xbeef0003; hObject=0xcef80000; hClass=0x0000a06c; paramsSize=0x00000020; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.676485]: NVRM: GPU0 kchangrpapiConstruct_IMPL: KernelChannelGroupApi alloc RPC to vGpu Host failed
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.681686]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from pmaAllocatePages(pMemReserveInfo->pPma, pageSize / PMA_CHUNK_SIZE_64K, PMA_CHUNK_SIZE_64K, &allocOptions, &pageBegin) @ pool_alloc.c:274
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.681696]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: (status == NV_OK) || ((status == NV_ERR_NO_MEMORY) && (flags & VASPACE_FLAGS_RETRY_PTE_ALLOC_IN_SYS)) @ pool_alloc.c:605
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.681703]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from rmMemPoolReserve(pCtxBufPool->pMemPool[i], totalSize[i], 0) @ ctx_buf_pool.c:300
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.681709]: NVRM: GPU0 ctxBufPoolReserve: Failed to reserve memory. trimming all pools
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.681712]: NVRM: GPU0 nvCheckOkFailedNoLog: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from ctxBufPoolReserve(pGpu, pKernelChannelGroup->pCtxBufPool, bufInfoList, bufCount) @ kernel_channel_group_api.c:589
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.681758]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from pRmApi->AllocWithSecInfo(pRmApi, hClient, hParent, &pChannelGpfifoParams->hPhysChannelGroup, KEPLER_CHANNEL_GROUP_A, NV_PTR_TO_NvP64(&tsgParams), sizeof(tsgParams), RMAPI_ALLOC_FLAGS_SKIP_RPC, NvP64_NULL, &pRmApi->defaultSecInfo) @ kernel_channel.c:415
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.716451]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00161; hParent=0xbeef0003; hObject=0xcef80000; hClass=0x0000a06c; paramsSize=0x00000020; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.716459]: NVRM: GPU0 kchangrpapiConstruct_IMPL: KernelChannelGroupApi alloc RPC to vGpu Host failed
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.726953]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: Out of memory [NV_ERR_NO_MEMORY] (0x00000051) returned from pmaAllocatePages(pMemReserveInfo->pPma, pageSize / PMA_CHUNK_SIZE_64K, PMA_CHUNK_SIZE_64K, &allocOptions, &pageBegin) @ pool_alloc.c:274
+2026-12-23 12:51:47.921 Df kernel[0:33a] [ 3199.726963]: NVRM: GPU0 nvAssertFailedNoLog: Assertion failed: (status == NV_OK) || ((status == NV_ERR_NO_MEMORY) && (flags & VASPACE_FLAGS_RETRY_PTE_ALLO
+2026-12-23 12:51:47.921 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x3c00000000 0x13600
+2026-12-23 12:51:47.952 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8294400 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:47.957 Df kernel[0:33a] (NVGAccelerator) NVGA: A5: scan-out allocation failed, plane gets ordinary video memory 0x0 0x870000
+2026-12-23 12:51:47.959 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8294400 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:47.963 Df kernel[0:33a] (NVGAccelerator) NVGA: A5: scan-out allocation failed, plane gets ordinary video memory 0x0 0x870000
+2026-12-23 12:51:47.964 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8294400 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:47.967 Df kernel[0:33a] (NVGAccelerator) NVGA: A5: scan-out allocation failed, plane gets ordinary video memory 0x0 0x870000
+2026-12-23 12:51:47.968 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8294400 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:47.972 Df kernel[0:33a] (NVGAccelerator) NVGA: A5: scan-out allocation failed, plane gets ordinary video memory 0x0 0x870000
+2026-12-23 12:51:47.972 Df kernel[0:33a] (NVGAccelerator) NVGA: vram_alloc failed 0x870000 0x51
+2026-12-23 12:51:47.972 Df kernel[0:33a] (NVGAccelerator) NVGA: vram_alloc refused 0x13e00000000 0x7e9000
+2026-12-23 12:51:47.972 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x13e00000000 0x51
+2026-12-23 12:51:47.972 Df kernel[0:33a] (NVGAccelerator) NVGA: cache: bind of surface 318 plane 0 refused: 0x80000006
+2026-12-23 12:51:48.081 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-23 12:51:48.405 Df kernel[0:8d15] (NVGFramebuffer) NVGFB: flip_ext #80384: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080

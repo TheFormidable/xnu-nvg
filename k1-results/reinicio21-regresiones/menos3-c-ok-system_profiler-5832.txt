@@ -1,0 +1,136 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 12:57:57.632 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_CRASH_LOG=1 from /Users/Shared/xnu-nvg/env.txt (already set: kept)
+2026-12-23 12:57:57.632 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_HANG_TRACE=Claude Helper from /Users/Shared/xnu-nvg/env.txt (already set: kept)
+2026-12-23 12:57:57.632 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT/SIGTRAP backtraces go to the unified log
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d00195 class=0x0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x204 size=4 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x301 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d00196 class=0x0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00196 cmd=0x288 size=3076 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x201 size=128 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x202 size=40 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x205 size=32 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d00195 native_object=0xbeef0003
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d00195 native_object=0xbeef0003 va_size=0x10000000000
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xc1d00195 object=0xbeef0003 class=0x80 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800280 object=0xbeef0003 native=0xbeef0003 size=4 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x202 size=40 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x201 size=128 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x202 size=40 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x205 size=32 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0xd01 size=12 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0xd01 size=12 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800289 object=0xbeef0003 native=0xbeef0003 size=8 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbeef0004 native=0xbeef0004 size=32 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20808159 object=0xbeef0004 native=0xbeef0004 size=332 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0x102 size=108 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d00195 cmd=0xd01 size=12 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #1: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x1010 limit=0xfff mapped=0 status=0x0
+2026-12-23 12:57:58.293 Df system_profiler[5832:eca1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-23 12:57:58.588 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device parked for system_profiler: the Vulkan device is made with the first GPU work
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/system_profiler/b71db5b400521eaf3cd28286af35388f23504c174d545dda15d7605b118fc1b6: 0 KiB
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON1    YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON2    YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB               YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB_GPU           YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON3    YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_MAC2       YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ARGBUF_TIER2      YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLE_POSITIONS  YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BARYCENTRICS      YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS_RENDER YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: DYNAMIC_LIBRARIES YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: VERTEX_AMPLIFICATION YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RASTER_ORDER_GROUPS YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RAYTRACING        NO: RAYTRACING: the device was made without ray tracing (acceleration structures and ray query)
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_2         YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_4         YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_8         YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BC                YES
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: maxBufferLength   8546942976 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 25769803776)
+2026-12-23 12:57:58.591 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 22531 (registry id 0x10000042e) for system_profiler: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-23 12:57:58.592 Df system_profiler[5832:ec9d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: MetalFX: no DLSS on this device: MetalFX is not loaded in this process
+2026-12-23 12:57:58.593 Df system_profiler[5832:ec9e] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: video: H.264/HEVC decoder registered in system_profiler: 0

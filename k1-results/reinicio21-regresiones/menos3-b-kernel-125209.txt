@@ -1,0 +1,37 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 12:52:08.548 Df kernel[0:33a] (NVGAccelerator) NVGA: 0.6.38 superficie 60 plano 0: escrita por CPU sin page-off (seed 22506 -> 22507), se vuelve a subir; 80896
+2026-12-23 12:52:08.551 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3c00000000 0x2
+2026-12-23 12:52:08.551 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x3c00000000 0x13c00
+2026-12-23 12:52:08.685 Df kernel[0:d820] (NVGAccelerator) NVGA: host pages of a plane (2088960 bytes) not wired for writing: copied through staging
+2026-12-23 12:52:08.687 Df kernel[0:d820] (NVGAccelerator) NVGA: host pages of a plane (1044480 bytes) not wired for writing: copied through staging
+2026-12-23 12:52:08.688 Df kernel[0:d820] (NVGAccelerator) NVGA: A4: superficie 265 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:52:08.705 Df kernel[0:cac0] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x10900000000 0x2
+2026-12-23 12:52:08.705 Df kernel[0:cac0] (NVGAccelerator) NVGA:   ... b 0x10900000000 0x9a
+2026-12-23 12:52:08.742 Df kernel[0:73e] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001000000003
+2026-12-23 12:52:08.742 Df kernel[0:73e] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-23 12:52:08.762 Df kernel[0:73e] (NVGFramebuffer) NVGFB: flip_ext #80896: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.005524]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00166; hParent=0xbeef0003; hObject=0xcef80000; hClass=0x0000a06c; paramsSize=0x00000020; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.005528]: NVRM: GPU0 kchangrpapiConstruct_IMPL: KernelChannelGroupApi alloc RPC to vGpu Host failed
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.021074]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00166; hParent=0xbeef0003; hObject=0xbeef0100; hClass=0x0000ca6f; paramsSize=0x00000178; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.021079]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE] (0x00000063) returned from status @ kernel_channel.c:2840
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.021087]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE] (0x00000063) returned from _kchannelSendChannelAllocRpc(pKernelChannel, pChannelGpfifoParams, pKernelChannelGroup, bFullSriov) @ kernel_channel.c:1008
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.024197]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00166; hParent=0xbeef0003; hObject=0xcef80000; hClass=0x0000a06c; paramsSize=0x00000020; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.024201]: NVRM: GPU0 kchangrpapiConstruct_IMPL: KernelChannelGroupApi alloc RPC to vGpu Host failed
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.040755]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00166; hParent=0xbeef0003; hObject=0xbeef0100; hClass=0x0000ca6f; paramsSize=0x00000178; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.040760]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE] (0x00000063) returned from status @ kernel_channel.c:2840
+2026-12-23 12:52:09.219 Df kernel[0:d81b] [ 3221.040768]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE] (0x00000063) returned from _kchannelSendChannelAllocRpc(pKernelChannel, pChannelGpfifoParams, pKernelChannelGroup, bFullSriov) @ kernel_channel.c:1008
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00166; hParent=0xbeef0003; hObject=0xcef80000; hClass=0x0000a06c; paramsSize=0x00000020; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.065192]: NVRM: GPU0 kchangrpapiConstruct_IMPL: KernelChannelGroupApi alloc RPC to vGpu Host failed
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.071395]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00166; hParent=0xbeef0003; hObject=0xbeef0100; hClass=0x0000ca6f; paramsSize=0x00000178; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.071400]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE] (0x00000063) returned from status @ kernel_channel.c:2840
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.071407]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE] (0x00000063) returned from _kchannelSendChannelAllocRpc(pKernelChannel, pChannelGpfifoParams, pKernelChannelGroup, bFullSriov) @ kernel_channel.c:1008
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.074343]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00166; hParent=0xbeef0003; hObject=0xcef80000; hClass=0x0000a06c; paramsSize=0x00000020; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.074347]: NVRM: GPU0 kchangrpapiConstruct_IMPL: KernelChannelGroupApi alloc RPC to vGpu Host failed
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.080496]: NVRM: GPU0 rpcRmApiAlloc_GSP: GspRmAlloc failed: hClient=0xc1d00166; hParent=0xbeef0003; hObject=0xbeef0100; hClass=0x0000ca6f; paramsSize=0x00000178; paramsStatus=0x00000063; status=0x00000063
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.080500]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE] (0x00000063) returned from status @ kernel_channel.c:2840
+2026-12-23 12:52:09.379 Df kernel[0:d7f7] [ 3221.080508]: NVRM: GPU0 nvAssertOkFailedNoLog: Assertion failed: State in use [NV_ERR_STATE_IN_USE] (0x00000063) returned from _kchannelSendChannelAllocRpc(pKernelChannel, pChannelGpfifoParams, pKernelChannelGroup, bFullSriov) @ kernel_channel.c:1008
+2026-12-23 12:52:09.626 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 278 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:52:09.632 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 26 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:52:09.634 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 152 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:52:09.728 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 261 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 12:52:09.729 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (806912 bytes) not wired for writing: copied through staging

@@ -1,0 +1,13 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 11:59:02.143 Df com.apple.dock.extra[508:fa7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for com.apple.dock.extra: the runtime refused (-1000): ICD interface negotiation failed (VkResult -9, interface 5, facade /Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib: libnvidia-gpucomp.so.620.85.02: relocation census 163589/163594 relative 163301/163306 manifest 288/288)
+2026-12-23 12:06:47.528 Df system_profiler[2144:475b] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for system_profiler: vkCreateDevice: -3
+2026-12-23 12:12:19.216 Df LookupViewService[2506:5944] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for LookupViewService: vkCreateDevice: -3
+2026-12-23 12:47:26.232 Df screencaptureui[5036:c5b1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for screencaptureui: vkCreateDevice: -3
+2026-12-23 12:47:39.646 Df screencaptureui[5048:c6de] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for screencaptureui: vkCreateDevice: -3
+2026-12-23 12:47:53.468 Df screencaptureui[5054:c842] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for screencaptureui: vkCreateDevice: -3
+2026-12-23 12:47:56.876 Df screencapture[5053:c83e] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for screencapture: vkCreateDevice: -3
+2026-12-23 12:51:11.183 Df screencaptureui[5257:d409] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for screencaptureui: vkCreateDevice: -3
+2026-12-23 12:51:28.369 Df screencaptureui[5263:d4f1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for screencaptureui: vkCreateDevice: -3
+2026-12-23 12:51:47.920 Df screencapture[5277:d65d] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for screencapture: vkCreateDevice: -3
+2026-12-23 12:52:09.259 Df Preview[5290:d7f6] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for Preview: vkCreateDevice: -3
+2026-12-23 12:52:12.200 Df com.apple.appkit.xpc.openAndSavePanelService[5296:d886] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: no device for com.apple.appkit.xpc.openAndSavePanelService: vkCreateDevice: -3
