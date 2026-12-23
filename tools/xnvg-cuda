@@ -4,9 +4,9 @@
 # NVIDIA no publica CUDA para macOS. Aquí el compilador es clang (LLVM) contra un árbol de toolkit propio: las cabeceras
 # de CUDA 12.9 y, detrás de nuestros .dylib, las librerías de NVIDIA para Linux sin modificar. docs/OTROS-MOTORES.md
 # cuenta qué hace cada pieza y cómo se portó cada motor.
-#   xnvg-cuda setup           lo prepara todo, una vez (sin sudo y sin GPU; descarga unos 7,6 GB, cada archivo con su
-#                             SHA-256, y ocupa unos 14 GB): LLVM 19.1.7, CMake 3.31.8, el driver y el toolkit CUDA 12.9
-#                             de NVIDIA, y el árbol
+#   xnvg-cuda setup           lo prepara todo, una vez (sin sudo y sin GPU): LLVM 19.1.7, CMake 3.31.8, el driver y el
+#                             toolkit CUDA 12.9 de NVIDIA (cada uno con su SHA-256) y el árbol. En un Mac sin nada
+#                             descarga unos 8 GB y ocupa unos 16 GB. Repetirlo solo trae lo que falte
 #   xnvg-cuda cmake ARGS...   cmake con el toolkit ya elegido; un proyecto CMake que pide CUDA se compila tal cual:
 #                               xnvg-cuda cmake -B build && xnvg-cuda cmake --build build -j 8
 #   xnvg-cuda c++ ARGS...     el compilador CUDA; entiende también las opciones de nvcc:
@@ -16,8 +16,8 @@
 #   xnvg-cuda test [gpu]      compila el proyecto de ejemplo (native/cuda/example) con cmake y con nvcc; sin GPU.
 #                             Con "gpu" además lo ejecuta en la tarjeta (antes, el cerrojo ~/xnu-nvg-work/.gpu-lock)
 # NVG_VENDOR_ROOT: dónde se guarda todo (por defecto vendor-local del repositorio; si no existe, ~/xnu-nvg/vendor-local).
-# NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (descarga 3,7 GB
-# y ocupa unos 11,5 GB).
+# NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 4 GB de
+# descarga y 13 GB en disco). Para añadirlas después, setup otra vez sin la variable.
 set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd -P); NV=${NVG_DRIVER_VERSION:-620.85.02}
 V=${NVG_VENDOR_ROOT:-$X/vendor-local}
@@ -54,19 +54,26 @@ setup)
         d1449f969c54d5c00886d5b643340d493dfb3c81cb39ee29b35453395c11ebf7 "$W/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
   # lo que en un Mac con xnu-nvg ya compilado está hecho: las librerías del driver de NVIDIA y nuestro cargador, con
   # los manifiestos de los módulos de CUDA (se escriben al compilarlo, con las librerías del toolkit ya descargadas)
-  cargador=1; for f in libnvg_vulkan.dylib nvg-optional-cudart.manifest nvg-optional-nvfatbin.manifest nvg-optional-ptxjit.manifest; do [ -r "$X/build/$f" ] || cargador=0; done
-  if [ ! -r "$D/libcuda.so.$NV" ] || [ $cargador = 0 ]; then
+  herramientas() {   # lo que desempaquetar el driver y compilar el cargador necesitan (tools/toolchain.sh), una sola vez
+    [ -z "${hechas:-}" ] || return 0; hechas=1
     . "$X/tools/toolchain.sh"; export NVG_READELF; NVG_READELF=$(dirname "$LLVM_CONFIG")/llvm-readelf
-    if [ ! -r "$D/libcuda.so.$NV" ]; then
-      (cd "$X" && python3 prepare_driver.py --download --archive "$W/driver.run" --dest "$D"); rm -f "$W/driver.run"
-    fi
+  }
+  if [ ! -r "$D/libcuda.so.$NV" ]; then
+    herramientas; (cd "$X" && python3 prepare_driver.py --download --archive "$W/driver.run" --dest "$D"); rm -f "$W/driver.run"
+  fi
+  cargador=1; for f in libnvg_vulkan.dylib nvg-optional-cudart.manifest nvg-optional-nvfatbin.manifest nvg-optional-ptxjit.manifest; do [ -r "$X/build/$f" ] || cargador=0; done
+  antes=$(ls "$D"); bash "$X/tools/cuda-toolkit.sh" "$D" sdk
+  # una librería que llega ahora (las extra, tras un setup sin ellas) no estaba cuando se compiló el cargador: su
+  # módulo todavía no tiene manifiesto
+  [ "$(ls "$D")" = "$antes" ] || cargador=0
+  if [ $cargador = 0 ]; then
+    herramientas
     if [ ! -d "$V/Vulkan-Headers/include" ]; then
       t=$(sed -n 's/^VULKAN_TAG=//p' "$X/tools/build-independent.sh" | tr -d '"')
       git clone -q --depth 1 ${t:+--branch "$t"} https://github.com/KhronosGroup/Vulkan-Headers "$V/Vulkan-Headers"
     fi
+    NVG_DRIVER_DIR="$D" NVG_VULKAN_INCLUDE="$V/Vulkan-Headers/include" bash "$X/native/build_inproc.sh"
   fi
-  bash "$X/tools/cuda-toolkit.sh" "$D" sdk
-  [ $cargador = 1 ] || NVG_DRIVER_DIR="$D" NVG_VULKAN_INCLUDE="$V/Vulkan-Headers/include" bash "$X/native/build_inproc.sh"
   NVG_DRIVER_DIR="$D" NVG_CUDA_CLANG="$LLVM/bin/clang++" bash "$X/native/cuda/build_cuda_dylib.sh"
   [ -x "$S/bin/ptxas" ] && [ -x "$S/bin/fatbinary" ] && [ -x "$S/bin/nvg-cuda-clang++" ] || die "el árbol $S no se montó (mira la salida de arriba)"
   compila || { sin_compilador; die "el árbol quedó montado en $S, pero su compilador de PTX no arranca"; }

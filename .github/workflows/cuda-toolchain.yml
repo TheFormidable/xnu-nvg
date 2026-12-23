@@ -1,9 +1,10 @@
 name: CUDA sin cambios (xnvg-cuda)
 # tools/xnvg-cuda on GitHub's Intel runner, from a fresh checkout, with no NVIDIA card and no xnu-nvg driver (NVIDIA's
 # compilers run in the loader's compile-only mode): the tool's host test, setup with one command, the example project
-# built as a CMake project and as an nvcc command line, and llama.cpp at the commit tools/cuda-llama.sh pins,
-# unmodified, through the toolchain file. It proves that these build; only a card proves that they run
-# (docs/OTROS-MOTORES.md). Nothing is uploaded: it handles NVIDIA binaries.
+# built as a CMake project and as an nvcc command line, llama.cpp at the commit tools/cuda-llama.sh pins, unmodified,
+# through the toolchain file, and at the end setup once more, to add the libraries the first one left out. It proves
+# that these build; only a card proves that they run (docs/OTROS-MOTORES.md). Nothing is uploaded: it handles NVIDIA
+# binaries.
 on:
   workflow_dispatch:
   push:
@@ -25,6 +26,7 @@ jobs:
       - name: Prueba de host de la herramienta
         run: bash tools/test_xnvg_cuda.sh
       - name: Preparar todo con un comando
+        id: setup
         run: tools/xnvg-cuda setup
       - name: Proyecto de ejemplo, con cmake y con nvcc
         run: tools/xnvg-cuda test
@@ -51,3 +53,15 @@ jobs:
           otool -L "$lib" | grep -q '@rpath/libcudart.dylib' && otool -L "$lib" | grep -q '@rpath/libcublas.dylib' || { echo "libggml-cuda.dylib does not link our CUDA runtime and cuBLAS"; exit 1; }
           ls -l "$L/build/bin/llama-completion" "$L/build/bin/test-backend-ops"
           echo "XNVG_CUDA LLAMA BUILD PASS: llama.cpp $c, unmodified"
+      - name: Añadir las librerías extra a lo ya preparado
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          NVG_TOOLKIT_NO_EXTRAS: 0
+        run: |
+          tools/xnvg-cuda setup
+          for m in cufft curand cusparse cusolver nvjpeg nppc cudnn; do
+            [ -r "build/nvg-optional-$m.manifest" ] || { echo "the loader has no manifest for $m"; exit 1; }
+            [ -e "vendor-local/cuda-sdk/lib/lib$m.dylib" ] || { echo "the tree has no lib$m.dylib"; exit 1; }
+          done
+          ls -l build/cuda_libs_gpu   # the probe that links them all: built only when their headers and libraries are there
+          du -sm vendor-local/cuda-build/LLVM-* vendor-local/cuda-build/cmake-* vendor-local/620.85.02 vendor-local/cuda-sdk vendor-local/toolchain build || true   # what the guide says it takes

@@ -38,5 +38,31 @@ t "and still runs" eval '[ "$rc" = 0 ] && [ -e "$T/cmake.argv" ]'
 run "$X" test
 t "test stops before compiling anything and gives the reason too" eval '[ "$rc" != 0 ] && grep -q "the reason the loader gives" "$T/err" && [ ! -e "$T/cmake.argv" ]'
 
+# setup, in a stand-in checkout: the steps it runs are stand-ins that only write their name, and uname, id and xcrun
+# say "an Intel Mac, not root, with Apple's tools". LLVM and CMake are already there, so nothing is downloaded.
+R=$T/repo; V2=$T/v2; W2=$V2/cuda-build; D2=$V2/620.85.02; M=$T/mac
+mkdir -p "$R/tools" "$R/native/cuda" "$M" "$W2/LLVM-19.1.7-macOS-X64/bin" "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin" "$V2/Vulkan-Headers/include"
+cp "$X" "$R/tools/xnvg-cuda"
+: > "$W2/LLVM-19.1.7-macOS-X64/bin/clang++"; : > "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
+printf '#!/bin/sh\ncase $1 in -s) echo Darwin ;; -m) echo x86_64 ;; esac\n' > "$M/uname"
+printf '#!/bin/sh\necho 501\n' > "$M/id"; printf '#!/bin/sh\nexit 0\n' > "$M/xcrun"; chmod +x "$M"/*
+printf 'echo toolchain >> "%s/steps"; LLVM_CONFIG=%s/bin/llvm-config\n' "$T" "$T" > "$R/tools/toolchain.sh"
+printf 'import sys\nopen("%s/steps","a").write("driver\\n")\nd=sys.argv[sys.argv.index("--dest")+1]\nimport os\nos.makedirs(d)\nopen(d+"/libcuda.so.620.85.02","w").close()\n' "$T" > "$R/prepare_driver.py"
+# the toolkit step brings a library only when the test says so
+printf 'echo toolkit >> "%s/steps"\n[ ! -e "%s/new-library" ] || : > "$1/libcufft.so.11"\n' "$T" "$T" > "$R/tools/cuda-toolkit.sh"
+printf 'echo loader >> "%s/steps"\nmkdir -p "%s/build"\nfor f in libnvg_vulkan.dylib nvg-optional-cudart.manifest nvg-optional-nvfatbin.manifest nvg-optional-ptxjit.manifest; do : > "%s/build/$f"; done\n' "$T" "$R" "$R" > "$R/native/build_inproc.sh"
+printf 'echo dylibs >> "%s/steps"\nmkdir -p "%s/cuda-sdk/bin"\ncp "%s/bin/ptxas" "%s/bin/nvg-cuda-clang++" "%s/cuda-sdk/bin/"\ncp "%s/bin/ptxas" "%s/cuda-sdk/bin/fatbinary"\n: > "%s/cuda-sdk/toolchain.cmake"\n' \
+  "$T" "$V2" "$S" "$S" "$V2" "$S" "$V2" "$V2" > "$R/native/cuda/build_cuda_dylib.sh"
+rm -f "$T/refused"
+setup() { rm -f "$T/steps"; PATH="$M:$PATH" NVG_VENDOR_ROOT="$V2" run "$R/tools/xnvg-cuda" setup; steps=$(tr '\n' ' ' < "$T/steps" 2>/dev/null); }
+
+setup
+t "setup from nothing: the build tools, NVIDIA's driver, the toolkit, the loader and the tree, in that order (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolchain driver toolkit loader dylibs " ] && grep -q "SETUP OK" "$T/out"'
+setup
+t "setup again, with everything there: the loader is not built again (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit dylibs " ]'
+: > "$T/new-library"
+setup
+t "setup when the toolkit step brings a library the loader was built without: the loader is built again, for its manifest (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit toolchain loader dylibs " ]'
+
 [ $fails = 0 ] && { echo "XNVG_CUDA_TOOL PASS $n checks"; exit 0; }
 echo "XNVG_CUDA_TOOL FAIL $fails of $n"; exit 1
