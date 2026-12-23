@@ -43,7 +43,7 @@ P=$B/nvgpix
 # cerrojo de GPU (norma de Isaac 15-dic): nunca dos pruebas a la vez
 mkdir "$LOCK" 2>/dev/null || { echo "Cerrojo ocupado por: $(cat "$LOCK/owner" 2>/dev/null) (desde $(stat -f %Sm "$LOCK" 2>/dev/null)). Espera y repite."; exit 1; }
 echo "hilo «Validar con píxeles de apps reales»: apps_pixeles.sh $ESC ($(date +%T))" > "$LOCK/owner"
-# volcado del drawable en NVGMetal (NVGMTLPresent.m): separa "la app dibujó mal" de "la composición lo estropeó"
+# volcado del drawable en NVGMetal (NVGMTLDiagDump.m): separa "la app dibujó mal" de "la composición lo estropeó"
 touch /tmp/nvgmetal-dump-request
 trap 'rm -rf "$LOCK"; rm -f /tmp/nvgmetal-dump-request' EXIT
 

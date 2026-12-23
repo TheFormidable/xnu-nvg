@@ -57,7 +57,7 @@ static uint8_t *crop(uint8_t *px, int *w, int *h)
 }
 
 /* píxeles en el espacio de color de la propia captura (el de la pantalla), sin pasar por sRGB */
-static uint8_t *load_nvgf(const char *path, int *w, int *h)   /* volcado del drawable de NVGMetal (NVGMTLPresent.m) */
+static uint8_t *load_nvgf(const char *path, int *w, int *h)   /* volcado del drawable de NVGMetal (NVGMTLDiagDump.m) */
 {
     FILE *f = fopen(path, "rb"); uint32_t hd[4]; uint8_t *px = NULL;
     if (!f) return NULL;

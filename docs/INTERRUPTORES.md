@@ -80,8 +80,8 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_OPTIX_CACHE_DIR` | `native/inproc/rt_probe_optix.h` |
 | `NVG_P3_DIRECT` | `metal/core/nvg_present.c` |
 | `NVG_PAGEABLE` | `metal/core/nvg_device.c` |
-| `NVG_PASS_DUMP` | `metal/frontal/NVGMTLPresent.m` |
-| `NVG_PASS_DUMP_AIR` | `metal/frontal/NVGMTLPresent.m` |
+| `NVG_PASS_DUMP` | `metal/frontal/NVGMTLDiagDump.m` |
+| `NVG_PASS_DUMP_AIR` | `metal/frontal/NVGMTLDiagDump.m` |
 | `NVG_PB_ANY_DEVICE` | `shader/nvvm_graphics/pb/fsi/fsi_baseline.c`, `shader/nvvm_graphics/pb/task/pair/task_pair.c`, `shader/nvvm_graphics/pb/task/task_baseline.c` |
 | `NVG_PIPELINE_PLACEHOLDER` | `metal/frontal/NVGMTLRender.m` |
 | `NVG_RECOVER` | `metal/core/nvg_device.c` |

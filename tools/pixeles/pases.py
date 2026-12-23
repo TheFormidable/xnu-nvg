@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Volcado por pases de NVGMetal (NVG_PASS_DUMP=<dir>, NVGMTLPresent.m): cada <dir>/p<pid>-<orden>-<k>.nvgp a PNG y, por
+# Volcado por pases de NVGMetal (NVG_PASS_DUMP=<dir>, NVGMTLDiagDump.m): cada <dir>/p<pid>-<orden>-<k>.nvgp a PNG y, por
 # imagen, una medida de rejilla (autocorrelación de la luminancia a 1..8 px en x e y sobre el centro). Sin dependencias.
 #   pases.py <dir> [salida]       convierte y mide (salida: <dir>/png)
 #   pases.py --binds <dir>        los búferes de cada pase (passes-<pid>.txt, segmento «binds»): reescritos en vuelo
@@ -143,7 +143,7 @@ def prueba():
         ok = img and img[0][0] == (1.0, 1.0, 1.0) and img[0][4] == (0.0, 0.0, 0.0) and float(grid(img, 32).split('|')[0].split()[4]) < -0.9
         print('format %d: %s' % (pf, 'PASS' if ok else 'FAIL')); fails += not ok
     run(d, os.path.join(d, 'png'))
-    # el segmento binds tal como lo escribe NVGMTLPresent.m: dos pases con el mismo PerFrame (índice 1), el segundo
+    # el segmento binds tal como lo escribe NVGMTLDiagDump.m: dos pases con el mismo PerFrame (índice 1), el segundo
     # reescrito por la CPU mientras la GPU lo leía, y un setBytes
     ln = ('000 render "" cb "" x | useResource 0 useHeap 0 | binds 3 [f1 buf @7f0000 st0 len 4096 off 0x0 h 00000000000000aa cpu -12us '
           'ptr +0x648=@7f8000+0x10 done 00000000000000aa, v2 bytes len 64 h 00000000000000bb]\n'
