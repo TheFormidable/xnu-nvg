@@ -183,6 +183,26 @@ static void test_dirty_and_cpu(void)
     CHECK(s.valid == (NVGA_VALID_VRAM | NVGA_VALID_SYS) && s.gen == g0 + 1);
 }
 
+/* The GPU drew into a plane whose system pages were never paged off (they are stale): a seed that moved (a CPU write
+ * lock taken before that draw, seen late) must not put those pages over what the GPU drew. 900448ba did and reinicio23
+ * showed black everywhere but the redrawn parts, the GPU probes all passing (23-dic). */
+static void test_stale_sys_never_covers_gpu(void)
+{
+    reset(1ull << 30);
+    nvga_plane_add(&G, 3, 0, TASK_APP, &D1080, 0x5000);
+    struct nvga_surf_share r = share_req(3, 0, APP_CLIENT, D1080.bytes);
+    struct nvga_surf_share d = { .version = NVGA_SURF_SHARE_VERSION, .surface = 3 };
+    nvga_grant(&G, TASK_APP, 1, &r);
+    CHECK(nvga_cpu_wrote(&G, 3, 0) == 1);   /* the CPU filled it once: uploaded at the next grant */
+    nvga_grant(&G, TASK_APP, 1, &r);
+    d.block = r.block; nvga_dirty(&G, TASK_APP, 1, &d); CHECK(d.status == NVGA_ST_OK);   /* now the GPU draws */
+    const uint32_t on = F.copies_on;
+    CHECK(nvga_cpu_wrote(&G, 3, 0) == 0);
+    nvga_grant(&G, TASK_APP, 1, &r);
+    struct nvga_surf_state s = { .surface = 3 }; nvga_state(&G, &s);
+    CHECK(s.valid == NVGA_VALID_VRAM && F.copies_on == on);
+}
+
 static void test_holds(void)
 {
     reset(1ull << 30);
@@ -804,7 +824,7 @@ static void test_pitch_rows(void)
 int main(void)
 {
     test_vram_min();
-    test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
+    test_grant(); test_export(); test_grant_limit(); test_dirty_and_cpu(); test_stale_sys_never_covers_gpu(); test_holds(); test_evict(); test_cpu_pageoff(); test_present();
     test_present_a5();
     test_hold_wakeups();
     test_compositor();
