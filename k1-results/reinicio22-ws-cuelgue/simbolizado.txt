@@ -1,0 +1,20 @@
+Cuelgue de WindowServer 18:25:42 (reinicio22, arranque 18:21:50). libnvg_abi.dylib instalado = UUID 6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C (dwarfdump --uuid).
+
+WindowServer [159] ws_main_thread (12/12 muestras, bloqueado), libnvg_abi cargado en 0x119ebb000 (atos -l):
+  nvg_guest_ioctl_abi +429 -> ioctl_abi_inner +13504 -> nvg_guest_heap +356 -> nvg_vfd_heap +1339
+  -> alloc_os_descriptor +1001 -> native_heap +194 (NVG_ESC_HEAP32) -> xnvg_rm +146 (IOConnectCallScalarMethod XNVG_SEL_RM)
+  -> IOKit -> mach_msg2_trap -> ipc_kmsg_send -> is_io_connect_method -> [8 marcos de kext sin dirección en el .spin: 0x0]
+  -> IORWLockRead -> thread_block_reason   (espera un cerrojo RW en lectura)
+
+basalt [1246] hilo 0x2827 (12/12 muestras, CORRIENDO, cpu 5.5 s), libnvg_abi en 0x11cb2e000:
+  nvg_guest_ioctl_abi +429 -> ioctl_abi_inner +9482 -> nvg_guest_alloc_os_descriptor +340 -> nvg_vfd_alloc_os_descriptor +882
+  -> native_os_descriptor +166 -> xnvg_rm +146 (XNVG_SEL_RM)
+  -> is_io_connect_method -> [marcos de kext 0x0] -> IODMACommand::genIOVMSegments (x2)
+  -> IOGeneralMemoryDescriptor::dmaCommandOperation (running)
+
+Los marcos de kext salen como [0x0] en el .spin (el stackshot no los guarda), no se pueden casar con kmutil showloaded.
+genIOVMSegments solo se llama desde nvxnu_kpi_dma_map (kernel/xnu/kpi/nvxnu_kpi_iokit.cpp, XnuNvgRM). En 9714abd3 (instalado)
+el bucle pedía un segmento por página empezando cada vez en offset i*PAGE_SIZE: cada llamada recorre el descriptor físico
+desde el principio -> O(n^2) en páginas para un OS descriptor grande. El kernel registra «perf: lectura lenta del RM (59521 ms)»
+a las 18:25:48. Arreglado en 8e806771 (un segmento entero cada vez).
+Lectura: basalt tiene el cerrojo del RM (escritura) durante el mapeo DMA cuadrático; WindowServer espera en IORWLockRead -> watchdog.

@@ -1,0 +1,68 @@
+WindowServer [159] Thread 0x33b    DispatchQueue "com.apple.main-thread"(1)    Thread name "ws_main_thread"    12 samples (1-12) 
+     IORWLockRead 0xffffff80003e8bf0
+     0xffffff8000300e16 0xffffff80003e8e16
+     thread_block_reason 0xffffff8000400a30
+     0xffffff800031ab15 0xffffff8000402b15
+     machine_switch_context 0xffffff8000531637
+basalt [1246] Thread 0x2827    DispatchQueue 140704318378808    12 samples (1-12)    priority 46 (base 31)    cpu time 5.516
+     IODMACommand::genIOVMSegments(unsigned long long*, void*, unsigned int*) 0xffffff8000b03d5a
+     IODMACommand::genIOVMSegments(unsigned int, int (*)(void*, IODMACommand*, IODMACommand::Segment64, void*, unsigned int), void*, unsigned long long*, void*, unsigned int*) 0xffffff8000b04a53
+     IOGeneralMemoryDescriptor::dmaCommandOperation(unsigned int, void*, unsigned int) const 0xffffff8000b0e29c
+     IOGeneralMemoryDescriptor::dmaCommandOperation(unsigned int, void*, unsigned int) const 0xffffff8000b0e2a4
+     IOGeneralMemoryDescriptor::dmaCommandOperation(unsigned int, void*, unsigned int) const 0xffffff8000b0e29c
+Claude Helper (Claude) [625] Thread 0x15d4    12 samples (1-12)    priority 31 (base 31)    cpu time 0.025s
+     lck_spin_sleep_deadline 0xffffff80003eb7cb
+     thread_block_reason 0xffffff8000400a30
+     0xffffff800031ab15 0xffffff8000402b15
+     machine_switch_context 0xffffff8000531637
+ControlCenter (Control Center) [385] Thread 0x12f7    12 samples (1-12)    priority 31 (base 31)    cpu time 0.024s
+     lck_spin_sleep_deadline 0xffffff80003eb7cb
+     thread_block_reason 0xffffff8000400a30
+     0xffffff800031ab15 0xffffff8000402b15
+     machine_switch_context 0xffffff8000531637
+     1   ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 245277) [0x10cf00e1d] 10 0x10cf00e1d
+     1   ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 485290) [0x10cf3b7aa] 10 0x10cf3b7aa
+     1   ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 500584) [0x10cf3f368] 10 0x10cf3f368
+     1   ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 505891) [0x10cf40823] 10 0x10cf40823
+     1   ??? (IOKit + 43718) [0x7ff808e92ac6] 10 0x7ff808e92ac6
+     1   ??? (IOKit + 11181) [0x7ff808e8abad] 10 0x7ff808e8abad
+     1   ??? (libsystem_kernel.dylib + 2890) [0x7ff805465b4a] 10 0x7ff805465b4a
+     hndl_mach_scall64 0xffffff8000366dd6
+     mach_call_munger64 0xffffff800051b584
+     mach_msg2_trap 0xffffff80003c18fb
+     mach_msg_receive_results 0xffffff80003c0a04
+     ipc_kmsg_put_to_user 0xffffff80003ad27a
+     _bcopy 0xffffff8000365deb
+     2   ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 246457) [0x10cf012b9] 11-12 0x10cf012b9
+     2   ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 485290) [0x10cf3b7aa] 11-12 0x10cf3b7aa
+     2   ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 500584) [0x10cf3f368] 11-12 0x10cf3f368
+     2   ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 505891) [0x10cf40823] 11-12 0x10cf40823
+     2   ??? (IOKit + 43718) [0x7ff808e92ac6] 11-12 0x7ff808e92ac6
+     2   ??? (IOKit + 11181) [0x7ff808e8abad] 11-12 0x7ff808e8abad
+     2   ??? (libsystem_kernel.dylib + 2890) [0x7ff805465b4a] 11-12 0x7ff805465b4a
+     hndl_mach_scall64 0xffffff8000366dd6
+     mach_call_munger64 0xffffff800051b584
+     mach_msg2_trap 0xffffff80003c17aa
+     0xffffff80002d9117 0xffffff80003c1117
+     ipc_kmsg_send 0xffffff80003ae09c
+     0xffffff80004037fc 0xffffff80004eb7fc
+     is_io_connect_method 0xffffff8000b3cafd
+     lck_spin_sleep_deadline 0xffffff80003eb7cb
+     thread_block_reason 0xffffff8000400a30
+     0xffffff800031ab15 0xffffff8000402b15
+     machine_switch_context 0xffffff8000531637
+mediaanalysisd [395] Thread 0x1e24    12 samples (1-12)    priority 4 (base 4)    cpu time 0.023s
+     lck_spin_sleep_deadline 0xffffff80003eb7cb
+     thread_block_reason 0xffffff8000400a30
+     0xffffff800031ab15 0xffffff8000402b15
+     machine_switch_context 0xffffff8000531637
+Spotlight [573] Thread 0x154c    12 samples (1-12)    priority 31 (base 31)    cpu time 0.024s
+     lck_spin_sleep_deadline 0xffffff80003eb7cb
+     thread_block_reason 0xffffff8000400a30
+     0xffffff800031ab15 0xffffff8000402b15
+     machine_switch_context 0xffffff8000531637
+WallpaperVideoExtension [454] Thread 0x13d5    12 samples (1-12)    priority 31 (base 31)    cpu time 0.024s
+     lck_spin_sleep_deadline 0xffffff80003eb7cb
+     thread_block_reason 0xffffff8000400a30
+     0xffffff800031ab15 0xffffff8000402b15
+     machine_switch_context 0xffffff8000531637

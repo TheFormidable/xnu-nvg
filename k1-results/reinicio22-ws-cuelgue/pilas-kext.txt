@@ -1,0 +1,101 @@
+Process:          WindowServer [159]
+  Thread 0x33b    DispatchQueue "com.apple.main-thread"(1)    Thread name "ws_main_thread"    12 samples (1-12)    priority 79 (base 79)
+  <thread QoS unspecified (promote default), IO tier 0>
+  12  ??? [0x12c9532c9] 1-12
+    12  ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 386093) [0x119f1942d] 1-12
+      12  ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 400560) [0x119f1ccb0] 1-12
+        12  ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 334436) [0x119f0ca64] 1-12
+          12  ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 165531) [0x119ee369b] 1-12
+            12  ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 168265) [0x119ee4149] 1-12
+              12  ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 481266) [0x119f307f2] 1-12
+                12  ??? (<6D2DCCD3-2FE1-3FE0-9A70-0564402E8C6C> + 504738) [0x119f363a2] 1-12
+                  12  ??? (IOKit + 43718) [0x7ff808e92ac6] 1-12
+                    12  ??? (IOKit + 11181) [0x7ff808e8abad] 1-12
+                      12  ??? (libsystem_kernel.dylib + 2890) [0x7ff805465b4a] 1-12
+                       *12  ??? (kernel + 519638) [0xffffff8000366dd6] 1-12
+                         *12  ??? (kernel + 2307460) [0xffffff800051b584] 1-12
+                           *12  ??? (kernel + 890794) [0xffffff80003c17aa] 1-12
+                             *12  ??? (kernel + 889111) [0xffffff80003c1117] 1-12
+                               *12  ??? (kernel + 811164) [0xffffff80003ae09c] 1-12
+                                 *12  ??? (kernel + 2111484) [0xffffff80004eb7fc] 1-12
+                                   *12  ??? (kernel + 8735485) [0xffffff8000b3cafd] 1-12
+                                     *12  ??? (kernel + 8734617) [0xffffff8000b3c799] 1-12
+                                       *12  ??? [0x0] 1-12
+                                         *12  ??? [0x0] 1-12
+                                           *12  ??? [0x0] 1-12
+                                             *12  ??? [0x0] 1-12
+                                               *12  ??? [0x0] 1-12
+                                                 *12  ??? [0x0] 1-12
+                                                   *12  ??? [0x0] 1-12
+                                                     *12  ??? [0x0] 1-12
+                                                       *12  ??? [0x0] 1-12
+                                                         *12  ??? [0x0] 1-12
+                                                           *12  ??? [0x0] 1-12
+                                                             *12  ??? [0x0] 1-12
+                                                               *12  ??? [0x0] 1-12
+                                                                 *12  ??? [0x0] 1-12
+                                                                   *12  ??? [0x0] 1-12
+                                                                     *12  ??? [0x0] 1-12
+                                                                       *12  ??? [0x0] 1-12
+                                                                         *12  ??? [0x0] 1-12
+                                                                           *12  ??? (kernel + 1051632) [0xffffff80003e8bf0] 1-12
+                                                                             *12  ??? (kernel + 1052182) [0xffffff80003e8e16] 1-12
+                                                                               *12  ??? (kernel + 1149488) [0xffffff8000400a30] 1-12
+                                                                                 *12  ??? (kernel + 1157909) [0xffffff8000402b15] 1-12
+                                                                                   *12  ??? (kernel + 2397751) [0xffffff8000531637] 1-12
+
+Process:          kernel_task [0]
+  Thread 0x218    Thread name "thread call kernel-high #1"    12 samples (1-12)    priority 92 (base 92)
+  <IO tier 0>
+ *12  ??? (kernel + 516510) [0xffffff800036619e] 1-12
+   *12  ??? (kernel + 1350824) [0xffffff8000431ca8] 1-12
+     *12  ??? (kernel + 1346648) [0xffffff8000430c58] 1-12
+       *12  ??? (kernel + 8489254) [0xffffff8000b00926] 1-12
+         *12  ??? (kernel + 8489475) [0xffffff8000b00a03] 1-12
+           *12  ??? (NVGAccelerator + 109079) [0xffffff7f97191a17] 1-12
+             *12  ??? (NVGAccelerator + 115513) [0xffffff7f97193339] 1-12
+               *12  ??? (NVGAccelerator + 117316) [0xffffff7f97193a44] 1-12
+                 *12  ??? [0x0] 1-12
+                   *12  ??? [0x0] 1-12
+                     *12  ??? [0x0] 1-12
+                       *12  ??? [0x0] 1-12
+                         *12  ??? [0x0] 1-12
+                           *12  ??? [0x0] 1-12
+                             *12  ??? [0x0] 1-12
+                               *12  ??? [0x0] 1-12
+                                 *12  ??? [0x0] 1-12
+                                   *12  ??? (kernel + 1051316) [0xffffff80003e8ab4] 1-12
+                                     *12  ??? (kernel + 1049641) [0xffffff80003e8429] 1-12
+                                       *12  ??? (kernel + 1149488) [0xffffff8000400a30] 1-12
+                                         *12  ??? (kernel + 1157909) [0xffffff8000402b15] 1-12
+                                           *12  ??? (kernel + 2397751) [0xffffff8000531637] 1-12
+
+Process:          kernel_task [0]
+  Thread 0x76a    Thread name "NVGAEventMachine"    12 samples (1-12)    priority 81 (base 81)
+  <IO tier 0>
+ *12  ??? (kernel + 8459472) [0xffffff8000af94d0] 1-12
+
+Process:          kernel_task [0]
+  Thread 0x76b    Thread name "NVGAccelerator"    12 samples (1-12)    priority 81 (base 81)
+  <IO tier 0>
+ *12  ??? (kernel + 8459472) [0xffffff8000af94d0] 1-12
+
+Process:          kernel_task [0]
+  Thread 0x76d    Thread name "NVGAccelerator"    12 samples (1-12)    priority 81 (base 81)
+  <IO tier 0>
+ *12  ??? (kernel + 8459472) [0xffffff8000af94d0] 1-12
+
+Process:          kernel_task [0]
+  Thread 0x76e    Thread name "NVGAccelerator"    12 samples (1-12)    priority 81 (base 81)
+  <IO tier 0>
+ *12  ??? (kernel + 8459472) [0xffffff8000af94d0] 1-12
+
+Process:          kernel_task [0]
+  Thread 0x77d    Thread name "NVGAccelerator"    12 samples (1-12)    priority 81 (base 81)
+  <IO tier 0>
+ *12  ??? (kernel + 8459472) [0xffffff8000af94d0] 1-12
+
+Process:          kernel_task [0]
+  Thread 0x895    Thread name "NVGADisplayPipe"    12 samples (1-12)    priority 81 (base 81)
+  <IO tier 0>
+ *12  ??? (kernel + 8459472) [0xffffff8000af94d0] 1-12

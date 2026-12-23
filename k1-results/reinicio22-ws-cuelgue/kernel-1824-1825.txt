@@ -1,0 +1,119 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 18:24:00.005 Df kernel[0:33b]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[DF6937C4-8F29-3889-99B4-0627FC9ED420]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 18:24:00.010 Df kernel[0:33b]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[DF6937C4-8F29-3889-99B4-0627FC9ED420]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 18:24:00.014 Df kernel[0:77d] (NVGAccelerator) NVGA: present: txn 1552 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 1552 waits 0 done 1551 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 219
+2026-12-23 18:24:00.522 Df kernel[0:218] (NVGAccelerator) NVGA: present: txn 1552 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 1552 waits 0 done 1552 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 9 failed 0 plain 219
+2026-12-23 18:24:19.701 Df kernel[0:218] (NVGAccelerator) NVGA: perf: lectura lenta del RM (849 ms): pausa de 20 s (1 seguidas)
+2026-12-23 18:25:48.766 Df kernel[0:218] (NVGAccelerator) NVGA: perf: lectura lenta del RM (59521 ms): pausa de 20 s (1 seguidas)
+2026-12-23 18:25:49.051 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xe00000000 0x2
+2026-12-23 18:25:49.051 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0xe00000000 0x1
+2026-12-23 18:25:49.052 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2f00000000 0x2
+2026-12-23 18:25:49.052 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x2f00000000 0x2
+2026-12-23 18:25:49.052 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3100000000 0x2
+2026-12-23 18:25:49.052 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x3100000000 0x3
+2026-12-23 18:25:49.053 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4600000000 0x2
+2026-12-23 18:25:49.053 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x4
+2026-12-23 18:25:49.053 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4c00000000 0x2
+2026-12-23 18:25:49.053 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x5
+2026-12-23 18:25:49.053 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x5200000000 0x2
+2026-12-23 18:25:49.053 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x5200000000 0x6
+2026-12-23 18:25:49.054 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6f00000000 0x2
+2026-12-23 18:25:49.054 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x6f00000000 0x7
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x8200000000 0x2
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x8200000000 0x8
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x8800000000 0x2
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x8800000000 0x9
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2b00000000 0x2
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x2b00000000 0xa
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2c00000000 0x2
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x2c00000000 0xb
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3700000000 0x2
+2026-12-23 18:25:49.056 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x3700000000 0xc
+2026-12-23 18:25:49.057 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4b00000000 0x2
+2026-12-23 18:25:49.057 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x4b00000000 0xd
+2026-12-23 18:25:49.057 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6a00000000 0x2
+2026-12-23 18:25:49.057 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x6a00000000 0xe
+2026-12-23 18:25:49.057 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6b00000000 0x2
+2026-12-23 18:25:49.057 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x6b00000000 0xf
+2026-12-23 18:25:49.057 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7700000000 0x2
+2026-12-23 18:25:49.057 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x7700000000 0x10
+2026-12-23 18:25:49.058 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x7e00000000 0x2
+2026-12-23 18:25:49.058 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x7e00000000 0x11
+2026-12-23 18:25:49.059 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3000000000 0x2
+2026-12-23 18:25:49.059 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x3000000000 0x12
+2026-12-23 18:25:49.059 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3200000000 0x2
+2026-12-23 18:25:49.059 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x3200000000 0x13
+2026-12-23 18:25:49.059 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4700000000 0x2
+2026-12-23 18:25:49.059 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x4700000000 0x14
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x5800000000 0x2
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x5800000000 0x15
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6300000000 0x2
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x6300000000 0x16
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6e00000000 0x2
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x6e00000000 0x17
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4900000000 0x2
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x4900000000 0x18
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4d00000000 0x2
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x4d00000000 0x19
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x1300000000 0x2
+2026-12-23 18:25:49.060 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x1300000000 0x1a
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3300000000 0x2
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x3300000000 0x1b
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x600000000 0x2
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x1c
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xf00000000 0x2
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0xf00000000 0x1d
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x1400000000 0x2
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x1400000000 0x1e
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x1500000000 0x2
+2026-12-23 18:25:49.061 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x1500000000 0x1f
+2026-12-23 18:25:49.062 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2e00000000 0x2
+2026-12-23 18:25:49.062 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x2e00000000 0x20
+2026-12-23 18:25:49.062 Df kernel[0:2d0a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3400000000 0x2
+2026-12-23 18:25:49.062 Df kernel[0:2d0a] (NVGAccelerator) NVGA:   ... b 0x3400000000 0x21
+2026-12-23 18:25:49.227 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x700000000 0x2
+2026-12-23 18:25:49.227 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x700000000 0x22
+2026-12-23 18:25:49.229 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xb00000000 0x2
+2026-12-23 18:25:49.229 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0xb00000000 0x23
+2026-12-23 18:25:49.229 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x900000000 0x2
+2026-12-23 18:25:49.229 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x900000000 0x24
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xd00000000 0x2
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0xd00000000 0x25
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xc00000000 0x2
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0xc00000000 0x26
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x1800000000 0x2
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x1800000000 0x27
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x1c00000000 0x2
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x1c00000000 0x28
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2400000000 0x2
+2026-12-23 18:25:49.230 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x2400000000 0x29
+2026-12-23 18:25:49.231 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2700000000 0x2
+2026-12-23 18:25:49.231 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x2700000000 0x2a
+2026-12-23 18:25:49.231 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2900000000 0x2
+2026-12-23 18:25:49.231 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x2900000000 0x2b
+2026-12-23 18:25:49.233 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2d00000000 0x2
+2026-12-23 18:25:49.233 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x2d00000000 0x2c
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3a00000000 0x2
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x3a00000000 0x2d
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3500000000 0x2
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x3500000000 0x2e
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3d00000000 0x2
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x3d00000000 0x2f
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3e00000000 0x2
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x3e00000000 0x30
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4200000000 0x2
+2026-12-23 18:25:49.234 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x4200000000 0x31
+2026-12-23 18:25:49.235 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4a00000000 0x2
+2026-12-23 18:25:49.235 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x32
+2026-12-23 18:25:49.235 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4e00000000 0x2
+2026-12-23 18:25:49.235 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x4e00000000 0x33
+2026-12-23 18:25:49.235 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4f00000000 0x2
+2026-12-23 18:25:49.235 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x4f00000000 0x34
+2026-12-23 18:25:49.235 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x5d00000000 0x2
+2026-12-23 18:25:49.235 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x5d00000000 0x35
+2026-12-23 18:25:49.236 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x5e00000000 0x2
+2026-12-23 18:25:49.236 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x5e00000000 0x36
+2026-12-23 18:25:49.236 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x8300000000 0x2
+2026-12-23 18:25:49.236 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0x8300000000 0x37
+2026-12-23 18:25:49.236 Df kernel[0:218] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xa00000000 0x2
+2026-12-23 18:25:49.236 Df kernel[0:218] (NVGAccelerator) NVGA:   ... b 0xa00000000 0x38
