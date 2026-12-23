@@ -16,7 +16,7 @@ tex="$here/test_present_texture.c"
 [ -e "$here/nvg_texture.c" ] && tex="$here/nvg_texture.c $here/nvg_texture_blit.c $here/nvg_texture_fmt.c $here/nvg_sampler.c $here/nvg_heap.c"
 [ -e "$here/nvg_args.c" ] && tex="$tex $here/nvg_args.c"   # samplers and heaps register in the argument heap
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -fno-omit-frame-pointer -o "$out" "$here/test_present.c" "$here/nvg_present.c" "$here/nvg_present_fmt.c" $tex \
+    -fno-omit-frame-pointer -o "$out" "$here/test_present.c" "$here/nvg_present.c" "$here/nvg_present_p3.c" "$here/nvg_present_fmt.c" $tex \
     "$here/nvg_rules.c" "$here/nvg_sparse.c" "$here/nvg_device.c" "$here/nvg_queue.c" "$here/nvg_exec.c" -lvulkan
 if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; then
     LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
@@ -37,7 +37,7 @@ fi
 
 # two processes on one plane: an app's GPU write and WindowServer's read (D1)
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -fno-omit-frame-pointer -o "$out.x" "$here/test_present_xproc.c" "$here/nvg_present.c" "$here/nvg_present_fmt.c" $tex \
+    -fno-omit-frame-pointer -o "$out.x" "$here/test_present_xproc.c" "$here/nvg_present.c" "$here/nvg_present_p3.c" "$here/nvg_present_fmt.c" $tex \
     "$here/nvg_sync.c" "$here/nvg_rules.c" "$here/nvg_sparse.c" "$here/nvg_device.c" "$here/nvg_queue.c" "$here/nvg_exec.c" -lvulkan
 if [ -r /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_validation.json ]; then
     LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 \
