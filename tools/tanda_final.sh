@@ -106,6 +106,7 @@ apps)   # pixels of real apps on screen (Isaac launches it: it opens windows)
 vuelta-atras)
   [ "$(id -u)" = 0 ] || { echo "con sudo"; exit 2; }
   grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | while IFS= read -r s; do echo "== $s"; "$s"; done
+  bash "$X/metal/install/nvgmetal_safari.sh" remove   # the optional Safari copy (reinicio21 safari); no-op without it
   echo "Hecho. Reinicia." ;;
 *) sed -n '3,19p' "$0"; exit 2 ;;
 esac
