@@ -700,6 +700,8 @@ void ps_run(void)
                         OSObject *surf = s->recs[j].surf;
                         const uint32_t pl = s->recs[j].pplane, tries = s->recs[j].tries;
                         const void *txn = s->recs[j].txn;
+                        if (surf)
+                            surf->retain();   // this pass's own: displayModeWillChange and ps_pipe_gone release the record's
                         IOLockUnlock(g_ps.lock);
                         struct ps_rec r;
                         bzero(&r, sizeof(r));
@@ -707,7 +709,7 @@ void ps_run(void)
                         bool give_up = false;
                         IOLockLock(g_ps.lock);
                         s = g_ps.pipes[i];   // the pipe may have gone meanwhile (its record with it, the surface released there)
-                        if (s && s->recs[j].state == REC_PENDING && s->recs[j].txn == txn) {
+                        if (s && s->recs[j].state == REC_PENDING && s->recs[j].txn == txn && s->recs[j].surf == surf) {
                             if (st == NVGA_ST_OK) {
                                 r.txn = txn;
                                 r.state = REC_QUEUED;
@@ -726,12 +728,12 @@ void ps_run(void)
                                 s->signal = true;
                                 give_up = true;
                             }
-                        } else {
-                            surf = nullptr;
                         }
                         IOLockUnlock(g_ps.lock);
-                        if (give_up && surf)
-                            surf->release();
+                        if (surf && give_up)
+                            surf->release();   // the record's
+                        if (surf)
+                            surf->release();   // this pass's
                     }
                 }
                 IOLockLock(g_ps.lock);
