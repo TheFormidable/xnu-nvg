@@ -44,14 +44,14 @@ jobs:
           cm=$(ls "$PWD"/vendor-local/cuda-build/cmake-*/CMake.app/Contents/bin/cmake)
           printf '#!/bin/bash\ncase $1 in --build) exec "%s" "$@";; *) exec "%s" "$@" -DSTRATA_PORTABLE=ON;; esac\n' "$cm" "$cm" > "$RUNNER_TEMP/cmake-portable"
           chmod +x "$RUNNER_TEMP/cmake-portable"
-          for e in "PolyStrata $POLY_REF strata-poly" "Strata-Qwen4 $STRATA_REF strata"; do
+          for e in "strata-poly $POLY_REF strata-poly" "strata $STRATA_REF strata"; do
             set -- $e; S=$RUNNER_TEMP/$1
             git clone -q https://github.com/TheFormidable/PolyStrata "$S"; git -C "$S" checkout -q "$2"
             CMAKE=$RUNNER_TEMP/cmake-portable XNU_NVG_VENDOR_ROOT=$PWD/vendor-local "$S/tools/macos_cuda_build.sh"
             bin=$(find "$S/engine/build-cuda" -type f -name "$3" -perm +111 | head -1); [ -n "$bin" ]
             lic=("LICENSE=$S/LICENSE"); while IFS= read -r l; do lic+=("LICENSE=$l"); done < <(find "$S/engine" "$S/third_party" -path '*build*' -prune -o -type f \( -name 'LICENSE*' -o -name 'NOTICE*' \) -print)
             XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh "$1" "$RUNNER_TEMP/out" \
-              "Motor de línea de órdenes $3 (PolyStrata $2). Sin interfaz gráfica ni modelos." "$bin" "${lic[@]}"
+              "Motor de línea de órdenes $3 (PolyStrata $2; strata es la forma q4_lite, para Qwen4). Sin interfaz gráfica ni modelos." "$bin" "${lic[@]}"
           done
       # Ollama is last and may fail without holding the other three back
       - uses: actions/setup-go@v5
@@ -77,7 +77,7 @@ jobs:
         run: |
           T=$RUNNER_TEMP/prueba; mkdir -p "$T"
           for z in "$RUNNER_TEMP"/out/*.tar.gz; do tar -xzf "$z" -C "$T"; done
-          rm -rf "$RUNNER_TEMP"/{llama.cpp,PolyStrata,Strata-Qwen4}
+          rm -rf "$RUNNER_TEMP"/{llama.cpp,strata-poly,strata}
           for p in "$T"/*; do
             ln -s "$GITHUB_WORKSPACE/build" "$p/cuda"
             for b in "$p"/bin/*; do
@@ -87,10 +87,12 @@ jobs:
               ! echo "$out" | grep -qE 'Library not loaded|Symbol not found|Illegal instruction' && [ $rc -lt 128 ]
             done
           done
+      - name: SHA256SUMS
+        run: cd "$RUNNER_TEMP/out" && shasum -a 256 *.tar.gz | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: motores
-          path: ${{ runner.temp }}/out/*.tar.gz
+          path: ${{ runner.temp }}/out/*
       - name: Borrador de Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,7 +102,7 @@ jobs:
             "Licencias: MIT (llama.cpp, Strata, PolyStrata, Ollama); van dentro de cada paquete. Todo está **sin probar en GPU**." > notas.md
           if gh release view "$TAG" --json isDraft -q .isDraft >/dev/null 2>&1; then
             [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
-            gh release upload "$TAG" "$RUNNER_TEMP"/out/*.tar.gz --clobber
+            gh release upload "$TAG" "$RUNNER_TEMP"/out/* --clobber
           else
-            gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" --title "Motores de IA para Mac Intel 0.1" --notes-file notas.md "$RUNNER_TEMP"/out/*.tar.gz
+            gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" --title "Motores de IA para Mac Intel 0.1" --notes-file notas.md "$RUNNER_TEMP"/out/*
           fi
