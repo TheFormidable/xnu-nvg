@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/nvga-24H241]
-    paths: [.github/workflows/cuda-toolchain.yml, tools/xnvg-cuda, tools/test_xnvg_cuda.sh, 'native/cuda/tools/**', 'native/cuda/compat/**', 'native/cuda/example/**']
+    paths: [.github/workflows/cuda-toolchain.yml, tools/xnvg-cuda, tools/test_xnvg_cuda.sh, tools/probar-guia-cuda.sh, 'native/cuda/tools/**', 'native/cuda/compat/**', 'native/cuda/example/**']
 permissions:
   contents: read
 concurrency:

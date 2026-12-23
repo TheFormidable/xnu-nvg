@@ -278,6 +278,13 @@ Con `xnvg-cuda gpu` delante, una orden espera su turno (una prueba de GPU cada v
 
 Si una falla con un Xid, parar: no repetirla sin saber por qué.
 
+Para repetir esta guía entera de una vez, en una carpeta propia (`~/xnu-nvg-work/guia-motores`) y con un informe al final, está [`tools/probar-guia-cuda.sh`](../tools/probar-guia-cuda.sh): clona, prepara, compila el ejemplo y llama.cpp sin modificar y, con `gpu`, lanza esas tres órdenes (el modelo, con `MODELO=ruta.gguf`). Tarda más de una hora:
+
+```sh
+nohup ~/xnu-nvg/tools/probar-guia-cuda.sh gpu > /dev/null 2>&1 &
+tail -f ~/xnu-nvg-work/guia-motores/resultado/estado.txt        # acaba en "FIN todo" o en "FIN" y lo que falló
+```
+
 ## Quick start (English)
 
 CUDA on an Intel Mac (NVIDIA card through xnu-nvg). NVIDIA ships no `nvcc` for macOS: the compiler is LLVM clang 19.1.7 against a CUDA 12.9 toolkit tree whose libraries are NVIDIA's unmodified Linux ones behind our `.dylib` files.
