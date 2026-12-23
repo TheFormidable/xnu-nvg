@@ -1,0 +1,60 @@
+14:41:51.543etailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.543etailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.543etailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.543etailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+14:41:51.543etailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+14:41:51.543etailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+14:41:51.544etailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+14:41:51.544etailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+14:41:51.544etailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+14:41:51.544etailedTiming 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 640x480 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 800x600 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1024x768 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1024x576 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1280x720 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1280x960 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1280x720 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1344x1008 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1344x756 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1440x900 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1680x1050 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1600x900 flags 0x0 dr 0x0 pclk 148500000 -> scaled desktop (needs the head scaler)
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 228000000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 228000000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 228000000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 228000000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148350000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 148350000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 148350000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 148350000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x0 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x0 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x0 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x2 pclk 148500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x2 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x2 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x2 pclk 198500000 -> OK
+14:41:51.544etailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 228000000 -> OK
+14:41:51.545etailedTiming 1920x1080 desktop 1920x1200 flags 0x0 dr 0x2 pclk 228000000 -> OK
+14:41:51.545etailedTiming 1920x1080 desktop 2560x1440 flags 0x0 dr 0x2 pclk 228000000 -> OK
+14:41:51.545etailedTiming 1920x1080 desktop 2560x1600 flags 0x0 dr 0x2 pclk 228000000 -> OK

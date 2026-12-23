@@ -1,0 +1,26 @@
+14:41:49.762dle 0x100 connected 1 connector 1 type 6 signal 2 phys 3 heads 0xf edid 256 B modes 25 native 0
+14:41:49.762e id 1: 1920x1080 @ 60.000 Hz, clock 148500 kHz, htotal 2200 vtotal 1125, flags hs+ vs+ EDID-preferred native(default)
+14:41:49.762e id 2: 1920x1080 @ 99.650 Hz, clock 228000 kHz, htotal 2080 vtotal 1100, flags hs+ vs-
+14:41:49.762e id 3: 1920x1080 @ 84.905 Hz, clock 198500 kHz, htotal 2080 vtotal 1124, flags hs+ vs-
+14:41:49.762e id 4: 1920x1080 @ 59.940 Hz, clock 148350 kHz, htotal 2200 vtotal 1125, flags hs+ vs+
+14:41:49.762e id 5: 1920x1080 @ 50.000 Hz, clock 148500 kHz, htotal 2640 vtotal 1125, flags hs+ vs+
+14:41:49.762e id 6: 1680x1050 @ 59.954 Hz, clock 146250 kHz, htotal 2240 vtotal 1089, flags hs- vs+
+14:41:49.762e id 7: 1280x1024 @ 75.025 Hz, clock 135000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+14:41:49.762e id 8: 1280x1024 @ 60.020 Hz, clock 108000 kHz, htotal 1688 vtotal 1066, flags hs+ vs+
+14:41:49.762e id 9: 1440x900 @ 59.887 Hz, clock 106500 kHz, htotal 1904 vtotal 934, flags hs- vs+
+14:41:49.762e id 10: 1280x960 @ 60.000 Hz, clock 108000 kHz, htotal 1800 vtotal 1000, flags hs+ vs+
+14:41:49.762e id 11: 1280x720 @ 60.000 Hz, clock 74250 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+14:41:49.762e id 12: 1280x720 @ 59.940 Hz, clock 74180 kHz, htotal 1650 vtotal 750, flags hs+ vs+
+14:41:49.762e id 13: 1280x720 @ 50.000 Hz, clock 74250 kHz, htotal 1980 vtotal 750, flags hs+ vs+
+14:41:49.762e id 14: 1024x768 @ 75.029 Hz, clock 78750 kHz, htotal 1312 vtotal 800, flags hs+ vs+
+14:41:49.762e id 15: 1024x768 @ 70.069 Hz, clock 75000 kHz, htotal 1328 vtotal 806, flags hs- vs-
+14:41:49.762e id 16: 1024x768 @ 60.004 Hz, clock 65000 kHz, htotal 1344 vtotal 806, flags hs- vs-
+14:41:49.762e id 17: 800x600 @ 75.000 Hz, clock 49500 kHz, htotal 1056 vtotal 625, flags hs+ vs+
+14:41:49.762e id 18: 800x600 @ 72.188 Hz, clock 50000 kHz, htotal 1040 vtotal 666, flags hs+ vs+
+14:41:49.762e id 19: 800x600 @ 60.317 Hz, clock 40000 kHz, htotal 1056 vtotal 628, flags hs+ vs+
+14:41:49.762e id 20: 800x600 @ 56.250 Hz, clock 36000 kHz, htotal 1024 vtotal 625, flags hs+ vs+
+14:41:49.762e id 21: 720x576 @ 50.000 Hz, clock 27000 kHz, htotal 864 vtotal 625, flags hs- vs-
+14:41:49.762e id 22: 720x480 @ 59.940 Hz, clock 27000 kHz, htotal 858 vtotal 525, flags hs- vs-
+14:41:49.762e id 23: 640x480 @ 75.000 Hz, clock 31500 kHz, htotal 840 vtotal 500, flags hs- vs-
+14:41:49.762e id 24: 640x480 @ 72.000 Hz, clock 31500 kHz, htotal 832 vtotal 520, flags hs- vs-
+14:41:49.762e id 25: 640x480 @ 59.940 Hz, clock 25170 kHz, htotal 800 vtotal 525, flags hs- vs-
