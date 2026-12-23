@@ -38,31 +38,106 @@ t "and still runs" eval '[ "$rc" = 0 ] && [ -e "$T/cmake.argv" ]'
 run "$X" test
 t "test stops before compiling anything and gives the reason too" eval '[ "$rc" != 0 ] && grep -q "the reason the loader gives" "$T/err" && [ ! -e "$T/cmake.argv" ]'
 
-# setup, in a stand-in checkout: the steps it runs are stand-ins that only write their name, and uname, id and xcrun
-# say "an Intel Mac, not root, with Apple's tools". LLVM and CMake are already there, so nothing is downloaded.
-R=$T/repo; V2=$T/v2; W2=$V2/cuda-build; D2=$V2/620.85.02; M=$T/mac
-mkdir -p "$R/tools" "$R/native/cuda" "$M" "$W2/LLVM-19.1.7-macOS-X64/bin" "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin" "$V2/Vulkan-Headers/include"
-cp "$X" "$R/tools/xnvg-cuda"
-: > "$W2/LLVM-19.1.7-macOS-X64/bin/clang++"; : > "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
+# setup, in stand-in checkouts: the steps it runs are stand-ins that only note their name, and uname, id and xcrun say
+# "an Intel Mac, not root, with Apple's tools". Two things are as in the real ones, because setup has to fit them:
+# tools/toolchain.sh keeps its tools in the checkout's own vendor-local, and the loader built into the checkout's build/
+# looks for NVIDIA's driver in the checkout's vendor-local (native/inproc/nvg_loader.c), so the tree's ptxas starts
+# only when the driver that setup prepared can be found from there.
+checkout() {  # checkout DIR
+  mkdir -p "$1/tools" "$1/native/cuda"; cp "$X" "$1/tools/xnvg-cuda"; echo 'VULKAN_TAG="v0"' > "$1/tools/build-independent.sh"
+  cat > "$1/tools/toolchain.sh" <<EOF
+echo toolchain >> "$T/steps"; LLVM_CONFIG=$T/bin/llvm-config
+mkdir -p "\$(cd "\$(dirname "\${BASH_SOURCE[0]}")/.." && pwd -P)/vendor-local/toolchain"
+EOF
+  cat > "$1/prepare_driver.py" <<EOF
+import os, sys
+open("$T/steps", "a").write("driver\n")
+d = sys.argv[sys.argv.index("--dest") + 1]; os.makedirs(d); open(d + "/libcuda.so.620.85.02", "w").close()
+EOF
+  # the toolkit step brings a library only when the test says so
+  cat > "$1/tools/cuda-toolkit.sh" <<EOF
+echo toolkit >> "$T/steps"
+[ ! -e "$T/new-library" ] || : > "\$1/libcufft.so.11"
+EOF
+  cat > "$1/native/build_inproc.sh" <<EOF
+echo loader >> "$T/steps"; r=\$(cd "\$(dirname "\$0")/.." && pwd -P); mkdir -p "\$r/build"
+for f in libnvg_vulkan.dylib nvg-optional-cudart.manifest nvg-optional-nvfatbin.manifest nvg-optional-ptxjit.manifest; do : > "\$r/build/\$f"; done
+EOF
+  # the tree goes next to the driver the step was given, and its ptxas runs through the loader of the checkout's build
+  cat > "$1/native/cuda/build_cuda_dylib.sh" <<EOF
+echo dylibs >> "$T/steps"; r=\$(cd "\$(dirname "\$0")/../.." && pwd -P); s=\$(dirname "\$NVG_DRIVER_DIR")/cuda-sdk; mkdir -p "\$s/bin"
+cp "$S/bin/nvg-cuda-clang++" "\$s/bin/"; : > "\$s/toolchain.cmake"
+printf '#!/bin/sh\n[ -e "%s/vendor-local/620.85.02/libcuda.so.620.85.02" ] || { echo "NVG_INPROC REFUSED open %s/build/../vendor-local/620.85.02: No such file or directory" >&2; exit 1; }\necho "PTX compiler API 13.5"\n' "\$r" "\$r" > "\$s/bin/ptxas"
+cp "\$s/bin/ptxas" "\$s/bin/fatbinary"; chmod +x "\$s/bin/ptxas" "\$s/bin/fatbinary"
+mkdir -p "\$s/lib"; : > "\$r/build/libcudart.dylib"; ln -sf "\$r/build/libcudart.dylib" "\$s/lib/"
+EOF
+}
+M=$T/mac; mkdir -p "$M"
 printf '#!/bin/sh\ncase $1 in -s) echo Darwin ;; -m) echo x86_64 ;; esac\n' > "$M/uname"
-printf '#!/bin/sh\necho 501\n' > "$M/id"; printf '#!/bin/sh\nexit 0\n' > "$M/xcrun"; chmod +x "$M"/*
-printf 'echo toolchain >> "%s/steps"; LLVM_CONFIG=%s/bin/llvm-config\n' "$T" "$T" > "$R/tools/toolchain.sh"
-printf 'import sys\nopen("%s/steps","a").write("driver\\n")\nd=sys.argv[sys.argv.index("--dest")+1]\nimport os\nos.makedirs(d)\nopen(d+"/libcuda.so.620.85.02","w").close()\n' "$T" > "$R/prepare_driver.py"
-# the toolkit step brings a library only when the test says so
-printf 'echo toolkit >> "%s/steps"\n[ ! -e "%s/new-library" ] || : > "$1/libcufft.so.11"\n' "$T" "$T" > "$R/tools/cuda-toolkit.sh"
-printf 'echo loader >> "%s/steps"\nmkdir -p "%s/build"\nfor f in libnvg_vulkan.dylib nvg-optional-cudart.manifest nvg-optional-nvfatbin.manifest nvg-optional-ptxjit.manifest; do : > "%s/build/$f"; done\n' "$T" "$R" "$R" > "$R/native/build_inproc.sh"
-printf 'echo dylibs >> "%s/steps"\nmkdir -p "%s/cuda-sdk/bin"\ncp "%s/bin/ptxas" "%s/bin/nvg-cuda-clang++" "%s/cuda-sdk/bin/"\ncp "%s/bin/ptxas" "%s/cuda-sdk/bin/fatbinary"\n: > "%s/cuda-sdk/toolchain.cmake"\n' \
-  "$T" "$V2" "$S" "$S" "$V2" "$S" "$V2" "$V2" > "$R/native/cuda/build_cuda_dylib.sh"
+printf '#!/bin/sh\necho 501\n' > "$M/id"; printf '#!/bin/sh\nexit 0\n' > "$M/xcrun"
+# what setup downloads: curl leaves a file that holds its name, shasum answers for it with the hash the tool pins next to
+# that name, tar unpacks the program setup looks for, and git clone leaves the headers
+cat > "$M/curl" <<EOF
+#!/bin/sh
+while [ \$# -gt 1 ]; do [ "\$1" != -o ] || o=\$2; shift; done
+echo "\${1##*/}" >> "$T/downloads"; echo "\${1##*/}" > "\$o"
+EOF
+cat > "$M/shasum" <<EOF
+#!/bin/sh
+echo "\$(grep -A1 "/\$(cat "\$3") " "$X" | grep -oE '[0-9a-f]{64}' | head -1)  \$3"
+EOF
+cat > "$M/tar" <<EOF
+#!/bin/sh
+case \$(cat "\$2") in
+LLVM*) p=LLVM-19.1.7-macOS-X64/bin/clang++ ;;
+cmake*) p=cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake ;;
+esac
+mkdir -p "\$4/\${p%/*}"; : > "\$4/\$p"
+EOF
+cat > "$M/git" <<EOF
+#!/bin/sh
+for d; do :; done; echo "\${d##*/}" >> "$T/downloads"; mkdir -p "\$d/include"
+EOF
+chmod +x "$M"/*
 rm -f "$T/refused"
-setup() { rm -f "$T/steps"; PATH="$M:$PATH" NVG_VENDOR_ROOT="$V2" run "$R/tools/xnvg-cuda" setup; steps=$(tr '\n' ' ' < "$T/steps" 2>/dev/null); }
+setup() { local r=$1; shift; rm -f "$T/steps" "$T/downloads"; PATH="$M:$PATH" run env "$@" "$r/tools/xnvg-cuda" setup; steps=$(cat "$T/steps" 2>/dev/null | tr '\n' ' '); got=$(cat "$T/downloads" 2>/dev/null | tr '\n' ' '); }
 
-setup
-t "setup from nothing: the build tools, NVIDIA's driver, the toolkit, the loader and the tree, in that order (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolchain driver toolkit loader dylibs " ] && grep -q "SETUP OK" "$T/out"'
-setup
+# everything kept in a folder named with NVG_VENDOR_ROOT, where LLVM, CMake and the Vulkan headers already are
+R=$T/repo; V2=$T/v2; W2=$V2/cuda-build; checkout "$R"
+mkdir -p "$W2/LLVM-19.1.7-macOS-X64/bin" "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin" "$V2/Vulkan-Headers/include"
+: > "$W2/LLVM-19.1.7-macOS-X64/bin/clang++"; : > "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
+setup "$R" NVG_VENDOR_ROOT="$V2"
+t "setup from nothing: the build tools, NVIDIA's driver, the toolkit, the loader and the tree, in that order, and its PTX compiler starts (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolchain driver toolkit loader dylibs " ] && grep -q "SETUP OK" "$T/out" && [ -z "$got" ]'
+t "the checkout's vendor-local then leads to the folder named, where the loader of its build looks for the driver" eval '[ "$(cd "$R/vendor-local" 2>/dev/null && pwd -P)" = "$(cd "$V2" && pwd -P)" ]'
+setup "$R" NVG_VENDOR_ROOT="$V2"
 t "setup again, with everything there: the loader is not built again (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit dylibs " ]'
 : > "$T/new-library"
-setup
+setup "$R" NVG_VENDOR_ROOT="$V2"
 t "setup when the toolkit step brings a library the loader was built without: the loader is built again, for its manifest (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit toolchain loader dylibs " ]'
+rm -f "$T/new-library"
+t "and a checkout that prepares its own tree again has nothing to warn about" eval '[ ! -s "$T/err" ]'
+# a second checkout whose vendor-local is a link, made by hand, to the same folder: it shares the driver and the tree
+R4=$T/repo4; checkout "$R4"; ln -s "$V2" "$R4/vendor-local"
+setup "$R4" -u NVG_VENDOR_ROOT
+t "setup in a checkout that shares its vendor-local says that the tree was another checkout's and is now this one's (ran: $steps)" eval '[ "$rc" = 0 ] && grep -q "SETUP OK" "$T/out" && grep -q "$(cd "$R" && pwd -P)/build" "$T/err" && grep -q "$(cd "$R4" && pwd -P)/build" "$T/err"'
+
+# a fresh checkout on a Mac where another checkout (~/xnu-nvg) has a vendor-local of its own, with a tree that others use
+R2=$T/repo2; HM=$T/home; O2=$HM/xnu-nvg/vendor-local; checkout "$R2"
+mkdir -p "$O2/620.85.02" "$O2/cuda-sdk/bin" "$O2/cuda-build/LLVM-19.1.7-macOS-X64/bin" "$O2/cuda-build/cmake-3.31.8-macos-universal/CMake.app/Contents/bin" "$O2/Vulkan-Headers/include"
+: > "$O2/620.85.02/libcuda.so.620.85.02"; : > "$O2/cuda-build/LLVM-19.1.7-macOS-X64/bin/clang++"; : > "$O2/cuda-build/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
+cp "$S/bin/nvg-cuda-clang++" "$S/bin/ptxas" "$O2/cuda-sdk/bin/"; : > "$O2/cuda-sdk/toolchain.cmake"
+state() { (cd "$1" && find . | sort && find . -type f -exec cksum {} + | sort); }
+before=$(state "$O2")
+HOME="$HM" run env -u NVG_VENDOR_ROOT "$R2/tools/xnvg-cuda" cmake -B build
+t "a checkout with no vendor-local of its own does not take another checkout's tree: it says to run setup" eval '[ "$rc" != 0 ] && grep -q "setup" "$T/err" && [ ! -e "$T/cmake.argv" ]'
+setup "$R2" -u NVG_VENDOR_ROOT HOME="$HM"
+t "and setup there prepares its own, downloads included, and its PTX compiler starts (ran: $steps; fetched: $got)" eval '[ "$rc" = 0 ] && grep -q "SETUP OK: $(cd "$R2" && pwd -P)/vendor-local/cuda-sdk" "$T/out" && [ "$steps" = "toolchain driver toolkit loader dylibs " ] && [ "$got" = "LLVM-19.1.7-macOS-X64.tar.xz cmake-3.31.8-macos-universal.tar.gz Vulkan-Headers " ]'
+t "leaving the other checkout's vendor-local as it was" eval '[ "$(state "$O2")" = "$before" ]'
+HOME="$HM" run env -u NVG_VENDOR_ROOT "$R2/tools/xnvg-cuda" cmake -B build
+t "after which cmake there runs with the checkout's own tree" eval '[ "$rc" = 0 ] && [ "$(cat "$T/cmake.env" 2>/dev/null)" = "$(cd "$R2" && pwd -P)/vendor-local/cuda-sdk/toolchain.cmake" ]'
+R3=$T/repo3; checkout "$R3"; mkdir "$R3/vendor-local"
+setup "$R3" NVG_VENDOR_ROOT="$T/v3"
+t "a checkout with a vendor-local of its own refuses to keep everything in another folder, before doing anything: its programs would look for the driver in the first (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps$got" ] && [ ! -e "$T/v3" ] && grep -q "NVG_VENDOR_ROOT" "$T/err"'
 
 # gpu: one command at a time on the card. Here the lock is a folder of the test, `log` (the system log) is a stand-in
 # that prints what the test left in $T/xid, and the wait between two looks at the lock is the test's.
@@ -113,7 +188,7 @@ t "test gpu runs the example built with cmake and the one built with nvcc, each 
 PG=$H/probar-guia-cuda.sh; U=$T/guia; A=$T/src-xnu; B=$T/src-llama
 git init -q "$B" && : > "$B/CMakeLists.txt" && git -C "$B" add . && git -C "$B" -c user.name=t -c user.email=t@t commit -qm llama && git -C "$B" config uploadpack.allowAnySHA1InWant true
 git init -q "$A" && mkdir "$A/tools" && echo "LLAMA_COMMIT=$(git -C "$B" rev-parse HEAD)" > "$A/tools/cuda-llama.sh"
-printf '#!/bin/sh\necho "$*" >> "%s/asked"\n[ ! -e "%s/fail-$1" ] || exit 1\n[ ! -e "%s/code-$1-$2" ] || exit "$(cat "%s/code-$1-$2")"\n' "$T" "$T" "$T" "$T" > "$A/tools/xnvg-cuda"; chmod +x "$A/tools/xnvg-cuda"
+printf '#!/bin/sh\necho "$*" >> "%s/asked"\necho "${NVG_VENDOR_ROOT:-not set}" >> "%s/roots"\n[ ! -e "%s/fail-$1" ] || exit 1\n[ ! -e "%s/code-$1-$2" ] || exit "$(cat "%s/code-$1-$2")"\n' "$T" "$T" "$T" "$T" "$T" > "$A/tools/xnvg-cuda"; chmod +x "$A/tools/xnvg-cuda"
 git -C "$A" add . && git -C "$A" -c user.name=t -c user.email=t@t commit -qm xnu && git -C "$A" branch -qM rama
 printf '#!/bin/sh\necho "Filesystem 1G-blocks Used Available Capacity"; echo "/dev/disk1s1 465 300 $(cat "%s/free") 72%%"\n' "$T" > "$T/bin/df"
 printf '#!/bin/sh\n[ -e "%s/no-driver" ] || echo "    \\"xnvg-uvm\\" = \\"ready\\""\n' "$T" > "$T/bin/ioreg"; chmod +x "$T/bin/df" "$T/bin/ioreg"
@@ -121,6 +196,7 @@ echo 120 > "$T/free"; : > "$T/model.gguf"
 guia() { rm -f "$T/asked"; GUIA_DIR="$U" XNVG_REPO="$A" XNVG_REF=rama LLAMA_REPO="$B" MODELO="$T/model.gguf" run bash "$PG" "$@"; asked=$(cut -d' ' -f1,2 "$T/asked" 2>/dev/null | tr '\n' ',' ); last=$(tail -1 "$U/resultado/estado.txt" 2>/dev/null); }
 guia
 t "the guide without the card: setup, the example, llama.cpp configured and built with the guide's options, and it stops there (asked: $asked; last: $last)" eval '[ "$rc" = 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build," ] && [ "$last" = "FIN compilado (sin tarjeta)" ] && grep -q -- "-DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DLLAMA_BUILD_SERVER=OFF" "$T/asked" && grep -q -- "--target llama-completion test-backend-ops" "$T/asked"'
+t "every step is told to keep everything in the guide's own folder, whatever the machine or the environment has (told: $(sort -u "$T/roots" 2>/dev/null | tr "\n" " "))" eval '[ "$(sort -u "$T/roots")" = "$U/xnu-nvg/vendor-local" ]'
 guia gpu
 t "with gpu, then the example, llama.cpp against the CPU and a model, each through the card's turn (asked: $asked; last: $last)" eval '[ "$rc" = 0 ] && [ "$asked" = "setup,test,cmake -S,cmake --build,test gpu,gpu -t,gpu -t," ] && [ "$last" = "FIN todo" ] && grep -q "test-backend-ops test -b CUDA0" "$T/asked" && grep -q "llama-completion -m $T/model.gguf" "$T/asked"'
 : > "$T/no-driver"; guia gpu

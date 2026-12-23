@@ -25,7 +25,8 @@ No hay que cambiar el código ni el `CMakeLists.txt`: `project(... LANGUAGES CUD
 
 - **Para compilar** basta un Mac Intel con macOS 15 y las Command Line Tools de Apple (`xcode-select --install`; en el Mac de GitHub se probó con las de Xcode 16.4). No hace falta la tarjeta ni tener xnu-nvg instalado: los compiladores de NVIDIA se cargan sin tocar el driver. **Para ejecutar**, sí ([Requisitos](#requisitos-para-ejecutar)).
 - En un Mac sin nada, `setup` descarga unos 5 GB y ocupa unos 16 GB (más de la mitad es el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 3 GB y 13 GB, y tarda entre 9 y 15 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los 16 GB se midieron en el Mac de GitHub; los 13 GB, en Linux; las descargas, sumándolas.
-- Todo queda dentro del clon: lo descargado en `vendor-local/` y nuestras librerías en `build/`. No instala nada en el sistema.
+- Todo queda dentro del clon: lo descargado en `vendor-local/` y nuestras librerías en `build/`. No instala nada en el sistema ni usa la carpeta de otro clon. Para guardarlo en otro disco, `export NVG_VENDOR_ROOT=/ruta` antes del primer `setup`: `vendor-local` queda como enlace a esa carpeta.
+- Lo normal es un `vendor-local` por clon. Si varios clones comparten uno (con un enlace hecho a mano), el árbol de CUDA sirve al último que hizo `setup`, que lo avisa: lo que se compile con él usará el `build/` de ese clon.
 - Un proyecto mínimo de muestra está en [`native/cuda/example`](../native/cuda/example). `xnvg-cuda test` lo compila con CMake y con `nvcc`.
 
 ### En GitHub Actions
