@@ -130,5 +130,5 @@ jobs:
             [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG ya está publicada: no se toca"; exit 1; }
             gh release upload "$TAG" "$RUNNER_TEMP"/out/* --clobber
           else
-            gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" --title "Motores de IA para Mac Intel 0.1" --notes-file notas.md "$RUNNER_TEMP"/out/*
+            gh release create "$TAG" --draft --prerelease --title "Motores de IA para Mac Intel 0.1" --notes-file notas.md "$RUNNER_TEMP"/out/*
           fi

@@ -179,7 +179,7 @@ XNVG_REF=$(git -C ~/xnu-nvg rev-parse HEAD) ~/xnu-nvg/tools/motores/empaquetar.s
 - Falla si queda una dependencia fuera del paquete o una librería de NVIDIA dentro.
 - Añade `instalar.command`: en el Mac de cada usuario clona xnu-nvg en ese commit, ejecuta `xnvg-cuda setup` y enlaza `cuda` a su `build/`.
 
-[`motores.yml`](../.github/workflows/motores.yml) está hecho para compilar y empaquetar así llama.cpp, PolyStrata, Strata y Ollama en el Mac de GitHub y dejarlos como borrador de Release; su primera corrida completa aún no ha terminado. **Ningún paquete se ha probado en GPU.**
+[`motores.yml`](../.github/workflows/motores.yml) compila y empaqueta así llama.cpp, PolyStrata, Strata y Ollama en el Mac de GitHub y los deja como borrador de Release. Los cuatro compilan y arrancan fuera de su árbol de compilación (corrida 51247575610, sin tarjeta). **Ningún paquete se ha probado en GPU.**
 
 ## Qué hace por dentro
 
@@ -246,7 +246,7 @@ En el código:
 - `/proc`, `/sys` y `/dev/nvidia*` en el programa: en macOS no existen (dentro de las librerías de NVIDIA los atendemos nosotros).
 - `linux/mman.h`, *huge pages* y otras cabeceras de Linux en el código de host.
 - `-lrt`, `-ldl`, nombres `.so`, `LD_LIBRARY_PATH`: en macOS son `.dylib` y rpath.
-- C++20 reciente de la biblioteca estándar: depende de las Command Line Tools. PolyStrata usa `std::jthread` y con las de Xcode 16.4 no compila (`no type named 'jthread' in namespace 'std'`, visto en el Mac de GitHub); [`motores.yml`](../.github/workflows/motores.yml) elige por eso Xcode 26 para PolyStrata y Strata (aún sin resultado).
+- C++20 reciente de la biblioteca estándar: depende de las Command Line Tools. PolyStrata usa `std::jthread` y con las de Xcode 16.4 no compila (`no type named 'jthread' in namespace 'std'`, visto en el Mac de GitHub); [`motores.yml`](../.github/workflows/motores.yml) elige por eso Xcode 26 para PolyStrata y Strata, y con él compilan.
 - `fork` sin `exec`, memoria compartida SysV o red dentro de las librerías de NVIDIA: se rechazan.
 - Un motor distribuido solo como binario de Linux (wheels de PyTorch, contenedores) **no** funciona: hay que compilarlo.
 
