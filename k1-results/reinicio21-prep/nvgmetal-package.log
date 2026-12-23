@@ -1,0 +1,67 @@
+NVGMETAL_PACK LEFT_OUT libcudnn_heuristic.so.9
+NVGMETAL_PACK LEFT_OUT libcusolverMg.so.11
+NVGMETAL_PACK LEFT_OUT libcufft.so.11
+NVGMETAL_PACK LEFT_OUT libcudnn_graph.so.9
+NVGMETAL_PACK LEFT_OUT libstdc++.so.6
+NVGMETAL_PACK LEFT_OUT libnppif.so.12
+NVGMETAL_PACK LEFT_OUT libcufftw.so.11
+NVGMETAL_PACK LEFT_OUT libnvjpeg.so.12
+NVGMETAL_PACK LEFT_OUT libcusolver.so.11
+NVGMETAL_PACK LEFT_OUT libcudnn_engines_tensor_ir.so.9
+NVGMETAL_PACK LEFT_OUT libnpps.so.12
+NVGMETAL_PACK LEFT_OUT libz.so.1
+NVGMETAL_PACK LEFT_OUT libcudnn_adv.so.9
+NVGMETAL_PACK LEFT_OUT libcudnn.so.9
+NVGMETAL_PACK LEFT_OUT libnppicc.so.12
+NVGMETAL_PACK LEFT_OUT libgcc_s.so.1
+NVGMETAL_PACK LEFT_OUT libcudnn_ops.so.9
+NVGMETAL_PACK LEFT_OUT libnppig.so.12
+NVGMETAL_PACK LEFT_OUT libcurand.so.10
+NVGMETAL_PACK LEFT_OUT libcudnn_engines_precompiled.so.9
+NVGMETAL_PACK LEFT_OUT libcudnn_engines_runtime_compiled.so.9
+NVGMETAL_PACK LEFT_OUT libcudnn_ext.so.9
+NVGMETAL_PACK LEFT_OUT libcudnn_cnn.so.9
+NVGMETAL_PACK LEFT_OUT libnppisu.so.12
+NVGMETAL_PACK LEFT_OUT libcusparse.so.12
+NVGMETAL_PACK LEFT_OUT libnppim.so.12
+NVGMETAL_PACK LEFT_OUT libcupti.so.12
+NVGMETAL_PACK LEFT_OUT libnppitc.so.12
+NVGMETAL_PACK LEFT_OUT libnppc.so.12
+NVGMETAL_PACK LEFT_OUT libnppial.so.12
+NVGMETAL_PACK LEFT_OUT libnppist.so.12
+NVGMETAL_PACK LEFT_OUT libnppidei.so.12
+/Users/ike/xnu-nvg-work/wt-diario/build/independent/metal/install/NVGMetal.bundle/Contents/MacOS/NVGVideoDecoder: replacing existing signature
+/Users/ike/xnu-nvg-work/wt-diario/build/independent/metal/install/NVGMetal.bundle: replacing existing signature
+NVGB_BAD nvg-optional-cudnn.manifest: module libcudnn.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnnadv.manifest: module libcudnn_adv.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnncnn.manifest: module libcudnn_cnn.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnnext.manifest: module libcudnn_ext.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnngraph.manifest: module libcudnn_graph.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnnheuristic.manifest: module libcudnn_heuristic.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnnops.manifest: module libcudnn_ops.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnnprecompiled.manifest: module libcudnn_engines_precompiled.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnnrtc.manifest: module libcudnn_engines_runtime_compiled.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cudnntensorir.manifest: module libcudnn_engines_tensor_ir.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cufft.manifest: module libcufft.so.11 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cufftw.manifest: module libcufftw.so.11 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cupti.manifest: module libcupti.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-curand.manifest: module libcurand.so.10 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cusolver.manifest: module libcusolver.so.11 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cusolvermg.manifest: module libcusolverMg.so.11 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cusparse.manifest: module libcusparse.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-gccs.manifest: module libgcc_s.so.1 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppc.manifest: module libnppc.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppial.manifest: module libnppial.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppicc.manifest: module libnppicc.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppidei.manifest: module libnppidei.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppif.manifest: module libnppif.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppig.manifest: module libnppig.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppim.manifest: module libnppim.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppist.manifest: module libnppist.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppisu.manifest: module libnppisu.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppitc.manifest: module libnppitc.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-npps.manifest: module libnpps.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nvjpeg.manifest: module libnvjpeg.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-stdcxx.manifest: module libstdc++.so.6 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-zlib.manifest: module libz.so.1 missing from vendor-local/620.85.02
+NVGMETAL_PACK FAIL /Users/ike/xnu-nvg-work/wt-diario/build/independent/metal/install/NVGMetal.bundle

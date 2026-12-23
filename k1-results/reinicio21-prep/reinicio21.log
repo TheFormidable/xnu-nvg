@@ -1,1 +1,30 @@
-REINICIO21 FAIL: cambiaron piezas que este guion reutiliza o no toca: kernel/nvgfb/mac/aux_nvgfb.sh
+toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
+== dependencias-y-nucleo
+   ... dependencias-y-nucleo sigue: NVGMETAL_PACK LEFT_OUT libnppim.so.12
+NVGB_BAD nvg-optional-cudnntensorir.manifest: module libcudnn_engines_tensor_ir.so.9 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cufft.manifest: module libcufft.so.11 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cufftw.manifest: module libcufftw.so.11 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cupti.manifest: module libcupti.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-curand.manifest: module libcurand.so.10 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cusolver.manifest: module libcusolver.so.11 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cusolvermg.manifest: module libcusolverMg.so.11 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-cusparse.manifest: module libcusparse.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-gccs.manifest: module libgcc_s.so.1 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppc.manifest: module libnppc.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppial.manifest: module libnppial.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppicc.manifest: module libnppicc.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppidei.manifest: module libnppidei.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppif.manifest: module libnppif.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppig.manifest: module libnppig.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppim.manifest: module libnppim.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppist.manifest: module libnppist.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppisu.manifest: module libnppisu.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nppitc.manifest: module libnppitc.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-npps.manifest: module libnpps.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-nvjpeg.manifest: module libnvjpeg.so.12 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-stdcxx.manifest: module libstdc++.so.6 missing from vendor-local/620.85.02
+NVGB_BAD nvg-optional-zlib.manifest: module libz.so.1 missing from vendor-local/620.85.02
+NVGMETAL_PACK FAIL /Users/ike/xnu-nvg-work/wt-diario/build/independent/metal/install/NVGMetal.bundle
+FAIL nvgmetal-package rc=1 (see /Users/ike/xnu-nvg-work/wt-diario/build/independent/logs/nvgmetal-package.log)
+COMPILAR FAIL en dependencias-y-nucleo (registro: /Users/ike/xnu-nvg-work/wt-diario/build/compilar-logs/dependencias-y-nucleo.log)
+rc=1
