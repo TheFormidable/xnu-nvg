@@ -181,6 +181,11 @@ static void test_dirty_and_cpu(void)
     CHECK(nvga_cpu_lock(&G, 3, 0, 0) == NVGA_ST_OK && nvga_cpu_unlock(&G, 3, 0) == NVGA_ST_OK);   /* third party's page-off */
     s = (struct nvga_surf_state){ .surface = 3 }; nvga_state(&G, &s);
     CHECK(s.valid == (NVGA_VALID_VRAM | NVGA_VALID_SYS) && s.gen == g0 + 1);
+    /* the seed moved after a CPU write lock was taken and then a DIRTY, with no page-off: the CPU wrote last
+     * (a WebKit tile marked written by the compositor stayed black, 23-dic) */
+    CHECK(nvga_cpu_wrote(&G, 3, 0) == 1);
+    nvga_dirty(&G, TASK_APP, 1, &d); CHECK(d.status == NVGA_ST_OK);
+    CHECK(nvga_cpu_wrote(&G, 3, 0) == 1);
 }
 
 static void test_holds(void)

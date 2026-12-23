@@ -679,7 +679,9 @@ int nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     struct nvga_plane *p = find(g, surface, plane);
     if (!p || !p->sys_cookie || !(p->valid & NVGA_VALID_VRAM)) return 0;
     /* a refusal here leaves video memory with the old content: say so for a tile (diagnostic, black squares 23-dic) */
-    if ((!(p->valid & NVGA_VALID_SYS) && p->writes) || p->scanout || p->kernel_pins || p->po_inflight || !plane_ready(g, p)) {
+    /* a DIRTY before this does not refuse it: the seed was read at the last grant, so this CPU write came after (the
+     * reference driver's VRAM tag holds only while the seed matches) */
+    if (p->scanout || p->kernel_pins || p->po_inflight || !plane_ready(g, p)) {
         if (tile_size(p)) lg(g, "diag: CPU write of a tile not uploaded again (valid, why)", p, p->valid, p->vram_why);
         return 0;
     }

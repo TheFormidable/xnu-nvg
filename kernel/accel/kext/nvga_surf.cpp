@@ -1111,14 +1111,16 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                         // between new ones): a CPU write the family did not page off before is seen by the seed, and
                         // the system memory goes on again at this grant
                         const uint32_t seed = nvga_ios_unlock_seed(surf);
-                        if (s->side[k].seed_known && s->side[k].seed != seed && nvga_cpu_wrote(&s->core, id, idx)) {
+                        const bool moved = s->side[k].seed_known && s->side[k].seed != seed;
+                        const bool again = moved && nvga_cpu_wrote(&s->core, id, idx);
+                        if (again) {
                             static uint64_t n_cpu;
                             const uint64_t n = ++n_cpu;
                             if (!(n & (n - 1)) || !(n & 1023))
                                 IOLog("NVGA: 0.6.38 superficie %u plano %u: escrita por CPU sin page-off (seed %u -> %u), se vuelve a subir; %llu\n",
                                       id, idx, s->side[k].seed, seed, (unsigned long long) n);
                         }
-                        s->side[k].seed = seed;
+                        if (!moved || again) s->side[k].seed = seed;   // a refused upload is asked again
                         s->side[k].seed_known = true;
                         nvga_grant(&s->core, task, 1, &r.share);
                     }
