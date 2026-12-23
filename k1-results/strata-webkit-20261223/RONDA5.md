@@ -2,8 +2,9 @@
 
 - Strata 0.2.39, 2 cargas del modelo con el boton (+descarga): negro las dos veces
   (1a: franja superior en x>=512, ~14:07; 2a: tesela lateral y>=512, ~14:09). Sigue tras descargar.
-- "diag: page-off of a small plane": 257 en ambas tomas, ninguno desde las 13:15 salvo 1 linea (13:15:50).
-  => DESCARTADA la hipotesis de que un page-off pisa la tesela.
+- CORRECCION: el page-off NO queda descartado. El diag solo registra los primeros 256 y luego 1 de cada 256
+  (nvga_core.c diag_pageoff), ya agotados a las 12:53. page-off-calls: 6175 (13:03) -> 7097 (14:07) -> 7109 (14:10).
+  Siguiente paso: que el diag registre todos los de planos de 1048576/778240 B (o rearmarlo).
 - rmt refused 61 sin cambios durante las cargas; 0 Xid.
 - "escrita por CPU sin page-off" 120 -> 257 (lineas muestreadas; contador de re-subidas >230000).
 - PolyStrata (wt-app): sin negros recorriendo Inicio/Monitor/Modelos; no se cargo modelo (pide bajar 58 GB).
