@@ -221,13 +221,6 @@ static void test_seed_order(void)
     CHECK(nvga_cpu_seed(&G, 3, 0, 3) == 1);      /* written after it */
     nvga_grant(&G, TASK_APP, 1, &r);
     CHECK(F.copies_on == on + 1);
-    /* NVGA's own setCurrent after a DIRTY moves the seed (3 -> 4): not a CPU write, never uploaded over the GPU's */
-    nvga_dirty(&G, TASK_APP, 1, &d); CHECK(d.status == NVGA_ST_OK);
-    nvga_seed_absorb(&G, 3, 3, 4);
-    CHECK(nvga_cpu_seed(&G, 3, 0, 4) == 0);
-    /* a CPU write had moved it before the call: kept, the next grant uploads */
-    nvga_seed_absorb(&G, 3, 5, 6);
-    CHECK(nvga_cpu_seed(&G, 3, 0, 6) == 1);
     G.seed_order = 0;
 }
 

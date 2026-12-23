@@ -44,24 +44,7 @@ podría subir páginas viejas) y cubrir ambos casos en `host/test_nvga_core.c`.
 Estado 23-dic: regla hecha en el kext (`nvga_cpu_seed`, `nvga_seed_note`), con prueba de host, **apagada** salvo
 `nvgaseedorder=1`; sin validar en GPU. Riesgo abierto: una escritura parcial de CPU sin page-off subiría páginas viejas.
 
-Revisión 23-dic 22Z: la regla registraba el seed en el DIRTY **antes** de `IOSurfaceDeviceCache::setCurrent`, que mueve
-el propio seed: el grant siguiente lo tomaba por escritura de CPU y subía páginas viejas sobre lo pintado por la GPU
-(probable causa de reinicio23, donde 900448ba hacía lo mismo). Corregido con `nvga_seed_absorb` (prueba de host).
-Sin confirmar en el Mac que `getUnlockSeed` sea ese contador. Sigue abierto el riesgo de escritura parcial sin
-page-off; `nvgaseedorder` se queda apagado. Los dos rastreadores del kext (`nv.seen` de la caché y `plane->seed`)
-deben quedar en uno.
-
-## Traductor y vídeo (hecho 23-dic, sin cambio de salida)
-- `air2nvvm.cpp` -> `air2nvvm/src/` (fases en `translation.h`, orden en `translate.cpp`): 1388 traducciones idénticas;
-  compila en macOS (CI «Compilar paquete», módulo air2nvvm PASS).
-- `metal/video`: `nvg_vdec*.c` y `nvg_venc*.c`; `test_video.sh` PASS. Sin validar en GPU ni compilar el plugin VT en macOS.
-
-## NVGMetal (hecho 23-dic, sin GPU)
-- nvg_device.c y nvg_render.c partidos en `.inc` (preprocesado idéntico). Una sola cadena de colocación de memoria
-  (`nvg_place.h` + `nvg_dev_place`, prueba `test_place`) para imágenes y buffers. Un solo pool de temporales de render.
-  Los volcados de diagnóstico pasan a `NVGMTLDiagDump.m`.
-- Interruptores quitados. Regla: ninguna prueba, tanda ni script los usaba.
-  - Borrados (diagnóstico de No Man's Sky ya cerrado): `NVG_ZOMBIES`, `NVG_TLV_GUARD`, `NVG_TEX_UPLOAD_SYNC`.
-  - Fijos como ya eran por defecto: `NVG_PIPELINE_PLACEHOLDER` (siempre en WindowServer),
-    `NVG_SPI_STRICT` (siempre la red de reenvío), `NVG_ICB_INDEX_CAP` (65536) y `NVG_A8_NATIVE`
-    (A8 nativo con VK_KHR_maintenance5).
+Comprobado en el Mac (23-dic, IOSurface.kext 24H241): `getUnlockSeed` lee +0x10 y `processorDataUpdated` incrementa
++0xc. El contador que mueve `setCurrent` es +0xc, así que no explica reinicio23 (la corrección 8e43011c se revirtió).
+La causa de reinicio23 sigue sin confirmar. Los dos rastreadores del kext miran contadores distintos (`nv.seen`: +0xc;
+`plane->seed`: +0x10). `nvgaseedorder` se queda apagado.

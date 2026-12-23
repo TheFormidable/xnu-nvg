@@ -695,14 +695,6 @@ void nvga_seed_note(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t s
     if (p) { p->seed = seed; p->seed_known = 1; }
 }
 
-void nvga_seed_absorb(struct nvga *g, uint32_t surface, uint32_t before, uint32_t after)
-{
-    for (uint32_t i = 0; i < g->nplanes; i++) {
-        struct nvga_plane *p = &g->planes[i];
-        if (p->surface == surface && p->seed_known && p->seed == before) p->seed = after;
-    }
-}
-
 int nvga_cpu_seed(struct nvga *g, uint32_t surface, uint32_t plane, uint32_t seed)
 {
     struct nvga_plane *p = find(g, surface, plane);
