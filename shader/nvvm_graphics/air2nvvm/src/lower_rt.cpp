@@ -1,0 +1,405 @@
+#include "lower.h"
+
+namespace a2n {
+Lower::RqOpts Lower::rqOpts(CallInst *ci, unsigned c0, unsigned anyIdx, bool inst) {
+  for (unsigned k : {6u, 7u, 8u}) {
+    auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(c0 + k));
+    if (!c || c->getSExtValue() != (k == 8 ? 0 : -1))
+      fail("unsupported", "ray tracing call with operand " + std::to_string(c0 + k) + " not at its measured value");
+  }
+  if (inst) {
+    auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(c0 + 9));
+    if (!c || !c->isZero()) fail("unsupported", "ray tracing call with operand " + std::to_string(c0 + 9) + " set (not measured)");
+  }
+  const int64_t top[6] = {1, 2, 2, 2, 2, 7};  // largest of c0..c5 (c5: assumed geometry types, triangle 1, box 2, curve 4; a hint)
+  for (unsigned k = 0; k < 6; ++k)
+    if (auto *c = dyn_cast<ConstantInt>(ci->getArgOperand(c0 + k)); c && (c->getSExtValue() < 0 || c->getSExtValue() > top[k]))
+      fail("unsupported", "ray tracing call with option operand " + std::to_string(c0 + k) + " = " + std::to_string(c->getSExtValue()) + " (not measured)");
+  Type *i32 = B.getInt32Ty();
+  auto op = [&](unsigned k) { return B.CreateZExtOrTrunc(ci->getArgOperand(c0 + k), i32); };
+  auto eq = [&](Value *v, unsigned x) { return B.CreateICmpEQ(v, B.getInt32(x)); };
+  auto bit = [&](Value *cond, unsigned f) { return B.CreateSelect(cond, B.getInt32(f), B.getInt32(0)); };
+  Value *ccw = eq(op(0), 1), *tc = op(1), *gc = op(2), *oc = op(3), *fo = op(4);
+  Value *front = B.CreateSelect(ccw, eq(tc, 2), eq(tc, 1)), *back = B.CreateSelect(ccw, eq(tc, 1), eq(tc, 2));
+  Value *f = B.getInt32(0);
+  f = B.CreateOr(f, bit(eq(fo, 1), 0x1));      // OpaqueKHR
+  f = B.CreateOr(f, bit(eq(fo, 2), 0x2));      // NoOpaqueKHR
+  f = B.CreateOr(f, bit(B.CreateICmpNE(B.CreateZExt(ci->getArgOperand(anyIdx), i32), B.getInt32(0)), 0x4));  // TerminateOnFirstHit
+  f = B.CreateOr(f, bit(back, 0x10));          // CullBackFacingTriangles
+  f = B.CreateOr(f, bit(front, 0x20));         // CullFrontFacingTriangles
+  f = B.CreateOr(f, bit(eq(oc, 1), 0x40));     // CullOpaque
+  f = B.CreateOr(f, bit(eq(oc, 2), 0x80));     // CullNoOpaque
+  f = B.CreateOr(f, bit(eq(gc, 1), 0x100));    // SkipTriangles
+  f = B.CreateOr(f, bit(eq(gc, 2), 0x200));    // SkipAABBs
+  return {B.CreateTrunc(f, B.getInt16Ty()), ccw};
+}
+Value *Lower::rqQuery() {
+  auto *st = StructType::getTypeByName(X.C, "struct.RTCRayQuery");
+  if (!st) {
+    Type *i8 = B.getInt8Ty(), *i16 = B.getInt16Ty(), *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy();
+    Type *f3 = ArrayType::get(f, 3);
+    // the layout NVIDIA's frontend gives the query (results/620.70.06-sm120/ir/rq_*.comp.ll)
+    st = StructType::create(X.C, {i64, ArrayType::get(i32, 12), f3, f, f3, f, i16, i8, i8, i8, i8, i8, i8, f, i32, i32, i32,
+                                  i32, i32, i32, i32, i32, f3, f3, f3, f3, f, f, f, f, i32, i64, ArrayType::get(i32, 2),
+                                  ArrayType::get(i32, 2)}, "struct.RTCRayQuery");
+  }
+  auto *g = new GlobalVariable(X.M, st, false, GlobalValue::InternalLinkage, UndefValue::get(st), "nvmtl.rq", nullptr,
+                               GlobalValue::NotThreadLocal, 5);
+  std::string cast = "nv.glv.globalvaraddrspacecast" + g->getName().str();
+  return B.CreateCall(X.decl(cast, B.getPtrTy(), {g->getType()}), {g});
+}
+// tags of an intersect / intersection_query family: [instancing.][triangle_data] only
+void Lower::rqTags(StringRef tags, const std::string &what, bool &inst, bool &tri, bool &cd, bool *ws) {
+  inst = tri = cd = false; if (ws) *ws = false;
+  if (tags.empty()) return;
+  SmallVector<StringRef, 4> tok; tags.split(tok, '.');
+  for (StringRef t : tok) {
+    if (t == "instancing" && !inst) inst = true;
+    else if (t == "triangle_data" && !tri) tri = true;
+    else if (t == "curve_data" && !cd) cd = true;
+    else if (t == "world_space_data" && ws && inst && !*ws) *ws = true;
+    else fail("unsupported", what + " with " + t.str() + " (only [instancing,] triangle_data[, world_space_data] is lowered)");
+  }
+}
+void Lower::rqTrace(Value *q, CallInst *ci, unsigned base, bool inst, Value *flags) {
+  // base: origin, direction, tmin, tmax, structure, [mask]
+  Value *as = B.CreatePtrToInt(ci->getArgOperand(base + 4), B.getInt64Ty());
+  Value *mask = inst ? B.CreateTrunc(ci->getArgOperand(base + 5), B.getInt8Ty()) : (Value *)B.getInt8(0xff);
+  Value *org = ci->getArgOperand(base), *dir = ci->getArgOperand(base + 1);
+  auto e = [&](Value *v, unsigned i) { return B.CreateExtractElement(v, i); };
+  Type *pt = B.getPtrTy(), *i16 = B.getInt16Ty(), *f = B.getFloatTy();
+  B.CreateCall(X.decl("nv_rq_trace", B.getVoidTy(), {pt, i16, i16, B.getInt64Ty(), i16, B.getInt8Ty(), f, f, f, f, f, f, f, f}),
+               {q, B.getInt16(0), B.getInt16(2), as, flags, mask, e(org, 0), e(org, 1), e(org, 2), ci->getArgOperand(base + 2),
+                e(dir, 0), e(dir, 1), e(dir, 2), ci->getArgOperand(base + 3)});
+}
+Value *Lower::rqRead(Value *q, const std::string &fn, Type *t) {
+  return B.CreateCall(X.decl("nv_rq_" + fn, t, {B.getPtrTy(), B.getInt16Ty()}), {q, B.getInt16(0)});
+}
+Lower::CurveState Lower::curveState(Function *F) {
+  IRBuilder<> A(&*F->getEntryBlock().getFirstInsertionPt());
+  CurveState s = {A.CreateAlloca(A.getFloatTy()), A.CreateAlloca(A.getInt32Ty()), A.CreateAlloca(A.getInt32Ty()),
+                  A.CreateAlloca(A.getInt32Ty()), A.CreateAlloca(A.getInt64Ty()), A.CreateAlloca(A.getInt32Ty()),
+                  A.CreateAlloca(A.getFloatTy())};
+  return s;
+}
+void Lower::curveReset(const CurveState &s, Value *structure, Value *flags) {
+  B.CreateStore(B.CreatePtrToInt(structure, B.getInt64Ty()), s.as);
+  B.CreateStore(B.CreateZExt(flags, B.getInt32Ty()), s.flags);
+  B.CreateStore(ConstantFP::get(B.getFloatTy(), 0.0), s.u);
+  B.CreateStore(B.getInt32(-1), s.prim);
+}
+// at a box candidate: branches to other (not a curve), or to head (the curve was committed or missed)
+void Lower::curveCandidate(Value *q, const CurveState &s, BasicBlock *head, BasicBlock *other) {
+  Type *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy(), *pt = B.getPtrTy();
+  Function *F = head->getParent();
+  Value *inst = rqRead(q, "read_candidate_instance_idx", i32), *geom = rqRead(q, "read_candidate_geometry_idx", i32),
+        *prim = rqRead(q, "read_candidate_primitive_idx", i32);
+  std::vector<Value *> a = {B.CreateLoad(i64, s.as), B.CreateLoad(i32, s.flags), inst, geom, prim};
+  for (const char *w : {"origin", "direction"})
+    for (char c : {'x', 'y', 'z'}) a.push_back(rqRead(q, std::string("read_candidate_object_ray_") + w + "_" + c, f));
+  a.push_back(rqRead(q, "read_ray_tmin", f));
+  a.push_back(rqRead(q, "read_committed_ray_tmax", f));
+  Value *u = B.CreateAlloca(f);   // moved to the entry block below
+  cast<AllocaInst>(u)->moveBefore(&*F->getEntryBlock().getFirstInsertionPt());
+  a.push_back(s.t); a.push_back(u);
+  Value *r = B.CreateCall(X.decl("__nvg_curve", i32, {i64, i32, i32, i32, i32, f, f, f, f, f, f, f, f, pt, pt}), a);
+  BasicBlock *hit = BasicBlock::Create(X.C, "curve.commit", F);
+  SwitchInst *sw = B.CreateSwitch(r, head);
+  sw->addCase(B.getInt32(0), other);
+  sw->addCase(B.getInt32(1), hit);
+  B.SetInsertPoint(hit);
+  B.CreateStore(B.CreateLoad(f, u), s.u);
+  B.CreateStore(inst, s.inst); B.CreateStore(geom, s.geom); B.CreateStore(prim, s.prim);
+  B.CreateCall(X.decl("nv_rq_commit_procedural_primitive_hit", B.getVoidTy(), {pt, B.getInt16Ty(), f}),
+               {q, B.getInt16(0), B.CreateLoad(f, s.t)});
+  B.CreateBr(head);
+}
+// Metal's committed intersection type: a committed box that is the curve committed above is a curve (3)
+Value *Lower::curveStatus(Value *q, const CurveState &s) {
+  Type *i32 = B.getInt32Ty();
+  Value *st = B.CreateZExt(rqRead(q, "read_committed_status", B.getInt8Ty()), i32);
+  Value *is = B.CreateICmpEQ(st, B.getInt32(2));
+  const std::pair<const char *, Value *> ids[] = {{"instance_idx", s.inst}, {"geometry_idx", s.geom}, {"primitive_idx", s.prim}};
+  for (auto &k : ids)
+    is = B.CreateAnd(is, B.CreateICmpEQ(rqRead(q, std::string("read_committed_") + k.first, i32), B.CreateLoad(i32, k.second)));
+  return B.CreateSelect(is, B.getInt32(3), st);
+}
+// M36: intersect() with a table. The table's buffer is 31 buffer addresses (the table's [[buffer(n)]] bindings), padding
+// to 256 bytes, then one 64-bit id per entry: 0 empty, ~0 the opaque triangle function, else 1 + the function's position
+// among the pipeline's linked functions (!nvg.isect, written by air2nvvm_link). Entry = the instance's offset (Vulkan's
+// instance shader binding table record offset); geometry offsets are 0 (NVGMetal refuses others). An empty entry
+// accepts a triangle and ignores a box. Each candidate is a switch over the linked functions; the call is expanded
+// before main_4 is built, so that the functions are inlined and lowered like the rest of the kernel (the reference driver
+// does the same with its translator).
+void Lower::intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts &o, unsigned ift, Value *ct,
+                      BasicBlock *head, BasicBlock *conf) {
+  Type *i8 = B.getInt8Ty(), *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy(), *pt = B.getPtrTy(), *i16 = B.getInt16Ty();
+  Function *F = head->getParent();
+  Value *tbl = ci->getArgOperand(ift), *payload = ci->getArgOperand(ift + 1);
+  const unsigned as = tbl->getType()->getPointerAddressSpace();
+  Value *base = B.CreatePtrToInt(tbl, i64);
+  auto load64 = [&](Value *addr) { return B.CreateAlignedLoad(i64, B.CreateIntToPtr(addr, PointerType::get(X.C, as)), Align(8)); };
+  // the instance's offset (low 23 bits) plus its structure's geometry offsets (bit 23: one entry per geometry)
+  Value *sbt = rqRead(q, "read_candidate_instance_contribution_to_hit_group_index", i32);
+  Value *off = B.CreateZExt(B.CreateAdd(B.CreateAnd(sbt, B.getInt32(0x7fffff)),
+                                        B.CreateMul(B.CreateLShr(sbt, 23), rqRead(q, "read_candidate_geometry_idx", i32))), i64);
+  Value *id = load64(B.CreateAdd(base, B.CreateAdd(B.getInt64(256), B.CreateShl(off, 3))));
+  Value *isTri = B.CreateICmpEQ(ct, B.getInt8(0));
+  BasicBlock *tri = BasicBlock::Create(X.C, "ift.tri", F, conf), *box = BasicBlock::Create(X.C, "ift.box", F, conf);
+  B.CreateCondBr(isTri, tri, box);
+  NamedMDNode *nm = X.M.getNamedMetadata("nvg.isect");
+  for (int isBox = 0; isBox < 2; ++isBox) {
+    B.SetInsertPoint(isBox ? box : tri);
+    SwitchInst *sw = B.CreateSwitch(id, head);
+    if (!isBox) { sw->addCase(B.getInt64(0), conf); sw->addCase(B.getInt64(~0ull), conf); }
+    for (unsigned k = 0; nm && k < nm->getNumOperands(); ++k) {
+      MDNode *e = nm->getOperand(k);
+      auto *vm = dyn_cast_or_null<ValueAsMetadata>(e->getOperand(0).get());
+      auto *fn = vm ? dyn_cast<Function>(vm->getValue()->stripPointerCasts()) : nullptr;
+      if (!fn || fn->isDeclaration()) fail("metadata", "a linked intersection function has no definition");
+      if ((mdstr(e->getOperand(2)) == "air.bounding_box") != (isBox != 0)) continue;
+      int64_t fid = mdint(e->getOperand(1));
+      auto *outs = dyn_cast<MDNode>(e->getOperand(3)), *ins = dyn_cast<MDNode>(e->getOperand(4));
+      if (!outs || !ins || ins->getNumOperands() != fn->arg_size()) fail("metadata", "intersection function " + fn->getName().str() + ": arguments not described");
+      BasicBlock *cb = BasicBlock::Create(X.C, "ift." + fn->getName(), F, conf);
+      sw->addCase(B.getInt64(fid), cb);
+      B.SetInsertPoint(cb);
+      auto rd = [&](const std::string &what, Type *t) { return rqRead(q, "read_" + what, t); };
+      auto vec3 = [&](const std::string &what) {
+        Value *v = UndefValue::get(FixedVectorType::get(f, 3));
+        const char *c = "xyz";
+        for (unsigned i = 0; i < 3; ++i) v = B.CreateInsertElement(v, rd(what + "_" + c[i], f), (uint64_t)i);
+        return v;
+      };
+      std::vector<Value *> args;
+      for (unsigned a = 0; a < fn->arg_size(); ++a) {
+        auto *an = dyn_cast<MDNode>(ins->getOperand(a));
+        if (!an || an->getNumOperands() < 2) fail("metadata", "intersection function argument without a role");
+        std::string role = mdstr(an->getOperand(1));
+        Type *ty = fn->getArg(a)->getType();
+        Value *v = nullptr;
+        if (role == "air.primitive_id") v = rd("candidate_primitive_idx", i32);
+        else if (role == "air.geometry_id") v = rd("candidate_geometry_idx", i32);
+        else if (role == "air.instance_id") v = rd("candidate_instance_idx", i32);
+        else if (role == "air.user_instance_id") v = rd("candidate_instance_id", i32);
+        else if (role == "air.min_distance") v = rd("ray_tmin", f);
+        else if (role == "air.max_distance") v = rd("committed_ray_tmax", f);
+        else if (role == "air.distance" && !isBox) v = rd("candidate_ray_tmax", f);
+        else if (role == "air.front_facing" && !isBox) v = B.CreateXor(rd("candidate_triangle_face", B.getInt1Ty()), o.ccw);
+        else if (role == "air.barycentric_coord" && !isBox) {
+          v = UndefValue::get(FixedVectorType::get(f, 2));
+          v = B.CreateInsertElement(v, rd("candidate_triangle_u", f), (uint64_t)0);
+          v = B.CreateInsertElement(v, rd("candidate_triangle_v", f), (uint64_t)1);
+        } else if (role == "air.origin") v = vec3("candidate_object_ray_origin");
+        else if (role == "air.direction") v = vec3("candidate_object_ray_direction");
+        else if (role == "air.world_space_origin") v = vec3("world_ray_origin");
+        else if (role == "air.world_space_direction") v = vec3("world_ray_direction");
+        else if (role == "air.payload") {
+          if (isa<ConstantPointerNull>(payload)) fail("unsupported", "an intersection function takes a payload but intersect() passes none");
+          v = B.CreatePointerBitCastOrAddrSpaceCast(payload, ty);
+        } else if (role == "air.buffer") {
+          int64_t loc = after(an, "air.location_index", -1);
+          if (loc < 0 || loc >= 31 || !ty->isPointerTy()) fail("unsupported", "intersection function buffer argument without a buffer slot");
+          v = B.CreateIntToPtr(load64(B.CreateAdd(base, B.getInt64(8 * loc))), ty);
+        }
+        if (!v || v->getType() != ty) fail("unsupported", "intersection function argument " + role + " is not lowered");
+        args.push_back(v);
+      }
+      CallInst *dc = B.CreateCall(fn, args);
+      // the function's {accept, distance}: located by the outputs' roles
+      int accept = -1, dist = -1;
+      for (unsigned r = 0; r < outs->getNumOperands(); ++r) {
+        auto *on = dyn_cast<MDNode>(outs->getOperand(r));
+        std::string role = on && on->getNumOperands() ? mdstr(on->getOperand(0)) : "";
+        if (role == "air.accept_intersection") accept = (int)r;
+        else if (role == "air.distance") dist = (int)r;
+        else fail("unsupported", "intersection function result " + role + " is not lowered");
+      }
+      if (accept < 0 || (isBox && dist < 0)) fail("unsupported", "intersection function without an accept (and, for a box, a distance) result");
+      const bool st = fn->getReturnType()->isStructTy();
+      Value *ok = st ? B.CreateExtractValue(dc, (unsigned)accept) : (Value *)dc;
+      ok = B.CreateTrunc(ok, B.getInt1Ty());
+      if (!isBox) {
+        B.CreateCondBr(ok, conf, head);
+      } else {
+        Value *t = B.CreateExtractValue(dc, (unsigned)dist);
+        ok = B.CreateAnd(ok, B.CreateAnd(B.CreateFCmpOGE(t, rd("ray_tmin", f)), B.CreateFCmpOLE(t, rd("committed_ray_tmax", f))));
+        BasicBlock *hit = BasicBlock::Create(X.C, "ift.box.commit", F, conf);
+        B.CreateCondBr(ok, hit, head);
+        B.SetInsertPoint(hit);
+        B.CreateCall(X.decl("nv_rq_commit_procedural_primitive_hit", B.getVoidTy(), {pt, i16, f}), {q, B.getInt16(0), t});
+        B.CreateBr(head);
+      }
+    }
+  }
+  B.SetInsertPoint(ci);
+}
+// air.intersect[.instancing][.triangle_data]: intersector<>::intersect(), a whole query in one call
+Value *Lower::intersect(CallInst *ci, StringRef name) {
+  bool inst, tri, cd, ws;
+  StringRef tags = name == "air.intersect" ? StringRef() : name.drop_front(strlen("air.intersect."));
+  rqTags(tags, "intersect()", inst, tri, cd, &ws);
+  unsigned argc = ci->arg_size(), want = inst ? 20 : 18;
+  if (argc != want) fail("legalization", name.str() + " with " + std::to_string(argc) + " operands");
+  unsigned ift = inst ? 6 : 5;
+  Value *ta = ci->getArgOperand(ift)->stripPointerCasts();
+  auto *tg = dyn_cast<CallInst>(ta);
+  const bool table = !isa<ConstantPointerNull>(ta) && !(tg && tg->getCalledFunction() && tg->getCalledFunction()->getName() == "air.get_null_intersection_function_table");
+  RqOpts o = rqOpts(ci, ift + 3, argc - 1, inst);
+  Value *q = rqQuery();
+  CurveState cs = {};
+  if (cd) { cs = curveState(ci->getFunction()); curveReset(cs, ci->getArgOperand(4), o.flags); }
+  rqTrace(q, ci, 0, inst, o.flags);
+  Type *pt = B.getPtrTy(), *i16 = B.getInt16Ty();
+  Value *z = B.getInt16(0), *two = B.getInt16(2);
+  // the traversal loop: a triangle candidate (non-opaque, since opaque ones commit themselves) is a hit, as Metal
+  // accepts triangles when no intersection function is given; a bounding box without a function is no hit
+  BasicBlock *pre = B.GetInsertBlock();
+  BasicBlock *after = pre->splitBasicBlock(ci->getIterator(), "rq.done");
+  pre->getTerminator()->eraseFromParent();
+  Function *F = pre->getParent();
+  BasicBlock *head = BasicBlock::Create(X.C, "rq.head", F, after), *body = BasicBlock::Create(X.C, "rq.body", F, after),
+             *conf = BasicBlock::Create(X.C, "rq.commit", F, after);
+  B.SetInsertPoint(pre); B.CreateBr(head);
+  B.SetInsertPoint(head);
+  Value *more = B.CreateCall(X.decl("nv_rq_proceed", B.getInt1Ty(), {pt, i16, i16}), {q, z, two});
+  B.CreateCondBr(more, body, after);
+  B.SetInsertPoint(body);
+  Value *ct = rqRead(q, "read_candidate_type", B.getInt8Ty());
+  if (cd) {
+    BasicBlock *other = BasicBlock::Create(X.C, "rq.other", F, conf), *cur = BasicBlock::Create(X.C, "rq.curve", F, conf);
+    B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), other, cur);
+    B.SetInsertPoint(cur);
+    curveCandidate(q, cs, head, other);
+    B.SetInsertPoint(other);
+  }
+  if (table) intersectTable(ci, name, q, o, ift, ct, head, conf);
+  else B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), conf, head);
+  B.SetInsertPoint(conf);
+  B.CreateCall(X.decl("nv_rq_commit_nonopaque_triangle_hit", B.getVoidTy(), {pt, i16}), {q, z});
+  B.CreateBr(head);
+  B.SetInsertPoint(ci);
+  Type *f = B.getFloatTy(), *i32 = B.getInt32Ty();
+  auto rd = [&](const char *fn, Type *t) { return rqRead(q, std::string("read_committed_") + fn, t); };
+  auto *rt = dyn_cast<StructType>(ci->getType());
+  if (!rt) fail("legalization", "intersect() result is not a struct");
+  std::vector<Value *> fld;
+  fld.push_back(cd ? curveStatus(q, cs) : B.CreateZExt(rd("status", B.getInt8Ty()), i32));  // 0 none, 1 triangle, 2 box, 3 curve
+  fld.push_back(rd("ray_tmax", f));
+  fld.push_back(rd("primitive_idx", i32));
+  fld.push_back(rd("geometry_idx", i32));
+  fld.push_back(nullptr);  // primitive data pointer: no primitive data without extended limits
+  if (inst) { fld.push_back(rd("instance_idx", i32)); fld.push_back(rd("instance_id", i32)); }
+  if (tri) {
+    Value *uv = UndefValue::get(FixedVectorType::get(f, 2));
+    uv = B.CreateInsertElement(uv, rd("triangle_u", f), (uint64_t)0);
+    uv = B.CreateInsertElement(uv, rd("triangle_v", f), (uint64_t)1);
+    fld.push_back(uv);
+    fld.push_back(B.CreateXor(rd("triangle_face", B.getInt1Ty()), o.ccw));
+  }
+  if (ws) {
+    // world_space_data: world_to_object then object_to_world, four float3 columns each (field 12 is world_to_object
+    // column 3 in rt_intersect.air); NVIDIA gives the 3x4 matrix by rows (<4 x float> row r = component r of every column)
+    for (const char *m : {"world_to_object", "object_to_world"}) {
+      Value *row[3];
+      for (unsigned r = 0; r < 3; ++r)
+        row[r] = B.CreateCall(X.decl(std::string("nv_rq_load_committed_") + m + "_row_" + std::to_string(r), FixedVectorType::get(f, 4),
+                                     {B.getPtrTy(), B.getInt16Ty()}), {q, B.getInt16(0)});
+      for (unsigned c = 0; c < 4; ++c) {
+        Value *col = UndefValue::get(FixedVectorType::get(f, 3));
+        for (unsigned r = 0; r < 3; ++r) col = B.CreateInsertElement(col, B.CreateExtractElement(row[r], (uint64_t)c), (uint64_t)r);
+        fld.push_back(col);
+      }
+    }
+  }
+  if (cd) fld.push_back(B.CreateLoad(f, cs.u));
+  if (rt->getNumElements() != fld.size()) fail("unsupported", name.str() + " result with " + std::to_string(rt->getNumElements()) + " fields (world_space_data is not lowered)");
+  for (User *u : ci->users()) {
+    auto *ev = dyn_cast<ExtractValueInst>(u);
+    if (!ev) fail("unsupported", "intersect() result used other than field by field");
+    if (ev->getIndices()[0] == 4) fail("unsupported", "intersect() primitive data (needs primitive data in the acceleration structure)");
+  }
+  Value *r = UndefValue::get(rt);
+  for (unsigned k = 0; k < fld.size(); ++k) {
+    Value *v = fld[k] ? fld[k] : Constant::getNullValue(rt->getElementType(k));
+    if (v->getType() != rt->getElementType(k)) fail("legalization", name.str() + " result field " + std::to_string(k));
+    r = B.CreateInsertValue(r, v, k);
+  }
+  return r;
+}
+// air.<op>_intersection_query[.instancing][.triangle_data]: intersection_query<>, one NVIDIA query per allocation
+Value *Lower::query(CallInst *ci, StringRef name, bool &erased) {
+  size_t at = name.find("_intersection_query");
+  StringRef op = name.slice(4, at), tags = name.drop_front(at + strlen("_intersection_query"));
+  tags.consume_front(".");
+  bool inst, tri, cd;
+  rqTags(tags, "intersection_query", inst, tri, cd);
+  Type *pt = B.getPtrTy(), *i16 = B.getInt16Ty(), *f = B.getFloatTy(), *i32 = B.getInt32Ty();
+  Value *z = B.getInt16(0);
+  if (op == "allocate") { Value *q = rqQuery(); rqCcw[q] = B.getFalse(); if (cd) rqCurve[q] = curveState(ci->getFunction()); return q; }
+  Value *q = ci->getArgOperand(0);
+  if (!rqCcw.count(q)) fail("unsupported", "intersection_query through a value that is not its allocation (phi/select/memory)");
+  if (op == "deallocate") { erased = true; return nullptr; }
+  if (op == "reset") {
+    unsigned argc = ci->arg_size(), want = inst ? 18 : 16;
+    if (argc != want) fail("legalization", name.str() + " with " + std::to_string(argc) + " operands");
+    RqOpts o = rqOpts(ci, inst ? 7 : 6, argc - 1, inst);
+    rqCcw[q] = o.ccw;
+    if (cd) curveReset(rqCurve[q], ci->getArgOperand(5), o.flags);
+    rqTrace(q, ci, 1, inst, o.flags);
+    return nullptr;
+  }
+  if (cd && !rqCurve.count(q)) fail("unsupported", "curve intersection_query through a value that is not its allocation");
+  if (op == "next" && cd) {   // curve candidates are consumed here
+    BasicBlock *pre = ci->getParent();
+    Function *F = pre->getParent();
+    BasicBlock *done = pre->splitBasicBlock(ci->getIterator(), "rq.next.done");
+    pre->getTerminator()->eraseFromParent();
+    BasicBlock *head = BasicBlock::Create(X.C, "rq.next", F, done), *body = BasicBlock::Create(X.C, "rq.cand", F, done),
+               *cur = BasicBlock::Create(X.C, "rq.curve", F, done), *yes = BasicBlock::Create(X.C, "rq.yes", F, done);
+    B.SetInsertPoint(pre); B.CreateBr(head);
+    B.SetInsertPoint(head);
+    B.CreateCondBr(B.CreateCall(X.decl("nv_rq_proceed", B.getInt1Ty(), {pt, i16, i16}), {q, z, B.getInt16(2)}), body, done);
+    B.SetInsertPoint(body);
+    B.CreateCondBr(B.CreateICmpEQ(rqRead(q, "read_candidate_type", B.getInt8Ty()), B.getInt8(0)), yes, cur);
+    B.SetInsertPoint(cur);
+    curveCandidate(q, rqCurve[q], head, yes);
+    B.SetInsertPoint(yes); B.CreateBr(done);
+    B.SetInsertPoint(&done->front());
+    PHINode *p = B.CreatePHI(B.getInt1Ty(), 2);
+    p->addIncoming(B.getTrue(), yes); p->addIncoming(B.getFalse(), head);
+    B.SetInsertPoint(ci);
+    return p;
+  }
+  if (op == "next") return B.CreateCall(X.decl("nv_rq_proceed", B.getInt1Ty(), {pt, i16, i16}), {q, z, B.getInt16(2)});
+  if (op == "abort") { B.CreateCall(X.decl("nv_rq_abort", B.getVoidTy(), {pt, i16}), {q, z}); return nullptr; }
+  if (op == "commit_triangle_intersection") {
+    B.CreateCall(X.decl("nv_rq_commit_nonopaque_triangle_hit", B.getVoidTy(), {pt, i16}), {q, z}); return nullptr;
+  }
+  if (op == "commit_bounding_box_intersection") {
+    B.CreateCall(X.decl("nv_rq_commit_procedural_primitive_hit", B.getVoidTy(), {pt, i16, f}), {q, z, ci->getArgOperand(1)});
+    return nullptr;
+  }
+  // getters: committed values as intersect(); the candidate's type (NVIDIA: 0 triangle, else box)
+  Value *r = nullptr;
+  if (op == "get_candidate_intersection_type")
+    r = B.CreateSelect(B.CreateICmpEQ(rqRead(q, "read_candidate_type", B.getInt8Ty()), B.getInt8(0)), B.getInt32(1), B.getInt32(2));
+  else if (op == "get_committed_intersection_type")
+    r = cd ? curveStatus(q, rqCurve[q]) : B.CreateZExt(rqRead(q, "read_committed_status", B.getInt8Ty()), i32);
+  else if (op == "get_committed_curve_parameter" && cd) r = B.CreateLoad(f, rqCurve[q].u);
+  else if (op == "get_committed_distance") r = rqRead(q, "read_committed_ray_tmax", f);
+  else if (op == "get_committed_primitive_id") r = rqRead(q, "read_committed_primitive_idx", i32);
+  else if (op == "get_committed_geometry_id") r = rqRead(q, "read_committed_geometry_idx", i32);
+  else if (op == "get_committed_instance_id") r = rqRead(q, "read_committed_instance_idx", i32);
+  else if (op == "get_committed_user_instance_id") r = rqRead(q, "read_committed_instance_id", i32);
+  else if (op == "is_committed_triangle_front_facing") r = B.CreateXor(rqRead(q, "read_committed_triangle_face", B.getInt1Ty()), rqCcw[q]);
+  else if (op == "get_committed_triangle_barycentric_coord") {
+    Value *uv = UndefValue::get(FixedVectorType::get(f, 2));
+    uv = B.CreateInsertElement(uv, rqRead(q, "read_committed_triangle_u", f), (uint64_t)0);
+    r = B.CreateInsertElement(uv, rqRead(q, "read_committed_triangle_v", f), (uint64_t)1);
+  } else fail("unsupported", "intersection_query " + op.str() + " (not measured)");
+  if (r->getType() != ci->getType()) fail("legalization", "result type of " + name.str());
+  return r;
+}
+
+}  // namespace a2n

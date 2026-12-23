@@ -2,7 +2,7 @@
  *
  * air2nvvm as a library: what NVGMetal links so that a Metal function's AIR becomes, in its own process, the GLVC
  * NVIDIA's compiler takes (native/inproc/nvg_s3_compile.h), with no command, no file and no SPIR-V. The translation is
- * the command's, call for call (air2nvvm.cpp run(): the command is the same function with files), so everything the
+ * the command's, call for call (src/translate.cpp run(): the command is the same function with files), so everything the
  * command was measured with holds: tools/check_glvc_writer.sh and the GPU rounds.
  *
  * Built with -DAIR2NVVM_NO_MAIN into libair2nvvm.a (build.sh lib), linked with LLVM (18 or later). Each call has its

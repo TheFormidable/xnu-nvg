@@ -32,8 +32,15 @@ V=$("$LC" --version); M=${V%%.*}
 mkdir -p "$X/build"; o=$(mktemp -d); trap 'rm -rf "$o"' EXIT
 cxx="xcrun --sdk macosx clang++ -arch $(uname -m) -std=c++17 -O1 -g -fexceptions"
 # the command and the library, as build.sh, with the Mac's compiler; LLVM linked statically when it has static libraries
-$cxx $("$LC" --cxxflags) -fexceptions -DAIR2NVVM_NO_MAIN -c air2nvvm.cpp -o "$o/air2nvvm.o"
-rm -f "$X/build/libair2nvvm.a"; ar rcs "$X/build/libair2nvvm.a" "$o/air2nvvm.o"
+for f in src/*.cpp; do
+  $cxx $("$LC" --cxxflags) -fexceptions -DAIR2NVVM_NO_MAIN -c "$f" -o "$o/$(basename "$f" .cpp).o" &
+  pids="${pids:-} $!"
+done
+for p in $pids; do wait "$p"; done
+rm -f "$X/build/libair2nvvm.a"; ar rcs "$X/build/libair2nvvm.a" "$o"/*.o
+# the command's translate.o has main(); the rest of its objects are the library's
+$cxx $("$LC" --cxxflags) -fexceptions -c src/translate.cpp -o "$o/main.o"
+cmdobjs=$(ls "$o"/*.o | grep -v '/translate\.o$')
 if "$LC" --link-static --libs core bitreader bitwriter irreader passes transformutils analysis > /dev/null 2>&1; then
   # a system library the SDK lacks (MacPorts' LLVM wants -lzstd) is linked by its full path from the LLVM's own prefix,
   # never by adding that prefix's lib directory to the search path (it would also put MacPorts' iconv before the SDK's)
@@ -57,7 +64,7 @@ if "$LC" --link-static --libs core bitreader bitwriter irreader passes transform
 else
   LIBS="$("$LC" --ldflags) -lLLVM -Wl,-rpath,$("$LC" --libdir)"; how=shared
 fi
-$cxx $("$LC" --cxxflags) -fexceptions air2nvvm.cpp -o "$X/build/air2nvvm" $LIBS
+$cxx $cmdobjs -o "$X/build/air2nvvm" $LIBS
 xcrun --sdk macosx clang -arch $(uname -m) -std=c11 -O1 -Wall -Wextra -Werror -c test_lib.c -o "$o/test_lib.o"
 $cxx "$o/test_lib.o" "$X/build/libair2nvvm.a" -o "$X/build/air2nvvm_lib_test" $LIBS
 echo "$LIBS" > "$X/build/libair2nvvm.link"   # what a program linking libair2nvvm adds (pb/build_macos.sh with NVG_PB_SHADER=1)
