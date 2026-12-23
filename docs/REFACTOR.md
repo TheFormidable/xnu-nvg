@@ -53,3 +53,5 @@ Interruptor en caliente: `sudo sysctl debug.nvga_seedorder=1` (0 lo apaga), se l
 No se porta literal el seed+gen de la referencia: allí cada proceso copia a su propia textura y etiqueta la IOSurface;
 aquí la copia de VRAM es un plano del kext compartido por todos, así que la etiqueta equivalente es `plane->seed`,
 anotada en el DIRTY y en la subida (esta regla). Portar la etiqueta añadiría un tercer rastreador.
+
+Temporal: el sysctl y el boot-arg `nvgaseedorder` se quitan al validar en la tarjeta, junto con la ruta que pierda.
