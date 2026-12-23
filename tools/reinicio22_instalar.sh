@@ -1,8 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# tools/reinicio22_instalar.sh [safari] [sinpantalla] | vuelta : what Isaac runs (no sudo in front).
+# tools/reinicio22_instalar.sh [safari] [sinpantalla|sinhidpi] | vuelta : what Isaac runs (no sudo in front).
 # Installs build/reinicio22-usb with HiDPI and HDR10 on and restarts only after Enter.
 #   sinpantalla  the same without HiDPI and HDR10
+#   sinhidpi     HDR10 on, HiDPI off
 #   safari       also metal/install/nvgmetal_safari.sh install (experimental, writes to Preboot, needs SIP's file
 #                protection off; WebKit apps may load NVGMetal then). If it fails the rest stays installed.
 #   vuelta       puts reinicio20 back (no HiDPI, no HDR) and removes the Safari copy
@@ -13,7 +14,7 @@ set -u
 [ "$(id -u)" != 0 ] || { echo "sin sudo delante: el guion lo pide"; exit 2; }
 X=$(cd "$(dirname "$0")/.." && pwd -P); cd "$X" || exit 2
 N=reinicio22; PAN="nvgfbhidpi=1 nvgfbhdr=1"; SAF=; SAFMSG=
-for a in "$@"; do case "$a" in safari) SAF=1;; sinpantalla) PAN=;; vuelta) N=reinicio20; PAN=;; *) echo "uso: $0 [safari] [sinpantalla] | vuelta"; exit 2;; esac; done
+for a in "$@"; do case "$a" in safari) SAF=1;; sinpantalla) PAN=;; sinhidpi) PAN="nvgfbhdr=1";; vuelta) N=reinicio20; PAN=;; *) echo "uso: $0 [safari] [sinpantalla|sinhidpi] | vuelta"; exit 2;; esac; done
 [ $N = reinicio22 ] || SAF=
 B=build/$N-usb
 FB=/Library/Extensions/NVGFramebuffer.kext
@@ -80,8 +81,10 @@ done
 cmp -s "$B/nvgfb/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer" $FB/Contents/MacOS/NVGFramebuffer || die "el NVGFramebuffer instalado no es el de $N"
 plutil -lint "$V/EFI/OC/config.plist" >/dev/null || die "config.plist de la USB no se lee"
 grep -q 'nvgfbbpc=10' "$V/EFI/OC/config.plist" || die "config.plist sin nvgfbbpc=10"
-if [ -n "$PAN" ]; then grep -q 'nvgfbhidpi=1' "$V/EFI/OC/config.plist" && grep -q 'nvgfbhdr=1' "$V/EFI/OC/config.plist" || die "config.plist sin HiDPI y HDR"
-else ! grep -qE 'nvgfbhidpi=1|nvgfbhdr=1' "$V/EFI/OC/config.plist" || die "config.plist lleva HiDPI o HDR encendidos"; fi
+for f in nvgfbhidpi=1 nvgfbhdr=1; do case " $PAN " in
+  *" $f "*) grep -q "$f" "$V/EFI/OC/config.plist" || die "config.plist sin $f";;
+  *) ! grep -q "$f" "$V/EFI/OC/config.plist" || die "config.plist lleva $f";;
+esac; done
 [ -s "$V/EFI/BOOT/BOOTx64.efi" ] && [ -s "$V/EFI/OC/OpenCore.efi" ] || die "falta el arranque de OpenCore en la USB"
 echo "USB comprobada: $(wc -l < "$R/releido.sha256" | tr -d ' ') ficheros iguales tras remontar."
 echo
