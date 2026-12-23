@@ -1,0 +1,4 @@
+RESUMEN: 74 PASS, 1 FAIL, 5 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/reinicio21-regresiones/tanda/checks.txt
+TIEMPO: 235 s
+CHECK FAIL ACC IOSurface: import/export, page-on/off — 7 IMPORT_OBJECT_FROM_FD (0x3d06) refusals in WindowServer: 2026-12-23 12:26:56.405 Df WindowServer[159:33a] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xc (ws-3d06.txt)
+RESULTADO: 1 FALLOS (arriba)

@@ -1,0 +1,2 @@
+CHECK FAIL ACC IOSurface: import/export, page-on/off — 7 IMPORT_OBJECT_FROM_FD (0x3d06) refusals in WindowServer: 2026-12-23 12:26:56.405 Df WindowServer[159:33a] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #7: NVG_CONTROL_REFUSED client=0xc1d00014 object=0xc (ws-3d06.txt)
+txn-dump:       29 lines in /Users/ike/xnu-nvg-work/wt-diario/k1-results/reinicio21-regresiones/tanda/36-acc-import/txn-dump.txt (NVGA 0.6.42+; for the gamma format)

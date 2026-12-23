@@ -1,0 +1,1 @@
+CHECK PASS ACC PerformanceStatistics y ritmo de telemetría — Device Utilization % publicado; nvga-perf: utilization=ok rm-status=0x0 reads=0x13ac samples=0x6; log: 2026-12-23 11:58:39.704 Df kernel[0:73b] (NVGAccelerator) NVGA: perf: RM open 0x100 0xc1d00021 2026-12-23 11:58:39.704 Df kernel[0:73b] (NVGAccelerator) NVGA: perf: cliente RM de telemetría abierto (0x0) 
