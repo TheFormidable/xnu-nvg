@@ -70,6 +70,7 @@ par cc1 "nvga_layout.cpp" "${CXX[@]}" -c "$X/nvga_layout.cpp" -o "$O/obj/nvga_la
 par cc1 "nvga_cache.cpp" "${CXX[@]}" -c "$X/nvga_cache.cpp" -o "$O/obj/nvga_cache.o"
 par cc1 "nvga_present_core.c" "${KCC[@]}" -std=gnu11 "${INC[@]}" -c "$X/nvga_present_core.c" -o "$O/obj/nvga_present_core.o"
 par cc1 "nvga_present.cpp" "${CXX[@]}" "${NV[@]}" -c "$X/nvga_present.cpp" -o "$O/obj/nvga_present.o"
+par cc1 "nvga_present_pipe.cpp" "${CXX[@]}" "${NV[@]}" -c "$X/nvga_present_pipe.cpp" -o "$O/obj/nvga_present_pipe.o"
 par cc1 "nvga_event.cpp" "${CXX[@]}" -c "$X/nvga_event.cpp" -o "$O/obj/nvga_event.o"
 # A8 (docs/NVGA-A8-sala-limpia.md): the clean-room pieces, pure C cores and their kext layers
 for c in nvga_fam_pixconv nvga_fam_geom nvga_fam_rmc nvga_fam_perf_core nvga_fam_fbreg_core nvga_gamma_core; do
