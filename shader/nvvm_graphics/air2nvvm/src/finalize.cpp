@@ -1,0 +1,121 @@
+// Drop AIR, set the NVVM target, the GLVC metadata and the kernel-only fixes.
+#include "translation.h"
+
+namespace a2n {
+
+void Translation::dropAir() {
+  // ---- drop AIR, set the NVVM target ----
+  std::vector<Function *> dead;
+  for (Function &F : M) if (&F != entry && (F.use_empty() || F.getName().starts_with("air."))) dead.push_back(&F);
+  for (Function *F : dead) { if (!F->use_empty()) fail("legalization", "unlowered use of " + F->getName()); F->eraseFromParent(); }
+  for (GlobalVariable &g : make_early_inc_range(M.globals())) if (g.use_empty() && g.getName() != "llvm.used") g.eraseFromParent();
+  if (GlobalVariable *u = M.getGlobalVariable("llvm.used")) u->eraseFromParent();
+  if (GlobalVariable *u = M.getGlobalVariable("llvm.compiler.used")) u->eraseFromParent();
+  std::vector<NamedMDNode *> mds;
+  for (NamedMDNode &N : M.named_metadata()) mds.push_back(&N);
+  for (NamedMDNode *N : mds) N->eraseFromParent();
+  for (Instruction &I : instructions(entry)) {  // AIR's tbaa/alias scopes/loop hints are left as they are; strip debug locs
+    I.setDebugLoc(DebugLoc());
+  }
+  for (GlobalVariable &g : M.globals()) {
+    unsigned as = g.getAddressSpace();
+    // 5: a ray query (nvmtl.rq, the private global NVIDIA's frontend gives rayQueryEXT)
+    if (as != 1 && as != 3 && as != 4 && !(as == 5 && g.getName().starts_with("nvmtl.rq"))) fail("legalization", "global " + g.getName() + " in address space " + Twine(as));
+  }
+  M.setDataLayout(kDataLayout); M.setTargetTriple(kTriple); M.setSourceFileName("AIR");
+}
+
+void Translation::emitMetadata() {
+// !glvc.bindings: one entry per GLVC type record, the global at a variable's first record
+  std::vector<Metadata *> binds, ifaces;
+  // a texture, image or sampler argument the function never uses (QuartzCore's variable_blur_downsample takes a
+  // sampler and samples with a constexpr one): its handle global is gone with its uses, and there is nothing to bind
+  X.res.erase(std::remove_if(X.res.begin(), X.res.end(), [&](const Res &r) {
+    if ((r.kind != "texture" && r.kind != "image" && r.kind != "sampler") || M.getGlobalVariable(r.glob, true)) return false;
+    X.notes.push_back(r.kind + " " + std::to_string(r.slot) + " is never used: not bound");
+    return true;
+  }), X.res.end());
+  for (Res &r : X.res) {
+    GlobalVariable *g = M.getGlobalVariable(r.glob, true);
+    if (!g) fail("legalization", "lost global " + r.glob);
+    binds.push_back(ValueAsMetadata::get(g)); ifaces.push_back(ValueAsMetadata::get(g));
+    for (unsigned k = 1; k < r.records(); ++k) binds.push_back(nullptr);
+  }
+  M.getOrInsertNamedMetadata("glvc.epi")->addOperand(MDNode::get(C, {ValueAsMetadata::get(entry)}));
+  M.getOrInsertNamedMetadata("glvc.bindings")->addOperand(MDNode::get(C, binds));
+  M.getOrInsertNamedMetadata("glvc.interfaces")->addOperand(MDNode::get(C, ifaces));
+  // a tessellation evaluation stage's control-point inputs: NVIDIA's props for such a slot add 4,1 and 5,1 to the
+  // slot's own (n7 capture 080: {19, 3, 2, 4, 1, 5, 1} for location 0, read per vertex and written as color)
+  for (unsigned s : X.patchInSlots) {
+    bool merged = false;
+    for (Metadata *&m : X.attrProps) {
+      auto *pn = cast<MDNode>(m);
+      if (mdint(pn->getOperand(0)) != (int64_t)s) continue;
+      SmallVector<Metadata *, 8> ops(pn->op_begin(), pn->op_end());
+      for (int x : {4, 1, 5, 1}) ops.push_back(ConstantAsMetadata::get(B.getInt32(x)));
+      m = MDNode::get(C, ops); merged = true;
+    }
+    if (!merged) X.prop({(int)s, 4, 1, 5, 1});
+  }
+  if (X.stage == "mesh")  // NVIDIA lists them by slot
+    std::stable_sort(X.attrProps.begin(), X.attrProps.end(), [](Metadata *a, Metadata *b) {
+      return mdint(cast<MDNode>(a)->getOperand(0)) < mdint(cast<MDNode>(b)->getOperand(0)); });
+  if (!X.attrProps.empty())
+    M.getOrInsertNamedMetadata("nvvm.annotations")->addOperand(MDNode::get(C,
+        {ValueAsMetadata::get(entry), MDString::get(C, "attribute_properties"), MDNode::get(C, X.attrProps)}));
+}
+
+void Translation::finishKernel() {
+// a kernel's switch becomes compare-and-branch: NVIDIA's compiler turns a dense one into a BRX jump table, whose
+  // NVuc sections (16, 0x1210) the S3 writer has measured in fragment stages only (kind_known)
+  if (X.stage == "kernel") {
+    LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+    PassBuilder pb;
+    pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+    pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+    FunctionPassManager fpm; fpm.addPass(LowerSwitchPass());
+    for (Function &f : M)
+      if (!f.isDeclaration()) fpm.run(f, fam);
+  }
+
+  // PB7: MPSGraph's conv2D wrote 0 on the RTX 5050 where its two float4 accumulators leave the loop through a merge
+  // with zero from the guard that skips the loop (phi [acc, exit], [zeroinitializer, guard]): the accumulators were
+  // right at the stores (instrumented) and the same IR computes right with that merge through volatile private
+  // memory, without the skip path or without contraction (NVIDIA's compiler, its FFMA chain). Such a merge of a
+  // float vector from inside a loop with a constant goes through a volatile private slot: one store on each
+  // incoming edge, one load where the phi was.
+  if (X.stage == "kernel")
+    for (Function &f : M) {
+      if (f.isDeclaration()) continue;
+      DominatorTree dt(f); LoopInfo li(dt);
+      std::vector<PHINode *> merges;
+      for (BasicBlock &bb : f)
+        for (PHINode &p : bb.phis()) {
+          auto *vt = dyn_cast<FixedVectorType>(p.getType());
+          if (!vt || !vt->getElementType()->isFloatingPointTy() || li.isLoopHeader(&bb)) continue;
+          bool cst = false, fromLoop = false;
+          for (Value *v : p.incoming_values()) {
+            if (isa<Constant>(v)) cst = true;
+            else if (auto *I = dyn_cast<Instruction>(v))
+              if (Loop *l = li.getLoopFor(I->getParent()); l && !l->contains(&bb)) fromLoop = true;
+          }
+          if (cst && fromLoop) merges.push_back(&p);
+        }
+      for (PHINode *p : merges) {
+        IRBuilder<> eb(&*f.getEntryBlock().getFirstInsertionPt());
+        AllocaInst *slot = eb.CreateAlloca(p->getType(), nullptr, "nvmtl.loopmerge");
+        SmallPtrSet<BasicBlock *, 4> seen;
+        for (unsigned i = 0; i < p->getNumIncomingValues(); i++)
+          if (seen.insert(p->getIncomingBlock(i)).second)
+            IRBuilder<>(p->getIncomingBlock(i)->getTerminator()).CreateStore(p->getIncomingValue(i), slot, true);
+        IRBuilder<> lb(&*p->getParent()->getFirstInsertionPt());
+        LoadInst *ld = lb.CreateLoad(p->getType(), slot, true);
+        ld->takeName(p); p->replaceAllUsesWith(ld); p->eraseFromParent();
+      }
+    }
+
+  std::string verr; raw_string_ostream vos(verr);
+  if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));
+}
+
+}  // namespace a2n
