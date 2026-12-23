@@ -564,6 +564,11 @@ static int optional_load(unsigned id) {
     double t0 = now_ms();
     optional_trace();
     struct module *m = &OPTM[k];
+    const char *offline = getenv("NVG_OFFLINE_COMPILE");   /* compile only: no RM was started, so no CUDA driver */
+    if (offline && !strcmp(offline, "1") && !strcmp(m->soname, "libcuda.so.1")) {
+        set_error("no GPU: NVG_OFFLINE_COMPILE=1 only loads NVIDIA's compilers, libcuda.so.1 is not offered");
+        return optional_fail(k);
+    }
     note("optional %s requested by the vendor closure: mapping", m->soname);
     for (unsigned j = 0; j < m->ndep; j++) {   /* its DT_NEEDED optional modules first, the exact files the manifest was built against */
         unsigned kd = 0; while (kd < NOPT && OSPEC[kd].id != m->dep[j]) kd++;

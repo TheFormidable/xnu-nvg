@@ -20,6 +20,7 @@ static char *slurp(const char *path, size_t *n)
 }
 int main(int argc, char **argv)
 {
+    setenv("NVG_OFFLINE_COMPILE", "1", 0);   /* compiling is CPU work: no card or xnu-nvg kernel needed (e.g. a CI Mac) */
     const char *in = NULL, *out = "a.out"; const char *opts[64]; int n = 0; static char arch[64];
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];

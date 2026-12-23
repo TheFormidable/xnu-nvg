@@ -28,6 +28,7 @@ static int field(const char *spec, const char *key, char *out, size_t cap)
 }
 int main(int argc, char **argv)
 {
+    setenv("NVG_OFFLINE_COMPILE", "1", 0);   /* compiling is CPU work: no card or xnu-nvg kernel needed (e.g. a CI Mac) */
     const char *out = NULL; void *h = NULL; int images = 0, e;
     const char *copts[] = { "-64", "-cuda", "-host=linux" };   /* the registration ABI of the runtime that loads it (libcudart.so.12) */
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--version")) { printf("fatbinary: NVIDIA libnvfatbin through xnu-nvg\n"); return 0; }
