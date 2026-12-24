@@ -41,7 +41,7 @@ void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
 #define OBJECT_MAX 131072   /* Linux keeps up to vm.max_map_count (65530) mappings; loops stop at objects_hw (zero pages past it) */
 #define DISCOVERY_ROOT_MAX 64  /* RM clients per descriptor: RM sets no number; NVIDIA makes a handful */
 #define DISCOVERY_SUBRES_MAX 5
-#define DISCOVERY_HEAP_EXTRA_MAX 16384  /* capacity of a root's heap table, allocated on first use; loops stop at heaps_hw */
+#define DISCOVERY_HEAP_EXTRA_MAX (1u<<18)  /* a root's heap table (calloc: untouched pages cost nothing; loops stop at heaps_hw). 16384 filled up with No Man's Sky (reinicio24: 30079 allocs - 13699 frees, then every RM allocation answered ENOSPC) */
 /* Tables that grow (Isaac 17-dic: reject only what the reference rejects; the reference has no table of its own between
  * NVIDIA's code and RM, so RM alone decides). A root's table is allocated on first use with room for its whole cap (zero
  * pages until touched, as the heap and sparse tables already were) and loops stop at its high-water mark: entries keep
