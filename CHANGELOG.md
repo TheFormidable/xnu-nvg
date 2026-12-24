@@ -19,7 +19,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 ## 24-dic-2026: reinicio24
 
-- Arranque actual (f150e897): sondas 52/0/0 y `vramgate` PASS antes de instalar; 0 Xid y 0 pánicos tras arrancar. Tanda completa sin correr.
+- Arranque actual (f150e897): sondas 52/0/0 y `vramgate` PASS antes de instalar; 0 Xid y 0 pánicos tras arrancar. Tanda completa sin correr. CUDA repetido: ejemplo y `test-backend-ops` 24 832/24 832, 0 Xid.
 - Driver refactorizado; un solo `tools/reinicio.sh`; fuera las herramientas de la primera fase.
 - HDR y 10 bits encendidos; HiDPI y audio HDMI apagados.
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema; XnuNvgRM libera el grupo de canales si falla la reserva.

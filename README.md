@@ -18,6 +18,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 - **La tanda completa no se ha corrido en este arranque.** La última completa es la de reinicio20: 83 PASS, 0 FAIL, 10 SKIP, 0 Xid (22-dic).
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
 - **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI y audio HDMI.
+- CUDA repetido en este arranque (24-dic 02:06Z): el ejemplo de la guía 1 048 576/1 048 576 y `test-backend-ops` de llama.cpp 24 832/24 832, 0 Xid (registros en el Mac, sin subir al repo). No es la tanda CUDA completa.
 - llama.cpp genera a ~39 tokens/s (modelo 9B, compilado sin cambios, `sm_90` y `sm_120a`). Una carga grande en Basalt (~15 GiB fijados) no cerró la sesión ni dio Xid (una sola prueba).
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
 

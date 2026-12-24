@@ -41,7 +41,7 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 | Tanda completa en reinicio24 | sin correr |
 | NMHDA y sonido por HDMI | con el arreglo, en un reinicio posterior |
 | Encender HiDPI (F7) y recuperación en WindowServer; validar HDR10 (encendido) | con Isaac |
-| Repetir CUDA y DPMS en este arranque | |
+| Repetir la tanda CUDA completa y DPMS en este arranque | |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | programado y compilado en el Mac de GitHub, no validado |
 | Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
