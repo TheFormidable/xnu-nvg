@@ -7,6 +7,7 @@
 #     -ffast-math does reorder them, so it is not what -use_fast_math may become.
 #   - without it, division and square root are the correctly rounded ones. The square root, from clang 21 on: an
 #     older clang cannot tell NVIDIA's libdevice, which then takes the approximate one.
+#   - a * b + c is one operation (FMA) unless --fmad=false, which gives the operations NVIDIA's compiler gives.
 set -u
 H=$(cd "$(dirname "$0")" && pwd); X=$H/../../../tools/xnvg-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fails=0; n=0
@@ -26,6 +27,7 @@ extern "C" __global__ void orden(const float *x, float *out) { out[0] = (x[0] + 
 extern "C" __global__ void cociente(const float *x, float *out) { out[0] = x[0] / x[1]; }
 extern "C" __global__ void raiz(const float *x, float *out) { out[0] = sqrtf(x[0]); }
 extern "C" __global__ void seno(const float *x, float *out) { out[0] = sinf(x[0]); }
+extern "C" __global__ void fusion(const float *x, float *out) { out[0] = x[0] * x[1] + x[2]; }
 CU
 v=$("$X" c++ -dumpversion 2>/dev/null); v=${v%%.*}; case $v in ''|*[!0-9]*) echo "FAST_MATH FAIL: no clang in the tree (tools/xnvg-cuda setup)"; exit 1 ;; esac
 
@@ -47,5 +49,10 @@ if [ "$v" -ge 21 ]; then
 else
   t "clang $v cannot be told and its square root stays approximate (if it no longer does, the guide's note is out of date)" op raiz sqrt.approx.f32
 fi
+t "without it, a * b + c is one operation, as with nvcc" op fusion fma.rn.f32
+
+ptx --fmad=false
+t "--fmad=false compiles" eval '[ "$rc" = 0 ] && [ -s "$T/k.ptx" ]'
+t "--fmad=false keeps the multiply and the add apart" eval 'op fusion mul.rn.f32 && op fusion add.rn.f32 && [ "$(count fusion "^fma")" = 0 ]'
 [ $fails = 0 ] && { echo "FAST_MATH PASS $n checks (clang $v)"; exit 0; }
 echo "FAST_MATH FAIL $fails of $n (clang $v)"; exit 1

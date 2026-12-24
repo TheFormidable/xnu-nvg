@@ -23,7 +23,7 @@ clang=${NVG_CUDA_CLANG:-}
 if [ -z "$clang" ]; then for c in "$top"/../cuda-build/LLVM-*/bin/clang++; do [ -x "$c" ] && { clang=$c; break; }; done; fi
 [ -n "$clang" ] && [ -x "$clang" ] || { echo "$me: no clang++ with the NVPTX target (NVG_CUDA_CLANG, or the one tools/xnvg-cuda setup downloads)" >&2; exit 2; }
 
-out=(); archs=(); cuda=0; src=0; inputs=0; nolink=0; sdk=; have_path=0; have_list=0; have_nostdinc=0; fast=0; clang_fast=0
+out=(); archs=(); cuda=0; src=0; inputs=0; nolink=0; sdk=; have_path=0; have_list=0; have_nostdinc=0; fast=0; clang_fast=0; nofmad=0
 arch() {   # a device architecture as nvcc or clang names it; "native" and "all" mean the default here
   local x=$1 y
   case $x in compute_[0-9]*) x=sm_${x#compute_} ;; sm_[0-9]*) ;; *) return 0 ;; esac
@@ -44,6 +44,9 @@ while [ $# -gt 0 ]; do
     # nvcc's fast math, which is about device code: said below, once it is known that this compiles CUDA
     -use_fast_math|--use_fast_math) fast=1 ;;
     -ffast-math|-Ofast|-funsafe-math-optimizations) clang_fast=1; out+=("$a") ;;
+    # a multiply and an add as one operation (FMA): on in nvcc and in clang's CUDA unless nvcc is told otherwise
+    -fmad=*|--fmad=*) [ "${a#*=}" != false ] || nofmad=1 ;;
+    -fmad|--fmad) [ "${1:-}" != false ] || nofmad=1; shift ;;
     -G|--device-debug) out+=(-g --cuda-noopt-device-debug) ;;
     -Werror) out+=("$a"); case ${1:-} in all-warnings|cross-execution-space-call|reorder|default-stream-launch|missing-launch-bounds|ext-lambda-captures-this|deprecated-declarations) shift ;; esac ;;
     --std) out+=("-std=${1:-}"); shift ;;
@@ -115,6 +118,7 @@ if [ $src = 1 ] && [ $cuda = 1 ]; then
     v=$("$clang" -dumpversion 2>/dev/null); v=${v%%.*}
     case $v in ''|*[!0-9]*) ;; *) [ "$v" -lt 21 ] || out+=(-mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1) ;; esac
   fi
+  [ $nofmad = 0 ] || out+=(-Xarch_device -ffp-contract=off)   # --fmad=false: the same operations NVIDIA's compiler writes
   if [ $mac = 1 ]; then
     # clang takes the macOS SDK's version for CUDA's and would use the old launch ABI: CUDA 12.5 is the newest it knows
     out+=(-D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5)

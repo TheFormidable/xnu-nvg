@@ -60,6 +60,16 @@ FAKE_CLANG=20 run "$D" -x cuda -c k.cu -o k.o
 t "an older clang does not know that option and is not given it" eval 'has k.cu && no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1'
 FAKE_CLANG=23 run "$D" -c k.cpp -o k.o
 t "and it is about CUDA: another file is not given it" eval 'has k.cpp && no has -mllvm'
+# nvcc joins a multiply and an add into one operation unless told not to; clang does the same with CUDA
+run "$D" -x cuda -c k.cu -o k.o --fmad=false
+t "nvcc's --fmad=false: no multiply-add the source did not write, on the device" seq_ -Xarch_device -ffp-contract=off
+t "and its spelling does not reach clang" no has --fmad=false
+run "$D" -x cuda -c k.cu -o k.o -fmad false
+t "the same with the value apart" eval 'seq_ -Xarch_device -ffp-contract=off && no has false && no has -fmad'
+run "$D" -x cuda -c k.cu -o k.o --fmad=true
+t "--fmad=true is what clang already does with CUDA" eval 'has k.cu && no has --fmad=true && no has -ffp-contract=off'
+run "$D" k.o -o prog --fmad=false
+t "and a link line gets none of it" eval 'has k.o && no has -Xarch_device && no has --fmad=false'
 
 run "$D" -x cuda -c k.cu -o k.o --extended-lambda -extended-lambda --expt-relaxed-constexpr -Wno-deprecated-gpu-targets
 t "extended lambdas, relaxed constexpr and the deprecated-target warning need no flag" no grep -Eq 'lambda|constexpr|deprecated-gpu' "$T/argv"
