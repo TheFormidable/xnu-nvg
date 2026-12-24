@@ -42,7 +42,8 @@ toolkit libcusparse.so.12 libcusparse.so.12 cusparse '^cusparse'
 toolkit libcusolver.so.11 libcusolver.so.11 cusolver '^cusolver'
 toolkit libcusolverMg.so.11 libcusolverMg.so.11 cusolverMg '^cusolver'
 toolkit libcudnn.so.9 libcudnn.so.9 cudnn '^cudnn'
-toolkit libcupti.so.12 libcupti.so.12 cupti '^cupti'
+cupti=libcupti.so.12; [ -r "$D/libcupti.so.13" ] && cupti=libcupti.so.13   # tools/cuda-toolkit.sh leaves one of the two
+toolkit $cupti $cupti cupti '^cupti'
 toolkit libnvjpeg.so.12 libnvjpeg.so.12 nvjpeg '^nvjpeg'
 for n in nppc nppial nppicc nppidei nppif nppig nppim nppist nppisu nppitc npps; do toolkit lib$n.so.12 lib$n.so.12 $n '^npp'; done
 toolkit libnvidia-ml.so.$DRIVER_VERSION libnvidia-ml.so.1 nvidia-ml '^nvml'   # NVML (driver pack), for monitoring tools
@@ -66,7 +67,7 @@ bash tools/test_cuda_driver.sh   # the tree's CUDA compiler driver (bin/nvg-cuda
 [ $fmt = macho ] && [ -r "$O/libcublas.dylib" ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cublas_dylib_gpu.c -L"$O" -lcublas -lcudart "${rpath[@]}" -o "$O/cublas_dylib_gpu"
 I=$(cd "$D/.." && pwd)/cuda-sdk/include
 if [ $fmt = macho ] && [ -r "$I/cudnn.h" ] && [ -r "$I/cupti.h" ] && [ -r "$O/libcupti.dylib" ] && [ -r "$I/cufft.h" ] && [ -r "$I/cuda_runtime.h" ] && [ -r "$O/libcudnn.dylib" ] && [ -r "$O/libcudart.dylib" ]; then
-  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -isystem "$I" cuda_libs_gpu.c -L"$O" -lcurand -lcufft -lcusparse -lcusolver -lnppc -lnpps -lnvjpeg -lcudnn -lcupti -lcudart "${rpath[@]}" -o "$O/cuda_libs_gpu"
+  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -isystem "$I" cuda_libs_gpu.c -L"$O" -lcurand -lcufft -lcusparse -lcusolver -lnppc -lnpps -lnvjpeg -lcudnn -lcupti -lcudart -lcuda "${rpath[@]}" -o "$O/cuda_libs_gpu"
 fi
 [ $fmt = macho ] && [ -r "$O/libnvidia-ml.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvml_dylib_gpu.c -L"$O" -lnvidia-ml "${rpath[@]}" -o "$O/nvml_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libnvidia-ml.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvml_vram.c -L"$O" -lnvidia-ml "${rpath[@]}" -o "$O/nvml_vram"
@@ -84,6 +85,7 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
   echo "CUDA Version 12.9.79" > "$S/version.txt"
   mkdir -p "$S/nvg-compat"; cp compat/math.h compat/nvg_cuda_clang_fix.h "$S/nvg-compat/"   # see the header
+  cp compat/nvg_cupti_cuda12.h "$S/include/"   # for programs that use CUPTI: see the header
   # the CUDA compiler of the tree (clang with what it needs here), nvcc's name for it, and the CMake toolchain file
   # that makes a CMake project use them: what tools/xnvg-cuda runs
   cp tools/nvcc tools/nvg-cuda-clang++ "$S/bin/"; chmod +x "$S/bin/nvcc" "$S/bin/nvg-cuda-clang++"; cp tools/toolchain.cmake "$S/"

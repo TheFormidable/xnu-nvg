@@ -22,6 +22,8 @@
 # otra carpeta, setup deja vendor-local como enlace a ella: ahí busca el driver de NVIDIA lo que se compile.
 # NVG_TOOLKIT_NO_EXTRAS=1 en setup: sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN (unos 3 GB de
 # descarga y 13 GB en disco). Para añadirlas después, setup otra vez sin la variable.
+# NVG_TOOLKIT_CUPTI=13 en setup: CUPTI 13.0.85 en vez de la 12.9.79, que no conoce el chip de la RTX 5050 (GB207). Sin
+# validar en la tarjeta; un programa la usa con <nvg_cupti_cuda12.h> en vez de <cupti.h> (docs/CUDA-UVM.md).
 # NVG_CUDA_LLVM=20.1.7 o 23.1.7 en setup: ese clang en vez del 19.1.7. Los dos escriben además sm_120 y sm_120a, la
 # arquitectura de la serie RTX 50. El 20.1.7 es el último que LLVM publica para Mac Intel (1,5 GB); el 23.1.7 es el de
 # conda-forge (90 MB, cada paquete con su SHA-256) y hace falta para código que el 20 no compila. El árbol guarda la

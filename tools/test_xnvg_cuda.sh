@@ -372,5 +372,92 @@ rm -f "$G/d/libcudart.so.12"; echo 99 > "$T/tk.fail"; : > "$T/tk.calls"
 run env NVG_TOOLKIT_NO_CUBLAS=1 NVG_TOOLKIT_NO_EXTRAS=1 PATH="$G/bin:$PATH" bash "$H/cuda-toolkit.sh" "$G/d"
 t "and when it never arrives, it gives up after a few tries and names the wheel (curl ran $(tkcalls) times)" eval '[ "$rc" != 0 ] && [ "$(tkcalls)" -ge 2 ] && [ "$(tkcalls)" -le 6 ] && grep -q "no se pudo descargar nvidia_cuda_runtime_cu12" "$T/err" && [ ! -e "$G/d/libcudart.so.12" ]'
 
+# The same script, with "sdk": which CUPTI it leaves. NVIDIA's CUPTI 12.9.79, the last of the CUDA 12 line, does not
+# name the chip of the RTX 5050 (GB207); NVG_TOOLKIT_CUPTI=13 asks for 13.0.85, which does. A tree holds one of the two,
+# library and headers of the same release: the loader makes one module of it, and a program compiled with the other
+# release's headers would read its records wrong. Everything else the script fetches is there already, under the names
+# the script itself gives; curl notes what it is asked for, shasum answers the sum the script holds for it, and unzip
+# leaves what that wheel of CUPTI has: the library, cupti.h and the cupti_version.h of its release.
+C=$T/tkc; mkdir -p "$C/bin" "$C/v/620" "$C/v/cuda-sdk/include"
+tr ' ' '\n' < "$H/cuda-toolkit.sh" | grep -E '^(nvidia/.*/)?lib/lib[^/]*$' | grep -v cupti | while read -r m; do echo x > "$C/v/620/${m##*/}"; done
+awk 'want { if ($2 != "" && $2 !~ /cupti/) print $2; for (i = 3; i <= NF; i++) if ($i != "\\") print "lib " $i; want = 0 }
+     /(^| )hdr \$P/ && /\\$/ { want = 1 }' "$H/cuda-toolkit.sh" | while read -r a b; do
+  if [ "$a" = lib ]; then echo x > "$C/v/620/${b##*/}"; else mkdir -p "$C/v/cuda-sdk/include/$(dirname "$a")"; echo x > "$C/v/cuda-sdk/include/$a"; fi
+done
+cat > "$C/bin/curl" <<EOF
+#!/bin/sh
+while [ \$# -gt 1 ]; do [ "\$1" != -o ] || o=\$2; shift; done
+echo "\${1##*/}" >> "$T/tkc.urls"; echo wheel > "\$o"
+EOF
+cat > "$C/bin/shasum" <<EOF
+#!/bin/sh
+awk -v u="\$(tail -1 "$T/tkc.urls")" 'index(\$0, u) { f = 1 } f { for (i = 1; i <= NF; i++) if (length(\$i) == 64 && \$i ~ /^[0-9a-f]+\$/) { print \$i "  x"; exit } }' "$H/cuda-toolkit.sh"
+EOF
+cat > "$C/bin/unzip" <<EOF
+#!/bin/sh
+case "\$(tail -1 "$T/tkc.urls")" in *cupti_cu12-12.9.79*) v=28;; *cupti-13.0.85*) v=130001;; *) echo "unzip: not a wheel of CUPTI: \$(tail -1 "$T/tkc.urls")" >&2; exit 9;; esac
+all=0; libs=
+while [ \$# -gt 0 ]; do case "\$1" in -d) d=\$2; shift;; 'nvidia/*') all=1;; */lib/*) libs="\$libs \${1##*/}";; esac; shift; done
+for l in \$libs; do echo "CUPTI \$v" > "\$d/\$l"; done
+[ \$all = 0 ] || { mkdir -p "\$d/nvidia/x/include" "\$d/nvidia/x/lib"; echo "#include <cuda.h>" > "\$d/nvidia/x/include/cupti.h"
+  echo "#define CUPTI_API_VERSION \$v" > "\$d/nvidia/x/include/cupti_version.h"; }
+EOF
+chmod +x "$C/bin/"*
+tk() { : > "$T/tkc.urls"; run env NVG_TOOLKIT_NO_CUBLAS=1 "$@" PATH="$C/bin:$PATH" bash "$H/cuda-toolkit.sh" "$C/v/620" sdk; }
+cupti_is() { [ "$rc" = 0 ] && [ -s "$C/v/620/libcupti.so.$1" ] && [ ! -e "$C/v/620/libcupti.so.$2" ] && grep -q "CUPTI_API_VERSION $3\$" "$C/v/cuda-sdk/include/cupti_version.h" && [ -s "$C/v/cuda-sdk/include/cupti.h" ]; }
+tk
+t "a setup leaves CUPTI 12.9.79, library and headers, and fetches nothing else here ($(tr '\n' ' ' < "$T/tkc.urls"))" eval 'cupti_is 12 13 28 && [ "$(sort -u "$T/tkc.urls")" = nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl ]'
+tk NVG_TOOLKIT_CUPTI=13
+t "NVG_TOOLKIT_CUPTI=13 over that tree leaves CUPTI 13.0.85 instead, library and headers ($(tr '\n' ' ' < "$T/tkc.urls"))" eval 'cupti_is 13 12 130001 && [ "$(sort -u "$T/tkc.urls")" = nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl ]'
+tk NVG_TOOLKIT_CUPTI=13
+t "and a second setup with it fetches nothing ($(wc -l < "$T/tkc.urls" | tr -d ' ') downloads)" eval 'cupti_is 13 12 130001 && [ ! -s "$T/tkc.urls" ]'
+tk
+t "without it the tree goes back to 12.9.79, library and headers" cupti_is 12 13 28
+tk NVG_TOOLKIT_CUPTI=14
+t "another value stops before fetching anything and names the two it takes" eval '[ "$rc" != 0 ] && [ ! -s "$T/tkc.urls" ] && grep -q "NVG_TOOLKIT_CUPTI" "$T/err"'
+
+# tools/cupti-prueba.sh, the real one, in a clone of its own with stand-ins for the setup and for the GPU probe: what it
+# runs, in which order, and what it concludes from what the probe prints. $T/cp.case says what happens on this "card".
+P=$T/cp/r; mkdir -p "$P/tools"; cp "$H/cupti-prueba.sh" "$P/tools/" 2>/dev/null
+cat > "$P/tools/xnvg-cuda" <<EOF
+#!/bin/sh
+echo "\$NVG_TOOLKIT_CUPTI" >> "$T/cp.setups"; echo "\$NVG_TOOLKIT_CUPTI" > "$T/cp.now"
+case "\$NVG_TOOLKIT_CUPTI:\$(cat "$T/cp.case")" in 13:*sin13*) echo "XNVG_CUDA FALLO: no se pudo descargar nvidia_cuda_cupti-13.0.85" >&2; exit 1;; esac
+EOF
+cat > "$P/tools/cuda-libs-prueba.sh" <<EOF
+#!/bin/sh
+o="$P/k1-results/cuda-libs2"; mkdir -p "\$o"; : > "\$o/xid.txt"; f=\$o/cupti.txt
+echo "NVG_LINK op=open path=/Users/alguien/clon/build/libcupti.dylib" > "\$f"
+sabe() { echo "CUPTI api \$1 (headers \$1) on NVIDIA GeForce RTX 5050, compute capability 12.0: that capability supported 1 (rc 0), this card supported \$2 (rc 0)" >> "\$f"; }
+case "\$(cat "$T/cp.now"):\$(cat "$T/cp.case")" in
+12:*xid12*) echo "NVRM: Xid (PCI:0000:01:00): 13" > "\$o/xid.txt";;
+12:*pasa12*) sabe 28 1; echo "CUDA_LIBS cupti PASS" >> "\$f";;
+12:*otra12*) sabe 28 1; echo "CUDA_LIBS cupti FAIL cuptiActivityFlushAll(1) = 2" >> "\$f";;
+12:*) sabe 28 0; echo "CUDA_LIBS cupti FAIL this release of CUPTI does not support this card" >> "\$f";;
+13:*pasa13*) sabe 130001 1; echo "CUDA_LIBS cupti PASS" >> "\$f";;
+13:*otra13*) sabe 130001 1; echo "CUDA_LIBS cupti FAIL check: copies == 2" >> "\$f";;
+13:*) sabe 130001 0; echo "CUDA_LIBS cupti FAIL this release of CUPTI does not support this card" >> "\$f";;
+esac
+EOF
+chmod +x "$P/tools/"*
+cp_run() { echo "$1" > "$T/cp.case"; : > "$T/cp.setups"; run bash "$P/tools/cupti-prueba.sh"; }
+cp_setups() { tr '\n' ' ' < "$T/cp.setups"; }
+cp_dice() { grep -q "$1" "$P/k1-results/cupti13/resumen.txt"; }
+cp_run pasa13
+t "the card run prepares CUPTI 12.9.79, then 13.0.85, and keeps the one that passed (setups: $(cp_setups))" eval '[ "$rc" = 0 ] && [ "$(cp_setups)" = "12 13 " ] && cp_dice "RESULTADO: confirmado" && cp_dice "antes: .*this card supported 0" && cp_dice "despues: CUDA_LIBS cupti PASS"'
+t "its outputs are kept by pass, and the summary holds no path of the Mac" eval '[ -s "$P/k1-results/cupti13/antes/cupti.txt" ] && [ -s "$P/k1-results/cupti13/despues/cupti.txt" ] && no grep -q -e /Users/ -e "$T" "$P/k1-results/cupti13/resumen.txt"'
+cp_run otra13
+t "when 13.0.85 fails for another reason it says so and leaves the tree with 12.9.79 again (setups: $(cp_setups))" eval '[ "$(cp_setups)" = "12 13 12 " ] && cp_dice "RESULTADO: la causa está confirmada" && cp_dice "otra razón" && no grep -q -e /Users/ -e "$T" "$P/k1-results/cupti13/resumen.txt"'
+cp_run otra12,pasa13
+t "when 12.9.79 says it supports the card and fails anyway, that is what the result says" eval '[ "$(cp_setups)" = "12 13 " ] && cp_dice "RESULTADO: CUPTI 13.0.85 funciona" && no cp_dice confirmado'
+cp_run otra12,otra13
+t "and when both do, that the release is not the cause" eval '[ "$(cp_setups)" = "12 13 12 " ] && cp_dice "RESULTADO: la versión de CUPTI no es la causa"'
+cp_run pasa12
+t "a CUPTI 12.9.79 that works is not replaced (setups: $(cp_setups))" eval '[ "$rc" = 0 ] && [ "$(cp_setups)" = "12 " ] && cp_dice "RESULTADO: CUPTI 12.9.79 funciona"'
+cp_run xid12
+t "an Xid stops the run there, with nothing repeated (setups: $(cp_setups))" eval '[ "$rc" != 0 ] && [ "$(cp_setups)" = "12 " ] && cp_dice Xid && no cp_dice RESULTADO'
+cp_run sin13
+t "a CUPTI 13.0.85 that cannot be prepared is named, and the tree goes back to 12.9.79 (setups: $(cp_setups))" eval '[ "$rc" != 0 ] && [ "$(cp_setups)" = "12 13 12 " ] && cp_dice "no se pudo preparar el árbol con CUPTI 13" && cp_dice "nvidia_cuda_cupti-13.0.85"'
+
 [ $fails = 0 ] && { echo "XNVG_CUDA_TOOL PASS $n checks"; exit 0; }
 echo "XNVG_CUDA_TOOL FAIL $fails of $n"; exit 1

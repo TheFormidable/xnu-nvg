@@ -306,8 +306,9 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   # Not NVIDIA's: the C++ runtime, libgcc's helpers and zlib those libraries are linked against
                   # (conda-forge builds, fetched by tools/cuda-toolkit.sh like the rest).
                   'libstdc++.so.6':79,'libgcc_s.so.1':80,'libz.so.1':81,
-                  # CUPTI: CUDA activity and callback tracing for profilers (not its hardware-metrics libraries, nvperf)
-                  'libcupti.so.12':82}
+                  # CUPTI: CUDA activity and callback tracing for profilers (not its hardware-metrics libraries, nvperf).
+                  # One of the two releases tools/cuda-toolkit.sh fetches: 12.9.79, or 13.0.85 (NVG_TOOLKIT_CUPTI=13)
+                  'libcupti.so.12':82,'libcupti.so.13':82}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
 OPTIONAL_NEEDS={'libcublas.so.12':['libcublasLt.so.12'],

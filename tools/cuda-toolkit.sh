@@ -11,6 +11,18 @@ D=${1:-$HOME/xnu-nvg/vendor-local/${NVG_DRIVER_VERSION:-620.85.02}}; [ -d "$D" ]
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 P=https://files.pythonhosted.org/packages
 SDK=0; [ "${2:-}" = sdk ] && SDK=1
+# Which CUPTI. 12.9.79 is the last release of the CUDA 12 line and does not name the GB207 chip of the RTX 5050, where
+# it answers CUPTI_ERROR_INVALID_DEVICE (as an older CUPTI does on Linux with a chip it does not name).
+# NVG_TOOLKIT_CUPTI=13 fetches 13.0.85 instead, the newest whose imports are the ones 12.9.79 has; not yet run on the
+# card (docs/CUDA-UVM.md). The tree holds one of the two, library and headers.
+#   cupti=(URL SHA256 LIBRARY CUPTI_API_VERSION)
+case "${NVG_TOOLKIT_CUPTI:-12}" in
+  12) cupti=($P/c1/2e/b84e32197e33f39907b455b83395a017e697c07a449a2b15fd07fc1c9981/nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl
+             096bcf334f13e1984ba36685ad4c1d6347db214de03dbb6eebb237b41d9d934f nvidia/cuda_cupti/lib/libcupti.so.12 28); cupti_other=libcupti.so.13;;
+  13) cupti=($P/33/6d/737d164b4837a9bbd202f5ae3078975f0525a55730fe871d8ed4e3b952b0/nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl
+             4eb01c08e859bf924d222250d2e8f8b8ff6d3db4721288cf35d14252a4d933c8 nvidia/cu13/lib/libcupti.so.13 130001); cupti_other=libcupti.so.12;;
+  *) echo "NVG_TOOLKIT_CUPTI: 12 (CUPTI 12.9.79) o 13 (CUPTI 13.0.85), no '$NVG_TOOLKIT_CUPTI'" >&2; exit 2;;
+esac
 # baja URL FILE: one download. A connection that drops halfway ("curl: (56) Recv failure") is not among the failures
 # that curl's own --retry tries again, so the download is repeated here, and it is named when it gives up
 baja() {
@@ -75,9 +87,7 @@ if [ "${NVG_TOOLKIT_NO_EXTRAS:-0}" != 1 ]; then
   get $P/57/68/d3526394584134a23f2500833c62d3352e1feda7547041f4612b1a183aa3/nvidia_nvjpeg_cu12-12.4.0.76-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
       3888f10b32fbd58e80166c48e01073732d752fa5f167b7cb5b9615f1c6375a20 \
       nvidia/nvjpeg/lib/libnvjpeg.so.12
-  get $P/c1/2e/b84e32197e33f39907b455b83395a017e697c07a449a2b15fd07fc1c9981/nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl \
-      096bcf334f13e1984ba36685ad4c1d6347db214de03dbb6eebb237b41d9d934f \
-      nvidia/cuda_cupti/lib/libcupti.so.12
+  rm -f "$D/$cupti_other"; get "${cupti[0]}" "${cupti[1]}" "${cupti[2]}"
   get $P/b0/d4/61e0dbc4673928440c8be78293ae2eb8c485889d29e71b09cc3041934c59/nvidia_cudnn_cu12-9.29.0.40-py3-none-manylinux_2_27_x86_64.whl \
       d9b9184290e7f9997bcd7ccaef4e992f7f736e0717755bbd6002afac611e97aa \
       nvidia/cudnn/lib/libcudnn.so.9 nvidia/cudnn/lib/libcudnn_adv.so.9 nvidia/cudnn/lib/libcudnn_cnn.so.9 nvidia/cudnn/lib/libcudnn_engines_precompiled.so.9 nvidia/cudnn/lib/libcudnn_engines_runtime_compiled.so.9 nvidia/cudnn/lib/libcudnn_engines_tensor_ir.so.9 nvidia/cudnn/lib/libcudnn_ext.so.9 nvidia/cudnn/lib/libcudnn_graph.so.9 nvidia/cudnn/lib/libcudnn_heuristic.so.9 nvidia/cudnn/lib/libcudnn_ops.so.9
@@ -135,8 +145,9 @@ if [ $SDK = 1 ]; then
         3888f10b32fbd58e80166c48e01073732d752fa5f167b7cb5b9615f1c6375a20 nvjpeg.h
     hdr $P/b0/d4/61e0dbc4673928440c8be78293ae2eb8c485889d29e71b09cc3041934c59/nvidia_cudnn_cu12-9.29.0.40-py3-none-manylinux_2_27_x86_64.whl \
         d9b9184290e7f9997bcd7ccaef4e992f7f736e0717755bbd6002afac611e97aa cudnn.h
-    hdr $P/c1/2e/b84e32197e33f39907b455b83395a017e697c07a449a2b15fd07fc1c9981/nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl \
-        096bcf334f13e1984ba36685ad4c1d6347db214de03dbb6eebb237b41d9d934f cupti.h
+    # the headers of the other release are fetched again: a program compiled with them would read this one's records wrong
+    grep -qs "define CUPTI_API_VERSION ${cupti[3]}\$" "$S/include/cupti_version.h" || rm -f "$S/include/cupti.h"
+    hdr "${cupti[0]}" "${cupti[1]}" cupti.h
   fi
   echo "CUDA_SDK cabeceras en $S/include ($(ls "$S/include" | wc -l | tr -d ' ') entradas), libdevice: $(ls "$S/nvvm/libdevice")"
 fi

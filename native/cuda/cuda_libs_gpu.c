@@ -12,7 +12,7 @@
 #include <npp.h>
 #include <nvjpeg.h>
 #include <cudnn.h>
-#include <cupti.h>
+#include "compat/nvg_cupti_cuda12.h"   /* <cupti.h>, also when it is CUPTI 13 over this CUDA 12.9 */
 static const char *lib;
 #define OK(call) do { long e_ = (long)(call); if (e_) { printf("CUDA_LIBS %s FAIL %s = %ld\n", lib, #call, e_); exit(4); } } while (0)
 #define CHECK(c) do { if (!(c)) { printf("CUDA_LIBS %s FAIL check: %s\n", lib, #c); exit(5); } } while (0)
@@ -124,6 +124,15 @@ static void cupti(void)
     /* say where it breaks: the asynchronous error CUPTI kept, and whether records arrived anyway */
     const char *m = "?"; CUptiResult last = cuptiGetLastError(); cuptiGetResultString(last, &m); printf("CUPTI last error before flush: %d %s\n", (int)last, m);
     CUptiResult flush = cuptiActivityFlushAll(1); cuptiGetResultString(flush, &m); printf("CUPTI forced flush: %d %s, memcpy records %d\n", (int)flush, m, copies);
+    /* and NVIDIA's own answer to whether this release of CUPTI supports this card: one older than a chip does not name
+     * it (12.9.79 and the GB207 of the RTX 5050), which is the likely reason for the CUPTI_ERROR_INVALID_DEVICE above
+     * (docs/CUDA-UVM.md) */
+    uint32_t api = 0; int ord = 0, by_capability = -1, this_card = -1; struct cudaDeviceProp p; CUdevice cu;
+    OK(cuptiGetVersion(&api)); OK(cudaGetDevice(&ord)); OK(cudaGetDeviceProperties(&p, ord)); OK(cuDeviceGet(&cu, ord));
+    CUptiResult rc = cuptiComputeCapabilitySupported(p.major, p.minor, &by_capability), rd = cuptiDeviceSupported(cu, &this_card);
+    printf("CUPTI api %u (headers %d) on %s, compute capability %d.%d: that capability supported %d (rc %d), this card supported %d (rc %d)\n",
+           (unsigned)api, (int)CUPTI_API_VERSION, p.name, p.major, p.minor, by_capability, (int)rc, this_card, (int)rd);
+    if (rd == CUPTI_SUCCESS && !this_card) { printf("CUDA_LIBS cupti FAIL this release of CUPTI does not support this card\n"); exit(6); }
     OK(flush); CHECK(copies == 2);
 }
 int main(int argc, char **argv)

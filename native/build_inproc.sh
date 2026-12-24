@@ -83,6 +83,7 @@ optional_manifest libnvidia-ml.so.$DRIVER_VERSION nvml   # NVIDIA's NVML; withou
 optional_manifest libnvfatbin.so.12 nvfatbin
 optional_manifest libnvJitLink.so.12 nvjitlink
 # dependencies first: each dependent manifest records their SHA-256
+cupti=libcupti.so.12; [ -r "$DRIVER_DIR/libcupti.so.13" ] && cupti=libcupti.so.13   # tools/cuda-toolkit.sh leaves one of the two
 for pair in zlib:libz.so.1 gccs:libgcc_s.so.1 stdcxx:libstdc++.so.6 cufft:libcufft.so.11 cufftw:libcufftw.so.11 curand:libcurand.so.10 \
     cusparse:libcusparse.so.12 cusolver:libcusolver.so.11 cusolvermg:libcusolverMg.so.11 nvjpeg:libnvjpeg.so.12 nppc:libnppc.so.12 \
     nppial:libnppial.so.12 nppicc:libnppicc.so.12 nppidei:libnppidei.so.12 nppif:libnppif.so.12 nppig:libnppig.so.12 nppim:libnppim.so.12 \
@@ -90,7 +91,7 @@ for pair in zlib:libz.so.1 gccs:libgcc_s.so.1 stdcxx:libstdc++.so.6 cufft:libcuf
     cudnnops:libcudnn_ops.so.9 cudnncnn:libcudnn_cnn.so.9 cudnnadv:libcudnn_adv.so.9 cudnnext:libcudnn_ext.so.9 \
     cudnnprecompiled:libcudnn_engines_precompiled.so.9 cudnnrtc:libcudnn_engines_runtime_compiled.so.9 \
     cudnntensorir:libcudnn_engines_tensor_ir.so.9 cudnnheuristic:libcudnn_heuristic.so.9 \
-    cupti:libcupti.so.12; do
+    cupti:$cupti; do
   optional_manifest "${pair#*:}" "${pair%%:*}"
 done
 optional_manifest libnvidia-ngx.so.$DRIVER_VERSION ngx
