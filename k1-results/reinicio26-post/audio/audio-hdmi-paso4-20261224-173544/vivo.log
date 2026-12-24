@@ -1,0 +1,448 @@
+Filtering the log data using "(sender CONTAINS "NVG" OR sender CONTAINS "NMHDA" OR sender CONTAINS "HDA" OR composedMessage CONTAINS "NMHDA" OR composedMessage CONTAINS "Xid" OR composedMessage CONTAINS "HDAU") AND processIdentifier == 0"
+Timestamp               Ty Process[PID:TID]
+2026-12-24 17:35:55.975 Df kernel[0:1439a] (NVGAccelerator) NVGA: A4: superficie 40 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:35:56.002 Df kernel[0:1439a] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:35:56.945 Df kernel[0:d414] (NVGFramebuffer) NVGFB: audio: connector 0x1 HDMI codec 0 fg 1 pin 0x4 (ELD match)
+2026-12-24 17:35:56.974 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4e00000000 0x2
+2026-12-24 17:35:56.974 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x4e00000000 0x3d00
+2026-12-24 17:35:56.983 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6800000000 0x2
+2026-12-24 17:35:56.983 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x6800000000 0x3d0a
+2026-12-24 17:35:56.985 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4600000000 0x2
+2026-12-24 17:35:56.985 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x3d0f
+2026-12-24 17:35:56.986 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xa000000000 0x2
+2026-12-24 17:35:56.986 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0xa000000000 0x3d12
+2026-12-24 17:35:56.987 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xa100000000 0x2
+2026-12-24 17:35:56.987 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0xa100000000 0x3d13
+2026-12-24 17:35:56.991 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2400000000 0x2
+2026-12-24 17:35:56.991 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2400000000 0x3d17
+2026-12-24 17:35:56.993 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3500000000 0x2
+2026-12-24 17:35:56.993 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x3500000000 0x3d1a
+2026-12-24 17:35:57.016 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: cursor conversion declined (1)
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming: HDR10 copy of the native mode refused (IOKit would make it the default mode)
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming: HDR10 copy of the native mode refused (IOKit would make it the default mode)
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-24 17:35:57.017 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 228000000 -> OK
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 198500000 -> OK
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148350000 -> OK
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80001000 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80001001 raster 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80001002 raster 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80001003 raster 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80001004 raster 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80001005 raster 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80001006 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80001007 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000
+2026-12-24 17:35:57.018 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: 8 timings from macOS, 8 kept
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming: HDR10 copy of the native mode refused (IOKit would make it the default mode)
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming: HDR10 copy of the native mode refused (IOKit would make it the default mode)
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-24 17:35:57.068 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 228000000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 198500000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148350000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002000 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002001 raster 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002002 raster 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002003 raster 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002004 raster 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002005 raster 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002006 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002007 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000
+2026-12-24 17:35:57.069 Df kernel[0:f5b7] (NVGFramebuffer) NVGFB: setDetailedTimings: 8 timings from macOS, 8 kept
+2026-12-24 17:35:57.084 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8355840 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:00.010 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8355840 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:01.138 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 34 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:25.020 Df kernel[0:1465d] (NVGAccelerator) NVGA: A4: superficie 41 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:25.021 Df kernel[0:1465d] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:25.060 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8355840 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:32.741 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 34 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:32.747 Df kernel[0:119df] (NVGAccelerator) NVGA: host pages of a plane (1015808 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:32.783 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 53 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 14, +0x10 14
+2026-12-24 17:36:32.787 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 26, +0x10 26
+2026-12-24 17:36:32.792 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:33.679 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 29 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:33.680 Df kernel[0:119df] (NVGAccelerator) NVGA: host pages of a plane (1015808 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:33.694 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 37 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:33.708 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 53 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 15, +0x10 15
+2026-12-24 17:36:33.713 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 27, +0x10 27
+2026-12-24 17:36:34.717 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 53 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 16, +0x10 16
+2026-12-24 17:36:34.726 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 28, +0x10 28
+2026-12-24 17:36:38.293 Df kernel[0:1465e] (NVGAccelerator) NVGA: A4: superficie 39 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:38.306 Df kernel[0:1465e] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:38.379 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 40 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:38.383 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:38.969 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #45248: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:36:39.339 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2600000001 0x2
+2026-12-24 17:36:39.339 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2600000001 0x14100
+2026-12-24 17:36:39.744 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 43 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.745 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.750 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 45 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.751 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.752 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 46 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.753 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.768 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 47 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.769 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.771 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 50 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.771 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.773 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 56 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.773 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.797 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 58 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.799 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 60 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.800 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.801 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 62 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.801 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.824 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 63 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.825 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.827 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 69 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.827 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.829 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 71 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.829 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.831 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 72 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.832 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.834 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 74 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.836 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 75 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.850 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 77 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.853 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 78 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.853 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.855 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 80 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.855 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.895 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 81 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.896 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.898 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 86 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.899 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.900 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 90 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.901 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.929 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 92 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.930 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.932 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 94 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.933 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.934 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 95 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.935 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.973 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 96 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.974 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.976 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 97 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.976 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.978 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 98 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.978 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:39.997 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 100 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:39.998 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.000 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 101 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.000 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.001 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 102 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.069 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 103 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.069 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.071 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 104 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.072 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.073 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 109 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.074 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.980 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 40 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.981 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.983 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 84 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.985 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 110 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.985 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.987 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 111 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.988 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.990 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 91 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:40.990 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:40.992 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 43 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:41.157 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 45 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:41.158 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:41.161 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 46 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:41.163 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 47 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:41.243 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 50 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:41.245 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 56 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:41.247 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 71 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:42.776 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 58 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:42.779 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:42.781 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 60 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:42.784 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 62 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:43.926 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 63 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:43.929 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:43.931 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 40 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:43.933 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 43 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:43.953 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #45312: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:36:44.093 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 78 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.096 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 80 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.097 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 81 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.101 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 72 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.105 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 74 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.106 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 75 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.108 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 77 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.149 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 84 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.151 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 86 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:44.153 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 90 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:45.756 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 91 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:45.761 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 50 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:47.210 Df kernel[0:763] (NVGFramebuffer) NVGFB: flip_ext #45376: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:36:47.342 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2600000000 0x2
+2026-12-24 17:36:47.342 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2600000000 0x14200
+2026-12-24 17:36:48.917 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 45 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:48.919 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:36:53.731 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 40 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:53.740 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 29 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:53.751 Df kernel[0:119df] (NVGAccelerator) NVGA: diag tile upload: superficie 29 plano 0 (1048576 B) por Claude Helper[10331], valid 2, +0xc 1, +0x10 1
+2026-12-24 17:36:53.752 Df kernel[0:119df] (NVGAccelerator) NVGA: diag tile DIRTY: superficie 29 plano 0 (1048576 B) por Claude Helper[10331], valid 1, +0xc 2, +0x10 2
+2026-12-24 17:36:53.753 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 34 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:53.760 Df kernel[0:119df] (NVGAccelerator) NVGA: diag tile upload: superficie 34 plano 0 (1048576 B) por Claude Helper[10331], valid 2, +0xc 1, +0x10 1
+2026-12-24 17:36:53.761 Df kernel[0:119df] (NVGAccelerator) NVGA: diag tile DIRTY: superficie 34 plano 0 (1048576 B) por Claude Helper[10331], valid 1, +0xc 2, +0x10 2
+2026-12-24 17:36:53.762 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x1d00000000 0x1
+2026-12-24 17:36:53.762 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x1d00000000 0x2
+2026-12-24 17:36:53.767 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x1d00000000 0x1
+2026-12-24 17:36:53.767 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x1d00000000 0x2
+2026-12-24 17:36:53.771 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 29, +0x10 29
+2026-12-24 17:36:53.815 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x2200000000 0x1
+2026-12-24 17:36:53.815 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2200000000 0x2
+2026-12-24 17:36:53.817 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x2200000000 0x1
+2026-12-24 17:36:53.817 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2200000000 0x2
+2026-12-24 17:36:54.830 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x2200000000 0x1
+2026-12-24 17:36:54.830 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2200000000 0x2
+2026-12-24 17:36:54.834 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 30, +0x10 30
+2026-12-24 17:36:59.433 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 43 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:36:59.454 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag layer upload: superficie 43 plano 0 (8294400 B) por WindowServer[9580], valid 2, +0xc 1, +0x10 1
+2026-12-24 17:36:59.486 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag layer DIRTY: superficie 43 plano 0 (8294400 B) por WindowServer[9580], valid 1, +0xc 2, +0x10 2
+2026-12-24 17:37:00.063 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #45440: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:37:00.737 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 50 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:00.738 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:00.742 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 52 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:00.743 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:00.746 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 56 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:00.840 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 58 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:00.841 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (40960 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:00.990 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 60 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:01.257 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2600000001 0x2
+2026-12-24 17:37:01.257 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2600000001 0x14300
+2026-12-24 17:37:02.325 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 62 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:02.331 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 43 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:02.332 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (200704 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:02.876 Df kernel[0:763] (NVGFramebuffer) NVGFB: flip_ext #45504: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:37:04.181 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 63 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:04.773 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 45 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:05.910 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #45568: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:37:06.861 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 46 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:07.146 Df kernel[0:f5b7] (NVGAccelerator) NVGA: 0.6.38 superficie 38 plano 1: escrita por CPU sin page-off (seed 618), se vuelve a subir; 82944
+2026-12-24 17:37:07.210 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2600000001 0x2
+2026-12-24 17:37:07.210 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2600000001 0x14400
+2026-12-24 17:37:07.537 Df kernel[0:763] (NVGFramebuffer) NVGFB: flip_ext #45632: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:37:07.894 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 47 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.242 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 45 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.247 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.300 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 62 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.309 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 68 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.310 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.311 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 69 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.313 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 72 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.314 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 71 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.376 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 78 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.398 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 29 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.410 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x2200000000 0x1
+2026-12-24 17:37:08.410 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2200000000 0x2
+2026-12-24 17:37:08.411 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 31, +0x10 31
+2026-12-24 17:37:08.508 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 40 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.511 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 53 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.512 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.514 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 80 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.529 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 81 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.532 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 84 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.535 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 86 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.539 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 90 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.543 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 91 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.554 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 92 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.558 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 93 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.559 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.562 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 94 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.567 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 95 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.571 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 96 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.572 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (278528 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.574 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 97 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.578 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 98 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.595 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 100 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.598 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 101 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.601 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 102 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.603 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 103 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.606 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 104 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.609 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 109 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.612 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 110 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.619 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 123 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.619 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.622 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 125 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.624 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.630 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 127 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.630 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.633 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 128 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.634 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.639 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 129 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.639 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 114 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.640 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.640 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.643 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 138 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.645 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.650 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 117 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.650 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.657 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 139 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.658 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.663 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 142 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.664 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.666 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.666 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (53248 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.682 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 145 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.683 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (524288 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.688 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 146 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.689 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.692 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 147 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.693 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.764 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 148 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.765 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.768 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 149 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.769 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (393216 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.787 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 150 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.787 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.789 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 151 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.790 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (49152 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.792 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 152 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.793 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.796 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 155 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.797 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.837 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 156 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.838 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.840 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 157 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.841 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.843 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 159 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.844 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.847 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 160 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.848 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.850 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 161 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.851 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.856 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 162 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.858 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (393216 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.861 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.864 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (16384 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.866 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 111 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:08.879 Df kernel[0:14ad9] (NVGAccelerator) NVGA: diag layer upload: superficie 111 plano 0 (7405568 B) por Brave Browser Helper (Aperitif)[11448], valid 2, +0xc 1, +0x10 1
+2026-12-24 17:37:08.882 Df kernel[0:14ad9] (NVGAccelerator) NVGA: diag layer DIRTY: superficie 111 plano 0 (7405568 B) por Brave Browser Helper (Aperitif)[11448], valid 1, +0xc 2, +0x10 2
+2026-12-24 17:37:08.887 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (49152 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.909 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.922 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.926 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.940 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.943 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.945 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.949 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.952 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.955 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.959 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.962 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.964 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.967 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.971 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.974 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (983040 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:08.977 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (393216 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.009 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 112 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:09.011 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (7405568 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.018 Df kernel[0:14ad9] (NVGAccelerator) NVGA: diag layer upload: superficie 112 plano 0 (7405568 B) por Brave Browser Helper (Aperitif)[11448], valid 2, +0xc 1, +0x10 1
+2026-12-24 17:37:09.021 Df kernel[0:14ad9] (NVGAccelerator) NVGA: diag layer DIRTY: superficie 112 plano 0 (7405568 B) por Brave Browser Helper (Aperitif)[11448], valid 1, +0xc 2, +0x10 2
+2026-12-24 17:37:09.022 Df kernel[0:14ad9] (NVGAccelerator) NVGA: A4: superficie 113 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:09.024 Df kernel[0:14ad9] (NVGAccelerator) NVGA: host pages of a plane (7405568 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.032 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4900000000 0x4
+2026-12-24 17:37:09.032 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x4900000000 0x14500
+2026-12-24 17:37:09.032 Df kernel[0:14ad9] (NVGAccelerator) NVGA: diag layer upload: superficie 113 plano 0 (7405568 B) por Brave Browser Helper (Aperitif)[11448], valid 2, +0xc 1, +0x10 1
+2026-12-24 17:37:09.035 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8927104 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.041 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (18416064 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.045 Df kernel[0:14ad9] (NVGAccelerator) NVGA: diag layer DIRTY: superficie 113 plano 0 (7405568 B) por Brave Browser Helper (Aperitif)[11448], valid 1, +0xc 2, +0x10 2
+2026-12-24 17:37:09.560 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x2200000000 0x1
+2026-12-24 17:37:09.560 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2200000000 0x2
+2026-12-24 17:37:09.562 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 32, +0x10 32
+2026-12-24 17:37:09.563 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.563 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (57344 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.565 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (53248 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.565 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (57344 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:09.580 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #45696: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:37:10.765 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 50 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:10.768 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (7397376 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:10.772 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag layer upload: superficie 50 plano 0 (7397376 B) por WindowServer[9580], valid 2, +0xc 1, +0x10 1
+2026-12-24 17:37:10.774 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag layer DIRTY: superficie 50 plano 0 (7397376 B) por WindowServer[9580], valid 1, +0xc 2, +0x10 2
+2026-12-24 17:37:10.794 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 52 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:10.797 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 55 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:10.798 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:10.799 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 56 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:10.800 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:10.987 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2600000000 0x2
+2026-12-24 17:37:10.987 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2600000000 0x14600
+2026-12-24 17:37:11.229 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #45760: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:37:11.882 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 74 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:11.887 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.243 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 75 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:12.244 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.247 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 77 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:12.247 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.250 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 114 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:12.336 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.338 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.345 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.347 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.349 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.351 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.355 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.357 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:12.358 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:16.106 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:16.109 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 43 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:16.110 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:16.113 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 50 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:16.114 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:16.142 Df kernel[0:14cf3] (NVGAccelerator) NVGA: A4: superficie 52 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:16.144 Df kernel[0:14cf3] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:16.162 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 41 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:16.163 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:16.166 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 55 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:16.168 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 56 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:16.210 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 58 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:16.211 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (2727936 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:19.095 Df kernel[0:14d4a] (NVGAccelerator) NVGA: A4: superficie 60 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:19.096 Df kernel[0:14d4a] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:23.139 Df kernel[0:119df] (NVGAccelerator) NVGA: A4: superficie 39 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:23.141 Df kernel[0:119df] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:23.179 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x2200000000 0x1
+2026-12-24 17:37:23.179 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2200000000 0x2
+2026-12-24 17:37:23.182 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 33, +0x10 33
+2026-12-24 17:37:23.187 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:23.187 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (53248 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:26.279 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x2200000000 0x1
+2026-12-24 17:37:26.279 Df kernel[0:f5b7] (NVGAccelerator) NVGA:   ... b 0x2200000000 0x2
+2026-12-24 17:37:26.282 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag tile upload: superficie 36 plano 0 (1048576 B) por WindowServer[9580], valid 2, +0xc 34, +0x10 34
+2026-12-24 17:37:28.481 Df kernel[0:14cf3] (NVGAccelerator) NVGA: A4: superficie 37 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:28.482 Df kernel[0:14cf3] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:37:33.253 Df kernel[0:14e8a] (NVGAccelerator) NVGA: A4: superficie 43 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:33.439 Df kernel[0:14d4a] (NVGAccelerator) NVGA: A4: superficie 50 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:46.095 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 52 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:37:46.096 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging

@@ -1,0 +1,6 @@
+Filtering the log data using "(sender CONTAINS "NVG" OR sender CONTAINS "NMHDA" OR sender CONTAINS "HDA" OR composedMessage CONTAINS "NMHDA" OR composedMessage CONTAINS "Xid" OR composedMessage CONTAINS "HDAU") AND processIdentifier == 0"
+Timestamp               Ty Process[PID:TID]
+2026-12-24 17:35:11.050 Df kernel[0:13c24] (NVGAccelerator) NVGA: A4: superficie 41 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:35:26.164 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 34 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:35:26.166 Df kernel[0:f5b7] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:35:31.667 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #45184: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080

@@ -1,0 +1,4 @@
+paso 4 Thu Dec 24 17:35:55 -05 2026
+debug.nmhda_on: 3 -> 4
+último paso anotado: 4 topologia: publicada
+respuesta: se oyo

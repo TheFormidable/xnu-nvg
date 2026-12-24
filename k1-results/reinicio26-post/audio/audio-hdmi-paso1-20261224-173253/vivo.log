@@ -1,0 +1,5 @@
+Filtering the log data using "(sender CONTAINS "NVG" OR sender CONTAINS "NMHDA" OR sender CONTAINS "HDA" OR composedMessage CONTAINS "NMHDA" OR composedMessage CONTAINS "Xid" OR composedMessage CONTAINS "HDAU") AND processIdentifier == 0"
+Timestamp               Ty Process[PID:TID]
+2026-12-24 17:33:07.265 Df kernel[0:12af5] (NVGAccelerator) NVGA: A4: superficie 74 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-24 17:33:07.267 Df kernel[0:12af5] (NVGAccelerator) NVGA: host pages of a plane (880640 bytes) not wired for writing: copied through staging
+2026-12-24 17:33:22.380 Df kernel[0:f5b7] (NVGAccelerator) NVGA: A4: superficie 34 plano 0: el id es de otra IOSurface ahora; plano viejo retirado

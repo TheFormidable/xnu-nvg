@@ -1,0 +1,93 @@
+Thu Dec 24 17:35:44 -05 2026
+{ sec = 1798148011, usec = 663558 } Thu Dec 24 16:33:31 2026
+-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10 revcpu=0 nvgfbhdr=1 
+debug.nmhda: matching restarted on 1 NVIDIA audio function(s) | 1 probe: antes | 1 probe: aceptado | matching restarted on 1 NVIDIA audio function(s) | 1 probe: antes | 1 probe: aceptado | 2 start: antes INTx cmd=0000 pm=0008 bar0=fc080000 irq=25 snoop=e00000 int0=1 int1=10000 msi=0380:00000000fee00000/407a | 2 start: ok | 3 anuncio: antes | 3 anuncio: hecho | graphics link announce via VGA -> 0x0
+debug.nmhda_on: 3
+as.vit9696.Lilu (1.7.3) DE0954C9-43B2-34AB-9873-CD5937F497F6
+com.nullmoth.NMHDA (1.0.0) 9D948B27-0DFA-333F-A905-F6DA46621B52
+com.theformidable.xnu-nvg.NVGRM (620.85.02) ACA3FB43-3771-3F76-B9EC-02FFF4C0E99A
+com.theformidable.xnu-nvg.NVGDisplay (620.85.02) 3D13A789-3618-3623-A1A4-2A2085A5666A
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.13) 8016EBFF-8F50-3265-9A83-5322C04E2408
+com.apple.iokit.IOHDAFamily (600.2) 9A7A0B27-9ADB-3A40-82D7-28D64146CCAA
+com.apple.driver.AppleHDAController (600.2) 127B008B-0862-3232-9A2B-05A8B1C75BEE
+com.theformidable.xnu-nvg.NVGAccelerator (620.85.02) 78F70E27-C2CC-37F3-997A-1DA2C52D17EB
+com.apple.driver.AppleHDA (600.2) 0CAACB05-B471-3672-BB54-0341A6A63F68
+com.apple.driver.AppleHDAHardwareConfigDriver (600.2) 9FBB580A-8CCC-3AC8-89EA-70F7E54D14B4
+Audio:
+
+    Devices:
+
+        Built-in Input:
+
+          Default Input Device: Yes
+          Input Channels: 2
+          Manufacturer: Apple Inc.
+          Current SampleRate: 44100
+          Transport: Built-in
+          Input Source: Internal Microphone
+
+        Built-in Line Input:
+
+          Input Channels: 2
+          Manufacturer: Apple Inc.
+          Current SampleRate: 44100
+          Transport: Built-in
+          Input Source: Line In
+
+        Built-in Output:
+
+          Default Output Device: Yes
+          Manufacturer: Apple Inc.
+          Output Channels: 2
+          Current SampleRate: 44100
+          Transport: Built-in
+          Output Source: Internal Speakers
+
+        Built-in Line Output:
+
+          Default System Output Device: Yes
+          Manufacturer: Apple Inc.
+          Output Channels: 2
+          Current SampleRate: 44100
+          Transport: Built-in
+          Output Source: Line Out
+
+        Built-in Line Output:
+
+          Manufacturer: Apple Inc.
+          Output Channels: 2
+          Current SampleRate: 44100
+          Transport: Built-in
+          Output Source: Line Out
+
+        Built-in Digital Output:
+
+          Manufacturer: Apple Inc.
+          Output Channels: 2
+          Current SampleRate: 44100
+          Transport: Built-in
+          Output Source: Digital Out
+
+Graphics/Displays:
+
+    NVIDIA GeForce RTX 5050:
+
+      Chipset Model: NVIDIA GeForce RTX 5050
+      Type: GPU
+      Bus: PCIe
+      PCIe Lane Width: x8
+      VRAM (Total): 8 GB
+      Vendor: NVIDIA (0x10de)
+      Device ID: 0x2d83
+      Revision ID: 0x00a1
+      Metal Support: Metal 3
+      Displays:
+        MSI MP242L:
+          Resolution: 1920 x 1080 (1080p FHD - Full High Definition)
+          UI Looks like: 1920 x 1080 @ 99.00Hz
+          Framebuffer Depth: 24-Bit Color (ARGB8888)
+          Main Display: Yes
+          Mirror: Off
+          Online: Yes
+          Rotation: Supported
+
