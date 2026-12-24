@@ -1757,7 +1757,15 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
             if (dtBase(t, nullptr) == NVGFB_NO_INDEX) continue;      /* not one of our rasters */
             struct nvgfb_dtrot_req r;
             dtReq(t, &r);
-            if (nvgfb_dt_repeats_plain(&r)) continue;                /* already listed as a plain mode */
+            struct nvgfb_dt_totals nat = {};
+            for (NvU32 m = 0; p && m < p->nmodes; m++) {
+                if (!p->modes[m].native) continue;
+                const auto &k = p->modes[m].kmode.timings;
+                nat = { k.pixelClockHz, p->modes[m].width, p->modes[m].height, k.hTotal, k.vTotal };
+                break;
+            }
+            if (nvgfb_dt_twins_native(&r, t.horizontalActive + t.horizontalBlanking,   /* it would take the default */
+                                      t.verticalActive + t.verticalBlanking, &nat)) continue;
             FBLOG("setDetailedTimings: kept 0x%x raster %ux%u desktop %ux%u flags 0x%x dr 0x%x pclk %llu", (unsigned)id,
                   (unsigned)t.horizontalActive, (unsigned)t.verticalActive, (unsigned)t.horizontalScaled, (unsigned)t.verticalScaled,
                   (unsigned)t.scalerFlags, (unsigned)t.dynamicRange, (unsigned long long)t.pixelClock);

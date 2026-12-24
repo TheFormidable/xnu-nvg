@@ -47,15 +47,19 @@ int main(void)
     CHECK(w == 1080 && h == 1920);
     nvgfb_dtrot_desktop(1920, 1080, NVGFB_SCALE_INVERT_X | NVGFB_SCALE_INVERT_Y, &w, &h);
     CHECK(w == 1920 && h == 1080);
-    /* plain duplicates are not listed; turned and HiDPI desktops are */
-    r.scaler_flags = 0; r.h_active = 1920; r.v_active = 1080; r.h_scaled = 0; r.v_scaled = 0;
-    CHECK(nvgfb_dt_repeats_plain(&r));
+    /* only the twin of the native mode is left out (reinicio24: 1080p60 and 1080p50 share the pixel clock) */
+    const struct nvgfb_dt_totals nat = { 148500000, 1920, 1080, 2200, 1125 };
+    r.scaler_flags = 0; r.pixel_clock = 148500000; r.h_active = 1920; r.v_active = 1080; r.h_scaled = 0; r.v_scaled = 0;
+    CHECK(nvgfb_dt_twins_native(&r, 2200, 1125, &nat));
     r.h_scaled = 1920; r.v_scaled = 1080;
-    CHECK(nvgfb_dt_repeats_plain(&r));
+    CHECK(nvgfb_dt_twins_native(&r, 2200, 1125, &nat));
+    CHECK(!nvgfb_dt_twins_native(&r, 2640, 1125, &nat));          /* 50 Hz */
     r.h_scaled = 2560; r.v_scaled = 1440;
-    CHECK(!nvgfb_dt_repeats_plain(&r));
-    r.scaler_flags = NVGFB_SCALE_SWAP_AXES; r.h_scaled = 1080; r.v_scaled = 1920;
-    CHECK(!nvgfb_dt_repeats_plain(&r));
+    CHECK(!nvgfb_dt_twins_native(&r, 2200, 1125, &nat));
+    r.h_scaled = 0; r.v_scaled = 0; r.pixel_clock = 228000000;    /* 99.65 Hz keeps HDR */
+    CHECK(!nvgfb_dt_twins_native(&r, 2200, 1125, &nat));
+    r.pixel_clock = 148500000; r.scaler_flags = NVGFB_SCALE_SWAP_AXES;
+    CHECK(!nvgfb_dt_twins_native(&r, 2200, 1125, &nat));
     /* HiDPI on its own only on a dense panel (EDID preferred width and size in mm) */
     CHECK(!nvgfb_hidpi_wanted(1920, 527));    /* 24" 1080p, 93 ppi */
     CHECK(!nvgfb_hidpi_wanted(2560, 597));    /* 27" 1440p, 109 ppi */

@@ -77,14 +77,22 @@ static inline int nvgfb_dtrot_verdict(const struct nvgfb_dtrot_req *r, const str
     return idx;
 }
 
-/* A timing that is neither turned nor scaled is one of the plain modes again (the verdict found its raster and clock in
- * them). Listed a second time, macOS gives it the "default mode" mark, CoreGraphics keeps only the plain id, and no mode
- * it has is the default: Settings > Displays never loads ("_defaultMode is nil", reinicio22 and 24 with HDR10, 24-dic).
- * Accept it in validateDetailedTiming (rotations are built from it), but do not list it. */
-static inline int nvgfb_dt_repeats_plain(const struct nvgfb_dtrot_req *r)
+/* With HDR10 on, macOS adds an HDR10 timing next to each plain mode (that pair is how it switches HDR). For the display's
+ * native mode that twin also takes the "default mode" mark in IOKit, while CoreGraphics lists only the plain id: no mode
+ * it has is the default and Settings > Displays never loads ("_defaultMode is nil", reinicio22 and 24). So only the twin
+ * of the native mode is left out (that one refresh rate loses HDR); every other timing stays listed. */
+struct nvgfb_dt_totals {
+    uint64_t pixel_clock;
+    uint32_t w, h, h_total, v_total;
+};
+
+static inline int nvgfb_dt_twins_native(const struct nvgfb_dtrot_req *r, uint32_t h_total, uint32_t v_total,
+                                        const struct nvgfb_dt_totals *nat)
 {
-    return !(r->scaler_flags & NVGFB_SCALE_ROTATE_MASK) &&
-           ((!r->h_scaled && !r->v_scaled) || (r->h_scaled == r->h_active && r->v_scaled == r->v_active));
+    if (r->scaler_flags & NVGFB_SCALE_ROTATE_MASK) return 0;
+    if ((r->h_scaled || r->v_scaled) && (r->h_scaled != r->h_active || r->v_scaled != r->v_active)) return 0;
+    return r->h_active == nat->w && r->v_active == nat->h && r->pixel_clock == nat->pixel_clock &&
+           h_total == nat->h_total && v_total == nat->v_total;
 }
 
 /* HiDPI without being asked (no nvgfbhidpi boot-arg): 4K and wider, or 1440p-class at 150 pixels per inch or more
