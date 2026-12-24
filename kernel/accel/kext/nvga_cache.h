@@ -74,6 +74,8 @@ OSObject *cache_of(NVGAResource *res);
 uint32_t cache_acquire(NVGAccelerator *a, NVGAResource *res, OSObject *surf);
 // The IOSurface's counters: +0xc (processorDataUpdated, set_current_device_cache) low, +0x10 (the unlock seed) high.
 uint64_t cache_counters(OSObject *surf);
+// The IOSurface of a resource's device cache; NULL without one. Under the family's lock.
+OSObject *cache_surface(NVGAResource *res);
 void cache_words(NVGAccelerator *a, NVGAResource *res);
 // Under the family's lock: the resource bound to its core plane and the plane given video memory (allocPhysical's
 // work). On 25G342 the family wires the video memory only on GPU use, so a grant or an export binds first. `surf` is

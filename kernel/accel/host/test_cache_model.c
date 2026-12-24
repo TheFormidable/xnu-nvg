@@ -227,6 +227,16 @@ static void words(void)
     /* NVGA's own setCurrent (+0xc) is absorbed only when nothing else moved the seed */
     /* cache_bind: a resource bound for the first time starts from the counters; a second bind (the family wired its video
      * memory again) keeps what was seen, or a CPU write made meanwhile is taken as uploaded */
+    {
+        static struct nvga_hist h;
+        CHECK(nvga_hist_add(&h, 'A', 7, 1, 0, 1) != 0);
+        CHECK(nvga_hist_add(&h, 'D', 7, 2, 0, 2) != 0);
+        CHECK(nvga_hist_add(&h, 'D', 7, 2, 0, 3) == 0 && h.n == 2 && h.ev[1].count == 2 && h.ev[1].ms == 3);
+        CHECK(nvga_hist_add(&h, 'D', 8, 2, 0, 4) != 0 && h.n == 3);   /* another process is another event */
+        for (uint32_t i = 0; i < NVGA_HIST; i++)
+            nvga_hist_add(&h, 'G', 100 + i, 3, 0, 10 + i);
+        CHECK(h.n == 3 + NVGA_HIST && h.ev[(h.n - 1) % NVGA_HIST].pid == 100 + NVGA_HIST - 1);
+    }
     CHECK(nvga_po_bind_takes_counters(0));
     CHECK(!nvga_po_bind_takes_counters(1));
     CHECK(nvga_po_absorb_own(0x500000004ull, 1, 0x500000004ull, 0x500000005ull) == 0x500000005ull);

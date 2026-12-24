@@ -43,6 +43,7 @@ extern "C" {
 #include "nvga_rm.h"
 #include "nvga_version.h"
 }
+#include "nvga_cache_model.h"
 
 // IOSurface (com.apple.iokit.IOSurface 393.5.11, Boot KC) and IOAcceleratorFamily2 symbols that no SDK header
 // declares, by their exported names on 25G342. The return widths were read from the KC: width, height, bytes per row,
@@ -84,6 +85,7 @@ struct nvga_a4_side {
     NVGAResource *res;            // A4 2b: the IOSurface's device cache resource that owns the plane (nvga_cache.cpp),
                                   // not retained: its free unbinds it first
     bool detached;                 // cache destroyed before safe retirement; prevent rebinding stale backing
+    struct nvga_hist hist;         // for debug.nvga_dumpsurf; starts at the registration
 };
 
 struct nvga_a4 {
@@ -279,6 +281,18 @@ static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t
 // while running; the boot-arg nvgaseedorder=1 sets the initial value. Read at each grant.
 static int g_seed_order;
 static SYSCTL_INT(_debug, OID_AUTO, nvga_seedorder, CTLFLAG_RW | CTLFLAG_KERN, &g_seed_order, 0, "NVGA: upload CPU writes by seed order");
+static void a4_dump_request(void);   // debug.nvga_dumpsurf=1 (below)
+static void a4_dump(struct nvga_a4 *s);
+static int sysctl_dumpsurf SYSCTL_HANDLER_ARGS
+{
+    int v = 0;
+    const int e = sysctl_handle_int(oidp, &v, 0, req);
+    if (!e && req->newptr && v == 1)
+        a4_dump_request();
+    return e;
+}
+static SYSCTL_PROC(_debug, OID_AUTO, nvga_dumpsurf, CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_KERN, nullptr, 0, sysctl_dumpsurf, "I",
+                   "NVGA: write the planes' state to the log");
 static struct nvga_a4 *g_a4;   // one accelerator: a4_copy finds the wrapped copy here
 
 // The core's page-on/page-off: the IOSurface's pages are wired (prepare) for the copy and only for it.
@@ -445,6 +459,7 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         int order = 0;
         g_seed_order = PE_parse_boot_argn("nvgaseedorder", &order, sizeof order) && order == 1;
         sysctl_register_oid(&sysctl__debug_nvga_seedorder);
+        sysctl_register_oid(&sysctl__debug_nvga_dumpsurf);
         a->setProperty("nvga-pitch-rows", s->core.pitch_rows ? "driver" : "iosurface");
     }
     IOLog("NVGA: A4: RM %s (0x%x), gpu 0x%x, cliente 0x%x\n", s->rm_open ? "abierto" : "no abierto", s->open_status,
@@ -556,6 +571,16 @@ static uint32_t plane_geometry(OSObject *surf, uint32_t plane, IOMemoryDescripto
     return NVGA_ST_OK;
 }
 
+static void a4_dump_request(void)
+{
+    NVGAccelerator *a = nvgak::accelerator();
+    if (!a || !family_lock(a))
+        return;
+    if (a->a4 && a->a4->rm_open)
+        a4_dump(a->a4);
+    family_unlock(a);
+}
+
 uint64_t nvgak::a4_plane_bytes(OSObject *surf, uint32_t plane, uint64_t *bpr, uint64_t *vram)
 {
     IOMemoryDescriptor *md;
@@ -607,6 +632,7 @@ static void a4_drop_stale(struct nvga_a4 *s, OSObject *surf, uint32_t id)
 }
 
 static uint32_t a4_reclaim(struct nvga_a4 *s);
+static void hist_add(struct nvga_a4 *s, int k, char what, uint32_t status);
 
 static bool a4_alloc(struct nvga_a4 *s, uint32_t cap)
 {
@@ -681,6 +707,8 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
     s->side[k].whole_off = off;
     s->side[k].res = nullptr;
     s->side[k].detached = false;
+    bzero(&s->side[k].hist, sizeof(s->side[k].hist));
+    hist_add(s, k, 'A', 0);
     // 0.6.38, from the registration on: a CPU write between the first page-on (at the bind) and the first grant was not
     // seen (seed unknown) and video memory kept the bind's content (black WebKit tile, 23-dic)
     if (surf)
@@ -721,6 +749,46 @@ static void diag_tile(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_t p
     IOLog("NVGA: diag %s %s: superficie %u plano %u (%llu B) por %s[%d], valid %u, +0xc %u, +0x10 %u\n",
           tile ? "tile" : "layer", what, id, plane, (unsigned long long) st.bytes, who, proc_selfpid(), st.valid,
           (uint32_t) c, (uint32_t) (c >> 32));
+}
+
+// Under the family's lock: one event of plane k's history (nvga_cache_model.h).
+static void hist_add(struct nvga_a4 *s, int k, char what, uint32_t status)
+{
+    if (k < 0)
+        return;
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+    struct nvga_hist_ev *e = nvga_hist_add(&s->side[k].hist, what, (uint32_t) proc_selfpid(), s->planes[k].valid, status,
+                                           (uint32_t) (ns / 1000000ull));
+    if (e)
+        proc_selfname(e->who, (int) sizeof(e->who));
+}
+
+// `sudo sysctl debug.nvga_dumpsurf=1` with a black layer on screen: every plane of 512 KiB or more with its state, the
+// IOSurface's counters against what NVGA last saw, and its last events. Under the family's lock.
+static void a4_dump(struct nvga_a4 *s)
+{
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+    IOLog("NVGA: dumpsurf at %u ms\n", (uint32_t) (ns / 1000000ull));
+    for (uint32_t k = 0; k < s->cap; k++) {
+        const struct nvga_plane *p = &s->planes[k];
+        if (!p->surface || p->desc.bytes < (512ull << 10))
+            continue;
+        OSObject *surf = s->side[k].surface ? s->side[k].surface : nvgak::cache_surface(s->side[k].res);
+        const uint64_t c = surf ? nvgak::cache_counters(surf) : 0;
+        IOLog("NVGA: dumpsurf %u.%u %ux%u %llu B valid %u writes %llu why %u seed %u/%u(%s) +0xc %u +0x10 %u%s\n",
+              p->surface, p->plane, p->desc.width, p->desc.height, (unsigned long long) p->desc.bytes, p->valid,
+              (unsigned long long) p->writes, p->vram_why, p->seed, surf ? nvga_ios_unlock_seed(surf) : 0,
+              p->seed_known ? "known" : "unknown", (uint32_t) c, (uint32_t) (c >> 32),
+              s->side[k].detached ? " detached" : "");
+        const struct nvga_hist *h = &s->side[k].hist;
+        for (uint32_t i = h->n > NVGA_HIST ? h->n - NVGA_HIST : 0; i < h->n; i++) {
+            const struct nvga_hist_ev *e = &h->ev[i % NVGA_HIST];
+            IOLog("NVGA: dumpsurf %u.%u   %c %s[%u] valid %u status %u x%u at %u ms\n", p->surface, p->plane, e->what,
+                  e->who, e->pid, e->valid, e->status, e->count, e->ms);
+        }
+    }
 }
 
 // Under the family's lock: an IOSurface to release once the lock is let go.
@@ -871,6 +939,7 @@ void nvgak::a4_stop(NVGAccelerator *a)
         for (uint32_t k = 0; k < s->cap; k++)
             a4_sweep(s, k, true);
         sysctl_unregister_oid(&sysctl__debug_nvga_seedorder);
+        sysctl_unregister_oid(&sysctl__debug_nvga_dumpsurf);
         nvga_rm_close(&s->rm);
         s->rm_open = false;
     }
@@ -1041,6 +1110,8 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
             compositor_once(s);
             if (s->rm_open) {
                 nvga_hold(&s->core, (uint64_t) (uintptr_t) task_, (uint32_t) proc_selfpid(), &h);
+                if (h.op == NVGA_HOLD_OPEN)
+                    hist_add(s, plane_slot(s, h.surface, h.plane), 'H', h.status);
                 // P5: the plane's armed holds into its device cache resource's gartEvent (nvga_event.cpp)
                 const int k = h.status == NVGA_ST_OK && (h.op == NVGA_HOLD_ARM || h.op == NVGA_HOLD_ARM_FD)
                             ? plane_slot(s, h.surface, h.plane) : -1;
@@ -1154,7 +1225,11 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                         // the system memory goes on again at this grant
                         const uint32_t seed = nvga_ios_unlock_seed(surf);
                         s->core.seed_order = g_seed_order == 1;
-                        if (nvga_cpu_seed(&s->core, id, idx, seed)) {
+                        const bool moved = k >= 0 && s->planes[k].seed_known && s->planes[k].seed != seed;
+                        const bool up = nvga_cpu_seed(&s->core, id, idx, seed);
+                        if (moved)
+                            hist_add(s, k, up ? 'U' : 'R', 0);
+                        if (up) {
                             diag_tile(s, surf, id, idx, "upload");
                             static uint64_t n_cpu;
                             const uint64_t n = ++n_cpu;
@@ -1163,9 +1238,11 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                                       id, idx, seed, (unsigned long long) n);
                         }
                         nvga_grant(&s->core, task, 1, &r.share);
-                    }
-                    else
+                        hist_add(s, k, 'G', r.share.status);
+                    } else {
                         nvga_export(&s->core, task, 1, &r.exp);
+                        hist_add(s, k, 'E', r.exp.status);
+                    }
                     nvgak::cache_words(accel_, res);
                 }
                 break;
@@ -1176,8 +1253,9 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                     diag_tile(s, surf, id, idx, "DIRTY");
                 if (r.share.status == NVGA_ST_OK && surf)   // the GPU is newer than any CPU write seen until now
                     nvga_seed_note(&s->core, id, idx, nvga_ios_unlock_seed(surf));
-                const int k = r.share.status == NVGA_ST_OK ? plane_slot(s, id, idx) : -1;
-                if (k >= 0 && s->side[k].res) {   // the video memory is newer: a CPU lock must page it off
+                const int k = plane_slot(s, id, idx);
+                hist_add(s, k, 'D', r.share.status);
+                if (r.share.status == NVGA_ST_OK && k >= 0 && s->side[k].res) {   // the video memory is newer: a CPU lock must page it off
                     nvgak::cache_words(accel_, s->side[k].res);
                     cache = nvgak::cache_of(s->side[k].res);
                 }

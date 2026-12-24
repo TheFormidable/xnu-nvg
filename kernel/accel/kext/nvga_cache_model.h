@@ -194,4 +194,27 @@ static inline uint64_t nvga_level_offset(int bound, uint64_t bpr, uint64_t sys_o
     return good && backing ? sys_off : 0;
 }
 
+/* The last events of a plane, kept beside it and written to the log on demand (sysctl debug.nvga_dumpsurf), for a black
+ * layer that is already on screen. A repeat of the newest event (same what, process and validity) only counts, so a
+ * surface drawn every frame does not push its own start out. what: A add, G grant, E export, H hold, D GPU dirty mark,
+ * U upload after a CPU write, R CPU write seen but not uploaded. */
+#define NVGA_HIST 8u
+struct nvga_hist_ev { char what; uint8_t valid; uint16_t status; uint32_t pid, count, ms; char who[12]; };
+struct nvga_hist { uint32_t n; struct nvga_hist_ev ev[NVGA_HIST]; };   /* n: events kept so far, newest at (n-1) % NVGA_HIST */
+
+static inline struct nvga_hist_ev *nvga_hist_add(struct nvga_hist *h, char what, uint32_t pid, uint32_t valid,
+                                                 uint32_t status, uint32_t ms)
+{
+    struct nvga_hist_ev *e = h->n ? &h->ev[(h->n - 1) % NVGA_HIST] : 0;
+    if (e && e->what == what && e->pid == pid && e->valid == (uint8_t) valid && e->status == (uint16_t) status) {
+        e->count++;
+        e->ms = ms;   /* the latest of them */
+        return 0;
+    }
+    e = &h->ev[h->n++ % NVGA_HIST];
+    e->what = what, e->pid = pid, e->valid = (uint8_t) valid, e->status = (uint16_t) status, e->count = 1, e->ms = ms;
+    e->who[0] = 0;
+    return e;   /* a new entry: the caller names the process */
+}
+
 #endif

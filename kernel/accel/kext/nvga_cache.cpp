@@ -170,6 +170,12 @@ NVGAResource *nvgak::cache_resource(OSObject *cache)
     return cache ? OSDynamicCast(NVGAResource, *(OSObject *volatile *) at(cache, CACHE_CTX)) : nullptr;
 }
 
+OSObject *nvgak::cache_surface(NVGAResource *res)
+{
+    OSObject *c = res ? *(OSObject *volatile *) at(res, RES_CACHE) : nullptr;
+    return c ? *(OSObject *volatile *) at(c, CACHE_SURF) : nullptr;
+}
+
 // Under the family's lock. The IOSurface that the caller holds keeps its device caches alive.
 OSObject *nvgak::cache_of(NVGAResource *res)
 {

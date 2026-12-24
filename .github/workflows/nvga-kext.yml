@@ -1,0 +1,26 @@
+name: NVGA kext
+# Compiles and checks NVGAccelerator.kext (kernel/accel/kext/build_kext.sh) on a macOS runner, so a kext change is known
+# to build before it reaches a package. Nothing is installed or uploaded.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/nvga-kext.yml, 'kernel/accel/**', 'kernel/gpusel/**']
+permissions:
+  contents: read
+concurrency:
+  group: nvga-kext-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cabeceras de NVIDIA 620.85.02
+        run: git clone --depth 1 --branch 620.85.02 https://github.com/NVIDIA/open-gpu-kernel-modules.git "$RUNNER_TEMP/ogkm"
+      - name: Compilar y comprobar el kext
+        run: kernel/accel/kext/build_kext.sh "$RUNNER_TEMP/ogkm" "$RUNNER_TEMP/nvga"
+      - name: Registro
+        if: always()
+        run: cat "$RUNNER_TEMP/nvga/nvga-a3m-build.txt"; grep -B2 -A6 "error:\|^FAIL" "$RUNNER_TEMP/nvga/build.log" | head -80 || true
