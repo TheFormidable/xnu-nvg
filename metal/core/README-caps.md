@@ -13,23 +13,55 @@ compressed path.
   enforces: ON only with an `evidence` run, absent only OFF, a claim ON needs its `needs` ON.
 - **Driver gate** (`nvg_caps.c`): what the VkDevice that `nvg_device_create` made really has.
 
-| Selector | Claim(s) | Driver gate | Today |
-|---|---|---|---|
-| `supportsFamily:` Common1 | FAMILY_COMMON1 | Vulkan 1.3 | NO (pending) |
-| Common2 | FAMILY_COMMON2, needs Common1 | drawIndirectFirstInstance | NO |
-| Common3 | FAMILY_COMMON3, needs Common2 + ICB + ICB_GPU | (its test) | NO |
-| (part of Common3) | ICB: indirect command buffers encoded by the CPU | (its test) | **ON** (nvgm14-35) |
-| (part of Common3) | ICB_GPU: encoded by the GPU + executeCommandsInBuffer:indirectBuffer:, needs ICB | (its test; the table requires VK_EXT_device_generated_commands) | NO (pending) |
-| Mac2 (also Mac1, MacCatalyst1/2) | FAMILY_MAC2, needs Common3 + BC | (its test) | NO |
-| Metal3 | FAMILY_METAL3, needs Mac2 | mesh + fragment with NVG_MESH=1; object functions and indirect mesh draws missing | NO |
-| Apple1–10, Metal4, others | none | never | NO |
-| `argumentBuffersSupport` | ARGBUF_TIER2 | update-after-bind limits of the set 2 heap | Tier1 (floor) |
-| `readWriteTextureSupport` | RW_TEXTURE_TIER1, RW_TEXTURE_TIER2 (needs Tier1) | fragmentStoresAndAtomics, storage read/write without format | **Tier2** (nvgm14-44) |
-| `supportsFeatureSet:` | macOS_GPUFamily1/2 v1–v4 follow Mac1/Mac2; macOS_ReadWriteTextureTier2 (10002) follows readWriteTextureSupport | as the claims | 10002 YES, others NO |
-| `supportsTextureSampleCount:` | 1 always; SAMPLES_2/4/8 | the count in framebuffer color, depth, stencil and sampled color, depth counts | only 1 |
-| `supportsBCTextureCompression` | BC | textureCompressionBC + measured BC format features (nvg_rules) | NO (pending) |
-| ASTC | ASTC (off, absent) | never: no ASTC decoder | NO |
-| `maxBufferLength` | not a claim | least of maxBufferSize, maxMemoryAllocationSize, Private and Shared heaps | driver's number |
+State of the table on 24-Dec-2026 (26 ON, 4 pending, 8 off). Each ON claim carries its run in `evidence`; the
+answer on a given device also depends on the driver gate.
+
+**ON**
+
+- `supportsFamily:MTLGPUFamilyCommon1`
+- `supportsFamily:MTLGPUFamilyCommon2`
+- `indirect command buffers encoded by the CPU (render + compute, executeCommandsInBuffer:withRange:, reset/copy/optimize in blit)`
+- `indirect command buffers encoded by the GPU (command_buffer in shaders, ICB gpuResourceID) and executeCommandsInBuffer:indirectBuffer:`
+- `supportsFamily:MTLGPUFamilyCommon3`
+- `supportsFamily:MTLGPUFamilyMac2`
+- `supportsFamily:MTLGPUFamilyMetal3`
+- `argumentBuffersSupport=Tier2`
+- `readWriteTextureSupport=Tier1`
+- `readWriteTextureSupport=Tier2`
+- `areProgrammableSamplePositionsSupported`
+- `supportsShaderBarycentricCoordinates`
+- `supportsFunctionPointers`
+- `supportsFunctionPointersFromRender`
+- `supportsDynamicLibraries`
+- `supportsVertexAmplificationCount`
+- `areRasterOrderGroupsSupported`
+- `supportsRaytracing`
+- `supportsFunctionPointers`
+- `supportsTextureSampleCount:2`
+- `supportsTextureSampleCount:4`
+- `supportsTextureSampleCount:8`
+- `MTLPixelFormatBC*`
+- `MTLSharedEvent (in process)`
+- `MTLFXSpatialScaler`
+- `recommendedMaxWorkingSetSize`
+
+**Pending** (answers NO)
+
+- `sparseTileSizeWithTextureType`
+- `newSharedEventHandle (cross process)`
+- `MTLFXTemporalScaler`
+- `simdgroup_matrix on tensor cores`
+
+**Off** (never announced)
+
+- `MTLPixelFormatASTC*`
+- `sparseTextureTier2 (getTextureAccessCounters)`
+- `MTLSparsePageSize16`
+- `supportsFamily tile shaders / imageblocks / threadgroup memory in render passes`
+- `MTLStorageModeMemoryless`
+- `programmable blending ([[color(n)]] read)`
+- `MTLTextureCompressionTypeLossy`
+- `MTLFXTemporalScaler via DLSS`
 
 The device logs one line per claim at creation (`NVGMetal: caps: ...`), with the reason for each NO.
 

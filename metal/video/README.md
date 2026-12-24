@@ -15,7 +15,7 @@ Hardware video decode (H.264, HEVC, AV1, VP9) and encode (H.264, HEVC, AV1) for 
 | `nvg_venc.c` | encode backend: `nvg_venc_create/encode/headers/destroy` |
 | `test_venc.c` | host test of the encode backend against a double of the driver |
 | `nvg_dpb.{h,c}` | decoded picture buffer: POC, reference marking, output order |
-| `nvg_vt.{h,c}` | the VideoToolbox-shaped layer (samples in, frames into plugin-provided planes, VT status codes); design and the sandbox problem in `VT-INTEGRACION.md`, bundle template in `vtplugin/` |
+| `nvg_vt.{h,c}` | the VideoToolbox-shaped layer (samples in, frames into plugin-provided planes, VT status codes); design and the sandbox problem in [VT-INTEGRACION](../../docs/historico/diseno/VT-INTEGRACION.md), bundle template in `vtplugin/` |
 | `nvg_video.{h,c}` | the backend: `nvg_video_open` (from NGI's `vkGetInstanceProcAddr`), `nvg_video_get_info` (probes every codec), `nvg_vdec_*` |
 | `dump_headers.c`, `cmp_trace.py`, `test_dpb*.c`, `test_video.c`, `test_video.sh`, `gen_corpus.sh` | host tests |
 

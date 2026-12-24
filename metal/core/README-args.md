@@ -23,10 +23,11 @@ sonda GPU: `metal/frontal/tools/nvgmetal_args.{m,metal}`.
 
 ## Lo que se rechaza (visible, nunca fingido)
 
-- `argumentBuffersSupport` responde **Tier 1** hasta que `nvgmetal_args --tier2` pase en GPU; entonces se sube a Tier 2.
-- Indirect command buffers (`newIndirectCommandBufferWithDescriptor` → nil; `executeCommandsInBuffer` → error del command buffer).
-- Binary archives: paquete 7 (`metal/frontal/NVGMTLPipelineCache.m`, `metal/shader/README-pipeline-cache.md`); dynamic libraries (nil + error), function pointers y tablas de funciones (`supportsFunctionPointers` = NO; `setVisibleFunctionTable` → error).
-- En argument buffers: pipelines, ICB, tablas de funciones, estructuras de aceleración, structs/arrays inline sin tamaño (en descriptores; la reflexión sí los ubica).
+Qué se anuncia (`argumentBuffersSupport`, punteros a función, ICB) lo fija `metal/caps/nvgmetal-caps.json`
+([README-caps](README-caps.md)); ICB en [README-icb](README-icb.md).
+
+- Binary archives: paquete 7 (`metal/frontal/NVGMTLPipelineCache.m`, `metal/shader/README-pipeline-cache.md`); dynamic libraries (nil + error).
+- En argument buffers: pipelines, ICB, estructuras de aceleración, structs/arrays inline sin tamaño (en descriptores; la reflexión sí los ubica).
 - `dispatchThreadsWithIndirectBuffer` (sus bordes solo se conocen en la GPU).
 - No-copy sin la extensión, con puntero o longitud no alineados a `minImportedHostPointerAlignment`, o en Private.
 - `useResource` de un objeto que NVGMetal no rastrea: el command buffer termina en error con el motivo.

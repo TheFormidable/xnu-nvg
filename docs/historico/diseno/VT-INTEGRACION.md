@@ -1,8 +1,8 @@
 # NVGVideo en VideoToolbox: diseño con lo medido en 24H241
 
-> **Nota (22-dic-2026):** El plugin de VideoToolbox que aquí figura como pendiente ya existe y decodifica en las apps (NVGVideoDecoder). El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
+> **Histórico** (archivado el 24-dic-2026). El plugin de VideoToolbox ya existe (decodifica y codifica): ver [metal/video](../../../metal/video/README.md).
 
-Fuentes: `macos-24H241/README.md` (censo, solo CPU) y `nvg_vt.{h,c}` (capa probada en el host). Nada de esto se ha ejecutado en el Mac con GPU.
+Fuentes: `metal/video/macos-24H241/README.md` (censo, solo CPU) y `nvg_vt.{h,c}` (capa probada en el host). Nada de esto se ha ejecutado en el Mac con GPU.
 
 ## Hecho (probado en el host, con el doble del driver)
 
