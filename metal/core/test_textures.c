@@ -1493,7 +1493,8 @@ static void objects(struct nvg_device *d, struct nvg_cq *q)
     }
     CHECK(made == N);
     const struct nvg_alloc_stats s1 = nvg_device_alloc_stats(d);
-    const uint64_t objs = (s1.blocks + s1.dedicated) - (s0.blocks + s0.dedicated);
+    /* earlier sections' dedicated memory may go back meanwhile (the allocator trims): never a negative count */
+    const uint64_t before = s0.blocks + s0.dedicated, after = s1.blocks + s1.dedicated, objs = after > before ? after - before : 0;
     printf("test_textures: objects: %d textures + %d buffers in %llu new driver allocations (%llu blocks, %llu dedicated)\n", made, made,
            (unsigned long long)objs, (unsigned long long)s1.blocks, (unsigned long long)s1.dedicated);
     CHECK(objs <= 8);
