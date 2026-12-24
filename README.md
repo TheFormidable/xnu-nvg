@@ -147,9 +147,9 @@ Luego reinicia desde el menú Apple, pulsa F12 y elige la USB. Todo lo demás lo
 |---|---|
 | `xnvg estado` | diagnóstico en verde, amarillo y rojo: GPU, kexts, Metal, GL, vídeo, Vulkan, firmware, Xid, boot-args y ajustes forzados |
 | `xnvg informe` | un `.tar.gz` en el Escritorio con estado, registros, Xid y caídas, sin número de serie, usuario ni direcciones MAC |
-| `xnvg normal` | quita los ajustes `NVG_*` forzados de `env.txt` y deja los valores validados |
+| `xnvg ajustes [NOMBRE VALOR]` | ve o cambia ajustes (`fps`, `raytracing`, `recuperacion`, `registro-caidas`) sin editar ficheros; `defecto` los quita |
 | `sudo xnvg volver` | vuelve a la versión anterior |
-| `sudo xnvg quitar` | quita todo (el USB vuelve a su perfil guardado) |
+| `sudo xnvg quitar` | quita todo, también ajustes y archivos de NVIDIA (el USB vuelve a su perfil guardado) |
 
 Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el driver. Comprueba antes de cambiar nada (macOS 24H241, GPU RTX 50, USB con OpenCore y Lilu, sumas SHA-256 del paquete, USB escribible) y escribe solo los boot-args y AMFI en el `config.plist` del USB, con copia. Para hacer el paquete en el Mac: `tools/paquete.sh build/reinicioN-usb VERSIÓN` (crea `.tar.gz`, `.pkg` y sus sumas en `build/paquete/`). Prueba sin Mac: `tools/install/test_xnvg.sh`.
 

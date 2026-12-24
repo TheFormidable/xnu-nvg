@@ -43,7 +43,8 @@ if [ "${XNVG_CON_NVIDIA:-0}" != 1 ]; then
   fi
 fi
 printf '#!/bin/bash\n# Doble clic o: sudo ./instalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg instalar\n' > "$P/instalar.command"
-chmod +x "$P/instalar.command" "$P/tools/xnvg"
+printf '#!/bin/bash\n# Doble clic o: sudo ./desinstalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg quitar\n' > "$P/desinstalar.command"
+chmod +x "$P/instalar.command" "$P/desinstalar.command" "$P/tools/xnvg"
 (cd "$P" && find . -type f ! -name SHA256SUMS | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
 tar -czf "$O/xnu-nvg-$VER.tar.gz" -C "$O" "xnu-nvg-$VER"
 echo "PAQUETE $O/xnu-nvg-$VER.tar.gz"

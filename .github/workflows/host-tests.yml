@@ -11,6 +11,7 @@ jobs:
       - run: bash tools/install/test_nvidia.sh
       - run: bash tools/install/test_xnvg.sh
       - run: bash tools/install/test_vuelta_paquete.sh
+      - run: bash tools/install/test_quitar_ajustes.sh
       - run: bash tools/test_pjobs.sh
       - run: bash tools/tanda/test_run.sh
       - run: git clone -q --depth 1 -b v1.4.370 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh-video

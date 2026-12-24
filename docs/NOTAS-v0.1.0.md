@@ -64,7 +64,19 @@ aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y ap
 
 1. Sin terminal y en cualquier momento: reinicia, F12 y arranca el **disco interno** (no carga el driver).
 2. `sudo xnvg volver`: deja lo que había antes de la última instalación.
-3. `sudo xnvg quitar`: quita xnu-nvg y devuelve la USB a su perfil guardado.
+3. `sudo xnvg quitar` (o `desinstalar.command` del paquete): quita xnu-nvg, sus ajustes y los archivos de NVIDIA, y devuelve la USB a su perfil guardado; pregunta si borrar CUDA.
+
+## Ajustes
+
+Sin editar ficheros: `xnvg ajustes` los muestra y `xnvg ajustes NOMBRE VALOR` los cambia.
+
+| Nombre | Valores |
+|---|---|
+| `fps` | `60`, `"Juego=144,*=0"` o `no` |
+| `raytracing`, `recuperacion` | `si`, `no`, `auto` |
+| `registro-caidas` | `si`, `no` |
+
+`xnvg ajustes defecto` los deja todos como vienen.
 
 Cada cambio del `config.plist` deja una copia al lado en la USB.
 

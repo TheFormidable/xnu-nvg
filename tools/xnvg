@@ -11,7 +11,9 @@
 #   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
-#   xnvg normal              quita los ajustes NVG_* forzados (copia en env.txt.antes-normal): valores validados
+#   xnvg ajustes [NOMBRE VALOR]   ver o cambiar ajustes sin editar ficheros: fps 60|no, raytracing si|no|auto,
+#                            recuperacion si|no|auto, registro-caidas si|no, defecto (todo como viene)
+#   xnvg normal              igual que "xnvg ajustes defecto"
 #   xnvg informe             un archivo en el Escritorio con estado, registros, Xid y caídas; sin serie, usuario ni MAC
 #   xnvg ayuda
 # Salida sin terminal en cualquier momento: reiniciar, F12 y elegir el disco interno (solo la USB carga el driver).
@@ -23,6 +25,7 @@ X=$(cd "$(dirname "$me")/.." && pwd)
 NV=$(cat "$X/payload/DRIVER" 2>/dev/null || python3 "$X/driver_versions.py" 2>/dev/null | sed -n 's/^version=//p'); NV=${NV:-620.85.02}   # versión NVIDIA del build (driver_versions.py)
 S="/Library/Application Support/xnu-nvg"; ST=$S/instalado.txt
 V_EFI=/Volumes/EFI
+ENVF=${XNVG_ENV:-/Users/Shared/xnu-nvg/env.txt}
 if [ -t 1 ]; then G=$'\e[32m'; A=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'; else G='' A='' R='' N=''; fi
 ok()    { echo "${G}OK${N}     $*"; }
 aviso() { echo "${A}AVISO${N}  $*"; NAV=$((NAV + 1)); }
@@ -72,8 +75,8 @@ estado() {
   local ba; ba=$(sysctl -n kern.bootargs 2>/dev/null)
   case " $ba " in *" xnvg=1 "*) ok "boot-args del driver activos";; *) aviso "boot-args sin xnvg=1: este arranque no lleva el driver";; esac
   case " $ba " in *amfi_get_out_of_my_way*) aviso "AMFI apagado en boot-args (B2 no aplicado): sudo xnvg instalar";; esac
-  local e=/Users/Shared/xnu-nvg/env.txt
-  if [ -s "$e" ] && grep -q '^NVG' "$e"; then aviso "ajustes forzados en $e: $(grep '^NVG' "$e" | tr '\n' ' ')(lo normal es no tener ninguno)"
+  local e=$ENVF
+  if [ -s "$e" ] && grep -q '^NVG' "$e"; then aviso "ajustes forzados en $e: $(grep '^NVG' "$e" | tr '\n' ' ')(ver y quitar: xnvg ajustes)"
   else ok "sin ajustes forzados (valores validados por defecto)"; fi
   if [ -e "$UH/xnu-nvg-motores/xnu-nvg/build/libcuda.dylib" ]; then ok "CUDA preparado ($UH/xnu-nvg-motores)"; else echo "       CUDA sin preparar (opcional): xnvg cuda"; fi
   [ -f "$ST" ] && grep -q "^estado=incompleta" "$ST" && aviso "instalación a medias: sudo $0 volver"
@@ -236,46 +239,68 @@ volver() {
 
 quitar() {
   root quitar
-  "$X/metal/install/nvgmetal_install.sh" uninstall
-  [ -d /Library/GPUBundles/NVGGL.bundle ] && "$X/gl/gld/nvggl/nvggl_install.sh" uninstall
-  local B; B="$S/vtplugin-quitado-$(date +%Y%m%d-%H%M%S)"
-  [ -d /Library/Video/Plug-Ins/NVGVideoDecoder.bundle ] && mkdir -p "$B" && mv /Library/Video/Plug-Ins/NVGVideoDecoder.bundle "$B/"
-  [ -f /Library/GPUBundles/libnvg_vkapps.dylib ] && "$X/tools/vulkan-apps.sh" --remove
-  "$X/kernel/accel/kext/install_auxkc.sh" remove || echo "AVISO: NVGA sigue en la aux KC"
-  bash "$X/kernel/nvgfb/mac/aux_nvgfb.sh" remove target || echo "AVISO: NVGFB sigue en la aux KC"
-  local u; if u=$(usb_efi); then
-    [ -f "$u/EFI/OC/config.plist.antes-b2" ] && cp "$u/EFI/OC/config.plist.antes-b2" "$u/EFI/OC/config.plist"
-    [ -f "$u/EFI/OC/xnvg-profile.txt" ] && "$X/kernel/k1/k1_usb.sh" uvm "$u"
+  local mal=0 B u
+  queda() { aviso "$*"; mal=1; }
+  "$X/metal/install/nvgmetal_install.sh" uninstall || queda "NVGMetal no se quitó (o no estaba)"
+  [ ! -d /Library/GPUBundles/NVGGL.bundle ] || "$X/gl/gld/nvggl/nvggl_install.sh" uninstall || queda "NVGGL no se quitó"
+  B="$S/vtplugin-quitado-$(date +%Y%m%d-%H%M%S)"
+  [ ! -d /Library/Video/Plug-Ins/NVGVideoDecoder.bundle ] || { mkdir -p "$B" && mv /Library/Video/Plug-Ins/NVGVideoDecoder.bundle "$B/"; } || queda "el decodificador de vídeo sigue"
+  [ ! -f /Library/GPUBundles/libnvg_vkapps.dylib ] || "$X/tools/vulkan-apps.sh" --remove || queda "Vulkan para apps sigue"
+  [ ! -d /Library/Extensions/NVGAccelerator.kext ] || "$X/kernel/accel/kext/install_auxkc.sh" remove || queda "NVGAccelerator sigue en la aux KC"
+  [ ! -d /Library/Extensions/NVGFramebuffer.kext ] || bash "$X/kernel/nvgfb/mac/aux_nvgfb.sh" remove target || queda "NVGFramebuffer sigue en la aux KC"
+  if u=$(usb_efi); then
+    [ ! -f "$u/EFI/OC/config.plist.antes-b2" ] || cp "$u/EFI/OC/config.plist.antes-b2" "$u/EFI/OC/config.plist" || queda "no pude reponer config.plist en la USB"
+    [ ! -f "$u/EFI/OC/xnvg-profile.txt" ] || "$X/kernel/k1/k1_usb.sh" uvm "$u" || queda "la USB no volvió a su perfil guardado"
+  else queda "no veo la USB de OpenCore: sigue cargando el driver. Conéctala y repite: sudo $0 quitar"; fi
+  [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove || queda "la copia para Safari sigue"
+  [ ! -f "$ENVF" ] || mv "$ENVF" "$ENVF.antes-quitar"
+  rm -rf "$S/firmware" "$S/tandas"   # NVIDIA's files and the prepared copies: the installer gets them again
+  pkgutil --forget org.theformidable.xnu-nvg >/dev/null 2>&1 || true
+  if [ -d "$UH/xnu-nvg-motores/xnu-nvg" ]; then
+    if quiere "${XNVG_BORRAR_CUDA:-}" "¿Borrar también CUDA ($UH/xnu-nvg-motores/xnu-nvg, ~13 GB)?"; then rm -rf "$UH/xnu-nvg-motores/xnu-nvg"
+    else echo "CUDA sigue en $UH/xnu-nvg-motores."; fi
   fi
-  [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove
-  [ ! -d "$UH/xnu-nvg-motores" ] || echo "CUDA sigue en $UH/xnu-nvg-motores (~13 GB); bórralo si no lo quieres."
   rm -f /usr/local/bin/xnvg; [ -f "$ST" ] && mv "$ST" "$ST.quitado"
-  echo "${G}XNVG QUITADO.${N} Copias en $S. Reinicia. (El firmware sigue en $S/firmware; bórralo si quieres.)"
+  if [ $mal = 0 ]; then echo "${G}XNVG QUITADO.${N} Reinicia. (Copias de seguridad en $S.)"
+  else echo "${A}XNVG quitado a medias:${N} mira los AVISO de arriba."; return 1; fi
+}
+ajuste_pon() { # NVG_NAME [VALUE]: rewrite its line in env.txt (no VALUE: back to the default); other lines stay
+  local otras=""; [ ! -f "$ENVF" ] || otras=$(grep -v "^$1=" "$ENVF")
+  mkdir -p "$(dirname "$ENVF")" 2>/dev/null
+  { [ -z "$otras" ] || printf '%s\n' "$otras"; [ -z "${2:-}" ] || printf '%s=%s\n' "$1" "$2"; } > "$ENVF" 2>/dev/null \
+    || die "no puedo escribir $ENVF: repite con sudo"
+  chmod 644 "$ENVF" 2>/dev/null || true
+}
+ajuste_ve() { local v=""; [ ! -f "$ENVF" ] || v=$(sed -n "s/^$1=//p" "$ENVF" | tail -1); echo "${v:-$2}"; }
+fps_vale() { # "60" or "App=60,Otra=144,*=0": each number 0 or 10..1000 (metal/core/nvg_fps_limit.h)
+  local t n; local IFS=,
+  for t in $1; do n=${t##*=}; case "$n" in ''|*[!0-9]*) return 1;; esac
+    [ "$n" = 0 ] || { [ "$n" -ge 10 ] && [ "$n" -le 1000 ]; } || return 1; done
+  [ -n "$1" ]
+}
+ajustes() {
+  local k= v=${2:-}
+  case "${1:-}" in
+    "") echo "Ajustes (cambiar: xnvg ajustes NOMBRE VALOR)"
+        echo "  fps              $(ajuste_ve NVG_FPS_LIMIT 'sin límite')"
+        echo "  raytracing       $(case "$(ajuste_ve NVGMETAL_RAYTRACING auto)" in 1) echo si;; 0) echo no;; *) echo auto;; esac)"
+        echo "  recuperacion     $(case "$(ajuste_ve NVG_RECOVER auto)" in 1) echo si;; 0) echo no;; *) echo auto;; esac)"
+        echo "  registro-caidas  $(case "$(ajuste_ve NVG_CRASH_LOG 0)" in 1) echo si;; *) echo no;; esac)"
+        return 0 ;;
+    defecto) normal_todo; return ;;
+    fps) k=NVG_FPS_LIMIT
+         case "$v" in no|0) v= ;; *) fps_vale "$v" || die "fps: un número de 10 a 1000, «App=60,*=0» o no";; esac ;;
+    raytracing|recuperacion) [ "$1" = raytracing ] && k=NVGMETAL_RAYTRACING || k=NVG_RECOVER
+         case "$v" in si|sí) v=1;; no) v=0;; auto) v=;; *) die "$1: si, no o auto";; esac ;;
+    registro-caidas) k=NVG_CRASH_LOG; case "$v" in si|sí) v=1;; no) v=;; *) die "registro-caidas: si o no";; esac ;;
+    *) die "ajuste desconocido: $1 (fps, raytracing, recuperacion, registro-caidas, defecto)" ;;
+  esac
+  ajuste_pon "$k" "$v"
+  ok "$1 cambiado. Vale para las apps que abras ahora; el escritorio lo toma al cerrar sesión."
 }
 
-informe() {
-  local t; t=$(mktemp -d /tmp/xnvg-informe.XXXXXX) || die "tmp"; local o=$t/xnu-nvg-informe
-  mkdir -p "$o"; echo "Recogiendo (1-2 min)..."
-  NAV=0; NFA=0; estado > "$o/estado.txt" 2>&1
-  { sw_vers; uname -a; sysctl -n kern.bootargs; sysctl -n kern.boottime; } > "$o/sistema.txt" 2>&1
-  kmutil showloaded --list-only 2>/dev/null | grep -i -E 'theformidable|nvidia|lilu|amfi' > "$o/kexts.txt"
-  for c in XnuNvgRM NVGDisplay NVGFramebuffer NVGAccelerator; do ioreg_of $c > "$o/ioreg-$c.txt"; done
-  system_profiler SPDisplaysDataType > "$o/pantallas.txt" 2>&1
-  log show --last boot --style compact --predicate '(eventMessage CONTAINS[c] "xnvg" OR eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "NVG") AND process != "log"' 2>/dev/null | tail -20000 > "$o/log-arranque.txt"
-  cp /Users/Shared/xnu-nvg/env.txt "$o/" 2>/dev/null; cp "$ST" "$o/" 2>/dev/null
-  mkdir -p "$o/caidas"; find /Library/Logs/DiagnosticReports ~/Library/Logs/DiagnosticReports -maxdepth 1 -mtime -3 \
-    \( -name '*panic*' -o -name 'WindowServer*' -o -name '*GPU*' \) -exec cp {} "$o/caidas/" \; 2>/dev/null
-  local sn; sn=$(ioreg -rd1 -c IOPlatformExpertDevice | sed -n 's/.*"IOPlatformSerialNumber" = "\(.*\)"/\1/p')
-  find "$o" -type f | while read -r f; do
-    sed -i '' -e "s#/Users/$USER#/Users/USUARIO#g" -e "s#$USER#USUARIO#g" -e "s#$(scutil --get ComputerName 2>/dev/null || echo @@)#EQUIPO#g" \
-      ${sn:+-e "s#$sn#SERIE#g"} -E -e 's#([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}#MAC#g' \
-      -e 's#(Display Serial Number: ).*#\1SERIE#' -e 's#("crashReporterKey" *: *")[^"]*#\1QUITADO#' "$f" 2>/dev/null; done
-  local z=$UH/Desktop/xnu-nvg-informe-$(date +%Y%m%d-%H%M).tar.gz
-  tar -czf "$z" -C "$t" xnu-nvg-informe && rm -rf "$t" && echo "${G}Informe listo:${N} $z (sin número de serie, usuario ni direcciones MAC)"
-}
-
-normal() {
-  local e=/Users/Shared/xnu-nvg/env.txt
+normal_todo() {
+  local e=$ENVF
   [ -s "$e" ] || { ok "ya no hay ajustes forzados"; return; }
   mv "$e" "$e.antes-normal" || die "no puedo mover $e"
   ok "ajustes forzados quitados (copia: $e.antes-normal). Cierra sesión para que WindowServer use los valores por defecto"
@@ -288,8 +313,9 @@ case "${1:-estado}" in
   quitar|desinstalar) quitar ;;
   informe) informe ;;
   comprobar) comprobar ;;
-  normal) normal ;;
+  normal) normal_todo ;;
+  ajustes) shift; ajustes "$@" ;;
   cuda) cuda || exit 1 ;;
-  ayuda|-h|--help) sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "orden desconocida: $1"; sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  ayuda|-h|--help) sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "orden desconocida: $1"; sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
