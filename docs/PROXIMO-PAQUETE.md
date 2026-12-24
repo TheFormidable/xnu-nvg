@@ -12,6 +12,7 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 | `4c41f857` | NVGA: `sudo sysctl debug.nvga_dumpsurf=1` escribe el estado de las capas (fondo negro) | leído; CI compila el kext | no |
 | `d949cda4` | NVGMetal: expone las cifras del asignador, prueba y análisis de memoria agotada; sin arreglo nuevo | leído; prueba de host | no |
 | `9dd5fb05`, `8e14921e` | vfd: liberar un cliente RM con su device libera el árbol; `fopen` admite `rt` (hallazgos de CUPTI y libcuda) | leído; prueba de host | no |
+| `c12be4df` | NVGRM y NVGA: no devolver páginas que aún pueden usarse (canal de copia colgado; mapeos de kernel por páginas físicas) | pruebas de host | no |
 | `4962e250` | NVGA: traza de las capas grandes (fondo negro de Strata), sin cambio de comportamiento | leído | no |
 
 Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
@@ -27,7 +28,8 @@ Riesgos a mirar:
 
 1. **Reconectar** las dos carpetas (`claude remote-control` en `~/xnu-nvg` y en `~/xnu-nvg-work`). Los registros de los cierres de Brave y Terminal (23-dic ~21:41) los recoge, solo lectura, el hilo «Averiguar por qué se cerraron Brave y Terminal», cuanto antes porque el sistema los borra. Sin `git pull` en `~/xnu-nvg`: ese clon es anterior a la reescritura del historial del 22-dic y traería de vuelta lo borrado. Si hace falta `k1-results/reinicio24-cierres/recoger.sh`, se baja suelto a una carpeta aparte.
    Hecho (24-dic): los registros están en `k1-results/reinicio24-cierres`. Fue una copia corrompida en RAM de un bloque de la caché dyld (21:27, antes de la tanda); el bloque del disco se lee bien. Causa sin saber: el driver (proceso de Basalt cortado mientras fijaba RAM, en revisión) o la memoria física.
-   Revisión del código ([AUDITORIA-MEMORIA-GPU.md](AUDITORIA-MEMORIA-GPU.md), `79c3a7ab`): ningún hueco demostrado. **No empaquetar todavía**: hay una segunda lectura independiente en curso y, si encuentra algo, entra en este mismo paquete. Antes de cargas grandes: diagnóstico de RAM y después `tools/ramguard/ramguard.py` con Isaac delante. Hasta entonces, ni modelos grandes ni CUDA/Basalt.
+   Revisión del código ([AUDITORIA-MEMORIA-GPU.md](AUDITORIA-MEMORIA-GPU.md) y una segunda lectura): causa no demostrada; `c12be4df` cierra dos huecos (H1, H2). Prueba de RAM por CPU en el Mac sin errores (4 GB, 600 s; no la descarta).
+   **No compilar ni instalar en el Mac hasta el diagnóstico de RAM en Windows** (una RAM mala puede estropear el paquete). Hasta entonces, ni modelos grandes ni CUDA/Basalt.
    Ya pasó antes: `system_profiler`, 18-dic 01:56 y 02:11 (hora del Mac), mismo «FS pagein error: 94» en otra página (`0x7ff816268111`, `libsystem_kernel`) y en otro arranque. Basalt no puede ser la única causa.
 2. **Tanda completa en reinicio24** (unos 4 min, con cerrojo, sin apagar la pantalla). No se sabe si la del 23-dic llegó a empezar.
 3. **Empaquetar**, solo después de 1 y 2 y si no sale nada nuevo que arreglar:
@@ -39,7 +41,7 @@ Instalar lo decide Isaac:
 
 ## Comprobaciones al arrancar, en orden
 
-1. Hashes, boot-args (`nvgfbhdr=1`), Xid, pánicos y caídas de WindowServer.
+1. Hashes, boot-args (`nvgfbhdr=1`), Xid, pánicos, caídas de WindowServer y `hash_mismatch` (volver a mirarlo tras la primera carga grande).
 2. Ajustes → Pantallas carga con HDR; HDR a 99 Hz y a 60 Hz; cambiar de Hz y volver.
 3. Tanda completa con `NVG_TANDA_NO_DPMS=1`.
 4. Ritmo de «0.6.38 … se vuelve a subir» como en reinicio24.
