@@ -499,6 +499,7 @@ static int free_discovery_cc(struct object *o,struct discovery_root *r,struct nv
 static void prune_generic(struct discovery_root *r);
 static int free_discovery_generic(struct object *o,struct discovery_root *r,struct discovery_generic *g,struct nvg_rm_free *arg);
 static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg);
+static int release_root_children(struct object *o,struct discovery_root *r);   /* vfd_generic.inc */
 static int free_discovery_root(struct object *o,struct nvg_rm_free *arg){
     if(o->root_uncertain)return 16;
     struct discovery_root *root=find_discovery_root(o,arg->root);
@@ -566,8 +567,11 @@ static int free_discovery_root_inner(struct object *o,struct nvg_rm_free *arg){
         if(rc==22&&arg->object!=root->device_guest)where_heap_known("free",root->handle,arg->object,0);
         return rc;
     }
-    if(root->device_native)return 16;
     if(arg->parent&&arg->parent!=arg->root)return 22;
+    if(root->device_native){   /* RM frees a client with its device (libcuda does it on every context) */
+        int rc=release_root_children(o,root);
+        if(rc)return rc;
+    }
     uint32_t guest_parent=arg->parent;
     struct nvg_rm_free q={.root=root->handle,.object=root->handle,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);

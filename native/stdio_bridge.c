@@ -49,6 +49,9 @@ void *nvg_stdio_slot(unsigned index){
  * require a separately audited descriptor bridge. */
 static int mode_ok(const char *s){
     if(!s)return 0;
+    char plain[8];size_t n=0;   /* "t" means nothing and glibc ignores it (CUPTI and libcuda open with "rt") */
+    for(const char *c=s;*c;c++)if(*c!='t'||c==s){if(n==sizeof plain-1)return 0;plain[n++]=*c;}
+    plain[n]=0;s=plain;
     const char *m[]={"r","w","a","rb","wb","ab","r+","w+","a+","rb+","wb+","ab+","r+b","w+b","a+b"};
     for(size_t i=0;i<sizeof(m)/sizeof(m[0]);i++)if(!strcmp(s,m[i]))return 1;
     return 0;

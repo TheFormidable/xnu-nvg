@@ -699,6 +699,43 @@ int nvg_vfd_dma_unmap(nvg_vfd fd,struct nvg_dma_unmap *arg){
 }
 /* Host-only terminal worker cleanup. No arbitrary guest handle is
  * accepted: use the root recorded by this registry. No child profile. */
+/* Everything a client still holds, children first: what RM does when the client itself is freed (rs_server.c
+ * serverFreeClient deletes the whole tree). Used at worker teardown and by the app's own free of its client. */
+static int release_root_children(struct object *o,struct discovery_root *r){
+    int rc=0;
+    {uint32_t status=0;rc=free_discovery_tsgs(o,r,&status);if(!rc&&status)rc=5;}
+    if(!rc&&r->display_native){
+        struct nvg_rm_free display={.root=r->handle,.parent=r->device_guest,.object=r->display_guest};
+        rc=free_discovery_display(o,r,&display);if(!rc&&display.status)rc=5;
+    }
+    if(!rc){uint32_t status=0;rc=free_extra_heaps(o,r,&status);if(!rc&&status)rc=5;}
+    if(!rc&&r->heap_virtual){
+        struct nvg_rm_free heap={.root=r->handle,.parent=r->device_guest,.object=r->heap_virtual};
+        rc=free_discovery_heap(o,r,&heap);if(!rc&&heap.status)rc=5;
+    }
+    if(!rc&&r->heap_memory){
+        struct nvg_rm_free heap={.root=r->handle,.parent=r->device_guest,.object=r->heap_memory};
+        rc=free_discovery_heap(o,r,&heap);if(!rc&&heap.status)rc=5;
+    }
+    if(!rc&&r->legacy_native){
+        struct nvg_rm_free legacy={.root=r->handle,.parent=r->device_guest,.object=r->legacy_guest};
+        rc=free_discovery_legacy(o,r,&legacy);if(!rc&&legacy.status)rc=5;
+    }
+    if(!rc){uint32_t status=0;rc=free_xvas(o,r,&status);if(!rc&&status)rc=5;}
+    if(!rc&&r->va_native){
+        struct nvg_rm_free va={.root=r->handle,.parent=r->device_guest,.object=r->va_guest};
+        rc=free_discovery_va(o,r,&va);if(!rc&&va.status)rc=5;
+    }
+    if(!rc&&r->subdevice_native){
+        struct nvg_rm_free sub={.root=r->handle,.parent=r->device_guest,.object=r->subdevice_guest};
+        rc=free_discovery_subdevice(o,r,&sub);if(!rc&&sub.status)rc=5;
+    }
+    if(!rc&&r->device_native){
+        struct nvg_rm_free child={.root=r->handle,.parent=r->handle,.object=r->device_guest};
+        rc=free_discovery_device(o,r,&child);if(!rc&&child.status)rc=5;
+    }
+    return rc;
+}
 int nvg_vfd_worker_free_root(nvg_vfd fd){
     nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;struct nvg_rm_free f={0};
@@ -709,37 +746,7 @@ int nvg_vfd_worker_free_root(nvg_vfd fd){
             rc=o->root_uncertain?16:0;
             for(unsigned k=o->roots_hw;!rc&&k>0;k--)if(o->roots[k-1].handle){
                 struct discovery_root *r=&o->roots[k-1];
-                {uint32_t status=0;rc=free_discovery_tsgs(o,r,&status);if(!rc&&status)rc=5;}
-                if(!rc&&r->display_native){
-                    struct nvg_rm_free display={.root=r->handle,.parent=r->device_guest,.object=r->display_guest};
-                    rc=free_discovery_display(o,r,&display);if(!rc&&display.status)rc=5;
-                }
-                if(!rc){uint32_t status=0;rc=free_extra_heaps(o,r,&status);if(!rc&&status)rc=5;}
-                if(!rc&&r->heap_virtual){
-                    struct nvg_rm_free heap={.root=r->handle,.parent=r->device_guest,.object=r->heap_virtual};
-                    rc=free_discovery_heap(o,r,&heap);if(!rc&&heap.status)rc=5;
-                }
-                if(!rc&&r->heap_memory){
-                    struct nvg_rm_free heap={.root=r->handle,.parent=r->device_guest,.object=r->heap_memory};
-                    rc=free_discovery_heap(o,r,&heap);if(!rc&&heap.status)rc=5;
-                }
-                if(!rc&&r->legacy_native){
-                    struct nvg_rm_free legacy={.root=r->handle,.parent=r->device_guest,.object=r->legacy_guest};
-                    rc=free_discovery_legacy(o,r,&legacy);if(!rc&&legacy.status)rc=5;
-                }
-                if(!rc){uint32_t status=0;rc=free_xvas(o,r,&status);if(!rc&&status)rc=5;}
-                if(!rc&&r->va_native){
-                    struct nvg_rm_free va={.root=r->handle,.parent=r->device_guest,.object=r->va_guest};
-                    rc=free_discovery_va(o,r,&va);if(!rc&&va.status)rc=5;
-                }
-                if(!rc&&r->subdevice_native){
-                    struct nvg_rm_free sub={.root=r->handle,.parent=r->device_guest,.object=r->subdevice_guest};
-                    rc=free_discovery_subdevice(o,r,&sub);if(!rc&&sub.status)rc=5;
-                }
-                if(!rc&&r->device_native){
-                    struct nvg_rm_free child={.root=r->handle,.parent=r->handle,.object=r->device_guest};
-                    rc=free_discovery_device(o,r,&child);if(!rc&&child.status)rc=5;
-                }
+                rc=release_root_children(o,r);
                 if(!rc){
                     struct nvg_rm_free q={.root=r->handle,.object=r->handle};
                     rc=free_discovery_root(o,&q);if(!rc&&q.status)rc=5;
