@@ -82,7 +82,9 @@ El mismo día se actualizaron nuestros módulos del kernel (el driver de NVIDIA 
 
 El 23-dic nuestros módulos del kernel cambiaron otra vez (el driver de NVIDIA, el mismo) y las pruebas de tarjeta se repitieron con lo ya compilado: el ejemplo pasó y `test-backend-ops` dio 24 832 de 24 832 (9 min). Ningún Xid. Qwen no se lanzó en esa pasada, porque a la tarjeta le faltaban 7 MiB libres para el margen que pide el guion con 31 capas; una hora antes, en ese mismo arranque, había generado a unos 39 t/s. Son ya tres corridas del ejemplo y de `test-backend-ops`, en tres arranques.
 
-**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. La nueva forma de traducir `-use_fast_math` sí está validada en la tarjeta, con su propia prueba ([coma flotante](#coma-flotante)), salvo las seis funciones rápidas que se le añadieron el 24-dic; pero llama.cpp y los motores de esta página se ejecutaron compilados con la anterior, y recompilados con la nueva no se han ejecutado todavía. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
+El 24-dic cambiaron de nuevo y se repitieron sin modelo: el ejemplo pasó y `test-backend-ops` dio 24 832 de 24 832 (8,1 min). Ningún Xid, y la tarjeta quedó con la misma memoria libre que antes (5968 y 5969 MiB). Qwen no se lanzó a propósito: ese día no se cargaban modelos grandes en ese Mac, mientras se investigaba un fallo de memoria del equipo. Son cuatro corridas del ejemplo y de `test-backend-ops`, en cuatro arranques.
+
+**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. La nueva forma de traducir `-use_fast_math` sí está validada en la tarjeta, con su propia prueba ([coma flotante](#coma-flotante)), y desde el 24-dic también las seis funciones rápidas que se le añadieron y el cambio de las fusiones (con clang 19.1.7); pero llama.cpp y los motores de esta página se ejecutaron compilados con la anterior, y recompilados con la nueva no se han ejecutado todavía. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
 ## Qué está validado en la tarjeta
 
@@ -398,7 +400,20 @@ Lo comprueba `native/cuda/tools/test_fast_math.sh` con el clang del árbol. Pasa
 
 Con la herramienta de ahora la prueba pasa entera con los dos compiladores (27 comprobaciones con el 19.1.7 y 28 con el 23.1.7), y el ejemplo de la guía también pasa en la tarjeta con el árbol montado de nuevo.
 
-**No validado físicamente:** llama.cpp y los demás motores, recompilados con la traducción nueva; las seis funciones rápidas del 24-dic, que ninguna corrida de la tabla llevaba; y el cambio de las fusiones del mismo día. Compilan y el compilador de PTX de NVIDIA lo acepta todo, pero no se ha ejecutado en la tarjeta. Lo que hay validado de los motores en la tarjeta se compiló con la traducción anterior.
+**Las funciones rápidas y las fusiones, en la RTX 5050** (24-dic, otro arranque, clang 19.1.7, una corrida, ningún Xid). Primero se repitió la prueba con la herramienta del 23-dic: 27 comprobaciones y las mismas cifras de la tabla. Después, con la del 24-dic, pasa entera (58 comprobaciones). Sobre los mismos 1 048 576 valores:
+
+| Qué se cuenta | Sin opción | `-use_fast_math` | `--fmad=false` |
+| --- | --- | --- | --- |
+| `a * b + c` da lo mismo que la operación junta | Los 1 048 576 | Los 1 048 576 | 786 455 (los que dan lo mismo de las dos formas) |
+| `a * b - c` da lo mismo que la operación junta | Los 1 048 576 | Los 1 048 576 | 786 179 (los que dan lo mismo de las dos formas) |
+| Un producto que además se guarda: su suma da lo mismo que sin juntar | Los 1 048 576 | Los 1 048 576 | Los 1 048 576 |
+| `exp`, `exp10`, `log10`, `pow`, `tan` y `tanh`: resultados a más de una milésima de la función | 0 | 0 | 0 |
+| Error mayor de `exp`, `exp10` y `log10` | 1,4e-7, 1,5e-7 y 1,4e-7 | 2,5e-7, 3,0e-7 y 1,4e-7 | Como sin opción |
+| Error mayor de `pow`, `tan` y `tanh` | 7,2e-8, 2,2e-7 y 1,1e-7 | 1,9e-6, 6,2e-7 y 7,8e-6 | Como sin opción |
+
+El error es relativo, o absoluto donde la función vale menos de 1. Con `-use_fast_math` las seis son de verdad las rápidas: en todas cambia cuántos resultados coinciden con el valor exacto redondeado (en `tanh` bajan de 887 334 a 48 004; en `log10` suben de 705 705 a 733 185), y el error sigue muy por debajo de la milésima. Con `--fmad=false`, la suma y la resta dan lo mismo que la multiplicación y la suma por separado en los 1 048 576 valores.
+
+**No validado físicamente:** llama.cpp y los demás motores, recompilados con la traducción nueva, con las funciones rápidas y con el cambio de las fusiones. Compilan y el compilador de PTX de NVIDIA lo acepta todo, pero no se han ejecutado en la tarjeta: lo que hay validado de los motores se compiló con la traducción anterior. Tampoco se ha lanzado en la tarjeta la prueba del 24-dic con clang 20.1.7 ni con 23.1.7; sin tarjeta pasa con los dos, y ahí comprueba que escriben las mismas operaciones.
 
 Lo que sí está comparado, sin tarjeta, es el código de tarjeta de llama.cpp entero con las dos traducciones (24-dic, en Linux, clang 23.1.7 para sm_120a: sus 172 archivos CUDA, 7381 núcleos). Compilan todos con las dos, y cambian 152:
 
@@ -446,7 +461,7 @@ Comparado el 24-dic en Linux, sin tarjeta, con el `nvcc` de NVIDIA (12.9.86). Un
 - De las funciones matemáticas exactas, `powf` y `tgammaf` salían con dos y una fusiones más que con `nvcc`. Ya no.
 - El ensamblador del árbol es el del driver (`bin/ptxas` lo llama), no el de `nvcc`. Con el texto de `nvcc` da las mismas instrucciones que el de `nvcc` en 84 de los 85 núcleos y en los 32. El que cambia es una división entre 3, que la versión del driver resuelve de otra manera.
 
-**No validado físicamente.** Nada de esto se ha ejecutado en la tarjeta. La sonda (`test_fast_math.sh gpu`) cuenta ya también `a * b - c`, que debe salir junta, y un producto que además se guarda, que debe salir sin juntar (con la herramienta de antes salía junto). Lo demás del apartado se hizo en la nube: el `nvcc` y el `nvdisasm` son los de NVIDIA para Linux (canal `nvidia` de conda), y lo desensamblado son núcleos compilados aquí (los de prueba y los de llama.cpp), no las librerías de NVIDIA.
+**En la tarjeta** (RTX 5050, 24-dic, clang 19.1.7) la sonda (`test_fast_math.sh gpu`) lo confirma en lo que mide: `a * b + c` y `a * b - c` salen juntas, y un producto que además se guarda sale sin juntar, en los 1 048 576 valores (la tabla está en [coma flotante](#coma-flotante)). **No validado físicamente:** un motor entero compilado con la regla. Lo demás del apartado se hizo en la nube: el `nvcc` y el `nvdisasm` son los de NVIDIA para Linux (canal `nvidia` de conda), y lo desensamblado son núcleos compilados aquí (los de prueba y los de llama.cpp), no las librerías de NVIDIA.
 
 En el código:
 

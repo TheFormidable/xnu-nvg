@@ -250,7 +250,8 @@ Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el
 | `xnvg-cuda` compila para sm_120 y sm_120a, con clang 20.1.7 o 23.1.7 | `526102af` | Sí, con el 23.1.7 (llama.cpp y Basalt). Con el 20.1.7, no |
 | Un núcleo con `__cluster_dims__` ya no compila en silencio | `36daf970` | En parte: el arreglo se vio funcionar en dos núcleos de Basalt, antes de existir el aviso |
 | `-use_fast_math` se traduce como lo que hace NVIDIA, la raíz cuadrada exacta por defecto y `--fmad=false` | `3d7ddc9f`, `996d7bfa` | Sí, con una sonda propia: antes y después del arreglo, con dos compiladores ([guía](OTROS-MOTORES.md#coma-flotante)). Ni llama.cpp ni Basalt se han ejecutado todavía recompilados con ello |
-| Multiplicar y sumar se juntan donde las junta `nvcc` (24-dic) | `c9586f01` | No. Comparado con el `nvcc` de verdad núcleo a núcleo, sin tarjeta ([guía](OTROS-MOTORES.md#las-fusiones-medidas)) |
+| Con `-use_fast_math`, las once funciones rápidas de NVIDIA y no solo cinco (24-dic) | `3eaf112f` | Sí, con la sonda propia (24-dic, clang 19.1.7): las seis nuevas no se apartan de la función más de 7,8e-6 ([guía](OTROS-MOTORES.md#coma-flotante)). Basalt no se ha ejecutado recompilado con ello |
+| Multiplicar y sumar se juntan donde las junta `nvcc` (24-dic) | `c9586f01` | Sí, con la sonda propia (24-dic, clang 19.1.7): la suma y la resta salen juntas y el producto que además se guarda, no. Comparado también con el `nvcc` de verdad núcleo a núcleo, sin tarjeta ([guía](OTROS-MOTORES.md#las-fusiones-medidas)). Basalt no se ha ejecutado recompilado con ello |
 
 ## Lo que queda abierto
 
