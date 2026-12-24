@@ -193,19 +193,21 @@ Consecuencia: **hasta el 23-dic ningún modo de clang juntaba en los mismos siti
 
 Con Basalt la comparación se hizo con el `nvcc` de verdad, sin tarjeta, sobre sus archivos de GDN y de atención (161 núcleos, para sm_120): escriben exactamente las mismas operaciones que con `nvcc` 53 núcleos (antes 15), se acercan 114 y no se aleja ninguno. Los que no llegan a iguales es por la forma del código, no por la regla: `nvcc` despliega más los bucles, y cada compilador deja distinto número de operaciones. De los 35 núcleos de atención solo 2 salen iguales, antes y ahora. **Falta repetir las tres pruebas en la tarjeta con Basalt recompilado así.**
 
-Lo que se vio en la tarjeta al compilar Basalt con `-Xarch_device -ffp-contract=on` en `CMAKE_CUDA_FLAGS` (23-dic, 21:06 a 21:20):
+Lo que se vio en la tarjeta. Las dos primeras columnas son del 23-dic (21:06 a 21:20), con la herramienta de ese día: sin opción y con `-Xarch_device -ffp-contract=on` en `CMAKE_CUDA_FLAGS`. La tercera es del 24-dic, con la herramienta que junta donde `nvcc` (`c9586f01` o posterior) y sin ninguna opción:
 
-| Prueba | Por defecto | Con `on` |
-| --- | --- | --- |
-| `gdn_seg_split_parity` | Falla en 30 casos | **Pasa** (0) |
-| `dec_gdn_parity` | 145 líneas de diferencias | 120: desaparecen las de la salida cuantizada; quedan las que comparan la misma columna con dos anchos de ventana |
-| `gqa_attn_parity` | Coincide 1 de 4 huellas | Igual |
-| Velocidad (conversación, JSON, prosa) | 82,0, 153,1 y 82,8 | 84,6, 156,4 y 81,3: sin cambio que se pueda demostrar |
+| Prueba | 23-dic, por defecto | 23-dic, con `on` | 24-dic, sin opción |
+| --- | --- | --- | --- |
+| `gdn_seg_split_parity` | Falla en 30 casos | **Pasa** (0) | **Pasa** (0) |
+| `dec_gdn_parity` | 145 líneas de diferencias | 120: desaparecen las de la salida cuantizada; quedan las que comparan la misma columna con dos anchos de ventana | **Pasa** (0) |
+| `gqa_attn_parity` | Coincide 1 de 4 huellas | Igual | Sigue fallando, y en lo que se miró de su salida solo por las huellas |
+| Velocidad (conversación, JSON, prosa) | 82,0, 153,1 y 82,8 | 84,6, 156,4 y 81,3: sin cambio que se pueda demostrar | Sin medir |
+
+El 24-dic solo se lanzaron las tres pruebas de núcleos. Basalt entero compilado con esa herramienta, y su velocidad, están sin medir.
 
 Sobre lo que queda:
 
-- **`gqa_attn_parity` difícilmente pasará con clang.** Sus huellas son los bits que da el `nvcc` del autor, con sus fusiones. Con la herramienta del 24-dic clang junta con la misma regla, pero en los núcleos de atención su código tiene otra forma que el de `nvcc` (2 iguales de 35), así que lo esperable es que siga coincidiendo solo la parte que no usa decimales. Sin probar. No dice que el núcleo calcule mal: es una prueba de que el código no ha cambiado, no de que sea correcto.
-- **`dec_gdn_parity`**: lo que queda compara dos versiones del mismo núcleo que escriben la fórmula de forma distinta, y `on` solo iguala lo que está escrito igual. La predicción es que con `-Xarch_device -ffp-contract=off` (lo que hace `--fmad=false` en `nvcc`: no juntar nada que no esté escrito con `fmaf`) queda a cero. **Sin probar todavía**, igual que con la herramienta del 24-dic sin opción ninguna.
+- **`gqa_attn_parity` no pasa con clang, y difícilmente pasará.** Sus huellas son los bits que da el `nvcc` del autor, con sus fusiones. Con la herramienta del 24-dic clang junta con la misma regla, pero en los núcleos de atención su código tiene otra forma que el de `nvcc` (2 iguales de 35). Probado el 24-dic en la tarjeta: sigue fallando, y en las líneas de su salida que se miraron solo por las huellas (no fue una revisión completa). No dice que el núcleo calcule mal: es una prueba de que el código no ha cambiado, no de que sea correcto.
+- **`dec_gdn_parity` pasa con la herramienta del 24-dic**, sin ninguna opción: ninguna diferencia (24-dic, en la tarjeta). Lo que quedaba con `on` comparaba dos versiones del mismo núcleo que escriben la fórmula de forma distinta, y `on` solo iguala lo que está escrito igual. La otra vía, `-Xarch_device -ffp-contract=off` (lo que hace `--fmad=false` en `nvcc`: no juntar nada que no esté escrito con `fmaf`), sigue **sin probar**: Basalt compila con ella, pero no se ha ejecutado.
 
 Si un motor necesita el mismo resultado bit a bit, la opción segura es `--fmad=false`: es de `nvcc`, la herramienta la entiende, y con ella los dos compiladores escriben las mismas operaciones.
 
@@ -251,12 +253,12 @@ Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el
 | Un núcleo con `__cluster_dims__` ya no compila en silencio | `36daf970` | En parte: el arreglo se vio funcionar en dos núcleos de Basalt, antes de existir el aviso |
 | `-use_fast_math` se traduce como lo que hace NVIDIA, la raíz cuadrada exacta por defecto y `--fmad=false` | `3d7ddc9f`, `996d7bfa` | Sí, con una sonda propia: antes y después del arreglo, con dos compiladores ([guía](OTROS-MOTORES.md#coma-flotante)). Ni llama.cpp ni Basalt se han ejecutado todavía recompilados con ello |
 | Con `-use_fast_math`, las once funciones rápidas de NVIDIA y no solo cinco (24-dic) | `3eaf112f` | Sí, con la sonda propia (24-dic, clang 19.1.7 y 23.1.7): las seis nuevas no se apartan de la función más de 7,8e-6 ([guía](OTROS-MOTORES.md#coma-flotante)). Basalt no se ha ejecutado recompilado con ello |
-| Multiplicar y sumar se juntan donde las junta `nvcc` (24-dic) | `c9586f01` | Sí, con la sonda propia (24-dic, clang 19.1.7 y 23.1.7): la suma y la resta salen juntas y el producto que además se guarda, no. Comparado también con el `nvcc` de verdad núcleo a núcleo, sin tarjeta ([guía](OTROS-MOTORES.md#las-fusiones-medidas)). Basalt no se ha ejecutado recompilado con ello |
+| Multiplicar y sumar se juntan donde las junta `nvcc` (24-dic) | `c9586f01` | Sí, con la sonda propia (24-dic, clang 19.1.7 y 23.1.7): la suma y la resta salen juntas y el producto que además se guarda, no. Comparado también con el `nvcc` de verdad núcleo a núcleo, sin tarjeta ([guía](OTROS-MOTORES.md#las-fusiones-medidas)). Las tres pruebas de núcleos de Basalt compiladas así se lanzaron en la tarjeta el 24-dic: dos pasan sin ninguna diferencia ([arriba](#coma-flotante-lo-que-enseñó-basalt)). Basalt entero no se ha ejecutado recompilado con ello |
 
 ## Lo que queda abierto
 
 - **Repetir las respuestas con la colocación fijada** (`--adapt-swaps 0 --peer-adapt-swaps 0 --expert-cache N`), para confirmar [por qué la misma pregunta da textos distintos](#la-misma-pregunta-da-textos-distintos). Tampoco se ha mirado si en Linux, con el mismo equipo, pasa lo mismo.
-- **`dec_gdn_parity`** con `off`, y Basalt entero con la traducción nueva de `-use_fast_math` (que desde el 24-dic usa además las funciones rápidas de NVIDIA en `expf`, `powf`, `tanhf` y otras tres: [guía](OTROS-MOTORES.md#coma-flotante)): sin probar en la tarjeta.
+- **Basalt entero compilado con la herramienta del 24-dic** (junta multiplicaciones y sumas donde `nvcc`, y con `-use_fast_math` usa las funciones rápidas de NVIDIA en `expf`, `powf`, `tanhf` y otras tres: [guía](OTROS-MOTORES.md#coma-flotante)): sin ejecutar y sin medir su velocidad. Con ella solo se lanzaron las tres pruebas de núcleos. Tampoco se ha ejecutado compilado con `--fmad=false`.
 - **Sin validar físicamente:** la rama tal como está publicada, `gemma4` (solo compila), y cualquier tarjeta que no sea la RTX 5050.
 - **Sin probar:** el servidor con la API de OpenAI desde otros programas, los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos sin arreglar) y la comparación con el mismo equipo arrancado en Linux.
 - **La calidad de las respuestas** no se ha medido: solo se ha leído que tienen sentido.
@@ -271,5 +273,5 @@ Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el
 5. **Lo que clang acepta sin hacer nada es lo más peligroso.** `__cluster_dims__` compilaba, enlazaba y arrancaba.
 6. **Si el motor fija mucha RAM, vigila el escritorio y la RAM libre**, no solo la tarjeta.
 7. **Mide con el modo que el autor usa para medir.** Aquí, el servidor; la orden de un solo uso iba cuatro veces más lenta por diseño.
-8. **Si las pruebas comparan bit a bit, decide antes cómo se juntan multiplicaciones y sumas.** `--fmad=false` da lo mismo en los dos compiladores. Sin ella, la herramienta junta con la regla de `nvcc`, pero los bits solo coinciden donde los dos compiladores dejan el código con la misma forma.
+8. **Si las pruebas comparan bit a bit, decide antes cómo se juntan multiplicaciones y sumas.** `--fmad=false` da lo mismo en los dos compiladores. Sin ella, la herramienta junta con la regla de `nvcc`, pero los bits solo coinciden donde los dos compiladores dejan el código con la misma forma. En Basalt eso bastó para dos de sus tres pruebas.
 9. **Antes de comparar textos entre corridas, mira qué dice el autor sobre repetirlas.** En un motor que reparte el modelo entre la tarjeta y el procesador, la misma pregunta puede dar otro texto sin que nada esté roto.
