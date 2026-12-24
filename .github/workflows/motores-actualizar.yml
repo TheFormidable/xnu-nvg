@@ -15,7 +15,7 @@ env:
   LLAMA_REF: b13705
   POLY_REF: 4f1980e6e            # TheFormidable/PolyStrata experimental/macos-intel-cuda-739e18e (upstream 739e18e9)
   STRATA_REF: 6477d69f1          # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
-  BASALT_REF: 589c1d759          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
+  BASALT_REF: 3510006ef          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
   OLLAMA_TAG: v0.40.25           # still the latest release
   OLLAMA_REF: 370dbc51be0d99d9de6c72e86fa7fb145fe6ee7f
 jobs:
@@ -82,7 +82,7 @@ jobs:
           tools/xnvg-cuda cmake -S "$B" -B "$B/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120 \
             "-DBASALT_MODELS=qwen4exp;gemma4" -DBASALT_PYTHON_ENV=OFF -DBUILD_TESTING=OFF \
             -DCMAKE_CUDA_FLAGS=-DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH
-          tools/xnvg-cuda cmake --build "$B/build" -j "$(sysctl -n hw.ncpu)" --target basalt basalt-bench
+          tools/xnvg-cuda cmake --build "$B/build" -j "$(sysctl -n hw.ncpu)" --target basalt basalt-bench -- -k
           mkdir -p "$RUNNER_TEMP/out"; find "$B/bin" "$B/build" -type f \( -name basalt -o -name basalt-bench -o -name '*.dylib' \) -perm +111 > "$RUNNER_TEMP/basalt.txt"
           cat "$RUNNER_TEMP/basalt.txt"; tar -czf "$RUNNER_TEMP/out/basalt-bin-macos-x86_64.tar.gz" -T "$RUNNER_TEMP/basalt.txt"
       - uses: actions/setup-go@v5
