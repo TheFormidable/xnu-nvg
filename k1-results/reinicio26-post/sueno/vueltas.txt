@@ -1,0 +1,84 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-24 17:04:55.356 Df kernel[0:c221] (NVGFramebuffer) NVGFB: system sleep: head dark (ok)
+2026-12-24 17:04:59.633 Df kernel[0:78] (AppleACPIPlatform) ACPI S3 WAKE
+2026-12-24 17:04:59.845 Df kernel[0:78] (AppleACPIPlatform) AppleACPIPlatformPower Wake reason: GP17 XHC0 XHC1
+2026-12-24 17:04:59.845 Df kernel[0:78] (AppleACPIPlatform) AppleACPIPlatformPower Wake reason: GP17 XHC0 XHC1
+2026-12-24 17:05:01.977 Df kernel[0:78] PMRD: System Wake
+2026-12-24 17:05:03.022 Df kernel[0:c2b4] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::terminateDevice: destroying 0x1532/0099/0200 (Razer Basilisk V3): port is powering off
+2026-12-24 17:05:04.492 Df kernel[0:c2b4] [ 1893.679739]: NVRM: wake: rm_power_management(RESUME) 0x0, user channels restarted 0x0
+2026-12-24 17:05:04.492 Df kernel[0:c2b4] (NVGFramebuffer) NVGFB: system wake: ok
+2026-12-24 17:05:04.494 Df kernel[0:73c] (NVGFramebuffer) NVGFB: system wake: family wake work (DidWake) 0x0, paging 1
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca3</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca3</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca3</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:04.729 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca1</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:04.729 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca1</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:04.730 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca1</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:04.733 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014c9d</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:04.734 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014c9d</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:04.734 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014c9d</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:05:13.854 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::disconnect: persistent enumeration failures
+2026-12-24 17:07:09.008 Df kernel[0:9e2] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::enumerateDeviceComplete_block_invoke: enumerated 0x1532/0099/0200 (Razer Basilisk V3 / 2) at 12 Mbps
+2026-12-24 17:07:09.008 E  kernel[0:c2ec] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (XHC1) usbService <private> (Razer Basilisk V3) option
+2026-12-24 17:07:09.008 E  kernel[0:c2ec] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostDevice <private> (Razer Basilisk V3)
+2026-12-24 17:07:09.009 E  kernel[0:c2ec] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering Razer Basilisk V3@80100000 (<private>) for matching
+2026-12-24 17:07:09.010 Df kernel[0:9e2] (IOUSBHostFamily) Razer Basilisk V3@80100000: IOUSBHostDevice::setConfigurationGated: AppleUSBHostCompositeDevice selected configuration 1
+2026-12-24 17:07:09.020 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157d6</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.021 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157d6</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.021 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157d6</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.028 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157d8</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.028 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157d8</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.028 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157d8</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.033 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157da</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.033 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157da</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.033 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157da</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.037 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157dc</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.037 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157dc</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.037 Df kernel[0:c306] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000157dc</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:07:09.038 Df kernel[0:c306] () [AppleUserHIDEventDriver.cpp:116][0x1000157e2] Razer Basilisk V3 usagePage: 1 usage: 2 vid: 5426 pid: 153
+2026-12-24 17:07:09.040 Df kernel[0:c306] () [AppleUserHIDEventDriver.cpp:116][0x1000157e9] Razer Basilisk V3 usagePage: 1 usage: 6 vid: 5426 pid: 153
+2026-12-24 17:07:09.041 Df kernel[0:c306] () [AppleUserHIDEventDriver.cpp:116][0x1000157f1] Razer Basilisk V3 usagePage: 1 usage: 6 vid: 5426 pid: 153
+2026-12-24 17:07:09.042 Df kernel[0:c306] () [AppleUserHIDEventDriver.cpp:116][0x1000157fb] Razer Basilisk V3 usagePage: 12 usage: 1 vid: 5426 pid: 153
+2026-12-24 17:08:51.420 Df kernel[0:d30b] (NVGFramebuffer) NVGFB: system sleep: head dark (ok)
+2026-12-24 17:08:55.117 Df kernel[0:78] (AppleACPIPlatform) ACPI S3 WAKE
+2026-12-24 17:08:55.328 Df kernel[0:78] (AppleACPIPlatform) AppleACPIPlatformPower Wake reason: GP17 XHC0 XHC1
+2026-12-24 17:08:55.328 Df kernel[0:78] (AppleACPIPlatform) AppleACPIPlatformPower Wake reason: GP17 XHC0 XHC1
+2026-12-24 17:21:07.976 Df kernel[0:78] PMRD: System Wake
+2026-12-24 17:21:09.020 Df kernel[0:d3de] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::terminateDevice: destroying 0x1532/0099/0200 (Razer Basilisk V3): port is powering off
+2026-12-24 17:21:10.351 Df kernel[0:d3de] [ 2859.538618]: NVRM: wake: rm_power_management(RESUME) 0x0, user channels restarted 0x0
+2026-12-24 17:21:10.351 Df kernel[0:d3de] (NVGFramebuffer) NVGFB: system wake: ok
+2026-12-24 17:21:10.360 Df kernel[0:73c] (NVGFramebuffer) NVGFB: system wake: family wake work (DidWake) 0x0, paging 1
+2026-12-24 17:21:10.930 Df kernel[0:21a] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::enumerateDeviceComplete_block_invoke: enumerated 0x1532/0099/0200 (Razer Basilisk V3 / 1) at 12 Mbps
+2026-12-24 17:21:10.930 E  kernel[0:d414] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (XHC1) usbService <private> (Razer Basilisk V3) option
+2026-12-24 17:21:10.930 E  kernel[0:d414] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostDevice <private> (Razer Basilisk V3)
+2026-12-24 17:21:10.931 E  kernel[0:d414] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering Razer Basilisk V3@80100000 (<private>) for matching
+2026-12-24 17:21:10.932 Df kernel[0:21a] (IOUSBHostFamily) Razer Basilisk V3@80100000: IOUSBHostDevice::setConfigurationGated: AppleUSBHostCompositeDevice selected configuration 1
+2026-12-24 17:21:10.954 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164e8</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.954 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164e8</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.954 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164e8</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.960 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164e6</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.960 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164e6</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.960 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164e6</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.964 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164ec</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.965 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164ec</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.965 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164ec</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.969 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164ea</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.969 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164ea</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.969 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x1000164ea</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.971 Df kernel[0:d42d] () [AppleUserHIDEventDriver.cpp:116][0x1000164f3] Razer Basilisk V3 usagePage: 1 usage: 6 vid: 5426 pid: 153
+2026-12-24 17:21:10.971 Df kernel[0:d42d] () [AppleUserHIDEventDriver.cpp:116][0x1000164fc] Razer Basilisk V3 usagePage: 1 usage: 2 vid: 5426 pid: 153
+2026-12-24 17:21:10.972 Df kernel[0:d42d] () [AppleUserHIDEventDriver.cpp:116][0x100016504] Razer Basilisk V3 usagePage: 12 usage: 1 vid: 5426 pid: 153
+2026-12-24 17:21:10.973 Df kernel[0:d42c] () [AppleUserHIDEventDriver.cpp:116][0x10001650e] Razer Basilisk V3 usagePage: 1 usage: 6 vid: 5426 pid: 153
+2026-12-24 17:21:10.998 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016520</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.998 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016520</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:10.998 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016520</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:11.007 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016524</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:11.007 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016524</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:11.007 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016524</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:11.013 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016526</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:11.013 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016526</integer><key>IOName</key><string ID="2">AppleUserU
+2026-12-24 17:21:11.013 Df kernel[0:d42d] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100016526</integer><key>IOName</key><string ID="2">AppleUserU
+
+S3 WAKE: 2  head dark: 2  RESUME: 2  wake ok: 2  Xid: 0  hash_mismatch: 0  enumeración fallida: 1
+ratón ahora: 1
+WindowServer pid 159
