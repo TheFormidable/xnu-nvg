@@ -1,5 +1,7 @@
 # Ramas borradas (limpieza 2026-12-11)
 
+> **Histórico** (archivado el 24-dic-2026, antes en `docs/RAMAS-BORRADAS.md`). Registro de su fecha; no describe el estado actual. Estado vigente: [README](../../README.md) y [PENDIENTES](../../docs/PENDIENTES.md).
+
 Todas estaban contenidas en claude/nvga-24H241 (o solo eran merges de PR / contenido idéntico). Restaurar: `gh api repos/TheFormidable/xnu-nvg/git/refs -f ref=refs/heads/NOMBRE -f sha=SHA`
 
 | rama | SHA |

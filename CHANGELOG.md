@@ -23,6 +23,14 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - `tools/llama-comparar.sh` compara en la tarjeta dos compilaciones del mismo llama.cpp, la de antes y la nueva: comprueba la nueva contra la CPU y mide un modelo con las dos, alternándolas y con las mismas capas. Sin validar en la tarjeta. `NVG_CUDA_REBUILD=1` en `xnvg-cuda setup` compila otra vez nuestro cargador tras actualizar el clon; la prueba de CUPTI lo usa para que sus dos pasadas corran sobre el mismo cargador.
 - Multiplicar y sumar se juntan en una sola operación (FMA) donde las junta `nvcc`, sin que el motor pida nada. clang, por su cuenta, las juntaba en más sitios, y el último bit de un resultado podía salir distinto. Comparado el 24-dic con el `nvcc` de NVIDIA (12.9.86), núcleo a núcleo y hasta el código máquina: de 85 núcleos de prueba salen distintos 6 (antes 21), todos bucles con el mismo cálculo desplegado de otra forma. En llama.cpp entero (7381 núcleos, clang 23.1.7) escriben las mismas operaciones que `nvcc` 141 núcleos más y ninguno menos; en código máquina son 83 más y 32 menos, y en esos 32 el resultado no cambia. No da los mismos bits que `nvcc` donde los dos compiladores dejan el código con otra forma. `--fmad=false` sigue sin juntar nada, `-G` tampoco, y de varios `--fmad` cuenta el último, como en `nvcc`. La guía decía que NVIDIA no junta las restas: corregido, las junta su ensamblador. Validado en la RTX 5050 con la prueba de coma flotante (24-dic, clang 19.1.7 y 23.1.7): `a * b + c` y `a * b - c` salen juntas y un producto que además se guarda, no, en 1 048 576 valores. En Basalt, dos pruebas de núcleos que comparan bit a bit y fallaban (`gdn_seg_split` y `dec_gdn`) pasan sin ninguna diferencia compiladas así (24-dic, en la tarjeta); un motor entero compilado así no se ha ejecutado todavía. [Las cifras](docs/OTROS-MOTORES.md#las-fusiones-medidas).
 
+## 24-dic-2026: reinicio26
+
+- El sonido por HDMI funciona (NMHDA con INTx, activado por pasos).
+- `revcpu=0` en los boot-args: se acaban los cierres por `hash_mismatch` del 23-dic; la causa era RestrictEvents, no el driver.
+- Dormir y despertar: la GPU despierta bien. Pantalla apagada/encendida, gamma, vídeo y cambio de Hz, bien.
+- Tanda 82 PASS, 1 FAIL (`mpslanczos`), 12 SKIP, 0 Xid.
+- Fallan: Pantallas con HDR, MPS Lanczos y convertir a HEVC (arreglos para el próximo paquete). Recuperación de la GPU sin validar.
+
 ## 24-dic-2026: reinicio25
 
 - Arranque actual (b86ce3c4): tanda 82 PASS, 0 FAIL, 12 SKIP, 0 Xid y 0 `hash_mismatch`. CUDA: ejemplo y `test-backend-ops` 24 832/24 832.
@@ -66,7 +74,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - Nueva guía [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
 - Conocido: activar el audio HDMI (NMHDA) colgó el Mac (08:27Z); queda para reinicio18 y sale de la v0.1.0.
 - Conocido: Terminal a veces no redibuja; reproducido con `tools/f4sonda` (8/8), arreglo 09917926 sin instalar.
-- [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/DECISIONES-22DIC.md](docs/DECISIONES-22DIC.md) recogen lo que falta y lo decidido.
+- [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/historico/DECISIONES-22DIC.md](docs/historico/DECISIONES-22DIC.md) recogen lo que falta y lo decidido.
 - Historial del repositorio reescrito para quitar capturas de escritorio: hay que clonar de nuevo y nunca fusionar el historial viejo.
 
 ## 22-dic-2026: reinicio16
@@ -120,7 +128,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - NVGGL: `nvggl_log()` deja de reintentar tras `EACCES`/`EPERM` (spam de sandbox); `resolve_source()` no crea `rs_depth` si el framebuffer 0 no tiene profundidad.
 - PA5: `guest_fd` suelta su candado antes de llamar a vfd en `alloc_*`, `index`, `register`, `os_event`, `alloc_event`, `numa_info`, `map_*` y export/import; `vfd_mem` ya no lee un heap viejo si el RM falla.
 - NVGMetal: `NVG_PAGER` y la recuperación B5 conviven salvo con un movimiento en vuelo.
-- Virtual Lab (`virtual_lab/`, `docs/VIRTUAL-LAB.md`): pruebas de host deterministas, etiquetadas SIMULATED, sin GPU.
+- Virtual Lab (`virtual_lab/`, `docs/historico/VIRTUAL-LAB.md`): pruebas de host deterministas, etiquetadas SIMULATED, sin GPU.
 
 ## 20/21-dic-2026: reinicio14
 

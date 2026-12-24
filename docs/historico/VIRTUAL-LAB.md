@@ -1,6 +1,6 @@
 # XNU-NVG Virtual Lab
 
-> **Nota (22-dic-2026):** Solo es el modelo en Python. Isaac descartó el laboratorio con GPU, GSP y RM simulados; antes de cada reinicio se usa `tools/check_paquete.sh`. El estado actual está en el [README](../README.md) y lo que falta en [PENDIENTES](PENDIENTES.md).
+> **Histórico** (archivado el 24-dic-2026, antes en `docs/VIRTUAL-LAB.md`). Registro de su fecha; no describe el estado actual. Estado vigente: [README](../../README.md) y [PENDIENTES](../../docs/PENDIENTES.md).
 
 The Virtual Lab is a deterministic host-side validation harness inspired by the
 hardware-independent testing approach described by NVIDIA. It is deliberately

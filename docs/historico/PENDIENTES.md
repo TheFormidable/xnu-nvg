@@ -223,12 +223,12 @@ Pendiente de validar en ese arranque: gamma, cursor HW (0.1.7), VRR (no aplica),
 | Screen sharing / captura de WS (Firefox/OBS/Zoom): latencia sin medir | | P2 | sí |
 | App de Claude/Electron no refresca (ver 0.1) | | P0 | sí |
 | Juego Metal real (Asphalt 8+, Angry Birds Reloaded) | **Angry Birds Reloaded jugable (K1 14-dic)**; Asphalt 8+ pendiente; benchmark ~150 FPS honestos (metal3) | P2 | sí |
-| WebGL (VSBM, cznull.com/tests/vsbm): **Firefox OK (K1 14-dic noche)**; Brave sigue fallando | Diagnosticado 14-dic (docs/WEBGL.md): Chromium/Brave, tmpfile vetado por el sandbox (6214e14) y ANGLE apaga Metal en NVIDIA (8fe12a5), en tanda 0641 sin validar; Safari, sandbox veta mapear código de /Library/GPUBundles, `metal/install/nvgmetal_safari.sh` opt-in sin probar | P1 | sí |
+| WebGL (VSBM, cznull.com/tests/vsbm): **Firefox OK (K1 14-dic noche)**; Brave sigue fallando | Diagnosticado 14-dic (docs/historico/WEBGL.md): Chromium/Brave, tmpfile vetado por el sandbox (6214e14) y ANGLE apaga Metal en NVIDIA (8fe12a5), en tanda 0641 sin validar; Safari, sandbox veta mapear código de /Library/GPUBundles, `metal/install/nvgmetal_safari.sh` opt-in sin probar | P1 | sí |
 
 ## 14. Ramas y PRs
 
 - Rama de trabajo e integradora: `claude/nvga-24H241`. `main` (39d51150) va muy por detrás: se lleva 24H241 a main cuando Isaac valide la paridad.
-- Integrado y listo para borrar (12-dic): todas las ramas salvo la de trabajo; qué entró de cada una en [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) (incluida la pila CUDA/NGX, #194). Lo ejecuta Isaac: `sh tools/borrar_ramas_restantes.sh` (lease por SHA). Al borrar ramas se cierran los PR #20, #30, #100, #113, #158 y #163, cuyo contenido ya está dentro. Las 159 borradas el 11-dic y sus SHA: [RAMAS-BORRADAS.md](../RAMAS-BORRADAS.md).
+- Integrado y listo para borrar (12-dic): todas las ramas salvo la de trabajo; qué entró de cada una en [RAMAS-INTEGRADAS.md](RAMAS-INTEGRADAS.md) (incluida la pila CUDA/NGX, #194). Lo ejecuta Isaac: `sh tools/borrar_ramas_restantes.sh` (lease por SHA). Al borrar ramas se cierran los PR #20, #30, #100, #113, #158 y #163, cuyo contenido ya está dentro. Las 159 borradas el 11-dic y sus SHA: [docs/historico/RAMAS-BORRADAS.md](RAMAS-BORRADAS.md).
 - Un `git push` a una rama sin prefijo `claude/` crea una rama basura que no se puede borrar desde la nube.
 
 ## 15. Procesos y entorno (para no repetir)

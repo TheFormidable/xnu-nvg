@@ -1,6 +1,6 @@
 # WebGL en navegadores (14-dic, 24H241)
 
-> **Nota (22-dic-2026):** Diagnóstico del 14-dic. Desde entonces WebGL funciona en Firefox y en Brave; lo de Safari sigue igual. El estado actual está en el [README](../README.md) y lo que falta en [PENDIENTES](PENDIENTES.md).
+> **Histórico** (archivado el 24-dic-2026, antes en `docs/WEBGL.md`). Registro de su fecha; no describe el estado actual. Estado vigente: [README](../../README.md) y [PENDIENTES](../../docs/PENDIENTES.md).
 
 Prueba: VSBM, https://cznull.com/tests/vsbm/index.html (benchmark volumétrico WebGL). Los navegadores usan ANGLE sobre Metal (NVGMetal). Logs del diagnóstico: `~/xnu-nvg-work/webgl/` en el Mac.
 

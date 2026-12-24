@@ -1,5 +1,7 @@
 # Decisiones tomadas mientras Isaac duerme (desde 22-dic 09:30Z)
 
+> **Histórico** (archivado el 24-dic-2026, antes en `docs/DECISIONES-22DIC.md`). Registro de su fecha; no describe el estado actual. Estado vigente: [README](../../README.md) y [PENDIENTES](../../docs/PENDIENTES.md).
+
 Regla de Isaac: ante una decisión suya se toma la opción recomendada y queda anotada aquí.
 No entra en la regla (espera a Isaac): instalar, reiniciar, activar cosas en el Mac, borrar datos o ramas,
 publicar versiones o licencia, y todo lo irreversible.

@@ -1,12 +1,17 @@
 # Pendientes (24-dic-2026)
 
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
-decisiones en [DECISIONES-22DIC.md](DECISIONES-22DIC.md) y la lista antigua en [historico/PENDIENTES.md](historico/PENDIENTES.md).
+decisiones en [DECISIONES-22DIC.md](historico/DECISIONES-22DIC.md) y la lista antigua en [historico/PENDIENTES.md](historico/PENDIENTES.md).
 
-Arranque actual: reinicio25 (b86ce3c4, 620.85.02). Tanda 82/0/12, 0 Xid; CUDA (ejemplo y `test-backend-ops` 24 832/24 832).
+Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y Basalt en pausa (Isaac).
 
 **Fallos abiertos:**
-- **Audio HDMI: validado físicamente** en reinicio26 (24-dic): los 4 pasos con INTx (NMHDA 509e70af) sin cuelgue y sonido por el MSI MP242L. Desde el paquete siguiente se enciende solo tras iniciar sesión (`tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: ese encendido automático, y dormir/despertar con el audio encendido. El cuelgue de reinicio17 era con MSI; que MSI fuera la causa no está demostrado.
+- **Audio HDMI: validado físicamente** en reinicio26 (24-dic): los 4 pasos con INTx (NMHDA 509e70af) sin cuelgue y sonido por el MSI MP242L. Desde el paquete siguiente se enciende solo tras iniciar sesión (`tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: ese encendido automático, y dormir/despertar con el audio encendido.
+- Ajustes → Pantallas con HDR no carga (arreglo `6f6a6b7d`, próximo paquete).
+- MPS Lanczos falla (arreglo `303810d1`, próximo paquete).
+- `avconvert` a HEVC falla al 0 % (arreglo `79fc0eda`, sin validar; causa probable).
+- Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min.
+- El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
 ## Para el 100 % (comparación del 24-dic, sin CUDA)
 
@@ -16,14 +21,13 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 
 ### Prioridad para el próximo reinicio
 
-| N.º | Qué falta | Quién lo tiene | Hilo |
-|---|---|---|---|
-| 1 | Audio HDMI: encendido automático y dormir/despertar con audio, sin validar físicamente (el sonido ya funciona) | referencia, Linux, Windows | Completar audio HDMI y pantalla |
-| 2 | Pantallas con HDR (812ae2d0 sin probar), HDR10 y HiDPI. El cursor en HiDPI (referencia #759) ya se escala en tamaño y posición; sin validar en pantalla | referencia, Linux, Windows | Completar audio HDMI y pantalla |
-| 3 | Dormir y despertar el Mac: el código está en NVGRM y NVGFB, sin validar. La referencia además abre en NVAccel una "ventana de sueño" (los page-off conservan la VRAM) que no vemos en `kernel/accel`: revisar en la nube (`docs/SLEEP-WAKE.md` de la referencia) | referencia (validado en una RTX 5050), fork, Linux, Windows | Arreglar dormir y despertar (compuerta de sueño: d0aa5a32, sin validar) |
-| 4 | Recuperación de WindowServer tras un fallo de la GPU | referencia, Linux, Windows | Recuperar la GPU tras un fallo real |
-| 5 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, carga grande de RAM | | Refactorizar NVGMetal / Auditar |
-| 6 | Captura de pantalla sin frenar WindowServer (A1, parcial) | referencia y fork 3.0.20 | Auditar (código hecho; falta validar con `nvgapounlocked=1` y la prueba 38-acc-captura) |
+| N.º | Qué falta | Hilo |
+|---|---|---|
+| 1 | Pantallas con HDR, HDR10 visto en el monitor y HiDPI (con el cursor escalado, sin validar) | Completar audio HDMI y pantalla |
+| 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
+| 3 | Audio HDMI: validar el encendido automático y dormir/despertar con audio | Completar audio HDMI y pantalla |
+| 4 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, MPS Lanczos, HEVC | |
+| 5 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
 
 ### Después
 
@@ -64,9 +68,7 @@ Después del reinicio (chocan con lo que va en el paquete o no se pueden verific
 
 Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safari y el encendido automático del audio ya están escritos.
 
-## Tras el diagnóstico de RAM
-
-El diagnóstico de Windows y la prueba por CPU no dieron errores ([PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md)). Falta la carga grande de RAM en reinicio25.
+## CUDA y motores (en pausa)
 
 - PolyStrata en la tarjeta: validar 0x1204 y exp2/MUFU, repetir `gemv_parity` y muestrear `poly_mm_m3` cuando no termina.
 - PolyStrata CUDA: perfilar por kernel (49,9 t/s contra 54 de llama.cpp con Qwen3.5-9B; importante para Isaac). En GPU pasan 60 de 248 pruebas con el código actual; cómo retomar: `docs/MAC_INTEL_CUDA.md` del fork (`experimental/macos-intel-cuda`).
@@ -77,14 +79,11 @@ El diagnóstico de Windows y la prueba por CPU no dieron errores ([PROXIMO-PAQUE
 |---|---|
 | Safari con GPU (`sudo metal/install/nvgmetal_safari.sh install`, opt-in) | Isaac decide si desactiva Filesystem Protections |
 | Pestañas de Brave, recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
-| Quitar y poner el cable HDMI, cambiar resolución y Hz | arreglo del cuelgue (58996c94) instalado desde reinicio20; confirmar en reinicio25 |
+| Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
+| Encender HiDPI (F7) y validar HDR10 | con Isaac |
+| Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
 | No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
-| Ajustes → Pantallas con HDR | 78ab027b no bastó en reinicio25; 812ae2d0 va en el próximo paquete |
 | Cuadros negros en Strata | sin causa |
-| Carga grande de RAM en reinicio25 | sin hacer |
-| Audio HDMI automático y dormir/despertar con audio | comprobar tras el próximo reinicio |
-| Encender HiDPI (F7) y recuperación en WindowServer; validar HDR10 (encendido) | con Isaac |
-| Repetir la tanda CUDA completa y DPMS en este arranque | |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | programado y compilado en el Mac de GitHub, no validado |
 | Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |

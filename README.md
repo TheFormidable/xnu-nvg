@@ -13,12 +13,14 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio25`** (24-dic 09:51Z, desde el USB K1, NVIDIA 620.85.02; b86ce3c4).
-- **Tanda completa: 82 PASS, 0 FAIL, 12 SKIP, 0 Xid** y 0 `hash_mismatch` (`k1-results/reinicio25-post/`). La tanda no ejecuta CUDA en la GPU; va aparte.
-- Antes de instalar: paquete comprobado sin GPU (`k1-results/reinicio25-pre/`).
+**Arranque actual: `reinicio26`** (24-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio26-post/`).
+- **Tanda completa: 82 PASS, 1 FAIL (`mpslanczos`), 12 SKIP, 0 Xid**, 0 `hash_mismatch` y 0 pánicos. La tanda no ejecuta CUDA en la GPU.
+- **Audio HDMI: funciona** (activado por pasos con `tools/pruebas/audio.sh`; se oyó por el monitor). El encendido automático al iniciar sesión (436d44b7) va en el paquete siguiente, sin validar.
+- Dormir y despertar: la GPU despierta bien. El ratón USB puede no volver solo (el controlador USB de la placa, no el driver).
+- Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC y 99 → 60 → 99 Hz: bien.
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
-- **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI y audio HDMI.
-- CUDA en la RTX 5050 con este arranque: el ejemplo de la guía y `test-backend-ops` de llama.cpp 24 832/24 832, 0 Xid. No es la tanda CUDA completa.
+- **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI. Los boot-args llevan `revcpu=0` (macOS muestra «Core i5»): el nombre de CPU de RestrictEvents dañaba una página de la caché de macOS y cerraba apps.
+- CUDA (en pausa): la última prueba es de reinicio25, el ejemplo de la guía y `test-backend-ops` 24 832/24 832, 0 Xid.
 - llama.cpp genera a ~39 tokens/s (modelo 9B, compilado sin cambios, `sm_90` y `sm_120a`). Una carga grande en Basalt (~15 GiB fijados) no cerró la sesión ni dio Xid (una sola prueba).
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
 
@@ -26,20 +28,19 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (24-dic) |
 |---|---|
-| Ajustes → Pantallas con HDR | sigue sin cargar en reinicio25; otro arreglo (812ae2d0) para el próximo arranque. Sin HDR carga |
+| Ajustes → Pantallas con HDR | no carga; arreglo 6f6a6b7d para el próximo arranque. Sin HDR carga |
+| MPS Lanczos | falla en reinicio26; arreglo 303810d1 para el próximo arranque |
+| Convertir a HEVC (`avconvert`) | falla; arreglo 79fc0eda sin validar |
+| Recuperación del escritorio tras un fallo de GPU | sin validar (la prueba no llegó a activarla); sin ella un fallo en WindowServer deja la pantalla negra unos minutos |
 | No Man's Sky con MetalFX | arreglo 19dd6615 instalado, sin probar en el juego |
 | Cuadros negros en Strata | causa sin determinar |
-| Cierres de Brave y Terminal (23-dic) | copia dañada en RAM de un bloque de la caché del sistema; causa sin demostrar. reinicio25 cierra dos huecos del driver; falta la prueba con carga grande de RAM |
-| Cambio de Hz o resolución, gamma y vídeo a ojo | sin probar desde reinicio24 |
 | HiDPI | apagado, sin probar |
-| Audio HDMI | funciona (reinicio26, activado a mano); el encendido automático, sin validar físicamente |
-| Recuperación del escritorio tras un fallo de GPU | sin probar |
 | Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) | sin resolver |
-| CUPTI (perfilado CUDA) | causa muy probable hallada (la versión 12.9 no conoce la RTX 5050); la 13.0.85 está preparada con `NVG_TOOLKIT_CUPTI=13`, no validada físicamente ([CUDA-UVM](docs/CUDA-UVM.md)) |
+| CUPTI (perfilado CUDA) | causa muy probable hallada; arreglo preparado, no validado físicamente ([CUDA-UVM](docs/CUDA-UVM.md)) |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **Sin validar físicamente** (falta hardware o prueba): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head y multi-GPU.
-**Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio25 solo se ha repetido en lo que cubren la tanda y la prueba de CUDA de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
+**Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio26 solo se ha repetido en lo que cubren la tanda y las pruebas de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
 
 | Área | Probado | Dónde |
 |---|---|---|
@@ -47,12 +48,14 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Metal | compute, render, mesh, tile shading (con MSAA), argument buffers, ICB, teselación, MetalFX y DLSS SR/DLAA (en sondas), ray tracing 58/58 en las apps que crean estructuras de aceleración | sondas de reinicio15–24 |
 | Apps | Ajedrez, un vídeo, Asphalt 8, Angry Birds, Terminal | reinicio16–18 |
 | OpenGL y Vulkan | GL de NVIDIA para las apps; Vulkan propietario y MoltenVK redirigido | tandas hasta reinicio20 |
-| Vídeo | decodificación H.264/HEVC igual que por software | tandas hasta reinicio20 |
+| Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
+| Audio | sonido por HDMI (activación por pasos) | reinicio26 |
+| Energía | pantalla apagada/encendida 3/3, dormir y despertar (GPU) | reinicio26 |
 | CUDA | tanda completa 37 PASS (reinicio15); OptiX; siete librerías con prueba básica (reinicio17); `test-backend-ops` 24 832/24 832 (reinicio25) | 620.85.02 |
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
-**Lo que no está implementado o no se ha validado** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Lo principal: multimonitor, DSC, VRR y multi-GPU (falta hardware); HiDPI, HDR visto en el monitor, audio por HDMI/DP, RTD3 y arranque desde el disco interno; texturas dispersas, mapas de tasa de rasterización, `presentedTime`, desenfoque de movimiento en ray tracing y Metal 4 (solo macOS 26). Safari solo tiene un extra experimental, sin validar. Frame Generation no se hará.
+**Lo que no está implementado o no se ha validado** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Lo principal: multimonitor, DSC, VRR y multi-GPU (falta hardware); HiDPI, HDR visto en el monitor, audio por DisplayPort, RTD3 y arranque desde el disco interno; texturas dispersas, mapas de tasa de rasterización, `presentedTime`, desenfoque de movimiento en ray tracing y Metal 4 (solo macOS 26). Safari solo tiene un extra experimental, sin validar. Frame Generation no se hará.
 
 Durante el arranque la pantalla queda negra, sin la manzana. **Nada se da por operativo sin validación física**.
 
@@ -221,7 +224,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 ## 5. Pruebas
 
 - **CI de host** (`.github/workflows/host-tests.yml`, Linux, sin GPU): ABI y runtime, `nvg-core` de NVGMetal, NVGA (núcleo, RM, vtables), NVGFB contra las cabeceras KAPI, `ukc` con ASan/UBSan, UVM y conformidad de la capa XNU contra el RM real como Mach-O. En local: `bash kernel/accel/host/run_host.sh`, `bash kernel/nvgfb/host/run_host_tests.sh <ogkm> <out>`, `sh metal/core/test_core.sh`, `bash tools/build-independent.sh test`.
-- **Virtual Lab** ([docs/VIRTUAL-LAB.md](docs/VIRTUAL-LAB.md), `.github/workflows/virtual-lab.yml`): simulaciones host-side etiquetadas `SIMULATED` para ciclo RM/GSP, presupuesto VRAM, UVM sintético, fences y diez rutas de fallo. No accede a hardware y nunca cuenta como prueba K1.
+- **Virtual Lab** ([docs/historico/VIRTUAL-LAB.md](docs/historico/VIRTUAL-LAB.md), `.github/workflows/virtual-lab.yml`): simulaciones host-side etiquetadas `SIMULATED` para ciclo RM/GSP, presupuesto VRAM, UVM sintético, fences y diez rutas de fallo. No accede a hardware y nunca cuenta como prueba K1.
 - **En la tarjeta** (solo K1): `tools/tanda_final.sh pruebas` (`tools/tanda/NN-*.sh`, una línea `CHECK PASS|FAIL|SKIP` por función en `k1-results/tanda-<fecha>/checks.txt`), `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `tools/cuinit/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
 - **Píxeles de apps reales** (en el Mac, con el cerrojo `~/xnu-nvg-work/.gpu-lock`): `tools/pixeles/apps_pixeles.sh [escenas]` deja `k1-results/pixeles-<fecha>/checks.txt` ([tools/pixeles/README.md](tools/pixeles/README.md)). Test de host: `sh tools/pixeles/test_pixeles.sh`.
 - **Medición** (`tools/medicion`, [README](tools/medicion/README.md)): `nvg-gpu` lee el NVML de NVIDIA (potencia, relojes, temperatura), y hay herramientas de FPS, pipelines, eventos, VT, GL y VRAM con llama.cpp. Se compilan con `tools/medicion/compilar.sh`.
