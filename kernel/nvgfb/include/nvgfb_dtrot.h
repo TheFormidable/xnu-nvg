@@ -77,6 +77,16 @@ static inline int nvgfb_dtrot_verdict(const struct nvgfb_dtrot_req *r, const str
     return idx;
 }
 
+/* A timing that is neither turned nor scaled is one of the plain modes again (the verdict found its raster and clock in
+ * them). Listed a second time, macOS gives it the "default mode" mark, CoreGraphics keeps only the plain id, and no mode
+ * it has is the default: Settings > Displays never loads ("_defaultMode is nil", reinicio22 and 24 with HDR10, 24-dic).
+ * Accept it in validateDetailedTiming (rotations are built from it), but do not list it. */
+static inline int nvgfb_dt_repeats_plain(const struct nvgfb_dtrot_req *r)
+{
+    return !(r->scaler_flags & NVGFB_SCALE_ROTATE_MASK) &&
+           ((!r->h_scaled && !r->v_scaled) || (r->h_scaled == r->h_active && r->v_scaled == r->v_active));
+}
+
 /* HiDPI without being asked (no nvgfbhidpi boot-arg): 4K and wider, or 1440p-class at 150 pixels per inch or more
  * (nat_w and width_mm: the EDID's preferred width and image width; 0 mm = not given). macOS does the same: scaled
  * HiDPI sizes are for dense panels, not for a 1080p or 27" 1440p desktop monitor. */
