@@ -44,7 +44,7 @@ lanza en el Mac (no es seguro según la segunda lectura, y un `PASS` no exculpa)
   USB guardada en caché.
 - Revisado además, sin hueco: `prepare` a medias y `complete` en XNU (`IOMemoryDescriptor.cpp`), cierre de RMT y UVM con
   llamadas en curso, y PA4: registro por plano, desmapeo antes de soltar y olvido al reusar un id de superficie.
-- En reinicio25, a 1 h 40 min del arranque, tras 9,9 GB de carga y la tanda CUDA: 1.206.456 páginas (4,7 GiB) en RAM
+- En reinicio25, a 1 h 40 min del arranque, tras 9,9 GB de carga y la tanda CUDA: 1.206.456 páginas (4,6 GiB) en RAM
   comprobadas contra la firma de Apple, **0 malas**.
 
 `tools/ramhash/vigilar.sh` repite esa comprobación cada 2 minutos mientras se prueba otra cosa. Si algo daña una página, dice
