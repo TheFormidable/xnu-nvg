@@ -50,7 +50,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Vídeo | decodificación H.264/HEVC igual que por software | tandas hasta reinicio20 |
 | CUDA | tanda completa 37 PASS (reinicio15); OptiX; siete librerías con prueba básica (reinicio17); `test-backend-ops` 24 832/24 832 (reinicio25) | 620.85.02 |
 
-Cifras antiguas, medidas con 620.70.06 y no repetidas: Minecraft ~1000 FPS según el contador del juego (sin resolución ni escena anotadas) y VRAM en reposo 1202 MiB.
+Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
 **Lo que no está implementado o no se ha validado** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Lo principal: multimonitor, DSC, VRR y multi-GPU (falta hardware); HiDPI, HDR visto en el monitor, audio por HDMI/DP, RTD3 y arranque desde el disco interno; texturas dispersas, mapas de tasa de rasterización, `presentedTime`, desenfoque de movimiento en ray tracing y Metal 4 (solo macOS 26). Safari solo tiene un extra experimental, sin validar. Frame Generation no se hará.
 
