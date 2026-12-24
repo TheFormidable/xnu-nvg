@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "nvgfb_gc.h"
+#include "nvgfb_cursor_scale.h"
 
 static void zz(void *p, unsigned long n) { unsigned char *c = (unsigned char *)p; while (n--) *c++ = 0; }
 
@@ -300,6 +301,46 @@ static int cursor_plane(struct nvgfb_dev *d, struct nvgfb_gc *g)
     return 1;
 }
 
+/* Raster and desktop of the lit head; equal when nothing is scaled or the head is off. */
+static void cursor_scale(const struct nvgfb_dev *d, NvU32 *rw, NvU32 *rh, NvU32 *dw, NvU32 *dh)
+{
+    *rw = *rh = *dw = *dh = 0;
+    if (!gc_lit(d)) return;
+    const struct nvgfb_mode *m = &d->disp[d->active_disp].modes[d->mode];
+    *rw = *dw = m->width; *rh = *dh = m->height;
+    if (d->rot == NVKMS_ROTATION_0) nvgfb_desk_dims(d, m, dw, dh);
+}
+
+/* Writes the kept image to the plane at the size the current mode needs. 0, or -1 when it does not fit. */
+static int cursor_repack(const struct nvgfb_dev *d, struct nvgfb_gc *g)
+{
+    const NvU32 *img = g->c_src;
+    NvU32 w = g->c_w, h = g->c_h;
+    cursor_scale(d, &g->c_rw, &g->c_rh, &g->c_dw, &g->c_dh);
+    g->c_phx = g->c_hx; g->c_phy = g->c_hy;
+    const NvU32 nw = nvgfb_cursor_len(w, g->c_rw, g->c_dw), nh = nvgfb_cursor_len(h, g->c_rh, g->c_dh);
+    /* an image that would outgrow the plane keeps its size */
+    if ((nw != w || nh != h) && nw <= g->cdim && nh <= g->cdim && nvgfb_cursor_resample(g->c_tmp, nw, nh, img, w, h)) {
+        g->c_phx = (NvU32)((NvU64)g->c_hx * g->c_rw / g->c_dw);
+        g->c_phy = (NvU32)((NvU64)g->c_hy * g->c_rh / g->c_dh);
+        img = g->c_tmp; w = nw; h = nh;
+    }
+    if (nvgfb_cursor_pack((NvU32 *)g->ckva, g->cdim, img, w, h)) return -1;
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    return 0;
+}
+
+/* Where the image origin goes on the raster: the hot spot is what scales, then the image hangs from it. */
+static void cursor_dst(const struct nvgfb_gc *g, NvS32 *x, NvS32 *y)
+{
+    NvS64 px = g->c_x, py = g->c_y;
+    if (g->c_dw && g->c_dh && (g->c_dw != g->c_rw || g->c_dh != g->c_rh)) {
+        px = (px + (NvS64)g->c_hx) * (NvS64)g->c_rw / (NvS64)g->c_dw - (NvS64)g->c_phx;
+        py = (py + (NvS64)g->c_hy) * (NvS64)g->c_rh / (NvS64)g->c_dh - (NvS64)g->c_phy;
+    }
+    *x = (NvS32)px; *y = (NvS32)py;
+}
+
 /* Sends the cursor: the position always, the surface when `name_surface` or when what shows changes. */
 static enum nvgfb_status cursor_commit(struct nvgfb_dev *d, struct nvgfb_gc *g, int image_changed)
 {
@@ -320,7 +361,9 @@ static enum nvgfb_status cursor_commit(struct nvgfb_dev *d, struct nvgfb_gc *g, 
         cr->compParams.surfaceAlpha = 0;
         cr->flags.surfaceChanged = NV_TRUE;
     }
-    cr->dstX = nvgfb_cursor_clamp(g->c_x); cr->dstY = nvgfb_cursor_clamp(g->c_y);
+    NvS32 dx, dy;
+    cursor_dst(g, &dx, &dy);
+    cr->dstX = nvgfb_cursor_clamp(dx); cr->dstY = nvgfb_cursor_clamp(dy);
     cr->flags.dstXYChanged = NV_TRUE;
     s = gc_commit(d, &fr);
     if (s != NVGFB_OK || fr != NV_KMS_FLIP_RESULT_SUCCESS) {
@@ -333,15 +376,18 @@ static enum nvgfb_status cursor_commit(struct nvgfb_dev *d, struct nvgfb_gc *g, 
     return NVGFB_OK;
 }
 
-enum nvgfb_status nvgfb_gc_cursor_image(struct nvgfb_dev *d, const NvU32 *argb, NvU32 w, NvU32 h)
+enum nvgfb_status nvgfb_gc_cursor_image(struct nvgfb_dev *d, const NvU32 *argb, NvU32 w, NvU32 h,
+                                        NvU32 hx, NvU32 hy)
 {
     struct nvgfb_gc *g;
     enum nvgfb_status s;
     if (!d || !d->gc || !argb) return NVGFB_ERR_ARGS;
     g = d->gc;
     if (!cursor_plane(d, g)) return NVGFB_ERR_UNSUPPORTED;
-    if (nvgfb_cursor_pack((NvU32 *)g->ckva, g->cdim, argb, w, h)) { nvgfb_gc_cursor_drop_image(d); return NVGFB_ERR_SIZE; }
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    if (!w || !h || w > g->cdim || h > g->cdim) { nvgfb_gc_cursor_drop_image(d); return NVGFB_ERR_SIZE; }
+    for (NvU32 i = 0; i < w * h; i++) g->c_src[i] = argb[i];
+    g->c_w = w; g->c_h = h; g->c_hx = hx; g->c_hy = hy;
+    if (cursor_repack(d, g)) { nvgfb_gc_cursor_drop_image(d); return NVGFB_ERR_SIZE; }
     g->c_have_image = 1;
     s = cursor_commit(d, g, 1);
     if (s != NVGFB_OK && gc_lit(d)) { g->c_have_image = 0; cursor_commit(d, g, 0); return NVGFB_ERR_UNSUPPORTED; }
@@ -380,8 +426,10 @@ void nvgfb_gc_decorate(const struct nvgfb_dev *d, struct NvKmsKapiHeadRequestedC
         h->cursorRequestedConfig.surface = g->csurf;
         h->cursorRequestedConfig.compParams.compMode = NVKMS_COMPOSITION_BLENDING_MODE_PREMULT_ALPHA;
         h->cursorRequestedConfig.compParams.surfaceAlpha = 0;
-        h->cursorRequestedConfig.dstX = nvgfb_cursor_clamp(g->c_x);
-        h->cursorRequestedConfig.dstY = nvgfb_cursor_clamp(g->c_y);
+        NvS32 dx, dy;
+        cursor_dst(g, &dx, &dy);
+        h->cursorRequestedConfig.dstX = nvgfb_cursor_clamp(dx);
+        h->cursorRequestedConfig.dstY = nvgfb_cursor_clamp(dy);
     }
 }
 
@@ -412,6 +460,12 @@ void nvgfb_gc_modeset_done(struct nvgfb_dev *d)
     g = d->gc;
     g->c_shown = (g->csurf && g->c_have_image && g->c_visible) ? g->csurf : 0;
     g->c_shown_known = 1;
+    /* a new raster or desktop: macOS need not send the image again, so size the kept one and send it */
+    if (!g->c_have_image || !g->csurf || !gc_lit(d)) return;
+    NvU32 rw, rh, dw, dh;
+    cursor_scale(d, &rw, &rh, &dw, &dh);
+    if (rw == g->c_rw && rh == g->c_rh && dw == g->c_dw && dh == g->c_dh) return;
+    if (!cursor_repack(d, g)) cursor_commit(d, g, 1);
 }
 
 void nvgfb_gc_release(struct nvgfb_dev *d)

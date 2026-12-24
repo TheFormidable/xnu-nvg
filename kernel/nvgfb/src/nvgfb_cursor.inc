@@ -70,7 +70,8 @@ IOReturn NVGFramebuffer::gCursorImage(OSObject *o, void *args, void *, void *, v
     const bool converted = fb->convertCursorImage(a->image, &d, &ci);
     /* the converted image is packed at its own width; the core wants it tightly packed w x h */
     if (converted && ci.cursorWidth && ci.cursorHeight && ci.cursorWidth <= NVGFB_CURSOR_MAX_DIM && ci.cursorHeight <= NVGFB_CURSOR_MAX_DIM) {
-        enum nvgfb_status s = nvgfb_gc_cursor_image(fb->fD, staging, ci.cursorWidth, ci.cursorHeight);
+        enum nvgfb_status s = nvgfb_gc_cursor_image(fb->fD, staging, ci.cursorWidth, ci.cursorHeight,
+                                                      ci.cursorHotSpotX, ci.cursorHotSpotY);
         a->rc = s == NVGFB_OK ? kIOReturnSuccess : kIOReturnUnsupported;
         static UInt32 n;
         if (n++ < 3) FBLOG("cursor image %ux%u hot %u,%u: %s", (unsigned)ci.cursorWidth, (unsigned)ci.cursorHeight,

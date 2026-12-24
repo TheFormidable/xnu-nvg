@@ -6,6 +6,7 @@
  * selected OGKM KAPI, with a recording test double. It does NOT prove anything about the display engine.
  */
 #include "nvgfb_gc.h"
+#include "nvgfb_cursor_scale.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -175,20 +176,20 @@ static void t_cursor(void)
     NvU32 i;
     const struct NvKmsKapiCursorRequestedConfig *cr;
     for (i = 0; i < 32 * 32; i++) px[i] = 0xff00ff00u;
-    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32) == NVGFB_ERR_ARGS);              /* not attached */
+    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32, 0, 0) == NVGFB_ERR_ARGS);              /* not attached */
     nvgfb_gc_attach(d, g);
     d->caps.cursor_comp_modes = 0;
-    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32) == NVGFB_ERR_UNSUPPORTED && F.mem == 0);
+    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32, 0, 0) == NVGFB_ERR_UNSUPPORTED && F.mem == 0);
     d->caps.cursor_comp_modes = 1u << NVKMS_COMPOSITION_BLENDING_MODE_PREMULT_ALPHA;
     d->caps.cursor_formats = 0;
-    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32) == NVGFB_ERR_UNSUPPORTED);
+    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32, 0, 0) == NVGFB_ERR_UNSUPPORTED);
     d->caps.cursor_formats = 1ull << NvKmsSurfaceMemoryFormatA8R8G8B8;
     d->caps.max_cursor = 16;
-    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32) == NVGFB_ERR_UNSUPPORTED);
+    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32, 0, 0) == NVGFB_ERR_UNSUPPORTED);
     d->caps.max_cursor = 256;
     F.applies = F.commits = 0;
     /* image while hidden: stored, plane made, a commit that names no surface yet */
-    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32) == NVGFB_OK && g->cdim == 256 && g->csurf && g->c_have_image);
+    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32, 0, 0) == NVGFB_OK && g->cdim == 256 && g->csurf && g->c_have_image);
     CHECK(F.lastsp.format == NvKmsSurfaceMemoryFormatA8R8G8B8 && F.lastsp.width == 256 && F.lastsp.planes[0].pitch == 1024);
     CHECK(((NvU32 *)g->ckva)[0] == 0xff00ff00u && ((NvU32 *)g->ckva)[32] == 0);
     cr = &F.last.headRequestedConfig[1].cursorRequestedConfig;
@@ -210,15 +211,15 @@ static void t_cursor(void)
       nvgfb_gc_decorate(d, &c.headRequestedConfig[1]);
       CHECK(c.headRequestedConfig[1].cursorRequestedConfig.surface == g->csurf && c.headRequestedConfig[1].cursorRequestedConfig.dstX == 7); }
     /* a new image names the surface again */
-    CHECK(nvgfb_gc_cursor_image(d, px, 16, 16) == NVGFB_OK && cr->flags.surfaceChanged && cr->surface == g->csurf);
+    CHECK(nvgfb_gc_cursor_image(d, px, 16, 16, 0, 0) == NVGFB_OK && cr->flags.surfaceChanged && cr->surface == g->csurf);
     CHECK(((NvU32 *)g->ckva)[16] == 0);                                           /* the old image is cleared */
     /* a refused commit: the image is dropped */
     F.refuse_commit = 1;
-    CHECK(nvgfb_gc_cursor_image(d, px, 16, 16) == NVGFB_ERR_UNSUPPORTED && !g->c_have_image && g->cursor_fails >= 1);
+    CHECK(nvgfb_gc_cursor_image(d, px, 16, 16, 0, 0) == NVGFB_ERR_UNSUPPORTED && !g->c_have_image && g->cursor_fails >= 1);
     F.refuse_commit = 0;
-    CHECK(nvgfb_gc_cursor_image(d, px, 300, 300) == NVGFB_ERR_SIZE && !g->c_have_image);
+    CHECK(nvgfb_gc_cursor_image(d, px, 300, 300, 0, 0) == NVGFB_ERR_SIZE && !g->c_have_image);
     nvgfb_gc_cursor_state(d, 1, 1, NV_TRUE);
-    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32) == NVGFB_OK);
+    CHECK(nvgfb_gc_cursor_image(d, px, 32, 32, 0, 0) == NVGFB_OK);
     nvgfb_gc_cursor_drop_image(d);
     CHECK(!g->c_have_image && cr->surface == NULL && cr->flags.surfaceChanged);
     /* head off: nothing is sent */
@@ -226,6 +227,35 @@ static void t_cursor(void)
     { int before = F.applies; CHECK(nvgfb_gc_cursor_state(d, 9, 9, NV_TRUE) == NVGFB_ERR_UNSUPPORTED && F.applies == before); }
     nvgfb_gc_release(d);
     CHECK(F.surf == 0 && F.mem == 0 && F.maps == 0);
+    free(g); free(d);
+}
+
+/* HiDPI: a 3840x2160 desktop on the 1920x1080 raster; the plane is on the raster. */
+static void t_cursor_hidpi(void)
+{
+    struct nvgfb_dev *d = mkdev(1);
+    struct nvgfb_gc *g = calloc(1, sizeof *g);
+    static NvU32 px[64 * 64];
+    const struct NvKmsKapiCursorRequestedConfig *cr = &F.last.headRequestedConfig[1].cursorRequestedConfig;
+    NvU32 i;
+    for (i = 0; i < 64 * 64; i++) px[i] = 0xffffffffu;
+    nvgfb_gc_attach(d, g);
+    d->desk_w = 3840; d->desk_h = 2160;
+    CHECK(nvgfb_gc_cursor_image(d, px, 64, 64, 10, 20) == NVGFB_OK);
+    CHECK(((NvU32 *)g->ckva)[31] == 0xffffffffu && ((NvU32 *)g->ckva)[32] == 0 && ((NvU32 *)g->ckva)[32 * 256] == 0);
+    CHECK(g->c_phx == 5 && g->c_phy == 10);
+    /* hot spot at desktop (210,120) -> raster (105,60); origin = that minus the scaled hot spot */
+    CHECK(nvgfb_gc_cursor_state(d, 200, 100, NV_TRUE) == NVGFB_OK && cr->dstX == 100 && cr->dstY == 50);
+    /* back to a plain desktop: the same image at its own size, the position unscaled */
+    d->desk_w = d->desk_h = 0;
+    nvgfb_gc_modeset_done(d);
+    CHECK(((NvU32 *)g->ckva)[63] == 0xffffffffu && ((NvU32 *)g->ckva)[63 * 256] == 0xffffffffu);
+    CHECK(cr->dstX == 200 && cr->dstY == 100 && cr->flags.surfaceChanged);
+    d->desk_w = 3840; d->desk_h = 2160;
+    nvgfb_gc_modeset_done(d);
+    CHECK(((NvU32 *)g->ckva)[32] == 0 && cr->dstX == 100 && cr->dstY == 50);
+    CHECK(nvgfb_cursor_len(56, 3840, 5120) == 42 && nvgfb_cursor_len(1, 1000, 8000) == 1);
+    nvgfb_gc_release(d);
     free(g); free(d);
 }
 
@@ -259,7 +289,7 @@ int main(void)
     T.versionString = NVGFB_KAPI_VERSION;
     T.allocateMemory = f_amem; T.freeMemory = f_fmem; T.mapMemory = f_map; T.unmapMemory = f_unmap;
     T.createSurface = f_csurf; T.destroySurface = f_dsurf; T.applyModeSetConfig = f_apply;
-    t_pure(); t_gamma(); t_cursor(); t_vrr();
+    t_pure(); t_gamma(); t_cursor(); t_cursor_hidpi(); t_vrr();
     printf("nvgfb gc: %d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

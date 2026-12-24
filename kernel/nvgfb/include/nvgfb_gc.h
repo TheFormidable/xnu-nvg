@@ -62,7 +62,13 @@ struct nvgfb_gc {
     struct NvKmsKapiMemory *cmem; void *ckva; struct NvKmsKapiSurface *csurf; NvU32 cdim;
     NvU8   c_have_image, c_visible, c_shown_known;
     struct NvKmsKapiSurface *c_shown;
-    NvS32  c_x, c_y;
+    NvS32  c_x, c_y;                            /* image origin as IOKit gives it: desktop pixels */
+    /* The plane is on the raster, so on a scaled desktop the image and the position are sized by raster/desktop. */
+    NvU32  c_w, c_h, c_hx, c_hy;                /* the image and hot spot as given */
+    NvU32  c_rw, c_rh, c_dw, c_dh;              /* raster and desktop the plane was last packed for */
+    NvU32  c_phx, c_phy;                        /* hot spot on the plane */
+    NvU32  c_src[NVGFB_CURSOR_MAX_DIM * NVGFB_CURSOR_MAX_DIM];   /* kept to size it again after a mode change */
+    NvU32  c_tmp[NVGFB_CURSOR_MAX_DIM * NVGFB_CURSOR_MAX_DIM];
     NvU64  cursor_commits, cursor_fails;
     NvU8   vrr_on;                              /* variable refresh requested for the head (a display that supports it) */
 };
@@ -85,11 +91,12 @@ enum nvgfb_status nvgfb_gc_set_gamma(struct nvgfb_dev *d, NvU32 channels, NvU32 
  * modesets (nvgfb_gc_decorate). */
 enum nvgfb_status nvgfb_gc_set_vrr(struct nvgfb_dev *d, NvBool on);
 
-/* The cursor image (straight ARGB, w x h), its plane made on first use. NVGFB_ERR_UNSUPPORTED when the device cannot
+/* The cursor image (straight ARGB, w x h, hot spot hx,hy), its plane made on first use. NVGFB_ERR_UNSUPPORTED when the device cannot
  * show a premultiplied A8R8G8B8 cursor of that size. */
-enum nvgfb_status nvgfb_gc_cursor_image(struct nvgfb_dev *d, const NvU32 *argb, NvU32 w, NvU32 h);
+enum nvgfb_status nvgfb_gc_cursor_image(struct nvgfb_dev *d, const NvU32 *argb, NvU32 w, NvU32 h,
+                                        NvU32 hx, NvU32 hy);
 void nvgfb_gc_cursor_drop_image(struct nvgfb_dev *d);
-/* Position and visibility; a move sends the position alone, the surface only when it changes. */
+/* Position (image origin, desktop pixels) and visibility; a move sends the position alone, the surface only when it changes. */
 enum nvgfb_status nvgfb_gc_cursor_state(struct nvgfb_dev *d, NvS32 x, NvS32 y, NvBool visible);
 
 #ifdef __cplusplus
