@@ -10,6 +10,7 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 | `19dd6615`, `7e66b14b` | libnvg_abi: tablas de objetos, binds y genéricos a 262144 (No Man's Sky) | prueba de host; `19dd6615` compila en el Mac | no |
 | `d782c668` | NVGA: 8 plazas llenas completa la transacción, libera semáforos al parar y retiene el portador de RMT | leído; CI compila el kext | no |
 | `4c41f857` | NVGA: `sudo sysctl debug.nvga_dumpsurf=1` escribe el estado de las capas (fondo negro) | leído; CI compila el kext | no |
+| `d949cda4` | NVGMetal: expone las cifras del asignador, prueba y análisis de memoria agotada; sin arreglo nuevo | leído; prueba de host | no |
 | `4962e250` | NVGA: traza de las capas grandes (fondo negro de Strata), sin cambio de comportamiento | leído | no |
 
 Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
