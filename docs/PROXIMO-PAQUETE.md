@@ -14,6 +14,9 @@ Base: reinicio24 (`f150e897`), instalado. reinicio25 está en `build/reinicio25-
 - Troceo de NVGA y NVGFB en `.inc` (`4ff449eb`, `bae89de4`), sin cambio de conducta: validar con arranque y Pantallas como antes.
 - Captura sin cerrojo (A1): sigue apagada; se valida con el boot-arg `nvgapounlocked=1` y `tools/tanda/38-acc-captura.sh`.
 - Detector de RAM dañada (`f06cbdf`, `tools/ramhash`; solo lee, sin GPU ni sudo): nada más arrancar, en otra ventana, `tools/ramhash/vigilar.sh 120` durante todas las pruebas. Bien: «MAL: 0» en cada pasada. Si se para con «MAL: entre A y B»: parar las pruebas, copiar la carpeta que imprime antes de reiniciar y pasarla al hilo de la RAM.
+- Recuperación de la GPU (`bfef4c0e`, NVG_GATE): `metal/core/test_core.sh`; en tarjeta se valida al probar la recuperación, con Isaac delante.
+- Safari (`37d128be`, método 264): `sudo metal/install/nvgmetal_safari.sh install` y abrir una página WebGL. Pide Filesystem Protections apagadas: opcional y aparte, lo decide Isaac.
+- Fuera de este paquete: aviso de sincronización en `test_pkg_textures` (lo mira NVGMetal) y limpieza PC2/PC10/PC11.
 
 ## Probado en reinicio25 (24-dic)
 
