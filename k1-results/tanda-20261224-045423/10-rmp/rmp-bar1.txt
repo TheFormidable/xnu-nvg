@@ -1,0 +1,3 @@
+2026-12-24 04:45:40.190 Df kernel[0:350] [    1.190628]: NVRM: BAR1 placement: host bridge window 0x840000000-0x7fffffffff, slot 0x7c00000000 (auto)
+2026-12-24 04:45:40.194 Df kernel[0:120] [    1.193958]: NVRM: BAR1 placement: 256 MiB at 0x840000000 -> 8192 MiB at 0x7c00000000; bridge window 0x840000000-0x851ffffff -> 0x7c00000000-0x7e01ffffff
+2026-12-24 04:45:40.194 Df kernel[0:350] [    1.194007]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000

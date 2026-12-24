@@ -1,0 +1,16 @@
+compilar 0 s
+lanczos 4 s
+bc3 3 s
+tgmem 3 s
+fcx 3 s
+buftex 3 s
+binst 4 s
+mfxrun 3 s
+yuv422 3 s
+upasync 3 s
+pretrans 7 s
+fpslimit 4 s
+cigris 4 s
+bgra RELOADED_Tutorial_Wingman_1920x1080_30fp 6 s
+vtref RELOADED_Tutorial_Wingman_1920x1080_30fp 5 s
+vtref iuno 10 s
