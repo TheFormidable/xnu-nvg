@@ -25,13 +25,10 @@ Riesgos a mirar:
 
 ## Al volver al Mac
 
-1. **Registros de los cierres de Brave y Terminal** (23-dic ~21:41), cuanto antes porque el sistema los borra. Solo lee:
-   ```
-   cd ~/xnu-nvg-work/wt-diario && git pull -q && ./k1-results/reinicio24-cierres/recoger.sh
-   ```
-   El resumen queda en el portapapeles.
+1. **Reconectar** las dos carpetas (`claude remote-control` en `~/xnu-nvg` y en `~/xnu-nvg-work`). Los registros de los cierres de Brave y Terminal (23-dic ~21:41) los recoge, solo lectura, el hilo «Averiguar por qué se cerraron Brave y Terminal», cuanto antes porque el sistema los borra. Sin `git pull` en `~/xnu-nvg`: ese clon es anterior a la reescritura del historial del 22-dic y traería de vuelta lo borrado. Si hace falta `k1-results/reinicio24-cierres/recoger.sh`, se baja suelto a una carpeta aparte.
 2. **Tanda completa en reinicio24** (unos 4 min, con cerrojo, sin apagar la pantalla). No se sabe si la del 23-dic llegó a empezar.
 3. **Empaquetar**, solo después de 1 y 2 y si no sale nada nuevo que arreglar:
+   Antes, comprobar que `wt-diario` no cuelga del clon antiguo.
    `tools/reinicio.sh compilar reinicio25 reinicio24 f150e897`, sondas, `vramgate` y `~/Desktop/volver24.command`.
 
 Instalar lo decide Isaac:
