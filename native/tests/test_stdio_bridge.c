@@ -61,10 +61,10 @@ int main(void){
     assert(nvg_fread(text,1,sizeof(text),f)==10&&nvg_feof(f)&&!nvg_ferror(f));
     assert(!nvg_fclose(f));
     f=nvg_fopen64(path,"ab");assert(f&&nvg_fwrite("!",1,1,f)==1&&!nvg_fclose(f));
+    {FILE *t=nvg_fopen64(path,"rt");assert(t);assert(!fclose(t));}   /* glibc ignores "t" */
     assert(!unlink(path));
     assert(!nvg_fopen64(path,"r")&&*e==2);
     assert(!nvg_fopen64(path,"re")&&*e==22);
-    {FILE *t=nvg_fopen64(path,"rt");assert(t);assert(!fclose(t));}   /* glibc ignores "t" */
     {   /* /proc/meminfo: the host's memory in the Linux format (the driver sizes its system-memory heap from MemTotal) */
         FILE *mi=nvg_fopen64("/proc/meminfo","r");char line[160];unsigned long long total=0,avail=0;
         assert(mi);
