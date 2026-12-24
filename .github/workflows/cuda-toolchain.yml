@@ -39,6 +39,8 @@ jobs:
           done
       - name: Un núcleo con __cluster_dims__ no compila en silencio
         run: bash native/cuda/tools/test_cluster_dims.sh
+      - name: La coma flotante, como el compilador de NVIDIA
+        run: bash native/cuda/tools/test_fast_math.sh
       - name: El ejemplo sin tarjeta (informativo, debe decir REFUSED y terminar)
         continue-on-error: true
         run: |
@@ -141,6 +143,8 @@ jobs:
           perl -e 'alarm shift; exec @ARGV' 120 "$B/sm120a/example" && rc=0 || rc=$?; echo "rc=$rc"; [ $rc = 4 ]
       - name: Un núcleo con __cluster_dims__ no compila en silencio
         run: bash native/cuda/tools/test_cluster_dims.sh
+      - name: La coma flotante, como el compilador de NVIDIA
+        run: bash native/cuda/tools/test_fast_math.sh
       - name: llama.cpp sin modificar, para sm_120
         run: |
           L=$RUNNER_TEMP/llama.cpp; c=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)

@@ -11,6 +11,8 @@
 #     to themselves) and, on macOS, no chained fixups (Apple's ld fails on objects that carry device code).
 #   - nvcc options clang does not know are translated. The ones that need nvlink, which does not exist here, are
 #     refused by name.
+#   - Floating point as NVIDIA's compiler does it: -use_fast_math without reordering sums, and the correctly rounded
+#     square root without it (from clang 21 on).
 # What the command line already chooses (--cuda-path, -isysroot, -nostdinc++, an rpath) is not chosen again.
 # Environment: NVG_CUDA_CLANG, the clang++ to run (one with the NVPTX target; Apple's has none). Without it, the one
 #              tools/xnvg-cuda setup chose for the tree (its llvm link), or downloaded next to it (../cuda-build/LLVM-*).
@@ -21,7 +23,7 @@ clang=${NVG_CUDA_CLANG:-}
 if [ -z "$clang" ]; then for c in "$top"/../cuda-build/LLVM-*/bin/clang++; do [ -x "$c" ] && { clang=$c; break; }; done; fi
 [ -n "$clang" ] && [ -x "$clang" ] || { echo "$me: no clang++ with the NVPTX target (NVG_CUDA_CLANG, or the one tools/xnvg-cuda setup downloads)" >&2; exit 2; }
 
-out=(); archs=(); cuda=0; src=0; inputs=0; nolink=0; sdk=; have_path=0; have_list=0; have_nostdinc=0
+out=(); archs=(); cuda=0; src=0; inputs=0; nolink=0; sdk=; have_path=0; have_list=0; have_nostdinc=0; fast=0; clang_fast=0
 arch() {   # a device architecture as nvcc or clang names it; "native" and "all" mean the default here
   local x=$1 y
   case $x in compute_[0-9]*) x=sm_${x#compute_} ;; sm_[0-9]*) ;; *) return 0 ;; esac
@@ -39,9 +41,9 @@ while [ $# -gt 0 ]; do
     -Wno-deprecated-gpu-targets|--Wno-deprecated-gpu-targets|-lineinfo|--generate-line-info|-rdc=false|--relocatable-device-code=false) ;;
     -compress-mode=*|--compress-mode=*|-diag-suppress=*|--diag-suppress=*|--threads=*|-ccbin=*|--compiler-bindir=*) ;;
     -diag-suppress|--diag-suppress|--threads|-ccbin|--compiler-bindir) shift ;;
-    # nvcc's fast math is fast division, square root and transcendentals with denormals flushed; inf and NaN keep
-    # their meaning (programs mask with -inf), so not -ffinite-math-only
-    -use_fast_math|--use_fast_math) out+=(-Xarch_device -ffast-math -Xarch_device -fno-finite-math-only) ;;
+    # nvcc's fast math, which is about device code: said below, once it is known that this compiles CUDA
+    -use_fast_math|--use_fast_math) fast=1 ;;
+    -ffast-math|-Ofast|-funsafe-math-optimizations) clang_fast=1; out+=("$a") ;;
     -G|--device-debug) out+=(-g --cuda-noopt-device-debug) ;;
     -Werror) out+=("$a"); case ${1:-} in all-warnings|cross-execution-space-call|reorder|default-stream-launch|missing-launch-bounds|ext-lambda-captures-this|deprecated-declarations) shift ;; esac ;;
     --std) out+=("-std=${1:-}"); shift ;;
@@ -100,6 +102,19 @@ if [ $src = 1 ] && [ $cuda = 1 ]; then
   # clang 20 and later would use their new offloading driver, which links device code with nvlink (NVIDIA ships none
   # for macOS) and packs no PTX: this is the pipeline every clang has, with the PTX next to the device code
   out+=(--no-offload-new-driver -Wno-unknown-cuda-version -include "$top/nvg-compat/nvg_cuda_clang_fix.h")
+  if [ $fast = 1 ]; then
+    # nvcc's fast math is denormals flushed to zero and the approximate division, square root and transcendentals
+    # (clang has the sine, the cosine and the logarithms, not exp or pow). It is not clang's -ffast-math: NVIDIA's
+    # compiler never reorders sums or cancels terms, and programs count on that (compensated sums, masks with -inf)
+    out+=(-Xarch_device -fcuda-flush-denormals-to-zero -Xarch_device -fcuda-approx-transcendentals
+          -mllvm -nvptx-prec-divf32=0 -mllvm -nvptx-prec-sqrtf32=0)
+  elif [ $clang_fast = 0 ]; then
+    # NVIDIA's libdevice takes the correctly rounded square root only when told (__CUDA_PREC_SQRT), and NVIDIA's
+    # compiler tells it unless fast math is on. clang never does: from 21 on it can be made to. An older one cannot,
+    # and its sqrtf is the approximate one
+    v=$("$clang" -dumpversion 2>/dev/null); v=${v%%.*}
+    case $v in ''|*[!0-9]*) ;; *) [ "$v" -lt 21 ] || out+=(-mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1) ;; esac
+  fi
   if [ $mac = 1 ]; then
     # clang takes the macOS SDK's version for CUDA's and would use the old launch ABI: CUDA 12.5 is the newest it knows
     out+=(-D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5)

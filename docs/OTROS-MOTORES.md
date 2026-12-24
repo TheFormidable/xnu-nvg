@@ -79,7 +79,7 @@ En el Mac con la tarjeta (driver 620.85.02) esta guía se repitió entera desde 
 
 El mismo día se actualizaron nuestros módulos del kernel (el driver de NVIDIA es el mismo) y, tras reiniciar, las tres pruebas de la tarjeta se repitieron con lo ya compilado: el ejemplo pasó de las dos formas, `test-backend-ops` dio otra vez 24 832 de 24 832 (13,6 min) y Qwen generó con 31/33 capas a 38,3 t/s. Ningún Xid. Son dos corridas de cada prueba de tarjeta y una sola de preparar y compilar. Las dos velocidades (39,9 y 38,3 t/s) son de una corrida cada una, la segunda con otra compilación en marcha en el Mac: no sirven para comparar arranques, y ninguna se comparó con la de la ruta manual.
 
-**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
+**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta), cualquier tarjeta que no sea la RTX 5050 y la nueva forma de traducir `-use_fast_math` ([coma flotante](#coma-flotante)): lo validado en la tarjeta se compiló con la anterior. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
 ## Qué está validado en la tarjeta
 
@@ -336,7 +336,7 @@ Opciones de `nvcc`, y qué hace con ellas el compilador del árbol:
 
 | Opción de `nvcc` | Aquí |
 | --- | --- |
-| `-use_fast_math` | `-Xarch_device -ffast-math -Xarch_device -fno-finite-math-only`: sin lo segundo se rompen las máscaras con `-inf` |
+| `-use_fast_math` | Lo que hace con ella el compilador de NVIDIA, y solo en el código de tarjeta: denormales a cero y división, raíz cuadrada, seno, coseno y logaritmos aproximados. **No** es el `-ffast-math` de clang, que además reordena sumas ([coma flotante](#coma-flotante)) |
 | `--extended-lambda`, `--expt-relaxed-constexpr` | No hacen falta: clang siempre los admite |
 | `-arch=sm_NN`, `--gpu-architecture`, `-gencode arch=...,code=...` | `--cuda-gpu-arch=sm_NN`, y define `__CUDA_ARCH_LIST__` (ver [Arquitectura de la tarjeta](#arquitectura-de-la-tarjeta)) |
 | `-Xcompiler a,b`, `-Xlinker a,b` | Van al compilador y al enlazador |
@@ -344,6 +344,16 @@ Opciones de `nvcc`, y qué hace con ellas el compilador del árbol:
 | `-ccbin`, `-lineinfo`, `--diag-suppress`, `--threads`, `-compress-mode`, `-Wno-deprecated-gpu-targets`, `-rdc=false` | Se ignoran |
 | `-rdc=true`, `-dc`, `-dlink` (código de dispositivo reubicable) | Error que nombra la opción: necesitan `nvlink`, que no existe para macOS |
 | Otra exclusiva de `nvcc` (`-fmad`, `-Xptxas`...) | Llega a clang, que la rechaza por su nombre |
+
+### Coma flotante
+
+El 23-dic-2026 se comparó, núcleo a núcleo y en Linux, el código de tarjeta que escribe el compilador de NVIDIA (NVRTC 12.9, el mismo de `nvcc`) con el que escribe clang. Salieron tres diferencias en los cálculos con decimales. Las dos primeras las iguala ya la herramienta.
+
+- **`-use_fast_math` no es `-ffast-math`.** El de NVIDIA pone los números denormales a cero y usa la división, la raíz cuadrada y las funciones aproximadas. **Nunca reordena sumas ni cancela términos.** El `-ffast-math` de clang sí: una suma compensada (Kahan) se queda en una suma normal, y `(a + b) - b` en `a`. Hasta ese día la herramienta traducía una opción por la otra. Ahora pide lo mismo que NVIDIA (`-fcuda-flush-denormals-to-zero`, `-fcuda-approx-transcendentals`, `-nvptx-prec-divf32=0` y `-nvptx-prec-sqrtf32=0`), y en los núcleos de prueba salen las mismas operaciones en el mismo orden, salvo las fusiones de la tercera diferencia. La forma antigua (`tools/cuda-llama.sh`, que modifica el CMake de llama.cpp) sigue pasando `-ffast-math`. Queda una diferencia de velocidad: clang solo tiene aproximadas `sinf`, `cosf`, `sincosf`, `logf` y `log2f`. Con `expf`, `exp10f`, `log10f`, `powf`, `tanf` y `tanhf` usa las exactas, que son de 8 a 51 operaciones donde NVIDIA usa de 1 a 3.
+- **La raíz cuadrada, sin `-use_fast_math`.** NVIDIA usa la exacta (`sqrt.rn`). clang usa la aproximada (`sqrt.approx`), porque no le dice a la biblioteca de NVIDIA (libdevice) cuál quiere. A clang 21 y posteriores (aquí, el 23.1.7) la herramienta se lo dice, y sale la exacta. Con el 19.1.7 y el 20.1.7 no hay forma: ahí `sqrtf` puede dar el último bit distinto que con `nvcc`.
+- **Multiplicar y sumar en una sola operación (FMA).** Los dos compiladores juntan `a * b + c` por defecto (`--fmad=true` en `nvcc`, `-ffp-contract=fast` en clang), pero no en los mismos sitios. NVIDIA no junta un producto que se usa dos veces; clang sí. Y clang decide según cómo le quedó cada núcleo: en Basalt, cuatro núcleos hermanos que comparten la misma fórmula salen con 526, 529, 531 y 535 fusiones, y con 527 los cuatro si solo se junta lo escrito en una misma expresión. Si tu motor exige el mismo resultado bit a bit entre dos núcleos, o frente a una referencia de CPU, añade a las opciones de CUDA `-Xarch_device -ffp-contract=on` (junta solo lo escrito en una misma expresión) o `-Xarch_device -ffp-contract=off` (no junta nada: da las mismas operaciones que `--fmad=false`). La herramienta no lo cambia por su cuenta.
+
+Lo comprueba `native/cuda/tools/test_fast_math.sh` con el clang del árbol; pasa en la nube con el 20.1.7 y el 23.1.7. **No validado físicamente:** todo lo que hay validado en la tarjeta se compiló con la traducción anterior. Con la nueva, el código de tarjeta de llama.cpp cambia poco (diez de sus archivos comparados: las mismas clases de operaciones, más los denormales a cero), pero las pruebas en la tarjeta no se han repetido. Tampoco se ha probado que `-ffp-contract=on` arregle las pruebas de [Basalt](#basalt-experimental) que no dan el resultado exacto.
 
 En el código:
 

@@ -14,6 +14,7 @@ cat > "$LL/bin/clang++" <<EOF
 for a in "\$@"; do
   case \$a in
     -print-resource-dir) echo "$LL/lib/clang/\${FAKE_CLANG:-19}"; exit 0;;
+    -dumpversion) echo "\${FAKE_CLANG:-19}.1.7"; exit 0;;
     --print-supported-cpus) echo "Available CPUs for this target:"; echo "  sm_80"; echo "  sm_90"; echo "  sm_90a"; [ "\${FAKE_CLANG:-19}" -lt 20 ] || { echo "  sm_100"; echo "  sm_100a"; echo "  sm_120"; echo "  sm_120a"; }; exit 0;;
   esac
 done
@@ -39,8 +40,26 @@ t() { n=$((n + 1)); if "${@:2}"; then :; else fails=$((fails + 1)); echo "FAIL $
 no() { ! "$@"; }
 
 run "$D" -x cuda -c k.cu -o k.o -use_fast_math
-t "nvcc's fast math is fast math for the device that keeps inf and NaN" seq_ -Xarch_device -ffast-math -Xarch_device -fno-finite-math-only
+t "nvcc's fast math flushes denormals and approximates the transcendentals, for the device only" eval 'seq_ -Xarch_device -fcuda-flush-denormals-to-zero && seq_ -Xarch_device -fcuda-approx-transcendentals'
+t "and takes the approximate division and square root" eval 'seq_ -mllvm -nvptx-prec-divf32=0 && seq_ -mllvm -nvptx-prec-sqrtf32=0'
+t "nvcc's fast math is not clang's, which reorders sums" no has -ffast-math
 t "nvcc's spelling of fast math does not reach clang" no has -use_fast_math
+run "$D" k.o -o prog -use_fast_math
+t "fast math is about compiling: a link line gets none of it" eval 'has k.o && no has -mllvm && no has -Xarch_device'
+run "$D" -c k.cpp -o k.o -use_fast_math
+t "nor does a file that is not CUDA, which nvcc hands to the host compiler as it is" eval 'has k.cpp && no has -mllvm && no has -Xarch_device'
+# libdevice takes the correctly rounded square root only when told (__CUDA_PREC_SQRT), as NVIDIA's compiler tells it
+# unless fast math is on. clang never says it; from 21 on it can be made to
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o
+t "without fast math, clang 21 and later is told to take the correctly rounded square root" seq_ -mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -use_fast_math
+t "with fast math it is not" no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -ffast-math
+t "nor when the program asks clang itself for fast math" no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1
+FAKE_CLANG=20 run "$D" -x cuda -c k.cu -o k.o
+t "an older clang does not know that option and is not given it" eval 'has k.cu && no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1'
+FAKE_CLANG=23 run "$D" -c k.cpp -o k.o
+t "and it is about CUDA: another file is not given it" eval 'has k.cpp && no has -mllvm'
 
 run "$D" -x cuda -c k.cu -o k.o --extended-lambda -extended-lambda --expt-relaxed-constexpr -Wno-deprecated-gpu-targets
 t "extended lambdas, relaxed constexpr and the deprecated-target warning need no flag" no grep -Eq 'lambda|constexpr|deprecated-gpu' "$T/argv"
@@ -172,7 +191,7 @@ t "nvcc --version names the CUDA release" grep -q 'release 12\.9' "$T/out"
 run "$N" -v -c k.cu -o k.o
 t "nvcc -v with something to compile is a verbose compile" eval 'has k.cu && has -v'
 run "$N" -O3 -arch=sm_80 -use_fast_math -c k.cu -o k.o
-t "nvcc compiles through the driver" eval 'has --cuda-gpu-arch=sm_80 && has -ffast-math && has k.cu && has -O3'
+t "nvcc compiles through the driver" eval 'has --cuda-gpu-arch=sm_80 && has -fcuda-flush-denormals-to-zero && has k.cu && has -O3'
 run "$N" k.o -o prog
 t "nvcc links the CUDA runtime itself" has -lcudart
 run "$N" k.cu -o prog
