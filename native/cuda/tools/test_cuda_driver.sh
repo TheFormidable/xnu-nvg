@@ -188,5 +188,21 @@ rm -rf "$T/cuda-build" "$S/llvm"
 NVG_CUDA_CLANG=$T/absent run "$D" -x cuda -c k.cu -o k.o
 t "without a clang it says how to get one" eval '[ "$rc" = 2 ] && grep -q "xnvg-cuda setup" "$T/err"'
 
+# __cluster_dims__: clang does not carry it to the device code (23.1.7 takes it and drops it without a word, 19 and 20
+# do not know it), so the kernel would run with clusters of one block and reach memory that is not its own (Xid 13 on
+# the card). The header the driver includes on CUDA compiles turns it into a compile error that says what to do. It
+# is compiled here by the host compiler: the toolkit's definition first, as clang's CUDA wrapper leaves it, then our
+# header, then the program
+FIX=$H/../compat/nvg_cuda_clang_fix.h
+printf '%s\n' '#define __cluster_dims__(...) __attribute__((cluster_dims(__VA_ARGS__)))' > "$T/hd.h"
+printf '%s\n' 'void __cluster_dims__(2, 1, 1) k(float *p);' > "$T/cl.cpp"; printf '%s\n' 'void k(float *p);' > "$T/plain.cpp"
+cxx() { rm -f "$T/argv"; ${CXX:-c++} -x c++ -w -include "$T/hd.h" -include "$FIX" "$@" > "$T/out" 2> "$T/err"; rc=$?; }
+cxx -fsyntax-only "$T/cl.cpp"
+t "a kernel declared with __cluster_dims__ does not compile, and the message says how to give the shape at launch" eval '[ "$rc" != 0 ] && grep -q "cudaLaunchAttributeClusterDimension" "$T/err" && grep -q "NVG_CUDA_CLUSTER_DIMS_AT_LAUNCH" "$T/err"'
+cxx -fsyntax-only "$T/plain.cpp"
+t "a program without __cluster_dims__ compiles as before" eval '[ "$rc" = 0 ]'
+cxx -E -DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH "$T/cl.cpp"
+t "with NVG_CUDA_CLUSTER_DIMS_AT_LAUNCH the declaration stays as the toolkit writes it" eval '[ "$rc" = 0 ] && grep -q "cluster_dims(2, 1, 1)" "$T/out"'
+
 [ $fails = 0 ] && { echo "CUDA_DRIVER PASS $n checks"; exit 0; }
 echo "CUDA_DRIVER FAIL $fails of $n"; exit 1

@@ -1,5 +1,8 @@
 #pragma once
-/* Force-included (-include) on CUDA compiles by clang older than 21. Its CUDA header passes the two arguments of the
+/* Force-included (-include) on CUDA compiles, after clang's own CUDA wrapper and the toolkit headers it brings: what
+ * clang gets wrong in CUDA and can be put right, or at least stopped, from a header.
+ *
+ * clang older than 21: its CUDA header passes the two arguments of the
  * warp reduction builtins in the wrong order (__nvvm_redux_sync_*(mask, value) where the builtin takes value, mask),
  * so `redux.sync` receives the data as its member mask and the card raises an illegal instruction parameter
  * (Xid 13). clang 21 has the order right. These overloads call the builtins in the right order and take the
@@ -21,4 +24,15 @@ NVG_REDUX_ unsigned __nvg_reduce_xor_sync(unsigned m, unsigned v) { return __nvv
 #define __reduce_or_sync __nvg_reduce_or_sync
 #define __reduce_and_sync __nvg_reduce_and_sync
 #define __reduce_xor_sync __nvg_reduce_xor_sync
+#endif
+
+/* __cluster_dims__(x, y, z) on a kernel: no clang this toolkit has been used with carries it to the device code.
+ * 19 and 20 do not know the attribute; 23.1.7 takes it and writes no .reqnctapercluster in the PTX, without a
+ * warning. The kernel would then be launched with clusters of one block (one engine built that way raised Xid 13,
+ * out of range address, on the card). So a kernel declared with it does not compile here. The shape of the cluster
+ * can be given when launching instead (cudaLaunchKernelEx with cudaLaunchAttributeClusterDimension): a program that
+ * does so says it with -DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH, and the declaration is left as the toolkit writes it. */
+#if !defined(NVG_CUDA_CLUSTER_DIMS_AT_LAUNCH)
+#undef __cluster_dims__
+#define __cluster_dims__(...) _Pragma("GCC error \"__cluster_dims__ is not carried to the device code by clang: the kernel would run with clusters of one block. Give the cluster shape when launching (cudaLaunchKernelEx with cudaLaunchAttributeClusterDimension) and compile with -DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH\"")
 #endif

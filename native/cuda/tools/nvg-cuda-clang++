@@ -4,8 +4,9 @@
 # LLVM's clang (-x cuda). This is that clang with what it needs to work against the tree, so that a build system only
 # has to name this file as its CUDA compiler (CMAKE_CUDA_COMPILER, CUDACXX); bin/nvcc runs it for nvcc command lines.
 #   - Compiling CUDA: the tree as the CUDA installation, sm_90 when no architecture is named, and on macOS the SDK,
-#     its libc++ behind nvg-compat/math.h and clang's CUDA wrappers, CUDA's version for the launch ABI, and the
-#     clang < 21 fix (nvg-compat/nvg_cuda_clang_fix.h). The reason for each is in docs/OTROS-MOTORES.md.
+#     its libc++ behind nvg-compat/math.h and clang's CUDA wrappers, and CUDA's version for the launch ABI. On every
+#     system, nvg-compat/nvg_cuda_clang_fix.h: the warp reductions of clang < 21, and the stop for __cluster_dims__,
+#     which clang leaves out of the device code. The reason for each is in docs/OTROS-MOTORES.md.
 #   - Linking: the tree's lib/, the directory its libraries are really in as rpath (they look for their runtime next
 #     to themselves) and, on macOS, no chained fixups (Apple's ld fails on objects that carry device code).
 #   - nvcc options clang does not know are translated. The ones that need nvlink, which does not exist here, are

@@ -37,6 +37,8 @@ jobs:
           for p in build/sdk_axpy_gpu build/sdk_feat_gpu vendor-local/cuda-build/example/cmake/libkernels.dylib vendor-local/cuda-build/example/nvcc/libkernels.dylib; do
             ls -l "$p"; strings -a "$p" | grep -q '^\.target sm_90' || { echo "$p holds no PTX for sm_90"; exit 1; }
           done
+      - name: Un núcleo con __cluster_dims__ no compila en silencio
+        run: bash native/cuda/tools/test_cluster_dims.sh
       - name: El ejemplo sin tarjeta (informativo, debe decir REFUSED y terminar)
         continue-on-error: true
         run: |
@@ -137,6 +139,8 @@ jobs:
           strings -a "$B/sm120a/libkernels.dylib" | grep -q '^\.target sm_120a' || { echo "the sm_120a build holds no PTX for sm_120a"; exit 1; }
           # with no driver it ends refused, as the sm_90 one does
           perl -e 'alarm shift; exec @ARGV' 120 "$B/sm120a/example" && rc=0 || rc=$?; echo "rc=$rc"; [ $rc = 4 ]
+      - name: Un núcleo con __cluster_dims__ no compila en silencio
+        run: bash native/cuda/tools/test_cluster_dims.sh
       - name: llama.cpp sin modificar, para sm_120
         run: |
           L=$RUNNER_TEMP/llama.cpp; c=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)

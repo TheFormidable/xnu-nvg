@@ -264,6 +264,7 @@ Por qué cada cosa:
 | `-nostdinc++` quita los envoltorios CUDA | `-isystem .../clang/19/include/cuda_wrappers` |
 | El código de host elige rutas según la arquitectura y no la ve | `-D__CUDA_ARCH_LIST__=900` (lo define `nvcc`) |
 | Xid 13 «Illegal Instruction Parameter» en `__reduce_*_sync` | clang < 21 invierte valor y máscara: `-include nvg_cuda_clang_fix.h` |
+| Un núcleo declarado con `__cluster_dims__` se lanzaría con grupos de un bloque: clang no lleva esa orden al código de tarjeta | La misma cabecera lo convierte en un error al compilar. La forma del grupo se da al lanzar: ver [«En el código»](#diferencias-entre-nvcc-y-clang) |
 | CMake elige el runtime estático, que no tenemos | `-DCMAKE_CUDA_RUNTIME_LIBRARY=Shared` |
 | Una librería de `.cu` queda apuntada por su ruta de compilación | `-DCMAKE_SHARED_LIBRARY_SONAME_CUDA_FLAG=-Wl,-install_name,@rpath/` |
 | El `ld` de Apple se cae al enlazar objetos CUDA | `-Wl,-no_fixup_chains` |
@@ -288,6 +289,18 @@ En el código:
 
 - `__shared__ alignas(N)`: escribirlo como `__attribute__((aligned(N)))`.
 - `__ldcs`, `__ldcg`, `__stcs` y otros intrínsecos que el SDK solo declara para `nvcc`: definirlos o evitarlos.
+- `__cluster_dims__(x, y, z)` en un núcleo (grupos de bloques, de sm_90 en adelante): **no compila**, y el mensaje dice por qué. clang no lleva esa orden al código de tarjeta: el 19 y el 20 no la conocen, y el 23.1.7 la acepta y no escribe nada, sin avisar. El núcleo se lanzaría con grupos de un bloque. La forma del grupo se da al lanzar, y se dice con `-DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH` al compilar (la declaración queda entonces como está):
+
+  ```cpp
+  cudaLaunchAttribute at[1];
+  at[0].id = cudaLaunchAttributeClusterDimension;
+  at[0].val.clusterDim.x = 2; at[0].val.clusterDim.y = 1; at[0].val.clusterDim.z = 1;
+  cudaLaunchConfig_t cfg = {};
+  cfg.gridDim = grid; cfg.blockDim = block; cfg.attrs = at; cfg.numAttrs = 1;
+  cudaLaunchKernelEx(&cfg, nucleo, argumentos...);
+  ```
+
+  Lo comprueba `native/cuda/tools/test_cluster_dims.sh` con el clang del árbol. **No validado físicamente:** un lanzamiento con grupos todavía no se ha ejecutado en la tarjeta.
 - PTX: clang 19 escribe la versión 8.5. Lo que pida 8.6 o instrucciones de Blackwell (TMA, FP4) necesita una ruta alternativa, o el clang 20.1.7 (PTX 8.7, sm_120a): ver [Arquitectura de la tarjeta](#arquitectura-de-la-tarjeta).
 - CMake dice `Detecting CUDA compiler ABI info - failed`. Es lo esperado y no afecta: esa prueba enlaza el runtime estático de NVIDIA, que no tenemos.
 - clang avisa más que `nvcc`. En llama.cpp salen miles de `-Wpass-failed` (un `#pragma unroll` que no puede aplicar); son avisos, no errores.
