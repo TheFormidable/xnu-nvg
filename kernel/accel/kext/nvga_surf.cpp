@@ -1068,6 +1068,7 @@ IOReturn NVGAUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
                                         IOExternalMethodDispatch *dispatch, OSObject *target, void *reference)
 {
     (void) dispatch, (void) target, (void) reference;
+    selector = nvga_sel_canonical(selector);   // NVGA_SEL_HOLD_SANDBOX: the number Safari's sandbox lets through
     IOReturn r = call(selector, args);
     nvgak::count_call(NVGA_UC_NVGA, selector, r);
     return r;

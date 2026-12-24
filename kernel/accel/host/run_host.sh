@@ -31,6 +31,9 @@ $CC $FLAGS $SAN -I "$A/kext" "$A/host/test_nvga_wsurf_plan.c" -o "$O/test_nvga_w
 tail -n 1 "$O/test_nvga_wsurf_plan.txt"
 printf '#include "nvga_wsurf_plan.h"\nint main(void) { return 0; }\n' > "$O/wsurf_plan.cpp"
 ${CXX:-clang++} -std=c++17 -Wall -Wextra -Werror -Wconversion -I "$A/kext" -fsyntax-only "$O/wsurf_plan.cpp"
+# Safari's GPU-process sandbox: the method numbers we send pass its filter (NVGA_SEL_HOLD_SANDBOX)
+$CC $FLAGS $SAN -I "$A/include" "$A/host/test_nvga_sandbox_sel.c" -o "$O/test_nvga_sandbox_sel"
+"$O/test_nvga_sandbox_sel"
 # A4: the user client selector counter of the kext (kext/nvga_selstat.h), with threads
 $CC $FLAGS $SAN -pthread -I "$A/kext" "$A/host/test_nvga_selstat.c" -o "$O/test_nvga_selstat"
 "$O/test_nvga_selstat"

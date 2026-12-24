@@ -71,6 +71,8 @@ Descartado con el código abierto de NVIDIA (620.85.02) y su documentación, por
 
 **Para comprobarlo en la tarjeta**, una sola orden: `tools/cupti-prueba.sh`. Primero corre la sonda con la 12.9.79, que ahora pregunta al propio CUPTI si admite la tarjeta («this card supported 0» confirma la causa). Luego prepara la 13.0.85 y repite. Las dos pasadas compilan de nuevo nuestro cargador con las fuentes del clon, para que entre una y otra solo cambie la versión de CUPTI. Deja el árbol con la que funcione y un resumen sin rutas en `k1-results/cupti13/resumen.txt`.
 
+**Estado (24-dic): sin validar en la tarjeta.** La pasada se intentó ese día y no llegó a correr: iba sin permiso para descargar, y `setup` necesitaba bajar las cabeceras de NVTX, que al árbol de ese Mac le faltaban. No se probó ninguna de las dos versiones.
+
 The text below is the original design (December). "NVRM.kext" there means the old kext; today the RM is XnuNvgRM.
 
 ## Why

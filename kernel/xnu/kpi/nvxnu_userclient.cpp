@@ -315,6 +315,8 @@ IOReturn XnuNvgRMT::externalMethod(uint32_t selector, IOExternalMethodArguments 
         args->scalarOutput[0] = (uint64_t)nvxnu_rmt_index(conn);
         break;
     case 3:  /* event wait */
+    case 264:  /* the same, under a number Safari's GPU-process sandbox lets through to an IOAccelerator's clients
+                * (NVGA's door forwards here as it came): 3 is filtered there */
         if (args->scalarInputCount != 1 || args->scalarOutputCount != 1) {
             ret = kIOReturnBadArgument;
             break;

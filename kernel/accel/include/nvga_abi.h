@@ -54,6 +54,15 @@ enum nvga_selector {
     NVGA_SEL_PRESENT_SUBMIT = 7, /* root only; in/out: struct nvga_present_submit (A5: flip a plane, no WS) */
     NVGA_SEL_COUNT
 };
+/* The same call as NVGA_SEL_HOLD under a number Safari's GPU process may send. WebKit's sandbox
+ * (com.apple.WebKit.GPUProcess.sb, iokit-connection "IOAccelerator" with its message filter) lets only some method
+ * numbers through to an accelerator's user clients, and 3 is not one of them. 264 is. Older kexts answer
+ * kIOReturnUnsupported, and the caller then uses NVGA_SEL_HOLD. */
+#define NVGA_SEL_HOLD_SANDBOX 264u
+static inline uint32_t nvga_sel_canonical(uint32_t selector)
+{
+    return selector == NVGA_SEL_HOLD_SANDBOX ? (uint32_t) NVGA_SEL_HOLD : selector;
+}
 
 /* Status values in the records (never an errno: the IOReturn of the call says whether the record was read). */
 #define NVGA_ST_OK           0u
