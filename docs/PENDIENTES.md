@@ -34,10 +34,13 @@ compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal si
 
 | Qué | Nota |
 |---|---|
-| Imagen HDMI al reconectar el cable | reinicio19 se colgó (interbloqueo NVGA↔NVGFB); arreglo 58996c94e sin instalar. Hasta entonces no tocar el cable ni cambiar resolución o Hz |
-| Personaje de No Man's Sky dentro del juego | pasa en pruebas |
+| Quitar y poner el cable HDMI, cambiar resolución y Hz | arreglo del cuelgue (58996c94) instalado desde reinicio20; confirmar en reinicio24 |
+| No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 sin probar |
+| Ajustes → Pantallas con HDR | arreglo 78ab027b sin instalar |
+| Cuadros negros en Strata | sin causa |
+| Tanda completa en reinicio24 | sin correr |
 | NMHDA y sonido por HDMI | con el arreglo, en un reinicio posterior |
-| Encender de uno en uno HiDPI (F7), HDR10 (F6) y recuperación en WindowServer | con Isaac |
+| Encender HiDPI (F7) y recuperación en WindowServer; validar HDR10 (encendido) | con Isaac |
 | Repetir CUDA y DPMS en este arranque | |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | programado y compilado en el Mac de GitHub, no validado |
 | Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |

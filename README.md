@@ -9,29 +9,33 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (22-dic-2026)
+## 1. Estado (24-dic-2026)
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio19-usb`** (22-dic 16:23, desde el USB K1, NVIDIA 620.85.02; f28bbf2f; `k1-results/reinicio19-post/`). Sin pánicos; 1920x1080 a 99 Hz.
-- **Tanda instalada: 82 PASS, 0 FAIL, 10 SKIP, 0 Xid**, sin DPMS, CUDA ni `k1_diario`.
-- **Color a 10 bits** (`nvgfbbpc=10`): el driver registra que el enlace lo aceptó.
-- `gemv_parity` de PolyStrata (117/117) y el personaje de No Man's Sky pasan en las pruebas.
-- Terminal redibuja (reinicio18). El brillo por DDC/CI y apagar y encender la pantalla (DPMS) están probados a ojo.
+**Arranque actual: `reinicio24`** (24-dic 00:30Z, desde el USB K1, NVIDIA 620.85.02; f150e897). Isaac confirma que arranca y se ve bien.
+- Antes de instalar: sondas 52/0/0 y `vramgate` PASS (`k1-results/reinicio24-pre/`). Arrancado: 0 Xid, 0 pánicos (`k1-results/reinicio24-post/`).
+- **La tanda completa no se ha corrido en este arranque.** La última completa es la de reinicio20: 83 PASS, 0 FAIL, 10 SKIP, 0 Xid (22-dic).
+- Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
+- **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI y audio HDMI.
+- llama.cpp genera a ~39 tokens/s (modelo 9B, compilado sin cambios, `sm_90` y `sm_120a`). Una carga grande en Basalt (~15 GiB fijados) no cerró la sesión ni dio Xid (una sola prueba).
+- Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
 
-**Por confirmar a mano** (no cuenta como validado):
+**Abierto** (no cuenta como validado):
 
-| Punto | Estado (22-dic) |
+| Punto | Estado (24-dic) |
 |---|---|
-| Imagen HDMI al reconectar el cable | arreglo del EDID instalado, sin probar |
-| Personaje de No Man's Sky dentro del juego | sin probar |
-| Recuperación del escritorio tras un fallo de GPU | sin probar |
+| Ajustes → Pantallas con HDR | no carga; arreglo 78ab027b sin instalar |
+| No Man's Sky con MetalFX | no entra al mundo; arreglo 19dd6615 sin probar |
+| Cuadros negros en Strata | causa sin determinar |
+| Cambio de Hz o resolución, gamma y vídeo | sin probar en reinicio24 |
 | HiDPI | apagado, sin probar |
-| HDR10 | apagado, sin probar |
-| Audio HDMI | NMHDA cargado sin activar, sin probar; el sonido no funciona |
+| Audio HDMI | apagado; el sonido no funciona |
+| Recuperación del escritorio tras un fallo de GPU | sin probar |
+| Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) y CUPTI | sin resolver |
 
-- **Abiertos:** Brave con GPU va lento (14-16 fps de animación frente a 63-73 sin GPU, medido el 22-dic) y CUPTI no entrega registros.
-- **Sin validar físicamente** (los SKIP): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head, multi-GPU y Firefox.
+- **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)).
+- **Sin validar físicamente** (falta hardware o prueba): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head y multi-GPU.
 - En reinicio17 se probaron tile shading (también MSAA), convolución de MPSGraph (15/15) y las siete librerías CUDA opcionales con una prueba básica ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)).
 - Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
 - **CUDA y OptiX** (tanda completa, reinicio15, 620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
@@ -284,7 +288,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` | NVG-RMP: capa XNU, RM como Mach-O, kext K1 y su escalera física, `ukc` + UVM |
 | `kernel/display`, `kernel/nvgfb`, `kernel/accel` | NVG-DSP, NVG-FBR, NVG-ACC |
 | `kernel/audio`, `kernel/gpusel` | audio HDMI/DP y selección de GPU |
-| `metal/` | NVG-MTL: `core/` (nvg-core), `frontal/` (Objective-C), `shader/`, `install/`, `video/`, `docs/` (diseño: empezar por `docs/00-INDICE.md`) |
+| `metal/` | NVG-MTL: `core/` (nvg-core), `frontal/` (Objective-C), `shader/`, `install/`, `video/`, `docs/` (diseño: empezar por `docs/INDICE.md`) |
 | `shader/nvvm_graphics/` | NVG-AIR (air2nvvm), GLVC, S3, sondas y oráculos `pb*` |
 | `native/`, `include/` | runtime ELF/glibc (`libnvg_abi`), backend RM (`vfd.c`), transporte `rmt_xnvg.c`, contratos NGI/RMT |
 | `gl/` | NVGGL: el OpenGL propietario de NVIDIA servido a las apps (`gl/gld/nvggl`); Zink queda como histórico |

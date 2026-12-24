@@ -16,6 +16,20 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - `xnvg-cuda`: un núcleo declarado con `__cluster_dims__` ya no compila en silencio. clang no lleva esa orden al código de tarjeta (el 19 y el 20 no la conocen; el 23.1.7 la acepta y la descarta sin avisar) y el núcleo se lanzaba con grupos de un bloque. Ahora la compilación se detiene con un mensaje que dice cómo dar la forma del grupo al lanzar (`cudaLaunchKernelEx`). Ese lanzamiento compila y enlaza, y en la RTX 5050 se ha visto funcionar con dos núcleos de otro motor (una corrida, sin Xid); no es una validación completa.
 - `tools/toolchain.sh` (las herramientas con que se compila el driver y que `xnvg-cuda setup` usa) ya no deja nada en la carpeta personal: micromamba apuntaba cada entorno en `~/.conda/environments.txt` y abría `~/.mamba`; ahora lo hace dentro de `vendor-local/toolchain`.
 
+## 24-dic-2026: reinicio24
+
+- Arranque actual (f150e897): sondas 52/0/0 y `vramgate` PASS antes de instalar; 0 Xid y 0 pánicos tras arrancar. Tanda completa sin correr.
+- Driver refactorizado; un solo `tools/reinicio.sh`; fuera las herramientas de la primera fase.
+- HDR y 10 bits encendidos; HiDPI y audio HDMI apagados.
+- Con la VRAM casi llena, imágenes y buffers van a memoria del sistema; XnuNvgRM libera el grupo de canales si falla la reserva.
+- `tools/xnvg-cuda` compila proyectos CUDA sin cambiarlos; llama.cpp a ~39 tokens/s en `sm_90` y `sm_120a`; motor experimental Basalt.
+- Abierto: Ajustes → Pantallas con HDR, No Man's Sky con MetalFX, cuadros negros de Strata. reinicio23 se retiró por cuadros negros.
+
+## 22-dic-2026: reinicio20 a 22
+
+- reinicio20: arreglo del cuelgue del HDMI (NVGA↔NVGFB); tanda 83/0/10, 0 Xid.
+- reinicio21 y 22 (23-dic): con HiDPI, Ajustes → Pantallas no cargaba; se volvió a apagarlo.
+
 ## 22-dic-2026: reinicio19
 
 - Arranque actual (f28bbf2f), sin pánicos. Tanda instalada 82 PASS, 0 FAIL, 10 SKIP, 0 Xid.
