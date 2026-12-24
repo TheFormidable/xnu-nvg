@@ -567,16 +567,16 @@ static void mark_broken(struct nvga_rm *rm, const char *why, uint64_t a, uint32_
     nvga_lg(rm, why, a, st);
 }
 
+static void kick(struct nvga_rm *rm);
+
 static uint32_t wait_timeline(struct nvga_rm *rm, uint64_t value)
 {
     struct nvga_ce *ce = &rm->ce;
     uint32_t st = nvga_rm_wait(rm, ce->bound ? ce->h_semsurf : 0, 0, value, NVGA_CE_WAIT_NS,
                                ce->bound ? 1000000ull : 100000ull, timeline_reached, 0);
     if (st == NV_ERR_TIMEOUT && rm->ptrs.pm_epoch && rm->ptrs.pm_epoch() != ce->pm_epoch) {
-        /* the machine slept while this was in flight: once more, awake */
-        if (nvga_pm_enter(rm))
-            rm->ptrs.pm_leave();
-        ce->pm_epoch = rm->ptrs.pm_epoch();
+        /* the machine slept while this was in flight: kick again and wait once more, awake */
+        kick(rm);
         st = nvga_rm_wait(rm, ce->bound ? ce->h_semsurf : 0, 0, value, NVGA_CE_WAIT_NS,
                           ce->bound ? 1000000ull : 100000ull, timeline_reached, 0);
     }
@@ -599,6 +599,23 @@ static volatile uint32_t *push_begin(struct nvga_rm *rm, uint32_t words)
         ce->kicks = 0;
     }
     return (volatile uint32_t *) (uintptr_t) (ce->pb.cpu + ce->pb_put);
+}
+
+/* GPPut and the doorbell (nvidia-push DoorbellKickoff), only with the GPU awake: asleep, both writes would be lost,
+ * so none is made and the epoch is left behind for wait_timeline to kick again. Ringing twice is harmless. */
+static void kick(struct nvga_rm *rm)
+{
+    struct nvga_ce *ce = &rm->ce;
+    const int in = nvga_pm_enter(rm);
+    const int asleep = rm->ptrs.pm_enter && !in;
+    ce->pm_epoch = rm->ptrs.pm_epoch ? rm->ptrs.pm_epoch() - (uint32_t) asleep : 0;
+    if (asleep)
+        return;
+    *(volatile uint32_t *) (uintptr_t) (ce->userd + __builtin_offsetof(BlackwellBControlGPFifo, GPPut)) = ce->gp_put;
+    __asm__ __volatile__("" ::: "memory");
+    *(volatile uint32_t *) (uintptr_t) (ce->usermode + NVC361_NOTIFY_CHANNEL_PENDING) = notifier(ce, NOTIF_TOKEN)->info32;
+    if (in)
+        rm->ptrs.pm_leave();
 }
 
 /* Close the push of n words: the timeline release (nvPushReleaseTimelineSemaphore without the timestamp) and the
@@ -626,13 +643,7 @@ static uint64_t push_end(struct nvga_rm *rm, volatile uint32_t *p, uint32_t n)
     ce->kicks++;
     ce->st.submits++;
     __asm__ __volatile__("sfence" ::: "memory");   /* write-combined pushbuffer and GPFIFO reach memory first */
-    const int in = nvga_pm_enter(rm);      /* no doorbell while the GPU sleeps */
-    ce->pm_epoch = rm->ptrs.pm_epoch ? rm->ptrs.pm_epoch() : 0;
-    *(volatile uint32_t *) (uintptr_t) (ce->userd + __builtin_offsetof(BlackwellBControlGPFifo, GPPut)) = ce->gp_put;
-    __asm__ __volatile__("" ::: "memory");
-    *(volatile uint32_t *) (uintptr_t) (ce->usermode + NVC361_NOTIFY_CHANNEL_PENDING) = notifier(ce, NOTIF_TOKEN)->info32;
-    if (in)
-        rm->ptrs.pm_leave();
+    kick(rm);
     return value;
 }
 

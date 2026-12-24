@@ -520,8 +520,10 @@ static void gpu_error(const char *what, uint64_t a)
 /* ---- the kext side ---- */
 static unsigned char SYS[48 << 20];
 static unsigned sys_calls;
+static int pm_depth, pm_copy_check, pm_copy_outside;
 static uint32_t s_copy(void *ctx, uint64_t cookie, uint64_t off, volatile void *va, uint64_t n, int to_vram)
 {
+    if (pm_copy_check && pm_depth != 1) pm_copy_outside++;
     (void) ctx; (void) cookie; sys_calls++;
     if (to_vram) memcpy((void *) va, SYS + off, n); else memcpy(SYS + off, (const void *) va, n);
     return 0;
@@ -547,9 +549,9 @@ static void s_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t n
 }
 
 /* NVGRM's sleep gate (nvg_rm_ptrs.h): not recursive; `asleep_ends` wakes the GPU as the gate lets the caller in */
-static int pm_depth, pm_max, pm_takes, asleep_ends;
+static int pm_max, pm_takes, asleep_ends, pm_refuse;
 static unsigned pm_epochs;
-static int d_pm_enter(unsigned ms) { (void) ms; pm_takes++; if (++pm_depth > pm_max) pm_max = pm_depth;
+static int d_pm_enter(unsigned ms) { (void) ms; pm_takes++; if (pm_refuse) { pm_refuse--; return 0; } if (++pm_depth > pm_max) pm_max = pm_depth;
                                      if (asleep_ends) { asleep_ends = 0; R.hang = 0; } return 1; }
 static void d_pm_leave(void) { pm_depth--; }
 static unsigned d_pm_epoch(void) { return pm_epochs; }
@@ -1170,6 +1172,31 @@ static void test_sleep(void)
     nvga_rm_close(&RM);
 }
 
+static void test_sleep_no_doorbell(void)
+{
+    /* still asleep when the doorbell is due: not rung; the wait times out, and it is rung once awake */
+    reset(); open_rm();
+    const uint64_t n = 1u << 20;
+    uint32_t h = vram(n);
+    CHECK(nvga_ce_start(&RM) == NV_OK);
+    pattern(n, 9);
+    nvga_ce_set_mode(&RM, NVGA_COPY_CE);
+    CHECK(BE.copy(BE.ctx, h, 0, n, 1) == NV_OK);   /* maps h: the next gate taken is the doorbell's */
+    memset(obj(h)->mem, 0, n);
+    const unsigned seen = R.kicks_seen;
+    pm_refuse = 1;
+    CHECK(BE.copy(BE.ctx, h, 0, n, 1) == NV_OK);
+    CHECK(RM.ce.state == NVGA_CE_READY && RM.ce.st.timeouts == 1 && R.kicks_seen > seen);
+    CHECK(memcmp(obj(h)->mem, SYS, n) == 0);
+    /* BAR1: the CPU's copy and blit are inside the gate, so a suspend waits for them */
+    nvga_ce_set_mode(&RM, NVGA_COPY_BAR1);
+    pm_copy_check = 1;
+    CHECK(BE.copy(BE.ctx, h, 0, n, 1) == NV_OK);
+    CHECK(BE.copy_rows(BE.ctx, h, 0, 4096, 4096, 4096, 16, 1) == NV_OK);
+    pm_copy_check = 0;
+    nvga_rm_close(&RM);
+}
+
 int main(void)
 {
     test_bringup();
@@ -1178,6 +1205,7 @@ int main(void)
     test_polling();
     test_broken();
     test_sleep();
+    test_sleep_no_doorbell();
     test_unavailable();
     test_holds();
     test_blit();
@@ -1185,6 +1213,7 @@ int main(void)
     test_host_pages();
     reset();
     CHECK(lock_takes > 0 && lock_depth == 0 && lock_max >= 1);   /* A1: every entry took and gave back the CE's lock */
+    CHECK(pm_copy_outside == 0);   /* BAR1 copies hold the gate */
     CHECK(pm_takes > 0 && pm_depth == 0 && pm_max == 1);   /* the gate: always given back, never nested */
     printf("nvga ce: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;

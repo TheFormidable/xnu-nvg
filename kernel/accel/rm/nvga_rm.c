@@ -219,7 +219,10 @@ static uint32_t bar1_copy(struct nvga_rm *rm, uint32_t rm_memory, uint64_t sys_c
             return o.params.mapMemory.status;
         }
         volatile void *va = NvP64_VALUE(o.params.mapMemory.pLinearAddress);
+        const int in = nvga_pm_enter(rm);   /* a suspend waits for the CPU's copy: VRAM written now is saved */
         uint32_t cst = rm->sys.copy(rm->sys.ctx, sys_cookie, off, va, n, to_vram);
+        if (in)
+            rm->ptrs.pm_leave();
         nvidia_kernel_rmapi_ops_t u;
         nvga_zero(&u, sizeof u);
         u.op = NV04_UNMAP_MEMORY;
@@ -278,9 +281,12 @@ static uint32_t bar1_copy_rows(struct nvga_rm *rm, struct nvga_rm_mem *m, uint64
         if (st != NV_OK)
             return st;
         uint32_t cst = 0;
+        const int in = nvga_pm_enter(rm);
         for (uint32_t r = 0; r < k && !cst; r++)
             cst = rm->sys.copy(rm->sys.ctx, sys_cookie, (uint64_t) (first + r) * sys_pitch, va + (uint64_t) r * vram_pitch,
                                row_bytes, to_vram);
+        if (in)
+            rm->ptrs.pm_leave();
         bar1_unwindow(rm, m->handle, linear);
         if (cst)
             return NV_ERR_OPERATING_SYSTEM;
@@ -853,6 +859,7 @@ static uint32_t bar1_blit(struct nvga_rm *rm, struct nvga_rm_mem *d, struct nvga
                 }
             }
         }
+        const int in = nvga_pm_enter(rm);
         for (uint32_t i = 0; i < k; i++) {
             const uint32_t j = up ? k - 1u - i : i;
             if (s)
@@ -860,6 +867,8 @@ static uint32_t bar1_blit(struct nvga_rm *rm, struct nvga_rm_mem *d, struct nvga
             else
                 bar1_fill(dv + (uint64_t) j * b->dst_pitch, b->width_bytes, b->fill, b->bpp);
         }
+        if (in)
+            rm->ptrs.pm_leave();
         if (sl)
             bar1_unwindow(rm, s->handle, sl);
         bar1_unwindow(rm, d->handle, dl);

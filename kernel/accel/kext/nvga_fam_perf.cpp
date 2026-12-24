@@ -154,6 +154,14 @@ static void perf_sample(OSObject *, IOTimerEventSource *t)
     struct nvga_perf *p = __atomic_load_n(&g_perf, __ATOMIC_ACQUIRE);
     if (!p || __atomic_load_n(&p->stopping, __ATOMIC_ACQUIRE))
         return;
+    // as the reference driver: telemetry is optional, a GPU asleep is skipped rather than waited for
+    if (p->ptrs.pm_enter) {
+        if (!p->ptrs.pm_enter(0)) {
+            t->setTimeoutMS(1000);
+            return;
+        }
+        p->ptrs.pm_leave();
+    }
     if (!p->rm.open) {
         const char *state = p->open_fails ? "open-failed" : "waiting-for-nvga-rm";
         // after a failed open, one more try every NVGA_PERF_OPEN_RETRY ticks, and only the first one logs the RM's
