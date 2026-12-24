@@ -226,8 +226,10 @@ static int alloc(void *p,uintptr_t c,struct nvg_rm_alloc *a){
     assert(a->cls==NVG_ROOT_CLIENT&&!a->root&&!a->parent);
     a->object=0x1234+roots++;a->status=0;return 0;
 }
+static int refuse_sub_once;   /* F5: RM refuses one child of a client free */
 static int release(void *p,uintptr_t c,struct nvg_rm_free *a){
     (void)p;assert(c==17);
+    if(refuse_sub_once&&a->object==0x789a){refuse_sub_once=0;a->status=0x1f;return 0;}
     if(a->root==0x1235){
         if(a->object==0xbee01010u){assert(a->parent==0x789a);a->status=0;return 0;}
         if(a->object>=0xbee01000u&&a->object<0xbee01004u){assert(a->parent==0x789a);subres_frees++;}
@@ -2500,6 +2502,39 @@ int main(void){
         assert(!nvg_guest_close(alias)&&!closes);
         assert(!nvg_guest_worker_close_rm()&&freed==1&&closes==2&&order[0]==23&&order[1]==17);
         assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
+    }
+    {   /* F5: the app frees its client with the device still there (libcuda, every context): children first, as RM */
+        calls=closes=roots=freed=devices=devices_freed=subs=subs_freed=0;mode=0;numa_node=-1;
+        assert(!nvg_vfd_init_roots(&ops,NULL,NULL,card,dev,idx,reg,alloc,release));
+        assert(!nvg_vfd_enable_root_discovery(discovery));
+        int c=nvg_guest_open("/dev/nvidiactl",2,0),d=nvg_guest_open("/dev/nvidia0",2,0);assert(c>=3&&d>=3);
+        struct nvg_rm_card physical={0};assert(!nvg_guest_card(c,&physical,1));
+        struct nvg_rm_alloc64 a={.cls=NVG_ROOT_LEGACY};
+        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_ALLOC64,&a)&&!a.status&&roots==1);
+        struct nvg_gpu_probed_ids ids={0};
+        struct nvg_rm_control q={.client=a.object,.object=a.object,.cmd=NVG_GPU_PROBED_IDS,.params=(uintptr_t)&ids,.size=sizeof(ids)};
+        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+        struct nvg_gpu_attach_ids at={0};at.ids[0]=0x100;at.ids[1]=UINT32_MAX;
+        q.cmd=NVG_GPU_ATTACH_IDS;q.params=(uintptr_t)&at;q.size=sizeof(at);
+        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+        struct nvg_rm_register x={.ctl_fd=c};assert(!nvg_guest_ioctl_abi(d,NVG_IOCTL_REGISTER_FD,&x));
+        struct nvg_gpu_info info={.gpu_id=0x100};
+        q.cmd=NVG_GPU_ID_INFO;q.params=(uintptr_t)&info;q.size=sizeof(info);
+        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_RM_CONTROL,&q)&&!q.status);
+        struct nvg_device_params dp={.device=0,.share=a.object,.flags=4};
+        struct nvg_rm_alloc dc={.root=a.object,.parent=a.object,.object=0xfade0001,.cls=NVG_RM_DEVICE,.params=(uintptr_t)&dp,.size=sizeof(dp)};
+        assert(!nvg_guest_root_alloc(c,&dc)&&!dc.status&&devices==1);
+        struct nvg_subdevice_params sp={0};
+        struct nvg_rm_alloc sc={.root=a.object,.parent=dc.object,.object=0xfade0002,.cls=NVG_RM_SUBDEVICE,.params=(uintptr_t)&sp,.size=sizeof(sp)};
+        assert(!nvg_guest_root_alloc(c,&sc)&&!sc.status&&subs==1);
+        struct nvg_rm_free rf={.root=a.object,.object=a.object};
+        /* a refused child: an error, the client stays whole and a second free finishes it */
+        refuse_sub_once=1;
+        assert(nvg_guest_root_free(c,&rf)==-1&&*e==5&&!subs_freed&&!devices_freed&&!freed);
+        assert(!nvg_guest_root_free(c,&rf)&&!rf.status&&subs_freed==1&&devices_freed==1&&freed==1);
+        assert(!nvg_guest_close(d)&&!nvg_guest_close(c));
+        assert(nvg_guest_empty()&&!nvg_vfd_shutdown());
+        puts("RM_WORKER_CLIENT_TREE_FREE_FIXTURE PASS: client freed with its device, children first, refusal and retry");
     }
     /* Independent control with no GPU_ATTACH_IDS call, exactly the
      * ordering of the third ICD control in physical stage 110. */

@@ -1,4 +1,3 @@
-#include <sanitizer/lsan_interface.h>
 #include <stdlib.h>
 /*
  * D-K14: run the NVIDIA side of the XNU layer on the host and compare each return code with what Linux's
@@ -1138,8 +1137,7 @@ int main(void)
         CHECK(uat == ul, "lock handed back for unlocking");
         EXPECT(os_unlock_user_pages(4, ul, 1), NV_OK);
         CHECK(nvxnu_host_wired_live == 0, "unwired");
-        /* H2: user pages given up while still mapped in the kernel stay wired (lost on purpose: not a leak) */
-        __lsan_disable();
+        /* H2/F1: user pages given up while still mapped in the kernel stay wired until the mapping goes */
         EXPECT(os_lock_user_pages(userbuf, 4, &ul, 1), NV_OK);
         uat = ul;
         EXPECT(nv_register_user_pages(&mg.nv, 4, va, NULL, &uat, NV_FALSE), NV_OK);
@@ -1148,9 +1146,18 @@ int main(void)
         nv_unregister_user_pages(&mg.nv, 4, NULL, &uat);
         EXPECT(os_unlock_user_pages(4, ul, 1), NV_OK);
         CHECK(nvxnu_host_wired_live == 1, "kept wired");
-        nv_free_kernel_mapping(&mg.nv, dpriv, k2, kp);   /* the record is still there */
-        __lsan_enable();
-        nvxnu_host_wired_live--;
+        nv_free_kernel_mapping(&mg.nv, dpriv, k2, kp);
+        CHECK(nvxnu_host_wired_live == 0, "unwired with the last mapping, record freed (no leak)");
+        /* F1: the same for pages that are not the layer's (ASan says if the record is not freed) */
+        {
+            NvU64 gp = (NvU64)(NvUPtr)userbuf;
+            EXPECT(nv_register_phys_pages(&mg.nv, &gp, 1, NV_MEMORY_CACHED, &dpriv), NV_OK);
+            k2 = nv_alloc_kernel_mapping(&mg.nv, dpriv, 0, 0, 4096, &kp);
+            log_reset();
+            nv_unregister_phys_pages(&mg.nv, dpriv);
+            nv_free_kernel_mapping(&mg.nv, dpriv, k2, kp);
+            CHECK(strstr(nvxnu_host_log, "released with their last kernel mapping") != NULL, "record released");
+        }
         EXPECT(os_lookup_user_io_memory(userbuf, 1, (NvU64 **)&kp), NV_ERR_INVALID_ADDRESS);
 
         /* kernel space mappings */

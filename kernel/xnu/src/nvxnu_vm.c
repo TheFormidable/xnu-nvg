@@ -42,6 +42,7 @@ typedef struct nvxnu_alloc {
     NvU32   nchunks;
     void  **chunks;         /* XNU memory handles, for memory the layer allocated */
     void   *user_lock;      /* nvxnu_user_lock_t, for registered user pages */
+    void   *held;           /* that lock, when the last kernel mapping has to let it go */
     void   *import_priv;
     NvBool  counted;        /* in sys_bytes */
     NvU32   owner;          /* 1 + slot of sys_owner that counts these pages, 0 = not counted */
@@ -52,7 +53,7 @@ typedef struct nvxnu_alloc {
 typedef struct {
     void  *wired;
     NvU64  page_count;
-    NvBool keep;    /* still mapped in the kernel when the RM gave the pages up: never unwired */
+    volatile NvU32 holders;   /* 2 while a kernel mapping outlives the RM's hold: the unlock and that mapping; else 0 */
 } nvxnu_user_lock_t;
 
 typedef struct {
@@ -388,21 +389,22 @@ NV_STATUS NV_API_CALL nv_register_phys_pages(nv_state_t *nv, NvU64 *phys_addr, N
     return NV_OK;
 }
 
-/* The RM drops a record whose pages a kernel mapping still reaches (not seen; the RM unmaps first): the record stays, so
- * that the later unmap finds it, and whatever this layer holds for it is lost rather than given back in use. */
-static int still_mapped(const nvxnu_alloc_t *at, const char *what)
+/* The RM drops a record whose pages a kernel mapping still reaches (not seen; the RM unmaps first): the record goes,
+ * with whatever it holds, when the last of those mappings does, as nv_free_pages defers. 1: deferred. */
+static int defer_if_mapped(nvxnu_alloc_t *at, const char *what)
 {
     if (__atomic_load_n(&at->kmaps, __ATOMIC_SEQ_CST) <= 0)
         return 0;
-    nv_printf(NV_DBG_ERRORS, "NVRM-xnu: %s released with %lld live kernel mapping(s): %u pages, record kept\n", what,
+    __atomic_store_n(&at->deferred, 1, __ATOMIC_SEQ_CST);
+    nv_printf(NV_DBG_ERRORS, "NVRM-xnu: %s released with %lld live kernel mapping(s): %u pages, kept until unmapped\n", what,
               (long long)at->kmaps, at->num_pages);
-    return 1;
+    return __atomic_load_n(&at->kmaps, __ATOMIC_SEQ_CST) > 0 || __atomic_exchange_n(&at->claimed, 1, __ATOMIC_SEQ_CST);
 }
 
 void NV_API_CALL nv_unregister_phys_pages(nv_state_t *nv, void *priv_data)
 {
     (void)nv;
-    if (!still_mapped(priv_data, "physical pages"))
+    if (!defer_if_mapped(priv_data, "physical pages"))
         alloc_destroy(priv_data);
 }
 
@@ -456,7 +458,7 @@ NV_STATUS NV_API_CALL os_lock_user_pages(void *address, NvU64 page_count, void *
         return NV_ERR_NO_MEMORY;
     }
     l->page_count = page_count;
-    l->keep = NV_FALSE;
+    l->holders = 0;
     {
         NvU64 after = __atomic_add_fetch(&nvxnu_pinned_pages, page_count, __ATOMIC_RELAXED);
         if (!nvxnu_pin_admit(after, nvxnu_kpi_ram_bytes(), nvxnu_kpi_euid())) {
@@ -482,19 +484,20 @@ NV_STATUS NV_API_CALL os_lock_user_pages(void *address, NvU64 page_count, void *
     return NV_OK;
 }
 
-NV_STATUS NV_API_CALL os_unlock_user_pages(NvU64 page_count, void *page_array, NvU32 flags)
+/* The pages are unwired by whoever lets go last: the RM's unlock, or the kernel mapping that outlived it. */
+static void user_lock_put(nvxnu_user_lock_t *l)
 {
-    nvxnu_user_lock_t *l = page_array;
-
-    (void)page_count; (void)flags;  /* the XNU side marks written pages dirty when it unwires them */
-    if (l->keep) {
-        nv_printf(NV_DBG_ERRORS, "NVRM-xnu: %llu user pages stay wired under a kernel mapping\n", (unsigned long long)l->page_count);
-        os_free_mem(l);   /* the wired memory itself is what is lost */
-        return NV_OK;
-    }
+    if (__atomic_load_n(&l->holders, __ATOMIC_SEQ_CST) != 0 && __atomic_sub_fetch(&l->holders, 1, __ATOMIC_SEQ_CST) != 0)
+        return;
     nvxnu_kpi_user_unwire(l->wired);
     __atomic_sub_fetch(&nvxnu_pinned_pages, l->page_count, __ATOMIC_RELAXED);
     os_free_mem(l);
+}
+
+NV_STATUS NV_API_CALL os_unlock_user_pages(NvU64 page_count, void *page_array, NvU32 flags)
+{
+    (void)page_count; (void)flags;  /* the XNU side marks written pages dirty when it unwires them */
+    user_lock_put(page_array);
     return NV_OK;
 }
 
@@ -548,10 +551,15 @@ void NV_API_CALL nv_unregister_user_pages(nv_state_t *nv, NvU64 page_count, void
     *priv_data = at->user_lock;  /* handed back for os_unlock_user_pages */
     if (import_priv != NULL)
         *import_priv = at->import_priv;
-    if (still_mapped(at, "user pages"))
-        ((nvxnu_user_lock_t *)at->user_lock)->keep = NV_TRUE;
-    else
-        alloc_destroy(at);
+    if (__atomic_load_n(&at->kmaps, __ATOMIC_SEQ_CST) > 0) {
+        nvxnu_user_lock_t *l = at->user_lock;
+        at->held = l;
+        __atomic_store_n(&l->holders, 2, __ATOMIC_SEQ_CST);   /* before the record can be released by an unmap */
+        if (defer_if_mapped(at, "user pages"))
+            return;
+        __atomic_store_n(&l->holders, 0, __ATOMIC_SEQ_CST);   /* the mapping went meanwhile */
+    }
+    alloc_destroy(at);
 }
 
 /* --- kernel clients' page lists (PA4) ------------------------------------------------------------------- */
@@ -613,7 +621,7 @@ void NV_API_CALL nv_unregister_sgt(nv_state_t *nv, struct sg_table **import_sgt,
     (void)nv;
     if (import_sgt) *import_sgt = NULL;      /* nothing to release: the record was the caller's */
     if (import_priv) *import_priv = at ? at->import_priv : NULL;
-    if (at && !still_mapped(at, "a page list")) alloc_destroy(at);   /* the pages are the caller's: only said */
+    if (at && !defer_if_mapped(at, "a page list")) alloc_destroy(at);   /* the pages are the caller's */
 }
 
 /* --- kernel mappings --------------------------------------------------------------------------------------- */
@@ -678,6 +686,8 @@ void NV_API_CALL nv_free_kernel_mapping(nv_state_t *nv, void *pAllocPrivate, voi
              __atomic_sub_fetch(&at->kmaps, 1, __ATOMIC_SEQ_CST) == 0 && __atomic_load_n(&at->deferred, __ATOMIC_SEQ_CST) &&
              !__atomic_exchange_n(&at->claimed, 1, __ATOMIC_SEQ_CST)) {
         nv_printf(NV_DBG_ERRORS, "NVRM-xnu: deferred pages released with their last kernel mapping: %u pages\n", at->num_pages);
+        if (at->held != NULL)
+            user_lock_put(at->held);
         alloc_destroy(at);
     }
 }

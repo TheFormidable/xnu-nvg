@@ -11,15 +11,23 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 | `d782c668` | NVGA: 8 plazas llenas completa la transacción, libera semáforos al parar y retiene el portador de RMT | leído; CI compila el kext | no |
 | `4c41f857` | NVGA: `sudo sysctl debug.nvga_dumpsurf=1` escribe el estado de las capas (fondo negro) | leído; CI compila el kext | no |
 | `d949cda4` | NVGMetal: expone las cifras del asignador, prueba y análisis de memoria agotada; sin arreglo nuevo | leído; prueba de host | no |
-| `9dd5fb05`, `8e14921e` | vfd: liberar un cliente RM con su device libera el árbol; `fopen` admite `rt` (hallazgos de CUPTI y libcuda) | leído; prueba de host | no |
+| `9dd5fb05`, `8e14921e` | vfd: liberar un cliente RM con su device libera el árbol; `fopen` admite `rt` (hallazgos de CUPTI y libcuda) | comparado con el RM; prueba de host del desmontaje, con rechazo y reintento | no |
 | `c12be4df` | NVGRM y NVGA: no devolver páginas que aún pueden usarse (canal de copia colgado; mapeos de kernel por páginas físicas) | pruebas de host | no |
+| este cambio (F1) | NVGRM: un registro de páginas soltado aún mapeado se libera (y desfija) con el último mapeo, ya no se pierde | prueba de host con ASan | no |
 | `4962e250` | NVGA: traza de las capas grandes (fondo negro de Strata), sin cambio de comportamiento | leído | no |
 
 Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
 
 «Compilar paquete» en verde con todo hasta `c390853b`.
 
+Segunda lectura (24-dic): nada que dé pantalla negra al arrancar ni pánico. Menores anotados, sin cambio:
+- F2: con `c12be4df` un mapeo de kernel sin quitar retiene sus páginas (fuga, no fallo). Tras arrancar, buscar «live kernel mapping».
+- F3: el caso de 8 plazas llenas de `d782c668` no cambia nada (`ps_complete_now` tampoco halla plaza); pendiente, no visto (contador `full`).
+- F4: `nvga_pres_release_all` va sin cerrojo; `present_finish` corre con el hilo de present ya retirado.
+- F6: la búsqueda lineal de `lt_slot` cuesta CPU con más de 16k objetos.
+
 Riesgos a mirar:
+- Liberar un cliente con su device ya no da `EBUSY`: afecta a cualquier app que lo haga (libcuda); el ICD de Vulkan libera antes el device y no cambia.
 - Con HDR, la gemela oculta es la de 1080p a 60 Hz: a 60 Hz puede no poderse activar HDR.
 - Las temporizaciones de macOS ya no llevan la marca de modo por omisión; la lleva el modo nativo.
 - La tabla nueva se recorre en orden: con decenas de miles de objetos cada alta tarda más.
