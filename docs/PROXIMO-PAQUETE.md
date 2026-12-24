@@ -1,6 +1,6 @@
-# Próximo paquete (reinicio25): sin cerrar
+# Próximo paquete: reinicio25, empaquetado sin instalar
 
-Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
+Base: reinicio24 (`f150e897`), instalado. reinicio25 está en `build/reinicio25-usb` del Mac (commit `b86ce3c4`, 24-dic, sin sondas en GPU; hashes en `k1-results/reinicio25-pre`). Nada de esto está instalado.
 
 ## Qué entra
 
@@ -60,7 +60,7 @@ No se corre la tanda completa sobre reinicio24: va sobre reinicio25.
 Durante todas las pruebas se vigilan `hash_mismatch` y «live kernel mapping»; si sale un `hash_mismatch`, parar y avisar:
 `log show --last boot --predicate 'eventMessage CONTAINS "hash_mismatch" OR eventMessage CONTAINS "live kernel mapping"' | tail -20`
 
-1. **Base:** hashes, boot-args (`nvgfbhdr=1`), Xid, pánicos, caídas de WindowServer, `hash_mismatch` y «pages freed with … live kernel mapping(s)».
+1. **Base:** hashes, boot-args (`nvgfbhdr=1`), Xid, pánicos, caídas de WindowServer, `hash_mismatch` y «pages freed with … live kernel mapping(s)» (con reinicio24 salieron 64, todas al arrancar).
 2. **Pantallas con HDR:** Ajustes carga; HDR a 99 Hz y a 60 Hz; cambiar de Hz y volver.
 3. **Tanda completa** (`NVG_TANDA_NO_DPMS=1`, unos 4 min, con cerrojo). Después:
    - ritmo de «0.6.38 … se vuelve a subir» como en reinicio24;
