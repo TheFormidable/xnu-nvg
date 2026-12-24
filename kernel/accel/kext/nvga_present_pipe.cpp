@@ -359,7 +359,7 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
         s->recs[slot].state = REC_PENDING;
     }
     IOLockUnlock(g_ps.lock);
-    if (slot == PS_RECS) {   // dropped, but completed: NotReady leaves the family waiting for ever (see ps_complete_now)
+    if (slot == PS_RECS) {   // never seen (pipe-full 0). ps_complete_now needs a slot too: this answers NotReady (open)
         s->full++;
         return ps_complete_now(s, txn);
     }

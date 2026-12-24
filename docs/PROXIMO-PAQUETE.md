@@ -8,7 +8,7 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 |---|---|---|---|
 | `78ab027b` | NVGFB: oculta la temporización gemela del modo nativo (Ajustes → Pantallas con HDR) | prueba de host 32/32; compila en el Mac | no |
 | `19dd6615`, `7e66b14b` | libnvg_abi: tablas de objetos, binds y genéricos a 262144 (No Man's Sky) | prueba de host; `19dd6615` compila en el Mac | no |
-| `d782c668` | NVGA: 8 plazas llenas completa la transacción, libera semáforos al parar y retiene el portador de RMT | leído; CI compila el kext | no |
+| `d782c668` | NVGA: libera semáforos al parar y retiene el portador de RMT (su caso de 8 plazas llenas no cambia nada, F3) | leído; CI compila el kext | no |
 | `4c41f857` | NVGA: `sudo sysctl debug.nvga_dumpsurf=1` escribe el estado de las capas (fondo negro) | leído; CI compila el kext | no |
 | `d949cda4` | NVGMetal: expone las cifras del asignador, prueba y análisis de memoria agotada; sin arreglo nuevo | leído; prueba de host | no |
 | `9dd5fb05`, `8e14921e` | vfd: liberar un cliente RM con su device libera el árbol; `fopen` admite `rt` (hallazgos de CUPTI y libcuda) | comparado con el RM; prueba de host del desmontaje, con rechazo y reintento | no |
@@ -23,7 +23,10 @@ Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
 
 Segunda lectura (24-dic): nada que dé pantalla negra al arrancar ni pánico. Menores anotados, sin cambio:
 - F2: con `c12be4df` un mapeo de kernel sin quitar retiene sus páginas (fuga, no fallo). Tras arrancar, buscar «live kernel mapping».
-- F3: el caso de 8 plazas llenas de `d782c668` no cambia nada (`ps_complete_now` tampoco halla plaza); pendiente, no visto (contador `full`).
+- F3: con las 8 plazas llenas la transacción sigue devolviendo NotReady. Se deja fuera a propósito: `pipe-full` es 0 en
+  todos los registros, la familia no pasó de 8 transacciones sin completar (K1 12-11, una sola observación) y el arreglo
+  obliga a rehacer el registro de transacciones en el camino de pantalla del arranque, que no se puede probar sin Mac. Si
+  alguna vez `pipe-full` deja de ser 0, se arregla con una lista aparte para las descartadas.
 - F4: `nvga_pres_release_all` va sin cerrojo; `present_finish` corre con el hilo de present ya retirado.
 - F6: la búsqueda lineal de `lt_slot` cuesta CPU con más de 16k objetos.
 
