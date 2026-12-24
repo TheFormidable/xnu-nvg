@@ -3,7 +3,7 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones en [DECISIONES-22DIC.md](DECISIONES-22DIC.md) y la lista antigua en [historico/PENDIENTES.md](historico/PENDIENTES.md).
 
-Arranque actual: reinicio24 (f150e897, 620.85.02). 0 Xid y sin pánicos; la tanda completa no se ha corrido.
+Arranque actual: reinicio25 (b86ce3c4, 620.85.02). Tanda 82/0/12, 0 Xid; CUDA (ejemplo y `test-backend-ops` 24 832/24 832).
 
 **Fallos abiertos:**
 - **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; en reinicio19 NMHDA carga sin activar, sin probar. No activarlo hasta tener arreglo. El sonido por HDMI sigue sin funcionar.
@@ -15,7 +15,6 @@ Repartido el 24-dic (sin Mac ni tarjeta):
 | Qué | Hilo |
 |---|---|
 | PolyStrata CUDA: causa de los fallos de `gemm_w16_parity` y `prefill_fused_iq_test_q2n`, leyendo el código (confirmarlo pide tarjeta) | Portar PolyStrata a Mac Intel |
-| Segunda lectura de lo que entra en reinicio25 marcado solo «leído» (`d782c668`, `4962e250`, `9dd5fb05`); sin empaquetar | Cerrar el reinicio único |
 
 A la espera: fallos sueltos de `metal/core/test_core.sh` en CI, sin reproducir en la nube; el próximo deja sus últimas líneas como anotación del run.
 
@@ -28,11 +27,10 @@ Después del reinicio (chocan con lo que va en el paquete o no se pueden verific
 
 Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safari y el arreglo de NMHDA ya están escritos.
 
-## Tras el diagnóstico de RAM en Windows
+## Tras el diagnóstico de RAM
 
-No compilar ni instalar en el Mac hasta tenerlo ([PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md)).
+El diagnóstico de Windows y la prueba por CPU no dieron errores ([PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md)). Falta la carga grande de RAM en reinicio25.
 
-- Tanda completa en reinicio24 y compilar reinicio25.
 - PolyStrata en la tarjeta: validar 0x1204 y exp2/MUFU, repetir `gemv_parity` y muestrear `poly_mm_m3` cuando no termina.
 - PolyStrata CUDA: perfilar por kernel (49,9 t/s contra 54 de llama.cpp con Qwen3.5-9B; importante para Isaac). En GPU pasan 60 de 248 pruebas con el código actual; cómo retomar: `docs/MAC_INTEL_CUDA.md` del fork (`experimental/macos-intel-cuda`).
 
@@ -43,11 +41,11 @@ No compilar ni instalar en el Mac hasta tenerlo ([PROXIMO-PAQUETE.md](PROXIMO-PA
 | Safari con GPU (`sudo metal/install/nvgmetal_safari.sh install`, opt-in) | Isaac decide si desactiva Filesystem Protections |
 | NMHDA: al empaquetarlo, aplicar `kernel/audio/docs/nvgfb-reintento-nmhda.patch` (toca `NVGFramebuffer.cpp`, como 78ab027b) | |
 | Pestañas de Brave, recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
-| Quitar y poner el cable HDMI, cambiar resolución y Hz | arreglo del cuelgue (58996c94) instalado desde reinicio20; confirmar en reinicio24 |
-| No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 sin probar |
-| Ajustes → Pantallas con HDR | arreglo 78ab027b sin instalar |
+| Quitar y poner el cable HDMI, cambiar resolución y Hz | arreglo del cuelgue (58996c94) instalado desde reinicio20; confirmar en reinicio25 |
+| No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
+| Ajustes → Pantallas con HDR | 78ab027b no bastó en reinicio25; 812ae2d0 va en el próximo paquete |
 | Cuadros negros en Strata | sin causa |
-| Tanda completa en reinicio24 | sin correr |
+| Carga grande de RAM en reinicio25 | sin hacer |
 | NMHDA y sonido por HDMI | con el arreglo, en un reinicio posterior |
 | Encender HiDPI (F7) y recuperación en WindowServer; validar HDR10 (encendido) | con Isaac |
 | Repetir la tanda CUDA completa y DPMS en este arranque | |

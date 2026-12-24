@@ -23,6 +23,13 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - `tools/llama-comparar.sh` compara en la tarjeta dos compilaciones del mismo llama.cpp, la de antes y la nueva: comprueba la nueva contra la CPU y mide un modelo con las dos, alternándolas y con las mismas capas. Sin validar en la tarjeta. `NVG_CUDA_REBUILD=1` en `xnvg-cuda setup` compila otra vez nuestro cargador tras actualizar el clon; la prueba de CUPTI lo usa para que sus dos pasadas corran sobre el mismo cargador.
 - Multiplicar y sumar se juntan en una sola operación (FMA) donde las junta `nvcc`, sin que el motor pida nada. clang, por su cuenta, las juntaba en más sitios, y el último bit de un resultado podía salir distinto. Comparado el 24-dic con el `nvcc` de NVIDIA (12.9.86), núcleo a núcleo y hasta el código máquina: de 85 núcleos de prueba salen distintos 6 (antes 21), todos bucles con el mismo cálculo desplegado de otra forma. En llama.cpp entero (7381 núcleos, clang 23.1.7) escriben las mismas operaciones que `nvcc` 141 núcleos más y ninguno menos; en código máquina son 83 más y 32 menos, y en esos 32 el resultado no cambia. No da los mismos bits que `nvcc` donde los dos compiladores dejan el código con otra forma. `--fmad=false` sigue sin juntar nada, `-G` tampoco, y de varios `--fmad` cuenta el último, como en `nvcc`. La guía decía que NVIDIA no junta las restas: corregido, las junta su ensamblador. Validado en la RTX 5050 con la prueba de coma flotante (24-dic, clang 19.1.7 y 23.1.7): `a * b + c` y `a * b - c` salen juntas y un producto que además se guarda, no, en 1 048 576 valores; un motor entero compilado así no se ha ejecutado todavía. [Las cifras](docs/OTROS-MOTORES.md#las-fusiones-medidas).
 
+## 24-dic-2026: reinicio25
+
+- Arranque actual (b86ce3c4): tanda 82 PASS, 0 FAIL, 12 SKIP, 0 Xid y 0 `hash_mismatch`. CUDA: ejemplo y `test-backend-ops` 24 832/24 832.
+- NVGRM y NVGA ya no devuelven páginas que aún pueden usarse (canal de copia colgado, mapeos de kernel); un registro de páginas soltado aún mapeado se libera con el último mapeo. No está demostrado que sean la causa de los cierres de Brave y Terminal.
+- Tablas de objetos de libnvg_abi ampliadas (No Man's Sky, sin probar en el juego).
+- Ajustes → Pantallas con HDR sigue sin cargar; segundo arreglo (812ae2d0) para el próximo paquete.
+
 ## 24-dic-2026: reinicio24
 
 - Arranque actual (f150e897): sondas 52/0/0 y `vramgate` PASS antes de instalar; 0 Xid y 0 pánicos tras arrancar. Tanda completa sin correr. CUDA repetido: ejemplo y `test-backend-ops` 24 832/24 832, 0 Xid.

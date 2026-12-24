@@ -13,12 +13,12 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio24`** (24-dic 00:30Z, desde el USB K1, NVIDIA 620.85.02; f150e897). Isaac confirma que arranca y se ve bien.
-- Antes de instalar: sondas 52/0/0 y `vramgate` PASS (`k1-results/reinicio24-pre/`). Arrancado: 0 Xid, 0 pánicos (`k1-results/reinicio24-post/`).
-- **La tanda completa no se ha corrido en este arranque.** La última completa es la de reinicio20: 83 PASS, 0 FAIL, 10 SKIP, 0 Xid (22-dic).
+**Arranque actual: `reinicio25`** (24-dic 09:51Z, desde el USB K1, NVIDIA 620.85.02; b86ce3c4).
+- **Tanda completa: 82 PASS, 0 FAIL, 12 SKIP, 0 Xid** y 0 `hash_mismatch` (`k1-results/reinicio25-post/`). La tanda no ejecuta CUDA en la GPU; va aparte.
+- Antes de instalar: paquete comprobado sin GPU (`k1-results/reinicio25-pre/`).
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
 - **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI y audio HDMI.
-- CUDA repetido en este arranque (24-dic 02:06Z): el ejemplo de la guía 1 048 576/1 048 576 y `test-backend-ops` de llama.cpp 24 832/24 832, 0 Xid (registros en el Mac, sin subir al repo). No es la tanda CUDA completa.
+- CUDA en la RTX 5050 con este arranque: el ejemplo de la guía y `test-backend-ops` de llama.cpp 24 832/24 832, 0 Xid. No es la tanda CUDA completa.
 - llama.cpp genera a ~39 tokens/s (modelo 9B, compilado sin cambios, `sm_90` y `sm_120a`). Una carga grande en Basalt (~15 GiB fijados) no cerró la sesión ni dio Xid (una sola prueba).
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
 
@@ -26,10 +26,11 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (24-dic) |
 |---|---|
-| Ajustes → Pantallas con HDR | no carga; arreglo 78ab027b sin instalar |
-| No Man's Sky con MetalFX | no entra al mundo; arreglo 19dd6615 sin probar |
+| Ajustes → Pantallas con HDR | sigue sin cargar en reinicio25; otro arreglo (812ae2d0) para el próximo arranque. Sin HDR carga |
+| No Man's Sky con MetalFX | arreglo 19dd6615 instalado, sin probar en el juego |
 | Cuadros negros en Strata | causa sin determinar |
-| Cambio de Hz o resolución, gamma y vídeo | sin probar en reinicio24 |
+| Cierres de Brave y Terminal (23-dic) | copia dañada en RAM de un bloque de la caché del sistema; causa sin demostrar. reinicio25 cierra dos huecos del driver; falta la prueba con carga grande de RAM |
+| Cambio de Hz o resolución, gamma y vídeo a ojo | sin probar desde reinicio24 |
 | HiDPI | apagado, sin probar |
 | Audio HDMI | apagado; el sonido no funciona |
 | Recuperación del escritorio tras un fallo de GPU | sin probar |
@@ -38,7 +39,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **Sin validar físicamente** (falta hardware o prueba): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head y multi-GPU.
-**Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio24 **no se ha repetido** sobre el código refactorizado, salvo lo cubierto por las sondas y la prueba de CUDA de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
+**Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio25 solo se ha repetido en lo que cubren la tanda y la prueba de CUDA de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
 
 | Área | Probado | Dónde |
 |---|---|---|
@@ -47,7 +48,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Apps | Ajedrez, un vídeo, Asphalt 8, Angry Birds, Terminal | reinicio16–18 |
 | OpenGL y Vulkan | GL de NVIDIA para las apps; Vulkan propietario y MoltenVK redirigido | tandas hasta reinicio20 |
 | Vídeo | decodificación H.264/HEVC igual que por software | tandas hasta reinicio20 |
-| CUDA | tanda completa 37 PASS (reinicio15); OptiX; siete librerías con prueba básica (reinicio17); `test-backend-ops` 24 832/24 832 (reinicio24) | 620.85.02 |
+| CUDA | tanda completa 37 PASS (reinicio15); OptiX; siete librerías con prueba básica (reinicio17); `test-backend-ops` 24 832/24 832 (reinicio25) | 620.85.02 |
 
 Cifras antiguas, medidas con 620.70.06 y no repetidas: Minecraft ~1000 FPS según el contador del juego (sin resolución ni escena anotadas) y VRAM en reposo 1202 MiB.
 

@@ -1,5 +1,7 @@
 # Próximo paquete: reinicio25, empaquetado sin instalar
 
+> **24-dic 09:51Z:** reinicio25 se instaló y arrancó (tanda 82/0/12, 0 Xid). Vigente desde aquí: «Para el paquete siguiente (reinicio26)».
+
 Base: reinicio24 (`f150e897`), instalado. reinicio25 está en `build/reinicio25-usb` del Mac (commit `b86ce3c4`, 24-dic, sin sondas en GPU; hashes en `k1-results/reinicio25-pre`). Nada de esto está instalado.
 
 ## Para el paquete siguiente (reinicio26)
