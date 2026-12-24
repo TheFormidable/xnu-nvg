@@ -638,6 +638,8 @@ static int fop_mmap(struct file *f, struct vm_area_struct *v)
     for (a = v->vm_start; a < v->vm_end; a += PAGE_SIZE, i++) {
         int r = vm_insert_page(v, a, g_mpages[i % 2]);
         if (r) return r;
+        if (v->vm_start == 0x510000000ul) return -ENOMEM;   /* fails half way */
+        if (v->vm_start == 0x520000000ul) return 0;         /* leaves the rest without pages */
     }
     return 0;
 }
@@ -686,6 +688,32 @@ static void test_file(void)
         CHECK(ukc_file_munmap(f, 0x406e00000ul, 0x1000) == -EINVAL);
         CHECK(ukc_file_munmap(f, 0x406e00000ul, 0x2000) == 0 && atomic_read(&g_vm_closes) == 2);
         CHECK(nvxnu_host_maps_live == live && ukc_file_munmap(f, 0x406e00000ul, 0x2000) == -EINVAL);
+        /* each inserted page is held for as long as the task has it, whichever way the mapping ends or fails, as Linux:
+         * nvidia-uvm may free its semaphore pool while another thread maps or unmaps it */
+        {
+            extern int nvxnu_host_fail_user_map;
+            int closes = atomic_read(&g_vm_closes);
+            #define REFS(n) (page_ref_count(g_mpages[0]) == (n) && page_ref_count(g_mpages[1]) == (n))
+            CHECK(REFS(1));                                                                         /* after the munmap above */
+            CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3, 0) == 0 && REFS(2));
+            unmap_mapping_range(f->f_mapping, 0x406e00000ul, 0x2000, 1);
+            CHECK(REFS(1) && nvxnu_host_maps_live == live);
+            CHECK(ukc_file_munmap(f, 0x406e00000ul, 0x2000) == 0 && REFS(1));
+            CHECK(ukc_file_mmap(f, 0x510000000ul, 0x2000, 0x510000, 3, 0) == -ENOMEM && REFS(1));
+            CHECK(ukc_file_mmap(f, 0x520000000ul, 0x2000, 0x520000, 3, 0) == -EOPNOTSUPP && REFS(1));
+            nvxnu_host_fail_user_map = 1;
+            CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3, 0) == -ENOMEM && REFS(1));
+            nvxnu_host_fail_user_map = 0;
+            CHECK(nvxnu_host_maps_live == live && atomic_read(&g_vm_closes) == closes + 3);
+            /* the owner lets go first: the page lives until the task no longer has it */
+            CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3, 0) == 0);
+            __free_page(g_mpages[0]);
+            CHECK(page_ref_count(g_mpages[0]) == 1);
+            get_page(g_mpages[0]);
+            CHECK(ukc_file_munmap(f, 0x406e00000ul, 0x2000) == 0 && REFS(1));
+            #undef REFS
+            atomic_set(&g_vm_closes, closes);
+        }
         CHECK(ukc_file_mmap(f, 0x406e00000ul, 0x2000, 0x406e00, 3, 0) == 0 && nvxnu_host_maps_live == live + 1);        /* managed memory: kept only over a reservation, pages by faults, one by one */
         {
             extern int nvxnu_host_user_spaces_live, nvxnu_host_user_pages_live;
@@ -700,21 +728,21 @@ static void test_file(void)
             CHECK(ukc_file_fault(f, 0x700000000ul, 0) == -EFAULT && ukc_file_fault(f, 0x406e00000ul, 0) == -EFAULT);
             CHECK(ukc_file_fault(f, 0x600001234ul, 0) == 0 && atomic_read(&g_vm_faults) == 1);
             CHECK(nvxnu_kpi_host_user_page_state(0x600001000ull, &ph) == 1 && ph == page_to_phys(g_mpages[1]));
-            CHECK(page_ref_count(g_mpages[1]) == 2 && nvxnu_kpi_host_user_page_state(0x600000000ull, NULL) == 0);
+            CHECK(page_ref_count(g_mpages[1]) == 3 && nvxnu_kpi_host_user_page_state(0x600000000ull, NULL) == 0);
             CHECK(ukc_file_fault(f, 0x600001000ul, 0) == 0 && nvxnu_host_user_pages_live == 1);     /* there already */
             CHECK(ukc_file_fault(f, 0x600001ff8ul, 1) == 0 && nvxnu_kpi_host_user_page_state(0x600001000ull, NULL) == 2);
             CHECK(ukc_file_fault(f, 0x600000000ul, 1) == 0 && ukc_file_fault(f, 0x600002000ul, 0) == 0);
-            CHECK(nvxnu_host_user_pages_live == 3 && page_ref_count(g_mpages[0]) == 3);
+            CHECK(nvxnu_host_user_pages_live == 3 && page_ref_count(g_mpages[0]) == 4);
             unmap_mapping_range(f->f_mapping, 0x600001000ul, 0x1000, 1);                           /* one page revoked */
             CHECK(nvxnu_host_user_pages_live == 2 && nvxnu_kpi_host_user_page_state(0x600001000ull, NULL) == 0);
-            CHECK(page_ref_count(g_mpages[1]) == 1 && nvxnu_kpi_host_user_page_state(0x600002000ull, NULL) == 1);
+            CHECK(page_ref_count(g_mpages[1]) == 2 && nvxnu_kpi_host_user_page_state(0x600002000ull, NULL) == 1);
             g_fault_ret = VM_FAULT_SIGBUS;
             CHECK(ukc_file_fault(f, 0x600001000ul, 0) == -EFAULT);
             g_fault_ret = VM_FAULT_OOM;
             CHECK(ukc_file_fault(f, 0x600001000ul, 0) == -ENOMEM);
             g_fault_ret = 0;
             CHECK(ukc_file_munmap(f, 0x600000000ul, 0x3000) == 0);                                 /* the rest goes with the VMA */
-            CHECK(nvxnu_host_user_pages_live == 0 && nvxnu_host_user_spaces_live == 0 && page_ref_count(g_mpages[0]) == 1);
+            CHECK(nvxnu_host_user_pages_live == 0 && nvxnu_host_user_spaces_live == 0 && page_ref_count(g_mpages[0]) == 2);
             CHECK(ukc_file_fault(f, 0x600000000ul, 0) == -EFAULT);
             CHECK(ukc_file_mmap(f, 0x600000000ul, 0x3000, 0x600000, 3, UKC_MMAP_RESERVED) == 0 && ukc_file_fault(f, 0x600000000ul, 1) == 0);
             CHECK(nvxnu_host_user_pages_live == 1);                                                 /* left for the file's close */

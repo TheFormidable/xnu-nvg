@@ -31,8 +31,8 @@ Lectura de código, sin GPU. **Ningún hueco demostrado que explique lo de las 2
 2. H2, cerrada: los mapeos de kernel hechos desde páginas físicas no contaban en `kmaps` (`nvxnu_vm.c`). Ahora todos
    retienen las páginas; si el RM suelta páginas de usuario aún mapeadas, se quedan fijadas y se anota.
 3. `kernel/uvm/ukc/src/ukc_file.c` vma_close llama a `close` antes de quitar las páginas (Linux al revés). Las páginas
-   tienen referencia, salvo las de los semáforos (`vm_insert_page` con `building`), que en Linux también la llevan. Solo
-   importaría si un hilo libera el semáforo mientras otro lo mapea; no se ha visto. Pendiente de cerrar.
+   tienen referencia. Las de los semáforos (`vm_insert_page` con `building`) no la tenían y ahora sí, como en Linux; solo
+   importaba si un hilo libera el semáforo mientras otro lo mapea, y no se ha visto. No validado físicamente.
 4. `nvxnu_kpi_dma_map` ignora `read_only`: sin IOMMU no hay protección de bus (igual que Linux); protege la PTE de la GPU.
 
 ## Páginas de solo lectura

@@ -222,7 +222,8 @@ void ukc_file_exit(void)
  * into the new VMA there and then. ukc keeps one record per such VMA: find_vma sees it, vm_insert_page fills its page
  * list, and the pages are then mapped into the calling task at the VMA's address (nvxnu_kpi_map_user_pages_fixed).
  * unmap_mapping_range takes that task mapping away again (the record stays until munmap or close, as a Linux VMA whose
- * PTEs were zapped).
+ * PTEs were zapped). As vm_insert_page does on Linux, the record holds a reference to each of those pages until the
+ * task no longer has them: nvidia-uvm may free the pool while another thread is still mapping or unmapping it.
  *
  * A mapping that the handler leaves without pages and that has a fault handler (nvidia-uvm's managed memory) is kept
  * only when the caller says the range stays reserved in the task (UKC_MMAP_RESERVED); otherwise it is closed again
@@ -237,6 +238,7 @@ struct ukc_vma {
     unsigned long         npages, filled;
     u64                  *phys;
     void                 *xmap;
+    struct page         **held;     /* the pages in phys; goes together with xmap, under g_vma_lock once linked */
     refcount_t            refs;
     struct mutex          ulock;
     bool                  building, faulting, dead;
@@ -267,8 +269,12 @@ int vm_insert_page(struct vm_area_struct *vma, unsigned long addr, struct page *
     if (!page || addr < vma->vm_start || addr >= vma->vm_end || (addr & ~PAGE_MASK)) return -EINVAL;
     i = (addr - vma->vm_start) >> PAGE_SHIFT;
     if (u->building) {            /* the handler builds the mapping: mapped as a whole when it returns */
-        if (!u->phys[i]) u->filled++;
+        if (!u->held && !(u->held = kcalloc(u->npages, sizeof(*u->held), GFP_KERNEL))) return -ENOMEM;
+        if (u->held[i]) return -EBUSY;
+        get_page(page);
+        u->held[i] = page;
         u->phys[i] = page_to_phys(page);
+        u->filled++;
         return 0;
     }
     if (!u->faulting) return -EBUSY;
@@ -310,11 +316,22 @@ static void vma_unmap_pages(struct ukc_vma *u, unsigned long b, unsigned long e)
     mutex_unlock(&u->ulock);
 }
 
+/* the pages of a mapping built whole, once the task no longer has them */
+static void pages_drop(struct page **held, unsigned long n)
+{
+    unsigned long i;
+    for (i = 0; held && i < n; i++) if (held[i]) put_page(held[i]);
+    kfree(held);
+}
+
+/* the record is off the list: unmap_mapping_range no longer finds it */
 static void vma_zap(struct ukc_vma *u)
 {
     void *m = u->xmap;
     u->xmap = NULL;
     if (m) nvxnu_kpi_unmap(m);
+    pages_drop(u->held, u->npages);
+    u->held = NULL;
 }
 
 void unmap_mapping_range(struct address_space *mapping, loff_t const holebegin, loff_t const holelen, int even_cows)
@@ -334,7 +351,17 @@ void unmap_mapping_range(struct address_space *mapping, loff_t const holebegin, 
             /* faulting VMAs in the order of their records, each once: the first one past the last handled */
             if (u->faulting && (unsigned long)u > (unsigned long)done && (!fault || (unsigned long)u < (unsigned long)fault)) fault = u;
         }
-        if (hit) { void *m = hit->xmap; hit->xmap = NULL; spin_unlock_irqrestore(&g_vma_lock, f); nvxnu_kpi_unmap(m); continue; }
+        if (hit) {   /* taken from the record here: it may be closed and freed meanwhile */
+            void *m = hit->xmap;
+            struct page **held = hit->held;
+            unsigned long n = hit->npages;
+            hit->xmap = NULL;
+            hit->held = NULL;
+            spin_unlock_irqrestore(&g_vma_lock, f);
+            nvxnu_kpi_unmap(m);
+            pages_drop(held, n);
+            continue;
+        }
         if (fault) refcount_inc(&fault->refs);
         spin_unlock_irqrestore(&g_vma_lock, f);
         if (!fault) return;
@@ -348,6 +375,7 @@ void unmap_mapping_range(struct address_space *mapping, loff_t const holebegin, 
 
 static void vma_free(struct ukc_vma *u)
 {
+    pages_drop(u->held, u->npages);
     if (u->vma.vm_file) fput(u->vma.vm_file);
     if (u->uspace) nvxnu_kpi_user_space_put(u->uspace);
     kfree(u->upages);

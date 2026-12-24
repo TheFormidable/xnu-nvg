@@ -720,11 +720,12 @@ int nvxnu_kpi_mem_phys(void *mem, unsigned long long offset, unsigned long long 
 
 /* host: records the request (no second address space to map into); the handle is freed by nvxnu_kpi_unmap */
 unsigned long long nvxnu_kpi_host_last_user_map[3];   /* addr, first phys, count */
+int nvxnu_host_fail_user_map;                         /* tests: the task's map refuses */
 void *nvxnu_kpi_map_user_pages_fixed(unsigned long long addr, const unsigned long long *phys, unsigned int count,
                                      int cache, void **map)
 {
     (void)cache;
-    if (addr == 0 || (addr & 4095) || count == 0) return NULL;
+    if (addr == 0 || (addr & 4095) || count == 0 || nvxnu_host_fail_user_map) return NULL;
     nvxnu_kpi_host_last_user_map[0] = addr; nvxnu_kpi_host_last_user_map[1] = phys[0]; nvxnu_kpi_host_last_user_map[2] = count;
     *map = (void *)(uintptr_t)(addr | 1);
     nvxnu_host_maps_live++;
