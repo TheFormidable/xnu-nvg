@@ -114,11 +114,13 @@ static int create(struct nvg_device *d, const VkSamplerCreateInfo *ci, uint32_t 
 
 int nvg_sampler_create(struct nvg_device *d, const VkSamplerCreateInfo *ci, struct nvg_sampler **out)
 {
+    NVG_GATE(d);
     return create(d, ci, 0, out);
 }
 
 void nvg_sampler_destroy(struct nvg_device *d, struct nvg_sampler *ns)
 {
+    NVG_GATE(d);
     if (!ns) return;
     struct tdev *td = nvg_tex_dev(d);
     struct samp *s = (struct samp *)ns;

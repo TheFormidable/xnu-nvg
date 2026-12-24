@@ -516,6 +516,7 @@ static void say_more(char *why, size_t n, const char *fmt, ...)
 int nvg_present_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_surface_plane *p,
                                struct nvg_surface_texture **out, char *why, size_t why_len)
 {
+    NVG_GATE(d);
     int tried = 0;
     const int r = exact_create(d, desc, p, out, &tried, why, why_len);
     if (!r) return 0;   /* (VK_ERROR_OUT_OF_HOST_MEMORY is -1 too: a refusal and no memory look alike here) */
@@ -683,6 +684,7 @@ static struct nvg_surface_texture *st_make(struct nvg_device *d, struct nvg_buff
 int nvg_present_buffer_create(struct nvg_device *d, const struct nvg_surface_plane *p, void *contents,
                               struct nvg_surface_texture **out, char *why, size_t why_len)
 {
+    NVG_GATE(d);
     *out = NULL;
     struct present_dev *pd = pd_of(d, 1);
     if (!pd) { nvg_say(why, why_len, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
@@ -805,6 +807,7 @@ static void st_destroy_now(struct nvg_device *d, struct nvg_surface_texture *st)
 
 void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_texture *st)
 {
+    NVG_GATE(d);
     if (!st) return;
     if (st->cpu) {   /* a P3 image is shared and kept: the texture lets go of it, the cache frees it later */
         struct present_dev *pd = pd_of(d, 0);
@@ -817,6 +820,7 @@ void nvg_present_texture_destroy(struct nvg_device *d, struct nvg_surface_textur
 int nvg_present_buffer_view_create(struct nvg_device *d, const struct nvg_texture_desc *desc, struct nvg_buffer *buf,
                                    uint64_t off, uint32_t bytes_per_row, struct nvg_buffer_view **out, char *why, size_t why_len)
 {
+    NVG_GATE(d);
     *out = NULL;
     struct present_dev *pd = pd_of(d, 0);
     if (!pd || !pd->attached) { nvg_say(why, why_len, "presentation is not attached (no commit hook for the copies)"); return -1; }
@@ -895,6 +899,7 @@ static void cpu_sources_refresh(struct present_dev *pd, struct nvg_hz *local)
 struct nvg_texture *nvg_present_buffer_view_texture(struct nvg_buffer_view *v) { return v ? v->tex : NULL; }
 void nvg_present_buffer_view_destroy(struct nvg_device *d, struct nvg_buffer_view *v)
 {
+    NVG_GATE(d);
     if (!v) return;
     struct present_dev *pd = pd_of(d, 0);
     if (pd) {

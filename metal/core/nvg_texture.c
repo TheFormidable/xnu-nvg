@@ -600,6 +600,7 @@ static int rc_park(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
 int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int own, VkDeviceMemory memory, uint64_t offset,
                 uint64_t limit, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags ht, struct nvg_texture **out, char *why, size_t n)
 {
+    NVG_GATE(d);
     *out = NULL;
     nvg_say(why, n, "ok");
     struct tdev *td = nvg_tex_dev(d);
@@ -883,6 +884,7 @@ int nvg_texture_create_view(struct nvg_device *d, struct nvg_texture *parent, ui
                             uint32_t base_mip, uint32_t mips, uint32_t base_layer, uint32_t layers, uint32_t swizzle,
                             struct nvg_texture **out, char *why, size_t n)
 {
+    NVG_GATE(d);
     *out = NULL;
     struct tdev *td = nvg_tex_dev(d);
     if (!td) { nvg_say(why, n, "no memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
@@ -1068,6 +1070,7 @@ static void unref(struct nvg_device *d, struct nvg_texture *t)
 void nvg_tex_unref(struct nvg_device *d, struct nvg_texture *t) { unref(d, t); }
 void nvg_texture_destroy(struct nvg_device *d, struct nvg_texture *t)
 {
+    NVG_GATE(d);
     if (t) unref(d, t);
 }
 

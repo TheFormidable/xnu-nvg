@@ -154,6 +154,7 @@ static void heap_unref(struct nvg_device *d, struct nvg_heap *h, int gpu_done)
 
 int nvg_heap_create(struct nvg_device *d, const struct nvg_heap_info *info, struct nvg_heap **out, char *why, size_t n)
 {
+    NVG_GATE(d);
     *out = NULL;
     nvg_say(why, n, "ok");
     struct tdev *td = nvg_tex_dev(d);
@@ -211,7 +212,7 @@ int nvg_heap_create(struct nvg_device *d, const struct nvg_heap_info *info, stru
     *out = h;
     return 0;
 }
-void nvg_heap_destroy(struct nvg_device *d, struct nvg_heap *h) { if (h) heap_unref(d, h, 0); }
+void nvg_heap_destroy(struct nvg_device *d, struct nvg_heap *h) { NVG_GATE(d); if (h) heap_unref(d, h, 0); }
 uint64_t nvg_heap_size(const struct nvg_heap *h) { return h->info.size; }
 uint32_t nvg_heap_type(const struct nvg_heap *h) { return h->info.type; }
 uint32_t nvg_heap_storage(const struct nvg_heap *h) { return h->info.storage; }
@@ -294,6 +295,7 @@ static void texture_gone(struct nvg_device *d, void *arg)   /* inside the textur
 int nvg_heap_new_texture(struct nvg_device *d, struct nvg_heap *h, const struct nvg_texture_desc *desc, uint64_t offset,
                          struct nvg_texture **out, uint64_t *offset_out, char *why, size_t n)
 {
+    NVG_GATE(d);
     *out = NULL;
     if (!h->textures_ok) { nvg_say(why, n, "the driver keeps optimal images out of this heap's memory type (%s heap)",
                                    h->info.storage == NVG_STORAGE_PRIVATE ? "Private" : "Shared"); return -1; }
@@ -343,6 +345,7 @@ uint64_t nvg_heap_buffer_size(struct nvg_device *d, uint64_t length)
 int nvg_heap_new_buffer(struct nvg_device *d, struct nvg_heap *h, uint64_t length, uint64_t offset, struct nvg_buffer **out,
                         uint64_t *offset_out, char *why, size_t n)
 {
+    NVG_GATE(d);
     *out = NULL;
     uint64_t size = 0, align = 0, off;
     if (!length || nvg_buffer_requirements(d, length, &size, &align)) { nvg_say(why, n, "buffer of %llu bytes", (unsigned long long)length); return -1; }
@@ -369,6 +372,7 @@ static void buffer_gone(struct nvg_device *d, void *arg)
 }
 void nvg_heap_buffer_release(struct nvg_device *d, struct nvg_heap *h, uint64_t offset, uint64_t size, int aliasable)
 {
+    NVG_GATE(d);
     struct bgone *g = malloc(sizeof *g);
     if (!g) { d->vk.DeviceWaitIdle(d->dev); if (!aliasable) unplace(h, offset, size, 1); unback(h, offset); heap_unref(d, h, 1); return; }
     *g = (struct bgone){ h, offset, size, !aliasable };

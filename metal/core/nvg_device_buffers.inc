@@ -72,6 +72,7 @@ int nvg_buffer_create_staging(struct nvg_device *d, uint64_t length, struct nvg_
 
 static int buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, int zero, struct nvg_buffer **out)
 {
+    NVG_GATE(d);
     *out = NULL;
     if (!length || storage > NVG_STORAGE_PRIVATE) return -1;
     struct nvg_buffer *b = calloc(1, sizeof *b);
@@ -120,6 +121,7 @@ int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b)
 int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uint64_t offset, uint64_t length,
                                 uint32_t storage, void *map, struct nvg_buffer **out)
 {
+    NVG_GATE(d);
     *out = NULL;
     if (!length || !memory || storage > NVG_STORAGE_PRIVATE) return -1;
     struct nvg_buffer *b = calloc(1, sizeof *b);
@@ -148,6 +150,7 @@ int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uin
 
 void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b)
 {
+    NVG_GATE(d);
     if (!b) return;
     if (defer(d, (struct deferred){ .kind = DEFER_BUFFER, .buffer = b })) {
         d->vk.DeviceWaitIdle(d->dev);   /* no memory to park it: release it once the GPU is idle */

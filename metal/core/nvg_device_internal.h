@@ -226,6 +226,10 @@ struct nvg_device {
      * and rmu). mem_ms: the last allocation, monotonic ms. */
     void (*ext_idle[NVG_EXT_SLOTS])(struct nvg_device *, void *);
     _Atomic uint64_t mem_ms;
+    /* B5 gate: while a rebuild moves the VkDevice, another thread's create or release waits (NVG_GATE) */
+    pthread_mutex_t gm;
+    pthread_cond_t gcv;
+    int gate_closed, gate_active;
     pthread_mutex_t smu, imu;
     pthread_cond_t icv;
     pthread_t idle_thr;
@@ -385,4 +389,13 @@ int nvg_cmd_on_commit(struct nvg_cmd *c, int (*fn)(struct nvg_cmd *, void *), vo
 void nvg_dev_commit_hook(struct nvg_device *d, int slot, int (*fn)(struct nvg_cmd *));
 /* the VkCommandBuffer being recorded and the device's functions (nvg_cb_*: nvg_queue.h) */
 struct nvg_cb *nvg_cmd_cb(struct nvg_cmd *c);
+/* The gate: NVG_GATE(d) at the top of a function holds it until the function returns. A thread already inside passes
+ * (nested calls, and the rebuild's own). Both waits are bounded: a rebuild that cannot close it in time is refused, and a
+ * creator that waited too long goes on as it did without the gate (never a hang). */
+struct nvg_device *nvg_gate_enter(struct nvg_device *d);
+void nvg_gate_leave(struct nvg_device **d);
+int nvg_gate_close(struct nvg_device *d);   /* 0 closed: this thread alone is inside */
+void nvg_gate_open(struct nvg_device *d);
+#define NVG_GATE(d) __attribute__((cleanup(nvg_gate_leave), unused)) struct nvg_device *gate_ = nvg_gate_enter(d)
+
 #endif

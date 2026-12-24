@@ -295,6 +295,7 @@ static VkSemaphore timeline_sem(struct nvg_device *d, int exportable, VkResult *
 
 struct nvg_event *nvg_event_create(struct nvg_device *d, uint32_t flags, char *why, size_t why_len)
 {
+    NVG_GATE(d);
     struct sdev *s = sdev(d);
     if (!s) { nvg_say(why, why_len, "events need vkSignalSemaphore"); return NULL; }
     int exportable = (flags & NVG_EVENT_SHARED) && s->GetSemaphoreFd;
@@ -498,6 +499,7 @@ struct nvg_counter_buffer {
 
 struct nvg_counter_buffer *nvg_counter_buffer_create(struct nvg_device *d, uint32_t count, char *why, size_t why_len)
 {
+    NVG_GATE(d);
     struct sdev *s = sdev(d);
     if (!s || !s->clk.timestamps) { nvg_say(why, why_len, "the queue writes no timestamps"); return NULL; }
     if (!count) { nvg_say(why, why_len, "sampleCount 0"); return NULL; }
@@ -538,6 +540,7 @@ static void counter_free(struct nvg_device *d, void *p)
 }
 void nvg_counter_buffer_destroy(struct nvg_device *d, struct nvg_counter_buffer *b)
 {
+    NVG_GATE(d);
     if (!b) return;
     if (nvg_dev_defer_fn(d, counter_free, b)) { nvg_device_collect(d); counter_free(d, b); }
 }

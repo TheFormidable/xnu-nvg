@@ -80,6 +80,59 @@ int nvg_texfmt_a8_native(uint32_t *features)
 #define DPA(name) (d->vk.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 #define QPA(name) (d->qf.name = (PFN_vk##name)d->gdpa(d->dev, "vk" #name))
 
+/* ---- B5 gate (nvg_device_internal.h) ---------------------------------------------------------------------------------- */
+#define GATE_CLOSE_S 2    /* a rebuild waits this long for the creators inside */
+#define GATE_WAIT_S 10    /* a creator waits this long for the rebuild */
+static __thread int gate_depth;
+static struct timespec gate_deadline(int s)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_sec += s;
+    return t;
+}
+struct nvg_device *nvg_gate_enter(struct nvg_device *d)
+{
+    if (!d || !d->recover || gate_depth) { gate_depth++; return NULL; }   /* NULL: nothing to give back but the depth */
+    gate_depth++;
+    pthread_mutex_lock(&d->gm);
+    const struct timespec until = gate_deadline(GATE_WAIT_S);
+    while (d->gate_closed && !pthread_cond_timedwait(&d->gcv, &d->gm, &until)) ;
+    d->gate_active++;
+    pthread_mutex_unlock(&d->gm);
+    return d;
+}
+void nvg_gate_leave(struct nvg_device **g)
+{
+    gate_depth--;
+    struct nvg_device *d = *g;
+    if (!d) return;
+    pthread_mutex_lock(&d->gm);
+    d->gate_active--;
+    pthread_cond_broadcast(&d->gcv);
+    pthread_mutex_unlock(&d->gm);
+}
+int nvg_gate_close(struct nvg_device *d)
+{
+    pthread_mutex_lock(&d->gm);
+    d->gate_closed = 1;
+    const struct timespec until = gate_deadline(GATE_CLOSE_S);
+    while (d->gate_active && !pthread_cond_timedwait(&d->gcv, &d->gm, &until)) ;
+    const int busy = d->gate_active;
+    if (busy) { d->gate_closed = 0; pthread_cond_broadcast(&d->gcv); }
+    else gate_depth++;
+    pthread_mutex_unlock(&d->gm);
+    return busy ? -1 : 0;
+}
+void nvg_gate_open(struct nvg_device *d)
+{
+    gate_depth--;
+    pthread_mutex_lock(&d->gm);
+    d->gate_closed = 0;
+    pthread_cond_broadcast(&d->gcv);
+    pthread_mutex_unlock(&d->gm);
+}
+
 /* ---- idle release (nvg_memmgr.h NVG_MM_IDLE_*) ------------------------------------------------------------------------ */
 /* one tick: the packages' parked memory first (it goes back to the allocator), then the allocator's pool if idle */
 static void idle_tick(struct nvg_device *d)
@@ -161,6 +214,8 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     pthread_mutex_init(&d->mu, NULL);
     pthread_mutex_init(&d->rmu, NULL);
     pthread_mutex_init(&d->smu, NULL);
+    pthread_mutex_init(&d->gm, NULL);
+    pthread_cond_init(&d->gcv, NULL);
     pthread_mutex_init(&d->imu, NULL);
     pthread_cond_init(&d->icv, NULL);
     d->gipa = info->gipa;
@@ -1217,6 +1272,8 @@ void nvg_device_destroy(struct nvg_device *d)
     pthread_mutex_destroy(&d->mu);
     pthread_mutex_destroy(&d->rmu);
     pthread_mutex_destroy(&d->smu);
+    pthread_mutex_destroy(&d->gm);
+    pthread_cond_destroy(&d->gcv);
     pthread_mutex_destroy(&d->imu);
     pthread_cond_destroy(&d->icv);
     for (size_t i = 0; i < d->nrmem; i++) fd_close_(d, d->rmem[i].fd);
@@ -1262,6 +1319,7 @@ VkDescriptorSetLayout nvg_device_set_layout(const struct nvg_device *d, int stag
 /* ---- kernels ------------------------------------------------------------------------------------------------------- */
 struct nvg_kernel *nvg_kernel_create(struct nvg_device *d, nvg_kernel_build_fn build, void *ctx, uint32_t static_tg_bytes)
 {
+    NVG_GATE(d);
     struct nvg_kernel *k = calloc(1, sizeof *k);
     if (!k) return NULL;
     k->d = d; k->build = build; k->ctx = ctx; k->static_tg = static_tg_bytes;
@@ -1273,6 +1331,7 @@ struct nvg_kernel *nvg_kernel_create(struct nvg_device *d, nvg_kernel_build_fn b
 }
 void nvg_kernel_destroy(struct nvg_device *d, struct nvg_kernel *k)
 {
+    NVG_GATE(d);
     if (!k) return;
     pthread_mutex_lock(&d->mu);
     if (k->kprev) k->kprev->knext = k->knext; else d->kernels = k->knext;

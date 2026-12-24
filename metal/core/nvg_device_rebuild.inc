@@ -40,21 +40,23 @@ static void transplant(struct nvg_device *d, struct nvg_device *n)
     if (n->alloc) nvg_allocator_destroy(n->alloc);   /* empty: no block was made */
     if (n->rids) nvg_rid_table_destroy(n->rids);
     pthread_mutex_destroy(&n->mu); pthread_mutex_destroy(&n->rmu);
-    pthread_mutex_destroy(&n->smu); pthread_mutex_destroy(&n->imu); pthread_cond_destroy(&n->icv);
+    pthread_mutex_destroy(&n->smu); pthread_mutex_destroy(&n->gm); pthread_cond_destroy(&n->gcv); pthread_mutex_destroy(&n->imu); pthread_cond_destroy(&n->icv);
     free(n->pools); free(n->maps); free(n->def); free(n->ready); free(n->free_dpools); free(n->rmem); free(n->bufs); free(n->info_app);
     free(n);
 }
 
-static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len);
+static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *closed);
 /* one rebuild or one idle tick at a time: the tick reaches the packages and the allocator a rebuild moves */
 int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
 {
     pthread_mutex_lock(&d->smu);
-    const int r = rebuild_locked(d, why, why_len);
+    int closed = 0;
+    const int r = rebuild_locked(d, why, why_len, &closed);
+    if (closed) nvg_gate_open(d);
     pthread_mutex_unlock(&d->smu);
     return r;
 }
-static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len)
+static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *closed)
 {
     nvg_say(why, why_len, "ok");
     if (!nvg_pq_lost(d->pq)) return 1;
@@ -74,6 +76,8 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len)
     if (!get_fd) { nvg_say(why, why_len, "no vkGetMemoryFdKHR"); return -1; }
     /* 1. what is still queued ends in error; every deferred release runs (they name objects of the lost device) */
     nvg_pq_wait_idle_lost(d->pq, d->vk.DeviceWaitIdle);
+    if (nvg_gate_close(d)) { nvg_say(why, why_len, "resources are being made or released"); return -1; }
+    *closed = 1;
     if (nvg_pq_detach(d->pq)) { nvg_say(why, why_len, "queue not lost"); return -1; }
     pthread_mutex_lock(&d->mu); collect_locked(d, UINT64_MAX, UINT64_MAX); pthread_mutex_unlock(&d->mu);
     run_ready(d);

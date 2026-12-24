@@ -42,6 +42,7 @@ static void on_done(void *ctx, struct nvg_cb *cb)
 }
 struct nvg_cmd *nvg_cmd_create(struct nvg_device *d, struct nvg_cq *cq)
 {
+    NVG_GATE(d);
     struct nvg_cmd *c = calloc(1, sizeof *c);
     if (!c) return NULL;
     c->d = d;

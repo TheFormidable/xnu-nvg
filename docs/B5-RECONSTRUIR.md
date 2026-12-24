@@ -30,5 +30,7 @@ así que se rehace por encima.
 
 Notas: las imágenes ligadas a memoria exportada necesitan `VkExternalMemoryImageCreateInfo` (VUID 02728).
 Un buffer sobre memoria importada (IOSurface, puntero host) no es reconstruible por el núcleo: lo rehace su dueño.
-La puerta de concurrencia es parcial: el rebuild comprueba que no haya command buffers abiertos, pero otro hilo podría
-crear uno durante el rebuild (documentado; el frontal lo llama al crear el command buffer, bajo el cerrojo de compilación).
+Compuerta (24-dic, `NVG_GATE`): mientras se rehace el dispositivo, crear o liberar buffers, texturas, samplers,
+heaps, eventos, contadores, kernels y planos desde otro hilo espera (con tope; nunca cuelga). Antes, un hilo que
+creaba recursos durante la reconstrucción caía (reproducido en `test_device` con ocho reconstrucciones seguidas).
+No validado físicamente.

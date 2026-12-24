@@ -7,6 +7,7 @@
  * Without any Vulkan 1.3 device the test says so and passes (the CI images have none); test_core.sh installs none. */
 #include "nvg_device_internal.h"
 #include <stdatomic.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -488,6 +489,19 @@ static VkResult build_fresh(void *ctx, VkPipelineLayout layout, const uint32_t l
     dsm(dev, b->module, NULL);
     return r;
 }
+/* B5: another thread makes and releases buffers while the device is made again (the gate, NVG_GATE) */
+static atomic_int churn_stop;
+static int churn_bad;
+static void *churn(void *arg)
+{
+    struct nvg_device *d = arg;
+    while (!atomic_load(&churn_stop)) {
+        struct nvg_buffer *b[4] = { 0 };
+        for (int i = 0; i < 4; i++) churn_bad |= nvg_buffer_create(d, 4096u << i, i & 1 ? NVG_STORAGE_PRIVATE : NVG_STORAGE_SHARED, &b[i]) != 0;
+        for (int i = 0; i < 4; i++) if (b[i]) nvg_buffer_destroy(d, b[i]);
+    }
+    return NULL;
+}
 /* B5: after a loss the device is made again; buffers keep contents, CPU and GPU work goes on */
 static void rebuild_tests(const struct nvg_device_info *info0)
 {
@@ -567,6 +581,15 @@ static void rebuild_tests(const struct nvg_device_info *info0)
         CHECK(good);
         CHECK(bc.builds == 1);
     }
+    pthread_t th;
+    CHECK(pthread_create(&th, NULL, churn, d) == 0);
+    for (int i = 0; i < 8; i++) {
+        nvg_pq_test_lose(nvg_device_queue(d));
+        CHECK(nvg_device_rebuild(d, why, sizeof why) == 0);
+    }
+    atomic_store(&churn_stop, 1);
+    pthread_join(th, NULL);
+    CHECK(!churn_bad);
     nvg_cmd_release(held);
     nvg_cb_release(hcb);
     nvg_kernel_destroy(d, k);
