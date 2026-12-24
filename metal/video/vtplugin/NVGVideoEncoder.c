@@ -137,6 +137,27 @@ static int profile_ok(NVGEncoder *s, CFTypeRef v, int *ten, int *main)
     return 0;                                           /* AV1 has no ProfileLevel in VideoToolbox */
 }
 
+/* the source buffers: NV12 (or P010 for 10 bits), as nvg_venc reads them; VideoToolbox converts what the client gives.
+ * Announced in start_session, as the reference driver's encoder does (the client asks for the session's pixel buffers before the
+ * first frame), and again when ProfileLevel changes the bit depth. */
+static void set_source_attributes(NVGEncoder *s)
+{
+    if (!s->session) return;
+    int32_t pfs[2] = { (int32_t)(s->ten ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
+                       (int32_t)(s->ten ? kCVPixelFormatType_420YpCbCr10BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarFullRange) };
+    CFNumberRef p0 = CFNumberCreate(NULL, kCFNumberSInt32Type, &pfs[0]), p1 = CFNumberCreate(NULL, kCFNumberSInt32Type, &pfs[1]);
+    CFNumberRef nw = CFNumberCreate(NULL, kCFNumberSInt32Type, &s->w), nh = CFNumberCreate(NULL, kCFNumberSInt32Type, &s->h);
+    const void *pv[] = { p0, p1 };
+    CFArrayRef pa = CFArrayCreate(NULL, pv, 2, &kCFTypeArrayCallBacks);
+    CFDictionaryRef ios = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    const void *k[] = { kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidthKey, kCVPixelBufferHeightKey, kCVPixelBufferIOSurfacePropertiesKey, kCVPixelBufferMetalCompatibilityKey };
+    const void *v[] = { pa, nw, nh, ios, kCFBooleanTrue };
+    CFDictionaryRef a = CFDictionaryCreate(NULL, k, v, 5, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    OSStatus e = VTEncoderSessionSetPixelBufferAttributes(s->session, a);
+    CFRelease(a); CFRelease(ios); CFRelease(pa); CFRelease(p0); CFRelease(p1); CFRelease(nw); CFRelease(nh);
+    if (e) os_log_error(lg(), "source attributes: %d", (int)e);
+}
+
 static OSStatus set_property(NVGObjectRef o, CFStringRef k, CFTypeRef v)
 {
     NVGEncoder *s = est_base(o);
@@ -160,15 +181,17 @@ static OSStatus set_property(NVGObjectRef o, CFStringRef k, CFTypeRef v)
     else if (CFEqual(k, kVTVideoEncoderSpecification_EnableLowLatencyRateControl)) s->low_latency = bool_of(v);
     else if (CFEqual(k, kVTCompressionPropertyKey_AllowFrameReordering)) { if (bool_of(v)) os_log(lg(), "AllowFrameReordering asked: this encoder writes no B pictures"); return NVG_VT_OK_ENC; }
     else if (CFEqual(k, kVTCompressionPropertyKey_ProfileLevel)) {
-        if (!profile_ok(s, v, &ten, &main)) return ERR_NOT_AVAILABLE;
+        if (!profile_ok(s, v, &ten, &main)) { os_log(lg(), "ProfileLevel %{public}@ not written", v); return ERR_NOT_AVAILABLE; }
+        const int depth_changed = ten != s->ten;
         s->ten = ten; s->h264_main = main;
+        if (depth_changed) set_source_attributes(s);
     }
     else if (CFEqual(k, kVTCompressionPropertyKey_H264EntropyMode)) {
         if (v && CFEqual(v, kVTH264EntropyMode_CAVLC)) return ERR_NOT_AVAILABLE;   /* CABAC only */
         return NVG_VT_OK_ENC;
     }
     else if (CFEqual(k, kVTCompressionPropertyKey_AllowTemporalCompression)) { if (v && !bool_of(v)) s->key_interval = 1; }
-    else return ERR_NOT_AVAILABLE;
+    else { os_log(lg(), "property %{public}@ not supported", k); return ERR_NOT_AVAILABLE; }
     s->dirty = 1;
     return NVG_VT_OK_ENC;
 }
@@ -241,25 +264,9 @@ static OSStatus start_session(NVGObjectRef e, NVGEncSessionRef session, CMVideoD
         return ERR_NOT_FOUND;
     }
     s->session = session; s->w = dims.width; s->h = dims.height;
+    set_source_attributes(s);
+    os_log(lg(), "%dx%d session started", s->w, s->h);
     return NVG_VT_OK_ENC;
-}
-
-/* the source buffers: NV12 (or P010 for 10 bits), as nvg_venc reads them; VideoToolbox converts what the client gives */
-static OSStatus set_source_attributes(NVGEncoder *s)
-{
-    int32_t pfs[2] = { (int32_t)(s->ten ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
-                       (int32_t)(s->ten ? kCVPixelFormatType_420YpCbCr10BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarFullRange) };
-    CFNumberRef p0 = CFNumberCreate(NULL, kCFNumberSInt32Type, &pfs[0]), p1 = CFNumberCreate(NULL, kCFNumberSInt32Type, &pfs[1]);
-    CFNumberRef nw = CFNumberCreate(NULL, kCFNumberSInt32Type, &s->w), nh = CFNumberCreate(NULL, kCFNumberSInt32Type, &s->h);
-    const void *pv[] = { p0, p1 };
-    CFArrayRef pa = CFArrayCreate(NULL, pv, 2, &kCFTypeArrayCallBacks);
-    CFDictionaryRef ios = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    const void *k[] = { kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidthKey, kCVPixelBufferHeightKey, kCVPixelBufferIOSurfacePropertiesKey, kCVPixelBufferMetalCompatibilityKey };
-    const void *v[] = { pa, nw, nh, ios, kCFBooleanTrue };
-    CFDictionaryRef a = CFDictionaryCreate(NULL, k, v, 5, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    OSStatus e = VTEncoderSessionSetPixelBufferAttributes(s->session, a);
-    CFRelease(a); CFRelease(ios); CFRelease(pa); CFRelease(p0); CFRelease(p1); CFRelease(nw); CFRelease(nh);
-    return e;
 }
 
 static OSStatus open_encoder(NVGEncoder *s, CMTime duration)
@@ -371,9 +378,8 @@ static OSStatus encode_frame(NVGObjectRef enc, NVGEncFrameRef frame, CVImageBuff
     /* a property set since the encoder was made takes effect at a key frame of a new encoder */
     if (s->enc && s->dirty) { drop_encoder(s); force = 1; }
     if (!s->enc) {
-        OSStatus e = set_source_attributes(s);
-        if (e) os_log(lg(), "source attributes: %d", (int)e);
-        if ((e = open_encoder(s, duration))) { VTEncoderSessionEmitEncodedFrame(s->session, frame, e, 0, NULL); return e; }
+        OSStatus e = open_encoder(s, duration);
+        if (e) { VTEncoderSessionEmitEncodedFrame(s->session, frame, e, 0, NULL); return e; }
     }
     CVPixelBufferRef pb = ib;
     const OSType pf = CVPixelBufferGetPixelFormatType(pb);
