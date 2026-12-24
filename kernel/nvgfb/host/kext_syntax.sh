@@ -51,7 +51,7 @@ run() {
   clang++ -fsyntax-only -std=gnu++17 -target x86_64-apple-macos13 -nostdinc -nostdinc++ -DKERNEL -DAPPLE -DNeXT \
     "$KAPI_VERSION_DEFINE" -D__MACH30__ -fno-exceptions -fno-rtti -fapple-kext -Wall -Wno-unused-parameter "$@" -I "$D/include" -I "$D/../audio/include" -I "$S" \
     -I "$G" -I "$X/iokit" -I "$X/libkern" -I "$X/bsd" -I "$X/osfmk" -I "$X/osfmk/libsa" -I "$X/EXTERNAL_HEADERS" \
-    -I "$X/pexpert" $NV "$D/src/NVGFramebuffer.cpp" 2>&1 | grep -E "NVGFramebuffer\.cpp|nvgfb_[a-z]*\.h" || true
+    -I "$X/pexpert" $NV "$D/src/NVGFramebuffer.cpp" 2>&1 | grep -E "NVGFramebuffer\.cpp|nvgfb_[a-z]*\.(h|inc)" || true
 }
 echo "== target (official header)"; out=$(run); echo "$out"
 fail=0; echo "$out" | grep -q "error:" && fail=1
