@@ -1,0 +1,62 @@
+CrGpuMain hojas: 5345
+  2697  50.5%  Vulkan/driver/libnvg sin NVGMetal  (espera 2533, CPU 164)
+  1493  27.9%  NVGMetal commit  (espera 1400, CPU 93)
+   439   8.2%  Brave/Dawn sin símbolos  (espera 0, CPU 439)
+   370   6.9%  NVGMetal fuera de commit  (espera 134, CPU 236)
+   304   5.7%  otros  (espera 0, CPU 304)
+    42   0.8%  espera ociosa (bucle)  (espera 42, CPU 0)
+-- detalle NVGMetal fuera de commit / driver / otros (top 30):
+    1637  30.6%  espera nvg_guest_ioctl_abi
+     560  10.5%  espera nvg_pthread_mutex_lock
+     332   6.2%  espera nvg_guest_open_abi
+     274   5.1%  CPU    otros: ???
+     132   2.5%  espera -[NVGMTLCommandBuffer(Sync) encodeSignalEvent:value:]
+     100   1.9%  CPU    -[NVGMTLCommandBuffer(Render) renderCommandEncoderWithDescriptor:]
+      58   1.1%  CPU    nvg_guest_open_abi
+      56   1.0%  CPU    nvg_guest_ioctl_abi
+      29   0.5%  CPU    nvg_render_draw
+      26   0.5%  CPU    otros: bzero_sse_np
+      23   0.4%  CPU    -[NVGMTLRenderCommandEncoder endEncoding]
+      23   0.4%  CPU    nvg_malloc
+      11   0.2%  CPU    nvg_free
+      10   0.2%  CPU    -[NVGMTLRenderCommandEncoder(Textures) setFragmentTexture:atIndex:]
+       9   0.2%  CPU    -[NVGMTLCommandQueue commandBuffer]
+       9   0.2%  CPU    -[NVGMTLRenderCommandEncoder drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffse
+       9   0.2%  CPU    -[NVGMTLRenderCommandEncoder drawPrimitives:vertexStart:vertexCount:instanceCount:]
+       6   0.1%  CPU    -[NVGMTLRenderCommandEncoder setDepthStencilState:]
+       6   0.1%  CPU    -[NVGMTLRenderCommandEncoder setRenderPipelineState:]
+       5   0.1%  CPU    -[NVGMTLCommandBuffer(Sync) encodeSignalEvent:value:]
+       5   0.1%  CPU    nvg_render_set_viewport
+       5   0.1%  CPU    -[NVGMTLRenderCommandEncoder setVertexBuffers:offsets:withRange:]
+       4   0.1%  CPU    -[NVGMTLRenderCommandEncoder setFragmentBuffers:offsets:withRange:]
+       4   0.1%  CPU    -[NVGMTLRenderCommandEncoder(Textures) setFragmentSamplerState:atIndex:]
+       4   0.1%  CPU    -[NVGMTLCommandBuffer blitCommandEncoder]
+       4   0.1%  espera rw_op
+       4   0.1%  CPU    nvg_pthread_mutex_unlock
+       3   0.1%  CPU    rw_op
+       3   0.1%  CPU    nvg_clock_gettime
+       2   0.0%  espera -[NVGMTLCommandQueue commandBuffer]
+== debajo de nvg_guest_ioctl_abi
+  1394  nvg_guest_ioctl_abi -> ioctl_abi_inner -> nvg_guest_alloc_event -> nvg_vfd_alloc_event -> alloc_root -> xnvg_rm -> IOConnectCallScalarMethod
+    49  nvg_guest_ioctl_abi -> ioctl_abi_inner -> control_result -> nvg_guest_gpu_info -> worker_event_trigger_fifo -> query_gpu_info -> xnvg_rm
+    45  nvg_guest_ioctl_abi -> ioctl_abi_inner -> nvg_guest_os_event -> nvg_vfd_os_event -> native_os_event -> xnvg_rm -> IOConnectCallScalarMethod
+    45  nvg_guest_ioctl_abi -> ioctl_abi_inner -> nvg_guest_register -> nvg_vfd_register -> register_device -> xnvg_rm -> IOConnectCallScalarMethod
+    29  nvg_guest_ioctl_abi -> ioctl_abi_inner -> nvg_guest_os_event -> nvg_vfd_os_event -> native_event_wait -> rmt_xnvg_count_wait -> xnvg_kernel_wait
+    14  nvg_guest_ioctl_abi -> ioctl_abi_inner -> nvg_guest_alloc_event -> nvg_vfd_alloc_event -> nvg_lock_timed_at -> _pthread_mutex_firstfit_lock_slow -> _pthread_mutex_firstfit_lock_wait
+    10  nvg_guest_ioctl_abi -> ioctl_abi_inner -> nvg_guest_os_event -> nvg_vfd_os_event -> nvg_lock_timed_at -> _pthread_mutex_firstfit_lock_slow -> _pthread_mutex_firstfit_lock_wait
+    10  nvg_guest_ioctl_abi -> ioctl_abi_inner -> nvg_guest_heap -> nvg_vfd_heap -> alloc_extra_heap -> native_heap -> xnvg_rm
+    10  nvg_guest_ioctl_abi -> ioctl_abi_inner -> control_result -> nvg_guest_gpu_info -> worker_event_trigger_fifo -> nvg_lock_timed_at -> _pthread_mutex_firstfit_lock_slow
+     7  nvg_guest_ioctl_abi -> ioctl_abi_inner -> nvg_guest_root_free -> nvg_vfd_root_free -> free_discovery_root -> free_discovery_heap_at -> sparse_unbind
+== debajo de nvg_guest_open_abi
+   293  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> open_type -> xnvg_open -> IOServiceOpen
+    45  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> open_type -> xnvg_open -> IOServiceGetMatchingService
+    26  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> open_type -> xnvg_open -> rmt_xnvg_service_count
+     8  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> nvg_lock_timed_at -> _pthread_mutex_firstfit_lock_slow -> _pthread_mutex_firstfit_lock_wait
+     5  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> open_type -> xnvg_open -> MakeOneStringProp
+     4  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> open_type -> xnvg_open -> mach_port_deallocate
+     2  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> open_type -> xnvg_open
+     2  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> open_type -> nvg_root_refused -> geteuid
+     2  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> _pthread_mutex_firstfit_unlock_slow -> _pthread_mutex_firstfit_wake -> __psynch_mutexdrop
+     1  nvg_guest_open_abi -> nvg_guest_openat -> nvg_guest_open_control -> nvg_vfd_open -> open_type -> xnvg_open -> IOObjectRelease
+== debajo de nvg_pthread_mutex_lock
+   560  nvg_pthread_mutex_lock -> _pthread_mutex_firstfit_lock_slow -> _pthread_mutex_firstfit_lock_wait -> __psynch_mutexwait

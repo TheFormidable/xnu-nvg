@@ -48,3 +48,31 @@ Esta pasada: quieta 13 fps, scroll 16 fps, con traza 21 fps. Árbol completo en 
 - FinishPaintRenderPass y DoEndRasterCHROMIUM no salen como marcos: Brave no tiene símbolos. El commit cuelga directamente de ChromeMain+offset.
 
 La espera exacta: el hook de presentación de cada commit hace llamadas IOKit síncronas al kext NVGA, refresh (SURF_DIRTY) y state, y el hilo se queda bloqueado dentro del kernel. Con unos 17 commits por frame en Graphite, el frame se pasa de 50 ms. Es lo mismo que PA4 (k_refresh, 28 % el 19-dic), ahora con k_state añadido.
+
+## Reparto de todo CrGpuMain (mismo sample, 5345 muestras; sample-reparto-crgpumain.txt)
+| bloque | % | espera / CPU |
+|---|---|---|
+| libnvg_abi llamado desde el driver NVIDIA (ELF sin símbolos «???», sin NVGMetal en la pila) | 50,5 | 2533 / 164 |
+| NVGMetal commit (nvg_present_commit → NVGA) | 27,9 | 1400 / 93 |
+| Brave/Dawn sin símbolos | 8,2 | 0 / 439 |
+| NVGMetal fuera de commit | 6,9 | 134 / 236 |
+| otros («???» en CPU) | 5,7 | 0 / 304 |
+| espera ociosa del bucle | 0,8 | 42 / 0 |
+
+El hilo no está ocioso nunca: el 99 % del tiempo trabaja o espera al kernel.
+
+Dentro del 50,5 % del driver:
+- nvg_guest_alloc_event → nvg_vfd_alloc_event → alloc_root → xnvg_rm (IOConnectCallScalarMethod): 1394 muestras, 26 % del hilo
+- nvg_guest_open_abi → nvg_vfd_open → xnvg_open → IOServiceOpen / IOServiceGetMatchingService: 390, 7,3 %. Abre la conexión de control otra vez en cada evento.
+- nvg_pthread_mutex_lock desde el driver: 560, 10,5 %, en espera
+- os_event, register, gpu_info y heap: unos 3 % juntos
+
+Es el patrón del driver de Linux: cada fence o semáforo con OS event abre nvidiactl, asigna un NV01_EVENT_OS_EVENT y lo libera. Nuestro open y nuestro alloc son llamadas IOKit síncronas, y además el open repite IOServiceGetMatchingService y IOServiceOpen.
+
+NVGMetal fuera de commit: encodeSignalEvent:value: 2,5 % en espera, renderCommandEncoderWithDescriptor: 1,9 % de CPU, render_draw/endEncoding/set* menos del 1 % cada uno.
+
+Llamadas al kext por commit (según el código de metal/core/nvg_present.c; sin contador en el log):
+- k_state = plane_ready() en wait_foreign_writers. Es una llamada surf_state por cada (superficie, plano) ajeno que use el command buffer, en cada commit y sin ninguna condición.
+- k_refresh = refresh_used(). Es una llamada por cada plano usado cuya semilla de IOSurface cambió.
+- La semilla cambia cuando alguien bloquea la IOSurface para escribir por CPU. En la traza, el renderer hace ClientSharedImage::Map 59 veces en 3 s (una por frame).
+- Cuántas superficies hay no sale del sample. Para contarlo hay que leer pd->st.refreshed, o poner un contador en el log, y volver a pasar por GPU.
