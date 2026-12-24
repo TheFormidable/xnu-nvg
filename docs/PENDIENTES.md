@@ -8,28 +8,42 @@ Arranque actual: reinicio24 (f150e897, 620.85.02). 0 Xid y sin pánicos; la tand
 **Fallos abiertos:**
 - **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; en reinicio19 NMHDA carga sin activar, sin probar. No activarlo hasta tener arreglo. El sonido por HDMI sigue sin funcionar.
 
-## A. Se puede cerrar en la nube
+## A. En la nube
+
+Repartido el 24-dic (sin Mac ni tarjeta):
 
 | Qué | Hilo |
 |---|---|
-| Causa y arreglo del cuelgue de NMHDA | Completar audio HDMI y pantalla |
-| PolyStrata (con GPU): validar 0x1204 y exp2/MUFU (flash MMA); repetir `gemv_parity` (en CPU el traductor da bien, `tools/oraculo-cpu`); muestra del proceso cuando `poly_mm_m3` no termina | Superar el Metal de la referencia | sin validar físicamente |
-| Safari con GPU: probar `sudo metal/install/nvgmetal_safari.sh install` (opt-in, sin probar, necesita Filesystem Protections desactivadas) | Superar el Metal de la referencia | solo en el Mac |
-| PolyStrata en Intel Mac: setup | Portar PolyStrata a Mac Intel |
-| Pestañas de Brave, recuperación de GPU, rendimiento y arquitectura | Recuperar la GPU tras un fallo real |
-| ccache para RM+UVM y puntos 4 a 6 de la auditoría externa | Auditar el proyecto para optimizarlo |
-| Anotar las decisiones | Llevar el registro de decisiones |
-| Limpieza de código: PC2 (con PA6 paso 2), PC10 (borrar opt-in), PC11 (partir `air2nvvm.cpp`, mover `.py`) | hilos sobre esos ficheros |
-| Fallos sueltos de `metal/core/test_core.sh` en CI (47f65b9, e497558, 010e151, 6e3779c): sin reproducir en la nube (22-dic); desde ahora el fallo deja sus últimas líneas como anotación del run (`gh api …/check-runs/<id>/annotations`) | esperar al próximo fallo |
-| Borrar las ramas `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (ya traído lo útil, 22-dic) | Isaac |
-| PolyStrata CUDA genera a 49,9 t/s y llama.cpp a 54 t/s con Qwen3.5-9B Q4_K_M (RTX 5050, mismo prompt): medido 22-dic: real (+8,4%, IC95 8,2-8,6%), ambos al 100% de GPU y 130 W; memoria 88% contra 94%: son los kernels de decode de PolyStrata. Falta perfilarlos por kernel y mejorarlos (importante para Isaac) | Portar PolyStrata a Mac Intel |
-| PolyStrata CUDA, tests en GPU: 60 de 248 con el código actual, fallan gemm_w16_parity y prefill_fused_iq_test_q2n (con el anterior también native_dense_parity, native_dense_types_parity, poly_bell_test); causa sin mirar. Comando para retomar en docs/MAC_INTEL_CUDA.md del fork (experimental/macos-intel-cuda) | Portar PolyStrata a Mac Intel |
+| CUDA: que clang junte multiplicaciones y sumas como `nvcc` (hoy solo coinciden con `--fmad=false`) | Documentar motores de inferencia con CUDA |
+| PolyStrata CUDA: causa de los fallos de `gemm_w16_parity` y `prefill_fused_iq_test_q2n`, leyendo el código (confirmarlo pide tarjeta) | Portar PolyStrata a Mac Intel |
+| Segunda lectura de lo que entra en reinicio25 marcado solo «leído» (`d782c668`, `4962e250`, `9dd5fb05`); sin empaquetar | Cerrar el reinicio único |
+
+A la espera: fallos sueltos de `metal/core/test_core.sh` en CI, sin reproducir en la nube; el próximo deja sus últimas líneas como anotación del run.
+
+Después del reinicio (chocan con lo que va en el paquete o no se pueden verificar antes):
+
+| Qué | Hilo |
+|---|---|
+| Trocear `NVGFramebuffer.cpp` y `nvga_present.cpp`; limpieza PC2 (con PA6 paso 2), PC10 y PC11 | Auditar y refactorizar todo el driver |
 | RTD3/GC6 y ACPI (PB20), P3 | sin hilo |
 
-## B. Solo se verifica en el Mac
+Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safari y el arreglo de NMHDA ya están escritos.
+
+## Tras el diagnóstico de RAM en Windows
+
+No compilar ni instalar en el Mac hasta tenerlo ([PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md)).
+
+- Tanda completa en reinicio24 y compilar reinicio25.
+- PolyStrata en la tarjeta: validar 0x1204 y exp2/MUFU, repetir `gemv_parity` y muestrear `poly_mm_m3` cuando no termina.
+- PolyStrata CUDA: perfilar por kernel (49,9 t/s contra 54 de llama.cpp con Qwen3.5-9B; importante para Isaac). En GPU pasan 60 de 248 pruebas con el código actual; cómo retomar: `docs/MAC_INTEL_CUDA.md` del fork (`experimental/macos-intel-cuda`).
+
+## Tras el próximo reinicio, o solo verificable en el Mac
 
 | Qué | Nota |
 |---|---|
+| Safari con GPU (`sudo metal/install/nvgmetal_safari.sh install`, opt-in) | Isaac decide si desactiva Filesystem Protections |
+| NMHDA: al empaquetarlo, aplicar `kernel/audio/docs/nvgfb-reintento-nmhda.patch` (toca `NVGFramebuffer.cpp`, como 78ab027b) | |
+| Pestañas de Brave, recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI, cambiar resolución y Hz | arreglo del cuelgue (58996c94) instalado desde reinicio20; confirmar en reinicio24 |
 | No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 sin probar |
 | Ajustes → Pantallas con HDR | arreglo 78ab027b sin instalar |
@@ -55,6 +69,8 @@ Arranque actual: reinicio24 (f150e897, 620.85.02). 0 Xid y sin pánicos; la tand
 
 Licencia, publicar la v0.1.0, identidad visual, purga de las capturas en GitHub Support, traer o no la prueba de
 `chatgpt/reflex2-desktop` (si la rama se borró, se da por cerrado) e instalar en el disco interno (tras un reinicio que salga bien).
+
+También: borrar las ramas `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (ya traído lo útil), crear el repositorio recopilatorio de motores y lo de «Dar visibilidad al driver».
 
 ## No validado físicamente (no cuenta como completo)
 
