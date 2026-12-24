@@ -1,0 +1,42 @@
+boot: 1476 } Thu Dec 24 04:45:37 2026
+args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10 nvgfbhdr=1 
+com.nullmoth.NMHDA (1.0.0) 9D948B27-0DFA-333F-A905-F6DA46621B52
+com.theformidable.xnu-nvg.NVGRM (620.85.02) CA4130A9-4784-35AE-A800-1715970481B6
+com.theformidable.xnu-nvg.NVGDisplay (620.85.02) 3D13A789-3618-3623-A1A4-2A2085A5666A
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.13) F717F5A9-8B3B-3D4A-BA76-4684C2DCA3FB
+com.theformidable.xnu-nvg.NVGAccelerator (620.85.02) 51FBA7AA-32A2-3828-B379-B95A94164632
+pkg XnuNvgRM CA4130A9-4784-35AE-A800-1715970481B6
+pkg NVGAccelerator 51FBA7AA-32A2-3828-B379-B95A94164632
+pkg NVGFramebuffer F717F5A9-8B3B-3D4A-BA76-4684C2DCA3FB
+pkg NVGDisplay 3D13A789-3618-3623-A1A4-2A2085A5666A
+pkg NMHDA 9D948B27-0DFA-333F-A905-F6DA46621B52
+NVGMetal inst=2ae6e623 pkg=2ae6e623 OK
+libnvg_abi.dylib inst=56d67f64 pkg=56d67f64 OK
+NVGVideoDecoder inst=e9f45d95 pkg=e9f45d95 OK
+NVGGL inst=133dd54d pkg=133dd54d OK
+NVGVideoDecoder inst=18ab4755 pkg=18ab4755 OK
+NVGAccelerator inst=2cf12f26 pkg=2cf12f26 OK
+NVGFramebuffer inst=2b2729de pkg=2b2729de OK
+kernel lineas    19314
+hash_mismatch: 0
+NVRM: Xid: 0
+GspRmAlloc failed: 0
+live kernel mapping: 64
+pipe-full|pipe full: 0
+se vuelve a subir: 14
+lectura lenta: 1
+panic: 1
+live kernel mapping por minuto:   31 04:45   33 04:46 
+resubidas max N: 4096; minutos:    4 04:45    7 04:46    1 04:50    1 04:51    1 04:52 
+04:46:58.898VGA: present: txn 1523 base 0 refused 0 (0x0) nosurf 0 full 0 | flips 1523 waits 0 done 1523 not-scanout 0 wrong-size 0 flip-refused 0 (0x0) | scan-allocs 10 failed 0 plain 445
+04:45:45.517VGFB: setDetailedTimings: 9 timings from macOS, 8 kept
+informes desde 04:45:
+shutdown_stall_2026-12-24-044519_Mac-Pro-de-ike.shutdownStall
+
+--- Pantallas (reinicio25, HDR, NVGFB 2b2729de = 78ab027b cargado, UUID F717F5A9 = paquete)
+- macOS envía 9 detailed timings; NVGFB «setDetailedTimings: 9 timings from macOS, 8 kept» (oculta la gemela del nativo).
+- IOFBConfig/IOFBModes sigue listando 0x80001000..0x80001008 y el ÚNICO Default (0x4) sigue en 0x80001000 (0x2500007);
+  modo 1 (EDID native) 0x2100003 sin 0x4 (iofbmodes.txt).
+- CG (cg.txt): 25 modos, IDs 1..25, ninguno con 0x4; actual id 2 1920x1080@99.63. Igual que reinicio24.
+- «_defaultMode is nil for "Unknown Display"» 6 veces (MirrorDisplays x2 04:45:47, ControlCenter x2 04:46:00, DisplaysExt 04:52:11).
+- DisplaysExt (pid 974) no cayó ni está colgado: hilo principal en reposo en el bucle de eventos (sample-displaysext.txt).
