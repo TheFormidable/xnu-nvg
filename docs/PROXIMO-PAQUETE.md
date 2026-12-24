@@ -26,6 +26,9 @@ Riesgos a mirar:
 ## Al volver al Mac
 
 1. **Reconectar** las dos carpetas (`claude remote-control` en `~/xnu-nvg` y en `~/xnu-nvg-work`). Los registros de los cierres de Brave y Terminal (23-dic ~21:41) los recoge, solo lectura, el hilo «Averiguar por qué se cerraron Brave y Terminal», cuanto antes porque el sistema los borra. Sin `git pull` en `~/xnu-nvg`: ese clon es anterior a la reescritura del historial del 22-dic y traería de vuelta lo borrado. Si hace falta `k1-results/reinicio24-cierres/recoger.sh`, se baja suelto a una carpeta aparte.
+   Ya visto: los cierres fueron un bloque de la caché de librerías del sistema con suma errónea desde las 21:27 (APFS `hash_mismatch`), antes de la tanda. Causa sin saber (RAM o disco). Tras arrancar macOS, mirar si vuelve:
+   `log show --last boot --predicate 'eventMessage CONTAINS "hash_mismatch"' | tail -3`
+   Hasta aclararlo: ni modelos grandes ni CUDA/Basalt.
 2. **Tanda completa en reinicio24** (unos 4 min, con cerrojo, sin apagar la pantalla). No se sabe si la del 23-dic llegó a empezar.
 3. **Empaquetar**, solo después de 1 y 2 y si no sale nada nuevo que arreglar:
    Antes, comprobar que `wt-diario` no cuelga del clon antiguo.
