@@ -326,5 +326,51 @@ printf '#!/bin/sh\nexit 0\n' > "$K/bin/shasum"; chmod +x "$K/bin/"*
 run env HOME="$K/casa" PATH="$K/bin:$PATH" bash -c ". '$K/tools/toolchain.sh'"
 t "the build tools' micromamba is given a home inside vendor-local/toolchain, not the user's (it got: $(cat "$T/tc.home" 2>/dev/null))" eval '[ "$rc" = 0 ] && case $(cat "$T/tc.home") in "$(cd "$K" && pwd -P)/vendor-local/toolchain/"*) true ;; *) false ;; esac'
 
+# the same download when the network fails. GitHub's runner lost it once with "curl: (56) Recv failure: Operation timed
+# out", which curl's own --retry does not count as worth another try, and setup ended there without saying what was
+# missing. The stand-in curl fails as many times as $T/tc.fail says and notes each call; sleep is a stand-in too, so
+# that the pauses between tries take no time
+K2=$T/tc2; mkdir -p "$K2/tools" "$K2/bin" "$K2/casa"; cp "$H/toolchain.sh" "$K2/tools/"; cp "$K/bin/shasum" "$K2/bin/"; cp "$K/bin/curl" "$K2/bin/curl.arrives"
+cat > "$K2/bin/curl" <<EOF
+#!/bin/sh
+echo x >> "$T/tc.calls"
+left=\$(cat "$T/tc.fail")
+if [ "\$left" -gt 0 ]; then echo \$((left - 1)) > "$T/tc.fail"; echo "curl: (56) Recv failure: Operation timed out" >&2; exit 56; fi
+exec "$K2/bin/curl.arrives" "\$@"
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$K2/bin/sleep"; chmod +x "$K2/bin/"*
+calls() { wc -l < "$T/tc.calls" | tr -d ' '; }
+echo 1 > "$T/tc.fail"; : > "$T/tc.calls"
+run env HOME="$K2/casa" PATH="$K2/bin:$PATH" bash -c ". '$K2/tools/toolchain.sh'"
+t "a download of micromamba that loses the connection once is tried again (curl ran $(calls) times)" eval '[ "$rc" = 0 ] && [ "$(calls)" = 2 ] && [ -e "$K2/vendor-local/toolchain/env/.listo" ]'
+rm -rf "$K2/vendor-local"; echo 99 > "$T/tc.fail"; : > "$T/tc.calls"
+run env HOME="$K2/casa" PATH="$K2/bin:$PATH" bash -c ". '$K2/tools/toolchain.sh'"
+t "and when it never arrives, it gives up after a few tries and says what it could not download (curl ran $(calls) times)" eval '[ "$rc" != 0 ] && [ "$(calls)" -ge 2 ] && [ "$(calls)" -le 6 ] && grep -q "no se pudo descargar micromamba" "$T/err" && [ ! -e "$K2/vendor-local/toolchain/env/.listo" ]'
+
+# tools/cuda-toolkit.sh, the real one, when the download of a wheel loses the connection (they add up to gigabytes, so
+# it is where a setup is most likely to meet it). Only the CUDA runtime's wheel is asked for: the other libraries are
+# there already. curl fails as many times as $T/tk.fail says, shasum answers the sum the script holds for that wheel,
+# and unzip leaves the library
+G=$T/tk; mkdir -p "$G/bin" "$G/d"; echo x > "$G/d/libnvrtc.so.12"; echo x > "$G/d/libnvrtc-builtins.so.12.9"
+suma=$(awk '/nvidia_cuda_runtime_cu12/ { getline; print $1; exit }' "$H/cuda-toolkit.sh")
+cat > "$G/bin/curl" <<EOF
+#!/bin/sh
+echo x >> "$T/tk.calls"
+left=\$(cat "$T/tk.fail")
+if [ "\$left" -gt 0 ]; then echo \$((left - 1)) > "$T/tk.fail"; echo "curl: (56) Recv failure: Operation timed out" >&2; exit 56; fi
+while [ \$# -gt 1 ]; do [ "\$1" != -o ] || o=\$2; shift; done
+echo wheel > "\$o"
+EOF
+printf '#!/bin/sh\necho "%s  x"\n' "$suma" > "$G/bin/shasum"
+printf '#!/bin/sh\nwhile [ $# -gt 1 ]; do [ "$1" != -d ] || d=$2; shift; done\necho lib > "$d/libcudart.so.12"\n' > "$G/bin/unzip"
+printf '#!/bin/sh\nexit 0\n' > "$G/bin/sleep"; chmod +x "$G/bin/"*
+tkcalls() { wc -l < "$T/tk.calls" | tr -d ' '; }
+echo 1 > "$T/tk.fail"; : > "$T/tk.calls"
+run env NVG_TOOLKIT_NO_CUBLAS=1 NVG_TOOLKIT_NO_EXTRAS=1 PATH="$G/bin:$PATH" bash "$H/cuda-toolkit.sh" "$G/d"
+t "a wheel of the toolkit whose download loses the connection once is tried again (curl ran $(tkcalls) times)" eval '[ "$rc" = 0 ] && [ "$(tkcalls)" = 2 ] && [ -s "$G/d/libcudart.so.12" ] && grep -q "CUDA_TOOLKIT OK" "$T/out"'
+rm -f "$G/d/libcudart.so.12"; echo 99 > "$T/tk.fail"; : > "$T/tk.calls"
+run env NVG_TOOLKIT_NO_CUBLAS=1 NVG_TOOLKIT_NO_EXTRAS=1 PATH="$G/bin:$PATH" bash "$H/cuda-toolkit.sh" "$G/d"
+t "and when it never arrives, it gives up after a few tries and names the wheel (curl ran $(tkcalls) times)" eval '[ "$rc" != 0 ] && [ "$(tkcalls)" -ge 2 ] && [ "$(tkcalls)" -le 6 ] && grep -q "no se pudo descargar nvidia_cuda_runtime_cu12" "$T/err" && [ ! -e "$G/d/libcudart.so.12" ]'
+
 [ $fails = 0 ] && { echo "XNVG_CUDA_TOOL PASS $n checks"; exit 0; }
 echo "XNVG_CUDA_TOOL FAIL $fails of $n"; exit 1

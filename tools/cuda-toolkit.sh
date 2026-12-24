@@ -11,9 +11,20 @@ D=${1:-$HOME/xnu-nvg/vendor-local/${NVG_DRIVER_VERSION:-620.85.02}}; [ -d "$D" ]
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 P=https://files.pythonhosted.org/packages
 SDK=0; [ "${2:-}" = sdk ] && SDK=1
+# baja URL FILE: one download. A connection that drops halfway ("curl: (56) Recv failure") is not among the failures
+# that curl's own --retry tries again, so the download is repeated here, and it is named when it gives up
+baja() {
+  local i=1
+  echo "descargando ${1##*/}"
+  until curl -fL --retry 3 -sS -o "$2" "$1"; do
+    [ $i -lt 4 ] || { echo "no se pudo descargar ${1##*/} tras $i intentos" >&2; exit 1; }
+    echo "la descarga de ${1##*/} falló (intento $i de 4); se repite en $((i * 5)) s" >&2
+    sleep $((i * 5)); i=$((i + 1))
+  done
+}
 whl() {  # whl URL SHA256: leaves the checked wheel in $T/SHA256.whl; with "sdk" one download serves get and hdr
   [ -s "$T/$2.whl" ] && return 0
-  echo "descargando ${1##*/}"; curl -fL --retry 3 -sS -o "$T/part.whl" "$1"
+  baja "$1" "$T/part.whl"
   [ "$(shasum -a 256 "$T/part.whl" | cut -d' ' -f1)" = "$2" ] || { echo "SHA-256 distinto: ${1##*/}" >&2; exit 1; }
   mv "$T/part.whl" "$T/$2.whl"
 }
@@ -35,7 +46,7 @@ get $P/b8/85/e4af82cc9202023862090bfca4ea827d533329e925c758f0cde964cb54b7/nvidia
 # and zlib, as conda-forge builds them for glibc 2.17.
 conda() {  # conda URL SHA256 MEMBER: one library of a .tar.bz2 package
   [ -s "$D/${3##*/}" ] && { echo "ya está: ${3##*/}"; return 0; }
-  echo "descargando ${1##*/}"; curl -fL --retry 3 -sS -o "$T/p.tar.bz2" "$1"
+  baja "$1" "$T/p.tar.bz2"
   [ "$(shasum -a 256 "$T/p.tar.bz2" | cut -d' ' -f1)" = "$2" ] || { echo "SHA-256 distinto: ${1##*/}" >&2; exit 1; }
   rm -rf "$T/c"; mkdir "$T/c"; tar -xjf "$T/p.tar.bz2" -C "$T/c"; cp -L "$T/c/$3" "$D/${3##*/}"; rm -rf "$T/c" "$T/p.tar.bz2"
 }

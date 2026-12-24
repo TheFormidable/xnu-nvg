@@ -5,12 +5,19 @@
 # (pinned by version and SHA-256). Downloaded once (~170 MB). Source it: ". tools/toolchain.sh" sets PATH and LLVM_CONFIG.
 # XNVG_SYSTEM_TOOLS=1 keeps the Mac's own tools instead.
 nvg_toolchain() {
-  local root mm env v=2.10.0-0 sha=7145a006d7885546b4e3fdfb5115eafa8a8a19b7e11f3d1fdb7ae3ac25bae2dc
+  local root mm env url i v=2.10.0-0 sha=7145a006d7885546b4e3fdfb5115eafa8a8a19b7e11f3d1fdb7ae3ac25bae2dc
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/vendor-local/toolchain"
   mm=$root/micromamba; env=$root/env
   if [ ! -f "$env/.listo" ]; then
     mkdir -p "$root" || return 1
-    curl -fsSL --retry 3 -o "$mm" "https://github.com/mamba-org/micromamba-releases/releases/download/$v/micromamba-osx-64" || return 1
+    # a connection that drops halfway ("curl: (56) Recv failure: Operation timed out") is not among the failures that
+    # curl's own --retry tries again, so the download is repeated here, and what could not be fetched is named
+    url=https://github.com/mamba-org/micromamba-releases/releases/download/$v/micromamba-osx-64; i=1
+    until curl -fsSL --retry 3 -o "$mm" "$url"; do
+      [ $i -lt 4 ] || { echo "toolchain: no se pudo descargar micromamba tras $i intentos: $url" >&2; return 1; }
+      echo "toolchain: la descarga de micromamba falló (intento $i de 4); se repite en $((i * 5)) s" >&2
+      sleep $((i * 5)); i=$((i + 1))
+    done
     echo "$sha  $mm" | shasum -a 256 -c --quiet || { echo "toolchain: micromamba no coincide con su SHA-256" >&2; return 1; }
     chmod +x "$mm" || return 1
     rm -rf "$env"; mkdir -p "$root/home" || return 1

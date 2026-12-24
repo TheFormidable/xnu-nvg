@@ -17,6 +17,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - El árbol de CUDA trae las cabeceras de NVTX. Con clang 20 o posterior el PTX se sigue guardando junto al código.
 - `xnvg-cuda`: un núcleo declarado con `__cluster_dims__` ya no compila en silencio. clang no lleva esa orden al código de tarjeta (el 19 y el 20 no la conocen; el 23.1.7 la acepta y la descarta sin avisar) y el núcleo se lanzaba con grupos de un bloque. Ahora la compilación se detiene con un mensaje que dice cómo dar la forma del grupo al lanzar (`cudaLaunchKernelEx`). Ese lanzamiento compila y enlaza, y en la RTX 5050 se ha visto funcionar con dos núcleos de otro motor (una corrida, sin Xid); no es una validación completa.
 - `tools/toolchain.sh` (las herramientas con que se compila el driver y que `xnvg-cuda setup` usa) ya no deja nada en la carpeta personal: micromamba apuntaba cada entorno en `~/.conda/environments.txt` y abría `~/.mamba`; ahora lo hace dentro de `vendor-local/toolchain`.
+- Las descargas de `xnvg-cuda setup` que no lo hacían (micromamba, en `tools/toolchain.sh`, y las librerías del toolkit, en `tools/cuda-toolkit.sh`) se intentan hasta cuatro veces si se corta la conexión y, si no llegan, dicen qué no se pudo bajar. Antes un corte acababa la preparación, y en el caso de micromamba sin decir qué faltaba.
 
 ## 24-dic-2026: reinicio24
 
