@@ -300,7 +300,7 @@ En el código:
   cudaLaunchKernelEx(&cfg, nucleo, argumentos...);
   ```
 
-  Lo comprueba `native/cuda/tools/test_cluster_dims.sh` con el clang del árbol. **No validado físicamente:** un lanzamiento con grupos todavía no se ha ejecutado en la tarjeta.
+  Lo comprueba `native/cuda/tools/test_cluster_dims.sh` con el clang del árbol. En la RTX 5050 (23-dic, una corrida, clang 23.1.7) se ha visto funcionar con dos núcleos de otro motor: uno que sin la forma del grupo daba Xid 13 pasa así su prueba contra la referencia, y el otro termina bien. Ningún Xid. No es una validación completa: otras pruebas de ese motor fallan todavía, y no se ha mirado si tiene relación.
 - PTX: clang 19 escribe la versión 8.5. Lo que pida 8.6 o instrucciones de Blackwell (TMA, FP4) necesita una ruta alternativa, o el clang 20.1.7 (PTX 8.7, sm_120a): ver [Arquitectura de la tarjeta](#arquitectura-de-la-tarjeta).
 - CMake dice `Detecting CUDA compiler ABI info - failed`. Es lo esperado y no afecta: esa prueba enlaza el runtime estático de NVIDIA, que no tenemos.
 - clang avisa más que `nvcc`. En llama.cpp salen miles de `-Wpass-failed` (un `#pragma unroll` que no puede aplicar); son avisos, no errores.
