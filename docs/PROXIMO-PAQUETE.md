@@ -16,7 +16,7 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 
 Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
 
-«Compilar paquete» en verde con todo hasta `d949cda4`.
+«Compilar paquete» en verde con todo hasta `c390853b`.
 
 Riesgos a mirar:
 - Con HDR, la gemela oculta es la de 1080p a 60 Hz: a 60 Hz puede no poderse activar HDR.
