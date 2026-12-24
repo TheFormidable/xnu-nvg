@@ -33,7 +33,8 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | HiDPI | apagado, sin probar |
 | Audio HDMI | apagado; el sonido no funciona |
 | Recuperación del escritorio tras un fallo de GPU | sin probar |
-| Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) y CUPTI | sin resolver |
+| Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) | sin resolver |
+| CUPTI (perfilado CUDA) | causa muy probable hallada (la versión 12.9 no conoce la RTX 5050); la 13.0.85 está preparada con `NVG_TOOLKIT_CUPTI=13`, no validada físicamente ([CUDA-UVM](docs/CUDA-UVM.md)) |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **Sin validar físicamente** (falta hardware o prueba): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head y multi-GPU.
