@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 env:
   LLAMA_REF: b13705
+  POLY_REF: 4f1980e6e            # TheFormidable/PolyStrata experimental/macos-intel-cuda-739e18e (upstream 739e18e9)
   STRATA_REF: 6477d69f1          # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
   BASALT_REF: 920170d1a          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
   OLLAMA_TAG: v0.40.25           # still the latest release
@@ -25,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [llama, strata, basalt, ollama-app]
+        engine: [llama, strata-poly, strata, basalt, ollama-app]
     env:
       NVG_TOOLKIT_NO_EXTRAS: 1
       ENGINE: ${{ matrix.engine }}
@@ -50,16 +51,16 @@ jobs:
       # std::jthread: the libc++ of the runner's default Xcode 16 does not have it; Xcode 26's (the one they are built
       # with on the author's Mac) does
       - name: Xcode 26
-        if: matrix.engine == 'strata'
+        if: startsWith(matrix.engine, 'strata')
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - name: Strata
-        if: matrix.engine == 'strata'
+        if: startsWith(matrix.engine, 'strata')
         run: |
           # their build scripts, plus STRATA_PORTABLE (no -march=native of the runner in the package)
           cm=$(ls "$PWD"/vendor-local/cuda-build/cmake-*/CMake.app/Contents/bin/cmake)
           printf '#!/bin/bash\ncase $1 in --build) exec "%s" "$@";; *) exec "%s" "$@" -DSTRATA_PORTABLE=ON;; esac\n' "$cm" "$cm" > "$RUNNER_TEMP/cmake-portable"
           chmod +x "$RUNNER_TEMP/cmake-portable"
-          for e in "strata $STRATA_REF strata"; do
+          for e in "strata-poly $POLY_REF strata-poly" "strata $STRATA_REF strata"; do
             case $e in "$ENGINE "*) ;; *) continue ;; esac
             set -- $e; S=$RUNNER_TEMP/$1
             repo=PolyStrata; [ "$1" != strata ] || repo=Strata
@@ -120,7 +121,7 @@ jobs:
           done
           mkdir -p "$RUNNER_TEMP/out"; tar -czf "$RUNNER_TEMP/out/Ollama-app-macos-x86_64.tar.gz" -C "$RUNNER_TEMP" Ollama.app
       - name: Los paquetes arrancan fuera del árbol de compilación
-        if: matrix.engine == 'llama' || matrix.engine == 'strata'
+        if: matrix.engine == 'llama' || startsWith(matrix.engine, 'strata')
         run: |
           T=$RUNNER_TEMP/prueba; mkdir -p "$T"
           for z in "$RUNNER_TEMP"/out/*.tar.gz; do tar -xzf "$z" -C "$T"; done
