@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Watches the pages of macOS's library cache that are in RAM (~5 GB) while something else is tested: says between which
 # two moments one went bad and keeps it. Only reads; no sudo, no GPU, no lock. Stop it with Ctrl+C.
+# Known page: with RestrictEvents renaming the CPU (no revcpu=0), dyld_shared_cache_x86_64h +0xe5bc000 differs on purpose.
 #   tools/ramhash/vigilar.sh [SECONDS BETWEEN PASSES, 120] [PASSES, 0 = until stopped]
 # Exit: 0 all passes clean, 1 a page went bad (folder printed), 2 it could not check.
 set -u

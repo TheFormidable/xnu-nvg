@@ -1,5 +1,17 @@
 # RAM prestada a la GPU: auditoría del 24-dic (corrupción del 23-dic 21:27)
 
+> **CAUSA ENCONTRADA (24-dic, 14:39): no es el driver ni la RAM.** Es RestrictEvents 1.1.7, el kext que cambia el nombre
+> de la CPU en «Acerca de este Mac». Escribe «AMD Ryzen 5 5500» sobre «Intel Core i…» en la página de la caché de
+> librerías que macOS ya tiene en RAM (`dyld_shared_cache_x86_64h` +0xe5bc000, bytes 0xb1d a 0xb2d).
+> - **Prueba:** `vigilar.sh` guardó el bloque en otro arranque y su suma es `ec89cb15…d8634`, la misma del 23-dic. El bloque
+>   del disco da la buena, y solo difieren esos 16 bytes. En su código, `csValidatePage` cambia la página tras validarla.
+> - **Por qué salía tras cargar modelos:** la carga llena la RAM y macOS expulsa las páginas vecinas. Al releerlas suma el
+>   bloque entero con la parte cambiada, falla (error 94) y cierra la app que la pidió, como Brave y Terminal.
+> - **Arreglo:** `revcpu=0` en los boot-args. «Acerca de» deja de decir Ryzen; nada más cambia. Sin validar todavía.
+> - **18-dic:** mismo error 94 en `system_profiler`, que lee ese nombre. Encaja, pero ya no hay registro para comprobarlo.
+>
+> Lo de abajo es la búsqueda anterior a encontrarla.
+
 Lectura de código, sin GPU. **Ningún hueco demostrado que explique lo de las 21:22.** Tampoco descarta el driver.
 
 ## Revisado
@@ -19,7 +31,8 @@ Lectura de código, sin GPU. **Ningún hueco demostrado que explique lo de las 2
 2. H2, cerrada: los mapeos de kernel hechos desde páginas físicas no contaban en `kmaps` (`nvxnu_vm.c`). Ahora todos
    retienen las páginas; si el RM suelta páginas de usuario aún mapeadas, se quedan fijadas y se anota.
 3. `kernel/uvm/ukc/src/ukc_file.c` vma_close llama a `close` antes de quitar las páginas (Linux al revés). Las páginas
-   tienen referencia.
+   tienen referencia, salvo las de los semáforos (`vm_insert_page` con `building`), que en Linux también la llevan. Solo
+   importaría si un hilo libera el semáforo mientras otro lo mapea; no se ha visto. Pendiente de cerrar.
 4. `nvxnu_kpi_dma_map` ignora `read_only`: sin IOMMU no hay protección de bus (igual que Linux); protege la PTE de la GPU.
 
 ## Páginas de solo lectura
@@ -40,7 +53,7 @@ lanza en el Mac (no es seguro según la segunda lectura, y un `PASS` no exculpa)
   tramo a ceros o a unos, ni la copia de otro tramo del bloque, ni un contador menor de 1024.
 - La hora del aviso no es la del daño. macOS solo vuelve a sumar el bloque al releer una parte expulsada, así que el daño
   pudo ocurrir en cualquier momento desde el arranque y la carga grande solo destaparlo (deducción).
-- Siguen abiertas tres causas: una escritura perdida (GPU o núcleo), un módulo de RAM (no tiene ECC) o una lectura mala del
+- (Superado, ver arriba) Seguían abiertas tres causas: una escritura perdida (GPU o núcleo), un módulo de RAM (no tiene ECC) o una lectura mala del
   USB guardada en caché.
 - Revisado además, sin hueco: `prepare` a medias y `complete` en XNU (`IOMemoryDescriptor.cpp`), cierre de RMT y UVM con
   llamadas en curso, y PA4: registro por plano, desmapeo antes de soltar y olvido al reusar un id de superficie.
