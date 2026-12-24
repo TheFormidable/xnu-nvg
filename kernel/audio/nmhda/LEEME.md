@@ -7,3 +7,5 @@ debug.nmhda_on=1` (sonda), `=2` (arranca el controlador), `=3` (anuncia el enlac
 de volver atrás sin reiniciar, ni un tiempo límite que salve de un cuelgue de hardware. Causa del cuelgue del 22-dic
 (activación de una vez): desconocida. Sin arranque automático hasta probarlo.
 En los paquetes desde reinicio19 va la versión con INTx (NMHDA 509e70af) y NVGFramebuffer reintenta el servicio; carga sin activar.
+Compilar: `./build.sh <Lilu DEBUG .kext> <MacKernelSDK> <salida>`. Instalar: OpenCore, después de Lilu y AppleALC;
+desactivar SimpleHDA (reinicio16). Diagnóstico: `sysctl debug.nmhda`.
