@@ -1,0 +1,31 @@
+total_ms  veces  media_ms  max_ms  proceso/hilo  paso
+  29168.2    361    80.80    416.2  Renderer/async  PipelineReporter
+  20157.9    118   170.83    257.2  Renderer/async  SubmitCompositorFrameToPresentationCompositorFrame
+  12093.0    118   102.48    158.2  Renderer/async  StartDrawToSwapStart
+   6861.6     58   118.30    177.2  GPU Process/async  Graphics.Pipeline.DrawAndSwap
+   6092.0     60   101.53    157.0  GPU Process/async  DrawToScheduleOverlay
+   5973.5    118    50.62     78.6  Renderer/async  ReceiveCompositorFrameToStartDraw
+   5821.7     58   100.37    154.4  GPU Process/async  DisplayScheduler:pending_swaps
+   3055.4    118    25.89     82.2  Renderer/async  EndActivateToSubmitCompositorFrame
+   2986.5    528     5.66     44.8  GPU Process/CrGpuMain  Scheduler::RunTask
+   2947.9     59    49.96     81.9  Renderer/async  Scheduler:pending_submit_frames
+   2802.9     59    47.51     76.2  Renderer/async  EndCommitToActivation
+   2743.6     59    46.50     76.4  Renderer/async  PendingTree:waiting
+   2441.5    229    10.66     44.8  GPU Process/CrGpuMain  GpuChannel::ExecuteDeferredRequest
+   2438.2    163    14.96     44.7  GPU Process/CrGpuMain  RendererRasterWorker
+   2437.9    163    14.96     44.7  GPU Process/CrGpuMain  CommandBuffer::Flush
+   2437.6    163    14.95     44.7  GPU Process/CrGpuMain  CommandBufferStub::OnAsyncFlush
+   2436.5    163    14.95     44.7  GPU Process/CrGpuMain  CommandBufferService:PutChanged
+   2421.8    162    14.95     44.7  GPU Process/async  RendererRasterWorker-0x134005e0200
+   2317.9    361     6.42     10.0  Renderer/async  BeginImplFrameToSendBeginMainFrame
+   2276.3    880     2.59     17.6  GPU Process/CrGpuMain  RasterDecoderImpl::DoEndRasterCHROMIUM
+   2262.8    880     2.57     17.5  GPU Process/CrGpuMain  RasterDecoderImpl::DoEndRasterCHROMIUM::Flush
+   2026.1    118    17.17     21.4  Renderer/async  BufferReadyToLatch
+    404.0    179     2.26     19.9  GPU Process/CrGpuMain  SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass
+    292.0     59     4.95     20.2  Renderer/async  SendBeginMainFrameToCommit
+    291.1     59     4.93     20.2  Renderer/CrRendererMain  ProxyMain::BeginMainFrame
+    139.7    880     0.16      0.8  GPU Process/CrGpuMain  RasterDecoderImpl::DoRasterCHROMIUM
+    136.5    880     0.16      0.8  GPU Process/CrGpuMain  RasterDecoderImpl::DoRasterCHROMIUM::Deserializing
+    127.7     60     2.13      3.7  GPU Process/CrGpuMain  SkiaOutputSurfaceImplOnGpu::SwapBuffers
+     88.2    599     0.15      9.2  GPU Process/VizCompositorThread  Graphics.Pipeline
+     67.8    359     0.19      1.7  Renderer/Compositor  Graphics.Pipeline

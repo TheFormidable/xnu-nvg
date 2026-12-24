@@ -1,0 +1,31 @@
+total_ms  veces  media_ms  max_ms  proceso/hilo  paso
+  15205.3    583    26.08     46.2  Renderer/async  PipelineReporter
+   5295.8    564     9.39     18.2  Renderer/async  SubmitCompositorFrameToPresentationCompositorFrame
+   4471.5    564     7.93      9.9  Renderer/async  StartDrawToSwapStart
+   2831.2    282    10.04     12.8  Renderer/async  SendBeginMainFrameToCommit
+   2770.2    281     9.86     12.4  Renderer/async  PendingTree:waiting
+   2745.4    282     9.74     12.2  Renderer/async  EndCommitToActivation
+   2462.1    287     8.58     11.0  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+   2460.1   2241     1.10     10.5  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+   2455.2    313     7.84     10.8  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+   2453.3   1928     1.27     10.5  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   2446.9   2508     0.98      8.9  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+   2446.0   1928     1.27     10.5  Renderer/ThreadPoolForegroundWorker  RasterTask
+   2439.5   1928     1.27     10.5  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+   2439.4   2362     1.03      8.9  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   2430.0   2362     1.03      8.9  Renderer/ThreadPoolForegroundWorker  RasterTask
+   2421.8   2362     1.03      8.9  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+   2421.6    282     8.59     10.9  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+   2419.3   1530     1.58      8.8  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+   2414.1   1475     1.64      8.8  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   2408.3   1475     1.63      8.8  Renderer/ThreadPoolForegroundWorker  RasterTask
+   2406.7   1928     1.25     10.5  Renderer/ThreadPoolForegroundWorker  DisplayItemList::Raster
+   2402.7   1475     1.63      8.8  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+   2395.6    285     8.41     11.0  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+   2392.6   1798     1.33      9.6  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+   2391.1   2362     1.01      8.9  Renderer/ThreadPoolForegroundWorker  DisplayItemList::Raster
+   2387.5   1719     1.39      9.6  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   2385.0   1475     1.62      8.8  Renderer/ThreadPoolForegroundWorker  DisplayItemList::Raster
+   2381.0   1719     1.39      9.6  Renderer/ThreadPoolForegroundWorker  RasterTask
+   2375.0   1719     1.38      9.6  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+   2359.6   2594     0.91     10.2  GPU Process/VizCompositorThread  Graphics.Pipeline
