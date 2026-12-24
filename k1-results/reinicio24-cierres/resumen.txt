@@ -1,0 +1,12 @@
+Cierres de Brave/Terminal (reinicio24, 23-dic, hora local)
+- Informes (.ips guardados fuera del repo, ~/xnu-nvg-work/privado/reinicio24-cierres): helpd 21:27:30, Brave 21:28:04 y 21:29:04,
+  Terminal 21:40:42, 21:41:28, 21:42:16 (+ Problem Reporter). Todos: EXC_BAD_ACCESS SIGBUS («FS pagein error: 94 Bad message» /
+  KERN_MEMORY_ERROR) en 0x7ff81200d04c = __TEXT de /usr/lib/liblangid.dylib (caché dyld). Hilo 0: getenv <- __findenv_locked <-
+  _langid_create_with_datapath_internal <- CoreNLP NLLangid <- NLTokenizerCreate (Brave: NSSpellChecker; Terminal: DataDetectors).
+- Kernel: 301 x «apfs_announce_hash_mismatch: os.dmgs1 Data hash mismatch for 16384 bytes at offset 240893952 in compressed data
+  stream 10724 of inode 10723» + «decmpfs_pagein_compressed: Verification failed with error 94», desde 21:27:23 hasta 21:42.
+- 0 Xid, 0 GspRmAlloc failed, sin pánico ni caída de WindowServer.
+- La tanda de Claude empezó 21:36:54 (después del primer fallo); parada 21:43 en 48/49. basalt corría 21:16-21:22.
+- Tras el reinicio de 01:04 (24-dic): 0 hash mismatch y 0 Xid -> la página mala estaba en RAM (caché), no en el disco.
+- Hipótesis a revisar: escritura DMA de la GPU sobre RAM ajena con el mapeo DMA nuevo (8e806771, nvxnu_kpi_dma_map) y los
+  buffers grandes de basalt. Sin confirmar.
