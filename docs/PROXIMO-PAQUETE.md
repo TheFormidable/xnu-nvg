@@ -13,7 +13,7 @@ Base instalada: reinicio25 (`b86ce3c4`). reinicio26 está en `build/reinicio26-u
 - **Por investigar:** convertir a HEVC con `avconvert` falla al 0 % (-11800 / -16103) justo tras registrarse el codificador HEVC de NVGVideo.
 - Pendiente con Isaac delante: dormir y despertar, recuperación, audio HDMI.
 - Para el paquete siguiente también: `303810d1` (air2nvvm, `mpslanczos`; CI en verde). Validar con la sonda de la tanda 50 → «MPSLANCZOS PASS».
-- Dormir (1ª vez, `k1-results/reinicio26-post/sueno`): la GPU despertó bien (0 Xid, flips siguen). El ratón USB no se reconectó (puerto del XHCI de AMD, no el driver). NVGA llena el registro con «diag: CPU write of a tile not uploaded again».
+- Dormir y despertar (`k1-results/reinicio26-post/sueno`): 2 reposos S3 registrados (Isaac hizo 3; uno no llegó a S3), GPU bien las dos veces (0 Xid, mismo WindowServer). El ratón USB no volvió solo la primera vez y sí la segunda (XHCI de AMD, no el driver). NVGA llena el registro con «diag: CPU write of a tile not uploaded again».
 - Para el paquete siguiente también: `79fc0ed` (codificador HEVC, `avconvert` -16103; causa probable, no demostrada). Repetir `avconvert` con PresetHEVC1920x1080 y, si falla, guardar el registro de `org.xnu-nvg.nvgvideo`.
 - Para el paquete siguiente: `6f6a6b7d` (NVGFB: la copia HDR10 del modo nativo se lista en lugar del modo 1 y lleva Default). Sin validar: con `hdr`, Pantallas debe cargar y 1080p60 no verse lavado.
 
