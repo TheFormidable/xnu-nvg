@@ -8,6 +8,43 @@ Arranque actual: reinicio25 (b86ce3c4, 620.85.02). Tanda 82/0/12, 0 Xid; CUDA (e
 **Fallos abiertos:**
 - **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; el arreglo (INTx en vez de MSI, 6ac693b7) va instalado desde reinicio19 y carga sin activar. Falta probar la activación por pasos con Isaac delante (`tools/pruebas/audio.sh`); que MSI causara el cuelgue no está demostrado. El sonido por HDMI sigue sin funcionar.
 
+## Para el 100 % (comparación del 24-dic, sin CUDA)
+
+CUDA y Basalt en pausa (Isaac, 24-dic): las filas de CUDA y PolyStrata de más abajo esperan.
+Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fable`, 3.0.20) y, por conocimiento general
+(sin verificar hoy), los drivers de NVIDIA de Linux y Windows. "Falta" = no está o no está validado en tu equipo.
+
+### Prioridad para el próximo reinicio
+
+| N.º | Qué falta | Quién lo tiene | Hilo |
+|---|---|---|---|
+| 1 | Sonido por HDMI (NMHDA apagado desde el cuelgue) | referencia, Linux, Windows | Completar audio HDMI y pantalla |
+| 2 | Pantallas con HDR (812ae2d0 sin probar), HDR10 y HiDPI. Revisar además el tamaño del cursor en HiDPI (referencia #759; no vemos ese escalado en `kernel/nvgfb`) | referencia, Linux, Windows | Completar audio HDMI y pantalla |
+| 3 | Dormir y despertar el Mac: el código está en NVGRM y NVGFB, sin validar. La referencia además abre en NVAccel una "ventana de sueño" (los page-off conservan la VRAM) que no vemos en `kernel/accel`: revisar en la nube (`docs/SLEEP-WAKE.md` de la referencia) | referencia (validado en una RTX 5050), fork, Linux, Windows | por repartir |
+| 4 | Recuperación de WindowServer tras un fallo de la GPU | referencia, Linux, Windows | Recuperar la GPU tras un fallo real |
+| 5 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, carga grande de RAM | | Refactorizar NVGMetal / Auditar |
+| 6 | Captura de pantalla sin frenar WindowServer (A1, parcial) | referencia y fork 3.0.20 | por repartir |
+
+### Después
+
+| Qué | Quién lo tiene |
+|---|---|
+| Límite de potencia, relojes y ventilador, y app de monitorización (hoy `tools/nvg-smi` solo lee). Sin comprobar qué deja cambiar la RTX 5050 | Linux, Windows; NVMetrics en tu fork (ventilador experimental) |
+| Versión publicada e instalable, desinstalador probado y ajustes sin editar `env.txt` ni boot-args | referencia |
+| OpenGL sin la copia extra (PC3, apagado) y lentitud al abrir pestañas | |
+| Safari con GPU (opt-in, necesita Filesystem Protections apagadas). En tu fork Safari dibuja por software | |
+
+### Decide Isaac (hoy excluido o aplazado, y cuenta para el 100 %)
+
+- DLSS Frame Generation (referencia y Windows): lo excluye tu regla.
+- Tahoe, Metal 4 y con ello Ray Reconstruction (referencia): aplazado.
+- Baja latencia tipo Reflex (Linux, Windows): decidir qué hacer con `chatgpt/reflex2-desktop`.
+- OpenCL (Linux, Windows): no lo exponemos; es cómputo, lo damos por en pausa con CUDA.
+
+No alcanzable con fuentes públicas: RTX Video Super Resolution y HDR, DLDSR, G-Sync con módulo (la referencia los marca
+igual). No cuenta en tu equipo: AMD, Intel, portátiles híbridos, Kepler y Maxwell, macOS 10.7 a 14, y lo de "No validado
+físicamente". Donde vamos por delante de tu fork: decodificación AV1 y VP9 en RTX 50.
+
 ## A. En la nube
 
 Repartido el 24-dic (sin Mac ni tarjeta):
