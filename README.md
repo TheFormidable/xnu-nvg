@@ -35,7 +35,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Recuperación del escritorio tras un fallo de GPU | sin probar |
 | Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) y CUPTI | sin resolver |
 
-- **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental.
+- **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **Sin validar físicamente** (falta hardware o prueba): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head y multi-GPU.
 **Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio24 **no se ha repetido** sobre el código refactorizado, salvo lo cubierto por las sondas y la prueba de CUDA de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
 
