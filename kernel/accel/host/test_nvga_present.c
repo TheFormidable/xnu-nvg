@@ -478,5 +478,9 @@ int main(void)
     test_table_full();
     test_formats(); test_arming(); test_sem_arm_forwarded(); test_waits_woken(); test_alloc_and_free(); test_flips(); test_flip_wait(); test_sem_shared(); test_sem_reindexed(); test_invalidate();
     printf("nvga present: %d/%d checks passed\n", checks - fails, checks);
+    /* present_finish frees what is still imported, before the next attach wipes the table */
+    P.sems[0].state = NVGA_PRES_SEM_READY; P.sems[0].ss = &K.ss_live[2]; K.ss_live[2] = 1;
+    nvga_pres_release_all(&P);
+    CHECK(K.ss_live[2] == 0 && P.sems[0].state == NVGA_PRES_SEM_FREE);
     return fails != 0;
 }

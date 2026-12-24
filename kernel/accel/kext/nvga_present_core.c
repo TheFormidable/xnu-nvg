@@ -266,6 +266,15 @@ static void pres_sem_unref(void *ctx, uint32_t sem_ref)
     p->rm.sem_unref(p->rm.ctx, sem_ref);
 }
 
+void nvga_pres_release_all(struct nvga_pres *p)
+{
+    for (unsigned i = 0; i < NVGA_PRES_SEMS; i++) {
+        struct nvga_pres_sem *e = &p->sems[i];
+        if (e->state == NVGA_PRES_SEM_READY && e->ss && p->ops.sem_free) p->ops.sem_free(p->ops.ctx, e->ss);
+        zero(e, sizeof *e);
+    }
+}
+
 uint32_t nvga_pres_imports_to_do(struct nvga_pres *p, uint32_t *sem_refs, uint32_t *indexes, uint32_t n)
 {
     uint32_t k = 0;

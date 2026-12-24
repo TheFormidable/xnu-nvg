@@ -1410,6 +1410,7 @@ void nvgak::present_finish(NVGAccelerator *a)
     if (!g_ps.lock)
         return;
     g_ps.attached = false;
+    nvga_pres_release_all(&g_ps.pres);   // NVKMS semaphore imports; present_attach would wipe them unfreed
     // what a4_stop's frees left waiting (op_forget said busy) and the pool: forget, then freeMemory
     for (unsigned i = 0; i < NVGA_PRES_SCANS; i++) {
         struct nvga_pres_scan *sc = &g_ps.pres.scans[i];

@@ -359,9 +359,9 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
         s->recs[slot].state = REC_PENDING;
     }
     IOLockUnlock(g_ps.lock);
-    if (slot == PS_RECS) {
+    if (slot == PS_RECS) {   // dropped, but completed: NotReady leaves the family waiting for ever (see ps_complete_now)
         s->full++;
-        return (nvga_ret_t) kIOReturnNotReady;
+        return ps_complete_now(s, txn);
     }
     ps_kick();
     return kIOReturnSuccess;

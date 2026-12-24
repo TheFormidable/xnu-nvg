@@ -189,12 +189,15 @@ IOReturn nvgak::rmc_new_client(NVGAccelerator *a, task *owner, void *security, u
         // Under the inner client's carrier, never under the accelerator: IOService::attach sleeps up to 15 s and then
         // fails once a service has about 1019 children ("stalling for detach from NVGAccelerator", K1 17:42: every
         // open of WindowServer waited and its watchdog fired). The sandbox judges the client's class, not its provider.
-        IOService *under = inner->getProvider() ? inner->getProvider() : (IOService *) a;
+        IORegistryEntry *parent = inner->copyParentEntry(gIOServicePlane);   // held: the carrier may be terminating
+        IOService *under = OSDynamicCast(IOService, parent) ? (IOService *) parent : (IOService *) a;
         bool ok = front && front->initWithTask(owner, security, type, nullptr) && front->attach(under);
         if (ok && !front->start(under)) {
             front->detach(under);
             ok = false;
         }
+        if (parent)
+            parent->release();   // attach holds its own
         if (!ok) {   // the RM file is closed again: nothing is left open behind a refused open
             NVGA_NOT_YET("rmc: NVGARMTClient could not be made");
             inner->clientClose();

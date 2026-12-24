@@ -142,6 +142,8 @@ void     nvga_pres_attach(struct nvga_pres *p, const struct nvga_pres_ops *ops, 
 uint32_t nvga_pres_reap(struct nvga_pres *p);
 /* Semaphore imports: take the references that need an NVKMS import (state WANTED -> IMPORTING), up to n of them,
  * with their index; the caller imports them without the family's lock and reports each with nvga_pres_imported. */
+/* Before the RM goes away (present_finish): every imported semaphore surface is freed and its entry emptied. */
+void     nvga_pres_release_all(struct nvga_pres *p);
 uint32_t nvga_pres_imports_to_do(struct nvga_pres *p, uint32_t *sem_refs, uint32_t *indexes, uint32_t n);
 /* ss NULL: the import failed (flip_wait then keeps falling back to waiting for ready). If the reference went away
  * meanwhile, the import is freed here. */
