@@ -11,8 +11,8 @@ Base instalada: reinicio25 (`b86ce3c4`). reinicio26 está en `build/reinicio26-u
 - Tanda completa: 82 PASS, 1 FAIL (`mpslanczos`), 12 SKIP. `test_core.sh` PASS.
 - Pantalla apagada y encendida 3/3, gamma por CoreGraphics (la tabla de la tarjeta sigue apagada sin `nvgfbgamma=1`), vídeo H.264 y HEVC en QuickTime, 99 → 60 → 99 Hz: PASS, 0 Xid, 0 `hash_mismatch`, WindowServer sin reiniciarse.
 - **Por investigar:** convertir a HEVC con `avconvert` falla al 0 % (-11800 / -16103) justo tras registrarse el codificador HEVC de NVGVideo.
-- Pendiente con Isaac delante: audio HDMI.
-- **Falla** la recuperación de la GPU (`k1-results/reinicio26-post/recuperacion`): tras el Xid 109 provocado, WindowServer no se reconstruye y lo mata el watchdog; la sesión queda en negro hasta que muere su loginwindow. `NVG_RECOVER` quedó quitado de `env.txt`.
+- **Audio HDMI: funciona** (4 pasos de `tools/pruebas/audio.sh` sin cuelgue; se oyó por el monitor). Encenderlo por defecto lo decide el hilo de audio.
+- Recuperación de la GPU: **prueba no válida** (`k1-results/reinicio26-post/recuperacion`): el cierre de sesión no reinició WindowServer, así que nunca leyó `NVG_RECOVER=1`. Aparte: sin recuperación (el defecto), un Xid en WindowServer deja la pantalla negra hasta que muere el loginwindow viejo (unos 7 min). Repetir con el guion arreglado.
 - Para el paquete siguiente también: `303810d1` (air2nvvm, `mpslanczos`; CI en verde). Validar con la sonda de la tanda 50 → «MPSLANCZOS PASS».
 - Dormir y despertar (`k1-results/reinicio26-post/sueno`): 2 reposos S3 registrados (Isaac hizo 3; uno no llegó a S3), GPU bien las dos veces (0 Xid, mismo WindowServer). El ratón USB no volvió solo la primera vez y sí la segunda (XHCI de AMD, no el driver). NVGA llena el registro con «diag: CPU write of a tile not uploaded again».
 - Para el paquete siguiente también: `79fc0ed` (codificador HEVC, `avconvert` -16103; causa probable, no demostrada). Repetir `avconvert` con PresetHEVC1920x1080 y, si falla, guardar el registro de `org.xnu-nvg.nvgvideo`.
