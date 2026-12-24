@@ -19,7 +19,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | N.º | Qué falta | Quién lo tiene | Hilo |
 |---|---|---|---|
 | 1 | Sonido por HDMI (NMHDA apagado desde el cuelgue) | referencia, Linux, Windows | Completar audio HDMI y pantalla |
-| 2 | Pantallas con HDR (812ae2d0 sin probar), HDR10 y HiDPI. Revisar además el tamaño del cursor en HiDPI (referencia #759; no vemos ese escalado en `kernel/nvgfb`) | referencia, Linux, Windows | Completar audio HDMI y pantalla |
+| 2 | Pantallas con HDR (812ae2d0 sin probar), HDR10 y HiDPI. El cursor en HiDPI (referencia #759) ya se escala en tamaño y posición; sin validar en pantalla | referencia, Linux, Windows | Completar audio HDMI y pantalla |
 | 3 | Dormir y despertar el Mac: el código está en NVGRM y NVGFB, sin validar. La referencia además abre en NVAccel una "ventana de sueño" (los page-off conservan la VRAM) que no vemos en `kernel/accel`: revisar en la nube (`docs/SLEEP-WAKE.md` de la referencia) | referencia (validado en una RTX 5050), fork, Linux, Windows | Arreglar dormir y despertar (compuerta de sueño: d0aa5a32, sin validar) |
 | 4 | Recuperación de WindowServer tras un fallo de la GPU | referencia, Linux, Windows | Recuperar la GPU tras un fallo real |
 | 5 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, carga grande de RAM | | Refactorizar NVGMetal / Auditar |
