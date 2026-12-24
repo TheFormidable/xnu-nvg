@@ -9,6 +9,7 @@ Base instalada: reinicio25 (`b86ce3c4`). reinicio26 está en `build/reinicio26-u
 - **Falla** la sonda `mpslanczos`: la reflexión de samplers (`--info-local`) rechaza el imageblock explícito antes de traducirlo.
 - `xnvg ajustes` mostraba mal tres líneas en bash 3.2 (arreglado en `tools/xnvg`).
 - Pendiente con Isaac delante: dormir y despertar, recuperación, audio HDMI.
+- Para el paquete siguiente: `6f6a6b7d` (NVGFB: la copia HDR10 del modo nativo se lista en lugar del modo 1 y lleva Default). Sin validar: con `hdr`, Pantallas debe cargar y 1080p60 no verse lavado.
 
 ## Instalar y volver (con la USB puesta)
 
