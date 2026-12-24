@@ -1,0 +1,43 @@
+boot: 7654 } Wed Dec 23 19:30:18 2026
+args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10 nvgfbhdr=1 
+booter: 
+ Device Node: /dev/disk1s4s1
+ Protocol: PCI-Express
+ Removable Media: Fixed
+com.nullmoth.NMHDA (1.0.0)
+com.theformidable.xnu-nvg.NVGRM (620.85.02)
+com.theformidable.xnu-nvg.NVGDisplay (620.85.02)
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.13)
+com.theformidable.xnu-nvg.NVGAccelerator (620.85.02)
+XnuNvgRM inst= pkg=7f9c658c DIFF
+NVGAccelerator inst=f3b80e08 pkg=f3b80e08 OK
+NVGFramebuffer inst=219c35b0 pkg=219c35b0 OK
+NVGDisplay inst= pkg=0e55c356 DIFF
+NMHDA inst= pkg=509e70af DIFF
+NVGMetal inst=665b7c11 pkg=665b7c11 OK
+libnvg_abi.dylib inst=ec5172a4 pkg=ec5172a4 OK
+NVGVideoDecoder inst=2d4b7f49 pkg=2d4b7f49 OK
+NVGGL inst=868f1710 pkg=868f1710 OK
+NVGVideoDecoder inst=d4b6d701 pkg=d4b6d701 OK
+--- kernel desde 19:30
+   14845
+Xid: 0
+GspRmAlloc failed: 0
+panic reports:
+XnuNvgRM  
+NVGDisplay  
+NMHDA  
+UUID cargados = paquete reinicio24: NVGRM 6E0A8087 (r22 3C103B69), NVGDisplay 3D13A789, NMHDA 9D948B27 (inyectados por OpenCore)
+/dev/disk3 (external, physical):
+   1:                 DOS_FAT_32 EFI                     208.7 MB   disk3s1
+susers     6669 Dec 23 19:27 ditto_2026-12-23-192712_Mac-Pro-de-ike.diag
+
+--- Pantallas (reinicio24, HDR on, sin HiDPI): Isaac la ve en «recopilando datos»
+- macOS envió 9 detailed timings (setDetailedTimings: 9 timings from macOS, 9 kept; IDs 0x80001000-0x80001008).
+- IOFBConfig/IOFBModes (iofbmodes.txt): el único modo con kDisplayModeDefaultFlag 0x4 es 0x80001000 (flags 0x2500007).
+  El modo 1 de NVGFB (EDID native) queda en 0x2100003: sin 0x4.
+- CG (cg.txt, CGDisplayCopyAllDisplayModes): 25 modos, IDs 1..25, ninguno con 0x4; actual id 2 1920x1080@99.63.
+  Los 0x8000100x no están: getDisplayModes/getDisplayModeCount solo añaden los detailed timings con nvgfbxform=1
+  (kernel/nvgfb/src/NVGFramebuffer.cpp:1891 y :1901), y ese boot-arg no está.
+- Resultado: MonitorPanel «_defaultMode is nil for "Unknown Display"» 7 veces desde el arranque
+  (MirrorDisplays x2, ControlCenter x2, DisplaysExt x3 a las 19:31:49-50).
