@@ -2,7 +2,7 @@
  *
  * RMT (RM Transport) v1, DRAFT: what xnu-nvg needs from any XNU kernel driver for the GPU. The kernel is a transport
  * for NVIDIA's resource manager, not a user-mode driver: it carries RM escapes, mappings, process memory and events,
- * and knows nothing of Vulkan or Metal. Design: metal/docs/04-contrato-xnu-nvg-kernel.md.
+ * and knows nothing of Vulkan or Metal. Design: docs/historico/diseno/04-contrato-xnu-nvg-kernel.md.
  *
  * Adapter:
  *   xnvg-v1     our own kernel NVGRM (kernel/xnu, IOService "XnuNvgRM", user client XnuNvgRMT selectors 0-5),

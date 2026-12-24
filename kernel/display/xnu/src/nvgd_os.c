@@ -4,7 +4,7 @@
  * Implements every function of nvidia-modeset-os-interface.h (620.70.06) that the unmodified NVKMS core references
  * (the 59 nvkms_* of kernel/display/d0's undefined list), plus the module start and stop and the KAPI exports that
  * nvidia-modeset-linux.c provides. Behaviour follows nvidia-modeset-linux.c (read to learn the behaviour, not
- * copied); every difference is on purpose and listed in kernel/display/docs/D0-D1-nvgdisplay.md:
+ * copied); every difference is on purpose and listed in docs/historico/diseno/D0-D1-nvgdisplay.md:
  * - D-D3: XNU primitives come from NVGRM's nvxnu_kpi.h (NVGDisplay links against NVGRM), plus nvgd_kpi.h.
  * - D-D5: one worker thread (nvkms_kthread_q). Ref-ptr timers, which NVKMS asks for from the RM's callback
  *   context, come from a preallocated pool: no allocation in that context. An empty pool refuses, as GFP_ATOMIC can.

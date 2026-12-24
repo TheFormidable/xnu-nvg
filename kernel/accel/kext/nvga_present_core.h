@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * NVGAccelerator A5 (docs/NVGA-A5-pantalla.md): the display side of the nvga core's backend, in plain C so that the
+ * NVGAccelerator A5 (docs/historico/diseno/NVGA-A5-pantalla.md): the display side of the nvga core's backend, in plain C so that the
  * host test runs it (host/test_nvga_present.c). No Apple or NVIDIA header: NVKMS KAPI objects are opaque pointers,
  * and the NVKMS surface formats are their numeric values (nvga_present.cpp checks them against nvkms-format.h).
  *

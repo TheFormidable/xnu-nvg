@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 08 §4.3 and §8)
+ * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 08 §4.3 and §8)
  * and NVGA's own code only.
  *
  * The copy path of a display pipe transaction: an IOSurface (or a resource with a CPU mapping) that cannot be flipped is
@@ -10,7 +10,7 @@
  * runs every rule.
  *
  * It is not wired yet: nvga_present.cpp (P8's owner) calls it from NVGADisplayPipe::performTransaction. The order of the
- * calls, and what stays the caller's, is in docs/NVGA-A8-sala-limpia.md §5.
+ * calls, and what stays the caller's, is in docs/historico/diseno/NVGA-A8-sala-limpia.md §5.
  *
  * Source formats (FourCC as IOSurface reports it; nvga_present_core.h names them):
  *   'BGRA'  32-bit LE word: B 0-7, G 8-15, R 16-23, A 24-31                       4 bytes per pixel

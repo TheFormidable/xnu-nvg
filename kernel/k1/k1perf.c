@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * K1 perf probe: what P-state and clocks the GPU runs at under NVGRM (kernel/docs/K1-primer-arranque.md). Read-only:
+ * K1 perf probe: what P-state and clocks the GPU runs at under NVGRM (docs/historico/diseno/K1-primer-arranque.md). Read-only:
  * it asks the RM, which asks the GSP, and prints what came back. It sets nothing (no PERF_BOOST, no clock or P-state
  * request), so it can run beside a workload from another process to see whether the clocks rise under load.
  *

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * K1 alloc probe: what one RM call costs from a native process, under NVGRM
- * (kernel/docs/K1-primer-arranque.md). K1 boot 12: through the Vulkan ICD a vkAllocateMemory took ~3.5 ms and a
+ * (docs/historico/diseno/K1-primer-arranque.md). K1 boot 12: through the Vulkan ICD a vkAllocateMemory took ~3.5 ms and a
  * vkFreeMemory ~1 ms (NGX probe, NVG_NGX_PROFILE). This times the RM's own share, without the ICD or the runtime:
  *
  *   k1alloc RUN_DIR [--count N]       (default 20, at most 200; RUN_DIR is created if missing)

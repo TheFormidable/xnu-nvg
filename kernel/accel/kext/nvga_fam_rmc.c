@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 02) and NVGA's
+ * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 02) and NVGA's
  * own code only.
  *
  * RM clients through the accelerator, the pure part (nvga_fam_rmc.h).

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // NVGAccelerator, A6: the layout guard. Does the running kernel lay out the family's classes the way NVGA's generated
-// layer (kext/gen, from interop/iofam2-<build>.json) says? docs/NVGA-A6-publicacion.md §2.
+// layer (kext/gen, from interop/iofam2-<build>.json) says? docs/historico/diseno/NVGA-A6-publicacion.md §2.
 //
 // probe() asks before it attaches (nvga_gate.cpp), right after the boot-arg gates and before the build gate, so that a
 // K1 boot always says what it found ("nvga-layout" on the PCI device) even on a macOS that is not the table's.

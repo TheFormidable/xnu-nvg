@@ -1,4 +1,4 @@
-/* Sparse resources probe for the NVGMetal design (ASTC, sparse and tile memory; metal/docs/11-astc-sparse-tile.md).
+/* Sparse resources probe for the NVGMetal design (ASTC, sparse and tile memory; docs/historico/diseno/11-astc-sparse-tile.md).
  * What Metal's sparse heaps and textures need from the proprietary ICD on the RTX 5050, measured instead of assumed.
  *
  *   P1  read only, no device: VkPhysicalDeviceSparseProperties, sparseAddressSpaceSize, and for every format that

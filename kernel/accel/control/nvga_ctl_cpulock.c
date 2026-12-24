@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * nvga_ctl cpulock (A4 increment 2b, docs/NVGA-A4-superficies.md §9): NVGA as the device cache of a real IOSurface,
+ * nvga_ctl cpulock (A4 increment 2b, docs/historico/diseno/NVGA-A4-superficies.md §9): NVGA as the device cache of a real IOSurface,
  * checked on the card through IOSurfaceLock itself, without Metal. Included by nvga_ctl.c (one translation unit, as
  * control/build_kext.sh builds it); uses its helpers. Same needs as `nvga_ctl surf` (nvga=1 nvgaccel=1, no root).
  *

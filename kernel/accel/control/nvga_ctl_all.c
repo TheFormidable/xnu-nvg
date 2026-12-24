@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * nvga_ctl all (P9, docs/NVGA-A4-superficies.md §9.5): every NVGA check of a K1 boot, one after another, each in its own
+ * nvga_ctl all (P9, docs/historico/diseno/NVGA-A4-superficies.md §9.5): every NVGA check of a K1 boot, one after another, each in its own
  * process (this same binary run again with the stage's subcommand), with one verdict per stage and one for the run.
  *
  *   nvga_ctl all [--only s1,s2,...] [--skip s1,...] [--ce MiB[,MiB...]] [--frames N] [--idle S] [--max S] [--log DIR]

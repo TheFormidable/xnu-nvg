@@ -185,7 +185,7 @@ void     nvga_ce_host_forget(struct nvga_rm *rm, uint64_t sys_cookie);
 /* enum nvga_copy_mode: AUTO (copy engine when it is up, BAR1 otherwise), BAR1 only, or copy engine only. */
 void     nvga_ce_set_mode(struct nvga_rm *rm, uint32_t mode);
 /* The core's hold wake-ups through the backend (sem_arm/sem_disarm): off until set, so a kernel that has not
- * validated REGISTER_WAITER on the card (docs/NVGA-A4-copy-engine.md §7) keeps polling holds. The direct
+ * validated REGISTER_WAITER on the card (docs/historico/diseno/NVGA-A4-copy-engine.md §7) keeps polling holds. The direct
  * nvga_rm_sem_arm/wait calls do not look at it. */
 void     nvga_rm_sem_wakeups(struct nvga_rm *rm, int on);
 /* Hold waits: a REGISTER_WAITER on the writer's semaphore (sem_ref from sem_ref/sem_ref_fd) for `value`; its callback
@@ -204,7 +204,7 @@ uint32_t nvga_rm_sem_wait(struct nvga_rm *rm, uint32_t sem_ref, uint64_t value, 
  * NV_ERR_INVALID_ARGUMENT for a sem_ref that is not live. Under the same serialisation as the backend's sem_ref. */
 uint32_t nvga_rm_sem_retain(struct nvga_rm *rm, uint32_t sem_ref);
 void     nvga_rm_sem_unref(struct nvga_rm *rm, uint32_t sem_ref);
-/* ---- P5 (rm/nvga_vamap.c, docs/NVGA-A4-superficies.md §12): the family's GPU addresses in NVGA's RM VA space ----
+/* ---- P5 (rm/nvga_vamap.c, docs/historico/diseno/NVGA-A4-superficies.md §12): the family's GPU addresses in NVGA's RM VA space ----
  * The family's task ranges are NVGA_VA_WINDOWS windows of NVGA_VA_WINDOW bytes from NVGA_VA_BASE (nvga_gate.cpp
  * new_task). A window is reserved (NV50_MEMORY_VIRTUAL at its fixed address) on its first map; a map is the memory at
  * the family's address with DMA_OFFSET_FIXED and 4 KiB pages, checked. Under the family's lock. */
@@ -243,7 +243,7 @@ NVGA_VA_ASSERT(NVGA_VA_BASE >= NVGA_VA_WINDOWS * NVGA_VA_WINDOW, "NVGA's windows
  * NV_SEMAPHORE_SURFACE_CTRL_CMD_SET_VALUE from the CPU. 0 when the callback ran; *ns is the time it took. */
 uint32_t nvga_ce_test_callback(struct nvga_rm *rm, uint64_t *ns);
 
-/* ---- P7 (docs/NVGA-P7-legado.md): WindowServer's legacy blits, inside NVGA's video memory ----
+/* ---- P7 (docs/historico/diseno/NVGA-P7-legado.md): WindowServer's legacy blits, inside NVGA's video memory ----
  * A 2D pitch-linear copy (src != 0) or fill (src == 0): `lines` lines of `width_bytes` bytes, the first at byte dst_off
  * of dst (src_off of src), each line dst_pitch (src_pitch) bytes after the one before. src may be dst: an overlapping
  * copy then needs equal pitches and is done as memmove would. A fill writes `fill` as `bpp`-byte pixels (1, 2 or 4;

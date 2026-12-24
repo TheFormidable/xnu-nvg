@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * RMT adapter xnvg-v1 (K1, kernel/docs/K1-primer-arranque.md): the RMT operations over our own kernel, NVGRM
+ * RMT adapter xnvg-v1 (K1, docs/historico/diseno/K1-primer-arranque.md): the RMT operations over our own kernel, NVGRM
  * (kernel/xnu: NVIDIA's RM 620.70.06 + the XNU layer + the XnuNvgRMT user client). The only RMT adapter (legacy-v0 removed 19-dic, PC4)
  * (struct rmt_adapter in include/rmt_abi.h), so vfd and every probe built on native/nvrm_backend.c run unchanged on
  * either kernel. nvrm_backend.c picks this adapter when the XnuNvgRM service is registered (only in the K1 boot).

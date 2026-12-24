@@ -53,7 +53,7 @@ static void note_rects(IOAccel2DBlitRectStruc *rects, unsigned int n, volatile u
         __atomic_store_n(&g_wsurf.blit_rect0, *(const volatile uint64_t *) rects, __ATOMIC_RELAXED);
 }
 
-// ---- P7 (docs/NVGA-P7-legado.md): the legacy blits in NVGA's video memory, behind nvgawsurf=1 ----
+// ---- P7 (docs/historico/diseno/NVGA-P7-legado.md): the legacy blits in NVGA's video memory, behind nvgawsurf=1 ----
 // The family calls blitCopy and blitFill from IOAccel2DContext2::blit with its lock held (lock_busy, acceleratorDidLock),
 // on resources it found for the command: a legacy surface's resource or the display machine's framebuffer resource.
 // Only those that are NVGA resources bound to a core plane (an IOSurface's device cache, NVGA-A4 §6) are NVGA's to

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * nvga_ctl flip [frames] [BGRA|RGhA|rgb10a2:XXXX] (A5, docs/NVGA-A5-pantalla.md §9; formats P8): IOSurfaces on screen through NVGAccelerator's display side
+ * nvga_ctl flip [frames] [BGRA|RGhA|rgb10a2:XXXX] (A5, docs/historico/diseno/NVGA-A5-pantalla.md §9; formats P8): IOSurfaces on screen through NVGAccelerator's display side
  * and NVGFramebuffer's flips, without WindowServer's transactions and without Metal. Included by nvga_ctl.c (one
  * translation unit, as control/build_kext.sh builds it); uses its helpers and those of nvga_ctl_cpulock.c. Root (it
  * takes the screen from WindowServer for a few seconds); needs NVGFramebuffer driving the display and NVGAccelerator

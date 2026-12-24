@@ -101,15 +101,15 @@ para cerrarlo; lo validado que aún no está en `main` entra por un PR de integr
 
 | documento | qué cuenta |
 |---|---|
-| `kernel/docs/K1-primer-arranque.md` | arranques K1 1.º–12.º, escalera, switches (§19: 12.º arranque, UVM y CUDA) |
+| `docs/historico/diseno/K1-primer-arranque.md` | arranques K1 1.º–12.º, escalera, switches (§19: 12.º arranque, UVM y CUDA) |
 | `kernel/docs/K-UVM-nvgrm.md` | UVM en NVGRM (U0–U2, U4–U6 y el registro del kernel en §10) y CUDA sobre NVGRM (§11–§14) |
 | `docs/CUDA-UVM.md` | puente CUDA/UVM del runtime |
 | `s148/fence-latency.md` | latencia submit → fence y su arreglo (§4) |
 | `s148/ngx/known-issues.md`, `s148/ngx/juegos-medicion.md`, `s148/ngx/launch-ngx-updater.md` | NGX: problemas conocidos, protocolo de medida en juegos, fuga del actualizador |
 | `kernel/accel/README.md`, `kernel/accel/docs/NVGA-*.md` | NVGAccelerator A0–A3a |
-| `kernel/display/docs/D0-D1-nvgdisplay.md` | NVGDisplay D0–D2 |
-| `kernel/nvgfb/docs/NVGFB-00-diseno.md` | NVGFramebuffer (§10: resultado físico) |
-| `metal/docs/00-INDICE.md` | NVGMetal, diseño de independencia de la referencia |
+| `docs/historico/diseno/D0-D1-nvgdisplay.md` | NVGDisplay D0–D2 |
+| `docs/historico/diseno/NVGFB-00-diseno.md` | NVGFramebuffer (§10: resultado físico) |
+| `docs/historico/diseno/00-INDICE.md` | NVGMetal, diseño de independencia de la referencia |
 | `docs/STAGE-144.md` | 3D por el ICD propietario |
 
 Los PR abiertos que este documento cubre siguen abiertos en GitHub; su contenido ya está en `main` hasta el commit

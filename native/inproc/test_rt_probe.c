@@ -629,7 +629,7 @@ out:
     return rc;
 }
 
-/* Stage 149: NGX probe v2 sequence (native/ngx/v2/ngx-analisis.md section 5): DLSS SR on a gradient+checker pattern
+/* Stage 149: NGX probe v2 sequence (docs/historico/diseno/ngx-analisis-v2.md section 5): DLSS SR on a gradient+checker pattern
  * against a CPU bilinear reference, DLAA (in == out), the other quality modes, Ray Reconstruction (DLSS-D) and Frame
  * Generation / Multi Frame Generation (DLSS-G) against a shifted-pattern reference. Thresholds are provisional; every
  * number is printed. gpu_ms is the GPU time of one EvaluateFeature (timestamps), never a frame rate, and generated

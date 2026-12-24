@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """iofam_fields_asm.py BINARY TABLE.json [--write] [--objdump PATH]
 
-NVGA-A7/A8 (docs/NVGA-A7-cabeceras-kdk.md §12, docs/NVGA-A8-sala-limpia.md §11 H7): the few data members of
+NVGA-A7/A8 (docs/historico/diseno/NVGA-A7-cabeceras-kdk.md §12, docs/historico/diseno/NVGA-A8-sala-limpia.md §11 H7): the few data members of
 IOAcceleratorFamily2 that NVGA's late framebuffer registration needs, recovered from the family's own machine code in a
 Kernel Debug Kit. The KDK ships no dSYM for IOAcceleratorFamily2, so its classes have sizes and vtables but no fields;
 these are read from how the family's (unstripped, symbol-named) methods use `this`:

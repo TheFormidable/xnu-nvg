@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// NVGAccelerator A5 (docs/NVGA-A5-pantalla.md): IOSurfaces on screen through NVGFramebuffer's flips. Mac SDK only.
+// NVGAccelerator A5 (docs/historico/diseno/NVGA-A5-pantalla.md): IOSurfaces on screen through NVGFramebuffer's flips. Mac SDK only.
 //
 //  - NVGADisplayPipe, one per framebuffer the family finds (newDisplayPipe, slot 329). On NVGFramebuffer it asks the
 //    framebuffer for NVGFramebuffer's table (nvgfbExportPointers, nvgfb_export.h); once armed ({"nvga-present": true},
@@ -947,7 +947,7 @@ static uint32_t ps_queue(NVGAccelerator *a, OSObject *surf, uint32_t plane, uint
 
 #if NVGA_HAVE_WSURF
 // A resource of type 0xc0 is an IOSurface's: its device cache at +0xe0, the IOSurface at cache+0x10 and the plane at
-// cache+0x54 (25G342, docs/NVGA-A4-superficies.md §7). Which of the two resources holds the new frame is [P] (A5 §6):
+// cache+0x54 (25G342, docs/historico/diseno/NVGA-A4-superficies.md §7). Which of the two resources holds the new frame is [P] (A5 §6):
 // the first IOSurface one is shown, and the choice is counted.
 static bool ps_sink_present(void *ctx, IOAccelLegacySurface *surface, IOAccelResource2 *ra, IOAccelResource2 *rb)
 {

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* nvg-core execution model, first slice (NVGMetal M3; design metal/docs/02-modelo-ejecucion.md):
+/* nvg-core execution model, first slice (NVGMetal M3; design docs/historico/diseno/02-modelo-ejecucion.md):
  *
  *  - Resource ids (§2.2): the 64-bit MTLResourceID of every resource. A slot is never reused while GPU work that may
  *    reference it is pending: freeing parks the slot until the device timeline passes the value given at free time.

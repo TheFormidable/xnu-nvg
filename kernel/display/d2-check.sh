@@ -6,7 +6,7 @@
 #
 #   kernel/display/d2-check.sh TAG
 #
-# Steps it reports, in the order of kernel/display/docs/D0-D1-nvgdisplay.md "D2":
+# Steps it reports, in the order of docs/historico/diseno/D0-D1-nvgdisplay.md "D2":
 #   D2.1 NVGDisplay.kext loaded after XnuNvgRM          kmutil
 #   D2.2 NVKMS started (nvKmsModuleLoad, its RM client)  no "NVKMS did not start", nub present
 #   D2.3 nub NVGDisplayDevice on the 5050                nvg-gpu-id, nvg-kapi-version equal to selected OGKM release, nvg-display-abi 1

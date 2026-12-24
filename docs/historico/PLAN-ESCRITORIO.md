@@ -100,7 +100,7 @@ Ningún hilo dejó trabajo sin subir. Todo lo de NVG-MTL está en `claude/nvgmet
   - Objeto RM que exporta el timeline OPAQUE_FD (NVGA_HOLD_ARM_FD).
   - signalEvent/waitForEvent de MTL4, sin anunciar.
 - **NVG-MTL, WindowServer (P10):** analizar los registros F4 del 19.º y repartir las causas. Repetir ws_pipelines
-  con el censo real. Actualizar `metal/docs/12-windowserver-f4.md`.
+  con el censo real. Actualizar `docs/historico/diseno/12-windowserver-f4.md`.
 - **NVG-MTL, instalación (P8):** bundle F4 desde m3 con rt-111/113 (SECUENCIA, «Bundle F4 (wt-f4c)»), y
   `nvgmetal_install.sh install` con sudo. Comprobar si WindowServer (hardened runtime) acepta la firma ad hoc.
 - **NVG-AIR:**

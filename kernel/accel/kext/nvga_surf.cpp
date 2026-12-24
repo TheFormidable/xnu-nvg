@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// NVGAccelerator A4, increment 1 (docs/NVGA-A4-superficies.md §1, §5.2): NVGA's own user client in the accelerator
+// NVGAccelerator A4, increment 1 (docs/historico/diseno/NVGA-A4-superficies.md §1, §5.2): NVGA's own user client in the accelerator
 // (NVGA_UC_CONTROL, include/nvga_abi.h) and IOSurface planes in video memory over NVGA's own RM client. Mac SDK only,
 // like nvga_gate.cpp.
 //
@@ -419,7 +419,7 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
     s->rm_open = s->open_status == 0;
     if (s->rm_open) {
         // D-A12: the family's page-on/off stays on BAR1 (validated in the 11th K1) until the copy engine has passed its
-        // K1 through NVGAControl (`nvga_ctl ce`, docs/NVGA-A4-copy-engine.md §7); nvgace=1 lets it try the copy
+        // K1 through NVGAControl (`nvga_ctl ce`, docs/historico/diseno/NVGA-A4-copy-engine.md §7); nvgace=1 lets it try the copy
         // engine first (mode AUTO: BAR1 whenever the channel is not up or breaks) and holds to wake by callback.
         // validated on the card (K1 since 15-dic): on by default, nvgace=0 holds to BAR1
         uint32_t ce = 1;

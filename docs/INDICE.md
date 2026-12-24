@@ -37,10 +37,10 @@ Los documentos de diseño de `kernel/*/docs` y `metal/docs` llevan arriba una no
 | componente | documentos |
 |---|---|
 | NVG-RMP (NVGRM, UVM) | `kernel/docs/` (`K-UVM-nvgrm.md`, `K0*-*.md`: diseño del port), `kernel/uvm/ukc/README.md` |
-| NVG-DSP | `kernel/display/docs/D0-D1-nvgdisplay.md` |
-| NVG-FBR | `kernel/nvgfb/docs/NVGFB-00-diseno.md` |
+| NVG-DSP | `docs/historico/diseno/D0-D1-nvgdisplay.md` |
+| NVG-FBR | `docs/historico/diseno/NVGFB-00-diseno.md` |
 | NVG-ACC | `kernel/accel/README.md` y `kernel/accel/docs/NVGA-*.md` |
-| NVG-MTL | `metal/docs/00-INDICE.md` (diseño, empezar aquí), `metal/README.md`, `metal/core/README-*.md`, `metal/install/README.md`, `metal/video/README.md` |
+| NVG-MTL | `docs/historico/diseno/00-INDICE.md` (diseño, empezar aquí), `metal/README.md`, `metal/core/README-*.md`, `metal/install/README.md`, `metal/video/README.md` |
 | NVG-AIR | `shader/nvvm_graphics/` (README de cada carpeta; sondas `pb*` y oráculos) |
 | OpenGL (NVGGL) | `gl/README.md`, `gl/gld/nvggl/` |
 | Vulkan para apps | `tools/vulkan-apps.sh` (cabecera), `native/build_inproc.sh`, `tools/build_vkloader.sh` |

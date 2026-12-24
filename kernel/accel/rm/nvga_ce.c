@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  * NVGA A4 (D-A12): page-on/off through a copy engine of NVGA's own RM client, and waits that wake by semaphore-surface
- * callback. See nvga_rm.h and docs/NVGA-A4-copy-engine.md.
+ * callback. See nvga_rm.h and docs/historico/diseno/NVGA-A4-copy-engine.md.
  *
  * The channel is NVKMS's kernel CE channel (src/common/unix/nvidia-push/src/nvidia-push-init.c, nvkms-difr.c and
  * nvkms-rm.c AllocGpuVASpace from the selected NVIDIA release) built through the same RM ops NVKMS calls (rm_kernel_rmapi_op): the client's

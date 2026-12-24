@@ -2,7 +2,7 @@
 
 > **Nota (22-dic-2026):** UVM está implementado y CUDA validado en la RTX 5050 sobre 620.85.02 (37 PASS). Las secciones que dicen que no hay código son el diseño original; ver [CUDA-UVM.md](../../docs/CUDA-UVM.md). El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
 
-**Parte de:** [K0-estudio-port.md](K0-estudio-port.md) (responde a D-K11) · **Fecha:** 2026-12-04 · **Grupo:** F
+**Parte de:** [docs/historico/diseno/K0-estudio-port.md](../../docs/historico/diseno/K0-estudio-port.md) (responde a D-K11) · **Fecha:** 2026-12-04 · **Grupo:** F
 **Estado:** diseño y medida. No hay código de kernel todavía, no se ha cargado nada y nada está validado sobre NVGRM.
 
 ## 1. Por qué hace falta

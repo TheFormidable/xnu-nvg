@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """kdk_contract.py KDK_ROOT BUILD OUT.json [--dmg KDK.dmg] [--no-dwarf]
 
-NVGA-A7 (docs/NVGA-A7-cabeceras-kdk.md): the interoperability table of iofam_contract.py, made from one build's Kernel
+NVGA-A7 (docs/historico/diseno/NVGA-A7-cabeceras-kdk.md): the interoperability table of iofam_contract.py, made from one build's Kernel
 Debug Kit instead of the Mac's kernel collections. KDK_ROOT is the unpacked KDK.pkg payload (the directory holding
 System/Library). The output has the schema of interop/iofam2-25G342.json, so gen_family_headers.py and
 check_vtable_obj.py take it unchanged; it adds, compatibly:

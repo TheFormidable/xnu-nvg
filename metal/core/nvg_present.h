@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core presentation (NVGMetal package 4, F3): textures over IOSurface planes whose video memory NVGAccelerator
  * owns, and the write holds that keep readers (WindowServer, a capture, a CPU lock, the display pipe) away from a plane
- * until the GPU finished writing it. Design: metal/docs/05-iosurface-presentacion.md; kernel side:
- * kernel/accel/docs/NVGA-A4-superficies.md (NVGA_SEL_SURF_GRANT, NVGA_SEL_SURF_DIRTY, NVGA_SEL_HOLD).
+ * until the GPU finished writing it. Design: docs/historico/diseno/05-iosurface-presentacion.md; kernel side:
+ * docs/historico/diseno/NVGA-A4-superficies.md (NVGA_SEL_SURF_GRANT, NVGA_SEL_SURF_DIRTY, NVGA_SEL_HOLD).
  *
  *  - VRAM only through NVGA. A texture over IOSurface plane p is a LINEAR image placed on the plane's own video
  *    memory, imported with VkImportMemoryFdInfoKHR (OPAQUE_FD) from the descriptor the kernel side gives

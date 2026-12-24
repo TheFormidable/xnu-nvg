@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """kdk_macho.py BINARY [--class NAME ...] [--list]
 
-NVGA-A7 (docs/NVGA-A7-cabeceras-kdk.md): read the C++ vtables of one standalone x86_64 Mach-O from a Kernel Debug Kit
+NVGA-A7 (docs/historico/diseno/NVGA-A7-cabeceras-kdk.md): read the C++ vtables of one standalone x86_64 Mach-O from a Kernel Debug Kit
 (a kext bundle, MH_KEXT_BUNDLE, or the kernel, MH_EXECUTE), the way kc_vtables.py reads them out of a kernel
 collection. A universal (fat) file is read through its x86_64 slice. Only load commands, the symbol table, the
 relocation entries and the pointer words of each vtable are read; nothing is executed or disassembled here.

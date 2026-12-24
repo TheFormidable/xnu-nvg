@@ -740,7 +740,7 @@ void nvga_rm_backend(struct nvga_rm *rm, struct nvga_backend *be)
     be->sem_disarm = be_sem_disarm;
 }
 
-/* ---- P7 (docs/NVGA-P7-legado.md): WindowServer's legacy blits ---- */
+/* ---- P7 (docs/historico/diseno/NVGA-P7-legado.md): WindowServer's legacy blits ---- */
 
 /* A kernel BAR1 window over bytes [off, off + len) of memory h, page aligned as the RM maps it. *va: byte off. */
 static uint32_t bar1_window(struct nvga_rm *rm, uint32_t h, uint64_t bytes, uint64_t off, uint64_t len,

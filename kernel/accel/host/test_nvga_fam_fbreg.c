@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md §11), written from the clean-room specification (spec 08 §1-§3)
+ * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md §11), written from the clean-room specification (spec 08 §1-§3)
  * only.
  *
  * Host test of kext/nvga_fam_fbreg_core.c: the head table, the registration walk with each of its stops, giving the

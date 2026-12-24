@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 02) and NVGA's
+ * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 02) and NVGA's
  * own code only.
  *
  * RM clients opened through the accelerator (spec 02 §2) and their carriers (spec 02 §3): the pure part.
@@ -40,7 +40,7 @@ extern "C" {
 /* The RMT block of NVGA's user client types: NVGA_UC_RMT_CTL + RM kind, for RM kinds 0..255. NVGRM's XnuNvgRMT knows
  * kind 0 (control, NVGA_UC_RMT_CTL) and kind 1 (GPU, NVGA_UC_RMT_GPU); any other kind of the block still goes to the
  * RM, which answers with its own refusal (spec 02, acceptance 4). Additive proposal for nvga_abi.h:
- * docs/NVGA-A8-sala-limpia.md §8. */
+ * docs/historico/diseno/NVGA-A8-sala-limpia.md §8. */
 #define NVGA_RMC_RMT_FIRST NVGA_UC_RMT_CTL
 #define NVGA_RMC_RMT_COUNT NVGA_UC_RMT_COUNT
 

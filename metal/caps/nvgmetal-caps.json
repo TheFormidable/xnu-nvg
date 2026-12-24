@@ -299,7 +299,7 @@
    "state": "off",
    "reference": "measured 2026-12-03: textureCompressionASTC_LDR off (features-620.70.06.txt); ASTC_HDR off; no ASTC format has features (n8-icd-caps.json)",
    "absent": true,
-   "decision": "Isaac 2026-12-04: not supported; BC1-BC7 is the compressed path. No hidden decompression. Optional per-app emulation may be added later as a separate 'emulated' claim if a game needs it (metal/docs/11-astc-sparse-tile.md).",
+   "decision": "Isaac 2026-12-04: not supported; BC1-BC7 is the compressed path. No hidden decompression. Optional per-app emulation may be added later as a separate 'emulated' claim if a game needs it (docs/historico/diseno/11-astc-sparse-tile.md).",
    "frontal": "ASTC"
   },
   {
@@ -308,7 +308,7 @@
    "test": "metaltest:extra:sparse",
    "state": "off",
    "absent": true,
-   "reference": "no per-tile access counters in the hardware; textures report tier 1 (metal/docs/11-astc-sparse-tile.md)"
+   "reference": "no per-tile access counters in the hardware; textures report tier 1 (docs/historico/diseno/11-astc-sparse-tile.md)"
   },
   {
    "metal": "MTLSparsePageSize16",

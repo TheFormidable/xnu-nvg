@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core device layer (NVGMetal M3): what the Objective-C frontal's MTLDevice, MTLBuffer, MTLComputePipelineState,
  * MTLComputeCommandEncoder and MTLBlitCommandEncoder call, in C, over the proprietary driver's Vulkan with no loader.
- * Design: metal/docs/02-modelo-ejecucion.md (§3 binding ABI, §4 queues, §5 hazards, §6 memory).
+ * Design: docs/historico/diseno/02-modelo-ejecucion.md (§3 binding ABI, §4 queues, §5 hazards, §6 memory).
  *
  *  - Device: one VkInstance and VkDevice from the runtime's vkGetInstanceProcAddr (nvg_runtime_vk), one physical queue
  *    (nvg_pq). Required, else refused with the reason: Vulkan 1.3, timelineSemaphore, synchronization2,

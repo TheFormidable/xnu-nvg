@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# NVGAccelerator into the auxiliary kernel collection (A3m, docs/NVGA-A3m-metal.md §6). Run as root, by Isaac.
+# NVGAccelerator into the auxiliary kernel collection (A3m, docs/historico/diseno/NVGA-A3m-metal.md §6). Run as root, by Isaac.
 #
 #   sudo kernel/accel/kext/install_auxkc.sh check   OUT_DIR    # test collection only: changes nothing
 #   sudo kernel/accel/kext/install_auxkc.sh install OUT_DIR    # backup, install, rebuild the auxKC

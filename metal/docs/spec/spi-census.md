@@ -1,8 +1,8 @@
 # Especificación de comportamiento del frontal de NVGMetal (censo SPI)
 
-**Versión:** 2 (2026-12-03): MetalTest `tests`, `extra` y la escena en ventana con CAMetalLayer. **Fuente:** `spi-census-MetalTest.json` en esta carpeta: mensajes que recibieron las clases del plugin mientras corría MetalTest `--tests-only --seed 7` con el plugin de la referencia en modo propietario (45 PASS). El análisis está en [../10-censo-spi-y-capacidades-mac.md](../10-censo-spi-y-capacidades-mac.md).
+**Versión:** 2 (2026-12-03): MetalTest `tests`, `extra` y la escena en ventana con CAMetalLayer. **Fuente:** `spi-census-MetalTest.json` en esta carpeta: mensajes que recibieron las clases del plugin mientras corría MetalTest `--tests-only --seed 7` con el plugin de la referencia en modo propietario (45 PASS). El análisis está en [docs/historico/diseno/10-censo-spi-y-capacidades-mac.md](../../../docs/historico/diseno/10-censo-spi-y-capacidades-mac.md).
 
-**Cómo se usa:** cada selector de este documento es algo que Metal o una app pidió de verdad. NVGMetal lo implementa a partir de la semántica que se indica, no del código de la referencia. La columna "prueba" dice qué lo verifica. Un selector que llegue a NVGMetal y no esté aquí se registra siempre, y en `NVG_STRICT=1` es un fallo visible ([01](../01-contrato-metal.md) §2.2).
+**Cómo se usa:** cada selector de este documento es algo que Metal o una app pidió de verdad. NVGMetal lo implementa a partir de la semántica que se indica, no del código de la referencia. La columna "prueba" dice qué lo verifica. Un selector que llegue a NVGMetal y no esté aquí se registra siempre, y en `NVG_STRICT=1` es un fallo visible ([01](../../../docs/historico/diseno/01-contrato-metal.md) §2.2).
 
 ## 1. Estructura de clases
 
@@ -30,7 +30,7 @@
 
 `lazyInitialize`, `supportLazyInitialization`, `updateGPUSelectionProperties`, `getBuiltInGPUProperties:transferRate:`, `initialKernelCommandShmemSize`, `initialSegmentListShmemSize`, `isBuiltIn`, `isHeadless`, `isLowPower`, `isRemovable`, `isSlotted`, `supportsVertexAmplification`.
 
-Consecuencia: estas respuestas dependen de las propiedades que publica el kext en IOKit, no del plugin. Entran en el contrato RMT/kernel ([04](../04-contrato-xnu-nvg-kernel.md)) como propiedades que el controlador XNU futuro tiene que publicar igual.
+Consecuencia: estas respuestas dependen de las propiedades que publica el kext en IOKit, no del plugin. Entran en el contrato RMT/kernel ([04](../../../docs/historico/diseno/04-contrato-xnu-nvg-kernel.md)) como propiedades que el controlador XNU futuro tiene que publicar igual.
 
 **b2) Heredados de las bases de Apple que aparecen solo en la ventana o en `extra`:** `_registerInterestNotification`, `_setAcceleratorService:`, `initWorkarounds`, `isASTCPixelFormatsSupported`, `isMsaa32bSupported`, `isPlacementHeapSupported`, `samplerReductionModeSupport`. Los implementa Apple. Los tres `is*Supported` y `samplerReductionModeSupport` dependen de lo que declare el dispositivo, así que la prueba `limits_profile` tiene que registrar también sus respuestas.
 

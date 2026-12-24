@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * NVGAccelerator core (phase A0). See nvga_core.h and kernel/accel/docs/NVGA-0-contrato-y-diseno.md.
+ * NVGAccelerator core (phase A0). See nvga_core.h and docs/historico/diseno/NVGA-0-contrato-y-diseno.md.
  *
  * Rules this file keeps (NVGA-0 §5):
  *  - video memory is the home copy of a plane as soon as one process holds a grant: every CPU write is paged back

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * K1 ladder: the first physical checks of NVGRM, our own kernel (kernel/docs/K1-primer-arranque.md). Runs as the
+ * K1 ladder: the first physical checks of NVGRM, our own kernel (docs/historico/diseno/K1-primer-arranque.md). Runs as the
  * logged-in user (never root) in the K1 boot only, over the xnvg-v1 RMT adapter (native/rmt_xnvg.c) and its allowlist,
  * with NVIDIA's own 620.70.06 structures. Nothing is simulated: every value printed is what the RM answered.
  *

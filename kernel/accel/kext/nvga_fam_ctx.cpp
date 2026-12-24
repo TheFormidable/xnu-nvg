@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 03 §8) and
+// Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 03 §8) and
 // NVGA's own code only.
 //
 // NVGA A8: the GL, CL and video contexts (nvga_fam.h). Compiles on the cloud's host stubs as well as with the Mac SDK;

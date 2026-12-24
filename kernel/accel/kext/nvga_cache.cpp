@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// NVGAccelerator A4, increment 2b (docs/NVGA-A4-superficies.md §9): NVGA as the device cache of an IOSurface. Mac SDK
+// NVGAccelerator A4, increment 2b (docs/historico/diseno/NVGA-A4-superficies.md §9): NVGA as the device cache of an IOSurface. Mac SDK
 // only, like nvga_surf.cpp. Read in the 25G342 kernel collections (§9 has the addresses):
 //
 //  - IOGraphicsAccelerator2::deviceCacheForIOSurface(surface, plane) makes, on first use, the IOSurface's device cache
@@ -477,7 +477,7 @@ nvga_ret_t NVGAResource::pageoff(IOAccelEvent *ev, bool b, bool *done, unsigned 
     return 0;
 }
 
-// P6 (docs/NVGA-A4-superficies.md §11). lockForCPUAccess calls it (0x14b8b58d) just before pageoffIfNeeded(1, 1),
+// P6 (docs/historico/diseno/NVGA-A4-superficies.md §11). lockForCPUAccess calls it (0x14b8b58d) just before pageoffIfNeeded(1, 1),
 // when +0xc bit 6 is clear: a vendor rebuilds there the GPU paging buffer it copies with. NVGA's page-off has no such
 // buffer: it copies on its own copy-engine channel (or BAR1), set up per copy by the RM backend. Nothing to rebuild,
 // for every resource; counted.

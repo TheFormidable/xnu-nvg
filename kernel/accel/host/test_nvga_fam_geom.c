@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
+ * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
  *
  * Host test of kext/nvga_fam_geom.c: a legacy surface's buffer shape (spec 08 §10, acceptance test 12), at their limits. Exit 0 when every check passed.
  */

@@ -643,7 +643,7 @@ static int optional_load(unsigned id) {
     if (protect_module(m)) return optional_fail(k);
     if (OSPEC[k].id == 35u) {
         /* The NGX core finds the driver's builtin snippets (libnvidia-ngx-builtin-dlssd, Ray Reconstruction) in its
-         * own directory, taken from dladdr's dli_fname (native/ngx/ngx-analisis.md 2.6, step 4). glibc reports the path
+         * own directory, taken from dladdr's dli_fname (docs/historico/diseno/ngx-analisis.md 2.6, step 4). glibc reports the path
          * the object was loaded from: publish the real, hashed file's path. Only for the core: other modules keep
          * their bare names, which is what their dlopen()s of siblings are validated against. */
         int (*lpath)(unsigned, const char *) = dlsym(M.abi, "nvg_link_late_path");

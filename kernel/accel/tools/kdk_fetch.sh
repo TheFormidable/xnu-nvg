@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# NVGA-A7 (docs/NVGA-A7-cabeceras-kdk.md): fetch one build's Kernel Debug Kit from the public mirror, check its SHA-256,
+# NVGA-A7 (docs/historico/diseno/NVGA-A7-cabeceras-kdk.md): fetch one build's Kernel Debug Kit from the public mirror, check its SHA-256,
 # unpack it on Linux and make the interoperability table and the family headers from it.
 #
 #   kernel/accel/tools/kdk_fetch.sh BUILD WORKDIR [OUT_DIR]

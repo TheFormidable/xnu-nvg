@@ -45,7 +45,7 @@ struct nvga_selftest {
 };
 _Static_assert(sizeof(struct nvga_selftest) == 128, "nvga_selftest");
 
-/* A4 (D-A12): SELFTEST_CE, the copy engine against BAR1 on the real GPU (rm/nvga_ce.c, docs/NVGA-A4-copy-engine.md):
+/* A4 (D-A12): SELFTEST_CE, the copy engine against BAR1 on the real GPU (rm/nvga_ce.c, docs/historico/diseno/NVGA-A4-copy-engine.md):
  *   1. the CE channel brought up (nvga_ce_start): classes, engine, staging, callback binding, or the step that failed;
  *   2. the callback path without the GPU: a REGISTER_WAITER on NVGA's timeline, then SET_VALUE from the CPU;
  *   3. `mib` MiB of video memory; pattern A page-on through BAR1, page-off through BAR1 (BAR1 against itself);

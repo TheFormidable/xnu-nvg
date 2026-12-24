@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
+ * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
  *
  * Host test of kext/nvga_fam_rmc.c, RM clients opened through the accelerator (spec 02): which types are RMT ones; the
  * order of spec 02 §2 with the result and the unwinding of every failure, read from a log of the calls; the client

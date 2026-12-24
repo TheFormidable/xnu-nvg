@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * nvga_ctl publish [nvgmetal|applegl|nvgl]
- *     A6 (docs/NVGA-A6-publicacion.md §6): what NVGAccelerator publishes for WindowServer, read from ioreg, without
+ *     A6 (docs/historico/diseno/NVGA-A6-publicacion.md §6): what NVGAccelerator publishes for WindowServer, read from ioreg, without
  *     root. With an argument (root), choose from NVGA's closed lists the Metal plugin (nvgmetal) or the OpenGL bundle
  *     (applegl: Apple's over Metal, the default; nvgl: NVGGL in /Library/GPUBundles, gl/gld/nvggl) that `metal on`
  *     publishes.
