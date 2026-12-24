@@ -11,8 +11,8 @@
 #     to themselves) and, on macOS, no chained fixups (Apple's ld fails on objects that carry device code).
 #   - nvcc options clang does not know are translated. The ones that need nvlink, which does not exist here, are
 #     refused by name.
-#   - Floating point as NVIDIA's compiler does it: -use_fast_math without reordering sums, and the correctly rounded
-#     square root without it (from clang 21 on).
+#   - Floating point as NVIDIA's compiler does it: -use_fast_math without reordering sums and with the same fast
+#     functions, and the correctly rounded square root without it (from clang 21 on).
 # What the command line already chooses (--cuda-path, -isysroot, -nostdinc++, an rpath) is not chosen again.
 # Environment: NVG_CUDA_CLANG, the clang++ to run (one with the NVPTX target; Apple's has none). Without it, the one
 #              tools/xnvg-cuda setup chose for the tree (its llvm link), or downloaded next to it (../cuda-build/LLVM-*).
@@ -105,18 +105,25 @@ if [ $src = 1 ] && [ $cuda = 1 ]; then
   # clang 20 and later would use their new offloading driver, which links device code with nvlink (NVIDIA ships none
   # for macOS) and packs no PTX: this is the pipeline every clang has, with the PTX next to the device code
   out+=(--no-offload-new-driver -Wno-unknown-cuda-version -include "$top/nvg-compat/nvg_cuda_clang_fix.h")
+  v=$("$clang" -dumpversion 2>/dev/null); v=${v%%.*}; case $v in ''|*[!0-9]*) v=0 ;; esac   # 0: a clang that does not say
   if [ $fast = 1 ]; then
-    # nvcc's fast math is denormals flushed to zero and the approximate division, square root and transcendentals
-    # (clang has the sine, the cosine and the logarithms, not exp or pow). It is not clang's -ffast-math: NVIDIA's
-    # compiler never reorders sums or cancels terms, and programs count on that (compensated sums, masks with -inf)
+    # nvcc's fast math is denormals flushed to zero, the approximate division and square root, and libdevice's fast
+    # version of eleven single precision functions. It is not clang's -ffast-math: NVIDIA's compiler never reorders
+    # sums or cancels terms, and programs count on that (compensated sums, masks with -inf)
     out+=(-Xarch_device -fcuda-flush-denormals-to-zero -Xarch_device -fcuda-approx-transcendentals
           -mllvm -nvptx-prec-divf32=0 -mllvm -nvptx-prec-sqrtf32=0)
+    # Of the eleven, clang's CUDA headers take five when told to approximate (sin, cos, sincos, log, log2) and call
+    # libdevice's exact function for the other six. Giving that name the fast one's is all it takes
+    for f in expf exp10f log10f powf tanf; do out+=(-Xarch_device "-D__nv_$f=__nv_fast_$f"); done
+    # libdevice's fast tanh is the card's own instruction (sm_75 and later), said with an intrinsic LLVM knows from
+    # 22 on. An older clang would leave a call to nothing: for it nvg_cuda_clang_fix.h writes the same thing
+    f=__nv_fast_tanhf; [ "$v" -ge 22 ] || f=__nvg_fast_tanhf
+    out+=(-Xarch_device "-D__nv_tanhf=$f")
   elif [ $clang_fast = 0 ]; then
     # NVIDIA's libdevice takes the correctly rounded square root only when told (__CUDA_PREC_SQRT), and NVIDIA's
     # compiler tells it unless fast math is on. clang never does: from 21 on it can be made to. An older one cannot,
     # and its sqrtf is the approximate one
-    v=$("$clang" -dumpversion 2>/dev/null); v=${v%%.*}
-    case $v in ''|*[!0-9]*) ;; *) [ "$v" -lt 21 ] || out+=(-mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1) ;; esac
+    [ "$v" -lt 21 ] || out+=(-mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1)
   fi
   [ $nofmad = 0 ] || out+=(-Xarch_device -ffp-contract=off)   # --fmad=false: the same operations NVIDIA's compiler writes
   if [ $mac = 1 ]; then

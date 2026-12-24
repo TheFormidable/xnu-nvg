@@ -2,15 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # What the tree's CUDA compiler does with floating point, next to what NVIDIA's own compiler does (compared with
 # NVRTC 12.9, which is that compiler, kernel by kernel). With the real clang, after tools/xnvg-cuda setup; no GPU needed.
-#   - nvcc's -use_fast_math is denormals flushed to zero and the approximate division, square root and (the ones clang
-#     has) transcendentals. It never reorders sums: a compensated (Kahan) sum still compensates. clang's own
-#     -ffast-math does reorder them, so it is not what -use_fast_math may become.
+#   - nvcc's -use_fast_math is denormals flushed to zero, the approximate division and square root, and the fast
+#     version of eleven single precision functions (sin, cos, sincos, tan, tanh, exp, exp10, log, log2, log10, pow).
+#     It never reorders sums: a compensated (Kahan) sum still compensates. clang's own -ffast-math does reorder
+#     them, so it is not what -use_fast_math may become.
 #   - without it, division and square root are the correctly rounded ones. The square root, from clang 21 on: an
 #     older clang cannot tell NVIDIA's libdevice, which then takes the approximate one.
 #   - a * b + c is one operation (FMA) unless --fmad=false, which gives the operations NVIDIA's compiler gives.
 # With "gpu" (test_fast_math.sh gpu) the card is asked too: fast_math_probe.cu, built each of those three ways, does
-# the same arithmetic on the card and on the CPU and counts the results that are not the same bits. Each run takes the
-# card's turn (tools/xnvg-cuda gpu). Without "gpu" the probe is only built.
+# the same arithmetic on the card and on the CPU and counts the results that are not the same bits, and for the six
+# functions the tree makes fast, the results that are not the function. Each run takes the card's turn
+# (tools/xnvg-cuda gpu). Without "gpu" the probe is only built.
 set -u
 H=$(cd "$(dirname "$0")" && pwd); X=$H/../../../tools/xnvg-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fails=0; n=0; gpu=0; [ "${1:-}" != gpu ] || gpu=1
@@ -19,6 +21,8 @@ ptx() { "$X" c++ -x cuda -O3 --cuda-device-only -S "$@" "$T/k.cu" -o "$T/k.ptx" 
 ops() { awk -v k="$1" '/\.entry/ { on = ($0 ~ ("entry " k "\\(")) } on && /^[ \t]+[a-z0-9]+(\.[a-z0-9]+)*\.f(32|64)[ \t]/ && $1 !~ /^(ld|st|mov|cvt)\./ { printf "%s ", $1 }' "$T/k.ptx" 2>/dev/null; }
 op() { K=$1; ops "$1" | tr ' ' '\n' | grep -Fxq -- "$2"; }      # op KERNEL INSTRUCTION: the kernel has it
 count() { K=$1; ops "$1" | tr ' ' '\n' | grep -c -- "$2"; }     # count KERNEL REGEX
+same() { K=$1; [ "$(ops "$1" | tr ' ' '\n' | grep . | sort | tr '\n' ' ')" = "$(printf '%s\n' "${@:2}" | sort | tr '\n' ' ')" ]; }   # same KERNEL INSTRUCTION...: its floating point operations are exactly these
+obj() { "$X" c++ -x cuda -O3 -c "$@" "$T/k.cu" -o "$T/k.o" > "$T/out" 2> "$T/err"; }   # the whole way to an object: NVIDIA's PTX compiler has taken the device code
 cat > "$T/k.cu" <<'CU'
 #include <math.h>
 extern "C" __global__ void kahan(const float *x, float *out, int n) {
@@ -31,6 +35,14 @@ extern "C" __global__ void cociente(const float *x, float *out) { out[0] = x[0] 
 extern "C" __global__ void raiz(const float *x, float *out) { out[0] = sqrtf(x[0]); }
 extern "C" __global__ void seno(const float *x, float *out) { out[0] = sinf(x[0]); }
 extern "C" __global__ void fusion(const float *x, float *out) { out[0] = x[0] * x[1] + x[2]; }
+extern "C" __global__ void exponencial(const float *x, float *out) { out[0] = expf(x[0]); }
+extern "C" __global__ void diez(const float *x, float *out) { out[0] = exp10f(x[0]); }
+extern "C" __global__ void decimal(const float *x, float *out) { out[0] = log10f(x[0]); }
+extern "C" __global__ void potencia(const float *x, float *out) { out[0] = powf(x[0], x[1]); }
+extern "C" __global__ void tangente(const float *x, float *out) { out[0] = tanf(x[0]); }
+extern "C" __global__ void hiperbolica(const float *x, float *out) { out[0] = tanhf(x[0]); }
+extern "C" __global__ void sobrecarga(const float *x, float *out) { out[0] = tanh(x[0]) + exp(x[1]); }
+extern "C" __global__ void doble(const double *x, double *out) { out[0] = tanh(x[0]) + exp(x[1]) + pow(x[2], x[3]); }
 CU
 v=$("$X" c++ -dumpversion 2>/dev/null); v=${v%%.*}; case $v in ''|*[!0-9]*) echo "FAST_MATH FAIL: no clang in the tree (tools/xnvg-cuda setup)"; exit 1 ;; esac
 
@@ -41,12 +53,30 @@ t "-use_fast_math does not cancel (a + b) - b" eval 'op orden add.ftz.f32 && op 
 t "-use_fast_math flushes denormals and takes the approximate division" op cociente div.approx.ftz.f32
 t "-use_fast_math takes the approximate square root" op raiz sqrt.approx.ftz.f32
 t "-use_fast_math takes the approximate sine" op seno sin.approx.ftz.f32
+# clang's headers take the fast version of five of the eleven (the sine above is one). The other six are the tree's
+# doing. What each must come to is what NVRTC 12.9 writes for the same kernel with --use_fast_math
+t "-use_fast_math takes the fast exp: a multiply and the approximate power of two" same exponencial mul.ftz.f32 ex2.approx.ftz.f32
+t "-use_fast_math takes the fast exp10" same diez mul.ftz.f32 ex2.approx.ftz.f32
+t "-use_fast_math takes the fast log10: the approximate logarithm and a multiply" same decimal lg2.approx.ftz.f32 mul.ftz.f32
+t "-use_fast_math takes the fast pow: logarithm, multiply, power of two" same potencia lg2.approx.ftz.f32 mul.ftz.f32 ex2.approx.ftz.f32
+t "-use_fast_math takes the fast tan: the approximate sine over the approximate cosine" same tangente sin.approx.ftz.f32 cos.approx.ftz.f32 div.approx.ftz.f32
+t "-use_fast_math takes the fast tanh: the card's own instruction" same hiperbolica tanh.approx.f32
+t "-use_fast_math takes them under their C++ names too" same sobrecarga tanh.approx.f32 mul.ftz.f32 ex2.approx.ftz.f32 add.ftz.f32
+dbl=$(ops doble | sed 's/\.ftz//g')   # compared below with what it is without fast math, flush to zero aside
+ptx -use_fast_math --cuda-gpu-arch=sm_75
+t "the instruction is there for sm_75, the oldest card that has it" same hiperbolica tanh.approx.f32
+t "and NVIDIA's PTX compiler takes it: that same file compiles to an object" obj -use_fast_math --cuda-gpu-arch=sm_75
+[ "$v" -lt 20 ] || t "for sm_120 too" obj -use_fast_math --cuda-gpu-arch=sm_120
+ptx -use_fast_math --cuda-gpu-arch=sm_70
+t "an older card has no such instruction: there the fast tanh is libdevice's exact one, and the rest are still the fast ones" eval '[ "$rc" = 0 ] && K=hiperbolica && [ "$(count hiperbolica "^tanh")" = 0 ] && [ "$(count hiperbolica .)" -gt 5 ] && same exponencial mul.ftz.f32 ex2.approx.ftz.f32'
 
 ptx
 t "without it, it compiles" eval '[ "$rc" = 0 ] && [ -s "$T/k.ptx" ]'
 t "without it, the compensated sum is as written" eval 'K=kahan; [ "$(count kahan "^sub\.")" -ge 3 ] && [ "$(count kahan "ftz")" = 0 ]'
 t "without it, the division is the correctly rounded one" op cociente div.rn.f32
 t "without it, the sine is not the approximate one" eval 'K=seno; [ "$(count seno "^sin\.approx")" = 0 ]'
+t "double precision is the same with and without it: the fast functions are single precision" eval 'K=doble; [ "$(count doble f64)" -gt 20 ] && [ "$(ops doble | sed "s/\.ftz//g")" = "$dbl" ]'
+t "without it, exp, exp10, log10, pow, tan and tanh are libdevice's exact ones" eval 'K=hiperbolica; [ "$(count hiperbolica "^tanh")" = 0 ] && [ "$(count tangente "^sin\.approx")" = 0 ] && [ "$(count exponencial .)" -gt 2 ] && [ "$(count diez .)" -gt 2 ] && [ "$(count decimal .)" -gt 2 ] && [ "$(count potencia .)" -gt 3 ]'
 if [ "$v" -ge 21 ]; then
   t "without it, the square root is the correctly rounded one (clang $v)" op raiz sqrt.rn.f32
 else
@@ -77,9 +107,11 @@ if [ $gpu = 1 ]; then
   t "on the card: a * b + c is the one fused operation" all plain fma_fused n
   t "on the card: a product too small for a normal number stays a denormal" eval 'all plain tiny_same n && [ "$(val plain tiny_zero)" = 0 ]'
   t "on the card: the compensated sum is the CPU's compensated sum" all plain kahan_compensated rows
+  t "on the card: exp, exp10, log10, pow, tan and tanh are those functions" eval '[ "$(val plain fn_far)" = 0 ]'
   t "on the card, -use_fast_math: the probe measures" card fast
   t "on the card, -use_fast_math: the compensated sum is still the CPU's compensated sum" all fast kahan_compensated rows
   t "on the card, -use_fast_math: that small product is flushed to zero" all fast tiny_zero n
+  t "on the card, -use_fast_math: the fast exp, exp10, log10, pow, tan and tanh are those functions too, to one part in a thousand" eval '[ "$(val fast fn_far)" = 0 ]'
   t "on the card, --fmad=false: the probe measures" card nofmad
   t "on the card, --fmad=false: a * b + c is the multiply and then the add" eval 'all nofmad fma_apart n && ! all nofmad fma_fused n'
   for p in plain fast nofmad; do echo "FAST_MATH GPU $p: $(grep -v '^FP_PROBE' "$T/$p.out" 2> /dev/null | tr '\n' ' ')"; done

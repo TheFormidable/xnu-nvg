@@ -42,8 +42,19 @@ no() { ! "$@"; }
 run "$D" -x cuda -c k.cu -o k.o -use_fast_math
 t "nvcc's fast math flushes denormals and approximates the transcendentals, for the device only" eval 'seq_ -Xarch_device -fcuda-flush-denormals-to-zero && seq_ -Xarch_device -fcuda-approx-transcendentals'
 t "and takes the approximate division and square root" eval 'seq_ -mllvm -nvptx-prec-divf32=0 && seq_ -mllvm -nvptx-prec-sqrtf32=0'
+# clang's CUDA headers take libdevice's fast version of five functions when told to approximate (sin, cos, sincos, log,
+# log2). NVIDIA's compiler takes six more, which libdevice has too: only the name has to change. Its fast tanh is the
+# card's own instruction, said in a way LLVM understands from 22 on: for an older clang nvg_cuda_clang_fix.h writes
+# the same thing under a name of its own
+fast_fns() { local f; for f in expf exp10f log10f powf tanf; do seq_ -Xarch_device "-D__nv_$f=__nv_fast_$f" || return 1; done; }
+t "and libdevice's fast exp, exp10, log10, pow and tan, as NVIDIA's compiler does, for the device only" fast_fns
+t "and for tanh, with a clang older than 22, the one the compat header writes" eval 'seq_ -Xarch_device -D__nv_tanhf=__nvg_fast_tanhf && no has -D__nv_tanhf=__nv_fast_tanhf'
 t "nvcc's fast math is not clang's, which reorders sums" no has -ffast-math
 t "nvcc's spelling of fast math does not reach clang" no has -use_fast_math
+FAKE_CLANG=21 run "$D" -x cuda -c k.cu -o k.o -use_fast_math
+t "clang 21 is still older than that" eval 'fast_fns && seq_ -Xarch_device -D__nv_tanhf=__nvg_fast_tanhf'
+FAKE_CLANG=22 run "$D" -x cuda -c k.cu -o k.o -use_fast_math
+t "from clang 22 on, tanh is libdevice's fast one like the rest" eval 'fast_fns && seq_ -Xarch_device -D__nv_tanhf=__nv_fast_tanhf && no has -D__nv_tanhf=__nvg_fast_tanhf'
 run "$D" k.o -o prog -use_fast_math
 t "fast math is about compiling: a link line gets none of it" eval 'has k.o && no has -mllvm && no has -Xarch_device'
 run "$D" -c k.cpp -o k.o -use_fast_math
@@ -52,10 +63,12 @@ t "nor does a file that is not CUDA, which nvcc hands to the host compiler as it
 # unless fast math is on. clang never says it; from 21 on it can be made to
 FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o
 t "without fast math, clang 21 and later is told to take the correctly rounded square root" seq_ -mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1
+t "without fast math every function is the exact one" eval 'has k.cu && no grep -q -e "^-D__nv_" "$T/argv"'
 FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -use_fast_math
 t "with fast math it is not" no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1
 FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -ffast-math
 t "nor when the program asks clang itself for fast math" no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1
+t "clang's own fast math is clang's: the functions are not renamed for it" eval 'has -ffast-math && no grep -q -e "^-D__nv_" "$T/argv"'
 FAKE_CLANG=20 run "$D" -x cuda -c k.cu -o k.o
 t "an older clang does not know that option and is not given it" eval 'has k.cu && no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1'
 FAKE_CLANG=23 run "$D" -c k.cpp -o k.o

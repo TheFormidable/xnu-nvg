@@ -26,6 +26,27 @@ NVG_REDUX_ unsigned __nvg_reduce_xor_sync(unsigned m, unsigned v) { return __nvv
 #define __reduce_xor_sync __nvg_reduce_xor_sync
 #endif
 
+/* tanhf with nvcc's -use_fast_math is libdevice's __nv_fast_tanhf: the card's own instruction on sm_75 and later,
+ * libdevice's exact tanh on an older card. libdevice says it with an intrinsic that LLVM knows from 22 on. An older
+ * clang leaves a call to a function that does not exist, and NVIDIA's PTX compiler refuses the file. For such a
+ * clang the compiler driver gives tanhf this function instead (-D__nv_tanhf=__nvg_fast_tanhf, device code only),
+ * which is the same thing written out. */
+#if defined(__clang__) && defined(__CUDA__) && defined(__CUDA_ARCH__) && defined(__nv_tanhf)
+#pragma push_macro("__nv_tanhf")
+#undef __nv_tanhf
+extern "C" __attribute__((device)) float __nv_tanhf(float);
+extern "C" __attribute__((device)) inline __attribute__((always_inline)) float __nvg_fast_tanhf(float a) {
+#if __CUDA_ARCH__ >= 750
+  float r;
+  __asm__("tanh.approx.f32 %0, %1;" : "=f"(r) : "f"(a));
+  return r;
+#else
+  return __nv_tanhf(a);
+#endif
+}
+#pragma pop_macro("__nv_tanhf")
+#endif
+
 /* __cluster_dims__(x, y, z) on a kernel: no clang this toolkit has been used with carries it to the device code.
  * 19 and 20 do not know the attribute; 23.1.7 takes it and writes no .reqnctapercluster in the PTX, without a
  * warning. The kernel would then be launched with clusters of one block (one engine built that way raised Xid 13,

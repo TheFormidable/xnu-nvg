@@ -252,7 +252,7 @@ Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el
 ## Lo que queda abierto
 
 - **Repetir las respuestas con la colocación fijada** (`--adapt-swaps 0 --peer-adapt-swaps 0 --expert-cache N`), para confirmar [por qué la misma pregunta da textos distintos](#la-misma-pregunta-da-textos-distintos). Tampoco se ha mirado si en Linux, con el mismo equipo, pasa lo mismo.
-- **`dec_gdn_parity`** con `off`, y Basalt entero con la traducción nueva de `-use_fast_math`: sin probar en la tarjeta.
+- **`dec_gdn_parity`** con `off`, y Basalt entero con la traducción nueva de `-use_fast_math` (que desde el 24-dic usa además las funciones rápidas de NVIDIA en `expf`, `powf`, `tanhf` y otras tres: [guía](OTROS-MOTORES.md#coma-flotante)): sin probar en la tarjeta.
 - **Sin validar físicamente:** la rama tal como está publicada, `gemma4` (solo compila), y cualquier tarjeta que no sea la RTX 5050.
 - **Sin probar:** el servidor con la API de OpenAI desde otros programas, los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos sin arreglar) y la comparación con el mismo equipo arrancado en Linux.
 - **La calidad de las respuestas** no se ha medido: solo se ha leído que tienen sentido.
