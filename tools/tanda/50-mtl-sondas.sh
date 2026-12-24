@@ -9,7 +9,7 @@ B=${NVGMETAL_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}; PL=$B/Contents/MacOS/
 [ -n "${NVG_RUNTIME_LIB:-}" ] || [ ! -f "$B/Contents/MacOS/libnvg_vulkan.dylib" ] || export NVG_RUNTIME_LIB="$B/Contents/MacOS/libnvg_vulkan.dylib"
 AB=/Applications/AngryBirdsReloaded.app/Contents/Resources/Data/StreamingAssets/Videos   # solo se leen sus MP4, el juego no se abre
 MP4S=${NVG_TANDA_MP4:-"$AB/RELOADED_Tutorial_Wingman_1920x1080_30fps_h264_2mbit.mp4 $X/../vt-census/qt/iuno.mp4"}
-FW="-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework CoreImage -framework CoreGraphics -framework MetalFX
+FW="-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework CoreImage -framework CoreGraphics -framework MetalFX -framework MetalPerformanceShaders
     -framework AVFoundation -framework VideoToolbox -framework CoreMedia -framework CoreVideo"
 to() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }   # timeout de macOS: rc 142 = colgado
 chk() { echo "CHECK $1 $2 $3 — $4"; }
@@ -40,11 +40,12 @@ cc1() { local src=$S/$1.m; [ $1 = vtref ] && src=$X/metal/video/gpu/vtref.m; rm 
   xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$src" -o "$R/bin/$1" > "$R/$1.build.txt" 2>&1 || return
   cp "$R/bin/$1" "$k.$$" && mv "$k.$$" "$k"; }
 t0=$SECONDS
-for n in lanczos bc3 tgmem fcx buftex binst mfxrun yuv422 upasync pretrans fpslimit cigris bgra vtref; do par cc1 $n; done
+for n in lanczos mpslanczos bc3 tgmem fcx buftex binst mfxrun yuv422 upasync pretrans fpslimit cigris bgra vtref; do par cc1 $n; done
 par_wait || true
 echo "compilar $((SECONDS - t0)) s" >> "$R/tiempos.txt"
 
 sonda lanczos MTL M38 'LANCZOS PASS' 90 "$B"
+sonda mpslanczos MTL S11 'MPSLANCZOS PASS' 60 "$B"   # MPS Lanczos (imageblocks explícitos en la referencia)
 sonda bc3     MTL 'copyFromBuffer:toTexture:(BC3,mips_2x2/1x1)' 'BC3 PASS' 30 "$B"
 sonda tgmem   MTL M14 'TGMEM PASS' 60 "$B"
 sonda fcx     MTL M26 'FCX PASS' 30 "$B"
