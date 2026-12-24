@@ -1,0 +1,7 @@
+Building ABI runtime: ../build/libnvg_abi.dylib
+Apple clang version 17.0.0 (clang-1700.6.4.2)
+Target: x86_64-apple-darwin24.6.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+ABI_RUNTIME_LOAD PASS: required native exports and guest profile
+ABI_RUNTIME_BUILD PASS: /private/tmp/abi-19dd6615/build/libnvg_abi.dylib
