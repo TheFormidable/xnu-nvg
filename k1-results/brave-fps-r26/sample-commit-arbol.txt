@@ -1,0 +1,73 @@
+CrGpuMain total 5345
+
+### [NVGMTLCommandBuffer commit]: 1493 muestras en CrGpuMain (6 raíces); espera 1400 (94 %), CPU 93 (6 %)
+-- inclusivo por función (top 40):
+    1493 100.0%  -[NVGMTLCommandBuffer commit] (NVGMetal)
+    1483  99.3%  nvg_cmd_commit_hooks (NVGMetal)
+    1481  99.2%  commit_hook (NVGMetal)
+    1457  97.6%  nvg_present_commit (NVGMetal)
+    1346  90.2%  IOConnectCallStructMethod (IOKit)
+    1344  90.0%  IOConnectCallMethod (IOKit)
+    1342  89.9%  io_connect_method (IOKit)
+    1340  89.8%  mach_msg2_internal (libsystem_kernel.dylib)
+    1339  89.7%  mach_msg2_trap (libsystem_kernel.dylib)
+     895  59.9%  k_refresh (NVGMetal)
+     877  58.7%  nvg_guest_surface_refresh (libnvg_abi.dylib)
+     877  58.7%  nvg_vfd_surface_refresh (libnvg_abi.dylib)
+     809  54.2%  native_surf_share (libnvg_abi.dylib)
+     518  34.7%  k_state (NVGMetal)
+      63   4.2%  nvg_lock_timed_at (libnvg_abi.dylib)
+      58   3.9%  _pthread_mutex_firstfit_lock_slow (libsystem_pthread.dylib)
+      58   3.9%  _pthread_mutex_firstfit_lock_wait (libsystem_pthread.dylib)
+      57   3.8%  __psynch_mutexwait (libsystem_kernel.dylib)
+      18   1.2%  nvg_surface_refresh_v1 (libnvg_vulkan.dylib)
+      17   1.1%  k_hold (NVGMetal)
+      16   1.1%  dyld4::APIs::dlsym(void*, char const*) (dyld)
+      11   0.7%  dyld4::Loader::hasExportedSymbol(Diagnostics&, dyld4::RuntimeState&, char const*, dyld4::Loader::ExportedSymbo
+      11   0.7%  nvg_present_commit (NVGMetal),499,...  [0x132a6fed2,0x132a6fee3,...]
+      10   0.7%  nvg_present_commit (NVGMetal),2010,...  [0x132a70131,0x132a704ca,...]
+       8   0.5%  ChromeMain (Brave Browser Framework)
+       7   0.5%  clock_gettime (libsystem_c.dylib)
+       7   0.5%  _mach_boottime_usec (libsystem_c.dylib)
+       7   0.5%  collect (NVGMetal)
+       7   0.5%  NVGMTLBridgeCommit (NVGMetal)
+       6   0.4%  dyld3::MachOFile::trieWalk(Diagnostics&, unsigned char const*, unsigned char const*, char const*) (dyld),379,.
+       5   0.3%  k_seed (NVGMetal)
+       4   0.3%  gettimeofday (libsystem_c.dylib)
+       4   0.3%  nvg_hz_written (NVGMetal),75,...  [0x132a5fa46,0x132a5fa5b,...]
+       4   0.3%  nvg_hz_written (NVGMetal)
+       4   0.3%  -[__NSArrayM dealloc] (CoreFoundation)
+       3   0.2%  __commpage_gettimeofday_internal (libsystem_kernel.dylib)
+       3   0.2%  mach_absolute_time (libsystem_kernel.dylib)
+       3   0.2%  collect (NVGMetal),856,...  [0x132a71ecb,0x132a72148,...]
+       3   0.2%  nvg_grow (NVGMetal)
+       3   0.2%  dyld3::MachOFile::trieWalk(Diagnostics&, unsigned char const*, unsigned char const*, char const*) (dyld),303,.
+-- hojas (tiempo propio) top 20:
+    1339  89.7%  [ESPERA] mach_msg2_trap (libsystem_kernel.dylib)
+      57   3.8%  [ESPERA] __psynch_mutexwait (libsystem_kernel.dylib)
+      11   0.7%  nvg_present_commit (NVGMetal),499,...  [0x132a6fed2,0x132a6fee3,...]
+      10   0.7%  nvg_present_commit (NVGMetal),2010,...  [0x132a70131,0x132a704ca,...]
+       6   0.4%  dyld3::MachOFile::trieWalk(Diagnostics&, unsigned char const*, unsigned char const*, char const*) (dyld),379,.
+       4   0.3%  nvg_hz_written (NVGMetal),75,...  [0x132a5fa46,0x132a5fa5b,...]
+       4   0.3%  ChromeMain (Brave Browser Framework)
+       4   0.3%  nvg_hz_written (NVGMetal)
+       3   0.2%  mach_absolute_time (libsystem_kernel.dylib)
+       3   0.2%  collect (NVGMetal),856,...  [0x132a71ecb,0x132a72148,...]
+       3   0.2%  _mach_boottime_usec (libsystem_c.dylib)
+       3   0.2%  dyld3::MachOFile::trieWalk(Diagnostics&, unsigned char const*, unsigned char const*, char const*) (dyld),303,.
+       3   0.2%  IOSurfaceClientGetSeed (IOSurface),11  [0x7ff81d05e4d7,0x7ff81d05e4da]
+       3   0.2%  nvg_present_commit (NVGMetal),2010,...  [0x132a6fed2,0x132a704ca,...]
+       2   0.1%  _platform_memmove$VARIANT$Base (libsystem_platform.dylib)
+       2   0.1%  ChromeMain (Brave Browser Framework),89924990  [0x12043c1a1,0x1259db5fe]
+       2   0.1%  nvg_cmd_commit_hooks (NVGMetal)
+       2   0.1%  IOConnectCallStructMethod (IOKit)
+       2   0.1%  [ESPERA] __psynch_mutexdrop (libsystem_kernel.dylib)
+       1   0.1%  __chkstk_darwin (IOKit)
+
+### FinishPaintRenderPass: 0 muestras en CrGpuMain (0 raíces); espera 0 (0 %), CPU 0 (0 %)
+-- inclusivo por función (top 40):
+-- hojas (tiempo propio) top 20:
+
+### DoEndRasterCHROMIUM: 0 muestras en CrGpuMain (0 raíces); espera 0 (0 %), CPU 0 (0 %)
+-- inclusivo por función (top 40):
+-- hojas (tiempo propio) top 20:

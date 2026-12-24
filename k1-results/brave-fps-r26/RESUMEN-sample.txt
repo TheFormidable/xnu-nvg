@@ -1,0 +1,24 @@
+== gpu 
+quieta {"fps":13.2,"p50_ms":75.1,"max_ms":95.9}
+scroll {"fps":16.3,"p50_ms":63.5,"max_ms":123}
+con traza {"fps":21.2,"p50_ms":47.3,"max_ms":55.2}
+pasos de la GPU y del compositor (3 s de traza; media >= 3 ms):
+     70.8 ms x362  max  235.9  Renderer/async  PipelineReporter
+    157.9 ms x126  max  178.4  Renderer/async  SubmitCompositorFrameToPresentationCompositorFrame
+     94.3 ms x126  max  107.2  Renderer/async  StartDrawToSwapStart
+    110.9 ms x62   max  128.5  GPU Process/async  Graphics.Pipeline.DrawAndSwap
+     93.9 ms x64   max  107.2  GPU Process/async  DrawToScheduleOverlay
+     46.5 ms x126  max   54.4  Renderer/async  ReceiveCompositorFrameToStartDraw
+     93.8 ms x62   max  107.0  GPU Process/async  DisplayScheduler:pending_swaps
+      5.3 ms x564  max   37.0  GPU Process/CrGpuMain  Scheduler::RunTask
+     46.4 ms x63   max   54.5  Renderer/async  Scheduler:pending_submit_frames
+     21.1 ms x126  max   49.7  Renderer/async  EndActivateToSubmitCompositorFrame
+     10.3 ms x245  max   37.0  GPU Process/CrGpuMain  GpuChannel::ExecuteDeferredRequest
+     14.4 ms x174  max   37.0  GPU Process/CrGpuMain  RendererRasterWorker
+     14.4 ms x174  max   37.0  GPU Process/CrGpuMain  CommandBuffer::Flush
+     14.4 ms x174  max   37.0  GPU Process/CrGpuMain  CommandBufferStub::OnAsyncFlush
+     14.4 ms x174  max   37.0  GPU Process/CrGpuMain  CommandBufferService:PutChanged
+     14.5 ms x173  max   37.0  GPU Process/async  RendererRasterWorker-0x10c005bb000
+      6.1 ms x362  max   10.0  Renderer/async  BeginImplFrameToSendBeginMainFrame
+     16.7 ms x126  max   21.6  Renderer/async  BufferReadyToLatch
+      4.6 ms x63   max   10.2  Renderer/async  SendBeginMainFrameToCommit

@@ -34,3 +34,17 @@ Siguiente: medir con NVGMetal la latencia de commit → completed handler, y de 
 - VizCompositorThread está ocioso, con huecos de unos 10 ms entre ticks: espera a CrGpuMain.
 
 Corrección de la hipótesis: no es latencia del manejador completed. El swap se queda en cola detrás de los flushes de Graphite en CrGpuMain. Cada flush de Graphite (Context::submit → Dawn → commit de MTLCommandBuffer en NVGMetal) cuesta unos 3,6 ms de CPU síncrona. Son unos 17 flushes por frame, más FinishPaintRenderPass, y saturan el hilo. Encaja con r16: commit → nvg_cmd_commit_hooks (mutex) y la ioctl RM de alloc/free de evento en cada commit.
+
+## Sample del hilo principal del proceso GPU (CrGpuMain) bajo commit (18:54, modo gpu, 8 s; datos en ~/xnu-nvg-work/k1-results/traza-20261224-185448)
+Esta pasada: quieta 13 fps, scroll 16 fps, con traza 21 fps. Árbol completo en sample-commit-arbol.txt.
+-[NVGMTLCommandBuffer commit] suma 1493 de las 5345 muestras del hilo (28 % del tiempo real). Dentro del commit, un 94 % es espera y un 6 % CPU:
+- nvg_cmd_commit_hooks → commit_hook → nvg_present_commit: 97,6 %
+  - IOConnectCallStructMethod → mach_msg2_trap, una llamada síncrona al kext NVGA: 89,7 %
+    - k_refresh → nvg_vfd_surface_refresh → native_surf_share (nvga_surf_share, escape SURF_DIRTY/SURF_VRAM): 58,7 %, de ello 54,2 % en el kernel
+    - k_state → nvga_call: 34,7 %. En PA4 (19-dic) era el 0,8 %; ahora es el segundo bloque.
+  - k_hold: 1,1 %; nvg_surface_refresh_v1: 1,2 %; dlsym (dyld) por commit: 1,1 %
+- nvg_lock_timed_at → __psynch_mutexwait: 3,9 %
+- No aparece nada de bridge_signal, nvg_event_create, alloc_event/root_free, nvg_cb_commit ni vkQueueSubmit con peso: el envío Vulkan no es el coste.
+- FinishPaintRenderPass y DoEndRasterCHROMIUM no salen como marcos: Brave no tiene símbolos. El commit cuelga directamente de ChromeMain+offset.
+
+La espera exacta: el hook de presentación de cada commit hace llamadas IOKit síncronas al kext NVGA, refresh (SURF_DIRTY) y state, y el hilo se queda bloqueado dentro del kernel. Con unos 17 commits por frame en Graphite, el frame se pasa de 50 ms. Es lo mismo que PA4 (k_refresh, 28 % el 19-dic), ahora con k_state añadido.
