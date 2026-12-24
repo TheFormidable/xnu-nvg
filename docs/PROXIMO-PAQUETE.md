@@ -10,6 +10,9 @@ Base: reinicio24 (`f150e897`), instalado. reinicio25 está en `build/reinicio25-
 - NVGFB: `validateDetailedTiming` rechaza solo esa copia HDR10 (nunca la temporización SDR) y lo anota en el registro. Prueba de host `test_dtrot` y compilación de macOS en verde (`812ae2d0`). **Hipótesis sin validar**: se comprueba tras el reinicio (Pantallas carga; registro «HDR10 copy of the native mode refused»). Puede quitar HDR a 60 Hz.
 - Mientras tanto, sin HDR Pantallas carga (`sinpantalla`).
 - Instalar con `hdr` y sin `hidpi`. Audio HDMI (NMHDA, el de la base): solo con Isaac delante y por pasos con `tools/pruebas/audio.sh`; ya colgó el Mac una vez.
+- Dormir y despertar (`d0aa5a32`, `98de374a`): XnuNvgRM y NVGAccelerator deben entrar recompilados juntos (`compilar` ya lo hace). Pruebas de host en verde, sin validar físicamente. Prueba con Isaac delante: `docs/DORMIR-REVISION.md`, «Prueba en el Mac».
+- Troceo de NVGA y NVGFB en `.inc` (`4ff449eb`, `bae89de4`), sin cambio de conducta: validar con arranque y Pantallas como antes.
+- Captura sin cerrojo (A1): sigue apagada; se valida con el boot-arg `nvgapounlocked=1` y `tools/tanda/38-acc-captura.sh`.
 
 ## Probado en reinicio25 (24-dic)
 
