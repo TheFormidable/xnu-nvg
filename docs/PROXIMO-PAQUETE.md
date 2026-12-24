@@ -19,6 +19,8 @@ Base: reinicio24 (`f150e897`), instalado. reinicio25 está en `build/reinicio25-
 - Safari (`37d128be`, método 264): `sudo metal/install/nvgmetal_safari.sh install` y abrir una página WebGL. Pide Filesystem Protections apagadas: opcional y aparte, lo decide Isaac.
 - Fuera de este paquete: aviso de sincronización en `test_pkg_textures` (lo mira NVGMetal) y limpieza PC2/PC10/PC11.
 - UVM (`173d45c3`, en XnuNvgRM): retiene las páginas de los semáforos de CUDA mientras estén mapeadas. Pruebas de host en verde, sin validar físicamente; se valida con el ejemplo de CUDA y `test-backend-ops` cuando CUDA salga de la pausa (0 Xid, sin avisos «ukc:»).
+- Imageblocks explícitos en kernels (`3c3c0bf8` + `1ba34f8d`, air2nvvm, S11): el resto de shaders traduce byte a byte igual. CI en verde, sin validar físicamente; validar con la sonda `mpslanczos` de la tanda 50 → «MPSLANCZOS PASS» (si falla, la línea del registro de NVGMetal al hilo de Metal).
+- Lista del driver cerrada en `1ba34f8d` (24-dic 21:05Z).
 
 ## Probado en reinicio25 (24-dic)
 
