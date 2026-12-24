@@ -194,6 +194,7 @@ class NVGFramebuffer : public IOFramebuffer {
     NvU32 fNDt = 0;
     IODisplayModeID fCurDtId = 0;                   /* the rotated timing on the head, 0: a plain mode */
     int dtSlot(IODisplayModeID id) const;
+    NvU32 hiddenNative(int *slot) const;
     UInt32 fXform = 0;                              /* IOFBTransform's rotation bits as IOGraphics last stored them */
     bool fRotSizesOurs = false;                     /* the display's scale-resolutions were put there by us */
     bool publishRotatedSizes();                     /* false: the display (AppleDisplay) is not there yet */

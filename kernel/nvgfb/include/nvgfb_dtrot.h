@@ -78,9 +78,10 @@ static inline int nvgfb_dtrot_verdict(const struct nvgfb_dtrot_req *r, const str
 }
 
 /* With HDR10 on, macOS adds an HDR10 timing next to each plain mode (that pair is how it switches HDR). For the display's
- * native mode that twin also takes the "default mode" mark in IOKit, while CoreGraphics lists only the plain id: no mode
- * it has is the default and Settings > Displays never loads ("_defaultMode is nil", reinicio22 and 24). So only the twin
- * of the native mode is left out (that one refresh rate loses HDR); every other timing stays listed. */
+ * native mode IOKit gives that twin the "default mode" mark, and CoreGraphics, seeing two equal modes, lists only one:
+ * with the plain id listed no mode is the default and Settings > Displays never loads ("_defaultMode is nil", reinicio22
+ * to 26; hiding or refusing the twin did not bring the mark back). So, as the reference does, the HDR10 twin is listed
+ * INSTEAD of the plain native mode and carries the mark. An SDR copy of the native mode is left out. */
 struct nvgfb_dt_totals {
     uint64_t pixel_clock;
     uint32_t w, h, h_total, v_total;
@@ -95,11 +96,8 @@ static inline int nvgfb_dt_twins_native(const struct nvgfb_dtrot_req *r, uint32_
            h_total == nat->h_total && v_total == nat->v_total;
 }
 
-/* Leaving the twin out of getDisplayModes was not enough (reinicio25): IOKit installs it from validateDetailedTiming and
- * marks it default anyway. So validateDetailedTiming refuses that one HDR10 timing; the SDR native timing is never
- * refused. Hypothesis until a boot shows Settings > Displays loading with HDR. */
-static inline int nvgfb_dt_refuse_hdr_twin(int hdr10, const struct nvgfb_dtrot_req *r, uint32_t h_total, uint32_t v_total,
-                                           const struct nvgfb_dt_totals *nat)
+static inline int nvgfb_dt_hdr_twin(int hdr10, const struct nvgfb_dtrot_req *r, uint32_t h_total, uint32_t v_total,
+                                    const struct nvgfb_dt_totals *nat)
 {
     return hdr10 && nvgfb_dt_twins_native(r, h_total, v_total, nat);
 }
