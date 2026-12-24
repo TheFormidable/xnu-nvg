@@ -7,7 +7,9 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 | commit | qué | revisado | validado |
 |---|---|---|---|
 | `78ab027b` | NVGFB: oculta la temporización gemela del modo nativo (Ajustes → Pantallas con HDR) | prueba de host 32/32; compila en el Mac | no |
-| `19dd6615` | libnvg_abi: tabla de objetos del RM de 16384 a 262144 (No Man's Sky) | compila en el Mac | no |
+| `19dd6615`, `7e66b14b` | libnvg_abi: tablas de objetos, binds y genéricos a 262144 (No Man's Sky) | prueba de host; `19dd6615` compila en el Mac | no |
+| `d782c668` | NVGA: 8 plazas llenas completa la transacción, libera semáforos al parar y retiene el portador de RMT | leído; CI compila el kext | no |
+| `4c41f857` | NVGA: `sudo sysctl debug.nvga_dumpsurf=1` escribe el estado de las capas (fondo negro) | leído; CI compila el kext | no |
 | `4962e250` | NVGA: traza de las capas grandes (fondo negro de Strata), sin cambio de comportamiento | leído | no |
 
 Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
@@ -37,7 +39,7 @@ Instalar lo decide Isaac:
 2. Ajustes → Pantallas carga con HDR; HDR a 99 Hz y a 60 Hz; cambiar de Hz y volver.
 3. Tanda completa con `NVG_TANDA_NO_DPMS=1`.
 4. Ritmo de «0.6.38 … se vuelve a subir» como en reinicio24.
-5. Strata abierta en frío; si sale el fondo negro, líneas `diag layer`.
+5. Strata abierta en frío; si sale el fondo negro, sin cerrarla: `sudo sysctl debug.nvga_dumpsurf=1` y guardar las líneas `NVGA: diag layer` y `dumpsurf`.
 6. Clic derecho en Brave y Terminal (solo con los registros del paso 1 ya analizados).
 7. No Man's Sky con MetalFX, con el sí de Isaac: entra al mundo sin `ENOSPC`.
 8. Vídeo y gamma.
