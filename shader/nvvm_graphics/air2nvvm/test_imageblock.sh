@@ -18,6 +18,8 @@ grep -q '"global":"nvmtl.imageblock","set":0,"binding":0,"slot":0,"bytes":16384'
 grep -q 'imageblock.stride = mul i32 %[0-9]*, 2' "$o/t.ll"
 [ "$(grep -c 'mul i32 %[0-9]*, %imageblock.stride' "$o/t.ll")" = 2 ]
 ! grep -q 'air.get_imageblock' "$o/t.ll"
+# the reflection-only pass (--info-local, as NVGMTLTextures.m and the pipeline's reflection run it) takes them too
+for f in shared strided; do "$bin" "$d/$f.ll" --info-local --link-auto -o "$o/i.bc" --reflect "$o/i.json"; grep -q '"status":"ok"' "$o/i.json"; done
 # what is not carried says so
 sed 's/%c = add <2 x i16> %off, %tid/%c = mul <2 x i16> %tid, %tid/' "$d/strided.ll" > "$o/u.ll"; refused "bounded linear" "$o/u.ll" --local-size 8,8,1
 sed 's/%done = icmp eq i16 %k1, 2/%done = icmp eq i16 %k1, %k/' "$d/strided.ll" > "$o/v.ll"; refused "bounded linear" "$o/v.ll" --local-size 8,8,1

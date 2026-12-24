@@ -84,7 +84,11 @@ void lowerTileFunction(Module &M, const std::string &entry, unsigned tw, unsigne
   for (const MDOperand &op : list->operands()) {
     auto *n = cast<MDNode>(op);
     if (!has(n, "air.imageblock")) continue;
-    if (!has(n, "implicit")) fail("unsupported", "tile function: explicit-layout imageblocks are not carried");
+    if (!has(n, "implicit")) {
+      // a kernel's explicit imageblock is threadgroup memory (imageblock.cpp), not a tile function's attachments
+      if (optional) return;
+      fail("unsupported", "tile function: explicit-layout imageblocks are not carried");
+    }
     ib = (int)mdint(n->getOperand(0));
   }
   if (ib < 0 && optional) return;
