@@ -681,7 +681,10 @@ int nvga_cpu_wrote(struct nvga *g, uint32_t surface, uint32_t plane)
     if (!p || !p->sys_cookie || !(p->valid & NVGA_VALID_VRAM)) return 0;
     /* a refusal here leaves video memory with the old content: say so for a tile (diagnostic, black squares 23-dic) */
     if ((!g->seed_order && !(p->valid & NVGA_VALID_SYS) && p->writes) || p->scanout || p->kernel_pins || p->po_inflight || !plane_ready(g, p)) {
-        if (tile_size(p)) lg(g, "diag: CPU write of a tile not uploaded again (valid, why)", p, p->valid, p->vram_why);
+        if (tile_size(p)) {   /* reinicio26: 7450 lines in 15 minutes; the powers of two, then one in 1024 */
+            const uint64_t n = ++g->diag_cpu_refused;
+            if (!(n & (n - 1)) || !(n & 1023)) lg(g, "diag: CPU write of a tile not uploaded again (valid|why<<8, count)", p, p->valid | (uint64_t) p->vram_why << 8, n);
+        }
         return 0;
     }
     p->valid = NVGA_VALID_SYS;

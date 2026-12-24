@@ -206,6 +206,7 @@ struct nvga {
     uint64_t diag_recent[NVGA_MAX_HEADS][4];   /* 0.6.51: the planes a head scanned lately (surface << 32 | plane + 1) */
     uint32_t diag_recent_next[NVGA_MAX_HEADS];
     uint64_t diag_pageon_granted;                  /* page-ons over a plane some task already imported */
+    uint64_t diag_cpu_refused;                     /* CPU writes of a tile not uploaded again (logged thinned out) */
     uint64_t diag_pageoff;                         /* page-offs of planes up to 1 MiB (black WebKit tiles, 23-dic) */
     uint32_t pitch_rows;                           /* 0.6.43: 1 = planes of rows not a multiple of 128 B get video
                                                     * memory of the driver's rows (nvga_set_pitch_rows) */
