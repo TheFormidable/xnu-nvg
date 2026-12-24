@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [llama, strata-poly, strata, basalt, ollama-app]
+        engine: [basalt]   # the other four passed in run 51664217660
     env:
       NVG_TOOLKIT_NO_EXTRAS: 1
       ENGINE: ${{ matrix.engine }}
@@ -78,6 +78,7 @@ jobs:
         run: |
           B=$RUNNER_TEMP/basalt; git clone -q https://github.com/TheFormidable/basalt "$B"; git -C "$B" checkout -q "$BASALT_REF"
           export NVG_CUDA_LLVM=23.1.7; tools/xnvg-cuda setup
+          eval "$(tools/xnvg-cuda env)"
           tools/xnvg-cuda cmake -S "$B" -B "$B/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120 \
             "-DBASALT_MODELS=qwen4exp;gemma4" -DBASALT_PYTHON_ENV=OFF -DBUILD_TESTING=OFF \
             -DCMAKE_CUDA_FLAGS=-DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH
