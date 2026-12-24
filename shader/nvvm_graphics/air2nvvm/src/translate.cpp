@@ -42,6 +42,7 @@ int run(int argc, const char *const *argv, Io *io) {
       t.emitEntry();
       t.emitOutputs();
       t.inlineAll();
+      t.lowerImageblocks();
       t.lowerStaticSamplers();
       t.prepareGlobals();
       t.foldConstantBranches();

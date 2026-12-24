@@ -144,11 +144,12 @@ static id<MTLBuffer> ift_buffer(id<MTLIntersectionFunctionTable> t)
 {
     for (NSUInteger k = 0; k < n; k++) if (heaps[k]) [self useHeap:heaps[k]];
 }
-/* a kernel with imageblocks is refused at pipeline creation: nothing bound can use the size */
+/* a kernel's explicit imageblock is threadgroup memory sized at translation (air2nvvm imageblock.cpp: the threadgroup's
+ * width and height times the cell scale), as the driver of reference does; the size set here is not used */
 - (void)setImageblockWidth:(NSUInteger)w height:(NSUInteger)h
 {
     (void)w; (void)h;
-    NVGMTLLogOnce("compute encoder: setImageblockWidth:height: taken, imageblocks are not supported (no kernel with them is made)", nil);
+    NVGMTLLogOnce("compute encoder: setImageblockWidth:height: taken; the imageblock follows the threadgroup size", nil);
 }
 - (void)setIntersectionFunctionTable:(id<MTLIntersectionFunctionTable>)t atBufferIndex:(NSUInteger)i
 {

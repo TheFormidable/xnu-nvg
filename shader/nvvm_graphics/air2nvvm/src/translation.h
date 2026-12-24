@@ -42,6 +42,7 @@ struct Translation {
   void emitEntry();
   void emitOutputs();
   void inlineAll();
+  void lowerImageblocks();
   void lowerStaticSamplers();
   void prepareGlobals();
   void foldConstantBranches();
