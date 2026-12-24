@@ -19,7 +19,7 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 
 Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
 
-«Compilar paquete» en verde con todo hasta `c390853b`.
+«Compilar paquete» en verde con todo hasta `aa5d8f5d`.
 
 Segunda lectura (24-dic): nada que dé pantalla negra al arrancar ni pánico. Menores anotados, sin cambio:
 - F2: con `c12be4df` un mapeo de kernel sin quitar retiene sus páginas (fuga, no fallo). Tras arrancar, buscar «live kernel mapping».
