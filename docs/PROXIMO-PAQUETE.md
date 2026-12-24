@@ -14,6 +14,7 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 | `9dd5fb05`, `8e14921e` | vfd: liberar un cliente RM con su device libera el árbol; `fopen` admite `rt` (hallazgos de CUPTI y libcuda) | comparado con el RM; prueba de host del desmontaje, con rechazo y reintento | no |
 | `c12be4df` | NVGRM y NVGA: no devolver páginas que aún pueden usarse (canal de copia colgado; mapeos de kernel por páginas físicas) | pruebas de host | no |
 | este cambio (F1) | NVGRM: un registro de páginas soltado aún mapeado se libera (y desfija) con el último mapeo, ya no se pierde | prueba de host con ASan | no |
+| `aa5d8f5d` | NVGRM: el registro de páginas soltado aún mapeado se libera con el último mapeo | prueba de host | no |
 | `4962e250` | NVGA: traza de las capas grandes (fondo negro de Strata), sin cambio de comportamiento | leído | no |
 
 Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
