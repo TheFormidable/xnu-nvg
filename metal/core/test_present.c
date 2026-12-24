@@ -153,6 +153,7 @@ static struct {
     struct event ev[256]; unsigned nev;
     struct nvg_cb *watch;        /* the command buffer whose status each event records */
     unsigned hold_limit;         /* holds a plane takes (NVGA_MAX_HOLDS; lowered by a test) */
+    int fail_cancel;             /* CANCEL answers BUSY */
     uint32_t next_block, next_hold;
     uint32_t refresh_status;     /* what a refresh answers (a test sets a refusal) */
     unsigned closed_fds, logs;
@@ -249,6 +250,8 @@ static int k_hold(void *ctx, struct nvga_hold_req *r)
         for (unsigned i = 0; i < 8; i++) { if (x->holds[i]) n++; else if (k == 8) k = i; }
         if (n >= K.hold_limit || k == 8) r->status = NVGA_ST_LIMIT;
         else { x->holds[k] = r->hold = ++K.next_hold; r->status = NVGA_ST_OK; }
+    } else if (r->op == NVGA_HOLD_CANCEL && K.fail_cancel) {
+        r->status = NVGA_ST_BUSY;
     } else if (r->op == NVGA_HOLD_CANCEL) {
         r->status = NVGA_ST_INVALID;
         for (unsigned i = 0; i < 8; i++) if (r->hold && x->holds[i] == r->hold) { x->holds[i] = 0; r->status = NVGA_ST_OK; }
@@ -1182,8 +1185,22 @@ static void rebuild_test(void)
         CHECK(submit(c, &held) == NVG_CB_COMPLETED);
         wait_released(70, 0);
     }
+    {   /* a write whose hold could not be released (the fault case): the rebuild releases it */
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        use_image(c, a->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+        VkClearColorValue red = { .float32 = { 1, 0, 0, 1 } };
+        VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        clear(nvg_cb_vk(nvg_cmd_cb(c)), a->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
+        K.fail_cancel = 1;
+        const uint64_t refused = nvg_present_stats(d).release_refused;
+        CHECK(submit(c, &held) == NVG_CB_COMPLETED && held == 1);
+        for (int i = 0; i < 2000 && nvg_present_stats(d).release_refused == refused; i++) { struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL); }
+    }
+    K.fail_cancel = 0;
+    CHECK(holds_out(70, 0) == 1);
     nvg_pq_test_lose(nvg_device_queue(d));
     const int rb = nvg_device_rebuild(d, why, sizeof why);
+    CHECK(holds_out(70, 0) == 0);
     to_buffer = (PFN_vkCmdCopyImageToBuffer)nvg_dev_proc(d, "vkCmdCopyImageToBuffer");   /* the new device's */
     printf("test_present: rebuild %d (%s)\n", rb, why);
     CHECK(rb == 0);

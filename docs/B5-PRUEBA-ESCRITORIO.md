@@ -1,13 +1,17 @@
 # Prueba de recuperación en WindowServer (M1/PB1)
 
 > **Nota (24-dic-2026):** escrita para reinicio16 y **no ejecutada** (no validado físicamente). El interruptor sigue igual; el NVGMetal que use debe ser el instalado hoy.
-> Con el próximo paquete (lleva la compuerta `NVG_GATE`), sin recompilar nada aparte:
-> `sh tools/pruebas/recuperacion.sh activar`, luego `probar`; vuelta atrás `quitar`.
+> Con el próximo paquete (compuerta `NVG_GATE` y liberación de retenciones), sin recompilar nada aparte:
+> `sh tools/pruebas/recuperacion.sh activar` (reinicia el Mac), luego `probar`; vuelta atrás `quitar`.
+>
+> 24-dic, reinicio26: FAIL con pantalla negra porque la activación solo cerraba sesión; WindowServer seguía sin
+> `NVG_RECOVER` y la recuperación no llegó a ejecutarse (`k1-results/reinicio26-post/recuperacion`). Aparte, sin causa:
+> el WindowServer nuevo tras el watchdog no hizo ningún flip.
 
 Con Isaac delante, después de reinicio16 y con un NVGMetal que incluya `nvgFaultTestIfAsked` (NVGMTLDevice.m). Guardar el
 trabajo abierto antes: si falla, se pierde la sesión.
 
-Todo en un guion, sin reiniciar: `sh tools/pruebas/recuperacion.sh activar`, luego `probar`; vuelta atrás `quitar`.
+Todo en un guion: `sh tools/pruebas/recuperacion.sh activar` (reinicia), luego `probar`; vuelta atrás `quitar`.
 
 ## 1. Activar (una vez)
 

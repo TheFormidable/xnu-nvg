@@ -57,6 +57,7 @@ static void pd_destroy(struct nvg_device *d, void *p)
     while (pd->list) st_destroy_now(d, pd->list);
     while (pd->views) { struct nvg_buffer_view *v = pd->views; pd->views = v->next; nvg_texture_destroy(d, v->tex); free(v); }
     while (pd->cpu_sources) { struct nvg_cpu_source *c = pd->cpu_sources; pd->cpu_sources = c->next; free(c); }
+    free(pd->lost); pd->lost = NULL; pd->nlost = pd->caplost = 0;
     idle_trim(d, pd, 1);
     if (pd->cq) nvg_cq_destroy(pd->cq);
     pd_unref(pd);
@@ -926,6 +927,40 @@ struct hold_rec {
     struct held h[];
 };
 
+/* NVGA keeps an unreleased hold until the work is verified dead: remembered for the rebuild (lost_holds_cancel) */
+static void lost_hold_keep(struct present_dev *pd, const struct held *h)
+{
+    pthread_mutex_lock(&pd->mu);
+    if (pd->nlost == pd->caplost) {
+        const size_t cap = pd->caplost ? pd->caplost * 2 : 16;
+        struct nvg_lost_hold *l = realloc(pd->lost, cap * sizeof *l);
+        if (l) pd->lost = l, pd->caplost = cap;
+    }
+    if (pd->nlost < pd->caplost) pd->lost[pd->nlost++] = (struct nvg_lost_hold){ h->surface, h->plane, h->hold };
+    pthread_mutex_unlock(&pd->mu);
+}
+
+/* after the lost VkDevice is destroyed nothing of it can write any more: its holds are cancelled, or their planes would
+ * never be ready again */
+static void lost_holds_cancel(struct present_dev *pd)
+{
+    pthread_mutex_lock(&pd->mu);
+    struct nvg_lost_hold *l = pd->lost;
+    const size_t n = pd->nlost;
+    pd->lost = NULL; pd->nlost = pd->caplost = 0;
+    pthread_mutex_unlock(&pd->mu);
+    uint64_t released = 0;
+    for (size_t i = 0; i < n; i++) {
+        struct nvga_hold_req q = { .op = NVGA_HOLD_CANCEL, .surface = l[i].surface, .plane = l[i].plane, .hold = l[i].hold,
+                                   .status = UINT32_MAX };
+        if (!pd->k.hold(pd->k.ctx, &q) && q.status == NVGA_ST_OK) released++;
+    }
+    pthread_mutex_lock(&pd->mu);
+    pd->st.holds_released += released;
+    pthread_mutex_unlock(&pd->mu);
+    free(l);
+}
+
 static void release_holds(void *ctx, struct nvg_cb *cb)
 {
     const int uncertain = nvg_cb_status(cb) == NVG_CB_ERROR && nvg_cb_submit_attempted(cb);
@@ -943,6 +978,7 @@ static void release_holds(void *ctx, struct nvg_cb *cb)
         pthread_mutex_unlock(&pd->mu);
         if (!e && q.status == NVGA_ST_OK) { released++; continue; }
         refused++; last = e ? 0 : q.status;
+        lost_hold_keep(pd, &rec->h[i]);
         say_once(pd, LOG_RELEASE, "IOSurface %u plane %u: hold %u remains unresolved (errno %d, status 0x%x); "
                  "verified completion or recovery required", q.surface, q.plane, q.hold, e, q.status);
     }
@@ -1458,6 +1494,7 @@ static int rb_attach(struct nvg_device *d, void *p)
     pthread_mutex_lock(&pd->mu);
     const struct nvg_present_kernel k = pd->k;
     pthread_mutex_unlock(&pd->mu);
+    lost_holds_cancel(pd);
     int bad = 0;
     for (;;) {   /* one entry at a time (the kernel's calls are not made under pd->mu) */
         struct nvg_surface_texture *st = NULL;

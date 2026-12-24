@@ -1,14 +1,22 @@
 #!/bin/sh
 # tools/pruebas/recuperacion.sh activar|probar|quitar: recuperación de la GPU en WindowServer (M1/PB1, docs/B5-PRUEBA-ESCRITORIO.md).
-# Sin reiniciar: activar y quitar solo piden cerrar sesión. probar usa sudo y no toca el cerrojo de GPU.
+# WindowServer lee env.txt al arrancar y cerrar sesión no lo reinicia: activar pide reiniciar el Mac. probar usa sudo y
+# no toca el cerrojo de GPU.
 D=${NVG_DIR:-/Users/Shared/xnu-nvg}
 ENV=$D/env.txt
 F=$D/live/FAULT_TEST-WindowServer
 
-cerrar_sesion() {
-    printf '\n*** SE VA A CERRAR LA SESIÓN. Guarda tu trabajo. Enter para seguir, Ctrl-C para no hacerlo. ***\n'
+reiniciar() {
+    printf '\n*** SE VA A REINICIAR EL MAC. Guarda tu trabajo. Enter para seguir, Ctrl-C para no hacerlo. ***\n'
     read -r _ || exit 1
-    osascript -e 'tell application "System Events" to log out'
+    sudo reboot
+}
+# 1 si el proceso $1 arrancó después de la última escritura de env.txt (si no, no ha leído NVG_RECOVER)
+leyo_env() {
+    e=$(ps -o etime= -p "$1" | awk '{ n = split($1, t, "[-:]"); s = 0; m[1] = 1; m[2] = 60; m[3] = 3600; m[4] = 86400
+        for (i = 0; i < n; i++) s += t[n - i] * m[i + 1]; print s }')
+    w=$(stat -c %Y "$ENV" 2>/dev/null || stat -f %m "$ENV")
+    [ -n "$e" ] && [ -n "$w" ] && [ "$e" -le $(($(date +%s) - w)) ]
 }
 quitar_linea() {
     [ -f "$ENV" ] || return 0
@@ -20,11 +28,12 @@ case "$1" in
 activar)
     grep -q '^NVG_RECOVER=1$' "$ENV" 2>/dev/null || { [ -s "$ENV" ] && [ -n "$(tail -c1 "$ENV")" ] && echo >> "$ENV"; echo NVG_RECOVER=1 >> "$ENV"; } || exit 1
     mkdir -p "$D/live" || exit 1
-    echo "Activado. Entra al volver a iniciar sesión; después, con ventanas abiertas: sh $0 probar"
-    cerrar_sesion ;;
+    echo "Activado. Entra al reiniciar; después, con ventanas abiertas: sh $0 probar"
+    reiniciar ;;
 probar)
     grep -q '^NVG_RECOVER=1$' "$ENV" 2>/dev/null || { echo "Falta activar: sh $0 activar"; exit 1; }
     a=$(pgrep -x WindowServer) || { echo "No hay WindowServer"; exit 1; }
+    leyo_env "$a" || { echo "WindowServer arrancó antes de activar y no lo ha leído: reinicia el Mac (sudo reboot) y repite."; exit 1; }
     printf '\n*** Fallo de GPU provocado en el escritorio. Si falla: vuelta al inicio de sesión o pantalla negra (botón de apagado).\n    Guarda tu trabajo. Enter para seguir, Ctrl-C para salir. ***\n'
     read -r _ || exit 1
     sudo -v || exit 1
@@ -48,8 +57,7 @@ probar)
 quitar)
     sudo rm -f "$F"
     quitar_linea || exit 1
-    echo "Quitado."
-    cerrar_sesion ;;
+    echo "Quitado. WindowServer lo deja al próximo reinicio." ;;
 *)
     echo "uso: sh $0 activar|probar|quitar"; exit 2 ;;
 esac

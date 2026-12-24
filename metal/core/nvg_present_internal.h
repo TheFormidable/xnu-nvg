@@ -8,6 +8,7 @@
 #include <stdatomic.h>
 
 /* ---- the device's presentation state (slot NVG_EXT_PRESENT) ------------------------------------------------------- */
+struct nvg_lost_hold { uint32_t surface, plane, hold; };
 struct present_dev {
     atomic_int refs;                   /* the device, and every command buffer whose holds are still out */
     pthread_mutex_t mu;                /* everything below */
@@ -27,6 +28,8 @@ struct present_dev {
     struct nvg_buffer_view *views;     /* textures over a buffer by the copy route (nvg_present_buffer_view_create) */
     struct nvg_cpu_source *cpu_sources;   /* textures the CPU fills from an IOSurface before each use (nvg_present_cpu_source_add) */
     atomic_int rb_hooked;              /* B5 hooks registered */
+    struct nvg_lost_hold *lost;        /* write holds nothing could release: the rebuild does, the old device being gone */
+    size_t nlost, caplost;
 };
 struct nvg_cpu_source {
     struct nvg_texture *tex;           /* not owned */
