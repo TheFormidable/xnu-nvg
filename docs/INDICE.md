@@ -1,4 +1,4 @@
-# Índice de documentación (22-dic-2026)
+# Índice de documentación (24-dic-2026)
 
 Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se construye y cómo se instala. Cambios por fecha: [CHANGELOG.md](../CHANGELOG.md). Web: [`site/`](../site/index.html).
 
@@ -13,8 +13,9 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [COMPORTAMIENTOS-REFERENCIA.md](COMPORTAMIENTOS-REFERENCIA.md) | historial completo (1.x–3.x) del driver de referencia leído en sala limpia: 215 filas C/SEL/AIR con su estado y su sonda |
 | [NVIDIA-620-85.02.md](NVIDIA-620-85.02.md) | migración de versión, extracción de firmware y límites de validación. |
 | [VIRTUAL-LAB.md](VIRTUAL-LAB.md) | laboratorio host-side determinista: ciclo RM/GSP simulado, VRAM sintética e inyección de fallos; nunca sustituye pruebas K1 |
+| [Basalt en macOS Intel](https://github.com/TheFormidable/basalt/tree/macos-intel) | puerto experimental, en su propio repositorio |
 | [CUDA-UVM.md](CUDA-UVM.md) | CUDA sobre `/dev/nvidia-uvm`: estado, pruebas, `libcuda.dylib`, compilar CUDA en macOS y llama.cpp |
-| [DECISIONES-22DIC.md](DECISIONES-22DIC.md) | Decisiones tomadas sin Isaac y plan de reinicio18 |
+| [DECISIONES-22DIC.md](DECISIONES-22DIC.md) | Registro de las decisiones tomadas sin Isaac el 22-dic (histórico) |
 | [OTROS-MOTORES.md](OTROS-MOTORES.md) | Guía para autores de motores de inferencia: compilar con nuestro CUDA sin cambiar el proyecto (`tools/xnvg-cuda`), cómo se portaron llama.cpp, PolyStrata, Strata y Basalt (experimental), y qué está validado |
 | [B1-B4-INTERNO.md](B1-B4-INTERNO.md) | arranque desde el disco interno con guardia de arranque (preparado, no instalado) |
 | [B2-AMFI.md](B2-AMFI.md) | AMFI encendido: CA propia con AMFIAnchor y gemelos Mach-O firmados del cierre ELF (en uso desde reinicio3) |
@@ -22,6 +23,11 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [A1-pageoff-sin-cerrojo.md](A1-pageoff-sin-cerrojo.md) | diseño del page-off de NVGA sin el cerrojo de la familia (fila A1) |
 | [WEBGL.md](WEBGL.md) | WebGL en navegadores (VSBM): causas y arreglos |
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
+| [REFACTOR.md](REFACTOR.md) | plan y reglas de la refactorización en curso |
+| [INTERRUPTORES.md](INTERRUPTORES.md) | tabla generada de las variables `NVG_*` |
+| [NOTAS-v0.1.0.md](NOTAS-v0.1.0.md) | borrador de notas de la versión previa (sin publicar) |
+| [PC3-PRESENTAR-SIN-BLIT.md](PC3-PRESENTAR-SIN-BLIT.md) | OpenGL sin el blit de Apple (`NVGGL_LAYER=1`, sin validar) |
+| [B5-PRUEBA-ESCRITORIO.md](B5-PRUEBA-ESCRITORIO.md) | cómo probar la recuperación en WindowServer (sin ejecutar) |
 | [RAMAS-BORRADAS.md](RAMAS-BORRADAS.md) | ramas borradas con su SHA |
 
 Los documentos de diseño de `kernel/*/docs` y `metal/docs` llevan arriba una nota con lo que ya no vale.

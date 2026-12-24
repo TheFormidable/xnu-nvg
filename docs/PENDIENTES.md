@@ -1,12 +1,9 @@
-# Pendientes (22-dic-2026, 09:35Z)
+# Pendientes (24-dic-2026)
 
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones en [DECISIONES-22DIC.md](DECISIONES-22DIC.md) y la lista antigua en [historico/PENDIENTES.md](historico/PENDIENTES.md).
 
-Arranque actual: reinicio17 (final56, 620.85.02). Tanda instalada 78 PASS, 1 FAIL (M27, de tiempo), 11 SKIP, 0 Xid, sin pánicos.
-
-**Cerrado hoy:** tile shading (también MSAA), convolución de MPSGraph (15/15), las 7 librerías CUDA opcionales (con cuDNN),
-compilación sin fin de shaders Metal, nombre de la GPU, Asphalt 8 y Terminal sin redibujar (reinicio18).
+Arranque actual: reinicio24 (f150e897, 620.85.02). 0 Xid y sin pánicos; la tanda completa no se ha corrido.
 
 **Fallos abiertos:**
 - **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; en reinicio19 NMHDA carga sin activar, sin probar. No activarlo hasta tener arreglo. El sonido por HDMI sigue sin funcionar.

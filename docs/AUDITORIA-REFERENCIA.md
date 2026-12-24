@@ -1,5 +1,7 @@
 # Auditoría completa frente al driver de referencia (15-dic-2026)
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 Pedido de Isaac (15-dic 01:15Z): comparar todo lo actual con la referencia y dejar **una sola lista de lo que falta por
 arreglar** para tener el driver completo. Esta lista sustituye como índice a las de `PENDIENTES.md`, `TANDA-FUNCIONAL.md`,
 `historico/RECHAZOS.md` y `historico/PARIDAD-PORCENTAJE.md`: cada fila dice si ya estaba en alguna (columna "Ya en") para no duplicar trabajo.

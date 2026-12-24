@@ -1,4 +1,4 @@
-# K1: instalar, arrancar, probar y volver atrás (22-dic-2026)
+# K1: instalar, arrancar, probar y volver atrás (24-dic-2026)
 
 **K1** quiere decir arrancar desde un USB OpenCore separado: F12 → USB. Su EFI se monta como `/Volumes/EFI` (disk3s1). El disco interno y su EFI no se tocan, y para recuperar basta con arrancar sin el USB. Mientras Isaac no diga otra cosa, todo se hace desde el USB. El disco interno (B1/B4) está preparado en [B1-B4-INTERNO.md](B1-B4-INTERNO.md).
 
@@ -24,6 +24,8 @@ Cada arranque tiene su carpeta `build/reinicioN-usb` en `~/xnu-nvg-work/wt-diari
 Compilar: README, sección 3. Firmar con B2: [B2-AMFI.md](B2-AMFI.md).
 
 ## 2. Instalar (Isaac, un comando)
+
+Hoy se usa `tools/reinicio.sh instalar <N> <VUELTA>` (compila antes con `tools/reinicio.sh compilar <N> <BASE> <COMMIT>`; ver su cabecera). Por debajo hace esto:
 
 ```bash
 cd ~/xnu-nvg-work/wt-diario && diskutil info disk3s1 | grep -q 'Volume Read-Only: *No' && sudo tools/tanda_final.sh instalar build/reinicioN-usb && sudo tools/install/b2_usb.sh /Volumes/EFI && sudo tools/vulkan-apps.sh --install
@@ -69,7 +71,7 @@ cd ~/xnu-nvg-work/wt-diario && tools/tanda_final.sh pruebas </dev/null
 
 - Multi-monitor o multi-GPU.
 - DSR y surround.
-- Emitir HDR.
+- HDR visto en el monitor (se enciende, pero sin validar).
 - VRR (el monitor no lo tiene).
 - Audio HDMI real.
 - Metal 4 (solo existe en macOS 26).

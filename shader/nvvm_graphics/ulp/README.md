@@ -1,5 +1,7 @@
 # ULP probe: Metal math precision through air2nvvm and NVIDIA's compiler
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 > `s145/` se retiró el 23-dic-2026 (está en el historial antes de `1296b7e3`); las órdenes `s145/...` de estas notas son registro, no se ejecutan.
 
 Metal fixes the accuracy of its math functions (Metal Shading Language 4.1, section 8.4). Table 8.1 covers precise

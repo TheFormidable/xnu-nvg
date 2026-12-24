@@ -1,5 +1,7 @@
 # air2nvvm on the proprietary backend: the GLV interposer
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 > `s145/` se retiró el 23-dic-2026 (está en el historial antes de `1296b7e3`); las órdenes `s145/...` de estas notas son registro, no se ejecutan.
 
 Research path only. It puts the NVVM SOLID that air2nvvm makes from Metal AIR into the stage-145 in-process

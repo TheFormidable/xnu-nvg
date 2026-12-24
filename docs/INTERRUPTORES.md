@@ -1,6 +1,6 @@
 # Interruptores de entorno (NVG_*)
 
-Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que lee el código (sin pruebas).
+Generado por `tools/interruptores.py`; no editar a mano. 104 interruptores que lee el código (sin pruebas).
 
 | Interruptor | Se lee en |
 |---|---|
@@ -8,6 +8,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVGA_FAKE_DIR` | `kernel/accel/host/ctl/fake_mac.c` |
 | `NVGA_FAKE_VERBOSE` | `kernel/accel/host/ctl/fake_mac.c` |
 | `NVGGL_APPLE` | `gl/gld/nvggl/nvggl.c` |
+| `NVGGL_LAYER` | `gl/gld/nvggl/nvggl_nvidia.c` |
 | `NVGGL_LOG` | `gl/gld/nvggl/nvggl.c` |
 | `NVGGL_RENDERER` | `gl/gld/nvggl/nvggl.c` |
 | `NVGGL_ZC` | `gl/gld/nvggl/nvggl_nvidia.c` |
@@ -21,7 +22,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVGVIDEO_BGRA` | `metal/video/vtplugin/NVGVideoDecoder.c` |
 | `NVGVIDEO_ENCODE` | `metal/video/vtplugin/NVGVideoEncoder.c` |
 | `NVGVIDEO_GPU_HOST` | `metal/video/gpu/nvgvideo_gpu.c` |
-| `NVGVIDEO_H264_LEVEL` | `metal/video/nvg_video.c` |
+| `NVGVIDEO_H264_LEVEL` | `metal/video/nvg_vdec_session.c` |
 | `NVGVIDEO_HOLD` | `metal/video/vtplugin/NVGVideoDecoder.c` |
 | `NVGVIDEO_HOST` | `metal/video/nvg_video.c`, `metal/video/nvg_vt.c` |
 | `NVGVIDEO_INTERLACED` | `metal/video/vtplugin/NVGVideoDecoder.c` |
@@ -34,7 +35,9 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_ANGLE_METAL` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_BUFFER_VIEW` | `metal/frontal/NVGMTLPresent.m` |
 | `NVG_CB_TRACE` | `metal/core/nvg_queue.c` |
+| `NVG_CB_TRACE_SLOW_MS` | `metal/core/nvg_queue.c` |
 | `NVG_COMPILE_PARALLEL` | `metal/frontal/NVGMTLResources.m` |
+| `NVG_COMPILE_TIMEOUT` | `native/inproc/nvg_s3_compile.c` |
 | `NVG_CONTROL_DUMP` | `native/guest_entry.c`, `native/vfd/vfd_controls.inc`, `native/vfd/vfd_generic.inc` |
 | `NVG_CRASH_LOG` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_CUDA_CUBIN` | `native/inproc/rt_probe_cuda_api.h`, `native/inproc/rt_probe_cuda_mem.h`, `native/inproc/rt_probe_cuda_vk.h` |
@@ -76,7 +79,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_OPTIONAL_MANIFEST` | `native/inproc/nvg_loader.c` |
 | `NVG_OPTIONAL_TRACE` | `native/guest_entry.c`, `native/inproc/nvg_loader.c` |
 | `NVG_OPTIX_CACHE_DIR` | `native/inproc/rt_probe_optix.h` |
-| `NVG_P3_DIRECT` | `metal/core/nvg_present.c` |
+| `NVG_P3_DIRECT` | `metal/core/nvg_present_p3.c` |
 | `NVG_PAGEABLE` | `metal/core/nvg_device.c` |
 | `NVG_PASS_DUMP` | `metal/frontal/NVGMTLDiagDump.m` |
 | `NVG_PASS_DUMP_AIR` | `metal/frontal/NVGMTLDiagDump.m` |
@@ -102,6 +105,6 @@ Generado por `tools/interruptores.py`; no editar a mano. 108 interruptores que l
 | `NVG_VM_EXEC` | `native/fd_vm_bridge.c` |
 | `NVG_VM_FIXED` | `native/fd_vm_bridge.c` |
 | `NVG_VM_TRACE` | `native/guest_consumers.c`, `native/guest_entry.c`, `native/guest_fd.c`, `native/io_trace.h`, `native/vfd/vfd_map.inc` |
-| `NVG_VRAM_GATE` | `metal/core/nvg_device.c` |
-| `NVG_VRAM_HEADROOM_MB` | `metal/core/nvg_device.c` |
-| `NVG_WS_RESERVE_MB` | `metal/core/nvg_device.c` |
+| `NVG_VRAM_GATE` | `metal/core/nvg_device_mem.inc`, `tools/tanda/sondas/vramgate.m` |
+| `NVG_VRAM_HEADROOM_MB` | `metal/core/nvg_device_mem.inc` |
+| `NVG_WS_RESERVE_MB` | `metal/core/nvg_device_mem.inc` |

@@ -1,5 +1,7 @@
 # Prueba de recuperación en WindowServer (M1/PB1)
 
+> **Nota (24-dic-2026):** escrita para reinicio16 y **no ejecutada** (no validado físicamente). El interruptor sigue igual; el NVGMetal que use debe ser el instalado hoy.
+
 Con Isaac delante, después de reinicio16 y con un NVGMetal que incluya `nvgFaultTestIfAsked` (NVGMTLDevice.m). Guardar el
 trabajo abierto antes: si falla, se pierde la sesión.
 

@@ -1,5 +1,7 @@
 # Norma: adaptar, no reimplementar (Isaac, 11-dic 21:26Z)
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 **Compatibilidad de versión:** los builds de esta rama seleccionan NVIDIA 620.85.02. Las mediciones históricas, trazas, tablas y resultados K1 que indiquen 620.70.06 pertenecen al baseline anterior; no se extrapolan a .85.02. Cada adaptador compila contra el OGKM seleccionado y la validación de capacidades de .85.02 requiere un nuevo caps dump y un arranque K1.
 
 Si NVIDIA ya tiene una implementación propietaria reutilizable, nuestro código solo la conecta a XNU mediante adaptadores (ABI). No se construyen alternativas propias. Inventario inicial (por lectura de código, sin tocar nada aún):

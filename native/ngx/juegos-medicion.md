@@ -1,5 +1,7 @@
 # DLSS y Frame Generation en juegos: cómo medir y por dónde llegar
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 **Grupo F · 2026-12-04 · Estado: plan, nada medido aún en juegos.**
 
 Lo validado hasta hoy está en la sonda (`test_rt_probe`, K-UVM §12–§13): SR, DLAA, RR, FG y MFG son correctos contra una

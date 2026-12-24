@@ -37,78 +37,22 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental.
 - **Sin validar físicamente** (falta hardware o prueba): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head y multi-GPU.
-- En reinicio17 se probaron tile shading (también MSAA), convolución de MPSGraph (15/15) y las siete librerías CUDA opcionales con una prueba básica ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)).
-- Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
-- **CUDA y OptiX** (tanda completa, reinicio15, 620.85.02): 37 PASS, 0 FAIL, 0 Xid; `test-backend-ops` 14 980 OK; Qwen3.5-9B con 33/33 capas a ~53 tokens/s.
-- **Ray tracing de Metal** (620.85.02): 58/58 en GPU, por defecto en las apps que crean estructuras de aceleración.
-- Lo pendiente está en [docs/PENDIENTES.md](docs/PENDIENTES.md) y lo decidido sin Isaac, en [docs/DECISIONES-22DIC.md](docs/DECISIONES-22DIC.md).
-- **Probado por Isaac:** en reinicio16b, Ajedrez, un vídeo y el nombre RTX 5050 en Acerca de este Mac; Asphalt 8 en reinicio15. Multimonitor y multi-GPU no se pueden probar porque no hay hardware.
-- El arranque anterior, reinicio14 (620.70.06, final49), arrancó sin pánicos ni Xid. Trajo el dispositivo Metal perezoso, DDC/CI por el RM y el copy engine sin staging. Sus regresiones (vídeo de Angry Birds y Ajedrez) están arregladas.
-- **Instalación con un solo comando:** `xnvg`, con paquete `.tar.gz`/`.pkg` (sección 4). Sin publicar y aún sin probar de principio a fin en el Mac.
-- **Minecraft** llega a ~1000 FPS (620.70.06, contador del juego visto por Isaac el 20-dic; no constan resolución, ajustes ni escena; el monitor es de 99 Hz).
-- **No Man's Sky** sigue con la malla de bloques de 8 px sobre la geometría.
-**Qué funciona hoy en la RTX 5050** (validado en la tarjeta). Salvo donde diga 620.85.02, las cifras de este bloque se midieron con 620.70.06 y no se han repetido como tales. Solo hay un monitor (99 Hz) y una tarjeta:
-- **Escritorio acelerado.** WindowServer compone con NVG-MTL, AMFI está encendido (B2) y no hay pánicos ni Xid. Funcionan:
-  - el cambio de Hz en caliente;
-  - la gamma por el display pipe (Night Shift);
-  - la rotación, el sueño y el DPMS;
-  - BAR1 automático con write-combining y el cursor por hardware.
-- **Memoria.** Las IOSurface de 64 B por fila van con las filas de 128 B que pide el driver. En reposo, las apps devuelven la memoria aparcada (VRAM en reposo 1202 MiB, antes 3082). El RM decide la VRAM, sin topes propios.
-- **Metal.**
-  - Se anuncian Metal3 y ARGBUF Tier2 (validados con MetalTest m37), además de SAMPLES_2/8, VERTEX_AMPLIFICATION, SAMPLE_POSITIONS y DYNAMIC_LIBRARIES.
-  - Pasan compute 63/63, reflexión 25/25, ICB, argument buffers, teselación, MetalFX espacial y el puente MetalFX→DLSS (SR y DLAA).
-  - Mesh y la recuperación tras Xid (B5) ya van por defecto en las apps; WindowServer los toma con `=1`.
-  - Se han arreglado los selectores de macOS 15 y unas 42 filas del historial del driver de referencia ([docs/COMPORTAMIENTOS-REFERENCIA.md](docs/COMPORTAMIENTOS-REFERENCIA.md)).
-- **Shaders.** La ruta AIR → NVVM → compilador de NVIDIA traduce los de WindowServer, las apps y No Man's Sky, incluidos los phi de texturas y samplers de argument buffers. Los shaders rechazados se guardan para repetirlos (`tools/refused_shaders.sh`).
-- **OpenGL de NVIDIA en todo el sistema** (NVGGL): Ajedrez, WebGL de Firefox, y Brave por ANGLE Metal.
-- **Vulkan propietario para cualquier app** (`tools/vulkan-apps.sh`): vkcube por el loader de Khronos y Minecraft 26.4.1 con su MoltenVK redirigido (620.70.06: 145 FPS vistos en pantalla el 18-dic; no constan resolución, ajustes ni escena). La presentación tiene FIFO real (un cuadro por refresco), MAILBOX e IMMEDIATE.
-- **Juegos y apps.** Funcionan Asphalt 8, Angry Birds (con el vídeo de Apple Arcade sin parpadeo), No Man's Sky (entra al mundo), Minecraft, Vista Previa, QuickTime, TextEdit, Calculadora, Ajustes y la app de Claude. La captura de pantalla también funciona: el status del RM llega tal cual a screencaptureui.
-- **Vídeo.** Decodificación H.264/HEVC por NVGVideo (VT) con los cuadros idénticos al software.
-- **CUDA completo** (sobre 620.85.02: 37 PASS, 0 FAIL, 0 Xid; [docs/CUDA-UVM.md](docs/CUDA-UVM.md)):
-  - la API del driver, la memoria gestionada, IPC, cudart, NVRTC, cuBLAS, nvJitLink, OptiX e interop con Vulkan;
-  - el NVML de NVIDIA (memoria, temperatura y potencia);
-  - `libcuda.dylib` para programas nativos;
-  - llama.cpp con Qwen3.5-9B: 33/33 capas en GPU con memoria unificada, ~53 tokens/s; `test-backend-ops` 14 980 OK.
-- **Seguridad.** Root solo puede usar el driver si es un proceso de plataforma de Apple (B6). La guardia de arranque y la instalación en el disco interno (B1/B4) están preparadas.
+**Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio24 **no se ha repetido** sobre el código refactorizado, salvo lo cubierto por las sondas y la prueba de CUDA de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
 
-**Lo que aún no está implementado o falta validar.** La lista única, fila a fila, está en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md); ordenado por lo que lo bloquea, en [docs/PENDIENTES.md](docs/PENDIENTES.md).
-- Pantalla:
-  - multi-monitor y surround;
-  - DSC y modos que necesitan compresión;
-  - HiDPI sobre el panel completo (en código, `nvgfbhidpi=1`, sin probar);
-  - DSR;
-  - controles de color (en código, sin probar);
-  - brillo por DDC/CI: probado una vez a ojo (22-dic, un monitor por HDMI, 30→80→30); la relectura tras escribir dio el valor viejo, sin causa conocida. Sin probar por DisplayPort ni con apps de terceros;
-  - gamma de la ventana de inicio de sesión;
-  - monitor conectado en caliente tras arrancar sin ninguno;
-  - DPMS apagado de verdad;
-  - HDR (en código, apagado: `nvgfbhdr=1`; sin probar en GPU);
-  - VRR.
-- Acelerador:
-  - multi-GPU;
-  - captura medida con ScreenCaptureKit, Meet y Discord (la prueba A4 necesita el permiso de Grabación de pantalla para Terminal);
-  - Xid 69 de Control Center y SecurityAgent;
-  - desalojo de residencia;
-  - quedan rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer.
-- Metal:
-  - ray tracing: desenfoque de movimiento (NVIDIA no lo da con ray query);
-  - texturas dispersas;
-  - mapas de tasa de rasterización;
-  - `presentedTime`;
-  - otras familias que aún no se anuncian;
-  - selectores SPI de CoreImage;
-  - apps con SDK anterior a 11;
-  - Metal 4 (solo existe en macOS 26, y el proyecto sigue en 15.8.3).
-- Juegos: en No Man's Sky queda una rejilla sobre la imagen. DLSS Ray Reconstruction solo está validado en la sonda, no en juegos. Frame Generation no se hará.
-- Otros:
-  - Safari no tiene GPU (su sandbox no deja mapear código de `/Library/GPUBundles`);
-  - el GL de Apple sobre NVGMetal (respaldo) está sin medir;
-  - sonido por HDMI/DP (no funciona) y volumen de audio de pantalla;
-  - PCIe va a x8 8 GT/s y el puerto no admite ASPM L1;
-  - no hay RTD3;
-  - el arranque desde el disco interno (B1/B4) está preparado, pero no se instala por ahora.
+| Área | Probado | Dónde |
+|---|---|---|
+| Escritorio | WindowServer sobre NVG-MTL, AMFI encendido, color a 10 bits, gamma, cambio de Hz, sueño | hasta reinicio20 |
+| Metal | compute, render, mesh, tile shading (con MSAA), argument buffers, ICB, teselación, MetalFX y DLSS SR/DLAA (en sondas), ray tracing 58/58 en las apps que crean estructuras de aceleración | sondas de reinicio15–24 |
+| Apps | Ajedrez, un vídeo, Asphalt 8, Angry Birds, Terminal | reinicio16–18 |
+| OpenGL y Vulkan | GL de NVIDIA para las apps; Vulkan propietario y MoltenVK redirigido | tandas hasta reinicio20 |
+| Vídeo | decodificación H.264/HEVC igual que por software | tandas hasta reinicio20 |
+| CUDA | tanda completa 37 PASS (reinicio15); OptiX; siete librerías con prueba básica (reinicio17); `test-backend-ops` 24 832/24 832 (reinicio24) | 620.85.02 |
 
-**Nada se da por operativo sin validación física**; lo experimental va detrás de un selector.
+Cifras antiguas, medidas con 620.70.06 y no repetidas: Minecraft ~1000 FPS según el contador del juego (sin resolución ni escena anotadas) y VRAM en reposo 1202 MiB.
+
+**Lo que no está implementado o no se ha validado** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Lo principal: multimonitor, DSC, VRR y multi-GPU (falta hardware); HiDPI, HDR visto en el monitor, audio por HDMI/DP, RTD3 y arranque desde el disco interno; texturas dispersas, mapas de tasa de rasterización, `presentedTime`, desenfoque de movimiento en ray tracing y Metal 4 (solo macOS 26). Safari solo tiene un extra experimental, sin validar. Frame Generation no se hará.
+
+Durante el arranque la pantalla queda negra, sin la manzana. **Nada se da por operativo sin validación física**.
 
 ## 2. Cómo funciona
 
@@ -116,8 +60,8 @@ Nombres cortos (solo al hablar; el código y los bundles conservan los largos):
 
 | alias | componente | qué es | dónde |
 |---|---|---|---|
-| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales de la versión seleccionada, compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, Apache-2.0). El build nuevo selecciona 620.85.02; 620.70.06 sigue siendo el baseline probado físicamente. Publica `XnuNvgRM` y `XnuNvgRMT` (transporte `xnvg-v1`), carga GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
-| **NVG-DSP** | `NVGDisplay.kext` | NVKMS oficial de la versión seleccionada (620.85.02 por defecto; 620.70.06 baseline físico) sin modificar sobre XNU (modos, EDID, flips por la KAPI) | `kernel/display` |
+| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales de la versión seleccionada, compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, Apache-2.0). El build selecciona 620.85.02; 620.70.06 es la base anterior. Publica `XnuNvgRM` y `XnuNvgRMT` (transporte `xnvg-v1`), carga GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
+| **NVG-DSP** | `NVGDisplay.kext` | NVKMS oficial de la versión seleccionada (620.85.02 por defecto; 620.70.06 como base anterior) sin modificar sobre XNU (modos, EDID, flips por la KAPI) | `kernel/display` |
 | **NVG-FBR** | `NVGFramebuffer.kext` | `IOFramebuffer` de macOS sobre la KAPI de NVKMS: modos por EDID, vblank, flips, cursor HW, gamma | `kernel/nvgfb` |
 | **NVG-ACC** | `NVGAccelerator.kext` (NVGA) y `NVGAControl.kext` | `IOAccelerator` en sala limpia sobre `IOAcceleratorFamily2`: lo que WindowServer, IOSurface y Metal abren. Superficies en VRAM, copy engine, cola de flips hacia NVG-FBR. `nvga_ctl` es su herramienta de diagnóstico | `kernel/accel` |
 | **NVG-MTL** | `NVGMetal.bundle` (en `/Library/GPUBundles`) | Plugin Metal: frontal Objective-C + `nvg-core` (C): colas, command buffers, texturas, sincronización, render, presentación de IOSurface | `metal/` |
@@ -245,7 +189,7 @@ cd ~/xnu-nvg && sudo tools/tanda_final.sh instalar build/<tanda>
 cd ~/xnu-nvg && sudo tools/install/b2_usb.sh /Volumes/EFI
 ```
 
-El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quita `amfi_get_out_of_my_way` y `amfi=` de los boot-args. Deja `config.plist.antes-b2` como vuelta atrás. El comando exacto de cada arranque está en el `LEEME.md` de su carpeta `k1-results/reinicioN-prep` (el último es `reinicio12-prep`). Hoy es uno solo: `sudo tools/tanda_final.sh instalar build/reinicioN-usb && sudo tools/install/b2_usb.sh /Volumes/EFI && sudo tools/vulkan-apps.sh --install`.
+El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quita `amfi_get_out_of_my_way` y `amfi=` de los boot-args. Deja `config.plist.antes-b2` como vuelta atrás. El comando exacto de cada arranque está en el `LEEME.md` de su carpeta `k1-results/reinicioN-prep` Los arranques actuales se compilan e instalan con `tools/reinicio.sh` (ver su cabecera). El comando pieza a pieza es: `sudo tools/tanda_final.sh instalar build/reinicioN-usb && sudo tools/install/b2_usb.sh /Volumes/EFI && sudo tools/vulkan-apps.sh --install`.
 
 **4. Disco interno (B1/B4, en espera: Isaac 17-dic, no por ahora).** `tools/install/xnvg_interno.sh plan DIR` no cambia nada y ya pasa en el Mac. `sudo tools/install/xnvg_interno.sh instalar DIR --confirmo-disco-interno` copia los 4 kexts a `/Library/Extensions` y a la auxKC, instala la guardia de arranque y añade `xnvg=1 xnvgguard=1` al `config.plist` interno. La guardia deja el driver inerte tras dos arranques sin escritorio estable (`-xnvgoff` = un arranque sin driver). Vuelta atrás: `sudo tools/install/xnvg_interno.sh vuelta-atras`. Detalle en [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md).
 
@@ -295,7 +239,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 | `gl/` | NVGGL: el OpenGL propietario de NVIDIA servido a las apps (`gl/gld/nvggl`); Zink queda como histórico |
 | `native/cuda` | `libcuda.dylib` y hermanas, árbol de toolkit para clang `-x cuda` |
 | `site/` | web del proyecto (GitHub Pages) |
-| `tools/` | build independiente, recogida y pruebas de K1, limpieza de ramas |
+| `tools/` | build e instalador (`xnvg`), arranques (`reinicio.sh`), tandas, pruebas y CUDA (`xnvg-cuda`) |
 | `virtual_lab/` | simulador host-side de contratos PCI/RM/GSP/UVM, VRAM sintética e inyección de fallos (solo SIMULATED) |
 | `k1-results/` | datos de los arranques K1 |
 | `docs/` | documentación vigente; `docs/historico/` = stages y planes superados (índice en [docs/INDICE.md](docs/INDICE.md)) |
@@ -318,6 +262,6 @@ Lo superado está en [docs/historico/](docs/historico/README.md).
 - Nunca simular GPU, RM, fences ni extensiones; nunca quitar validaciones; nunca anunciar capacidades que no existen.
 - No parchear bibliotecas de NVIDIA ni modificar WindowServer. NVKMS, RM y UVM se toman sin modificar del tag seleccionado; el objetivo de build es 620.85.02 y 620.70.06 queda como baseline anterior.
 - Nada operativo sin validación física; lo experimental, tras un selector y apagado por defecto.
-- El repositorio no contiene bibliotecas ni firmware de NVIDIA: el runfile 620.85.02 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado) y el código abierto de NVIDIA (MIT) se obtiene del tag y commit fijados. **El paquete sí los contiene**: `NVGMetal.bundle` lleva las bibliotecas de usuario de NVIDIA sin modificar (con firma B2, además, gemelos `.nvgx` con los mismos bytes envueltos en Mach-O) y `firmware/` el GSP. No debe publicarse hasta resolver esa redistribución.
+- El repositorio no contiene bibliotecas ni firmware de NVIDIA: el runfile 620.85.02 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado) y el código abierto de NVIDIA (MIT) se obtiene del tag y commit fijados. El paquete tampoco: el instalador los saca en cada Mac del `.run` oficial (`tools/nvidia.sh`).
 - Las métricas K1 de 620.70.06 no se atribuyen a 620.85.02.
 - Licencias: el repositorio aún no tiene `LICENSE` en la raíz (pendiente de decidir), así que solo vale lo que declara cada cabecera SPDX o `LICENSE` de carpeta. Nuestro código es Apache-2.0 (o la que diga su cabecera SPDX). El driver de referencia pasa a GPL-3.0-only desde la versión siguiente a la 3.4.1, así que de esas versiones se puede copiar código: el archivo copiado conserva su aviso de copyright y su SPDX `GPL-3.0-only`, y lo que se distribuya con él queda bajo GPL-3.0. Hasta la 3.4.1 (PolyForm-NC) es solo guía. Lo que ya tengamos escrito en otro lenguaje se continúa.

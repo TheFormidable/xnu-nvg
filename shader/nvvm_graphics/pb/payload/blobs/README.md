@@ -1,4 +1,4 @@
-Pipeline binaries of inj.comp's pipeline (layout of P7), composed by `tools/pb_blob.py` from pb3's two exports:
+Pipeline binaries of inj.comp's pipeline (layout of P7), composed by `shader/nvvm_graphics/tools/pb_blob.py` from pb3's two exports:
 `f` (the driver's own compile, g*3 + 1) and `d` (air2nvvm's NVuc substituted by the hook, g*3 + 100001). Key: the
 20 bytes both exports carry (identical). `pb-blob-run.sh` creates a pipeline from each with no SPIR-V module (P8).
 

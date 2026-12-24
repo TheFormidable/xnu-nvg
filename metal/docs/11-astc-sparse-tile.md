@@ -1,5 +1,7 @@
 # Diseño: ASTC, recursos sparse y memoria tile en NVGMetal
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 > **Nota (22-dic-2026):** Documento de diseño de principios de diciembre: explica por qué está hecho así, pero sus frases sobre lo que falta o no se ha probado ya no valen. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
 
 2026-12-04 · Copia del documento de diseño (Claude Doc: https://claude.ai/artifact/L9Uh2F5BJ9yeJ6cJJsRBGe). El documento vivo es la fuente; esta copia es para los demás hilos.

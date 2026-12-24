@@ -1,5 +1,7 @@
 # Comportamientos del driver de referencia que faltan en xnu-nvg (lectura completa 1.x–3.x, 17-dic-2026)
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 **Propósito.** `AUDITORIA-REFERENCIA.md` leyó solo la 3.0 en adelante. Esta lista cubre **todo** el historial público del
 driver de referencia (1.x, 2.x y 3.x), más el diff de selectores Objective-C de su plugin Metal y el de familias de
 intrínsecos AIR de su traductor, y lo cruza con lo nuestro. Una fila = un comportamiento observable (qué app fallaba, qué

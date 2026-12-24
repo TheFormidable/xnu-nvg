@@ -1,5 +1,7 @@
 # K1. Primer arranque con NVGRM propio
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 > **Nota (22-dic-2026):** Plan de los primeros arranques K1 (4 de diciembre). El procedimiento vigente es [K1-PLAN.md](../../docs/K1-PLAN.md). El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
 
 **Estado de esta rama independiente:** los pasos vigentes usan solo los kexts xnu-nvg y `xnvg=1`. Las sesiones de la

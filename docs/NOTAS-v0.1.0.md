@@ -56,7 +56,8 @@ aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y ap
 - No hay sonido por el monitor (HDMI/DP).
 - Imagen al desconectar y reconectar el cable HDMI: arreglo sin confirmar; hubo un cuelgue.
 - Suspensión, varios monitores, rotación y arrancar sin monitor: sin validar.
-- No Man's Sky con fallos de malla y color.
+- No Man's Sky con MetalFX no entra al mundo (arreglo sin probar).
+- Con HDR encendido, Ajustes › Pantallas no carga (arreglo sin instalar).
 - Safari no usa la GPU (salvo el extra experimental). No hay Frame Generation ni ASTC.
 
 ## Volver atrás

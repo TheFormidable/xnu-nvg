@@ -1,5 +1,7 @@
 # S3 probe: pipeline and shader binaries of the proprietary ICD
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 Question (metal/docs/09 §2, CONTRACT §8): does NVIDIA's ICD export binaries through `VK_KHR_pipeline_binary` and
 `VK_EXT_shader_object`, take them back without compiling, and what is inside them (GLVC, NVuc, ELF, the SPIR-V)?
 If a binary carries the NVuc and the driver re-imports it with no SPIR-V module, air2nvvm's own NVuc can reach the

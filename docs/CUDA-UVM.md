@@ -1,5 +1,7 @@
 # /dev/nvidia-uvm for the optional CUDA module
 
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+
 **Versión:** las tandas GPU descritas aquí corresponden al baseline físicamente validado 620.70.06. El objetivo de build actual es 620.85.02; la compilación de sus 119 fuentes UVM contra ukc no equivale a validar memoria gestionada ni CUDA en la RTX 5050. Repetir la tanda K1 CUDA/UVM antes de atribuirle esos resultados.
 
 ## Estado (19-dic-2026)
