@@ -8,6 +8,7 @@
  *
  * Exit: 0 a change that gives G was found, 1 none of those tried does, 2 no file has the good block, 3 usage.
  */
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -117,6 +118,20 @@ static int search(void)
             memcpy(work + at, good + at, n);
         }
 
+    puts("un tramo cualquiera (de 16 en 16 bytes) a ceros o a unos...");
+    fflush(stdout);
+    for (i = 0; i < 2; i++)
+        for (at = 0; at < BLOCK; at += 16) {
+            for (j = at; j < BLOCK; j += 16) {
+                memset(work + j, fills[i], 16);
+                if (gives_bad(at)) {
+                    printf("tramo de %u bytes; ", j + 16 - at);
+                    return found("TRAMO RELLENO", at, fills[i]);
+                }
+            }
+            memcpy(work + at, good + at, BLOCK - at);
+        }
+
     puts("una palabra de 4 u 8 bytes con un contador pequeno...");
     fflush(stdout);
     for (n = 4; n <= 8; n += 4)
@@ -164,11 +179,23 @@ int main(int argc, char **argv)
         int fd = open(argv[i], O_RDONLY);
         ssize_t n = fd < 0 ? -1 : pread(fd, good, BLOCK, off);
 
+        if (n != (ssize_t)BLOCK)
+            printf("%s: leidos %zd bytes: %s\n", argv[i], n, n < 0 ? strerror(errno) : "fichero mas corto");
         if (fd >= 0)
             close(fd);
         if (n != (ssize_t)BLOCK)
             continue;
         hash(good, h);
+        if (memcmp(h, bad, 32) == 0) {
+            FILE *f = fopen("bloque-malo.bin", "wb");
+
+            if (f != NULL) {
+                fwrite(good, 1, BLOCK, f);
+                fclose(f);
+            }
+            printf("%s: EL BLOQUE MALO ESTA AHORA MISMO EN RAM (copia en bloque-malo.bin)\n", argv[i]);
+            return 0;
+        }
         if (memcmp(h, want, 32) == 0) {
             printf("bloque bueno en %s\n", argv[i]);
             return search();
