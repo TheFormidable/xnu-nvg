@@ -3,6 +3,7 @@
 #endif
 /* Stage 14: internal capability-only virtual descriptor registry.
  * No syscall or ioctl forwarding. Serialize callbacks, no reentrancy. */
+#include "nvg_table.h"
 #include "vfd.h"
 #include "vm_tag.h"
 #include "blackwell_packet.h"
@@ -41,23 +42,9 @@ void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
 #define OBJECT_MAX 131072   /* Linux keeps up to vm.max_map_count (65530) mappings; loops stop at objects_hw (zero pages past it) */
 #define DISCOVERY_ROOT_MAX 64  /* RM clients per descriptor: RM sets no number; NVIDIA makes a handful */
 #define DISCOVERY_SUBRES_MAX 5
-#define DISCOVERY_HEAP_EXTRA_MAX (1u<<18)  /* a root's heap table (calloc: untouched pages cost nothing; loops stop at heaps_hw). 16384 filled up with No Man's Sky (reinicio24: 30079 allocs - 13699 frees, then every RM allocation answered ENOSPC) */
-/* Tables that grow (Isaac 17-dic: reject only what the reference rejects; the reference has no table of its own between
- * NVIDIA's code and RM, so RM alone decides). A root's table is allocated on first use with room for its whole cap (zero
- * pages until touched, as the heap and sparse tables already were) and loops stop at its high-water mark: entries keep
- * their address, and the caps are far past anything RM grants one client. */
 #define LT_N(r,f) ((r)->f?(r)->f##_hw:0u)
-static unsigned lt_slot(void **tab,unsigned *hw,size_t elem,unsigned cap,size_t key_off){
-    if(!*tab&&!(*tab=calloc(cap,elem)))return cap;
-    unsigned k=0;
-    for(;k<*hw;k++){uint32_t v;memcpy(&v,(const char *)*tab+(size_t)k*elem+key_off,4);if(!v)break;}
-    if(k>=cap)return cap;
-    if(k>=*hw)*hw=k+1;
-    return k;
-}
 #define LT_SLOT(r,f,key,cap) lt_slot((void **)&(r)->f,&(r)->f##_hw,sizeof *(r)->f,(cap),offsetof(__typeof__(*(r)->f),key))
 #define DISCOVERY_TSG_MAX 4096
-#define DISCOVERY_SPARSE_BIND_MAX 16384   /* a root's sparse binds, allocated on first use (WindowServer passed 256 after Cmd+Tab, 17-dic); loops stop at sparse_hw */
 #define SPARSE_N(r) ((r)->sparse_binds?(r)->sparse_hw:0u)
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
@@ -121,7 +108,6 @@ struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
 #define DISCOVERY_XVA_MAX 64
 struct discovery_xva {uint32_t guest,native;uint64_t base,limit;uint32_t res_guest,res_native;};
 /* R3: an object of a class this registry has no adapter for, allocated by RM as asked under a translated parent */
-#define DISCOVERY_GENERIC_MAX 65536
 struct discovery_generic {uint32_t guest,native,parent_guest,cls;};
 struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg *tsg;unsigned tsg_hw;int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel *channels;unsigned channels_hw;struct discovery_semaphore *sems;unsigned sems_hw;struct discovery_notifier *notifiers;unsigned notifiers_hw;uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind *sparse_binds;unsigned sparse_hw;struct discovery_event *events;unsigned events_hw;struct discovery_mapper *mappers;unsigned mappers_hw;uint32_t *released_notifiers;unsigned released_notifiers_hw;uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva *xva;unsigned xva_hw;int cuda_boost,multi_va,va_pending;struct discovery_generic *generic;unsigned generic_hw;};
 static void root_tables_free(struct discovery_root *r){

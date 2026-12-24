@@ -16,3 +16,7 @@ cc=(${CC:-cc})
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -pthread -I../include rmt_table.c rmt_xnvg.c \
   tests/test_rmt_xnvg_count.c $([[ $(uname -s) == Darwin ]] && echo "-framework IOKit -framework CoreFoundation") -o "$out"
 "$out"
+
+# vfd's grown tables, filled to their caps
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -O2 tests/test_table.c -o "${TMPDIR:-/tmp}/test_table"
+"${TMPDIR:-/tmp}/test_table"
