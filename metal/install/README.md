@@ -1,7 +1,7 @@
 # NVGMetal, paquete 8: instalación
 
 Instala `NVGMetal.bundle` en `/Library/GPUBundles` como un bundle autocontenido, y deja siempre un camino de vuelta.
-Sin esto no hay F3 (apps con `nvga_ctl metal on`) ni F4 (WindowServer): Metal carga el plugin desde
+Metal carga el plugin desde
 `MetalPluginName = ../../../Library/GPUBundles/NVGMetal`, que publica NVGAccelerator.
 
 ## Qué hay en el bundle instalado
@@ -114,10 +114,8 @@ sobre c1b5b4a): `NVGMETAL_PACK PASS` y `NVGMETAL_CHECK PASS`, 1,6 GB (el cierre 
 `codesign` válido y `otool` solo del sistema. La carpeta del cierre en el Mac es privada (`drwx------`): `make_bundle.sh`
 deja el bundle legible por todos y `nvgb_verify` lo exige.
 
-## Lo que queda por ver en la tarjeta
+## En la tarjeta
 
-- WindowServer es un proceso con hardened runtime. Cargar un bundle con firma ad hoc y mapear el cierre ELF como
-  ejecutable (el cargador en proceso) depende de la política de firma de este sistema (AMFI, SIP). En MetalTest ya funciona
-  porque no tiene hardened runtime. Para WindowServer hay que medirlo en F4, y no se anuncia hasta entonces.
-- El cargador aloja el cierre como root solo en procesos de plataforma de Apple (`native/nvg_root.h`, B6: loginwindow).
-  WindowServer corre como `_windowserver`. Cualquier otro proceso root recibe el rechazo con su motivo.
+WindowServer compone el escritorio con este bundle en la RTX 5050 (desde el USB K1, con AMFI encendido el bundle va
+re-firmado con gemelos Mach-O, ver [B2-AMFI](../../docs/B2-AMFI.md)). El cargador aloja el cierre como root solo en
+procesos de plataforma de Apple (`native/nvg_root.h`, B6: loginwindow). Cualquier otro proceso root recibe el rechazo con su motivo.

@@ -1,13 +1,12 @@
 # NVGMetal ray tracing (package "rt")
 
-Metal acceleration structures over the proprietary Vulkan ICD (VK_KHR_acceleration_structure + ray_query). Core:
-`nvg_rt.h/.c`; frontal: `metal/frontal/NVGMTLRayTracing.m`. **Not announced**: `supportsRaytracing` stays NO (claim
-RAYTRACING is off) until a run on the RTX passes `tools/nvgmetal_rt` including the shader phase.
+Metal acceleration structures and intersection over the proprietary Vulkan ICD (VK_KHR_acceleration_structure +
+ray_query). Core: `nvg_rt.h/.c`; frontal: `metal/frontal/NVGMTLRayTracing.m`. **On by default** in apps that create
+acceleration structures (see "Default"); ray tracing probes 58/58 on the RTX 5050 (reinicio16-24, see the README).
 
-## Opt-in
-`NVGMETAL_RAYTRACING=1` makes the frontal create the device with `NVG_DEV_RAY_TRACING`. The ICD loads its CUDA module when
-a device enables the AS extensions, so WindowServer and games that do not ray trace never pay it. Without the flag every
-call is refused with that reason.
+## Opt-in and opt-out
+`NVGMETAL_RAYTRACING=1` forces the device with `NVG_DEV_RAY_TRACING`, `0` refuses it. The ICD loads its CUDA module when a
+device enables the AS extensions, so processes that do not ray trace never pay it.
 
 ## Design
 - An acceleration structure is a Private buffer (AS storage usage) plus a VkAccelerationStructureKHR created lazily when
@@ -26,14 +25,12 @@ call is refused with that reason.
 - Vertex formats: Float3, Float2, Half2, Half4, Short2/4Normalized. Mask above 8 bits (0xFFFFFFFF = 0xFF) and ids above
   24 bits are refused.
 
-## Refused with a reason (never pretended)
-Motion (instances and geometry), curves, indirect instance descriptors, primitive data, Half3 vertices, structures in
-heaps and argument buffers, intersection/visible function tables, GPU-written instance buffers.
+## Shaders
+air2nvvm translates `air.intersect.*`, intersection queries and intersection function tables. Curve geometry is converted
+by NVGMetal (control points, radii, index buffers).
 
-## Shaders (phase 2)
-air2nvvm does not translate `air.intersect.*` yet. NVIDIA lowers `rayQuery*` to `nv_rq_*` intrinsics; the rest of that ABI
-is learned from the corpus `shader/nvvm_graphics/shaders/rq_*.comp` (request: `/mnt/project-files/rt/PEDIDO-MAC.md`).
-The probe's shader phase reports PENDING until then.
+## Refused with a reason (never pretended)
+Motion (descriptors, instances and geometry) and `primitiveDataBuffer`.
 
 ## Tests
 - `sh metal/core/test_pkg_rt.sh`: lavapipe (Mesa 25) with the Khronos validation and sync validation layers, ASan/UBSan:

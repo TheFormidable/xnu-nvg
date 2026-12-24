@@ -45,7 +45,7 @@ etapa sale de disco en lugar de pasar por air2nvvm y el compilador de NVIDIA.
 - `binaryArchives` de los descriptores de cómputo y render: se buscan primero, luego la caché de la app.
   `MTLPipelineOptionFailOnBinaryArchiveMiss`: si una etapa no está en los archivos, la creación falla con el motivo.
   Las variantes que se crean más tarde (otro tamaño de grupo en un dispatch) usan solo la caché de la app.
-- Rechazados con motivo: `addTileRenderPipelineFunctionsWithDescriptor:` (sin memoria tile),
+- Rechazados con motivo: `addTileRenderPipelineFunctionsWithDescriptor:` (los archivos no admiten pipelines de tile),
   `addFunctionWithDescriptor:library:` (funciones binarias = punteros a función), `addLibraryWithDescriptor:` (stitched).
 
 ## Creación asíncrona
@@ -66,6 +66,6 @@ una cola global (el compilador de Apple no usa el nuestro). `maximumConcurrentCo
 
 ## Qué falta medir
 
-- Tiempo real de carga de Asphalt 8+ en frío y en caliente (necesita F2 en GPU).
+- Tiempo real de carga de Asphalt 8+ en frío y en caliente (sin medir).
 - La prueba de host usa dobles de air2nvvm y del compilador para contar llamadas; que el NVuc del compilador real sea el
   mismo es lo que ya comprueba `check_shader.sh` (la caché solo guarda esa salida).

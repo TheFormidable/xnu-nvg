@@ -68,7 +68,7 @@ Arreglos hechos al integrar (commit f427518 y las fusiones):
   Darwin sin su alternativa para la compilación de pruebas en Linux. Cada una tiene ahora su rama `#else` de glibc; el
   código de macOS no cambia. `test_guest_seqpacket` (CommonCrypto, nombres abstractos como ficheros del tmp de Darwin)
   corre solo en Darwin. El paso de NVGFB clona las cabeceras KAPI en una carpeta propia.
-- **`kernel/docs/K-UVM-nvgrm.md`.** Las dos mitades (U0–U2 de la rama UVM y CUDA sobre NVGRM de `stage149-nvgrm`)
+- **`docs/historico/diseno/K-UVM-nvgrm.md`.** Las dos mitades (U0–U2 de la rama UVM y CUDA sobre NVGRM de `stage149-nvgrm`)
   usaban los mismos números de sección; las de CUDA pasan a §10–§13 y las referencias que apuntaban a ellas se
   actualizaron.
 - `native/rmt_xnvg.c` queda en la versión de `claude/nvgrm-k1` (e503ac1: 1024 conexiones y aviso único si la tabla
@@ -102,7 +102,7 @@ para cerrarlo; lo validado que aún no está en `main` entra por un PR de integr
 | documento | qué cuenta |
 |---|---|
 | `docs/historico/diseno/K1-primer-arranque.md` | arranques K1 1.º–12.º, escalera, switches (§19: 12.º arranque, UVM y CUDA) |
-| `kernel/docs/K-UVM-nvgrm.md` | UVM en NVGRM (U0–U2, U4–U6 y el registro del kernel en §10) y CUDA sobre NVGRM (§11–§14) |
+| `docs/historico/diseno/K-UVM-nvgrm.md` | UVM en NVGRM (U0–U2, U4–U6 y el registro del kernel en §10) y CUDA sobre NVGRM (§11–§14) |
 | `docs/CUDA-UVM.md` | puente CUDA/UVM del runtime |
 | `s148/fence-latency.md` | latencia submit → fence y su arreglo (§4) |
 | `s148/ngx/known-issues.md`, `s148/ngx/juegos-medicion.md`, `s148/ngx/launch-ngx-updater.md` | NGX: problemas conocidos, protocolo de medida en juegos, fuga del actualizador |

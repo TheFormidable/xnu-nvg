@@ -1,12 +1,9 @@
 # NVGAccelerator (NVGA)
 
-The IOAccelerator of xnu-nvg: what WindowServer, IOSurface and Metal.framework open for the card, replacing the
-reference driver's NVAccel.kext on top of NVGRM (NVIDIA's RM; target 620.85.02, previous hardware baseline 620.70.06) and NVGDisplay (NVIDIA's NVKMS). Phase A0: design,
-user-client ABI, the core state machines and their host test. Phase A2: the C++ layer of IOAcceleratorFamily2
-generated from the table, checked slot for slot on the compiled object, and the kext skeleton (it refuses to start;
-nothing is loaded yet). Phase A3: the RM backend on NVGRM and NVGAControl (A3a), **validated on the RTX 5050 in
-the 11th and 12th K1 boots** (`nvga_ctl selftest` of 40 and 200 MiB, 0 failures, no leaks, 0 Xid; BAR1 reads by CPU at
-9 MiB/s, hence page-off by copy engine, D-A12). A3m and later (flip queue to NVGFramebuffer, WindowServer publication) run on K1: NVGA 0.6.29 drives the accelerated desktop; current status in `../../docs/K1-PLAN.md`.
+The IOAccelerator of xnu-nvg: what WindowServer, IOSurface and Metal.framework open for the card, on top of NVGRM (NVIDIA's RM, 620.85.02)
+and NVGDisplay (NVIDIA's NVKMS). It drives the accelerated desktop on the RTX 5050 (published to WindowServer,
+with NVGMetal as Metal plugin). State: [README](../../README.md); missing: [PENDIENTES](../../docs/PENDIENTES.md). The phase
+documents of early December (A0 to A8) are archived in [docs/historico/diseno](../../docs/historico/diseno).
 
 | path | what |
 |---|---|
