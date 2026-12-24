@@ -1,0 +1,839 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-24 17:29:13.244 E  WindowServer[9580:1071d] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:29:13.244 E  WindowServer[9580:1071d] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:29:13.244 Df WindowServer[9580:108e7] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600000afa2e0 event:2 result:0
+2026-12-24 17:29:14.266 Df WindowServer[9580:1071d] [com.apple.bluetooth:MobileBluetoothFramework] Delaying BTSessionAttach by 0mS. Connection attempt:0
+2026-12-24 17:29:14.267 Df WindowServer[9580:1071d] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600000ad5680 event:0 result:0
+2026-12-24 17:29:45.252 E  WindowServer[9580:10a01] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:29:45.252 E  WindowServer[9580:10a01] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:29:45.252 Df WindowServer[9580:10a01] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600000ad5680 event:2 result:0
+2026-12-24 17:29:46.301 Df WindowServer[9580:1071d] [com.apple.bluetooth:MobileBluetoothFramework] Delaying BTSessionAttach by 0mS. Connection attempt:0
+2026-12-24 17:29:46.301 Df WindowServer[9580:1071d] [com.apple.RemoteHID:default] btSessionEventHandler session:0x600000afa2e0 event:0 result:0
+2026-12-24 17:29:59.220 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ApplicationManager checkInAppContext:eventData:] | ApplicationManager: Checked in app : osascript
+2026-12-24 17:29:59.347 Df loginwindow[9117:df4c] [com.apple.appleevents:main]         OSErr AERemoveEventHandler(AEEventClass, AEEventID, AEEventHandlerUPP, Boolean)(spec,phac handler=0x7ff81365d4f4 isSys=YES) err=0/noErr
+2026-12-24 17:29:59.347 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager handleAppleEvent:reply:refCon:] |      audit token found
+2026-12-24 17:29:59.347 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager handleAppleEvent:reply:refCon:] |         session: 100097
+2026-12-24 17:29:59.347 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager handleAppleEvent:reply:refCon:] |         pid: 10118
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager handleAppleEvent:reply:refCon:] | Received a kAEShowRestartDialog
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager handleAppleEvent:reply:refCon:] | Calling to start a logout with UI
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager startLogout:logoutSubType:showConfirmationUI:countDownTime:useTALOption:logoutOptions:] | startLogout Enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager startLogout:logoutSubType:showConfirmationUI:countDownTime:useTALOption:logoutOptions:] | SystemVersion: 15.8.3, Build: 24H241
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager startLogout:logoutSubType:showConfirmationUI:countDownTime:useTALOption:logoutOptions:] |      logoutType:2 - Restart, subLogoutType:0 - NoSubType
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager startLogout:logoutSubType:showConfirmationUI:countDownTime:useTALOption:logoutOptions:] |      showConfirmation:1, contDownTime:60, currentTALOption:0 - TALUseUserPref
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager startLogout:logoutSubType:showConfirmationUI:countDownTime:useTALOption:logoutOptions:] |      logoutOptions:(null)
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager setupLogoutOptionsFromOptionsDictionary:] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager setupLogoutOptionsFromOptionsDictionary:] |    No options dictionary
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager setupLogoutOptionsFromOptionsDictionary:] | exit
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager doLogoutStartItems] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[InterruptLogoutUIManager init] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[InterruptLogoutUIManager resetInterruptedLogoutUIIfShowing] | Entered.  Note, this can be called more than once in a standard logout sequence
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[InterruptLogoutUIManager resetInterruptedLogoutUIIfShowing] |      No action taken
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager setupImportantASNs] | Enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Scheduler] -[Scheduler pauseScheduler] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher stopNetworkListener] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher(Private) removeSCListener] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher(Private) removeSCListener] |     removed runloop source
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher(Private) removeSCListener] |     release store
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher(Private) freeNetworkTimer] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:TAL] -[PersistentAppsSupport logoutRequestPosted] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:TAL] -[PersistentAppsSupport logoutRequestPosted] |      _logoutInProgress was NO, setting to YES and clearing TAL monitoring
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ProcessPanelController closeProcessPanel] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager init] | enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager closeAlreadyInProgressIfOpen] | Enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionAgentNotificationCenter sendDistributedNotification:object:] | sendDistributedNotification: com.apple.restartInitiated, with object:501
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionAgentNotificationCenter sendSystemBSDNotification:object:] | sendSystemBSDNotification: com.apple.system.loginwindow.restartinitiated, with object:501
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.login:SA_General] SASystemNotifyPost: enter
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.login:SA_General] SASystemNotifyPost: exit: result = 0
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[LoginDServer systemNotifyPost:] | systemNotifyPost success
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionAgentNotificationCenter sendSystemBSDNotification:object:] | sendSystemBSDNotification: com.apple.system.loginwindow.likelyShutdown, with object:501
+2026-12-24 17:29:59.348 Df loginwindow[9117:df4c] [com.apple.login:SA_General] SASystemNotifyPost: enter
+2026-12-24 17:29:59.349 Df loginwindow[9117:df4c] [com.apple.login:SA_General] SASystemNotifyPost: exit: result = 0
+2026-12-24 17:29:59.349 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[LoginDServer systemNotifyPost:] | systemNotifyPost success
+2026-12-24 17:29:59.349 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionAgentNotificationCenter sendSystemBSDNotification:object:] | sendSystemBSDNotification: com.apple.system.loginwindow.likelyUserSessionExit, with object:501
+2026-12-24 17:29:59.349 Df loginwindow[9117:df4c] [com.apple.login:SA_General] SASystemNotifyPost: enter
+2026-12-24 17:29:59.349 Df loginwindow[9117:df4c] [com.apple.login:SA_General] SASystemNotifyPost: exit: result = 0
+2026-12-24 17:29:59.349 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[LoginDServer systemNotifyPost:] | systemNotifyPost success
+2026-12-24 17:29:59.349 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager showConfirmationUIIfNeeded] | enter, isMainThread: 1
+2026-12-24 17:29:59.349 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] numberOfConnectedFileSharingUsers | # of smb connections:0
+2026-12-24 17:29:59.350 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[SessionLogoutManager showConfirmationUIIfNeeded] |      Option to show confirmation dialog is set
+2026-12-24 17:29:59.350 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager showLogutConfirmationForLogoutType:logoutSubType:useTALOption:defaultDelay:logoutOptions:] | enter, logoutType: 2, subLogoutType:0, TALOption:0, delay:60
+2026-12-24 17:29:59.350 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:KeyMilestone] -[SessionStateMonitor setLogoutState:] | ************* logout state: RestartConfirmation
+2026-12-24 17:29:59.350 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager showLogutConfirmationForLogoutType:logoutSubType:useTALOption:defaultDelay:logoutOptions:] |      using the time passed in the call, setting time remainging to: 60
+2026-12-24 17:29:59.350 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[Login1 isGuestAccount] | enter
+2026-12-24 17:29:59.350 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[Login1 isGuestAccount] | isGuestAccount returning = 0
+2026-12-24 17:29:59.350 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager(Private) loadNibAndFormatStringForLogoutType:logoutSubType:defaultTimerValue:logoutOptions:] | entered.  isGuest = 0
+2026-12-24 17:29:59.351 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager(Private) loadBaseFormats:] | _timerBaseFormatString:Si no haces nada, el ordenador se reiniciará automáticamente dentro de %@.
+2026-12-24 17:29:59.351 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager(Private) loadNibAndFormatStringForLogoutType:logoutSubType:defaultTimerValue:logoutOptions:] | Loading Nib with name:Restart
+2026-12-24 17:29:59.360 Df loginwindow[9117:df4c] (CoreFoundation)     token = 386547056730
+2026-12-24 17:29:59.362 A  loginwindow[9117:df4c] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-24 17:29:59.374 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager showLogutConfirmationForLogoutType:logoutSubType:useTALOption:defaultDelay:logoutOptions:] |      nib loaded trying to show it
+2026-12-24 17:29:59.374 Df loginwindow[9117:df4c] [com.apple.loginwindow.logging:Standard] -[ShutdownLogoutUIManager showLogutConfirmationForLogoutType:logoutSubType:useTALOption:defaultDelay:logoutOptions:] |      _usesTimer, showing the countdown time
+2026-12-24 17:29:59.381 E  loginwindow[9117:df4c] [com.apple.SkyLight:default] _CGSCreateWindow returned 268435459 port 2f03
+2026-12-24 17:29:59.381 E  loginwindow[9117:df4c] [com.apple.SkyLight:default] NewWindowWithOpaqueShapeAndContext null window
+2026-12-24 17:29:59.382 E  loginwindow[9117:df4c] [com.apple.AppKit:NSCGS] <private>
+2026-12-24 17:29:59.382 E  loginwindow[9117:df4c] [com.apple.SkyLight:default] failed to look up session port with error 3ef
+2026-12-24 17:29:59.382 E  loginwindow[9117:df4c] [com.apple.AppKit:NSCGS] <private>
+2026-12-24 17:29:59.395 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyMilestone] main | Login Window Application Started
+2026-12-24 17:29:59.396 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyMilestone] -[SessionStateMonitor setLoginState:] | ************* login state: InitialStartup
+2026-12-24 17:29:59.396 Df loginwindow[10122:10e03] [com.apple.runningboard:connection] Initializing connection
+2026-12-24 17:29:59.396 Df loginwindow[10122:10e03] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-24 17:29:59.396 Df loginwindow[10122:10e06] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-24 17:29:59.396 Df loginwindow[10122:10e06] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-24 17:29:59.396 Df loginwindow[10122:10e06] [com.apple.xpc:connection] [0x6000019a4000] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-24 17:29:59.397 Df loginwindow[10122:10e06] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-24 17:29:59.397 Df loginwindow[10122:10e06] [com.apple.runningboard:connection] Identity resolved as osservice<com.apple.loginwindow>:10122
+2026-12-24 17:29:59.398 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] main | main - RB assertion success
+2026-12-24 17:29:59.398 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] main | main - signals set
+2026-12-24 17:29:59.398 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | enter
+2026-12-24 17:29:59.398 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | New session management session creation entered
+2026-12-24 17:29:59.398 A  loginwindow[10122:10e07] (RunningBoardServices) didChangeInheritances
+2026-12-24 17:29:59.398 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019b8000] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-24 17:29:59.398 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] |      after SessionCreate (security session created)
+2026-12-24 17:29:59.398 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | about to call load_launchd_jobs_at_loginwindow_prompt
+2026-12-24 17:29:59.399 Df loginwindow[10122:10e06] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-24 17:29:59.444 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | return from load_launchd_jobs_at_loginwindow_prompt
+2026-12-24 17:29:59.444 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] |      calling sessionOwnerForNewSessionWithAuditSessionID
+2026-12-24 17:29:59.445 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] |      return from sessionOwnerForNewSessionWithAuditSessionID
+2026-12-24 17:29:59.445 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] |      _sessionOwner is != NULL
+2026-12-24 17:29:59.445 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] |      _sessionOwner is Valid
+2026-12-24 17:29:59.445 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | _sessionOwner auditsessionID: 100137
+2026-12-24 17:29:59.445 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | _sessionOwner sessionID: 257
+2026-12-24 17:29:59.445 A  loginwindow[10122:10e03] (TCC) TCCAccessRequest() IPC
+2026-12-24 17:29:59.445 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a8000] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-24 17:29:59.445 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a8000] invalidated after the last release of the connection object
+2026-12-24 17:29:59.446 Df loginwindow[10122:10e03] [com.apple.SkyLight:default] server port 0x0000200f, session port 0x0000200f
+2026-12-24 17:29:59.448 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019b0000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-24 17:29:59.449 A  loginwindow[10122:10e03] (libsystem_info.dylib) Retrieve User by ID
+2026-12-24 17:29:59.450 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019b4000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-24 17:29:59.456 Df WindowServer[9580:f5b7] [com.apple.SkyLight:default] [ ConnectionDebug ] New conn 0x19e0b, PID 10122 in session 257 on console
+2026-12-24 17:29:59.456 Df loginwindow[10122:10e03] [com.apple.SkyLight:default] New connection 0x19e0b main
+2026-12-24 17:29:59.456 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | mainConnectionID: 105995
+2026-12-24 17:29:59.457 Df loginwindow[10122:10e03] (HIDAnalytics) HIDAnalytics Set Value Send event com.apple.iokituser.hid.iohidpostevent
+2026-12-24 17:29:59.457 Df loginwindow[10122:10e07] (HIDAnalytics) HIDAnalytics Timer Send event com.apple.iokituser.hid.iohidpostevent
+2026-12-24 17:29:59.457 Df loginwindow[10122:10e03] (HIDAnalytics) HIDAnalytics Unregister Send event com.apple.iokituser.hid.iohidpostevent
+2026-12-24 17:29:59.458 Df WindowServer[9580:f5b7] [com.apple.SkyLight:default] Conn 0x19e0b, PID 10122 set as loginwindow for session 257 on console
+2026-12-24 17:29:59.458 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | setting session dict security sessionID to: 100137
+2026-12-24 17:29:59.458 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | setting session dict unique sessionID to: A4635FD0-302B-47B3-9CE8-48CDDCB886F7
+2026-12-24 17:29:59.460 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | returned from setting the sessionID for the window server
+2026-12-24 17:29:59.460 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] |            - openlog and task policy set
+2026-12-24 17:29:59.461 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyMilestone] -[SessionStateMonitor setLoginState:] | ************* login state: WindowServerConnectionMade
+2026-12-24 17:29:59.461 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginPortJuggler init] | exit
+2026-12-24 17:29:59.461 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] main |            - LoginPortJuggler done
+2026-12-24 17:29:59.466 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] main |            - Plugins loaded
+2026-12-24 17:29:59.466 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] do_language_chooser_check | ASD found
+2026-12-24 17:29:59.466 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] main |            - Past language chooser
+2026-12-24 17:29:59.466 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] main |            - Past resetSystemLogs
+2026-12-24 17:29:59.467 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x60000198c000] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-24 17:29:59.467 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x60000198c000] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.467 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x60000198c000] invalidated after a failed init
+2026-12-24 17:29:59.467 E  loginwindow[10122:10e06] [com.apple.CFPasteboard:general] Connection to 'pboard' server had an error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:29:59.467 E  loginwindow[10122:10e03] [com.apple.CFPasteboard:general] Failed to set up CFPasteboardRef 'Apple CFPasteboard general'. Error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:29:59.467 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a8000] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@1v3
+2026-12-24 17:29:59.468 E  loginwindow[10122:10e03] [com.apple.CFPasteboard:general] Failed to set up CFPasteboardRef 'Apple CFPasteboard general'. Error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:29:59.469 Df loginwindow[10122:10e03] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-24 17:29:59.469 Df loginwindow[10122:10e03] (CoreFoundation)     token = 8589934593
+2026-12-24 17:29:59.473 Df loginwindow[10122:10e03] [com.apple.processmanager:front-35286506] CHECKIN: pid=10122
+2026-12-24 17:29:59.476 Df WindowServer[9580:f5b7] [com.apple.SkyLight:default] [ ConnectionDebug ] New conn 0x1a207, PID 10125 in session 257 on console
+2026-12-24 17:29:59.479 Df loginwindow[10122:10e03] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=10122 asn=0x0-0x99099 foreground=0
+2026-12-24 17:29:59.479 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272c04080] activating connection: mach=true listener=false peer=false name=com.apple.lsd.modifydb
+2026-12-24 17:29:59.480 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272a05bf0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-24 17:29:59.480 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272a05bf0] Channel could not return listener port.
+2026-12-24 17:29:59.481 Df loginwindow[10122:10e03] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-24 17:29:59.481 Df loginwindow[10122:10e03] [com.apple.processmanager:front-35286506] Registered, pid=10122 ASN=0x0,0x99099
+2026-12-24 17:29:59.483 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272a05bf0] Channel could not return listener port.
+2026-12-24 17:29:59.483 Df loginwindow[10122:10e03] [com.apple.processmanager:front-35286506] BringForward: pid=10122 asn=0x0-0x99099 bringForward=0 foreground=0 uiElement=1 launchedByLS=0 modifiersCount=0 allDisabled=0
+2026-12-24 17:29:59.484 Df loginwindow[10122:10e03] (CoreFoundation)     token = 12884901890
+2026-12-24 17:29:59.484 Df loginwindow[10122:10e03] (CoreFoundation)     token = 17179869187
+2026-12-24 17:29:59.484 Df loginwindow[10122:10e03] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-24 17:29:59.485 Df loginwindow[10122:10e03] (CoreFoundation)     token = 21474836484
+2026-12-24 17:29:59.485 Df loginwindow[10122:10e03] (CoreFoundation)     token = 25769803781
+2026-12-24 17:29:59.486 Df loginwindow[10122:10e03] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-24 17:29:59.486 Df loginwindow[10122:10e03] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-24 17:29:59.488 Df loginwindow[10122:10e03] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-24 17:29:59.489 Df loginwindow[10122:10e03] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-24 17:29:59.491 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272a06320] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-24 17:29:59.495 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272a05bf0] Channel could not return listener port.
+2026-12-24 17:29:59.500 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272a05bf0] Channel could not return listener port.
+2026-12-24 17:29:59.501 Df loginwindow[10122:10e03] (CoreFoundation)     token = 150323855388
+2026-12-24 17:29:59.502 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] main |            - about to call shared app, run
+2026-12-24 17:29:59.502 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp finishLaunching] | entered
+2026-12-24 17:29:59.502 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyMilestone] -[SessionStateMonitor setLoginState:] | ************* login state: FinishLaunchingStart
+2026-12-24 17:29:59.503 Df loginwindow[10122:10e03] (CoreFoundation)     token = 158913789996
+2026-12-24 17:29:59.503 Df loginwindow[10122:10e03] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-24 17:29:59.503 Df loginwindow[10122:10e03] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-24 17:29:59.503 Df loginwindow[10122:10e03] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-24 17:29:59.503 Df loginwindow[10122:10e03] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-24 17:29:59.506 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[SessionOwnerCom startSOServer] | starting session owner server
+2026-12-24 17:29:59.506 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a80f0] activating connection: mach=true listener=true peer=false name=com.apple.loginwindow
+2026-12-24 17:29:59.506 Df loginwindow[10122:10ec1] [com.apple.loginwindow.logging:Standard] -[UserInfo startMultiUserManagement] | Enter
+2026-12-24 17:29:59.506 Df loginwindow[10122:10ec1] [com.apple.loginwindow.logging:Standard] -[UserInfo startMultiUserManagement] | multiUserController is starting
+2026-12-24 17:29:59.506 Df loginwindow[10122:10ec1] [com.apple.loginwindow.logging:Standard] -[UserInfo startMultiUserManagement] | already on thread, starting multiUserController
+2026-12-24 17:29:59.506 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[SessionOwnerCom startSOServer] |   set message handler and register agent
+2026-12-24 17:29:59.506 Df loginwindow[10122:10e03] [com.apple.login:SM_General] LogindSetMessageHandler:74: enter
+2026-12-24 17:29:59.506 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] LUIUserController Start
+2026-12-24 17:29:59.506 Df loginwindow[10122:10eab] [com.apple.xpc:connection] [0x7ff274a0b410] activating connection: mach=false listener=false peer=true name=com.apple.loginwindow.peer[147].0x7ff274a0b410
+2026-12-24 17:29:59.506 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] Start ODRecord change listener
+2026-12-24 17:29:59.506 Df loginwindow[10122:10e03] [com.apple.login:SM_General] LogindSetMessageHandler:84: setting ldsac handler
+2026-12-24 17:29:59.506 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] registering for record change notifications
+2026-12-24 17:29:59.506 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a80f0] Channel could not return listener port.
+2026-12-24 17:29:59.506 A  loginwindow[10122:10ec1] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.506 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a80f0] Falling back to bootstrap_look_up() = 1, lp: 0x0
+2026-12-24 17:29:59.506 Df loginwindow[10122:10e03] [com.apple.login:SA_General] LFSMRegisterSessionOwner: enter: inEndpoint = <NSXPCListenerEndpoint: 0x600002699640>
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[SessionOwnerCom SOStartSessionWithOptions:endpoint:reply:] | Enter
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[SessionLoginManager startSessionWithOptions:] | Enter
+2026-12-24 17:29:59.507 Df loginwindow[10122:10e03] [com.apple.login:SM_General] LogindRemoteObjectProxy:124:  add interface and message handler
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[SessionLoginManager startSessionWithOptions:] |   options: {
+    LFSMSessionOptionSwitchToForegroundKey = 0;
+}
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[SessionLoginManager startSessionWithOptions:] |     dispatching to start lw session on main queue
+2026-12-24 17:29:59.507 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272811310] activating connection: mach=true listener=false peer=false name=com.apple.logind
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[SessionLoginManager startSessionWithOptions:] |                 - exit: returning auditID: 100137
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[LoginDMonitor startLDMonitorServer:] | Enter, logindPID:147
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[LoginDMonitor startLDMonitorServer:] |      calling resume, ismain:0
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[SessionOwnerCom SOStartSessionWithOptions:endpoint:reply:] | started session: 100137
+2026-12-24 17:29:59.507 Df loginwindow[10122:10ec1] [com.apple.xpc:connection] [0x6000019ac000] activating connection: mach=true listener=false peer=false name=com.apple.system.opendirectoryd.api
+2026-12-24 17:29:59.507 Df loginwindow[10122:10e03] [com.apple.login:SA_General] LFSMRegisterSessionOwner: exit: result = 0
+2026-12-24 17:29:59.507 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[SessionOwnerCom startSOServer] | session owner server started
+2026-12-24 17:29:59.507 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp finishLaunching] |                 finishLaunching - exit
+2026-12-24 17:29:59.508 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019b81e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-24 17:29:59.508 A  loginwindow[10122:10ec1] (CFOpenDirectory) Closing a node reference
+2026-12-24 17:29:59.508 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272a05bf0] Channel could not return listener port.
+2026-12-24 17:29:59.509 A  loginwindow[10122:10ec1] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.509 Df loginwindow[10122:10e03] [com.apple.processmanager:front-35286506] SignalReady: pid=10122 asn=0x0-0x99099
+2026-12-24 17:29:59.509 Df loginwindow[10122:10e03] [com.apple.processmanager:front-35286506] SIGNAL: pid=10122 asn=0x0x-0x99099
+2026-12-24 17:29:59.509 A  loginwindow[10122:10ec1] (CFOpenDirectory) Closing a node reference
+2026-12-24 17:29:59.509 Df loginwindow[10122:10e03] (CoreFoundation)     token = 171798691881
+2026-12-24 17:29:59.509 Df loginwindow[10122:10e03] (CoreFoundation)     token = 176093659176
+2026-12-24 17:29:59.509 Df loginwindow[10122:10e03] (CoreFoundation)     token = 180388626471
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 184683593766
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 188978561061
+2026-12-24 17:29:59.510 A  loginwindow[10122:10ec1] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 193273528356
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 197568495669
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 201863462964
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 206158430259
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 210453397554
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 214748364849
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 219043332144
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 223338299439
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 227633266734
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 231928234029
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 236223201343
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 240518168638
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 244813135933
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 249108103228
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 253403070523
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 257698037818
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e03] (CoreFoundation)     token = 261993005113
+2026-12-24 17:29:59.510 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x7ff272c04300] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7ff272a05bf0.peer[132].0x7ff272c04300
+2026-12-24 17:29:59.511 A  loginwindow[10122:10ec1] (CFOpenDirectory) Closing a node reference
+2026-12-24 17:29:59.511 E  loginwindow[10122:10e03] [com.apple.CFPasteboard:general] Failed to set up CFPasteboardRef 'DefaultAsciiKeyboardLayoutPasteboard'. Error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:29:59.511 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.511 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] Start network status change listener
+2026-12-24 17:29:59.511 A  loginwindow[10122:10ec1] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.511 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.511 A  loginwindow[10122:10ec1] (CFOpenDirectory) Copy subnode names for the current node
+2026-12-24 17:29:59.511 E  loginwindow[10122:10e03] [com.apple.CFPasteboard:general] Failed to set up CFPasteboardRef 'DefaultAsciiKeyboardLayoutPasteboard'. Error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:29:59.512 A  loginwindow[10122:10ec1] (CFOpenDirectory) Closing a node reference
+2026-12-24 17:29:59.512 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] Start Managed Client notification listener
+2026-12-24 17:29:59.512 A  loginwindow[10122:10ecb] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.512 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] Start session change listener
+2026-12-24 17:29:59.512 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] User list is loading
+2026-12-24 17:29:59.512 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] Updating the user set
+2026-12-24 17:29:59.512 Df loginwindow[10122:10ec1] (Foundation) Using your own bundle identifier as an NSUserDefaults suite name does not make sense and will not work. Break on _NSUserDefaults_Log_Nonsensical_Suites to find this
+2026-12-24 17:29:59.512 A  loginwindow[10122:10ec1] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.512 A  loginwindow[10122:10ecb] (CFOpenDirectory) Closing a node reference
+2026-12-24 17:29:59.513 A  loginwindow[10122:10ec1] (CFOpenDirectory) Querying records from directories
+2026-12-24 17:29:59.515 Df loginwindow[10122:10e03] (CoreFoundation)     token = 270582939703
+2026-12-24 17:29:59.517 Df loginwindow[10122:10e03] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-24 17:29:59.517 Df loginwindow[10122:10e03] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-24 17:29:59.517 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a03c0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-24 17:29:59.517 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a03c0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.517 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a03c0] invalidated after a failed init
+2026-12-24 17:29:59.518 Df loginwindow[10122:10e03] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-24 17:29:59.518 Df loginwindow[10122:10ee1] [com.apple.xpc:connection] [0x6000019ac0f0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-24 17:29:59.518 Df loginwindow[10122:10ee1] [com.apple.xpc:connection] [0x6000019ac0f0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.518 Df loginwindow[10122:10ee1] [com.apple.xpc:connection] [0x6000019ac0f0] invalidated after a failed init
+2026-12-24 17:29:59.520 Df loginwindow[10122:10ecb] [com.apple.xpc:connection] [0x7ff272904420] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff271f06260] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff271f06260] Channel could not return listener port.
+2026-12-24 17:29:59.520 Df loginwindow[10122:10ecb] [com.apple.xpc:connection] [0x7ff272904420] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.520 Df loginwindow[10122:10ecb] [com.apple.xpc:connection] [0x7ff272904420] invalidated after a failed init
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff271f06260] Channel could not return listener port.
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp startSMLegacySession:] | Enter
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[SessionOwnerCom stopSOServer] | stopping session owner listener
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a80f0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[SessionAgentCom startSAServer] | starting session agent server
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272f04080] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[SessionAgentCom startSAServer] |   set message handler and register agent
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.login:SM_General] LogindSetMessageHandler:74: enter
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.login:SM_General] LogindSetMessageHandler:84: setting ldsac handler
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272f04080] Channel could not return listener port.
+2026-12-24 17:29:59.520 Df loginwindow[10122:10e03] [com.apple.login:SA_General] LFSMRegisterSessionAgent: enter: inEndpoint = <NSXPCListenerEndpoint: 0x6000026884a0>
+2026-12-24 17:29:59.521 Df loginwindow[10122:10e03] [com.apple.login:SA_General] LFSMRegisterSessionAgent: exit: result = 0
+2026-12-24 17:29:59.521 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp prepareForSession:] | Enter
+2026-12-24 17:29:59.521 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff272a05bf0] Channel could not return listener port.
+2026-12-24 17:29:59.521 Df loginwindow[10122:10ee1] [com.apple.xpc:connection] [0x600001984000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:29:59.521 Df loginwindow[10122:10ee1] [com.apple.xpc:connection] [0x600001984000] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.521 Df loginwindow[10122:10ee1] [com.apple.xpc:connection] [0x600001984000] invalidated after a failed init
+2026-12-24 17:29:59.521 E  loginwindow[10122:10eee] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:29:59.521 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp prepareForSession:] |                 sessionOptions evaluate data
+2026-12-24 17:29:59.521 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp evaluateReadOnceData] |     No _readOnceData:1, or data length == 0, set _addReadOnceToAuthRef to NO
+2026-12-24 17:29:59.521 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp evaluateReadOnceData] |     Exit with _addReadOnceToAuthRef set to: 0
+2026-12-24 17:29:59.521 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp prepareForSession:] |                 prepareForSession - init of login1 object
+2026-12-24 17:29:59.521 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[Login1 init] | enter
+2026-12-24 17:29:59.522 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[FirstLoginOptimizer init] | _currentBuildVersion: 24H241, previousBuildVersion: 24H241
+2026-12-24 17:29:59.522 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[FirstLoginOptimizer init] | _currentSystemVersionNumber: 0x0f080300, _currentBuildVersionNumber: 0x03071e20
+2026-12-24 17:29:59.522 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[FirstLoginOptimizer init] | _loginType = Same Build
+2026-12-24 17:29:59.523 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[Login1 resetDevicePermissions] | sessionCount <=1 setting calling to set console info
+2026-12-24 17:29:59.523 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginDServer setSCDynamicStoreConsoleInformation:uid:gid:sessionList:] | enter.  userName:(null), uid:0, gid:0, sessions:(
+        {
+        CGSSessionUniqueSessionUUID = "A4635FD0-302B-47B3-9CE8-48CDDCB886F7";
+        kCGSSessionAuditIDKey = 100137;
+        kCGSSessionGroupIDKey = 88;
+        kCGSSessionIDKey = 257;
+        kCGSSessionOnConsoleKey = 1;
+        kCGSSessionUserIDKey = 88;
+        kCGSSessionUserNameKey = unknown;
+        kCGSessionLoginDoneKey = 0;
+        kCGSessionLongUserNameKey = "Unknown User";
+        kSCSecuritySessionID = 100137;
+    }
+)
+2026-12-24 17:29:59.523 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginDServer setSCDynamicStoreConsoleInformation:uid:gid:sessionList:] | entryEUID is root, calling SCDynamicStoreSetConsoleInformation directly
+2026-12-24 17:29:59.523 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp prepareForSession:] |                 prepareForSession - calling plugins didStartup
+2026-12-24 17:29:59.523 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LWPluginManager didStartup] | enter
+2026-12-24 17:29:59.531 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.533 A  loginwindow[10122:10ee3] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.533 A  loginwindow[10122:10ee3] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.533 Df loginwindow[10122:10ee3] [com.apple.loginUI:Users] ODRecord already set, determine if user 501 has complex password
+2026-12-24 17:29:59.533 A  loginwindow[10122:10ee3] (CFOpenDirectory) Validate if password changes are allowed for a given record
+2026-12-24 17:29:59.534 Df loginwindow[10122:10ec1] [com.apple.loginUI:Users] user can't login because the password is not allowed: <LUIUser: 0x6000033fbf40: System Administrator (0)>
+2026-12-24 17:29:59.534 E  loginwindow[10122:10ecb] [com.apple.windowmanagement:framework] [WMClientWindowManager]: Connection invalidated: <NSXPCConnection: 0x6000017a01e0> connection to service named com.apple.windowmanager.server
+2026-12-24 17:29:59.534 Df loginwindow[10122:10eec] [com.apple.xpc:connection] [0x7ff274806400] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7ff271f06260.peer[132].0x7ff274806400
+2026-12-24 17:29:59.534 Df loginwindow[10122:10ecb] [com.apple.loginUI:Users] User macports (502) is not allowed to log in
+2026-12-24 17:29:59.534 Df loginwindow[10122:10ec1] [com.apple.loginUI:Users] user can't login because the password is not allowed: <LUIUser: 0x6000033f8c40: Unix to Unix Copy Protocol (4)>
+2026-12-24 17:29:59.534 Df loginwindow[10122:10ecb] [com.apple.loginUI:Users] user can't login because the password is not allowed: <LUIUser: 0x6000033f8c40: Unix to Unix Copy Protocol (4)>
+2026-12-24 17:29:59.534 A  loginwindow[10122:10ecb] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.534 A  loginwindow[10122:10ecb] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.534 Df loginwindow[10122:10ecb] [com.apple.loginUI:Users] ODRecord already set, determine if user 248 has complex password
+2026-12-24 17:29:59.534 A  loginwindow[10122:10ecb] (CFOpenDirectory) Validate if password changes are allowed for a given record
+2026-12-24 17:29:59.534 A  loginwindow[10122:10ec1] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.534 A  loginwindow[10122:10ec1] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.535 Df loginwindow[10122:10eec] [com.apple.loginUI:Users] user can't login because the password is not allowed: <LUIUser: 0x6000033fbf40: System Administrator (0)>
+2026-12-24 17:29:59.535 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] No users are logged in
+2026-12-24 17:29:59.535 Df loginwindow[10122:10ec1] [com.apple.loginUI:Generic] Find My Mac disabled (0)
+2026-12-24 17:29:59.535 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] The local user set was updated
+2026-12-24 17:29:59.535 Df loginwindow[10122:10ec1] [com.apple.loginUI:UserController] {(
+    <LUIUser: 0x6000033f81c0: ike (501)>
+)}
+2026-12-24 17:29:59.535 Df loginwindow[10122:10ec1] [com.apple.loginwindow.logging:Standard] -[UserInfo startMultiUserManagement] | Enter
+2026-12-24 17:29:59.535 Df loginwindow[10122:10ec1] [com.apple.loginwindow.logging:Standard] -[UserInfo startMultiUserManagement] | multiUserController is already running
+2026-12-24 17:29:59.545 A  loginwindow[10122:10ec1] (RunningBoardServices) didChangeInheritances
+2026-12-24 17:29:59.553 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.553 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.553 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.554 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.554 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.554 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:29:59.554 A  loginwindow[10122:10ecb] (CFOpenDirectory) Verify basic credentials
+2026-12-24 17:29:59.556 Df WindowServer[9580:f5b7] [com.apple.SkyLight:default] [ ConnectionDebug ] New conn 0xfd07, PID 10122 in session 257 on console
+2026-12-24 17:29:59.556 Df loginwindow[10122:10e03] [com.apple.SkyLight:default] New connection 0xfd07 secondary
+2026-12-24 17:29:59.557 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp prepareForSession:] |                 prepareForSession - return from plugins didStartup
+2026-12-24 17:29:59.557 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp prepareForSession:] |                 prepareForSession - not first session after power on, or boot installation required, continueSessionStartup directly
+2026-12-24 17:29:59.557 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress finishPhaseAndStartNextIfNeeded] | Enter
+2026-12-24 17:29:59.557 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress finishPhaseAndStartNextIfNeeded] | Calling to register progressAnimationComplete completion handler
+2026-12-24 17:29:59.557 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress loginProgessBarShowing] | enter
+2026-12-24 17:29:59.557 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress loginProgessBarShowing] |    returning: 0
+2026-12-24 17:29:59.557 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp continueSessionStartup] | Enter
+2026-12-24 17:29:59.557 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp continueSessionStartup] | SystemVersion: 15.8.3, Build: 24H241
+2026-12-24 17:29:59.559 Df loginwindow[10122:10e03] [com.apple.SoftwareUpdate:SoftwareUpdate] authorizeWithEmptyAuthorizationForRights: Requesting provided rights: 32
+2026-12-24 17:29:59.559 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019a03c0] activating connection: mach=false listener=false peer=false name=com.apple.authd
+2026-12-24 17:29:59.560 A  loginwindow[10122:10ee3] (CFOpenDirectory) Verify basic credentials
+2026-12-24 17:29:59.571 Df loginwindow[10122:10ec1] [com.apple.xpc:connection] [0x6000019b83c0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:29:59.571 Df loginwindow[10122:10ec1] [com.apple.xpc:connection] [0x6000019b83c0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.571 Df loginwindow[10122:10ec1] [com.apple.xpc:connection] [0x6000019b83c0] invalidated after a failed init
+2026-12-24 17:29:59.572 E  loginwindow[10122:10eee] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:29:59.575 Df loginwindow[10122:10eee] [com.apple.xpc:connection] [0x7ff272b07e20] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7ff271f06260.peer[132].0x7ff272b07e20
+2026-12-24 17:29:59.575 E  loginwindow[10122:10e03] [com.apple.SoftwareUpdate:SoftwareUpdate] Failed to read factory version.
+2026-12-24 17:29:59.577 F  loginwindow[10122:10e03] [com.apple.macbuddy:MacBuddyX] Log fault in function: -[SASoftwareUpdateManager requiresDeferredMandatoryUpdate], at line: 31. Error checking for deferred mandatory update: <Error domain: SUOSUErrorDomain, code 1101>
+2026-12-24 17:29:59.577 A  loginwindow[10122:10e03] (libsystem_trace.dylib) Activity for state dumps
+2026-12-24 17:29:59.577 Df loginwindow[10122:10e03] [com.apple.macbuddy:MacBuddyX] Requires deferred mandatory update: 0
+2026-12-24 17:29:59.577 Df loginwindow[10122:10e03] [com.apple.macbuddy:MacBuddyX] System requires license: 0
+2026-12-24 17:29:59.577 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LWInstallMode installMode] | LWInstallMode returning: LoginNotInstalling
+2026-12-24 17:29:59.577 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp continueSessionStartup] |        finishLaunching - will NOT be launching SetupAssistantSpringboard
+2026-12-24 17:29:59.577 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp continueSessionStartup] |                 finishLaunching - starting listener and launchingMCX
+2026-12-24 17:29:59.577 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher startNetworkListener] | enter
+2026-12-24 17:29:59.578 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher launchMCXD:] |      MCX launchMCXD reason = kMCXDLaunchReasonStartup, launchAndWait: 0
+2026-12-24 17:29:59.578 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher launchMCXD:] |      this is a startup launch: 1, or startup after buddy: 0, checking if mcx launch is needed
+2026-12-24 17:29:59.578 A  loginwindow[10122:10e03] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.578 A  loginwindow[10122:10e03] (CFOpenDirectory) Copy nodenames that are currently unreachable
+2026-12-24 17:29:59.578 A  loginwindow[10122:10e03] (CFOpenDirectory) Copy subnode names for the current node
+2026-12-24 17:29:59.579 A  loginwindow[10122:10e03] (CFOpenDirectory) Open a given node
+2026-12-24 17:29:59.579 A  loginwindow[10122:10e03] (CFOpenDirectory) Querying records from directories
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.ManagedClient:ManagedClient] CP_MayHaveManagedComputerSettings returns NO
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher launchMCXD:] |      Does NOT have managed setting, skipping statup launch
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp continueSessionStartup] |                 telling power manager it's ok to sleep the machine now
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] securityAgentUIShownAccessSemaphore_block_invoke | securityAgentUIShownAccessSemaphore - create access semaphore
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp addUIShownObserver] | Added kSecurityAgentUIShownNotification listener
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp continueSessionStartup] |                 about to detach thread for invokeAuthPlugin_NORMAL_LOGIN_WAITING_ON_AUTHENTICATION
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress loginProgessBarShowing] | enter
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress loginProgessBarShowing] |    returning: 0
+2026-12-24 17:29:59.580 Df loginwindow[10122:10f33] [com.apple.loginwindow.logging:Standard] -[LoginApp invokeAuthPlugin_NORMAL_LOGIN_WAITING_ON_AUTHENTICATION] | entered
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon init] | Screen Saver First Init
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] getDefaultUserIdleTimePreference | screen saver default user idle time: 1200
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon enablePowerManagerActionNotifications] | enablePowerManagerActionNotifications
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] (CoreFoundation)     token = 309237645377
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp prepareForSession:] |                 prepareForSession - exit
+2026-12-24 17:29:59.580 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019b84b0] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-12-24 17:29:59.584 Df loginwindow[10122:10f33] [com.apple.loginwindow.logging:Standard] -[UserInfo startMultiUserManagement] | Enter
+2026-12-24 17:29:59.584 Df loginwindow[10122:10f33] [com.apple.loginwindow.logging:Standard] -[UserInfo startMultiUserManagement] | multiUserController is already running
+2026-12-24 17:29:59.584 Df loginwindow[10122:10f33] [com.apple.loginwindow.logging:Standard] -[LoginApp invokeAuthPlugin_NORMAL_LOGIN_WAITING_ON_AUTHENTICATION] |                 setting FirstRunKey in authref to: 0
+2026-12-24 17:29:59.584 Df loginwindow[10122:10f33] [com.apple.loginwindow.logging:KeyMilestone] -[LoginApp invokeAuthPlugin_NORMAL_LOGIN_WAITING_ON_AUTHENTICATION] | Login Window Started Security Agent
+2026-12-24 17:29:59.584 Df loginwindow[10122:10f33] [com.apple.loginwindow.logging:KeyMilestone] -[SessionStateMonitor setLoginState:] | ************* login state: StartedAuthCopy
+2026-12-24 17:29:59.650 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x60000198c2d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:29:59.650 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x60000198c2d0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.650 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x60000198c2d0] invalidated after a failed init
+2026-12-24 17:29:59.650 E  loginwindow[10122:10e9e] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:29:59.760 A  loginwindow[10122:10ecb] (CFOpenDirectory) Fetch updated record from directory
+2026-12-24 17:29:59.760 A  loginwindow[10122:10ecb] (CFOpenDirectory) Querying records from directories
+2026-12-24 17:29:59.761 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[UserInfo _userUpdated:] | Enter
+2026-12-24 17:29:59.761 Df loginwindow[10122:10ecb] [com.apple.loginwindow.logging:Standard] -[UserInfo _userUpdated:] | updated user is not the main user
+2026-12-24 17:29:59.761 Df loginwindow[10122:10ecb] [com.apple.loginUI:Users] -[LUIUser _gatherMissingUserAttributes]:566: Updated missing attributes for _mbsetupuser
+2026-12-24 17:29:59.762 Df loginwindow[10122:10ecb] [com.apple.xpc:connection] [0x6000019b85a0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:29:59.762 Df loginwindow[10122:10ecb] [com.apple.xpc:connection] [0x6000019b85a0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.762 Df loginwindow[10122:10ecb] [com.apple.xpc:connection] [0x6000019b85a0] invalidated after a failed init
+2026-12-24 17:29:59.762 E  loginwindow[10122:10e07] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:29:59.839 A  loginwindow[10122:10ee3] (CFOpenDirectory) Fetch updated record from directory
+2026-12-24 17:29:59.839 A  loginwindow[10122:10ee3] (CFOpenDirectory) Querying records from directories
+2026-12-24 17:29:59.842 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[UserInfo _userUpdated:] | Enter
+2026-12-24 17:29:59.842 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[UserInfo _userUpdated:] | updated user is not the main user
+2026-12-24 17:29:59.842 Df loginwindow[10122:10ee3] [com.apple.loginUI:Users] -[LUIUser _gatherMissingUserAttributes]:566: Updated missing attributes for ike
+2026-12-24 17:29:59.938 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019a04b0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:29:59.938 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019a04b0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:29:59.938 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019a04b0] invalidated after a failed init
+2026-12-24 17:29:59.938 E  loginwindow[10122:10ee3] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:30:00.206 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019b85a0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:30:00.206 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019b85a0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:30:00.206 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019b85a0] invalidated after a failed init
+2026-12-24 17:30:00.206 E  loginwindow[10122:10ee3] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:30:00.318 Df kernel[0:21a] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x900000000 0x4e477a73000042c8
+2026-12-24 17:30:00.337 Df WindowServer[9580:f5b7] [com.apple.SkyLight:default] [ ConnectionDebug ] New conn 0x1ac03, PID 10129 in session 257 on console
+2026-12-24 17:30:00.338 Df WindowServer[9580:f5b7] [com.apple.SkyLight:default] [ ConnectionDebug ] New conn 0x2a903, PID 10128 in session 257 on console
+2026-12-24 17:30:00.344 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff274b04b20] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-24 17:30:00.345 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff274a04d80] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-24 17:30:00.345 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x7ff274a04d80] Channel could not return listener port.
+2026-12-24 17:30:00.346 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019b84b0] invalidated after the last release of the connection object
+2026-12-24 17:30:00.346 A  loginwindow[10122:10e03] (CFOpenDirectory) Closing a node reference
+2026-12-24 17:30:00.347 E  loginwindow[10122:10e03] [com.apple.CFPasteboard:general] Failed to set up CFPasteboardRef 'Apple CFPasteboard general'. Error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:30:00.348 E  loginwindow[10122:10e03] [com.apple.CFPasteboard:general] Failed to set up CFPasteboardRef 'Apple CFPasteboard general'. Error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:30:00.348 Df loginwindow[10122:10e03] (CoreFoundation)     token = 313532612672
+2026-12-24 17:30:00.351 Df loginwindow[10122:10e03] [com.apple.xpc:connection] [0x6000019b85a0] activating connection: mach=true listener=false peer=false name=com.apple.audio.SystemSoundServer-OSX
+2026-12-24 17:30:00.358 E  loginwindow[10122:10e03] [com.apple.CFPasteboard:general] Failed to set up CFPasteboardRef 'Apple CFPasteboard general'. Error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:30:00.358 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[MCXDLauncher(Private) startNetworkChangeThreadTimer:] |      Starting timer
+2026-12-24 17:30:00.358 Df loginwindow[10122:10e03] [com.apple.loginUI:UserController] Notifying clients that there are 1 users
+2026-12-24 17:30:00.380 E  loginwindow[10122:10e03] [com.apple.CFPasteboard:general] Failed to set up CFPasteboardRef 'Apple CFPasteboard general'. Error: <dictionary: 0x7ff84fd96f50> { count = 1, transaction: 0, voucher = 0x0, contents =
+	"XPCErrorDescription" => <string: 0x7ff84fd970e8> { length = 18, contents = "Connection invalid" }
+}
+Invalidation reason: failed at lookup with error 3 - No such process
+2026-12-24 17:30:00.381 Df loginwindow[10122:10e03] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=1
+2026-12-24 17:30:00.394 Df WindowServer[9580:f5b7] [com.apple.SkyLight:default] [ ConnectionDebug ] New conn 0x2a603, PID 10124 in session 257 on console
+2026-12-24 17:30:00.419 Df loginwindow[10122:10e9e] [com.apple.xpc:connection] [0x7ff272811ab0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7ff272f04080.peer[10129].0x7ff272811ab0
+2026-12-24 17:30:00.419 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[SessionAgentCom SACShieldWindowShowing:] | Enter,   sent by pid: 10129, name: SecurityAgent
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWScreenLock setUserSwitchedOut:] | setUserSwitchedOut to: 0
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWScreenLock _updateDefaultDelay] | enter
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport configGracePeriodIfNeeded] | enter
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport gracePeriod] | enter
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] (MobileKeyBag) <private>
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] (MobileKeyBag) <private>
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:LWError] -[LWKeybagSupport gracePeriod] | ERROR | Grace period dictionary is NULL
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport gracePeriod] |   returning: 0
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport configGracePeriodIfNeeded] | current keybag graceperiod setting: 0
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[Login1 isGuestAccount] | enter
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[Login1 isGuestAccount] | isGuestAccount returning = 0
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport shouldMigrateScreenlockPreferencesToUpdatedGracePeriod:] | Enter
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] (MobileKeyBag) <private>
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport deviceConfigurationFlagsFrom:flags:] | Enter
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport deviceConfigurationFlagsFrom:flags:] |      no configDictionary sent
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport deviceConfigurationFlagsFrom:flags:] | returning flags:0, foundAndValid: 0
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport shouldMigrateScreenlockPreferencesToUpdatedGracePeriod:] | oneTimeSSMigrationComplete found, do not migrate lock pref settings
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWKeybagSupport configGracePeriodIfNeeded] |      no grace period changes needed
+2026-12-24 17:30:00.420 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWScreenLock setScreenLockDefaultDelay:] | setScreenLockDefaultDelay to: 0
+2026-12-24 17:30:00.421 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWScreenLock readAskForPasswordSettings] | passwordDelay = 0
+2026-12-24 17:30:00.421 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWAuthServiceManager init] | -[LWAuthServiceManager init]
+2026-12-24 17:30:00.421 Df loginwindow[10122:10e03] (CoreFoundation)     token = 326417514575
+2026-12-24 17:30:00.421 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] -[LWScreenLock _tapToRadarKitIsAvailable]_block_invoke | Tap to Radar is not available
+2026-12-24 17:30:00.467 A  loginwindow[10122:10ee3] (RunningBoardServices) didChangeInheritances
+2026-12-24 17:30:00.601 Df loginwindow[10122:10ee3] [com.apple.xpc:connection] [0x6000019ac1e0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:30:00.601 Df loginwindow[10122:10ee3] [com.apple.xpc:connection] [0x6000019ac1e0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:30:00.601 Df loginwindow[10122:10ee3] [com.apple.xpc:connection] [0x6000019ac1e0] invalidated after a failed init
+2026-12-24 17:30:00.602 E  loginwindow[10122:10e9e] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:30:01.190 Df loginwindow[10122:10e9e] [com.apple.xpc:connection] [0x6000019a04b0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:30:01.190 Df loginwindow[10122:10e9e] [com.apple.xpc:connection] [0x6000019a04b0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:30:01.190 Df loginwindow[10122:10e9e] [com.apple.xpc:connection] [0x6000019a04b0] invalidated after a failed init
+2026-12-24 17:30:01.190 E  loginwindow[10122:10ee3] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:30:02.091 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019b84b0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:30:02.091 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019b84b0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:30:02.091 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019b84b0] invalidated after a failed init
+2026-12-24 17:30:02.091 E  loginwindow[10122:10ee3] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:30:02.136 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp securityAgentUIShown:] | Security Agents UI Shown notification received, gFirstRunAfterBoot:0, gLoginUIUpNotificationPosted:0
+2026-12-24 17:30:02.136 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyMilestone] -[SessionStateMonitor setLoginState:] | ************* login state: LoginwindowUIShown
+2026-12-24 17:30:02.136 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp securityAgentUIShown:] |                 securityAgentUIShown - start calling startKeyboardMonitor if needed
+2026-12-24 17:30:02.136 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[KeyboardSASupport startKeyboardMonitor]_block_invoke | startKeyboardMonitor activating now
+2026-12-24 17:30:02.136 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] -[KeyboardSASupport(Private) InitKeyboardNotifications] | Enter
+2026-12-24 17:30:02.137 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | enter
+2026-12-24 17:30:02.138 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | Keyboard Service added: +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+SenderID:            0x0000000100016533
+Manufacturer:        Razer
+Product:             BlackWidow X: Tenkeyless
+Transport:           USB
+LocationID:          18446744071564165120
+VendorID:            5426
+ProductID:           591
+CountryCode:         0
+PrimaryUsagePage:    1
+PrimaryUsage:        6
+DeviceUsagePairs:   
+    DeviceUsagePage:     1
+    DeviceUsage:         6
+    ---------------------------
+    DeviceUsagePage:     12
+    DeviceUsage:         1
+    ---------------------------
+    DeviceUsagePage:     1
+    DeviceUsage:         128
+    ---------------------------
+    DeviceUsagePage:     1
+    DeviceUsage:         0
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+2026-12-24 17:30:02.138 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] IsVirtualDevice | enter
+2026-12-24 17:30:02.138 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] IsVirtualDevice | isVirtualDevice = 0
+2026-12-24 17:30:02.138 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | HIDSubinterfaceID entry found
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | HIDSubinterfaceID value is 40
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | VendorID entry found
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | VendorID value is 5426
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | ProductID entry found
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | ProductID value is 591
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | CountryCode entry found
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | CountryCode value is 0
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback |    calling copykeyboardtype, productID:591, vendorID:5426, countryCode:0
+2026-12-24 17:30:02.139 A  loginwindow[10122:10e03] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | ktype = 40
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | runActivateSettings:1, loggedIn:0
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | exit
+2026-12-24 17:30:02.139 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | enter
+2026-12-24 17:30:02.140 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | Keyboard Service added: +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+SenderID:            0x00000001000164f3
+Manufacturer:        Razer
+Product:             Razer Basilisk V3
+Transport:           USB
+LocationID:          18446744071563116544
+VendorID:            5426
+ProductID:           153
+CountryCode:         0
+PrimaryUsagePage:    1
+PrimaryUsage:        6
+DeviceUsagePairs:   
+    DeviceUsagePage:     1
+    DeviceUsage:         6
+    ---------------------------
+    DeviceUsagePage:     12
+    DeviceUsage:         1
+    ---------------------------
+    DeviceUsagePage:     1
+    DeviceUsage:         128
+    ---------------------------
+    DeviceUsagePage:     1
+    DeviceUsage:         0
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+2026-12-24 17:30:02.140 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] IsVirtualDevice | enter
+2026-12-24 17:30:02.140 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] IsVirtualDevice | isVirtualDevice = 0
+2026-12-24 17:30:02.140 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | HIDSubinterfaceID entry found
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | HIDSubinterfaceID value is 40
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | VendorID entry found
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | VendorID value is 5426
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | ProductID entry found
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | ProductID value is 153
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | CountryCode entry found
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | CountryCode value is 0
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback |    calling copykeyboardtype, productID:153, vendorID:5426, countryCode:0
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | ktype = 40
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | runActivateSettings:1, loggedIn:0
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | exit
+2026-12-24 17:30:02.141 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | enter
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | Keyboard Service added: +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+SenderID:            0x000000010001650e
+Manufacturer:        Razer
+Product:             Razer Basilisk V3
+Transport:           USB
+LocationID:          18446744071563116544
+VendorID:            5426
+ProductID:           153
+CountryCode:         0
+PrimaryUsagePage:    1
+PrimaryUsage:        6
+DeviceUsagePairs:   
+    DeviceUsagePage:     1
+    DeviceUsage:         6
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] IsVirtualDevice | enter
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] IsVirtualDevice | isVirtualDevice = 0
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | HIDSubinterfaceID entry found
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | HIDSubinterfaceID value is 40
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | VendorID entry found
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | VendorID value is 5426
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | ProductID entry found
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | ProductID value is 153
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | CountryCode entry found
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | CountryCode value is 0
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback |    calling copykeyboardtype, productID:153, vendorID:5426, countryCode:0
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | ktype = 40
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | runActivateSettings:1, loggedIn:0
+2026-12-24 17:30:02.142 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | exit
+2026-12-24 17:30:02.143 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | Keyboard Service added: +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+SenderID:            0x000000010001652d
+Manufacturer:        Razer
+Product:             BlackWidow X: Tenkeyless
+Transport:           USB
+LocationID:          18446744071564165120
+VendorID:            5426
+ProductID:           591
+CountryCode:         0
+PrimaryUsagePage:    1
+PrimaryUsage:        6
+DeviceUsagePairs:   
+    DeviceUsagePage:     1
+    DeviceUsage:         6
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] IsVirtualDevice | enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] IsVirtualDevice | isVirtualDevice = 0
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | HIDSubinterfaceID entry found
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | HIDSubinterfaceID value is 40
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | VendorID entry found
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | VendorID value is 5426
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | ProductID entry found
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | ProductID value is 591
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | CountryCode entry found
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] GetNumberAttribute | CountryCode value is 0
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback |    calling copykeyboardtype, productID:591, vendorID:5426, countryCode:0
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | ktype = 40
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | runActivateSettings:1, loggedIn:0
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:KeyboardSetupAssistant] KeyboardServiceAddedCallback | exit
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] (CoreFoundation)     token = 330712481870
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LWInstallMode installMode] |      previously set, returning original first read value below
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LWInstallMode installMode] | LWInstallMode returning: LoginNotInstalling
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress setupAssistantPhaseWasAdded] | enter, returning: 0
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp securityAgentUIShown:] | Calling to complete progress before transitioning to LWUI
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress completeLoginProgressBar] | enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress loginProgessBarShowing] | enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginProgress loginProgessBarShowing] |    returning: 0
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginTransition init] | Register for Display Configuration Changes
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginTransition setRootUIShowingNotificationReceived:] | enter. inReceived: 1
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp invokeRootUISettings] | Enter
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp removeUIShowObserver] | Removed kSecurityAgentUIShownNotification listener
+2026-12-24 17:30:02.144 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] activateSettings | Enter
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] activateSettings |      Launching activate settings with argArray: (
+)
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] SpawnCommandWithArguments | enter
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] SpawnCommandWithArguments | spawn status = 0, checking wait for completion
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] SpawnCommandWithArguments | Wait for completion = NO, dispatching to clean up process after exit
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp invokeRootUISettings] |                 UI Shown - Activate loginwindow settings (activatesettings)
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[HotKeyManager enableLoginWindowUIHotKeys] | enter
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[HotKeyManager enableLoginWindowUIHotKeys]_block_invoke |   enabling
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[HotKeyManager setScreenCaptureHotKeysEnabled:] | enter, enable: 1
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[HotKeyManager setScreenCaptureHotKeysEnabled:] |   Enabling screen capture
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp invokeRootUISettings] |                 UI Shown - hotkeys on
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ApplicationManager enableLoginWindowAppleEvents] | enter
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp invokeRootUISettings] |                 UI Shown - loginwindow AppleEvents on
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon setAtLoginwindow:] | setAtLoginwindow to 1
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon enableLoginwindowUISSD] | enableLoginwindowUISSD
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon loginForUser:] | loginForUser root
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon _stopEventMonitor] | Enter
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon restartForUser:] | restartForUser, userName == nil:0
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon screenSaverIsRunning] | screenSaverIsRunning returning 0
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon restartForUser:] | no screen saver running, call _idleTimerFired
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon _checkUserIdle] | enter
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon _idleTimerCancel] | enter
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon _checkUserIdle] |           user = root, actualUserIdle = 0.2, targetUserIdle = 1200.0)
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon userSwitchedOut] | userSwitchedOut returning 0
+2026-12-24 17:30:02.146 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon _checkUserIdle] |           ActiveDisplayList count = 1
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] PMDisplaySleepIsBlocked |      intValue for preventIdleDisplaySleep = 0
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] PMDisplaySleepIsBlocked |      intValue for AssertDisplayWake = 0
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] PMDisplaySleepIsBlocked | PMDisplaySleepIsBlocked is NOT blocked
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[ScreenSaverDaemon _checkUserIdle] |      scheduling idle timer in 1199.8s
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp invokeRootUISettings] |                 UI Shown - loginwindow screensaver setup
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp securityAgentUIShown:] |                 session management: signaling session ready if anyone cares (early / needs to be adjusted when CG changes are in
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[SessionOwnerCom signalNewSessionReady] | Enter
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.login:SM_General] +[LFSMSession signalSessionReady]:263: enter
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.login:SM_General] +[LFSMSession signalSessionReady]_block_invoke:266: returned: 0
+2026-12-24 17:30:02.147 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[FirstLoginOptimizer tickleFirstLoginOptimizer:] | Enter
+2026-12-24 17:30:02.148 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LWRestoreVersion _calculateRestoreVersionFromBuild] | build = "24H241", major = "24", minor = "H", daily = "241", supplemental = ""
+2026-12-24 17:30:02.148 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LWRestoreVersion _calculateRestoreVersionFromBuild] | build = "24H241", major = "24", minor = "H", daily = "241", supplemental = ""
+2026-12-24 17:30:02.148 Df loginwindow[10122:10e03] [com.apple.loginwindow.logging:Standard] -[LoginApp securityAgentUIShown:] | Deactivated all AHPs
+2026-12-24 17:30:02.171 Df loginwindow[10122:10ee3] [com.apple.loginwindow.logging:Standard] SpawnCommandWithArguments_block_invoke | Exited with status: 0
+2026-12-24 17:30:02.204 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=0,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.204 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_vert_lpf_spc fc=fc_generic=0,fc_texcoord_count0=0,fc_texcoord_count1=0,fc_vertex_layout=0
+2026-12-24 17:30:02.222 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 544 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.222 Df WindowServer[9580:10c34] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_framebuffer_fetch=0,fc_generic=1,fc_has_asg_77_weights=1,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=1,fc_has_color_cube1=1,fc_has_color_params=1,fc_has_color_trc0=1,fc_has_color_trc1=1,fc_has_gamma_luts=1,fc_has_image_0A=1,fc_has_image_0B=1,fc_has_image_0C=1,fc_has_image_1A=1,fc_has_image_1B=1,fc_has_image_1C=1,fc_has_lod_bias=1,fc_has_lut_tex=1,fc_has_noise_scale=1,fc_has_noise_tex=1,fc_has_ycbcr_matrix=1,fc_vertex_layout=0
+2026-12-24 17:30:02.222 Df WindowServer[9580:10c34] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_vert_lpf_gen fc=fc_base_color=1,fc_generic=1,fc_vertex_layout=0
+2026-12-24 17:30:02.223 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 1120 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.223 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: initStandinWithDevice: importing 4096 bytes through Shared no-copy (call 1)
+2026-12-24 17:30:02.223 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: -[NVGMTLTexture setResponsibleProcess:10129]: memory stays charged to this process (NVGA has no transfer); logged once
+2026-12-24 17:30:02.223 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=21,fc_image_function<…>
+2026-12-24 17:30:02.223 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_vert_lpf_spc fc=fc_generic=0,fc_texcoord_count0=1,fc_texcoord_count1=0,fc_vertex_layout=0
+2026-12-24 17:30:02.243 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 1408 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Ialp (0x7ff3b9998a00), depth-stencil 0x0
+2026-12-24 17:30:02.243 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.261 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 2048 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TcimXc_Isrc (0x7ff3b99a8600), depth-stencil 0x0
+2026-12-24 17:30:02.261 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: initStandinWithDevice: importing 4096 bytes through Shared no-copy (call 2)
+2026-12-24 17:30:02.262 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: buffer texture by the copy route (first: format 1, 25x19, offset 256, bytesPerRow 64; alias refused: the driver lays this linear image out with rows of 128 bytes at offset 0, not 64 at 0 (VK_EXT_image_drm_format_modifier would let the pitch be given))
+2026-12-24 17:30:02.262 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 2688 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Ialp (0x7ff3b9998a00), depth-stencil 0x0
+2026-12-24 17:30:02.262 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 48 indices of type 0 at offset 4608 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.262 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function downsample_4_frag_lpf fc=-
+2026-12-24 17:30:02.262 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function downsample_blur_vert_lpf fc=-
+2026-12-24 17:30:02.265 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 5248 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tds4_Isrc (0x7ff3bc06f400), depth-stencil 0x0
+2026-12-24 17:30:02.265 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 48 indices of type 0 at offset 7168 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.265 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function narrow_blur_11_frag_lpf fc=-
+2026-12-24 17:30:02.268 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 7808 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tn11_Isrc (0x7ff3b99c8c00), depth-stencil 0x0
+2026-12-24 17:30:02.268 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 8384 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.268 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 48 indices of type 0 at offset 9952 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.268 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 10592 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tn11_Isrc (0x7ff3b99c8c00), depth-stencil 0x0
+2026-12-24 17:30:02.268 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.287 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 11232 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_TsplXc_Isrc (0x7ff3b99ece00), depth-stencil 0x0
+2026-12-24 17:30:02.288 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.307 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 11488 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Isrc (0x7ff3bc077600), depth-stencil 0x0
+2026-12-24 17:30:02.307 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: initStandinWithDevice: importing 4096 bytes through Shared no-copy (call 3)
+2026-12-24 17:30:02.310 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 12128 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Isrc (0x7ff3bc077600), depth-stencil 0x0
+2026-12-24 17:30:02.310 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: initStandinWithDevice: importing 4096 bytes through Shared no-copy (call 4)
+2026-12-24 17:30:02.310 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 12352 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Isrc (0x7ff3bc077600), depth-stencil 0x0
+2026-12-24 17:30:02.311 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 12576 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Ialp (0x7ff3b9998a00), depth-stencil 0x0
+2026-12-24 17:30:02.311 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 48 indices of type 0 at offset 14496 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.311 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 15136 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tds4_Isrc (0x7ff3bc06f400), depth-stencil 0x0
+2026-12-24 17:30:02.311 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 48 indices of type 0 at offset 17056 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.311 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function narrow_blur_23_frag_lpf fc=-
+2026-12-24 17:30:02.314 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 17696 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tn23_Isrc (0x7ff3bc091200), depth-stencil 0x0
+2026-12-24 17:30:02.314 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 18272 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.314 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 48 indices of type 0 at offset 19840 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.314 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 20480 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tn23_Isrc (0x7ff3bc091200), depth-stencil 0x0
+2026-12-24 17:30:02.314 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 21120 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_TsplXc_Isrc (0x7ff3b99ece00), depth-stencil 0x0
+2026-12-24 17:30:02.314 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 21376 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Isrc (0x7ff3bc077600), depth-stencil 0x0
+2026-12-24 17:30:02.314 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 21952 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.357 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: newBufferWithBytesNoCopy (66355200 bytes at 0x1879e5000): read only, shared: copied once; region 0x1879e5000+0x3f48000 prot 0x1 share mode 5 pager 0
+2026-12-24 17:30:02.357 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=1,fc_has_noise_tex=1,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=1,fc_image_function1<…>
+2026-12-24 17:30:02.367 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 22272 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_TimgXcn_Ixrg (0x7ff3bc0b6600), depth-stencil 0x0
+2026-12-24 17:30:02.367 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=49,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=0,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.374 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 22496 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_BdsoXc (0x7ff3bc0b8400), depth-stencil 0x0
+2026-12-24 17:30:02.375 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=50,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=0,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.382 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 22720 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_BlsoXc (0x7ff3b9a03c00), depth-stencil 0x0
+2026-12-24 17:30:02.383 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=30,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=1,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=1,fc_has_noise_tex=1,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.391 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 22944 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_TimgBdrkXcn_IsrcCrd (0x7ff3b9a0ca00), depth-stencil 0x0
+2026-12-24 17:30:02.392 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=42,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=0,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.399 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 23456 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_BvcmXc (0x7ff3ba8ff800), depth-stencil 0x0
+2026-12-24 17:30:02.400 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 23712 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Isrc (0x7ff3bc077600), depth-stencil 0x0
+2026-12-24 17:30:02.400 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function downsample_8_frag_lpf fc=-
+2026-12-24 17:30:02.413 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 54 indices of type 0 at offset 25888 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tds8_Isrc (0x7ff3bb8ffe00), depth-stencil 0x0
+2026-12-24 17:30:02.413 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 24 indices of type 0 at offset 26784 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.413 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 24 indices of type 0 at offset 27616 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.414 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=38,fc_image_function<…>
+2026-12-24 17:30:02.421 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 28160 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tc3sXc_Idst (0x7ff3b9a1ca00), depth-stencil 0x0
+2026-12-24 17:30:02.421 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 48 indices of type 0 at offset 30080 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.421 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function narrow_blur_7_frag_lpf fc=-
+2026-12-24 17:30:02.423 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 30720 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tnb7_Isrc (0x7ff3bc0c1400), depth-stencil 0x0
+2026-12-24 17:30:02.423 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 31360 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tnb7_Isrc (0x7ff3bc0c1400), depth-stencil 0x0
+2026-12-24 17:30:02.424 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 32000 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Ialp (0x7ff3b9998a00), depth-stencil 0x0
+2026-12-24 17:30:02.424 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=1,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=2,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.424 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_vert_lpf_spc fc=fc_generic=0,fc_texcoord_count0=1,fc_texcoord_count1=1,fc_vertex_layout=0
+2026-12-24 17:30:02.433 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 32640 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TmuaXc_Isrc_Isrc (0x7ff3bc0d5600), depth-stencil 0x0
+2026-12-24 17:30:02.433 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 33280 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Ialp (0x7ff3b9998a00), depth-stencil 0x0
+2026-12-24 17:30:02.433 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=38,fc_image_function<…>
+2026-12-24 17:30:02.438 Df kernel[0:21a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3a00000000 0x2
+2026-12-24 17:30:02.441 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 33792 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tc4pXc_Idst (0x7ff3b9a35c00), depth-stencil 0x0
+2026-12-24 17:30:02.441 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.443 Df kernel[0:21a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4000000000 0x2
+2026-12-24 17:30:02.443 Df kernel[0:21a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x4200000000 0x2
+2026-12-24 17:30:02.448 Df kernel[0:21a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6100000000 0x2
+2026-12-24 17:30:02.449 Df kernel[0:21a] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6400000000 0x2
+2026-12-24 17:30:02.449 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 34432 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TvcmXc_Isrc (0x7ff3b9a52e00), depth-stencil 0x0
+2026-12-24 17:30:02.450 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 54 indices of type 0 at offset 36608 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tds8_Isrc (0x7ff3bb8ffe00), depth-stencil 0x0
+2026-12-24 17:30:02.450 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 24 indices of type 0 at offset 37504 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.450 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 24 indices of type 0 at offset 38336 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.450 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 38880 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tc3sXc_Idst (0x7ff3b9a1ca00), depth-stencil 0x0
+2026-12-24 17:30:02.450 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 48 indices of type 0 at offset 40800 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.450 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 41440 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tnb7_Isrc (0x7ff3bc0c1400), depth-stencil 0x0
+2026-12-24 17:30:02.450 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 42080 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tnb7_Isrc (0x7ff3bc0c1400), depth-stencil 0x0
+2026-12-24 17:30:02.451 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 42720 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Ialp (0x7ff3b9998a00), depth-stencil 0x0
+2026-12-24 17:30:02.451 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 43360 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TmuaXc_Isrc_Isrc (0x7ff3bc0d5600), depth-stencil 0x0
+2026-12-24 17:30:02.451 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 44000 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Ialp (0x7ff3b9998a00), depth-stencil 0x0
+2026-12-24 17:30:02.451 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 44512 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tc4pXc_Idst (0x7ff3b9a35c00), depth-stencil 0x0
+2026-12-24 17:30:02.451 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 45152 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TvcmXc_Isrc (0x7ff3b9a52e00), depth-stencil 0x0
+2026-12-24 17:30:02.460 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 24 indices of type 0 at offset 46368 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_TimgXc_Isrc (0x7ff3bd0c1000), depth-stencil 0x0
+2026-12-24 17:30:02.460 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: newBufferWithBytesNoCopy (86016 bytes at 0x117842000): read only, shared: copied once; region 0x117842000+0x15000 prot 0x1 share mode 5 pager 0
+2026-12-24 17:30:02.460 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 47040 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Isrc (0x7ff3bc077600), depth-stencil 0x0
+2026-12-24 17:30:02.460 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=1,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=2,fc_image_function0=10,fc_image_function<…>
+2026-12-24 17:30:02.469 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 24 indices of type 0 at offset 47904 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_TbdsXc_Icir_Isrc (0x7ff3b9a59000), depth-stencil 0x0
+2026-12-24 17:30:02.469 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 6 indices of type 0 at offset 48192 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRABsovXb_TimgXc_Isrc (0x7ff3bc077600), depth-stencil 0x0
+2026-12-24 17:30:02.469 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 24 indices of type 0 at offset 49408 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_TimgXc_Isrc (0x7ff3bd0c1000), depth-stencil 0x0
+2026-12-24 17:30:02.469 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 54 indices of type 0 at offset 51616 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Tds8_Isrc (0x7ff3bb8ffe00), depth-stencil 0x0
+2026-12-24 17:30:02.469 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: drawIndexed: prim 3, 24 indices of type 0 at offset 52512 (%4 = 0), buffer NVGMTLBuffer length 262144 storage 1, instances 1, baseVertex 0, baseInstance 0, core yes; pipeline com.apple.coreanimation.PBGRAXb_Xc (0x7ff3b998f800), depth-stencil 0x0
+2026-12-24 17:30:02.469 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=38,fc_image_function<…>
+2026-12-24 17:30:02.477 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=38,fc_image_function<…>
+2026-12-24 17:30:02.485 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=5,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=2,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.513 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=10,fc_image_function<…>
+2026-12-24 17:30:02.531 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=31,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=10,fc_image_function<…>
+2026-12-24 17:30:02.540 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=1,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=1,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=1,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=2,fc_image_function0=11,fc_image_function<…>
+2026-12-24 17:30:02.560 Df WindowServer[9580:f5b7] [com.apple.SkyLight:default] [ ConnectionDebug ] New conn 0x21d03, PID 10125 in session 257 on console
+2026-12-24 17:30:02.571 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=0,fc_image_function0=0,fc_image_function1<…>
+2026-12-24 17:30:02.571 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_vert_lpf_spc fc=fc_generic=0,fc_texcoord_count0=0,fc_texcoord_count1=0,fc_vertex_layout=1
+2026-12-24 17:30:02.580 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=5,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=1,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=1,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=21,fc_image_function<…>
+2026-12-24 17:30:02.592 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function narrow_blur_19_frag_lpf fc=-
+2026-12-24 17:30:02.611 Df kernel[0:21a] (NVGAccelerator) NVGA: diag: head scans a new plane (rm<<32|block, flags) 0x700000000 0x4e477ab0000042cb
+2026-12-24 17:30:02.783 Df WindowServer[9580:10b88] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function fixed_frag_lpf_cpf fc=fc_attachment_count=1,fc_blend_function=59,fc_clamp_color=0,fc_color_inputs0=0,fc_color_inputs1=0,fc_color_opaque0=0,fc_color_opaque1=0,fc_color_opcodes0=0:0:0:0,fc_color_opcodes1=0:0:0:0,fc_color_opcodes_ext0=0:0,fc_color_opcodes_ext1=0:0,fc_coord_function0=0,fc_coord_function1=0,fc_debug_xr=0,fc_dest_count=0,fc_dest_index=0,fc_destination_function=0,fc_extended_range=0,fc_filter0=0,fc_filter1=0,fc_framebuffer_fetch=0,fc_generic=0,fc_has_asg_77_weights=0,fc_has_attachment_0=0,fc_has_attachment_1=0,fc_has_attachment_2=0,fc_has_color_cube0=0,fc_has_color_cube1=0,fc_has_color_params=0,fc_has_color_trc0=0,fc_has_color_trc1=0,fc_has_edr_factor=0,fc_has_gamma_luts=0,fc_has_hdr_scale=0,fc_has_image_0A=0,fc_has_image_0B=0,fc_has_image_0C=0,fc_has_image_1A=0,fc_has_image_1B=0,fc_has_image_1C=0,fc_has_lod_bias=0,fc_has_lut_tex=0,fc_has_noise_scale=0,fc_has_noise_tex=0,fc_has_premultiply=0,fc_has_ycbcr_matrix=0,fc_image_count=1,fc_image_function0=10,fc_image_function<…>
+2026-12-24 17:30:03.394 Df loginwindow[10122:10ee3] [com.apple.xpc:connection] [0x60000198c2d0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:30:03.394 Df loginwindow[10122:10ee3] [com.apple.xpc:connection] [0x60000198c2d0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:30:03.394 Df loginwindow[10122:10ee3] [com.apple.xpc:connection] [0x60000198c2d0] invalidated after a failed init
+2026-12-24 17:30:03.394 E  loginwindow[10122:10e07] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
+2026-12-24 17:30:04.229 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #41344: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 17:30:05.377 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019a40f0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-12-24 17:30:05.377 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019a40f0] failed to do a bootstrap look-up: xpc_error=[3: No such process]
+2026-12-24 17:30:05.377 Df loginwindow[10122:10e07] [com.apple.xpc:connection] [0x6000019a40f0] invalidated after a failed init
+2026-12-24 17:30:05.377 E  loginwindow[10122:10ee3] [com.apple.launchservices:csui] Process unable to access CoreServicesUIAgent via kLSCoreServicesUIAgentXPCName name.
