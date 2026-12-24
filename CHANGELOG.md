@@ -25,7 +25,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 ## 24-dic-2026: reinicio26
 
-- El sonido por HDMI funciona (NMHDA con INTx, activado por pasos).
+- El sonido por HDMI funciona (NMHDA con INTx, activado por pasos). Su encendido automático va en el paquete siguiente, sin validar.
 - `revcpu=0` en los boot-args: se acaban los cierres por `hash_mismatch` del 23-dic; la causa era RestrictEvents, no el driver.
 - Dormir y despertar: la GPU despierta bien. Pantalla apagada/encendida, gamma, vídeo y cambio de Hz, bien.
 - Tanda 82 PASS, 1 FAIL (`mpslanczos`), 12 SKIP, 0 Xid.
