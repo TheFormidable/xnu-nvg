@@ -70,7 +70,8 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 | Ollama **sin modificar** (`v0.40.25`): `ollama`, `llama-server` y `llama-quantize` | Sin probar | Compila (43 min) | Sin probar |
 | El ejemplo para **sm_120a**, con clang 23.1.7 ([código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120)) | Compila | Compila | Compila y **pasa en la tarjeta** con su código sm_120: 1 048 576 valores iguales, también con la compilación de PTX desactivada |
 | llama.cpp **sin modificar** para sm_120a, con clang 23.1.7 | Compila | Compila (38 min) | Compila (19 min con 3 trabajos) y **pasa en la tarjeta** con la compilación de PTX desactivada: `test-backend-ops` 24 832 de 24 832 (8,5 min) y Qwen3.5-9B Q4_K_M, con 31 de 33 capas en la tarjeta, a 37,5 t/s. Una vez |
-| El ejemplo y la parte de tarjeta de llama.cpp para sm_120a, con clang 20.1.7 | Compilan | Sin comprobar | **No validado físicamente** |
+| El ejemplo y llama.cpp **sin modificar** para sm_120a, con clang 20.1.7 | Compilan el ejemplo y la parte de tarjeta de llama.cpp | Compilan (llama.cpp entero, 41 min) | **No validado físicamente** |
+| [Basalt](#basalt-experimental) (`f570e79`) **con un parche**, para sm_120, con clang 23.1.7 (experimental) | Compilan los tres archivos comprobados | Sin probar | Compila, y en la tarjeta **escribe texto** con un modelo de 34 GB. Con fallos abiertos y sin cifra de velocidad |
 
 En el Mac de GitHub, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
 
@@ -78,7 +79,7 @@ En el Mac con la tarjeta (driver 620.85.02) esta guía se repitió entera desde 
 
 El mismo día se actualizaron nuestros módulos del kernel (el driver de NVIDIA es el mismo) y, tras reiniciar, las tres pruebas de la tarjeta se repitieron con lo ya compilado: el ejemplo pasó de las dos formas, `test-backend-ops` dio otra vez 24 832 de 24 832 (13,6 min) y Qwen generó con 31/33 capas a 38,3 t/s. Ningún Xid. Son dos corridas de cada prueba de tarjeta y una sola de preparar y compilar. Las dos velocidades (39,9 y 38,3 t/s) son de una corrida cada una, la segunda con otra compilación en marcha en el Mac: no sirven para comparar arranques, y ninguna se comparó con la de la ruta manual.
 
-**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
+**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
 ## Qué está validado en la tarjeta
 
@@ -133,7 +134,7 @@ NVG_CUDA_LLVM=20.1.7 ~/xnu-nvg/tools/xnvg-cuda setup        # una vez; o 23.1.7
 - **Estado (23-dic-2026).** En el Mac con la RTX 5050, el ejemplo compilado para sm_120a con clang 23.1.7 lleva código sm_120 y su PTX, y **pasa en la tarjeta**: 1 048 576 valores iguales a los de la CPU. Lo que corre es ese código: con `CUDA_DISABLE_PTX_JIT=1` pasa igual, y el mismo ejemplo compilado para sm_90 es rechazado con el error 223. Además, la caché de núcleos compilados del driver (`~/.nv`) ganó un archivo la primera vez que se ejecutó el de sm_90 y ninguno con el de sm_120a. Una corrida de cada caso, sin Xid. En un ejemplo tan pequeño no se nota en el tiempo (1,2 a 1,4 s todos). El clang 23.1.7 era el que `setup` había instalado en otro clon de ese Mac.
 - **Un motor entero.** llama.cpp sin modificar (`b4db4ebf`), compilado para sm_120a con ese clang en el mismo Mac (`-DCMAKE_CUDA_ARCHITECTURES=120`; 19 min con 3 trabajos): sus 166 archivos de tarjeta llevan código sm_120 y su PTX (versión 8.8, sm_120a). En la RTX 5050, con `CUDA_DISABLE_PTX_JIT=1`, `test-backend-ops` da 24 832 de 24 832 (8,5 min) y Qwen3.5-9B Q4_K_M genera con 31 de 33 capas a 37,5 t/s. Ningún Xid. Una corrida.
 - **Qué se gana: el primer arranque.** El llama.cpp de sm_90, con la caché de núcleos vacía (`CUDA_CACHE_PATH=una-carpeta-nueva` delante del programa), tardó 62,4 s en la primera evaluación (los 10 tokens de la pregunta) y 69,8 s en total; el driver dejó en esa carpeta 17 archivos (25 MB) de núcleos compilados. El de sm_120a, que no compila nada (`CUDA_DISABLE_PTX_JIT=1`), 0,12 s y 6,6 s con la misma pregunta. Esa espera es la de la primera vez que el driver ve esos núcleos; después los toma de su caché (`~/.nv`). Al generar no se ve diferencia: 37,5 t/s, frente a los 38 a 40 medidos otros días con sm_90 y las mismas capas. Una corrida de cada caso, y la de sm_90 fue con 33 capas en vez de 31 por un error del guion de prueba (la tarjeta quedó con 717 MiB libres): sus 17,3 t/s no sirven para comparar velocidades.
-- En el Mac de GitHub, con clang 23.1.7, pasan `setup`, el ejemplo para sm_120a y llama.cpp sin modificar para sm_120 (38 min). En la nube (Linux, con el compilador de NVIDIA) compilan además, con clang 20.1.7, el ejemplo para sm_120a y la parte de tarjeta de llama.cpp. **No validado físicamente:** lo hecho con clang 20.1.7 no se ha ejecutado en la tarjeta.
+- En el Mac de GitHub pasan, con clang 23.1.7 y con clang 20.1.7, `setup`, el ejemplo para sm_120a y llama.cpp sin modificar para sm_120 (38 y 41 min). En la nube (Linux, con el compilador de NVIDIA) compilan también, con clang 20.1.7, el ejemplo para sm_120a y la parte de tarjeta de llama.cpp. **No validado físicamente:** lo hecho con clang 20.1.7 no se ha ejecutado en la tarjeta.
 
 ## Cómo se portó cada motor
 
@@ -211,9 +212,58 @@ CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X github.com/ollama/ollama/ver
 
 La última línea de flags (`-DGGML_NATIVE=OFF` y las de AVX) hace que lo compilado sirva en cualquier procesador con AVX2 y no solo en el que compila. Así lo compila [`motores.yml`](../.github/workflows/motores.yml) en el Mac de GitHub (43 min, Go 1.27), y los tres programas arrancan allí fuera de su árbol de compilación. Cargar un modelo con él está **sin probar**, con tarjeta y sin ella.
 
+### Basalt (experimental)
+
+[Basalt](https://github.com/jesdga95/basalt) (licencia MIT) es un motor hecho solo para las tarjetas de la serie RTX 50 (sm_120). Sus autores lo publican para Linux y Windows, con CUDA 13; no tiene versión para macOS. Aquí se ha portado su código del 22-dic-2026 (commit `f570e79`, algo posterior a la versión 0.11.0) con dos de sus modelos: Qwen4-35B-A3B (`qwen4exp`), que es el que se ha ejecutado, y `gemma4`, que solo se ha compilado. Es el único motor de esta guía que no se puede compilar para sm_90: necesita el [código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120), con clang 23.1.7.
+
+**Estado (23-dic-2026): compila y escribe texto en la RTX 5050, pero todavía no funciona como debe.** Hay fallos abiertos, no hay cifra de velocidad y el parche del puerto no está publicado. Se apunta aquí porque enseña qué pide un motor escrito para sm_120.
+
+Así se compiló en el Mac (unos 32 min con 4 trabajos, del primer archivo al último y con algún reintento por medio):
+
+```sh
+NVG_TOOLKIT_NO_EXTRAS=1 NVG_CUDA_LLVM=23.1.7 ~/xnu-nvg/tools/xnvg-cuda setup
+git clone https://github.com/jesdga95/basalt && cd basalt && git checkout f570e79    # el commit que se usó
+git apply ../basalt-0.11.0-macos.patch                                                # el parche del puerto (sin publicar)
+~/xnu-nvg/tools/xnvg-cuda cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120 \
+  -DBASALT_MODELS="qwen4exp;gemma4" -DBASALT_PYTHON_ENV=OFF -DCMAKE_CUDA_FLAGS=-DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH
+~/xnu-nvg/tools/xnvg-cuda cmake --build build --target basalt basalt-bench -j 4      # los deja en bin/
+```
+
+La última opción de `cmake` (`-DCMAKE_CUDA_FLAGS=...`) hace falta desde que `xnvg-cuda` para los núcleos con `__cluster_dims__`. El Mac se compiló antes de ese cambio, sin ella. Con ella se han compilado en la nube (Linux, clang 23.1.7) los tres archivos de Basalt que tienen esos núcleos, y sin ella los tres paran con el aviso; el motor entero no se ha vuelto a compilar así. El parche entra igual de limpio sobre la etiqueta `v0.11.0`. Con `-DBUILD_TESTING=ON` se compilan además sus pruebas.
+
+Qué hubo que cambiar (38 archivos en el parche, y algunos arreglos después):
+
+| Cambio | Por qué |
+| --- | --- |
+| clang 23.1.7 y `-DCMAKE_CUDA_ARCHITECTURES=120` | Basalt usa grupos de bloques (`cooperative_groups::this_cluster`) y otras cosas de sm_120. Con clang 20.1.7 no compila: para él esos grupos no existen |
+| La forma del grupo, dada al lanzar, en sus 6 núcleos con `__cluster_dims__` (3 archivos) | clang no lleva esa orden al código de tarjeta ([diferencias](#diferencias-entre-nvcc-y-clang)). Sin esto, uno de los núcleos daba Xid 13 |
+| Una capa para macOS en `src/platform/` (unas 300 líneas: procesador, memoria, archivos, procesos, librerías dinámicas, memoria compartida) | Basalt solo trae las de Linux y Windows |
+| CMake: el runtime de CUDA compartido (`CUDA::cudart`), sin la comprobación de `nvcc --version`, la ruta de cuBLAS (`rpath`) y una prueba menos | Nuestro árbol no trae el runtime estático, el compilador es clang, y esa prueba pide la opción `--wrap` del enlazador de GNU |
+| `cudaMemcpyBatchAsync` y `cudaGraphAddNode` con la firma de CUDA 12, tras `#if CUDART_VERSION >= 13000` | Basalt está escrito para CUDA 13 y nuestro toolkit es el 12.9. De CUDA 13 no hizo falta nada más: al arrancar dice `CUDA driver 13.5 / runtime 12.9` |
+| PTX escrito a mano: `%%globaltimer` en vez de `%globaltimer`, la instrucción `atom` en vez de `__nv_atomic_fetch_add`, y operandos `constexpr` pasados a variables normales | Diferencias de clang con `nvcc` ([más abajo](#diferencias-entre-nvcc-y-clang)) |
+| C++: un sustituto de `std::atomic<std::shared_ptr>`, `std::atomic_ref` sobre un dato `const`, `std::min` y `std::max` con el tipo escrito, y `strtod` | La biblioteca de C++ de macOS (libc++) no es la de GCC |
+| Una prueba, `gqa_attn_parity` | Sus resultados guardados dependen del orden en que la biblioteca de GCC saca los números al azar |
+
+Lo que se ha visto en la RTX 5050 (23-dic, driver 620.85.02, una corrida de cada cosa):
+
+- **Compila entero.** `basalt` (267 MB) y `basalt-bench` llevan 136 módulos de PTX 8.8: 116 para sm_120 y 20 para sm_120a.
+- **Su capa de macOS pasa sus ocho pruebas** (`platform_*_test`), que no usan la tarjeta.
+- **Reconoce el equipo.** `basalt-bench --hardware` termina bien: RTX 5050 en PCIe 3.0 x8, 6,7 GB/s de la memoria a la tarjeta.
+- **De las nueve pruebas de núcleos que se lanzaron, seis terminan bien** (`hc8`, `dense_ops`, `row_norm`, `logprobs`, `i8p_head` y `mid_chain`), ya con la forma del grupo dada al lanzar. Ningún Xid.
+- **Escribe texto con un modelo que no cabe en la tarjeta.** Con Qwen4-35B-A3B en NVFP4 (un archivo de 34,4 GB; la tarjeta tiene 8 GB y el motor deja entre 14 y 15 GiB del modelo en la RAM), a la pregunta «Explain how a B-tree differs from an LSM tree…» respondió 160 tokens de texto correcto, en los dos modos probados. Ningún Xid en el registro de esa corrida.
+
+Lo que falla o falta:
+
+- **El borrador casi nunca acierta.** Basalt saca su velocidad de adelantar varios tokens con un modelo pequeño (el «borrador») y comprobarlos de una vez. En esa corrida acertó 2 de 163 y 4 de 1065, y las dos respuestas se separan en el token 38. La corrida es anterior al arreglo de los grupos de bloques y no se ha repetido: tras el arreglo solo se recompilaron las pruebas, no `basalt` ni `basalt-bench`.
+- **Sin cifra de velocidad.** Con el borrador fallando salieron 32 y 22 tokens por segundo, y 19 y 78 s hasta el primer token. No miden el motor ni se pueden comparar con lo que Basalt publica en Linux.
+- **Las otras tres no dan el resultado exacto**, que es lo que exigen (comparan byte a byte). `gdn_seg_split`: su salida en coma flotante se aparta como mucho 1,3 × 10⁻⁷ del valor mayor, que es redondeo; en 9 comparaciones cambian también sus salidas de 16 bits o cuantizadas, sin medir cuánto. `dec_gdn`: un byte distinto en 57 comparaciones, sin medir. `gqa_attn`: coincide su parte de int8 y falla el conjunto, sin medir. No se sabe la causa. Las dos primeras usan núcleos con grupos, y todos sus lanzamientos dan ya la forma del grupo.
+- **Cargar ese modelo colgó el escritorio.** Basalt fija en la RAM unos 15 GiB. Con los módulos del kernel de ese día, eso bloqueó WindowServer unos 40 s y macOS cerró la sesión. El fallo es de nuestro driver, no de Basalt, y tiene arreglo; la carga no se ha repetido todavía con el arreglo puesto. El guion de prueba pide 19 GiB de RAM libres y 5,5 GiB libres en la tarjeta.
+- **Sin probar:** el servidor, los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos que el arreglo no toca) y el entorno de Python (`-DBASALT_PYTHON_ENV=OFF`).
+- **El parche no está publicado** ni se ha propuesto a los autores de Basalt.
+
 ### Con la forma sencilla
 
-llama.cpp y Ollama compilan así sin cambios. PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
+llama.cpp y Ollama compilan así sin cambios, y Basalt con su parche. PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
 
 ## Repartir lo compilado
 
@@ -300,7 +350,10 @@ En el código:
   cudaLaunchKernelEx(&cfg, nucleo, argumentos...);
   ```
 
-  Lo comprueba `native/cuda/tools/test_cluster_dims.sh` con el clang del árbol. En la RTX 5050 (23-dic, una corrida, clang 23.1.7) se ha visto funcionar con dos núcleos de otro motor: uno que sin la forma del grupo daba Xid 13 pasa así su prueba contra la referencia, y el otro termina bien. Ningún Xid. No es una validación completa: otras pruebas de ese motor fallan todavía, y no se ha mirado si tiene relación.
+  Lo comprueba `native/cuda/tools/test_cluster_dims.sh` con el clang del árbol. En la RTX 5050 (23-dic, una corrida, clang 23.1.7) se ha visto funcionar con dos núcleos de [Basalt](#basalt-experimental): uno que sin la forma del grupo daba Xid 13 pasa así su prueba contra la referencia, y el otro termina bien. Ningún Xid. No es una validación completa: otras tres pruebas suyas no dan todavía el resultado exacto, sin causa conocida. Los grupos piden además clang 23.1.7: con el 20.1.7, `cooperative_groups::this_cluster` no existe.
+- PTX escrito a mano (`asm`): un `%` que no marca un operando se escribe `%%` (`%%globaltimer`). `nvcc` acepta `%globaltimer`; clang no.
+- `__nv_atomic_fetch_add` y los demás `__nv_atomic_*` solo existen en `nvcc`. Basalt lo sustituyó por la instrucción de PTX, escrita a mano: `asm volatile("atom.acq_rel.gpu.global.add.s32 %0, [%1], %2;" : "=r"(antes) : "l"(puntero), "r"(1) : "memory")`.
+- Un operando de `asm` que sea una variable local `constexpr`: clang 23.1.7 puede rechazarlo («reference to local variable … declared in enclosing function»). Con una variable normal compila. Visto al compilar Basalt; en un ejemplo pequeño no se ha reproducido.
 - PTX: clang 19 escribe la versión 8.5. Lo que pida 8.6 o instrucciones de Blackwell (TMA, FP4) necesita una ruta alternativa, o el clang 20.1.7 (PTX 8.7, sm_120a): ver [Arquitectura de la tarjeta](#arquitectura-de-la-tarjeta).
 - CMake dice `Detecting CUDA compiler ABI info - failed`. Es lo esperado y no afecta: esa prueba enlaza el runtime estático de NVIDIA, que no tenemos.
 - clang avisa más que `nvcc`. En llama.cpp salen miles de `-Wpass-failed` (un `#pragma unroll` que no puede aplicar); son avisos, no errores.
