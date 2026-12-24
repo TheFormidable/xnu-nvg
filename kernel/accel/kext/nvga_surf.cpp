@@ -232,6 +232,14 @@ static void sys_host_unwire(void *ctx, uint64_t cookie)
     if (md) md->complete(kIODirectionInOut);
 }
 
+// H1: one reference never given back, so that the descriptor (and its parent) outlives the plane and stays wired.
+static void sys_host_keep(void *ctx, uint64_t cookie)
+{
+    (void) ctx;
+    IOMemoryDescriptor *md = (IOMemoryDescriptor *) (uintptr_t) cookie;
+    if (md) md->retain();
+}
+
 // A1 (docs/A1-pageoff-sin-cerrojo.md): the copy engine's own lock, recursive, so that a page-off may copy without the
 // family's lock while every other copy-engine user still runs under both (order: family, then this one).
 static IORecursiveLock *g_ce_lock;
@@ -428,6 +436,7 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
     uint32_t host = 1;
     if (!(PE_parse_boot_argn("nvgahost", &host, sizeof host) && host == 0)) {
         sys.host_pages = sys_host_pages; sys.host_pages_done = sys_host_pages_done; sys.host_unwire = sys_host_unwire;
+        sys.host_keep = sys_host_keep;
     }
     s->open_status = nvga_rm_open(&s->rm, &s->ptrs, 0, s->bus, s->slot, s->function, &sys);
     s->rm_open = s->open_status == 0;

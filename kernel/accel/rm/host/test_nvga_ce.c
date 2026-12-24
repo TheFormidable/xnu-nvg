@@ -549,7 +549,7 @@ static struct nvg_rm_ptrs PTRS = { .abi = NVG_RM_PTRS_ABI, .size = sizeof(struct
 static int lock_depth, lock_max, lock_takes;
 static void s_lock(void *c) { (void)c; lock_takes++; if (++lock_depth > lock_max) lock_max = lock_depth; }
 static void s_unlock(void *c) { (void)c; lock_depth--; }
-static struct nvga_rm_sys SYSI = { 0, s_copy, s_log, s_now, s_wake, s_sleep, s_lock, s_unlock, 0, 0, 0 };
+static struct nvga_rm_sys SYSI = { 0, s_copy, s_log, s_now, s_wake, s_sleep, s_lock, s_unlock, 0, 0, 0, 0 };
 static struct nvga_rm RM;
 static struct nvga_backend BE;
 /* PA4: SYS as the plane's wired pages */
@@ -568,7 +568,9 @@ static uint32_t s_host_pages(void *c, uint64_t cookie, const uint64_t **phys, ui
 }
 static void s_host_done(void *c, const uint64_t *phys, uint64_t n) { (void) c; (void) n; host_lists--; free((void *) phys); }
 static void s_host_unwire(void *c, uint64_t cookie) { (void) c; CHECK(cookie == 0x5000); host_unwires++; }
-static struct nvga_rm_sys SYSH = { 0, s_copy, s_log, s_now, s_wake, s_sleep, s_lock, s_unlock, s_host_pages, s_host_done, s_host_unwire };
+static unsigned host_keeps;
+static void s_host_keep(void *c, uint64_t cookie) { (void) c; CHECK(cookie == 0x5000); host_keeps++; }
+static struct nvga_rm_sys SYSH = { 0, s_copy, s_log, s_now, s_wake, s_sleep, s_lock, s_unlock, s_host_pages, s_host_done, s_host_unwire, s_host_keep };
 
 static void open_rm(void)
 {
@@ -1126,7 +1128,17 @@ static void test_host_pages(void)
     CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK && RM.ce.st.host_refused == 1 && RM.ce.host_status == 0);
     host_fail = 0;
     nvga_rm_close(&RM);
-    CHECK(R.gpu_errors == 0 && host_wires == host_unwires);
+    CHECK(R.gpu_errors == 0 && host_wires == host_unwires && host_keeps == 0);
+    /* H1: a hung channel keeps the pages: not unwired, and kept against the caller's release */
+    reset(); host_wires = host_unwires = 0;
+    CHECK(nvga_rm_open(&RM, &PTRS, 0, 0x2d, 0, 0, &SYSH) == NV_OK);
+    nvga_rm_backend(&RM, &BE);
+    h = vram((uint64_t) vp * rows);
+    CHECK(BE.copy_rows(BE.ctx, h, 0x5000, sp, vp, sp, rows, 1) == NV_OK && host_wires == 1);
+    RM.ce.state = NVGA_CE_BROKEN;
+    nvga_ce_host_forget(&RM, 0x5000);
+    CHECK(host_keeps == 1 && host_unwires == 0 && RM.ce.host_bytes == 0);
+    nvga_rm_close(&RM);
 }
 
 int main(void)

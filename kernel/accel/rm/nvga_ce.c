@@ -1006,8 +1006,11 @@ static void host_free(struct nvga_rm *rm, struct nvga_ce_hostmap *e)
     /* a broken channel may still reach them: they stay wired (and are counted) rather than given back under it */
     if (!broken)
         rm->sys.host_unwire(rm->sys.ctx, e->cookie);
-    else
+    else {
+        if (rm->sys.host_keep)
+            rm->sys.host_keep(rm->sys.ctx, e->cookie);
         nvga_lg(rm, "ce: host pages left wired behind a broken channel", e->cookie, e->bytes);
+    }
     ce->host_bytes -= e->bytes;
     nvga_zero(e, sizeof *e);
 }

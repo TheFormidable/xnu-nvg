@@ -55,6 +55,9 @@ struct nvga_rm_sys {
     uint32_t (*host_pages)(void *ctx, uint64_t sys_cookie, const uint64_t **phys, uint64_t *n, uint32_t *off);
     void (*host_pages_done)(void *ctx, const uint64_t *phys, uint64_t n);
     void (*host_unwire)(void *ctx, uint64_t sys_cookie);
+    /* H1 (24-dic), at the end, NULL: nothing. The channel is hung with these pages mapped: keep them wired for good, even
+     * when the caller drops its own reference to the memory (releasing a wired descriptor unwires it). */
+    void (*host_keep)(void *ctx, uint64_t sys_cookie);
 };
 
 struct nvga_rm_mem {

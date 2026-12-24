@@ -13,18 +13,22 @@ Lectura de código, sin GPU. **Ningún hueco demostrado que explique lo de las 2
 | NVGFB, audio HDMI | no prestan RAM (NMHDA apagado) | |
 
 ## Desviaciones encontradas (ninguna explica el caso)
-1. `nvga_surf.cpp` a4_drop_stale y a4_sweep: con el canal de copia colgado, `host_free` deja las páginas fijadas, pero el
-   kext suelta el descriptor y, al morir la IOSurface, se desfijan. Requiere «channel taken for hung» en el registro
-   (no visto).
-2. `kernel/uvm/ukc/src/ukc_file.c` vma_close llama a `close` antes de quitar las páginas (Linux al revés). Las páginas
+1. H1, cerrada: con el canal de copia colgado, el kext soltaba el descriptor y XNU desfijaba las páginas
+   (`nvga_surf.cpp`, a4_drop_stale y a4_sweep). Ahora se retiene (`host_keep`) y se anota. En el registro del arranque del
+   daño no hubo ningún canal colgado.
+2. H2, cerrada: los mapeos de kernel hechos desde páginas físicas no contaban en `kmaps` (`nvxnu_vm.c`). Ahora todos
+   retienen las páginas; si el RM suelta páginas de usuario aún mapeadas, se quedan fijadas y se anota.
+3. `kernel/uvm/ukc/src/ukc_file.c` vma_close llama a `close` antes de quitar las páginas (Linux al revés). Las páginas
    tienen referencia.
-3. `nvxnu_kpi_dma_map` ignora `read_only`: sin IOMMU no hay protección de bus (igual que Linux sin IOMMU); protege la
-   PTE de la GPU.
+4. `nvxnu_kpi_dma_map` ignora `read_only`: sin IOMMU no hay protección de bus (igual que Linux); protege la PTE de la GPU.
 
-No revisado: el orden interno del RM/GSP al destruir canales (código de NVIDIA), ni `NVGAControl.cpp` (herramienta manual).
-Sin revisión independiente.
+## Páginas de solo lectura
+XNU no rebaja en silencio un `prepare` de escritura a solo lectura: o falla o la memoria es escribible
+(`IOGeneralMemoryDescriptor::wireVirtual`). Por eso las ~21k «not wired for writing» y las «prepared read only» son
+rechazos, y esas copias van por el búfer intermedio. El RM marca de solo lectura en la GPU lo que fija sin escritura.
+
+No revisado: el orden interno del RM/GSP al destruir canales, ni `NVGAControl.cpp` (herramienta manual).
 
 ## Cómo detectarlo
-1. Memoria física primero: diagnóstico de RAM (Windows `mdsched`, mejor MemTest86 varias pasadas).
-2. `python3 tools/ramguard/ramguard.py` en el Mac, con alguien delante: mata procesos que fijan RAM mientras la GPU
-   escribe y vigila la RAM que queda libre. `FAIL` demuestra una escritura ajena; `PASS` no la descarta.
+Memoria física primero: diagnóstico de RAM (Windows `mdsched`, mejor MemTest86 varias pasadas). `tools/ramguard` no se
+lanza en el Mac (no es seguro según la segunda lectura, y un `PASS` no exculpa).

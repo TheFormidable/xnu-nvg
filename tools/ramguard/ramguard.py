@@ -3,9 +3,11 @@
 
 A victim pins memory with CUDA and keeps the GPU writing 0xA5 into it, and is SIGKILLed at a random moment (while
 registering or while copying). Right after, this process takes that much RAM, fills it with 0x5C and keeps checking
-it: a byte that changes was written by somebody else. Touches no driver code. Run it only with someone at the Mac.
+it: a byte that changes was written by somebody else. Touches no driver code.
 
-  python3 tools/ramguard/ramguard.py                 # 40 kills of 4 GiB, keeps 2 guard blocks
+NOT to be run on the Mac (24-dic): the second reading ("Comprobar si el driver daña la RAM") judged it unsafe there,
+and a PASS would not clear the driver.
+
   python3 tools/ramguard/ramguard.py --selftest      # no GPU: the check must catch a byte changed on purpose
 """
 import argparse, ctypes, mmap, os, random, signal, sys, time

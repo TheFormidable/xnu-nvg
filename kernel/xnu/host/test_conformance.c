@@ -1,3 +1,4 @@
+#include <sanitizer/lsan_interface.h>
 #include <stdlib.h>
 /*
  * D-K14: run the NVIDIA side of the XNU layer on the host and compare each return code with what Linux's
@@ -992,6 +993,19 @@ int main(void)
         nv_free_kernel_mapping(&mg.nv, at, k, kp);
         EXPECT(nv_free_pages(&mg.nv, 2, NV_TRUE, NV_MEMORY_CACHED, at), NV_OK);
         CHECK(nvxnu_host_mem_live == 0, "unmapped then freed");
+        /* H2: a mapping made from the physical pages (pages the RM already had: no mapping of the layer's) holds them too */
+        {
+            NvU64 gp = (NvU64)(NvUPtr)userbuf;
+            EXPECT(nv_alias_pages(&mg.nv, 2, 4096, NV_TRUE, NV_MEMORY_CACHED, 0, &gp, NV_FALSE, &at), NV_OK);
+            k = nv_alloc_kernel_mapping(&mg.nv, at, 0, 0, 8192, &kp);
+            CHECK(k != NULL && kp != NULL, "mapped from the physical pages");
+            log_reset();
+            EXPECT(nv_free_pages(&mg.nv, 2, NV_TRUE, NV_MEMORY_CACHED, at), NV_OK);
+            CHECK(strstr(nvxnu_host_log, "kept until unmapped") != NULL, "still mapped: pages kept");
+            log_reset();
+            nv_free_kernel_mapping(&mg.nv, at, k, kp);
+            CHECK(strstr(nvxnu_host_log, "released with their last kernel mapping") != NULL, "freed with the mapping");
+        }
 
         /* discontiguous 4 KiB pages: one chunk, per-page addresses; wider device: no mask */
         nv_set_dma_address_size(&mg.nv, 47);
@@ -1124,6 +1138,19 @@ int main(void)
         CHECK(uat == ul, "lock handed back for unlocking");
         EXPECT(os_unlock_user_pages(4, ul, 1), NV_OK);
         CHECK(nvxnu_host_wired_live == 0, "unwired");
+        /* H2: user pages given up while still mapped in the kernel stay wired (lost on purpose: not a leak) */
+        __lsan_disable();
+        EXPECT(os_lock_user_pages(userbuf, 4, &ul, 1), NV_OK);
+        uat = ul;
+        EXPECT(nv_register_user_pages(&mg.nv, 4, va, NULL, &uat, NV_FALSE), NV_OK);
+        k2 = nv_alloc_kernel_mapping(&mg.nv, uat, 0, 0, 3 * 4096, &kp);
+        dpriv = uat;
+        nv_unregister_user_pages(&mg.nv, 4, NULL, &uat);
+        EXPECT(os_unlock_user_pages(4, ul, 1), NV_OK);
+        CHECK(nvxnu_host_wired_live == 1, "kept wired");
+        nv_free_kernel_mapping(&mg.nv, dpriv, k2, kp);   /* the record is still there */
+        __lsan_enable();
+        nvxnu_host_wired_live--;
         EXPECT(os_lookup_user_io_memory(userbuf, 1, (NvU64 **)&kp), NV_ERR_INVALID_ADDRESS);
 
         /* kernel space mappings */
