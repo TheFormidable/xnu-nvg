@@ -1,0 +1,36 @@
+19:45:11 s inicio
+19:45:11 s memoryWarning
+19:45:15 s lowMemory
+19:45:22 s tapada
+19:45:22 s avisos
+19:45:28 s destapada
+19:45:32 s tapada
+19:45:32 s avisos
+19:45:38 s destapada
+19:45:42 s tapada
+19:45:42 s avisos
+19:45:48 s destapada
+19:46:07 t inicio
+19:46:07 t memoryWarning
+19:46:11 t lowMemory
+19:46:18 t tapada
+19:46:18 t avisos
+19:46:24 t destapada
+19:46:28 t tapada
+19:46:28 t avisos
+19:46:34 t destapada
+19:46:38 t tapada
+19:46:38 t avisos
+19:46:44 t destapada
+19:47:09 s2 tapada+avisos
+19:47:17 s2 destapada activada=true
+19:47:19 s2 tapada+avisos
+19:47:28 s2 destapada activada=true
+19:47:30 s2 tapada+avisos
+19:47:39 s2 destapada activada=true
+19:47:55 s3 tapada+avisos
+19:48:01 s3 destapada
+19:48:06 s3 tapada+avisos
+19:48:12 s3 destapada
+19:48:16 s3 tapada+avisos
+19:48:23 s3 destapada
