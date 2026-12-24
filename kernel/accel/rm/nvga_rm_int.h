@@ -31,9 +31,20 @@ static inline void nvga_lg(struct nvga_rm *rm, const char *what, uint64_t a, uin
         rm->sys.log(rm->sys.ctx, what, a, b);
 }
 
+/* Not while the GPU sleeps (NVGRM's gate, nvg_rm_ptrs.h). 1: inside, leave after. Past the bound the call goes on,
+ * as before there was a gate. */
+#define NVGA_PM_WAIT_MS 10000u
+static inline int nvga_pm_enter(struct nvga_rm *rm)
+{
+    return rm->ptrs.pm_enter ? rm->ptrs.pm_enter(NVGA_PM_WAIT_MS) : 0;
+}
+
 static inline void nvga_call(struct nvga_rm *rm, nvidia_kernel_rmapi_ops_t *o)
 {
+    const int in = nvga_pm_enter(rm);
     nvga_ops_of(rm)->op(rm->sp, o);
+    if (in)
+        rm->ptrs.pm_leave();
 }
 
 static inline uint32_t nvga_rm_alloc(struct nvga_rm *rm, uint32_t parent, uint32_t obj, uint32_t cls, void *params)

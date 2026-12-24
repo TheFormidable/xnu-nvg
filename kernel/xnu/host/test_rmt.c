@@ -326,12 +326,18 @@ void nvxnu_test_rmt(int *pass, int *fail, void *device)
         memset(&t, 0, sizeof(t));
         t.abi = 2; t.size = sizeof(t);
         R_CHECK(nvxnu_rmt_ptrs_fill(&t) == -NVXNU_EINVAL, "table: another ABI is refused");
-        t.abi = NVG_RM_PTRS_ABI; t.size = sizeof(t) - 8;
+        t.abi = NVG_RM_PTRS_ABI; t.size = __builtin_offsetof(struct nvg_rm_ptrs, pm_enter) - 8;
         R_CHECK(nvxnu_rmt_ptrs_fill(&t) == -NVXNU_ERANGE, "table: too small is refused");
+        t.size = __builtin_offsetof(struct nvg_rm_ptrs, pm_enter);
+        R_CHECK(nvxnu_rmt_ptrs_fill(&t) == 0 && t.size == __builtin_offsetof(struct nvg_rm_ptrs, pm_enter) &&
+                t.pm_enter == NULL && t.set_close_hook != NULL, "table: ABI 1's first size, nothing past it");
         t.size = sizeof(t);
         R_CHECK(nvxnu_rmt_ptrs_fill(&t) == 0 && t.abi == NVG_RM_PTRS_ABI && t.size == sizeof(t) &&
                 t.version != NULL && strcmp(t.version, NV_VERSION_STRING) == 0 && t.get_rm_ops != NULL &&
-                t.client_owner != NULL && t.conn_owner != NULL && t.set_close_hook != NULL, "table filled");
+                t.client_owner != NULL && t.conn_owner != NULL && t.set_close_hook != NULL && t.pm_leave != NULL &&
+                t.pm_epoch != NULL, "table filled");
+        R_CHECK(t.pm_enter(0) == 1, "sleep gate open");
+        t.pm_leave();
 
         nvxnu_rmt_set_owner(c1, (void *)0x1111);
         nvxnu_rmt_set_owner(c2, (void *)0x2222);

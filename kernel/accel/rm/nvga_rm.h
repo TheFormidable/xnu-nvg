@@ -137,6 +137,7 @@ struct nvga_ce {
     uint64_t usermode, userd;       /* kernel mappings                                                         */
     uint64_t stage_bytes;
     uint32_t gp_put, pb_put, kicks;
+    uint32_t pm_epoch;              /* NVGRM's suspend count at the last doorbell                           */
     uint64_t submitted;             /* last timeline value pushed; the GPU writes it at sem.cpu + 0          */
     struct nvga_ce_stats st;
     struct nvga_ce_hostmap host[NVGA_CE_HOSTMAPS];

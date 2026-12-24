@@ -850,7 +850,28 @@ void nvxnu_device_shutdown(void *os_device, void *device)
  * restores the config space it shadowed, not the Resizable BAR size nor the bridge window), the GPU must answer, RM
  * RESUME, user channels restarted, NVKMS resumed. macOS does not freeze processes for sleep as Linux does, so RMT
  * escapes are held at a gate from just before the suspend until the resume (nvxnu_pm_enter/leave around each one). */
-static volatile NvU32 pm_closed, pm_inflight;
+static volatile NvU32 pm_closed, pm_inflight, pm_epochs;
+
+unsigned int nvxnu_pm_epoch(void)
+{
+    return __atomic_load_n(&pm_epochs, __ATOMIC_SEQ_CST);
+}
+
+/* As nvxnu_pm_enter, giving up after ms: NVGAccelerator calls with the family's lock held, and macOS's own sleep
+ * work may need that lock, so it must never wait for ever. */
+int nvxnu_pm_enter_for(unsigned int ms)
+{
+    for (;;) {
+        __atomic_add_fetch(&pm_inflight, 1, __ATOMIC_SEQ_CST);
+        if (!__atomic_load_n(&pm_closed, __ATOMIC_SEQ_CST))
+            return 1;
+        __atomic_sub_fetch(&pm_inflight, 1, __ATOMIC_SEQ_CST);
+        if (ms < 10)
+            return 0;
+        nvxnu_kpi_sleep_ms(10);
+        ms -= 10;
+    }
+}
 
 void nvxnu_pm_enter(void)
 {
@@ -874,6 +895,7 @@ static NvU32 pm_close(unsigned int ms)
 {
     NvU32 n;
 
+    __atomic_add_fetch(&pm_epochs, 1, __ATOMIC_SEQ_CST);
     __atomic_store_n(&pm_closed, 1, __ATOMIC_SEQ_CST);
     while ((n = __atomic_load_n(&pm_inflight, __ATOMIC_SEQ_CST)) != 0 && ms >= 10) {
         nvxnu_kpi_sleep_ms(10);

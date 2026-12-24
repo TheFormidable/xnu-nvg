@@ -530,8 +530,11 @@ static void s_log(void *ctx, const char *what, uint64_t a, uint64_t b) { (void) 
 static uint64_t s_now(void *ctx) { (void) ctx; return R.clock; }
 static void s_wake(void *ctx, volatile uint32_t *gen) { (void) ctx; (void) gen; R.wakes++; }
 /* Sleeping is when the GPU (and the writer of the hold tests) gets to run. */
+static unsigned suspend_in_wait;   /* a suspend begins during the next wait */
+static void s_suspend_step(void);
 static void s_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t ns)
 {
+    s_suspend_step();
     (void) ctx;
     R.sleeps++;
     gpu_step();
@@ -543,8 +546,16 @@ static void s_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t n
     R.clock += *gen != seen ? 1000 : ns;
 }
 
+/* NVGRM's sleep gate (nvg_rm_ptrs.h): not recursive; `asleep_ends` wakes the GPU as the gate lets the caller in */
+static int pm_depth, pm_max, pm_takes, asleep_ends;
+static unsigned pm_epochs;
+static int d_pm_enter(unsigned ms) { (void) ms; pm_takes++; if (++pm_depth > pm_max) pm_max = pm_depth;
+                                     if (asleep_ends) { asleep_ends = 0; R.hang = 0; } return 1; }
+static void d_pm_leave(void) { pm_depth--; }
+static unsigned d_pm_epoch(void) { return pm_epochs; }
 static struct nvg_rm_ptrs PTRS = { .abi = NVG_RM_PTRS_ABI, .size = sizeof(struct nvg_rm_ptrs), .version = NVGA_RM_VERSION,
-                                   .get_rm_ops = d_get_rm_ops, .client_owner = d_client_owner, .conn_owner = d_conn_owner };
+                                   .get_rm_ops = d_get_rm_ops, .client_owner = d_client_owner, .conn_owner = d_conn_owner,
+                                   .pm_enter = d_pm_enter, .pm_leave = d_pm_leave, .pm_epoch = d_pm_epoch };
 /* A1: the copy engine's lock, recursive; depth back to 0 after every entry, and taken at all */
 static int lock_depth, lock_max, lock_takes;
 static void s_lock(void *c) { (void)c; lock_takes++; if (++lock_depth > lock_max) lock_max = lock_depth; }
@@ -1141,6 +1152,24 @@ static void test_host_pages(void)
     nvga_rm_close(&RM);
 }
 
+static void s_suspend_step(void) { if (suspend_in_wait) { suspend_in_wait = 0; pm_epochs++; asleep_ends = 1; R.hang = 1; } }
+
+static void test_sleep(void)
+{
+    /* the machine sleeps with a copy in flight: its wait times out, and the second one, awake, sees it land */
+    reset(); open_rm();
+    const uint64_t n = 1u << 20;
+    uint32_t h = vram(n);
+    CHECK(nvga_ce_start(&RM) == NV_OK);
+    pattern(n, 7);
+    suspend_in_wait = 1;
+    R.hang = 1;
+    CHECK(BE.copy(BE.ctx, h, 0, n, 1) == NV_OK);
+    CHECK(RM.ce.state == NVGA_CE_READY && RM.ce.st.timeouts == 1 && RM.ce.st.bar1_copies == 0);
+    CHECK(memcmp(obj(h)->mem, SYS, n) == 0);
+    nvga_rm_close(&RM);
+}
+
 int main(void)
 {
     test_bringup();
@@ -1148,6 +1177,7 @@ int main(void)
     test_wrap();
     test_polling();
     test_broken();
+    test_sleep();
     test_unavailable();
     test_holds();
     test_blit();
@@ -1155,6 +1185,7 @@ int main(void)
     test_host_pages();
     reset();
     CHECK(lock_takes > 0 && lock_depth == 0 && lock_max >= 1);   /* A1: every entry took and gave back the CE's lock */
+    CHECK(pm_takes > 0 && pm_depth == 0 && pm_max == 1);   /* the gate: always given back, never nested */
     printf("nvga ce: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

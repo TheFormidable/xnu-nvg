@@ -572,6 +572,14 @@ static uint32_t wait_timeline(struct nvga_rm *rm, uint64_t value)
     struct nvga_ce *ce = &rm->ce;
     uint32_t st = nvga_rm_wait(rm, ce->bound ? ce->h_semsurf : 0, 0, value, NVGA_CE_WAIT_NS,
                                ce->bound ? 1000000ull : 100000ull, timeline_reached, 0);
+    if (st == NV_ERR_TIMEOUT && rm->ptrs.pm_epoch && rm->ptrs.pm_epoch() != ce->pm_epoch) {
+        /* the machine slept while this was in flight: once more, awake */
+        if (nvga_pm_enter(rm))
+            rm->ptrs.pm_leave();
+        ce->pm_epoch = rm->ptrs.pm_epoch();
+        st = nvga_rm_wait(rm, ce->bound ? ce->h_semsurf : 0, 0, value, NVGA_CE_WAIT_NS,
+                          ce->bound ? 1000000ull : 100000ull, timeline_reached, 0);
+    }
     if (st != NV_OK)
         mark_broken(rm, st == NV_ERR_TIMEOUT ? "ce: timeline timeout (channel taken for hung)" : "ce: channel error",
                     value, st);
@@ -618,9 +626,13 @@ static uint64_t push_end(struct nvga_rm *rm, volatile uint32_t *p, uint32_t n)
     ce->kicks++;
     ce->st.submits++;
     __asm__ __volatile__("sfence" ::: "memory");   /* write-combined pushbuffer and GPFIFO reach memory first */
+    const int in = nvga_pm_enter(rm);      /* no doorbell while the GPU sleeps */
+    ce->pm_epoch = rm->ptrs.pm_epoch ? rm->ptrs.pm_epoch() : 0;
     *(volatile uint32_t *) (uintptr_t) (ce->userd + __builtin_offsetof(BlackwellBControlGPFifo, GPPut)) = ce->gp_put;
     __asm__ __volatile__("" ::: "memory");
     *(volatile uint32_t *) (uintptr_t) (ce->usermode + NVC361_NOTIFY_CHANNEL_PENDING) = notifier(ce, NOTIF_TOKEN)->info32;
+    if (in)
+        rm->ptrs.pm_leave();
     return value;
 }
 

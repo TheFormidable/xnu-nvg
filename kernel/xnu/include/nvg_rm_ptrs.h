@@ -56,6 +56,14 @@ struct nvg_rm_ptrs {
      *    anything a connection close could hold. fn NULL clears it; setting or clearing waits for a call in flight.
      *    0, or -EBUSY (16) when another hook is set. */
     int           (*set_close_hook)(void (*fn)(void *ctx, const struct nvg_rm_conn_closed *ev), void *ctx);
+
+    /* 4. System sleep, appended to ABI 1 (a caller with the shorter table gets the fields above only). The same gate
+     *    as the RMT escapes: pm_enter waits at most ms while the GPU is suspended and returns 1 with the caller
+     *    inside (call pm_leave), or 0 (still asleep: nothing to leave). Not recursive: keep it around one RM call or
+     *    one doorbell. pm_epoch counts suspends, so that a wait that timed out across one may be tried again. */
+    int           (*pm_enter)(unsigned int ms);
+    void          (*pm_leave)(void);
+    unsigned int  (*pm_epoch)(void);
 };
 
 #define NVG_RM_MAX_TRACKED_CLIENTS 1024u   /* clients per connection: libnvg_abi allows 64 roots per descriptor; RM sets no number */

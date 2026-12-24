@@ -209,7 +209,7 @@ int nvxnu_rmt_ptrs_fill(struct nvg_rm_ptrs *p)
 
     if (p->abi != NVG_RM_PTRS_ABI)
         return -NVXNU_EINVAL;
-    if (p->size < sizeof(mine))  /* ABI 1's table is the whole of this struct */
+    if (p->size < __builtin_offsetof(struct nvg_rm_ptrs, pm_enter))  /* ABI 1's first table */
         return -NVXNU_ERANGE;
     if (!hook_lock_ready())
         return -NVXNU_ENOMEM;
@@ -221,7 +221,11 @@ int nvxnu_rmt_ptrs_fill(struct nvg_rm_ptrs *p)
     mine.client_owner = client_owner;
     mine.conn_owner = conn_owner;
     mine.set_close_hook = set_close_hook;
-    n = sizeof(mine);
+    mine.pm_enter = nvxnu_pm_enter_for;
+    mine.pm_leave = nvxnu_pm_leave;
+    mine.pm_epoch = nvxnu_pm_epoch;
+    n = p->size < sizeof(mine) ? p->size : sizeof(mine);
+    mine.size = n;
     for (i = 0; i < n; i++)  /* the caller's table may be larger (a later ABI): its tail is left as it was */
         ((NvU8 *)p)[i] = ((const NvU8 *)&mine)[i];
     return 0;
