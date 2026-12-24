@@ -176,6 +176,9 @@ struct nvg_buffer_stats { uint64_t live, parked, bytes; };
 struct nvg_buffer_stats nvg_buffer_stats(struct nvg_device *d);
 /* the bytes of every resource the device holds now (MTLDevice.currentAllocatedSize) */
 uint64_t nvg_device_allocated(struct nvg_device *d);
+/* the allocator's figures: small resources share driver allocations (blocks), so the driver and its resource manager
+ * see few memory objects however many textures and buffers the app makes */
+struct nvg_alloc_stats nvg_device_alloc_stats(struct nvg_device *d);
 
 /* ---- kernels ----------------------------------------------------------------------------------------------------- */
 /* Builds the kernel's pipeline for a local size and the threadgroup memory lengths set per [[threadgroup(n)]] index

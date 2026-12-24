@@ -55,3 +55,20 @@ aquí la copia de VRAM es un plano del kext compartido por todos, así que la et
 anotada en el DIRTY y en la subida (esta regla). Portar la etiqueta añadiría un tercer rastreador.
 
 Temporal: el sysctl y el boot-arg `nvgaseedorder` se quitan al validar en la tarjeta, junto con la ruta que pierda.
+
+## NVGMetal: memoria agotada (24-dic, en la nube, no validado físicamente)
+
+- **Error a la app.** Si ni la VRAM ni la memoria del sistema admiten un recurso, `newTexture…` y `newBuffer…` devuelven
+  nil y dejan una línea en el registro (`nvg: … refused (…) after N room(s)`). Es lo que hacen Metal de Apple y la
+  referencia. La referencia solo devuelve un objeto «GPU quitada» cuando el dispositivo se ha perdido.
+- **Objetos de más.** Los recursos de hasta 4 MiB comparten bloques de 64 MiB y solo los mayores tienen asignación propia.
+  En la prueba `objects` de `test_pkg_textures.sh`, 2000 texturas y 2000 búferes caben en 1 asignación nueva del driver.
+  La referencia agrupa los búferes, pero cada imagen lleva su propia asignación (`NVMTL_IMAGE_POOL` viene apagado), así
+  que pide más objetos que nosotros. Agrupar más no sirve.
+- **Por qué No Man's Sky llega a 16384.** La tabla de vfd guarda los objetos RM que crea el ICD de NVIDIA, que hace los
+  suyos por imagen, por búfer y por bind, además de los del paginador cuando la VRAM está llena (30079 altas en un
+  minuto). Esos objetos no salen de nuestras asignaciones. La referencia no tiene una tabla así entre el ICD y el RM, y
+  por eso el arreglo correcto es quitar el tope (19dd6615, 7e66b14b).
+- **Desalojo de texturas frías.** La referencia mueve texturas poco usadas a la memoria del sistema (res2). Nosotros
+  dejamos que pagine el propio driver de NVIDIA (`VK_EXT_pageable_device_local_memory` y prioridades), como manda la
+  norma. Solo haría falta algo así si el paginador no da abasto, y eso hay que medirlo antes con 19dd6615 instalado.

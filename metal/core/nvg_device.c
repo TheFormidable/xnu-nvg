@@ -1039,6 +1039,14 @@ uint64_t nvg_device_allocated(struct nvg_device *d)
     pthread_mutex_unlock(&d->mu);
     return s.used_bytes;
 }
+/* the allocator's figures: how many driver allocations (blocks, dedicated) hold how many resources */
+struct nvg_alloc_stats nvg_device_alloc_stats(struct nvg_device *d)
+{
+    pthread_mutex_lock(&d->mu);
+    const struct nvg_alloc_stats s = nvg_alloc_stats(d->alloc);
+    pthread_mutex_unlock(&d->mu);
+    return s;
+}
 void nvg_dev_mem_note(struct nvg_device *d, char *buf, size_t n)
 {
     pthread_mutex_lock(&d->mu);

@@ -1473,6 +1473,34 @@ done:
     nvg_device_destroy(d);
 }
 
+/* Many small resources must not cost a driver allocation each: they share the allocator's blocks. The RM holds one
+ * memory object per driver allocation, and No Man's Sky made thousands of textures and buffers (reinicio24: the
+ * per-client RM table of 16384 filled up). The reference gives each image its own allocation; we group them. */
+static void objects(struct nvg_device *d, struct nvg_cq *q)
+{
+    (void)q;
+    enum { N = 2000 };
+    static struct nvg_texture *t[N];
+    static struct nvg_buffer *b[N];
+    const struct nvg_alloc_stats s0 = nvg_device_alloc_stats(d);
+    int made = 0;
+    for (int i = 0; i < N; i++) {
+        char why[256];
+        struct nvg_texture_desc td = desc2(NVG_TEX_2D, 70 /* RGBA8Unorm */, 64, 64, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE);
+        if (nvg_texture_create(d, &td, &t[i], why, sizeof why)) { fprintf(stderr, "  objects: texture %d: %s\n", i, why); t[i] = NULL; break; }
+        if (nvg_buffer_create(d, 4096, i & 1 ? NVG_STORAGE_SHARED : NVG_STORAGE_PRIVATE, &b[i])) { b[i] = NULL; break; }
+        made++;
+    }
+    CHECK(made == N);
+    const struct nvg_alloc_stats s1 = nvg_device_alloc_stats(d);
+    const uint64_t objs = (s1.blocks + s1.dedicated) - (s0.blocks + s0.dedicated);
+    printf("test_textures: objects: %d textures + %d buffers in %llu new driver allocations (%llu blocks, %llu dedicated)\n", made, made,
+           (unsigned long long)objs, (unsigned long long)s1.blocks, (unsigned long long)s1.dedicated);
+    CHECK(objs <= 8);
+    CHECK(s1.allocations >= s0.allocations + (uint64_t)made);   /* the resources are there, in those blocks */
+    for (int i = 0; i < made; i++) { nvg_texture_destroy(d, t[i]); nvg_buffer_destroy(d, b[i]); }
+}
+
 int main(int argc, char **argv)
 {
     char why[256];
@@ -1499,7 +1527,7 @@ int main(int argc, char **argv)
             { "linear_nocopy", linear_nocopy }, { "bytes_nocopy", bytes_nocopy },
 #endif
             { "samplers", samplers_q }, { "heaps", heaps }, { "heap_lazy", heap_lazy }, { "copy_formats", copy_formats }, { "compute", compute },
-            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "unbacked", unbacked }, { "usage0", usage0 }, { "rebuild", rebuild } };
+            { "constexpr", constexpr_samplers }, { "ws", ws }, { "recycle", recycle }, { "y422", y422 }, { "unbacked", unbacked }, { "usage0", usage0 }, { "rebuild", rebuild }, { "objects", objects } };
         for (size_t i = 0; i < sizeof sec / sizeof *sec; i++) {
             int on = argc < 2;
             for (int a = 1; a < argc; a++) on |= !strcmp(argv[a], sec[i].name);
