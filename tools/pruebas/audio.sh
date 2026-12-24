@@ -12,7 +12,7 @@ case $sig in 1) que="probar la tarjeta sin tocar el hardware";; 2) que="arrancar
 cerrojo "audio HDMI"
 echo "Paso $sig de 4: $que."
 echo "Guarda tu trabajo: si el Mac se cuelga, apágalo con el botón, arranca la USB (F12) y ejecuta: audio.sh estado"
-echo "Si no hubiera imagen: el primer bloque de ~/xnu-nvg-work/wt-diario/k1-results/reinicio17-prep/LEEME.md."
+echo "El audio arranca apagado: si no hay imagen, apagar y arrancar la USB lo deja como antes."
 read -r -p "Enter para seguir, Ctrl+C para salir. " _ || die "cancelado"
 sudo -v || die "sin sudo"
 carpeta audio-hdmi-paso$sig

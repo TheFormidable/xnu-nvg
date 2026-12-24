@@ -33,11 +33,9 @@ Demostrado: la entrada pedía MSI. No demostrado: que el MSI causara el pánico;
 
 Comprobado con ioreg (solo lectura): la función de audio (HDAU) tiene la fuente 0 de línea (io-apic-1, entrada 1, flags
 0x7; ningún otro dispositivo visto con ese mismo especificador) y la fuente 1 MSI (flags 0x10000). El arreglo tiene línea
-que usar. `nvgfb-reintento-nmhda.patch` aplica y NVGFramebuffer compila y enlaza con él (KEXT_UNDEF PASS, en una copia;
-el parche sigue sin aplicar en el árbol).
+que usar.
 
-## Preparado para el siguiente reinicio (sin instalar)
+## Estado
 
-El reintento de NVGFB ya está aplicado en el árbol. Compilados en `~/xnu-nvg-work/build-audio-pantalla/` (`nmhda/`,
-`nvgfb/`, los dos KEXT_UNDEF PASS): copiados al directorio del paquete, `tools/tanda_final.sh instalar` los instala.
-NMHDA queda inerte hasta `debug.nmhda_on`.
+Instalado desde reinicio19 (NMHDA 509e70af, con INTx) y el reintento de NVGFramebuffer está en el árbol. Inerte hasta
+`debug.nmhda_on`; la activación por pasos (`tools/pruebas/audio.sh`, con Isaac delante) sigue sin probar.

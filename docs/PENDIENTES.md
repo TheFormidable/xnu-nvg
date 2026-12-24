@@ -6,7 +6,7 @@ decisiones en [DECISIONES-22DIC.md](DECISIONES-22DIC.md) y la lista antigua en [
 Arranque actual: reinicio25 (b86ce3c4, 620.85.02). Tanda 82/0/12, 0 Xid; CUDA (ejemplo y `test-backend-ops` 24 832/24 832).
 
 **Fallos abiertos:**
-- **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; en reinicio19 NMHDA carga sin activar, sin probar. No activarlo hasta tener arreglo. El sonido por HDMI sigue sin funcionar.
+- **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; el arreglo (INTx en vez de MSI, 6ac693b7) va instalado desde reinicio19 y carga sin activar. Falta probar la activación por pasos con Isaac delante (`tools/pruebas/audio.sh`); que MSI causara el cuelgue no está demostrado. El sonido por HDMI sigue sin funcionar.
 
 ## A. En la nube
 
@@ -39,14 +39,13 @@ El diagnóstico de Windows y la prueba por CPU no dieron errores ([PROXIMO-PAQUE
 | Qué | Nota |
 |---|---|
 | Safari con GPU (`sudo metal/install/nvgmetal_safari.sh install`, opt-in) | Isaac decide si desactiva Filesystem Protections |
-| NMHDA: al empaquetarlo, aplicar `kernel/audio/docs/nvgfb-reintento-nmhda.patch` (toca `NVGFramebuffer.cpp`, como 78ab027b) | |
 | Pestañas de Brave, recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI, cambiar resolución y Hz | arreglo del cuelgue (58996c94) instalado desde reinicio20; confirmar en reinicio25 |
 | No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
 | Ajustes → Pantallas con HDR | 78ab027b no bastó en reinicio25; 812ae2d0 va en el próximo paquete |
 | Cuadros negros en Strata | sin causa |
 | Carga grande de RAM en reinicio25 | sin hacer |
-| NMHDA y sonido por HDMI | con el arreglo, en un reinicio posterior |
+| NMHDA y sonido por HDMI | arreglo ya instalado; activar por pasos (`audio.sh`) con Isaac |
 | Encender HiDPI (F7) y recuperación en WindowServer; validar HDR10 (encendido) | con Isaac |
 | Repetir la tanda CUDA completa y DPMS en este arranque | |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | programado y compilado en el Mac de GitHub, no validado |
