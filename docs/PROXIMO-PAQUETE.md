@@ -1,0 +1,45 @@
+# Próximo paquete (reinicio25): sin cerrar
+
+Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
+
+## Qué entra
+
+| commit | qué | revisado | validado |
+|---|---|---|---|
+| `78ab027b` | NVGFB: oculta la temporización gemela del modo nativo (Ajustes → Pantallas con HDR) | prueba de host 32/32; compila en el Mac | no |
+| `19dd6615` | libnvg_abi: tabla de objetos del RM de 16384 a 262144 (No Man's Sky) | compila en el Mac | no |
+| `4962e250` | NVGA: traza de las capas grandes (fondo negro de Strata), sin cambio de comportamiento | leído | no |
+
+Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
+
+Riesgos a mirar:
+- Con HDR, la gemela oculta es la de 1080p a 60 Hz: a 60 Hz puede no poderse activar HDR.
+- Las temporizaciones de macOS ya no llevan la marca de modo por omisión; la lleva el modo nativo.
+- La tabla nueva se recorre en orden: con decenas de miles de objetos cada alta tarda más.
+
+## Al volver al Mac
+
+1. **Registros de los cierres de Brave y Terminal** (23-dic ~21:41), cuanto antes porque el sistema los borra. Solo lee:
+   ```
+   cd ~/xnu-nvg-work/wt-diario && git pull -q && ./k1-results/reinicio24-cierres/recoger.sh
+   ```
+   El resumen queda en el portapapeles.
+2. **Tanda completa en reinicio24** (unos 4 min, con cerrojo, sin apagar la pantalla). No se sabe si la del 23-dic llegó a empezar.
+3. **Empaquetar**, solo después de 1 y 2 y si no sale nada nuevo que arreglar:
+   `tools/reinicio.sh compilar reinicio25 reinicio24 f150e897`, sondas, `vramgate` y `~/Desktop/volver24.command`.
+
+Instalar lo decide Isaac:
+`~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio25 reinicio24 hdr` (vuelta: el mismo con `vuelta`).
+
+## Comprobaciones al arrancar, en orden
+
+1. Hashes, boot-args (`nvgfbhdr=1`), Xid, pánicos y caídas de WindowServer.
+2. Ajustes → Pantallas carga con HDR; HDR a 99 Hz y a 60 Hz; cambiar de Hz y volver.
+3. Tanda completa con `NVG_TANDA_NO_DPMS=1`.
+4. Ritmo de «0.6.38 … se vuelve a subir» como en reinicio24.
+5. Strata abierta en frío; si sale el fondo negro, líneas `diag layer`.
+6. Clic derecho en Brave y Terminal (solo con los registros del paso 1 ya analizados).
+7. No Man's Sky con MetalFX, con el sí de Isaac: entra al mundo sin `ENOSPC`.
+8. Vídeo y gamma.
+
+Siguen apagados o sin probar: HiDPI, audio HDMI, `debug.nvga_seedorder`.

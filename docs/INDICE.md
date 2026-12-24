@@ -7,6 +7,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | documento | para qué |
 |---|---|
 | [PENDIENTES.md](PENDIENTES.md) | lo que falta, ordenado por lo que lo bloquea |
+| [PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md) | qué entra en el próximo paquete (sin cerrar), plan de vuelta al Mac y comprobaciones de arranque |
 | [K1-PLAN.md](K1-PLAN.md) | preparar, instalar, probar y volver atrás en un arranque K1 desde el USB |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins, firma B2 y carpeta de una tanda |
 | [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo que falta** frente al driver de referencia, por kext y componente (R, F, A, M, S, G, U, E, X, T) |
