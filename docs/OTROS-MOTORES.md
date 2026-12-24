@@ -71,7 +71,7 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 | El ejemplo para **sm_120a**, con clang 23.1.7 ([código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120)) | Compila | Compila | Compila y **pasa en la tarjeta** con su código sm_120: 1 048 576 valores iguales, también con la compilación de PTX desactivada |
 | llama.cpp **sin modificar** para sm_120a, con clang 23.1.7 | Compila | Compila (38 min) | Compila (19 min con 3 trabajos) y **pasa en la tarjeta** con la compilación de PTX desactivada: `test-backend-ops` 24 832 de 24 832 (8,5 min) y Qwen3.5-9B Q4_K_M, con 31 de 33 capas en la tarjeta, a 37,5 t/s. Una vez |
 | El ejemplo y llama.cpp **sin modificar** para sm_120a, con clang 20.1.7 | Compilan el ejemplo y la parte de tarjeta de llama.cpp | Compilan (llama.cpp entero, 41 min) | **No validado físicamente** |
-| [Basalt](#basalt-experimental) (`f570e79`) **con un parche**, para sm_120, con clang 23.1.7 (experimental) | Compilan los tres archivos comprobados | Sin probar | Compila, y en la tarjeta **genera** con un modelo de 34 GB: 60, 159 y 68 tokens por segundo en sus tres pruebas (primera medida). Con fallos abiertos |
+| [Basalt](#basalt-experimental) (`f570e79`) **con un parche**, para sm_120, con clang 23.1.7 (experimental) | Compilan los tres archivos comprobados | Sin probar | Compila, y en la tarjeta **genera** con un modelo de 34 GB: 60, 159 y 68 tokens por segundo en sus tres pruebas (primera medida), y [comparado con Strata y PolyStrata](#basalt-strata-y-polystrata-con-el-mismo-modelo). Con fallos abiertos |
 
 En el Mac de GitHub, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
 
@@ -260,7 +260,7 @@ Lo que se ha visto en la RTX 5050 (23-dic, driver 620.85.02, una corrida de cada
   | JSON con estructura (`struct`) | 159 ± 6 | 93,2 % |
   | Prosa (`prose`) | 68 ± 2 | 50,0 % |
 
-  Ningún Xid. Es una primera medida, no una cifra definitiva: una sola corrida del programa, sin comparar con Linux ni con los otros motores en el mismo equipo. Y `basalt-bench` no guarda lo que el motor escribe, así que ese texto no se ha leído.
+  Ningún Xid. Es una primera medida, no una cifra definitiva: una sola corrida del programa, sin comparar con Linux. Con los otros motores, en el mismo equipo, se comparó después: [más abajo](#basalt-strata-y-polystrata-con-el-mismo-modelo). Y `basalt-bench` no guarda lo que el motor escribe, así que ese texto no se ha leído.
 - **Cargar el modelo ya no cuelga el escritorio.** Basalt fija en la RAM unos 15 GiB. En la primera corrida eso bloqueó WindowServer unos 40 s y macOS cerró la sesión: era un fallo de nuestro driver, arreglado en el commit `8e806771`. Con los módulos del kernel que llevan ese arreglo, el modelo se cargó en los tres pasos de la prueba (las dos respuestas y la medida) sin ningún informe de fallo de WindowServer, y el primer token llegó a los 15 y 13 s (antes, a los 19 y 78 s). Durante la medida la RAM libre bajó de unos 20 GiB a 7,1 GiB. El guion de prueba pide 19 GiB de RAM libres y 5,5 GiB libres en la tarjeta.
 
 Lo que falla o falta:
@@ -270,6 +270,30 @@ Lo que falla o falta:
 - **Las otras tres no dan el resultado exacto**, que es lo que exigen (comparan byte a byte). `gdn_seg_split`: su salida en coma flotante se aparta como mucho 1,3 × 10⁻⁷ del valor mayor, que es redondeo; en 9 comparaciones cambian también sus salidas de 16 bits o cuantizadas, sin medir cuánto. `dec_gdn`: un byte distinto en 57 comparaciones, sin medir. `gqa_attn`: coincide su parte de int8 y falla el conjunto, sin medir. No se sabe la causa. Las dos primeras usan núcleos con grupos, y todos sus lanzamientos dan ya la forma del grupo. Hay una pista, sin probar en la tarjeta: clang junta multiplicaciones y sumas en sitios distintos en núcleos que estas pruebas comparan bit a bit ([coma flotante](#coma-flotante)). La misma pista vale para las dos respuestas distintas.
 - **Sin probar:** el servidor para programas (`basalt serve`, el que habla la API de OpenAI; necesita su entorno de Python, que aquí se dejó apagado con `-DBASALT_PYTHON_ENV=OFF`) y los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos que el arreglo no toca).
 - **El parche no está publicado** ni se ha propuesto a los autores de Basalt.
+
+### Basalt, Strata y PolyStrata con el mismo modelo
+
+El 23-dic-2026 se midieron los tres motores en la RTX 5050 (driver 620.85.02, 32 GB de RAM) con el mismo modelo, Qwen4-35B-A3B, y las mismas tres preguntas: una de conversación, una que pide JSON con estructura y una de prosa. Cada respuesta, de 512 tokens, con temperatura 0, contexto de 8192 tokens y los tres motores detrás del mismo programa servidor, con las mismas peticiones. Cada cifra es la mediana de tres corridas, tras una de calentamiento, en tokens por segundo contados desde el primer token:
+
+| Motor | Conversación | JSON | Prosa | Carga del modelo | RAM libre al empezar y en el peor momento |
+| --- | --- | --- | --- | --- | --- |
+| Basalt, con su borrador (`dflash2`) | 82,5 | 157 | 81,7 | 31 s | 20,3 y 4,5 GiB |
+| Strata, con su modelo de borrador (MTP) | 59,6 | 68,6 | 59,6 | 21 s | 16,0 y 8,1 GiB |
+| PolyStrata, sin modelo de borrador | 64,6 | 51,6 | 65,7 | 26 s | 19,2 y 12,9 GiB |
+| Strata, sin modelo de borrador | 48,9 | 62,5 | 54,7 | 18 s | 16,4 y 7,8 GiB |
+
+Ningún Xid. Los cuatro usaron entre 5,2 y 5,5 GiB de la tarjeta. La tabla es la del informe de la prueba, contrastada con las corridas de los registros de cada motor en lo que estos enseñan.
+
+No es una comparación limpia. Hay que leerla con estos límites:
+
+- **No es el mismo archivo de modelo.** Basalt usa el suyo en NVFP4 (34,4 GB). Strata y PolyStrata usan uno más comprimido, IQ2_XXS (archivos de 11 a 12 GB). Comprimir menos suele dar mejores respuestas y pide más memoria; aquí no se ha medido la calidad de las respuestas.
+- **La memoria.** Basalt fue el que menos RAM libre dejó: 4,5 GiB. Al cargar avisó de que lo que necesita (19,8 GiB) no cabía entre la tarjeta y la RAM libres (19,6 GiB), y dejó 26 piezas del modelo (sus «expertos») para leerlas del disco. Además cada motor empezó con una cantidad distinta de RAM libre.
+- **«Sin modelo de borrador» no es «sin adelantar».** Strata y PolyStrata adelantan tokens por su cuenta cuando el texto se repite, aunque no tengan cargado un modelo de borrador: en la pregunta de JSON acertaron 624 de 1030 y 719 de 1785. A Basalt no se le puede apagar el suyo con este modelo, y PolyStrata no tenía ninguno descargado.
+- **Cómo se cuenta.** El tiempo hasta el primer token queda fuera de esas cifras: de 0,2 a 0,4 s en todos, salvo 0,9 s en Basalt con JSON. Contándolo, como hace Basalt en su propio registro, su JSON sale a unos 123 tokens por segundo, no a 157.
+- **Ajustes distintos.** Basalt deja libres 700 MiB de la tarjeta y los otros 512 MiB; PolyStrata guarda el contexto en otro formato (`q8_0`; los demás, `int8`).
+- **Dispersión.** PolyStrata con JSON dio 64, 51 y 52 en sus tres corridas.
+- **No son las cifras de `basalt-bench`** de [más arriba](#basalt-experimental) (60, 159 y 68): son otras preguntas, otro contexto y otra forma de contar.
+- Los tres motores se compilaron antes del cambio de [coma flotante](#coma-flotante) de la herramienta.
 
 ### Con la forma sencilla
 
