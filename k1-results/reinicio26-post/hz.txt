@@ -1,0 +1,6 @@
+actual id 2 1920x1080 @99.62501525878906
+paso 1: set id 1 err=0 en 0.62 s -> ahora id 1 @60.00001525878906
+paso 2: set id 2 err=0 en 0.53 s -> ahora id 2 @99.62501525878906
+HZ PASS
+WS 159 -> 159
+Xid 0 hash 0

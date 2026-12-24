@@ -1,0 +1,137 @@
+2026-12-24 16:48:52.425 Df QuickTime Player[4447:7012] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-24 16:48:52.572 Df kernel[0:7020] (AppleMobileFileIntegrity) _process_matches_constraint: error: Requirement not satisfied: Constraint not matched
+2026-12-24 16:48:52.775 Df QuickTime Player[4447:7068] [com.apple.sharedfilelist:default] Failed to resolve bookmark 0x7fd72d4180a0 for item 618FA2E3-9CC6-47A7-A3D1-E9F1CF1112E0 with error: Error Domain=NSCocoaErrorDomain Code=4 "El archivo no existe."
+2026-12-24 16:48:52.775 Df QuickTime Player[4447:7023] [com.apple.sharedfilelist:default] Failed to resolve bookmark 0x7fd72d417c60 for item 0A0873B9-01DB-4E3F-9948-C0B9948612E3 with error: Error Domain=NSCocoaErrorDomain Code=4 "El archivo no existe."
+2026-12-24 16:48:52.775 Df QuickTime Player[4447:7022] [com.apple.sharedfilelist:default] Failed to resolve bookmark 0x7fd72d417820 for item 93D65DA3-AEA1-4903-B3D1-F8526C19E20F with error: Error Domain=NSCocoaErrorDomain Code=4 "El archivo no existe."
+2026-12-24 16:48:52.775 Df QuickTime Player[4447:7021] [com.apple.sharedfilelist:default] Failed to resolve bookmark 0x7fd72d417140 for item A56A3899-FE6C-442C-949B-895448AD57E0 with error: Error Domain=NSCocoaErrorDomain Code=259 "El archivo no ha podido abrirse porque no tiene el formato correcto."
+2026-12-24 16:48:52.775 Df QuickTime Player[4447:7069] [com.apple.sharedfilelist:default] Failed to resolve bookmark 0x7fd72d418690 for item D425B8D4-4A6C-4B6E-AD4F-1C2304A89F5F with error: Error Domain=NSCocoaErrorDomain Code=4 "El archivo no existe."
+2026-12-24 16:48:52.776 Df QuickTime Player[4447:706a] [com.apple.sharedfilelist:default] Failed to resolve bookmark 0x7fd72d418a80 for item 9FFEA349-7827-44C0-BE8B-8D1DB541EDB6 with error: Error Domain=NSCocoaErrorDomain Code=259 "El archivo no ha podido abrirse porque no tiene el formato correcto."
+2026-12-24 16:48:52.777 Df QuickTime Player[4447:706b] [com.apple.sharedfilelist:default] Failed to resolve bookmark 0x7fd72d418e30 for item 8C9D6838-E89E-4714-86E4-2FD3DB9DEF6D with error: Error Domain=NSCocoaErrorDomain Code=259 "El archivo no ha podido abrirse porque no tiene el formato correcto."
+2026-12-24 16:48:52.778 Df QuickTime Player[4447:7023] [com.apple.sharedfilelist:default] Failed to resolve bookmark 0x7fd72d419880 for item 17C0EBCA-C545-4077-B2D9-ADEA2CDACBD9 with error: Error Domain=NSCocoaErrorDomain Code=259 "El archivo no ha podido abrirse porque no tiene el formato correcto."
+2026-12-24 16:48:52.787 E  QuickTime Player[4447:7012] [com.apple.Foundation:general] NSBundle (null) initWithPath failed because the resolved path is empty or nil
+2026-12-24 16:48:52.824 Df QuickTime Player[4447:706c] [com.apple.MacGyver:MacGyver] -[MGPlayerDocument readFromURL:ofType:error:] Reading in document: {
+2026-12-24 16:48:52.867 Df QuickTime Player[4447:7084] (libMobileGestalt.dylib) Failed to copyDeviceTreeProperty(IODeviceTree:/arm-io soc-generation)
+2026-12-24 16:48:52.867 Df QuickTime Player[4447:7084] (libMobileGestalt.dylib) Failed to get current SOC Generation string
+2026-12-24 16:48:53.803 Df QuickTime Player[4447:7065] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: video: H.264/HEVC decoder registered in QuickTime Player: 0
+2026-12-24 16:48:53.821 Df QuickTime Player[4447:7023] (AVFCore) -[AVAsset statusOfValueForKey:error:] invoked with unrecognized key mediaExtensionProperties.
+2026-12-24 16:48:53.824 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/PB will willChange AVPlayer.currentItem
+2026-12-24 16:48:53.824 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/PB did willChange AVPlayer.currentItem
+2026-12-24 16:48:53.824 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: P/PB setting timeControlStatus=0, reasonForWaitingToPlay=(null)
+2026-12-24 16:48:53.824 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/PB will didChange AVPlayer.currentItem
+2026-12-24 16:48:53.824 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/PB did didChange AVPlayer.currentItem
+2026-12-24 16:48:53.837 Df QuickTime Player[4447:706c] [com.apple.MacGyver:MacGyver] -[MGDocumentController addDocument:]_block_invoke Audio routing arbitration completed with error: (null). defaultDeviceChanged: 0
+2026-12-24 16:48:53.896 Df QuickTime Player[4447:7065] [org.xnu-nvg.nvgvideo:encoder] NVGVideo H.264 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:53.896 Df QuickTime Player[4447:7065] [org.xnu-nvg.nvgvideo:encoder] NVGVideo HEVC (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:53.896 Df QuickTime Player[4447:7065] [org.xnu-nvg.nvgvideo:encoder] NVGVideo AV1 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:53.908 Df QuickTime Player[4447:706c] [com.apple.sharedfilelist:XPC] -[SFLGenericList _setPropertyValuesForKeysWithDictionary:error:]_block_invoke properties: {
+2026-12-24 16:48:53.928 Df QuickTime Player[4447:706c] [com.apple.sharedfilelist:XPC] -[SFLGenericList _insertItem:atIndex:error:]_block_invoke item: E5DE5831-2D7C-40D6-8ECC-242F8435FCD8 at index: 0 list: com.apple.LSSharedFileList.RecentDocuments
+2026-12-24 16:48:53.932 Df QuickTime Player[4447:7065] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> playerfig_stopResetDisturbReprepareAndResumeWithTransaction: [0x7fd72d42a930] P/PB called for reason: DecodeMultipleAudioTracksChanged
+2026-12-24 16:48:53.933 Df QuickTime Player[4447:7023] [com.apple.coremedia:] <<<< AVError >>>> AVLocalizedErrorWithUnderlyingOSStatus: Returning error (AVFoundationErrorDomain / -11800) status (-12784)
+2026-12-24 16:48:53.934 Df QuickTime Player[4447:706c] [com.apple.sharedfilelist:XPC] -[SFLGenericList _insertItem:atIndex:error:]_block_invoke item: 3BE61230-E7A9-4E10-B3C0-8710A9E0492C at index: 0 list: com.apple.LSSharedFileList.ApplicationRecentDocuments
+2026-12-24 16:48:53.947 Df QuickTime Player[4447:708e] [com.apple.coreaudio:ac]   ACMP4AACBaseDecoder.cpp:310   (0x7fd72c193640) Input format:  2 ch,  48000 Hz, aac  (0x00000000) 0 bits/channel, 0 bytes/packet, 1024 frames/packet, 0 bytes/frame
+2026-12-24 16:48:53.947 Df QuickTime Player[4447:708e] [com.apple.coreaudio:ac]   ACMP4AACBaseDecoder.cpp:313   (0x7fd72c193640) Output format:  2 ch,  48000 Hz, Float32, deinterleaved
+2026-12-24 16:48:53.952 Df QuickTime Player[4447:708e] [com.apple.coreaudio:ac]   ACMP4AACBaseDecoder.cpp:310   (0x7fd72c177440) Input format:  2 ch,  48000 Hz, aac  (0x00000000) 0 bits/channel, 0 bytes/packet, 1024 frames/packet, 0 bytes/frame
+2026-12-24 16:48:53.952 Df QuickTime Player[4447:708e] [com.apple.coreaudio:ac]   ACMP4AACBaseDecoder.cpp:313   (0x7fd72c177440) Output format:  2 ch,  48000 Hz, Float32, deinterleaved
+2026-12-24 16:48:53.955 Df QuickTime Player[4447:708e] [com.apple.coremedia:] <<<< Boss >>>> bossCreateAudioAndGaplessMentorForTrack: <0x7fd6dbf415a0|I/OLJ.01> gaplessEdit: source.start = 2112, source.duration = 0, target.start = 0, target.duration = 0, postDecoderDrain = 0, trimDurationAtEOF = 0
+2026-12-24 16:48:54.137 Df QuickTime Player[4447:70a4] [com.apple.coreaudio:ac]   ACMP4AACBaseDecoder.cpp:310   (0x7fd72e07e640) Input format:  2 ch,  48000 Hz, aac  (0x00000000) 0 bits/channel, 0 bytes/packet, 1024 frames/packet, 0 bytes/frame
+2026-12-24 16:48:54.137 Df QuickTime Player[4447:70a4] [com.apple.coreaudio:ac]   ACMP4AACBaseDecoder.cpp:313   (0x7fd72e07e640) Output format:  2 ch,  48000 Hz, Float32, deinterleaved
+2026-12-24 16:48:54.138 Df QuickTime Player[4447:70a4] [com.apple.coreaudio:ac]   ACMP4AACBaseDecoder.cpp:310   (0x7fd72f03e040) Input format:  2 ch,  48000 Hz, aac  (0x00000000) 0 bits/channel, 0 bytes/packet, 1024 frames/packet, 0 bytes/frame
+2026-12-24 16:48:54.138 Df QuickTime Player[4447:70a4] [com.apple.coreaudio:ac]   ACMP4AACBaseDecoder.cpp:313   (0x7fd72f03e040) Output format:  2 ch,  48000 Hz, Float32, deinterleaved
+2026-12-24 16:48:54.139 Df QuickTime Player[4447:70a4] [com.apple.coremedia:] <<<< Boss >>>> bossCreateAudioAndGaplessMentorForTrack: <0x7fd72d18a0b0|I/OLJ.01> gaplessEdit: source.start = 2112, source.duration = 0, target.start = 0, target.duration = 0, postDecoderDrain = 0, trimDurationAtEOF = 0
+2026-12-24 16:48:54.156 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceCoreAnimationCompatibility = 1; }
+2026-12-24 16:48:54.156 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format ours, own pool yes
+2026-12-24 16:48:54.164 Df QuickTime Player[4447:70c5] [com.apple.coremedia:] <<<< VMC >>>> vmc2GMFigLogDumpStats: VMC(0x7fd72c1b2400): client pid 4447; timebase time: 0.000 s rate: 0.00. recent stats: cfq empty: 2 times; frames decoded: 1, dropped: 0; decode: mean 0.004 s, max: 0.004 s; codec service tier: 0.
+CodecType: avc1 (HW decoder), DecodedPixelBuffer: 420v, 1920 x 1080
+Last Decoded Frames [
+{PTS: 0.000 s, decode: 4.436 ms},
+2026-12-24 16:48:55.145 Df QuickTime Player[4447:708e] [com.apple.coremedia:] <<<< VRP >>>> figVideoRenderPipelineRequestDecodeForPreroll: (0x7fd6dbf50c10) Renderer preparation for preroll was not requested, continuing preroll without waiting for renderer
+2026-12-24 16:48:55.168 Df QuickTime Player[4447:7023] [com.apple.coremedia:] <<<< VRP >>>> videopipelineHandleCompletedDecodeForPrerollNotification: (0x7fd6dbf50c10) received CompletedDecodeForPreroll for vmc 0x7fd72c1b2400 with requestID 2002
+2026-12-24 16:48:55.168 Df QuickTime Player[4447:7023] [com.apple.coremedia:] <<<< VRP >>>> figVideoRenderPipelineCompletedDecodeForPreroll: (0x7fd6dbf50c10) all preparation tasks for preroll complete
+so_gencnt: 6111 t_state: SYN_SENT process: rtcreportingd:400 SYN in/out: 0/1 bytes in/out: 0/0 pkts in/out: 0/0 rtt: 0.0 ms rttvar: 250.0 ms base_rtt: 0 ms error: 0 so_error: 0 svc/tc: 0 flow: 0x93ab8f2b
+2026-12-24 16:48:55.380 E  QuickTime Player[4447:706b] [com.apple.VisionKit:com.apple.VisionKit.processing] Error processing request from MAD on result: Error Domain=NSOSStatusErrorDomain Code=-128 UserInfo={NSLocalizedDescription=<private>} request: <private>
+Error: Error Domain=com.apple.VisionKit.ImageAnalyzer Code=-2 "Request Cancelled" UserInfo={NSLocalizedDescription=Request Cancelled}
+so_gencnt: 6111 t_state: ESTABLISHED process: rtcreportingd:400 SYN in/out: 1/1 bytes in/out: 0/0 pkts in/out: 0/0 rtt: 0.0 ms rttvar: 250.0 ms base_rtt: 0 ms error: 0 so_error: 0 svc/tc: 0 flow: 0x93ab8f2b
+2026-12-24 16:48:55.435 Df kernel[0:236] (apfs) tx_flush:1362: disk1 xid 313499 tx stats: # 960 owait 94 2683us finish 933 bar2 922 f 126 enter 198 fq 26 187 224us close 2us prep 1821us flush 911us
+rtt: 34.125 ms rttvar: 9.750 ms base rtt: 34 ms so_error: 0 svc/tc: 0 flow: 0x93ab8f2b
+2026-12-24 16:48:55.788 Df kernel[0:6e0c] (AppleKeyStore) "AppleKeyStore":12674:91: operation failed (sel: 35 ret: e00002f0, -1)
+2026-12-24 16:48:55.788 Df kernel[0:6e0c] (AppleKeyStore) "AppleKeyStore":12674:91: operation failed (sel: 35 ret: e00002f0, -1)
+2026-12-24 16:48:55.827 Df kernel[0:714a] (AppleKeyStore) "AppleKeyStore":12674:4453: operation failed (sel: 7 ret: e00002c2, -1)
+2026-12-24 16:48:55.827 Df kernel[0:7134] (AppleKeyStore) "AppleKeyStore":12674:91: operation failed (sel: 35 ret: e00002f0, -1)
+2026-12-24 16:48:55.839 Df kernel[0:714a] [com.apple.bluetooth:KernelBluetoothFamilyUserClient] **** [IOBluetoothHCIUserClient][SetBTRBOffWL] -- mBluetoothFamily->mACPIMethods->SetBTRB (OFF) returned 0xE00002C7 error
+2026-12-24 16:48:55.839 Df kernel[0:714a] (IOBluetoothFamily) **** [IOBluetoothHCIUserClient][SetBTRBOffWL] -- mBluetoothFamily->mACPIMethods->SetBTRB (OFF) returned 0xE00002C7 error
+2026-12-24 16:48:55.839 Df kernel[0:714a] [com.apple.bluetooth:KernelBluetoothFamilyUserClient] **** [IOBluetoothHCIUserClient][SetBTLPOffWL] -- mBluetoothFamily->mACPIMethods->SetBTLP (OFF) returned 0xE00002C7 error
+2026-12-24 16:48:55.839 Df kernel[0:714a] (IOBluetoothFamily) **** [IOBluetoothHCIUserClient][SetBTLPOffWL] -- mBluetoothFamily->mACPIMethods->SetBTLP (OFF) returned 0xE00002C7 error
+2026-12-24 16:48:55.839 Df kernel[0:714a] [com.apple.bluetooth:KernelBluetoothFamilyUserClient] **** [IOBluetoothHCIUserClient][SetBTRSWL] -- mBluetoothFamily->mACPIMethods->SetBTRS() returned 0xE00002C7 error
+2026-12-24 16:48:55.839 Df kernel[0:714a] (IOBluetoothFamily) **** [IOBluetoothHCIUserClient][SetBTRSWL] -- mBluetoothFamily->mACPIMethods->SetBTRS() returned 0xE00002C7 error
+2026-12-24 16:48:55.882 Df kernel[0:7173] (AppleKeyStore) "AppleKeyStore":12674:4453: operation failed (sel: 7 ret: e00002c2, -1)
+2026-12-24 16:48:56.169 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] host: 30 frames into the buffer's pages, 0 moved
+2026-12-24 16:48:56.365 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceCoreAnimationCompatibility = 1; }
+2026-12-24 16:48:56.365 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format ours, own pool yes
+2026-12-24 16:48:56.367 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] host: first frame written into the buffer's pages (NVGVIDEO_HOST)
+so_gencnt: 6172 so_state: 0x0102 process: WeatherWidget:527 bytes in/out: 0/0 pkts in/out: 0/0 error: 0 so_error: 0 svc/tc: 0 flow: 0x845fc9b0
+so_gencnt: 6173 so_state: 0x0102 process: WeatherWidget:527 bytes in/out: 0/0 pkts in/out: 0/0 error: 0 so_error: 0 svc/tc: 0 flow: 0xa042a027
+so_gencnt: 6172 so_state: 0x0132 process: WeatherWidget:527 Duration: 1.429 sec Conn_Time: 1.429 sec bytes in/out: 18532/5430 pkts in/out: 26/17 rxnospace pkts/bytes: 0/0 so_error: 0 svc/tc: 0 flow: 0x845fc9b0flowctl: 0us (0x)
+so_gencnt: 6173 so_state: 0x0132 process: WeatherWidget:527 Duration: 1.416 sec Conn_Time: 1.416 sec bytes in/out: 7178/4898 pkts in/out: 11/13 rxnospace pkts/bytes: 0/0 so_error: 0 svc/tc: 0 flow: 0xa042a027flowctl: 0us (0x)
+2026-12-24 16:49:00.194 Df QuickTime Player[4447:70c5] [com.apple.coremedia:] <<<< VMC >>>> vmc2GMFigLogDumpStats: VMC(0x7fd72c1b2400): client pid 4447; timebase time: 4.708 s rate: 1.00. recent stats: cfq empty: 5 times; frames decoded: 145, dropped: 0; decode: mean 0.124 s, max: 0.502 s; codec service tier: 0.
+CodecType: avc1 (HW decoder), DecodedPixelBuffer: 420v, 1920 x 1080
+Last Decoded Frames [
+{PTS: 4.733 s, decode: 169.283 ms},
+{PTS: 4.767 s, decode: 169.407 ms},
+{PTS: 4.800 s, decode: 16.549 ms},
+{PTS: 4.833 s, decode: 169.974 ms},
+so_gencnt: 6185 so_state: 0x0100 process: Claude Helper:585 bytes in/out: 0/0 pkts in/out: 0/0 error: 65 so_error: 0 svc/tc: 0 flow: 0x0
+so_gencnt: 6185 so_state: 0x0100 process: Claude Helper:585 Duration: 0.000 sec Conn_Time: 0.000 sec bytes in/out: 0/0 pkts in/out: 0/0 rxnospace pkts/bytes: 0/0 so_error: 0 svc/tc: 0 flow: 0x0flowctl: 0us (0x)
+so_gencnt: 6186 so_state: 0x0102 process: Claude Helper:585 bytes in/out: 0/0 pkts in/out: 0/0 error: 0 so_error: 0 svc/tc: 0 flow: 0x9e314c3f
+so_gencnt: 6187 so_state: 0x0102 process: Claude Helper:585 bytes in/out: 0/0 pkts in/out: 0/0 error: 0 so_error: 0 svc/tc: 0 flow: 0xa1950f8b
+so_gencnt: 6186 so_state: 0x0102 process: Claude Helper:585 Duration: 0.012 sec Conn_Time: 0.012 sec bytes in/out: 80/27 pkts in/out: 1/1 rxnospace pkts/bytes: 0/0 so_error: 0 svc/tc: 0 flow: 0x9e314c3fflowctl: 0us (0x)
+so_gencnt: 6188 so_state: 0x0102 process: Claude Helper:585 bytes in/out: 0/0 pkts in/out: 0/0 error: 0 so_error: 0 svc/tc: 0 flow: 0x83cccd9a
+so_gencnt: 6187 so_state: 0x0102 process: Claude Helper:585 Duration: 0.023 sec Conn_Time: 0.023 sec bytes in/out: 43/27 pkts in/out: 1/1 rxnospace pkts/bytes: 0/0 so_error: 0 svc/tc: 0 flow: 0xa1950f8bflowctl: 0us (0x)
+2026-12-24 16:49:07.156 Df QuickTime Player[4447:71ce] [org.xnu-nvg.nvgvideo:decoder] host: 222 frames into the buffer's pages, 0 moved
+2026-12-24 16:49:07.157 Df QuickTime Player[4447:706c] [com.apple.sharedfilelist:XPC] -[SFLGenericList _setPropertyValuesForKeysWithDictionary:error:]_block_invoke properties: {
+2026-12-24 16:49:07.163 Df QuickTime Player[4447:706c] [com.apple.sharedfilelist:XPC] -[SFLGenericList _insertItem:atIndex:error:]_block_invoke item: 0AF6FC5C-DFF3-4AA1-9A8C-E2CB75471E18 at index: 0 list: com.apple.LSSharedFileList.RecentDocuments
+2026-12-24 16:49:07.166 Df QuickTime Player[4447:706c] [com.apple.sharedfilelist:XPC] -[SFLGenericList _insertItem:atIndex:error:]_block_invoke item: 65BDA993-6DCD-4D8A-9ABD-D12BF423A19C at index: 0 list: com.apple.LSSharedFileList.ApplicationRecentDocuments
+2026-12-24 16:49:07.375 Df QuickTime Player[4447:706a] [com.apple.MacGyver:MacGyver] -[MGPlayerDocument readFromURL:ofType:error:] Reading in document: {
+2026-12-24 16:49:07.386 Df QuickTime Player[4447:7021] (AVFCore) -[AVAsset statusOfValueForKey:error:] invoked with unrecognized key mediaExtensionProperties.
+2026-12-24 16:49:07.387 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/IC will willChange AVPlayer.currentItem
+2026-12-24 16:49:07.387 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/IC did willChange AVPlayer.currentItem
+2026-12-24 16:49:07.387 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: P/IC setting timeControlStatus=0, reasonForWaitingToPlay=(null)
+2026-12-24 16:49:07.387 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/IC will didChange AVPlayer.currentItem
+2026-12-24 16:49:07.387 Df QuickTime Player[4447:7012] [com.apple.coremedia:] <<<< AVPlayer >>>> -[AVPlayer _runOnIvarAccessQueueOperationThatMayChangeCurrentItemWithPreflightBlock:modificationBlock:error:]_block_invoke: currentItem KVO: P/IC did didChange AVPlayer.currentItem
+2026-12-24 16:49:07.388 Df QuickTime Player[4447:722d] [com.apple.coremedia:player] <<<< FigFilePlayer >>>> playerfig_stopResetDisturbReprepareAndResumeWithTransaction: [0x7fd72d0e8260] P/IC called for reason: DecodeMultipleAudioTracksChanged
+2026-12-24 16:49:07.388 Df QuickTime Player[4447:722c] [com.apple.coremedia:] <<<< AVError >>>> AVLocalizedErrorWithUnderlyingOSStatus: Returning error (AVFoundationErrorDomain / -11800) status (-12784)
+2026-12-24 16:49:07.391 Df QuickTime Player[4447:722c] [com.apple.MacGyver:MacGyver] -[MGDocumentController addDocument:]_block_invoke Audio routing arbitration completed with error: (null). defaultDeviceChanged: 0
+2026-12-24 16:49:07.412 Df QuickTime Player[4447:7248] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceCoreAnimationCompatibility = 1; }
+2026-12-24 16:49:07.412 Df QuickTime Player[4447:7248] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format ours, own pool yes
+2026-12-24 16:49:07.413 Df QuickTime Player[4447:7248] [com.apple.coremedia:] <<<< VMC >>>> vmc2GMFigLogDumpStats: VMC(0x7fd72e020a00): client pid 4447; timebase time: 0.000 s rate: 0.00. recent stats: cfq empty: 2 times; frames decoded: 1, dropped: 0; decode: mean 0.003 s, max: 0.003 s; codec service tier: 0.
+CodecType: hvc1 (HW decoder), DecodedPixelBuffer: 420v, 640 x 480
+Last Decoded Frames [
+{PTS: 0.000 s, decode: 2.782 ms},
+2026-12-24 16:49:07.425 Df QuickTime Player[4447:7068] [com.apple.sharedfilelist:XPC] -[SFLGenericList _setPropertyValuesForKeysWithDictionary:error:]_block_invoke properties: {
+2026-12-24 16:49:07.430 Df QuickTime Player[4447:7068] [com.apple.sharedfilelist:XPC] -[SFLGenericList _insertItem:atIndex:error:]_block_invoke item: 2147923A-7A56-4A8C-A90F-DEDD26BD570C at index: 0 list: com.apple.LSSharedFileList.RecentDocuments
+2026-12-24 16:49:07.433 Df QuickTime Player[4447:7068] [com.apple.sharedfilelist:XPC] -[SFLGenericList _insertItem:atIndex:error:]_block_invoke item: 652C98CE-9B15-4962-844F-CC1CFEDE97C4 at index: 0 list: com.apple.LSSharedFileList.ApplicationRecentDocuments
+2026-12-24 16:49:08.623 Df QuickTime Player[4447:71ca] [com.apple.coremedia:] <<<< VRP >>>> figVideoRenderPipelineRequestDecodeForPreroll: (0x7fd72d19b430) Renderer preparation for preroll was not requested, continuing preroll without waiting for renderer
+2026-12-24 16:49:08.638 Df QuickTime Player[4447:706c] [com.apple.coremedia:] <<<< VRP >>>> videopipelineHandleCompletedDecodeForPrerollNotification: (0x7fd72d19b430) received CompletedDecodeForPreroll for vmc 0x7fd72e020a00 with requestID 1002
+2026-12-24 16:49:08.638 Df QuickTime Player[4447:706c] [com.apple.coremedia:] <<<< VRP >>>> figVideoRenderPipelineCompletedDecodeForPreroll: (0x7fd72d19b430) all preparation tasks for preroll complete
+2026-12-24 16:49:09.300 Df kernel[0:70f0] (IOAudioFamily) +-IOAudioStream[<private>]::safeLogError kErrorLogDumpCounters mStreamErrorCountsUpdated=0
+2026-12-24 16:49:09.300 Df kernel[0:70f0] (IOAudioFamily) +-IOAudioStream[<private>]::safeLogError kErrorLogDumpCounters mStreamErrorCountsUpdated=0
+2026-12-24 16:49:10.796 E  QuickTime Player[4447:7021] [com.apple.VisionKit:com.apple.VisionKit.processing] Error processing request from MAD on result: Error Domain=NSOSStatusErrorDomain Code=-128 UserInfo={NSLocalizedDescription=<private>} request: <private>
+so_gencnt: 6192 so_state: 0x0100 process: Claude Helper:585 bytes in/out: 0/0 pkts in/out: 0/0 error: 65 so_error: 0 svc/tc: 0 flow: 0x0
+so_gencnt: 6192 so_state: 0x0100 process: Claude Helper:585 Duration: 0.000 sec Conn_Time: 0.000 sec bytes in/out: 0/0 pkts in/out: 0/0 rxnospace pkts/bytes: 0/0 so_error: 0 svc/tc: 0 flow: 0x0flowctl: 0us (0x)
+2026-12-24 16:49:13.517 Df QuickTime Player[4447:7248] [com.apple.coremedia:] <<<< VMC >>>> vmc2GMFigLogDumpStats: VMC(0x7fd72e020a00): client pid 4447; timebase time: 4.879 s rate: 1.00. recent stats: cfq empty: 4 times; frames decoded: 148, dropped: 0; decode: mean 0.066 s, max: 0.334 s; codec service tier: 0.
+CodecType: hvc1 (HW decoder), DecodedPixelBuffer: 420v, 640 x 480
+Last Decoded Frames [
+{PTS: 4.833 s, decode: 1.737 ms},
+{PTS: 4.867 s, decode: 169.510 ms},
+{PTS: 4.900 s, decode: 2.523 ms},
+{PTS: 4.933 s, decode: 165.868 ms},
+2026-12-24 16:49:19.520 Df QuickTime Player[4447:7248] [com.apple.coremedia:] <<<< VMC >>>> vmc2GMFigLogDumpStats: VMC(0x7fd72e020a00): client pid 4447; timebase time: 10.881 s rate: 1.00. recent stats: cfq empty: 0 times; frames decoded: 180, dropped: 0; decode: mean 0.068 s, max: 0.173 s; codec service tier: 0.
+CodecType: hvc1 (HW decoder), DecodedPixelBuffer: 420v, 640 x 480
+Last Decoded Frames [
+{PTS: 10.833 s, decode: 167.309 ms},
+{PTS: 10.867 s, decode: 2.614 ms},
+{PTS: 10.900 s, decode: 2.542 ms},
+{PTS: 10.933 s, decode: 165.414 ms},
+2026-12-24 16:49:20.639 Df QuickTime Player[4447:72a3] [org.xnu-nvg.nvgvideo:decoder] host: 360 frames into the buffer's pages, 0 moved
+2026-12-24 16:49:20.641 Df QuickTime Player[4447:706a] [com.apple.sharedfilelist:XPC] -[SFLGenericList _setPropertyValuesForKeysWithDictionary:error:]_block_invoke properties: {
+2026-12-24 16:49:20.648 Df QuickTime Player[4447:706a] [com.apple.sharedfilelist:XPC] -[SFLGenericList _insertItem:atIndex:error:]_block_invoke item: 97B7C6CE-42B3-4FDA-A532-A8FB727FABAC at index: 0 list: com.apple.LSSharedFileList.RecentDocuments
+2026-12-24 16:49:20.651 Df QuickTime Player[4447:706a] [com.apple.sharedfilelist:XPC] -[SFLGenericList _insertItem:atIndex:error:]_block_invoke item: D6E39239-D23B-4783-890A-353D161A5DA9 at index: 0 list: com.apple.LSSharedFileList.ApplicationRecentDocuments

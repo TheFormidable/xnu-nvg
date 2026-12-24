@@ -1,0 +1,17 @@
+CHECK PASS MTL M38 — lanczos: LANCZOS PASS
+CHECK FAIL MTL S11 — mpslanczos rc=134: [ngx] (lvl 1 feat 32765) [2026-12-24 16:43:58] [NGXReadConfigFile:716] error: Invalid configuration file '(null)';[ngx] (lvl 1 feat 32765) [2026-12-24 16:43:58] [NGXReadConfigFile:716] error: Invalid configuration file '
+CHECK PASS MTL copyFromBuffer:toTexture:(BC3,mips_2x2/1x1) — bc3: BC3 PASS
+CHECK PASS MTL M14 — tgmem: TGMEM PASS
+CHECK PASS MTL M26 — fcx: FCX PASS
+CHECK PASS MTL M39 — buftex: BUFTEX PASS
+CHECK PASS MTL [[base_instance]] — binst: pixel 7 7 0 255 (esperado 7 7 0 255): BINST PASS
+CHECK PASS MTL M35 — mfxrun: centro 0.499 0.499 0.499 1.000 (esperado ~0.500 0.500 0.500 1); max diff vs bilineal 0.0099, media 0.00214: MFX PASS
+CHECK PASS MTL M17 — yuv422: YUV422 PASS
+CHECK PASS MTL M28 — upasync: UPASYNC PASS
+CHECK PASS MTL M27 — pretrans: PRETRANS PASS
+CHECK PASS MTL M32 — fpslimit: FPSLIMIT PASS
+CHECK PASS MTL M17(IOSurface) — yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS
+CHECK PASS MTL M38(CIColorKernel) — img0 kernel 64x64 centro RGBA 127 255 64 255 ;img1 lanczos 32x32 centro RGBA 127 255 64 255 ;
+CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 45 frames (hw 49, sw 45), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59); distintos: [];  hardware, 60 samples, 59 frames, 0 errors

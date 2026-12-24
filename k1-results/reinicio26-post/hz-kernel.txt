@@ -1,0 +1,19 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-24 16:50:00.392 Df kernel[0:341] (NVGFramebuffer) NVGFB: light: waited 10 ms for the pending flip (done)
+2026-12-24 16:50:00.467 Df kernel[0:341] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 60.000 Hz, pitch 7680, 8323072 bytes
+2026-12-24 16:50:00.467 Df kernel[0:341] (NVGFramebuffer) NVGFB: color: asked and accepted bpc 10 format 0 vibrance 0
+2026-12-24 16:50:00.467 Df kernel[0:341] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 1920x1080 buffer, pitch 7680), flip pending 0 (query 0)
+2026-12-24 16:50:00.467 Df kernel[0:341] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-24 16:50:00.473 Df kernel[0:341] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-24 16:50:00.476 Df kernel[0:341] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-24 16:50:00.976 Df kernel[0:20f] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 26971
+2026-12-24 16:50:00.976 Df kernel[0:20f] (NVGFramebuffer) NVGFB: probe +500 ms: no stable local scanout
+2026-12-24 16:50:06.910 Df kernel[0:341] (NVGFramebuffer) NVGFB: light: waited 14 ms for the pending flip (done)
+2026-12-24 16:50:06.995 Df kernel[0:341] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-24 16:50:06.995 Df kernel[0:341] (NVGFramebuffer) NVGFB: color: asked and accepted bpc 10 format 0 vibrance 0
+2026-12-24 16:50:06.995 Df kernel[0:341] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 1920x1080 buffer, pitch 7680), flip pending 0 (query 0)
+2026-12-24 16:50:06.995 Df kernel[0:341] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-24 16:50:07.001 Df kernel[0:341] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-24 16:50:07.009 Df kernel[0:341] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-24 16:50:07.510 Df kernel[0:8d] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 27191
+2026-12-24 16:50:07.510 Df kernel[0:8d] (NVGFramebuffer) NVGFB: probe +500 ms: no stable local scanout

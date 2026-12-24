@@ -1,0 +1,31 @@
+inicio 2026-12-24 16:46:35
+== ciclo 1 16:46:35 apagar
+   16:46:47 despertar
+"IOPowerManagement" = {"ChildrenPowerState"=0,"DevicePowerState"=4,"CurrentPowerState"=4,"CapabilityFlags"=2,"MaxPowerState"=4,"DriverPowerState"=4}
+"IOPowerManagement" = {"WQ-CheckForWork"=19831,"WQ-ScanEntries"=401,"CapabilityFlags"=0,"MaxPowerState"=1,"WQ-QueueEmpty"=71,"DevicePowerState"=1,"WQ-NoWorkDone
+   WindowServer vivo pid 159
+== ciclo 2 16:46:59 apagar
+   16:47:11 despertar
+"IOPowerManagement" = {"ChildrenPowerState"=0,"DevicePowerState"=4,"CurrentPowerState"=4,"CapabilityFlags"=2,"MaxPowerState"=4,"DriverPowerState"=4}
+"IOPowerManagement" = {"WQ-CheckForWork"=19914,"WQ-ScanEntries"=421,"CapabilityFlags"=0,"MaxPowerState"=1,"WQ-QueueEmpty"=71,"DevicePowerState"=1,"WQ-NoWorkDone
+   WindowServer vivo pid 159
+== ciclo 3 16:47:22 apagar
+   16:47:34 despertar
+"IOPowerManagement" = {"ChildrenPowerState"=0,"DevicePowerState"=4,"CurrentPowerState"=4,"CapabilityFlags"=2,"MaxPowerState"=4,"DriverPowerState"=4}
+"IOPowerManagement" = {"WQ-CheckForWork"=19997,"WQ-ScanEntries"=437,"CapabilityFlags"=0,"MaxPowerState"=1,"WQ-QueueEmpty"=71,"DevicePowerState"=1,"WQ-NoWorkDone
+   WindowServer vivo pid 159
+== registro desde 2026-12-24 16:46:35
+Xid: 0 hash_mismatch: 0 hang/pipe-full/timeout: 72 NVGFB: 29
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: changePowerStateWithTagTo(SLEEP_STATE, 450004)
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 460008)
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x450004
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x460008
+   3 Df kernel[0:73c] (NVGFramebuffer) NVGFB: power state 2
+   3 Df kernel[0:73c] (NVGFramebuffer) NVGFB: power state 1
+   3 Df kernel[0:73c] (NVGFramebuffer) NVGFB: DPMS on: ok
+   3 Df kernel[0:73c] (NVGFramebuffer) NVGFB: DPMS off: ok
+   1 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22528: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, m
+   1 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22464: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, m
+   1 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22400: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, m
+   1 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22336: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, m

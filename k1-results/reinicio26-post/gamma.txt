@@ -1,0 +1,6 @@
+capacidad 256 actual 256 r[mid]=0.5019608 r[last]=1.0
+set 0.7 err=0 leído r[last]=0.7 (esperado 0.7)
+restaurar err=0 leído r[last]=1.0 r[mid]=0.5019608
+GAMMA PASS
+Timestamp               Ty Process[PID:TID]
+2026-12-24 16:48:01.895 Df kernel[0:6d0d] map_with_linking_np: [4345(gamma)]: region 0, not code signed

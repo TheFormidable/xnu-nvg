@@ -1,0 +1,51 @@
+test_heap_math: PASS
+independent presentation/render helpers: PASS
+gen_formats.py --check skipped: no vulkan_core.h
+ok  compute-layout/layout.txt: 294 bindings, fp 0d2611a5200dfc98, model 5 rules name ['0d2611a5200dfc98']
+ok  compute-layout-tess/layout.txt: 294 bindings, fp f3a76a5eb989f60c, model 5 rules name ['f3a76a5eb989f60c']
+ok  graphics-layout/vertex.txt: 583 bindings, fp 539be6755f7e8500, model 0 rules name ['539be6755f7e8500']
+ok  graphics-layout/fragment.txt: 583 bindings, fp 539be6755f7e8500, model 4 rules name ['539be6755f7e8500']
+ok  graphics-layout-tess/vertex.txt: 583 bindings, fp d406a6c7b5178aac, model 0 rules name ['d406a6c7b5178aac']
+ok  graphics-layout-tess/vertex.txt: 583 bindings, fp d406a6c7b5178aac, model 1 rules name ['d406a6c7b5178aac']
+ok  graphics-layout-tess/vertex.txt: 583 bindings, fp d406a6c7b5178aac, model 2 rules name ['d406a6c7b5178aac']
+ok  graphics-layout-tess/fragment.txt: 583 bindings, fp d406a6c7b5178aac, model 4 rules name ['d406a6c7b5178aac']
+ok  graphics-layout-tess/tese.txt: 583 bindings, fp d406a6c7b5178aac, model 2 rules name ['d406a6c7b5178aac']
+LAYOUT_DATA PASS
+sparse vectors: 112 lines, 71 granularities = 64 KiB
+glvc state: 680 keys of the pb32 configurations compared
+glvc splice: 67 GLVCs from the device templates with pb32 states
+NVG_CORE_TEST PASS 3414 checks, 0 failed
+glvc_state_tool PASS
+test_vramgate: 39/39 checks passed
+test_place PASS
+test_fps_limit: 15 checks, 0 failed
+test_game_priority: 12 checks, 0 failed
+test_memmgr: 28 checks, 0 failed
+nvg_exec: 3272 checks, 0 failed
+test_sealed PASS
+test_metallib: 835 checks, 0 failures
+test_queue skipped: no vulkan_core.h
+test_device skipped: no Vulkan loader
+nvg_mfx: 70 checks, 0 failures
+MFX_NGX_TRANSLATION PASS (host only: nothing here is validated on the card)
+test_args skipped: no Vulkan headers or loader
+gen_claims --check PASS
+CAPS_CHECK PASS claims=38 failures=0
+FRONTAL_CAPS PASS selectors=33 failures=0
+test_caps skipped: no Vulkan headers
+test_fetch skipped: no Vulkan loader
+test_frame skipped: no Vulkan loader
+test_icb skipped: no Vulkan loader
+test_install: skipped, it needs GNU coreutils (sha256sum, xargs -d); NVGMETAL_INSTALL_TEST SKIP
+test_pkg_pipeline_cache skipped: no Vulkan headers
+test_pkg_present skipped: no Vulkan headers or loader
+test_render skipped: no Vulkan loader
+test_rt skipped: no Vulkan loader
+test_pkg_sync skipped: no Vulkan headers or loader
+test_tess skipped: no Vulkan loader
+test_texel skipped: no Vulkan loader
+test_textures skipped: no Vulkan loader
+test_vertex_attrs skipped: no LLVM 20
+test_shared_place: 0 failures
+S3_WATCH PASS (3 6 3)
+rc=0 8 s

@@ -1,0 +1,61 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-24 16:45:59.064 Df mediaanalysisd[385:60e7] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 480;     PixelFormatType = 1111970369;     Width = 640; }
+2026-12-24 16:45:59.064 Df mediaanalysisd[385:60e7] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format other, own pool no
+2026-12-24 16:45:59.120 Df mediaanalysisd[385:60e6] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:46:00.527 Df mediaanalysisd[385:60f1] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 480;     PixelFormatType = 1111970369;     Width = 640; }
+2026-12-24 16:46:00.527 Df mediaanalysisd[385:60f1] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format other, own pool no
+2026-12-24 16:46:00.582 Df mediaanalysisd[385:60f0] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:46:41.406 Df mediaanalysisd[385:66a7] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 480;     PixelFormatType = 1111970369;     Width = 640; }
+2026-12-24 16:46:41.406 Df mediaanalysisd[385:66a7] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format other, own pool no
+2026-12-24 16:46:41.464 Df mediaanalysisd[385:66a6] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:46:42.763 Df mediaanalysisd[385:66c2] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 480;     PixelFormatType = 1111970369;     Width = 640; }
+2026-12-24 16:46:42.763 Df mediaanalysisd[385:66c2] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format other, own pool no
+2026-12-24 16:46:42.811 Df mediaanalysisd[385:66c1] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:46:45.084 Df mediaanalysisd[385:66cf] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 1080;     PixelFormatType = 1111970369;     Width = 1920; }
+2026-12-24 16:46:45.084 Df mediaanalysisd[385:66cf] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format other, own pool no
+2026-12-24 16:46:45.156 Df mediaanalysisd[385:66ce] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:46:49.402 Df mediaanalysisd[385:676e] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 1080;     PixelFormatType = 1111970369;     Width = 1920; }
+2026-12-24 16:46:49.402 Df mediaanalysisd[385:676e] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format other, own pool no
+2026-12-24 16:46:49.462 Df mediaanalysisd[385:676d] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:46:49.709 Df mediaanalysisd[385:6773] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 1080;     PixelFormatType = 1111970369;     Width = 1920; }
+2026-12-24 16:46:49.709 Df mediaanalysisd[385:6773] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format other, own pool no
+2026-12-24 16:46:49.777 Df mediaanalysisd[385:6772] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:46:51.529 Df mediaanalysisd[385:679a] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 480;     PixelFormatType = 1111970369;     Width = 640; }
+2026-12-24 16:46:51.529 Df mediaanalysisd[385:679a] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format other, own pool no
+2026-12-24 16:46:51.589 Df mediaanalysisd[385:6798] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:46:55.714 Df mediaanalysisd[385:67e2] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 480;     PixelFormatType = 1111970369;     Width = 640; }
+2026-12-24 16:46:55.714 Df mediaanalysisd[385:67e2] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format other, own pool no
+2026-12-24 16:46:55.769 Df mediaanalysisd[385:67e1] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:47:08.333 Df mediaanalysisd[385:68d4] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 480;     PixelFormatType = 1111970369;     Width = 640; }
+2026-12-24 16:47:08.333 Df mediaanalysisd[385:68d4] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format other, own pool no
+2026-12-24 16:47:08.390 Df mediaanalysisd[385:68d3] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:47:08.669 Df mediaanalysisd[385:68d8] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 480;     PixelFormatType = 1111970369;     Width = 640; }
+2026-12-24 16:47:08.669 Df mediaanalysisd[385:68d8] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format other, own pool no
+2026-12-24 16:47:08.720 Df mediaanalysisd[385:68d7] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:47:13.765 Df mediaanalysisd[385:699e] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     Height = 358;     PixelFormatType = 1111970369;     Width = 854; }
+2026-12-24 16:47:13.765 Df mediaanalysisd[385:699e] [org.xnu-nvg.nvgvideo:decoder] pool 720x358 '420v': client format other, own pool no
+2026-12-24 16:47:13.815 Df mediaanalysisd[385:699d] [org.xnu-nvg.nvgvideo:decoder] host: 1 frames into the buffer's pages, 0 moved
+2026-12-24 16:48:28.918 Df avconvert[4413:6e89] [org.xnu-nvg.nvgvideo:encoder] NVGVideo H.264 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:28.918 Df avconvert[4413:6e89] [org.xnu-nvg.nvgvideo:encoder] NVGVideo HEVC (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:28.918 Df avconvert[4413:6e89] [org.xnu-nvg.nvgvideo:encoder] NVGVideo AV1 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:30.037 Df avconvert[4413:6e9c] [org.xnu-nvg.nvgvideo:encoder] AllowFrameReordering asked: this encoder writes no B pictures
+2026-12-24 16:48:38.109 Df avconvert[4423:6f35] [org.xnu-nvg.nvgvideo:encoder] NVGVideo H.264 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:38.109 Df avconvert[4423:6f35] [org.xnu-nvg.nvgvideo:encoder] NVGVideo HEVC (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:38.109 Df avconvert[4423:6f35] [org.xnu-nvg.nvgvideo:encoder] NVGVideo AV1 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:39.193 Df avconvert[4423:6f4f] [org.xnu-nvg.nvgvideo:encoder] AllowFrameReordering asked: this encoder writes no B pictures
+2026-12-24 16:48:53.896 Df QuickTime Player[4447:7065] [org.xnu-nvg.nvgvideo:encoder] NVGVideo H.264 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:53.896 Df QuickTime Player[4447:7065] [org.xnu-nvg.nvgvideo:encoder] NVGVideo HEVC (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:53.896 Df QuickTime Player[4447:7065] [org.xnu-nvg.nvgvideo:encoder] NVGVideo AV1 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:54.156 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceCoreAnimationCompatibility = 1; }
+2026-12-24 16:48:54.156 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format ours, own pool yes
+2026-12-24 16:48:56.169 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] host: 30 frames into the buffer's pages, 0 moved
+2026-12-24 16:48:56.365 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceCoreAnimationCompatibility = 1; }
+2026-12-24 16:48:56.365 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] pool 1920x1080 '420v': client format ours, own pool yes
+2026-12-24 16:48:56.367 Df QuickTime Player[4447:70c5] [org.xnu-nvg.nvgvideo:decoder] host: first frame written into the buffer's pages (NVGVIDEO_HOST)
+2026-12-24 16:48:56.950 Df com.apple.appkit.xpc.openAndSavePanelService[4451:712e] [org.xnu-nvg.nvgvideo:encoder] NVGVideo H.264 (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:56.950 Df com.apple.appkit.xpc.openAndSavePanelService[4451:712e] [org.xnu-nvg.nvgvideo:encoder] NVGVideo HEVC (Vulkan Video) encoder registered: 0
+2026-12-24 16:48:56.950 Df com.apple.appkit.xpc.openAndSavePanelService[4451:712e] [org.xnu-nvg.nvgvideo:encoder] NVGVideo AV1 (Vulkan Video) encoder registered: 0
+2026-12-24 16:49:07.156 Df QuickTime Player[4447:71ce] [org.xnu-nvg.nvgvideo:decoder] host: 222 frames into the buffer's pages, 0 moved
+2026-12-24 16:49:07.412 Df QuickTime Player[4447:7248] [org.xnu-nvg.nvgvideo:decoder] destination attributes: {     IOSurfaceCoreAnimationCompatibility = 1; }
+2026-12-24 16:49:07.412 Df QuickTime Player[4447:7248] [org.xnu-nvg.nvgvideo:decoder] pool 640x480 '420v': client format ours, own pool yes
+2026-12-24 16:49:20.639 Df QuickTime Player[4447:72a3] [org.xnu-nvg.nvgvideo:decoder] host: 360 frames into the buffer's pages, 0 moved

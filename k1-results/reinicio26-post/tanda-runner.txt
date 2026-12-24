@@ -1,0 +1,20 @@
+cerrojo 16:41:51
+tanda rc=1 en 3 min
+R=/Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261224-164152
+RESUMEN: 82 PASS, 1 FAIL, 12 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261224-164152/checks.txt
+CHECK SKIP RMP ASPM L1 — hardware: "the upstream port does not support L1" (the RM leaves it off, as it must)
+CHECK SKIP RMP Reset y recuperación de fallos de canal — 0 Xid this boot: no channel fault to recover (not provoked)
+CHECK SKIP RMP Detach y apagado limpios — needs a shutdown: Isaac's list (sudo spindump -notarget 10 if it hangs)
+CHECK SKIP FBR VRR — MP242L has no VRR (vrr-on=0): not checkable here
+CHECK SKIP FBR Rotación y DSR — visual (Isaac's list: k1_auto.sh rotation); published:       "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff000000000000000000000000000000000000000000       "IOFBProbeOpt
+CHECK SKIP FBR DPMS — NVG_TANDA_NO_DPMS=1 (pmset displaysleepnow not run)
+CHECK SKIP FBR Cola de bloques VRAM por clase y borrado por CE — no direct test of the RM scrub; CE copies with 0 failures ("nvga-copy-stats" = {"page-on-ms"=0x51f3,"host-hits"=0x1,"host-refused"=0x2306,"host-status"=0x0,"page-o
+CHECK SKIP FBR Multi-head — one monitor
+CHECK SKIP ACC Desalojo de residencia — no NVG_PAGEABLE=1 run with PASS found (k1_paridad.sh runs it: /Users/ike/xnu-nvg-work/wt-diario/k1-results/paridad-20261218-143335/)
+CHECK SKIP ACC Selección de GPU / multi-GPU — one GPU in this Mac
+CHECK FAIL MTL S11 — mpslanczos rc=134: [ngx] (lvl 1 feat 32765) [2026-12-24 16:43:58] [NGXReadConfigFile:716] error: Invalid configuration file '(null)';[ngx] (lvl 1 feat 32765) [2026-12-24 16:43:58] [NGXReadConfigFile:716] err
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto
+CHECK SKIP CUDA gpu - CUDA en GPU solo con el OK de Isaac (pánico de UVM FREE arreglado en dc9055a; NVGRM ACA3FB43-3771-3F76-B9EC-02FFF4C0E99A; OK de Isaac en /Users/Shared/xnu-nvg/cuda-gpu-ok)
+CHECK FAIL MTL S11 — mpslanczos rc=134: [ngx] (lvl 1 feat 32765) [2026-12-24 16:43:58] [NGXReadConfigFile:716] error: Invalid configuration file '(null)';[ngx] (lvl 1 feat 32765) [2026-12-24 16:43:58] [NGXReadConfigFile:716] err
+Xid/GspRmAlloc: 0
+rc=0

@@ -1,0 +1,102 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: changePowerStateWithTagTo(SLEEP_STATE, 450004)
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 460008)
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x450004
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x460008
+2026-12-24 16:46:35.578 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:46:35.636 Df kernel[0:73c] (NVGFramebuffer) NVGFB: power state 1
+2026-12-24 16:46:35.636 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <7> at <784823499237>
+2026-12-24 16:46:35.636 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <784823504357> taking <5120> ns
+2026-12-24 16:46:35.653 Df kernel[0:9e2] (AppleCredentialManager) ACMTRM: _publish: _onDeviceLockStateChanged LOCKED(1) reason=0 en=NO pro=2/2 pasThr=NO kb=0 con=0 poRsn=0 smExp=NO gpBlk=NO miss=NO seen=0 now=1798148795(0) | PMT=0/0 GPT=0/0/(0) RPT=0/0 UPT=86400/1798235195.
+2026-12-24 16:46:35.653 Df kernel[0:9e2] (AppleCredentialManager) ACMTRM: _mapAndPublishTRM: sending kIOMessageServicePropertyChange(#changes=2) while LOCKED(1), TRM: 604800/U(0) 259200/-(255) M=0/5/0 AFNA(2)/AFNA(2) L=1 BS=0 R=0 RP=259200/0 UP=86400/1 HID=0, CUR: U(0) X(0).
+2026-12-24 16:46:35.676 Df kernel[0:73c] (NVGFramebuffer) NVGFB: DPMS off: ok
+2026-12-24 16:46:35.676 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <5> at <784863631104>
+2026-12-24 16:46:35.676 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <784863635122> taking <4018> ns
+2026-12-24 16:46:47.599 Df kernel[0:78] PMRD: changePowerStateWithTagTo(ON_STATE, 470003)
+2026-12-24 16:46:47.599 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 480008)
+2026-12-24 16:46:47.599 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x470003
+2026-12-24 16:46:47.599 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:46:47.599 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x480008
+2026-12-24 16:46:47.599 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:46:47.599 Df kernel[0:73c] (NVGFramebuffer) NVGFB: power state 2
+2026-12-24 16:46:47.599 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <6> at <796787171994>
+2026-12-24 16:46:47.599 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <796787177835> taking <5841> ns
+2026-12-24 16:46:47.623 Df kernel[0:9e2] (AppleCredentialManager) ACMTRM: _publish: _onDeviceLockStateChanged UNLOCKED(0) reason=0 en=NO pro=2/2 pasThr=NO kb=0 con=0 poRsn=0 smExp=NO gpBlk=NO miss=NO seen=1798148807 now=1798148807(0) | PMT=0/0 GPT=0/0/(0) RPT=0/0 UPT=0/0.
+2026-12-24 16:46:47.623 Df kernel[0:9e2] (AppleCredentialManager) ACMTRM: _mapAndPublishTRM: sending kIOMessageServicePropertyChange(#changes=2) while UNLOCKED(0), TRM: 604800/U(0) 259200/-(255) M=0/5/0 AFNA(2)/AFNA(2) L=0 BS=0 R=0 RP=259200/1 UP=86400/1 HID=0, CUR: U(0) X(0).
+2026-12-24 16:46:47.639 Df kernel[0:73c] (NVGFramebuffer) NVGFB: DPMS on: ok
+2026-12-24 16:46:47.639 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <8> at <796827093306>
+2026-12-24 16:46:47.639 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <796827101301> taking <7995> ns
+2026-12-24 16:46:48.980 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #21504: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:46:50.917 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #21568: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:46:52.914 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #21632: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:46:54.881 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #21696: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:46:56.918 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #21760: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:46:58.915 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #21824: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:46:59.162 Df kernel[0:78] PMRD: changePowerStateWithTagTo(SLEEP_STATE, 490004)
+2026-12-24 16:46:59.162 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 4a0008)
+2026-12-24 16:46:59.162 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x490004
+2026-12-24 16:46:59.162 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:46:59.162 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x4a0008
+2026-12-24 16:46:59.162 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:46:59.211 Df kernel[0:73c] (NVGFramebuffer) NVGFB: power state 1
+2026-12-24 16:46:59.211 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <7> at <808399047056>
+2026-12-24 16:46:59.211 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <808399052316> taking <5260> ns
+2026-12-24 16:46:59.233 Df kernel[0:21a] (AppleCredentialManager) ACMTRM: _publish: _onDeviceLockStateChanged LOCKED(1) reason=0 en=NO pro=2/2 pasThr=NO kb=0 con=0 poRsn=0 smExp=NO gpBlk=NO miss=NO seen=0 now=1798148819(0) | PMT=0/0 GPT=0/0/(0) RPT=0/0 UPT=86400/1798235219.
+2026-12-24 16:46:59.233 Df kernel[0:21a] (AppleCredentialManager) ACMTRM: _mapAndPublishTRM: sending kIOMessageServicePropertyChange(#changes=2) while LOCKED(1), TRM: 604800/U(0) 259200/-(255) M=0/5/0 AFNA(2)/AFNA(2) L=1 BS=0 R=0 RP=259200/0 UP=86400/1 HID=0, CUR: U(0) X(0).
+2026-12-24 16:46:59.269 Df kernel[0:73c] (NVGFramebuffer) NVGFB: DPMS off: ok
+2026-12-24 16:46:59.269 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <5> at <808456640352>
+2026-12-24 16:46:59.269 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <808457089304> taking <448952> ns
+2026-12-24 16:47:11.184 Df kernel[0:78] PMRD: changePowerStateWithTagTo(ON_STATE, 4b0003)
+2026-12-24 16:47:11.184 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 4c0008)
+2026-12-24 16:47:11.185 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x4b0003
+2026-12-24 16:47:11.185 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:47:11.185 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x4c0008
+2026-12-24 16:47:11.185 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:47:11.185 Df kernel[0:73c] (NVGFramebuffer) NVGFB: power state 2
+2026-12-24 16:47:11.185 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <6> at <820372453207>
+2026-12-24 16:47:11.185 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <820372459068> taking <5861> ns
+2026-12-24 16:47:11.227 Df kernel[0:21a] (AppleCredentialManager) ACMTRM: _publish: _onDeviceLockStateChanged UNLOCKED(0) reason=0 en=NO pro=2/2 pasThr=NO kb=0 con=0 poRsn=0 smExp=NO gpBlk=NO miss=NO seen=1798148831 now=1798148831(0) | PMT=0/0 GPT=0/0/(0) RPT=0/0 UPT=0/0.
+2026-12-24 16:47:11.227 Df kernel[0:21a] (AppleCredentialManager) ACMTRM: _mapAndPublishTRM: sending kIOMessageServicePropertyChange(#changes=2) while UNLOCKED(0), TRM: 604800/U(0) 259200/-(255) M=0/5/0 AFNA(2)/AFNA(2) L=0 BS=0 R=0 RP=259200/1 UP=86400/1 HID=0, CUR: U(0) X(0).
+2026-12-24 16:47:11.260 Df kernel[0:73c] (NVGFramebuffer) NVGFB: DPMS on: ok
+2026-12-24 16:47:11.260 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <8> at <820447731010>
+2026-12-24 16:47:11.260 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <820447736270> taking <5260> ns
+2026-12-24 16:47:13.178 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #21888: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:15.206 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #21952: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:17.272 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #22016: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:19.309 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #22080: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:21.347 Df kernel[0:21a] (NVGFramebuffer) NVGFB: flip_ext #22144: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:22.731 Df kernel[0:78] PMRD: changePowerStateWithTagTo(SLEEP_STATE, 4d0004)
+2026-12-24 16:47:22.731 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 4e0008)
+2026-12-24 16:47:22.731 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x4d0004
+2026-12-24 16:47:22.731 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:47:22.731 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x4e0008
+2026-12-24 16:47:22.731 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:47:22.797 Df kernel[0:73c] (NVGFramebuffer) NVGFB: power state 1
+2026-12-24 16:47:22.797 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <7> at <831984672144>
+2026-12-24 16:47:22.797 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <831984677484> taking <5340> ns
+2026-12-24 16:47:22.821 Df kernel[0:9e2] (AppleCredentialManager) ACMTRM: _publish: _onDeviceLockStateChanged LOCKED(1) reason=0 en=NO pro=2/2 pasThr=NO kb=0 con=0 poRsn=0 smExp=NO gpBlk=NO miss=NO seen=0 now=1798148843(-1) | PMT=0/0 GPT=0/0/(0) RPT=0/0 UPT=86400/1798235243.
+2026-12-24 16:47:22.821 Df kernel[0:9e2] (AppleCredentialManager) ACMTRM: _mapAndPublishTRM: sending kIOMessageServicePropertyChange(#changes=2) while LOCKED(1), TRM: 604800/U(0) 259200/-(255) M=0/5/0 AFNA(2)/AFNA(2) L=1 BS=0 R=0 RP=259200/0 UP=86400/1 HID=0, CUR: U(0) X(0).
+2026-12-24 16:47:22.861 Df kernel[0:73c] (NVGFramebuffer) NVGFB: DPMS off: ok
+2026-12-24 16:47:22.861 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <5> at <832048936672>
+2026-12-24 16:47:22.861 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <832048939347> taking <2675> ns
+2026-12-24 16:47:34.752 Df kernel[0:78] PMRD: changePowerStateWithTagTo(ON_STATE, 4f0003)
+2026-12-24 16:47:34.752 Df kernel[0:78] PMRD: changePowerStateWithTagToPriv(ON_STATE, 500008)
+2026-12-24 16:47:34.752 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x4f0003
+2026-12-24 16:47:34.752 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:47:34.752 Df kernel[0:78] PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x500008
+2026-12-24 16:47:34.752 Df kernel[0:78] PMRD: PowerChangeDone: ON_STATE->ON_STATE
+2026-12-24 16:47:34.752 Df kernel[0:73c] (NVGFramebuffer) NVGFB: power state 2
+2026-12-24 16:47:34.752 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <6> at <843939627771>
+2026-12-24 16:47:34.752 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <843939634103> taking <6332> ns
+2026-12-24 16:47:34.792 Df kernel[0:9e2] (AppleCredentialManager) ACMTRM: _publish: _onDeviceLockStateChanged UNLOCKED(0) reason=0 en=NO pro=2/2 pasThr=NO kb=0 con=0 poRsn=0 smExp=NO gpBlk=NO miss=NO seen=1798148854 now=1798148854(0) | PMT=0/0 GPT=0/0/(0) RPT=0/0 UPT=0/0.
+2026-12-24 16:47:34.792 Df kernel[0:9e2] (AppleCredentialManager) ACMTRM: _mapAndPublishTRM: sending kIOMessageServicePropertyChange(#changes=2) while UNLOCKED(0), TRM: 604800/U(0) 259200/-(255) M=0/5/0 AFNA(2)/AFNA(2) L=0 BS=0 R=0 RP=259200/1 UP=86400/1 HID=0, CUR: U(0) X(0).
+2026-12-24 16:47:34.810 Df kernel[0:73c] (NVGFramebuffer) NVGFB: DPMS on: ok
+2026-12-24 16:47:34.810 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) event = <8> at <843997444416>
+2026-12-24 16:47:34.810 F  kernel[0:73c] (IOAcceleratorFamily2) IOReturn IOAccelDisplayPipe::display_change_handler(void *, IOFramebuffer *, IOIndex, void *) completed at <843997452191> taking <7775> ns
+2026-12-24 16:47:35.508 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22208: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:37.375 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22272: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:39.342 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22336: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:41.278 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22400: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:43.245 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22464: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080
+2026-12-24 16:47:45.182 Df kernel[0:9e2] (NVGFramebuffer) NVGFB: flip_ext #22528: head 0 mem <private> 1920x1080 pitch 7680 format 5 layout 1 sem 0x0/0/0 -> 0 (ok), flipResult 0, surface <private>, mode 1920x1080

@@ -1,0 +1,1 @@
+avconvert -p PresetHEVC1920x1080 / HEVCHighestQuality de h264.mp4: falla al 0 % (AVFoundationErrorDomain -11800, OSStatus -16103) tras registrarse el codificador HEVC de NVGVideo
