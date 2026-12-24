@@ -693,17 +693,34 @@ static uint32_t a4_plane(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_
 // names the process that only reads it. Under the family's lock; the first 4000 lines of a boot.
 static void diag_tile(struct nvga_a4 *s, OSObject *surf, uint32_t id, uint32_t plane, const char *what)
 {
-    static uint32_t n;
+    static uint32_t n, n_big;
+    static struct { uint32_t surface, pid, valid; char what; } seen[64];
+    static uint32_t next;
     struct nvga_surf_state st = { .surface = id, .plane = plane };
     nvga_state(&s->core, &st);
-    if (st.status != NVGA_ST_OK || (st.bytes != 1048576 && st.bytes != 778240) || n >= 4000)
+    if (st.status != NVGA_ST_OK)
         return;
-    ++n;
+    const bool tile = st.bytes == 1048576 || st.bytes == 778240;
+    // a large plane (a page's background layer, 23-dic) is marked every frame: one line per change of who, what or state
+    if (!tile) {
+        if (st.bytes < 4ull << 20 || n_big >= 2000)
+            return;
+        for (const auto &e : seen)
+            if (e.surface == id && e.pid == (uint32_t) proc_selfpid() && e.valid == st.valid && e.what == what[0])
+                return;
+        seen[next++ % 64] = { id, (uint32_t) proc_selfpid(), st.valid, what[0] };
+        ++n_big;
+    } else if (n >= 4000) {
+        return;
+    } else {
+        ++n;
+    }
     char who[32] = "";
     proc_selfname(who, (int) sizeof(who));
     const uint64_t c = nvgak::cache_counters(surf);
-    IOLog("NVGA: diag tile %s: superficie %u plano %u por %s[%d], valid %u, +0xc %u, +0x10 %u\n", what, id, plane, who,
-          proc_selfpid(), st.valid, (uint32_t) c, (uint32_t) (c >> 32));
+    IOLog("NVGA: diag %s %s: superficie %u plano %u (%llu B) por %s[%d], valid %u, +0xc %u, +0x10 %u\n",
+          tile ? "tile" : "layer", what, id, plane, (unsigned long long) st.bytes, who, proc_selfpid(), st.valid,
+          (uint32_t) c, (uint32_t) (c >> 32));
 }
 
 // Under the family's lock: an IOSurface to release once the lock is let go.
