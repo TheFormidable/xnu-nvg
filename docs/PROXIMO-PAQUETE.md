@@ -12,6 +12,7 @@ Base instalada: reinicio25 (`b86ce3c4`). reinicio26 está en `build/reinicio26-u
 - Pantalla apagada y encendida 3/3, gamma por CoreGraphics (la tabla de la tarjeta sigue apagada sin `nvgfbgamma=1`), vídeo H.264 y HEVC en QuickTime, 99 → 60 → 99 Hz: PASS, 0 Xid, 0 `hash_mismatch`, WindowServer sin reiniciarse.
 - **Por investigar:** convertir a HEVC con `avconvert` falla al 0 % (-11800 / -16103) justo tras registrarse el codificador HEVC de NVGVideo.
 - Pendiente con Isaac delante: dormir y despertar, recuperación, audio HDMI.
+- Para el paquete siguiente también: `79fc0ed` (codificador HEVC, `avconvert` -16103; causa probable, no demostrada). Repetir `avconvert` con PresetHEVC1920x1080 y, si falla, guardar el registro de `org.xnu-nvg.nvgvideo`.
 - Para el paquete siguiente: `6f6a6b7d` (NVGFB: la copia HDR10 del modo nativo se lista en lugar del modo 1 y lleva Default). Sin validar: con `hdr`, Pantallas debe cargar y 1080p60 no verse lavado.
 
 ## Instalar y volver (con la USB puesta)
