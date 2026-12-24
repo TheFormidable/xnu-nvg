@@ -77,7 +77,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
   - HiDPI sobre el panel completo (en código, `nvgfbhidpi=1`, sin probar);
   - DSR;
   - controles de color (en código, sin probar);
-  - brillo por DDC/CI (el bus está publicado; el ajuste sin probar);
+  - brillo por DDC/CI: probado una vez a ojo (22-dic, un monitor por HDMI, 30→80→30); la relectura tras escribir dio el valor viejo, sin causa conocida. Sin probar por DisplayPort ni con apps de terceros;
   - gamma de la ventana de inicio de sesión;
   - monitor conectado en caliente tras arrancar sin ninguno;
   - DPMS apagado de verdad;
