@@ -109,6 +109,7 @@ void rmt_xnvg_count_forget(uintptr_t conn) {
 #ifdef __APPLE__
 #include <IOKit/IOKitLib.h>
 #include <mach/mach.h>
+#include <stdatomic.h>
 #include <unistd.h>
 
 #define XNVG_SEL_CAPS 0u
@@ -117,6 +118,9 @@ void rmt_xnvg_count_forget(uintptr_t conn) {
 #define XNVG_SEL_EVENT_WAIT 3u
 #define XNVG_SEL_MAP 4u
 #define XNVG_SEL_UNMAP 5u
+/* the event wait under a number Safari's GPU-process sandbox lets through (WebKit's message filter on IOAccelerator
+ * user clients does not pass 3); a kernel without it answers kIOReturnUnsupported and 3 is used from then on */
+#define XNVG_SEL_EVENT_WAIT_SANDBOX 264u
 #define XNVG_ESC_CHECK_VERSION 210u
 #define XNVG_ESC_CARD_INFO 200u
 #define XNVG_VERSION_QUERY 50u   /* '2': NV_RM_API_VERSION_CMD_QUERY */
@@ -269,8 +273,17 @@ static int xnvg_unmap(void *ctx, uintptr_t conn, uint32_t token, uint64_t addres
  * the adapter's (rmt_xnvg_count_wait, above). The caller then reads a queued event with the RM's own escape, as on
  * Linux. */
 static int xnvg_kernel_wait(void *ctx, uintptr_t conn, uint64_t timeout_ns, uint64_t *result) {
+    static _Atomic int plain;   /* 1: this kernel has no sandbox number */
     uint32_t n = 1;
-    kern_return_t kr = IOConnectCallScalarMethod((io_connect_t)conn, XNVG_SEL_EVENT_WAIT, &timeout_ns, 1, result, &n);
+    kern_return_t kr = KERN_FAILURE;
+    if (!atomic_load_explicit(&plain, memory_order_relaxed)) {
+        kr = IOConnectCallScalarMethod((io_connect_t)conn, XNVG_SEL_EVENT_WAIT_SANDBOX, &timeout_ns, 1, result, &n);
+        if (kr == kIOReturnUnsupported) atomic_store_explicit(&plain, 1, memory_order_relaxed);
+    }
+    if (atomic_load_explicit(&plain, memory_order_relaxed)) {
+        n = 1;
+        kr = IOConnectCallScalarMethod((io_connect_t)conn, XNVG_SEL_EVENT_WAIT, &timeout_ns, 1, result, &n);
+    }
     return kr == KERN_SUCCESS && n == 1 ? 0 : note(ctx, kr, EIO);
 }
 

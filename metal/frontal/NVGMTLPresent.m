@@ -116,7 +116,23 @@ static int k_state(void *ctx, struct nvga_surf_state *s)
     return e;
 }
 static int k_dirty(void *ctx, struct nvga_surf_share *r) { return nvga_call(ctx, NVGA_SEL_SURF_DIRTY, r, sizeof *r); }
-static int k_hold(void *ctx, struct nvga_hold_req *r) { return nvga_call(ctx, NVGA_SEL_HOLD, r, sizeof *r); }
+/* the hold under NVGA_SEL_HOLD_SANDBOX, the number Safari's GPU-process sandbox lets through; an NVGA without it
+ * answers kIOReturnUnsupported and NVGA_SEL_HOLD is used from then on */
+static int k_hold(void *ctx, struct nvga_hold_req *r)
+{
+    static _Atomic int plain;
+    if (!atomic_load(&plain)) {
+        io_connect_t c = nvga_conn();
+        if (!c) return ENODEV;
+        struct nvga_hold_req t = *r;
+        size_t n = sizeof t;
+        kern_return_t kr = IOConnectCallStructMethod(c, NVGA_SEL_HOLD_SANDBOX, &t, sizeof t, &t, &n);
+        if (kr == KERN_SUCCESS && n == sizeof t) { *r = t; return 0; }
+        if (kr != kIOReturnUnsupported) { NVGMTLLog("presentation: NVGA selector %u failed (0x%x)", NVGA_SEL_HOLD_SANDBOX, kr); return EIO; }
+        atomic_store(&plain, 1);
+    }
+    return nvga_call(ctx, NVGA_SEL_HOLD, r, sizeof *r);
+}
 static int k_seed(void *ctx, void *owner, uint32_t *seed) { (void)ctx; *seed = IOSurfaceGetSeed((IOSurfaceRef)owner); return 0; }
 static int k_refresh(void *ctx, uint32_t surface, uint32_t plane, uint64_t bytes, uint32_t *status, uint32_t *block)
 {
