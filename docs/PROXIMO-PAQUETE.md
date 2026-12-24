@@ -10,6 +10,12 @@ Base: reinicio24 (`f150e897`), instalado. reinicio25 está en `build/reinicio25-
 - NVGFB: `validateDetailedTiming` rechaza solo esa copia HDR10 (nunca la temporización SDR) y lo anota en el registro. Prueba de host `test_dtrot` y compilación de macOS en verde (`812ae2d0`). **Hipótesis sin validar**: se comprueba tras el reinicio (Pantallas carga; registro «HDR10 copy of the native mode refused»). Puede quitar HDR a 60 Hz.
 - Mientras tanto, sin HDR Pantallas carga (`sinpantalla`).
 
+## Probado en reinicio25 (24-dic)
+
+- Tanda completa: 82 PASS, 0 FAIL, 12 SKIP.
+- CUDA: ejemplo y `test-backend-ops` (24832/24832) PASS, 0 `hash_mismatch`, 0 Xid.
+- Carga grande en reinicio25: **PASS parcial**, 9,9 GB (5,5 en RAM), cierre normal, 0 `hash_mismatch`, 0 Xid. Sin probar: ~16 GB y el corte a media carga, que es lo que precedió al fallo del 23-dic.
+
 ## Qué entra
 
 | commit | qué | revisado | validado |
