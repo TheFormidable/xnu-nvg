@@ -1,0 +1,50 @@
+NVIDIA GeForce RTX 5050, driver 620.85.02 (NVML de NVIDIA)
+  temperatura      : 55 C   ventilador 0 %
+  potencia         : 48.3 W de 130.0 W
+  relojes          : gráfico 2670 MHz (máx 3090), SM 2670, memoria 10001 MHz (máx 10001)
+  P-state          : P0   motivos de reloj: other(0x400)
+  uso              : GPU 36 %, memoria 1 %, codificador 0 %, decodificador 0 %
+  PCIe             : Gen 3 x8 (máx Gen 3 x16), TX 1307 KB/s, RX 660 KB/s
+  VRAM             : 8151 MiB, usada 1626, libre 6524
+  BAR1             : 8192 MiB, usada 90
+  procesos compute  : 18
+       159 ?                            VRAM 39 MiB
+       414 ControlCenter                VRAM 23 MiB
+       419 Finder                       VRAM 4 MiB
+       451 NotificationCenter           VRAM 75 MiB
+       489 WallpaperVideoExtension      VRAM 19 MiB
+       517 avconferenced                VRAM 4 MiB
+       584 Spotlight                    VRAM 33 MiB
+       612 SafeEjectGPUService          VRAM 4 MiB
+       613 Claude Helper                VRAM 126 MiB
+       392 Claude                       VRAM 4 MiB
+       672 CursorUIViewService          VRAM 4 MiB
+       666 TextInputMenuAgent           VRAM 4 MiB
+       679 TextInputSwitcher            VRAM 4 MiB
+       388 mediaanalysisd               VRAM 22 MiB
+       847 DockHelper                   VRAM 4 MiB
+       441 iconservicesagent            VRAM 16 MiB
+      3364 com.apple.appkit.xpc.openAndSav VRAM 4 MiB
+      8280 webkit_frio2                 VRAM 4 MiB
+  procesos graphics : 21
+       159 ?                            VRAM 39 MiB
+       163 loginwindow                  VRAM 2 MiB
+       414 ControlCenter                VRAM 23 MiB
+       419 Finder                       VRAM 4 MiB
+       451 NotificationCenter           VRAM 75 MiB
+       489 WallpaperVideoExtension      VRAM 19 MiB
+       517 avconferenced                VRAM 4 MiB
+       587 VTDecoderXPCService          VRAM 2 MiB
+       584 Spotlight                    VRAM 33 MiB
+       612 SafeEjectGPUService          VRAM 4 MiB
+       613 Claude Helper                VRAM 126 MiB
+       392 Claude                       VRAM 4 MiB
+       672 CursorUIViewService          VRAM 4 MiB
+       666 TextInputMenuAgent           VRAM 4 MiB
+       679 TextInputSwitcher            VRAM 4 MiB
+       388 mediaanalysisd               VRAM 22 MiB
+       847 DockHelper                   VRAM 4 MiB
+       441 iconservicesagent            VRAM 16 MiB
+      3364 com.apple.appkit.xpc.openAndSav VRAM 4 MiB
+      8280 webkit_frio2                 VRAM 4 MiB
+      8286 nvg-gpu                      VRAM 1 MiB
