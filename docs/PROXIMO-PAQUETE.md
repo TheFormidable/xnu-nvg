@@ -1,6 +1,14 @@
-# Próximo paquete: reinicio26, empaquetado sin instalar
+# Próximo paquete: reinicio26, instalado; en comprobación
 
 Base instalada: reinicio25 (`b86ce3c4`). reinicio26 está en `build/reinicio26-usb` del Mac (compilado con `48e00624`, 24-dic, sin GPU; 33/33 en SHA256SUMS; registro en `k1-results/reinicio26-pre`). No está instalado.
+
+## Comprobado en reinicio26 (24-dic, `k1-results/reinicio26-post`)
+
+- Arranque limpio: 0 Xid, 0 `hash_mismatch`, 0 pánicos; `ramhash` «MAL: 0» con `revcpu=0`.
+- **Falla** Pantallas con HDR: la copia HDR10 se rechaza, pero ningún modo lleva Default (0x4).
+- **Falla** la sonda `mpslanczos`: la reflexión de samplers (`--info-local`) rechaza el imageblock explícito antes de traducirlo.
+- `xnvg ajustes` mostraba mal tres líneas en bash 3.2 (arreglado en `tools/xnvg`).
+- Pendiente con Isaac delante: dormir y despertar, recuperación, audio HDMI.
 
 ## Instalar y volver (con la USB puesta)
 
