@@ -1,0 +1,37 @@
+diff --git a/metal/shader/nvg_shader.c b/metal/shader/nvg_shader.c
+index 499d135e2..cdc900709 100644
+--- a/metal/shader/nvg_shader.c
++++ b/metal/shader/nvg_shader.c
+@@ -446,7 +446,7 @@ static int stage_nvuc(struct nvg_shader *s, const struct nvg_shader_fn *fn, int
+         a[n++] = "--link-auto";
+     }
+     a[n++] = "--templates"; a[n++] = s->templates; a[n++] = "--dp-templates"; a[n++] = s->dp_templates;
+-    a[n++] = "--opt"; a[n++] = s->opt;
++    a[n++] = "--opt"; a[n++] = getenv("NVG_DIAG_OPT") ? getenv("NVG_DIAG_OPT") : s->opt;   /* DIAG local */
+     a[n++] = "--heap-index"; a[n++] = "raw";   /* NVGMetal's heap: index 0 is "no resource" (Binding ABI v2) */
+     /* the object layout's own set (nvg_device_object_layout, M11), with the address table in memory behind push words 10-11
+      * (nvg_render.h NVG_OBJECT_PUSH_TABLE: the driver hands the task stage a wrong set 3 table) */
+diff --git a/shader/nvvm_graphics/air2nvvm/air2nvvm.cpp b/shader/nvvm_graphics/air2nvvm/air2nvvm.cpp
+index edc6843c2..e59598916 100644
+--- a/shader/nvvm_graphics/air2nvvm/air2nvvm.cpp
++++ b/shader/nvvm_graphics/air2nvvm/air2nvvm.cpp
+@@ -6221,6 +6221,19 @@ static int run(int argc, const char *const *argv, Io *io) {
+     std::string verr; raw_string_ostream vos(verr);
+     if (verifyModule(M, &vos)) fail("legalization", "verifier: " + vos.str().substr(0, 400));
+ 
++    if (const char *ds = getenv("NVG_DIAG_STRIP")) {   // DIAG local: 1 = !tbaa/!alias.scope/!noalias; 2 = also fast-math, nsw/nuw, inbounds
++      const int lvl = atoi(ds); unsigned nmd = 0, nfl = 0;
++      for (Function &F : M) for (BasicBlock &BB : F) for (Instruction &I : BB) {
++        for (unsigned k : {(unsigned)LLVMContext::MD_tbaa, (unsigned)LLVMContext::MD_alias_scope, (unsigned)LLVMContext::MD_noalias, (unsigned)LLVMContext::MD_tbaa_struct})
++          if (I.getMetadata(k)) { I.setMetadata(k, nullptr); nmd++; }
++        if (lvl >= 2) {
++          if (isa<FPMathOperator>(&I) && I.getFastMathFlags().any()) { I.setFastMathFlags(FastMathFlags()); nfl++; }
++          if (isa<OverflowingBinaryOperator>(&I) && (I.hasNoSignedWrap() || I.hasNoUnsignedWrap())) { I.setHasNoSignedWrap(false); I.setHasNoUnsignedWrap(false); nfl++; }
++          if (auto *g = dyn_cast<GetElementPtrInst>(&I)) if (g->getNoWrapFlags() != GEPNoWrapFlags::none()) { g->setNoWrapFlags(GEPNoWrapFlags::none()); nfl++; }
++        }
++      }
++      static int said; if (!said++) fprintf(stderr, "air2nvvm DIAG_STRIP=%d: %u metadatos, %u flags quitados (primer modulo)\n", lvl, nmd, nfl);
++    }
+     if (io) { raw_string_ostream bs(io->bc); WriteBitcodeToFile(M, bs); }
+     if (!out.empty() && out != "-") {
+       std::error_code ec; raw_fd_ostream os(out, ec);

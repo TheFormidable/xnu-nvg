@@ -1,0 +1,4 @@
+poly_mm_m3_q4_K_64_64_32_4 rc=0 62s
+  tras poly_mm_m3_q4_K_64_64_32_4: Xid acumulados 0
+gemv_parity_optnone rc=1 82s
+  tras gemv_parity_optnone: Xid acumulados 0

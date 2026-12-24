@@ -1,0 +1,8 @@
+sonda tools/tanda/sondas/iq3_tab.m, bundle e6508f5f1 local (build/optE, NVGMetal af906cd817ea70b3, sin instalar), threadgroup 128, nivel 2 y NVG_DIAG_OPT=NONE: resultados identicos
+tab_probe (load_tab<T_IQ3_XXS>): palabras [0,80) bien; [80,288) = 0x00000000 (208 palabras), incluido todo ksigns [256,288); leer iq3xxs_grid/ksigns de constant: 0 difieren
+grid_only (solo el bucle de la rejilla, uint): 0 mal. tg_pattern (uint): 0 mal. grid_direct (constant->device): 0 mal
+signs_only (solo load_signs, stores de uchar en tab+256): [80,288) a cero
+byte_store (8 stores de uchar en el byte 1024 de tab): [80,288) a cero y los 8 bytes no aparecen
+=> un store de 1 byte en threadgroup borra los bytes 320..1151 del array y no escribe el byte; nada que ver con el optimizador de NVIDIA
+deq_probe (64 bloques aleatorios, d=1): 13769 de 16384 valores difieren (consecuencia de la tabla)
+Xid 0

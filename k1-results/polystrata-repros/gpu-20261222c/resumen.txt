@@ -1,0 +1,10 @@
+96381ab19 (claude/nvga-24H241): bundle A sin cambios NVGMetal 3e3d8c410686b68e; bundle B = A con --opt NONE siempre en metal/shader/nvg_shader.c:449 (cambio local, no subido, deshecho) NVGMetal 874ce940a605add8; sin instalar, cache apartada por paso
+inicio 2026-12-22T15:51:27Z
+fin 2026-12-22T15:53:56Z
+poly_mm_m3_q4_K_64_64_32_4 rc=0 62s
+  tras poly_mm_m3_q4_K_64_64_32_4: Xid acumulados 0
+gemv_parity_optnone rc=1 82s
+  tras gemv_parity_optnone: Xid acumulados 0
+A: poly_mm_m3_q4_K_64_64_32_4 PIPE 17 0 60747 1024 (a los ~61 s, tras 'compiled again without optimization')
+B: gemv_parity SOME FAILED, 12 FAIL / 105 PASS de 120 lineas: solo IQ3_XXS e IQ3_S (rel L2 0.89-1.15), ventana bitwise; antes (con optimizacion) 51 FAIL
+kernel: 0 Xid; 2 rmt refused 0x7f0000 de pid 386 (no de la prueba)

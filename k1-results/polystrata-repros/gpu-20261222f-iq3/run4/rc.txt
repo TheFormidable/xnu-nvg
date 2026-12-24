@@ -1,0 +1,4 @@
+iq3_opt2 rc=0 14s
+  tras iq3_opt2: Xid acumulados 0
+iq3_none rc=0 2s
+  tras iq3_none: Xid acumulados 0

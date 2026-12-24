@@ -1,0 +1,17 @@
+compute rc=0 5s
+  tras compute: Xid acumulados 0
+render rc=0 4s
+  tras render: Xid acumulados 0
+tile rc=0 4s
+  tras tile: Xid acumulados 0
+poly_mm_m3_q4_K_64_64_32_4 rc=0 83s
+  tras poly_mm_m3_q4_K_64_64_32_4: Xid acumulados 0
+gemv_NONE_1 rc=1 81s
+  tras gemv_NONE_1: Xid acumulados 0
+  gemv_NONE_1: 12 FAIL de 120
+gemv_NONE_2 rc=1 71s
+  tras gemv_NONE_2: Xid acumulados 0
+  gemv_NONE_2: 12 FAIL de 120
+gemv_NONE_3 rc=1 69s
+  tras gemv_NONE_3: Xid acumulados 0
+  gemv_NONE_3: 12 FAIL de 120

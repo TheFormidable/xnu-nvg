@@ -1,0 +1,23 @@
+e6508f5f1 (claude/nvga-24H241) + NVG_DIAG_OPT local (deshecho), NVGMetal af906cd817ea70b3, sin instalar; cache vacia por paso
+inicio 2026-12-22T16:25:44Z
+fin 2026-12-22T16:31:47Z
+compute rc=0 5s
+  tras compute: Xid acumulados 0
+render rc=0 4s
+  tras render: Xid acumulados 0
+tile rc=0 4s
+  tras tile: Xid acumulados 0
+poly_mm_m3_q4_K_64_64_32_4 rc=0 83s
+  tras poly_mm_m3_q4_K_64_64_32_4: Xid acumulados 0
+gemv_NONE_1 rc=1 81s
+  tras gemv_NONE_1: Xid acumulados 0
+  gemv_NONE_1: 12 FAIL de 120
+gemv_NONE_2 rc=1 71s
+  tras gemv_NONE_2: Xid acumulados 0
+  gemv_NONE_2: 12 FAIL de 120
+gemv_NONE_3 rc=1 69s
+  tras gemv_NONE_3: Xid acumulados 0
+  gemv_NONE_3: 12 FAIL de 120
+compute 63/63, render 322/322, tile PASS; mm_m3 PIPE 17 0 80705 1024 (tras compiled again without optimization)
+gemv_parity NVG_DIAG_OPT=NONE x3: no cae; 12 FAIL de 120 cada vez (IQ3_S 6, IQ3_XXS 6); sin .ips nuevo; NVG_COMPILE_TIMEOUT=0 no hizo falta
+Xid 0, rmt refused 0

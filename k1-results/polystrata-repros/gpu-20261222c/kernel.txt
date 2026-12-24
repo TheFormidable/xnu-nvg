@@ -1,0 +1,8 @@
+2026-12-22 10:52:08.855617-0500 0x4d05f    Default     0x0                  0      0    kernel: [ 2458.875915]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-22 10:52:08.855619-0500 0x4d05f    Default     0x0                  0      0    kernel: [ 2458.875926]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-22 10:52:08.855620-0500 0x4d05f    Default     0x0                  0      0    kernel: [ 2458.875952]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdec5800000
+2026-12-22 10:52:08.855620-0500 0x4d05f    Default     0x0                  0      0    kernel: [ 2458.875958]: NVRM-xnu: rmt refused #1 (pid 386): RM_MAP_MEMORY_DMA memory/flags/offset/length 0x63f 0x8 0x0 0x7f0000: status 0x1f
+2026-12-22 10:52:11.584957-0500 0x4d05f    Default     0x0                  0      0    kernel: [ 2461.605275]: NVRM: nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801
+2026-12-22 10:52:11.584959-0500 0x4d05f    Default     0x0                  0      0    kernel: [ 2461.605283]: NVRM: nvCheckFailedNoLog: Check failed: NV_OK == status @ virt_mem_allocator_gm107.c:2459
+2026-12-22 10:52:11.584960-0500 0x4d05f    Default     0x0                  0      0    kernel: [ 2461.605308]: NVRM: dmaAllocMapping_GM107: can't update VA space for mapping @vaddr=0xdec5800000
+2026-12-22 10:52:11.584960-0500 0x4d05f    Default     0x0                  0      0    kernel: [ 2461.605315]: NVRM-xnu: rmt refused #2 (pid 386): RM_MAP_MEMORY_DMA memory/flags/offset/length 0x7d9 0x8 0x0 0x7f0000: status 0x1f
