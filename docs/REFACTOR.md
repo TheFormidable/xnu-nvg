@@ -72,3 +72,17 @@ Temporal: el sysctl y el boot-arg `nvgaseedorder` se quitan al validar en la tar
 - **Desalojo de texturas frías.** La referencia mueve texturas poco usadas a la memoria del sistema (res2). Nosotros
   dejamos que pagine el propio driver de NVIDIA (`VK_EXT_pageable_device_local_memory` y prioridades), como manda la
   norma. Solo haría falta algo así si el paginador no da abasto, y eso hay que medirlo antes con 19dd6615 instalado.
+
+### NVGMetal: el SYNC-HAZARD de test_pkg_textures (sección ws), 24-dic
+
+La capa de validación (sincronización) marca un READ_AFTER_WRITE: un `vkCmdCopyImageToBuffer` de una lectura escribe un
+rango de memoria; la lectura termina, se espera en el host y su buffer se libera; un buffer nuevo de subida recibe ese mismo
+rango del asignador y su `vkCmdCopyBufferToImage` lo lee sin barrera. El rastreador de la cola solo conoce recursos vivos,
+y un recurso nuevo empieza sin historia; la espera en el host no es dependencia de memoria entre dos envíos.
+
+Comprobado: si la cola arranca cada recurso nuevo como «escrito por todos los comandos» (barrera global en su primer uso),
+el aviso desaparece (0 hazards). No se aplica: esa barrera haría que cada command buffer que estrena un recurso espere a todo
+el trabajo anterior de la cola, y una app que crea buffers en cada cuadro (No Man's Sky, 396 newBuffer) perdería el
+solapamiento entre cuadros. En NVIDIA la escritura ya terminó y se vació al señalar la valla antes de liberar el rango.
+Arreglo correcto, si hace falta: que el asignador recuerde en qué cola y hasta qué serial se escribió un rango liberado y
+que solo esos estrenos lleven la barrera. Sin validar en GPU; la CI no carga la capa de validación.
