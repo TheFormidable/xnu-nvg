@@ -126,6 +126,10 @@ t "setup again, with everything there: the loader is not built again (ran: $step
 setup "$R" NVG_VENDOR_ROOT="$V2"
 t "setup when the toolkit step brings a library the loader was built without: the loader is built again, for its manifest (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit toolchain loader dylibs " ]'
 rm -f "$T/new-library"
+setup "$R" NVG_VENDOR_ROOT="$V2" NVG_CUDA_REBUILD=1
+t "setup with NVG_CUDA_REBUILD=1, with everything there: the loader is built again, from this checkout's sources as they are now (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit toolchain loader dylibs " ]'
+setup "$R" NVG_VENDOR_ROOT="$V2"
+t "and the setup after that one leaves it alone again (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit dylibs " ]'
 t "and a checkout that prepares its own tree again has nothing to warn about" eval '[ ! -s "$T/err" ]'
 # a second checkout whose vendor-local is a link, made by hand, to the same folder: it shares the driver and the tree
 R4=$T/repo4; checkout "$R4"; ln -s "$V2" "$R4/vendor-local"
@@ -421,7 +425,7 @@ t "another value stops before fetching anything and names the two it takes" eval
 P=$T/cp/r; mkdir -p "$P/tools"; cp "$H/cupti-prueba.sh" "$P/tools/" 2>/dev/null
 cat > "$P/tools/xnvg-cuda" <<EOF
 #!/bin/sh
-echo "\$NVG_TOOLKIT_CUPTI" >> "$T/cp.setups"; echo "\$NVG_TOOLKIT_CUPTI" > "$T/cp.now"
+echo "\$NVG_TOOLKIT_CUPTI\${NVG_CUDA_REBUILD:+r}" >> "$T/cp.setups"; echo "\$NVG_TOOLKIT_CUPTI" > "$T/cp.now"
 case "\$NVG_TOOLKIT_CUPTI:\$(cat "$T/cp.case")" in 13:*sin13*) echo "XNVG_CUDA FALLO: no se pudo descargar nvidia_cuda_cupti-13.0.85" >&2; exit 1;; esac
 EOF
 cat > "$P/tools/cuda-libs-prueba.sh" <<EOF
@@ -444,20 +448,116 @@ cp_run() { echo "$1" > "$T/cp.case"; : > "$T/cp.setups"; run bash "$P/tools/cupt
 cp_setups() { tr '\n' ' ' < "$T/cp.setups"; }
 cp_dice() { grep -q "$1" "$P/k1-results/cupti13/resumen.txt"; }
 cp_run pasa13
-t "the card run prepares CUPTI 12.9.79, then 13.0.85, and keeps the one that passed (setups: $(cp_setups))" eval '[ "$rc" = 0 ] && [ "$(cp_setups)" = "12 13 " ] && cp_dice "RESULTADO: confirmado" && cp_dice "antes: .*this card supported 0" && cp_dice "despues: CUDA_LIBS cupti PASS"'
+t "the card run prepares CUPTI 12.9.79 with the loader built again, so that both passes run on one loader, then 13.0.85, and keeps the one that passed (setups: $(cp_setups))" eval '[ "$rc" = 0 ] && [ "$(cp_setups)" = "12r 13 " ] && cp_dice "RESULTADO: confirmado" && cp_dice "antes: .*this card supported 0" && cp_dice "despues: CUDA_LIBS cupti PASS"'
+t "its summary starts with the commit of the clone the loader was built from, when git knows it" eval 'head -1 "$P/k1-results/cupti13/resumen.txt" | grep -Eq "^xnu-nvg ([0-9a-f]{7,}|sin git)$"'
 t "its outputs are kept by pass, and the summary holds no path of the Mac" eval '[ -s "$P/k1-results/cupti13/antes/cupti.txt" ] && [ -s "$P/k1-results/cupti13/despues/cupti.txt" ] && no grep -q -e /Users/ -e "$T" "$P/k1-results/cupti13/resumen.txt"'
 cp_run otra13
-t "when 13.0.85 fails for another reason it says so and leaves the tree with 12.9.79 again (setups: $(cp_setups))" eval '[ "$(cp_setups)" = "12 13 12 " ] && cp_dice "RESULTADO: la causa está confirmada" && cp_dice "otra razón" && no grep -q -e /Users/ -e "$T" "$P/k1-results/cupti13/resumen.txt"'
+t "when 13.0.85 fails for another reason it says so and leaves the tree with 12.9.79 again (setups: $(cp_setups))" eval '[ "$(cp_setups)" = "12r 13 12 " ] && cp_dice "RESULTADO: la causa está confirmada" && cp_dice "otra razón" && no grep -q -e /Users/ -e "$T" "$P/k1-results/cupti13/resumen.txt"'
 cp_run otra12,pasa13
-t "when 12.9.79 says it supports the card and fails anyway, that is what the result says" eval '[ "$(cp_setups)" = "12 13 " ] && cp_dice "RESULTADO: CUPTI 13.0.85 funciona" && no cp_dice confirmado'
+t "when 12.9.79 says it supports the card and fails anyway, that is what the result says" eval '[ "$(cp_setups)" = "12r 13 " ] && cp_dice "RESULTADO: CUPTI 13.0.85 funciona" && no cp_dice confirmado'
 cp_run otra12,otra13
-t "and when both do, that the release is not the cause" eval '[ "$(cp_setups)" = "12 13 12 " ] && cp_dice "RESULTADO: la versión de CUPTI no es la causa"'
+t "and when both do, that the release is not the cause" eval '[ "$(cp_setups)" = "12r 13 12 " ] && cp_dice "RESULTADO: la versión de CUPTI no es la causa"'
 cp_run pasa12
-t "a CUPTI 12.9.79 that works is not replaced (setups: $(cp_setups))" eval '[ "$rc" = 0 ] && [ "$(cp_setups)" = "12 " ] && cp_dice "RESULTADO: CUPTI 12.9.79 funciona"'
+t "a CUPTI 12.9.79 that works is not replaced (setups: $(cp_setups))" eval '[ "$rc" = 0 ] && [ "$(cp_setups)" = "12r " ] && cp_dice "RESULTADO: CUPTI 12.9.79 funciona"'
 cp_run xid12
-t "an Xid stops the run there, with nothing repeated (setups: $(cp_setups))" eval '[ "$rc" != 0 ] && [ "$(cp_setups)" = "12 " ] && cp_dice Xid && no cp_dice RESULTADO'
+t "an Xid stops the run there, with nothing repeated (setups: $(cp_setups))" eval '[ "$rc" != 0 ] && [ "$(cp_setups)" = "12r " ] && cp_dice Xid && no cp_dice RESULTADO'
 cp_run sin13
-t "a CUPTI 13.0.85 that cannot be prepared is named, and the tree goes back to 12.9.79 (setups: $(cp_setups))" eval '[ "$rc" != 0 ] && [ "$(cp_setups)" = "12 13 12 " ] && cp_dice "no se pudo preparar el árbol con CUPTI 13" && cp_dice "nvidia_cuda_cupti-13.0.85"'
+t "a CUPTI 13.0.85 that cannot be prepared is named, and the tree goes back to 12.9.79 (setups: $(cp_setups))" eval '[ "$rc" != 0 ] && [ "$(cp_setups)" = "12r 13 12 " ] && cp_dice "no se pudo preparar el árbol con CUPTI 13" && cp_dice "nvidia_cuda_cupti-13.0.85"'
+
+# tools/llama-comparar.sh, the real one, in a guide folder of its own: this clone next to a llama.cpp with two build
+# folders. Its xnvg-cuda is a stand-in that notes what it was asked, "builds" what cmake --build names, and on the
+# "card" answers as test-backend-ops and llama-completion do: the text on stdout, the rest on stderr. $T/lc.case says
+# what goes wrong. A's three runs give 38, 40 and 39 tokens a second, and B's 41, 39.5 and 40.5.
+Q=$T/cmp; QA=$Q/llama.cpp/build; QB=$Q/llama.cpp/build-cf; QR=$Q/comparar-build-build-cf; mkdir -p "$Q/xnu-nvg/tools" "$Q/llama.cpp"
+cp "$H/llama-comparar.sh" "$Q/xnu-nvg/tools/" 2>/dev/null
+cat > "$Q/xnu-nvg/tools/xnvg-cuda" <<EOF
+#!/bin/sh
+echo "\$*" >> "$T/lc.asked"; c=\$(cat "$T/lc.case")
+case "\$1 \$2" in
+"cmake -S") mkdir -p "\$5"; : > "\$5/CMakeCache.txt";;
+"cmake --build") case \$c in *nocompila*) echo "/Users/alguien/llama.cpp/ggml.cu:3:1: error: no" >&2; exit 1;; esac
+  mkdir -p "\$3/bin"; for p in llama-completion test-backend-ops; do : > "\$3/bin/\$p"; chmod +x "\$3/bin/\$p"; done;;
+"gpu -t") d=\$(basename "\$(dirname "\$(dirname "\$4")")"); case \$(basename "\$4") in
+  test-backend-ops)
+    case \$c in *opsfalla*) echo "  24830/24832 tests passed"; echo "  Backend CUDA0: FAIL"; exit 1;; esac
+    echo "  24832/24832 tests passed"; echo "  Backend CUDA0: OK";;
+  llama-completion)
+    i=\$(( \$(cat "$T/lc.n.\$d" 2>/dev/null || echo 0) + 1 )); echo \$i > "$T/lc.n.\$d"
+    case \$c:\$d:\$i in *xid*:build-cf:1) exit 99;; *sinvel*:build-cf:2) echo "CUDA error: out of memory" >&2; exit 1;; esac
+    texto="A GPU draws."; capas=30
+    case \$c:\$d:\$i in *textoB*:build-cf:*) texto="A GPU computes.";; *norepite*:build:2) texto="A GPU is a chip.";; esac
+    case \$c:\$d in *capasB*:build-cf) capas=29;; esac
+    v=\$(echo "build:38.00 build:40.00 build:39.00 build-cf:41.00 build-cf:39.50 build-cf:40.50" | tr ' ' '\n' | grep "^\$d:" | sed -n "\${i}p" | cut -d: -f2)
+    echo "Explain in two sentences what a GPU does. \$texto"
+    { echo "load_tensors: offloaded 33/33 layers to GPU"; echo "load_tensors: offloaded \$capas/33 layers to GPU"
+      echo "llama_perf_context_print: prompt eval time =     120.00 ms /    12 tokens (   10.00 ms per token,   100.00 tokens per second)"
+      echo "llama_perf_context_print:        eval time =    2400.00 ms /    95 runs   (   25.00 ms per token,    \$v tokens per second)"; } >&2;;
+  esac;;
+esac
+EOF
+chmod +x "$Q/xnu-nvg/tools/xnvg-cuda"
+lc_built() {  # lc_built DIR [PTX-VERSION TARGET]: a build folder; with the last two, its CUDA library holds that card code
+  mkdir -p "$1/bin"; : > "$1/bin/llama-completion"; : > "$1/bin/test-backend-ops"; chmod +x "$1/bin/"*
+  [ $# = 1 ] || printf '//\n// Generated by LLVM NVPTX Back-End\n//\n\n.version %s\n.target %s\n.address_size 64\n' "$2" "$3" > "$1/bin/libggml-cuda.dylib"
+}
+lc() {  # lc [CASE]: one comparison of build and build-cf. Leaves in $asked what the card and cmake were asked, in order
+  echo "${1:-}" > "$T/lc.case"; rm -f "$T/lc.asked" "$T"/lc.n.*
+  MODELO="${modelo-$T/model.gguf}" run bash "$Q/xnu-nvg/tools/llama-comparar.sh" build build-cf
+  asked=$(sed -e 's/^cmake -S.*/configure/' -e 's/^cmake --build \([^ ]*\).*/build:\1/' -e 's/^gpu -t [0-9]* \([^ ]*\)\/bin\/test-backend-ops.*/ops:\1/' -e 's/^gpu -t [0-9]* \([^ ]*\)\/bin\/llama-completion.*/run:\1/' -e "s|$Q/llama.cpp/||" "$T/lc.asked" 2>/dev/null | tr '\n' ' ')
+}
+lc_says() { grep -q -- "$1" "$QR/resumen.txt"; }
+lc_built "$QA"; lc_built "$QB"; lc
+t "two builds compared on the card: B against the CPU, then the model three times with each, taking turns (asked: $asked)" eval '[ "$rc" = 0 ] && [ "$asked" = "ops:build-cf run:build run:build-cf run:build run:build-cf run:build run:build-cf " ]'
+t "every run of the model asks for the same layers on the card and the guide's own prompt and settings" eval '[ "$(grep -c -- " -m $T/model.gguf -ngl 30 -v -c 2048 -n 96 --seed 1 --temp 0 -no-cnv --no-warmup -p Explain in two sentences what a GPU does.$" "$T/lc.asked")" = 6 ]'
+t "its summary gives each build's speeds and their median, and the result says what B does against A" eval 'lc_says "^A: 38.00 40.00 39.00 t/s (mediana 39.00)" && lc_says "^B: 41.00 39.50 40.50 t/s (mediana 40.50)" && lc_says "^RESULTADO: B pasa test-backend-ops (24832/24832 tests passed) y genera a 40.50 t/s, frente a 39.00 de A (+3.8 %)"'
+t "while it runs it says which run is on and how much of the card's memory is free" eval 'grep -q "^== modelo-B-3 (memoria libre en la tarjeta: 611 MiB)$" "$T/out"'
+t "the layers are the last ones each run reports, not the first it tried, and the free memory before each run is noted" eval 'lc_says "^A: .*capas 30/33; memoria libre antes de cada corrida, en MiB: 611 611 611$" && lc_says "^B: .*capas 30/33; "'
+t "and that both write the same text, each kept apart from what the program logs" eval 'lc_says "RESULTADO: .*A y B escriben el mismo texto" && [ "$(cat "$QR/modelo-B-3.txt")" = "Explain in two sentences what a GPU does. A GPU draws." ] && grep -q "eval time" "$QR/modelo-B-3.log"'
+t "with nothing to read it from, it says that it does not know what card code each build holds" eval 'lc_says "^A lleva código de tarjeta: no se sabe$" && lc_says "^B lleva código de tarjeta: no se sabe$"'
+t "the summary holds no path of the Mac" eval '[ -s "$QR/resumen.txt" ] && no grep -q -e /Users/ -e "$T" "$QR/resumen.txt"'
+lc
+t "a second comparison keeps the outputs of the first aside" eval '[ "$rc" = 0 ] && [ -s "$QR.1/resumen.txt" ] && [ ! -e "$QR.2" ]'
+lc
+t "and a third, those of the second, each in a folder of its own" eval '[ "$rc" = 0 ] && [ -s "$QR.2/resumen.txt" ] && [ ! -e "$QR.1/comparar-build-build-cf" ] && [ ! -e "$QR.3" ]'
+: > "$T/no-vram"; lc; rm -f "$T/no-vram"
+t "when the driver does not say how much memory is free, it says so and goes on" eval '[ "$rc" = 0 ] && grep -q "^== modelo-B-3 (memoria libre en la tarjeta: no se sabe)$" "$T/out" && lc_says "memoria libre antes de cada corrida, en MiB: ? ? ?$"'
+lc_built "$QA" 8.5 sm_90; lc_built "$QB" 8.8 sm_120a; lc
+t "the summary says what card code each build holds, which tells the clang and the architecture it was made with" eval '[ "$rc" = 0 ] && lc_says "^A lleva código de tarjeta: .target sm_90 .version 8.5$" && lc_says "^B lleva código de tarjeta: .target sm_120a .version 8.8$"'
+rm -rf "$QB/bin"; : > "$QB/CMakeCache.txt"; lc
+t "a B left half built is finished first, with the tree as it is now, and A is never built (asked: $asked)" eval '[ "$rc" = 0 ] && [ "$asked" = "build:build-cf ops:build-cf run:build run:build-cf run:build run:build-cf run:build run:build-cf " ] && grep -q -- "--target llama-completion test-backend-ops" "$T/lc.asked"'
+rm -rf "$QB"; CMAKE_B="-DCMAKE_CUDA_ARCHITECTURES=120" lc
+t "a B that is not there is configured with the guide's options and the ones named for it, and built (asked: $asked)" eval '[ "$rc" = 0 ] && echo "$asked" | grep -q "^configure build:build-cf ops:build-cf " && grep -q -- "^cmake -S $Q/llama.cpp -B $QB -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DLLAMA_BUILD_SERVER=OFF -DCMAKE_CUDA_ARCHITECTURES=120$" "$T/lc.asked"'
+rm -rf "$QB/bin"; lc nocompila
+t "when B does not build, nothing is sent to the card and the summary says so, without the compiler's paths (asked: $asked)" eval '[ "$rc" != 0 ] && [ "$asked" = "build:build-cf " ] && lc_says "B (build-cf) no se compiló" && no grep -q /Users/ "$QR/resumen.txt" && grep -q "error: no" "$QR/compilar-B.txt"'
+lc_built "$QB"; rm -rf "$QA/bin"; lc
+t "without A built it stops before anything: A is the reference and is not built here (asked: $asked)" eval '[ "$rc" != 0 ] && [ -z "$asked" ] && lc_says "A (build) no está compilada"'
+lc_built "$QA"; : > "$T/no-driver"; lc
+t "with the driver not loaded the card is left alone (asked: $asked)" eval '[ "$rc" != 0 ] && [ -z "$asked" ] && lc_says "driver"'
+rm -f "$T/no-driver"; lc opsfalla
+t "a B that fails against the CPU is still run with the model, and the result leads with the failure (asked: $asked)" eval '[ "$rc" != 0 ] && [ "$asked" = "ops:build-cf run:build run:build-cf run:build run:build-cf run:build run:build-cf " ] && lc_says "^RESULTADO: B falla en test-backend-ops (24830/24832 tests passed" && lc_says "40.50 t/s"'
+lc xid
+t "after an Xid nothing else is sent to the card, and there is no result (asked: $asked)" eval '[ "$rc" != 0 ] && [ "$asked" = "ops:build-cf run:build run:build-cf " ] && lc_says "Xid.*modelo-B-1" && no lc_says RESULTADO'
+lc textoB
+t "builds that write different texts are told apart from a build that does not repeat its own" eval '[ "$rc" = 0 ] && lc_says "RESULTADO: .*A y B escriben textos distintos (cada una repite el suyo)"'
+lc norepite
+t "and a build whose runs differ is named" eval '[ "$rc" = 0 ] && lc_says "RESULTADO: .*A no repite su texto de una corrida a otra" && no lc_says "B no repite"'
+lc capasB
+t "with different layers on the card the speeds are not given as a comparison" eval '[ "$rc" != 0 ] && lc_says "^B: .*capas 29/33" && lc_says "^RESULTADO: no vale como comparación de velocidad: .*capas" && no lc_says "frente a"'
+lc sinvel
+t "a run that fails or gives no speed is named, and the others still run (asked: $asked)" eval '[ "$rc" != 0 ] && [ "$asked" = "ops:build-cf run:build run:build-cf run:build run:build-cf run:build run:build-cf " ] && lc_says "^RESULTADO: no vale como comparación: .*modelo-B-2"'
+modelo="$T/gone.gguf" lc
+t "without the model only B against the CPU is checked, and the result says the model was not compared (asked: $asked)" eval '[ "$rc" != 0 ] && [ "$asked" = "ops:build-cf " ] && lc_says "^RESULTADO: B pasa test-backend-ops (24832/24832 tests passed); la generación no se comparó"'
+t "naming the file that is missing, without its path" eval 'lc_says "no está el modelo gone.gguf$" && no grep -q -e /Users/ -e "$T" "$QR/resumen.txt"'
+HOME="$T/empty" modelo= lc
+t "and with no model named and none in Downloads it says how to name one (asked: $asked)" eval '[ "$rc" != 0 ] && [ "$asked" = "ops:build-cf " ] && lc_says "la generación no se comparó: no hay modelo (MODELO=ruta.gguf)$"'
+# one run with each. macOS's seq counts down when the first number is the larger one (seq 2 1 gives 2 and 1), where GNU's
+# gives nothing: the stand-in is the one of macOS
+printf '#!/bin/sh\ni=$1\nif [ "$1" -le "$2" ]; then while [ $i -le "$2" ]; do echo $i; i=$((i + 1)); done\nelse while [ $i -ge "$2" ]; do echo $i; i=$((i - 1)); done; fi\n' > "$T/bin/seq"; chmod +x "$T/bin/seq"
+RONDAS=1 lc
+t "with one run of each it compares their two texts, on macOS too (asked: $asked)" eval '[ "$rc" = 0 ] && [ "$asked" = "ops:build-cf run:build run:build-cf " ] && lc_says "^RESULTADO: .*38.00 de A (+7.9 %). A y B escriben el mismo texto"'
+rm -f "$T/bin/seq"
+run bash "$Q/xnu-nvg/tools/llama-comparar.sh" build
+t "called without its two builds it says how it is used and starts nothing" eval '[ "$rc" = 2 ] && grep -q "llama-comparar.sh A B" "$T/out"'
 
 [ $fails = 0 ] && { echo "XNVG_CUDA_TOOL PASS $n checks"; exit 0; }
 echo "XNVG_CUDA_TOOL FAIL $fails of $n"; exit 1

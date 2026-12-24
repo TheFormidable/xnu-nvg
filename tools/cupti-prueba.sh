@@ -7,13 +7,13 @@
 #   despues   CUPTI 13.0.85 (NVG_TOOLKIT_CUPTI=13).
 # Outputs in k1-results/cupti13. The traces hold paths of this Mac; resumen.txt is the part without them.
 # The tree is left with the CUPTI that passed, and with 12.9.79 if neither did. Run it with nothing else of this clone
-# running: the second pass builds the loader again.
+# running: each pass builds the loader again.
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd); K=k1-results/cupti13; O=$X/$K; rm -rf "$O"; mkdir -p "$O"
 R=$O/resumen.txt; : > "$R"; di() { echo "$*" | tee -a "$R"; }
-monta() {  # monta NOMBRE 12|13: the tree with that CUPTI
+monta() {  # monta NOMBRE 12|13 [VARIABLE=VALOR]: the tree with that CUPTI
   echo "== $1: preparando el árbol con CUPTI $2 (unos minutos)"
-  NVG_TOOLKIT_CUPTI=$2 "$X/tools/xnvg-cuda" setup > "$O/$1-setup.txt" 2>&1 && return 0
+  env NVG_TOOLKIT_CUPTI=$2 ${3:+"$3"} "$X/tools/xnvg-cuda" setup > "$O/$1-setup.txt" 2>&1 && return 0
   di "$1: no se pudo preparar el árbol con CUPTI $2: $(grep -E 'FALLO|no se pudo|REFUSED|rror' "$O/$1-setup.txt" | tail -1 | cut -c1-160)"; return 1
 }
 sonda() {  # sonda NOMBRE: the probe. Leaves in $es: pasa | tarjeta (this CUPTI does not support the card) | otra
@@ -28,7 +28,10 @@ sonda() {  # sonda NOMBRE: the probe. Leaves in $es: pasa | tarjeta (this CUPTI 
   elif grep -q 'this card supported 0 (rc 0)' "$f"; then es=tarjeta
   else es=otra; fi
 }
-monta antes 12 || exit 1
+# The loader is built again for the first pass too (the second builds it anyway, for the module's manifest): both
+# passes then run on a loader made from the same sources, this clone's, and differ in the CUPTI alone.
+di "xnu-nvg $(git -C "$X" rev-parse --short HEAD 2>/dev/null || echo "sin git")"
+monta antes 12 NVG_CUDA_REBUILD=1 || exit 1
 sonda antes; antes=$es
 if [ $antes = pasa ]; then di "RESULTADO: CUPTI 12.9.79 funciona en esta tarjeta; no hace falta otra. El árbol queda con ella."; exit 0; fi
 monta despues 13 || { monta vuelta 12; exit 1; }

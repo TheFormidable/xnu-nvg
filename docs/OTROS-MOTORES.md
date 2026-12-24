@@ -26,6 +26,7 @@ No hay que cambiar el código ni el `CMakeLists.txt`: `project(... LANGUAGES CUD
 - **Para compilar** basta un Mac Intel con macOS 15 y las Command Line Tools de Apple (`xcode-select --install`; en el Mac de GitHub se probó con las de Xcode 16.4). No hace falta la tarjeta ni tener xnu-nvg instalado: los compiladores de NVIDIA se cargan sin tocar el driver. **Para ejecutar**, sí ([Requisitos](#requisitos-para-ejecutar)).
 - En un Mac sin nada, `setup` descarga unos 5 GB y ocupa unos 16 GB (más de la mitad es el compilador LLVM). Con `export NVG_TOOLKIT_NO_EXTRAS=1` antes (sin cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, CUPTI ni cuDNN) son unos 3 GB y 13 GB, y tarda entre 9 y 15 minutos en un Mac de GitHub. Para añadirlas después, `setup` otra vez sin la variable. Los 16 GB se midieron en el Mac de GitHub; los 13 GB, en Linux; las descargas, sumándolas.
 - Todo queda dentro del clon: lo descargado en `vendor-local/` y nuestras librerías en `build/`. No instala nada en el sistema ni usa la carpeta de otro clon. Para guardarlo en otro disco, `export NVG_VENDOR_ROOT=/ruta` antes del primer `setup`: `vendor-local` queda como enlace a esa carpeta.
+- Tras actualizar el clon (`git pull`), `setup` otra vez monta el árbol con el compilador nuevo, pero no vuelve a compilar nuestro cargador si ya está. Si la actualización cambió `native/`, pídelo: `NVG_CUDA_REBUILD=1 ~/xnu-nvg/tools/xnvg-cuda setup`.
 - Lo normal es un `vendor-local` por clon. Si varios clones comparten uno (con un enlace hecho a mano), el árbol de CUDA sirve al último que hizo `setup`, que lo avisa: lo que se compile con él usará el `build/` de ese clon.
 - Un proyecto mínimo de muestra está en [`native/cuda/example`](../native/cuda/example). `xnvg-cuda test` lo compila con CMake y con `nvcc`.
 
@@ -397,7 +398,19 @@ Lo comprueba `native/cuda/tools/test_fast_math.sh` con el clang del árbol. Pasa
 
 Con la herramienta de ahora la prueba pasa entera con los dos compiladores (27 comprobaciones con el 19.1.7 y 28 con el 23.1.7), y el ejemplo de la guía también pasa en la tarjeta con el árbol montado de nuevo.
 
-**No validado físicamente:** llama.cpp y los demás motores, recompilados con la traducción nueva. Lo que hay validado de ellos en la tarjeta se compiló con la anterior. Con la nueva, el código de tarjeta de llama.cpp cambia poco (diez de sus archivos comparados: las mismas clases de operaciones, más los denormales a cero), pero no se ha ejecutado.
+**No validado físicamente:** llama.cpp y los demás motores, recompilados con la traducción nueva. Lo que hay validado de ellos en la tarjeta se compiló con la anterior.
+
+Lo que sí está comparado, sin tarjeta, es el código de tarjeta de llama.cpp entero con las dos traducciones (24-dic, en Linux, clang 23.1.7 para sm_120a: sus 172 archivos CUDA, 7381 núcleos). Compilan todos con las dos, y cambian 152:
+
+| En todo llama.cpp | Traducción de antes | Traducción de ahora |
+| --- | --- | --- |
+| Sumas, restas, multiplicaciones y divisiones que ponen los denormales a cero | Ninguna | Todas |
+| Multiplicar y sumar en una sola operación (`fma.rn`) | 626 673 | 676 369 |
+| Multiplicaciones sueltas | 369 705 | 302 932 |
+| Divisiones aproximadas e inversos aproximados | 10 796 y 12 847 | 30 401 y 7985 |
+| Raíces e inversos de raíz aproximados; `sin`, `cos`, `log2` y `exp2` aproximados | 123 y 157; 144, 141, 151 y 45 928 | Los mismos |
+
+Las diferencias son las que se buscaban: antes clang reagrupaba las cuentas (varias divisiones por un mismo número pasaban a ser un inverso y multiplicaciones) y ahora las deja como están escritas. Falta ejecutarlo. Para eso está [`tools/llama-comparar.sh`](../tools/llama-comparar.sh), que compara en la tarjeta dos compilaciones del mismo llama.cpp: [cómo se usa](#comparar-dos-compilaciones-en-la-tarjeta).
 
 En el código:
 
@@ -453,6 +466,21 @@ Para repetir esta guía entera de una vez, en una carpeta propia (`~/xnu-nvg-wor
 nohup ~/xnu-nvg/tools/probar-guia-cuda.sh gpu > /dev/null 2>&1 &
 tail -f ~/xnu-nvg-work/guia-motores/resultado/estado.txt        # acaba en "FIN todo" o en "FIN" y lo que falló
 ```
+
+### Comparar dos compilaciones en la tarjeta
+
+Cuando cambia cómo se compila CUDA aquí (otro clang, sm_120a en vez de sm_90, o un cambio de la herramienta), [`tools/llama-comparar.sh`](../tools/llama-comparar.sh) compara la compilación de antes con la nueva, las dos del mismo llama.cpp y en la carpeta de la guía:
+
+```sh
+~/xnu-nvg-work/guia-motores/xnu-nvg/tools/llama-comparar.sh build build-nueva
+```
+
+- `build` es la de antes: tiene que estar compilada, y no se toca. `build-nueva` se compila con el árbol tal como está ahora si le falta algo (opciones de más, en `CMAKE_B`: por ejemplo `CMAKE_B=-DCMAKE_CUDA_ARCHITECTURES=120`).
+- En la tarjeta: `test-backend-ops` de la nueva y después el modelo tres veces con cada una, alternándolas y con las mismas capas en la tarjeta (`CAPAS`, 30 si no se dice), para que la velocidad sea comparable.
+- El resumen (`comparar-build-build-nueva/resumen.txt`, sin rutas) dice qué código de tarjeta lleva cada una, las velocidades con su mediana, las capas que de verdad se cargaron, la memoria libre antes de cada corrida y si las dos escriben el mismo texto. Acaba en una línea `RESULTADO`.
+- Si la tarjeta apunta un error (Xid), no se le manda nada más.
+
+Sin validar en la tarjeta todavía: lo que hace está probado con sustitutos de la tarjeta (`tools/test_xnvg_cuda.sh`).
 
 ## Quick start (English)
 
