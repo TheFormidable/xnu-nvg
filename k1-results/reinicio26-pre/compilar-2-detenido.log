@@ -1,0 +1,29 @@
+toolchain: LLVM 20.1.8 en /Users/ike/xnu-nvg-work/wt-diario/vendor-local/toolchain/env
+== dependencias-y-nucleo
+NGI_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/libnvg_ngi.dylib
+NGI_BUILD_ONLY PASS: test executable compiled, not run
+PASS native-ngi 1s
+===== BUILD native-tools =====
+PASS native-tools 0s
+===== BUILD vulkan-caps-tool =====
+CAPS_DUMP_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/nvg_caps_dump
+PASS vulkan-caps-tool 0s
+===== BUILD icd-caps-tool =====
+403 structures, 299 formats
+ICD_CAPS_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/icd_caps
+PASS icd-caps-tool 1s
+===== BUILD s3-pipeline-binary =====
+PB_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/test_pipeline_binary 3c87b8ea156d8a17
+PASS s3-pipeline-binary 5s
+===== BUILD nvgrm-plus-uvm =====
+firmware profile: 620.85.02, generated from verified files in /Users/ike/xnu-nvg/vendor-local/620.85.02/firmware
+K1 build 2026-12-24T19:49:21Z repo 796bbf06b dirty=55
+sdk 26.2 Apple clang version 17.0.0 (clang-1700.6.4.2)
+k0c: reused /Users/ike/xnu-nvg-work/wt-diario/build/independent/kernel/nvgrm/k0c
+layer: 33 objects
+uvm: 138 objects (nvidia-uvm, nv_uvm_interface, ukc, glue)
+tools/build-independent.sh: line 315: 30556 Terminated: 15          "$@" 2>&1
+     30557 Done                    | tee "$LOG_DIR/$name.log"
+FAIL nvgrm-plus-uvm rc=143 (see /Users/ike/xnu-nvg-work/wt-diario/build/independent/logs/nvgrm-plus-uvm.log)
+COMPILAR FAIL en dependencias-y-nucleo (registro: /Users/ike/xnu-nvg-work/wt-diario/build/compilar-logs/dependencias-y-nucleo.log)
+rc=1
