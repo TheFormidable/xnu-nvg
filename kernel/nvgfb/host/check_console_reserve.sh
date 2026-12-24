@@ -6,7 +6,7 @@
 # cursor. NVIDIA's own nvidia-drm only calls it when its fbdev replaces the firmware console, which this driver never does.
 # usage: check_console_reserve.sh
 X=$(cd "$(dirname "$0")/.." && pwd)
-if grep -nE '\bframebufferConsoleDisabled[[:space:]]*\(' "$X/src/"*.c "$X/src/"*.cpp; then
+if grep -nE '\bframebufferConsoleDisabled[[:space:]]*\(' "$X/src/"*.c "$X/src/"*.cpp "$X/src/"*.inc; then
     echo "console reserve: FAILED (the firmware console's VRAM is given back to the RM)"; exit 1
 fi
 echo "console reserve: OK (firmware console VRAM kept reserved)"

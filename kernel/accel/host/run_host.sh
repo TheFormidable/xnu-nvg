@@ -5,7 +5,7 @@ set -eu
 A=$(cd "$(dirname "$0")/.." && pwd)
 O=${1:-${TMPDIR:-/tmp}/nvga-host}; mkdir -p "$O"
 # no merge left half done: a conflict marker in any source fails here, before a build on the Mac does
-if grep -rnE '^(<<<<<<<|>>>>>>>) ' "$A" --include='*.[ch]' --include='*.cpp' --include='*.sh' --include='*.py' --include='*.md'; then
+if grep -rnE '^(<<<<<<<|>>>>>>>) ' "$A" --include='*.[ch]' --include='*.cpp' --include='*.inc' --include='*.sh' --include='*.py' --include='*.md'; then
     echo "conflict markers left in kernel/accel"; exit 1
 fi
 CC=${CC:-cc}
