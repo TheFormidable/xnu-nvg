@@ -1,0 +1,141 @@
+name: Motores de IA (versiones nuevas)
+# Candidates with the latest upstream of each engine: built and packaged as motores.yml does, kept only as artifacts.
+# Nothing here touches the draft release. Once they pass on the card, their refs move to motores.yml.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/motores-actualizar.yml]
+permissions:
+  contents: read
+concurrency:
+  group: motores-actualizar
+  cancel-in-progress: true
+env:
+  LLAMA_REF: b13705
+  STRATA_REF: 6477d69f1          # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
+  BASALT_REF: 920170d1a          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
+  OLLAMA_TAG: v0.40.25           # still the latest release
+  OLLAMA_REF: 370dbc51be0d99d9de6c72e86fa7fb145fe6ee7f
+jobs:
+  # one job per engine, in parallel: each CUDA build takes half an hour or more, and one failing does not lose the rest
+  motor:
+    runs-on: macos-15-intel
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [llama, strata, basalt, ollama-app]
+    env:
+      NVG_TOOLKIT_NO_EXTRAS: 1
+      ENGINE: ${{ matrix.engine }}
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolkit CUDA
+        run: tools/xnvg-cuda setup
+      - name: llama.cpp
+        if: matrix.engine == 'llama'
+        run: |
+          L=$RUNNER_TEMP/llama.cpp; c=$LLAMA_REF
+          git init -q "$L"; git -C "$L" fetch -q --depth 1 https://github.com/ggml-org/llama.cpp "$c"; git -C "$L" checkout -q FETCH_HEAD
+          tools/xnvg-cuda cmake -S "$L" -B "$L/build" -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF \
+            -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON \
+            -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_SERVER=OFF
+          tools/xnvg-cuda cmake --build "$L/build" --target llama-completion llama-bench -j "$(sysctl -n hw.ncpu)"
+          B=$L/build/bin
+          XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh llama.cpp "$RUNNER_TEMP/out" \
+            "llama.cpp $c sin modificar. Uso: bin/llama-completion -m MODELO.gguf -ngl 99 -p \"Hola\"" \
+            "$B/llama-completion" "$B/llama-bench" "$B"/lib*.dylib LICENSE="$L/LICENSE"
+      # std::jthread: the libc++ of the runner's default Xcode 16 does not have it; Xcode 26's (the one they are built
+      # with on the author's Mac) does
+      - name: Xcode 26
+        if: matrix.engine == 'strata'
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Strata
+        if: matrix.engine == 'strata'
+        run: |
+          # their build scripts, plus STRATA_PORTABLE (no -march=native of the runner in the package)
+          cm=$(ls "$PWD"/vendor-local/cuda-build/cmake-*/CMake.app/Contents/bin/cmake)
+          printf '#!/bin/bash\ncase $1 in --build) exec "%s" "$@";; *) exec "%s" "$@" -DSTRATA_PORTABLE=ON;; esac\n' "$cm" "$cm" > "$RUNNER_TEMP/cmake-portable"
+          chmod +x "$RUNNER_TEMP/cmake-portable"
+          for e in "strata $STRATA_REF strata"; do
+            case $e in "$ENGINE "*) ;; *) continue ;; esac
+            set -- $e; S=$RUNNER_TEMP/$1
+            repo=PolyStrata; [ "$1" != strata ] || repo=Strata
+            git clone -q "https://github.com/TheFormidable/$repo" "$S"; git -C "$S" checkout -q "$2"
+            CMAKE=$RUNNER_TEMP/cmake-portable XNU_NVG_VENDOR_ROOT=$PWD/vendor-local "$S/tools/macos_cuda_build.sh"
+            bin=$(find "$S/engine/build-cuda" -type f -name "$3" -perm +111 | head -1); [ -n "$bin" ]
+            lic=("LICENSE=$S/LICENSE"); while IFS= read -r l; do lic+=("LICENSE=$l"); done < <(find "$S/engine" "$S/third_party" -path '*build*' -prune -o -type f \( -name 'LICENSE*' -o -name 'NOTICE*' \) -print)
+            extra=
+            [ "$1" != strata ] || extra=" Uso avanzado: la ayuda dice 'strata generate' pero esa palabra no se escribe (bin/strata ...). Solo acepta IDs de tokens (--tokens), y un pack nativo (IQ) exige además --native SHARD1 --spec 2 --prefill 4096. Este paquete no crea packs: los prepara la app Strata."
+            XNVG_REF=$GITHUB_SHA tools/motores/empaquetar.sh "$1" "$RUNNER_TEMP/out" \
+              "Motor de línea de órdenes $3 ($repo $2; strata es la forma q4_lite, para Qwen4). Sin interfaz gráfica ni modelos.$extra" "$bin" "${lic[@]}"
+          done
+      - name: Basalt
+        if: matrix.engine == 'basalt'
+        run: |
+          B=$RUNNER_TEMP/basalt; git clone -q https://github.com/TheFormidable/basalt "$B"; git -C "$B" checkout -q "$BASALT_REF"
+          export NVG_CUDA_LLVM=23.1.7; tools/xnvg-cuda setup
+          tools/xnvg-cuda cmake -S "$B" -B "$B/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120 \
+            "-DBASALT_MODELS=qwen4exp;gemma4" -DBASALT_PYTHON_ENV=OFF -DBUILD_TESTING=OFF \
+            -DCMAKE_CUDA_FLAGS=-DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH
+          tools/xnvg-cuda cmake --build "$B/build" -j "$(sysctl -n hw.ncpu)" --target basalt basalt-bench
+          mkdir -p "$RUNNER_TEMP/out"; find "$B/bin" "$B/build" -type f \( -name basalt -o -name basalt-bench -o -name '*.dylib' \) -perm +111 > "$RUNNER_TEMP/basalt.txt"
+          cat "$RUNNER_TEMP/basalt.txt"; tar -czf "$RUNNER_TEMP/out/basalt-bin-macos-x86_64.tar.gz" -T "$RUNNER_TEMP/basalt.txt"
+      - uses: actions/setup-go@v5
+        if: matrix.engine == 'ollama-app'
+        with:
+          go-version: stable
+          cache: false
+      - name: Ollama
+        if: matrix.engine == 'ollama-app'
+        run: |
+          O=$RUNNER_TEMP/ollama; git init -q "$O"   # our fork: the upstream tag plus one commit (branch mac-intel-cuda)
+          git -C "$O" fetch -q --depth 1 https://github.com/TheFormidable/ollama "$OLLAMA_REF"; git -C "$O" checkout -q FETCH_HEAD
+          tools/xnvg-cuda cmake -S "$O/llama/server" -B "$O/build-server" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+            -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DCMAKE_CUDA_ARCHITECTURES=90 \
+            -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
+          tools/xnvg-cuda cmake --build "$O/build-server" --target llama-server llama-quantize -j "$(sysctl -n hw.ncpu)"
+          (cd "$O" && CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X github.com/ollama/ollama/version.Version=${OLLAMA_TAG#v}" -o "$O/ollama" .)
+          bins=("$O/ollama"); while IFS= read -r f; do bins+=("$f"); done < <(find "$O/build-server" \( -name llama-server -o -name llama-quantize -o -name 'lib*.dylib' \))
+          src=$(find "$O/build-server" -type d -name llama_cpp-src | head -1)
+          # the desktop app, Intel only (the steps of scripts/build_darwin.sh _build_macapp, one arch, ad-hoc signed)
+          V=${OLLAMA_TAG#v}; A=$RUNNER_TEMP/Ollama.app; R=$A/Contents/Resources
+          (cd "$O/app/ui/app" && npm install && npm run build)
+          cp -a "$O/app/darwin/Ollama.app" "$A"; mkdir -p "$A/Contents/MacOS" "$R"
+          (cd "$O" && CGO_ENABLED=1 go build -o "$A/Contents/MacOS/Ollama" -ldflags="-s -w -X=github.com/ollama/ollama/app/version.Version=$V" ./app/cmd/app)
+          F=$A/Contents/Frameworks/Squirrel.framework; mkdir -p "$F/Versions/A/Resources"
+          cp "$A/Contents/MacOS/Ollama" "$F/Versions/A/Squirrel"; ln -s ../Squirrel "$F/Versions/A/Resources/ShipIt"
+          cp "$O/app/cmd/squirrel/Info.plist" "$F/Versions/A/Resources/Info.plist"
+          ln -s A "$F/Versions/Current"; ln -s Versions/Current/Resources "$F/Resources"; ln -s Versions/Current/Squirrel "$F/Squirrel"
+          plutil -replace CFBundleShortVersionString -string "$V" "$A/Contents/Info.plist"
+          plutil -replace CFBundleVersion -string "$V" "$A/Contents/Info.plist"
+          for f in "${bins[@]}"; do cp -a "$f" "$R/"; done
+          for f in "$R/ollama" "$R"/llama-* "$R"/*.dylib; do
+            [ -L "$f" ] && continue
+            otool -l "$f" | awk '/LC_RPATH/{r=1} r&&$1=="path"{sub(/^ *path /,"");sub(/ \(offset.*/,"");print;r=0}' | sort -u | while read -r p; do
+              while install_name_tool -delete_rpath "$p" "$f" 2>/dev/null; do :; done; done
+            install_name_tool -add_rpath @loader_path -add_rpath @loader_path/cuda "$f"; codesign -f -s - "$f"
+          done
+          mkdir -p "$RUNNER_TEMP/out"; tar -czf "$RUNNER_TEMP/out/Ollama-app-macos-x86_64.tar.gz" -C "$RUNNER_TEMP" Ollama.app
+      - name: Los paquetes arrancan fuera del árbol de compilación
+        if: matrix.engine == 'llama' || matrix.engine == 'strata'
+        run: |
+          T=$RUNNER_TEMP/prueba; mkdir -p "$T"
+          for z in "$RUNNER_TEMP"/out/*.tar.gz; do tar -xzf "$z" -C "$T"; done
+          rm -rf "$RUNNER_TEMP"/{llama.cpp,strata-poly,strata,ollama}
+          for p in "$T"/*; do
+            ln -s "$GITHUB_WORKSPACE/build" "$p/cuda"
+            for b in "$p"/bin/*; do
+              case $b in *.dylib) continue ;; esac
+              out=$(perl -e 'alarm shift; exec @ARGV' 120 "$b" --help 2>&1) && rc=0 || rc=$?
+              echo "== ${b#$T/}: rc=$rc"; printf '%s\n' "$out" | head -8 || true
+              case $out in *'Library not loaded'*|*'Symbol not found'*|*'Illegal instruction'*) exit 1 ;; esac
+              [ $rc -lt 128 ] || exit 1
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motor-${{ matrix.engine }}
+          path: ${{ runner.temp }}/out/*.tar.gz
