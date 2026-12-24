@@ -1,0 +1,5 @@
+Sueño real S3 (reinicio26) 24-dic: reposo 17:04:55, ACPI S3 WAKE 17:04:59 (Wake reason GP17 XHC0 XHC1), System Wake 17:05:01.
+GPU: NVRM wake BAR1 puesta de nuevo, rm_power_management(RESUME) 0x0, canales reiniciados; NVGFB system wake ok, DPMS on ok 17:05:09. 0 Xid.
+Pantalla sigue dibujando: flip_ext #34688 17:06:26 -> #35584 17:06:53. WindowServer pid 159 vivo.
+Ratón: 17:05:03 HS01@80100000 terminateDevice Razer Basilisk V3 (0x1532/0x0099) "port is powering off"; 8 x setAddress result 4 / createDevice 0xe00002bc; 17:05:13.854 "disconnect: persistent enumeration failures". El ratón no aparece en ioreg -p IOUSB (solo el teclado BlackWidow y la USB). Puerto USB del XHCI de AMD, no la GPU.
+Ruido: NVGA "diag: CPU write of a tile not uploaded again" (7450 líneas en 15 min).

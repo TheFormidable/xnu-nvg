@@ -1,0 +1,690 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-24 16:46:47.897 Df kernel[0:138f] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7800000000 0x1
+2026-12-24 16:46:51.515 Df kernel[0:64db] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:46:51.548 Df kernel[0:6799] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:47:03.853 Df kernel[0:601b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xde00000000 0x1
+2026-12-24 16:47:17.590 Df kernel[0:64ac] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x15800000000 0x1
+2026-12-24 16:47:22.582 Df kernel[0:679f] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:47:22.618 Df kernel[0:6a04] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:47:53.651 Df kernel[0:6a0c] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:47:53.687 Df kernel[0:6c75] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:48:24.722 Df kernel[0:6c76] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:48:24.756 Df kernel[0:6e30] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:48:30.006 Df kernel[0:6e9c] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x100) returns 0x0
+2026-12-24 16:48:30.007 Df kernel[0:6e9c] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x101) returns 0x0
+2026-12-24 16:48:30.008 Df kernel[0:6e9c] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x102) returns 0x0
+2026-12-24 16:48:30.009 Df kernel[0:6e9c] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x103) returns 0x0
+2026-12-24 16:48:30.009 Df kernel[0:6e9c] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x104) returns 0x0
+2026-12-24 16:48:30.010 Df kernel[0:6e9c] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x105) returns 0x0
+2026-12-24 16:48:39.177 Df kernel[0:6f4f] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x100) returns 0x0
+2026-12-24 16:48:39.178 Df kernel[0:6f4f] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x101) returns 0x0
+2026-12-24 16:48:39.178 Df kernel[0:6f4f] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x102) returns 0x0
+2026-12-24 16:48:39.179 Df kernel[0:6f4f] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x103) returns 0x0
+2026-12-24 16:48:39.179 Df kernel[0:6f4f] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x104) returns 0x0
+2026-12-24 16:48:39.180 Df kernel[0:6f4f] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x105) returns 0x0
+2026-12-24 16:48:52.604 Df kernel[0:7012] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x100) returns 0x0
+2026-12-24 16:48:52.605 Df kernel[0:7012] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x101) returns 0x0
+2026-12-24 16:48:52.606 Df kernel[0:7012] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x102) returns 0x0
+2026-12-24 16:48:52.607 Df kernel[0:7012] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x103) returns 0x0
+2026-12-24 16:48:52.607 Df kernel[0:7012] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x104) returns 0x0
+2026-12-24 16:48:52.608 Df kernel[0:7012] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x105) returns 0x0
+2026-12-24 16:48:55.179 Df kernel[0:70f0] (IOAudioFamily) +- IOAudioEngine[<private>]::resetStatusBuffer()
+2026-12-24 16:48:55.359 Df kernel[0:70f7] tcp connect outgoing: [<IPv4-redacted>:49256<-><IPv4-redacted>:443] interface: en0 (skipped: 0)
+so_gencnt: 6111 t_state: SYN_SENT process: rtcreportingd:400 SYN in/out: 0/1 bytes in/out: 0/0 pkts in/out: 0/0 rtt: 0.0 ms rttvar: 250.0 ms base_rtt: 0 ms error: 0 so_error: 0 svc/tc: 0 flow: 0x93ab8f2b
+2026-12-24 16:48:55.393 Df kernel[0:3b1] tcp connected: [<IPv4-redacted>:49256<-><IPv4-redacted>:443] interface: en0 (skipped: 0)
+so_gencnt: 6111 t_state: ESTABLISHED process: rtcreportingd:400 SYN in/out: 1/1 bytes in/out: 0/0 pkts in/out: 0/0 rtt: 0.0 ms rttvar: 250.0 ms base_rtt: 0 ms error: 0 so_error: 0 svc/tc: 0 flow: 0x93ab8f2b
+2026-12-24 16:48:55.517 Df kernel[0:70fe] tcp_connection_summary (tcp_usrclosed:3250)[<IPv4-redacted>:49256<-><IPv4-redacted>:443] interface: en0 (skipped: 0)
+so_gencnt: 6111 t_state: FIN_WAIT_1 process: rtcreportingd:400 Duration: 0.157 sec Conn_Time: 0.034 sec bytes in/out: 10832/934 pkts in/out: 2/4 pkt rxmit: 0 ooo pkts: 0 dup bytes in: 0 ACKs delayed: 0 delayed ACKs sent: 0
+rtt: 34.125 ms rttvar: 9.750 ms base rtt: 34 ms so_error: 0 svc/tc: 0 flow: 0x93ab8f2b
+2026-12-24 16:48:55.517 Df kernel[0:70fe] tcp_connection_summary [<IPv4-redacted>:49256<-><IPv4-redacted>:443] interface: en0 (skipped: 0)
+so_gencnt: 6111 t_state: FIN_WAIT_1 process: rtcreportingd:400 flowctl: 0us (0x) SYN in/out: 1/1 FIN in/out: 0/0 RST in/out: 0/0 AccECN (client/server): Disabled/Disabled
+2026-12-24 16:48:55.766 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3a00000001 0x2
+2026-12-24 16:48:55.788 Df kernel[0:6e32] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:48:55.839 Df kernel[0:714a] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:48:57.964 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3a00000000 0x2
+2026-12-24 16:49:00.083 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xc600000000 0x2
+2026-12-24 16:49:02.221 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xbc00000000 0x2
+2026-12-24 16:49:21.427 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7f00000000 0x2
+2026-12-24 16:49:26.880 Df kernel[0:7151] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:49:26.914 Df kernel[0:73c0] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:49:58.943 Df kernel[0:73c1] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:49:58.978 Df kernel[0:753a] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:50:01.011 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2a00000000 0x4
+2026-12-24 16:50:01.945 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4100000000 0x4
+2026-12-24 16:50:02.911 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb00000000 0x4
+2026-12-24 16:50:03.778 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4100000000 0x4
+2026-12-24 16:50:04.678 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4100000000 0x4
+2026-12-24 16:50:05.678 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x800000000 0x4
+2026-12-24 16:50:06.578 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2a00000000 0x4
+2026-12-24 16:50:07.384 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4b00000000 0x4
+2026-12-24 16:50:08.387 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4b00000000 0x4
+2026-12-24 16:50:09.251 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 16:50:10.115 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4b00000000 0x4
+2026-12-24 16:50:11.116 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4b00000000 0x4
+2026-12-24 16:50:12.049 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5400000000 0x4
+2026-12-24 16:50:12.911 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4200000000 0x4
+2026-12-24 16:50:13.845 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2c00000000 0x4
+2026-12-24 16:50:14.819 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5400000000 0x4
+2026-12-24 16:50:15.681 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2c00000000 0x4
+2026-12-24 16:50:16.584 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2a00000000 0x4
+2026-12-24 16:50:17.620 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4100000000 0x4
+2026-12-24 16:50:18.482 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2100000000 0x4
+2026-12-24 16:50:19.345 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4100000000 0x4
+2026-12-24 16:50:20.378 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5400000000 0x4
+2026-12-24 16:50:21.252 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2100000000 0x4
+2026-12-24 16:50:22.115 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4100000000 0x4
+2026-12-24 16:50:23.081 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 16:50:24.012 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x800000000 0x4
+2026-12-24 16:50:24.886 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4100000000 0x4
+2026-12-24 16:50:25.820 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 16:50:26.781 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4b00000000 0x4
+2026-12-24 16:50:27.644 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2100000000 0x4
+2026-12-24 16:50:28.547 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5400000000 0x4
+2026-12-24 16:50:29.580 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x400000000 0x4
+2026-12-24 16:50:30.012 Df kernel[0:753b] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:50:30.046 Df kernel[0:78e1] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:50:30.415 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 16:50:31.287 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x800000000 0x4
+2026-12-24 16:50:32.323 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 16:50:33.183 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x800000000 0x4
+2026-12-24 16:50:34.046 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2100000000 0x4
+2026-12-24 16:50:35.021 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 16:50:35.953 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4100000000 0x4
+2026-12-24 16:50:36.816 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5400000000 0x4
+2026-12-24 16:50:37.722 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 16:50:38.711 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3e00000000 0x4
+2026-12-24 16:50:39.586 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x800000000 0x4
+2026-12-24 16:50:41.009 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4b00000000 0x4
+2026-12-24 16:50:43.217 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2100000000 0x4
+2026-12-24 16:50:45.618 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 16:50:48.044 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2100000000 0x4
+2026-12-24 16:50:50.482 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4b00000000 0x4
+2026-12-24 16:50:52.511 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 16:50:54.751 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4d00000000 0x4
+2026-12-24 16:50:59.939 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5f00000000 0x1
+2026-12-24 16:51:02.070 Df kernel[0:78e2] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:51:02.103 Df kernel[0:7a14] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:51:03.117 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 16:51:09.500 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3a00000001 0x2
+2026-12-24 16:51:12.550 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 16:51:18.166 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7f00000000 0x2
+2026-12-24 16:51:34.484 Df kernel[0:7a18] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:51:34.516 Df kernel[0:7b17] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:51:50.239 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 16:52:06.533 Df kernel[0:7b1a] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:52:06.585 Df kernel[0:7d1b] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:52:38.543 Df kernel[0:7d1e] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:52:38.586 Df kernel[0:898b] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:53:02.613 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x1c00000000 0x4
+2026-12-24 16:53:08.441 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3a00000001 0x2
+2026-12-24 16:53:10.621 Df kernel[0:898d] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:53:10.656 Df kernel[0:93b1] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:53:14.475 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 16:53:42.670 Df kernel[0:93b2] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:53:42.705 Df kernel[0:96b1] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:54:14.697 Df kernel[0:96b6] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:54:14.735 Df kernel[0:9977] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:54:46.715 Df kernel[0:997a] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:54:46.755 Df kernel[0:9b61] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:55:18.754 Df kernel[0:9b67] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:55:18.788 Df kernel[0:9c76] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:55:50.804 Df kernel[0:9c77] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:55:50.839 Df kernel[0:9d7f] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:56:22.871 Df kernel[0:9d80] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:56:22.907 Df kernel[0:9ea5] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:56:54.931 Df kernel[0:9ea7] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:56:54.966 Df kernel[0:9ff0] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:57:26.875 Df kernel[0:9ff3] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:57:26.911 Df kernel[0:a110] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:57:58.876 Df kernel[0:a112] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:57:58.910 Df kernel[0:a290] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:58:30.874 Df kernel[0:a292] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:58:30.909 Df kernel[0:a3fc] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:59:02.883 Df kernel[0:a3fd] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:59:02.919 Df kernel[0:a604] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:59:34.917 Df kernel[0:a607] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 16:59:34.954 Df kernel[0:a763] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 16:59:59.453 Df kernel[0:a884] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8200000001 0x2
+2026-12-24 17:00:00.585 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x13100000001 0x1
+2026-12-24 17:00:01.465 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8800000000 0x2
+2026-12-24 17:00:02.342 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8800000000 0x2
+2026-12-24 17:00:03.243 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14000000001 0x1
+2026-12-24 17:00:04.162 Df kernel[0:a881] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8800000001 0x2
+2026-12-24 17:00:05.118 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x18c00000001 0x1
+2026-12-24 17:00:05.821 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9900000001 0x2
+2026-12-24 17:00:06.706 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9900000001 0x2
+2026-12-24 17:00:06.982 Df kernel[0:a765] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:00:07.020 Df kernel[0:a8f4] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:00:07.642 Df kernel[0:a881] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6800000000 0x2
+2026-12-24 17:00:08.562 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000001 0x2
+2026-12-24 17:00:09.466 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000000 0x2
+2026-12-24 17:00:10.496 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x15900000001 0x1
+2026-12-24 17:00:12.360 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xd400000000 0x1
+2026-12-24 17:00:13.380 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xd500000000 0x2
+2026-12-24 17:00:14.267 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xd800000000 0x2
+2026-12-24 17:00:15.185 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xdc00000000 0x2
+2026-12-24 17:00:16.087 Df kernel[0:a948] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb200000000 0x2
+2026-12-24 17:00:17.003 Df kernel[0:a948] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xaf00000000 0x2
+2026-12-24 17:00:17.892 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xde00000000 0x2
+2026-12-24 17:00:18.822 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xdf00000000 0x2
+2026-12-24 17:00:19.493 Df kernel[0:a948] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xaf00000001 0x2
+2026-12-24 17:00:20.398 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xe300000000 0x2
+2026-12-24 17:00:21.273 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11300000001 0x1
+2026-12-24 17:00:22.182 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xe300000001 0x2
+2026-12-24 17:00:23.211 Df kernel[0:a88a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14000000000 0x2
+2026-12-24 17:00:25.016 Df kernel[0:a9a8] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3800000000 0x2
+2026-12-24 17:00:26.005 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11900000001 0x1
+2026-12-24 17:00:26.815 Df kernel[0:a9a8] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xef00000001 0x2
+2026-12-24 17:00:27.660 Df kernel[0:a9a8] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3800000001 0x2
+2026-12-24 17:00:28.524 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xf700000001 0x2
+2026-12-24 17:00:29.430 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xf800000001 0x2
+2026-12-24 17:00:30.393 Df kernel[0:a9a8] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2700000001 0x2
+2026-12-24 17:00:31.360 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xf900000000 0x2
+2026-12-24 17:00:32.362 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xfa00000001 0x2
+2026-12-24 17:00:33.094 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3100000000 0x2
+2026-12-24 17:00:34.017 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x16b00000001 0x1
+2026-12-24 17:00:34.902 Df kernel[0:a9a8] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6800000000 0x2
+2026-12-24 17:00:36.303 Df kernel[0:aa30] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9f00000001 0x1
+2026-12-24 17:00:37.952 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11200000000 0x1
+2026-12-24 17:00:38.966 Df kernel[0:a8f7] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:00:39.005 Df kernel[0:aa69] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:00:39.034 Df kernel[0:aa30] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11000000001 0x2
+2026-12-24 17:00:39.993 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11700000001 0x2
+2026-12-24 17:00:40.905 Df kernel[0:aa30] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8100000000 0x2
+2026-12-24 17:00:41.845 Df kernel[0:aa30] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2900000000 0x2
+2026-12-24 17:00:42.769 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4e00000000 0x2
+2026-12-24 17:00:43.742 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6600000000 0x2
+2026-12-24 17:00:44.727 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9900000000 0x2
+2026-12-24 17:00:45.651 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9900000000 0x2
+2026-12-24 17:00:46.600 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa600000000 0x2
+2026-12-24 17:00:47.325 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3800000001 0x1
+2026-12-24 17:00:48.187 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9f00000001 0x2
+2026-12-24 17:00:49.656 Df kernel[0:aaeb] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x600000000 0x2
+2026-12-24 17:00:51.752 Df kernel[0:aaeb] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6800000000 0x2
+2026-12-24 17:00:52.759 Df kernel[0:a889] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6f00000000 0x2
+2026-12-24 17:00:53.250 Df kernel[0:a889] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x101) returns 0x0
+2026-12-24 17:00:53.251 Df kernel[0:a889] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x102) returns 0x0
+2026-12-24 17:00:53.252 Df kernel[0:a889] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x103) returns 0x0
+2026-12-24 17:00:53.252 Df kernel[0:a889] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x104) returns 0x0
+2026-12-24 17:00:57.771 Df kernel[0:ab37] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb300000001 0x2
+2026-12-24 17:01:04.618 Df kernel[0:ab80] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xdc00000001 0x1
+2026-12-24 17:01:08.406 Df kernel[0:a88d] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x10100000001 0x1
+2026-12-24 17:01:09.196 Df kernel[0:a88d] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9500000000 0x1
+2026-12-24 17:01:10.935 Df kernel[0:aa6c] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:01:10.973 Df kernel[0:abfe] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:01:11.320 Df kernel[0:a885] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x600000000 0x1
+2026-12-24 17:01:12.543 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9b00000000 0x2
+2026-12-24 17:01:13.446 Df kernel[0:abd1] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x17000000001 0x2
+2026-12-24 17:01:14.050 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x19300000001 0x1
+2026-12-24 17:01:14.995 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11c00000001 0x1
+2026-12-24 17:01:15.903 Df kernel[0:abd1] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14a00000001 0x2
+2026-12-24 17:01:16.801 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14700000000 0x2
+2026-12-24 17:01:17.741 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14800000001 0x2
+2026-12-24 17:01:18.641 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14b00000000 0x2
+2026-12-24 17:01:19.614 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14d00000000 0x2
+2026-12-24 17:01:20.572 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14d00000001 0x2
+2026-12-24 17:01:21.498 Df kernel[0:abd1] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14800000001 0x2
+2026-12-24 17:01:22.437 Df kernel[0:a88b] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14d00000001 0x2
+2026-12-24 17:01:24.349 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6f00000000 0x2
+2026-12-24 17:01:25.469 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9300000000 0x2
+2026-12-24 17:01:26.360 Df kernel[0:aca0] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4e00000001 0x2
+2026-12-24 17:01:27.140 Df kernel[0:a889] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8200000000 0x2
+2026-12-24 17:01:27.995 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x13500000001 0x1
+2026-12-24 17:01:28.823 Df kernel[0:aca0] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8200000001 0x2
+2026-12-24 17:01:29.674 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000001 0x2
+2026-12-24 17:01:30.554 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000000 0x2
+2026-12-24 17:01:31.434 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa200000000 0x2
+2026-12-24 17:01:32.341 Df kernel[0:aca0] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2900000000 0x2
+2026-12-24 17:01:33.261 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa600000000 0x2
+2026-12-24 17:01:34.132 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa600000000 0x2
+2026-12-24 17:01:35.027 Df kernel[0:a887] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa900000000 0x2
+2026-12-24 17:01:36.852 Df kernel[0:a889] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7e00000000 0x1
+2026-12-24 17:01:37.561 Df kernel[0:adcc] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000001 0x2
+2026-12-24 17:01:38.448 Df kernel[0:a889] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xb000000001 0x2
+2026-12-24 17:01:40.505 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x15300000001 0x1
+2026-12-24 17:01:41.713 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9900000000 0x2
+2026-12-24 17:01:42.351 Df kernel[0:ae46] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9900000001 0x2
+2026-12-24 17:01:42.894 Df kernel[0:abff] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:01:42.934 Df kernel[0:aea8] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:01:43.172 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xc100000000 0x2
+2026-12-24 17:01:44.054 Df kernel[0:ae46] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8400000000 0x2
+2026-12-24 17:01:44.925 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xc600000001 0x2
+2026-12-24 17:01:45.793 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xc600000001 0x2
+2026-12-24 17:01:46.682 Df kernel[0:ae46] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x8400000001 0x2
+2026-12-24 17:01:47.534 Df kernel[0:ae46] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3800000000 0x2
+2026-12-24 17:01:48.421 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xca00000000 0x2
+2026-12-24 17:01:49.325 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x19c00000000 0x2
+2026-12-24 17:01:50.214 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa900000000 0x2
+2026-12-24 17:01:51.070 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x16000000001 0x1
+2026-12-24 17:01:53.798 Df kernel[0:b0ea] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x600000001 0x2
+2026-12-24 17:01:55.559 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xbc00000000 0x2
+2026-12-24 17:01:56.546 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xd300000000 0x2
+2026-12-24 17:01:57.448 Df kernel[0:b0ea] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2900000001 0x2
+2026-12-24 17:01:58.082 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x19300000001 0x1
+2026-12-24 17:01:59.025 Df kernel[0:b0ea] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xd400000001 0x2
+2026-12-24 17:01:59.911 Df kernel[0:b0ea] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xe700000001 0x2
+2026-12-24 17:02:00.811 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xad00000000 0x2
+2026-12-24 17:02:01.769 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xea00000000 0x2
+2026-12-24 17:02:02.740 Df kernel[0:b0ea] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xac00000001 0x2
+2026-12-24 17:02:03.688 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xc600000001 0x1
+2026-12-24 17:02:04.628 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11b00000001 0x1
+2026-12-24 17:02:05.614 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5f00000001 0x1
+2026-12-24 17:02:07.793 Df kernel[0:b39f] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa600000000 0x2
+2026-12-24 17:02:09.539 Df kernel[0:b415] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x12d00000001 0x2
+2026-12-24 17:02:10.817 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x13400000001 0x2
+2026-12-24 17:02:11.800 Df kernel[0:b415] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x13200000001 0x2
+2026-12-24 17:02:14.118 Df kernel[0:b455] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xad00000001 0x2
+2026-12-24 17:02:14.954 Df kernel[0:aeab] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:02:14.999 Df kernel[0:b495] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:02:15.075 Df kernel[0:a882] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x12900000001 0x2
+2026-12-24 17:02:16.427 Df kernel[0:b4e6] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2700000001 0x1
+2026-12-24 17:02:18.291 Df kernel[0:a889] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9a00000001 0x1
+2026-12-24 17:02:19.130 Df kernel[0:a889] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x15200000001 0x2
+2026-12-24 17:02:20.944 Df kernel[0:b505] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11a00000000 0x2
+2026-12-24 17:02:22.020 Df kernel[0:a88c] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14500000001 0x2
+2026-12-24 17:02:23.270 Df kernel[0:b530] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7e00000000 0x1
+2026-12-24 17:02:25.060 Df kernel[0:b530] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x13100000000 0x2
+2026-12-24 17:02:25.923 Df kernel[0:aab7] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7900000001 0x2
+2026-12-24 17:02:27.964 Df kernel[0:b54e] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xe200000001 0x2
+2026-12-24 17:02:29.226 Df kernel[0:b54e] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x12700000001 0x2
+2026-12-24 17:02:30.138 Df kernel[0:ab48] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14600000000 0x2
+2026-12-24 17:02:31.020 Df kernel[0:ab48] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14000000000 0x2
+2026-12-24 17:02:31.749 Df kernel[0:ab48] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x16f00000000 0x1
+2026-12-24 17:02:32.614 Df kernel[0:b54e] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000001 0x2
+2026-12-24 17:02:33.511 Df kernel[0:ab48] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xe200000001 0x2
+2026-12-24 17:02:34.449 Df kernel[0:ab48] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14800000000 0x2
+2026-12-24 17:02:35.353 Df kernel[0:b54e] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x600000000 0x2
+2026-12-24 17:02:36.254 Df kernel[0:ab48] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14200000001 0x1
+2026-12-24 17:02:37.146 Df kernel[0:ab48] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14900000001 0x2
+2026-12-24 17:02:38.055 Df kernel[0:b54e] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5500000000 0x2
+2026-12-24 17:02:39.050 Df kernel[0:ab48] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x14f00000000 0x2
+2026-12-24 17:02:40.907 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x17600000001 0x1
+2026-12-24 17:02:42.003 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xf500000001 0x1
+2026-12-24 17:02:42.962 Df kernel[0:b5b9] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6600000000 0x2
+2026-12-24 17:02:43.870 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x9f00000000 0x2
+2026-12-24 17:02:44.843 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa700000000 0x2
+2026-12-24 17:02:45.809 Df kernel[0:b5b9] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2700000000 0x2
+2026-12-24 17:02:46.534 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xa900000001 0x2
+2026-12-24 17:02:46.900 Df kernel[0:b496] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:02:46.938 Df kernel[0:b607] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:02:47.484 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xad00000001 0x2
+2026-12-24 17:02:48.466 Df kernel[0:b5b9] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3800000001 0x2
+2026-12-24 17:02:49.410 Df kernel[0:b5b9] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2700000000 0x2
+2026-12-24 17:02:50.370 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xca00000001 0x1
+2026-12-24 17:02:51.255 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xaf00000001 0x2
+2026-12-24 17:02:52.278 Df kernel[0:a886] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xba00000000 0x2
+2026-12-24 17:02:53.440 Df kernel[0:b69a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x600000000 0x2
+2026-12-24 17:03:04.652 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 17:03:10.936 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 17:03:14.948 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3400000000 0x4
+2026-12-24 17:03:17.581 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 17:03:17.979 Df kernel[0:b609] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:03:18.016 Df kernel[0:b81e] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:03:23.233 Df kernel[0:138f] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x800000000 0x1
+2026-12-24 17:03:27.002 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3a00000001 0x2
+2026-12-24 17:03:28.397 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4900000000 0x4
+syscall-mach-denied
+syscall-mach-denied
+2026-12-24 17:03:34.145 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7f00000000 0x2
+2026-12-24 17:03:34.347 Df kernel[0:b9af] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x100) returns 0x0
+2026-12-24 17:03:34.347 Df kernel[0:b9af] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x101) returns 0x0
+2026-12-24 17:03:34.348 Df kernel[0:b9af] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x102) returns 0x0
+2026-12-24 17:03:34.349 Df kernel[0:b9af] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x103) returns 0x0
+2026-12-24 17:03:34.349 Df kernel[0:b9af] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x104) returns 0x0
+2026-12-24 17:03:34.350 Df kernel[0:b9af] (IOAudioFamily) - IOAudioEngineUserClient[<private>]::registerNotificationPort(0x<private>, 0x0, 0x105) returns 0x0
+2026-12-24 17:03:38.153 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x11600000001 0x3
+2026-12-24 17:03:39.972 Df kernel[0:bb10] (IOAudioFamily) +- IOAudioEngine[<private>]::resetStatusBuffer()
+2026-12-24 17:03:40.162 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 17:03:41.578 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000000 0x2
+2026-12-24 17:03:42.791 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7f00000000 0x2
+2026-12-24 17:03:43.985 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4b00000000 0x2
+2026-12-24 17:03:45.261 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7f00000000 0x2
+2026-12-24 17:03:48.149 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x6800000000 0x2
+2026-12-24 17:03:49.051 Df kernel[0:b820] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:03:49.089 Df kernel[0:bbcc] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:03:55.379 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 17:03:57.914 Df kernel[0:78] PMRD: kIOMessageSystemWillSleep[83] to pid 173, airportd
+2026-12-24 17:03:57.914 Df kernel[0:78] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f9fc3450008): System Will Sleep
+2026-12-24 17:04:14.099 Df kernel[0:78] PMRD: kIOMessageSystemWillPowerOn to pid 173, airportd
+2026-12-24 17:04:14.099 Df kernel[0:78] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f9fc3450008): System Will Power On
+2026-12-24 17:04:14.099 Df kernel[0:78] PMRD: kIOMessageSystemHasPoweredOn to pid 173, airportd
+2026-12-24 17:04:14.099 Df kernel[0:78] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f9fc3450008): System Has Powered On
+2026-12-24 17:04:14.099 Df kernel[0:78] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f9fc3450008): Resetting translation service
+2026-12-24 17:04:14.357 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5300000000 0x4
+2026-12-24 17:04:20.129 Df kernel[0:bbce] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:04:20.170 Df kernel[0:bf2a] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:04:20.277 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3a00000000 0x2
+2026-12-24 17:04:22.737 Df kernel[0:78] PMRD: kIOMessageSystemWillSleep[83] to pid 173, airportd
+2026-12-24 17:04:22.737 Df kernel[0:78] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f9fc3450008): System Will Sleep
+2026-12-24 17:04:51.218 Df kernel[0:bf2e] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:04:51.255 Df kernel[0:c183] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:04:52.737 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[6] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:04:52.737 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[11] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:04:53.756 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[6] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:04:53.756 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[11] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:04:55.251 Df kernel[0:78] PMRD: kIOMessageSystemWillSleep[6] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:04:55.251 Df kernel[0:78] PMRD: kIOMessageSystemWillSleep[11] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:04:55.252 Df kernel[0:78] PMRD: sleep factors 0x2a1ad6, LidOpen, ACPower, StandbyNoDelay, StandbyDisabled, USBExternalDevice, ExternalMediaMounted, RTCAlarmScheduled, MagicPacketWakeEnabled, AutoPowerOffDisabled, ExternalDisplay, LocalUserActivity
+2026-12-24 17:04:55.252 Df kernel[0:78] PMRD: sleep factors 0x2a1ad6, LidOpen, ACPower, StandbyNoDelay, StandbyDisabled, USBExternalDevice, ExternalMediaMounted, RTCAlarmScheduled, MagicPacketWakeEnabled, AutoPowerOffDisabled, ExternalDisplay, LocalUserActivity
+2026-12-24 17:04:55.252 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[22] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:04:55.252 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[27] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:04:59.112 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[6] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:04:59.112 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[11] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:04:59.116 Df kernel[0:78] PMRD: sleep factors 0x2a1ad6, LidOpen, ACPower, StandbyNoDelay, StandbyDisabled, USBExternalDevice, ExternalMediaMounted, RTCAlarmScheduled, MagicPacketWakeEnabled, AutoPowerOffDisabled, ExternalDisplay, LocalUserActivity
+2026-12-24 17:05:01.977 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[6] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:05:01.977 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[11] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:05:01.980 Df kernel[0:c21f] (IOUSBHostFamily) PTXH@00000000: AppleUSBHostController::setPowerStateGated: going to state 2 failed with 0xe00002e9
+2026-12-24 17:05:02.022 Df kernel[0:c236] (AppleUSBXHCI) HS04@00800000: AppleUSB20XHCIPort::resume: timeout waiting for U0
+2026-12-24 17:05:02.065 Df kernel[0:c236] (AppleUSBXHCI) HS04@00800000: AppleUSB20XHCIPort::resume: timeout waiting for U0
+2026-12-24 17:05:02.065 Df kernel[0:c236] (AppleUSBXHCI) HS04@00800000: AppleUSB20XHCIPort::resume: unexpected link state (PORTSC 0x0e000e63)
+2026-12-24 17:05:02.065 Df kernel[0:c238] (IOUSBHostFamily) HS04@00800000: AppleUSBHostPort::terminateDevice: destroying 0x0930/6544/0100 (TransMemory     ): port is powering off
+2026-12-24 17:05:02.065 Df kernel[0:c238] (IOUSBMassStorageDriver) USB device 0930654400800000 - TOSHIBA , TransMemory      - detected termination of interfaceNub, currentPowerState 0, provider is IOUSBMassStorageResource
+2026-12-24 17:05:02.076 Df kernel[0:c238] (AppleUSBXHCI) HS04@00800000: AppleUSBXHCIPort::powerOff: deadline passed (PORTSC 0x0e000e63)
+2026-12-24 17:05:02.076 Df kernel[0:c21f] (IOUSBHostFamily) PTXH@00000000: AppleUSBHostController::hardwareExceptionThreadCallGated: 0x00000004 (save state failed)
+2026-12-24 17:05:02.076 Df kernel[0:c238] (IOUSBHostFamily) PTXH@00000000: AppleUSBHostController::setPowerStateGated: going to state 1 returned 0xe00002e9
+2026-12-24 17:05:02.076 Df kernel[0:c21f] (IOUSBHostFamily) PTXH@00000000: AppleUSBHostController::hardwareExceptionThreadCallGated: attempting recovery
+2026-12-24 17:05:02.108 Df kernel[0:c27b] (AppleMobileFileIntegrity) AMFI: [non-fatal] unable to accelerate context: com.apple.USBAgent | 245
+2026-12-24 17:05:02.432 Df kernel[0:9e2] (IOUSBHostFamily) HS04@00800000: AppleUSBHostPort::enumerateDeviceComplete_block_invoke: enumerated 0x0930/6544/0100 (TransMemory      / 1) at 480 Mbps
+2026-12-24 17:05:02.432 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: controller <private> (PTXH) usbServiceArray <private>(count 1) options 0x00000000
+2026-12-24 17:05:02.432 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: [0] <private>
+2026-12-24 17:05:02.432 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (PTXH) usbService <private> (TransMemory     ) options 0x00000000
+2026-12-24 17:05:02.432 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@00000000
+2026-12-24 17:05:02.432 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostDevice <private> (TransMemory     )
+2026-12-24 17:05:02.432 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::addDeviceToUsbPlane:
+2026-12-24 17:05:02.432 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: usbServiceCallbackGated completed with 0x00000000 and service <private>
+2026-12-24 17:05:02.432 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering TransMemory     @00800000 (<private>) for matching
+2026-12-24 17:05:02.433 Df kernel[0:9e2] (IOUSBHostFamily) TransMemory     @00800000: IOUSBHostDevice::setConfigurationGated: AppleUSBHostCompositeDevice selected configuration 1
+2026-12-24 17:05:02.436 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: controller <private> (PTXH) usbServiceArray <private>(count 1) options 0x00000000
+2026-12-24 17:05:02.436 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: [0] <private>
+2026-12-24 17:05:02.436 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (PTXH) usbService <private> (IOUSBHostInterface) options 0x00000000
+2026-12-24 17:05:02.436 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@00000000
+2026-12-24 17:05:02.436 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostInterface <private> (IOUSBHostInterface)
+2026-12-24 17:05:02.436 Df kernel[0:c2b0] (IOUSBFamily) USBMSC Identifier (non-unique): 7071BCD1066DCF307B7D50F9 0x930 0x6544 0x100, 2
+2026-12-24 17:05:02.436 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: usbServiceCallbackGated completed with 0x00000000 and service <private>
+2026-12-24 17:05:02.436 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering AppleUSBInterface@0 (<private>) for matching
+2026-12-24 17:05:02.436 E  kernel[0:c2b0] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@00000000
+2026-12-24 17:05:02.441 Df kernel[0:c2c5] (IOUSBMassStorageDriver) USB device 0930654400800000 - TOSHIBA , TransMemory      - re-instantiated during wake up
+2026-12-24 17:05:02.443 E  kernel[0:c2ae] [com.apple.usb:all] AppleUSBIORequest: AppleUSBIORequest::complete: device 1 (TransMemory     @00800000) endpoint 0x00: status 0xe0005000 (pipe stalled): 0 bytes transferred
+2026-12-24 17:05:02.443 Df kernel[0:c2b0] (IOUSBMassStorageDriver) USB device 0930654400800000 - status = kUSBHostReturnPipeStalled, resetting...
+2026-12-24 17:05:02.443 Df kernel[0:c2b0] (IOUSBMassStorageDriver) IOUSBMassStorageDriver: 0930654400800000 usb reset ...
+2026-12-24 17:05:02.463 Df kernel[0:c2c2] [ 1891.630661]: IOUSBMassStorageDriver: 0930654400800000-RwC> 391420:00000000:1|391465:2A000000:18|392420:00000000:1|392484:2A000000:11|393420:00000000:1|393491:2A000000:26|394420:00000000:1|394427:2A000000:17|395420:00000000:1|395438:2A000000:39|396441:00000000:1|396449:2A000000:178|397455:00000000:1|397458:2A000000:102|399265:00000000:1|399269:2A000000:45|400266:00000000:1|400319:2A000000:10|401269:00000000:1|401322:2A000000:37|402269:00000000:1|402378:2A000000:40|403289:00000000:1|403422:2A000000:101|404378:00000000:1|404381:2A000000:60|405378:00000000:1|405459:2A000000:179|406440:00000000:1|406445:2A000000:243|407450:00000000:1|407451:2A000000:53|
+2026-12-24 17:05:02.463 Df kernel[0:c2c2] [ 1891.630673]: IOUSBMassStorageDriver: 0930654400800000-RwC> 408451:00000000:1|408455:2A000000:33|409451:00000000:1|409462:2A000000:37|410451:00000000:1|410508:2A000000:49|411470:00000000:1|411476:2A000000:20|412470:00000000:1|412494:2A000000:36|413471:00000000:1|413537:2A000000:33|414471:00000000:1|414584:2A000000:55|415471:00000000:7|421979:2A000000:15|422473:00000000:443|861675:25000000:1|861693:2A000000:11|862645:00000000:64|926042:28000000:31|926662:00000000:266|1192100:28000000:145|1192741:00000000:45|1237188:28000000:2|1237760:00000000:348|1585516:28000000:2|1585894:00000000:212|1797617:28000000:8|1797965:00000000:11|1808322:28000000:37|1808968:00000000:76|
+2026-12-24 17:05:02.463 Df kernel[0:c2c2] [ 1891.630680]: IOUSBMassStorageDriver: 0930654400800000-Ctl> 2496:00000000:1|2597:12000000:1|2597:00000000:1|2598:12000000:1|3598:00000000:1|3598:1E020000:1|3599:03052400:1|3599:25000000:1|3599:1A000000:1|3599:12000000:1|4600:00000000:858|861675:25000000:1|862645:00000000:1022|
+2026-12-24 17:05:02.463 Df kernel[0:c2c2] [ 1891.630685]: IOUSBMassStorageDriver: 0930654400800000-Misc> Cur:1889501|Sta:2471|Res:1889501|Shu:0|Sle:1884542|Wak:1889499|Tur:1883996:00000000|Inq:3599:12000000|StS:0:00000000|Sen:3599:03052400|LRd:1808355:28000000|LWr:861903:2A000000|SyC:0:00000000|LCm:1883996:00000000|LEr:3598:1E020000|ShL:0:0|
+2026-12-24 17:05:02.463 Df kernel[0:c2c2] [ 1891.630689]: IOUSBMassStorageDriver: 0930654400800000-HLEr> 3598:1E020000:144|226727:2A000000:1688165|230765:2A000000:1024056|233297:2A000000:1083902|399240:2A000000:1228408|
+2026-12-24 17:05:02.743 Df kernel[0:c2b0] (IOUSBMassStorageDriver) USB device 0930654400800000 - will be reset!
+2026-12-24 17:05:02.821 Df kernel[0:c2b0] (IOUSBHostFamily) HS04@00800000: AppleUSBHostPort::terminateDevice: destroying 0x0930/6544/0100 (TransMemory     ): reset API call
+2026-12-24 17:05:02.827 Df kernel[0:c23b] (IOUSBMassStorageDriver) USB device 0930654400800000 - TOSHIBA , TransMemory      - detected termination of interfaceNub, currentPowerState 1, provider is IOUSBMassStorageResource
+2026-12-24 17:05:02.862 Df kernel[0:9e2] (IOUSBHostFamily) HS04@00800000: AppleUSBHostPort::enumerateDeviceComplete_block_invoke: enumerated 0x0930/6544/0100 (TransMemory      / 2) at 480 Mbps
+2026-12-24 17:05:02.862 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: controller <private> (PTXH) usbServiceArray <private>(count 1) options 0x00000000
+2026-12-24 17:05:02.862 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: [0] <private>
+2026-12-24 17:05:02.862 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (PTXH) usbService <private> (TransMemory     ) options 0x00000000
+2026-12-24 17:05:02.862 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@00000000
+2026-12-24 17:05:02.862 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostDevice <private> (TransMemory     )
+2026-12-24 17:05:02.862 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::addDeviceToUsbPlane:
+2026-12-24 17:05:02.862 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: usbServiceCallbackGated completed with 0x00000000 and service <private>
+2026-12-24 17:05:02.862 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering TransMemory     @00800000 (<private>) for matching
+2026-12-24 17:05:02.864 Df kernel[0:9e2] (IOUSBHostFamily) TransMemory     @00800000: IOUSBHostDevice::setConfigurationGated: AppleUSBHostCompositeDevice selected configuration 1
+2026-12-24 17:05:02.867 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: controller <private> (PTXH) usbServiceArray <private>(count 1) options 0x00000000
+2026-12-24 17:05:02.867 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: [0] <private>
+2026-12-24 17:05:02.867 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (PTXH) usbService <private> (IOUSBHostInterface) options 0x00000000
+2026-12-24 17:05:02.867 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@00000000
+2026-12-24 17:05:02.867 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostInterface <private> (IOUSBHostInterface)
+2026-12-24 17:05:02.867 Df kernel[0:c23b] (IOUSBFamily) USBMSC Identifier (non-unique): 7071BCD1066DCF307B7D50F9 0x930 0x6544 0x100, 2
+2026-12-24 17:05:02.867 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: usbServiceCallbackGated completed with 0x00000000 and service <private>
+2026-12-24 17:05:02.867 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering AppleUSBInterface@0 (<private>) for matching
+2026-12-24 17:05:02.867 E  kernel[0:c23b] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@00000000
+2026-12-24 17:05:03.022 Df kernel[0:c213] () [IOUserUSBHostHIDDevice.cpp:1008][0x10000045a] CompleteInReport:0xe00002eb
+2026-12-24 17:05:03.022 Df kernel[0:c213] () [IOUserUSBHostHIDDevice.cpp:795][0x10000045a] Schedule retry reason:0xe00002eb count:10 deadline:1ms
+2026-12-24 17:05:03.022 Df kernel[0:c214] () [IOUserUSBHostHIDDevice.cpp:1008][0x10000044e] CompleteInReport:0xe00002eb
+2026-12-24 17:05:03.022 Df kernel[0:c214] () [IOUserUSBHostHIDDevice.cpp:795][0x10000044e] Schedule retry reason:0xe00002eb count:10 deadline:1ms
+2026-12-24 17:05:03.022 Df kernel[0:c2cc] () [IOUserUSBHostHIDDevice.cpp:1008][0x100000428] CompleteInReport:0xe00002eb
+2026-12-24 17:05:03.022 Df kernel[0:c2cc] () [IOUserUSBHostHIDDevice.cpp:795][0x100000428] Schedule retry reason:0xe00002eb count:10 deadline:1ms
+2026-12-24 17:05:03.022 Df kernel[0:c2cd] () [IOUserUSBHostHIDDevice.cpp:1008][0x10000044f] CompleteInReport:0xe00002eb
+2026-12-24 17:05:03.022 Df kernel[0:c2ce] () [IOUserUSBHostHIDDevice.cpp:1008][0x100000459] CompleteInReport:0xe00002eb
+2026-12-24 17:05:03.022 Df kernel[0:c2cd] () [IOUserUSBHostHIDDevice.cpp:795][0x10000044f] Schedule retry reason:0xe00002eb count:10 deadline:1ms
+2026-12-24 17:05:03.022 Df kernel[0:c2ce] () [IOUserUSBHostHIDDevice.cpp:795][0x100000459] Schedule retry reason:0xe00002eb count:10 deadline:1ms
+2026-12-24 17:05:03.022 Df kernel[0:c2d0] () [IOUserUSBHostHIDDevice.cpp:1008][0x100000445] CompleteInReport:0xe00002eb
+2026-12-24 17:05:03.022 Df kernel[0:c2cf] () [IOUserUSBHostHIDDevice.cpp:1008][0x100000443] CompleteInReport:0xe00002eb
+2026-12-24 17:05:03.022 Df kernel[0:c2d0] () [IOUserUSBHostHIDDevice.cpp:795][0x100000445] Schedule retry reason:0xe00002eb count:10 deadline:1ms
+2026-12-24 17:05:03.022 Df kernel[0:c2cf] () [IOUserUSBHostHIDDevice.cpp:795][0x100000443] Schedule retry reason:0xe00002eb count:10 deadline:1ms
+2026-12-24 17:05:03.022 Df kernel[0:c2b4] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::terminateDevice: destroying 0x1532/0099/0200 (Razer Basilisk V3): port is powering off
+2026-12-24 17:05:03.023 Df kernel[0:c2b4] (IOUSBHostFamily) HS02@80200000: AppleUSBHostPort::terminateDevice: destroying 0x1532/024f/0200 (BlackWidow X: Tenkeyless): port is powering off
+2026-12-24 17:05:03.024 Df kernel[0:6f] DK: AppleUserUSBHostHIDDevice-0x10000045a:force close (IOUSBHostInterface-0x100000364)
+2026-12-24 17:05:03.024 Df kernel[0:c2d1] () [IOUserUSBHostHIDDevice.cpp:466][0x10000045a] Close interface: 0x100000364 0x0
+2026-12-24 17:05:03.024 Df kernel[0:c2d1] () [AppleUserUSBHostHIDDevice.cpp:137][0x10000045a] Stop: 0x0
+2026-12-24 17:05:03.024 Df kernel[0:c2d0] () [IOUserUSBHostHIDDevice.cpp:1041][0x10000044e] TimerOccurred retry:10
+2026-12-24 17:05:03.024 Df kernel[0:c2ce] () [IOUserUSBHostHIDDevice.cpp:1041][0x100000459] TimerOccurred retry:10
+2026-12-24 17:05:03.024 Df kernel[0:c2cd] () [IOUserUSBHostHIDDevice.cpp:1041][0x10000044f] TimerOccurred retry:10
+2026-12-24 17:05:03.024 Df kernel[0:c2cf] () [IOUserUSBHostHIDDevice.cpp:1041][0x100000445] TimerOccurred retry:10
+2026-12-24 17:05:03.024 Df kernel[0:c213] () [IOUserUSBHostHIDDevice.cpp:1041][0x100000443] TimerOccurred retry:10
+2026-12-24 17:05:03.024 Df kernel[0:c214] () [IOUserUSBHostHIDDevice.cpp:1041][0x100000428] TimerOccurred retry:10
+2026-12-24 17:05:03.024 Df kernel[0:c2d0] () [IOUserUSBHostHIDDevice.cpp:755][0x10000044e] initInputReport:0xe00002d8
+2026-12-24 17:05:03.024 Df kernel[0:c2cd] () [IOUserUSBHostHIDDevice.cpp:755][0x10000044f] initInputReport:0xe00002d8
+2026-12-24 17:05:03.024 Df kernel[0:c2d0] () [IOUserUSBHostHIDDevice.cpp:795][0x10000044e] Schedule retry reason:0xe00002d8 count:9 deadline:50ms
+2026-12-24 17:05:03.024 Df kernel[0:c2ce] () [IOUserUSBHostHIDDevice.cpp:755][0x100000459] initInputReport:0xe00002d8
+2026-12-24 17:05:03.024 Df kernel[0:c2cd] () [IOUserUSBHostHIDDevice.cpp:795][0x10000044f] Schedule retry reason:0xe00002d8 count:9 deadline:50ms
+2026-12-24 17:05:03.024 Df kernel[0:c213] () [IOUserUSBHostHIDDevice.cpp:755][0x100000443] initInputReport:0xe00002d8
+2026-12-24 17:05:03.024 Df kernel[0:c2cf] () [IOUserUSBHostHIDDevice.cpp:755][0x100000445] initInputReport:0xe00002d8
+2026-12-24 17:05:03.024 Df kernel[0:c2ce] () [IOUserUSBHostHIDDevice.cpp:795][0x100000459] Schedule retry reason:0xe00002d8 count:9 deadline:50ms
+2026-12-24 17:05:03.024 Df kernel[0:c214] () [IOUserUSBHostHIDDevice.cpp:755][0x100000428] initInputReport:0xe00002d8
+2026-12-24 17:05:03.024 Df kernel[0:c213] () [IOUserUSBHostHIDDevice.cpp:795][0x100000443] Schedule retry reason:0xe00002d8 count:9 deadline:50ms
+2026-12-24 17:05:03.024 Df kernel[0:c2cf] () [IOUserUSBHostHIDDevice.cpp:795][0x100000445] Schedule retry reason:0xe00002d8 count:9 deadline:50ms
+2026-12-24 17:05:03.024 Df kernel[0:c214] () [IOUserUSBHostHIDDevice.cpp:795][0x100000428] Schedule retry reason:0xe00002d8 count:9 deadline:50ms
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserUSBHostHIDDevice-0x100000443:force close (IOUSBHostInterface-0x100000365)
+2026-12-24 17:05:03.025 Df kernel[0:c2d1] () [IOUserUSBHostHIDDevice.cpp:466][0x100000443] Close interface: 0x100000365 0x0
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserUSBHostHIDDevice-0x100000445:force close (IOUSBHostInterface-0x100000366)
+2026-12-24 17:05:03.025 Df kernel[0:c2d1] () [AppleUserUSBHostHIDDevice.cpp:137][0x100000443] Stop: 0x0
+2026-12-24 17:05:03.025 Df kernel[0:c23b] (IOUSBHostFamily) XHC0@60000000: AppleUSBHostController::hardwareExceptionThreadCallGated: 0x00000100 (lost power)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserUSBHostHIDDevice-0x100000459:force close (IOUSBHostInterface-0x100000367)
+2026-12-24 17:05:03.025 Df kernel[0:c2cd] () [IOUserUSBHostHIDDevice.cpp:466][0x100000445] Close interface: 0x100000366 0x0
+2026-12-24 17:05:03.025 Df kernel[0:c2cd] () [AppleUserUSBHostHIDDevice.cpp:137][0x100000445] Stop: 0x0
+2026-12-24 17:05:03.025 Df kernel[0:c2cf] () [IOUserUSBHostHIDDevice.cpp:466][0x100000459] Close interface: 0x100000367 0x0
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x100000479:force close (IOHIDInterface-0x100000478)
+2026-12-24 17:05:03.025 Df kernel[0:c2cf] () [AppleUserUSBHostHIDDevice.cpp:137][0x100000459] Stop: 0x0
+2026-12-24 17:05:03.025 Df kernel[0:6f] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x10000045a close by AppleUserHIDEventDriver:0x100000479 (0x0)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x100000479:force close (AppleUserUSBHostHIDDevice-0x10000045a)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x100000471:force close (IOHIDInterface-0x100000470)
+2026-12-24 17:05:03.025 Df kernel[0:6f] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x100000443 close by AppleUserHIDEventDriver:0x100000471 (0x0)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x100000471:force close (AppleUserUSBHostHIDDevice-0x100000443)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x10000048d:force close (IOHIDInterface-0x10000048c)
+2026-12-24 17:05:03.025 Df kernel[0:6f] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x100000445 close by AppleUserHIDEventDriver:0x10000048d (0x0)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x10000048d:force close (AppleUserUSBHostHIDDevice-0x100000445)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserUSBHostHIDDevice-0x10000044e:force close (IOUSBHostInterface-0x100000355)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserUSBHostHIDDevice-0x100000428:force close (IOUSBHostInterface-0x100000356)
+2026-12-24 17:05:03.025 Df kernel[0:c2cf] () [IOUserUSBHostHIDDevice.cpp:466][0x10000044e] Close interface: 0x100000355 0x0
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserUSBHostHIDDevice-0x10000044f:force close (IOUSBHostInterface-0x100000357)
+2026-12-24 17:05:03.025 Df kernel[0:c2cd] () [IOUserUSBHostHIDDevice.cpp:466][0x100000428] Close interface: 0x100000356 0x0
+2026-12-24 17:05:03.025 Df kernel[0:c2cf] () [AppleUserUSBHostHIDDevice.cpp:137][0x10000044e] Stop: 0x0
+2026-12-24 17:05:03.025 Df kernel[0:c2cd] () [AppleUserUSBHostHIDDevice.cpp:137][0x100000428] Stop: 0x0
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x100000493:force close (IOHIDInterface-0x100000492)
+2026-12-24 17:05:03.025 Df kernel[0:c2cc] () [IOUserUSBHostHIDDevice.cpp:466][0x10000044f] Close interface: 0x100000357 0x0
+2026-12-24 17:05:03.025 Df kernel[0:6f] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x10000044e close by AppleUserHIDEventDriver:0x100000493 (0x0)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x100000493:force close (AppleUserUSBHostHIDDevice-0x10000044e)
+2026-12-24 17:05:03.025 Df kernel[0:c2cc] () [AppleUserUSBHostHIDDevice.cpp:137][0x10000044f] Stop: 0x0
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x10000047f:force close (IOHIDInterface-0x10000047e)
+2026-12-24 17:05:03.025 Df kernel[0:6f] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x100000428 close by AppleUserHIDEventDriver:0x10000047f (0x0)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x10000047f:force close (AppleUserUSBHostHIDDevice-0x100000428)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x100000487:force close (IOHIDInterface-0x100000486)
+2026-12-24 17:05:03.025 Df kernel[0:6f] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x10000044f close by AppleUserHIDEventDriver:0x100000487 (0x0)
+2026-12-24 17:05:03.025 Df kernel[0:6f] DK: AppleUserHIDEventDriver-0x100000487:force close (AppleUserUSBHostHIDDevice-0x10000044f)
+2026-12-24 17:05:03.056 Df kernel[0:c23b] (IOUSBHostFamily) XHC0@60000000: AppleUSBHostController::hardwareExceptionThreadCallGated: attempting recovery
+2026-12-24 17:05:04.359 Df kernel[0:c2ae] (IOUSBHostFamily) XHC1@80000000: AppleUSBHostController::hardwareExceptionThreadCallGated: 0x00000100 (lost power)
+2026-12-24 17:05:04.359 Df kernel[0:c2ae] (IOUSBHostFamily) XHC1@80000000: AppleUSBHostController::hardwareExceptionThreadCallGated: attempting recovery
+2026-12-24 17:05:04.699 Df kernel[0:9e2] (IOUSBHostFamily) HS02@80200000: AppleUSBHostPort::enumerateDeviceComplete_block_invoke: enumerated 0x1532/024f/0200 (BlackWidow X: Tenkeyless / 1) at 12 Mbps
+2026-12-24 17:05:04.699 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: controller <private> (XHC1) usbServiceArray <private>(count 1) options 0x00000000
+2026-12-24 17:05:04.699 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: [0] <private>
+2026-12-24 17:05:04.699 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (XHC1) usbService <private> (BlackWidow X: Tenkeyless) options 0x00000000
+2026-12-24 17:05:04.699 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@80000000
+2026-12-24 17:05:04.699 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostDevice <private> (BlackWidow X: Tenkeyless)
+2026-12-24 17:05:04.699 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::addDeviceToUsbPlane:
+2026-12-24 17:05:04.700 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: usbServiceCallbackGated completed with 0x00000000 and service <private>
+2026-12-24 17:05:04.700 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering BlackWidow X: Tenkeyless@80200000 (<private>) for matching
+2026-12-24 17:05:04.701 Df kernel[0:9e2] (IOUSBHostFamily) BlackWidow X: Tenkeyless@80200000: IOUSBHostDevice::setConfigurationGated: AppleUSBHostCompositeDevice selected configuration 1
+2026-12-24 17:05:04.703 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: controller <private> (XHC1) usbServiceArray <private>(count 3) options 0x00000000
+2026-12-24 17:05:04.703 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: [0] <private>
+2026-12-24 17:05:04.703 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (XHC1) usbService <private> (IOUSBHostInterface) options 0x00000000
+2026-12-24 17:05:04.703 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@80000000
+2026-12-24 17:05:04.703 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostInterface <private> (IOUSBHostInterface)
+2026-12-24 17:05:04.703 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: usbServiceCallbackGated completed with 0x00000000 and service <private>
+2026-12-24 17:05:04.703 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering AppleUSBInterface@0 (<private>) for matching
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: [1] <private>
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (XHC1) usbService <private> (IOUSBHostInterface) options 0x00000000
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@80000000
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostInterface <private> (IOUSBHostInterface)
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: usbServiceCallbackGated completed with 0x00000000 and service <private>
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering AppleUSBInterface@1 (<private>) for matching
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallback: [2] <private>
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: controller <private> (XHC1) usbService <private> (IOUSBHostInterface) options 0x00000000
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@80000000
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCallGated: IOUSBHostInterface <private> (IOUSBHostInterface)
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: usbServiceCallbackGated completed with 0x00000000 and service <private>
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::usbServiceCall: registering AppleUSBInterface@2 (<private>) for matching
+2026-12-24 17:05:04.704 E  kernel[0:c2ef] [com.apple.usb:all] AppleUSBLegacyRoot@(null): AppleUSBLegacyRoot::getOrCreateLegacyControllerGated: located existing AppleUSBController@80000000
+2026-12-24 17:05:04.705 Df kernel[0:c2f3] DK: AppleUserUSBHostHIDDevice-0x100014c9d waiting for server com.apple.driverkit.AppleUserHIDDrivers-100014c9d
+2026-12-24 17:05:04.706 Df kernel[0:c2f5] DK: AppleUserUSBHostHIDDevice-0x100014ca1 waiting for server com.apple.driverkit.AppleUserHIDDrivers-100014c9d
+2026-12-24 17:05:04.706 Df kernel[0:c2f4] DK: AppleUserUSBHostHIDDevice-0x100014ca3 waiting for server com.apple.driverkit.AppleUserHIDDrivers-100014c9d
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Boot args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10 revcpu=0 nvgfbhdr=1
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOReporter
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOSimpleReporter
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOStateReporter
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHistogramReporter
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOReportLegend
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: AppleUserUSBHostHIDDevice
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOUSBHostDevice
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOUSBHostInterface
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOUSBHostPipe
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDElementPrivate
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDElementContainer
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDDigitizerCollection
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDEvent
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDInterfaceElementContainer
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOUserUSBHostHIDDevice
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOUserUSBHostHIDDevice_CompleteInputReport
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOUserUSBHostHIDDevice_CompleteOutputReport
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOUserUSBHostHIDDevice_CompleteOutputRequest
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOUserUSBHostHIDDevice_TimerOccurred
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOUserUSBHostHIDDevice_CompleteZLP
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDTransducerState
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOUserHIDEventService_ReportAvailable
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDInterface
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDEventService
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOHIDEventService__SetLED
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOHIDEventService__SetUserProperties
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOHIDEventService__CopyEvent
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDElement
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDDevice
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: OSAction_IOHIDDevice__CompleteReport
+2026-12-24 17:05:04.718 Df kernel[0:c2f7] Found class: IOHIDEventElementCollection
+2026-12-24 17:05:04.719 Df kernel[0:c2f4] [com.apple.iohid:default] AppleUserUSBHostHIDDevice:0x100014ca3 start (state:0x0)
+2026-12-24 17:05:04.719 Df kernel[0:c2f5] [com.apple.iohid:default] AppleUserUSBHostHIDDevice:0x100014ca1 start (state:0x0)
+2026-12-24 17:05:04.719 Df kernel[0:c2f3] [com.apple.iohid:default] AppleUserUSBHostHIDDevice:0x100014c9d start (state:0x0)
+2026-12-24 17:05:04.719 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:1156][0x100014ca3] bulk pipe support:0 (reason: vendorID (5426))
+2026-12-24 17:05:04.719 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:552][0x100014ca3] Open interface: 0x100014c98
+2026-12-24 17:05:04.721 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:1222][0x100014ca3] found in pipe (addr:130, type:3)
+2026-12-24 17:05:04.723 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:709][0x100014ca3] HID descriptor interface:1 index:0 length:159 159 159
+2026-12-24 17:05:04.723 Df kernel[0:c2fa] [com.apple.iohid:default] AppleUserUSBHostHIDDevice:0x100014ca3 start (state:0x4)
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report count: 6
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report ID: 0 input:0 output:0 feature:0
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report ID: 1 input:176 output:8 feature:8
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report ID: 2 input:176 output:8 feature:8
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report ID: 3 input:176 output:8 feature:8
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report ID: 4 input:176 output:8 feature:8
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report ID: 5 input:176 output:8 feature:8
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca3</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJBqEBhQEFBwUHGeAp5xUAJQF1AZUIgQIZACmgFQAlAXUBlaCBAsAFDAkBoQGFAhkAKjwCFQAmPAKVAXUQgQB1CJUTgQHABQEJgKEBhQMZgSmDFQAlAXUBlQOBApUFgQF1CJUUgQHABQEJAKEBhQQJAxUAJv8ANQBG/wB1CJUVgQDABQEJAKEBhQUJAxUAJv8ANQBG/wB1CJUVgQDA</data></dict>
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca3</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJBqEBhQEFBwUHGeAp5xUAJQF1AZUIgQIZACmgFQAlAXUBlaCBAsAFDAkBoQGFAhkAKjwCFQAmPAKVAXUQgQB1CJUTgQHABQEJgKEBhQMZgSmDFQAlAXUBlQOBApUFgQF1CJUUgQHABQEJAKEBhQQJAxUAJv8ANQBG/wB1CJUVgQDABQEJAKEBhQUJAxUAJv8ANQBG/wB1CJUVgQDA</data></dict>
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca3</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJBqEBhQEFBwUHGeAp5xUAJQF1AZUIgQIZACmgFQAlAXUBlaCBAsAFDAkBoQGFAhkAKjwCFQAmPAKVAXUQgQB1CJUTgQHABQEJgKEBhQMZgSmDFQAlAXUBlQOBApUFgQF1CJUUgQHABQEJAKEBhQQJAxUAJv8ANQBG/wB1CJUVgQDABQEJAKEBhQUJAxUAJv8ANQBG/wB1CJUVgQDA</data></dict>
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:340][0x100014ca3] inPipe:1  inputReportSize:22 inMaxPacketSize:22 inBufferSize:22
+2026-12-24 17:05:04.724 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:383][0x100014ca3] outPipe:0  outMaxPacketSize:0
+2026-12-24 17:05:04.725 Df kernel[0:c2fa] () [AppleUserUSBHostHIDDevice.cpp:126][0x100014ca3] Start ret: 0x0
+2026-12-24 17:05:04.725 Df kernel[0:c2f4] DK: AppleUserUSBHostHIDDevice-0x100014ca3::start(IOUSBHostInterface-0x100014c98) ok
+2026-12-24 17:05:04.725 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:1156][0x100014ca1] bulk pipe support:0 (reason: vendorID (5426))
+2026-12-24 17:05:04.725 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:552][0x100014ca1] Open interface: 0x100014c99
+2026-12-24 17:05:04.727 Df kernel[0:c2fd] [com.apple.iohid:default] IOHIDInterface:0x100014ca9 start for AppleUserUSBHostHIDDevice:0x100014ca3
+2026-12-24 17:05:04.727 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:1222][0x100014ca1] found in pipe (addr:131, type:3)
+2026-12-24 17:05:04.728 F  kernel[0:c2fe] [com.apple.iohid:default] AppleUserUSBHostHIDDevice:0x100014ca3 Matching has vendor DeviceUsagePage : ff0c bundleIdentifier com.apple.AppleUserHIDDrivers ioclass AppleUserHIDEventService but transport and vendorID is missing
+2026-12-24 17:05:04.729 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:709][0x100014ca1] HID descriptor interface:2 index:0 length:94 94 94
+2026-12-24 17:05:04.729 Df kernel[0:c2fa] [com.apple.iohid:default] AppleUserUSBHostHIDDevice:0x100014ca1 start (state:0x4)
+2026-12-24 17:05:04.729 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report count: 1
+2026-12-24 17:05:04.729 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report ID: 0 input:64 output:0 feature:720
+2026-12-24 17:05:04.729 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca1</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJAqEBCQGhAAUJGQEpBRUAJQF1AZUFgQJ1AZUDgQMGAP8JQHUIlQIVgSV/gQIFAQk4FYElf3UIlQGBBgkwCTEWAIAm/391EJUCgQbABgD/CQIVACUBdQiVWrEBwA==</data></dict>
+2026-12-24 17:05:04.729 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca1</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJAqEBCQGhAAUJGQEpBRUAJQF1AZUFgQJ1AZUDgQMGAP8JQHUIlQIVgSV/gQIFAQk4FYElf3UIlQGBBgkwCTEWAIAm/391EJUCgQbABgD/CQIVACUBdQiVWrEBwA==</data></dict>
+2026-12-24 17:05:04.730 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014ca1</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJAqEBCQGhAAUJGQEpBRUAJQF1AZUFgQJ1AZUDgQMGAP8JQHUIlQIVgSV/gQIFAQk4FYElf3UIlQGBBgkwCTEWAIAm/391EJUCgQbABgD/CQIVACUBdQiVWrEBwA==</data></dict>
+2026-12-24 17:05:04.730 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:340][0x100014ca1] inPipe:1  inputReportSize:8 inMaxPacketSize:8 inBufferSize:8
+2026-12-24 17:05:04.730 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:383][0x100014ca1] outPipe:0  outMaxPacketSize:0
+2026-12-24 17:05:04.730 Df kernel[0:c2fa] () [AppleUserUSBHostHIDDevice.cpp:126][0x100014ca1] Start ret: 0x0
+2026-12-24 17:05:04.730 Df kernel[0:c2f5] DK: AppleUserUSBHostHIDDevice-0x100014ca1::start(IOUSBHostInterface-0x100014c99) ok
+2026-12-24 17:05:04.730 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:1156][0x100014c9d] bulk pipe support:0 (reason: vendorID (5426))
+2026-12-24 17:05:04.730 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:552][0x100014c9d] Open interface: 0x100014c97
+2026-12-24 17:05:04.732 Df kernel[0:c2ff] [com.apple.iohid:default] IOHIDInterface:0x100014cb1 start for AppleUserUSBHostHIDDevice:0x100014ca1
+2026-12-24 17:05:04.732 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:1222][0x100014c9d] found in pipe (addr:129, type:3)
+2026-12-24 17:05:04.733 F  kernel[0:c300] [com.apple.iohid:default] AppleUserUSBHostHIDDevice:0x100014ca1 Matching has vendor DeviceUsagePage : ff0c bundleIdentifier com.apple.AppleUserHIDDrivers ioclass AppleUserHIDEventService but transport and vendorID is missing
+2026-12-24 17:05:04.733 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:709][0x100014c9d] HID descriptor interface:0 index:0 length:61 61 61
+2026-12-24 17:05:04.733 Df kernel[0:c2fa] [com.apple.iohid:default] AppleUserUSBHostHIDDevice:0x100014c9d start (state:0x4)
+2026-12-24 17:05:04.733 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report count: 1
+2026-12-24 17:05:04.733 Df kernel[0:c2fa] [com.apple.iohid:default] [ElementContainer] Report ID: 0 input:64 output:8 feature:0
+2026-12-24 17:05:04.733 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014c9d</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJBqEBBQcZ4CnnFQAlAXUBlQiBAoEBGQAq/wAVACb/AHUIlQaBAAUIGQEpAxUAJQF1AZUDkQKVBZEBwA==</data></dict>
+2026-12-24 17:05:04.734 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014c9d</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJBqEBBQcZ4CnnFQAlAXUBlQiBAoEBGQAq/wAVACb/AHUIlQaBAAUIGQEpAxUAJQF1AZUDkQKVBZEBwA==</data></dict>
+2026-12-24 17:05:04.734 Df kernel[0:c2fa] [com.apple.iohid:oversized] <dict ID="0"><key>IORegistryEntryID</key><integer size="64" ID="1">0x100014c9d</integer><key>IOName</key><string ID="2">AppleUserUSBHostHIDDevice</string><key>Transport</key><string ID="3">USB</string><key>VendorID</key><integer size="64" ID="4">0x1532</integer><key>ProductID</key><integer size="64" ID="5">0x24f</integer><key>VersionNumber</key><integer size="64" ID="6">0x200</integer><key>Manufacturer</key><string ID="7">Razer</string><key>Product</key><string ID="8">BlackWidow X: Tenkeyless</string><key>LocationID</key><integer size="32" ID="9">0x80200000</integer><key>CountryCode</key><integer size="64" ID="10">0x0</integer><key>ReportDescriptor</key><data ID="11">BQEJBqEBBQcZ4CnnFQAlAXUBlQiBAoEBGQAq/wAVACb/AHUIlQaBAAUIGQEpAxUAJQF1AZUDkQKVBZEBwA==</data></dict>
+2026-12-24 17:05:04.734 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:340][0x100014c9d] inPipe:1  inputReportSize:8 inMaxPacketSize:8 inBufferSize:8
+2026-12-24 17:05:04.734 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:383][0x100014c9d] outPipe:0  outMaxPacketSize:0
+2026-12-24 17:05:04.734 Df kernel[0:c2fa] () [IOUserUSBHostHIDDevice.cpp:1057][0x100014c9d] SetIdle:24ms
+2026-12-24 17:05:04.736 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::executeCommand: command[13] 0x00000005ebfeb000 00000000 02002c01 got result 0x00000004a932d0d0 04000000 02008401 after 0ms (enqueued 0ms)
+2026-12-24 17:05:04.736 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::setAddress: completed with result code 4
+2026-12-24 17:05:04.736 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::createDevice: failed to create device (0xe00002bc)
+2026-12-24 17:05:04.737 Df kernel[0:c2fa] () [AppleUserUSBHostHIDDevice.cpp:126][0x100014c9d] Start ret: 0x0
+2026-12-24 17:05:04.737 Df kernel[0:c2f3] DK: AppleUserUSBHostHIDDevice-0x100014c9d::start(IOUSBHostInterface-0x100014c97) ok
+2026-12-24 17:05:04.738 Df kernel[0:c301] [com.apple.iohid:default] IOHIDInterface:0x100014cb7 start for AppleUserUSBHostHIDDevice:0x100014c9d
+2026-12-24 17:05:04.738 Df kernel[0:c2fa] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x100014ca3 open by AppleUserHIDEventDriver:0x100014caa (0x0)
+2026-12-24 17:05:04.739 Df kernel[0:c2fe] DK: AppleUserHIDEventDriver-0x100014caa::start(IOHIDInterface-0x100014ca9) ok
+2026-12-24 17:05:04.740 Df kernel[0:c2fa] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x100014ca1 open by AppleUserHIDEventDriver:0x100014cb2 (0x0)
+2026-12-24 17:05:04.740 Df kernel[0:c300] DK: AppleUserHIDEventDriver-0x100014cb2::start(IOHIDInterface-0x100014cb1) ok
+2026-12-24 17:05:04.741 Df kernel[0:c2fb] (IOHIDFamily) AppleUserUSBHostHIDDevice:0x100014c9d open by AppleUserHIDEventDriver:0x100014cbd (0x0)
+2026-12-24 17:05:04.741 Df kernel[0:c302] DK: AppleUserHIDEventDriver-0x100014cbd::start(IOHIDInterface-0x100014cb7) ok
+2026-12-24 17:05:04.886 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[6] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:05:04.888 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[11] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:05:05.858 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::executeCommand: command[16] 0x00000006fd84b000 00000000 02002c01 got result 0x00000004a932d100 04000000 02008401 after 0ms (enqueued 0ms)
+2026-12-24 17:05:05.858 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::setAddress: completed with result code 4
+2026-12-24 17:05:05.858 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::createDevice: failed to create device (0xe00002bc)
+2026-12-24 17:05:07.039 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::executeCommand: command[19] 0x00000007bf095000 00000000 02002c01 got result 0x00000004a932d130 04000000 02008401 after 0ms (enqueued 0ms)
+2026-12-24 17:05:07.039 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::setAddress: completed with result code 4
+2026-12-24 17:05:07.039 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::createDevice: failed to create device (0xe00002bc)
+2026-12-24 17:05:08.282 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::executeCommand: command[22] 0x00000006e458c000 00000000 02002c01 got result 0x00000004a932d160 04000000 02008401 after 0ms (enqueued 0ms)
+2026-12-24 17:05:08.282 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::setAddress: completed with result code 4
+2026-12-24 17:05:08.282 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::createDevice: failed to create device (0xe00002bc)
+2026-12-24 17:05:09.469 Df kernel[0:78] PMRD: kIOMessageSystemWillPowerOn to com.apple.iokit.IOHIDFamily
+2026-12-24 17:05:09.469 Df kernel[0:78] PMRD: kIOMessageSystemWillPowerOn to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:05:09.470 Df kernel[0:78] PMRD: kIOMessageSystemWillPowerOn to pid 173, airportd
+2026-12-24 17:05:09.470 Df kernel[0:78] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f9fc3450008): System Will Power On
+2026-12-24 17:05:09.470 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[6] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:05:09.470 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[11] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:05:09.586 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::executeCommand: command[25] 0x000000039f69d000 00000000 02002c01 got result 0x00000004a932d190 04000000 02008401 after 0ms (enqueued 0ms)
+2026-12-24 17:05:09.586 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::setAddress: completed with result code 4
+2026-12-24 17:05:09.586 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::createDevice: failed to create device (0xe00002bc)
+2026-12-24 17:05:09.719 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4300000000 0x4
+2026-12-24 17:05:10.948 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::executeCommand: command[28] 0x000000058e1b0000 00000000 02002c01 got result 0x00000004a932d1c0 04000000 02008401 after 0ms (enqueued 0ms)
+2026-12-24 17:05:10.948 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::setAddress: completed with result code 4
+2026-12-24 17:05:10.948 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::createDevice: failed to create device (0xe00002bc)
+2026-12-24 17:05:10.999 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[6] to com.apple.iokit.IOHIDFamily
+2026-12-24 17:05:10.999 Df kernel[0:78] PMRD: kIOMessageSystemCapabilityChange[11] to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:05:11.001 Df kernel[0:78] PMRD: kIOMessageSystemHasPoweredOn to com.apple.iokit.IOHIDFamily
+2026-12-24 17:05:11.001 Df kernel[0:78] PMRD: kIOMessageSystemHasPoweredOn to com.apple.iokit.IOUSBMassStorageDriver
+2026-12-24 17:05:11.001 Df kernel[0:78] PMRD: kIOMessageSystemHasPoweredOn to pid 173, airportd
+2026-12-24 17:05:11.001 Df kernel[0:78] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f9fc3450008): System Has Powered On
+2026-12-24 17:05:11.001 Df kernel[0:78] (IOgPTPPlugin)   IOTimeSyncTimeSyncTimePort(0x30560f9fc3450008): Resetting translation service
+2026-12-24 17:05:12.370 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::executeCommand: command[31] 0x0000000461bbb000 00000000 02002c01 got result 0x00000004a932d1f0 04000000 02008401 after 0ms (enqueued 0ms)
+2026-12-24 17:05:12.370 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::setAddress: completed with result code 4
+2026-12-24 17:05:12.371 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::createDevice: failed to create device (0xe00002bc)
+2026-12-24 17:05:13.854 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::executeCommand: command[34] 0x000000074a5b8000 00000000 02002c01 got result 0x00000004a932d220 04000000 02008401 after 0ms (enqueued 0ms)
+2026-12-24 17:05:13.854 E  kernel[0:1d7] [com.apple.usb:all] AppleUSBXHCICommandRing: AppleUSBXHCICommandRing::setAddress: completed with result code 4
+2026-12-24 17:05:13.854 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::createDevice: failed to create device (0xe00002bc)
+2026-12-24 17:05:13.854 Df kernel[0:1d7] (IOUSBHostFamily) HS01@80100000: AppleUSBHostPort::disconnect: persistent enumeration failures
+2026-12-24 17:05:24.421 Df kernel[0:c185] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:05:24.459 Df kernel[0:c4a3] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:05:50.832 Df kernel[0:138f] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x4800000000 0x1
+2026-12-24 17:05:56.468 Df kernel[0:c4a4] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:05:56.504 Df kernel[0:c5b9] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:06:13.946 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x3a00000000 0x2
+2026-12-24 17:06:28.472 Df kernel[0:c5bc] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][RemoveHCIEventNotification] -- Removed notification port for HIDShim
+2026-12-24 17:06:28.508 Df kernel[0:c75c] [com.apple.bluetooth:KernelBluetoothFamily] **** [IOBluetoothFamily][AddHCIEventNotification] -- Added notification port for HIDShim
+2026-12-24 17:06:39.662 Df kernel[0:341] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0xd400000000 0x2

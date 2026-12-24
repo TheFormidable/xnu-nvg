@@ -1,0 +1,16 @@
+  | |   "idProduct" = 32775
+  | |   "USB Product Name" = "AppleUSBXHCI Root Hub Simulation"
+  | |   "idVendor" = 1452
+  |       "kUSBProductString" = "TransMemory     "
+  |       "USB Product Name" = "TransMemory     "
+  |       "idVendor" = 2352
+  |       "idProduct" = 25924
+  |       "USB Address" = 2
+    |   "idProduct" = 32775
+    |   "USB Product Name" = "AppleUSBXHCI Root Hub Simulation"
+    |   "idVendor" = 1452
+          "idProduct" = 591
+          "USB Address" = 1
+          "USB Product Name" = "BlackWidow X: Tenkeyless"
+          "idVendor" = 5426
+          "kUSBProductString" = "BlackWidow X: Tenkeyless"

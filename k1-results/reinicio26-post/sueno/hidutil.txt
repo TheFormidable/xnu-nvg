@@ -1,0 +1,14 @@
+Services:
+VendorID ProductID LocationID         UsagePage Usage RegistryID  Transport Class                    Product                  UserClass               Built-In 
+0x0      0x0       0x0                12        1     0x100000210 (null)    AppleACPIButton          (null)                   (null)                  1        
+0x5ac    0x0       0x0                65280     23    0x10000022b (null)    IOHIDSystem              (null)                   (null)                  0        
+0x1532   0x24f     0xffffffff80200000 1         6     0x100014cbd USB       AppleUserHIDEventService BlackWidow X: Tenkeyless AppleUserHIDEventDriver 0        
+0x1532   0x24f     0xffffffff80200000 1         2     0x100014cb2 USB       AppleUserHIDEventService BlackWidow X: Tenkeyless AppleUserHIDEventDriver 0        
+0x1532   0x24f     0xffffffff80200000 1         6     0x100014caa USB       AppleUserHIDEventService BlackWidow X: Tenkeyless AppleUserHIDEventDriver 0        
+
+Devices:
+VendorID ProductID LocationID         UsagePage Usage RegistryID  Transport Class              Product                  UserClass                 Built-In 
+0x1532   0x24f     0xffffffff80200000 1         6     0x100014c9d USB       AppleUserHIDDevice BlackWidow X: Tenkeyless AppleUserUSBHostHIDDevice 0        
+0x1532   0x24f     0xffffffff80200000 1         2     0x100014ca1 USB       AppleUserHIDDevice BlackWidow X: Tenkeyless AppleUserUSBHostHIDDevice 0        
+0x1532   0x24f     0xffffffff80200000 1         6     0x100014ca3 USB       AppleUserHIDDevice BlackWidow X: Tenkeyless AppleUserUSBHostHIDDevice 0        
+

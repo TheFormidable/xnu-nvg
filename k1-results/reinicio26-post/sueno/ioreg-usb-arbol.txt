@@ -1,0 +1,5 @@
++-o Root  
+  +-o AppleUSBXHCI Root Hub Simulation@00000000  
+  | +-o TransMemory     @00800000  
+  +-o AppleUSBXHCI Root Hub Simulation@80000000  
+    +-o BlackWidow X: Tenkeyless@80200000  

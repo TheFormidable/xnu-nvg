@@ -1,0 +1,60 @@
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context346.preventuseridledisplaysleep" 00:04:17  id:0x0x500008377 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context266.preventuseridlesleep" 00:31:07  id:0x0x1000081b1 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context266.preventuseridledisplaysleep" 00:31:07  id:0x0x5000081b2 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context286.preventuseridlesleep" 00:30:57  id:0x0x100008201 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context286.preventuseridledisplaysleep" 00:30:57  id:0x0x500008202 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context149.preventuseridlesleep" 00:31:29  id:0x0x10000804c [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context149.preventuseridledisplaysleep" 00:31:29  id:0x0x50000804d [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context256.preventuseridlesleep" 00:31:07  id:0x0x10000819f [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context256.preventuseridledisplaysleep" 00:31:07  id:0x0x5000081a0 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context356.preventuseridlesleep" 00:01:36  id:0x0x100008394 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context356.preventuseridledisplaysleep" 00:01:36  id:0x0x500008395 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context152.preventuseridlesleep" 00:31:29  id:0x0x100008052 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context152.preventuseridledisplaysleep" 00:31:29  id:0x0x500008053 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context216.preventuseridlesleep" 00:31:17  id:0x0x100008104 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context216.preventuseridledisplaysleep" 00:31:17  id:0x0x500008105 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context276.preventuseridlesleep" 00:30:57  id:0x0x1000081ed [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context276.preventuseridledisplaysleep" 00:30:57  id:0x0x5000081ee [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context151.preventuseridlesleep" 00:31:29  id:0x0x100008050 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context151.preventuseridledisplaysleep" 00:31:29  id:0x0x500008051 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context246.preventuseridlesleep" 00:31:11  id:0x0x10000817f [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context246.preventuseridledisplaysleep" 00:31:11  id:0x0x500008180 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context206.preventuseridlesleep" 00:31:18  id:0x0x1000080c6 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context206.preventuseridledisplaysleep" 00:31:18  id:0x0x5000080c7 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context226.preventuseridlesleep" 00:31:15  id:0x0x100008147 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context226.preventuseridledisplaysleep" 00:31:15  id:0x0x500008148 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context202.preventuseridlesleep" 00:31:18  id:0x0x1000080be [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context202.preventuseridledisplaysleep" 00:31:18  id:0x0x5000080bf [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context156.preventuseridlesleep" 00:31:29  id:0x0x10000805a [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context156.preventuseridledisplaysleep" 00:31:29  id:0x0x50000805b [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleSystemSleep "com.apple.audio.context166.preventuseridlesleep" 00:31:26  id:0x0x100008074 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:11 -0500 Assertions          	PID 183(coreaudiod) Released PreventUserIdleDisplaySleep "com.apple.audio.context166.preventuseridledisplaysleep" 00:31:26  id:0x0x500008075 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:20 -0500 Assertions          	PID 103(powerd) Released InternalPreventSleep "PM configd - Wait for Device enumeration" 00:00:15  id:0x0xd000083f5 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp IPushSrvc kCPU kDisp]          
+2026-12-24 17:05:49 -0500 Assertions          	PID 103(powerd) TimedOut InternalPreventSleep "com.apple.powermanagement.acwakelinger" 00:00:45  id:0x0xd000083f7 [System: PrevIdle DeclUser SRPrevSleep IntPrevDisp kCPU kDisp]          
+2026-12-24 17:05:49 -0500 Assertions          	Summary- [System: PrevIdle DeclUser IntPrevDisp kDisp] Using AC          
+
+Total Sleep/Wakes since boot at 2026-12-24 16:33:35 -0500 :1
+
+2026-12-24 17:06:19 -0500 : Showing all currently held IOKit power assertions
+Assertion status system-wide:
+   BackgroundTask                 0
+   ApplePushServiceTask           0
+   UserIsActive                   1
+   PreventUserIdleDisplaySleep    0
+   PreventSystemSleep             0
+   ExternalMedia                  1
+   InternalPreventDisplaySleep    1
+   PreventUserIdleSystemSleep     1
+   NetworkClientActive            0
+Listed by owning process:
+   pid 8397(bluetoothd): [0x0000079700018432] 00:00:23 PreventUserIdleSystemSleep named: "com.apple.bluetooth.bluetool.script"  
+   pid 159(WindowServer): [0x0000000f00098089] 00:01:10 UserIsActive named: "com.apple.iohideventsystem.queue.tickle serviceID:100014cbd service:AppleUserHIDEventService product:BlackWidow X: Tenkeyless eventType:3"  
+   pid 390(Claude): [0x0000006a00018265] 00:31:02 NoIdleSleepAssertion named: "Electron"  
+   pid 103(powerd): [0x000000070008801f] 00:32:41 ExternalMedia named: "com.apple.powermanagement.externalmediamounted"  
+   pid 103(powerd): [0x0000071b00108315] 00:02:29 InternalPreventDisplaySleep named: "com.apple.powermanagement.delayDisplayOff"  
+	Timeout will fire in 150 secs Action=TimeoutActionTurnOff
+Kernel Assertions: 0x104=USB,MAGICWAKE
+   id=505  level=255 0x100=MAGICWAKE creat=  mod= description=en0 owner=en0
+   id=507  level=255 0x4=USB creat= description=com.apple.usb.externaldevice.00800000 owner=TransMemory     
+   id=508  level=255 0x4=USB creat= description=com.apple.usb.externaldevice.80200000 owner=BlackWidow X: Tenkeyless
+Idle sleep preventers: IODisplayWrangler
