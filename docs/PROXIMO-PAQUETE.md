@@ -9,6 +9,7 @@ Base: reinicio24 (`f150e897`), instalado. reinicio25 está en `build/reinicio25-
 - reinicio25 arrancado (24-dic 04:45 local): Ajustes → Pantallas sigue sin cargar con HDR (`k1-results/reinicio25-post`). CoreDisplay instala la copia HDR10 del modo nativo (1080p60), le pone la marca de predeterminado y CoreGraphics no la lista.
 - NVGFB: `validateDetailedTiming` rechaza solo esa copia HDR10 (nunca la temporización SDR) y lo anota en el registro. Prueba de host `test_dtrot` y compilación de macOS en verde (`812ae2d0`). **Hipótesis sin validar**: se comprueba tras el reinicio (Pantallas carga; registro «HDR10 copy of the native mode refused»). Puede quitar HDR a 60 Hz.
 - Mientras tanto, sin HDR Pantallas carga (`sinpantalla`).
+- Instalar con `hdr` y sin `hidpi`. Audio HDMI (NMHDA, el de la base): solo con Isaac delante y por pasos con `tools/pruebas/audio.sh`; ya colgó el Mac una vez.
 
 ## Probado en reinicio25 (24-dic)
 
