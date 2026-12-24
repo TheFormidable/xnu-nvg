@@ -15,7 +15,7 @@ env:
   LLAMA_REF: b13705
   POLY_REF: 4f1980e6e            # TheFormidable/PolyStrata experimental/macos-intel-cuda-739e18e (upstream 739e18e9)
   STRATA_REF: 6477d69f1          # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
-  BASALT_REF: 673f6497e          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
+  BASALT_REF: 589c1d759          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
   OLLAMA_TAG: v0.40.25           # still the latest release
   OLLAMA_REF: 370dbc51be0d99d9de6c72e86fa7fb145fe6ee7f
 jobs:
