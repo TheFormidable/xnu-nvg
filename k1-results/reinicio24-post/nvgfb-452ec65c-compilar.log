@@ -1,0 +1,7 @@
+/Users/ike/xnu-nvg-work/wt-diario/kernel/nvgfb/src/NVGFramebuffer.cpp:2141:83: warning: implicit conversion changes signedness: 'int' to 'IOPMPowerFlags' (aka 'unsigned long') [-Wsign-conversion]
+ 2141 |         for (unsigned i = 0; i < kNVGFBPowerStates; i++) st[i].capabilityFlags &= ~kIOPMPreventSystemSleep;
+      |                                                                                ~~ ^~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+/private/tmp/nvgfb-452ec65c/target/NVGFramebuffer.kext/Contents/Info.plist: OK
+NVGFB target built: /private/tmp/nvgfb-452ec65c/target/NVGFramebuffer.kext/Contents (     432 undefined symbols, listed in /private/tmp/nvgfb-452ec65c/target/undefined.txt)
+NVGFB: kmutil resolved all undefined symbols; 5 library dependencies, all declared in OSBundleLibraries

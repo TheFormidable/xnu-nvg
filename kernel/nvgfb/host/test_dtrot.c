@@ -47,6 +47,15 @@ int main(void)
     CHECK(w == 1080 && h == 1920);
     nvgfb_dtrot_desktop(1920, 1080, NVGFB_SCALE_INVERT_X | NVGFB_SCALE_INVERT_Y, &w, &h);
     CHECK(w == 1920 && h == 1080);
+    /* plain duplicates are not listed; turned and HiDPI desktops are */
+    r.scaler_flags = 0; r.h_active = 1920; r.v_active = 1080; r.h_scaled = 0; r.v_scaled = 0;
+    CHECK(nvgfb_dt_repeats_plain(&r));
+    r.h_scaled = 1920; r.v_scaled = 1080;
+    CHECK(nvgfb_dt_repeats_plain(&r));
+    r.h_scaled = 2560; r.v_scaled = 1440;
+    CHECK(!nvgfb_dt_repeats_plain(&r));
+    r.scaler_flags = NVGFB_SCALE_SWAP_AXES; r.h_scaled = 1080; r.v_scaled = 1920;
+    CHECK(!nvgfb_dt_repeats_plain(&r));
     /* HiDPI on its own only on a dense panel (EDID preferred width and size in mm) */
     CHECK(!nvgfb_hidpi_wanted(1920, 527));    /* 24" 1080p, 93 ppi */
     CHECK(!nvgfb_hidpi_wanted(2560, 597));    /* 27" 1440p, 109 ppi */

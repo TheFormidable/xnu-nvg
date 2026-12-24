@@ -1,0 +1,23 @@
++-o display0  <class IODisplayConnect, id 0x1000004df, registered, matched, active, busy 0 (0 ms), retain 6>
+  | {
+  | }
+  | 
+  +-o AppleDisplay  <class AppleDisplay, id 0x1000004e1, registered, matched, active, busy 0 (0 ms), retain 8>
+      {
+        "IOClass" = "AppleDisplay"
+        "CFBundleIdentifier" = "com.apple.iokit.IOGraphicsFamily"
+        "IOProviderClass" = "IODisplayConnect"
+        "DisplayProductID" = 12501
+        "IODisplayPrefsKeyOld" = "IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0/XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer/display0/AppleDisplay-3669-30d5"
+        "IODisplayPrefsKey" = "IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0-3669-30d5-23fd29020becbb0a"
+        "IOProbeScore" = 2000
+        "IOPowerManagement" = {"CapabilityFlags"=49152,"MaxPowerState"=3,"CurrentPowerState"=3}
+        "IOMatchCategory" = "IODefaultMatchCategory"
+        "IOPersonalityPublisher" = "com.apple.iokit.IOGraphicsFamily"
+        "IODisplayConnectFlags" = <00000000>
+        "CFBundleIdentifierKernel" = "com.apple.iokit.IOGraphicsFamily"
+        "IODisplayAttributes" = {"IODisplayAttributes"=<676174760000000073676c6600000000726c6f63110100006364670080808000676c666401000000>,"IODisplayVSDB030C00"=<10003844>}
+        "DisplayVendorID" = 13929
+      }
+      
+

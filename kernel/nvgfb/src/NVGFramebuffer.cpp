@@ -1755,6 +1755,9 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
             const IODisplayModeID id = (IODisplayModeID)dtModeId(t);
             if (p && id >= 1 && (NvU32)id <= p->nmodes) continue;   /* would shadow a plain mode id */
             if (dtBase(t, nullptr) == NVGFB_NO_INDEX) continue;      /* not one of our rasters */
+            struct nvgfb_dtrot_req r;
+            dtReq(t, &r);
+            if (nvgfb_dt_repeats_plain(&r)) continue;                /* already listed as a plain mode */
             FBLOG("setDetailedTimings: kept 0x%x raster %ux%u desktop %ux%u flags 0x%x dr 0x%x pclk %llu", (unsigned)id,
                   (unsigned)t.horizontalActive, (unsigned)t.verticalActive, (unsigned)t.horizontalScaled, (unsigned)t.verticalScaled,
                   (unsigned)t.scalerFlags, (unsigned)t.dynamicRange, (unsigned long long)t.pixelClock);
@@ -1923,9 +1926,7 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
     if (ds >= 0) {   /* a rotated or scaled timing: WindowServer draws the desktop and the head fits it into the raster */
         info->nominalWidth = fDt[ds].horizontalScaled ? fDt[ds].horizontalScaled : fDt[ds].horizontalActive;
         info->nominalHeight = fDt[ds].verticalScaled ? fDt[ds].verticalScaled : fDt[ds].verticalActive;
-        /* Default on every detailed timing, as the reference (nvrm-fb.cpp): without a default mode MonitorPanel says
-         * "_defaultMode is nil" and Settings > Displays keeps loading (reinicio22, HiDPI/HDR on) */
-        info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | kDisplayModeDefaultFlag | kDisplayModeAcceleratorBackedFlag;
+        info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag | kDisplayModeAcceleratorBackedFlag;
         /* a desktop of another size than the raster (turned when the axes are swapped) stays out of macOS's mode list,
          * and no HiDPI size shows, without ValidForHiRes (as the reference; K1 23-dic: 2560x1440 on 1080p validated,
          * no HiDPI mode offered) */

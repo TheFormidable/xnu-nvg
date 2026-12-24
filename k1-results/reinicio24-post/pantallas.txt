@@ -1,0 +1,382 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 19:30:27.787 E  MirrorDisplays[319:890] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 19:30:27.980 E  MirrorDisplays[319:8df] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 19:30:40.726 E  ControlCenter[414:b7a] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 19:30:40.924 E  ControlCenter[414:e3d] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 19:31:49.503 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Extension `/System/Library/ExtensionKit/Extensions/DisplaysExt.appex/Contents/MacOS/DisplaysExt` of type: `2` launched.
+2026-12-23 19:31:49.504 A  DisplaysExt[1246:2631] (libsystem_info.dylib) Retrieve User by ID
+2026-12-23 19:31:49.505 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a4c000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-23 19:31:49.505 Df DisplaysExt[1246:2632] [com.apple.xpc:connection] [0x600003a54000] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.agent
+2026-12-23 19:31:49.508 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a50000] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.launchservicesd
+2026-12-23 19:31:49.508 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a58000] activating connection: mach=true listener=false peer=false name=com.apple.pasteboard.1
+2026-12-23 19:31:49.508 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a540f0] activating connection: mach=true listener=false peer=false name=com.apple.distributed_notifications@Uv3
+2026-12-23 19:31:49.510 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a541e0] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-12-23 19:31:49.513 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83161057c0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:31:49.514 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316205fe0] activating connection: mach=true listener=false peer=false name=com.apple.lsd.mapdb
+2026-12-23 19:31:49.519 Df DisplaysExt[1246:2631] [com.apple.processmanager:front-35286506] CHECKIN: pid=1246
+2026-12-23 19:31:49.527 Df DisplaysExt[1246:2631] [com.apple.processmanager:front-35286506] CHECKEDIN: pid=1246 asn=0x0-0x46046 foreground=0
+2026-12-23 19:31:49.528 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8315704770] activating connection: mach=true listener=false peer=false name=com.apple.lsd.modifydb
+2026-12-23 19:31:49.529 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83162072a0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-23 19:31:49.529 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83162072a0] Channel could not return listener port.
+2026-12-23 19:31:49.529 Df DisplaysExt[1246:2632] [com.apple.xpc:connection] [0x7f8316004180] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f83162072a0.peer[132].0x7f8316004180
+2026-12-23 19:31:49.529 A  DisplaysExt[1246:2631] (TCC) TCCAccessRequest() IPC
+2026-12-23 19:31:49.529 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a580f0] activating connection: mach=true listener=false peer=false name=com.apple.tccd.system
+2026-12-23 19:31:49.532 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a580f0] invalidated after the last release of the connection object
+2026-12-23 19:31:49.532 Df DisplaysExt[1246:2631] [com.apple.SkyLight:default] server port 0x00005113, session port 0x00005113
+2026-12-23 19:31:49.538 Df DisplaysExt[1246:2631] [com.apple.SkyLight:default] New connection 0x4345b main
+2026-12-23 19:31:49.538 Df DisplaysExt[1246:2631] [com.apple.processmanager:front-35286506] FRONTLOGGING: version 1
+2026-12-23 19:31:49.538 Df DisplaysExt[1246:2631] [com.apple.processmanager:front-35286506] Registered, pid=1246 ASN=0x0,0x46046
+2026-12-23 19:31:49.538 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a401e0] activating connection: mach=true listener=false peer=false name=com.apple.analyticsd
+2026-12-23 19:31:49.539 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83162072a0] Channel could not return listener port.
+2026-12-23 19:31:49.539 Df DisplaysExt[1246:2633] [com.apple.CoreAnalytics:client] Received configuration update from daemon (initial)
+2026-12-23 19:31:49.543 Df DisplaysExt[1246:2631] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-23 19:31:49.544 Df DisplaysExt[1246:2631] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-23 19:31:49.545 Df DisplaysExt[1246:2631] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-23 19:31:49.546 Df DisplaysExt[1246:2631] (libMobileGestalt.dylib) Failed to copy the SysCfgDict MG key with error: 0
+2026-12-23 19:31:49.547 Df DisplaysExt[1246:2631] [com.apple.AppKit:Appearance] Current system appearance, (HLTB: 1), (SLS: 0)
+2026-12-23 19:31:49.547 Df DisplaysExt[1246:2631] [com.apple.AppKit:Appearance] Post-registration system appearance: (HLTB: 1)
+2026-12-23 19:31:49.549 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83162072a0] Channel could not return listener port.
+2026-12-23 19:31:49.551 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83162072a0] Channel could not return listener port.
+2026-12-23 19:31:49.553 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8305904ae0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-23 19:31:49.553 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83059047d0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-23 19:31:49.553 Df DisplaysExt[1246:2631] [com.apple.runningboard:connection] Initializing connection
+2026-12-23 19:31:49.553 Df DisplaysExt[1246:2631] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-23 19:31:49.553 Df DisplaysExt[1246:2633] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-23 19:31:49.553 Df DisplaysExt[1246:2633] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-23 19:31:49.553 Df DisplaysExt[1246:2633] [com.apple.xpc:connection] [0x600003a4c1e0] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-23 19:31:49.553 A  DisplaysExt[1246:2632] (RunningBoardServices) didChangeInheritances
+2026-12-23 19:31:49.554 Df DisplaysExt[1246:2633] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-23 19:31:49.554 Df DisplaysExt[1246:2633] [com.apple.runningboard:connection] Identity resolved as xpcservice<com.apple.Displays-Settings.extension([app<application.com.apple.systempreferences.1152921500311902502.1152921500311902507(501)>:1174])(501)>{vt hash: 25562868}
+2026-12-23 19:31:49.559 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831620dc00] readying connection: mach=false listener=true peer=false name=com.apple.Displays-Settings.extension
+2026-12-23 19:31:49.559 Df DisplaysExt[1246:2631] [com.apple.BoardServices:Bootstrap] initializing domain XPCService
+2026-12-23 19:31:49.559 A  DisplaysExt[1246:2633] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-23 19:31:49.560 Df DisplaysExt[1246:2631] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-23 19:31:49.560 Df DisplaysExt[1246:2631] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-23 19:31:49.560 Df DisplaysExt[1246:2631] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-23 19:31:49.560 Df DisplaysExt[1246:2631] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-23 19:31:49.562 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a544b0] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.appleevents
+2026-12-23 19:31:49.562 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83162072a0] Channel could not return listener port.
+2026-12-23 19:31:49.562 Df DisplaysExt[1246:2631] [com.apple.processmanager:front-35286506] SignalReady: pid=1246 asn=0x0-0x46046
+2026-12-23 19:31:49.563 Df DisplaysExt[1246:2631] [com.apple.processmanager:front-35286506] SIGNAL: pid=1246 asn=0x0x-0x46046
+2026-12-23 19:31:49.564 A  DisplaysExt[1246:2631] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-23 19:31:49.564 A  DisplaysExt[1246:2631] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-12-23 19:31:49.566 A  DisplaysExt[1246:2631] (libsystem_info.dylib) Membership API: translate identifier
+2026-12-23 19:31:49.569 Df DisplaysExt[1246:2631] [com.apple.AppKit:AutomaticTermination] void _NSDisableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-23 19:31:49.569 Df DisplaysExt[1246:2631] [com.apple.AppKit:StateRestoration] -[NSApplication _reopenWindowsAsNecessaryIncludingRestorableState:withFullFidelity:completionHandler:] shouldRestoreState=1 hasPersistentStateToRestore=0 shouldStillRestoreStateAfterPrompting=0
+2026-12-23 19:31:49.569 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a403c0] activating connection: mach=true listener=false peer=false name=com.apple.window_proxies
+2026-12-23 19:31:49.569 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a403c0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-23 19:31:49.570 Df DisplaysExt[1246:2631] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) Restoring windows
+2026-12-23 19:31:49.571 Df DisplaysExt[1246:2633] [com.apple.xpc:connection] [0x7f831610b360] activating connection: mach=true listener=false peer=false name=com.apple.windowmanager.server
+2026-12-23 19:31:49.572 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316106900] activating connection: mach=false listener=true peer=false name=com.apple.Displays-Settings.extension.viewbridge
+2026-12-23 19:31:49.572 Df DisplaysExt[1246:2631] [com.apple.BoardServices:Bootstrap] automatic bootstrapping is complete
+2026-12-23 19:31:49.572 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831620dc00] activating connection: mach=false listener=true peer=false name=com.apple.Displays-Settings.extension
+2026-12-23 19:31:49.572 Df DisplaysExt[1246:2633] [com.apple.xpc:connection] [0x7f8316505160] activating connection: mach=false listener=false peer=true name=com.apple.Displays-Settings.extension.peer[1174].0x7f8316505160
+2026-12-23 19:31:49.574 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:432 init(model:accessory:options:_:) model: Optional(DisplaysExt.DisplaysExtension)
+2026-12-23 19:31:49.579 E  DisplaysExt[1246:2631] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 19:31:49.591 A  DisplaysExt[1246:2631] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-23 19:31:49.596 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316305f30] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-23 19:31:49.596 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316306050] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:31:49.597 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:511 consume(initializationParameters:) <mask.hash: 'pLprqrq2lgUZfGU5JpyWQg=='>
+2026-12-23 19:31:49.597 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:240 willSelect()
+2026-12-23 19:31:49.599 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a404b0] activating connection: mach=true listener=false peer=false name=com.apple.coremedia.routingcontext.xpc
+2026-12-23 19:31:49.599 A  DisplaysExt[1246:2633] (RunningBoardServices) didChangeInheritances
+2026-12-23 19:31:49.599 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a4c0f0] activating connection: mach=true listener=false peer=false name=com.apple.coremedia.volumecontroller.xpc
+2026-12-23 19:31:49.600 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a405a0] activating connection: mach=true listener=false peer=false name=com.apple.coremedia.routediscoverer.xpc
+2026-12-23 19:31:49.600 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:31:49.600 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:31:49.602 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:31:49.602 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:31:49.602 E  DisplaysExt[1246:2632] [com.apple.displays:prefpane] <private>:233 <private> Display list was rebuilt before the main display was identified... dropping the notification
+2026-12-23 19:31:49.602 Df DisplaysExt[1246:2634] [com.apple.coremedia:] << FigEndpointXPCRemote >> remoteXPCFigEndpoint_getSharedXPCClient: (0 / com.apple.coremedia.endpoint.xpc) creating client
+2026-12-23 19:31:49.602 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x600003a40690] activating connection: mach=true listener=false peer=false name=com.apple.coremedia.endpoint.xpc
+2026-12-23 19:31:49.602 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:257 willSelect(revealElementKey:) <mask.hash: 'pPK4mGW++KVloGiSwE3VDQ=='>
+2026-12-23 19:31:49.602 E  DisplaysExt[1246:2631] [com.apple.displays:prefpane] /AppleInternal/Library/BuildRoots/4~CakxugDlmsZdNzldWa3qEKTxEfiirCUaPSswmpw/Library/Caches/com.apple.xbs/Sources/DisplaysPref/Displays/DisplaysExtension.swift:122 revealElement(forKey:) Received unknown key “”
+2026-12-23 19:31:49.602 Df DisplaysExt[1246:2634] [com.apple.coremedia:] << FigEndpointXPCRemote >> remoteXPCFigEndpoint_getSharedXPCClient: Endpoint Remote Client com.apple.coremedia.endpoint.xpc created, result = 0
+2026-12-23 19:31:49.606 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8315705240] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-23 19:31:49.606 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8315705240] Channel could not return listener port.
+2026-12-23 19:31:49.606 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83059047d0] Channel could not return listener port.
+2026-12-23 19:31:49.607 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:505 shouldAccept(connection:)
+2026-12-23 19:31:49.607 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:158 connect(_:model:accessory:) New connection <NSXPCConnection: 0x60000344c320> connection from pid 1174 on anonymousListener or serviceListener
+2026-12-23 19:31:49.607 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x7f8316305b80] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f8315705240.peer[1174].0x7f8316305b80
+2026-12-23 19:31:49.608 Df DisplaysExt[1246:2632] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:300 handshake(endPoint:) <NSXPCListenerEndpoint: 0x60000054f8a0>
+2026-12-23 19:31:49.610 Df DisplaysExt[1246:2632] [com.apple.xpc:connection] [0x7f83059048f0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f83059047d0.peer[1174].0x7f83059048f0
+2026-12-23 19:31:49.611 Df DisplaysExt[1246:2631] [com.apple.AppKit:Appearance] NSApp cache appearance:
+-NSRequiresAquaSystemAppearance: 0
+-appearance: (null)
+-effectiveAppearance: <NSCompositeAppearance: 0x6000037479f0
+ (
+    "<NSAquaAppearance: 0x600003747b10>",
+    "<NSSystemAppearance: 0x6000037478d0>"
+)>
+2026-12-23 19:31:49.613 A  DisplaysExt[1246:2631] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-23 19:31:49.613 A  DisplaysExt[1246:2631] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-23 19:31:49.652 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_CRASH_LOG=1 from /Users/Shared/xnu-nvg/env.txt
+2026-12-23 19:31:49.652 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_HANG_TRACE=Claude Helper from /Users/Shared/xnu-nvg/env.txt
+2026-12-23 19:31:49.652 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT/SIGTRAP backtraces go to the unified log
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d0009f class=0x0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x204 size=4 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x301 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d000a0 class=0x0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d000a0 cmd=0x288 size=3076 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x201 size=128 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x202 size=40 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x205 size=32 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d0009f native_object=0xbeef0003
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d0009f native_object=0xbeef0003 va_size=0x10000000000
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xc1d0009f object=0xbeef0003 class=0x80 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800280 object=0xbeef0003 native=0xbeef0003 size=4 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x202 size=40 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x201 size=128 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x202 size=40 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x205 size=32 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0xd01 size=12 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0xd01 size=12 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800289 object=0xbeef0003 native=0xbeef0003 size=8 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbeef0004 native=0xbeef0004 size=32 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20808159 object=0xbeef0004 native=0xbeef0004 size=332 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0x102 size=108 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d0009f cmd=0xd01 size=12 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #1: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x1010 limit=0xfff mapped=0 status=0x0
+2026-12-23 19:31:50.247 Df DisplaysExt[1246:2646] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-23 19:31:50.497 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device parked for DisplaysExt: the Vulkan device is made with the first GPU work
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline cache /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/pipelines/com.apple.Displays-Settings.extension/b91599a502adf3968cc729a6cfb0e6ca9fbef152192410a8ad5b695ef7f73cb5: 0 KiB
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON1    YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON2    YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB               YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB_GPU           YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON3    YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_MAC2       YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ARGBUF_TIER2      YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLE_POSITIONS  YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BARYCENTRICS      YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS_RENDER YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: DYNAMIC_LIBRARIES YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: VERTEX_AMPLIFICATION YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RASTER_ORDER_GROUPS YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RAYTRACING        NO: RAYTRACING: the device was made without ray tracing (acceleration structures and ray query)
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_2         YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_4         YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_8         YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BC                YES
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: maxBufferLength   8546942976 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 25769803776)
+2026-12-23 19:31:50.501 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 47875 (registry id 0x1000003f9) for DisplaysExt: 8151 MiB VRAM, keys /var/folders/ft/c0d6vz3j5r38j9ht3zzq7sjw0000gn/C/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-23 19:31:50.502 Df DisplaysExt[1246:2631] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: MetalFX: no DLSS on this device: MetalFX is not loaded in this process
+2026-12-23 19:31:50.503 Df DisplaysExt[1246:2632] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: video: H.264/HEVC decoder registered in DisplaysExt: 0
+2026-12-23 19:31:50.505 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a6c000] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-12-23 19:31:50.506 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316612230] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:31:50.507 Df DisplaysExt[1246:2633] [com.apple.xpc:connection] [0x600003a582d0] activating connection: mach=true listener=false peer=false name=com.apple.dock.fullscreen
+2026-12-23 19:31:50.507 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Created view controller `<_EXExtensionRootViewController: 0x600003440be0 <_EXSceneWindow: 0x7f83162108e0>>` for session identifier `71F04BB4-6668-4DC9-A587-01A752479DE0`
+2026-12-23 19:31:50.508 A  DisplaysExt[1246:2631] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-12-23 19:31:50.511 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003a6c000] invalidated after the last release of the connection object
+2026-12-23 19:31:50.522 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x600003955000] activating connection: mach=true listener=false peer=false name=com.apple.fonts
+2026-12-23 19:31:50.530 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:480 body NavigationProxy Update:
+hasPushedContent: false
+title: nil
+subtitle: nil
+pathToken: nil
+2026-12-23 19:31:50.530 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:469 body onNavigationTitleChange: -- Optional(false)
+2026-12-23 19:31:50.544 E  DisplaysExt[1246:2631] [com.apple.displays:prefpane] <private>:233 <private> Display list was rebuilt before the main display was identified... dropping the notification
+2026-12-23 19:31:50.544 A  DisplaysExt[1246:2631] (CoreFoundation) Updating Key-Value Observers Of Preferences
+2026-12-23 19:31:50.545 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:31:50.545 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:31:50.591 Df DisplaysExt[1246:2631] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-12-23 19:31:50.605 Df DisplaysExt[1246:2632] [org.xnu-nvg.nvgvideo:encoder] NVGVideo H.264 (Vulkan Video) encoder registered: 0
+2026-12-23 19:31:50.605 Df DisplaysExt[1246:2632] [org.xnu-nvg.nvgvideo:encoder] NVGVideo HEVC (Vulkan Video) encoder registered: 0
+2026-12-23 19:31:50.605 Df DisplaysExt[1246:2632] [org.xnu-nvg.nvgvideo:encoder] NVGVideo AV1 (Vulkan Video) encoder registered: 0
+2026-12-23 19:31:50.605 Df DisplaysExt[1246:2632] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: video: encoders registered in DisplaysExt: 0
+2026-12-23 19:31:55.503 Df DisplaysExt[1246:2631] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=0
+2026-12-23 19:31:58.016 E  Wallpaper[1561:28eb] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 19:31:58.116 Df DisplaysExt[1246:2632] [com.apple.xpc:connection] [0x7f8316305b80] invalidated because the client process (pid 1174) either cancelled the connection or exited
+2026-12-23 19:31:58.116 Df DisplaysExt[1246:2632] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:161 connect(_:model:accessory:) Invalidated connection <NSXPCConnection: 0x60000344c320> connection from pid 1174 on anonymousListener or serviceListener, model: Optional(SettingsProtocolDispatch: 0x00007f83157061c0 target: 0x0000600002644730)
+2026-12-23 19:31:58.116 Df DisplaysExt[1246:2632] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:321 didUnselect() DisplaysExt.DisplaysExtension
+2026-12-23 19:31:58.116 Df DisplaysExt[1246:2632] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:31:58.116 Df DisplaysExt[1246:2632] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:31:58.136 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:432 init(model:accessory:options:_:) model: Optional(DisplaysExt.DisplaysExtension)
+2026-12-23 19:31:58.136 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316326900] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:31:58.136 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:511 consume(initializationParameters:) <mask.hash: 'pLprqrq2lgUZfGU5JpyWQg=='>
+2026-12-23 19:31:58.136 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:240 willSelect()
+2026-12-23 19:31:58.136 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:31:58.136 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:31:58.136 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:257 willSelect(revealElementKey:) <mask.hash: 'pPK4mGW++KVloGiSwE3VDQ=='>
+2026-12-23 19:31:58.136 E  DisplaysExt[1246:2631] [com.apple.displays:prefpane] /AppleInternal/Library/BuildRoots/4~CakxugDlmsZdNzldWa3qEKTxEfiirCUaPSswmpw/Library/Caches/com.apple.xbs/Sources/DisplaysPref/Displays/DisplaysExtension.swift:122 revealElement(forKey:) Received unknown key “”
+2026-12-23 19:31:58.137 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316217c00] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-23 19:31:58.137 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316217c00] Channel could not return listener port.
+2026-12-23 19:31:58.137 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83059047d0] Channel could not return listener port.
+2026-12-23 19:31:58.178 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:505 shouldAccept(connection:)
+2026-12-23 19:31:58.178 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:158 connect(_:model:accessory:) New connection <NSXPCConnection: 0x600003448f00> connection from pid 1174 on anonymousListener or serviceListener
+2026-12-23 19:31:58.178 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x7f8316111b10] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f8316217c00.peer[1174].0x7f8316111b10
+2026-12-23 19:31:58.178 Df DisplaysExt[1246:2632] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:300 handshake(endPoint:) <NSXPCListenerEndpoint: 0x60000050f400>
+2026-12-23 19:31:58.179 Df DisplaysExt[1246:2632] [com.apple.xpc:connection] [0x7f83059048f0] invalidated because the client process (pid 1174) either cancelled the connection or exited
+2026-12-23 19:31:58.179 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8315705240] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-23 19:31:58.179 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Deallocating promise `F3FE4517-6DC4-4614-9145-7EAEE8C88EB7`
+2026-12-23 19:31:58.179 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316612230] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-23 19:31:58.200 Df DisplaysExt[1246:2631] [com.apple.AppKit:Window] order window: 54 op: 0 relative: 0 related: 0
+2026-12-23 19:31:58.200 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Window <_EXSceneWindow: 0x7f83162108e0> invalidated: NO invalidated
+2026-12-23 19:31:58.200 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:495 body onDisappear - popToRoot
+2026-12-23 19:31:58.201 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x7f8316514f40] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f83059047d0.peer[1174].0x7f8316514f40
+2026-12-23 19:31:58.210 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831632e9b0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:31:58.210 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Created view controller `<_EXExtensionRootViewController: 0x600003448aa0 <_EXSceneWindow: 0x7f8316116190>>` for session identifier `4EE3DCE0-FDE2-4034-8A8F-91AA9BCEEF04`
+2026-12-23 19:31:58.213 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:480 body NavigationProxy Update:
+hasPushedContent: false
+title: nil
+subtitle: nil
+pathToken: nil
+2026-12-23 19:31:58.213 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:469 body onNavigationTitleChange: -- Optional(false)
+2026-12-23 19:32:00.570 E  Screen Saver[1614:29f7] [com.apple.MonitorPanels:DisplayMode] -[MPDisplay refreshModes] -- _defaultMode is nil for “Unknown Display”!
+2026-12-23 19:32:00.705 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x7f8316111b10] invalidated because the client process (pid 1174) either cancelled the connection or exited
+2026-12-23 19:32:00.705 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:161 connect(_:model:accessory:) Invalidated connection <NSXPCConnection: 0x600003448f00> connection from pid 1174 on anonymousListener or serviceListener, model: Optional(SettingsProtocolDispatch: 0x00007f83157061c0 target: 0x0000600002644730)
+2026-12-23 19:32:00.706 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:321 didUnselect() DisplaysExt.DisplaysExtension
+2026-12-23 19:32:00.706 Df DisplaysExt[1246:2634] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:32:00.706 Df DisplaysExt[1246:2634] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:32:00.776 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316217c00] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-23 19:32:00.776 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Deallocating promise `E5488792-581C-4E0E-A6DD-049EF591D296`
+2026-12-23 19:32:00.776 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x7f8316514f40] invalidated because the client process (pid 1174) either cancelled the connection or exited
+2026-12-23 19:32:00.776 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831632e9b0] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-23 19:32:00.801 Df DisplaysExt[1246:2631] [com.apple.AppKit:Window] order window: 56 op: 0 relative: 0 related: 0
+2026-12-23 19:32:00.801 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Window <_EXSceneWindow: 0x7f8316116190> invalidated: NO invalidated
+2026-12-23 19:32:00.802 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:495 body onDisappear - popToRoot
+2026-12-23 19:32:01.913 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:432 init(model:accessory:options:_:) model: Optional(DisplaysExt.DisplaysExtension)
+2026-12-23 19:32:01.913 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316511b80] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:32:01.913 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:511 consume(initializationParameters:) <mask.hash: 'pLprqrq2lgUZfGU5JpyWQg=='>
+2026-12-23 19:32:01.913 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:240 willSelect()
+2026-12-23 19:32:01.913 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:32:01.913 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:32:01.914 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:257 willSelect(revealElementKey:) <mask.hash: 'pPK4mGW++KVloGiSwE3VDQ=='>
+2026-12-23 19:32:01.914 E  DisplaysExt[1246:2631] [com.apple.displays:prefpane] /AppleInternal/Library/BuildRoots/4~CakxugDlmsZdNzldWa3qEKTxEfiirCUaPSswmpw/Library/Caches/com.apple.xbs/Sources/DisplaysPref/Displays/DisplaysExtension.swift:122 revealElement(forKey:) Received unknown key “”
+2026-12-23 19:32:01.914 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831610b240] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-23 19:32:01.914 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831610b240] Channel could not return listener port.
+2026-12-23 19:32:01.914 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83059047d0] Channel could not return listener port.
+2026-12-23 19:32:01.918 Df DisplaysExt[1246:26d0] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:505 shouldAccept(connection:)
+2026-12-23 19:32:01.918 Df DisplaysExt[1246:26d0] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:158 connect(_:model:accessory:) New connection <NSXPCConnection: 0x60000344f2a0> connection from pid 1174 on anonymousListener or serviceListener
+2026-12-23 19:32:01.918 Df DisplaysExt[1246:26d0] [com.apple.xpc:connection] [0x7f8316305b80] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f831610b240.peer[1174].0x7f8316305b80
+2026-12-23 19:32:01.918 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:300 handshake(endPoint:) <NSXPCListenerEndpoint: 0x60000051d4c0>
+2026-12-23 19:32:01.920 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x7f831611a400] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f83059047d0.peer[1174].0x7f831611a400
+2026-12-23 19:32:01.921 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831611c090] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:32:01.922 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Created view controller `<_EXExtensionRootViewController: 0x600003448960 <_EXSceneWindow: 0x7f831611a540>>` for session identifier `3B949E11-3060-4575-8FAD-0B280CE551BD`
+2026-12-23 19:32:01.925 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:480 body NavigationProxy Update:
+hasPushedContent: false
+title: nil
+subtitle: nil
+pathToken: nil
+2026-12-23 19:32:01.925 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:469 body onNavigationTitleChange: -- Optional(false)
+2026-12-23 19:32:02.940 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x7f8316305b80] invalidated because the client process (pid 1174) either cancelled the connection or exited
+2026-12-23 19:32:02.940 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:161 connect(_:model:accessory:) Invalidated connection <NSXPCConnection: 0x60000344f2a0> connection from pid 1174 on anonymousListener or serviceListener, model: Optional(SettingsProtocolDispatch: 0x00007f83157061c0 target: 0x0000600002644730)
+2026-12-23 19:32:02.940 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:321 didUnselect() DisplaysExt.DisplaysExtension
+2026-12-23 19:32:02.940 Df DisplaysExt[1246:2634] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:32:02.940 Df DisplaysExt[1246:2634] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:32:03.023 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831610b240] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-23 19:32:03.023 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Deallocating promise `D6CFF576-BB77-4018-B7A5-87CEB2141A34`
+2026-12-23 19:32:03.023 Df DisplaysExt[1246:2632] [com.apple.xpc:connection] [0x7f831611a400] invalidated because the client process (pid 1174) either cancelled the connection or exited
+2026-12-23 19:32:03.023 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f831611c090] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-12-23 19:32:03.060 Df DisplaysExt[1246:2631] [com.apple.AppKit:Window] order window: 5a op: 0 relative: 0 related: 0
+2026-12-23 19:32:03.061 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Window <_EXSceneWindow: 0x7f831611a540> invalidated: NO invalidated
+2026-12-23 19:32:03.061 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:495 body onDisappear - popToRoot
+2026-12-23 19:32:04.147 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:432 init(model:accessory:options:_:) model: Optional(DisplaysExt.DisplaysExtension)
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8315705240] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:511 consume(initializationParameters:) <mask.hash: 'pLprqrq2lgUZfGU5JpyWQg=='>
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:240 willSelect()
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:257 willSelect(revealElementKey:) <mask.hash: 'pPK4mGW++KVloGiSwE3VDQ=='>
+2026-12-23 19:32:04.148 E  DisplaysExt[1246:2631] [com.apple.displays:prefpane] /AppleInternal/Library/BuildRoots/4~CakxugDlmsZdNzldWa3qEKTxEfiirCUaPSswmpw/Library/Caches/com.apple.xbs/Sources/DisplaysPref/Displays/DisplaysExtension.swift:122 revealElement(forKey:) Received unknown key “”
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316326a20] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f8316326a20] Channel could not return listener port.
+2026-12-23 19:32:04.148 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83059047d0] Channel could not return listener port.
+2026-12-23 19:32:04.157 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:505 shouldAccept(connection:)
+2026-12-23 19:32:04.158 Df DisplaysExt[1246:2634] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:158 connect(_:model:accessory:) New connection <NSXPCConnection: 0x600003448be0> connection from pid 1174 on anonymousListener or serviceListener
+2026-12-23 19:32:04.158 Df DisplaysExt[1246:2634] [com.apple.xpc:connection] [0x7f8316111b10] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f8316326a20.peer[1174].0x7f8316111b10
+2026-12-23 19:32:04.158 Df DisplaysExt[1246:2632] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:300 handshake(endPoint:) <NSXPCListenerEndpoint: 0x60000057b2c0>
+2026-12-23 19:32:04.159 Df DisplaysExt[1246:2632] [com.apple.xpc:connection] [0x7f8316327ac0] activating connection: mach=false listener=false peer=true name=com.apple.xpc.anonymous.0x7f83059047d0.peer[1174].0x7f8316327ac0
+2026-12-23 19:32:04.172 Df DisplaysExt[1246:2631] [com.apple.xpc:connection] [0x7f83165082f0] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-23 19:32:04.172 Df DisplaysExt[1246:2631] [com.apple.extensionkit:default] Created view controller `<_EXExtensionRootViewController: 0x6000034555e0 <_EXSceneWindow: 0x7f8316510350>>` for session identifier `BAE083A3-286D-427A-A0B7-F0E6FD4A58CF`
+2026-12-23 19:32:04.176 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:480 body NavigationProxy Update:
+hasPushedContent: false
+title: nil
+subtitle: nil
+pathToken: nil
+2026-12-23 19:32:04.176 Df DisplaysExt[1246:2631] [com.apple.Settings:framework] /AppleInternal/Library/BuildRoots/4~CakbugBhrPIQ3b8a3Ws1NkD5QuQHpeEE-FxrKvE/Library/Caches/com.apple.xbs/Sources/SettingsFramework/Settings/Extension Support/SettingsViewScene.swift:469 body onNavigationTitleChange: -- Optional(false)
+2026-12-23 19:32:07.486 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession >>>> -[AVOutputDeviceDiscoverySession setDiscoveryMode:forClientIdentifiers:]: called (session=0x6000007595f0, discoveryMode=1, clientIdentifiers=<private>)
+2026-12-23 19:32:07.486 Df DisplaysExt[1246:2631] [com.apple.coremedia:] <<<< AVOutputDeviceDiscoverySession (FigRouteDiscoverer) >>>> -[AVFigRouteDiscovererOutputDeviceDiscoverySessionImpl outputDeviceDiscoverySessionDidChangeDiscoveryMode:forClientIdentifiers:]: Setting device discovery mode to DiscoveryMode_Presence (client: DisplaysExt) for session=0x6000007595f0
