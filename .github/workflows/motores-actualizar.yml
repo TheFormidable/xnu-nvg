@@ -15,7 +15,7 @@ env:
   LLAMA_REF: b13705
   POLY_REF: 4f1980e6e            # TheFormidable/PolyStrata experimental/macos-intel-cuda-739e18e (upstream 739e18e9)
   STRATA_REF: 6477d69f1          # TheFormidable/Strata mac-intel-cuda-64056e7d (upstream 64056e7d)
-  BASALT_REF: 920170d1a          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
+  BASALT_REF: 673f6497e          # TheFormidable/basalt macos-intel-354283a (upstream 354283a)
   OLLAMA_TAG: v0.40.25           # still the latest release
   OLLAMA_REF: 370dbc51be0d99d9de6c72e86fa7fb145fe6ee7f
 jobs:
@@ -51,7 +51,7 @@ jobs:
       # std::jthread: the libc++ of the runner's default Xcode 16 does not have it; Xcode 26's (the one they are built
       # with on the author's Mac) does
       - name: Xcode 26
-        if: startsWith(matrix.engine, 'strata')
+        if: startsWith(matrix.engine, 'strata') || matrix.engine == 'basalt'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - name: Strata
         if: startsWith(matrix.engine, 'strata')
