@@ -1,0 +1,12 @@
+Ajustes (cambiar: xnvg ajustes NOMBRE VALOR)
+  fps              sin límite
+tools/xnvg: command substitution: line 286: syntax error near unexpected token `newline'
+tools/xnvg: command substitution: line 286: `case "$(ajuste_ve NVGMETAL_RAYTRACING auto)" in 1'
+  raytracing        echo si;; 0) echo no;; *) echo auto;; esac)
+tools/xnvg: command substitution: line 287: syntax error near unexpected token `newline'
+tools/xnvg: command substitution: line 287: `case "$(ajuste_ve NVG_RECOVER auto)" in 1'
+  recuperacion      echo si;; 0) echo no;; *) echo auto;; esac)
+tools/xnvg: command substitution: line 288: syntax error near unexpected token `newline'
+tools/xnvg: command substitution: line 288: `case "$(ajuste_ve NVG_CRASH_LOG 0)" in 1'
+  registro-caidas   echo si;; *) echo no;; esac)
+rc=0

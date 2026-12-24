@@ -1,0 +1,39 @@
+boot: 0228 } Thu Dec 24 16:33:31 2026
+boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10 revcpu=0 nvgfbhdr=1
+com.nullmoth.NMHDA (1.0.0)
+com.theformidable.xnu-nvg.NVGRM (620.85.02)
+com.theformidable.xnu-nvg.NVGDisplay (620.85.02)
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.13)
+com.theformidable.xnu-nvg.NVGAccelerator (620.85.02)
+XnuNvgRM inst=? pkg=f6581539 DIFF
+NVGAccelerator inst=05dad144 pkg=05dad144 OK
+NVGFramebuffer inst=a3fa6239 pkg=a3fa6239 OK
+NVGDisplay inst=? pkg=0e55c356 DIFF
+NMHDA inst=? pkg=509e70af DIFF
+com.nullmoth.NMHDA 9D948B27-0DFA-333F-A905-F6DA46621B52
+com.theformidable.xnu-nvg.NVGRM ACA3FB43-3771-3F76-B9EC-02FFF4C0E99A
+com.theformidable.xnu-nvg.NVGDisplay 3D13A789-3618-3623-A1A4-2A2085A5666A
+XnuNvgRM pkg-uuid ACA3FB43-3771-3F76-B9EC-02FFF4C0E99A
+NVGDisplay pkg-uuid 3D13A789-3618-3623-A1A4-2A2085A5666A
+NMHDA pkg-uuid 9D948B27-0DFA-333F-A905-F6DA46621B52
+NVGMetal inst= pkg=a01ecf6f ()
+libnvg_abi.dylib inst= pkg=b59b5e60 ()
+NVGVideoDecoder inst= pkg=f852128b ()
+NVGGL inst= pkg=77317099 ()
+hash_mismatch: 0
+Xid: 0
+live kernel mapping: 64
+panics nuevos: /Library/Logs/DiagnosticReports/Kernel-2026-12-22-175122.panic
+WindowServer caídas desde arranque:        0
+informes nuevos:
+   1 DockHelper
+DockHelper SIGBUS 16:34:38 ? 0x130636000
+DockHelper SIGBUS 16:34:38 ? 0x0
+DockHelper SIGBUS 16:34:38 ? 0x137dd2000
+NVGMetal inst=a01ecf6f pkg=a01ecf6f
+libnvg_abi.dylib inst=b59b5e60 pkg=b59b5e60
+NVGVideoDecoder inst=f852128b pkg=f852128b
+NVGGL (/Library/GPUBundles/NVGGL.bundle) inst=77317099 pkg=77317099
+== revcpu=0: system_profiler «6-Core Intel Core i5» (sin el nombre AMD que ponía RestrictEvents); sysctl brand_string AMD Ryzen 5 5500
+«Acerca de este Mac» abierto con open: el proceso arranca y sale a los 60 ms sin ventana (se abre desde el menú Apple)
+DockHelper SIGBUS KERN_PROTECTION_FAILURE 16:34:38 (igual que el 23-dic 11:59)
