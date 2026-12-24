@@ -1,0 +1,4 @@
+inicio 2026-12-23 19:41:14
+sonda 7225
+7227 com.apple.WebKit.GPU
+7228 com.apple.WebKit.WebContent

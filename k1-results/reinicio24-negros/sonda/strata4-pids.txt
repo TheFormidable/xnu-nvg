@@ -1,0 +1,4 @@
+inicio 2026-12-23 19:41:47
+7290 strata-desktop
+7368 com.apple.WebKit.GPU
+7369 com.apple.WebKit.WebContent

@@ -1,0 +1,615 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-23 19:39:57.018 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.018 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.047 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.047 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.078 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.078 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.107 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.107 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.149 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.149 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.177 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.177 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.209 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.209 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.247 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.247 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.279 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.279 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.307 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.307 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.349 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.349 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.378 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.378 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.409 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.409 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.448 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.448 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.478 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.478 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.508 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.508 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.554 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.554 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.581 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.581 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.610 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 33 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.659 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:39:57.659 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:39:57.659 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.659 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.680 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.680 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.689 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 29 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.719 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 34 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.746 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 36 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.749 Df kernel[0:144f]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:39:57.749 Df kernel[0:144f] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-23 19:39:57.770 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 40 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.779 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 42 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.802 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 45 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.802 Df kernel[0:144f]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:39:57.803 Df kernel[0:144f] (NVGAccelerator) NVGA: host pages of a plane (1966080 bytes) not wired for writing: copied through staging
+2026-12-23 19:39:57.820 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 52 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.823 Df kernel[0:144f]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:39:57.823 Df kernel[0:144f] (NVGAccelerator) NVGA: host pages of a plane (540672 bytes) not wired for writing: copied through staging
+2026-12-23 19:39:57.830 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 61 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.832 Df kernel[0:144f]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:39:57.832 Df kernel[0:144f] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:39:57.841 Df kernel[0:144f] (NVGAccelerator) NVGA: diag tile upload: superficie 61 plano 0 por Claude Helper[613], valid 2, +0xc 1, +0x10 1
+2026-12-23 19:39:57.842 Df kernel[0:144f] (NVGAccelerator) NVGA: diag tile DIRTY: superficie 61 plano 0 por Claude Helper[613], valid 1, +0xc 2, +0x10 2
+2026-12-23 19:39:57.843 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:39:57.843 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:39:57.843 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xf00000000 0x1
+2026-12-23 19:39:57.843 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xf00000000 0x2
+2026-12-23 19:39:57.843 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:39:57.843 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:39:57.843 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.843 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.843 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 65 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.844 Df kernel[0:144f]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:39:57.844 Df kernel[0:144f] (NVGAccelerator) NVGA: host pages of a plane (540672 bytes) not wired for writing: copied through staging
+2026-12-23 19:39:57.867 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 69 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.869 Df kernel[0:144f]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:39:57.869 Df kernel[0:144f] (NVGAccelerator) NVGA: host pages of a plane (540672 bytes) not wired for writing: copied through staging
+2026-12-23 19:39:57.876 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 73 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.877 Df kernel[0:144f]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:39:57.877 Df kernel[0:144f] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:39:57.883 Df kernel[0:144f] (NVGAccelerator) NVGA: diag tile upload: superficie 73 plano 0 por Claude Helper[613], valid 2, +0xc 1, +0x10 1
+2026-12-23 19:39:57.884 Df kernel[0:144f] (NVGAccelerator) NVGA: diag tile DIRTY: superficie 73 plano 0 por Claude Helper[613], valid 1, +0xc 2, +0x10 2
+2026-12-23 19:39:57.884 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:39:57.884 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:39:57.884 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:39:57.884 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:39:57.900 Df kernel[0:144f] (NVGAccelerator) NVGA: A4: superficie 76 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:39:57.901 Df kernel[0:144f]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:39:57.901 Df kernel[0:144f] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:39:57.907 Df kernel[0:144f] (NVGAccelerator) NVGA: diag tile upload: superficie 76 plano 0 por Claude Helper[613], valid 2, +0xc 1, +0x10 1
+2026-12-23 19:39:57.907 Df kernel[0:144f] (NVGAccelerator) NVGA: diag tile DIRTY: superficie 76 plano 0 por Claude Helper[613], valid 1, +0xc 2, +0x10 2
+2026-12-23 19:39:57.910 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:39:57.910 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:39:57.914 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:39:57.914 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:39:57.914 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:39:57.914 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:39:57.914 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:39:57.914 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:39:57.914 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.914 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.942 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.942 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:57.990 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:57.990 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.020 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.020 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.051 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.051 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.093 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.093 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.111 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.111 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.153 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.153 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.193 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.193 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.211 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.211 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.254 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.254 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.282 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.282 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.332 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.332 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.354 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.354 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.392 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.392 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.414 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.414 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.444 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.444 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.505 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.505 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.532 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.532 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.544 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.544 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.607 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.607 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.644 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.644 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.675 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.675 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.714 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.714 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.753 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.753 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.783 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.783 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.825 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.825 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.845 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.845 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.886 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.886 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.926 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.926 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.944 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.944 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:58.986 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:58.986 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.027 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.027 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.030 Df kernel[0:33a] (NVGAccelerator) NVGA: 0.6.38 superficie 47 plano 1: escrita por CPU sin page-off (seed 3851), se vuelve a subir; 29696
+2026-12-23 19:39:59.032 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+2026-12-23 19:39:59.032 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0x7400
+2026-12-23 19:39:59.044 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.044 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.086 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.086 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.114 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.114 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.155 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.155 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.176 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.176 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.216 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.216 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.244 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.244 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.274 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.274 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.326 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.326 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.344 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.344 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.387 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.387 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.426 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.426 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.447 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.447 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.477 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.477 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.518 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.518 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.558 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.558 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.576 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.576 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.618 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.618 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.658 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.658 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.676 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.676 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.718 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.718 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.758 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.758 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.777 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.777 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.818 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.818 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.858 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.858 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.877 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.877 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.919 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.919 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.959 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.959 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:39:59.977 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:39:59.977 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.020 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.020 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.061 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.061 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.078 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.078 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.122 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.122 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.133 Df kernel[0:2254] (NVGAccelerator) NVGA: diag: head scans (rm<<32|block, flags) 0x300000000 0x4e47001100000003
+2026-12-23 19:40:00.133 Df kernel[0:2254] (NVGAccelerator) NVGA:   ... b 0x300000000 0x1000001000201
+2026-12-23 19:40:00.162 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.162 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.179 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.179 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.221 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.221 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.259 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.259 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.283 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.283 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.322 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.322 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.361 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.361 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.389 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.389 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.410 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.410 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.450 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.450 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.479 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.479 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.511 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.511 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.549 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.549 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.581 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.581 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.609 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.609 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.627 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.647 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 77 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.651 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.651 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.659 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 79 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.660 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.660 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8192 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.663 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 81 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.664 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.664 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (184320 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.870 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 92 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.871 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.871 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.872 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 97 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.873 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.873 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.874 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 95 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.875 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.875 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (851968 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.876 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 98 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.876 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.876 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (778240 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.878 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 91 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.878 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.878 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (778240 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.880 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 93 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.880 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.880 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (634880 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.882 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 91 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:00.883 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 98 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:00.884 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:00.884 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:00.885 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:00.984 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 101 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.985 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.985 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.986 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 106 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.987 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.987 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.989 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 104 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.990 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.990 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (851968 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.991 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 107 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.992 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.992 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (778240 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.993 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 100 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.994 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.994 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (778240 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.995 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 103 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.996 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.996 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (634880 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:00.997 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 105 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:00.998 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:00.998 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (684032 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.001 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 100 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:01.002 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 107 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:01.003 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 106 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:01.003 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 101 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:01.004 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:01.051 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 109 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.052 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.052 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.054 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 113 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.054 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.054 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (1048576 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.056 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 111 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.057 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.057 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (851968 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.058 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 116 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.059 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.059 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (778240 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.060 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 108 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.061 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.061 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (778240 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.062 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 110 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.063 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.063 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (634880 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.064 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 112 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.065 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.065 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (618496 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.067 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 108 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:01.068 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 116 plano 0 por WindowServer[159], valid 2, +0xc 3, +0x10 3
+2026-12-23 19:40:01.069 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 113 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:01.069 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 109 plano 0 por WindowServer[159], valid 2, +0xc 2, +0x10 2
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:01.070 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:01.112 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.112 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (98304 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.155 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 123 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.155 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.155 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (217088 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.156 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 118 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.157 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.157 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (352256 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.158 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 120 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.159 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.159 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4132864 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.162 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 121 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.162 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.162 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (430080 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.164 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 119 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.164 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.164 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (634880 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.169 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 100 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.170 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 107 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:01.171 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 106 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 101 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:01.172 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.172 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.184 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 106 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:01.184 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 101 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:01.194 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 106 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:01.194 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 101 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:01.206 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 106 plano 0 por WindowServer[159], valid 2, +0xc 7, +0x10 7
+2026-12-23 19:40:01.206 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 101 plano 0 por WindowServer[159], valid 2, +0xc 7, +0x10 7
+2026-12-23 19:40:01.213 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 106 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:01.214 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 101 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:01.221 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 134 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.222 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.222 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (217088 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.223 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 127 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.224 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.224 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (352256 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.225 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 133 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.225 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.225 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4132864 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.228 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 128 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.228 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.228 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (634880 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:01.232 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 91 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.233 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 98 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:01.234 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.234 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.234 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:01.234 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:01.235 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:01.235 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:01.235 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:01.235 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:01.235 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:01.235 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:01.235 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:01.235 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:01.246 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:01.246 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:01.246 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x5c00000000 0x2
+2026-12-23 19:40:01.246 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x5c00000000 0x7500
+2026-12-23 19:40:01.253 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:01.254 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:01.265 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 7, +0x10 7
+2026-12-23 19:40:01.266 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 7, +0x10 7
+2026-12-23 19:40:01.273 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:01.274 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:01.283 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 9, +0x10 9
+2026-12-23 19:40:01.284 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 9, +0x10 9
+2026-12-23 19:40:01.294 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 10, +0x10 10
+2026-12-23 19:40:01.294 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 10, +0x10 10
+2026-12-23 19:40:01.306 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 11, +0x10 11
+2026-12-23 19:40:01.306 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 11, +0x10 11
+2026-12-23 19:40:01.314 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 12, +0x10 12
+2026-12-23 19:40:01.314 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 12, +0x10 12
+2026-12-23 19:40:01.324 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 13, +0x10 13
+2026-12-23 19:40:01.324 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 13, +0x10 13
+2026-12-23 19:40:01.336 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 14, +0x10 14
+2026-12-23 19:40:01.337 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 14, +0x10 14
+2026-12-23 19:40:01.344 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 15, +0x10 15
+2026-12-23 19:40:01.344 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 15, +0x10 15
+2026-12-23 19:40:01.354 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 16, +0x10 16
+2026-12-23 19:40:01.354 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 16, +0x10 16
+2026-12-23 19:40:01.366 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 97 plano 0 por WindowServer[159], valid 2, +0xc 17, +0x10 17
+2026-12-23 19:40:01.367 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 92 plano 0 por WindowServer[159], valid 2, +0xc 17, +0x10 17
+2026-12-23 19:40:01.374 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 100 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:01.374 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 107 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:01.376 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 106 plano 0 por WindowServer[159], valid 2, +0xc 10, +0x10 10
+2026-12-23 19:40:01.376 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 101 plano 0 por WindowServer[159], valid 2, +0xc 10, +0x10 10
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:01.377 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:01.435 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 108 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.436 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 116 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:01.437 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 113 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.438 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 109 plano 0 por WindowServer[159], valid 2, +0xc 4, +0x10 4
+2026-12-23 19:40:01.438 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:01.438 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:01.482 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 136 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:01.483 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:01.483 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:02.445 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 137 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:02.447 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:02.447 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (5300224 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:02.453 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 108 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:02.454 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 116 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:02.454 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 113 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:02.455 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 109 plano 0 por WindowServer[159], valid 2, +0xc 5, +0x10 5
+2026-12-23 19:40:03.424 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 108 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:03.424 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 116 plano 0 por WindowServer[159], valid 2, +0xc 7, +0x10 7
+2026-12-23 19:40:03.425 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 113 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 109 plano 0 por WindowServer[159], valid 2, +0xc 6, +0x10 6
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:03.426 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:03.427 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:03.427 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8927104 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:03.434 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:03.434 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (18416064 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:03.451 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 108 plano 0 por WindowServer[159], valid 2, +0xc 7, +0x10 7
+2026-12-23 19:40:03.451 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 116 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:03.452 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 113 plano 0 por WindowServer[159], valid 2, +0xc 7, +0x10 7
+2026-12-23 19:40:03.452 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 109 plano 0 por WindowServer[159], valid 2, +0xc 7, +0x10 7
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:03.453 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:04.444 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 108 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:04.444 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 116 plano 0 por WindowServer[159], valid 2, +0xc 9, +0x10 9
+2026-12-23 19:40:04.445 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 113 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:04.445 Df kernel[0:33a] (NVGAccelerator) NVGA: diag tile upload: superficie 109 plano 0 por WindowServer[159], valid 2, +0xc 8, +0x10 8
+2026-12-23 19:40:07.711 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 32 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:07.716 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:07.716 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (8294400 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:07.735 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:07.736 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:07.736 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (53248 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:07.736 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:07.736 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (57344 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:07.860 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x2f00000001 0x2
+2026-12-23 19:40:07.860 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x2f00000001 0x7600
+2026-12-23 19:40:09.209 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 146 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:09.209 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:09.209 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:09.610 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 149 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:09.611 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:09.611 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:12.410 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 153 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:12.411 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:12.411 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:15.381 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: page-on over an imported plane (grants|scanout<<8, count) 0x7c00000000 0x2
+2026-12-23 19:40:15.381 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x7c00000000 0x7700
+2026-12-23 19:40:19.625 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 32 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:19.627 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:19.627 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:19.631 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (4096 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:19.631 Df kernel[0:33a]          com.theformidable.xnu-nvg.NVGAccelerator(620.85.2)[57903D40-9755-3765-A852-10D9F933534C]@0xffffff7f97177000->0xffffff7f971b7fff
+2026-12-23 19:40:19.631 Df kernel[0:33a] (NVGAccelerator) NVGA: host pages of a plane (53248 bytes) not wired for writing: copied through staging
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:19.809 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2
+2026-12-23 19:40:20.005 Df kernel[0:33a] (NVGAccelerator) NVGA: A4: superficie 136 plano 0: el id es de otra IOSurface ahora; plano viejo retirado
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4c00000000 0x1
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4c00000000 0x2
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x600000000 0x1
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x600000000 0x2
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0xb400000000 0x1
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0xb400000000 0x2
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4a00000000 0x1
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4a00000000 0x2
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA: diag: CPU write of a tile not uploaded again (valid, why) 0x4600000000 0x1
+2026-12-23 19:40:20.022 Df kernel[0:33a] (NVGAccelerator) NVGA:   ... b 0x4600000000 0x2

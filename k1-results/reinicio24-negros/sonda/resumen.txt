@@ -1,0 +1,7 @@
+sonda1 lineas=350 upload=8 dirty=7 rechazadas=122 pageon_importado=3 sin_pageoff=0 grande=0
+sonda2 lineas=331 upload=9 dirty=9 rechazadas=98 pageon_importado=4 sin_pageoff=1 grande=0
+sonda3 lineas=305 upload=8 dirty=7 rechazadas=98 pageon_importado=3 sin_pageoff=1 grande=0
+strata1 lineas=1406 upload=33 dirty=13 rechazadas=620 pageon_importado=4 sin_pageoff=1 grande=0
+strata2 lineas=1938 upload=77 dirty=38 rechazadas=782 pageon_importado=6 sin_pageoff=1 grande=0
+strata3 lineas=615 upload=81 dirty=3 rechazadas=178 pageon_importado=4 sin_pageoff=1 grande=0
+strata4 lineas=565 upload=84 dirty=4 rechazadas=163 pageon_importado=4 sin_pageoff=1 grande=0
