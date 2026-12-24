@@ -34,7 +34,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Recuperación del escritorio tras un fallo de GPU | sin probar |
 | Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) y CUPTI | sin resolver |
 
-- **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)).
+- **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental.
 - **Sin validar físicamente** (falta hardware o prueba): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head y multi-GPU.
 - En reinicio17 se probaron tile shading (también MSAA), convolución de MPSGraph (15/15) y las siete librerías CUDA opcionales con una prueba básica ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)).
 - Durante el arranque se ve negro, sin la manzana: el RM no entrega pantalla de arranque.
