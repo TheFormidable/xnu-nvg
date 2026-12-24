@@ -3,6 +3,9 @@
 Sin los registros del Mac (`k1-results/pruebas/audio-hdmi-*`) la causa no está demostrada. Los dos fallos tienen en
 común que AppleHDAController arranca sobre la función 1 de la GPU. Los pasos son los de `debug.nmhda_on`.
 
+**24-dic, reinicio26: resuelto en la práctica.** Con INTx los 4 pasos pasan y se oye por el monitor. Lo de abajo
+queda como registro de la investigación.
+
 ## Descartado por el código
 - **NVGFramebuffer**: dejó de buscar NMHDA a los 12 s de arrancar; no participó en la activación tardía.
 - **Activar tarde o desde el sysctl**: solo hace `registerService` asíncrono; el enganche es el mismo que en el

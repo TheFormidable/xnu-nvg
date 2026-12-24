@@ -11,7 +11,7 @@ Base instalada: reinicio25 (`b86ce3c4`). reinicio26 está en `build/reinicio26-u
 - Tanda completa: 82 PASS, 1 FAIL (`mpslanczos`), 12 SKIP. `test_core.sh` PASS.
 - Pantalla apagada y encendida 3/3, gamma por CoreGraphics (la tabla de la tarjeta sigue apagada sin `nvgfbgamma=1`), vídeo H.264 y HEVC en QuickTime, 99 → 60 → 99 Hz: PASS, 0 Xid, 0 `hash_mismatch`, WindowServer sin reiniciarse.
 - **Por investigar:** convertir a HEVC con `avconvert` falla al 0 % (-11800 / -16103) justo tras registrarse el codificador HEVC de NVGVideo.
-- **Audio HDMI: funciona** (4 pasos de `tools/pruebas/audio.sh` sin cuelgue; se oyó por el monitor). Encenderlo por defecto lo decide el hilo de audio.
+- **Audio HDMI: funciona** (4 pasos de `tools/pruebas/audio.sh` sin cuelgue; se oyó por el monitor).
 - Recuperación de la GPU: **prueba no válida** (`k1-results/reinicio26-post/recuperacion`): el cierre de sesión no reinició WindowServer, así que nunca leyó `NVG_RECOVER=1`. Aparte: sin recuperación (el defecto), un Xid en WindowServer deja la pantalla negra hasta que muere el loginwindow viejo (unos 7 min). Repetir con el guion arreglado.
 - Para el paquete siguiente también: `303810d1` (air2nvvm, `mpslanczos`; CI en verde). Validar con la sonda de la tanda 50 → «MPSLANCZOS PASS».
 - Dormir y despertar (`k1-results/reinicio26-post/sueno`): 2 reposos S3 registrados (Isaac hizo 3; uno no llegó a S3), GPU bien las dos veces (0 Xid, mismo WindowServer). El ratón USB no volvió solo la primera vez y sí la segunda (XHCI de AMD, no el driver). NVGA llena el registro con «diag: CPU write of a tile not uploaded again».
@@ -37,7 +37,7 @@ Volver a reinicio25 (o `~/Desktop/volver25.command`):
 - Mientras tanto, sin HDR Pantallas carga (`sinpantalla`).
 - reinicio26 con HDR: Pantallas seguía sin cargar (ningún modo con Default, `k1-results/reinicio26-post`). NVGFB ya no rechaza la copia HDR10 del modo nativo: la lista EN LUGAR del modo simple y le pone Default (como la referencia). Sin `hdr` no cambia nada. Prueba de host y sintaxis en verde; **hipótesis sin validar** (Pantallas carga; mirar que la imagen a 1080p60 no salga lavada).
 - NVGFB: en un escritorio HiDPI el cursor de hardware se escala (tamaño, punto activo y posición) al raster, como la referencia (#759). Sin HiDPI no cambia nada. Prueba de host `test_gc`; sin validar en pantalla (en 1080p solo con `hidpi`: mirar el tamaño del puntero y que el clic caiga donde apunta).
-- Instalar con `hdr` y sin `hidpi`. Audio HDMI (NMHDA, el de la base): solo con Isaac delante y por pasos con `tools/pruebas/audio.sh`; ya colgó el Mac una vez.
+- Instalar con `hdr` y sin `hidpi`. Audio HDMI: `tools/reinicio.sh instalar` deja `tools/install/nvg-audio.sh`, que lo enciende solo unos 30 s después de iniciar sesión. Comprobar: `tail /Library/Logs/xnvg-audio.log` → «audio HDMI encendido» y sonido por el monitor. Si el Mac se cuelga al encenderlo, no lo reintenta.
 - Dormir y despertar (`d0aa5a32`, `98de374a`): XnuNvgRM y NVGAccelerator deben entrar recompilados juntos (`compilar` ya lo hace). Pruebas de host en verde, sin validar físicamente. Prueba con Isaac delante: `docs/DORMIR-REVISION.md`, «Prueba en el Mac».
 - Troceo de NVGA y NVGFB en `.inc` (`4ff449eb`, `bae89de4`), sin cambio de conducta: validar con arranque y Pantallas como antes.
 - Captura sin cerrojo (A1): sigue apagada; se valida con el boot-arg `nvgapounlocked=1` y `tools/tanda/38-acc-captura.sh`.
@@ -55,9 +55,9 @@ Volver a reinicio25 (o `~/Desktop/volver25.command`):
 2. Base: hashes, boot-args (`nvgfbhdr=1`, `revcpu=0`), Xid, pánicos, `hash_mismatch`, «live kernel mapping» (en reinicio25: 64, todas al arrancar).
 3. Ajustes → Pantallas con HDR.
 4. Tanda completa (`NVG_TANDA_NO_DPMS=1`, con cerrojo), incluida la sonda `mpslanczos`.
-5. Solo con Isaac delante: dormir y despertar, recuperación de la GPU, audio HDMI. No Man's Sky con MetalFX con su sí.
+5. Solo con Isaac delante: dormir y despertar (también con el audio HDMI), recuperación de la GPU. No Man's Sky con MetalFX con su sí.
 
-Siguen apagados o sin probar: HiDPI, audio HDMI, `debug.nvga_seedorder`. CUDA y Basalt en pausa.
+Siguen apagados o sin probar: HiDPI, `debug.nvga_seedorder`. CUDA y Basalt en pausa.
 
 ## Probado en reinicio25 (24-dic)
 

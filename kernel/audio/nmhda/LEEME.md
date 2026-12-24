@@ -6,6 +6,6 @@ debug.nmhda_on=1` (sonda), `=2` (arranca el controlador), `=3` (anuncia el enlac
 `tools/pruebas/audio.sh`. Cada paso queda en NVRAM (`nvram nmhda-crumb`), que sobrevive a un cuelgue. No hay forma
 de volver atrás sin reiniciar, ni un tiempo límite que salve de un cuelgue de hardware. Causa del cuelgue del 22-dic
 (activación de una vez): desconocida. Sin arranque automático hasta probarlo.
-En los paquetes desde reinicio19 va la versión con INTx (NMHDA 509e70af) y NVGFramebuffer reintenta el servicio; carga sin activar.
+En los paquetes desde reinicio19 va la versión con INTx (NMHDA 509e70af) y NVGFramebuffer reintenta el servicio; carga sin activar. Validado físicamente en reinicio26. `tools/install/nvg-audio.sh` da los 4 pasos solo tras iniciar sesión (apagarlo: `nvgaudio=0`).
 Compilar: `./build.sh <Lilu DEBUG .kext> <MacKernelSDK> <salida>`. Instalar: OpenCore, después de Lilu y AppleALC;
 desactivar SimpleHDA (reinicio16). Diagnóstico: `sysctl debug.nmhda`.

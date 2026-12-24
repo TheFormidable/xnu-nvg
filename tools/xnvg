@@ -260,6 +260,7 @@ quitar() {
     if quiere "${XNVG_BORRAR_CUDA:-}" "¿Borrar también CUDA ($UH/xnu-nvg-motores/xnu-nvg, ~13 GB)?"; then rm -rf "$UH/xnu-nvg-motores/xnu-nvg"
     else echo "CUDA sigue en $UH/xnu-nvg-motores."; fi
   fi
+  [ ! -f "$X/tools/install/nvg-audio.sh" ] || bash "$X/tools/install/nvg-audio.sh" remove >/dev/null || queda "el encendido del audio HDMI sigue"
   rm -f /usr/local/bin/xnvg; [ -f "$ST" ] && mv "$ST" "$ST.quitado"
   if [ $mal = 0 ]; then echo "${G}XNVG QUITADO.${N} Reinicia. (Copias de seguridad en $S.)"
   else echo "${A}XNVG quitado a medias:${N} mira los AVISO de arriba."; return 1; fi

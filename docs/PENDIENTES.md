@@ -6,7 +6,7 @@ decisiones en [DECISIONES-22DIC.md](DECISIONES-22DIC.md) y la lista antigua en [
 Arranque actual: reinicio25 (b86ce3c4, 620.85.02). Tanda 82/0/12, 0 Xid; CUDA (ejemplo y `test-backend-ops` 24 832/24 832).
 
 **Fallos abiertos:**
-- **Cuelgue del Mac al activar NMHDA** (audio HDMI, reinicio17, 08:27Z, `debug.nmhda_on=1`). Fuera de la v0.1.0 (5db038b6) y de reinicio18; el arreglo (INTx en vez de MSI, 6ac693b7) va instalado desde reinicio19 y carga sin activar. Falta probar la activación por pasos con Isaac delante (`tools/pruebas/audio.sh`); que MSI causara el cuelgue no está demostrado. El sonido por HDMI sigue sin funcionar.
+- **Audio HDMI: validado físicamente** en reinicio26 (24-dic): los 4 pasos con INTx (NMHDA 509e70af) sin cuelgue y sonido por el MSI MP242L. Desde el paquete siguiente se enciende solo tras iniciar sesión (`tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: ese encendido automático, y dormir/despertar con el audio encendido. El cuelgue de reinicio17 era con MSI; que MSI fuera la causa no está demostrado.
 
 ## Para el 100 % (comparación del 24-dic, sin CUDA)
 
@@ -18,7 +18,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 
 | N.º | Qué falta | Quién lo tiene | Hilo |
 |---|---|---|---|
-| 1 | Sonido por HDMI (NMHDA apagado desde el cuelgue) | referencia, Linux, Windows | Completar audio HDMI y pantalla |
+| 1 | Audio HDMI: encendido automático y dormir/despertar con audio, sin validar físicamente (el sonido ya funciona) | referencia, Linux, Windows | Completar audio HDMI y pantalla |
 | 2 | Pantallas con HDR (812ae2d0 sin probar), HDR10 y HiDPI. El cursor en HiDPI (referencia #759) ya se escala en tamaño y posición; sin validar en pantalla | referencia, Linux, Windows | Completar audio HDMI y pantalla |
 | 3 | Dormir y despertar el Mac: el código está en NVGRM y NVGFB, sin validar. La referencia además abre en NVAccel una "ventana de sueño" (los page-off conservan la VRAM) que no vemos en `kernel/accel`: revisar en la nube (`docs/SLEEP-WAKE.md` de la referencia) | referencia (validado en una RTX 5050), fork, Linux, Windows | Arreglar dormir y despertar (compuerta de sueño: d0aa5a32, sin validar) |
 | 4 | Recuperación de WindowServer tras un fallo de la GPU | referencia, Linux, Windows | Recuperar la GPU tras un fallo real |
@@ -62,7 +62,7 @@ Después del reinicio (chocan con lo que va en el paquete o no se pueden verific
 | Limpieza PC2 (con PA6 paso 2), PC10 y PC11 (troceo de `NVGFramebuffer.cpp` y `nvga_present.cpp` hecho el 24-dic, sin validar físicamente) | Auditar y refactorizar todo el driver |
 | RTD3/GC6 y ACPI (PB20), P3 | sin hilo |
 
-Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safari y el arreglo de NMHDA ya están escritos.
+Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safari y el encendido automático del audio ya están escritos.
 
 ## Tras el diagnóstico de RAM
 
@@ -82,7 +82,7 @@ El diagnóstico de Windows y la prueba por CPU no dieron errores ([PROXIMO-PAQUE
 | Ajustes → Pantallas con HDR | 78ab027b no bastó en reinicio25; 812ae2d0 va en el próximo paquete |
 | Cuadros negros en Strata | sin causa |
 | Carga grande de RAM en reinicio25 | sin hacer |
-| NMHDA y sonido por HDMI | arreglo ya instalado; activar por pasos (`audio.sh`) con Isaac |
+| Audio HDMI automático y dormir/despertar con audio | comprobar tras el próximo reinicio |
 | Encender HiDPI (F7) y recuperación en WindowServer; validar HDR10 (encendido) | con Isaac |
 | Repetir la tanda CUDA completa y DPMS en este arranque | |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | programado y compilado en el Mac de GitHub, no validado |

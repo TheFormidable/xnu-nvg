@@ -97,6 +97,8 @@ AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda")
 sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "nvgfbbpc=10 revcpu=0${PAN:+ $PAN}" "$V" || die "USB (k1_usb)"
 sudo tools/install/b2_usb.sh "$V" || die "USB (b2_usb)"
 sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
+# HDMI audio on by itself once the desktop is up (NMHDA stays inert at boot); validated by hand on reinicio26
+sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
 # Safari/WebKit copy of the bundle: optional, never fatal. "vuelta" removes it; a copy already there is refreshed.
 S=metal/install/nvgmetal_safari.sh
 if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safari no se pudo quitar (sudo $X/$S remove)"

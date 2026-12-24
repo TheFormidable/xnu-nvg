@@ -32,7 +32,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Cierres de Brave y Terminal (23-dic) | copia dañada en RAM de un bloque de la caché del sistema; causa sin demostrar. reinicio25 cierra dos huecos del driver; falta la prueba con carga grande de RAM |
 | Cambio de Hz o resolución, gamma y vídeo a ojo | sin probar desde reinicio24 |
 | HiDPI | apagado, sin probar |
-| Audio HDMI | apagado; el sonido no funciona |
+| Audio HDMI | funciona (reinicio26, activado a mano); el encendido automático, sin validar físicamente |
 | Recuperación del escritorio tras un fallo de GPU | sin probar |
 | Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) | sin resolver |
 | CUPTI (perfilado CUDA) | causa muy probable hallada (la versión 12.9 no conoce la RTX 5050); la 13.0.85 está preparada con `NVG_TOOLKIT_CUPTI=13`, no validada físicamente ([CUDA-UVM](docs/CUDA-UVM.md)) |
