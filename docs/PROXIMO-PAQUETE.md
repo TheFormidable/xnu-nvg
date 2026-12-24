@@ -18,6 +18,7 @@ Base: reinicio24 (`f150e897`), instalado. reinicio25 está en `build/reinicio25-
 - Recuperación de la GPU (`bfef4c0e`, NVG_GATE): `metal/core/test_core.sh`; en tarjeta se valida al probar la recuperación, con Isaac delante.
 - Safari (`37d128be`, método 264): `sudo metal/install/nvgmetal_safari.sh install` y abrir una página WebGL. Pide Filesystem Protections apagadas: opcional y aparte, lo decide Isaac.
 - Fuera de este paquete: aviso de sincronización en `test_pkg_textures` (lo mira NVGMetal) y limpieza PC2/PC10/PC11.
+- UVM (`173d45c3`, en XnuNvgRM): retiene las páginas de los semáforos de CUDA mientras estén mapeadas. Pruebas de host en verde, sin validar físicamente; se valida con el ejemplo de CUDA y `test-backend-ops` cuando CUDA salga de la pausa (0 Xid, sin avisos «ukc:»).
 
 ## Probado en reinicio25 (24-dic)
 
