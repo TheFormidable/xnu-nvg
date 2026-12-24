@@ -1,0 +1,706 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-24 17:23:56.412 E  WindowServer[159:d8ed] [com.apple.SkyLight:default] Detected command buffer completion failure.  Error code = 0xb
+2026-12-24 17:23:56.412 E  WindowServer[159:d8ed] [com.apple.coreanimation:Metal] MTLCommandBuffer 0x600002e5dcb0, protection 0x0, label (null), error = the GPU device was lost (a GPU fault ended this process's channel; see the kernel log for the Xid)
+2026-12-24 17:23:56.415 E  WindowServer[159:ecfe] [com.apple.SkyLight:default] Detected command buffer completion failure.  Error code = 0xb
+2026-12-24 17:23:56.416 E  WindowServer[159:ecfe] [com.apple.SkyLight:default] Detected command buffer completion failure.  Error code = 0xb
+2026-12-24 17:23:56.416 E  WindowServer[159:ecfe] [com.apple.coreanimation:Metal] MTLCommandBuffer 0x600002ecc480, protection 0x0, label (null), error = the GPU device was lost (a GPU fault ended this process's channel; see the kernel log for the Xid)
+2026-12-24 17:23:56.604 Df kernel[0:341] (NVGAccelerator) NVGA: hold: task closed before completion; retained 0x100000000 0x1314f
+2026-12-24 17:23:56.604 Df kernel[0:341] (NVGAccelerator) NVGA: hold: task closed before completion; retained 0x500000000 0x13150
+2026-12-24 17:23:56.605 Df kernel[0:341] (NVGAccelerator) NVGA: hold: task closed before completion; retained 0x500000000 0x13151
+2026-12-24 17:23:56.688 E  WindowServer[9580:f5b9] [com.apple.defaults:User Defaults] All kCFPreferencesCurrentUser domains in this process will be volatile, because homeDirPath starts with /var/empty
+2026-12-24 17:23:56.695 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x00000000 main in CGXConstructVirtualFramebuffer 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1ce3	CGXConstructVirtualFramebuffer + 2080
+	2  	    0x7ff813db13e2	CGXConstructVirtualFramebufferSet + 411
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e5eb86	displayDidCreateSessionProc + 9
+	5  	    0x7ff8179ff3a0	(anonymous namespace)::ServerNotifier::invoke_callbacks(unsigned int, void*, unsigned long) const + 352
+	6  	    0x7ff8179feb57	WSPostLocalNotification + 46
+	7  	    0x7ff817a1edd9	createSessionWithOwner(__CFDictionary const*, CGXCredentials, void*, unsigned int, bool, unsigned int, unsigned int*) + 838
+	8  	    0x7ff817b0ec2f	WSInitialize + 3564
+	9  	    0x7ff817c41641	SLXServer + 1309
+	10 	       0x1088176d1	11  WindowServer                        0x00000001088176d1 WindowServer + 1745
+	11 	    0x7ff811861530	start + 3056
+2026-12-24 17:23:56.696 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting main display 0x00000000 offline 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1b64	CGXConstructVirtualFramebuffer + 1697
+	2  	    0x7ff813db13e2	CGXConstructVirtualFramebufferSet + 411
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e5eb86	displayDidCreateSessionProc + 9
+	5  	    0x7ff8179ff3a0	(anonymous namespace)::ServerNotifier::invoke_callbacks(unsigned int, void*, unsigned long) const + 352
+	6  	    0x7ff8179feb57	WSPostLocalNotification + 46
+	7  	    0x7ff817a1edd9	createSessionWithOwner(__CFDictionary const*, CGXCredentials, void*, unsigned int, bool, unsigned int, unsigned int*) + 838
+	8  	    0x7ff817b0ec2f	WSInitialize + 3564
+	9  	    0x7ff817c41641	SLXServer + 1309
+	10 	       0x1088176d1	11  WindowServer                        0x00000001088176d1 WindowServer + 1745
+	11 	    0x7ff811861530	start + 3056
+2026-12-24 17:23:56.696 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x41dc9d00 main in CGXMainDisplayDevice 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813e5b8d4	CGXMainDisplayDevice + 577
+	2  	    0x7ff813e37161	CGXFullScreenAppIsRunning + 9
+	3  	    0x7ff817c19ba3	eventDidCreateSessionProc(CGSNotificationType, void*, unsigned int, void*) + 83
+	4  	    0x7ff8179ff3a0	(anonymous namespace)::ServerNotifier::invoke_callbacks(unsigned int, void*, unsigned long) const + 352
+	5  	    0x7ff8179feb57	WSPostLocalNotification + 46
+	6  	    0x7ff817a1edd9	createSessionWithOwner(__CFDictionary const*, CGXCredentials, void*, unsigned int, bool, unsigned int, unsigned int*) + 838
+	7  	    0x7ff817b0ec2f	WSInitialize + 3564
+	8  	    0x7ff817c41641	SLXServer + 1309
+	9  	       0x1088176d1	10  WindowServer                        0x00000001088176d1 WindowServer + 1745
+	10 	    0x7ff811861530	start + 3056
+2026-12-24 17:23:56.708 E  WindowServer[9580:f5b7] [com.apple.CFBundle:loading] Cannot find executable for CFBundle/CFPlugIn 0x6000017c40e0 </System/Library/HIDPlugins/AppleSPUHIDStatistics.plugin> (not loaded)
+2026-12-24 17:23:56.708 E  WindowServer[9580:f5b7] [com.apple.CFBundle:plugin] Cannot find function pointer AppleSPUHIDStatisticsFactory for factory <CFUUID 0x600002ec03a0> 75F07127-BB06-490A-B1B9-81AE65DF0646 in CFBundle/CFPlugIn 0x6000017c40e0 </System/Library/HIDPlugins/AppleSPUHIDStatistics.plugin> (not loaded)
+2026-12-24 17:23:56.714 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDSessionFilterCreateWithClass Failed to initialize filter
+2026-12-24 17:23:56.714 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDSessionFilterCreateWithClass failed for bundle {
+    BuildMachineOSBuild = 23A344014;
+    CFBundleDevelopmentRegion = en;
+    CFBundleExecutable = HIDRMSessionFilter;
+    CFBundleIdentifier = "com.apple.HIDRMSessionFilter";
+    CFBundleInfoDictionaryVersion = "6.0";
+    CFBundleName = HIDRMSessionFilter;
+    CFBundleNumericVersion = 16809984;
+    CFBundlePackageType = BNDL;
+    CFBundleShortVersionString = "1.0";
+    CFBundleSupportedPlatforms =     (
+        MacOSX
+    );
+    CFBundleVersion = 1;
+    DTCompiler = "com.apple.compilers.llvm.clang.1_0";
+    DTPlatformBuild = 24H225;
+    DTPlatformName = macosx;
+    DTPlatformVersion = "15.8";
+    DTSDKBuild = 24H225;
+    DTSDKName = "macosx15.8.internal";
+    DTXcode = 1630;
+    DTXcodeBuild = 16E6052g;
+    LSMinimumSystemVersion = "15.8";
+    NSPrincipalClass = HIDRMSessionFilter;
+}
+2026-12-24 17:23:56.725 E  WindowServer[9580:f5bc] [com.apple.CoreRCPlugin:default] Failed to add IOAVVideoInterface matching notification for analytics 0xe00002c2
+2026-12-24 17:23:56.727 E  WindowServer[9580:f5b7] [com.apple.CFBundle:plugin] AddInstanceForFactory: No factory registered for id <CFUUID 0x600002ee8fc0> 13AA9C44-6F1B-11D4-907C-0005028F18D5
+2026-12-24 17:23:56.744 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-24 17:23:56.744 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+    BuildMachineOSBuild = 23A344014;
+    CFBundleDevelopmentRegion = en;
+    CFBundleExecutable = HIDRMServiceFilter;
+    CFBundleIdentifier = "com.apple.HIDRMServiceFilter";
+    CFBundleInfoDictionaryVersion = "6.0";
+    CFBundleName = HIDRMServiceFilter;
+    CFBundleNumericVersion = 16809984;
+    CFBundlePackageType = BNDL;
+    CFBundleShortVersionString = "1.0";
+    CFBundleSupportedPlatforms =     (
+        MacOSX
+    );
+    CFBundleVersion = 1;
+    DTCompiler = "com.apple.compilers.llvm.clang.1_0";
+    DTPlatformBuild = 24H225;
+    DTPlatformName = macosx;
+    DTPlatformVersion = "15.8";
+    DTSDKBuild = 24H225;
+    DTSDKName = "macosx15.8.internal";
+    DTXcode = 1630;
+    DTXcodeBuild = 16E6052g;
+    LSMinimumSystemVersion = "15.8";
+    Matching =     {
+        Transport = USB;
+    };
+    NSPrincipalClass = HIDRMServiceFilter;
+}
+2026-12-24 17:23:56.748 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-24 17:23:56.748 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+    BuildMachineOSBuild = 23A344014;
+    CFBundleDevelopmentRegion = en;
+    CFBundleExecutable = HIDRMServiceFilter;
+    CFBundleIdentifier = "com.apple.HIDRMServiceFilter";
+    CFBundleInfoDictionaryVersion = "6.0";
+    CFBundleName = HIDRMServiceFilter;
+    CFBundleNumericVersion = 16809984;
+    CFBundlePackageType = BNDL;
+    CFBundleShortVersionString = "1.0";
+    CFBundleSupportedPlatforms =     (
+        MacOSX
+    );
+    CFBundleVersion = 1;
+    DTCompiler = "com.apple.compilers.llvm.clang.1_0";
+    DTPlatformBuild = 24H225;
+    DTPlatformName = macosx;
+    DTPlatformVersion = "15.8";
+    DTSDKBuild = 24H225;
+    DTSDKName = "macosx15.8.internal";
+    DTXcode = 1630;
+    DTXcodeBuild = 16E6052g;
+    LSMinimumSystemVersion = "15.8";
+    Matching =     {
+        Transport = USB;
+    };
+    NSPrincipalClass = HIDRMServiceFilter;
+}
+2026-12-24 17:23:56.750 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-24 17:23:56.750 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+    BuildMachineOSBuild = 23A344014;
+    CFBundleDevelopmentRegion = en;
+    CFBundleExecutable = HIDRMServiceFilter;
+    CFBundleIdentifier = "com.apple.HIDRMServiceFilter";
+    CFBundleInfoDictionaryVersion = "6.0";
+    CFBundleName = HIDRMServiceFilter;
+    CFBundleNumericVersion = 16809984;
+    CFBundlePackageType = BNDL;
+    CFBundleShortVersionString = "1.0";
+    CFBundleSupportedPlatforms =     (
+        MacOSX
+    );
+    CFBundleVersion = 1;
+    DTCompiler = "com.apple.compilers.llvm.clang.1_0";
+    DTPlatformBuild = 24H225;
+    DTPlatformName = macosx;
+    DTPlatformVersion = "15.8";
+    DTSDKBuild = 24H225;
+    DTSDKName = "macosx15.8.internal";
+    DTXcode = 1630;
+    DTXcodeBuild = 16E6052g;
+    LSMinimumSystemVersion = "15.8";
+    Matching =     {
+        Transport = USB;
+    };
+    NSPrincipalClass = HIDRMServiceFilter;
+}
+2026-12-24 17:23:56.751 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-24 17:23:56.751 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+    BuildMachineOSBuild = 23A344014;
+    CFBundleDevelopmentRegion = en;
+    CFBundleExecutable = HIDRMServiceFilter;
+    CFBundleIdentifier = "com.apple.HIDRMServiceFilter";
+    CFBundleInfoDictionaryVersion = "6.0";
+    CFBundleName = HIDRMServiceFilter;
+    CFBundleNumericVersion = 16809984;
+    CFBundlePackageType = BNDL;
+    CFBundleShortVersionString = "1.0";
+    CFBundleSupportedPlatforms =     (
+        MacOSX
+    );
+    CFBundleVersion = 1;
+    DTCompiler = "com.apple.compilers.llvm.clang.1_0";
+    DTPlatformBuild = 24H225;
+    DTPlatformName = macosx;
+    DTPlatformVersion = "15.8";
+    DTSDKBuild = 24H225;
+    DTSDKName = "macosx15.8.internal";
+    DTXcode = 1630;
+    DTXcodeBuild = 16E6052g;
+    LSMinimumSystemVersion = "15.8";
+    Matching =     {
+        Transport = USB;
+    };
+    NSPrincipalClass = HIDRMServiceFilter;
+}
+2026-12-24 17:23:56.753 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-24 17:23:56.753 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+    BuildMachineOSBuild = 23A344014;
+    CFBundleDevelopmentRegion = en;
+    CFBundleExecutable = HIDRMServiceFilter;
+    CFBundleIdentifier = "com.apple.HIDRMServiceFilter";
+    CFBundleInfoDictionaryVersion = "6.0";
+    CFBundleName = HIDRMServiceFilter;
+    CFBundleNumericVersion = 16809984;
+    CFBundlePackageType = BNDL;
+    CFBundleShortVersionString = "1.0";
+    CFBundleSupportedPlatforms =     (
+        MacOSX
+    );
+    CFBundleVersion = 1;
+    DTCompiler = "com.apple.compilers.llvm.clang.1_0";
+    DTPlatformBuild = 24H225;
+    DTPlatformName = macosx;
+    DTPlatformVersion = "15.8";
+    DTSDKBuild = 24H225;
+    DTSDKName = "macosx15.8.internal";
+    DTXcode = 1630;
+    DTXcodeBuild = 16E6052g;
+    LSMinimumSystemVersion = "15.8";
+    Matching =     {
+        Transport = USB;
+    };
+    NSPrincipalClass = HIDRMServiceFilter;
+}
+2026-12-24 17:23:56.754 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass Failed to initialize filter
+2026-12-24 17:23:56.754 E  WindowServer[9580:f5b7] [com.apple.iohid:default] IOHIDServiceFilterCreateWithClass failed for bundle {
+    BuildMachineOSBuild = 23A344014;
+    CFBundleDevelopmentRegion = en;
+    CFBundleExecutable = HIDRMServiceFilter;
+    CFBundleIdentifier = "com.apple.HIDRMServiceFilter";
+    CFBundleInfoDictionaryVersion = "6.0";
+    CFBundleName = HIDRMServiceFilter;
+    CFBundleNumericVersion = 16809984;
+    CFBundlePackageType = BNDL;
+    CFBundleShortVersionString = "1.0";
+    CFBundleSupportedPlatforms =     (
+        MacOSX
+    );
+    CFBundleVersion = 1;
+    DTCompiler = "com.apple.compilers.llvm.clang.1_0";
+    DTPlatformBuild = 24H225;
+    DTPlatformName = macosx;
+    DTPlatformVersion = "15.8";
+    DTSDKBuild = 24H225;
+    DTSDKName = "macosx15.8.internal";
+    DTXcode = 1630;
+    DTXcodeBuild = 16E6052g;
+    LSMinimumSystemVersion = "15.8";
+    Matching =     {
+        Transport = USB;
+    };
+    NSPrincipalClass = HIDRMServiceFilter;
+}
+2026-12-24 17:23:56.758 E  WindowServer[9580:f5c8] [com.apple.iohid:default] Unable to register display dim notification: 1001
+2026-12-24 17:23:56.838 E  WindowServer[9580:f5b7] [com.apple.defaults:User Defaults] All kCFPreferencesCurrentUser domains in this process will be volatile, because homeDirPath starts with /var/empty
+2026-12-24 17:23:56.839 Df WindowServer[9580:f5b7] [com.apple.GPUWrangler:default] (reg) gpu 0x5e4e flags 0x20 (DG) vid.did=10de.2d83 b:d:f=1:0:0 
+gpu 0x5e4e        pci 0x10000024a IOService:/AppleACPIPlatformExpert/PCI0@0/AppleACPIPCI/GPP0@1,1/IOPP/VGA@0
+gpu 0x5e4e       agdc 0x100000460     /NVGADeviceControl
+gpu 0x5e4e       gpuc 0x000000000 
+gpu 0x5e4e agdpclient 0x000000000 
+gpu 0x5e4e      accel 0x100000417     /NVGAccelerator
+gpu 0x5e4e      fb0:0 0x1000003fb     /XnuNvgRM/NVGDisplayDevice/NVGNVDAFramebuffer
+2026-12-24 17:23:56.847 Df kernel[0:f5b7] (NVGAccelerator) NVGA: pipe: mode change, 0 pending and 1 queued transactions completed without waiting
+2026-12-24 17:23:56.858 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x5200000000 0x2
+2026-12-24 17:23:56.859 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x5800000000 0x2
+2026-12-24 17:23:56.861 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x5d00000000 0x2
+2026-12-24 17:23:56.863 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x6400000000 0x2
+2026-12-24 17:23:56.876 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2100000000 0x2
+2026-12-24 17:23:56.877 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x2900000000 0x2
+2026-12-24 17:23:56.879 Df kernel[0:f5b7] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x3b00000000 0x2
+2026-12-24 17:23:56.898 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Error: No property 'FB_Triage', or property isn't a string.
+2026-12-24 17:23:56.898 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Error: Can't get value for key 'Triage'.
+2026-12-24 17:23:56.928 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_CRASH_LOG=1 from /Users/Shared/xnu-nvg/env.txt
+2026-12-24 17:23:56.928 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_HANG_TRACE=Claude Helper from /Users/Shared/xnu-nvg/env.txt
+2026-12-24 17:23:56.928 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: env NVG_RECOVER=1 from /Users/Shared/xnu-nvg/env.txt
+2026-12-24 17:23:56.928 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: crash log on (NVG_CRASH_LOG=1): SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT/SIGTRAP backtraces go to the unified log
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbfef0301 native=0xbfef0301 size=16 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20801701 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0300 cmd=0x800292 size=804 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0073 cmd=0x730101 size=2 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbfef0301 cmd=0x20800403 size=8 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc04846d2 ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc90046c8 ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d002e5 class=0x0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x204 size=4 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x301 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0x0 object=0xc1d002e6 class=0x0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e6 cmd=0x288 size=3076 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc0104629 ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x201 size=128 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x202 size=40 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc00446c9 ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc23046d7 ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x205 size=32 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_OBSERVED_DEVICE_NATIVE client=0xc1d002e5 native_object=0xbeef0003
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ADVANCED_DEVICE_NATIVE client=0xc1d002e5 native_object=0xbeef0003 va_size=0x10000000000
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xc1d002e5 object=0xbeef0003 class=0x80 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800280 object=0xbeef0003 native=0xbeef0003 size=4 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800280 size=4 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x202 size=40 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x201 size=128 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x202 size=40 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=12 0xc00446c9 ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0004 class=0x2080 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x205 size=32 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0003 object=0xbeef0073 class=0x73 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_LEGACY_FB_NATIVE rc=0 status=0x0 limit=0x1fd6fffff
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc360 class=0xc661 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0xd01 size=12 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x10000 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=1 guest_flags=0x0 hdevice=subdevice
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_UPDATE rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc028465e ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeefc660 class=0xc661 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0xd01 size=12 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x0 bytes=65536 identity_mismatch=0x0 linear_present=1
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=65536 address_present=1
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=65536 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x80180d size=12 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801806 size=192 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801301 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801701 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x800289 object=0xbeef0003 native=0xbeef0003 size=8 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800289 size=8 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801102 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x801104 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801823 size=420 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801801 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801801 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801301 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801315 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801315 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801352 object=0xbeef0004 native=0xbeef0004 size=32 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801352 size=32 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800142 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800142 size=4 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080012f size=1824 status=0x56
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800119 object=0xbeef0004 native=0xbeef0004 size=4 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800119 size=4 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801201 size=32 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801206 size=40 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x2080121b size=10264 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20801701 object=0xbeef0004 native=0xbeef0004 size=16 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20801701 size=16 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20808159 object=0xbeef0004 native=0xbeef0004 size=332 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20808159 size=332 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x20800102 object=0xbeef0004 native=0xbeef0004 size=588 rc=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800102 size=588 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0003 cmd=0x800292 size=804 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0x102 size=108 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef00de class=0xde status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0xd01 size=12 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8001 bytes=3184 identity_mismatch=0x0 linear_present=1
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=3184 address_present=1
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=3184 bar1=0 guest_flags=0x1 hdevice=subdevice
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0xbeef9960 class=0x9096 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #1: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x2010 limit=0xfff mapped=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #2: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 1 calls before (a refusal):
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=11 0xc0384627 rc=-1 errno=95
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #3: NVG_SYSMEM_RESULT rc=-1 object=0xbeef0014 flags=0x1010 limit=0xfff mapped=0 status=0x0
+2026-12-24 17:23:57.501 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #4: NVG_IOCTL fd=11 request=0xc0384627 rc=-1 guest_errno=95
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade: the 96 calls before (a refusal):
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_CONTROL_GENERIC cmd=0x90960107 object=0xbeef9960 native=0xbeef9960 size=56 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960106 size=12 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef9960 cmd=0x90960107 size=56 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x20000 offset=0x53f0000 memory=0x19 address=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xc00d attr=0x11000000 size=0x20000 free=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x20000 offset=0x4500000 memory=0xcaf00023 address=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x17000000 size=0x20000 free=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x20000 flags=0x0 dma=0xcaf00023 memory=0x19 at=0x4500000
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x1b address=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0xd01 size=12 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4520000 memory=0xcaf00024 address=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x110 dma=0xcaf00024 memory=0x1b at=0x4520000
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=1 rc=0 status=0x0 size=0x1000 offset=0x0 memory=0x1c address=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0x400d attr=0x2a800000 size=0x1000 free=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xc1d002e5 cmd=0xd01 size=12 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_RM_REPLY status=0x0 flags=0x8000 bytes=4096 identity_mismatch=0x0 linear_present=1
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAP_IOKIT_REPLY kr=0x0 bytes=4096 address_present=1
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_PERSISTENT_MAP_PREPARE rc=0 status=0x0 rm=1 io=1 bytes=4096 bar1=0 guest_flags=0x0 hdevice=subdevice
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc038464e ok
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_HEAP_EXTRA_NATIVE kind=2 rc=0 status=0x0 size=0x1000 offset=0x4530000 memory=0xcaf00025 address=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   heap32 fn=2 status=0x0 type=0 flags=0xa0000 attr=0x36800000 size=0x1000 free=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_WORKER_DMA_NATIVE rc=0 status=0x0 bytes=0x1000 flags=0x130 dma=0xcaf00025 memory=0x1c at=0x4530000
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   ioctl fd=10 0xc0404657 ok
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ICD_SEMAPHORE_NATIVE rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0x1d class=0xda status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_ICD_SEMAPHORE_CONTROL cmd=0xda0002 rc=0 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0x1d cmd=0xda0002 size=40 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAPPER_INPUT semaphore=semaphore queue=8192 notification=heap_physical offset=0x0 pad=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   NVG_MAPPER_NATIVE rc=0 status=0x0 queue=8192
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   alloc parent=0xbeef0004 object=0x1a class=0xfe status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade   control object=0xbeef0004 cmd=0x20800110 size=68 status=0x0
+2026-12-24 17:23:57.557 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal facade #5: NVG_VM_MMAP_FAILED length=0x2000 prot=0x7 flags=0x22 fd=-1 errno=22
+2026-12-24 17:23:57.683 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: sizes of type 1 at startup (MiB, p: no device address): 8:0 8p:0 16:0 16p:0 18:0 18p:0 32:0 32p:0 64:0 64p:0 96:0 96p:0
+2026-12-24 17:23:57.812 Df WindowServer[9580:f5e1] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: sizes of type 3 at startup (MiB, p: no device address): 8:0 8p:0 16:0 16p:0 18:0 18p:0 32:0 32p:0 64:0 64p:0 96:0 96p:0
+2026-12-24 17:23:57.859 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline cache /var/folders/zz/zyxvpxvq6csfxvn_n00000b000002r/C/WindowServer/com.theformidable.nvgmetal/pipelines/com.apple.WindowServer/0d018660de6395028de1c3ad181cfa2cde0eeaf961bbedd6c6eb7b105fa803e3: 2120 KiB
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes /var/folders/zz/zyxvpxvq6csfxvn_n00000b000002r/C/WindowServer/com.theformidable.nvgmetal/pipelines/com.apple.WindowServer/recipes.nvgrc: 459
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps argumentBuffersSupport(0) = 1
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps maxBufferLength(0) = 8546942976
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON1    YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON2    YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB               YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ICB_GPU           YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_COMMON3    YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_MAC2       YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FAMILY_METAL3     NO: FAMILY_METAL3: Metal 3: the device was made without the mesh and task stages (NVG_MESH and VK_EXT_mesh_shader)
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ARGBUF_TIER2      YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER1  YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RW_TEXTURE_TIER2  YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLE_POSITIONS  YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BARYCENTRICS      YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: FUNCTION_POINTERS_RENDER YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: DYNAMIC_LIBRARIES YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: VERTEX_AMPLIFICATION YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RASTER_ORDER_GROUPS YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: RAYTRACING        NO: RAYTRACING: the device was made without ray tracing (acceleration structures and ray query)
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_2         YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_4         YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: SAMPLES_8         YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: ASTC              NO: ASTC: absent from the GPU
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: BC                YES
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: caps: maxBufferLength   8546942976 (maxBufferSize 1099511627776, maxMemoryAllocationSize 18446744073709551615, Private heap 8546942976, Shared heap 25769803776)
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: device NVIDIA GeForce RTX 5050 on accelerator port 85299 (registry id 0x100000417) for WindowServer: 8151 MiB VRAM, keys /var/folders/zz/zyxvpxvq6csfxvn_n00000b000002r/C/WindowServer/com.theformidable.nvgmetal/s3keys.bin, compute layout measured, graphics layout measured
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: MetalFX: no DLSS on this device: a system account (the compositor)
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsBCTextureCompression(0) = 1
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFunctionPointers(0) = 1
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsDynamicLibraries(0) = 1
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsRenderDynamicLibraries(0) = 1
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFunctionPointersFromRender(0) = 1
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsRaytracingFromRender(0) = 0
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsShaderBarycentricCoordinates(0) = 1
+2026-12-24 17:23:57.861 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(1007) = 0
+2026-12-24 17:23:57.862 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x00000000 main in AddCGXDisplayDeviceToDeviceList 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813e56995	AddCGXDisplayDeviceToDeviceList + 209
+	2  	    0x7ff813e584d4	CGXDisplayDriverInitialize + 1710
+	3  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	4  	    0x7ff817b0edba	WSInitialize + 3959
+	5  	    0x7ff817c41641	SLXServer + 1309
+	6  	       0x1088176d1	7   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	7  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.863 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function ViewportToNDC fc=-
+2026-12-24 17:23:57.863 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function TextureCopy fc=-
+2026-12-24 17:23:57.863 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function ColorFill fc=-
+2026-12-24 17:23:57.863 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function GPUPass fc=0=4294967295,1=4294967295
+2026-12-24 17:23:57.871 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - GetThermalCompensationAttributes: can't get framebuffer red gamma scaling factor on port 67079 (e00002ce)
+2026-12-24 17:23:57.871 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - GetThermalCompensationAttributes: can't get framebuffer green gamma scaling factor on port 67079 (e00002ce)
+2026-12-24 17:23:57.871 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - GetThermalCompensationAttributes: can't get framebuffer blue gamma scaling factor on port 67079 (e00002ce)
+2026-12-24 17:23:57.871 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - isBroadwellOrLater_block_invoke: sysctlbyname fail with error status 0x00000000
+2026-12-24 17:23:57.871 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - isSkylakeOrLater_block_invoke: sysctlbyname fail with error status 0x00000000
+2026-12-24 17:23:57.871 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - isCannonLakeOrLater_block_invoke: sysctlbyname fail with error status 0x00000000
+2026-12-24 17:23:57.872 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Display id 0x00000000 -> 0x1a4c3540
+2026-12-24 17:23:57.872 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - device_preserves_framebuffer: needs_refresh = YES
+2026-12-24 17:23:57.873 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x00000000 main in CGXConstructVirtualFramebuffer 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1ce3	CGXConstructVirtualFramebuffer + 2080
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.874 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting main display 0x00000000 offline 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1b64	CGXConstructVirtualFramebuffer + 1697
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.874 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x00000000 main in CGXConstructVirtualFramebuffer 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1ce3	CGXConstructVirtualFramebuffer + 2080
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.874 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting main display 0x00000000 offline 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1b64	CGXConstructVirtualFramebuffer + 1697
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.874 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x00000000 main in CGXConstructVirtualFramebuffer 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1ce3	CGXConstructVirtualFramebuffer + 2080
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.874 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting main display 0x00000000 offline 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1b64	CGXConstructVirtualFramebuffer + 1697
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.875 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x00000000 main in CGXConstructVirtualFramebuffer 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1ce3	CGXConstructVirtualFramebuffer + 2080
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.875 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting main display 0x00000000 offline 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1b64	CGXConstructVirtualFramebuffer + 1697
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.875 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x00000000 main in CGXConstructVirtualFramebuffer 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1ce3	CGXConstructVirtualFramebuffer + 2080
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.875 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting main display 0x00000000 offline 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1b64	CGXConstructVirtualFramebuffer + 1697
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.875 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting offline display 0x00000000 main in CGXConstructVirtualFramebuffer 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1ce3	CGXConstructVirtualFramebuffer + 2080
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.875 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Setting main display 0x00000000 offline 	
+	0  	    0x7ff813d92e23	CoreDisplay::AddMainOfflineBreadcrumb(bool, char const*, ...) + 317
+	1  	    0x7ff813db1b64	CGXConstructVirtualFramebuffer + 1697
+	2  	    0x7ff813db134b	CGXConstructVirtualFramebufferSet + 260
+	3  	    0x7ff813e58d5f	setup_virtual_framebuffers() + 11
+	4  	    0x7ff813e58517	CGXDisplayDriverInitialize + 1777
+	5  	    0x7ff817aa4b81	WS::Displays::CoreDisplayManager::initialize() + 43
+	6  	    0x7ff817b0edba	WSInitialize + 3959
+	7  	    0x7ff817c41641	SLXServer + 1309
+	8  	       0x1088176d1	9   WindowServer                        0x00000001088176d1 WindowServer + 1745
+	9  	    0x7ff811861530	start + 3056
+2026-12-24 17:23:57.887 E  WindowServer[9580:f5b7] [com.apple.coreanimation:Render] unable to register bootstrap port com.apple.CARenderServer: 44f
+2026-12-24 17:23:57.888 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Reconfiguration started
+2026-12-24 17:23:57.893 E  WindowServer[9580:f5b7] [com.apple.CoreDisplay:default] [ERROR] - Reconfiguration finished
+2026-12-24 17:23:57.895 E  WindowServer[9580:f5b7] [com.apple.SkyLight:default] WSGVAInitialize_block_invoke: -1 0
+2026-12-24 17:23:58.317 Df kernel[0:9e2] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x9b00000000 0x2
+2026-12-24 17:23:58.329 Df kernel[0:9e2] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0xe200000000 0x2
+2026-12-24 17:23:58.335 Df kernel[0:9e2] (NVGAccelerator) NVGA: diag: page-off of a small plane (why 2 GPU / 3 blit, count) 0x12100000000 0x2
+2026-12-24 17:23:58.798 E  WindowServer[9580:f5b7] [com.apple.SkyLight:default] CGXPostReplyMessage: Server reply mach_msg: (ipc/send) invalid memory
+2026-12-24 17:24:00.023 Df WindowServer[9580:f5b9] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pipeline recipes: 459 of 459 ready in 2162 ms (0 refused, 0 of another build)
+2026-12-24 17:24:25.647 E  WindowServer[9580:f5d6] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:24:25.647 E  WindowServer[9580:f5d6] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:24:27.905 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(-1009) = 0
+2026-12-24 17:24:27.905 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(1009) = 0
+2026-12-24 17:24:27.905 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(1008) = 0
+2026-12-24 17:24:27.905 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(1005) = 0
+2026-12-24 17:24:27.908 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(2001) = 1
+2026-12-24 17:24:27.908 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(2002) = 1
+2026-12-24 17:24:27.908 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps readWriteTextureSupport(0) = 2
+2026-12-24 17:24:27.908 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(0) = 0
+2026-12-24 17:24:27.911 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(1001) = 0
+2026-12-24 17:24:27.911 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(1002) = 0
+2026-12-24 17:24:27.911 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(1003) = 0
+2026-12-24 17:24:27.911 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws caps supportsFamily(1004) = 0
+2026-12-24 17:24:27.912 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: IOSurface texture usage 0x5 (as asked), pixel format 80, 1920x1080, storage 1
+2026-12-24 17:24:27.912 Df kernel[0:f5b7] (NVGAccelerator) NVGA: compositor (WindowServer, pid 9580): registered
+2026-12-24 17:24:27.912 Df kernel[0:f5b7] (NVGAccelerator) NVGA: remove: plane still queued for scan-out, dropped from the queue 0x100000000 0x1
+2026-12-24 17:24:27.913 Df kernel[0:f5b7] (NVGAccelerator) NVGA: compositor (WindowServer, pid 9580): registered
+2026-12-24 17:24:27.942 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function SimpleColorVertex fc=-
+2026-12-24 17:24:27.942 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function SimpleColorFragment fc=-
+2026-12-24 17:24:27.975 Df WindowServer[9580:f5ba] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pretranslate: 5 of 18 kernels of a new library ready in 64 ms
+2026-12-24 17:24:27.986 Df WindowServer[9580:f5ba] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: pretranslate: 5 of 5 kernels of a new library ready in 10 ms
+2026-12-24 17:24:28.017 Df WindowServer[9580:f5b7] [com.theformidable.xnu-nvg.metal:nvgmetal] NVGMetal: ws function GPUPass fc=0=0,1=0
+2026-12-24 17:24:57.676 E  WindowServer[9580:f82f] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:24:57.676 E  WindowServer[9580:f82f] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:25:23.929 Df kernel[0:e859] (NVGAccelerator) NVGA: 0.6.38 superficie 30 plano 0: escrita por CPU sin page-off (seed 116), se vuelve a subir; 77824
+2026-12-24 17:25:29.661 E  WindowServer[9580:fb51] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: accessoryManagerXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>
+2026-12-24 17:25:29.661 E  WindowServer[9580:fb51] [com.apple.bluetooth:MobileBluetoothFramework] WARNING: deviceServiceXpcDisconnectedHandler Disconnected from bluetoothd serviceName:<private> sessionName:<private>

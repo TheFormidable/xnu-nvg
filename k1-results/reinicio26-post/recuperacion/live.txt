@@ -1,0 +1,4 @@
+total 0
+drwxrwxrwx    3 root  wheel     96 Dec 24 17:23 .
+drwxr-xr-x    7 ike   wheel    224 Dec 24 16:32 ..
+drwxrwxrwt  460 ike   wheel  14720 Dec 24 17:22 nvggl-log

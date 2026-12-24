@@ -1,0 +1,9 @@
+Prueba de recuperación «probar» (reinicio26), 24-dic:
+17:22:33 cierre de sesión; 17:22:40 loginwindow nuevo; NVG_RECOVER=1 en /Users/Shared/xnu-nvg/env.txt (lo lee WindowServer 9580 a las 17:23:56).
+17:23:11 último flip_ext (#41280). 17:23:14 NVGA "hold: completion not reported after deadline".
+17:23:19 NVRM: Xid 109 pid=159 WindowServer, channel 0x4, CTX SWITCH TIMEOUT, Info 0x2cc005 (el fallo provocado).
+17:23:24 NVGMetal: "fault test: command buffer status 5 ... GPU device was lost" en WindowServer 159; ninguna línea "rebuilt"/"not rebuilt".
+17:23:24-56 los command buffers siguen fallando (device lost) y WindowServer 159 no reconstruye.
+17:23:56 watchdog mata WindowServer 159: "Display 0x1a4c3540 not ready", on glass 3 1 5, transacción activa en la 3.
+17:23:56 arranca WindowServer 9580; NVGMetal abre bien (NVG_RECOVER=1), pero NVGFB no recibe ningún flip ni modeset: 0 flip_ext desde 17:23:11. Pantalla negra.
+Sin pánico. FAULT_TEST-WindowServer no existe en /Users/Shared/xnu-nvg/live.

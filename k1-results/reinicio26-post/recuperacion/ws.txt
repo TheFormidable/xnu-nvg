@@ -1,0 +1,2 @@
+  PID STARTED                      ELAPSED STAT  %CPU
+ 9580 Thu Dec 24 17:23:56 2026       01:16 Ss     0.6
