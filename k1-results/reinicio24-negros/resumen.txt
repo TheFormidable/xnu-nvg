@@ -1,0 +1,26 @@
+superficie refused primera..ultima | dirty(quien) upload | ultimo evento | refused tras ultimo upload
+14 469 19:33:31.594 19:35:17.265 | D 35 ['Claude Helper'] U 2 | ('DIRTY', '19:35:17.090', 'Claude Helper[613]') | 225
+272 209 19:35:15.123 19:35:42.085 | D 9 ['Claude Helper'] U 1 | ('DIRTY', '19:35:26.951', 'Claude Helper[613]') | 209
+290 151 19:35:05.154 19:35:41.137 | D 15 ['Claude Helper'] U 1 | ('DIRTY', '19:35:41.109', 'Claude Helper[613]') | 151
+137 141 19:34:44.207 19:34:55.057 | D 2 ['Claude Helper'] U 1 | ('DIRTY', '19:34:44.333', 'Claude Helper[613]') | 141
+33 117 19:33:30.021 19:33:42.010 | D 24 ['Claude Helper'] U 1 | ('DIRTY', '19:33:39.611', 'Claude Helper[613]') | 117
+101 116 19:33:31.758 19:34:55.057 | D 6 ['Claude Helper'] U 0 | ('DIRTY', '19:34:53.986', 'Claude Helper[613]') | 116
+44 71 19:35:06.257 19:35:42.085 | D 4 ['Claude Helper'] U 1 | ('DIRTY', '19:35:07.118', 'Claude Helper[613]') | 71
+107 66 19:35:03.517 19:35:42.085 | D 10 ['Claude Helper'] U 1 | ('DIRTY', '19:35:31.873', 'Claude Helper[613]') | 66
+92 62 19:33:30.238 19:33:44.349 | D 29 ['Claude Helper'] U 0 | ('DIRTY', '19:33:44.349', 'Claude Helper[613]') | 62
+169 61 19:34:52.509 19:34:56.240 | D 2 ['Claude Helper'] U 1 | ('DIRTY', '19:34:55.152', 'Claude Helper[613]') | 61
+146 60 19:33:31.797 19:33:48.137 | D 33 ['Claude Helper'] U 1 | ('DIRTY', '19:33:48.137', 'Claude Helper[613]') | 60
+93 60 19:34:07.955 19:34:16.334 | D 3 ['Claude Helper'] U 1 | ('DIRTY', '19:34:08.669', 'Claude Helper[613]') | 60
+6 53 19:34:51.586 19:34:56.240 | D 6 ['Claude Helper'] U 2 | ('DIRTY', '19:34:55.148', 'Claude Helper[613]') | 53
+71 33 19:33:30.030 19:33:44.350 | D 1 ['Claude Helper'] U 0 | ('DIRTY', '19:33:44.350', 'Claude Helper[613]') | 33
+281 16 19:35:05.155 19:35:06.194 | D 3 ['Claude Helper'] U 1 | ('DIRTY', '19:35:06.194', 'Claude Helper[613]') | 16
+61 10 19:33:37.836 19:33:44.352 | D 1 ['Claude Helper'] U 0 | ('DIRTY', '19:33:44.352', 'Claude Helper[613]') | 10
+34 8 19:33:31.587 19:33:32.384 | D 5 ['Claude Helper'] U 2 | ('DIRTY', '19:34:00.296', 'Claude Helper[613]') | 0
+240 8 19:34:16.402 19:34:19.457 | D 2 ['Claude Helper'] U 1 | ('DIRTY', '19:34:19.457', 'Claude Helper[613]') | 8
+30 5 19:34:05.830 19:34:07.948 | D 4 ['Claude Helper'] U 1 | ('DIRTY', '19:34:07.948', 'Claude Helper[613]') | 5
+215 4 19:34:19.513 19:34:44.029 | D 2 ['Claude Helper'] U 1 | ('DIRTY', '19:34:19.513', 'Claude Helper[613]') | 4
+153 4 19:34:44.231 19:34:44.330 | D 2 ['Claude Helper'] U 1 | ('DIRTY', '19:34:44.323', 'Claude Helper[613]') | 4
+219 3 19:34:16.381 19:34:19.491 | D 2 ['Claude Helper'] U 1 | ('DIRTY', '19:34:19.491', 'Claude Helper[613]') | 3
+26 3 19:35:31.785 19:35:33.459 | D 2 ['Claude Helper'] U 1 | ('DIRTY', '19:35:33.459', 'Claude Helper[613]') | 3
+174 2 19:34:16.353 19:34:16.359 | D 1 ['Claude Helper'] U 1 | ('DIRTY', '19:34:16.322', 'Claude Helper[613]') | 2
+155 2 19:34:44.248 19:34:44.252 | D 1 ['Claude Helper'] U 1 | ('DIRTY', '19:34:44.234', 'Claude Helper[613]') | 2
