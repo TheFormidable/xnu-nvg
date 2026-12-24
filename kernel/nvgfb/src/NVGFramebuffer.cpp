@@ -1705,6 +1705,17 @@ NvU32 NVGFramebuffer::dtBase(const IODetailedTimingInformationV2 &t, const char 
 }
 
 /* CoreDisplay asks about each timing it builds; with kIOScaleCanRotate those include the rotated ones. */
+/* The native (EDID preferred) mode's timing; all zero without one. */
+static struct nvgfb_dt_totals dtNativeTotals(const struct nvgfb_display *p)
+{
+    for (NvU32 m = 0; p && m < p->nmodes; m++) {
+        if (!p->modes[m].native) continue;
+        const auto &k = p->modes[m].kmode.timings;
+        return { k.pixelClockHz, p->modes[m].width, p->modes[m].height, k.hTotal, k.vTotal };
+    }
+    return {};
+}
+
 IOReturn NVGFramebuffer::validateDetailedTiming(void *description, IOByteCount size)
 {
     IODetailedTimingInformationV2 *t = nullptr;
@@ -1713,7 +1724,8 @@ IOReturn NVGFramebuffer::validateDetailedTiming(void *description, IOByteCount s
     if (!fXformArg || !t) return kIOReturnUnsupported;
     const char *why = nullptr;
     NvU32 base = NVGFB_NO_INDEX;
-    readGated([&]() -> IOReturn { base = dtBase(*t, &why); return kIOReturnSuccess; });
+    struct nvgfb_dt_totals nat = {};
+    readGated([&]() -> IOReturn { base = dtBase(*t, &why); nat = dtNativeTotals(activeDisplay()); return kIOReturnSuccess; });
     if (fDtLogs < 24 || base != NVGFB_NO_INDEX) {
         fDtLogs++;
         FBLOG("validateDetailedTiming %ux%u desktop %ux%u flags 0x%x dr 0x%x pclk %llu -> %s", (unsigned)t->horizontalActive,
@@ -1721,6 +1733,13 @@ IOReturn NVGFramebuffer::validateDetailedTiming(void *description, IOByteCount s
               (unsigned)t->dynamicRange, (unsigned long long)t->pixelClock, base != NVGFB_NO_INDEX ? "OK" : why);
     }
     if (base == NVGFB_NO_INDEX) return kIOReturnUnsupportedMode;
+    struct nvgfb_dtrot_req r;
+    dtReq(*t, &r);
+    if (nvgfb_dt_refuse_hdr_twin(t->dynamicRange == kIODynamicRangeHDR10, &r, t->horizontalActive + t->horizontalBlanking,
+                                 t->verticalActive + t->verticalBlanking, &nat)) {
+        FBLOG("validateDetailedTiming: HDR10 copy of the native mode refused (IOKit would make it the default mode)");
+        return kIOReturnUnsupportedMode;
+    }
     if (!t->minPixelClock) t->minPixelClock = t->pixelClock;
     if (!t->maxPixelClock) t->maxPixelClock = t->pixelClock;
     if (size == sizeof(IOFBDisplayModeDescription)) {
@@ -1757,13 +1776,7 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
             if (dtBase(t, nullptr) == NVGFB_NO_INDEX) continue;      /* not one of our rasters */
             struct nvgfb_dtrot_req r;
             dtReq(t, &r);
-            struct nvgfb_dt_totals nat = {};
-            for (NvU32 m = 0; p && m < p->nmodes; m++) {
-                if (!p->modes[m].native) continue;
-                const auto &k = p->modes[m].kmode.timings;
-                nat = { k.pixelClockHz, p->modes[m].width, p->modes[m].height, k.hTotal, k.vTotal };
-                break;
-            }
+            const struct nvgfb_dt_totals nat = dtNativeTotals(p);
             if (nvgfb_dt_twins_native(&r, t.horizontalActive + t.horizontalBlanking,   /* it would take the default */
                                       t.verticalActive + t.verticalBlanking, &nat)) continue;
             FBLOG("setDetailedTimings: kept 0x%x raster %ux%u desktop %ux%u flags 0x%x dr 0x%x pclk %llu", (unsigned)id,

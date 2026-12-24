@@ -95,6 +95,15 @@ static inline int nvgfb_dt_twins_native(const struct nvgfb_dtrot_req *r, uint32_
            h_total == nat->h_total && v_total == nat->v_total;
 }
 
+/* Leaving the twin out of getDisplayModes was not enough (reinicio25): IOKit installs it from validateDetailedTiming and
+ * marks it default anyway. So validateDetailedTiming refuses that one HDR10 timing; the SDR native timing is never
+ * refused. Hypothesis until a boot shows Settings > Displays loading with HDR. */
+static inline int nvgfb_dt_refuse_hdr_twin(int hdr10, const struct nvgfb_dtrot_req *r, uint32_t h_total, uint32_t v_total,
+                                           const struct nvgfb_dt_totals *nat)
+{
+    return hdr10 && nvgfb_dt_twins_native(r, h_total, v_total, nat);
+}
+
 /* HiDPI without being asked (no nvgfbhidpi boot-arg): 4K and wider, or 1440p-class at 150 pixels per inch or more
  * (nat_w and width_mm: the EDID's preferred width and image width; 0 mm = not given). macOS does the same: scaled
  * HiDPI sizes are for dense panels, not for a 1080p or 27" 1440p desktop monitor. */

@@ -60,6 +60,12 @@ int main(void)
     CHECK(!nvgfb_dt_twins_native(&r, 2200, 1125, &nat));
     r.pixel_clock = 148500000; r.scaler_flags = NVGFB_SCALE_SWAP_AXES;
     CHECK(!nvgfb_dt_twins_native(&r, 2200, 1125, &nat));
+    /* validateDetailedTiming refuses only the HDR10 copy of the native mode, never the SDR timing */
+    r.scaler_flags = 0; r.h_scaled = 0; r.v_scaled = 0; r.pixel_clock = 148500000;
+    CHECK(nvgfb_dt_refuse_hdr_twin(1, &r, 2200, 1125, &nat));
+    CHECK(!nvgfb_dt_refuse_hdr_twin(0, &r, 2200, 1125, &nat));
+    r.pixel_clock = 228000000;
+    CHECK(!nvgfb_dt_refuse_hdr_twin(1, &r, 2200, 1125, &nat));
     /* HiDPI on its own only on a dense panel (EDID preferred width and size in mm) */
     CHECK(!nvgfb_hidpi_wanted(1920, 527));    /* 24" 1080p, 93 ppi */
     CHECK(!nvgfb_hidpi_wanted(2560, 597));    /* 27" 1440p, 109 ppi */
