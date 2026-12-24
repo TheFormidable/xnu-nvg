@@ -59,6 +59,8 @@ Riesgos a mirar:
 
 ## Estado de la corrupción de RAM (24-dic)
 
+**Causa hallada** (`a76f6f9`, `docs/AUDITORIA-MEMORIA-GPU.md`): no es el driver ni la RAM. RestrictEvents (`revcpu=1`, nombre de la CPU) escribe en una página cargada de `dyld_shared_cache_x86_64h` (+`0xe5bc000`). Lo de debajo es el estado anterior. Añadir `revcpu=0` a los boot-args espera el sí de Isaac; sin él, esa página sale «MAL» en `ramhash` y no para las pruebas (cualquier otra sí).
+
 - Cierres de Brave y Terminal (23-dic): copia corrompida en RAM de un bloque de la caché dyld desde las 21:27:23, antes de la tanda; el bloque del disco se lee bien. Registros en `k1-results/reinicio24-cierres`.
 - Ya pasó el 18-dic (01:56 y 02:11, `system_profiler`, otra página y otro arranque): Basalt no puede ser la única causa.
 - Diagnóstico de memoria de Windows (24-dic 08:24): sin errores (no consta que fuera la prueba Extendida). Prueba por CPU en el Mac: sin errores (4 GB, 600 s). No descartan la RAM, pero ya no frenan el paquete.
