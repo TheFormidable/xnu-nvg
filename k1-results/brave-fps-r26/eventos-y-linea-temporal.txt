@@ -1,0 +1,96 @@
+##### gpu
+== eventos (veces, media ms, max ms)
+   60   101.53   156.97  GPU Process  DrawToScheduleOverlay
+   58   100.37   154.41  GPU Process  DisplayScheduler:pending_swaps
+   60     0.37     0.58  GPU Process  CommitPresentedFrameToCA
+   60     0.11     1.24  GPU Process  SkiaOutputDevice->ScheduleOverlays()
+ 1812     0.00     1.19  GPU Process  IOSurfaceImageBacking::WaitForCommandsToBeScheduled
+   60     0.07     1.19  GPU Process  IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn
+  288     0.00     0.02  GPU Process  OnVSyncPresentation
+   60     0.00     0.01  GPU Process  CALayerTreeCoordinator::ApplyBackpressure
+   59     0.00     0.00  GPU Process  CALayerTreeCoordinator::ApplyBackpressure::Metal
+   21     0.00     0.00  GPU Process  IOSurfaceImageBacking::WaitForCommandsToBeScheduled [instant]
+   11     0.00     0.00  GPU Process  OnVSyncPresentation [instant]
+    1     0.00     0.00  GPU Process  CALayerTreeCoordinator::ApplyBackpressure::Metal [instant]
+
+== DrawAndSwap lento: 169.0 ms (mediana 118.1); línea temporal relativa (ms)
+-- CrGpuMain: 487 eventos
+   @  -3.7    3.7 ms ThreadControllerImpl::RunTask
+   @   0.2    6.5 ms ThreadControllerImpl::RunTask
+   @   6.7   19.4 ms ThreadControllerImpl::RunTask
+   @  26.2    4.2 ms ThreadControllerImpl::RunTask
+   @  30.4   29.3 ms ThreadControllerImpl::RunTask
+   @  59.9   12.7 ms ThreadControllerImpl::RunTask
+   @  72.7    3.2 ms ThreadControllerImpl::RunTask
+   @  76.0    3.4 ms ThreadControllerImpl::RunTask
+   @  79.6   19.9 ms ThreadControllerImpl::RunTask
+   @  99.6    7.5 ms ThreadControllerImpl::RunTask
+   @ 107.1   40.0 ms ThreadControllerImpl::RunTask
+   @ 147.2    3.3 ms ThreadControllerImpl::RunTask
+   @ 150.5    3.4 ms ThreadControllerImpl::RunTask
+   @ 154.1    6.2 ms ThreadControllerImpl::RunTask
+   @ 160.4   21.8 ms ThreadControllerImpl::RunTask
+-- VizCompositorThread: 211 eventos
+   hueco    7.1 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@10.7)
+   hueco   10.1 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@23.8)
+   hueco   10.1 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@34.0)
+   hueco    9.9 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@43.9)
+   hueco   10.1 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@53.9)
+   hueco   10.2 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@64.1)
+   hueco    9.8 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@74.0)
+   hueco    5.1 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@79.1)
+   hueco    8.5 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@93.2)
+   hueco    8.6 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@103.5)
+   hueco   10.2 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@114.2)
+   hueco    9.8 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@124.0)
+   hueco   10.1 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@134.1)
+   hueco    9.9 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@144.0)
+   hueco    9.6 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@153.6)
+   hueco    8.5 ms  tras «ThreadControllerImpl::RunTask»  antes de «ThreadControllerImpl::RunTask» (@164.0)
+-- async >5 ms que se solapan:
+   @-158.6  177.2 ms Graphics.Pipeline.DrawAndSwap
+   @ -76.0  175.2 ms Graphics.Pipeline.DrawAndSwap
+   @ -75.9  154.9 ms DrawToScheduleOverlay
+   @ -75.2  154.4 ms DisplayScheduler:pending_swaps
+   @   0.0  169.0 ms Graphics.Pipeline.DrawAndSwap
+   @   0.0  152.5 ms DrawToScheduleOverlay
+   @   0.6  153.0 ms DisplayScheduler:pending_swaps
+   @   6.7   19.3 ms RendererRasterWorker-0x134005e0200
+   @  30.5   29.3 ms RendererRasterWorker-0x134005e0200
+   @  60.0   12.7 ms RendererRasterWorker-0x134005e0200
+   @  79.4  169.9 ms Graphics.Pipeline.DrawAndSwap
+   @  79.4  153.2 ms DrawToScheduleOverlay
+   @  80.0  152.9 ms DisplayScheduler:pending_swaps
+   @  99.6    7.4 ms RendererRasterWorker-0x134005e0200
+   @ 107.1   40.0 ms RendererRasterWorker-0x134005e0200
+
+== CrGpuMain en ese DrawAndSwap: tiempo propio por evento (ms), ventana 169 ms
+     121.0 ms  x  34  RasterDecoderImpl::DoEndRasterCHROMIUM::Flush
+      38.8 ms  x   7  SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass
+       5.1 ms  x  11  CommandBufferService:PutChanged
+       4.9 ms  x   2  SkiaOutputSurfaceImplOnGpu::SwapBuffers
+       4.5 ms  x  34  RasterDecoderImpl::DoRasterCHROMIUM::Deserializing
+       3.4 ms  x  34  RasterDecoderImpl::DoBeginRasterCHROMIUM
+       0.9 ms  x   2  IOSurfaceImageBacking::WaitForCommandsToBeScheduled::Dawn
+       0.6 ms  x  28  Scheduler::RunTask
+       0.6 ms  x   2  CommitPresentedFrameToCA
+       0.5 ms  x  34  RasterDecoderImpl::DoEndRasterCHROMIUM
+       0.2 ms  x  48  ThreadControllerImpl::RunTask
+       0.2 ms  x   7  SkiaOutputSurfaceImplOnGpu::BeginAccessImages
+       0.1 ms  x   2  CARendererLayerTree::CommitScheduledCALayers
+       0.1 ms  x   1  CreateIOSurface
+       0.1 ms  x  34  RasterDecoderImpl::DoRasterCHROMIUM
+##### ganesh
+== eventos (veces, media ms, max ms)
+  274     0.21     0.47  GPU Process  DisplayScheduler:pending_swaps
+
+== DrawAndSwap lento: 9.1 ms (mediana 7.9); línea temporal relativa (ms)
+-- CrGpuMain: 0 eventos
+   hueco    9.1 ms  tras «inicio» hasta el final
+-- VizCompositorThread: 91 eventos
+   @  -0.1    9.1 ms ThreadControllerImpl::RunTask
+-- async >5 ms que se solapan:
+   @   0.0    9.1 ms Graphics.Pipeline.DrawAndSwap
+   @   0.0    8.9 ms Graphics.Pipeline.Draw
+
+== CrGpuMain en ese DrawAndSwap: tiempo propio por evento (ms), ventana 9 ms

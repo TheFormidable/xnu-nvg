@@ -22,3 +22,15 @@ Qué paso cambia entre gpu y ganesh (por frame):
 
 Hipótesis: con Graphite, la latencia entre el commit y su manejador completed/scheduled (o la señal del MTLSharedEvent) en NVGMetal es de unos 100 ms. Con 2 swaps pendientes como máximo, Chromium se queda en unos 20 fps. A eso se suman unos 15 commits por frame, cada uno con 2,6 ms de coste síncrono. ANGLE (ganesh) hace pocos commits grandes y no espera así.
 Siguiente: medir con NVGMetal la latencia de commit → completed handler, y de signal → notifyListener de MTLSharedEvent, con muchos commits pequeños. Después, mirar cómo la referencia entrega los completados (hilo done_main/event poll).
+
+## Eventos de presentación y línea temporal (eventos-y-linea-temporal.txt; script tools/pestanas/linea_temporal.py)
+- gpu: DrawToScheduleOverlay 60× con 101,5 ms de media (máx. 157). pending_swaps 58× con 100,4 (máx. 154).
+- gpu, lo demás es despreciable: CommitPresentedFrameToCA 0,37 ms, ScheduleOverlays 0,11 ms, WaitForCommandsToBeScheduled::Dawn 0,07 ms (máx. 1,2), ApplyBackpressure(::Metal) 0,00 ms y OnVSyncPresentation 0,00 ms.
+- ganesh: solo pending_swaps, con 0,21 ms.
+- DrawAndSwap lento de 169 ms (mediana 118): CrGpuMain está ocupado casi todo el tiempo, con tareas seguidas de 4 a 40 ms y ningún hueco de más de 5 ms. Tiempo propio:
+  - RasterDecoderImpl::DoEndRasterCHROMIUM::Flush: 121 ms (34×, 3,6 ms cada uno)
+  - SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass: 39 ms (7×, 5,5 ms)
+  - PutChanged 5 ms, SwapBuffers 5 ms, Deserializing 4,5 ms
+- VizCompositorThread está ocioso, con huecos de unos 10 ms entre ticks: espera a CrGpuMain.
+
+Corrección de la hipótesis: no es latencia del manejador completed. El swap se queda en cola detrás de los flushes de Graphite en CrGpuMain. Cada flush de Graphite (Context::submit → Dawn → commit de MTLCommandBuffer en NVGMetal) cuesta unos 3,6 ms de CPU síncrona. Son unos 17 flushes por frame, más FinishPaintRenderPass, y saturan el hilo. Encaja con r16: commit → nvg_cmd_commit_hooks (mutex) y la ioctl RM de alloc/free de evento en cada commit.
