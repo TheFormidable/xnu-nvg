@@ -283,9 +283,9 @@ ajustes() {
   case "${1:-}" in
     "") echo "Ajustes (cambiar: xnvg ajustes NOMBRE VALOR)"
         echo "  fps              $(ajuste_ve NVG_FPS_LIMIT 'sin límite')"
-        echo "  raytracing       $(case "$(ajuste_ve NVGMETAL_RAYTRACING auto)" in 1) echo si;; 0) echo no;; *) echo auto;; esac)"
-        echo "  recuperacion     $(case "$(ajuste_ve NVG_RECOVER auto)" in 1) echo si;; 0) echo no;; *) echo auto;; esac)"
-        echo "  registro-caidas  $(case "$(ajuste_ve NVG_CRASH_LOG 0)" in 1) echo si;; *) echo no;; esac)"
+        echo "  raytracing       $(case "$(ajuste_ve NVGMETAL_RAYTRACING auto)" in (1) echo si;; (0) echo no;; (*) echo auto;; esac)"
+        echo "  recuperacion     $(case "$(ajuste_ve NVG_RECOVER auto)" in (1) echo si;; (0) echo no;; (*) echo auto;; esac)"
+        echo "  registro-caidas  $(case "$(ajuste_ve NVG_CRASH_LOG 0)" in (1) echo si;; (*) echo no;; esac)"
         return 0 ;;
     defecto) normal_todo; return ;;
     fps) k=NVG_FPS_LIMIT
