@@ -60,7 +60,7 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 - `bin/ptxas` y `bin/fatbinary`: llaman al compilador de PTX y a `libnvfatbin` de NVIDIA.
 - `include/` (cabeceras de CUDA 12.9) y `lib/` (nuestras `.dylib`, detrás de las cuales están las librerías de NVIDIA).
 
-### Estado de la forma sencilla (23-dic-2026)
+### Estado de la forma sencilla (24-dic-2026)
 
 | Qué | Linux (nube, clang 18) | Mac Intel de GitHub, sin tarjeta ni driver | Mac con RTX 5050 |
 | --- | --- | --- | --- |
@@ -71,7 +71,7 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 | El ejemplo para **sm_120a**, con clang 23.1.7 ([código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120)) | Compila | Compila | Compila y **pasa en la tarjeta** con su código sm_120: 1 048 576 valores iguales, también con la compilación de PTX desactivada |
 | llama.cpp **sin modificar** para sm_120a, con clang 23.1.7 | Compila | Compila (38 min) | Compila (19 min con 3 trabajos) y **pasa en la tarjeta** con la compilación de PTX desactivada: `test-backend-ops` 24 832 de 24 832 (8,5 min) y Qwen3.5-9B Q4_K_M, con 31 de 33 capas en la tarjeta, a 37,5 t/s. Una vez |
 | El ejemplo y llama.cpp **sin modificar** para sm_120a, con clang 20.1.7 | Compilan el ejemplo y la parte de tarjeta de llama.cpp | Compilan (llama.cpp entero, 41 min) | **No validado físicamente** |
-| [Basalt](#basalt-experimental) (`f570e79`) **con un parche**, para sm_120, con clang 23.1.7 (experimental) | Compilan los tres archivos comprobados | Sin probar | Compila, y en la tarjeta **genera** con un modelo de 34 GB: 60, 159 y 68 tokens por segundo en sus tres pruebas (primera medida), y [comparado con Strata y PolyStrata](#basalt-strata-y-polystrata-con-el-mismo-modelo). Con fallos abiertos |
+| [Basalt](#basalt-experimental) (`f570e79`) **con los cambios de [su rama para macOS](https://github.com/TheFormidable/basalt/tree/macos-intel)**, para sm_120, con clang 23.1.7 (experimental) | Compilan los tres archivos comprobados | Sin probar | Compila, y en la tarjeta **genera** con un modelo de 34 GB: 60, 159 y 68 tokens por segundo en sus tres pruebas (primera medida), y [comparado con Strata y PolyStrata](#basalt-strata-y-polystrata-con-el-mismo-modelo). Con fallos abiertos |
 
 En el Mac de GitHub, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
 
@@ -79,7 +79,9 @@ En el Mac con la tarjeta (driver 620.85.02) esta guía se repitió entera desde 
 
 El mismo día se actualizaron nuestros módulos del kernel (el driver de NVIDIA es el mismo) y, tras reiniciar, las tres pruebas de la tarjeta se repitieron con lo ya compilado: el ejemplo pasó de las dos formas, `test-backend-ops` dio otra vez 24 832 de 24 832 (13,6 min) y Qwen generó con 31/33 capas a 38,3 t/s. Ningún Xid. Son dos corridas de cada prueba de tarjeta y una sola de preparar y compilar. Las dos velocidades (39,9 y 38,3 t/s) son de una corrida cada una, la segunda con otra compilación en marcha en el Mac: no sirven para comparar arranques, y ninguna se comparó con la de la ruta manual.
 
-**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta), cualquier tarjeta que no sea la RTX 5050 y la nueva forma de traducir `-use_fast_math` ([coma flotante](#coma-flotante)): lo validado en la tarjeta se compiló con la anterior. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
+El 23-dic nuestros módulos del kernel cambiaron otra vez (el driver de NVIDIA, el mismo) y las pruebas de tarjeta se repitieron con lo ya compilado: el ejemplo pasó y `test-backend-ops` dio 24 832 de 24 832 (9 min). Ningún Xid. Qwen no se lanzó en esa pasada, porque a la tarjeta le faltaban 7 MiB libres para el margen que pide el guion con 31 capas; una hora antes, en ese mismo arranque, había generado a unos 39 t/s. Son ya tres corridas del ejemplo y de `test-backend-ops`, en tres arranques.
+
+**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. La nueva forma de traducir `-use_fast_math` sí está validada en la tarjeta, con su propia prueba ([coma flotante](#coma-flotante)); pero llama.cpp y los motores de esta página se ejecutaron compilados con la anterior, y recompilados con la nueva no se han ejecutado todavía. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
 ## Qué está validado en la tarjeta
 
@@ -215,24 +217,25 @@ La última línea de flags (`-DGGML_NATIVE=OFF` y las de AVX) hace que lo compil
 
 ### Basalt (experimental)
 
-[Basalt](https://github.com/jesdga95/basalt) (licencia MIT) es un motor hecho solo para las tarjetas de la serie RTX 50 (sm_120). Sus autores lo publican para Linux y Windows, con CUDA 13; no tiene versión para macOS. Aquí se ha portado su código del 22-dic-2026 (commit `f570e79`, algo posterior a la versión 0.11.0) con dos de sus modelos: Qwen4-35B-A3B (`qwen4exp`), que es el que se ha ejecutado, y `gemma4`, que solo se ha compilado. Es el único motor de esta guía que no se puede compilar para sm_90: necesita el [código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120), con clang 23.1.7.
+[Basalt](https://github.com/jesdga95/basalt) (licencia MIT) es un motor hecho solo para las tarjetas de la serie RTX 50 (sm_120). Su autor lo publica para Linux y Windows, con CUDA 13; no tiene versión para macOS. Aquí se ha portado su código del 22-dic-2026 (commit `f570e79`, algo posterior a la versión 0.11.0) con dos de sus modelos: Qwen4-35B-A3B (`qwen4exp`), que es el que se ha ejecutado, y `gemma4`, que solo se ha compilado. Es el único motor de esta guía que no se puede compilar para sm_90: necesita el [código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120), con clang 23.1.7.
 
-**Estado (23-dic-2026): compila y genera en la RTX 5050, con su borrador acertando, en el modo servidor (el que usa `basalt-bench`).** Sigue siendo experimental: quedan fallos abiertos, las velocidades son una primera medida y el parche del puerto no está publicado. Se apunta aquí porque enseña qué pide un motor escrito para sm_120.
+El código portado está en la rama [`macos-intel`](https://github.com/TheFormidable/basalt/tree/macos-intel) de un fork (6 commits sobre `f570e79`). **El caso entero** (cómo se adaptó paso a paso, qué falló y por qué, cómo se midió y qué enseña para portar otro motor) está en [BASALT.md](BASALT.md). Aquí va el resumen.
 
-Así se compiló en el Mac (unos 32 min con 4 trabajos, del primer archivo al último y con algún reintento por medio):
+**Estado (24-dic-2026): compila y genera en la RTX 5050, con su borrador acertando, en el modo servidor (el que usa `basalt-bench`).** Sigue siendo experimental: quedan cosas abiertas, las velocidades son de un solo equipo y el puerto no se ha propuesto al autor de Basalt. Se apunta aquí porque enseña qué pide un motor escrito para sm_120.
+
+Así se compila (en el Mac tardó unos 32 min con 4 trabajos, del primer archivo al último y con algún reintento por medio):
 
 ```sh
 NVG_TOOLKIT_NO_EXTRAS=1 NVG_CUDA_LLVM=23.1.7 ~/xnu-nvg/tools/xnvg-cuda setup
-git clone https://github.com/jesdga95/basalt && cd basalt && git checkout f570e79    # el commit que se usó
-git apply ../basalt-0.11.0-macos.patch                                                # el parche del puerto (sin publicar)
+git clone -b macos-intel https://github.com/TheFormidable/basalt && cd basalt         # el puerto, sobre el commit f570e79
 ~/xnu-nvg/tools/xnvg-cuda cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=120 \
   -DBASALT_MODELS="qwen4exp;gemma4" -DBASALT_PYTHON_ENV=OFF -DCMAKE_CUDA_FLAGS=-DNVG_CUDA_CLUSTER_DIMS_AT_LAUNCH
 ~/xnu-nvg/tools/xnvg-cuda cmake --build build --target basalt basalt-bench -j 4      # los deja en bin/
 ```
 
-La última opción de `cmake` (`-DCMAKE_CUDA_FLAGS=...`) hace falta desde que `xnvg-cuda` para los núcleos con `__cluster_dims__`. El Mac se compiló antes de ese cambio, sin ella. Con ella se han compilado en la nube (Linux, clang 23.1.7) los tres archivos de Basalt que tienen esos núcleos, y sin ella los tres paran con el aviso; el motor entero no se ha vuelto a compilar así. El parche entra igual de limpio sobre la etiqueta `v0.11.0`. Con `-DBUILD_TESTING=ON` se compilan además sus pruebas.
+La última opción de `cmake` (`-DCMAKE_CUDA_FLAGS=...`) hace falta desde que `xnvg-cuda` para los núcleos con `__cluster_dims__`. Es una promesa de que la forma de cada grupo se da al lanzar, y en esta rama solo es verdad para estos dos modelos. Lo que se ejecutó en el Mac fue este mismo código, compilado antes de ese cambio de la herramienta y antes de ordenarlo en la rama: **la rama, tal como está publicada, no está validada físicamente**. Con esa opción se han compilado en la nube (Linux, clang 23.1.7) los tres archivos de Basalt que tienen esos núcleos, y sin ella los tres paran con el aviso. Con `-DBUILD_TESTING=ON` se compilan además sus pruebas.
 
-Qué hubo que cambiar (38 archivos en el parche, y algunos arreglos después):
+Qué hubo que cambiar (51 archivos en la rama, contando su página de documentación; el orden en que salió cada cosa, con su mensaje de error, está en [BASALT.md](BASALT.md#cómo-se-adaptó-paso-a-paso)):
 
 | Cambio | Por qué |
 | --- | --- |
@@ -250,7 +253,7 @@ Lo que se ha visto en la RTX 5050 (23-dic, driver 620.85.02, una corrida de cada
 - **Compila entero.** `basalt` (267 MB) y `basalt-bench` llevan 136 módulos de PTX 8.8: 116 para sm_120 y 20 para sm_120a.
 - **Su capa de macOS pasa sus ocho pruebas** (`platform_*_test`), que no usan la tarjeta.
 - **Reconoce el equipo.** `basalt-bench --hardware` termina bien: RTX 5050 en PCIe 3.0 x8, 6,7 GB/s de la memoria a la tarjeta.
-- **De las nueve pruebas de núcleos que se lanzaron, seis terminan bien** (`hc8`, `dense_ops`, `row_norm`, `logprobs`, `i8p_head` y `mid_chain`), ya con la forma del grupo dada al lanzar. Ningún Xid.
+- **De las nueve pruebas de núcleos que se lanzaron, seis terminan bien** (`hc8`, `dense_ops`, `row_norm`, `logprobs`, `i8p_head` y `mid_chain`), ya con la forma del grupo dada al lanzar. Ningún Xid. Compilando Basalt con `-Xarch_device -ffp-contract=on` pasa una séptima, `gdn_seg_split`.
 - **Escribe texto con un modelo que no cabe en la tarjeta.** Con Qwen4-35B-A3B en NVFP4 (un archivo de 34,4 GB; la tarjeta tiene 8 GB y el motor deja entre 14 y 15 GiB del modelo en la RAM), a la pregunta «Explain how a B-tree differs from an LSM tree…» respondió 160 tokens cada vez, en los dos modos probados y en las dos corridas hechas (antes y después del arreglo de los grupos de bloques). La primera se leyó entera y era correcta; de la segunda se leyó el comienzo de cada respuesta y tiene sentido. Ningún Xid.
 - **En modo servidor el borrador acierta.** Basalt saca su velocidad de adelantar varios tokens con un modelo pequeño (el «borrador») y comprobarlos de una vez. Su programa de medida, `basalt-bench`, arranca `basalt --serve` y le pasa tres pruebas. Con ese mismo modelo, `basalt` ya recompilado con el arreglo de los grupos, 16 384 tokens de contexto y dos repeticiones (`-r 2`):
 
@@ -266,14 +269,14 @@ Lo que se ha visto en la RTX 5050 (23-dic, driver 620.85.02, una corrida de cada
 Lo que falla o falta:
 
 - **La orden de un solo uso no sirve para medir.** `basalt --tokens-file … --greedy`, sin `--serve`, salió a 22 y 20 tokens por segundo, con 1 acierto del borrador de 159 y 1 de 1090. No es cosa del puerto. En el código de Basalt (`src/models/qwen4exp/load/decode.cpp`) esa orden solo conecta uno de sus borradores, el MTP. El motor elige antes el otro, `dflash2`, cuando el modelo lo trae, y ese solo está conectado en el modo servidor: las propuestas se quedan a cero. Para medir o usar Basalt hay que ir por `basalt-bench` o por su servidor.
-- **Dos respuestas que deberían ser iguales no lo son.** Con `--greedy` el motor elige siempre el token más probable, así que la respuesta no debería depender del borrador. Pero esa orden da un texto con `--spec 2` y otro con la ventana normal: distintos desde el primer token en la última corrida, y desde el 38 en la anterior. Los dos tienen sentido. Causa sin saber.
-- **Las otras tres no dan el resultado exacto**, que es lo que exigen (comparan byte a byte). `gdn_seg_split`: su salida en coma flotante se aparta como mucho 1,3 × 10⁻⁷ del valor mayor, que es redondeo; en 9 comparaciones cambian también sus salidas de 16 bits o cuantizadas, sin medir cuánto. `dec_gdn`: un byte distinto en 57 comparaciones, sin medir. `gqa_attn`: coincide su parte de int8 y falla el conjunto, sin medir. No se sabe la causa. Las dos primeras usan núcleos con grupos, y todos sus lanzamientos dan ya la forma del grupo. Hay una pista, sin probar en la tarjeta: clang junta multiplicaciones y sumas en sitios distintos en núcleos que estas pruebas comparan bit a bit ([coma flotante](#coma-flotante)). La misma pista vale para las dos respuestas distintas.
-- **Sin probar:** el servidor para programas (`basalt serve`, el que habla la API de OpenAI; necesita su entorno de Python, que aquí se dejó apagado con `-DBASALT_PYTHON_ENV=OFF`) y los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos que el arreglo no toca).
-- **El parche no está publicado** ni se ha propuesto a los autores de Basalt.
+- **La misma pregunta no da siempre el mismo texto.** Con la orden de un solo uso sale un texto con `--spec 2` y otro con la ventana normal. Y tres peticiones iguales al servidor, con temperatura 0, dan el mismo JSON las tres veces pero tres conversaciones y tres prosas distintas. Les pasa también a Strata y a PolyStrata, y a Basalt compilado con otra opción de coma flotante: no es cosa del puerto. La documentación de Basalt lo explica (el motor mueve piezas del modelo entre la tarjeta y el procesador, que redondean distinto) y dice cómo fijarlo para comparar. Sin comprobar aquí: [BASALT.md](BASALT.md#la-misma-pregunta-da-textos-distintos).
+- **Tres pruebas de núcleos no dan el resultado exacto**, que es lo que exigen (comparan bit a bit): `dec_gdn`, `gqa_attn` y `gdn_seg_split`. Son diferencias de redondeo: en `gdn_seg_split`, como mucho 1,3 × 10⁻⁷ del valor mayor. Vienen de que clang junta multiplicaciones y sumas en sitios distintos que `nvcc` ([coma flotante](#coma-flotante)). Compilando con `-Xarch_device -ffp-contract=on`, `gdn_seg_split` pasa y `dec_gdn` baja de 145 a 120 líneas de diferencias, sin cambio de velocidad que se pueda demostrar. `gqa_attn` sigue igual: compara con unas huellas guardadas, que son los bits del `nvcc` de su autor, y con otro compilador no pueden coincidir (leído en su código). Con `-ffp-contract=off`, sin probar todavía en la tarjeta. Detalle: [BASALT.md](BASALT.md#coma-flotante-lo-que-enseñó-basalt).
+- **Sin probar:** `basalt serve`, que arranca el servidor con el entorno de Python del propio Basalt (aquí apagado con `-DBASALT_PYTHON_ENV=OFF`; para la comparación de abajo el servidor se arrancó a mano, con `python -m serve.server` y un Python 3.12), usar ese servidor desde otros programas, y los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos que el arreglo no toca).
+- **El puerto no se ha propuesto al autor de Basalt.** Está publicado solo en el fork, en la rama [`macos-intel`](https://github.com/TheFormidable/basalt/tree/macos-intel); su página `docs/macos.md` lista cada archivo cambiado.
 
 ### Basalt, Strata y PolyStrata con el mismo modelo
 
-El 23-dic-2026 se midieron los tres motores en la RTX 5050 (driver 620.85.02, 32 GB de RAM) con el mismo modelo, Qwen4-35B-A3B, y las mismas tres preguntas: una de conversación, una que pide JSON con estructura y una de prosa. Cada respuesta, de 512 tokens, con temperatura 0, contexto de 8192 tokens y los tres motores detrás del mismo programa servidor, con las mismas peticiones. Cada cifra es la mediana de tres corridas, tras una de calentamiento, en tokens por segundo contados desde el primer token:
+El 23-dic-2026 se midieron los tres motores en la RTX 5050 (driver 620.85.02, 32 GB de RAM) con el mismo modelo, Qwen4-35B-A3B, y las mismas tres preguntas: una de conversación, una que pide JSON con estructura y una de prosa. Cada respuesta, de 512 tokens, con temperatura 0 y contexto de 8192 tokens. Cada motor se arrancó con su propio servidor, y los tres recibieron las mismas peticiones (hablan la misma API). Cada cifra es la mediana de tres corridas, tras una de calentamiento, en tokens por segundo contados desde el primer token:
 
 | Motor | Conversación | JSON | Prosa | Carga del modelo | RAM libre al empezar y en el peor momento |
 | --- | --- | --- | --- | --- | --- |
@@ -282,7 +285,7 @@ El 23-dic-2026 se midieron los tres motores en la RTX 5050 (driver 620.85.02, 32
 | PolyStrata, sin modelo de borrador | 64,6 | 51,6 | 65,7 | 26 s | 19,2 y 12,9 GiB |
 | Strata, sin modelo de borrador | 48,9 | 62,5 | 54,7 | 18 s | 16,4 y 7,8 GiB |
 
-Ningún Xid. Los cuatro usaron entre 5,2 y 5,5 GiB de la tarjeta. La tabla es la del informe de la prueba, contrastada con las corridas de los registros de cada motor en lo que estos enseñan.
+Ningún Xid. Los cuatro usaron entre 5,2 y 5,5 GiB de la tarjeta. La tabla es la del informe de la prueba, contrastada con las corridas de los registros de cada motor en lo que estos enseñan. El método, con las tres preguntas y la forma de contar, está en [BASALT.md](BASALT.md#cómo-se-midió).
 
 No es una comparación limpia. Hay que leerla con estos límites:
 
@@ -292,12 +295,13 @@ No es una comparación limpia. Hay que leerla con estos límites:
 - **Cómo se cuenta.** El tiempo hasta el primer token queda fuera de esas cifras: de 0,2 a 0,4 s en todos, salvo 0,9 s en Basalt con JSON. Contándolo, como hace Basalt en su propio registro, su JSON sale a unos 123 tokens por segundo, no a 157.
 - **Ajustes distintos.** Basalt deja libres 700 MiB de la tarjeta y los otros 512 MiB; PolyStrata guarda el contexto en otro formato (`q8_0`; los demás, `int8`).
 - **Dispersión.** PolyStrata con JSON dio 64, 51 y 52 en sus tres corridas.
-- **No son las cifras de `basalt-bench`** de [más arriba](#basalt-experimental) (60, 159 y 68): son otras preguntas, otro contexto y otra forma de contar.
+- **No son las cifras de `basalt-bench`** de [más arriba](#basalt-experimental) (60, 159 y 68). Las preguntas son las mismas, pero `basalt-bench` responde a la conversación y a la prosa con temperatura 0,6 y 1200 tokens, usa otro contexto y cuenta de otra forma.
+- **Las respuestas no se repiten.** Las tres respuestas a la pregunta de JSON salieron iguales en los cuatro casos; las de conversación y prosa, distintas en los cuatro, aun con temperatura 0 ([por qué](BASALT.md#la-misma-pregunta-da-textos-distintos)). Cada velocidad es, pues, de tres textos que no son idénticos.
 - Los tres motores se compilaron antes del cambio de [coma flotante](#coma-flotante) de la herramienta.
 
 ### Con la forma sencilla
 
-llama.cpp y Ollama compilan así sin cambios, y Basalt con su parche. PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
+llama.cpp y Ollama compilan así sin cambios, y Basalt con los cambios de su rama. PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
 
 ## Repartir lo compilado
 
@@ -361,7 +365,7 @@ Opciones de `nvcc`, y qué hace con ellas el compilador del árbol:
 | Opción de `nvcc` | Aquí |
 | --- | --- |
 | `-use_fast_math` | Lo que hace con ella el compilador de NVIDIA, y solo en el código de tarjeta: denormales a cero y división, raíz cuadrada, seno, coseno y logaritmos aproximados. **No** es el `-ffast-math` de clang, que además reordena sumas ([coma flotante](#coma-flotante)) |
-| `--fmad=false` | `-Xarch_device -ffp-contract=off`: ninguna multiplicación se junta con una suma si el código no lo escribe. `--fmad=true` es lo que clang ya hace |
+| `--fmad=false` | `-Xarch_device -ffp-contract=off`: ninguna multiplicación se junta con una suma si el código no lo escribe. `--fmad=true` se deja como está: clang ya junta por defecto, aunque no en los mismos sitios que `nvcc` ([coma flotante](#coma-flotante)) |
 | `--extended-lambda`, `--expt-relaxed-constexpr` | No hacen falta: clang siempre los admite |
 | `-arch=sm_NN`, `--gpu-architecture`, `-gencode arch=...,code=...` | `--cuda-gpu-arch=sm_NN`, y define `__CUDA_ARCH_LIST__` (ver [Arquitectura de la tarjeta](#arquitectura-de-la-tarjeta)) |
 | `-Xcompiler a,b`, `-Xlinker a,b` | Van al compilador y al enlazador |
@@ -376,9 +380,24 @@ El 23-dic-2026 se comparó, núcleo a núcleo y en Linux, el código de tarjeta 
 
 - **`-use_fast_math` no es `-ffast-math`.** El de NVIDIA pone los números denormales a cero y usa la división, la raíz cuadrada y las funciones aproximadas. **Nunca reordena sumas ni cancela términos.** El `-ffast-math` de clang sí: una suma compensada (Kahan) se queda en una suma normal, y `(a + b) - b` en `a`. Hasta ese día la herramienta traducía una opción por la otra. Ahora pide lo mismo que NVIDIA (`-fcuda-flush-denormals-to-zero`, `-fcuda-approx-transcendentals`, `-nvptx-prec-divf32=0` y `-nvptx-prec-sqrtf32=0`), y en los núcleos de prueba salen las mismas operaciones en el mismo orden, salvo las fusiones de la tercera diferencia. La forma antigua (`tools/cuda-llama.sh`, que modifica el CMake de llama.cpp) sigue pasando `-ffast-math`. Queda una diferencia de velocidad: clang solo tiene aproximadas `sinf`, `cosf`, `sincosf`, `logf` y `log2f`. Con `expf`, `exp10f`, `log10f`, `powf`, `tanf` y `tanhf` usa las exactas, que son de 8 a 51 operaciones donde NVIDIA usa de 1 a 3.
 - **La raíz cuadrada, sin `-use_fast_math`.** NVIDIA usa la exacta (`sqrt.rn`). clang usa la aproximada (`sqrt.approx`), porque no le dice a la biblioteca de NVIDIA (libdevice) cuál quiere. A clang 21 y posteriores (aquí, el 23.1.7) la herramienta se lo dice, y sale la exacta. Con el 19.1.7 y el 20.1.7 no hay forma: ahí `sqrtf` puede dar el último bit distinto que con `nvcc`.
-- **Multiplicar y sumar en una sola operación (FMA).** Los dos compiladores juntan `a * b + c` por defecto (`--fmad=true` en `nvcc`, `-ffp-contract=fast` en clang), pero no en los mismos sitios. NVIDIA no junta un producto que se usa dos veces; clang sí. Y clang decide según cómo le quedó cada núcleo: en Basalt, cuatro núcleos hermanos que comparten la misma fórmula salen con 526, 529, 531 y 535 fusiones, y con 527 los cuatro si solo se junta lo escrito en una misma expresión. Si tu motor exige el mismo resultado bit a bit entre dos núcleos, o frente a una referencia de CPU, añade a las opciones de CUDA `-Xarch_device -ffp-contract=on` (junta solo lo escrito en una misma expresión) o `--fmad=false`, la opción de `nvcc`, que aquí da las mismas operaciones que con el compilador de NVIDIA (no junta nada). La herramienta no lo cambia por su cuenta.
+- **Multiplicar y sumar en una sola operación (FMA).** Los dos compiladores juntan `a * b + c` por defecto (`--fmad=true` en `nvcc`, `-ffp-contract=fast` en clang), pero no en los mismos sitios. Medido en 32 núcleos pequeños: NVIDIA **nunca junta una resta** (`a * b - c`, `c - a * b`, `v -= a * b`), ni un producto que además se guarda o se multiplica por otra cosa; clang junta todo eso. Y clang decide según cómo le quedó cada núcleo: en Basalt, cuatro núcleos hermanos que comparten la misma fórmula salen con 526, 529, 531 y 535 fusiones. Con `-Xarch_device -ffp-contract=on` clang junta solo lo escrito en una misma expresión (527 los cuatro), restas incluidas. **Ningún modo de clang da siempre los mismos bits que `nvcc` con sus valores por defecto.** Si tu motor exige el mismo resultado bit a bit entre dos núcleos, o frente a una referencia, la opción segura es `--fmad=false`, la de `nvcc`: con ella los dos compiladores escriben las mismas operaciones en los 32 núcleos (no juntan nada que el código no pida con `fmaf`). La herramienta no lo cambia por su cuenta. Qué arregló cada opción en las pruebas de Basalt: [BASALT.md](BASALT.md#coma-flotante-lo-que-enseñó-basalt).
 
-Lo comprueba `native/cuda/tools/test_fast_math.sh` con el clang del árbol; pasa en la nube con el 20.1.7 y el 23.1.7. Con `gpu` detrás (`bash native/cuda/tools/test_fast_math.sh gpu`) se lo pregunta además a la tarjeta: un programa hace las mismas cuentas en la tarjeta y en la CPU (una raíz cuadrada, una división, `a * b + c`, un producto demasiado pequeño para un número normal y una suma compensada) y cuenta los resultados que no coinciden bit a bit. **No validado físicamente:** esa parte de tarjeta no se ha corrido todavía en ninguna, y todo lo que hay validado en la tarjeta se compiló con la traducción anterior. Con la nueva, el código de tarjeta de llama.cpp cambia poco (diez de sus archivos comparados: las mismas clases de operaciones, más los denormales a cero), pero las pruebas en la tarjeta no se han repetido. Tampoco se ha probado que `-ffp-contract=on` arregle las pruebas de [Basalt](#basalt-experimental) que no dan el resultado exacto.
+Lo comprueba `native/cuda/tools/test_fast_math.sh` con el clang del árbol. Pasa en Linux con el 20.1.7 y el 23.1.7, y en el Mac de GitHub con el 19.1.7, el 20.1.7 y el 23.1.7. Con `gpu` detrás (`bash native/cuda/tools/test_fast_math.sh gpu`) se lo pregunta además a la tarjeta: un programa hace las mismas cuentas en la tarjeta y en la CPU (una raíz cuadrada, una división, `a * b + c`, un producto demasiado pequeño para un número normal y una suma compensada) y cuenta los resultados que no coinciden bit a bit.
+
+**Validado en la RTX 5050** (23-dic, driver 620.85.02, una corrida, ningún Xid): ese programa se compiló y se ejecutó con la herramienta de antes del cambio y con la de después, sobre 1 048 576 valores y 16 384 sumas compensadas.
+
+| Qué se cuenta | Herramienta de antes | Herramienta de ahora |
+| --- | --- | --- |
+| Con `-use_fast_math`: sumas compensadas que dan lo mismo que en la CPU | 4033 de 16 384 (las demás salen como una suma normal) | 16 384 de 16 384 |
+| Con `-use_fast_math`: productos diminutos que quedan a cero | Ninguno | Los 1 048 576 |
+| Con `-use_fast_math`: divisiones distintas de las de la CPU (es lo que pide la opción) | 295 675 | 295 675 |
+| Sin `-use_fast_math`, clang 23.1.7: raíces cuadradas distintas de las de la CPU | 177 971 | 0 |
+| Sin `-use_fast_math`, clang 19.1.7: raíces cuadradas distintas de las de la CPU | 177 971 | 177 971 (con ese clang no hay forma) |
+| `--fmad=false` | No compila (`unknown argument`) | Compila, y los 1 048 576 `a * b + c` dan lo mismo que la multiplicación y la suma por separado |
+
+Con la herramienta de ahora la prueba pasa entera con los dos compiladores (27 comprobaciones con el 19.1.7 y 28 con el 23.1.7), y el ejemplo de la guía también pasa en la tarjeta con el árbol montado de nuevo.
+
+**No validado físicamente:** llama.cpp y los demás motores, recompilados con la traducción nueva. Lo que hay validado de ellos en la tarjeta se compiló con la anterior. Con la nueva, el código de tarjeta de llama.cpp cambia poco (diez de sus archivos comparados: las mismas clases de operaciones, más los denormales a cero), pero no se ha ejecutado.
 
 En el código:
 
@@ -395,7 +414,7 @@ En el código:
   cudaLaunchKernelEx(&cfg, nucleo, argumentos...);
   ```
 
-  Lo comprueba `native/cuda/tools/test_cluster_dims.sh` con el clang del árbol. En la RTX 5050 (23-dic, una corrida, clang 23.1.7) se ha visto funcionar con dos núcleos de [Basalt](#basalt-experimental): uno que sin la forma del grupo daba Xid 13 pasa así su prueba contra la referencia, y el otro termina bien. Ningún Xid. No es una validación completa: otras tres pruebas suyas no dan todavía el resultado exacto, sin causa conocida. Los grupos piden además clang 23.1.7: con el 20.1.7, `cooperative_groups::this_cluster` no existe.
+  Lo comprueba `native/cuda/tools/test_cluster_dims.sh` con el clang del árbol. En la RTX 5050 (23-dic, una corrida, clang 23.1.7) se ha visto funcionar con dos núcleos de [Basalt](#basalt-experimental): uno que sin la forma del grupo daba Xid 13 pasa así su prueba contra la referencia, y el otro termina bien. Ningún Xid. No es una validación completa: otras tres pruebas suyas no dan el resultado exacto, por las fusiones de [coma flotante](#coma-flotante). Los grupos piden además clang 23.1.7: con el 20.1.7, `cooperative_groups::this_cluster` no existe.
 - PTX escrito a mano (`asm`): un `%` que no marca un operando se escribe `%%` (`%%globaltimer`). `nvcc` acepta `%globaltimer`; clang no.
 - `__nv_atomic_fetch_add` y los demás `__nv_atomic_*` solo existen en `nvcc`. Basalt lo sustituyó por la instrucción de PTX, escrita a mano: `asm volatile("atom.acq_rel.gpu.global.add.s32 %0, [%1], %2;" : "=r"(antes) : "l"(puntero), "r"(1) : "memory")`.
 - Un operando de `asm` que sea una variable local `constexpr`: clang 23.1.7 puede rechazarlo («reference to local variable … declared in enclosing function»). Con una variable normal compila. Visto al compilar Basalt; en un ejemplo pequeño no se ha reproducido.
