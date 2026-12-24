@@ -12,7 +12,8 @@
 #   - nvcc options clang does not know are translated. The ones that need nvlink, which does not exist here, are
 #     refused by name.
 #   - Floating point as NVIDIA's compiler does it: -use_fast_math without reordering sums and with the same fast
-#     functions, and the correctly rounded square root without it (from clang 21 on).
+#     functions, the correctly rounded square root without it (from clang 21 on), and a multiply and an add joined
+#     into one operation (FMA) where NVIDIA's compiler joins them.
 # What the command line already chooses (--cuda-path, -isysroot, -nostdinc++, an rpath) is not chosen again.
 # Environment: NVG_CUDA_CLANG, the clang++ to run (one with the NVPTX target; Apple's has none). Without it, the one
 #              tools/xnvg-cuda setup chose for the tree (its llvm link), or downloaded next to it (../cuda-build/LLVM-*).
@@ -23,7 +24,8 @@ clang=${NVG_CUDA_CLANG:-}
 if [ -z "$clang" ]; then for c in "$top"/../cuda-build/LLVM-*/bin/clang++; do [ -x "$c" ] && { clang=$c; break; }; done; fi
 [ -n "$clang" ] && [ -x "$clang" ] || { echo "$me: no clang++ with the NVPTX target (NVG_CUDA_CLANG, or the one tools/xnvg-cuda setup downloads)" >&2; exit 2; }
 
-out=(); archs=(); cuda=0; src=0; inputs=0; nolink=0; sdk=; have_path=0; have_list=0; have_nostdinc=0; fast=0; clang_fast=0; nofmad=0
+out=(); archs=(); cuda=0; src=0; inputs=0; nolink=0; sdk=; have_path=0; have_list=0; have_nostdinc=0; fast=0; clang_fast=0
+nofmad=0; own_fma=0; debug=0
 arch() {   # a device architecture as nvcc or clang names it; "native" and "all" mean the default here
   local x=$1 y
   case $x in compute_[0-9]*) x=sm_${x#compute_} ;; sm_[0-9]*) ;; *) return 0 ;; esac
@@ -44,10 +46,12 @@ while [ $# -gt 0 ]; do
     # nvcc's fast math, which is about device code: said below, once it is known that this compiles CUDA
     -use_fast_math|--use_fast_math) fast=1 ;;
     -ffast-math|-Ofast|-funsafe-math-optimizations) clang_fast=1; out+=("$a") ;;
-    # a multiply and an add as one operation (FMA): on in nvcc and in clang's CUDA unless nvcc is told otherwise
-    -fmad=*|--fmad=*) [ "${a#*=}" != false ] || nofmad=1 ;;
-    -fmad|--fmad) [ "${1:-}" != false ] || nofmad=1; shift ;;
-    -G|--device-debug) out+=(-g --cuda-noopt-device-debug) ;;
+    # a multiply and an add as one operation (FMA): nvcc's switch, of which the last one counts, and clang's own
+    # ways of saying it, which stay the program's choice. Said below, with the rest of the floating point
+    -fmad=*|--fmad=*) nofmad=0; [ "${a#*=}" != false ] || nofmad=1 ;;
+    -fmad|--fmad) nofmad=0; [ "${1:-}" != false ] || nofmad=1; shift ;;
+    -ffp-contract=*|-nvptx-fma-level=*) own_fma=1; out+=("$a") ;;
+    -G|--device-debug) debug=1; out+=(-g --cuda-noopt-device-debug) ;;
     -Werror) out+=("$a"); case ${1:-} in all-warnings|cross-execution-space-call|reorder|default-stream-launch|missing-launch-bounds|ext-lambda-captures-this|deprecated-declarations) shift ;; esac ;;
     --std) out+=("-std=${1:-}"); shift ;;
     -Xcompiler=*|--compiler-options=*) out+=($(printf '%s' "${a#*=}" | tr ',' ' ')) ;;
@@ -125,7 +129,17 @@ if [ $src = 1 ] && [ $cuda = 1 ]; then
     # and its sqrtf is the approximate one
     [ "$v" -lt 21 ] || out+=(-mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1)
   fi
-  [ $nofmad = 0 ] || out+=(-Xarch_device -ffp-contract=off)   # --fmad=false: the same operations NVIDIA's compiler writes
+  # A multiply and an add as one operation (FMA). NVIDIA's compiler writes the fused operation for a product that is
+  # only added, at most four times: the rule LLVM's NVPTX backend has had since 3.5. Everything else it writes with
+  # no rounding named, which leaves NVIDIA's assembler free to join it. clang's own way with CUDA
+  # (-ffp-contract=fast) puts a general rule before that one and fuses wherever it can, so the assembler has nothing
+  # left to decide and the results are not nvcc's. With contraction off in the front end and the backend's rule asked
+  # for by name, the device code is fused as nvcc fuses it wherever the two compilers leave the code in the same
+  # shape (compared with nvcc 12.9, kernel by kernel, down to the machine code; docs/OTROS-MOTORES.md has the figures
+  # and what still differs). --fmad=false and -G are the same without the rule: each operation with its rounding
+  # named, which the assembler leaves alone
+  if [ $nofmad = 1 ] || [ $debug = 1 ]; then out+=(-Xarch_device -ffp-contract=off)
+  elif [ $clang_fast = 0 ] && [ $own_fma = 0 ]; then out+=(-Xarch_device -ffp-contract=off -mllvm -nvptx-fma-level=1); fi
   if [ $mac = 1 ]; then
     # clang takes the macOS SDK's version for CUDA's and would use the old launch ABI: CUDA 12.5 is the newest it knows
     out+=(-D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5)

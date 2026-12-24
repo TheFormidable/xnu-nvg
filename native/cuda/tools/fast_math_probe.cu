@@ -3,6 +3,9 @@
 // arithmetic: how many results are, or are not, the same bits. test_fast_math.sh gpu builds it each way (as it comes,
 // -use_fast_math, --fmad=false) and reads the counts. Every input is a normal number. The CPU side is host code,
 // which those options leave alone.
+// A multiply and an add can reach the card as one fused operation or as two. Three kernels say which: a * b + c, which
+// NVIDIA's compiler fuses; a * b - c, which it leaves to NVIDIA's assembler, which fuses it; and a product that is
+// also kept, which neither fuses. With --fmad=false none is fused.
 // Then the six single precision functions whose fast version the tree gives with -use_fast_math (exp, exp10, log10,
 // pow, tan, tanh): how far the card's results are from the function itself, worked out in double precision.
 #include <cuda_runtime.h>
@@ -17,6 +20,8 @@
 __global__ void k_sqrt(const float *a, float *o, int n) { AT; o[i] = sqrtf(a[i]); }
 __global__ void k_div(const float *a, const float *b, float *o, int n) { AT; o[i] = a[i] / b[i]; }
 __global__ void k_fma(const float *a, const float *b, const float *c, float *o, int n) { AT; o[i] = a[i] * b[i] + c[i]; }
+__global__ void k_sub(const float *a, const float *b, const float *c, float *o, int n) { AT; o[i] = a[i] * b[i] - c[i]; }
+__global__ void k_kept(const float *a, const float *b, const float *c, float *o, float *p, int n) { AT; float m = a[i] * b[i]; o[i] = m + c[i]; p[i] = m; }
 __global__ void k_tiny(const float *t, float f, float *o, int n) { AT; o[i] = t[i] * f; }
 __global__ void k_kahan(const float *c, float *o, int n, int w) {   // a compensated sum of each row of w
   AT;
@@ -62,9 +67,10 @@ int main() {
     c[i] = (float) (next() - (1 << 23)) * (1.0f / 16777216.0f); // -0.5 .. 0.5, in steps of 2^-24
     t[i] = (1.0f + (float) next() * (1.0f / 16777216.0f)) * F;  // 1e-20 .. 2e-20: times F it is a denormal, not zero
   }
-  float *da, *db, *dc, *dt, *dout;
+  float *da, *db, *dc, *dt, *dout, *dkept;
   const size_t bytes = N * sizeof(float);
   OK(cudaMalloc(&da, bytes)); OK(cudaMalloc(&db, bytes)); OK(cudaMalloc(&dc, bytes)); OK(cudaMalloc(&dt, bytes)); OK(cudaMalloc(&dout, bytes));
+  OK(cudaMalloc(&dkept, bytes));
   OK(cudaMemcpy(da, a.data(), bytes, cudaMemcpyHostToDevice)); OK(cudaMemcpy(db, b.data(), bytes, cudaMemcpyHostToDevice));
   OK(cudaMemcpy(dc, c.data(), bytes, cudaMemcpyHostToDevice)); OK(cudaMemcpy(dt, t.data(), bytes, cudaMemcpyHostToDevice));
 #define BACK(count) OK(cudaGetLastError()); OK(cudaMemcpy(o.data(), dout, (count) * sizeof(float), cudaMemcpyDeviceToHost))
@@ -87,6 +93,25 @@ int main() {
     fused += same(o[i], fmaf(a[i], b[i], c[i])); apart += same(o[i], p + c[i]);
   }
   std::printf("fma_fused %d\nfma_apart %d\n", fused, apart);
+
+  k_sub<<<G, B>>>(da, db, dc, dout, N); BACK(N);
+  fused = apart = 0;
+  for (int i = 0; i < N; ++i) {
+    volatile float p = a[i] * b[i];
+    fused += same(o[i], fmaf(a[i], b[i], -c[i])); apart += same(o[i], p - c[i]);
+  }
+  std::printf("sub_fused %d\nsub_apart %d\n", fused, apart);
+
+  k_kept<<<G, B>>>(da, db, dc, dout, dkept, N); BACK(N);
+  fused = apart = 0;
+  for (int i = 0; i < N; ++i) {
+    volatile float p = a[i] * b[i];
+    fused += same(o[i], fmaf(a[i], b[i], c[i])); apart += same(o[i], p + c[i]);
+  }
+  OK(cudaMemcpy(o.data(), dkept, bytes, cudaMemcpyDeviceToHost));
+  int product = 0;
+  for (int i = 0; i < N; ++i) { volatile float p = a[i] * b[i]; product += same(o[i], p); }
+  std::printf("kept_fused %d\nkept_apart %d\nkept_product %d\n", fused, apart, product);
 
   k_tiny<<<G, B>>>(dt, F, dout, N); BACK(N);
   int zero = 0, kept = 0;

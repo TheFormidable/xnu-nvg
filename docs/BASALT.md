@@ -120,7 +120,7 @@ Horas del 23-dic, en el reloj del Mac.
 | El escritorio se cuelga al cargar el modelo | Coste cuadrático al fijar 15 GiB, con un cerrojo que WindowServer necesita | Nuestro driver | Arreglado (`8e806771`) y validado: tres cargas seguidas sin ningún informe de fallo de WindowServer |
 | Xid 13 en un núcleo con grupos de bloques | clang descarta `__cluster_dims__` sin avisar | clang, y nuestra herramienta por callar | Arreglado en la rama y en la herramienta (`36daf970`). Validado en dos núcleos |
 | 20 tokens por segundo con la orden de un solo uso | Esa orden no conecta el borrador `dflash2` | Basalt | Es así también en Linux. Usar el servidor |
-| Tres pruebas no dan el resultado exacto | El compilador junta multiplicaciones y sumas en sitios distintos que `nvcc` | clang | Una pasa con una opción; dos siguen abiertas ([abajo](#coma-flotante-lo-que-enseñó-basalt)) |
+| Tres pruebas no dan el resultado exacto | El compilador junta multiplicaciones y sumas en sitios distintos que `nvcc` | clang | Una pasa con una opción; dos siguen abiertas. Desde el 24-dic la herramienta junta como `nvcc`; falta repetirlas con ella ([abajo](#coma-flotante-lo-que-enseñó-basalt)) |
 | La misma pregunta da textos distintos | El motor mueve piezas del modelo entre la tarjeta y el procesador, que redondean distinto: lo documenta su autor | Basalt, por diseño (a Strata y PolyStrata les pasa igual) | Explicado; sin comprobar en el Mac con la colocación fijada ([abajo](#la-misma-pregunta-da-textos-distintos)) |
 
 ## Cómo se midió
@@ -179,17 +179,19 @@ Tres de las nueve pruebas de núcleos (`dec_gdn_parity`, `gqa_attn_parity` y `gd
 
 Para buscar la causa se comparó, en Linux y núcleo a núcleo, el código de tarjeta que escribe el compilador de NVIDIA con el que escribe clang. Salieron tres diferencias, que valen para cualquier motor y están contadas en la [guía](OTROS-MOTORES.md#coma-flotante). Dos se arreglaron en la herramienta. La tercera es la que toca a estas pruebas: **cuándo se juntan una multiplicación y una suma en una sola operación (FMA)**, que redondea una vez en lugar de dos.
 
-| Lo que está escrito | `nvcc` | clang, por defecto | clang con `-ffp-contract=on` |
-| --- | --- | --- | --- |
-| `a * b + c` en una expresión | Junta | Junta | Junta |
-| `p = a * b;` y, en otra sentencia, `p + c` | Junta | Junta | **No junta** |
-| Una resta: `a * b - c`, `c - a * b`, `v -= a * b` | **No junta** | Junta | Junta |
-| Un producto que además se guarda o se usa en otra cuenta | **No junta** | Junta | No junta |
-| Con `--fmad=false` | No junta nada | Lo mismo (la herramienta lo traduce) | |
+| Lo que está escrito | `nvcc` | clang, por defecto | clang con `-ffp-contract=on` | La herramienta desde el 24-dic |
+| --- | --- | --- | --- | --- |
+| `a * b + c` en una expresión | Junta | Junta | Junta | Junta |
+| `p = a * b;` y, en otra sentencia, `p + c` | Junta | Junta | **No junta** | Junta |
+| Una resta: `a * b - c`, `c - a * b` | Junta (lo hace su ensamblador) | Junta | Junta | Junta (lo hace el ensamblador) |
+| Un producto que además se guarda o se usa en otra cuenta | **No junta** | Junta | No junta | No junta |
+| Con `--fmad=false` | No junta nada | Lo mismo (la herramienta lo traduce) | | Lo mismo |
 
-(Medido con NVRTC 12.9, el compilador de `nvcc`, y clang 23.1.7, en 32 núcleos pequeños. Con `--fmad=false` los dos escriben las mismas operaciones en los 32.)
+(La tabla es el código máquina final, leído el 24-dic con el desensamblador de NVIDIA en lo que compilan `nvcc` 12.9.86 y clang. La primera versión, del 23-dic, miraba solo lo que escribe el compilador de NVIDIA y decía que `nvcc` no junta las restas. Su compilador no las junta, pero las deja sin fijar el redondeo y su ensamblador las junta después.)
 
-Consecuencia: **ningún modo de clang da siempre los mismos bits que `nvcc` con sus valores por defecto.** Y por defecto clang decide además según cómo le quedó cada núcleo: en Basalt, cuatro núcleos hermanos con la misma fórmula salían con 526, 529, 531 y 535 fusiones.
+Consecuencia: **hasta el 23-dic ningún modo de clang juntaba en los mismos sitios que `nvcc`.** Desde el 24-dic la herramienta le pide a clang la regla que sigue el compilador de NVIDIA y, sin opción ninguna, escribe lo mismo que `nvcc` en los núcleos de prueba ([guía](OTROS-MOTORES.md#las-fusiones-medidas)).
+
+Con Basalt la comparación se hizo con el `nvcc` de verdad, sin tarjeta, sobre sus archivos de GDN y de atención (161 núcleos, para sm_120): escriben exactamente las mismas operaciones que con `nvcc` 53 núcleos (antes 15), se acercan 114 y no se aleja ninguno. Los que no llegan a iguales es por la forma del código, no por la regla: `nvcc` despliega más los bucles, y cada compilador deja distinto número de operaciones. De los 35 núcleos de atención solo 2 salen iguales, antes y ahora. **Falta repetir las tres pruebas en la tarjeta con Basalt recompilado así.**
 
 Lo que se vio en la tarjeta al compilar Basalt con `-Xarch_device -ffp-contract=on` en `CMAKE_CUDA_FLAGS` (23-dic, 21:06 a 21:20):
 
@@ -202,8 +204,8 @@ Lo que se vio en la tarjeta al compilar Basalt con `-Xarch_device -ffp-contract=
 
 Sobre lo que queda:
 
-- **`gqa_attn_parity` no puede pasar con clang.** Sus huellas son los bits que da el `nvcc` del autor, con sus fusiones. Con otro compilador solo coincide la parte que no usa decimales. No dice que el núcleo calcule mal: es una prueba de que el código no ha cambiado, no de que sea correcto.
-- **`dec_gdn_parity`**: lo que queda compara dos versiones del mismo núcleo que escriben la fórmula de forma distinta, y `on` solo iguala lo que está escrito igual. La predicción es que con `-Xarch_device -ffp-contract=off` (lo que hace `--fmad=false` en `nvcc`: no juntar nada que no esté escrito con `fmaf`) queda a cero. **Sin probar todavía.**
+- **`gqa_attn_parity` difícilmente pasará con clang.** Sus huellas son los bits que da el `nvcc` del autor, con sus fusiones. Con la herramienta del 24-dic clang junta con la misma regla, pero en los núcleos de atención su código tiene otra forma que el de `nvcc` (2 iguales de 35), así que lo esperable es que siga coincidiendo solo la parte que no usa decimales. Sin probar. No dice que el núcleo calcule mal: es una prueba de que el código no ha cambiado, no de que sea correcto.
+- **`dec_gdn_parity`**: lo que queda compara dos versiones del mismo núcleo que escriben la fórmula de forma distinta, y `on` solo iguala lo que está escrito igual. La predicción es que con `-Xarch_device -ffp-contract=off` (lo que hace `--fmad=false` en `nvcc`: no juntar nada que no esté escrito con `fmaf`) queda a cero. **Sin probar todavía**, igual que con la herramienta del 24-dic sin opción ninguna.
 
 Si un motor necesita el mismo resultado bit a bit, la opción segura es `--fmad=false`: es de `nvcc`, la herramienta la entiende, y con ella los dos compiladores escriben las mismas operaciones.
 
@@ -248,6 +250,7 @@ Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el
 | `xnvg-cuda` compila para sm_120 y sm_120a, con clang 20.1.7 o 23.1.7 | `526102af` | Sí, con el 23.1.7 (llama.cpp y Basalt). Con el 20.1.7, no |
 | Un núcleo con `__cluster_dims__` ya no compila en silencio | `36daf970` | En parte: el arreglo se vio funcionar en dos núcleos de Basalt, antes de existir el aviso |
 | `-use_fast_math` se traduce como lo que hace NVIDIA, la raíz cuadrada exacta por defecto y `--fmad=false` | `3d7ddc9f`, `996d7bfa` | Sí, con una sonda propia: antes y después del arreglo, con dos compiladores ([guía](OTROS-MOTORES.md#coma-flotante)). Ni llama.cpp ni Basalt se han ejecutado todavía recompilados con ello |
+| Multiplicar y sumar se juntan donde las junta `nvcc` (24-dic) | El del 24-dic en `nvg-cuda-clang++` | No. Comparado con el `nvcc` de verdad núcleo a núcleo, sin tarjeta ([guía](OTROS-MOTORES.md#las-fusiones-medidas)) |
 
 ## Lo que queda abierto
 
@@ -267,5 +270,5 @@ Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el
 5. **Lo que clang acepta sin hacer nada es lo más peligroso.** `__cluster_dims__` compilaba, enlazaba y arrancaba.
 6. **Si el motor fija mucha RAM, vigila el escritorio y la RAM libre**, no solo la tarjeta.
 7. **Mide con el modo que el autor usa para medir.** Aquí, el servidor; la orden de un solo uso iba cuatro veces más lenta por diseño.
-8. **Si las pruebas comparan bit a bit, decide antes cómo se juntan multiplicaciones y sumas.** `--fmad=false` da lo mismo en los dos compiladores.
+8. **Si las pruebas comparan bit a bit, decide antes cómo se juntan multiplicaciones y sumas.** `--fmad=false` da lo mismo en los dos compiladores. Sin ella, la herramienta junta con la regla de `nvcc`, pero los bits solo coinciden donde los dos compiladores dejan el código con la misma forma.
 9. **Antes de comparar textos entre corridas, mira qué dice el autor sobre repetirlas.** En un motor que reparte el modelo entre la tarjeta y el procesador, la misma pregunta puede dar otro texto sin que nada esté roto.

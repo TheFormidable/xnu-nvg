@@ -73,16 +73,47 @@ FAKE_CLANG=20 run "$D" -x cuda -c k.cu -o k.o
 t "an older clang does not know that option and is not given it" eval 'has k.cu && no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1'
 FAKE_CLANG=23 run "$D" -c k.cpp -o k.o
 t "and it is about CUDA: another file is not given it" eval 'has k.cpp && no has -mllvm'
-# nvcc joins a multiply and an add into one operation unless told not to; clang does the same with CUDA
+# A multiply and an add as one operation (FMA). clang's own way with CUDA (-ffp-contract=fast) writes the fused
+# operation in more places than NVIDIA's compiler does: subtractions, and a product that is used again. The rule
+# NVIDIA's compiler follows is in LLVM's NVPTX backend too: with contraction off in the front end and that rule asked
+# for by name, clang writes what nvcc writes
+fma_rule() { seq_ -Xarch_device -ffp-contract=off && seq_ -mllvm -nvptx-fma-level=1; }
+fma_none() { seq_ -Xarch_device -ffp-contract=off && no has -nvptx-fma-level=1; }
+run "$D" -x cuda -c k.cu -o k.o
+t "a multiply and an add are joined by NVIDIA's rule, not by clang's own, on the device" fma_rule
+run "$D" -x cuda -c k.cu -o k.o -use_fast_math
+t "with nvcc's fast math too" fma_rule
+run "$D" -x cuda -c k.cu -o k.o --fmad=true
+t "--fmad=true is that rule, and its spelling does not reach clang" eval 'fma_rule && no has --fmad=true'
 run "$D" -x cuda -c k.cu -o k.o --fmad=false
-t "nvcc's --fmad=false: no multiply-add the source did not write, on the device" seq_ -Xarch_device -ffp-contract=off
+t "nvcc's --fmad=false: no multiply-add the source did not write, on the device" fma_none
 t "and its spelling does not reach clang" no has --fmad=false
 run "$D" -x cuda -c k.cu -o k.o -fmad false
-t "the same with the value apart" eval 'seq_ -Xarch_device -ffp-contract=off && no has false && no has -fmad'
-run "$D" -x cuda -c k.cu -o k.o --fmad=true
-t "--fmad=true is what clang already does with CUDA" eval 'has k.cu && no has --fmad=true && no has -ffp-contract=off'
+t "the same with the value apart" eval 'fma_none && no has false && no has -fmad'
+run "$D" -x cuda -c k.cu -o k.o --fmad=false --fmad=true
+t "of two --fmad the last one counts, as with nvcc" fma_rule
+run "$D" -x cuda -c k.cu -o k.o -fmad true --fmad=false
+t "in the other order too" fma_none
+run "$D" -x cuda -c k.cu -o k.o --fmad=false -fmad true
+t "and with the value of the last one apart" eval 'fma_rule && no has true'
+run "$D" -x cuda -c k.cu -o k.o -use_fast_math --fmad=false
+t "--fmad=false counts with fast math as well, as with nvcc" fma_none
+run "$D" -x cuda -c k.cu -o k.o --fmad=false -use_fast_math
+t "whichever comes first" fma_none
+run "$D" -x cuda -c k.cu -o k.o -O3 -G
+t "nvcc's -G joins nothing: device code for the debugger is as written" fma_none
+run "$D" -x cuda -c k.cu -o k.o -ffp-contract=fast
+t "a program that tells clang itself how to contract is not told otherwise" eval 'has -ffp-contract=fast && no has -ffp-contract=off && no has -nvptx-fma-level=1'
+run "$D" -x cuda -c k.cu -o k.o -ffast-math
+t "nor one that asks clang itself for fast math" eval 'has -ffast-math && no has -ffp-contract=off && no has -nvptx-fma-level=1'
+run "$D" -x cuda -c k.cu -o k.o -mllvm -nvptx-fma-level=2
+t "nor one that names the rule: LLVM takes an option of its own only once" eval 'seq_ -mllvm -nvptx-fma-level=2 && no has -nvptx-fma-level=1 && no has -ffp-contract=off'
+run "$D" -x cuda -c k.cu -o k.o -ffp-contract=fast --fmad=false
+t "nvcc's own --fmad=false still counts next to it" fma_none
 run "$D" k.o -o prog --fmad=false
-t "and a link line gets none of it" eval 'has k.o && no has -Xarch_device && no has --fmad=false'
+t "and a link line gets none of it" eval 'has k.o && no has -Xarch_device && no has --fmad=false && no has -mllvm'
+run "$D" -c k.cpp -o k.o
+t "nor does a file that is not CUDA" eval 'has k.cpp && no has -ffp-contract=off && no has -mllvm'
 
 run "$D" -x cuda -c k.cu -o k.o --extended-lambda -extended-lambda --expt-relaxed-constexpr -Wno-deprecated-gpu-targets
 t "extended lambdas, relaxed constexpr and the deprecated-target warning need no flag" no grep -Eq 'lambda|constexpr|deprecated-gpu' "$T/argv"
