@@ -71,7 +71,7 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 | El ejemplo para **sm_120a**, con clang 23.1.7 ([código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120)) | Compila | Compila | Compila y **pasa en la tarjeta** con su código sm_120: 1 048 576 valores iguales, también con la compilación de PTX desactivada |
 | llama.cpp **sin modificar** para sm_120a, con clang 23.1.7 | Compila | Compila (38 min) | Compila (19 min con 3 trabajos) y **pasa en la tarjeta** con la compilación de PTX desactivada: `test-backend-ops` 24 832 de 24 832 (8,5 min) y Qwen3.5-9B Q4_K_M, con 31 de 33 capas en la tarjeta, a 37,5 t/s. Una vez |
 | El ejemplo y llama.cpp **sin modificar** para sm_120a, con clang 20.1.7 | Compilan el ejemplo y la parte de tarjeta de llama.cpp | Compilan (llama.cpp entero, 41 min) | **No validado físicamente** |
-| [Basalt](#basalt-experimental) (`f570e79`) **con un parche**, para sm_120, con clang 23.1.7 (experimental) | Compilan los tres archivos comprobados | Sin probar | Compila, y en la tarjeta **escribe texto** con un modelo de 34 GB. Con fallos abiertos y sin cifra de velocidad |
+| [Basalt](#basalt-experimental) (`f570e79`) **con un parche**, para sm_120, con clang 23.1.7 (experimental) | Compilan los tres archivos comprobados | Sin probar | Compila, y en la tarjeta **genera** con un modelo de 34 GB: 60, 159 y 68 tokens por segundo en sus tres pruebas (primera medida). Con fallos abiertos |
 
 En el Mac de GitHub, sin driver, el ejemplo ya compilado no se cuelga al ejecutarlo: termina con `CUDA_EXAMPLE REFUSED ... = 100` y el motivo (`XnuNvgRM service absent`). Allí también pasan `setup` llamado desde otra carpeta, un proyecto que pide la arquitectura `native` (queda configurado para sm_90) y el segundo `setup` que añade las librerías extra: el cargador recibe sus módulos y la sonda que las enlaza todas compila.
 
@@ -217,7 +217,7 @@ La última línea de flags (`-DGGML_NATIVE=OFF` y las de AVX) hace que lo compil
 
 [Basalt](https://github.com/jesdga95/basalt) (licencia MIT) es un motor hecho solo para las tarjetas de la serie RTX 50 (sm_120). Sus autores lo publican para Linux y Windows, con CUDA 13; no tiene versión para macOS. Aquí se ha portado su código del 22-dic-2026 (commit `f570e79`, algo posterior a la versión 0.11.0) con dos de sus modelos: Qwen4-35B-A3B (`qwen4exp`), que es el que se ha ejecutado, y `gemma4`, que solo se ha compilado. Es el único motor de esta guía que no se puede compilar para sm_90: necesita el [código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120), con clang 23.1.7.
 
-**Estado (23-dic-2026): compila y escribe texto en la RTX 5050, pero todavía no funciona como debe.** Hay fallos abiertos, no hay cifra de velocidad y el parche del puerto no está publicado. Se apunta aquí porque enseña qué pide un motor escrito para sm_120.
+**Estado (23-dic-2026): compila y genera en la RTX 5050, con su borrador acertando, en el modo servidor (el que usa `basalt-bench`).** Sigue siendo experimental: quedan fallos abiertos, las velocidades son una primera medida y el parche del puerto no está publicado. Se apunta aquí porque enseña qué pide un motor escrito para sm_120.
 
 Así se compiló en el Mac (unos 32 min con 4 trabajos, del primer archivo al último y con algún reintento por medio):
 
@@ -251,15 +251,24 @@ Lo que se ha visto en la RTX 5050 (23-dic, driver 620.85.02, una corrida de cada
 - **Su capa de macOS pasa sus ocho pruebas** (`platform_*_test`), que no usan la tarjeta.
 - **Reconoce el equipo.** `basalt-bench --hardware` termina bien: RTX 5050 en PCIe 3.0 x8, 6,7 GB/s de la memoria a la tarjeta.
 - **De las nueve pruebas de núcleos que se lanzaron, seis terminan bien** (`hc8`, `dense_ops`, `row_norm`, `logprobs`, `i8p_head` y `mid_chain`), ya con la forma del grupo dada al lanzar. Ningún Xid.
-- **Escribe texto con un modelo que no cabe en la tarjeta.** Con Qwen4-35B-A3B en NVFP4 (un archivo de 34,4 GB; la tarjeta tiene 8 GB y el motor deja entre 14 y 15 GiB del modelo en la RAM), a la pregunta «Explain how a B-tree differs from an LSM tree…» respondió 160 tokens de texto correcto, en los dos modos probados. Ningún Xid en el registro de esa corrida.
+- **Escribe texto con un modelo que no cabe en la tarjeta.** Con Qwen4-35B-A3B en NVFP4 (un archivo de 34,4 GB; la tarjeta tiene 8 GB y el motor deja entre 14 y 15 GiB del modelo en la RAM), a la pregunta «Explain how a B-tree differs from an LSM tree…» respondió 160 tokens cada vez, en los dos modos probados y en las dos corridas hechas (antes y después del arreglo de los grupos de bloques). La primera se leyó entera y era correcta; de la segunda se leyó el comienzo de cada respuesta y tiene sentido. Ningún Xid.
+- **En modo servidor el borrador acierta.** Basalt saca su velocidad de adelantar varios tokens con un modelo pequeño (el «borrador») y comprobarlos de una vez. Su programa de medida, `basalt-bench`, arranca `basalt --serve` y le pasa tres pruebas. Con ese mismo modelo, `basalt` ya recompilado con el arreglo de los grupos, 16 384 tokens de contexto y dos repeticiones (`-r 2`):
+
+  | Prueba | Tokens por segundo | Aciertos del borrador |
+  | --- | --- | --- |
+  | Conversación (`conv`) | 60 ± 11 | 58,7 % |
+  | JSON con estructura (`struct`) | 159 ± 6 | 93,2 % |
+  | Prosa (`prose`) | 68 ± 2 | 50,0 % |
+
+  Ningún Xid. Es una primera medida, no una cifra definitiva: una sola corrida del programa, sin comparar con Linux ni con los otros motores en el mismo equipo. Y `basalt-bench` no guarda lo que el motor escribe, así que ese texto no se ha leído.
+- **Cargar el modelo ya no cuelga el escritorio.** Basalt fija en la RAM unos 15 GiB. En la primera corrida eso bloqueó WindowServer unos 40 s y macOS cerró la sesión: era un fallo de nuestro driver, arreglado en el commit `8e806771`. Con los módulos del kernel que llevan ese arreglo, el modelo se cargó en los tres pasos de la prueba (las dos respuestas y la medida) sin ningún informe de fallo de WindowServer, y el primer token llegó a los 15 y 13 s (antes, a los 19 y 78 s). Durante la medida la RAM libre bajó de unos 20 GiB a 7,1 GiB. El guion de prueba pide 19 GiB de RAM libres y 5,5 GiB libres en la tarjeta.
 
 Lo que falla o falta:
 
-- **El borrador casi nunca acierta.** Basalt saca su velocidad de adelantar varios tokens con un modelo pequeño (el «borrador») y comprobarlos de una vez. En esa corrida acertó 2 de 163 y 4 de 1065, y las dos respuestas se separan en el token 38. La corrida es anterior al arreglo de los grupos de bloques y no se ha repetido: tras el arreglo solo se recompilaron las pruebas, no `basalt` ni `basalt-bench`.
-- **Sin cifra de velocidad.** Con el borrador fallando salieron 32 y 22 tokens por segundo, y 19 y 78 s hasta el primer token. No miden el motor ni se pueden comparar con lo que Basalt publica en Linux.
+- **La orden de un solo uso no sirve para medir.** `basalt --tokens-file … --greedy`, sin `--serve`, salió a 22 y 20 tokens por segundo, con 1 acierto del borrador de 159 y 1 de 1090. No es cosa del puerto. En el código de Basalt (`src/models/qwen4exp/load/decode.cpp`) esa orden solo conecta uno de sus borradores, el MTP. El motor elige antes el otro, `dflash2`, cuando el modelo lo trae, y ese solo está conectado en el modo servidor: las propuestas se quedan a cero. Para medir o usar Basalt hay que ir por `basalt-bench` o por su servidor.
+- **Dos respuestas que deberían ser iguales no lo son.** Con `--greedy` el motor elige siempre el token más probable, así que la respuesta no debería depender del borrador. Pero esa orden da un texto con `--spec 2` y otro con la ventana normal: distintos desde el primer token en la última corrida, y desde el 38 en la anterior. Los dos tienen sentido. Causa sin saber.
 - **Las otras tres no dan el resultado exacto**, que es lo que exigen (comparan byte a byte). `gdn_seg_split`: su salida en coma flotante se aparta como mucho 1,3 × 10⁻⁷ del valor mayor, que es redondeo; en 9 comparaciones cambian también sus salidas de 16 bits o cuantizadas, sin medir cuánto. `dec_gdn`: un byte distinto en 57 comparaciones, sin medir. `gqa_attn`: coincide su parte de int8 y falla el conjunto, sin medir. No se sabe la causa. Las dos primeras usan núcleos con grupos, y todos sus lanzamientos dan ya la forma del grupo.
-- **Cargar ese modelo colgó el escritorio.** Basalt fija en la RAM unos 15 GiB. Con los módulos del kernel de ese día, eso bloqueó WindowServer unos 40 s y macOS cerró la sesión. El fallo es de nuestro driver, no de Basalt, y tiene arreglo; la carga no se ha repetido todavía con el arreglo puesto. El guion de prueba pide 19 GiB de RAM libres y 5,5 GiB libres en la tarjeta.
-- **Sin probar:** el servidor, los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos que el arreglo no toca) y el entorno de Python (`-DBASALT_PYTHON_ENV=OFF`).
+- **Sin probar:** el servidor para programas (`basalt serve`, el que habla la API de OpenAI; necesita su entorno de Python, que aquí se dejó apagado con `-DBASALT_PYTHON_ENV=OFF`) y los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos que el arreglo no toca).
 - **El parche no está publicado** ni se ha propuesto a los autores de Basalt.
 
 ### Con la forma sencilla
