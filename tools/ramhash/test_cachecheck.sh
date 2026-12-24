@@ -18,7 +18,7 @@ def cache(name, shift, npages, tail):
     open(name, "wb").write(bytes(d).ljust(sig, b"\0") + struct.pack(">5I", 0xfade0cc0, size, 1, 0, 20) + cd)
 def run(*f):
     p = subprocess.run(["./cachecheck", *f], capture_output=True, text=True); return p.returncode, p.stdout + p.stderr
-cache("a", 12, 40, 100); cache("b", 14, 9, 0)
+cache("a", 12, 40, 100); cache("b", 14, 9, 0); cache("clean", 14, 5, 0)
 r = run("a", "b"); assert r[0] == 0 and "comprobadas: 49, MAL: 0" in r[1], r; print("ok clean caches")
 for name, at in (("a", 7 * 4096 + 5), ("b", 3 * 16384 + 9000)):
     with open(name, "r+b") as f: f.seek(at); f.write(b"\x12\x34\x56\x78" * 4)
@@ -27,4 +27,9 @@ assert os.path.getsize("mala-a-%x.bin" % (7 * 4096)) == 4096 and os.path.getsize
 print("ok damage found and saved")
 open("c", "wb").write(b"x" * 9000); r = run("c"); assert r[0] == 2, r; print("ok not a cache")
 P
+# the watcher: it stops at the damage and keeps the page; clean passes end well
+mkdir w; cp a w/dirty
+RAMHASH_DIR=$t/o RAMHASH_FILES="$t/w/dirty" "$here/vigilar.sh" 0 1 > v.txt && { echo "vigilar did not stop"; exit 1; }
+grep -q "^MAL: entre (ninguna) y " v.txt && ls "$t"/o/vigilar-*/mala-dirty-7000.bin > /dev/null && echo "ok watcher stops at damage"
+RAMHASH_DIR=$t/p RAMHASH_FILES="$t/clean $t/x.map" "$here/vigilar.sh" 0 2 > v.txt && [ "$(grep -c "MAL: 0" v.txt)" = 2 ] && echo "ok watcher clean"
 echo "cachecheck: PASS"

@@ -32,3 +32,20 @@ No revisado: el orden interno del RM/GSP al destruir canales, ni `NVGAControl.cp
 ## Cómo detectarlo
 Memoria física primero: diagnóstico de RAM (Windows `mdsched`, mejor MemTest86 varias pasadas). `tools/ramguard` no se
 lanza en el Mac (no es seguro según la segunda lectura, y un `PASS` no exculpa).
+
+## Tercera lectura (24-dic, tarde): qué dicen las sumas del registro
+- Los 100 avisos (21:27:23 a 21:42:49) son **un solo bloque** (`dyld_shared_cache_x86_64h` +240893952, 16 KiB) con la
+  **misma** suma mala: algo cambió una vez y se quedó, no hay nada que siguiera escribiendo.
+- `tools/ramhash/ramhash`, pasado en el Mac con el bloque bueno del disco: no fue un bit, ni dos bits de una palabra, ni un
+  tramo a ceros o a unos, ni la copia de otro tramo del bloque, ni un contador menor de 1024.
+- La hora del aviso no es la del daño. macOS solo vuelve a sumar el bloque al releer una parte expulsada, así que el daño
+  pudo ocurrir en cualquier momento desde el arranque y la carga grande solo destaparlo (deducción).
+- Siguen abiertas tres causas: una escritura perdida (GPU o núcleo), un módulo de RAM (no tiene ECC) o una lectura mala del
+  USB guardada en caché.
+- Revisado además, sin hueco: `prepare` a medias y `complete` en XNU (`IOMemoryDescriptor.cpp`), cierre de RMT y UVM con
+  llamadas en curso, y PA4: registro por plano, desmapeo antes de soltar y olvido al reusar un id de superficie.
+- En reinicio25, a 1 h 40 min del arranque, tras 9,9 GB de carga y la tanda CUDA: 1.206.456 páginas (4,7 GiB) en RAM
+  comprobadas contra la firma de Apple, **0 malas**.
+
+`tools/ramhash/vigilar.sh` repite esa comprobación cada 2 minutos mientras se prueba otra cosa. Si algo daña una página, dice
+entre qué dos momentos y la guarda: su contenido dirá quién escribió. Solo lee y no usa la tarjeta.
