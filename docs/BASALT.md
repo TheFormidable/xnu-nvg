@@ -229,7 +229,7 @@ La explicación está en la documentación del propio Basalt ([colocación](http
 - Para comparar textos, su autor fija antes la colocación (`--adapt-swaps 0 --peer-adapt-swaps 0` y un `--expert-cache N` fijo) o arranca el motor de cero cada vez.
 - Y avisa de que una tarjeta que además dibuja el escritorio, como aquí, tiene una memoria libre que cambia de un arranque a otro, y con ella lo que cabe.
 
-**Sin comprobar en el Mac:** que con la colocación fijada las tres respuestas salgan iguales. Hasta entonces es la explicación más probable, no una demostrada. Que el JSON salga igual encaja con ella (es un texto casi obligado, donde un redondeo difícilmente cambia el token elegido), pero eso es una suposición.
+**Sin comprobar en el Mac:** que con la colocación fijada las tres respuestas salgan iguales. Hasta entonces es la explicación más probable, no una demostrada. Los registros guardados de la comparación no lo aclaran (leídos el 24-dic): el servidor de Basalt no apunta ningún movimiento de expertos mientras atiende; solo avisa, al arrancar, de que el conjunto entero no cabe en la RAM. Que el JSON salga igual encaja con ella (es un texto casi obligado, donde un redondeo difícilmente cambia el token elegido), pero eso es una suposición.
 
 Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el motor o en el compilador si antes no se ha fijado la colocación.
 

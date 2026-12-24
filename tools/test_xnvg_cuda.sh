@@ -3,6 +3,10 @@
 # Host test of tools/xnvg-cuda: what it runs and what it says, on a stand-in toolkit tree. Nothing is downloaded and no
 # compiler or GPU is needed: cmake, the tree's compiler and its ptxas are stand-ins that record what they were asked.
 set -uo pipefail
+# What the tools read from the environment is what each check gives them, not what the caller happens to have set
+# (GitHub's job runs this with NVG_TOOLKIT_NO_EXTRAS=1, which is for its own setup step)
+unset NVG_TOOLKIT_NO_EXTRAS NVG_TOOLKIT_NO_CUBLAS NVG_TOOLKIT_CUPTI NVG_CUDA_REBUILD NVG_CUDA_LLVM NVG_DRIVER_VERSION \
+      NVG_JOBS NVG_GPU_OWNER GUIA_DIR MODELO RONDAS CAPAS CMAKE_B XNVG_REPO XNVG_REF LLAMA_REPO
 H=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 V=$T/vendor; S=$V/cuda-sdk; mkdir -p "$S/bin" "$T/bin" "$T/empty"; : > "$S/toolchain.cmake"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s/cc.argv"\n' "$T" > "$S/bin/nvg-cuda-clang++"

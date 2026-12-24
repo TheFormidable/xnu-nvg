@@ -23,7 +23,7 @@ EOF
 printf '#!/bin/sh\necho "${FAKE_OS:-Darwin}"\n' > "$T/bin/uname"
 printf '#!/bin/sh\necho "%s"\n' "$SDK" > "$T/bin/xcrun"
 chmod +x "$LL/bin/clang++" "$T/bin/uname" "$T/bin/xcrun"
-export PATH="$T/bin:$PATH" NVG_CUDA_CLANG="$LL/bin/clang++"; unset SDKROOT NVG_CUDA_ARCH
+export PATH="$T/bin:$PATH" NVG_CUDA_CLANG="$LL/bin/clang++"; unset SDKROOT NVG_CUDA_ARCH NVG_CUDA_AS_NVCC FAKE_CLANG FAKE_OS
 D=$S/bin/nvg-cuda-clang++; RES=$LL/lib/clang/19; fails=0; n=0
 run() { rm -f "$T/argv"; "$@" > "$T/out" 2> "$T/err"; rc=$?; }           # run COMMAND...: argv, out, err, rc
 has() { grep -Fxq -- "$1" "$T/argv" 2>/dev/null; }                        # one whole argument
