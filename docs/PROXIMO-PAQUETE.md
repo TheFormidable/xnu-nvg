@@ -13,8 +13,7 @@ Base: reinicio24 (`f150e897`), instalado. Nada de esto está instalado.
 | `d949cda4` | NVGMetal: expone las cifras del asignador, prueba y análisis de memoria agotada; sin arreglo nuevo | leído; prueba de host | no |
 | `9dd5fb05`, `8e14921e` | vfd: liberar un cliente RM con su device libera el árbol; `fopen` admite `rt` (hallazgos de CUPTI y libcuda) | comparado con el RM; prueba de host del desmontaje, con rechazo y reintento | no |
 | `c12be4df` | NVGRM y NVGA: no devolver páginas que aún pueden usarse (canal de copia colgado; mapeos de kernel por páginas físicas) | pruebas de host | no |
-| este cambio (F1) | NVGRM: un registro de páginas soltado aún mapeado se libera (y desfija) con el último mapeo, ya no se pierde | prueba de host con ASan | no |
-| `aa5d8f5d` | NVGRM: el registro de páginas soltado aún mapeado se libera con el último mapeo | prueba de host | no |
+| `aa5d8f5d` (F1) | NVGRM: un registro de páginas soltado aún mapeado se libera (y desfija) con el último mapeo, ya no se pierde | prueba de host con ASan | no |
 | `4962e250` | NVGA: traza de las capas grandes (fondo negro de Strata), sin cambio de comportamiento | leído | no |
 
 Las herramientas de CUDA (`native/cuda/tools`) no van en el paquete del driver.
@@ -36,30 +35,39 @@ Riesgos a mirar:
 - Las temporizaciones de macOS ya no llevan la marca de modo por omisión; la lleva el modo nativo.
 - La tabla nueva se recorre en orden: con decenas de miles de objetos cada alta tarda más.
 
+## Estado de la corrupción de RAM (24-dic)
+
+- Cierres de Brave y Terminal (23-dic): copia corrompida en RAM de un bloque de la caché dyld desde las 21:27:23, antes de la tanda; el bloque del disco se lee bien. Registros en `k1-results/reinicio24-cierres`.
+- Ya pasó el 18-dic (01:56 y 02:11, `system_profiler`, otra página y otro arranque): Basalt no puede ser la única causa.
+- Diagnóstico de memoria de Windows (24-dic 08:24): sin errores (no consta que fuera la prueba Extendida). Prueba por CPU en el Mac: sin errores (4 GB, 600 s). No descartan la RAM, pero ya no frenan el paquete.
+- El driver es el sospechoso principal, sin causa demostrada ([AUDITORIA-MEMORIA-GPU.md](AUDITORIA-MEMORIA-GPU.md)). `c12be4df` y `aa5d8f5d` cierran huecos encontrados.
+
 ## Al volver al Mac
 
-1. **Reconectar** las dos carpetas (`claude remote-control` en `~/xnu-nvg` y en `~/xnu-nvg-work`). Los registros de los cierres de Brave y Terminal (23-dic ~21:41) los recoge, solo lectura, el hilo «Averiguar por qué se cerraron Brave y Terminal», cuanto antes porque el sistema los borra. Sin `git pull` en `~/xnu-nvg`: ese clon es anterior a la reescritura del historial del 22-dic y traería de vuelta lo borrado. Si hace falta `k1-results/reinicio24-cierres/recoger.sh`, se baja suelto a una carpeta aparte.
-   Hecho (24-dic): los registros están en `k1-results/reinicio24-cierres`. Fue una copia corrompida en RAM de un bloque de la caché dyld (21:27, antes de la tanda); el bloque del disco se lee bien. Causa sin saber: el driver (proceso de Basalt cortado mientras fijaba RAM, en revisión) o la memoria física.
-   Revisión del código ([AUDITORIA-MEMORIA-GPU.md](AUDITORIA-MEMORIA-GPU.md) y una segunda lectura): causa no demostrada; `c12be4df` cierra dos huecos (H1, H2). Prueba de RAM por CPU en el Mac sin errores (4 GB, 600 s; no la descarta).
-   **No compilar ni instalar en el Mac hasta el diagnóstico de RAM en Windows** (una RAM mala puede estropear el paquete). Hasta entonces, ni modelos grandes ni CUDA/Basalt.
-   Ya pasó antes: `system_profiler`, 18-dic 01:56 y 02:11 (hora del Mac), mismo «FS pagein error: 94» en otra página (`0x7ff816268111`, `libsystem_kernel`) y en otro arranque. Basalt no puede ser la única causa.
-2. **Tanda completa en reinicio24** (unos 4 min, con cerrojo, sin apagar la pantalla). No se sabe si la del 23-dic llegó a empezar.
-3. **Empaquetar**, solo después de 1 y 2 y si no sale nada nuevo que arreglar:
-   Antes, comprobar que `wt-diario` no cuelga del clon antiguo.
-   `tools/reinicio.sh compilar reinicio25 reinicio24 f150e897`, sondas, `vramgate` y `~/Desktop/volver24.command`.
+1. **`hash_mismatch` en ese arranque**, solo lectura. Si sale, parar y avisar:
+   `log show --last boot --predicate 'eventMessage CONTAINS "hash_mismatch"' | tail -3`
+2. **Empaquetar** sobre reinicio24 (`f150e897`), sin GPU y sin instalar, desde `wt-diario`. Nunca `git pull` en `~/xnu-nvg`: ese clon es anterior a la reescritura del historial del 22-dic.
+   `git fetch origin claude/nvga-24H241 && git checkout --detach origin/claude/nvga-24H241 && tools/reinicio.sh compilar reinicio25 reinicio24 f150e897`
+3. Comprobar hashes (`SHA256SUMS` de `build/reinicio25-usb`) y que `build/reinicio24-usb` sigue completo para volver.
+4. **No instalar**: dar a Isaac los dos comandos.
+   - Instalar: `~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio25 reinicio24 hdr`
+   - Volver: `~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio25 reinicio24 vuelta` (vuelve sin HDR ni HiDPI)
 
-Instalar lo decide Isaac:
-`~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio25 reinicio24 hdr` (vuelta: el mismo con `vuelta`).
+No se corre la tanda completa sobre reinicio24: va sobre reinicio25.
 
-## Comprobaciones al arrancar, en orden
+## Comprobaciones de reinicio25, en orden
 
-1. Hashes, boot-args (`nvgfbhdr=1`), Xid, pánicos, caídas de WindowServer y `hash_mismatch` (volver a mirarlo tras la primera carga grande).
-2. Ajustes → Pantallas carga con HDR; HDR a 99 Hz y a 60 Hz; cambiar de Hz y volver.
-3. Tanda completa con `NVG_TANDA_NO_DPMS=1`.
-4. Ritmo de «0.6.38 … se vuelve a subir» como en reinicio24.
-5. Strata abierta en frío; si sale el fondo negro, sin cerrarla: `sudo sysctl debug.nvga_dumpsurf=1` y guardar las líneas `NVGA: diag layer` y `dumpsurf`.
-6. Clic derecho en Brave y Terminal (solo con los registros del paso 1 ya analizados).
-7. No Man's Sky con MetalFX, con el sí de Isaac: entra al mundo sin `ENOSPC`.
-8. Vídeo y gamma.
+Durante todas las pruebas se vigilan `hash_mismatch` y «live kernel mapping»; si sale un `hash_mismatch`, parar y avisar:
+`log show --last boot --predicate 'eventMessage CONTAINS "hash_mismatch" OR eventMessage CONTAINS "live kernel mapping"' | tail -20`
+
+1. **Base:** hashes, boot-args (`nvgfbhdr=1`), Xid, pánicos, caídas de WindowServer, `hash_mismatch` y «pages freed with … live kernel mapping(s)».
+2. **Pantallas con HDR:** Ajustes carga; HDR a 99 Hz y a 60 Hz; cambiar de Hz y volver.
+3. **Tanda completa** (`NVG_TANDA_NO_DPMS=1`, unos 4 min, con cerrojo). Después:
+   - ritmo de «0.6.38 … se vuelve a subir» como en reinicio24;
+   - Strata abierta en frío; si sale el fondo negro, sin cerrarla: `sudo sysctl debug.nvga_dumpsurf=1` y guardar las líneas `NVGA: diag layer` y `dumpsurf`;
+   - clic derecho en Brave y Terminal; vídeo y gamma.
+4. **CUDA.**
+5. **No Man's Sky** con MetalFX, con el sí de Isaac: entra al mundo sin `ENOSPC`.
+6. **Carga grande de RAM fijada**, al final, con Isaac delante y vigilando `hash_mismatch`. `tools/ramguard` no se lanza en el Mac.
 
 Siguen apagados o sin probar: HiDPI, audio HDMI, `debug.nvga_seedorder`.
