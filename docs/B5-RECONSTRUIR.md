@@ -26,7 +26,7 @@ así que se rehace por encima.
 | P rt | Estructuras de aceleración vivas ⇒ rechazo (builds del dispositivo perdido); pools de CB retenidos | hecho (test_rt) |
 | F1 | Frontal: `nvgRecoverIfLost` al crear cada command buffer → `nvg_frontal_recover` (rebuild + `nvg_s3_ctx_rebind`); NGX arrancado ⇒ rechazo | hecho (bundle compilado en el Mac, NVGMETAL_BUILD PASS) |
 | G0 | GPU sin Xid: `metal/core/tools/rebuild_core_probe.c` (`nvg_device_mark_lost` + rebuild en el driver real) | **validado 16-dic r5** (bf38cb9, RTX 5050): 22/0, dos reconstrucciones, mismas direcciones GPU y puntero CPU, bytes Shared/Private y texels conservados, 0 REFUSED, 0 Xid. Lecciones: perfil heap 0x9001000 (e1aa640); import SIN VkExportMemoryAllocateInfo (con él NVIDIA crea memoria nueva en la VA); el import no es re-exportable ⇒ se guarda el primer fd; los fd del ICD son de la tabla de la fachada ⇒ `fd_dup`/`fd_close` de `nvg_rebuild_entry` |
-| G1 | GPU: Xid real (`recover_probe --fault`) y app Metal real | **`--fault` PASS 17-dic** (K1 reinicio2-usb, `k1-results/b6-g1-20261217`): Xid 109 solo en la sonda, dispositivo rehecho con las mismas direcciones GPU y CPU, bytes conservados, WindowServer mismo PID. Falta una app Metal real |
+| G1 | GPU: Xid real (`recover_probe --fault`) y app Metal real | **`--fault` PASS 17-dic** (K1 reinicio2-usb, `k1-results/b6-g1-20261217`): Xid 109 solo en la sonda, dispositivo rehecho con las mismas direcciones GPU y CPU, bytes conservados, WindowServer mismo PID. App Metal real: sonda `nvgmetal_recover` + `tools/pruebas/recuperacion-app.sh` preparadas el 25-dic (en seco PASS 6/6 en la tarjeta); **la pasada con fallo real va en reinicio32**, antes de la de WindowServer |
 
 Notas: las imágenes ligadas a memoria exportada necesitan `VkExternalMemoryImageCreateInfo` (VUID 02728).
 Un buffer sobre memoria importada (IOSurface, puntero host) no es reconstruible por el núcleo: lo rehace su dueño.
@@ -163,6 +163,22 @@ cambiados en la fachada (`native/vfd`), con pruebas de host que fallan sin el ca
   entero que empieza ahí», buscado solo por el offset (`rs_server.c serverInterUnmapInternal`), y si no hay ninguno
   responde `NV_ERR_OBJECT_NOT_FOUND`. La fachada lo pasa al RM tal cual y devuelve su estado, en la VA heredada, en las
   reservas dispersas y en las VA normales. Prueba `RM_WORKER_DMA_UNMAP_UNTRACKED_FIXTURE`.
+- Con el runtime de la cabeza (sin instalar) la sonda sin fallo pasa 46/0 en la tarjeta y no sale ninguna de las marcas
+  nuevas ni de las antiguas (`k1-results/b5-app-20261225`): los cambios no alteran el camino normal.
 - No sabemos por qué el driver libera en ese orden solo tras el fallo real (la sonda sin fallo no da ningún rechazo),
   así que **no está validado en la tarjeta**: se ve en la próxima prueba con fallo real (líneas `NVG_HEAP_FREE_UNBOUND`
   y `NVG_DMA_UNMAP_UNTRACKED`, y que no quede ningún `NVG_HEAP_FREE_PINNED`). Pide recompilar el runtime del paquete.
+
+## Prueba con fallo real en una app (preparada el 25-dic, para reinicio32)
+
+`metal/frontal/tools/nvgmetal_recover.m`: una app Metal con objetos de larga vida (buffers compartido, privado y dos
+sin copia, 8 texturas sobre IOSurface, destino y profundidad, pipelines de render y cómputo) que dibuja un cuadro tras
+otro, se provoca ella misma el fallo (la misma escritura a una dirección de GPU sin mapear que `nvgFaultTestIfAsked`) y
+debe volver a dar cuadros buenos con los mismos objetos en menos de 90 s, con el contenido de CPU intacto y las
+escrituras por los punteros viejos llegando a la GPU. Cubre con un Xid real lo que en WindowServer nunca llegó a correr
+(texturas, render, presentación, contexto de pipelines) y el desmontaje del dispositivo perdido por la fachada.
+
+- Sin sudo y sin tocar el escritorio: `sh ~/xnu-nvg-work/recuperacion-app.sh` (usa el bundle instalado; resumen con la
+  línea final, «device rebuilt after a GPU fault», las marcas de la fachada, pid de WindowServer y Xid).
+- Orden en el paquete: primero esta (si falla no se pierde la sesión) y la última `recuperacion.sh probar`.
+- Isaac (25-dic 22:39Z): todo se prueba en el candidato; no se provocó ningún fallo antes de empaquetar.

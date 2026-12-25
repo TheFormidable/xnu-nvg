@@ -4,15 +4,14 @@
 # Lanza nvgmetal_recover con --fault-at 120 --frames 2400 (y los ARGUMENTOS extra, p. ej. --window) bajo el cerrojo de GPU:
 # provoca UN fallo de GPU real (una escritura a 0xdead00000000) en el canal de la sonda, no en el del escritorio.
 #   NVG_RECOVER_PROBE  la sonda (por omisión ~/xnu-nvg-work/b5/app-head/nvgmetal_recover)
-#   NVG_RECOVER_BUNDLE el bundle (por omisión el de prueba ~/xnu-nvg-work/b5/app-head/install/NVGMetal.bundle si está,
-#                      y si no el instalado /Library/GPUBundles/NVGMetal.bundle)
+#   NVG_RECOVER_BUNDLE el bundle (por omisión el instalado, /Library/GPUBundles/NVGMetal.bundle: la prueba es del paquete
+#                      arrancado; uno sin instalar solo con esta variable)
 # Guarda stdout/stderr y el registro unificado de la sonda en ~/xnu-nvg-work/k1-results/b5-app-20261225/ y resume:
 # línea final, «device rebuilt after a GPU fault», «rebuild failed», las seis marcas de la fachada, pid de WindowServer
 # y Xid del kernel antes y después. Sin sudo. bash 3.2.
 W=$HOME/xnu-nvg-work
 P=${NVG_RECOVER_PROBE:-$W/b5/app-head/nvgmetal_recover}
-B=${NVG_RECOVER_BUNDLE:-$W/b5/app-head/install/NVGMetal.bundle}
-[ -n "$NVG_RECOVER_BUNDLE" ] || [ -d "$B" ] || B=/Library/GPUBundles/NVGMetal.bundle
+B=${NVG_RECOVER_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}
 OUT=$W/k1-results/b5-app-20261225
 L=$W/.gpu-lock
 [ -x "$P" ] || { echo "recuperacion-app: no está la sonda $P"; exit 2; }
@@ -35,6 +34,7 @@ ws0=$(pgrep -x WindowServer)
 x0=$(xid)
 desde=$(date '+%Y-%m-%d %H:%M:%S')
 echo "recuperacion-app: WindowServer $ws0, Xid $x0; sonda $P sobre $B"
+echo "Fallo de GPU provocado en un programa de prueba (no en el escritorio). Tarda hasta 2 minutos; guarda tu trabajo antes."
 perl -e 'alarm 900; exec @ARGV' "$P" "$B" --fault-at 120 --frames 2400 "$@" > "$OUT/$t.out" 2> "$OUT/$t.err"
 rc=$?
 sleep 2
