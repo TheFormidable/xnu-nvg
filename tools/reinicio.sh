@@ -5,7 +5,7 @@
 #   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N
 #        changes into build/N-usb. No sudo, no GPU, nothing is installed. NMHDA is reused from BASE (sources unchanged).
 #        If NVGVideo changed, its VideoToolbox plug-in goes in too, and BASE keeps the installed one for "vuelta".
-#   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [vuelta]   what Isaac runs (no sudo in front):
+#   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
 #        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
 #        Works from a boot of the internal disk with the OpenCore stick plugged in.
 set -u
@@ -52,9 +52,9 @@ echo "Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas b
 }
 instalar() {
   NUEVO=${1:?N}; VUELTA=${2:?VUELTA}; shift 2
-  N=$NUEVO; PAN=; SAF=; SAFMSG=
-  for a in "$@"; do case "$a" in safari) SAF=1;; hidpi) PAN="$PAN nvgfbhidpi=1";; hdr) PAN="$PAN nvgfbhdr=1";; sinpantalla) ;; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
-  [ "$N" = "$NUEVO" ] || SAF=
+  N=$NUEVO; PAN=; SAF=; SAFMSG=; REC=
+  for a in "$@"; do case "$a" in safari) SAF=1;; recuperar) REC=1;; hidpi) PAN="$PAN nvgfbhidpi=1";; hdr) PAN="$PAN nvgfbhdr=1";; sinpantalla) ;; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
+  [ "$N" = "$NUEVO" ] || { SAF=; REC=; }
   B=build/$N-usb; FB=/Library/Extensions/NVGFramebuffer.kext
 [ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
 for n in "$VUELTA" "$NUEVO"; do   # the package and the one "vuelta" needs
@@ -106,8 +106,12 @@ if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safa
 elif [ -n "$SAF" ] || ! bash $S status | grep -q 'NVGMETAL_SAFARI off'; then
   sudo bash $S install || SAFMSG="OJO: el paso de Safari FALLÓ (mira arriba); lo demás sí quedó instalado"
 fi
-# the WindowServer recovery switch is Isaac's: the installer neither adds nor removes it (recuperacion.sh quitar does)
-grep -q '^NVG_RECOVER=1' /Users/Shared/xnu-nvg/env.txt 2>/dev/null && echo "env.txt: la recuperación sigue activada (NVG_RECOVER=1)"
+# the WindowServer recovery switch is Isaac's: "recuperar" turns it on for this boot, without it the line is left as it is
+E=/Users/Shared/xnu-nvg/env.txt
+if [ -n "$REC" ] && ! grep -q '^NVG_RECOVER=1' $E 2>/dev/null; then
+  sudo sh -c 'E=$1; mkdir -p "${E%/*}" && { [ ! -s "$E" ] || [ -z "$(tail -c1 "$E")" ] || echo >> "$E"; } && echo NVG_RECOVER=1 >> "$E"' sh $E || die "env.txt"
+fi
+grep -q '^NVG_RECOVER=1' $E 2>/dev/null && echo "env.txt: la recuperación queda activada (NVG_RECOVER=1)"
 echo "Comprobando lo instalado..."
 mnt || die "la USB ya no está montada"
 sums > "$R/escrito.sha256"
