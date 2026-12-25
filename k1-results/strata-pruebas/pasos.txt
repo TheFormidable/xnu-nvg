@@ -1,0 +1,73 @@
+04:18:32 A-abierta negro=0
+04:18:48 A-cargando1 negro=105
+04:19:03 A-cargando2 negro=105
+04:19:19 A-cargando3 negro=105
+04:19:34 A-cargando4 negro=105
+04:19:50 A-cargando5 negro=105
+04:20:05 A-cargando6 negro=105
+04:21:28 ready idle None
+04:21:28 A-cargado negro=105
+04:21:36 A-generando1 negro=105
+04:21:39 A-generando2 negro=105
+04:21:41 A-generando3 negro=105
+tokens 300 fin length texto 'The user asks: "Cuenta del 1 al 30 y di una frase sobre Lima." — Count from 1 to 30 and say a phrase about Lima.\n\nSo I n' None timings {'cache_n': 0, 'prompt_n': 38, 'prompt_ms': 329.6, 'prompt_per_token_ms': 8.674, 'prompt_per_second': 115.3, 'predicted_
+04:21:42 A-generado negro=105
+tokens 300 fin length texto "The user asks me to count from 1 to 30 and say a phrase about Lima with each number. So it's a list of 30 lines, each nu" None timings {'cache_n': 34, 'prompt_n': 4, 'prompt_ms': 70.6, 'prompt_per_token_ms': 17.65, 'prompt_per_second': 56.7, 'predicted_n'
+04:21:53 A-finder1 negro=7
+04:21:57 A-vuelta1 negro=0
+04:22:00 A-finder2 negro=2
+04:22:04 A-vuelta2 negro=0
+04:22:07 A-finder3 negro=2
+04:22:11 A-vuelta3 negro=0
+04:22:31 A-quieta20s negro=0
+t/s 41.2
+04:22:53 A-abrir1-4s negro=0
+04:23:09 A-abrir1-20s negro=0
+04:23:16 A-abrir1-vuelta negro=0
+A abrir1 desde 04:22:49 pid 24675 motor 
+04:23:31 A-abrir2-4s negro=0
+04:23:47 A-abrir2-20s negro=0
+04:23:54 A-abrir2-vuelta negro=0
+A abrir2 desde 04:23:26 pid 25221 motor 
+04:24:08 A-abrir3-4s negro=0
+04:24:25 A-abrir3-20s negro=0
+04:24:32 A-abrir3-vuelta negro=0
+A abrir3 desde 04:24:04 pid 25724 motor 
+04:24:46 A-abrir4-4s negro=0
+04:25:03 A-abrir4-20s negro=0
+04:25:10 A-abrir4-vuelta negro=0
+A abrir4 desde 04:24:42 pid 26274 motor 
+04:25:25 A-abrir5-4s negro=0
+04:25:41 A-abrir5-20s negro=0
+04:25:48 A-abrir5-vuelta negro=0
+A abrir5 desde 04:25:20 pid 26822 motor 
+04:26:14 A-carga2-antes negro=0
+04:26:30 A-carga2-15s negro=105
+04:27:00 A-carga2-45s negro=105
+04:27:06 A-carga2-listo negro=105
+A carga2 listo 04:27:06 motor 1
+04:27:24 A-carga3-antes negro=0
+04:27:40 A-carga3-15s negro=0
+04:28:10 A-carga3-45s negro=105
+04:28:16 A-carga3-listo negro=105
+A carga3 listo 04:28:16 motor 1
+04:28:48 B-carga1-antes negro=0
+04:29:04 B-carga1-15s negro=0
+04:29:34 B-carga1-45s negro=0
+04:29:40 B-carga1-listo negro=0
+B carga1 listo 04:29:40 motor 1
+04:29:43 B-carga1-generado negro=0
+04:30:01 B-carga2-antes negro=0
+04:30:17 B-carga2-15s negro=0
+04:30:47 B-carga2-45s negro=0
+04:30:53 B-carga2-listo negro=0
+B carga2 listo 04:30:53 motor 1
+04:30:56 B-carga2-generado negro=0
+04:31:14 B-carga3-antes negro=0
+04:31:30 B-carga3-15s negro=0
+04:32:00 B-carga3-45s negro=0
+04:32:06 B-carga3-listo negro=0
+B carga3 listo 04:32:06 motor 1
+04:32:09 B-carga3-generado negro=0
+04:33:40 A-carga4-45s negro=105
+04:33:41 A-carga4-listo negro=105
