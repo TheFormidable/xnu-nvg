@@ -3,6 +3,7 @@
 [Basalt](https://github.com/jesdga95/basalt) (licencia MIT) es un motor de inferencia escrito solo para las tarjetas RTX de la serie 50. Su autor lo publica para Linux y Windows, con CUDA 13 y el compilador de NVIDIA (`nvcc`); no tiene versión para macOS. Este documento cuenta entero cómo se llevó, el 23 y el 24 de diciembre de 2026, a un Mac Intel con una RTX 5050 de 8 GB y xnu-nvg: qué hubo que cambiar y en qué orden, qué falló y por qué, cómo se midió y qué queda abierto. Es el motor más exigente de los probados, y por eso el que más enseña a quien quiera portar otro.
 
 - **El código portado** está en la rama [`macos-intel`](https://github.com/TheFormidable/basalt/tree/macos-intel) del fork (commit `c718605c`, sobre el commit `f570e79` de Basalt, algo posterior a su versión 0.11.0). Su página [`docs/macos.md`](https://github.com/TheFormidable/basalt/blob/macos-intel/docs/macos.md) lista cada archivo cambiado. No es un puerto oficial ni se ha propuesto todavía al autor de Basalt: sus fallos no son cosa suya.
+- **Puesto al día el 24-dic.** La rama [`macos-intel-354283a`](https://github.com/TheFormidable/basalt/tree/macos-intel-354283a) lleva el puerto sobre una versión más nueva de Basalt, y de ella sale un paquete ya compilado: [más abajo](#puesto-al-día-el-24-dic-la-versión-354283a). El resto de este documento cuenta la primera versión.
 - **El resumen**, junto a los demás motores, está en la [guía de motores](OTROS-MOTORES.md#basalt-experimental).
 - **Estado: experimental.** Una sola máquina, una sola tarjeta y fallos abiertos, que se listan [al final](#lo-que-queda-abierto).
 
@@ -16,6 +17,33 @@
 | ¿Pasa sus pruebas? | Las 8 de su capa de macOS, sí. De 9 pruebas de núcleos lanzadas, 6 dan el resultado exacto; con una opción de compilación, 7 |
 | ¿Errores de tarjeta? | Un Xid 13, por los grupos de bloques, ya arreglado. Ninguno desde entonces |
 | ¿Qué hubo que arreglar en xnu-nvg? | Un cuelgue del escritorio al fijar mucha RAM (driver) y, en la herramienta de compilar, el código para sm_120, el aviso de `__cluster_dims__` y la traducción de `-use_fast_math` |
+
+## Puesto al día el 24-dic: la versión `354283a`
+
+El 24-dic-2026 el puerto se mezcló con la versión de Basalt de ese día (commit `354283a` de su autor). Queda en la rama [`macos-intel-354283a`](https://github.com/TheFormidable/basalt/tree/macos-intel-354283a) (commit `240bfedc4`), con 52 archivos distintos de los del original. La rama `macos-intel`, la de este documento, no se ha tocado.
+
+Lo que hizo falta además de mezclar, en el orden en que salió al compilar en el Mac de GitHub:
+
+| Arreglo | Archivo | Por qué |
+| --- | --- | --- |
+| `mincore` con otro tipo de puntero (`char*`) | `src/platform/memory_advise.cpp` | Así la declara macOS |
+| Sin `linux/ioprio.h` | `src/platform/system.cpp` | macOS no tiene esa cabecera ni la llamada que se usa con ella |
+| La memoria del proceso | `src/platform/system.cpp` | La versión nueva quitó un campo (`commit_mib`) que la parte de macOS seguía rellenando. La memoria comprimida de macOS se cuenta como intercambiada |
+| Una lectura escrita en PTX | `src/models/qwen4exp/kernels/hc_fused_kernel.cuh` | `nvcc` usa ahí `__nv_atomic_load_n`, que clang no tiene. Es el mismo caso que `__nv_atomic_fetch_add` en la primera versión |
+
+Salieron de uno en uno, en seis corridas del Mac de GitHub: las cinco primeras fallaron, las dos primeras por la receta (faltaba el toolkit en el `PATH`, y Xcode 26). Desde la quinta se compila con `-k`, que sigue tras un error y los enseña todos en una pasada.
+
+**Cómo se compila ahora.** En el Mac de GitHub, sin tarjeta ([`motores-actualizar.yml`](../.github/workflows/motores-actualizar.yml)): clang 23.1.7, sm_120, Xcode 26 y las mismas órdenes de [«Cómo repetirlo»](#cómo-repetirlo), con `-DBUILD_TESTING=OFF`. Tarda 38 min con la preparación. Hace falta Xcode 26 porque el código usa `std::jthread`, que la biblioteca de C++ del Xcode 16 no trae. De ahí sale el paquete `basalt-macos-x86_64.tar.gz`: `basalt`, `basalt-bench` y los perfiles de `data/profiles`, que el motor necesita y que al primer paquete le faltaban. El servidor es Python y se usa el del código de la rama.
+
+**En la RTX 5050 (25-dic, una corrida, sin errores de la tarjeta).** El motor del paquete cargó Qwen4-35B-A3B en NVFP4 (20 GiB en 20,6 s) y generó a 50,3 t/s en la primera pasada y a 80,1 en la segunda, a través del servidor (`python -m serve.server --engine-bin .../bin/basalt`) y con el perfil de expertos del código (`--expert-profile`).
+
+Qué cambia respecto a lo que cuenta el resto del documento:
+
+- Esta vez corrió en la tarjeta lo que sale de la rama **tal como está publicada**, compilado fuera del Mac de pruebas.
+- Se compiló con la herramienta del 24-dic, la que junta multiplicaciones y sumas donde `nvcc` ([coma flotante](#coma-flotante-lo-que-enseñó-basalt)).
+- La cifra no es comparable con las de [«Resultados»](#resultados): es otra versión de Basalt, otra pregunta y una sola corrida.
+
+**No verificado** con esta versión: generar sin el perfil de expertos, `basalt-bench`, las pruebas de núcleos, la lectura del texto que escribe, y `gemma4` (solo compila).
 
 ## Qué hace falta
 
@@ -258,8 +286,8 @@ Para quien mida: una diferencia entre dos textos no dice nada de un cambio en el
 ## Lo que queda abierto
 
 - **Repetir las respuestas con la colocación fijada** (`--adapt-swaps 0 --peer-adapt-swaps 0 --expert-cache N`), para confirmar [por qué la misma pregunta da textos distintos](#la-misma-pregunta-da-textos-distintos). Tampoco se ha mirado si en Linux, con el mismo equipo, pasa lo mismo.
-- **Basalt entero compilado con la herramienta del 24-dic** (junta multiplicaciones y sumas donde `nvcc`, y con `-use_fast_math` usa las funciones rápidas de NVIDIA en `expf`, `powf`, `tanhf` y otras tres: [guía](OTROS-MOTORES.md#coma-flotante)): sin ejecutar y sin medir su velocidad. Con ella solo se lanzaron las tres pruebas de núcleos. Tampoco se ha ejecutado compilado con `--fmad=false`.
-- **Sin validar físicamente:** la rama tal como está publicada, `gemma4` (solo compila), y cualquier tarjeta que no sea la RTX 5050.
+- **Basalt entero compilado con la herramienta del 24-dic** (junta multiplicaciones y sumas donde `nvcc`, y con `-use_fast_math` usa las funciones rápidas de NVIDIA en `expf`, `powf`, `tanhf` y otras tres: [guía](OTROS-MOTORES.md#coma-flotante)): la versión `354283a`, compilada así, generó en la tarjeta el 25-dic ([arriba](#puesto-al-día-el-24-dic-la-versión-354283a)), en una sola corrida y sin repetir la comparación con los otros motores. La primera versión, la de este documento, no se ha vuelto a ejecutar compilada así. Tampoco se ha ejecutado ninguna compilada con `--fmad=false`.
+- **Sin validar físicamente:** la rama `macos-intel` tal como está publicada (la `macos-intel-354283a` sí corrió tal cual), `gemma4` (solo compila), y cualquier tarjeta que no sea la RTX 5050.
 - **Sin probar:** el servidor con la API de OpenAI desde otros programas, los demás modelos (los de `mistral5`, `inkling2` y `deepseek41` tienen núcleos con grupos sin arreglar) y la comparación con el mismo equipo arrancado en Linux.
 - **La calidad de las respuestas** no se ha medido: solo se ha leído que tienen sentido.
 - **Proponer el puerto al autor de Basalt**: sin hacer.

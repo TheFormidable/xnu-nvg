@@ -4,6 +4,37 @@ Para autores y usuarios de motores de inferencia: cómo compilar un motor con ba
 
 *English quick start: [al final](#quick-start-english).*
 
+## Los cinco motores, de un vistazo (25-dic-2026)
+
+Cinco motores de inferencia corren ya con este CUDA en un Mac Intel con una RTX 5050. El 24-dic se pusieron al día con la última versión de su autor. Lo que hubo que cambiar en cada uno no está en este repositorio: vive en una rama de un fork.
+
+| Motor | Parte de | Rama con los cambios | Qué hubo que cambiar | En la RTX 5050 (25-dic) |
+| --- | --- | --- | --- | --- |
+| [llama.cpp](#llamacpp) | [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp), commit `b13705` | Ninguna | Nada: compila sin modificar | 54,6 t/s con Qwen3.5-9B Q4_K_M |
+| [Ollama](#ollama) | [ollama/ollama](https://github.com/ollama/ollama), `v0.40.25` | [`mac-intel-cuda`](https://github.com/TheFormidable/ollama/tree/mac-intel-cuda) | Una línea, para que no descarte una tarjeta más nueva que su código | 54,7 t/s con el mismo modelo, las 33 capas en la tarjeta |
+| [Strata](#strata-original-motor-strata-forma-q4_lite-para-qwen4) | [Niko1221/Strata](https://github.com/Niko1221/Strata), commit `64056e7d` (versión 0.2.42) | [`mac-intel-cuda-64056e7d`](https://github.com/TheFormidable/Strata/tree/mac-intel-cuda-64056e7d) | 20 archivos: uno del motor, los guiones de compilar, reconocer un Mac Intel con NVIDIA y la app | 52,8 t/s con Qwen4-35B |
+| [PolyStrata](#polystrata-strata-poly) | [simplexai-labs/PolyStrata](https://github.com/simplexai-labs/PolyStrata), commit `739e18e9` | [`experimental/macos-intel-cuda-739e18e`](https://github.com/TheFormidable/PolyStrata/tree/experimental/macos-intel-cuda-739e18e) | Los guiones de compilar, una cabecera y una ruta sin TMA | 43,7 t/s con Qwen3.5-9B |
+| [Basalt](#basalt-experimental) (experimental) | [jesdga95/basalt](https://github.com/jesdga95/basalt), commit `354283a` | [`macos-intel-354283a`](https://github.com/TheFormidable/basalt/tree/macos-intel-354283a) | 52 archivos: una capa para macOS y lo que clang y CUDA 12.9 piden distinto | 80,1 t/s con Qwen4-35B-A3B en NVFP4 (50,3 en la primera pasada) |
+
+Cómo leer esas cifras:
+
+- Son de **una sola corrida** cada una, el 25-dic-2026, con el driver 620.85.02. La tarjeta no apuntó ningún error (Xid) nuevo. llama.cpp, Ollama, Strata y PolyStrata escribieron texto coherente; de Basalt consta que generó y a qué velocidad, no la lectura de su texto.
+- **No comparan los motores entre sí.** Cada una es de un modelo, una pregunta y una longitud distintos (24 tokens en PolyStrata y 32 en Strata). La comparación hecha con el mismo modelo y las mismas preguntas es la del 23-dic, con las versiones anteriores: [más abajo](#basalt-strata-y-polystrata-con-el-mismo-modelo).
+- llama.cpp, Ollama y Basalt se ejecutaron desde su **paquete**, el que se compila en el Mac de GitHub. Strata y PolyStrata, desde el mismo código compilado en el Mac de pruebas.
+- La primera vez que un motor carga un modelo va mucho más lento, porque el driver compila sus núcleos y los guarda: llama.cpp dio 15,9 t/s la primera vez y 54,6 la siguiente.
+- De llama.cpp no consta con qué orden ni con cuántas capas en la tarjeta se midió.
+
+**Paquetes ya compilados.** Cada motor tiene un paquete para Mac Intel en la *Release* `mac-intel-0.1` de su fork. A 25-dic están subidos como borrador, **sin publicar**: se publican los cinco a la vez, y entonces se enlazan aquí. Qué trae cada uno y cómo se instala: [Paquetes ya compilados](#paquetes-ya-compilados).
+
+**No verificado** a 25-dic:
+
+- Los paquetes de Strata y de PolyStrata en la tarjeta: se ejecutó lo compilado en el Mac, no el paquete.
+- Las apps de escritorio generando texto. La de Strata abre, sin motor instalado. La de Ollama está empaquetada; abierta, con su servidor, no se ha visto funcionar.
+- La app de Strata instalada desde su fichero ya compilado (`intel-app.tar.gz`).
+- Instalar cualquiera de los paquetes nuevos desde cero, en un Mac que no tenga nada.
+- Basalt sin su perfil de expertos (`--expert-profile`), y sus pruebas de núcleos con esta versión.
+- Cualquier tarjeta que no sea la RTX 5050, y cualquier otro equipo.
+
 ## La forma sencilla
 
 ```sh
@@ -68,7 +99,7 @@ NVIDIA no publica `nvcc` para macOS. `setup` monta un árbol de toolkit en `vend
 | `setup` | No aplica | Funciona: sin las librerías extra y, al repetirlo, con ellas | Funciona: en un clon nuevo, con las librerías extra (8 min, 15 GB) |
 | Proyecto de ejemplo, con CMake y con `nvcc` | Compila | Compila | Compila y **pasa en la tarjeta**, de las dos formas: 1 048 576 valores iguales a los de la CPU |
 | llama.cpp **sin modificar** (commit `b4db4ebf`): `llama-completion` y `test-backend-ops` | Compila | Compila (35 a 48 min) | Compila (21 min con 3 trabajos) y **pasa en la tarjeta**: `test-backend-ops` 24 832 de 24 832 (14 min) y Qwen3.5-9B Q4_K_M, con 31 de 33 capas en la tarjeta, a 38 a 40 t/s. Dos veces, en dos arranques |
-| Ollama **sin modificar** (`v0.40.25`): `ollama`, `llama-server` y `llama-quantize` | Sin probar | Compila (43 min) | Sin probar |
+| Ollama (`v0.40.25`): `ollama`, `llama-server` y `llama-quantize` | Sin probar | Compila (43 min) | Con la línea de [su rama](#ollama), el `ollama` del paquete **genera en la tarjeta**: Qwen3.5-9B Q4_K_M con las 33 capas, 54,7 t/s (25-dic, una corrida). Sin esa línea compila igual, pero su código descarta una RTX 50 |
 | El ejemplo para **sm_120a**, con clang 23.1.7 ([código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120)) | Compila | Compila | Compila y **pasa en la tarjeta** con su código sm_120: 1 048 576 valores iguales, también con la compilación de PTX desactivada |
 | llama.cpp **sin modificar** para sm_120a, con clang 23.1.7 | Compila | Compila (38 min) | Compila (19 min con 3 trabajos) y **pasa en la tarjeta** con la compilación de PTX desactivada: `test-backend-ops` 24 832 de 24 832 (8,5 min) y Qwen3.5-9B Q4_K_M, con 31 de 33 capas en la tarjeta, a 37,5 t/s. Una vez |
 | El ejemplo y llama.cpp **sin modificar** para sm_120a, con clang 20.1.7 | Compilan el ejemplo y la parte de tarjeta de llama.cpp | Compilan (llama.cpp entero, 41 min) | **No validado físicamente** |
@@ -86,7 +117,7 @@ El 24-dic cambiaron de nuevo y se repitieron sin modelo: el ejemplo pasó y `tes
 
 Ese mismo día, tras apagar y encender el equipo, se repitieron otra vez, también sin modelo: el ejemplo, compilado esta vez con la herramienta del 24-dic, pasó, y `test-backend-ops`, el ya compilado, dio 24 832 de 24 832 (8,7 min). Ningún Xid. Son cinco corridas, en cinco arranques.
 
-**No validado físicamente:** Ollama compilado así, el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. La nueva forma de traducir `-use_fast_math` sí está validada en la tarjeta, con su propia prueba ([coma flotante](#coma-flotante)), y desde el 24-dic también las seis funciones rápidas que se le añadieron y el cambio de las fusiones (con clang 19.1.7 y 23.1.7); pero llama.cpp y los motores de esta página se ejecutaron compilados con la anterior, y recompilados con la nueva no se han ejecutado todavía: con la nueva solo han corrido en la tarjeta el ejemplo y tres pruebas de núcleos de Basalt. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
+**No validado físicamente:** el código para sm_120 hecho con clang 20.1.7 (compila; no se ha ejecutado en la tarjeta) y cualquier tarjeta que no sea la RTX 5050. La nueva forma de traducir `-use_fast_math` sí está validada en la tarjeta, con su propia prueba ([coma flotante](#coma-flotante)), y desde el 24-dic también las seis funciones rápidas que se le añadieron y el cambio de las fusiones (con clang 19.1.7 y 23.1.7); compilados con la herramienta nueva han corrido en la tarjeta el ejemplo, tres pruebas de núcleos de Basalt y, el 25-dic, llama.cpp `b13705` y Basalt `354283a` enteros, generando texto ([arriba](#los-cinco-motores-de-un-vistazo-25-dic-2026)). La prueba completa de operaciones de llama.cpp (`test-backend-ops`) compilada con la herramienta nueva todavía no se ha pasado. Strata y PolyStrata no usan esa traducción: compilan con su propio guion. [Basalt](#basalt-experimental) tiene su propio estado, más abajo. El compilador y la herramienta tienen además pruebas de host, sin GPU (`native/cuda/tools/test_cuda_driver.sh`, `tools/test_xnvg_cuda.sh`).
 
 ## Qué está validado en la tarjeta
 
@@ -97,7 +128,8 @@ Ese mismo día, tras apagar y encender el equipo, se repitieron otra vez, tambi�
 | Lo mismo **sin modificar**, compilado con `xnvg-cuda` | Sí, dos veces, antes y después de actualizar nuestros módulos del kernel: la pasada completa de `test-backend-ops`, 24 832 de 24 832, y Qwen con 31/33 capas a 39,9 y 38,3 t/s. El proyecto de ejemplo también |
 | PolyStrata (`strata-poly`) + Qwen3.5-9B Q4_K_M | Sí: mismos tokens que llama.cpp, 50,3 t/s. Pruebas CUDA: 60 de 248 corridas (50 pasan, 8 se omiten, 2 fallan) |
 | PolyStrata y Strata original (motor `strata`, `q4_lite`) + Qwen4-35B-A3B IQ2_XXS | Generan, sin Xid, en una sola corrida: 60–63 y 36–43 t/s. Sin comparar con CPU |
-| Las apps de escritorio de PolyStrata y de Strata | Compilan. La de PolyStrata carga el modelo y chatea por su API; con clics, sin probar |
+| Los cinco motores puestos al día el 24-dic: llama.cpp `b13705`, Ollama `v0.40.25` con una línea, Strata `64056e7d`, PolyStrata `739e18e9` y Basalt `354283a` | Generan sin Xid, una corrida de cada uno (25-dic): 54,6, 54,7, 52,8, 43,7 y 80,1 t/s, cada uno con su modelo; los cuatro primeros, con texto coherente ([cómo leerlas](#los-cinco-motores-de-un-vistazo-25-dic-2026)). Los paquetes de Strata y de PolyStrata: no verificados |
+| Las apps de escritorio | La de Strata anterior (0.2.39) cargó Qwen4-35B y chateó (23-dic); la del 24-dic compila y abre. La de PolyStrata anterior carga el modelo y chatea por su API. Generar texto desde la app de Strata nueva o desde la de Ollama, y con clics: no verificado |
 | cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG, cuDNN 9 | Sí, una prueba básica de cada una verificada por CPU (`tools/cuda-libs-prueba.sh`, driver 620.85.02; cuDNN sobre reinicio17) |
 | CUPTI (trazado de actividad y callbacks) | Sí en la RTX 5050 con la versión 13.0.85, la que deja `setup` (25-dic): admite la tarjeta y entrega los registros de las copias de memoria. Un programa incluye `<nvg_cupti_cuda12.h>` en vez de `<cupti.h>`. Los demás tipos de actividad y los callbacks: no validados físicamente. La 12.9.79, la de antes, no admite esa tarjeta ([detalle](CUDA-UVM.md#cupti-y-la-rtx-5050)) |
 | nvperf (métricas de hardware del Profiler API), NCCL (varias GPUs) | No conectadas |
@@ -159,7 +191,7 @@ tools/cuda-llama.sh deps && tools/cuda-llama.sh build && tools/cuda-llama.sh run
 - `run`, `ops` (compara cada operación GPU con CPU) y `chat` usan la GPU. La primera ejecución tarda unos 3,5 min (el JIT de NVIDIA compila el PTX; luego va a la caché).
 - Para Qwen: sin `--jinja` (con su plantilla cae con `out_of_range` en el 2.º mensaje). Si no caben todas las capas: `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1 ... -ngl 99`, o `-ngl auto -fitt 256 -ub 256`.
 
-**Ruta sencilla**, sin cambiar ninguna línea de llama.cpp (sin ejecutar aún en la tarjeta). Probada con el commit `b4db4ebf`; el CI compila además `test-backend-ops`:
+**Ruta sencilla**, sin cambiar ninguna línea de llama.cpp. Validada en la tarjeta con el commit `b4db4ebf` ([estado](#estado-de-la-forma-sencilla-24-dic-2026)); el CI compila además `test-backend-ops`:
 
 ```sh
 git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
@@ -170,6 +202,8 @@ git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
 `-DGGML_METAL=OFF` y `-DGGML_OPENMP=OFF` son de llama.cpp en un Mac, no de CUDA: por defecto activa Metal y busca OpenMP.
 
 Si el Mac tiene el OpenSSL de Homebrew, llama.cpp lo enlaza (pasó en el Mac de GitHub, con `/usr/local/opt/openssl@3`) y el programa no arranca en un Mac que no lo tenga. Para repartirlo, añade `-DLLAMA_OPENSSL=OFF` (así pasa la comprobación de `empaquetar.sh` en el Mac de GitHub): queda sin HTTPS, que llama.cpp usa para descargar modelos.
+
+**Puesto al día (24-dic).** Con el commit `b13705` sigue compilando sin cambiar ninguna línea y con las mismas órdenes. Su paquete (`llama-completion` y `llama-bench`) se compila así en el Mac de GitHub, sin OpenSSL y con las opciones que lo hacen servir en cualquier procesador con AVX2 (las de [Ollama](#ollama), más abajo). En la RTX 5050, el paquete generó con Qwen3.5-9B Q4_K_M a 54,6 t/s (25-dic, una corrida; la primera vez, 15,9, mientras el driver compilaba los núcleos). No consta con qué orden ni con cuántas capas en la tarjeta. Ese paquete se compiló con la herramienta del 24-dic, la de la [coma flotante](#coma-flotante) nueva; `test-backend-ops` no va en el paquete y con ese commit no se ha pasado.
 
 ### PolyStrata (`strata-poly`)
 
@@ -192,6 +226,8 @@ Se compiló con su propio guion, que pone a mano los flags comunes. Además hizo
 
 Estado en la RTX 5050: Qwen3.5-9B Q4_K_M da los mismos tokens que llama.cpp (16 contra CPU, 48 contra GPU), 0 Xid, 50,29 ± 0,03 t/s frente a 54,52 ± 0,06 de llama.cpp. De 466 pruebas CUDA, 248 necesitan la tarjeta y se han corrido 60: 50 pasan, 8 se omiten y 2 fallan (`gemm_w16_parity`, `prefill_fused_iq_test_q2n`, causa sin determinar).
 
+**Puesto al día (24-dic).** La rama [`experimental/macos-intel-cuda-739e18e`](https://github.com/TheFormidable/PolyStrata/tree/experimental/macos-intel-cuda-739e18e) es la del puerto mezclada con la versión del autor de ese día (`739e18e9`). Compila con el mismo guion, en el Mac de pruebas y en el de GitHub; allí hace falta Xcode 26, porque el código usa `std::jthread` y la biblioteca de C++ del Xcode 16 no lo trae. En la RTX 5050, lo compilado en el Mac generó con Qwen3.5-9B a 43,7 t/s (25-dic, 24 tokens, una corrida). Es una medida muy corta y de otra versión: no dice que vaya más lento que el 22-dic (50,29 t/s, con 128 tokens y cinco corridas). El paquete hecho en el Mac de GitHub, **no verificado** en la tarjeta. Las pruebas CUDA no se han vuelto a pasar con esta versión. Esta versión no tiene app: el proyecto original la retiró.
+
 ### Strata original (motor `strata`, forma `q4_lite`, para Qwen4)
 
 Misma receta, rama `experimental/macos-intel-strata` del fork (Strata 0.2.39).
@@ -201,16 +237,31 @@ Misma receta, rama `experimental/macos-intel-strata` del fork (Strata 0.2.39).
 
 Estado en la RTX 5050 (una sola corrida, la comparación de `docs/MAC_INTEL_CUDA.md`): con Qwen4-35B-A3B IQ2_XXS, que no cabe en los 8 GB, genera a 36–43 t/s y `strata-poly` a 60–63, sin Xid. La primera carga tardó unos 6 minutos, casi todo compilando los kernels (PTX) una vez. Los tokens no se compararon con una referencia de CPU.
 
+**Puesto al día (24-dic).** La rama [`mac-intel-cuda-64056e7d`](https://github.com/TheFormidable/Strata/tree/mac-intel-cuda-64056e7d) lleva la versión del autor de ese día (`64056e7d`, Strata 0.2.42) con los cambios para Mac Intel: 20 archivos distintos de los del original.
+
+- El motor: solo `engine/src/core/pinned.cu`, como antes.
+- Compilar: `tools/macos_cuda_build.sh`, `macos_cuda_clang.sh` y `macos_cuda_compat.h`. En el Mac de GitHub hace falta Xcode 26, como con PolyStrata.
+- Reconocer un Mac Intel con una tarjeta NVIDIA, que para el instalador y el panel de Strata no existía: `terminal/setup.py`, `terminal/strata_control/`, `terminal/tools/strata_mcp.py`, `app/host/server/hardware.mjs` y `tools/nvidia_smi_mac.py`. Este último contesta lo que la app le pregunta a `nvidia-smi`, que en macOS no hay, con la NVML de NVIDIA.
+- La app: `app/desktop/scripts/stage-macos-intel.sh`, `tools/macos_intel_app.sh`, `tools/install_app.sh` y el workflow `intel-app.yml`.
+
+En la RTX 5050, lo compilado en el Mac generó con Qwen4-35B a 52,8 t/s (25-dic, 32 tokens, una corrida). El paquete hecho en el Mac de GitHub, **no verificado** en la tarjeta.
+
+Strata y PolyStrata compilan con su propio guion, que llama a clang directamente: no pasan por `nvg-cuda-clang++` y siguen con la traducción antigua de `-use_fast_math` ([coma flotante](#coma-flotante)).
+
 ### Las apps de escritorio
 
-Las dos son la app Strata (Tauri) para x86_64: la de PolyStrata en la rama `experimental/macos-intel-app` y la de Strata original en `experimental/macos-intel-strata` (un comando, `tools/macos_intel_app.sh`). Su estado está en `app/desktop/MAC_INTEL.md` de cada rama. Las dos ramas tienen además `tools/install_app.sh`, que prepara el toolkit con `xnvg-cuda setup` si falta; está escrito desde la nube y **sin probar en un Mac**.
+- **Strata** (Tauri, x86_64), en la rama `mac-intel-cuda-64056e7d` del fork. Un comando la compila (`tools/macos_intel_app.sh`); su estado está en `app/desktop/MAC_INTEL.md`. El workflow `intel-app.yml` del fork la compila también en el Mac de GitHub y deja `intel-app.tar.gz`, que `tools/install_app.sh` instala con `PREBUILT=intel-app.tar.gz` sin pedir Node ni Rust; si falta el toolkit, lo prepara con `xnvg-cuda setup`. Con la versión anterior (rama `experimental/macos-intel-strata` de PolyStrata, Strata 0.2.39), el 23-dic cargó Qwen4-35B en la RTX 5050 y chateó. Con la del 24-dic: compila en el Mac y **abre**. Generar texto desde ella, y `install_app.sh` con el fichero ya compilado: **no verificado**.
+- **Ollama**: su app oficial, compilada solo para Intel y con nuestro CUDA dentro (los pasos de su `scripts/build_darwin.sh` para una sola arquitectura, firmada sin identidad). Va en `Ollama-app-macos-x86_64.tar.gz`, con `instalar-ollama-app.command`, que la deja en la carpeta Aplicaciones del usuario; al abrirla, la app pide moverse a Aplicaciones. El programa `ollama` que lleva dentro genera en la tarjeta ([Ollama](#ollama)). La app abierta, con su servidor: **no verificado**.
+- **PolyStrata**: la versión del 24-dic no tiene app. La anterior es la app Strata en la rama `experimental/macos-intel-app`: carga el modelo y chatea por su API; con clics, sin probar.
 
 ### Ollama
 
-Sin cambiar ninguna línea (etiqueta `v0.40.25`), con la forma sencilla y en dos pasos: su servidor, que es un proyecto CMake (`llama/server`, que descarga su propio llama.cpp), y el programa `ollama`, que es Go:
+Compila sin cambiar ninguna línea (etiqueta `v0.40.25`), pero así **no usa una RTX 50**. Ollama compara la arquitectura de la tarjeta (12.0) con la lista de arquitecturas para las que se compiló su servidor (aquí, sm_90) y, si no está, sigue solo con el procesador (leído en su código: «skipping CUDA device — compute capability not in compiled architectures»). El fork [TheFormidable/ollama](https://github.com/TheFormidable/ollama), rama [`mac-intel-cuda`](https://github.com/TheFormidable/ollama/tree/mac-intel-cuda), es esa etiqueta más una línea en `discover/llama_server.go`: admite una tarjeta más nueva que el código sm_90, porque el driver compila ese código para ella.
+
+Se compila con la forma sencilla y en dos pasos: su servidor, que es un proyecto CMake (`llama/server`, que descarga su propio llama.cpp), y el programa `ollama`, que es Go:
 
 ```sh
-git clone --depth 1 --branch v0.40.25 https://github.com/ollama/ollama && cd ollama
+git clone --depth 1 --branch mac-intel-cuda https://github.com/TheFormidable/ollama && cd ollama
 ~/xnu-nvg/tools/xnvg-cuda cmake -S llama/server -B build-server -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
   -DGGML_BACKEND_DL=OFF -DGGML_CUDA=ON -DGGML_METAL=OFF -DGGML_OPENMP=OFF -DCMAKE_CUDA_ARCHITECTURES=90 \
   -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON
@@ -218,13 +269,26 @@ git clone --depth 1 --branch v0.40.25 https://github.com/ollama/ollama && cd oll
 CGO_ENABLED=1 go build -trimpath -ldflags "-s -w -X github.com/ollama/ollama/version.Version=0.40.25" -o ollama .
 ```
 
-La última línea de flags (`-DGGML_NATIVE=OFF` y las de AVX) hace que lo compilado sirva en cualquier procesador con AVX2 y no solo en el que compila. Así lo compila [`motores.yml`](../.github/workflows/motores.yml) en el Mac de GitHub (43 min, Go 1.27), y los tres programas arrancan allí fuera de su árbol de compilación. Cargar un modelo con él está **sin probar**, con tarjeta y sin ella.
+La última línea de flags (`-DGGML_NATIVE=OFF` y las de AVX) hace que lo compilado sirva en cualquier procesador con AVX2 y no solo en el que compila. Así lo compila [`motores-actualizar.yml`](../.github/workflows/motores-actualizar.yml) en el Mac de GitHub (54 min con la app de escritorio, que se hace en el mismo trabajo).
+
+En la RTX 5050, el `ollama` del paquete generó con Qwen3.5-9B Q4_K_M, con las 33 capas en la tarjeta, a 54,7 t/s (25-dic, segunda pasada, una corrida): se arrancó `ollama serve` en un puerto libre y se le importó el mismo archivo GGUF. El 23-dic, con el paquete anterior, 53,8 t/s. La app de escritorio abierta: **no verificado** ([las apps](#las-apps-de-escritorio)).
 
 ### Basalt (experimental)
 
 [Basalt](https://github.com/jesdga95/basalt) (licencia MIT) es un motor hecho solo para las tarjetas de la serie RTX 50 (sm_120). Su autor lo publica para Linux y Windows, con CUDA 13; no tiene versión para macOS. Aquí se ha portado su código del 22-dic-2026 (commit `f570e79`, algo posterior a la versión 0.11.0) con dos de sus modelos: Qwen4-35B-A3B (`qwen4exp`), que es el que se ha ejecutado, y `gemma4`, que solo se ha compilado. Es el único motor de esta guía que no se puede compilar para sm_90: necesita el [código propio para la serie RTX 50](#código-propio-para-la-serie-rtx-50-sm_120), con clang 23.1.7.
 
 El código portado está en la rama [`macos-intel`](https://github.com/TheFormidable/basalt/tree/macos-intel) de un fork (6 commits sobre `f570e79`). **El caso entero** (cómo se adaptó paso a paso, qué falló y por qué, cómo se midió y qué enseña para portar otro motor) está en [BASALT.md](BASALT.md). Aquí va el resumen.
+
+**Puesto al día (24 y 25-dic).** La rama [`macos-intel-354283a`](https://github.com/TheFormidable/basalt/tree/macos-intel-354283a) lleva el puerto sobre la versión del autor del 24-dic (`354283a`): 52 archivos distintos de los del original. Lo que cuenta este apartado, y [BASALT.md](BASALT.md), es de la primera versión (`f570e79`, rama `macos-intel`). Para la nueva hicieron falta cuatro arreglos más, todos pequeños:
+
+| Arreglo | Por qué |
+| --- | --- |
+| `mincore` con otro tipo de puntero (`char*`) | Así la declara macOS |
+| Sin `linux/ioprio.h` | macOS no tiene esa cabecera ni la llamada que se usa con ella |
+| La memoria del proceso | La versión nueva quitó un campo que la parte de macOS seguía rellenando; la memoria comprimida de macOS se cuenta como intercambiada |
+| Una lectura escrita en PTX donde `nvcc` usa `__nv_atomic_load_n` | clang no tiene esa función (lo mismo que pasó con `__nv_atomic_fetch_add`) |
+
+Se compila en el Mac de GitHub (clang 23.1.7, sm_120, Xcode 26; 38 min con la preparación) con las órdenes de abajo y sale como paquete: `basalt`, `basalt-bench` y los perfiles de `data/profiles`, que el motor necesita. En la RTX 5050 (25-dic) el motor del paquete cargó Qwen4-35B-A3B en NVFP4 (20 GiB en 20,6 s) y generó a 50,3 t/s en la primera pasada y a 80,1 en la segunda, a través del servidor del código de la rama y con su perfil de expertos (`--expert-profile`). Una corrida, sin errores de la tarjeta. Esta vez lo que corrió salió de la rama tal como está publicada, y compilado con la herramienta del 24-dic. **No verificado** con esta versión: generar sin ese perfil, `basalt-bench`, las pruebas de núcleos y la comparación con los otros motores.
 
 **Estado (24-dic-2026): compila y genera en la RTX 5050, con su borrador acertando, en el modo servidor (el que usa `basalt-bench`).** Sigue siendo experimental: quedan cosas abiertas, las velocidades son de un solo equipo y el puerto no se ha propuesto al autor de Basalt. Se apunta aquí porque enseña qué pide un motor escrito para sm_120.
 
@@ -306,7 +370,7 @@ No es una comparación limpia. Hay que leerla con estos límites:
 
 ### Con la forma sencilla
 
-llama.cpp y Ollama compilan así sin cambios, y Basalt con los cambios de su rama. PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
+llama.cpp y Ollama compilan así sin cambios (Ollama, para usar una RTX 50, con la línea de su rama), y Basalt con los cambios de la suya. PolyStrata y Strata no se han compilado todavía con `xnvg-cuda cmake`: su guion usa el árbol que monta `setup`, pero con su propio compilador y sus flags. Con `xnvg-cuda cmake` sobrarían `macos_cuda_clang.sh` y esos flags. La cabecera `macos_cuda_compat.h` seguiría haciendo falta (`-DCMAKE_CUDA_FLAGS="-include .../macos_cuda_compat.h"`), porque arregla código del motor, no del toolkit.
 
 ## Repartir lo compilado
 
@@ -323,7 +387,39 @@ XNVG_REF=$(git -C ~/xnu-nvg rev-parse HEAD) ~/xnu-nvg/tools/motores/empaquetar.s
 - Falla si queda una dependencia fuera del paquete o una librería de NVIDIA dentro.
 - Añade `instalar.command`: en el Mac de cada usuario clona xnu-nvg en ese commit, ejecuta `xnvg-cuda setup` y enlaza `cuda` a su `build/`.
 
-[`motores.yml`](../.github/workflows/motores.yml) compila y empaqueta así llama.cpp, PolyStrata, Strata y Ollama en el Mac de GitHub y los deja como borrador de Release. Los cuatro compilan y arrancan fuera de su árbol de compilación (corrida 51247575610, sin tarjeta). Los cuatro paquetes generan texto en una RTX 5050 (Qwen3.5-9B: llama.cpp 53 t/s, Ollama 53,8 t/s; 23-12-2026). No está probada una instalación desde cero ni otra tarjeta.
+### Paquetes ya compilados
+
+Los paquetes de los cinco motores se hacen en dos pasos, los dos en un Mac Intel de GitHub, sin tarjeta:
+
+1. [`motores-actualizar.yml`](../.github/workflows/motores-actualizar.yml), de este repositorio, compila cada motor en el commit que fija su cabecera, con `tools/xnvg-cuda` (`macos-15-intel`, para macOS 15.0 o posterior), lo empaqueta con `empaquetar.sh` y deja los paquetes como artefactos de la corrida. Con llama.cpp, Strata y PolyStrata comprueba además que el paquete arranca fuera de su árbol de compilación. [`motores.yml`](../.github/workflows/motores.yml) es lo mismo con las versiones anteriores.
+2. En cada fork, la rama `paquete-mac` tiene un workflow que baja ese artefacto y lo sube a la *Release* `mac-intel-0.1` del fork, como borrador.
+
+| Motor | Fichero | Qué trae | Compilado con |
+| --- | --- | --- | --- |
+| llama.cpp | `llama.cpp-macos-x86_64.tar.gz` | `llama-completion` y `llama-bench` | clang 19.1.7, sm_90 |
+| Ollama | `Ollama-app-macos-x86_64.tar.gz` e `instalar-ollama-app.command` | La app de escritorio, con `ollama` y su servidor dentro | clang 19.1.7, sm_90 |
+| Strata | `strata-macos-x86_64.tar.gz`; aparte, `intel-app.tar.gz` y su `.sha256` | El motor `strata` (forma `q4_lite`, para Qwen4); aparte, la app | clang 19.1.7, sm_90, Xcode 26 |
+| PolyStrata | `strata-poly-macos-x86_64.tar.gz` | El motor `strata-poly` | clang 19.1.7, sm_90, Xcode 26 |
+| Basalt | `basalt-macos-x86_64.tar.gz` | `basalt`, `basalt-bench` y `data/profiles`. Su servidor es Python y va en el código de la rama | clang 23.1.7, sm_120, Xcode 26 |
+
+Ninguno lleva librerías de NVIDIA ni modelos. A 25-dic los cinco están en borrador, **sin publicar**.
+
+**Requisitos:** macOS 15 en un procesador x86-64 con AVX2, el driver xnu-nvg instalado con memoria unificada (UVM), las Command Line Tools de Xcode y una tarjeta de la serie RTX 50. El código sm_90 de los cuatro primeros lo compila el driver, al cargarlo, para una tarjeta más nueva; una RTX 30 o 40 no lo ejecuta.
+
+**Instalar un paquete de motor** (llama.cpp, Strata, PolyStrata, Basalt):
+
+1. Descomprimirlo.
+2. Ejecutar una vez `./instalar.command`. Clona xnu-nvg, descarga LLVM y las librerías CUDA de NVIDIA (varios GB; unos 13 GB en disco) y deja junto a `bin` un enlace `cuda`. Al hacerlo se aceptan las licencias de NVIDIA.
+3. Usar los programas de `bin/`. Por ejemplo, `bin/llama-completion -m MODELO.gguf -ngl 99 -p "Hola"`. La primera ejecución tarda varios minutos: el driver compila los núcleos.
+
+Lo que cambia en cada uno:
+
+- **Ollama:** los dos ficheros en la misma carpeta y `./instalar-ollama-app.command`.
+- **La app de Strata:** `tools/install_app.sh` de su rama, con `PREBUILT=intel-app.tar.gz`.
+- **Basalt:** el servidor se arranca desde el código de la rama, con un Python 3.12 que tenga sus paquetes: `python -m serve.server --engine-bin RUTA/bin/basalt ...` (`docs/macos.md` de la rama).
+- **`strata`** solo acepta identificadores de tokens y no crea los paquetes de modelo (*packs*): los prepara la app Strata.
+
+Qué se ha visto de cada paquete, y qué no, está [arriba](#los-cinco-motores-de-un-vistazo-25-dic-2026). Las corridas del Mac de GitHub: 51664217660 (llama.cpp, Strata, PolyStrata y la app de Ollama) y 51697222601 (Basalt), de este repositorio.
 
 ## Qué hace por dentro
 
@@ -415,7 +511,7 @@ Con la herramienta de ahora la prueba pasa entera con los dos compiladores (27 c
 
 El error es relativo, o absoluto donde la función vale menos de 1. Con `-use_fast_math` las seis son de verdad las rápidas: en todas cambia cuántos resultados coinciden con el valor exacto redondeado (en `tanh` bajan de 887 334 a 48 004; en `log10` suben de 705 705 a 733 185), y el error sigue muy por debajo de la milésima. La `tanh` rápida llega por dos caminos (con clang 19 y 20 la escribe la herramienta; desde clang 22 la trae la librería de NVIDIA) y da lo mismo por los dos. Con `--fmad=false`, la suma y la resta dan lo mismo que la multiplicación y la suma por separado en los 1 048 576 valores. Con clang 23.1.7, además, la raíz cuadrada sin opción vuelve a salir igual que la de la CPU, como el 23-dic.
 
-**No validado físicamente:** llama.cpp y los demás motores, recompilados con la traducción nueva, con las funciones rápidas y con el cambio de las fusiones. Compilan y el compilador de PTX de NVIDIA lo acepta todo, pero no se han ejecutado en la tarjeta: lo que hay validado de los motores se compiló con la traducción anterior. La excepción son tres pruebas de núcleos de Basalt, que se lanzaron en la tarjeta el 24-dic compiladas con la herramienta de ese día: dos que fallaban pasan sin ninguna diferencia ([Basalt](#basalt-experimental)). Tampoco se ha lanzado en la tarjeta la prueba del 24-dic con clang 20.1.7, que no está en ese Mac; sin tarjeta pasa, y ahí comprueba que escribe las mismas operaciones.
+**Validado solo en parte:** los motores compilados con la traducción nueva, con las funciones rápidas y con el cambio de las fusiones. Compilan y el compilador de PTX de NVIDIA lo acepta todo. En la tarjeta, compilados así, llama.cpp `b13705` y Basalt `354283a` generan texto (25-dic, una corrida de cada uno, [arriba](#los-cinco-motores-de-un-vistazo-25-dic-2026)), y de tres pruebas de núcleos de Basalt lanzadas el 24-dic, dos que fallaban pasan sin ninguna diferencia ([Basalt](#basalt-experimental)). **No validado físicamente:** `test-backend-ops` de llama.cpp compilado así, y la velocidad frente a la traducción anterior con el mismo código. Strata y PolyStrata siguen con la traducción anterior, la de su propio guion. Tampoco se ha lanzado en la tarjeta la prueba del 24-dic con clang 20.1.7, que no está en ese Mac; sin tarjeta pasa, y ahí comprueba que escribe las mismas operaciones.
 
 Lo que sí está comparado, sin tarjeta, es el código de tarjeta de llama.cpp entero con las dos traducciones (24-dic, en Linux, clang 23.1.7 para sm_120a: sus 172 archivos CUDA, 7381 núcleos). Compilan todos con las dos, y cambian 152:
 
