@@ -47,6 +47,10 @@ cp "$D"/*.txt "$D"/*.log "$O/" 2>/dev/null; cp "$P" "$O/probe.log" 2>/dev/null
 [ "$rc" = 3 ] && { c SKIP rm "XnuNvgRM no ready"; exit 0; }
 [ "$rc" = 124 ] && c FAIL tiempo "cuinit.sh pasó de $LIM s"
 g() { first "$O/probe.log" "$1" "${2:-200}"; }
+# Probes from 25-dic-2026 on use OptiX twice in the process: the first use traces on a CUDA context and releases it, the
+# second traces on a new one and then runs the denoiser, and its lines are "RT_PROBE OPTIX2_...". An older probe uses
+# OptiX once, denoiser included. od: the name of the use that has the denoiser.
+od=OPTIX; grep -q 'RT_PROBE OPTIX2_' "$O/probe.log" 2>/dev/null && od=OPTIX2
 l=$(g 'cuInit\(0\) in'); [ -n "$l" ] && c PASS cuInit "$l" || c FAIL cuInit "$(g 'RT_PROBE CUDA_(REFUSED|FAIL)')"
 l=$(g 'RT_PROBE CUDA_(REFUSED|FAIL)'); [ -z "$l" ] && grep -q 'module+function (cubin' "$O/probe.log" 2>/dev/null && c PASS contexto "primary ctx + cuMemAlloc + cubin sm_120" || c FAIL contexto "${l:-sin module+function}"
 for m in auto blocking; do
@@ -82,10 +86,15 @@ if case $PH in *o*) true;; *) false;; esac; then
   case "$l" in *"OPTIX_TRACE PASS"*) c PASS optix "${l#RT_PROBE OPTIX_TRACE }";; *OPTIX_SKIP*) c SKIP optix "${l#RT_PROBE }";; "") c FAIL optix "sin línea OPTIX";; *) c FAIL optix "${l#RT_PROBE }";; esac
   # A probe built without the OptiX headers ran nothing of OptiX: its denoiser and its disk cache have no result.
   case "$l" in *OPTIX_SKIP*) ;; *)
+    # The second use of OptiX in the same process (an older probe prints no line): with its tracing context destroyed
+    # it must have the RM connections the first use had there ("recursos" below uses it). A step that failed goes with it.
+    l=$(g 'RT_PROBE OPTIX again ' 220); x=$(g 'RT_PROBE OPTIX2_(REFUSED|FAIL)' 200)
+    case "$l" in *"OPTIX again PASS"*) c PASS optix-again "${l#RT_PROBE OPTIX again PASS }";; *"OPTIX again SKIP"*) c SKIP optix-again "${l#RT_PROBE OPTIX again SKIP }";;
+      "") ;; *) c FAIL optix-again "${l#RT_PROBE OPTIX }${x:+: ${x#RT_PROBE }}";; esac
     # A refusal goes with OptiX's own reason, the error its log callback got: on reinicio28 (25-dic) optixDenoiserCreate
     # gave 7990 because the driver directory had no nvoptix.bin, the denoiser's weights (/usr/share/nvidia on Linux).
-    l=$(g 'RT_PROBE OPTIX_DENOISE'); ol=$(g 'OPTIX_LOG [12] DENOISER: ' 260); ol=${ol#OPTIX_LOG [12] DENOISER: }
-    case "$l" in *"OPTIX_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; "") c FAIL optix-denoiser "sin línea OPTIX_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }${ol:+; OptiX: $ol}";; esac
+    l=$(g "RT_PROBE ${od}_DENOISE"); ol=$(g 'OPTIX_LOG [12] DENOISER: ' 260); ol=${ol#OPTIX_LOG [12] DENOISER: }
+    case "$l" in *"${od}_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE ${od}_DENOISE }";; "") c FAIL optix-denoiser "sin línea ${od}_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE ${od}_DENOISE }${ol:+; OptiX: $ol}";; esac
     l=$(grep -c 'OPTIX_LOG.*DISKCACHE' "$O/probe.log" 2>/dev/null); [ "${l:-0}" = 0 ] && c PASS optix-cache "sin errores de la caché en disco" || c FAIL optix-cache "$(first "$O/probe.log" 'OPTIX_LOG.*DISKCACHE' 160)";;
   esac
 fi
@@ -160,25 +169,36 @@ else
   #          file would on Linux (native/inproc/rt_probe_cuda_vk.h). Proof: the whole phase a second time (a new
   #          VkDevice, a new CUDA context, the same exchanges) ends with the count the first time left, by the probe's
   #          verdict and by the two marks. One more per use is a leak ("repetición").
-  #   OptiX  its denoiser keeps a retain of the CUDA primary context after it is destroyed. Proof: the context is
-  #          inactive before the probe retains it and still active after its only release.
-  # Until 25-dic the denoiser's proof covered any difference, so with OptiX in the run what the Vulkan phase leaves
-  # (3 since 18-dic, with 620.70.06 and with 620.85.02) was never shown.
+  #   OptiX  its first use leaves connections that outlive its own contexts and the CUDA context (4 on reinicio28,
+  #          25-dic: 83 = 49 + 30 + 4 with the context alive, 53 = 49 + 4 with it released; no memory that the phase asks
+  #          the RM for stays unfreed). Proof: the second use, on a new CUDA context, has with its tracing context
+  #          destroyed the count the first had there, by the probe's verdict and by the two marks. 4 more per use is
+  #          a leak.
+  #   final  OptiX's denoiser keeps a retain of the CUDA primary context after it is destroyed. Proof: the context is
+  #          inactive before the use with the denoiser retains it and still active after its only release, and what is
+  #          left is what a live context cost in the first use (its mark with the tracing context destroyed less its
+  #          mark after the release).
+  # A probe that uses OptiX once cannot tell the two apart, and nothing of what OptiX leaves is explained. Until 25-dic
+  # the denoiser's proof covered any difference: with OptiX in the run, what the Vulkan phase leaves (3 since 18-dic,
+  # with 620.70.06 and with 620.85.02) was never shown, and neither were OptiX's 4.
   ra=$(live before_api_async); rg=$(live before_api_graph)
-  pa=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX before_retain active=0' "$O/probe.log" 2>/dev/null); pb=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX after_release active=1' "$O/probe.log" 2>/dev/null)
+  pa=$(grep -c "RT_PROBE ${od}_PRIMARY_CTX before_retain active=0" "$O/probe.log" 2>/dev/null); pb=$(grep -c "RT_PROBE ${od}_PRIMARY_CTX after_release active=1" "$O/probe.log" 2>/dev/null)
   rv=$(live after_cuda_vk); r2=$(live after_cuda_vk_2); va=$(g 'RT_PROBE CUDA_VK again PASS ')
+  ot=$(live after_optix_trace_ctx_destroy); ot2=$(live after_optix_trace_ctx_destroy_2); oe=$(live after_optix); oa=$(g 'RT_PROBE OPTIX again PASS ')
   t=; ex=0; p=$ri
-  for f in contextos:after_cuda memoria:after_cuda_mem API:after_cuda_api Vulkan:after_cuda_vk repetición:after_cuda_vk_2 final:; do
+  for f in contextos:after_cuda memoria:after_cuda_mem API:after_cuda_api Vulkan:after_cuda_vk repetición:after_cuda_vk_2 OptiX:after_optix final:; do
     k=${f%%:*}; v=${f#*:}; [ -n "$v" ] && v=$(live "$v") || v=$rd
     [ -n "$v" ] || continue
-    d=$((v - p)); w=
+    d=$((v - p)); w=; n=
     case "$k,$d" in
       API,1) [ -n "$ra" ] && [ "$rg" = $((ra + 1)) ] && grep -q 'default pool trim: get 0 trim 0' "$O/probe.log" 2>/dev/null && w="objeto del asignador por stream de libcuda, que la librería conserva";;
       Vulkan,[1-9]*) [ -n "$va" ] && [ -n "$r2" ] && [ "$r2" = "$rv" ] && w="estado que la librería de Vulkan de NVIDIA crea una vez y conserva (repetir la fase entera no añade nada)";;
-      final,[1-9]*) [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ] && { k=OptiX; w="la librería retiene el contexto primario de CUDA tras el denoiser"; };;
+      OptiX,[1-9]*) if [ -n "$oa" ] && [ -n "$ot2" ] && [ "$ot2" = "$ot" ]; then w="estado que la librería de OptiX de NVIDIA crea una vez y conserva (usarla otra vez, con un contexto de CUDA nuevo, no añade nada)"
+        elif [ "$od" = OPTIX ] && [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ]; then n=" (dentro va el contexto primario de CUDA, que la librería retiene tras el denoiser)"; fi;;
+      final,[1-9]*) [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ] && [ -n "$ot" ] && [ -n "$oe" ] && [ "$d" = $((ot - oe)) ] && { k="denoiser de OptiX"; w="la librería retiene el contexto primario de CUDA tras el denoiser"; };;
     esac
     if [ -n "$w" ]; then ex=$((ex + d)); t="$t; $k +$d: $w"
-    elif [ "$d" -gt 0 ]; then t="$t; $k +$d ($p -> $v): sin explicar"
+    elif [ "$d" -gt 0 ]; then t="$t; $k +$d ($p -> $v): sin explicar$n"
     elif [ "$d" -lt 0 ]; then t="$t; $k $d ($p -> $v)"; fi
     p=$v
   done

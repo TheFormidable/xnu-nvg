@@ -35,5 +35,5 @@ CHECK PASS CUDA dylib-nvml - NVIDIA GeForce RTX 5050, 8151 MiB, driver 620.85.02
 CHECK PASS CUDA dylib-sdk - kernel compiled by clang on this Mac, 1048576 of 1048576 values right
 CHECK PASS CUDA dylib-xid - xnvg-xid count 0 antes y después
 CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)
-CHECK FAIL CUDA recursos - RES done fds=40 sockets=16 rm_live=83 threads=6 rss_mb=736.0 (tras cuInit: 45; API +1: objeto del asignador por stream de libcuda, que la librería conserva; Vulkan +3 (46 -> 49): sin explicar; OptiX +34: la librería retiene el contexto primario de CUDA tras el denoiser)
+CHECK FAIL CUDA recursos - RES done fds=40 sockets=16 rm_live=83 threads=6 rss_mb=736.0 (tras cuInit: 45; API +1: objeto del asignador por stream de libcuda, que la librería conserva; Vulkan +3 (46 -> 49): sin explicar; OptiX +34 (49 -> 83): sin explicar (dentro va el contexto primario de CUDA, que la librería retiene tras el denoiser))
 CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos

@@ -15,6 +15,9 @@
 #          lines as they came out, with the one line of OptiX's log that the script reads now. That day the denoiser's
 #          FAIL did not say why: the checkout's driver directory had no nvoptix.bin, and OptiX's reason goes with it here.
 # The first two had no second time of the Vulkan phase (probes from 25-dic-2026 on): its lines are added to them here.
+# None of the three used OptiX twice (probes from 25-dic-2026 on). optix-dos.txt is what such a probe prints for its
+# OptiX phase: the lines of the "same" scenario of native/tests/test_rt_probe_optix.sh, printed by the phase's own code
+# over stand-ins that count what reinicio28 counted. No such probe has run on the card yet.
 set -u
 X=$(cd "$(dirname "$0")" && pwd); F=$X/testdata/70-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 die() { echo "TANDA_70_CUDA FAIL: $*"; exit 1; }
@@ -119,11 +122,14 @@ caso 25dic 1; r after_cuda_api 45; r after_cuda_vk 45; r 'done' 45; run
 linea "CHECK PASS CUDA recursos - ${D25/=46/=45} (igual que tras cuInit: 45)" "nothing left"
 caso 25dic 1; r after_cuda_vk 46; r 'done' 50; run
 linea "CHECK FAIL CUDA recursos - ${D25/=46/=50} (tras cuInit: 45; $ASYNC; final +4 (46 -> 50): sin explicar)" "left after the last phase"
-D21='RES done fds=40 sockets=16 rm_live=80 threads=6 rss_mb=736.0'; OPTIX='la librería retiene el contexto primario de CUDA tras el denoiser'
-caso 21dic 0; r after_cuda_vk 46; r 'done' 80; run
-linea "CHECK INFO CUDA recursos - $D21 (tras cuInit: 45; $ASYNC; OptiX +34: $OPTIX)" "the allocator and the denoiser's context"
-caso 21dic 0; r after_cuda_vk 46; r 'done' 80; ed '/OPTIX_PRIMARY_CTX after_release/d' probe.log; run
-linea "CHECK FAIL CUDA recursos - $D21 (tras cuInit: 45; $ASYNC; final +34 (46 -> 80): sin explicar)" "OptiX without the proof of the retained context"
+# A probe that uses OptiX once (until 25-dic-2026) cannot tell what OptiX leaves from the CUDA context that its denoiser
+# retains: the retained context explains none of it (until then it explained all of it, and hid 4 connections)
+D21='RES done fds=40 sockets=16 rm_live=80 threads=6 rss_mb=736.0'; RETIENE='la librería retiene el contexto primario de CUDA tras el denoiser'
+NOTA='dentro va el contexto primario de CUDA, que la librería retiene tras el denoiser'
+caso 21dic 0; r after_cuda_vk 46; r 'after_optix[a-z_]*' 80; r 'done' 80; run
+linea "CHECK FAIL CUDA recursos - $D21 (tras cuInit: 45; $ASYNC; OptiX +34 (46 -> 80): sin explicar ($NOTA))" "one use of OptiX: the retained context is in it, and it is not all of it"
+caso 21dic 0; r after_cuda_vk 46; r 'after_optix[a-z_]*' 80; r 'done' 80; ed '/OPTIX_PRIMARY_CTX after_release/d' probe.log; run
+linea "CHECK FAIL CUDA recursos - $D21 (tras cuInit: 45; $ASYNC; OptiX +34 (46 -> 80): sin explicar)" "one use of OptiX without the proof of the retained context"
 caso 25dic 1; r after_cuda 46; r after_cuda_mem 46; r after_cuda_api 47; run
 linea "CHECK FAIL CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; contextos +1 (45 -> 46): sin explicar; $ASYNC; Vulkan +2 (47 -> 49): sin explicar)" "a context that was not released"
 linea 'CHECK FAIL CUDA contextos-liberados - rm_live 45 tras cuInit, 46 tras soltar los contextos' "the context check itself"
@@ -142,7 +148,7 @@ caso 25dic 1; otra 49 "PASS $SAME"; run
 linea "CHECK PASS CUDA vk-again - $SAME" "the second time, the same count"
 linea "CHECK INFO CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; $ASYNC; $VK)" "what the first Vulkan device leaves, proven by the second"
 caso 21dic 0; otra 49 "PASS $SAME"; run
-linea "CHECK INFO CUDA recursos - ${D21/=80/=83} (tras cuInit: 45; $ASYNC; $VK; OptiX +34: $OPTIX)" "the same with OptiX after it"
+linea "CHECK FAIL CUDA recursos - ${D21/=80/=83} (tras cuInit: 45; $ASYNC; $VK; OptiX +34 (49 -> 83): sin explicar ($NOTA))" "the same with one use of OptiX after it"
 caso 25dic 1; otra 50 "LEAK rm_live 49 -> 50, fds 29 -> 29, threads 4 -> 4"; r 'done' 50; run
 linea 'CHECK FAIL CUDA vk-again - again LEAK rm_live 49 -> 50, fds 29 -> 29, threads 4 -> 4' "the second time leaves one more"
 linea "CHECK FAIL CUDA recursos - ${D25/=46/=50} (tras cuInit: 45; $ASYNC; $NOVK; repetición +1 (49 -> 50): sin explicar)" "one more per use is a leak, not one-time state"
@@ -156,6 +162,64 @@ linea 'CHECK FAIL CUDA vk-again - again FAIL the second time ended with 4' "the 
 linea "CHECK FAIL CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; $ASYNC; $NOVK)" "a second time that failed proves nothing"
 caso 25dic 1; otra "" "SKIP the first time ended with 4"; run
 linea 'CHECK SKIP CUDA vk-again - the first time ended with 4' "no second time after a first that failed"
+
+# OptiX twice in the same process (probes from 25-dic-2026 on): the first use traces on a CUDA context and releases it,
+# the second traces on a new one and runs the denoiser (its lines are "RT_PROBE OPTIX2_..."). What the first use leaves
+# is the state that NVIDIA's OptiX library keeps for the process only if the second use, with its tracing context
+# destroyed, has the count the first had there. What is left at the end is the context that the denoiser retains only
+# if it is what a live context cost in the first use.
+# dos: reinicio28's log with, in place of its OptiX phase and its end, what a probe that uses OptiX twice prints
+dos() { { grep -vE 'OPTIX|^RES (after_optix|done)' "$T/c/probe.log"; cat "$F/optix-dos.txt"; } > "$T/c/tmp" && mv "$T/c/tmp" "$T/c/probe.log"; }
+DOS='RES done fds=46 sockets=16 rm_live=83 threads=7 rss_mb=700.0'; OSAME='rm_live 83 -> 83, fds 46 -> 46, sockets 16 -> 16, threads 7 -> 7'
+OX='OptiX +4: estado que la librería de OptiX de NVIDIA crea una vez y conserva (usarla otra vez, con un contexto de CUDA nuevo, no añade nada)'
+NOOX='OptiX +4 (49 -> 53): sin explicar'; RET="denoiser de OptiX +30: $RETIENE"; ANTES="tras cuInit: 45; $ASYNC; $VK"
+DEN='PASS mean 0.5000 variance 0.013300 -> 0.000000 (state 11721056, scratch 11721056 bytes) in 0.1 ms'
+NOCTX='REFUSED t.optixDeviceContextCreate((CUcontext)ctx, &dco, &oc) = 7001 (OPTIX_ERROR_INVALID_VALUE) log: '
+caso 25dic-r28 0; dos; run
+linea 'CHECK PASS CUDA optix - PASS pixels 1024/1024 (hits 209, misses 815) launch 0.125 ms, first 0x1 centre 0x100' "the first use's trace"
+linea "CHECK PASS CUDA optix-again - $OSAME" "the second use, the same count"
+linea "CHECK PASS CUDA optix-denoiser - $DEN" "the denoiser, which runs in the second use"
+linea "CHECK INFO CUDA recursos - $DOS ($ANTES; $OX; $RET)" "what OptiX leaves, proven by its second use, and the context its denoiser retains"
+[ "$(grep -oE '^CHECK [A-Z]+ CUDA optix[a-z-]*' "$T/out" | tr '\n' ' ')" = 'CHECK PASS CUDA optix CHECK PASS CUDA optix-again CHECK PASS CUDA optix-denoiser CHECK PASS CUDA optix-cache ' ] || die "the checks of OptiX and their order: $(grep -oE '^CHECK [A-Z]+ CUDA optix[a-z-]*' "$T/out" | tr '\n' ' ')"
+! grep -q '^CHECK FAIL' "$T/out" || die "a whole run with everything explained has a FAIL: $(grep '^CHECK FAIL' "$T/out" | head -2)"
+caso 25dic-r28 0; dos; ed "s#^(RES |RT_PROBE )#$MEDIA\\1#" probe.log; run
+linea "CHECK PASS CUDA optix-again - $OSAME" "the second use's verdict in the middle of a trace line"
+linea "CHECK PASS CUDA optix-denoiser - $DEN" "the second use's denoiser in the middle of a trace line"
+linea "CHECK INFO CUDA recursos - $DOS ($ANTES; $OX; $RET)" "the two uses' marks in the middle of a trace line"
+caso 25dic-r28 0; dos; r 'after_optix[a-z_]*_2' 87; r 'done' 87; ed 's#^(RT_PROBE OPTIX again) .*#\1 LEAK rm_live 83 -> 87, fds 46 -> 46, sockets 16 -> 16, threads 7 -> 7#' probe.log; run
+linea 'CHECK FAIL CUDA optix-again - again LEAK rm_live 83 -> 87, fds 46 -> 46, sockets 16 -> 16, threads 7 -> 7' "the second use has 4 more"
+linea "CHECK FAIL CUDA recursos - ${DOS/=83/=87} ($ANTES; $NOOX; final +34 (53 -> 87): sin explicar)" "4 more per use is a leak, not one-time state"
+caso 25dic-r28 0; dos; r 'after_optix[a-z_]*_2' 87; r 'done' 87; run
+linea "CHECK FAIL CUDA recursos - ${DOS/=83/=87} ($ANTES; $NOOX; final +34 (53 -> 87): sin explicar)" "OptiX: the marks decide, not the probe's word alone"
+caso 25dic-r28 0; dos; ed '/^RT_PROBE OPTIX again /d' probe.log; run
+linea "CHECK FAIL CUDA recursos - $DOS ($ANTES; $NOOX; $RET)" "a second use without its verdict proves nothing"
+! grep -q 'CUDA optix-again' "$T/out" || die "a check of the second use without its line: $(grep 'CUDA optix-again' "$T/out")"
+caso 25dic-r28 0; dos; r 'done' 85; run
+linea "CHECK FAIL CUDA recursos - ${DOS/=83/=85} ($ANTES; $OX; final +32 (53 -> 85): sin explicar)" "the retained context explains what a context costs, not more"
+caso 25dic-r28 0; dos; ed '/OPTIX2_PRIMARY_CTX after_release/d' probe.log; run
+linea "CHECK FAIL CUDA recursos - $DOS ($ANTES; $OX; final +30 (53 -> 83): sin explicar)" "a context left without the proof that the library retains it"
+caso 25dic-r28 0; dos; ed 's#(OPTIX2_PRIMARY_CTX before_retain active=)0#\11#' probe.log; run
+linea "CHECK FAIL CUDA recursos - $DOS ($ANTES; $OX; final +30 (53 -> 83): sin explicar)" "a context already active before the use with the denoiser retained it"
+# the denoiser's weights missing, as on reinicio28: refused in the second use with OptiX's reason; nobody retains the
+# context, and what OptiX leaves is still proven by the second use
+caso 25dic-r28 0; dos; r 'after_optix_2' 53; r 'after_optix_settle_2' 53; r 'done' 53
+ed 's#^(RT_PROBE OPTIX2_DENOISE) .*#\1 REFUSED optixDenoiserCreate = 7990 (OPTIX_ERROR_INTERNAL_ERROR)#; s#(OPTIX2_PRIMARY_CTX after_release active=)1#\10#' probe.log
+echo "OPTIX_LOG 2 DENOISER: $PESOS" >> "$T/c/probe.log"; run
+linea "$NODEN; OptiX: $PESOS" "the second use's denoiser refused, with OptiX's reason"
+linea "CHECK PASS CUDA optix-again - $OSAME" "the two uses compared without a denoiser"
+linea "CHECK INFO CUDA recursos - ${DOS/=83/=53} ($ANTES; $OX)" "what OptiX leaves, without a retained context"
+# the second use fails a step: its own check, with the step; the probe never released its context
+caso 25dic-r28 0; dos; ed '/OPTIX2_(TRACE|DENOISE)|^RES after_optix[a-z_]*_2 |OPTIX2_PRIMARY_CTX after_release|OPTIX again/d' probe.log
+printf '%s\n' "RT_PROBE OPTIX2_$NOCTX" 'RT_PROBE OPTIX again FAIL the second time ended with 4' >> "$T/c/probe.log"; run
+linea "CHECK FAIL CUDA optix-again - again FAIL the second time ended with 4: OPTIX2_$NOCTX" "the second use failed a step"
+linea 'CHECK FAIL CUDA optix-denoiser - sin línea OPTIX2_DENOISE' "no denoiser in a second use that stopped before it"
+linea "CHECK FAIL CUDA recursos - $DOS ($ANTES; $NOOX; final +30 (53 -> 83): sin explicar)" "a second use that failed proves nothing"
+# the first use fails a step: no second use, and nothing to compare
+caso 25dic-r28 0; dos; ed '/OPTIX2|OPTIX_TRACE|OPTIX_PRIMARY_CTX after_release|^RES after_optix|OPTIX again/d' probe.log; r 'done' 79
+printf '%s\n' "RT_PROBE OPTIX_$NOCTX" 'RT_PROBE OPTIX again SKIP the first time ended with 4' >> "$T/c/probe.log"; run
+linea "CHECK FAIL CUDA optix - OPTIX_$NOCTX" "the first use failed a step"
+linea 'CHECK SKIP CUDA optix-again - the first time ended with 4' "no second use after a first that failed"
+linea "CHECK FAIL CUDA recursos - ${DOS/=83/=79} ($ANTES; final +30 (49 -> 79): sin explicar)" "a context that the failed first use never released"
 
 # Isaac's approval: without it, or with another NVGRM's, no CUDA process at all
 SKIP="CHECK SKIP CUDA gpu - CUDA en GPU solo con el OK de Isaac (pánico de UVM FREE arreglado en dc9055a; NVGRM $U; OK de Isaac en $T/shared/cuda-gpu-ok)"
