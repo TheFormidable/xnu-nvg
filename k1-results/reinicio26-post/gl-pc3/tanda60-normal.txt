@@ -1,0 +1,9 @@
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 065882db
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=229332
+ icd negotiated version=5 manifest=5bf85674081b317b
+IDENTITY non_glibc_host version=0.0-xnu-nvg
+renderer="NVIDIA GeForce RTX 5050/PCIe/SSE2" version="4.6.0 NVIDIA 620.85.02"
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK PASS GL Toma y present sin errores este arranque — 4 tomas desde la instalación (2026-12-24 16:31:55)
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto

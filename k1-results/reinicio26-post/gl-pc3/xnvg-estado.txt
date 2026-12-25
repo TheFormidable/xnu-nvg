@@ -1,0 +1,20 @@
+xnu-nvg · 15.8.3 (24H241)
+OK     macOS 15.8.3 24H241, la versión validada
+OK     GPU NVIDIA 0x2d83 · 8 GB · Metal: Metal 3
+OK     kext XnuNvgRM cargado
+OK     kext NVGDisplay cargado
+OK     kext NVGFramebuffer cargado
+OK     kext NVGAccelerator cargado
+AVISO  1 errores de GPU (Xid) en este arranque: xnvg informe y envíalo
+OK     Metal (NVGMetal) instalado
+OK     WindowServer usa NVGMetal
+OK     OpenGL de NVIDIA instalado
+OK     vídeo por GPU instalado
+OK     Vulkan para apps instalado
+OK     firmware GSP 620.85.02 presente
+OK     boot-args del driver activos
+AVISO  ajustes forzados en /Users/Shared/xnu-nvg/env.txt: NVG_CRASH_LOG=1 NVG_HANG_TRACE=Claude Helper (ver y quitar: xnvg ajustes)
+OK     CUDA preparado (/Users/ike/xnu-nvg-motores)
+
+Funciona con 2 avisos.
+rc=0
