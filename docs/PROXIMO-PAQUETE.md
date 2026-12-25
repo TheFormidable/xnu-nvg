@@ -17,6 +17,8 @@ Registro: `k1-results/reinicio27-post`.
 | Recuperación sin fallo provocado (`rebuild_core_probe`) | PASS 28/28 |
 | Ajustes → Pantallas con HDR | **FAIL** («Recopilando datos») |
 | Safari con GPU | **No verificado** y aparcado (Isaac, 25-dic): el paso `safari` falla, Preboot no deja escribir ahí |
+| Prueba larga, 4 rondas de la tanda (`k1-results/reinicio27-estres`) | PASS 82/0/11, sin Xid ni fugas; assert NVRM `gpu_vaspace.c:1801` 3 veces sin efecto |
+| No Man's Sky (`k1-results/reinicio27-nms`) | sin errores; pico 7,2 GB de VRAM; fps bajos en ultra |
 | Dormir y despertar, con sonido al volver (con Isaac) | PASS |
 | Brave, desplazamiento con GPU (`k1-results/brave-fps-r27`) | 20 → 54 fps, sin Xid. **Cerrado** (Isaac, 25-dic: aprobado como listo) |
 
