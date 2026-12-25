@@ -380,8 +380,9 @@ rm -f "$G/d/libcudart.so.12"; echo 99 > "$T/tk.fail"; : > "$T/tk.calls"
 run env NVG_TOOLKIT_NO_CUBLAS=1 NVG_TOOLKIT_NO_EXTRAS=1 PATH="$G/bin:$PATH" bash "$H/cuda-toolkit.sh" "$G/d"
 t "and when it never arrives, it gives up after a few tries and names the wheel (curl ran $(tkcalls) times)" eval '[ "$rc" != 0 ] && [ "$(tkcalls)" -ge 2 ] && [ "$(tkcalls)" -le 6 ] && grep -q "no se pudo descargar nvidia_cuda_runtime_cu12" "$T/err" && [ ! -e "$G/d/libcudart.so.12" ]'
 
-# The same script, with "sdk": which CUPTI it leaves. NVIDIA's CUPTI 12.9.79, the last of the CUDA 12 line, does not
-# name the chip of the RTX 5050 (GB207); NVG_TOOLKIT_CUPTI=13 asks for 13.0.85, which does. A tree holds one of the two,
+# The same script, with "sdk": which CUPTI it leaves. 13.0.85, which names the chip of the RTX 5050 (GB207) and gives
+# its records there; NVIDIA's 12.9.79, the last of the CUDA 12 line, does not name it, and NVG_TOOLKIT_CUPTI=12 asks for
+# that one. A tree from before the change of default holds 12.9.79 too. A tree holds one of the two,
 # library and headers of the same release: the loader makes one module of it, and a program compiled with the other
 # release's headers would read its records wrong. Everything else the script fetches is there already, under the names
 # the script itself gives; curl notes what it is asked for, shasum answers the sum the script holds for it, and unzip
@@ -414,13 +415,15 @@ chmod +x "$C/bin/"*
 tk() { : > "$T/tkc.urls"; run env NVG_TOOLKIT_NO_CUBLAS=1 "$@" PATH="$C/bin:$PATH" bash "$H/cuda-toolkit.sh" "$C/v/620" sdk; }
 cupti_is() { [ "$rc" = 0 ] && [ -s "$C/v/620/libcupti.so.$1" ] && [ ! -e "$C/v/620/libcupti.so.$2" ] && grep -q "CUPTI_API_VERSION $3\$" "$C/v/cuda-sdk/include/cupti_version.h" && [ -s "$C/v/cuda-sdk/include/cupti.h" ]; }
 tk
-t "a setup leaves CUPTI 12.9.79, library and headers, and fetches nothing else here ($(tr '\n' ' ' < "$T/tkc.urls"))" eval 'cupti_is 12 13 28 && [ "$(sort -u "$T/tkc.urls")" = nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl ]'
-tk NVG_TOOLKIT_CUPTI=13
-t "NVG_TOOLKIT_CUPTI=13 over that tree leaves CUPTI 13.0.85 instead, library and headers ($(tr '\n' ' ' < "$T/tkc.urls"))" eval 'cupti_is 13 12 130001 && [ "$(sort -u "$T/tkc.urls")" = nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl ]'
-tk NVG_TOOLKIT_CUPTI=13
-t "and a second setup with it fetches nothing ($(wc -l < "$T/tkc.urls" | tr -d ' ') downloads)" eval 'cupti_is 13 12 130001 && [ ! -s "$T/tkc.urls" ]'
+t "a setup leaves CUPTI 13.0.85, library and headers, and fetches nothing else here ($(tr '\n' ' ' < "$T/tkc.urls"))" eval 'cupti_is 13 12 130001 && [ "$(sort -u "$T/tkc.urls")" = nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl ]'
 tk
-t "without it the tree goes back to 12.9.79, library and headers" cupti_is 12 13 28
+t "and a second setup fetches nothing ($(wc -l < "$T/tkc.urls" | tr -d ' ') downloads)" eval 'cupti_is 13 12 130001 && [ ! -s "$T/tkc.urls" ]'
+tk NVG_TOOLKIT_CUPTI=12
+t "NVG_TOOLKIT_CUPTI=12 over that tree leaves CUPTI 12.9.79 instead, library and headers ($(tr '\n' ' ' < "$T/tkc.urls"))" eval 'cupti_is 12 13 28 && [ "$(sort -u "$T/tkc.urls")" = nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl ]'
+tk NVG_TOOLKIT_CUPTI=12
+t "and a second setup with it fetches nothing ($(wc -l < "$T/tkc.urls" | tr -d ' ') downloads)" eval 'cupti_is 12 13 28 && [ ! -s "$T/tkc.urls" ]'
+tk
+t "a tree that holds 12.9.79 (that one, or one from before) goes to 13.0.85 with a plain setup, library and headers ($(tr '\n' ' ' < "$T/tkc.urls"))" eval 'cupti_is 13 12 130001 && [ "$(sort -u "$T/tkc.urls")" = nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl ]'
 tk NVG_TOOLKIT_CUPTI=14
 t "another value stops before fetching anything and names the two it takes" eval '[ "$rc" != 0 ] && [ ! -s "$T/tkc.urls" ] && grep -q "NVG_TOOLKIT_CUPTI" "$T/err"'
 

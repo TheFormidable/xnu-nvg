@@ -14,8 +14,7 @@ CUDA no es prioritario, pero ya pasa de punta a punta en la RTX 5050. Necesita X
   - interop con Vulkan (memoria y semáforo);
   - cudart, NVRTC y cuBLAS;
   - cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 (ids 51-81, con libstdc++, libgcc_s y zlib de conda-forge): validadas en GPU con una prueba básica cada una (`tools/cuda-libs-prueba.sh`, `k1-results/cuda-libs1`; cuDNN sobre reinicio17);
-  - CUPTI (id 82): conectada, **no funciona en la RTX 5050** (22-dic, GPU: carga y activa la traza, pero
-    `cuptiGetLastError` = INVALID_DEVICE y llegan 0 registros). Causa muy probable, sin confirmar en la tarjeta: esa versión de CUPTI no conoce el chip (ver [CUPTI y la RTX 5050](#cupti-y-la-rtx-5050)). Las librerías `nvperf` (métricas de hardware) no están conectadas;
+  - CUPTI (id 82): **funciona en la RTX 5050 con la versión 13.0.85**, la que deja `setup` desde el 25-dic (GPU: activa la traza y llegan los registros de las copias de memoria). La 12.9.79 no admite esa tarjeta (ver [CUPTI y la RTX 5050](#cupti-y-la-rtx-5050)). Solo se probó el trazado de copias de memoria: el resto de CUPTI, no validado físicamente. Las librerías `nvperf` (métricas de hardware) no están conectadas;
   - OptiX trace y denoiser.
 - Programas nativos de macOS:
   - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y las de cudart, NVRTC y cuBLAS, que traen las bibliotecas ELF de NVIDIA.
@@ -42,9 +41,18 @@ Ajustes de clang 19 que hacen falta (`tools/cuda-llama.sh`, solo opciones y cabe
 
 ### CUPTI y la RTX 5050
 
-CUPTI es la librería de NVIDIA con la que un perfilador recibe la actividad de CUDA (copias, núcleos, llamadas). `tools/cuda-toolkit.sh` baja la 12.9.79, la del toolkit 12.9. En la RTX 5050 contesta `CUPTI_ERROR_INVALID_DEVICE` y no entrega ningún registro.
+CUPTI es la librería de NVIDIA con la que un perfilador recibe la actividad de CUDA (copias, núcleos, llamadas). `tools/cuda-toolkit.sh` baja la 13.0.85. Hasta el 25-dic bajaba la 12.9.79, la del toolkit 12.9, que en la RTX 5050 contesta `CUPTI_ERROR_INVALID_DEVICE` y no entrega ningún registro.
 
-**Causa muy probable (24-dic, analizada sin tarjeta; no validado físicamente): la 12.9.79 es anterior a la RTX 5050 y no conoce su chip.** No es un fallo de nuestro cargador:
+**Causa, confirmada en la tarjeta el 25-dic: la 12.9.79 es anterior a la RTX 5050 y no conoce su chip.** No es un fallo de nuestro cargador:
+
+- En la tarjeta, con `tools/cupti-prueba.sh` (driver 620.85.02; las dos pasadas con el mismo cargador, recién compilado de las mismas fuentes, así que entre una y otra solo cambia CUPTI):
+
+  | CUPTI | ¿Admite esta tarjeta? (`cuptiDeviceSupported`) | Error que guarda | Registros de las 2 copias de memoria |
+  |---|---|---|---|
+  | 12.9.79 | no (`this card supported 0`) | `CUPTI_ERROR_INVALID_DEVICE` | 0 |
+  | 13.0.85 | sí (`this card supported 1`) | ninguno (`CUPTI_SUCCESS`) | 2 |
+
+  A la pregunta por la arquitectura (`cuptiComputeCapabilitySupported(12, 0)`) las dos contestan que sí: el rechazo es por el chip.
 
 - Cada versión de CUPTI trae la lista de chips que conoce (se ve con `strings` en la librería), y la lista crece con cada lanzamiento de tarjetas:
 
@@ -57,21 +65,21 @@ CUPTI es la librería de NVIDIA con la que un perfilador recibe la actividad de 
 
   La RTX 5050 es GB207 y salió en julio de 2025. La 12.9.79 es la última CUPTI de la línea CUDA 12.
 - En Linux pasa lo mismo en el caso equivalente: una RTX 5060 de portátil (GB206) con CUPTI 12.8.90, que no nombra GB206, da `CUPTI_ERROR_INVALID_DEVICE (2)`, y se arregla pasando a CUDA 13 ([foro de PyTorch](https://discuss.pytorch.org/t/can-torch-profiler-support-gb20x-nvidia-gpu-architectures/224487)).
-- `cuptiComputeCapabilitySupported(12, 0)` contesta que sí en la 12.9.79 (probado en Linux, sin tarjeta): el rechazo no es por la arquitectura sino por el chip. La cabecera de NVIDIA lo avisa: «This version of CUPTI might not support all GPUs sharing the same compute capability», y remite a `cuptiDeviceSupported`.
+- La cabecera de NVIDIA lo avisa: «This version of CUPTI might not support all GPUs sharing the same compute capability», y remite a `cuptiDeviceSupported`.
 - En la traza de la tarjeta del 22-dic ningún archivo ni llamada al RM falla justo antes del error.
 
 Descartado con el código abierto de NVIDIA (620.85.02) y su documentación, porque en Linux pasa igual con esta tarjeta: `SET_GR_TICK_FREQ` contesta «no soportado» (solo existe de Turing a Ada), los archivos de capacidad del perfilador solo los abre root, `libnvcuextend` no viene en el driver, y un CUPTI más antiguo que el driver es una combinación que NVIDIA documenta como válida. El driver de referencia no usa el CUDA de NVIDIA, así que no tiene CUPTI que comparar. Las librerías de NVIDIA no se desensamblaron.
 
-**Qué hay preparado.** `NVG_TOOLKIT_CUPTI=13 tools/xnvg-cuda setup` deja CUPTI 13.0.85 en lugar de la 12.9.79 (una de las dos, librería y cabeceras):
+**El arreglo: CUPTI 13.0.85.** `tools/xnvg-cuda setup` la deja en el árbol, librería y cabeceras. Un árbol tiene una de las dos versiones: con `NVG_TOOLKIT_CUPTI=12` delante, `setup` deja la 12.9.79, para una tarjeta que esa versión sí conozca. Un árbol montado antes del 25-dic tiene la 12.9.79, y otro `setup` la cambia por la 13.0.85 (baja 13 MB y compila de nuevo nuestro cargador). De la 13.0.85:
 
 - Es la más nueva que importa exactamente lo mismo que la 12.9.79. El cargador acepta sin cambios hasta la 13.3.75; la 13.4 y la 13.5 piden funciones que todavía no ofrece.
 - El driver 620.85.02 es CUDA 13.5 (`cuDriverGetVersion` = 13050). NVIDIA documenta que un CUPTI más antiguo funciona con un driver más nuevo.
 - Sus cabeceras describen CUDA 13 y nombran cinco tipos que CUDA 12.9 no tiene. Un programa incluye `<nvg_cupti_cuda12.h>` en vez de `<cupti.h>`; esa cabecera los declara (solo aparecen en funciones que CUDA 12.9 no llama).
-- Comprobado sin tarjeta, con los archivos reales de NVIDIA: la descarga, el manifiesto del cargador, la librería de enlace y que la sonda compila con las dos versiones. En el Mac de GitHub se compila en cada cambio.
+- En el Mac de GitHub, sin tarjeta, se compila en cada cambio con las dos versiones: la descarga, el manifiesto del cargador, la librería de enlace y la sonda.
 
-**Para comprobarlo en la tarjeta**, una sola orden: `tools/cupti-prueba.sh`. Primero corre la sonda con la 12.9.79, que ahora pregunta al propio CUPTI si admite la tarjeta («this card supported 0» confirma la causa). Luego prepara la 13.0.85 y repite. Las dos pasadas compilan de nuevo nuestro cargador con las fuentes del clon, para que entre una y otra solo cambie la versión de CUPTI. Deja el árbol con la que funcione y un resumen sin rutas en `k1-results/cupti13/resumen.txt`.
+**Para repetir la comprobación en otra tarjeta**, una sola orden: `tools/cupti-prueba.sh`. Primero corre la sonda con la 12.9.79, que pregunta al propio CUPTI si admite la tarjeta («this card supported 0» es la causa). Luego prepara la 13.0.85 y repite. Las dos pasadas compilan de nuevo nuestro cargador con las fuentes del clon, para que entre una y otra solo cambie la versión de CUPTI. Deja el árbol con la que funcione y un resumen sin rutas en `k1-results/cupti13/resumen.txt`.
 
-**Estado (24-dic): sin validar en la tarjeta.** La pasada se intentó ese día y no llegó a correr: iba sin permiso para descargar, y `setup` necesitaba bajar las cabeceras de NVTX, que al árbol de ese Mac le faltaban. No se probó ninguna de las dos versiones.
+**Qué se validó y qué no (25-dic, RTX 5050).** Validado: con la 13.0.85, CUPTI admite la tarjeta, activa el trazado y entrega los registros de dos copias de memoria (`CUDA_LIBS cupti PASS`), y el ejemplo de CUDA (`tools/xnvg-cuda test gpu`) pasa sobre el cargador compilado con ella; sin errores de tarjeta (Xid) ni de memoria nuevos. No validado físicamente: los demás tipos de actividad (núcleos, llamadas al runtime y al driver), los avisos por llamada (`cuptiSubscribe`), el muestreo, un perfilador real como el de PyTorch, y otras tarjetas. Las métricas de hardware (`nvperf`) siguen sin conectar.
 
 The text below is the original design (December). "NVRM.kext" there means the old kext; today the RM is XnuNvgRM.
 

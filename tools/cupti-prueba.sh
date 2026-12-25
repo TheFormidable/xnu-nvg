@@ -1,10 +1,12 @@
 #!/bin/bash
-# tools/cupti-prueba.sh: one GPU run, for a person at the Terminal, that says why CUPTI gives no records on this card
-# and whether CUPTI 13.0.85 does (docs/CUDA-UVM.md, "CUPTI"). Two passes. Each one prepares the tree with that CUPTI
-# (tools/xnvg-cuda setup, which fetches it: 13 MB the first time, and builds its module again) and runs the probe of
-# tools/cuda-libs-prueba.sh, which waits for the shared GPU lock and stops at an Xid:
-#   antes     CUPTI 12.9.79. The probe asks CUPTI whether it supports the card: "this card supported 0" is the cause.
-#   despues   CUPTI 13.0.85 (NVG_TOOLKIT_CUPTI=13).
+# tools/cupti-prueba.sh: one GPU run, for a person at the Terminal, that says whether CUPTI 12.9.79 gives no records on
+# this card because it does not support it, and whether CUPTI 13.0.85 does (docs/CUDA-UVM.md, "CUPTI"; on the RTX 5050
+# it is so). Two passes. Each one prepares the tree with that CUPTI (tools/xnvg-cuda setup, which fetches it: 13 MB the
+# first time, and builds its module again) and runs the probe of tools/cuda-libs-prueba.sh, which waits for the shared
+# GPU lock and stops at an Xid:
+#   antes     CUPTI 12.9.79 (NVG_TOOLKIT_CUPTI=12). The probe asks CUPTI whether it supports the card: "this card
+#             supported 0" is the cause.
+#   despues   CUPTI 13.0.85, the one a setup leaves.
 # Outputs in k1-results/cupti13. The traces hold paths of this Mac; resumen.txt is the part without them.
 # The tree is left with the CUPTI that passed, and with 12.9.79 if neither did. Run it with nothing else of this clone
 # running: each pass builds the loader again.

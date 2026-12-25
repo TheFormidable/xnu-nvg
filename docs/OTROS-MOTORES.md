@@ -99,7 +99,7 @@ Ese mismo día, tras apagar y encender el equipo, se repitieron otra vez, tambi�
 | PolyStrata y Strata original (motor `strata`, `q4_lite`) + Qwen4-35B-A3B IQ2_XXS | Generan, sin Xid, en una sola corrida: 60–63 y 36–43 t/s. Sin comparar con CPU |
 | Las apps de escritorio de PolyStrata y de Strata | Compilan. La de PolyStrata carga el modelo y chatea por su API; con clics, sin probar |
 | cuRAND, cuFFT, cuSPARSE, cuSOLVER, NPP, nvJPEG, cuDNN 9 | Sí, una prueba básica de cada una verificada por CPU (`tools/cuda-libs-prueba.sh`, driver 620.85.02; cuDNN sobre reinicio17) |
-| CUPTI (trazado de actividad y callbacks) | **No en la RTX 5050.** La 12.9.79 contesta `CUPTI_ERROR_INVALID_DEVICE`: casi seguro porque es anterior a esa tarjeta y no conoce su chip, como pasa en Linux. Hay una 13.0.85 preparada (`NVG_TOOLKIT_CUPTI=13` en `setup`), sin probar en la tarjeta ([detalle](CUDA-UVM.md#cupti-y-la-rtx-5050)) |
+| CUPTI (trazado de actividad y callbacks) | Sí en la RTX 5050 con la versión 13.0.85, la que deja `setup` (25-dic): admite la tarjeta y entrega los registros de las copias de memoria. Un programa incluye `<nvg_cupti_cuda12.h>` en vez de `<cupti.h>`. Los demás tipos de actividad y los callbacks: no validados físicamente. La 12.9.79, la de antes, no admite esa tarjeta ([detalle](CUDA-UVM.md#cupti-y-la-rtx-5050)) |
 | nvperf (métricas de hardware del Profiler API), NCCL (varias GPUs) | No conectadas |
 
 ## Requisitos para ejecutar

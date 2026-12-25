@@ -1,7 +1,7 @@
 /* CUPTI 13 with the CUDA 12.9 toolkit: include this in place of <cupti.h>.
  *
  * NVIDIA's CUPTI 12.9.79, the last release of the CUDA 12 line, does not name the GB207 chip (RTX 5050); CUPTI 13 does,
- * and tools/cuda-toolkit.sh fetches 13.0.85 with NVG_TOOLKIT_CUPTI=13. The headers of CUPTI 13 describe the CUDA 13
+ * and 13.0.85 is the one tools/cuda-toolkit.sh fetches. The headers of CUPTI 13 describe the CUDA 13
  * API, so they name five types that CUDA 12.9 does not declare. Each one appears only in the parameter records of
  * functions that CUDA 13 added (the atomic capabilities of a device, the runtime's log callbacks), which a CUDA 12.9
  * runtime never calls. They are declared here so that those headers compile; no record of them ever arrives.

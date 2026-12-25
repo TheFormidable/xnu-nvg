@@ -36,21 +36,23 @@ jobs:
         run: |
           native/cuda/build_cuda_dylib.sh
           ls -l build/libcuda.dylib build/libcudnn.dylib build/libcupti.dylib build/cuda_libs_gpu
+          ls -l vendor-local/620.85.02/libcupti.so.13; test ! -e vendor-local/620.85.02/libcupti.so.12
+          nm -gU build/libcupti.dylib | grep -c ' _cupti' ; nm -gU build/libcupti.dylib | grep -q ' _cuptiSubscribe_v2$'
       - name: Pruebas de host del runtime
         run: native/tests/test_abi_runtime.sh
       - name: Puentes de las librerías CUDA (aunque falle otra prueba anterior)
         if: always()
         run: |
           cd native && { sed -n '1,/^"\${compiler/{/^"\${compiler/!p;}' tests/test_abi_runtime.sh | grep -v '^cd '; grep 'test_optional_bridge' tests/test_abi_runtime.sh; } > "$RUNNER_TEMP/opt.sh" && bash "$RUNNER_TEMP/opt.sh" && echo "test_optional_bridge PASS"
-      # The other CUPTI the toolkit script offers (NVG_TOOLKIT_CUPTI=13: 13.0.85, which knows the GB207 of the RTX 5050),
-      # last so that everything above ran with the default tree: its manifest, its trampolines and the probe compiled
-      # with its headers over this CUDA 12.9
-      - name: Lo mismo con CUPTI 13.0.85
+      # The other CUPTI the toolkit script offers (NVG_TOOLKIT_CUPTI=12: 12.9.79, the last of the CUDA 12 line, which
+      # does not know the GB207 of the RTX 5050), last so that everything above ran with the default tree, the one with
+      # 13.0.85: its manifest, its trampolines and the probe compiled with its headers
+      - name: Lo mismo con CUPTI 12.9.79
         run: |
-          NVG_TOOLKIT_CUPTI=13 tools/cuda-toolkit.sh "$PWD/vendor-local/620.85.02" sdk
-          ls -l vendor-local/620.85.02/libcupti.so.13; test ! -e vendor-local/620.85.02/libcupti.so.12
-          python3 inproc_manifest.py --driver-dir "$PWD/vendor-local/620.85.02" --optional libcupti.so.13 --output build/nvg-optional-cupti.manifest
+          NVG_TOOLKIT_CUPTI=12 tools/cuda-toolkit.sh "$PWD/vendor-local/620.85.02" sdk
+          ls -l vendor-local/620.85.02/libcupti.so.12; test ! -e vendor-local/620.85.02/libcupti.so.13
+          python3 inproc_manifest.py --driver-dir "$PWD/vendor-local/620.85.02" --optional libcupti.so.12 --output build/nvg-optional-cupti.manifest
           rm -f build/libcupti.dylib build/cuda_libs_gpu
           native/cuda/build_cuda_dylib.sh
           ls -l build/libcupti.dylib build/cuda_libs_gpu
-          nm -gU build/libcupti.dylib | grep -c ' _cupti' ; nm -gU build/libcupti.dylib | grep -q ' _cuptiSubscribe_v2$'
+          nm -gU build/libcupti.dylib | grep -c ' _cupti' ; nm -gU build/libcupti.dylib | grep -q ' _cuptiSubscribe$'

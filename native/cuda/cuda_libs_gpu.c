@@ -125,8 +125,8 @@ static void cupti(void)
     const char *m = "?"; CUptiResult last = cuptiGetLastError(); cuptiGetResultString(last, &m); printf("CUPTI last error before flush: %d %s\n", (int)last, m);
     CUptiResult flush = cuptiActivityFlushAll(1); cuptiGetResultString(flush, &m); printf("CUPTI forced flush: %d %s, memcpy records %d\n", (int)flush, m, copies);
     /* and NVIDIA's own answer to whether this release of CUPTI supports this card: one older than a chip does not name
-     * it (12.9.79 and the GB207 of the RTX 5050), which is the likely reason for the CUPTI_ERROR_INVALID_DEVICE above
-     * (docs/CUDA-UVM.md) */
+     * it (12.9.79 and the GB207 of the RTX 5050: on that card it answers 0, and 13.0.85 answers 1), and then the
+     * CUPTI_ERROR_INVALID_DEVICE above is what follows (docs/CUDA-UVM.md) */
     uint32_t api = 0; int ord = 0, by_capability = -1, this_card = -1; struct cudaDeviceProp p; CUdevice cu;
     OK(cuptiGetVersion(&api)); OK(cudaGetDevice(&ord)); OK(cudaGetDeviceProperties(&p, ord)); OK(cuDeviceGet(&cu, ord));
     CUptiResult rc = cuptiComputeCapabilitySupported(p.major, p.minor, &by_capability), rd = cuptiDeviceSupported(cu, &this_card);

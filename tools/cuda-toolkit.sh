@@ -11,12 +11,13 @@ D=${1:-$HOME/xnu-nvg/vendor-local/${NVG_DRIVER_VERSION:-620.85.02}}; [ -d "$D" ]
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 P=https://files.pythonhosted.org/packages
 SDK=0; [ "${2:-}" = sdk ] && SDK=1
-# Which CUPTI. 12.9.79 is the last release of the CUDA 12 line and does not name the GB207 chip of the RTX 5050, where
-# it answers CUPTI_ERROR_INVALID_DEVICE (as an older CUPTI does on Linux with a chip it does not name).
-# NVG_TOOLKIT_CUPTI=13 fetches 13.0.85 instead, the newest whose imports are the ones 12.9.79 has; not yet run on the
-# card (docs/CUDA-UVM.md). The tree holds one of the two, library and headers.
+# Which CUPTI. 13.0.85: on the RTX 5050 (chip GB207) it hands over its records (run on the card, docs/CUDA-UVM.md); it
+# is the newest release whose imports are the ones 12.9.79 has. 12.9.79, the last of the CUDA 12 line, does not name
+# that chip and answers CUPTI_ERROR_INVALID_DEVICE there (as an older CUPTI does on Linux with a chip it does not name);
+# NVG_TOOLKIT_CUPTI=12 fetches it instead, for a card it names. The tree holds one of the two, library and headers. The
+# headers of 13.0.85 describe CUDA 13: a program includes <nvg_cupti_cuda12.h> in place of <cupti.h>.
 #   cupti=(URL SHA256 LIBRARY CUPTI_API_VERSION)
-case "${NVG_TOOLKIT_CUPTI:-12}" in
+case "${NVG_TOOLKIT_CUPTI:-13}" in
   12) cupti=($P/c1/2e/b84e32197e33f39907b455b83395a017e697c07a449a2b15fd07fc1c9981/nvidia_cuda_cupti_cu12-12.9.79-py3-none-manylinux_2_25_x86_64.whl
              096bcf334f13e1984ba36685ad4c1d6347db214de03dbb6eebb237b41d9d934f nvidia/cuda_cupti/lib/libcupti.so.12 28); cupti_other=libcupti.so.13;;
   13) cupti=($P/33/6d/737d164b4837a9bbd202f5ae3078975f0525a55730fe871d8ed4e3b952b0/nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_x86_64.whl
