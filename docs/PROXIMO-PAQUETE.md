@@ -5,7 +5,7 @@ Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (
 ## Instalar y volver (con la USB puesta)
 
 ```sh
-~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio27 reinicio26 hdr
+~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio27 reinicio26 safari hdr
 ```
 
 Volver a reinicio26 (o `~/Desktop/volver26.command`):
@@ -28,6 +28,7 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 | `d08efbcd` | air2nvvm: tile shading con MSAA 2x | en la tarjeta sin instalar: `nvgmetal_tile` 6/6 |
 | `7cffa025` | HDMI: el cambio de modo no se queda esperando; un EDID malformado no sustituye a una pantalla buena | cambiar Hz; desenchufar y enchufar el HDMI |
 | `41871918` | Recuperación: los punteros de CPU de la app sobreviven a la reconstrucción y se cierra una carrera | `rebuild_core_probe` 28/28 en la tarjeta; en el escritorio solo con Isaac: `recuperacion.sh activar` y luego `probar` |
+| paso `safari` (opcional, sí de Isaac 25-dic) | Copia NVGMetal en Preboot para que Safari tenga GPU; si falla no aborta; `vuelta` la quita. Filesystem Protections ya está apagado en el Mac | `bash metal/install/nvgmetal_safari.sh status` y WebGL en Safari |
 
 ## Al arrancar, en orden
 
