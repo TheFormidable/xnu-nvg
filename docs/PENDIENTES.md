@@ -24,7 +24,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 
 | N.º | Qué falta | Hilo |
 |---|---|---|
-| 1 | Pantallas con HDR, HDR10 visto en el monitor y HiDPI (con el cursor escalado, sin validar) | Completar audio HDMI y pantalla |
+| 1 | Pantallas con HDR y HDR10 visto en el monitor | Completar audio HDMI y pantalla |
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
 | 3 | Audio HDMI: validar el encendido automático y dormir/despertar con audio | Completar audio HDMI y pantalla |
 | 4 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, MPS Lanczos, HEVC | |
@@ -81,7 +81,7 @@ Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safa
 | Safari con GPU (`sudo metal/install/nvgmetal_safari.sh install`, opt-in) | Isaac decide si desactiva Filesystem Protections |
 | Pestañas de Brave, recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
-| Encender HiDPI (F7) y validar HDR10 | con Isaac |
+| Validar HDR10 | con Isaac |
 | Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
 | No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
 | Cuadros negros en Strata | sin causa |
@@ -105,13 +105,15 @@ Licencia, publicar la v0.1.0, identidad visual, purga de las capturas en GitHub 
 
 También: borrar las ramas `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (ya traído lo útil), crear el repositorio recopilatorio de motores y lo de «Dar visibilidad al driver».
 
-## No validado físicamente (no cuenta como completo)
+## No verificado (este PC no permite probarlo)
 
-Regla de Isaac (22-dic): lo que no se pueda validar en su equipo (Ryzen 5 5500, RTX 5050, MSI MP242L) no está completo,
-aunque tenga código.
+Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, RTX 5050, MSI MP242L) queda como
+**no verificado** y no cuenta como completo, aunque tenga código. No está pendiente de prueba.
 
-| Qué | Falta |
+| Qué | Haría falta |
 |---|---|
+| HiDPI y cursor escalado (F7): **no testeado** | un monitor que lo permita |
+| ASPM L1 | un puerto que admita L1 |
 | Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) | otro monitor |
 | Varias tarjetas gráficas (A8) | otra tarjeta |
 | CUDA compilado para RTX 20, 30 o 40 (sm_75, sm_86, sm_89) | una de esas tarjetas |

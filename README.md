@@ -19,7 +19,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 - Dormir y despertar: la GPU despierta bien. El ratón USB puede no volver solo (el controlador USB de la placa, no el driver).
 - Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC y 99 → 60 → 99 Hz: bien.
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
-- **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI. Los boot-args llevan `revcpu=0` (macOS muestra «Core i5»): el nombre de CPU de RestrictEvents dañaba una página de la caché de macOS y cerraba apps.
+- **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI (no testeado: el monitor no lo permite). Los boot-args llevan `revcpu=0` (macOS muestra «Core i5»): el nombre de CPU de RestrictEvents dañaba una página de la caché de macOS y cerraba apps.
 - CUDA (en pausa): la última prueba es de reinicio25, el ejemplo de la guía y `test-backend-ops` 24 832/24 832, 0 Xid.
 - llama.cpp genera a ~39 tokens/s (modelo 9B, compilado sin cambios, `sm_90` y `sm_120a`). Una carga grande en Basalt (~15 GiB fijados) no cerró la sesión ni dio Xid (una sola prueba).
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
@@ -34,12 +34,12 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Recuperación del escritorio tras un fallo de GPU | sin validar (la prueba no llegó a activarla); sin ella un fallo en WindowServer deja la pantalla negra unos minutos |
 | No Man's Sky con MetalFX | arreglo 19dd6615 instalado, sin probar en el juego |
 | Cuadros negros en Strata | causa sin determinar |
-| HiDPI | apagado, sin probar |
 | Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) | sin resolver |
 | CUPTI (perfilado CUDA) | causa muy probable hallada; arreglo preparado, no validado físicamente ([CUDA-UVM](docs/CUDA-UVM.md)) |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
-- **Sin validar físicamente** (falta hardware o prueba): ASPM, reset de canal, detach, VRR, rotación, borrado de VRAM, multi-head y multi-GPU.
+- **No verificado** (este PC no permite probarlo): HiDPI (no testeado), más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
+- **Todavía sin validar:** reset de canal, detach, rotación y borrado de VRAM.
 **Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio26 solo se ha repetido en lo que cubren la tanda y las pruebas de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
 
 | Área | Probado | Dónde |
@@ -55,7 +55,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
-**Lo que no está implementado o no se ha validado** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Lo principal: multimonitor, DSC, VRR y multi-GPU (falta hardware); HiDPI, HDR visto en el monitor, audio por DisplayPort, RTD3 y arranque desde el disco interno; texturas dispersas, mapas de tasa de rasterización, `presentedTime`, desenfoque de movimiento en ray tracing y Metal 4 (solo macOS 26). Safari solo tiene un extra experimental, sin validar. Frame Generation no se hará.
+**Lo que no está implementado o no se ha validado** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Lo principal: multimonitor, DSC, VRR, multi-GPU y HiDPI (no verificados: este PC no permite probarlos); HDR visto en el monitor, audio por DisplayPort, RTD3 y arranque desde el disco interno; texturas dispersas, mapas de tasa de rasterización, `presentedTime`, desenfoque de movimiento en ray tracing y Metal 4 (solo macOS 26). Safari solo tiene un extra experimental, sin validar. Frame Generation no se hará.
 
 Durante el arranque la pantalla queda negra, sin la manzana. **Nada se da por operativo sin validación física**.
 
