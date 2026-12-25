@@ -25,3 +25,15 @@ CHECK PASS apagar/encender pantalla: 2 líneas DPMS, ver dpms.txt
 CHECK PASS DPMS: 0 Xid
 CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-25 04:12:32; WindowServer 159
 CHECK PASS Vulkan por el cargador Khronos de las apps (vkloader.c): RTX 5050 10de:2d83, driver 620.85.02 (0x9b154080), API 1.4.357, dispositivo creado y destruido; también con VK_ICD_FILENAMES=xnu-nvg_icd.json; 0 Xid
+CHECK PASS audio HDMI: dispositivo HDMI (MSI MP242L) presente y salida por omisión
+CHECK PASS audio HDMI: afplay rc=0 (oírlo: no verificado)
+CHECK INFO Brave chrome://gpu: captura brave-gpu.png (privado)
+CHECK PASS ronda 2: 0 Xid desde 2026-12-25 04:51:50; WindowServer 159
+CHECK PASS Brave (perfil temporal) WebGL2: ANGLE Metal Renderer: NVIDIA GeForce RTX 5050, píxel 0,255,0,255 correcto
+CHECK PASS Brave WebGPU: adaptador nvidia blackwell, buffer escrito y leído 1,2,3,4
+CHECK PASS Brave vídeo HEVC 1080p local: 225 cuadros en 4 s, 0 perdidos
+CHECK FAIL Brave vídeo H.264 1080p local: no arrancó en 4 s (t=0.0, 0 cuadros, sin error); causa sin mirar
+CHECK INFO Brave chrome://gpu: Video Decode/Encode, WebGL, WebGPU, OpenGL, rasterización y compositing por hardware; Canvas "Software only"; Skia GraphiteDawnMetal
+CHECK PASS NMS hasta el menú: abrió (pid 37611) 04:54-04:56, menú principal bien dibujado, VRAM hasta 3457 MB, 0 Xid, salió limpio con quit
+CHECK SKIP motores por Vulkan/Metal: los instalados (llama.cpp, Ollama, strata de motores-prueba*) son builds CUDA; sin motor Metal/Vulkan no hay prueba
+CHECK SKIP Minecraft: no está instalado

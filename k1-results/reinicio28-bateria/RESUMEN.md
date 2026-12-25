@@ -16,3 +16,17 @@ Arranque reinicio28 (1244e43f) desde 03:10. `bateria.sh`, cerrojo por paso (el h
 | apagar/encender pantalla | validado (registro) | DPMS apagar y encender en el registro NVGFB; captura posterior normal |
 
 VRAM 1502 -> 1586 MB; RSS de WindowServer 532 -> 242 MB. Fuera: instalar, reiniciar, dormir, recuperación con fallo real, CUDA.
+
+## Segunda ronda (04:51-04:57)
+
+| paso | resultado | cifras |
+|---|---|---|
+| audio HDMI | validado (oírlo: no verificado) | MSI MP242L por HDMI, salida por omisión; afplay rc 0 |
+| Brave WebGL2 | validado | ANGLE Metal sobre la RTX 5050, píxel verde exacto |
+| Brave WebGPU | validado | adaptador nvidia blackwell, buffer escrito y leído |
+| Brave vídeo HEVC | validado | 225 cuadros en 4 s, 0 perdidos |
+| Brave vídeo H.264 | **falla** | no arrancó en 4 s (0 cuadros, sin error); sin causa aún |
+| Brave chrome://gpu | validado | todo por hardware salvo Canvas ("Software only") |
+| No Man's Sky al menú | validado | menú bien dibujado, VRAM hasta 3,4 GB, 0 Xid, salida limpia |
+| motores Vulkan/Metal | no verificado | solo hay builds CUDA instalados |
+| Minecraft | no verificado | no está instalado |
