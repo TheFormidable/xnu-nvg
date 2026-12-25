@@ -1,28 +1,31 @@
-# reinicio30, arrancado (25-dic 17:04Z)
+# Próximo paquete: reinicio31 (candidato), compilado sin instalar
 
-Base (`k1-results/reinicio30-post`): PASS. Binarios y kexts del paquete, boot-args, 0 Xid/pánicos/`hash_mismatch`, WindowServer sin caídas, recuperación activada. **Pantallas carga.** **Regresión:** la opción HDR no aparece (`ee712a87` quitó HDR10 de IOFBTimingRange; lo lleva «Completar audio HDMI y pantalla»). H.264 validado por Isaac en Brave y QuickTime (`61d4d1a9`). Falta la recuperación. Siguiente paquete: `86819f59` (Pantallas + HDR, sin validar).
+Base instalada: **reinicio30**. reinicio31 está en `build/reinicio31-usb` del Mac (desde `57403e15`, 33/33; `k1-results/reinicio31-pre`).
 
-Antes de instalar la base era reinicio28. reinicio30 está en `build/reinicio30-usb` del Mac (desde `4fd2c2c4`, 34/34 en SHA256SUMS; `k1-results/reinicio30-pre`). Sustituye a reinicio29.
-
-Instalar (lo hace Isaac, con la USB puesta): `~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio30 reinicio28 hdr recuperar`. Volver: `~/Desktop/volver28.command`.
+Instalar (lo hace Isaac, con la USB puesta): `~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio31 reinicio30 hdr recuperar`. Volver: `~/Desktop/volver30.command` (queda sin HDR).
 
 | commit | qué | cómo se comprueba |
 |---|---|---|
-| `ee712a87` | Pantallas + HDR: el driver lista sus propios modos HDR10 | `hdr.sh ver` sin «NO admite HDR»; Ajustes → Pantallas carga; `hdr.sh` enciende y el registro no dice «refused» |
-| `61d4d1a9` | plugin de vídeo: H.264 sale cuadro a cuadro (en Brave no salía ninguno) | vídeo H.264 en Brave avanza; QuickTime sin cuadros grises ni desordenados |
-| `reinicio.sh ... recuperar` | deja la recuperación activada | la última, con Isaac: `sh ~/xnu-nvg-work/recuperacion.sh probar` |
+| `86819f59` | Pantallas + HDR: HDR10 de vuelta y ajuste de monitor hdr-policy | `hdr.sh ver` admite HDR; Ajustes → Pantallas carga con el interruptor; sin `_defaultMode is nil` |
+| `dbc95e97` | registro de Strata (sin arreglo de fondo) | `defaults delete ai.strata.desktop WebKitDebugAcceleratedDrawingEnabled`, reabrir Strata y `sh ~/xnu-nvg-work/cazar_negro.sh` cargando el modelo |
 
 ## Al arrancar, en orden
 
 1. Base (sin abrir apps): hashes, boot-args, Xid, pánicos, `hash_mismatch`.
-2. Isaac abre Ajustes → Pantallas; luego `~/xnu-nvg-work/wt-diario/tools/pruebas/hdr.sh`.
-3. H.264 en Brave y QuickTime.
-4. La última, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion.sh probar` (no `activar`, no tocar env.txt).
+2. Isaac: Ajustes → Pantallas (interruptor HDR) y `~/xnu-nvg-work/wt-diario/tools/pruebas/hdr.sh`.
+3. Dormir y despertar, con audio.
+4. Minecraft con Vulkan (SKLauncher).
+5. Strata (fila de arriba).
+6. Motores por Vulkan: no hay ninguno compilado; faltan `cmake` y `glslc` (descarga, pide OK de Isaac).
+7. La última, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion.sh probar`.
 
-## Probado sobre reinicio28 (25-dic, sin Isaac)
+## Probado sobre reinicio30 (25-dic, `k1-results/reinicio30-post`)
 
-- **Bien** (`k1-results/reinicio28-bateria`): tanda 82/0/11; codificar y decodificar H.264/HEVC con `avconvert`; Vulkan por el cargador Khronos; seis apps de Apple; cambio de Hz; apagar/encender pantalla; Brave WebGL2, WebGPU y HEVC; No Man's Sky hasta el menú. CUDA 45/47 y guía de motores entera (`k1-results/cuda-20261225-r28`). 0 Xid.
-- **Falla:** Ajustes → Pantallas (arreglo en reinicio30); H.264 en Brave (arreglo en reinicio30); cuadros negros en Strata al cargar un modelo (sin causa); OptiX deja 4 conexiones al RM sin explicar (el otro fallo, el denoiser, era de la copia de pruebas).
-- **No verificado:** cómo se ve el HDR y cómo se oye el audio; motores por Vulkan/Metal (los instalados son CUDA); Minecraft (no instalado); dormir y recuperación con fallo real (necesitan a Isaac).
+- **Bien:** arranque, Pantallas carga, H.264 en Brave y QuickTime (Isaac), 0 Xid.
+- **Falla:** opción HDR ausente; recuperación (`probar`: WindowServer cayó dentro del driver de NVIDIA y la sesión volvió sola en 3 s).
+
+## Antes, sobre reinicio28
+
+Batería completa en `k1-results/reinicio28-bateria`; CUDA 45/47 en `k1-results/cuda-20261225-r28`. Sigue sin arreglo: cuadros negros en Strata y 4 conexiones al RM tras OptiX.
 
 Lo demás que falta: [PENDIENTES.md](PENDIENTES.md). Los cierres por `hash_mismatch` del 23-dic eran de RestrictEvents (`revcpu=0`; `docs/AUDITORIA-MEMORIA-GPU.md`).
