@@ -35,7 +35,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | No Man's Sky con MetalFX | arreglo 19dd6615 instalado, sin probar en el juego |
 | Cuadros negros en Strata | causa sin determinar |
 | Brave con GPU lento (14-16 fps frente a 63-73, 22-dic) | sin resolver |
-| CUPTI (perfilado CUDA) | causa muy probable hallada; arreglo preparado, no validado físicamente ([CUDA-UVM](docs/CUDA-UVM.md)) |
+| CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
