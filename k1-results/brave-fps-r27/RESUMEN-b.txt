@@ -1,0 +1,39 @@
+== gpu 
+quieta {"fps":44,"p50_ms":21.8,"max_ms":39}
+scroll {"fps":54.1,"p50_ms":16.8,"max_ms":348.4}
+con traza {"fps":92.7,"p50_ms":10.2,"max_ms":20}
+pasos de la GPU y del compositor (3 s de traza; media >= 3 ms):
+     43.5 ms x577  max   85.3  Renderer/async  PipelineReporter
+     37.4 ms x554  max   64.3  Renderer/async  SubmitCompositorFrameToPresentationCompositorFrame
+     16.2 ms x554  max   21.5  Renderer/async  BufferReadyToLatch
+     30.3 ms x276  max   51.8  GPU Process/async  Graphics.Pipeline.DrawAndSwap
+     13.9 ms x554  max   36.7  Renderer/async  StartDrawToSwapStart
+      7.1 ms x554  max   19.2  Renderer/async  ReceiveCompositorFrameToStartDraw
+     14.0 ms x277  max   36.7  GPU Process/async  DrawToScheduleOverlay
+     14.0 ms x276  max   36.7  GPU Process/async  DisplayScheduler:pending_swaps
+      3.5 ms x565  max   18.6  GPU Process/CrGpuMain  RendererRasterWorker
+      3.5 ms x565  max   18.6  GPU Process/CrGpuMain  CommandBuffer::Flush
+      3.5 ms x565  max   18.6  GPU Process/CrGpuMain  CommandBufferStub::OnAsyncFlush
+      3.5 ms x565  max   18.6  GPU Process/CrGpuMain  CommandBufferService:PutChanged
+      7.1 ms x278  max   19.3  Renderer/async  Scheduler:pending_submit_frames
+      3.5 ms x564  max   18.6  GPU Process/async  RendererRasterWorker-0x10c005bf000
+      3.4 ms x555  max   15.5  Renderer/async  EndActivateToSubmitCompositorFrame
+     16.4 ms x74   max  219.5  GPU Process/async  Scheduler::Running
+      4.0 ms x278  max    8.0  Renderer/async  SendBeginMainFrameToCommit
+== ganesh --disable-features=SkiaGraphite
+quieta {"fps":63.2,"p50_ms":16,"max_ms":25.7}
+scroll {"fps":84.2,"p50_ms":11.2,"max_ms":25.3}
+con traza {"fps":95.8,"p50_ms":10.2,"max_ms":24.4}
+pasos de la GPU y del compositor (3 s de traza; media >= 3 ms):
+     25.8 ms x590  max   66.5  Renderer/async  PipelineReporter
+     10.4 ms x577  max   45.5  Renderer/async  SubmitCompositorFrameToPresentationCompositorFrame
+      8.2 ms x577  max   24.1  Renderer/async  StartDrawToSwapStart
+      9.2 ms x287  max   16.7  Renderer/async  PendingTree:waiting
+      9.0 ms x289  max   16.6  Renderer/async  EndCommitToActivation
+      8.5 ms x289  max   12.1  Renderer/async  SendBeginMainFrameToCommit
+      8.5 ms x287  max   44.9  GPU Process/async  Graphics.Pipeline.DrawAndSwap
+      8.2 ms x297  max   24.2  GPU Process/VizCompositorThread  DisplayScheduler::OnBeginFrameDeadline
+      8.4 ms x287  max   24.2  GPU Process/VizCompositorThread  DisplayScheduler::DrawAndSwap
+      8.4 ms x287  max   24.2  GPU Process/VizCompositorThread  Display::DrawAndSwap
+      8.2 ms x287  max   24.1  GPU Process/async  Graphics.Pipeline.Draw
+      8.2 ms x287  max   24.0  GPU Process/VizCompositorThread  DirectRenderer::DrawFrame

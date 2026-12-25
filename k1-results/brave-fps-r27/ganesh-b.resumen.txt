@@ -1,0 +1,151 @@
+total_ms  veces  media_ms  max_ms  proceso/hilo  paso
+  15217.0    590    25.79     66.5  Renderer/async  PipelineReporter
+   6009.5    577    10.42     45.5  Renderer/async  SubmitCompositorFrameToPresentationCompositorFrame
+   4729.9    577     8.20     24.1  Renderer/async  StartDrawToSwapStart
+   2628.8    287     9.16     16.7  Renderer/async  PendingTree:waiting
+   2606.2    289     9.02     16.6  Renderer/async  EndCommitToActivation
+   2531.9   2622     0.97     24.2  GPU Process/VizCompositorThread  Graphics.Pipeline
+   2453.1    289     8.49     12.1  Renderer/async  SendBeginMainFrameToCommit
+   2451.1    287     8.54     44.9  GPU Process/async  Graphics.Pipeline.DrawAndSwap
+   2421.7    297     8.15     24.2  GPU Process/VizCompositorThread  DisplayScheduler::OnBeginFrameDeadline
+   2420.8    287     8.44     24.2  GPU Process/VizCompositorThread  DisplayScheduler::DrawAndSwap
+   2420.2    287     8.43     24.2  GPU Process/VizCompositorThread  Display::DrawAndSwap
+   2352.6    287     8.20     24.1  GPU Process/async  Graphics.Pipeline.Draw
+   2347.4    287     8.18     24.0  GPU Process/VizCompositorThread  DirectRenderer::DrawFrame
+   2329.7    321     7.26      9.9  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+   2327.0   5348     0.44     22.6  GPU Process/VizCompositorThread  DirectRenderer::DrawRenderPass
+   2322.1   2663     0.87      7.3  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+   2317.1    297     7.80     10.5  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+   2314.2   2515     0.92      7.3  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   2311.3   1624     1.42      8.1  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+   2307.8    296     7.80     10.5  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+   2306.4   1554     1.48      8.1  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   2305.6   2515     0.92      7.3  Renderer/ThreadPoolForegroundWorker  RasterTask
+   2305.3    298     7.74     10.2  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+   2300.9   1554     1.48      8.1  Renderer/ThreadPoolForegroundWorker  RasterTask
+   2298.1   2437     0.94      7.7  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+   2297.2   2515     0.91      7.3  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+   2295.5   1554     1.48      8.1  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+   2292.3   1773     1.29      8.5  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+   2290.6   2119     1.08      7.7  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   2287.0   1703     1.34      8.5  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   2283.5   2119     1.08      7.7  Renderer/ThreadPoolForegroundWorker  RasterTask
+   2281.1   1703     1.34      8.5  Renderer/ThreadPoolForegroundWorker  RasterTask
+   2278.6   1554     1.47      8.1  Renderer/ThreadPoolForegroundWorker  DisplayItemList::Raster
+   2276.4   2119     1.07      7.7  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+   2275.6   1703     1.34      8.5  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+   2266.5   2515     0.90      7.2  Renderer/ThreadPoolForegroundWorker  DisplayItemList::Raster
+   2256.8   1703     1.33      8.5  Renderer/ThreadPoolForegroundWorker  DisplayItemList::Raster
+   2244.2   2119     1.06      7.7  Renderer/ThreadPoolForegroundWorker  DisplayItemList::Raster
+   2102.8  16742     0.13     17.4  GPU Process/VizCompositorThread  SoftwareRenderer::DoDrawQuad
+   1829.3    279     6.56     30.9  Renderer/ThreadPoolBackgroundWorker  ThreadPool_RunTask
+   1827.7    684     2.67     20.4  Renderer/ThreadPoolBackgroundWorker  TaskGraphRunner::RunTask
+   1825.8    684     2.67     20.4  Renderer/ThreadPoolBackgroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+   1823.1    684     2.67     20.4  Renderer/ThreadPoolBackgroundWorker  RasterTask
+   1820.7    684     2.66     20.4  Renderer/ThreadPoolBackgroundWorker  ZeroCopyRasterBuffer::Playback
+   1806.6    684     2.64     20.3  Renderer/ThreadPoolBackgroundWorker  DisplayItemList::Raster
+   1665.9    590     2.82     10.6  Renderer/async  BeginImplFrameToSendBeginMainFrame
+   1330.5    287     4.64      6.3  Renderer/CrRendererMain  ProxyMain::BeginMainFrame
+    626.8    577     1.09     22.9  Renderer/async  SubmitToReceiveCompositorFrame
+    479.5    288     1.67     23.0  Renderer/async  Scheduler:pending_submit_frames
+    475.4    577     0.82      3.3  Renderer/async  ReceiveCompositorFrameToStartDraw
+    473.2    585     0.81      2.6  Renderer/Compositor  TileManager::CheckForCompletedTasksAndIssueSignals
+    442.8    873     0.51      2.5  Renderer/Compositor  TileManager::CheckPendingGpuWorkAndIssueSignals
+    434.3    577     0.75     16.4  Renderer/async  EndActivateToSubmitCompositorFrame
+    358.5    287     1.25      1.4  Renderer/CrRendererMain  LocalFrameView::RunPaintLifecyclePhase
+    295.9    289     1.02      2.3  Renderer/async  Activation
+    292.1    287     1.02      2.3  Renderer/Compositor  LayerTreeHostImpl::ActivateSyncTree
+    269.2    287     0.94      2.2  Renderer/Compositor  TreeSynchronizer::PushLayerPropertiesTo.Active
+    251.8   1173     0.21      1.3  Renderer/Compositor  Graphics.Pipeline
+    177.4    577     0.31     23.6  Renderer/async  SwapEndToPresentationCompositorFrame
+    148.9    287     0.52      1.6  Renderer/Compositor  LayerTreeHostImpl::CommitComplete
+    133.2    288     0.46      1.3  Renderer/Compositor  ProxyImpl::ScheduledActionDraw
+    132.5    288     0.46      1.3  Renderer/Compositor  MainFrame.Draw
+    119.1    303     0.39      1.5  Renderer/Compositor  auto cc::LayerTreeHostImpl::PrepareTiles()::(lambda)::operator()()::(lambda)::operator()(uint32_t) const
+    118.4    303     0.39      1.5  Renderer/Compositor  auto cc::TileManager::PrepareTiles(const GlobalStateThatImpactsTilePriority &)::(lambda)::operator()()::(lambda)::operator()(uint32_t) const
+    117.9    303     0.39      1.5  Renderer/Compositor  TileManager::PrepareTiles
+     98.1   2421     0.04      0.3  Renderer/CrRendererMain  LocalFrameView::layout
+     90.9   2421     0.04      0.3  Renderer/CrRendererMain  LocalFrameView::performLayout
+     88.7    288     0.31     23.6  GPU Process/async  DisplayScheduler:pending_swaps
+     72.6    303     0.24      0.3  Renderer/Compositor  TileManager::AssignGpuMemoryToTiles
+     63.1    298     0.21     23.2  GPU Process/VizCompositorThread  ExternalBeginFrameSource::OnBeginFrame
+     60.2    575     0.10      0.2  Renderer/Compositor  LayerTreeImpl::UpdateDrawProperties
+     57.7    288     0.20      1.1  Renderer/Compositor  LayerTreeHostImpl::PrepareToDraw
+     56.2    287     0.20      1.7  Renderer/Compositor  ProxyImpl::ReadyToCommit
+     54.9    298     0.18     23.2  GPU Process/VizCompositorThread  DisplayScheduler::BeginFrame
+     52.9    874     0.06      0.2  Renderer/Compositor  SimpleWatcher::OnHandleReady
+     43.1    575     0.08      0.1  Renderer/Compositor  LayerTreeImpl::UpdateDrawProperties::CalculateDrawProperties
+     42.9    298     0.14      0.5  GPU Process/VizCompositorThread  SimpleWatcher::OnHandleReady
+     42.5    874     0.05      0.1  Renderer/Compositor  Receive mojo message
+     42.1    304     0.14      1.2  Renderer/Compositor  TileManager::ScheduleTasks
+     40.9    298     0.14      9.0  GPU Process/VizCompositorThread  ExternalBeginFrameSourceMac::OnDisplayLinkCallback
+     38.3    289     0.13      0.2  Renderer/async  Commit
+     37.4     24     1.56     12.5  Renderer/ThreadPoolForegroundWorker  ThreadPool_RunTask
+     37.0    287     0.13      0.2  Renderer/Compositor  ProxyImpl::Commit
+     35.1    875     0.04      1.1  Renderer/Compositor  TileTaskManagerImpl::CheckForCompletedTasks
+     31.9    299     0.11      0.4  GPU Process/VizCompositorThread  Receive mojo message
+     31.8    576     0.06      0.2  Renderer/CrRendererMain  LocalFrameView::RunPrePaintLifecyclePhase
+     27.5    287     0.10      0.2  Renderer/Compositor  LayerTreeHostImpl::FinishCommit
+     26.7    287     0.09      0.1  Renderer/Compositor  LayerTreeImpl::PullProperties
+     23.2    566     0.04      0.1  Renderer/Compositor  auto viz::ClientResourceProvider::ReceiveReturnsFromParent(std::vector<ReturnedResource>)::(lambda)::operator()()::(lambda)::operator()(uint32_t) const
+     22.7   9484     0.00      0.0  Renderer/Compositor  RasterSource::PerformSolidColorAnalysis
+     18.4  16126     0.00      0.1  Renderer/Compositor  LayerTreeHostImpl::NotifyTileStateChanged
+     18.2    287     0.06      0.1  Renderer/CrRendererMain  LayerTreeHost::DoUpdateLayers
+     17.7    575     0.03      0.1  Renderer/Compositor  CalculateRenderSurfaceLayerList
+     17.1     15     1.14      6.6  Renderer/ThreadPoolForegroundWorker  TaskGraphRunner::RunTask
+     17.1     14     1.22      6.6  Renderer/ThreadPoolForegroundWorker  RasterizerTaskImpl::RunOnWorkerThread
+     17.0     14     1.22      6.6  Renderer/ThreadPoolForegroundWorker  RasterTask
+     17.0     14     1.21      6.6  Renderer/ThreadPoolForegroundWorker  ZeroCopyRasterBuffer::Playback
+     16.8     14     1.20      6.6  Renderer/ThreadPoolForegroundWorker  DisplayItemList::Raster
+     15.6    575     0.03      0.1  Renderer/Compositor  LayerTreeImpl::UpdateDrawProperties::Occlusion
+     13.7    576     0.02      0.1  Renderer/CrRendererMain  LocalFrameView::RunStyleAndLayoutLifecyclePhases
+     13.6    575     0.02      0.0  Renderer/Compositor  draw_property_utils::ComputeDrawPropertiesOfVisibleLayers
+     12.5    576     0.02      0.1  Renderer/CrRendererMain  LocalFrameView::RunCompositingInputsLifecyclePhase
+     12.0    288     0.04      0.2  GPU Process/VizCompositorThread  Surface::CommitFrame
+     11.5    288     0.04      0.1  Renderer/Compositor  LayerTreeHostImpl::CalculateRenderPasses
+     11.4    288     0.04      0.1  Renderer/Compositor  LayerTreeImpl::PushPropertyTreesTo
+     11.2    298     0.04      0.1  Renderer/Compositor  ExternalBeginFrameSource::OnBeginFrame
+     11.1   8596     0.00      0.0  Renderer/Compositor  auto cc::ResourcePool::OnResourceReleased(size_t, const gpu::SyncToken &, bool)::(lambda)::operator()()::(lambda)::operator()(uint32_t) const
+     10.6    287     0.04      0.1  Renderer/CrRendererMain  LocalFrameView::UpdateViewportIntersectionsForSubtree
+     10.5    288     0.04      0.2  GPU Process/VizCompositorThread  Surface::ActivateFrame
+     10.4     50     0.21      2.6  Service: tracing.mojom.TracingService/tracing.CrUtilityMain  SimpleWatcher::OnHandleReady
+     10.2    575     0.02      0.0  Renderer/Compositor  LayerTreeImpl::UpdateTiles
+     10.1    288     0.04      0.9  Renderer/Compositor  TileManager::PrepareToDraw
+      9.8     80     0.12      2.6  Service: tracing.mojom.TracingService/tracing.CrUtilityMain  Receive mojo message
+      9.8    288     0.03      0.0  Renderer/Compositor  TileManager::IsReadyToActivate
+      9.5    288     0.03      0.1  Renderer/CrRendererMain  CullRectUpdate
+      9.4    298     0.03      0.1  Renderer/Compositor  Scheduler::BeginFrame
+      9.1    288     0.03      0.0  Renderer/Compositor  LayerTreeHostImpl::BuildHitTestData
+      8.9   8666     0.00      0.0  Renderer/Compositor  auto cc::(anonymous namespace)::InsertNodeForTask(TaskGraph *, TileTask *, uint16_t, uint16_t, size_t, bool)::(lambda)::operator()()::(lambda)::operator()(uint32_t) const
+      8.7   1159     0.01      0.0  Renderer/CrRendererMain  LocalFrameView::ScheduleAnimation
+      8.0    298     0.03      0.1  Renderer/Compositor  Scheduler::BeginImplFrame
+      6.1    288     0.02      0.0  Browser/CrBrowserMain  SimpleWatcher::OnHandleReady
+      5.5   2365     0.00      0.0  Renderer/CrRendererMain  RecordingSource::FinishDisplayItemListUpdate
+      4.4    880     0.01      0.0  GPU Process/VizCompositorThread  DisplayScheduler::ScheduleBeginFrameDeadline
+      4.3   2514     0.00      0.3  Renderer/ThreadPoolForegroundWorker  ClientSharedImage::Map
+      4.2    304     0.01      0.0  Renderer/Compositor  TileTaskManagerImpl::ScheduleTasks
+      3.9    298     0.01      0.3  GPU Process/CVDisplayLink  CVDisplayLinkCallback
+      3.6    287     0.01      0.0  Renderer/Compositor  TreeSynchronizer::PushLayerPropertiesTo.Main
+      3.5    575     0.01      0.0  Renderer/Compositor  draw_property_utils::FindLayersThatNeedUpdates
+      3.5    287     0.01      0.0  Renderer/Compositor  LayerTreeImpl::PushPropertiesTo
+      3.4   2119     0.00      0.0  Renderer/ThreadPoolForegroundWorker  ClientSharedImage::Map
+      3.3     20     0.17      0.2  Renderer/Compositor  GpuChannelHost::VerifyFlush
+      3.1    287     0.01      0.0  Renderer/CrRendererMain  ProxyMain::BeginMainFrame::commit
+      3.0     20     0.15      0.7  GPU Process/async  Scheduler::Running
+      3.0     16     0.19      0.3  Renderer/Compositor  ProxyImpl::ScheduledActionPrepareTiles
+      2.9   2492     0.00      0.0  Renderer/Compositor  DiscardableImageMap::Generate
+      2.9    288     0.01      0.0  Renderer/Compositor  ProxyImpl::ScheduledActionSendBeginMainFrame
+      2.7   2341     0.00      0.0  Renderer/CrRendererMain  LocalFrameView::performPostLayoutTasks
+      2.6   1702     0.00      0.0  Renderer/ThreadPoolForegroundWorker  ClientSharedImage::Map
+      2.5   1490     0.00      0.0  Renderer/CrRendererMain  BlinkScheduler_PerformMicrotaskCheckpoint
+      2.5    296     0.01      0.0  Renderer/Compositor  TileManager::DidFinishRunningTileTasksRequiredForActivation
+      2.5   1554     0.00      0.0  Renderer/ThreadPoolForegroundWorker  ClientSharedImage::Map
+      2.4    287     0.01      0.0  Renderer/CrRendererMain  LayerTreeHost::WaitForCommitCompletion
+      2.4   1161     0.00      0.0  Renderer/CrRendererMain  RecordingSource::DetermineIfSolidColor
+      2.2    288     0.01      0.2  GPU Process/VizCompositorThread  SoftwareRenderer::SwapBuffers
+      2.2    288     0.01      0.0  Renderer/CrRendererMain  LocalFrameView::NotifyResizeObservers
+      2.1    288     0.01      0.0  Renderer/Compositor  TileManager::IsReadyToDraw
+      2.0    450     0.00      0.0  Renderer/Compositor  Scheduler::ScheduleBeginImplFrameDeadline
+      1.9    288     0.01      0.1  Renderer/Compositor  ProxyImpl::DidReceiveCompositorFrameAckOnImplThread
+      1.8    305     0.01      0.1  Browser/CrBrowserMain  Receive mojo message
+      1.6    287     0.01      0.0  Renderer/Compositor  LayerTreeHostImpl::BeginCommit
