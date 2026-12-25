@@ -3,7 +3,7 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio28 (620.85.02, `k1-results/reinicio28-post`). Prueba larga en reinicio27: 4 rondas 82/0, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
+Arranque actual: reinicio28 (620.85.02, `k1-results/reinicio28-post`). Batería del 25-dic: 82/0/11, 0 Xid; solo falla Pantallas (`k1-results/reinicio28-bateria`). CUDA y motores reanudados (Isaac, 25-dic).
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 

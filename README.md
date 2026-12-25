@@ -14,7 +14,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
 **Arranque actual: `reinicio28`** (25-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio28-post/`). `reinicio29` está compilado y sin instalar.
-- **Uso prolongado (reinicio27): 4 rondas de la tanda, 82 PASS y 0 FAIL cada una**, 0 Xid, 0 `hash_mismatch`. La tanda no ejecuta CUDA en la GPU.
+- **Batería completa en reinicio28** (25-dic, `k1-results/reinicio28-bateria/`): tanda 82 PASS, 0 FAIL, 11 SKIP; vídeo H.264/HEVC, Vulkan para apps, apps de Apple, cambio de Hz y apagado de pantalla bien; 0 Xid. Falla Ajustes → Pantallas. No incluye CUDA, dormir ni recuperación. Antes, en reinicio27, 4 rondas seguidas 82/0.
 - **Audio HDMI: funciona**, se enciende solo, sigue tras dormir y despertar y vuelve al desconectar y conectar el cable (reinicio27).
 - **HDR10: funciona** activado con `tools/pruebas/hdr.sh` (reinicio28). Arranque desde el disco interno: verificado por Isaac (25-dic).
 - Dormir y despertar: la GPU despierta bien. El ratón USB puede no volver solo (el controlador USB de la placa, no el driver).
@@ -32,7 +32,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Ajustes → Pantallas con HDR | no carga (reinicio28); sin HDR carga. Arreglo en reinicio29, sin validar |
 | Recuperación del escritorio tras un fallo de GPU | sin validar: aún no se ha provocado con éxito; sin ella un fallo en WindowServer deja la pantalla negra unos minutos |
 | No Man's Sky con MetalFX | arreglo 19dd6615 instalado, sin probar en el juego |
-| Cuadros negros en Strata | en estudio: capturados en reinicio27 y 28 |
+| Cuadros negros en Strata | salen al cargar un modelo (4 de 4 en reinicio28). Rodeo por app: apagar el dibujo acelerado de WebKit; el driver sigue sin arreglo |
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
