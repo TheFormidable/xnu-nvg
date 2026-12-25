@@ -1,12 +1,15 @@
 /* Part of native/vfd.c (audit PC11: vfd.c split by phase). Included once, from vfd.c only:
  * it shares vfd.c's static state and is not a translation unit of its own. */
+/* An import of host pages must not name a mapping of the facade (device or RM memory, not the process's own pages).
+ * Only a mapping whose CPU side lives holds its range: after the guest's munmap (nvg_vfd_map_munmap, cpu_only) the record
+ * keeps map.address until RM's unmap, but that range is free and whoever maps there next owns it, the app included. */
 static int osdesc_overlaps_facade(uint64_t va,uint64_t bytes){
     for(unsigned a=0;a<objects_hw;a++)for(unsigned b=0;b<objects[a].roots_hw;b++){
         struct discovery_root *r=&objects[a].roots[b];
         if(!r->handle)continue;
         for(unsigned k=0;k<DISCOVERY_MAP_N(r);k++){
             const struct discovery_subres *m=mapping_at(r,k);
-            if(m->map_target&&m->map.address&&m->map.bytes&&va<m->map.address+m->map.bytes&&m->map.address<va+bytes)return 1;
+            if(m->map_target&&m->map.io_live&&m->map.address&&m->map.bytes&&va<m->map.address+m->map.bytes&&m->map.address<va+bytes)return 1;
         }
     }
     return 0;

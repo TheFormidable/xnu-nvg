@@ -431,7 +431,13 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
     if(a->dma==0x9ac4){assert(c==17&&a->root==0x1234&&a->device==0x6789&&!a->memory&&!a->flags&&a->dma_offset==0x10010000&&a->size==0x20000);sparse_unmaps++;a->status=0;return 0;}assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->dma_offset==0x8000000&&!a->flags);
     worker_dma_unbinds++;a->status=0;return 0;
 }
+static unsigned osdesc27;
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
+    if(a->function==NVG_HEAP32_ALLOC_OS_DESCRIPTOR){   /* NVOS32 AllocOsDesc: the process's own pages, named by their address */
+        assert(c==17&&a->root==0x1234&&a->parent==0x6789&&!a->vaspace&&a->data.osdesc.memory==0x7171&&a->data.osdesc.flags==0x4000&&
+               a->data.osdesc.descriptor==(uintptr_t)heap_map_fixture&&a->data.osdesc.limit==0xfff);
+        osdesc27++;a->status=0;return 0;
+    }
     if(a->data.alloc.memory==0x8e8eu){   /* R8: a physical form no profile lists goes to RM as asked */
         assert(a->function==2&&!a->vaspace&&a->data.alloc.flags==0x4105u&&a->data.alloc.attr==0x1a800000u&&a->data.alloc.attr2==0x10u&&
                a->data.alloc.size==0x30000&&a->data.alloc.alignment==0x10000&&!a->data.alloc.type);
@@ -2895,6 +2901,23 @@ int main(void){
             w.offset=0x40000;w.length=0x10000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)==-1&&*e==95);
             w.offset=0x30000;w.length=0x20000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)==-1&&*e==95&&map_starts==before);
             w.offset=0x10000;w.length=0x10000;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)&&!w.status&&map_starts==before+1);
+            {   /* NVOS32 function 27 (an import of host pages by their address) is refused over a mapping of the facade
+                 * while its CPU side lives, and no longer once the guest's munmap has ended it: the record keeps the
+                 * address until RM's unmap, but the range is free by then and can hold the app's own pages
+                 * (WindowServer on reinicio30, 25-dic: NVG_OSDESC_REFUSED reason=facade_mapping) */
+                uint64_t wa=0;assert(!nvg_guest_map_claim(wf,0x10000,3,1,0,&wa)&&wa==(uintptr_t)heap_map_fixture);
+                struct nvg_heap32 od={.root=oroot.object,.parent=oda.object,.function=NVG_HEAP32_ALLOC_OS_DESCRIPTOR};
+                od.data.osdesc=(struct nvg_heap_osdesc){.memory=0x7171,.flags=0x4000,.descriptor=wa,.limit=0xfff};
+                const struct nvg_heap32 od0=od;
+                assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&od)==-1&&*e==22&&!osdesc27);
+                const unsigned ce=map_cpu_ends,re=map_rm_ends;
+                assert(!nvg_guest_map_munmap(wa,0x10000)&&map_cpu_ends==ce+1&&map_rm_ends==re);
+                od=od0;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&od)&&!od.status&&osdesc27==1&&od.data.osdesc.memory==0x7171);
+                od=od0;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&od)==-1&&*e==22&&osdesc27==1);   /* handle taken */
+                struct nvg_rm_free of27={.root=oroot.object,.parent=oda.object,.object=0x7171};
+                assert(!nvg_guest_root_free(oc,&of27)&&!of27.status);
+                puts("RM_OS_DESCRIPTOR_HEAP32_FIXTURE PASS: function 27 refused over a live mapping of the facade, accepted once its CPU side ended, tracked and freed");
+            }
             struct nvg_linux_unmap_mem wu={.root=w.root,.device=w.device,.memory=w.memory,.linear=NVG_WORKER_MAP_OFFSET};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&wu)&&!wu.status);
             assert(!nvg_guest_close(wf));

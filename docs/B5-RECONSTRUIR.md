@@ -142,3 +142,11 @@ Hallazgos de la misma traza que no explican el fallo, pasados al hilo de la fach
 - `osdesc_overlaps_facade` cuenta también mapeos cuyo lado de CPU ya terminó (`io_live=0` tras un munmap del huésped):
   su dirección está libre y puede ser de la app.
 - La pérdida tarda 22 s en verse y el fallo provocado da Xid 109.
+
+**Después (mismo día).** Validado en la RTX 5050 sin fallo provocado, runtime instalado de reinicio30
+(`k1-results/b5-keep-20261225`): sonda A 46/0 (los 4 buffers sin copia se importan desde el mapeo propio y quedan en
+su misma dirección de GPU en las dos reconstrucciones, también el de la dirección entregada), B con
+`NVG_NOCOPY_REPLAY=0` 43/0, y el control con el `nvg_args.c` anterior falla en «package slot 4: rebuild failed» con
+`NVG_OSDESC_REFUSED` tres veces: el fallo de WindowServer reproducido sin Xid. **WindowServer con fallo real sigue sin
+validar físicamente** (se repite en el paquete que lo lleve, con Isaac delante).
+`osdesc_overlaps_facade` exige ya `io_live` (prueba de host `RM_OS_DESCRIPTOR_HEAP32_FIXTURE`, falla sin la condición).
