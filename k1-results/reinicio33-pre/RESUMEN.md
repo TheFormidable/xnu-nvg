@@ -9,3 +9,7 @@ Desde f782ee4e (arreglo de Minecraft: las notas de la fachada ya no se bloquean 
 | libnvg_vulkan | f1a5e3a1 | c7f3eee2 |
 
 Paquete: build/reinicio33-usb. No instalado; volver30.command sin cambios.
+| NVGGL | c354e308 | 5997490f |
+| NVGVideoDecoder (bundle) | f5640520 | ea1a8f5c |
+
+Kexts iguales a reinicio32 (NVGAccelerator 381a4fd0, NVGFramebuffer 86fb0835).
