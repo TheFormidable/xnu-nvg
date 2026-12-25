@@ -1,6 +1,6 @@
-# Próximo paquete: reinicio28, sin compilar todavía
+# Próximo paquete: reinicio28, compilado sin instalar
 
-Base instalada: **reinicio27** (compilado desde `74bfd6e0`), arrancado el 25-dic. Se espera a que no quede nada que probar sobre él.
+Base instalada: **reinicio27** (compilado desde `74bfd6e0`), arrancado el 25-dic. reinicio28 está en `build/reinicio28-usb` del Mac (compilado desde `1244e43f`, 33/33 en SHA256SUMS; `k1-results/reinicio28-pre`).
 
 ## Comprobado en reinicio27
 
@@ -31,10 +31,26 @@ CUDA: `vk-again` PASS; la tanda entera no se repitió. Recuperación con fallo r
 | `9f0c4266` | Pantallas con HDR: los modos del panel llevan Default y vuelve el 1080p60 (kext NVGFramebuffer) | Ajustes → Pantallas carga, hay 60 Hz y no se ve lavado |
 | `c2ed7b5c` | HDR10: NVKMS rechazaba el modo (kext NVGFramebuffer) | `tools/pruebas/hdr.sh`: el monitor avisa HDR y el registro no dice «refused at validation» |
 | `b4c0549f`, `4f729f9c` | Recuperación: reconstruir con los buffers sin copia de WindowServer (solo NVGMetal; `rebuild_core_probe` 39/39 en la tarjeta) | `sh ~/xnu-nvg-work/recuperacion.sh probar`, solo con Isaac y la última; `reinicio.sh instalar` conserva `NVG_RECOVER=1` si ya está |
+| `1244e43f` | Cuadros negros de Strata: diagnóstico en NVGA, sin cambiar el comportamiento | reproducirlos y volcar (hilo de Strata) |
 
 ## Instalar y volver
 
-Se escriben aquí al compilar reinicio28. Volver de reinicio27 a reinicio26: `~/Desktop/volver26.command`.
+```sh
+~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio28 reinicio27 hdr
+```
+
+Volver a reinicio27 (o `~/Desktop/volver27.command`):
+
+```sh
+~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio28 reinicio27 vuelta
+```
+
+## Al arrancar, en orden
+
+1. Base (sin abrir apps): hashes, boot-args (`nvgfbhdr=1`, `revcpu=0`), Xid, pánicos, `hash_mismatch`.
+2. Isaac abre Ajustes → Pantallas; luego `~/xnu-nvg-work/wt-diario/tools/pruebas/hdr.sh`.
+3. Cuadros negros de Strata, si salen: volcado (hilo de Strata).
+4. La última, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion.sh probar`.
 
 Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en negro; el ratón USB no siempre vuelve al despertar.
 
