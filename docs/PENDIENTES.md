@@ -37,7 +37,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | Límite de potencia, relojes y ventilador, y app de monitorización (hoy `tools/nvg-smi` solo lee). Sin comprobar qué deja cambiar la RTX 5050 | Linux, Windows; NVMetrics en tu fork (ventilador experimental) |
 | Versión publicada e instalable, desinstalador probado y ajustes sin editar `env.txt` ni boot-args | referencia |
 | OpenGL sin la copia extra (PC3, apagado) y lentitud al abrir pestañas | |
-| Safari con GPU (opt-in, necesita Filesystem Protections apagadas). En tu fork Safari dibuja por software | |
+| Safari con GPU: **no verificado y aparcado** (Isaac 25-dic). macOS 15.8.3 no deja escribir en ninguna carpeta desde la que el proceso gráfico de WebKit puede cargar código, ni con Filesystem Protections apagadas (reinicio27: «Read-only file system»); Safari usa su WebGL de Apple. En tu fork Safari también dibuja por software | |
 
 ### Decide Isaac (hoy excluido o aplazado, y cuenta para el 100 %)
 
@@ -78,7 +78,7 @@ Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safa
 
 | Qué | Nota |
 |---|---|
-| Safari con GPU (`sudo metal/install/nvgmetal_safari.sh install`, opt-in) | Isaac decide si desactiva Filesystem Protections |
+| Safari con GPU | Aparcado (25-dic): el install falla sin cambiar nada; no hay vía sin tocar zonas protegidas de macOS |
 | Pestañas de Brave, recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
 | Validar HDR10 | con Isaac |

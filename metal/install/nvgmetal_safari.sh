@@ -12,6 +12,10 @@
 # volume changes; /Library/GPUBundles stays as nvgmetal_install.sh left it. If macOS empties Incoming, every process
 # simply loads /Library/GPUBundles again. Needs Filesystem Protections off (the Preboot cryptex folders are restricted).
 # After each "nvgmetal_install.sh install" run "install" again (status says STALE when the copy differs).
+# NOT VERIFIED and parked (Isaac 25-dic): on 24H241 every folder the GPU process may map code from ({OS,Incoming/OS}/usr/lib,
+# System/Library/(Private)Frameworks of the cryptexes) is restricted and answers "Read-only file system" even with
+# Filesystem Protections off (K1 14-dic, reinicio27 25-dic), and /Library/GPUBundles has only file-read*: install fails
+# and changes nothing. Safari keeps Apple's WebGL; Brave and Firefox use NVGMetal.
 set -u
 PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
 ROOT=${NVGMETAL_SAFARI_TEST_ROOT:-}
