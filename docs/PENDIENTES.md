@@ -10,7 +10,8 @@ Arranque actual: reinicio28 (620.85.02, `k1-results/reinicio28-post`). Batería 
 **Desconectar y conectar el HDMI: validado físicamente** en reinicio27 (25-dic): la imagen y el audio por el monitor vuelven, 0 Xid (`k1-results/reinicio27-post/hdmi-replug/`).
 
 **Fallos abiertos:**
-- Ajustes → Pantallas con HDR no carga (reinicio28): macOS deja como único predeterminado la copia HDR10, que no lista. HDR10 en sí está **validado físicamente** (reinicio28, 25-dic, `tools/pruebas/hdr.sh`).
+- Ajustes → Pantallas con HDR no carga (reinicio28): macOS deja como único predeterminado la copia HDR10, que no lista. Arreglo en reinicio30, sin validar. HDR10 activado por software pasa (reinicio28, `tools/pruebas/hdr.sh`).
+- Vídeo H.264 en Brave sin imagen (reinicio28); arreglo `61d4d1a9` en reinicio30, sin validar.
 - Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min. 25-dic: revisión con cuatro errores arreglados (punteros de CPU tras reconstruir, segunda reconstrucción, carrera de la compuerta, prueba que ya no deja negro por un rechazo conocido); sin validar físicamente, riesgos que quedan en docs/B5-RECONSTRUIR.md. 25-dic (reinicio27): la prueba con Isaac no provocó el fallo porque WindowServer tiene 411 buffers sin copia; la reconstrucción ya los rehace en su misma dirección de GPU (b4c0549f8 + 4f729f9cd; nube 767/0; tarjeta sin fallo provocado 39/39, 0 Xid). Falta repetir `recuperacion.sh probar` con el próximo paquete e Isaac delante (env.txt ya tiene NVG_RECOVER=1).
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
