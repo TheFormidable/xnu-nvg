@@ -45,6 +45,7 @@ Brave lento con GPU: **cerrado** (Isaac, 25-dic). Scroll de 20 a 54 fps en reini
 ### Decide Isaac (hoy excluido o aplazado, y cuenta para el 100 %)
 
 - DLSS Frame Generation (referencia y Windows): lo excluye tu regla.
+- DLSS Super Resolution tras MetalFX Temporal: **no verificado** en un juego (Isaac 25-dic). Pasa en la tarjeta con tools/nvgmetal_mfx.m, pero No Man's Sky no sirve para validarlo: su versión x86_64 se marca como equipo de gama baja en todo Mac Intel y apaga MetalFX Temporal sin condición, aunque NVGMetal responda que lo admite (reinicio27). Falta un juego Intel que use MetalFX Temporal.
 - Tahoe, Metal 4 y con ello Ray Reconstruction (referencia): aplazado.
 - Baja latencia tipo Reflex (Linux, Windows): decidir qué hacer con `chatgpt/reflex2-desktop`.
 - OpenCL (Linux, Windows): no lo exponemos; es cómputo, no está en curso.
