@@ -5,7 +5,7 @@ decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histó
 
 Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
 
-**Audio HDMI: validado físicamente** en reinicio26 (24-dic): los 4 pasos con INTx (NMHDA 509e70af) sin cuelgue y sonido por el MSI MP242L. Desde el paquete siguiente se enciende solo tras iniciar sesión (`tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Encendido automático validado físicamente en reinicio27 (25-dic, sonido por el monitor). Sin validar físicamente: dormir/despertar con el audio encendido.
+**Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: dormir/despertar con el audio encendido.
 
 **Fallos abiertos:**
 - Ajustes → Pantallas con HDR no carga (arreglo `6f6a6b7d`, próximo paquete).
@@ -26,7 +26,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 |---|---|---|
 | 1 | Pantallas con HDR y HDR10 visto en el monitor | Completar audio HDMI y pantalla |
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
-| 3 | Audio HDMI: validar el encendido automático y dormir/despertar con audio | Completar audio HDMI y pantalla |
+| 3 | Audio HDMI: dormir/despertar con audio | Completar audio HDMI y pantalla |
 | 4 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, MPS Lanczos, HEVC | |
 | 5 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
 
