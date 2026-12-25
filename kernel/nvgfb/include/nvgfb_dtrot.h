@@ -109,6 +109,16 @@ static inline int nvgfb_hidpi_wanted(uint32_t nat_w, uint32_t width_mm)
     return nat_w >= 2560u && width_mm && (uint64_t)nat_w * 254u >= 1500u * (uint64_t)width_mm;
 }
 
+/* IOServiceRequestProbe options of a rotation (kIOFBSetTransform 0x400, transform in the high half). IOFramebuffer
+ * turns the cursor itself when the transform has the low-nibble bits, sizing it by the turned desktop rather than the
+ * raster we scan: move them to the scaler's nibble (kIOScaleRotate*), so the driver turns it, as the reference. */
+static inline uint32_t nvgfb_probe_options(uint32_t options)
+{
+    const uint32_t t = options >> 16;
+    if (!(options & 0x400u) || !(t & 0xfu)) return options;
+    return (options & 0xffffu) | (((t & ~0xffu) | ((t & 0xfu) << 4)) << 16);
+}
+
 /* The size WindowServer draws for a rotated timing: the turned raster. */
 static inline void nvgfb_dtrot_desktop(uint32_t raster_w, uint32_t raster_h, uint32_t scaler_flags, uint32_t *w, uint32_t *h)
 {

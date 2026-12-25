@@ -7,6 +7,7 @@
  */
 #include "nvgfb_gc.h"
 #include "nvgfb_cursor_scale.h"
+#include "nvgfb_dtrot.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -284,12 +285,42 @@ static void t_vrr(void)
     nvgfb_gc_release(d); free(g); free(d);
 }
 
+/* rotation composited by WindowServer: image, hot spot and position turned into the raster */
+static void t_cursor_turn(void)
+{
+    struct nvgfb_dev *d = mkdev(1);
+    struct nvgfb_gc *g = calloc(1, sizeof *g);
+    NvU32 px[4 * 2];
+    const struct NvKmsKapiCursorRequestedConfig *cr = &F.last.headRequestedConfig[1].cursorRequestedConfig;
+    NvU32 i, *k;
+    for (i = 0; i < 8; i++) px[i] = 0xff000000u | (i + 1);
+    nvgfb_gc_attach(d, g);
+    CHECK(nvgfb_gc_cursor_image(d, px, 4, 2, 1, 0) == NVGFB_OK);
+    const NvS32 W = (NvS32)d->disp[d->active_disp].modes[d->mode].width, H = (NvS32)d->disp[d->active_disp].modes[d->mode].height;
+    nvgfb_gc_set_turn(d, NVGFB_TURN_SWAP | NVGFB_TURN_INVX);                       /* 90 */
+    CHECK(nvgfb_gc_cursor_state(d, 100, 50, NV_TRUE) == NVGFB_OK);
+    k = (NvU32 *)g->ckva;
+    CHECK(k[0] == 0xff000004u && k[1] == 0xff000008u && k[256 * 3] == 0xff000001u && k[256 * 3 + 1] == 0xff000005u && k[2] == 0);
+    CHECK(g->c_phx == 0 && g->c_phy == 2);                                         /* source pixel (1,0) */
+    CHECK(cr->dstX == 50 && cr->dstY == H - 1 - 101 - 2);
+    nvgfb_gc_set_turn(d, NVGFB_TURN_INVX | NVGFB_TURN_INVY);                       /* 180 */
+    CHECK(k[0] == 0xff000008u && k[3] == 0xff000005u && k[256] == 0xff000004u && g->c_phx == 2 && g->c_phy == 1);
+    CHECK(nvgfb_gc_cursor_state(d, 101, 50, NV_TRUE) == NVGFB_OK && cr->dstX == W - 1 - 102 - 2 && cr->dstY == H - 1 - 50 - 1);
+    nvgfb_gc_set_turn(d, NVGFB_TURN_SWAP | NVGFB_TURN_INVY);                       /* 270 */
+    CHECK(k[0] == 0xff000005u && k[1] == 0xff000001u && k[256 * 3 + 1] == 0xff000004u && g->c_phx == 1 && g->c_phy == 1);
+    nvgfb_gc_set_turn(d, 0);
+    CHECK(k[0] == 0xff000001u && nvgfb_gc_cursor_state(d, 100, 50, NV_TRUE) == NVGFB_OK && cr->dstX == 100 && cr->dstY == 50);
+    CHECK(nvgfb_probe_options(0x400u | (0x3u << 16)) == (0x400u | (0x30u << 16)) &&
+          nvgfb_probe_options(0x400u | (0x60u << 16)) == (0x400u | (0x60u << 16)) && nvgfb_probe_options(0x3u << 16) == (0x3u << 16));
+    nvgfb_gc_release(d); free(g); free(d);
+}
+
 int main(void)
 {
     T.versionString = NVGFB_KAPI_VERSION;
     T.allocateMemory = f_amem; T.freeMemory = f_fmem; T.mapMemory = f_map; T.unmapMemory = f_unmap;
     T.createSurface = f_csurf; T.destroySurface = f_dsurf; T.applyModeSetConfig = f_apply;
-    t_pure(); t_gamma(); t_cursor(); t_cursor_hidpi(); t_vrr();
+    t_pure(); t_gamma(); t_cursor(); t_cursor_hidpi(); t_cursor_turn(); t_vrr();
     printf("nvgfb gc: %d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

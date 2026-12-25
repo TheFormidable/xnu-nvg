@@ -69,10 +69,20 @@ struct nvgfb_gc {
     NvU32  c_phx, c_phy;                        /* hot spot on the plane */
     NvU32  c_src[NVGFB_CURSOR_MAX_DIM * NVGFB_CURSOR_MAX_DIM];   /* kept to size it again after a mode change */
     NvU32  c_tmp[NVGFB_CURSOR_MAX_DIM * NVGFB_CURSOR_MAX_DIM];
+    NvU32  c_rot[NVGFB_CURSOR_MAX_DIM * NVGFB_CURSOR_MAX_DIM];
+    NvU8   c_turn;                              /* rotation WindowServer composites (NVGFB_TURN_*) */
     NvU64  cursor_commits, cursor_fails;
     NvU8   vrr_on;                              /* variable refresh requested for the head (a display that supports it) */
 };
 
+/* kIOFB rotate bits */
+#define NVGFB_TURN_SWAP 1u
+#define NVGFB_TURN_INVX 2u
+#define NVGFB_TURN_INVY 4u
+
+/* The head scans an unrotated raster into which WindowServer composites the turned desktop: the hardware cursor
+ * (image, hot spot, position, all given in desktop pixels) is turned the same way. 0 = not rotated. */
+void nvgfb_gc_set_turn(struct nvgfb_dev *d, NvU32 turn);
 /* Attach zeroed state to the device. nvgfb_light then carries the LUT and the cursor into every modeset. */
 void nvgfb_gc_attach(struct nvgfb_dev *d, struct nvgfb_gc *g);
 /* Frees the LUT and cursor surfaces and detaches. Call before nvgfb_close (the KAPI device must still be alive). */

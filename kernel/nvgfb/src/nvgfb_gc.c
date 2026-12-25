@@ -325,6 +325,19 @@ static int cursor_repack(const struct nvgfb_dev *d, struct nvgfb_gc *g)
         g->c_phy = (NvU32)((NvU64)g->c_hy * g->c_rh / g->c_dh);
         img = g->c_tmp; w = nw; h = nh;
     }
+    if (g->c_turn) {   /* turned as WindowServer turns the desktop (the reference's cursorPack) */
+        const int swap = (g->c_turn & NVGFB_TURN_SWAP) != 0;
+        const int ix = (g->c_turn & NVGFB_TURN_INVX) != 0, iy = (g->c_turn & NVGFB_TURN_INVY) != 0;
+        const NvU32 dw = swap ? h : w, dh = swap ? w : h;
+        for (NvU32 y = 0; y < dh; y++) for (NvU32 x = 0; x < dw; x++) {
+            const NvU32 ux = iy ? dw - 1 - x : x, uy = ix ? dh - 1 - y : y;
+            g->c_rot[y * dw + x] = img[(swap ? ux : uy) * w + (swap ? uy : ux)];
+        }
+        NvU32 hx = g->c_phx < w ? g->c_phx : w - 1, hy = g->c_phy < h ? g->c_phy : h - 1;
+        if (swap) { const NvU32 t = hx; hx = hy; hy = t; }
+        g->c_phx = iy ? dw - 1 - hx : hx; g->c_phy = ix ? dh - 1 - hy : hy;
+        img = g->c_rot; w = dw; h = dh;
+    }
     if (nvgfb_cursor_pack((NvU32 *)g->ckva, g->cdim, img, w, h)) return -1;
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
     return 0;
@@ -334,9 +347,14 @@ static int cursor_repack(const struct nvgfb_dev *d, struct nvgfb_gc *g)
 static void cursor_dst(const struct nvgfb_gc *g, NvS32 *x, NvS32 *y)
 {
     NvS64 px = g->c_x, py = g->c_y;
-    if (g->c_dw && g->c_dh && (g->c_dw != g->c_rw || g->c_dh != g->c_rh)) {
-        px = (px + (NvS64)g->c_hx) * (NvS64)g->c_rw / (NvS64)g->c_dw - (NvS64)g->c_phx;
-        py = (py + (NvS64)g->c_hy) * (NvS64)g->c_rh / (NvS64)g->c_dh - (NvS64)g->c_phy;
+    const int scaled = g->c_dw && g->c_dh && (g->c_dw != g->c_rw || g->c_dh != g->c_rh);
+    if (scaled || (g->c_turn && g->c_rw && g->c_rh)) {
+        px += g->c_hx; py += g->c_hy;   /* the hot spot on the desktop */
+        if (scaled) { px = px * (NvS64)g->c_rw / (NvS64)g->c_dw; py = py * (NvS64)g->c_rh / (NvS64)g->c_dh; }
+        if (g->c_turn & NVGFB_TURN_SWAP) { const NvS64 t = px; px = py; py = t; }
+        if (g->c_turn & NVGFB_TURN_INVY) px = (NvS64)g->c_rw - 1 - px;
+        if (g->c_turn & NVGFB_TURN_INVX) py = (NvS64)g->c_rh - 1 - py;
+        px -= (NvS64)g->c_phx; py -= (NvS64)g->c_phy;
     }
     *x = (NvS32)px; *y = (NvS32)py;
 }
@@ -451,6 +469,16 @@ enum nvgfb_status nvgfb_gc_set_vrr(struct nvgfb_dev *d, NvBool on)
     if (s != NVGFB_OK) return s;
     g->vrr_on = on ? 1 : 0;
     return NVGFB_OK;
+}
+
+void nvgfb_gc_set_turn(struct nvgfb_dev *d, NvU32 turn)
+{
+    struct nvgfb_gc *g;
+    if (!d || !d->gc) return;
+    g = d->gc;
+    if (g->c_turn == turn) return;
+    g->c_turn = (NvU8)turn;
+    if (g->c_have_image && g->csurf && gc_lit(d) && !cursor_repack(d, g)) cursor_commit(d, g, 1);
 }
 
 void nvgfb_gc_modeset_done(struct nvgfb_dev *d)

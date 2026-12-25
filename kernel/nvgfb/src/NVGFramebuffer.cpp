@@ -199,6 +199,7 @@ class NVGFramebuffer : public IOFramebuffer {
     bool hdrListed(const struct nvgfb_display *p, NvU32 i) const;
     NvU32 hdrModeBase(IODisplayModeID id) const;    /* its index, NVGFB_NO_INDEX for any other id */
     UInt32 fXform = 0;                              /* IOFBTransform's rotation bits as IOGraphics last stored them */
+    bool fFamilyTurns = false;                      /* stored in the low nibble: IOFramebuffer turns the cursor */
     bool fRotSizesOurs = false;                     /* the display's scale-resolutions were put there by us */
     bool publishRotatedSizes();                     /* false: the display (AppleDisplay) is not there yet */
     thread_call_t fRotCall = nullptr;               /* retries the publication while IOGraphics rebuilds the display */
@@ -321,6 +322,7 @@ public:
             OSNumber *n = OSDynamicCast(OSNumber, value);
             const UInt64 v = n ? n->unsigned64BitValue() : 0;
             const UInt32 t = (UInt32)((v & 0xf) | ((v >> 4) & 0xf));
+            fFamilyTurns = (v & 0xf) != 0;
             /* CoreDisplay builds rotated timings (scaled sizes swapped, scaler flags set) only when IOFBTransform holds
              * the scaler's rotation bits (kIOScaleRotateFlags, 0xf0), as IONDRVFramebuffer publishes them; IOGraphics
              * stores the user's choice in the low nibble (kIOFBRotateFlags), which CoreDisplay takes as "rotate in
@@ -338,6 +340,9 @@ public:
             return r;
         }
         return IOFramebuffer::setProperty(key, value);
+    }
+    IOReturn requestProbe(IOOptionBits options) override {
+        return IOFramebuffer::requestProbe(fXformArg ? (IOOptionBits)nvgfb_probe_options((uint32_t)options) : options);
     }
     void xformChanged(UInt32 t) {
         {
