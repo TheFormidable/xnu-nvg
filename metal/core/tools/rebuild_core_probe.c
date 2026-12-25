@@ -12,6 +12,10 @@
  * straight over one. After each rebuild the GPU must read the app's pages through them again (what the app wrote after
  * the loss too), and with capture replay their GPU addresses must be the same ones (NVG_NOCOPY_REPLAY=0 in the
  * environment imports them plain: the addresses move, which is refused only for an address the app holds).
+ * And a no-copy buffer whose memory the app lets go of while the buffer lives, as SkyLight does with its stand-in buffers
+ * (reinicio30, 25-dic: one such address held a mapping of the facade by the time of the rebuild, the import was refused
+ * and WindowServer went down): the rebuilt device must show the same pages through it, from the core's own mapping of
+ * them (nvg_args.c nocopy_keep). With nvg_args.c from before that mapping existed, this probe fails at the first rebuild.
  * usage: rebuild_core_probe [--runtime PATH] [--no-hold]     Linux (lavapipe, no capture replay): addresses move, NVG_RECOVER_TEST=1
  * It has no --help: any other argument runs it whole.
  * Mac build (from the repo root):
@@ -26,6 +30,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include "nvg_device_internal.h"
 #include "nvg_texture.h"
 #include "nvg_texture_ext.h"
@@ -87,6 +92,24 @@ static int nocopy_round(struct nvg_device *d, struct nvg_cq *q, unsigned round, 
               "rebuild %u: the texture over a no-copy import shows the app's pages (%s)", round, rd ? why : "ok");
     }
     return kept == NC;
+}
+/* the buffer whose address the app gave away: the GPU still reads the pages it was made over */
+static void gone_round(struct nvg_device *d, struct nvg_cq *q, unsigned round, struct nvg_buffer *gb, const uint8_t *copy, VkDeviceAddress *at,
+                       int replay, struct nvg_buffer *out)
+{
+    int gpu = 1;
+    for (int part = 0; part < 2; part++) {
+        const uint64_t off = part ? NCLEN - 16384 : 0;
+        memset(out->contents, 0, 16384);
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        gpu &= c && !nvg_blit_copy_buffer(c, gb, off, out, 0, 16384) && run(c) && !memcmp(out->contents, copy + off, 16384);
+    }
+    CHECK(gpu, "rebuild %u: the GPU reads the same pages through the no-copy buffer whose address the app gave away", round);
+    if (replay) CHECK(gb->address == *at, "rebuild %u: that buffer at the same GPU address (0x%llx, was 0x%llx)", round,
+                      (unsigned long long)gb->address, (unsigned long long)*at);
+    else if (gb->address != *at) printf("info rebuild %u: that buffer moved 0x%llx -> 0x%llx (imported plain)\n", round,
+                                        (unsigned long long)*at, (unsigned long long)gb->address);
+    *at = gb->address;
 }
 
 int main(int argc, char **argv)
@@ -216,6 +239,32 @@ int main(int argc, char **argv)
         const int can = nvg_device_rebuild_check(d, why, sizeof why);
         CHECK(!can, "no-copy buffers do not hold the rebuild back (%s)", why);
     }
+    /* pages the app lets go of while their no-copy buffer lives: from then on the address holds something else (here an
+     * inaccessible reservation, so that nothing can read the app's old address by mistake) */
+    uint8_t *gone = NULL, *gcopy = NULL;
+    struct nvg_buffer *gb = NULL;
+    struct nvg_nocopy *gn = NULL;
+    VkDeviceAddress ga = 0;
+    int greplay = 0;
+    if (nc) {
+        gone = mmap(NULL, NCLEN, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+        if (gone == MAP_FAILED) gone = NULL;
+        gcopy = malloc(NCLEN);
+        for (uint32_t k = 0; gone && gcopy && k < NCLEN; k++) gcopy[k] = gone[k] = (uint8_t)(k * 13u + 5u);
+        const int r = gone && gcopy ? nvg_args_buffer_nocopy(d, gone, NCLEN, &gb, &gn, why, sizeof why) : -1;
+        CHECK(!r && gb, "no-copy buffer over pages the app will let go of (%s)", why);
+        if (gb) {
+            ga = gb->address;
+            greplay = gb->capture != 0 || nvg_args_nocopy_capture(gn) != 0;
+            CHECK(mmap(gone, NCLEN, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) == (void *)gone, "the app gives that address away (%p)", (void *)gone);
+            if (d->recover == 1) {   /* the real driver's import holds the pages themselves (lavapipe's is the bare address) */
+                memset(out->contents, 0, 16384);
+                struct nvg_cmd *gc = nvg_cmd_create(d, q);
+                CHECK(gc && !nvg_blit_copy_buffer(gc, gb, 0, out, 0, 16384) && run(gc) && !memcmp(out->contents, gcopy, 16384),
+                      "before the loss the GPU still reads those pages through the buffer");
+            }
+        }
+    }
     const VkDeviceAddress a_sh = sh->address, a_pv = pv->address;
     void *const p_sh = sh->contents;
     const uint64_t sid = smp ? smp->id : 0;
@@ -262,6 +311,7 @@ int main(int argc, char **argv)
         if (!moved) CHECK(!wrong && gpu, "rebuild %u: their bytes kept, and what the app writes through them is what the GPU reads", 0u + 1);
     }
     const int nckept = nc && nocopy_round(d, q, 1, ncm, ncb, nca, ncreplay && d->recover == 1, nct, out);
+    if (gb) gone_round(d, q, 1, gb, gcopy, &ga, greplay && d->recover == 1, out);
     /* an address the app keeps (gpuAddress, an argument buffer): it must survive too, which only capture replay gives
      * (named here only once the first rebuild has shown it does: a named address that moves fails the rebuild).
      * Imported plain, the rebuild is refused beforehand instead (checked at the end: not before this second rebuild). */
@@ -296,6 +346,7 @@ int main(int argc, char **argv)
         if (!moved) CHECK(!wrong && gpu, "rebuild %u: their bytes kept, and what the app writes through them is what the GPU reads", 1u + 1);
     }
     if (nc) (void)nocopy_round(d, q, 2, ncm, ncb, nca, ncreplay && d->recover == 1, nct, out);
+    if (gb) gone_round(d, q, 2, gb, gcopy, &ga, greplay && d->recover == 1, out);
     if (nc && d->recover == 1 && !ncreplay) {
         nvg_buffer_name_address(ncb[0]);
         const int can = nvg_device_rebuild_check(d, why, sizeof why);
@@ -303,11 +354,14 @@ int main(int argc, char **argv)
     }
     if (nct) nvg_texture_destroy(d, nct);
     for (int i = 0; i < NC; i++) if (ncb[i]) nvg_args_nocopy_destroy(d, ncb[i], ncn[i], free, ncm[i]); else free(ncm[i]);
+    if (gb) nvg_args_nocopy_destroy(d, gb, gn, NULL, NULL);
     for (int i = 0; i < CH; i++) nvg_buffer_destroy(d, ch[i]);
     nvg_sampler_destroy(d, smp);
     nvg_texture_destroy(d, ts); nvg_texture_destroy(d, tp);
     nvg_buffer_destroy(d, sh); nvg_buffer_destroy(d, pv); nvg_buffer_destroy(d, out);
     nvg_device_collect(d);
+    free(gcopy);
+    if (gone) munmap(gone, NCLEN);
     nvg_cq_destroy(q);
     nvg_device_destroy(d);
     printf("rebuild_core_probe: %d checks, %d failed: %s\n", checks, fails, fails ? "FAIL" : "PASS");

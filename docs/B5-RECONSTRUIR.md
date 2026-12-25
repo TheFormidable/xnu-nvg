@@ -102,3 +102,43 @@ dispositivo anterior (0 en la tarjeta y en lavapipe, sonda de 6 memorias). Impor
 clave (el handle del primer dispositivo) y un handle nuevo con el valor de una clave viva se confundiría con ella; sin
 medir en un proceso largo.
 
+
+## Prueba con fallo real en WindowServer del 25-dic (reinicio30): FAIL, y por qué
+
+Isaac lanzó `recuperacion.sh probar` (12:29 local). Resultado: WindowServer [159] cayó y macOS reinició la sesión en
+unos 3 s (pidió iniciar sesión); no es una recuperación correcta. Registros: `k1-results/b5-ws-fallo-20261225`.
+
+- 12:29:51 se provoca el fallo. El kernel da **Xid 109 (CTX SWITCH TIMEOUT)**, no el 31 de MMU que busca la prueba.
+- 12:30:13.29 (22 s después) los command buffers fallan con «device lost» y empieza la reconstrucción.
+- El dispositivo se destruye y se crea de nuevo; al menos 13 buffers sin copia se importan otra vez (el anterior al
+  fallo, en su dirección de GPU de replay `0xe001810000`).
+- 12:30:13.739 la importación de un buffer sin copia en la dirección de CPU `0x1087e3000` se rechaza tres veces
+  (replay, plain, plain): `NVG_OSDESC_REFUSED reason=facade_mapping`. `nocopy_attach` devuelve error y la
+  reconstrucción entera falla («package slot 4: rebuild failed»). WindowServer sigue con un dispositivo a medias y cae
+  dentro del driver de NVIDIA (stub de aborto de libnvidia-eglcore).
+
+**Causa.** Los buffers sin copia de WindowServer son los «stand-in» de SkyLight
+(`initStandinWithDevice:bytesNoCopy:`), uno por cuadro. Una importación nombra las páginas por su dirección de CPU. La
+fachada solo rechaza por `facade_mapping` una dirección que hoy ocupa un mapeo suyo, y sus mapeos los coloca el kernel
+donde no hay nada: esa dirección dejó de tener las páginas originales mientras el objeto buffer seguía vivo (SkyLight
+suelta la memoria antes que el objeto). El import del dispositivo perdido sujetaba las páginas; el del reconstruido,
+pedido por dirección, encontró otra cosa.
+
+**Arreglo (nvg_args.c, `nocopy_keep`).** Al crear un buffer sin copia en un dispositivo con recuperación, el núcleo
+guarda su propio segundo mapeo de esas páginas (`mach_vm_remap` compartido, nunca una copia) hasta que el buffer se
+destruye. La reconstrucción importa desde ese mapeo (las mismas páginas que tenía el dispositivo perdido) y solo si
+falla prueba la dirección de la app. Los imports internos de present (planos de IOSurface) no lo guardan: su dueño los
+rehace desde donde esté el plano.
+
+- Nube: `test_textures` añade un buffer cuya dirección la app entrega antes de la pérdida; sin el arreglo la prueba
+  aborta (lectura de la dirección antigua), con él 780/0. `rebuild_core_probe` añade el mismo caso (34/0 en lavapipe).
+- **Sin validar en la tarjeta ni en WindowServer** al escribir esto.
+
+Hallazgos de la misma traza que no explican el fallo, pasados al hilo de la fachada:
+- 34 `NVG_HEAP_FREE_PINNED reason=sparse` + `NVG_FREE_REFUSED errno=16` al desmontar el dispositivo perdido: el driver
+  libera memoria física con binds vivos y la fachada lo rechaza. Quedan objetos sin liberar y sus valores de handle los
+  puede volver a usar el driver.
+- `NVG_DMA_UNMAP_REFUSED dma=0xbeef0202 memory=0x0 size=0x0 errno=22`: una forma de unmap que la fachada no conoce.
+- `osdesc_overlaps_facade` cuenta también mapeos cuyo lado de CPU ya terminó (`io_live=0` tras un munmap del huésped):
+  su dirección está libre y puede ser de la app.
+- La pérdida tarda 22 s en verse y el fallo provocado da Xid 109.

@@ -1,5 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #define _POSIX_C_SOURCE 200809L
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1   /* MAP_ANON */
+#else
+#define _DEFAULT_SOURCE 1    /* MAP_ANONYMOUS */
+#endif
 /* Host test of the textures package (nvg_texture, nvg_texture_blit, nvg_sampler, nvg_heap) on a CPU Vulkan
  * implementation (Mesa lavapipe through the Khronos loader: the test's choice; NVGMetal uses the driver's own
  * vkGetInstanceProcAddr). test_pkg_textures.sh runs it under ASan/UBSan with the validation layer and synchronization
@@ -17,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <vulkan/vulkan.h>
 #include "testdata/test_textures_spv.h"
 #include "testdata/test_constexpr_spv.h"
@@ -1378,9 +1384,10 @@ static void rebuild(struct nvg_device *d0, struct nvg_cq *q0)
     struct nvg_texture *v = NULL, *lt = NULL;
     struct nvg_sampler *smp = NULL;
 #ifdef TEST_WITH_ARGS
-    uint8_t *nmem = NULL, *tmem = NULL;
-    struct nvg_buffer *nb = NULL, *tb = NULL, *nout = NULL;
-    struct nvg_nocopy *nnc = NULL, *tnc = NULL;
+    uint8_t *nmem = NULL, *tmem = NULL, *gmem = NULL;
+    uint8_t gcopy[4096];
+    struct nvg_buffer *nb = NULL, *tb = NULL, *nout = NULL, *gb = NULL;
+    struct nvg_nocopy *nnc = NULL, *tnc = NULL, *gnc = NULL;
     struct nvg_texture *nt = NULL;
 #endif
     if (!pt || !st || !lb || !out) goto done;
@@ -1428,6 +1435,16 @@ static void rebuild(struct nvg_device *d0, struct nvg_cq *q0)
         struct nvg_texture_desc nd = desc2(NVG_TEX_2D, BGRA8, 64, 16, 1, 1, 1, NVG_TEX_USAGE_READ | (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS, NVG_STORAGE_SHARED);
         if (tb) CHECK(nvg_texture_create_on_buffer_ex(d, &nd, tb, 0, 256, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, &nt, why, sizeof why) == 0 && nt);
         if (nb) nvg_buffer_name_address(nb);   /* an address the app keeps: the test mode moves every address, so it is not refused */
+        /* a third one whose memory the app lets go of while the buffer lives (SkyLight's stand-in buffers): its address
+         * holds something else by the rebuild, and the pages are imported again from the core's own mapping of them */
+        gmem = mmap(NULL, nlen, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+        if (gmem == MAP_FAILED) gmem = NULL;
+        CHECK(gmem != NULL);
+        if (gmem) {
+            for (size_t k = 0; k < 4096; k++) gcopy[k] = gmem[k] = (uint8_t)(k * 13u + 5);
+            CHECK(nvg_args_buffer_nocopy(d, gmem, nlen, &gb, &gnc, why, sizeof why) == 0 && gb);
+            CHECK(mmap(gmem, nlen, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == (void *)gmem);
+        }
         const int can = nvg_device_rebuild_check(d, why, sizeof why);
         if (can) fprintf(stderr, "  rebuild check: %s\n", why);
         CHECK(can == 0);
@@ -1517,6 +1534,14 @@ static void rebuild(struct nvg_device *d0, struct nvg_cq *q0)
         if (run(c)) CHECK(!memcmp(nout->contents, tmem, 4096));
         uint8_t cpu[4096];
         CHECK(nvg_texture_read(d, nt, 0, 0, o0, s64, cpu, 256, 0, why, sizeof why) == 0 && !memcmp(cpu, tmem, 4096));
+        if (gb) {   /* the pages the app gave its address away of: still the buffer's */
+            c = nvg_cmd_create(d, q);
+            CHECK(c != NULL);
+            if (!c) break;
+            memset(nout->contents, 0, 4096);
+            nvg_blit_copy_buffer(c, gb, 0, nout, 0, 4096);
+            if (run(c)) CHECK(!memcmp(nout->contents, gcopy, 4096));
+        }
     }
 #endif
 done:
@@ -1528,7 +1553,9 @@ done:
         const int before = nocopy_done;
         if (nb) nvg_args_nocopy_destroy(d, nb, nnc, nocopy_free, nmem); else free(nmem);
         if (tb) nvg_args_nocopy_destroy(d, tb, tnc, nocopy_free, tmem); else free(tmem);
+        if (gb) nvg_args_nocopy_destroy(d, gb, gnc, NULL, NULL);
         nvg_device_collect(d);
+        if (gmem) munmap(gmem, nlen);
         CHECK(nocopy_done == before + (nb != NULL) + (tb != NULL));   /* the app gets its pages back, once each */
     }
 #endif
