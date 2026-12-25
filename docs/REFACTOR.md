@@ -73,3 +73,12 @@ el trabajo anterior de la cola, y una app que crea buffers en cada cuadro (No Ma
 solapamiento entre cuadros. En NVIDIA la escritura ya terminó y se vació al señalar la valla antes de liberar el rango.
 Arreglo correcto, si hace falta: que el asignador recuerde en qué cola y hasta qué serial se escribió un rango liberado y
 que solo esos estrenos lleven la barrera. Sin validar en GPU; la CI no carga la capa de validación.
+
+## Segunda revisión (25-dic), para después de reinicio27
+
+| Qué | Decisión |
+|---|---|
+| Pruebas del cargador ELF: ELF y manifiestos malformados, relocalizaciones fuera de rango, cargas concurrentes | Entra primero: solo añade pruebas, se hace en la nube |
+| Símbolos débiles de Metal: que el producto falle si falta una dependencia obligatoria | Entra: inventario primero; solo se endurece lo que hoy siempre está |
+| Contratos por módulo del kernel (recursos, cerrojos, errores) | Entra, como documentación junto a cada módulo |
+| Dividir por responsabilidad `nvg_texture.c`, `nvg_present.c`, `nvg_device.c`, `guest_fd.c`, `guest_entry.c`, `nvg_loader.c`, `NVGMTLRender.m`, `nvxnu_device.c` | Entra, de uno en uno y con sus pruebas, cuando reinicio27 esté validado |
