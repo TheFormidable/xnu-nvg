@@ -21,7 +21,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 - Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC, convertir a HEVC, MPS Lanczos y 99 → 60 → 99 Hz: bien.
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
 - **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI (no testeado: el monitor no lo permite). Los boot-args llevan `revcpu=0` (macOS muestra «Core i5»): el nombre de CPU de RestrictEvents dañaba una página de la caché de macOS y cerraba apps.
-- CUDA: la última prueba del driver es de reinicio25, el ejemplo de la guía y `test-backend-ops` 24 832/24 832, 0 Xid.
+- CUDA en reinicio28: tanda 45 PASS de 47 y `test-backend-ops` 24 832/24 832 (`k1-results/cuda-20261225-r28/`).
 - Cinco motores generan en la RTX 5050 (25-dic, una corrida cada uno y cada uno con su modelo, así que no se comparan entre sí): llama.cpp 54,6 t/s, Ollama 54,7, Strata 52,8, PolyStrata 43,7 y Basalt 80,1 ([tabla](docs/OTROS-MOTORES.md#los-cinco-motores-de-un-vistazo-25-dic-2026)). Sus paquetes están publicados (*Release* `mac-intel-0.1` de cada fork).
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
 
@@ -49,7 +49,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
 | Audio | sonido por HDMI, encendido automático, tras dormir y tras reconectar | reinicio27 |
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar con audio | reinicio26–27 |
-| CUDA | tanda completa 37 PASS (reinicio15), repetida en reinicio26: 42 PASS de 46; OptiX (21-dic); ocho librerías con prueba básica (incluida CUPTI 13.0.85); `test-backend-ops` 24 832/24 832 (reinicio25) | 620.85.02 |
+| CUDA | tanda completa en reinicio28: 45 PASS de 47, con OptiX y ocho librerías con prueba básica (incluida CUPTI 13.0.85); los 2 FAIL son de OptiX (trazado y denoiser pasan con `nvoptix.bin`, quedan conexiones al RM sin explicar); `test-backend-ops` 24 832/24 832 (reinicio28) | 620.85.02 |
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
