@@ -194,6 +194,10 @@ class NVGFramebuffer : public IOFramebuffer {
     NvU32 fNDt = 0;
     IODisplayModeID fCurDtId = 0;                   /* the rotated timing on the head, 0: a plain mode */
     int dtSlot(IODisplayModeID id) const;
+    /* HDR10 modes: one per native-raster mode, id NVGFB_HDR_ID + its index, same timing with dynamicRange HDR10.
+     * CoreDisplay offers HDR when such a second mode exists. */
+    bool hdrListed(const struct nvgfb_display *p, NvU32 i) const;
+    NvU32 hdrModeBase(IODisplayModeID id) const;    /* its index, NVGFB_NO_INDEX for any other id */
     UInt32 fXform = 0;                              /* IOFBTransform's rotation bits as IOGraphics last stored them */
     bool fRotSizesOurs = false;                     /* the display's scale-resolutions were put there by us */
     bool publishRotatedSizes();                     /* false: the display (AppleDisplay) is not there yet */
@@ -349,7 +353,7 @@ public:
                     for (NvU32 i = 0; i < fNDt; i++)
                         if ((fDt[i].scalerFlags & kIOScaleRotateFlags) == (t << 4)) fDt[k++] = fDt[i];
                     fNDt = k;
-                    if (fCurDtId && dtSlot(fCurDtId) < 0) fCurDtId = 0;
+                    if (fCurDtId && dtSlot(fCurDtId) < 0 && hdrModeBase(fCurDtId) == NVGFB_NO_INDEX) fCurDtId = 0;
                     return kIOReturnSuccess;
                 });
                 uint64_t dl; clock_interval_to_deadline(250, kMillisecondScale, &dl);

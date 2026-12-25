@@ -278,10 +278,11 @@ void NVGFramebuffer::publishAudio()
         r.supportedPixelEncoding = kIORangePixelEncodingRGB444; r.supportedBitsPerColorComponent = kIORangeBitsPerColorComponent8;
         r.supportedColorimetryModes = kIORangeColorimetryNativeRGB | kIORangeColorimetrysRGB;
         r.supportedDynamicRangeModes = kIORangeDynamicRangeSDR;
-        if (fHdrArg && fHdrSink) {   /* as the reference: HDR10 timings in BT.2020/BT.2100 next to the SDR ones */
+        /* HDR10 is NOT in the dynamic range list: macOS would add its own HDR10 copy of the native mode, which takes the only
+         * default mark and is not listed (Settings > Displays never loaded). The HDR10 modes are ours (hdrModeBase). */
+        if (fHdrArg && fHdrSink) {
             r.supportedBitsPerColorComponent |= kIORangeBitsPerColorComponent10;
             r.supportedColorimetryModes |= kIORangeColorimetryBT2020 | kIORangeColorimetryBT2100;
-            r.supportedDynamicRangeModes |= kIORangeDynamicRangeHDR10;
         }
         setProperty(kIOFBTimingRangeKey, &r, sizeof r);
     }

@@ -1,5 +1,20 @@
 /* ---- modes ----------------------------------------------------------------------------------------------------- */
 /* Mode IDs are 1 + index in the active display's list (sorted; stable for a given EDID). */
+enum { NVGFB_HDR_ID = 0x1000 };   /* above any index, below macOS's own ids (0x80000000) */
+static_assert(NVGFB_MAX_MODES < NVGFB_HDR_ID, "HDR mode ids collide with plain ones");
+
+bool NVGFramebuffer::hdrListed(const struct nvgfb_display *p, NvU32 i) const
+{
+    return fHdrArg && fHdrSink && p && i < p->nmodes && p->native < p->nmodes && !p->modes[i].scaled &&
+           p->modes[i].width == p->modes[p->native].width && p->modes[i].height == p->modes[p->native].height;
+}
+
+NvU32 NVGFramebuffer::hdrModeBase(IODisplayModeID id) const
+{
+    const NvU32 u = (NvU32)id;
+    if (u < NVGFB_HDR_ID || !hdrListed(activeDisplay(), u - NVGFB_HDR_ID)) return NVGFB_NO_INDEX;
+    return u - NVGFB_HDR_ID;
+}
 
 const struct nvgfb_display *NVGFramebuffer::activeDisplay() const
 {
@@ -12,6 +27,7 @@ NvU32 NVGFramebuffer::modeIndex(IODisplayModeID id) const
     const struct nvgfb_display *p = activeDisplay();
     if (!p) return NVGFB_NO_INDEX;
     if (id >= 1 && (NvU32)id <= p->nmodes) return (NvU32)id - 1;
+    if (hdrModeBase(id) != NVGFB_NO_INDEX) return hdrModeBase(id);
     const int s = dtSlot(id);
     return s < 0 ? NVGFB_NO_INDEX : dtBase(fDt[s], nullptr);
 }
@@ -127,7 +143,7 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
             fDt[fNDt++] = t;
         }
         kept = fNDt;
-        if (fCurDtId && dtSlot(fCurDtId) < 0) fCurDtId = 0;
+        if (fCurDtId && dtSlot(fCurDtId) < 0 && hdrModeBase(fCurDtId) == NVGFB_NO_INDEX) fCurDtId = 0;
         return kIOReturnSuccess;
     });
     setProperty(kIOFBDetailedTimingsKey, array);
@@ -254,7 +270,9 @@ IOItemCount NVGFramebuffer::getDisplayModeCount()
     IOItemCount count = 0;
     readGated([&]() -> IOReturn {
         const struct nvgfb_display *p = activeDisplay();
-        count = p ? p->nmodes + (fXformArg ? fNDt : 0) : 0; return kIOReturnSuccess;
+        count = p ? p->nmodes + (fXformArg ? fNDt : 0) : 0;
+        for (NvU32 i = 0; p && i < p->nmodes; i++) if (hdrListed(p, i)) count++;
+        return kIOReturnSuccess;
     });
     return count;
 }
@@ -266,6 +284,7 @@ IOReturn NVGFramebuffer::getDisplayModes(IODisplayModeID *all)
     if (!p || !all) return kIOReturnNotReady;
     NvU32 k = 0;
     for (NvU32 i = 0; i < p->nmodes; i++) all[k++] = (IODisplayModeID)(i + 1);
+    for (NvU32 i = 0; i < p->nmodes; i++) if (hdrListed(p, i)) all[k++] = (IODisplayModeID)(NVGFB_HDR_ID + i);
     if (fXformArg) for (NvU32 i = 0; i < fNDt; i++) all[k++] = (IODisplayModeID)dtModeId(fDt[i]);
     return kIOReturnSuccess;
     });
@@ -292,6 +311,7 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
         info->flags |= kDisplayModeDefaultFlag;
     info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
+    if (hdrModeBase(mode) != NVGFB_NO_INDEX) info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag;   /* never default */
     const int ds = dtSlot(mode);
     if (ds >= 0) {   /* a rotated or scaled timing: WindowServer draws the desktop and the head fits it into the raster */
         info->nominalWidth = fDt[ds].horizontalScaled ? fDt[ds].horizontalScaled : fDt[ds].horizontalActive;
@@ -360,7 +380,8 @@ IOReturn NVGFramebuffer::getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *d
     /* the last mode set, also while a hotplug relights it: CoreDisplay otherwise asks for mode 0 */
     const struct nvgfb_display *p = activeDisplay();
     if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) { logNotReady("getCurrentDisplayMode"); return kIOReturnNotReady; }
-    if (mode) *mode = fCurDtId && dtSlot(fCurDtId) >= 0 && modeIndex(fCurDtId) == fD->mode ? fCurDtId : (IODisplayModeID)(fD->mode + 1);
+    if (mode) *mode = fCurDtId && (dtSlot(fCurDtId) >= 0 || hdrModeBase(fCurDtId) != NVGFB_NO_INDEX) && modeIndex(fCurDtId) == fD->mode
+                      ? fCurDtId : (IODisplayModeID)(fD->mode + 1);
     if (depth) *depth = 0;
     return kIOReturnSuccess;
     });
@@ -417,7 +438,8 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
     bool rotChanged = false;
     if (fb->fD->rot != NVKMS_ROTATION_0 && nvgfb_set_rotation(fb->fD, NVKMS_ROTATION_0) == NVGFB_OK) rotChanged = true;
     const IODisplayModeID want = (IODisplayModeID)(uintptr_t)mode;
-    const IODisplayModeID dtId = fb->dtSlot(want) >= 0 ? want : 0;
+    const bool hdrId = fb->hdrModeBase(want) != NVGFB_NO_INDEX;
+    const IODisplayModeID dtId = fb->dtSlot(want) >= 0 || hdrId ? want : 0;
     const NvU32 wasW = fb->fD->desk_w, wasH = fb->fD->desk_h;
     NvU32 deskW = 0, deskH = 0;
     const int slot = dtId ? fb->dtSlot(dtId) : -1;
@@ -426,7 +448,7 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
         deskW = fb->fDt[slot].horizontalScaled; deskH = fb->fDt[slot].verticalScaled;
     }
     const bool wasHdr = fb->fHdrByMode;
-    const bool hdr = fb->fHdrArg && fb->fHdrSink && slot >= 0 && fb->fDt[slot].dynamicRange == kIODynamicRangeHDR10;
+    const bool hdr = hdrId || (fb->fHdrArg && fb->fHdrSink && slot >= 0 && fb->fDt[slot].dynamicRange == kIODynamicRangeHDR10);
     if (fb->fLit && mi == fb->fD->mode && !rotChanged && deskW == wasW && deskH == wasH && hdr == wasHdr) { fb->fCurDtId = dtId; return kIOReturnSuccess; }
     if (fb->fHP.state == NVGFB_HP_STALE) return kIOReturnNotReady;
     fb->fD->desk_w = deskW; fb->fD->desk_h = deskH;
@@ -460,6 +482,7 @@ IOReturn NVGFramebuffer::getTimingInfoForDisplayMode(IODisplayModeID mode, IOTim
     v->horizontalSyncConfig = dt.h_sync_positive ? kIOSyncPositivePolarity : 0;
     v->verticalSyncConfig = dt.v_sync_positive ? kIOSyncPositivePolarity : 0;
     v->numLinks = 1;
+    if (hdrModeBase(mode) != NVGFB_NO_INDEX) v->dynamicRange = kIODynamicRangeHDR10;
     const int ds = dtSlot(mode);
     if (ds >= 0) *v = fDt[ds];   /* a rotated timing answers with itself: same raster, its desktop and flags */
     return kIOReturnSuccess;
