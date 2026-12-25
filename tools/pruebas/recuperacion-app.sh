@@ -4,13 +4,15 @@
 # Lanza nvgmetal_recover con --fault-at 120 --frames 2400 (y los ARGUMENTOS extra, p. ej. --window) bajo el cerrojo de GPU:
 # provoca UN fallo de GPU real (una escritura a 0xdead00000000) en el canal de la sonda, no en el del escritorio.
 #   NVG_RECOVER_PROBE  la sonda (por omisión ~/xnu-nvg-work/b5/app-head/nvgmetal_recover)
-#   NVG_RECOVER_BUNDLE el bundle (por omisión /Library/GPUBundles/NVGMetal.bundle)
+#   NVG_RECOVER_BUNDLE el bundle (por omisión el de prueba ~/xnu-nvg-work/b5/app-head/install/NVGMetal.bundle si está,
+#                      y si no el instalado /Library/GPUBundles/NVGMetal.bundle)
 # Guarda stdout/stderr y el registro unificado de la sonda en ~/xnu-nvg-work/k1-results/b5-app-20261225/ y resume:
 # línea final, «device rebuilt after a GPU fault», «rebuild failed», las seis marcas de la fachada, pid de WindowServer
 # y Xid del kernel antes y después. Sin sudo. bash 3.2.
 W=$HOME/xnu-nvg-work
 P=${NVG_RECOVER_PROBE:-$W/b5/app-head/nvgmetal_recover}
-B=${NVG_RECOVER_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}
+B=${NVG_RECOVER_BUNDLE:-$W/b5/app-head/install/NVGMetal.bundle}
+[ -n "$NVG_RECOVER_BUNDLE" ] || [ -d "$B" ] || B=/Library/GPUBundles/NVGMetal.bundle
 OUT=$W/k1-results/b5-app-20261225
 L=$W/.gpu-lock
 [ -x "$P" ] || { echo "recuperacion-app: no está la sonda $P"; exit 2; }
