@@ -77,11 +77,9 @@ static inline int nvgfb_dtrot_verdict(const struct nvgfb_dtrot_req *r, const str
     return idx;
 }
 
-/* With HDR10 on, macOS adds an HDR10 timing next to each plain mode (that pair is how it switches HDR). For the display's
- * native mode IOKit gives that twin the "default mode" mark, and CoreGraphics, seeing two equal modes, lists only one:
- * with the plain id listed no mode is the default and Settings > Displays never loads ("_defaultMode is nil", reinicio22
- * to 26; hiding or refusing the twin did not bring the mark back). So, as the reference does, the HDR10 twin is listed
- * INSTEAD of the plain native mode and carries the mark. An SDR copy of the native mode is left out. */
+/* With HDR10 on, macOS adds an HDR10 timing next to each plain mode; for the native mode only one such copy is kept
+ * and SDR copies are left out. CoreGraphics lists the plain modes, never the HDR10 copies (K1 reinicio27), so the
+ * default mark goes on every plain mode of the native raster (nvgfb_modes.inc), not on a copy. */
 struct nvgfb_dt_totals {
     uint64_t pixel_clock;
     uint32_t w, h, h_total, v_total;

@@ -249,34 +249,12 @@ void NVGFramebuffer::logNotReady(const char *who)
           fD ? (int)fD->active_disp : -2, fD ? (int)fD->mode : -2);
 }
 
-/* Gate held. The plain native mode an HDR10 timing is listed in place of (nvgfb_dtrot.h), with that timing's slot;
- * NVGFB_NO_INDEX without one. */
-NvU32 NVGFramebuffer::hiddenNative(int *slot) const
-{
-    const struct nvgfb_display *p = activeDisplay();
-    if (slot) *slot = -1;
-    if (!p || !fXformArg) return NVGFB_NO_INDEX;
-    const struct nvgfb_dt_totals nat = dtNativeTotals(p);
-    for (NvU32 i = 0; i < fNDt; i++) {
-        struct nvgfb_dtrot_req r;
-        dtReq(fDt[i], &r);
-        if (!nvgfb_dt_hdr_twin(fDt[i].dynamicRange == kIODynamicRangeHDR10, &r, fDt[i].horizontalActive + fDt[i].horizontalBlanking,
-                               fDt[i].verticalActive + fDt[i].verticalBlanking, &nat)) continue;
-        for (NvU32 m = 0; m < p->nmodes; m++) {
-            if (!p->modes[m].native) continue;
-            if (slot) *slot = (int)i;
-            return m;
-        }
-    }
-    return NVGFB_NO_INDEX;
-}
-
 IOItemCount NVGFramebuffer::getDisplayModeCount()
 {
     IOItemCount count = 0;
     readGated([&]() -> IOReturn {
         const struct nvgfb_display *p = activeDisplay();
-        count = p ? p->nmodes + (fXformArg ? fNDt : 0) - (hiddenNative(nullptr) != NVGFB_NO_INDEX ? 1 : 0) : 0; return kIOReturnSuccess;
+        count = p ? p->nmodes + (fXformArg ? fNDt : 0) : 0; return kIOReturnSuccess;
     });
     return count;
 }
@@ -286,9 +264,8 @@ IOReturn NVGFramebuffer::getDisplayModes(IODisplayModeID *all)
     return readGated([&]() -> IOReturn {
     const struct nvgfb_display *p = activeDisplay();
     if (!p || !all) return kIOReturnNotReady;
-    const NvU32 hidden = hiddenNative(nullptr);
     NvU32 k = 0;
-    for (NvU32 i = 0; i < p->nmodes; i++) if (i != hidden) all[k++] = (IODisplayModeID)(i + 1);
+    for (NvU32 i = 0; i < p->nmodes; i++) all[k++] = (IODisplayModeID)(i + 1);
     if (fXformArg) for (NvU32 i = 0; i < fNDt; i++) all[k++] = (IODisplayModeID)dtModeId(fDt[i]);
     return kIOReturnSuccess;
     });
@@ -307,6 +284,12 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
     info->maxDepthIndex = 0;
     info->flags = kDisplayModeValidFlag | kDisplayModeSafeFlag |
                   (m->native ? (kDisplayModeDefaultFlag | kDisplayModeNativeFlag) : 0);   /* native = EDID preferred */
+    /* As the reference: every mode of the native raster is a default one. With HDR, CoreDisplay takes the mark off the
+     * EDID-preferred mode and CoreGraphics lists no HDR10 timing, so one mark alone leaves Settings > Displays without a
+     * default mode ("_defaultMode is nil", reinicio27); the other refresh rates keep theirs. */
+    const struct nvgfb_display *ad = activeDisplay();
+    if (!m->scaled && ad->native < ad->nmodes && m->width == ad->modes[ad->native].width && m->height == ad->modes[ad->native].height)
+        info->flags |= kDisplayModeDefaultFlag;
     info->imageWidth = (UInt16)(m->kmode.timings.widthMM > 0xffff ? 0xffff : m->kmode.timings.widthMM);
     info->imageHeight = (UInt16)(m->kmode.timings.heightMM > 0xffff ? 0xffff : m->kmode.timings.heightMM);
     const int ds = dtSlot(mode);
@@ -322,8 +305,6 @@ IOReturn NVGFramebuffer::getInformationForDisplayMode(IODisplayModeID mode, IODi
             (fDt[ds].horizontalScaled != (turned ? fDt[ds].verticalActive : fDt[ds].horizontalActive) ||
              fDt[ds].verticalScaled != (turned ? fDt[ds].horizontalActive : fDt[ds].verticalActive)))
             info->flags |= kDisplayModeNotPresetFlag | kDisplayModeValidForHiResFlag;
-        int twin;
-        if (hiddenNative(&twin) != NVGFB_NO_INDEX && twin == ds) info->flags |= kDisplayModeDefaultFlag | kDisplayModeNativeFlag;
     }
     return kIOReturnSuccess;
     });
@@ -380,8 +361,6 @@ IOReturn NVGFramebuffer::getCurrentDisplayMode(IODisplayModeID *mode, IOIndex *d
     const struct nvgfb_display *p = activeDisplay();
     if (!p || fD->mode == NVGFB_NO_INDEX || fD->mode >= p->nmodes) { logNotReady("getCurrentDisplayMode"); return kIOReturnNotReady; }
     if (mode) *mode = fCurDtId && dtSlot(fCurDtId) >= 0 && modeIndex(fCurDtId) == fD->mode ? fCurDtId : (IODisplayModeID)(fD->mode + 1);
-    int twin;   /* the plain native mode is not listed when a timing stands for it */
-    if (mode && *mode == (IODisplayModeID)(fD->mode + 1) && hiddenNative(&twin) == fD->mode) *mode = (IODisplayModeID)dtModeId(fDt[twin]);
     if (depth) *depth = 0;
     return kIOReturnSuccess;
     });
