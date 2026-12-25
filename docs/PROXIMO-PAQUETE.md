@@ -37,6 +37,8 @@ Para el paquete posterior a reinicio27: `e8ccaf56` (Brave, segunda parte; cambia
 
 También para el posterior a reinicio27: `d08efbcd` (air2nvvm, tile shading con MSAA 2x; en la tarjeta sin instalar: `nvgmetal_tile` 6/6 y `mpslanczos` PASS).
 
+También para el posterior a reinicio27: `41871918` (recuperación; runtime y NVGMetal nuevos; `rebuild_core_probe` 28/28 en la tarjeta sin fallo provocado). La prueba en el escritorio, solo con Isaac: `recuperacion.sh activar` y luego `probar`.
+
 Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en negro; el ratón USB no siempre vuelve al despertar. CUDA y Basalt en pausa.
 
 ## Comprobado en reinicio26 (24-dic)
