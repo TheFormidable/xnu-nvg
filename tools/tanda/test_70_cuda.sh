@@ -11,7 +11,10 @@
 #   21dic  the run of 21-dic-2026 (620.85.02, with OptiX), rebuilt from its CHECK lines and its RES values (the two
 #          module+function times are not that run's). That day "recursos" was INFO: what OptiX's denoiser explains hid
 #          what the Vulkan phase leaves.
-# Neither run had the Vulkan phase's second time (probes from 25-dic-2026 on): its lines are added to them here.
+#   25dic-r28  the whole run of 25-dic-2026 on reinicio28 (620.85.02, with OptiX and the Vulkan phase's second time),
+#          lines as they came out, with the one line of OptiX's log that the script reads now. That day the denoiser's
+#          FAIL did not say why: the checkout's driver directory had no nvoptix.bin, and OptiX's reason goes with it here.
+# The first two had no second time of the Vulkan phase (probes from 25-dic-2026 on): its lines are added to them here.
 set -u
 X=$(cd "$(dirname "$0")" && pwd); F=$X/testdata/70-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 die() { echo "TANDA_70_CUDA FAIL: $*"; exit 1; }
@@ -72,6 +75,7 @@ grep -qx 'cuinit.sh cmavo cudaboost,cubin,curep=4,cumanaged' "$T/c/llamadas" || 
 ! grep -q build_inproc "$T/c/llamadas" || die "a build with this HEAD's stamp must not be rebuilt"
 [ ! -s "$T/err" ] || die "the script wrote to stderr: $(head -3 "$T/err")"
 caso 21dic 0; run; igual "$F/21dic.checks.txt" "the run of 21-dic"
+caso 25dic-r28 0; run; igual "$F/25dic-r28.checks.txt" "the run of 25-dic on reinicio28"
 
 # a result is read wherever it sits in its line: every result of every program after a trace line cut short
 caso 25dic 1; ed "s#\\|(CUDA|CUDART|NVRTC|CUBLAS|NVML)_#|$MEDIA\\1_#" programas.txt
@@ -90,6 +94,17 @@ caso 25dic 1; ed 's#(RT_PROBE CUDA_VK memory) PASS.*#\1 REFUSED cuImportExternal
 linea 'CHECK FAIL CUDA vk-memory - memory REFUSED cuImportExternalMemory = 999 (CUDA_ERROR_UNKNOWN)' "a refused step of the probe"
 caso 25dic 1; ed 's#(\|CUDA_DYLIB_IPC) PASS .*#\1 FAIL importer status 1#; s#(CUDA_DYLIB_IPC importer) PASS.*#\1 REFUSED cuIpcOpenMemHandle = 1#' programas.txt; run
 linea 'CHECK FAIL CUDA dylib-ipc - CUDA_DYLIB_IPC importer REFUSED cuIpcOpenMemHandle = 1' "an import refused in the other process"
+
+# OptiX's denoiser refused: OptiX's own reason, from its log callback, goes with the probe's line. On reinicio28 the
+# checkout that ran the batch had no nvoptix.bin (the denoiser's weights) in its driver directory.
+PESOS='Unable to load denoiser weights: Could not open optix denoiser weights file /usr/share/nvidia/nvoptix.bin'
+NODEN='CHECK FAIL CUDA optix-denoiser - REFUSED optixDenoiserCreate = 7990 (OPTIX_ERROR_INTERNAL_ERROR)'
+caso 25dic-r28 0; run; linea "$NODEN; OptiX: $PESOS" "the denoiser's refusal with OptiX's reason"
+caso 25dic-r28 0; ed "s#^(OPTIX_LOG )#$MEDIA\\1#" probe.log; run; linea "$NODEN; OptiX: $PESOS" "OptiX's reason in the middle of a trace line"
+caso 25dic-r28 0; ed '/^OPTIX_LOG /d' probe.log; run; linea "$NODEN" "a refusal that OptiX gave no reason for"
+caso 25dic-r28 0; ed 's#^OPTIX_LOG 2 DENOISER: .*#OPTIX_LOG 3 DENOISER: a warning is not the reason#' probe.log; run; linea "$NODEN" "a warning is not taken for the reason"
+caso 21dic 0; echo "OPTIX_LOG 2 DENOISER: $PESOS" >> "$T/c/probe.log"; run
+linea 'CHECK PASS CUDA optix-denoiser - PASS mean 0.4988 variance 0.013300 -> 0.000065 (state 11721056, scratch 11721056 bytes) in 29.9 ms' "a denoiser that passed says nothing else"
 
 # "recursos": what each phase leaves, each with its own proof
 r() { ed "s#^(RES $1 .*rm_live=)[0-9]+#\\1$2#" probe.log; }

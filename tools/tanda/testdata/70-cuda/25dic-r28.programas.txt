@@ -1,0 +1,50 @@
+cuda_dylib_gpu.3|NVG_UVM_MUNMAP by=mmap_fixed address=0x406e00000 bytes=0x200000 rc=0 rest=0
+cuda_dylib_gpu.3|CUDA_DYLIB_GPU PASS words 1024/1024, 3 pass(es)
+cuda_dylib_gpu.3|NVG_LOCK_WAIT lock=guest_fd waits=35 total_us=1642 max_us=181
+cuda_dylib_gpu.8|NVG_UVM_MUNMAP by=mmap_fixed address=0x406e00000 bytes=0x200000 rc=0 rest=0
+cuda_dylib_gpu.8|CUDA_DYLIB_GPU PASS words 1024/1024, 8 pass(es)
+cuda_dylib_gpu.8|NVG_LOCK_WAIT lock=guest_fd waits=99 total_us=30674 max_us=13732
+cuda_dylib_ipc|NVG_UVM request=0x1a rc=0 rmStatus=0x0
+cuda_dylib_ipc|CUDA_DYLIB_IPC importer PASS words 1024/1024 read from the other process's memory
+cuda_dylib_ipc|NVG_LOCK_WAIT lock=guest_fd waits=11 total_us=538 max_us=200
+cuda_dylib_ipc|NVG_UVM request=0x1a rc=0 rmStatus=0x0
+cuda_dylib_ipc|CUDA_DYLIB_IPC PASS exporter and importer (importer status 0)
+cuda_dylib_ipc|NVG_LOCK_WAIT lock=guest_fd waits=11 total_us=627 max_us=169
+cudart_dylib_gpu|NVG_HEAP_FREE_NATIVE object=0x5c000080 result=0x0
+cudart_dylib_gpu|CUDART_DYLIB_GPU PASS memset+copies 1048576/1048576, host->device->pinned (async) 1048576/1048576
+cudart_dylib_gpu|NVG_LOCK_WAIT lock=guest_fd waits=5 total_us=666 max_us=198
+nvrtc_dylib_gpu|NVG_UVM request=0x1a rc=0 rmStatus=0x0
+nvrtc_dylib_gpu|NVRTC_DYLIB_GPU PASS CUDA C++ compiled at run time (961 bytes of PTX), words 4096/4096
+nvrtc_dylib_gpu|NVG_LOCK_WAIT lock=guest_fd waits=7 total_us=508 max_us=183
+cublas_dylib_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cublas_dylib_gpu|CUBLAS_DYLIB_GPU PASS sgemm 192x160x224 max err 1.85e-06 (0 bad), saxpy max err 2.00e-06 (0 bad), sdot -1736.1809 vs CPU -1736.1810, dgemm 64 (0 bad)
+cublas_dylib_gpu|NVG_LOCK_WAIT lock=guest_fd waits=9 total_us=9195 max_us=4037
+cuda_libs_gpu.curand|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.curand|CUDA_LIBS curand PASS
+cuda_libs_gpu.curand|NVG_LOCK_WAIT lock=guest_fd waits=4 total_us=466 max_us=159
+cuda_libs_gpu.cufft|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cufft|CUDA_LIBS cufft PASS
+cuda_libs_gpu.cufft|NVG_LOCK_WAIT lock=guest_fd waits=6 total_us=432 max_us=165
+cuda_libs_gpu.cusparse|NVG_LINK op=lookup name=cusparseDestroy version= flags=0x36 ok=1
+cuda_libs_gpu.cusparse|CUDA_LIBS cusparse PASS
+cuda_libs_gpu.cusparse|NVG_LOCK_WAIT lock=guest_fd waits=6 total_us=438 max_us=151
+cuda_libs_gpu.cusolver|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cusolver|CUDA_LIBS cusolver PASS
+cuda_libs_gpu.cusolver|NVG_LOCK_WAIT lock=guest_fd waits=7 total_us=446 max_us=152
+cuda_libs_gpu.npp|NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/Users/u/.nv/ComputeCache/61/c39f8e307fecba5ce5c07bcc9809233e93cee243300dc73e6ad1a333c284ab.bin"
+cuda_libs_gpu.npp|CUDA_LIBS npp PASS
+cuda_libs_gpu.npp|NVG_LOCK_WAIT lock=guest_fd waits=4 total_us=487 max_us=177
+cuda_libs_gpu.nvjpeg|NVG_LINK op=lookup name=nvjpegDestroy version= flags=0x44 ok=1
+cuda_libs_gpu.nvjpeg|CUDA_LIBS nvjpeg PASS
+cuda_libs_gpu.nvjpeg|NVG_LOCK_WAIT lock=guest_fd waits=4 total_us=474 max_us=179
+cuda_libs_gpu.cudnn|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cudnn|CUDA_LIBS cudnn PASS
+cuda_libs_gpu.cudnn|NVG_LOCK_WAIT lock=guest_fd waits=7 total_us=608 max_us=232
+cuda_libs_gpu.cupti|CUPTI api 130001 (headers 130001) on NVIDIA GeForce RTX 5050, compute capability 12.0: that capability supported 1 (rc 0), this card supported 1 (rc 0)
+cuda_libs_gpu.cupti|CUDA_LIBS cupti PASS
+cuda_libs_gpu.cupti|NVG_LOCK_WAIT lock=guest_fd waits=8 total_us=816 max_us=190
+nvml_dylib_gpu|NVG_IOCTL fd=24 request=0xc0104629 rc=0 guest_errno=0
+nvml_dylib_gpu|NVML_DYLIB_GPU PASS NVIDIA GeForce RTX 5050, 8151 MiB, driver 620.85.02
+sdk_axpy_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+sdk_axpy_gpu|CUDA_SDK_GPU PASS kernel compiled by clang on this Mac, 1048576 of 1048576 values right
+sdk_axpy_gpu|NVG_LINK op=lookup name=__cudaUnregisterFatBinary version= flags=0x2b ok=1

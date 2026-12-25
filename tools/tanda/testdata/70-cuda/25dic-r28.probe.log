@@ -1,0 +1,101 @@
+cuInit(0) in 18.1 ms
+RES after_cuInit fds=29 sockets=5 rm_live=45 threads=3 rss_mb=321.7
+cuda-auto module+function (cubin sm_120) in 0.7 ms
+cuda-auto #0: submit -> fence 0.054 ms gpu 0.034 ms
+cuda-auto #1: submit -> fence 0.013 ms gpu 0.008 ms
+cuda-auto #2: submit -> fence 0.012 ms gpu 0.007 ms
+cuda-auto #3: submit -> fence 0.008 ms gpu 0.002 ms
+RT_PROBE CUDA_LATENCY auto PASS words 1024/1024 n=4 cpu_ms p50 0.013 p99 0.054 max 0.054 ge5ms 0 gpu_ms p50 0.008 p99 0.034
+cuda-blocking module+function (cubin sm_120) in 0.4 ms
+cuda-blocking #0: submit -> fence 0.159 ms gpu 0.018 ms
+cuda-blocking #1: submit -> fence 0.241 ms gpu 0.009 ms
+cuda-blocking #2: submit -> fence 0.257 ms gpu 0.009 ms
+cuda-blocking #3: submit -> fence 0.153 ms gpu 0.005 ms
+RT_PROBE CUDA_LATENCY blocking PASS words 1024/1024 n=4 cpu_ms p50 0.241 p99 0.257 max 0.257 ge5ms 0 gpu_ms p50 0.009 p99 0.018
+RES after_cuda fds=29 sockets=5 rm_live=45 threads=3 rss_mb=363.0
+RT_PROBE CUDA_MEM info PASS "NVIDIA GeForce RTX 5050" total 7759 MiB, free 6166 of 7759 MiB
+RT_PROBE CUDA_MEM memset PASS words 1024/1024
+RT_PROBE CUDA_MEM pinned PASS kernel->pinned 1024/1024, pinned->device 1024/1024 in 0.8 ms
+RT_PROBE CUDA_MEM managed PASS words 1024/1024 in 20.3 ms
+RES after_cuda_mem fds=29 sockets=5 rm_live=45 threads=3 rss_mb=379.3
+RES before_api_attrs fds=44 sockets=14 rm_live=75 threads=6 rss_mb=440.0
+cuda api: attrs
+RT_PROBE CUDA_API attrs PASS driver 13050, sm_120, threads/block 1024, uva 1, managed 1, func threads 1024, api 3020, range 12288, memtype 2
+RES before_api_ptx fds=44 sockets=14 rm_live=75 threads=6 rss_mb=440.1
+cuda api: ptx
+RT_PROBE CUDA_API ptx PASS words 1024/1024, JIT in 0.4 ms
+RES before_api_link fds=44 sockets=14 rm_live=75 threads=6 rss_mb=440.1
+cuda api: link
+RT_PROBE CUDA_API link PASS words 1024/1024, linked image 4200 bytes
+RES before_api_ctx fds=44 sockets=14 rm_live=75 threads=6 rss_mb=480.0
+cuda api: ctx
+RT_PROBE CUDA_API ctx PASS two created contexts: words 1024/1024 and 1024/1024, primary current again 1
+RES before_api_streams fds=44 sockets=14 rm_live=75 threads=6 rss_mb=496.8
+cuda api: streams
+RT_PROBE CUDA_API streams PASS 4 streams x 8 launches: words 1024 1024 1024 1024 of 1024, callback hits 1 status 0
+RES before_api_threads fds=44 sockets=14 rm_live=75 threads=7 rss_mb=496.9
+cuda api: threads
+RT_PROBE CUDA_API threads PASS 4 threads x 16 launches: words 1024 1024 1024 1024 of 1024
+RES before_api_hostreg fds=44 sockets=14 rm_live=75 threads=7 rss_mb=497.0
+cuda api: hostreg
+RT_PROBE CUDA_API hostreg PASS kernel->registered 1024/1024, registered->device 1024/1024
+RES before_api_async fds=44 sockets=14 rm_live=75 threads=7 rss_mb=497.0
+cuda api: async
+RT_PROBE CUDA_API async PASS stream-ordered allocation: words 1024/1024
+cuda api: default pool trim: get 0 trim 0
+RES after_api_async_trim fds=44 sockets=14 rm_live=76 threads=7 rss_mb=532.3
+RES before_api_graph fds=44 sockets=14 rm_live=76 threads=7 rss_mb=532.3
+cuda api: graph
+RT_PROBE CUDA_API graph PASS two kernel nodes: words 1024/1024 and 1024/1024, replay 1024/1024
+RES before_api_big fds=44 sockets=14 rm_live=76 threads=7 rss_mb=532.3
+cuda api: big
+RT_PROBE CUDA_API big PASS 1 GiB filled, ends 32/32, free 6038 -> 5014 -> 6038 MiB in 4.5 ms
+RES before_api_errors fds=44 sockets=14 rm_live=76 threads=7 rss_mb=532.3
+cuda api: errors
+RT_PROBE CUDA_API errors PASS 64 TiB alloc = 2, missing function = 500, invalid PTX = 218, kernel afterwards 1024/1024 (rc 0)
+RES before_api_ipc fds=44 sockets=14 rm_live=76 threads=7 rss_mb=532.4
+cuda api: ipc
+RT_PROBE CUDA_API ipc PASS memory handle with 21 non-zero bytes
+RES after_cuda_api fds=29 sockets=5 rm_live=46 threads=3 rss_mb=474.7
+RES vk_device_created fds=32 sockets=5 rm_live=90 threads=8 rss_mb=483.8
+RES before_vk_interop fds=47 sockets=14 rm_live=120 threads=11 rss_mb=556.7
+cuda vk: exportable buffer 4096 bytes (allocation 4096), fd 67
+cuda vk: copy out: submit -> fence 0 in 0.17 ms
+cuda vk: copy in: submit -> fence 0 in 0.07 ms
+RT_PROBE CUDA_VK memory PASS CUDA->Vulkan 1024/1024, Vulkan->CUDA 1024/1024, device pointer 0x335000000
+RES after_vk_memory fds=47 sockets=14 rm_live=122 threads=11 rss_mb=557.2
+cuda vk: wait on CUDA's signal, signal back: submit -> fence 0 in 0.11 ms
+RT_PROBE CUDA_VK semaphore PASS CUDA signal -> Vulkan wait, Vulkan signal -> CUDA wait
+RES after_vk_semaphore fds=47 sockets=14 rm_live=122 threads=11 rss_mb=557.2
+RES after_vk_interop fds=47 sockets=14 rm_live=122 threads=11 rss_mb=557.2
+RES after_vk_buffers_freed fds=47 sockets=14 rm_live=121 threads=11 rss_mb=557.2
+RES after_vk_ctx_release fds=32 sockets=5 rm_live=91 threads=8 rss_mb=499.8
+RES after_cuda_vk fds=29 sockets=5 rm_live=49 threads=4 rss_mb=494.1
+RES vk_device_created_2 fds=32 sockets=5 rm_live=91 threads=8 rss_mb=499.8
+RES before_vk_interop_2 fds=47 sockets=14 rm_live=121 threads=11 rss_mb=569.5
+cuda vk: exportable buffer 4096 bytes (allocation 4096), fd 67
+cuda vk: copy out: submit -> fence 0 in 0.16 ms
+cuda vk: copy in: submit -> fence 0 in 0.08 ms
+RT_PROBE CUDA_VK2 memory PASS CUDA->Vulkan 1024/1024, Vulkan->CUDA 1024/1024, device pointer 0x335000000
+RES after_vk_memory_2 fds=47 sockets=14 rm_live=122 threads=11 rss_mb=569.5
+cuda vk: wait on CUDA's signal, signal back: submit -> fence 0 in 0.11 ms
+RT_PROBE CUDA_VK2 semaphore PASS CUDA signal -> Vulkan wait, Vulkan signal -> CUDA wait
+RES after_vk_semaphore_2 fds=47 sockets=14 rm_live=122 threads=11 rss_mb=569.5
+RES after_vk_interop_2 fds=47 sockets=14 rm_live=122 threads=11 rss_mb=569.5
+RES after_vk_buffers_freed_2 fds=47 sockets=14 rm_live=121 threads=11 rss_mb=569.5
+RES after_vk_ctx_release_2 fds=32 sockets=5 rm_live=91 threads=8 rss_mb=512.1
+RES after_cuda_vk_2 fds=29 sockets=5 rm_live=49 threads=4 rss_mb=506.4
+RT_PROBE CUDA_VK again PASS rm_live 49 -> 49, fds 29 -> 29, threads 4 -> 4
+RT_PROBE OPTIX_PRIMARY_CTX before_retain active=0
+RT_PROBE OPTIX_TRACE PASS pixels 1024/1024 (hits 209, misses 815) launch 0.060 ms, first 0x1 centre 0x100
+RES after_optix_trace_ctx_destroy fds=46 sockets=16 rm_live=83 threads=7 rss_mb=743.1
+RES after_optix_denoise_ctx_create fds=51 sockets=16 rm_live=84 threads=7 rss_mb=790.9
+OPTIX_LOG 2 DENOISER: Unable to load denoiser weights: Could not open optix denoiser weights file /usr/share/nvidia/nvoptix.bin
+RT_PROBE OPTIX_DENOISE REFUSED optixDenoiserCreate = 7990 (OPTIX_ERROR_INTERNAL_ERROR)
+RES after_optix_denoise fds=51 sockets=16 rm_live=84 threads=7 rss_mb=790.9
+RES after_optix_ctx_destroy fds=46 sockets=16 rm_live=83 threads=7 rss_mb=775.0
+RT_PROBE OPTIX_PRIMARY_CTX after_release active=0
+RES after_optix fds=31 sockets=7 rm_live=53 threads=4 rss_mb=713.5
+RES after_optix_settle fds=31 sockets=7 rm_live=53 threads=4 rss_mb=713.5
+RES done fds=25 sockets=7 rm_live=53 threads=3 rss_mb=713.5
+RT_PROBE DONE rc=0

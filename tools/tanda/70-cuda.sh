@@ -82,7 +82,10 @@ if case $PH in *o*) true;; *) false;; esac; then
   case "$l" in *"OPTIX_TRACE PASS"*) c PASS optix "${l#RT_PROBE OPTIX_TRACE }";; *OPTIX_SKIP*) c SKIP optix "${l#RT_PROBE }";; "") c FAIL optix "sin línea OPTIX";; *) c FAIL optix "${l#RT_PROBE }";; esac
   # A probe built without the OptiX headers ran nothing of OptiX: its denoiser and its disk cache have no result.
   case "$l" in *OPTIX_SKIP*) ;; *)
-    l=$(g 'RT_PROBE OPTIX_DENOISE'); case "$l" in *"OPTIX_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; "") c FAIL optix-denoiser "sin línea OPTIX_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; esac
+    # A refusal goes with OptiX's own reason, the error its log callback got: on reinicio28 (25-dic) optixDenoiserCreate
+    # gave 7990 because the driver directory had no nvoptix.bin, the denoiser's weights (/usr/share/nvidia on Linux).
+    l=$(g 'RT_PROBE OPTIX_DENOISE'); ol=$(g 'OPTIX_LOG [12] DENOISER: ' 260); ol=${ol#OPTIX_LOG [12] DENOISER: }
+    case "$l" in *"OPTIX_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; "") c FAIL optix-denoiser "sin línea OPTIX_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }${ol:+; OptiX: $ol}";; esac
     l=$(grep -c 'OPTIX_LOG.*DISKCACHE' "$O/probe.log" 2>/dev/null); [ "${l:-0}" = 0 ] && c PASS optix-cache "sin errores de la caché en disco" || c FAIL optix-cache "$(first "$O/probe.log" 'OPTIX_LOG.*DISKCACHE' 160)";;
   esac
 fi

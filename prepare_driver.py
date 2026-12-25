@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safely extract NVIDIA libraries and GSP firmware from a version-pinned .run archive.
+"""Safely extract NVIDIA libraries, their data files and GSP firmware from a version-pinned .run archive.
 
 Never execute the makeself shell header or any vendor binary. The firmware
 manifest is generated from the extracted bytes and tied to driver_versions.py.
@@ -39,6 +39,13 @@ def candidate(name):
     return library_candidate(name)
 
 
+DATA_FILES={"nvoptix.bin"}   # read by the libraries from /usr/share/nvidia on Linux: the weights of OptiX's denoiser
+
+def data_candidate(name):
+    p=PurePosixPath(name)
+    if p.is_absolute() or ".." in p.parts or len(p.parts)!=1 or p.name not in DATA_FILES: return None
+    return Path(p.name)
+
 def firmware_candidate(name):
     p=PurePosixPath(name)
     if p.is_absolute() or ".." in p.parts or not p.name: return None
@@ -54,12 +61,12 @@ def extract(archive,dest,zstd):
         try:
             with tarfile.open(fileobj=proc.stdout,mode="r|") as tf:
                 for member in tf:
-                    rel=library_candidate(member.name); is_fw=False
+                    rel=library_candidate(member.name); plain=False   # firmware and data: regular files, never links
                     if rel is None:
-                        rel=firmware_candidate(member.name); is_fw=rel is not None
+                        rel=firmware_candidate(member.name) or data_candidate(member.name); plain=rel is not None
                     if rel is None: continue
                     if member.issym():
-                        if is_fw: continue
+                        if plain: continue
                         target=PurePosixPath(member.linkname)
                         if not target.is_absolute() and ".." not in target.parts:
                             links.append((rel,Path(*target.parts)))
