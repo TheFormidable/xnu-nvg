@@ -35,6 +35,8 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 
 Para el paquete posterior a reinicio27: `e8ccaf56` (Brave, segunda parte; cambia el kext NVGA y el bundle; CI en verde, sin validar). Medir antes reinicio27 y luego éste con `tools/pestanas/traza.sh` gpu y ganesh frente a `k1-results/brave-fps-r26`; no debe salir «NVGA without the state of several planes», sin cuadros negros ni Xid.
 
+También para el posterior a reinicio27: `d08efbcd` (air2nvvm, tile shading con MSAA 2x; en la tarjeta sin instalar: `nvgmetal_tile` 6/6 y `mpslanczos` PASS).
+
 Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en negro; el ratón USB no siempre vuelve al despertar. CUDA y Basalt en pausa.
 
 ## Comprobado en reinicio26 (24-dic)
