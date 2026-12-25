@@ -107,7 +107,9 @@ Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safa
 ## Esperan una decisión de Isaac
 
 Licencia, publicar la v0.1.0, identidad visual, purga de las capturas en GitHub Support, traer o no la prueba de
-`chatgpt/reflex2-desktop` (si la rama se borró, se da por cerrado) e instalar en el disco interno (tras un reinicio que salga bien).
+`chatgpt/reflex2-desktop` (si la rama se borró, se da por cerrado).
+
+Disco interno: arranque **verificado por Isaac** (25-dic); guarda otro disco sin boot-args ni driver solo para rescate ante un fallo grave.
 
 También: borrar las ramas `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (ya traído lo útil), crear el repositorio recopilatorio de motores y lo de «Dar visibilidad al driver».
 
