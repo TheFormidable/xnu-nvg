@@ -47,14 +47,16 @@ Volver a reinicio27 (o `~/Desktop/volver27.command`):
 
 **Arrancado 25-dic.** Base PASS (binarios, boot-args, sin Xid). Pantallas **FAIL**: el bit de modo por omisión solo lo lleva la copia HDR10, no el id 1 (`k1-results/reinicio28-post`).
 
-## Para reinicio29 (sin compilar)
+## reinicio29, compilado sin instalar (desde `d4ba3173`, 33/33; `k1-results/reinicio29-pre`)
 
 | commit | qué | cómo se comprueba |
 |---|---|---|
 | `ee712a87` | Pantallas + HDR: el driver lista sus propios modos HDR10 en vez de anunciarlo en IOFBTimingRange | `hdr.sh ver` sin «NO admite HDR»; Ajustes → Pantallas carga; `hdr.sh` enciende y el registro no dice «refused» |
 | `tools/reinicio.sh ... recuperar` | deja la recuperación activada al instalar | la última, con Isaac: `sh ~/xnu-nvg-work/recuperacion.sh probar` |
 
-Instalar: `tools/reinicio.sh instalar reinicio29 reinicio28 hdr recuperar`. En reinicio28 la recuperación no estaba: Isaac había corrido `quitar` antes de instalar.
+Instalar: `tools/reinicio.sh instalar reinicio29 reinicio28 hdr recuperar`. Volver: `~/Desktop/volver28.command`.
+
+Al arrancar: (1) base y errores, sin abrir apps; (2) Isaac abre Ajustes → Pantallas; (3) `tools/pruebas/hdr.sh`; (4) cuadros negros de Strata, si salen; (5) la última, con Isaac: `sh ~/xnu-nvg-work/recuperacion.sh probar` (no `activar`, no tocar env.txt). En reinicio28 la recuperación no estaba: Isaac había corrido `quitar` antes de instalar.
 
 ## Al arrancar, en orden
 
