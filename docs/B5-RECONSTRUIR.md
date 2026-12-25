@@ -89,10 +89,16 @@ Ahora (`metal/core/nvg_args.c`, «B5: the app's no-copy buffers on a rebuilt dev
   sin capture replay, sigue rechazando la reconstrucción.
 - Crear y soltar buffers sin copia pasa por la compuerta.
 - En la nube: `test_textures` 767/0 (buffer sin copia, textura sobre otra importación, dos reconstrucciones, lo que la
-  app escribe después de la pérdida) y `rebuild_core_probe` 30/0. **En la tarjeta: pendiente** (sonda sin fallo
-  provocado, con y sin `NVG_NOCOPY_REPLAY=0`), y WindowServer con fallo real sigue sin validar físicamente.
+  app escribe después de la pérdida) y `rebuild_core_probe` 30/0.
+- **En la tarjeta (RTX 5050, reinicio27, runtime instalado, sin fallo provocado, `k1-results/b5-nocopy-20261225`)**:
+  `rebuild_core_probe` 39/39 con capture replay (4f729f9cd): el driver da la dirección de captura en la memoria
+  (la del buffer es 0), y los tres buffers sin copia vuelven a su misma dirección de GPU en las dos reconstrucciones,
+  también el que tiene la dirección «nombrada»; la GPU lee las páginas de la app por ellos y por la textura.
+  Con `NVG_NOCOPY_REPLAY=0`, 38/38: las direcciones cambian y todo lo demás igual. 0 Xid.
+  **WindowServer con fallo real sigue sin validar físicamente.**
 
-Pendiente de medir en la tarjeta (la línea «device rebuilt» lo dice: «handle values seen before»): si el driver vuelve a
-dar valores de handle de un dispositivo anterior. La tabla `rmem` busca por clave (el handle del primer dispositivo) y
-un handle nuevo con el valor de una clave viva se confundiría con ella. En lavapipe sale 0.
+Medido también (línea «device rebuilt», «handle values seen before»): el driver no volvió a dar valores de handle de un
+dispositivo anterior (0 en la tarjeta y en lavapipe, sonda de 6 memorias). Importa porque la tabla `rmem` busca por
+clave (el handle del primer dispositivo) y un handle nuevo con el valor de una clave viva se confundiría con ella; sin
+medir en un proceso largo.
 
