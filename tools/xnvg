@@ -210,6 +210,8 @@ instalar() {
     fi
     rm -f "$d/BOOT-WITH"; [ -z "$con_hidpi" ] || echo "nvgfbhidpi=1 nvgfbhdr=1" > "$d/BOOT-WITH"
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
+    if [ -f "$d/BOOT-WITH" ]; then bash "$X/tools/install/nvg-hdr-override.sh" install || exit 1
+    else bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null; fi
     if [ -d "$d/nvgrm" ] && [ ! -f "$d/AMFI-OFF" ]; then "$X/tools/install/b2_usb.sh" "$V_EFI" || exit 1; fi
     if [ -f "$X/build/libnvg_vkapps.dylib" ]; then "$X/tools/vulkan-apps.sh" --install || exit 1; fi
   } 2>&1 | tee "$log"
@@ -235,6 +237,7 @@ volver() {
     rm -f "$u/EFI/OC/xnvg-profile.txt"; [ ! -f "$bk/xnvg-profile.txt" ] || cp "$bk/xnvg-profile.txt" "$u/EFI/OC/"
   fi
   [ "$(sed -n 's/^vkapps=//p' "$ST")" != nuevo ] || [ ! -f /Library/GPUBundles/libnvg_vkapps.dylib ] || "$X/tools/vulkan-apps.sh" --remove
+  bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null
   mv "$ST" "$ST.anterior"; echo "${G}XNVG VUELTA ATRÁS HECHA.${N} Reinicia."
 }
 
@@ -260,6 +263,7 @@ quitar() {
     else echo "CUDA sigue en $UH/xnu-nvg-motores."; fi
   fi
   [ ! -f "$X/tools/install/nvg-audio.sh" ] || bash "$X/tools/install/nvg-audio.sh" remove >/dev/null || queda "el encendido del audio HDMI sigue"
+  [ ! -f "$X/tools/install/nvg-hdr-override.sh" ] || bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null || queda "el ajuste HDR del monitor sigue"
   if [ $mal = 0 ]; then   # only then: after a partial removal the command, the firmware and the state stay, to retry
     rm -rf "$S/firmware" "$S/tandas"   # NVIDIA's files and the prepared copies: the installer gets them again
     pkgutil --forget org.theformidable.xnu-nvg >/dev/null 2>&1 || true

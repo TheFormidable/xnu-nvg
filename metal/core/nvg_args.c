@@ -1,5 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #define _POSIX_C_SOURCE 200809L   /* clock_gettime (nvg_queue.h) */
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE 1        /* mach_vm_remap (nocopy_keep) */
+#else
+#define _GNU_SOURCE 1             /* mremap (nocopy_keep) */
+#endif
 /* nvg-core, package "argumentos" (nvg_args.h). */
 #include "nvg_args.h"
 #include "nvg_device_internal.h"
@@ -8,6 +13,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#else
+#include <sys/mman.h>
+#endif
 
 
 /* ==== per-device state (slot NVG_EXT_ARGS) ========================================================================== */
@@ -18,10 +29,11 @@ struct space {                     /* one index space of the heap: 1..limit, fre
 /* a no-copy buffer's import (nvg_args_buffer_nocopy) */
 struct nvg_nocopy {
     VkDeviceMemory memory; void (*done)(void *); void *ctx; int internal;
-    /* B5: what makes it again on a rebuilt device (the app's pages are still the app's: only the import went) */
+    /* B5: what makes it again on a rebuilt device (only the import went with the lost one) */
     struct nvg_nocopy *next, **link;   /* args_dev.nocopies, under nmu; link NULL: not listed (a package's own, or going) */
     struct nvg_buffer *b;
     void *p; uint64_t length;
+    void *keep;                    /* the core's own second mapping of those pages (nocopy_keep), NULL without one */
     uint64_t mem_capture;          /* the import's opaque capture address. A driver answers it for the memory, for the
                                     * buffer (nvg_buffer.capture) or for both: both 0 is an import without capture replay */
     uint64_t old;                  /* its handle on the lost device: what the textures over it were bound to */
@@ -936,6 +948,37 @@ int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const 
 }
 
 /* ==== no-copy buffers ================================================================================================ */
+/* B5: the core's own second mapping of a no-copy buffer's pages, kept from the day the buffer is made. An import names
+ * its pages by their address, and that address is the app's to give away: SkyLight lets go of the memory of its stand-in
+ * buffers while the buffer object still lives. The lost device's import held the pages themselves; a rebuilt device
+ * asked for the same address finds whatever is there now (reinicio30, 25-dic: a mapping of the facade, so the import was
+ * refused and the whole rebuild with it). The second mapping shares the same pages, never a copy, and is this core's
+ * until the buffer goes: a rebuilt device imports from it exactly what the lost one had. NULL where the host cannot
+ * share the range or places it off the import's alignment: the rebuild then imports from the app's address. */
+#ifdef __APPLE__
+static void *nocopy_keep(void *p, uint64_t length, uint64_t al)
+{
+    mach_vm_address_t at = 0;
+    vm_prot_t cur = 0, max = 0;
+    if (mach_vm_remap(mach_task_self(), &at, length, al - 1, VM_FLAGS_ANYWHERE, mach_task_self(), (mach_vm_address_t)(uintptr_t)p,
+                      FALSE, &cur, &max, VM_INHERIT_NONE) != KERN_SUCCESS) return NULL;
+    if (!(cur & VM_PROT_READ) || !(cur & VM_PROT_WRITE) || (at % al)) { (void)mach_vm_deallocate(mach_task_self(), at, length); return NULL; }
+    return (void *)(uintptr_t)at;
+}
+static void nocopy_unkeep(void *k, uint64_t length)
+{
+    if (k) (void)mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)(uintptr_t)k, length);
+}
+#else
+static void *nocopy_keep(void *p, uint64_t length, uint64_t al)
+{
+    void *k = mremap(p, 0, (size_t)length, MREMAP_MAYMOVE);   /* a second mapping: of shared pages only (private ones: EINVAL) */
+    if (k == MAP_FAILED) return NULL;
+    if ((uintptr_t)k % al) { (void)munmap(k, (size_t)length); return NULL; }
+    return k;
+}
+static void nocopy_unkeep(void *k, uint64_t length) { if (k) (void)munmap(k, (size_t)length); }
+#endif
 static void nocopy_unlist(struct args_dev *a, struct nvg_nocopy *n)
 {
     pthread_mutex_lock(&a->nmu);
@@ -947,6 +990,7 @@ static void nocopy_free(struct nvg_device *d, void *arg)
 {
     struct nvg_nocopy *n = arg;
     d->vk.FreeMemory(d->dev, n->memory, NULL);
+    nocopy_unkeep(n->keep, n->length);
     if (n->done) n->done(n->ctx);   /* the app's deallocator: its pages are no longer the GPU's */
     free(n);
 }
@@ -976,6 +1020,7 @@ void nvg_args_nocopy_internal(struct nvg_device *d, struct nvg_nocopy *nc)
     if (!nc || nc->internal) return;
     nc->internal = 1;
     if (a) { atomic_fetch_sub(&a->nocopy_live, 1); nocopy_unlist(a, nc); }
+    nocopy_unkeep(nc->keep, nc->length); nc->keep = NULL;   /* its owner imports the pages again from where they are then */
 }
 /* The import of the pages at p and a buffer bound to it. replay: with capture replay (B5), so that a rebuilt device can
  * make both again at the same GPU address: there m_capture and b_capture are the addresses the first ones answered, 0 for
@@ -1127,6 +1172,7 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
         return r;
     }
     n->b = b; n->p = p; n->length = length;
+    if (d->recover) n->keep = nocopy_keep(p, length, al);   /* only a device that rebuilds imports twice */
     pthread_mutex_lock(&a->nmu);
     n->next = a->nocopies; n->link = &a->nocopies;
     if (n->next) n->next->link = &n->next;
@@ -1138,8 +1184,9 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
     return 0;
 }
 /* ---- B5: the app's no-copy buffers on a rebuilt device ---------------------------------------------------------------- *
- * The pages are the app's and stay where they are: only their import and the buffer over it belonged to the lost device.
- * detach frees each import (the core destroys the buffers with its own); attach imports the same pages and makes the
+ * The pages are the app's: only their import and the buffer over it belonged to the lost device.
+ * detach frees each import (the core destroys the buffers with its own); attach imports the same pages (through the
+ * core's own mapping of them, nocopy_keep: the app's address is only where they were) and makes the
  * buffer again, at the same GPU address when both were made with capture replay; finish has the textures package make
  * again the images that were bound to an import (newTextureWithBytesNoCopy, a texture over a no-copy buffer).
  * Without capture replay the buffer answers a new address: nothing the device keeps names the old one (bindings are
@@ -1156,7 +1203,7 @@ static void nocopy_detach(struct nvg_device *d, struct args_dev *a)
 }
 static int nocopy_attach(struct nvg_device *d, struct args_dev *a)
 {
-    unsigned made = 0, moved = 0;
+    unsigned made = 0, moved = 0, kept = 0;
     int bad = 0;
     char why[200];
     pthread_mutex_lock(&a->nmu);
@@ -1166,10 +1213,16 @@ static int nocopy_attach(struct nvg_device *d, struct args_dev *a)
         uint32_t type = 0;
         int replayed = 0;
         VkBuffer nb; VkDeviceMemory nm;
-        if (nocopy_make_any(d, a, n->p, n->length, n->mem_capture, b->capture, want, &nb, &nm, &type, &replayed, why, sizeof why)) {
+        /* from the core's own mapping of the pages (nocopy_keep): the app's address may hold something else by now */
+        void *from = n->keep ? n->keep : n->p;
+        VkResult r = nocopy_make_any(d, a, from, n->length, n->mem_capture, b->capture, want, &nb, &nm, &type, &replayed, why, sizeof why);
+        if (r && from != n->p)
+            r = nocopy_make_any(d, a, from = n->p, n->length, n->mem_capture, b->capture, want, &nb, &nm, &type, &replayed, why, sizeof why);
+        if (r) {
             fprintf(stderr, "nvg: rebuild: a no-copy buffer of %llu bytes was not imported again: %s\n", (unsigned long long)n->length, why);
             bad = 1; break;
         }
+        if (from != n->p) kept++;
         VkBufferDeviceAddressInfo bai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, nb };
         const VkDeviceAddress at = d->vk.GetBufferDeviceAddress(d->dev, &bai);
         if (at != b->address) {
@@ -1189,7 +1242,9 @@ static int nocopy_attach(struct nvg_device *d, struct args_dev *a)
         made++;
     }
     pthread_mutex_unlock(&a->nmu);
-    if (made || bad) fprintf(stderr, "nvg: rebuild: %u no-copy buffers imported again, %u at a new GPU address%s\n", made, moved, bad ? " (failed)" : "");
+    if (made || bad)
+        fprintf(stderr, "nvg: rebuild: %u no-copy buffers imported again (%u from the core's own mapping of their pages), %u at a new "
+                "GPU address%s\n", made, kept, moved, bad ? " (failed)" : "");
     return bad ? -1 : 0;
 }
 int nvg_tex_rebind_memory(struct nvg_device *d, uint64_t was, VkDeviceMemory memory) __attribute__((weak));

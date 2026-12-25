@@ -1,0 +1,7 @@
+CHECK FAIL primera pasada: reinicio.sh (aa4c5b84) esperaba dlssg/present en la raíz de vendor-local; arreglado en 8a2176fa (vendor-local/DRV y gemelo .nvgx)
+CHECK PASS compilar reinicio32 desde 8a2176fa (lleva aaef035, d1efc989, aa4c5b84), base reinicio30 (4fd2c2c4): REINICIO PASS, SHA256SUMS 35/35
+CHECK PASS bundle: nvoptix.bin fe7293e0 66076228 B; libnvidia-ngx-dlssg.so.310.9.16 574839ca (+ .nvgx); libnvidia-present.so.620.85.02 18afc09a (+ .nvgx); sonda NGX df3b9da9
+CHECK PASS manifiestos nvg-optional-dlssg (bd169044) y nvg-optional-nvpresent (e6ba3f6a)
+CHECK INFO libnvg_vkpresent.dylib f042c797 y nvg_vkpresent.json b1ac53bf (GLOBAL, 1.3.0) no van en el paquete: los instala vulkan-apps.sh --install desde wt-diario/build (reinicio.sh línea 106)
+CHECK INFO sin vtplugin (metal/video igual desde 4fd2c2c4): queda c756f497
+CHECK PASS ~/Desktop/volver30.command ahora: instalar reinicio32 reinicio30 vuelta; sintaxis OK, no ejecutado

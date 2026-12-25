@@ -398,9 +398,14 @@ static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
     }assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&((a->flags==24&&!a->flags2)||(a->flags==0x118&&a->flags2==2)||((a->flags==0x130||a->flags==0x30)&&!a->flags2)));
     worker_dma_binds++;a->dma_offset=0x8000000;a->status=0;return 0;
 }
-static unsigned sparse_unmaps,sparse_ranges;
+static unsigned sparse_unmaps,sparse_ranges,untracked_unmaps;
 static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
     (void)p;
+    if(!a->memory&&!a->size&&((a->dma==0x9abd&&a->dma_offset==0x7f001000)||(a->dma==0x9ac4&&a->dma_offset==0x10000000)||(a->dma==0x9ac1&&a->dma_offset==0x9010000))){
+        /* NVOS47 by offset alone, where no mapping starts: RM's answer (rs_server.c serverInterUnmapInternal) */
+        assert(c==17&&a->root==0x1234&&a->device==0x6789&&!a->flags);
+        untracked_unmaps++;a->status=0x57;return 0;
+    }
     if(a->dma==0x9acd){
         assert(c==17&&a->memory==0x7777&&a->dma_offset==0x17000000&&!a->flags&&a->size==0x4000);
         gl_unbinds++;a->status=0;return 0;
@@ -431,7 +436,13 @@ static int worker_unbind(void *p,uintptr_t c,struct nvg_dma_unmap *a){
     if(a->dma==0x9ac4){assert(c==17&&a->root==0x1234&&a->device==0x6789&&!a->memory&&!a->flags&&a->dma_offset==0x10010000&&a->size==0x20000);sparse_unmaps++;a->status=0;return 0;}assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->dma_offset==0x8000000&&!a->flags);
     worker_dma_unbinds++;a->status=0;return 0;
 }
+static unsigned osdesc27;
 static int heap(void *p,uintptr_t c,struct nvg_heap32 *a){
+    if(a->function==NVG_HEAP32_ALLOC_OS_DESCRIPTOR){   /* NVOS32 AllocOsDesc: the process's own pages, named by their address */
+        assert(c==17&&a->root==0x1234&&a->parent==0x6789&&!a->vaspace&&a->data.osdesc.memory==0x7171&&a->data.osdesc.flags==0x4000&&
+               a->data.osdesc.descriptor==(uintptr_t)heap_map_fixture&&a->data.osdesc.limit==0xfff);
+        osdesc27++;a->status=0;return 0;
+    }
     if(a->data.alloc.memory==0x8e8eu){   /* R8: a physical form no profile lists goes to RM as asked */
         assert(a->function==2&&!a->vaspace&&a->data.alloc.flags==0x4105u&&a->data.alloc.attr==0x1a800000u&&a->data.alloc.attr2==0x10u&&
                a->data.alloc.size==0x30000&&a->data.alloc.alignment==0x10000&&!a->data.alloc.type);
@@ -1623,8 +1634,6 @@ int main(void){
             dm.flags=0x30;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)==-1&&*e==95&&!worker_dma_binds);
             dm.flags=0x130;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)==-1&&*e==95&&!worker_dma_binds);
             dm.flags=24;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&dm)&&!dm.status&&dm.dma_offset==0x8000000&&worker_dma_binds==1);
-            struct nvg_rm_free pinned={.root=a.object,.parent=dc.object,.object=1};
-            assert(nvg_guest_root_free(c,&pinned)==-1&&*e==16);
             struct nvg_dma_unmap du={.root=a.object,.device=dc.object,.dma=0x9ac0,.memory=1,.dma_offset=dm.dma_offset};
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&du)&&!du.status&&worker_dma_unbinds==1);
             {   /* R10: a second bind into the same ordinary VA reaches RM; an overlap of ours stays EBUSY */
@@ -1637,9 +1646,27 @@ int main(void){
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&u2)&&!u2.status&&r10_unbinds==1);
                 assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&b2)&&!b2.status&&r10_binds==3);   /* left bound: freeing the VA unbinds both */
             }
-            puts("RM_WORKER_MULTI_HEAP_DMA_FIXTURE PASS: native typed bind, exact ownership, pinned physical object and unbind");
+            puts("RM_WORKER_MULTI_HEAP_DMA_FIXTURE PASS: native typed bind, exact ownership and unbind");
             for(unsigned k=0;k<2;k++){
                 struct nvg_rm_free pf={.root=a.object,.parent=dc.object,.object=1+k},vf2={.root=a.object,.parent=dc.object,.object=0x9ac0+k};
+                if(k==1){
+                    /* RM frees a memory that is still mapped into a VA after unmapping those mappings itself (resserv
+                     * 620.85.02 clientFreeResource_IMPL, _clientUnmapInterBackRefMappings); the ICD frees memory first
+                     * when it tears down a lost device (WindowServer on reinicio30: 34 frees refused EBUSY). Memory 2 is
+                     * the VA's first bind and a further one: both are unbound through RM, then it is freed. */
+                    assert(r10_unbinds==1);
+                    assert(!nvg_guest_root_free(c,&pf)&&!pf.status&&r10_unbinds==3);
+                    assert(!nvg_guest_root_free(c,&pf)&&pf.status==0x57);   /* gone: NV_ERR_OBJECT_NOT_FOUND, as RM */
+                    {   /* and the ICD's late unmap of one of those binds, by its offset alone: RM answers, not us */
+                        struct nvg_dma_unmap late={.root=a.object,.device=dc.object,.dma=0x9ac1,.dma_offset=0x9010000};
+                        const unsigned u0=untracked_unmaps;
+                        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&late)&&late.status==0x57&&untracked_unmaps==u0+1&&r10_unbinds==3);
+                        late.memory=2;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&late)==-1&&*e==22&&untracked_unmaps==u0+1);   /* a named memory that is not bound there stays ours to refuse */
+                    }
+                    assert(!nvg_guest_root_free(c,&vf2)&&!vf2.status&&r10_unbinds==3);   /* the VA had nothing left to unbind */
+                    puts("RM_WORKER_FREE_BOUND_MEMORY_FIXTURE PASS: a memory still bound into a VA is unbound through RM (first and further bind) and freed, as RM frees it");
+                    continue;
+                }
                 assert(!nvg_guest_root_free(c,&vf2)&&!vf2.status);assert(!nvg_guest_root_free(c,&pf)&&!pf.status);
             }
             assert(r10_unbinds==3);
@@ -1779,7 +1806,6 @@ int main(void){
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&idm)&&!idm.status&&idm.dma_offset==0x8000000&&worker_dma_binds==2);
             struct nvg_rm_free ihf={.root=a.object,.parent=dc.object,.object=ih.data.alloc.memory};
             struct nvg_rm_free ipf={.root=a.object,.parent=dc.object,.object=1};
-            assert(nvg_guest_root_free(c,&ipf)==-1&&*e==16);
             struct nvg_dma_unmap idu={.root=a.object,.device=dc.object,.dma=ih.data.alloc.memory,.memory=2,.dma_offset=idm.dma_offset};
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&idu)==-1&&*e==22);
             idu.memory=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&idu)&&!idu.status&&worker_dma_unbinds==2);
@@ -1844,8 +1870,6 @@ int main(void){
                 /* with the bind in place: the ICD's depth form, a range that cuts the bind at 0x10000000 in two stays refused (EBUSY) */
                 {struct nvg_dma_unmap cut={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10000800,.size=0x10000};
                  assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&cut)==-1&&*e==16&&sparse_ranges==3);}
-                struct nvg_rm_free pinned={.root=a.object,.parent=dc.object,.object=2};
-                assert(nvg_guest_root_free(c,&pinned)==-1&&*e==16);
                 struct nvg_dma_map sf=sm;sf.flags=0x8008;sf.dma_offset=0x10000000;
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&sf)==-1&&*e==16);
                 sf.dma_offset=0x10000000+0x2000000;assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&sf)==-1&&*e==95);
@@ -1874,12 +1898,29 @@ int main(void){
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&po)&&!po.status&&po.dma_offset==0x10000000&&sparse_binds==3);
                     struct nvg_dma_map p8=po;p8.offset=0x20000;p8.length=0x20000;p8.flags=0x8008;p8.dma_offset=0x10020000;
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&p8)&&!p8.status&&p8.dma_offset==0x10020000&&sparse_binds==4);
-                    struct nvg_rm_free busy={.root=a.object,.parent=dc.object,.object=2};
-                    assert(nvg_guest_root_free(c,&busy)==-1&&*e==16);                               /* still pinned */
                     struct nvg_dma_unmap pu={.root=a.object,.device=dc.object,.dma=0x9ac4,.dma_offset=0x10000000};
                     assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&pu)&&!pu.status&&sparse_unbinds==3);
                     pu.dma_offset=0x10020000;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&pu)&&!pu.status&&sparse_unbinds==4);
                     puts("RM_WORKER_ICD_SPARSE_PHYS_OFFSET_FIXTURE PASS: a 64 KiB-granular range of the physical memory (depth@128 and msaa-8 forms) binds and unbinds; off-grid, at or past the end, overflow refused");
+                    {
+                        /* The memory freed while still bound into the reservation (the ICD's teardown of a lost device,
+                         * WindowServer on reinicio30: "reason=sparse", EBUSY, 34 times). RM unmaps a freed memory's
+                         * mappings itself (resserv clientFreeResource_IMPL): both binds are unbound through RM in their
+                         * single-unmap form, then the memory is freed; the reservation stays. The ICD's late unmap of
+                         * a bind by its offset alone is then RM's to answer. */
+                        struct nvg_dma_map again=po;again.status=0;again.dma_offset=0;
+                        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&again)&&!again.status&&again.dma_offset==0x10000000&&sparse_binds==5);
+                        again=p8;again.status=0;assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_MAP,&again)&&!again.status&&again.dma_offset==0x10020000&&sparse_binds==6);
+                        struct nvg_rm_free bound={.root=a.object,.parent=dc.object,.object=2};
+                        const unsigned u0=untracked_unmaps;
+                        assert(!nvg_guest_root_free(c,&bound)&&!bound.status&&sparse_unbinds==6);
+                        assert(!nvg_guest_root_free(c,&bound)&&bound.status==0x57);
+                        pu.dma_offset=0x10000000;pu.status=0;
+                        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DMA_UNMAP,&pu)&&pu.status==0x57&&untracked_unmaps==u0+1&&sparse_unbinds==6);
+                        assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_HEAP32,&spp)&&!spp.status);   /* allocated again for what follows */
+                        sparse_unbinds=4;sparse_binds=4;
+                        puts("RM_WORKER_FREE_SPARSE_BOUND_MEMORY_FIXTURE PASS: a memory still bound into a sparse reservation is unbound through RM and freed, as RM frees it; the late offset-only unmap is RM's to answer");
+                    }
                 }
                 puts("RM_WORKER_ICD_SPARSE_BIND_FIXTURE PASS: whole owned memory into sparse reservation, RM/fixed offsets in range, overlap and flag refusal, 4KB/BOTH page size refused, misaligned RM reply rolled back with root still usable, pinned memory, exact unbind, ranged teardown unmap of whole binds");
                 puts("RM_WORKER_ICD_ALIGNED_VA_FIXTURE PASS: 64KiB-aligned 0xaa800000/attr2 5 VA in owned range, 512-byte variant refused");
@@ -2895,6 +2936,23 @@ int main(void){
             w.offset=0x40000;w.length=0x10000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)==-1&&*e==95);
             w.offset=0x30000;w.length=0x20000;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)==-1&&*e==95&&map_starts==before);
             w.offset=0x10000;w.length=0x10000;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_MAP_MEMORY_FD,&w)&&!w.status&&map_starts==before+1);
+            {   /* NVOS32 function 27 (an import of host pages by their address) is refused over a mapping of the facade
+                 * while its CPU side lives, and no longer once the guest's munmap has ended it: the record keeps the
+                 * address until RM's unmap, but the range is free by then and can hold the app's own pages
+                 * (WindowServer on reinicio30, 25-dic: NVG_OSDESC_REFUSED reason=facade_mapping) */
+                uint64_t wa=0;assert(!nvg_guest_map_claim(wf,0x10000,3,1,0,&wa)&&wa==(uintptr_t)heap_map_fixture);
+                struct nvg_heap32 od={.root=oroot.object,.parent=oda.object,.function=NVG_HEAP32_ALLOC_OS_DESCRIPTOR};
+                od.data.osdesc=(struct nvg_heap_osdesc){.memory=0x7171,.flags=0x4000,.descriptor=wa,.limit=0xfff};
+                const struct nvg_heap32 od0=od;
+                assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&od)==-1&&*e==22&&!osdesc27);
+                const unsigned ce=map_cpu_ends,re=map_rm_ends;
+                assert(!nvg_guest_map_munmap(wa,0x10000)&&map_cpu_ends==ce+1&&map_rm_ends==re);
+                od=od0;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&od)&&!od.status&&osdesc27==1&&od.data.osdesc.memory==0x7171);
+                od=od0;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_HEAP32,&od)==-1&&*e==22&&osdesc27==1);   /* handle taken */
+                struct nvg_rm_free of27={.root=oroot.object,.parent=oda.object,.object=0x7171};
+                assert(!nvg_guest_root_free(oc,&of27)&&!of27.status);
+                puts("RM_OS_DESCRIPTOR_HEAP32_FIXTURE PASS: function 27 refused over a live mapping of the facade, accepted once its CPU side ended, tracked and freed");
+            }
             struct nvg_linux_unmap_mem wu={.root=w.root,.device=w.device,.memory=w.memory,.linear=NVG_WORKER_MAP_OFFSET};
             assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_UNMAP_MEMORY,&wu)&&!wu.status);
             assert(!nvg_guest_close(wf));
@@ -3214,6 +3272,14 @@ int main(void){
                         assert(nvg_guest_root_free(oc,&lf)==-1&&*e==16);
                         struct nvg_dma_unmap eu={.root=oroot.object,.device=oda.object,.dma=channel_la.object,.memory=0xfade1303,.dma_offset=0x7f001000};
                         assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_UNMAP,&eu)==-1&&*e==22);
+                        {   /* by offset alone, where nothing of ours starts (WindowServer on reinicio30: dma_offset
+                             * 0x12037f000, memory 0, size 0, refused EINVAL): RM answers NV_ERR_OBJECT_NOT_FOUND */
+                            struct nvg_dma_unmap late={.root=oroot.object,.device=oda.object,.dma=channel_la.object,.dma_offset=0x7f001000};
+                            const unsigned u0=untracked_unmaps;
+                            assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_UNMAP,&late)&&late.status==0x57&&untracked_unmaps==u0+1&&!engine_unmaps);
+                            late.flags=1;assert(nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_UNMAP,&late)==-1&&*e==22&&untracked_unmaps==u0+1);
+                            puts("RM_WORKER_DMA_UNMAP_UNTRACKED_FIXTURE PASS: an offset-only unmap where no mapping of ours starts goes to RM as asked and RM's status comes back");
+                        }
                         eu.dma_offset=0x7f000000;assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_UNMAP,&eu)&&!eu.status&&engine_unmaps==1);
                         /* Mapped again and left for the channel's teardown. */
                         assert(!nvg_guest_ioctl_abi(oc,NVG_IOCTL_DMA_MAP,&em)&&!em.status&&engine_maps==2);

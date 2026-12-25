@@ -1441,7 +1441,7 @@ API int nvg_ngx_probe_fg_release(void) { return releaseRun(K_FG, "DLSS FG"); }
 namespace {
 pthread_mutex_t mfxMu = PTHREAD_MUTEX_INITIALIZER;
 struct MfxLock { MfxLock() { pthread_mutex_lock(&mfxMu); } ~MfxLock() { pthread_mutex_unlock(&mfxMu); } };
-struct MfxFeature { NVSDK_NGX_Handle *h = nullptr; NVSDK_NGX_Parameter *params = nullptr; nvg_ngx_create c; };
+struct MfxFeature { NVSDK_NGX_Handle *h = nullptr; NVSDK_NGX_Parameter *params = nullptr; nvg_ngx_create c; bool fg = false; };
 
 NVSDK_NGX_Resource_VK mfxRes(const nvg_ngx_res &r, bool rw) {
     VkImageSubresourceRange rng = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
@@ -1554,7 +1554,7 @@ API int nvg_ngx_probe_mfx_create(VkCommandBuffer cmd, const nvg_ngx_create *c, v
 API int nvg_ngx_probe_mfx_evaluate(VkCommandBuffer cmd, void *feature, const nvg_ngx_eval *e) {
     MfxLock l;
     MfxFeature *f = (MfxFeature *)feature;
-    if (!f || !f->h || !e || !e->color.image || !e->motion.image || !e->depth.image || !e->output.image)
+    if (!f || f->fg || !f->h || !e || !e->color.image || !e->motion.image || !e->depth.image || !e->output.image)
         return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
     NVSDK_NGX_Resource_VK color = mfxRes(e->color, false), depth = mfxRes(e->depth, false), mv = mfxRes(e->motion, false);
     NVSDK_NGX_Resource_VK out = mfxRes(e->output, true), expo = mfxRes(e->exposure, false), bias = mfxRes(e->bias, false);
@@ -1604,5 +1604,95 @@ API int nvg_ngx_probe_mfx_release(void *feature) {
     NVSDK_NGX_Result r = f->h ? NVSDK_NGX_VULKAN_ReleaseFeature(f->h) : NVSDK_NGX_Result_Success;
     if (f->params) NVSDK_NGX_VULKAN_DestroyParameters(f->params);
     delete f;
+    return (int)r;
+}
+
+// ---- v5: DLSS Frame Generation on the app's images --------------------------------------------------------------------
+API int nvg_ngx_probe_mfx_fg_available(unsigned *multi_max) {
+    int a = 0; unsigned m = 0;
+    int r = nvg_ngx_probe_fg_caps(&a, nullptr, nullptr, nullptr, &m);
+    if (multi_max) *multi_max = m ? m : 1;
+    return r == (int)NVSDK_NGX_Result_Success && a == 1;
+}
+
+API int nvg_ngx_probe_mfx_fg_create(VkCommandBuffer cmd, const nvg_ngx_fg_create *c, void **feature) {
+    MfxLock l;
+    if (!feature || !c || !c->w || !c->h || !c->in_w || !c->in_h) return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
+    *feature = nullptr;
+    if (!g.inited) return (int)NVSDK_NGX_Result_FAIL_NotInitialized;
+    MfxFeature *f = new (std::nothrow) MfxFeature;
+    if (!f) return (int)NVSDK_NGX_Result_FAIL_OutOfGPUMemory;
+    f->fg = true;
+    NVSDK_NGX_Result r = NVSDK_NGX_VULKAN_AllocateParameters(&f->params);
+    if (NVSDK_NGX_FAILED(r)) { delete f; return (int)r; }
+    NVSDK_NGX_Parameter *p = f->params;
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_Parameter_CreationNodeMask, 1);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_Parameter_VisibilityNodeMask, 1);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_Parameter_Width, c->w);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_Parameter_Height, c->h);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_DLSSG_Parameter_Width, c->w);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_DLSSG_Parameter_Height, c->h);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_DLSSG_Parameter_InternalWidth, c->in_w);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_DLSSG_Parameter_InternalHeight, c->in_h);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_DLSSG_Parameter_BackbufferFormat, (unsigned)c->format);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_DLSSG_Parameter_ColorBuffersHDR, c->hdr ? 1 : 0);
+    NVSDK_NGX_Parameter_SetUI(p, NVSDK_NGX_DLSSG_Parameter_DepthInverted, c->depth_inverted ? 1 : 0);
+    r = NVSDK_NGX_VULKAN_CreateFeature1(g.dev, cmd, NVSDK_NGX_Feature_FrameGeneration, p, &f->h);
+    fprintf(stderr, "[nvg_ngx_probe] mfx create FG %ux%u (depth/mv %ux%u) format %u -> 0x%08x\n", c->w, c->h, c->in_w, c->in_h,
+            c->format, (unsigned)r);
+    if (NVSDK_NGX_FAILED(r)) { NVSDK_NGX_VULKAN_DestroyParameters(p); delete f; return (int)r; }
+    *feature = f;
+    return (int)r;
+}
+
+API int nvg_ngx_probe_mfx_fg_evaluate(VkCommandBuffer cmd, void *feature, const nvg_ngx_fg_eval *e) {
+    MfxLock l;
+    MfxFeature *f = (MfxFeature *)feature;
+    if (!f || !f->fg || !f->h || !e || !e->color.image || !e->motion.image || !e->depth.image || !e->output.image ||
+        !e->multi_count || !e->multi_index || e->multi_index > e->multi_count)
+        return (int)NVSDK_NGX_Result_FAIL_InvalidParameter;
+    NVSDK_NGX_Resource_VK color = mfxRes(e->color, false), depth = mfxRes(e->depth, false), mv = mfxRes(e->motion, false);
+    NVSDK_NGX_Resource_VK out = mfxRes(e->output, true), ui = mfxRes(e->ui, false);
+    float v2c[16], c2v[16], c2p[16], p2c[16], ident[16];
+    memcpy(v2c, e->view_to_clip, sizeof v2c); memcpy(c2v, e->clip_to_view, sizeof c2v);
+    memcpy(c2p, e->clip_to_prev, sizeof c2p); memcpy(p2c, e->prev_to_clip, sizeof p2c);
+    identity(ident);
+    NVSDK_NGX_Parameter *p = f->params;
+    auto ptr = [p](const char *n, void *v) { NVSDK_NGX_Parameter_SetVoidPointer(p, n, v); };
+    auto flt = [p](const char *n, float v) { NVSDK_NGX_Parameter_SetF(p, n, v); };
+    auto num = [p](const char *n, unsigned v) { NVSDK_NGX_Parameter_SetUI(p, n, v); };
+    ptr(NVSDK_NGX_DLSSG_Parameter_Backbuffer, &color); ptr(NVSDK_NGX_DLSSG_Parameter_MVecs, &mv);
+    ptr(NVSDK_NGX_DLSSG_Parameter_Depth, &depth); ptr(NVSDK_NGX_DLSSG_Parameter_OutputInterpolated, &out);
+    ptr(NVSDK_NGX_DLSSG_Parameter_UI, e->ui.image ? &ui : nullptr);
+    ptr(NVSDK_NGX_DLSSG_Parameter_HUDLess, nullptr); ptr(NVSDK_NGX_DLSSG_Parameter_UIAlpha, nullptr);
+    ptr(NVSDK_NGX_DLSSG_Parameter_BidirectionalDistortionField, nullptr);
+    ptr(NVSDK_NGX_DLSSG_Parameter_OutputReal, nullptr); ptr(NVSDK_NGX_DLSSG_Parameter_OutputDisableInterpolation, nullptr);
+    ptr(NVSDK_NGX_DLSSG_Parameter_CameraViewToClip, v2c); ptr(NVSDK_NGX_DLSSG_Parameter_ClipToCameraView, c2v);
+    ptr(NVSDK_NGX_DLSSG_Parameter_ClipToLensClip, ident);
+    ptr(NVSDK_NGX_DLSSG_Parameter_ClipToPrevClip, c2p); ptr(NVSDK_NGX_DLSSG_Parameter_PrevClipToClip, p2c);
+    num(NVSDK_NGX_DLSSG_Parameter_MultiFrameCount, e->multi_count); num(NVSDK_NGX_DLSSG_Parameter_MultiFrameIndex, e->multi_index);
+    NVSDK_NGX_Parameter_SetULL(p, NVSDK_NGX_DLSSG_Parameter_BackbufferFrameID, e->frame_id);
+    flt(NVSDK_NGX_DLSSG_Parameter_JitterOffsetX, e->jitter_x); flt(NVSDK_NGX_DLSSG_Parameter_JitterOffsetY, e->jitter_y);
+    flt(NVSDK_NGX_DLSSG_Parameter_MvecScaleX, e->mv_scale_x); flt(NVSDK_NGX_DLSSG_Parameter_MvecScaleY, e->mv_scale_y);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraPinholeOffsetX, 0.f); flt(NVSDK_NGX_DLSSG_Parameter_CameraPinholeOffsetY, 0.f);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraPosX, e->cam_pos[0]); flt(NVSDK_NGX_DLSSG_Parameter_CameraPosY, e->cam_pos[1]);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraPosZ, e->cam_pos[2]);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraUpX, e->cam_up[0]); flt(NVSDK_NGX_DLSSG_Parameter_CameraUpY, e->cam_up[1]);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraUpZ, e->cam_up[2]);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraRightX, e->cam_right[0]); flt(NVSDK_NGX_DLSSG_Parameter_CameraRightY, e->cam_right[1]);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraRightZ, e->cam_right[2]);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraFwdX, e->cam_fwd[0]); flt(NVSDK_NGX_DLSSG_Parameter_CameraFwdY, e->cam_fwd[1]);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraFwdZ, e->cam_fwd[2]);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraNear, e->near_z); flt(NVSDK_NGX_DLSSG_Parameter_CameraFar, e->far_z);
+    flt(NVSDK_NGX_DLSSG_Parameter_CameraFOV, e->fov_y); flt(NVSDK_NGX_DLSSG_Parameter_CameraAspectRatio, e->aspect);
+    num(NVSDK_NGX_DLSSG_Parameter_ColorBuffersHDR, e->hdr ? 1 : 0);
+    num(NVSDK_NGX_DLSSG_Parameter_DepthInverted, e->depth_inverted ? 1 : 0);
+    num(NVSDK_NGX_DLSSG_Parameter_CameraMotionIncluded, e->camera_motion_included ? 1 : 0);
+    num(NVSDK_NGX_DLSSG_Parameter_Reset, e->reset ? 1 : 0);
+    num(NVSDK_NGX_DLSSG_Parameter_NotRenderingGameFrames, 0);
+    num(NVSDK_NGX_DLSSG_Parameter_OrthoProjection, 0);
+    num(NVSDK_NGX_DLSSG_Parameter_MvecDilated, 0);
+    NVSDK_NGX_Result r = NVSDK_NGX_VULKAN_EvaluateFeature_C(cmd, f->h, p, nullptr);
+    if (NVSDK_NGX_FAILED(r)) fprintf(stderr, "[nvg_ngx_probe] mfx evaluate FG -> 0x%08x\n", (unsigned)r);
     return (int)r;
 }

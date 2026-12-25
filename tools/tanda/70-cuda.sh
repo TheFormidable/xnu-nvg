@@ -41,12 +41,17 @@ case ",${2:-}," in *,api,*) PH=${PH}a; LIM=720;; esac
 case ",${2:-}," in *,vk,*) PH=${PH}v; LIM=$((LIM + 60));; esac
 case ",${2:-}," in *,optix,*) PH=${PH}o; LIM=$((LIM + 120));; esac
 case ",${2:-}," in *,managed,*) OPT=$OPT,cumanaged;; esac
+# "img" adds phase i (CUDA as NVIDIA's Smooth Motion layer uses it), in a probe process of its own: at the end of this script.
 timeout $LIM "$X/tools/cuinit/cuinit.sh" "$T" $PH $OPT > "$O/cuinit.txt" 2>&1; rc=$?
 D=$X/tools/cuinit/runs/$T; P=$X/tools/cuinit/runs/s148-$T/probe.log
 cp "$D"/*.txt "$D"/*.log "$O/" 2>/dev/null; cp "$P" "$O/probe.log" 2>/dev/null
 [ "$rc" = 3 ] && { c SKIP rm "XnuNvgRM no ready"; exit 0; }
 [ "$rc" = 124 ] && c FAIL tiempo "cuinit.sh pasó de $LIM s"
 g() { first "$O/probe.log" "$1" "${2:-200}"; }
+# Probes from 25-dic-2026 on use OptiX twice in the process: the first use traces on a CUDA context and releases it, the
+# second traces on a new one and then runs the denoiser, and its lines are "RT_PROBE OPTIX2_...". An older probe uses
+# OptiX once, denoiser included. od: the name of the use that has the denoiser.
+od=OPTIX; grep -q 'RT_PROBE OPTIX2_' "$O/probe.log" 2>/dev/null && od=OPTIX2
 l=$(g 'cuInit\(0\) in'); [ -n "$l" ] && c PASS cuInit "$l" || c FAIL cuInit "$(g 'RT_PROBE CUDA_(REFUSED|FAIL)')"
 l=$(g 'RT_PROBE CUDA_(REFUSED|FAIL)'); [ -z "$l" ] && grep -q 'module+function (cubin' "$O/probe.log" 2>/dev/null && c PASS contexto "primary ctx + cuMemAlloc + cubin sm_120" || c FAIL contexto "${l:-sin module+function}"
 for m in auto blocking; do
@@ -82,10 +87,15 @@ if case $PH in *o*) true;; *) false;; esac; then
   case "$l" in *"OPTIX_TRACE PASS"*) c PASS optix "${l#RT_PROBE OPTIX_TRACE }";; *OPTIX_SKIP*) c SKIP optix "${l#RT_PROBE }";; "") c FAIL optix "sin línea OPTIX";; *) c FAIL optix "${l#RT_PROBE }";; esac
   # A probe built without the OptiX headers ran nothing of OptiX: its denoiser and its disk cache have no result.
   case "$l" in *OPTIX_SKIP*) ;; *)
+    # The second use of OptiX in the same process (an older probe prints no line): with its tracing context destroyed
+    # it must have the RM connections the first use had there ("recursos" below uses it). A step that failed goes with it.
+    l=$(g 'RT_PROBE OPTIX again ' 220); x=$(g 'RT_PROBE OPTIX2_(REFUSED|FAIL)' 200)
+    case "$l" in *"OPTIX again PASS"*) c PASS optix-again "${l#RT_PROBE OPTIX again PASS }";; *"OPTIX again SKIP"*) c SKIP optix-again "${l#RT_PROBE OPTIX again SKIP }";;
+      "") ;; *) c FAIL optix-again "${l#RT_PROBE OPTIX }${x:+: ${x#RT_PROBE }}";; esac
     # A refusal goes with OptiX's own reason, the error its log callback got: on reinicio28 (25-dic) optixDenoiserCreate
     # gave 7990 because the driver directory had no nvoptix.bin, the denoiser's weights (/usr/share/nvidia on Linux).
-    l=$(g 'RT_PROBE OPTIX_DENOISE'); ol=$(g 'OPTIX_LOG [12] DENOISER: ' 260); ol=${ol#OPTIX_LOG [12] DENOISER: }
-    case "$l" in *"OPTIX_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }";; "") c FAIL optix-denoiser "sin línea OPTIX_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE OPTIX_DENOISE }${ol:+; OptiX: $ol}";; esac
+    l=$(g "RT_PROBE ${od}_DENOISE"); ol=$(g 'OPTIX_LOG [12] DENOISER: ' 260); ol=${ol#OPTIX_LOG [12] DENOISER: }
+    case "$l" in *"${od}_DENOISE PASS"*) c PASS optix-denoiser "${l#RT_PROBE ${od}_DENOISE }";; "") c FAIL optix-denoiser "sin línea ${od}_DENOISE";; *) c FAIL optix-denoiser "${l#RT_PROBE ${od}_DENOISE }${ol:+; OptiX: $ol}";; esac
     l=$(grep -c 'OPTIX_LOG.*DISKCACHE' "$O/probe.log" 2>/dev/null); [ "${l:-0}" = 0 ] && c PASS optix-cache "sin errores de la caché en disco" || c FAIL optix-cache "$(first "$O/probe.log" 'OPTIX_LOG.*DISKCACHE' 160)";;
   esac
 fi
@@ -160,25 +170,36 @@ else
   #          file would on Linux (native/inproc/rt_probe_cuda_vk.h). Proof: the whole phase a second time (a new
   #          VkDevice, a new CUDA context, the same exchanges) ends with the count the first time left, by the probe's
   #          verdict and by the two marks. One more per use is a leak ("repetición").
-  #   OptiX  its denoiser keeps a retain of the CUDA primary context after it is destroyed. Proof: the context is
-  #          inactive before the probe retains it and still active after its only release.
-  # Until 25-dic the denoiser's proof covered any difference, so with OptiX in the run what the Vulkan phase leaves
-  # (3 since 18-dic, with 620.70.06 and with 620.85.02) was never shown.
+  #   OptiX  its first use leaves connections that outlive its own contexts and the CUDA context (4 on reinicio28,
+  #          25-dic: 83 = 49 + 30 + 4 with the context alive, 53 = 49 + 4 with it released; no memory that the phase asks
+  #          the RM for stays unfreed). Proof: the second use, on a new CUDA context, has with its tracing context
+  #          destroyed the count the first had there, by the probe's verdict and by the two marks. 4 more per use is
+  #          a leak.
+  #   final  OptiX's denoiser keeps a retain of the CUDA primary context after it is destroyed. Proof: the context is
+  #          inactive before the use with the denoiser retains it and still active after its only release, and what is
+  #          left is what a live context cost in the first use (its mark with the tracing context destroyed less its
+  #          mark after the release).
+  # A probe that uses OptiX once cannot tell the two apart, and nothing of what OptiX leaves is explained. Until 25-dic
+  # the denoiser's proof covered any difference: with OptiX in the run, what the Vulkan phase leaves (3 since 18-dic,
+  # with 620.70.06 and with 620.85.02) was never shown, and neither were OptiX's 4.
   ra=$(live before_api_async); rg=$(live before_api_graph)
-  pa=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX before_retain active=0' "$O/probe.log" 2>/dev/null); pb=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX after_release active=1' "$O/probe.log" 2>/dev/null)
+  pa=$(grep -c "RT_PROBE ${od}_PRIMARY_CTX before_retain active=0" "$O/probe.log" 2>/dev/null); pb=$(grep -c "RT_PROBE ${od}_PRIMARY_CTX after_release active=1" "$O/probe.log" 2>/dev/null)
   rv=$(live after_cuda_vk); r2=$(live after_cuda_vk_2); va=$(g 'RT_PROBE CUDA_VK again PASS ')
+  ot=$(live after_optix_trace_ctx_destroy); ot2=$(live after_optix_trace_ctx_destroy_2); oe=$(live after_optix); oa=$(g 'RT_PROBE OPTIX again PASS ')
   t=; ex=0; p=$ri
-  for f in contextos:after_cuda memoria:after_cuda_mem API:after_cuda_api Vulkan:after_cuda_vk repetición:after_cuda_vk_2 final:; do
+  for f in contextos:after_cuda memoria:after_cuda_mem API:after_cuda_api Vulkan:after_cuda_vk repetición:after_cuda_vk_2 OptiX:after_optix final:; do
     k=${f%%:*}; v=${f#*:}; [ -n "$v" ] && v=$(live "$v") || v=$rd
     [ -n "$v" ] || continue
-    d=$((v - p)); w=
+    d=$((v - p)); w=; n=
     case "$k,$d" in
       API,1) [ -n "$ra" ] && [ "$rg" = $((ra + 1)) ] && grep -q 'default pool trim: get 0 trim 0' "$O/probe.log" 2>/dev/null && w="objeto del asignador por stream de libcuda, que la librería conserva";;
       Vulkan,[1-9]*) [ -n "$va" ] && [ -n "$r2" ] && [ "$r2" = "$rv" ] && w="estado que la librería de Vulkan de NVIDIA crea una vez y conserva (repetir la fase entera no añade nada)";;
-      final,[1-9]*) [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ] && { k=OptiX; w="la librería retiene el contexto primario de CUDA tras el denoiser"; };;
+      OptiX,[1-9]*) if [ -n "$oa" ] && [ -n "$ot2" ] && [ "$ot2" = "$ot" ]; then w="estado que la librería de OptiX de NVIDIA crea una vez y conserva (usarla otra vez, con un contexto de CUDA nuevo, no añade nada)"
+        elif [ "$od" = OPTIX ] && [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ]; then n=" (dentro va el contexto primario de CUDA, que la librería retiene tras el denoiser)"; fi;;
+      final,[1-9]*) [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ] && [ -n "$ot" ] && [ -n "$oe" ] && [ "$d" = $((ot - oe)) ] && { k="denoiser de OptiX"; w="la librería retiene el contexto primario de CUDA tras el denoiser"; };;
     esac
     if [ -n "$w" ]; then ex=$((ex + d)); t="$t; $k +$d: $w"
-    elif [ "$d" -gt 0 ]; then t="$t; $k +$d ($p -> $v): sin explicar"
+    elif [ "$d" -gt 0 ]; then t="$t; $k +$d ($p -> $v): sin explicar$n"
     elif [ "$d" -lt 0 ]; then t="$t; $k $d ($p -> $v)"; fi
     p=$v
   done
@@ -187,4 +208,58 @@ fi
 # libcuda has no cuDeinit: what cuInit opened stays until exit. A context leak shows as after_cuda > after_cuInit.
 r0=$ri; r1=$(live after_cuda)
 if [ -n "$r0" ] && [ -n "$r1" ]; then [ "$r0" = "$r1" ] && c PASS contextos-liberados "rm_live $r0 tras cuInit y $r1 tras soltar los dos contextos" || c FAIL contextos-liberados "rm_live $r0 tras cuInit, $r1 tras soltar los contextos"; fi
+# "img": phase i of the probe, CUDA the way NVIDIA's Smooth Motion layer (libnvidia-present.so) uses it inside a
+# Vulkan application: the 51 functions it imports from libcuda (testdata/70-cuda/present-cuda.txt), on the primary
+# context ("img-...") and on a context that shares a queue of the VkDevice, CUDA in Graphics ("cig-..."), each kind
+# twice in the process: the second time must leave the RM connections the first left
+# (native/inproc/rt_probe_cuda_img.h). It runs in a probe process of its own and last, so that nothing above depends
+# on it, and not at all after a run that left a new Xid or assert, tripped a guard, ran out of time or whose probe did
+# not reach its end. Phase i alone needs neither phase c's approval, checked above, nor its one run per boot.
+# No card had run it on 25-dic-2026.
+case ",${2:-}," in *,img,*) ;; *) exit 0;; esac
+GUARDA='GUARD FAIL: (WINDOWSERVER CHANGED|[a-z_0-9]+ rose )'   # tools/cuinit/rt-probe-run.sh: WindowServer and the fault counters
+mal=; [ "$x0" = "$x1" ] || mal="Xid/assert $x0 -> $x1"
+[ "${d0:-}" = "${d1:-}" ] || mal="${mal:+$mal; }xnvg-xid ${d0:-?} -> ${d1:-?}"
+[ "$rc" = 124 ] && mal="${mal:+$mal; }cuinit.sh fuera de tiempo"
+[ "$rc" = 124 ] || [ -n "$(g 'RT_PROBE DONE rc=[0-9]+' 40)" ] || mal="${mal:+$mal; }el probe sin acabar (cuinit.sh salió con $rc)"
+l=$(first "$O/cuinit.txt" "$GUARDA" 120); [ -n "$l" ] && mal="${mal:+$mal; }$l"
+[ -z "$mal" ] || { c SKIP img "no se lanza tras una corrida que dejó: $mal"; exit 0; }
+LI=720; timeout $LI "$X/tools/cuinit/cuinit.sh" "$T-img" i cudaboost,cubin > "$O/img-cuinit.txt" 2>&1; ri=$?
+for f in boot.txt run.txt summary.txt kernel-before.log kernel-after.log; do cp "$X/tools/cuinit/runs/$T-img/$f" "$O/img-$f" 2>/dev/null; done
+I=$O/img-probe.log; cp "$X/tools/cuinit/runs/s148-$T-img/probe.log" "$I" 2>/dev/null
+[ "$ri" = 124 ] && c FAIL img-tiempo "cuinit.sh pasó de $LI s"
+gi() { first "$I" "$1" "${2:-260}"; }
+for p in img:CUDA_IMG cig:CUDA_CIG; do
+  k=${p%%:*}; t=${p#*:}
+  # why a subtest has no line: the pass ended before it (its own REFUSED or FAIL, without a subtest's name), CUDA gave
+  # no context on the shared queue (then nothing could run on it: not run, not failed), or the process stopped there
+  if [ ! -s "$I" ]; then y="sin registro del probe"
+  else y=$(gi "RT_PROBE $t (REFUSED|FAIL) " 200); y=${y#RT_PROBE }; [ -n "$y" ] || y="último paso: $(last "$I" "cuda $k: " 120)"; fi
+  nc=0; [ "$k" = cig ] && [ -n "$(gi 'RT_PROBE CUDA_CIG context ')" ] && ! grep -aq 'RES cig_before_events fds=' "$I" 2>/dev/null && nc=1
+  for m in misc context events capture array image target semaphore; do
+    case "$k,$m" in img,context|cig,misc) continue;; esac
+    l=$(gi "RT_PROBE $t $m ")
+    case "$l" in *"$t $m PASS "*) c PASS "$k-$m" "${l#RT_PROBE $t $m PASS }";;
+      "") [ $nc = 1 ] && c SKIP "$k-$m" "sin contexto compartido con Vulkan" || c FAIL "$k-$m" "sin línea $t $m ($y)";;
+      *) c FAIL "$k-$m" "${l#RT_PROBE $t }";; esac
+  done
+  # the second time in the process: a step of it that failed goes with its verdict
+  l=$(gi "RT_PROBE $t again "); x=$(gi "RT_PROBE ${t}2 ([a-z]+ )?(REFUSED|FAIL) " 200)
+  case "$l" in *"$t again PASS "*) c PASS "$k-again" "${l#RT_PROBE $t again PASS }";; *"$t again SKIP "*) c SKIP "$k-again" "${l#RT_PROBE $t again SKIP }";;
+    "") c FAIL "$k-again" "sin línea $t again ($y)";; *) c FAIL "$k-again" "${l#RT_PROBE $t }${x:+: ${x#RT_PROBE }}";; esac
+done
+l=$(gi 'RT_PROBE DONE rc=[0-9]+' 40)
+if [ -n "$l" ]; then c PASS img-proceso "llegó al final (${l#RT_PROBE })"
+elif [ -s "$I" ]; then c FAIL img-proceso "no llegó al final (cuinit.sh salió con $ri; último paso: $(last "$I" 'cuda (img|cig): ' 120))"
+else c FAIL img-proceso "no llegó al final (cuinit.sh salió con $ri; sin registro del probe)"; fi
+# WindowServer and the fault counters before and after, by tools/cuinit/rt-probe-run.sh; then the kernel's log, as above
+l=$(first "$O/img-cuinit.txt" "$GUARDA" 160)
+if [ -n "$l" ]; then c FAIL img-guardas "$l"
+elif grep -aq 'WindowServer after:' "$O/img-cuinit.txt" 2>/dev/null; then c PASS img-guardas "WindowServer el mismo y contadores de fallo sin cambios"
+else c FAIL img-guardas "sin resultado de las guardas (cuinit.sh salió con $ri)"; fi
+y0=$(n "$O/img-kernel-before.log"); y1=$(n "$O/img-kernel-after.log")
+j0=$(grep -ic 'kchannelIsSchedulable' "$O/img-kernel-before.log" 2>/dev/null); j1=$(grep -ic 'kchannelIsSchedulable' "$O/img-kernel-after.log" 2>/dev/null)
+if [ ! -s "$O/img-kernel-after.log" ]; then c FAIL img-kernel "sin registro del kernel tras la fase"
+elif [ "$y0" = "$y1" ]; then c PASS img-kernel "sin Xid/assert nuevos (kchannelIsSchedulable conocidos +$(( ${j1:-0} - ${j0:-0} )))"
+else c FAIL img-kernel "Xid/assert $y0 -> $y1"; fi
 exit 0

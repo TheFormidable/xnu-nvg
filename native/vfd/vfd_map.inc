@@ -880,8 +880,27 @@ static int free_discovery_heap_at(struct object *o,struct discovery_root *r,stru
             if(!sp||!sp->gl_sparse)continue;
             uint32_t status=0;int rc=sparse_unbind(o,r,sp,&r->sparse_binds[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}
         }
-        if(!extra->virt)for(unsigned k=0;k<SPARSE_N(r);k++)if(r->sparse_binds[k].sparse&&r->sparse_binds[k].memory==extra->handle){
-            fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=sparse dependency=0x%x\n",arg->object,r->sparse_binds[k].sparse);return 16;
+        if(!extra->virt){
+            /* RM frees a memory that is still mapped into a VA: it unmaps those mappings first (resserv 620.85.02,
+             * clientFreeResource_IMPL: _clientUnmapInterBackRefMappings). The ICD counts on it when it tears down a
+             * lost device (WindowServer on reinicio30: 34 such frees were refused here, so the memory stayed allocated
+             * in RM and its name taken). Each bind of this memory is therefore unbound through RM, as its single
+             * unmaps are, and then it is freed. What a live channel still runs on stays pinned, and that is checked
+             * before anything is touched. */
+            for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].bound_memory==extra->handle&&(!r->heaps[k].handle||!r->heaps[k].virt||worker_channel_dependency(r,r->heaps[k].handle))){
+                fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
+            }
+            for(unsigned k=0;k<SPARSE_N(r);k++)if(r->sparse_binds[k].sparse&&r->sparse_binds[k].memory==extra->handle&&!find_extra_heap(r,r->sparse_binds[k].sparse)){
+                fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=sparse dependency=0x%x\n",arg->object,r->sparse_binds[k].sparse);return 16;
+            }
+            for(unsigned k=0;k<SPARSE_N(r);k++)if(r->sparse_binds[k].sparse&&r->sparse_binds[k].memory==extra->handle){
+                struct discovery_heap_extra *sp=find_extra_heap(r,r->sparse_binds[k].sparse);
+                const uint64_t at=r->sparse_binds[k].offset;
+                uint32_t status=0;int rc=sparse_unbind(o,r,sp,&r->sparse_binds[k],&status);
+                fprintf(stderr,"NVG_HEAP_FREE_UNBOUND object=0x%x dma=0x%x at=0x%llx rc=%d status=0x%x\n",arg->object,sp->handle,(unsigned long long)at,rc,status);
+                if(rc)return rc;
+                if(status){arg->status=status;return 0;}
+            }
         }
         if(extra->virt)for(unsigned k=0;k<SPARSE_N(r);k++)if(r->sparse_binds[k].sparse==extra->handle){   /* sparse binds and R10 further binds */
             uint32_t status=0;int rc=sparse_unbind(o,r,extra,&r->sparse_binds[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}
@@ -890,8 +909,12 @@ static int free_discovery_heap_at(struct object *o,struct discovery_root *r,stru
         if(extra->imported)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].gl_va&&r->heaps[k].bound_memory==extra->handle){
             uint32_t status=0;int rc=unbind_extra_heap(o,r,&r->heaps[k],0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}
         }
-        if(!extra->virt)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].bound_memory==extra->handle){
-            fprintf(stderr,"NVG_HEAP_FREE_PINNED object=0x%x reason=dma dependency=0x%x\n",arg->object,r->heaps[k].handle);return 16;
+        if(!extra->virt)for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].bound_memory==extra->handle){   /* the first bind of a VA: as above */
+            const uint32_t dma=r->heaps[k].handle;const uint64_t at=r->heaps[k].bound_offset;
+            uint32_t status=0;int rc=unbind_extra_heap(o,r,&r->heaps[k],0,&status);
+            fprintf(stderr,"NVG_HEAP_FREE_UNBOUND object=0x%x dma=0x%x at=0x%llx rc=%d status=0x%x\n",arg->object,dma,(unsigned long long)at,rc,status);
+            if(rc)return rc;
+            if(status){arg->status=status;return 0;}
         }
     }
     /* Every other pin is checked: now the dependant channels go first, as in RM. */

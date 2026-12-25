@@ -24,6 +24,7 @@ int nvg_texture_levels_table(struct nvg_cmd *, int, uint64_t *) __attribute__((w
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
 #endif
+#include "../../native/nvg_note.h"   /* notes never block on a full stderr pipe */
 #endif
 
 /* types shared with the other nvg-core files: nvg_device_internal.h */

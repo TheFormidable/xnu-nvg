@@ -20,7 +20,7 @@ FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/b2_usb
   metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh metal/install/nvgmetal_safari.sh gl/gld/nvggl/nvggl_install.sh
   tools/check_paquete.sh tools/check_kext_undef.sh tools/nvidia.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py docs/NOTAS-v0.1.0.md"
 for f in $FILES; do mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; done
-for f in build/libnvg_vkapps.dylib build/libnvg_vkredirect.dylib build/vkloader/libvulkan.1.dylib; do
+for f in build/libnvg_vkapps.dylib build/libnvg_vkpresent.dylib build/nvg_vkpresent.json build/libnvg_vkredirect.dylib build/vkloader/libvulkan.1.dylib; do
   [ -f "$X/$f" ] && { mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; }
 done
 git -C "$X" rev-parse HEAD > "$P/COMMIT" 2>/dev/null || rm -f "$P/COMMIT"   # xnvg cuda fetches this same version

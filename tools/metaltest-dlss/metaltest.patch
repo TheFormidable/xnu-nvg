@@ -1,0 +1,185 @@
+--- a/src/main.mm
++++ b/src/main.mm
+@@ -6,13 +6,16 @@
+ #include "micro.mm"
+ #include "compile_bench.mm"
+ #include "scene.mm"
++#include "dlss.mm"
+ 
+ static void usage() {
+   puts("MetalTest " MT_VERSION " - conformidad y rendimiento de un driver Metal (pensado para NullMoth)\n"
+        "\n"
+        "Selección\n"
+        "  --device NOMBRE           GPU por nombre (por defecto NVIDIA)\n"
+-       "  --suites a,b              tests, micro, compile, scene (por defecto todas)\n"
++       "  --suites a,b              tests, micro, compile, scene, dlss (por defecto todas menos dlss)\n"
++       "  --dlss                    solo la suite dlss (SR, DLAA, HDR, movimiento, RR, FG); salida = --width x --height\n"
++       "  --bundle NVGMetal.bundle  usar ese NVGMetal (sin instalarlo) en vez del dispositivo del sistema\n"
+        "  --tests-only | --micro-only | --compile-only | --scene-only\n"
+        "  --only n1,pref*           solo estas pruebas (nombre exacto o prefijo con *)\n"
+        "  --test-repeat N           repite cada prueba N veces (no la escena)\n"
+@@ -67,6 +70,25 @@
+   return false;
+ }
+ 
++static id<MTLDevice> bundleDevice(NSString *path) {
++  NSBundle *b = [NSBundle bundleWithPath:path];
++  NSError *e = nil;
++  if (![b loadAndReturnError:&e]) {
++    fprintf(stderr, "--bundle %s: %s\n", path.UTF8String, err(e).UTF8String);
++    return nil;
++  }
++  io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
++  if (!svc) {
++    fprintf(stderr, "--bundle: no hay servicio NVGAccelerator\n");
++    return nil;
++  }
++  id<MTLDevice> d = [[b.principalClass alloc] performSelector:@selector(initWithAcceleratorPort:)
++                                                   withObject:(__bridge id)(void *)(uintptr_t)svc];
++  IOObjectRelease(svc);
++  if (!d) fprintf(stderr, "--bundle: %s no creó el dispositivo\n", path.UTF8String);
++  return d;
++}
++
+ static int gPass = 0, gFail = 0, gSkip = 0;
+ static void runTest(const TestDef &t, int rep) {
+   gCurrentTest = t.name;
+@@ -93,6 +115,7 @@
+   Counters c1 = readCounters();
+   NSString *fatal = nil;
+   NSDictionary *cd = counterDelta(c0, c1, &fatal);
++  if (fatal) gGpuFault = true;
+   if (fatal && ![status isEqualToString:@"FAIL"]) {
+     status = @"FAIL";
+     detail = fmt(@"GPU fault counters rose during the test (%@): the result cannot be trusted. %@", fatal, detail);
+@@ -140,8 +163,9 @@
+     registerMicro();
+     registerCompile();
+     registerScene();
++    registerDlss();
+ 
+-    NSString *device = @"NVIDIA", *outArg = @"report.json", *libs = nil;
++    NSString *device = @"NVIDIA", *outArg = @"report.json", *libs = nil, *bundlePath = nil;
+     bool list = false, listTests = false, driverCold = false, dispatchTime = false;
+     std::string airNir, preset = "high";
+     long steps = -1, iterations = -1, objects = -1;
+@@ -159,6 +183,8 @@
+         usage();
+         return 0;
+       } else if (a == "--device") device = @(val());
++      else if (a == "--bundle") bundlePath = [@(val()) stringByStandardizingPath];
++      else if (a == "--dlss") opt.suites = {"dlss"};
+       else if (a == "--output") outArg = @(val());
+       else if (a == "--libs") libs = @(val());
+       else if (a == "--list") list = true;
+@@ -238,8 +264,8 @@
+       return 2;
+     }
+     for (auto &s : opt.suites)
+-      if (s != "tests" && s != "micro" && s != "compile" && s != "scene") {
+-        fprintf(stderr, "--suites: tests, micro, compile, scene\n");
++      if (s != "tests" && s != "micro" && s != "compile" && s != "scene" && s != "dlss") {
++        fprintf(stderr, "--suites: tests, micro, compile, scene, dlss\n");
+         return 2;
+       }
+ 
+@@ -283,7 +309,15 @@
+     }
+     reexecWithDriverEnv(argc, argv);
+ 
+-    NSArray<id<MTLDevice>> *devices = MTLCopyAllDevices();
++    // con --bundle el NVGMetal de esa ruta hace de dispositivo: no se pregunta a Metal (cargaría el instalado, con las
++    // mismas clases)
++    if (bundlePath) {
++      dev = bundleDevice(bundlePath);
++      if (!dev) return 2;
++      printf("GPU %s (bundle %s)\n", dev.name.UTF8String, bundlePath.UTF8String);
++      if (list) return 0;
++    }
++    NSArray<id<MTLDevice>> *devices = bundlePath ? @[] : MTLCopyAllDevices();
+     for (id<MTLDevice> d in devices) printf("GPU %s registryID=0x%llx\n", d.name.UTF8String, (unsigned long long)d.registryID);
+     if (list) return 0;
+     for (id<MTLDevice> d in devices)
+@@ -307,7 +341,7 @@
+     gPipelines = [NSMutableArray array];
+     NSISO8601DateFormatter *iso = [NSISO8601DateFormatter new];
+     NSMutableDictionary *options = [@{
+-      @"suites" : [[NSArray arrayWithObjects:@"tests", @"micro", @"compile", @"scene", nil]
++      @"suites" : [[NSArray arrayWithObjects:@"tests", @"micro", @"compile", @"scene", @"dlss", nil]
+           filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *s, NSDictionary *) {
+             return opt.suites.count(s.UTF8String) > 0;
+           }]],
+@@ -349,6 +383,7 @@
+       @"complete" : @NO
+     } mutableCopy];
+     report[@"driver"] = driverIdentity();
++    report[@"device_bundle"] = [NSBundle bundleForClass:[(id)dev class]].bundlePath ?: @"?";
+     flush();
+     NSDictionary *drv = report[@"driver"];
+     printf("Driver: %s %s | plugin %s | %s\n", [drv[@"nullmoth_driver_version"] ?: @"(sin /Library/NullMoth/driver-version)" UTF8String],
+--- a/gui/MetalTestApp.swift
++++ b/gui/MetalTestApp.swift
+@@ -90,6 +90,7 @@
+     @Published var quick = false
+     @Published var csv = true
+     @Published var reference: URL?
++    @Published var bundle: URL?
+     @Published var running = false
+     @Published var stopping = false
+     @Published var status = "Listo para iniciar"
+@@ -145,6 +146,11 @@
+     func chooseReference() {
+         let p = NSOpenPanel(); p.allowedContentTypes = [.json]; p.allowsMultipleSelection = false; p.canChooseDirectories = false
+         if p.runModal() == .OK { reference = p.url }
++    }
++    func chooseBundle() {
++        let p = NSOpenPanel(); p.allowsMultipleSelection = false; p.canChooseDirectories = true; p.canChooseFiles = true
++        p.message = "NVGMetal.bundle de prueba (sin instalar)"
++        if p.runModal() == .OK { bundle = p.url }
+     }
+     func reveal() { NSWorkspace.shared.activateFileViewerSelecting([resultsURL ?? directory]) }
+     func load(_ url: URL) {
+@@ -175,6 +181,7 @@
+             let wh = try FileHandle(forWritingTo: log), rh = try FileHandle(forReadingFrom: log)
+             let res = resolution.split(separator: "×").map(String.init)
+             var args = ["--libs", resourceDir.path, "--output", url.path, "--device", device, "--suites", suites.sorted().joined(separator: ","), "--gui-progress", "--driver-log", "--preset", preset, "--width", res[0], "--height", res[1], "--seconds", String(seconds), "--inflight", String(inflight), "--repeat", String(repetitions), "--pass-timing", timing, "--seed", "20261202"]
++            if let b = bundle { args += ["--bundle", b.path] }
+             if !only.isEmpty { args += ["--only", only.sorted().joined(separator: ",")] }
+             if road != "auto" { args += ["--air-nir", road] }
+             if requireAIR && road != "off" { args.append("--require-air-nir") }
+@@ -300,8 +307,11 @@
+             suiteToggle("tests", "Conformidad Metal")
+             suiteToggle("micro", "Microbenchmarks GPU")
+             suiteToggle("compile", "Compilación de shaders")
++            suiteToggle("dlss", "DLSS (SR, DLAA, HDR, RR, FG)")
+             Button(m.only.isEmpty ? "Elegir pruebas individuales…" : "\(m.only.count) pruebas seleccionadas…") { showTests = true }.font(.caption).disabled(m.catalog.isEmpty)
+-            HStack { Button("Solo 3D") { m.suites = ["scene"]; m.only = [] }; Button("Todo") { m.suites = ["scene","tests","micro","compile"]; m.only = [] } }.font(.caption)
++            HStack { Button("Solo 3D") { m.suites = ["scene"]; m.only = [] }; Button("Solo DLSS") { m.suites = ["dlss"]; m.only = [] }; Button("Todo") { m.suites = ["scene","tests","micro","compile","dlss"]; m.only = [] } }.font(.caption)
++            HStack { Button("Bundle NVGMetal…") { m.chooseBundle() }; if m.bundle != nil { Button("Quitar") { m.bundle = nil } } }.font(.caption)
++            if let b = m.bundle { Text(b.path).font(.caption2).lineLimit(3) }
+             Divider()
+             Text("Escena").font(.headline)
+             Picker("Calidad",selection:$m.preset) { ForEach(presets,id:\.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented)
+--- a/README.md
++++ b/README.md
+@@ -124,6 +124,20 @@
+ caché. Sin `--seed` cambia en cada ejecución. Con `--seed N` fijo, una segunda ejecución mide la caché de disco del
+ driver.
+ 
++## DLSS
++
++```bash
++./run.sh --dlss                                        # con el NVGMetal instalado
++./run.sh --dlss --bundle ruta/NVGMetal.bundle          # con uno de prueba, sin instalarlo
++./run.sh --dlss --only 'dlss_fg_*' --width 2560 --height 1440
++```
++
++En la aplicación: **Solo DLSS** y, si hace falta, **Bundle NVGMetal…**. SR (Quality, Balanced, Performance, Ultra
++Performance), DLAA, HDR y movimiento van por `MTLFXTemporalScaler`; Ray Reconstruction y Frame Generation (2x, BGRA8,
++HDR10, RGBA16F, movimiento a media resolución y multi-frame) por la entrada propia `NVGMetalDLSS.h`. Las entradas son sintéticas, la
++referencia es la escena sobremuestreada y cada prueba da PASS/FAIL comparando su error medio con el de no usar DLSS,
++más los ms de GPU por evaluación. `dlss_fg_hdr_fp16` falla hoy a propósito: DLSS-G recorta a 1.0 un fondo RGBA16F.
++
+ ## Comparar
+ 
+ ```bash

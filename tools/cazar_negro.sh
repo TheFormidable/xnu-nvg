@@ -7,6 +7,7 @@ set -u
 O=$HOME/xnu-nvg-work/negro; mkdir -p "$O"
 command -v python3 >/dev/null || { echo "falta python3"; exit 1; }
 sudo -v || exit 1
+sudo sysctl debug.nvga_sampleup=1 2>/dev/null   # kext with it: each upload records how empty the memory was
 black() {   # per mil of the screen that is pure black
     screencapture -x -t jpg "$O/ahora.jpg" && sips -Z 320 -s format bmp "$O/ahora.jpg" --out "$O/ahora.bmp" >/dev/null 2>&1 || return 1
     python3 -c '
@@ -33,9 +34,11 @@ while [ $i -lt 200 ]; do
         sleep 2
         /usr/bin/log show --last 1m --predicate 'process == "kernel" AND eventMessage CONTAINS "NVGA"' > "$O/negro.log"
         /usr/bin/log show --last 1m --info --predicate 'process == "WindowServer" AND subsystem BEGINSWITH "com.theformidable"' > "$O/ws.log"
+        sudo -n sysctl debug.nvga_sampleup=0 >/dev/null 2>&1
         printf '\a'; echo "CAZADO ($base -> $now por mil). Responde: listo"; exit 0
     fi
     sudo -n -v 2>/dev/null
     i=$((i + 1)); sleep 1
 done
+sudo -n sysctl debug.nvga_sampleup=0 >/dev/null 2>&1
 echo "No vi el negro. Vuelve a lanzarlo y repite."

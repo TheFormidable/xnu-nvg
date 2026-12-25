@@ -13,10 +13,11 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio28`** (25-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio28-post/`). `reinicio30` está compilado y sin instalar ([qué trae](docs/PROXIMO-PAQUETE.md)).
+**Arranque actual: `reinicio30`** (25-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio30-post/`). `reinicio31` está compilado, sin instalar y **sin validar** ([qué trae](docs/PROXIMO-PAQUETE.md)).
+- **Validado en reinicio30:** arranque limpio (0 Xid), Ajustes → Pantallas carga y vídeo H.264 acelerado en Brave y QuickTime.
 - **Batería completa en reinicio28** (25-dic, `k1-results/reinicio28-bateria/`): tanda 82 PASS, 0 FAIL, 11 SKIP; vídeo H.264/HEVC, Vulkan para apps, apps de Apple, cambio de Hz y apagado de pantalla bien; 0 Xid. Falla Ajustes → Pantallas. No incluye CUDA, dormir ni recuperación. Antes, en reinicio27, 4 rondas seguidas 82/0.
 - **Audio HDMI: funciona**, se enciende solo, sigue tras dormir y despertar y vuelve al desconectar y conectar el cable (reinicio27).
-- **HDR10: funciona** activado con `tools/pruebas/hdr.sh` (reinicio28). Arranque desde el disco interno: verificado por Isaac (25-dic).
+- **HDR10:** validado activado con `tools/pruebas/hdr.sh` en reinicio28 (no en reinicio30, ver abajo). Arranque desde el disco interno: verificado por Isaac (25-dic).
 - Dormir y despertar: la GPU despierta bien. El ratón USB puede no volver solo (el controlador USB de la placa, no el driver).
 - Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC, convertir a HEVC, MPS Lanczos y 99 → 60 → 99 Hz: bien.
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
@@ -29,12 +30,15 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (25-dic) |
 |---|---|
-| Ajustes → Pantallas con HDR | no carga (reinicio28); sin HDR carga. Arreglo en reinicio30, sin validar |
-| Vídeo H.264 en Brave | no sale ningún cuadro (reinicio28); arreglo en reinicio30, sin validar |
-| Recuperación del escritorio tras un fallo de GPU | sin validar: aún no se ha provocado con éxito; sin ella un fallo en WindowServer deja la pantalla negra unos minutos |
-| No Man's Sky con MetalFX | arreglo 19dd6615 instalado, sin probar en el juego |
-| Cuadros negros en Strata | salen al cargar un modelo (4 de 4 en reinicio28). Rodeo por app: apagar el dibujo acelerado de WebKit; el driver sigue sin arreglo |
+| HDR en Ajustes → Pantallas | la página ya carga (reinicio30), pero sin interruptor de HDR, y `tools/pruebas/hdr.sh` no funciona en este arranque. Arreglo en reinicio31, sin validar |
+| Recuperación tras un fallo de GPU (Xid) | probada con fallo real (reinicio30): la sesión vuelve sola en segundos, pero pide iniciar sesión (antes, minutos en negro). Arreglo en reinicio31, probado solo sin fallo |
+| No Man's Sky | se juega con MetalFX Spatial, 0 Xid (reinicio27); en «ultra quality» los FPS bajan demasiado. MetalFX Temporal/DLSS no verificado |
+| Cuadros negros en Strata | no salen con el rodeo (apagar el dibujo acelerado de WebKit en la app); la causa en el driver sigue abierta |
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
+| OptiX | trazado y denoiser pasan; tras usarlo quedan 4 conexiones al RM sin explicar |
+| Apagado/detach colgado (R1) y timeouts de GSP (R5) | sin causa ni revisión con registros |
+| Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia, relojes ni ventilador, ni app de monitorización |
+| Versión instalable | sin `v0.1.0` publicada ni `LICENSE` en la raíz; instalador y desinstalador sin prueba completa; opciones solo por `env.txt` y boot-args |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.

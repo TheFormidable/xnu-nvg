@@ -36,5 +36,7 @@ struct nvg_fmx_scaler *nvg_fmx_make(struct nvg_ngx *n, const struct nvg_fmx_desc
 /* One encode. 0, or -1 with why (the command buffer is failed with it by the caller, unless nvg-core did already). */
 int nvg_fmx_encode(struct nvg_fmx_scaler *s, struct nvg_cmd *c, const struct nvg_fmx_frame *f, const struct nvg_ngx_frame_tex *t,
                    char *why, size_t why_len);
+/* nvg_mfx_perspective, for the frame interpolator (which cannot include nvg_mfx.h) */
+int nvg_fmx_perspective(float fov_y_rad, float aspect, float n, float f, int reversed, float m[16], float inv[16]);
 void nvg_fmx_free(struct nvg_fmx_scaler *s, struct nvg_device *d);
 #endif

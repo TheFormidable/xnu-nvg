@@ -13,6 +13,11 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <limits.h>
+#include <poll.h>
+#include <pthread.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #ifdef __APPLE__
 #include "../include/nvg_log.h"
 #endif
@@ -40,7 +45,6 @@ static inline int nvg_note_worth(const char *s)
 #define NVG_NOTE_RING 96
 #define NVG_NOTE_LINE 320
 #ifdef __APPLE__
-#include <pthread.h>
 /* one ring for every source file of a library (weak and hidden: the linker keeps one copy per image), so a refusal in
  * one file shows the calls the others made before it.
  * No process-wide lock on the way in (PA2, 19-dic): a slot is claimed with an atomic add on the head and held only while
@@ -134,6 +138,26 @@ static void nvg_note_trail8(const char *fmt, unsigned long long a0, unsigned lon
 #endif
 }
 
+/* A note never blocks its caller. stderr may be a pipe that nobody reads (java runs system_profiler with its own 64 KB
+ * pipe as stderr: the facade's lines filled it and nvg_frontal_open never returned, so Minecraft did not start). On a
+ * pipe or socket a line is written only when there is room, at most PIPE_BUF bytes (which then fit whole), else dropped. */
+__attribute__((weak, visibility("hidden"))) pthread_mutex_t nvg_note_err_mu = PTHREAD_MUTEX_INITIALIZER;
+static inline void nvg_note_emit(FILE *f, const char *s, size_t n)
+{
+    struct stat st;
+    if (f != stderr || fstat(2, &st) || st.st_mode >> 12 == 8 /* regular */ || st.st_mode >> 12 == 2 /* character */) {
+        fwrite(s, 1, n, f);
+        return;
+    }
+    if (pthread_mutex_trylock(&nvg_note_err_mu)) return;   /* another thread is writing: two could race for the room */
+    struct pollfd p = { .fd = 2, .events = POLLOUT };
+    if (poll(&p, 1, 0) == 1 && (p.revents & POLLOUT)) {
+        ssize_t w = write(2, s, n < PIPE_BUF ? n : PIPE_BUF);
+        (void)w;
+    }
+    pthread_mutex_unlock(&nvg_note_err_mu);
+}
+
 /* fprintf with the line formatted once: written to the stream, and on macOS a stderr line also reaches the ring or, for a
  * refusal, the unified log */
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...) __attribute__((format(printf, 2, 3), unused));
@@ -145,8 +169,9 @@ static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
     int w = vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
     if (w < 0) return w;
-    if ((size_t)w < sizeof line) fwrite(line, 1, (size_t)w, f);
-    else { va_start(ap, fmt); w = vfprintf(f, fmt, ap); va_end(ap); }   /* longer than the buffer: the stream gets it whole */
+    if ((size_t)w < sizeof line) nvg_note_emit(f, line, (size_t)w);
+    else if (f != stderr) { va_start(ap, fmt); w = vfprintf(f, fmt, ap); va_end(ap); }   /* longer than the buffer: the stream gets it whole */
+    else nvg_note_emit(f, line, sizeof line - 1);
 #ifdef __APPLE__
     if (f == stderr) {
         size_t n = strlen(line);

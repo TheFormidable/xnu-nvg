@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define NVG_NGX_PROBE_API_VERSION 4
+#define NVG_NGX_PROBE_API_VERSION 5
 
 /* ------------------------------------------------------------------------------------------ v1 */
 int nvg_ngx_probe_init(VkInstance instance, VkPhysicalDevice pd, VkDevice device,
@@ -215,6 +215,24 @@ int nvg_ngx_probe_mfx_create(VkCommandBuffer cmd, const nvg_ngx_create *c, void 
 int nvg_ngx_probe_mfx_evaluate(VkCommandBuffer cmd, void *feature, const nvg_ngx_eval *e);
 /* Después de que la GPU termine con todo lo grabado para el feature. */
 int nvg_ngx_probe_mfx_release(void *feature);
+
+/* ------------------------------------------------------------------------------------------ v5 */
+/* DLSS Frame Generation sobre las imagenes de la app. Se libera con nvg_ngx_probe_mfx_release. */
+typedef struct nvg_ngx_fg_create { uint32_t w, h, in_w, in_h, format; int hdr, depth_inverted; } nvg_ngx_fg_create;
+typedef struct nvg_ngx_fg_eval {
+    nvg_ngx_res color, depth, motion, output, ui;                 /* ui opcional */
+    float jitter_x, jitter_y, mv_scale_x, mv_scale_y;
+    float view_to_clip[16], clip_to_view[16], clip_to_prev[16], prev_to_clip[16];   /* fila mayor, v * M */
+    float cam_pos[3], cam_up[3], cam_right[3], cam_fwd[3];
+    float near_z, far_z, fov_y, aspect;
+    int reset, camera_motion_included, depth_inverted, hdr;
+    uint32_t multi_count, multi_index;                            /* 1..count fotogramas generados por par */
+    uint64_t frame_id;                                            /* +1 por fotograma real */
+} nvg_ngx_fg_eval;
+/* 1 si NGX ofrece DLSS-G; multi_max: fotogramas generados por par como maximo. */
+int nvg_ngx_probe_mfx_fg_available(unsigned *multi_max);
+int nvg_ngx_probe_mfx_fg_create(VkCommandBuffer cmd, const nvg_ngx_fg_create *c, void **feature);
+int nvg_ngx_probe_mfx_fg_evaluate(VkCommandBuffer cmd, void *feature, const nvg_ngx_fg_eval *e);
 
 #ifdef __cplusplus
 }

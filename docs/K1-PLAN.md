@@ -8,7 +8,7 @@ Normas:
 - Isaac pega los comandos con `sudo`; la RC no tiene sudo.
 - Las pruebas en la GPU usan el cerrojo `~/xnu-nvg-work/.gpu-lock`: `mkdir` antes, escribir hilo y prueba en `owner`, y `rm -rf` al acabar. Nunca dos pruebas a la vez.
 
-**Arranque actual: reinicio28** (25-dic, `k1-results/reinicio28-post/`): NVIDIA 620.85.02, HDR y 10 bits, HiDPI apagado, `revcpu=0`; audio HDMI automático. reinicio30 compilado sin instalar ([PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md)).
+**Arranque actual: reinicio30** (25-dic, `k1-results/reinicio30-post/`): NVIDIA 620.85.02, HDR y 10 bits, HiDPI apagado, `revcpu=0`; audio HDMI automático. reinicio31 compilado sin instalar ([PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md)).
 
 Para que pase la prueba de captura (A4), Terminal necesita permiso de Grabación de pantalla, que se da en Ajustes del Sistema → Privacidad y seguridad.
 

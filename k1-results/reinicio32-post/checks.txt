@@ -1,0 +1,8 @@
+CHECK PASS arranque reinicio32 (18:17:18): 5 kexts por UUID = build/reinicio32-usb (8a2176fa); NVGMetal 48233d53, libnvg_abi b8c06b76, libnvg_vulkan c7f3eee2, NVGVideoDecoder ea1a8f5c, NVGGL 5997490f, dlssg 574839ca, sonda NGX df3b9da9; vtplugin c756f497
+CHECK PASS boot-args con nvgfbhdr=1 nvgfbbpc=10 revcpu=0; 0 Xid, 0 hash_mismatch, 0 pánicos, 0 "refused"
+CHECK PASS WindowServer un solo pid (159, 18:17:21); NVG_RECOVER=1 leído 18:17:25
+CHECK PASS Pantallas: 0 "_defaultMode is nil"; 15 timings HDR10 (dr 0x2) validados OK; modos HDR 0x1000-0x1004 publicados; Isaac: HDR en todas las frecuencias
+CHECK PASS audio HDMI encendido 18:19:47 (xnvg-audio.log)
+CHECK PASS Smooth Motion: /Library/GPUBundles/libnvg_vkpresent.dylib f042c797 y implicit_layer.d/xnu-nvg_present.json (GLOBAL 1.3.0)
+CHECK PASS WebKitDebugAcceleratedDrawingEnabled = 0 (global y ai.strata.desktop)
+CHECK INFO 4 "probe +500 ms: no stable local scanout" de NVGFB durante cambios de modo

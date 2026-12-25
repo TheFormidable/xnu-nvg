@@ -15,6 +15,12 @@
 #          lines as they came out, with the one line of OptiX's log that the script reads now. That day the denoiser's
 #          FAIL did not say why: the checkout's driver directory had no nvoptix.bin, and OptiX's reason goes with it here.
 # The first two had no second time of the Vulkan phase (probes from 25-dic-2026 on): its lines are added to them here.
+# None of the three used OptiX twice (probes from 25-dic-2026 on). optix-dos.txt is what such a probe prints for its
+# OptiX phase: the lines of the "same" scenario of native/tests/test_rt_probe_optix.sh, printed by the phase's own code
+# over stand-ins that count what reinicio28 counted. No such probe has run on the card yet.
+# img-dos.txt is the whole output of a probe that runs phase i alone (what NVIDIA's Smooth Motion layer uses of CUDA),
+# from the "same" scenario of native/tests/test_rt_probe_cuda_img.sh, and img-dos.checks.txt the CHECK lines the script
+# must print for it. No card has run that phase yet either.
 set -u
 X=$(cd "$(dirname "$0")" && pwd); F=$X/testdata/70-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 die() { echo "TANDA_70_CUDA FAIL: $*"; exit 1; }
@@ -35,18 +41,28 @@ cat > "$T/bin/git" <<'EOF'
 #!/bin/bash
 echo 0123456789abcdef0123456789abcdef01234567
 EOF
+# cuinit.sh's stand-in. K: the batch's own run ("tanda") or the run of phase i alone ("img"). Each has its probe log,
+# and a test may give it lines that the kernel log gained (kernel-K), what cuinit.sh itself printed (salida-K: by
+# default no guard tripped) and its exit status (rc-K)
 cat > "$T/x/tools/cuinit/cuinit.sh" <<'EOF'
 #!/bin/bash
 X=$(cd "$(dirname "$0")/../.." && pwd); D=$X/tools/cuinit/runs/$1
 shift; echo "cuinit.sh $*" >> "$T70/c/llamadas"
+K=tanda; L=$T70/c/probe.log; [ "$1" = i ] && { K=img; L=$T70/c/probe-img.log; }
 mkdir -p "$D" "$X/tools/cuinit/runs/s148-${D##*/}"
-cp "$T70/c/probe.log" "$X/tools/cuinit/runs/s148-${D##*/}/probe.log"
+rm -f "$X/tools/cuinit/runs/s148-${D##*/}/probe.log"   # the tag has the second in it: not the log of the case before
+[ -f "$L" ] && cp "$L" "$X/tools/cuinit/runs/s148-${D##*/}/probe.log"
 echo "kernel line" > "$D/kernel-before.log"; cp "$D/kernel-before.log" "$D/kernel-after.log"; echo "rc 0" > "$D/summary.txt"
+cat "$T70/c/kernel-$K" >> "$D/kernel-after.log" 2>/dev/null
+cat "$T70/c/salida-$K" 2>/dev/null || printf 'rc=0\nWindowServer before: 150 Fri Dec 25 17:03:30 2026\nWindowServer after:  150 Fri Dec 25 17:03:30 2026\n'
+exit "$(cat "$T70/c/rc-$K" 2>/dev/null || echo 0)"
 EOF
 cat > "$T/programa" <<'EOF'
 #!/bin/bash
 k=$(basename "$0")${1:+.$1}; echo "$k" >> "$T70/c/llamadas"
 grep "^$k|" "$T70/c/programas.txt" | cut -d'|' -f2-
+[ -f "$T70/c/xid-sube" ] && echo 7 > "$T70/c/xid"   # the RM counts an Xid while the native programs run
+exit 0
 EOF
 printf '#!/bin/bash\necho build_inproc.sh >> "$T70/c/llamadas"\n' > "$T/x/native/build_inproc.sh"
 printf '#!/bin/bash\nexit 0\n' > "$T/x/native/cuda/build_cuda_dylib.sh"
@@ -57,13 +73,15 @@ echo 0123456789abcdef0123456789abcdef01234567 > "$T/x/build/.inproc-commit"
 caso() {
   cp "$F/$1.probe.log" "$T/c/probe.log"; cp "$F/$1.programas.txt" "$T/c/programas.txt"; echo "$2" > "$T/c/xid"
   echo $U > "$T/c/uuid"; echo $U > "$T/shared/cuda-gpu-ok"; : > "$T/c/llamadas"
+  rm -f "$T/c/probe-img.log" "$T/c"/kernel-* "$T/c"/salida-* "$T/c"/rc-* "$T/c/xid-sube"
   for p in cuda_dylib_gpu cuda_dylib_ipc cudart_dylib_gpu nvrtc_dylib_gpu cublas_dylib_gpu cuda_libs_gpu nvml_dylib_gpu sdk_axpy_gpu; do
     rm -f "$T/x/build/$p"; grep -q "^${p}[.|]" "$T/c/programas.txt" && cp "$T/programa" "$T/x/build/$p"
   done
 }
 N=0
 # launched as tools/tanda/run.sh launches it: by its own first line, which on the Mac is the system's bash 3.2
-run() { N=$((N + 1)); ( cd "$T" && PATH="$T/bin:$PATH" T70="$T" "$T/x/tools/tanda/70-cuda.sh" "$T/o$N" api,dylib,vk,optix,managed ) > "$T/out" 2> "$T/err"; }
+PARTES=api,dylib,vk,optix,managed
+run() { N=$((N + 1)); ( cd "$T" && PATH="$T/bin:$PATH" T70="$T" "$T/x/tools/tanda/70-cuda.sh" "$T/o$N" "$PARTES" ) > "$T/out" 2> "$T/err"; }
 igual() { diff -u "$1" "$T/out" > "$T/diff" || { cat "$T/diff"; die "$2"; }; }   # the whole output, line by line
 linea() { grep -qxF -- "$1" "$T/out" || { echo "want: $1"; echo "got:  $(grep -E "^CHECK [A-Z]+ CUDA $(echo "$1" | cut -d' ' -f4) " "$T/out")"; die "$2"; }; }
 ed() { sed -E "$1" "$T/c/$2" > "$T/c/tmp" && mv "$T/c/tmp" "$T/c/$2"; }
@@ -119,11 +137,14 @@ caso 25dic 1; r after_cuda_api 45; r after_cuda_vk 45; r 'done' 45; run
 linea "CHECK PASS CUDA recursos - ${D25/=46/=45} (igual que tras cuInit: 45)" "nothing left"
 caso 25dic 1; r after_cuda_vk 46; r 'done' 50; run
 linea "CHECK FAIL CUDA recursos - ${D25/=46/=50} (tras cuInit: 45; $ASYNC; final +4 (46 -> 50): sin explicar)" "left after the last phase"
-D21='RES done fds=40 sockets=16 rm_live=80 threads=6 rss_mb=736.0'; OPTIX='la librería retiene el contexto primario de CUDA tras el denoiser'
-caso 21dic 0; r after_cuda_vk 46; r 'done' 80; run
-linea "CHECK INFO CUDA recursos - $D21 (tras cuInit: 45; $ASYNC; OptiX +34: $OPTIX)" "the allocator and the denoiser's context"
-caso 21dic 0; r after_cuda_vk 46; r 'done' 80; ed '/OPTIX_PRIMARY_CTX after_release/d' probe.log; run
-linea "CHECK FAIL CUDA recursos - $D21 (tras cuInit: 45; $ASYNC; final +34 (46 -> 80): sin explicar)" "OptiX without the proof of the retained context"
+# A probe that uses OptiX once (until 25-dic-2026) cannot tell what OptiX leaves from the CUDA context that its denoiser
+# retains: the retained context explains none of it (until then it explained all of it, and hid 4 connections)
+D21='RES done fds=40 sockets=16 rm_live=80 threads=6 rss_mb=736.0'; RETIENE='la librería retiene el contexto primario de CUDA tras el denoiser'
+NOTA='dentro va el contexto primario de CUDA, que la librería retiene tras el denoiser'
+caso 21dic 0; r after_cuda_vk 46; r 'after_optix[a-z_]*' 80; r 'done' 80; run
+linea "CHECK FAIL CUDA recursos - $D21 (tras cuInit: 45; $ASYNC; OptiX +34 (46 -> 80): sin explicar ($NOTA))" "one use of OptiX: the retained context is in it, and it is not all of it"
+caso 21dic 0; r after_cuda_vk 46; r 'after_optix[a-z_]*' 80; r 'done' 80; ed '/OPTIX_PRIMARY_CTX after_release/d' probe.log; run
+linea "CHECK FAIL CUDA recursos - $D21 (tras cuInit: 45; $ASYNC; OptiX +34 (46 -> 80): sin explicar)" "one use of OptiX without the proof of the retained context"
 caso 25dic 1; r after_cuda 46; r after_cuda_mem 46; r after_cuda_api 47; run
 linea "CHECK FAIL CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; contextos +1 (45 -> 46): sin explicar; $ASYNC; Vulkan +2 (47 -> 49): sin explicar)" "a context that was not released"
 linea 'CHECK FAIL CUDA contextos-liberados - rm_live 45 tras cuInit, 46 tras soltar los contextos' "the context check itself"
@@ -142,7 +163,7 @@ caso 25dic 1; otra 49 "PASS $SAME"; run
 linea "CHECK PASS CUDA vk-again - $SAME" "the second time, the same count"
 linea "CHECK INFO CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; $ASYNC; $VK)" "what the first Vulkan device leaves, proven by the second"
 caso 21dic 0; otra 49 "PASS $SAME"; run
-linea "CHECK INFO CUDA recursos - ${D21/=80/=83} (tras cuInit: 45; $ASYNC; $VK; OptiX +34: $OPTIX)" "the same with OptiX after it"
+linea "CHECK FAIL CUDA recursos - ${D21/=80/=83} (tras cuInit: 45; $ASYNC; $VK; OptiX +34 (49 -> 83): sin explicar ($NOTA))" "the same with one use of OptiX after it"
 caso 25dic 1; otra 50 "LEAK rm_live 49 -> 50, fds 29 -> 29, threads 4 -> 4"; r 'done' 50; run
 linea 'CHECK FAIL CUDA vk-again - again LEAK rm_live 49 -> 50, fds 29 -> 29, threads 4 -> 4' "the second time leaves one more"
 linea "CHECK FAIL CUDA recursos - ${D25/=46/=50} (tras cuInit: 45; $ASYNC; $NOVK; repetición +1 (49 -> 50): sin explicar)" "one more per use is a leak, not one-time state"
@@ -157,10 +178,165 @@ linea "CHECK FAIL CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; $ASYNC; $NOVK
 caso 25dic 1; otra "" "SKIP the first time ended with 4"; run
 linea 'CHECK SKIP CUDA vk-again - the first time ended with 4' "no second time after a first that failed"
 
+# OptiX twice in the same process (probes from 25-dic-2026 on): the first use traces on a CUDA context and releases it,
+# the second traces on a new one and runs the denoiser (its lines are "RT_PROBE OPTIX2_..."). What the first use leaves
+# is the state that NVIDIA's OptiX library keeps for the process only if the second use, with its tracing context
+# destroyed, has the count the first had there. What is left at the end is the context that the denoiser retains only
+# if it is what a live context cost in the first use.
+# dos: reinicio28's log with, in place of its OptiX phase and its end, what a probe that uses OptiX twice prints
+dos() { { grep -vE 'OPTIX|^RES (after_optix|done)' "$T/c/probe.log"; cat "$F/optix-dos.txt"; } > "$T/c/tmp" && mv "$T/c/tmp" "$T/c/probe.log"; }
+DOS='RES done fds=46 sockets=16 rm_live=83 threads=7 rss_mb=700.0'; OSAME='rm_live 83 -> 83, fds 46 -> 46, sockets 16 -> 16, threads 7 -> 7'
+OX='OptiX +4: estado que la librería de OptiX de NVIDIA crea una vez y conserva (usarla otra vez, con un contexto de CUDA nuevo, no añade nada)'
+NOOX='OptiX +4 (49 -> 53): sin explicar'; RET="denoiser de OptiX +30: $RETIENE"; ANTES="tras cuInit: 45; $ASYNC; $VK"
+DEN='PASS mean 0.5000 variance 0.013300 -> 0.000000 (state 11721056, scratch 11721056 bytes) in 0.1 ms'
+NOCTX='REFUSED t.optixDeviceContextCreate((CUcontext)ctx, &dco, &oc) = 7001 (OPTIX_ERROR_INVALID_VALUE) log: '
+caso 25dic-r28 0; dos; run
+linea 'CHECK PASS CUDA optix - PASS pixels 1024/1024 (hits 209, misses 815) launch 0.125 ms, first 0x1 centre 0x100' "the first use's trace"
+linea "CHECK PASS CUDA optix-again - $OSAME" "the second use, the same count"
+linea "CHECK PASS CUDA optix-denoiser - $DEN" "the denoiser, which runs in the second use"
+linea "CHECK INFO CUDA recursos - $DOS ($ANTES; $OX; $RET)" "what OptiX leaves, proven by its second use, and the context its denoiser retains"
+[ "$(grep -oE '^CHECK [A-Z]+ CUDA optix[a-z-]*' "$T/out" | tr '\n' ' ')" = 'CHECK PASS CUDA optix CHECK PASS CUDA optix-again CHECK PASS CUDA optix-denoiser CHECK PASS CUDA optix-cache ' ] || die "the checks of OptiX and their order: $(grep -oE '^CHECK [A-Z]+ CUDA optix[a-z-]*' "$T/out" | tr '\n' ' ')"
+! grep -q '^CHECK FAIL' "$T/out" || die "a whole run with everything explained has a FAIL: $(grep '^CHECK FAIL' "$T/out" | head -2)"
+caso 25dic-r28 0; dos; ed "s#^(RES |RT_PROBE )#$MEDIA\\1#" probe.log; run
+linea "CHECK PASS CUDA optix-again - $OSAME" "the second use's verdict in the middle of a trace line"
+linea "CHECK PASS CUDA optix-denoiser - $DEN" "the second use's denoiser in the middle of a trace line"
+linea "CHECK INFO CUDA recursos - $DOS ($ANTES; $OX; $RET)" "the two uses' marks in the middle of a trace line"
+caso 25dic-r28 0; dos; r 'after_optix[a-z_]*_2' 87; r 'done' 87; ed 's#^(RT_PROBE OPTIX again) .*#\1 LEAK rm_live 83 -> 87, fds 46 -> 46, sockets 16 -> 16, threads 7 -> 7#' probe.log; run
+linea 'CHECK FAIL CUDA optix-again - again LEAK rm_live 83 -> 87, fds 46 -> 46, sockets 16 -> 16, threads 7 -> 7' "the second use has 4 more"
+linea "CHECK FAIL CUDA recursos - ${DOS/=83/=87} ($ANTES; $NOOX; final +34 (53 -> 87): sin explicar)" "4 more per use is a leak, not one-time state"
+caso 25dic-r28 0; dos; r 'after_optix[a-z_]*_2' 87; r 'done' 87; run
+linea "CHECK FAIL CUDA recursos - ${DOS/=83/=87} ($ANTES; $NOOX; final +34 (53 -> 87): sin explicar)" "OptiX: the marks decide, not the probe's word alone"
+caso 25dic-r28 0; dos; ed '/^RT_PROBE OPTIX again /d' probe.log; run
+linea "CHECK FAIL CUDA recursos - $DOS ($ANTES; $NOOX; $RET)" "a second use without its verdict proves nothing"
+! grep -q 'CUDA optix-again' "$T/out" || die "a check of the second use without its line: $(grep 'CUDA optix-again' "$T/out")"
+caso 25dic-r28 0; dos; r 'done' 85; run
+linea "CHECK FAIL CUDA recursos - ${DOS/=83/=85} ($ANTES; $OX; final +32 (53 -> 85): sin explicar)" "the retained context explains what a context costs, not more"
+caso 25dic-r28 0; dos; ed '/OPTIX2_PRIMARY_CTX after_release/d' probe.log; run
+linea "CHECK FAIL CUDA recursos - $DOS ($ANTES; $OX; final +30 (53 -> 83): sin explicar)" "a context left without the proof that the library retains it"
+caso 25dic-r28 0; dos; ed 's#(OPTIX2_PRIMARY_CTX before_retain active=)0#\11#' probe.log; run
+linea "CHECK FAIL CUDA recursos - $DOS ($ANTES; $OX; final +30 (53 -> 83): sin explicar)" "a context already active before the use with the denoiser retained it"
+# the denoiser's weights missing, as on reinicio28: refused in the second use with OptiX's reason; nobody retains the
+# context, and what OptiX leaves is still proven by the second use
+caso 25dic-r28 0; dos; r 'after_optix_2' 53; r 'after_optix_settle_2' 53; r 'done' 53
+ed 's#^(RT_PROBE OPTIX2_DENOISE) .*#\1 REFUSED optixDenoiserCreate = 7990 (OPTIX_ERROR_INTERNAL_ERROR)#; s#(OPTIX2_PRIMARY_CTX after_release active=)1#\10#' probe.log
+echo "OPTIX_LOG 2 DENOISER: $PESOS" >> "$T/c/probe.log"; run
+linea "$NODEN; OptiX: $PESOS" "the second use's denoiser refused, with OptiX's reason"
+linea "CHECK PASS CUDA optix-again - $OSAME" "the two uses compared without a denoiser"
+linea "CHECK INFO CUDA recursos - ${DOS/=83/=53} ($ANTES; $OX)" "what OptiX leaves, without a retained context"
+# the second use fails a step: its own check, with the step; the probe never released its context
+caso 25dic-r28 0; dos; ed '/OPTIX2_(TRACE|DENOISE)|^RES after_optix[a-z_]*_2 |OPTIX2_PRIMARY_CTX after_release|OPTIX again/d' probe.log
+printf '%s\n' "RT_PROBE OPTIX2_$NOCTX" 'RT_PROBE OPTIX again FAIL the second time ended with 4' >> "$T/c/probe.log"; run
+linea "CHECK FAIL CUDA optix-again - again FAIL the second time ended with 4: OPTIX2_$NOCTX" "the second use failed a step"
+linea 'CHECK FAIL CUDA optix-denoiser - sin línea OPTIX2_DENOISE' "no denoiser in a second use that stopped before it"
+linea "CHECK FAIL CUDA recursos - $DOS ($ANTES; $NOOX; final +30 (53 -> 83): sin explicar)" "a second use that failed proves nothing"
+# the first use fails a step: no second use, and nothing to compare
+caso 25dic-r28 0; dos; ed '/OPTIX2|OPTIX_TRACE|OPTIX_PRIMARY_CTX after_release|^RES after_optix|OPTIX again/d' probe.log; r 'done' 79
+printf '%s\n' "RT_PROBE OPTIX_$NOCTX" 'RT_PROBE OPTIX again SKIP the first time ended with 4' >> "$T/c/probe.log"; run
+linea "CHECK FAIL CUDA optix - OPTIX_$NOCTX" "the first use failed a step"
+linea 'CHECK SKIP CUDA optix-again - the first time ended with 4' "no second use after a first that failed"
+linea "CHECK FAIL CUDA recursos - ${DOS/=83/=79} ($ANTES; final +30 (49 -> 79): sin explicar)" "a context that the failed first use never released"
+
+# Phase i (probes from 25-dic-2026 on): what NVIDIA's Smooth Motion layer uses of CUDA, its 51 functions on the primary
+# context and on a context that shares a queue of the VkDevice, each kind twice. The script launches it only when
+# asked ("img"), in a probe process of its own and last: its checks come after all the others, which stay as they were.
+# img: the probe's log of that run, everything working. edi: an edit of it. runi: the batch with the part.
+img() { cp "$F/img-dos.txt" "$T/c/probe-img.log"; }
+edi() { sed -E "$1" "$T/c/probe-img.log" > "$T/c/tmp" && mv "$T/c/tmp" "$T/c/probe-img.log"; }
+runi() { PARTES=$PARTES,img; run; PARTES=${PARTES%,img}; }
+rs() { printf '%s' "$1" | sed 's/[&\\]/\\&/g'; }   # a text as the replacement of a sed s command: its & and \ taken literally
+SOLA='cuinit.sh i cudaboost,cubin'
+caso 25dic-r28 0; dos; run; cp "$T/out" "$T/sin"
+caso 25dic-r28 0; dos; img; runi
+cat "$T/sin" "$F/img-dos.checks.txt" > "$T/quiere"; igual "$T/quiere" "the batch with phase i"
+[ "$(tail -1 "$T/c/llamadas")" = "$SOLA" ] || die "phase i is launched last and alone: $(tail -1 "$T/c/llamadas")"
+[ "$(grep -c '^cuinit.sh ' "$T/c/llamadas")" = 2 ] || die "two runs of the probe, the batch's and phase i's: $(grep '^cuinit.sh ' "$T/c/llamadas" | tr '\n' ' ')"
+[ ! -s "$T/err" ] || die "the script wrote to stderr with phase i: $(head -3 "$T/err")"
+for f in img-probe.log img-cuinit.txt img-kernel-before.log img-kernel-after.log img-summary.txt; do [ -s "$T/o$N/$f" ] || die "phase i's $f is not kept with the results"; done
+cmp -s "$T/o$N/img-probe.log" "$F/img-dos.txt" || die "phase i's log is not the one kept"
+caso 25dic-r28 0; dos; img; run; igual "$T/sin" "without the part nothing of phase i"
+! grep -qxF "$SOLA" "$T/c/llamadas" || die "phase i ran without being asked"
+caso 25dic-r28 0; dos; img; edi "s#^(RES |RT_PROBE |cuda (img|cig): )#$MEDIA\\1#"; runi; igual "$T/quiere" "phase i's lines in the middle of a trace line"
+# a step that the driver refuses, a result that is wrong, a second time that leaves more: each under its own name
+NOMAPA='target REFUSED cuExternalMemoryGetMappedMipmappedArray(&mip, xm, &mm) = 999 (CUDA_ERROR_UNKNOWN)'
+caso 25dic-r28 0; dos; img; edi 's#^(RT_PROBE CUDA_IMG) target PASS.*#\1 '"$(rs "$NOMAPA")"'#'; runi
+linea "CHECK FAIL CUDA img-target - $NOMAPA" "a step of phase i refused"
+linea 'CHECK PASS CUDA img-image - 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840' "the subtest before the refused one"
+linea 'CHECK PASS CUDA cig-target - 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840' "the same subtest on the other kind of context"
+caso 25dic-r28 0; dos; img; edi 's#^(RT_PROBE CUDA_CIG image) PASS (.*texture) 3840/#\1 FAIL \2 0/#'; runi
+linea 'CHECK FAIL CUDA cig-image - image FAIL 96x40 RGBA8, any memory: Vulkan -> texture 0/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840' "a wrong result of phase i"
+caso 25dic-r28 0; dos; img; edi 's#^(RT_PROBE CUDA_CIG again) PASS rm_live 51 -> 51#\1 LEAK rm_live 51 -> 52#'; runi
+linea 'CHECK FAIL CUDA cig-again - again LEAK rm_live 51 -> 52, fds 29 -> 29, sockets 5 -> 5, threads 3 -> 3' "the shared queue's second time leaves one more"
+linea 'CHECK PASS CUDA img-again - rm_live 49 -> 49, fds 29 -> 29, sockets 5 -> 5, threads 3 -> 3' "the primary context's second time is its own"
+caso 25dic-r28 0; dos; img; edi 's#^(RT_PROBE CUDA_IMG2) target PASS.*#\1 '"$(rs "$NOMAPA")"'#; s#^(RT_PROBE CUDA_IMG again) PASS.*#\1 FAIL the second time ended with 4#'; runi
+linea "CHECK FAIL CUDA img-again - again FAIL the second time ended with 4: CUDA_IMG2 $NOMAPA" "the second time failed a step: said with the step"
+linea 'CHECK PASS CUDA img-target - 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840' "the first time's result stands"
+caso 25dic-r28 0; dos; img; edi '/CUDA_IMG2|^RES img_[a-z_]*_2 |^RES after_cuda_img_2 /d; s#^(RT_PROBE CUDA_IMG events) PASS (.*), 0.250 ms#\1 FAIL \2, -0.250 ms#; s#^(RT_PROBE CUDA_IMG again) PASS.*#\1 SKIP the first time ended with 1#'; runi
+linea 'CHECK FAIL CUDA img-events - events FAIL words 1024/1024, -0.250 ms between the two events' "the first time said FAIL"
+linea 'CHECK SKIP CUDA img-again - the first time ended with 1' "no second time after a first that failed"
+# CUDA refuses the context on the shared queue: its own FAIL, and what could not run on it is not run, not failed
+SINCTX='/^RES cig_before_events /,/^RT_PROBE CUDA_CIG again /d'
+NOCIG='context REFUSED cuCtxCreate_v4(&ctx, &cp, 0, cdev) = 801 (CUDA_ERROR_NOT_SUPPORTED)'
+caso 25dic-r28 0; dos; img; edi "$SINCTX"; edi 's#^(RT_PROBE CUDA_CIG) context PASS.*#\1 '"$(rs "$NOCIG")"'#; s#^RES done .*#RT_PROBE CUDA_CIG again SKIP the first time ended with 4#; s#^(RT_PROBE DONE rc=)0#\14#'; runi
+linea "CHECK FAIL CUDA cig-context - $NOCIG" "the shared queue's context refused"
+for m in events capture array image target semaphore; do linea "CHECK SKIP CUDA cig-$m - sin contexto compartido con Vulkan" "what needs the refused context ($m)"; done
+linea 'CHECK SKIP CUDA cig-again - the first time ended with 4' "no second time without a context"
+linea 'CHECK PASS CUDA img-semaphore - CUDA signal -> Vulkan wait (its copy 1920/1920 words), Vulkan signal -> CUDA wait' "the primary context's results stand"
+linea 'CHECK PASS CUDA img-proceso - llegó al final (DONE rc=4)' "the process ended by itself"
+[ "$(grep -c '^CHECK FAIL CUDA \(img\|cig\)-' "$T/out")" = 1 ] || die "one refusal, one FAIL: $(grep '^CHECK FAIL CUDA \(img\|cig\)-' "$T/out")"
+# a context that is not a CIG one is a FAIL of its own, and the rest ran on it and says what it saw
+caso 25dic-r28 0; dos; img; edi 's#^(RT_PROBE CUDA_CIG context) PASS (.*CIG limit) 1,#\1 FAIL \2 0,#; s#^(RT_PROBE CUDA_CIG again) PASS.*#\1 SKIP the first time ended with 1#'; runi
+linea "CHECK FAIL CUDA cig-context - context FAIL queue data 96 bytes, CUDA says CIG with Vulkan 1, the context's CIG limit 0, popped ours, then none, pushed back ours" "a context without CIG"
+linea 'CHECK PASS CUDA cig-events - words 1024/1024, 0.250 ms between the two events' "what ran on the context that is not CIG"
+# the pass ends before its subtests: each says why it has no line
+caso 25dic-r28 0; dos; img; edi '/^RES img_before_misc /,/^RT_PROBE CUDA_IMG again /d'; edi 's#^(RES img_device_created .*)#\1\'$'\n''RT_PROBE CUDA_IMG REFUSED cuInit(0) = 100 (CUDA_ERROR_NO_DEVICE)\'$'\n''RT_PROBE CUDA_IMG again SKIP the first time ended with 4#'; runi
+for m in misc events capture array image target semaphore; do linea "CHECK FAIL CUDA img-$m - sin línea CUDA_IMG $m (CUDA_IMG REFUSED cuInit(0) = 100 (CUDA_ERROR_NO_DEVICE))" "a pass that ended before its subtests ($m)"; done
+linea 'CHECK SKIP CUDA img-again - the first time ended with 4' "no second time after a pass that ended early"
+# the process dies in the middle (killed at its time limit, or a crash inside the library): what did not run has no
+# line and says how far the pass got; the process has its own check
+caso 25dic-r28 0; dos; img; edi '/^cuda cig: Vulkan waits on CUDA.s signal/,$d'; echo 137 > "$T/c/rc-img"; runi
+linea 'CHECK PASS CUDA cig-target - 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840' "what ran before the process died"
+linea 'CHECK FAIL CUDA cig-semaphore - sin línea CUDA_CIG semaphore (último paso: cuda cig: semaphore)' "the step the process died in"
+linea 'CHECK FAIL CUDA cig-again - sin línea CUDA_CIG again (último paso: cuda cig: semaphore)' "no verdict from a process that died"
+linea 'CHECK FAIL CUDA img-proceso - no llegó al final (cuinit.sh salió con 137; último paso: cuda cig: semaphore)' "the process that died"
+caso 25dic-r28 0; dos; echo 2 > "$T/c/rc-img"; runi
+linea 'CHECK FAIL CUDA img-misc - sin línea CUDA_IMG misc (sin registro del probe)' "phase i left no log at all"
+linea 'CHECK FAIL CUDA img-proceso - no llegó al final (cuinit.sh salió con 2; sin registro del probe)' "a run of phase i that never started"
+# its guards: the time limit, WindowServer and the fault counters, the kernel's log
+caso 25dic-r28 0; dos; img; echo 124 > "$T/c/rc-img"; runi
+linea 'CHECK FAIL CUDA img-tiempo - cuinit.sh pasó de 720 s' "phase i out of time"
+caso 25dic-r28 0; dos; img; printf 'rc=0\nGUARD FAIL: nvrm_chan_recovered rose 0 -> 1\n' > "$T/c/salida-img"; echo 10 > "$T/c/rc-img"; runi
+linea 'CHECK FAIL CUDA img-guardas - GUARD FAIL: nvrm_chan_recovered rose 0 -> 1' "a fault counter rose during phase i"
+caso 25dic-r28 0; dos; img; printf 'rc=0\nWindowServer before: 150 a\nWindowServer after:  901 b\nGUARD FAIL: WINDOWSERVER CHANGED\n' > "$T/c/salida-img"; echo 10 > "$T/c/rc-img"; runi
+linea 'CHECK FAIL CUDA img-guardas - GUARD FAIL: WINDOWSERVER CHANGED' "WindowServer restarted during phase i"
+caso 25dic-r28 0; dos; img; : > "$T/c/salida-img"; runi
+linea 'CHECK FAIL CUDA img-guardas - sin resultado de las guardas (cuinit.sh salió con 0)' "guards that did not run prove nothing"
+caso 25dic-r28 0; dos; img; echo 'kernel: NVRM: Xid (PCI:0000:01:00): 31, pid=77, name=test_rt_probe' > "$T/c/kernel-img"; runi
+linea 'CHECK FAIL CUDA img-kernel - Xid/assert 0 -> 1' "an Xid during phase i"
+linea 'CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)' "the batch's own kernel check is about its own run"
+caso 25dic-r28 0; dos; img; echo 'kernel: NVRM: nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:1' > "$T/c/kernel-img"
+printf 'rc=0\nWindowServer before: 150 a\nWindowServer after:  150 a\nGUARD FAIL: kernel Xid/assert lines 3 -> 4\n' > "$T/c/salida-img"; echo 10 > "$T/c/rc-img"; runi
+linea 'CHECK PASS CUDA img-kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +1)' "the known assert of a channel's creation is not a new one"
+linea 'CHECK PASS CUDA img-guardas - WindowServer el mismo y contadores de fallo sin cambios' "cuinit.sh's count of kernel lines is the kernel check's, not a guard"
+# nothing more on the card after a batch that left a new Xid or assert, tripped a guard or ran out of time
+nada() { ! grep -qxF "$SOLA" "$T/c/llamadas" || die "phase i was launched after $1"; ! grep -q '^CHECK [A-Z]* CUDA \(img\|cig\)-' "$T/out" || die "checks of a phase i that did not run after $1"; }
+caso 25dic-r28 0; dos; img; echo 'kernel: NVRM: Xid (PCI:0000:01:00): 13, pid=77' > "$T/c/kernel-tanda"; runi
+linea 'CHECK FAIL CUDA kernel - Xid/assert 0 -> 1' "the batch's Xid"
+linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: Xid/assert 0 -> 1' "phase i after an Xid"; nada "an Xid"
+caso 25dic-r28 0; dos; img; : > "$T/c/xid-sube"; runi
+linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: xnvg-xid 0 -> 7' "phase i after the RM counted an Xid"; nada "the RM's Xid count rose"
+caso 25dic-r28 0; dos; img; echo 124 > "$T/c/rc-tanda"; runi
+linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: cuinit.sh fuera de tiempo' "phase i after a batch out of time"; nada "the time limit"
+caso 25dic-r28 0; dos; img; printf 'GUARD FAIL: nvrm_fence_wait_timeout rose 0 -> 2\n' > "$T/c/salida-tanda"; echo 10 > "$T/c/rc-tanda"; runi
+linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: GUARD FAIL: nvrm_fence_wait_timeout rose 0 -> 2' "phase i after a guard"; nada "a guard"
+caso 25dic-r28 0; dos; img; ed '/^RT_PROBE DONE /d' probe.log; echo 139 > "$T/c/rc-tanda"; runi
+linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: el probe sin acabar (cuinit.sh salió con 139)' "phase i after a probe that died"; nada "a probe that died"
+caso 25dic-r28 0; dos; img; echo 'kernel: NVRM: Xid (PCI:0000:01:00): 13, pid=77' > "$T/c/kernel-tanda"; : > "$T/c/xid-sube"; runi
+linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: Xid/assert 0 -> 1; xnvg-xid 0 -> 7' "every reason is said"
+
 # Isaac's approval: without it, or with another NVGRM's, no CUDA process at all
 SKIP="CHECK SKIP CUDA gpu - CUDA en GPU solo con el OK de Isaac (pánico de UVM FREE arreglado en dc9055a; NVGRM $U; OK de Isaac en $T/shared/cuda-gpu-ok)"
 for ok in "" AAAAAAAA-2222-3333-4444-555555555555; do
-  caso 25dic 1; rm -f "$T/shared/cuda-gpu-ok"; [ -n "$ok" ] && echo "$ok" > "$T/shared/cuda-gpu-ok"; run
+  caso 25dic 1; img; rm -f "$T/shared/cuda-gpu-ok"; [ -n "$ok" ] && echo "$ok" > "$T/shared/cuda-gpu-ok"; runi
   printf 'CHECK PASS CUDA uvm - xnvg-uvm=ready\n%s\n' "$SKIP" > "$T/quiere"; igual "$T/quiere" "without the approval (${ok:-no file})"
   [ ! -s "$T/c/llamadas" ] || die "a program ran without the approval: $(head -3 "$T/c/llamadas" | tr '\n' ' ')"
 done

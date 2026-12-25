@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/nvga-24H241]
-    paths: [.github/workflows/cuda-macos.yml, 'native/*.c', 'native/inproc/**', 'native/cuda/**', 'native/tests/**', abi_support.py, inproc_manifest.py, elf_plan.py, prepare_driver.py, driver_versions.py, tools/cuda-toolkit.sh]
+    paths: [.github/workflows/cuda-macos.yml, 'native/*.c', 'native/inproc/**', 'native/cuda/**', 'native/tests/**', abi_support.py, inproc_manifest.py, elf_plan.py, prepare_driver.py, driver_versions.py, tools/cuda-toolkit.sh, tools/tanda/testdata/70-cuda/optix-dos.txt, tools/tanda/testdata/70-cuda/img-dos.txt, tools/tanda/testdata/70-cuda/present-cuda.txt]
 permissions:
   contents: read
 concurrency:
@@ -30,8 +30,14 @@ jobs:
           python3 prepare_driver.py --download --archive "$RUNNER_TEMP/driver.run"; rm -f "$RUNNER_TEMP/driver.run"
       - name: Toolkit CUDA y cabeceras
         run: tools/cuda-toolkit.sh "$PWD/vendor-local/620.85.02" sdk
+      # The headers of the OptiX SDK (not kept in this repository), so that the probe's OptiX phase is compiled too
+      - name: Cabeceras de OptiX
+        run: git clone -q --depth 1 --branch v8.0.0 https://github.com/NVIDIA/optix-dev.git vendor-local/optix-dev
       - name: Cargador, puentes y manifiestos
-        run: native/build_inproc.sh
+        run: |
+          native/build_inproc.sh
+          strings build/test_rt_probe | grep -q 'RT_PROBE OPTIX again' || { echo "the probe was built without its OptiX phase"; exit 1; }
+          strings build/test_rt_probe | grep -q 'CUDA_CIG2' || { echo "the probe was built without its phase i"; exit 1; }
       - name: Dylibs y sondas
         run: |
           native/cuda/build_cuda_dylib.sh
@@ -44,6 +50,23 @@ jobs:
       - name: Fase de Vulkan con CUDA de la sonda, sin tarjeta
         if: always()
         run: native/tests/test_rt_probe_cuda_vk.sh
+      # the OptiX phase of the probe with stand-ins for libcuda and libnvoptix: its two uses of OptiX in one process
+      - name: Fase de OptiX de la sonda, sin tarjeta
+        if: always()
+        run: native/tests/test_rt_probe_optix.sh
+      # phase i of the probe, what NVIDIA's Smooth Motion layer uses of CUDA, with stand-ins for Vulkan and libcuda:
+      # on the primary context and on one that shares a queue of the VkDevice, each twice in one process
+      - name: Fase de CUDA de Smooth Motion de la sonda, sin tarjeta
+        if: always()
+        run: native/tests/test_rt_probe_cuda_img.sh
+      # what that phase writes by hand against NVIDIA's cuda.h, and its functions against what the layer of this
+      # driver imports and its libcuda exports
+      - name: Estructuras y funciones de esa fase contra la cabecera y las librerías de NVIDIA
+        if: always()
+        run: |
+          native/tests/test_cuda_img_layout.sh
+          native/tests/test_present_cuda.sh | tee "$RUNNER_TEMP/present.txt"
+          grep -q 'they are what libnvidia-present.so.620.85.02 imports; libcuda.so.620.85.02 exports' "$RUNNER_TEMP/present.txt" || { echo "the list was not compared with the driver's files"; exit 1; }
       - name: Puentes de las librerías CUDA (aunque falle otra prueba anterior)
         if: always()
         run: |

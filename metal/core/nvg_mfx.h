@@ -48,7 +48,7 @@ struct nvg_mfx_ngx_caps {
     int jitter_sign;                              /* +1 or -1: MetalFX jitterOffset -> NGX InJitterOffset */
     uint8_t conventions_validated;                /* SR/DLAA: set only after the card round of metal/docs/13 §6 (H1, H2) */
     uint8_t mask_validated, rr_validated;         /* H3 and H4: a reactive mask and RR stay NVG_PENDING until measured */
-    uint8_t fg_validated;                         /* H5 and H6: never set by the stack (no Frame Generation, Isaac) */
+    uint8_t fg_validated;                         /* H5 and H6: not measured (no MetalFX interpolator before macOS 26) */
 };
 
 /* ---------------- MTLFXTemporalScaler / MTLFXTemporalDenoisedScaler -> DLSS SR / DLAA / RR ---------------- */

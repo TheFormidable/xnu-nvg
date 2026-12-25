@@ -523,6 +523,7 @@ static int cuda_latency(void) {
 #include "rt_probe_cuda_api.h"
 #include "rt_probe_cuda_vk.h"
 #include "rt_probe_optix.h"
+#include "rt_probe_cuda_img.h"
 
 static unsigned ngx_arch(unsigned a, unsigned chip) {   /* libnvidia-ngx nvmlArchToNGX, per the cloud's disassembly */
     switch (a) { case 5: return 0x140; case 6: return 0x160; case 7: return 0x170; case 8: return 0x190; case 9: return 0x180;
@@ -1136,6 +1137,7 @@ int main(int argc, char **argv) {
     if (getenv("NVG_PROBE_PHASES") && want('a')) { int k = cuda_api_phase(); if (k > rc) rc = k; }      /* the rest of the CUDA driver API */
     if (getenv("NVG_PROBE_PHASES") && want('v')) { int k = cuda_vk_phase(); if (k > rc) rc = k; }       /* CUDA <-> Vulkan: external memory and semaphores */
     if (getenv("NVG_PROBE_PHASES") && want('o')) { int k = optix_phase(); if (k > rc) rc = k; }   /* OptiX: RT cores on libcuda's context */
+    if (getenv("NVG_PROBE_PHASES") && want('i')) { int k = cuda_img_phase(); if (k > rc) rc = k; }      /* CUDA as a frame interpolator uses it: images, graphs, a shared queue */
     if (want('7')) {
         /* NVG_NGX_CYCLES=K (1..20): the whole NGX stack K times (instance, device, NGX init, features, shutdown,
          * device and instance destroyed). From the second cycle on, descriptors, sockets, live RM descriptors and

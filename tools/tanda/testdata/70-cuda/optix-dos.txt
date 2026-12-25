@@ -1,0 +1,18 @@
+RT_PROBE OPTIX_PRIMARY_CTX before_retain active=0
+RT_PROBE OPTIX_TRACE PASS pixels 1024/1024 (hits 209, misses 815) launch 0.125 ms, first 0x1 centre 0x100
+RES after_optix_trace_ctx_destroy fds=46 sockets=16 rm_live=83 threads=7 rss_mb=700.0
+RT_PROBE OPTIX_PRIMARY_CTX after_release active=0
+RES after_optix fds=31 sockets=7 rm_live=53 threads=4 rss_mb=700.0
+RES after_optix_settle fds=31 sockets=7 rm_live=53 threads=4 rss_mb=700.0
+RT_PROBE OPTIX2_PRIMARY_CTX before_retain active=0
+RT_PROBE OPTIX2_TRACE PASS pixels 1024/1024 (hits 209, misses 815) launch 0.125 ms, first 0x1 centre 0x100
+RES after_optix_trace_ctx_destroy_2 fds=46 sockets=16 rm_live=83 threads=7 rss_mb=700.0
+RES after_optix_denoise_ctx_create_2 fds=51 sockets=16 rm_live=84 threads=7 rss_mb=700.0
+RT_PROBE OPTIX2_DENOISE PASS mean 0.5000 variance 0.013300 -> 0.000000 (state 11721056, scratch 11721056 bytes) in 0.1 ms
+RES after_optix_denoise_2 fds=51 sockets=16 rm_live=84 threads=7 rss_mb=700.0
+RES after_optix_ctx_destroy_2 fds=46 sockets=16 rm_live=83 threads=7 rss_mb=700.0
+RT_PROBE OPTIX2_PRIMARY_CTX after_release active=1
+RES after_optix_2 fds=46 sockets=16 rm_live=83 threads=7 rss_mb=700.0
+RES after_optix_settle_2 fds=46 sockets=16 rm_live=83 threads=7 rss_mb=700.0
+RT_PROBE OPTIX again PASS rm_live 83 -> 83, fds 46 -> 46, sockets 16 -> 16, threads 7 -> 7
+RES done fds=46 sockets=16 rm_live=83 threads=7 rss_mb=700.0

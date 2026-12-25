@@ -199,7 +199,7 @@ struct nvg_mfx_fg_plan nvg_mfx_plan_fi(const struct nvg_mfx_fi_desc *d, const st
     p.backbuffer_vk_format = cf->vk;
     p.multi_frame_count = 1;
     p.color_hdr = (uint8_t)is_float_color(d->color_fmt);
-    /* DLSS-G is not offered (Isaac: no Frame Generation); H5/H6 were never measured. The plan stays inspectable. */
+    /* The MetalFX interpolator does not exist before macOS 26; H5/H6 are not measured. The plan stays inspectable. */
     p.check = caps->conventions_validated && caps->fg_validated ? verdict(NVG_OK, NULL)
                                                                 : verdict(NVG_PENDING, "DLSS-G is not offered on this stack (H5, H6 not measured)");
     return p;

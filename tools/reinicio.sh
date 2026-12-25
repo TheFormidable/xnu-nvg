@@ -28,13 +28,20 @@ if [ -n "$ch" ] && [ -d "$P" ]; then
 fi
 git diff --quiet 9e93846f -- kernel/audio/nmhda ':!*.md' || die "NMHDA cambió desde que se compiló $A; recompilar (kernel/audio/nmhda/build.sh)"
 rm -rf "$S"
-export NVG_VENDOR_LIKE="$BASE/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$(cat "$BASE/DRIVER")"   # make_bundle.sh
+DRV=$(cat "$BASE/DRIVER")
+# the vendor files BASE carries plus the ones Frame Generation and Smooth Motion add (make_bundle.sh only asks
+# whether each name exists here, so empty files are enough)
+ADD="libnvidia-ngx-dlssg.so.310.9.16 libnvidia-present.so.$DRV"
+L=$(mktemp -d)
+(cd "$BASE/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$DRV" && find . -type f) | while IFS= read -r f; do mkdir -p "$L/$(dirname "$f")"; : > "$L/$f"; done
+for f in $ADD; do : > "$L/$f"; done
+export NVG_VENDOR_LIKE="$L"
 XNVG_SIN_PAQUETE=1 bash tools/compilar.sh $N
 [ "$(cat "$S/FIRMA")" = b2 ] || die "sin firma B2 (~/xnu-nvg-signing); el equipo arranca con AMFI encendido"
 # make_bundle.sh copies all of vendor-local: the bundle must carry the same vendor files as $BN's (same driver),
 # or something stray (CUDA libraries of another job) got in
 vl() { (cd "$1/nvgmetal/NVGMetal.bundle/Contents/vendor-local" && find . -type f | LC_ALL=C sort); }
-diff <(vl "$BASE") <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
+diff <({ vl "$BASE"; for f in $ADD; do printf './%s/%s\n./%s/%s.nvgx\n' "$DRV" "$f" "$DRV" "$f"; done; } | LC_ALL=C sort -u) <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
 rm -rf "$T"; mkdir -p "$T/nmhda"
 cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$T/"
 cp -Rp "$A/NMHDA.kext" "$T/nmhda/"
@@ -100,6 +107,9 @@ sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
 # HDMI audio on by itself once the desktop is up (NMHDA stays inert at boot); validated by hand on reinicio26
 if [ $N = $NUEVO ]; then sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
 else sudo bash tools/install/nvg-audio.sh remove || die "quitar audio HDMI automático"; fi   # "vuelta": as it was
+# with HDR: keep macOS from adding its own HDR10 mode (Settings > Displays); without it, take that setting away
+case "$PAN " in *nvgfbhdr=1*) sudo bash tools/install/nvg-hdr-override.sh install || die "ajuste HDR del monitor";;
+  *) sudo bash tools/install/nvg-hdr-override.sh remove >/dev/null;; esac
 # Safari/WebKit copy of the bundle: optional, never fatal. "vuelta" removes it; a copy already there is refreshed.
 S=metal/install/nvgmetal_safari.sh
 if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safari no se pudo quitar (sudo $X/$S remove)"
@@ -113,6 +123,17 @@ if [ -n "$REC" ]; then   # exactly one line, and live/ for the test's switch; no
   [ -d ${E%/*}/live ] || mkdir ${E%/*}/live 2>/dev/null || sudo mkdir -p ${E%/*}/live || die "live/"
 fi
 grep -q '^NVG_RECOVER=1$' $E 2>/dev/null && echo "env.txt: la recuperación queda activada (NVG_RECOVER=1)"
+# Black layers in WebKit apps (Strata, 25-dic): their graphics process cannot map NVGMetal, and with WebKit's accelerated
+# drawing on the page's background shows empty. Off for every app of this user; a workaround, not the driver fix.
+# Read at each app's start. "vuelta" puts back what was there before (kept in $WK_B).
+WK=WebKitDebugAcceleratedDrawingEnabled; WK_B=$HOME/xnu-nvg-work/webkit-accel.antes
+if [ $N = $NUEVO ]; then
+  [ -f "$WK_B" ] || defaults read -g $WK > "$WK_B" 2>/dev/null || echo nada > "$WK_B"
+  defaults write -g $WK -bool false && echo "WebKit: dibujo acelerado apagado para tus apps (rodeo de los cuadros negros; la vuelta lo restaura)"
+elif [ -f "$WK_B" ]; then
+  case "$(cat "$WK_B")" in 1) defaults write -g $WK -bool true;; 0) defaults write -g $WK -bool false;; *) defaults delete -g $WK 2>/dev/null;; esac
+  rm -f "$WK_B"; echo "WebKit: ajuste de dibujo como estaba"
+fi
 echo "Comprobando lo instalado..."
 mnt || die "la USB ya no está montada"
 sums > "$R/escrito.sha256"

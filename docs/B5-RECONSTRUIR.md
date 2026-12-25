@@ -26,7 +26,7 @@ así que se rehace por encima.
 | P rt | Estructuras de aceleración vivas ⇒ rechazo (builds del dispositivo perdido); pools de CB retenidos | hecho (test_rt) |
 | F1 | Frontal: `nvgRecoverIfLost` al crear cada command buffer → `nvg_frontal_recover` (rebuild + `nvg_s3_ctx_rebind`); NGX arrancado ⇒ rechazo | hecho (bundle compilado en el Mac, NVGMETAL_BUILD PASS) |
 | G0 | GPU sin Xid: `metal/core/tools/rebuild_core_probe.c` (`nvg_device_mark_lost` + rebuild en el driver real) | **validado 16-dic r5** (bf38cb9, RTX 5050): 22/0, dos reconstrucciones, mismas direcciones GPU y puntero CPU, bytes Shared/Private y texels conservados, 0 REFUSED, 0 Xid. Lecciones: perfil heap 0x9001000 (e1aa640); import SIN VkExportMemoryAllocateInfo (con él NVIDIA crea memoria nueva en la VA); el import no es re-exportable ⇒ se guarda el primer fd; los fd del ICD son de la tabla de la fachada ⇒ `fd_dup`/`fd_close` de `nvg_rebuild_entry` |
-| G1 | GPU: Xid real (`recover_probe --fault`) y app Metal real | **`--fault` PASS 17-dic** (K1 reinicio2-usb, `k1-results/b6-g1-20261217`): Xid 109 solo en la sonda, dispositivo rehecho con las mismas direcciones GPU y CPU, bytes conservados, WindowServer mismo PID. Falta una app Metal real |
+| G1 | GPU: Xid real (`recover_probe --fault`) y app Metal real | **`--fault` PASS 17-dic** (K1 reinicio2-usb, `k1-results/b6-g1-20261217`): Xid 109 solo en la sonda, dispositivo rehecho con las mismas direcciones GPU y CPU, bytes conservados, WindowServer mismo PID. App Metal real: sonda `nvgmetal_recover` + `tools/pruebas/recuperacion-app.sh` preparadas el 25-dic (en seco PASS 6/6 en la tarjeta); **la pasada con fallo real va en reinicio32**, antes de la de WindowServer |
 
 Notas: las imágenes ligadas a memoria exportada necesitan `VkExternalMemoryImageCreateInfo` (VUID 02728).
 Un buffer sobre memoria importada (IOSurface, puntero host) no es reconstruible por el núcleo: lo rehace su dueño.
@@ -102,3 +102,83 @@ dispositivo anterior (0 en la tarjeta y en lavapipe, sonda de 6 memorias). Impor
 clave (el handle del primer dispositivo) y un handle nuevo con el valor de una clave viva se confundiría con ella; sin
 medir en un proceso largo.
 
+
+## Prueba con fallo real en WindowServer del 25-dic (reinicio30): FAIL, y por qué
+
+Isaac lanzó `recuperacion.sh probar` (12:29 local). Resultado: WindowServer [159] cayó y macOS reinició la sesión en
+unos 3 s (pidió iniciar sesión); no es una recuperación correcta. Registros: `k1-results/b5-ws-fallo-20261225`.
+
+- 12:29:51 se provoca el fallo. El kernel da **Xid 109 (CTX SWITCH TIMEOUT)**, no el 31 de MMU que busca la prueba.
+- 12:30:13.29 (22 s después) los command buffers fallan con «device lost» y empieza la reconstrucción.
+- El dispositivo se destruye y se crea de nuevo; al menos 13 buffers sin copia se importan otra vez (el anterior al
+  fallo, en su dirección de GPU de replay `0xe001810000`).
+- 12:30:13.739 la importación de un buffer sin copia en la dirección de CPU `0x1087e3000` se rechaza tres veces
+  (replay, plain, plain): `NVG_OSDESC_REFUSED reason=facade_mapping`. `nocopy_attach` devuelve error y la
+  reconstrucción entera falla («package slot 4: rebuild failed»). WindowServer sigue con un dispositivo a medias y cae
+  dentro del driver de NVIDIA (stub de aborto de libnvidia-eglcore).
+
+**Causa.** Los buffers sin copia de WindowServer son los «stand-in» de SkyLight
+(`initStandinWithDevice:bytesNoCopy:`), uno por cuadro. Una importación nombra las páginas por su dirección de CPU. La
+fachada solo rechaza por `facade_mapping` una dirección que hoy ocupa un mapeo suyo, y sus mapeos los coloca el kernel
+donde no hay nada: esa dirección dejó de tener las páginas originales mientras el objeto buffer seguía vivo (SkyLight
+suelta la memoria antes que el objeto). El import del dispositivo perdido sujetaba las páginas; el del reconstruido,
+pedido por dirección, encontró otra cosa.
+
+**Arreglo (nvg_args.c, `nocopy_keep`).** Al crear un buffer sin copia en un dispositivo con recuperación, el núcleo
+guarda su propio segundo mapeo de esas páginas (`mach_vm_remap` compartido, nunca una copia) hasta que el buffer se
+destruye. La reconstrucción importa desde ese mapeo (las mismas páginas que tenía el dispositivo perdido) y solo si
+falla prueba la dirección de la app. Los imports internos de present (planos de IOSurface) no lo guardan: su dueño los
+rehace desde donde esté el plano.
+
+- Nube: `test_textures` añade un buffer cuya dirección la app entrega antes de la pérdida; sin el arreglo la prueba
+  aborta (lectura de la dirección antigua), con él 780/0. `rebuild_core_probe` añade el mismo caso (34/0 en lavapipe).
+- **Sin validar en la tarjeta ni en WindowServer** al escribir esto.
+
+Hallazgos de la misma traza que no explican el fallo, pasados al hilo de la fachada:
+- 34 `NVG_HEAP_FREE_PINNED reason=sparse` + `NVG_FREE_REFUSED errno=16` al desmontar el dispositivo perdido: el driver
+  libera memoria física con binds vivos y la fachada lo rechaza. Quedan objetos sin liberar y sus valores de handle los
+  puede volver a usar el driver.
+- `NVG_DMA_UNMAP_REFUSED dma=0xbeef0202 memory=0x0 size=0x0 errno=22`: una forma de unmap que la fachada no conoce.
+- `osdesc_overlaps_facade` cuenta también mapeos cuyo lado de CPU ya terminó (`io_live=0` tras un munmap del huésped):
+  su dirección está libre y puede ser de la app.
+- La pérdida tarda 22 s en verse y el fallo provocado da Xid 109.
+
+**Después (mismo día).** Validado en la RTX 5050 sin fallo provocado, runtime instalado de reinicio30
+(`k1-results/b5-keep-20261225`): sonda A 46/0 (los 4 buffers sin copia se importan desde el mapeo propio y quedan en
+su misma dirección de GPU en las dos reconstrucciones, también el de la dirección entregada), B con
+`NVG_NOCOPY_REPLAY=0` 43/0, y el control con el `nvg_args.c` anterior falla en «package slot 4: rebuild failed» con
+`NVG_OSDESC_REFUSED` tres veces: el fallo de WindowServer reproducido sin Xid. **WindowServer con fallo real sigue sin
+validar físicamente** (se repite en el paquete que lo lleve, con Isaac delante).
+`osdesc_overlaps_facade` exige ya `io_live` (prueba de host `RM_OS_DESCRIPTOR_HEAP32_FIXTURE`, falla sin la condición).
+
+Los otros dos rechazos del desmontaje, contrastados con el RM abierto de NVIDIA (open-gpu-kernel-modules 620.85.02) y
+cambiados en la fachada (`native/vfd`), con pruebas de host que fallan sin el cambio:
+- **Liberar memoria con binds vivos.** El RM desmapea él mismo los mapeos de una memoria que se libera
+  (`rs_client.c clientFreeResource_IMPL`: `_clientUnmapInterBackRefMappings`) y la libera. La fachada ya no rechaza
+  (`reason=sparse` / `reason=dma`): deshace cada bind por el RM, igual que sus unmaps sueltos, y libera. Sigue fijado
+  lo que usa un canal vivo (se comprueba antes de tocar nada). Diferencia que queda: si un unmap devuelve estado de
+  error el RM sigue y libera; la fachada para ahí y devuelve ese estado. Pruebas `RM_WORKER_FREE_BOUND_MEMORY_FIXTURE`
+  y `RM_WORKER_FREE_SPARSE_BOUND_MEMORY_FIXTURE`.
+- **Unmap solo por offset** (sin memoria, tamaño 0) donde la fachada no tiene ningún mapeo: en el RM es «el mapeo
+  entero que empieza ahí», buscado solo por el offset (`rs_server.c serverInterUnmapInternal`), y si no hay ninguno
+  responde `NV_ERR_OBJECT_NOT_FOUND`. La fachada lo pasa al RM tal cual y devuelve su estado, en la VA heredada, en las
+  reservas dispersas y en las VA normales. Prueba `RM_WORKER_DMA_UNMAP_UNTRACKED_FIXTURE`.
+- Con el runtime de la cabeza (sin instalar) la sonda sin fallo pasa 46/0 en la tarjeta y no sale ninguna de las marcas
+  nuevas ni de las antiguas (`k1-results/b5-app-20261225`): los cambios no alteran el camino normal.
+- No sabemos por qué el driver libera en ese orden solo tras el fallo real (la sonda sin fallo no da ningún rechazo),
+  así que **no está validado en la tarjeta**: se ve en la próxima prueba con fallo real (líneas `NVG_HEAP_FREE_UNBOUND`
+  y `NVG_DMA_UNMAP_UNTRACKED`, y que no quede ningún `NVG_HEAP_FREE_PINNED`). Pide recompilar el runtime del paquete.
+
+## Prueba con fallo real en una app (preparada el 25-dic, para reinicio32)
+
+`metal/frontal/tools/nvgmetal_recover.m`: una app Metal con objetos de larga vida (buffers compartido, privado y dos
+sin copia, 8 texturas sobre IOSurface, destino y profundidad, pipelines de render y cómputo) que dibuja un cuadro tras
+otro, se provoca ella misma el fallo (la misma escritura a una dirección de GPU sin mapear que `nvgFaultTestIfAsked`) y
+debe volver a dar cuadros buenos con los mismos objetos en menos de 90 s, con el contenido de CPU intacto y las
+escrituras por los punteros viejos llegando a la GPU. Cubre con un Xid real lo que en WindowServer nunca llegó a correr
+(texturas, render, presentación, contexto de pipelines) y el desmontaje del dispositivo perdido por la fachada.
+
+- Sin sudo y sin tocar el escritorio: `sh ~/xnu-nvg-work/recuperacion-app.sh` (usa el bundle instalado; resumen con la
+  línea final, «device rebuilt after a GPU fault», las marcas de la fachada, pid de WindowServer y Xid).
+- Orden en el paquete: primero esta (si falla no se pierde la sesión) y la última `recuperacion.sh probar`.
+- Isaac (25-dic 22:39Z): todo se prueba en el candidato; no se provocó ningún fallo antes de empaquetar.

@@ -38,3 +38,4 @@ k1-results/**
 # reinicio27 las lee al arrancar
 !k1-results/brave-fps-r26/**
 !k1-results/reinicio27-pre/**
+!native/wsi/*.json
