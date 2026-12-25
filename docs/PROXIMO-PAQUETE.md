@@ -32,6 +32,8 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 3. Pantallas con HDR, `avconvert`, `mpslanczos`, registro de audio.
 4. Solo con Isaac delante: sonido, dormir con audio, recuperación.
 
+Para el paquete siguiente: `5b0504e74` (NVGMetal reutiliza semáforos de timeline, Brave lento; `test_pkg_sync` 154/0, sin compilar en el Mac). Tras el arranque, `tools/pestanas/traza.sh`, modos gpu y ganesh.
+
 Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en negro; el ratón USB no siempre vuelve al despertar. CUDA y Basalt en pausa.
 
 ## Comprobado en reinicio26 (24-dic)
