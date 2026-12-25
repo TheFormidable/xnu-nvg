@@ -1,0 +1,83 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-25 03:13:41.307 Df kernel[0:33b] (NVGFramebuffer) NVGFB: light: waited 8 ms for the pending flip (done)
+2026-12-25 03:13:41.340 Df kernel[0:33b] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-25 03:13:41.340 Df kernel[0:33b] (NVGFramebuffer) NVGFB: color: asked and accepted bpc 10 format 0 vibrance 0
+2026-12-25 03:13:41.340 Df kernel[0:33b] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 1920x1080 buffer, pitch 7680), flip pending 0 (query 0)
+2026-12-25 03:13:41.340 Df kernel[0:33b] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-25 03:13:41.346 Df kernel[0:33b] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-25 03:13:41.356 Df kernel[0:33b] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-25 03:13:41.356 Df kernel[0:33b] (NVGFramebuffer) NVGFB: rotated timing 0x80001008 on raster mode 1 -> 0x0
+2026-12-25 03:13:41.856 Df kernel[0:208] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 2954
+2026-12-25 03:13:41.856 Df kernel[0:208] (NVGFramebuffer) NVGFB: probe +500 ms: vblanks +49, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-25 03:13:46.492 Df kernel[0:208] (NVGFramebuffer) NVGFB: audio: connector 0x1 HDMI codec 0 fg 1 pin 0x4 (ELD match)
+2026-12-25 03:13:46.522 Df kernel[0:33b] (NVGFramebuffer) NVGFB: cursor conversion declined (1)
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-25 03:13:46.523 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 228000000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 198500000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148350000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002000 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002001 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002002 raster 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002003 raster 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002004 raster 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002005 raster 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002006 raster 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002007 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000
+2026-12-25 03:13:46.524 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80002008 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000
+2026-12-25 03:13:46.525 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: 9 timings from macOS, 9 kept
+2026-12-25 03:13:46.567 Df kernel[0:33b] (NVGFramebuffer) NVGFB: lit: dpy 0 head 0 1920x1080 @ 99.650 Hz, pitch 7680, 8323072 bytes
+2026-12-25 03:13:46.567 Df kernel[0:33b] (NVGFramebuffer) NVGFB: color: asked and accepted bpc 10 format 0 vibrance 0
+2026-12-25 03:13:46.567 Df kernel[0:33b] (NVGFramebuffer) NVGFB: modeset reply: flipResult 0, primary surface <private> (1920x1080 in a 1920x1080 buffer, pitch 7680), flip pending 0 (query 0)
+2026-12-25 03:13:46.567 Df kernel[0:33b] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-25 03:13:46.573 Df kernel[0:33b] (NVGFramebuffer) NVGFB: probe after draw: vblanks +0, (120,180) 0x00000000/0x00000000, (960,360) 0x00000000/0x00000000, (960,900) 0x00000000/0x00000000
+2026-12-25 03:13:46.574 Df kernel[0:33b] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-25 03:13:46.623 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 228000000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 198500000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148350000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x0 pclk 148500000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 148500000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 198500000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: validateDetailedTiming 1920x1080 desktop 1920x1080 flags 0x0 dr 0x2 pclk 228000000 -> OK
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003000 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003001 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 148500000
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003002 raster 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003003 raster 1280x720 desktop 0x0 flags 0x0 dr 0x2 pclk 74250000
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003004 raster 720x480 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003005 raster 720x576 desktop 0x0 flags 0x0 dr 0x2 pclk 27000000
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003006 raster 640x480 desktop 0x0 flags 0x0 dr 0x2 pclk 25174999
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003007 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 198500000
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: kept 0x80003008 raster 1920x1080 desktop 0x0 flags 0x0 dr 0x2 pclk 228000000
+2026-12-25 03:13:46.624 Df kernel[0:33b] (NVGFramebuffer) NVGFB: setDetailedTimings: 9 timings from macOS, 9 kept
+2026-12-25 03:13:47.074 Df kernel[0:208] (NVGFramebuffer) NVGFB: 500 ms after modeset: head 0 flip pending 0 (query 0), flips completed 2965
+2026-12-25 03:13:47.074 Df kernel[0:208] (NVGFramebuffer) NVGFB: probe +500 ms: no stable local scanout

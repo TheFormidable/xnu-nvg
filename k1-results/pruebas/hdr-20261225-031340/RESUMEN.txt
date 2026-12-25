@@ -1,0 +1,2 @@
+reinicio28, hdr.sh. 03:13:41 el modo HDR10 (0x80001008, 1080p 99,65) se aceptó: flipResult 0, sin "refused", 0 Xid.
+El envío del infoframe ST 2084 no se anota en el registro (por código va con ese modo). Segundo modeset a las 03:13:46.

@@ -1,0 +1,6 @@
+Ahora: HDR apagado, modo 1920x1080 99.63 Hz
+encender: código -907738944
+Con HDR: HDR encendido, modo 1920x1080 99.63 Hz
+apagar: código -907738944
+Restaurado: HDR apagado, modo 1920x1080 99.63 Hz
+respuesta: si
