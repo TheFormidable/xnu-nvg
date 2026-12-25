@@ -483,7 +483,6 @@ static OSStatus start_session(NVGObjectRef d, NVGSessionRef session, CMVideoForm
 
 static OSStatus decode_frame(NVGObjectRef d, NVGFrameRef frame, CMSampleBufferRef sb, VTDecodeFrameFlags flags, VTDecodeInfoFlags *info)
 {
-    (void)flags;
     NVGDecoder *s = st(d);
     if (info) *info = 0;
     CMBlockBufferRef bb = CMSampleBufferGetDataBuffer(sb);
@@ -505,6 +504,12 @@ static OSStatus decode_frame(NVGObjectRef d, NVGFrameRef frame, CMSampleBufferRe
     if (e) {                                             /* this frame never reached the DPB: report it here */
         os_log_error(lg(), "decode (%d): %{public}s", e, why);
         VTDecoderSessionEmitDecodedFrame(s->session, frame, e, 0, NULL);
+    } else if (!(flags & kVTDecodeFrame_EnableTemporalProcessing)) {
+        /* Without that flag the client may not feed another sample until this one's frame is out (Chrome reorders by
+         * itself and caps what it has in flight: H.264 in Brave decoded no frame at all, 25-dic). Nothing is held back:
+         * the DPB's pictures waiting for output go now, the references stay. */
+        e = nvg_vt_finish(s->vt, why, sizeof why);
+        if (e) os_log_error(lg(), "output (%d): %{public}s", e, why);
     }
     return NVG_VT_OK;
 }
