@@ -1,0 +1,17 @@
+  0x7ff81135cec2 <+86>:  je     0x7ff81135cede            ; <+114>
+  0x7ff81135cecc <+96>:  je     0x7ff81135cede            ; <+114>
+  0x7ff81135cece <+98>:  callq  0x7ff81135cf12            ; getSLSDisplaySupportsHDRModeSymbolLoc()
+  0x7ff81135ced3 <+103>: testq  %rax, %rax
+  0x7ff81135ced6 <+106>: je     0x7ff81135cef7            ; <+139>
+  0x7ff81135ced8 <+108>: movl   %ebx, %edi
+  0x7ff81135ceda <+110>: callq  *%rax
+  0x7ff81135cedc <+112>: jmp    0x7ff81135cee0            ; <+116>
+  0x7ff81135cede <+114>: xorl   %eax, %eax
+  0x7ff81135cee0 <+116>: movq   0x3bfb58e1(%rip), %rcx
+  0x7ff81135d05c <+94>:  movq   0x128(%rax), %rcx
+  0x7ff81135d063 <+101>: movb   $0x1, %dl
+  0x7ff81135d065 <+103>: movb   $0x1, %r13b
+  0x7ff81135d068 <+106>: testq  %rcx, %rcx
+  0x7ff81135d06b <+109>: je     0x7ff81135d078            ; <+122>
+  0x7ff81135d06d <+111>: testb  $0x2, 0xea(%rcx)
+  0x7ff81135d074 <+118>: sete   %r13b

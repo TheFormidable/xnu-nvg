@@ -1,0 +1,10 @@
+reinicio30-post, 25-dic. Solo lectura.
+NVGFramebuffer cargado: UUID 66172168-B536-37D4-8F9C-22616256720E = paquete reinicio30 (compilado en 4fd2c2c4, incluye ee712a87).
+hdr.sh ver: "macOS dice que esta pantalla NO admite HDR ahora". SLSDisplaySupportsHDRMode=0.
+CAUSA (desensamblado de CoreDisplay::Display::SupportsHDRMode + valor real en ioreg):
+ la función devuelve falso si timingRange->supportedDynamicRangeModes (offset 0xea de IOFBTimingRange) no tiene HDR10 (0x2).
+ IOFBTimingRange publicado: 0xea = 0x1 (solo SDR). ee712a87 quitó ese bit. Con eso no llega a mirar los modos 0x1000+n.
+ Corrige hdr-esquema.md: la propiedad SÍ se comprueba.
+Falta: restaurar el bit reintroduce la copia HDR10 de macOS que dejaba Pantallas colgada en reinicio28.
+ Siguiente paso (sin instalar): hallar en IOFBBuildModeList con qué condición crea esa copia.
+No comprobado: que macOS liste los modos 0x1000+n (ver modos-cg.txt), ni fHdrSink en el log.
