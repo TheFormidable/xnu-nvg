@@ -8,20 +8,33 @@ CUDA pasa de punta a punta en la RTX 5050. Necesita XnuNvgRM (NVGRM) compilado c
 
 **Validado en la tarjeta con el driver actual, 620.85.02:**
 
-- cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 (ids 51-81 del cargador, con libstdc++, libgcc_s y zlib de conda-forge): una prueba básica de cada una, comprobada por CPU (`tools/cuda-libs-prueba.sh`).
+- El contexto primario, `cuMemAlloc`, un cubin sm_120 y sus núcleos, y el resto de la API del driver: atributos, PTX compilado al cargar, el enlazador, varios contextos, *streams*, hilos, memoria del programa registrada, asignación por *stream*, grafos, un bloque de 1 GiB y los errores.
+- La memoria gestionada (`cuMemAllocManaged`, con fallos de página de CPU y de tarjeta a través de UVM).
+- IPC: un proceso lee la memoria de tarjeta de otro.
+- La interoperación con Vulkan: la misma memoria y el mismo semáforo en los dos.
+- cudart, NVRTC, cuBLAS y NVML a través de nuestras `.dylib`, y un programa CUDA compilado en el Mac.
+- cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG y cuDNN 9 (ids 51-81 del cargador, con libstdc++, libgcc_s y zlib de conda-forge): una prueba básica de cada una, comprobada por CPU (`tools/cuda-libs-prueba.sh` y, desde el 25-dic, también la tanda).
 - CUPTI (id 82): **funciona en la RTX 5050 con la versión 13.0.85**, la que deja `setup` desde el 25-dic (activa la traza y llegan los registros de las copias de memoria). La 12.9.79 no admite esa tarjeta ([CUPTI y la RTX 5050](#cupti-y-la-rtx-5050)). Solo se probó el trazado de copias de memoria: el resto de CUPTI, no validado físicamente. Las librerías `nvperf` (métricas de hardware) no están conectadas.
+- OptiX, trazado y denoiser: pasó el 21-dic. El 25-dic no se ejecutó ([abajo](#la-tanda-de-cuda)): **no repetido en el arranque actual**.
 - El proyecto de ejemplo, llama.cpp entero (`test-backend-ops`, 24 832 de 24 832, en seis arranques) y cinco motores generando texto: [OTROS-MOTORES.md](OTROS-MOTORES.md#qué-está-validado-en-la-tarjeta). Esa tabla recoge también llama.cpp con su memoria unificada (las 33 capas de Qwen3.5-9B, unos 54 t/s).
 
-**Validado con el driver anterior, 620.70.06, y sin repetir una a una con el actual:**
+### La tanda de CUDA
 
-- el contexto primario, `cuMemAlloc`, un cubin sm_120 y sus núcleos, y el resto de la API del driver;
-- la memoria gestionada (`cuMemAllocManaged`, con fallos de página de CPU y de tarjeta a través de UVM);
-- IPC entre dos procesos;
-- la interoperación con Vulkan (memoria y semáforo);
-- cudart, NVRTC y cuBLAS a través de nuestras `.dylib`;
-- OptiX: trazado y denoiser.
+Todo lo de esa lista menos su última línea lo lanza `tools/tanda/70-cuda.sh DIR api,dylib,vk,optix,managed`, con el cerrojo de la GPU. Solo lanza procesos CUDA si Isaac ha dado su visto bueno al NVGRM cargado (`/Users/Shared/xnu-nvg/cuda-gpu-ok`; viene de un pánico de UVM ya arreglado), y `tools/cuinit/cuinit.sh` admite una sola corrida por arranque. Por eso en la tanda de cada arranque sale omitida (SKIP). Sus pasadas completas con el resultado apuntado:
 
-Casi todo eso lo lanza la tanda `tools/tanda/70-cuda.sh DIR api,dylib,vk,optix,managed`, con el cerrojo de la GPU. Su última pasada completa (estado del 19-dic) dio 37 PASS, 0 FAIL y 1 INFO (el contexto primario que retiene la librería tras el denoiser), sin Xid, y NGX arrancó (`Init` 0x1, MetalFX PASS). En las tandas guardadas desde el 22-dic, ya con 620.85.02, sale omitida (SKIP): solo lanza procesos CUDA con un visto bueno de Isaac para el NVGRM cargado (`/Users/Shared/xnu-nvg/cuda-gpu-ok`), y no se ha renovado. Que `nvidia-uvm` compile contra 620.85.02 y que los motores corran no equivale a validar esas partes una a una: **no validado físicamente con 620.85.02** hasta repetir la tanda.
+| Fecha | Arranque | Driver | Resultado |
+|---|---|---|---|
+| 19-dic | reinicio11 | 620.70.06 | 37 PASS, 0 FAIL, 1 INFO; sin Xid. NGX arrancó (`Init` 0x1, MetalFX PASS) |
+| 21-dic | reinicio15 | 620.85.02 | 37 PASS, 0 FAIL, 1 INFO, con OptiX; sin Xid ([sus líneas](../k1-results/cuda85/checks.txt)) |
+| 25-dic | reinicio26 | 620.85.02 | 42 PASS, 3 FAIL, 1 SKIP; ya con cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG, cuDNN y CUPTI, y sin OptiX; sin Xid nuevos ni pánico ([sus líneas](../k1-results/cuda-20261225/checks.txt)) |
+
+Los tres FAIL y el SKIP del 25-dic, uno por uno:
+
+- **cuDNN: pasó; falló la lectura.** Su línea `CUDA_LIBS cudnn PASS` quedó en mitad de una línea de traza. La salida del programa y la traza del runtime van al mismo fichero, el runtime escribe cada línea de traza a trozos, y otro hilo escribió en medio. El guion buscaba el resultado al principio de línea; desde `4f097504` lo lee esté donde esté, y lo mismo las demás líneas.
+- **OptiX: no se ejecutó.** El probe de la copia que corrió la tanda se compiló sin las cabeceras del SDK de OptiX (`NVG_OPTIX_INCLUDE` o `vendor-local/optix-dev`; `native/build_inproc.sh` no las baja) y lo dice con `OPTIX_SKIP`. El FAIL era la línea del denoiser, que el guion daba aparte; ya solo sale el SKIP. Para repetir OptiX hay que correr la tanda desde un clon que las tenga.
+- **recursos: quedan 3 conexiones sin explicar tras la fase de Vulkan.** El probe cuenta las conexiones que el proceso tiene abiertas con el driver del kernel (`rm_live`) al acabar cada fase. Tras `cuInit` hay 45 y al final 49. Una es del asignador por *stream* de libcuda, que la librería conserva (lleva su prueba). Las otras 3 aparecen en la fase de Vulkan: con el dispositivo de Vulkan creado hay 90; después de importar su memoria en CUDA, usarla, destruir lo importado y soltar el contexto de CUDA quedan 91; y al destruir el dispositivo de Vulkan se cierran 42 de las 44 que Vulkan había abierto. **No es nuevo ni del driver 620.85.02:** las corridas guardadas desde el 18-dic, cuando el driver era 620.70.06, dan los mismos números. No se había visto porque, con OptiX en la corrida, la regla daba por explicada cualquier diferencia con la prueba del denoiser (es el INFO de las dos primeras filas). Desde `4f097504` la tanda cuenta fase por fase, pide a cada parte su prueba y marca esto FAIL. Falta saber si las guarda la librería de NVIDIA o nuestro runtime, y si crecen con cada intercambio ([PENDIENTES.md](PENDIENTES.md)).
+
+La lectura del guion tiene prueba sin tarjeta, `tools/tanda/test_70_cuda.sh`: ejecuta el guion mismo sobre las líneas de las corridas del 21 y del 25-dic (`tools/tanda/testdata/70-cuda`).
 
 NVML: con 620.70.06 sirvió por defecto el de NVIDIA (RTX 5050, 8151 MiB, temperatura y potencia). Con 620.85.02 el predeterminado es el propio, con las tablas de arquitectura y de exportación desactivadas hasta auditar el binario nuevo ([NVIDIA-620-85.02.md](NVIDIA-620-85.02.md#límite-deliberado-de-nvml)).
 
@@ -81,8 +94,6 @@ Descartado con el código abierto de NVIDIA (620.85.02) y su documentación, por
 
 **Qué se validó y qué no (25-dic, RTX 5050).** Validado: con la 13.0.85, CUPTI admite la tarjeta, activa el trazado y entrega los registros de dos copias de memoria (`CUDA_LIBS cupti PASS`), y el ejemplo de CUDA (`tools/xnvg-cuda test gpu`) pasa sobre el cargador compilado con ella; sin errores de tarjeta (Xid) ni de memoria nuevos. No validado físicamente: los demás tipos de actividad (núcleos, llamadas al runtime y al driver), los avisos por llamada (`cuptiSubscribe`), el muestreo, un perfilador real como el de PyTorch, y otras tarjetas. Las métricas de hardware (`nvperf`) siguen sin conectar.
 
-The text below is the original design (December). "NVRM.kext" there means the old kext; today the RM is XnuNvgRM.
-
 ## Cómo está hecho
 
 La libcuda de NVIDIA, la de Linux y sin modificar, corre dentro del proceso, en nuestro cargador. Al arrancar (`cuInit`) habla con el RM, lee `/sys/module/nvidia_uvm` y `/proc/devices` y abre `/dev/nvidia-uvm`: sin ese dispositivo CUDA no arranca.
@@ -118,6 +129,7 @@ El primer diseño (3-dic) era un kext aparte, `NVGUVM.kext`, sobre el RM del dri
 
 ## Comprobaciones sin tarjeta
 
+- `tools/tanda/test_70_cuda.sh`: la lectura de resultados de la tanda de CUDA, sobre las líneas de dos corridas reales; también con el bash y el grep de macOS, en el Mac de GitHub.
 - `native/tests/test_uvm_fd.c` (dentro de `native/tests/test_abi_runtime.sh`), con un transporte que graba las llamadas: `ENODEV` cuando no hay kext; cada apertura atada a su conexión; el ioctl pasa con la dirección del programa y vuelve con el valor de `nvidia-uvm`; el `uvmFd` se reescribe en una copia, y pasa como -1 si no es de UVM; `dup`, `dup2` y `close` comparten y sueltan una conexión; `fork` se rechaza con un descriptor abierto; los mapeos y sus fallos de página.
 - `kernel/xnu/host/test_uvm_conn.c`: la conexión del kernel, que es C sin cabeceras de NVIDIA ni de Apple.
 - `kernel/uvm/ukc/host/`: la capa ukc, con ASan y UBSan.
