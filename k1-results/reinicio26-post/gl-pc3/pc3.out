@@ -1,0 +1,50 @@
+== normal 2026-12-24 19:53:29
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 065882db
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=229332
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK PASS GL Toma y present sin errores este arranque — 4 tomas desde la instalación (2026-12-24 16:31:55)
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto
+   3 GL_BENCH PASS
+   1 GL_BENCH frames=300 total_ms=220.0 fps=1363.8 frame_ms=0.696 flush_us=0.0 finish_us=10.0 tex_us=123.0 (medians)
+   1 GL_BENCH frames=300 total_ms=224.5 fps=1336.3 frame_ms=0.711 flush_us=0.0 finish_us=10.0 tex_us=138.0 (medians)
+   1 GL_BENCH frames=300 total_ms=229.1 fps=1309.3 frame_ms=0.708 flush_us=1.0 finish_us=11.0 tex_us=135.0 (medians)
+   3 GL_BENCH renderer="NVIDIA GeForce RTX 5050/PCIe/SSE2" version="4.6.0 NVIDIA 620.85.02"
+   3 NVG_GLIBC_IDENTITY non_glibc_host version=0.0-xnu-nvg
+   3 NVG_INPROC icd negotiated version=5 manifest=5bf85674081b317b
+   1 NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=229572
+   1 NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=229815
+   1 NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=230060
+/private/tmp/claude-501/s/265645202981/scratchpad/pc3/run1.sh: line 7: 43756 Segmentation fault: 11  env "$@" "$S/glwin" 300 > "$out" 2>&1
+GLWIN renderer=NVIDIA GeForce RTX 5050 version=2.1 Metal - 89.4
+GLWIN frames=300 fps=92.5 ms=10.809 glError=0x0
+GLWIN wid=222
+rc=139
+PIX 640x508 centre rgba 94 255 0 255 NO-VERDE
+NVGGL capa: 0 on, 0 off; FAIL 0; blit: 
+Xid/hash: 0  WindowServer 9580
+== capa 2026-12-24 19:53:49
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 065882db
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=230795
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK PASS GL Toma y present sin errores este arranque — 9 tomas desde la instalación (2026-12-24 16:31:55)
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto
+   3 GL_BENCH PASS
+   1 GL_BENCH frames=300 total_ms=220.8 fps=1358.9 frame_ms=0.699 flush_us=0.0 finish_us=10.0 tex_us=126.0 (medians)
+   1 GL_BENCH frames=300 total_ms=221.5 fps=1354.3 frame_ms=0.700 flush_us=0.0 finish_us=10.0 tex_us=127.0 (medians)
+   1 GL_BENCH frames=300 total_ms=227.0 fps=1321.4 frame_ms=0.697 flush_us=1.0 finish_us=10.0 tex_us=124.0 (medians)
+   3 GL_BENCH renderer="NVIDIA GeForce RTX 5050/PCIe/SSE2" version="4.6.0 NVIDIA 620.85.02"
+   3 NVG_GLIBC_IDENTITY non_glibc_host version=0.0-xnu-nvg
+   3 NVG_INPROC icd negotiated version=5 manifest=5bf85674081b317b
+   1 NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=231035
+   1 NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=231280
+   1 NVG_INPROC rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=231524
+/private/tmp/claude-501/s/265645202981/scratchpad/pc3/run1.sh: line 7: 43899 Segmentation fault: 11  env "$@" "$S/glwin" 300 > "$out" 2>&1
+GLWIN renderer=NVIDIA GeForce RTX 5050 version=2.1 Metal - 89.4
+GLWIN frames=300 fps=98.7 ms=10.127 glError=0x0
+GLWIN wid=225
+rc=139
+PIX 640x508 centre rgba 94 255 0 255 NO-VERDE
+NVGGL capa: 0 on, 0 off; FAIL 0; blit: 
+Xid/hash: 0  WindowServer 9580
