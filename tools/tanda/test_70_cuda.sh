@@ -11,6 +11,7 @@
 #   21dic  the run of 21-dic-2026 (620.85.02, with OptiX), rebuilt from its CHECK lines and its RES values (the two
 #          module+function times are not that run's). That day "recursos" was INFO: what OptiX's denoiser explains hid
 #          what the Vulkan phase leaves.
+# Neither run had the Vulkan phase's second time (probes from 25-dic-2026 on): its lines are added to them here.
 set -u
 X=$(cd "$(dirname "$0")" && pwd); F=$X/testdata/70-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 die() { echo "TANDA_70_CUDA FAIL: $*"; exit 1; }
@@ -115,6 +116,31 @@ caso 25dic 1; ed '/^RES /d' probe.log; echo 'RES done fds=9 sockets=0 rm_live=0 
 linea 'CHECK PASS CUDA recursos - RES done fds=9 sockets=0 rm_live=0 threads=1 rss_mb=80.0' "without cuInit the rule is rm_live=0"
 caso 25dic 1; ed '/^RES /d' probe.log; echo 'RES done fds=9 sockets=0 rm_live=2 threads=1 rss_mb=80.0' >> "$T/c/probe.log"; run
 linea 'CHECK FAIL CUDA recursos - RES done fds=9 sockets=0 rm_live=2 threads=1 rss_mb=80.0' "without cuInit, something left"
+
+# The Vulkan phase a second time in the same process (probes from 25-dic-2026 on). What the first time leaves is the
+# state that NVIDIA's Vulkan library keeps for the process only if the second time adds nothing to it.
+# otra LIVE VERDICT: the second time's last mark and the probe's verdict, where the probe prints them
+otra() { awk -v n="$1" -v v="$2" '{print} /^RES after_cuda_vk fds=/{ if (n != "") print "RES after_cuda_vk_2 fds=29 sockets=5 rm_live=" n " threads=4 rss_mb=483.3"; if (v != "") print "RT_PROBE CUDA_VK again " v }' "$T/c/probe.log" > "$T/c/tmp" && mv "$T/c/tmp" "$T/c/probe.log"; }
+VK='Vulkan +3: estado que la librería de Vulkan de NVIDIA crea una vez y conserva (repetir la fase entera no añade nada)'
+NOVK='Vulkan +3 (46 -> 49): sin explicar'; SAME='rm_live 49 -> 49, fds 29 -> 29, threads 4 -> 4'
+caso 25dic 1; otra 49 "PASS $SAME"; run
+linea "CHECK PASS CUDA vk-again - $SAME" "the second time, the same count"
+linea "CHECK INFO CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; $ASYNC; $VK)" "what the first Vulkan device leaves, proven by the second"
+caso 21dic 0; otra 49 "PASS $SAME"; run
+linea "CHECK INFO CUDA recursos - ${D21/=80/=83} (tras cuInit: 45; $ASYNC; $VK; OptiX +34: $OPTIX)" "the same with OptiX after it"
+caso 25dic 1; otra 50 "LEAK rm_live 49 -> 50, fds 29 -> 29, threads 4 -> 4"; r 'done' 50; run
+linea 'CHECK FAIL CUDA vk-again - again LEAK rm_live 49 -> 50, fds 29 -> 29, threads 4 -> 4' "the second time leaves one more"
+linea "CHECK FAIL CUDA recursos - ${D25/=46/=50} (tras cuInit: 45; $ASYNC; $NOVK; repetición +1 (49 -> 50): sin explicar)" "one more per use is a leak, not one-time state"
+caso 25dic 1; otra 50 "PASS $SAME"; r 'done' 50; run
+linea "CHECK FAIL CUDA recursos - ${D25/=46/=50} (tras cuInit: 45; $ASYNC; $NOVK; repetición +1 (49 -> 50): sin explicar)" "the marks decide, not the probe's word alone"
+caso 25dic 1; otra 49 ""; run
+linea "CHECK FAIL CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; $ASYNC; $NOVK)" "a second time without its verdict proves nothing"
+! grep -q 'CUDA vk-again' "$T/out" || die "a check of the second time without its line: $(grep 'CUDA vk-again' "$T/out")"
+caso 25dic 1; otra 49 "FAIL the second time ended with 4"; run
+linea 'CHECK FAIL CUDA vk-again - again FAIL the second time ended with 4' "the second time failed a step"
+linea "CHECK FAIL CUDA recursos - ${D25/=46/=49} (tras cuInit: 45; $ASYNC; $NOVK)" "a second time that failed proves nothing"
+caso 25dic 1; otra "" "SKIP the first time ended with 4"; run
+linea 'CHECK SKIP CUDA vk-again - the first time ended with 4' "no second time after a first that failed"
 
 # Isaac's approval: without it, or with another NVGRM's, no CUDA process at all
 SKIP="CHECK SKIP CUDA gpu - CUDA en GPU solo con el OK de Isaac (pánico de UVM FREE arreglado en dc9055a; NVGRM $U; OK de Isaac en $T/shared/cuda-gpu-ok)"

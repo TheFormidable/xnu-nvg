@@ -40,6 +40,10 @@ jobs:
           nm -gU build/libcupti.dylib | grep -c ' _cupti' ; nm -gU build/libcupti.dylib | grep -q ' _cuptiSubscribe_v2$'
       - name: Pruebas de host del runtime
         run: native/tests/test_abi_runtime.sh
+      # the Vulkan-with-CUDA phase of the probe with stand-ins for Vulkan and libcuda, compiled by this runner's clang
+      - name: Fase de Vulkan con CUDA de la sonda, sin tarjeta
+        if: always()
+        run: native/tests/test_rt_probe_cuda_vk.sh
       - name: Puentes de las librerías CUDA (aunque falle otra prueba anterior)
         if: always()
         run: |

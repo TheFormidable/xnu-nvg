@@ -447,6 +447,8 @@ static void *(*g_dlopen)(const char *); static void *(*g_dlsym)(void *, const ch
 /* ---------------- Pc: CUDA driver API submit -> fence (2508c38b:docs/historico/fence-latency.md) ---------------- */
 static int cmp_double(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
 static double pct(const double *sorted, int n, double p) { int i = (int)(p * n); return sorted[i >= n ? n - 1 : i]; }
+struct res { int fds, sockets, threads; long long rm_live; double rss_mb; };   /* what a RES mark counts: see res_mark */
+static struct res res_mark(const char *label);
 static void res_mark_fwd(const char *label);
 static int cuda_latency(void) {
     if (!g_dlopen || !g_dlsym) { printf("RT_PROBE FAIL facade without guest dlopen (Stage 149 build?)\n"); return 2; }
@@ -912,9 +914,7 @@ static int ngx_v2_run(void *h, VkDevice dev, PFN_vkGetDeviceProcAddr ngdpa) {
 
 /* Stage 149 resource accounting (resource release and socket closing, Isaac 2026-12-04): this process's host
  * descriptors (all, and sockets), live RM descriptors (opened - closed), threads and resident size. */
-struct res { int fds, sockets, threads; long long rm_live; double rss_mb; };
 static int (*g_rmstats)(uint64_t *);
-static struct res res_mark(const char *label);
 static void res_mark_fwd(const char *label) { (void)res_mark(label); }
 static struct res res_mark(const char *label) {
     struct res r = { -1, -1, -1, -1, -1 };

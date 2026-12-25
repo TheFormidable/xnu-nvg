@@ -70,7 +70,12 @@ case $PH in *v*)
     l=$(g "RT_PROBE CUDA_VK $m " 220)
     case "$l" in *"CUDA_VK $m PASS"*) c PASS "vk-$m" "${l#RT_PROBE CUDA_VK $m PASS }";;
       "") c FAIL "vk-$m" "sin línea CUDA_VK $m ($(last "$O/probe.log" 'RT_PROBE CUDA_VK' 160))";; *) c FAIL "vk-$m" "${l#RT_PROBE CUDA_VK }";; esac
-  done;;
+  done
+  # The whole phase a second time in the same process (probes from 25-dic-2026 on; an older probe prints no line):
+  # the RM connections it leaves must be the ones the first time left ("recursos" below uses it).
+  l=$(g 'RT_PROBE CUDA_VK again ' 220)
+  case "$l" in *"CUDA_VK again PASS"*) c PASS vk-again "${l#RT_PROBE CUDA_VK again PASS }";; *"CUDA_VK again SKIP"*) c SKIP vk-again "${l#RT_PROBE CUDA_VK again SKIP }";;
+    "") ;; *) c FAIL vk-again "${l#RT_PROBE CUDA_VK }";; esac;;
 esac
 if case $PH in *o*) true;; *) false;; esac; then
   l=$(g 'RT_PROBE OPTIX_(TRACE|REFUSED|FAIL|SKIP)')
@@ -146,19 +151,27 @@ else
   #   API    the first cuMemAllocAsync makes libcuda create one 2 MiB system-memory object for its stream-ordered
   #          allocator that it keeps after the pool is trimmed to nothing and the context is released (ox15/ox16: no
   #          free of it ever asked, nothing refused). Proof: +1 exactly, and the +1 appears in the async subtest.
+  #   Vulkan NVIDIA's Vulkan library keeps for the process memory that it allocates for the first VkDevice and at the
+  #          first submit: on 25-dic, 2 MiB + 512 KiB + 512 KiB that it maps on the CPU and never asks to free, not in
+  #          vkDestroyDevice and not in vkDestroyInstance; each mapping holds its own connection until it ends, as its
+  #          file would on Linux (native/inproc/rt_probe_cuda_vk.h). Proof: the whole phase a second time (a new
+  #          VkDevice, a new CUDA context, the same exchanges) ends with the count the first time left, by the probe's
+  #          verdict and by the two marks. One more per use is a leak ("repetición").
   #   OptiX  its denoiser keeps a retain of the CUDA primary context after it is destroyed. Proof: the context is
   #          inactive before the probe retains it and still active after its only release.
   # Until 25-dic the denoiser's proof covered any difference, so with OptiX in the run what the Vulkan phase leaves
   # (3 since 18-dic, with 620.70.06 and with 620.85.02) was never shown.
   ra=$(live before_api_async); rg=$(live before_api_graph)
   pa=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX before_retain active=0' "$O/probe.log" 2>/dev/null); pb=$(grep -c 'RT_PROBE OPTIX_PRIMARY_CTX after_release active=1' "$O/probe.log" 2>/dev/null)
+  rv=$(live after_cuda_vk); r2=$(live after_cuda_vk_2); va=$(g 'RT_PROBE CUDA_VK again PASS ')
   t=; ex=0; p=$ri
-  for f in contextos:after_cuda memoria:after_cuda_mem API:after_cuda_api Vulkan:after_cuda_vk final:; do
+  for f in contextos:after_cuda memoria:after_cuda_mem API:after_cuda_api Vulkan:after_cuda_vk repetición:after_cuda_vk_2 final:; do
     k=${f%%:*}; v=${f#*:}; [ -n "$v" ] && v=$(live "$v") || v=$rd
     [ -n "$v" ] || continue
     d=$((v - p)); w=
     case "$k,$d" in
       API,1) [ -n "$ra" ] && [ "$rg" = $((ra + 1)) ] && grep -q 'default pool trim: get 0 trim 0' "$O/probe.log" 2>/dev/null && w="objeto del asignador por stream de libcuda, que la librería conserva";;
+      Vulkan,[1-9]*) [ -n "$va" ] && [ -n "$r2" ] && [ "$r2" = "$rv" ] && w="estado que la librería de Vulkan de NVIDIA crea una vez y conserva (repetir la fase entera no añade nada)";;
       final,[1-9]*) [ "${pa:-0}" -ge 1 ] && [ "${pb:-0}" -ge 1 ] && { k=OptiX; w="la librería retiene el contexto primario de CUDA tras el denoiser"; };;
     esac
     if [ -n "$w" ]; then ex=$((ex + d)); t="$t; $k +$d: $w"
