@@ -44,12 +44,13 @@ int main(int argc, char **argv)
             { "bgra8 twin", MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget },
             { "bgra8 direct", MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget | MTLTextureUsageShaderWrite },
             { "srgb", MTLPixelFormatBGRA8Unorm_sRGB, MTLTextureUsageRenderTarget },
+            { "bgra8 2x", MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget },
             { "bgra8 4x", MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget },
             { "bgra8 8x", MTLPixelFormatBGRA8Unorm, MTLTextureUsageRenderTarget },
         };
         int bad = 0;
-        for (int k = 0; k < 5; k++) {
-            const int ms = k >= 3, n = k == 4 ? 8 : 4;
+        for (int k = 0; k < 6; k++) {
+            const int ms = k >= 3, n = k == 3 ? 2 : k == 4 ? 4 : 8;
             if (ms && !(lib = [dev newLibraryWithSource:SRC_MS options:nil error:&err])) { printf("msaa library: %s\n", err.description.UTF8String); return 1; }
             MTLTileRenderPipelineDescriptor *pd = [MTLTileRenderPipelineDescriptor new];
             pd.tileFunction = [lib newFunctionWithName:@"tile_inv"];
@@ -92,7 +93,7 @@ int main(int argc, char **argv)
             /* linear values: r = 0.875, g = 0.5, b = 0.25; the sRGB target stores them encoded */
             const int srgb = cases[k].f == MTLPixelFormatBGRA8Unorm_sRGB;
             /* several samples: red = s / 8 + 0.125, so the resolve averages it */
-            const int want[3] = { srgb ? 137 : 64, srgb ? 188 : 128, srgb ? 240 : ms ? (n == 8 ? 143 : 80) : 223 };   /* b, g, r */
+            const int want[3] = { srgb ? 137 : 64, srgb ? 188 : 128, srgb ? 240 : ms ? (n == 8 ? 143 : n == 4 ? 80 : 48) : 223 };   /* b, g, r */
             const uint8_t *p = back.contents;
             int wrong = 0;
             for (int i = 0; i < W * H; i++)
