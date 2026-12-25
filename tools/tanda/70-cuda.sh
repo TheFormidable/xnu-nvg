@@ -41,6 +41,7 @@ case ",${2:-}," in *,api,*) PH=${PH}a; LIM=720;; esac
 case ",${2:-}," in *,vk,*) PH=${PH}v; LIM=$((LIM + 60));; esac
 case ",${2:-}," in *,optix,*) PH=${PH}o; LIM=$((LIM + 120));; esac
 case ",${2:-}," in *,managed,*) OPT=$OPT,cumanaged;; esac
+# "img" adds phase i (CUDA as NVIDIA's Smooth Motion layer uses it), in a probe process of its own: at the end of this script.
 timeout $LIM "$X/tools/cuinit/cuinit.sh" "$T" $PH $OPT > "$O/cuinit.txt" 2>&1; rc=$?
 D=$X/tools/cuinit/runs/$T; P=$X/tools/cuinit/runs/s148-$T/probe.log
 cp "$D"/*.txt "$D"/*.log "$O/" 2>/dev/null; cp "$P" "$O/probe.log" 2>/dev/null
@@ -207,4 +208,58 @@ fi
 # libcuda has no cuDeinit: what cuInit opened stays until exit. A context leak shows as after_cuda > after_cuInit.
 r0=$ri; r1=$(live after_cuda)
 if [ -n "$r0" ] && [ -n "$r1" ]; then [ "$r0" = "$r1" ] && c PASS contextos-liberados "rm_live $r0 tras cuInit y $r1 tras soltar los dos contextos" || c FAIL contextos-liberados "rm_live $r0 tras cuInit, $r1 tras soltar los contextos"; fi
+# "img": phase i of the probe, CUDA the way NVIDIA's Smooth Motion layer (libnvidia-present.so) uses it inside a
+# Vulkan application: the 51 functions it imports from libcuda (testdata/70-cuda/present-cuda.txt), on the primary
+# context ("img-...") and on a context that shares a queue of the VkDevice, CUDA in Graphics ("cig-..."), each kind
+# twice in the process: the second time must leave the RM connections the first left
+# (native/inproc/rt_probe_cuda_img.h). It runs in a probe process of its own and last, so that nothing above depends
+# on it, and not at all after a run that left a new Xid or assert, tripped a guard, ran out of time or whose probe did
+# not reach its end. Phase i alone needs neither phase c's approval, checked above, nor its one run per boot.
+# No card had run it on 25-dic-2026.
+case ",${2:-}," in *,img,*) ;; *) exit 0;; esac
+GUARDA='GUARD FAIL: (WINDOWSERVER CHANGED|[a-z_0-9]+ rose )'   # tools/cuinit/rt-probe-run.sh: WindowServer and the fault counters
+mal=; [ "$x0" = "$x1" ] || mal="Xid/assert $x0 -> $x1"
+[ "${d0:-}" = "${d1:-}" ] || mal="${mal:+$mal; }xnvg-xid ${d0:-?} -> ${d1:-?}"
+[ "$rc" = 124 ] && mal="${mal:+$mal; }cuinit.sh fuera de tiempo"
+[ "$rc" = 124 ] || [ -n "$(g 'RT_PROBE DONE rc=[0-9]+' 40)" ] || mal="${mal:+$mal; }el probe sin acabar (cuinit.sh salió con $rc)"
+l=$(first "$O/cuinit.txt" "$GUARDA" 120); [ -n "$l" ] && mal="${mal:+$mal; }$l"
+[ -z "$mal" ] || { c SKIP img "no se lanza tras una corrida que dejó: $mal"; exit 0; }
+LI=720; timeout $LI "$X/tools/cuinit/cuinit.sh" "$T-img" i cudaboost,cubin > "$O/img-cuinit.txt" 2>&1; ri=$?
+for f in boot.txt run.txt summary.txt kernel-before.log kernel-after.log; do cp "$X/tools/cuinit/runs/$T-img/$f" "$O/img-$f" 2>/dev/null; done
+I=$O/img-probe.log; cp "$X/tools/cuinit/runs/s148-$T-img/probe.log" "$I" 2>/dev/null
+[ "$ri" = 124 ] && c FAIL img-tiempo "cuinit.sh pasó de $LI s"
+gi() { first "$I" "$1" "${2:-260}"; }
+for p in img:CUDA_IMG cig:CUDA_CIG; do
+  k=${p%%:*}; t=${p#*:}
+  # why a subtest has no line: the pass ended before it (its own REFUSED or FAIL, without a subtest's name), CUDA gave
+  # no context on the shared queue (then nothing could run on it: not run, not failed), or the process stopped there
+  if [ ! -s "$I" ]; then y="sin registro del probe"
+  else y=$(gi "RT_PROBE $t (REFUSED|FAIL) " 200); y=${y#RT_PROBE }; [ -n "$y" ] || y="último paso: $(last "$I" "cuda $k: " 120)"; fi
+  nc=0; [ "$k" = cig ] && [ -n "$(gi 'RT_PROBE CUDA_CIG context ')" ] && ! grep -aq 'RES cig_before_events fds=' "$I" 2>/dev/null && nc=1
+  for m in misc context events capture array image target semaphore; do
+    case "$k,$m" in img,context|cig,misc) continue;; esac
+    l=$(gi "RT_PROBE $t $m ")
+    case "$l" in *"$t $m PASS "*) c PASS "$k-$m" "${l#RT_PROBE $t $m PASS }";;
+      "") [ $nc = 1 ] && c SKIP "$k-$m" "sin contexto compartido con Vulkan" || c FAIL "$k-$m" "sin línea $t $m ($y)";;
+      *) c FAIL "$k-$m" "${l#RT_PROBE $t }";; esac
+  done
+  # the second time in the process: a step of it that failed goes with its verdict
+  l=$(gi "RT_PROBE $t again "); x=$(gi "RT_PROBE ${t}2 ([a-z]+ )?(REFUSED|FAIL) " 200)
+  case "$l" in *"$t again PASS "*) c PASS "$k-again" "${l#RT_PROBE $t again PASS }";; *"$t again SKIP "*) c SKIP "$k-again" "${l#RT_PROBE $t again SKIP }";;
+    "") c FAIL "$k-again" "sin línea $t again ($y)";; *) c FAIL "$k-again" "${l#RT_PROBE $t }${x:+: ${x#RT_PROBE }}";; esac
+done
+l=$(gi 'RT_PROBE DONE rc=[0-9]+' 40)
+if [ -n "$l" ]; then c PASS img-proceso "llegó al final (${l#RT_PROBE })"
+elif [ -s "$I" ]; then c FAIL img-proceso "no llegó al final (cuinit.sh salió con $ri; último paso: $(last "$I" 'cuda (img|cig): ' 120))"
+else c FAIL img-proceso "no llegó al final (cuinit.sh salió con $ri; sin registro del probe)"; fi
+# WindowServer and the fault counters before and after, by tools/cuinit/rt-probe-run.sh; then the kernel's log, as above
+l=$(first "$O/img-cuinit.txt" "$GUARDA" 160)
+if [ -n "$l" ]; then c FAIL img-guardas "$l"
+elif grep -aq 'WindowServer after:' "$O/img-cuinit.txt" 2>/dev/null; then c PASS img-guardas "WindowServer el mismo y contadores de fallo sin cambios"
+else c FAIL img-guardas "sin resultado de las guardas (cuinit.sh salió con $ri)"; fi
+y0=$(n "$O/img-kernel-before.log"); y1=$(n "$O/img-kernel-after.log")
+j0=$(grep -ic 'kchannelIsSchedulable' "$O/img-kernel-before.log" 2>/dev/null); j1=$(grep -ic 'kchannelIsSchedulable' "$O/img-kernel-after.log" 2>/dev/null)
+if [ ! -s "$O/img-kernel-after.log" ]; then c FAIL img-kernel "sin registro del kernel tras la fase"
+elif [ "$y0" = "$y1" ]; then c PASS img-kernel "sin Xid/assert nuevos (kchannelIsSchedulable conocidos +$(( ${j1:-0} - ${j0:-0} )))"
+else c FAIL img-kernel "Xid/assert $y0 -> $y1"; fi
 exit 0

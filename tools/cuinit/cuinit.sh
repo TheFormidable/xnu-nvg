@@ -35,6 +35,8 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/tools/cuinit/runs/$T
 #             prints one "NVG_SLOW kind=..." line (request, first argument words, us); diagnostics only
 # Phase 6 also prints NVML_PSTATE (P-state, graphics and memory clocks), read-only.
 # Phase c: cuLaunchKernel -> cuStreamSynchronize with CU_CTX_SCHED_AUTO and BLOCKING_SYNC (2508c38b:docs/historico/fence-latency.md).
+# Phase i: CUDA as NVIDIA's Smooth Motion layer uses it (images, graphs, semaphores, a context on a queue of the VkDevice);
+# alone (`cuinit.sh TAG i cudaboost,cubin`) it needs neither phase c's approval nor its one run per boot.
 for o in $(echo "${3:-}" | tr ',' ' '); do
   case $o in
     cycles=[0-9]*) export NVG_NGX_CYCLES=${o#cycles=} ;;
@@ -90,7 +92,7 @@ case $PH in *7*|*8*|*9*)  # NGX (phase 7 runs it, 8 and 9 run inside it): the sn
 esac
 klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
 LIM=100; [ -n "${NVG_PAR:-}" ] && LIM=130  # par.sh gives each copy 100 s itself
-case $PH in *o*|*a*|*v*) LIM=240 ;; esac  # OptiX compiles its module and pipeline on first use
+case $PH in *o*|*a*|*v*|*i*) LIM=240 ;; esac  # OptiX compiles its module and pipeline on first use; phase i makes four devices
 case $PH in *o*) mkdir -p "$D/optix-cache"; export NVG_OPTIX_CACHE_DIR="$D/optix-cache" ;; esac  # OptiX's disk cache stays inside the run
 NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/tools/cuinit/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
 rc=$?
@@ -102,7 +104,7 @@ P=$X/tools/cuinit/runs/s148-$T/probe.log
   echo "--- cuInit"; grep -E 'cuInit|OPTIONAL|RT_PROBE' "$P" 2>/dev/null | cut -c1-300
   echo "--- resources"; grep -E '^(\[[0-9]\] )?RES' "$P" 2>/dev/null | cut -c1-300
   echo "--- fork-for-exec (NGX updater)"; grep -E "NVG_FORK_EXEC|fork-for-exec" "$P" 2>/dev/null | cut -c1-300
-  echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in|^cuda api: |^cuda vk: ' "$P" 2>/dev/null | cut -c1-300
+  echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in|^cuda api: |^cuda vk: |^cuda img: |^cuda cig: ' "$P" 2>/dev/null | cut -c1-300
   echo "--- OptiX (phase o)"; grep -E 'RT_PROBE OPTIX|^optix |OPTIX_LOG' "$P" 2>/dev/null | cut -c1-400 | head -60
   echo "--- PERF_BOOST and P-state"; grep -E 'NVG_PERF_BOOST|NVML_PSTATE|NVG_MEMLOCAL|NVG_ALLOC64_REFUSED|NVG_CONTROL_REFUSED' "$P" 2>/dev/null | cut -c1-300
   echo "--- submit -> fence (tools/cuinit/fence_latency.py)"; python3 -I "$X/tools/cuinit/fence_latency.py" "$P" 2>&1

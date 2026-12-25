@@ -36,6 +36,10 @@ jobs:
       - run: bash native/tests/test_rt_probe_cuda_vk.sh
         env:
           NVG_VULKAN_INCLUDE: /tmp/vkh-video/include
+      - run: bash native/tests/test_rt_probe_cuda_img.sh
+        env:
+          NVG_VULKAN_INCLUDE: /tmp/vkh-video/include
+      - run: bash native/tests/test_present_cuda.sh
       - run: bash native/tests/test_rmt_table.sh
       - run: git clone -q --depth 1 -b v1.4.309 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh
       - run: bash native/tests/test_s3_blob.sh
