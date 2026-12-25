@@ -773,6 +773,23 @@ static void hist_add(struct nvga_a4 *s, int k, char what, uint32_t status)
         proc_selfname(e->who, (int) sizeof(e->who));
 }
 
+// How many of 256 points spread over the plane's system memory are black (first three bytes zero): tells a layer whose
+// painter left it black from one that has content there and shows black (25-dic, Strata's page background). Read only.
+static uint32_t sys_black(IOMemoryDescriptor *md)
+{
+    const uint64_t len = md ? md->getLength() : 0;
+    if (len < 4096 || md->prepare(kIODirectionOut) != kIOReturnSuccess)
+        return ~0u;
+    uint32_t black = 0;
+    for (uint32_t i = 0; i < 256; i++) {
+        uint8_t px[4] = { 1, 1, 1, 1 };
+        md->readBytes((((len - 4) * i) / 255) & ~3ull, px, sizeof(px));
+        black += !px[0] && !px[1] && !px[2];
+    }
+    md->complete(kIODirectionOut);
+    return black;
+}
+
 // `sudo sysctl debug.nvga_dumpsurf=1` with a black layer on screen: every plane of 512 KiB or more with its state, the
 // IOSurface's counters against what NVGA last saw, and its last events. Under the family's lock.
 static void a4_dump(struct nvga_a4 *s)
@@ -786,11 +803,11 @@ static void a4_dump(struct nvga_a4 *s)
             continue;
         OSObject *surf = s->side[k].surface ? s->side[k].surface : nvgak::cache_surface(s->side[k].res);
         const uint64_t c = surf ? nvgak::cache_counters(surf) : 0;
-        IOLog("NVGA: dumpsurf %u.%u %ux%u %llu B valid %u writes %llu why %u seed %u/%u(%s) +0xc %u +0x10 %u%s\n",
+        IOLog("NVGA: dumpsurf %u.%u %ux%u %llu B valid %u writes %llu why %u seed %u/%u(%s) +0xc %u +0x10 %u%s sys-black %u/256\n",
               p->surface, p->plane, p->desc.width, p->desc.height, (unsigned long long) p->desc.bytes, p->valid,
               (unsigned long long) p->writes, p->vram_why, p->seed, surf ? nvga_ios_unlock_seed(surf) : 0,
               p->seed_known ? "known" : "unknown", (uint32_t) c, (uint32_t) (c >> 32),
-              s->side[k].detached ? " detached" : "");
+              s->side[k].detached ? " detached" : "", sys_black(s->side[k].sys));
         const struct nvga_hist *h = &s->side[k].hist;
         for (uint32_t i = h->n > NVGA_HIST ? h->n - NVGA_HIST : 0; i < h->n; i++) {
             const struct nvga_hist_ev *e = &h->ev[i % NVGA_HIST];
