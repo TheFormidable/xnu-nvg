@@ -5,7 +5,7 @@ decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histó
 
 Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
 
-**Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: dormir/despertar con el audio encendido.
+**Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
 **Desconectar y conectar el HDMI: validado físicamente** en reinicio27 (25-dic): la imagen y el audio por el monitor vuelven, 0 Xid (`k1-results/reinicio27-post/hdmi-replug/`).
 
@@ -28,7 +28,6 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 |---|---|---|
 | 1 | Pantallas con HDR y HDR10 visto en el monitor | Completar audio HDMI y pantalla |
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
-| 3 | Audio HDMI: dormir/despertar con audio | Completar audio HDMI y pantalla |
 | 4 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, MPS Lanczos, HEVC | |
 | 5 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
 | 6 | **Por reproducir** (reinicio27, 25-dic): un Short en Brave cambiaba solo cada ~0,53 s (~2 fps) tras mucho rato abierto; se arregló al cerrar Brave. Había corrido `tools/pruebas/hdr.sh` 20 min antes y estaba en marcha la prueba larga; causa sin ver (sin muestras de los procesos) | Cerrar el reinicio único |
