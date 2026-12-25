@@ -64,8 +64,19 @@ static int rebuild_can(struct nvg_device *d, int recording, char *why, size_t wh
     pthread_mutex_unlock(&d->mu);
     if (open) { nvg_say(why, why_len, "a command buffer is still being recorded"); return -1; }
     if (slot >= 0) { nvg_say(why, why_len, "package slot %d cannot be rebuilt", slot); return -1; }
-    for (int i = 0; i < NVG_EXT_SLOTS; i++)
-        if (d->ext[i] && d->ext_can[i] && !d->ext_can[i](d, d->ext[i], why, why_len)) return -1;
+    /* every package's reason, not the first one's: what a check before a fault is asked for (nvg_device_rebuild_check)
+     * tells in one go */
+    char all[400] = "", one[200];
+    size_t at = 0;
+    int refused = 0;
+    for (int i = 0; i < NVG_EXT_SLOTS; i++) {
+        one[0] = 0;
+        if (!d->ext[i] || !d->ext_can[i] || d->ext_can[i](d, d->ext[i], one, sizeof one)) continue;
+        refused = 1;
+        const int w = snprintf(all + at, sizeof all - at, "%s%s", at ? "; " : "", one[0] ? one : "a package cannot be rebuilt");
+        if (w > 0) at = at + (size_t)w < sizeof all ? at + (size_t)w : sizeof all - 1;
+    }
+    if (refused) { nvg_say(why, why_len, "%s", all); return -1; }
     if (!d->gdpa(d->dev, "vkGetMemoryFdKHR")) { nvg_say(why, why_len, "no vkGetMemoryFdKHR"); return -1; }
     return 0;
 }
@@ -221,6 +232,12 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
             }
         }
     }
+    /* said, not acted on: how many of the new handles are the value of another memory's key (its handle on a device
+     * that is gone). Keys and live handles are looked up apart, so this is harmless here; a count above 0 tells that
+     * the driver hands old handle values out again, which a handle made from now on could do with a live key */
+    size_t reused = 0;
+    for (size_t i = 0; i < nm && !bad; i++)
+        for (size_t k = 0; k < nm; k++) if (k != i && (uint64_t)d->rmem[i].cur == d->rmem[k].key) { reused++; break; }
     d->generation++;
     pthread_mutex_unlock(&d->rmu);
     pthread_mutex_unlock(&d->mu);
@@ -257,7 +274,8 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
             nvg_say(why, why_len, "package slot %d: an object was not made again", i); nvg_pq_test_lose(d->pq); return -1;
         }
     }
-    fprintf(stderr, "nvg: device rebuilt (generation %u, %zu memories, %zu buffers, %zu CPU mappings moved)\n", d->generation, nm, d->nbufs, moved);
+    fprintf(stderr, "nvg: device rebuilt (generation %u, %zu memories, %zu buffers, %zu CPU mappings moved, %zu handle values seen before)\n",
+            d->generation, nm, d->nbufs, moved, reused);
 #ifdef __APPLE__
     nvg_log("NVGMetal: device rebuilt after a loss (generation %u, %zu memories, %zu buffers)", d->generation, nm, d->nbufs);
     if (moved && d->cpu_rebind)

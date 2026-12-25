@@ -1674,6 +1674,25 @@ int nvg_tex_rebind(struct nvg_device *d, struct nvg_texture *t, VkDeviceMemory m
         if (tpkg(v)->rb_kind == 2 && tpkg(v)->root == t && tpkg(v)->rb_pending && view_remake(d, td, v)) return -1;
     return 0;
 }
+/* an import its owner made again under a new handle (a no-copy buffer's host pages, nvg_args.c): every root that was
+ * bound to the old one is made again on it, with its views */
+int nvg_tex_rebind_memory(struct nvg_device *d, uint64_t was, VkDeviceMemory memory)
+{
+    struct tdev *td = nvg_dev_ext(d, NVG_EXT_TEXTURE, NULL, NULL);
+    if (!td) return 0;
+    pthread_mutex_lock(&td->mu);
+    struct nvg_texture *all = td->all;
+    pthread_mutex_unlock(&td->mu);
+    for (struct nvg_texture *t = all; t; t = tpkg(t)->tnext) {
+        struct tpkg *p = tpkg(t);
+        if (p->rb_kind != 1 || !p->rb_pending || t->owns_memory || p->rb_mem != was) continue;
+        if (root_remake(d, td, t, memory)) return -1;
+        p->rb_mem = (uint64_t)memory;
+        for (struct nvg_texture *v = all; v; v = tpkg(v)->tnext)
+            if (tpkg(v)->rb_kind == 2 && tpkg(v)->root == t && tpkg(v)->rb_pending && view_remake(d, td, v)) return -1;
+    }
+    return 0;
+}
 static int tex_finish(struct nvg_device *d, void *arg)
 {
     (void)d;

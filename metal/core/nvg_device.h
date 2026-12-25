@@ -166,7 +166,11 @@ struct nvg_buffer {
     uint32_t accel;               /* the storage of an acceleration structure (nvg_rt.h): shaders read it with AS read access */
     uint64_t capture;             /* B5: opaque capture address (recover mode), to make it again at `address` */
     uint32_t reg;                 /* index in the device's buffer list */
+    uint32_t address_named;       /* B5: somebody keeps `address` (the app's gpuAddress, an argument buffer, an indirect
+                                   * command buffer): a rebuild may not move it (nvg_buffer_name_address) */
 };
+/* the buffer's GPU address is about to be kept somewhere a rebuild cannot reach */
+static inline void nvg_buffer_name_address(const struct nvg_buffer *b) { if (b && !b->address_named) ((struct nvg_buffer *)(uintptr_t)b)->address_named = 1; }
 /* length > 0. Shared and Managed contents start zeroed (the range may be reused within the process); Private contents
  * are undefined, as in Metal, never another process's. 0, or a VkResult (< 0) from the driver, or -1 for a bad
  * argument. Managed is placed as Shared (coherent): didModifyRange and synchronizeResource have nothing to copy. */

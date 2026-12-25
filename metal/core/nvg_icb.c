@@ -40,6 +40,7 @@ static void mirror(struct nvg_icb *icb, uint32_t i)
         f |= NVG_ICBG_F_ARMED | NVG_ICBG_F_INDEXED | (x->index_type == NVG_INDEX_UINT32 ? NVG_ICBG_F_INDEX32 : 0);
         put32(r, NVG_ICBG_DRAW, x->index_count); put32(r, NVG_ICBG_DRAW + 4, x->instance_count);
         put32(r, NVG_ICBG_DRAW + 12, (uint32_t)x->base_vertex); put32(r, NVG_ICBG_DRAW + 16, x->base_instance);
+        nvg_buffer_name_address(x->index_buffer);   /* B5: kept in the record */
         put64(r, NVG_ICBG_INDEX, x->index_buffer ? x->index_buffer->address + x->index_offset : 0);
     } else if (x->kind == NVG_ICB_K_GROUPS || x->kind == NVG_ICB_K_THREADS) {
         f |= NVG_ICBG_F_ARMED | (x->kind == NVG_ICB_K_THREADS ? NVG_ICBG_F_THREADS : 0);
@@ -55,6 +56,7 @@ static void mirror(struct nvg_icb *icb, uint32_t i)
         for (uint32_t m = x->set[s]; m; m &= m - 1) {
             uint32_t j = (uint32_t)__builtin_ctz(m);
             if (!bb[j].b) continue;
+            nvg_buffer_name_address(bb[j].b);
             put64(r, (s ? NVG_ICBG_FBUF : NVG_ICBG_VBUF) + 8 * j, bb[j].b->address + bb[j].off); set |= 1u << j;
         }
         put32(r, s ? NVG_ICBG_FSET : NVG_ICBG_VSET, set);

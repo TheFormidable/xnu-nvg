@@ -15,12 +15,25 @@ struct space {                     /* one index space of the heap: 1..limit, fre
     uint32_t next, limit, live;
     uint32_t *free; size_t nfree, cap;
 };
+/* a no-copy buffer's import (nvg_args_buffer_nocopy) */
+struct nvg_nocopy {
+    VkDeviceMemory memory; void (*done)(void *); void *ctx; int internal;
+    /* B5: what makes it again on a rebuilt device (the app's pages are still the app's: only the import went) */
+    struct nvg_nocopy *next, **link;   /* args_dev.nocopies, under nmu; link NULL: not listed (a package's own, or going) */
+    struct nvg_buffer *b;
+    void *p; uint64_t length;
+    uint64_t mem_capture;          /* the import's opaque capture address; 0: made without capture replay */
+    uint64_t old;                  /* its handle on the lost device: what the textures over it were bound to */
+};
 struct args_dev {
     pthread_mutex_t mu;            /* the heap's descriptor set (vkUpdateDescriptorSets is externally synchronized) */
     pthread_mutex_t init_mu;       /* the placeholders' first contents (a submission: never under mu) */
     int tried, initialized;
     atomic_int hooked, rb_hooked;
-    atomic_uint nocopy_live;       /* no-copy buffers the app holds (host pages: a rebuild cannot keep their GPU address) */
+    atomic_uint nocopy_live;       /* no-copy buffers the app holds */
+    pthread_mutex_t nmu;           /* B5: the app's no-copy buffers, made again on a rebuilt device (nocopies, rb_*) */
+    struct nvg_nocopy *nocopies;
+    int nocopy_replay;             /* imports are asked with capture replay (their GPU address survives a rebuild) */
     VkDescriptorPool pool;
     VkDescriptorSet set;
     struct nvg_args_heap_info info;
@@ -52,6 +65,9 @@ static void *dev_make(struct nvg_device *d)
     atomic_init(&a->hooked, 0);
     atomic_init(&a->rb_hooked, 0);
     atomic_init(&a->nocopy_live, 0);
+    pthread_mutex_init(&a->nmu, NULL);
+    const char *nr = getenv("NVG_NOCOPY_REPLAY");
+    a->nocopy_replay = !(nr && nr[0] == '0');
     dev_fns(d, a);
     return a;
 }
@@ -75,6 +91,7 @@ static void dev_destroy(struct nvg_device *d, void *p)
     if (a->pool) d->vk.DestroyDescriptorPool(d->dev, a->pool, NULL);
     placeholders_destroy(d, a);
     free(a->tex.free); free(a->smp.free);
+    pthread_mutex_destroy(&a->nmu);
     pthread_mutex_destroy(&a->mu);
     pthread_mutex_destroy(&a->init_mu);
     free(a);
@@ -83,11 +100,15 @@ static void hook_register(struct nvg_device *d, struct args_dev *a);
 static int rb_can(struct nvg_device *d, void *p, char *why, size_t n);
 static void rb_detach(struct nvg_device *d, void *p);
 static int rb_attach(struct nvg_device *d, void *p);
+static int rb_finish(struct nvg_device *d, void *p);
 static struct args_dev *dev_state(struct nvg_device *d)
 {
     struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, dev_make, dev_destroy);
     /* B5 hooks once (not in dev_make: nvg_dev_ext holds d->mu, which nvg_dev_ext_rebuild takes) */
-    if (a && !atomic_load(&a->rb_hooked) && !atomic_exchange(&a->rb_hooked, 1)) nvg_dev_ext_rebuild(d, NVG_EXT_ARGS, rb_can, rb_detach, rb_attach);
+    if (a && !atomic_load(&a->rb_hooked) && !atomic_exchange(&a->rb_hooked, 1)) {
+        nvg_dev_ext_rebuild(d, NVG_EXT_ARGS, rb_can, rb_detach, rb_attach);
+        nvg_dev_ext_rebuild_finish(d, NVG_EXT_ARGS, rb_finish);
+    }
     return a;
 }
 
@@ -256,15 +277,22 @@ static struct args_dev *heap(struct nvg_device *d)
  * write theirs in their own attach, which runs after this one. */
 static int rb_can(struct nvg_device *d, void *p, char *why, size_t n)
 {
-    (void)d;
     struct args_dev *a = p;
-    unsigned k = atomic_load(&a->nocopy_live);
-    if (k) { nvg_say(why, n, "%u no-copy buffers over host pages (an import of host pages cannot keep its GPU address)", k); return 0; }
+    unsigned k = 0;
+    pthread_mutex_lock(&a->nmu);
+    /* the app's pages are imported again whatever happens; only an address somebody keeps (the app's gpuAddress, an
+     * argument buffer, an indirect command buffer) holds the rebuild back, and only when the import cannot be replayed */
+    for (struct nvg_nocopy *x = a->nocopies; d->recover == 1 && x; x = x->next) k += x->b->address_named && !(x->mem_capture && x->b->capture);
+    pthread_mutex_unlock(&a->nmu);
+    if (k) { nvg_say(why, n, "%u no-copy buffers whose GPU address the app holds (their import of host pages cannot keep it)", k); return 0; }
     return 1;
 }
+static void nocopy_detach(struct nvg_device *d, struct args_dev *a);
+static int nocopy_attach(struct nvg_device *d, struct args_dev *a);
 static void rb_detach(struct nvg_device *d, void *p)
 {
     struct args_dev *a = p;
+    nocopy_detach(d, a);
     pthread_mutex_lock(&a->mu);
     if (a->pool) d->vk.DestroyDescriptorPool(d->dev, a->pool, NULL);
     a->pool = VK_NULL_HANDLE; a->set = VK_NULL_HANDLE;
@@ -297,6 +325,7 @@ static int rb_attach(struct nvg_device *d, void *p)
 {
     struct args_dev *a = p;
     dev_fns(d, a);
+    if (nocopy_attach(d, a)) return -1;   /* before the textures package's attach: its texel views name these buffers */
     pthread_mutex_lock(&a->mu);
     if (!a->info.ok) { a->tried = 0; pthread_mutex_unlock(&a->mu); return 0; }   /* never made: made at its first use */
     int e = heap_make(d, a);
@@ -906,7 +935,12 @@ int nvg_args_draw_indexed_indirect(struct nvg_cmd *c, VkCommandBuffer cb, const 
 }
 
 /* ==== no-copy buffers ================================================================================================ */
-struct nvg_nocopy { VkDeviceMemory memory; void (*done)(void *); void *ctx; int internal; };
+static void nocopy_unlist(struct args_dev *a, struct nvg_nocopy *n)
+{
+    pthread_mutex_lock(&a->nmu);
+    if (n->link) { *n->link = n->next; if (n->next) n->next->link = n->link; n->link = NULL; n->next = NULL; }
+    pthread_mutex_unlock(&a->nmu);
+}
 
 static void nocopy_free(struct nvg_device *d, void *arg)
 {
@@ -917,10 +951,12 @@ static void nocopy_free(struct nvg_device *d, void *arg)
 }
 void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct nvg_nocopy *nc, void (*done)(void *), void *ctx)
 {
+    NVG_GATE(d);   /* B5: not while a rebuild is making the imports again */
     if (b) nvg_buffer_destroy(d, b);   /* foreign: its release leaves the imported memory alone */
     if (!nc) { if (done) done(ctx); return; }
     struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, NULL, NULL);
     if (a && !nc->internal) atomic_fetch_sub(&a->nocopy_live, 1);
+    if (a) nocopy_unlist(a, nc);
     nc->done = done; nc->ctx = ctx;
     /* after the buffer's own release (queued first, same completion), once the GPU is done with the pages */
     if (nvg_dev_defer_fn(d, nocopy_free, nc)) {
@@ -933,14 +969,109 @@ void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct 
 /* B5: a no-copy buffer the core's packages own and drop on a rebuild (present's CPU route): it does not hold it back */
 void nvg_args_nocopy_internal(struct nvg_device *d, struct nvg_nocopy *nc)
 {
+    NVG_GATE(d);
     struct args_dev *a = nvg_dev_ext(d, NVG_EXT_ARGS, NULL, NULL);
     if (!nc || nc->internal) return;
     nc->internal = 1;
-    if (a) atomic_fetch_sub(&a->nocopy_live, 1);
+    if (a) { atomic_fetch_sub(&a->nocopy_live, 1); nocopy_unlist(a, nc); }
+}
+/* The import of the pages at p and a buffer bound to it. replay: with capture replay (B5), so that a rebuilt device can
+ * make both again at the same GPU address: there m_capture and b_capture are the addresses the first ones answered, 0 for
+ * the first ones. On failure nothing is left and why says where. */
+static VkResult nocopy_make(struct nvg_device *d, struct args_dev *a, void *p, uint64_t length, int replay, uint64_t m_capture,
+                            uint64_t b_capture, VkBuffer *buffer, VkDeviceMemory *memory, uint32_t *type_out, char *why, size_t why_len)
+{
+    *buffer = VK_NULL_HANDLE; *memory = VK_NULL_HANDLE;
+    VkMemoryHostPointerPropertiesEXT hp = { VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT, NULL, 0 };
+    VkResult r = a->GetMemoryHostPointerProperties(d->dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, p, &hp);
+    if (r || !hp.memoryTypeBits) { nvg_say(why, why_len, "the driver cannot import this pointer (%d)", r); return r ? r : -1; }
+    /* the buffer must name the handle type it will be bound to (VUID-vkBindBufferMemory-memory-02985): that is why
+     * this is not nvg_buffer_create_on_memory */
+    VkBufferOpaqueCaptureAddressCreateInfo bc = { VK_STRUCTURE_TYPE_BUFFER_OPAQUE_CAPTURE_ADDRESS_CREATE_INFO, NULL, b_capture };
+    VkExternalMemoryBufferCreateInfo eb = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, replay && b_capture ? &bc : NULL,
+                                            VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT };
+    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, replay ? VK_BUFFER_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT : 0, length,
+                              VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+                              VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
+                              VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
+                              VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
+    if ((r = d->vk.CreateBuffer(d->dev, &bi, NULL, buffer))) { *buffer = VK_NULL_HANDLE; nvg_say(why, why_len, "vkCreateBuffer: %d", r); return r; }
+    VkMemoryRequirements mr;
+    d->vk.GetBufferMemoryRequirements(d->dev, *buffer, &mr);
+    uint32_t candidates = mr.memoryTypeBits & hp.memoryTypeBits;
+    const VkMemoryPropertyFlags required = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    int type = nvg_dev_pick_type(d, candidates, required, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
+    if (type < 0 || mr.size > length || (mr.alignment && (uintptr_t)p % mr.alignment)) {
+        d->vk.DestroyBuffer(d->dev, *buffer, NULL); *buffer = VK_NULL_HANDLE;
+        nvg_say(why, why_len, "no coherent memory type can hold this buffer over the imported pages");
+        return -1;
+    }
+    VkImportMemoryHostPointerInfoEXT im = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT, NULL,
+                                           VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, p };
+    VkMemoryOpaqueCaptureAddressAllocateInfo mc = { VK_STRUCTURE_TYPE_MEMORY_OPAQUE_CAPTURE_ADDRESS_ALLOCATE_INFO, &im, m_capture };
+    VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, replay && m_capture ? (void *)&mc : (void *)&im,
+                                     VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT | (replay ? VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT : 0), 0 };
+    VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, length, (uint32_t)type };
+    /* A compatible memory type can reject an import with OUT_OF_DEVICE_MEMORY
+     * even when another compatible coherent type can import the same pages.
+     * Retry only that error, never broaden the memory type or pointer contract. */
+    uint32_t tried = 0;
+    for (;;) {
+        ai.memoryTypeIndex = (uint32_t)type;
+        tried |= UINT32_C(1) << (unsigned)type;
+        r = d->vk.AllocateMemory(d->dev, &ai, NULL, memory);
+        if (r != VK_ERROR_OUT_OF_DEVICE_MEMORY) break;
+        int next = nvg_dev_pick_type(d, candidates & ~tried, required, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
+        if (next < 0) break;
+        type = next;
+    }
+    if (r) {
+        d->vk.DestroyBuffer(d->dev, *buffer, NULL); *buffer = VK_NULL_HANDLE; *memory = VK_NULL_HANDLE;
+        nvg_say(why, why_len, "importing the pages: %d (host mask 0x%x, buffer mask 0x%x, tried 0x%x, bytes %llu)",
+                r, hp.memoryTypeBits, mr.memoryTypeBits, tried, (unsigned long long)length);
+        return r;
+    }
+    if ((r = d->vk.BindBufferMemory(d->dev, *buffer, *memory, 0))) {
+        d->vk.DestroyBuffer(d->dev, *buffer, NULL); d->vk.FreeMemory(d->dev, *memory, NULL);
+        *buffer = VK_NULL_HANDLE; *memory = VK_NULL_HANDLE;
+        nvg_say(why, why_len, "vkBindBufferMemory: %d", r); return r;
+    }
+    *type_out = (uint32_t)type;
+    return 0;
+}
+/* with capture replay when the device rebuilds at the same addresses and the driver takes it for an import of host
+ * pages; else, or when it answers no capture address, plain as before (*replayed 0). m and bcap: see nocopy_make. */
+static VkResult nocopy_make_any(struct nvg_device *d, struct args_dev *a, void *p, uint64_t length, uint64_t m_capture, uint64_t b_capture,
+                                int want_replay, VkBuffer *buffer, VkDeviceMemory *memory, uint32_t *type, int *replayed, char *why, size_t why_len)
+{
+    VkResult r = -1;
+    *replayed = 0;
+    if (want_replay && !(r = nocopy_make(d, a, p, length, 1, m_capture, b_capture, buffer, memory, type, why, why_len))) { *replayed = 1; return 0; }
+    r = nocopy_make(d, a, p, length, 0, 0, 0, buffer, memory, type, why, why_len);
+    if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY && want_replay) {
+        /* right after an import the driver refused, an allocation can be answered -2 with memory to spare (block_alloc,
+         * nvg_device_mem.inc): one round trip of plain memory, then once more */
+        VkMemoryAllocateInfo prime = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, 8ull << 20, d->type_shared };
+        VkDeviceMemory pm = VK_NULL_HANDLE;
+        if (!d->vk.AllocateMemory(d->dev, &prime, NULL, &pm)) d->vk.FreeMemory(d->dev, pm, NULL);
+        r = nocopy_make(d, a, p, length, 0, 0, 0, buffer, memory, type, why, why_len);
+    }
+    return r;
+}
+static uint64_t nocopy_mem_capture(struct nvg_device *d, VkDeviceMemory m)
+{
+    VkDeviceMemoryOpaqueCaptureAddressInfo ci = { VK_STRUCTURE_TYPE_DEVICE_MEMORY_OPAQUE_CAPTURE_ADDRESS_INFO, NULL, m };
+    return d->mem_capture ? d->mem_capture(d->dev, &ci) : 0;
+}
+static uint64_t nocopy_buf_capture(struct nvg_device *d, VkBuffer b)
+{
+    VkBufferDeviceAddressInfo bi = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b };
+    return d->buf_capture ? d->buf_capture(d->dev, &bi) : 0;
 }
 int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struct nvg_buffer **out, struct nvg_nocopy **nc,
                            char *why, size_t why_len)
 {
+    NVG_GATE(d);   /* B5: not while a rebuild is making the imports again */
     *out = NULL; *nc = NULL;
     const struct nvg_device_caps *c = &d->caps;
     struct args_dev *a = dev_state(d);
@@ -956,60 +1087,29 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
                 (unsigned long long)((uintptr_t)p % al), (unsigned long long)(length % al));
         return -1;
     }
-    VkMemoryHostPointerPropertiesEXT hp = { VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT, NULL, 0 };
-    VkResult r = a->GetMemoryHostPointerProperties(d->dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, p, &hp);
-    if (r || !hp.memoryTypeBits) { nvg_say(why, why_len, "the driver cannot import this pointer (%d)", r); return r ? r : -1; }
     struct nvg_nocopy *n = calloc(1, sizeof *n);
     struct nvg_buffer *b = calloc(1, sizeof *b);   /* freed by the device's buffer release (foreign) */
     if (!n || !b) { free(n); free(b); nvg_say(why, why_len, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
-    /* the buffer must name the handle type it will be bound to (VUID-vkBindBufferMemory-memory-02985): that is why
-     * this is not nvg_buffer_create_on_memory */
-    VkExternalMemoryBufferCreateInfo eb = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, NULL,
-                                            VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT };
-    VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, 0, length,
-                              VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                              VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
-                              VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
-                              VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
-    if ((r = d->vk.CreateBuffer(d->dev, &bi, NULL, &b->buffer))) {
-        free(n); free(b); nvg_say(why, why_len, "vkCreateBuffer: %d", r); return r;
-    }
-    VkMemoryRequirements mr;
-    d->vk.GetBufferMemoryRequirements(d->dev, b->buffer, &mr);
-    uint32_t candidates = mr.memoryTypeBits & hp.memoryTypeBits;
-    const VkMemoryPropertyFlags required = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    int type = nvg_dev_pick_type(d, candidates, required, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
-    if (type < 0 || mr.size > length || (mr.alignment && (uintptr_t)p % mr.alignment)) {
-        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(n); free(b);
-        nvg_say(why, why_len, "no coherent memory type can hold this buffer over the imported pages");
-        return -1;
-    }
-    VkImportMemoryHostPointerInfoEXT im = { VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT, NULL,
-                                           VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, p };
-    VkMemoryAllocateFlagsInfo fl = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, &im, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT, 0 };
-    VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, length, (uint32_t)type };
-    /* A compatible memory type can reject an import with OUT_OF_DEVICE_MEMORY
-     * even when another compatible coherent type can import the same pages.
-     * Retry only that error, never broaden the memory type or pointer contract. */
-    uint32_t tried = 0;
-    for (;;) {
-        ai.memoryTypeIndex = (uint32_t)type;
-        tried |= UINT32_C(1) << (unsigned)type;
-        r = d->vk.AllocateMemory(d->dev, &ai, NULL, &n->memory);
-        if (r != VK_ERROR_OUT_OF_DEVICE_MEMORY) break;
-        int next = nvg_dev_pick_type(d, candidates & ~tried, required, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
-        if (next < 0) break;
-        type = next;
-    }
-    if (r) {
-        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); free(n); free(b);
-        nvg_say(why, why_len, "importing the pages: %d (host mask 0x%x, buffer mask 0x%x, tried 0x%x, bytes %llu)",
-                r, hp.memoryTypeBits, mr.memoryTypeBits, tried, (unsigned long long)length);
-        return r;
-    }
-    if ((r = d->vk.BindBufferMemory(d->dev, b->buffer, n->memory, 0))) {
-        d->vk.DestroyBuffer(d->dev, b->buffer, NULL); d->vk.FreeMemory(d->dev, n->memory, NULL); free(n); free(b);
-        nvg_say(why, why_len, "vkBindBufferMemory: %d", r); return r;
+    /* B5: with capture replay where a rebuilt device keeps its GPU addresses. A driver that refuses it for host pages
+     * is asked once: every import after that one is plain, as all of them were before. */
+    pthread_mutex_lock(&a->nmu);
+    const int want = d->recover == 1 && d->mem_capture && d->buf_capture && a->nocopy_replay;
+    pthread_mutex_unlock(&a->nmu);
+    uint32_t type = 0;
+    int replayed = 0;
+    VkResult r = nocopy_make_any(d, a, p, length, 0, 0, want, &b->buffer, &n->memory, &type, &replayed, why, why_len);
+    if (r) { free(n); free(b); return r; }
+    if (replayed) {
+        n->mem_capture = nocopy_mem_capture(d, n->memory);
+        b->capture = nocopy_buf_capture(d, b->buffer);
+        if (!n->mem_capture || !b->capture) n->mem_capture = b->capture = 0;
+    } else if (want) {
+        pthread_mutex_lock(&a->nmu);
+        if (a->nocopy_replay) {
+            a->nocopy_replay = 0;
+            fprintf(stderr, "nvg: the driver refused capture replay for an import of host pages: no-copy buffers are imported plain\n");
+        }
+        pthread_mutex_unlock(&a->nmu);
     }
     VkBufferDeviceAddressInfo bai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
     b->address = d->vk.GetBufferDeviceAddress(d->dev, &bai);
@@ -1017,16 +1117,89 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
     b->length = length;
     b->storage = NVG_STORAGE_SHARED;
     b->foreign = 1;
-    b->al.memory = (uint64_t)n->memory; b->al.offset = 0; b->al.size = length; b->al.memory_type = (uint32_t)type;
+    b->al.memory = (uint64_t)n->memory; b->al.offset = 0; b->al.size = length; b->al.memory_type = type;
     if ((r = nvg_dev_buffer_register(d, b))) {   /* on failure it destroyed the VkBuffer and freed b */
         d->vk.FreeMemory(d->dev, n->memory, NULL); free(n);
         nvg_say(why, why_len, "out of resource ids");
         return r;
     }
+    n->b = b; n->p = p; n->length = length;
+    pthread_mutex_lock(&a->nmu);
+    n->next = a->nocopies; n->link = &a->nocopies;
+    if (n->next) n->next->link = &n->next;
+    a->nocopies = n;
+    pthread_mutex_unlock(&a->nmu);
     *out = b; *nc = n;
     atomic_fetch_add(&a->nocopy_live, 1);
     nvg_say(why, why_len, "ok");
     return 0;
+}
+/* ---- B5: the app's no-copy buffers on a rebuilt device ---------------------------------------------------------------- *
+ * The pages are the app's and stay where they are: only their import and the buffer over it belonged to the lost device.
+ * detach frees each import (the core destroys the buffers with its own); attach imports the same pages and makes the
+ * buffer again, at the same GPU address when both were made with capture replay; finish has the textures package make
+ * again the images that were bound to an import (newTextureWithBytesNoCopy, a texture over a no-copy buffer).
+ * Without capture replay the buffer answers a new address: nothing the device keeps names the old one (bindings are
+ * written per command buffer), so that is only wrong for an address somebody else kept (address_named), which rb_can
+ * refuses beforehand. */
+static void nocopy_detach(struct nvg_device *d, struct args_dev *a)
+{
+    pthread_mutex_lock(&a->nmu);
+    for (struct nvg_nocopy *n = a->nocopies; n; n = n->next) {
+        d->vk.FreeMemory(d->dev, n->memory, NULL);
+        n->old = (uint64_t)n->memory; n->memory = VK_NULL_HANDLE;
+    }
+    pthread_mutex_unlock(&a->nmu);
+}
+static int nocopy_attach(struct nvg_device *d, struct args_dev *a)
+{
+    unsigned made = 0, moved = 0;
+    int bad = 0;
+    char why[200];
+    pthread_mutex_lock(&a->nmu);
+    for (struct nvg_nocopy *n = a->nocopies; n && !bad; n = n->next) {
+        struct nvg_buffer *b = n->b;
+        const int want = d->recover == 1 && n->mem_capture && b->capture;
+        uint32_t type = 0;
+        int replayed = 0;
+        VkBuffer nb; VkDeviceMemory nm;
+        if (nocopy_make_any(d, a, n->p, n->length, n->mem_capture, b->capture, want, &nb, &nm, &type, &replayed, why, sizeof why)) {
+            fprintf(stderr, "nvg: rebuild: a no-copy buffer of %llu bytes was not imported again: %s\n", (unsigned long long)n->length, why);
+            bad = 1; break;
+        }
+        VkBufferDeviceAddressInfo bai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, nb };
+        const VkDeviceAddress at = d->vk.GetBufferDeviceAddress(d->dev, &bai);
+        if (at != b->address) {
+            moved++;
+            if (d->recover == 1 && b->address_named) {
+                fprintf(stderr, "nvg: rebuild: a no-copy buffer whose GPU address the app holds moved (0x%llx, was 0x%llx)\n",
+                        (unsigned long long)at, (unsigned long long)b->address);
+                bad = 1;
+            }
+        }
+        /* what the next rebuild replays: this import's own answers (the same ones when the address was kept) */
+        n->mem_capture = replayed ? nocopy_mem_capture(d, nm) : 0;
+        b->capture = replayed ? nocopy_buf_capture(d, nb) : 0;
+        if (!n->mem_capture || !b->capture) n->mem_capture = b->capture = 0;
+        n->memory = nm;
+        b->buffer = nb; b->address = at;
+        b->al.memory = (uint64_t)nm; b->al.memory_type = type;
+        made++;
+    }
+    pthread_mutex_unlock(&a->nmu);
+    if (made || bad) fprintf(stderr, "nvg: rebuild: %u no-copy buffers imported again, %u at a new GPU address%s\n", made, moved, bad ? " (failed)" : "");
+    return bad ? -1 : 0;
+}
+int nvg_tex_rebind_memory(struct nvg_device *d, uint64_t was, VkDeviceMemory memory) __attribute__((weak));
+static int rb_finish(struct nvg_device *d, void *p)
+{
+    struct args_dev *a = p;
+    int bad = 0;
+    pthread_mutex_lock(&a->nmu);
+    for (struct nvg_nocopy *n = a->nocopies; n && !bad; n = n->next)
+        if (n->old && nvg_tex_rebind_memory) { bad = nvg_tex_rebind_memory(d, n->old, n->memory) != 0; n->old = 0; }
+    pthread_mutex_unlock(&a->nmu);
+    return bad ? -1 : 0;
 }
 
 /* ==== reflection ======================================================================================================= */
