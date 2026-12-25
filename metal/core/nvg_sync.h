@@ -57,6 +57,11 @@ uint64_t nvg_sync_timestamp_hz(const struct nvg_sync_clock *c);
 struct nvg_event;
 /* NULL with the reason in why. */
 struct nvg_event *nvg_event_create(struct nvg_device *d, uint32_t flags, char *why, size_t why_len);
+/* An event of NVGMetal's own that lives for one signal and its wait (the bridge of Apple's shared events): a pooled
+ * timeline and in *value the value to signal, above all it reached before. Give it back with nvg_event_recycle only
+ * once that value was reached; otherwise drop it with nvg_event_release. */
+struct nvg_event *nvg_event_transient(struct nvg_device *d, uint64_t *value, char *why, size_t why_len);
+void nvg_event_recycle(struct nvg_event *e);
 /* An event of another device or process from its exported fd (newSharedEventWithHandle:). The fd is the device's
  * from then on (Vulkan's rule for OPAQUE_FD) when this succeeds; the caller keeps it on failure. */
 struct nvg_event *nvg_event_import_fd(struct nvg_device *d, int fd, char *why, size_t why_len);

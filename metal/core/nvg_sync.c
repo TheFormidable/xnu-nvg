@@ -27,6 +27,9 @@ struct sdev {
     pthread_mutex_t lmu;
     struct nvg_event *events;
     struct nvg_counter_buffer *counters;
+    /* transient events given back (lmu): the driver makes a semaphore with RM calls, too slow for every commit */
+    struct nvg_event *pool[32];
+    int npool;
 };
 static int sdev_can(struct nvg_device *d, void *p, char *why, size_t n);
 static void sdev_detach(struct nvg_device *d, void *p);
@@ -77,6 +80,7 @@ static void sdev_destroy(struct nvg_device *d, void *p)
 {
     (void)d;
     struct sdev *s = p;
+    while (s->npool) nvg_event_release(s->pool[--s->npool]);
     pthread_mutex_destroy(&s->mu);
     pthread_mutex_destroy(&s->lmu);
     free(s);
@@ -252,6 +256,7 @@ struct nvg_event {
     atomic_int refs;
     int exportable;
     int shared_out;                  /* B5: its fd was given out (another process may hold the payload) */
+    uint64_t transient;              /* nvg_event_transient: the last value handed out */
     struct nvg_event *enext, *eprev; /* sdev.events */
 };
 static void event_list(struct nvg_device *d, struct nvg_event *e, int add)
@@ -306,6 +311,31 @@ struct nvg_event *nvg_event_create(struct nvg_device *d, uint32_t flags, char *w
     if (!e) { d->qf.DestroySemaphore(d->dev, sem, NULL); nvg_say(why, why_len, "out of memory"); return NULL; }
     nvg_say(why, why_len, "ok");
     return e;
+}
+
+struct nvg_event *nvg_event_transient(struct nvg_device *d, uint64_t *value, char *why, size_t why_len)
+{
+    struct sdev *s = sdev(d);
+    if (!s) { nvg_say(why, why_len, "events need vkSignalSemaphore"); return NULL; }
+    pthread_mutex_lock(&s->lmu);
+    struct nvg_event *e = s->npool ? s->pool[--s->npool] : NULL;
+    pthread_mutex_unlock(&s->lmu);
+    if (!e && !(e = nvg_event_create(d, 0, why, why_len))) return NULL;
+    *value = ++e->transient;
+    return e;
+}
+
+void nvg_event_recycle(struct nvg_event *e)
+{
+    struct sdev *s = nvg_dev_ext(e->d, NVG_EXT_SYNC, NULL, NULL);
+    if (s) {
+        pthread_mutex_lock(&s->lmu);
+        const int keep = s->npool < (int)(sizeof s->pool / sizeof *s->pool);
+        if (keep) s->pool[s->npool++] = e;
+        pthread_mutex_unlock(&s->lmu);
+        if (keep) return;
+    }
+    nvg_event_release(e);
 }
 
 struct nvg_event *nvg_event_import_fd(struct nvg_device *d, int fd, char *why, size_t why_len)

@@ -116,7 +116,7 @@ static MTLSharedEventListener *bridge_listener(void)
 }
 
 /* one bridged signal: the Apple event and its value, until the command buffer's work before it completes */
-@interface NVGMTLBridgeSignal : NSObject { @public _Atomic int deferred; }
+@interface NVGMTLBridgeSignal : NSObject { @public _Atomic int deferred; struct nvg_event *internal; }
 @property (nonatomic, strong) id<MTLSharedEvent> event;
 @property (nonatomic) uint64_t value;
 @end
@@ -170,6 +170,7 @@ static void bridge_deferred_done(id<MTLSharedEvent> ev, uint64_t v)
 static void bridge_fire(void *ctx, int status)
 {
     NVGMTLBridgeSignal *b = (__bridge_transfer NVGMTLBridgeSignal *)ctx;
+    if (status) nvg_event_release(b->internal); else nvg_event_recycle(b->internal);   /* reached: for the next signal */
     if (atomic_load(&b->deferred)) return;      /* NVGMTLBridgeCommit moved it after the CPU route's copies out */
     if (status) {   /* the device was lost or destroyed before the work ran: the value is not signaled (as in Metal) */
         NVGMTLLog("encodeSignalEvent %llu on a shared event: not signaled, the work before it never completed",
@@ -182,22 +183,24 @@ static void bridge_remember(NVGMTLCommandBuffer *cb, NVGMTLBridgeSignal *b);   /
 static void bridge_signal(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64_t value)
 {
     char why[160];
-    struct nvg_event *t = nvg_event_create(cb.nvgDevice.core, 0, why, sizeof why);
+    uint64_t at = 0;
+    struct nvg_event *t = nvg_event_transient(cb.nvgDevice.core, &at, why, sizeof why);
     if (!t) {
         [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInternal, @"encodeSignalEvent on a shared event: %s", why)];
         return;
     }
-    if (nvg_cmd_signal_event(cb.cmd, t, 1)) { nvg_event_release(t); return; }   /* failure recorded in the buffer */
+    if (nvg_cmd_signal_event(cb.cmd, t, at)) { nvg_event_release(t); return; }   /* failure recorded in the buffer */
     NVGMTLBridgeSignal *b = [NVGMTLBridgeSignal new];
     b.event = ev; b.value = value;
+    b->internal = t;
     bridge_remember(cb, b);
     void *ctx = (__bridge_retained void *)b;
-    if (nvg_event_notify(t, 1, bridge_fire, ctx)) {
+    if (nvg_event_notify(t, at, bridge_fire, ctx)) {
         (void)(__bridge_transfer NVGMTLBridgeSignal *)ctx;
+        nvg_event_release(t);
         [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInternal, @"encodeSignalEvent on a shared event: the queue's "
                                                                      @"watcher did not take the notification")];
     }
-    nvg_event_release(t);                        /* the command buffer and the notification keep their references */
 }
 
 /* The bridged signals of a command buffer, until its commit (NVGMTLBridgeCommit). */
@@ -246,18 +249,19 @@ static void bridge_wait(NVGMTLCommandBuffer *cb, id<MTLSharedEvent> ev, uint64_t
     if (ev.signaledValue >= value) return;       /* already there: nothing to wait for */
     NVGMTLDevice *dev = cb.nvgDevice;
     char why[160];
-    struct nvg_event *w = nvg_event_create(dev.core, 0, why, sizeof why);
+    uint64_t at = 0;
+    struct nvg_event *w = nvg_event_transient(dev.core, &at, why, sizeof why);
     if (!w) {
         [cb failEncoding:NVGMTLError(MTLCommandBufferErrorInternal, @"encodeWaitForEvent on a shared event: %s", why)];
         return;
     }
-    if (nvg_cmd_wait_event(cb.cmd, w, 1)) { nvg_event_release(w); return; }
+    if (nvg_cmd_wait_event(cb.cmd, w, at)) { nvg_event_release(w); return; }
     /* the listener releases the wait; it keeps the device (and so the timeline) alive until the value comes */
     [ev notifyListener:bridge_listener() atValue:value block:^(id<MTLSharedEvent> e, uint64_t v) {
         (void)e; (void)v; (void)dev;
-        int r = nvg_event_set_value(w, 1);
-        if (r < 0) NVGMTLLog("encodeWaitForEvent on a shared event: releasing the wait failed (%d)", r);
-        nvg_event_release(w);
+        int r = nvg_event_set_value(w, at);
+        if (r) { NVGMTLLog("encodeWaitForEvent on a shared event: releasing the wait failed (%d)", r); nvg_event_release(w); }
+        else nvg_event_recycle(w);
     }];
 }
 

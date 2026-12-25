@@ -165,6 +165,28 @@ static void events(struct nvg_device *d, struct nvg_cq *q1, struct nvg_cq *q2)
     nvg_buffer_destroy(d, x); nvg_buffer_destroy(d, y);
 }
 
+/* the pooled events of the shared-event bridge: the same semaphore again, with a value above the reached one */
+static void transients(struct nvg_device *d, struct nvg_cq *q)
+{
+    char why[160];
+    uint64_t v1 = 0, v2 = 0;
+    struct nvg_event *a = nvg_event_transient(d, &v1, why, sizeof why);
+    CHECK(a != NULL && v1 == 1, "%s", why);
+    if (!a) return;
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    CHECK(nvg_cmd_signal_event(c, a, v1) == 0, "signal");
+    struct nvg_cb *cb = commit(c);
+    CHECK(nvg_event_wait(a, v1, 1000000000ull) == 0, "reached");
+    nvg_cb_wait_completed(cb);
+    nvg_cb_release(cb);
+    nvg_event_recycle(a);
+    struct nvg_event *b = nvg_event_transient(d, &v2, why, sizeof why);
+    CHECK(b == a && v2 == 2, "recycled with the next value");
+    CHECK(nvg_event_value(b, NULL) == 1, "not yet signaled");
+    CHECK(nvg_event_set_value(b, v2) == 0 && nvg_event_wait(b, v2, 1000000000ull) == 0, "host signal");
+    nvg_event_recycle(b);       /* left in the pool: the device's destroy releases it */
+}
+
 static void fences(struct nvg_device *d, struct nvg_cq *q)
 {
     struct nvg_buffer *x = mk(d, 65536), *y = mk(d, 65536);
@@ -429,6 +451,7 @@ int main(void)
     VkResult vr;
     struct nvg_cq *q1 = nvg_cq_create(nvg_device_queue(d), 0, &vr), *q2 = nvg_cq_create(nvg_device_queue(d), 0, &vr);
     events(d, q1, q2);
+    transients(d, q1);
     fences(d, q1);
     times(d, q1);
     counters(d, q2);
