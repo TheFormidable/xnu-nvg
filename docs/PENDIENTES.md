@@ -119,6 +119,7 @@ Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, R
 | Qué | Haría falta |
 |---|---|
 | HiDPI y cursor escalado (F7): **no testeado** | un monitor que lo permita |
+| DLSS en un juego: **no verificado** (la sonda pasa en la tarjeta; No Man's Sky en Intel desactiva MetalFX Temporal; Isaac, 25-dic) | un juego que use DLSS |
 | ASPM L1 | un puerto que admita L1 |
 | Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) | otro monitor |
 | Varias tarjetas gráficas (A8) | otra tarjeta |
