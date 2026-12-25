@@ -13,7 +13,7 @@
  *   cc -arch x86_64 -std=gnu11 -O1 -I VULKAN_INCLUDE -I include -I metal/core metal/core/tools/rebuild_core_probe.c \
  *      metal/core/nvg_device.c metal/core/nvg_queue.c metal/core/nvg_exec.c metal/core/nvg_rules.c metal/core/nvg_sparse.c \
  *      metal/core/nvg_texture.c metal/core/nvg_texture_blit.c metal/core/nvg_texture_fmt.c metal/core/nvg_sampler.c \
- *      metal/core/nvg_heap.c metal/core/nvg_args.c -o rebuild_core_probe */
+ *      metal/core/nvg_heap.c metal/core/nvg_args.c -framework IOKit -framework CoreFoundation -o rebuild_core_probe */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <pthread.h>

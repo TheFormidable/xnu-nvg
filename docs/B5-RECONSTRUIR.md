@@ -36,7 +36,7 @@ creaba recursos durante la reconstrucción caía (reproducido en `test_device` c
 No validado físicamente.
 
 ## Revisión del 25-dic (antes de repetir la prueba en WindowServer)
-Errores encontrados leyendo el camino completo; arreglados, con prueba en la nube, **sin validar físicamente**:
+Errores encontrados leyendo el camino completo; arreglados, con prueba en la nube. En la tarjeta (RTX 5050, reinicio26, runtime sin instalar, sin fallo provocado, `k1-results/b5-hold-20261225`): `rebuild_core_probe --no-hold` reproduce el fallo (3 y 4 punteros de 4 movidos, `cpu_rebind` 16) y con `cpu_hold` pasa 28/28 en dos reconstrucciones, 0 Xid. **En WindowServer y con un fallo real, sin validar físicamente**:
 - **Punteros de CPU.** Entre liberar la memoria vieja y `cpu_rebind`, el rango de CPU viejo era un hueco libre. Los mapeos
   del dispositivo nuevo, otro hilo, o el mapeo nuevo de *otra* memoria de la app podían caer en él: `cpu_rebind` daba 16 y
   el núcleo movía sus punteros en silencio, pero el `contents` que la app guardó quedaba sobre páginas de otro buffer.
