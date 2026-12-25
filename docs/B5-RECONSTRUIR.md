@@ -150,3 +150,19 @@ su misma dirección de GPU en las dos reconstrucciones, también el de la direcc
 `NVG_OSDESC_REFUSED` tres veces: el fallo de WindowServer reproducido sin Xid. **WindowServer con fallo real sigue sin
 validar físicamente** (se repite en el paquete que lo lleve, con Isaac delante).
 `osdesc_overlaps_facade` exige ya `io_live` (prueba de host `RM_OS_DESCRIPTOR_HEAP32_FIXTURE`, falla sin la condición).
+
+Los otros dos rechazos del desmontaje, contrastados con el RM abierto de NVIDIA (open-gpu-kernel-modules 620.85.02) y
+cambiados en la fachada (`native/vfd`), con pruebas de host que fallan sin el cambio:
+- **Liberar memoria con binds vivos.** El RM desmapea él mismo los mapeos de una memoria que se libera
+  (`rs_client.c clientFreeResource_IMPL`: `_clientUnmapInterBackRefMappings`) y la libera. La fachada ya no rechaza
+  (`reason=sparse` / `reason=dma`): deshace cada bind por el RM, igual que sus unmaps sueltos, y libera. Sigue fijado
+  lo que usa un canal vivo (se comprueba antes de tocar nada). Diferencia que queda: si un unmap devuelve estado de
+  error el RM sigue y libera; la fachada para ahí y devuelve ese estado. Pruebas `RM_WORKER_FREE_BOUND_MEMORY_FIXTURE`
+  y `RM_WORKER_FREE_SPARSE_BOUND_MEMORY_FIXTURE`.
+- **Unmap solo por offset** (sin memoria, tamaño 0) donde la fachada no tiene ningún mapeo: en el RM es «el mapeo
+  entero que empieza ahí», buscado solo por el offset (`rs_server.c serverInterUnmapInternal`), y si no hay ninguno
+  responde `NV_ERR_OBJECT_NOT_FOUND`. La fachada lo pasa al RM tal cual y devuelve su estado, en la VA heredada, en las
+  reservas dispersas y en las VA normales. Prueba `RM_WORKER_DMA_UNMAP_UNTRACKED_FIXTURE`.
+- No sabemos por qué el driver libera en ese orden solo tras el fallo real (la sonda sin fallo no da ningún rechazo),
+  así que **no está validado en la tarjeta**: se ve en la próxima prueba con fallo real (líneas `NVG_HEAP_FREE_UNBOUND`
+  y `NVG_DMA_UNMAP_UNTRACKED`, y que no quede ningún `NVG_HEAP_FREE_PINNED`). Pide recompilar el runtime del paquete.

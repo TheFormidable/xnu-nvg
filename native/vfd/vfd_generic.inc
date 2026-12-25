@@ -536,6 +536,20 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
         virt->handle,phys->handle,(unsigned long long)q.dma_offset,more?" (further bind)":"");
     return rc;
 }
+/* NVOS47 with no memory and size 0 is "the whole mapping that starts at this offset" (nvos.h). RM 620.85.02
+ * (rs_server.c serverInterUnmapInternal) finds it by the offset alone, whatever memory it maps, and answers
+ * NV_ERR_OBJECT_NOT_FOUND when none starts there. The ICD sends it for a mapping that is already gone (its memory
+ * or its channel freed first) when it tears down a lost device (WindowServer on reinicio30: refused here with
+ * EINVAL). Nothing of ours starts at that offset, so RM is asked as the guest asked and its answer goes back. */
+static int unmap_untracked(struct object *o,struct discovery_root *r,uint32_t dma_native,struct nvg_dma_unmap *arg){
+    struct nvg_dma_unmap q={.root=r->handle,.device=r->device_native,.dma=dma_native,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
+    int rc=dma_unmap(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=dma_native||q.memory||
+        q.dma_offset!=arg->dma_offset||q.size||q.flags||q.status==UINT32_MAX))rc=5;
+    if(rc)NVG_UNCERTAIN(o);else arg->status=q.status;
+    fprintf(stderr,"NVG_DMA_UNMAP_UNTRACKED dma=0x%x at=0x%llx rc=%d status=0x%x\n",arg->dma,(unsigned long long)arg->dma_offset,rc,q.status);
+    return rc;
+}
 static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
     if(o->device)return 25;
     if(!dma_map||!dma_unmap)return 95;
@@ -554,6 +568,7 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
             struct discovery_engine *x=&r->channels[i].engines[k];
             if(r->channels[i].native&&x->native&&x->mapped&&x->map_offset==arg->dma_offset){e=x;break;}
         }
+        if(!e&&!arg->memory&&!arg->flags&&!arg->size)return unmap_untracked(o,r,r->legacy_native,arg);
         if(!e||(arg->memory&&arg->memory!=e->guest))return 22;
         if(arg->flags||(arg->size&&arg->size!=NVG_ENGINE_MAP_BYTES))return 95;
         return engine_unmap(o,r,e,arg->size,&arg->status);
@@ -577,6 +592,7 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
          * Depth32Float and Depth32Float_Stencil8); the 64 KiB grid and tail checks this had refused it (95) and
          * the depth uploads that followed read back 0. What stays ours to check: no memory, no flags, a nonzero
          * size without overflow, a start inside this reservation, and (below) no bind of ours cut in two. */
+        if(!arg->memory&&!arg->flags&&!arg->size)return unmap_untracked(o,r,virt->handle,arg);   /* no bind of ours starts there */
         uint64_t rel=arg->dma_offset-virt->offset,end=arg->dma_offset+arg->size;
         if(arg->memory||arg->flags||!arg->size||end<arg->dma_offset||arg->dma_offset<virt->offset||rel>=virt->size){
             fprintf(stderr,"NVG_WORKER_SPARSE_UNMAP_REFUSED dma=0x%x memory=0x%x flags=0x%x offset=0x%llx size=0x%llx reservation=0x%llx+0x%llx\n",
@@ -623,6 +639,8 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
         fprintf(stderr,"NVG_DMA_UNMAP_UNKNOWN dma=0x%x memory=0x%x at=0x%llx: NV_ERR_OBJECT_NOT_FOUND, as RM\n",arg->dma,arg->memory,(unsigned long long)arg->dma_offset);
         arg->status=NVG_ERR_OBJECT_NOT_FOUND;return 0;
     }
+    if(virt&&virt->virt&&!(virt->bound_memory&&arg->dma_offset==virt->bound_offset)&&!arg->memory&&!arg->flags&&!arg->size)
+        return unmap_untracked(o,r,virt->handle,arg);   /* neither its first bind nor a further one starts there */
     if(!virt||!virt->virt||!virt->bound_memory||(arg->memory&&virt->bound_memory!=arg->memory)||arg->dma_offset!=virt->bound_offset){
         where_heap_known("unmap",arg->root,arg->dma,arg->dma_offset);
         return 22;
