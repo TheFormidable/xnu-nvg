@@ -450,7 +450,7 @@ int main(void)
             CHECK(nvgfb_set_hdr(&D, &md) == NVGFB_OK && nvgfb_light(&D, di, nat) == NVGFB_OK);
             const struct NvKmsKapiHeadRequestedConfig *hh = &F.last_cfg.headRequestedConfig[0];
             CHECK(hh->modeSetConfig.hdrInfoFrame.enabled && hh->modeSetConfig.colorimetry == NVKMS_OUTPUT_COLORIMETRY_BT2100);
-            CHECK(hh->modeSetConfig.colorBpc == 10 && hh->modeSetConfig.postcompColorPassthrough && !hh->modeSetConfig.olut.enabled);
+            CHECK(hh->modeSetConfig.colorBpc == 10 && !hh->modeSetConfig.postcompColorPassthrough && !hh->modeSetConfig.olut.enabled);
             CHECK(nvgfb_set_hdr(&D, NULL) == NVGFB_OK && nvgfb_light(&D, di, nat) == NVGFB_OK);
             CHECK(!hh->modeSetConfig.hdrInfoFrame.enabled && !hh->modeSetConfig.postcompColorPassthrough);
             D.hdr_touched = 0;
