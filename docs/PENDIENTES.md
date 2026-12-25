@@ -3,7 +3,7 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones en [DECISIONES-22DIC.md](historico/DECISIONES-22DIC.md) y la lista antigua en [historico/PENDIENTES.md](historico/PENDIENTES.md).
 
-Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y Basalt en pausa (Isaac).
+Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
 
 **Audio HDMI: validado físicamente** en reinicio26 (24-dic): los 4 pasos con INTx (NMHDA 509e70af) sin cuelgue y sonido por el MSI MP242L. Desde el paquete siguiente se enciende solo tras iniciar sesión (`tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: ese encendido automático, y dormir/despertar con el audio encendido.
 
@@ -16,7 +16,7 @@ Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/
 
 ## Para el 100 % (comparación del 24-dic, sin CUDA)
 
-CUDA y Basalt en pausa (Isaac, 24-dic): las filas de CUDA y PolyStrata de más abajo esperan.
+CUDA y motores reanudados (Isaac, 25-dic).
 Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fable`, 3.0.20) y, por conocimiento general
 (sin verificar hoy), los drivers de NVIDIA de Linux y Windows. "Falta" = no está o no está validado en tu equipo.
 
@@ -44,7 +44,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 - DLSS Frame Generation (referencia y Windows): lo excluye tu regla.
 - Tahoe, Metal 4 y con ello Ray Reconstruction (referencia): aplazado.
 - Baja latencia tipo Reflex (Linux, Windows): decidir qué hacer con `chatgpt/reflex2-desktop`.
-- OpenCL (Linux, Windows): no lo exponemos; es cómputo, lo damos por en pausa con CUDA.
+- OpenCL (Linux, Windows): no lo exponemos; es cómputo, no está en curso.
 
 No alcanzable con fuentes públicas: RTX Video Super Resolution y HDR, DLDSR, G-Sync con módulo (la referencia los marca
 igual). No cuenta en tu equipo: AMD, Intel, portátiles híbridos, Kepler y Maxwell, macOS 10.7 a 14, y lo de "No validado
@@ -69,7 +69,7 @@ Después del reinicio (chocan con lo que va en el paquete o no se pueden verific
 
 Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safari y el encendido automático del audio ya están escritos.
 
-## CUDA y motores (en pausa)
+## CUDA y motores
 
 - PolyStrata en la tarjeta: validar 0x1204 y exp2/MUFU, repetir `gemv_parity` y muestrear `poly_mm_m3` cuando no termina.
 - PolyStrata CUDA: perfilar por kernel (49,9 t/s contra 54 de llama.cpp con Qwen3.5-9B; importante para Isaac). En GPU pasan 60 de 248 pruebas con el código actual; cómo retomar: `docs/MAC_INTEL_CUDA.md` del fork (`experimental/macos-intel-cuda`).

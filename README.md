@@ -20,8 +20,8 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 - Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC y 99 → 60 → 99 Hz: bien.
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
 - **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI (no testeado: el monitor no lo permite). Los boot-args llevan `revcpu=0` (macOS muestra «Core i5»): el nombre de CPU de RestrictEvents dañaba una página de la caché de macOS y cerraba apps.
-- CUDA (en pausa): la última prueba es de reinicio25, el ejemplo de la guía y `test-backend-ops` 24 832/24 832, 0 Xid.
-- llama.cpp genera a ~39 tokens/s (modelo 9B, compilado sin cambios, `sm_90` y `sm_120a`). Una carga grande en Basalt (~15 GiB fijados) no cerró la sesión ni dio Xid (una sola prueba).
+- CUDA: la última prueba del driver es de reinicio25, el ejemplo de la guía y `test-backend-ops` 24 832/24 832, 0 Xid.
+- Cinco motores generan en la RTX 5050 (25-dic, una corrida cada uno y cada uno con su modelo, así que no se comparan entre sí): llama.cpp 54,6 t/s, Ollama 54,7, Strata 52,8, PolyStrata 43,7 y Basalt 80,1 ([tabla](docs/OTROS-MOTORES.md#los-cinco-motores-de-un-vistazo-25-dic-2026)). Sus paquetes aún no están publicados.
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
 
 **Abierto** (no cuenta como validado):
