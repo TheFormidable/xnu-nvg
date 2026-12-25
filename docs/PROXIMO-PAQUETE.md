@@ -27,7 +27,7 @@ CUDA: `vk-again` PASS; la tanda entera no se repitió. Recuperación con fallo r
 |---|---|---|
 | `9f0c4266` | Pantallas con HDR: los modos del panel llevan Default y vuelve el 1080p60 (kext NVGFramebuffer) | Ajustes → Pantallas carga, hay 60 Hz y no se ve lavado |
 | `c2ed7b5c` | HDR10: NVKMS rechazaba el modo (kext NVGFramebuffer) | `tools/pruebas/hdr.sh`: el monitor avisa HDR y el registro no dice «refused at validation» |
-| pendiente | Recuperación: reconstruir con los buffers sin copia de WindowServer | `recuperacion.sh probar`, solo con Isaac |
+| `b4c0549f`, `4f729f9c` | Recuperación: reconstruir con los buffers sin copia de WindowServer (solo NVGMetal; `rebuild_core_probe` 39/39 en la tarjeta) | `sh ~/xnu-nvg-work/recuperacion.sh probar`, solo con Isaac; `NVG_RECOVER=1` ya está en env.txt |
 
 ## Instalar y volver
 
