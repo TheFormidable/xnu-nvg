@@ -47,6 +47,10 @@ Volver a reinicio27 (o `~/Desktop/volver27.command`):
 
 **Arrancado 25-dic.** Base PASS (binarios, boot-args, sin Xid). Pantallas **FAIL**: el bit de modo por omisión solo lo lleva la copia HDR10, no el id 1 (`k1-results/reinicio28-post`).
 
+## Batería sobre reinicio28 (25-dic, sin Isaac; `k1-results/reinicio28-bateria`)
+
+PASS: tanda 82/0/11, vídeo H.264 y HEVC (codificar y decodificar), Vulkan por el cargador Khronos, seis apps de Apple, cambio de Hz, apagar/encender la pantalla, HDR por software (solo registro). FAIL: Pantallas (arreglo en reinicio29). 0 Xid, 0 `hash_mismatch`, WindowServer sin reinicios. No verificado: cómo se ve el HDR.
+
 ## reinicio29, compilado sin instalar (desde `d4ba3173`, 33/33; `k1-results/reinicio29-pre`)
 
 | commit | qué | cómo se comprueba |
