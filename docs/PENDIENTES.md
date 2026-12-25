@@ -1,9 +1,9 @@
-# Pendientes (24-dic-2026)
+# Pendientes (25-dic-2026)
 
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
+Arranque actual: reinicio28 (620.85.02, `k1-results/reinicio28-post`). Prueba larga en reinicio27: 4 rondas 82/0, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
@@ -11,8 +11,6 @@ Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/
 
 **Fallos abiertos:**
 - Ajustes → Pantallas con HDR no carga (reinicio28): macOS deja como único predeterminado la copia HDR10, que no lista. HDR10 en sí está **validado físicamente** (reinicio28, 25-dic, `tools/pruebas/hdr.sh`).
-- MPS Lanczos falla (arreglo `303810d1`, próximo paquete).
-- `avconvert` a HEVC falla al 0 % (arreglo `79fc0eda`, sin validar; causa probable).
 - Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min. 25-dic: revisión con cuatro errores arreglados (punteros de CPU tras reconstruir, segunda reconstrucción, carrera de la compuerta, prueba que ya no deja negro por un rechazo conocido); sin validar físicamente, riesgos que quedan en docs/B5-RECONSTRUIR.md. 25-dic (reinicio27): la prueba con Isaac no provocó el fallo porque WindowServer tiene 411 buffers sin copia; la reconstrucción ya los rehace en su misma dirección de GPU (b4c0549f8 + 4f729f9cd; nube 767/0; tarjeta sin fallo provocado 39/39, 0 Xid). Falta repetir `recuperacion.sh probar` con el próximo paquete e Isaac delante (env.txt ya tiene NVG_RECOVER=1).
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 

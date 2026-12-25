@@ -8,7 +8,7 @@ Normas:
 - Isaac pega los comandos con `sudo`; la RC no tiene sudo.
 - Las pruebas en la GPU usan el cerrojo `~/xnu-nvg-work/.gpu-lock`: `mkdir` antes, escribir hilo y prueba en `owner`, y `rm -rf` al acabar. Nunca dos pruebas a la vez.
 
-**Arranque actual: reinicio26** (24-dic, `k1-results/reinicio26-post/`): NVIDIA 620.85.02, HDR y 10 bits, HiDPI apagado, `revcpu=0`. Tanda 82/1/12, 0 Xid; audio HDMI probado por pasos. Los arranques se compilan e instalan con `tools/reinicio.sh`. Antes de instalar, `sudo kernel/k1/install_firmware.sh 620.85.02`, porque `tanda_final.sh instalar` no copia el firmware. Vuelta atrás a 620.70.06: el LEEME. Antes de cada reinicio, `tools/check_paquete.sh`.
+**Arranque actual: reinicio28** (25-dic, `k1-results/reinicio28-post/`): NVIDIA 620.85.02, HDR y 10 bits, HiDPI apagado, `revcpu=0`; audio HDMI automático. reinicio29 compilado sin instalar ([PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md)).
 
 Para que pase la prueba de captura (A4), Terminal necesita permiso de Grabación de pantalla, que se da en Ajustes del Sistema → Privacidad y seguridad.
 

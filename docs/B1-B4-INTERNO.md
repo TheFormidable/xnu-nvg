@@ -1,5 +1,7 @@
 # B1/B4: arrancar desde el disco interno, con guardia de arranque
 
+> **25-dic-2026:** el arranque desde el disco interno está verificado por Isaac; queda otro disco sin driver ni boot-args solo para rescate. Lo de abajo es el plan de preparación.
+
 Isaac 16-dic (tarjeta): prepararlo todo e instalar en el disco interno solo con su OK.
 
 ## Piezas

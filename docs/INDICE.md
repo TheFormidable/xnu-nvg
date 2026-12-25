@@ -17,7 +17,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [CUDA-UVM.md](CUDA-UVM.md) | CUDA sobre `/dev/nvidia-uvm`: estado, pruebas, `libcuda.dylib`, compilar CUDA en macOS y llama.cpp |
 | [OTROS-MOTORES.md](OTROS-MOTORES.md) | Guía para autores de motores de inferencia: compilar con nuestro CUDA sin cambiar el proyecto (`tools/xnvg-cuda`), cómo se portaron llama.cpp, Ollama, Strata, PolyStrata y Basalt (experimental), y qué está validado |
 | [BASALT.md](BASALT.md) | El caso Basalt completo: cómo se adaptó, qué falló, cómo se midió, coma flotante y lo que queda abierto |
-| [B1-B4-INTERNO.md](B1-B4-INTERNO.md) | arranque desde el disco interno con guardia de arranque (preparado, no instalado) |
+| [B1-B4-INTERNO.md](B1-B4-INTERNO.md) | arranque desde el disco interno con guardia de arranque (arranque verificado por Isaac, 25-dic) |
 | [B2-AMFI.md](B2-AMFI.md) | AMFI encendido: CA propia con AMFIAnchor y gemelos Mach-O firmados del cierre ELF (en uso desde reinicio3) |
 | [B5-RECONSTRUIR.md](B5-RECONSTRUIR.md) | rehacer el dispositivo NVGMetal tras un Xid (`NVG_RECOVER`, por defecto en las apps) |
 | [A1-pageoff-sin-cerrojo.md](A1-pageoff-sin-cerrojo.md) | diseño del page-off de NVGA sin el cerrojo de la familia (fila A1) |
@@ -49,7 +49,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 ## Datos de hardware
 
 `k1-results/` guarda las salidas de los arranques K1:
-- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último es reinicio26, sobre 620.85.02);
+- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último arrancado es reinicio28, sobre 620.85.02);
 - `finalNN-*` son las entregas de usuario;
 - `cucNN` y `oxNN` son las rondas de CUDA;
 - `pixeles-<fecha>` son las pruebas de píxeles;
