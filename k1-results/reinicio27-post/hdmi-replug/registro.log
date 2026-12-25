@@ -1,0 +1,5 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-25 02:07:49.650 Df kernel[0:206] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
+2026-12-25 02:08:13.259 Df kernel[0:206] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x10, displays 7
+2026-12-25 02:08:13.259 Df kernel[0:206] (NVGFramebuffer) NVGFB: hotplug: state 3 retry 1 delay 5000 ms (zero: event only)
+2026-12-25 02:08:14.902 Df kernel[0:206] (NVGFramebuffer) NVGFB: hotplug: ok, changed 0x0, displays 7
