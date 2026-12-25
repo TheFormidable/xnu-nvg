@@ -1,0 +1,44 @@
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK PASS CUDA cuInit - cuInit(0) in 28.0 ms
+CHECK PASS CUDA contexto - primary ctx + cuMemAlloc + cubin sm_120
+CHECK PASS CUDA kernel-auto - auto PASS words 1024/1024 n=4 cpu_ms p50 0.019 p99 0.062 max 0.062 ge5ms 0 gpu_ms p50 0.012 p99 0.037
+CHECK PASS CUDA kernel-blocking - blocking PASS words 1024/1024 n=4 cpu_ms p50 0.249 p99 0.251 max 0.251 ge5ms 0 gpu_ms p50 0.011 p99 0.021
+CHECK PASS CUDA mem-info - "NVIDIA GeForce RTX 5050" total 7759 MiB, free 5885 of 7759 MiB
+CHECK PASS CUDA mem-memset - words 1024/1024
+CHECK PASS CUDA mem-pinned - kernel->pinned 1024/1024, pinned->device 1024/1024 in 1.5 ms
+CHECK PASS CUDA mem-managed - words 1024/1024 in 14.9 ms
+CHECK PASS CUDA api-attrs - driver 13050, sm_120, threads/block 1024, uva 1, managed 1, func threads 1024, api 3020, range 12288, memtype 2
+CHECK PASS CUDA api-ptx - words 1024/1024, JIT in 117.1 ms
+CHECK PASS CUDA api-link - words 1024/1024, linked image 4200 bytes
+CHECK PASS CUDA api-ctx - two created contexts: words 1024/1024 and 1024/1024, primary current again 1
+CHECK PASS CUDA api-streams - 4 streams x 8 launches: words 1024 1024 1024 1024 of 1024, callback hits 1 status 0
+CHECK PASS CUDA api-threads - 4 threads x 16 launches: words 1024 1024 1024 1024 of 1024
+CHECK PASS CUDA api-hostreg - kernel->registered 1024/1024, registered->device 1024/1024
+CHECK PASS CUDA api-async - stream-ordered allocation: words 1024/1024
+CHECK PASS CUDA api-graph - two kernel nodes: words 1024/1024 and 1024/1024, replay 1024/1024
+CHECK PASS CUDA api-big - 1 GiB filled, ends 32/32, free 5757 -> 4733 -> 5757 MiB in 5.1 ms
+CHECK PASS CUDA api-errors - 64 TiB alloc = 2, missing function = 500, invalid PTX = 218, kernel afterwards 1024/1024 (rc 0)
+CHECK PASS CUDA api-ipc - memory handle with 22 non-zero bytes
+CHECK PASS CUDA vk-memory - CUDA->Vulkan 1024/1024, Vulkan->CUDA 1024/1024, device pointer 0x333000000
+CHECK PASS CUDA vk-semaphore - CUDA signal -> Vulkan wait, Vulkan signal -> CUDA wait
+CHECK SKIP CUDA optix - OPTIX_SKIP built without the OptiX SDK headers (NVG_OPTIX_INCLUDE)
+CHECK PASS CUDA dylib - words 1024/1024, 3 pass(es)
+CHECK PASS CUDA dylib-procesos - 3 procesos a la vez, 8 pasadas cada uno, 1024/1024
+CHECK PASS CUDA dylib-ipc - CUDA_DYLIB_IPC importer PASS words 1024/1024 read from the other process's memory
+CHECK PASS CUDA dylib-cudart - memset+copies 1048576/1048576, host->device->pinned (async) 1048576/1048576
+CHECK PASS CUDA dylib-nvrtc - CUDA C++ compiled at run time (961 bytes of PTX), words 4096/4096
+CHECK PASS CUDA dylib-cublas - sgemm 192x160x224 max err 1.85e-06 (0 bad), saxpy max err 2.00e-06 (0 bad), sdot -1736.1809 vs CPU -1736.1810, dgemm 64 (0 bad)
+CHECK PASS CUDA dylib-curand - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cufft - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cusparse - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cusolver - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-npp - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-nvjpeg - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cudnn - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cupti - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-nvml - NVIDIA GeForce RTX 5050, 8151 MiB, driver 620.85.02
+CHECK PASS CUDA dylib-sdk - kernel compiled by clang on this Mac, 1048576 of 1048576 values right
+CHECK PASS CUDA dylib-xid - xnvg-xid count 1 antes y después
+CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)
+CHECK FAIL CUDA recursos - RES done fds=23 sockets=5 rm_live=49 threads=3 rss_mb=483.3 (tras cuInit: 45; API +1: objeto del asignador por stream de libcuda, que la librería conserva; Vulkan +3 (46 -> 49): sin explicar)
+CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos

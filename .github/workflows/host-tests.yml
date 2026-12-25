@@ -25,6 +25,7 @@ jobs:
       - run: bash tools/install/test_nvg_audio.sh
       - run: bash tools/test_pjobs.sh
       - run: bash tools/tanda/test_run.sh
+      - run: bash tools/tanda/test_70_cuda.sh
       - run: git clone -q --depth 1 -b v1.4.370 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh-video
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: sh tools/pixeles/test_pixeles.sh

@@ -1,0 +1,21 @@
+name: Tanda de CUDA (macOS, sin tarjeta)
+# tools/tanda/70-cuda.sh reads the results of the CUDA tests on the Mac, with the system's bash 3.2 and its BSD grep and
+# sed. Its host test runs the script itself over the lines of two real runs on the RTX 5050 (tools/tanda/testdata):
+# here on GitHub's Intel runner, with those same tools. No GPU, no CUDA process, nothing uploaded.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [tools/tanda/70-cuda.sh, tools/tanda/test_70_cuda.sh, 'tools/tanda/testdata/70-cuda/**', .github/workflows/tanda-macos.yml]
+permissions:
+  contents: read
+jobs:
+  cuda:
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: test_70_cuda con el bash del sistema
+        run: |
+          /bin/bash --version | head -1; grep --version | head -1
+          /bin/bash tools/tanda/test_70_cuda.sh

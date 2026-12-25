@@ -1,0 +1,53 @@
+cuda_dylib_gpu.3|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_dylib_gpu.3|CUDA_DYLIB_GPU PASS words 1024/1024, 3 pass(es)
+cuda_dylib_gpu.3|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_dylib_gpu.8|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_dylib_gpu.8|CUDA_DYLIB_GPU PASS words 1024/1024, 8 pass(es)
+cuda_dylib_gpu.8|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_dylib_ipc|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_dylib_ipc|CUDA_DYLIB_IPC importer PASS words 1024/1024 read from the other process's memory
+cuda_dylib_ipc|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_dylib_ipc|CUDA_DYLIB_IPC PASS exporter and importer (importer status 0)
+cuda_dylib_ipc|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cudart_dylib_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cudart_dylib_gpu|CUDART_DYLIB_GPU PASS memset+copies 1048576/1048576, host->device->pinned (async) 1048576/1048576
+cudart_dylib_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+nvrtc_dylib_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+nvrtc_dylib_gpu|NVRTC_DYLIB_GPU PASS CUDA C++ compiled at run time (961 bytes of PTX), words 4096/4096
+nvrtc_dylib_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cublas_dylib_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cublas_dylib_gpu|CUBLAS_DYLIB_GPU PASS sgemm 192x160x224 max err 1.85e-06 (0 bad), saxpy max err 2.00e-06 (0 bad), sdot -1736.1809 vs CPU -1736.1810, dgemm 64 (0 bad)
+cublas_dylib_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.curand|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.curand|CUDA_LIBS curand PASS
+cuda_libs_gpu.curand|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cufft|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cufft|CUDA_LIBS cufft PASS
+cuda_libs_gpu.cufft|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cusparse|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cusparse|CUDA_LIBS cusparse PASS
+cuda_libs_gpu.cusparse|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cusolver|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cusolver|CUDA_LIBS cusolver PASS
+cuda_libs_gpu.cusolver|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.npp|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.npp|CUDA_LIBS npp PASS
+cuda_libs_gpu.npp|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.nvjpeg|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.nvjpeg|CUDA_LIBS nvjpeg PASS
+cuda_libs_gpu.nvjpeg|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cudnn|NVG_FREE_RESULT status=0x0
+cuda_libs_gpu.cudnn|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cudnn|NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/Users/u/.nv/ComputeCache/26/a9bcd1f98f8977a88c7f95CUDA_LIBS cudnn PASS
+cuda_libs_gpu.cudnn|39a0712b55a743e64c137a62070ea204a83dd02d.bin"
+cuda_libs_gpu.cudnn|NVG_IO op=xstat rc=0 guest_errno=0 detail=0x1 text="/Users/u/.nv/ComputeCache/26/3d526825f2584f1e3b4482d8146084c0be2a00ee349096b28a70b5b88606df.bin"
+cuda_libs_gpu.cudnn|NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_map_prepare holds_over_1ms=1 total_us=1872 max_us=1872
+cuda_libs_gpu.cudnn|NVG_LOCK_HOLD lock=vfd fn=nvg_vfd_generic_alloc holds_over_1ms=1 total_us=2491 max_us=2491
+cuda_libs_gpu.cupti|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+cuda_libs_gpu.cupti|CUDA_LIBS cupti PASS
+cuda_libs_gpu.cupti|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+nvml_dylib_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+nvml_dylib_gpu|NVML_DYLIB_GPU PASS NVIDIA GeForce RTX 5050, 8151 MiB, driver 620.85.02
+sdk_axpy_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
+sdk_axpy_gpu|CUDA_SDK_GPU PASS kernel compiled by clang on this Mac, 1048576 of 1048576 values right
+sdk_axpy_gpu|NVG_IOCTL fd=23 request=0xc0104629 rc=0 guest_errno=0
