@@ -3,4 +3,8 @@ CHECK PASS kernel este arranque: 0 Xid, 0 hash_mismatch, 0 "without the state of
 CHECK FAIL Ajustes > Pantallas: sigue "Recopilando datos de pantallas"; DisplaysExt "_defaultMode is nil for Unknown Display"
 CHECK PASS cambio de Hz 99.63 -> 59.88 -> 99.63 (err 0, 0,5 s cada uno, 0 Xid)
 CHECK PASS avconvert PresetHEVC1920x1080: rc=0, hvc1 1920x1080 3,0 s, codificador NVGVideo HEVC
-CHECK SKIP mpslanczos/tile, audio log, Safari: sin hacer (límite de uso)
+CHECK PASS tanda 50 (sondas Metal y vídeo): 17 PASS, 0 FAIL, 0 SKIP; mpslanczos MPSLANCZOS PASS
+CHECK PASS sonda nvgmetal_tile 6/6 (bgra8 twin/direct, srgb, 2x/4x/8x: 0/7000 mal), NVGMETAL_TILE PASS
+CHECK PASS kernel durante las sondas: 0 Xid, 0 hash_mismatch
+CHECK PASS audio HDMI se encendió solo al iniciar sesión (/Library/Logs/xnvg-audio.log 00:21:32, pasos 0->4; salida por omisión MSI MP242L)
+CHECK SKIP Safari: nvgmetal_safari.sh status = NVGMETAL_SAFARI off (opt-in con sudo, no instalado); Safari cerrado, no lo abrí
