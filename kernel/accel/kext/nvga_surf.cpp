@@ -289,6 +289,11 @@ static void sys_sleep(void *ctx, volatile uint32_t *gen, uint32_t seen, uint64_t
 // while running; the boot-arg nvgaseedorder=1 sets the initial value. Read at each grant.
 static int g_seed_order;
 static SYSCTL_INT(_debug, OID_AUTO, nvga_seedorder, CTLFLAG_RW | CTLFLAG_KERN, &g_seed_order, 0, "NVGA: upload CPU writes by seed order");
+// debug.nvga_sampleup=1: each upload's history event carries in `status` how many of 256 points of the system memory were
+// all zero at that moment (a buffer shown empty and repainted before the dump looks fine by then: Strata, reinicio30)
+static int g_sample_up;
+static SYSCTL_INT(_debug, OID_AUTO, nvga_sampleup, CTLFLAG_RW | CTLFLAG_KERN, &g_sample_up, 0, "NVGA: sample memory at each upload");
+static uint32_t sys_black(IOMemoryDescriptor *md, uint32_t *zero);
 static void a4_dump_request(void);   // debug.nvga_dumpsurf=1 (below)
 static void a4_dump(struct nvga_a4 *s);
 static int sysctl_dumpsurf SYSCTL_HANDLER_ARGS
@@ -469,6 +474,7 @@ static bool a4_open(NVGAccelerator *a, struct nvga_a4 *s)
         g_seed_order = PE_parse_boot_argn("nvgaseedorder", &order, sizeof order) && order == 1;
         sysctl_register_oid(&sysctl__debug_nvga_seedorder);
         sysctl_register_oid(&sysctl__debug_nvga_dumpsurf);
+        sysctl_register_oid(&sysctl__debug_nvga_sampleup);
         a->setProperty("nvga-pitch-rows", s->core.pitch_rows ? "driver" : "iosurface");
     }
     IOLog("NVGA: A4: RM %s (0x%x), gpu 0x%x, cliente 0x%x\n", s->rm_open ? "abierto" : "no abierto", s->open_status,
@@ -970,6 +976,7 @@ void nvgak::a4_stop(NVGAccelerator *a)
             a4_sweep(s, k, true);
         sysctl_unregister_oid(&sysctl__debug_nvga_seedorder);
         sysctl_unregister_oid(&sysctl__debug_nvga_dumpsurf);
+        sysctl_unregister_oid(&sysctl__debug_nvga_sampleup);
         nvga_rm_close(&s->rm);
         s->rm_open = false;
     }
@@ -1298,8 +1305,12 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
                         s->core.seed_order = g_seed_order == 1;
                         const bool moved = k >= 0 && s->planes[k].seed_known && s->planes[k].seed != seed;
                         const bool up = nvga_cpu_seed(&s->core, id, idx, seed);
-                        if (moved)
-                            hist_add(s, k, up ? 'U' : 'R', 0);
+                        if (moved) {
+                            uint32_t zero = 0;
+                            if (up && g_sample_up && s->planes[k].desc.bytes >= (512ull << 10))
+                                sys_black(s->side[k].sys, &zero);
+                            hist_add(s, k, up ? 'U' : 'R', zero);
+                        }
                         if (up) {
                             diag_tile(s, surf, id, idx, "upload");
                             static uint64_t n_cpu;
