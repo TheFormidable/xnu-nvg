@@ -1,0 +1,4 @@
+Prueba de Isaac con hdr.sh (25-dic, dos veces: 01:40 y 01:44). macOS dice HDR encendido; respuesta: "la imagen cambio".
+Pero NVKMS rechazó el modo HDR10 (0x80003008, 1080p 99,65 Hz): "light dpy 0 mode 1: mode set refused at validation";
+se conservó el modo SDR. No salió señal HDR (ST 2084) al monitor. 0 Xid. Causa del rechazo: sin probar.
+Pista: la referencia usa superficie X2B10G10R10 para HDR10; la nuestra es de 8 bits (formato 5).

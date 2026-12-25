@@ -1,0 +1,12 @@
+2026-12-25 01:40:48.623 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light: waited 2 ms for the pending flip (done)
+2026-12-25 01:40:48.648 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 1: mode set refused at validation at applyModeSetConfig(validate)
+2026-12-25 01:40:48.652 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-25 01:40:48.652 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-25 01:40:48.652 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
+2026-12-25 01:40:48.652 Df kernel[0:33d] (NVGFramebuffer) NVGFB: rotated timing 0x80003008 on raster mode 1 -> 0xe00002bc
+2026-12-25 01:44:21.956 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light: waited 2 ms for the pending flip (done)
+2026-12-25 01:44:21.972 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light dpy 0 mode 1: mode set refused at validation at applyModeSetConfig(validate)
+2026-12-25 01:44:21.975 Df kernel[0:33d] (NVGFramebuffer) NVGFB: vblank callback on head 0: registered
+2026-12-25 01:44:21.975 Df kernel[0:33d] (NVGFramebuffer) NVGFB: aperture: BAR1 0x7c00c00000 + 8323072
+2026-12-25 01:44:21.975 Df kernel[0:33d] (NVGFramebuffer) NVGFB: light refused: former mode 1 kept (lit 1, aperture 1)
+2026-12-25 01:44:21.975 Df kernel[0:33d] (NVGFramebuffer) NVGFB: rotated timing 0x80003008 on raster mode 1 -> 0xe00002bc
