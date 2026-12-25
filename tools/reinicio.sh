@@ -125,10 +125,15 @@ fi
 grep -q '^NVG_RECOVER=1$' $E 2>/dev/null && echo "env.txt: la recuperación queda activada (NVG_RECOVER=1)"
 # Black layers in WebKit apps (Strata, 25-dic): their graphics process cannot map NVGMetal, and with WebKit's accelerated
 # drawing on the page's background shows empty. Off for every app of this user; a workaround, not the driver fix.
-# Read at each app's start. Undo: defaults delete -g WebKitDebugAcceleratedDrawingEnabled
+# Read at each app's start. "vuelta" puts back what was there before (kept in $WK_B).
+WK=WebKitDebugAcceleratedDrawingEnabled; WK_B=$HOME/xnu-nvg-work/webkit-accel.antes
 if [ $N = $NUEVO ]; then
-  defaults write -g WebKitDebugAcceleratedDrawingEnabled -bool false && echo "WebKit: dibujo acelerado apagado (cuadros negros)"
-else defaults delete -g WebKitDebugAcceleratedDrawingEnabled 2>/dev/null || true; fi
+  [ -f "$WK_B" ] || defaults read -g $WK > "$WK_B" 2>/dev/null || echo nada > "$WK_B"
+  defaults write -g $WK -bool false && echo "WebKit: dibujo acelerado apagado para tus apps (rodeo de los cuadros negros; la vuelta lo restaura)"
+elif [ -f "$WK_B" ]; then
+  case "$(cat "$WK_B")" in 1) defaults write -g $WK -bool true;; 0) defaults write -g $WK -bool false;; *) defaults delete -g $WK 2>/dev/null;; esac
+  rm -f "$WK_B"; echo "WebKit: ajuste de dibujo como estaba"
+fi
 echo "Comprobando lo instalado..."
 mnt || die "la USB ya no está montada"
 sums > "$R/escrito.sha256"
