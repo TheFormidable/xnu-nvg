@@ -18,3 +18,11 @@ Para probarlo hace falta una app cuyo contexto NVIDIA presente a ventana (Ajedre
 
 xnvg estado: "Funciona con 2 avisos": 1 Xid (el 109 provocado en la prueba de recuperación) y env.txt con NVG_CRASH_LOG=1
 NVG_HANG_TRACE=Claude Helper (no son míos).
+
+Ajedrez (20:11-20:12; lanzado por mí con el binario y la variable, cerrado al acabar):
+ normal: NVIDIA toma el contexto en gldAttachDrawable (741x680, depth/stencil); blit de Apple; ventana bien.
+ NVGGL_LAYER=1: "presenting through a CALayer over the view (958x713)", 0 "layer present off", 0 FAIL.
+ Capturas de la ventana con screencapture -l (en privado, llevan el nombre del usuario): tablero completo y bien orientado en
+ los dos casos, a ojo idénticos (los archivos difieren en bytes). 0 Xid, 0 hash_mismatch, 0 caídas de Chess.
+ => PC3 VALIDADO en Ajedrez (orientación, imagen). Sin medir: ritmo, redimensionar, controles encima.
+ El caso NSOpenGLContext+setView propio (glwin) sigue en negro: NVIDIA no presenta en esa ventana (aparte de PC3).

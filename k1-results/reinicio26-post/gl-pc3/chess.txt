@@ -1,0 +1,20 @@
+== normal 2026-12-24 20:11:27
+pid 46752 ventana 235
+PIX 958x741 centre rgba 88 39 34 255 NO-VERDE
+/private/tmp/claude-501/s/265645202981/scratchpad/pc3/chess.sh: line 6: 46752 Terminated: 15          env $E /System/Applications/Chess.app/Contents/MacOS/Chess > $R/chess-$m.out 2>&1
+NVGGL: on 1 took 2 capa 0 capa-off 0 FAIL 0
+A took 0x7fe50d869400 at makeCurrentContext: 949 of 975 GL entries, offscreen, framebuffer 0 at attach; 0x0, renderer "NVIDIA GeForce RTX 5050/PCIe/SSE2" version "4.6.0 NVIDIA 620.85.02" (975 slots: 975 GLEngine, 0 null, 0 elsewhere)
+A took 0x7fe50e138a00 at gldAttachDrawable: 949 of 975 GL entries, framebuffer 0 741x680 with depth/stencil, renderer "NVIDIA GeForce RTX 5050/PCIe/SSE2" version "4.6.0 NVIDIA 620.85.02" (975 slots: 975 GLEngine, 0 null, 0 elsewhere)
+Xid/hash: 0  caídas: 0
+== capa 2026-12-24 20:11:58
+pid 47185 ventana 240
+PIX 958x741 centre rgba 88 39 34 255 NO-VERDE
+/private/tmp/claude-501/s/265645202981/scratchpad/pc3/chess.sh: line 6: 47185 Terminated: 15          env $E /System/Applications/Chess.app/Contents/MacOS/Chess > $R/chess-$m.out 2>&1
+NVGGL: on 1 took 2 capa 1 capa-off 0 FAIL 0
+A took 0x7fd2a215a800 at makeCurrentContext: 949 of 975 GL entries, offscreen, framebuffer 0 at attach; 0x0, renderer "NVIDIA GeForce RTX 5050/PCIe/SSE2" version "4.6.0 NVIDIA 620.85.02" (975 slots: 975 GLEngine, 0 null, 0 elsewhere)
+A took 0x7fd2a2168a00 at gldAttachDrawable: 949 of 975 GL entries, framebuffer 0 741x680 with depth/stencil, renderer "NVIDIA GeForce RTX 5050/PCIe/SSE2" version "4.6.0 NVIDIA 620.85.02" (975 slots: 975 GLEngine, 0 null, 0 elsewhere)
+A 0x7fd2a2168a00: presenting through a CALayer over the view (958x713)
+Xid/hash: 0  caídas: 0
+rc=0
+
+[exited with code 0]
