@@ -499,8 +499,8 @@ Timestamp               Ty Process[PID:TID]
 2026-12-23 14:41:48.876 Df UVCAssistant[253:5fb] [com.apple.SkyLight:default] Failed to look up the port for "com.apple.windowserver.active" (1102)
 2026-12-23 14:41:48.876 E  UVCAssistant[253:5fb] [com.apple.SkyLight:default] failed to resolve server port
 2026-12-23 14:41:48.882 E  kernel[0:53d] [com.apple.sandbox.reporting:violation] Sandbox: apsd(131) deny(1) mach-lookup com.apple.powerd.lowpowermode
-2026-12-23 14:41:48.889 E  kernel[0:612] [com.apple.sandbox.reporting:violation] Sandbox: trustd(254) deny(1) file-write-create /private/var/db/locationd/Library/Keychains/B8D1A777-96EA-5CD7-96C2-370B6D366114
-2026-12-23 14:41:48.893 E  kernel[0:53d] [com.apple.sandbox.reporting:violation] 3 duplicate reports for Sandbox: trustd(254) deny(1) file-write-create /private/var/db/locationd/Library/Keychains/B8D1A777-96EA-5CD7-96C2-370B6D366114
+2026-12-23 14:41:48.889 E  kernel[0:612] [com.apple.sandbox.reporting:violation] Sandbox: trustd(254) deny(1) file-write-create /private/var/db/locationd/Library/Keychains/UUID-OMITIDO
+2026-12-23 14:41:48.893 E  kernel[0:53d] [com.apple.sandbox.reporting:violation] 3 duplicate reports for Sandbox: trustd(254) deny(1) file-write-create /private/var/db/locationd/Library/Keychains/UUID-OMITIDO
 2026-12-23 14:41:48.893 E  kernel[0:53d] [com.apple.sandbox.reporting:violation] Sandbox: locationd(137) deny(1) mach-lookup com.apple.eligibilityd
 2026-12-23 14:41:48.893 Df kernel[0:30a] [com.apple.sandbox.reporting:violation] Sandbox: mediaremoted(95) allow file-read-data /private/var/root/Library/MediaRemote/DeviceInfo.plist
 2026-12-23 14:41:48.905 E  kernel[0:519] [com.apple.sandbox.reporting:violation] Sandbox: nesessionmanager(138) deny(1) system-fsctl (_IO "h" 47)

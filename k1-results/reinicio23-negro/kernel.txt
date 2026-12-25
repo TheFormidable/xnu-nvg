@@ -1433,10 +1433,10 @@ Timestamp               Ty Process[PID:TID]
 2026-12-23 16:26:11.672 Df kernel[0:358] [com.apple.sandbox.reporting:violation] System Policy: UserEventAgent(91) allow file-read-data /private/var/db/installcoordinationd
 2026-12-23 16:26:11.697 Df kernel[0:218] (CoreAnalyticsFamily) void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::838:messageClients of 1 available events
 2026-12-23 16:26:11.716 E  kernel[0:294] [com.apple.sandbox.reporting:violation] Sandbox: locationd(137) deny(1) mach-lookup com.apple.eligibilityd
-2026-12-23 16:26:11.729 E  kernel[0:5a5] [com.apple.sandbox.reporting:violation] Sandbox: trustd(229) deny(1) file-write-create /private/var/db/locationd/Library/Keychains/B8D1A777-96EA-5CD7-96C2-370B6D366114
+2026-12-23 16:26:11.729 E  kernel[0:5a5] [com.apple.sandbox.reporting:violation] Sandbox: trustd(229) deny(1) file-write-create /private/var/db/locationd/Library/Keychains/UUID-OMITIDO
 2026-12-23 16:26:11.730 Df kernel[0:1d0] (IOTimeSyncFamily) IOTimeSyncClockManager::begin waitQuiet
 2026-12-23 16:26:11.750 Df kernel[0:5ea] (Sandbox) /usr/libexec/syspolicyd set rootless flags on /private/var/db/SystemPolicyConfiguration/gke.bundle/Contents/_CodeSignature with flags=524288
-2026-12-23 16:26:11.753 E  kernel[0:292] [com.apple.sandbox.reporting:violation] 3 duplicate reports for Sandbox: trustd(229) deny(1) file-write-create /private/var/db/locationd/Library/Keychains/B8D1A777-96EA-5CD7-96C2-370B6D366114
+2026-12-23 16:26:11.753 E  kernel[0:292] [com.apple.sandbox.reporting:violation] 3 duplicate reports for Sandbox: trustd(229) deny(1) file-write-create /private/var/db/locationd/Library/Keychains/UUID-OMITIDO
 2026-12-23 16:26:11.753 E  kernel[0:292] [com.apple.sandbox.reporting:violation] Sandbox: locationd(137) deny(1) mach-lookup com.apple.eligibilityd
 2026-12-23 16:26:11.754 Df kernel[0:45b] (AppleKeyStore) "AppleKeyStore":12674:91: operation failed (sel: 35 ret: e00002f0, -1)
 2026-12-23 16:26:11.761 E  kernel[0:5e7] [com.apple.sandbox.reporting:violation] Sandbox: trustd(229) deny(1) iokit-get-properties iokit-class:IOService property:osenvironment
