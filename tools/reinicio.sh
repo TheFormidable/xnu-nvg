@@ -100,6 +100,9 @@ sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
 # HDMI audio on by itself once the desktop is up (NMHDA stays inert at boot); validated by hand on reinicio26
 if [ $N = $NUEVO ]; then sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
 else sudo bash tools/install/nvg-audio.sh remove || die "quitar audio HDMI automático"; fi   # "vuelta": as it was
+# with HDR: keep macOS from adding its own HDR10 mode (Settings > Displays); without it, take that setting away
+case "$PAN " in *nvgfbhdr=1*) sudo bash tools/install/nvg-hdr-override.sh install || die "ajuste HDR del monitor";;
+  *) sudo bash tools/install/nvg-hdr-override.sh remove >/dev/null;; esac
 # Safari/WebKit copy of the bundle: optional, never fatal. "vuelta" removes it; a copy already there is refreshed.
 S=metal/install/nvgmetal_safari.sh
 if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safari no se pudo quitar (sudo $X/$S remove)"

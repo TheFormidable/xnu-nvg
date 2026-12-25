@@ -278,11 +278,13 @@ void NVGFramebuffer::publishAudio()
         r.supportedPixelEncoding = kIORangePixelEncodingRGB444; r.supportedBitsPerColorComponent = kIORangeBitsPerColorComponent8;
         r.supportedColorimetryModes = kIORangeColorimetryNativeRGB | kIORangeColorimetrysRGB;
         r.supportedDynamicRangeModes = kIORangeDynamicRangeSDR;
-        /* HDR10 is NOT in the dynamic range list: macOS would add its own HDR10 copy of the native mode, which takes the only
-         * default mark and is not listed (Settings > Displays never loaded). The HDR10 modes are ours (hdrModeBase). */
+        /* CoreDisplay only offers HDR with HDR10 in this list. It would also add its own HDR10 copy of the native mode, which
+         * takes the only default mark and is not listed (Settings > Displays never loaded): the display override that
+         * tools/install/nvg-hdr-override.sh writes (hdr-policy) stops that, and the HDR10 modes are ours (hdrModeBase). */
         if (fHdrArg && fHdrSink) {
             r.supportedBitsPerColorComponent |= kIORangeBitsPerColorComponent10;
             r.supportedColorimetryModes |= kIORangeColorimetryBT2020 | kIORangeColorimetryBT2100;
+            r.supportedDynamicRangeModes |= kIORangeDynamicRangeHDR10;
         }
         setProperty(kIOFBTimingRangeKey, &r, sizeof r);
     }
