@@ -1,0 +1,107 @@
+Muestra 6 s de CrGpuMain en scroll (traza-20261225-010326) frente a r26 (traza-20261224-185448, 8 s)
+### /Users/ike/xnu-nvg-work/k1-results/traza-20261224-185448/gpu.sample-gpu.txt
+CrGpuMain hojas: 5345
+  2697  50.5%  Vulkan/driver/libnvg sin NVGMetal  (espera 2533, CPU 164)
+  1493  27.9%  NVGMetal commit  (espera 1400, CPU 93)
+   439   8.2%  Brave/Dawn sin símbolos  (espera 0, CPU 439)
+   370   6.9%  NVGMetal fuera de commit  (espera 134, CPU 236)
+   304   5.7%  otros  (espera 0, CPU 304)
+    42   0.8%  espera ociosa (bucle)  (espera 42, CPU 0)
+-- detalle NVGMetal fuera de commit / driver / otros (top 30):
+    1637  30.6%  espera nvg_guest_ioctl_abi
+     560  10.5%  espera nvg_pthread_mutex_lock
+     332   6.2%  espera nvg_guest_open_abi
+     274   5.1%  CPU    otros: ???
+     132   2.5%  espera -[NVGMTLCommandBuffer(Sync) encodeSignalEvent:value:]
+     100   1.9%  CPU    -[NVGMTLCommandBuffer(Render) renderCommandEncoderWithDescriptor:]
+      58   1.1%  CPU    nvg_guest_open_abi
+      56   1.0%  CPU    nvg_guest_ioctl_abi
+      29   0.5%  CPU    nvg_render_draw
+      26   0.5%  CPU    otros: bzero_sse_np
+      23   0.4%  CPU    -[NVGMTLRenderCommandEncoder endEncoding]
+      23   0.4%  CPU    nvg_malloc
+      11   0.2%  CPU    nvg_free
+      10   0.2%  CPU    -[NVGMTLRenderCommandEncoder(Textures) setFragmentTexture:atIndex:]
+       9   0.2%  CPU    -[NVGMTLCommandQueue commandBuffer]
+       9   0.2%  CPU    -[NVGMTLRenderCommandEncoder drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffse
+       9   0.2%  CPU    -[NVGMTLRenderCommandEncoder drawPrimitives:vertexStart:vertexCount:instanceCount:]
+       6   0.1%  CPU    -[NVGMTLRenderCommandEncoder setDepthStencilState:]
+       6   0.1%  CPU    -[NVGMTLRenderCommandEncoder setRenderPipelineState:]
+       5   0.1%  CPU    -[NVGMTLCommandBuffer(Sync) encodeSignalEvent:value:]
+       5   0.1%  CPU    nvg_render_set_viewport
+       5   0.1%  CPU    -[NVGMTLRenderCommandEncoder setVertexBuffers:offsets:withRange:]
+       4   0.1%  CPU    -[NVGMTLRenderCommandEncoder setFragmentBuffers:offsets:withRange:]
+       4   0.1%  CPU    -[NVGMTLRenderCommandEncoder(Textures) setFragmentSamplerState:atIndex:]
+       4   0.1%  CPU    -[NVGMTLCommandBuffer blitCommandEncoder]
+       4   0.1%  espera rw_op
+       4   0.1%  CPU    nvg_pthread_mutex_unlock
+       3   0.1%  CPU    rw_op
+       3   0.1%  CPU    nvg_clock_gettime
+       2   0.0%  espera -[NVGMTLCommandQueue commandBuffer]
+-- bajo nvg_present_commit
+   808  nvg_present_commit -> k_refresh -> nvg_guest_surface_refresh -> nvg_vfd_surface_refresh -> native_surf_share -> IOConnectCallStructMethod -> IOConnectCallMethod
+   514  nvg_present_commit -> k_state -> IOConnectCallStructMethod -> IOConnectCallMethod -> io_connect_method -> mach_msg2_internal -> mach_msg2_trap
+    58  nvg_present_commit -> k_refresh -> nvg_guest_surface_refresh -> nvg_vfd_surface_refresh -> nvg_lock_timed_at -> _pthread_mutex_firstfit_lock_slow -> _pthread_mutex_firstfit_lock_wait
+    24  nvg_present_commit
+    17  nvg_present_commit -> k_hold -> IOConnectCallStructMethod -> IOConnectCallMethod -> io_connect_method -> mach_msg2_internal -> mach_msg2_trap
+     9  nvg_present_commit -> k_refresh -> nvg_surface_refresh_v1 -> dyld4::APIs::dlsym(void*, char const*) -> dyld4::Loader::hasExportedSymbol(Diagnostics& -> dyld3::MachOFile::trieWalk(Diagnostics&, unsi
+     5  nvg_present_commit -> k_refresh -> nvg_guest_surface_refresh -> nvg_vfd_surface_refresh -> nvg_lock_timed_at -> clock_gettime -> _mach_boottime_usec
+     4  nvg_present_commit -> collect -> nvg_hz_written
+     4  nvg_present_commit -> nvg_hz_written
+     3  nvg_present_commit -> collect
+### /Users/ike/xnu-nvg-work/k1-results/traza-20261225-010326/gpu.sample-gpu.txt
+CrGpuMain hojas: 3643
+  1344  36.9%  Brave/Dawn sin símbolos  (espera 0, CPU 1344)
+   686  18.8%  otros  (espera 0, CPU 686)
+   605  16.6%  NVGMetal fuera de commit  (espera 58, CPU 547)
+   533  14.6%  Vulkan/driver/libnvg sin NVGMetal  (espera 391, CPU 142)
+   444  12.2%  NVGMetal commit  (espera 315, CPU 129)
+    31   0.9%  espera ociosa (bucle)  (espera 31, CPU 0)
+-- detalle NVGMetal fuera de commit / driver / otros (top 30):
+     623  17.1%  CPU    otros: ???
+     374  10.3%  espera nvg_guest_ioctl_abi
+     234   6.4%  CPU    -[NVGMTLCommandBuffer(Render) renderCommandEncoderWithDescriptor:]
+      72   2.0%  CPU    -[NVGMTLRenderCommandEncoder endEncoding]
+      53   1.5%  CPU    nvg_render_draw
+      51   1.4%  CPU    otros: bzero_sse_np
+      44   1.2%  espera -[NVGMTLDevice(Present) newTextureWithDescriptor:iosurface:plane:]
+      38   1.0%  CPU    nvg_malloc
+      33   0.9%  CPU    nvg_guest_ioctl_abi
+      26   0.7%  CPU    -[NVGMTLRenderCommandEncoder setRenderPipelineState:]
+      26   0.7%  CPU    -[NVGMTLCommandQueue commandBuffer]
+      25   0.7%  CPU    nvg_free
+      24   0.7%  CPU    -[NVGMTLRenderCommandEncoder(Textures) setFragmentTexture:atIndex:]
+      23   0.6%  CPU    -[NVGMTLRenderCommandEncoder drawPrimitives:vertexStart:vertexCount:instanceCount:]
+      19   0.5%  CPU    nvg_clock_gettime
+      14   0.4%  CPU    -[NVGMTLRenderCommandEncoder drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffse
+      14   0.4%  espera -[NVGMTLCommandQueue commandBuffer]
+      12   0.3%  CPU    -[NVGMTLCommandBuffer(Sync) encodeSignalEvent:value:]
+      11   0.3%  CPU    -[NVGMTLRenderCommandEncoder setVertexBuffers:offsets:withRange:]
+      10   0.3%  CPU    -[NVGMTLRenderCommandEncoder setDepthStencilState:]
+      10   0.3%  espera nvg_guest_close
+       9   0.2%  CPU    rw_op
+       8   0.2%  CPU    -[NVGMTLDevice(Present) newTextureWithDescriptor:iosurface:plane:]
+       6   0.2%  CPU    -[NVGMTLBlitCommandEncoder copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:]
+       6   0.2%  CPU    nvg_tls_get_addr
+       6   0.2%  CPU    nvg_pthread_mutex_lock
+       6   0.2%  CPU    otros: _platform_memmove$VARIANT$Base
+       5   0.1%  CPU    -[NVGMTLRenderCommandEncoder(Textures) setFragmentSamplerState:atIndex:]
+       5   0.1%  CPU    nvg_render_set_bytes
+       5   0.1%  CPU    otros: feclearexcept
+-- bajo nvg_present_commit
+   135  nvg_present_commit -> k_refresh -> nvg_guest_surface_refresh -> nvg_vfd_surface_refresh -> native_surf_share -> IOConnectCallStructMethod -> IOConnectCallMethod
+   132  nvg_present_commit -> k_refresh -> nvg_guest_surface_refresh -> nvg_vfd_surface_refresh -> nvg_lock_timed_at -> _pthread_mutex_firstfit_lock_slow -> _pthread_mutex_firstfit_lock_wait
+    34  nvg_present_commit
+    17  nvg_present_commit -> planes_ready -> k_state -> IOConnectCallStructMethod -> IOConnectCallMethod -> io_connect_method -> mach_msg2_internal
+    16  nvg_present_commit -> k_dirty -> IOConnectCallStructMethod -> IOConnectCallMethod -> io_connect_method -> mach_msg2_internal -> mach_msg2_trap
+    11  nvg_present_commit -> k_hold -> IOConnectCallStructMethod -> IOConnectCallMethod -> io_connect_method -> mach_msg2_internal -> mach_msg2_trap
+    10  nvg_present_commit -> nvg_hz_written
+     6  nvg_present_commit -> collect
+     4  nvg_present_commit -> k_refresh -> nvg_guest_surface_refresh -> nvg_vfd_surface_refresh
+     4  nvg_present_commit -> k_refresh -> nvg_surface_refresh_v1 -> dyld4::APIs::dlsym(void*, char const*) -> dyld4::Loader::hasExportedSymbol(Diagnostics& -> dyld3::MachOFile::trieWalk(Diagnostics&, unsi
+### /Users/ike/xnu-nvg-work/k1-results/traza-20261225-010326/ganesh.sample-gpu.txt
+CrGpuMain hojas: 5027
+  5023  99.9%  espera ociosa (bucle)  (espera 5023, CPU 0)
+     4   0.1%  Brave/Dawn sin símbolos  (espera 0, CPU 4)
+-- detalle NVGMetal fuera de commit / driver / otros (top 30):
+-- bajo nvg_present_commit

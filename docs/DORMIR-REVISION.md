@@ -17,6 +17,9 @@ Comparado con `docs/SLEEP-WAKE.md` de la referencia.
 ## Prueba en el Mac (tras reinicio26, con Isaac delante)
 
 1. Abrir varias ventanas, un vídeo y una app Metal. Menú Apple > Reposo, esperar 1 minuto, despertar.
+   Con el audio HDMI encendido, comprobar además que suena por el monitor antes de dormir y después de despertar
+   (sin probar; si falla, sospechoso: los bytes de coherencia 0x4c-0x4e que NMHDA escribe solo al arrancar el
+   controlador, y que Linux vuelve a escribir al reanudar).
 2. Pasa si vuelve la imagen, el vídeo y las ventanas siguen, y se puede repetir 3 veces.
 3. Registro (copiar y pegar en Terminal):
 

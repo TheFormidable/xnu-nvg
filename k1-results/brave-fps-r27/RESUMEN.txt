@@ -1,0 +1,45 @@
+== gpu 
+quieta {"fps":0.1,"p50_ms":18940.7,"max_ms":18940.7}
+scroll {"fps":33.9,"p50_ms":25.7,"max_ms":344}
+con traza {"fps":52.8,"p50_ms":19.4,"max_ms":34.7}
+pasos de la GPU y del compositor (3 s de traza; media >= 3 ms):
+     63.0 ms x461  max  115.5  Renderer/async  PipelineReporter
+     73.4 ms x318  max   94.8  Renderer/async  SubmitCompositorFrameToPresentationCompositorFrame
+     37.9 ms x318  max   59.1  Renderer/async  StartDrawToSwapStart
+     54.6 ms x157  max   76.6  GPU Process/async  Graphics.Pipeline.DrawAndSwap
+     37.8 ms x159  max   59.0  GPU Process/async  DrawToScheduleOverlay
+     37.7 ms x157  max   59.1  GPU Process/async  DisplayScheduler:pending_swaps
+     18.2 ms x318  max   34.1  Renderer/async  ReceiveCompositorFrameToStartDraw
+     16.9 ms x318  max   21.5  Renderer/async  BufferReadyToLatch
+     18.4 ms x158  max   34.2  Renderer/async  Scheduler:pending_submit_frames
+      6.8 ms x318  max   25.6  Renderer/async  EndActivateToSubmitCompositorFrame
+      3.5 ms x569  max   20.2  GPU Process/CrGpuMain  GpuChannel::ExecuteDeferredRequest
+      5.3 ms x377  max   20.2  GPU Process/CrGpuMain  RendererRasterWorker
+      5.3 ms x377  max   20.2  GPU Process/CrGpuMain  CommandBuffer::Flush
+      5.2 ms x377  max   20.1  GPU Process/CrGpuMain  CommandBufferStub::OnAsyncFlush
+      5.2 ms x377  max   20.1  GPU Process/CrGpuMain  CommandBufferService:PutChanged
+      5.3 ms x376  max   20.1  GPU Process/async  RendererRasterWorker-0x12c022d2400
+      3.2 ms x461  max   10.2  Renderer/async  BeginImplFrameToSendBeginMainFrame
+     26.4 ms x54   max   94.6  Renderer/async  Frame 
+     25.4 ms x51   max   30.1  Renderer/async  JankV3
+     20.1 ms x51   max   30.1  Renderer/async  Frame
+      5.3 ms x159  max   11.7  Renderer/async  SendBeginMainFrameToCommit
+     14.8 ms x51   max   30.1  Renderer/async  Frame   
+== ganesh --disable-features=SkiaGraphite
+quieta {"fps":65.6,"p50_ms":15.7,"max_ms":27.4}
+scroll {"fps":78.4,"p50_ms":11.2,"max_ms":36.6}
+con traza {"fps":99.8,"p50_ms":10,"max_ms":15.5}
+pasos de la GPU y del compositor (3 s de traza; media >= 3 ms):
+     25.5 ms x600  max   42.6  Renderer/async  PipelineReporter
+     12.5 ms x599  max   20.7  Renderer/async  SubmitCompositorFrameToPresentationCompositorFrame
+      7.1 ms x599  max   10.6  Renderer/async  StartDrawToSwapStart
+      8.8 ms x300  max   13.1  Renderer/async  PendingTree:waiting
+      8.6 ms x300  max   12.9  Renderer/async  EndCommitToActivation
+      7.3 ms x300  max   13.0  Renderer/async  SendBeginMainFrameToCommit
+      7.4 ms x298  max   11.3  GPU Process/async  Graphics.Pipeline.DrawAndSwap
+      7.3 ms x299  max   11.2  GPU Process/VizCompositorThread  DisplayScheduler::OnBeginFrameDeadline
+      7.3 ms x298  max   11.2  GPU Process/VizCompositorThread  DisplayScheduler::DrawAndSwap
+      7.3 ms x298  max   11.2  GPU Process/VizCompositorThread  Display::DrawAndSwap
+      7.1 ms x298  max   10.6  GPU Process/async  Graphics.Pipeline.Draw
+      7.0 ms x298  max   10.6  GPU Process/VizCompositorThread  DirectRenderer::DrawFrame
+      5.0 ms x299  max   11.6  Renderer/async  Scheduler:pending_submit_frames

@@ -1,5 +1,5 @@
 import re,sys,collections
-exec(open('/private/tmp/claude-501/s/369393758410/scratchpad/py/st.py').read().split("th=[nd")[0])
+import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'arbol_sample.py')).read().split("th=[nd")[0])
 main=[k for k,nd in enumerate(nodes) if nd[3] is None and 'main-thread' in nd[2]][0]
 pat=sys.argv[2]; c=collections.Counter()
 def under(k):

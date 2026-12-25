@@ -5,7 +5,7 @@ decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histó
 
 Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
 
-**Audio HDMI: validado físicamente** en reinicio26 (24-dic): los 4 pasos con INTx (NMHDA 509e70af) sin cuelgue y sonido por el MSI MP242L. Desde el paquete siguiente se enciende solo tras iniciar sesión (`tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: ese encendido automático, y dormir/despertar con el audio encendido.
+**Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: dormir/despertar con el audio encendido.
 
 **Fallos abiertos:**
 - Ajustes → Pantallas con HDR no carga (arreglo `6f6a6b7d`, próximo paquete).
@@ -26,7 +26,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 |---|---|---|
 | 1 | Pantallas con HDR y HDR10 visto en el monitor | Completar audio HDMI y pantalla |
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
-| 3 | Audio HDMI: validar el encendido automático y dormir/despertar con audio | Completar audio HDMI y pantalla |
+| 3 | Audio HDMI: dormir/despertar con audio | Completar audio HDMI y pantalla |
 | 4 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, MPS Lanczos, HEVC | |
 | 5 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
 
@@ -37,7 +37,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | Límite de potencia, relojes y ventilador, y app de monitorización (hoy `tools/nvg-smi` solo lee). Sin comprobar qué deja cambiar la RTX 5050 | Linux, Windows; NVMetrics en tu fork (ventilador experimental) |
 | Versión publicada e instalable, desinstalador probado y ajustes sin editar `env.txt` ni boot-args | referencia |
 | OpenGL sin la copia extra (PC3, apagado) y lentitud al abrir pestañas | |
-| Safari con GPU (opt-in, necesita Filesystem Protections apagadas). En tu fork Safari dibuja por software | |
+| Safari con GPU: **no verificado y aparcado** (Isaac 25-dic). macOS 15.8.3 no deja escribir en ninguna carpeta desde la que el proceso gráfico de WebKit puede cargar código, ni con Filesystem Protections apagadas (reinicio27: «Read-only file system»); Safari usa su WebGL de Apple. En tu fork Safari también dibuja por software | |
 
 ### Decide Isaac (hoy excluido o aplazado, y cuenta para el 100 %)
 
@@ -78,7 +78,7 @@ Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safa
 
 | Qué | Nota |
 |---|---|
-| Safari con GPU (`sudo metal/install/nvgmetal_safari.sh install`, opt-in) | Isaac decide si desactiva Filesystem Protections |
+| Safari con GPU | Aparcado (25-dic): el install falla sin cambiar nada; no hay vía sin tocar zonas protegidas de macOS |
 | Pestañas de Brave, recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
 | Validar HDR10 | con Isaac |
@@ -96,7 +96,7 @@ Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safa
 | CUDA: código propio para la serie RTX 50 (sm_120, sm_120a) hecho con clang 20.1.7, en la tarjeta | el ejemplo y llama.cpp sin modificar, compilados con clang 23.1.7, ya pasan en la RTX 5050 con su código sm_120, el primer arranque está medido una vez y al generar van igual que los de sm_90, con las mismas capas (23-dic); falta ejecutar lo hecho con clang 20.1.7 (traerlo al Mac son 1,5 GB); [OTROS-MOTORES.md](OTROS-MOTORES.md#código-propio-para-la-serie-rtx-50-sm_120) |
 | Basalt (experimental) en la tarjeta: repetir las respuestas con la colocación de expertos fijada, para confirmar por qué la misma pregunta da textos distintos; con la versión del 24-dic (`354283a`), repetir `basalt-bench`, las pruebas de núcleos y la comparación con los otros motores; ejecutarlo compilado con `--fmad=false` (compila); `basalt serve` y los demás modelos | compila y genera en la RTX 5050 con el borrador acertando (23-dic: 60, 159 y 68 tokens por segundo con `basalt-bench`; 82, 157 y 82 por su servidor); la carga del modelo grande ya no cuelga el escritorio; comparado con Strata y PolyStrata con el mismo modelo; puerto publicado en la rama [`macos-intel`](https://github.com/TheFormidable/basalt/tree/macos-intel) de un fork; con la herramienta del 24-dic, sin ninguna opción, pasan sin ninguna diferencia dos de las tres pruebas de núcleos que fallaban (24-dic, en la tarjeta) y la tercera solo falla en sus huellas guardadas; el 25-dic la versión `354283a` (rama `macos-intel-354283a`), compilada en el Mac de GitHub de la rama tal como está publicada y con la herramienta del 24-dic, generó en la tarjeta, desde su paquete publicado, a 52,4 y 74,1 t/s (una corrida; un paquete anterior, con `--expert-profile`, a 50,3 y 80,1); caso completo en [BASALT.md](BASALT.md#lo-que-queda-abierto) |
 | CUDA, coma flotante: repetir la comparación de llama.cpp con otros modelos y con las 33 capas en la tarjeta; saber cuál de los dos textos escribiría `nvcc` (habría que compilar ese mismo commit con `nvcc`, en Linux o en Windows, y ejecutarlo en la misma tarjeta) | 25-dic, RTX 5050: llama.cpp `b4db4ebf` recompilado con la herramienta del 24-dic pasa `test-backend-ops` (24 832 de 24 832) y genera a 35,50 t/s, frente a 35,49 del compilado con la traducción anterior (Qwen3.5-9B, 30 de 33 capas, tres corridas alternadas); los dos escriben textos distintos, cada uno siempre el suyo. La sonda ya había confirmado en la tarjeta la traducción, las seis funciones rápidas y las fusiones (23 y 24-dic); [OTROS-MOTORES.md](OTROS-MOTORES.md#comparar-dos-compilaciones-en-la-tarjeta) |
-| CUDA: pasar la tanda entera con el probe que repite la fase de Vulkan con CUDA (comprobación `vk-again`, `74bfd6e0`); pide el visto bueno de Isaac para el NVGRM de ese arranque. Aparte, medir con más repeticiones si la memoria residente del proceso crece por uso | 25-dic, reinicio26, esa fase sola en la tarjeta: 48 conexiones con el driver del kernel tras la primera vez y 48 tras la segunda. Las 3 que quedaban sin explicar son tres bloques de memoria que la librería de Vulkan de NVIDIA mapea una vez y conserva hasta que el programa acaba: no es una fuga ni hay nada que cerrar por nuestra parte. La memoria residente subió 6 MB entre las dos veces (dos muestras); [CUDA-UVM.md](CUDA-UVM.md#la-tanda-de-cuda) |
+| CUDA: pasar la tanda entera con el probe que repite la fase de Vulkan con CUDA (comprobación `vk-again`, `74bfd6e0`); pide el visto bueno de Isaac para ese arranque. Aparte, medir con más repeticiones en un proceso si su memoria residente sigue subiendo con cada uso | 25-dic, esa fase sola en la tarjeta, una corrida en reinicio26 y otra en reinicio27: 48 conexiones con el driver del kernel tras la primera vez y 48 tras la segunda. Las 3 que quedaban sin explicar son tres bloques de memoria que la librería de Vulkan de NVIDIA mapea una vez y conserva hasta que el programa acaba: no es una fuga ni hay nada que cerrar por nuestra parte. La memoria residente subió entre las dos veces 6 MB en una corrida y 19 MB en la otra; [CUDA-UVM.md](CUDA-UVM.md#la-tanda-de-cuda) |
 | CUDA: repetir OptiX (trazado y denoiser) en la tanda, desde un clon con las cabeceras del SDK de OptiX (`vendor-local/optix-dev`); pide el visto bueno de Isaac para el NVGRM de ese arranque | pasó el 21-dic con 620.85.02 (reinicio15). El 25-dic (reinicio26) la tanda dio 42 PASS sin OptiX: el probe de esa copia se compiló sin esas cabeceras; [CUDA-UVM.md](CUDA-UVM.md#la-tanda-de-cuda) |
 | CUPTI en la RTX 5050: probar lo que no se ha probado (los registros de núcleos y de llamadas, los avisos por llamada, el muestreo, un perfilador real) | el 25-dic quedó validado lo básico con la versión 13.0.85, que `xnvg-cuda setup` deja ya por defecto: admite la tarjeta y entrega los registros de las copias de memoria; la 12.9.79 no la admite (no conoce su chip, GB207), como contestó el propio CUPTI. Un árbol montado antes tiene la 12.9.79 hasta el siguiente `setup` (baja 13 MB y compila de nuevo el cargador); [CUDA-UVM.md](CUDA-UVM.md#cupti-y-la-rtx-5050) |
 

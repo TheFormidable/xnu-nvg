@@ -15,7 +15,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 **Arranque actual: `reinicio26`** (24-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio26-post/`).
 - **Tanda completa: 82 PASS, 1 FAIL (`mpslanczos`), 12 SKIP, 0 Xid**, 0 `hash_mismatch` y 0 pánicos. La tanda no ejecuta CUDA en la GPU.
-- **Audio HDMI: funciona** (activado por pasos con `tools/pruebas/audio.sh`; se oyó por el monitor). El encendido automático al iniciar sesión (436d44b7) va en el paquete siguiente, sin validar.
+- **Audio HDMI: funciona** y se enciende solo al iniciar sesión (436d44b7, validado en reinicio27).
 - Dormir y despertar: la GPU despierta bien. El ratón USB puede no volver solo (el controlador USB de la placa, no el driver).
 - Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC y 99 → 60 → 99 Hz: bien.
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
@@ -49,7 +49,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Apps | Ajedrez, un vídeo, Asphalt 8, Angry Birds, Terminal | reinicio16–18 |
 | OpenGL y Vulkan | GL de NVIDIA para las apps; Vulkan propietario y MoltenVK redirigido | tandas hasta reinicio20 |
 | Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
-| Audio | sonido por HDMI (activación por pasos) | reinicio26 |
+| Audio | sonido por HDMI, encendido automático | reinicio27 |
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar (GPU) | reinicio26 |
 | CUDA | tanda completa 37 PASS (reinicio15), repetida en reinicio26: 42 PASS de 46; OptiX (21-dic); ocho librerías con prueba básica (incluida CUPTI 13.0.85); `test-backend-ops` 24 832/24 832 (reinicio25) | 620.85.02 |
 
