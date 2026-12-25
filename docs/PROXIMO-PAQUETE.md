@@ -17,6 +17,7 @@ Registro: `k1-results/reinicio27-post`.
 | Recuperación sin fallo provocado (`rebuild_core_probe`) | PASS 28/28 |
 | Ajustes → Pantallas con HDR | **FAIL** («Recopilando datos») |
 | Safari con GPU | **No verificado** y aparcado (Isaac, 25-dic): el paso `safari` falla, Preboot no deja escribir ahí |
+| Dormir y despertar, con sonido al volver (con Isaac) | PASS |
 | Brave, desplazamiento con GPU (`k1-results/brave-fps-r27`) | 20 → 54 fps, sin Xid. **Cerrado** (Isaac, 25-dic: aprobado como listo) |
 
 CUDA: `vk-again` PASS; la tanda entera no se repitió. Recuperación con fallo real: **NO PROBADA** (411 buffers sin copia de WindowServer); queda activada.
