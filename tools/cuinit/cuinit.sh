@@ -24,7 +24,7 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/tools/cuinit/runs/$T
 #   cumanaged NVG_CUDA_MANAGED=1: phase m (CUDA memory API) also runs the unified-memory subtest (cuMemAllocManaged)
 #   cubin     NVG_CUDA_CUBIN=1: phase c loads the sm_120 cubin (native/inproc/cubin/nvg_store_sm120.cubin) instead of the PTX
 #   cudaboost NVG_CUDA_PERF_BOOST=1: forward libcuda's PERF_BOOST (flags 0x12, until cleared) and its CLEAR; the runtime
-#             CLEARs a boost still held before the subdevice is freed (docs/historico/cuda-perf-boost.md). Off by default.
+#             CLEARs a boost still held before the subdevice is freed (2508c38b:docs/historico/cuda-perf-boost.md). Off by default.
 #   sustain=N NVG_NGX_SUSTAIN=N (1..1000): after the checked NGX evaluations, N more per feature back to back with no CPU
 #             comparison between them (labels "... sustain #i"), so the GPU stays busy and its clocks up
 #   reuse     NVG_NGX_REUSE=1 (with sustain): the sustained evaluations reuse the previous one's images, memory and inputs
@@ -34,7 +34,7 @@ T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/tools/cuinit/runs/$T
 #   slow=N    NVG_SLOW_US=N (1..10000000): every guest ioctl, device mmap or GPU munmap taking N microseconds or more
 #             prints one "NVG_SLOW kind=..." line (request, first argument words, us); diagnostics only
 # Phase 6 also prints NVML_PSTATE (P-state, graphics and memory clocks), read-only.
-# Phase c: cuLaunchKernel -> cuStreamSynchronize with CU_CTX_SCHED_AUTO and BLOCKING_SYNC (docs/historico/fence-latency.md).
+# Phase c: cuLaunchKernel -> cuStreamSynchronize with CU_CTX_SCHED_AUTO and BLOCKING_SYNC (2508c38b:docs/historico/fence-latency.md).
 for o in $(echo "${3:-}" | tr ',' ' '); do
   case $o in
     cycles=[0-9]*) export NVG_NGX_CYCLES=${o#cycles=} ;;

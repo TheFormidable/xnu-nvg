@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // NVGAccelerator, A6: WindowServer's legacy path, the slots of NVGASurface (IOAccelLegacySurface) and NVGA2DContext
-// (IOAccel2DContext2) (nvga_wsurf.cpp, docs/historico/diseno/NVGA-A6-publicacion.md §4).
+// (IOAccel2DContext2) (nvga_wsurf.cpp, 2508c38b:docs/historico/diseno/NVGA-A6-publicacion.md §4).
 //
-// P7 (docs/historico/diseno/NVGA-P7-legado.md): with the boot-arg nvgawsurf=1, blitCopy and blitFill write NVGA's video memory when both
+// P7 (2508c38b:docs/historico/diseno/NVGA-P7-legado.md): with the boot-arg nvgawsurf=1, blitCopy and blitFill write NVGA's video memory when both
 // resources are core planes of NVGA's, through the copy engine with BAR1 as fallback (nvga_rm_blit); off by default,
 // and every other slot is as A6 left it. copyFromBuffer stays false on purpose: on false the family copies by CPU
 // itself (IOAccelSurface::surface_read and IOAccelGLContext2::read_buffer call copyFromBufferWithCPU), and copyToBuffer
@@ -36,7 +36,7 @@ struct nvga_wsurf_stat {
     volatile uint64_t blit_rect0;          // the first 8 bytes of the first rectangle of the last blit (src x, y, dst x, y as int16)
     volatile uint32_t fill_color;          // the colour of the last fill
     volatile uint32_t shape_mask, shape_w, shape_h;   // the last shapeSurface
-    // P7 (docs/historico/diseno/NVGA-P7-legado.md), only with the boot-arg nvgawsurf=1: the blits NVGA did in its video memory. A call
+    // P7 (2508c38b:docs/historico/diseno/NVGA-P7-legado.md), only with the boot-arg nvgawsurf=1: the blits NVGA did in its video memory. A call
     // is done when at least one of its rectangles was written; a rectangle is clipped when it was cut to the planes,
     // empty when nothing of it was inside them. A call is refused, and nothing written, for: a resource that is not a
     // core plane of NVGA's (unbound), no core or RM client open (no-core), the family's lock not held by the caller

@@ -1,5 +1,5 @@
 /*
- * K-UVM U3: the XnuNvgUVM connection contract (src/nvxnu_uvm_conn.c) against docs/historico/diseno/K-UVM-nvgrm.md §6 and the
+ * K-UVM U3: the XnuNvgUVM connection contract (src/nvxnu_uvm_conn.c) against 2508c38b:docs/historico/diseno/K-UVM-nvgrm.md §6 and the
  * calls native/uvm_fd.c makes. The nvxnu_uvm_* backend here is a test-only recorder: it notes each call and returns
  * what the test asks. It is not UVM and nothing here stands for a GPU.
  *

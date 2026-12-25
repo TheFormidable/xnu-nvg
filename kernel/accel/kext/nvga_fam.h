@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification and NVGA's own code only.
+// Provenance: NVGA A8 (2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification and NVGA's own code only.
 //
 // NVGA A8: the family objects and entry points the clean-room pieces add, for NVGAccelerator.cpp and nvga_gate.cpp.
 // Plain types only, as NVGAccelerator.h: the host check compiles this header without IOKit.

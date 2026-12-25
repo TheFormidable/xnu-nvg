@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
+ * Provenance: NVGA A8 (2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
  *
  * Host test of kext/nvga_fam_pixconv.c, the copy path's checks and pixel rules (spec 08 §4.3 and §8): every half float,
  * every 10-bit and 8-bit channel value against an independent reference; each source format into both scan-out

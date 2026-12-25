@@ -3,7 +3,7 @@
  *
  * Follows kernel-open/nvidia/nv-modeset-interface.c and nvidia_dev_get/nvidia_dev_put of nv.c (620.70.06), read
  * for the behaviour, not copied. NVGDisplay is a separate kext that links against this one (D-D2, D-D4 in
- * docs/historico/diseno/D0-D1-nvgdisplay.md): nvidia_get_rm_ops is the only entry point it needs from the RM side,
+ * 2508c38b:docs/historico/diseno/D0-D1-nvgdisplay.md): nvidia_get_rm_ops is the only entry point it needs from the RM side,
  * as nvidia-modeset.ko needs only that export from nvidia.ko.
  *
  * Differences with Linux, on purpose:

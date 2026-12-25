@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
+ * Provenance: NVGA A8 (2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
  *
  * The IOKit results that NVGA's pure C cores of A8 answer with (nvga_fam_pixconv, nvga_fam_rmc). The specification
  * names an exact IOReturn for every refusal of these paths (spec 02 §2, 08 §4.3), and the kext returns it unchanged,

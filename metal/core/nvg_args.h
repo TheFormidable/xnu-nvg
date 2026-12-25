@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* nvg-core, package "argumentos" (NVGMetal F2-F4): argument buffers tier 2, useResource/useHeap, indirect work,
- * no-copy buffers and pipeline reflection. Design: docs/historico/diseno/02-modelo-ejecucion.md §2.2 and §3; README-args.md.
+ * no-copy buffers and pipeline reflection. Design: 2508c38b:docs/historico/diseno/02-modelo-ejecucion.md §2.2 and §3; README-args.md.
  *
  *  - Set 2, the device's bindless heap (Binding ABI v2): one descriptor set per device, created once and never moved,
  *    UPDATE_AFTER_BIND | PARTIALLY_BOUND | UPDATE_UNUSED_WHILE_PENDING on every binding. Binding 0 sampled images,

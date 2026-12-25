@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * NVGAccelerator (NVGA) user-client ABI, version 1 (DRAFT, phase A0: designed and tested on the host, nothing loaded).
- * Design: docs/historico/diseno/NVGA-0-contrato-y-diseno.md.
+ * Design: 2508c38b:docs/historico/diseno/NVGA-0-contrato-y-diseno.md.
  *
  * NVGAccelerator is the IOAccelerator of xnu-nvg: the class WindowServer, IOSurface and Metal.framework open for the
  * card. It replaces the reference driver's NVAccel.kext. Apple's own user clients (IOAccelSharedUserClient2, IOAccelDevice2, the
@@ -200,7 +200,7 @@ struct nvga_present_stats {
 _Static_assert(sizeof(struct nvga_present_stats) == 80, "nvga_present_stats");
 
 /* NVGA_SEL_PRESENT_SUBMIT (ABI 1.2, A5): queue one plane of an IOSurface the caller holds for scan-out on a display
- * head, as WindowServer's display pipe transactions do (docs/historico/diseno/NVGA-A5-pantalla.md). Root only: it takes the screen
+ * head, as WindowServer's display pipe transactions do (2508c38b:docs/historico/diseno/NVGA-A5-pantalla.md). Root only: it takes the screen
  * from WindowServer. For nvga_ctl flip. surface 0 hands the head back to the framebuffer's own buffer. */
 struct nvga_present_submit {
     uint32_t head;             /* in: display head (nvgfb head_info)                                         */

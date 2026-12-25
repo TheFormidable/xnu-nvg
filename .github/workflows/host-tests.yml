@@ -4,7 +4,7 @@ permissions:
   contents: read
 concurrency:
   group: host-tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -v
       - run: bash tools/check_paquete.sh --fuente
+      - name: ningún archivo versionado queda ignorado por .gitignore
+        run: test -z "$(git ls-files -ci --exclude-standard -- . ':!k1-results' ':!kernel/k1/runs' | tee /dev/stderr)"
       - name: shellcheck (errores; scripts sh y bash)
         run: git ls-files '*.sh' '*.command' tools/xnvg tools/xnvg-cuda | grep -v '^k1-results/' | xargs grep -lE '^#!.*[/ ](ba)?sh( |$)' | xargs shellcheck --severity=error
       - run: sh tools/test_check_paquete.sh

@@ -582,7 +582,7 @@ static int optional_load(unsigned id) {
          * In-process CUDA, IPC, MPS, ptrace and every validation are unchanged. A host value always wins; the host
          * environ is never written. */
         /* Over NVGRM (XnuNvgRM registered, the K1 boot) the default is not to set it (Isaac, 2026-12-04, after the
-         * regression in docs/historico/diseno/K-UVM-nvgrm.md §13: k1cu2/k1rt1 with it, k1sbx1/k1sbx2/k1sbx3 without, identical).
+         * regression in 2508c38b:docs/historico/diseno/K-UVM-nvgrm.md §13: k1cu2/k1rt1 with it, k1sbx1/k1sbx2/k1sbx3 without, identical).
          * There nvidia-uvm has no mmu_notifier, answers UVM_MM_INITIALIZE with NV_WARN_NOTHING_TO_DO ("the MM FD is not
          * required"), and libcuda mounts no cuda-uvmfd server either way, so SANDBOX_RUNTIME changes nothing. Over the
          * reference driver's NVRM and NVGUVM (the stick) it stays =1: no run without it there. NVG_SANDBOX_RUNTIME_DEFAULT=1 or =0
@@ -643,7 +643,7 @@ static int optional_load(unsigned id) {
     if (protect_module(m)) return optional_fail(k);
     if (OSPEC[k].id == 35u) {
         /* The NGX core finds the driver's builtin snippets (libnvidia-ngx-builtin-dlssd, Ray Reconstruction) in its
-         * own directory, taken from dladdr's dli_fname (docs/historico/diseno/ngx-analisis.md 2.6, step 4). glibc reports the path
+         * own directory, taken from dladdr's dli_fname (2508c38b:docs/historico/diseno/ngx-analisis.md 2.6, step 4). glibc reports the path
          * the object was loaded from: publish the real, hashed file's path. Only for the core: other modules keep
          * their bare names, which is what their dlopen()s of siblings are validated against. */
         int (*lpath)(unsigned, const char *) = dlsym(M.abi, "nvg_link_late_path");

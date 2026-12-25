@@ -108,7 +108,7 @@ if [ -r /usr/include/vulkan/vulkan_core.h ]; then
     echo "nvg_frontal: compiles"
 fi
 
-# MetalFX -> NGX translation (docs/historico/diseno/13-puente-metalfx-ngx.md): host only, nothing here is validated on the card.
+# MetalFX -> NGX translation (2508c38b:docs/historico/diseno/13-puente-metalfx-ngx.md): host only, nothing here is validated on the card.
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out" "$here/test_mfx.c" "$here/nvg_mfx.c" "$here/nvg_rules.c" -lm
 "$out"

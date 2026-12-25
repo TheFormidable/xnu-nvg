@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * NGI (NVG Graphics Interface) v1, DRAFT: the one contract between the Metal implementation (NVGMetal: frontal +
- * nvg-core) and xnu-nvg. Design: docs/historico/diseno/03-interfaz-plugin-xnu-nvg.md.
+ * nvg-core) and xnu-nvg. Design: 2508c38b:docs/historico/diseno/03-interfaz-plugin-xnu-nvg.md.
  *
  * Two planes:
  *   commands  NVIDIA's Vulkan 1.4 driver, reached through nvg_runtime_vk() (no Khronos loader).

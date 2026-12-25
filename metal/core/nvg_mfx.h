@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* nvg-core: the MetalFX -> NGX bridge of NVGMetal, as pure translation (docs/historico/diseno/13-puente-metalfx-ngx.md).
+/* nvg-core: the MetalFX -> NGX bridge of NVGMetal, as pure translation (2508c38b:docs/historico/diseno/13-puente-metalfx-ngx.md).
  *
  * MetalFX (macOS 26 SDK) creates its effects from descriptors and runs them with its own shaders through the public
  * Metal API; it calls no device SPI. NVGMetal can therefore offer NGX only by answering the descriptor factories with

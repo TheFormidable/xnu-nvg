@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md §11), written from the clean-room specification (spec 08 §1-§3)
+ * Provenance: NVGA A8 (2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md §11), written from the clean-room specification (spec 08 §1-§3)
  * and NVGA's own code only.
  *
  * Late registration of framebuffers and arming, the pure part (nvga_fam_fbreg_core.h).

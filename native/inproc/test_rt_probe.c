@@ -20,7 +20,7 @@
  *   Pc  (only when NVG_PROBE_PHASES names it) CUDA driver API through the guest's libcuda.so.1: the PTX kernel of P5,
  *       launched NVG_CUDA_REPEAT times (default 64) on the primary context, first with CU_CTX_SCHED_AUTO, then with
  *       CU_CTX_SCHED_BLOCKING_SYNC, each submit -> cuStreamSynchronize timed on the CPU and with CUDA events on the GPU,
- *       and the words checked. Measures how libcuda waits for its work (docs/historico/fence-latency.md).
+ *       and the words checked. Measures how libcuda waits for its work (2508c38b:docs/historico/fence-latency.md).
  * NVG_PROBE_PHASES=0123 (default all) limits the phases: 3 covers P3+P4, 4 covers P5, 5 covers P6, 6 covers P7.
  * NVG_NVX_REPEAT=N (1..1000) re-records and resubmits P5's kernel N times, each submit -> fence printed. */
 #define VK_NO_PROTOTYPES
@@ -444,7 +444,7 @@ static int binary_import(void) {
 /* ---------------- P7: NVML through the guest's own dlopen (what NGX core does) ---------------- */
 static void *(*g_dlopen)(const char *); static void *(*g_dlsym)(void *, const char *); static const char *(*g_dlerror)(void);
 
-/* ---------------- Pc: CUDA driver API submit -> fence (docs/historico/fence-latency.md) ---------------- */
+/* ---------------- Pc: CUDA driver API submit -> fence (2508c38b:docs/historico/fence-latency.md) ---------------- */
 static int cmp_double(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
 static double pct(const double *sorted, int n, double p) { int i = (int)(p * n); return sorted[i >= n ? n - 1 : i]; }
 static void res_mark_fwd(const char *label);
@@ -541,7 +541,7 @@ static int nvml_check(void) {
     G(f_da, nvmlDeviceGetArchitecture) G(f_et, nvmlInternalGetExportTable) G(f_es, nvmlErrorString)
 #undef G
     int (*uuidf)(void *, char *, unsigned) = (int (*)(void *, char *, unsigned))g_dlsym(h, "nvmlDeviceGetUUID");
-    /* read-only P-state and graphics clock (docs/historico/cuda-perf-boost.md): shows whether a CUDA boost outlived its process.
+    /* read-only P-state and graphics clock (2508c38b:docs/historico/cuda-perf-boost.md): shows whether a CUDA boost outlived its process.
      * Optional: a refused or missing query is printed with its error and never changes the NVML verdict. */
     int (*pstatef)(void *, int *) = (int (*)(void *, int *))g_dlsym(h, "nvmlDeviceGetPerformanceState");
     int (*clockf)(void *, int, unsigned *) = (int (*)(void *, int, unsigned *))g_dlsym(h, "nvmlDeviceGetClockInfo");
@@ -629,7 +629,7 @@ out:
     return rc;
 }
 
-/* Stage 149: NGX probe v2 sequence (docs/historico/diseno/ngx-analisis-v2.md section 5): DLSS SR on a gradient+checker pattern
+/* Stage 149: NGX probe v2 sequence (2508c38b:docs/historico/diseno/ngx-analisis-v2.md section 5): DLSS SR on a gradient+checker pattern
  * against a CPU bilinear reference, DLAA (in == out), the other quality modes, Ray Reconstruction (DLSS-D) and Frame
  * Generation / Multi Frame Generation (DLSS-G) against a shifted-pattern reference. Thresholds are provisional; every
  * number is printed. gpu_ms is the GPU time of one EvaluateFeature (timestamps), never a frame rate, and generated

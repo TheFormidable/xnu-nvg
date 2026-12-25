@@ -1,5 +1,5 @@
 /*
- * K-UVM tramo U3: one XnuNvgUVM connection, the contract of docs/historico/diseno/K-UVM-nvgrm.md §6 (the one native/uvm_fd.c
+ * K-UVM tramo U3: one XnuNvgUVM connection, the contract of 2508c38b:docs/historico/diseno/K-UVM-nvgrm.md §6 (the one native/uvm_fd.c
  * already speaks with NVGUVM ABI 2). Plain C, no NVIDIA or Apple header, so host/test_uvm_conn.c tests it as is.
  *
  * - SET_FD (0xFFFF0001), one scalar in, none out: the descriptor number of this open in the process, once. A second

@@ -22,7 +22,7 @@ else CC=(clang -target x86_64-apple-macos13); NM=(llvm-nm); LDR=(); command -v l
 cd "$R"
 # Same compile lines on any host: NVIDIA's make derives the OS from uname, and on Darwin it adds no OS define at all, so
 # nvUnixVersion.h (NV_VERSION_STRING) refuses to build. TARGET_OS=Linux selects the RM's unix kernel interface, the one
-# the XNU layer implements (D-K16 in docs/historico/diseno/K0c-rm-macho.md); NVIDIA's tree is never modified.
+# the XNU layer implements (D-K16 in 2508c38b:docs/historico/diseno/K0c-rm-macho.md); NVIDIA's tree is never modified.
 mkdir -p "$O/mk"
 MK=(make -n -B NV_VERBOSE=1 CC=__CC__ TARGET_OS=Linux TARGET_ARCH=x86_64 OUTPUTDIR="$O/mk")
 "${MK[@]}" 2>/dev/null | grep -E '^__CC__ .* -c [^ ]+\.c ' > "$O/compile-lines.txt"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// NVGAccelerator P5 (docs/historico/diseno/NVGA-A4-superficies.md §12): the family's events over the writers' semaphores, and the
+// NVGAccelerator P5 (2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §12): the family's events over the writers' semaphores, and the
 // family's GPU page tables over NVGA's video memory. Mac SDK only (IOKit, threads); the decisions are in plain C and
 // host-tested: kext/nvga_event_core.c (host/test_nvga_event.c) and rm/nvga_vamap.c (rm/host/test_nvga_vamap.c).
 //

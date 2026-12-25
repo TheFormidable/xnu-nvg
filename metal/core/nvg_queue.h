@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* nvg-core queues and command buffers (NVGMetal M3; design docs/historico/diseno/02-modelo-ejecucion.md §4 and §8).
+/* nvg-core queues and command buffers (NVGMetal M3; design 2508c38b:docs/historico/diseno/02-modelo-ejecucion.md §4 and §8).
  *
  *  - Physical queue (nvg_pq): one VkQueue of the proprietary driver, with its own timeline semaphore, one submit
  *    thread that batches contiguous submissions into a single vkQueueSubmit2 and one completion thread that waits on

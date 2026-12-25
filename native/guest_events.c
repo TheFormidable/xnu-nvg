@@ -157,7 +157,7 @@ static int64_t poll_clock_ms(void){
     struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return -1;
     return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
 }
-/* NVG_EVENT_TRACE=1 (diagnostics of submit -> fence latency, docs/historico/fence-latency.md): one line per guest poll that
+/* NVG_EVENT_TRACE=1 (diagnostics of submit -> fence latency, 2508c38b:docs/historico/fence-latency.md): one line per guest poll that
  * includes RM event files, with the guest's return address (the parser maps it to a module from the loader's
  * "mapped NAME base= span=" lines), the RM and host descriptor counts, the timeout asked, how many RM files were
  * ready and the time spent, the guest event fds polled (a * marks a ready one) and the start time on CLOCK_MONOTONIC

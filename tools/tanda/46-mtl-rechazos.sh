@@ -2,7 +2,7 @@
 # tools/tanda/46-mtl-rechazos.sh RESULTADOS: the NVG-MTL rejection rows closed on the CPU (docs/AUDITORIA-REFERENCIA.md, thread
 # "Quitar rechazos que la referencia acepta"), on the GPU through the probes: mesh with resources, indirect and object functions
 # (M11, M40: NVG_MESH=1), memoryless (M15), restart (M22), dynamic strides (M7), visibility accumulation, vertex writes,
-# storage levels from vertex (docs/historico/RECHAZOS.md); ICB raster state and mesh in ICB
+# storage levels from vertex (2508c38b:docs/historico/RECHAZOS.md); ICB raster state and mesh in ICB
 # (M12); argument buffers, textures and the capability answers (M37). Offscreen only, no sudo, timeouts (< 5 min in all).
 R=${1:?carpeta de resultados}; mkdir -p "$R" || exit 2
 . "$(dirname "$0")/lib-probes.sh"

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """kc_vtables.py KC [--entry BUNDLE_ID] [--class NAME ...] [--json OUT] [--list]
 
-NVGA-D2 (docs/historico/diseno/NVGA-0-contrato-y-diseno.md §2.4): read the C++ vtables of one kext inside an x86_64 macOS
+NVGA-D2 (2508c38b:docs/historico/diseno/NVGA-0-contrato-y-diseno.md §2.4): read the C++ vtables of one kext inside an x86_64 macOS
 kernel collection (MH_FILESET: BootKernelExtensions.kc, SystemKernelExtensions.kc), as interoperability data: slot
 index -> the method's mangled name when the collection still names it, else its address. No code is disassembled;
 only the symbol tables and the pointer words of each vtable are read.

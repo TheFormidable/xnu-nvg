@@ -30,4 +30,11 @@ if [ -d "$NM" ] && [ -d "$LI" ] && command -v kmutil >/dev/null; then
   NVG_EXTRA_KEXTS=$T/oc/Kexts want fail "$T/p"
   /usr/libexec/PlistBuddy -c 'Set :Kernel:Add:0:Enabled true' "$T/oc/config.plist"; NVG_EXTRA_KEXTS=$T/oc/Kexts want pass "$T/p"
 fi
+# a crafted VERSION (path or shell syntax) is refused by paquete.sh and compilar.sh before they write anything
+mkdir -p "$T/v"
+for v in '../x' 'a/b' 'a;id' '$(id)' 'a b' '"q' '-x' 'a..b'; do
+  for c in "paquete.sh $T/v" compilar.sh; do
+    n=$((n+1)); if bash "$X/tools/${c%% *}" $([ "$c" = compilar.sh ] || echo "$T/v") "$v" 2>&1 | grep -q 'versión no válida'; then :; else f=$((f+1)); echo "FAIL ${c%% *} aceptó la versión $v"; fi
+  done
+done
 [ $f = 0 ] && echo "TEST_CHECK_PAQUETE PASS $n/$n" || { echo "TEST_CHECK_PAQUETE FAIL $f/$n"; exit 1; }

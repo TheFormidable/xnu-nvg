@@ -54,7 +54,7 @@ Value *Translation::argument(MDNode *n, unsigned idx, const std::string &kind, T
       if (auto *s = dyn_cast<MDString>(n->getOperand(i)); s && s->getString() == "explicit") return PoisonValue::get(ty);
   }
   if (StringRef(kind).contains("imageblock"))
-    // Tile memory: no RTX 5050 equivalent and only Apple GPU families have it (docs/historico/diseno/11-astc-sparse-tile.md).
+    // Tile memory: no RTX 5050 equivalent and only Apple GPU families have it (2508c38b:docs/historico/diseno/11-astc-sparse-tile.md).
     fail("unsupported", "argument kind " + kind + ": imageblocks need tile memory (MTLGPUFamilyApple4+), which this GPU does not have");
   fail("metadata", "argument kind not translated yet: " + kind);
 }

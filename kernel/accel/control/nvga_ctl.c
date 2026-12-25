@@ -5,11 +5,11 @@
  *   nvga_ctl caps
  *   nvga_ctl selftest [MiB]      default 40 (two full 16 MiB BAR1 windows and a partial one)
  *   nvga_ctl metal on|off        A3m: publish (or withdraw) MetalPluginName on NVGAccelerator, after login
- *                                (docs/historico/diseno/NVGA-A3m-metal.md); only processes started afterwards see the Metal device
+ *                                (2508c38b:docs/historico/diseno/NVGA-A3m-metal.md); only processes started afterwards see the Metal device
  *   nvga_ctl surf                A4: real IOSurfaces through NVGAccelerator's own user client, without Metal
- *                                (docs/historico/diseno/NVGA-A4-superficies.md §4); needs NVGAccelerator (nvga=1 nvgaccel=1), not
+ *                                (2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §4); needs NVGAccelerator (nvga=1 nvgaccel=1), not
  *                                NVGAControl
- *   nvga_ctl ce [MiB]            A4: the copy engine against BAR1 (nvga_ctl_ce.c, docs/historico/diseno/NVGA-A4-copy-engine.md)
+ *   nvga_ctl ce [MiB]            A4: the copy engine against BAR1 (nvga_ctl_ce.c, 2508c38b:docs/historico/diseno/NVGA-A4-copy-engine.md)
  *   nvga_ctl hold                A4: write holds (open, arm by RM handles, NVGA_HOLD_ARM_FD, cancel) on a real
  *                                IOSurface, with a semaphore surface of this process set from the CPU; same needs as surf
  *   nvga_ctl all [options]       P9: publish, surf, hold, cpulock, ce and flip one after another, each in its own

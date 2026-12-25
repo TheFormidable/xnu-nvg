@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// NVGAccelerator, fases A2 y A3m: when NVGA may attach, and its start (docs/historico/diseno/NVGA-A3m-metal.md). Mac SDK only (the
+// NVGAccelerator, fases A2 y A3m: when NVGA may attach, and its start (2508c38b:docs/historico/diseno/NVGA-A3m-metal.md). Mac SDK only (the
 // host check compiles NVGAccelerator.cpp alone).
 //
 // NVGA matches the NVIDIA display function in the IOAccelerator match category (Info.plist), and probe() accepts it
@@ -84,7 +84,7 @@ IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
     if (!nvga_gate_on("nvga"))   // K1 mode (xnvg>=1) is enough; nvga=0 is the emergency switch
         return nullptr;
     // A3m: a second opt-in of its own, so that a K1 boot can carry NVGAControl (nvga=1) without the accelerator, whose
-    // first boots may disturb WindowServer (docs/historico/diseno/NVGA-A3m-metal.md §6)
+    // first boots may disturb WindowServer (2508c38b:docs/historico/diseno/NVGA-A3m-metal.md §6)
     if (!nvga_gate_on("nvgaccel"))
         return nullptr;
     if (!nvgak::layout_allows(provider))   // A6: logged and published by the guard

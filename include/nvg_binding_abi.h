@@ -6,7 +6,7 @@
  *
  * The binding numbers are the layout the proprietary route already runs on the RTX 5050 (informe consolidado §7, log
  * of run p25) and that air2nvvm targets (CONTRACT.md); this header only states them as one versioned contract.
- * Design: docs/historico/diseno/02-modelo-ejecucion.md §3.
+ * Design: 2508c38b:docs/historico/diseno/02-modelo-ejecucion.md §3.
  *
  * Plain C11, no includes beyond stdint, usable from the plugin, the runtime and host tests. */
 #ifndef NVG_BINDING_ABI_H

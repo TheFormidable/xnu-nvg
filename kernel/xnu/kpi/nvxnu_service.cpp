@@ -6,7 +6,7 @@
  * matched IOPCIDevice is probed and removed in stop(); the kext's stop routine stops the module after every device is
  * gone. Since the first K1 boot both module start and probe run on the service's own worker thread, never on the
  * kext system's lock nor on IOKit's matching thread (see nvxnu_kext_start). K1 (authorised by Isaac on 2026-12-04, separate USB boot only) adds the
- * boot-arg gate and the breadcrumbs below; docs/historico/diseno/K1-primer-arranque.md.
+ * boot-arg gate and the breadcrumbs below; 2508c38b:docs/historico/diseno/K1-primer-arranque.md.
  */
 #include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>

@@ -4,7 +4,7 @@
 // slot whose family symbol is private is forwarded by NVGA_IOFAM_FORWARD_<Base>. check_vtable_obj.py --obj proves both
 // on the compiled object. A2 wires no behaviour: the pure slots refuse (0/NULL/false) and start() never starts the
 // family (nvga_gate.cpp); A3 connects them to the nvga core (../src/nvga_core.h) and to NVGRM/NVGFramebuffer.
-// A3m (docs/historico/diseno/NVGA-A3m-metal.md): start() starts the family headless on NVGRM, so that Metal can make a device on it; the
+// A3m (2508c38b:docs/historico/diseno/NVGA-A3m-metal.md): start() starts the family headless on NVGRM, so that Metal can make a device on it; the
 // slots below do what that needs and refuse the rest. What touches IOKit objects beyond the family layer lives in
 // nvga_gate.cpp (Mac SDK only); this file stays compilable on the cloud's host stubs (host_check.sh).
 #pragma once
@@ -29,7 +29,7 @@ NVGAccelerator *accelerator();
 // A4: count one user client call or open in "nvga-selectors" (nvga_selstat.h), under the calling process's name
 void count_call(unsigned kind, uint32_t selector, IOReturn rc);
 
-// nvga_surf.cpp (A4, docs/historico/diseno/NVGA-A4-superficies.md): NVGA's own user client and IOSurface planes in video memory
+// nvga_surf.cpp (A4, 2508c38b:docs/historico/diseno/NVGA-A4-superficies.md): NVGA's own user client and IOSurface planes in video memory
 // state of A4 at start (no RM call, no GPU open): NVGRM's table and the PCI function; false: no memory
 bool a4_init(NVGAccelerator *a, const struct nvg_rm_ptrs *ptrs, uint32_t bus, uint32_t slot, uint32_t function);
 void a4_publish_copy_stats(NVGAccelerator *a);   // ioreg "nvga-copy-stats": what the page-on/page-off copies cost
@@ -64,7 +64,7 @@ struct nvga_rm *a4_rm(NVGAccelerator *a);
 // P5: whether the current thread holds the family's lock (nvga_cache.cpp, nvga_lock_owner.h)
 bool fam_held();
 
-// nvga_event.cpp (P5, docs/historico/diseno/NVGA-A4-superficies.md §12): the family's events over the writers' semaphores, and its GPU
+// nvga_event.cpp (P5, 2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §12): the family's events over the writers' semaphores, and its GPU
 // page tables over NVGA's video memory
 // Under the family's lock, after NVGA_HOLD_ARM/ARM_FD armed a hold on plane `plane` of surface `id`: the plane's armed
 // holds become pairs of mirror stamps in the gartEvent of res (the plane's device cache resource; NULL: none).
@@ -74,7 +74,7 @@ void ev_stop(NVGAccelerator *a);
 // from the publisher timer: "nvga-events" (takes only the event lock)
 void ev_publish(NVGAccelerator *a);
 
-// nvga_present.cpp (A5, docs/historico/diseno/NVGA-A5-pantalla.md): IOSurfaces on screen through NVGFramebuffer's flips
+// nvga_present.cpp (A5, 2508c38b:docs/historico/diseno/NVGA-A5-pantalla.md): IOSurfaces on screen through NVGFramebuffer's flips
 // From a4_open, under the family's lock, after nvga_rm_backend and before nvga_init: be then goes through NVGA's display
 // side (scan-out memory, flips, semaphore imports); NVGA's work loop for the display is made here.
 void present_attach(NVGAccelerator *a, struct nvga_rm *rm, struct nvga_backend *be);

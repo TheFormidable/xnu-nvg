@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * NVGA A8 §8.1 (docs/historico/diseno/NVGA-A8-sala-limpia.md): XnuNvgRM's "nvgRmNewClient", which lets NVGAccelerator open
+ * NVGA A8 §8.1 (2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md): XnuNvgRM's "nvgRmNewClient", which lets NVGAccelerator open
  * RMT clients for processes whose sandbox cannot open XnuNvgRM itself (games from the App Store, XPC shader
  * compilers). The client is the same XnuNvgRMT, with the same validations; only who instantiates it changes.
  *

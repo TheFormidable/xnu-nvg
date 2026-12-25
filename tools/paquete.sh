@@ -10,6 +10,8 @@ set -eu
 X=$(cd "$(dirname "$0")/.." && pwd)
 D=$(cd "${1:?uso: tools/paquete.sh DIR [VERSION]}" && pwd)
 VER=${2:-$(git -C "$X" describe --tags --always 2>/dev/null || date +%Y%m%d)}
+# VERSION ends up in folder names that are erased and in a script that Installer runs as root: nothing but these
+[[ $VER =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ && $VER != *..* ]] || { echo "PAQUETE FAIL versión no válida: $VER" >&2; exit 1; }
 O=$X/build/paquete; P=$O/xnu-nvg-$VER
 bash "$X/tools/check_paquete.sh" "$D" || { echo "PAQUETE FAIL $D no pasa tools/check_paquete.sh" >&2; exit 1; }
 rm -rf "$P"; mkdir -p "$P"

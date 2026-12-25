@@ -78,7 +78,7 @@ int nvg_link_worker_path(unsigned id,const char *path){
 /* Stage 149: the real file path of a deferred module, published by the host loader while the module is being
  * loaded (pending, before nvg_link_publish), once. glibc's dladdr gives dli_fname = l_name = the path the object was
  * loaded from; NGX's core takes its own directory from it to find the driver's builtin snippets next to it
- * (docs/historico/diseno/ngx-analisis.md 2.6). The leaf must be the module's registered name: lookup names, dlopen rules and
+ * (2508c38b:docs/historico/diseno/ngx-analisis.md 2.6). The leaf must be the module's registered name: lookup names, dlopen rules and
  * dl_iterate_phdr names do not change, and no file is opened here. */
 int nvg_link_late_path(unsigned id,const char *path){
     if(!id||id>MODULES||!path||path[0]!='/'||strlen(path)>=4096)return 22;

@@ -19,6 +19,8 @@ set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd -P)
 cd "$X"
 VER=${1:-$(git describe --tags --always 2>/dev/null || date +%Y%m%d)}
+# VERSION ends up in folder names that are erased and in a script that Installer runs as root: nothing but these
+[[ $VER =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ && $VER != *..* ]] || { echo "COMPILAR FAIL versión no válida: $VER" >&2; exit 1; }
 DRV=${NVG_DRIVER_VERSION:-$(python3 -I -c 'import sys; sys.path.insert(0, "."); import driver_versions as d; print(d.DEFAULT_VERSION)' 2>/dev/null || echo 620.85.02)}
 L=$X/build/compilar-logs; mkdir -p "$L"
 OUT=$X/build/independent

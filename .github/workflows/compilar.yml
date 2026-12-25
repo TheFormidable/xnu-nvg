@@ -6,6 +6,10 @@ name: Compilar paquete
 # xnvg instalar then writes the AMFI boot-args itself.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1'   # weekly: the whole product still builds from a clean checkout
+  pull_request:
+    paths: ['kernel/**', 'metal/**', 'native/**', 'gl/**', 'shader/**', 'tools/**']
   push:
     tags: ['v*']
     branches: [claude/nvga-24H241]

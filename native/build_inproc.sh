@@ -111,7 +111,7 @@ python3 inproc/gen_rt_probe_spv.py >/dev/null
 OPTIX_INC=$(printenv NVG_OPTIX_INCLUDE || true); [ -n "$OPTIX_INC" ] || OPTIX_INC="$(cd .. && pwd)/vendor-local/optix-dev/include"
 optix=(); [ -r "$OPTIX_INC/optix_function_table.h" ] && optix=(-DNVG_HAVE_OPTIX -I"$OPTIX_INC" -Iinproc/optix/hostshim)
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" -Iinproc ${optix[@]+"${optix[@]}"} inproc/test_rt_probe.c -o ../build/test_rt_probe
-# Sparse resources probe for the NVGMetal ASTC/sparse/tile design (docs/historico/diseno/11-astc-sparse-tile.md).
+# Sparse resources probe for the NVGMetal ASTC/sparse/tile design (2508c38b:docs/historico/diseno/11-astc-sparse-tile.md).
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-missing-field-initializers -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" -I../metal/core inproc/test_sparse_probe.c ../metal/core/nvg_sparse.c ../metal/core/nvg_rules.c -o ../build/test_sparse_probe
 nm -gU ../build/libnvg_vulkan.dylib | grep -E 'vk_icd|nvg_backend' 
 echo "INPROC_BUILD PASS $(cd ../build && pwd)/libnvg_vulkan.dylib"

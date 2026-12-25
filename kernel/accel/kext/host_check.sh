@@ -41,7 +41,7 @@ for s in "NVGAEventMachine slot 35" "NVGAEventMachine slot 72" "NVGAEventMachine
     grep -q "^$s: NVGA overrides" "$T/vtables.txt" || { echo "P5: $s is not NVGA's own"; exit 1; }
 done
 echo "P5 slots (event machine init 35, stamp interrupts 72/73, free; memory map free): NVGA's own"
-# A7 (docs/historico/diseno/NVGA-A7-cabeceras-kdk.md): the tables made from the Kernel Debug Kits. 25G342's must say what the Mac's
+# A7 (2508c38b:docs/historico/diseno/NVGA-A7-cabeceras-kdk.md): the tables made from the Kernel Debug Kits. 25G342's must say what the Mac's
 # kernel collections say, slot for slot; the headers made from them are current; the 24G517 (macOS 15.7.4) layer
 # passes the same probe; the DWARF field headers compile as C and as C++ and stay within each root's size (a
 # zero-length marker may sit at the end).

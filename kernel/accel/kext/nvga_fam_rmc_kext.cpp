@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 02) and NVGA's
+// Provenance: NVGA A8 (2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 02) and NVGA's
 // own code only.
 //
 // NVGA A8: RM clients opened through the accelerator, the kext's side (spec 02 §2 and §3). The order, the results and
@@ -19,7 +19,7 @@
 // kIOReturnBadArgument (start() probes the call so, "nvga-rmc-rm"). Any other result is NVGRM's refusal, passed on to
 // the opener as it is (spec 02 §2 step 2). The NVGRM of this tree does not answer "nvgRmNewClient" yet,
 // and its XnuNvgRMT::start accepts only XnuNvgRM as provider: until both change (the proposal is in
-// docs/historico/diseno/NVGA-A8-sala-limpia.md §8), every RMT open is refused with what the call answers (kIOReturnUnsupported from the
+// 2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md §8), every RMT open is refused with what the call answers (kIOReturnUnsupported from the
 // providers' chain), never faked.
 #include "NVGAccelerator.h"
 #include "nvga_fam.h"

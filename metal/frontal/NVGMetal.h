@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* NVGMetal frontal (M3: compute): the Objective-C side of NVGMetal. Metal loads it from /Library/GPUBundles/NVGMetal.bundle
  * for the accelerator whose MetalPluginName names it (NVGAccelerator) and creates NVGMTLDevice with
- * -initWithAcceleratorPort:. Design: docs/historico/diseno/01-contrato-metal.md and spec/spi-census.md.
+ * -initWithAcceleratorPort:. Design: 2508c38b:docs/historico/diseno/01-contrato-metal.md and spec/spi-census.md.
  *
  * Structure (spi-census.md §1): only the device inherits from Apple's private MTLIOAccelDevice; every other object is
  * an NSObject that conforms to the public protocol. The work is done in C by nvg-core (metal/core: nvg_device,

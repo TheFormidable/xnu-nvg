@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * NVGAccelerator P5 (docs/historico/diseno/NVGA-A4-superficies.md §12): the family's GPU page tables for NVGA's own video memory.
+ * NVGAccelerator P5 (2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §12): the family's GPU page tables for NVGA's own video memory.
  *
  * IOAccelMemoryMap::commit_pte (IOAcceleratorFamily2 487.4.4, 25G342: 0x14bb77d0) asks the vendor to put an
  * IOAccelMemory at the map's GPU virtual address (getGPUVirtualAddress, slot 37: map +0x98), which the family took from

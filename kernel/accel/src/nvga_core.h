@@ -6,7 +6,7 @@
  * RM, the GPU or the display goes through struct nvga_backend, so the same code runs in the kext and in the host
  * test (kernel/accel/host/test_nvga_core.c).
  *
- * Design: docs/historico/diseno/NVGA-0-contrato-y-diseno.md.
+ * Design: 2508c38b:docs/historico/diseno/NVGA-0-contrato-y-diseno.md.
  */
 #ifndef NVGA_CORE_H
 #define NVGA_CORE_H
@@ -268,7 +268,7 @@ int      nvga_pageoff_inflight(struct nvga *g, uint32_t surface, uint32_t plane)
 /* Video memory holding the newest content (allocated within the budget, evicting others, and paged on). */
 uint32_t nvga_plane_vram(struct nvga *g, uint32_t surface, uint32_t plane);
 
-/* P7 (docs/historico/diseno/NVGA-P7-legado.md): the kext's own access to a plane's video memory, for WindowServer's legacy blits.
+/* P7 (2508c38b:docs/historico/diseno/NVGA-P7-legado.md): the kext's own access to a plane's video memory, for WindowServer's legacy blits.
  * Contract: nvga_kernel_access, the kext's copy into or out of rm_memory, and nvga_kernel_wrote all happen under ONE
  * hold of the family's lock, and pin resolved handles across any later allocation that can evict them; a blit that failed before
  * writing anything is not followed by nvga_kernel_wrote, so the plane's validity stays what it was.

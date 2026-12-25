@@ -442,7 +442,7 @@ static void test_cpu_pageoff(void)
     F.refuse_alloc_n = 0;
 }
 
-/* A5 (docs/historico/diseno/NVGA-A5-pantalla.md): vram_alloc_plane, flip_wait with the hold's semaphore, flip_failed */
+/* A5 (2508c38b:docs/historico/diseno/NVGA-A5-pantalla.md): vram_alloc_plane, flip_wait with the hold's semaphore, flip_failed */
 static int unrefd(uint32_t r) { for (uint32_t i = 0; i < F.nunref; i++) if (F.unref_log[i] == r) return 1; return 0; }
 static void test_present_a5(void)
 {

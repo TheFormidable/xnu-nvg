@@ -4,9 +4,12 @@ build/
 *.json
 # datos versionados: un JSON nuevo en estas carpetas no se pierde en silencio
 !kernel/accel/interop/*.json
+!gl/macos-24H241/*.json
 !metal/caps/*.json
 !metal/docs/**/*.json
-!shader/nvvm_graphics/adapters/*.json
+!shader/**/*.json
+!metal/video/**/*.json
+!virtual_lab/**/*.json
 *.so*
 *.run
 nvrm-caps.txt

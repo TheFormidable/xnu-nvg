@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0
- * Provenance: NVGA A8 (docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 08 §4.3 and §8)
+ * Provenance: NVGA A8 (2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification (spec 08 §4.3 and §8)
  * and NVGA's own code only.
  *
  * The copy path's checks and pixel rules (nvga_fam_pixconv.h). Integer arithmetic only (the kext has no FPU state to

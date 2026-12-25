@@ -6,7 +6,7 @@
  * device extensions (with spec versions), the core properties and driver identity, queue families (with video codec
  * operations when the headers know VK_KHR_video_queue), memory types and heaps, every VkPhysicalDeviceLimits member and
  * the subgroup properties (GL0b), and the feature structs of the
- * extensions the NVGMetal design depends on (docs/historico/diseno/01-contrato-metal.md §7). No VkDevice is created and nothing is
+ * extensions the NVGMetal design depends on (2508c38b:docs/historico/diseno/01-contrato-metal.md §7). No VkDevice is created and nothing is
  * submitted to the GPU: it is the lightest proprietary-driver touch that answers "which extensions and features".
  *
  * Feature structs are printed as the ordered list of their VkBool32 members (the order of vulkan_core.h at
