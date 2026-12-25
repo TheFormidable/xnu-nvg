@@ -1,0 +1,3 @@
+CHECK PASS compilar reinicio33 desde f782ee4e (las notas nunca bloquean con stderr lleno: Minecraft), base reinicio32 (8a2176fa): REINICIO PASS, SHA256SUMS 35/35
+CHECK PASS nvgmetal_install.sh check: NVGMETAL_CHECK PASS normal frontal 975671004ad0ef81 4823 MiB
+CHECK INFO cambia solo el userland de Metal: NVGMetal 97567100, libnvg_abi c5bf4fbf, libnvg_vulkan f1a5e3a1 (r32: 48233d53, b8c06b76, c7f3eee2)
