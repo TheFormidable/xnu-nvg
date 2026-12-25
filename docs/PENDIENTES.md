@@ -10,7 +10,7 @@ Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/
 **Desconectar y conectar el HDMI: validado físicamente** en reinicio27 (25-dic): la imagen y el audio por el monitor vuelven, 0 Xid (`k1-results/reinicio27-post/hdmi-replug/`).
 
 **Fallos abiertos:**
-- Ajustes → Pantallas con HDR no carga (arreglo `6f6a6b7d`, próximo paquete).
+- Ajustes → Pantallas con HDR no carga (reinicio28): macOS deja como único predeterminado la copia HDR10, que no lista. HDR10 en sí está **validado físicamente** (reinicio28, 25-dic, `tools/pruebas/hdr.sh`).
 - MPS Lanczos falla (arreglo `303810d1`, próximo paquete).
 - `avconvert` a HEVC falla al 0 % (arreglo `79fc0eda`, sin validar; causa probable).
 - Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min. 25-dic: revisión con cuatro errores arreglados (punteros de CPU tras reconstruir, segunda reconstrucción, carrera de la compuerta, prueba que ya no deja negro por un rechazo conocido); sin validar físicamente, riesgos que quedan en docs/B5-RECONSTRUIR.md. 25-dic (reinicio27): la prueba con Isaac no provocó el fallo porque WindowServer tiene 411 buffers sin copia; la reconstrucción ya los rehace en su misma dirección de GPU (b4c0549f8 + 4f729f9cd; nube 767/0; tarjeta sin fallo provocado 39/39, 0 Xid). Falta repetir `recuperacion.sh probar` con el próximo paquete e Isaac delante (env.txt ya tiene NVG_RECOVER=1).
@@ -26,7 +26,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 
 | N.º | Qué falta | Hilo |
 |---|---|---|
-| 1 | Pantallas con HDR y HDR10 visto en el monitor | Completar audio HDMI y pantalla |
+| 1 | Pantallas con HDR a la vez (HDR10 ya validado) | Completar audio HDMI y pantalla |
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
 | 4 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, MPS Lanczos, HEVC | |
 | 5 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
@@ -83,7 +83,7 @@ El audio HDMI no tiene trabajo útil sin el Mac: el encendido automático ya est
 |---|---|
 | Recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
-| Validar HDR10 | con Isaac |
+| Pantallas cargando con HDR encendido | en investigación |
 | Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
 | No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
 | Cuadros negros en Strata | sin causa |
