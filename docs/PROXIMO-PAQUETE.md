@@ -1,6 +1,6 @@
 # Próximo paquete: reinicio27, empaquetado sin instalar
 
-Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (compilado con `9d1dbc86`, 25-dic, sin GPU; 34/34 en SHA256SUMS; registro en `k1-results/reinicio27-pre`). No está instalado.
+Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (compilado desde `2508c38b`, 25-dic, sin GPU; registro en `k1-results/reinicio27-pre`). No está instalado. Trae todos los arreglos del driver hasta `41871918`.
 
 ## Instalar y volver (con la USB puesta)
 
@@ -14,7 +14,7 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 ~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio27 reinicio26 vuelta
 ```
 
-## Qué cambia frente a reinicio26 (nada validado todavía)
+## Qué cambia frente a reinicio26 (nada validado instalado)
 
 | commit | qué | cómo se comprueba |
 |---|---|---|
@@ -24,22 +24,19 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 | `436d44b7`, `4bfa6bf6` | Audio HDMI encendido solo tras iniciar sesión; «vuelta» lo quita | `tail /Library/Logs/xnvg-audio.log` y sonido |
 | `602f5baa` | Recuperación: `activar` reinicia el Mac y `probar` exige `NVG_RECOVER` leído | `tools/pruebas/recuperacion.sh`, solo con Isaac |
 | `86013389` | NVGA: el aviso de escritura de CPU sale espaciado | tamaño del registro |
-| `5b0504e7` | NVGMetal reutiliza los semáforos de timeline (Brave lento) | `tools/pestanas/traza.sh`, modos gpu y ganesh; sin Xid ni cuelgues |
+| `5b0504e7`, `e8ccaf56` | Brave lento: reutiliza semáforos de timeline y pide el estado de varias superficies en una llamada (kext NVGA y bundle) | `tools/pestanas/traza.sh` gpu y ganesh frente a `k1-results/brave-fps-r26`; sin «NVGA without the state of several planes», cuadros negros ni Xid |
+| `d08efbcd` | air2nvvm: tile shading con MSAA 2x | en la tarjeta sin instalar: `nvgmetal_tile` 6/6 |
+| `7cffa025` | HDMI: el cambio de modo no se queda esperando; un EDID malformado no sustituye a una pantalla buena | cambiar Hz; desenchufar y enchufar el HDMI |
+| `41871918` | Recuperación: los punteros de CPU de la app sobreviven a la reconstrucción y se cierra una carrera | `rebuild_core_probe` 28/28 en la tarjeta; en el escritorio solo con Isaac: `recuperacion.sh activar` y luego `probar` |
 
 ## Al arrancar, en orden
 
 1. En otra ventana: `~/xnu-nvg-work/wt-diario/tools/ramhash/vigilar.sh 120`.
 2. Base: hashes, boot-args (`nvgfbhdr=1`, `revcpu=0`), Xid, pánicos, `hash_mismatch`.
-3. Pantallas con HDR, `avconvert`, `mpslanczos`, registro de audio.
-4. Solo con Isaac delante: sonido, dormir con audio, recuperación.
+3. Pantallas con HDR, `avconvert`, `mpslanczos`, registro de audio, Brave, cambio de Hz.
+4. Solo con Isaac delante: sonido, desenchufar HDMI, dormir con audio, recuperación.
 
-Para el paquete posterior a reinicio27: `e8ccaf56` (Brave, segunda parte; cambia el kext NVGA y el bundle; CI en verde, sin validar). Medir antes reinicio27 y luego éste con `tools/pestanas/traza.sh` gpu y ganesh frente a `k1-results/brave-fps-r26`; no debe salir «NVGA without the state of several planes», sin cuadros negros ni Xid.
-
-También para el posterior a reinicio27: `d08efbcd` (air2nvvm, tile shading con MSAA 2x; en la tarjeta sin instalar: `nvgmetal_tile` 6/6 y `mpslanczos` PASS).
-
-También para el posterior a reinicio27: `41871918` (recuperación; runtime y NVGMetal nuevos; `rebuild_core_probe` 28/28 en la tarjeta sin fallo provocado). La prueba en el escritorio, solo con Isaac: `recuperacion.sh activar` y luego `probar`.
-
-Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en negro; el ratón USB no siempre vuelve al despertar. CUDA y Basalt en pausa.
+Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en negro; el ratón USB no siempre vuelve al despertar.
 
 ## Comprobado en reinicio26 (24-dic)
 
@@ -49,6 +46,4 @@ Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en 
 - Dormir y despertar: GPU bien. Ratón USB: una vez no volvió solo.
 - Recuperación: prueba no válida (el cierre de sesión no reinició WindowServer).
 
-## Corrupción de RAM del 23-dic
-
-**Causa hallada** (`a76f6f9`, `docs/AUDITORIA-MEMORIA-GPU.md`): no es el driver ni la RAM. RestrictEvents (`revcpu=1`, nombre de la CPU) escribe en una página cargada de `dyld_shared_cache_x86_64h` (+`0xe5bc000`). Isaac dijo sí (24-dic): `tools/reinicio.sh instalar` pone `revcpu=0` en los boot-args de la USB (también con «vuelta»). Validar: `tools/ramhash/vigilar.sh 120`, abrir «Acerca de este Mac» y `system_profiler`; todo «MAL: 0».
+Los cierres por `hash_mismatch` del 23-dic eran de RestrictEvents y no del driver: se evitan con `revcpu=0` (`docs/AUDITORIA-MEMORIA-GPU.md`).
