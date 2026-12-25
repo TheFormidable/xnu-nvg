@@ -1,0 +1,4 @@
+CHECK PASS NMS reinicio27: 0 Xid, 0 hash_mismatch, 0 GPUHang, sin caídas, WindowServer sin reinicio
+CHECK INFO VRAM máxima 7152 MB de 8 GB (cerca del límite con Ultra)
+CHECK INFO MetalFX Spatial (de Apple); DLSS solo sustituye al Temporal, que el juego no ofrece
+CHECK INFO 2 rechazos de fachada errno 95 (NVG_SYSMEM_RESULT 0xc0384627) al arrancar
