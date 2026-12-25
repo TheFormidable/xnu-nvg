@@ -1,0 +1,20 @@
+puesto: global=0
+17:13:54 G-carga1-antes negro=0
+17:14:09 G-carga1-15s negro=0
+17:14:40 G-carga1-45s negro=0
+17:18:01 G-carga1-listo negro=0
+carga1 motor_listo=si
+17:18:05 G-carga1-generado negro=0
+17:18:24 G-carga2-antes negro=0
+17:18:39 G-carga2-15s negro=0
+17:19:10 G-carga2-45s negro=0
+17:22:02 G-carga2-listo negro=0
+carga2 motor_listo=si
+17:22:07 G-carga2-generado negro=0
+17:22:25 G-carga3-antes negro=0
+17:22:41 G-carga3-15s negro=0
+17:23:11 G-carga3-45s negro=0
+17:23:17 G-carga3-listo negro=0
+carga3 motor_listo=si
+17:23:21 G-carga3-generado negro=0
+restaurado: strata=0 global=1
