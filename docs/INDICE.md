@@ -25,6 +25,9 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [REFACTOR.md](REFACTOR.md) | plan y reglas de la refactorización en curso |
 | [INTERRUPTORES.md](INTERRUPTORES.md) | tabla generada de las variables `NVG_*` |
 | [NOTAS-v0.1.0.md](NOTAS-v0.1.0.md) | borrador de notas de la versión previa (sin publicar) |
+| [DORMIR-REVISION.md](DORMIR-REVISION.md) | dormir y despertar, comparado con la referencia |
+| [AUDITORIA-MEMORIA-GPU.md](AUDITORIA-MEMORIA-GPU.md) | RAM prestada a la GPU y la causa de los cierres (RestrictEvents) |
+| `stage144/` | imágenes de referencia de las pruebas de render |
 | [PC3-PRESENTAR-SIN-BLIT.md](PC3-PRESENTAR-SIN-BLIT.md) | OpenGL sin el blit de Apple (`NVGGL_LAYER=1`, sin validar) |
 | [B5-PRUEBA-ESCRITORIO.md](B5-PRUEBA-ESCRITORIO.md) | cómo probar la recuperación en WindowServer (sin ejecutar) |
 
