@@ -73,11 +73,19 @@ static void load_facade(void)
 static int loaded(void) { pthread_once(&load_once, load_facade); return real_gipa != NULL; }
 
 /* ---- extension lists ------------------------------------------------------------------------------------------------ */
+/* NVIDIA's own switch for Smooth Motion: without it only the first of each list, as before */
+static int smooth(void)
+{
+    const char *e = getenv("NVPRESENT_ENABLE_SMOOTH_MOTION");
+    return e && !strcmp(e, "1");
+}
 /* NVIDIA's window-system extensions (X11, Wayland, DRM, displays, swapchain and its additions) cannot work here */
 static int hidden_ext(const char *n)
 {
     static const char *const words[] = { "surface", "display", "swapchain", "xlib", "xcb", "wayland", "drm", "present_",
                                          "colorspace", "hdr_metadata", "full_screen" };
+    /* low_latency2 takes the app's swapchain, which is ours: only Smooth Motion's entry points (below) accept it */
+    if (!smooth() && strstr(n, "low_latency2")) return 1;
     for (size_t i = 0; i < sizeof words / sizeof *words; i++) if (strstr(n, words[i])) return 1;
     return 0;
 }
@@ -109,12 +117,6 @@ static const VkExtensionProperties dev_add[] = {   /* NVIDIA's VK_LAYER_NV_prese
     { VK_KHR_PRESENT_WAIT_EXTENSION_NAME, VK_KHR_PRESENT_WAIT_SPEC_VERSION },
     { VK_EXT_PRESENT_TIMING_EXTENSION_NAME, VK_EXT_PRESENT_TIMING_SPEC_VERSION },
 };
-/* NVIDIA's own switch for Smooth Motion: without it only the first of each list, as before */
-static int smooth(void)
-{
-    const char *e = getenv("NVPRESENT_ENABLE_SMOOTH_MOTION");
-    return e && !strcmp(e, "1");
-}
 #define NINST (smooth() ? sizeof inst_add / sizeof *inst_add : 2)
 #define NDEV (smooth() ? sizeof dev_add / sizeof *dev_add : 1)
 static int ours(const char *n)
@@ -1281,7 +1283,8 @@ static PFN_vkVoidFunction find(const struct entry *e, size_t n, const char *name
 static int hidden_entry(const char *name)
 {
     return strstr(name, "Surface") || strstr(name, "Swapchain") || strstr(name, "Display") || strstr(name, "Xlib")
-        || strstr(name, "Xcb") || strstr(name, "Wayland") || strstr(name, "Present") || strstr(name, "Drm");
+        || strstr(name, "Xcb") || strstr(name, "Wayland") || strstr(name, "Present") || strstr(name, "Drm")
+        || (!smooth() && strstr(name, "Latency"));
 }
 static PFN_vkVoidFunction VKAPI_CALL w_GetDeviceProcAddr(VkDevice d, const char *name)
 {
