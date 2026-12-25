@@ -1,0 +1,5 @@
+reinicio32-post, 25-dic (hora del Mac).
+Rotaciones en el log: 90° 18:35:28 (WindowServer: Bounds 1080x1920, Rotation 90), 0° 18:35:45, 180° 18:35:55 (Bounds 1920x1080, Rotation 180).
+Al mirar (18:38:36): rotation 180, IOFBTransform 0x60, bounds 1920x1080, modo 0x80001001.
+Vuelta a 0 con tools/k1disp (IOServiceRequestProbe kIOFBSetTransform), 18:39: rotation 0, IOFBTransform 0, modo 0x2 1920x1080@99.63.
+No comprobado: la imagen física ni hacia dónde iban los clics. Causa de los clics: sin investigar.

@@ -1,0 +1,3 @@
+Fri Dec 25 18:39:01 -05 2026
+bounds 1920x1080 rotation 0 pixels 1920x1080 mode 0x2 1920x1080@99.63
+  |   "IOFBTransform" = 0
