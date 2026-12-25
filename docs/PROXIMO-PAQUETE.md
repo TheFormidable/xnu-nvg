@@ -17,8 +17,9 @@ Registro: `k1-results/reinicio27-post`.
 | Recuperación sin fallo provocado (`rebuild_core_probe`) | PASS 28/28 |
 | Ajustes → Pantallas con HDR | **FAIL** («Recopilando datos») |
 | Safari con GPU | **No quedó puesto**: la copia en Preboot no está tras arrancar |
+| Brave, desplazamiento con GPU (`k1-results/brave-fps-r27`) | 20 → 54 fps, sin Xid; cuadros negros sin comprobar |
 
-Falta: fps de Brave, tanda de CUDA (visto bueno de Isaac para este arranque), recuperación con fallo real (solo con Isaac).
+Falta: tanda de CUDA (visto bueno de Isaac para este arranque), recuperación con fallo real (solo con Isaac).
 
 ## Qué irá en reinicio28
 
