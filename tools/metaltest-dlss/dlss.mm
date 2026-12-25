@@ -476,8 +476,8 @@ static NSString *fg(FgColor kind, bool halfGuides, bool multi) {
       float top = 0;
       for (float v : got[i - 1].p) top = std::max(top, v * peak);
       metric(@"max_out", top);
-      require(top > 1.5f, fmt(@"DLSS-G recorta a %.2f un fondo RGBA16F con valores hasta 3.8 (media/ref %.3f): las luces HDR "
-                              @"se pierden; DLSS-G solo conserva HDR en HDR10 (dlss_fg_hdr10)", top, mo / mr));
+      /* NVIDIA's DLSS-FG guide: input must be display-ready; scRGB and scene-linear FP16 are not supported */
+      if (top <= 1.5f) skip(fmt(@"límite de NVIDIA: DLSS-G no admite RGBA16F lineal/scRGB (recorta a %.2f); HDR va en HDR10", top));
     }
     ok = ok && e < 0.6 * still && e < 0.06;
     worst = std::max(worst, e);
