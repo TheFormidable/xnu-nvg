@@ -3,7 +3,7 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio30 (25-dic). Batería completa en reinicio28: 82/0/11, 0 Xid (`k1-results/reinicio28-bateria`). CUDA y motores reanudados (Isaac, 25-dic).
+Arranque actual: reinicio30 (25-dic, `k1-results/reinicio30-post`); reinicio31 compilado sin instalar. Última batería completa, en reinicio28: 82/0/11, 0 Xid (`k1-results/reinicio28-bateria`).
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
@@ -13,6 +13,7 @@ Arranque actual: reinicio30 (25-dic). Batería completa en reinicio28: 82/0/11, 
 - HDR en reinicio30: Ajustes → Pantallas ya carga, pero sin interruptor de HDR y `tools/pruebas/hdr.sh` no funciona (ee712a87 quitó el anuncio HDR10). Arreglo candidato (86819f59) para el próximo reinicio, sin validar. HDR10 se validó en reinicio28.
 - Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min. 25-dic: revisión con cuatro errores arreglados (punteros de CPU tras reconstruir, segunda reconstrucción, carrera de la compuerta, prueba que ya no deja negro por un rechazo conocido); sin validar físicamente, riesgos que quedan en docs/B5-RECONSTRUIR.md. 25-dic (reinicio27): la prueba con Isaac no provocó el fallo porque WindowServer tiene 411 buffers sin copia; la reconstrucción ya los rehace en su misma dirección de GPU (b4c0549f8 + 4f729f9cd; nube 767/0; tarjeta sin fallo provocado 39/39, 0 Xid). 25-dic (reinicio30): prueba con fallo real FAIL: la tarjeta se reconstruyó pero un buffer «stand-in» de SkyLight ya no tenía sus páginas en su dirección, la importación se rechazó y WindowServer cayó (la sesión volvió en 3 s). Arreglo: el núcleo guarda su propio mapeo de las páginas de cada buffer sin copia e importa desde él (nube 780/0; sin validar en la tarjeta). Falta repetir `recuperacion.sh probar` con el paquete que lo lleve e Isaac delante.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
+- OptiX deja 4 conexiones al RM sin explicar.
 
 ## Para el 100 % (comparación del 24-dic, sin CUDA)
 
@@ -26,7 +27,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 |---|---|---|
 | 1 | HDR: interruptor en Pantallas y HDR10 de nuevo (86819f59) | Completar audio HDMI y pantalla |
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
-| 3 | Fallos con apps: cuadros negros en Strata (salen al cargar el modelo; no con el dibujo acelerado de WebKit apagado) y No Man's Sky con MetalFX (fps) | |
+| 3 | Fallos con apps: cuadros negros en Strata (salen al cargar el modelo; no con el dibujo acelerado de WebKit apagado) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
 | 4 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
 
 ### Después
@@ -83,7 +84,6 @@ El audio HDMI no tiene trabajo útil sin el Mac: el encendido automático ya est
 | Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
 | Pantallas cargando con HDR encendido | arreglo candidato 86819f59, sin validar |
 | Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
-| No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
 | Cuadros negros en Strata | sin causa. 25-dic, reinicio28: se reproduce al cargar un modelo (4 de 4 cargas, franja en la primera columna de teselas); con `defaults write ai.strata.desktop WebKitDebugAcceleratedDrawingEnabled -bool false` no sale (0 de 3). Es un rodeo por app, no el arreglo (`k1-results/strata-pruebas/`) |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | 25-dic, reinicio26: en Ajedrez la capa presenta y la imagen se ve igual, 0 Xid (`k1-results/reinicio26-post/gl-pc3`). Sin medir: ritmo de cuadros, redimensionar, controles encima. Aparte: un `NSOpenGLContext` propio con `setView` queda en negro, con y sin la variable (sin present) |
 | Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
