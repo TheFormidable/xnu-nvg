@@ -1,0 +1,35 @@
+info facade cpu_rebind: yes, fd ops: yes, cpu_hold: yes
+info device NVIDIA GeForce RTX 5050, recover mode 1
+ok   buffers
+ok   Shared -> Private by the GPU
+ok   Shared texture (ok)
+ok   Private texture (ok)
+ok   Shared texture written (ok)
+ok   Private texture written by the GPU
+ok   sampler
+ok   four Shared buffers on memories of their own, two of them made again
+info buffer 0: 5 MiB at CPU 0x11938e000
+info buffer 1: 6 MiB at CPU 0x11988e000
+info buffer 2: 7 MiB at CPU 0x119e8e000
+info buffer 3: 8 MiB at CPU 0x11a58e000
+ok   device marked lost
+ok   nvg_device_rebuild: 0 (ok)
+ok   device usable again (generation 1)
+ok   same GPU addresses (0xe000000000 0xe000800000)
+ok   same CPU pointer 0x11646e000
+ok   Shared bytes kept
+ok   Private -> Shared on the new device
+ok   Private bytes the GPU wrote before the loss kept
+ok   Shared texture texels kept
+ok   Private texture texels kept (GPU copy on the new device)
+ok   sampler made again, same heap index 0
+ok   bindless heap made again
+ok   rebuild 1: CPU pointers of the 4 churned buffers kept (0 moved)
+ok   rebuild 1: their bytes kept, and what the app writes through them is what the GPU reads
+ok   second rebuild: 0 (ok)
+ok   Shared bytes kept after the second rebuild
+ok   Private bytes kept after the second rebuild
+ok   same CPU pointer 0x11646e000 after the second rebuild
+ok   rebuild 2: CPU pointers of the 4 churned buffers kept (0 moved)
+ok   rebuild 2: their bytes kept, and what the app writes through them is what the GPU reads
+rebuild_core_probe: 28 checks, 0 failed: PASS

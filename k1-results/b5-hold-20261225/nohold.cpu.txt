@@ -1,0 +1,5 @@
+NVG_CPU_REBIND old=0x11f58e000 new=0x11e38e000 bytes=0x800000 retired=0 rc=0
+NVG_CPU_REBIND old=0x11e88e000 new=0x11eb8e000 bytes=0x600000 retired=0 rc=16
+NVG_CPU_REBIND old=0x11ee8e000 new=0x11fd8e000 bytes=0x700000 retired=0 rc=16
+NVG_CPU_REBIND old=0x11e38e000 new=0x12048e000 bytes=0x500000 retired=0 rc=16
+NVG_CPU_REBIND old=0x11f58e000 new=0x11e38e000 bytes=0x800000 retired=0 rc=16
