@@ -17,7 +17,7 @@ Instalar (lo hace Isaac, con la USB puesta): `~/xnu-nvg-work/wt-diario/tools/rei
 3. Dormir y despertar, con audio.
 4. Minecraft con Vulkan (SKLauncher).
 5. Strata (fila de arriba).
-6. Motores por Vulkan: no hay ninguno compilado; faltan `cmake` y `glslc` (descarga, pide OK de Isaac).
+6. Motores por Vulkan: llama.cpp compilado (`~/xnu-nvg-work/vulkan-motor`), sin probar: `sh ~/xnu-nvg-work/vulkan-motor/probar.sh`.
 7. La última, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion.sh probar`.
 
 ## Probado sobre reinicio30 (25-dic, `k1-results/reinicio30-post`)
