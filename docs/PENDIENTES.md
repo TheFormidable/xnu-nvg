@@ -64,7 +64,7 @@ Después del reinicio (chocan con lo que va en el paquete o no se pueden verific
 
 | Qué | Hilo |
 |---|---|
-| Limpieza PC2 (con PA6 paso 2), PC10 y PC11 (troceo de `NVGFramebuffer.cpp` y `nvga_present.cpp` hecho el 24-dic, sin validar físicamente) | Auditar y refactorizar todo el driver |
+| Limpieza PC2 (con PA6 paso 2) y PC10: cambian conducta y piden tarjeta (PC11 hecho; troceo de `NVGFramebuffer.cpp` y `nvga_present.cpp` hecho el 24-dic, sin validar físicamente) | Auditar y refactorizar todo el driver |
 | RTD3/GC6 y ACPI (PB20), P3 | sin hilo |
 
 Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safari y el encendido automático del audio ya están escritos.
