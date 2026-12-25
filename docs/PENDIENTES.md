@@ -36,8 +36,10 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 |---|---|
 | Límite de potencia, relojes y ventilador, y app de monitorización (hoy `tools/nvg-smi` solo lee). Sin comprobar qué deja cambiar la RTX 5050 | Linux, Windows; NVMetrics en tu fork (ventilador experimental) |
 | Versión publicada e instalable, desinstalador probado y ajustes sin editar `env.txt` ni boot-args | referencia |
-| OpenGL sin la copia extra (PC3, apagado) y lentitud al abrir pestañas | |
+| OpenGL sin la copia extra (PC3, apagado) | |
 | Safari con GPU: **no verificado y aparcado** (Isaac 25-dic). macOS 15.8.3 no deja escribir en ninguna carpeta desde la que el proceso gráfico de WebKit puede cargar código, ni con Filesystem Protections apagadas (reinicio27: «Read-only file system»); Safari usa su WebGL de Apple. En tu fork Safari también dibuja por software | |
+
+Brave lento con GPU: **cerrado** (Isaac, 25-dic). Scroll de 20 a 54 fps en reinicio27 (`k1-results/brave-fps-r27`); con `--disable-features=SkiaGraphite`, 84 fps.
 
 ### Decide Isaac (hoy excluido o aplazado, y cuenta para el 100 %)
 
@@ -79,14 +81,14 @@ Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safa
 | Qué | Nota |
 |---|---|
 | Safari con GPU | Aparcado (25-dic): el install falla sin cambiar nada; no hay vía sin tocar zonas protegidas de macOS |
-| Pestañas de Brave, recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
+| Recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
 | Validar HDR10 | con Isaac |
 | Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
 | No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
 | Cuadros negros en Strata | sin causa |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | 25-dic, reinicio26: en Ajedrez la capa presenta y la imagen se ve igual, 0 Xid (`k1-results/reinicio26-post/gl-pc3`). Sin medir: ritmo de cuadros, redimensionar, controles encima. Aparte: un `NSOpenGLContext` propio con `setView` queda en negro, con y sin la variable (sin present) |
-| Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
+| Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
 | Brillo por DDC/CI: validado a ojo el 22-dic (30→80→30; la relectura tras escribir 80 dio 30, sin explicar). Desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
 | EDID provisional al despertar (F9) | sin código: hace falta el EDID real |
