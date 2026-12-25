@@ -812,13 +812,13 @@ int main(void)
         CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0 && D.active_disp == 0);
         const NvU8 old8 = D.disp[0].edid[8];
         int saved = F.nmodes;
-        F.edid_alt = 1; F.nmodes = saved - 1;
+        F.edid_alt = 1; F.edid_real = 1; F.nmodes = saved - 1;   /* the other monitor's EDID is a valid one */
         CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK);
         CHECK((changed & NVGFB_CHANGED_ACTIVE) && (changed & NVGFB_CHANGED_EDID));
         CHECK(D.disp[0].edid[8] == (NvU8)(old8 ^ 0x55) && D.active_disp == NVGFB_NO_INDEX);
         CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == 0);
         /* the same monitor whose EDID changes in place (same identity) keeps the guarded path */
-        F.edid_alt = 0; F.nmodes = saved;
+        F.edid_alt = 0; F.edid_real = 0; F.nmodes = saved;
         CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK);
     }
 
@@ -841,6 +841,12 @@ int main(void)
         /* valid to valid on the same monitor keeps the guarded path (a mode list change alone is STALE, not a relight) */
         F.nmodes = saved - 1;
         CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && !(changed & NVGFB_CHANGED_ACTIVE));
+        /* a malformed read whose identity bytes differ does not replace the good display (it is not another monitor) */
+        F.nmodes = saved; F.edid_real = 2; F.edid_alt = 1;
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && changed == NVGFB_CHANGED_STALE &&
+              D.active_disp == 0 && nvgfb_edid_valid(D.disp[0].edid, D.disp[0].edid_len));
+        F.edid_alt = 0; F.edid_real = 1;
+        CHECK(nvgfb_enumerate_guarded(&D, &changed, NV_FALSE) == NVGFB_OK && D.active_disp == 0);
         F.nmodes = saved; F.edid_real = 0;
         CHECK(nvgfb_enumerate(&D, &changed) == NVGFB_OK);
     }

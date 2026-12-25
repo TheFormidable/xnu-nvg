@@ -319,7 +319,13 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     }
     if (__atomic_load_n(&g_ps.mode_until, __ATOMIC_ACQUIRE) > ps_now()) {   // see displayModeWillChange
         s->refused++;
-        return ps_complete_now(s, txn);
+        const nvga_ret_t r = ps_complete_now(s, txn);
+        // the wake of the family's wait is sent here too, not left to ps_run alone: during a mode change WindowServer
+        // holds the framebuffer's gate, and a ps_run inside a flip, cancel or forget waits for that gate and sends
+        // nothing until the mode change ends, which waits for this wake (22-dic 17:38)
+        if (r == kIOReturnSuccess)
+            nvga_pipe_signal(this, nullptr);
+        return r;
     }
     uint32_t plane = 0;
     bool by_resource = false;

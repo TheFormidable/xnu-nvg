@@ -456,7 +456,12 @@ static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvB
          * with its modes and the head is lit again, the same path as another monitor on the port. */
         const NvBool repaired = still != NVGFB_NO_INDEX && !nvgfb_edid_valid(was->edid, was->edid_len) &&
                                 nvgfb_edid_valid(list[still].edid, list[still].edid_len);
-        if (still != NVGFB_NO_INDEX && (repaired || edid_other_sink(was, &list[still]))) {
+        /* Another sink only on a valid EDID: a read malformed mid-insertion of the same monitor differs in bytes 8-17
+         * too, and taking it would trade a good display for NVKMS's fallback modes (black). It falls to the guarded
+         * check below instead, and the hotplug path reads again. */
+        const NvBool other = still != NVGFB_NO_INDEX && edid_other_sink(was, &list[still]) &&
+                             nvgfb_edid_valid(list[still].edid, list[still].edid_len);
+        if (still != NVGFB_NO_INDEX && (repaired || other)) {
             /* C-154: another monitor on the same port, its disconnect never seen. Its EDID and modes are taken and the
              * active display is gone (the caller lights the new one); keeping the old mode IDs would leave macOS with
              * the previous monitor's name and modes. */
@@ -474,6 +479,12 @@ static enum nvgfb_status enumerate_impl(struct nvgfb_dev *d, NvU32 *changed, NvB
                 }
             }
             ch |= NVGFB_CHANGED_ACTIVE;
+        } else if (guarded && nvgfb_edid_valid(was->edid, was->edid_len) &&
+                   !nvgfb_edid_valid(list[still].edid, list[still].edid_len)) {
+            /* a malformed read of the display that is lit with a good EDID: kept as it is (STALE: flips go on, as
+             * PENDING would stop them for a sink whose EDID stays bad) and read again on the slow retry */
+            if (changed) *changed = NVGFB_CHANGED_STALE;
+            return NVGFB_OK;
         } else if (guarded) {
             /* Verify the current timing independently of its new index.
              * Never substitute a different timing for a published mode ID. */

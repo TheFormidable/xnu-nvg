@@ -18,3 +18,10 @@ Arreglo (sin instalar; NVGFB y NVGA compilan, pruebas host de NVGA pasan):
 - displayModeWillChange envía siempre la señal al pipe antes de la espera de la base.
 Quedan con el gate desde ps_run: flip, cancel y forget. Con todas las transacciones ya DONE y la señal enviada, la espera de
 la base no depende de que ps_run avance (sin símbolos de IOAccelFamily2 no está demostrado: hay que probarlo).
+
+## Revisión 25-dic (sin instalar)
+- performTransaction durante el cambio de modo (mode_until) despierta ya él mismo la espera de la familia: antes la dejaba
+  a ps_run, que puede estar esperando el gate en flip/cancel/forget (el camino que quedaba abierto).
+- EDID: una lectura malformada con bytes de identidad distintos se tomaba como «otro monitor» y cambiaba una pantalla buena
+  por los modos de reserva de NVKMS (negro). Ahora «otro monitor» exige EDID válido, y una lectura malformada de la pantalla
+  encendida con EDID bueno se deja como STALE (sigue presentando, se reintenta). Pruebas host NVGFB 547/547.
