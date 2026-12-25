@@ -84,7 +84,7 @@ El audio HDMI no tiene trabajo útil sin el Mac: el encendido automático ya est
 | Pantallas cargando con HDR encendido | en investigación |
 | Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
 | No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
-| Cuadros negros en Strata | sin causa |
+| Cuadros negros en Strata | sin causa. 25-dic, reinicio28: se reproduce al cargar un modelo (4 de 4 cargas, franja en la primera columna de teselas); con `defaults write ai.strata.desktop WebKitDebugAcceleratedDrawingEnabled -bool false` no sale (0 de 3). Es un rodeo por app, no el arreglo (`k1-results/strata-pruebas/`) |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | 25-dic, reinicio26: en Ajedrez la capa presenta y la imagen se ve igual, 0 Xid (`k1-results/reinicio26-post/gl-pc3`). Sin medir: ritmo de cuadros, redimensionar, controles encima. Aparte: un `NSOpenGLContext` propio con `setView` queda en negro, con y sin la variable (sin present) |
 | Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
