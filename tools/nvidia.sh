@@ -7,7 +7,7 @@
 #   tools/nvidia.sh poner DIR [FILE.run]   (install, xnvg) finds or downloads that .run, checks its SHA-256, unpacks it
 #       (nothing of it is executed), puts every file of NVIDIA.sha256 back by content and re-signs NVGMetal.bundle ad hoc.
 # Needs only what macOS ships (curl, shasum, tar, codesign) plus tools/nvg_unzstd (in the package). No Xcode, no Python.
-set -eu
+set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd -P)
 die() { echo "NVIDIA FAIL $*" >&2; exit 1; }
 sum() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
@@ -80,7 +80,8 @@ poner() {
   trap "rm -rf '$tmp'" EXIT
   echo "Desempaquetando (1-2 min)..."
   # shellcheck disable=SC2086
-  tail -n +"$skip" "$run" | $z | tar -xf - -C "$tmp" || die "no pude desempaquetar $run"
+  # cat drains what tar leaves after the end of the archive: without it pipefail would see SIGPIPE
+  tail -n +"$skip" "$run" | $z | { tar -xf - -C "$tmp" && cat >/dev/null; } || die "no pude desempaquetar $run"
   (cd "$tmp" && find . -type f -exec sh -c 'if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi' _ {} +) > "$tmp.idx"
   local n=0 src
   while read -r h f; do

@@ -26,7 +26,8 @@ tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnvg comprobar && sudo 
 ```
 
 Si usas el `.pkg`: no está notarizado, así que macOS lo bloquea la primera vez; permítelo en Ajustes › Privacidad y
-seguridad.
+seguridad. El `.pkg` no pregunta nada: los extras quedan sin activar (CUDA se añade luego con `xnvg cuda`; para los demás,
+instala con el `.tar.gz`).
 
 Después reinicia, pulsa F12 y elige la USB. Comprueba con `xnvg estado`.
 

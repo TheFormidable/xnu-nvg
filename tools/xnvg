@@ -201,8 +201,9 @@ instalar() {
       rm -f "$d/AMFI-OFF"
       local a=$d/efi-kexts/AnchorInjector.kext u=$V_EFI/EFI/OC/Kexts/AnchorInjector.kext
       if [ -d "$a" ] && [ -d "$u" ] && ! cmp -s "$a/Contents/Info.plist" "$u/Contents/Info.plist"; then   # another CA's anchor
-        rm -rf "$S/AnchorInjector.anterior.kext"; cp -R "$u" "$S/AnchorInjector.anterior.kext"; rm -rf "$u"; cp -R "$a" "$u"
-        echo "ancla AMFI cambiada en el USB (la anterior: $S/AnchorInjector.anterior.kext)"
+        local old; old=$S/AnchorInjector.anterior-$(date +%Y%m%d-%H%M%S).kext
+        rm -rf "$old"; cp -R "$u" "$old"; rm -rf "$u"; cp -R "$a" "$u"
+        echo "ancla AMFI cambiada en el USB (la anterior: $old)"
       fi
       if [ "$(cat "$d/FIRMA" 2>/dev/null || echo b2)" != b2 ] || [ ! -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ] || [ ! -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ]; then
         : > "$d/AMFI-OFF"; echo "AVISO: sin firma B2 o sin Lilu/AMFIAnchor en el USB: AMFI apagado en boot-args"; fi
@@ -254,15 +255,16 @@ quitar() {
   else queda "no veo la USB de OpenCore: sigue cargando el driver. Conéctala y repite: sudo $0 quitar"; fi
   [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove || queda "la copia para Safari sigue"
   [ ! -f "$ENVF" ] || mv "$ENVF" "$ENVF.antes-quitar"
-  rm -rf "$S/firmware" "$S/tandas"   # NVIDIA's files and the prepared copies: the installer gets them again
-  pkgutil --forget org.theformidable.xnu-nvg >/dev/null 2>&1 || true
   if [ -d "$UH/xnu-nvg-motores/xnu-nvg" ]; then
     if quiere "${XNVG_BORRAR_CUDA:-}" "¿Borrar también CUDA ($UH/xnu-nvg-motores/xnu-nvg, ~13 GB)?"; then rm -rf "$UH/xnu-nvg-motores/xnu-nvg"
     else echo "CUDA sigue en $UH/xnu-nvg-motores."; fi
   fi
   [ ! -f "$X/tools/install/nvg-audio.sh" ] || bash "$X/tools/install/nvg-audio.sh" remove >/dev/null || queda "el encendido del audio HDMI sigue"
-  rm -f /usr/local/bin/xnvg; [ -f "$ST" ] && mv "$ST" "$ST.quitado"
-  if [ $mal = 0 ]; then echo "${G}XNVG QUITADO.${N} Reinicia. (Copias de seguridad en $S.)"
+  if [ $mal = 0 ]; then   # only then: after a partial removal the command, the firmware and the state stay, to retry
+    rm -rf "$S/firmware" "$S/tandas"   # NVIDIA's files and the prepared copies: the installer gets them again
+    pkgutil --forget org.theformidable.xnu-nvg >/dev/null 2>&1 || true
+    rm -f /usr/local/bin/xnvg; [ ! -f "$ST" ] || mv "$ST" "$ST.quitado"
+    echo "${G}XNVG QUITADO.${N} Reinicia. (Copias de seguridad en $S.)"
   else echo "${A}XNVG quitado a medias:${N} mira los AVISO de arriba."; return 1; fi
 }
 ajuste_pon() { # NVG_NAME [VALUE]: rewrite its line in env.txt (no VALUE: back to the default); other lines stay

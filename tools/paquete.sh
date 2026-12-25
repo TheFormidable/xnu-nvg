@@ -5,11 +5,13 @@
 #     xnu-nvg-VERSION.tar.gz   tar -xzf ... && cd xnu-nvg-VERSION && sudo ./instalar.command
 #     xnu-nvg-VERSION.pkg      double click (Installer.app); its postinstall runs "xnvg instalar" on the payload
 #   Inside: payload/ (DIR without NVIDIA's libraries and firmware: tools/nvidia.sh puts them back at install), the install scripts of the repository at their usual paths, the Vulkan for
-#   apps libraries of build/, and SHA256SUMS over everything. Nothing is installed here. set -eu
+#   apps libraries of build/, and SHA256SUMS over everything. Nothing is installed here.
+set -eu
 X=$(cd "$(dirname "$0")/.." && pwd)
 D=$(cd "${1:?uso: tools/paquete.sh DIR [VERSION]}" && pwd)
 VER=${2:-$(git -C "$X" describe --tags --always 2>/dev/null || date +%Y%m%d)}
 O=$X/build/paquete; P=$O/xnu-nvg-$VER
+bash "$X/tools/check_paquete.sh" "$D" || { echo "PAQUETE FAIL $D no pasa tools/check_paquete.sh" >&2; exit 1; }
 rm -rf "$P"; mkdir -p "$P"
 FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/b2_usb.sh kernel/k1/k1_usb.sh
   kernel/k1/install_firmware.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh
@@ -49,12 +51,14 @@ chmod +x "$P/instalar.command" "$P/desinstalar.command" "$P/tools/xnvg"
 tar -czf "$O/xnu-nvg-$VER.tar.gz" -C "$O" "xnu-nvg-$VER"
 echo "PAQUETE $O/xnu-nvg-$VER.tar.gz"
 if command -v pkgbuild >/dev/null; then
+  # pkgbuild compares versions numerically: a tag (v1.2.3) gives 1.2.3; a bare commit hash gives 0.0.0
+  PV=${VER#v}; [[ $PV =~ ^[0-9]+(\.[0-9]+)*(-.*)?$ ]] && PV=${PV%%-*} || PV=0.0.0
   S=$O/pkg-scripts; rm -rf "$S"; mkdir -p "$S"
   # Installer.app runs this as root after copying the payload. Same checks and messages as the terminal install.
   printf '#!/bin/bash\nexec "/Library/Application Support/xnu-nvg/paquete/%s/tools/xnvg" instalar >> /var/log/xnu-nvg-install.log 2>&1\n' "$VER" > "$S/postinstall"
   chmod +x "$S/postinstall"
   pkgbuild --root "$P" --install-location "/Library/Application Support/xnu-nvg/paquete/$VER" --scripts "$S" \
-    --identifier org.theformidable.xnu-nvg --version "$VER" "$O/xnu-nvg-$VER.pkg" >/dev/null
+    --identifier org.theformidable.xnu-nvg --version "$PV" "$O/xnu-nvg-$VER.pkg" >/dev/null
   echo "PAQUETE $O/xnu-nvg-$VER.pkg (registro de la instalación: /var/log/xnu-nvg-install.log)"
 fi
 (cd "$O" && shasum -a 256 xnu-nvg-"$VER".* > "xnu-nvg-$VER.sha256")

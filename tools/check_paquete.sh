@@ -22,7 +22,7 @@ fail=0
 ok()  { echo "CHECK PASS $*"; }
 bad() { echo "CHECK FAIL $*"; fail=1; }
 skip(){ echo "CHECK SKIP $*"; }
-VRE='620\.[0-9]{2}\.[0-9]{2}'
+VRE='6[2-9][0-9]\.[0-9]{2}\.[0-9]{2}'   # 620 and later series, so that a pin to a new one is still seen
 default_ver() { python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import driver_versions as d; print(d.DEFAULT_VERSION)' "$X" 2>/dev/null; }
 vge() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$2" ]; }   # vge HAVE WANT
 shebang() { [ "$(head -c2 "$1" 2>/dev/null)" = '#!' ]; }
