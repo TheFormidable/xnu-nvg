@@ -1,0 +1,3 @@
+CHECK PASS arranque reinicio28 (03:10): kexts por UUID y NVGMetal/libnvg_abi/NVGGL = build/reinicio28-usb (1244e43f); vtplugin d9b0fe78
+CHECK PASS boot-args con nvgfbhdr=1 revcpu=0; 0 Xid, 0 hash_mismatch, sin pánicos
+CHECK FAIL Pantallas: MirrorDisplays 03:10:19 y DisplaysExt 03:12:41 "_defaultMode is nil for Unknown Display"

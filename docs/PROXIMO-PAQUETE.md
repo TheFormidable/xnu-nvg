@@ -45,6 +45,8 @@ Volver a reinicio27 (o `~/Desktop/volver27.command`):
 ~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio28 reinicio27 vuelta
 ```
 
+**Arrancado 25-dic.** Base PASS (binarios, boot-args, sin Xid). Pantallas **FAIL**: el bit de modo por omisión solo lo lleva la copia HDR10, no el id 1 (`k1-results/reinicio28-post`).
+
 ## Al arrancar, en orden
 
 1. Base (sin abrir apps): hashes, boot-args (`nvgfbhdr=1`, `revcpu=0`), Xid, pánicos, `hash_mismatch`.
