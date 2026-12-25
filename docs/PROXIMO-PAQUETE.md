@@ -1,6 +1,6 @@
 # Próximo paquete: reinicio31 (candidato), compilado sin instalar
 
-Base instalada: **reinicio30**. reinicio31 está en `build/reinicio31-usb` del Mac (desde `57403e15`, 33/33; `k1-results/reinicio31-pre`).
+Base instalada: **reinicio30**. reinicio31 está en `build/reinicio31-usb` del Mac (desde `c7e17576`, 33/33; `k1-results/reinicio31-pre`).
 
 Instalar (lo hace Isaac, con la USB puesta): `~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio31 reinicio30 hdr recuperar`. Volver: `~/Desktop/volver30.command` (queda sin HDR).
 
@@ -8,6 +8,7 @@ Instalar (lo hace Isaac, con la USB puesta): `~/xnu-nvg-work/wt-diario/tools/rei
 |---|---|---|
 | `86819f59` | Pantallas + HDR: HDR10 de vuelta y ajuste de monitor hdr-policy | `hdr.sh ver` admite HDR; Ajustes → Pantallas carga con el interruptor; sin `_defaultMode is nil` |
 | `dbc95e97` | registro de Strata (sin arreglo de fondo) | `defaults delete ai.strata.desktop WebKitDebugAcceleratedDrawingEnabled`, reabrir Strata y `sh ~/xnu-nvg-work/cazar_negro.sh` cargando el modelo |
+| `c7e175766` | recuperación: los buffers sin copia se reimportan desde un mapeo propio (validado sin fallo, 46/0) | la última, con Isaac: `recuperacion.sh probar` deja las ventanas, sin pedir iniciar sesión |
 
 ## Al arrancar, en orden
 
