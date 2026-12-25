@@ -1,6 +1,6 @@
 # Próximo paquete: reinicio27, empaquetado sin instalar
 
-Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (compilado desde `2508c38b`, 25-dic, sin GPU; registro en `k1-results/reinicio27-pre`). No está instalado y **no instalarlo todavía**: se recompila con el cierre de las 3 conexiones al RM tras Vulkan con CUDA. Trae todos los arreglos del driver hasta `41871918`.
+Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (compilado desde `74bfd6e0`, 25-dic, sin GPU; 34/34 en SHA256SUMS; resumen en `k1-results/reinicio27-pre`). No está instalado. Trae todos los arreglos del driver hasta ese commit.
 
 ## Instalar y volver (con la USB puesta)
 
@@ -34,7 +34,7 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 
 1. En otra ventana: `~/xnu-nvg-work/wt-diario/tools/ramhash/vigilar.sh 120`.
 2. Base: hashes, boot-args (`nvgfbhdr=1`, `revcpu=0`), Xid, pánicos, `hash_mismatch`.
-3. Pantallas con HDR, `avconvert`, `mpslanczos`, registro de audio, Brave, cambio de Hz.
+3. Pantallas con HDR, `avconvert`, `mpslanczos`, registro de audio, Brave, cambio de Hz, Safari (WebGL) y la tanda de CUDA (pide el visto bueno de Isaac para ese arranque; `CHECK PASS CUDA vk-again` y «recursos» sin FAIL).
 4. Solo con Isaac delante: sonido, desenchufar HDMI, dormir con audio, recuperación.
 
 Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en negro; el ratón USB no siempre vuelve al despertar.
