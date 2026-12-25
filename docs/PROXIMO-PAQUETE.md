@@ -1,6 +1,6 @@
 # Próximo paquete: reinicio27, empaquetado sin instalar
 
-Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (compilado desde `2508c38b`, 25-dic, sin GPU; registro en `k1-results/reinicio27-pre`). No está instalado. Trae todos los arreglos del driver hasta `41871918`.
+Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (compilado desde `2508c38b`, 25-dic, sin GPU; registro en `k1-results/reinicio27-pre`). No está instalado y **no instalarlo todavía**: se recompila con el cierre de las 3 conexiones al RM tras Vulkan con CUDA. Trae todos los arreglos del driver hasta `41871918`.
 
 ## Instalar y volver (con la USB puesta)
 
