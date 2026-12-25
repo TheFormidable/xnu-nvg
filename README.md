@@ -28,7 +28,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (24-dic) |
 |---|---|
-| Ajustes → Pantallas con HDR | no carga; arreglo 6f6a6b7d para el próximo arranque. Sin HDR carga |
+| Ajustes → Pantallas con HDR | no carga; sin HDR carga. HDR10 funciona activado con `tools/pruebas/hdr.sh` (validado en reinicio28) |
 | MPS Lanczos | falla en reinicio26; arreglo 303810d1 para el próximo arranque |
 | Convertir a HEVC (`avconvert`) | falla; arreglo 79fc0eda sin validar |
 | Recuperación del escritorio tras un fallo de GPU | sin validar (la prueba no llegó a activarla); sin ella un fallo en WindowServer deja la pantalla negra unos minutos |

@@ -47,6 +47,8 @@ Volver a reinicio27 (o `~/Desktop/volver27.command`):
 
 **Arrancado 25-dic.** Base PASS (binarios, boot-args, sin Xid). Pantallas **FAIL**: el bit de modo por omisión solo lo lleva la copia HDR10, no el id 1 (`k1-results/reinicio28-post`).
 
+Con `hdr`, Pantallas no tiene arreglo por el driver (macOS deja un solo predeterminado y la copia HDR puntúa más; `IOGraphicsLib.c`); sin `hdr` carga. HDR10: NVKMS acepta el modo (`c2ed7b5c`), falta verlo en el monitor. Para el paquete siguiente, `reinicio.sh instalar ... recuperar` deja la recuperación activada.
+
 ## Al arrancar, en orden
 
 1. Base (sin abrir apps): hashes, boot-args (`nvgfbhdr=1`, `revcpu=0`), Xid, pánicos, `hash_mismatch`.
