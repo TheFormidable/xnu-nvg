@@ -1,0 +1,93 @@
+planos 102
+== black>100
+24.0 585x343 v1 wr3 black 256 RGRGRGRG WindowServe 55.8s
+28.0 416x512 v3 wr35 black 205 UGUGUGUG WindowServe 0.6s
+36.0 832x448 v1 wr24 black 256 RGRGRGRG Claude Help 0.0s
+46.0 416x512 v3 wr182 black 256 UGUGUGUG WindowServe 1.6s
+55.0 256x1011 v3 wr2 black 235 AGUGHD WindowServe 468.0s
+149.0 1228x141 v3 wr53 black 256 UGUGUGUG WindowServe 24.9s
+150.0 585x343 v1 wr3 black 256 RGHDRGRG Terminal,WindowServe 61.1s
+232.0 256x896 v1 wr2 black 256 HDRGRGRG Claude Help 64.4s
+263.0 1696x256 v1 wr2 black 256 RGRGRGRG Claude Help 23.1s
+265.0 256x896 v1 wr2 black 256 HDRGRGRG Claude Help 64.4s
+267.0 1696x256 v1 wr2 black 256 RGRGRGRG Claude Help 21.5s
+269.0 585x343 v1 wr4 black 256 RGRGHDRG Terminal,WindowServe 60.4s
+271.0 585x343 v1 wr3 black 256 RGRGRGRG WindowServe 0.1s
+273.0 585x371 v1 wr3 black 256 UGHDRGHD WindowServe 55.8s
+275.0 832x448 v1 wr52 black 256 RGRGRGHD Claude Help 7.6s
+277.0 608x343 v1 wr2 black 256 RGRGRGRG WindowServe 167.4s
+279.0 585x343 v1 wr6 black 256 HDRGRGRG Terminal,WindowServe 57.1s
+280.0 585x343 v1 wr5 black 256 RGHDRGRG Terminal,WindowServe 56.8s
+285.0 585x343 v1 wr2 black 256 RGRGRGRG WindowServe 88.5s
+287.0 1422x120 v3 wr4 black 238 RGHDRGRG Claude Help 451.6s
+305.0 585x371 v1 wr85 black 256 RGHDRGHD WindowServe 0.1s
+310.0 241x606 v3 wr4 black 256 AGUGUGUG WindowServe 52.1s
+325.0 832x448 v1 wr22 black 256 RGRGRGHD Claude Help 7.6s
+326.0 1440x892 v3 wr2 black 256 AGUGUG WindowServe 53.5s
+329.0 512x380 v3 wr37 black 256 UGUGUGUG WindowServe 6.1s
+330.0 512x380 v3 wr117 black 256 UGUGUGUG WindowServe 28.1s
+331.0 832x448 v1 wr33 black 256 RGRGRGRG Claude Help 21.5s
+332.0 512x512 v3 wr133 black 256 UGUGUGUG WindowServe 1.6s
+334.0 416x512 v3 wr260 black 205 UGUGUGUG WindowServe 1.7s
+335.0 832x448 v1 wr25 black 256 RGRGRGRG Claude Help 23.1s
+337.0 1675x868 v1 wr422 black 256 RGRGHDRG Claude Help,WindowServe 0.1s
+338.0 1675x868 v1 wr422 black 256 RGRGHDRG Claude Help,WindowServe 0.0s
+339.0 1675x868 v1 wr421 black 256 RGRGHDRG Claude Help,WindowServe 0.1s
+340.0 512x512 v3 wr92 black 205 UGUGUGUG WindowServe 1.7s
+341.0 416x380 v3 wr97 black 256 UGUGUGUG WindowServe 6.0s
+342.0 832x448 v1 wr36 black 256 RGRGRGRG Claude Help 7.4s
+344.0 1150x148 v3 wr1 black 256 AGUG WindowServe 53.1s
+346.0 512x380 v3 wr26 black 256 UGUGUGUG WindowServe 6.0s
+347.0 512x380 v3 wr9 black 256 UGUGUGUG WindowServe 51.9s
+349.0 512x512 v3 wr141 black 205 UGUGUGUG WindowServe 0.6s
+350.0 416x512 v3 wr220 black 256 UGUGUGUG WindowServe 1.6s
+351.0 512x512 v3 wr115 black 205 UGUGUGUG WindowServe 1.7s
+352.0 416x380 v3 wr100 black 256 UGUGUGUG WindowServe 5.9s
+353.0 1152x134 v3 wr1 black 256 AGUG WindowServe 53.0s
+356.0 512x380 v3 wr7 black 256 UGUGUGUG WindowServe 52.0s
+357.0 512x512 v3 wr277 black 256 UGUGUGUG WindowServe 1.6s
+358.0 416x512 v3 wr288 black 205 UGUGUGUG WindowServe 1.7s
+359.0 512x512 v3 wr179 black 256 UGUGUGUG WindowServe 1.6s
+361.0 1175x134 v3 wr1 black 256 AGUG WindowServe 52.9s
+362.0 1179x134 v3 wr246 black 256 UGUGUGUG WindowServe 3.1s
+363.0 1179x134 v3 wr439 black 176 UGUGUGUG WindowServe 2.3s
+365.0 241x606 v3 wr4 black 256 AGUGUGUG WindowServe 52.1s
+366.0 241x606 v3 wr3 black 256 AGUGUG WindowServe 52.0s
+369.0 241x606 v3 wr3 black 256 AGUGUG WindowServe 52.0s
+370.0 241x606 v3 wr1 black 256 AGUG WindowServe 52.0s
+371.0 241x606 v3 wr1 black 256 AGUG WindowServe 52.0s
+378.0 241x606 v3 wr1 black 256 AGUG WindowServe 51.9s
+381.0 512x512 v3 wr436 black 256 UGUGUGUG WindowServe 1.7s
+383.0 241x606 v3 wr1 black 256 AGUG WindowServe 51.9s
+384.0 241x606 v3 wr1 black 256 AGUG WindowServe 52.0s
+387.0 512x512 v3 wr38 black 256 UGUGUGUG WindowServe 0.6s
+388.0 512x380 v3 wr1 black 256 AGUG WindowServe 52.0s
+389.0 241x606 v3 wr1 black 256 AGUG WindowServe 52.0s
+390.0 241x606 v3 wr1 black 256 AGUG WindowServe 52.0s
+391.0 241x606 v3 wr1 black 256 AGUG WindowServe 52.0s
+392.0 241x606 v3 wr1 black 256 AGUG WindowServe 51.9s
+393.0 241x606 v3 wr1 black 256 AGUG WindowServe 51.9s
+394.0 512x380 v3 wr3 black 256 AGUGUG WindowServe 51.9s
+395.0 512x512 v3 wr187 black 256 UGUGUGUG WindowServe 1.6s
+396.0 512x380 v3 wr130 black 256 UGUGUGUG WindowServe 6.0s
+400.0 1199x903 v3 wr85 black 256 UGUGUGUG WindowServe 24.9s
+401.0 1174x907 v3 wr51 black 256 UGUGUGUG WindowServe 24.9s
+404.0 1440x920 v1 wr9 black 256 RGHDRGHD WindowServe 0.6s
+405.0 1179x134 v3 wr361 black 176 UGUGUGUG WindowServe 0.6s
+417.0 832x448 v1 wr7 black 256 HDRGRGRG Claude Help 0.6s
+428.0 576x384 v1 wr13 black 256 HDRGRGRG Claude Help 1.6s
+429.0 576x448 v1 wr2 black 256 AGUGHD Claude Help 14.7s
+431.0 576x448 v1 wr3 black 256 RGRGRGRG Claude Help 0.0s
+434.0 576x448 v1 wr3 black 256 RGRGRGRG Claude Help 0.0s
+== teselas
+272.0 512x512 v3 wr3 black 1 AGUGHDHD mediaanalys 318.5s
+332.0 512x512 v3 wr133 black 256 UGUGUGUG WindowServe 1.6s
+340.0 512x512 v3 wr92 black 205 UGUGUGUG WindowServe 1.7s
+349.0 512x512 v3 wr141 black 205 UGUGUGUG WindowServe 0.6s
+351.0 512x512 v3 wr115 black 205 UGUGUGUG WindowServe 1.7s
+357.0 512x512 v3 wr277 black 256 UGUGUGUG WindowServe 1.6s
+359.0 512x512 v3 wr179 black 256 UGUGUGUG WindowServe 1.6s
+381.0 512x512 v3 wr436 black 256 UGUGUGUG WindowServe 1.7s
+387.0 512x512 v3 wr38 black 256 UGUGUGUG WindowServe 0.6s
+395.0 512x512 v3 wr187 black 256 UGUGUGUG WindowServe 1.6s
+== 1546x943/971
