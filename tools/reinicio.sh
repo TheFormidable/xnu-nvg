@@ -41,7 +41,7 @@ XNVG_SIN_PAQUETE=1 bash tools/compilar.sh $N
 # make_bundle.sh copies all of vendor-local: the bundle must carry the same vendor files as $BN's (same driver),
 # or something stray (CUDA libraries of another job) got in
 vl() { (cd "$1/nvgmetal/NVGMetal.bundle/Contents/vendor-local" && find . -type f | LC_ALL=C sort); }
-diff <({ vl "$BASE"; printf './%s\n' $ADD; } | LC_ALL=C sort -u) <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
+diff <({ vl "$BASE"; for f in $ADD; do printf './%s/%s\n./%s/%s.nvgx\n' "$DRV" "$f" "$DRV" "$f"; done; } | LC_ALL=C sort -u) <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
 rm -rf "$T"; mkdir -p "$T/nmhda"
 cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$T/"
 cp -Rp "$A/NMHDA.kext" "$T/nmhda/"
