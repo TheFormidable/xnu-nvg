@@ -5,7 +5,7 @@ decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histó
 
 Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
 
-**Audio HDMI: validado físicamente** en reinicio26 (24-dic): los 4 pasos con INTx (NMHDA 509e70af) sin cuelgue y sonido por el MSI MP242L. Desde el paquete siguiente se enciende solo tras iniciar sesión (`tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: ese encendido automático, y dormir/despertar con el audio encendido.
+**Audio HDMI: validado físicamente** en reinicio26 (24-dic): los 4 pasos con INTx (NMHDA 509e70af) sin cuelgue y sonido por el MSI MP242L. Desde el paquete siguiente se enciende solo tras iniciar sesión (`tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Encendido automático validado físicamente en reinicio27 (25-dic, sonido por el monitor). Sin validar físicamente: dormir/despertar con el audio encendido.
 
 **Fallos abiertos:**
 - Ajustes → Pantallas con HDR no carga (arreglo `6f6a6b7d`, próximo paquete).
