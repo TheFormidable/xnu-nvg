@@ -23,6 +23,7 @@ jobs:
       - run: bash tools/install/test_vuelta_paquete.sh
       - run: bash tools/install/test_quitar_ajustes.sh
       - run: bash tools/install/test_nvg_audio.sh
+      - run: bash metal/install/test_nvgmetal_safari.sh
       - run: bash tools/test_pjobs.sh
       - run: bash tools/tanda/test_run.sh
       - run: bash tools/tanda/test_70_cuda.sh
