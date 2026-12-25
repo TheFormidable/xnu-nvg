@@ -47,7 +47,14 @@ Volver a reinicio27 (o `~/Desktop/volver27.command`):
 
 **Arrancado 25-dic.** Base PASS (binarios, boot-args, sin Xid). Pantallas **FAIL**: el bit de modo por omisión solo lo lleva la copia HDR10, no el id 1 (`k1-results/reinicio28-post`).
 
-Con `hdr`, Pantallas no tiene arreglo por el driver (macOS deja un solo predeterminado y la copia HDR puntúa más; `IOGraphicsLib.c`); sin `hdr` carga. HDR10: NVKMS acepta el modo (`c2ed7b5c`), falta verlo en el monitor. Para el paquete siguiente, `reinicio.sh instalar ... recuperar` deja la recuperación activada.
+## Para reinicio29 (sin compilar)
+
+| commit | qué | cómo se comprueba |
+|---|---|---|
+| `ee712a87` | Pantallas + HDR: el driver lista sus propios modos HDR10 en vez de anunciarlo en IOFBTimingRange | `hdr.sh ver` sin «NO admite HDR»; Ajustes → Pantallas carga; `hdr.sh` enciende y el registro no dice «refused» |
+| `tools/reinicio.sh ... recuperar` | deja la recuperación activada al instalar | la última, con Isaac: `sh ~/xnu-nvg-work/recuperacion.sh probar` |
+
+Instalar: `tools/reinicio.sh instalar reinicio29 reinicio28 hdr recuperar`. En reinicio28 la recuperación no estaba: Isaac había corrido `quitar` antes de instalar.
 
 ## Al arrancar, en orden
 
