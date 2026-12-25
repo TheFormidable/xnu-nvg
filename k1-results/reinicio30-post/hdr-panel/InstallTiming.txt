@@ -1,0 +1,329 @@
+0    pushq  %rbp
+1    movq   %rsp, %rbp
+4    pushq  %r15
+6    pushq  %r14
+8    pushq  %r13
+10   pushq  %r12
+12   pushq  %rbx
+13   subq   $0x68, %rsp
+17   movq   %rsi, %rbx
+20   movq   %rdi, %r14
+23   movq   0x3bfe3d9a(%rip), %rax
+30   movq   (%rax), %rax
+33   movq   %rax, -0x30(%rbp)
+37   movq   0x128(%rdi), %rax
+44   testq  %rax, %rax
+47   je     0x7ff81132eb02            ; <+242>
+53   cmpw   $0x0, 0xea(%rax)
+61   je     0x7ff81132eb02            ; <+242>
+67   movq   0x70(%r14), %rdi
+71   testq  %rdi, %rdi
+74   movl   %edx, -0x8c(%rbp)
+80   je     0x7ff81132eb52            ; <+322>
+86   leaq   0x3c48dcbb(%rip), %rsi    ; @"hdr-policy"
+93   call ; symbol stub for: CFDictionaryGetValue
+98   testq  %rax, %rax
+101  je     0x7ff81132eb52            ; <+322>
+107  movq   %rax, %r12
+110  leaq   -0x70(%rbp), %r13
+114  movq   $0x0, (%r13)
+122  movq   %rax, %rdi
+125  call ; symbol stub for: CFDataGetLength
+130  cmpq   $0x8, %rax
+134  movl   $0x8, %edx
+139  cmovbq %rax, %rdx
+143  movq   %r12, %rdi
+146  xorl   %esi, %esi
+148  movq   %r13, %rcx
+151  call ; symbol stub for: CFDataGetBytes
+156  movzbl -0x70(%rbp), %r8d
+161  leaq   0xe5785(%rip), %rdi       ; "kern_return_t InstallTiming(IOFBConnectRef, IOFBDisplayModeDescription *, IOOptionBits)"
+168  leaq   0xe57d6(%rip), %rdx       ; "%s: hdr-policy = 0x%x"
+175  leaq   0xe5769(%rip), %rcx       ; "InstallTiming"
+182  movl   $0xfbf, %esi              ; imm = 0xFBF 
+187  xorl   %eax, %eax
+189  call ; CoreDisplay::Logger::Info(char const*, int, char const*, ...)
+194  movb   -0x70(%rbp), %al
+197  andb   $0x1, %al
+199  movl   %eax, -0x90(%rbp)
+205  je     0x7ff81132eb5c            ; <+332>
+207  leaq   0xe5757(%rip), %rdi       ; "kern_return_t InstallTiming(IOFBConnectRef, IOFBDisplayModeDescription *, IOOptionBits)"
+214  leaq   0xe57be(%rip), %rdx       ; "%s: Disable HDR"
+221  leaq   0xe573b(%rip), %rcx       ; "InstallTiming"
+228  movl   $0xfc2, %esi              ; imm = 0xFC2 
+233  xorl   %eax, %eax
+235  call ; CoreDisplay::Logger::Info(char const*, int, char const*, ...)
+240  jmp    0x7ff81132eb5c            ; <+332>
+242  movq   %r14, %rdi
+245  movq   %rbx, %rsi
+248  movl   $0x1, %ecx
+253  call ; InstallTimingImpl(IOFBConnect*, IOFBDisplayModeDescription*, unsigned int, bool)
+258  movl   %eax, %r13d
+261  leaq   0xe5713(%rip), %rcx       ; "InstallTiming"
+268  movq   %r14, %rdi
+271  movq   %rbx, %rsi
+274  movl   %eax, %edx
+276  xorl   %r8d, %r8d
+279  call ; log_mode_add(IOFBConnect*, IOFBDisplayModeDescription*, int, char const*, bool, bool)
+284  movq   0x3bfe3c95(%rip), %rax
+291  movq   (%rax), %rax
+294  cmpq   -0x30(%rbp), %rax
+298  jne    0x7ff81132efd1            ; <+1473>
+304  movl   %r13d, %eax
+307  addq   $0x68, %rsp
+311  popq   %rbx
+312  popq   %r12
+314  popq   %r13
+316  popq   %r14
+318  popq   %r15
+320  popq   %rbp
+321  retq   
+322  movl   $0x0, -0x90(%rbp)
+332  movzbl 0x1d0(%r14), %r12d
+340  testw  %r12w, %r12w
+344  movl   $0x8, %eax
+349  movl   $0x1, %r13d
+355  cmovnel %eax, %r13d
+359  movq   %r14, %rdi
+362  call ; drive_display_2020(IOFBConnect*)
+367  leal   0x1(,%r12,8), %r15d
+375  testb  %al, %al
+377  cmovel %r13d, %r15d
+381  movq   0x128(%r14), %rax
+388  testq  %rax, %rax
+391  je     0x7ff81132eba6            ; <+406>
+393  movb   0xea(%rax), %al
+399  andb   $0x20, %al
+401  shrb   $0x5, %al
+404  jmp    0x7ff81132eba8            ; <+408>
+406  xorl   %eax, %eax
+408  cmpb   $0x1, 0x200(%r14)
+416  jne    0x7ff81132ebc1            ; <+433>
+418  movb   0x1e4(%r14), %cl
+425  andb   $0x4, %cl
+428  shrb   $0x2, %cl
+431  jmp    0x7ff81132ebc3            ; <+435>
+433  xorl   %ecx, %ecx
+435  xorl   %edx, %edx
+437  testb  %cl, %al
+439  setne  %dl
+442  leal   (%rdx,%rdx,4), %r13d
+446  incl   %r13d
+449  testb  %r12b, %r12b
+452  je     0x7ff81132ecc1            ; <+689>
+458  movl   $0x46, %edi
+463  call ; symbol stub for: operator new(unsigned long)
+468  movq   %rax, %r12
+471  movq   %rax, %r8
+474  addq   $0x46, %r8
+478  movw   %r13w, (%rax)
+482  movl   $0x40008, %eax            ; imm = 0x40008 
+487  movl   %eax, 0x2(%r12)
+492  movw   $0xa, %dx
+496  movw   %dx, 0x6(%r12)
+502  movb   $0x1, %cl
+504  movb   %cl, 0x8(%r12)
+509  movw   %r13w, 0xa(%r12)
+515  movl   $0x30008, 0xc(%r12)       ; imm = 0x30008 
+524  movw   $0xc, 0x10(%r12)
+532  movb   %cl, 0x12(%r12)
+537  movw   %r13w, 0x14(%r12)
+543  movl   $0x20008, %esi            ; imm = 0x20008 
+548  movl   %esi, 0x16(%r12)
+553  movw   %dx, 0x1a(%r12)
+559  xorl   %edi, %edi
+561  movb   %dil, 0x1c(%r12)
+566  movw   %r13w, 0x1e(%r12)
+572  movl   %esi, 0x20(%r12)
+577  movw   $0x8, %si
+581  movw   %si, 0x24(%r12)
+587  movb   %dil, 0x26(%r12)
+592  movw   %r13w, 0x28(%r12)
+598  movl   $0x10008, %r9d            ; imm = 0x10008 
+604  movl   %r9d, 0x2a(%r12)
+609  movw   %dx, 0x2e(%r12)
+615  movb   %dil, 0x30(%r12)
+620  movw   %r13w, 0x32(%r12)
+626  movl   %r9d, 0x34(%r12)
+631  movw   %si, 0x38(%r12)
+637  movb   %dil, 0x3a(%r12)
+642  movw   %r13w, 0x3c(%r12)
+648  movl   %eax, 0x3e(%r12)
+653  movw   %si, 0x42(%r12)
+659  movb   %cl, 0x44(%r12)
+664  movq   %r14, %rdi
+667  movq   %rbx, %rsi
+670  movl   -0x8c(%rbp), %edx
+676  movq   %r12, %rcx
+679  call ; InstallTimingWithWireFormats(IOFBConnect*, IOFBDisplayModeDescription*, unsigned int, std::__1::vector<WireFormatDesc, std::__1::allocator<WireFormatDesc>> const&)
+684  jmp    0x7ff81132edd0            ; <+960>
+689  movl   $0x5a, %edi
+694  call ; symbol stub for: operator new(unsigned long)
+699  movq   %rax, %r12
+702  movq   %rax, %r8
+705  addq   $0x5a, %r8
+709  movw   %r13w, (%rax)
+713  movw   %r15w, 0x2(%rax)
+718  movl   $0xc0001, 0x4(%rax)       ; imm = 0xC0001 
+725  xorl   %eax, %eax
+727  movb   %al, 0x8(%r12)
+732  movw   %r13w, 0xa(%r12)
+738  movw   %r15w, 0xc(%r12)
+744  movl   $0xa0001, 0xe(%r12)       ; imm = 0xA0001 
+753  movb   %al, 0x12(%r12)
+758  movw   %r13w, 0x14(%r12)
+764  movw   %r15w, 0x16(%r12)
+770  movl   $0xc0003, 0x18(%r12)      ; imm = 0xC0003 
+779  movb   %al, 0x1c(%r12)
+784  movw   %r13w, 0x1e(%r12)
+790  movw   %r15w, 0x20(%r12)
+796  movl   $0xa0003, 0x22(%r12)      ; imm = 0xA0003 
+805  movb   %al, 0x26(%r12)
+810  movw   %r13w, 0x28(%r12)
+816  movw   %r15w, 0x2a(%r12)
+822  movl   $0xc0004, 0x2c(%r12)      ; imm = 0xC0004 
+831  movb   %al, 0x30(%r12)
+836  movw   %r13w, 0x32(%r12)
+842  movw   %r15w, 0x34(%r12)
+848  movl   $0xa0004, 0x36(%r12)      ; imm = 0xA0004 
+857  movb   %al, 0x3a(%r12)
+862  movw   %r13w, 0x3c(%r12)
+868  movw   %r15w, 0x3e(%r12)
+874  movl   $0x80001, 0x40(%r12)      ; imm = 0x80001 
+883  movb   %al, 0x44(%r12)
+888  movw   %r13w, 0x46(%r12)
+894  movw   %r15w, 0x48(%r12)
+900  movl   $0x80003, 0x4a(%r12)      ; imm = 0x80003 
+909  movb   %al, 0x4e(%r12)
+914  movw   %r13w, 0x50(%r12)
+920  movw   %r15w, 0x52(%r12)
+926  movl   $0x80004, 0x54(%r12)      ; imm = 0x80004 
+935  movb   %al, 0x58(%r12)
+940  movq   %r14, %rdi
+943  movq   %rbx, %rsi
+946  movl   -0x8c(%rbp), %edx
+952  movq   %r12, %rcx
+955  call ; InstallTimingWithWireFormats(IOFBConnect*, IOFBDisplayModeDescription*, unsigned int, std::__1::vector<WireFormatDesc, std::__1::allocator<WireFormatDesc>> const&)
+960  movl   %eax, %r13d
+963  movq   %r12, %rdi
+966  call ; symbol stub for: operator delete(void*)
+971  cmpl   $0x0, 0x358(%r14)
+979  je     0x7ff81132eb2c            ; <+284>
+985  cmpb   $0x0, -0x90(%rbp)
+992  jne    0x7ff81132ef67            ; <+1367>
+998  cmpb   $0x1, 0x200(%r14)
+1006 jne    0x7ff81132ef67            ; <+1367>
+1012 testb  $0x4, 0x1e4(%r14)
+1020 je     0x7ff81132ef67            ; <+1367>
+1026 cmpb   $0x1, 0x1d0(%r14)
+1034 jne    0x7ff81132eeac            ; <+1180>
+1040 movw   $0x2, %ax
+1044 leaq   -0x70(%rbp), %rsi
+1048 movw   %ax, (%rsi)
+1051 movw   %r15w, 0x2(%rsi)
+1056 movl   $0xa0004, 0x4(%rsi)       ; imm = 0xA0004 
+1063 movb   $0x1, %cl
+1065 movb   %cl, 0x8(%rsi)
+1068 movw   %ax, 0xa(%rsi)
+1072 movw   %r15w, 0xc(%rsi)
+1077 movl   $0xc0003, 0xe(%rsi)       ; imm = 0xC0003 
+1084 movb   %cl, 0x12(%rsi)
+1087 movw   %ax, 0x14(%rsi)
+1091 movw   %r15w, 0x16(%rsi)
+1096 movl   $0xa0002, 0x18(%rsi)      ; imm = 0xA0002 
+1103 xorl   %ecx, %ecx
+1105 movb   %cl, 0x1c(%rsi)
+1108 movw   %ax, 0x1e(%rsi)
+1112 movw   %r15w, 0x20(%rsi)
+1117 movl   $0xa0001, 0x22(%rsi)      ; imm = 0xA0001 
+1124 movb   %cl, 0x26(%rsi)
+1127 leaq   -0x88(%rbp), %rdi
+1134 movl   $0x4, %edx
+1139 call ; std::__1::vector<WireFormatDesc, std::__1::allocator<WireFormatDesc>>::vector[abi:ne190102](std::initializer_list<WireFormatDesc>)
+1144 movq   -0x88(%rbp), %r12
+1151 movq   -0x80(%rbp), %r8
+1155 movq   %r14, %rdi
+1158 movq   %rbx, %rsi
+1161 movl   -0x8c(%rbp), %edx
+1167 movq   %r12, %rcx
+1170 call ; InstallTimingWithWireFormats(IOFBConnect*, IOFBDisplayModeDescription*, unsigned int, std::__1::vector<WireFormatDesc, std::__1::allocator<WireFormatDesc>> const&)
+1175 jmp    0x7ff81132ef57            ; <+1351>
+1180 movw   $0x2, %ax
+1184 leaq   -0x70(%rbp), %rsi
+1188 movw   %ax, (%rsi)
+1191 movw   %r15w, 0x2(%rsi)
+1196 movl   $0xc0001, 0x4(%rsi)       ; imm = 0xC0001 
+1203 xorl   %ecx, %ecx
+1205 movb   %cl, 0x8(%rsi)
+1208 movw   %ax, 0xa(%rsi)
+1212 movw   %r15w, 0xc(%rsi)
+1217 movl   $0xa0001, 0xe(%rsi)       ; imm = 0xA0001 
+1224 movb   %cl, 0x12(%rsi)
+1227 movw   %ax, 0x14(%rsi)
+1231 movw   %r15w, 0x16(%rsi)
+1236 movl   $0xc0003, 0x18(%rsi)      ; imm = 0xC0003 
+1243 movb   %cl, 0x1c(%rsi)
+1246 movw   %ax, 0x1e(%rsi)
+1250 movw   %r15w, 0x20(%rsi)
+1255 movl   $0xa0003, 0x22(%rsi)      ; imm = 0xA0003 
+1262 movb   %cl, 0x26(%rsi)
+1265 movw   %ax, 0x28(%rsi)
+1269 movw   %r15w, 0x2a(%rsi)
+1274 movl   $0xc0004, 0x2c(%rsi)      ; imm = 0xC0004 
+1281 movb   %cl, 0x30(%rsi)
+1284 movw   %ax, 0x32(%rsi)
+1288 movw   %r15w, 0x34(%rsi)
+1293 movl   $0xa0004, 0x36(%rsi)      ; imm = 0xA0004 
+1300 movb   %cl, 0x3a(%rsi)
+1303 leaq   -0x88(%rbp), %rdi
+1310 movl   $0x6, %edx
+1315 call ; std::__1::vector<WireFormatDesc, std::__1::allocator<WireFormatDesc>>::vector[abi:ne190102](std::initializer_list<WireFormatDesc>)
+1320 movq   -0x88(%rbp), %r12
+1327 movq   -0x80(%rbp), %r8
+1331 movq   %r14, %rdi
+1334 movq   %rbx, %rsi
+1337 movl   -0x8c(%rbp), %edx
+1343 movq   %r12, %rcx
+1346 call ; InstallTimingWithWireFormats(IOFBConnect*, IOFBDisplayModeDescription*, unsigned int, std::__1::vector<WireFormatDesc, std::__1::allocator<WireFormatDesc>> const&)
+1351 movl   %eax, %r13d
+1354 testq  %r12, %r12
+1357 je     0x7ff81132ef67            ; <+1367>
+1359 movq   %r12, %rdi
+1362 call ; symbol stub for: operator delete(void*)
+1367 cmpb   $0x1, 0x210(%r14)
+1375 jne    0x7ff81132eb2c            ; <+284>
+1381 movl   $0x28, %edi
+1386 call ; symbol stub for: operator new(unsigned long)
+1391 movq   %rax, %r12
+1394 movq   %rax, %r8
+1397 addq   $0x28, %r8
+1401 movups 0xd1d74(%rip), %xmm0      ; InstallVTBEXT(IOFBConnect*, EDID*, VTBEXT*, bool)::cvtRefreshRates + 36
+1408 movups %xmm0, 0x10(%rax)
+1412 movups 0xd1d59(%rip), %xmm0      ; InstallVTBEXT(IOFBConnect*, EDID*, VTBEXT*, bool)::cvtRefreshRates + 20
+1419 movups %xmm0, (%rax)
+1422 movabsq $0xc00030001, %rax        ; imm = 0xC00030001 
+1432 movq   %rax, 0x20(%r12)
+1437 movq   %r14, %rdi
+1440 movq   %rbx, %rsi
+1443 movl   -0x8c(%rbp), %edx
+1449 movq   %r12, %rcx
+1452 call ; InstallTimingWithWireFormats(IOFBConnect*, IOFBDisplayModeDescription*, unsigned int, std::__1::vector<WireFormatDesc, std::__1::allocator<WireFormatDesc>> const&)
+1457 movl   %eax, %r13d
+1460 movq   %r12, %rdi
+1463 call ; symbol stub for: operator delete(void*)
+1468 jmp    0x7ff81132eb2c            ; <+284>
+1473 call ; symbol stub for: __stack_chk_fail
+1478 jmp    0x7ff81132efd8            ; <+1480>
+1480 movq   %rax, %rbx
+1483 testq  %r12, %r12
+1486 jne    0x7ff81132efe9            ; <+1497>
+1488 jmp    0x7ff81132eff6            ; <+1510>
+1490 jmp    0x7ff81132efe6            ; <+1494>
+1492 jmp    0x7ff81132efe6            ; <+1494>
+1494 movq   %rax, %rbx
+1497 movq   %r12, %rdi
+1500 call ; symbol stub for: operator delete(void*)
+1505 jmp    0x7ff81132eff6            ; <+1510>
+1507 movq   %rax, %rbx
+1510 movq   %rbx, %rdi
+1513 call ; symbol stub for: _Unwind_Resume
