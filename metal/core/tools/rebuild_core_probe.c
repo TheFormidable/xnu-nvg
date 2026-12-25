@@ -55,8 +55,8 @@ static uint32_t px(uint32_t x, uint32_t y, uint32_t salt) { return x | y << 8 | 
 /* the no-copy imports after rebuild `round` (1, 2): addresses kept, and the GPU reads the app's pages through each
  * buffer and through the texture over the last one */
 enum { NC = 3, NCLEN = 65536 };
-static void nocopy_round(struct nvg_device *d, struct nvg_cq *q, unsigned round, uint8_t **mem, struct nvg_buffer **nb, VkDeviceAddress *at,
-                         int replay, struct nvg_texture *nt, struct nvg_buffer *out)
+static int nocopy_round(struct nvg_device *d, struct nvg_cq *q, unsigned round, uint8_t **mem, struct nvg_buffer **nb, VkDeviceAddress *at,
+                        int replay, struct nvg_texture *nt, struct nvg_buffer *out)
 {
     char why[256];
     int kept = 0, gpu = 1, cpu = 1;
@@ -86,6 +86,7 @@ static void nocopy_round(struct nvg_device *d, struct nvg_cq *q, unsigned round,
         CHECK(!rd && !memcmp(back, mem[NC - 1], 4096) && ok && !memcmp(out->contents, mem[NC - 1], 4096),
               "rebuild %u: the texture over a no-copy import shows the app's pages (%s)", round, rd ? why : "ok");
     }
+    return kept == NC;
 }
 
 int main(int argc, char **argv)
@@ -202,8 +203,10 @@ int main(int argc, char **argv)
         CHECK(!r && ncb[i], "no-copy buffer %d over the app's pages (%s)", i, why);
         if (r || !ncb[i]) { nc = 0; break; }
         nca[i] = ncb[i]->address;
-        ncreplay &= ncb[i]->capture != 0;
-        printf("info no-copy %d: CPU %p GPU 0x%llx, %s\n", i, m, (unsigned long long)nca[i], ncb[i]->capture ? "with capture replay" : "plain");
+        const uint64_t mcap = nvg_args_nocopy_capture(ncn[i]);
+        ncreplay &= ncb[i]->capture != 0 || mcap != 0;
+        printf("info no-copy %d: CPU %p GPU 0x%llx, capture addresses: buffer 0x%llx, memory 0x%llx (%s)\n", i, m, (unsigned long long)nca[i],
+               (unsigned long long)ncb[i]->capture, (unsigned long long)mcap, ncb[i]->capture || mcap ? "with capture replay" : "plain");
     }
     if (nc) {
         struct nvg_texture_desc nd = { NVG_TEX_2D, 80 /* BGRA8Unorm */, 64, 16, 1, 1, 1, 1, NVG_TEX_USAGE_READ | (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS,
@@ -258,10 +261,11 @@ int main(int argc, char **argv)
         else printf("info rebuild %u: %d of %d CPU pointers moved (no cpu_rebind)\n", 0u + 1, moved, CH);
         if (!moved) CHECK(!wrong && gpu, "rebuild %u: their bytes kept, and what the app writes through them is what the GPU reads", 0u + 1);
     }
-    if (nc) nocopy_round(d, q, 1, ncm, ncb, nca, ncreplay && d->recover == 1, nct, out);
-    /* an address the app keeps (gpuAddress, an argument buffer): it must survive too, which only capture replay gives.
+    const int nckept = nc && nocopy_round(d, q, 1, ncm, ncb, nca, ncreplay && d->recover == 1, nct, out);
+    /* an address the app keeps (gpuAddress, an argument buffer): it must survive too, which only capture replay gives
+     * (named here only once the first rebuild has shown it does: a named address that moves fails the rebuild).
      * Imported plain, the rebuild is refused beforehand instead (checked at the end: not before this second rebuild). */
-    if (nc && ncreplay && d->recover == 1) nvg_buffer_name_address(ncb[0]);
+    if (nckept && ncreplay && d->recover == 1) nvg_buffer_name_address(ncb[0]);
     /* a second loss: the imports are exported again */
     nvg_device_mark_lost(d);
     const int rb2 = nvg_device_rebuild(d, why, sizeof why);
@@ -291,7 +295,7 @@ int main(int argc, char **argv)
         else printf("info rebuild %u: %d of %d CPU pointers moved (no cpu_rebind)\n", 1u + 1, moved, CH);
         if (!moved) CHECK(!wrong && gpu, "rebuild %u: their bytes kept, and what the app writes through them is what the GPU reads", 1u + 1);
     }
-    if (nc) nocopy_round(d, q, 2, ncm, ncb, nca, ncreplay && d->recover == 1, nct, out);
+    if (nc) (void)nocopy_round(d, q, 2, ncm, ncb, nca, ncreplay && d->recover == 1, nct, out);
     if (nc && d->recover == 1 && !ncreplay) {
         nvg_buffer_name_address(ncb[0]);
         const int can = nvg_device_rebuild_check(d, why, sizeof why);

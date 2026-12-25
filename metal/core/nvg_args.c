@@ -22,7 +22,8 @@ struct nvg_nocopy {
     struct nvg_nocopy *next, **link;   /* args_dev.nocopies, under nmu; link NULL: not listed (a package's own, or going) */
     struct nvg_buffer *b;
     void *p; uint64_t length;
-    uint64_t mem_capture;          /* the import's opaque capture address; 0: made without capture replay */
+    uint64_t mem_capture;          /* the import's opaque capture address. A driver answers it for the memory, for the
+                                    * buffer (nvg_buffer.capture) or for both: both 0 is an import without capture replay */
     uint64_t old;                  /* its handle on the lost device: what the textures over it were bound to */
 };
 struct args_dev {
@@ -282,7 +283,7 @@ static int rb_can(struct nvg_device *d, void *p, char *why, size_t n)
     pthread_mutex_lock(&a->nmu);
     /* the app's pages are imported again whatever happens; only an address somebody keeps (the app's gpuAddress, an
      * argument buffer, an indirect command buffer) holds the rebuild back, and only when the import cannot be replayed */
-    for (struct nvg_nocopy *x = a->nocopies; d->recover == 1 && x; x = x->next) k += x->b->address_named && !(x->mem_capture && x->b->capture);
+    for (struct nvg_nocopy *x = a->nocopies; d->recover == 1 && x; x = x->next) k += x->b->address_named && !(x->mem_capture || x->b->capture);
     pthread_mutex_unlock(&a->nmu);
     if (k) { nvg_say(why, n, "%u no-copy buffers whose GPU address the app holds (their import of host pages cannot keep it)", k); return 0; }
     return 1;
@@ -966,6 +967,7 @@ void nvg_args_nocopy_destroy(struct nvg_device *d, struct nvg_buffer *b, struct 
     }
 }
 
+uint64_t nvg_args_nocopy_capture(const struct nvg_nocopy *nc) { return nc ? nc->mem_capture : 0; }
 /* B5: a no-copy buffer the core's packages own and drop on a rebuild (present's CPU route): it does not hold it back */
 void nvg_args_nocopy_internal(struct nvg_device *d, struct nvg_nocopy *nc)
 {
@@ -1040,7 +1042,7 @@ static VkResult nocopy_make(struct nvg_device *d, struct args_dev *a, void *p, u
     return 0;
 }
 /* with capture replay when the device rebuilds at the same addresses and the driver takes it for an import of host
- * pages; else, or when it answers no capture address, plain as before (*replayed 0). m and bcap: see nocopy_make. */
+ * pages; else plain as before (*replayed 0). m_capture and b_capture: see nocopy_make. */
 static VkResult nocopy_make_any(struct nvg_device *d, struct args_dev *a, void *p, uint64_t length, uint64_t m_capture, uint64_t b_capture,
                                 int want_replay, VkBuffer *buffer, VkDeviceMemory *memory, uint32_t *type, int *replayed, char *why, size_t why_len)
 {
@@ -1102,12 +1104,13 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
     if (replayed) {
         n->mem_capture = nocopy_mem_capture(d, n->memory);
         b->capture = nocopy_buf_capture(d, b->buffer);
-        if (!n->mem_capture || !b->capture) n->mem_capture = b->capture = 0;
-    } else if (want) {
+    }
+    if (want && !n->mem_capture && !b->capture) {
         pthread_mutex_lock(&a->nmu);
         if (a->nocopy_replay) {
             a->nocopy_replay = 0;
-            fprintf(stderr, "nvg: the driver refused capture replay for an import of host pages: no-copy buffers are imported plain\n");
+            fprintf(stderr, "nvg: the driver %s capture replay for an import of host pages: no-copy buffers are imported plain\n",
+                    replayed ? "answers no capture address with" : "refused");
         }
         pthread_mutex_unlock(&a->nmu);
     }
@@ -1159,7 +1162,7 @@ static int nocopy_attach(struct nvg_device *d, struct args_dev *a)
     pthread_mutex_lock(&a->nmu);
     for (struct nvg_nocopy *n = a->nocopies; n && !bad; n = n->next) {
         struct nvg_buffer *b = n->b;
-        const int want = d->recover == 1 && n->mem_capture && b->capture;
+        const int want = d->recover == 1 && (n->mem_capture || b->capture);
         uint32_t type = 0;
         int replayed = 0;
         VkBuffer nb; VkDeviceMemory nm;
@@ -1180,7 +1183,6 @@ static int nocopy_attach(struct nvg_device *d, struct args_dev *a)
         /* what the next rebuild replays: this import's own answers (the same ones when the address was kept) */
         n->mem_capture = replayed ? nocopy_mem_capture(d, nm) : 0;
         b->capture = replayed ? nocopy_buf_capture(d, nb) : 0;
-        if (!n->mem_capture || !b->capture) n->mem_capture = b->capture = 0;
         n->memory = nm;
         b->buffer = nb; b->address = at;
         b->al.memory = (uint64_t)nm; b->al.memory_type = type;
