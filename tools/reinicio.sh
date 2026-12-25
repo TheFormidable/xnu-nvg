@@ -28,13 +28,20 @@ if [ -n "$ch" ] && [ -d "$P" ]; then
 fi
 git diff --quiet 9e93846f -- kernel/audio/nmhda ':!*.md' || die "NMHDA cambió desde que se compiló $A; recompilar (kernel/audio/nmhda/build.sh)"
 rm -rf "$S"
-export NVG_VENDOR_LIKE="$BASE/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$(cat "$BASE/DRIVER")"   # make_bundle.sh
+DRV=$(cat "$BASE/DRIVER")
+# the vendor files BASE carries plus the ones Frame Generation and Smooth Motion add (make_bundle.sh only asks
+# whether each name exists here, so empty files are enough)
+ADD="libnvidia-ngx-dlssg.so.310.9.16 libnvidia-present.so.$DRV"
+L=$(mktemp -d)
+(cd "$BASE/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$DRV" && find . -type f) | while IFS= read -r f; do mkdir -p "$L/$(dirname "$f")"; : > "$L/$f"; done
+for f in $ADD; do : > "$L/$f"; done
+export NVG_VENDOR_LIKE="$L"
 XNVG_SIN_PAQUETE=1 bash tools/compilar.sh $N
 [ "$(cat "$S/FIRMA")" = b2 ] || die "sin firma B2 (~/xnu-nvg-signing); el equipo arranca con AMFI encendido"
 # make_bundle.sh copies all of vendor-local: the bundle must carry the same vendor files as $BN's (same driver),
 # or something stray (CUDA libraries of another job) got in
 vl() { (cd "$1/nvgmetal/NVGMetal.bundle/Contents/vendor-local" && find . -type f | LC_ALL=C sort); }
-diff <(vl "$BASE") <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
+diff <({ vl "$BASE"; printf './%s\n' $ADD; } | LC_ALL=C sort -u) <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
 rm -rf "$T"; mkdir -p "$T/nmhda"
 cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$T/"
 cp -Rp "$A/NMHDA.kext" "$T/nmhda/"
