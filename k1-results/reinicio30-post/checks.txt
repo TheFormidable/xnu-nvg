@@ -1,0 +1,7 @@
+CHECK PASS arranque reinicio30 (12:04:03): 5 kexts por UUID = build/reinicio30-usb (4fd2c2c4); NVGMetal 91ccef6d, libnvg_abi fd435b55, libnvg_vulkan 79f03774, NVGVideoDecoder 91ee86c3, NVGGL 5b186888, vtplugin c756f497
+CHECK PASS libnvggl_nv y nvggl_publish: mismo UUID que el paquete, solo firma adhoc del instalador
+CHECK PASS boot-args con nvgfbhdr=1 nvgfbbpc=10 revcpu=0; 0 Xid, 0 hash_mismatch, 0 pánicos, 0 "refused" de NVGFB
+CHECK PASS WindowServer un solo pid (159, 12:04:05), sin caídas; NVG_RECOVER=1 leído por WindowServer a las 12:04:08
+CHECK PASS Pantallas: 0 "_defaultMode is nil"; IOFBModes id 1 1920x1080@60 lleva Default (DF 0x2000003)
+CHECK FAIL HDR no aparece en Pantallas: los modos propios HDR10 0x1000-0x1004 existen (timing dynamicRange HDR10), pero IOFBTimingRange ya no anuncia HDR10 (ee712a87)
+CHECK INFO shutdown_stall 12:03:46 en el apagado previo al arranque
