@@ -10,6 +10,7 @@
  * old block, and holds (OPEN, CANCEL, a per-plane limit). It records every request with the command buffer's status at
  * that moment, so the test proves the order: hold and DIRTY before the submission, release after completion. The GPU
  * is never simulated: the writes and reads go through the imported memory on the device. */
+#include <errno.h>
 #include "nvg_present.h"
 #include "nvg_device_internal.h"
 #include <stdio.h>
@@ -222,6 +223,16 @@ static int k_state(void *ctx, struct nvga_surf_state *r)
     pthread_mutex_unlock(&K.mu);
     return 0;
 }
+/* the batch call: the same answers; batch_refuse plays an NVGA without it */
+static int batch_calls, batch_planes, batch_refuse;
+static int k_states(void *ctx, struct nvga_surf_state *s, uint32_t n)
+{
+    if (batch_refuse) return ENOTSUP;
+    batch_calls++; batch_planes += (int)n;
+    CHECK(n >= 2 && n <= NVGA_SURF_STATES_MAX);
+    for (uint32_t i = 0; i < n; i++) k_state(ctx, &s[i]);
+    return 0;
+}
 static int k_dirty(void *ctx, struct nvga_surf_share *r)
 {
     (void)ctx;
@@ -369,7 +380,8 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     struct nvg_surface_plane s7 = one_plane(7, 64, 32, 256, 4), s8 = one_plane(8, 64, 32, 256, 4), s9 = one_plane(9, 64, 32, 256, 4);
     struct nvg_surface_texture *a = NULL, *b = NULL, *x = NULL;
     CHECK(nvg_present_texture_create(d, &t64, &s7, &a, why, sizeof why) == -1 && strstr(why, "NVGAccelerator") && !a);
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, k_states };
+    k.reader_timeout_ns = 2000000;
     CHECK(nvg_present_attach(d, &k) == 0);
     CHECK(nvg_present_attach(d, &k) == 0);                     /* the same functions again: fine */
     struct nvg_present_kernel other = k; other.hold = NULL;
@@ -647,6 +659,33 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     to_buffer(nvg_cb_vk(nvg_cmd_cb(c)), b->tex->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, out->buffer, 1, &region);
     CHECK(submit(c, &held) == NVG_CB_COMPLETED && b->seed == find(8, 0)->seed && find(8, 0)->refreshed == 2);
 
+    /* two planes read together are asked in one call; a foreign write out on one is still waited for; an NVGA without
+     * the batch call is asked one plane at a time */
+    k_surface(50, 0); k_surface(51, 0);
+    struct nvg_surface_plane p50 = one_plane(50, 64, 32, 256, 4), p51 = one_plane(51, 64, 32, 256, 4);
+    struct nvg_surface_texture *s50 = NULL, *s51 = NULL;
+    CHECK(nvg_present_texture_create(d, &t64, &p50, &s50, why, sizeof why) == 0 && s50);
+    CHECK(nvg_present_texture_create(d, &t64, &p51, &s51, why, sizeof why) == 0 && s51);
+    for (int refuse = 0; refuse < 2; refuse++) {
+        batch_refuse = refuse; batch_calls = batch_planes = 0;
+        const uint64_t waits = nvg_present_stats(d).reader_waits, outs = nvg_present_stats(d).reader_timeouts;
+        find(51, 0)->holds[0] = 999;
+        c = nvg_cmd_create(d, q);
+        use_image(c, s50->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+        use_image(c, s51->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+        CHECK(submit(c, &held) == NVG_CB_COMPLETED);
+        find(51, 0)->holds[0] = 0;
+        CHECK(nvg_present_stats(d).reader_waits == waits + 1 && nvg_present_stats(d).reader_timeouts == outs + 1);
+        CHECK(refuse ? batch_calls == 0 : batch_calls == 1 && batch_planes == 2);
+        c = nvg_cmd_create(d, q);   /* ready again: the stuck mark goes */
+        use_image(c, s50->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+        use_image(c, s51->tex, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC);
+        CHECK(submit(c, &held) == NVG_CB_COMPLETED);
+    }
+    batch_refuse = 0;
+    nvg_present_texture_destroy(d, s50);
+    nvg_present_texture_destroy(d, s51);
+
     struct nvg_present_stats st = nvg_present_stats(d);
     CHECK(st.holds_opened == st.holds_released && st.release_refused == 0 && st.dirty_refused == 0);
     printf("test_present: holds opened %llu released %llu refused %llu, dirty %llu, moved %llu\n",
@@ -855,7 +894,7 @@ static void buffer_view_test(void)
     CHECK(nvg_buffer_create(d, OFF + (uint64_t)ROW * (H - 1) + W * 4, NVG_STORAGE_SHARED, &b) == 0 && b);
     struct nvg_buffer_view *v = NULL;
     CHECK(nvg_present_buffer_view_create(d, &td, b, OFF, ROW, &v, why, sizeof why) == -1 && !v);   /* not attached */
-    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release };
+    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release, NULL };
     CHECK(nvg_present_attach(d, &k) == 0);
     CHECK(nvg_present_buffer_view_create(d, &td, b, OFF + 1, ROW, &v, why, sizeof why) == -1 && !v);   /* not in texels */
     CHECK(nvg_present_buffer_view_create(d, &td, b, OFF + 4, ROW, &v, why, sizeof why) == -1 && !v);   /* past the end */
@@ -924,7 +963,7 @@ static void cpu_gpu_newer_test(void)
     enum { W = 36, H = 16, ROW = 160 };
     struct nvg_texture_desc td = tdesc(BGRA8, W, H);
     struct nvg_surface_plane pl = one_plane(71, W, H, ROW, 4);
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, c_seed, k_refresh, k_log, 0, c_begin, c_end, c_retain, c_release };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, c_seed, k_refresh, k_log, 0, c_begin, c_end, c_retain, c_release, NULL };
     CHECK(nvg_present_attach(d, &k) == 0);
     k_surface(71, 0);                                           /* NVGA knows the plane but grants none of it: the CPU route */
     struct plane_k *x71 = find(71, 0);
@@ -980,11 +1019,11 @@ static void cpu_route_tests(void)
     struct nvg_surface_texture *st = NULL;
     /* no kernel side yet: refused; a kernel side that is half NVGA's, or has no CPU functions, is refused */
     CHECK(nvg_present_texture_create(d, &td, &pl, &st, why, sizeof why) == -1 && !st);
-    struct nvg_present_kernel bad = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, NULL, NULL, NULL };
+    struct nvg_present_kernel bad = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, NULL, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &bad) == -1);                 /* CPU route needs both lock calls */
     bad.cpu_end = c_end; bad.vram_fd = k_vram_fd;
     CHECK(nvg_present_attach(d, &bad) == -1);                 /* some of NVGA's functions, not all */
-    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release };
+    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release, NULL };
     CHECK(nvg_present_attach(d, &k) == 0 && nvg_present_attach(d, &k) == 0);
     struct nvg_present_kernel other = k; other.cpu_end = NULL;
     CHECK(nvg_present_attach(d, &other) == -1);
@@ -1161,7 +1200,7 @@ static void rebuild_test(void)
     }
     memset(K.planes, 0, sizeof K.planes); K.nplanes = 0; K.nev = 0;
     K.d = d; K.kd = kd;
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &k) == 0);
     VkResult vr;
     struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);

@@ -28,6 +28,7 @@ int main(void)
     CHECK(nvga_sel_canonical(NVGA_SEL_HOLD_SANDBOX) == NVGA_SEL_HOLD);
     for (uint32_t s = 0; s < NVGA_SEL_COUNT; s++) CHECK(nvga_sel_canonical(s) == s);
     CHECK(NVGA_SEL_HOLD_SANDBOX >= NVGA_SEL_COUNT && NVGA_SEL_HOLD_SANDBOX > 0x102u);   /* past every selector and selftest */
+    CHECK(NVGA_SEL_SURF_STATES != NVGA_SEL_HOLD_SANDBOX && nvga_sel_canonical(NVGA_SEL_SURF_STATES) == NVGA_SEL_SURF_STATES);
     /* XnuNvgRMT through NVGA's door (native/rmt_xnvg.c): caps 0, rm 1, index 2, event wait 264 (3 filtered), map 4, unmap 5 */
     const uint32_t rmt[] = { 0, 1, 2, 264, 4, 5 };
     for (unsigned i = 0; i < sizeof rmt / sizeof *rmt; i++) CHECK(passes(rmt[i]));

@@ -1135,6 +1135,21 @@ static int plane_ready(struct present_dev *pd, uint32_t surface, uint32_t plane)
     const int e = pd->k.surf_state(pd->k.ctx, &s);
     return !e && s.status == NVGA_ST_OK && s.ready;
 }
+/* ready[i] for every plane of v, in as few calls as the kernel side allows */
+static void planes_ready(struct present_dev *pd, const struct wait_plane *v, size_t n, uint8_t *ready)
+{
+    size_t i = 0;
+    while (pd->k.surf_states && n - i > 1) {
+        struct nvga_surf_state s[NVGA_SURF_STATES_MAX];
+        const uint32_t m = n - i < NVGA_SURF_STATES_MAX ? (uint32_t)(n - i) : NVGA_SURF_STATES_MAX;
+        memset(s, 0, m * sizeof *s);
+        for (uint32_t j = 0; j < m; j++) { s[j].surface = v[i + j].surface; s[j].plane = v[i + j].plane; s[j].status = UINT32_MAX; }
+        if (pd->k.surf_states(pd->k.ctx, s, m)) break;
+        for (uint32_t j = 0; j < m; j++) ready[i + j] = s[j].status == NVGA_ST_OK && s[j].ready;
+        i += m;
+    }
+    for (; i < n; i++) ready[i] = (uint8_t)plane_ready(pd, v[i].surface, v[i].plane);
+}
 static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
 {
     struct wait_plane *v = NULL; size_t n = 0, cap = 0;
@@ -1152,9 +1167,12 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
         v[n++] = (struct wait_plane){ st->surface, st->plane };
     }
     pthread_mutex_unlock(&pd->mu);
+    uint8_t *r = n ? malloc(n) : NULL;
+    if (n && !r) { free(v); return -1; }
+    planes_ready(pd, v, n, r);
     size_t busy = 0;
     for (size_t i = 0; i < n; i++) {
-        const int ready = plane_ready(pd, v[i].surface, v[i].plane);
+        const int ready = r[i];
         pthread_mutex_lock(&pd->mu);
         uint32_t k = 0;
         while (k < pd->nstuck && !(pd->stuck[k].surface == v[i].surface && pd->stuck[k].plane == v[i].plane)) k++;
@@ -1163,7 +1181,7 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
         pthread_mutex_unlock(&pd->mu);
         if (!ready && !stuck) v[busy++] = v[i];   /* a stuck writer is waited for once, not at every commit */
     }
-    if (!busy) { free(v); return 0; }
+    if (!busy) { free(r); free(v); return 0; }
     const uint64_t t0 = now_ns();
     const uint64_t limit = pd->k.reader_timeout_ns ? pd->k.reader_timeout_ns : NVGA_HOLD_OPEN_TIMEOUT_NS + 500000000ull;
     uint64_t pause = 20000, timeouts = 0;
@@ -1178,9 +1196,10 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
         struct timespec ts = { 0, (long)pause };
         nanosleep(&ts, NULL);
         if (pause < 1000000) pause *= 2;
+        planes_ready(pd, v, busy, r);
         size_t still = 0;
         for (size_t i = 0; i < busy; i++)
-            if (!plane_ready(pd, v[i].surface, v[i].plane)) v[still++] = v[i];
+            if (!r[i]) v[still++] = v[i];
         busy = still;
     }
     const uint64_t dt = now_ns() - t0;
@@ -1191,6 +1210,7 @@ static int wait_foreign_writers(struct present_dev *pd, struct nvg_hz *local)
         pd->stuck[pd->nstuck++].plane = v[i].plane;
     }
     pthread_mutex_unlock(&pd->mu);
+    free(r);
     free(v);
     return 0;
 }

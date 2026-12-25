@@ -115,6 +115,21 @@ static int k_state(void *ctx, struct nvga_surf_state *s)
     s->gen = 0; s->gen_valid = 0; s->pitch = 0; s->pitch_valid = 0;
     return e;
 }
+/* several planes in one call; an NVGA without it (or a sandbox that filters it) answers once and is not asked again */
+static int k_states(void *ctx, struct nvga_surf_state *s, uint32_t n)
+{
+    (void)ctx;
+    static _Atomic int none;
+    if (atomic_load(&none)) return ENOTSUP;
+    io_connect_t c = nvga_conn();
+    if (!c) return ENODEV;
+    size_t len = (size_t)n * sizeof *s;
+    kern_return_t kr = IOConnectCallStructMethod(c, NVGA_SEL_SURF_STATES, s, len, s, &len);
+    if (kr == KERN_SUCCESS && len == (size_t)n * sizeof *s) return 0;
+    atomic_store(&none, 1);
+    NVGMTLLog("presentation: NVGA without the state of several planes in one call (0x%x): one call a plane", kr);
+    return ENOTSUP;
+}
 static int k_dirty(void *ctx, struct nvga_surf_share *r) { return nvga_call(ctx, NVGA_SEL_SURF_DIRTY, r, sizeof *r); }
 /* the hold under NVGA_SEL_HOLD_SANDBOX, the number Safari's GPU-process sandbox lets through; an NVGA without it
  * answers kIOReturnUnsupported and NVGA_SEL_HOLD is used from then on */
@@ -192,7 +207,7 @@ static int attach(NVGMTLDevice *d, char *why, size_t n)
         struct nvg_present_kernel k;
         if (!r)
             k = (struct nvg_present_kernel){ pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0,
-                                             k_cpu_begin, k_cpu_end, k_retain, k_release };
+                                             k_cpu_begin, k_cpu_end, k_retain, k_release, k_states };
         else {   /* no way to NVGA's video memory: every IOSurface texture is a private image the CPU keeps in step (P3) */
             NVGMTLLog("presentation: the runtime has no IOSurface entry points (%d): %s; IOSurface textures use the CPU route only",
                       r, nvg_runtime_error(rt));

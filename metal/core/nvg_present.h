@@ -75,6 +75,9 @@ struct nvg_present_kernel {
     int (*cpu_end)(void *ctx, void *owner, uint32_t plane, int write, uint32_t *seed);
     void (*surface_retain)(void *ctx, void *owner);
     void (*surface_release)(void *ctx, void *owner);
+    /* NVGA_SEL_SURF_STATES: the n (1 to NVGA_SURF_STATES_MAX) records in one call. 0, or an errno: the caller then asks
+     * surf_state one plane at a time. NULL: always one at a time. */
+    int (*surf_states)(void *ctx, struct nvga_surf_state *s, uint32_t n);
 };
 /* The device's kernel side: once, before any IOSurface texture (a second call with other functions is refused, -1).
  * Either all of NVGA's functions (vram_fd ... refresh: routes P1, P2 and P3) or none of them (vram_fd NULL: only P3, the

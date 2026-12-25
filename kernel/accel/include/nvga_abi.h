@@ -59,6 +59,11 @@ enum nvga_selector {
  * numbers through to an accelerator's user clients, and 3 is not one of them. 264 is. Older kexts answer
  * kIOReturnUnsupported, and the caller then uses NVGA_SEL_HOLD. */
 #define NVGA_SEL_HOLD_SANDBOX 264u
+/* NVGA_SEL_SURF_STATE for several planes in one call (one crossing, one take of the family's lock): in/out an array of 1
+ * to NVGA_SURF_STATES_MAX struct nvga_surf_state. It answers status and ready (and the core's other fields) as the single
+ * call does, but not the pitch of a plane NVGA does not have yet. An older kext answers kIOReturnUnsupported. */
+#define NVGA_SEL_SURF_STATES 265u
+#define NVGA_SURF_STATES_MAX 32u
 static inline uint32_t nvga_sel_canonical(uint32_t selector)
 {
     return selector == NVGA_SEL_HOLD_SANDBOX ? (uint32_t) NVGA_SEL_HOLD : selector;

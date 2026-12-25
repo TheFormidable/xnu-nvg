@@ -1142,6 +1142,46 @@ IOReturn NVGAUserClient::call(uint32_t selector, IOExternalMethodArguments *args
         return kIOReturnSuccess;
     }
 
+    if (selector == NVGA_SEL_SURF_STATES) {
+        const uint32_t bytes = args->structureInputSize, rec = sizeof(struct nvga_surf_state);
+        const uint32_t n = bytes / rec;
+        if (!n || n > NVGA_SURF_STATES_MAX || bytes % rec || !sizes(args, bytes, bytes))
+            return kIOReturnBadArgument;
+        struct nvga_surf_state *v = (struct nvga_surf_state *) IOMalloc(bytes);
+        OSObject *surfs[NVGA_SURF_STATES_MAX] = {};
+        if (!v)
+            return kIOReturnNoMemory;
+        bcopy(args->structureInput, v, bytes);
+        IOService *root = a4_root(s);
+        for (uint32_t i = 0; i < n; i++)   // the surfaces, for this task, before the family's lock
+            surfs[i] = root && v[i].surface ? nvga_ios_lookup(root, v[i].surface, task_) : nullptr;
+        const bool locked = family_lock(accel_);
+        const bool open = locked && a4_open(accel_, s);
+        if (open)
+            compositor_once(s);
+        for (uint32_t i = 0; i < n; i++) {
+            const uint32_t id = v[i].surface, plane = v[i].plane;
+            const uint32_t fail = !locked ? NVGA_ST_BUSY : !open ? NVGA_ST_RM : !surfs[i] ? NVGA_ST_NO_SURFACE : 0;
+            if (open)
+                a4_drop_stale(s, surfs[i], id);
+            if (!fail) {
+                nvga_state(&s->core, &v[i]);
+            } else {
+                bzero(&v[i], rec);
+                v[i].surface = id, v[i].plane = plane, v[i].status = fail;
+            }
+        }
+        if (locked)
+            family_unlock(accel_);
+        a4_drain(accel_);
+        for (uint32_t i = 0; i < n; i++)
+            if (surfs[i])
+                surfs[i]->release();
+        bcopy(v, args->structureOutput, bytes);
+        IOFree(v, bytes);
+        return kIOReturnSuccess;
+    }
+
     union {
         struct nvga_surf_share share;
         struct nvga_surf_export exp;
