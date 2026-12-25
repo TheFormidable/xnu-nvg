@@ -1,0 +1,27 @@
+CHECK PASS tanda: RESUMEN: 82 PASS, 0 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261225-041232/checks.txt
+CHECK PASS tanda: 0 Xid/hash_mismatch
+CHECK FAIL Pantallas: "_defaultMode is nil" (1 veces)
+CHECK PASS HDR por software: encendido 20 s y restaurado (Con HDR: HDR encendido, modo 1920x1080 99.63 Hz Restaurado: HDR apagado, modo 1920x1080 99.63 Hz )
+CHECK PASS HDR: 0 Xid
+CHECK PASS vídeo codificar h264: H.264 3184908 B
+CHECK PASS vídeo decodificar h264 -> 720p: 2903889 B
+CHECK PASS vídeo codificar hevc: HEVC 4144832 B
+CHECK PASS vídeo decodificar hevc -> 720p: 3043349 B
+CHECK INFO vídeo, sesiones NVGVideo en el registro: 8 líneas de codificador, 5 de decodificador
+CHECK PASS vídeo: 0 Xid
+CHECK INFO Vulkan: test_inproc_icd no vale para libnvg_vkapps (exige los exports de libnvg_vulkan), repetido con vkloader.c
+CHECK PASS Vulkan: 0 Xid
+CHECK PASS app Chess: abrió (pid 33587), capturada y cerrada
+CHECK PASS app Maps: abrió (pid 33633), capturada y cerrada
+CHECK PASS app Freeform: abrió (pid 33665), capturada y cerrada
+CHECK PASS app Calculator: abrió (pid 33694), capturada y cerrada
+CHECK PASS app Weather: abrió (pid 33724), capturada y cerrada
+CHECK PASS app Font Book: abrió (pid 33755), capturada y cerrada
+CHECK PASS apps: informes de caída nuevos:        0
+CHECK PASS apps: 0 Xid
+CHECK PASS cambio de Hz: 4 cambios, err 0; a 99.63 Hz: err 0, 0.5 s, ahora id 2 99.63
+CHECK PASS Hz: 0 Xid
+CHECK PASS apagar/encender pantalla: 2 líneas DPMS, ver dpms.txt
+CHECK PASS DPMS: 0 Xid
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-25 04:12:32; WindowServer 159
+CHECK PASS Vulkan por el cargador Khronos de las apps (vkloader.c): RTX 5050 10de:2d83, driver 620.85.02 (0x9b154080), API 1.4.357, dispositivo creado y destruido; también con VK_ICD_FILENAMES=xnu-nvg_icd.json; 0 Xid
