@@ -57,3 +57,11 @@ Memoria que la librería pide al RM y memoria que libera, contadas en las notas 
 Al acabar quedan sin liberar 66 peticiones, todas de la primera vez: la memoria de la instancia (28 bloques, cada uno con su rango virtual), cuatro bloques del primer dispositivo (`0x30` de 512 KiB, `0x33` de 2 MiB, `0x41` de 512 KiB y `0x5b` de 512 KiB, con sus rangos) y uno del primer envío (`0x61`, 512 KiB, con su rango). Son los mismos cinco de la tanda; `0x33`, `0x5b` y `0x61` son los que la librería mapea en la CPU, y de ahí las 3 conexiones. La segunda vez no deja ninguno: sus 139 peticiones (95 de ellas al crear el dispositivo) quedan liberadas, y al destruir el dispositivo se liberan 95.
 
 La memoria residente del proceso en la misma marca: 364,9 MB la primera vez y 371,0 MB la segunda. Con dos muestras no se sabe si crece por uso.
+
+## La misma fase, repetida en reinicio27 (25-dic, 06:19 UTC)
+
+Una corrida, con el cerrojo de la GPU y el visto bueno de Isaac para ese arranque; la misma copia del clon (74bfd6e0). Resultado 0, líneas de Xid o de `assert` del kernel 0 antes y 0 después, WindowServer sin cambios.
+
+Las 20 marcas `RES` dan los mismos descriptores, sockets, conexiones e hilos que las de arriba, una por una, y el veredicto es el mismo: `RT_PROBE CUDA_VK again PASS rm_live 48 -> 48, fds 29 -> 29, threads 4 -> 4`. La cuenta de memoria pedida y liberada al RM es idéntica, número a número, y quedan sin liberar los mismos bloques de la primera vez.
+
+Lo que cambia es la memoria residente del proceso: 360,9 MB tras la primera vez y 379,5 MB tras la segunda (en reinicio26, 364,9 y 371,0). En las dos corridas soltar el contexto de CUDA devuelve 57,3 MB; crearlo la segunda vez sube 63,3 MB en una y 75,4 MB en la otra. No son conexiones ni memoria pedida al RM. Con dos veces por corrida no se sabe si sigue subiendo con más usos.
