@@ -30,7 +30,6 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
 | 4 | Fallos con apps: cuadros negros en Strata, No Man's Sky con MetalFX, MPS Lanczos, HEVC | |
 | 5 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
-| 6 | **Por reproducir** (reinicio27, 25-dic): un Short en Brave cambiaba solo cada ~0,53 s (~2 fps) tras mucho rato abierto; se arregló al cerrar Brave. Había corrido `tools/pruebas/hdr.sh` 20 min antes y estaba en marcha la prueba larga; causa sin ver (sin muestras de los procesos) | Cerrar el reinicio único |
 
 ### Después
 
