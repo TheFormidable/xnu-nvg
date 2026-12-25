@@ -16,7 +16,7 @@ Registro: `k1-results/reinicio27-post`.
 | Audio HDMI encendido solo | PASS |
 | Recuperación sin fallo provocado (`rebuild_core_probe`) | PASS 28/28 |
 | Ajustes → Pantallas con HDR | **FAIL** («Recopilando datos») |
-| Safari con GPU | **No quedó puesto**: la copia en Preboot no está tras arrancar |
+| Safari con GPU | **No verificado**: el paso `safari` falla, Preboot no deja escribir ahí |
 | Brave, desplazamiento con GPU (`k1-results/brave-fps-r27`) | 20 → 54 fps, sin Xid; cuadros negros sin comprobar |
 
 Falta: tanda de CUDA (visto bueno de Isaac para este arranque), recuperación con fallo real (solo con Isaac).
@@ -26,7 +26,6 @@ Falta: tanda de CUDA (visto bueno de Isaac para este arranque), recuperación co
 | commit | qué | cómo se comprueba |
 |---|---|---|
 | `9f0c4266` | Pantallas con HDR: los modos del panel llevan Default y vuelve el 1080p60 (kext NVGFramebuffer) | Ajustes → Pantallas carga, hay 60 Hz y no se ve lavado |
-| pendiente | Safari: volver a poner la copia en cada arranque | `bash metal/install/nvgmetal_safari.sh status` tras reiniciar y WebGL en Safari |
 
 ## Instalar y volver
 
