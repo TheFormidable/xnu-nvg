@@ -1,6 +1,6 @@
 # Próximo paquete: reinicio27, empaquetado sin instalar
 
-Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (compilado con `4bfa6bf6`, 24-dic, sin GPU; 34/34 en SHA256SUMS; registro en `k1-results/reinicio27-pre`). No está instalado.
+Base instalada: reinicio26. reinicio27 está en `build/reinicio27-usb` del Mac (compilado con `9d1dbc86`, 25-dic, sin GPU; 34/34 en SHA256SUMS; registro en `k1-results/reinicio27-pre`). No está instalado.
 
 ## Instalar y volver (con la USB puesta)
 
@@ -24,6 +24,7 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 | `436d44b7`, `4bfa6bf6` | Audio HDMI encendido solo tras iniciar sesión; «vuelta» lo quita | `tail /Library/Logs/xnvg-audio.log` y sonido |
 | `602f5baa` | Recuperación: `activar` reinicia el Mac y `probar` exige `NVG_RECOVER` leído | `tools/pruebas/recuperacion.sh`, solo con Isaac |
 | `86013389` | NVGA: el aviso de escritura de CPU sale espaciado | tamaño del registro |
+| `5b0504e7` | NVGMetal reutiliza los semáforos de timeline (Brave lento) | `tools/pestanas/traza.sh`, modos gpu y ganesh; sin Xid ni cuelgues |
 
 ## Al arrancar, en orden
 
@@ -31,8 +32,6 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 2. Base: hashes, boot-args (`nvgfbhdr=1`, `revcpu=0`), Xid, pánicos, `hash_mismatch`.
 3. Pantallas con HDR, `avconvert`, `mpslanczos`, registro de audio.
 4. Solo con Isaac delante: sonido, dormir con audio, recuperación.
-
-Para el paquete siguiente: `5b0504e74` (NVGMetal reutiliza semáforos de timeline, Brave lento; `test_pkg_sync` 154/0, sin compilar en el Mac). Tras el arranque, `tools/pestanas/traza.sh`, modos gpu y ganesh.
 
 Sigue sin arreglo: tras un Xid con la recuperación apagada la sesión queda en negro; el ratón USB no siempre vuelve al despertar. CUDA y Basalt en pausa.
 
