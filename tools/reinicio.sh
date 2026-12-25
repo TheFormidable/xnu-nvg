@@ -106,9 +106,8 @@ if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safa
 elif [ -n "$SAF" ] || ! bash $S status | grep -q 'NVGMETAL_SAFARI off'; then
   sudo bash $S install || SAFMSG="OJO: el paso de Safari FALLÓ (mira arriba); lo demás sí quedó instalado"
 fi
-# the WindowServer recovery switch stays off at boot
-E=/Users/Shared/xnu-nvg/env.txt
-if grep -q '^NVG_RECOVER=1' $E 2>/dev/null; then sudo sed -i '' -e '/^NVG_RECOVER=1/d' $E || die "env.txt"; echo "env.txt: quitado NVG_RECOVER=1"; fi
+# the WindowServer recovery switch is Isaac's: the installer neither adds nor removes it (recuperacion.sh quitar does)
+grep -q '^NVG_RECOVER=1' /Users/Shared/xnu-nvg/env.txt 2>/dev/null && echo "env.txt: la recuperación sigue activada (NVG_RECOVER=1)"
 echo "Comprobando lo instalado..."
 mnt || die "la USB ya no está montada"
 sums > "$R/escrito.sha256"

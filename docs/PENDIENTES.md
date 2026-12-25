@@ -7,6 +7,8 @@ Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Sin validar físicamente: dormir/despertar con el audio encendido.
 
+**Desconectar y conectar el HDMI: validado físicamente** en reinicio27 (25-dic): la imagen y el audio por el monitor vuelven, 0 Xid (`k1-results/reinicio27-post/hdmi-replug/`).
+
 **Fallos abiertos:**
 - Ajustes → Pantallas con HDR no carga (arreglo `6f6a6b7d`, próximo paquete).
 - MPS Lanczos falla (arreglo `303810d1`, próximo paquete).
