@@ -85,7 +85,7 @@ Safari y audio HDMI no tienen trabajo útil sin el Mac: la prueba opt-in de Safa
 | Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
 | No Man's Sky con MetalFX entra al mundo | arreglo 19dd6615 instalado en reinicio25, sin probar |
 | Cuadros negros en Strata | sin causa |
-| OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | programado y compilado en el Mac de GitHub, no validado |
+| OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | 25-dic en reinicio26: la capa no llega a activarse; la sonda propia (NSOpenGLContext + setView) queda negra con y sin la variable (contexto «offscreen»), sin causa: comparar con una app GL real (k1-results/reinicio26-post/gl-pc3) |
 | Pestañas de Brave (ráfaga), Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
 | Brillo por DDC/CI: validado a ojo el 22-dic (30→80→30; la relectura tras escribir 80 dio 30, sin explicar). Desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
