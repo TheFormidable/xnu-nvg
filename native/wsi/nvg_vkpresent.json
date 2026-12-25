@@ -1,0 +1,13 @@
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_NV_present",
+    "type": "INSTANCE",
+    "library_path": "@LIB@",
+    "api_version": "1.4.357",
+    "implementation_version": "1",
+    "description": "NVIDIA Presentation Layer (Smooth Motion)",
+    "enable_environment": { "NVPRESENT_ENABLE_SMOOTH_MOTION": "1" },
+    "disable_environment": { "DISABLE_LAYER_NV_PRESENT_1": "" }
+  }
+}
