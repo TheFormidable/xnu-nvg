@@ -16,6 +16,7 @@
 #include <dlfcn.h>
 #include <CoreFoundation/CoreFoundation.h>
 #endif
+#include "../../native/nvg_note.h"   /* notes never block on a full stderr pipe */
 
 /* NGX for MetalFX (metal/docs/13): only in a process that has MetalFX loaded (it is linked by the apps that use it) and
  * is not the compositor. Its device extensions make the driver load its CUDA module, which no other process needs. */
