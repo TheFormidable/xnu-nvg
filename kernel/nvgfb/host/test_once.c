@@ -23,8 +23,10 @@ static void *worker(void *u)
 {
     (void)u;
     for (;;) {
+        /* stop is read first: it is set after the producers end, so seeing it means "scheduled" below is final */
+        const int stopping = __atomic_load_n(&stop, __ATOMIC_SEQ_CST);
         if (__atomic_load_n(&scheduled, __ATOMIC_SEQ_CST) == 0) {
-            if (__atomic_load_n(&stop, __ATOMIC_SEQ_CST)) return 0;
+            if (stopping) return 0;
             continue;
         }
         nvgfb_once_begin(&S);
