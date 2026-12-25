@@ -1,0 +1,13 @@
+Pantallas con HDR en reinicio28 (kext 38829474, paquete 1244e43f, con 9f0c4266 y c2ed7b5c).
+PROBADO
+- DisplaysExt no espera ninguna llamada: la muestra está ociosa en su bucle de eventos (sample-DisplaysExt.txt).
+  A las 03:12:41 anota "_defaultMode is nil" y "Display list was rebuilt before the main display was identified... dropping".
+- WindowServer (SLS, cgs.txt) y CoreGraphics (modos.txt) tienen 25 modos, los simples 1..25, ninguno con Default (0x4).
+- IOFBModes (ioconfig.txt): el único Default es 0x80003000, la copia HDR10 de 1080p60, que no está en esas listas.
+- El driver pone Default en todos los simples de 1080p (9f0c4266) y ya no lo pone en la copia HDR10; en IOFBModes
+  sale al revés: la marca la decide el espacio de usuario (CoreDisplay), que deja una sola y se la da a la copia.
+  Ni 59,94 Hz, sin copia, la conserva.
+NO PROBADO
+- Qué regla usa CoreDisplay para elegirla. Referencia (9b26f25): no tiene modos simples aparte una vez instalados los
+  tiempos de macOS (getDisplayModes devuelve esos tiempos), y marca Default en todos los del raster nativo.
+SIN REINICIAR no se puede probar un arreglo: la lista y las marcas salen del kext cargado.
