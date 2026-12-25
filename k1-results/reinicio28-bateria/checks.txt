@@ -32,7 +32,7 @@ CHECK PASS ronda 2: 0 Xid desde 2026-12-25 04:51:50; WindowServer 159
 CHECK PASS Brave (perfil temporal) WebGL2: ANGLE Metal Renderer: NVIDIA GeForce RTX 5050, píxel 0,255,0,255 correcto
 CHECK PASS Brave WebGPU: adaptador nvidia blackwell, buffer escrito y leído 1,2,3,4
 CHECK PASS Brave vídeo HEVC 1080p local: 225 cuadros en 4 s, 0 perdidos
-CHECK FAIL Brave vídeo H.264 1080p local: no arrancó en 4 s (t=0.0, 0 cuadros, sin error); causa sin mirar
+CHECK FAIL Brave vídeo H.264 1080p con decodificación acelerada: se queda en readyState 1 (solo metadatos), 0 cuadros decodificados en 10 s, sin error, solo o en cualquier orden; con --disable-accelerated-video-decode el mismo fichero da 247 cuadros. HEVC acelerado: 247 cuadros. Falla la vía acelerada de H.264 (brave-h264.txt)
 CHECK INFO Brave chrome://gpu: Video Decode/Encode, WebGL, WebGPU, OpenGL, rasterización y compositing por hardware; Canvas "Software only"; Skia GraphiteDawnMetal
 CHECK PASS NMS hasta el menú: abrió (pid 37611) 04:54-04:56, menú principal bien dibujado, VRAM hasta 3457 MB, 0 Xid, salió limpio con quit
 CHECK SKIP motores por Vulkan/Metal: los instalados (llama.cpp, Ollama, strata de motores-prueba*) son builds CUDA; sin motor Metal/Vulkan no hay prueba

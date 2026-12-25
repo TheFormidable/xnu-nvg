@@ -25,7 +25,7 @@ VRAM 1502 -> 1586 MB; RSS de WindowServer 532 -> 242 MB. Fuera: instalar, reinic
 | Brave WebGL2 | validado | ANGLE Metal sobre la RTX 5050, píxel verde exacto |
 | Brave WebGPU | validado | adaptador nvidia blackwell, buffer escrito y leído |
 | Brave vídeo HEVC | validado | 225 cuadros en 4 s, 0 perdidos |
-| Brave vídeo H.264 | **falla** | no arrancó en 4 s (0 cuadros, sin error); sin causa aún |
+| Brave vídeo H.264 | **falla (vía acelerada)** | acelerado: readyState 1 y 0 cuadros en 10 s, sin error, solo o en cualquier orden; con --disable-accelerated-video-decode, 247 cuadros. HEVC acelerado va (247). El proceso GPU de Brave (sandbox) no deja registros: el decodificador que elige queda sin ver |
 | Brave chrome://gpu | validado | todo por hardware salvo Canvas ("Software only") |
 | No Man's Sky al menú | validado | menú bien dibujado, VRAM hasta 3,4 GB, 0 Xid, salida limpia |
 | motores Vulkan/Metal | no verificado | solo hay builds CUDA instalados |
