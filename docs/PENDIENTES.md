@@ -89,7 +89,7 @@ El audio HDMI no tiene trabajo útil sin el Mac: el encendido automático ya est
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | 25-dic, reinicio26: en Ajedrez la capa presenta y la imagen se ve igual, 0 Xid (`k1-results/reinicio26-post/gl-pc3`). Sin medir: ritmo de cuadros, redimensionar, controles encima. Aparte: un `NSOpenGLContext` propio con `setView` queda en negro, con y sin la variable (sin present) |
 | Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
-| Brillo por DDC/CI: validado a ojo el 22-dic (30→80→30; la relectura tras escribir 80 dio 30, sin explicar). Desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
+| Brillo por DDC/CI: validado a ojo el 22-dic (30→80→30; la relectura tras escribir 80 dio 30. Medido el 25-dic: el valor nuevo aparece a veces 0,3-0,5 s después, y en 4 de 60 escrituras seguía el viejo tras 15,8 s hasta reescribir; sin errores I2C; falta ver a ojo si en esos casos la pantalla cambió). Desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
 | EDID provisional al despertar (F9) | sin código: hace falta el EDID real |
 | Apagado de XnuNvgRM colgado (R1/PB16) y menús que no refrescaban | spindump si vuelve a pasar |
 | No Man's Sky (malla y tinte) | al final |
