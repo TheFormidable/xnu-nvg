@@ -1,11 +1,12 @@
 /* HDR del monitor por software, con la misma llamada privada que usa Ajustes > Pantallas (SkyLight).
- * hdr ver: solo lee. hdr: lo enciende 20 s y deja como estaba. */
+ * hdr ver: solo lee. hdr: lo enciende hasta que se pulse Enter (máximo 5 min) y deja como estaba. */
 #include <CoreGraphics/CoreGraphics.h>
 #include <dlfcn.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/select.h>
 #include <unistd.h>
 
 static bool (*supports)(CGDirectDisplayID), (*enabled)(CGDirectDisplayID);
@@ -40,7 +41,13 @@ int main(int argc, char **argv)
     int e = set(d, true);
     printf("encender: código %d\n", e);
     sleep(3); show("Con HDR", d);
-    for (int i = 0; i < 17 && !stop; i++) sleep(1);
+    puts("Encendido. Mira el monitor y pulsa Enter para apagarlo (se apaga solo a los 5 minutos).");
+    fflush(stdout);
+    for (int i = 0; i < 300 && !stop; i++) {
+        fd_set r; FD_ZERO(&r); FD_SET(0, &r);
+        struct timeval t = { 1, 0 };
+        if (select(1, &r, NULL, NULL, &t) != 0) break;   /* Enter, fin de la entrada o señal */
+    }
     e = set(d, false);
     printf("apagar: código %d\n", e);
     sleep(3); show("Restaurado", d);
