@@ -68,6 +68,27 @@ struct nvg_ngx_sr_args {
 };
 int nvg_ngx_encode_sr(struct nvg_ngx *n, struct nvg_cmd *c, struct nvg_ngx_feature **feature, const struct nvg_ngx_sr_args *a,
                       const struct nvg_ngx_frame_tex *t);
+/* DLSS Ray Reconstruction (hit may be NULL) and Frame Generation (ui may be NULL). There is no MetalFX API for either
+ * before macOS 26: only NVGMetal's own entry (NVGMetalDLSS.h) reaches them. Matrices are row-major, v * M. */
+struct nvg_ngx_rr_tex { struct nvg_texture *color, *depth, *motion, *output, *normals, *diffuse, *specular, *roughness, *hit; };
+struct nvg_ngx_rr_args {
+    uint32_t in_w, in_h, out_w, out_h; int pq; uint32_t flags; uint8_t hw_depth;
+    float jitter_x, jitter_y, mv_scale_x, mv_scale_y, pre_exposure; int reset;
+    float world_to_view[16], view_to_clip[16];
+};
+int nvg_ngx_encode_rr(struct nvg_ngx *n, struct nvg_cmd *c, struct nvg_ngx_feature **feature, const struct nvg_ngx_rr_args *a,
+                      const struct nvg_ngx_rr_tex *t);
+struct nvg_ngx_fg_tex { struct nvg_texture *color, *depth, *motion, *output, *ui; };
+struct nvg_ngx_fg_args {
+    uint32_t w, h, in_w, in_h; uint8_t hdr, depth_inverted; int reset;
+    float jitter_x, jitter_y, mv_scale_x, mv_scale_y, near_z, far_z, fov_y, aspect;
+    float view_to_clip[16], clip_to_view[16];
+    uint32_t multi_count, multi_index; uint64_t frame_id;
+};
+/* 1 when the guest module and NGX offer DLSS-G; multi_max: generated frames per pair at most. */
+int nvg_ngx_fg_available(struct nvg_ngx *n, uint32_t *multi_max);
+int nvg_ngx_encode_fg(struct nvg_ngx *n, struct nvg_cmd *c, struct nvg_ngx_feature **feature, const struct nvg_ngx_fg_args *a,
+                      const struct nvg_ngx_fg_tex *t);
 /* After the GPU is done with everything the device was given so far. */
 void nvg_ngx_feature_release(struct nvg_ngx *n, struct nvg_device *d, struct nvg_ngx_feature *f);
 #endif

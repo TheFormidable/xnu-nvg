@@ -42,7 +42,7 @@ Brave lento con GPU: **cerrado** (Isaac, 25-dic). Scroll de 20 a 54 fps en reini
 
 ### Decide Isaac (hoy excluido o aplazado, y cuenta para el 100 %)
 
-- DLSS Frame Generation (referencia y Windows): lo excluye tu regla.
+- DLSS Frame Generation (permitida desde el 25-dic): en el driver (NVGMetalDLSS.h), sin validar en la tarjeta. Ningún juego la puede pedir en Sequoia (MTLFXFrameInterpolator es de macOS 26).
 - DLSS Super Resolution tras MetalFX Temporal: **no verificado** en un juego (Isaac 25-dic). Pasa en la tarjeta con tools/nvgmetal_mfx.m, pero No Man's Sky no sirve para validarlo: su versión x86_64 se marca como equipo de gama baja en todo Mac Intel y apaga MetalFX Temporal sin condición, aunque NVGMetal responda que lo admite (reinicio27). Falta un juego Intel que use MetalFX Temporal.
 - Tahoe, Metal 4 y con ello Ray Reconstruction (referencia): aplazado.
 - Baja latencia tipo Reflex (Linux, Windows): decidir qué hacer con `chatgpt/reflex2-desktop`.
@@ -128,5 +128,5 @@ Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, R
 ## En pausa o descartado
 
 - Tahoe y Metal 4 (PB5), inyección de fallos en pruebas host: más adelante.
-- Descartado: laboratorio virtual, ASTC, Frame Generation.
+- Descartado: laboratorio virtual, ASTC.
 - Descartado (Isaac, 25-dic): Safari con GPU; exigiría modificar protecciones de macOS.

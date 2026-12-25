@@ -102,3 +102,8 @@ void nvg_fmx_free(struct nvg_fmx_scaler *s, struct nvg_device *d)
     if (s->feature) nvg_ngx_feature_release(s->ngx, d, s->feature);
     free(s);
 }
+
+int nvg_fmx_perspective(float fov_y_rad, float aspect, float n, float f, int reversed, float m[16], float inv[16])
+{
+    return nvg_mfx_perspective(fov_y_rad, aspect, n, f, reversed, m, inv);
+}

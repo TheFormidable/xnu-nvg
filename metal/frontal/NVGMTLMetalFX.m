@@ -11,7 +11,7 @@
  * While the DLSS conventions of metal/docs/13 §5 are not validated on the card for this driver, every plan is
  * NVG_PENDING and Apple's MetalFX keeps serving (one log line says why). The MetalFX probe alone can ask for a
  * hypothesis (NVGMETAL_MFX_PROBE=1 with NVGMETAL_MFX_PROBE_JITTER=+1/-1) to measure it. Denoised scalers (Ray
- * Reconstruction) and the frame interpolator stay with Apple: RR is not wired yet, and Frame Generation is not done. */
+ * Reconstruction) and the frame interpolator have no MetalFX API before macOS 26: NVGMetalDLSS.h (NVGMTLFrameGen.m). */
 #import "NVGMTLInternal.h"
 #import "NVGMTLTextures.h"
 #import <MetalFX/MetalFX.h>
