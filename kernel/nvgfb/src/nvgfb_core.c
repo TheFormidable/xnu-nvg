@@ -804,7 +804,9 @@ static void xform_decorate(const struct nvgfb_dev *d, struct NvKmsKapiRequestedM
             hc->modeSetConfig.hdrInfoFrame.eotf = d->hdr_on ? NVKMS_INFOFRAME_EOTF_ST2084 : NVKMS_INFOFRAME_EOTF_SDR_GAMMA;
             if (d->hdr_on) cp(&hc->modeSetConfig.hdrInfoFrame.staticMetadata, &d->hdr_md, sizeof d->hdr_md);
             hc->modeSetConfig.colorimetry = d->hdr_on ? NVKMS_OUTPUT_COLORIMETRY_BT2100 : NVKMS_OUTPUT_COLORIMETRY_DEFAULT;
-            hc->modeSetConfig.postcompColorPassthrough = d->hdr_on ? NV_TRUE : NV_FALSE;   /* PQ pixels untouched */
+            /* never post-composition passthrough: NVKMS only takes it with precomp passthrough, no scaling and no hardware
+             * cursor (ValidateColorPassthroughFlipState) and refused every HDR10 mode set because of it (K1 reinicio27) */
+            hc->modeSetConfig.postcompColorPassthrough = NV_FALSE;
             if (d->hdr_on) {
                 if (!hc->modeSetConfig.colorBpc) hc->modeSetConfig.colorBpc = NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_10;
                 hc->modeSetConfig.olut.enabled = NV_FALSE;   /* no gamma ramp on PQ content */

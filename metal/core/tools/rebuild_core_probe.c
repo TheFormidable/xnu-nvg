@@ -8,7 +8,12 @@
  * no longer the order of their addresses), where every CPU pointer taken before the loss must still be its buffer's
  * after each of two rebuilds (the facade's cpu_hold; --no-hold runs without it, as before it existed: pointers end up on
  * another buffer's pages and the probe says how many).
+ * And with what a window's contents are in WindowServer: three no-copy buffers over the app's own pages and a texture
+ * straight over one. After each rebuild the GPU must read the app's pages through them again (what the app wrote after
+ * the loss too), and with capture replay their GPU addresses must be the same ones (NVG_NOCOPY_REPLAY=0 in the
+ * environment imports them plain: the addresses move, which is refused only for an address the app holds).
  * usage: rebuild_core_probe [--runtime PATH] [--no-hold]     Linux (lavapipe, no capture replay): addresses move, NVG_RECOVER_TEST=1
+ * It has no --help: any other argument runs it whole.
  * Mac build (from the repo root):
  *   cc -arch x86_64 -std=gnu11 -O1 -I VULKAN_INCLUDE -I include -I metal/core metal/core/tools/rebuild_core_probe.c \
  *      metal/core/nvg_device.c metal/core/nvg_queue.c metal/core/nvg_exec.c metal/core/nvg_rules.c metal/core/nvg_sparse.c \
@@ -46,6 +51,43 @@ static int run(struct nvg_cmd *c)
     return ok;
 }
 static uint32_t px(uint32_t x, uint32_t y, uint32_t salt) { return x | y << 8 | salt << 24; }
+
+/* the no-copy imports after rebuild `round` (1, 2): addresses kept, and the GPU reads the app's pages through each
+ * buffer and through the texture over the last one */
+enum { NC = 3, NCLEN = 65536 };
+static int nocopy_round(struct nvg_device *d, struct nvg_cq *q, unsigned round, uint8_t **mem, struct nvg_buffer **nb, VkDeviceAddress *at,
+                        int replay, struct nvg_texture *nt, struct nvg_buffer *out)
+{
+    char why[256];
+    int kept = 0, gpu = 1, cpu = 1;
+    for (int i = 0; i < NC; i++) {
+        kept += nb[i]->address == at[i];
+        if (nb[i]->address != at[i]) printf("info rebuild %u: no-copy %d moved 0x%llx -> 0x%llx\n", round, i, (unsigned long long)at[i], (unsigned long long)nb[i]->address);
+        at[i] = nb[i]->address;
+        cpu &= nb[i]->contents == mem[i] && nb[i]->buffer != VK_NULL_HANDLE;
+        mem[i][7 + round] ^= 0x5a;   /* the app goes on writing its pages */
+        memset(out->contents, 0, 16384);
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        gpu &= c && !nvg_blit_copy_buffer(c, nb[i], NCLEN - 16384, out, 0, 16384) && run(c) && !memcmp(out->contents, mem[i] + NCLEN - 16384, 16384);
+        c = nvg_cmd_create(d, q);
+        gpu &= c && !nvg_blit_copy_buffer(c, nb[i], 0, out, 0, 16384) && run(c) && !memcmp(out->contents, mem[i], 16384);
+    }
+    if (replay) CHECK(kept == NC, "rebuild %u: the %d no-copy buffers at the same GPU addresses (%d kept)", round, NC, kept);
+    else printf("info rebuild %u: %d of %d no-copy GPU addresses kept (imported plain)\n", round, kept, NC);
+    CHECK(cpu && gpu, "rebuild %u: the GPU reads the app's pages through the no-copy buffers, what it wrote after the loss too", round);
+    if (nt) {
+        uint32_t o0[3] = { 0, 0, 0 }, sz[3] = { 64, 16, 1 };
+        uint8_t back[4096];
+        const int rd = nvg_texture_read(d, nt, 0, 0, o0, sz, back, 256, 0, why, sizeof why);
+        memset(out->contents, 0, 4096);
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        if (c) nvg_blit_texture_to_buffer(c, nt, 0, 0, o0, sz, out, 0, 256, 0);
+        const int ok = c && run(c);
+        CHECK(!rd && !memcmp(back, mem[NC - 1], 4096) && ok && !memcmp(out->contents, mem[NC - 1], 4096),
+              "rebuild %u: the texture over a no-copy import shows the app's pages (%s)", round, rd ? why : "ok");
+    }
+    return kept == NC;
+}
 
 int main(int argc, char **argv)
 {
@@ -143,6 +185,37 @@ int main(int argc, char **argv)
         for (uint32_t k = 0; k < 4096; k++) chp[i][k] = (uint32_t)(i + 1) * 1000003u + k;
         printf("info buffer %d: %llu MiB at CPU %p\n", i, (unsigned long long)(chlen[i] >> 20), (void *)chp[i]);
     }
+    /* the app's own pages, imported without a copy */
+    uint8_t *ncm[NC] = { NULL, NULL, NULL };
+    struct nvg_buffer *ncb[NC] = { NULL, NULL, NULL };
+    struct nvg_nocopy *ncn[NC] = { NULL, NULL, NULL };
+    VkDeviceAddress nca[NC] = { 0, 0, 0 };
+    struct nvg_texture *nct = NULL;
+    int nc = nvg_device_caps(d)->external_memory_host && nvg_device_caps(d)->host_pointer_alignment && NCLEN % nvg_device_caps(d)->host_pointer_alignment == 0;
+    int ncreplay = 1;
+    if (!nc) printf("info no-copy buffers skipped (no host memory import)\n");
+    for (int i = 0; nc && i < NC; i++) {
+        void *m = NULL;
+        if (posix_memalign(&m, (size_t)nvg_device_caps(d)->host_pointer_alignment, NCLEN)) m = NULL;
+        ncm[i] = m;
+        for (uint32_t k = 0; m && k < NCLEN; k++) ncm[i][k] = (uint8_t)(k * (7u + 2u * (unsigned)i) + (unsigned)i);
+        const int r = m ? nvg_args_buffer_nocopy(d, m, NCLEN, &ncb[i], &ncn[i], why, sizeof why) : -1;
+        CHECK(!r && ncb[i], "no-copy buffer %d over the app's pages (%s)", i, why);
+        if (r || !ncb[i]) { nc = 0; break; }
+        nca[i] = ncb[i]->address;
+        const uint64_t mcap = nvg_args_nocopy_capture(ncn[i]);
+        ncreplay &= ncb[i]->capture != 0 || mcap != 0;
+        printf("info no-copy %d: CPU %p GPU 0x%llx, capture addresses: buffer 0x%llx, memory 0x%llx (%s)\n", i, m, (unsigned long long)nca[i],
+               (unsigned long long)ncb[i]->capture, (unsigned long long)mcap, ncb[i]->capture || mcap ? "with capture replay" : "plain");
+    }
+    if (nc) {
+        struct nvg_texture_desc nd = { NVG_TEX_2D, 80 /* BGRA8Unorm */, 64, 16, 1, 1, 1, 1, NVG_TEX_USAGE_READ | (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS,
+                                       NVG_STORAGE_SHARED, 0 };
+        const int r = nvg_texture_create_on_buffer_ex(d, &nd, ncb[NC - 1], 0, 256, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, &nct, why, sizeof why);
+        CHECK(!r && nct, "texture straight over a no-copy import (%s)", why);
+        const int can = nvg_device_rebuild_check(d, why, sizeof why);
+        CHECK(!can, "no-copy buffers do not hold the rebuild back (%s)", why);
+    }
     const VkDeviceAddress a_sh = sh->address, a_pv = pv->address;
     void *const p_sh = sh->contents;
     const uint64_t sid = smp ? smp->id : 0;
@@ -188,6 +261,11 @@ int main(int argc, char **argv)
         else printf("info rebuild %u: %d of %d CPU pointers moved (no cpu_rebind)\n", 0u + 1, moved, CH);
         if (!moved) CHECK(!wrong && gpu, "rebuild %u: their bytes kept, and what the app writes through them is what the GPU reads", 0u + 1);
     }
+    const int nckept = nc && nocopy_round(d, q, 1, ncm, ncb, nca, ncreplay && d->recover == 1, nct, out);
+    /* an address the app keeps (gpuAddress, an argument buffer): it must survive too, which only capture replay gives
+     * (named here only once the first rebuild has shown it does: a named address that moves fails the rebuild).
+     * Imported plain, the rebuild is refused beforehand instead (checked at the end: not before this second rebuild). */
+    if (nckept && ncreplay && d->recover == 1) nvg_buffer_name_address(ncb[0]);
     /* a second loss: the imports are exported again */
     nvg_device_mark_lost(d);
     const int rb2 = nvg_device_rebuild(d, why, sizeof why);
@@ -217,6 +295,14 @@ int main(int argc, char **argv)
         else printf("info rebuild %u: %d of %d CPU pointers moved (no cpu_rebind)\n", 1u + 1, moved, CH);
         if (!moved) CHECK(!wrong && gpu, "rebuild %u: their bytes kept, and what the app writes through them is what the GPU reads", 1u + 1);
     }
+    if (nc) (void)nocopy_round(d, q, 2, ncm, ncb, nca, ncreplay && d->recover == 1, nct, out);
+    if (nc && d->recover == 1 && !ncreplay) {
+        nvg_buffer_name_address(ncb[0]);
+        const int can = nvg_device_rebuild_check(d, why, sizeof why);
+        CHECK(can && strstr(why, "no-copy"), "imported plain, an address the app holds refuses the rebuild beforehand (%s)", why);
+    }
+    if (nct) nvg_texture_destroy(d, nct);
+    for (int i = 0; i < NC; i++) if (ncb[i]) nvg_args_nocopy_destroy(d, ncb[i], ncn[i], free, ncm[i]); else free(ncm[i]);
     for (int i = 0; i < CH; i++) nvg_buffer_destroy(d, ch[i]);
     nvg_sampler_destroy(d, smp);
     nvg_texture_destroy(d, ts); nvg_texture_destroy(d, tp);

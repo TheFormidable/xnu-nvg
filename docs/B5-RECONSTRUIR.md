@@ -20,7 +20,7 @@ así que se rehace por encima.
 | C2 | `nvg_device_rebuild`: puerta (sin command buffers abiertos, `can` de cada paquete), fds, destruir viejo, dispositivo nuevo, reimportar `rmem`, buffers, chunks, kernels (variantes se rehacen al usarse), pq/cq con timelines que siguen | hecho (nube, test_device) |
 | P sync | Eventos/contadores rehechos en su valor; evento compartido con otro proceso ⇒ sigue perdido | hecho (test_sync) |
 | P texturas | Imágenes propias rehechas sobre la memoria importada (vistas, texel, lineales sobre buffer); importes ⇒ su dueño (`nvg_tex_rebind`); paginador activo ⇒ rechazo | hecho (test_textures) |
-| P samplers/heap | Samplers con el mismo índice; heap set 2 rehecho con los mismos índices (libres con placeholders); buffers sin copia de la app ⇒ rechazo | hecho (test_textures) |
+| P samplers/heap | Samplers con el mismo índice; heap set 2 rehecho con los mismos índices (libres con placeholders); buffers sin copia de la app importados otra vez (25-dic, ver abajo) | hecho (test_textures) |
 | P render | Pipelines registradas (variantes se rehacen en el siguiente draw), pools de segmentos y consultas de CB retenidos | hecho (test_render, también NVG_MESH=1) |
 | P present | Planos IOSurface reimportados (nueva concesión NVGA, misma reserva), imagen exacta rehecha; ruta de copia rehecha; cachés y páginas de la ruta CPU sueltas; buffer de la app sobre un plano ⇒ rechazo | hecho (test_present, memoria NVGA en 2.º dispositivo) |
 | P rt | Estructuras de aceleración vivas ⇒ rechazo (builds del dispositivo perdido); pools de CB retenidos | hecho (test_rt) |
@@ -69,4 +69,36 @@ Riesgos que quedan, sin arreglo (no se pueden cerrar sin la tarjeta o sin redise
 - Detectar la pérdida tarda unos 12 s (el RM agota su espera) con la pantalla parada; no depende de nosotros.
 - Validado en la tarjeta solo con sondas de un hilo. Sin fallo provocado se puede repetir con
   `metal/core/tools/rebuild_core_probe.c` (ahora con memorias liberadas y vueltas a pedir; `--no-hold` enseña el fallo).
+
+## Prueba en WindowServer del 25-dic (reinicio27) y buffers sin copia
+Isaac lanzó `recuperacion.sh probar` con `NVG_RECOVER=1` leído por WindowServer. La comprobación previa no provocó el
+fallo y la pantalla siguió igual: «411 no-copy buffers over host pages». Texturas, render, sincronización y pantalla
+pasaron su comprobación; ese era el único rechazo que se vio (la comprobación paraba en el primero; ahora dice todos).
+Son las páginas de las apps que el escritorio usa sin copiar (`newBufferWithBytesNoCopy`, `newTextureWithBytesNoCopy`:
+el contenido de las ventanas). Antes cualquier buffer así vivo rechazaba la reconstrucción.
+
+Ahora (`metal/core/nvg_args.c`, «B5: the app's no-copy buffers on a rebuilt device»):
+- Las páginas son de la app y no se mueven: solo se pierden su importación y el buffer. `detach` libera cada
+  importación, `attach` importa las mismas páginas y rehace el buffer, y `finish` hace que el paquete de texturas rehaga
+  las imágenes que estaban sobre una importación (`nvg_tex_rebind_memory`).
+- Dirección de GPU: en modo recover la importación y el buffer se piden con capture replay; si el driver lo acepta para
+  páginas de host, la dirección se conserva. Si lo rechaza (se pregunta una vez por proceso) o con
+  `NVG_NOCOPY_REPLAY=0`, se importa como antes y la dirección cambia al reconstruir: nada del dispositivo la guarda
+  (los enlaces se escriben por command buffer), así que solo importa para una dirección que alguien conserva
+  (`gpuAddress` leído por la app, un argument buffer, un indirect command buffer: `address_named`). Solo ese caso,
+  sin capture replay, sigue rechazando la reconstrucción.
+- Crear y soltar buffers sin copia pasa por la compuerta.
+- En la nube: `test_textures` 767/0 (buffer sin copia, textura sobre otra importación, dos reconstrucciones, lo que la
+  app escribe después de la pérdida) y `rebuild_core_probe` 30/0.
+- **En la tarjeta (RTX 5050, reinicio27, runtime instalado, sin fallo provocado, `k1-results/b5-nocopy-20261225`)**:
+  `rebuild_core_probe` 39/39 con capture replay (4f729f9cd): el driver da la dirección de captura en la memoria
+  (la del buffer es 0), y los tres buffers sin copia vuelven a su misma dirección de GPU en las dos reconstrucciones,
+  también el que tiene la dirección «nombrada»; la GPU lee las páginas de la app por ellos y por la textura.
+  Con `NVG_NOCOPY_REPLAY=0`, 38/38: las direcciones cambian y todo lo demás igual. 0 Xid.
+  **WindowServer con fallo real sigue sin validar físicamente.**
+
+Medido también (línea «device rebuilt», «handle values seen before»): el driver no volvió a dar valores de handle de un
+dispositivo anterior (0 en la tarjeta y en lavapipe, sonda de 6 memorias). Importa porque la tabla `rmem` busca por
+clave (el handle del primer dispositivo) y un handle nuevo con el valor de una clave viva se confundiría con ella; sin
+medir en un proceso largo.
 

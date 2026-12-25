@@ -159,6 +159,8 @@ int nvg_args_draw_indirect_n(struct nvg_cmd *c, VkCommandBuffer cb, const struct
 struct nvg_nocopy;
 /* B5: the nocopy is a package's own (dropped and made again by it on a rebuild), not the app's */
 void nvg_args_nocopy_internal(struct nvg_device *d, struct nvg_nocopy *nc);
+/* B5: the import's opaque capture address (0: none; the buffer's own is nvg_buffer.capture) */
+uint64_t nvg_args_nocopy_capture(const struct nvg_nocopy *nc);
 int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struct nvg_buffer **out, struct nvg_nocopy **nc,
                            char *why, size_t why_len);
 /* Destroys the buffer, then, once the GPU finished with it, frees the import and runs done(ctx) (Metal's deallocator,

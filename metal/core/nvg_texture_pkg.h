@@ -129,6 +129,8 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
 void nvg_tex_on_release(struct nvg_texture *t, void (*fn)(struct nvg_device *, void *), void *arg);
 /* B5: a texture on an import its owner made again on the rebuilt device: its image and views on the new memory */
 int nvg_tex_rebind(struct nvg_device *d, struct nvg_texture *t, VkDeviceMemory memory);
+/* every pending root that was bound to the import `was` (its handle on the lost device), on its new handle */
+int nvg_tex_rebind_memory(struct nvg_device *d, uint64_t was, VkDeviceMemory memory);
 
 /* ---- command buffer references ------------------------------------------------------------------------------------- */
 struct nvg_cmd;

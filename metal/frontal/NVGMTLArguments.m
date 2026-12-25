@@ -74,7 +74,8 @@ static void run_deallocator(void *x)
 - (id<MTLDevice>)device { return _device; }
 - (NSUInteger)length { return (NSUInteger)_b->length; }
 - (void *)contents { return _b->contents; }
-- (uint64_t)gpuAddress { return _b->address; }
+/* B5: an address read here may be kept (the app's own tables, an argument buffer): a rebuild may not move it */
+- (uint64_t)gpuAddress { nvg_buffer_name_address(_b); return _b->address; }
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _b->rid; return r; }
 - (MTLResourceOptions)resourceOptions { return _options; }
 - (MTLStorageMode)storageMode { return (MTLStorageMode)((_options & MTLResourceStorageModeMask) >> MTLResourceStorageModeShift); }

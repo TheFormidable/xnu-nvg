@@ -1377,6 +1377,12 @@ static void rebuild(struct nvg_device *d0, struct nvg_cq *q0)
     CHECK(nvg_buffer_create(d, 16 * 16 * 4, NVG_STORAGE_SHARED, &out) == 0);
     struct nvg_texture *v = NULL, *lt = NULL;
     struct nvg_sampler *smp = NULL;
+#ifdef TEST_WITH_ARGS
+    uint8_t *nmem = NULL, *tmem = NULL;
+    struct nvg_buffer *nb = NULL, *tb = NULL, *nout = NULL;
+    struct nvg_nocopy *nnc = NULL, *tnc = NULL;
+    struct nvg_texture *nt = NULL;
+#endif
     if (!pt || !st || !lb || !out) goto done;
     uint32_t o0[3] = { 0, 0, 0 }, s4[3] = { 4, 4, 1 }, s8[3] = { 8, 8, 1 };
     /* contents before the loss: Private through the GPU, Shared, a level and slice of a view */
@@ -1404,6 +1410,29 @@ static void rebuild(struct nvg_device *d0, struct nvg_cq *q0)
     const uint64_t sid = smp ? smp->id : 0;
     const VkImageView pview = pt->view;
     const nvg_rid prid = pt->rid;
+#ifdef TEST_WITH_ARGS
+    /* the app's own pages imported without a copy (what a window's contents are in WindowServer): a buffer, and a
+     * texture straight over a second import. Neither holds the rebuild back; both are imported again. */
+    const struct nvg_device_caps *caps = nvg_device_caps(d);
+    const size_t pal = caps->external_memory_host ? (size_t)caps->host_pointer_alignment : 0;
+    const size_t nlen = pal ? (4096 + pal - 1) / pal * pal : 0;
+    if (pal) {
+        nmem = aligned_alloc(pal, nlen); tmem = aligned_alloc(pal, nlen);
+        CHECK(nmem && tmem);
+        for (size_t k = 0; nmem && tmem && k < nlen; k++) { nmem[k] = (uint8_t)(k * 7u + 1); tmem[k] = (uint8_t)(k * 29u + 3); }
+        CHECK(nvg_buffer_create(d, 4096, NVG_STORAGE_SHARED, &nout) == 0 && nout);
+        if (nmem && tmem) {
+            CHECK(nvg_args_buffer_nocopy(d, nmem, nlen, &nb, &nnc, why, sizeof why) == 0 && nb);
+            CHECK(nvg_args_buffer_nocopy(d, tmem, nlen, &tb, &tnc, why, sizeof why) == 0 && tb);
+        }
+        struct nvg_texture_desc nd = desc2(NVG_TEX_2D, BGRA8, 64, 16, 1, 1, 1, NVG_TEX_USAGE_READ | (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS, NVG_STORAGE_SHARED);
+        if (tb) CHECK(nvg_texture_create_on_buffer_ex(d, &nd, tb, 0, 256, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, &nt, why, sizeof why) == 0 && nt);
+        if (nb) nvg_buffer_name_address(nb);   /* an address the app keeps: the test mode moves every address, so it is not refused */
+        const int can = nvg_device_rebuild_check(d, why, sizeof why);
+        if (can) fprintf(stderr, "  rebuild check: %s\n", why);
+        CHECK(can == 0);
+    } else printf("test_textures: rebuild without no-copy buffers (no external_memory_host)\n");
+#endif
     /* the loss and the rebuild */
     nvg_pq_test_lose(nvg_device_queue(d));
     const uint32_t gen = nvg_device_generation(d);
@@ -1460,7 +1489,49 @@ static void rebuild(struct nvg_device *d0, struct nvg_cq *q0)
     CHECK(nvg_args_heap_set(d) != VK_NULL_HANDLE && nvg_args_heap_info(d).ok);
 #endif
     CHECK(nvg_device_rebuild(d, why, sizeof why) == 1);
+#ifdef TEST_WITH_ARGS
+    /* the no-copy imports after the rebuild, and after a second one: the GPU reads the app's pages through the buffer
+     * (what the app writes after the loss too) and through the texture over the other import */
+    for (int round = 0; nb && nt && nout && round < 2; round++) {
+        if (round) {
+            nvg_pq_test_lose(nvg_device_queue(d));
+            const int rb2 = nvg_device_rebuild(d, why, sizeof why);
+            if (rb2) fprintf(stderr, "  second rebuild: %s\n", why);
+            CHECK(rb2 == 0);
+            if (rb2) break;
+        }
+        CHECK(nb->buffer && nb->contents == nmem && tb->buffer);
+        nmem[5 + round] ^= 0x55; tmem[9 + round] ^= 0x33;   /* the app goes on writing its pages */
+        struct nvg_cmd *c = nvg_cmd_create(d, q);
+        CHECK(c != NULL);
+        if (!c) break;
+        memset(nout->contents, 0, 4096);
+        nvg_blit_copy_buffer(c, nb, 0, nout, 0, 4096);
+        if (run(c)) CHECK(!memcmp(nout->contents, nmem, 4096));
+        uint32_t s64[3] = { 64, 16, 1 };
+        c = nvg_cmd_create(d, q);
+        CHECK(c != NULL);
+        if (!c) break;
+        memset(nout->contents, 0, 4096);
+        nvg_blit_texture_to_buffer(c, nt, 0, 0, o0, s64, nout, 0, 256, 0);
+        if (run(c)) CHECK(!memcmp(nout->contents, tmem, 4096));
+        uint8_t cpu[4096];
+        CHECK(nvg_texture_read(d, nt, 0, 0, o0, s64, cpu, 256, 0, why, sizeof why) == 0 && !memcmp(cpu, tmem, 4096));
+    }
+#endif
 done:
+#ifdef TEST_WITH_ARGS
+    if (nt) nvg_texture_destroy(d, nt);
+    if (nout) nvg_buffer_destroy(d, nout);
+    {
+        ((PFN_vkDeviceWaitIdle)nvg_device_gdpa(d)(nvg_device_vk(d), "vkDeviceWaitIdle"))(nvg_device_vk(d));
+        const int before = nocopy_done;
+        if (nb) nvg_args_nocopy_destroy(d, nb, nnc, nocopy_free, nmem); else free(nmem);
+        if (tb) nvg_args_nocopy_destroy(d, tb, tnc, nocopy_free, tmem); else free(tmem);
+        nvg_device_collect(d);
+        CHECK(nocopy_done == before + (nb != NULL) + (tb != NULL));   /* the app gets its pages back, once each */
+    }
+#endif
     if (smp) nvg_sampler_destroy(d, smp);
     if (lt) nvg_texture_destroy(d, lt);
     if (v) nvg_texture_destroy(d, v);
