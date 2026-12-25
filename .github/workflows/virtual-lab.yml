@@ -4,12 +4,10 @@ on:
   push:
     paths:
       - "virtual_lab/**"
-      - "docs/historico/VIRTUAL-LAB.md"
       - ".github/workflows/virtual-lab.yml"
   pull_request:
     paths:
       - "virtual_lab/**"
-      - "docs/historico/VIRTUAL-LAB.md"
       - ".github/workflows/virtual-lab.yml"
   workflow_dispatch:
 

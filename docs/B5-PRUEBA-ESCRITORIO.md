@@ -56,17 +56,3 @@ sed -i '' '/^NVG_RECOVER=1$/d' /Users/Shared/xnu-nvg/env.txt; sudo rm -f /Users/
 ```
 
 El bundle anterior se repone con `sudo metal/install/nvgmetal_install.sh install <bundle anterior>` y un reinicio.
-
-## reinicio16 (bundle ya armado en el Mac)
-
-`~/xnu-nvg-work/b5/NVGMetal-pb1-r16.bundle`: lo instalado (2f2018ea) más solo el fallo a petición, firmado B2. Activar:
-
-```sh
-cd ~/xnu-nvg-work/wt-pb1r16 && sudo metal/install/nvgmetal_install.sh install ~/xnu-nvg-work/b5/NVGMetal-pb1-r16.bundle && printf '\nNVG_RECOVER=1\n' >> /Users/Shared/xnu-nvg/env.txt && mkdir -p /Users/Shared/xnu-nvg/live && sudo reboot
-```
-
-Provocar el fallo: el comando del apartado 2. Vuelta atrás (deja el NVGMetal de reinicio16):
-
-```sh
-sed -i '' '/^NVG_RECOVER=1$/d' /Users/Shared/xnu-nvg/env.txt; sudo rm -f /Users/Shared/xnu-nvg/live/FAULT_TEST-WindowServer; cd ~/xnu-nvg-work/wt-pb1r16 && sudo metal/install/nvgmetal_install.sh restore && sudo reboot
-```

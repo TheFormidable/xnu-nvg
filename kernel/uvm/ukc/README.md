@@ -5,7 +5,7 @@ ukc deja compilar y ejecutar el `nvidia-uvm` NVIDIA del tag seleccionado (620.85
 XNU del RM (`kernel/xnu/include/nvxnu_kpi.h`). Está escrita desde cero a partir del comportamiento documentado de la
 API del núcleo Linux. No lleva código GPL ni nada del `lkc` de la referencia. Licencia Apache-2.0.
 
-Plan y decisiones: `docs/historico/diseno/K-UVM-nvgrm.md` (opción A, §4 y §8).
+Plan y decisiones: `2508c38b:docs/historico/diseno/K-UVM-nvgrm.md` (opción A, §4 y §8).
 
 ## API incorporada para 620.85.02
 

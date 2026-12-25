@@ -1,8 +1,8 @@
 # NVGMetal, paquete 4: presentación
 
 Texturas sobre IOSurface, drawables de `CAMetalLayer` y `presentDrawable`, con las superficies y los holds de
-NVGAccelerator. Diseño: `docs/historico/diseno/05-iosurface-presentacion.md`. Lado del kernel:
-`docs/historico/diseno/NVGA-A4-superficies.md`.
+NVGAccelerator. Diseño: `2508c38b:docs/historico/diseno/05-iosurface-presentacion.md`. Lado del kernel:
+`2508c38b:docs/historico/diseno/NVGA-A4-superficies.md`.
 
 ## Qué ofrece
 

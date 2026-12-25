@@ -2,6 +2,12 @@
 
 Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los cambios que se notan. El detalle está en los commits y en `k1-results/`.
 
+Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
+
+## 2026-12-25
+
+- Auditoría de la documentación: se borraron `docs/historico/` (planes, diseños e inventarios superados) y el análisis del cuelgue de audio ya resuelto; la auditoría y los comportamientos de la referencia quedan solo con lo abierto. Todo sigue en el historial de git.
+
 ## 23-dic-2026: CUDA para otros motores (sin reinicio)
 
 - `tools/xnvg-cuda`: un comando prepara el compilador y el toolkit CUDA, y otro compila un proyecto CMake con CUDA sin cambiarlo. Compilar no pide tarjeta ni driver.
@@ -75,7 +81,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - Nueva guía [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md).
 - Conocido: activar el audio HDMI (NMHDA) colgó el Mac (08:27Z); queda para reinicio18 y sale de la v0.1.0.
 - Conocido: Terminal a veces no redibuja; reproducido con `tools/f4sonda` (8/8), arreglo 09917926 sin instalar.
-- [docs/PENDIENTES.md](docs/PENDIENTES.md) y [docs/historico/DECISIONES-22DIC.md](docs/historico/DECISIONES-22DIC.md) recogen lo que falta y lo decidido.
+- [docs/PENDIENTES.md](docs/PENDIENTES.md) y docs/historico/DECISIONES-22DIC.md recogen lo que falta y lo decidido.
 - Historial del repositorio reescrito para quitar capturas de escritorio: hay que clonar de nuevo y nunca fusionar el historial viejo.
 
 ## 22-dic-2026: reinicio16
@@ -332,7 +338,7 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 - GL de NVIDIA en todo el sistema, con Firefox incluido.
 - Rotación.
 - Vídeo de Angry Birds sin negro.
-- Detalle en [docs/historico/ESTADO-13-15DIC.md](docs/historico/ESTADO-13-15DIC.md).
+- Detalle en docs/historico/ESTADO-13-15DIC.md.
 
 ## 13-14-dic-2026
 - Escritorio acelerado estable.

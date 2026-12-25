@@ -224,7 +224,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 ## 5. Pruebas
 
 - **CI de host** (`.github/workflows/host-tests.yml`, Linux, sin GPU): ABI y runtime, `nvg-core` de NVGMetal, NVGA (núcleo, RM, vtables), NVGFB contra las cabeceras KAPI, `ukc` con ASan/UBSan, UVM y conformidad de la capa XNU contra el RM real como Mach-O. En local: `bash kernel/accel/host/run_host.sh`, `bash kernel/nvgfb/host/run_host_tests.sh <ogkm> <out>`, `sh metal/core/test_core.sh`, `bash tools/build-independent.sh test`.
-- **Virtual Lab** ([docs/historico/VIRTUAL-LAB.md](docs/historico/VIRTUAL-LAB.md), `.github/workflows/virtual-lab.yml`): simulaciones host-side etiquetadas `SIMULATED` para ciclo RM/GSP, presupuesto VRAM, UVM sintético, fences y diez rutas de fallo. No accede a hardware y nunca cuenta como prueba K1.
+- **Virtual Lab** (`.github/workflows/virtual-lab.yml`): simulaciones host-side etiquetadas `SIMULATED` para ciclo RM/GSP, presupuesto VRAM, UVM sintético, fences y diez rutas de fallo. No accede a hardware y nunca cuenta como prueba K1.
 - **En la tarjeta** (solo K1): `tools/tanda_final.sh pruebas` (`tools/tanda/NN-*.sh`, una línea `CHECK PASS|FAIL|SKIP` por función en `k1-results/tanda-<fecha>/checks.txt`), `tools/k1_metaltest.sh` (MetalTest), `tools/k1_oracles.sh` (oráculos de layouts y teselación, atómicos), runners de `tools/cuinit/`, `kernel/k1/`. Los resultados quedan en [k1-results/](k1-results).
 - **Píxeles de apps reales** (en el Mac, con el cerrojo `~/xnu-nvg-work/.gpu-lock`): `tools/pixeles/apps_pixeles.sh [escenas]` deja `k1-results/pixeles-<fecha>/checks.txt` ([tools/pixeles/README.md](tools/pixeles/README.md)). Test de host: `sh tools/pixeles/test_pixeles.sh`.
 - **Medición** (`tools/medicion`, [README](tools/medicion/README.md)): `nvg-gpu` lee el NVML de NVIDIA (potencia, relojes, temperatura), y hay herramientas de FPS, pipelines, eventos, VT, GL y VRAM con llama.cpp. Se compilan con `tools/medicion/compilar.sh`.
@@ -247,7 +247,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 | `tools/` | build e instalador (`xnvg`), arranques (`reinicio.sh`), tandas, pruebas y CUDA (`xnvg-cuda`) |
 | `virtual_lab/` | simulador host-side de contratos PCI/RM/GSP/UVM, VRAM sintética e inyección de fallos (solo SIMULATED) |
 | `k1-results/` | datos de los arranques K1 |
-| `docs/` | documentación vigente; `docs/historico/` = stages y planes superados (índice en [docs/INDICE.md](docs/INDICE.md)) |
+| `docs/` | documentación vigente; índice en [docs/INDICE.md](docs/INDICE.md) |
 
 ## 7. Documentación
 
@@ -260,7 +260,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 - CUDA: [docs/CUDA-UVM.md](docs/CUDA-UVM.md).
 - Norma de adaptar sin reimplementar: [docs/ADAPTADORES.md](docs/ADAPTADORES.md).
 
-Lo superado está en [docs/historico/](docs/historico/README.md).
+Lo superado está en el historial de git ([cómo verlo](docs/INDICE.md#histórico)).
 
 ## 8. Reglas del proyecto
 

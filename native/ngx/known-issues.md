@@ -4,7 +4,7 @@
 
 **Estado:** corregida y validada físicamente (2026-12-04). El `fork` de `LaunchNGXUpdater` (core+0xaa562) recibe un
 hijo real (`nvg-exec-child`, `posix_spawn`) que intenta el `execvp` y escribe el errno en el pipe como el hijo de Linux;
-NGX sigue su camino normal y cierra el pipe. Detalle y desensamblado: [docs/historico/diseno/launch-ngx-updater.md](../../docs/historico/diseno/launch-ngx-updater.md).
+NGX sigue su camino normal y cierra el pipe. Detalle y desensamblado: 2508c38b:docs/historico/diseno/launch-ngx-updater.md.
 No se parchea la librería de NVIDIA.
 
 **Validación física (k1leak1, 12.º arranque K1 sobre NVGRM, RTX 5050, `tools/cuinit/cuinit.sh k1leak1 3479
@@ -38,7 +38,7 @@ Sockets (5), `rm_live` (58) e hilos (3) se mantienen estables. Es la misma fuga,
 
 **Corrección (antes backlog b).** `native/fork_exec_bridge.c` reconoce solo ese sitio (dirección de retorno dentro
 del módulo con la SHA-256 verificada) y no ejecuta código del invitado en el hijo: ver
-[docs/historico/diseno/launch-ngx-updater.md](../../docs/historico/diseno/launch-ngx-updater.md). Cualquier otro `fork` del invitado se sigue rechazando igual.
+2508c38b:docs/historico/diseno/launch-ngx-updater.md. Cualquier otro `fork` del invitado se sigue rechazando igual.
 
 ## 2. DLSS UltraQuality no disponible
 

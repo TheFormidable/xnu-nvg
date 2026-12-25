@@ -76,4 +76,3 @@ cd ~/xnu-nvg-work/wt-diario && tools/tanda_final.sh pruebas </dev/null
 - Audio HDMI real.
 - Metal 4 (solo existe en macOS 26).
 
-La guía anterior, con las fases A–D del 15-dic, está en [historico/K1-PLAN-15DIC.md](historico/K1-PLAN-15DIC.md).

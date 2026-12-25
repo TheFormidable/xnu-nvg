@@ -1,7 +1,7 @@
 # Pendientes (24-dic-2026)
 
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
-decisiones en [DECISIONES-22DIC.md](historico/DECISIONES-22DIC.md) y la lista antigua en [historico/PENDIENTES.md](historico/PENDIENTES.md).
+decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
 Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/1/12, 0 Xid. CUDA y motores reanudados (Isaac, 25-dic).
 

@@ -1,6 +1,6 @@
 # NVGAudio: audio HDMI / DisplayPort (diseño y estado)
 
-> **Estado (24-dic-2026):** el sonido por HDMI **funciona** en reinicio26 con NMHDA (INTx), activado por pasos con `tools/pruebas/audio.sh`; el encendido automático va en el paquete siguiente, sin validar. El cuelgue del 22-dic está en [AUDIO-01](AUDIO-01-cuelgue.md).
+> **Estado (24-dic-2026):** el sonido por HDMI **funciona** en reinicio26 con NMHDA (INTx), activado por pasos con `tools/pruebas/audio.sh`; el encendido automático va en el paquete siguiente, sin validar. El cuelgue del 22-dic no se repite con INTx.
 
 Diseño del 10-dic (nuestra parte: ELD y energía de la función 1). Licencia: Apache-2.0, escrito desde las especificaciones
 públicas (VESA E-EDID, CTA-861, ELD de Intel HDA). El estado medido está en §5.

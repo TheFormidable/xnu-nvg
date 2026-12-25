@@ -94,7 +94,7 @@ luego destruye dispatcher y, salvo `b+0x115`, el `LoweredOutput`.
 
 ## Ronda 2 (2026-12-03): arnés CPU, contrato y primer AIR → NVVM
 
-Detalle en [CONTRACT.md](CONTRACT.md) y [docs/historico/diseno/STELA-AUDIT.md](../../docs/historico/diseno/STELA-AUDIT.md).
+Detalle en [CONTRACT.md](CONTRACT.md) y 2508c38b:docs/historico/diseno/STELA-AUDIT.md.
 
 - Arnés CPU (`harness/`): SPIR-V (solo oráculo) → NVVM SOLID → **ucode Blackwell sm_120**
   con las libs originales en Linux x86-64, sin GPU. 29/31 shaders del corpus (incluidos los 9

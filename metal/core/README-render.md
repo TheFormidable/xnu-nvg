@@ -69,7 +69,7 @@ Pipelines de render, estado de profundidad y stencil, pases de render y el encod
 | texturas de profundidad y stencil distintas | Vulkan renderiza profundidad y stencil desde una imagen |
 | resolve de profundidad o stencil con filtro distinto de Sample0, resolve de formatos enteros | no medido |
 | formatos de vértice de 3 componentes de 8 o 16 bits | las features de vertex buffer del driver para ellos no están leídas |
-| memoria tile (tile size, imageblocks, threadgroup memory del pase), rasterization rate maps, posiciones de muestra programables, store action options | no soportado (ver `docs/historico/diseno/11-astc-sparse-tile.md`) |
+| memoria tile (tile size, imageblocks, threadgroup memory del pase), rasterization rate maps, posiciones de muestra programables, store action options | no soportado (ver `2508c38b:docs/historico/diseno/11-astc-sparse-tile.md`) |
 | amplificación de vértices > 1, pipelines de malla y de tile, `parallelRenderCommandEncoder` | aún no |
 | pipeline sin función de fragmento | `nvg_shader` construye vértice + fragmento: el fragmento da las salidas vivas y el gemelo |
 | stride dinámico (`attributeStride`) | aún no |

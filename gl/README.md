@@ -5,7 +5,7 @@
 - Lo usan todas las apps salvo los procesos del sistema; validado con Ajedrez, WebGL de Firefox y el proceso GPU de Firefox.
 - Se instala con `sudo gl/gld/nvggl/nvggl_install.sh install`, o con `tools/tanda_final.sh instalar`.
 - `NVGGL.apps` solo guarda las anulaciones, y `NVGGL_APPLE=1` deja un proceso en el GL de Apple.
-- La primera ruta, Mesa Zink, se quitó el 22-dic (su diseño está en [historico](../docs/historico/00-diseno-gl-zink.md)).
+- La primera ruta, Mesa Zink, se quitó el 22-dic (su diseño está en el historial de git).
 - Falta: medir el GL de Apple sobre NVGMetal (G3, el respaldo), y Retina 2x.
 
 | ruta | qué es |
