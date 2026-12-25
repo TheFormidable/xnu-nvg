@@ -16,16 +16,17 @@ Registro: `k1-results/reinicio27-post`.
 | Audio HDMI encendido solo | PASS |
 | Recuperación sin fallo provocado (`rebuild_core_probe`) | PASS 28/28 |
 | Ajustes → Pantallas con HDR | **FAIL** («Recopilando datos») |
-| Safari con GPU | **No verificado**: el paso `safari` falla, Preboot no deja escribir ahí |
+| Safari con GPU | **No verificado** y aparcado (Isaac, 25-dic): el paso `safari` falla, Preboot no deja escribir ahí |
 | Brave, desplazamiento con GPU (`k1-results/brave-fps-r27`) | 20 → 54 fps, sin Xid; cuadros negros sin comprobar |
 
-Falta: tanda de CUDA (visto bueno de Isaac para este arranque), recuperación con fallo real (solo con Isaac).
+CUDA: `vk-again` PASS; la tanda entera no se repitió. Recuperación con fallo real: **NO PROBADA** (411 buffers sin copia de WindowServer); queda activada.
 
 ## Qué irá en reinicio28
 
 | commit | qué | cómo se comprueba |
 |---|---|---|
 | `9f0c4266` | Pantallas con HDR: los modos del panel llevan Default y vuelve el 1080p60 (kext NVGFramebuffer) | Ajustes → Pantallas carga, hay 60 Hz y no se ve lavado |
+| pendiente | Recuperación: reconstruir con los buffers sin copia de WindowServer | `recuperacion.sh probar`, solo con Isaac |
 
 ## Instalar y volver
 
