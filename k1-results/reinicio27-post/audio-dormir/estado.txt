@@ -1,0 +1,21 @@
+Fri Dec 25 02:14:31 -05 2026
+boot: { sec = 1798180111, usec = 759569 } Fri Dec 25 01:28:31 2026
+2026-12-24 17:04:53 -0500 Sleep               	Entering Sleep state due to 'Software Sleep pid=163':TCPKeepAlive=active Using AC (Charge:0%) 11 secs   
+2026-12-24 17:05:04 -0500 DarkWake            	DarkWake from Normal Sleep [CDNP] : due to GP17 XHC0 XHC1/ Using AC (Charge:0%) 7 secs    
+2026-12-24 17:05:11 -0500 Wake                	DarkWake to FullWake from Normal Sleep [CDNVA] : due to UserActivity Assertion Using AC (Charge:0%) 218 secs  
+2026-12-24 17:08:49 -0500 Sleep               	Entering Sleep state due to 'Software Sleep pid=163':TCPKeepAlive=active Using AC (Charge:0%) 741 secs  
+2026-12-24 17:21:10 -0500 DarkWake            	DarkWake from Normal Sleep [CDNP] : due to GP17 XHC0 XHC1/ Using AC (Charge:0%) 5 secs    
+2026-12-24 17:21:15 -0500 Wake                	DarkWake to FullWake from Normal Sleep [CDNVA] : due to HID Activity Using AC (Charge:0%)           
+2026-12-25 02:12:36 -0500 Sleep               	Entering Sleep state due to 'Software Sleep pid=164':TCPKeepAlive=active Using AC (Charge:0%) 63 secs   
+2026-12-25 02:13:39 -0500 DarkWake            	DarkWake from Normal Sleep [CDNP] : due to GP17 XHC0 XHC1/ Using AC (Charge:0%) 11 secs   
+2026-12-25 02:13:50 -0500 Wake                	DarkWake to FullWake from Normal Sleep [CDNVA] : due to UserActivity Assertion Using AC (Charge:0%)           
+debug.nmhda_on: 4
+          Output Source: Digital Out
+
+        HDMI:
+
+          Default Output Device: Yes
+          Manufacturer: Apple Inc.
+          Output Channels: 2
+          Current SampleRate: 48000
+          Transport: HDMI
