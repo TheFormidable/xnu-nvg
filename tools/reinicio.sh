@@ -123,6 +123,12 @@ if [ -n "$REC" ]; then   # exactly one line, and live/ for the test's switch; no
   [ -d ${E%/*}/live ] || mkdir ${E%/*}/live 2>/dev/null || sudo mkdir -p ${E%/*}/live || die "live/"
 fi
 grep -q '^NVG_RECOVER=1$' $E 2>/dev/null && echo "env.txt: la recuperación queda activada (NVG_RECOVER=1)"
+# Black layers in WebKit apps (Strata, 25-dic): their graphics process cannot map NVGMetal, and with WebKit's accelerated
+# drawing on the page's background shows empty. Off for every app of this user; a workaround, not the driver fix.
+# Read at each app's start. Undo: defaults delete -g WebKitDebugAcceleratedDrawingEnabled
+if [ $N = $NUEVO ]; then
+  defaults write -g WebKitDebugAcceleratedDrawingEnabled -bool false && echo "WebKit: dibujo acelerado apagado (cuadros negros)"
+else defaults delete -g WebKitDebugAcceleratedDrawingEnabled 2>/dev/null || true; fi
 echo "Comprobando lo instalado..."
 mnt || die "la USB ya no está montada"
 sums > "$R/escrito.sha256"
