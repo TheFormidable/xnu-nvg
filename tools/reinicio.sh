@@ -108,10 +108,11 @@ elif [ -n "$SAF" ] || ! bash $S status | grep -q 'NVGMETAL_SAFARI off'; then
 fi
 # the WindowServer recovery switch is Isaac's: "recuperar" turns it on for this boot, without it the line is left as it is
 E=/Users/Shared/xnu-nvg/env.txt
-if [ -n "$REC" ] && ! grep -q '^NVG_RECOVER=1' $E 2>/dev/null; then
-  sudo sh -c 'E=$1; mkdir -p "${E%/*}" && { [ ! -s "$E" ] || [ -z "$(tail -c1 "$E")" ] || echo >> "$E"; } && echo NVG_RECOVER=1 >> "$E"' sh $E || die "env.txt"
+if [ -n "$REC" ]; then   # exactly one line, and live/ for the test's switch; nothing below writes env.txt
+  grep -q '^NVG_RECOVER=1$' $E 2>/dev/null || sudo sh -c 'E=$1; mkdir -p "${E%/*}" && { [ ! -s "$E" ] || [ -z "$(tail -c1 "$E")" ] || echo >> "$E"; } && echo NVG_RECOVER=1 >> "$E"' sh $E || die "env.txt"
+  [ -d ${E%/*}/live ] || mkdir ${E%/*}/live 2>/dev/null || sudo mkdir -p ${E%/*}/live || die "live/"
 fi
-grep -q '^NVG_RECOVER=1' $E 2>/dev/null && echo "env.txt: la recuperación queda activada (NVG_RECOVER=1)"
+grep -q '^NVG_RECOVER=1$' $E 2>/dev/null && echo "env.txt: la recuperación queda activada (NVG_RECOVER=1)"
 echo "Comprobando lo instalado..."
 mnt || die "la USB ya no está montada"
 sums > "$R/escrito.sha256"
