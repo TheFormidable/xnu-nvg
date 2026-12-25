@@ -1,0 +1,6 @@
+CHECK PASS 4 tandas: 82 PASS, 0 FAIL, 11 SKIP cada una
+CHECK PASS s11 nvgmetal_tile y mpslanczos tras las rondas 1-3
+CHECK PASS 0 Xid, 0 hash_mismatch, WindowServer sin reinicio en ~1 h
+CHECK PASS abrir/cerrar Ajedrez y Mapas 3x por ronda (rondas 1-3; ronda 4 cortada)
+CHECK INFO assert NVRM gpu_vaspace.c:1801 x3 durante la tanda
+CHECK INFO objetos IOSurface/NVGA fluctúan con las apps, sin tendencia clara
