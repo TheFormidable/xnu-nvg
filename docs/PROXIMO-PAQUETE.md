@@ -20,7 +20,7 @@ Volver a reinicio26 (o `~/Desktop/volver26.command`):
 |---|---|---|
 | `6f6a6b7d` | Pantallas con HDR: la copia HDR10 del modo nativo se lista en lugar del modo simple | Ajustes → Pantallas carga; 1080p60 no se ve lavado |
 | `79fc0ed` | Codificador HEVC (`avconvert` fallaba con -16103; causa probable) | `avconvert` con PresetHEVC1920x1080; si falla, registro de `org.xnu-nvg.nvgvideo` |
-| `303810d1` | air2nvvm: MPS Lanczos | sonda `mpslanczos` de la tanda 50 → «MPSLANCZOS PASS» |
+| `303810d1` | air2nvvm: MPS Lanczos | **PASS en la tarjeta** (25-dic, sin instalar); repetir instalado con la tanda 50 |
 | `436d44b7`, `4bfa6bf6` | Audio HDMI encendido solo tras iniciar sesión; «vuelta» lo quita | `tail /Library/Logs/xnvg-audio.log` y sonido |
 | `602f5baa` | Recuperación: `activar` reinicia el Mac y `probar` exige `NVG_RECOVER` leído | `tools/pruebas/recuperacion.sh`, solo con Isaac |
 | `86013389` | NVGA: el aviso de escritura de CPU sale espaciado | tamaño del registro |
