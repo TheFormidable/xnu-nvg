@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+#ifdef __linux__
+#define _GNU_SOURCE   /* mremap, MAP_FIXED_NOREPLACE: the facade's part of a rebuild, done here for lavapipe's memfd memory */
+#else
 #define _POSIX_C_SOURCE 200809L
+#endif
 /* Host test of nvg_device on a CPU Vulkan implementation (Mesa lavapipe through the Khronos loader: the test's own
  * choice; NVGMetal takes the driver's vkGetInstanceProcAddr from nvg_runtime_vk and never a loader). The kernel is a
  * SPIR-V stand-in that reads exactly what an air2nvvm kernel reads (testdata/device_kernel.comp), so the address
@@ -503,6 +507,148 @@ static void *churn(void *arg)
     return NULL;
 }
 /* B5: after a loss the device is made again; buffers keep contents, CPU and GPU work goes on */
+#ifdef __linux__
+#include <sys/mman.h>
+#include <unistd.h>
+/* B5, the app's CPU pointers across a rebuild. What the facade does on the Mac (vfd nvg_vfd_cpu_hold / cpu_rebind /
+ * cpu_unbind), done here for lavapipe, whose exportable memory is a shared mapping of a memfd: a held range is an
+ * inaccessible reservation, a rebind puts a second view of the new mapping's pages at the old address (never over
+ * something it does not hold: 16), an unbind ends that view. `hostile` stands for the rest of a process: at the first
+ * import it maps something of its own on every old range still free, as the new device's own mappings or another
+ * thread may. */
+#define T_RANGES 16
+static struct { uint64_t a, n; int held; } t_range[T_RANGES];
+static int t_nrange, t_holds, t_rebinds, t_unbinds, t_refused, t_hostile, t_stolen;
+static int t_find(uint64_t a) { for (int i = 0; i < t_nrange; i++) if (t_range[i].a == a) return i; return -1; }
+static int t_hold(uint64_t old, uint64_t bytes, int alias)
+{
+    void *p = mmap((void *)(uintptr_t)old, bytes, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | (alias ? MAP_FIXED : MAP_FIXED_NOREPLACE), -1, 0);
+    if (p != (void *)(uintptr_t)old) { if (p != MAP_FAILED) munmap(p, bytes); t_refused++; return 16; }
+    int i = t_find(old);
+    if (i < 0 && t_nrange < T_RANGES) { i = t_nrange++; t_range[i].a = old; t_range[i].n = bytes; }
+    if (i >= 0) t_range[i].held = 1;
+    t_holds++;
+    return 0;
+}
+static int t_rebind(uint64_t old, uint64_t now, uint64_t bytes)
+{
+    if (old == now) return 0;
+    const int i = t_find(old);
+    if (i < 0 || !t_range[i].held) {   /* not held: only a free range may be taken */
+        void *p = mmap((void *)(uintptr_t)old, bytes, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+        if (p != (void *)(uintptr_t)old) { if (p != MAP_FAILED) munmap(p, bytes); t_refused++; return 16; }
+    }
+    if (mremap((void *)(uintptr_t)now, 0, bytes, MREMAP_MAYMOVE | MREMAP_FIXED, (void *)(uintptr_t)old) != (void *)(uintptr_t)old) { t_refused++; return 5; }
+    if (i >= 0) t_range[i].held = 0;
+    t_rebinds++;
+    return 0;
+}
+static int t_unbind(uint64_t old, uint64_t bytes) { t_unbinds++; return munmap((void *)(uintptr_t)old, bytes) ? 5 : 0; }
+static int t_fd_dup(int fd)
+{
+    if (t_hostile) {
+        t_hostile = 0;
+        for (int i = 0; i < t_nrange; i++) {
+            void *p = mmap((void *)(uintptr_t)t_range[i].a, t_range[i].n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+            if (p == (void *)(uintptr_t)t_range[i].a) t_stolen++;
+            else if (p != MAP_FAILED) munmap(p, t_range[i].n);
+        }
+    }
+    return dup(fd);
+}
+static int t_fd_close(int fd) { return close(fd); }
+static void *t_base(struct nvg_device *d, struct nvg_buffer *b, uint64_t *size)
+{
+    void *p = NULL;
+    pthread_mutex_lock(&d->rmu);
+    for (size_t i = 0; i < d->nrmem; i++) if (d->rmem[i].key == b->al.memory) { p = d->rmem[i].map; *size = d->rmem[i].size; }
+    pthread_mutex_unlock(&d->rmu);
+    return p;
+}
+/* hold: with the facade's hold (the fix); without: the rebind alone, as before it */
+static void rebuild_pointer_tests(const struct nvg_device_info *info0, int hold)
+{
+    setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
+    char why[256];
+    struct nvg_device_info info = *info0;
+    struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
+    unsetenv("NVG_RECOVER"); unsetenv("NVG_RECOVER_TEST");
+    if (!d || !d->recover) { if (d) nvg_device_destroy(d); return; }
+    t_nrange = t_holds = t_rebinds = t_unbinds = t_refused = t_hostile = t_stolen = 0;
+    nvg_device_set_cpu_rebind(d, t_rebind);
+    nvg_device_set_fd_ops(d, t_fd_dup, t_fd_close);
+    if (hold) nvg_device_set_cpu_hold(d, t_hold, t_unbind);
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    /* three memories of their own (above the allocator's blocks), then one goes and another comes: the table's order
+     * is no longer the order of their addresses, as in any process that has run for a while */
+    enum { N = 3 };
+    const uint64_t len[N] = { 5u << 20, 6u << 20, 7u << 20 };
+    struct nvg_buffer *b[N], *out = mk(d, 4096, NVG_STORAGE_SHARED);
+    for (int i = 0; i < N; i++) b[i] = mk(d, len[i], NVG_STORAGE_SHARED);
+    nvg_buffer_destroy(d, b[0]);
+    pthread_mutex_lock(&d->mu); nvg_alloc_trim(d->alloc); pthread_mutex_unlock(&d->mu);
+    b[0] = mk(d, len[0], NVG_STORAGE_SHARED);
+    uint32_t *ptr[N];
+    int own = 1;
+    for (int i = 0; i < N; i++) {
+        uint64_t size = 0;
+        void *base = t_base(d, b[i], &size);
+        own &= base != NULL && (i == 0 || b[i]->al.memory != b[i - 1]->al.memory);
+        if (base && t_nrange < T_RANGES) { t_range[t_nrange].a = (uint64_t)(uintptr_t)base; t_range[t_nrange].n = size; t_range[t_nrange++].held = 0; }
+        ptr[i] = (uint32_t *)b[i]->contents;
+        for (uint32_t k = 0; k < 1024; k++) ptr[i][k] = (uint32_t)(i + 1) * 1000003u + k;
+    }
+    CHECK(own);
+    if (!own) { printf("test_device: pointer test skipped (the buffers share a memory)\n"); return; }
+    for (int round = 0; round < 2; round++) {   /* the second finds the first's aliases at those addresses */
+        nvg_pq_test_lose(nvg_device_queue(d));
+        t_hostile = round == 0;
+        const int rb = nvg_device_rebuild(d, why, sizeof why);
+        CHECK(rb == 0);
+        if (rb) { printf("test_device: pointer test: rebuild %d (%s)\n", rb, why); return; }
+        int same = 1, bytes = 1;
+        for (int i = 0; i < N; i++) {
+            same &= (uint32_t *)b[i]->contents == ptr[i];
+            if (hold) for (uint32_t k = 0; k < 1024; k++) bytes &= ptr[i][k] == (uint32_t)(i + 1) * 1000003u + k + (uint32_t)round;
+        }
+        if (hold) {
+            CHECK(same);    /* every pointer the app took before the loss is still its buffer's */
+            CHECK(bytes);
+            /* and what the app writes through it is what the GPU reads */
+            for (int i = 0; i < N; i++) {
+                for (uint32_t k = 0; k < 1024; k++) ptr[i][k] += 1;
+                struct nvg_cmd *c = nvg_cmd_create(d, q);
+                CHECK(c != NULL);
+                if (!c) continue;
+                CHECK(nvg_blit_copy_buffer(c, b[i], 0, out, 0, 4096) == 0);
+                run(d, q, c);
+                const uint32_t *o = (const uint32_t *)out->contents;
+                int good = 1;
+                for (uint32_t k = 0; k < 1024; k++) good &= o[k] == (uint32_t)(i + 1) * 1000003u + k + (uint32_t)round + 1;
+                CHECK(good);
+            }
+        } else if (round == 0) {
+            printf("test_device: without the hold: %d of %d old ranges taken by another mapping, pointers %s\n", t_stolen, N, same ? "kept" : "moved");
+            CHECK(t_stolen > 0);   /* the ranges were free for anyone: what the hold is for */
+        }
+    }
+    if (hold) {
+        printf("test_device: pointers across two rebuilds: %d holds, %d rebinds, %d refused, %d taken by another mapping\n", t_holds, t_rebinds, t_refused, t_stolen);
+        CHECK(t_holds >= 2 * N && t_rebinds >= 2 * N && !t_refused && !t_stolen);
+        /* an alias ends with its memory */
+        const int u0 = t_unbinds;
+        nvg_buffer_destroy(d, b[0]); b[0] = NULL;
+        pthread_mutex_lock(&d->mu); nvg_alloc_trim(d->alloc); pthread_mutex_unlock(&d->mu);
+        CHECK(t_unbinds == u0 + 1);
+    }
+    for (int i = 0; i < N; i++) if (b[i]) nvg_buffer_destroy(d, b[i]);
+    nvg_buffer_destroy(d, out);
+    nvg_cq_destroy(q);
+    nvg_device_destroy(d);
+}
+#endif
+
 static void rebuild_tests(const struct nvg_device_info *info0)
 {
     setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
@@ -521,7 +667,17 @@ static void rebuild_tests(const struct nvg_device_info *info0)
     struct nvg_kernel *k = nvg_kernel_create(d, build_fresh, &bc, 0);
     struct nvg_cmd *c = nvg_cmd_create(d, q);
     CHECK(nvg_blit_copy_buffer(c, in, 0, priv, 0, 4096 * 4) == 0);
+    /* asked before any loss, nothing touched: this device would be rebuilt (a command buffer being recorded passes) */
+    CHECK(nvg_device_rebuild_check(d, why, sizeof why) == 0 && !strcmp(why, "ok"));
     run(d, q, c);
+    {   /* and one made without recovery would not */
+        struct nvg_device *plain = nvg_device_create(&info, why, sizeof why);
+        CHECK(plain != NULL);
+        if (plain) {
+            CHECK(nvg_device_rebuild_check(plain, why, sizeof why) == -1 && strstr(why, "rebuild off"));
+            nvg_device_destroy(plain);
+        }
+    }
     struct nvg_cmd *held = nvg_cmd_create(d, q);   /* the app still holds a finished command buffer across the loss */
     CHECK(nvg_blit_copy_buffer(held, in, 0, out, 0, 64) == 0);
     struct nvg_cb *hcb = nvg_cmd_cb(held); nvg_cb_retain(hcb);
@@ -687,6 +843,10 @@ int main(void)
     nvg_device_destroy(d);
     CHECK(ext_destroyed == 1 && cmd_ext_made == 1 && cmd_ext_freed == 1);
     rebuild_tests(&info);
+#ifdef __linux__
+    rebuild_pointer_tests(&info, 0);
+    rebuild_pointer_tests(&info, 1);
+#endif
     /* NVG_TESSELLATION=1: the graphics layout takes the control and evaluation stages (set 0's bands, the heap, the push range) where
      * the device has tessellationShader; the fixed layout stays as it was without it */
     {

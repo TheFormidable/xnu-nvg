@@ -8,7 +8,7 @@
  * the RM one, so its range is held as an inaccessible reservation (allocated only where nothing else is mapped: never
  * clobbering) until that munmap, which then succeeds as on Linux and can never hit a later mapping at the same address. */
 #define RETIRED_MAX 65536   /* zero pages past retired_hw */
-static struct {uint64_t address,bytes;} retired[RETIRED_MAX];
+static struct {uint64_t address,bytes;unsigned held;} retired[RETIRED_MAX];   /* held: B5's, only nvg_vfd_cpu_rebind or nvg_vfd_cpu_unbind ends it */
 static unsigned retired_hw;
 /* the reservation itself, per host: an inaccessible fixed range allocated only where nothing is mapped (never
  * clobbering), and its release */
@@ -44,12 +44,13 @@ static void retire_claimed(uint64_t address,uint64_t bytes){
     if(k==RETIRED_MAX||reserve_unmapped_fixed(address,bytes)){
         fprintf(stderr,"NVG_MAP_RETIRE_UNHELD address=0x%llx bytes=0x%llx table_full=%d\n",(unsigned long long)address,(unsigned long long)bytes,k==RETIRED_MAX);return;
     }
-    retired[k].address=address;retired[k].bytes=bytes;if(k>=retired_hw)retired_hw=k+1;
+    retired[k].address=address;retired[k].bytes=bytes;retired[k].held=0;if(k>=retired_hw)retired_hw=k+1;
 }
 static int munmap_retired(uint64_t address,size_t bytes){
     uint64_t n=((uint64_t)bytes+4095u)&~UINT64_C(4095);
     for(unsigned k=0;k<retired_hw;k++)if(retired[k].address==address&&address){
         if(retired[k].bytes!=n)return 22;
+        if(retired[k].held)return 0;   /* B5: the guest's munmap succeeds as on Linux, the range waits for the rebuild */
         if(release_reserved(address,n))return 5;
         retired[k].address=retired[k].bytes=0;return 0;
     }
@@ -93,7 +94,7 @@ int nvg_vfd_cpu_rebind(uint64_t old,uint64_t now,uint64_t bytes){
     for(;k<retired_hw;k++)if(retired[k].address==old)break;
     const int held=k<retired_hw;
     if(held&&retired[k].bytes!=n)rc=22;
-    else if(held){rc=alias_fixed(old,now,n)?5:0;if(!rc)retired[k].address=retired[k].bytes=0;}
+    else if(held){rc=alias_fixed(old,now,n)?5:0;if(!rc){retired[k].address=retired[k].bytes=0;retired[k].held=0;}}
     else{
 #ifdef __APPLE__
         mach_vm_address_t a=old;vm_prot_t cur=0,max=0;
@@ -110,9 +111,38 @@ int nvg_vfd_cpu_rebind(uint64_t old,uint64_t now,uint64_t bytes){
     fprintf(stderr,"NVG_CPU_REBIND old=0x%llx new=0x%llx bytes=0x%llx retired=%d rc=%d\n",(unsigned long long)old,(unsigned long long)now,(unsigned long long)n,held,rc);
     return rc;
 }
+/* B5: between the old device's end and nvg_vfd_cpu_rebind the app's old CPU range must stay the app's. Freed, it is a
+ * hole any mapping can take (the new device's own, another thread's, or the new mapping of another of the app's
+ * memories: then the rebind answers 16 and the app's pointer is left on someone else's pages). So right after the memory
+ * is freed the range becomes an inaccessible reservation that only the rebind replaces. alias: the range is not free, it
+ * is the alias an earlier rebind left there (its mapping just ended): replaced in place. 0, 16 when a free range was
+ * taken first, 22, 24 when the table is full. */
+int nvg_vfd_cpu_hold(uint64_t old,uint64_t bytes,int alias){
+    if(!old||!bytes||(old&4095u))return 22;
+    const uint64_t n=(bytes+4095u)&~UINT64_C(4095);
+    nvg_lock_timed(&lock,&lock_wait);
+    int rc=0;unsigned k=0,spare=RETIRED_MAX;
+    for(;k<retired_hw;k++){if(retired[k].address==old)break;if(!retired[k].address&&spare==RETIRED_MAX)spare=k;}
+    if(k<retired_hw){   /* the RM unmap retired it and the guest's munmap has not come yet: it stays past that munmap */
+        if(retired[k].bytes!=n)rc=22;else retired[k].held=1;
+    }else{
+        if(spare==RETIRED_MAX&&retired_hw<RETIRED_MAX)spare=retired_hw;
+        if(spare==RETIRED_MAX)rc=24;
+        else if(alias?alias_reserve_raw(old,n):reserve_unmapped_fixed(old,n))rc=alias?5:16;
+        else{retired[spare].address=old;retired[spare].bytes=n;retired[spare].held=1;if(spare>=retired_hw)retired_hw=spare+1;}
+    }
+    nvg_lock_release(&lock,&lock_wait);
+    if(rc)fprintf(stderr,"NVG_CPU_HOLD old=0x%llx bytes=0x%llx alias=%d rc=%d\n",(unsigned long long)old,(unsigned long long)n,alias,rc);
+    return rc;
+}
+/* the alias ends (the memory it showed was freed), or a held range that no rebind took (the rebuild failed) */
 int nvg_vfd_cpu_unbind(uint64_t old,uint64_t bytes){
     if(!old||!bytes||(old&4095u))return 22;
-    return release_reserved(old,(bytes+4095u)&~UINT64_C(4095))?5:0;
+    const uint64_t n=(bytes+4095u)&~UINT64_C(4095);
+    nvg_lock_timed(&lock,&lock_wait);
+    for(unsigned k=0;k<retired_hw;k++)if(retired[k].address==old&&retired[k].bytes==n){retired[k].address=retired[k].bytes=0;retired[k].held=0;}
+    nvg_lock_release(&lock,&lock_wait);
+    return release_reserved(old,n)?5:0;
 }
 /* NVOS33's hDevice: the Subdevice, or the Device for memory that is not per-GPU (libcuda's sysmem, k1cuctx11) */
 static uint32_t map_device_native(const struct discovery_root *r,const struct discovery_subres *s){return s->via_device?r->device_native:r->subdevice_native;}

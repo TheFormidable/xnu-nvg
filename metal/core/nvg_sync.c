@@ -395,6 +395,7 @@ uint64_t nvg_event_value(struct nvg_event *e, VkResult *err)
 
 int nvg_event_set_value(struct nvg_event *e, uint64_t value)
 {
+    NVG_GATE(e->d);
     if (!sdev(e->d)) return VK_ERROR_FEATURE_NOT_PRESENT;
     return nvg_pq_signal(e->d->pq, &e->tl, value);
 }
@@ -644,6 +645,7 @@ int nvg_cmd_resolve_counters(struct nvg_cmd *c, struct nvg_counter_buffer *b, ui
 
 int nvg_counter_buffer_read(struct nvg_device *d, struct nvg_counter_buffer *b, uint32_t first, uint32_t count, uint64_t *out)
 {
+    NVG_GATE(d);
     struct sdev *s = sdev(d);
     if (!s || first > b->count || count > b->count - first) return -1;
     for (uint32_t i = 0; i < count; i++) {

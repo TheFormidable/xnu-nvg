@@ -143,6 +143,11 @@ typedef struct nvg_rebuild_entry {
      * dup: the new descriptor or -1; close: 0 or -1. Added at the end: filled only when h.size covers them. */
     int (*fd_dup)(int fd);
     int (*fd_close)(int fd);
+    /* right after the old device's memory mapped at `old` is freed: that range stays reserved (nothing else can be mapped
+     * there) until cpu_rebind replaces it, or cpu_unbind gives it back. alias: `old` holds the alias an earlier
+     * cpu_rebind made (replaced in place). 0, 16 when the range was already taken, else an errno. Added at the end:
+     * filled only when h.size covers it. */
+    int (*cpu_hold)(uint64_t old, uint64_t bytes, int alias);
 } nvg_rebuild_entry;
 nvg_result nvg_runtime_rebuild(nvg_runtime *rt, nvg_rebuild_entry *out);
 /* NVIDIA's own EGL/GL (NVGGL): the EGL vendor entry point of libEGL_nvidia from the runtime's ELF closure, typed as

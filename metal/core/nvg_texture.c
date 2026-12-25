@@ -1517,11 +1517,13 @@ int nvg_texture_replace(struct nvg_device *d, struct nvg_texture *t, uint32_t mi
                         const uint32_t size[3], const void *bytes, uint64_t bytes_per_row, uint64_t bytes_per_image,
                         char *why, size_t why_len)
 {
+    NVG_GATE(d);   /* the whole copy: its staging memory is written between the calls that make it and use it */
     return cpu_access(d, t, mip, slice, origin, size, (void *)(uintptr_t)bytes, bytes_per_row, bytes_per_image, 1, why, why_len);
 }
 int nvg_texture_read(struct nvg_device *d, struct nvg_texture *t, uint32_t mip, uint32_t slice, const uint32_t origin[3],
                      const uint32_t size[3], void *bytes, uint64_t bytes_per_row, uint64_t bytes_per_image, char *why, size_t why_len)
 {
+    NVG_GATE(d);
     return cpu_access(d, t, mip, slice, origin, size, bytes, bytes_per_row, bytes_per_image, 0, why, why_len);
 }
 

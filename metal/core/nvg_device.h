@@ -62,7 +62,15 @@ int nvg_device_lost(struct nvg_device *d);
 /* B5: the device counts as lost (a step after nvg_device_rebuild that cannot follow it: the device is not usable) */
 void nvg_device_mark_lost(struct nvg_device *d);
 int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len);
+/* without touching anything: 0 when a rebuild would be tried after a loss now, -1 with what would refuse it (recovery off,
+ * a package's state that cannot be made again: why). A command buffer being recorded does not count: it passes. */
+int nvg_device_rebuild_check(struct nvg_device *d, char *why, size_t why_len);
 void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t old, uint64_t now, uint64_t bytes));
+/* with cpu_rebind: hold keeps a freed mapping's CPU range for the app until the rebind (without it the range is a hole
+ * that the new device's mappings or another thread can take: the rebind then fails and the app's pointer is stale);
+ * unbind ends the alias a rebind left when its memory is freed. Either NULL: as before them. */
+void nvg_device_set_cpu_hold(struct nvg_device *d, int (*hold)(uint64_t old, uint64_t bytes, int alias),
+                             int (*unbind)(uint64_t old, uint64_t bytes));
 /* dup and close of the ICD's memory descriptors (a facade keeps them in its own table); NULL: libc's */
 void nvg_device_set_fd_ops(struct nvg_device *d, int (*dup_fn)(int fd), int (*close_fn)(int fd));
 uint32_t nvg_device_generation(const struct nvg_device *d);

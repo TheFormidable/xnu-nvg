@@ -15,6 +15,10 @@ void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(st
     pthread_mutex_lock(&d->mu); d->ext_finish[slot] = finish; pthread_mutex_unlock(&d->mu);
 }
 void nvg_device_set_cpu_rebind(struct nvg_device *d, int (*fn)(uint64_t, uint64_t, uint64_t)) { d->cpu_rebind = fn; }
+void nvg_device_set_cpu_hold(struct nvg_device *d, int (*hold)(uint64_t, uint64_t, int), int (*unbind)(uint64_t, uint64_t))
+{
+    d->cpu_hold = hold; d->cpu_unbind = unbind;
+}
 void nvg_device_set_fd_ops(struct nvg_device *d, int (*dup_fn)(int), int (*close_fn)(int))
 {
     d->fd_dup = dup_fn && close_fn ? dup_fn : NULL;
@@ -46,6 +50,30 @@ static void transplant(struct nvg_device *d, struct nvg_device *n)
 }
 
 static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *closed);
+/* what refuses a rebuild before anything is touched. recording: a command buffer still being recorded refuses too (it
+ * passes: the next try may find none; the rest stays as it is for the process) */
+static int rebuild_can(struct nvg_device *d, int recording, char *why, size_t why_len)
+{
+    if (!d->recover) { nvg_say(why, why_len, "device lost; rebuild off (NVG_RECOVER=1)"); return -1; }
+    if (atomic_load(&d->recover_off)) { nvg_say(why, why_len, "device lost; rebuild off: the card was full and plain memory was used"); return -1; }
+    pthread_mutex_lock(&d->mu);
+    int open = 0;
+    for (struct nvg_cmd *c = d->cmds; recording && c && !open; c = c->cnext) open = nvg_cb_status(c->cb) < NVG_CB_COMMITTED;
+    int slot = -1;
+    for (int i = 0; i < NVG_EXT_SLOTS && slot < 0; i++) if (d->ext[i] && (!d->ext_detach[i] || !d->ext_attach[i])) slot = i;
+    pthread_mutex_unlock(&d->mu);
+    if (open) { nvg_say(why, why_len, "a command buffer is still being recorded"); return -1; }
+    if (slot >= 0) { nvg_say(why, why_len, "package slot %d cannot be rebuilt", slot); return -1; }
+    for (int i = 0; i < NVG_EXT_SLOTS; i++)
+        if (d->ext[i] && d->ext_can[i] && !d->ext_can[i](d, d->ext[i], why, why_len)) return -1;
+    if (!d->gdpa(d->dev, "vkGetMemoryFdKHR")) { nvg_say(why, why_len, "no vkGetMemoryFdKHR"); return -1; }
+    return 0;
+}
+int nvg_device_rebuild_check(struct nvg_device *d, char *why, size_t why_len)
+{
+    nvg_say(why, why_len, "ok");
+    return rebuild_can(d, 0, why, why_len);
+}
 /* one rebuild or one idle tick at a time: the tick reaches the packages and the allocator a rebuild moves */
 int nvg_device_rebuild(struct nvg_device *d, char *why, size_t why_len)
 {
@@ -60,24 +88,18 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
 {
     nvg_say(why, why_len, "ok");
     if (!nvg_pq_lost(d->pq)) return 1;
-    if (!d->recover) { nvg_say(why, why_len, "device lost; rebuild off (NVG_RECOVER=1)"); return -1; }
-    if (atomic_load(&d->recover_off)) { nvg_say(why, why_len, "device lost; rebuild off: the card was full and plain memory was used"); return -1; }
-    pthread_mutex_lock(&d->mu);
-    int open = 0;
-    for (struct nvg_cmd *c = d->cmds; c && !open; c = c->cnext) open = nvg_cb_status(c->cb) < NVG_CB_COMMITTED;
-    int slot = -1;
-    for (int i = 0; i < NVG_EXT_SLOTS && slot < 0; i++) if (d->ext[i] && (!d->ext_detach[i] || !d->ext_attach[i])) slot = i;
-    pthread_mutex_unlock(&d->mu);
-    if (open) { nvg_say(why, why_len, "a command buffer is still being recorded"); return -1; }
-    if (slot >= 0) { nvg_say(why, why_len, "package slot %d cannot be rebuilt", slot); return -1; }
-    for (int i = 0; i < NVG_EXT_SLOTS; i++)
-        if (d->ext[i] && d->ext_can[i] && !d->ext_can[i](d, d->ext[i], why, why_len)) return -1;
+    if (rebuild_can(d, 1, why, why_len)) return -1;
     PFN_vkGetMemoryFdKHR get_fd = (PFN_vkGetMemoryFdKHR)d->gdpa(d->dev, "vkGetMemoryFdKHR");
-    if (!get_fd) { nvg_say(why, why_len, "no vkGetMemoryFdKHR"); return -1; }
     /* 1. what is still queued ends in error; every deferred release runs (they name objects of the lost device) */
     nvg_pq_wait_idle_lost(d->pq, d->vk.DeviceWaitIdle);
     if (nvg_gate_close(d)) { nvg_say(why, why_len, "resources are being made or released"); return -1; }
     *closed = 1;
+    /* again, now that none can be made: one made between the look above and the gate's close records on this device */
+    int open = 0;
+    pthread_mutex_lock(&d->mu);
+    for (struct nvg_cmd *c = d->cmds; c && !open; c = c->cnext) open = nvg_cb_status(c->cb) < NVG_CB_COMMITTED;
+    pthread_mutex_unlock(&d->mu);
+    if (open) { nvg_say(why, why_len, "a command buffer is still being recorded"); return -1; }
     if (nvg_pq_detach(d->pq)) { nvg_say(why, why_len, "queue not lost"); return -1; }
     pthread_mutex_lock(&d->mu); collect_locked(d, UINT64_MAX, UINT64_MAX); pthread_mutex_unlock(&d->mu);
     run_ready(d);
@@ -123,8 +145,14 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
         free(fds);
         return -1;   /* objects already destroyed: the device is lost for good, as before */
     }
+    /* each mapped memory's CPU range is reserved as soon as it is free: until its import is mapped there again nothing
+     * else may land in it (the new device's own mappings, another thread's, or another of these memories' new mapping) */
     pthread_mutex_lock(&d->rmu);
-    for (size_t i = 0; i < nm; i++) d->vk.FreeMemory(d->dev, d->rmem[i].cur, NULL);
+    for (size_t i = 0; i < nm; i++) {
+        struct rmem *m = &d->rmem[i];
+        d->vk.FreeMemory(d->dev, m->cur, NULL);
+        if (m->map && d->cpu_rebind && d->cpu_hold) (void)d->cpu_hold((uint64_t)(uintptr_t)m->map, m->size, m->alias);
+    }
     pthread_mutex_unlock(&d->rmu);
     for (int s = 0; s < NVG_LAYOUT_STAGES; s++) if (d->set_layout[s]) d->vk.DestroyDescriptorSetLayout(d->dev, d->set_layout[s], NULL);
     if (d->heap_layout) d->vk.DestroyDescriptorSetLayout(d->dev, d->heap_layout, NULL);
@@ -156,6 +184,7 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
     /* 6. the memory again, at the same GPU addresses, mapped at the app's old CPU addresses */
     pthread_mutex_lock(&d->mu);
     pthread_mutex_lock(&d->rmu);
+    size_t moved = 0;
     for (size_t i = 0; i < nm && !bad; i++) {
         struct rmem *m = &d->rmem[i];
         /* an import only: with VkExportMemoryAllocateInfo in the chain NVIDIA's driver made new memory at the captured
@@ -176,14 +205,19 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
         if (m->map) {
             void *p = NULL;
             if (d->vk.MapMemory(d->dev, nm_, 0, VK_WHOLE_SIZE, 0, &p)) { bad = 1; break; }
-            if (p != m->map && !(d->cpu_rebind && !d->cpu_rebind((uint64_t)(uintptr_t)m->map, (uint64_t)(uintptr_t)p, m->size))) {
-                /* the old address cannot show it: CPU pointers move (host tests; a rebuild without the facade's entry) */
+            if (p == m->map) m->alias = 0;
+            else if (d->cpu_rebind && !d->cpu_rebind((uint64_t)(uintptr_t)m->map, (uint64_t)(uintptr_t)p, m->size)) m->alias = 1;
+            else {
+                /* the old address cannot show it: CPU pointers move (host tests; a rebuild without the facade's entry).
+                 * With the facade this is a pointer the app may still hold: counted and said below. A range that was
+                 * held stays reserved, so that pointer faults instead of reaching someone else's pages. */
                 for (size_t k = 0; k < d->nmaps; k++) if (d->maps[k].memory == m->key) d->maps[k].ptr = p;
                 for (size_t k = 0; k < d->nbufs; k++) {
                     struct nvg_buffer *b = d->bufs[k];
                     if (!b->foreign && b->al.memory == m->key && b->contents) b->contents = (uint8_t *)p + b->al.offset;
                 }
-                m->map = p;
+                m->map = p; m->alias = 0;
+                moved++;
             }
         }
     }
@@ -223,9 +257,11 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
             nvg_say(why, why_len, "package slot %d: an object was not made again", i); nvg_pq_test_lose(d->pq); return -1;
         }
     }
-    fprintf(stderr, "nvg: device rebuilt (generation %u, %zu memories, %zu buffers)\n", d->generation, nm, d->nbufs);
+    fprintf(stderr, "nvg: device rebuilt (generation %u, %zu memories, %zu buffers, %zu CPU mappings moved)\n", d->generation, nm, d->nbufs, moved);
 #ifdef __APPLE__
     nvg_log("NVGMetal: device rebuilt after a loss (generation %u, %zu memories, %zu buffers)", d->generation, nm, d->nbufs);
+    if (moved && d->cpu_rebind)
+        nvg_log("NVGMetal: device rebuilt, but %zu of its CPU mappings could not stay at their address: buffer contents pointers taken before the loss are stale", moved);
 #endif
     return 0;
 }

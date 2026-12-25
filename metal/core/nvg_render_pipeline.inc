@@ -474,6 +474,7 @@ static void destroy_pipes(struct nvg_device *d, void *arg)
 void nvg_render_pipeline_destroy(struct nvg_device *d, struct nvg_render_pipeline *p)
 {
     if (!p) return;
+    NVG_GATE(d);
     pipe_unlist(d, p);
     struct pipes *x = calloc(1, sizeof *x + (size_t)p->n * sizeof(VkPipeline));
     if (x) {

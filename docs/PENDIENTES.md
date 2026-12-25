@@ -11,7 +11,7 @@ Arranque actual: reinicio26 (620.85.02, `k1-results/reinicio26-post`). Tanda 82/
 - Ajustes → Pantallas con HDR no carga (arreglo `6f6a6b7d`, próximo paquete).
 - MPS Lanczos falla (arreglo `303810d1`, próximo paquete).
 - `avconvert` a HEVC falla al 0 % (arreglo `79fc0eda`, sin validar; causa probable).
-- Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min.
+- Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min. 25-dic: revisión con cuatro errores arreglados (punteros de CPU tras reconstruir, segunda reconstrucción, carrera de la compuerta, prueba que ya no deja negro por un rechazo conocido); sin validar físicamente, riesgos que quedan en docs/B5-RECONSTRUIR.md.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
 ## Para el 100 % (comparación del 24-dic, sin CUDA)

@@ -40,6 +40,9 @@ esac
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c uvm_fd.c tests/test_vfd.c -o ../build/test_vfd
 ../build/test_vfd
 
+"${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c uvm_fd.c tests/test_cpu_hold.c -o ../build/test_cpu_hold
+../build/test_cpu_hold
+
 "${compiler[@]}" -std=c11 -Wall -Wextra -Werror -O2 -pthread fs_guard.c tests/test_fs_guard.c -o ../build/test_fs_guard
 ../build/test_fs_guard
 

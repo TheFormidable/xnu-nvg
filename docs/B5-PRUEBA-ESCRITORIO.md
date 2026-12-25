@@ -7,6 +7,9 @@
 > 24-dic, reinicio26: FAIL con pantalla negra porque la activación solo cerraba sesión; WindowServer seguía sin
 > `NVG_RECOVER` y la recuperación no llegó a ejecutarse (`k1-results/reinicio26-post/recuperacion`). Aparte, sin causa:
 > el WindowServer nuevo tras el watchdog no hizo ningún flip.
+>
+> 25-dic: revisión con errores arreglados (docs/B5-RECONSTRUIR.md, «Revisión del 25-dic»). `probar` ya no provoca el
+> fallo si el escritorio no se reconstruiría: dice `RECUPERACION NO PROBADA` y el motivo, y la pantalla sigue igual.
 
 Con Isaac delante, después de reinicio16 y con un NVGMetal que incluya `nvgFaultTestIfAsked` (NVGMTLDevice.m). Guardar el
 trabajo abierto antes: si falla, se pierde la sesión.

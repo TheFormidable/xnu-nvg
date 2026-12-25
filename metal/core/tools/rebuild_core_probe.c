@@ -4,7 +4,11 @@
  * Private texture, a sampler and the bindless heap, writes them by CPU and GPU, is marked lost
  * (nvg_device_mark_lost: what a fault leaves, with no Xid), is rebuilt, and must show the same GPU addresses (capture
  * replay), the same CPU pointers (the facade's cpu_rebind), the same bytes, and work again (new copies).
- * usage: rebuild_core_probe [--runtime PATH]     Linux (lavapipe, no capture replay): addresses move, NVG_RECOVER_TEST=1
+ * Then the same in a process that has run for a while: memories of their own freed and made again (the table's order is
+ * no longer the order of their addresses), where every CPU pointer taken before the loss must still be its buffer's
+ * after each of two rebuilds (the facade's cpu_hold; --no-hold runs without it, as before it existed: pointers end up on
+ * another buffer's pages and the probe says how many).
+ * usage: rebuild_core_probe [--runtime PATH] [--no-hold]     Linux (lavapipe, no capture replay): addresses move, NVG_RECOVER_TEST=1
  * Mac build (from the repo root):
  *   cc -arch x86_64 -std=gnu11 -O1 -I VULKAN_INCLUDE -I include -I metal/core metal/core/tools/rebuild_core_probe.c \
  *      metal/core/nvg_device.c metal/core/nvg_queue.c metal/core/nvg_exec.c metal/core/nvg_rules.c metal/core/nvg_sparse.c \
@@ -12,6 +16,7 @@
  *      metal/core/nvg_heap.c metal/core/nvg_args.c -o rebuild_core_probe */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -45,10 +50,15 @@ static uint32_t px(uint32_t x, uint32_t y, uint32_t salt) { return x | y << 8 | 
 int main(int argc, char **argv)
 {
     const char *rtp = NULL;
-    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--runtime") && i + 1 < argc) rtp = argv[++i];
+    int no_hold = 0;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--runtime") && i + 1 < argc) rtp = argv[++i];
+        else if (!strcmp(argv[i], "--no-hold")) no_hold = 1;
+    }
     PFN_vkGetInstanceProcAddr gipa = NULL;
     int (*cpu_rebind)(uint64_t, uint64_t, uint64_t) = NULL;
     int (*fd_dup)(int) = NULL, (*fd_close)(int) = NULL;
+    int (*cpu_hold)(uint64_t, uint64_t, int) = NULL, (*cpu_unbind)(uint64_t, uint64_t) = NULL;
 #ifdef __APPLE__
     void *h = dlopen(rtp ? rtp : RUNTIME_DEFAULT, RTLD_NOW | RTLD_LOCAL);
     if (!h) { printf("dlopen: %s\n", dlerror()); return 1; }
@@ -62,9 +72,10 @@ int main(int argc, char **argv)
     nvg_vk_entry ve = { { NVG_STRUCT_VK_ENTRY, sizeof ve }, 0, 0, NULL };
     if (vk_fn(rt, &ve) || !ve.get_instance_proc_addr) { printf("nvg_runtime_vk failed\n"); return 1; }
     gipa = (PFN_vkGetInstanceProcAddr)(void *)ve.get_instance_proc_addr;
-    nvg_rebuild_entry rbe = { { NVG_STRUCT_REBUILD_ENTRY, sizeof rbe }, NULL, NULL, NULL, NULL };
+    nvg_rebuild_entry rbe = { { NVG_STRUCT_REBUILD_ENTRY, sizeof rbe }, NULL, NULL, NULL, NULL, NULL };
     if (rb_fn && !rb_fn(rt, &rbe)) cpu_rebind = rbe.cpu_rebind;
     fd_dup = rbe.fd_dup; fd_close = rbe.fd_close;
+    if (!no_hold && rbe.cpu_hold) { cpu_hold = rbe.cpu_hold; cpu_unbind = rbe.cpu_unbind; }
     setenv("NVG_RECOVER", "1", 1);
 #else
     (void)rtp;
@@ -73,7 +84,8 @@ int main(int argc, char **argv)
     gipa = (PFN_vkGetInstanceProcAddr)dlsym(h, "vkGetInstanceProcAddr");
     setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
 #endif
-    printf("info facade cpu_rebind: %s, fd ops: %s\n", cpu_rebind ? "yes" : "no", fd_dup ? "yes" : "no");
+    (void)no_hold;
+    printf("info facade cpu_rebind: %s, fd ops: %s, cpu_hold: %s\n", cpu_rebind ? "yes" : "no", fd_dup ? "yes" : "no", cpu_hold ? "yes" : "no");
     char why[256];
     struct nvg_device_info info = { gipa, 0, 0, "rebuild-core-probe", NULL, 0 };
     struct nvg_device *d = nvg_device_create(&info, why, sizeof why);
@@ -82,6 +94,7 @@ int main(int argc, char **argv)
     if (!d->recover) { printf("FAIL recover mode off (no exportable memory or no capture replay)\n"); return 1; }
     nvg_device_set_cpu_rebind(d, cpu_rebind);
     nvg_device_set_fd_ops(d, fd_dup, fd_close);
+    nvg_device_set_cpu_hold(d, cpu_hold, cpu_unbind);
     VkResult vr;
     struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
     const uint32_t N = 1 << 18;
@@ -109,6 +122,27 @@ int main(int argc, char **argv)
     VkSamplerCreateInfo sci = { .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_LINEAR, .minFilter = VK_FILTER_LINEAR };
     struct nvg_sampler *smp = NULL;
     CHECK(!nvg_sampler_create(d, &sci, &smp) && smp, "sampler");
+    /* a process that has run for a while: memories of their own (above the allocator's blocks), two freed and given
+     * back to the driver, two made again */
+    enum { CH = 4 };
+    const uint64_t chlen[CH] = { 5u << 20, 6u << 20, 7u << 20, 8u << 20 };
+    struct nvg_buffer *ch[CH] = { NULL, NULL, NULL, NULL };
+    uint32_t *chp[CH];
+    int chok = 1;
+    for (int i = 0; i < CH; i++) chok &= !nvg_buffer_create(d, chlen[i], NVG_STORAGE_SHARED, &ch[i]);
+    if (chok) {
+        nvg_buffer_destroy(d, ch[0]); nvg_buffer_destroy(d, ch[2]);
+        pthread_mutex_lock(&d->mu); (void)nvg_alloc_trim(d->alloc); pthread_mutex_unlock(&d->mu);
+        ch[0] = ch[2] = NULL;
+        chok &= !nvg_buffer_create(d, chlen[2], NVG_STORAGE_SHARED, &ch[2]) && !nvg_buffer_create(d, chlen[0], NVG_STORAGE_SHARED, &ch[0]);
+    }
+    CHECK(chok, "four Shared buffers on memories of their own, two of them made again");
+    if (!chok) return 1;
+    for (int i = 0; i < CH; i++) {
+        chp[i] = (uint32_t *)ch[i]->contents;
+        for (uint32_t k = 0; k < 4096; k++) chp[i][k] = (uint32_t)(i + 1) * 1000003u + k;
+        printf("info buffer %d: %llu MiB at CPU %p\n", i, (unsigned long long)(chlen[i] >> 20), (void *)chp[i]);
+    }
     const VkDeviceAddress a_sh = sh->address, a_pv = pv->address;
     void *const p_sh = sh->contents;
     const uint64_t sid = smp ? smp->id : 0;
@@ -138,6 +172,22 @@ int main(int argc, char **argv)
     CHECK(run(c) && !memcmp(out->contents, pix, sizeof pix), "Private texture texels kept (GPU copy on the new device)");
     if (smp) CHECK(smp->sampler && smp->id == sid, "sampler made again, same heap index %llu", (unsigned long long)sid);
     CHECK(nvg_args_heap_set(d) != VK_NULL_HANDLE, "bindless heap made again");
+    {   /* the pointers the app took before the loss: still each buffer's own, for the CPU and for the GPU */
+        int moved = 0, wrong = 0, gpu = 1;
+        for (int i = 0; i < CH; i++) {
+            if ((uint32_t *)ch[i]->contents != chp[i]) { moved++; continue; }
+            for (uint32_t k = 0; k < 4096; k++) wrong += chp[i][k] != (uint32_t)(i + 1) * 1000003u + k + 0u;
+            for (uint32_t k = 0; k < 4096; k++) chp[i][k] += 1;
+            memset(out->contents, 0, 16384);
+            c = nvg_cmd_create(d, q);
+            int ok = c && !nvg_blit_copy_buffer(c, ch[i], 0, out, 0, 16384) && run(c);
+            for (uint32_t k = 0; ok && k < 4096; k++) ok &= ((uint32_t *)out->contents)[k] == (uint32_t)(i + 1) * 1000003u + k + 0u + 1;
+            gpu &= ok;
+        }
+        if (cpu_rebind) CHECK(!moved, "rebuild %u: CPU pointers of the %d churned buffers kept (%d moved)", 0u + 1, CH, moved);
+        else printf("info rebuild %u: %d of %d CPU pointers moved (no cpu_rebind)\n", 0u + 1, moved, CH);
+        if (!moved) CHECK(!wrong && gpu, "rebuild %u: their bytes kept, and what the app writes through them is what the GPU reads", 0u + 1);
+    }
     /* a second loss: the imports are exported again */
     nvg_device_mark_lost(d);
     const int rb2 = nvg_device_rebuild(d, why, sizeof why);
@@ -150,6 +200,24 @@ int main(int argc, char **argv)
     good = c && !nvg_blit_copy_buffer(c, pv, 0, out, 0, N * 4) && run(c);
     for (uint32_t i = 0; good && i < N; i++) good &= ((uint32_t *)out->contents)[i] == i * 2654435761u;
     CHECK(good, "Private bytes kept after the second rebuild");
+    if (cpu_rebind) CHECK(sh->contents == p_sh, "same CPU pointer %p after the second rebuild", p_sh);
+    {   /* the pointers the app took before the loss: still each buffer's own, for the CPU and for the GPU */
+        int moved = 0, wrong = 0, gpu = 1;
+        for (int i = 0; i < CH; i++) {
+            if ((uint32_t *)ch[i]->contents != chp[i]) { moved++; continue; }
+            for (uint32_t k = 0; k < 4096; k++) wrong += chp[i][k] != (uint32_t)(i + 1) * 1000003u + k + 1u;
+            for (uint32_t k = 0; k < 4096; k++) chp[i][k] += 1;
+            memset(out->contents, 0, 16384);
+            c = nvg_cmd_create(d, q);
+            int ok = c && !nvg_blit_copy_buffer(c, ch[i], 0, out, 0, 16384) && run(c);
+            for (uint32_t k = 0; ok && k < 4096; k++) ok &= ((uint32_t *)out->contents)[k] == (uint32_t)(i + 1) * 1000003u + k + 1u + 1;
+            gpu &= ok;
+        }
+        if (cpu_rebind) CHECK(!moved, "rebuild %u: CPU pointers of the %d churned buffers kept (%d moved)", 1u + 1, CH, moved);
+        else printf("info rebuild %u: %d of %d CPU pointers moved (no cpu_rebind)\n", 1u + 1, moved, CH);
+        if (!moved) CHECK(!wrong && gpu, "rebuild %u: their bytes kept, and what the app writes through them is what the GPU reads", 1u + 1);
+    }
+    for (int i = 0; i < CH; i++) nvg_buffer_destroy(d, ch[i]);
     nvg_sampler_destroy(d, smp);
     nvg_texture_destroy(d, ts); nvg_texture_destroy(d, tp);
     nvg_buffer_destroy(d, sh); nvg_buffer_destroy(d, pv); nvg_buffer_destroy(d, out);

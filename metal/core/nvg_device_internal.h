@@ -98,7 +98,8 @@ struct mapping { uint64_t memory; void *ptr; };
  * bufferDeviceAddressCaptureReplay, at a captured GPU address. key: the handle the allocator and every nvg_allocation
  * keep (the memory's first handle); cur: the live one (another after a rebuild: nvg_dev_memory). */
 struct rmem { uint64_t key; VkDeviceMemory cur; uint32_t type; uint64_t size; void *map; uint64_t capture;
-              int fd;   /* the first export, kept: an import has no export info, so later rebuilds dup this */ };
+              int fd;   /* the first export, kept: an import has no export info, so later rebuilds dup this */
+              int alias;   /* map is the facade's alias of a rebuilt device's mapping (cpu_rebind), not the driver's own */ };
 
 struct chunk {
     VkBuffer buffer;
@@ -216,6 +217,9 @@ struct nvg_device {
     int (*ext_finish[NVG_EXT_SLOTS])(struct nvg_device *, void *);
     /* the new mapping of host-visible memory at the app's old CPU address (nvg_device_set_cpu_rebind) */
     int (*cpu_rebind)(uint64_t old, uint64_t now, uint64_t bytes);
+    /* that old address kept for the app between the old memory's end and the rebind, and an alias's end (nvg_device_set_cpu_hold) */
+    int (*cpu_hold)(uint64_t old, uint64_t bytes, int alias);
+    int (*cpu_unbind)(uint64_t old, uint64_t bytes);
     /* the ICD's memory descriptors: dup and close (nvg_device_set_fd_ops; libc's by default) */
     int (*fd_dup)(int fd);
     int (*fd_close)(int fd);

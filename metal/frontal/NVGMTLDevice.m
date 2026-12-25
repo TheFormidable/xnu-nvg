@@ -690,6 +690,13 @@ static void nvg_crash_log(void)
     struct stat st;
     snprintf(path, sizeof path, "/Users/Shared/xnu-nvg/live/FAULT_TEST-%s", getprogname());
     if (stat(path, &st) || st.st_uid != 0 || now - (long)st.st_mtime > 60 || atomic_exchange(&done, 1)) return;
+    /* the test is of the rebuild: where the device would stay lost (a black desktop until the session ends) the fault
+     * is not made, and the log says what stands in the way */
+    char would[256];
+    if (nvg_frontal_recover_check(&_f, would, sizeof would)) {
+        NVGMTLLog("fault test not run (%s): the device would not be rebuilt after it: %s", path, would);
+        return;
+    }
     NVGMTLLog("fault test asked (%s): one write to an unmapped GPU address", path);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSError *e = nil;

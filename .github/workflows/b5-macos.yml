@@ -1,0 +1,21 @@
+name: B5 punteros CPU (macOS)
+# The facade's part of a device rebuild that only exists on the Mac (mach_vm_remap): a held CPU range, the alias the
+# rebind places there and its replacement at the next rebuild. No GPU, nothing uploaded.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [native/vfd.c, native/vfd.h, native/vfd/**, native/tests/test_cpu_hold.c, .github/workflows/b5-macos.yml]
+permissions:
+  contents: read
+jobs:
+  cpu-hold:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: test_cpu_hold
+        run: |
+          cd native
+          clang -arch x86_64 -std=c11 -Wall -Wextra -Werror -O2 -pthread vfd.c uvm_fd.c tests/test_cpu_hold.c -o /tmp/test_cpu_hold
+          /tmp/test_cpu_hold

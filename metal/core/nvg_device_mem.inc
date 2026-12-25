@@ -30,15 +30,20 @@ static int rmem_put(struct nvg_device *d, struct rmem x)
 static VkDeviceMemory rmem_drop(struct nvg_device *d, uint64_t key)
 {
     VkDeviceMemory m = (VkDeviceMemory)key;
+    void *alias = NULL;
+    uint64_t size = 0;
     pthread_mutex_lock(&d->rmu);
     for (size_t i = 0; i < d->nrmem; i++)
         if (d->rmem[i].key == key) {
             m = d->rmem[i].cur;
+            if (d->rmem[i].alias) { alias = d->rmem[i].map; size = d->rmem[i].size; }
             fd_close_(d, d->rmem[i].fd);
             d->rmem[i] = d->rmem[--d->nrmem];
             break;
         }
     pthread_mutex_unlock(&d->rmu);
+    /* the alias a rebuild left at the app's old address ends before the mapping it shows (nvg_api.h cpu_unbind) */
+    if (alias && d->cpu_unbind) (void)d->cpu_unbind((uint64_t)(uintptr_t)alias, size);
     return m;
 }
 static int rmem_has(struct nvg_device *d, uint64_t key)
@@ -169,7 +174,7 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
     if (d->recover) {
         VkDeviceMemoryOpaqueCaptureAddressInfo ci = { VK_STRUCTURE_TYPE_DEVICE_MEMORY_OPAQUE_CAPTURE_ADDRESS_INFO, NULL, m };
         const uint64_t cap = d->recover == 1 && d->mem_capture ? d->mem_capture(d->dev, &ci) : 0;
-        if (rmem_put(d, (struct rmem){ (uint64_t)m, m, type, size, p, cap, -1 })) {
+        if (rmem_put(d, (struct rmem){ (uint64_t)m, m, type, size, p, cap, -1, 0 })) {
             if (p) map_drop(d, (uint64_t)m);
             d->vk.FreeMemory(d->dev, m, NULL);
             return VK_ERROR_OUT_OF_HOST_MEMORY;

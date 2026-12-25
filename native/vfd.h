@@ -93,6 +93,7 @@ int nvg_vfd_map_munmap(uint64_t,size_t);
 /* B5: the app's old CPU address shows the new device's mapping (vfd.c nvg_vfd_cpu_rebind) */
 int nvg_vfd_cpu_rebind(uint64_t old,uint64_t now,uint64_t bytes);
 int nvg_vfd_cpu_unbind(uint64_t old,uint64_t bytes);
+int nvg_vfd_cpu_hold(uint64_t old,uint64_t bytes,int alias);
 int nvg_vfd_worker_free_root(nvg_vfd);
 int nvg_vfd_init_hierarchy(const struct nvg_vfd_ops *,void *,nvg_version_query_fn,nvg_card_query_fn,nvg_device_open_fn,nvg_index_fn,nvg_register_fn,nvg_root_alloc_fn,nvg_root_free_fn,nvg_gpu_info_fn);
 int nvg_vfd_gpu_info(nvg_vfd,struct nvg_rm_control *);

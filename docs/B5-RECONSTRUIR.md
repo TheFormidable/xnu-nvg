@@ -34,3 +34,39 @@ Compuerta (24-dic, `NVG_GATE`): mientras se rehace el dispositivo, crear o liber
 heaps, eventos, contadores, kernels y planos desde otro hilo espera (con tope; nunca cuelga). Antes, un hilo que
 creaba recursos durante la reconstrucción caía (reproducido en `test_device` con ocho reconstrucciones seguidas).
 No validado físicamente.
+
+## Revisión del 25-dic (antes de repetir la prueba en WindowServer)
+Errores encontrados leyendo el camino completo; arreglados, con prueba en la nube, **sin validar físicamente**:
+- **Punteros de CPU.** Entre liberar la memoria vieja y `cpu_rebind`, el rango de CPU viejo era un hueco libre. Los mapeos
+  del dispositivo nuevo, otro hilo, o el mapeo nuevo de *otra* memoria de la app podían caer en él: `cpu_rebind` daba 16 y
+  el núcleo movía sus punteros en silencio, pero el `contents` que la app guardó quedaba sobre páginas de otro buffer.
+  Con memorias liberadas y vueltas a pedir (cualquier proceso con horas de uso; la tabla `rmem` quita por intercambio)
+  pasa sin necesidad de otro hilo. Las sondas validadas eran procesos recién arrancados con 2 o 3 memorias. Arreglo:
+  `cpu_hold` (fachada `nvg_vfd_cpu_hold`, `nvg_rebuild_entry.cpu_hold`): cada rango se reserva nada más liberarse y solo
+  el rebind lo sustituye. Prueba: `test_device` (sin la reserva, 2 de 3 rangos ocupados y punteros movidos; con ella,
+  8 reservas y 8 rebinds en dos reconstrucciones), `native/tests/test_cpu_hold.c` (Linux y, con el alias real, macOS en CI).
+- **Segunda reconstrucción.** El alias que dejaba la primera seguía mapeado en la dirección vieja y el rebind sin
+  sobrescribir daba 16. Ahora la reserva lo sustituye en sitio (`alias=1`), y el alias se quita al liberar su memoria
+  (`cpu_unbind`; antes se quedaba para siempre).
+- **Carrera de la compuerta.** Un command buffer creado entre la comprobación de «ninguno grabando» y el cierre de la
+  compuerta grababa sobre el dispositivo que se destruía. Se vuelve a mirar con la compuerta cerrada.
+- **Copias de textura por CPU, cambio de valor de un evento, lectura de contadores y destrucción de pipelines** pasan por
+  la compuerta enteras (antes solo crear y liberar).
+- **La prueba ya no deja la pantalla en negro por un rechazo conocido.** `nvg_device_rebuild_check` /
+  `nvg_frontal_recover_check` dicen, sin tocar nada, si el dispositivo se reconstruiría; el fallo a petición no se
+  provoca si no (`fault test not run: ...`) y `recuperacion.sh probar` lo dice (`RECUPERACION NO PROBADA`, salida 3).
+- Si aun así una memoria cambia de dirección, queda en el log (`could not stay at their address`) y el guion da
+  `RECUPERACION A MEDIAS`.
+
+Riesgos que quedan, sin arreglo (no se pueden cerrar sin la tarjeta o sin rediseño):
+- No sabemos si WindowServer tiene algo que rechaza la reconstrucción: buffers sin copia de la app vivos, un evento
+  compartido con otro proceso, un buffer sobre un plano de IOSurface, o haber llenado la tarjeta (`recover_off`, que no
+  se levanta). La comprobación previa lo dirá sin provocar el fallo.
+- El disparo es al crear un command buffer y se rechaza si otro hilo graba uno en ese instante; se reintenta en el
+  siguiente. Tras la pérdida WindowServer creó ráfagas a los 0, 4, 30 y 32 s y el vigilante lo mató a los 32 s.
+- Durante la reconstrucción (destruir y crear el dispositivo, décimas de segundo) las direcciones de CPU viejas están
+  reservadas sin acceso: un hilo de la app que escriba en `contents` en ese rato falla. Antes era un hueco libre.
+- Detectar la pérdida tarda unos 12 s (el RM agota su espera) con la pantalla parada; no depende de nosotros.
+- Validado en la tarjeta solo con sondas de un hilo. Sin fallo provocado se puede repetir con
+  `metal/core/tools/rebuild_core_probe.c` (ahora con memorias liberadas y vueltas a pedir; `--no-hold` enseña el fallo).
+

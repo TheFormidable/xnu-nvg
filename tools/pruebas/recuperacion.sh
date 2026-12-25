@@ -41,14 +41,26 @@ probar)
     trap 'sudo rm -f "$F"' EXIT
     trap 'exit 130' INT TERM HUP
     sudo touch "$F" || exit 1
-    echo "Mueve el ratón; 30 s..."
-    sleep 30
-    b=$(pgrep -x WindowServer)
+    echo "Mueve el ratón; hasta 60 s..."
+    i=0; l=; b=$a
+    while [ $i -lt 15 ]; do
+        sleep 4; i=$((i + 1))
+        b=$(pgrep -x WindowServer)
+        l=$(log show --last 3m --style compact --predicate 'process == "WindowServer" AND eventMessage CONTAINS "NVGMetal:"' | grep -E 'fault test|rebuilt')
+        [ "$a" = "$b" ] || break
+        echo "$l" | grep -qE 'fault test not run|device rebuilt after' && break
+    done
     y=$(sudo dmesg | grep -c Xid)
-    l=$(log show --last 2m --style compact --predicate 'process == "WindowServer" AND eventMessage CONTAINS "NVGMetal:"' | grep -E 'fault test|rebuilt|not rebuilt')
     echo "$l"
     echo "WindowServer $a -> $b; Xid $x -> $y"
-    if [ "$a" = "$b" ] && echo "$l" | grep -q 'device rebuilt after'; then
+    if echo "$l" | grep -q 'fault test not run'; then
+        echo "RECUPERACION NO PROBADA: el fallo no se provocó porque el escritorio no se habría reconstruido (motivo arriba). La pantalla sigue igual. Pásame esta salida."
+        exit 3
+    elif [ "$a" = "$b" ] && echo "$l" | grep -q 'device rebuilt after'; then
+        if echo "$l" | grep -q 'could not stay at their address'; then
+            echo "RECUPERACION A MEDIAS: reconstruido, pero hubo memoria que cambió de dirección (línea arriba). Pásame esta salida."
+            exit 1
+        fi
         echo "RECUPERACION PASS (comprueba a ojo que la pantalla dibuja y abre una ventana nueva)"
     else
         echo "RECUPERACION FAIL: pásame esta salida y ejecuta: sh $0 quitar"

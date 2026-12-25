@@ -30,12 +30,19 @@ void *nvg_frontal_runtime_symbol(void *runtime, const char *name) { return nvg_r
 /* B5: the facade's remap of the app's old CPU address onto a rebuilt device's mapping, or NULL (an older runtime) */
 nvg_frontal_cpu_rebind_fn nvg_frontal_runtime_cpu_rebind(void *runtime)
 {
-    nvg_rebuild_entry e = { { NVG_STRUCT_REBUILD_ENTRY, sizeof e }, NULL, NULL, NULL, NULL };
+    nvg_rebuild_entry e = { { NVG_STRUCT_REBUILD_ENTRY, sizeof e }, NULL, NULL, NULL, NULL, NULL };
     return runtime && nvg_runtime_rebuild(runtime, &e) == NVG_OK ? e.cpu_rebind : NULL;
+}
+void nvg_frontal_runtime_cpu_hold(void *runtime, int (**hold)(uint64_t, uint64_t, int), int (**unbind)(uint64_t, uint64_t))
+{
+    nvg_rebuild_entry e = { { NVG_STRUCT_REBUILD_ENTRY, sizeof e }, NULL, NULL, NULL, NULL, NULL };
+    int ok = runtime && nvg_runtime_rebuild(runtime, &e) == NVG_OK;
+    *hold = ok ? e.cpu_hold : NULL;
+    *unbind = ok && e.cpu_hold ? e.cpu_unbind : NULL;   /* together: an alias is only tracked where it can be replaced */
 }
 void nvg_frontal_runtime_fd_ops(void *runtime, int (**dup_fn)(int), int (**close_fn)(int))
 {
-    nvg_rebuild_entry e = { { NVG_STRUCT_REBUILD_ENTRY, sizeof e }, NULL, NULL, NULL, NULL };
+    nvg_rebuild_entry e = { { NVG_STRUCT_REBUILD_ENTRY, sizeof e }, NULL, NULL, NULL, NULL, NULL };
     int ok = runtime && nvg_runtime_rebuild(runtime, &e) == NVG_OK;
     *dup_fn = ok ? e.fd_dup : NULL;
     *close_fn = ok ? e.fd_close : NULL;

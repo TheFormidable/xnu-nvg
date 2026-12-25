@@ -42,6 +42,8 @@ void nvg_frontal_close(struct nvg_frontal *f);
  * 1: not lost; 0: rebuilt; -1: still lost (why: a command buffer still being recorded, DLSS features on the old device,
  * an acceleration structure, ...). Call it with no command buffer of this process being recorded by this thread. */
 int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len);
+/* without touching anything: 0 when a device lost now would be rebuilt, -1 with what would refuse it (why) */
+int nvg_frontal_recover_check(struct nvg_frontal *f, char *why, size_t why_len);
 /* Lazy device. The driver charges every VkDevice its own channel and context memory on the card (measured 20-dic:
  * about 41 MiB, 28 of it under no process), and every UI process of macOS opens an MTLDevice, most of them never to draw.
  * park: the device and the S3 context go (what was read from them, the caps, the caller keeps); the runtime, NVIDIA's
@@ -64,6 +66,8 @@ void nvg_frontal_runtime_close(void *runtime);
 void *nvg_frontal_runtime_symbol(void *runtime, const char *name);   /* nvg_runtime_backend_symbol */
 typedef int (*nvg_frontal_cpu_rebind_fn)(uint64_t old, uint64_t now, uint64_t bytes);
 nvg_frontal_cpu_rebind_fn nvg_frontal_runtime_cpu_rebind(void *runtime);
+/* B5: the old CPU range kept between the old memory's end and the rebind, and an alias's end; NULL with an older runtime */
+void nvg_frontal_runtime_cpu_hold(void *runtime, int (**hold)(uint64_t, uint64_t, int), int (**unbind)(uint64_t, uint64_t));
 /* B5: dup and close of the ICD's descriptors (the facade's table); both NULL with an older runtime */
 void nvg_frontal_runtime_fd_ops(void *runtime, int (**dup_fn)(int), int (**close_fn)(int));
 #endif

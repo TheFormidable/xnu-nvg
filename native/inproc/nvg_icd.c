@@ -72,6 +72,12 @@ EXPORT int nvg_backend_cpu_unbind_v1(uint64_t old, uint64_t bytes) {
     int (*f)(uint64_t, uint64_t) = (int (*)(uint64_t, uint64_t))nvg_inproc_abi_symbol("nvg_vfd_cpu_unbind");
     return f ? f(old, bytes) : 95;
 }
+/* vfd.c nvg_vfd_cpu_hold: the freed range stays the app's until the rebind */
+EXPORT int nvg_backend_cpu_hold_v1(uint64_t old, uint64_t bytes, int alias) {
+    if (nvg_inproc_load()) return 5;
+    int (*f)(uint64_t, uint64_t, int) = (int (*)(uint64_t, uint64_t, int))nvg_inproc_abi_symbol("nvg_vfd_cpu_hold");
+    return f ? f(old, bytes, alias) : 95;
+}
 /* B5: the ICD's descriptors are the facade's (guest_fd.c): dup and close them there, never with libc's */
 EXPORT int nvg_backend_fd_dup_v1(int fd) {
     if (nvg_inproc_load()) return -1;

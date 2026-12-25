@@ -94,6 +94,11 @@ static int device_attach(struct nvg_frontal *f, char *why, size_t why_len)
     /* B5: a rebuilt device's host-visible memory shows again at the app's old CPU addresses */
     nvg_device_set_cpu_rebind(f->device, nvg_frontal_runtime_cpu_rebind(f->runtime));
     {
+        int (*hold)(uint64_t, uint64_t, int) = NULL, (*unbind)(uint64_t, uint64_t) = NULL;
+        nvg_frontal_runtime_cpu_hold(f->runtime, &hold, &unbind);
+        nvg_device_set_cpu_hold(f->device, hold, unbind);
+    }
+    {
         int (*fd_dup)(int) = NULL, (*fd_close)(int) = NULL;
         nvg_frontal_runtime_fd_ops(f->runtime, &fd_dup, &fd_close);
         nvg_device_set_fd_ops(f->device, fd_dup, fd_close);
@@ -282,6 +287,14 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
     }
 #endif
     return frontal_open_here(app, templates, dp_templates, key_cache, compute_layout, graphics_layout, f, why, why_len);
+}
+
+int nvg_frontal_recover_check(struct nvg_frontal *f, char *why, size_t why_len)
+{
+    snprintf(why, why_len, "ok");
+    if (!f || !f->device) return 0;   /* not open yet: opened as its settings say */
+    if (f->ngx && nvg_ngx_started(f->ngx)) { snprintf(why, why_len, "DLSS (NGX) features live on the device"); return -1; }
+    return nvg_device_rebuild_check(f->device, why, why_len);
 }
 
 int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len)
