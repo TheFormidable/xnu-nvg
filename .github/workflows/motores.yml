@@ -7,7 +7,7 @@ on:
     branches: [claude/nvga-24H241]
     paths: [.github/workflows/motores.yml, 'tools/motores/**']
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: motores-${{ github.ref }}
   cancel-in-progress: false      # a build takes an hour: a new push waits, it does not throw the running one away
@@ -113,6 +113,8 @@ jobs:
           path: ${{ runner.temp }}/out/*.tar.gz
   borrador:
     needs: motor
+    permissions:
+      contents: write
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
