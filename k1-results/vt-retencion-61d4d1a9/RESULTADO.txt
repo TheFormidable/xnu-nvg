@@ -1,0 +1,56 @@
+inicio 05:40:14
+### /Users/ike/xnu-nvg-work/vt-census/qt/iuno.264
+plugin /Library/Video/Plug-Ins/NVGVideoDecoder.bundle/Contents/MacOS/NVGVideoDecoder register 0
+clip 3840x2160, 29 muestras leidas, B en las primeras: 4
+0     hw=si N= 1: callbacks al volver 0, tras 0.5 s 0, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N= 5: callbacks al volver 4, tras 0.5 s 4, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N=20: callbacks al volver 19, tras 0.5 s 19, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 
+Async hw=si N= 1: callbacks al volver 0, tras 0.5 s 0, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N= 5: callbacks al volver 4, tras 0.5 s 4, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N=20: callbacks al volver 19, tras 0.5 s 19, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 
+### /Users/ike/xnu-nvg-work/wt-diario/metal/video/gpu/corpus/h264_pyramid_cqm.264
+plugin /Library/Video/Plug-Ins/NVGVideoDecoder.bundle/Contents/MacOS/NVGVideoDecoder register 0
+clip 320x192, 40 muestras leidas, B en las primeras: 29
+0     hw=si N= 1: callbacks al volver 0, tras 0.5 s 0, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N= 5: callbacks al volver 3, tras 0.5 s 3, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N=20: callbacks al volver 18, tras 0.5 s 18, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 
+Async hw=si N= 1: callbacks al volver 0, tras 0.5 s 0, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N= 5: callbacks al volver 3, tras 0.5 s 3, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N=20: callbacks al volver 18, tras 0.5 s 18, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 
+### /Users/ike/xnu-nvg-work/wt-diario/metal/video/gpu/corpus/h264_high.264
+plugin /Library/Video/Plug-Ins/NVGVideoDecoder.bundle/Contents/MacOS/NVGVideoDecoder register 0
+clip 320x192, 40 muestras leidas, B en las primeras: 25
+0     hw=si N= 1: callbacks al volver 0, tras 0.5 s 0, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N= 5: callbacks al volver 3, tras 0.5 s 3, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N=20: callbacks al volver 18, tras 0.5 s 18, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 
+Async hw=si N= 1: callbacks al volver 0, tras 0.5 s 0, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N= 5: callbacks al volver 3, tras 0.5 s 3, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N=20: callbacks al volver 18, tras 0.5 s 18, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 
+### /Users/ike/xnu-nvg-work/vt-census/qt/iuno.264
+plugin /private/tmp/claude-501/s/369393758410/scratchpad/vt/new/NVGVideoDecoder.bundle/Contents/MacOS/NVGVideoDecoder register 0
+clip 3840x2160, 29 muestras leidas, B en las primeras: 4
+0     hw=si N= 1: callbacks al volver 1, tras 0.5 s 1, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N= 5: callbacks al volver 5, tras 0.5 s 5, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N=20: callbacks al volver 20, tras 0.5 s 20, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
+Async hw=si N= 1: callbacks al volver 1, tras 0.5 s 1, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N= 5: callbacks al volver 5, tras 0.5 s 5, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N=20: callbacks al volver 20, tras 0.5 s 20, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
+### /Users/ike/xnu-nvg-work/wt-diario/metal/video/gpu/corpus/h264_pyramid_cqm.264
+plugin /private/tmp/claude-501/s/369393758410/scratchpad/vt/new/NVGVideoDecoder.bundle/Contents/MacOS/NVGVideoDecoder register 0
+clip 320x192, 40 muestras leidas, B en las primeras: 29
+0     hw=si N= 1: callbacks al volver 1, tras 0.5 s 1, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N= 5: callbacks al volver 5, tras 0.5 s 5, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N=20: callbacks al volver 20, tras 0.5 s 20, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
+Async hw=si N= 1: callbacks al volver 1, tras 0.5 s 1, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N= 5: callbacks al volver 5, tras 0.5 s 5, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N=20: callbacks al volver 20, tras 0.5 s 20, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
+### /Users/ike/xnu-nvg-work/wt-diario/metal/video/gpu/corpus/h264_high.264
+plugin /private/tmp/claude-501/s/369393758410/scratchpad/vt/new/NVGVideoDecoder.bundle/Contents/MacOS/NVGVideoDecoder register 0
+clip 320x192, 40 muestras leidas, B en las primeras: 25
+0     hw=si N= 1: callbacks al volver 1, tras 0.5 s 1, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N= 5: callbacks al volver 5, tras 0.5 s 5, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=si N=20: callbacks al volver 20, tras 0.5 s 20, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
+Async hw=si N= 1: callbacks al volver 1, tras 0.5 s 1, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N= 5: callbacks al volver 5, tras 0.5 s 5, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=si N=20: callbacks al volver 20, tras 0.5 s 20, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
+fin 05:41:17 xid 0 -> 0

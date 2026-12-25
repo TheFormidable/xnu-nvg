@@ -1,0 +1,7 @@
+clip 3840x2160, 29 muestras leidas, B en las primeras: 4
+0     hw=no N= 1: callbacks al volver 1, tras 0.5 s 1, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=no N= 5: callbacks al volver 5, tras 0.5 s 5, errores cb 0 (primero 0), DecodeFrame err 0
+0     hw=no N=20: callbacks al volver 20, tras 0.5 s 20, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
+Async hw=no N= 1: callbacks al volver 1, tras 0.5 s 1, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=no N= 5: callbacks al volver 5, tras 0.5 s 5, errores cb 0 (primero 0), DecodeFrame err 0
+Async hw=no N=20: callbacks al volver 20, tras 0.5 s 20, errores cb 0 (primero 0), DecodeFrame err 0  tras cada muestra: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 
