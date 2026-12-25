@@ -1,0 +1,4 @@
+CHECK PASS compilar reinicio31 desde 57403e15 (lleva 86819f59 y dbc95e97), base reinicio30: REINICIO PASS, PAQUETE PASS, SHA256SUMS 33/33
+CHECK PASS kexts: KEXT_UNDEF PASS en los 5; todo el paquete es NVIDIA 620.85.02
+CHECK INFO sin vtplugin en el paquete: queda el instalado c756f497
+CHECK PASS ~/Desktop/volver30.command (instalar reinicio31 reinicio30 vuelta), sintaxis OK, no ejecutado
