@@ -51,7 +51,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
 | Audio | sonido por HDMI (activación por pasos) | reinicio26 |
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar (GPU) | reinicio26 |
-| CUDA | tanda completa 37 PASS (reinicio15); OptiX; siete librerías con prueba básica (reinicio17); `test-backend-ops` 24 832/24 832 (reinicio25) | 620.85.02 |
+| CUDA | tanda completa 37 PASS (reinicio15), repetida en reinicio26: 42 PASS de 46; OptiX (21-dic); ocho librerías con prueba básica (incluida CUPTI 13.0.85); `test-backend-ops` 24 832/24 832 (reinicio25) | 620.85.02 |
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
