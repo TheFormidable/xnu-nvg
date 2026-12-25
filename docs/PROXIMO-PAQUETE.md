@@ -1,6 +1,6 @@
 # reinicio30, arrancado (25-dic 17:04Z)
 
-Base (`k1-results/reinicio30-post`): PASS. Binarios y kexts del paquete, boot-args, 0 Xid/pánicos/`hash_mismatch`, WindowServer sin caídas, recuperación activada. **Pantallas carga.** **Regresión:** la opción HDR no aparece (`ee712a87` quitó HDR10 de IOFBTimingRange; lo lleva «Completar audio HDMI y pantalla»). Faltan: H.264 en Brave y QuickTime, y la recuperación.
+Base (`k1-results/reinicio30-post`): PASS. Binarios y kexts del paquete, boot-args, 0 Xid/pánicos/`hash_mismatch`, WindowServer sin caídas, recuperación activada. **Pantallas carga.** **Regresión:** la opción HDR no aparece (`ee712a87` quitó HDR10 de IOFBTimingRange; lo lleva «Completar audio HDMI y pantalla»). H.264 validado por Isaac en Brave y QuickTime (`61d4d1a9`). Falta la recuperación. Siguiente paquete: `86819f59` (Pantallas + HDR, sin validar).
 
 Antes de instalar la base era reinicio28. reinicio30 está en `build/reinicio30-usb` del Mac (desde `4fd2c2c4`, 34/34 en SHA256SUMS; `k1-results/reinicio30-pre`). Sustituye a reinicio29.
 
