@@ -13,6 +13,7 @@
 #include <IOSurface/IOSurface.h>
 #include <dlfcn.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int fails, checks;
@@ -67,6 +68,17 @@ int main(int argc, char **argv)
             printf("info images %u..%u, %u present modes:", caps.minImageCount, caps.maxImageCount, npm);
             for (uint32_t i = 0; i < npm; i++) printf(" %d", pm[i]);
             printf("\n");
+            /* VK_NV_low_latency2 takes the app's swapchain, which is not one of NVIDIA's: without Smooth Motion (which
+             * answers it itself) it must not be offered, or a game with Reflex crashes inside the driver */
+            if (!getenv("NVPRESENT_ENABLE_SMOOTH_MOTION")) {
+                IP(vkEnumerateDeviceExtensionProperties);
+                uint32_t ne = 0; vkEnumerateDeviceExtensionProperties(pd, NULL, &ne, NULL);
+                VkExtensionProperties *e = calloc(ne ? ne : 1, sizeof *e); vkEnumerateDeviceExtensionProperties(pd, NULL, &ne, e);
+                int listed = 0; for (uint32_t i = 0; i < ne; i++) listed |= !strcmp(e[i].extensionName, VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
+                free(e);
+                CHECK(!listed, "VK_NV_low_latency2 not offered (%u extensions)", ne);
+                CHECK(!gipa(inst, "vkSetLatencySleepModeNV") && !gipa(inst, "vkLatencySleepNV"), "no latency entry points");
+            }
             float prio = 1;
             VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, fam, 1, &prio };
             const char *dext[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
