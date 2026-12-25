@@ -58,4 +58,4 @@ note "WindowServer: pid al empezar $ws0, ahora $(pgrep -x WindowServer); informe
 ioreg -rxw0 -c NVGAccelerator | grep -E 'nvga-copy-stats|pipe-transactions' | cut -c1-200 >> "$P"
 "$X/tools/k1_collect.sh" 45 > "$D/collect.out" 2>&1; note "collect rc=$?"; tail -2 "$D/collect.out" >> "$P"
 echo; cat "$P"; echo "$D"
-echo "Sube: cd $X && git add k1-results && git commit -qm 'K1 diario' && git push"
+echo "Sube: cd $X && tools/subir-registros.sh $D && git add k1-results && git commit -qm 'K1 diario' && git push"

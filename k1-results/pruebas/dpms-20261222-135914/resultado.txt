@@ -1,2 +1,0 @@
-DPMS PASS (registro: apagó y encendió)
-respuesta: si

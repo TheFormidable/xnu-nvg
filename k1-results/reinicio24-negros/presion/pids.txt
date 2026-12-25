@@ -1,3 +1,0 @@
-8593 strata-desktop
-8669 com.apple.WebKit.GPU
-8670 com.apple.WebKit.WebContent

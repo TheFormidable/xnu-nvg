@@ -1,1 +1,0 @@
-Captura, vídeo y logs de más de 5 MB fuera de git (en el Mac: build/reinicio17-extra/post-fuera-de-git).

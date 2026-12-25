@@ -1,3 +1,0 @@
-tile rc=0
-render rc=0
-compute rc=0

@@ -1,3 +1,0 @@
-WS pid 159
-  PID STAT  %CPU ELAPSED
-  159 Ss     8.2   32:44

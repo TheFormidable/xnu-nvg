@@ -29,3 +29,12 @@ k1-results/**/llama-build.txt
 # capturas de escritorio completo: nunca al repo (privacidad)
 acc-capture.png
 captura.mov
+
+# registros en crudo: van a github.com/TheFormidable/k1-results (tools/subir-registros.sh)
+k1-results/**
+!k1-results/**/
+!k1-results/**/*.md
+!k1-results/**/checks.txt
+# reinicio27 las lee al arrancar
+!k1-results/brave-fps-r26/**
+!k1-results/reinicio27-pre/**
