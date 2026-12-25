@@ -315,6 +315,8 @@ Value *Lower::texture(CallInst *ci, StringRef name) {
     if (X.samples < 2) fail("unsupported", "storage access to a multisampled texture without a known sample count");
     Value *s = B.CreateZExtOrTrunc(sample, I32);
     Value *dx = B.CreateOr(B.CreateAnd(s, 1), B.CreateAnd(B.CreateLShr(s, 1), 2)), *dy = B.CreateAnd(B.CreateLShr(s, 1), 1);
+    if (X.samples == 2)     // 2x1 with sample 0 on the right: read sample by sample with texture2d_ms on K1 25-dic
+      dx = B.CreateXor(B.CreateAnd(s, 1), B.getInt32(1));
     if (X.samples >= 8) {   // 4x2, not in that order: read sample by sample with texture2d_ms on K1 22-dic
       dx = B.CreateAnd(B.CreateLShr(B.getInt32(0xE076), B.CreateShl(s, 1)), 3);
       dy = B.CreateAnd(B.CreateLShr(B.getInt32(0x56), s), 1);
