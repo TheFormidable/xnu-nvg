@@ -25,6 +25,11 @@ done
   -fvisibility=hidden -dynamiclib -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" \
   -install_name @loader_path/libnvg_vkapps.dylib wsi/nvg_vkapps.m -framework Foundation -framework QuartzCore \
   -framework IOSurface -framework CoreVideo -o ../build/libnvg_vkapps.dylib
+# NVIDIA's VK_LAYER_NV_present (Smooth Motion) for the Khronos loader; the manifest names the library next to it.
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden "-DNVG_DRIVER=\"$DRIVER_VERSION\"" -dynamiclib \
+  -I"${NVG_VULKAN_INCLUDE:-$(cd .. && pwd)/vendor-local/Vulkan-Headers/include}" \
+  -install_name @loader_path/libnvg_vkpresent.dylib wsi/nvg_vkpresent.c -o ../build/libnvg_vkpresent.dylib
+sed 's|@LIB@|./libnvg_vkpresent.dylib|' wsi/nvg_vkpresent.json > ../build/nvg_vkpresent.json
 # Auditoría G5b: the MoltenVK redirect, inserted into every app of the session (libSystem only). Host test first.
 cc -std=c11 -Wall -Wextra -Werror wsi/nvg_vkredirect.c wsi/test_vkredirect.c -o ../build/test_vkredirect && ../build/test_vkredirect
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -dynamiclib -install_name @loader_path/libnvg_vkredirect.dylib \
@@ -72,6 +77,7 @@ optional_manifest() {
 }
 optional_manifest libcuda.so.$DRIVER_VERSION libcuda
 optional_manifest libnvidia-rtcore.so.$DRIVER_VERSION rtcore
+optional_manifest libnvidia-present.so.$DRIVER_VERSION nvpresent   # after libcuda: its manifest records libcuda's sha256
 optional_manifest libnvidia-ptxjitcompiler.so.$DRIVER_VERSION ptxjit
 optional_manifest libnvoptix.so.$DRIVER_VERSION optix
 optional_manifest libnvrtc.so.12 nvrtc

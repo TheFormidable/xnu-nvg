@@ -18,13 +18,17 @@ LIB=/Library/GPUBundles/libnvg_vkapps.dylib
 FAC=/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib
 DIR=/usr/local/share/vulkan/icd.d
 MAN=$DIR/xnu-nvg_icd.json
+# NVIDIA's VK_LAYER_NV_present (Smooth Motion): the loader opens it only with NVPRESENT_ENABLE_SMOOTH_MOTION=1
+PLIB=/Library/GPUBundles/libnvg_vkpresent.dylib
+PDIR=/usr/local/share/vulkan/implicit_layer.d
+PMAN=$PDIR/xnu-nvg_present.json
 VK=/Library/GPUBundles/xnu-nvg-vk
 RED=$VK/libnvg_vkredirect.dylib
 LABEL=com.theformidable.xnu-nvg.vkredirect
 AGENT=/Library/LaunchAgents/$LABEL.plist
 die() { echo "vulkan-apps: $*" >&2; exit 1; }
 root() { [ "$(id -u)" = 0 ] || die "ejecutar con sudo"; }
-nolinks() { for d in /usr/local /usr/local/share /usr/local/share/vulkan "$DIR"; do [ ! -L "$d" ] || die "$d es un enlace"; done; }
+nolinks() { for d in /usr/local /usr/local/share /usr/local/share/vulkan "$DIR" "$PDIR"; do [ ! -L "$d" ] || die "$d es un enlace"; done; }
 gui_uid() { stat -f %u /dev/console 2>/dev/null || true; }
 put() { # put SRC DEST MODE: copy through a root-only temp dir, then rename into place
     cp -L "$1" "$T/f"; chown root:wheel "$T/f"; chmod "$3" "$T/f"; mv -f "$T/f" "$2"; }
@@ -44,6 +48,12 @@ case "${1:-}" in
     nolinks; mkdir -p "$DIR"; nolinks
     printf '{\n  "file_format_version": "1.0.0",\n  "ICD": {\n    "library_path": "%s",\n    "api_version": "1.3.0"\n  }\n}\n' "$LIB" > "$T/m.json"
     chmod 644 "$T/m.json"; mv -f "$T/m.json" "$MAN"
+    if [ -f "$X/build/libnvg_vkpresent.dylib" ]; then
+        put "$X/build/libnvg_vkpresent.dylib" "$PLIB" 755
+        nolinks; mkdir -p "$PDIR"; nolinks
+        sed "s|\./libnvg_vkpresent.dylib|$PLIB|" "$X/build/nvg_vkpresent.json" > "$T/p.json"
+        chmod 644 "$T/p.json"; mv -f "$T/p.json" "$PMAN"
+    fi
     cat > "$T/a.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -68,10 +78,10 @@ EOF
     root
     U=$(gui_uid)
     [ -z "$U" ] || [ "$U" = 0 ] || launchctl asuser "$U" launchctl unsetenv DYLD_INSERT_LIBRARIES || true
-    rm -f "$AGENT" "$MAN" "$LIB" "$RED" "$VK/libvulkan.1.dylib"; rmdir "$VK" 2>/dev/null || true
+    rm -f "$AGENT" "$MAN" "$PMAN" "$LIB" "$PLIB" "$RED" "$VK/libvulkan.1.dylib"; rmdir "$VK" 2>/dev/null || true
     echo "VKAPPS_REMOVE OK (las apps ya abiertas siguen con lo que cargaron)" ;;
   --status)
-    for f in "$MAN" "$LIB" "$VK/libvulkan.1.dylib" "$RED" "$AGENT"; do [ -f "$f" ] && echo "sí: $f" || echo "no: $f"; done
+    for f in "$MAN" "$LIB" "$PMAN" "$PLIB" "$VK/libvulkan.1.dylib" "$RED" "$AGENT"; do [ -f "$f" ] && echo "sí: $f" || echo "no: $f"; done
     [ ! -f "$VK/OFF" ] || echo "redirección APAGADA ($VK/OFF)"
     echo "DYLD_INSERT_LIBRARIES de la sesión: $(launchctl getenv DYLD_INSERT_LIBRARIES 2>/dev/null || true)" ;;
   *) die "uso: vulkan-apps.sh --install | --remove | --status" ;;

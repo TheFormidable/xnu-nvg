@@ -308,10 +308,13 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   'libstdc++.so.6':79,'libgcc_s.so.1':80,'libz.so.1':81,
                   # CUPTI: CUDA activity and callback tracing for profilers (not its hardware-metrics libraries, nvperf).
                   # One of the two releases tools/cuda-toolkit.sh fetches: 13.0.85, or 12.9.79 (NVG_TOOLKIT_CUPTI=12)
-                  'libcupti.so.12':82,'libcupti.so.13':82}
+                  'libcupti.so.12':82,'libcupti.so.13':82,
+                  # The driver's implicit Vulkan layer VK_LAYER_NV_present (Smooth Motion); it needs CUDA (OPTIONAL_NEEDS)
+                  'libnvidia-present.so.'+VERSION:83}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
-OPTIONAL_NEEDS={'libcublas.so.12':['libcublasLt.so.12'],
+OPTIONAL_NEEDS={'libnvidia-present.so.'+VERSION:['libcuda.so.'+VERSION],
+                'libcublas.so.12':['libcublasLt.so.12'],
                 'libcufftw.so.11':['libcufft.so.11'],
                 'libcusparse.so.12':['libnvJitLink.so.12'],
                 'libcusolver.so.11':['libnvJitLink.so.12','libcusparse.so.12','libcublas.so.12','libcublasLt.so.12'],
