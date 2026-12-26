@@ -1156,6 +1156,7 @@ __attribute__((visibility("default"))) NSString *NVGMTLLinearRequirementsReport(
 {
     if (![device isKindOfClass:[NVGMTLDevice class]]) return nil;
     struct nvg_device *d = ((NVGMTLDevice *)device).core;
+    if (!d) return nil;   /* a lazy device that did not open */
     NSMutableString *s = [NSMutableString string];
     [s appendFormat:@"ws-req    caps.drm_format_modifier %u, textures use it %d\n", nvg_device_caps(d)->drm_format_modifier,
                     nvg_texture_drm_modifier(d)];
