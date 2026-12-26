@@ -13,6 +13,10 @@ partir del código ajeno da una obra derivada.
 Nada de reescrituras parciales: un fichero se reescribe completo y pierde el
 aviso, o se queda como está con su aviso.
 
+Solo se rehace lo copiado, no nuestro código. En un fichero mixto (después de
+este release; ahora no se mueve nada): el trozo copiado pasa a su propio
+fichero con el aviso, y ese fichero se reescribe entero.
+
 ## Antes de escribir un fichero (quien especifica)
 1. Escribir la especificación antes de volver a mirar el código.
 2. Entregar la especificación: qué hace, firmas que usa el resto del driver,
