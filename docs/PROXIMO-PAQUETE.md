@@ -1,20 +1,17 @@
-# Próximo paquete: reinicio34, compilado sin instalar
+# Próximo paquete: ninguno preparado
 
-Base instalada: **reinicio32**. reinicio34 está en `build/reinicio34-usb` del Mac (desde `539c2c28`, 35/35; `k1-results/reinicio34-pre`).
+Base instalada: **reinicio34** (desde `539c2c28`, 35/35; `k1-results/reinicio34-pre`), arrancada el 26-dic. Volver: `~/Desktop/volver32.command`.
 
-Instalar (lo hace Isaac, con la USB puesta): `~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio34 reinicio32 hdr recuperar`. Volver: `~/Desktop/volver32.command`.
+## Pendiente sobre reinicio34
 
-Cambia: `f782ee4e` (Minecraft: las notas no bloquean en una tubería llena) y `c8d9b590` (rotación: puntero y clics giran con la imagen).
+1. Recuperación con fallo real, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, `sh ~/xnu-nvg-work/recuperacion.sh probar`.
+2. Apps de llama.cpp y Basalt: no abren (`~/Library/Logs/xnu-nvg-*.log`).
+3. Tanda 81/1/11: WindowServer rechazó importar dos superficies a las 21:03:26 con apps en uso (sin causa).
 
-## Al arrancar, en orden
+## Probado sobre reinicio34 (26-dic, `k1-results/reinicio34-post`)
 
-1. Base (sin abrir apps): hashes, boot-args, Xid, pánicos, `hash_mismatch`.
-2. Dormir y despertar, con audio.
-3. Girar 90° y 180° en Pantallas: el clic cae donde apunta; volver a Estándar.
-4. Minecraft normal y con Smooth Motion (con SKLauncher cerrado): `open -a sklauncher --env NVPRESENT_ENABLE_SMOOTH_MOTION=1 --env NVG_VKAPPS_STATS=1` (sin probar).
-5. Strata: cargar un modelo, sin cuadros negros.
-6. Apps de motores (`~/Desktop/Motores-nuevos` y `~/Desktop/Motores`), de una en una: la primera vez descargan CUDA (varios GB); chatear y Detener. Errores en `~/Library/Logs/xnu-nvg-*.log`.
-7. Las últimas, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, `sh ~/xnu-nvg-work/recuperacion.sh probar`.
+- **Bien (Isaac):** dormir y despertar, rotación con clics, Pantallas y HDR, Minecraft, Strata, PolyStrata, Ollama.
+- **Bien (pruebas):** arranque (0 Xid), Smooth Motion en Minecraft (540 fps de juego, unos 1100 presentados), vídeo H.264/HEVC, Vulkan por el cargador, Brave (WebGL2, WebGPU, H.264/HEVC sin fotogramas perdidos), WindowServer en reposo 0,5–2,7 % de CPU.
 
 ## Probado sobre reinicio32 (no se repite salvo que cambie su código)
 
