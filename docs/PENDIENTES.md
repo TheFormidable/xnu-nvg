@@ -3,14 +3,14 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio34 (25-dic, `k1-results/reinicio34-post`): 0 Xid; validados reposo, rotación, Pantallas/HDR, Minecraft (también con Smooth Motion), Strata, vídeo, Vulkan y Brave. Tanda sin CUDA: 81/1/11 (el único FAIL fue con la VRAM llena: el RM negó 4 MiB y WindowServer copió la superficie, que es la vía prevista).
+Arranque actual: reinicio35, candidato (26-dic, `k1-results/reinicio35-post`): 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion por defecto PASS, recuperación de una app con fallo real PASS. CUDA no repetido en este arranque (última tanda, en reinicio32).
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
 **Desconectar y conectar el HDMI: validado físicamente** en reinicio27 (25-dic): la imagen y el audio por el monitor vuelven, 0 Xid (`k1-results/reinicio27-post/hdmi-replug/`).
 
 **Fallos abiertos:**
-- Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34).
+- Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34). Sin probar en reinicio35, igual que la fluidez junto al Dock.
 - Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min. 25-dic: revisión con cuatro errores arreglados (punteros de CPU tras reconstruir, segunda reconstrucción, carrera de la compuerta, prueba que ya no deja negro por un rechazo conocido); sin validar físicamente, riesgos que quedan en docs/B5-RECONSTRUIR.md. 25-dic (reinicio27): la prueba con Isaac no provocó el fallo porque WindowServer tiene 411 buffers sin copia; la reconstrucción ya los rehace en su misma dirección de GPU (b4c0549f8 + 4f729f9cd; nube 767/0; tarjeta sin fallo provocado 39/39, 0 Xid). 25-dic (reinicio30): prueba con fallo real FAIL: la tarjeta se reconstruyó pero un buffer «stand-in» de SkyLight ya no tenía sus páginas en su dirección, la importación se rechazó y WindowServer cayó (la sesión volvió en 3 s). Arreglo: el núcleo guarda su propio mapeo de las páginas de cada buffer sin copia e importa desde él (nube 780/0; sin validar en la tarjeta). 26-dic (reinicio34): prueba con fallo real en un programa aparte FAIL sin tocar el escritorio: ese arreglo y los de la capa de memoria funcionaron, pero una textura de ventana se tomó por memoria propia porque el driver reutiliza valores de handle; arreglado con prueba que lo reproduce en la nube (docs/B5-RECONSTRUIR.md) y validado en la tarjeta sin fallo de GPU (lo instalado en reinicio34 da el mismo error en 1 de 4 pasadas; con el arreglo, 8 de 8 PASS). Con fallo real en un programa aparte y el arreglo: PASS 9/9 (Isaac, 26-dic; vuelve a los 20 s, WindowServer intacto). Falta solo el escritorio: `recuperacion.sh probar` con un paquete que lleve el arreglo e Isaac delante. Límite: las apps con MetalFX/DLSS cargado (NGX arrancado) no se recuperan de un fallo; el escritorio no usa NGX.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
@@ -25,7 +25,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | N.º | Qué falta | Hilo |
 |---|---|---|
 | 1 | Apps de llama.cpp y Basalt (no abrieron en reinicio34) | |
-| 2 | Recuperación tras un fallo de la GPU en WindowServer: en un programa aparte ya pasa con fallo real (26-dic); falta la del escritorio con el paquete que lleve 1075fb191 | Recuperar la GPU tras un fallo real |
+| 2 | Recuperación del escritorio tras un fallo de la GPU (en una app ya pasa, reinicio35) | Recuperar la GPU tras un fallo real |
 | 3 | Fallos con apps: causa de fondo de los cuadros negros en Strata (hoy con rodeo de WebKit) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
 | 4 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
 
