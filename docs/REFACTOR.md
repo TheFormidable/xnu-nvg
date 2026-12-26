@@ -82,3 +82,18 @@ que solo esos estrenos lleven la barrera. Sin validar en GPU; la CI no carga la 
 | Símbolos débiles de Metal: que el producto falle si falta una dependencia obligatoria | Entra: inventario primero; solo se endurece lo que hoy siempre está |
 | Contratos por módulo del kernel (recursos, cerrojos, errores) | Entra, como documentación junto a cada módulo |
 | Dividir por responsabilidad `nvg_texture.c`, `nvg_present.c`, `nvg_device.c`, `guest_fd.c`, `guest_entry.c`, `nvg_loader.c`, `NVGMTLRender.m`, `nvxnu_device.c` | Entra, de uno en uno y con sus pruebas, cuando reinicio27 esté validado |
+
+## Para el release (26-dic)
+
+Base: reinicio35, validado. Con las funciones congeladas, del código solo entra lo que no cambia conducta o arregla algo visto.
+
+| Qué | Decisión |
+|---|---|
+| Pruebas del cargador ELF (ELF y manifiestos malformados) | Entra: solo pruebas |
+| Contratos por módulo del kernel (recursos, cerrojos, errores) | Entra: solo documentación |
+| Inventario de símbolos débiles de Metal | Entra el inventario; endurecerlos, después |
+| Registro de NVGA: líneas «diag» y «el id es de otra IOSurface» repetidas cientos de veces | Entra si se limita la frecuencia sin tocar la lógica; se comprueba con la prueba dura |
+| Dividir `nvg_texture.c`, `nvg_present.c`, `nvg_device.c`, `guest_fd.c`, `guest_entry.c`, `nvg_loader.c`, `NVGMTLRender.m`, `nvxnu_device.c` | Después del release: mucho movimiento y no cambia lo que hace |
+| PC2/PA6 paso 2 y PC10 | Después: cambian conducta |
+| Captura sin frenar WindowServer (A1) y OpenGL sin copia (PC3) | Después: apagados y sin medir |
+| Rodeo global de WebKit para los cuadros negros de Strata | Se queda, declarado como rodeo en la documentación; causa sin hallar |
