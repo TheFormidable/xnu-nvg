@@ -12,4 +12,5 @@ Arranque 2026-12-26 11:47 (instalado con `xnvg instalar` desde build/reinicio36-
 - Vídeo H.264 y HEVC (codificar y decodificar), Vulkan por el cargador Khronos, Brave WebGL2/WebGPU/H.264/HEVC sin pérdidas.
 - corta.sh: 77 PASS, 0 FAIL, 11 SKIP, TODO BIEN.
 - Superficies: host-refused 0, page-on/off fallidos 0.
-- No corrida: recuperacion-app.sh (regla vigente: no la ejecuto yo). La dura tampoco.
+- recuperacion-app.sh sinfallo: 9/9, reconstruido en 0.20 s, 0 cuadros fallidos, 0 Xid, WindowServer el mismo. La dura no se corrió.
+- Bloqueos al apagar de las 11:17 y 11:26 (antes de este arranque): nada nuestro activo; en el de las 11:17 mediaanalysisd seguía vivo e inactivo, esperando en libnvg_abi.

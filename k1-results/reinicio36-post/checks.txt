@@ -47,3 +47,5 @@ CHECK PASS Brave: 0 Xid/hash_mismatch
 CHECK PASS corta.sh: RESUMEN: 77 PASS, 0 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/privado/post36/corta/checks.txt RESULTADO: TODO BIEN 
 CHECK PASS corta: 0 Xid/hash_mismatch
 CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-26 11:51:02; WindowServer 161
+CHECK PASS recuperacion-app.sh sinfallo (12:00:47): NVGMETAL_RECOVER PASS 9/9, reconstruido 1, fallido 0, primer cuadro bueno 0.20 s, 0 cuadros fallidos; WindowServer 161 el mismo; Xid 0 antes y 0 después
+CHECK INFO bloqueos al apagar 11:17:42 (r35, 37920 s de uptime) y 11:26:48 (522 s): ningún hilo nuestro activo; los del kernel (NVGAccelerator, NVGADisplayPipe, NVGAEventMachine) en la misma espera del kernel que el resto; en el 1.º mediaanalysisd seguía vivo, inactivo (0.009 s de CPU), con hilos esperando en libnvg_abi (cond_wait, xnvg_kernel_wait); el 2.º sin procesos de GPU
