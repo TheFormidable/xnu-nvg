@@ -1,0 +1,10 @@
+CHECK PASS Smooth Motion por defecto, sin variables (env de sesión=1): VKPRESENT_PROBE PASS app presented 240 in 17.78 s (13.5/s); NVG_VKAPPS swapchain 640x360 mode 2: presented 480 shown 480
+CHECK PASS Smooth Motion: 0 Xid/hash_mismatch
+CHECK PASS tanda (sin 70-cuda): RESUMEN: 82 PASS, 0 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261226-005334/checks.txt
+CHECK PASS tanda: 0 Xid/hash_mismatch
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-26 00:52:56; WindowServer 159
+CHECK PASS arranque reinicio35: UUID de los 5 kexts = build/reinicio35-usb; NVGMetal.bundle 244/244 y NVGGL 3/3 idénticos; vkpresent f042c797; boot-args sin cambios
+CHECK PASS 0 Xid, 0 hash_mismatch, 0 pánicos, 0 _defaultMode, 0 REFUSED desde el arranque 00:45:40; WindowServer pid 159
+CHECK PASS Smooth Motion por defecto: LaunchAgent com.theformidable.xnu-nvg.smoothmotion pone NVPRESENT_ENABLE_SMOOTH_MOTION=1 en la sesión
+CHECK PASS superficies (nvga-copy-stats): host-refused 0 en todo el arranque (r34: 940923), page-on/off-failed 0, host-evicted 1746; escritorio en reposo 2-19 envíos/10 s
+CHECK SKIP llama.cpp y Basalt: sin uso en reinicio35; último registro (r34 23:46): llama.cpp cargó el modelo y escuchó en :8097; Basalt se detuvo mientras mapeaba libcublasLt.so.12 (parada pedida, no fallo)
