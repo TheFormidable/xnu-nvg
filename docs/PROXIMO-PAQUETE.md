@@ -1,18 +1,17 @@
-# Próximo paquete: reinicio35, compilado sin instalar
+# Próximo paquete: ninguno preparado
 
-Base instalada: **reinicio34**. reinicio35 está en `build/reinicio35-usb` del Mac (desde `64e60060`; `k1-results/reinicio35-pre`).
+Base instalada: **reinicio35** (desde `64e60060`; `k1-results/reinicio35-pre`), arrancada el 26-dic. Volver: `~/Desktop/volver34.command`. **Vale como candidato**, a falta de lo de abajo.
 
-Instalar (lo hace Isaac, con la USB puesta): `~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio35 reinicio34 hdr recuperar`. Volver: `~/Desktop/volver34.command`.
+## Pendiente sobre reinicio35 (con Isaac)
 
-Cambia: `1075fb191` (recuperación de la GPU en apps, PASS 9/9 con fallo real sin instalar), `2ca30d6a` (Smooth Motion activado por defecto) y `23a2a881` (30 fps junto al Dock, kext NVGAccelerator, sin validar).
+1. Fluidez junto al Dock (comando de `~/xnu-nvg-work/fps30.txt`); vigilar `host-evicted` y la imagen. `nvgahost=0` apaga solo la copia nueva.
+2. Apps de llama.cpp y Basalt.
+3. Lo último: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, `sh ~/xnu-nvg-work/recuperacion.sh probar` (escritorio, nunca validada con fallo real).
 
-## Al arrancar, en orden
+## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
-1. Base (sin abrir apps): hashes, boot-args, Xid, pánicos, `hash_mismatch`; tanda.
-2. 30 fps junto al Dock: `ioreg -r -c NVGFramebuffer -d1 -w0 | grep nvgfb-flips` moviendo junto al Dock; `host-refused` casi quieto, `host-hits` sube, 0 Xid; vigilar `host-evicted` y la imagen.
-3. Smooth Motion por defecto: Minecraft sin variables; que las demás apps sigan bien.
-4. Apps de llama.cpp y Basalt.
-5. Las últimas, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, `sh ~/xnu-nvg-work/recuperacion.sh probar` (escritorio, nunca validada con fallo real).
+- **Bien:** instalado igual a lo compilado, 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion activado por defecto (480 presentadas por 240), `host-refused` 0 (antes 940.923).
+- **Sin repetir:** CUDA.
 
 ## Probado sobre reinicio34 (26-dic, `k1-results/reinicio34-post`)
 
