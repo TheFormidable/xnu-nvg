@@ -95,6 +95,20 @@ printf '#!/bin/sh\necho 3 > %s\n' "$T/xid" > "$T/acc/10-x.sh"; chmod +x "$T/acc/
 reset; echo 2 > "$T/xid"; out=$(acc "$T/a3" 10 30); has "acc: a new Xid fails" '^CHECK FAIL ACC Estabilidad.*1 Xid nuevos' "$out"
 reset; out=$(acc "$T/a4" 10 30); has "acc: a first Xid fails" '^CHECK FAIL ACC Estabilidad.*3 Xid nuevos' "$out"
 
+# 63: the desktop's recovery line. A build that logs it and did not is a fault; an older build or a purged log is not
+mk log 'case "$*" in *recovery*) cat '"$T"'/armed;; *) cat '"$T"'/wslog;; esac'
+printf 'xx NVGMetal: recovery after a GPU fault %%s xx' > "$T/nuevo.bin"; echo nada > "$T/viejo.bin"
+r63() { env_p NVG_ENV_TXT="$T/env.txt" NVG_MTL_BIN="$T/$1" bash "$X/tools/tanda/63-recuperacion.sh" "$T/r63" 2>/dev/null; }
+reset; : > "$T/env.txt"; echo "WindowServer: NVGMetal: recovery after a GPU fault armed" > "$T/armed"; echo "WindowServer: hola" > "$T/wslog"
+has "63: armed passes" '^CHECK PASS MTL Recuperación armada' "$(r63 nuevo.bin)"
+: > "$T/armed"; has "63: a release build without the line fails" '^CHECK FAIL MTL Recuperación armada' "$(r63 nuevo.bin)"
+has "63: an older build is a skip" '^CHECK SKIP MTL .*anterior' "$(r63 viejo.bin)"
+: > "$T/wslog"; has "63: a purged log is a skip" '^CHECK SKIP MTL .*registro' "$(r63 nuevo.bin)"
+echo NVG_RECOVER=0 > "$T/env.txt"; has "63: turned off is a skip" '^CHECK SKIP MTL .*desactivada' "$(r63 nuevo.bin)"
+echo NVG_RECOVER=1 > "$T/env.txt"; echo "x NVGMetal: recovery after a GPU fault armed" > "$T/armed"
+has "63: forced by env.txt says so" '^CHECK PASS MTL .*env.txt' "$(r63 nuevo.bin)"
+rm -f "$F/log"
+
 # --- tabla: what we claim against its result
 printf 'RMP\tEnlace PCIe\tcorta\t^RMP enlace\t-\nFBR\tGamma\tcorta\t^FBR Gamma\t-\nFBR\tAudio\tmanual\t-\toír el monitor\nMTL\tSparse\tsin-prueba\t-\t-\nVK\tHiDPI\tno-verificado\t-\t-\nVID\tVideo\tcorta\t^VID \t-\n' > "$T/a.tsv"
 printf 'CHECK PASS RMP enlace — ok\nCHECK SKIP FBR Gamma — nada\nCHECK PASS VID a — ok\nCHECK FAIL VID b — mal\n' > "$T/checks.txt"
