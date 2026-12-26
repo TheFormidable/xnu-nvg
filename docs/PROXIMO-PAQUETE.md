@@ -4,9 +4,10 @@ Base instalada: **reinicio34** (desde `539c2c28`, 35/35; `k1-results/reinicio34-
 
 ## Pendiente sobre reinicio34
 
-1. Recuperación con fallo real, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, `sh ~/xnu-nvg-work/recuperacion.sh probar`.
+1. Recuperación con fallo real: la prueba de app FALLÓ (26-dic, escritorio intacto; «package slot 3: rebuild failed»). Arreglado en `1075fb191` (solo NVGMetal, sin validar). No correr `recuperacion.sh probar` en reinicio34. Con el paquete que lo lleve: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, la de escritorio, con Isaac delante.
 2. Apps de llama.cpp y Basalt: no abren (`~/Library/Logs/xnu-nvg-*.log`).
 3. Tanda 81/1/11, explicado: a las 21:03:26 la VRAM estaba llena, el RM negó 4 MiB para una superficie y WindowServer la copió (vía prevista bajo presión; sin cambio en el driver).
+4. Para el próximo paquete: `1075fb191` y `2ca30d6a` (Smooth Motion activado por defecto, pedido por Isaac).
 
 ## Probado sobre reinicio34 (26-dic, `k1-results/reinicio34-post`)
 
