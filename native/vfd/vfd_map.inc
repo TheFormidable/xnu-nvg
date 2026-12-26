@@ -1049,7 +1049,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
         uint32_t obj=q.data.alloc.memory;
         if(root_native_used(r,obj)||root_guest_used(r,obj))rc=5;
         else{
-            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.va=vn,.sparse=sparse,.gl_sparse=kind==3&&gl_sparse_va_profile(in),.gl_image=kind==1&&gl_phys_profile(in),.gl_va=kind==2&&gl_va_profile(in)?in->size:0,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
+            r->heaps[k]=(struct discovery_heap_extra){.handle=obj,.owner=in->owner,.virt=virt,.va=vn,.sysmem=!virt&&((q.data.alloc.attr>>25)&3u)!=0,.sparse=sparse,.gl_sparse=kind==3&&gl_sparse_va_profile(in),.gl_image=kind==1&&gl_phys_profile(in),.gl_va=kind==2&&gl_va_profile(in)?in->size:0,.size=q.data.alloc.size,.offset=q.data.alloc.offset};
             if(k>=r->heaps_hw)r->heaps_hw=k+1;
             /* Linux reference event 179 maps the third (0x1400d) arena
              * and updates the address at event 180. Native RM/IOKit decide

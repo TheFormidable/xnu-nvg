@@ -1291,7 +1291,7 @@ static int mapper_op_rebuild(struct discovery_root *r,const struct nvg_mapper_op
             if((m->phys_offset&65535u)||m->phys_offset>=ph->size||size>ph->size-m->phys_offset){*why="physical_range";return 95;}
             if((flags&~0x40008f0bu)||(flags&3u)==3||page==1||page==3||page>6||((flags&0x40000000u)&&!(flags&8u))){*why="dma_flags";return 95;}
             if(m->kind){*why="kind";return 95;}
-            out->data.map=(struct nvg_mapper_op_map){.virt=sp->handle,.virt_offset=off,.phys=ph->handle,.phys_offset=m->phys_offset,.size=size,.dma_flags=flags};
+            out->data.map=(struct nvg_mapper_op_map){.virt=sp->handle,.virt_offset=off,.phys=ph->handle,.phys_offset=m->phys_offset,.size=size,.dma_flags=dma_flags_for(ph,flags)};
         }else{
             if(flags){*why="dma_flags";return 95;}
             out->data.unmap=(struct nvg_mapper_op_unmap){.virt=sp->handle,.virt_offset=off,.size=size};
