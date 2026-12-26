@@ -3,7 +3,7 @@
 # tools/reinicio.sh: the one script for a reboot's tanda (replaces the per-reboot reinicioN*.sh). N is a name such as
 # reinicio24; the packages live in build/N-usb.
 #   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N
-#        changes into build/N-usb. No sudo, no GPU, nothing is installed. NMHDA is reused from BASE (sources unchanged).
+#        changes into build/N-usb. No sudo, no GPU, nothing is installed. NMHDA is BASE's unless its sources changed.
 #        If NVGVideo changed, its VideoToolbox plug-in goes in too, and BASE keeps the installed one for "vuelta".
 #   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
 #        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
@@ -26,7 +26,8 @@ VT=; P=/Library/Video/Plug-Ins/NVGVideoDecoder.bundle   # the decoder is also in
 if [ -n "$ch" ] && [ -d "$P" ]; then
   VT=1; [ -d "$BASE/vtplugin" ] || { mkdir -p "$BASE/vtplugin" && cp -Rp "$P" "$BASE/vtplugin/" || die "no pude guardar $P en $BASE"; }
 fi
-git diff --quiet 9e93846f -- kernel/audio/nmhda ':!*.md' || die "NMHDA cambió desde que se compiló $A; recompilar (kernel/audio/nmhda/build.sh)"
+# NMHDA: BASE's while its sources are those it was built from; if they changed, the one compilar.sh builds below (in $S)
+NUEVA_A=; git diff --quiet "$INSTALLED" -- kernel/audio/nmhda ':!*.md' || NUEVA_A=1
 rm -rf "$S"
 DRV=$(cat "$BASE/DRIVER")
 # the vendor files BASE carries plus the ones Frame Generation and Smooth Motion add (make_bundle.sh only asks
@@ -44,6 +45,7 @@ vl() { (cd "$1/nvgmetal/NVGMetal.bundle/Contents/vendor-local" && find . -type f
 diff <({ vl "$BASE"; for f in $ADD; do printf './%s/%s\n./%s/%s.nvgx\n' "$DRV" "$f" "$DRV" "$f"; done; } | LC_ALL=C sort -u) <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
 rm -rf "$T"; mkdir -p "$T/nmhda"
 cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$T/"
+[ -z "$NUEVA_A" ] || A=$S/nmhda
 cp -Rp "$A/NMHDA.kext" "$T/nmhda/"
 [ -z "$VT" ] || cp -Rp "$S/vtplugin" "$T/"
 (cd "$T/nmhda" && find NMHDA.kext -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done) > "$T/nmhda/SHA256SUMS"   # k1_usb.sh checks it
