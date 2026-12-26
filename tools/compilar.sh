@@ -97,6 +97,7 @@ step paquete bash tools/paquete.sh "$T" "$VER"
 # the published package, completed on a copy from NVIDIA's real .run exactly as a user's Mac does it
 rm -rf "$X/build/prueba-instalar"; cp -Rp "$X/build/paquete/xnu-nvg-$VER" "$X/build/prueba-instalar"
 step poner-nvidia bash "$X/build/prueba-instalar/tools/nvidia.sh" poner "$X/build/prueba-instalar/payload"
+grep -h 'AVISO\|dlss.sh:' "$L/poner-nvidia.log" || true   # what was left out (DLSS), in the CI log
 if [ "${CI:-}" = true ] && sudo -n true 2>/dev/null; then   # CI only: signed as root with a throwaway CA, as xnvg instalar does
   step firmar sudo env XNVG_SIGNING_DIR="$(mktemp -d /tmp/xnvg-ca.XXXXXX)/ca" bash "$X/build/prueba-instalar/tools/firmar.sh" "$X/build/prueba-instalar/payload"
   sudo rm -rf "$X/build/prueba-instalar"
