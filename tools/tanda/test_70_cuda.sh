@@ -17,10 +17,13 @@
 # The first two had no second time of the Vulkan phase (probes from 25-dic-2026 on): its lines are added to them here.
 # None of the three used OptiX twice (probes from 25-dic-2026 on). optix-dos.txt is what such a probe prints for its
 # OptiX phase: the lines of the "same" scenario of native/tests/test_rt_probe_optix.sh, printed by the phase's own code
-# over stand-ins that count what reinicio28 counted. No such probe has run on the card yet.
+# over stand-ins that count what reinicio28 counted. (On the card, on reinicio32: the same count both times, 83.)
 # img-dos.txt is the whole output of a probe that runs phase i alone (what NVIDIA's Smooth Motion layer uses of CUDA),
 # from the "same" scenario of native/tests/test_rt_probe_cuda_img.sh, and img-dos.checks.txt the CHECK lines the script
-# must print for it. No card has run that phase yet either.
+# must print for it; img-solo.txt and img-solo.checks.txt, the same for its "nocig" scenario, a driver without queues
+# to share. img-r32.txt is that phase as it ran on the card (RTX 5050, NVIDIA's 620.85.02, reinicio32): the lines of
+# its probe's log that the phase prints (results, steps and marks), as they came out; img-r32.checks.txt, what the
+# script must print for them.
 set -u
 X=$(cd "$(dirname "$0")" && pwd); F=$X/testdata/70-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 die() { echo "TANDA_70_CUDA FAIL: $*"; exit 1; }
@@ -245,6 +248,7 @@ linea "CHECK FAIL CUDA recursos - ${DOS/=83/=79} ($ANTES; final +30 (49 -> 79): 
 # does not (NVIDIA's 620.85.02). edi: an edit of it. runi: the batch with the part.
 img() { cp "$F/img-dos.txt" "$T/c/probe-img.log"; }
 solo() { cp "$F/img-solo.txt" "$T/c/probe-img.log"; }
+real() { cp "$F/img-r32.txt" "$T/c/probe-img.log"; }   # the phase's lines as the card printed them
 edi() { sed -E "$1" "$T/c/probe-img.log" > "$T/c/tmp" && mv "$T/c/tmp" "$T/c/probe-img.log"; }
 runi() { PARTES=$PARTES,img; run; PARTES=${PARTES%,img}; }
 rs() { printf '%s' "$1" | sed 's/[&\\]/\\&/g'; }   # a text as the replacement of a sed s command: its & and \ taken literally
@@ -262,6 +266,9 @@ cmp -s "$T/o$N/img-probe.log" "$F/img-dos.txt" || die "phase i's log is not the 
 caso 25dic-r28 0; dos; solo; runi
 cat "$T/sin" "$F/img-solo.checks.txt" > "$T/quiere2"; igual "$T/quiere2" "the batch with phase i on a driver without queues to share"
 [ "$(grep -c '^CHECK FAIL ' "$T/out")" = 0 ] || die "a driver without queues to share is no failure: $(grep '^CHECK FAIL ' "$T/out")"
+caso 25dic-r28 0; dos; real; runi
+cat "$T/sin" "$F/img-r32.checks.txt" > "$T/quiere3"; igual "$T/quiere3" "the batch with phase i as it ran on the card"
+[ "$(grep -c '^CHECK FAIL ' "$T/out")" = 0 ] || die "phase i as it ran on the card has no failure: $(grep '^CHECK FAIL ' "$T/out")"
 caso 25dic-r28 0; dos; img; run; igual "$T/sin" "without the part nothing of phase i"
 ! grep -qxF "$SOLA" "$T/c/llamadas" || die "phase i ran without being asked"
 caso 25dic-r28 0; dos; img; edi "s#^(RES |RT_PROBE |cuda (img|own): )#$MEDIA\\1#"; runi; igual "$T/quiere" "phase i's lines in the middle of a trace line"
