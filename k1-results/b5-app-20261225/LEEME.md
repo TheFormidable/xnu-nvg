@@ -59,3 +59,13 @@ WindowServer 159 y Xid del kernel 1 (el de la prueba de las 22:56) en todas las 
   dispositivo con NGX vivo. Con el bundle de reinicio34 y la misma clase de sonda (prueba de Isaac) NGX no arrancaba.
 - El guion cuenta el registro unificado por nombre de proceso; con la sonda renombrada (`nvgmetal_recover.nomfx`) su
   `.log` salió vacío y se recogió a mano.
+
+Segunda tanda (6861325ad: la sonda ya no enlaza MetalFX; recompilada, `otool -L` sin MetalFX, en b5/app-head y
+b5/app-fix; la de MetalFX guardada en b5/mfx/). WindowServer 159 y Xid 1 en todas.
+
+- **Control, bundle instalado (reinicio34), `recuperacion-app.sh sinfallo`:** pasada 234655 PASS 9/9; pasada 234757
+  **FAIL, rc=139**: «nvg: rebuild: an IOSurface plane could not be imported again», «device lost, not rebuilt: package
+  slot 3: rebuild failed», la sonda cae con «signal 11 at 0x16e0». Reproduce sin fallo real la prueba de Isaac.
+- **Bundle arreglado, `recuperacion-app.sh arreglo sinfallo`, 6 pasadas (234902–235409): 6/6 PASS 9/9**, «device
+  rebuilt after a GPU fault» en las 6; en 1 (235310) «2 of 8 textures on imports had a handle whose value is a memory
+  of the new device now»; «new memories had the handle value…» en ninguna.
