@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
 # tools/prueba/llena.sh [--segundos N] [OUT]: the card nearly full (85 %) while the Metal probes of textures, render and
-# tile run (reinicio36: wrong data in all three). Each probe alone with the fill, then the three at once, then once more
-# with NVG_VRAM_GATE=0. Every failed round is kept whole. Running out of memory is allowed; wrong data, a crash or a hang
+# tile run (reinicio36: wrong data in all three). Each probe alone with the fill, then the same with NVG_VRAM_GATE=0, then the
+# three at once, with and without it. Every failed round is kept whole. Running out of memory is allowed; wrong data, a crash or a hang
 # is not. It can make the Mac slow: save your work first. About N seconds (300) plus the time to fill the card.
 set -u
 . "$(dirname "$0")/comun.sh"
@@ -89,6 +89,8 @@ fase() {   # name, seconds, probes...
 }
 una=$(( SEG / 5 > 0 ? SEG / 5 : 1 ))
 for n in "${hay[@]}"; do fase "sola-$n" "$una" "$n"; done
+# the same without the brake, one at a time: wrong with it and right without it points at the images in system memory
+export NVG_VRAM_GATE=0; for n in "${hay[@]}"; do fase "sola-sin-freno-$n" "$una" "$n"; done; unset NVG_VRAM_GATE
 fase juntas $(( 2 * una )) "${hay[@]}"
 export NVG_VRAM_GATE=0; fase juntas-sin-freno "$una" "${hay[@]}"; unset NVG_VRAM_GATE
 # NVGMetal's own lines (what was SPILLED or refused)
