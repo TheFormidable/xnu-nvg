@@ -24,7 +24,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 
 | N.º | Qué falta | Hilo |
 |---|---|---|
-| 1 | Rechazo de superficies en WindowServer (tanda de reinicio34) y apps de llama.cpp y Basalt | |
+| 1 | Apps de llama.cpp y Basalt (no abrieron en reinicio34) | |
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
 | 3 | Fallos con apps: causa de fondo de los cuadros negros en Strata (hoy con rodeo de WebKit) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
 | 4 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
