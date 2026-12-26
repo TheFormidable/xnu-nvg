@@ -29,6 +29,6 @@ Cambia: `f782ee4e` (Minecraft: las notas no bloquean en una tubería llena) y `c
 
 ## Antes, sobre reinicio28
 
-Batería completa en `k1-results/reinicio28-bateria`; CUDA 45/47 en `k1-results/cuda-20261225-r28`. Sigue sin arreglo: cuadros negros en Strata y 4 conexiones al RM tras OptiX.
+Batería completa en `k1-results/reinicio28-bateria`; CUDA 45/47 en `k1-results/cuda-20261225-r28`. Sigue sin arreglo en el driver: cuadros negros en Strata (hay rodeo).
 
 Lo demás que falta: [PENDIENTES.md](PENDIENTES.md). Los cierres por `hash_mismatch` del 23-dic eran de RestrictEvents (`revcpu=0`; `docs/AUDITORIA-MEMORIA-GPU.md`).
