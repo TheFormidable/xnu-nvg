@@ -282,6 +282,13 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
                 }
             }
         }
+        else if(matches==1&&src&&dst&&root_access(src)&&root_access(dst)&&arg->parent==dst->device_guest&&
+                handle_unknown(src,arg->source_object)){
+            /* A source that no longer exists (its allocation was refused, the card full): RM answers this in the status.
+             * Our errno 22 made NVIDIA's GL run into a NULL (glff, reinicio36, as 2cf30943 did for free and unmap). */
+            fprintf(stderr,"NVG_DUP_UNKNOWN_SOURCE object=0x%x source_object=0x%x: NV_ERR_OBJECT_NOT_FOUND, as RM\n",arg->object,arg->source_object);
+            arg->status=0x57u;rc=0;
+        }
         else if(matches!=1||!src||!dst||!source->card_known||!o->card_known||
             source->gpu_id!=o->gpu_id||!root_access(src)||!root_access(dst)||
             !src->numa_known||!dst->numa_known||!src->device_native||!dst->device_native||

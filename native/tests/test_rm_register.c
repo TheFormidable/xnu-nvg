@@ -2308,10 +2308,12 @@ int main(void){
                 .source_client=a.object,.source_object=vc.object,.flags=1};
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==95&&!dup_calls);
             duplicate.flags=0;duplicate.source_object=0x89ab;
-            assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==22&&!dup_calls);
-            duplicate.source_object=vc.object;
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)&&duplicate.status==0x57&&!dup_calls);   /* RM's own name is no guest handle: not found, nothing reaches RM */
+            duplicate.status=0;duplicate.source_object=vc.object;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)&&!duplicate.status&&dup_calls==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==16&&dup_calls==1);
+            {struct nvg_dup55 gone=duplicate;gone.object=0x7777001u;gone.source_object=0x7777002u;gone.status=0;   /* a source nobody has: RM's status, not errno */
+             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&gone)&&gone.status==0x57&&dup_calls==1);}
             {   /* CUDA IPC import: a source client of another process goes to RM, whose status the guest sees */
                 struct nvg_dup55 foreign={.client=b.object,.parent=0xdead,.object=0xbeef0400,.source_client=0x7e57c11eu,.source_object=0x5c000080};
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&foreign)==-1&&*e==22&&!foreign_dups);   /* not under its device */
