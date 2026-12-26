@@ -37,6 +37,7 @@ limpio; XNVG_SIN_NVIDIA=1 want pass "$T/s"
 limpio; cp "$T/ref" "$T/s/payload/renombrado.dat"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
 limpio; printf '\317\372\355\376........__nvg_elf.......' > "$T/s/payload/gemelo.bin"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
 limpio; : > "$T/s/payload/nvoptix.bin"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
+limpio; : > "$T/s/payload/libnvg_ngx_probe.so"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
 # a crafted VERSION (path or shell syntax) is refused by paquete.sh and compilar.sh before they write anything
 mkdir -p "$T/v"
 for v in '../x' 'a/b' 'a;id' '$(id)' 'a b' '"q' '-x' 'a..b'; do

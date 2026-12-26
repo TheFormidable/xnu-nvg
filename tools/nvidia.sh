@@ -37,6 +37,8 @@ PY
     done
     rm -f "$t"; echo "fuera del paquete (toolkit de CUDA, no viene en el .run): $(basename "$t")"
   done
+  # libnvg_ngx_probe.so is ours but statically links NVIDIA's proprietary DLSS SDK: not distributed (pending legal answer)
+  rm -f "$d/$B"/Contents/vendor-local/*/libnvg_ngx_probe.so "$d/$B"/Contents/MacOS/nvg-optional-ngxprobe.manifest*
   : > "$d/NVIDIA.sha256"
   local roots=()
   [ -d "$d/$B/Contents/vendor-local" ] && roots+=("$B/Contents/vendor-local")
