@@ -226,13 +226,15 @@ recuperación correcta: una memoria nueva del asignador con el valor de un nombr
 al bloque antiguo) y un import nuevo con ese valor (la textura de una IOSurface nueva quedaba sobre un bloque del
 núcleo). 190 comprobaciones, 0 fallos; cada una de las tres partes del arreglo tiene su control en rojo.
 
-**En la tarjeta, sin fallo de GPU** (26-dic, `k1-results/b5-app-20261225/LEEME.md`; bundle de la cabeza sin instalar,
-`recuperacion-app.sh arreglo sinfallo`: la sonda da su dispositivo por perdido con `--lose-at` y la reconstrucción que
-sigue es la real): PASS 9/9 dos veces, primer cuadro bueno a 0,2 s, 0 Xid nuevos, WindowServer intacto. En una de las
-dos pasadas el driver de NVIDIA reutilizó handles («2 of 8 textures on imports had a handle whose value is a memory of
-the new device now») y la reconstrucción pasó igual: la causa queda vista en la tarjeta. `rebuild_core_probe` 46/0.
-El bundle de reinicio34 pasó las dos pasadas de control sin fallo (no le tocó la coincidencia; el código viejo no la
-dice).
+**En la tarjeta, sin fallo de GPU** (26-dic, `k1-results/b5-app-20261225/LEEME.md`; la sonda da su dispositivo por
+perdido con `--lose-at` y la reconstrucción que sigue es la real; 0 Xid nuevos y WindowServer intacto en todas):
+
+- Bundle instalado de reinicio34 (`recuperacion-app.sh sinfallo`): 1 FAIL de 4 pasadas, con el error de la prueba de
+  Isaac («an IOSurface plane could not be imported again», «package slot 3: rebuild failed», rc=139). Se reproduce
+  sin fallo real: depende de qué handles reparta el driver esa vez.
+- Bundle con el arreglo, sin instalar (`recuperacion-app.sh arreglo sinfallo`): PASS 9/9 en 8 de 8 pasadas, primer
+  cuadro bueno a 0,2 s. En dos de ellas el driver reutilizó handles («2 of 8 textures on imports had a handle whose
+  value is a memory of the new device now») y la reconstrucción pasó igual. `rebuild_core_probe` 46/0.
 
 **Sin validar con fallo real.** Falta repetir `recuperacion-app.sh` con el arreglo (con Isaac delante) y, solo si
 pasa, la del escritorio con un paquete que lo lleve.
