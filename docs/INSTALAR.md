@@ -28,6 +28,9 @@ Con la USB de OpenCore puesta. Comprueba primero el equipo y no cambia nada si a
 cd build/paquete && tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnvg comprobar && sudo ./instalar.command
 ```
 
+El audio HDMI, Smooth Motion y la recuperación tras un fallo de la GPU quedan activados. El instalador pregunta por los
+extras (CUDA, HiDPI, HDR10 y Safari); HiDPI y Safari no están verificados.
+
 Reinicia desde el menú Apple, pulsa **F12** y elige la USB. No apagues a la fuerza mientras instala.
 
 ## 4. Comprobar
@@ -36,7 +39,7 @@ Reinicia desde el menú Apple, pulsa **F12** y elige la USB. No apagues a la fue
 xnvg estado
 ```
 
-Cada línea dice OK, AVISO o FALLO y qué hacer. La pantalla queda negra durante el arranque, sin la manzana.
+Cada línea dice OK, AVISO o FALLO y qué hacer. `sudo xnvg comprobar` comprueba además que el equipo se admite. La pantalla queda negra durante el arranque, sin la manzana.
 
 ## 5. Volver atrás
 
@@ -44,6 +47,7 @@ Cada línea dice OK, AVISO o FALLO y qué hacer. La pantalla queda negra durante
 |---|---|
 | No hay imagen o no arranca | Reinicia, F12 y elige el disco interno: arranca sin el driver |
 | Quiero la versión anterior | `sudo xnvg volver` y reinicia |
+| La USB no arranca y no tengo este Mac | Desde cualquier ordenador, repón lo de `EFI/OC/xnvg-antes` (lee su `LEEME.txt`) |
 | Quiero quitarlo todo | `sudo xnvg quitar` y reinicia |
 
 ## 6. Problemas
@@ -53,6 +57,7 @@ Cada línea dice OK, AVISO o FALLO y qué hacer. La pantalla queda negra durante
 | Gatekeeper bloquea el `.pkg` | Ajustes › Privacidad y seguridad › «Abrir igualmente», o usa el `.tar.gz` |
 | Algo falla y quieres avisar | `xnvg informe` deja un archivo en el Escritorio, sin número de serie, usuario ni MAC |
 | Una app va peor o falla | `xnvg ajustes` muestra los ajustes; `xnvg normal` los devuelve a como vienen |
+| Smooth Motion molesta (latencia) | `sudo xnvg ajustes smooth-motion no` |
 | El ratón USB no responde al despertar | Desenchufar y enchufar (es el controlador USB de la placa) |
 | macOS dice «Core i5» con un Ryzen | Esperado: es `revcpu=0`, evita cierres de apps causados por RestrictEvents |
 
