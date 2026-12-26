@@ -81,13 +81,15 @@ bucle() {   # one load, round after round, until the time is up or it has failed
     if [ $rc = 0 ]; then v=$((v + 1))
     else
       f=$((f + 1)); [ -f "$O/cargas/$n.fallo.txt" ] || { cp "$O/cargas/$n.txt" "$O/cargas/$n.fallo.txt"
-        if [ $rc = 142 ]; then echo "colgada (más de $l s)"; else echo "rc $rc: $(motivo_de "$O/cargas/$n.txt")"; fi > "$O/cargas/$n.motivo"; }
+        if [ $rc = 142 ]; then echo "colgada (más de $l s)"; else echo "rc $rc (VRAM en uso $(vram_mb) MB): $(motivo_de "$O/cargas/$n.txt")"; fi > "$O/cargas/$n.motivo"; }
     fi
     echo "$v $f" > "$O/cargas/$n.cuenta"
   done
   rm -f "$O/cargas/$n.ini"
 }
-export NVG_DURA_VRAM_DEJAR=$((${v0:-0} + suma + ${NVG_DURA_MARGEN:-512}))
+# sampled peaks miss short allocations (reinicio36: CUDA could not make its context): never leave less than 3 GB
+resto=$((suma + ${NVG_DURA_MARGEN:-512})); [ $resto -ge "${NVG_DURA_RESERVA:-3072}" ] || resto=${NVG_DURA_RESERVA:-3072}
+export NVG_DURA_VRAM_DEJAR=$((${v0:-0} + resto))
 di "reparto de VRAM: en uso ${v0:-?} MB, las otras cargas pidieron $suma MB; carga-vram deja libres $NVG_DURA_VRAM_DEJAR MB de la tarjeta"
 di "== ${#activas[@]} cargas a la vez durante $SEG s $(date +%H:%M:%S)"
 if [ ${#activas[@]} -gt 0 ]; then

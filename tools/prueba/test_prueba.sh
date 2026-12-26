@@ -61,6 +61,7 @@ has "dura: unavailable load is SKIP" 'CHECK SKIP DURA carga-no — no hay CUDA' 
 reset; mk_c 10-mala '[ -f '"$T"'/n ] && { echo "FAIL pixel"; exit 1; }; : > '"$T"'/n; exit 0'; rm -f "$T/n"
 out=$(dura "$T/d2"); rc=$?
 has "dura: failing load" 'CHECK FAIL DURA carga-mala — .*FAIL pixel' "$out";
+has "dura: says how full the card was when it failed" 'CHECK FAIL DURA carga-mala — .*VRAM en uso 1024 MB' "$out";
 has "dura: a retired load is not everything at once" 'CHECK FAIL DURA estabilidad — 1 de 1 cargas se retiraron' "$out"; has "dura: not apt" '^VEREDICTO: NO APTO' "$out"
 [ $rc != 0 ] && ok "dura: rc != 0" || mal "dura: rc != 0"
 
@@ -115,8 +116,11 @@ reset; mk_c 10-vram 'echo "dejar=${NVG_DURA_VRAM_DEJAR:-no}" >> '"$T"'/dejar; sl
 add_c 20-b 'echo 3072 > '"$T"'/vram; sleep 1; echo 1024 > '"$T"'/vram'
 out=$(env_p bash "$P/dura.sh" --si --segundos 3 "$T/d9" 2>&1)
 has "dura: the filling load is alone first" '^dejar=no' "$(head -1 "$T/dejar")"
-has "dura: then leaves room for the others" '^dejar=3584$' "$(tail -1 "$T/dejar")"
+# the peaks are sampled and short loads slip through (reinicio36: 381 MB "asked", CUDA ran out): never under 3 GB
+has "dura: then leaves room for the others" '^dejar=4096$' "$(tail -1 "$T/dejar")"
 has "dura: says how it shares the card" 'reparto de VRAM.*2048 MB' "$out"
+reset; rm -f "$T/dejar"; env_p NVG_DURA_RESERVA=0 bash "$P/dura.sh" --si --segundos 3 "$T/d11" >/dev/null 2>&1
+has "dura: what was measured wins when it is more" '^dejar=3584$' "$(tail -1 "$T/dejar")"
 
 # llena.sh: the card filled while three Metal probes run. Wrong data or a crash is the fault; running out of memory is not
 llena() { env_p bash "$P/llena.sh" --segundos 2 "$T/$1" 2>&1; }
