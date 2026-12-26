@@ -10,7 +10,7 @@ Base instalada: **reinicio36** (desde `40b7627e`, instalada el 26-dic con `xnvg 
 
 ## Pendiente antes de publicar
 
-1. Causa de los fallos con la VRAM llena y repetir la prueba dura.
+1. Datos erróneos sin aviso con las 12 cargas (texturas, render, tile): abiertos aunque la dura salga bien con el reparto de VRAM (`cf669bc`). `derrame.sh` solo no los reproduce (45/45, `k1-results/reinicio36-derrame`). Repetir la dura.
 2. Cursor y audio HDMI, a ojo (Isaac).
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
