@@ -3,15 +3,15 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio32, candidato a presentar (25-dic, paquete 8a2176fa, `k1-results/reinicio32-post`): arranque sano, 0 Xid, también tras un corte de luz. Última batería completa, en reinicio28: 82/0/11, 0 Xid (`k1-results/reinicio28-bateria`).
+Arranque actual: reinicio34 (25-dic, `k1-results/reinicio34-post`): 0 Xid; validados reposo, rotación, Pantallas/HDR, Minecraft (también con Smooth Motion), Strata, vídeo, Vulkan y Brave. Tanda sin CUDA: 81/1/11.
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
 **Desconectar y conectar el HDMI: validado físicamente** en reinicio27 (25-dic): la imagen y el audio por el monitor vuelven, 0 Xid (`k1-results/reinicio27-post/hdmi-replug/`).
 
 **Fallos abiertos:**
-- Minecraft no iniciaba en reinicio32 (`system_profiler` se bloquea por exceso de avisos del driver); arreglo f782ee4e sin reiniciar, en curso, sin validar.
-- Rotación de pantalla: gira la imagen pero no los clics; arreglo c8d9b590 para el próximo reinicio, sin validar. En reinicio32, no girar la pantalla.
+- Tanda en reinicio34: 2 rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer a las 21:03:26 con apps en uso; causa abierta.
+- Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34).
 - Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min. 25-dic: revisión con cuatro errores arreglados (punteros de CPU tras reconstruir, segunda reconstrucción, carrera de la compuerta, prueba que ya no deja negro por un rechazo conocido); sin validar físicamente, riesgos que quedan en docs/B5-RECONSTRUIR.md. 25-dic (reinicio27): la prueba con Isaac no provocó el fallo porque WindowServer tiene 411 buffers sin copia; la reconstrucción ya los rehace en su misma dirección de GPU (b4c0549f8 + 4f729f9cd; nube 767/0; tarjeta sin fallo provocado 39/39, 0 Xid). 25-dic (reinicio30): prueba con fallo real FAIL: la tarjeta se reconstruyó pero un buffer «stand-in» de SkyLight ya no tenía sus páginas en su dirección, la importación se rechazó y WindowServer cayó (la sesión volvió en 3 s). Arreglo: el núcleo guarda su propio mapeo de las páginas de cada buffer sin copia e importa desde él (nube 780/0; sin validar en la tarjeta). Falta repetir `recuperacion.sh probar` con el paquete que lo lleve e Isaac delante.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
@@ -25,9 +25,9 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 
 | N.º | Qué falta | Hilo |
 |---|---|---|
-| 1 | Rotación (puntero y clics, c8d9b590) y arranque de Minecraft (f782ee4e) | Completar audio HDMI y pantalla / Auditar |
+| 1 | Rechazo de superficies en WindowServer (tanda de reinicio34) y apps de llama.cpp y Basalt | |
 | 2 | Recuperación de WindowServer tras un fallo de la GPU (repetir con el guion arreglado) | Recuperar la GPU tras un fallo real |
-| 3 | Fallos con apps: cuadros negros en Strata (salen al cargar el modelo; no con el dibujo acelerado de WebKit apagado) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
+| 3 | Fallos con apps: causa de fondo de los cuadros negros en Strata (hoy con rodeo de WebKit) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
 | 4 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
 
 ### Después
@@ -43,7 +43,7 @@ Brave lento con GPU: **cerrado** (Isaac, 25-dic). Scroll de 20 a 54 fps en reini
 ### Decide Isaac (hoy excluido o aplazado, y cuenta para el 100 %)
 
 - DLSS Frame Generation (permitida desde el 25-dic): en el driver (NVGMetalDLSS.h), validado en la tarjeta con MetalTest (25-dic: SDR, HDR10, 4x); HDR RGBA16F no lo admite NVIDIA. Ningún juego la puede pedir en Sequoia (MTLFXFrameInterpolator es de macOS 26).
-- Smooth Motion de NVIDIA para apps Vulkan (25-dic, 6bf6594): probado con programa propio (240 enviados, 480 presentados; 0 Xid). Falta un juego real y ventana visible; se ignora el ritmo por hardware y Reflex no espera. Se activa con NVPRESENT_ENABLE_SMOOTH_MOTION=1.
+- Smooth Motion de NVIDIA para apps Vulkan (25-dic, 6bf6594): probado con programa propio (240 enviados, 480 presentados; 0 Xid). Validado en Minecraft en reinicio34 (540 fps, ~1100 presentados); se ignora el ritmo por hardware y Reflex no espera. Se activa con NVPRESENT_ENABLE_SMOOTH_MOTION=1.
 - DLSS Super Resolution tras MetalFX Temporal: **no verificado** en un juego (Isaac 25-dic). Pasa en la tarjeta con tools/nvgmetal_mfx.m, pero No Man's Sky no sirve para validarlo: su versión x86_64 se marca como equipo de gama baja en todo Mac Intel y apaga MetalFX Temporal sin condición, aunque NVGMetal responda que lo admite (reinicio27). Falta un juego Intel que use MetalFX Temporal.
 - Tahoe, Metal 4 y con ello Ray Reconstruction (referencia): aplazado.
 - Baja latencia tipo Reflex (Linux, Windows): decidir qué hacer con `chatgpt/reflex2-desktop`.
@@ -83,9 +83,9 @@ El audio HDMI no tiene trabajo útil sin el Mac: el encendido automático ya est
 |---|---|
 | Recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
-| Probar en reinicio32: dormir y despertar, Strata, MetalTest «Solo DLSS» instalado, Smooth Motion en un juego, recuperación con un fallo real | pendiente |
+| Recuperación de la GPU con un fallo real | sin probar (decisión de Isaac) |
 | Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
-| Cuadros negros en Strata | sin causa. 25-dic, reinicio28: se reproduce al cargar un modelo (4 de 4 cargas, franja en la primera columna de teselas); con `defaults write ai.strata.desktop WebKitDebugAcceleratedDrawingEnabled -bool false` no sale (0 de 3). En global (`defaults write -g ...`) tampoco sale (0 de 3, `k1-results/strata-pruebas/global/`) y `tools/reinicio.sh instalar` lo pone. Es un rodeo temporal, no el arreglo: falta la causa raíz y hay que quitarlo cuando se arregle (`k1-results/strata-pruebas/`) |
+| Cuadros negros en Strata | reinicio34: validado con el rodeo; sin causa. 25-dic, reinicio28: se reproduce al cargar un modelo (4 de 4 cargas, franja en la primera columna de teselas); con `defaults write ai.strata.desktop WebKitDebugAcceleratedDrawingEnabled -bool false` no sale (0 de 3). En global (`defaults write -g ...`) tampoco sale (0 de 3, `k1-results/strata-pruebas/global/`) y `tools/reinicio.sh instalar` lo pone. Es un rodeo temporal, no el arreglo: falta la causa raíz y hay que quitarlo cuando se arregle (`k1-results/strata-pruebas/`) |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | 25-dic, reinicio26: en Ajedrez la capa presenta y la imagen se ve igual, 0 Xid (`k1-results/reinicio26-post/gl-pc3`). Sin medir: ritmo de cuadros, redimensionar, controles encima. Aparte: un `NSOpenGLContext` propio con `setView` queda en negro, con y sin la variable (sin present) |
 | Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
 | Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
