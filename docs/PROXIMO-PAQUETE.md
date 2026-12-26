@@ -6,7 +6,7 @@ Base instalada: **reinicio34** (desde `539c2c28`, 35/35; `k1-results/reinicio34-
 
 1. Recuperación con fallo real, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, `sh ~/xnu-nvg-work/recuperacion.sh probar`.
 2. Apps de llama.cpp y Basalt: no abren (`~/Library/Logs/xnu-nvg-*.log`).
-3. Tanda 81/1/11: WindowServer rechazó importar dos superficies a las 21:03:26 con apps en uso (sin causa).
+3. Tanda 81/1/11, explicado: a las 21:03:26 la VRAM estaba llena, el RM negó 4 MiB para una superficie y WindowServer la copió (vía prevista bajo presión; sin cambio en el driver).
 
 ## Probado sobre reinicio34 (26-dic, `k1-results/reinicio34-post`)
 
