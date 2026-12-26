@@ -42,7 +42,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
 | Apagado/detach colgado (R1) y timeouts de GSP (R5) | sin causa ni revisión con registros |
 | Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia, relojes ni ventilador, ni app de monitorización |
-| Versión instalable | sin `v0.1.0` publicada ni `LICENSE` en la raíz; instalador y desinstalador sin prueba completa; opciones solo por `env.txt` y boot-args |
+| Versión instalable | sin `v0.1.0` publicada; instalador y desinstalador sin prueba completa; opciones solo por `env.txt` y boot-args |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
@@ -72,7 +72,7 @@ Nombres cortos (solo al hablar; el código y los bundles conservan los largos):
 
 | alias | componente | qué es | dónde |
 |---|---|---|---|
-| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales de la versión seleccionada, compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, Apache-2.0). El build selecciona 620.85.02; 620.70.06 es la base anterior. Publica `XnuNvgRM` y `XnuNvgRMT` (transporte `xnvg-v1`), carga GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
+| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales de la versión seleccionada, compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, GPL-3.0-only). El build selecciona 620.85.02; 620.70.06 es la base anterior. Publica `XnuNvgRM` y `XnuNvgRMT` (transporte `xnvg-v1`), carga GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
 | **NVG-DSP** | `NVGDisplay.kext` | NVKMS oficial de la versión seleccionada (620.85.02 por defecto; 620.70.06 como base anterior) sin modificar sobre XNU (modos, EDID, flips por la KAPI) | `kernel/display` |
 | **NVG-FBR** | `NVGFramebuffer.kext` | `IOFramebuffer` de macOS sobre la KAPI de NVKMS: modos por EDID, vblank, flips, cursor HW, gamma | `kernel/nvgfb` |
 | **NVG-ACC** | `NVGAccelerator.kext` (NVGA) y `NVGAControl.kext` | `IOAccelerator` en sala limpia sobre `IOAcceleratorFamily2`: lo que WindowServer, IOSurface y Metal abren. Superficies en VRAM, copy engine, cola de flips hacia NVG-FBR. `nvga_ctl` es su herramienta de diagnóstico | `kernel/accel` |
@@ -277,4 +277,4 @@ Lo superado está en el historial de git ([cómo verlo](docs/INDICE.md#históric
 - Nada operativo sin validación física; lo experimental, tras un selector y apagado por defecto.
 - El repositorio no contiene bibliotecas ni firmware de NVIDIA: el runfile 620.85.02 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado) y el código abierto de NVIDIA (MIT) se obtiene del tag y commit fijados. El paquete tampoco: el instalador los saca en cada Mac del `.run` oficial (`tools/nvidia.sh`).
 - Las métricas K1 de 620.70.06 no se atribuyen a 620.85.02.
-- Licencias: el repositorio aún no tiene `LICENSE` en la raíz (pendiente de decidir), así que solo vale lo que declara cada cabecera SPDX o `LICENSE` de carpeta. Nuestro código es Apache-2.0 (o la que diga su cabecera SPDX). El driver de referencia pasa a GPL-3.0-only desde la versión siguiente a la 3.4.1, así que de esas versiones se puede copiar código: el archivo copiado conserva su aviso de copyright y su SPDX `GPL-3.0-only`, y lo que se distribuya con él queda bajo GPL-3.0. Hasta la 3.4.1 (PolyForm-NC) es solo guía. Lo que ya tengamos escrito en otro lenguaje se continúa.
+- Licencia: **GPL-3.0-only** ([LICENSE](LICENSE)). Avisos en [NOTICE](NOTICE), terceros en [THIRD-PARTY.md](THIRD-PARTY.md), marcas en [TRADEMARKS.md](TRADEMARKS.md) y origen del código en [docs/PROCEDENCIA.md](docs/PROCEDENCIA.md). El código copiado conserva su copyright y su SPDX.

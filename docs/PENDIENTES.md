@@ -102,7 +102,7 @@ El audio HDMI no tiene trabajo útil sin el Mac: el encendido automático ya est
 
 ## Esperan una decisión de Isaac
 
-Licencia, publicar la v0.1.0, identidad visual, purga de las capturas en GitHub Support, traer o no la prueba de
+Publicar la v0.1.0, identidad visual, purga de las capturas en GitHub Support, traer o no la prueba de
 `chatgpt/reflex2-desktop` (si la rama se borró, se da por cerrado).
 
 Disco interno: arranque **verificado por Isaac** (25-dic); guarda otro disco sin boot-args ni driver solo para rescate ante un fallo grave.
