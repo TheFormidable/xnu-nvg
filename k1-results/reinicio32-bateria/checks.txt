@@ -1,0 +1,19 @@
+CHECK FAIL tanda (sin 70-cuda): RESUMEN: 81 PASS, 1 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261225-201248/checks.txt
+CHECK PASS tanda: 0 Xid/hash_mismatch
+CHECK PASS MetalTest --dlss: PASS 16 FAIL 0 UNSUPPORTED 1 
+CHECK PASS dlss: 0 Xid/hash_mismatch
+CHECK PASS Smooth Motion (instalado): VKPRESENT_PROBE PASS app presented 240 in 8.00 s (30.0/s); NVG_VKAPPS swapchain 640x360 mode 2: presented 480 shown 480
+CHECK PASS Smooth Motion: 0 Xid/hash_mismatch
+CHECK PASS vídeo codificar h264 1080p: H.264 3693944 B
+CHECK PASS vídeo decodificar h264 -> 720p: 2742997 B
+CHECK PASS vídeo codificar hevc 1080p: HEVC 3631816 B
+CHECK PASS vídeo decodificar hevc -> 720p: 2786590 B
+CHECK PASS vídeo: 0 Xid/hash_mismatch
+CHECK PASS Vulkan por el cargador Khronos: VKLOADER PASS 1 GPU, dispositivo creado y destruido; GPU 0: NVIDIA GeForce RTX 5050 10de:2d83 driver 0x9b154080 api 1.4.357
+CHECK PASS Vulkan: 0 Xid/hash_mismatch
+CHECK FAIL Brave WebGL2: sin resultado
+CHECK FAIL Brave webgpu: sin resultado
+CHECK FAIL Brave h264: sin resultado
+CHECK FAIL Brave hevc: sin resultado
+CHECK PASS Brave: 0 Xid/hash_mismatch
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-25 19:10:53; WindowServer 159
