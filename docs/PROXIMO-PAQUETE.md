@@ -6,12 +6,14 @@ Base instalada: **reinicio36** (desde `40b7627e`, instalada el 26-dic con `xnvg 
 
 - **Bien:** instalación con el instalador real, 0 Xid, prueba corta 77/0/11, tanda 82/0/11, recuperación armada sin `env.txt` (sin fallo 9/9), Smooth Motion por defecto, vídeo, Vulkan, Brave.
 - **Prueba dura (2 h, `--cuda`): NO APTO, 158/12/22**, 0 Xid, WindowServer sin reiniciar. Con las 12 cargas a la vez la VRAM se llena (7,5–7,7 GB) y 11 cargas se retiran en 2 min. Sin error de memoria fallan `metal-texturas`, `metal-tile` y `opengl` (a investigar). El fallo de VideoToolbox era de la prueba (`e9dea1e`: PASS 90/90).
-- **Por arreglar en la prueba:** «aguanta horas con todo a la vez» sale BIEN aunque las cargas se retiren.
+- **Dura 10 min (`--cuda`): NO APTO, 162/9/22**, 0 Xid (`reinicio36-dura10`, `reinicio36-llena2`): datos erróneos solo con el freno de VRAM (imágenes en RAM).
+- **Arreglo validado sin instalar** (`dee7dfba` + `4c42cf61`, bundle aparte): 0 datos erróneos en todas las fases de `llena.sh` (`reinicio36-llena-abi`). Quedan caídas por dispositivo nulo con las sondas juntas (mesh y texturas).
 
 ## Pendiente antes de publicar
 
-1. Datos erróneos sin aviso con las 12 cargas (texturas, render, tile): abiertos aunque la dura salga bien con el reparto de VRAM (`cf669bc`). `derrame.sh` solo no los reproduce (45/45, `k1-results/reinicio36-derrame`). Repetir la dura.
-2. Cursor y audio HDMI, a ojo (Isaac).
+1. Rechazar en vez de caer en `newRenderPipelineStateWithMeshDescriptor` y `nvg_texture_package_init` con la VRAM llena («Auditar»).
+2. Compilar reinicio37 (lleva `dee7dfba`, `4c42cf61`, el arreglo de 1 y las pruebas `ba288270`, `8ca5f7e3`, `dca7d72c`) y repetir la dura; revisar `video-vulkan` (1 de 27), `glff` y CUDA sin memoria.
+3. Cursor y audio HDMI, a ojo (Isaac).
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
