@@ -32,6 +32,9 @@ $CC $SAN -o "$O/test_gc" "$O/nvgfb_core.o" "$O/nvgfb_gc.o" "$O/test_gc.o"
 # the cursor scaling alone, as a black box (docs/reescritura/nvgfb_cursor_scale.md)
 $CC $SAN $W -I "$X/include" "$X/host/test_cursor_scale.c" -o "$O/test_cursor_scale"
 "$O/test_cursor_scale" | tee "$O/test_cursor_scale.txt"
+# pairing a display with its HDA pin (docs/reescritura/nvrm_audio_match.md)
+$CC $SAN -std=gnu11 -Wall -Wextra -Werror -I "$X/include" "$X/host/test_audio_match.c" -o "$O/test_audio_match"
+"$O/test_audio_match" | tee "$O/test_audio_match.txt"
 # HDR capability of the sink from its EDID (nvgfb_hdr), pure
 $CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/include" "$X/src/nvgfb_hdr.c" "$X/host/test_hdr.c" -o "$O/test_hdr"
 "$O/test_hdr" | tee "$O/test_hdr.txt"
