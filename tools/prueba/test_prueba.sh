@@ -1,0 +1,123 @@
+#!/bin/bash
+# SPDX-License-Identifier: Apache-2.0
+# Host test of tools/prueba (Linux, no NVIDIA GPU): fake macOS commands and fake loads; carga_vk on lavapipe if present.
+set -u
+X=$(cd "$(dirname "$0")/../.." && pwd); P=$X/tools/prueba
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+F=$T/bin; mkdir -p "$F" "$T/home"
+fail=0
+ok()  { echo "PASS $1"; }
+mal() { echo "FAIL $1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | tail -30; fail=1; }
+has() { if printf '%s\n' "$3" | grep -qE -- "$2"; then ok "$1"; else mal "$1" "$3"; fi; }
+hasnt() { if printf '%s\n' "$3" | grep -qE -- "$2"; then mal "$1" "$3"; else ok "$1"; fi; }
+mk() { printf '#!/bin/sh\n%s\n' "$2" > "$F/$1"; chmod +x "$F/$1"; }
+
+# fake Mac: driver loaded, 0 Xid and WindowServer 159 unless a file says otherwise
+mk uname 'echo "${1:+x86_64}" | grep . || echo Darwin'
+mk ioreg 'case "$*" in *XnuNvgRM*) echo "  \"xnvg-xid\" = {\"count\"=$(cat '"$T"'/xid),\"last\"=0}";; *NVGAccelerator*) echo "  \"PerformanceStatistics\" = {\"vramUsedBytes\"=1073741824}";; esac'
+mk pgrep 'cat '"$T"'/ws'
+mk ps 'echo 524288'
+mk sysctl 'echo "{ sec = 1000, usec = 0 }"'
+mk caffeinate 'exit 0'
+casas=0   # each case gets a fresh HOME; the old one is set aside, and all go with $T
+reset() { echo 0 > "$T/xid"; echo 159 > "$T/ws"; casas=$((casas + 1)); [ ! -d "$T/home" ] || mv "$T/home" "$T/home.$casas"; mkdir -p "$T/home"; }
+
+# fake tanda (the quick pass) and fake loads
+mkdir -p "$T/tanda" "$T/cargas"
+mk_t() { printf '#!/bin/sh\n%s\n' "$2" > "$T/tanda/$1.sh"; chmod +x "$T/tanda/$1.sh"; }
+cp "$X/tools/tanda/run.sh" "$T/tanda/run.sh"
+mk_t 10-rmp 'echo "CHECK PASS RMP enlace — ok"'
+mk_c() { rm -f "$T/cargas/"*; printf '#!/bin/sh\n%s\n' "$2" > "$T/cargas/$1.sh"; chmod +x "$T/cargas/$1.sh"; }
+add_c() { printf '#!/bin/sh\n%s\n' "$2" > "$T/cargas/$1.sh"; chmod +x "$T/cargas/$1.sh"; }
+
+env_p() { env PATH="$F:/usr/bin:/bin" HOME="$T/home" NVG_TANDA_DIR="$T/tanda" NVG_CARGAS_DIR="$T/cargas" NVG_PRUEBA_BIN="$T" NVG_DURA_PASO=1 NVG_DURA_REPOSO=0 "$@"; }
+corta() { env_p bash "$P/corta.sh" "$@" 2>&1; }
+dura() { env_p bash "$P/dura.sh" --si --segundos 3 "$@" 2>&1; }
+
+# --- corta: the installer's contract
+reset; out=$(corta "$T/c1"); rc=$?
+has "corta: verdict" '^RESULTADO: TODO BIEN' "$out"; [ $rc = 0 ] && ok "corta: rc 0" || mal "corta: rc 0 ($rc)" "$out"
+mk_t 10-rmp 'echo "CHECK FAIL RMP enlace — roto"'
+reset; out=$(corta "$T/c2"); rc=$?
+[ $rc != 0 ] && ok "corta: rc != 0 with a FAIL" || mal "corta: rc != 0 with a FAIL" "$out"
+mk_t 10-rmp 'echo "CHECK PASS RMP enlace — ok"'
+reset; mk ioreg 'exit 0'; out=$(corta "$T/c3"); rc=$?
+has "corta: no driver" 'CHECK FAIL PRUEBA driver' "$out"; [ $rc != 0 ] && ok "corta: no driver rc" || mal "corta: no driver rc"
+mk ioreg 'case "$*" in *XnuNvgRM*) echo "  \"xnvg-xid\" = {\"count\"=$(cat '"$T"'/xid),\"last\"=0}";; *NVGAccelerator*) echo "  \"PerformanceStatistics\" = {\"vramUsedBytes\"=1073741824}";; esac'
+# the GPU lock
+reset; mkdir -p "$T/home/xnu-nvg-work/.gpu-lock"; echo "otro hilo" > "$T/home/xnu-nvg-work/.gpu-lock/owner"
+out=$(corta "$T/c4"); has "corta: GPU lock respected" 'GPU en uso.*otro hilo' "$out"
+[ -d "$T/home/xnu-nvg-work/.gpu-lock" ] && ok "corta: foreign lock kept" || mal "corta: foreign lock removed"
+
+# --- dura: concurrent loads and verdict
+reset; mk_c 10-a 'echo vuelta; exit 0'; add_c 20-b 'sleep 1; exit 0'; add_c 30-no 'echo "no hay CUDA"; exit 2'
+out=$(dura "$T/d1"); rc=$?
+has "dura: apt" '^VEREDICTO: APTO' "$out"; [ $rc = 0 ] && ok "dura: rc 0" || mal "dura: rc 0 ($rc)" "$out"
+has "dura: load counted" 'CHECK PASS DURA carga-a — [0-9]+ vueltas, 0 fallos' "$out"
+has "dura: unavailable load is SKIP" 'CHECK SKIP DURA carga-no — no hay CUDA' "$out"
+[ ! -e "$T/d1/EN-CURSO" ] && ok "dura: marker removed" || mal "dura: marker removed"
+[ -d "$T/home/xnu-nvg-work/.gpu-lock" ] && mal "dura: lock released" || ok "dura: lock released"
+
+reset; mk_c 10-mala '[ -f '"$T"'/n ] && { echo "FAIL pixel"; exit 1; }; : > '"$T"'/n; exit 0'; rm -f "$T/n"
+out=$(dura "$T/d2"); rc=$?
+has "dura: failing load" 'CHECK FAIL DURA carga-mala — .*FAIL pixel' "$out"; has "dura: not apt" '^VEREDICTO: NO APTO' "$out"
+[ $rc != 0 ] && ok "dura: rc != 0" || mal "dura: rc != 0"
+
+reset; mk_c 10-colgada '# limite: 2
+[ -f '"$T"'/m ] && exec sleep 30; : > '"$T"'/m'; rm -f "$T/m"
+out=$(dura "$T/d3")
+has "dura: hung load" 'CHECK FAIL DURA carga-colgada — .*colgad' "$out"
+
+reset; mk_c 10-x '[ -f '"$T"'/k ] && echo 2 > '"$T"'/xid; : > '"$T"'/k; sleep 1'; rm -f "$T/k"
+s=$(date +%s); out=$(env_p bash "$P/dura.sh" --si --segundos 60 "$T/d4" 2>&1); s=$(($(date +%s) - s))
+has "dura: new Xid stops and fails" 'CHECK FAIL DURA estabilidad — .*Xid' "$out"
+[ $s -lt 40 ] && ok "dura: stops early ($s s)" || mal "dura: stops early ($s s)"
+
+reset; mk_c 10-w '[ -f '"$T"'/w ] && echo 999 > '"$T"'/ws; : > '"$T"'/w; sleep 1'; rm -f "$T/w"
+out=$(dura "$T/d5"); has "dura: WindowServer restart" 'CHECK FAIL DURA estabilidad — .*WindowServer' "$out"
+
+reset; mk_c 10-a 'exit 0'; mkdir -p "$T/home/xnvg-prueba/vieja"; echo "minuto 12" > "$T/home/xnvg-prueba/vieja/EN-CURSO"
+ln -s "$T/home/xnvg-prueba/vieja" "$T/home/xnvg-prueba/ultima"
+out=$(dura "$T/d6"); has "dura: reports the run that never ended" 'anterior no terminó.*minuto 12' "$out"
+
+reset; mk_c 10-a 'exit 0'; out=$(printf 'no\n' | env_p bash "$P/dura.sh" --segundos 3 "$T/d7" 2>&1); rc=$?
+has "dura: asks first" 'Cancelado' "$out"; [ ! -e "$T/d7/dura.txt" ] && [ $rc != 0 ] && ok "dura: nothing ran" || mal "dura: nothing ran" "$out"
+
+reset; mk_c 10-no 'exit 2'; out=$(dura "$T/d8"); rc=$?
+has "dura: no load ran is not apt" 'CHECK FAIL DURA estabilidad — ninguna carga' "$out"; [ $rc != 0 ] && ok "dura: rc without loads" || mal "dura: rc without loads"
+
+# --- tabla: what we claim against its result
+printf 'RMP\tEnlace PCIe\tcorta\t^RMP enlace\t-\nFBR\tGamma\tcorta\t^FBR Gamma\t-\nFBR\tAudio\tmanual\t-\toír el monitor\nMTL\tSparse\tsin-prueba\t-\t-\nVK\tHiDPI\tno-verificado\t-\t-\nVID\tVideo\tcorta\t^VID \t-\n' > "$T/a.tsv"
+printf 'CHECK PASS RMP enlace — ok\nCHECK SKIP FBR Gamma — nada\nCHECK PASS VID a — ok\nCHECK FAIL VID b — mal\n' > "$T/checks.txt"
+out=$(NVG_AFIRMACIONES="$T/a.tsv" bash "$P/tabla.sh" "$T/checks.txt"); rc=$?
+has "tabla: passed" 'BIEN.*Enlace PCIe' "$out"; has "tabla: only SKIP" 'SIN RESULTADO.*Gamma' "$out"
+has "tabla: manual" 'A MANO.*Audio' "$out"; has "tabla: gap" 'SIN PRUEBA.*Sparse' "$out"
+has "tabla: unverifiable" 'NO VERIFICADO.*HiDPI' "$out"; has "tabla: a FAIL wins" 'FALLA.*Video' "$out"
+[ $rc != 0 ] && ok "tabla: rc != 0 when a claim fails" || mal "tabla: rc"
+
+# the real claim list: well formed, its document current, and every quick claim answered by a real run
+A=$P/afirmaciones.tsv
+awk -F'\t' '/^#/ || !NF {next} NF != 5 || $3 !~ /^(corta|dura|manual|sin-prueba|no-verificado)$/ {print NR": "$0; b=1} END {exit b}' "$A" \
+  && ok "afirmaciones: format" || mal "afirmaciones: format"
+[ "$(bash "$P/tabla.sh" --md)" = "$(cat "$X/docs/PRUEBAS.md" 2>/dev/null)" ] && ok "docs/PRUEBAS.md is current" \
+  || mal "docs/PRUEBAS.md is stale: tools/prueba/tabla.sh --md > docs/PRUEBAS.md"
+# every pattern names a line some check really prints: a real run of 24-dic plus the checks added since
+cat "$X/k1-results/tanda-20261224-164152/checks.txt" "$P/testdata/checks-nuevos.txt" > "$T/reales.txt"
+huerfanas=$(awk -F'\t' '/^#/ || !NF {next} $3 == "corta" || $3 == "dura" {print $4}' "$A" | while IFS= read -r re; do
+  sed -E 's/^CHECK [A-Z]+ //' "$T/reales.txt" | grep -qE -- "$re" || echo "$re"; done)
+[ -z "$huerfanas" ] && ok "afirmaciones: no orphan pattern" || mal "afirmaciones: patterns with no check" "$huerfanas"
+
+# --- carga_vk on a real Vulkan (lavapipe)
+LIB=$(ls /usr/lib/x86_64-linux-gnu/libvulkan.so.1 2>/dev/null | head -1)
+VKI=${NVG_VULKAN_INCLUDE:-/usr/include}
+if [ -n "$LIB" ] && [ -f "$VKI/vulkan/vulkan.h" ] && ls /usr/share/vulkan/icd.d/*lvp* >/dev/null 2>&1; then
+  cc -std=gnu11 -O2 -Wall -Wextra -Werror -I"$VKI" "$P/carga_vk.c" -o "$T/carga_vk" -ldl || mal "carga_vk builds"
+  cc -std=gnu11 -O2 -Wall -Wextra -Werror -I"$VKI" -DCARGA_VK_ROMPER "$P/carga_vk.c" -o "$T/carga_rota" -ldl || mal "carga_vk builds (broken)"
+  export VK_DRIVER_FILES; VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/*lvp* | head -1)
+  out=$("$T/carga_vk" "$LIB" --mib 96 --bloque 32 --segundos 1 2>&1); rc=$?
+  has "carga_vk: verifies the memory" '^CARGA_VK PASS vueltas=[0-9]+ MiB=96' "$out"; [ $rc = 0 ] || mal "carga_vk rc" "$out"
+  out=$("$T/carga_rota" "$LIB" --mib 96 --bloque 32 --segundos 1 2>&1); rc=$?
+  has "carga_vk: a changed word is caught" '^CARGA_VK FAIL bloque 1 palabra 5' "$out"; [ $rc = 1 ] || mal "carga_vk broken rc $rc" "$out"
+else echo "SKIP carga_vk (no lavapipe or Vulkan headers)"; fi
+
+[ $fail = 0 ] && echo "TEST_PRUEBA PASS" || { echo "TEST_PRUEBA FAIL"; exit 1; }

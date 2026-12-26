@@ -1,0 +1,32 @@
+# shellcheck shell=bash
+# SPDX-License-Identifier: Apache-2.0
+# tools/prueba/comun.sh: shared by corta.sh and dura.sh (sourced). Works from the repository and from the package.
+PRUEBA=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); X=$(cd "$PRUEBA/../.." && pwd)
+TANDA=${NVG_TANDA_DIR:-$X/tools/tanda}
+BASE=$HOME/xnvg-prueba
+CERROJO=
+ioreg_de() { ioreg -r -c "$1" -d 1 -w 0 2>/dev/null; }
+xid()     { ioreg_de XnuNvgRM | sed -n 's/.*"xnvg-xid" = {.*"count"=\([0-9]*\).*/\1/p' | head -1; }
+ws_pid()  { pgrep -x WindowServer | head -1; }
+ws_mb()   { local k; k=$(ps -o rss= -p "$(ws_pid)" 2>/dev/null | tr -d ' '); echo $(( ${k:-0} / 1024 )); }
+vram_mb() { local b; b=$(ioreg_de NVGAccelerator | sed -n 's/.*"vramUsedBytes"=\([0-9]*\).*/\1/p' | head -1); echo $(( ${b:-0} / 1048576 )); }
+hay_driver() { [ -n "$(ioreg_de XnuNvgRM)" ]; }
+# one GPU user at a time (~/xnu-nvg-work/.gpu-lock on the developer's Mac); a lock of ours from before this boot is stale
+cerrojo() {
+  [ -z "${NVG_PRUEBA_CERROJO:-}" ] || return 0   # corta.sh inside dura.sh
+  local l=${TMPDIR:-/tmp}/xnvg-gpu.lock t
+  [ ! -d "$HOME/xnu-nvg-work" ] || l=$HOME/xnu-nvg-work/.gpu-lock
+  t=$(sysctl -n kern.boottime 2>/dev/null | sed 's/^{ sec = \([0-9]*\).*/\1/')
+  case "$(cat "$l/owner" 2>/dev/null)" in "prueba del release"*) [ "$(stat -f %m "$l/owner" 2>/dev/null || echo "$t")" -ge "${t:-0}" ] || rm -rf "$l" ;; esac
+  mkdir "$l" 2>/dev/null || { echo "GPU en uso: $(cat "$l/owner" 2>/dev/null || echo 'sin dueño anotado') ($l)"; return 1; }
+  echo "prueba del release $$" > "$l/owner"; CERROJO=$l; export NVG_PRUEBA_CERROJO=1
+}
+soltar() { [ -z "$CERROJO" ] || rm -rf "$CERROJO"; CERROJO=; }
+# the probes: the package brings them built (tools/prueba/bin); in a checkout they are built once
+binarios() {
+  if [ -z "${NVG_PRUEBA_BIN:-}" ]; then
+    [ -x "$PRUEBA/bin/carga_vk" ] || bash "$PRUEBA/compilar.sh" || return 1
+    NVG_PRUEBA_BIN=$PRUEBA/bin
+  fi
+  export NVG_PRUEBA_BIN NVG_TANDA_PROBES=${NVG_TANDA_PROBES:-$NVG_PRUEBA_BIN}
+}

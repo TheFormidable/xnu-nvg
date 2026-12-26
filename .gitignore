@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 build/
+tools/prueba/bin/
 *.json
 # datos versionados: un JSON nuevo en estas carpetas no se pierde en silencio
 !kernel/accel/interop/*.json

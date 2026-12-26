@@ -5,8 +5,8 @@ set -u
 O=${1:?carpeta de resultados}; mkdir -p "$O" || exit 2
 X=$(cd "$(dirname "$0")/../.." && pwd)
 C="CHECK"; R="MTL Adjunto DontCare/DontCare sin escribir: conserva su contenido"
-if ! xcrun clang -fobjc-arc -O1 -Wall -Werror -framework Metal -framework Foundation "$X/tools/pixeles/dontcare_keep.m" \
-    -o "$O/dontcare_keep" 2> "$O/dontcare_keep.build.log"; then
+. "$X/tools/tanda/lib-cc.sh"
+if ! tanda_cc dontcare_keep "$O/dontcare_keep" 2> "$O/dontcare_keep.build.log"; then
   echo "$C FAIL $R — dontcare_keep no compila (dontcare_keep.build.log)"; exit 0; fi
 perl -e 'alarm shift; exec @ARGV' 90 "$O/dontcare_keep" > "$O/dontcare_keep.log" 2>&1; rc=$?
 d=$(grep -a '^DONTCARE_KEEP ' "$O/dontcare_keep.log" | tail -1 | cut -c1-200)

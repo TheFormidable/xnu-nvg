@@ -8,7 +8,10 @@ B=${NVGMETAL_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}; PL=$B/Contents/MacOS/
 # the video probes measure the runtime under test: NVG_RUNTIME_LIB if given, else the bundle's own (k1-results/pa5-paso9)
 [ -n "${NVG_RUNTIME_LIB:-}" ] || [ ! -f "$B/Contents/MacOS/libnvg_vulkan.dylib" ] || export NVG_RUNTIME_LIB="$B/Contents/MacOS/libnvg_vulkan.dylib"
 AB=/Applications/AngryBirdsReloaded.app/Contents/Resources/Data/StreamingAssets/Videos   # solo se leen sus MP4, el juego no se abre
-MP4S=${NVG_TANDA_MP4:-"$AB/RELOADED_Tutorial_Wingman_1920x1080_30fps_h264_2mbit.mp4 $X/../vt-census/qt/iuno.mp4"}
+MP4=()   # the developer's clips when they are there; else two made here with our encoder (below)
+if [ -n "${NVG_TANDA_MP4:-}" ]; then for m in $NVG_TANDA_MP4; do MP4+=("$m"); done
+else for m in "$AB/RELOADED_Tutorial_Wingman_1920x1080_30fps_h264_2mbit.mp4" "$X/../vt-census/qt/iuno.mp4"; do [ -f "$m" ] && MP4+=("$m"); done; fi
+. "$X/tools/tanda/lib-cc.sh"
 FW="-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework CoreImage -framework CoreGraphics -framework MetalFX -framework MetalPerformanceShaders
     -framework AVFoundation -framework VideoToolbox -framework CoreMedia -framework CoreVideo"
 to() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }   # timeout de macOS: rc 142 = colgado
@@ -34,13 +37,14 @@ sonda() {
 # did not change since another run is taken from the cache instead
 C=${NVG_TANDA_CACHE:-$HOME/Library/Caches/nvg-tanda}; mkdir -p "$C"
 . "$X/tools/pjobs.sh"
-cc1() { local src=$S/$1.m; [ $1 = vtref ] && src=$X/metal/video/gpu/vtref.m; rm -f "$R/bin/$1"
+cc1() { local src=$S/$1.m; case $1 in vtref|vtenc) src=$X/metal/video/gpu/$1.m;; esac; rm -f "$R/bin/$1"
+  [ -z "${NVG_PRUEBA_BIN:-}" ] || { tanda_cc "$1" "$R/bin/$1" > "$R/$1.build.txt" 2>&1; return; }
   local k; k=$C/$1-$( { echo "$FW"; cat "$src" "$X"/metal/video/gpu/*.h; } | shasum | cut -c1-16)
   if [ -x "$k" ]; then cp "$k" "$R/bin/$1"; return; fi
-  xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$src" -o "$R/bin/$1" > "$R/$1.build.txt" 2>&1 || return
+  tanda_cc "$1" "$R/bin/$1" > "$R/$1.build.txt" 2>&1 || return
   cp "$R/bin/$1" "$k.$$" && mv "$k.$$" "$k"; }
 t0=$SECONDS
-for n in lanczos mpslanczos bc3 tgmem fcx buftex binst mfxrun yuv422 upasync pretrans fpslimit cigris bgra vtref; do par cc1 $n; done
+for n in lanczos mpslanczos bc3 tgmem fcx buftex binst mfxrun yuv422 upasync pretrans fpslimit cigris bgra vtref vtenc; do par cc1 $n; done
 par_wait || true
 echo "compilar $((SECONDS - t0)) s" >> "$R/tiempos.txt"
 
@@ -68,12 +72,20 @@ else chk FAIL MTL 'M38(CIColorKernel)' "$(grep -av '^NVG_INPROC' "$R/cigris.txt"
 
 # vídeo: el decodificador del bundle instalado contra el de Apple en CPU
 [ -f "$PL" ] || { chk SKIP VID NVGVideoDecoder "$PL no existe"; exit 0; }
-for m in $MP4S; do
+if [ ${#MP4[@]} = 0 ]; then   # no clip on this Mac: our VideoToolbox encoder makes them (a check of its own)
+  for c in avc1 hvc1; do
+    NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/vtenc" --codec $c --size 1280x720 --frames 90 "$R/vt-$c.mp4" > "$R/vtenc-$c.txt" 2>&1; rc=$?
+    l=$(grep -a '^vtenc .*PASS$' "$R/vtenc-$c.txt" | tail -1)
+    if [ -n "$l" ] && [ $rc = 0 ]; then chk PASS VID "VTCompressionSession($c)" "${l##*/}"; MP4+=("$R/vt-$c.mp4")
+    else chk FAIL VID "VTCompressionSession($c)" "rc=$rc $(grep -av '^NVG' "$R/vtenc-$c.txt" | tail -2 | tr '\n' ';' | cut -c1-200)"; fi
+  done
+fi
+for m in ${MP4[@]+"${MP4[@]}"}; do
   [ -f "$m" ] || { chk SKIP VID 'VTDecompressionSession' "falta $m"; continue; }
   k=$(basename "$m" .mp4 | cut -c1-40)
   # bgra: destino BGRA + MetalCompatibility (como Angry Birds), hw contra sw, cuenta negros y repetidos. Rápida: solo el
   # primer clip (el de Angry Birds) y 45 cuadros; el decodificado exacto de todos los clips lo comprueba vtref abajo
-  if [ "${NVG_TANDA_LARGA:-0}" = 1 ] || [ "$m" = "${MP4S%% *}" ]; then
+  if [ "${NVG_TANDA_LARGA:-0}" = 1 ] || [ "$m" = "${MP4[0]}" ]; then
   nb=45; [ "${NVG_TANDA_LARGA:-0}" = 1 ] && nb=90; t0=$SECONDS
   NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/bgra" "$m" $nb > "$R/bgra-$k.txt" 2>&1; rc=$?
   l=$(grep -a 'BGRA hw vs sw' "$R/bgra-$k.txt" | cut -c1-220)
@@ -86,15 +98,7 @@ for m in $MP4S; do
   t0=$SECONDS
   to 120 "$R/bin/vtref" --sw --frames 60 "$m" "$R/$k-sw.md5" > "$R/vtref-$k-sw.txt" 2>&1
   NVGMETAL_VIDEO=0 NVGVIDEO_PLUGIN=$PL to 120 "$R/bin/vtref" --hw --frames 60 "$m" "$R/$k-hw.md5" > "$R/vtref-$k-hw.txt" 2>&1; rc=$?
-  r=$(python3 -I - "$R/$k-sw.md5" "$R/$k-hw.md5" <<'PY'
-import sys
-def L(p):
-    try: return [l.split(',')[-1].strip() for l in open(p) if l.strip() and not l.startswith('#')]
-    except OSError: return []
-s,h=L(sys.argv[1]),L(sys.argv[2]); bad=[i for i in range(len(s)) if i>=len(h) or h[i]!=s[i]]
-print("%s %d/%d cuadros iguales (hw %d); distintos: %s" % ("PASS" if s and not bad and len(h)==len(s) else "FAIL", len(s)-len(bad), len(s), len(h), bad[:10]))
-PY
-)
+  r=$(md5_iguales "$R/$k-sw.md5" "$R/$k-hw.md5")
   [ $rc = 142 ] && r="FAIL hw COLGADO"
   echo "vtref $k $((SECONDS - t0)) s" >> "$R/tiempos.txt"
   chk "${r%% *}" VID 'VTDecompressionSession(hw,framemd5)' "$k: ${r#* }; $(grep -a "$k" "$R/vtref-$k-hw.txt" | tail -1 | cut -d, -f2- | sed "s/ ->.*//" | cut -c1-100)"

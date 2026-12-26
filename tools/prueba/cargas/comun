@@ -1,0 +1,9 @@
+# shellcheck shell=bash
+# sourced by the loads (no number: dura.sh does not run it). B = the installed NVGMetal, P = the built programs
+B=${NVGMETAL_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}
+P=${NVG_PRUEBA_BIN:?}
+ICD=/Library/GPUBundles/libnvg_vkapps.dylib
+VKL=/Library/GPUBundles/xnu-nvg-vk/libvulkan.1.dylib
+falta() { [ -e "$1" ] || { echo "no está ${1##*/}"; exit 2; }; }
+# metal NAME [lib | ARGS]: one of NVGMetal's GPU probes; its exit status is the round's
+metal() { falta "$B"; falta "$P/nvgmetal_$1"; if [ "${2:-}" = lib ]; then exec "$P/nvgmetal_$1" "$B" "$P/nvgmetal_$1.metallib"; else exec "$P/nvgmetal_$1" "$B" "${@:2}"; fi; }
