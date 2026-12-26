@@ -67,6 +67,10 @@ jobs:
           native/tests/test_cuda_img_layout.sh
           native/tests/test_present_cuda.sh | tee "$RUNNER_TEMP/present.txt"
           grep -q 'they are what libnvidia-present.so.620.85.02 imports; libcuda.so.620.85.02 exports' "$RUNNER_TEMP/present.txt" || { echo "the list was not compared with the driver's files"; exit 1; }
+      # the GPU check that device memory does not carry one process's data to the next, against a stand-in card
+      - name: Prueba de borrado de memoria de vídeo entre procesos, sin tarjeta
+        if: always()
+        run: native/tests/test_cuda_scrub.sh
       - name: Puentes de las librerías CUDA (aunque falle otra prueba anterior)
         if: always()
         run: |

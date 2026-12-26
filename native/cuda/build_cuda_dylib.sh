@@ -62,6 +62,9 @@ bash tools/test_cuda_driver.sh   # the tree's CUDA compiler driver (bin/nvg-cuda
 # the GPU check (run by hand or by tools/tanda with Isaac's OK): a native program that only links libcuda.dylib
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_gpu.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_gpu"
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_ipc.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_ipc"
+# device memory from one process to the next (host test: native/tests/test_cuda_scrub.sh). It holds over half of the
+# card twice for a few seconds: run by hand, with the card's lock, and not by tools/tanda
+[ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cuda_dylib_scrub.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_scrub"
 [ $fmt = macho ] && [ -r "$O/libnvrtc.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror nvrtc_dylib_gpu.c -L"$O" -lnvrtc -lcuda "${rpath[@]}" -o "$O/nvrtc_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cudart_dylib_gpu.c -L"$O" -lcudart "${rpath[@]}" -o "$O/cudart_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libcublas.dylib" ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cublas_dylib_gpu.c -L"$O" -lcublas -lcudart "${rpath[@]}" -o "$O/cublas_dylib_gpu"
