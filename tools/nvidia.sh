@@ -93,7 +93,12 @@ poner() {
   done < "$d/NVIDIA.sha256"
   rm -f "$tmp.idx"
   (cd "$d" && sum -c NVIDIA.sha256 >/dev/null) || die "las copias no coinciden"
-  if [ -d "$d/$B" ] && command -v codesign >/dev/null 2>&1; then codesign -s - --force "$d/$B" >/dev/null || die "firma de NVGMetal.bundle"; fi
+  # the signature of a file that is not Mach-O (the manifests) lives in an xattr, which the package does not carry: every
+  # file beside the frontal is signed again first (as make_bundle.sh does), then the bundle
+  if [ -d "$d/$B" ] && command -v codesign >/dev/null 2>&1; then
+    for f in "$d/$B"/Contents/MacOS/*; do [ "${f##*/}" = NVGMetal ] || codesign -s - --force "$f" >/dev/null || die "firma de ${f##*/}"; done
+    codesign -s - --force "$d/$B" >/dev/null || die "firma de NVGMetal.bundle"
+  fi
   [ ! -f "$d/SHA256SUMS" ] || resumir "$d"
   echo "NVIDIA PUESTO $n archivos ($NV_VER) desde $run"
 }
