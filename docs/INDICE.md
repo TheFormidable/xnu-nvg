@@ -25,6 +25,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [A1-pageoff-sin-cerrojo.md](A1-pageoff-sin-cerrojo.md) | diseño del page-off de NVGA sin el cerrojo de la familia (fila A1) |
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
 | [REFACTOR.md](REFACTOR.md) | plan y reglas de la refactorización en curso |
+| [REESCRITURA.md](REESCRITURA.md) | cómo se reescribe lo copiado para que sea propio |
 | [INTERRUPTORES.md](INTERRUPTORES.md) | tabla generada de las variables `NVG_*` |
 | [NOTAS-v0.1.0.md](NOTAS-v0.1.0.md) | borrador de notas de la versión previa (sin publicar) |
 | [DORMIR-REVISION.md](DORMIR-REVISION.md) | dormir y despertar, comparado con la referencia |
