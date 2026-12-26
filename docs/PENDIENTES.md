@@ -26,6 +26,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | 1 | Apps de llama.cpp y Basalt (no abrieron en reinicio34) | |
 | 2 | Fallos con apps: causa de fondo de los cuadros negros en Strata (hoy con rodeo de WebKit) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
 | 3 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
+| 4 | Recuperación del escritorio por defecto: validada en reinicio35, pero WindowServer solo la lleva con `NVG_RECOVER=1` (`recuperar` en `reinicio.sh`, `xnvg ajustes recuperacion si`); una instalación normal quedaría sin ella (`nvg_device.c`) | Recuperar la GPU tras un fallo real |
 
 ### Después
 
@@ -34,6 +35,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | Límite de potencia, relojes y ventilador, y app de monitorización (hoy `tools/nvg-smi` solo lee). Sin comprobar qué deja cambiar la RTX 5050 | Linux, Windows; NVMetrics en tu fork (ventilador experimental) |
 | Versión publicada e instalable, desinstalador probado y ajustes sin editar `env.txt` ni boot-args | referencia |
 | OpenGL sin la copia extra (PC3, apagado) | |
+| Límites de la recuperación (no bloquean): el escritorio queda parado ~19 s hasta que el driver da la pérdida; no se recuperan las apps con MetalFX/DLSS cargado (NGX), con trazado de rayos en uso, con un evento compartido con otro proceso o que hayan llenado la VRAM; si una reconstrucción falla, el proceso cae (docs/B5-RECONSTRUIR.md) | |
 
 Brave lento con GPU: **cerrado** (Isaac, 25-dic). Scroll de 20 a 54 fps en reinicio27 (`k1-results/brave-fps-r27`); con `--disable-features=SkiaGraphite`, 84 fps.
 
