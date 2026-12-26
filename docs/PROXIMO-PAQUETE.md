@@ -1,6 +1,16 @@
-# Próximo paquete: ninguno preparado
+# Próximo paquete: **reinicio37** (compilado, sin instalar)
 
-Base instalada: **reinicio36** (desde `40b7627e`, instalada el 26-dic con `xnvg instalar`). Volver: `~/Desktop/volver35.command`. **Aún no es el release**: la prueba dura da NO APTO.
+Desde `f7f546f3`; solo cambia userland (NVGMetal, `libnvg_abi`, Vulkan, vídeo, GL); los 5 kexts son idénticos a reinicio36. Sin instalar, con su bundle: `llena.sh` sin datos erróneos ni caídas, 0 Xid; sin llenar, tile/texturas/render 5/5 (`k1-results/reinicio37-pre`).
+
+```
+cd ~/xnu-nvg-work/wt-diario && sudo tools/xnvg instalar build/reinicio37-usb
+```
+
+Volver: `sudo xnvg volver` (o `~/Desktop/volver36.command`).
+
+Tras arrancar, en orden: hashes y 0 Xid, `dura.sh --cuda` con Isaac, repetir `metal-tile` con la memoria llena, cursor y audio HDMI a ojo.
+
+Base instalada: **reinicio36** (desde `40b7627e`, `xnvg instalar`). **Aún no es el release**: la prueba dura da NO APTO.
 
 ## Probado sobre reinicio36 (26-dic, `k1-results/reinicio36-post` y `reinicio36-dura`)
 
@@ -11,9 +21,8 @@ Base instalada: **reinicio36** (desde `40b7627e`, instalada el 26-dic con `xnvg 
 
 ## Pendiente antes de publicar
 
-1. Rechazar en vez de caer en `newRenderPipelineStateWithMeshDescriptor` y `nvg_texture_package_init` con la VRAM llena («Auditar»).
-2. Compilar reinicio37 (lleva `dee7dfba`, `4c42cf61`, el arreglo de 1 y las pruebas `ba288270`, `8ca5f7e3`, `dca7d72c`) y repetir la dura; revisar `video-vulkan` (1 de 27), `glff` y CUDA sin memoria.
-3. Cursor y audio HDMI, a ojo (Isaac).
+1. Dura completa sobre reinicio37. Abiertos en PENDIENTES: `glff` (1 cierre en 86) y `hevc_4k` sin VRAM (error limpio).
+2. Cursor y audio HDMI, a ojo (Isaac).
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
