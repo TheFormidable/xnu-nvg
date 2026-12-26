@@ -182,3 +182,50 @@ escrituras por los punteros viejos llegando a la GPU. Cubre con un Xid real lo q
   línea final, «device rebuilt after a GPU fault», las marcas de la fachada, pid de WindowServer y Xid).
 - Orden en el paquete: primero esta (si falla no se pierde la sesión) y la última `recuperacion.sh probar`.
 - Isaac (25-dic 22:39Z): todo se prueba en el candidato; no se provocó ningún fallo antes de empaquetar.
+
+## Fallo real en una app sobre reinicio34 (25-dic 22:56 local): FAIL, causa y arreglo
+
+Isaac lanzó `recuperacion-app.sh` en reinicio34 (`k1-results/b5-app-20261225/LEEME.md`). El escritorio no se enteró
+(WindowServer 159 antes y después; un solo Xid 109, en el canal de la sonda), pero la sonda no se recuperó:
+«package slot 3: rebuild failed» y, 0,2 s después, caída dentro de la librería de NVIDIA.
+
+Lo que sí pasó con fallo real por primera vez:
+
+- El paso donde murió WindowServer en reinicio30 (ARGS, buffers sin copia): «2 no-copy buffers imported again (2 from
+  the core's own mapping of their pages), 0 at a new GPU address».
+- Los dos cambios de la fachada: 8 `NVG_HEAP_FREE_UNBOUND … status=0x0` (el RM aceptó deshacer los binds y liberar) y
+  el unmap por offset contestado por el RM con 0x57. Ningún `NVG_HEAP_FREE_PINNED` ni rechazo. Y ya se sabe de dónde
+  salía ese orden: presentación libera cada import de IOSurface al soltarse, antes de que el paquete de texturas
+  destruya las imágenes que tiene encima.
+
+**Causa.** Al rehacer las texturas se decidía de quién era la memoria de cada una mirando el *valor* de su handle
+(`rmem_has`: «¿es una memoria del dispositivo?», comparando también con los handles nuevos). Ese valor es un handle del
+dispositivo perdido, y el driver vuelve a repartir esos valores: en el dispositivo nuevo, una de las memorias del
+núcleo recibió el valor que tenía el import de una IOSurface. El paquete de texturas tomó esa textura por suya, la
+rehízo sobre un bloque del núcleo (la imagen `kind=3` de 64 KiB que aparece antes de cualquier concesión de superficie)
+y, cuando presentación fue a devolverle su plano, `nvg_tex_rebind` la encontró ya hecha y falló. Con las ocho
+superficies de la sonda falló una; WindowServer tiene cientos.
+
+**Arreglo.** De quién es la memoria se dice al crear el objeto y se guarda; nunca se vuelve a deducir de un handle:
+
+- Texturas: `nvg_tex_new` recibe `NVG_TEX_MEM_IMPORT / _OWN / _DEVICE` y guarda `rb_dev`; `tex_attach` solo rehace las
+  de memoria del dispositivo y deja las de imports a su dueño. Un import se enlaza con su handle tal cual, sin pasar
+  por `nvg_dev_memory` (que es solo para nombres de memoria del dispositivo).
+- Buffers: `foreign` vale `NVG_BUF_IMPORT` (lo rehace su dueño) o `NVG_BUF_PLACED` (rango de un heap: lo rehace el
+  dispositivo).
+- `rmem_has` busca solo por nombre (clave). Una memoria nueva cuyo handle coincide con el nombre de una memoria
+  anterior a la reconstrucción no se usa: se pide otra (`block_alloc`).
+- Se dice, sin actuar: «N of M textures on imports had a handle whose value is a memory of the new device now». En la
+  tarjeta esa línea confirma (o desmiente) la causa.
+
+**Prueba** (`test_present reuse`, en `test_pkg_present.sh`): lavapipe con un asignador de host (`VkAllocationCallbacks`
+al crear la instancia) que guarda los objetos `VkDeviceMemory` liberados y los vuelve a dar, el más antiguo primero;
+no se sustituye nada del driver. Sin el arreglo falla igual que en la tarjeta («an IOSurface plane could not be imported
+again», «package slot 3: rebuild failed»). Cubre además dos casos que habrían corrompido la imagen *después* de una
+recuperación correcta: una memoria nueva del asignador con el valor de un nombre antiguo (el relleno por GPU iba a parar
+al bloque antiguo) y un import nuevo con ese valor (la textura de una IOSurface nueva quedaba sobre un bloque del
+núcleo). 190 comprobaciones, 0 fallos; cada una de las tres partes del arreglo tiene su control en rojo.
+
+**Sin validar en la tarjeta.** Hay que recompilar NVGMetal y repetir `recuperacion-app.sh`; la del escritorio, solo
+si esa pasa. Sigue abierto: cuando una reconstrucción falla, el proceso se queda con un dispositivo a medias y cae
+dentro de la librería de NVIDIA (no hay una salida limpia de «se queda perdido»).

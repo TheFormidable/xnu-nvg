@@ -234,7 +234,8 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
     }
     /* said, not acted on: how many of the new handles are the value of another memory's key (its handle on a device
      * that is gone). Keys and live handles are looked up apart, so this is harmless here; a count above 0 tells that
-     * the driver hands old handle values out again, which a handle made from now on could do with a live key */
+     * the driver hands old handle values out again. A memory made from now on with the value of a key is asked again
+     * (block_alloc), and whose memory a buffer or a texture is on was said when it was made (NVG_BUF_*, rb_dev) */
     size_t reused = 0;
     for (size_t i = 0; i < nm && !bad; i++)
         for (size_t k = 0; k < nm; k++) if (k != i && (uint64_t)d->rmem[i].cur == d->rmem[k].key) { reused++; break; }
@@ -252,7 +253,7 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
     pthread_mutex_lock(&d->mu);
     for (size_t i = 0; i < d->nbufs && !bad; i++) {
         struct nvg_buffer *b = d->bufs[i];
-        if (b->foreign && !rmem_has(d, b->al.memory)) continue;   /* an import's: its owner makes it again */
+        if (b->foreign == NVG_BUF_IMPORT) continue;   /* its owner makes it again (never by al.memory's value: a handle of the old device) */
         struct buf_ci ci; buffer_info(d, b->length, BUFFER_USAGE | d->extra_usage, b->capture, &ci);
         VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, VK_NULL_HANDLE };
         if (d->vk.CreateBuffer(d->dev, &ci.bi, NULL, &b->buffer) ||

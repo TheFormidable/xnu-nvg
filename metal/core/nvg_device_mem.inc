@@ -46,15 +46,26 @@ static VkDeviceMemory rmem_drop(struct nvg_device *d, uint64_t key)
     if (alias && d->cpu_unbind) (void)d->cpu_unbind((uint64_t)(uintptr_t)alias, size);
     return m;
 }
+/* key names a memory of the table. By its key only: a key is the handle the memory had when it was made, and after a
+ * rebuild the driver gives those values out again (RTX 5050, reinicio34: a memory of the new device with the handle value
+ * an IOSurface import had on the old one), so a handle is never looked for among the keys nor a key among the handles. */
 static int rmem_has(struct nvg_device *d, uint64_t key)
 {
     int found = 0;
     pthread_mutex_lock(&d->rmu);
-    for (size_t i = 0; i < d->nrmem && !found; i++) found = d->rmem[i].key == key || (uint64_t)d->rmem[i].cur == key;
+    for (size_t i = 0; i < d->nrmem && !found; i++) found = d->rmem[i].key == key;
     pthread_mutex_unlock(&d->rmu);
     return found;
 }
 int nvg_dev_memory_rebuildable(struct nvg_device *d, uint64_t key) { return d->recover && rmem_has(d, key); }
+int nvg_dev_memory_live(struct nvg_device *d, uint64_t value)
+{
+    int found = 0;
+    pthread_mutex_lock(&d->rmu);
+    for (size_t i = 0; i < d->nrmem && !found; i++) found = (uint64_t)d->rmem[i].cur == value;
+    pthread_mutex_unlock(&d->rmu);
+    return found;
+}
 VkDeviceMemory nvg_dev_memory(struct nvg_device *d, uint64_t key)
 {
     if (!d->generation) return (VkDeviceMemory)key;
@@ -152,6 +163,18 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
 #endif
         }
     }
+    /* B5: on a rebuilt device the driver may give out the handle value a memory had on the device that is gone, and
+     * that value is still the name (key) of that memory, which lives on under a new handle: this one would be taken
+     * for it. It is not used: it stays allocated while another is asked for, so the value cannot come again. */
+    VkDeviceMemory named[8];
+    unsigned nnamed = 0;
+    while (!r && d->generation && rmem_has(d, (uint64_t)m)) {
+        if (nnamed == 8) { d->vk.FreeMemory(d->dev, m, NULL); r = VK_ERROR_OUT_OF_DEVICE_MEMORY; break; }
+        named[nnamed++] = m;
+        r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
+    }
+    for (unsigned i = 0; i < nnamed; i++) d->vk.FreeMemory(d->dev, named[i], NULL);
+    if (nnamed) fprintf(stderr, "nvg: %u new memories had the handle value of a memory made before the rebuild: asked again (%d)\n", nnamed, r);
     if (r) { block_refused(d, type, size, r); return r; }
     if (d->recover && !fl.pNext) {   /* plain memory (recover_off): not in the rebuild's table */
         if (host_visible(d, type)) {

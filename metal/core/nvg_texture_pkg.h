@@ -106,7 +106,8 @@ struct tpkg {
     _Atomic int vram;                         /* its memory is device-local */
     /* B5 (device rebuild): how it was made, to make its Vulkan objects again in place */
     int rb_kind;                      /* 1 root (own memory or on memory), 2 view, 3 texel buffer */
-    uint64_t rb_mem, rb_off, rb_row;  /* root: memory key and offset, linear row bytes */
+    uint64_t rb_mem, rb_off, rb_row;  /* root: its memory (rb_dev: the device's key of it; else the import's handle now) and offset, linear row bytes */
+    int rb_dev;                       /* root: on the device's memory (its own, a heap's, a buffer's), said when it was made: the package makes it again */
     uint32_t rb_ht;                   /* root: external handle types */
     uint32_t rb_type, rb_mip, rb_mips, rb_layer, rb_layers, rb_swz;   /* make_views' arguments */
     const struct nvg_buffer *rb_buf; uint64_t rb_boff, rb_range;      /* texel buffer */
@@ -121,8 +122,16 @@ static inline struct tpkg *tpkg(const struct nvg_texture *t) { return (struct tp
 struct tdev *nvg_tex_dev(struct nvg_device *d);   /* NULL: no memory, or the driver lacks an image entry point */
 struct tfeat nvg_tex_features(struct nvg_device *d);
 
-/* A texture on memory (own == 0) or with its own (own == 1: memory, offset ignored). limit: the bytes available at
- * offset (0 = not checked). */
+/* nvg_tex_new's own: whose memory the image is on. Said by the caller, who knows, and kept (rb_dev): after a rebuild
+ * the driver gives out again the handle values of the device that is gone, so the value of memory tells nothing. */
+enum {
+    NVG_TEX_MEM_IMPORT = 0,   /* memory is a VkDeviceMemory its caller imported and keeps (an IOSurface plane, host pages): used
+                               * as it is; after a rebuild its owner makes the texture again (nvg_tex_rebind, _memory) */
+    NVG_TEX_MEM_OWN = 1,      /* its own, allocated here (memory and offset ignored) */
+    NVG_TEX_MEM_DEVICE = 2,   /* memory is the device's name (al.memory) of memory of its allocator the caller placed it on (a
+                               * heap's range, a buffer of the device): the package makes it again with the device's memory */
+};
+/* A texture with its own memory or on memory (own: above). limit: the bytes available at offset (0 = not checked). */
 int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int own, VkDeviceMemory memory, uint64_t offset,
                 uint64_t limit, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags handle_types, struct nvg_texture **out,
                 char *why, size_t why_len);

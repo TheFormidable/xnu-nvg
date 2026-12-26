@@ -1267,8 +1267,270 @@ done:
     K.kd = NULL; K.d = NULL;
 }
 
-int main(void)
+/* ---- B5 on a driver that hands the values of freed memory handles out again ------------------------------------- */
+/* What NVIDIA's did on the RTX 5050 (reinicio34, 25-dic, a real fault in an app): on the new device one of the core's
+ * memories got the handle value an IOSurface import had on the old one, the rebuild took that import's texture for one
+ * on the device's own memory, made it again there, and presentation could not give it its plane back ("package slot 3:
+ * rebuild failed"; the app crashed in the half-made device). A handle of lavapipe is the address of its object, so the
+ * host allocator given to the instance decides the handle values: this one keeps every freed object of the size of a
+ * VkDeviceMemory and gives the oldest out again. Nothing of the driver is replaced, and it is run without the
+ * validation layer, whose handles are its own counters. */
+struct ra_hdr { void *base; size_t size; };
+static struct {
+    pthread_mutex_t mu;
+    size_t size;                                              /* of the driver's VkDeviceMemory object; 0: not known */
+    int learn; struct { void *p; size_t n; } seen[32]; unsigned nseen;
+    void *q[1024]; unsigned nq;                               /* freed objects of that size, oldest first */
+    void *given[1024]; unsigned ngiven;                       /* the ones given out again */
+} RA = { .mu = PTHREAD_MUTEX_INITIALIZER };
+static void *VKAPI_CALL ra_alloc(void *user, size_t size, size_t align, VkSystemAllocationScope scope)
 {
+    (void)user; (void)scope;
+    if (align < sizeof(void *)) align = sizeof(void *);
+    void *p = NULL;
+    pthread_mutex_lock(&RA.mu);
+    if (RA.size && size == RA.size)
+        for (unsigned i = 0; i < RA.nq && !p; i++)
+            if (!((uintptr_t)RA.q[i] & (align - 1))) {
+                p = RA.q[i];
+                memmove(&RA.q[i], &RA.q[i + 1], (RA.nq - i - 1) * sizeof RA.q[0]); RA.nq--;
+                if (RA.ngiven < 1024) RA.given[RA.ngiven++] = p;
+            }
+    if (!p) {
+        void *base = malloc(sizeof(struct ra_hdr) + align + size);
+        if (base) {
+            p = (void *)(((uintptr_t)base + sizeof(struct ra_hdr) + align - 1) & ~(uintptr_t)(align - 1));
+            ((struct ra_hdr *)p)[-1] = (struct ra_hdr){ base, size };
+        }
+    }
+    if (p && RA.learn && RA.nseen < 32) { RA.seen[RA.nseen].p = p; RA.seen[RA.nseen++].n = size; }
+    pthread_mutex_unlock(&RA.mu);
+    return p;
+}
+static void VKAPI_CALL ra_free(void *user, void *p)
+{
+    (void)user;
+    if (!p) return;
+    const struct ra_hdr h = ((struct ra_hdr *)p)[-1];
+    pthread_mutex_lock(&RA.mu);
+    const int keep = RA.size && h.size == RA.size && RA.nq < 1024;
+    if (keep) RA.q[RA.nq++] = p;
+    pthread_mutex_unlock(&RA.mu);
+    if (!keep) free(h.base);
+}
+static void *VKAPI_CALL ra_realloc(void *user, void *orig, size_t size, size_t align, VkSystemAllocationScope scope)
+{
+    if (!orig) return ra_alloc(user, size, align, scope);
+    if (!size) { ra_free(user, orig); return NULL; }
+    const size_t old = ((struct ra_hdr *)orig)[-1].size;
+    void *n = ra_alloc(user, size, align, scope);
+    if (n) { memcpy(n, orig, old < size ? old : size); ra_free(user, orig); }
+    return n;
+}
+static const VkAllocationCallbacks RA_CB = { NULL, ra_alloc, ra_realloc, ra_free, NULL, NULL };
+static VkResult VKAPI_CALL ra_create_instance(const VkInstanceCreateInfo *ci, const VkAllocationCallbacks *a, VkInstance *out)
+{
+    (void)a;
+    return vkCreateInstance(ci, &RA_CB, out);
+}
+static void VKAPI_CALL ra_destroy_instance(VkInstance i, const VkAllocationCallbacks *a) { (void)a; vkDestroyInstance(i, &RA_CB); }
+static PFN_vkVoidFunction VKAPI_CALL ra_gipa(VkInstance i, const char *name)
+{
+    if (!strcmp(name, "vkCreateInstance")) return (PFN_vkVoidFunction)ra_create_instance;
+    if (!strcmp(name, "vkDestroyInstance")) return (PFN_vkVoidFunction)ra_destroy_instance;
+    return vkGetInstanceProcAddr(i, name);
+}
+/* every freed object out for good: what is freed from here on is what is given out again first */
+static void ra_drain(void)
+{
+    pthread_mutex_lock(&RA.mu);
+    for (unsigned i = 0; i < RA.nq; i++) free(((struct ra_hdr *)RA.q[i])[-1].base);
+    RA.nq = 0; RA.ngiven = 0;
+    pthread_mutex_unlock(&RA.mu);
+}
+static int ra_in(void *const *v, const unsigned *n, const void *p)
+{
+    int in = 0;
+    pthread_mutex_lock(&RA.mu);
+    for (unsigned i = 0; i < *n && !in; i++) in = v[i] == p;
+    pthread_mutex_unlock(&RA.mu);
+    return in;
+}
+static int ra_queued(const void *p) { return ra_in(RA.q, &RA.nq, p); }
+static int ra_given(const void *p) { return ra_in(RA.given, &RA.ngiven, p); }
+static void ra_wait_queued(struct nvg_device *d, const void *p)
+{
+    for (int i = 0; i < 2000 && !ra_queued(p); i++) { nvg_device_collect(d); struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL); }
+}
+/* GPU: the texture all of one red; then what the plane's own memory (the kernel's) holds at its first texel */
+static int reuse_clear(struct nvg_device *d, struct nvg_cq *q, struct nvg_surface_texture *a, uint32_t surface, uint8_t red)
+{
+    PFN_vkCmdClearColorImage clear = (PFN_vkCmdClearColorImage)nvg_dev_proc(d, "vkCmdClearColorImage");
+    int held = 0;
+    struct nvg_cmd *c = nvg_cmd_create(d, q);
+    use_image(c, a->tex, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST);
+    VkClearColorValue v = { .float32 = { red / 255.0f, 0, 0, 1 } };
+    VkImageSubresourceRange all = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+    clear(nvg_cb_vk(nvg_cmd_cb(c)), a->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &v, 1, &all);
+    const int st = submit(c, &held);
+    wait_released(surface, 0);
+    return st;
+}
+static int reuse_plane_red(uint32_t surface)
+{
+    struct nvg_device *kd = K.kd;
+    void *m = NULL;
+    int red = -1;
+    if (!find(surface, 0) || !find(surface, 0)->memory) return -1;
+    if (!kd->vk.MapMemory(nvg_device_vk(kd), find(surface, 0)->memory, 0, VK_WHOLE_SIZE, 0, &m) && m) {
+        const uint8_t *px = m;
+        red = px[0] == 0 && px[1] == 0 && px[3] == 0xff ? px[2] : -2;
+        ((PFN_vkUnmapMemory)nvg_dev_proc(kd, "vkUnmapMemory"))(nvg_device_vk(kd), find(surface, 0)->memory);
+    }
+    return red;
+}
+static void rebuild_reuse_test(void)
+{
+    enum { NS = 12, NB = 6 };
+    char why[256];
+    struct nvg_device_info info = { vkGetInstanceProcAddr, 0, 0, "test_present_kernel", NULL, 0 };
+    struct nvg_device *kd = nvg_device_create(&info, why, sizeof why);
+    setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
+    info.app = "test_present"; info.gipa = ra_gipa;
+    struct nvg_device *d = kd ? nvg_device_create(&info, why, sizeof why) : NULL;
+    unsetenv("NVG_RECOVER"); unsetenv("NVG_RECOVER_TEST");
+    if (!kd || !d || !d->recover) {
+        printf("test_present: rebuild with handle values given out again skipped (%s)\n", d ? "no external memory fd" : why);
+        if (d) nvg_device_destroy(d);
+        if (kd) nvg_device_destroy(kd);
+        ra_drain();
+        return;
+    }
+    memset(K.planes, 0, sizeof K.planes); K.nplanes = 0; K.nev = 0;
+    K.d = d; K.kd = kd;
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, NULL };
+    CHECK(nvg_present_attach(d, &k) == 0);
+    VkResult vr;
+    struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
+    struct nvg_surface_texture *a[NS + 1] = { NULL };
+    struct nvg_buffer *b[NB] = { NULL }, *big = NULL;   /* b: buffers of the device, each on a memory of its own but the first */
+    VkDeviceMemory was[NS];
+    uint64_t key = 0;
+    {   /* the size of the driver's memory object: the one whose address is the handle */
+        VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, 4096, 0 };
+        VkDeviceMemory pm = VK_NULL_HANDLE;
+        RA.learn = 1;
+        CHECK(d->vk.AllocateMemory(d->dev, &ai, NULL, &pm) == 0);
+        RA.learn = 0;
+        for (unsigned i = 0; i < RA.nseen; i++) if (RA.seen[i].p == (void *)pm) RA.size = RA.seen[i].n;
+        if (pm) d->vk.FreeMemory(d->dev, pm, NULL);
+    }
+    CHECK(RA.size != 0);   /* else this driver's handles are not its objects' addresses and the test proves nothing */
+    const struct nvg_texture_desc t64 = tdesc(BGRA8, 64, 32);
+    for (unsigned i = 0; i < NS; i++) {
+        k_surface(100 + i, 0);
+        struct nvg_surface_plane sp = one_plane(100 + i, 64, 32, 256, 4);
+        CHECK(nvg_present_texture_create(d, &t64, &sp, &a[i], why, sizeof why) == 0 && a[i]);
+    }
+    for (unsigned i = 0; i < NB; i++) CHECK(nvg_buffer_create(d, i ? 5u << 20 : 8192, NVG_STORAGE_SHARED, &b[i]) == 0 && b[i]);
+    if (!q || !RA.size) goto done;
+    for (unsigned i = 0; i < NB; i++) if (!b[i]) goto done;
+    for (unsigned i = 0; i < NS; i++) if (!a[i]) goto done;
+    for (unsigned i = 0; i < NS; i++) {
+        CHECK(reuse_clear(d, q, a[i], 100 + i, (uint8_t)(i + 1)) == NVG_CB_COMPLETED);
+        CHECK(reuse_plane_red(100 + i) == (int)i + 1);
+        was[i] = a[i]->memory;
+    }
+    uint64_t keys[NB];   /* the device's names of the memories its buffers are on: their handles before the loss */
+    for (unsigned i = 0; i < NB; i++) { keys[i] = b[i]->al.memory; memset(b[i]->contents, 0x11, 4096); }
+    ra_drain();
+    nvg_pq_test_lose(nvg_device_queue(d));
+    const int rb = nvg_device_rebuild(d, why, sizeof why);
+    printf("test_present: rebuild with handle values given out again %d (%s)\n", rb, why);
+    CHECK(rb == 0);
+    if (rb) goto done;
+    {   /* 1: a memory of the device's own buffers has, on the new device, the handle value an import had before */
+        int hit = 0;
+        for (unsigned i = 0; i < NS; i++) for (unsigned j = 0; j < NB; j++) hit |= was[i] == nvg_dev_memory(d, keys[j]);
+        CHECK(hit);
+        for (unsigned j = 0; j < NB; j++) CHECK(b[j]->al.memory == keys[j] && ((const uint8_t *)b[j]->contents)[0] == 0x11);
+    }
+    for (unsigned i = 0; i < NS; i++) {   /* each texture is on its own plane again: a write through it reaches the plane */
+        CHECK(a[i]->memory && a[i]->tex->image);
+        CHECK(reuse_clear(d, q, a[i], 100 + i, (uint8_t)(0x40 + i)) == NVG_CB_COMPLETED);
+        CHECK(reuse_plane_red(100 + i) == 0x40 + (int)i);
+    }
+    /* 2 and 3: the value of a buffer's key (a handle of the device that is gone) given out again, first to a memory of
+     * the allocator, then to an import. An import that has it now gives it back; nothing else is waiting before it. */
+    for (unsigned j = 0; j < NB && !key; j++) {
+        for (unsigned i = 0; i < NS && !key; i++)
+            if (a[i] && a[i]->memory == (VkDeviceMemory)(uintptr_t)keys[j]) {
+                key = keys[j];
+                nvg_present_texture_destroy(d, a[i]); a[i] = NULL;
+                ra_wait_queued(d, (void *)(uintptr_t)key);
+            }
+        if (!key && ra_queued((void *)(uintptr_t)keys[j])) key = keys[j];
+    }
+    CHECK(ra_queued((void *)(uintptr_t)key));
+    pthread_mutex_lock(&RA.mu);
+    unsigned there = 0;
+    for (unsigned i = 0; i < RA.nq; i++)
+        if (RA.q[i] == (void *)(uintptr_t)key) there = 1;
+        else free(((struct ra_hdr *)RA.q[i])[-1].base);
+    RA.q[0] = (void *)(uintptr_t)key; RA.nq = there; RA.ngiven = 0;
+    pthread_mutex_unlock(&RA.mu);
+    if (!ra_queued((void *)(uintptr_t)key)) goto done;
+    {   /* 2: a new memory of the allocator is not taken for the older one whose key is its handle's value */
+        CHECK(nvg_buffer_create(d, 8u << 20, NVG_STORAGE_SHARED, &big) == 0 && big);
+        CHECK(ra_given((void *)(uintptr_t)key));   /* the driver did give that value out */
+        if (big) {
+            PFN_vkCmdFillBuffer fill = (PFN_vkCmdFillBuffer)nvg_dev_proc(d, "vkCmdFillBuffer");
+            int held = 0;
+            CHECK(big->al.memory != key);
+            memset(big->contents, 0x22, 4096);
+            struct nvg_cmd *c = nvg_cmd_create(d, q);
+            use_buffer(c, big, NVG_ACCESS_TRANSFER_WRITE);
+            fill(nvg_cb_vk(nvg_cmd_cb(c)), big->buffer, 0, 4096, 0x33333333u);
+            CHECK(submit(c, &held) == NVG_CB_COMPLETED);
+            CHECK(((const uint8_t *)big->contents)[0] == 0x33 && ((const uint8_t *)big->contents)[4095] == 0x33);
+            for (unsigned j = 0; j < NB; j++) CHECK(((const uint8_t *)b[j]->contents)[0] == 0x11 && ((const uint8_t *)b[j]->contents)[4095] == 0x11);
+        }
+    }
+    {   /* 3: an import whose handle has that value is its own memory, not the device's memory of that key */
+        ra_wait_queued(d, (void *)(uintptr_t)key);
+        CHECK(ra_queued((void *)(uintptr_t)key));
+        pthread_mutex_lock(&RA.mu);
+        RA.ngiven = 0;
+        pthread_mutex_unlock(&RA.mu);
+        k_surface(100 + NS, 0);
+        struct nvg_surface_plane sp = one_plane(100 + NS, 64, 32, 256, 4);
+        CHECK(nvg_present_texture_create(d, &t64, &sp, &a[NS], why, sizeof why) == 0 && a[NS]);
+        if (a[NS]) {
+            CHECK(a[NS]->memory == (VkDeviceMemory)(uintptr_t)key);
+            CHECK(reuse_clear(d, q, a[NS], 100 + NS, 0x77) == NVG_CB_COMPLETED);
+            CHECK(reuse_plane_red(100 + NS) == 0x77);
+            for (unsigned j = 0; j < NB; j++) CHECK(((const uint8_t *)b[j]->contents)[0] == 0x11 && ((const uint8_t *)b[j]->contents)[2] == 0x11);
+        }
+    }
+done:
+    for (unsigned i = 0; i <= NS; i++) if (a[i]) nvg_present_texture_destroy(d, a[i]);
+    nvg_buffer_destroy(d, big);
+    for (unsigned i = 0; i < NB; i++) nvg_buffer_destroy(d, b[i]);
+    if (q) nvg_cq_destroy(q);
+    nvg_device_destroy(d);
+    free_planes(kd);
+    nvg_device_destroy(kd);
+    K.kd = NULL; K.d = NULL;
+    ra_drain();
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 1 && !strcmp(argv[1], "reuse")) {
+        rebuild_reuse_test();
+        printf("test_present reuse: %d checks, %d failures\n", checks, failures);
+        return failures != 0;
+    }
     rules();
     char why[256];
     /* Holds v1 (OPEN + CANCEL) do not need the physical timeline as an fd, and lavapipe does not always offer a

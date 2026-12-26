@@ -162,7 +162,7 @@ struct nvg_buffer {
     uint64_t length;
     uint32_t storage;
     struct nvg_allocation al;
-    uint32_t foreign;             /* on the caller's memory (nvg_buffer_create_on_memory): al is not the device's */
+    uint32_t foreign;             /* on memory that is not its own (its release leaves it): NVG_BUF_IMPORT or NVG_BUF_PLACED */
     uint32_t accel;               /* the storage of an acceleration structure (nvg_rt.h): shaders read it with AS read access */
     uint64_t capture;             /* B5: opaque capture address (recover mode), to make it again at `address` */
     uint32_t reg;                 /* index in the device's buffer list */
@@ -176,9 +176,15 @@ static inline void nvg_buffer_name_address(const struct nvg_buffer *b) { if (b &
  * argument. Managed is placed as Shared (coherent): didModifyRange and synchronizeResource have nothing to copy. */
 int nvg_buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, struct nvg_buffer **out);
 int nvg_buffer_create_staging(struct nvg_device *d, uint64_t length, struct nvg_buffer **out);   /* shared, not zeroed */
-/* A buffer on memory the caller owns (a heap's, an imported IOSurface's or host pointer's): bound at offset, contents
- * = map (NULL when the caller has no CPU mapping). Not zeroed. Its release never frees the memory: the caller keeps
- * the memory alive until the buffer is destroyed and the GPU is done with it (nvg_dev_defer_fn). Same returns. */
+/* struct nvg_buffer.foreign. Whose memory a buffer is on is said when it is made and never read off the handle later:
+ * after a rebuild (B5) the driver gives out again the handle values of the device that is gone, so a value tells nothing. */
+#define NVG_BUF_IMPORT 1u   /* a VkDeviceMemory its package imported (an IOSurface plane, host pages): al.memory is that handle,
+                             * and after a rebuild its owner makes the buffer again */
+#define NVG_BUF_PLACED 2u   /* a range of the device's own memory its caller placed it on (nvg_buffer_create_on_memory: a heap's):
+                             * al.memory is that memory's key, and the device makes the buffer again */
+/* A buffer on a range of the device's memory the caller keeps (a heap's): memory is the al.memory of that allocation,
+ * bound at offset, contents = map (NULL when the caller has no CPU mapping). Not zeroed. Its release never frees the
+ * memory: the caller keeps it until the buffer is destroyed and the GPU is done with it (nvg_dev_defer_fn). Same returns. */
 int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uint64_t offset, uint64_t length,
                                 uint32_t storage, void *map, struct nvg_buffer **out);
 void nvg_buffer_destroy(struct nvg_device *d, struct nvg_buffer *b);

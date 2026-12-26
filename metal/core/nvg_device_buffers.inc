@@ -126,9 +126,9 @@ int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uin
     if (!length || !memory || storage > NVG_STORAGE_PRIVATE) return -1;
     struct nvg_buffer *b = calloc(1, sizeof *b);
     if (!b) return VK_ERROR_OUT_OF_HOST_MEMORY;
-    b->length = length; b->storage = storage; b->foreign = 1;
+    b->length = length; b->storage = storage; b->foreign = NVG_BUF_PLACED;
     b->al.memory = (uint64_t)memory; b->al.offset = offset; b->al.size = length;
-    /* B5: rebuildable only on the allocator's memory (a heap's); an import (IOSurface, host pointer) is its owner's */
+    /* B5: made again at its address only on memory the core makes again (not the plain memory of a full card) */
     struct buf_ci ci; buffer_info(d, length, BUFFER_USAGE | d->extra_usage, 0, &ci);
     if (d->recover && !rmem_has(d, (uint64_t)memory)) { ci.bi.pNext = NULL; ci.bi.flags = 0; }
     VkResult r = d->vk.CreateBuffer(d->dev, &ci.bi, NULL, &b->buffer);

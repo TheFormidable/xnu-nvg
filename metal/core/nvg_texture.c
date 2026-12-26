@@ -607,8 +607,10 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     if (!td) { nvg_say(why, n, "the driver lacks an image entry point, or no memory"); return VK_ERROR_INITIALIZATION_FAILED; }
     struct image_ci ic;
     const VkExternalMemoryHandleTypeFlags app_ht = ht;
+    const int placed = own == NVG_TEX_MEM_DEVICE;   /* memory is a key of the device's, not a handle */
+    own = own == NVG_TEX_MEM_OWN;
     /* B5: an image on the device's exportable memory names the handle type (VUID-vkBindImageMemory-memory-02728) */
-    if (d->recover && !atomic_load(&d->recover_off) && (own || nvg_dev_memory_rebuildable(d, (uint64_t)memory))) ht |= VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    if (d->recover && !atomic_load(&d->recover_off) && (own || (placed && nvg_dev_memory_rebuildable(d, (uint64_t)memory)))) ht |= VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
     if (build(d, td, desc, row_bytes, ht, &ic, why, n)) return -1;
     if ((ic.fmt.flags & NVG_TEXFMT_Y422) && (!own || row_bytes)) {
         nvg_say(why, n, "%s on memory it does not own (IOSurface, buffer, heap): its packed bytes would have to be turned into "
@@ -694,7 +696,7 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
             return -1;
         }
         p->bytes = mr.size;
-        r = td->vk.BindImageMemory(d->dev, t->image, nvg_dev_memory(d, (uint64_t)memory), offset);
+        r = td->vk.BindImageMemory(d->dev, t->image, placed ? nvg_dev_memory(d, (uint64_t)memory) : memory, offset);
         if (r) { nvg_say(why, n, "vkBindImageMemory: %d", r); goto fail; }
     }
     if (p->rc_ok) p->rc_img = t->image, p->rc_mem = t->al.memory;
@@ -719,6 +721,7 @@ bound:
     if (register_image(d, td, t)) { nvg_say(why, n, "no resource id or hazard slot left"); r = VK_ERROR_OUT_OF_HOST_MEMORY; goto fail; }
     heap_index(d, t);
     p->rb_mem = own ? t->al.memory : (uint64_t)memory; p->rb_off = own ? t->al.offset : offset;
+    p->rb_dev = own || placed;
     p->rb_row = row_bytes; p->rb_ht = (uint32_t)ht;
     p->rb_type = desc->type; p->rb_mip = 0; p->rb_mips = t->mips; p->rb_layer = 0; p->rb_layers = t->layers; p->rb_swz = desc->swizzle;
     p->rb_kind = 1;
@@ -737,18 +740,18 @@ int nvg_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc
         *out = NULL;
         return -1;
     }
-    return nvg_tex_new(d, desc, 1, VK_NULL_HANDLE, 0, 0, 0, 0, out, why, why_len);
+    return nvg_tex_new(d, desc, NVG_TEX_MEM_OWN, VK_NULL_HANDLE, 0, 0, 0, 0, out, why, why_len);
 }
 int nvg_texture_create_on_memory_ex(struct nvg_device *d, const struct nvg_texture_desc *desc, VkDeviceMemory memory,
                                     uint64_t offset, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags handle_types,
                                     struct nvg_texture **out, char *why, size_t why_len)
 {
-    return nvg_tex_new(d, desc, 0, memory, offset, 0, row_bytes, handle_types, out, why, why_len);
+    return nvg_tex_new(d, desc, NVG_TEX_MEM_IMPORT, memory, offset, 0, row_bytes, handle_types, out, why, why_len);
 }
 int nvg_texture_create_on_memory(struct nvg_device *d, const struct nvg_texture_desc *desc, VkDeviceMemory memory,
                                  uint64_t offset, uint64_t row_bytes, struct nvg_texture **out, char *why, size_t why_len)
 {
-    return nvg_tex_new(d, desc, 0, memory, offset, 0, row_bytes, 0, out, why, why_len);
+    return nvg_tex_new(d, desc, NVG_TEX_MEM_IMPORT, memory, offset, 0, row_bytes, 0, out, why, why_len);
 }
 int nvg_texture_create_on_buffer(struct nvg_device *d, const struct nvg_texture_desc *desc, const struct nvg_buffer *b,
                                  uint64_t offset, uint64_t bytes_per_row, struct nvg_texture **out, char *why, size_t why_len)
@@ -852,8 +855,9 @@ int nvg_texture_create_on_buffer_ex(struct nvg_device *d, const struct nvg_textu
                 (unsigned long long)need, (unsigned long long)offset, (unsigned long long)(b->length - offset));
         return -1;
     }
-    int r = nvg_tex_new(d, desc, 0, (VkDeviceMemory)b->al.memory, b->al.offset + offset, b->length - offset, bytes_per_row,
-                        handle_types, out, why, why_len);
+    /* the buffer's memory as the buffer says it is: an import's handle, or the device's name of its own memory */
+    int r = nvg_tex_new(d, desc, b->foreign == NVG_BUF_IMPORT ? NVG_TEX_MEM_IMPORT : NVG_TEX_MEM_DEVICE, (VkDeviceMemory)b->al.memory,
+                        b->al.offset + offset, b->length - offset, bytes_per_row, handle_types, out, why, why_len);
     if (!r && b->contents) nvg_texture_set_cpu(*out, (uint8_t *)b->contents + offset);
     return r;
 }
@@ -1643,10 +1647,14 @@ static int tex_attach(struct nvg_device *d, void *arg)
     pthread_mutex_lock(&td->mu);
     struct nvg_texture *all = td->all;
     pthread_mutex_unlock(&td->mu);
+    unsigned imports = 0, again = 0;
     for (struct nvg_texture *t = all; t; t = tpkg(t)->tnext) {   /* roots, then texel buffers */
         struct tpkg *p = tpkg(t);
         if (p->rb_kind == 1) {
-            if (!t->owns_memory && !nvg_dev_memory_rebuildable(d, p->rb_mem)) { p->rb_pending = 1; continue; }   /* an import: its owner's */
+            /* an import: its owner's. By what was said when it was made, never by rb_mem's value: that is a handle of the
+             * device that is gone, and the driver gives those values to the new device's memories (RTX 5050, reinicio34:
+             * one texture of eight taken for the core's and made on a block of its, and presentation left without it) */
+            if (!p->rb_dev) { p->rb_pending = 1; imports++; again += (unsigned)nvg_dev_memory_live(d, p->rb_mem); continue; }
             if (root_remake(d, td, t, nvg_dev_memory(d, p->rb_mem))) return -1;
         } else if (p->rb_kind == 3) {
             VkBufferViewCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, NULL, 0, p->rb_buf->buffer, t->format, p->rb_boff, p->rb_range };
@@ -1659,6 +1667,8 @@ static int tex_attach(struct nvg_device *d, void *arg)
             if (tpkg(tpkg(t)->root)->rb_pending) { tpkg(t)->rb_pending = 1; continue; }
             if (view_remake(d, td, t)) return -1;
         }
+    if (again)   /* said, not acted on */
+        fprintf(stderr, "nvg: rebuild: %u of %u textures on imports had a handle whose value is a memory of the new device now\n", again, imports);
     return 0;
 }
 int nvg_tex_rebind(struct nvg_device *d, struct nvg_texture *t, VkDeviceMemory memory)
@@ -1667,6 +1677,7 @@ int nvg_tex_rebind(struct nvg_device *d, struct nvg_texture *t, VkDeviceMemory m
     struct tpkg *p = tpkg(t);
     if (!td || p->rb_kind != 1 || !p->rb_pending) return -1;
     if (root_remake(d, td, t, memory)) return -1;
+    p->rb_mem = (uint64_t)memory;
     pthread_mutex_lock(&td->mu);
     struct nvg_texture *all = td->all;
     pthread_mutex_unlock(&td->mu);

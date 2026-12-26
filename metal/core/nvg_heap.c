@@ -308,7 +308,7 @@ int nvg_heap_new_texture(struct nvg_device *d, struct nvg_heap *h, const struct 
     struct hres *r = calloc(1, sizeof *r);
     if (!r) { unplace(h, off, size, 1); unback(h, off); nvg_say(why, n, "out of memory"); return VK_ERROR_OUT_OF_HOST_MEMORY; }
     *r = (struct hres){ h, off, size, 0 };
-    int e = nvg_tex_new(d, desc, 0, w.mem, w.at, size, 0, 0, out, why, n);
+    int e = nvg_tex_new(d, desc, NVG_TEX_MEM_DEVICE, w.mem, w.at, size, 0, 0, out, why, n);
     if (e) { unplace(h, off, size, 1); unback(h, off); free(r); return e; }
     atomic_fetch_add(&h->refs, 1);
     nvg_tex_on_release(*out, texture_gone, r);

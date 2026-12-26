@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* nvgmetal_recover BUNDLE [SERVICE] [--frames N] [--fault-at K] [--window]: B5's probe of recovery after a GPU fault, as
+/* nvgmetal_recover BUNDLE [SERVICE] [--frames N] [--fault-at K | --lose-at K] [--window]: B5's probe of recovery after a GPU fault, as
  * an application (or the compositor) sees it: public Metal, IOSurface and AppKit calls only. Loads NVGMetal.bundle by path
  * (nothing installed) and sets NVG_RECOVER=1 before loading it unless the environment already has a value.
  *
@@ -11,6 +11,10 @@
  * commit, wait (10 s at most). A good frame: status Completed and the bytes expected. ~16 ms between frames. Command buffers
  * go on being made after a failure: the device is rebuilt when one is made.
  * --fault-at K: at frame K, NVGMTLDevice.m's fault test kernel (one write to 0xdead00000000) through public Metal.
+ * --lose-at K: at frame K the device is counted as lost with no GPU fault at all (the core's nvg_device_mark_lost, found
+ * in the loaded bundle; the one call here that is not public Metal). The rebuild that follows is the real one, of a
+ * healthy device: every package's objects made again on a new VkDevice. Same pass as with a fault, except that no
+ * frame has to fail, and the device's generation must have gone up by one.
  * Pass with a fault: good frames again in less than 90 s, the 300 after the first all good with the SAME objects, the
  * CPU's bytes of the Shared buffer, the no-copy pages and the IOSurfaces unchanged, and a new write through the old CPU
  * pointers (contents, no-copy pages) reaching the GPU. Without --fault-at every frame must be good (dry run); the
@@ -22,6 +26,7 @@
 #import <IOSurface/IOSurfaceRef.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#include <dlfcn.h>
 #include <mach/mach.h>
 #include <stdlib.h>
 #include <string.h>
@@ -309,22 +314,53 @@ static void fault(struct objs *o)
     printf("fault: command buffer status %lu error %s\n", st, err.UTF8String ?: "none");
 }
 
+/* --lose-at: the device's core (NVGMTLDevice -core) and the core's own entry points, from the bundle as loaded */
+static void *core_fn(NSBundle *bu, const char *name)
+{
+    void *h = dlopen(bu.executablePath.fileSystemRepresentation, RTLD_NOW);   /* loaded already: its handle */
+    return h ? dlsym(h, name) : NULL;
+}
+static void *core_of(id dev)
+{
+    SEL s = NSSelectorFromString(@"core");
+    if (![dev respondsToSelector:s]) return NULL;
+    return ((void *(*)(id, SEL))[dev methodForSelector:s])(dev, s);
+}
+static long generation_of(NSBundle *bu, id dev)
+{
+    unsigned (*gen)(void *) = (unsigned (*)(void *))core_fn(bu, "nvg_device_generation");
+    void *core = core_of(dev);
+    return gen && core ? (long)gen(core) : -1;
+}
+static int lose(NSBundle *bu, id dev)
+{
+    void (*mark)(void *) = (void (*)(void *))core_fn(bu, "nvg_device_mark_lost");
+    void *core = core_of(dev);
+    if (!mark || !core) { printf("lose: %s\n", mark ? "the device has no core" : "the bundle does not export nvg_device_mark_lost"); return -1; }
+    mark(core);
+    printf("lose: the device counts as lost (no GPU fault), generation %ld\n", generation_of(bu, dev));
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
     @autoreleasepool {
-        if (argc < 2) { fprintf(stderr, "usage: %s NVGMetal.bundle [service] [--frames N] [--fault-at K] [--window]\n", argv[0]); return 2; }
+        if (argc < 2) { fprintf(stderr, "usage: %s NVGMetal.bundle [service] [--frames N] [--fault-at K | --lose-at K] [--window]\n", argv[0]); return 2; }
         const char *svc_name = "NVGAccelerator";
-        unsigned frames = 2400, fault_at = 0;
+        unsigned frames = 2400, fault_at = 0, lose_at = 0;
         int window = 0;
         for (int i = 2; i < argc; i++) {
             if (!strcmp(argv[i], "--frames") && i + 1 < argc) frames = (unsigned)strtoul(argv[++i], NULL, 10);
             else if (!strcmp(argv[i], "--fault-at") && i + 1 < argc) fault_at = (unsigned)strtoul(argv[++i], NULL, 10);
+            else if (!strcmp(argv[i], "--lose-at") && i + 1 < argc) lose_at = (unsigned)strtoul(argv[++i], NULL, 10);
             else if (!strcmp(argv[i], "--window")) window = 1;
             else svc_name = argv[i];
         }
         if (!getenv("NVG_RECOVER")) setenv("NVG_RECOVER", "1", 1);
-        printf("NVG_RECOVER=%s, %u frames, fault %s%u\n", getenv("NVG_RECOVER"), frames, fault_at ? "at frame " : "none", fault_at);
+        if (fault_at && lose_at) { fprintf(stderr, "--fault-at or --lose-at, not both\n"); return 2; }
+        printf("NVG_RECOVER=%s, %u frames, %s %s%u\n", getenv("NVG_RECOVER"), frames, lose_at ? "loss without a fault" : "fault",
+               fault_at || lose_at ? "at frame " : "none", fault_at ? fault_at : lose_at);
         NSBundle *bu = [NSBundle bundleWithPath:@(argv[1])];
         NSError *err = nil;
         if (!bu || ![bu loadAndReturnError:&err]) { printf("NVGMETAL_RECOVER FAIL bundle: %s\n", err.localizedDescription.UTF8String); return 1; }
@@ -342,11 +378,13 @@ int main(int argc, char **argv)
         const unsigned need_after = 300;
         unsigned good_since_write = 0, good_before = 0, failed_frames = 0, good_after = 0, run_after = 0, bad_after_recovery = 0;
         double t_fault = 0, t_err = -1, t_good = -1;
-        int faulted = 0, recovered = 0, wrote = 0, cpu_ok_at_recovery = -1, surf_ok_at_recovery = -1, give_up = 0;
+        int faulted = 0, recovered = 0, wrote = 0, cpu_ok_at_recovery = -1, surf_ok_at_recovery = -1, give_up = 0, lost = -1;
+        long gen_before = -1;
         char why[160], last_why[160] = "";
         for (unsigned i = 0; i < frames && !give_up; i++) {
             if (window) pump();
             if (fault_at && i == fault_at) { t_fault = now_s(); faulted = 1; fault(&o); }
+            if (lose_at && i == lose_at) { t_fault = now_s(); faulted = 1; gen_before = generation_of(bu, o.d); lost = lose(bu, o.d); }
             const int ok = frame(&o, i, why, sizeof why);
             const double t = now_s();
             if (!ok) {
@@ -371,7 +409,7 @@ int main(int argc, char **argv)
                 }
             }
             /* the new write through the old CPU pointers: at the first good frame after the fault, or at N/2 dry */
-            if (!wrote && ((faulted && recovered) || (!fault_at && i == frames / 2))) {
+            if (!wrote && ((faulted && recovered) || (!fault_at && !lose_at && i == frames / 2))) {
                 cpu_write(&o, 2); wrote = 1; run_after = recovered ? 0 : run_after;
                 printf("frame %u: the CPU wrote new words through the old pointers (contents, no-copy pages)\n", i);
             }
@@ -381,11 +419,16 @@ int main(int argc, char **argv)
         printf("seconds to the first error: %.2f\n", t_err);
         printf("seconds to the first good frame: %.2f\n", t_good);
         printf("failed frames: %u\n", failed_frames);
-        if (!fault_at) {
+        if (!fault_at && !lose_at) {
             check(failed_frames == 0, [NSString stringWithFormat:@"dry run: every frame good (%u failed)", failed_frames]);
             check(wrote, @"dry run: the write through the old CPU pointers was made");
         } else {
-            check(faulted && t_err >= 0, @"the fault made frames fail");
+            if (fault_at) check(faulted && t_err >= 0, @"the fault made frames fail");
+            else {
+                const long gen_after = generation_of(bu, o.d);
+                check(lost == 0 && gen_before >= 0 && gen_after == gen_before + 1,
+                      [NSString stringWithFormat:@"the device was counted as lost and rebuilt once (generation %ld -> %ld)", gen_before, gen_after]);
+            }
             check(recovered && t_good < 90, [NSString stringWithFormat:@"good frames again in less than 90 s (%.2f s)", t_good]);
             check(run_after >= need_after && !bad_after_recovery,
                   [NSString stringWithFormat:@"the %u frames after the first good one all good with the same objects (%u good, %u bad)",

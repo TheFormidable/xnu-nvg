@@ -1,8 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# tools/pruebas/recuperacion-app.sh [ARGUMENTOS...]: B5, recuperación de la GPU en una app (no en WindowServer).
+# tools/pruebas/recuperacion-app.sh [sinfallo] [ARGUMENTOS...]: B5, recuperación de la GPU en una app (no en WindowServer).
 # Lanza nvgmetal_recover con --fault-at 120 --frames 2400 (y los ARGUMENTOS extra, p. ej. --window) bajo el cerrojo de GPU:
 # provoca UN fallo de GPU real (una escritura a 0xdead00000000) en el canal de la sonda, no en el del escritorio.
+# Con «sinfallo» como primer argumento no provoca nada: la sonda da su dispositivo por perdido (--lose-at 120 --frames 900)
+# y la reconstrucción que sigue es la real, sobre una GPU sana. No debe salir ningún Xid.
 #   NVG_RECOVER_PROBE  la sonda (por omisión ~/xnu-nvg-work/b5/app-head/nvgmetal_recover)
 #   NVG_RECOVER_BUNDLE el bundle (por omisión el instalado, /Library/GPUBundles/NVGMetal.bundle: la prueba es del paquete
 #                      arrancado; uno sin instalar solo con esta variable)
@@ -13,6 +15,8 @@ W=$HOME/xnu-nvg-work
 P=${NVG_RECOVER_PROBE:-$W/b5/app-head/nvgmetal_recover}
 B=${NVG_RECOVER_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}
 OUT=$W/k1-results/b5-app-20261225
+MODO="--fault-at 120 --frames 2400"
+[ "$1" = sinfallo ] && { MODO="--lose-at 120 --frames 900"; shift; }
 L=$W/.gpu-lock
 [ -x "$P" ] || { echo "recuperacion-app: no está la sonda $P"; exit 2; }
 [ -d "$B" ] || { echo "recuperacion-app: no está el bundle $B"; exit 2; }
@@ -26,7 +30,7 @@ until mkdir "$L" 2>/dev/null; do
     [ $i -eq 0 ] && echo "recuperacion-app: espero el cerrojo ($(cat "$L/owner" 2>/dev/null))"
     i=$((i + 1)); sleep 30
 done
-echo "Recuperar la GPU tras un fallo real: recuperacion-app.sh (nvgmetal_recover --fault-at 120)" > "$L/owner"
+echo "Recuperar la GPU tras un fallo real: recuperacion-app.sh (nvgmetal_recover $MODO)" > "$L/owner"
 trap 'rm -rf "$L"' EXIT
 
 t=$(date +%Y%m%d-%H%M%S)
@@ -34,8 +38,11 @@ ws0=$(pgrep -x WindowServer)
 x0=$(xid)
 desde=$(date '+%Y-%m-%d %H:%M:%S')
 echo "recuperacion-app: WindowServer $ws0, Xid $x0; sonda $P sobre $B"
-echo "Fallo de GPU provocado en un programa de prueba (no en el escritorio). Tarda hasta 2 minutos; guarda tu trabajo antes."
-perl -e 'alarm 900; exec @ARGV' "$P" "$B" --fault-at 120 --frames 2400 "$@" > "$OUT/$t.out" 2> "$OUT/$t.err"
+case "$MODO" in
+--fault*) echo "Fallo de GPU provocado en un programa de prueba (no en el escritorio). Tarda hasta 2 minutos; guarda tu trabajo antes." ;;
+*) echo "Reconstrucción sin fallo de GPU en un programa de prueba (no en el escritorio). Tarda menos de 1 minuto." ;;
+esac
+perl -e 'alarm 900; exec @ARGV' "$P" "$B" $MODO "$@" > "$OUT/$t.out" 2> "$OUT/$t.err"
 rc=$?
 sleep 2
 ws1=$(pgrep -x WindowServer)
@@ -45,9 +52,10 @@ rm -rf "$L"; trap - EXIT
 
 {
     echo "sonda rc=$rc: $(tail -1 "$OUT/$t.out")"
-    grep -E '^(fault:|frame [0-9]+: first good|good frames|seconds|failed frames)' "$OUT/$t.out"
+    grep -E '^(fault:|lose:|FAIL|frame [0-9]+: first good|good frames|seconds|failed frames)' "$OUT/$t.out"
     echo "device rebuilt after a GPU fault: $(cat "$OUT/$t.err" "$OUT/$t.log" | grep -c 'device rebuilt after a GPU fault')"
     echo "rebuild failed: $(cat "$OUT/$t.err" "$OUT/$t.log" | grep -c 'rebuild failed')"
+    cat "$OUT/$t.err" "$OUT/$t.log" | grep -E -o 'nvg: rebuild: .*|nvg: [0-9]+ new memories had.*|device lost, not rebuilt: .*' | sort | uniq -c
     for k in NVG_HEAP_FREE_PINNED NVG_FREE_REFUSED NVG_DMA_UNMAP_REFUSED NVG_HEAP_FREE_UNBOUND NVG_DMA_UNMAP_UNTRACKED NVG_OSDESC_REFUSED; do
         echo "$k: $(cat "$OUT/$t.err" "$OUT/$t.log" | grep -c "$k")"
     done

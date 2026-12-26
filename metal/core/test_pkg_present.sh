@@ -34,6 +34,10 @@ else
     LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 "$out"
     NVG_P3_DIRECT=0 LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 "$out"
 fi
+# B5 on a driver that gives the handle values of freed memory out again (as NVIDIA's does): without the validation
+# layer, whose handles are its own counters and never come twice
+LSAN_OPTIONS=suppressions=$here/lsan_vulkan.supp:print_suppressions=0 "$out" reuse > "$out.log" 2>&1 || { cat "$out.log"; echo "test_present reuse FAIL"; exit 1; }
+grep "^test_present reuse\|^nvg: rebuild: .* textures on imports\|^nvg: .* new memories had" "$out.log"
 
 # two processes on one plane: an app's GPU write and WindowServer's read (D1)
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -pthread -fsanitize=address,undefined -fno-sanitize-recover=all \
