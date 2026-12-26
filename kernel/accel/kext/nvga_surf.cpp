@@ -308,6 +308,11 @@ static SYSCTL_PROC(_debug, OID_AUTO, nvga_dumpsurf, CTLTYPE_INT | CTLFLAG_RW | C
                    "NVGA: write the planes' state to the log");
 static struct nvga_a4 *g_a4;   // one accelerator: a4_copy finds the wrapped copy here
 
+static int a4_wire(void *md, int dir)
+{
+    return ((IOMemoryDescriptor *) md)->prepare((IODirection) dir) != kIOReturnSuccess;
+}
+
 // The core's page-on/page-off: the IOSurface's pages are wired (prepare) for the copy and only for it.
 static struct { volatile uint64_t calls, bytes, ns, max_ns, failed; } g_copy_stats[2];   // [0] page-off, [1] page-on
 
@@ -317,18 +322,19 @@ static uint32_t a4_copy(void *ctx, uint32_t rm_memory, uint64_t sys_cookie, uint
     IOMemoryDescriptor *md = (IOMemoryDescriptor *) (uintptr_t) sys_cookie;
     if (!s || !md)
         return 1;
-    IOReturn p = md->prepare(to_vram ? kIODirectionOut : kIODirectionIn);
-    if (p != kIOReturnSuccess) {
-        IOLog("NVGA: A4: prepare de la IOSurface 0x%x\n", p);
-        return 1;
-    }
-    if (!to_vram)
-        nvga_ro_memo_forget(&g_ro_memo, sys_cookie);   // wired for writing now: the host registration can be tried
     uint64_t t0 = 0, t1 = 0;
     absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
+    if (!to_vram)
+        nvga_ro_memo_forget(&g_ro_memo, sys_cookie);   // a page-off writes it: ask for read and write again
+    int dir = 0;
+    if (nvga_wire_for_copy(&g_ro_memo, sys_cookie, t0, a4_wire, md, kIODirectionInOut,
+                           to_vram ? kIODirectionOut : kIODirectionIn, &dir)) {
+        IOLog("NVGA: A4: prepare de la IOSurface failed\n");
+        return 1;
+    }
     uint32_t st = s->rm_copy(ctx, rm_memory, sys_cookie, bytes, to_vram);
     absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
-    md->complete(to_vram ? kIODirectionOut : kIODirectionIn);
+    md->complete((IODirection) dir);
     const int k = to_vram ? 1 : 0;
     const uint64_t dt = t1 - t0;
     OSIncrementAtomic64((volatile SInt64 *) &g_copy_stats[k].calls);
@@ -347,18 +353,19 @@ static uint32_t a4_copy_rows(void *ctx, uint32_t rm_memory, uint64_t sys_cookie,
     IOMemoryDescriptor *md = (IOMemoryDescriptor *) (uintptr_t) sys_cookie;
     if (!s || !md || !s->rm_copy_rows)
         return 1;
-    IOReturn p = md->prepare(to_vram ? kIODirectionOut : kIODirectionIn);
-    if (p != kIOReturnSuccess) {
-        IOLog("NVGA: A4: prepare de la IOSurface 0x%x\n", p);
-        return 1;
-    }
-    if (!to_vram)
-        nvga_ro_memo_forget(&g_ro_memo, sys_cookie);   // wired for writing now: the host registration can be tried
     uint64_t t0 = 0, t1 = 0;
     absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
+    if (!to_vram)
+        nvga_ro_memo_forget(&g_ro_memo, sys_cookie);   // a page-off writes it: ask for read and write again
+    int dir = 0;
+    if (nvga_wire_for_copy(&g_ro_memo, sys_cookie, t0, a4_wire, md, kIODirectionInOut,
+                           to_vram ? kIODirectionOut : kIODirectionIn, &dir)) {
+        IOLog("NVGA: A4: prepare de la IOSurface failed\n");
+        return 1;
+    }
     uint32_t st = s->rm_copy_rows(ctx, rm_memory, sys_cookie, sys_pitch, vram_pitch, row_bytes, rows, to_vram);
     absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
-    md->complete(to_vram ? kIODirectionOut : kIODirectionIn);
+    md->complete((IODirection) dir);
     const int k = to_vram ? 1 : 0;
     const uint64_t dt = t1 - t0, bytes = (uint64_t) row_bytes * rows;
     OSIncrementAtomic64((volatile SInt64 *) &g_copy_stats[k].calls);

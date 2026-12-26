@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Surfaces whose pages could not be wired for writing. A page-on wires the IOSurface for reading only (a4_copy_rows),
-// and the copy engine's host registration inside it then asks for read and write: XNU refuses and prints "prepared read
-// only" with a backtrace, on every copy (up to ~2600 times a minute, reinicio16c and 17). A refused surface is not asked
+// Surfaces whose pages could not be wired for writing. The copy engine's host registration asks for read and write, and
+// XNU refuses it inside a wiring for reading only ("prepared read only" with a backtrace, up to ~2600 times a minute,
+// reinicio16c and 17). The copy therefore wires for both (nvga_wire_for_copy) and only memory that really is read only
+// is refused. A refused surface is not asked
 // again for NVGA_RO_MEMO_NS; a page-off, which wires it for writing, forgets it. A racing caller costs at most one more
 // message or one more copy through staging.
 #pragma once
@@ -41,4 +42,21 @@ static inline void nvga_ro_memo_forget(struct nvga_ro_memo *m, uint64_t cookie)
     for (uint32_t i = 0; i < NVGA_RO_MEMO_SLOTS; i++)
         if (m->e[i].cookie == cookie)
             m->e[i].cookie = 0;
+}
+
+// The wiring around one copy: read and write when the pages allow it, so that the host registration inside it can wire
+// them again (26-dic: with a read-only wiring every page-on went through CPU staging, ~7 ms for 11 MiB, and the desktop
+// fell to 30 frames/s next to the Dock). Memory that is read only gets the copy's own direction. wire() returns 0 when it
+// wired; *dir is what it wired with (for complete).
+static inline int nvga_wire_for_copy(struct nvga_ro_memo *m, uint64_t cookie, uint64_t now, int (*wire)(void *, int),
+                                     void *md, int both, int one_way, int *dir)
+{
+    if (!nvga_ro_memo_has(m, cookie, now)) {
+        *dir = both;
+        if (!wire(md, both))
+            return 0;
+        nvga_ro_memo_add(m, cookie, now);
+    }
+    *dir = one_way;
+    return wire(md, one_way);
 }
