@@ -23,7 +23,8 @@ for f in $FILES; do mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; done
 for f in build/libnvg_vkapps.dylib build/libnvg_vkpresent.dylib build/nvg_vkpresent.json build/libnvg_vkredirect.dylib build/vkloader/libvulkan.1.dylib; do
   [ -f "$X/$f" ] && { mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; }
 done
-if [ -d "$X/tools/prueba" ]; then mkdir -p "$P/tools"; cp -Rp "$X/tools/prueba" "$P/tools/"; fi   # xnvg comprobar: corta.sh
+# the short test "xnvg comprobar" runs (tools/prueba/corta.sh): its own script builds the probes and copies what they need
+if [ -f "$X/tools/prueba/compilar.sh" ] && [ "$(uname -s)" = Darwin ]; then bash "$X/tools/prueba/compilar.sh" "$P"; fi
 git -C "$X" rev-parse HEAD > "$P/COMMIT" 2>/dev/null || rm -f "$P/COMMIT"   # xnvg cuda fetches this same version
 cp -Rp "$D" "$P/payload"; rm -f "$P/payload/instalar.log" "$P/payload/vuelta-atras.txt"
 echo "$VER" > "$P/payload/VERSION"
