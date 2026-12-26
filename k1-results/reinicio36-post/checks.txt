@@ -1,0 +1,49 @@
+CHECK PASS arrancado = reinicio36-usb (0bd57bcd0): 5/5 kexts por UUID, NVGMetal 244/244, NVGGL 6/6 (+loader y libnvggl_nv iguales sin firma, firma ad hoc al instalar), NVGVideoDecoder 3/3, vkpresent f042c797, vkapps 77fc24e5
+CHECK PASS boot-args sin cambios; env.txt no existe (sin NVG_RECOVER ni ajustes forzados)
+CHECK PASS 0 Xid, 0 hash_mismatch, 0 REFUSED, sin pánico en este arranque (11:47:03)
+CHECK PASS xnvg estado: Todo bien (0 avisos)
+CHECK PASS WindowServer 161: "NVGMetal: recovery after a GPU fault armed" (11:47:11) sin NVG_RECOVER
+CHECK PASS audio: LaunchDaemon com.theformidable.xnu-nvg.audio rc 0; salida HDMI publicada (MSI MP242L)
+CHECK PASS Smooth Motion: launchctl getenv NVPRESENT_ENABLE_SMOOTH_MOTION=1 en la sesión
+CHECK PASS tanda (sin 70-cuda): RESUMEN: 82 PASS, 0 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261226-115117/checks.txt
+CHECK PASS tanda: 0 Xid/hash_mismatch
+CHECK PASS MetalTest --dlss: PASS 16 FAIL 0 UNSUPPORTED 1 
+CHECK PASS dlss: 0 Xid/hash_mismatch
+CHECK PASS Smooth Motion por defecto, sin variables (env de sesión=1): VKPRESENT_PROBE PASS app presented 240 in 22.54 s (10.6/s); NVG_VKAPPS swapchain 640x360 mode 2: presented 480 shown 480
+CHECK PASS Smooth Motion: 0 Xid/hash_mismatch
+CHECK PASS vídeo codificar h264 1080p: H.264 3850111 B
+CHECK PASS vídeo decodificar h264 -> 720p: 3609939 B
+CHECK PASS vídeo codificar hevc 1080p: HEVC 4484688 B
+CHECK PASS vídeo decodificar hevc -> 720p: 3811035 B
+CHECK PASS vídeo: 0 Xid/hash_mismatch
+CHECK PASS Vulkan por el cargador Khronos: VKLOADER PASS 1 GPU, dispositivo creado y destruido; GPU 0: NVIDIA GeForce RTX 5050 10de:2d83 driver 0x9b154080 api 1.4.357
+CHECK PASS Vulkan: 0 Xid/hash_mismatch
+CHECK PASS Brave WebGL2: ANGLE (NVIDIA, ANGLE Metal Renderer: NVIDIA GeForce RTX 5050, Unspecified Version) píxel 0,255,0,255
+CHECK PASS Brave webgpu: OK nvidia blackwell buf=1,2,3,4
+CHECK PASS Brave h264: t=4.0 frames=239 drop=0 1920x1080
+CHECK PASS Brave hevc: t=4.0 frames=223 drop=0 1920x1080
+CHECK PASS Brave: 0 Xid/hash_mismatch
+CHECK PASS corta.sh: RESUMEN: 77 PASS, 0 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/privado/post36/corta/checks.txt RESULTADO: TODO BIEN 
+CHECK PASS corta: 0 Xid/hash_mismatch
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-26 11:51:02; WindowServer 161
+CHECK PASS tanda (sin 70-cuda): RESUMEN: 82 PASS, 0 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261226-115117/checks.txt
+CHECK PASS tanda: 0 Xid/hash_mismatch
+CHECK PASS MetalTest --dlss: PASS 16 FAIL 0 UNSUPPORTED 1 
+CHECK PASS dlss: 0 Xid/hash_mismatch
+CHECK PASS Smooth Motion por defecto, sin variables (env de sesión=1): VKPRESENT_PROBE PASS app presented 240 in 22.54 s (10.6/s); NVG_VKAPPS swapchain 640x360 mode 2: presented 480 shown 480
+CHECK PASS Smooth Motion: 0 Xid/hash_mismatch
+CHECK PASS vídeo codificar h264 1080p: H.264 3850111 B
+CHECK PASS vídeo decodificar h264 -> 720p: 3609939 B
+CHECK PASS vídeo codificar hevc 1080p: HEVC 4484688 B
+CHECK PASS vídeo decodificar hevc -> 720p: 3811035 B
+CHECK PASS vídeo: 0 Xid/hash_mismatch
+CHECK PASS Vulkan por el cargador Khronos: VKLOADER PASS 1 GPU, dispositivo creado y destruido; GPU 0: NVIDIA GeForce RTX 5050 10de:2d83 driver 0x9b154080 api 1.4.357
+CHECK PASS Vulkan: 0 Xid/hash_mismatch
+CHECK PASS Brave WebGL2: ANGLE (NVIDIA, ANGLE Metal Renderer: NVIDIA GeForce RTX 5050, Unspecified Version) píxel 0,255,0,255
+CHECK PASS Brave webgpu: OK nvidia blackwell buf=1,2,3,4
+CHECK PASS Brave h264: t=4.0 frames=239 drop=0 1920x1080
+CHECK PASS Brave hevc: t=4.0 frames=223 drop=0 1920x1080
+CHECK PASS Brave: 0 Xid/hash_mismatch
+CHECK PASS corta.sh: RESUMEN: 77 PASS, 0 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/privado/post36/corta/checks.txt RESULTADO: TODO BIEN 
+CHECK PASS corta: 0 Xid/hash_mismatch
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-26 11:51:02; WindowServer 161
