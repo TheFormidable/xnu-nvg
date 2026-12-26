@@ -226,6 +226,21 @@ recuperación correcta: una memoria nueva del asignador con el valor de un nombr
 al bloque antiguo) y un import nuevo con ese valor (la textura de una IOSurface nueva quedaba sobre un bloque del
 núcleo). 190 comprobaciones, 0 fallos; cada una de las tres partes del arreglo tiene su control en rojo.
 
-**Sin validar en la tarjeta.** Hay que recompilar NVGMetal y repetir `recuperacion-app.sh`; la del escritorio, solo
-si esa pasa. Sigue abierto: cuando una reconstrucción falla, el proceso se queda con un dispositivo a medias y cae
-dentro de la librería de NVIDIA (no hay una salida limpia de «se queda perdido»).
+**En la tarjeta, sin fallo de GPU** (26-dic, `k1-results/b5-app-20261225/LEEME.md`; bundle de la cabeza sin instalar,
+`recuperacion-app.sh arreglo sinfallo`: la sonda da su dispositivo por perdido con `--lose-at` y la reconstrucción que
+sigue es la real): PASS 9/9 dos veces, primer cuadro bueno a 0,2 s, 0 Xid nuevos, WindowServer intacto. En una de las
+dos pasadas el driver de NVIDIA reutilizó handles («2 of 8 textures on imports had a handle whose value is a memory of
+the new device now») y la reconstrucción pasó igual: la causa queda vista en la tarjeta. `rebuild_core_probe` 46/0.
+El bundle de reinicio34 pasó las dos pasadas de control sin fallo (no le tocó la coincidencia; el código viejo no la
+dice).
+
+**Sin validar con fallo real.** Falta repetir `recuperacion-app.sh` con el arreglo (con Isaac delante) y, solo si
+pasa, la del escritorio con un paquete que lo lleve.
+
+**Límite visto: MetalFX/DLSS.** Un proceso con MetalFX cargado arranca NGX (`nvg_frontal.c ngx_wanted`) y
+`nvg_frontal_recover` no reconstruye un dispositivo con NGX arrancado («DLSS (NGX) features live on the lost device»):
+esas apps (juegos con escalado) no se recuperan de un fallo. No afecta al escritorio (NGX nunca arranca en cuentas de
+sistema). La sonda ya no enlaza MetalFX (`build_macos.sh`), que es lo que la hacía fallar con el bundle de la cabeza.
+
+Sigue abierto: cuando una reconstrucción falla, el proceso se queda con un dispositivo a medias y cae dentro de la
+librería de NVIDIA (no hay una salida limpia de «se queda perdido»).

@@ -1,10 +1,12 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
-# tools/pruebas/recuperacion-app.sh [sinfallo] [ARGUMENTOS...]: B5, recuperación de la GPU en una app (no en WindowServer).
+# tools/pruebas/recuperacion-app.sh [arreglo] [sinfallo] [ARGUMENTOS...]: B5, recuperación de la GPU en una app (no en WindowServer).
 # Lanza nvgmetal_recover con --fault-at 120 --frames 2400 (y los ARGUMENTOS extra, p. ej. --window) bajo el cerrojo de GPU:
 # provoca UN fallo de GPU real (una escritura a 0xdead00000000) en el canal de la sonda, no en el del escritorio.
 # Con «sinfallo» como primer argumento no provoca nada: la sonda da su dispositivo por perdido (--lose-at 120 --frames 900)
 # y la reconstrucción que sigue es la real, sobre una GPU sana. No debe salir ningún Xid.
+# Con «arreglo» delante usa el bundle sin instalar ~/xnu-nvg-work/b5/app-fix/install/NVGMetal.bundle en vez del instalado
+# (un arreglo de NVGMetal que aún no va en el paquete arrancado).
 #   NVG_RECOVER_PROBE  la sonda (por omisión ~/xnu-nvg-work/b5/app-head/nvgmetal_recover)
 #   NVG_RECOVER_BUNDLE el bundle (por omisión el instalado, /Library/GPUBundles/NVGMetal.bundle: la prueba es del paquete
 #                      arrancado; uno sin instalar solo con esta variable)
@@ -14,6 +16,7 @@
 W=$HOME/xnu-nvg-work
 P=${NVG_RECOVER_PROBE:-$W/b5/app-head/nvgmetal_recover}
 B=${NVG_RECOVER_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}
+[ "$1" = arreglo ] && { B=$W/b5/app-fix/install/NVGMetal.bundle; shift; }
 OUT=$W/k1-results/b5-app-20261225
 MODO="--fault-at 120 --frames 2400"
 [ "$1" = sinfallo ] && { MODO="--lose-at 120 --frames 900"; shift; }
