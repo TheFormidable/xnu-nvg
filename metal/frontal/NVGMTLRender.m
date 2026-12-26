@@ -320,6 +320,7 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
         if (error) *error = pipe_error(label, @"no memory"); return nil;
     }
     const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
+    if (!device.core) { if (error) *error = pipe_error(label, @"no GPU device (see the NVGMetal lines of the log)"); return nil; }
     if (!nvg_render_layout(device.core, sets, &push)) { if (error) *error = pipe_error(label, @"the device has no graphics layout"); return nil; }
     nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
     /* framebuffer fetch: the fragment function's [[color(n)]] reads and the texture slots its copies are bound at */
