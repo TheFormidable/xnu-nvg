@@ -1,10 +1,19 @@
-# Próximo paquete: ninguno preparado
+# Próximo paquete: reinicio36 (release), compilado sin instalar
 
-Base instalada: **reinicio35** (desde `64e60060`; `k1-results/reinicio35-pre`), arrancada el 26-dic. Volver: `~/Desktop/volver34.command`. **Vale como candidato**, a falta de lo de abajo.
+Base instalada: **reinicio35**. reinicio36 está en `build/reinicio36-usb` del Mac (desde `40b7627e`; `k1-results/reinicio36-pre`) y el paquete `0.1.0-rc1` en `build/paquete/` (sin publicar). Audio: el NMHDA de reinicio35 (sus fuentes solo cambiaron en comentarios).
 
-## Pendiente sobre reinicio35 (con Isaac)
+Instalar (lo hace Isaac, con la USB puesta), probando el instalador real: `cd ~/xnu-nvg-work/wt-diario && sudo XNVG_CUDA=no XNVG_HIDPI=no XNVG_HDR=si XNVG_SAFARI=no tools/xnvg instalar build/reinicio36-usb && tools/xnvg ajustes defecto`; reiniciar, F12, USB. Volver: `~/Desktop/volver35.command`.
 
-1. Apps de llama.cpp y Basalt.
+No cubre la descarga de NVIDIA ni la firma local del paquete publicado: eso queda por probar antes de publicar.
+
+## Al arrancar, en orden
+
+1. Base: hashes, Xid, pánicos, `xnvg estado`.
+2. Recuperación armada: `env.txt` sin `NVG_RECOVER`, el registro de WindowServer dice `recovery after a GPU fault armed`; `sh tools/pruebas/recuperacion-app.sh sinfallo`.
+3. Cursor: tamaño y movimiento.
+4. Audio HDMI y su encendido automático.
+5. Prueba corta: `tools/prueba/corta.sh` (unos 5 min; la pantalla se apaga 5 s).
+6. Con Isaac delante, la dura (2 h; puede colgar el Mac): `tools/prueba/dura.sh --cuda`.
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
