@@ -42,7 +42,8 @@ Generado con `tools/prueba/tabla.sh --md` desde `tools/prueba/afirmaciones.tsv`;
 | Vídeo | Decodificar H.264 y HEVC con VideoToolbox | corta y dura |  |
 | Vídeo | Codificar H.264 y HEVC con VideoToolbox | dura |  |
 | Vídeo | Vídeo en Brave y QuickTime | a mano | a ojo |
-| CUDA | CUDA por la librería nativa, sin mezclar memoria entre procesos | dura | con --cuda |
+| CUDA | CUDA por la librería nativa | dura | con --cuda |
+| CUDA | CUDA no mezcla memoria entre procesos | a mano | cuda_dylib_scrub a solas (necesita media tarjeta) |
 | CUDA | API completa de CUDA y OptiX | a mano | tools/tanda/70-cuda.sh, con permiso por arranque |
 | CUDA | Motores de IA (llama.cpp, Ollama, Strata, PolyStrata, Basalt) | a mano | abrir cada app |
 | Fiabilidad | Con la VRAM casi llena no se corrompe la memoria | dura |  |
@@ -55,4 +56,4 @@ Generado con `tools/prueba/tabla.sh --md` desde `tools/prueba/afirmaciones.tsv`;
 | Otros | HiDPI, más de 100 Hz, DSC, VRR, varios monitores, ASPM L1, otras GPU | no verificado | este equipo no lo permite |
 | Recuperación | Recuperación activada en el escritorio | corta y dura |  |
 
-Automáticas: 27. A mano: 14. Sin prueba: 2. No verificado: 2.
+Automáticas: 27. A mano: 15. Sin prueba: 2. No verificado: 2.
