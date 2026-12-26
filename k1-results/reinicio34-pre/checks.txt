@@ -1,0 +1,4 @@
+CHECK PASS compilar reinicio34 desde 539c2c28 (lleva f782ee4e y c8d9b590), base reinicio32 (8a2176fa): REINICIO PASS, SHA256SUMS 35/35
+CHECK PASS bundle: nvoptix.bin fe7293e0 66076228 B; dlssg 574839ca; libnvidia-present 18afc09a; sonda NGX df3b9da9; manifiestos nvg-optional-dlssg y nvpresent
+CHECK PASS capa Smooth Motion para vulkan-apps.sh --install: libnvg_vkpresent.dylib f042c797, nvg_vkpresent.json b1ac53bf
+CHECK PASS ~/Desktop/volver32.command (instalar reinicio34 reinicio32 vuelta), sintaxis OK, no ejecutado
