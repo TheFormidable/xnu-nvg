@@ -36,6 +36,11 @@ CI en `.github/workflows/host-tests.yml`. En local, según lo que toques:
 Una prueba de host no demuestra que funcione en la tarjeta. Las pruebas en GPU van en [K1-PLAN.md](K1-PLAN.md), de una en
 una y con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
 
+## Probar con tarjeta
+
+`tools/prueba/corta.sh` (~5 min) y `tools/prueba/dura.sh` (2 h). La tabla [PRUEBAS.md](PRUEBAS.md) se genera desde
+`tools/prueba/afirmaciones.tsv`: no se edita a mano.
+
 ## Reglas
 
 - NVKMS, RM, UVM y las bibliotecas de NVIDIA se usan sin modificar; no se suben al repositorio.

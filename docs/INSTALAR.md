@@ -41,6 +41,15 @@ xnvg estado
 
 Cada línea dice OK, AVISO o FALLO y qué hacer. `sudo xnvg comprobar` comprueba además que el equipo se admite. La pantalla queda negra durante el arranque, sin la manzana.
 
+Prueba corta (unos 5 minutos) y larga (2 horas, dice APTO o NO APTO; puede dejar el Mac lento o colgarlo). Aún sin
+validar en el Mac:
+
+```bash
+sudo xnvg comprobar
+```
+
+La larga, desde el repositorio: `tools/prueba/dura.sh` (con `--cuda` añade CUDA). Qué se afirma y con qué prueba: [PRUEBAS.md](PRUEBAS.md).
+
 ## 5. Volver atrás
 
 | Situación | Qué hacer |
