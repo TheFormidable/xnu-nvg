@@ -71,5 +71,5 @@ Mismo arranque (00:45:44), WindowServer sigue siendo el pid 159.
   que cuenta el acelerador) baja 22 MiB y el RSS de WindowServer apenas cambia: ninguna señal clara de memoria sin liberar.
 - WindowServer desde 01:55: 14959 líneas de NVGMetal/SkyLight, **0** con fallo, error, rechazo, «lost», «not rebuilt»,
   SPILLED, «VRAM full» o watchdog.
-- Informes nuevos desde 01:55: solo un `tgmem_…diag` de las 02:24:18 en `/Library/Logs/DiagnosticReports` (de root, no se
-  lee sin sudo); ningún `.ips`.
+- Informes nuevos desde 01:55: solo un `tgmem_…diag` de las 02:24:18 en `/Library/Logs/DiagnosticReports` (aviso de escrituras a disco
+  del programa `tgmem` de una carpeta del usuario, de las 00:55:03 a las 02:24:17; no es de WindowServer ni de la GPU); ningún `.ips`.
