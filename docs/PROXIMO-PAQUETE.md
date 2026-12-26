@@ -1,19 +1,17 @@
-# Próximo paquete: reinicio36 (release), compilado sin instalar
+# Próximo paquete: ninguno preparado
 
-Base instalada: **reinicio35**. reinicio36 está en `build/reinicio36-usb` del Mac (desde `40b7627e`; `k1-results/reinicio36-pre`) y el paquete `0.1.0-rc1` en `build/paquete/` (sin publicar). Audio: el NMHDA de reinicio35 (sus fuentes solo cambiaron en comentarios).
+Base instalada: **reinicio36** (desde `40b7627e`, instalada el 26-dic con `xnvg instalar`). Volver: `~/Desktop/volver35.command`. **Aún no es el release**: la prueba dura da NO APTO.
 
-Instalar (lo hace Isaac, con la USB puesta), probando el instalador real: `cd ~/xnu-nvg-work/wt-diario && sudo XNVG_CUDA=no XNVG_HIDPI=no XNVG_HDR=si XNVG_SAFARI=no tools/xnvg instalar build/reinicio36-usb && tools/xnvg ajustes defecto`; reiniciar, F12, USB. Volver: `~/Desktop/volver35.command`.
+## Probado sobre reinicio36 (26-dic, `k1-results/reinicio36-post` y `reinicio36-dura`)
 
-No cubre la descarga de NVIDIA ni la firma local del paquete publicado: eso queda por probar antes de publicar.
+- **Bien:** instalación con el instalador real, 0 Xid, prueba corta 77/0/11, tanda 82/0/11, recuperación armada sin `env.txt` (sin fallo 9/9), Smooth Motion por defecto, vídeo, Vulkan, Brave.
+- **Prueba dura (2 h, `--cuda`): NO APTO, 158/12/22**, 0 Xid, WindowServer sin reiniciar. Con las 12 cargas a la vez la VRAM se llena (7,5–7,7 GB) y 11 cargas se retiran en 2 min. Sin error de memoria fallan `metal-texturas`, `metal-tile` y `opengl` (a investigar). El fallo de VideoToolbox era de la prueba (`e9dea1e`: PASS 90/90).
+- **Por arreglar en la prueba:** «aguanta horas con todo a la vez» sale BIEN aunque las cargas se retiren.
 
-## Al arrancar, en orden
+## Pendiente antes de publicar
 
-1. Base: hashes, Xid, pánicos, `xnvg estado`.
-2. Recuperación armada: `env.txt` sin `NVG_RECOVER`, el registro de WindowServer dice `recovery after a GPU fault armed`; `sh tools/pruebas/recuperacion-app.sh sinfallo`.
-3. Cursor: tamaño y movimiento.
-4. Audio HDMI y su encendido automático.
-5. Prueba corta: `tools/prueba/corta.sh` (unos 5 min; la pantalla se apaga 5 s).
-6. Con Isaac delante, la dura (2 h; puede colgar el Mac): `tools/prueba/dura.sh --cuda`.
+1. Causa de los fallos con la VRAM llena y repetir la prueba dura.
+2. Cursor y audio HDMI, a ojo (Isaac).
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
