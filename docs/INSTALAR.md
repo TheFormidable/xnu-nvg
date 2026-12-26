@@ -41,8 +41,8 @@ xnvg estado
 
 Cada línea dice OK, AVISO o FALLO y qué hacer. `sudo xnvg comprobar` comprueba además que el equipo se admite. La pantalla queda negra durante el arranque, sin la manzana.
 
-Prueba corta (unos 5 minutos) y larga (2 horas, dice APTO o NO APTO; puede dejar el Mac lento o colgarlo). Aún sin
-validar en el Mac:
+Prueba corta (unos 5 minutos), probada en el Mac (26-dic, reinicio35): funciona y señala un fallo real, el vídeo H.264
+High10. La larga (2 horas, dice APTO o NO APTO; puede dejar el Mac lento o colgarlo) todavía no se ha corrido:
 
 ```bash
 sudo xnvg comprobar
