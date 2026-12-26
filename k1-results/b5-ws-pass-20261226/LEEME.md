@@ -50,3 +50,26 @@ el escritorio no presentó (tiempo de espera de la transacción de pantalla a lo
 - VRAM (ioreg, PerformanceStatistics): usada 1,78 GiB, libre 5,80 GiB, «GPU Memory Utilization» 1 %; inUseVidMemoryBytes
   420,5 MiB; recoveryCount 0 (contador de IOAccelerator, no el nuestro). Sin medida previa de reinicio35 para ver si la
   reconstrucción dejó memoria sin liberar; mirarlo otra vez dentro de un rato.
+
+## Segunda mirada (02:58, una hora después)
+
+Mismo arranque (00:45:44), WindowServer sigue siendo el pid 159.
+
+| | 01:55 | 02:58 |
+|---|---|---|
+| WindowServer CPU | 10,8 % | 5,0 % (top: 5,7 %) |
+| WindowServer RSS | 531 MiB | 537 MiB |
+| VRAM usada (ioreg) | 1,78 GiB | 2,04 GiB |
+| VRAM libre | 5,80 GiB | 5,54 GiB |
+| inUseVidMemoryBytes | 420,5 MiB | 398,6 MiB |
+| GPU Memory Utilization | 1 % | 21 % |
+| Xid del arranque | 2 | 2 (los mismos: 01:51:19 nvgmetal_recover, 01:53:48 WindowServer) |
+
+- Cerrojo de GPU suelto; ninguna prueba de otro hilo en marcha (ni sondas nvgmetal_*, ni vkcube, ni rebuild_core_probe).
+  Apps con ventana: Claude, Terminal, Brave, Finder, SKlauncher y las del sistema. La VRAM usada sube 260 MiB, pero no
+  hay una medida en reposo con las mismas apps, así que no se distingue de lo que usan ellas; `inUseVidMemoryBytes` (lo
+  que cuenta el acelerador) baja 22 MiB y el RSS de WindowServer apenas cambia: ninguna señal clara de memoria sin liberar.
+- WindowServer desde 01:55: 14959 líneas de NVGMetal/SkyLight, **0** con fallo, error, rechazo, «lost», «not rebuilt»,
+  SPILLED, «VRAM full» o watchdog.
+- Informes nuevos desde 01:55: solo un `tgmem_…diag` de las 02:24:18 en `/Library/Logs/DiagnosticReports` (de root, no se
+  lee sin sudo); ningún `.ips`.
