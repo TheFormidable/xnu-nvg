@@ -45,7 +45,7 @@ Luego se reinicia desde el menú Apple y se elige el USB con F12.
 
 Boot-args: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`. Los interruptores están en el README, sección 4.
 
-Variables de NVGMetal para todos los procesos, sin sudo: una línea `NOMBRE=valor` en `/Users/Shared/xnu-nvg/env.txt`, que se aplica tras cerrar sesión o reiniciar. Por ejemplo, `NVG_RECOVER=1` activa la recuperación tras Xid en WindowServer.
+Variables de NVGMetal para todos los procesos, sin sudo: una línea `NOMBRE=valor` en `/Users/Shared/xnu-nvg/env.txt`, que las apps toman al abrirse y WindowServer al reiniciar el Mac. Por ejemplo, `NVG_RECOVER=0` apaga la recuperación tras Xid.
 
 ## 3. Probar tras el arranque
 

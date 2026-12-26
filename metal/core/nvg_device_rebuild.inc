@@ -54,7 +54,7 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
  * passes: the next try may find none; the rest stays as it is for the process) */
 static int rebuild_can(struct nvg_device *d, int recording, char *why, size_t why_len)
 {
-    if (!d->recover) { nvg_say(why, why_len, "device lost; rebuild off (NVG_RECOVER=1)"); return -1; }
+    if (!d->recover) { nvg_say(why, why_len, "device lost; rebuild off (NVG_RECOVER=0, or a driver without it)"); return -1; }
     if (atomic_load(&d->recover_off)) { nvg_say(why, why_len, "device lost; rebuild off: the card was full and plain memory was used"); return -1; }
     pthread_mutex_lock(&d->mu);
     int open = 0;

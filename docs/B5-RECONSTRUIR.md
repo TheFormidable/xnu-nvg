@@ -1,7 +1,10 @@
 # B5: reconstruir el dispositivo tras una pérdida (M1, R2)
 
 Decisión de Isaac (15-dic): tras un Xid, NVGMetal hace un VkDevice nuevo y rehace sus objetos en sitio; la app
-conserva sus MTLBuffer/MTLTexture y sus direcciones GPU. Desde el 19-dic (ee2e803) va por defecto en las apps (`NVG_RECOVER=0` lo apaga); WindowServer lo toma con `NVG_RECOVER=1` en `/Users/Shared/xnu-nvg/env.txt` (reinicio12, 0 Xid).
+conserva sus MTLBuffer/MTLTexture y sus direcciones GPU. Va por defecto en las apps
+desde el 19-dic (ee2e803) y desde el 26-dic también en WindowServer (`nvg_recover_wanted`), tras validarlo allí en
+reinicio35. `xnvg ajustes recuperacion no` (`NVG_RECOVER=0` en `/Users/Shared/xnu-nvg/env.txt`) lo apaga; el escritorio
+lo toma al reiniciar el Mac. Los paquetes hasta reinicio35 aún piden `NVG_RECOVER=1` para WindowServer.
 El driver de referencia reconstruye el canal dentro de su propio driver; nosotros no tocamos el Vulkan de NVIDIA,
 así que se rehace por encima.
 
@@ -252,6 +255,15 @@ perdida; la reconstrucción son 0,4 s.
   volver al inicio de sesión, un Xid (el provocado). La pantalla estuvo parada unos 19 s: casi todo es lo que tarda el
   driver en dar el dispositivo por perdido; la reconstrucción son 0,5 s. Isaac confirmó a ojo que todo se ve normal,
   también una ventana nueva. Repaso de los registros posteriores: `k1-results/b5-ws-pass-20261226/LEEME.md`.
+
+**Por defecto en el escritorio** (26-dic, para el paquete del release): sin línea en env.txt, WindowServer la lleva y lo
+dice en el registro (`NVGMetal: recovery after a GPU fault armed`). `reinicio.sh` quita la línea `NVG_RECOVER=1` antigua
+al instalar y la escribe en la vuelta a un paquete anterior. Pendiente en la tarjeta: ver esa línea tras una instalación
+sin env.txt; el camino de la reconstrucción es el ya validado con fallo real.
+
+**Límites** (el dispositivo sigue perdido, como sin recuperación): NGX arrancado, estructuras de trazado de rayos vivas,
+evento compartido con otro proceso, buffer de la app sobre un plano de IOSurface, y VRAM tan llena que no quede para
+memoria exportable (`recover_off`: ese proceso, también WindowServer, se queda sin recuperación hasta que rearranca).
 
 **Límite visto: MetalFX/DLSS.** Un proceso con MetalFX cargado arranca NGX (`nvg_frontal.c ngx_wanted`) y
 `nvg_frontal_recover` no reconstruye un dispositivo con NGX arrancado («DLSS (NGX) features live on the lost device»):

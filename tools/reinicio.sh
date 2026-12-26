@@ -116,13 +116,19 @@ if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safa
 elif [ -n "$SAF" ] || ! bash $S status | grep -q 'NVGMETAL_SAFARI off'; then
   sudo bash $S install || SAFMSG="OJO: el paso de Safari FALLÓ (mira arriba); lo demás sí quedó instalado"
 fi
-# the WindowServer recovery switch is Isaac's: "recuperar" turns it on for this boot, without it the line is left as it is
+# recovery after a GPU fault comes on by default, the desktop included (nvg_device.c), so a new package needs no line: the old
+# NVG_RECOVER=1 goes; a NVG_RECOVER=0 is Isaac's (xnvg ajustes recuperacion no) and stays, unless "recuperar" asks for it back.
+# "vuelta" can end in a package from before the default (reinicio35 and older): there the line is written.
 E=/Users/Shared/xnu-nvg/env.txt
-if [ -n "$REC" ]; then   # exactly one line, and live/ for the test's switch; nothing below writes env.txt
-  grep -q '^NVG_RECOVER=1$' $E 2>/dev/null || sudo sh -c 'E=$1; mkdir -p "${E%/*}" && { [ ! -s "$E" ] || [ -z "$(tail -c1 "$E")" ] || echo >> "$E"; } && echo NVG_RECOVER=1 >> "$E"' sh $E || die "env.txt"
-  [ -d ${E%/*}/live ] || mkdir ${E%/*}/live 2>/dev/null || sudo mkdir -p ${E%/*}/live || die "live/"
+if [ $N = $NUEVO ]; then
+  Q='^NVG_RECOVER=1$'; [ -z "$REC" ] || Q='^NVG_RECOVER='
+  if grep -q "$Q" $E 2>/dev/null; then sudo sed -i '' -e "/$Q/d" $E || die "env.txt"; fi
+elif ! grep -q '^NVG_RECOVER=' $E 2>/dev/null; then
+  sudo sh -c 'E=$1; mkdir -p "${E%/*}" && { [ ! -s "$E" ] || [ -z "$(tail -c1 "$E")" ] || echo >> "$E"; } && echo NVG_RECOVER=1 >> "$E"' sh $E || die "env.txt"
 fi
-grep -q '^NVG_RECOVER=1$' $E 2>/dev/null && echo "env.txt: la recuperación queda activada (NVG_RECOVER=1)"
+[ -d ${E%/*}/live ] || mkdir -p ${E%/*}/live 2>/dev/null || sudo mkdir -p ${E%/*}/live || die "live/"   # the fault test's switch
+if grep -q '^NVG_RECOVER=0' $E 2>/dev/null; then echo "env.txt: la recuperación tras un fallo de la tarjeta queda APAGADA (NVG_RECOVER=0; «recuperar» la devuelve)"
+else echo "La recuperación tras un fallo de la tarjeta queda activada"; fi
 # Black layers in WebKit apps (Strata, 25-dic): their graphics process cannot map NVGMetal, and with WebKit's accelerated
 # drawing on the page's background shows empty. Off for every app of this user; a workaround, not the driver fix.
 # Read at each app's start. "vuelta" puts back what was there before (kept in $WK_B).

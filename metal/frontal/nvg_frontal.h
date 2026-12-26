@@ -38,7 +38,7 @@ struct nvg_frontal {
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *out, char *why, size_t why_len);
 void nvg_frontal_close(struct nvg_frontal *f);
-/* B5 (NVG_RECOVER=1): after a GPU fault, the device rebuilt in place (nvg_device_rebuild) and the S3 context moved to it.
+/* B5 (on by default, NVG_RECOVER=0 turns it off): after a GPU fault, the device rebuilt in place (nvg_device_rebuild) and the S3 context moved to it.
  * 1: not lost; 0: rebuilt; -1: still lost (why: a command buffer still being recorded, DLSS features on the old device,
  * an acceleration structure, ...). Call it with no command buffer of this process being recorded by this thread. */
 int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len);

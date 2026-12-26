@@ -45,7 +45,7 @@ de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
 | Safari (WebGL/WebGPU) | Copia de NVGMetal en Preboot; solo se ofrece con la protección de archivos de SIP apagada | **Experimental, sin validar** | `XNVG_SAFARI=si` |
 
 Vienen activados: audio HDMI (desde el siguiente inicio de sesión), Smooth Motion en apps Vulkan y recuperación de GPU
-(`XNVG_RECUPERAR=no` para no activarla). El dibujo acelerado de WebKit queda apagado para tu usuario (rodeo de cuadros
+(`xnvg ajustes recuperacion no` la apaga). El dibujo acelerado de WebKit queda apagado para tu usuario (rodeo de cuadros
 negros); `volver` y `quitar` lo reponen.
 
 El `.pkg` no puede preguntar: instala solo el driver; luego `xnvg cuda`.
@@ -78,7 +78,8 @@ Sin editar ficheros: `xnvg ajustes` los muestra y `xnvg ajustes NOMBRE VALOR` lo
 | Nombre | Valores |
 |---|---|
 | `fps` | `60`, `"Juego=144,*=0"` o `no` |
-| `raytracing`, `recuperacion` | `si`, `no`, `auto` |
+| `raytracing` | `si`, `no`, `auto` |
+| `recuperacion` | `si` (como viene, también en el escritorio) o `no`; el escritorio lo toma al reiniciar el Mac |
 | `registro-caidas` | `si`, `no` |
 
 `xnvg ajustes defecto` los deja todos como vienen.

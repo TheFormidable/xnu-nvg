@@ -651,6 +651,11 @@ static void rebuild_pointer_tests(const struct nvg_device_info *info0, int hold)
 
 static void rebuild_tests(const struct nvg_device_info *info0)
 {
+    /* on by default with NVIDIA's device whatever the process (WindowServer had it off until reinicio35); 0 turns it off */
+    CHECK(nvg_recover_wanted(NULL, 0x10de) == 1);
+    CHECK(nvg_recover_wanted("1", 0x10de) == 1 && nvg_recover_wanted("1", 0) == 1);
+    CHECK(nvg_recover_wanted("0", 0x10de) == 0 && nvg_recover_wanted("", 0x10de) == 0);
+    CHECK(nvg_recover_wanted(NULL, 0) == 0);   /* a host test's device: only when asked */
     setenv("NVG_RECOVER", "1", 1); setenv("NVG_RECOVER_TEST", "1", 1);
     char why[256];
     struct nvg_device_info info = *info0;

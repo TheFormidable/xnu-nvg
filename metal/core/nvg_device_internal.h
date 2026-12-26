@@ -94,7 +94,7 @@ struct mapping { uint64_t memory; void *ptr; };
 /* nvg_device_info.flags of the device a rebuild makes (B5): its recover mode */
 #define NVG_DEV_REBUILT_SAME  0x40000000u
 #define NVG_DEV_REBUILT_MOVED 0x20000000u
-/* B5 (device rebuild, NVG_RECOVER=1): every VkDeviceMemory of the allocator, exportable (OPAQUE_FD) and, with
+/* B5 (device rebuild, nvg_recover_wanted): every VkDeviceMemory of the allocator, exportable (OPAQUE_FD) and, with
  * bufferDeviceAddressCaptureReplay, at a captured GPU address. key: the handle the allocator and every nvg_allocation
  * keep (the memory's first handle); cur: the live one (another after a rebuild: nvg_dev_memory). */
 struct rmem { uint64_t key; VkDeviceMemory cur; uint32_t type; uint64_t size; void *map; uint64_t capture;
@@ -298,6 +298,9 @@ int nvg_dev_memory_rebuildable(struct nvg_device *d, uint64_t key);
 /* B5, to say only: 1 when value is the handle one of those memories has on this device now. The driver gives out again
  * the handle values of the device that is gone, so a handle kept from before the loss can read as one of these. */
 int nvg_dev_memory_live(struct nvg_device *d, uint64_t value);
+/* B5: whether a process asks for the rebuild. env: NVG_RECOVER (1 on, anything else off); unset, on with NVIDIA's device in
+ * every process, WindowServer included (validated there with a real fault, reinicio35) */
+static inline int nvg_recover_wanted(const char *env, uint32_t require_vendor) { return env ? env[0] == '1' : require_vendor == 0x10de; }
 /* B5: a package's last step of a rebuild, after every package's attach (an owner of imports has made them again) */
 void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(struct nvg_device *, void *));
 /* The package's idle release, called about once a second from the device's idle thread (never under d->mu, never during

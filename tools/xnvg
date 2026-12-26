@@ -14,7 +14,7 @@
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
 #   xnvg ajustes [NOMBRE VALOR]   ver o cambiar ajustes sin editar ficheros: fps 60|no, raytracing si|no|auto,
-#                            recuperacion si|no|auto, registro-caidas si|no, smooth-motion si|no (con sudo), defecto
+#                            recuperacion si|no (viene en si), registro-caidas si|no, smooth-motion si|no (con sudo), defecto
 #   xnvg normal              igual que "xnvg ajustes defecto"
 #   xnvg informe             un archivo en el Escritorio con estado, registros, Xid y caídas; sin serie, usuario ni MAC
 #   xnvg ayuda
@@ -245,9 +245,8 @@ instalar() {
   [ -z "$bk" ] || [ ! -d "$bk/Kexts" ] || antes_en_usb "$bk"
   # what this install turns on that was not there, so that "volver" takes exactly that back
   local au=; [ -f /Library/LaunchDaemons/com.theformidable.xnu-nvg.audio.plist ] || au=nuevo
-  local rec=; if [ "${XNVG_RECUPERAR:-si}" != no ] && { [ ! -f "$ENVF" ] || ! grep -q '^NVG_RECOVER=' "$ENVF"; }; then rec=nuevo; fi
-  if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then au=$(sed -n 's/^audio=//p' "$ST"); [ "$(sed -n 's/^recuperar=//p' "$ST")" != nuevo ] || rec=nuevo; fi
-  { echo "audio=$au"; echo "recuperar=$rec"; echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
+  if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then au=$(sed -n 's/^audio=//p' "$ST"); fi
+  { echo "audio=$au"; echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
     echo "usb=$V_EFI"; echo "log=$log"; echo "usbbak=$bk"; echo "vkapps=$vk"; echo "estado=incompleta"; } > "$ST"
   {
     [ -f "$d/DRIVER" ] && NV=$(cat "$d/DRIVER")
@@ -285,9 +284,8 @@ instalar() {
   [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo $0 volver"
   grep -v '^estado=' "$ST" > "$ST.tmp"; mv "$ST.tmp" "$ST"
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
-  # on by default, validated by hand (audio: from the next login; recovery: reinicio35)
+  # on by default, validated by hand (from the next login). The recovery after a GPU fault is NVGMetal's own default
   if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; fi
-  [ "$rec" != nuevo ] || ajuste_pon NVG_RECOVER 1
   CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_apagar
   # optional extras: a failure here leaves the driver installed
   if [ -n "$con_safari" ]; then bash "$X/metal/install/nvgmetal_safari.sh" install || aviso "Safari: no se pudo (lo demás sí está instalado)"; fi
@@ -310,7 +308,6 @@ volver() {
   [ "$(sed -n 's/^vkapps=//p' "$ST")" != nuevo ] || [ ! -f /Library/GPUBundles/libnvg_vkapps.dylib ] || "$X/tools/vulkan-apps.sh" --remove
   bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null
   [ "$(sed -n 's/^audio=//p' "$ST")" != nuevo ] || bash "$X/tools/install/nvg-audio.sh" remove >/dev/null
-  [ "$(sed -n 's/^recuperar=//p' "$ST")" != nuevo ] || [ ! -f "$ENVF" ] || ajuste_pon NVG_RECOVER
   CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_reponer
   mv "$ST" "$ST.anterior"; echo "${G}XNVG VUELTA ATRÁS HECHA.${N} Reinicia."
 }
@@ -366,14 +363,16 @@ ajustes() {
     "") echo "Ajustes (cambiar: xnvg ajustes NOMBRE VALOR)"
         echo "  fps              $(ajuste_ve NVG_FPS_LIMIT 'sin límite')"
         echo "  raytracing       $(case "$(ajuste_ve NVGMETAL_RAYTRACING auto)" in (1) echo si;; (0) echo no;; (*) echo auto;; esac)"
-        echo "  recuperacion     $(case "$(ajuste_ve NVG_RECOVER auto)" in (1) echo si;; (0) echo no;; (*) echo auto;; esac)"
+        echo "  recuperacion     $(case "$(ajuste_ve NVG_RECOVER 1)" in (1) echo si;; (*) echo no;; esac)"
         echo "  registro-caidas  $(case "$(ajuste_ve NVG_CRASH_LOG 0)" in (1) echo si;; (*) echo no;; esac)"
         return 0 ;;
     defecto) normal_todo; return ;;
     fps) k=NVG_FPS_LIMIT
          case "$v" in no|0) v= ;; *) fps_vale "$v" || die "fps: un número de 10 a 1000, «App=60,*=0» o no";; esac ;;
-    raytracing|recuperacion) [ "$1" = raytracing ] && k=NVGMETAL_RAYTRACING || k=NVG_RECOVER
-         case "$v" in si|sí) v=1;; no) v=0;; auto) v=;; *) die "$1: si, no o auto";; esac ;;
+    raytracing) k=NVGMETAL_RAYTRACING
+         case "$v" in si|sí) v=1;; no) v=0;; auto) v=;; *) die "raytracing: si, no o auto";; esac ;;
+    # on by default everywhere, the desktop included (nvg_device.c): "si" only takes a "no" away
+    recuperacion) k=NVG_RECOVER; case "$v" in si|sí|auto) v=;; no) v=0;; *) die "recuperacion: si o no";; esac ;;
     smooth-motion) root ajustes smooth-motion "$v"
          case "$v" in si|sí) v=on;; no) v=off;; *) die "smooth-motion: si o no";; esac
          "$X/tools/vulkan-apps.sh" --smooth "$v" || die "no se pudo cambiar Smooth Motion"
@@ -382,14 +381,14 @@ ajustes() {
     *) die "ajuste desconocido: $1 (fps, raytracing, recuperacion, registro-caidas, smooth-motion, defecto)" ;;
   esac
   ajuste_pon "$k" "$v"
-  ok "$1 cambiado. Vale para las apps que abras ahora; el escritorio lo toma al cerrar sesión."
+  ok "$1 cambiado. Vale para las apps que abras ahora; el escritorio lo toma al reiniciar el Mac."
 }
 
 normal_todo() {
   local e=$ENVF
   [ -s "$e" ] || { ok "ya no hay ajustes forzados"; return; }
   mv "$e" "$e.antes-normal" || die "no puedo mover $e"
-  ok "ajustes forzados quitados (copia: $e.antes-normal). Cierra sesión para que WindowServer use los valores por defecto"
+  ok "ajustes forzados quitados (copia: $e.antes-normal). Reinicia el Mac para que el escritorio use los valores por defecto"
 }
 
 ayuda() { awk 'NR > 2 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "$me"; }

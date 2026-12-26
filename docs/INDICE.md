@@ -21,7 +21,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [BASALT.md](BASALT.md) | El caso Basalt completo: cómo se adaptó, qué falló, cómo se midió, coma flotante y lo que queda abierto |
 | [B1-B4-INTERNO.md](B1-B4-INTERNO.md) | arranque desde el disco interno con guardia de arranque (arranque verificado por Isaac, 25-dic) |
 | [B2-AMFI.md](B2-AMFI.md) | AMFI encendido: CA propia con AMFIAnchor y gemelos Mach-O firmados del cierre ELF (en uso desde reinicio3) |
-| [B5-RECONSTRUIR.md](B5-RECONSTRUIR.md) | rehacer el dispositivo NVGMetal tras un Xid (`NVG_RECOVER`, por defecto en las apps) |
+| [B5-RECONSTRUIR.md](B5-RECONSTRUIR.md) | rehacer el dispositivo NVGMetal tras un Xid (`NVG_RECOVER`, por defecto en las apps y en el escritorio) |
 | [A1-pageoff-sin-cerrojo.md](A1-pageoff-sin-cerrojo.md) | diseño del page-off de NVGA sin el cerrojo de la familia (fila A1) |
 | [ADAPTADORES.md](ADAPTADORES.md) | norma «adaptar, no reimplementar» y qué piezas la incumplen |
 | [REFACTOR.md](REFACTOR.md) | plan y reglas de la refactorización en curso |
@@ -31,7 +31,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [AUDITORIA-MEMORIA-GPU.md](AUDITORIA-MEMORIA-GPU.md) | RAM prestada a la GPU y la causa de los cierres (RestrictEvents) |
 | `stage144/` | imágenes de referencia de las pruebas de render |
 | [PC3-PRESENTAR-SIN-BLIT.md](PC3-PRESENTAR-SIN-BLIT.md) | OpenGL sin el blit de Apple (`NVGGL_LAYER=1`, sin validar) |
-| [B5-PRUEBA-ESCRITORIO.md](B5-PRUEBA-ESCRITORIO.md) | cómo probar la recuperación en WindowServer (sin ejecutar) |
+| [B5-PRUEBA-ESCRITORIO.md](B5-PRUEBA-ESCRITORIO.md) | cómo probar la recuperación en WindowServer (PASS en reinicio35) |
 
 ## Por componente
 

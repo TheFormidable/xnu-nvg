@@ -52,7 +52,7 @@ struct nvg_device_info {
 };
 /* NULL on failure, with the reason in why (always written, NUL-terminated). */
 struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *why, size_t why_len);
-/* B5 (NVG_RECOVER=1): after a device loss, a new VkDevice with every buffer, kernel and package object made again in place
+/* B5 (nvg_recover_wanted: on by default, NVG_RECOVER=0 turns it off): after a device loss, a new VkDevice with every buffer, kernel and package object made again in place
  * (same GPU addresses with capture replay; host-visible memory at the app's old CPU address through cpu_rebind when
  * set). The caller keeps other threads out of the device meanwhile; every command buffer must be committed (a
  * recording one: -1, try again later). 0 rebuilt, 1 nothing to do (not lost), -1 not possible (why: the device stays

@@ -18,7 +18,10 @@ echo "NVG_OTRA=1" > "$E"
 run ajustes fps 60; ok "fps se guarda y conserva lo demás" 'grep -qx NVG_FPS_LIMIT=60 "$E" && grep -qx NVG_OTRA=1 "$E"'
 run ajustes fps "Juego=144,*=0"; ok "fps por app" 'grep -qx "NVG_FPS_LIMIT=Juego=144,\*=0" "$E" && [ "$(grep -c FPS "$E")" = 1 ]'
 run ajustes fps 5; r=$?; ok "fps fuera de rango se rechaza" '[ $r != 0 ] && grep -q "Juego=144" "$E"'
-run ajustes raytracing no; run ajustes recuperacion si; run ajustes
+run ajustes; ok "la recuperación viene activada" 'grep -q "recuperacion *si" "$T/out" && ! grep -q RECOVER "$E"'
+run ajustes recuperacion no; run ajustes; ok "recuperacion no la apaga" 'grep -q "recuperacion *no" "$T/out" && grep -qx NVG_RECOVER=0 "$E"'
+run ajustes recuperacion si; ok "recuperacion si vuelve al valor por defecto" '! grep -q RECOVER "$E"'
+run ajustes raytracing no; run ajustes
 ok "la lista dice los valores" 'grep -q "raytracing *no" "$T/out" && grep -q "recuperacion *si" "$T/out" && grep -q "registro-caidas *no" "$T/out"'
 run ajustes raytracing auto; ok "auto borra la línea" '! grep -q RAYTRACING "$E"'
 run ajustes defecto; ok "defecto quita todo (con copia)" '[ ! -f "$E" ] && [ -f "$E.antes-normal" ]'
