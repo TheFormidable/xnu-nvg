@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host tests of presentation, before the textures package is merged: the two texture functions nvg_present.c calls,
  * made with Vulkan directly behind the same signatures (nvg_texture.h, nvg_texture_ext.h). test_pkg_present.sh links
  * this file only when metal/core/nvg_texture.c is absent; once it exists, the real ones are tested instead. It keeps

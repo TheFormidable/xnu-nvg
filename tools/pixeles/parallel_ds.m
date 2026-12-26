@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Compilar y correr (con el cerrojo de la GPU):
 //   xcrun clang -fobjc-arc -O1 -Wall -Werror -framework Metal -framework Foundation tools/pixeles/parallel_ds.m -o build/parallel_ds && build/parallel_ds
 // parallel_ds: el estado de profundidad no se pierde entre los sub-encoders de un parallel render encoder. Un pase

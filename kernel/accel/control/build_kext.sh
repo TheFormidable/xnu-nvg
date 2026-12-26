@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGA fase A3a: build NVGAControl.kext and nvga_ctl on the Mac, and check them without loading anything.
 #
 #   kernel/accel/control/build_kext.sh OGKM_TREE OUT_DIR

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: pages, vmalloc and vmap (ukc/mm.h).
 //
 // Every allocation ukc hands out as pages is a chunk: one nvxnu_kpi_mem_alloc (wired, mapped write-back in the

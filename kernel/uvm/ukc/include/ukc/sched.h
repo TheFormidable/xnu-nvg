@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: tasks and the scheduler surface (linux/sched.h, sched/signal.h, sched/mm.h, sched/task.h, cred.h, preempt.h,
  * hardirq.h, irqflags.h). src/ukc_sched.c.
  *

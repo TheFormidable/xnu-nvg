@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * S3 graphics keys (pb21-pb23): the driver takes a vertex binary's key only if the key was made next to a fragment
  * shader that reads, live, exactly the components the pipeline's real fragment shader reads (pb23: one component more

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // bench_vt: coste por llamada del escalador de VideoToolbox (VTPixelTransferSession, el que usan Fotos y Vista Previa),
 // que en este Mac corre sobre NVGMetal. La primera llamada incluye crear sus funciones y pipelines; el resto mide el
 // coste del driver por llamada. Comprueba además que la imagen escalada conserva el color de la fuente.

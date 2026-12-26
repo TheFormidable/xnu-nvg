@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L
 /* Host test of nvggl_ext.h: NVIDIA 620.70.06's GL 4.1 core list against the 24H241 dispatch table (members_24h241.inc,
  * written by run.sh from gl/macos-24H241/dispatch-map.json), every named slot served as on the Mac. What WebRender keys

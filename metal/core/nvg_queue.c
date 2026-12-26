@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core queues and command buffers (nvg_queue.h).
  *
  * Ordering: Vulkan orders the semaphore signal operations of one VkQueue by submission order (the first

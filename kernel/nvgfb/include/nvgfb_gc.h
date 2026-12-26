@@ -1,6 +1,6 @@
 /*
  * NVGFramebuffer: gamma (output LUT), hardware cursor and scanout reserve. Portable core, no IOKit.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Same threading as nvgfb_core.h: every call on the work loop (command gate), except the pure helpers, which may run
  * anywhere. Everything that goes to NVKMS is the official KAPI from the selected OGKM release: the head's output LUT is a surface in the

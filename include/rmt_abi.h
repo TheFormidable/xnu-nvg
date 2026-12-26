@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * RMT (RM Transport) v1, DRAFT: what xnu-nvg needs from any XNU kernel driver for the GPU. The kernel is a transport
  * for NVIDIA's resource manager, not a user-mode driver: it carries RM escapes, mappings, process memory and events,

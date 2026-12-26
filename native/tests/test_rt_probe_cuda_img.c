@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of native/inproc/rt_probe_cuda_img.h (phase i of rt_probe: CUDA on images, textures, surfaces, recorded
  * graphs and a context of its own, on a Vulkan queue where the driver gives queues: what NVIDIA's Smooth Motion layer
  * uses). The phase itself is the

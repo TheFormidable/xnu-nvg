@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core: NGX (DLSS) on an NVGMetal device (nvg_ngx.h). */
 #define _POSIX_C_SOURCE 200809L   /* clock_gettime (nvg_queue.h) */
 #include "nvg_ngx.h"

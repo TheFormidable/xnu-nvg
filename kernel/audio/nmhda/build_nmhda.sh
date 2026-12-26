@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # build_nmhda.sh OUT: NMHDA.kext with nothing prepared by hand: fetches the pinned Lilu DEBUG SDK (checked by SHA-256) and
 # acidanthera's MacKernelSDK (a fixed commit) into vendor-local, then build.sh. OUT/lilu/Lilu.kext is left for check_paquete.
 set -euo pipefail

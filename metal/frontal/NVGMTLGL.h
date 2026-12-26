@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal: Apple's OpenGL renderer on this device (NVGMTLGL.m) */
 #import <Metal/Metal.h>
 @class NVGMTLDevice;

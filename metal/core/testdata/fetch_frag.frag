@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_render's framebuffer fetch (test_fetch.c): what air2nvvm makes of a fragment function that reads
 // [[color(0)]]: a texel load of the attachment's copy at the pixel's position (layer 0), here at fragment texture slot 3
 // (binding 32 + 3 of set 1). The output is half of what the attachment held.

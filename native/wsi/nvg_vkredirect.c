@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * libnvg_vkredirect.dylib: the proprietary NVIDIA Vulkan driver for apps that carry their own MoltenVK (auditoría G5b).
  *

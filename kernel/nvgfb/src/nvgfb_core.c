@@ -1,6 +1,6 @@
 /*
  * NVGFramebuffer: portable core. See nvgfb_core.h.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "nvgfb_core.h"
 #include "nvgfb_gc.h"

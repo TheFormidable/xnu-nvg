@@ -1,4 +1,4 @@
-/* NVGVideo: IVF container reader for the host tests (AV1 and VP9 test clips). Pure C11. Apache-2.0. */
+/* NVGVideo: IVF container reader for the host tests (AV1 and VP9 test clips). Pure C11. GPL-3.0-only. */
 #ifndef NVG_IVF_H
 #define NVG_IVF_H
 #include <stdint.h>

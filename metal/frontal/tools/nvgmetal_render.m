@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_render BUNDLE METALLIB [SERVICE]: NVGMetal's render probe on the GPU, as a Metal application sees the device.
  * Loads NVGMetal.bundle by path (nothing installed), makes NVGMTLDevice on the accelerator service SERVICE (default
  * NVGAccelerator), and draws with nvgmetal_render.metal through public Metal calls only, every pixel read back and

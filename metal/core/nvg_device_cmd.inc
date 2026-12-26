@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_device.c, part: command buffers, argument sets of the packages' hooks, compute and blit encoders. Included by nvg_device.c only, in this place: it shares that file's static helpers. */
 /* ---- command buffers ----------------------------------------------------------------------------------------------- */
 static void cmd_free(struct nvg_cmd *c)

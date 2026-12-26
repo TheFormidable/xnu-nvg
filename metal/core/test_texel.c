@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L
 /* Host test of MTLTextureTypeTextureBuffer (nvg_texture.c texel_buffer_new, the device's mutable set 0 bands, the
  * texture hook's texel writes) on a CPU Vulkan implementation with VK_EXT_mutable_descriptor_type (lavapipe). Without

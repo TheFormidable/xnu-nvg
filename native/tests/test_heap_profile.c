@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of rm_heap_profile.h: which allocation profiles the native layer admits. */
 #include <stdio.h>
 #include <string.h>

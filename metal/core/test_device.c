@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #ifdef __linux__
 #define _GNU_SOURCE   /* mremap, MAP_FIXED_NOREPLACE: the facade's part of a rebuild, done here for lavapipe's memfd memory */
 #else

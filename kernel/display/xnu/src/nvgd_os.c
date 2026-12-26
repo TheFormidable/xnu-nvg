@@ -14,7 +14,7 @@
  *
  * Compiled with the NVKMS core's own flags (those of src/nvkms.c). Includes NVIDIA headers and nvxnu_kpi.h only.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "nvidia-modeset-os-interface.h"
 #include "nvkms.h"

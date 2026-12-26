@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* test_ngx: the device, queue and texture entry points nvg_ngx.c links against; the test never reaches them. */
 #include <stdint.h>
 void *nvg_device_caps(void*d){(void)d;return 0;} void *nvg_device_queue(void*d){(void)d;return 0;} uint32_t nvg_pq_family(void*p){(void)p;return 0;}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/tanda/run.sh OUT [--larga] [NN ...]: the NN-*.sh checks (all of them, or only those whose number is given), in order.
 # Quick by default; --larga (NVG_TANDA_LARGA=1) runs the long versions: 3 min window, every GL switch, every clip.
 # 45-mtl-ws watches WindowServer doing nothing itself, so in a run with other checks it watches WHILE they run

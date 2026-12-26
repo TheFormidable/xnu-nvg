@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core device layer (nvg_device.h). */
 #include "nvg_device_internal.h"
 #include "nvg_place.h"

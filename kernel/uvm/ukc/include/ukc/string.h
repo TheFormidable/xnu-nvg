@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: linux/string.h, linux/ctype.h, sprintf family, kstrto*. memcpy/memset/memmove/memcmp are the kernel's (the
  * compiler may emit them itself, and XNU exports them); every other routine is ukc's own under a ukc_ name, so ukc
  * never defines a symbol the XNU kernel also defines (D-K23). nvidia-uvm uses no %p extensions (checked in U1), so

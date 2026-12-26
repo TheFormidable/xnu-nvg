@@ -1,4 +1,4 @@
-/* NVGVideo: AV1 and VP9 frames. Apache-2.0. */
+/* NVGVideo: AV1 and VP9 frames. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_vdec_priv.h"
 

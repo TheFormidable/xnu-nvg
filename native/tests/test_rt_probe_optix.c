@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of native/inproc/rt_probe_optix.h (phase o of rt_probe: OptiX on libcuda's context). The phase itself is
  * the real file; libcuda, libnvoptix and the resource marks are stand-ins that keep just enough state for it: device
  * memory that is host memory, a launch that traces the triangle on the CPU, a denoiser that returns a flat image, and

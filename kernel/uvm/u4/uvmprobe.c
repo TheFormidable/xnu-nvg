@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * K-UVM U4: the first physical checks of nvidia-uvm inside NVGRM (kernel/docs/K-UVM-nvgrm.md §9), in a K1 boot whose
  * XnuNvgRM was built with kernel/k1/build_kext.sh --uvm. Runs as the logged-in user (never root). It speaks the

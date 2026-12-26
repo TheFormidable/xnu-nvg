@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Corpus for intersection functions and intersection function tables (M36): the AIR of the functions, of the table argument
 // and of air.intersect with a non-null table. Compile with Apple's compiler on the Mac (build_rt_corpus.sh).
 #include <metal_stdlib>

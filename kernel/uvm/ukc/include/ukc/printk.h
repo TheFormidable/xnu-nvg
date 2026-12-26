@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: printk, pr_*, ratelimit, WARN/BUG, panic, dump_stack (linux/printk.h, asm/bug.h, linux/ratelimit.h).
  * Output goes to nvxnu_kpi_log, one message per call; the KERN_<level> prefix is kept as Linux's "<n>" text so the
  * log shows the level. WARN prints and continues, BUG panics, as Linux. */

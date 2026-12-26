@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * vtref: decodes the video track of a movie (MP4/MOV: AVAssetReader gives the compressed samples) through VideoToolbox and
  * writes FFmpeg-style framemd5 lines in display order, so that any movie gets an oracle on a Mac without FFmpeg.
  *   vtref [--sw|--hw] [--frames N] MOVIE OUT.md5

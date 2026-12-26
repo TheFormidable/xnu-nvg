@@ -1,6 +1,6 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
-# tools/build_vkloader.sh: build the official Khronos Vulkan loader (Apache-2.0, unmodified) for G5b into
+# SPDX-License-Identifier: GPL-3.0-only
+# tools/build_vkloader.sh: build the official Khronos Vulkan loader (GPL-3.0-only, unmodified) for G5b into
 # build/vkloader/libvulkan.1.dylib. CPU only. Needs cmake and network to github.com (clones Vulkan-Loader; the headers come
 # from vendor-local/Vulkan-Headers if present, else are cloned too). Same version as our headers.
 set -euo pipefail

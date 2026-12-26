@@ -1,6 +1,6 @@
 /* NVGVideo: NAL unit layer. Annex B (start codes) is what Vulkan Video wants in the bitstream buffer; VideoToolbox
  * hands over length-prefixed samples (avcC/hvcC) with the parameter sets in the format description's extradata.
- * Apache-2.0. Pure C11. */
+ * GPL-3.0-only. Pure C11. */
 #ifndef NVG_NAL_H
 #define NVG_NAL_H
 #include <stddef.h>

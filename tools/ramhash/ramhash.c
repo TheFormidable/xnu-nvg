@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * What changed in a block whose checksum went wrong in RAM. APFS logs the good and the bad SHA-256 of the block
  * ("apfs_announce_hash_mismatch: ... expected E, got G"); the good block is still on the disk. This changes the good

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGDisplay D2: what the display stack did on this boot, read only. Run as the logged-in user in the K1 boot that
 # also injects NVGDisplay.kext (and, for the image steps, NVGFramebuffer's native build), and once more in the normal
 # boot afterwards (recovery check). Nothing is loaded, unloaded or written outside kernel/display/runs/TAG.

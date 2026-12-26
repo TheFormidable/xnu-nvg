@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGA P9: host test of nvga_ctl's paths against the real NVGA core (src/nvga_core.c) and the real page-off decision
 # (kext/nvga_cache_model.h), on the fake Mac of host/ctl/fake_mac.c (fake IOKit, IOSurface, CoreFoundation and an RM
 # model under struct nvga_backend). nvga_ctl's own sources are compiled unchanged. Under ASan and UBSan.

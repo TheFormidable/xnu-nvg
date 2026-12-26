@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """K0b: behaviour facts for every RM <-> OS boundary function, read from NVIDIA's Linux OS layer (pista K).
 
   python3 -I gen_behavior.py OGKM_TREE ogkm-<version>-os-boundary.csv > ogkm-<version>-os-behavior.csv

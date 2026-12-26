@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core presentation (nvg_present.h): IOSurface textures over NVGA's video memory and the write holds. */
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_present.h"

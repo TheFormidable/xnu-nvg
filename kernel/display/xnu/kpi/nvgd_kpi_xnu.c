@@ -1,7 +1,7 @@
 /*
  * NVGDisplay (D1): nvgd_kpi.h on XNU. Kernel.framework only, no NVIDIA header (D-K17).
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include <kern/sched_prim.h>
 #include "nvgd_kpi.h"

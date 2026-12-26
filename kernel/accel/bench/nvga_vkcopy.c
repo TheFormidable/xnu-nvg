@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGA D-A12 measurement: how fast the GPU's copy engines move a surface between VRAM and system memory on this
  * machine, through NVIDIA's own Vulkan driver (libnvg_vulkan.dylib, the 620.70.06 ICD) over NVGRM. A3a measured the

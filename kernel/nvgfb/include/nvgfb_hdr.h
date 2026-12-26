@@ -1,7 +1,7 @@
 /*
  * NVGFramebuffer: what HDR the sink offers, read from its EDID. Pure, no IOKit and no NVKMS header: host/test_hdr.c
  * runs the same code as the kext.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Written from CTA-861-G (the HDR Static Metadata Data Block, extended tag 6; the Colorimetry Data Block, extended
  * tag 5) and VESA E-EDID 1.4 (the CTA-861 extension, tag 0x02). Reference for what to publish: the reference driver's NVGFramebuffer

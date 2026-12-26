@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: an unmounted procfs tree and seq_file (ukc/procfs.h).
 //
 // Entries form a tree under a root that already holds "driver", as Linux's /proc does, so nvidia-uvm's

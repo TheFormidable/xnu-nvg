@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: basic types (linux/types.h, linux/stddef.h, linux/stdarg.h, linux/limits.h). LP64, x86_64. */
 #ifndef UKC_TYPES_H
 #define UKC_TYPES_H

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #include "nvg_heap_math.h"
 #include <assert.h>
 #include <stdio.h>

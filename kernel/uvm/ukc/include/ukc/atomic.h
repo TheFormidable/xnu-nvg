@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: atomics (linux/atomic.h), cmpxchg/xchg, refcount_t and kref, over the compiler's __atomic builtins (sequentially
  * consistent for value-returning operations, relaxed for plain read/set, as Linux documents). Header only. */
 #ifndef UKC_ATOMIC_H

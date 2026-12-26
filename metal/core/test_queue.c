@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host tests of nvg_queue.c. No GPU: a double of the Vulkan entry points records what nvg-core asks of the driver
  * and lets the test decide when a timeline value is reached. This checks submission order, batching, enqueue order,
  * handlers, waits, recycling and device loss; it says nothing about the GPU itself (that is the job of MetalTest on

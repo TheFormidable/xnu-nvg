@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Test de host de tools/pixeles: autoprueba de pix_core/pix_eval y, si hay ffmpeg, los vídeos de recursos/ decodificados
 # cuadro a cuadro (BT.709 rango limitado, como los decodifica macOS) con el código de cada cuadro.
 set -e

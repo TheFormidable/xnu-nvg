@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* M33 Game Mode: a game's VkDevice asks the driver for a high-priority queue (VK_KHR_global_priority). The driver and
  * its RM decide what that means on the GPU (channel group interleave level); nothing is scheduled here. Opt-in, like
  * the reference: NVG_GAME_GPU_PRIORITY=1 raises a process whose Info.plist says it is a game (LSSupportsGameMode, or an

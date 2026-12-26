@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* M32 (AUDITORIA-REFERENCIA): límite de cuadros por segundo por app, como el "Max Frame Rate" del driver de Windows.
  * presentDrawable espera en el hilo de la app lo justo para que dos presentaciones queden a un intervalo como mínimo:
  * el bucle de la app va más despacio y la GPU descansa entre cuadros. Nunca cambia lo que se dibuja.

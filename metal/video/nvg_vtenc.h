@@ -1,4 +1,4 @@
-/* NVGVideo: what a VideoToolbox encoder hands over, made from nvg_venc's packets. Apache-2.0. Pure C11.
+/* NVGVideo: what a VideoToolbox encoder hands over, made from nvg_venc's packets. GPL-3.0-only. Pure C11.
  * VideoToolbox (as MP4) wants H.264/HEVC samples length-prefixed with the parameter sets in the format description
  * (avcC/hvcC) and not in the samples; AV1 samples are OBUs without temporal delimiters and the format description carries
  * av1C (AV1 Codec ISO Media File Format Binding, section 2.3). nvg_venc gives Annex B access units and AV1 low-overhead OBUs. */

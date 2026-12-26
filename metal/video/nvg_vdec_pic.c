@@ -1,4 +1,4 @@
-/* NVGVideo: H.264 and HEVC pictures: DPB, submission, output. Apache-2.0. */
+/* NVGVideo: H.264 and HEVC pictures: DPB, submission, output. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_vdec_priv.h"
 

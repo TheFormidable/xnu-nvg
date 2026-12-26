@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // bench_pipelines: cuánto tarda NVGMetal en compilar N pipelines de compute y M de render, uno a uno frente a todos a la
 // vez (asíncronos), y si cada uno calcula lo correcto mientras las compilaciones se solapan. Cada pasada lleva una sal
 // distinta en el código fuente, así que ninguna caché (la nuestra ni la de NVIDIA) responde por adelantado.

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Host test of kext/nvga_cache_model.h: every path of NVGAResource::pageoff, driven by a scripted clock. Time moves only
  * in pause (1 ms); events are scheduled at a time and happen at the first pause or lock at or after it, as the other

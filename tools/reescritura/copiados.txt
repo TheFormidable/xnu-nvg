@@ -1,8 +1,7 @@
-# Lo que quien reescribe NO abre (inventario parcial de «Poner el driver bajo GPL-3.0», 26-dic).
+# Lo que quien reescribe NO abre (categoría C de docs/PROCEDENCIA.md).
 kernel/audio/nmhda/Info.plist
 kernel/audio/nmhda/nmhda.cpp
 kernel/display/patches/615-viewport-scaling.patch
-kernel/k1/k1_usb.sh
 kernel/nvgfb/src/nvgfb_audio.inc
 kernel/nvgfb/src/nvgfb_core.c
 metal/core/nvg_as_curve_boxes.comp
@@ -17,3 +16,11 @@ kernel/audio/nmhda/nmhda_topology.inc
 kernel/audio/nmhda/nmhda_volume.cpp
 kernel/audio/nmhda/nmhda_gain.h
 kernel/audio/nmhda/build.sh
+kernel/accel/kext/nvga_lock_owner.h
+kernel/accel/kext/nvga_layout.cpp
+kernel/nvgfb/src/nvgfb_modes.inc
+kernel/nvgfb/src/nvgfb_life.inc
+tools/install/xnvg-bootguard.sh
+kernel/audio/nmhda/nmhda_topology.h
+kernel/audio/nmhda/nmhda_volume.h
+shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp

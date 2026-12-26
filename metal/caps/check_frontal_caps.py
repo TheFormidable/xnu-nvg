@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """Check that NVGMetal's frontal announces nothing invented (package P6, run by test_pkg_caps.sh and the CI).
 
   python3 -I metal/caps/check_frontal_caps.py      one line per capability selector; exit 1 on a violation

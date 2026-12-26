@@ -4,7 +4,7 @@
  * probed with init-on-probe off, so the first open starts it. Nothing simulates a GPU or the RM: rm_* are the
  * harness's recorders.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "os-interface.h"
 #include "nv.h"

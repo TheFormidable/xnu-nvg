@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #include "nvg_draw_cache.h"
 #include "nvg_present_records.h"
 #include "nvg_surface_rules.h"

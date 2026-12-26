@@ -1,7 +1,7 @@
 /*
  * nvxnu_pat.h: is a write-combined mapping really write-combined on this machine? Pure logic over the CPU's page
  * attribute table (IA32_PAT, MSR 0x277); no kernel call, so host/test_pat.c runs the same code as the kext.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Why it matters here: the RM and the framebuffer write VRAM through BAR1 with kIOMapWriteCombineCache. XNU maps that
  * with the PAT and PCD bits of the page-table entry, which selects PAT entry 6 (pmap_enter_options). Stock XNU

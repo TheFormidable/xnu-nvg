@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_recover BUNDLE [SERVICE] [--frames N] [--fault-at K | --lose-at K] [--window]: B5's probe of recovery after a GPU fault, as
  * an application (or the compositor) sees it: public Metal, IOSurface and AppKit calls only. Loads NVGMetal.bundle by path
  * (nothing installed) and sets NVG_RECOVER=1 before loading it unless the environment already has a value.

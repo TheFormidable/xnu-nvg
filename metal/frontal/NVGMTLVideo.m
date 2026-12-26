@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 /* NVGVideo's VideoToolbox decoder, registered by NVGMetal in the processes that use both. VideoToolbox takes decoders from
  * /Library/Video/Plug-Ins only when Apple signed them (metal/video/VT-INTEGRACION.md), so the library that makes a process
  * use this GPU offers it there: Contents/MacOS/NVGVideoDecoder (metal/video/vtplugin), opened when VideoToolbox is in the

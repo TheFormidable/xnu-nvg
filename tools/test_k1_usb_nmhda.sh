@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/test_k1_usb_nmhda.sh PKG [CONFIG.plist [LILU.kext]]: kernel/k1/k1_usb.sh --nmhda on a copy of a stick's
 # config.plist (macOS; never the real EFI). PKG holds nvgrm/, nvgdisplay/ and nmhda/ (tanda_final.sh layout).
 # A copy of k1_usb.sh runs with diskutil answered by a stub: the copied "stick" is a temporary folder.

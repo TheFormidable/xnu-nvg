@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core execution model, first slice (NVGMetal M3; design 2508c38b:docs/historico/diseno/02-modelo-ejecucion.md):
  *
  *  - Resource ids (§2.2): the 64-bit MTLResourceID of every resource. A slot is never reused while GPU work that may

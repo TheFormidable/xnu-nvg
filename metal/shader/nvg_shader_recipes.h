@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal D1: the recipes of an app's pipeline stages, so that a new NVGMetal, new templates or a new driver (a new
  * cache identity, which empties the app cache: nvg_shader_cache_app_dir) compiles them again before the app asks.
  * WindowServer is the reason: with a cold cache its first frames wait ~100 ms for every pipeline.

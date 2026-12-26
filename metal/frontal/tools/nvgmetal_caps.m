@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_caps BUNDLE METALLIB [SERVICE]: the GPU probe of NVGMetal's package P6 (capabilities), as a Metal application
  * sees the device. It runs what a claim of metal/caps/nvgmetal-caps.json needs before it can be ON
  * (metal/core/README-caps.md, "Validation on the RTX"), whatever the device answers today. Loads NVGMetal.bundle by

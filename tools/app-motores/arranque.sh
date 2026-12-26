@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Ejecutable de las apps de motores (doble clic, sin Terminal): la primera vez prepara las bibliotecas CUDA en
 # /Users/Shared/xnu-nvg-motores (compartidas por todos los motores) y después abre el programa de Contents/MacOS/@APP@.
 M=$(cd "$(dirname "$0")" && pwd -P); S=/Users/Shared/xnu-nvg-motores; R=$S/xnu-nvg; REF=@REF@

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core device layer (NVGMetal M3): what the Objective-C frontal's MTLDevice, MTLBuffer, MTLComputePipelineState,
  * MTLComputeCommandEncoder and MTLBlitCommandEncoder call, in C, over the proprietary driver's Vulkan with no loader.
  * Design: 2508c38b:docs/historico/diseno/02-modelo-ejecucion.md (§3 binding ABI, §4 queues, §5 hazards, §6 memory).

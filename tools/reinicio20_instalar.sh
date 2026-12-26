@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/reinicio20_instalar.sh: what Isaac runs (no sudo in front). Installs build/reinicio20-usb and restarts only
 # after Enter. "pantalla" adds HiDPI and HDR10. "reinicio20_instalar.sh vuelta" puts reinicio19 back. Both work from a boot of the internal disk with
 # the OpenCore stick plugged in. Waits for the GPU lock (a lock left from before this boot is dropped); the stick must

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/prueba/dura.sh [--minutos N] [--cuda] [--si] [OUT]: the hard test of a release (default 2 h).
 #   1. every check in its long version  2. the loads of tools/prueba/cargas all at once, watched every 10 s
 #   3. memory given back, and the checks again.  Ends with "VEREDICTO: APTO" or "NO APTO" and the table of claims.

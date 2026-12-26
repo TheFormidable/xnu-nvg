@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """Pixel oracle for WindowServer's shaders: compares two WS_GPU_DUMP dirs of ws_gpu (A = normal boot with the
 reference driver or Apple's, B = K1 with NVGMetal). Each file is <job>_<k>_<pixelformat>_<w>x<h>.bin.
 Float formats compare with a tolerance (abs 2/255 or rel 1e-3), integer formats and the buffer exactly

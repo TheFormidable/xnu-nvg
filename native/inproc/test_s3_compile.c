@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* CPU test of nvg_s3_compile (Linux, the unmodified 620.70.06 libraries, no GPU): each GLVC given is compiled and its
  * NVuc written to <out dir>/<n>.nvuc, for comparison with the harness's (probe_stages3 STAGES=reload,compile), which
  * pb6 showed byte-identical to the Mac's. The second round compiles them all again in the same process and must

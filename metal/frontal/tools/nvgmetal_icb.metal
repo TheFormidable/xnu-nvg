@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGMetal's indirect command buffer probe (nvgmetal_icb.m): a vertex function that reads positions and a color from
 // buffers, a fragment function that passes the color on, and a kernel out[i] = i * mul + add. Compiled by Apple's Metal
 // compiler on the CPU.

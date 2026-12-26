@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/pruebas/brave-traza.sh: Brave lento con la traza D5b (NVG_CB_TRACE=1, 8b415f67). Sin instalar ni reiniciar, unos 3 min.
 # Pone NVG_CB_TRACE=1 en /Users/Shared/xnu-nvg/env.txt solo mientras dura (lo leen los procesos Metal que arrancan
 # después: el Brave de la prueba), abre un Brave aislado en la página del proyecto, con GPU y con --disable-gpu,

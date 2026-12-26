@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Test of the NGI v1 first slice (nvg_ngi.c).
  *   Any host:  the refusal paths (bad struct, NGI or binding ABI mismatch, missing facade) return the right code and say

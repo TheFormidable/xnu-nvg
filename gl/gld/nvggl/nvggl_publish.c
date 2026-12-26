@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * nvggl_publish apple|nvgl: choose NVGAccelerator's OpenGL bundle (root), then print what it publishes. The same
  * property nvga_ctl publish sets ({"nvga-gl": key}, NVGA's closed list), without nvga_ctl's NVIDIA headers, so the
  * NVGGL K1 run (k1_nvggl.sh) builds alone. No argument: print only. Exit 0 when IOGLBundleName names the choice. */

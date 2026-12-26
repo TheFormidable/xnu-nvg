@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_textures BUNDLE METALLIB [SERVICE] [--only SECTION,...]: the GPU probe of NVGMetal's package "texturas", as a Metal application
  * sees the device. Loads NVGMetal.bundle by path (nothing installed), makes NVGMTLDevice on the accelerator service
  * SERVICE (default NVGAccelerator; the normal boot's is NVAccel) and checks, through public Metal calls only, every

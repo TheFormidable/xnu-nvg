@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """kdk_macho.py BINARY [--class NAME ...] [--list]
 
 NVGA-A7 (2508c38b:docs/historico/diseno/NVGA-A7-cabeceras-kdk.md): read the C++ vtables of one standalone x86_64 Mach-O from a Kernel Debug Kit

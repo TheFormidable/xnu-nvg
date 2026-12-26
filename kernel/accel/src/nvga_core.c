@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGAccelerator core (phase A0). See nvga_core.h and 2508c38b:docs/historico/diseno/NVGA-0-contrato-y-diseno.md.
  *

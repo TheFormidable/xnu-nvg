@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Simulated failed and complete installs of tools/tanda_final.sh (stub installers, /Library moved to a temp folder):
 # the way back is written even when a step fails, survives a retry, and runs newest first.
 set -u

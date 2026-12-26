@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # limite: 300
 # encode with our VideoToolbox encoder, decode on the GPU and on the CPU: the same frames
 . "$(dirname "$0")/comun"

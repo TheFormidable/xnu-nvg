@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host tests of the nvg-core execution model (nvg_exec.h): resource ids, hazards, allocator. No GPU: these check the
  * barriers and ranges nvg-core will hand to the driver, against the Vulkan synchronization rules. */
 #include <stdio.h>

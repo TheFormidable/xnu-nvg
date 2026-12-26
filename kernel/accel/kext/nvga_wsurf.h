@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator, A6: WindowServer's legacy path, the slots of NVGASurface (IOAccelLegacySurface) and NVGA2DContext
 // (IOAccel2DContext2) (nvga_wsurf.cpp, 2508c38b:docs/historico/diseno/NVGA-A6-publicacion.md §4).
 //

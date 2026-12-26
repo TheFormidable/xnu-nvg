@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * nvga_ctl cpulock (A4 increment 2b, 2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §9): NVGA as the device cache of a real IOSurface,
  * checked on the card through IOSurfaceLock itself, without Metal. Included by nvga_ctl.c (one translation unit, as

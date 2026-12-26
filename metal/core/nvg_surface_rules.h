@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #ifndef NVG_SURFACE_RULES_H
 #define NVG_SURFACE_RULES_H
 

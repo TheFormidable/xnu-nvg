@@ -1,0 +1,14 @@
+version = 1
+SPDX-PackageName = "xnu-nvg"
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 TheFormidable"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = "site/vendor/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2025 Julian Garnier"
+SPDX-License-Identifier = "MIT"

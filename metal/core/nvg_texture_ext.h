@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures package: what it offers beyond nvg_texture.h (the integrator's shared interface). Owner: package
  * "texturas" (nvg_texture.c, nvg_texture_fmt.c, nvg_heap.c). Users: the frontal (NVGMTLTextures.m), presentation
  * (nvg_texture_create_on_memory_ex), render (nvg_texture_use, nvg_stage_set_*), the device's dispatch (through the

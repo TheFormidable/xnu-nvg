@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_msl BUNDLE VERT.metal FRAG.metal COLOR DEPTH STENCIL SAMPLES [SERVICE]: one render pipeline from MSL source
  * (newLibraryWithSource, as Dawn/ANGLE give it) on NVGMetal.bundle loaded by path (nothing installed); entry points
  * dawn_entry_point or the first vertex/fragment function; COLOR/DEPTH/STENCIL are MTLPixelFormat numbers (0 none).

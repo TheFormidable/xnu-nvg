@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """iofam_fields_asm.py BINARY TABLE.json [--write] [--objdump PATH]
 
 NVGA-A7/A8 (2508c38b:docs/historico/diseno/NVGA-A7-cabeceras-kdk.md §12, 2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md §11 H7): the few data members of

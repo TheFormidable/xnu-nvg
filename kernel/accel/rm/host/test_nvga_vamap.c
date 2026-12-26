@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of rm/nvga_vamap.c (NVGA P5) against a recording double of the RM ops (test only: the kext talks to
  * NVGRM's real rm_kernel_rmapi_op). The double keeps NV50_MEMORY_VIRTUAL reservations with the address they were given
  * and the DMA mappings in them, and answers a fixed-offset map as dma.c does (the address is absolute and must fall

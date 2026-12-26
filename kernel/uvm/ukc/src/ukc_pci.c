@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: PCI devices (ukc/pci.h). The GPU nvidia-uvm works with is NVGRM's: nvidia_dev_get_pci_info hands nvidia-uvm a
 // pci_dev, and that pci_dev is ukc_pci_dev_wrap's, whose struct device maps DMA through NVGRM's os_device. Other
 // devices (pci_get_domain_bus_and_slot) get a pci_dev for configuration space only, without DMA.

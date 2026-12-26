@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Prepare pinned dependencies and build the independent xnu-nvg stack on Intel macOS.
 # No tests, GPU execution, kext installation, boot-args changes, or EFI/USB writes.
 set -euo pipefail

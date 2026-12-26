@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_devices [--copy-first | --runtime-only] [--runtime PATH]: how the system's Metal hands out the INSTALLED
  * NVGMetal (MetalPluginName on the accelerator, F4), the way WindowServer and AppKit reach it, not by bundle path.
  * The 19th K1: WindowServer and NotificationCenter got "ICD interface negotiation failed" (-1000); SecurityAgent and

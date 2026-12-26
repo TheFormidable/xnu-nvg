@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _GNU_SOURCE
 /* Host test of nvg_present across two processes (NVGMetal D1): an app draws into an IOSurface plane on the GPU and
  * WindowServer samples the same plane from another process, as the desktop does with every drawable.

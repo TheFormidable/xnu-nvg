@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NGI v1, first slice (design 08 M1): nvg_runtime_open/close/error/vk/identity/caps over the existing in-process
  * facade, without changing it. It dlopens libnvg_vulkan.dylib (the same file MetalTest and the reference driver's proprietary route

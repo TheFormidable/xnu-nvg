@@ -1,5 +1,5 @@
 /* NVGDisplay: BAR1 mapping table for NVGFramebuffer (nvgd_fb.c), started and stopped with the module.
- * SPDX-License-Identifier: Apache-2.0 */
+ * SPDX-License-Identifier: GPL-3.0-only */
 #ifndef NVGD_FB_H
 #define NVGD_FB_H
 #include "nvtypes.h"

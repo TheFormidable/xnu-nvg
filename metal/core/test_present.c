@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L
 /* Host test of nvg_present (NVGMetal package 4) on a CPU Vulkan implementation (lavapipe through the Khronos loader:
  * the test's choice; NVGMetal takes the driver's vkGetInstanceProcAddr). Run by test_pkg_present.sh, with the validation

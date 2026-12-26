@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * pix_eval: veredicto de una serie de capturas de una app real (ver pix_core.h). Modos:
  *   estatico  un patrón fijo (Vista Previa): en cada captura el patrón con el código esperado y la paleta bien, sin parpadeo
  *   animado   N paneles con código que avanza (Firefox, QuickTime): cada panel visible, código válido (sin cuadro mezclado),

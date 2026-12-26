@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGGL E4a probe (macOS): NVIDIA's GL on screen in an ordinary window, with no Apple GL at all. NVIDIA's EGL context
  * (pbuffer) draws a rotating triangle into an FBO; the GPU copies each frame into one of two IOSurfaces whose own video

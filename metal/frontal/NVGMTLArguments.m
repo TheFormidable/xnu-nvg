@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "argumentos": argument encoders, useResource/useHeap, indirect dispatch, no-copy buffers,
  * reflection, and the refusals of what NVGMetal does not offer (indirect command buffers, dynamic libraries, function
  * pointers). Binary archives are package 7's (NVGMTLPipelineCache.m). The work is nvg-core's (metal/core/nvg_args.h); design and limits: README-args.md.

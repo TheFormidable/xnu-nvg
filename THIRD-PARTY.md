@@ -1,0 +1,15 @@
+# Componentes externos
+
+| Componente | Versión | Origen | SHA-256 o commit | Licencia | Cómo llega |
+|---|---|---|---|---|---|
+| Driver NVIDIA (bibliotecas y firmware GSP) | 620.85.02 | <https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/NVIDIA-Linux-x86_64-620.85.02.run> | `7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d0a8b3a74dfcb84395e534` | NVIDIA Driver License Agreement | No va en el paquete; lo saca el Mac del usuario |
+| open-gpu-kernel-modules | 620.85.02 | <https://github.com/NVIDIA/open-gpu-kernel-modules> | etiqueta `620.85.02` | MIT / GPL-2.0 (`LICENSES/NVIDIA-open-gpu-kernel-modules-COPYING.txt`) | Kexts compilados en el paquete |
+| AMFIAnchor | 0.1.2 | <https://github.com/b00t0x/AMFIAnchor/releases/download/0.1.2/AMFIAnchor-0.1.2-RELEASE.zip> | `7c4f416bf97e599cf9fe85347ad55a3c454e0eb9944a439a1b04ad16e8beb8bd` | BSD-3-Clause (`LICENSES/AMFIAnchor-BSD-3-Clause.txt`) | Binario en el paquete |
+| Vulkan-Loader (Khronos) | v1.4.370 | <https://github.com/KhronosGroup/Vulkan-Loader> | etiqueta `v1.4.370` | Apache-2.0 (`LICENSES/Vulkan-Loader-LICENSE.txt`) | Compilado en el paquete |
+| LLVM | 20.1.8 (conda-forge) | `tools/toolchain.sh` | fijado en el script | Apache-2.0 WITH LLVM-exception (`LICENSES/LLVM-LICENSE.txt`) | Enlazado en air2nvvm |
+| zstd | la de `tools/toolchain.sh` | <https://github.com/facebook/zstd> | — | BSD-3-Clause (`LICENSES/zstd-BSD-3-Clause.txt`) | Enlazado en `nvg_unzstd` |
+| Lilu (plugin_start) | 1.7.1 | <https://github.com/acidanthera/Lilu> | `tools`: `kernel/audio/nmhda/build_nmhda.sh` | BSD-3-Clause | Parte compilada dentro de NMHDA.kext |
+| MacKernelSDK | commit fijado en `build_nmhda.sh` | <https://github.com/acidanthera/MacKernelSDK> | idem | Las de sus cabeceras y bibliotecas | Solo para compilar NMHDA.kext |
+| anime.js | 5.1.0 | `site/vendor/` | — | MIT | Solo la web |
+
+Los headers de Vulkan y el toolkit de CUDA/OptiX se usan para compilar o probar y no van en el paquete.

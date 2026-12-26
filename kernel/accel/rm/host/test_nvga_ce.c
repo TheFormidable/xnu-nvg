@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of nvga_ce.c (NVGA A4, D-A12) against a recording double of the RM ops (test only: the kext always talks to
  * NVGRM's real rm_kernel_rmapi_op and the real GPU). The double keeps the objects NVGA allocates with their exact
  * parameters, backs memory with host memory, keeps the GPU VA mappings, and, when NVGA sleeps, decodes what NVGA put in

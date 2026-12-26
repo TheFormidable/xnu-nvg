@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGGL E4b-1 dev mode, once per boot (sudo): builds, installs the NVGGL bundle, names gld_spy_probe in NVGGL.apps with
 # THIS checkout's build/libnvggl_nv.dylib, publishes nvgl (only OpenGL processes started afterwards load NVGGL; every
 # other one only gets the forwarders to Apple's renderer), then runs one round. Later rounds need no root:

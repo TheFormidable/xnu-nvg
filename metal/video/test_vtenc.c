@@ -1,4 +1,4 @@
-/* Host test of nvg_vtenc (samples and records for the VideoToolbox encoder). Apache-2.0.
+/* Host test of nvg_vtenc (samples and records for the VideoToolbox encoder). GPL-3.0-only.
  *   test_vtenc h264|hevc FILE.264/.265: parameter sets in order, samples without them, 4-byte lengths that add up
  *   test_vtenc av1 FILE.ivf: prints av1C (hex) of the first temporal unit and checks its sample has no temporal delimiter */
 #include <stdio.h>

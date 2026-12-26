@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* recover_probe: what a device rebuild after a GPU fault (B5/M1) needs from the driver, measured on the GPU.
  *  - info: bufferDeviceAddressCaptureReplay, and whether buffer memory can be exported and imported as an opaque fd
  *  - rebuild: device 1 makes a host-visible and a device-local allocation (exportable, capture replay) with a buffer on

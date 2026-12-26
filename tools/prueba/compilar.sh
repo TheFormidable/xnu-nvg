@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/prueba/compilar.sh [PAQUETE]: builds every program of the tests into tools/prueba/bin (Intel Mac, CPU only, after
 # NVGMetal has been built: its GPU probes come from there). With PAQUETE (tools/paquete.sh), also copies there what
 # corta.sh and dura.sh need, so that the user's Mac compiles nothing.

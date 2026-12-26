@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Reference audit, second part (docs/AUDITORIA-REFERENCIA.md M5, M8, M10): compiled on the Mac by build_audit.sh.
 #include <metal_stdlib>
 using namespace metal;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/tanda/63-recuperacion.sh OUT: GPU recovery is armed in WindowServer this boot (docs/B5-PRUEBA-ESCRITORIO.md, step 1).
 # Read only: no fault is provoked, no sudo. An installed NVGMetal that logs the line (the release: armed by default) and did
 # not is a FAIL; an older one, recovery turned off or a log that no longer holds the boot is a SKIP.

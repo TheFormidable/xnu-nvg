@@ -1,6 +1,6 @@
 /*
  * NVGFramebuffer: where the KAPI table and the scanout's physical address come from.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGDisplay is the sole provider: the official NVIDIA KAPI from the selected OGKM release over NVGRM,
  * plus our reference-counted BAR1 mapping contract. The provider nub is

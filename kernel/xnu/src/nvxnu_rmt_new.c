@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * NVGA A8 §8.1: the decision of XnuNvgRM's "nvgRmNewClient" (include/nvxnu_rmt_new.h). No NVIDIA or Apple header.
  */
 #include "nvxnu_rmt_new.h"

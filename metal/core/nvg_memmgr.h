@@ -1,6 +1,6 @@
 /*
  * nvg_memmgr.h: the policy of the unified memory manager. Pure arithmetic, no Vulkan calls, so test_memmgr.c runs it
- * on any host. SPDX-License-Identifier: Apache-2.0
+ * on any host. SPDX-License-Identifier: GPL-3.0-only
  *
  * ADAPTER FIRST: the proprietary driver already has a memory manager (it pages device-local allocations to system
  * memory by priority when the card is full: VK_EXT_pageable_device_local_memory + VK_EXT_memory_priority, both

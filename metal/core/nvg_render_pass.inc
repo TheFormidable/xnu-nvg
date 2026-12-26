@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_render.c, part: render passes: attachments, stand-ins of linear targets, split depth/stencil, load and store. Included by nvg_render.c only, in this place: it shares that file's static helpers. */
 /* ---- render pass -------------------------------------------------------------------------------------------------------- */
 /* one attachment of the descriptor: its view, its extent at the level, and its use */

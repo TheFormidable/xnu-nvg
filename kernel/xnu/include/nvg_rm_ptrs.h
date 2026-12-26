@@ -11,7 +11,7 @@
  * GPU is not probed yet (or is going away). Plain C, no NVIDIA header: nvidia_modeset_rm_ops_t is
  * kernel-open/common/inc/nv-modeset-interface.h from the same selected OGKM tree/version.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #ifndef NVG_RM_PTRS_H
 #define NVG_RM_PTRS_H

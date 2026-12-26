@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGAccelerator.kext (fase A3m, 2508c38b:docs/historico/diseno/NVGA-A3m-metal.md) on the Mac: build and check, without installing or loading.
 #
 #   kernel/accel/kext/build_kext.sh OGKM_TREE OUT_DIR

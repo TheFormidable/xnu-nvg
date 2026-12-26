@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGA A4: who calls which selector of the family's user clients, how often, and with which error. Published by
 // nvga_gate.cpp as the ioreg property "nvga-selectors" next to "nvga-slots", so that a K1 boot reads with plain `ioreg`
 // (no root, no kernel log, no dtrace) what WindowServer and Metal ask of the accelerator, and what the family refuses.

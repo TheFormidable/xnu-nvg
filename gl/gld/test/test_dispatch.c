@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of the generated dispatch thunks (fixture headers, a fake Mesa): context dropped, arguments and returns
  * forwarded, a member no resolved name reaches left untouched, the first name that resolves wins. */
 #include "gliDispatch.h"

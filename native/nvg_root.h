@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * B6 (Isaac 17-dic, card): a process with effective uid 0 may use the driver only when it is Apple's own: the kernel marks
  * it a platform binary (CS_PLATFORM_BINARY, with a valid signature) AND its executable is on the sealed system volume
  * (/System/ or /usr/, read-only). loginwindow is the case that needs it. Every other root process is still refused.

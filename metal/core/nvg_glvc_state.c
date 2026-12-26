@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core: the pipeline-state keys of a GLVC from a Metal render pipeline (nvg_glvc_state.h). Each rule below is the
  * pb32 measurement it comes from; metal/core/test_core.c checks the output byte for byte against the driver's text of
  * every pb32 configuration (metal/caps/glvc-state-pb32.txt). */

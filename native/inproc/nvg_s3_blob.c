@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * S3 pipeline binary builder for NVIDIA's proprietary ICD 620.70.06: see nvg_s3_blob.h. Host-testable C, no GPU. */
 #include "nvg_s3_blob.h"
 #include "nvg_s3_opclass.h"

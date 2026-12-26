@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * SPI census (NVGMetal design 01 §2.2): records which Objective-C messages Apple's frameworks send to the Metal plugin
  * in a real process, so NVGMetal's frontal can be written from observed behaviour instead of from the reference driver's code.

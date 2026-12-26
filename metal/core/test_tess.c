@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _GNU_SOURCE
 /* Host test of nvg_render's tessellation (drawPatches) on Mesa lavapipe with the textures and argument packages linked
  * (test_pkg_tess.sh): a quad patch pipeline (pass-through vertex stage, control stage reading Metal's half factor buffer and

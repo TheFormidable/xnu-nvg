@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Host test of the NVGAccelerator core (phase A0). The backend here is a test double of the RM, the copy engine and
  * the display: it records calls and lets each test decide what the "hardware" answers. It exists only in this test;

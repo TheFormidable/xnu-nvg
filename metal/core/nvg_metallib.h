@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core: read a Metal library container (.metallib, or the bytes of -[MTLLibrary libraryDataContents]) without
  * Apple's frameworks: its functions, their kind and the AIR module of each, which NVGMetal hands to air2nvvm in
  * process (metal/shader/nvg_shader.h).

@@ -1,6 +1,6 @@
 /* NVGVideo: bit reader for RBSP data (H.264/HEVC Annex B/EBSP), Exp-Golomb codes and an optional syntax trace.
  * The trace reports every named element as (name, value, bits) so host tests can compare a parse, element by element,
- * against an independent parser (FFmpeg's trace_headers). Apache-2.0. Pure C11. */
+ * against an independent parser (FFmpeg's trace_headers). GPL-3.0-only. Pure C11. */
 #ifndef NVG_BITS_H
 #define NVG_BITS_H
 #include <stdarg.h>

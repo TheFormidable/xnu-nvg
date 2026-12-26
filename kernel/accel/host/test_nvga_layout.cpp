@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGA A6: the layout guard's rules (kext/nvga_layout.h) on the rows the generated layer carries for its build
    (NVGA_IOFAM_LAYOUT_ROWS / _VTABLES of kext/gen), with sizes that differ, classes that are missing and vtables of every
    length. Run by kernel/accel/host/run_host.sh. Every group has a control that shows the check can come out the other

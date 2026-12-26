@@ -1,4 +1,4 @@
-# Prints the av1C box payload (hex) of the first AV1 track of an MP4, as FFmpeg's muxer wrote it. Apache-2.0.
+# Prints the av1C box payload (hex) of the first AV1 track of an MP4, as FFmpeg's muxer wrote it. GPL-3.0-only.
 import sys
 d = open(sys.argv[1], 'rb').read()
 i = d.find(b'av1C')

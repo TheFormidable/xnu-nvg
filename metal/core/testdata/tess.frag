@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 #version 460
 layout(location = 0) flat in vec4 col;
 layout(location = 0) out vec4 o;

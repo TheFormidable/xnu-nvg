@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGA-A7 (2508c38b:docs/historico/diseno/NVGA-A7-cabeceras-kdk.md): fetch one build's Kernel Debug Kit from the public mirror, check its SHA-256,
 # unpack it on Linux and make the interoperability table and the family headers from it.
 #

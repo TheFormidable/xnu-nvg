@@ -1,4 +1,4 @@
-/* NVGVideo: samples and codec records for a VideoToolbox encoder (nvg_vtenc.h). Apache-2.0. Pure C11. */
+/* NVGVideo: samples and codec records for a VideoToolbox encoder (nvg_vtenc.h). GPL-3.0-only. Pure C11. */
 #include "nvg_vtenc.h"
 #include <stdlib.h>
 #include <string.h>

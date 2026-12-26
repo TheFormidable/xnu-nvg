@@ -3,7 +3,7 @@
  * declared by NVIDIA's nvkms-kapi.h). These take NVIDIA's KAPI types, so NVGFramebuffer includes nvkms-kapi.h
  * first, as nvidia-drm does on Linux.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #ifndef NVGD_DISPLAY_H
 #define NVGD_DISPLAY_H

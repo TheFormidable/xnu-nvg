@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Shows the probe window for ~10 s on NVIDIA's GL (after dev_setup.sh this boot): an orange triangle on blue is right.
 H=$(cd "$(dirname "$0")" && pwd)
 A=$H/build/abi-dev

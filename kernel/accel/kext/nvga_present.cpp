@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator A5 (2508c38b:docs/historico/diseno/NVGA-A5-pantalla.md): IOSurfaces on screen through NVGFramebuffer's flips. Mac SDK only.
 //
 //  - NVGADisplayPipe, one per framebuffer the family finds (newDisplayPipe, slot 329). On NVGFramebuffer it asks the

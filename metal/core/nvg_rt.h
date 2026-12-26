@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core, package "rt" (ray tracing): MTLAccelerationStructure over VK_KHR_acceleration_structure and its builds, refits,
  * copies and compactions on the command buffer. Design and limits: README-rt.md.
  *

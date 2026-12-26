@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Cuadros por segundo de una página en un Chromium con --remote-debugging-port=PORT y, a la vez, su traza (CDP Tracing):
 # qué paso de cada cuadro tarda, en qué proceso e hilo. Escribe OUT.json.gz (traza entera) y en la salida el resumen.
 # uso: traza.py PORT URL OUT [segundos=8]

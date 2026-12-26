@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """clean_room_similarity.py BASE,... ORIGINAL,... NEW,...
 
 NVGA A8: measures how much of the new code's token sequence also appears in the original (comments dropped). For each

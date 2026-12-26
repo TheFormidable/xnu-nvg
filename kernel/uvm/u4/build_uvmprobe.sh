@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # K-UVM U4: build uvmprobe on the Mac (any boot; it touches nothing). Same compiler line as k1-run.sh prepare's k1ladder.
 #   kernel/uvm/u4/build_uvmprobe.sh [OGKM_TREE]      -> build/uvmprobe
 set -euo pipefail

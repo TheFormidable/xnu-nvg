@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator A4, increment 2b (2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §9): NVGA as the device cache of an IOSurface. What
 // NVGAResource and NVGAVidMemory keep (plain types: NVGAccelerator.h is also compiled without IOKit, host_check.sh),
 // and the calls between nvga_surf.cpp (the planes, the user client) and nvga_cache.cpp (the family's slots).

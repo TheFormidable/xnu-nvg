@@ -2,7 +2,7 @@
  * DDC/CI in NVGRM (src/nvxnu_ddc.c, include/nvg_ddc.h, audit PB13), on the GPU test_device.c probed. rm_i2c_transfer
  * and the GET_I2C_PORTID control are the harness's recorders: nothing simulates the bus.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "os-interface.h"
 #include "nv.h"

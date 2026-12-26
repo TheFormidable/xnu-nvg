@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """compare_tables.py A.json B.json [--brief] [--strict]
 
 NVGA-A7: compare two interoperability tables (iofam_contract.py from a build's kernel collections, kdk_contract.py from

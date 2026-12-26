@@ -1,4 +1,4 @@
-/* NVGVideo: levels, parameter sets and stream headers. Apache-2.0. */
+/* NVGVideo: levels, parameter sets and stream headers. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_venc_priv.h"
 

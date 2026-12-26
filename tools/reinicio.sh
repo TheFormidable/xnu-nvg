@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/reinicio.sh: the one script for a reboot's tanda (replaces the per-reboot reinicioN*.sh). N is a name such as
 # reinicio24; the packages live in build/N-usb.
 #   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N

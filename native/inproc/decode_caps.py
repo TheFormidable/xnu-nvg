@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """Name the feature bits of an nvg_caps_dump JSON with the Khronos registry (vk.xml).
 
   python3 -I decode_caps.py caps.json path/to/vk.xml > caps-decoded.json

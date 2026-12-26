@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: files and character devices (linux/fs.h, file.h, cdev.h, poll.h). src/ukc_file.c.
  * /dev/nvidia-uvm on XNU is the XnuNvgUVM user client (U3): every connection is one struct file that ukc builds and
  * hands to nvidia-uvm's file_operations (open, unlocked_ioctl, release). The chardev registration nvidia-uvm does in

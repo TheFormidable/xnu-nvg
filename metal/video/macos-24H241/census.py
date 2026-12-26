@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Census of how macOS registers VideoToolbox codecs (read-only, no sudo): every bundle in the codec plug-in
 # directories with its CMClassImplementations (copyright strings left out), as JSON on stdout.
 #   python3 -I census.py > plugins.json

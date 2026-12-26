@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator A4, increment 2b (2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §9): NVGA as the device cache of an IOSurface. Mac SDK
 // only, like nvga_surf.cpp. Read in the 25G342 kernel collections (§9 has the addresses):
 //

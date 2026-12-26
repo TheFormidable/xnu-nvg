@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_render: a fragment function with no colour output (C-126, WebGL2 passes that only write resources).
 // [[buffer(0)]] of the fragment stage's table (set 1 binding 640) is a uint array of 64 x 64; each fragment writes its
 // pixel's word.

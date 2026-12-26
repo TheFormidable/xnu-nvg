@@ -1,5 +1,5 @@
 /*
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  * Reused unchanged from the reference driver kexts/NVRM/accel/nvaccel_plane_range.h (reference-driver a1850570), written in this project
  * (commits 218d0037); the reference driver's copy carries the repository's boilerplate header. Kept as a reference-only test oracle;
  * production plane and range checks are implemented in src/nvga_core.c.

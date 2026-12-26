@@ -1,6 +1,6 @@
 /*
  * nvg_vramgate.h: the soft VRAM gate. Pure policy, no Vulkan calls, so test_vramgate.c runs it on any host.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Why: the driver refuses a device-local allocation only when the card is really full, and by then WindowServer's
  * next frame has already failed. The reference driver asks first (VK_EXT_memory_budget: heapBudget - heapUsage) and puts a

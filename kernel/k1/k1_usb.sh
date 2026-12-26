@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # K1: switch the separate OpenCore stick between its saved profile, the independent K1 profile and the F1 profile.
 # Running this script edits the selected external USB volume's EFI/OC/config.plist and may copy kexts there.
 # The previous config.plist is kept next to it and under the repository's build/k1/stick-backups directory.

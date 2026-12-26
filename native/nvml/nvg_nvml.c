@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Stage 149: the NVML front end (see nvg_nvml.h). The entry points keep the public nvml.h ABI and the rules of
  * NVIDIA's libnvidia-ml.so.620.70.06 that NGX depends on, as reviewed in cuda-analisis/nvml/nvml-analisis.md:

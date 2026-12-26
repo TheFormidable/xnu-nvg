@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVG Binding ABI v2: the resource layout every shader handed to NVIDIA's compiler is built against, whatever produced
  * it (air2nvvm today, the AIR -> SPIR-V oracle while it exists). nvg-core lays out descriptors with it, air2nvvm emits

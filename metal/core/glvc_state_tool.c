@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* glvc_state_tool: a GLVC with its pipeline-state keys set by nvg_glvc_with_state, what NVGMetal does in process before
  * NVIDIA's compiler, as a command for the cloud (shader/nvvm_graphics/pb/payload/blobs/make_tk.sh: the NVuc of a
  * probe's blob and the GLVC it compiles in its own process are then made from the same keys).

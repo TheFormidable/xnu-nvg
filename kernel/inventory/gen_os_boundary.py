@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """Regenerate the RM <-> OS boundary inventory of NVIDIA open-gpu-kernel-modules (pista K, K0a).
 
   python3 -I gen_os_boundary.py OGKM_TREE [REF_NVRM_DIR] > ogkm-<version>-os-boundary.csv

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # empaquetar.sh NOMBRE DIR_SALIDA "NOTA" ARCHIVO...: paquete reubicable de un motor ya compilado (.tar.gz), sin nada de
 # NVIDIA: los binarios buscan las bibliotecas CUDA en ../cuda, que crea instalar.command en el Mac de cada uno.
 # Los argumentos LICENSE=ruta van a licencias/. Lo usa .github/workflows/motores.yml (XNVG_REF = commit a instalar).

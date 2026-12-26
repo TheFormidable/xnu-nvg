@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of phase o of rt_probe (native/inproc/rt_probe_optix.h) with stand-ins for libcuda and libnvoptix
 # (native/tests/test_rt_probe_optix.c): no GPU. The phase uses OptiX twice in one process, the second time on a new
 # CUDA context, and says whether the second use has more RM connections open than the first had.

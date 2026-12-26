@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * nvg_unzstd: zstd stream decompressor, stdin to stdout. macOS ships no zstd and the installer must not need Homebrew or
  * Xcode to unpack NVIDIA's .run (tools/nvidia.sh). paquete.sh links it statically against libzstd (BSD-3-Clause). */
 #include <stdio.h>

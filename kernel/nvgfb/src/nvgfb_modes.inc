@@ -226,6 +226,8 @@ bool NVGFramebuffer::publishRotatedSizes()
         }
     }
     if (!disp) { if (fRotTries == 0) FBLOG("rotation 0x%x: no entry with IODisplayAttributes yet", (unsigned)fXform); return false; }
+    /* The scale-resolutions update below is adapted from the driver of reference (kexts/NVRMFB/fb/nvrm-fb.cpp).
+     * Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
     const bool want = (fXform & 1u) && w && h;   /* kIOFBSwapAxes */
     OSObject *ao = disp->copyProperty("IODisplayAttributes");
     OSDictionary *attrs = OSDynamicCast(OSDictionary, ao);

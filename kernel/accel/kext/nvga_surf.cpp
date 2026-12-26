@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator A4, increment 1 (2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §1, §5.2): NVGA's own user client in the accelerator
 // (NVGA_UC_CONTROL, include/nvga_abi.h) and IOSurface planes in video memory over NVGA's own RM client. Mac SDK only,
 // like nvga_gate.cpp.

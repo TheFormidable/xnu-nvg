@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGGL E4b-0 host test (Linux x86_64): the forwarders gen_forward.py writes, as ELF, over a fake renderer
 # (test/fake_renderer.c) that has stack arguments, vector arguments, a struct by value and pointer outputs; then the log
 # nvggl.c writes. Same stubs and same nvggl.c as the Mac bundle, but symbol names without the underscore.

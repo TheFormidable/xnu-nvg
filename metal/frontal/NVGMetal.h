@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal (M3: compute): the Objective-C side of NVGMetal. Metal loads it from /Library/GPUBundles/NVGMetal.bundle
  * for the accelerator whose MetalPluginName names it (NVGAccelerator) and creates NVGMTLDevice with
  * -initWithAcceleratorPort:. Design: 2508c38b:docs/historico/diseno/01-contrato-metal.md and spec/spi-census.md.

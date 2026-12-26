@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * pix_core: análisis de píxeles de capturas de apps reales (sin dependencias; lo usan nvgpix.m en el Mac y el test de host).
  *
  * Patrón NVG v1 (lo generan gen_assets.py, pagina.html y los vídeos): rejilla de 12x10 celdas iguales. El anillo exterior

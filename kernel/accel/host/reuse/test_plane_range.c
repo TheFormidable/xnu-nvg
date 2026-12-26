@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* The rules of kexts/NVRM/accel/nvaccel_plane_range.h: where one plane of a two-plane IOSurface lives in the surface's
  * memory, what a ranged grant accepts, which validity bit a plane uses, and what a page-off copies.
  * (Reused from the reference driver tools/test_plane_range.c, written in this project; run by

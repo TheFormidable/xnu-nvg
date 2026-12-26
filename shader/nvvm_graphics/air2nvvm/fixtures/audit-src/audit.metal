@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Reference audit (docs/AUDITORIA-REFERENCIA.md S1-S9, S11): one function per AIR feature, compiled on the Mac by
 // build_audit.sh (xcrun metal, macOS 15 SDK) to audit.air / audit.ll, the AIR air2nvvm is taught from.
 #include <metal_stdlib>

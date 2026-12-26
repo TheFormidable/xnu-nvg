@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: compiler helpers, kernel.h arithmetic, err.h, build_bug.h, overflow.h, minmax.h, barriers. */
 #ifndef UKC_COMPILER_H
 #define UKC_COMPILER_H

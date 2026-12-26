@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/prueba/tabla.sh checks.txt...: each claim of afirmaciones.tsv against the CHECK lines of a run (exit 1 = a claim
 # fails). tabla.sh --md: the document docs/PRUEBAS.md (what we say and what proves it).
 set -u

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test: every method number NVGMetal and libnvg_abi send to NVGAccelerator's user clients from Safari's GPU
 // process is one WebKit's sandbox lets through (com.apple.WebKit.GPUProcess.sb: iokit-connection "IOAccelerator" with
 // the message filter, the x86 list), and NVGA_SEL_HOLD_SANDBOX is the same call as NVGA_SEL_HOLD.

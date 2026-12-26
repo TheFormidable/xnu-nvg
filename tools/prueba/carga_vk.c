@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * carga_vk: fills the card's memory through a Vulkan loader and checks every word of it, round after round. Each round
  * writes a value per block, moves every block onto the next one with the GPU's copy engine and reads all of it back.
  *   carga_vk LOADER [--porcentaje P (85) | --mib N] [--bloque MiB (256)] [--segundos S (60)]

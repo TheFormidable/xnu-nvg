@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L
 /* Host test of nvg_args (package "argumentos") on a CPU Vulkan implementation (Mesa lavapipe through the Khronos
  * loader, the test's own choice). Covers: the argument encoder's layout and the reflection's, the bindless heap of

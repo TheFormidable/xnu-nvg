@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal's own entry to DLSS Frame Generation and Ray Reconstruction, for test tools. macOS has no MetalFX API for
  * either before macOS 26 (MTLFXFrameInterpolator, MTLFXTemporalDenoisedScaler), so no application asks NVGMetal for
  * them; a tool asks the device directly: [device respondsToSelector:@selector(nvg_maxGeneratedFrames)]. The property

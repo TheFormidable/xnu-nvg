@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /*
  * ukc: NVIDIA's conftest answers for nvidia-uvm (and nv_uvm_interface.c) on XNU. NVIDIA's Kbuild generates these by
  * compiling probes against the target kernel; ukc writes them by hand, from what ukc implements:

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of tools/prueba (Linux, no NVIDIA GPU): fake macOS commands and fake loads; carga_vk on lavapipe if present.
 set -u
 X=$(cd "$(dirname "$0")/../.." && pwd); P=$X/tools/prueba

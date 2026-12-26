@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "render": render pipelines, depth-stencil state, render passes and the render encoder
  * (NVGMTLRender.h). The work is nvg-core's nvg_render (metal/core/nvg_render.h); the shaders are compiled by
  * nvg_shader_render_pipeline (AIR -> NVVM -> S3) against the integrator's graphics layout. What NVGMetal cannot do fails

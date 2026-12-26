@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: devices, DMA mapping and scatterlists (linux/device.h, dma-mapping.h, dma-direct.h, scatterlist.h).
  * src/ukc_dma.c. A struct device that can do DMA wraps NVGRM's own device (dev->ukc_os_device, the os_device that
  * nvxnu_kpi_dma_map takes): UVM maps sysmem for the GPU with dma_map_page(&pci_dev->dev, ...), and that must be the

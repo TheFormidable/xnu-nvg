@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGAccelerator core (phase A0): the state of IOSurface planes in video memory, their grants to processes, write
  * holds, CPU coherence and the display pipe's flip queue. Plain C, no Apple or NVIDIA header, no locking of its own:

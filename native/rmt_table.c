@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * RMT v1 allowlist: the Linux RM ioctls the in-process guest ABI accepts today (native/guest_entry.c,
  * nvg_guest_ioctl_abi), each with its exact argument size. Pure data; tests/test_rmt_table.c checks every row against the

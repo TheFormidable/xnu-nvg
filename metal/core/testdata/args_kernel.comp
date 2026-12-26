@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_args (test_args.c): a stand-in for a kernel air2nvvm builds against Binding ABI v2 that reads an
 // argument buffer, so the bindless heap of set 2, MTLArgumentEncoder's layout, useResource and indirect dispatch run on
 // a CPU Vulkan implementation. It reads what the NVuc reads:

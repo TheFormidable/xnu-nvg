@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * nvga_ctl: the A3a check of NVGAControl on the card (K1 boot with nvga=1). macOS user tool, run as root.
  *

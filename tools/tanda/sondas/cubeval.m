@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // cubeval BUNDLE: audit PB7. Reads and writes of cube faces through NVGMetal on the GPU, checked texel by texel:
 // texturecube<access::read> (sampled cube read), texturecube_array<access::read> and <access::read_write> reads, and
 // texturecube_array<access::write> writes. Cube arrays are filled and read back per slice (slice = 6 * array + face).

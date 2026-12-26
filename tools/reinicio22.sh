@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/reinicio22.sh: on the Mac that has reinicio21 installed, build what reinicio22 changes and leave it in
 # build/reinicio22-usb for tools/reinicio22_instalar.sh. No sudo, no GPU, nothing is installed.
 #   new: the four kexts (XnuNvgRM frees the channel group on GSP when its memory reservation fails; NVGFramebuffer

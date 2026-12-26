@@ -1,4 +1,6 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* Adapted from the driver of reference (kexts/NVRM/accel/nvaccel_lock_owner.h). Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
+
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGAccelerator A4, increment 2b: who holds the family's lock, so that a page-off may let go of it to wait for the
  * GPU, and only when that is safe.

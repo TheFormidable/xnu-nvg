@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Live switches: a comparison switch that can be flipped in a running process (WindowServer included) without logging
  * out. On when the environment says NAME=0 at start, or while the file /Users/Shared/xnu-nvg/live/NAME=0 exists
  * (no sudo: touch to turn it on, rm to turn it off). The file is looked at once a second at most. */

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/prueba/comun.sh: shared by corta.sh and dura.sh (sourced). Works from the repository and from the package.
 PRUEBA=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); X=$(cd "$PRUEBA/../.." && pwd)
 TANDA=${NVG_TANDA_DIR:-$X/tools/tanda}

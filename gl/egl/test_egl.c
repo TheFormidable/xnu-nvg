@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of the NVGGL EGL host (nvg_egl.c) against a fake vendor that checks the ABI the way a vendor would. */
 #include "nvg_egl.h"
 #include <stdio.h>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # limite: 300
 # only with dura.sh --cuda, the CUDA libraries built (xnvg cuda) and the OK for the loaded NVGRM
 . "$(dirname "$0")/comun"

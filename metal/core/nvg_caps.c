@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_caps: NVGMetal's capability answers (nvg_caps.h). Claim state from the table AND driver gate on nvg_device_caps. */
 #include "nvg_caps.h"
 #include <stdarg.h>

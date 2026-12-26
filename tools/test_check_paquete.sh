@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/test_check_paquete.sh: tools/check_paquete.sh on fake packages (any OS; the kext symbol check is SKIP off macOS).
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd -P); C=$X/tools/check_paquete.sh

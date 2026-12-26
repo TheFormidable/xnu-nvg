@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGGL E3a probe (macOS): can a CGL context's dispatch table (struct _CGLContextObject.disp, public in the SDK's
  * CGLContext.h) be served by NVIDIA's GL? A CGL context on Apple's software renderer (no GPU work by Apple), an EGL

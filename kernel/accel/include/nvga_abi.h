@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGAccelerator (NVGA) user-client ABI, version 1 (DRAFT, phase A0: designed and tested on the host, nothing loaded).
  * Design: 2508c38b:docs/historico/diseno/NVGA-0-contrato-y-diseno.md.

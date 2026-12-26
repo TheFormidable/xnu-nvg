@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGGL E4b-0: the OpenGL renderer bundle NVGAccelerator names in IOGLBundleName when root chooses it
  * (nvga_ctl publish nvgl). Every symbol Apple's AppleMetalOpenGLRenderer exports is forwarded to Apple's own code

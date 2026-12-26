@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal: visible function tables and function handles (M5, audit 15-dic).
  *
  * NVIDIA's compiler takes one function with no function pointers, so a table is a buffer of 64-bit ids: a function's

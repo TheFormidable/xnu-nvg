@@ -1,5 +1,5 @@
 #!/bin/zsh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Brave lento con GPU: fps y traza de una página con varias configuraciones de Brave, para saber qué capa frena.
 # Brave AISLADO (perfil en /tmp/brave-traza); no toca el de Isaac ni sus ventanas. Usa el cerrojo de la GPU.
 # uso: ~/xnu-nvg/tools/pestanas/traza.sh [URL] [modos="gpu sw gl ganesh sincomp sinvsync"]

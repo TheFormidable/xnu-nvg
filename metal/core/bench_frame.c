@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _GNU_SOURCE
 /* CPU cost per command buffer on WindowServer's path, on the host (Mesa lavapipe: what counts is the relative cost of
  * nvg-core, the GPU work is kept tiny). One frame = what the frontal does for a typical compositor command buffer:

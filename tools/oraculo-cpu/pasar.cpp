@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // pasar <in.bc> <out.bc> <nombre>: deja el NVVM de air2nvvm (kernel) ejecutable en x86: cadenas/cargas/almacenes nv.glv
 // -> GEP/load/store, intrinsecos de hilo -> runtime.cpp; tabla y push quedan en o_table_<nombre> / o_push_<nombre>.
 #include "llvm/IR/Module.h"

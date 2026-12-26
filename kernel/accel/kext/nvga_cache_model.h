@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGAccelerator A4, increment 2b: the decisions of NVGAResource::pageoff (slots 56/57) as a pure model, so that the
  * host test (host/test_cache_model.c) drives every path and order of events that the kext can meet.

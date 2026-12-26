@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # hacer-app-servidor.sh Basalt|PolyStrata DIR_SALIDA: crea la app de doble clic y su .zip. En un Mac.
 set -euo pipefail
 N=$1 OUT=$2; X=$(cd "$(dirname "$0")/../.." && pwd -P); A="$OUT/$N.app"

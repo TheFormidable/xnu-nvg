@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core presentation (NVGMetal package 4, F3): textures over IOSurface planes whose video memory NVGAccelerator
  * owns, and the write holds that keep readers (WindowServer, a capture, a CPU lock, the display pipe) away from a plane
  * until the GPU finished writing it. Design: 2508c38b:docs/historico/diseno/05-iosurface-presentacion.md; kernel side:

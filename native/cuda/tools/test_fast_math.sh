@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # What the tree's CUDA compiler does with floating point, next to what NVIDIA's own compiler does (compared with
 # NVRTC 12.9, which is that compiler, kernel by kernel). With the real clang, after tools/xnvg-cuda setup; no GPU needed.
 #   - nvcc's -use_fast_math is denormals flushed to zero, the approximate division and square root, and the fast

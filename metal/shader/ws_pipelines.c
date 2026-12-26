@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* CPU check of the pipelines WindowServer makes (NVGMetal P10, F4 "D2"): every function of the system's Metal libraries
  * through the same plan NVGMetal runs before it calls the driver (nvg_shader_compute_plan / nvg_shader_render_plan:
  * AIR -> NVVM -> GLVC with the state keys -> NVIDIA's compiler -> NVuc -> the measured S3 state of the bundle's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Boot-args of NVGAccelerator. K1 mode (XnuNvgRM started, boot-arg xnvg >= 1) is the one switch that turns the stack on;
 // what a K1 has validated is then the default, and its boot-arg stays only as an emergency switch (name=0 turns it off).
 // Before 11-dic 2026 each of these needed its own arg: nvga=1 nvgaccel=1 nvgadesk=1 nvgahold=1.

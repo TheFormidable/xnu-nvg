@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of nvg_s3_keycache (no GPU): ids, the cache, the file and its identity. usage: test_s3_keycache <dir> */
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_s3_keycache.h"

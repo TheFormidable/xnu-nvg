@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_render (t_viewports): render_vert.vert's stand-in that also writes [[viewport_array_index]]
 // (gl_ViewportIndex): the instance index picks the viewport. Regenerate test_render_spv.h: sh gen_render_spv.sh
 #version 460

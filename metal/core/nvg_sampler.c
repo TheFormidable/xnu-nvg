@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures package: samplers (MTLSamplerState). MTLSamplerDescriptor is translated here, so the rules are
  * tested on the host; equal descriptors share one VkSampler (counted), released once the GPU is done with it. A mode
  * the device was not created with (anisotropy, mirror-clamp-to-edge, min/max reduction) is refused with the reason,

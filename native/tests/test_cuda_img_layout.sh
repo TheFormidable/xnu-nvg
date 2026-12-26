@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # The CUDA descriptors and constants that phase i of rt_probe writes by hand (native/inproc/rt_probe_cuda_img_abi.h)
 # against NVIDIA's cuda.h: native/tests/test_cuda_img_layout.c only has to compile. The CUDA toolkit's headers are
 # not kept in this repository: NVG_CUDA_INCLUDE, else vendor-local/cuda-sdk/include (tools/cuda-toolkit.sh DIR sdk).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGMetal (M12 phase 2): an execution of an indirect command buffer that kernels encode. One thread per (candidate,
 // slot): the slot's record (metal/core/nvg_icb_gpu.h) becomes the indirect arguments of that candidate (a pipeline, a
 // primitive type, indexed or not), all zero when the slot is not that candidate's. An indexed slot's indices are

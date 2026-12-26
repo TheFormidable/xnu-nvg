@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Tanda final: everything that needs a reboot or a logout, in one go (Isaac 15-dic: one reboot, the other threads are not held).
 #   sudo tools/tanda_final.sh instalar [DIR]   installs every piece found in DIR (default build/final), then: reboot into K1
 #        DIR/nvga/            NVGAccelerator (install_auxkc.sh OUT_DIR)

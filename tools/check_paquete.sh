@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # check_paquete.sh: what made reinicio15 fail, checked before installing or rebooting (minutes, no GPU, no sudo).
 #   tools/check_paquete.sh --fuente      the checkout (any OS, CI): 1) every script with #! is executable in git
 #                                        (reinicio15: 15 scripts left at 644 stopped the install); 2) no script pins

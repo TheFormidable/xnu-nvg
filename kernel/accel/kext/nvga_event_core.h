@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGAccelerator P5 (2508c38b:docs/historico/diseno/NVGA-A4-superficies.md §12): the family's events over the writers' semaphore surfaces, in plain
  * kernel C so that the host test runs it (host/test_nvga_event.c). No Apple or NVIDIA header.

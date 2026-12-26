@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Corpus for the lowering of air.intersect.* / air.intersection_query.* (NVGMetal ray tracing): every kernel changes ONE thing
 // relative to isect_default, so the diff of the AIR shows which operand of the call carries it. Compile with Apple's
 // compiler on the Mac (build_rt_corpus.sh). The reference semantics are in metal/core/README-rt.md.

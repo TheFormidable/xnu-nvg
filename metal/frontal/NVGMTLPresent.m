@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "presentación": IOSurface-backed textures, drawables and presentDrawable, with
  * NVGAccelerator's surfaces and write holds (nvg-core: metal/core/nvg_present.h). This file belongs to that package
  * (NVGMTLInternal.h).

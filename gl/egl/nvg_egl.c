@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * NVGGL EGL host (nvg_egl.h): the libEGL side of the EGL vendor ABI, for NVIDIA's vendor library only. */
 #include "nvg_egl.h"
 #include <stdio.h>

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core render: what nvg_render.c needs from the format table (nvg_core.h), in a unit of its own because nvg_core.h
  * and nvg_device.h both name a struct nvg_region and a struct nvg_texture_desc. */
 #include "nvg_core.h"

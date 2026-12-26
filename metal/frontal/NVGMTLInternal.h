@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, internal: the classes the packages extend with categories in their own files.
  *   NVGMTLTextures.m   textures, samplers, heaps, texture blits, compute setTexture/setSamplerState
  *   NVGMTLRender.m     render pipelines, depth-stencil state, render passes and the render encoder

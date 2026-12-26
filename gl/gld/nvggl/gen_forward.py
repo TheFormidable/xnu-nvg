@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """NVGGL E4b-0: forwarders for every symbol Apple's OpenGL renderer bundle exports.
 
 GLEngine loads the bundle NVGAccelerator names in IOGLBundleName and calls its gld* entry points. NVGGL exports the same

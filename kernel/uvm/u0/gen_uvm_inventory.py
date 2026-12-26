@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """U0 (K-UVM): classify every symbol nvidia-uvm 620.70.06 leaves undefined, for the ukc layer and nv_uvm_interface.
 
   python3 -I gen_uvm_inventory.py OUT/uvm-undefined.txt OUT/uvm-users.txt OGKM_TREE > ogkm-620.70.06-uvm-undefined.csv

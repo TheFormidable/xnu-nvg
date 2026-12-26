@@ -1,4 +1,4 @@
-/* The encoder session (struct nvg_venc) and what nvg_venc*.c share. Apache-2.0. */
+/* The encoder session (struct nvg_venc) and what nvg_venc*.c share. GPL-3.0-only. */
 #ifndef NVG_VENC_PRIV_H
 #define NVG_VENC_PRIV_H
 #include "nvg_video_priv.h"

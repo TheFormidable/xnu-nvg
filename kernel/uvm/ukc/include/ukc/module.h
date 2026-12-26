@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: module surface (linux/module.h, moduleparam.h, init.h, export.h, version.h, utsname.h). nvidia-uvm lives
  * inside NVGRM's kext: module_init/module_exit name the functions NVGRM calls (nvxnu_uvm_start/stop, U2), symbols
  * need no export. Module parameters are read from boot-args as Linux reads them from its command line,

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * nvg-gpu: what NVIDIA's own NVML (libnvidia-ml 620.70.06 behind our trampolines) says about the card, read only.
  * Sensors (temperature, power and its limit, clocks and their maximum, P-state, clock event reasons, fan), use (GPU,
  * memory, encoder, decoder), PCIe link and traffic, VRAM and BAR1, and the processes NVML lists with their VRAM.

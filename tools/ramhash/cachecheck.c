@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Is what RAM holds of macOS's shared library cache still what Apple signed? On 23-dic a page of it went bad in RAM
  * and nobody saw what had been written there. Each file of the cache carries the SHA-256 of all its pages (its code

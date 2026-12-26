@@ -1,7 +1,7 @@
 /* NVGVideo on the GPU: decodes Annex B clips with the real driver (through NVGMetal's runtime) and compares every frame
  * with FFmpeg's framemd5 (gen_corpus.sh writes <clip>.md5): bit-exact decode or FAIL. Also --raw MODE W H FILE for the
  * host: hashes raw NV12/P010 frames the same way, to check this tool's oracle path against FFmpeg without a GPU.
- * usage: nvgvideo_gpu [--runtime PATH] [--dump DIR] [--ref YUV FIRST] CLIP.264|CLIP.265|CLIP.ivf (AV1, VP9) ...   (each clip needs CLIP.md5 next to it)  Apache-2.0. */
+ * usage: nvgvideo_gpu [--runtime PATH] [--dump DIR] [--ref YUV FIRST] CLIP.264|CLIP.265|CLIP.ivf (AV1, VP9) ...   (each clip needs CLIP.md5 next to it)  GPL-3.0-only. */
 #include <dlfcn.h>
 #include <math.h>
 #include <stdio.h>

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_caps: what NVGMetal's MTLDevice announces (package P6). Every answer comes from two places and needs both:
  *   - the claim table metal/caps/nvgmetal-caps.json (nvg_caps_claims.h, written by gen_claims.py): a claim is ON only
  *     after its test passed with NVGMetal on the RTX and the table names that run; PENDING and OFF answer NO;

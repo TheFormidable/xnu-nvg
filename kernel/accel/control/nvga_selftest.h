@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGA fase A3a: the test selectors of NVGAControl (kernel/accel/control), shared by the kext and nvga_ctl. Not part
  * of the NVGA user-client ABI (include/nvga_abi.h): they exist only in the A3a control service, which sits on

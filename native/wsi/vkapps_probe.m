@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * vkapps_probe: G5 on the GPU without installing anything. Opens libnvg_vkapps.dylib as an ICD by path (no Khronos loader,
  * no manifest), makes a VK_EXT_metal_surface surface on a CAMetalLayer, a swapchain, clears each image to its own colour

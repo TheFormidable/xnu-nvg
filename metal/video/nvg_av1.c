@@ -1,4 +1,4 @@
-/* NVGVideo: AV1 sequence/frame header parser. See nvg_av1.h. Apache-2.0. Written from the AV1 bitstream specification. */
+/* NVGVideo: AV1 sequence/frame header parser. See nvg_av1.h. GPL-3.0-only. Written from the AV1 bitstream specification. */
 #include <stdlib.h>
 #include <string.h>
 #include "nvg_av1.h"

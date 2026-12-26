@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Programa de las apps «Basalt» y «PolyStrata» (@MOTOR@): la primera vez baja Python, el código de la rama del fork y el
 # motor de su Release; luego pide un modelo, arranca el servidor local y abre la página. CUDA lo dejó listo arranque.
 M=$(cd "$(dirname "$0")" && pwd -P); RES=$M/../Resources; MOTOR=@MOTOR@

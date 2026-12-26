@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGMetal package 8: turn the bundle build_macos.sh made into a self-contained one, ready for /Library/GPUBundles.
 #   metal/install/make_bundle.sh [--validation] BUILD_OUT [RUNTIME_DIR]
 # BUILD_OUT: the folder build_macos.sh wrote (BUILD_OUT/NVGMetal.bundle). RUNTIME_DIR: the runtime's build folder (the

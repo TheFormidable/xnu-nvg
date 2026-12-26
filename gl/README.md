@@ -14,4 +14,4 @@
 | `egl/`, `cgl/` | adaptación de EGL y CGL |
 | `macos-24H241/` | nombres exportados de `AppleMetalOpenGLRenderer` (134) y GLEngine (20), leídos en el Mac |
 
-Licencia: Apache-2.0. De la referencia solo se leyó la documentación y la estructura como guía; ningún archivo se copió.
+Licencia: GPL-3.0-only. De la referencia solo se leyó la documentación y la estructura como guía; ningún archivo se copió.

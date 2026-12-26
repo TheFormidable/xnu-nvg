@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * libair2nvvm's own test (tools/check_air2nvvm_lib.sh): the AIR file read into memory, translated twice in this one
  * process through air2nvvm_translate (two LLVM contexts, the second must give the same bytes), and the outputs written
  * as the command writes them (prefix.bc, prefix.glvc, prefix.json with its newline) for a byte comparison with it.

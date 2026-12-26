@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * One bus address per page from a DMA segment walker, taking every page a segment covers from that one call. The walker
  * scans the whole contiguous run to size a segment, so asking again for each of its pages is quadratic: 15 GiB pinned

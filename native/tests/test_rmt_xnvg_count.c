@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * xnvg-v1 event count (native/rmt_xnvg.c, rmt_xnvg_count_wait), any host. The kernel side here is a stand-in with the
  * contract of XnuNvgRMT's selector 3 (nvxnu_file_wait_event): 0 when an event is pending, and that return lowers it;

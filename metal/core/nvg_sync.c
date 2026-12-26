@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core synchronization and time (nvg_sync.h). */
 #include "nvg_sync.h"
 #include "nvg_device_internal.h"

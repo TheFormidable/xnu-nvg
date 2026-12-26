@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package 7 "caché de pipelines" (NVGMTLPipelineCache.m): the app's pipeline cache, MTLBinaryArchive,
  * pipeline creation with completion handlers, and the refusals of what links code across libraries (dynamic libraries,
  * linked and binary functions, stitched libraries). The cache itself is C: metal/shader/nvg_shader_cache.h. */

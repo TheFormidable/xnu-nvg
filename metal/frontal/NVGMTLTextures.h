@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "texturas": the classes of textures, samplers and heaps (NVGMTLTextures.m), for the other
  * packages: presentation subclasses NVGMTLTexture for its IOSurface textures, render reads -core for attachments and
  * resolves, arguments reads -core / -gpuResourceID for argument buffers. */

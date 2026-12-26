@@ -1,4 +1,4 @@
-/* NVGVideo's VideoToolbox decoder (BNDL loaded by VTDecoderXPCService). Apache-2.0.
+/* NVGVideo's VideoToolbox decoder (BNDL loaded by VTDecoderXPCService). GPL-3.0-only.
  *
  * The decoder ABI below is declared from the census of 24H241 (../macos-24H241/README.md and the second census in
  * VT-INTEGRACION.md): factory (codecType, allocator, VTVideoDecoderRef *out) -> VTVideoDecoderGetClassID ->

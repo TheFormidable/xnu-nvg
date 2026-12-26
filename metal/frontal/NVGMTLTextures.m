@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "texturas": textures, samplers, heaps, texture blits and the textures and samplers of the
  * compute (and render) encoders. The work is nvg-core's (metal/core: nvg_texture, nvg_texture_blit, nvg_sampler,
  * nvg_heap; README-textures.md); these classes translate Metal's calls and keep the objects alive.

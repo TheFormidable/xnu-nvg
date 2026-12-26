@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: strings, formatting, printk/WARN/BUG/panic, ratelimit, jhash, sort, random, utsname (ukc/string.h,
 // ukc/printk.h, ukc/bitops.h, ukc/module.h). Every routine has a ukc_ name or a Linux-only name, never one the XNU
 // kernel exports (D-K23). Formatting is the kernel's own vsnprintf through nvxnu_kpi_vsnprintf.

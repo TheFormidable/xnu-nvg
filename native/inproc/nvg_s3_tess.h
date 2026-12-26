@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * The SPIR-V of a tessellated pipeline's stages that Metal does not have (metal/docs/03 §5 for the principle: what the proprietary compiler
  * makes it keeps making). A Metal tessellated draw is a vertex function (the evaluation stage) and a fragment function; Vulkan needs a

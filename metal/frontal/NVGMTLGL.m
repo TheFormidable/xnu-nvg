@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal: Apple's OpenGL renderer (GLEngine + AppleMetalOpenGLRenderer) on this device.
  *
  * Apple's GL-on-Metal makes its shaders as Apple function objects that carry GL IR (bitcodeType 1) and, once

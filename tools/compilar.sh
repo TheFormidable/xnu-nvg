@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # compilar.sh: from a fresh clone to an installable package in one command, on any Intel Mac (macOS 15, no GPU needed,
 # nothing installed in the system). It assumes no particular machine: no user name, no fixed folders, no keys.
 #   tools/compilar.sh [VERSIÓN]

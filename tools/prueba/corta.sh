@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/prueba/corta.sh [OUT]: the quick test (about 5 min), for any user ("sudo xnvg comprobar" runs it). No sudo, nothing
 # compiled on a package install, no apps opened; the screen sleeps 5 s. One "CHECK PASS|FAIL|SKIP ..." line per check,
 # last line "RESULTADO: ..."; exit 0 = TODO BIEN, 1 = a FAIL, 3 = the GPU is in use. Results in ~/xnvg-prueba.

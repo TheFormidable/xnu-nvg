@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* CPU-only method census: load NVGMetal's Mach-O, not an accelerator/device.
  * A missing SPI on an independently implemented buffer class must fail this gate.
  * Presence is not proof that tiled texture creation is supported. */

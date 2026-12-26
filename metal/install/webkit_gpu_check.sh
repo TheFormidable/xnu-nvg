@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # webkit_gpu_check.sh [minutos]   (sin sudo, solo lee) - ¿puede el proceso gráfico de WebKit (Safari, Tauri) usar NVGMetal?
 # Abre antes la app (Strata) y ejecuta esto: cuenta los rechazos del sandbox y dice si la copia para Safari está puesta.
 set -u

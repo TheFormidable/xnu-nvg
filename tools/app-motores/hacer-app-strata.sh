@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # hacer-app-strata.sh DIR_SALIDA: crea «Strata CUDA.app» (arranque + instalar-strata.sh) y su .zip. En un Mac.
 set -euo pipefail
 OUT=$1; X=$(cd "$(dirname "$0")/../.." && pwd -P); A="$OUT/Strata CUDA.app"

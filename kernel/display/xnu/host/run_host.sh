@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGDisplay D1 host harness: build NVIDIA's NVKMS core (unmodified, its own compile lines from D0 with the kernel
 # code-model flags dropped) for the host, link it with the display layer, NVGRM's pthread nvxnu_kpi stand-in and
 # test_nvgd.c, and run it. The layer and the test run under ASan/UBSan/LSan.

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_args BUNDLE METALLIB [SERVICE] [--tier2]: NVGMetal's package "argumentos" probe on the GPU, through public
  * Metal only (like nvgmetal_compute). Loads NVGMetal.bundle by path and makes NVGMTLDevice on SERVICE (default
  * NVGAccelerator); with BUNDLE "-" it runs on MTLCreateSystemDefaultDevice() instead (the reference: Apple's driver).

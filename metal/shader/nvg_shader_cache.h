@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGMetal's pipeline cache (package 7): what nvg_shader made for one stage (the NVuc NVIDIA's compiler gave, and the
  * reflection the pipeline needs), filed under a key that hashes everything the result depends on, so a stage that was

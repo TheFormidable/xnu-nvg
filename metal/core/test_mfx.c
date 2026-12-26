@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of the MetalFX -> NGX translation (nvg_mfx.c). No GPU, no NGX: the caps fixture is the optimal-settings
  * table NGX 620.70.06 returned on the RTX 5050 for 1920x1080 (tools/cuinit/runs/s148-ngx3a..e/probe.log, 20 identical runs). */
 #include "nvg_mfx.h"

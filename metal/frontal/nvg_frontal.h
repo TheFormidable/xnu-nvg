@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, C side of the device's start: the runtime (NGI), the device (nvg_device), NVIDIA's compiler,
  * NVGMetal's shader compiler (nvg_shader) and the S3 pipeline context, opened together or not at all. Split from the
  * Objective-C so no translation unit needs both nvg_api.h and nvg_shader.h (their tag names overlap). */

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core render (nvg_render.h). */
 #include <math.h>
 #include "nvg_render.h"

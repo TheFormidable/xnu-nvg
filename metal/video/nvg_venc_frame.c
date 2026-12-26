@@ -1,4 +1,4 @@
-/* NVGVideo: one frame: references, per-codec picture info, rate control, submission. Apache-2.0. */
+/* NVGVideo: one frame: references, per-codec picture info, rate control, submission. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_venc_priv.h"
 

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * nvga_ctl publish [nvgmetal|applegl|nvgl]
  *     A6 (2508c38b:docs/historico/diseno/NVGA-A6-publicacion.md §6): what NVGAccelerator publishes for WindowServer, read from ioreg, without

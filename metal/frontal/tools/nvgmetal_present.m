@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_present BUNDLE [SERVICE] [--frames N] [--no-window]: NVGMetal's F3 probe (presentation) on the GPU, as a Metal
  * application sees the device, public Metal, IOSurface and AppKit calls only. Loads NVGMetal.bundle by path (nothing
  * installed), makes NVGMTLDevice on the accelerator service SERVICE (default NVGAccelerator) and checks every byte:

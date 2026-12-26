@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc host tests (K-UVM U1): the Linux API surface nvidia-uvm uses, implemented by ukc over nvxnu_kpi.h, run on the
 // pthread stand-in (kernel/xnu/host/nvxnu_kpi_host.c) under ASan and UBSan. This file sees only ukc's headers, as
 // nvidia-uvm does; results go out through ukc_host_fail/ukc_host_note (host/ukc_kpi_host.c).

@@ -260,6 +260,8 @@ void NVGFramebuffer::publishAudio()
         nvgfb_timing_limits(fD, &maxClk, &maxHz);
         IODisplayTimingRangeV1 r;
         bzero(&r, sizeof r);
+        /* Timing range values adapted from the driver of reference (kexts/NVRMFB/fb/nvrm-fb.cpp).
+         * Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
         r.minPixelClock = 25000000ull; r.maxPixelClock = maxClk ? maxClk : 600000000ull;
         r.supportedSyncFlags = kIORangeSupportsSeparateSyncs; r.supportedSignalConfigs = kIODigitalSignal;
         r.minFrameRate = 23; r.maxFrameRate = maxHz ? maxHz : 240; r.minLineRate = 10000; r.maxLineRate = 1000000;

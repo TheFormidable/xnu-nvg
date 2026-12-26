@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/tanda/60-gl.sh RESULTS_DIR: NVIDIA's GL (NVGGL) in the single-reboot batch. No sudo, no window, under 5 min.
 # CHECK lines (tools/tanda/README.md): published, glff (Firefox-like offscreen: MSAA + IOSurface texture), gl_legacy
 # (Chess's 2.1 fixed function, offscreen, at Chess's size), and read-only: Chess crash reports and NVGGL FAILs this boot,

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGGL E4b-0 on a K1 (NVGA >= 0.6.31, Metal armed), the whole run in one command, from a checkout of this tree:
 #   gl/gld/nvggl/k1_nvggl.sh
 # 1. builds NVGGL.bundle, gld_spy_probe and nvggl_publish (no root); 2. installs the bundle in /Library/GPUBundles

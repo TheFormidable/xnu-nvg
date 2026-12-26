@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* B5 (device rebuild): the facade keeps the app's old CPU range between the old memory's end and the rebind
  * (vfd nvg_vfd_cpu_hold), the rebind replaces that reservation and a later one replaces the alias in place. The alias
  * itself exists on the Mac only (mach_vm_remap): on Linux the reservation's rules are checked and the rebind answers 5. */

@@ -15,7 +15,7 @@
  * Every user call runs in the calling thread, bracketed by ukc_task_enter_user: current is a task with the calling
  * process's mm and credentials, as an ioctl on Linux runs in the caller.
  *
- * Built with nvidia.ko's flags against ukc (kernel/uvm/ukc/build_uvm_ukc.sh). SPDX-License-Identifier: Apache-2.0
+ * Built with nvidia.ko's flags against ukc (kernel/uvm/ukc/build_uvm_ukc.sh). SPDX-License-Identifier: GPL-3.0-only
  */
 #include "os-interface.h"
 #include "nv-linux.h"

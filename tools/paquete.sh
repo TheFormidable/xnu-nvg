@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # paquete.sh: turn a validated tanda (build/reinicioN-usb, as tools/tanda_final.sh installs it) into what a user downloads.
 #   tools/paquete.sh DIR [VERSION]   (on the Mac, no sudo) -> build/paquete/
 #     xnu-nvg-VERSION.tar.gz   tar -xzf ... && cd xnu-nvg-VERSION && sudo ./instalar.command

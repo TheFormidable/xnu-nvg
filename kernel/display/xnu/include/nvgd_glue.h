@@ -3,7 +3,7 @@
  * rule as kernel/xnu/include/nvxnu_glue.h, D-K19). The IOKit classes in kernel/display/xnu/kpi include this file and
  * Kernel.framework, never an NVIDIA header.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #ifndef NVGD_GLUE_H
 #define NVGD_GLUE_H

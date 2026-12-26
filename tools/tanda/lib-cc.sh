@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/tanda/lib-cc.sh (sourced): tanda_cc NAME OUT puts the program NAME at OUT: the built one of NVG_PRUEBA_BIN (the
 # package: a user's Mac has no compiler), else compiled here. The one list of build commands is tools/prueba/compilar.sh.
 NVG_LIBCC_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

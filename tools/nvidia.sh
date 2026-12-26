@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # nvidia.sh: the published package carries nothing of NVIDIA's driver; each user's Mac takes it from NVIDIA's own .run.
 #   tools/nvidia.sh quitar DIR [VERSION]   (build, paquete.sh) takes NVIDIA's libraries, firmware and their signed
 #       twins (*.nvgx) out of the tanda DIR and writes DIR/NVIDIA.sha256 ("sha256  path" of each) and DIR/NVIDIA.env

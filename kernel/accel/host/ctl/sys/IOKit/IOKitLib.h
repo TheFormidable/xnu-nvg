@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test only (host/ctl): the part of IOKit nvga_ctl uses. Services, user clients and the registry are the fake
  * machine of fake_mac.c, whose NVGAccelerator calls the real NVGA core (src/nvga_core.c). */
 #ifndef NVGA_FAKE_IOKIT_H

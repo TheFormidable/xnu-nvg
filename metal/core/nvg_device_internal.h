@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core device layer, internal: the types and helpers nvg_device.c shares with the other files of nvg-core that
  * extend the device (textures, render, sync, presentation, arguments). Not for the frontal: it uses nvg_device.h.
  *

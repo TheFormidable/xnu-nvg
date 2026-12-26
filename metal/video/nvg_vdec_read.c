@@ -1,4 +1,4 @@
-/* NVGVideo: reading a decoded frame back (copy, or into imported host pages). Apache-2.0. */
+/* NVGVideo: reading a decoded frame back (copy, or into imported host pages). GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_vdec_priv.h"
 

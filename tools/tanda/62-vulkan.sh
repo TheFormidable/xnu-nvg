@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/tanda/62-vulkan.sh OUT: Vulkan apps (the installed libnvg_vkapps, offscreen, pixels checked), Smooth Motion through
 # the Khronos loader (presented frames counted) and Vulkan Video decode of the corpus clips. No sudo, < 5 min (Smooth Motion shows one short window).
 set -u

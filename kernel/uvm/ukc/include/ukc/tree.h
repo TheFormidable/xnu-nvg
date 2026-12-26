@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: red-black trees (linux/rbtree.h) and radix trees (linux/radix-tree.h). src/ukc_rbtree.c, src/ukc_radix.c.
  * Own implementations of the documented API: the caller links a node with rb_link_node, then rb_insert_color
  * rebalances; rb_erase removes. The colour lives in the low bit of the parent pointer, as the API's RB_EMPTY_NODE

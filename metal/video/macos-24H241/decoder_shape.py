@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # The shape of an Apple VideoToolbox decoder plug-in, measured (no code copied): the CMFactoryFunction's arguments
 # (registers it reads before CMDerivedObjectCreate) and, from the vtable it hands CMDerivedObjectCreate, which slots of
 # CMBaseClass and of the decoder class are filled. Uses otool, nm and dyld_info (x86_64 slice).

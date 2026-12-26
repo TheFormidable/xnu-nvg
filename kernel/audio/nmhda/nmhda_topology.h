@@ -1,3 +1,4 @@
+// Copied from the driver of reference (commit 9b26f25). Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only
 #ifndef NMHDA_TOPOLOGY_H
 #define NMHDA_TOPOLOGY_H
 #include <stdint.h>

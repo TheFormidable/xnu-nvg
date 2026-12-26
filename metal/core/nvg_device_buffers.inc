@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_device.c, part: buffers. Included by nvg_device.c only, in this place: it shares that file's static helpers. */
 /* ---- buffers ------------------------------------------------------------------------------------------------------- */
 static uint32_t args_null_writes(struct nvg_device *d, VkDescriptorSet set, VkWriteDescriptorSet w[3],

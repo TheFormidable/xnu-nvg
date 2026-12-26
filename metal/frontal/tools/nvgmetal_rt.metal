@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // nvgmetal_rt's shader (phase 2: it needs the AIR -> NVVM translation of air.intersect.*): one ray per thread against a
 // triangle at z = 0 that covers (0, 0) and not (3, 0); thread i casts from x = 3 when odd, else x = 0, straight down.
 #include <metal_stdlib>

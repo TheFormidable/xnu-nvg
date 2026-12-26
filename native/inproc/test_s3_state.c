@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of the S3 state words that follow what a pipeline uses (nvg_s3_blob.h nvg_s3_state_compute_used,
  * nvg_s3_state_graphics_used) against every driver export of NVGMetal's layouts: pb41 (otex, oimg, oheap, nvgl, nvgls,
  * donor, otab, ostor, gdonor) and pb42 (19 compute and 7 fragment variants), as tools/s3_states.py listed them (the

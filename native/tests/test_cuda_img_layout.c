@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* native/inproc/rt_probe_cuda_img_abi.h against NVIDIA's cuda.h, at compile time: phase i of rt_probe fills CUDA's
  * descriptors through structures written by hand, and a size, an offset or a constant that is not NVIDIA's would send
  * the driver something else on the card. A difference does not compile; nothing here is linked or run

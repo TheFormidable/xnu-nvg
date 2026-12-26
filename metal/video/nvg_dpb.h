@@ -1,6 +1,6 @@
 /* NVGVideo: decoded picture buffer management for H.264 (frame pictures) and HEVC: picture order count, reference marking
  * (sliding window, MMCO; RPS), the slots of the Vulkan DPB image array and the output (bumping) order. Pure C11, no Vulkan:
- * the backend turns what this returns into VkVideoReferenceSlotInfoKHR and the Std reference infos. Apache-2.0.
+ * the backend turns what this returns into VkVideoReferenceSlotInfoKHR and the Std reference infos. GPL-3.0-only.
  *
  * A slot is the layer of the DPB image array a picture lives in. It stays occupied while the picture is a reference, still
  * waits for output, or the backend holds it (nvg_dpb_hold: an output picture being copied out by the GPU). */

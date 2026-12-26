@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Reused from the reference driver tools/test_layout_pure.cpp (reference-driver 7ae653db), written in this project
    (b89174fd, 090d57f4); run by kernel/accel/host/run_host.sh against kernel/accel/reuse/nvrm_layout_pure.h. NVGA keeps every
    arm on the pure part; it drops only the last group (the reference driver carries three copies of the header, NVGA one). The arms that

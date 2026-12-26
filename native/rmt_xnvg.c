@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * RMT adapter xnvg-v1 (K1, 2508c38b:docs/historico/diseno/K1-primer-arranque.md): the RMT operations over our own kernel, NVGRM
  * (kernel/xnu: NVIDIA's RM 620.70.06 + the XNU layer + the XnuNvgRMT user client). The only RMT adapter (legacy-v0 removed 19-dic, PC4)

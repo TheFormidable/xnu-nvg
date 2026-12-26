@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGMetal's composite probe (nvgmetal_composite.m): what Core Animation's compositor asks of a render encoder, in
 // the small. A quad (positions and texture coordinates in a vertex buffer, read by vertex_id) placed by a scale and
 // offset in setVertexBytes; a fragment that returns a premultiplied color from setFragmentBytes, and one that samples a

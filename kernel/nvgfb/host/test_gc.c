@@ -1,6 +1,6 @@
 /*
  * Host unit tests for NVGFramebuffer's gamma, cursor and scanout reserve (nvgfb_gc).
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * What this proves: the ramps, the LUT surface layout, the cursor plane and the requests built against the official
  * selected OGKM KAPI, with a recording test double. It does NOT prove anything about the display engine.

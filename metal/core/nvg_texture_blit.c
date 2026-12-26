@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures package: blits that involve textures, generateMipmaps, and the compute encoder's textures and
  * samplers (nvg_texture.h, nvg_texture_ext.h). Each blit is a barrier point of its own (nvg_hz): copies read in
  * TRANSFER_SRC and write in TRANSFER_DST; shader access is GENERAL. A refused blit records the reason in the command

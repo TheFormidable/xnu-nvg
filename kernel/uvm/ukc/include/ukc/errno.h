@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: Linux errno numbers (x86_64 ABI values; nvidia-uvm returns them negated, and the XnuNvgUVM user client passes
  * them through unchanged to the guest, which speaks Linux). */
 #ifndef UKC_ERRNO_H

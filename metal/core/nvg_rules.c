@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Formats and F0 rules of nvg-core: what NVGMetal answers for a descriptor before any driver call.
  * Every file-scope name carries the nvg_ prefix: the Metal plugin compiles this file inside its single translation unit. */
 #include "nvg_core.h"

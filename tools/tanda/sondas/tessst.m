@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // tessst BUNDLE: M43 on the GPU. Post-tessellation vertex functions (quad patches, 4 of them) that store to device
 // memory only (st), load and store it (rst), write a storage texture (ss) or only read one (sl): the evaluation stages
 // whose S3 state pb50 measured (k1-results/m43t-20261220). Every value and every pixel is checked. Ends with TESSST PASS|FAIL.

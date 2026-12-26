@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Provenance: NVGA A8 (2508c38b:docs/historico/diseno/NVGA-A8-sala-limpia.md), written from the clean-room specification only.
  *
  * The IOKit results that NVGA's pure C cores of A8 answer with (nvga_fam_pixconv, nvga_fam_rmc). The specification

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 — ver pix_eval.h */
+/* SPDX-License-Identifier: GPL-3.0-only — ver pix_eval.h */
 #include "pix_eval.h"
 #include <stdio.h>
 #include <string.h>

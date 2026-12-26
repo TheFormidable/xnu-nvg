@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // CPU runtime: one threadgroup at a time, a fiber per thread
 #include <ucontext.h>
 #include <cstdio>

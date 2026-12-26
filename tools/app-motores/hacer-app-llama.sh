@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # hacer-app-llama.sh LLAMA_CPP_SRC CHAT_HTML DIR_SALIDA: compila llama-server (toolkit ya montado, el de XNU_NVG_VENDOR_ROOT)
 # y crea llama.cpp.app y su .zip. JOBS=2 por defecto.
 set -euo pipefail

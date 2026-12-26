@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * test_nvggl.sh: stands in for AppleMetalOpenGLRenderer. The entry points the test calls have more arguments than
  * registers (stack words), vector arguments and pointer outputs, so a forwarder that dropped or reordered anything shows.
  * Every other exported name comes from fake_rest.c (generated), except gldTestObject, left out on purpose. */

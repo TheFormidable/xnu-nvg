@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: address spaces, user memory access and I/O mappings (ukc/mm.h, ukc/uaccess.h).
 //
 // One mm_struct per XNU process that calls into nvidia-uvm, found by the process identity the XnuNvgUVM glue passes

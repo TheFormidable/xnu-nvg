@@ -1,7 +1,7 @@
 /* Brillo del monitor por DDC/CI (VCP 0x10) con la API pública IOI2C: lo lee, lo cambia 4 s y lo restaura.
  *   brillo ver : solo mira si macOS ve el bus (no envía nada al monitor)
  *   brillo     : la prueba
- * SPDX-License-Identifier: Apache-2.0 */
+ * SPDX-License-Identifier: GPL-3.0-only */
 #include <IOKit/IOKitLib.h>
 #include <IOKit/graphics/IOGraphicsLib.h>
 #include <IOKit/i2c/IOI2CInterface.h>

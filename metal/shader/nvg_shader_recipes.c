@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal D1: the journal of an app's stage recipes (nvg_shader_recipes.h). */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE

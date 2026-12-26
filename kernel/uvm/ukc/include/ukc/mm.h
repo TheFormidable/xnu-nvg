@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: pages, address spaces and mappings (linux/mm.h, mm_types.h, gfp.h, highmem.h, vmalloc.h, pagemap.h,
  * sched/mm.h, io.h, asm/page.h, asm/pgtable.h). src/ukc_page.c (pages, vmalloc, vmap), src/ukc_mm.c.
  *

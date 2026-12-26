@@ -1,0 +1,34 @@
+xnu-nvg
+Copyright (C) 2026 TheFormidable
+GNU General Public License v3.0 only (SPDX: GPL-3.0-only). Text: LICENSE.
+Source code of every distributed version: https://github.com/theformidable/xnu-nvg (the tag or commit of that version).
+
+Trademark notice
+NVIDIA, GeForce, CUDA and related marks are trademarks or registered trademarks of NVIDIA Corporation in the United
+States and other countries. Apple, macOS and Metal are trademarks of Apple Inc. xnu-nvg is an independent,
+community-developed project. It is not affiliated with, endorsed by, sponsored by or certified by NVIDIA Corporation
+or Apple Inc. Trademarks are used only to identify the products this project is designed to work with.
+
+Earlier copies
+Files published before 26 December 2026 with an Apache-2.0 header keep that licence in the copies already obtained.
+
+Third-party code in this repository
+1. NullMoth NVIDIA driver for macOS ("the driver of reference"), Copyright (C) 2026 NullMoth Systems and contributors,
+   GPL-3.0-only (commit 9b26f25). Releases up to and including 3.4.1 were published under PolyForm Noncommercial 1.0.0.
+   The files that still carry copied or adapted code are category C in docs/PROCEDENCIA.md and keep their notice.
+2. metal2vulkan translator, Copyright (C) Anees Iqbal, with modifications by NullMoth Systems,
+   LGPL-3.0-or-later (conveyed here under GPL-3.0): shader/nvvm_graphics/air2nvvm/src/imageblock.cpp (method translated
+   to LLVM IR) and lower_simd.cpp (lane layout of the matrix multiply).
+3. anime.js, Copyright (c) 2025 Julian Garnier, MIT: site/vendor/ (LICENSES/anime-MIT.txt).
+4. research/webgl/ holds shaders captured from third-party web pages (and their Metal translations) with no licence.
+   They are not covered by the licence of this repository.
+
+Not in this repository
+NVIDIA's proprietary libraries and GSP firmware stay under NVIDIA's licence. Neither the repository nor the package
+carries them: the user's Mac takes them, unmodified, from NVIDIA's own .run (tools/nvidia.sh).
+NVIDIA's open GPU kernel modules (MIT / GPL-2.0) are fetched at build time; the package carries kexts compiled from them,
+the display one with the patch in kernel/display/patches/. See THIRD-PARTY.md.
+
+Additional permission
+LICENSES/EXCEPCION-NVIDIA.md is a DRAFT under review. It is NOT granted and applies to no file. When it is granted it
+will cover only files of this project's own copyright, never the category C files of docs/PROCEDENCIA.md.

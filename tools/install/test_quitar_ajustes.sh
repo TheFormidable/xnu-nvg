@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # "xnvg quitar" and "xnvg ajustes" on a simulated Mac: /Library and /usr/local moved to a temp folder, stub installers.
 set -u
 X=$(cd "$(dirname "$0")/../.." && pwd -P); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

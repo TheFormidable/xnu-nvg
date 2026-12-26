@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: red-black trees (ukc/tree.h). The textbook algorithm (insert fix-up by recolouring and rotations, delete
 // fix-up of the doubly black node), with the colour in bit 0 of the parent word: 0 red, 1 black.
 #include "ukc_internal.h"

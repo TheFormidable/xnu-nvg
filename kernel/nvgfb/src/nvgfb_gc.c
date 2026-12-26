@@ -1,6 +1,6 @@
 /*
  * NVGFramebuffer: gamma (output LUT), hardware cursor and scanout reserve. See nvgfb_gc.h.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "nvgfb_gc.h"
 #include "nvgfb_cursor_scale.h"

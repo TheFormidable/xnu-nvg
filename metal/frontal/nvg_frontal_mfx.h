@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal: MetalFX temporal scaler -> DLSS SR/DLAA, the C side (nvg_mfx.h decides, nvg_ngx.h runs). The
  * Objective-C (NVGMTLMetalFX.m) cannot include nvg_mfx.h next to nvg_device.h (each has a struct nvg_region), so it
  * speaks to this header only. */

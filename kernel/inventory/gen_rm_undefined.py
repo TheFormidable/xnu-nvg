@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """K0c: the exact symbols NVIDIA's RM needs from the OS layer, from a real build of nv-kernel.o (pista K).
 
   make -C OGKM_TREE/src/nvidia -j$(nproc)            # NVIDIA's own build of the OS-independent RM, unmodified

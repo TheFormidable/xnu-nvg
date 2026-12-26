@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test (no GPU) of nvg_s3_pipeline.c's graphics create info: a fake driver behind vkGetDeviceProcAddr records the
  * pNext chain of every vkCreateGraphicsPipelines. NVGMetal's pipelines use dynamic rendering (renderPass
  * VK_NULL_HANDLE + VkPipelineRenderingCreateInfo in pNext): the donation (behind the capture flags) and the creation

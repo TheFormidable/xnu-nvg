@@ -1,4 +1,5 @@
 #!/bin/bash
+# Copied from the driver of reference (commit 9b26f25). Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only
 # build.sh <Lilu DEBUG kext (its Contents/Resources holds the SDK)> <MacKernelSDK checkout> <out dir>  ->  <out>/NMHDA.kext
 # Lilu plugins build against acidanthera's MacKernelSDK (BSD-3), not Apple's Kernel.framework headers.
 set -euo pipefail

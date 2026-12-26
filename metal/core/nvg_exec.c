@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core execution model, first slice: resource ids, hazard tracking and the device allocator (nvg_exec.h). */
 #include "nvg_exec.h"
 #include <stdlib.h>

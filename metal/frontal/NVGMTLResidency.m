@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* MTLResidencySet (macOS 15): the set Apple's apps and engines make to say which allocations the GPU needs.
  *
  * On this device every allocation is resident while it exists (the Vulkan driver pages local memory itself when

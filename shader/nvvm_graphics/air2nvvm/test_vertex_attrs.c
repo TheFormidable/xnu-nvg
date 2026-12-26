@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * air2nvvm_vertex_attributes (MTLFunction vertexAttributes / stageInputAttributes, SEL-001) on the fixtures:
  * a vertex function with five [[attribute(n)]] inputs, a post-tessellation vertex function's control point field, a
  * kernel's [[stage_in]] and a function with none. tools/check_vertex_attributes.sh builds and runs it.

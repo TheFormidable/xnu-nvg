@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Package P6 (capabilities): nothing NVGMetal announces is invented.
  *   1. The table as shipped: a claim answers YES only when the table says ON with an evidence run. Today none is ON,
  *      so every family, Tier 2, read-write textures, MSAA 2/4/8 and BC answer NO on a device that has everything.

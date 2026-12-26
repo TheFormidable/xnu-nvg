@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Stage 149: xnu-nvg's own NVML (libnvidia-ml.so.1 for the guest), written from the public NVML ABI (nvml.h,
  * 620.70.06) and the reviewed behaviour of NVIDIA's libnvidia-ml.so.620.70.06 (docs: cuda-analisis/nvml). It is

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # toolchain.sh: the build tools in vendor-local/toolchain, with no Homebrew, MacPorts or sudo: LLVM 20.1.8 (headers and
 # static libraries, for air2nvvm), static zstd, xz, cmake, ccache and Python 3.12, prebuilt from conda-forge through micromamba
 # (pinned by version and SHA-256). Downloaded once (~170 MB). Source it: ". tools/toolchain.sh" sets PATH and LLVM_CONFIG.

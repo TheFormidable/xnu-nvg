@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of nvg_s3_twin (native/tests/test_s3_blob.sh): the twins of pb24 build, refuse bad specs, and (when spirv-val is
  * on PATH, which CI does not require) validate as Vulkan 1.0 SPIR-V. */
 #include "nvg_s3_twin.h"

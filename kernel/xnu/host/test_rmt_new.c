@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of src/nvxnu_rmt_new.c: every row of the order in include/nvxnu_rmt_new.h, and that the probe NVGA's start
  * sends (every parameter NULL) is BAD_ARGUMENT in every service state. Exit 0 when every check passed.
  */

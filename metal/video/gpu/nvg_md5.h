@@ -1,4 +1,4 @@
-/* MD5 (RFC 1321), only to compare decoded frames with FFmpeg's framemd5. Apache-2.0. */
+/* MD5 (RFC 1321), only to compare decoded frames with FFmpeg's framemd5. GPL-3.0-only. */
 #ifndef NVG_MD5_H
 #define NVG_MD5_H
 #include <stddef.h>

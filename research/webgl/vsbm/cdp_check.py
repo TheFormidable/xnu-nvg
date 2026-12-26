@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # G4 check without eyes: on a Chromium browser started with --remote-debugging-port=PORT, open URL, wait WAIT_S, then
 # print the WebGL 1/2 renderer (WEBGL_debug_renderer_info), the page's text (VSBM shows its fps there), how many frames
 # the page drew in 5 s (requestAnimationFrame), and save a screenshot (CDP draws it from the compositor: no screen

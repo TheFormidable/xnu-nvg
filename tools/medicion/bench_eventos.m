@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // bench_eventos: latencia y CPU de esperar a la GPU de cuatro maneras, con command buffers vacíos y con uno pequeño:
 // waitUntilCompleted, addCompletedHandler, MTLSharedEvent con notifyListener y sondeo de signaledValue.
 // Mide lo que NVG_DONE_SPIN_US (el giro corto antes de dormir) decide: lánzalo también con NVG_DONE_SPIN_US=0 para comparar.

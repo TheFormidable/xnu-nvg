@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGMetal package 8: put a self-contained NVGMetal.bundle (make_bundle.sh) in /Library/GPUBundles, take it away, and
 # put back what was there before. Every change is undoable: nothing is deleted, what leaves /Library/GPUBundles goes to a
 # backup folder that carries its own restore.sh.

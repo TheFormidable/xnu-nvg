@@ -1,4 +1,4 @@
-/* NVGFramebuffer: HDR capability of the sink from its EDID (nvgfb_hdr.h). SPDX-License-Identifier: Apache-2.0 */
+/* NVGFramebuffer: HDR capability of the sink from its EDID (nvgfb_hdr.h). SPDX-License-Identifier: GPL-3.0-only */
 #include "nvgfb_hdr.h"
 #ifdef KERNEL
 #include <sys/systm.h>

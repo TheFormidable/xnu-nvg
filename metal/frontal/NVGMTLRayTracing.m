@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, ray tracing (package "rt", nvg_rt.h, metal/core/README-rt.md):
  *   MTLAccelerationStructure, MTLAccelerationStructureCommandEncoder (build, refit, copy, compacted size, copy and compact),
  *   -[MTLDevice accelerationStructureSizesWithDescriptor:], newAccelerationStructureWithSize:/WithDescriptor:,

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_reflect BUNDLE [SERVICE]: reflection and object answers engines read before they draw, on NVGMetal.bundle
  * loaded by path (nothing installed). Rows of docs/COMPORTAMIENTOS-REFERENCIA.md:
  *   SEL-001  vertexAttributes of a vertex function with 3 [[attribute(n)]] inputs: 3 objects, indices and types;

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGAccelerator A5: the display side of the nvga core's backend. See nvga_present_core.h and
  * 2508c38b:docs/historico/diseno/NVGA-A5-pantalla.md. Plain C, host-tested (host/test_nvga_present.c).

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_device.c, part: B5: rebuild after a device loss. Included by nvg_device.c only, in this place: it shares that file's static helpers. */
 /* ---- B5: rebuild after a device loss (nvg_device.h) ------------------------------------------------------------------ */
 void nvg_dev_ext_rebuild(struct nvg_device *d, int slot, int (*can)(struct nvg_device *, void *, char *, size_t),

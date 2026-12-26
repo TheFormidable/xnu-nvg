@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * nvg_caps_dump: what NVIDIA's proprietary Vulkan driver offers through the in-process facade, read-only.
  *

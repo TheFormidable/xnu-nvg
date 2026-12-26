@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_rt (test_rt.c): a stand-in for a kernel that casts rays with ray queries against acceleration
 // structures built through nvg_rt. It reads what an air2nvvm kernel reads (Binding ABI v2): [[buffer(n)]] = entry n of
 // the address table (set 0 binding 640), the 12 push words. The acceleration structure is the u64 in entry 0, the

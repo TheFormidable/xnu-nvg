@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # xnvg-cuda: compilar programas CUDA en este Mac (Intel, con una NVIDIA bajo xnu-nvg) sin cambiar su código.
 # NVIDIA no publica CUDA para macOS. Aquí el compilador es clang (LLVM) contra un árbol de toolkit propio: las cabeceras
 # de CUDA 12.9 y, detrás de nuestros .dylib, las librerías de NVIDIA para Linux sin modificar. docs/OTROS-MOTORES.md

@@ -1,4 +1,4 @@
-/* NVGVideo: the driver, its codec capabilities and the device. Apache-2.0. */
+/* NVGVideo: the driver, its codec capabilities and the device. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_vdec_priv.h"
 

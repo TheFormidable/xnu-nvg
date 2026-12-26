@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # xnvg: un solo comando para instalar, comprobar y quitar xnu-nvg.
 #   xnvg                     igual que "xnvg estado"
 #   xnvg estado              diagnóstico legible sin sudo: OK / AVISO / FALLO por línea y qué hacer

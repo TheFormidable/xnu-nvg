@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 -- see nvga_gamma_core.h */
+/* SPDX-License-Identifier: GPL-3.0-only -- see nvga_gamma_core.h */
 #include "nvga_gamma_core.h"
 
 static void put32(uint8_t *p, uint32_t v) { for (unsigned i = 0; i < 4; i++) p[i] = (uint8_t) (v >> (8 * i)); }

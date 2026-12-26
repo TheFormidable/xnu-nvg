@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGGL: the EGL vendor ABI that libEGL_nvidia.so's __egl_Main speaks (libglvnd's libeglabi.h, ABI 0.2), declared
  * here from its published layout so that this tree needs no EGL or glvnd headers. NVGGL plays the part of libEGL

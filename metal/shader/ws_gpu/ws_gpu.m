@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ws_gpu: WindowServer's pipelines (QuartzCore, SkyLight, CoreImage of the running macOS) on the GPU, through the
  * NVGMetal device of this K1: the jobs of ws_gpu_jobs.py (the same functions, function constants, render states and
  * vertex candidates as the CPU check ws_pipelines.py). Each job: the pipeline (AIR -> NVVM -> NVIDIA's compiler -> S3 ->

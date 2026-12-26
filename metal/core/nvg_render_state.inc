@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_render.c, part: encoder state and the state saved for indirect command buffers. Included by nvg_render.c only, in this place: it shares that file's static helpers. */
 /* ---- state -------------------------------------------------------------------------------------------------------------- */
 void nvg_render_set_pipeline(struct nvg_cmd *c, struct nvg_render_pipeline *p)

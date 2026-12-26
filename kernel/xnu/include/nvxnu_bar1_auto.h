@@ -1,7 +1,7 @@
 /*
  * nvxnu_bar1_auto.h: where BAR1 goes when no xnvgbar1=<base> names the place, as pure logic (no kernel call), so
  * host/test_bar1_auto.c runs the same code as the kext.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Written from ACPI 6.5 6.4.3.5.1 (QWord Address Space Descriptor) and 6.4.2/6.4.3 (small and large resource items).
  * Behaviour guide: the reference driver's BAR1 placement (host bridge _CRS window, CPU reach, top-down, size-aligned,

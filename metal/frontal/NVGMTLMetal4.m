@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Initial native Metal 4 objects: command allocator and argument table.
  *
  * The NVGMetal command encoder records into its existing Metal 3 command buffer. That command buffer owns its encoding

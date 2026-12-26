@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * NVGAccelerator, P7 (2508c38b:docs/historico/diseno/NVGA-P7-legado.md): the pure part of WindowServer's legacy blits, what a rectangle of
  * IOAccel2DContext2::blitCopy/blitFill means in a core plane's bytes. No IOKit, no RM: the kext (nvga_wsurf.cpp) and
  * the host test (host/test_nvga_wsurf_plan.c) include it; it compiles as C and as C++.

@@ -1,3 +1,4 @@
+// Copied from the driver of reference (commit 9b26f25). Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only
 // NMHDA volume and mute for display audio sinks: see nmhda_volume.h.
 #include <IOKit/IOLib.h>
 #include <IOKit/IOService.h>
