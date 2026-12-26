@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * carga_vk: fills the card's memory through a Vulkan loader and checks every word of it, round after round. Each round
  * writes a value per block, moves every block onto the next one with the GPU's copy engine and reads all of it back.
- *   carga_vk LOADER [--porcentaje P (85) | --mib N] [--bloque MiB (256)] [--segundos S (60)]
+ *   carga_vk LOADER [--porcentaje P (85) | --mib N | --dejar MiB] [--bloque MiB (256)] [--segundos S (60)]
+ * --dejar fills everything but that much of the card (for whoever else is using it), two blocks at least.
  * Exit 0 = CARGA_VK PASS, 1 = CARGA_VK FAIL (a wrong word, or the driver refused or hung), 2 = no Vulkan here.
  * -DCARGA_VK_ROMPER (host test only) changes one word, which the run must catch. */
 #include <vulkan/vulkan.h>
@@ -29,12 +30,13 @@ static uint32_t tipo(const VkPhysicalDeviceMemoryProperties *m, uint32_t bits, V
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
-    if (argc < 2) { printf("uso: carga_vk LOADER [--porcentaje P | --mib N] [--bloque MiB] [--segundos S]\n"); return 2; }
-    uint64_t pct = 85, mib = 0, bloque = 256; double segundos = 60;
+    if (argc < 2) { printf("uso: carga_vk LOADER [--porcentaje P | --mib N | --dejar MiB] [--bloque MiB] [--segundos S]\n"); return 2; }
+    uint64_t pct = 85, mib = 0, dejar = 0, bloque = 256; double segundos = 60;
     for (int i = 2; i + 1 < argc; i += 2) {
         const uint64_t v = strtoull(argv[i + 1], NULL, 10);
         if (!strcmp(argv[i], "--porcentaje")) pct = v;
         else if (!strcmp(argv[i], "--mib")) mib = v;
+        else if (!strcmp(argv[i], "--dejar")) dejar = v;
         else if (!strcmp(argv[i], "--bloque")) bloque = v;
         else if (!strcmp(argv[i], "--segundos")) segundos = (double)v;
     }
@@ -74,6 +76,7 @@ int main(int argc, char **argv)
     const uint64_t monton = mp.memoryHeaps[mp.memoryTypes[local].heapIndex].size;
     const VkDeviceSize tam = bloque << 20;
     uint64_t quiero = mib ? mib / bloque : monton / 100 * pct / tam;
+    if (dejar) quiero = monton > dejar << 20 && (monton - (dejar << 20)) / tam > 2 ? (monton - (dejar << 20)) / tam : 2;
     if (quiero > TOPE) quiero = TOPE;
     VkBuffer b[TOPE]; uint32_t nb = 0;
     VkBufferCreateInfo bci = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = tam,

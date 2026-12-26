@@ -56,12 +56,18 @@ ronda() { perl -e '$t=shift; $p=fork; if (!$p) { setpgrp(0,0); exec @ARGV; exit 
   alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"; }
 limite() { local l; l=$(sed -n 's/^# limite: \([0-9]*\).*/\1/p' "$1" | head -1); echo "${l:-600}"; }
 motivo_de() { { grep -aE '(^|_[A-Z]+ )FAIL' "$1" | head -2; grep -av '^NVG_' "$1" | tail -1; } | head -2 | tr '\n' ';' | cut -c1-200; }
-activas=()
+# the most card memory in use while a load runs alone: what it will need next to the others
+pico() { local m=0 v; while kill -0 $$ 2>/dev/null; do v=$(vram_mb); [ "${v:-0}" -le "$m" ] || { m=$v; echo "$m" > "$1"; }; sleep "${NVG_DURA_MUESTRA:-1}"; done; }
+activas=(); suma=0
 for c in "$CARGAS"/[0-9]*.sh; do
   [ -x "$c" ] || continue
   n=$(basename "$c" .sh); n=${n#*-}; mkdir -p "$O/cargas/$n"
   di "== carga $n sola $(date +%H:%M:%S)"
+  base=$(vram_mb); echo "${base:-0}" > "$O/cargas/$n.pico"; pico "$O/cargas/$n.pico" & pp=$!
   ronda "$(limite "$c")" "$c" "$O/cargas/$n" > "$O/cargas/$n.sola.txt" 2>&1; rc=$?
+  kill "$pp" 2>/dev/null; wait "$pp" 2>/dev/null
+  pk=$(cat "$O/cargas/$n.pico" 2>/dev/null)
+  [ $rc != 0 ] || [ "$n" = vram ] || [ "${pk:-0}" -le "${base:-0}" ] || suma=$((suma + pk - base))
   case $rc in
     0) activas+=("$c") ;;
     2) chk SKIP "carga-$n" "$(tail -1 "$O/cargas/$n.sola.txt" | cut -c1-200)" ;;
@@ -86,10 +92,13 @@ bucle() {   # one load, round after round, until the time is up or it has failed
   done
   rm -f "$O/cargas/$n.ini"
 }
+export NVG_DURA_VRAM_DEJAR=$((${v0:-0} + suma + ${NVG_DURA_MARGEN:-512}))
+di "reparto de VRAM: en uso ${v0:-?} MB, las otras cargas pidieron $suma MB; carga-vram deja libres $NVG_DURA_VRAM_DEJAR MB de la tarjeta"
 di "== ${#activas[@]} cargas a la vez durante $SEG s $(date +%H:%M:%S)"
 if [ ${#activas[@]} -gt 0 ]; then
   for c in "${activas[@]}"; do n=$(basename "$c" .sh); n=${n#*-}; rm -f "$O/cargas/$n".{ini,cuenta,motivo,fallo.txt}; bucle "$c" "$n" & PIDS+=($!); done
 fi
+retiradas=0
 vivas() { local p; [ ${#PIDS[@]} = 0 ] || for p in "${PIDS[@]}"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
 motivo=
 while vivas; do
@@ -110,6 +119,7 @@ if [ ${#activas[@]} -gt 0 ]; then
   for c in "${activas[@]}"; do
     n=$(basename "$c" .sh); n=${n#*-}; v=0; f=0
     [ ! -f "$O/cargas/$n.cuenta" ] || read -r v f < "$O/cargas/$n.cuenta"
+    [ "$f" -lt 3 ] || retiradas=$((retiradas + 1))
     if [ "$f" -gt 0 ]; then chk FAIL "carga-$n" "$v vueltas bien, $f fallos; $(cat "$O/cargas/$n.motivo" 2>/dev/null)"
     elif [ "$v" -gt 0 ]; then chk PASS "carga-$n" "$v vueltas, 0 fallos"
     else chk SKIP "carga-$n" "no llegó a completar una vuelta"; fi
@@ -120,6 +130,7 @@ x=$(xid); w=$(ws_pid)
 [ -n "$motivo" ] || { [ "$w" = "$w0" ] || motivo="WindowServer se reinició (PID $w0 -> ${w:-ninguno})"; }
 if [ -n "$motivo" ]; then chk FAIL estabilidad "$motivo"
 elif [ ${#activas[@]} = 0 ]; then chk FAIL estabilidad "ninguna carga pudo arrancar"
+elif [ $retiradas -gt 0 ]; then chk FAIL estabilidad "$retiradas de ${#activas[@]} cargas se retiraron por fallos: no aguantó todo a la vez"
 else chk PASS estabilidad "$(( ($(date +%s) - t0) / 60 )) min con todo a la vez: 0 Xid nuevos, WindowServer $w0"
 fi
 

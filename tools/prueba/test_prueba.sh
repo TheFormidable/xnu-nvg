@@ -14,13 +14,13 @@ mk() { printf '#!/bin/sh\n%s\n' "$2" > "$F/$1"; chmod +x "$F/$1"; }
 
 # fake Mac: driver loaded, 0 Xid and WindowServer 159 unless a file says otherwise
 mk uname 'echo "${1:+x86_64}" | grep . || echo Darwin'
-mk ioreg 'case "$*" in *XnuNvgRM*) echo "  \"xnvg-xid\" = {\"count\"=$(cat '"$T"'/xid),\"last\"=0}";; *NVGAccelerator*) echo "  \"PerformanceStatistics\" = {\"vramUsedBytes\"=1073741824}";; esac'
+mk ioreg 'case "$*" in *XnuNvgRM*) echo "  \"xnvg-xid\" = {\"count\"=$(cat '"$T"'/xid),\"last\"=0}";; *NVGAccelerator*) echo "  \"PerformanceStatistics\" = {\"vramUsedBytes\"=$(($(cat '"$T"'/vram) * 1048576))}";; esac'
 mk pgrep 'cat '"$T"'/ws'
 mk ps 'echo 524288'
 mk sysctl 'echo "{ sec = 1000, usec = 0 }"'
 mk caffeinate 'exit 0'
 casas=0   # each case gets a fresh HOME; the old one is set aside, and all go with $T
-reset() { echo 0 > "$T/xid"; echo 159 > "$T/ws"; casas=$((casas + 1)); [ ! -d "$T/home" ] || mv "$T/home" "$T/home.$casas"; mkdir -p "$T/home"; }
+reset() { echo 1024 > "$T/vram"; echo 0 > "$T/xid"; echo 159 > "$T/ws"; casas=$((casas + 1)); [ ! -d "$T/home" ] || mv "$T/home" "$T/home.$casas"; mkdir -p "$T/home"; }
 
 # fake tanda (the quick pass) and fake loads
 mkdir -p "$T/tanda" "$T/cargas"
@@ -30,7 +30,7 @@ mk_t 10-rmp 'echo "CHECK PASS RMP enlace — ok"'
 mk_c() { rm -f "$T/cargas/"*; printf '#!/bin/sh\n%s\n' "$2" > "$T/cargas/$1.sh"; chmod +x "$T/cargas/$1.sh"; }
 add_c() { printf '#!/bin/sh\n%s\n' "$2" > "$T/cargas/$1.sh"; chmod +x "$T/cargas/$1.sh"; }
 
-env_p() { env PATH="$F:/usr/bin:/bin" HOME="$T/home" NVG_TANDA_DIR="$T/tanda" NVG_CARGAS_DIR="$T/cargas" NVG_PRUEBA_BIN="$T" NVG_DURA_PASO=1 NVG_DURA_REPOSO=0 "$@"; }
+env_p() { env NVG_DURA_MUESTRA=0.2 PATH="$F:/usr/bin:/bin" HOME="$T/home" NVG_TANDA_DIR="$T/tanda" NVG_CARGAS_DIR="$T/cargas" NVG_PRUEBA_BIN="$T" NVG_DURA_PASO=1 NVG_DURA_REPOSO=0 "$@"; }
 corta() { env_p bash "$P/corta.sh" "$@" 2>&1; }
 dura() { env_p bash "$P/dura.sh" --si --segundos 3 "$@" 2>&1; }
 
@@ -43,7 +43,7 @@ reset; out=$(corta "$T/c2"); rc=$?
 mk_t 10-rmp 'echo "CHECK PASS RMP enlace — ok"'
 reset; mk ioreg 'exit 0'; out=$(corta "$T/c3"); rc=$?
 has "corta: no driver" 'CHECK FAIL PRUEBA driver' "$out"; [ $rc != 0 ] && ok "corta: no driver rc" || mal "corta: no driver rc"
-mk ioreg 'case "$*" in *XnuNvgRM*) echo "  \"xnvg-xid\" = {\"count\"=$(cat '"$T"'/xid),\"last\"=0}";; *NVGAccelerator*) echo "  \"PerformanceStatistics\" = {\"vramUsedBytes\"=1073741824}";; esac'
+mk ioreg 'case "$*" in *XnuNvgRM*) echo "  \"xnvg-xid\" = {\"count\"=$(cat '"$T"'/xid),\"last\"=0}";; *NVGAccelerator*) echo "  \"PerformanceStatistics\" = {\"vramUsedBytes\"=$(($(cat '"$T"'/vram) * 1048576))}";; esac'
 # the GPU lock
 reset; mkdir -p "$T/home/xnu-nvg-work/.gpu-lock"; echo "otro hilo" > "$T/home/xnu-nvg-work/.gpu-lock/owner"
 out=$(corta "$T/c4"); has "corta: GPU lock respected" 'GPU en uso.*otro hilo' "$out"
@@ -60,7 +60,8 @@ has "dura: unavailable load is SKIP" 'CHECK SKIP DURA carga-no — no hay CUDA' 
 
 reset; mk_c 10-mala '[ -f '"$T"'/n ] && { echo "FAIL pixel"; exit 1; }; : > '"$T"'/n; exit 0'; rm -f "$T/n"
 out=$(dura "$T/d2"); rc=$?
-has "dura: failing load" 'CHECK FAIL DURA carga-mala — .*FAIL pixel' "$out"; has "dura: not apt" '^VEREDICTO: NO APTO' "$out"
+has "dura: failing load" 'CHECK FAIL DURA carga-mala — .*FAIL pixel' "$out";
+has "dura: a retired load is not everything at once" 'CHECK FAIL DURA estabilidad — 1 de 1 cargas se retiraron' "$out"; has "dura: not apt" '^VEREDICTO: NO APTO' "$out"
 [ $rc != 0 ] && ok "dura: rc != 0" || mal "dura: rc != 0"
 
 reset; mk_c 10-colgada '# limite: 2
@@ -109,6 +110,14 @@ echo NVG_RECOVER=1 > "$T/env.txt"; echo "x NVGMetal: recovery after a GPU fault 
 has "63: forced by env.txt says so" '^CHECK PASS MTL .*env.txt' "$(r63 nuevo.bin)"
 rm -f "$F/log"
 
+# the card is shared: in the concurrent phase the filling load leaves what the others used when alone, plus a margin
+reset; mk_c 10-vram 'echo "dejar=${NVG_DURA_VRAM_DEJAR:-no}" >> '"$T"'/dejar; sleep 1'; rm -f "$T/dejar"
+add_c 20-b 'echo 3072 > '"$T"'/vram; sleep 1; echo 1024 > '"$T"'/vram'
+out=$(env_p bash "$P/dura.sh" --si --segundos 3 "$T/d9" 2>&1)
+has "dura: the filling load is alone first" '^dejar=no' "$(head -1 "$T/dejar")"
+has "dura: then leaves room for the others" '^dejar=3584$' "$(tail -1 "$T/dejar")"
+has "dura: says how it shares the card" 'reparto de VRAM.*2048 MB' "$out"
+
 # 41-videotoolbox: vtenc asks for two key frames, and it keys every MaxKeyFrameInterval frames (read from vtenc.m)
 ki=$(sed -n 's/.*MaxKeyFrameInterval, (__bridge CFTypeRef)@\([0-9]*\).*/\1/p' "$X/metal/video/gpu/vtenc.m")
 mkdir -p "$T/vt/bin" "$T/vt/bundle/Contents/MacOS" "$T/vt/out"; : > "$T/vt/bundle/Contents/MacOS/NVGVideoDecoder"
@@ -155,6 +164,8 @@ if [ -n "$LIB" ] && [ -f "$VKI/vulkan/vulkan.h" ] && ls /usr/share/vulkan/icd.d/
   cc -std=gnu11 -O2 -Wall -Wextra -Werror -I"$VKI" -DCARGA_VK_ROMPER "$P/carga_vk.c" -o "$T/carga_rota" -ldl || mal "carga_vk builds (broken)"
   export VK_DRIVER_FILES; VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/*lvp* | head -1)
   out=$("$T/carga_vk" "$LIB" --mib 96 --bloque 32 --segundos 1 2>&1); rc=$?
+  d=$("$T/carga_vk" "$LIB" --dejar 99999999 --bloque 32 --segundos 1 2>&1)
+  has "carga_vk: no room left still checks two blocks" '^CARGA_VK PASS vueltas=[0-9]+ MiB=64' "$d"
   has "carga_vk: verifies the memory" '^CARGA_VK PASS vueltas=[0-9]+ MiB=96' "$out"; [ $rc = 0 ] || mal "carga_vk rc" "$out"
   out=$("$T/carga_rota" "$LIB" --mib 96 --bloque 32 --segundos 1 2>&1); rc=$?
   has "carga_vk: a changed word is caught" '^CARGA_VK FAIL bloque 1 palabra 5' "$out"; [ $rc = 1 ] || mal "carga_vk broken rc $rc" "$out"
