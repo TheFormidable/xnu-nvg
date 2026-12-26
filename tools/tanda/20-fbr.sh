@@ -3,11 +3,12 @@
 set -u
 . "$(dirname "$0")/lib-ioreg.sh"
 H=$(cd "$(dirname "$0")" && pwd)
+. "$H/lib-cc.sh"
 fb=$(ior NVGFramebuffer); echo "$fb" > "$R/fbr-ioreg.txt"; ba=$(sysctl -n kern.bootargs)
 [ -n "$fb" ] || { check FAIL FBR "Modos, EDID y modeset (NVKMS)" "no NVGFramebuffer in ioreg"; exit 0; }
 # gamma: WindowServer's own table sent again (identity formula, then ColorSync): gamma-commits must move
 g0=$(num "$fb" gamma-commits); f0=$(num "$fb" gamma-fails)
-if clang -O1 -framework ApplicationServices "$H/gamma_probe.c" -o "$R/gamma_probe" 2>"$R/gamma_probe.err"; then
+if tanda_cc gamma_probe "$R/gamma_probe" 2>"$R/gamma_probe.err"; then
   tmo 20 "$R/gamma_probe" > "$R/gamma_probe.out" 2>&1; sleep 1
   fb2=$(ior NVGFramebuffer); g1=$(num "$fb2" gamma-commits); f1=$(num "$fb2" gamma-fails)
   if [ "$g1" -gt "$g0" ] && [ "$f1" = "$f0" ]; then check PASS FBR "Gamma (LUT)" "gamma-commits $g0 -> $g1, fails $f1"

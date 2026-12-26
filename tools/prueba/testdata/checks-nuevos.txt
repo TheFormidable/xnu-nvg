@@ -1,0 +1,12 @@
+CHECK PASS VK Vulkan para apps — tools/tanda/62-vulkan.sh
+CHECK PASS VK Smooth Motion — tools/tanda/62-vulkan.sh
+CHECK PASS VK Vídeo Vulkan (H.264, HEVC, AV1, VP9) — tools/tanda/62-vulkan.sh
+CHECK PASS DURA carga-metal-tile — tools/prueba/dura.sh, one per load of tools/prueba/cargas
+CHECK PASS DURA carga-metal-sincronizacion — dura.sh
+CHECK PASS DURA carga-videotoolbox — dura.sh
+CHECK PASS DURA carga-cuda — dura.sh
+CHECK PASS DURA carga-vram — dura.sh
+CHECK PASS DURA carga-recuperar — dura.sh
+CHECK PASS DURA estabilidad — dura.sh
+CHECK PASS DURA memoria — dura.sh
+CHECK PASS MTL Recuperación armada en el escritorio — tools/tanda/63-recuperacion.sh

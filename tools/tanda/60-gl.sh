@@ -8,6 +8,7 @@ set -uo pipefail
 O=${1:?carpeta de resultados}; mkdir -p "$O/gl"; O=$O/gl
 X=$(cd "$(dirname "$0")/../.." && pwd)
 L=/usr/bin/log
+. "$X/tools/tanda/lib-cc.sh"
 G=/Library/GPUBundles/Library/GPUBundles
 check() { echo "CHECK $1 GL $2 — $3"; }
 runfor() { local t=$1; shift; "$@" & local p=$!; (sleep "$t"; kill -9 $p) >/dev/null 2>&1 & local k=$!; wait $p; local rc=$?; kill $k 2>/dev/null; wait $k 2>/dev/null; return $rc; }
@@ -19,7 +20,7 @@ else
   check FAIL "Publicación NVGGL" "${b:-sin IOGLBundleName}; NVGGL $([ -f "$G/NVGGL" ] && echo sí || echo no), libnvggl_nv $([ -f "$G/libnvggl_nv.dylib" ] && echo sí || echo no)"
 fi
 
-if clang -O1 -w -framework OpenGL -framework IOSurface -framework CoreFoundation "$X/research/webgl/gl/glff.c" -o "$O/glff" 2> "$O/glff-build.txt"; then
+if tanda_cc glff "$O/glff" 2> "$O/glff-build.txt"; then
   runfor 60 "$O/glff" 4 > "$O/glff.txt" 2>&1; rc=$?
   if [ $rc = 0 ] && grep -q 'renderer NVIDIA' "$O/glff.txt" && grep -q 'iosurface pixel BGRA 0 0 255 255 glError 0' "$O/glff.txt"; then
     check PASS "Contexto offscreen + MSAA + textura IOSurface (glff)" "NVIDIA dibuja en la IOSurface"
@@ -28,7 +29,7 @@ if clang -O1 -w -framework OpenGL -framework IOSurface -framework CoreFoundation
   fi
 else check FAIL "Contexto offscreen + MSAA + textura IOSurface (glff)" "no compila: $(head -1 "$O/glff-build.txt")"; fi
 
-if clang -O1 -w -framework OpenGL "$X/tools/tanda/gl_legacy.c" -o "$O/gl_legacy" 2> "$O/gl_legacy-build.txt"; then
+if tanda_cc gl_legacy "$O/gl_legacy" 2> "$O/gl_legacy-build.txt"; then
   runfor 60 "$O/gl_legacy" > "$O/gl_legacy.txt" 2>&1; rc=$?
   grep -q '^GL_LEGACY PASS$' "$O/gl_legacy.txt" && [ $rc = 0 ] \
     && check PASS "Perfil compatibility, funciones fijas (tipo Ajedrez)" "$(grep version= "$O/gl_legacy.txt" | cut -c11-120)" \
