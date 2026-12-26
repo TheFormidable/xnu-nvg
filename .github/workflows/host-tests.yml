@@ -75,6 +75,7 @@ jobs:
       - run: bash -n native/build.sh
 
       - run: bash native/tests/test_note_pipe.sh
+      - run: bash native/tests/test_manifest_span.sh
       - run: bash native/tests/test_tls.sh
       - run: bash native/build_tls_runtime.sh
       - run: python3 elf_exec_fixture.py

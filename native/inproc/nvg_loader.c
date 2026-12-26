@@ -13,6 +13,7 @@
 #define _DARWIN_C_SOURCE
 #include "nvg_inproc.h"
 #include "../nvg_root.h"
+#include "nvg_span.h"
 #include <CommonCrypto/CommonDigest.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -171,7 +172,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
             if (OPTM[slot].id != want) goto bad;
             if (t[0] == 'Y') {   /* Y id va count: DT_INIT_ARRAY, each slot a RELATIVE relocation into the module's code */
                 m = &OPTM[slot]; unsigned long long va, n;
-                if (m->init_count || sscanf(line, "Y %u %llu %llu", &id, &va, &n) != 3 || !n || n > 65536 || va % 8 || va + 8 * n > m->span) goto bad;
+                if (m->init_count || sscanf(line, "Y %u %llu %llu", &id, &va, &n) != 3 || !n || n > 65536 || va % 8 || !nvg_in_span(va, 8 * n, m->span)) goto bad;
                 m->init_array = va; m->init_count = n; continue;
             }
             if (t[0] == 'N') {   /* N id dep sha256: another optional module this one's imports bind to (its DT_NEEDED) */
@@ -206,19 +207,19 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
         } else if (!strcmp(t, "L")) {
             unsigned long long va, ms, off, fs; unsigned fl;
             if (sscanf(line, "L %u %llu %llu %llu %llu %u", &id, &va, &ms, &off, &fs, &fl) != 6 || !(m = module_by_id(id)) || m->nload >= MAXLOAD) goto bad;
-            if (fs > ms || va + ms > m->span) goto bad;
+            if (fs > ms || !nvg_in_span(va, ms, m->span)) goto bad;
             m->load[m->nload].va = va; m->load[m->nload].memsz = ms; m->load[m->nload].off = off; m->load[m->nload].filesz = fs; m->load[m->nload].flags = fl; m->nload++;
         } else if (!strcmp(t, "X")) {
             unsigned long long off, size; unsigned prot;
             if (sscanf(line, "X %u %llu %llu %u", &id, &off, &size, &prot) != 4 || !(m = module_by_id(id)) || m->nprot >= MAXPROT) goto bad;
-            if (off % PAGE || size % PAGE || off + size > m->span || (prot & 6) == 6 || prot > 7) goto bad;   /* never W+X */
+            if (off % PAGE || size % PAGE || !nvg_in_span(off, size, m->span) || (prot & 6) == 6 || prot > 7) goto bad;   /* never W+X */
             m->prot[m->nprot].off = off; m->prot[m->nprot].size = size; m->prot[m->nprot].prot = prot; m->nprot++;
         } else if (!strcmp(t, "R")) {
             struct reloc r = {0}; long long add; unsigned long long dst;
             char kind[4];
             if (sscanf(line, "R %u %llu %u %lld %255s %3s %95[^\n]", &id, &dst, &r.type, &add, r.sym, kind, r.arg) != 7 || !(m = module_by_id(id))) goto bad;
             r.dst = dst; r.addend = add; r.kind = kind[0];
-            if (kind[1] || !strchr("INHSZDOT", r.kind) || dst + 8 > m->span || dst % 8) goto bad;
+            if (kind[1] || !strchr("INHSZDOT", r.kind) || !nvg_in_span(dst, 8, m->span) || dst % 8) goto bad;
             if (r.kind == 'I') { unsigned long long a, b; if (sscanf(r.arg, "%llu %llu", &a, &b) != 2) goto bad; r.a = a; r.b = b; }
             else if (r.kind == 'S' || r.kind == 'D' || r.kind == 'O' || r.kind == 'Z' || r.kind == 'T') { unsigned long long a; if (sscanf(r.arg, "%llu", &a) != 1) goto bad; r.a = a; }
             if (m->nrel == m->caprel) { m->caprel = m->caprel ? 2 * m->caprel : 256; m->rel = realloc(m->rel, m->caprel * sizeof *m->rel); if (!m->rel) goto bad; }
@@ -231,7 +232,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
             struct expo e = {0}; unsigned long long v, s, rec;
             if (sscanf(line, "E %u %255s %llu %llu %llu", &id, e.name, &v, &s, &rec) != 5 || !(m = module_by_id(id))) goto bad;
             e.value = v; e.size = s; e.record = rec;
-            if (v >= m->span || rec + 24 > m->span) goto bad;
+            if (v >= m->span || !nvg_in_span(rec, 24, m->span)) goto bad;
             if (m->nexp == m->capexp) { m->capexp = m->capexp ? 2 * m->capexp : 32; m->exp = realloc(m->exp, m->capexp * sizeof *m->exp); if (!m->exp) goto bad; }
             m->exp[m->nexp++] = e;
         } else if (!strcmp(t, "Q")) {
