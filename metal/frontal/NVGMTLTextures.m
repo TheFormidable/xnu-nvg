@@ -168,6 +168,7 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 - (id<MTLHeap>)heap { return _heap; }
 - (NSUInteger)heapOffset { return _heapOffset; }
 - (NSUInteger)allocatedSize { return _t ? (NSUInteger)nvg_texture_allocated_size(_t) : 0; }
+- (BOOL)nvgInVideoMemory { return _t && nvg_texture_in_vram(_t); }   /* for the probes (tools/probe_diag.h) */
 - (BOOL)isAliasable { return _t && nvg_heap_texture_is_aliasable(_t); }
 - (void)makeAliasable { if (_heap && _t) nvg_heap_texture_make_aliasable(_t); }
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }

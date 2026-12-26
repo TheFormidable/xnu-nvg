@@ -46,6 +46,7 @@
 #import <objc/runtime.h>
 #include <stdlib.h>
 #include <dlfcn.h>
+#import "probe_diag.h"
 
 static int checks, failed;
 static void check(int ok, NSString *what)
@@ -311,7 +312,14 @@ static void ws_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLLibrary> l
                                toBuffer:out destinationOffset:j * tile destinationBytesPerRow:64 * bpp destinationBytesPerImage:tile];
                 [be endEncoding];
                 printf("%-10s create %.3f ms\n", nm.UTF8String, tc);
-                if (commit(cb, nm)) same_bytes(out.contents, in.contents, nt * tile, nm);
+                if (commit(cb, nm) && !same_bytes(out.contents, in.contents, nt * tile, nm))
+                    for (NSUInteger j = 0; j < nt; j++) {
+                        const uint8_t *got = (const uint8_t *)out.contents + j * tile, *want = (const uint8_t *)in.contents + j * tile;
+                        if (!memcmp(got, want, tile)) continue;
+                        NSString *en = [NSString stringWithFormat:@"%@ trozo (%lu,%lu)", nm, (unsigned long)at[j][0], (unsigned long)at[j][1]];
+                        diag_texels(en, got, want, 64 * 64, 64, bpp, 0);
+                        diag_reread(en, q, t, at[j][0], at[j][1], 64, 64, bpp, want, 0);
+                    }
             }
     }
     /* ws-linear: a BGRA8 texture over a buffer (the rows land in the buffer), copied out by a blit */
@@ -483,7 +491,10 @@ static void ws_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLLibrary> l
                 [be copyFromTexture:pv sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(pw, ph, 1)
                            toBuffer:ob destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:row * ph];
                 [be endEncoding];
-                if (commit(cb, nm)) same_bytes(ob.contents, want.bytes, row * ph, nm);
+                if (commit(cb, nm) && !same_bytes(ob.contents, want.bytes, row * ph, nm)) {
+                    diag_texels(nm, ob.contents, want.bytes, pw * ph, pw, bpe, 0);
+                    diag_reread(nm, q, pv, 0, 0, pw, ph, bpe, want.bytes, 0);
+                }
             }
             CFRelease(sf);
         }

@@ -30,7 +30,7 @@ mk_t 10-rmp 'echo "CHECK PASS RMP enlace — ok"'
 mk_c() { rm -f "$T/cargas/"*; printf '#!/bin/sh\n%s\n' "$2" > "$T/cargas/$1.sh"; chmod +x "$T/cargas/$1.sh"; }
 add_c() { printf '#!/bin/sh\n%s\n' "$2" > "$T/cargas/$1.sh"; chmod +x "$T/cargas/$1.sh"; }
 
-env_p() { env NVG_DURA_MUESTRA=0.2 PATH="$F:/usr/bin:/bin" HOME="$T/home" NVG_TANDA_DIR="$T/tanda" NVG_CARGAS_DIR="$T/cargas" NVG_PRUEBA_BIN="$T" NVG_DURA_PASO=1 NVG_DURA_REPOSO=0 "$@"; }
+env_p() { env NVG_DURA_MUESTRA=0.2 NVG_LLENA_ESPERA=0 PATH="$F:/usr/bin:/bin" HOME="$T/home" NVG_TANDA_DIR="$T/tanda" NVG_CARGAS_DIR="$T/cargas" NVG_PRUEBA_BIN="$T" NVG_DURA_PASO=1 NVG_DURA_REPOSO=0 "$@"; }
 corta() { env_p bash "$P/corta.sh" "$@" 2>&1; }
 dura() { env_p bash "$P/dura.sh" --si --segundos 3 "$@" 2>&1; }
 
@@ -117,6 +117,26 @@ out=$(env_p bash "$P/dura.sh" --si --segundos 3 "$T/d9" 2>&1)
 has "dura: the filling load is alone first" '^dejar=no' "$(head -1 "$T/dejar")"
 has "dura: then leaves room for the others" '^dejar=3584$' "$(tail -1 "$T/dejar")"
 has "dura: says how it shares the card" 'reparto de VRAM.*2048 MB' "$out"
+
+# llena.sh: the card filled while three Metal probes run. Wrong data or a crash is the fault; running out of memory is not
+llena() { env_p bash "$P/llena.sh" --segundos 2 "$T/$1" 2>&1; }
+cuatro() { mk_c 10-vram 'echo "dejar=${NVG_DURA_VRAM_DEJAR:-no}" > '"$T"'/ldejar; sleep 1'; add_c 20-metal-render "${1:-sleep 1}"; add_c 22-metal-texturas "${2:-sleep 1}"; add_c 24-metal-tile "${3:-sleep 1}"; add_c 30-otra ': > '"$T"'/otra'; }
+reset; cuatro; rm -f "$T/otra"; out=$(NVG_DURA_VRAM_DEJAR=9999 llena l1); rc=$?
+has "llena: clean run passes" '^CHECK PASS DURA vram-llena' "$out"; [ $rc = 0 ] && ok "llena: rc 0" || mal "llena: rc 0 ($rc)" "$out"
+has "llena: the filling load takes its 85 %" '^dejar=no$' "$(cat "$T/ldejar")"; [ ! -e "$T/otra" ] && ok "llena: only its four loads" || mal "llena: only its four loads"
+reset; cuatro 'sleep 1' 'echo "nvg: texture SPILLED to system memory"; echo "FAIL ws-size RGBA16F 6016x3384: 64 bytes wrong"; exit 1'; out=$(llena l2); rc=$?
+has "llena: wrong data fails" '^CHECK FAIL DURA vram-llena — .*datos erróneos.*metal-texturas' "$out"; [ $rc = 1 ] && ok "llena: rc 1" || mal "llena: rc 1 ($rc)" "$out"
+has "llena: the whole round is kept" 'SPILLED' "$(cat "$T/l2/sola-metal-texturas/metal-texturas/fallo-1.txt" 2>/dev/null)"
+reset; cuatro 'echo "NVGMETAL_RENDER FAIL NVGMTLDevice refused"; sleep 1; exit 1' 'sleep 1' 'echo "a: FAIL 0/4096 wrong, first pixel 0 0 0, status 5"; sleep 1; exit 1'; out=$(llena l3)
+has "llena: out of memory is not wrong data" '^CHECK PASS DURA vram-llena — .*sin memoria o rechazadas' "$out"
+reset; cuatro 'sleep 1' 'sleep 1' 'echo "a: FAIL 12/4096 wrong, first pixel 0 0 0, status 4"; exit 1'; out=$(llena l4)
+has "llena: wrong pixels in tile" '^CHECK FAIL DURA vram-llena — .*metal-tile' "$out"
+reset; cuatro 'kill -SEGV $$'; out=$(llena l5)
+has "llena: a crash fails" '^CHECK FAIL DURA vram-llena — .*caída.*metal-render' "$out"
+reset; cuatro '[ -f '"$T"'/k ] && echo 2 > '"$T"'/xid; : > '"$T"'/k; sleep 1'; rm -f "$T/k"; out=$(env_p bash "$P/llena.sh" --segundos 30 "$T/l6" 2>&1)
+has "llena: a new Xid stops it" '^CHECK FAIL DURA vram-llena — .*Xid' "$out"
+reset; cuatro; out=$(env_p bash "$P/dura.sh" --si --segundos 3 "$T/d10" 2>&1)
+has "dura: includes the full card with the probes" '^CHECK PASS DURA vram-llena' "$out"
 
 # 41-videotoolbox: vtenc asks for two key frames, and it keys every MaxKeyFrameInterval frames (read from vtenc.m)
 ki=$(sed -n 's/.*MaxKeyFrameInterval, (__bridge CFTypeRef)@\([0-9]*\).*/\1/p' "$X/metal/video/gpu/vtenc.m")

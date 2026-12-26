@@ -35,7 +35,7 @@ Vídeo	Vídeo en Brave y QuickTime	manual	-	a ojo
 CUDA	CUDA por la librería nativa, sin mezclar memoria entre procesos	dura	^DURA carga-cuda	con --cuda
 CUDA	API completa de CUDA y OptiX	manual	-	tools/tanda/70-cuda.sh, con permiso por arranque
 CUDA	Motores de IA (llama.cpp, Ollama, Strata, PolyStrata, Basalt)	manual	-	abrir cada app
-Fiabilidad	Con la VRAM casi llena no se corrompe la memoria	dura	^DURA carga-vram	-
+Fiabilidad	Con la VRAM casi llena no se corrompe la memoria	dura	^DURA (carga-vram|vram-llena)	-
 Fiabilidad	Aguanta horas con todo a la vez	dura	^DURA estabilidad	-
 Fiabilidad	Devuelve la memoria al acabar	dura	^DURA memoria	-
 Recuperación	La GPU se reconstruye en una app (sin fallo real)	dura	^DURA carga-recuperar	-

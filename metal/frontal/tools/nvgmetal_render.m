@@ -57,6 +57,7 @@
 #import <IOKit/IOKitLib.h>
 #include <math.h>
 #include <unistd.h>
+#import "probe_diag.h"
 
 static int checks, failed;
 static void check(int ok, NSString *what)
@@ -238,6 +239,14 @@ static void depth_sections(id<MTLDevice> d, id<MTLCommandQueue> q, id<MTLRenderP
         printf("%-20s colour %08x (want %08x), depth %.6g (want %.6g); %u colour and %u depth texels wrong of %d\n", name.UTF8String,
                px[mid], 0xff000000u | want, zv[mid], z->want_depth, bad_c, bad_z, n);
         check(!bad_c && !bad_z, [NSString stringWithFormat:@"%@: %u colour, %u depth texels wrong", name, bad_c, bad_z]);
+        if (bad_c || bad_z) {
+            NSMutableData *wc = [NSMutableData dataWithLength:n * 4], *wz = [NSMutableData dataWithLength:n * 4];
+            for (int p = 0; p < n; p++) { ((uint32_t *)wc.mutableBytes)[p] = 0xff000000u | want; ((float *)wz.mutableBytes)[p] = (float)z->want_depth; }
+            diag_texels(name, px, wc.bytes, n, side, 4, 0);
+            diag_reread(name, q, rt, 0, 0, side, side, 4, wc.bytes, 0);
+            diag_texels([name stringByAppendingString:@" depth"], zv, wz.bytes, n, side, 4, 0);
+            diag_reread([name stringByAppendingString:@" depth"], q, dt, 0, 0, side, side, 4, wz.bytes, 0);
+        }
     }
 }
 

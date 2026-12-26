@@ -30,3 +30,8 @@ binarios() {
   fi
   export NVG_PRUEBA_BIN NVG_TANDA_PROBES=${NVG_TANDA_PROBES:-$NVG_PRUEBA_BIN}
 }
+# the whole tree of a round dies with its limit, or when the loads are stopped
+ronda() { perl -e '$t=shift; $p=fork; if (!$p) { setpgrp(0,0); exec @ARGV; exit 127 }
+  $SIG{ALRM}=sub { kill "KILL", -$p; exit 142 }; $SIG{TERM}=$SIG{INT}=sub { kill "KILL", -$p; exit 143 };
+  alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"; }
+limite() { local l; l=$(sed -n 's/^# limite: \([0-9]*\).*/\1/p' "$1" | head -1); echo "${l:-600}"; }

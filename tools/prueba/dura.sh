@@ -50,11 +50,6 @@ comprobaciones() {   # label, folder
 comprobaciones antes 1-antes
 
 # --- the loads. A load is one script: exit 0 = a good round, 2 = not available here, else a failure. "# limite: S" = its limit
-# the whole tree of a round dies with its limit, or when the loads are stopped
-ronda() { perl -e '$t=shift; $p=fork; if (!$p) { setpgrp(0,0); exec @ARGV; exit 127 }
-  $SIG{ALRM}=sub { kill "KILL", -$p; exit 142 }; $SIG{TERM}=$SIG{INT}=sub { kill "KILL", -$p; exit 143 };
-  alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"; }
-limite() { local l; l=$(sed -n 's/^# limite: \([0-9]*\).*/\1/p' "$1" | head -1); echo "${l:-600}"; }
 motivo_de() { { grep -aE '(^|_[A-Z]+ )FAIL' "$1" | head -2; grep -av '^NVG_' "$1" | tail -1; } | head -2 | tr '\n' ';' | cut -c1-200; }
 # the most card memory in use while a load runs alone: what it will need next to the others
 pico() { local m=0 v; while kill -0 $$ 2>/dev/null; do v=$(vram_mb); [ "${v:-0}" -le "$m" ] || { m=$v; echo "$m" > "$1"; }; sleep "${NVG_DURA_MUESTRA:-1}"; done; }
@@ -132,6 +127,15 @@ if [ -n "$motivo" ]; then chk FAIL estabilidad "$motivo"
 elif [ ${#activas[@]} = 0 ]; then chk FAIL estabilidad "ninguna carga pudo arrancar"
 elif [ $retiradas -gt 0 ]; then chk FAIL estabilidad "$retiradas de ${#activas[@]} cargas se retiraron por fallos: no aguantó todo a la vez"
 else chk PASS estabilidad "$(( ($(date +%s) - t0) / 60 )) min con todo a la vez: 0 Xid nuevos, WindowServer $w0"
+fi
+
+# the card filled while the probes of textures, render and tile run: wrong data there is not running out of memory
+if [ -z "$motivo" ]; then
+  di "== memoria llena con las sondas $(date +%H:%M:%S)"
+  s=${NVG_DURA_LLENA:-300}; [ "$s" -le "$SEG" ] || s=$SEG
+  bash "$PRUEBA/llena.sh" --segundos "$s" "$O/llena" > "$O/llena.txt" 2>&1; rc=$?
+  grep '^CHECK ' "$O/llena.txt" | tee -a "$O/checks.txt" "$O/dura.txt"
+  [ $rc != 4 ] || motivo="la GPU falló con la memoria llena"
 fi
 
 # --- after: memory given back, and every check again (not on a GPU that just failed)
