@@ -13,16 +13,16 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio30`** (25-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio30-post/`). `reinicio31` está compilado, sin instalar y **sin validar** ([qué trae](docs/PROXIMO-PAQUETE.md)).
-- **Validado en reinicio30:** arranque limpio (0 Xid), Ajustes → Pantallas carga y vídeo H.264 acelerado en Brave y QuickTime.
+**Arranque actual: `reinicio32`** (25-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio32-post/`).
+- **Validado en reinicio32:** arranque sano (0 Xid, también tras un corte de luz), HDR10 en todas las frecuencias (visto por Isaac), Ajustes → Pantallas y audio HDMI automático. H.264 acelerado en Brave y QuickTime (reinicio30).
 - **Batería completa en reinicio28** (25-dic, `k1-results/reinicio28-bateria/`): tanda 82 PASS, 0 FAIL, 11 SKIP; vídeo H.264/HEVC, Vulkan para apps, apps de Apple, cambio de Hz y apagado de pantalla bien; 0 Xid. Falla Ajustes → Pantallas. No incluye CUDA, dormir ni recuperación. Antes, en reinicio27, 4 rondas seguidas 82/0.
 - **Audio HDMI: funciona**, se enciende solo, sigue tras dormir y despertar y vuelve al desconectar y conectar el cable (reinicio27).
-- **HDR10:** validado activado con `tools/pruebas/hdr.sh` en reinicio28 (no en reinicio30, ver abajo). Arranque desde el disco interno: verificado por Isaac (25-dic).
+- Arranque desde el disco interno: verificado por Isaac (25-dic).
 - Dormir y despertar: la GPU despierta bien. El ratón USB puede no volver solo (el controlador USB de la placa, no el driver).
 - Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC, convertir a HEVC, MPS Lanczos y 99 → 60 → 99 Hz: bien.
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
 - **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI (no testeado: el monitor no lo permite). Los boot-args llevan `revcpu=0` (macOS muestra «Core i5»): el nombre de CPU de RestrictEvents dañaba una página de la caché de macOS y cerraba apps.
-- CUDA en reinicio28: tanda 45 PASS de 47 y `test-backend-ops` 24 832/24 832 (`k1-results/cuda-20261225-r28/`).
+- CUDA en reinicio32: tanda 58 PASS, 1 FAIL, 7 SKIP, 0 Xid, con OptiX (`k1-results/cuda-20261225-r32/`).
 - Cinco motores generan en la RTX 5050 (25-dic, una corrida cada uno y cada uno con su modelo, así que no se comparan entre sí): llama.cpp 54,6 t/s, Ollama 54,7, Strata 52,8, PolyStrata 43,7 y Basalt 80,1 ([tabla](docs/OTROS-MOTORES.md#los-cinco-motores-de-un-vistazo-25-dic-2026)). Sus paquetes están publicados (*Release* `mac-intel-0.1` de cada fork).
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
 
@@ -30,19 +30,19 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (25-dic) |
 |---|---|
-| HDR en Ajustes → Pantallas | la página ya carga (reinicio30), pero sin interruptor de HDR, y `tools/pruebas/hdr.sh` no funciona en este arranque. Arreglo en reinicio31, sin validar |
-| Recuperación tras un fallo de GPU (Xid) | probada con fallo real (reinicio30): la sesión vuelve sola en segundos, pero pide iniciar sesión (antes, minutos en negro). Arreglo en reinicio31, probado solo sin fallo |
+| Minecraft | no iniciaba en reinicio32; arreglo f782ee4e sin validar |
+| Rotación de pantalla | gira la imagen pero no los clics: no girar en reinicio32; arreglo c8d9b590 sin validar |
+| Recuperación tras un fallo de GPU (Xid) | probada con fallo real en reinicio30: la sesión vuelve en segundos, pero pide iniciar sesión. Arreglo en reinicio32, sin probar con fallo real |
 | No Man's Sky | se juega con MetalFX Spatial, 0 Xid (reinicio27); en «ultra quality» los FPS bajan demasiado. MetalFX Temporal/DLSS no verificado |
 | Cuadros negros en Strata | no salen con el rodeo (apagar el dibujo acelerado de WebKit en la app); la causa en el driver sigue abierta |
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
-| OptiX | trazado y denoiser pasan; tras usarlo quedan 4 conexiones al RM sin explicar |
 | Apagado/detach colgado (R1) y timeouts de GSP (R5) | sin causa ni revisión con registros |
 | Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia, relojes ni ventilador, ni app de monitorización |
 | Versión instalable | sin `v0.1.0` publicada ni `LICENSE` en la raíz; instalador y desinstalador sin prueba completa; opciones solo por `env.txt` y boot-args |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
-- **Todavía sin validar:** reset de canal, detach, rotación y borrado de VRAM.
+- **Todavía sin validar:** reset de canal, detach, borrado de VRAM fuera de CUDA (memoria gestionada, Vulkan y Metal; en CUDA pasa), y DLSS Frame Generation, Ray Reconstruction y Smooth Motion (incluidos en reinicio32).
 **Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio26 solo se ha repetido en lo que cubren la tanda y las pruebas de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
 
 | Área | Probado | Dónde |
@@ -54,7 +54,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
 | Audio | sonido por HDMI, encendido automático, tras dormir y tras reconectar | reinicio27 |
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar con audio | reinicio26–27 |
-| CUDA | tanda completa en reinicio28: 45 PASS de 47, con OptiX y ocho librerías con prueba básica (incluida CUPTI 13.0.85); los 2 FAIL son de OptiX (trazado y denoiser pasan con `nvoptix.bin`, quedan conexiones al RM sin explicar); `test-backend-ops` 24 832/24 832 (reinicio28) | 620.85.02 |
+| CUDA | tanda completa en reinicio32: 58 PASS, 1 FAIL, 7 SKIP; el FAIL es que el Vulkan 620.85.02 de NVIDIA no ofrece `VK_NV_external_compute_queue`; OptiX, ocho librerías con prueba básica (incluida CUPTI 13.0.85), un proceso no lee la VRAM de otro; `test-backend-ops` 24 832/24 832 (reinicio28) | 620.85.02 |
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
