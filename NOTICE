@@ -24,6 +24,8 @@ Third-party code in this repository
 Not in this repository
 NVIDIA's proprietary libraries and GSP firmware stay under NVIDIA's licence. Neither the repository nor the package
 carries them: the user's Mac takes them, unmodified, from NVIDIA's own .run (tools/nvidia.sh).
+The DLSS libraries are not in that .run: tools/dlss.sh takes them from github.com/NVIDIA/DLSS under NVIDIA's RTX SDKs
+License.
 NVIDIA's open GPU kernel modules (MIT / GPL-2.0) are fetched at build time; the package carries kexts compiled from them,
 the display one with the patch in kernel/display/patches/. See THIRD-PARTY.md.
 

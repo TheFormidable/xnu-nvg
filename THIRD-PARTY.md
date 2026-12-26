@@ -3,6 +3,8 @@
 | Componente | Versión | Origen | SHA-256 o commit | Licencia | Cómo llega |
 |---|---|---|---|---|---|
 | Driver NVIDIA (bibliotecas y firmware GSP) | 620.85.02 | <https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/NVIDIA-Linux-x86_64-620.85.02.run> | `7e4d8a1e690ca3d4b9bd5650d19450b864ef970eb4d0a8b3a74dfcb84395e534` | NVIDIA Driver License Agreement | No va en el paquete; lo saca el Mac del usuario |
+| Bibliotecas DLSS (`libnvidia-ngx-dlss`, `dlssd`, `dlssg`) | 310.9.16 | <https://github.com/NVIDIA/DLSS> (`tools/dlss.sh`) | commit `9981c6350dc58c0ce21f024fd65e31e851c31689`; SHA-256 en `tools/dlss.sh` | NVIDIA RTX SDKs License (propietaria) | No van en el paquete; se descargan al compilar e instalar |
+| DLSS SDK (`libnvsdk_ngx.a`) | 310.9.16 | idem | idem | idem | Solo se enlaza en `native/ngx` (`libnvg_ngx_probe.so`), compilado aparte. No distribuir ese binario hasta que responda el abogado |
 | open-gpu-kernel-modules | 620.85.02 | <https://github.com/NVIDIA/open-gpu-kernel-modules> | etiqueta `620.85.02` | MIT / GPL-2.0 (`LICENSES/NVIDIA-open-gpu-kernel-modules-COPYING.txt`) | Kexts compilados en el paquete |
 | AMFIAnchor | 0.1.2 | <https://github.com/b00t0x/AMFIAnchor/releases/download/0.1.2/AMFIAnchor-0.1.2-RELEASE.zip> | `7c4f416bf97e599cf9fe85347ad55a3c454e0eb9944a439a1b04ad16e8beb8bd` | BSD-3-Clause (`LICENSES/AMFIAnchor-BSD-3-Clause.txt`) | Binario en el paquete |
 | Vulkan-Loader (Khronos) | v1.4.370 | <https://github.com/KhronosGroup/Vulkan-Loader> | etiqueta `v1.4.370` | Apache-2.0 (`LICENSES/Vulkan-Loader-LICENSE.txt`) | Compilado en el paquete |

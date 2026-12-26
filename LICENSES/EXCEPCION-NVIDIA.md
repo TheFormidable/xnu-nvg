@@ -24,4 +24,6 @@ como fuente bajo MIT no lo necesitan.
 Bibliotecas: el controlador de NVIDIA 620.85.02 para Linux x86_64: ICD Vulkan y EGL (`libEGL_nvidia`,
 `libnvidia-eglcore`, `libnvidia-glcore`, `libnvidia-glsi`, `libnvidia-vulkan-producer`), compiladores
 (`libnvidia-glvkspirv`, `libnvidia-gpucomp`, `libnvidia-ptxjitcompiler`), `libcuda` y `libnvidia-ml`, `libnvoptix`,
-`libnvidia-rtcore`, `libnvidia-present`, NGX (`libnvidia-ngx*`), y las que esas carguen del mismo paquete.
+`libnvidia-rtcore`, `libnvidia-present`, NGX (`libnvidia-ngx*`), y las que esas carguen del mismo paquete;
+las bibliotecas DLSS 310.9.16 (`libnvidia-ngx-dlss`, `dlssd`, `dlssg`) y el SDK NGX (`libnvsdk_ngx.a`, enlazado de forma
+estática en `native/ngx`), bajo la licencia de los SDK RTX de NVIDIA.

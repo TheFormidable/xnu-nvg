@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # dlss.sh DIR [NAME...]: NVIDIA's DLSS libraries are not in the driver's .run; they come from NVIDIA's own repository
 # (github.com/NVIDIA/DLSS, tag v310.9.16, under NVIDIA's DLSS SDK licence), pinned by commit and SHA-256. Puts the
 # named ones (default all three) in DIR. Takes a copy already in DIR, XNVG_DLSS_DIR or ~/Downloads before downloading;

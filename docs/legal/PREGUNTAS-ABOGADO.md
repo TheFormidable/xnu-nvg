@@ -27,3 +27,6 @@ kexts se compilan de los módulos abiertos de NVIDIA (MIT/GPL-2.0). Pedimos resp
 12. La reescritura la hace un modelo de IA que no abre el código copiado, pero no se puede demostrar que no lo viera al
     entrenarse. ¿Qué valor tiene eso como sala limpia? ¿Es del autor humano el copyright del código generado con IA?
     (Casi todo el proyecto se escribió así.)
+13. `native/ngx` (nuestro, GPL-3.0-only) enlaza de forma estática `libnvsdk_ngx.a` del DLSS SDK. Su licencia (4.e) prohíbe
+    usarlo de modo que quede sujeto a una licencia libre. ¿Podemos distribuir ese binario con la excepción del §7, o hay
+    que dar a ese módulo otra licencia o compilarlo siempre en el equipo del usuario?
