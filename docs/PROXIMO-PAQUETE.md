@@ -1,13 +1,18 @@
-# Próximo paquete: ninguno preparado
+# Próximo paquete: reinicio35, compilado sin instalar
 
-Base instalada: **reinicio34** (desde `539c2c28`, 35/35; `k1-results/reinicio34-pre`), arrancada el 26-dic. Volver: `~/Desktop/volver32.command`.
+Base instalada: **reinicio34**. reinicio35 está en `build/reinicio35-usb` del Mac (desde `64e60060`; `k1-results/reinicio35-pre`).
 
-## Pendiente sobre reinicio34
+Instalar (lo hace Isaac, con la USB puesta): `~/xnu-nvg-work/wt-diario/tools/reinicio.sh instalar reinicio35 reinicio34 hdr recuperar`. Volver: `~/Desktop/volver34.command`.
 
-1. Recuperación con fallo real: la prueba de app FALLÓ (26-dic, escritorio intacto; «package slot 3: rebuild failed»). Arreglado en `1075fb191` (solo NVGMetal; en la 5050 sin fallo real: instalado 1/4 falla, arreglo 8/8). No correr `recuperacion.sh probar` en reinicio34. Con el paquete que lo lleve: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, la de escritorio, con Isaac delante.
-2. Apps de llama.cpp y Basalt: no abren (`~/Library/Logs/xnu-nvg-*.log`).
-3. Tanda 81/1/11, explicado: a las 21:03:26 la VRAM estaba llena, el RM negó 4 MiB para una superficie y WindowServer la copió (vía prevista bajo presión; sin cambio en el driver).
-4. Para el próximo paquete: `1075fb191` y `2ca30d6a` (Smooth Motion activado por defecto, pedido por Isaac).
+Cambia: `1075fb191` (recuperación de la GPU en apps, PASS 9/9 con fallo real sin instalar), `2ca30d6a` (Smooth Motion activado por defecto) y `23a2a881` (30 fps junto al Dock, kext NVGAccelerator, sin validar).
+
+## Al arrancar, en orden
+
+1. Base (sin abrir apps): hashes, boot-args, Xid, pánicos, `hash_mismatch`; tanda.
+2. 30 fps junto al Dock: `ioreg -r -c NVGFramebuffer -d1 -w0 | grep nvgfb-flips` moviendo junto al Dock; `host-refused` casi quieto, `host-hits` sube, 0 Xid; vigilar `host-evicted` y la imagen.
+3. Smooth Motion por defecto: Minecraft sin variables; que las demás apps sigan bien.
+4. Apps de llama.cpp y Basalt.
+5. Las últimas, con Isaac delante: `sh ~/xnu-nvg-work/recuperacion-app.sh` y, solo si pasa, `sh ~/xnu-nvg-work/recuperacion.sh probar` (escritorio, nunca validada con fallo real).
 
 ## Probado sobre reinicio34 (26-dic, `k1-results/reinicio34-post`)
 
