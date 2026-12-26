@@ -54,7 +54,8 @@ else
   mkdir -p "$W"; "$D/venv/bin/python" - "$W/run.json" "$D/$PKG/bin/$BIN" "$G" "$D/src" "$W/tokenizer" <<'PY'
 import json, sys
 out, exe, model, root, tok = sys.argv[1:]
-json.dump({"exe": exe, "cwd": root, "tokenizer": tok, "arch": "qwen35", "model_name": "qwen3.5-9b",
+json.dump({"exe": exe, "cwd": root, "tokenizer": tok, "arch": "qwen35", "model_name": "qwen3.5-9b", "cors_origins": ["http://127.0.0.1:8096"],   # the chat page is served on its own port
+          
            "args": ["--model", model, "--max-context", "4096", "--prompt-batch", "32", "--threads", "6", "--no-draft"]},
           open(out, "w"), indent=1)
 PY
