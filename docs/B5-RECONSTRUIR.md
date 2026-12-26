@@ -258,7 +258,8 @@ perdida; la reconstrucción son 0,4 s.
 
 **Por defecto en el escritorio** (26-dic, para el paquete del release): sin línea en env.txt, WindowServer la lleva y lo
 dice en el registro (`NVGMetal: recovery after a GPU fault armed`). `reinicio.sh` quita la línea `NVG_RECOVER=1` antigua
-al instalar y la escribe en la vuelta a un paquete anterior. Pendiente en la tarjeta: ver esa línea tras una instalación
+al instalar y la escribe en la vuelta a un paquete anterior. NVGMetal con el cambio (422bdfa89), sin instalar: compila
+en el Mac y `recuperacion-app.sh sinfallo` pasa 9/9 (26-dic, 03:43 local). Pendiente en la tarjeta: ver esa línea tras una instalación
 sin env.txt; el camino de la reconstrucción es el ya validado con fallo real.
 
 **Límites** (el dispositivo sigue perdido, como sin recuperación): NGX arrancado, estructuras de trazado de rayos vivas,
