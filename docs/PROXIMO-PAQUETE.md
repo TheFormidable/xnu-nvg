@@ -1,6 +1,6 @@
 # Próximo paquete: **reinicio37** (compilado, sin instalar)
 
-Desde `f7f546f3`; solo cambia userland (NVGMetal, `libnvg_abi`, Vulkan, vídeo, GL); los 5 kexts son idénticos a reinicio36. Sin instalar, con su bundle: `llena.sh` sin datos erróneos ni caídas, 0 Xid; sin llenar, tile/texturas/render 5/5 (`k1-results/reinicio37-pre`).
+Desde `214a3921` (recompilado con el arreglo del DUP de `glff`, sin validar que sea la causa); solo cambia userland (NVGMetal, `libnvg_abi`, Vulkan, vídeo, GL); los 5 kexts son idénticos a reinicio36. Sin instalar, con su bundle: `llena.sh` sin datos erróneos ni caídas, 0 Xid; sin llenar, tile/texturas/render 5/5 (`k1-results/reinicio37-pre`, `reinicio37b-pre`: además `glff` 50/50).
 
 ```
 cd ~/xnu-nvg-work/wt-diario && sudo XNVG_HDR=si XNVG_HIDPI=no XNVG_SAFARI=no XNVG_CUDA=no tools/xnvg instalar build/reinicio37-usb
