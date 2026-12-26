@@ -154,6 +154,7 @@ static void heap_unref(struct nvg_device *d, struct nvg_heap *h, int gpu_done)
 
 int nvg_heap_create(struct nvg_device *d, const struct nvg_heap_info *info, struct nvg_heap **out, char *why, size_t n)
 {
+    if (!d) { *out = NULL; nvg_say(why, n, "no GPU device"); return -1; }
     NVG_GATE(d);
     *out = NULL;
     nvg_say(why, n, "ok");

@@ -1196,7 +1196,7 @@ int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void 
 }
 void *nvg_dev_ext(struct nvg_device *d, int slot, void *(*make)(struct nvg_device *), void (*destroy)(struct nvg_device *, void *))
 {
-    if (slot < 0 || slot >= NVG_EXT_SLOTS) return NULL;
+    if (!d || slot < 0 || slot >= NVG_EXT_SLOTS) return NULL;   /* NULL: a lazy device that did not open */
     pthread_mutex_lock(&d->mu);
     if (!d->ext[slot] && make && (d->ext[slot] = make(d))) d->ext_destroy[slot] = destroy;
     void *e = d->ext[slot];
@@ -1293,6 +1293,7 @@ struct nvg_pq *nvg_device_queue(struct nvg_device *d) { return d->pq; }
 VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
                                            const VkPushConstantRange **push)
 {
+    if (!d) return VK_NULL_HANDLE;
     if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_COMPUTE]; sets[1] = &d->empty_info; sets[2] = &d->heap_info; }
     if (push) *push = &d->push;
     return d->layout;
@@ -1300,6 +1301,7 @@ VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkD
 VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
                                             const VkPushConstantRange **push)
 {
+    if (!d) return VK_NULL_HANDLE;
     if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_VERTEX]; sets[1] = &d->set_info[NVG_LAYOUT_FRAGMENT]; sets[2] = &d->heap_info; }
     if (push) *push = &d->gpush;
     return d->glayout;
@@ -1307,7 +1309,7 @@ VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const Vk
 VkPipelineLayout nvg_device_object_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[4],
                                           const VkPushConstantRange **push)
 {
-    if (!d->olayout) return VK_NULL_HANDLE;
+    if (!d || !d->olayout) return VK_NULL_HANDLE;
     if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_VERTEX]; sets[1] = &d->set_info[NVG_LAYOUT_FRAGMENT]; sets[2] = &d->heap_info; sets[3] = &d->set_info[NVG_LAYOUT_OBJECT]; }
     if (push) *push = &d->opush;
     return d->olayout;

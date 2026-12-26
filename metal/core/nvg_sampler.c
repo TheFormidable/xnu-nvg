@@ -114,6 +114,7 @@ static int create(struct nvg_device *d, const VkSamplerCreateInfo *ci, uint32_t 
 
 int nvg_sampler_create(struct nvg_device *d, const VkSamplerCreateInfo *ci, struct nvg_sampler **out)
 {
+    if (!d) { *out = NULL; return -1; }
     NVG_GATE(d);
     return create(d, ci, 0, out);
 }
