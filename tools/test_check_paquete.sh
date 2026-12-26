@@ -30,6 +30,13 @@ if [ -d "$NM" ] && [ -d "$LI" ] && command -v kmutil >/dev/null; then
   NVG_EXTRA_KEXTS=$T/oc/Kexts want fail "$T/p"
   /usr/libexec/PlistBuddy -c 'Set :Kernel:Add:0:Enabled true' "$T/oc/config.plist"; NVG_EXTRA_KEXTS=$T/oc/Kexts want pass "$T/p"
 fi
+# a published package holds nothing of NVIDIA's, whatever the file is called
+limpio() { rm -rf "$T/s"; mkdir -p "$T/s/payload"; echo 620.85.02 > "$T/s/payload/DRIVER"; printf 'nvidia-data' > "$T/ref"
+  printf '%s  firmware/x\n' "$( (command -v shasum >/dev/null 2>&1 && shasum -a 256 "$T/ref" || sha256sum "$T/ref") | awk '{print $1}')" > "$T/s/payload/NVIDIA.sha256"; }
+limpio; XNVG_SIN_NVIDIA=1 want pass "$T/s"
+limpio; cp "$T/ref" "$T/s/payload/renombrado.dat"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
+limpio; printf '\317\372\355\376........__nvg_elf.......' > "$T/s/payload/gemelo.bin"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
+limpio; : > "$T/s/payload/nvoptix.bin"; XNVG_SIN_NVIDIA=1 want fail "$T/s"
 # a crafted VERSION (path or shell syntax) is refused by paquete.sh and compilar.sh before they write anything
 mkdir -p "$T/v"
 for v in '../x' 'a/b' 'a;id' '$(id)' 'a b' '"q' '-x' 'a..b'; do

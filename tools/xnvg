@@ -3,8 +3,8 @@
 # xnvg: un solo comando para instalar, comprobar y quitar xnu-nvg.
 #   xnvg                     igual que "xnvg estado"
 #   xnvg estado              diagnóstico legible sin sudo: OK / AVISO / FALLO por línea y qué hacer
-#   sudo xnvg instalar [DIR] todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
-#                            baja de NVIDIA lo que es de NVIDIA (.run con SHA-256; vale uno ya en Descargas), firmware, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
+#   sudo xnvg instalar [--no-descarga] [DIR]   todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
+#                            lo de NVIDIA sale de su .run (con SHA-256). Con --no-descarga no se baja nada: el .run debe estar ya en Descargas; sin la opción se descarga solo. Además, firmware, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
 #                            Audio HDMI, Smooth Motion y recuperación de GPU vienen activados. Pregunta por los extras
 #                            (CUDA, HiDPI, HDR10, Safari); sin terminal: XNVG_CUDA=si XNVG_HIDPI=si XNVG_HDR=si XNVG_SAFARI=si
@@ -212,7 +212,9 @@ preflight() { # DIR: everything checked before anything changes
 }
 
 instalar() {
-  root instalar; local d; d=$(payload "${1:-}") || true; preflight "$d"
+  local a dir=
+  for a in "$@"; do case "$a" in (--no-descarga) export XNVG_SIN_DESCARGA=1; export XNVG_CUDA=no;; (-*) die "opción desconocida: $a";; (*) dir=$a;; esac; done
+  root instalar; local d; d=$(payload "$dir") || true; preflight "$d"
   # every question first, so that the rest runs unattended
   local con_cuda= con_hidpi= con_hdr= con_safari=
   quiere "${XNVG_CUDA:-}" "¿Instalar CUDA (IA: llama.cpp, Ollama...)? Baja ~5 GB de NVIDIA y LLVM, ocupa ~13 GB y aceptas sus licencias." && con_cuda=1
@@ -259,7 +261,7 @@ instalar() {
       echo "FIRMWARE $NV instalado desde el paquete"
     elif [ ! -d "$S/firmware/$NV" ]; then
       local run; run=$(ls "$d"/NVIDIA-Linux-x86_64-$NV.run "$X"/vendor-local/NVIDIA-Linux-x86_64-$NV.run "$UH"/Downloads/NVIDIA-Linux-x86_64-$NV.run 2>/dev/null | head -1)
-      [ -n "$run" ] || { echo "falta el firmware: pon NVIDIA-Linux-x86_64-$NV.run en Descargas y repite"; exit 1; }
+      [ -n "$run" ] || { echo "falta el firmware: pon NVIDIA-Linux-x86_64-$NV.run en Descargas y repite (https://download.nvidia.com/XFree86/Linux-x86_64/$NV/NVIDIA-Linux-x86_64-$NV.run)"; exit 1; }
       "$X/kernel/k1/install_firmware.sh" "$run" || exit 1
     fi
     if [ -d "$d/nvgrm" ]; then   # AMFI: on (B2) when the package is signed with a B2 chain and the USB has its kexts
@@ -396,7 +398,7 @@ ayuda() { awk 'NR > 2 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "$me"; }
 
 case "${1:-estado}" in
   estado) estado ;;
-  instalar) shift; instalar "${1:-}" ;;
+  instalar) shift; instalar "$@" ;;
   volver|vuelta-atras) volver ;;
   quitar|desinstalar) quitar ;;
   informe) informe ;;

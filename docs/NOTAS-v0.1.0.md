@@ -25,6 +25,13 @@ El paquete en sí todavía no se ha instalado en ningún equipo desde cero.
 tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnvg comprobar && sudo ./instalar.command
 ```
 
+Sin descargas durante la instalación (primero baja el `.run` 620.85.02 de NVIDIA a Descargas,
+<https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/NVIDIA-Linux-x86_64-620.85.02.run>):
+
+```bash
+sudo tools/xnvg instalar --no-descarga
+```
+
 Si usas el `.pkg`: no está notarizado, así que macOS lo bloquea la primera vez; permítelo en Ajustes › Privacidad y
 seguridad. El `.pkg` no pregunta nada: los extras quedan sin activar (CUDA se añade luego con `xnvg cuda`; para los demás,
 instala con el `.tar.gz`).

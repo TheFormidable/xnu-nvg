@@ -97,4 +97,5 @@ if [ "${CI:-}" = true ] && sudo -n true 2>/dev/null; then   # CI only: signed as
   sudo rm -rf "$X/build/prueba-instalar"
 fi
 step sin-nvidia env XNVG_SIN_NVIDIA=1 bash tools/check_paquete.sh "$X/build/paquete/xnu-nvg-$VER"
+[ "${CI:-}" != true ] || { echo "::group::contenido del paquete"; (cd "$X/build/paquete/xnu-nvg-$VER" && find . -type f | LC_ALL=C sort | while read -r f; do printf '%s %s\n' "$(wc -c < "$f" | tr -d ' ')" "$f"; done); echo "::endgroup::"; }
 echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER.tar.gz"

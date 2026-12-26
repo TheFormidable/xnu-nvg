@@ -48,9 +48,13 @@ if [ "${XNVG_CON_NVIDIA:-0}" != 1 ]; then
     printf 'nvg_unzstd enlaza libzstd (BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and affiliates): https://github.com/facebook/zstd/blob/dev/LICENSE\n' > "$P/tools/nvg_unzstd.LICENSE"
   fi
 fi
-printf '#!/bin/bash\n# Doble clic o: sudo ./instalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg instalar\n' > "$P/instalar.command"
+printf '#!/bin/bash\n# Doble clic o: sudo ./instalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg instalar "$@"\n' > "$P/instalar.command"
 printf '#!/bin/bash\n# Doble clic o: sudo ./desinstalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg quitar\n' > "$P/desinstalar.command"
 chmod +x "$P/instalar.command" "$P/desinstalar.command" "$P/tools/xnvg"
+# the licences, when the repository has them
+for f in LICENSE LICENSE.md NOTICE THIRD-PARTY.md LICENSES; do [ ! -e "$X/$f" ] || cp -Rp "$X/$f" "$P/"; done
+# nothing of NVIDIA's, or no package
+[ "${XNVG_CON_NVIDIA:-0}" = 1 ] || XNVG_SIN_NVIDIA=1 bash "$X/tools/check_paquete.sh" "$P" || { echo "PAQUETE FAIL lleva algo de NVIDIA o no pasa la comprobación" >&2; rm -rf "$P"; exit 1; }
 (cd "$P" && find . -type f ! -name SHA256SUMS | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
 tar -czf "$O/xnu-nvg-$VER.tar.gz" -C "$O" "xnu-nvg-$VER"
 echo "PAQUETE $O/xnu-nvg-$VER.tar.gz"

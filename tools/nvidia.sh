@@ -62,10 +62,11 @@ poner() {
   if [ -z "$run" ]; then
     for f in "$cache/$NV_RUN" "$d/$NV_RUN" "$home/Downloads/$NV_RUN"; do [ -f "$f" ] && { run=$f; break; }; done
   fi
+  if [ -z "$run" ] && [ "${XNVG_SIN_DESCARGA:-0}" = 1 ]; then die "--no-descarga: falta $NV_RUN en $home/Downloads. Bájalo de $NV_URL y repite"; fi
   if [ -z "$run" ]; then
     mkdir -p "$cache"
     echo "Descargando el driver de NVIDIA $NV_VER desde NVIDIA (se usa bajo la licencia de NVIDIA): $NV_URL"
-    curl -fL --proto '=https' --tlsv1.2 --retry 3 -C - -o "$cache/$NV_RUN.part" "$NV_URL" || die "descarga (repite y continúa; o pon $NV_RUN en Descargas)"
+    curl -fL --proto '=https' --tlsv1.2 --retry 3 -C - -o "$cache/$NV_RUN.part" "$NV_URL" || die "no pude descargarlo (¿sin red?). Bájalo de $NV_URL, déjalo en $home/Downloads y repite (o repite con red: continúa donde quedó)"
     run=$cache/$NV_RUN.part
   fi
   h=$(sum "$run" | awk '{print $1}')

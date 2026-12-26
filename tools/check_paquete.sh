@@ -70,6 +70,12 @@ $other"
   if [ "${XNVG_SIN_NVIDIA:-0}" = 1 ]; then
     local nv; nv=$(find "$P" -type f ! -name 'libnvg_*' \( -name '*.so' -o -name '*.so.*' -o -name '*.nvgx' -o -name 'gsp_*.bin' -o -name 'ucodes_*.bin' -o -name '*.run' \) | head -5)
     [ -n "$nv" ] || nv=$(find "$P" -type f ! -name 'libnvg_*' -exec sh -c '[ "$(head -c4 "$1" | od -An -tx1 | tr -d " \n")" = 7f454c46 ] && echo "$1"' _ {} \; | head -5)
+    # by content, whatever the name: a file NVIDIA.sha256 lists, and a signed twin (an ELF inside a Mach-O, nvg_machowrap)
+    [ -n "$nv" ] || nv=$(find "$P" -type f \( -name nvoptix.bin -o -name '*.cubin' \) | head -5)
+    [ -n "$nv" ] || nv=$(find "$P" -type f -exec sh -c 'head -c 128 "$1" | grep -q __nvg_elf && echo "$1"' _ {} \; | head -5)
+    local nl; nl=$(find "$P" -name NVIDIA.sha256 -type f | head -1)
+    [ -n "$nv" ] || [ -z "$nl" ] || nv=$(find "$P" -type f ! -name NVIDIA.sha256 -exec sh -c 'for f; do if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$f"; else sha256sum "$f"; fi; done' _ {} + |
+      awk -v l="$nl" 'BEGIN { while ((getline x < l) > 0) { split(x, a, " "); h[a[1]] = 1 } } $1 in h { sub(/^[^ ]+ +/, ""); print }' | head -5)
     [ -z "$nv" ] && ok "el paquete no lleva nada de NVIDIA" || bad "lleva archivos de NVIDIA:
 $nv"
   fi
