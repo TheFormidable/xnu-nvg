@@ -94,9 +94,11 @@ poner() {
     if [ -z "$src" ]; then
       case $b in libnvidia-ngx-dlss*.so.*) ;; *) rm -f "$tmp.idx"; die "el .run no contiene $f ($h)";; esac
       # DLSS is not in the .run (tools/dlss.sh); it is optional: without it everything else installs
-      local rc=0; bash "$X/tools/dlss.sh" "$cache" "$b" || rc=$?
+      local dc=$cache rc=0   # without root the system cache cannot be made: the work folder serves then
+      mkdir -p "$dc" 2>/dev/null && [ -w "$dc" ] || dc=$tmp/dlss
+      bash "$X/tools/dlss.sh" "$dc" "$b" || rc=$?
       [ $rc != 2 ] || { rm -f "$tmp.idx"; die "$b descargado no es el esperado"; }
-      if [ $rc = 0 ] && [ "$(sum "$cache/$b" | awk '{print $1}')" = "$h" ]; then cp "$cache/$b" "$tmp/$b"; src=$b
+      if [ $rc = 0 ] && [ "$(sum "$dc/$b" | awk '{print $1}')" = "$h" ]; then cp "$dc/$b" "$tmp/$b"; src=$b
       else
         local s=${b#libnvidia-ngx-}; s=${s%%.so.*}
         rm -f "$d/$B/Contents/MacOS/nvg-optional-$s.manifest" "$d/$B/Contents/MacOS/nvg-optional-$s.manifest.json"

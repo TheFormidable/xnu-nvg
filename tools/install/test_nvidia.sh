@@ -36,6 +36,8 @@ dlss() { mkdir -p "$T/dl"; echo dlss-bytes > "$T/dl/$D"; h=$(sha256sum "$T/dl/$D
 cp "$d/NVIDIA.sha256" "$T/sums"
 dlss; XNVG_CACHE=$T/cache XNVG_DLSS_DIR=$T/dl XNVG_DLSS_SHA_dlss=$h XNVG_SIN_DESCARGA=1 bash "$X/tools/nvidia.sh" poner "$d" "$T/fake.run" >/dev/null
 cmp -s "$L/$D" "$T/dl/$D" || { echo "FAIL DLSS desde copia"; exit 1; }
+dlss; : > "$T/nodir"; XNVG_CACHE=$T/nodir/x XNVG_DLSS_DIR=$T/dl XNVG_DLSS_SHA_dlss=$h XNVG_SIN_DESCARGA=1 bash "$X/tools/nvidia.sh" poner "$d" "$T/fake.run" >/dev/null 2>&1
+cmp -s "$L/$D" "$T/dl/$D" || { echo "FAIL DLSS sin caché del sistema"; exit 1; }
 dlss; XNVG_CACHE=$T/cache XNVG_DLSS_SHA_dlss=$h XNVG_SIN_DESCARGA=1 bash "$X/tools/nvidia.sh" poner "$d" "$T/fake.run" > "$T/o" 2>&1 || { cat "$T/o"; echo "FAIL sin DLSS no instala"; exit 1; }
 [ ! -e "$L/$D" ] && [ ! -e "$d/nvgmetal/NVGMetal.bundle/Contents/MacOS/nvg-optional-dlss.manifest" ] && ! grep -q "$D" "$d/NVIDIA.sha256" && grep -q AVISO "$T/o" || { echo "FAIL DLSS omitido a medias"; exit 1; }
 echo bad >> "$T/fake.run"

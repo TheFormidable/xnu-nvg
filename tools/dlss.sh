@@ -10,7 +10,7 @@ TABLA="libnvidia-ngx-dlss.so.310.9.16 ${XNVG_DLSS_SHA_dlss:-30982c937afed85c96b8
 libnvidia-ngx-dlssd.so.310.9.16 ${XNVG_DLSS_SHA_dlssd:-a5d59de18841f15779039dda567a15dd723ba737915f489271fdb5f109fbfb96}
 libnvidia-ngx-dlssg.so.310.9.16 ${XNVG_DLSS_SHA_dlssg:-574839cae01c835de4d5845c36ca9cf75361f8160bd52397142c36a24e29e6f7}"
 sum() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1"; else sha256sum "$1"; fi 2>/dev/null | awk '{print $1}'; }
-d=${1:?uso: tools/dlss.sh DIR [NOMBRE...]}; shift; mkdir -p "$d" || exit 1
+d=${1:?uso: tools/dlss.sh DIR [NOMBRE...]}; shift; mkdir -p "$d" || { echo "dlss.sh: no puedo crear $d" >&2; exit 1; }
 [ $# -gt 0 ] || set -- $(echo "$TABLA" | awk '{print $1}')
 home=$(eval echo "~${SUDO_USER:-$(id -un)}"); rc=0
 for n in "$@"; do
