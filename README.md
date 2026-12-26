@@ -1,5 +1,7 @@
 # XNU-NVIDIA-GRAPHICS (XNU-NVG)
 
+Proyecto independiente, no afiliado, patrocinado ni certificado por NVIDIA Corporation ni Apple Inc.
+
 Pila de controladores NVIDIA **propios de XNU** para macOS x86_64 (OpenCore) sobre una RTX 5050 (Blackwell, GB207).
 El build usa **NVIDIA 620.85.02** (RM, NVKMS, UVM, ICD Vulkan y compilador), que arranca y pasa las pruebas en la RTX 5050 desde reinicio15 (21-dic). 620.70.06 queda como base anterior seleccionable.
 
