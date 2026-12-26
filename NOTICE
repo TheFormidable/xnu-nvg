@@ -20,8 +20,6 @@ Third-party code in this repository
    LGPL-3.0-or-later (conveyed here under GPL-3.0): shader/nvvm_graphics/air2nvvm/src/imageblock.cpp (method translated
    to LLVM IR) and lower_simd.cpp (lane layout of the matrix multiply).
 3. anime.js, Copyright (c) 2025 Julian Garnier, MIT: site/vendor/ (LICENSES/anime-MIT.txt).
-4. research/webgl/ holds shaders captured from third-party web pages (and their Metal translations) with no licence.
-   They are not covered by the licence of this repository.
 
 Not in this repository
 NVIDIA's proprietary libraries and GSP firmware stay under NVIDIA's licence. Neither the repository nor the package

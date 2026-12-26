@@ -51,8 +51,13 @@ Conservan su nota hasta revisar la traducción: `kernel/xnu/kpi/nvxnu_kpi_iokit.
 `metal/core/nvg_render_pass.inc` (tile), `shader/nvvm_graphics/air2nvvm/src/common.h` (declaración de tile),
 `shader/nvvm_graphics/air2nvvm/fixtures/imageblock/strided.ll`.
 
+## Retirado del árbol (26-dic)
+`research/webgl/` llevaba material derivado de webs ajenas sin licencia: los MSL `msl/r0`–`r2`, los `vsbm/p0` (GLSL y
+MSL), los volcados compilados `k1e.tgz` y `msl/runs/**/*.{blob,key,spv}`. Se quitó con un commit normal (sigue en el
+historial de git). Quedan solo sombreadores nuestros: las etapas `tv`/`tf`/`tbi`/`tns`, un `vsbm/p0` propio nuevo y
+los volcados `pb32*`/`pb55` de las sondas de `pb/`. Los comentarios que citan los ficheros retirados se refieren al historial.
+
 ## Por aclarar
-- `research/webgl/`: sombreadores de webs ajenas sin licencia.
 - `tools/metaltest-dlss/metaltest.patch`: lleva líneas de contexto de MetalTest, que no está aquí; falta su licencia.
 - `kernel/uvm/ukc/`: declara la API de Linux con implementación propia; macros, firmas y funciones cortas de
   `list.h` y constantes de `pci_regs.h` coinciden con las cabeceras de Linux (GPL-2.0). No auditado a fondo.
