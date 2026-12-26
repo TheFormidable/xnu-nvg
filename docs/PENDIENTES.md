@@ -12,6 +12,7 @@ Arranque actual: reinicio35, candidato (26-dic, `k1-results/reinicio35-post`): 0
 **Sin confirmar o sin control:** el enlace HDMI a 10 bits no está confirmado; el brillo por DDC solo va con `tools/pruebas/brillo.sh`, sin control desde macOS.
 
 **Fallos abiertos:**
+- Prueba dura sobre reinicio36 (26-dic): `opengl` (glff) se cerró 1 vez en 86, sin pila todavía; `video-vulkan` `hevc_4k` sin VRAM con error limpio (no es fallo de datos).
 - Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34). Sin probar en reinicio35.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
