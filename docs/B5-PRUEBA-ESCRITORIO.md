@@ -1,5 +1,7 @@
 # Prueba de recuperación en WindowServer (M1/PB1)
 
+> **26-dic-2026, reinicio35: PASS** con fallo provocado (WindowServer sigue, dispositivo reconstruido). Falta la confirmación a ojo.
+
 > **Nota (24-dic-2026):** escrita para reinicio16 y **no ejecutada** (no validado físicamente). El interruptor sigue igual; el NVGMetal que use debe ser el instalado hoy.
 > Con el próximo paquete (compuerta `NVG_GATE` y liberación de retenciones), sin recompilar nada aparte:
 > `sh tools/pruebas/recuperacion.sh activar` (reinicia el Mac), luego `probar`; vuelta atrás `quitar`.
