@@ -12,7 +12,8 @@ a tus nombres sin cambiar lo que cada uno comprueba.
 - Kernel `tile_k`: imageblock, posición en el threadgroup (vector de dos enteros de 16 bits) y un `constant float&`
   en el buffer 0.
 - Imageblock implícito de dos campos, con `air.struct_type_info` y `air.render_target`: color 0 de tipo `half4` y
-  color 1 de tipo `float`; 8 bytes por muestra.
+  color 1 de tipo `float`. En `struct_type_info`: `half4` en el desplazamiento 0 con 8 bytes, `float` en el 8 con 4
+  (alineación 8, 16 bytes por muestra).
 - Lee los dos campos con `air.load.implicit_imageblock.*` (argumentos: render target, coordenadas, selector de
   muestra, índice de muestra; sin muestreo: selector 0, índice 0), suma el valor del buffer al `float` y guarda los dos
   con `air.store.implicit_imageblock.*`.
