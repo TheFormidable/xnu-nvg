@@ -9,14 +9,20 @@ partir del código ajeno da una obra derivada.
   historial, ni el repositorio de la referencia. Antes de empezar:
   `sh tools/reescritura/sala_limpia.sh`.
 
-## Antes de escribir una pieza (quien especifica)
-1. Si lo copiado es un trozo de un fichero nuestro, moverlo solo (sin cambiar
-   nada) a su propio fichero, y comprobar que el resultado compilado no cambia.
+## Por fichero entero
+Nada de reescrituras parciales: un fichero se reescribe completo y pierde el
+aviso, o se queda como está con su aviso.
+
+## Antes de escribir un fichero (quien especifica)
+1. Escribir la especificación antes de volver a mirar el código.
 2. Entregar la especificación: qué hace, firmas que usa el resto del driver,
    entradas, salidas, errores, límites, hilos y cerrojos, y fuentes públicas
    (open-gpu-kernel-modules, documentación de Apple y Khronos). Con palabras
    propias: sin código, sin nombres internos ni comentarios ajenos.
 3. Dejar pruebas de caja negra que **pasen con el código viejo**.
+
+`docs/COMPORTAMIENTOS-REFERENCIA.md` no vale como especificación hasta que
+quien especifica confirme que no lleva trozos de código ajeno.
 
 ## Sustituir (quien escribe)
 1. Fichero nuevo, desde la especificación y las fuentes públicas (anotadas).
@@ -26,8 +32,9 @@ partir del código ajeno da una obra derivada.
    Si coincide de más, se revisa esas líneas; lo que impone una interfaz
    pública se anota.
 4. Se sustituye y **en ese mismo commit** se quita el aviso de copyright, la
-   entrada de `NOTICE` y la línea de `copiados.txt`.
-5. Si una pieza no llega a tiempo, se queda la vieja con su aviso.
+   entrada de `NOTICE` y la línea de `copiados.txt`, y se anota en
+   `docs/PROCEDENCIA.md` (original, fecha, especificación).
+5. Si un fichero no llega a tiempo, se queda el viejo con su aviso.
 
 Rendimiento y estabilidad no pueden empeorar.
 
