@@ -4,7 +4,8 @@
  * games) for the Khronos loader on macOS. The layer is NVIDIA's unmodified libnvidia-present.so, mapped in the same
  * in-process runtime as the ICD (libnvg_vulkan.dylib); this library only hands its two entry points to the loader, which
  * does the chaining, over nvg_vkapps as over any driver. Enabled as on Linux: NVPRESENT_ENABLE_SMOOTH_MOTION=1
- * (nvg_vkpresent.json); without it the loader never opens this library. NVPRESENT_LOG_LEVEL=4: the layer's own log.
+ * (nvg_vkpresent.json), which tools/vulkan-apps.sh sets for the session by default; without it the loader never opens
+ * this library. NVPRESENT_LOG_LEVEL=4: the layer's own log.
  * If the layer cannot load, negotiation fails and the loader runs the app without it. */
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_layer.h>
