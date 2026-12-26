@@ -109,6 +109,23 @@ echo NVG_RECOVER=1 > "$T/env.txt"; echo "x NVGMetal: recovery after a GPU fault 
 has "63: forced by env.txt says so" '^CHECK PASS MTL .*env.txt' "$(r63 nuevo.bin)"
 rm -f "$F/log"
 
+# 41-videotoolbox: vtenc asks for two key frames, and it keys every MaxKeyFrameInterval frames (read from vtenc.m)
+ki=$(sed -n 's/.*MaxKeyFrameInterval, (__bridge CFTypeRef)@\([0-9]*\).*/\1/p' "$X/metal/video/gpu/vtenc.m")
+mkdir -p "$T/vt/bin" "$T/vt/bundle/Contents/MacOS" "$T/vt/out"; : > "$T/vt/bundle/Contents/MacOS/NVGVideoDecoder"
+cat > "$T/vt/bin/vtenc" <<EOS
+#!/bin/sh
+n=0; while [ \$# -gt 1 ]; do [ "\$1" != --frames ] || n=\$2; shift; done
+k=\$(( (n + $ki - 1) / $ki )); r=PASS; [ \$k -ge 2 ] || r=FAIL
+[ ! -f "$T/vt/roto" ] || r=FAIL
+echo "\$n samples in 1.00 s (60.0 fps), 1000 bytes (8 kbit/s), format 'avc1', key frames at 0, 0 without NotSync"
+echo "decoded \$n of \$n (0 errors), luma PSNR 40.00 dB"
+echo "vtenc \$1: \$r"; [ \$r = PASS ]
+EOS
+printf '#!/bin/sh\nfor o; do :; done; printf "0 aa\\n1 bb\\n" > "$o"\n' > "$T/vt/bin/vtref"; chmod +x "$T/vt/bin/vtenc" "$T/vt/bin/vtref"
+vt() { env_p NVG_PRUEBA_BIN="$T/vt/bin" NVGMETAL_BUNDLE="$T/vt/bundle" bash "$X/tools/prueba/cargas/41-videotoolbox.sh" "$T/vt/out" 2>&1; }
+reset; out=$(vt); rc=$?; [ $rc = 0 ] && ok "videotoolbox: enough frames for vtenc" || mal "videotoolbox: enough frames for vtenc ($rc)" "$out"
+: > "$T/vt/roto"; out=$(vt); has "videotoolbox: a failed encode says why" '^FAIL codificar avc1: key frames at 0.*decoded [0-9]+ of [0-9]+.*PSNR' "$out"
+
 # --- tabla: what we claim against its result
 printf 'RMP\tEnlace PCIe\tcorta\t^RMP enlace\t-\nFBR\tGamma\tcorta\t^FBR Gamma\t-\nFBR\tAudio\tmanual\t-\toír el monitor\nMTL\tSparse\tsin-prueba\t-\t-\nVK\tHiDPI\tno-verificado\t-\t-\nVID\tVideo\tcorta\t^VID \t-\n' > "$T/a.tsv"
 printf 'CHECK PASS RMP enlace — ok\nCHECK SKIP FBR Gamma — nada\nCHECK PASS VID a — ok\nCHECK FAIL VID b — mal\n' > "$T/checks.txt"
