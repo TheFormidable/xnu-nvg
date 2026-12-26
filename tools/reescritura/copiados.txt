@@ -3,7 +3,6 @@ kernel/audio/nmhda/Info.plist
 kernel/audio/nmhda/nmhda.cpp
 kernel/display/patches/615-viewport-scaling.patch
 kernel/k1/k1_usb.sh
-kernel/nvgfb/include/nvgfb_cursor_scale.h
 kernel/nvgfb/include/nvrm_audio_match.h
 kernel/nvgfb/src/nvgfb_audio.inc
 kernel/nvgfb/src/nvgfb_core.c

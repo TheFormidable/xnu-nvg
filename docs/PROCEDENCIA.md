@@ -1,0 +1,9 @@
+# Procedencia
+
+Ficheros copiados de la referencia y reescritos por entero
+([método](REESCRITURA.md)). Pendientes: las líneas de
+`tools/reescritura/copiados.txt`.
+
+| Original | Reescrito | Especificación | Revisión de parecido |
+|---|---|---|---|
+| `kernel/nvgfb/include/nvgfb_cursor_scale.h` | 26-dic | [nvgfb_cursor_scale.md](reescritura/nvgfb_cursor_scale.md) | pendiente |
