@@ -15,7 +15,7 @@ VER=${2:-$(git -C "$X" describe --tags --always 2>/dev/null || date +%Y%m%d)}
 O=$X/build/paquete; P=$O/xnu-nvg-$VER
 bash "$X/tools/check_paquete.sh" "$D" || { echo "PAQUETE FAIL $D no pasa tools/check_paquete.sh" >&2; exit 1; }
 rm -rf "$P"; mkdir -p "$P"
-FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/b2_usb.sh kernel/k1/k1_usb.sh
+FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/nvg-audio.sh tools/install/nvg-hdr-override.sh tools/install/b2_usb.sh kernel/k1/k1_usb.sh
   kernel/k1/install_firmware.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh
   metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh metal/install/nvgmetal_safari.sh gl/gld/nvggl/nvggl_install.sh
   tools/check_paquete.sh tools/check_kext_undef.sh tools/nvidia.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py docs/NOTAS-v0.1.0.md"
@@ -23,6 +23,7 @@ for f in $FILES; do mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; done
 for f in build/libnvg_vkapps.dylib build/libnvg_vkpresent.dylib build/nvg_vkpresent.json build/libnvg_vkredirect.dylib build/vkloader/libvulkan.1.dylib; do
   [ -f "$X/$f" ] && { mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; }
 done
+if [ -d "$X/tools/prueba" ]; then mkdir -p "$P/tools"; cp -Rp "$X/tools/prueba" "$P/tools/"; fi   # xnvg comprobar: corta.sh
 git -C "$X" rev-parse HEAD > "$P/COMMIT" 2>/dev/null || rm -f "$P/COMMIT"   # xnvg cuda fetches this same version
 cp -Rp "$D" "$P/payload"; rm -f "$P/payload/instalar.log" "$P/payload/vuelta-atras.txt"
 echo "$VER" > "$P/payload/VERSION"

@@ -35,4 +35,10 @@ XNVG_BORRAR_CUDA=si run quitar; ok "XNVG_BORRAR_CUDA=si borra CUDA" '[ ! -d "$H/
 mkdir -p "$S/firmware" "$T/localbin"; : > "$T/localbin/xnvg"
 NOUSB=1 run quitar; r=$?; ok "sin la USB lo dice y falla" '[ $r != 0 ] && grep -q "no veo la USB" "$T/out"'
 ok "quitar a medias deja xnvg y el firmware para repetir" '[ -e "$T/localbin/xnvg" ] && [ -d "$S/firmware" ]'
+mk "$B/scutil" 'echo PC-de-Ana'
+mk "$B/ioreg" 'echo "  \"IOPlatformSerialNumber\" = \"C02SERIE123\""'
+mk "$B/system_profiler" 'echo "  Display Serial Number: ZZ991"; echo "  host PC-de-Ana serie C02SERIE123 en /Users/me/x mac aa:bb:cc:dd:ee:ff ip 192.168.1.20 version 620.85.02"'
+mkdir -p "$H/Desktop"; run informe; r=$?; I=$(ls "$H"/Desktop/xnvg-informe-*.txt 2>/dev/null | head -1)
+ok "informe: se escribe en el Escritorio" '[ $r = 0 ] && [ -s "$I" ] && grep -q "===== estado" "$I"'
+ok "informe: sin serie, equipo, usuario, MAC ni IP (y conserva la versión)" '! grep -qE "C02SERIE123|PC-de-Ana|ZZ991|/Users/me|aa:bb:cc|192\.168" "$I" && grep -q "620\.85\.02" "$I"'
 echo "TEST_QUITAR_AJUSTES $([ $f = 0 ] && echo PASS || echo FAIL) $((n-f))/$n"; [ $f = 0 ]

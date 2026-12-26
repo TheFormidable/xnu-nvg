@@ -40,8 +40,13 @@ de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
 | Extra | Qué hace | Estado | Sin terminal / después |
 |---|---|---|---|
 | CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | `xnvg cuda` |
-| HiDPI y HDR10 | `boot-args` de la USB | **Experimental, sin validar** | `XNVG_HIDPI=si` |
+| HiDPI | `boot-args` de la USB; solo si el monitor lo admite | **Sin validar** | `XNVG_HIDPI=si` |
+| HDR10 | `boot-args` de la USB y ajuste del monitor | **Sin validar** | `XNVG_HDR=si` |
 | Safari (WebGL/WebGPU) | Copia de NVGMetal en Preboot; solo se ofrece con la protección de archivos de SIP apagada | **Experimental, sin validar** | `XNVG_SAFARI=si` |
+
+Vienen activados: audio HDMI (desde el siguiente inicio de sesión), Smooth Motion en apps Vulkan y recuperación de GPU
+(`XNVG_RECUPERAR=no` para no activarla). El dibujo acelerado de WebKit queda apagado para tu usuario (rodeo de cuadros
+negros); `volver` y `quitar` lo reponen.
 
 El `.pkg` no puede preguntar: instala solo el driver; luego `xnvg cuda`.
 
@@ -50,11 +55,10 @@ aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y ap
 
 ## Apagado por defecto o fuera
 
-- **Audio HDMI/DisplayPort:** no va en el paquete (activarlo colgaba el equipo).
+- **Audio HDMI/DisplayPort:** apagado en el arranque; se enciende solo con el escritorio. Apagarlo: boot-arg `nvgaudio=0`.
 
 ## Fallos conocidos
 
-- No hay sonido por el monitor (HDMI/DP).
 - Imagen al desconectar y reconectar el cable HDMI: arreglo sin confirmar; hubo un cuelgue.
 - Suspensión, varios monitores, rotación y arrancar sin monitor: sin validar.
 - No Man's Sky con MetalFX no entra al mundo (arreglo sin probar).

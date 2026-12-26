@@ -6,17 +6,20 @@
 #   sudo xnvg instalar [DIR] todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
 #                            baja de NVIDIA lo que es de NVIDIA (.run con SHA-256; vale uno ya en Descargas), firmware, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
-#                            Pregunta por los extras (CUDA, HiDPI/HDR); sin terminal: XNVG_CUDA=si, XNVG_HIDPI=si, XNVG_SAFARI=si
+#                            Audio HDMI, Smooth Motion y recuperación de GPU vienen activados. Pregunta por los extras
+#                            (CUDA, HiDPI, HDR10, Safari); sin terminal: XNVG_CUDA=si XNVG_HIDPI=si XNVG_HDR=si XNVG_SAFARI=si
 #   xnvg cuda                prepara CUDA para compilar y usar motores de IA (sin sudo; baja ~5 GB y ocupa ~13 GB)
-#   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada
+#   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada; con el
+#                            driver ya cargado pasa además la prueba corta
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
 #   xnvg ajustes [NOMBRE VALOR]   ver o cambiar ajustes sin editar ficheros: fps 60|no, raytracing si|no|auto,
-#                            recuperacion si|no|auto, registro-caidas si|no, defecto (todo como viene)
+#                            recuperacion si|no|auto, registro-caidas si|no, smooth-motion si|no (con sudo), defecto
 #   xnvg normal              igual que "xnvg ajustes defecto"
 #   xnvg informe             un archivo en el Escritorio con estado, registros, Xid y caídas; sin serie, usuario ni MAC
 #   xnvg ayuda
 # Salida sin terminal en cualquier momento: reiniciar, F12 y elegir el disco interno (solo la USB carga el driver).
+# La USB guarda además lo que había antes en EFI/OC/xnvg-antes (se puede reponer desde cualquier ordenador).
 # Estado de la última instalación: /Library/Application Support/xnu-nvg/instalado.txt.
 set -u
 PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
@@ -26,6 +29,7 @@ NV=$(cat "$X/payload/DRIVER" 2>/dev/null || python3 "$X/driver_versions.py" 2>/d
 S="/Library/Application Support/xnu-nvg"; ST=$S/instalado.txt
 V_EFI=/Volumes/EFI
 ENVF=${XNVG_ENV:-/Users/Shared/xnu-nvg/env.txt}
+WK=WebKitDebugAcceleratedDrawingEnabled
 if [ -t 1 ]; then G=$'\e[32m'; A=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'; else G='' A='' R='' N=''; fi
 ok()    { echo "${G}OK${N}     $*"; }
 aviso() { echo "${A}AVISO${N}  $*"; NAV=$((NAV + 1)); }
@@ -140,7 +144,63 @@ cuda() {   # the CUDA libraries and compiler, in the same folder the engine pack
   como_usuario env NVG_TOOLKIT_NO_EXTRAS=1 NVG_VENDOR_ROOT="$R/vendor-local" "$R/tools/xnvg-cuda" setup || return 1
   echo "CUDA listo. Compilar: $R/tools/xnvg-cuda cmake -B build"
 }
-comprobar() { root comprobar; compatible usb || die "este equipo no es compatible; no se ha cambiado nada"; ok "equipo compatible. Para instalar: sudo $0 instalar"; }
+comprobar() {
+  root comprobar; compatible usb || die "este equipo no es compatible; no se ha cambiado nada"
+  local t=$X/tools/prueba/corta.sh
+  if ! loaded com.theformidable.xnu-nvg.NVGAccelerator; then ok "equipo compatible. Para instalar: sudo $0 instalar"
+  elif [ ! -f "$t" ]; then ok "equipo compatible y driver cargado (este paquete no trae la prueba corta: xnvg estado)"
+  else CU=${SUDO_USER:-$(id -un)}; como_usuario bash "$t" || die "la prueba corta falló: xnvg informe y envíalo"; ok "prueba corta superada"; fi
+}
+webkit_apagar() { # black layers in WebKit apps (reinicio.sh): accelerated drawing off for the user; the old value is kept
+  local f=$S/webkit-accel.antes
+  [ -f "$f" ] || como_usuario defaults read -g $WK > "$f" 2>/dev/null || echo nada > "$f"
+  como_usuario defaults write -g $WK -bool false || aviso "no pude cambiar el dibujo acelerado de WebKit"
+}
+webkit_reponer() {
+  local f=$S/webkit-accel.antes; [ -f "$f" ] || return 0
+  case "$(cat "$f")" in (1) como_usuario defaults write -g $WK -bool true;; (0) como_usuario defaults write -g $WK -bool false;;
+    (*) como_usuario defaults delete -g $WK 2>/dev/null || true;; esac
+  rm -f "$f"
+}
+antes_en_usb() { # BACKUP: the way back that needs no Mac: what the stick held before, on the stick itself
+  local a=$V_EFI/EFI/OC/xnvg-antes
+  rm -rf "$a" && mkdir -p "$a" && cp -R "$1"/. "$a/" || { aviso "no pude dejar la copia de rescate en la USB"; return 0; }
+  printf '%s\n' "Lo que habia en esta USB antes de instalar xnu-nvg. Si el equipo no arranca, desde cualquier ordenador:" \
+    "copia config.plist a EFI/OC/ y sustituye la carpeta EFI/OC/Kexts por la carpeta Kexts de aqui." > "$a/LEEME.txt"
+}
+informe() { # one file for a bug report, without serial numbers, user name, machine name or addresses
+  CU=${SUDO_USER:-$(id -un)}
+  local o=$UH/Desktop/xnvg-informe-$(date +%Y%m%d-%H%M%S).txt t; [ -d "$UH/Desktop" ] || o=$UH/$(basename "$o")
+  t=$(mktemp "${TMPDIR:-/tmp}/xnvg-informe.XXXXXX") || die "no puedo crear el informe"
+  sec() { printf '\n===== %s =====\n' "$1"; }
+  { sec estado; estado
+    sec sistema; sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize kern.bootargs kern.boottime
+    sec "GPU y pantallas"; system_profiler SPDisplaysDataType
+    sec kexts; kmutil showloaded --list-only 2>/dev/null | grep -iE 'theformidable|lilu|nvidia|audio'
+    sec ajustes; cat "$ENVF"
+    sec instalado; cat "$ST"
+    local f; f=$(ls -t "$S"/instalar-*.log 2>/dev/null | head -1); [ -z "$f" ] || { sec "ultima instalacion"; tail -n 80 "$f"; }
+    sec "audio HDMI"; tail -n 20 /Library/Logs/xnvg-audio.log
+    sec "registro del driver (30 min)"; log show --last 30m --style compact --predicate 'eventMessage CONTAINS "NVRM" OR eventMessage CONTAINS "xnvg" OR eventMessage CONTAINS "NVGMetal"' | tail -n 400
+    sec "caidas y panicos (7 dias)"
+    find /Library/Logs/DiagnosticReports "$UH/Library/Logs/DiagnosticReports" -maxdepth 1 -type f -mtime -7 \( -name '*.panic' -o -name 'WindowServer*' -o -name 'Kernel*' \) 2>/dev/null |
+      head -n 4 | while IFS= read -r f; do sec "$(basename "$f")"; head -n 150 "$f"; done
+  } > "$t" 2>/dev/null
+  sin_datos < "$t" > "$o"; rm -f "$t"
+  [ "$(id -u)" != 0 ] || chown "$CU" "$o"
+  ok "informe en $o (revísalo antes de enviarlo)"
+}
+sin_datos() { # stdin -> stdout: identifiers out
+  local e=() v
+  for v in "$(scutil --get ComputerName 2>/dev/null)" "$(scutil --get LocalHostName 2>/dev/null)" "$(id -F "$CU" 2>/dev/null)" \
+           "$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | sed -n 's/.*"IOPlatformSerialNumber" = "\([^"]*\)".*/\1/p')" "$CU"; do
+    [ ${#v} -ge 3 ] || continue
+    v=$(printf '%s' "$v" | sed 's/[][\\.*^$|]/\\&/g'); e+=(-e "s|$v|(quitado)|g")
+  done
+  sed -E -e 's/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/(mac)/g' -e 's/[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/(uuid)/g' \
+      -e 's/(Serial Number[^:]*:|SerialNumber[^=]*=).*/\1 (quitado)/g' -e 's|/Users/[^/ "]+|/Users/(usuario)|g' \
+      -e 's/(^|[^0-9.])(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))(\.[0-9]{1,3}){2,3}/\1(ip)/g' | if [ ${#e[@]} -gt 0 ]; then sed "${e[@]}"; else cat; fi
+}
 preflight() { # DIR: everything checked before anything changes
   local d=$1 p; [ -d "$d" ] || die "no hay paquete que instalar ($d). Compila primero o descarga la versión publicada"
   local usb=""; [ -d "$d/nvgrm" ] && usb=usb
@@ -153,9 +213,10 @@ preflight() { # DIR: everything checked before anything changes
 instalar() {
   root instalar; local d; d=$(payload "${1:-}") || true; preflight "$d"
   # every question first, so that the rest runs unattended
-  local con_cuda= con_hidpi= con_safari=
+  local con_cuda= con_hidpi= con_hdr= con_safari=
   quiere "${XNVG_CUDA:-}" "¿Instalar CUDA (IA: llama.cpp, Ollama...)? Baja ~5 GB de NVIDIA y LLVM, ocupa ~13 GB y aceptas sus licencias." && con_cuda=1
-  quiere "${XNVG_HIDPI:-}" "¿Encender HiDPI y HDR10? EXPERIMENTAL, sin validar." && con_hidpi=1
+  quiere "${XNVG_HIDPI:-}" "¿Encender HiDPI? Solo si tu monitor lo admite." && con_hidpi=1
+  quiere "${XNVG_HDR:-}" "¿Encender HDR10? Solo con un monitor HDR." && con_hdr=1
   if [ -f "$X/metal/install/nvgmetal_safari.sh" ] && csrutil status 2>/dev/null | grep -qiE 'filesystem protections: disabled|status: disabled'; then
     quiere "${XNVG_SAFARI:-}" "¿Dar la GPU a Safari (WebGL/WebGPU)? EXPERIMENTAL, sin validar; escribe en Preboot." && con_safari=1
   fi
@@ -181,7 +242,12 @@ instalar() {
     cp -Rp "$V_EFI/EFI/OC/config.plist" "$V_EFI/EFI/OC/Kexts" "$bk/" || die "no pude copiar la EFI de la USB; no se ha cambiado nada del sistema"
     [ ! -f "$V_EFI/EFI/OC/xnvg-profile.txt" ] || cp -p "$V_EFI/EFI/OC/xnvg-profile.txt" "$bk/"
   fi
-  { echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
+  [ -z "$bk" ] || [ ! -d "$bk/Kexts" ] || antes_en_usb "$bk"
+  # what this install turns on that was not there, so that "volver" takes exactly that back
+  local au=; [ -f /Library/LaunchDaemons/com.theformidable.xnu-nvg.audio.plist ] || au=nuevo
+  local rec=; if [ "${XNVG_RECUPERAR:-si}" != no ] && { [ ! -f "$ENVF" ] || ! grep -q '^NVG_RECOVER=' "$ENVF"; }; then rec=nuevo; fi
+  if [ -f "$ST" ] && [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then au=$(sed -n 's/^audio=//p' "$ST"); [ "$(sed -n 's/^recuperar=//p' "$ST")" != nuevo ] || rec=nuevo; fi
+  { echo "audio=$au"; echo "recuperar=$rec"; echo "dir=$d"; echo "fecha=$(date '+%F %R')"; echo "version=$(cat "$d/VERSION" 2>/dev/null || git -C "$X" rev-parse --short HEAD 2>/dev/null || echo ?)"
     echo "usb=$V_EFI"; echo "log=$log"; echo "usbbak=$bk"; echo "vkapps=$vk"; echo "estado=incompleta"; } > "$ST"
   {
     [ -f "$d/DRIVER" ] && NV=$(cat "$d/DRIVER")
@@ -208,9 +274,10 @@ instalar() {
       if [ "$(cat "$d/FIRMA" 2>/dev/null || echo b2)" != b2 ] || [ ! -d "$V_EFI/EFI/OC/Kexts/AMFIAnchor.kext" ] || [ ! -d "$V_EFI/EFI/OC/Kexts/Lilu.kext" ]; then
         : > "$d/AMFI-OFF"; echo "AVISO: sin firma B2 o sin Lilu/AMFIAnchor en el USB: AMFI apagado en boot-args"; fi
     fi
-    rm -f "$d/BOOT-WITH"; [ -z "$con_hidpi" ] || echo "nvgfbhidpi=1 nvgfbhdr=1" > "$d/BOOT-WITH"
+    # as reinicio.sh: 10 bpc; revcpu=0 keeps RestrictEvents' CPU name patch from breaking the dyld cache
+    echo "nvgfbbpc=10 revcpu=0${con_hidpi:+ nvgfbhidpi=1}${con_hdr:+ nvgfbhdr=1}" > "$d/BOOT-WITH"
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
-    if [ -f "$d/BOOT-WITH" ]; then bash "$X/tools/install/nvg-hdr-override.sh" install || exit 1
+    if [ -n "$con_hdr" ]; then bash "$X/tools/install/nvg-hdr-override.sh" install || exit 1
     else bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null; fi
     if [ -d "$d/nvgrm" ] && [ ! -f "$d/AMFI-OFF" ]; then "$X/tools/install/b2_usb.sh" "$V_EFI" || exit 1; fi
     if [ -f "$X/build/libnvg_vkapps.dylib" ]; then "$X/tools/vulkan-apps.sh" --install || exit 1; fi
@@ -218,6 +285,10 @@ instalar() {
   [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo $0 volver"
   grep -v '^estado=' "$ST" > "$ST.tmp"; mv "$ST.tmp" "$ST"
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
+  # on by default, validated by hand (audio: from the next login; recovery: reinicio35)
+  if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; fi
+  [ "$rec" != nuevo ] || ajuste_pon NVG_RECOVER 1
+  CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_apagar
   # optional extras: a failure here leaves the driver installed
   if [ -n "$con_safari" ]; then bash "$X/metal/install/nvgmetal_safari.sh" install || aviso "Safari: no se pudo (lo demás sí está instalado)"; fi
   if [ -n "$con_cuda" ]; then cuda || aviso "CUDA no quedó listo (el driver sí). Repite cuando quieras: xnvg cuda"
@@ -238,6 +309,9 @@ volver() {
   fi
   [ "$(sed -n 's/^vkapps=//p' "$ST")" != nuevo ] || [ ! -f /Library/GPUBundles/libnvg_vkapps.dylib ] || "$X/tools/vulkan-apps.sh" --remove
   bash "$X/tools/install/nvg-hdr-override.sh" remove >/dev/null
+  [ "$(sed -n 's/^audio=//p' "$ST")" != nuevo ] || bash "$X/tools/install/nvg-audio.sh" remove >/dev/null
+  [ "$(sed -n 's/^recuperar=//p' "$ST")" != nuevo ] || [ ! -f "$ENVF" ] || ajuste_pon NVG_RECOVER
+  CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_reponer
   mv "$ST" "$ST.anterior"; echo "${G}XNVG VUELTA ATRÁS HECHA.${N} Reinicia."
 }
 
@@ -258,6 +332,7 @@ quitar() {
   else queda "no veo la USB de OpenCore: sigue cargando el driver. Conéctala y repite: sudo $0 quitar"; fi
   [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove || queda "la copia para Safari sigue"
   [ ! -f "$ENVF" ] || mv "$ENVF" "$ENVF.antes-quitar"
+  CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_reponer
   if [ -d "$UH/xnu-nvg-motores/xnu-nvg" ]; then
     if quiere "${XNVG_BORRAR_CUDA:-}" "¿Borrar también CUDA ($UH/xnu-nvg-motores/xnu-nvg, ~13 GB)?"; then rm -rf "$UH/xnu-nvg-motores/xnu-nvg"
     else echo "CUDA sigue en $UH/xnu-nvg-motores."; fi
@@ -299,8 +374,12 @@ ajustes() {
          case "$v" in no|0) v= ;; *) fps_vale "$v" || die "fps: un número de 10 a 1000, «App=60,*=0» o no";; esac ;;
     raytracing|recuperacion) [ "$1" = raytracing ] && k=NVGMETAL_RAYTRACING || k=NVG_RECOVER
          case "$v" in si|sí) v=1;; no) v=0;; auto) v=;; *) die "$1: si, no o auto";; esac ;;
+    smooth-motion) root ajustes smooth-motion "$v"
+         case "$v" in si|sí) v=on;; no) v=off;; *) die "smooth-motion: si o no";; esac
+         "$X/tools/vulkan-apps.sh" --smooth "$v" || die "no se pudo cambiar Smooth Motion"
+         ok "smooth-motion cambiado. Vale para las apps que abras ahora."; return ;;
     registro-caidas) k=NVG_CRASH_LOG; case "$v" in si|sí) v=1;; no) v=;; *) die "registro-caidas: si o no";; esac ;;
-    *) die "ajuste desconocido: $1 (fps, raytracing, recuperacion, registro-caidas, defecto)" ;;
+    *) die "ajuste desconocido: $1 (fps, raytracing, recuperacion, registro-caidas, smooth-motion, defecto)" ;;
   esac
   ajuste_pon "$k" "$v"
   ok "$1 cambiado. Vale para las apps que abras ahora; el escritorio lo toma al cerrar sesión."
@@ -313,6 +392,8 @@ normal_todo() {
   ok "ajustes forzados quitados (copia: $e.antes-normal). Cierra sesión para que WindowServer use los valores por defecto"
 }
 
+ayuda() { awk 'NR > 2 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "$me"; }
+
 case "${1:-estado}" in
   estado) estado ;;
   instalar) shift; instalar "${1:-}" ;;
@@ -323,6 +404,6 @@ case "${1:-estado}" in
   normal) normal_todo ;;
   ajustes) shift; ajustes "$@" ;;
   cuda) cuda || exit 1 ;;
-  ayuda|-h|--help) sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *) echo "orden desconocida: $1"; sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  ayuda|-h|--help) ayuda ;;
+  *) echo "orden desconocida: $1"; ayuda; exit 2 ;;
 esac
