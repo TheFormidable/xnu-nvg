@@ -177,6 +177,7 @@ informe() { # one file for a bug report, without serial numbers, user name, mach
     sec sistema; sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize kern.bootargs kern.boottime
     sec "GPU y pantallas"; system_profiler SPDisplaysDataType
     sec kexts; kmutil showloaded --list-only 2>/dev/null | grep -iE 'theformidable|lilu|nvidia|audio'
+    for f in dura checks monitor; do [ ! -f "$UH/xnvg-prueba/ultima/$f.txt" ] || { sec "prueba $f"; tail -n 300 "$UH/xnvg-prueba/ultima/$f.txt"; }; done
     sec ajustes; cat "$ENVF"
     sec instalado; cat "$ST"
     local f; f=$(ls -t "$S"/instalar-*.log 2>/dev/null | head -1); [ -z "$f" ] || { sec "ultima instalacion"; tail -n 80 "$f"; }
