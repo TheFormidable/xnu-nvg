@@ -104,7 +104,7 @@ P=$X/tools/cuinit/runs/s148-$T/probe.log
   echo "--- cuInit"; grep -E 'cuInit|OPTIONAL|RT_PROBE' "$P" 2>/dev/null | cut -c1-300
   echo "--- resources"; grep -E '^(\[[0-9]\] )?RES' "$P" 2>/dev/null | cut -c1-300
   echo "--- fork-for-exec (NGX updater)"; grep -E "NVG_FORK_EXEC|fork-for-exec" "$P" 2>/dev/null | cut -c1-300
-  echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in|^cuda api: |^cuda vk: |^cuda img: |^cuda cig: ' "$P" 2>/dev/null | cut -c1-300
+  echo "--- CUDA (phase c)"; grep -E 'RT_PROBE CUDA|cuInit\(0\) in|^cuda api: |^cuda vk: |^cuda img: |^cuda own: ' "$P" 2>/dev/null | cut -c1-300
   echo "--- OptiX (phase o)"; grep -E 'RT_PROBE OPTIX|^optix |OPTIX_LOG' "$P" 2>/dev/null | cut -c1-400 | head -60
   echo "--- PERF_BOOST and P-state"; grep -E 'NVG_PERF_BOOST|NVML_PSTATE|NVG_MEMLOCAL|NVG_ALLOC64_REFUSED|NVG_CONTROL_REFUSED' "$P" 2>/dev/null | cut -c1-300
   echo "--- submit -> fence (tools/cuinit/fence_latency.py)"; python3 -I "$X/tools/cuinit/fence_latency.py" "$P" 2>&1

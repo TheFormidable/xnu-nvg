@@ -1,15 +1,19 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Host test of native/inproc/rt_probe_cuda_img.h (phase i of rt_probe: CUDA on images, textures, surfaces, recorded
- * graphs and a context that shares a Vulkan queue, what NVIDIA's Smooth Motion layer uses). The phase itself is the
+ * graphs and a context of its own, on a Vulkan queue where the driver gives queues: what NVIDIA's Smooth Motion layer
+ * uses). The phase itself is the
  * real file; Vulkan, libcuda and the resource marks are stand-ins that keep the state it needs: device memory, arrays,
  * an image that both sides read and write, a stream that records, a semaphore that one side signals and the other
  * waits on, and a count of RM connections that goes up and down with the device, the queue and the contexts. A stand-in refuses a descriptor that is not what cuda.h and
  * vulkan_core.h ask for, and says "STANDIN ..." when the phase uses or destroys things out of order. No GPU, no NVIDIA
  * code.
  *   test_rt_probe_cuda_img same       everything works, and the second time leaves the count where the first did
- *   test_rt_probe_cuda_img leak       every CIG context leaves one connection more
- *   test_rt_probe_cuda_img nocig      the driver has no VK_NV_external_compute_queue
- *   test_rt_probe_cuda_img refused    cuCtxCreate_v4 answers CUDA_ERROR_NOT_SUPPORTED
+ *   test_rt_probe_cuda_img leak       every context made by cuCtxCreate_v4 leaves one connection more
+ *   test_rt_probe_cuda_img nocig      the driver does not offer VK_NV_external_compute_queue: the context is made
+ *                                     without a queue, and everything works on it
+ *   test_rt_probe_cuda_img noqueue    the driver names the extension and gives no queue
+ *   test_rt_probe_cuda_img refused    cuCtxCreate_v4 answers CUDA_ERROR_NOT_SUPPORTED to a queue's data
+ *   test_rt_probe_cuda_img refused3   nocig, and cuCtxCreate_v4 answers CUDA_ERROR_NOT_SUPPORTED without a queue too
  *   test_rt_probe_cuda_img refused2   the second time on the primary context, the color target is not mapped
  *   test_rt_probe_cuda_img wrong      every call answers 0 and the data is wrong: each subtest has to notice
  *   test_rt_probe_cuda_img wrong2     CUDA's device has another UUID than Vulkan's, and pushing a context does nothing
@@ -51,7 +55,7 @@ static void res_mark_fwd(const char *label) { (void)res_mark(label); }
 /* ---- the stand-ins ---- */
 #define H(type, id) ((type)(uintptr_t)(id))
 enum { WORDS = 1024, F_W = 96, F_H = 40, F_PIXELS = F_W * F_H, QUEUE_DATA = 96, ALLOCATION = 16384, HOST_BUFFER = 0x10, FD0 = 60, FD_SEMAPHORE = 70, SEMAPHORE = 0x600 };
-enum { S_SAME, S_LEAK, S_NOCIG, S_REFUSED, S_REFUSED2, S_WRONG, S_WRONG2, S_WRONG3, S_WRONG4 };
+enum { S_SAME, S_LEAK, S_NOCIG, S_REFUSED, S_REFUSED2, S_WRONG, S_WRONG2, S_WRONG3, S_WRONG4, S_NOQUEUE, S_REFUSED3, SCENARIOS };
 enum { K_STORE, K_TEX, K_SURF, K_LERP };
 typedef unsigned long long dptr;
 struct f_alloc { dptr ptr; size_t bytes; unsigned char *data; };
@@ -62,7 +66,7 @@ struct f_step { int kind; struct f_image *image; int from, to; };            /* 
 struct f_launch { int kernel; unsigned grid[2], block[2]; dptr d; unsigned long long object; int w, h; uint32_t base; };
 static struct {
     int scenario;
-    int devices_made, devices, shared_device, plain_ctx, cig_ctx, current, queues, host_maps, once, cig_once, leaked;   /* current: 0 none, 1 primary, 2 CIG */
+    int devices_made, devices, shared_device, plain_ctx, own_ctx, own_shared, current, queues, host_maps, once, cig_once, leaked;   /* current: 0 none, 1 primary, 2 its own */
     int modules, events, streams, capturing, graphs, execs, extmems, pools, memories, bad;
     int sems, extsems, sem_pending;    /* the Vulkan semaphore, CUDA's import of it, and a signal that nobody has waited on yet */
     double clock, event_time[4]; int event_used[4];
@@ -73,17 +77,19 @@ static struct {
 } w;
 static const int kernel_id[4] = { K_STORE, K_TEX, K_SURF, K_LERP };
 static void bad(const char *what) { printf("STANDIN %s\n", what); w.bad++; }
+/* the driver names VK_NV_external_compute_queue among its device extensions */
+static int offered(void) { return w.scenario != S_NOCIG && w.scenario != S_REFUSED3; }
 static int live_objects(void) {
-    int n = w.devices + w.plain_ctx + w.cig_ctx + w.queues + w.host_maps + w.modules + w.events + w.streams + w.graphs + w.execs + w.extmems + w.pools + w.memories + w.sems + w.extsems;
+    int n = w.devices + w.plain_ctx + w.own_ctx + w.queues + w.host_maps + w.modules + w.events + w.streams + w.graphs + w.execs + w.extmems + w.pools + w.memories + w.sems + w.extsems;
     for (int i = 0; i < 8; i++) n += w.allocs[i].data != NULL;
     for (int i = 0; i < 4; i++) n += w.arrays[i].used + w.texs[i].used + (w.surfs[i] != NULL);
     for (int i = 0; i < 2; i++) n += w.images[i].used;
     return n;
 }
 static struct res res_mark(const char *label) {
-    const int ctx = w.plain_ctx + w.cig_ctx;
+    const int ctx = w.plain_ctx + w.own_ctx;
     struct res r = { 29 + 3 * w.devices + 15 * ctx + w.queues, 5 + 9 * ctx, 3 + 5 * w.devices + 3 * ctx,
-                     46 + 3 * w.once + 44 * w.devices + 30 * w.plain_ctx + 21 * w.cig_ctx + 2 * w.cig_once + 2 * w.queues + w.host_maps + w.leaked, 480.0 };
+                     46 + 3 * w.once + 44 * w.devices + 30 * w.plain_ctx + 21 * w.own_ctx + 2 * w.cig_once + 2 * w.queues + w.host_maps + w.leaked, 480.0 };
     printf("RES %s fds=%d sockets=%d rm_live=%lld threads=%d rss_mb=%.1f\n", label, r.fds, r.sockets, r.rm_live, r.threads, r.rss_mb);
     return r;
 }
@@ -96,7 +102,7 @@ static int create_device(const char *const *exts, uint32_t n, const void *featur
     const int shared = n == 3 && !strcmp(exts[2], "VK_NV_external_compute_queue");
     *out = VK_NULL_HANDLE; *res = VK_ERROR_EXTENSION_NOT_PRESENT;
     if (n < 2 || n > 3 || strcmp(exts[0], "VK_KHR_external_memory_fd") || strcmp(exts[1], "VK_KHR_external_semaphore_fd") || (n == 3 && !shared) ||
-        (shared && w.scenario == S_NOCIG)) return 0;
+        (shared && !offered())) return 0;
     if (shared != (q && q->reservedExternalQueues >= 1)) { *res = VK_ERROR_INITIALIZATION_FAILED; return 0; }
     w.devices_made++; w.devices++; w.once = 1; w.shared_device = shared;
     *out = H(VkDevice, 0x1000 + w.devices_made); *res = VK_SUCCESS;
@@ -143,8 +149,19 @@ static VKAPI_ATTR void VKAPI_CALL f_GetPhysicalDeviceProperties2(VkPhysicalDevic
     (void)p;
     VkPhysicalDeviceExternalComputeQueuePropertiesNV *q = (void *)(uintptr_t)chained(o->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_COMPUTE_QUEUE_PROPERTIES_NV);
     VkPhysicalDeviceIDProperties *id = (void *)(uintptr_t)chained(o->pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES);
-    if (q && w.scenario != S_NOCIG) { q->externalDataSize = QUEUE_DATA; q->maxExternalQueues = 4; }
+    if (q && offered() && w.scenario != S_NOQUEUE) { q->externalDataSize = QUEUE_DATA; q->maxExternalQueues = 4; }
     if (id) for (unsigned i = 0; i < VK_UUID_SIZE; i++) id->deviceUUID[i] = (uint8_t)(0x10 + i);
+}
+static VKAPI_ATTR VkResult VKAPI_CALL f_EnumerateDeviceExtensionProperties(VkPhysicalDevice p, const char *layer, uint32_t *n, VkExtensionProperties *o) {
+    static const char *const names[] = { "VK_KHR_external_memory_fd", "VK_KHR_external_semaphore_fd", "VK_KHR_swapchain", "VK_NV_external_compute_queue" };
+    const uint32_t have = offered() ? 4 : 3;
+    (void)p;
+    if (layer) return VK_ERROR_LAYER_NOT_PRESENT;
+    if (!o) { *n = have; return VK_SUCCESS; }
+    const uint32_t give = *n < have ? *n : have;
+    for (uint32_t i = 0; i < give; i++) { memset(&o[i], 0, sizeof o[i]); strcpy(o[i].extensionName, names[i]); o[i].specVersion = 1; }
+    *n = give;
+    return give < have ? VK_INCOMPLETE : VK_SUCCESS;
 }
 static VKAPI_ATTR VkResult VKAPI_CALL f_GetPhysicalDeviceImageFormatProperties2(VkPhysicalDevice p, const VkPhysicalDeviceImageFormatInfo2 *i, VkImageFormatProperties2 *o) {
     (void)p;
@@ -255,7 +272,7 @@ static VKAPI_ATTR void VKAPI_CALL f_FreeMemory(VkDevice d, VkDeviceMemory m, con
 static VKAPI_ATTR void VKAPI_CALL f_DestroyCommandPool(VkDevice d, VkCommandPool p, const VkAllocationCallbacks *a) { (void)d; (void)p; (void)a; w.pools--; }
 static VKAPI_ATTR void VKAPI_CALL f_DestroyDevice(VkDevice d, const VkAllocationCallbacks *a) {
     (void)d; (void)a;
-    if (w.cig_ctx || w.queues) bad("vkDestroyDevice with the shared queue or its CUDA context alive");
+    if (w.own_ctx || w.queues) bad("vkDestroyDevice with the shared queue or the CUDA context alive");
     w.devices--; w.shared_device = 0;
 }
 static VKAPI_ATTR VkResult VKAPI_CALL f_CreateExternalComputeQueueNV(VkDevice d, const VkExternalComputeQueueCreateInfoNV *c, const VkAllocationCallbacks *a, VkExternalComputeQueueNV *q) {
@@ -270,7 +287,7 @@ static VKAPI_ATTR void VKAPI_CALL f_GetExternalComputeQueueDataNV(VkExternalComp
 }
 static VKAPI_ATTR void VKAPI_CALL f_DestroyExternalComputeQueueNV(VkDevice d, VkExternalComputeQueueNV q, const VkAllocationCallbacks *a) {
     (void)d; (void)q; (void)a;
-    if (w.cig_ctx) bad("vkDestroyExternalComputeQueueNV with its CUDA context alive");
+    if (w.own_ctx) bad("vkDestroyExternalComputeQueueNV with its CUDA context alive");
     w.queues--;
 }
 static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL f_gdpa(VkDevice d, const char *name) {
@@ -288,6 +305,7 @@ static PFN_vkVoidFunction f_gipa(VkInstance i, const char *name) {
     if (!strcmp(name, "vkGetDeviceProcAddr")) return (PFN_vkVoidFunction)f_gdpa;
     if (!strcmp(name, "vkGetPhysicalDeviceProperties2")) return (PFN_vkVoidFunction)f_GetPhysicalDeviceProperties2;
     if (!strcmp(name, "vkGetPhysicalDeviceImageFormatProperties2")) return (PFN_vkVoidFunction)f_GetPhysicalDeviceImageFormatProperties2;
+    if (!strcmp(name, "vkEnumerateDeviceExtensionProperties")) return (PFN_vkVoidFunction)f_EnumerateDeviceExtensionProperties;
     return NULL;
 }
 
@@ -314,14 +332,14 @@ static int c_DeviceGetUuid(unsigned char *id, int d) {   /* the card's UUID, as 
     if (w.scenario == S_WRONG2) id[15] ^= 0xff;
     return 0;
 }
-static int c_DeviceGetAttribute(int *v, int attribute, int d) { if (attribute != 138 || d) return E_VALUE; *v = w.scenario != S_NOCIG; return 0; }
+static int c_DeviceGetAttribute(int *v, int attribute, int d) { if (attribute != 138 || d) return E_VALUE; *v = offered(); return 0; }
 static int c_GetErrorName(int e, const char **n) { *n = e == E_UNKNOWN ? "CUDA_ERROR_UNKNOWN" : e == 801 ? "CUDA_ERROR_NOT_SUPPORTED" : e == E_VALUE ? "CUDA_ERROR_INVALID_VALUE" : "CUDA_ERROR_OTHER"; return 0; }
 static int c_GetErrorString(int e, const char **s) { *s = e && w.scenario != S_WRONG ? "out of memory" : "no error"; return 0; }
 static int c_PrimaryCtxRetain(void **c, int d) { if (d) return E_VALUE; w.plain_ctx++; *c = &w.plain_ctx; return 0; }
 static int c_PrimaryCtxRelease(int d) { if (d || !w.plain_ctx) return E_VALUE; w.plain_ctx--; return 0; }
-static void *current_ctx(void) { return w.current == 1 ? (void *)&w.plain_ctx : w.current == 2 ? (void *)&w.cig_ctx : NULL; }
+static void *current_ctx(void) { return w.current == 1 ? (void *)&w.plain_ctx : w.current == 2 ? (void *)&w.own_ctx : NULL; }
 static int c_CtxSetCurrent(void *c) {
-    if (c && !(c == &w.plain_ctx && w.plain_ctx) && !(c == &w.cig_ctx && w.cig_ctx)) return E_VALUE;
+    if (c && !(c == &w.plain_ctx && w.plain_ctx) && !(c == &w.own_ctx && w.own_ctx)) return E_VALUE;
     w.current = !c ? 0 : c == &w.plain_ctx ? 1 : 2; return 0;
 }
 static int c_CtxGetCurrent(void **c) { *c = current_ctx(); return 0; }
@@ -333,18 +351,26 @@ static int c_CtxPopCurrent(void **c) {
 }
 static int c_CtxPushCurrent(void *c) { if (!c) return E_VALUE; return w.scenario == S_WRONG2 ? 0 : c_CtxSetCurrent(c); }
 static int c_CtxCreate_v4(void **c, struct i_ctxparams *p, unsigned flags, int d) {
-    if (!p || p->affinity || p->affinities || !p->cig || p->cig->type != 2 || !p->cig->data || flags || d) return E_VALUE;
-    if (!w.queues || memcmp(p->cig->data, w.queue_blob, QUEUE_DATA)) return E_VALUE;      /* not the data of a queue that is alive */
-    if (w.scenario == S_REFUSED) return 801;
-    w.cig_ctx++; w.cig_once = 1; w.current = 2; *c = &w.cig_ctx; return 0;
+    if (!p || p->affinity || p->affinities || flags || d || w.own_ctx) return E_VALUE;
+    if (p->cig) {   /* on a queue: the data of one that is alive, from a driver that gives queues */
+        if (p->cig->type != 2 || !p->cig->data) return E_VALUE;
+        if (!offered()) return 801;
+        if (!w.queues || memcmp(p->cig->data, w.queue_blob, QUEUE_DATA)) return E_VALUE;
+        if (w.scenario == S_REFUSED) return 801;
+        w.cig_once = 1;
+    } else {
+        if (offered()) bad("cuCtxCreate_v4 without a queue's data on a driver that gives queues");
+        if (w.scenario == S_REFUSED3) return 801;
+    }
+    w.own_ctx++; w.own_shared = p->cig != NULL; w.current = 2; *c = &w.own_ctx; return 0;
 }
 static int c_CtxDestroy(void *c) {
-    if (c != &w.cig_ctx || !w.cig_ctx) return E_VALUE;
+    if (c != &w.own_ctx || !w.own_ctx) return E_VALUE;
     if (w.modules) bad("cuCtxDestroy with modules loaded");
-    w.cig_ctx--; w.current = 0; if (w.scenario == S_LEAK) w.leaked++;
+    w.own_ctx--; w.own_shared = 0; w.current = 0; if (w.scenario == S_LEAK) w.leaked++;
     return 0;
 }
-static int c_CtxGetLimit(size_t *v, int limit) { NEED_CTX; if (limit != 8) return E_VALUE; *v = w.current == 2 && w.scenario != S_WRONG; return 0; }
+static int c_CtxGetLimit(size_t *v, int limit) { NEED_CTX; if (limit != 8) return E_VALUE; *v = w.current == 2 && w.own_shared && w.scenario != S_WRONG; return 0; }
 static int c_CtxSynchronize(void) { NEED_CTX; return 0; }
 /* a module is its image: the kernels of the image module are asked for by the names that the generated header has */
 static int c_ModuleLoadData(void **m, const void *image) {
@@ -584,10 +610,10 @@ static void *f_dlsym(void *h, const char *name) {
 }
 
 int main(int argc, char **argv) {
-    static const char *const names[] = { "same", "leak", "nocig", "refused", "refused2", "wrong", "wrong2", "wrong3", "wrong4" };
+    static const char *const names[SCENARIOS] = { "same", "leak", "nocig", "refused", "refused2", "wrong", "wrong2", "wrong3", "wrong4", "noqueue", "refused3" };
     w.scenario = -1;
-    for (int i = 0; i < 9; i++) if (argc == 2 && !strcmp(argv[1], names[i])) w.scenario = i;
-    if (w.scenario < 0) { fprintf(stderr, "usage: %s same|leak|nocig|refused|refused2|wrong|wrong2|wrong3|wrong4\n", argv[0]); return 64; }
+    for (int i = 0; i < SCENARIOS; i++) if (argc == 2 && !strcmp(argv[1], names[i])) w.scenario = i;
+    if (w.scenario < 0) { fprintf(stderr, "usage: %s same|leak|nocig|noqueue|refused|refused2|refused3|wrong|wrong2|wrong3|wrong4\n", argv[0]); return 64; }
     gipa = f_gipa; g_dlopen = f_dlopen; g_dlsym = f_dlsym; g_dlerror = f_dlerror; inst = H(VkInstance, 0x1); pd = H(VkPhysicalDevice, 0x2); fam = 0;
     res_mark_fwd("start");
     int rc = cuda_img_phase();

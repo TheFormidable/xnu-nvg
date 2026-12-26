@@ -1,0 +1,20 @@
+CHECK PASS CUDA img-misc - devices 1 (0), device 0 is "Stand-in GPU" (0), UUID bytes that are Vulkan's 16/16 (0), error 0 is "no error" (0), error 2 is "out of memory" (0)
+CHECK PASS CUDA img-events - words 1024/1024, 0.250 ms between the two events
+CHECK PASS CUDA img-capture - stream capturing 0 -> 1 -> 0, untouched while recording 2048/2048, graph: words 1024/1024 and 1024/1024, launched again 1024/1024 and 1024/1024
+CHECK PASS CUDA img-array - 48x20 floats copied in 2D, linear samples 940/940, first 3.50 (texels 0 and 7)
+CHECK PASS CUDA img-image - 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+CHECK PASS CUDA img-target - 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+CHECK PASS CUDA img-semaphore - CUDA signal -> Vulkan wait (its copy 1920/1920 words), Vulkan signal -> CUDA wait
+CHECK PASS CUDA img-again - rm_live 49 -> 49, fds 29 -> 29, sockets 5 -> 5, threads 3 -> 3
+CHECK SKIP CUDA cig - no disponible en este driver: the driver does not offer VK_NV_external_compute_queue (3 device extensions; CUDA says CIG with Vulkan 0)
+CHECK PASS CUDA own-context - cuCtxCreate_v4 without a queue, popped ours, then none, pushed back ours
+CHECK PASS CUDA own-events - words 1024/1024, 0.250 ms between the two events
+CHECK PASS CUDA own-capture - stream capturing 0 -> 1 -> 0, untouched while recording 2048/2048, graph: words 1024/1024 and 1024/1024, launched again 1024/1024 and 1024/1024
+CHECK PASS CUDA own-array - 48x20 floats copied in 2D, linear samples 940/940, first 3.50 (texels 0 and 7)
+CHECK PASS CUDA own-image - 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+CHECK PASS CUDA own-target - 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+CHECK PASS CUDA own-semaphore - CUDA signal -> Vulkan wait (its copy 1920/1920 words), Vulkan signal -> CUDA wait
+CHECK PASS CUDA own-again - rm_live 49 -> 49, fds 29 -> 29, sockets 5 -> 5, threads 3 -> 3
+CHECK PASS CUDA img-proceso - llegó al final (DONE rc=0)
+CHECK PASS CUDA img-guardas - WindowServer el mismo y contadores de fallo sin cambios
+CHECK PASS CUDA img-kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)

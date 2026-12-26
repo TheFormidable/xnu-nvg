@@ -1,0 +1,144 @@
+RES start fds=29 sockets=5 rm_live=46 threads=3 rss_mb=480.0
+vkCreateDevice(2 extensions) -> 0 in 98.9 ms
+RES img_device_created fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+RES img_before_misc fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+cuda img: misc
+RT_PROBE CUDA_IMG misc PASS devices 1 (0), device 0 is "Stand-in GPU" (0), UUID bytes that are Vulkan's 16/16 (0), error 0 is "no error" (0), error 2 is "out of memory" (0)
+RES img_before_events fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+cuda img: events
+RT_PROBE CUDA_IMG events PASS words 1024/1024, 0.250 ms between the two events
+RES img_before_capture fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+cuda img: capture
+RT_PROBE CUDA_IMG capture PASS stream capturing 0 -> 1 -> 0, untouched while recording 2048/2048, graph: words 1024/1024 and 1024/1024, launched again 1024/1024 and 1024/1024
+RES img_before_array fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+cuda img: array
+RT_PROBE CUDA_IMG array PASS 48x20 floats copied in 2D, linear samples 940/940, first 3.50 (texels 0 and 7)
+RES img_before_image fds=47 sockets=14 rm_live=124 threads=11 rss_mb=480.0
+cuda img: image
+cuda img: exportable image 96x40 RGBA8 (allocation 16384, any memory), fd 60
+cuda img: Vulkan writes the image: submit -> fence 0.12 ms
+cuda img: Vulkan reads the image: submit -> fence 0.12 ms
+RT_PROBE CUDA_IMG image PASS 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+RES img_before_target fds=47 sockets=14 rm_live=124 threads=11 rss_mb=480.0
+cuda img: target
+cuda img: exportable target 96x40 RGBA8 (allocation 16384, its own memory), fd 60
+cuda img: Vulkan writes the target: submit -> fence 0.12 ms
+cuda img: Vulkan reads the target: submit -> fence 0.12 ms
+RT_PROBE CUDA_IMG target PASS 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+RES img_before_semaphore fds=47 sockets=14 rm_live=124 threads=11 rss_mb=480.0
+cuda img: semaphore
+cuda img: Vulkan waits on CUDA's signal and signals back: submit -> fence 0 in 0.12 ms
+RT_PROBE CUDA_IMG semaphore PASS CUDA signal -> Vulkan wait (its copy 1920/1920 words), Vulkan signal -> CUDA wait
+RES img_after_interop fds=47 sockets=14 rm_live=124 threads=11 rss_mb=480.0
+RES img_buffers_freed fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+RES img_ctx_destroyed fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+RES after_cuda_img fds=29 sockets=5 rm_live=49 threads=3 rss_mb=480.0
+vkCreateDevice(2 extensions) -> 0 in 98.9 ms
+RES img_device_created_2 fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+RES img_before_misc_2 fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+cuda img: misc
+RT_PROBE CUDA_IMG2 misc PASS devices 1 (0), device 0 is "Stand-in GPU" (0), UUID bytes that are Vulkan's 16/16 (0), error 0 is "no error" (0), error 2 is "out of memory" (0)
+RES img_before_events_2 fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+cuda img: events
+RT_PROBE CUDA_IMG2 events PASS words 1024/1024, 0.250 ms between the two events
+RES img_before_capture_2 fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+cuda img: capture
+RT_PROBE CUDA_IMG2 capture PASS stream capturing 0 -> 1 -> 0, untouched while recording 2048/2048, graph: words 1024/1024 and 1024/1024, launched again 1024/1024 and 1024/1024
+RES img_before_array_2 fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+cuda img: array
+RT_PROBE CUDA_IMG2 array PASS 48x20 floats copied in 2D, linear samples 940/940, first 3.50 (texels 0 and 7)
+RES img_before_image_2 fds=47 sockets=14 rm_live=124 threads=11 rss_mb=480.0
+cuda img: image
+cuda img: exportable image 96x40 RGBA8 (allocation 16384, any memory), fd 60
+cuda img: Vulkan writes the image: submit -> fence 0.12 ms
+cuda img: Vulkan reads the image: submit -> fence 0.12 ms
+RT_PROBE CUDA_IMG2 image PASS 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+RES img_before_target_2 fds=47 sockets=14 rm_live=124 threads=11 rss_mb=480.0
+cuda img: target
+cuda img: exportable target 96x40 RGBA8 (allocation 16384, its own memory), fd 60
+cuda img: Vulkan writes the target: submit -> fence 0.12 ms
+cuda img: Vulkan reads the target: submit -> fence 0.12 ms
+RT_PROBE CUDA_IMG2 target PASS 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+RES img_before_semaphore_2 fds=47 sockets=14 rm_live=124 threads=11 rss_mb=480.0
+cuda img: semaphore
+cuda img: Vulkan waits on CUDA's signal and signals back: submit -> fence 0 in 0.12 ms
+RT_PROBE CUDA_IMG2 semaphore PASS CUDA signal -> Vulkan wait (its copy 1920/1920 words), Vulkan signal -> CUDA wait
+RES img_after_interop_2 fds=47 sockets=14 rm_live=124 threads=11 rss_mb=480.0
+RES img_buffers_freed_2 fds=47 sockets=14 rm_live=123 threads=11 rss_mb=480.0
+RES img_ctx_destroyed_2 fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+RES after_cuda_img_2 fds=29 sockets=5 rm_live=49 threads=3 rss_mb=480.0
+RT_PROBE CUDA_IMG again PASS rm_live 49 -> 49, fds 29 -> 29, sockets 5 -> 5, threads 3 -> 3
+vkCreateDevice(2 extensions) -> 0 in 98.9 ms
+RES own_device_created fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+RES own_before_context fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+cuda own: context
+RT_PROBE CUDA_OWN cig SKIP the driver does not offer VK_NV_external_compute_queue (3 device extensions; CUDA says CIG with Vulkan 0)
+RT_PROBE CUDA_OWN context PASS cuCtxCreate_v4 without a queue, popped ours, then none, pushed back ours
+RES own_before_events fds=47 sockets=14 rm_live=114 threads=11 rss_mb=480.0
+cuda own: events
+RT_PROBE CUDA_OWN events PASS words 1024/1024, 0.250 ms between the two events
+RES own_before_capture fds=47 sockets=14 rm_live=114 threads=11 rss_mb=480.0
+cuda own: capture
+RT_PROBE CUDA_OWN capture PASS stream capturing 0 -> 1 -> 0, untouched while recording 2048/2048, graph: words 1024/1024 and 1024/1024, launched again 1024/1024 and 1024/1024
+RES own_before_array fds=47 sockets=14 rm_live=114 threads=11 rss_mb=480.0
+cuda own: array
+RT_PROBE CUDA_OWN array PASS 48x20 floats copied in 2D, linear samples 940/940, first 3.50 (texels 0 and 7)
+RES own_before_image fds=47 sockets=14 rm_live=115 threads=11 rss_mb=480.0
+cuda own: image
+cuda own: exportable image 96x40 RGBA8 (allocation 16384, any memory), fd 60
+cuda own: Vulkan writes the image: submit -> fence 0.12 ms
+cuda own: Vulkan reads the image: submit -> fence 0.12 ms
+RT_PROBE CUDA_OWN image PASS 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+RES own_before_target fds=47 sockets=14 rm_live=115 threads=11 rss_mb=480.0
+cuda own: target
+cuda own: exportable target 96x40 RGBA8 (allocation 16384, its own memory), fd 60
+cuda own: Vulkan writes the target: submit -> fence 0.12 ms
+cuda own: Vulkan reads the target: submit -> fence 0.12 ms
+RT_PROBE CUDA_OWN target PASS 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+RES own_before_semaphore fds=47 sockets=14 rm_live=115 threads=11 rss_mb=480.0
+cuda own: semaphore
+cuda own: Vulkan waits on CUDA's signal and signals back: submit -> fence 0 in 0.12 ms
+RT_PROBE CUDA_OWN semaphore PASS CUDA signal -> Vulkan wait (its copy 1920/1920 words), Vulkan signal -> CUDA wait
+RES own_after_interop fds=47 sockets=14 rm_live=115 threads=11 rss_mb=480.0
+RES own_buffers_freed fds=47 sockets=14 rm_live=114 threads=11 rss_mb=480.0
+RES own_ctx_destroyed fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+RES after_cuda_own fds=29 sockets=5 rm_live=49 threads=3 rss_mb=480.0
+vkCreateDevice(2 extensions) -> 0 in 98.9 ms
+RES own_device_created_2 fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+RES own_before_context_2 fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+cuda own: context
+RT_PROBE CUDA_OWN2 cig SKIP the driver does not offer VK_NV_external_compute_queue (3 device extensions; CUDA says CIG with Vulkan 0)
+RT_PROBE CUDA_OWN2 context PASS cuCtxCreate_v4 without a queue, popped ours, then none, pushed back ours
+RES own_before_events_2 fds=47 sockets=14 rm_live=114 threads=11 rss_mb=480.0
+cuda own: events
+RT_PROBE CUDA_OWN2 events PASS words 1024/1024, 0.250 ms between the two events
+RES own_before_capture_2 fds=47 sockets=14 rm_live=114 threads=11 rss_mb=480.0
+cuda own: capture
+RT_PROBE CUDA_OWN2 capture PASS stream capturing 0 -> 1 -> 0, untouched while recording 2048/2048, graph: words 1024/1024 and 1024/1024, launched again 1024/1024 and 1024/1024
+RES own_before_array_2 fds=47 sockets=14 rm_live=114 threads=11 rss_mb=480.0
+cuda own: array
+RT_PROBE CUDA_OWN2 array PASS 48x20 floats copied in 2D, linear samples 940/940, first 3.50 (texels 0 and 7)
+RES own_before_image_2 fds=47 sockets=14 rm_live=115 threads=11 rss_mb=480.0
+cuda own: image
+cuda own: exportable image 96x40 RGBA8 (allocation 16384, any memory), fd 60
+cuda own: Vulkan writes the image: submit -> fence 0.12 ms
+cuda own: Vulkan reads the image: submit -> fence 0.12 ms
+RT_PROBE CUDA_OWN2 image PASS 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+RES own_before_target_2 fds=47 sockets=14 rm_live=115 threads=11 rss_mb=480.0
+cuda own: target
+cuda own: exportable target 96x40 RGBA8 (allocation 16384, its own memory), fd 60
+cuda own: Vulkan writes the target: submit -> fence 0.12 ms
+cuda own: Vulkan reads the target: submit -> fence 0.12 ms
+RT_PROBE CUDA_OWN2 target PASS 96x40 RGBA8, its own memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+RES own_before_semaphore_2 fds=47 sockets=14 rm_live=115 threads=11 rss_mb=480.0
+cuda own: semaphore
+cuda own: Vulkan waits on CUDA's signal and signals back: submit -> fence 0 in 0.12 ms
+RT_PROBE CUDA_OWN2 semaphore PASS CUDA signal -> Vulkan wait (its copy 1920/1920 words), Vulkan signal -> CUDA wait
+RES own_after_interop_2 fds=47 sockets=14 rm_live=115 threads=11 rss_mb=480.0
+RES own_buffers_freed_2 fds=47 sockets=14 rm_live=114 threads=11 rss_mb=480.0
+RES own_ctx_destroyed_2 fds=32 sockets=5 rm_live=93 threads=8 rss_mb=480.0
+RES after_cuda_own_2 fds=29 sockets=5 rm_live=49 threads=3 rss_mb=480.0
+RT_PROBE CUDA_OWN again PASS rm_live 49 -> 49, fds 29 -> 29, sockets 5 -> 5, threads 3 -> 3
+RES done fds=29 sockets=5 rm_live=49 threads=3 rss_mb=480.0
+STANDIN_LIVE objects=0 out of order=0
+RT_PROBE DONE rc=0

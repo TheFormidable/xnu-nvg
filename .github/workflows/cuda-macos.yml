@@ -37,7 +37,7 @@ jobs:
         run: |
           native/build_inproc.sh
           strings build/test_rt_probe | grep -q 'RT_PROBE OPTIX again' || { echo "the probe was built without its OptiX phase"; exit 1; }
-          strings build/test_rt_probe | grep -q 'CUDA_CIG2' || { echo "the probe was built without its phase i"; exit 1; }
+          strings build/test_rt_probe | grep -q 'CUDA_OWN2' || { echo "the probe was built without its phase i"; exit 1; }
       - name: Dylibs y sondas
         run: |
           native/cuda/build_cuda_dylib.sh
