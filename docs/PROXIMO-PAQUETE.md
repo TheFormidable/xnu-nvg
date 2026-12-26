@@ -4,14 +4,13 @@ Base instalada: **reinicio35** (desde `64e60060`; `k1-results/reinicio35-pre`), 
 
 ## Pendiente sobre reinicio35 (con Isaac)
 
-1. Que la pantalla se vea normal y abra ventanas tras la recuperación.
-2. Fluidez junto al Dock (comando de `~/xnu-nvg-work/fps30.txt`); vigilar `host-evicted` y la imagen. `nvgahost=0` apaga solo la copia nueva.
-3. Apps de llama.cpp y Basalt.
+1. Fluidez junto al Dock (comando de `~/xnu-nvg-work/fps30.txt`); vigilar `host-evicted` y la imagen. `nvgahost=0` apaga solo la copia nueva.
+2. Apps de llama.cpp y Basalt.
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
 - **Bien:** instalado igual a lo compilado, 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion activado por defecto (480 presentadas por 240), `host-refused` 0 (antes 940.923).
-- **Recuperación con fallo real (Isaac):** programa aparte PASS 9/9 (10 s) y escritorio PASS (mismo WindowServer, sin pedir inicio de sesión).
+- **Recuperación con fallo real (Isaac):** programa aparte PASS 9/9 (10 s) y escritorio PASS (mismo WindowServer, sin pedir inicio de sesión; Isaac lo vio normal).
 - **Sin repetir:** CUDA.
 
 ## Probado sobre reinicio34 (26-dic, `k1-results/reinicio34-post`)
