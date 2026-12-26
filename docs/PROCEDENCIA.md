@@ -57,6 +57,10 @@ MSL), los volcados compilados `k1e.tgz` y `msl/runs/**/*.{blob,key,spv}`. Se qui
 historial de git). Quedan solo sombreadores nuestros: las etapas `tv`/`tf`/`tbi`/`tns`, un `vsbm/p0` propio nuevo y
 los volcados `pb32*`/`pb55` de las sondas de `pb/`. Los comentarios que citan los ficheros retirados se refieren al historial.
 
+## Material de prueba que viaja en el paquete (propio)
+`metal/video/gpu/corpus/`: clips generados con `metal/video/gen_corpus.sh` a partir del patrón sintético `testsrc2` de
+FFmpeg. `shader/nvvm_graphics/air2nvvm/fixtures/audit-src/`: fuentes Metal nuestras y su compilación.
+
 ## Por aclarar
 - `tools/metaltest-dlss/metaltest.patch`: lleva líneas de contexto de MetalTest, que no está aquí; falta su licencia.
 - `kernel/uvm/ukc/`: declara la API de Linux con implementación propia; macros, firmas y funciones cortas de
