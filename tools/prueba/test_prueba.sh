@@ -138,6 +138,14 @@ has "llena: a new Xid stops it" '^CHECK FAIL DURA vram-llena — .*Xid' "$out"
 reset; cuatro; out=$(env_p bash "$P/dura.sh" --si --segundos 3 "$T/d10" 2>&1)
 has "dura: includes the full card with the probes" '^CHECK PASS DURA vram-llena' "$out"
 
+# from a checkout the three probes are built again (the ones in bin may predate their diagnostics); the rest is reused
+mk xcrun 'while [ $# -gt 1 ]; do [ "$1" != -o ] || { echo nueva > "$2"; exit 0; }; shift; done'
+mkdir -p "$T/vieja"; for f in nvgmetal_textures nvgmetal_render nvgmetal_tile nvgmetal_textures.metallib carga_vk; do echo vieja > "$T/vieja/$f"; done
+reset; cuatro 'cat "$NVG_PRUEBA_BIN/nvgmetal_render" "$NVG_PRUEBA_BIN/nvgmetal_textures.metallib" > '"$T"'/usadas; sleep 1'
+out=$(env_p NVG_PRUEBA_BIN="$T/vieja" bash "$P/llena.sh" --segundos 2 "$T/l7" 2>&1)
+has "llena: the probes are built from the source" '^nueva vieja $' "$(tr '\n' ' ' < "$T/usadas")"
+rm -f "$F/xcrun"
+
 # 41-videotoolbox: vtenc asks for two key frames, and it keys every MaxKeyFrameInterval frames (read from vtenc.m)
 ki=$(sed -n 's/.*MaxKeyFrameInterval, (__bridge CFTypeRef)@\([0-9]*\).*/\1/p' "$X/metal/video/gpu/vtenc.m")
 mkdir -p "$T/vt/bin" "$T/vt/bundle/Contents/MacOS" "$T/vt/out"; : > "$T/vt/bundle/Contents/MacOS/NVGVideoDecoder"

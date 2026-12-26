@@ -30,6 +30,16 @@ fin_fase() { : > "$O/parar"; [ ${#PIDS[@]} = 0 ] || for p in "${PIDS[@]}"; do ma
 trap 'soltar' EXIT
 trap 'echo interrumpida; fin_fase; exit 130' INT TERM HUP
 binarios || exit 2
+# from a checkout: the three probes are built again, so that they print what they read wrong; their .metallib is reused
+if [ -f "$X/metal/frontal/tools/probe_diag.h" ] && command -v xcrun >/dev/null 2>&1; then
+  mkdir -p "$O/bin"; cp -p "$NVG_PRUEBA_BIN"/nvgmetal_* "$NVG_PRUEBA_BIN"/carga_vk "$O/bin/" 2>/dev/null
+  for n in textures render tile; do
+    xcrun clang -fobjc-arc -O1 -Wall -Wno-deprecated-declarations -I"$X/include" "$X/metal/frontal/tools/nvgmetal_$n.m" -framework Foundation -framework Metal \
+      -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -o "$O/bin/nvgmetal_$n" 2>> "$O/compilar.txt" ||
+      { echo "aviso: no compila nvgmetal_$n; se usa la ya compilada ($O/compilar.txt)"; cp -p "$NVG_PRUEBA_BIN/nvgmetal_$n" "$O/bin/"; }
+  done
+  export NVG_PRUEBA_BIN=$O/bin
+fi
 caffeinate -dims -w $$ >/dev/null 2>&1 &
 unset NVG_DURA_VRAM_DEJAR   # the fill takes its 85 %, whatever room is left for the probes
 x0=$(xid); w0=$(ws_pid); t0=$(date '+%F %T'); motivo=; maxv=0
