@@ -4,6 +4,10 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-26
+
+- reinicio34: rotación con sus clics, Minecraft y Smooth Motion, reposo, Pantallas y HDR validados; tanda 81/1/11, 0 Xid (dos rechazos de importación en WindowServer, sin causa). Las apps de llama.cpp y Basalt no abren.
+
 ## 2026-12-25
 
 - CUDA en reinicio32, la tanda entera en la RTX 5050: 58 PASS, 1 FAIL, 7 SKIP y 1 INFO, sin errores de la tarjeta. OptiX pasa con el denoiser, y las 4 conexiones que dejaba sin explicar no crecen con el uso (83 la primera vez y 83 la segunda): son estado que la librería crea una vez. El FAIL es el modo en que CUDA comparte una cola de Vulkan, que el driver 620.85.02 de NVIDIA no ofrece: queda como «no disponible». Lo que usa de CUDA Smooth Motion, las 51 funciones, pasa en la tarjeta con un contexto propio.

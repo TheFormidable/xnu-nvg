@@ -13,8 +13,9 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio32`** (25-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio32-post/`).
-- **Validado en reinicio32:** arranque sano (0 Xid, también tras un corte de luz), HDR10 en todas las frecuencias (visto por Isaac), Ajustes → Pantallas y audio HDMI automático. H.264 acelerado en Brave y QuickTime (reinicio30).
+**Arranque actual: `reinicio34`** (26-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio34-post/`).
+- **Validado en reinicio34:** arranque (0 Xid), reposo, rotación con sus clics, Ajustes → Pantallas y HDR, Minecraft (con Smooth Motion, 540 FPS de juego y unos 1100 presentados en un mundo de prueba), Strata, PolyStrata, Ollama, vídeo H.264/HEVC, Vulkan con el cargador estándar y Brave (WebGL2, WebGPU, H.264/HEVC). WindowServer en reposo, 0,5–2,7 % de CPU.
+- **Tanda en reinicio34: 81 PASS, 1 FAIL, 11 SKIP** (sin CUDA): WindowServer rechazó importar dos superficies; causa abierta.
 - **Batería completa en reinicio28** (25-dic, `k1-results/reinicio28-bateria/`): tanda 82 PASS, 0 FAIL, 11 SKIP; vídeo H.264/HEVC, Vulkan para apps, apps de Apple, cambio de Hz y apagado de pantalla bien; 0 Xid. Falla Ajustes → Pantallas. No incluye CUDA, dormir ni recuperación. Antes, en reinicio27, 4 rondas seguidas 82/0.
 - **Audio HDMI: funciona**, se enciende solo, sigue tras dormir y despertar y vuelve al desconectar y conectar el cable (reinicio27).
 - Arranque desde el disco interno: verificado por Isaac (25-dic).
@@ -30,9 +31,9 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (25-dic) |
 |---|---|
-| Minecraft | no iniciaba en reinicio32; arreglo f782ee4e sin validar |
-| Rotación de pantalla | gira la imagen pero no los clics: no girar en reinicio32; arreglo c8d9b590 sin validar |
-| Recuperación tras un fallo de GPU (Xid) | probada con fallo real en reinicio30: la sesión vuelve en segundos, pero pide iniciar sesión. Arreglo en reinicio32, sin probar con fallo real |
+| Tanda | 2 rechazos de importación de superficies en WindowServer (reinicio34), causa abierta |
+| Apps de llama.cpp y Basalt | no abren (reinicio34) |
+| Recuperación tras un fallo de GPU (Xid) | probada con fallo real en reinicio30: la sesión vuelve en segundos, pero pide iniciar sesión. El arreglo posterior no se ha probado con fallo real |
 | No Man's Sky | se juega con MetalFX Spatial, 0 Xid (reinicio27); en «ultra quality» los FPS bajan demasiado. MetalFX Temporal/DLSS no verificado |
 | Cuadros negros en Strata | no salen con el rodeo (apagar el dibujo acelerado de WebKit en la app); la causa en el driver sigue abierta |
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
@@ -42,7 +43,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
-- **Todavía sin validar:** reset de canal, detach, borrado de VRAM fuera de CUDA (memoria gestionada, Vulkan y Metal; en CUDA pasa), y DLSS Frame Generation, Ray Reconstruction y Smooth Motion (incluidos en reinicio32).
+- **Todavía sin validar:** reset de canal, detach, borrado de VRAM fuera de CUDA (memoria gestionada, Vulkan y Metal; en CUDA pasa), y DLSS Frame Generation y Ray Reconstruction (incluidos desde reinicio32).
 **Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio26 solo se ha repetido en lo que cubren la tanda y las pruebas de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
 
 | Área | Probado | Dónde |
