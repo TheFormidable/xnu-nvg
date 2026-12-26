@@ -27,7 +27,7 @@ HDR instalado; recuperación con fallo real; Smooth Motion instalado; Frame Gene
 
 ## Para el siguiente reinicio (reinicio34, sin compilar aún)
 
-Entra: `f782ee4e` (Minecraft: las notas no bloquean; ya compilado solo como userland en `build/reinicio33-usb`), `c8d9b590` (rotación: puntero y clics) y lo que salga de las pruebas de reinicio32. Además de lo pendiente de reinicio32 (dormir, Strata, DLSS instalado, borrado de VRAM, recuperación), probar: las apps de doble clic de `~/Desktop/Motores`, Minecraft con Smooth Motion, y girar 90° y 180° con los clics en su sitio.
+Entra: `f782ee4e` (Minecraft: las notas no bloquean; ya compilado solo como userland en `build/reinicio33-usb`), `c8d9b590` (rotación: puntero y clics) y lo que salga de las pruebas de reinicio32. Además de lo pendiente de reinicio32 (dormir, Strata, DLSS instalado, borrado de VRAM, recuperación), probar: las apps de doble clic de `~/Desktop/Motores-nuevos` (Ollama.app, llama.cpp.app: la primera vez piden descargar CUDA, varios GB; chatear y cerrar), Minecraft con Smooth Motion, y girar 90° y 180° con los clics en su sitio.
 
 ## Probado sobre reinicio30 (25-dic, `k1-results/reinicio30-post`)
 
