@@ -56,6 +56,9 @@ for f in LICENSE LICENSE.md NOTICE THIRD-PARTY.md LICENSES; do [ ! -e "$X/$f" ] 
 # nothing of NVIDIA's, or no package
 [ "${XNVG_CON_NVIDIA:-0}" = 1 ] || XNVG_SIN_NVIDIA=1 bash "$X/tools/check_paquete.sh" "$P" || { echo "PAQUETE FAIL lleva algo de NVIDIA o no pasa la comprobación" >&2; rm -rf "$P"; exit 1; }
 (cd "$P" && find . -type f ! -name SHA256SUMS | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
+export COPYFILE_DISABLE=1   # no AppleDouble "._*" files in the archive or the .pkg
+if command -v xattr >/dev/null 2>&1; then xattr -cr "$P" 2>/dev/null || true; fi
+find "$P" -name '._*' -delete
 tar -czf "$O/xnu-nvg-$VER.tar.gz" -C "$O" "xnu-nvg-$VER"
 echo "PAQUETE $O/xnu-nvg-$VER.tar.gz"
 if command -v pkgbuild >/dev/null; then
