@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
 # tools/tanda/62-vulkan.sh OUT: Vulkan apps (the installed libnvg_vkapps, offscreen, pixels checked), Smooth Motion through
-# the Khronos loader (presented frames counted) and Vulkan Video decode of the corpus clips. No sudo, no windows, < 5 min.
+# the Khronos loader (presented frames counted) and Vulkan Video decode of the corpus clips. No sudo, < 5 min (Smooth Motion shows one short window).
 set -u
 O=${1:?carpeta de resultados}; mkdir -p "$O" || exit 2
 H=$(cd "$(dirname "$0")" && pwd); X=$(cd "$H/../.." && pwd)

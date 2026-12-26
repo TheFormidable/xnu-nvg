@@ -86,6 +86,15 @@ has "dura: asks first" 'Cancelado' "$out"; [ ! -e "$T/d7/dura.txt" ] && [ $rc !=
 reset; mk_c 10-no 'exit 2'; out=$(dura "$T/d8"); rc=$?
 has "dura: no load ran is not apt" 'CHECK FAIL DURA estabilidad — ninguna carga' "$out"; [ $rc != 0 ] && ok "dura: rc without loads" || mal "dura: rc without loads"
 
+# 30-acc's "0 Xid": only a Xid that appears during the pass is a fault of the pass
+mkdir -p "$T/acc"; cp "$X/tools/tanda/run.sh" "$X/tools/tanda/lib-ioreg.sh" "$X/tools/tanda/lib-probes.sh" "$X/tools/tanda/30-acc.sh" "$T/acc/"
+acc() { env_p NVG_TANDA_DIR="$T/acc" NVG_TANDA_SIN_CAPTURA=1 NVGMETAL_DIR="$T/nada" bash "$T/acc/run.sh" "$@" 2>&1; }
+reset; out=$(acc "$T/a1" 30); has "acc: no Xid passes" '^CHECK PASS ACC Estabilidad' "$out"
+reset; echo 2 > "$T/xid"; out=$(acc "$T/a2" 30); has "acc: Xid from before is not this pass's fault" '^CHECK SKIP ACC Estabilidad.*2 Xid anteriores' "$out"
+printf '#!/bin/sh\necho 3 > %s\n' "$T/xid" > "$T/acc/10-x.sh"; chmod +x "$T/acc/10-x.sh"
+reset; echo 2 > "$T/xid"; out=$(acc "$T/a3" 10 30); has "acc: a new Xid fails" '^CHECK FAIL ACC Estabilidad.*1 Xid nuevos' "$out"
+reset; out=$(acc "$T/a4" 10 30); has "acc: a first Xid fails" '^CHECK FAIL ACC Estabilidad.*3 Xid nuevos' "$out"
+
 # --- tabla: what we claim against its result
 printf 'RMP\tEnlace PCIe\tcorta\t^RMP enlace\t-\nFBR\tGamma\tcorta\t^FBR Gamma\t-\nFBR\tAudio\tmanual\t-\toír el monitor\nMTL\tSparse\tsin-prueba\t-\t-\nVK\tHiDPI\tno-verificado\t-\t-\nVID\tVideo\tcorta\t^VID \t-\n' > "$T/a.tsv"
 printf 'CHECK PASS RMP enlace — ok\nCHECK SKIP FBR Gamma — nada\nCHECK PASS VID a — ok\nCHECK FAIL VID b — mal\n' > "$T/checks.txt"

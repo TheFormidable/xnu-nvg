@@ -23,6 +23,12 @@ for t in "$S"/[0-9]*.sh; do
 done
 [ ${#list[@]} -gt 0 ] || { echo "run.sh: ninguna comprobación ($*)"; exit 2; }
 
+# the Xid count before anything runs: 30-acc blames this pass only for the ones that appear during it
+NVG_TANDA_XID0=0
+# shellcheck disable=SC1091
+[ -f "$S/lib-ioreg.sh" ] && NVG_TANDA_XID0=$(set -- "$R"; . "$S/lib-ioreg.sh"; num "$(ior XnuNvgRM | grep '"xnvg-xid"')" count)
+export NVG_TANDA_XID0
+
 stage() {   # script, output folder name
   mkdir -p "$R/$2"; echo "== $2 $(date +%H:%M:%S)" >> "$R/progreso.txt"; echo "== $2"
   local t0=$SECONDS

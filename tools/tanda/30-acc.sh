@@ -32,7 +32,8 @@ check SKIP ACC "Selección de GPU / multi-GPU" "one GPU in this Mac"
 rm=$(ior XnuNvgRM); xc=$(num "$(printf '%s\n' "$rm" | grep '"xnvg-xid"')" count); xl=$(num "$(printf '%s\n' "$rm" | grep '"xnvg-xid"')" last)
 up=$(ps -o etime= -p "$(pgrep -x WindowServer | head -1)" 2>/dev/null | tr -d ' ')
 if [ "$xc" = 0 ]; then check PASS ACC "Estabilidad en uso largo (0 Xid)" "0 Xid since boot, WindowServer up $up"
-else check FAIL ACC "Estabilidad en uso largo (0 Xid)" "$xc Xid since boot (last $xl), WindowServer up $up"; fi
+elif [ "$xc" -le "${NVG_TANDA_XID0:-0}" ]; then check SKIP ACC "Estabilidad en uso largo (0 Xid)" "$xc Xid anteriores a esta pasada (último $xl), ninguno nuevo; tras reiniciar se puede comprobar"
+else check FAIL ACC "Estabilidad en uso largo (0 Xid)" "$((xc - ${NVG_TANDA_XID0:-0})) Xid nuevos ($xc since boot, last $xl), WindowServer up $up"; fi
 # nv12: a two-plane '420v' surface, each plane written by the GPU and read back at its own offset (nvgmetal_present, offscreen)
 BD=$P/NVGMetal.bundle; [ -d "$BD" ] || BD=${NVGMETAL_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}
 if [ -x "$P/nvgmetal_present" ] && [ -d "$BD" ]; then

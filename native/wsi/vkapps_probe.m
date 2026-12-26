@@ -143,6 +143,7 @@ int main(int argc, char **argv)
             for (uint32_t k = 0; k < ni; k++) { uint32_t idx; if (vkAcquireNextImageKHR(dev, sw, UINT64_MAX, VK_NULL_HANDLE, fe, &idx) == VK_SUCCESS) { vkWaitForFences(dev, 1, &fe, VK_TRUE, UINT64_MAX); vkResetFences(dev, 1, &fe); } }
             [CATransaction flush];
             id c = layer.contents;
+            for (CALayer *k in layer.sublayers) if ([k.name isEqualToString:@"xnu-nvg.vkapps"]) c = k.contents;   /* where the driver puts its frames */
             CHECK(c && CFGetTypeID((__bridge CFTypeRef)c) == IOSurfaceGetTypeID(), "the layer shows an IOSurface");
             if (c && CFGetTypeID((__bridge CFTypeRef)c) == IOSurfaceGetTypeID() && last >= 0) {
                 IOSurfaceRef s = (__bridge IOSurfaceRef)c;
