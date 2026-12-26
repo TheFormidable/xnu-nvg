@@ -84,13 +84,28 @@ poner() {
   # cat drains what tar leaves after the end of the archive: without it pipefail would see SIGPIPE
   tail -n +"$skip" "$run" | $z | { tar -xf - -C "$tmp" && cat >/dev/null; } || die "no pude desempaquetar $run"
   (cd "$tmp" && find . -type f -exec sh -c 'if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi' _ {} +) > "$tmp.idx"
-  local n=0 src
+  local n=0 src b fuera=""
   while read -r h f; do
     case $f in /*|*..*) die "ruta no válida en NVIDIA.sha256: $f";; esac
     src=$(awk -v h="$h" '$1 == h { sub(/^[^ ]+ +/, ""); print; exit }' "$tmp.idx")
-    [ -n "$src" ] || { rm -f "$tmp.idx"; die "el .run no contiene $f ($h)"; }
+    b=${f##*/}
+    if [ -z "$src" ]; then
+      case $b in libnvidia-ngx-dlss*.so.*) ;; *) rm -f "$tmp.idx"; die "el .run no contiene $f ($h)";; esac
+      # DLSS is not in the .run (tools/dlss.sh); it is optional: without it everything else installs
+      local rc=0; bash "$X/tools/dlss.sh" "$cache" "$b" || rc=$?
+      [ $rc != 2 ] || { rm -f "$tmp.idx"; die "$b descargado no es el esperado"; }
+      if [ $rc = 0 ] && [ "$(sum "$cache/$b" | awk '{print $1}')" = "$h" ]; then cp "$cache/$b" "$tmp/$b"; src=$b
+      else
+        local s=${b#libnvidia-ngx-}; s=${s%%.so.*}
+        rm -f "$d/$B/Contents/MacOS/nvg-optional-$s.manifest" "$d/$B/Contents/MacOS/nvg-optional-$s.manifest.json"
+        fuera="$fuera $f"; echo "AVISO: sin $b: se instala sin esa parte de DLSS"; continue
+      fi
+    fi
     mkdir -p "$d/$(dirname "$f")"; cp "$tmp/$src" "$d/$f"; chmod 644 "$d/$f"; n=$((n + 1))
   done < "$d/NVIDIA.sha256"
+  if [ -n "$fuera" ]; then   # what was left out is no longer expected
+    for f in $fuera; do awk -v f="$f" '$2 != f' "$d/NVIDIA.sha256" > "$d/NVIDIA.sha256.n" && mv "$d/NVIDIA.sha256.n" "$d/NVIDIA.sha256"; done
+  fi
   rm -f "$tmp.idx"
   (cd "$d" && sum -c NVIDIA.sha256 >/dev/null) || die "las copias no coinciden"
   # the signature of a file that is not Mach-O (the manifests) lives in an xattr, which the package does not carry: every
