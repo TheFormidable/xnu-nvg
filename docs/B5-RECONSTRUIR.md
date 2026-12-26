@@ -236,8 +236,15 @@ perdido con `--lose-at` y la reconstrucción que sigue es la real; 0 Xid nuevos 
   cuadro bueno a 0,2 s. En dos de ellas el driver reutilizó handles («2 of 8 textures on imports had a handle whose
   value is a memory of the new device now») y la reconstrucción pasó igual. `rebuild_core_probe` 46/0.
 
-**Sin validar con fallo real.** Falta repetir `recuperacion-app.sh` con el arreglo (con Isaac delante) y, solo si
-pasa, la del escritorio con un paquete que lo lleve.
+**En la tarjeta, con fallo real** (Isaac, 26-dic 00:03 local, reinicio34, `recuperacion-app.sh arreglo`: el bundle con
+el arreglo, sin instalar): **PASS 9/9**. Un Xid (el provocado), dispositivo reconstruido una vez, 0 «rebuild failed»,
+2 buffers sin copia en su misma dirección, 8 `NVG_HEAP_FREE_UNBOUND`, 2 `NVG_DMA_UNMAP_UNTRACKED` y ningún rechazo de la
+fachada; 2 cuadros perdidos y después los 300 siguientes buenos con los mismos objetos; WindowServer el mismo. Primer
+error a los 19,99 s y primer cuadro bueno a los 20,37 s: casi todo es lo que tarda el driver en dar la tarjeta por
+perdida; la reconstrucción son 0,4 s.
+
+**Sin validar: el escritorio.** `recuperacion.sh probar` necesita un paquete con 1075fb191 instalado; es la última
+prueba y con Isaac delante. En reinicio34 no se lanza.
 
 **Límite visto: MetalFX/DLSS.** Un proceso con MetalFX cargado arranca NGX (`nvg_frontal.c ngx_wanted`) y
 `nvg_frontal_recover` no reconstruye un dispositivo con NGX arrancado («DLSS (NGX) features live on the lost device»):

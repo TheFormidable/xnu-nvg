@@ -69,3 +69,14 @@ b5/app-fix; la de MetalFX guardada en b5/mfx/). WindowServer 159 y Xid 1 en toda
 - **Bundle arreglado, `recuperacion-app.sh arreglo sinfallo`, 6 pasadas (234902–235409): 6/6 PASS 9/9**, «device
   rebuilt after a GPU fault» en las 6; en 1 (235310) «2 of 8 textures on imports had a handle whose value is a memory
   of the new device now»; «new memories had the handle value…» en ninguna.
+
+## Con fallo real y el arreglo 1075fb191 (reinicio34, Isaac, 26-dic 00:03 local): PASS 9/9
+
+`recuperacion-app.sh arreglo` (bundle `b5/app-fix`, sin instalar). Crudos en el Mac: `20261226-000355.*`.
+
+- Sonda rc=0, «NVGMETAL_RECOVER PASS 9/9»; 120 cuadros buenos antes del fallo, 2 perdidos.
+- Primer error a los 19,99 s; primer cuadro bueno (el 122) a los 20,37 s.
+- Reconstruido 1 vez, «rebuild failed» 0; «2 no-copy buffers imported again (2 from the core's own mapping of their
+  pages), 0 at a new GPU address».
+- NVG_HEAP_FREE_UNBOUND 8, NVG_DMA_UNMAP_UNTRACKED 2; PINNED, FREE_REFUSED, DMA_UNMAP_REFUSED y OSDESC_REFUSED 0.
+- WindowServer 159 antes y después; Xid del kernel 1 a 2 (el provocado).
