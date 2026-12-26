@@ -47,8 +47,11 @@ step opengl bash gl/gld/nvggl/build_nvggl_macos.sh
 step video sh metal/video/vtplugin/build_vtplugin.sh "$X/build/vtplugin" "$VKI"
 step vulkan-loader bash tools/build_vkloader.sh
 
-step audio-hdmi bash kernel/audio/nmhda/build_nmhda.sh "$X/build/nmhda"
-export NVG_EXTRA_KEXTS="$X/build/nmhda/lilu"   # check_paquete resolves NMHDA's Lilu dependency against it
+# XNVG_SIN_NMHDA=1: the tanda goes without the audio kext (tools/reinicio.sh then adds the one already validated)
+if [ "${XNVG_SIN_NMHDA:-0}" != 1 ]; then
+  step audio-hdmi bash kernel/audio/nmhda/build_nmhda.sh "$X/build/nmhda"
+  export NVG_EXTRA_KEXTS="$X/build/nmhda/lilu"   # check_paquete resolves NMHDA's Lilu dependency against it
+fi
 echo "== tanda $T"
 rm -rf "$T"; mkdir -p "$T"/{nvgrm,nvgdisplay,nvga,nvgfb,nvgmetal,nvggl,vtplugin,firmware,nmhda}
 one() { find "$1" -maxdepth 3 -name "$2" -type d | head -1; }   # first DIR/**/NAME
@@ -66,8 +69,10 @@ cp -R build/vtplugin/NVGVideoDecoder.bundle "$T/vtplugin/"
 F=$X/vendor-local/$DRV/firmware; [ -f "$F/manifest.json" ] || { echo "COMPILAR FAIL: sin firmware extraído en $F"; exit 1; }
 mkdir -p "$T/firmware/$DRV"; cp "$F"/*.bin "$F/manifest.json" "$T/firmware/$DRV/"
 (cd "$T/firmware/$DRV" && shasum -a 256 ./*.bin manifest.json > SHA256SUMS)
-cp -R "$X/build/nmhda/NMHDA.kext" "$T/nmhda/"; cp kernel/audio/nmhda/LICENSE "$T/nmhda/LICENSE"
-(cd "$T/nmhda" && find NMHDA.kext -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done) > "$T/nmhda/SHA256SUMS"   # k1_usb.sh checks it
+if [ "${XNVG_SIN_NMHDA:-0}" != 1 ]; then
+  cp -R "$X/build/nmhda/NMHDA.kext" "$T/nmhda/"; cp kernel/audio/nmhda/LICENSE "$T/nmhda/LICENSE"
+  (cd "$T/nmhda" && find NMHDA.kext -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done) > "$T/nmhda/SHA256SUMS"   # k1_usb.sh checks it
+fi
 echo "$DRV" > "$T/DRIVER"
 
 KD=${XNVG_FIRMA:-$HOME/xnu-nvg-signing}; KC=$KD/signing.keychain-db

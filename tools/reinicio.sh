@@ -27,7 +27,9 @@ if [ -n "$ch" ] && [ -d "$P" ]; then
   VT=1; [ -d "$BASE/vtplugin" ] || { mkdir -p "$BASE/vtplugin" && cp -Rp "$P" "$BASE/vtplugin/" || die "no pude guardar $P en $BASE"; }
 fi
 # NMHDA: BASE's while its sources are those it was built from; if they changed, the one compilar.sh builds below (in $S)
+# NVG_NMHDA_BASE=1 keeps BASE's anyway (sources differ only in comments): nothing is downloaded or rebuilt
 NUEVA_A=; git diff --quiet "$INSTALLED" -- kernel/audio/nmhda ':!*.md' || NUEVA_A=1
+if [ "${NVG_NMHDA_BASE:-0}" = 1 ]; then NUEVA_A=; export XNVG_SIN_NMHDA=1; fi
 rm -rf "$S"
 DRV=$(cat "$BASE/DRIVER")
 # the vendor files BASE carries plus the ones Frame Generation and Smooth Motion add (make_bundle.sh only asks
