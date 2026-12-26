@@ -54,7 +54,7 @@ rm -rf "$T"; mkdir -p "$T"/{nvgrm,nvgdisplay,nvga,nvgfb,nvgmetal,nvggl,vtplugin,
 one() { find "$1" -maxdepth 3 -name "$2" -type d | head -1; }   # first DIR/**/NAME
 cp -R "$OUT/kernel/nvgrm/XnuNvgRM.kext" "$OUT/kernel/nvgrm/SHA256SUMS" "$T/nvgrm/"
 cp -R "$OUT/kernel/nvgdisplay/NVGDisplay.kext" "$OUT/kernel/nvgdisplay/SHA256SUMS" "$T/nvgdisplay/"
-cp -R "$OUT/kernel/nvgaccelerator/." "$T/nvga/"
+for f in NVGAccelerator.kext SHA256SUMS nvga-a3m-build.txt; do cp -R "$OUT/kernel/nvgaccelerator/$f" "$T/nvga/"; done   # what install_auxkc.sh reads; no build logs or objects
 K=$(one "$OUT/kernel/nvgframebuffer" NVGFramebuffer.kext); [ -n "$K" ] || { echo "COMPILAR FAIL: sin NVGFramebuffer.kext"; exit 1; }
 cp -R "$K" "$T/nvgfb/"
 B=$OUT/metal/install/NVGMetal.bundle   # packed by make_bundle.sh (ELF closure inside); the bare frontal is not installable
