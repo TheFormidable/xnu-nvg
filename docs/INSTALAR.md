@@ -1,0 +1,59 @@
+# Instalar xnu-nvg desde cero (borrador del release)
+
+> **Estado (26-dic-2026):** todavía no hay versión publicada y el paquete no se ha instalado desde cero en ningún equipo.
+> Puede colgar el Mac: hace falta un disco que arranque sin el driver y copia de tus datos.
+
+## 1. Qué necesitas
+
+- macOS Sequoia **15.8.3 (24H241)**, Intel x86_64.
+- **Una sola** GeForce RTX 50. Probada solo la RTX 5050, en un Ryzen 5 5500 con un monitor 1080p por HDMI.
+- OpenCore en una **USB externa**, con Lilu. El instalador escribe en esa USB, no en el disco interno.
+- Unos 6 GB libres y conexión (baja ~400 MB del driver oficial de NVIDIA). Al instalar aceptas la licencia de NVIDIA.
+
+## 2. Conseguir el paquete
+
+Compílalo en cualquier Mac Intel (no hace falta la tarjeta; solo Xcode 26 o sus Command Line Tools):
+
+```bash
+git clone --branch claude/nvga-24H241 https://github.com/TheFormidable/xnu-nvg.git && cd xnu-nvg && tools/compilar.sh
+```
+
+Termina en `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`.
+
+## 3. Instalar
+
+Con la USB de OpenCore puesta. Comprueba primero el equipo y no cambia nada si algo falla:
+
+```bash
+cd build/paquete && tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnvg comprobar && sudo ./instalar.command
+```
+
+Reinicia desde el menú Apple, pulsa **F12** y elige la USB. No apagues a la fuerza mientras instala.
+
+## 4. Comprobar
+
+```bash
+xnvg estado
+```
+
+Cada línea dice OK, AVISO o FALLO y qué hacer. La pantalla queda negra durante el arranque, sin la manzana.
+
+## 5. Volver atrás
+
+| Situación | Qué hacer |
+|---|---|
+| No hay imagen o no arranca | Reinicia, F12 y elige el disco interno: arranca sin el driver |
+| Quiero la versión anterior | `sudo xnvg volver` y reinicia |
+| Quiero quitarlo todo | `sudo xnvg quitar` y reinicia |
+
+## 6. Problemas
+
+| Problema | Qué hacer |
+|---|---|
+| Gatekeeper bloquea el `.pkg` | Ajustes › Privacidad y seguridad › «Abrir igualmente», o usa el `.tar.gz` |
+| Algo falla y quieres avisar | `xnvg informe` deja un archivo en el Escritorio, sin número de serie, usuario ni MAC |
+| Una app va peor o falla | `xnvg ajustes` muestra los ajustes; `xnvg normal` los devuelve a como vienen |
+| El ratón USB no responde al despertar | Desenchufar y enchufar (es el controlador USB de la placa) |
+| macOS dice «Core i5» con un Ryzen | Esperado: es `revcpu=0`, evita cierres de apps causados por RestrictEvents |
+
+Lo que no funciona o no está probado: [PENDIENTES.md](PENDIENTES.md). Compilar y mantener: [MANTENER.md](MANTENER.md).

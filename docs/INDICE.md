@@ -7,6 +7,8 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | documento | para qué |
 |---|---|
 | [PENDIENTES.md](PENDIENTES.md) | lo que falta, ordenado por lo que lo bloquea |
+| [INSTALAR.md](INSTALAR.md) | desde cero: instalar, comprobar, volver atrás y problemas (borrador del release) |
+| [MANTENER.md](MANTENER.md) | mapa del código, compilar, probar y reglas |
 | [PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md) | qué entra en el próximo paquete (sin cerrar), plan de vuelta al Mac y comprobaciones de arranque |
 | [K1-PLAN.md](K1-PLAN.md) | preparar, instalar, probar y volver atrás en un arranque K1 desde el USB |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins, firma B2 y carpeta de una tanda |

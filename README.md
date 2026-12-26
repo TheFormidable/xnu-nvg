@@ -257,6 +257,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 ## 7. Documentación
 
 [docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial:
+- **Desde cero:** [docs/INSTALAR.md](docs/INSTALAR.md) (borrador del release). Compilar y mantener: [docs/MANTENER.md](docs/MANTENER.md).
 - Instalar, arrancar, probar y volver atrás: [docs/K1-PLAN.md](docs/K1-PLAN.md).
 - Compilar desde un macOS limpio: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
 - Lista única de lo que falta: [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
