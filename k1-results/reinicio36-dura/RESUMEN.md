@@ -11,3 +11,4 @@
   - 9 de las 11 tienen status=0x51 (NV_ERR_NO_MEMORY) en el RM; CUDA da CUDA_ERROR_OUT_OF_MEMORY.
   - Sin 0x51: metal-texturas (bytes erróneos), metal-tile, opengl (glff).
   - Por eso «aguanta horas con todo a la vez» sale BIEN aunque las cargas se retiraron al principio.
+- Repetida la carga de VideoToolbox sola con e9dea1e3d (90 cuadros): PASS en avc1 y hvc1, key frames at 0 60, 90/90 decodificados, CPU = GPU 89/89.

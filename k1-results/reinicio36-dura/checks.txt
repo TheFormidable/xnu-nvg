@@ -190,3 +190,4 @@ CHECK PASS VK Vídeo Vulkan (H.264, HEVC, AV1, VP9) — nvgvideo_gpu: 27 clips, 
 CHECK PASS MTL Recuperación armada en el escritorio — recovery after a GPU fault armed
 CHECK PASS MTL Compilación de shaders: ninguno recompilado sin optimizar — 0 líneas en este arranque
 CHECK PASS MTL Presentación / WindowServer — en reposo: 0 % de CPU, RSS 366 MB (0 MB/min)
+CHECK PASS repite carga-videotoolbox sola con e9dea1e3d (90 cuadros): avc1 y hvc1 key frames at 0 60, decodificados 90/90, CPU = GPU 89/89 cuadros iguales; 0 Xid, WindowServer 161
