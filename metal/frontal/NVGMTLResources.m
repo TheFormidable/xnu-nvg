@@ -841,6 +841,10 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
                                         NSString *stage_in, NSString *tile, uint32_t samples,
                                         NSError **error)
 {
+    if (!device.core) {   /* the lazy device could not be opened (the card full): refuse, do not crash */
+        if (error) *error = NVGMTLError(6, @"no GPU device for %@ (see the NVGMetal lines of the log)", function.name);
+        return nil;
+    }
     if (function.functionType != MTLFunctionTypeKernel) {
         if (error) *error = NVGMTLError(5, @"%@ is not a kernel", function.name);
         return nil;
