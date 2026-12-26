@@ -10,7 +10,7 @@ Base instalada: **reinicio35** (desde `64e60060`; `k1-results/reinicio35-pre`), 
 
 - **Bien:** instalado igual a lo compilado, 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion activado por defecto (480 presentadas por 240), `host-refused` 0 (antes 940.923).
 - **Recuperación con fallo real (Isaac):** programa aparte PASS 9/9 (10 s) y escritorio PASS (mismo WindowServer, sin pedir inicio de sesión; Isaac lo vio normal).
-- **Isaac:** fluido junto al Dock; Smooth Motion en Minecraft se nota «un poco».
+- **Isaac:** fluido junto al Dock; Smooth Motion en Minecraft se nota «un poco»; por defecto queda sin validar en el juego (sin prueba de fotogramas generados).
 - **Sin repetir:** CUDA.
 
 ## Probado sobre reinicio34 (26-dic, `k1-results/reinicio34-post`)
