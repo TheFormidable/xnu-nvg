@@ -1,0 +1,203 @@
+CHECK PASS RMP Enlace PCIe / ReBAR (xnvg-pcie) — "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability" narrow=0x1
+CHECK SKIP RMP ASPM L1 — hardware: "the upstream port does not support L1" (the RM leaves it off, as it must)
+CHECK PASS RMP Política de BAR1 grande arranque/apagado — ] [    2.862414]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000 pat-wc=0x1
+CHECK SKIP RMP Reset y recuperación de fallos de canal — 0 Xid this boot: no channel fault to recover (not provoked)
+CHECK PASS RMP Telemetría, NVML y energía (DVFS/boost) — temperature/vram ok; under load:   temperatura      : 59 C   ventilador 31 %   uso              : GPU 65 %, memoria 2 %, codificador 0 %, decodificador 0 % 
+CHECK SKIP RMP Detach y apagado limpios — needs a shutdown: Isaac's list (sudo spindump -notarget 10 if it hangs)
+CHECK PASS FBR Gamma (LUT) — gamma-commits 29 -> 31, fails 0
+CHECK SKIP FBR VRR — MP242L has no VRR (vrr-on=0): not checkable here
+CHECK PASS FBR HDR: leer capacidad — nvg-hdr = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+CHECK SKIP FBR Rotación y DSR — visual (Isaac's list: k1_auto.sh rotation); published:       "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff000000000000000000000000000000000000000000       "IOFBProbeOptions" = 0x400       "IOFBTransform" = 0x0 
+CHECK PASS FBR DPMS — off and on ok
+CHECK SKIP FBR Cola de bloques VRAM por clase y borrado por CE — no direct test of the RM scrub; CE copies with 0 failures ("nvga-copy-stats" = {"page-on-ms"=0xaab2,"host-hits"=0x9011,"host-refused"=0x0,"host-status"=0x0,"page-off-failed"=0x0,"), 0 scrub/clear errors this boot
+CHECK PASS FBR Audio HDMI/DP (publicación de puertos/ELD) — 1 port(s): "0x1:HDMI:audio eld=36 sad=1 name=MSI MP242L;0x0:DP:off"
+CHECK SKIP FBR Multi-head — one monitor
+CHECK PASS ACC PerformanceStatistics y ritmo de telemetría — keys published, utilization reads 12622 -> 12623
+CHECK SKIP ACC Captura / screen sharing — sin captura del escritorio en esta pasada
+CHECK SKIP ACC Desalojo de residencia — no NVG_PAGEABLE=1 run with PASS found (k1_paridad.sh runs it: /Users/ike/xnu-nvg-work/wt-diario/k1-results/paridad-20261218-143335/)
+CHECK SKIP ACC Selección de GPU / multi-GPU — one GPU in this Mac
+CHECK PASS ACC Estabilidad en uso largo (0 Xid) — 0 Xid since boot, WindowServer up 03:32:46
+CHECK PASS ACC Superficies multiplano (nv12 plano 1) — nvgmetal_present: 10 nv12/420v/420f checks ok
+CHECK PASS AIR S6 — rog: rogbuf: 0 of 4096 words not 8 (first 8)
+CHECK PASS AIR M10 — amplification: amplification: 0 of 8192 pixels wrong
+CHECK PASS AIR S7 — barycentrics: barycentrics: 0 of 4096 pixels wrong
+CHECK PASS AIR S3 — stencil-export: stencil-export: 0 of 4096 pixels wrong
+CHECK PASS AIR M9 — sample-positions: sample-positions 0.75: 0 of 320 pixels wrong
+CHECK PASS AIR M8 — stagein: stagein-dyn: 0 of 2048 wrong
+CHECK PASS AIR S4 — simdmat: simdmat: 0 of 64 wrong
+CHECK PASS AIR M5 — vft: vft: 0 of 300 wrong
+CHECK PASS AIR M6 — dylib: dylib preloaded: 0 of 256 wrong
+CHECK PASS AIR M6 — compute exits cleanly (NVGMETAL_COMPUTE PASS 63/63)
+CHECK PASS AIR S10 — audit.metal: AIRPIPES PASS 10/10
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 6/6
+CHECK PASS AIR M36 — NVGMETAL_RT PASS 58/58
+CHECK PASS MTL M11 — mesh-resources: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+CHECK PASS MTL M11 — mesh-object[: ]: mesh-object: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tg: mesh-object-tg: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tex: mesh-object-tex-both: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-icb: mesh-object-icb: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M40 — mesh pipelines with NVG_MESH=1 (default-on pending)
+CHECK PASS MTL M15 — memoryless: memoryless: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M22 — restart: restart: centre 0xff000000, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M7 — dynamic-stride: dynamic-stride: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-private: visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-shared: visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(vertex) — vertex-writes: vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+CHECK PASS MTL RECHAZOS(storage-lod) — vertex-levels: vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+CHECK PASS MTL M12 — icb raster: raster                     PASS 7/7
+CHECK PASS MTL M12 — icb cpu-render: cpu-render                 PASS 8/8
+CHECK PASS MTL M12 — icb cpu-compute: cpu-compute                PASS 6/6
+CHECK PASS MTL M12 — icb cpu-range: cpu-range                  PASS 7/7
+CHECK PASS MTL M12 — icb blit-reset-copy-optimize: blit-reset-copy-optimize   PASS 12/12
+CHECK PASS MTL M12 — icb refusals: refusals                   PASS 2/2
+CHECK PASS MTL M12 — icb gpu-range: gpu-range                  PASS 7/7
+CHECK PASS MTL M37 — args: NVGMETAL_ARGS PASS 28/28
+CHECK PASS MTL M37 — textures: NVGMETAL_TEXTURES PASS 304/304
+CHECK PASS MTL M37 — caps: NVGMETAL_CAPS PASS 136/136
+CHECK PASS MTL Parallel encoder: pipeline y depth-stencil en el 2.º sub-encoder — PARALLEL_DS PASS
+CHECK PASS MTL Adjunto DontCare/DontCare sin escribir: conserva su contenido — DONTCARE_KEEP PASS
+CHECK PASS MTL Anillo de constantes por argument buffer: sin desfase entre cuadros — AB_RING PASS
+CHECK PASS MTL M38 — lanczos: LANCZOS PASS
+CHECK PASS MTL S11 — mpslanczos: MPSLANCZOS PASS
+CHECK PASS MTL copyFromBuffer:toTexture:(BC3,mips_2x2/1x1) — bc3: BC3 PASS
+CHECK PASS MTL M14 — tgmem: TGMEM PASS
+CHECK PASS MTL M26 — fcx: FCX PASS
+CHECK PASS MTL M39 — buftex: BUFTEX PASS
+CHECK PASS MTL [[base_instance]] — binst: pixel 7 7 0 255 (esperado 7 7 0 255): BINST PASS
+CHECK PASS MTL M35 — mfxrun: centro 0.499 0.499 0.499 1.000 (esperado ~0.500 0.500 0.500 1); max diff vs bilineal 0.0099, media 0.00214: MFX PASS
+CHECK PASS MTL M17 — yuv422: YUV422 PASS
+CHECK PASS MTL M28 — upasync: UPASYNC PASS
+CHECK PASS MTL M27 — pretrans: PRETRANS PASS
+CHECK PASS MTL M32 — fpslimit: FPSLIMIT PASS
+CHECK PASS MTL M17(IOSurface) — yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS
+CHECK PASS MTL M38(CIColorKernel) — img0 kernel 64x64 centro RGBA 127 255 64 255 ;img1 lanczos 32x32 centro RGBA 127 255 64 255 ;
+CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 90 frames (hw 90, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59);  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS VID VTDecompressionSession(BGRA) — iuno: BGRA hw vs sw: 90 frames (hw 90, sw 90), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59);  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 52e39d60
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=145347
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK PASS GL Toma y present sin errores este arranque — 55 tomas desde la instalación (2026-12-26 11:06:52)
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto
+CHECK PASS VK Vulkan para apps — VKAPPS_PROBE PASS 10/10
+CHECK PASS VK Smooth Motion — la app presentó 240, a la pantalla 480 (rc 0)
+CHECK PASS VK Vídeo Vulkan (H.264, HEVC, AV1, VP9) — nvgvideo_gpu: 27 clips, 0 failed: PASS
+CHECK PASS MTL Recuperación armada en el escritorio — recovery after a GPU fault armed
+CHECK PASS MTL Compilación de shaders: ninguno recompilado sin optimizar — 0 líneas en este arranque
+CHECK PASS MTL Presentación / WindowServer — en reposo: 1 % de CPU, RSS 369 MB (0 MB/min)
+CHECK PASS DURA carga-vram — 10 vueltas, 0 fallos
+CHECK FAIL DURA carga-metal-render — 1 vueltas bien, 3 fallos; rc 1: FAIL depth-clear@256: 528 colour, 720 depth texels wrong;FAIL depth-less-pass@256: 0 colour, 16 depth texels wrong;
+CHECK FAIL DURA carga-metal-compute — 175 vueltas bien, 1 fallos; rc 139: nvg: framebuffer fetch without copies (feedback loop + dynamic_rendering_local_read);
+CHECK FAIL DURA carga-metal-texturas — 1 vueltas bien, 3 fallos; rc 1: FAIL ws-size BGRA8 1024x1024: 64 bytes wrong;FAIL ws-size RGBA16F 1024x1024: 190 bytes wrong;
+CHECK PASS DURA carga-metal-sincronizacion — 158 vueltas, 0 fallos
+CHECK FAIL DURA carga-metal-tile — 20 vueltas bien, 3 fallos; rc 1: NVGMETAL_TILE FAIL;NVGMETAL_TILE FAIL;
+CHECK PASS DURA carga-metal-presentacion — 71 vueltas, 0 fallos
+CHECK PASS DURA carga-vulkan — 130 vueltas, 0 fallos
+CHECK FAIL DURA carga-video-vulkan — 61 vueltas bien, 2 fallos; rc 1: nvgvideo_gpu: 27 clips, 1 failed: FAIL;
+CHECK PASS DURA carga-videotoolbox — 16 vueltas, 0 fallos
+CHECK FAIL DURA carga-opengl — 85 vueltas bien, 1 fallos; rc 1: FAIL glff: ;FAIL glff: ;
+CHECK FAIL DURA carga-cuda — 9 vueltas bien, 3 fallos; rc 1: CUDA_DYLIB_GPU REFUSED cuDevicePrimaryCtxRetain(&ctx, dev) = 2 (CUDA_ERROR_OUT_OF_MEMORY);
+CHECK PASS DURA carga-recuperar — 44 vueltas, 0 fallos
+CHECK FAIL DURA estabilidad — 4 de 13 cargas se retiraron por fallos: no aguantó todo a la vez
+CHECK FAIL DURA vram-llena — datos erróneos metal-render (sola-metal-render 31); datos erróneos metal-texturas (sola-metal-texturas 6); datos erróneos metal-tile (sola-metal-tile 9); datos erróneos metal-render (juntas 36); datos erróneos metal-texturas (juntas 36); datos erróneos metal-tile (juntas 10); datos erróneos metal-render (juntas-sin-freno 2);
+CHECK PASS DURA memoria — VRAM 1261 -> 1356 MB, WindowServer 369 -> 189 MB (tope: +1024 MB cada uno)
+CHECK PASS RMP Enlace PCIe / ReBAR (xnvg-pcie) — "x8 8.0 GT/s (card supports x16 32.0 GT/s) - below capability" narrow=0x1
+CHECK SKIP RMP ASPM L1 — hardware: "the upstream port does not support L1" (the RM leaves it off, as it must)
+CHECK PASS RMP Política de BAR1 grande arranque/apagado — ] [    2.862414]: NVRM: BAR1 placed: 8192 MiB at 0x7c00000000 pat-wc=0x1
+CHECK SKIP RMP Reset y recuperación de fallos de canal — 0 Xid this boot: no channel fault to recover (not provoked)
+CHECK PASS RMP Telemetría, NVML y energía (DVFS/boost) — temperature/vram ok (load reading: long run with MetalTest)
+CHECK SKIP RMP Detach y apagado limpios — needs a shutdown: Isaac's list (sudo spindump -notarget 10 if it hangs)
+CHECK PASS FBR Gamma (LUT) — gamma-commits 34 -> 36, fails 0
+CHECK SKIP FBR VRR — MP242L has no VRR (vrr-on=0): not checkable here
+CHECK PASS FBR HDR: leer capacidad — nvg-hdr = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+CHECK SKIP FBR Rotación y DSR — visual (Isaac's list: k1_auto.sh rotation); published:       "IOFBScalerInfo" = <0000000000000000000000000000000026000000ffff0000ffff000000000000000000000000000000000000000000       "IOFBProbeOptions" = 0x400       "IOFBTransform" = 0x0 
+CHECK PASS FBR DPMS — off and on ok
+CHECK SKIP FBR Cola de bloques VRAM por clase y borrado por CE — no direct test of the RM scrub; CE copies with 0 failures ("nvga-copy-stats" = {"page-on-ms"=0x187b6,"host-hits"=0x14351,"host-refused"=0x0,"host-status"=0x0,"page-off-failed"=0x0), 0 scrub/clear errors this boot
+CHECK PASS FBR Audio HDMI/DP (publicación de puertos/ELD) — 1 port(s): "0x1:HDMI:audio eld=36 sad=1 name=MSI MP242L;0x0:DP:off"
+CHECK SKIP FBR Multi-head — one monitor
+CHECK PASS ACC PerformanceStatistics y ritmo de telemetría — keys published, utilization reads 15444 -> 15445
+CHECK SKIP ACC Captura / screen sharing — sin captura del escritorio en esta pasada
+CHECK SKIP ACC Desalojo de residencia — no NVG_PAGEABLE=1 run with PASS found (k1_paridad.sh runs it: /Users/ike/xnu-nvg-work/wt-diario/k1-results/paridad-20261218-143335/)
+CHECK SKIP ACC Selección de GPU / multi-GPU — one GPU in this Mac
+CHECK PASS ACC Estabilidad en uso largo (0 Xid) — 0 Xid since boot, WindowServer up 04:20:37
+CHECK PASS ACC Superficies multiplano (nv12 plano 1) — nvgmetal_present: 10 nv12/420v/420f checks ok
+CHECK PASS AIR S6 — rog: rogbuf: 0 of 4096 words not 8 (first 8)
+CHECK PASS AIR M10 — amplification: amplification: 0 of 8192 pixels wrong
+CHECK PASS AIR S7 — barycentrics: barycentrics: 0 of 4096 pixels wrong
+CHECK PASS AIR S3 — stencil-export: stencil-export: 0 of 4096 pixels wrong
+CHECK PASS AIR M9 — sample-positions: sample-positions 0.75: 0 of 320 pixels wrong
+CHECK PASS AIR M8 — stagein: stagein-dyn: 0 of 2048 wrong
+CHECK PASS AIR S4 — simdmat: simdmat: 0 of 64 wrong
+CHECK PASS AIR M5 — vft: vft: 0 of 300 wrong
+CHECK PASS AIR M6 — dylib: dylib preloaded: 0 of 256 wrong
+CHECK PASS AIR M6 — compute exits cleanly (NVGMETAL_COMPUTE PASS 63/63)
+CHECK PASS AIR S10 — audit.metal: AIRPIPES PASS 10/10
+CHECK PASS AIR S10 — audit3.metal: AIRPIPES PASS 6/6
+CHECK PASS AIR M36 — NVGMETAL_RT PASS 58/58
+CHECK PASS MTL M11 — mesh-resources: mesh-resources: first pixel 0xff8c9933 (want ff8c9933), buffer 300 301 302, texture 400 401 402; 0 wrong
+CHECK PASS MTL M11 — mesh-object[: ]: mesh-object: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tg: mesh-object-tg: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-tex: mesh-object-tex-both: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M11 — mesh-object-icb: mesh-object-icb: left 0xff996633 (want ff996633), right 0xff0099cc (want ff0099cc); 0 wrong
+CHECK PASS MTL M40 — mesh pipelines with NVG_MESH=1 (default-on pending)
+CHECK PASS MTL M15 — memoryless: memoryless: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M22 — restart: restart: centre 0xff000000, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL M7 — dynamic-stride: dynamic-stride: centre 0xff0000ff, corner 0xff0000ff; 0 wrong
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-private: visibility-private: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(oclusion) — visibility-shared: visibility-shared: offset 0 = 8192 (want 8192), offset 8 = 4096 (want 4096)
+CHECK PASS MTL RECHAZOS(vertex) — vertex-writes: vertex-writes: buffer 100 101 102, texture 200 201 202 (want 100 101 102, 200 201 202)
+CHECK PASS MTL RECHAZOS(storage-lod) — vertex-levels: vertex-levels: 0 of 4096 pixels not red 140 (first 0xff00008c)
+CHECK PASS MTL M12 — icb raster: raster                     PASS 7/7
+CHECK PASS MTL M12 — icb cpu-render: cpu-render                 PASS 8/8
+CHECK PASS MTL M12 — icb cpu-compute: cpu-compute                PASS 6/6
+CHECK PASS MTL M12 — icb cpu-range: cpu-range                  PASS 7/7
+CHECK PASS MTL M12 — icb blit-reset-copy-optimize: blit-reset-copy-optimize   PASS 12/12
+CHECK PASS MTL M12 — icb refusals: refusals                   PASS 2/2
+CHECK PASS MTL M12 — icb gpu-range: gpu-range                  PASS 7/7
+CHECK PASS MTL M37 — args: NVGMETAL_ARGS PASS 28/28
+CHECK PASS MTL M37 — textures: NVGMETAL_TEXTURES PASS 304/304
+CHECK PASS MTL M37 — caps: NVGMETAL_CAPS PASS 136/136
+CHECK PASS MTL Parallel encoder: pipeline y depth-stencil en el 2.º sub-encoder — PARALLEL_DS PASS
+CHECK PASS MTL Adjunto DontCare/DontCare sin escribir: conserva su contenido — DONTCARE_KEEP PASS
+CHECK PASS MTL Anillo de constantes por argument buffer: sin desfase entre cuadros — AB_RING PASS
+CHECK PASS MTL M38 — lanczos: LANCZOS PASS
+CHECK PASS MTL S11 — mpslanczos: MPSLANCZOS PASS
+CHECK PASS MTL copyFromBuffer:toTexture:(BC3,mips_2x2/1x1) — bc3: BC3 PASS
+CHECK PASS MTL M14 — tgmem: TGMEM PASS
+CHECK PASS MTL M26 — fcx: FCX PASS
+CHECK PASS MTL M39 — buftex: BUFTEX PASS
+CHECK PASS MTL [[base_instance]] — binst: pixel 7 7 0 255 (esperado 7 7 0 255): BINST PASS
+CHECK PASS MTL M35 — mfxrun: centro 0.499 0.499 0.499 1.000 (esperado ~0.500 0.500 0.500 1); max diff vs bilineal 0.0099, media 0.00214: MFX PASS
+CHECK PASS MTL M17 — yuv422: YUV422 PASS
+CHECK PASS MTL M28 — upasync: UPASYNC PASS
+CHECK PASS MTL M27 — pretrans: PRETRANS PASS
+CHECK PASS MTL M32 — fpslimit: FPSLIMIT PASS
+CHECK PASS MTL M17(IOSurface) — yuvs/2vuy sobre IOSurface, reescritas por CPU: PASS
+CHECK PASS MTL M38(CIColorKernel) — img0 kernel 64x64 centro RGBA 127 255 64 255 ;img1 lanczos 32x32 centro RGBA 127 255 64 255 ;
+CHECK PASS VID VTDecompressionSession(BGRA) — RELOADED_Tutorial_Wingman_1920x1080_30fp: BGRA hw vs sw: 45 frames (hw 45, sw 45), 0 con diff media >3, peor 0.00, negros 0, repetidos (hw igual al anterior, sw no) 0 -> PASS
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — RELOADED_Tutorial_Wingman_1920x1080_30fp: 59/59 cuadros iguales (hw 59);  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS VID VTDecompressionSession(hw,framemd5) — iuno: 59/59 cuadros iguales (hw 59);  hardware, 60 samples, 59 frames, 0 errors
+CHECK PASS GL Publicación NVGGL — "IOGLBundleName" = "../../../Library/GPUBundles/NVGGL", libnvggl_nv 52e39d60
+CHECK PASS GL Contexto offscreen + MSAA + textura IOSurface (glff) — NVIDIA dibuja en la IOSurface
+CHECK PASS GL Perfil compatibility, funciones fijas (tipo Ajedrez) —  rm version=620.85.02 pci=10de:2d83 gpu_id=0x100 caps=0x1 index=468341
+CHECK PASS GL Ajedrez sin caídas este arranque — 0 informes Chess-*.ips
+CHECK PASS GL Toma y present sin errores este arranque — 230 tomas desde la instalación (2026-12-26 11:06:52)
+CHECK SKIP GL Firefox GPU Helper carga el GL de NVIDIA — Firefox no está abierto
+CHECK PASS VK Vulkan para apps — VKAPPS_PROBE PASS 10/10
+CHECK PASS VK Smooth Motion — la app presentó 240, a la pantalla 480 (rc 0)
+CHECK PASS VK Vídeo Vulkan (H.264, HEVC, AV1, VP9) — nvgvideo_gpu: 27 clips, 0 failed: PASS
+CHECK PASS MTL Recuperación armada en el escritorio — recovery after a GPU fault armed
+CHECK PASS MTL Compilación de shaders: ninguno recompilado sin optimizar — 0 líneas en este arranque
+CHECK PASS MTL Presentación / WindowServer — en reposo: 8 % de CPU, RSS 233 MB (1 MB/min)
+sola-metal-render metal-render: 1 bien, 31 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+sola-metal-texturas metal-texturas: 0 bien, 6 con datos erróneos, 0 caídas, 0 colgadas, 56 sin memoria o rechazadas, 0 otros fallos
+sola-metal-tile metal-tile: 30 bien, 9 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas metal-render: 1 bien, 36 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas metal-texturas: 0 bien, 36 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas metal-tile: 42 bien, 10 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas-sin-freno metal-render: 16 bien, 2 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas-sin-freno metal-texturas: 18 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas-sin-freno metal-tile: 21 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+CHECK FAIL DURA vram-llena — datos erróneos metal-render (sola-metal-render 31); datos erróneos metal-texturas (sola-metal-texturas 6); datos erróneos metal-tile (sola-metal-tile 9); datos erróneos metal-render (juntas 36); datos erróneos metal-texturas (juntas 36); datos erróneos metal-tile (juntas 10); datos erróneos metal-render (juntas-sin-freno 2);
