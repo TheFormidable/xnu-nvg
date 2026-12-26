@@ -18,7 +18,7 @@ mk ioreg 'case "$*" in *XnuNvgRM*) echo "  \"xnvg-xid\" = {\"count\"=$(cat '"$T"
 mk pgrep 'cat '"$T"'/ws'
 mk ps 'echo 524288'
 mk sysctl 'echo "{ sec = 1000, usec = 0 }"'
-mk caffeinate 'exit 0'
+mk caffeinate 'while kill -0 "$3" 2>/dev/null; do sleep 1; done'   # like caffeinate -w: lives as long as the script
 casas=0   # each case gets a fresh HOME; the old one is set aside, and all go with $T
 reset() { echo 1024 > "$T/vram"; echo 0 > "$T/xid"; echo 159 > "$T/ws"; casas=$((casas + 1)); [ ! -d "$T/home" ] || mv "$T/home" "$T/home.$casas"; mkdir -p "$T/home"; }
 

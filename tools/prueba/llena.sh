@@ -26,7 +26,7 @@ if [ -z "${NVG_PRUEBA_BIN:-}" ] && [ ! -x "$PRUEBA/bin/nvgmetal_textures" ]; the
 fi
 PIDS=(); F=
 matar() { [ -z "$1" ] || pkill -TERM -P "$1" 2>/dev/null; }
-fin_fase() { : > "$O/parar"; [ ${#PIDS[@]} = 0 ] || for p in "${PIDS[@]}"; do matar "$p"; done; matar "$F"; wait; PIDS=(); F=; }
+fin_fase() { : > "$O/parar"; [ ${#PIDS[@]} = 0 ] || for p in "${PIDS[@]}"; do matar "$p"; done; matar "$F"; for p in ${PIDS[@]+"${PIDS[@]}"} $F; do wait "$p" 2>/dev/null; done; PIDS=(); F=; }   # never a bare wait: caffeinate lives as long as this script
 trap 'soltar' EXIT
 trap 'echo interrumpida; fin_fase; exit 130' INT TERM HUP
 binarios || exit 2
