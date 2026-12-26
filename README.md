@@ -13,7 +13,8 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio34`** (26-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio34-post/`).
+**Arranque actual: `reinicio35`** (26-dic, candidato; desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio35-post/`).
+- **Validado en reinicio35:** tanda sin CUDA 82 PASS, 0 FAIL, 11 SKIP, 0 Xid, sin superficies rechazadas; Smooth Motion activado por defecto en las apps Vulkan (240 enviadas, 480 presentadas); una app se recupera de un fallo real de la GPU (PASS 9/9). CUDA sin repetir.
 - **Validado en reinicio34:** arranque (0 Xid), reposo, rotación con sus clics, Ajustes → Pantallas y HDR, Minecraft (con Smooth Motion, 540 FPS de juego y unos 1100 presentados en un mundo de prueba), Strata, PolyStrata, Ollama, vídeo H.264/HEVC, Vulkan con el cargador estándar y Brave (WebGL2, WebGPU, H.264/HEVC). WindowServer en reposo, 0,5–2,7 % de CPU.
 - **Tanda en reinicio34: 81 PASS, 1 FAIL, 11 SKIP** (sin CUDA); el único FAIL fue con la VRAM llena: el RM negó 4 MiB y WindowServer copió la superficie, que es la vía prevista.
 - **Batería completa en reinicio28** (25-dic, `k1-results/reinicio28-bateria/`): tanda 82 PASS, 0 FAIL, 11 SKIP; vídeo H.264/HEVC, Vulkan para apps, apps de Apple, cambio de Hz y apagado de pantalla bien; 0 Xid. Falla Ajustes → Pantallas. No incluye CUDA, dormir ni recuperación. Antes, en reinicio27, 4 rondas seguidas 82/0.
@@ -31,8 +32,9 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (25-dic) |
 |---|---|
-| Apps de llama.cpp y Basalt | no abren (reinicio34) |
-| Recuperación tras un fallo de GPU (Xid) | probada con fallo real en reinicio30: la sesión vuelve en segundos, pero pide iniciar sesión. El arreglo posterior no se ha probado con fallo real |
+| Apps de llama.cpp y Basalt | no abrían en reinicio34; pendientes de repetir |
+| Fluidez junto al Dock | pendiente de medir en reinicio35 |
+| Recuperación tras un fallo de GPU (Xid) | una app aparte se recupera con fallo real (reinicio35, PASS 9/9). El escritorio, sin validar (en reinicio30 volvía pidiendo iniciar sesión) |
 | No Man's Sky | se juega con MetalFX Spatial, 0 Xid (reinicio27); en «ultra quality» los FPS bajan demasiado. MetalFX Temporal/DLSS no verificado |
 | Cuadros negros en Strata | no salen con el rodeo (apagar el dibujo acelerado de WebKit en la app); la causa en el driver sigue abierta |
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |

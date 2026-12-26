@@ -6,6 +6,7 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 
 ## 2026-12-26
 
+- reinicio35 (candidato): tanda sin CUDA 82/0/11, 0 Xid; Smooth Motion activado por defecto en apps Vulkan; una app se recupera de un fallo real de la GPU (9/9).
 - reinicio34: rotación con sus clics, Minecraft y Smooth Motion, reposo, Pantallas y HDR validados; tanda 81/1/11, 0 Xid (el FAIL, por VRAM llena, es la vía prevista). Las apps de llama.cpp y Basalt no abren.
 
 ## 2026-12-25
