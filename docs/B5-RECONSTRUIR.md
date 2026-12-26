@@ -243,8 +243,15 @@ fachada; 2 cuadros perdidos y después los 300 siguientes buenos con los mismos 
 error a los 19,99 s y primer cuadro bueno a los 20,37 s: casi todo es lo que tarda el driver en dar la tarjeta por
 perdida; la reconstrucción son 0,4 s.
 
-**Sin validar: el escritorio.** `recuperacion.sh probar` necesita un paquete con 1075fb191 instalado; es la última
-prueba y con Isaac delante. En reinicio34 no se lanza.
+**Instalado en reinicio35** (64e60060; Isaac, 26-dic, fallo real en las dos):
+
+- App (`recuperacion-app.sh`, 01:51 local): PASS 9/9; un cuadro perdido, primer cuadro bueno a los 10,3 s, WindowServer
+  159 intacto, ningún rechazo de la fachada.
+- **Escritorio** (`recuperacion.sh probar`, 01:53 local): **RECUPERACION PASS**. Fallo pedido 01:53:43.454, pérdida
+  01:54:02.015, reconstruido 01:54:02.542 (generación 1, 4 memorias, 222 buffers). WindowServer 159 antes y después, sin
+  volver al inicio de sesión, un Xid (el provocado). La pantalla estuvo parada unos 19 s: casi todo es lo que tarda el
+  driver en dar el dispositivo por perdido; la reconstrucción son 0,5 s. Isaac confirmó a ojo que todo se ve normal,
+  también una ventana nueva. Repaso de los registros posteriores: `k1-results/b5-ws-pass-20261226/LEEME.md`.
 
 **Límite visto: MetalFX/DLSS.** Un proceso con MetalFX cargado arranca NGX (`nvg_frontal.c ngx_wanted`) y
 `nvg_frontal_recover` no reconstruye un dispositivo con NGX arrancado («DLSS (NGX) features live on the lost device»):
