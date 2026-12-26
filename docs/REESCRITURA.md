@@ -52,5 +52,5 @@ Antes de publicar conviene que lo mire un abogado.
 |---|---|
 | `nvgfb_cursor_scale.h` | Entra: puro y con prueba (especificación lista) |
 | `nvrm_audio_match.h`, fixtures `.ll` (entradas de prueba propias) | Entran si da tiempo: puros, comprobables sin GPU |
-| `nvgfb_core.c`, `nvxnu_kpi_iokit.cpp`, `nvg_render_pass.inc`, `air2nvvm/src/common.h`, `nmhda.cpp`, `curve_math.h` | Demasiado arriesgado: grandes, en el arranque, la imagen, el audio o los shaders validados |
+| `nvgfb_core.c` (15 líneas), `nmhda`, `curve_math.h` | Demasiado arriesgado: imagen, audio y shaders validados |
 | `NVGMTLFrameGen.m`, `NVGMTLTile.m`, `imageblock.cpp`, `nvgfb_audio.inc`, parche 615, `nvg_as_curve_boxes.comp` | Después: solo se comprueban con la tarjeta |

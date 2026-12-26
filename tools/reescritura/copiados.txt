@@ -1,22 +1,19 @@
-# Lo que quien reescribe NO abre. Provisional (búsqueda por aviso GPL) hasta el inventario.
+# Lo que quien reescribe NO abre (inventario parcial de «Poner el driver bajo GPL-3.0», 26-dic).
 kernel/audio/nmhda/Info.plist
 kernel/audio/nmhda/nmhda.cpp
 kernel/display/patches/615-viewport-scaling.patch
 kernel/k1/k1_usb.sh
 kernel/nvgfb/src/nvgfb_audio.inc
 kernel/nvgfb/src/nvgfb_core.c
-kernel/xnu/kpi/nvxnu_kpi_iokit.cpp
 metal/core/nvg_as_curve_boxes.comp
-metal/core/nvg_render_pass.inc
 metal/frontal/NVGMTLFrameGen.m
 metal/frontal/NVGMTLTile.m
 metal/shader/curves/curve_float.h
 metal/shader/curves/curve_math.h
 metal/shader/curves/curve_model_test.c
-shader/nvvm_graphics/air2nvvm/fixtures/imageblock/shared.ll
-shader/nvvm_graphics/air2nvvm/fixtures/tile/tile.ll
-shader/nvvm_graphics/air2nvvm/fixtures/tile/tile_ms.ll
 shader/nvvm_graphics/air2nvvm/mathlib/curve_rt.c
-shader/nvvm_graphics/air2nvvm/src/common.h
 shader/nvvm_graphics/air2nvvm/src/imageblock.cpp
-tools/metaltest-dlss/metaltest.patch
+kernel/audio/nmhda/nmhda_topology.inc
+kernel/audio/nmhda/nmhda_volume.cpp
+kernel/audio/nmhda/nmhda_gain.h
+kernel/audio/nmhda/build.sh
