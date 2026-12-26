@@ -1,10 +1,9 @@
 name: Prueba del release (compila en macOS)
-# Builds every program of tools/prueba on GitHub's Intel macOS runner (CPU only; NVGMetal's own probes are built and
-# checked by the package build). The runner has no NVIDIA card: nothing is run.
+# Builds every program of tools/prueba and NVGMetal's GPU probes on GitHub's Intel macOS runner (CPU only). The runner has no NVIDIA card: nothing is run.
 on:
   workflow_dispatch:
   push:
-    paths: ['tools/prueba/**', 'tools/tanda/sondas/**', 'metal/video/gpu/**', 'native/wsi/*probe.m', 'tools/pixeles/*.m', .github/workflows/prueba-macos.yml]
+    paths: ['tools/prueba/**', 'tools/tanda/sondas/**', 'metal/video/gpu/**', 'native/wsi/*probe.m', 'metal/frontal/tools/**', 'tools/pixeles/*.m', .github/workflows/prueba-macos.yml]
 permissions:
   contents: read
 jobs:
@@ -21,6 +20,12 @@ jobs:
           fail=0
           for n in $(sed -n 's/^SONDAS="\(.*\)"/\1/p' tools/prueba/compilar.sh) $(sed -n 's/^PROGRAMAS="$SONDAS \(.*\)"/\1/p' tools/prueba/compilar.sh); do
             if bash tools/prueba/compilar.sh --uno "$n" "/tmp/$n"; then echo "PASS $n"; else echo "::error::no compila $n"; fail=1; fi
+          done
+          for m in metal/frontal/tools/nvgmetal_*.m; do   # as metal/frontal/build_macos.sh compiles them
+            n=$(basename "$m" .m); fx=; grep -q MetalFX "$m" && fx="-framework MetalFX"
+            if xcrun clang -fobjc-arc -O1 -Wall -Wno-deprecated-declarations -Iinclude "$m" -framework Foundation -framework Metal \
+                 -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit $fx -o "/tmp/$n"
+            then echo "PASS $n"; else echo "::error::no compila $n"; fail=1; fi
           done
           sh metal/video/gpu/build_gpu.sh /tmp/gpu /tmp/vkh/include
           exit $fail
