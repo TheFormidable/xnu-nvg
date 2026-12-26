@@ -3,7 +3,7 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio35, candidato (26-dic, `k1-results/reinicio35-post`): 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion por defecto PASS, recuperación de una app con fallo real PASS. CUDA no repetido en este arranque (última tanda, en reinicio32).
+Arranque actual: reinicio35, candidato (26-dic, `k1-results/reinicio35-post`): 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion por defecto PASS, recuperación con fallo real validada en app y escritorio (Isaac, 26-dic). CUDA no repetido en este arranque (última tanda, en reinicio32).
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
@@ -11,7 +11,6 @@ Arranque actual: reinicio35, candidato (26-dic, `k1-results/reinicio35-post`): 0
 
 **Fallos abiertos:**
 - Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34). Sin probar en reinicio35, igual que la fluidez junto al Dock.
-- Recuperación de la GPU: con fallo real pasa en una app y en el escritorio (26-dic, reinicio35; WindowServer el mismo pid). Falta que Isaac confirme a ojo que la pantalla dibuja bien.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
 ## Para el 100 % (comparación del 24-dic, sin CUDA)
@@ -25,9 +24,8 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | N.º | Qué falta | Hilo |
 |---|---|---|
 | 1 | Apps de llama.cpp y Basalt (no abrieron en reinicio34) | |
-| 2 | Recuperación del escritorio: PASS con fallo real (reinicio35), falta la confirmación a ojo de Isaac | Recuperar la GPU tras un fallo real |
-| 3 | Fallos con apps: causa de fondo de los cuadros negros en Strata (hoy con rodeo de WebKit) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
-| 4 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
+| 2 | Fallos con apps: causa de fondo de los cuadros negros en Strata (hoy con rodeo de WebKit) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
+| 3 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
 
 ### Después
 
@@ -82,7 +80,6 @@ El audio HDMI no tiene trabajo útil sin el Mac: el encendido automático ya est
 |---|---|
 | Recuperación de GPU, rendimiento; desalojo de texturas frías solo si la medida lo pide | |
 | Quitar y poner el cable HDMI (arreglo 58996c94) | sin confirmar desde reinicio20; el cambio de Hz ya pasó en reinicio26 |
-| Recuperación de la GPU con un fallo real | PASS en app y en escritorio (reinicio35); falta la confirmación a ojo |
 | Repetir la carga grande de RAM (~16 GB y corte a media carga) | ya con `revcpu=0` |
 | Cuadros negros en Strata | reinicio34: validado con el rodeo; sin causa. 25-dic, reinicio28: se reproduce al cargar un modelo (4 de 4 cargas, franja en la primera columna de teselas); con `defaults write ai.strata.desktop WebKitDebugAcceleratedDrawingEnabled -bool false` no sale (0 de 3). En global (`defaults write -g ...`) tampoco sale (0 de 3, `k1-results/strata-pruebas/global/`) y `tools/reinicio.sh instalar` lo pone. Es un rodeo temporal, no el arreglo: falta la causa raíz y hay que quitarlo cuando se arregle (`k1-results/strata-pruebas/`) |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | 25-dic, reinicio26: en Ajedrez la capa presenta y la imagen se ve igual, 0 Xid (`k1-results/reinicio26-post/gl-pc3`). Sin medir: ritmo de cuadros, redimensionar, controles encima. Aparte: un `NSOpenGLContext` propio con `setView` queda en negro, con y sin la variable (sin present) |
