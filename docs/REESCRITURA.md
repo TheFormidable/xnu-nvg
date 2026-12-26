@@ -35,9 +35,9 @@ quien especifica confirme que no lleva trozos de código ajeno.
 3. `python3 tools/reescritura/similitud.py NUEVO REV:VIEJO` (no enseña el viejo).
    Si coincide de más, se revisa esas líneas; lo que impone una interfaz
    pública se anota.
-4. Se sustituye y **en ese mismo commit** se quita el aviso de copyright, la
-   entrada de `NOTICE` y la línea de `copiados.txt`, y se anota en
-   `docs/PROCEDENCIA.md` (original, fecha, especificación).
+4. Se sustituye en un commit que quita su línea de `copiados.txt` y lo anota en
+   `docs/PROCEDENCIA.md` (contador incluido) como B, «por verificar»: conserva
+   el aviso ajeno. Con la revisión de parecido hecha pasa a A, sin ese aviso.
 5. Si un fichero no llega a tiempo, se queda el viejo con su aviso.
 
 Rendimiento y estabilidad no pueden empeorar.
