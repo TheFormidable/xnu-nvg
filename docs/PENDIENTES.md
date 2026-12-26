@@ -3,14 +3,13 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio34 (25-dic, `k1-results/reinicio34-post`): 0 Xid; validados reposo, rotación, Pantallas/HDR, Minecraft (también con Smooth Motion), Strata, vídeo, Vulkan y Brave. Tanda sin CUDA: 81/1/11.
+Arranque actual: reinicio34 (25-dic, `k1-results/reinicio34-post`): 0 Xid; validados reposo, rotación, Pantallas/HDR, Minecraft (también con Smooth Motion), Strata, vídeo, Vulkan y Brave. Tanda sin CUDA: 81/1/11 (el único FAIL fue con la VRAM llena: el RM negó 4 MiB y WindowServer copió la superficie, que es la vía prevista).
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
 **Desconectar y conectar el HDMI: validado físicamente** en reinicio27 (25-dic): la imagen y el audio por el monitor vuelven, 0 Xid (`k1-results/reinicio27-post/hdmi-replug/`).
 
 **Fallos abiertos:**
-- Tanda en reinicio34: 2 rechazos `IMPORT_OBJECT_FROM_FD` (0x3d06) en WindowServer a las 21:03:26 con apps en uso; causa abierta.
 - Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34).
 - Recuperación de la GPU sin validar: la prueba no la activó. Sin ella, un Xid en WindowServer deja la pantalla negra unos 7 min. 25-dic: revisión con cuatro errores arreglados (punteros de CPU tras reconstruir, segunda reconstrucción, carrera de la compuerta, prueba que ya no deja negro por un rechazo conocido); sin validar físicamente, riesgos que quedan en docs/B5-RECONSTRUIR.md. 25-dic (reinicio27): la prueba con Isaac no provocó el fallo porque WindowServer tiene 411 buffers sin copia; la reconstrucción ya los rehace en su misma dirección de GPU (b4c0549f8 + 4f729f9cd; nube 767/0; tarjeta sin fallo provocado 39/39, 0 Xid). 25-dic (reinicio30): prueba con fallo real FAIL: la tarjeta se reconstruyó pero un buffer «stand-in» de SkyLight ya no tenía sus páginas en su dirección, la importación se rechazó y WindowServer cayó (la sesión volvió en 3 s). Arreglo: el núcleo guarda su propio mapeo de las páginas de cada buffer sin copia e importa desde él (nube 780/0; sin validar en la tarjeta). Falta repetir `recuperacion.sh probar` con el paquete que lo lleve e Isaac delante.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.

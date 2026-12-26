@@ -15,7 +15,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 **Arranque actual: `reinicio34`** (26-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio34-post/`).
 - **Validado en reinicio34:** arranque (0 Xid), reposo, rotación con sus clics, Ajustes → Pantallas y HDR, Minecraft (con Smooth Motion, 540 FPS de juego y unos 1100 presentados en un mundo de prueba), Strata, PolyStrata, Ollama, vídeo H.264/HEVC, Vulkan con el cargador estándar y Brave (WebGL2, WebGPU, H.264/HEVC). WindowServer en reposo, 0,5–2,7 % de CPU.
-- **Tanda en reinicio34: 81 PASS, 1 FAIL, 11 SKIP** (sin CUDA): WindowServer rechazó importar dos superficies; causa abierta.
+- **Tanda en reinicio34: 81 PASS, 1 FAIL, 11 SKIP** (sin CUDA); el único FAIL fue con la VRAM llena: el RM negó 4 MiB y WindowServer copió la superficie, que es la vía prevista.
 - **Batería completa en reinicio28** (25-dic, `k1-results/reinicio28-bateria/`): tanda 82 PASS, 0 FAIL, 11 SKIP; vídeo H.264/HEVC, Vulkan para apps, apps de Apple, cambio de Hz y apagado de pantalla bien; 0 Xid. Falla Ajustes → Pantallas. No incluye CUDA, dormir ni recuperación. Antes, en reinicio27, 4 rondas seguidas 82/0.
 - **Audio HDMI: funciona**, se enciende solo, sigue tras dormir y despertar y vuelve al desconectar y conectar el cable (reinicio27).
 - Arranque desde el disco interno: verificado por Isaac (25-dic).
@@ -31,7 +31,6 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (25-dic) |
 |---|---|
-| Tanda | 2 rechazos de importación de superficies en WindowServer (reinicio34), causa abierta |
 | Apps de llama.cpp y Basalt | no abren (reinicio34) |
 | Recuperación tras un fallo de GPU (Xid) | probada con fallo real en reinicio30: la sesión vuelve en segundos, pero pide iniciar sesión. El arreglo posterior no se ha probado con fallo real |
 | No Man's Sky | se juega con MetalFX Spatial, 0 Xid (reinicio27); en «ultra quality» los FPS bajan demasiado. MetalFX Temporal/DLSS no verificado |
