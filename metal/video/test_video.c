@@ -12,6 +12,7 @@
 #include "nvg_av1.h"
 #include "nvg_vp9.h"
 #include "nvg_vt.h"
+int vdec_h264_std_profile(int profile_idc);   /* nvg_video.c */
 
 static int fails, reconfigs;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
@@ -610,6 +611,8 @@ static size_t to_lenpfx(int hevc, const uint8_t *buf, const nvg_nal *nals, size_
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "profiles"))   /* High 10 goes to the driver as itself */
+        return vdec_h264_std_profile(110) == 110 && vdec_h264_std_profile(100) == 100 && vdec_h264_std_profile(122) == 244 ? 0 : 1;
     if (argc < 3) return 2;
     if (!strcmp(argv[1], "av1") || !strcmp(argv[1], "vp9")) {          /* test_video av1|vp9 FILE.ivf [WxH] [FRAMES] [grain|grain-coincide|refused] */
         uint32_t w = 0, h = 0; int frames = argc > 4 ? atoi(argv[4]) : 0;

@@ -91,7 +91,10 @@ int vdec_h264_std_profile(int profile_idc)
     case 66: return STD_VIDEO_H264_PROFILE_IDC_BASELINE;
     case 77: case 88: return STD_VIDEO_H264_PROFILE_IDC_MAIN;
     case 100: return STD_VIDEO_H264_PROFILE_IDC_HIGH;
-    default: return STD_VIDEO_H264_PROFILE_IDC_HIGH_444_PREDICTIVE;   /* High 10/4:2:2/4:4:4 and the intra profiles */
+    /* High 10: the Std enum has no name for it, and NVIDIA refuses these streams under the 4:4:4 profile; passed as
+     * 110 it decoded 60 of 60 frames identical to FFmpeg (26-dic, reinicio35). */
+    case 110: return 110;
+    default: return STD_VIDEO_H264_PROFILE_IDC_HIGH_444_PREDICTIVE;   /* 4:2:2 (not tried), 4:4:4 and the intra profiles */
     }
 }
 int vdec_h265_std_profile(int profile_idc)
