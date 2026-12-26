@@ -1,6 +1,6 @@
 # Prueba de recuperación en WindowServer (M1/PB1)
 
-> **26-dic-2026, reinicio35: PASS** con fallo provocado (WindowServer sigue, dispositivo reconstruido). Falta la confirmación a ojo.
+> **26-dic-2026, reinicio35: PASS** con fallo provocado (WindowServer sigue, dispositivo reconstruido). Confirmado a ojo por Isaac.
 
 > **Nota (24-dic-2026):** escrita para reinicio16 y **no ejecutada** (no validado físicamente). El interruptor sigue igual; el NVGMetal que use debe ser el instalado hoy.
 > Con el próximo paquete (compuerta `NVG_GATE` y liberación de retenciones), sin recompilar nada aparte:
