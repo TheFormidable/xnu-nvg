@@ -1,0 +1,17 @@
+COMPILAR PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio37 (sin paquete)
+CHECK PASS scripts del paquete ejecutables
+CHECK PASS todo el paquete es NVIDIA 620.85.02
+REINICIO PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio37-usb (f7f546f37)
+sola-metal-render metal-render: 8 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 51 sin memoria o rechazadas, 0 otros fallos
+sola-metal-texturas metal-texturas: 0 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 65 sin memoria o rechazadas, 0 otros fallos
+sola-metal-tile metal-tile: 0 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+sola-sin-freno-metal-render metal-render: 30 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+sola-sin-freno-metal-texturas metal-texturas: 5 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 51 sin memoria o rechazadas, 0 otros fallos
+sola-sin-freno-metal-tile metal-tile: 0 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas metal-render: 27 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 50 sin memoria o rechazadas, 1 otros fallos
+juntas metal-texturas: 26 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 50 sin memoria o rechazadas, 0 otros fallos
+juntas metal-tile: 0 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas-sin-freno metal-render: 21 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 1 sin memoria o rechazadas, 1 otros fallos
+juntas-sin-freno metal-texturas: 20 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 2 sin memoria o rechazadas, 0 otros fallos
+juntas-sin-freno metal-tile: 0 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 1 otros fallos
+CHECK FAIL DURA vram-llena — otro fallo metal-render (juntas 1); otro fallo metal-render (juntas-sin-freno 1); otro fallo metal-tile (juntas-sin-freno 1);
