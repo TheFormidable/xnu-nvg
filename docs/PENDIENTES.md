@@ -3,14 +3,14 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio35, candidato (26-dic, `k1-results/reinicio35-post`): 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion por defecto PASS, recuperación con fallo real validada en app y escritorio (Isaac, 26-dic). CUDA no repetido en este arranque (última tanda, en reinicio32).
+Arranque actual: reinicio35, candidato (26-dic, `k1-results/reinicio35-post`): 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion por defecto PASS, recuperación con fallo real validada en app y escritorio (Isaac, 26-dic). CUDA no repetido en este arranque (última tanda, en reinicio32). Isaac, 26-dic: ventanas fluidas junto al Dock (23a2a881) y Smooth Motion por defecto se nota «un poco» en Minecraft.
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
 **Desconectar y conectar el HDMI: validado físicamente** en reinicio27 (25-dic): la imagen y el audio por el monitor vuelven, 0 Xid (`k1-results/reinicio27-post/hdmi-replug/`).
 
 **Fallos abiertos:**
-- Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34). Sin probar en reinicio35, igual que la fluidez junto al Dock.
+- Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34). Sin probar en reinicio35.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
 ## Para el 100 % (comparación del 24-dic, sin CUDA)
