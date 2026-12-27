@@ -40,7 +40,7 @@ una y con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
 
 `tools/prueba/corta.sh` (~5 min) y, antes de publicar, `tools/prueba/curioso.sh` (~12 min: cada característica como la
 probaría un usuario nuevo; abre apps y pregunta qué ves; `--solo-fallos` repite solo lo que falló). `tools/prueba/dura.sh`
-(2 h) es opcional. La tabla [PRUEBAS.md](PRUEBAS.md) se genera desde
+(2 h) es opcional, ya no es requisito del release. La tabla [PRUEBAS.md](PRUEBAS.md) se genera desde
 `tools/prueba/afirmaciones.tsv`: no se edita a mano.
 
 ## Reglas

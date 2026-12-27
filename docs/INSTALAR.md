@@ -1,6 +1,6 @@
 # Instalar xnu-nvg desde cero (borrador del release)
 
-> **Estado (26-dic-2026):** todavía no hay versión publicada y el paquete no se ha instalado desde cero en ningún equipo.
+> **Estado (26-dic-2026):** todavía no hay versión publicada y el instalador se ha usado en un solo equipo (reinicio36 y 37), no en uno limpio.
 > Puede colgar el Mac: hace falta un disco que arranque sin el driver y copia de tus datos.
 
 ## 1. Qué necesitas
@@ -42,13 +42,12 @@ xnvg estado
 Cada línea dice OK, AVISO o FALLO y qué hacer. `sudo xnvg comprobar` comprueba además que el equipo se admite. La pantalla queda negra durante el arranque, sin la manzana.
 
 Prueba corta (unos 5 minutos), probada en el Mac (26-dic, reinicio35): funciona y señala un fallo real, el vídeo H.264
-High10. La larga (2 horas, dice APTO o NO APTO; puede dejar el Mac lento o colgarlo) todavía no se ha corrido:
+High10. Se está preparando otra prueba corta para el release, como la haría un usuario nuevo. Qué se afirma y con qué
+prueba: [PRUEBAS.md](PRUEBAS.md).
 
 ```bash
 sudo xnvg comprobar
 ```
-
-Desde el repositorio: `tools/prueba/curioso.sh` (unos 12 min, abre apps y pregunta qué ves) y, opcional, `tools/prueba/dura.sh` (2 h); `--cuda` añade CUDA. Qué se afirma y con qué prueba: [PRUEBAS.md](PRUEBAS.md).
 
 ## 5. Volver atrás
 

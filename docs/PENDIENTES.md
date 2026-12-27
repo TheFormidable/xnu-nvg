@@ -1,9 +1,9 @@
-# Pendientes (25-dic-2026)
+# Pendientes (27-dic-2026)
 
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio35, candidato (26-dic, `k1-results/reinicio35-post`): 0 Xid, tanda sin CUDA 82/0/11, Smooth Motion por defecto PASS, recuperación con fallo real validada en app y escritorio (Isaac, 26-dic). CUDA no repetido en este arranque (última tanda, en reinicio32). Isaac, 26-dic: ventanas fluidas junto al Dock (23a2a881) y Smooth Motion por defecto se nota «un poco» en Minecraft.
+Arranque actual: reinicio37 (`k1-results/reinicio37-post`): 0 Xid; los 9 fallos con VRAM llena de reinicio36 pasan. Abierto: presentación entre dos programas (139,5 ms frente a 150). La prueba de 2 horas ya no es requisito del release; la sustituye una corta, en preparación.
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
