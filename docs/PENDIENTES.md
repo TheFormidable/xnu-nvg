@@ -3,7 +3,7 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio37 (`k1-results/reinicio37-post`): 0 Xid; los 9 fallos con VRAM llena de reinicio36 pasan. Abierto: presentación entre dos programas (139,5 ms frente a 150). La prueba de 2 horas ya no es requisito del release; la sustituye una corta, en preparación.
+Arranque actual: reinicio37 (`k1-results/reinicio37-post`): 0 Xid; los 9 fallos con VRAM llena de reinicio36 pasan. La prueba de 2 horas ya no es requisito del release; la sustituye `tools/prueba/curioso.sh`. El release espera al candidato para Sequoia y Tahoe.
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
@@ -12,6 +12,9 @@ Arranque actual: reinicio37 (`k1-results/reinicio37-post`): 0 Xid; los 9 fallos 
 **Sin confirmar o sin control:** el enlace HDMI a 10 bits no está confirmado; el brillo por DDC solo va con `tools/pruebas/brillo.sh`, sin control desde macOS.
 
 **Fallos abiertos:**
+- Congelación de pantalla en reinicio37 (26-dic 21:04, hora del Mac), sin Xid; causa sin saber. Guardia `cc53957` compilada, sin probar.
+- Mapas: cuadro de ruido sobre el marcador. Arreglos `0bb654b` y `51fcb73` pasan en la GPU sin instalar.
+- macOS 26.7.5 (25G450): imagen sin aceleración (NVGAccelerator exigía la build 24H241); en adaptación, sin instalar.
 - Prueba dura sobre reinicio36 (26-dic): `opengl` (glff) se cerró 1 vez en 86, sin pila todavía; `video-vulkan` `hevc_4k` sin VRAM con error limpio (no es fallo de datos).
 - Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34). Sin probar en reinicio35.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
@@ -47,7 +50,7 @@ Brave lento con GPU: **cerrado** (Isaac, 25-dic). Scroll de 20 a 54 fps en reini
 - DLSS Frame Generation (permitida desde el 25-dic): en el driver (NVGMetalDLSS.h), validado en la tarjeta con MetalTest (25-dic: SDR, HDR10, 4x); HDR RGBA16F no lo admite NVIDIA. Ningún juego la puede pedir en Sequoia (MTLFXFrameInterpolator es de macOS 26).
 - Smooth Motion de NVIDIA para apps Vulkan (25-dic, 6bf6594): probado con programa propio (240 enviados, 480 presentados; 0 Xid). Validado en Minecraft en reinicio34 (540 fps, ~1100 presentados); se ignora el ritmo por hardware y Reflex no espera. Desde el 26-dic `vulkan-apps.sh` lo deja activado por defecto para las apps Vulkan (`--smooth off` lo apaga); En reinicio35 el activado por defecto pasa con el programa propio (480 por 240), pero en Minecraft abierto normal está **sin validar**: con distancia 10 presentó 1000–1160/s, como la partida validada de reinicio34 (con distancia 32, 430–660/s): apunta a que generaba, sin prueba directa (Isaac lo nota «un poco»; falta repetir con límite de 50 FPS y mirar la capa con `lsof`). Medido en reinicio34 con llama.cpp Vulkan (una corrida de cada): la capa carga y no hace nada sin presentar; 18,49 tok/s con ella y 18,70 sin ella; carga del modelo 11,0 s frente a 5,2 s, sin separar de la caché; pico de VRAM sin medir. No cubre apps Metal ni OpenGL, ni el escritorio: la capa de NVIDIA solo engancha swapchains de Vulkan.
 - DLSS Super Resolution tras MetalFX Temporal: **no verificado** en un juego (Isaac 25-dic). Pasa en la tarjeta con tools/nvgmetal_mfx.m, pero No Man's Sky no sirve para validarlo: su versión x86_64 se marca como equipo de gama baja en todo Mac Intel y apaga MetalFX Temporal sin condición, aunque NVGMetal responda que lo admite (reinicio27). Falta un juego Intel que use MetalFX Temporal.
-- Tahoe, Metal 4 y con ello Ray Reconstruction (referencia): aplazado.
+- Tahoe (macOS 26): en adaptación. Metal 4: escrito, apagado y sin probar en la GPU; Ray Reconstruction depende de él.
 - Límites conocidos de NVGMetal (no bloquean): un proceso con NGX arrancado (MetalFX/DLSS) no se reconstruye tras un fallo de GPU (docs/B5-RECONSTRUIR.md); `test_pkg_textures` da un SYNC-HAZARD en la sección ws solo con la capa de validación local (memoria reutilizada por el asignador; la barrera global costaría solape entre cuadros, docs/REFACTOR.md); tile shading con imageblocks de layout explícito en funciones tile se rechaza, igual que en la referencia.
 - Baja latencia tipo Reflex (Linux, Windows): decidir qué hacer con `chatgpt/reflex2-desktop`.
 - OpenCL (Linux, Windows): no lo exponemos; es cómputo, no está en curso.
@@ -130,6 +133,6 @@ Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, R
 
 ## En pausa o descartado
 
-- Tahoe y Metal 4 (PB5), inyección de fallos en pruebas host: más adelante.
+- Inyección de fallos en pruebas host: más adelante.
 - Descartado: laboratorio virtual, ASTC.
 - Descartado (Isaac, 25-dic): Safari con GPU; exigiría modificar protecciones de macOS.

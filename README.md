@@ -16,7 +16,8 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
 **Arranque actual: `reinicio37`** (instalado con `xnvg instalar`; desde el USB, NVIDIA 620.85.02; `k1-results/reinicio37-post/`).
-- **Validado en reinicio37:** 0 Xid; pasan los 9 fallos que la prueba con la VRAM llena daba en reinicio36 (repetición corta); cursor y audio HDMI automático, confirmados por Isaac. Abierto: un fallo de tiempo en la presentación entre dos programas (139,5 ms frente a 150 exigidos, datos correctos).
+- **Validado en reinicio37:** 0 Xid; pasan los 9 fallos que la prueba con la VRAM llena daba en reinicio36 (repetición corta); Isaac confirmó cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido. Pasada automática sin apps: 96 bien y 2 fallos de la propia prueba, ya corregidos. El fallo de tiempo en la presentación entre dos programas también era de la prueba.
+- **Hecho y aún sin instalar:** dos arreglos del cuadro de ruido en Mapas (pasan en la GPU) y una guardia de pantalla contra la congelación (sin probar en la tarjeta).
 - **reinicio36:** instalación con el instalador real; tanda 82 PASS, 0 FAIL, 11 SKIP; prueba corta 77/0/11.
 - **reinicio35:** tanda sin CUDA 82 PASS, 0 FAIL, 11 SKIP, 0 Xid, sin superficies rechazadas; Smooth Motion activado por defecto en las apps Vulkan (240 enviadas, 480 presentadas); la GPU se recupera de un fallo real en una app (PASS 9/9) y en el escritorio (confirmado a ojo por Isaac). CUDA sin repetir.
 - **Fluidez junto al Dock:** confirmada por Isaac en reinicio35. Smooth Motion se nota «un poco» en Minecraft.
@@ -45,7 +46,10 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Apagado/detach colgado (R1) y timeouts de GSP (R5) | sin causa ni revisión con registros |
 | Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia, relojes ni ventilador, ni app de monitorización |
 | Versión instalable | sin `v0.1.0` publicada; el instalador funciona en este Mac, sin probar en un equipo limpio; la prueba del release (`tools/prueba/curioso.sh`, ~12 min) aún no se ha corrido en la tarjeta |
-| Presentación entre dos programas | una vuelta de 14 espera 139,5 ms y la prueba exige 150; en investigación |
+| Congelación de pantalla | ocurrió en reinicio37 (26-dic) durante la prueba del release, sin Xid; causa sin saber |
+| Mapas | cuadro de ruido sobre el marcador; arreglado en el código, falta verlo instalado |
+| macOS 26.7.5 (25G450) | **no soportado**: arranca con imagen y sin aceleración; adaptación en curso |
+| Metal 4 | escrito, apagado por defecto y sin probar en la GPU |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.

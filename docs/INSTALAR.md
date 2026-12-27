@@ -33,6 +33,8 @@ extras (CUDA, HiDPI, HDR10 y Safari); HiDPI y Safari no están verificados.
 
 Reinicia desde el menú Apple, pulsa **F12** y elige la USB. No apagues a la fuerza mientras instala.
 
+**No actualices a macOS 26:** con 26.7.5 el equipo arranca con imagen pero sin aceleración (adaptación en curso).
+
 ## 4. Comprobar
 
 ```bash
