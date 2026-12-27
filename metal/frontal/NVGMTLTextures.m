@@ -7,6 +7,7 @@
  * else a log line and nil; a refused encoder call ends the command buffer in MTLCommandBufferStatusError with the
  * reason); capability answers say YES only for what was validated on the GPU (the probe tools/nvgmetal_textures.m). */
 #import "NVGMTLTextures.h"
+#import "NVGMTLMetal4.h"
 #import "NVGMTLArguments.h"   /* nvgImportBytesNoCopy */
 #import <objc/runtime.h>
 #include "air2nvvm_api.h"
@@ -178,6 +179,7 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 {
     MTLResourceID r;
     r._impl = _t ? ((uint64_t)(uint32_t)_t->rid << 32) | nvg_texture_heap_index(_t) : 0;
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindTexture, self, r._impl);
     return r;
 }
 
@@ -286,7 +288,12 @@ static void region_of(MTLRegion r, uint32_t o[3], uint32_t s[3])
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)label { return _label; }
 /* the set 2 heap's sampler index (supportArgumentBuffers), 0 without one */
-- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _s->id; return r; }
+- (MTLResourceID)gpuResourceID
+{
+    MTLResourceID r; r._impl = _s->id;
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindSampler, self, r._impl);
+    return r;
+}
 @end
 
 /* ---- MTLHeap -------------------------------------------------------------------------------------------------------- */

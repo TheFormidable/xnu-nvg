@@ -12,6 +12,7 @@
 #import "NVGMTLInternal.h"
 #import "NVGMTLRayTracing.h"
 #import "NVGMTLRender.h"
+#import "NVGMTLMetal4.h"
 #include "nvg_render.h"
 
 static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
@@ -41,7 +42,12 @@ static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 - (id<MTLDevice>)device { return _device; }
 - (NSUInteger)size { return (NSUInteger)nvg_as_size(_as); }
 /* the handle an argument buffer would hold: the structure's GPU address, what a shader finds at its buffer index */
-- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = nvg_as_query_address(_as); return r; }
+- (MTLResourceID)gpuResourceID
+{
+    MTLResourceID r; r._impl = nvg_as_query_address(_as);
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindOther, self, r._impl);
+    return r;
+}
 - (MTLResourceOptions)resourceOptions { return MTLResourceStorageModePrivate; }
 - (MTLStorageMode)storageMode { return MTLStorageModePrivate; }
 - (MTLCPUCacheMode)cpuCacheMode { return MTLCPUCacheModeDefaultCache; }

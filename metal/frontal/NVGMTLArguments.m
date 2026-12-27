@@ -10,6 +10,7 @@
 #if __has_include("NVGMTLTextures.h")
 #import "NVGMTLRayTracing.h"   /* acceleration structures in useResource */
 #import "NVGMTLTextures.h"   /* NVGMTLTextureOnBuffer: textures over no-copy buffers */
+#import "NVGMTLMetal4.h"
 #endif
 #import <objc/runtime.h>
 #include <stdatomic.h>
@@ -75,7 +76,12 @@ static void run_deallocator(void *x)
 - (NSUInteger)length { return (NSUInteger)_b->length; }
 - (void *)contents { return _b->contents; }
 /* B5: an address read here may be kept (the app's own tables, an argument buffer): a rebuild may not move it */
-- (uint64_t)gpuAddress { nvg_buffer_name_address(_b); return _b->address; }
+- (uint64_t)gpuAddress
+{
+    nvg_buffer_name_address(_b);
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteBuffer((id<MTLBuffer>)self, _b->address, _b->length);
+    return _b->address;
+}
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _b->rid; return r; }
 - (MTLResourceOptions)resourceOptions { return _options; }
 - (MTLStorageMode)storageMode { return (MTLStorageMode)((_options & MTLResourceStorageModeMask) >> MTLResourceStorageModeShift); }
@@ -865,6 +871,7 @@ static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger len
 /* ==== the render encoder (package "render", NVGMTLRender.h): its draws ask every hook, both stages ================= */
 #if __has_include("NVGMTLRender.h")
 #import "NVGMTLRender.h"
+#import "NVGMTLMetal4.h"
 @implementation NVGMTLRenderCommandEncoder (Arguments)
 static const MTLRenderStages kBothStages = MTLRenderStageVertex | MTLRenderStageFragment;
 - (void)useResource:(id<MTLResource>)r usage:(MTLResourceUsage)usage { [self useResource:r usage:usage stages:kBothStages]; }
