@@ -1435,12 +1435,46 @@ static int commit_main(struct nvg_cmd *c, char *why, size_t why_len)
 
 /* the commit hook's whole work: holds and copies, then the one completion handler of this command buffer's P3 copies out
  * and the work queued after them (nvg_present_after_out) */
+/* ---- IOSurfaces in use while the command buffer runs -------------------------------------------------------------- */
+struct used_rec { void (*unuse)(void *, void *); void *ctx; size_t n; void *owner[]; };
+static void unuse_surfaces(void *ctx, struct nvg_cb *cb)
+{
+    (void)cb;
+    struct used_rec *u = ctx;
+    for (size_t i = 0; i < u->n; i++) u->unuse(u->ctx, u->owner[i]);
+    free(u);
+}
+/* 0, or -1 (no memory) */
+static int use_surfaces(struct present_dev *pd, struct nvg_cmd *c)
+{
+    struct nvg_cb *cb = nvg_cmd_cb(c);
+    struct nvg_hz *local = nvg_cb_hazards(cb);
+    if (!local) return 0;
+    struct used_rec *u = NULL;
+    int bad = 0;
+    pthread_mutex_lock(&pd->mu);
+    if (pd->k.surface_use && pd->k.surface_unuse) {
+        size_t n = 0, i = 0;
+        for (struct nvg_surface_texture *st = pd->list; st; st = st->next) n += st->owner && nvg_hz_written(local, rid_of(st)) >= 0;
+        if (n && !(u = malloc(sizeof *u + n * sizeof u->owner[0]))) bad = -1;
+        if (u) {
+            for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
+                if (st->owner && nvg_hz_written(local, rid_of(st)) >= 0) pd->k.surface_use(pd->k.ctx, u->owner[i++] = st->owner);
+            u->unuse = pd->k.surface_unuse; u->ctx = pd->k.ctx; u->n = i;
+        }
+    }
+    pthread_mutex_unlock(&pd->mu);
+    if (u && nvg_cb_on_completed(cb, unuse_surfaces, u)) { unuse_surfaces(u, cb); return -1; }
+    return bad;
+}
+
 int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
 {
     struct nvg_device *d = c->d;
     struct present_dev *pd = pd_of(d, 0);
     const int r = commit_main(c, why, why_len);
     if (r < 0 || !pd) return r;
+    if (use_surfaces(pd, c)) { nvg_say(why, why_len, "no memory to keep the IOSurfaces in use"); return -1; }
     struct p3_cmd *pc = nvg_cmd_ext(c, NVG_EXT_PRESENT, NULL, NULL);
     if (!pc || pc->armed || (!pc->nouts && !pc->nafter)) return r;
     atomic_fetch_add(&pc->refs, 1);
