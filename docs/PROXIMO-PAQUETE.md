@@ -1,16 +1,13 @@
-# Próximo paquete: **reinicio37** (compilado, sin instalar)
+# Próximo paquete: ninguno preparado
 
-Desde `214a3921` (recompilado con el arreglo del DUP de `glff`, sin validar que sea la causa); solo cambia userland (NVGMetal, `libnvg_abi`, Vulkan, vídeo, GL); los 5 kexts son idénticos a reinicio36. Sin instalar, con su bundle: `llena.sh` sin datos erróneos ni caídas, 0 Xid; sin llenar, tile/texturas/render 5/5 (`k1-results/reinicio37-pre`, `reinicio37b-pre`: además `glff` 50/50).
+Base instalada: **reinicio37** (desde `214a3921`, instalada el 26-dic con `xnvg instalar`; kexts de reinicio36). Volver: `sudo xnvg volver`.
 
-```
-cd ~/xnu-nvg-work/wt-diario && sudo XNVG_HDR=si XNVG_HIDPI=no XNVG_SAFARI=no XNVG_CUDA=no tools/xnvg instalar build/reinicio37-usb
-```
+## Probado sobre reinicio37 (27-dic, `k1-results/reinicio37-post`)
 
-Volver: `sudo xnvg volver` (o `~/Desktop/volver36.command`).
-
-Tras arrancar, en orden: hashes y 0 Xid, `dura.sh --cuda` con Isaac, repetir `metal-tile` con la memoria llena, cursor y audio HDMI a ojo.
-
-Base instalada: **reinicio36** (desde `40b7627e`, `xnvg instalar`). **Aún no es el release**: la prueba dura da NO APTO.
+- 0 Xid. Repetidos los 9 fallos de la dura de reinicio36 (repetición corta, 7 min): **todos PASS** (metal-render, compute, texturas, tile, video-vulkan, opengl, CUDA, estabilidad, VRAM llena sin datos erróneos).
+- 1 FAIL de tiempo en `metal-presentacion` (xproc esperó 139,5 ms, exige 150; datos correctos).
+- Isaac: cursor y audio HDMI bien.
+- Antes de publicar: el rediseño de la prueba del release (como la usaría un usuario nuevo y curioso, sin pasadas largas).
 
 ## Probado sobre reinicio36 (26-dic, `k1-results/reinicio36-post` y `reinicio36-dura`)
 
@@ -18,11 +15,6 @@ Base instalada: **reinicio36** (desde `40b7627e`, `xnvg instalar`). **Aún no es
 - **Prueba dura (2 h, `--cuda`): NO APTO, 158/12/22**, 0 Xid, WindowServer sin reiniciar. Con las 12 cargas a la vez la VRAM se llena (7,5–7,7 GB) y 11 cargas se retiran en 2 min. Sin error de memoria fallan `metal-texturas`, `metal-tile` y `opengl` (a investigar). El fallo de VideoToolbox era de la prueba (`e9dea1e`: PASS 90/90).
 - **Dura 10 min (`--cuda`): NO APTO, 162/9/22**, 0 Xid (`reinicio36-dura10`, `reinicio36-llena2`): datos erróneos solo con el freno de VRAM (imágenes en RAM).
 - **Arreglo validado sin instalar** (`dee7dfba` + `4c42cf61`, bundle aparte): 0 datos erróneos en todas las fases de `llena.sh` (`reinicio36-llena-abi`). Quedan caídas por dispositivo nulo con las sondas juntas (mesh y texturas).
-
-## Pendiente antes de publicar
-
-1. Dura completa sobre reinicio37. Abiertos en PENDIENTES: `glff` (1 cierre en 86) y `hevc_4k` sin VRAM (error limpio).
-2. ~~Cursor y audio HDMI~~: validados por Isaac en reinicio37 (27-dic).
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
