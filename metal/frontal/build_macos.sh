@@ -90,8 +90,8 @@ for m in "$here"/tools/nvgmetal_*.m; do
     xcrun -sdk macosx metal -c "$here/tools/$n.metal" -o "$o/$n.air" && \
       xcrun -sdk macosx metallib "$o/$n.air" -o "$OUT/$n.metallib" || { echo "NVGMETAL_BUILD PROBE_METALLIB $n failed"; exit 2; }
   fi
-  # MetalFX only for the probe that uses it: with MetalFX loaded NVGMetal starts NGX in the process (nvg_frontal.c
-  # ngx_wanted), and a device with NGX started is not rebuilt after a loss (nvgmetal_recover would never pass)
+  # MetalFX only for the probe that uses it: with MetalFX loaded NVGMetal asks for NGX's extensions and does not park the
+  # device (nvg_frontal.c ngx_wanted); once DLSS is used the device is not rebuilt after a loss (nvg_frontal_recover)
   fx=; grep -q "MetalFX" "$m" && fx="-framework MetalFX"
   xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
     -I"$X/include" "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit $fx -o "$OUT/$n" \
