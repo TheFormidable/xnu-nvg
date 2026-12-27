@@ -1,0 +1,13 @@
+2026-12-27, Tahoe 26.7.5, cand1 (solo lectura)
+boot-args: -nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10 revcpu=0 
+
+macOS dice que esta pantalla NO admite HDR ahora. No se cambió nada.
+  |   "nvg-hdr" = "HDR10 HDRgamma SDR type1, BT.2020, max 301 cd/m2 avg 301 min 0.0360"
+override 3669/30d5: ls: /Library/Displays/Contents/Resources/Overrides/DisplayVendorID-3669: No such file or directory
+
+Causa: falta nvgfbhdr=1 en boot-args. nvgfb_life.inc solo pone HDR10/BT.2020/10 bits en IOFBTimingRange si fHdrArg && fHdrSink,
+y fHdrArg se lee solo al arrancar (nvgfb_life.inc:90): no hay sysctl para encenderlo sin reiniciar. El monitor sí anuncia HDR10.
+El ajuste hdr-policy tampoco está (lo pone reinicio.sh con «hdr»).
+Comando (Isaac; reinicia tras Enter):  bash ~/xnu-nvg-work/gate-tabla/tools/reinicio.sh instalar cand1 tahoe2 hdr
+Solo quitar HDR: el mismo sin «hdr». Volver a tahoe2: el mismo con «vuelta» en vez de «hdr».
+Sin probar en Tahoe.
