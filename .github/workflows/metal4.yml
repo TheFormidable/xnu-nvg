@@ -1,0 +1,37 @@
+name: Metal 4 (compila en macOS)
+# Compila solo los NVGMTL*.m de Metal 4 con el SDK 26 y los flags de build_macos.sh; sin GPU, no sube nada.
+# Además comprueba que no referencian clases MTL4*: el bundle también se carga en Sequoia, donde no existen.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [metal/frontal/**, .github/workflows/metal4.yml]
+permissions:
+  contents: read
+jobs:
+  metal4:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Firmas de la API (SDK)
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X/Contents/Developer"
+          H=$(xcrun --sdk macosx --show-sdk-path)/System/Library/Frameworks/Metal.framework/Headers
+          grep -hE '^[[:space:]]*(@protocol|@interface|-[[:space:]]*\(|@property)' "$H"/MTL4{CommandQueue,CommandBuffer,CommandEncoder,ComputeCommandEncoder,RenderCommandEncoder,Compiler,CompilerTask,CommitFeedback,Counters,ArgumentTable}.h || true
+      - name: Compilar
+        run: |
+          git clone -q --depth 1 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh
+          R=shader/nvvm_graphics; mkdir -p /tmp/o; rc=0
+          inc="-Imetal/frontal -I/tmp/vkh/include -Iinclude -Imetal/core -Imetal/shader -Inative/inproc -I$R/air2nvvm"
+          for f in metal/frontal/NVGMTLMetal4*.m metal/frontal/NVGMTLResources.m metal/frontal/NVGMTLTextures.m metal/frontal/NVGMTLArguments.m; do
+            xcrun --sdk macosx clang -arch x86_64 -mmacosx-version-min=26.0 -O1 -fobjc-arc -Wall -Wextra -Wshadow-ivar \
+              -Wno-missing-field-initializers -Wno-unused-parameter $inc -c $f -o /tmp/o/$(basename $f .m).o 2>/tmp/o/$(basename $f).log || rc=1
+          done
+          cat /tmp/o/*.log
+          # los primeros avisos de los ficheros de Metal 4, como anotaciones
+          cat /tmp/o/NVGMTLMetal4*.log | grep -E '(error|warning):' | head -9 | sed 's/^/::error::/' || true
+          grep -h 'error:' /tmp/o/NVGMTL[RTA]*.log | head -5 | sed 's/^/::error::/' || true
+          [ $rc = 0 ]
+          if nm -u /tmp/o/*.o | grep '_OBJC_CLASS_\$_MTL4'; then echo "::error::referencia directa a una clase MTL4 (rompe Sequoia)"; exit 1; fi
+          ! grep -qE '(error|warning):' /tmp/o/NVGMTLMetal4*.log
