@@ -310,7 +310,9 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   # One of the two releases tools/cuda-toolkit.sh fetches: 13.0.85, or 12.9.79 (NVG_TOOLKIT_CUPTI=12)
                   'libcupti.so.12':82,'libcupti.so.13':82,
                   # The driver's implicit Vulkan layer VK_LAYER_NV_present (Smooth Motion); it needs CUDA (OPTIONAL_NEEDS)
-                  'libnvidia-present.so.'+VERSION:83}
+                  'libnvidia-present.so.'+VERSION:83,
+                  # NVAPI: voltage and V/F reads for NVMetrics (read probe tools/nvapi)
+                  'libnvidia-api.so.1':84}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
 OPTIONAL_NEEDS={'libnvidia-present.so.'+VERSION:['libcuda.so.'+VERSION],
@@ -321,6 +323,7 @@ OPTIONAL_NEEDS={'libnvidia-present.so.'+VERSION:['libcuda.so.'+VERSION],
                 'libcusolverMg.so.11':['libnvJitLink.so.12','libcublas.so.12','libcublasLt.so.12','libstdc++.so.6'],
                 **{'libnpp%s.so.12'%n:['libnppc.so.12'] for n in 'ial icc idei if ig im ist isu itc s'.split()},
                 'libstdc++.so.6':['libgcc_s.so.1'],
+                'libnvidia-api.so.1':['libstdc++.so.6'],
                 **{'libcudnn%s.so.9'%n:['libstdc++.so.6']+d for n,d in {
                     '':[],'_graph':['libz.so.1'],'_ext':['libz.so.1'],
                     '_ops':['libcudnn_graph.so.9','libz.so.1'],
