@@ -22,7 +22,7 @@ Base instalada: **reinicio36** (desde `40b7627e`, `xnvg instalar`). **Aún no es
 ## Pendiente antes de publicar
 
 1. Dura completa sobre reinicio37. Abiertos en PENDIENTES: `glff` (1 cierre en 86) y `hevc_4k` sin VRAM (error limpio).
-2. Cursor y audio HDMI, a ojo (Isaac).
+2. ~~Cursor y audio HDMI~~: validados por Isaac en reinicio37 (27-dic).
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
