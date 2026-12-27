@@ -41,6 +41,10 @@ rm -f "$out.pl"
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.fl" "$here/test_fps_limit.c" && "$out.fl" || { rm -f "$out.fl"; exit 1; }
 rm -f "$out.fl"
+# frame times for the on-screen panel
+$cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o "$out.fs" "$here/test_frame_stats.c" && "$out.fs" || { rm -f "$out.fs"; exit 1; }
+rm -f "$out.fs"
 # M33: Game Mode queue priority (which processes ask the driver for a high-priority queue)
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.gp" "$here/test_game_priority.c" && "$out.gp" || { rm -f "$out.gp"; exit 1; }

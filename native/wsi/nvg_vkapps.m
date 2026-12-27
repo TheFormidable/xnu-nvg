@@ -21,6 +21,7 @@
 #define VK_USE_PLATFORM_METAL_EXT 1
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_icd.h>
+#include "../../metal/core/nvg_present_tick.h"
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
 #include <IOSurface/IOSurface.h>
@@ -1001,6 +1002,7 @@ static VkResult VKAPI_CALL w_QueuePresentKHR(VkQueue q, const VkPresentInfoKHR *
         else if (x->sType == VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODE_INFO_KHR) pm = (const void *)x;
         else if (x->sType == VK_STRUCTURE_TYPE_PRESENT_TIMINGS_INFO_EXT) pt = (const void *)x;
     }
+    if (pi->swapchainCount) nvg_present_tick((const void *)(uintptr_t)pi->pSwapchains[0]);   /* limit and frame times */
     for (uint32_t k = 0; k < pi->swapchainCount; k++) {
         struct sc *s = (struct sc *)(uintptr_t)pi->pSwapchains[k];
         struct dev *dv = s->dv;
