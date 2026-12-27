@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
 # tanda_candidato.sh: everything to run after booting the candidate, in one command (docs/PROXIMO-PAQUETE.md). Isaac
-# runs it, without sudo. The only thing it installs is the idle mode in the user's CUDA libraries (~/xnu-nvg-motores,
+# runs it, without sudo in front (it asks the password to turn NVMetrics' fan helper on again). The only thing it installs is the idle mode in the user's CUDA libraries (~/xnu-nvg-motores,
 # with a copy of the build folder beside it). tools/vigia.sh watches temperature and fan all along and stops the tanda
 # at 65 C with the fan stopped. The full log goes to ~/xnu-nvg-work/tanda-candidato-<date>/.
 #   CUDA idle mode · the Dock menu · basic check and sound · the macOS 26 fixes · Metal 4 · CUDA at idle · curioso.sh
@@ -18,7 +18,16 @@ paso() { echo; echo "######## $*"; }
 . "$X/tools/vigia.sh"
 trap '[ -z "$HELD" ] || rm -rf "$L"; vigia_fin "$O"' EXIT; trap 'exit 130' INT TERM HUP
 
-paso "0/6 vigilancia de temperatura y ventilador"
+paso "0/6 ventiladores y vigilancia de temperatura"
+F=org.nvmetrics.nvg.fan
+if [ -f /Library/LaunchDaemons/$F.plist ]; then
+  echo "  reactivo el ayudante de ventiladores de NVMetrics (pide tu contraseña)"
+  sudo launchctl enable system/$F
+  launchctl print system/$F >/dev/null 2>&1 || sudo launchctl bootstrap system /Library/LaunchDaemons/$F.plist
+  sleep 10
+  if launchctl print system/$F 2>/dev/null | grep -q 'state = running'; then echo "  ayudante en marcha"
+  else echo "  *** el ayudante de ventiladores NO arrancó: mira /Library/Logs/$F.log ***"; fi
+fi
 vigia_empieza "$X" "$O"
 [ -z "$SINGPU" ] || echo "*** Sin pruebas de GPU (pasos 3, 4 y 5): $SINGPU ***"
 

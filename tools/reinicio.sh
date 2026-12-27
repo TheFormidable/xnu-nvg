@@ -68,6 +68,16 @@ probar() {
   done
   echo; echo "PRUEBA PASS: $1 y $2 (la vuelta) enlazan en este Mac. No se instaló nada."
 }
+kext_on() {   # kext_on CONFIG BUNDLE [true|false]: print the Enabled of its Kernel > Add entry, or set it
+  local i=0 b PB=/usr/libexec/PlistBuddy
+  while b=$($PB -c "Print :Kernel:Add:$i:BundlePath" "$1" 2>/dev/null); do
+    if [ "$b" = "$2" ]; then
+      if [ $# = 3 ]; then $PB -c "Set :Kernel:Add:$i:Enabled $3" "$1"; else $PB -c "Print :Kernel:Add:$i:Enabled" "$1"; fi
+      return
+    fi
+    i=$((i+1))
+  done
+}
 instalar() {
   NUEVO=${1:?N}; VUELTA=${2:?VUELTA}; shift 2
   N=$NUEVO; PAN=; SAF=; SAFMSG=; REC=
@@ -110,12 +120,18 @@ diff <(sums) <(cd "$R/EFI" && find . -type f ! -name '._*' -exec shasum -a 256 {
 echo "Copia de la EFI de la USB en $R/EFI"
 echo "Probando las colecciones de arranque antes de tocar nada..."
 colecciones $B
+# "vuelta" must boot what booted before: k1_usb turns a Tahoe-only SimpleHDA on, so its state from before is kept
+SH_B=$HOME/xnu-nvg-work/simplehda.antes; C=$V/EFI/OC/config.plist
+if [ $N = $NUEVO ] && [ ! -f "$SH_B" ]; then kext_on "$C" SimpleHDA.kext > "$SH_B"; fi
 echo "Instalando $N. No lo cortes."
 sudo tools/tanda_final.sh instalar $B || die "tanda_final"
 AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda"); [ -d $B/hda ] && AU=(--hda "$B/hda")
 # revcpu=0 (Isaac 24-dic): RestrictEvents' CPU name patch changes a loaded page of the dyld cache and apps die later
 sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "nvgfbbpc=10 revcpu=0${PAN:+ $PAN}" "$V" || die "USB (k1_usb)"
 sudo tools/install/b2_usb.sh "$V" || die "USB (b2_usb)"
+if [ $N != $NUEVO ] && [ -s "$SH_B" ]; then
+  kext_on "$C" SimpleHDA.kext "$(cat "$SH_B")" && rm -f "$SH_B" || die "USB (SimpleHDA como antes)"
+fi
 sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
 # NMHDA packages only: audio on by itself once the desktop is up (it stays inert at boot). VoodooHDA needs nothing
 if [ -d $B/nmhda ]; then sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
@@ -182,6 +198,17 @@ if [ $N = $NUEVO ]; then
   echo "  Si no hay imagen: arranca el disco, abre Terminal y pega:"
   echo "    $X/tools/reinicio.sh instalar $NUEVO $VUELTA vuelta"
   [ -z "$PAN" ] || echo "  (para quitar solo HiDPI y HDR: el mismo guion con sinpantalla en vez de vuelta)"
+fi
+# NVMetrics' fan helper (a root service that talks to the card): off for the first boot of a new package; disable lets
+# it keep running until this restart. The tanda turns it on again. "vuelta" leaves it on for the next boot.
+FAN=org.nvmetrics.nvg.fan
+if [ -f /Library/LaunchDaemons/$FAN.plist ]; then
+  if [ $N = $NUEVO ]; then
+    sudo launchctl disable system/$FAN && echo "  Ayudante de ventiladores: parado tras el reinicio; lo reactiva la tanda (lánzala al arrancar)." \
+      || echo "  OJO: no pude desactivar el ayudante de ventiladores ($FAN)"
+  else
+    sudo launchctl enable system/$FAN && echo "  Ayudante de ventiladores: arranca solo tras el reinicio."
+  fi
 fi
 echo "========================================================"
 read -r -p "Enter para reiniciar (Ctrl+C para reiniciar más tarde) " _ || exit 0
