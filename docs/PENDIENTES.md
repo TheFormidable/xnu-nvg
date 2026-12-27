@@ -3,7 +3,7 @@
 Lista viva de lo que falta. El detalle fila a fila sigue en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md), las
 decisiones del 22-dic y la lista antigua, en git ([cómo verlo](INDICE.md#histórico)).
 
-Arranque actual: reinicio37 (`k1-results/reinicio37-post`): 0 Xid; los 9 fallos con VRAM llena de reinicio36 pasan. La prueba de 2 horas ya no es requisito del release; la sustituye `tools/prueba/curioso.sh`. El release espera al candidato para Sequoia y Tahoe.
+Estado (27-dic): el Mac corre macOS 26.7.5 con el candidato `cand1` (rama `claude/project-thread-qd9huj`). Última base de Sequoia validada: reinicio37 (`k1-results/reinicio37-post`). El release espera al candidato; su prueba es `tools/prueba/curioso.sh`.
 
 **Audio HDMI: validado físicamente.** Sonido por el MSI MP242L en reinicio26 (activado por pasos, INTx, NMHDA 509e70af) y encendido automático al iniciar sesión en reinicio27 (25-dic, `tools/install/nvg-audio.sh`; apagarlo: boot-arg `nvgaudio=0`). Dormir y despertar con el audio encendido, validado en reinicio27 (25-dic, `k1-results/reinicio27-post/audio-dormir/`).
 
@@ -14,9 +14,10 @@ Arranque actual: reinicio37 (`k1-results/reinicio37-post`): 0 Xid; los 9 fallos 
 **Fallos abiertos:**
 - Congelación de pantalla en reinicio37 (26-dic 21:04, hora del Mac), sin Xid; causa sin saber. Guardia `cc53957` compilada, sin probar.
 - Mapas: cuadro de ruido sobre el marcador. Arreglos `0bb654b` y `51fcb73` pasan en la GPU sin instalar.
-- macOS 26.7.5 (25G450): imagen sin aceleración (NVGAccelerator exigía la build 24H241); en adaptación, sin instalar.
+- macOS 26.7.5 con `cand1`: iconos por capas (arreglo `ba934377` sin instalar), menú del Dock lento y sin desenfoque, HDR sin probar (falta `nvgfbhdr=1`), reposo sin probar.
+- El candidato no se ha arrancado en Sequoia.
 - Prueba dura sobre reinicio36 (26-dic): `opengl` (glff) se cerró 1 vez en 86, sin pila todavía; `video-vulkan` `hevc_4k` sin VRAM con error limpio (no es fallo de datos).
-- Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34). Sin probar en reinicio35.
+- Las apps de doble clic de llama.cpp y Basalt no abrieron (reinicio34); sin repetir.
 - El ratón USB puede no volver solo al despertar (XHCI de AMD, no es el driver): reenchufarlo.
 
 ## Para el 100 % (comparación del 24-dic, sin CUDA)
@@ -32,7 +33,7 @@ Comparado con la referencia (`main` 9b26f25, 3.4.1 y sin publicar), tu fork (`fa
 | 1 | Apps de llama.cpp y Basalt (no abrieron en reinicio34) | |
 | 2 | Fallos con apps: causa de fondo de los cuadros negros en Strata (hoy con rodeo de WebKit) y No Man's Sky: FPS bajos con MetalFX en «ultra quality» | |
 | 3 | Captura de pantalla sin frenar WindowServer (A1, apagada; `nvgapounlocked=1` y la prueba 38-acc-captura) | Auditar |
-| 4 | Recuperación del escritorio por defecto: hecha en el código (sin línea en env.txt; `xnvg ajustes recuperacion no` la apaga). Falta verla puesta en el paquete del release instalado sin `NVG_RECOVER` (docs/B5-PRUEBA-ESCRITORIO.md, paso 1) | Cerrar el reinicio único |
+| 4 | Metal 4 (apagado; sonda 6/6 en la tarjeta) y tensores (sin probar), solo macOS 26 | Añadir Metal 4 |
 
 ### Después
 
@@ -47,10 +48,10 @@ Brave lento con GPU: **cerrado** (Isaac, 25-dic). Scroll de 20 a 54 fps en reini
 
 ### Decide Isaac (hoy excluido o aplazado, y cuenta para el 100 %)
 
-- DLSS Frame Generation (permitida desde el 25-dic): en el driver (NVGMetalDLSS.h), validado en la tarjeta con MetalTest (25-dic: SDR, HDR10, 4x); HDR RGBA16F no lo admite NVIDIA. Ningún juego la puede pedir en Sequoia (MTLFXFrameInterpolator es de macOS 26).
+- DLSS Frame Generation: en el driver y validada con MetalTest (25-dic: SDR, HDR10, 4x); HDR RGBA16F no lo admite NVIDIA. Sin juego que la pida.
 - Smooth Motion de NVIDIA para apps Vulkan (25-dic, 6bf6594): probado con programa propio (240 enviados, 480 presentados; 0 Xid). Validado en Minecraft en reinicio34 (540 fps, ~1100 presentados); se ignora el ritmo por hardware y Reflex no espera. Desde el 26-dic `vulkan-apps.sh` lo deja activado por defecto para las apps Vulkan (`--smooth off` lo apaga); En reinicio35 el activado por defecto pasa con el programa propio (480 por 240), pero en Minecraft abierto normal está **sin validar**: con distancia 10 presentó 1000–1160/s, como la partida validada de reinicio34 (con distancia 32, 430–660/s): apunta a que generaba, sin prueba directa (Isaac lo nota «un poco»; falta repetir con límite de 50 FPS y mirar la capa con `lsof`). Medido en reinicio34 con llama.cpp Vulkan (una corrida de cada): la capa carga y no hace nada sin presentar; 18,49 tok/s con ella y 18,70 sin ella; carga del modelo 11,0 s frente a 5,2 s, sin separar de la caché; pico de VRAM sin medir. No cubre apps Metal ni OpenGL, ni el escritorio: la capa de NVIDIA solo engancha swapchains de Vulkan.
 - DLSS Super Resolution tras MetalFX Temporal: **no verificado** en un juego (Isaac 25-dic). Pasa en la tarjeta con tools/nvgmetal_mfx.m, pero No Man's Sky no sirve para validarlo: su versión x86_64 se marca como equipo de gama baja en todo Mac Intel y apaga MetalFX Temporal sin condición, aunque NVGMetal responda que lo admite (reinicio27). Falta un juego Intel que use MetalFX Temporal.
-- Tahoe (macOS 26): en adaptación. Metal 4: escrito, apagado y sin probar en la GPU; Ray Reconstruction depende de él.
+- Ray Reconstruction: depende de Metal 4 (solo macOS 26).
 - Límites conocidos de NVGMetal (no bloquean): un proceso con NGX arrancado (MetalFX/DLSS) no se reconstruye tras un fallo de GPU (docs/B5-RECONSTRUIR.md); `test_pkg_textures` da un SYNC-HAZARD en la sección ws solo con la capa de validación local (memoria reutilizada por el asignador; la barrera global costaría solape entre cuadros, docs/REFACTOR.md); tile shading con imageblocks de layout explícito en funciones tile se rechaza, igual que en la referencia.
 - Baja latencia tipo Reflex (Linux, Windows): decidir qué hacer con `chatgpt/reflex2-desktop`.
 - OpenCL (Linux, Windows): no lo exponemos; es cómputo, no está en curso.
@@ -92,7 +93,7 @@ El audio HDMI no tiene trabajo útil sin el Mac: el encendido automático ya est
 | Cuadros negros en Strata | reinicio34: validado con el rodeo; sin causa. 25-dic, reinicio28: se reproduce al cargar un modelo (4 de 4 cargas, franja en la primera columna de teselas); con `defaults write ai.strata.desktop WebKitDebugAcceleratedDrawingEnabled -bool false` no sale (0 de 3). En global (`defaults write -g ...`) tampoco sale (0 de 3, `k1-results/strata-pruebas/global/`) y `tools/reinicio.sh instalar` lo pone. Es un rodeo temporal, no el arreglo: falta la causa raíz y hay que quitarlo cuando se arregle (`k1-results/strata-pruebas/`) |
 | OpenGL sin el blit de Apple (PC3, `NVGGL_LAYER=1`, c84b4e34) | 25-dic, reinicio26: en Ajedrez la capa presenta y la imagen se ve igual, 0 Xid (`k1-results/reinicio26-post/gl-pc3`). Sin medir: ritmo de cuadros, redimensionar, controles encima. Aparte: un `NSOpenGLContext` propio con `setView` queda en negro, con y sin la variable (sin present) |
 | Angry Birds con `NVGVIDEO_HOST=2` activo confirmado | |
-| Prueba del instalador v0.1.0 (`xnvg`) | pendiente |
+| Instalador (`xnvg`) en un equipo limpio | usado en el Mac de referencia en reinicio36 y 37 |
 | Brillo por DDC/CI: validado a ojo el 22-dic (30→80→30; la relectura tras escribir 80 dio 30. Medido el 25-dic: el valor nuevo aparece a veces 0,3-0,5 s después, y en 4 de 60 escrituras seguía el viejo tras 15,8 s hasta reescribir; sin errores I2C; falta ver a ojo si en esos casos la pantalla cambió). Desenchufar el monitor y arrancar sin él (F2, F3); gamma del login (F12) | código hecho |
 | EDID provisional al despertar (F9) | sin código: hace falta el EDID real |
 | Apagado de XnuNvgRM colgado (R1/PB16) y menús que no refrescaban | spindump si vuelve a pasar |
@@ -112,7 +113,7 @@ Publicar la v0.1.0, identidad visual, purga de las capturas en GitHub Support, t
 
 Disco interno: arranque **verificado por Isaac** (25-dic); guarda otro disco sin boot-args ni driver solo para rescate ante un fallo grave.
 
-También: borrar las ramas `claude/{cuda-libs1,cuda-libs2,f4-sonda,mfx-mask,polystrata-repros,project-thread-8civ7w,prueba-firma,tile-msaa}` (ya traído lo útil), crear el repositorio recopilatorio de motores y lo de «Dar visibilidad al driver».
+También: las ramas viejas de GitHub (decide Isaac), crear el repositorio recopilatorio de motores y lo de «Dar visibilidad al driver».
 
 ## No verificado (este PC no permite probarlo)
 

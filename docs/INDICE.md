@@ -1,4 +1,4 @@
-# Índice de documentación (25-dic-2026)
+# Índice de documentación (27-dic-2026)
 
 Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se construye y cómo se instala. Cambios por fecha: [CHANGELOG.md](../CHANGELOG.md). Web: [`site/`](../site/index.html).
 
@@ -30,8 +30,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [REESCRITURA.md](REESCRITURA.md) | cómo se reescribe lo copiado para que sea propio |
 | [INTERRUPTORES.md](INTERRUPTORES.md) | tabla generada de las variables `NVG_*` |
 | [NOTAS-v0.1.0.md](NOTAS-v0.1.0.md) | borrador de notas de la versión previa (sin publicar) |
-| [DORMIR-REVISION.md](DORMIR-REVISION.md) | dormir y despertar, comparado con la referencia |
-| [AUDITORIA-MEMORIA-GPU.md](AUDITORIA-MEMORIA-GPU.md) | RAM prestada a la GPU y la causa de los cierres (RestrictEvents) |
+| [METAL4.md](METAL4.md) | Metal 4 en NVGMetal (apagado) |
 | `stage144/` | imágenes de referencia de las pruebas de render |
 | [PC3-PRESENTAR-SIN-BLIT.md](PC3-PRESENTAR-SIN-BLIT.md) | OpenGL sin el blit de Apple (`NVGGL_LAYER=1`, sin validar) |
 | [B5-PRUEBA-ESCRITORIO.md](B5-PRUEBA-ESCRITORIO.md) | cómo probar la recuperación en WindowServer (PASS en reinicio35) |
