@@ -41,6 +41,7 @@ caffeinate -dims -w $$ >/dev/null 2>&1 &
 di() { echo "$*" | tee -a "$O/dura.txt"; }
 chk() { echo "CHECK $1 DURA $2 — $3" | tee -a "$O/checks.txt" "$O/dura.txt"; }
 comprobaciones() {   # label, folder
+  [ -z "${NVG_DURA_SIN_COMPROBAR:-}" ] || { chk SKIP "comprobaciones-$1" "NVG_DURA_SIN_COMPROBAR: repetición corta de cargas"; return 0; }
   di "== comprobaciones $1 $(date +%H:%M:%S)"
   NVG_TANDA_LARGA=${NVG_TANDA_LARGA:-1} bash "$PRUEBA/corta.sh" "$O/$2" > "$O/$2.txt" 2>&1
   local rc=$?
