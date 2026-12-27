@@ -26,7 +26,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (27-dic) |
 |---|---|
-| macOS 26.7.5 | candidato recién arrancado: faltan iconos por capas (arreglo sin instalar), menú del Dock lento y sin desenfoque, resultado de las pruebas, HDR y reposo |
+| macOS 26.7.5 | candidato recién arrancado: faltan iconos por capas (arreglo sin instalar), menú del Dock lento y sin desenfoque, HDR y reposo. Pruebas: 100 PASS, 2 FAIL, 14 sin verificar, 0 Xid; reposo con CUDA 11 W |
 | Sequoia con el candidato | sin arrancar |
 | Metal 4 (solo macOS 26) | apagado por defecto; una sonda propia pasa 6/6 en la tarjeta, sin apps; tensores sin probar ([METAL4](docs/METAL4.md)) |
 | Congelación de pantalla | una vez en reinicio37 (26-dic), sin Xid; causa sin saber; guardia sin probar |
