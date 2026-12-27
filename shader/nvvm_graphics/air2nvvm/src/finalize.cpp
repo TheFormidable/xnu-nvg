@@ -66,6 +66,10 @@ void Translation::emitMetadata() {
 }
 
 void Translation::finishKernel() {
+  if (X.stage != "kernel" && X.stage != "fragment")   // the stages before the rasteriser
+    for (Function &f : M)
+      if (!f.isDeclaration()) expandRounding(f);
+
 // a kernel's switch becomes compare-and-branch: NVIDIA's compiler turns a dense one into a BRX jump table, whose
   // NVuc sections (16, 0x1210) the S3 writer has measured in fragment stages only (kind_known)
   if (X.stage == "kernel") {

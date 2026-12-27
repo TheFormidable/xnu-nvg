@@ -642,6 +642,7 @@ void linkCurveLib(Ctx &X);
 void linkMathLib(Ctx &X, Function *entry);
 void cvtHalf(Ctx &X, Function *F);
 void scalarizeReductions(Function *F);
+void expandRounding(Function &F);
 void gepAggregateAllocas(Function *F);
 Constant *insertAt(Constant *agg, uint64_t off, Constant *v, const DataLayout &DL);
 void retarget(Value *old, Value *nw);

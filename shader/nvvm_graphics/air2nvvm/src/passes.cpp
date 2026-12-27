@@ -18,6 +18,35 @@ std::set<std::string> reachableAir(Function *root) {
   return out;
 }
 
+// NVIDIA's compiler returns success without an NVuc for llvm.rint and llvm.round in vertex shaders (Maps' marker
+// shadow, pack_unorm4x8: "nvg_s3_compile 4"; 620.85.02 in the cloud, same with round; fragment and compute compile).
+// Both are written out over llvm.trunc, which it takes: x - trunc(x) is exact, and a half goes away from zero (round)
+// or to the even neighbour (rint). NaN, infinities and the sign of zero come out as from the intrinsic.
+void expandRounding(Function &F) {
+  for (Instruction &I : make_early_inc_range(instructions(F))) {
+    auto *ii = dyn_cast<IntrinsicInst>(&I);
+    if (!ii) continue;
+    Intrinsic::ID id = ii->getIntrinsicID();
+    if (id != Intrinsic::rint && id != Intrinsic::roundeven && id != Intrinsic::nearbyint && id != Intrinsic::round) continue;
+    IRBuilder<> B(ii);
+    Value *x = ii->getArgOperand(0);
+    Type *ty = x->getType();
+    Value *half = ConstantFP::get(ty, 0.5), *zero = ConstantFP::get(ty, 0.0);
+    Value *t = B.CreateUnaryIntrinsic(Intrinsic::trunc, x);
+    Value *f = B.CreateUnaryIntrinsic(Intrinsic::fabs, B.CreateFSub(x, t));
+    Value *away;
+    if (id == Intrinsic::round) away = B.CreateFCmpOGE(f, half);
+    else {
+      Value *h = B.CreateFMul(t, half);
+      Value *odd = B.CreateFCmpONE(h, B.CreateUnaryIntrinsic(Intrinsic::trunc, h));
+      away = B.CreateOr(B.CreateFCmpOGT(f, half), B.CreateAnd(B.CreateFCmpOEQ(f, half), odd));
+    }
+    Value *one = B.CreateSelect(B.CreateFCmpOLT(x, zero), ConstantFP::get(ty, -1.0), ConstantFP::get(ty, 1.0));
+    ii->replaceAllUsesWith(B.CreateSelect(away, B.CreateFAdd(t, one), t));
+    ii->eraseFromParent();
+  }
+}
+
 // llvm.vector.reduce.* (integer) -> a left-to-right chain of extractelement + the scalar operation. NVIDIA's NVVM reader
 // accepts the intrinsic, but its optimizer crashed (gpucomp+0x376ebf3 in r620) on MetalTest's geometry vertex shader,
 // whose any() over a float3 test became llvm.vector.reduce.or.v3i1; with the same reduction written as scalar ors the
