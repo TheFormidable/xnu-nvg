@@ -173,7 +173,11 @@ struct nvga_tx {
     /* A5: flipped with flip_wait on this backend sem_ref (0: none). sem_owner 1 once the hold that lent it is gone:
      * the transaction's end then drops the reference (sem_unref); while the hold lives, the hold keeps it. */
     uint32_t sem_ref, sem_owner;
+    uint32_t stall_said;   /* NVGA_PRESENT_STALL_NS passed with no vblank, already logged */
 };
+/* A queued frame not on the display this long after its commit never gets there in time for anyone: well beyond any
+ * frame, well inside the watchdog that kills WindowServer (about 40 s). */
+#define NVGA_PRESENT_STALL_NS (5ull * 1000 * 1000 * 1000)
 struct nvga_head {
     struct nvga_tx q[NVGA_PRESENT_Q];   /* q[0] is the oldest                                                     */
     struct nvga_tx on_screen;           /* latched at the last vblank                                             */
@@ -189,6 +193,7 @@ struct nvga_stats {
     uint64_t evict_retries;    /* 0.6.45: allocations the RM refused, retried once after evicting */
     uint64_t po_unlocked, po_unlocked_raced;   /* A1: page-offs copied without the lock, and those a write overtook */
     uint64_t grant_owner_known;   /* PA4: grants to a client the plane already shared with, owner not asked again */
+    uint64_t present_stalled;     /* queued frames dropped after NVGA_PRESENT_STALL_NS without reaching the display */
 };
 #define NVGA_MAX_COMPOSITORS 4u
 
