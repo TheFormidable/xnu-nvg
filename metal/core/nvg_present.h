@@ -78,6 +78,11 @@ struct nvg_present_kernel {
     /* NVGA_SEL_SURF_STATES: the n (1 to NVGA_SURF_STATES_MAX) records in one call. 0, or an errno: the caller then asks
      * surf_state one plane at a time. NULL: always one at a time. */
     int (*surf_states)(void *ctx, struct nvga_surf_state *s, uint32_t n);
+    /* The IOSurface is named by a command buffer that was committed (use), and that command buffer is over (unuse, on the
+     * completion thread): in use meanwhile, as a Mac's GPU driver keeps it, so a decoder's or a layer's pool does not hand
+     * the surface out again while the GPU still reads or writes it. use also keeps owner alive. Both or neither. */
+    void (*surface_use)(void *ctx, void *owner);
+    void (*surface_unuse)(void *ctx, void *owner);
 };
 /* The device's kernel side: once, before any IOSurface texture (a second call with other functions is refused, -1).
  * Either all of NVGA's functions (vram_fd ... refresh: routes P1, P2 and P3) or none of them (vram_fd NULL: only P3, the

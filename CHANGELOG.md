@@ -9,6 +9,7 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 - reinicio37, instalado con `xnvg instalar`: 0 Xid; pasan los 9 fallos con la VRAM llena de reinicio36; cursor, audio HDMI, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido confirmados. El fallo de tiempo en la presentación entre dos programas era de la prueba.
 - Sin instalar: dos arreglos de Mapas (validados en la GPU) y la guardia contra la congelación de pantalla del 26-dic (sin probar).
 - macOS 26.7.5 arranca sin aceleración; adaptación en curso. Metal 4 escrito, apagado y sin probar. La prueba de 2 horas deja de ser requisito del release.
+- NVGMetal, sin probar en GPU: un destino de dibujo con DontCare empieza a cero como en una GPU Apple (antes dejaba lo que hubiera en memoria); una barrera cubre cada combinación de etapa y acceso que lee después de una escritura; los IOSurface quedan «en uso» hasta que la GPU acaba con ellos.
 
 ## 2026-12-26
 
