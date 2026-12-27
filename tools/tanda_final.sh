@@ -8,7 +8,7 @@
 #        DIR/nvggl/NVGGL.bundle + its dylibs   (nvggl_install.sh install, then apps with no overrides; boot publish)
 #        DIR/vtplugin/NVGVideoDecoder.bundle   (/Library/Video/Plug-Ins, the old one kept)
 #        DIR/nvgrm/ [DIR/nvgdisplay/]          XnuNvgRM on the OpenCore stick (k1_usb.sh k1), K1 boot-args of K1-PLAN
-#        [DIR/nmhda/]                         NMHDA (HDMI/DP audio, Lilu plugin) on the stick after Lilu, SimpleHDA off
+#        [DIR/hda/]                           VoodooHDA (NVIDIA HDMI/DP audio) on the stick
 #      Each installer's restore line goes to DIR/vuelta-atras.txt; the log to DIR/instalar.log.
 #   tools/tanda_final.sh parpadeo a|b|ab|off   flicker switches LIVE, no logout (nvg_live.h): a = NVG_P3_GEN=0,
 #        b = NVG_BRIDGE_AFTER_P3=0. Effect within a second, WindowServer included.
@@ -75,7 +75,8 @@ instalar)
     D=$(usb_efi); [ -n "$D" ] || { echo "FALLO: no hay USB OpenCore"; exit 1; }
     diskutil mount "$D" >/dev/null; V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p')
     DSP=(); [ -d "$DIR/nvgdisplay" ] && DSP=(--display "$DIR/nvgdisplay")
-    [ -d "$DIR/nmhda" ] && DSP+=(--nmhda "$DIR/nmhda")   # NMHDA after Lilu and AppleALC; SimpleHDA off (k1_usb.sh)
+    [ -d "$DIR/nmhda" ] && DSP+=(--nmhda "$DIR/nmhda")   # packages built before VoodooHDA
+    [ -d "$DIR/hda" ] && DSP+=(--hda "$DIR/hda")         # NVIDIA HDMI/DP audio (VoodooHDA)
     [ -f "$DIR/AMFI-OFF" ] && DSP+=(--amfioff)   # ad hoc signed tanda (tools/compilar.sh without a B2 chain): AMFI off
     [ -f "$DIR/BOOT-WITH" ] && DSP+=(--with "$(cat "$DIR/BOOT-WITH")")   # optional boot-args (xnvg: HiDPI, HDR10)
     step USB "$X/kernel/k1/k1_usb.sh" k1 "$DIR/nvgrm" "${DSP[@]}" "$V"

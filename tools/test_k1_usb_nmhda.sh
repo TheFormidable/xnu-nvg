@@ -49,4 +49,10 @@ fresh; $PB -c "Set :CFBundleVersion 1.1.0" "$T/v/EFI/OC/Kexts/Lilu.kext/Contents
 ok "Lilu older than NMHDA asks: STOP" '[ $r != 0 ] && grep -q "NMHDA needs Lilu" "$T/out" && cmp -s "$T/c0" "$C"'
 fresh; cp -R "$P/nmhda" "$T/nm"; printf x >> "$T/nm/NMHDA.kext/Contents/MacOS/NMHDA"; k1 k1 $K --nmhda "$T/nm"; r=$?
 ok "NMHDA not matching SHA256SUMS: STOP" '[ $r != 0 ] && cmp -s "$T/c0" "$C"'; rm -rf "$T/nm"
+if [ -d "$P/hda" ]; then   # VoodooHDA instead of NMHDA
+  fresh; sh=$(idx SimpleHDA.kext); $PB -c "Set :Kernel:Add:$sh:MinKernel 25.0.0" "$C"; k1 k1 $K --hda "$P/hda"; r=$?
+  ok "--hda: VoodooHDA on, NMHDA not on, SimpleHDA kept" '[ $r = 0 ] && [ "$(en VoodooHDA.kext)" = true ] && [ "$(en NMHDA.kext)" != true ] && [ "$(en SimpleHDA.kext)" = true ]'
+  k1 k1 $K; r=$?; ok "k1 without --hda: VoodooHDA off" '[ $r = 0 ] && [ "$(en VoodooHDA.kext)" = false ]'
+  fresh; cp "$C" "$T/c0"; k1 k1 $K --hda "$P/hda" --nmhda "$P/nmhda"; r=$?; ok "--hda with --nmhda refused" '[ $r != 0 ] && cmp -s "$T/c0" "$C"'
+fi
 [ $f = 0 ] && echo "TEST_K1_NMHDA PASS $n/$n" || { echo "TEST_K1_NMHDA FAIL $f/$n"; exit 1; }

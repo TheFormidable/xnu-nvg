@@ -288,7 +288,7 @@ instalar() {
   grep -v '^estado=' "$ST" > "$ST.tmp"; mv "$ST.tmp" "$ST"
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
   # on by default, validated by hand (from the next login). The recovery after a GPU fault is NVGMetal's own default
-  if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; fi
+  if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; else bash "$X/tools/install/nvg-audio.sh" remove >/dev/null 2>&1 || true; fi
   CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_apagar
   # optional extras: a failure here leaves the driver installed
   if [ -n "$con_safari" ]; then bash "$X/metal/install/nvgmetal_safari.sh" install || aviso "Safari: no se pudo (lo demás sí está instalado)"; fi
