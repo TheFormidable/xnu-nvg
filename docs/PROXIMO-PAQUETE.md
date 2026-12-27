@@ -8,6 +8,8 @@ Pendiente de entrar (rama; userland y el kext NVGAccelerator):
 
 ## Tras arrancar el candidato (un solo reinicio; corto)
 
+Todo en un comando, sin sudo: `bash tools/tanda_candidato.sh` (pasos 1–3 de abajo, más la sonda de macOS 26 y la de Metal 4; al final lista lo que hay que mirar a mano).
+
 1. `tools/tras_reinicio.sh` y `xnvg estado`; 0 Xid y ninguna línea `present stall` (`log show --last boot --predicate 'eventMessage CONTAINS "present stall"'`).
 2. CUDA, solo si Isaac da el visto bueno al NVGRM cargado (lo escribe él): `kextstat -l | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p' > /Users/Shared/xnu-nvg/cuda-gpu-ok`
 3. `tools/prueba/curioso.sh --cuda` (~12 min: vídeo, OpenGL, CUDA, modos de pantalla, memoria llena, sonido y apps, Mapas incluido). Repetir solo lo fallado: `--solo-fallos`.

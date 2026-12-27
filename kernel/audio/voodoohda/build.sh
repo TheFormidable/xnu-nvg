@@ -15,8 +15,11 @@ get() {  # DIR URL COMMIT
 get "$V/VoodooHDA" https://github.com/CloverHackyColor/VoodooHDA d9e642d033812f2200050d5a67a940e3285bd415
 get "$V/MacKernelSDK" https://github.com/acidanthera/MacKernelSDK 3f750085caa17ec3a7880f11c11bf4f48cd6a164
 B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
+# VoodooHDA carries its own IOAudioFamily, but some files include it as <IOKit/audio/...>, which finds the SDK's
+# headers: two IOAudioEngine layouts in one kext (slots 15 and 16 stay unresolved and it cannot link). One layout: its own.
+mkdir -p "$B/own/IOKit/audio"; cp "$V/VoodooHDA/tranc/IOAudioFamily/"*.h "$B/own/IOKit/audio/"
 xcodebuild -project "$V/VoodooHDA/tranc/VoodooHDA_BL.xcodeproj" -alltargets -configuration Release ARCHS=x86_64 \
-  CODE_SIGNING_ALLOWED=NO SYMROOT="$B" OBJROOT="$B/obj" > "$OUT/xcodebuild.log" 2>&1 || { tail -40 "$OUT/xcodebuild.log"; exit 1; }
+  "HEADER_SEARCH_PATHS=$B/own $V/MacKernelSDK/Headers" CODE_SIGNING_ALLOWED=NO SYMROOT="$B" OBJROOT="$B/obj" > "$OUT/xcodebuild.log" 2>&1 || { tail -40 "$OUT/xcodebuild.log"; exit 1; }
 K=$(find "$B" -maxdepth 3 -name 'VoodooHDA*.kext' -type d | head -1); [ -n "$K" ] || { echo "sin kext"; exit 1; }
 rm -rf "$OUT/VoodooHDA.kext"; cp -R "$K" "$OUT/VoodooHDA.kext"
 P=$OUT/VoodooHDA.kext/Contents/Info.plist; PB=/usr/libexec/PlistBuddy
