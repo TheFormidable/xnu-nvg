@@ -21,7 +21,8 @@
 #                                                stick's value before the first change is restored by "uvm" (D-K31)
 #                                                --nmhda DIR adds NMHDA.kext (HDMI/DP audio, Lilu plugin,
 #                                                kernel/audio/nmhda; DIR holds NMHDA.kext and SHA256SUMS) after Lilu
-#                                                and AppleALC, and disables SimpleHDA.kext (remembered: "uvm", or k1
+#                                                and AppleALC, and disables SimpleHDA.kext unless it is Tahoe-only (MinKernel 25+,
+#                                                then enabled). Disabled is remembered: "uvm", or k1
 #                                                without --nmhda, enables it again). Lilu must be in Kernel > Add before
 #                                                it, enabled, at a version NMHDA links against. Off for one boot:
 #                                                --with -nmhdaoff (or the config.plist kept next to the new one)
@@ -164,7 +165,9 @@ nmhda_check() {  # before anything changes: Lilu in Kernel > Add, enabled, on th
   ver_ge "$lv" "$want" && ver_ge "$want" "${lc:-0}" || die "--nmhda: NMHDA needs Lilu $want; the stick has $lv (compatible from ${lc:-?})"
   echo "NMHDA: Lilu $lv on the stick (NMHDA asks $want)"
 }
-nmhda_set() {  # NMHDA enabled after Lilu and AppleALC; SimpleHDA off and remembered in disabled= (restored by uvm)
+nmhda_set() {  # NMHDA enabled after Lilu and AppleALC. SimpleHDA: a Tahoe-only entry (MinKernel 25+) goes on, since
+  # macOS 26 ships no AppleHDA and SimpleHDA brings back the AppleHDAController NMHDA patches; any other is turned
+  # off and remembered in disabled= (restored by uvm)
   local li ai mi sh n
   li=$(kadd_idx Lilu.kext); ai=$(kadd_idx AppleALC.kext); mi=$(kadd_idx NMHDA.kext)
   if [ -z "$mi" ]; then
@@ -180,10 +183,14 @@ nmhda_set() {  # NMHDA enabled after Lilu and AppleALC; SimpleHDA off and rememb
   [ -z "$ai" ] || [ "$mi" -gt "$ai" ] || die "Kernel > Add has NMHDA.kext before AppleALC.kext; fix the order by hand"
   $PB -c "Set :Kernel:Add:$mi:Enabled true" "$C"
   sh=$(kadd_idx SimpleHDA.kext)
-  if [ -n "$sh" ] && [ "$(kadd_get "$sh" Enabled)" = true ]; then
-    $PB -c "Set :Kernel:Add:$sh:Enabled false" "$C"
-    case " $disabled " in *" SimpleHDA.kext "*) ;; *) disabled="$disabled SimpleHDA.kext";; esac
-  fi
+  [ -n "$sh" ] || return 0
+  case "$(kadd_get "$sh" MinKernel)" in
+    2[5-9].*) $PB -c "Set :Kernel:Add:$sh:Enabled true" "$C"; disabled=$(echo " $disabled " | sed 's/ SimpleHDA.kext / /g') ;;
+    *) if [ "$(kadd_get "$sh" Enabled)" = true ]; then
+         $PB -c "Set :Kernel:Add:$sh:Enabled false" "$C"
+         case " $disabled " in *" SimpleHDA.kext "*) ;; *) disabled="$disabled SimpleHDA.kext";; esac
+       fi ;;
+  esac
 }
 nmhda_unset() {  # k1 without --nmhda: NMHDA is already off (enable_set); SimpleHDA back on if we turned it off
   local sh; case " $disabled " in *" SimpleHDA.kext "*) ;; *) return;; esac

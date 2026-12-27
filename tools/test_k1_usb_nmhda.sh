@@ -15,7 +15,8 @@ mkdir -p "$T/root/kernel/k1"; mv "$T/k1_usb.sh" "$T/root/kernel/k1/"; export NVG
 n=0; f=0
 fresh() { rm -rf "$T/v"; mkdir -p "$T/v/EFI/OC/Kexts"; : > "$T/v/EFI/OC/OpenCore.efi"; cp "$CFG" "$T/v/EFI/OC/config.plist"
   cp -R "$LILU" "$T/v/EFI/OC/Kexts/"; C=$T/v/EFI/OC/config.plist
-  [ -f "$(dirname "$CFG")/xnvg-profile.txt" ] && cp "$(dirname "$CFG")/xnvg-profile.txt" "$T/v/EFI/OC/"; :; }
+  [ -f "$(dirname "$CFG")/xnvg-profile.txt" ] && cp "$(dirname "$CFG")/xnvg-profile.txt" "$T/v/EFI/OC/"
+  sh=$(idx SimpleHDA.kext); [ -z "$sh" ] || { $PB -c "Set :Kernel:Add:$sh:MinKernel ''" "$C"; $PB -c "Set :Kernel:Add:$sh:Enabled true" "$C"; }; :; }
 k1() { bash "$T/root/kernel/k1/k1_usb.sh" "$@" "$T/v" > "$T/out" 2>&1; }
 idx() { local i=0 m; m=$($PB -c "Print :Kernel:Add" "$C" | grep -c 'BundlePath = ')
   while [ $i -lt "$m" ]; do [ "$($PB -c "Print :Kernel:Add:$i:BundlePath" "$C")" = "$1" ] && { echo $i; return; }; i=$((i+1)); done; }
@@ -32,6 +33,9 @@ k1 k1 $K; r=$?
 ok "k1 without --nmhda: NMHDA off, SimpleHDA back on" '[ $r = 0 ] && [ "$(en NMHDA.kext)" = false ] && [ "$(en SimpleHDA.kext)" = true ] && ! grep -q "^disabled=.*SimpleHDA" "$T/v/EFI/OC/xnvg-profile.txt"'
 k1 k1 $K --nmhda "$P/nmhda"; k1 uvm; r=$?
 ok "uvm: NMHDA off, SimpleHDA back on" '[ $r = 0 ] && [ "$(en NMHDA.kext)" = false ] && [ "$(en SimpleHDA.kext)" = true ]'
+fresh; sh=$(idx SimpleHDA.kext); $PB -c "Set :Kernel:Add:$sh:MinKernel 25.0.0" "$C"; $PB -c "Set :Kernel:Add:$sh:Enabled false" "$C"
+k1 k1 $K --nmhda "$P/nmhda"; r=$?
+ok "Tahoe-only SimpleHDA goes on with NMHDA" '[ $r = 0 ] && [ "$(en NMHDA.kext)" = true ] && [ "$(en SimpleHDA.kext)" = true ] && ! grep -q "^disabled=.*SimpleHDA" "$T/v/EFI/OC/xnvg-profile.txt"'
 fresh; k1 k1 $K --nmhda "$P/nmhda" --with -nmhdaoff; r=$?
 ok "--with -nmhdaoff in boot-args" '[ $r = 0 ] && grep -q "boot-args:.*-nmhdaoff" "$T/out"'
 fresh; k1 k1 $K --with -nmhdaoff; r=$?
