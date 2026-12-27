@@ -11,13 +11,13 @@ Pantalla	Salida HDR10 y color a 10 bits	manual	-	tools/pruebas/hdr.sh
 Pantalla	Rotación	manual	-	a ojo en Ajustes
 Pantalla	Desconectar y conectar el HDMI	manual	-	tools/pruebas/hdmi.sh
 Audio	El puerto de audio HDMI se publica	corta	^FBR Audio HDMI	-
-Audio	Se oye por el monitor	curioso	^USO audio	se le pregunta al usuario
+Audio	Se oye por el monitor	curioso	^USO audio	se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic)
 Audio	Se sigue oyendo tras dormir	manual	-	oírlo
 Energía	Dormir y despertar	manual	-	menú Apple > Reposo, y 0 Xid
 Escritorio	WindowServer en reposo sin gastar CPU ni memoria	corta	^MTL Presentación / WindowServer	-
 Escritorio	Superficies del escritorio (IOSurface) en VRAM	corta	^ACC (IOSurface|Superficies)	-
 Escritorio	Captura de pantalla	manual	-	Mayús+Cmd+3
-Escritorio	Ajedrez, Mapas y Ajustes > Pantallas se abren y se ven bien	curioso	^USO app-(ajedrez|mapas|ajustes)	se le pregunta al usuario
+Escritorio	Ajedrez, Mapas y Ajustes > Pantallas se abren y se ven bien	curioso	^USO app-(ajedrez|mapas|ajustes)	se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic)
 Metal	Cómputo, render y shaders (AIR a NVIDIA)	corta	^AIR (S[0-9]|M[0-9]+ —)	-
 Metal	Mesh, ICB, argument buffers y texturas	corta	^MTL M(11|12|37) 	-
 Metal	Ray tracing (opcional)	corta	^AIR M36	-
@@ -33,7 +33,7 @@ Vulkan	Minecraft con Vulkan	manual	-	jugar y mirar FPS
 Vídeo	Decodificar H.264, HEVC, AV1 y VP9 con Vulkan Video	corta	^VK Vídeo Vulkan	-
 Vídeo	Decodificar H.264 y HEVC con VideoToolbox	corta	^VID VTDecompressionSession	-
 Vídeo	Codificar H.264 y HEVC con VideoToolbox	curioso	^(USO|DURA) carga-videotoolbox	-
-Vídeo	Vídeo en QuickTime, y vídeo y WebGL2 en Brave	curioso	^USO app-(video|navegador)	se le pregunta al usuario
+Vídeo	Vídeo en QuickTime, y vídeo y WebGL2 en Brave	curioso	^USO app-(video|navegador)	se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic)
 CUDA	CUDA por la librería nativa	curioso	^(USO|DURA) carga-cuda	con --cuda
 CUDA	CUDA no mezcla memoria entre procesos	manual	-	cuda_dylib_scrub a solas (necesita media tarjeta)
 CUDA	API completa de CUDA y OptiX	manual	-	tools/tanda/70-cuda.sh, con permiso por arranque

@@ -22,13 +22,13 @@ Generado con `tools/prueba/tabla.sh --md` desde `tools/prueba/afirmaciones.tsv`;
 | Pantalla | Rotación | a mano | a ojo en Ajustes |
 | Pantalla | Desconectar y conectar el HDMI | a mano | tools/pruebas/hdmi.sh |
 | Audio | El puerto de audio HDMI se publica | corta y curioso |  |
-| Audio | Se oye por el monitor | curioso | se le pregunta al usuario |
+| Audio | Se oye por el monitor | curioso | se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic) |
 | Audio | Se sigue oyendo tras dormir | a mano | oírlo |
 | Energía | Dormir y despertar | a mano | menú Apple > Reposo, y 0 Xid |
 | Escritorio | WindowServer en reposo sin gastar CPU ni memoria | corta y curioso |  |
 | Escritorio | Superficies del escritorio (IOSurface) en VRAM | corta y curioso |  |
 | Escritorio | Captura de pantalla | a mano | Mayús+Cmd+3 |
-| Escritorio | Ajedrez, Mapas y Ajustes > Pantallas se abren y se ven bien | curioso | se le pregunta al usuario |
+| Escritorio | Ajedrez, Mapas y Ajustes > Pantallas se abren y se ven bien | curioso | se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic) |
 | Metal | Cómputo, render y shaders (AIR a NVIDIA) | corta y curioso |  |
 | Metal | Mesh, ICB, argument buffers y texturas | corta y curioso |  |
 | Metal | Ray tracing (opcional) | corta y curioso |  |
@@ -44,7 +44,7 @@ Generado con `tools/prueba/tabla.sh --md` desde `tools/prueba/afirmaciones.tsv`;
 | Vídeo | Decodificar H.264, HEVC, AV1 y VP9 con Vulkan Video | corta y curioso |  |
 | Vídeo | Decodificar H.264 y HEVC con VideoToolbox | corta y curioso |  |
 | Vídeo | Codificar H.264 y HEVC con VideoToolbox | curioso |  |
-| Vídeo | Vídeo en QuickTime, y vídeo y WebGL2 en Brave | curioso | se le pregunta al usuario |
+| Vídeo | Vídeo en QuickTime, y vídeo y WebGL2 en Brave | curioso | se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic) |
 | CUDA | CUDA por la librería nativa | curioso | con --cuda |
 | CUDA | CUDA no mezcla memoria entre procesos | a mano | cuda_dylib_scrub a solas (necesita media tarjeta) |
 | CUDA | API completa de CUDA y OptiX | a mano | tools/tanda/70-cuda.sh, con permiso por arranque |
