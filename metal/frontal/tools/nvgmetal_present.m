@@ -449,7 +449,9 @@ static int xproc_child(id<MTLDevice> d, uint32_t sid)
     printf("xproc-child: committed\n");
     fflush(stdout);
     usleep(300000);
+    const CFTimeInterval released = CACurrentMediaTime();   /* the same clock in both processes */
     ev.signaledValue = 1;
+    printf("xproc-child: released %.6f\n", released);
     [cb waitUntilCompleted];
     printf("xproc-child: status %ld\n", (long)cb.status);
     CFRelease(s);
@@ -484,6 +486,7 @@ static void xproc(id<MTLDevice> d, id<MTLCommandQueue> q, const char *self, cons
         [said appendString:[[NSString alloc] initWithData:chunk encoding:NSUTF8StringEncoding] ?: @""];
     }
     const int committed = [said containsString:@"committed"];
+    CFTimeInterval began = 0, ended = 0;
     check(committed, [NSString stringWithFormat:@"xproc: the child committed its write (%@)",
                       [said stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet]]);
     if (committed) {
@@ -491,9 +494,10 @@ static void xproc(id<MTLDevice> d, id<MTLCommandQueue> q, const char *self, cons
         td.usage = MTLTextureUsageShaderRead;
         td.storageMode = MTLStorageModeShared;
         id<MTLTexture> t = [d newTextureWithDescriptor:td iosurface:s plane:0];
-        const CFTimeInterval t0 = CACurrentMediaTime();
+        began = CACurrentMediaTime();
         NSData *got = t ? gpu_read(q, t, 4, @"xproc") : nil;
-        const double ms = (CACurrentMediaTime() - t0) * 1000.0;
+        ended = CACurrentMediaTime();
+        const double ms = (ended - began) * 1000.0;
         long bad = -1;
         for (NSUInteger i = 0; got && i < got.length; i += 4) {
             const uint8_t *px = (const uint8_t *)got.bytes + i;
@@ -501,11 +505,21 @@ static void xproc(id<MTLDevice> d, id<MTLCommandQueue> q, const char *self, cons
         }
         printf("xproc: the read took %.1f ms (the child's write was in flight for ~300 ms)\n", ms);
         check(got && bad < 0, [NSString stringWithFormat:@"xproc: the parent's GPU read sees the child's green (first wrong byte %ld)", bad]);
-        check(ms >= 150.0, [NSString stringWithFormat:@"xproc: the parent's commit waited for the child's write hold (%.1f ms)", ms]);
     }
     [child waitUntilExit];
     NSData *rest = [fh readDataToEndOfFile];
-    if (rest.length) printf("%s", [[NSString alloc] initWithData:rest encoding:NSUTF8StringEncoding].UTF8String ?: "");
+    NSString *tail = [[NSString alloc] initWithData:rest encoding:NSUTF8StringEncoding] ?: @"";
+    printf("%s", tail.UTF8String);
+    /* ordering, not a duration: on a loaded Mac the parent can start late into the hold, and a fixed floor on the wait
+     * then failed with the read correct (reinicio37: 139.5 ms of a 150 ms floor) */
+    const NSRange at = [tail rangeOfString:@"released "];
+    const CFTimeInterval released = at.location == NSNotFound ? 0 : [tail substringFromIndex:NSMaxRange(at)].doubleValue;
+    if (committed) {
+        check(released > 0 && ended >= released,
+              [NSString stringWithFormat:@"xproc: the parent's read ended after the child released its write (%.1f ms after)",
+               (ended - released) * 1000.0]);
+        if (began >= released) printf("xproc: note: the parent started after the release, the wait was not exercised\n");
+    }
     check(child.terminationStatus == 0, [NSString stringWithFormat:@"xproc: the child ended with %d", child.terminationStatus]);
     CFRelease(s);
 }
