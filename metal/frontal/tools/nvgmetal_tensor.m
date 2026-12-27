@@ -4,6 +4,7 @@
  *   nvgmetal_tensor [NVGMetal.bundle]   (none: the installed device) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#import <IOKit/IOKitLib.h>
 #include <math.h>
 #include <stdlib.h>
 #if !defined(__arm64__)
@@ -62,12 +63,20 @@ int main(int argc, char **argv)
 {
     setenv("NVG_METAL4", "1", 1);
     @autoreleasepool {
+        id<MTLDevice> dev = nil;
         if (argc > 1) {
+            /* a device of the given bundle's own class: MTLCreateSystemDefaultDevice would give the installed one */
             NSBundle *bundle = [NSBundle bundleWithPath:@(argv[1])];
             Class c = [bundle load] ? bundle.principalClass : Nil;
             if (!c) { printf("NVGMETAL_TENSOR FAIL: the bundle did not load\n"); return 1; }
+            io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+            dev = [[c alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)svc];
+            IOObjectRelease(svc);
+        } else {
+            dev = MTLCreateSystemDefaultDevice();
         }
-        id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
+        if (!dev) { printf("NVGMETAL_TENSOR FAIL: no device\n"); return 1; }
+        printf("tensor probe: %s\n", argc > 1 ? argv[1] : "installed device");
         NSError *e = nil;
         id<MTL4CommandQueue> q = [dev newMTL4CommandQueue];
         id<MTL4CommandBuffer> cb = [dev newCommandBuffer];
