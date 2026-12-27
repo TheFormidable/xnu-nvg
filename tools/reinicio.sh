@@ -5,13 +5,15 @@
 #   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N
 #        changes into build/N-usb. No sudo, no GPU, nothing is installed.
 #        If NVGVideo changed, its VideoToolbox plug-in goes in too, and BASE keeps the installed one for "vuelta".
+#   tools/reinicio.sh probar N VUELTA   build the test collections of N and VUELTA as the install does (asks sudo's
+#        password; installs nothing, writes nothing on the stick)
 #   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
 #        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
 #        Works from a boot of the internal disk with the OpenCore stick plugged in.
 set -u
 [ "$(id -u)" != 0 ] || { echo "sin sudo delante: el guion lo pide"; exit 2; }
 X=$(cd "$(dirname "$0")/.." && pwd -P); cd "$X" || exit 2
-uso() { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+uso() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 die() { echo; echo "FALLÓ: $*. NO se reinicia. Pega las últimas líneas."; exit 1; }
 compilar() {
   set -euo pipefail
@@ -53,6 +55,19 @@ NVG_EXTRA_KEXTS="$V/EFI/OC/Kexts" bash tools/check_paquete.sh "$T" || die "el pa
 echo "REINICIO PASS $T ($(git rev-parse --short HEAD))"
 echo "Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas build/$N-usb build/independent/metal"
 }
+colecciones() {   # the collections the install would build, test only (root: kmutil skips kexts root does not own)
+  sudo kernel/accel/kext/install_auxkc.sh check "$1/nvga" || die "$1: la colección con NVGAccelerator no enlaza; no se instaló nada"
+  sudo kernel/nvgfb/mac/aux_nvgfb.sh check "$1/nvgfb/NVGFramebuffer.kext" || die "$1: la colección con NVGFramebuffer no enlaza; no se instaló nada"
+}
+probar() {
+  local n
+  for n in "$1" "$2"; do
+    (cd build/$n-usb && shasum -a 256 -c SHA256SUMS >/dev/null) || die "build/$n-usb no coincide con su SHA256SUMS"
+    bash tools/check_paquete.sh build/$n-usb || die "$n no pasa check_paquete"
+    colecciones build/$n-usb
+  done
+  echo; echo "PRUEBA PASS: $1 y $2 (la vuelta) enlazan en este Mac. No se instaló nada."
+}
 instalar() {
   NUEVO=${1:?N}; VUELTA=${2:?VUELTA}; shift 2
   N=$NUEVO; PAN=; SAF=; SAFMSG=; REC=
@@ -93,6 +108,8 @@ rm -f "$T"
 R=$HOME/xnu-nvg-work/efi-respaldo/$(date +%Y%m%d-%H%M%S); mkdir -p "$R" && cp -R "$V/EFI" "$R/" || die "no pude copiar la EFI al disco"
 diff <(sums) <(cd "$R/EFI" && find . -type f ! -name '._*' -exec shasum -a 256 {} + | LC_ALL=C sort -k 2) >/dev/null || die "la copia de la EFI no coincide"
 echo "Copia de la EFI de la USB en $R/EFI"
+echo "Probando las colecciones de arranque antes de tocar nada..."
+colecciones $B
 echo "Instalando $N. No lo cortes."
 sudo tools/tanda_final.sh instalar $B || die "tanda_final"
 AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda"); [ -d $B/hda ] && AU=(--hda "$B/hda")
@@ -173,6 +190,7 @@ sudo shutdown -r now
 }
 case "${1:-}" in
   compilar) shift; [ $# = 3 ] || uso; compilar "$@" ;;
+  probar) shift; [ $# = 2 ] || uso; probar "$@" ;;
   instalar) shift; [ $# -ge 2 ] || uso; instalar "$@" ;;
   *) uso ;;
 esac

@@ -38,7 +38,7 @@ def main():
     table, spec, out = sys.argv[1:4]
     kcdir = sys.argv[sys.argv.index('--kc') + 1] if '--kc' in sys.argv else '/System/Library/KernelCollections'
     t, w = json.load(open(table)), json.load(open(spec))
-    v, funcs = kcv(), {}
+    v, funcs, exported = kcv(), {}, set()
     for tag, (kc_file, bundle) in BUNDLES.items():
         path = os.path.join(kcdir, kc_file)
         want = t['system_kc_sha256' if kc_file.startswith('System') else 'boot_kc_sha256']
@@ -47,6 +47,7 @@ def main():
         k = v.KC(path)
         syms = k.entry_symbols(bundle)
         addrs = sorted({a for _, a in syms})
+        exported |= {(tag, n) for n, _ in k.entry_symbols(bundle, exported=True)}
         for name, a in syms:
             later = [x for x in addrs if x > a]
             if later and k.fo(a) is not None:
@@ -56,6 +57,8 @@ def main():
         code = funcs.get((tag, sym))
         if code is None:
             raise SystemExit('%s: no function %s' % (what, sym))
+        if (tag, sym) not in exported:   # the kext takes its address: an unexported one does not link (27-dic)
+            raise SystemExit('%s: %s is not exported, choose an exported function that shows the offset' % (what, sym))
         if insn is None:
             need, window = code, len(code)
         else:
