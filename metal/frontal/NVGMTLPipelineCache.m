@@ -8,6 +8,7 @@
  * is exactly the output of the same compile (nvg_shader_cache.h: key and identity), so nothing is assumed: on any
  * doubt (another NVGMetal build, other templates, another driver, a damaged file) it is a miss and the stage is
  * compiled. The pipeline itself (S3 keys, VkPipeline) is still made at every creation, from the cached NVuc. */
+#include <stdatomic.h>
 #import "NVGMTLInternal.h"
 #import "NVGMTLPipelineCache.h"
 #import <objc/runtime.h>
@@ -126,6 +127,20 @@ static NSString *recipes_path(void)
 /* the app's own compiles go first: after each recipe the lock is left free for a moment */
 static void warm_lock(void) { NVGMTLCompileLock(); }
 static void warm_unlock(void) { NVGMTLCompileUnlock(); usleep(1000); }
+/* exit() must not tear the compiler down under the warm-up: it stops after the recipe in hand and the exit waits for it */
+static atomic_bool warm_exiting;
+static dispatch_group_t warm_group;
+static void warm_exit(void)
+{
+    atomic_store(&warm_exiting, true);
+    dispatch_group_wait(warm_group, dispatch_time(DISPATCH_TIME_NOW, 10 * (int64_t)NSEC_PER_SEC));
+}
+static int warm_stop(void *ctx)
+{
+    /* again once the first translation has built the compiler's lazy statics: the last registered handler runs first */
+    if ((*(unsigned *)ctx)++ == 1) atexit(warm_exit);
+    return atomic_load(&warm_exiting);
+}
 void NVGMTLRecipesStart(id device, struct nvg_shader *shader)
 {
     static dispatch_once_t once;
@@ -139,11 +154,14 @@ void NVGMTLRecipesStart(id device, struct nvg_shader *shader)
     if (!recipes) return;
     nvg_shader_on_compiled(shader, nvg_recipes_note, recipes);
     if (!nvg_recipes_count(recipes)) return;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    static dispatch_once_t at_exit;
+    dispatch_once(&at_exit, ^{ warm_group = dispatch_group_create(); atexit(warm_exit); });
+    dispatch_group_async(warm_group, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         id keep = device;   /* the shader is the device's: it stays until the warm-up is done */
         const uint64_t t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         struct nvg_recipes_warm_stats st;
-        if (nvg_recipes_warm(path.fileSystemRepresentation, shader, warm_lock, warm_unlock, NULL, NULL, &st))
+        unsigned seen = 0;
+        if (nvg_recipes_warm(path.fileSystemRepresentation, shader, warm_lock, warm_unlock, warm_stop, &seen, &st))
             NVGMTLLog("pipeline recipes: %s cannot be read", path.UTF8String);
         else
             NVGMTLLog("pipeline recipes: %u of %u ready in %.0f ms (%u refused, %u of another build)", st.done, st.recipes,
