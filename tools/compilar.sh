@@ -33,6 +33,10 @@ step() {   # name command...: log to build/compilar-logs/name.log, with a line e
   else kill "$hb" 2>/dev/null; wait "$hb" 2>/dev/null || true; tail -n 25 "$L/$n.log"; echo "COMPILAR FAIL en $n (registro: $L/$n.log)"; exit 1; fi
 }
 have() { command -v "$1" >/dev/null 2>&1; }
+# the userspace must load on both macOS the package installs on (15.8.3 and 26.7.5), whatever Mac builds it
+export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-15.0}
+# one accelerator for both: the 24H241 layer, which loads on 25G450 once the layout guard has compared all of it
+export NVGA_IOFAM=${NVGA_IOFAM:-24H241}
 
 [ "$(uname -s)-$(uname -m)" = Darwin-x86_64 ] || { echo "COMPILAR FAIL: hace falta un Mac Intel (o un runner macOS x86_64)"; exit 2; }
 [ "$(id -u)" != 0 ] || { echo "COMPILAR FAIL: sin sudo (lo pide solo cuando instala herramientas)"; exit 2; }

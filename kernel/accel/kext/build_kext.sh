@@ -48,7 +48,15 @@ for f in "$A/interop/iofam2-$IOFAM.json" "$X/gen/iofam2_$IOFAM.h" "$X/gen/iofam2
   [ -s "$f" ] || die "family layer $IOFAM: missing $f"
 done
 # The witnesses of the raw offsets (tools/gen_witness.py), where the table's build had its collections to take them from.
-[ -s "$X/gen/witness_$IOFAM.h" ] && CXX+=("-DNVGA_WITNESS_HEADER=\"gen/witness_$IOFAM.h\"")
+# Witnesses are facts about offsets, so another build's serve a table that says the same slot for slot (24H241's with
+# 25G450's): the binary built for one then proves itself on the other.
+for w in "$X/gen/witness_$IOFAM.h" "$X"/gen/witness_*.h; do
+  [ -s "$w" ] || continue
+  B=${w##*/witness_}; B=${B%.h}
+  if [ "$B" = "$IOFAM" ] || python3 -I "$A/tools/compare_tables.py" "$A/interop/iofam2-$IOFAM.json" "$A/interop/iofam2-$B.json" --strict >/dev/null; then
+    CXX+=("-DNVGA_WITNESS_HEADER=\"gen/witness_$B.h\""); break
+  fi
+done
 CXX+=("-DNVGA_IOFAM_HEADER=\"gen/iofam2_$IOFAM.h\"" "-DNVGA_IOFAM_FIELDS_HEADER=\"gen/iofam2_${IOFAM}_fields.h\"" "-DNVGA_EXPECTED_RM_VERSION=\"$VER\"")
 say "family layer: $IOFAM"
 rm -rf "$O/obj"; mkdir -p "$O/obj"
