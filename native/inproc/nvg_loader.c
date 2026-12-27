@@ -1028,9 +1028,9 @@ static int windowserver_dropped(void) { return 0; }
 
 static int load(void) {
     if (locate()) return -1;
-    /* B6: Apple's own platform processes as root too (loginwindow; native/nvg_root.h) */
-    if ((geteuid() == 0 && !nvg_root_apple_platform()) || (getuid() == 0 && geteuid() != 0 && !windowserver_dropped()))
-        REFUSE("refusing to host the vendor closure as root (only Apple's platform processes may)");
+    /* B6: Apple's own platform processes as root too (loginwindow), and the fan helper (native/nvg_root.h) */
+    if (nvg_root_refused() || (getuid() == 0 && geteuid() != 0 && !windowserver_dropped()))
+        REFUSE("refusing to host the vendor closure as root (only Apple's platform processes and the fan helper may)");
     if (sysconf(_SC_PAGESIZE) != PAGE) REFUSE("page size");
     if (parse_manifest(g_manifest, -1)) return -1;
     char here[PATH_MAX]; Dl_info info;
