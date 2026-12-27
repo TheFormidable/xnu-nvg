@@ -12,7 +12,7 @@ Base instalada: **reinicio37** (desde `214a3921`, instalada el 26-dic con `xnvg 
 - 0 Xid. Repetidos los 9 fallos de la dura de reinicio36 (repetición corta, 7 min): **todos PASS** (metal-render, compute, texturas, tile, video-vulkan, opengl, CUDA, estabilidad, VRAM llena sin datos erróneos).
 - El FAIL de tiempo en `metal-presentacion` era de la prueba: ahora comprueba el orden (`09bacdb2`), 3/3 bien.
 - Isaac: cursor y audio HDMI bien.
-- Antes de publicar: el rediseño de la prueba del release (como la usaría un usuario nuevo y curioso, sin pasadas largas).
+- Antes de publicar: `tools/prueba/curioso.sh --cuda` con Isaac (~12 min, `4bb3c36`; `--solo-fallos` repite solo lo que falló). La dura de 2 h es opcional.
 
 ## Probado sobre reinicio36 (26-dic, `k1-results/reinicio36-post` y `reinicio36-dura`)
 
