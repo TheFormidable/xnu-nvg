@@ -5,7 +5,7 @@ Base instalada: **reinicio37** (desde `214a3921`, instalada el 26-dic con `xnvg 
 ## Probado sobre reinicio37 (27-dic, `k1-results/reinicio37-post`)
 
 - 0 Xid. Repetidos los 9 fallos de la dura de reinicio36 (repetición corta, 7 min): **todos PASS** (metal-render, compute, texturas, tile, video-vulkan, opengl, CUDA, estabilidad, VRAM llena sin datos erróneos).
-- 1 FAIL de tiempo en `metal-presentacion` (xproc esperó 139,5 ms, exige 150; datos correctos).
+- El FAIL de tiempo en `metal-presentacion` era de la prueba: ahora comprueba el orden (`09bacdb2`), 3/3 bien.
 - Isaac: cursor y audio HDMI bien.
 - Antes de publicar: el rediseño de la prueba del release (como la usaría un usuario nuevo y curioso, sin pasadas largas).
 
