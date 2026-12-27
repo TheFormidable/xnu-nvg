@@ -1,0 +1,10 @@
+macOS 26.7.5 (25G450), paquete tahoe2, 27-dic. Solo lectura.
+RESULTADO: el dispositivo de salida NO existe (SPAudioDataType sin dispositivos).
+Eslabón que falla: macOS 26 no trae AppleHDA.kext (ni AppleHDAController ni IOHDAFamily). NMHDA parchea AppleHDAController, así que no tiene qué parchear.
+Prueba:
+- ls /System/Library/Extensions/AppleHDA.kext: no existe; solo AppleGFXHDA.kext, cuyos IOPCIMatch son AMD/Intel (nada 10de).
+- sysctl debug.nmhda: "waiting for AppleHDAController | could not find AppleHDAController probe..."
+- debug.nmhda_on=1: ENXIO ("Device not configured"); xnvg-audio.log 03:14 y 04:12.
+- HDAU@0,1 (10de:22ec, 040300) publicado y sin driver.
+- El lado del framebuffer está bien: nvg-audio "HDMI:audio eld=36 sad=1 name=MSI MP242L".
+- NMHDA, Lilu 1.7.3 y AppleALC 1.9.9 cargan: no hay bloqueo de kext.
