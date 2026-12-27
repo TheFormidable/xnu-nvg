@@ -600,6 +600,14 @@ static int optional_load(unsigned id) {
             note("guest SANDBOX_RUNTIME %s", er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
         }
     }
+    if (OSPEC[k].id == 32u) {
+        /* Reposo (Isaac, 27-dic): CUDA_DISABLE_PERF_BOOST=1 is NVIDIA's own libcuda switch (driver 580 on). libcuda then
+         * holds no BOOST_TO_MAX while a context lives, so an idle CUDA process lets the card drop its clocks; under load
+         * the RM raises them as usual. A host value wins: CUDA_DISABLE_PERF_BOOST=0 is NVIDIA's default, boost held. */
+        int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+        int er = envdef ? envdef("CUDA_DISABLE_PERF_BOOST", "1") : -1;
+        note("guest CUDA_DISABLE_PERF_BOOST %s", getenv("CUDA_DISABLE_PERF_BOOST") ? "kept from the host environment" : er == 0 || er == 17 ? "=1: no CUDA boost held at idle" : "default refused");
+    }
     if (OSPEC[k].id == 35u) {
         /* __NGX_DISABLE_UPDATER=1, guest-only: NGX core would otherwise fork/execvp nvidia-ngx-updater (an OTA download
          * of model snippets), which this driver does not ship. Snippets come only from the pinned files in the driver root. */
