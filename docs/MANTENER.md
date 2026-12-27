@@ -38,7 +38,9 @@ una y con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
 
 ## Probar con tarjeta
 
-`tools/prueba/corta.sh` (~5 min) y `tools/prueba/dura.sh` (2 h). La tabla [PRUEBAS.md](PRUEBAS.md) se genera desde
+`tools/prueba/corta.sh` (~5 min) y, antes de publicar, `tools/prueba/curioso.sh` (~12 min: cada característica como la
+probaría un usuario nuevo; abre apps y pregunta qué ves; `--solo-fallos` repite solo lo que falló). `tools/prueba/dura.sh`
+(2 h) es opcional. La tabla [PRUEBAS.md](PRUEBAS.md) se genera desde
 `tools/prueba/afirmaciones.tsv`: no se edita a mano.
 
 ## Reglas

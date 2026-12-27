@@ -3,7 +3,7 @@ name: Prueba del release (compila en macOS)
 on:
   workflow_dispatch:
   push:
-    paths: ['tools/prueba/**', 'tools/tanda/sondas/**', 'metal/video/gpu/**', 'native/wsi/*probe.m', 'metal/frontal/tools/**', 'tools/pixeles/*.m', .github/workflows/prueba-macos.yml]
+    paths: ['tools/prueba/**', 'tools/tanda/sondas/**', 'metal/video/gpu/**', 'native/wsi/*probe.m', 'metal/frontal/tools/**', 'tools/pixeles/*.m', tools/pruebas/modos.c, .github/workflows/prueba-macos.yml]
 permissions:
   contents: read
 jobs:

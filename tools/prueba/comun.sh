@@ -25,8 +25,12 @@ soltar() { [ -z "$CERROJO" ] || rm -rf "$CERROJO"; CERROJO=; }
 # the probes: the package brings them built (tools/prueba/bin); in a checkout they are built once
 binarios() {
   if [ -z "${NVG_PRUEBA_BIN:-}" ]; then
-    [ -x "$PRUEBA/bin/carga_vk" ] || bash "$PRUEBA/compilar.sh" || return 1
-    NVG_PRUEBA_BIN=$PRUEBA/bin
+    # a checkout without its own build uses the installed package's programs
+    local l; NVG_PRUEBA_BIN=$PRUEBA/bin
+    if [ ! -x "$PRUEBA/bin/carga_vk" ] && ! bash "$PRUEBA/compilar.sh"; then
+      l=$(readlink /usr/local/bin/xnvg 2>/dev/null) && [ -x "$(dirname "$l")/prueba/bin/carga_vk" ] || return 1
+      NVG_PRUEBA_BIN=$(dirname "$l")/prueba/bin
+    fi
   fi
   export NVG_PRUEBA_BIN NVG_TANDA_PROBES=${NVG_TANDA_PROBES:-$NVG_PRUEBA_BIN}
 }
@@ -35,3 +39,5 @@ ronda() { perl -e '$t=shift; $p=fork; if (!$p) { setpgrp(0,0); exec @ARGV; exit 
   $SIG{ALRM}=sub { kill "KILL", -$p; exit 142 }; $SIG{TERM}=$SIG{INT}=sub { kill "KILL", -$p; exit 143 };
   alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"; }
 limite() { local l; l=$(sed -n 's/^# limite: \([0-9]*\).*/\1/p' "$1" | head -1); echo "${l:-600}"; }
+# why a round failed, in one line, from its output
+motivo_de() { { grep -aE '(^|_[A-Z]+ )FAIL' "$1" | head -2; grep -av '^NVG_' "$1" | tail -1; } | head -2 | tr '\n' ';' | cut -c1-200; }

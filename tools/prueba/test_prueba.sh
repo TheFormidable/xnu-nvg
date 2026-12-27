@@ -167,6 +167,74 @@ vt() { env_p NVG_PRUEBA_BIN="$T/vt/bin" NVGMETAL_BUNDLE="$T/vt/bundle" bash "$X/
 reset; out=$(vt); rc=$?; [ $rc = 0 ] && ok "videotoolbox: enough frames for vtenc" || mal "videotoolbox: enough frames for vtenc ($rc)" "$out"
 : > "$T/vt/roto"; out=$(vt); has "videotoolbox: a failed encode says why" '^FAIL codificar avc1: key frames at 0.*decoded [0-9]+ of [0-9]+.*PSNR' "$out"
 
+# --- curioso.sh: what a new, curious user does with each feature, hard but short
+mk open '[ ! -f '"$T"'/noapp ] || { case "$*" in *"$(cat '"$T"'/noapp)"*) exit 1;; esac; }; echo "$*" >> '"$T"'/abiertas'
+mk pgrep 'case "$*" in *WindowServer*) cat '"$T"'/ws;; *Chess*) [ ! -f '"$T"'/ajedrez_antes ] || echo 7; grep -q Chess '"$T"'/abiertas 2>/dev/null && echo 8;; *) echo 9;; esac'
+mk pkill 'echo "$*" >> '"$T"'/cerradas'
+mk afplay 'exit 0'
+printf '#!/bin/sh\ncase "$1" in estado) echo "GPU OK";; informe) f=%s/informe.txt; cat %s/informe.in > "$f"; echo "OK informe en $f (revísalo antes de enviarlo)";; esac\n' "$T" "$T" > "$T/xnvg"
+printf '#!/bin/sh\necho "PASS 4 modos y vuelta a 1920x1080 @99"\n' > "$T/modos"; chmod +x "$T/modos"
+cur_reset() { reset; rm -f "$T/abiertas" "$T/cerradas" "$T/noapp" "$T/ajedrez_antes"; rm -rf "$T/crash"; mkdir -p "$T/crash"; echo "todo limpio" > "$T/informe.in"; }
+curioso() { env_p USER=pepito NVG_XNVG="$T/xnvg" NVG_CRASH_DIR="$T/crash" NVG_CURIOSO_REPOSO=0 NVG_CURIOSO_VECES=2 NVG_CURIOSO_APP=0 NVG_CURIOSO_AVISO=0 NVG_CURIOSO_CORTE=1 bash "$P/curioso.sh" "$@" 2>&1; }
+base_c() { mk_c 10-vram 'sleep 3'; add_c 20-metal-render "${1:-exit 0}"; add_c 30-vulkan 'exit 0'; add_c 50-opengl 'exit 0'; }
+si() { printf 's\ns\ns\ns\ns\ns\n'; }
+
+cur_reset; base_c; out=$(si | curioso "$T/u1"); rc=$?
+has "curioso: apt" '^VEREDICTO: APTO' "$out"; [ $rc = 0 ] && ok "curioso: rc 0" || mal "curioso: rc 0 ($rc)" "$out"
+has "curioso: includes the quick test" '^CHECK PASS RMP enlace' "$(cat "$T/u1/checks.txt")"
+has "curioso: each load once" '^CHECK PASS USO carga-vulkan' "$out"
+has "curioso: force-closing apps" '^CHECK PASS USO cierre-forzado — .*1 a medio trabajo' "$out"
+has "curioso: several at once" '^CHECK PASS USO varias-a-la-vez' "$out"
+has "curioso: open and close" '^CHECK PASS USO abrir-y-cerrar' "$out"
+has "curioso: screen modes" '^CHECK PASS USO pantalla-modos — 4 modos' "$out"
+has "curioso: sound asked" '^CHECK PASS USO audio' "$out"
+has "curioso: apps asked" '^CHECK PASS USO app-ajedrez' "$out"
+has "curioso: report without personal data" '^CHECK PASS USO informe' "$out"
+has "curioso: stability" '^CHECK PASS USO estabilidad' "$out"
+has "curioso: closes what it opened" 'Chess' "$(cat "$T/cerradas")"
+[ -d "$T/home/xnu-nvg-work/.gpu-lock" ] && mal "curioso: lock released" || ok "curioso: lock released"
+
+cur_reset; base_c; out=$(printf 'n\n' | curioso "$T/u2"); rc=$?
+has "curioso: a no is a fail" '^CHECK FAIL USO audio' "$out"
+has "curioso: no answer is not verified" '^CHECK SKIP USO app-ajedrez — no verificado' "$out"; [ $rc != 0 ] && ok "curioso: rc != 0" || mal "curioso: rc != 0"
+
+cur_reset; base_c; : > "$T/ajedrez_antes"; echo Maps > "$T/noapp"; out=$(si | curioso "$T/u3")
+hasnt "curioso: an app that was open stays open" 'Chess' "$(cat "$T/cerradas" 2>/dev/null)"
+has "curioso: an app that is not there is skipped" '^CHECK SKIP USO app-mapas' "$out"
+
+cur_reset; base_c; mk open 'echo "$*" >> '"$T"'/abiertas; case "$*" in *Chess*) sleep 1; : > '"$T"'/crash/Chess-1.ips;; esac'; out=$(si | curioso "$T/u4")
+has "curioso: an app that crashes fails" '^CHECK FAIL USO app-ajedrez — .*Chess-1.ips' "$out"
+mk open '[ ! -f '"$T"'/noapp ] || { case "$*" in *"$(cat '"$T"'/noapp)"*) exit 1;; esac; }; echo "$*" >> '"$T"'/abiertas'
+
+cur_reset; base_c 'echo "FAIL pixel"; exit 1'; out=$(curioso --sin-apps "$T/u5" </dev/null); rc=$?
+has "curioso: a failing feature" '^CHECK FAIL USO carga-metal-render — .*FAIL pixel' "$out"; has "curioso: not apt" '^VEREDICTO: NO APTO' "$out"
+[ ! -e "$T/abiertas" ] && ok "curioso: --sin-apps opens nothing" || mal "curioso: --sin-apps opens nothing"
+
+cur_reset; base_c; echo "usuario pepito" > "$T/informe.in"; out=$(si | curioso "$T/u6")
+has "curioso: the user name in the report fails" '^CHECK FAIL USO informe' "$out"
+
+cur_reset; base_c; add_c 20-metal-render 'echo 2 > '"$T"'/xid'; add_c 30-vulkan ': > '"$T"'/despues'; rm -f "$T/despues"
+out=$(si | curioso "$T/u7"); has "curioso: a new Xid stops everything" '^CHECK FAIL USO estabilidad — .*Xid' "$out"
+[ ! -e "$T/despues" ] && [ ! -e "$T/abiertas" ] && ok "curioso: no more GPU after the Xid" || mal "curioso: no more GPU after the Xid" "$out"
+
+# the card stays full only after the round that is killed (the second one)
+cur_reset; base_c; rm -f "$T/v2"; add_c 10-vram '[ -f '"$T"'/v2 ] && echo 9000 > '"$T"'/vram; : > '"$T"'/v2; sleep 3'; out=$(curioso --sin-apps "$T/u8" </dev/null)
+has "curioso: memory not given back after a force-close" '^CHECK FAIL USO cierre-forzado — .*1024 -> 9000' "$out"
+
+# only what failed last time
+cur_reset; base_c 'echo "FAIL pixel"; exit 1'; curioso --sin-apps "$T/u9" </dev/null >/dev/null
+add_c 20-metal-render 'exit 0'; rm -f "$T/abiertas"
+out=$(curioso --solo-fallos "$T/u10" </dev/null); rc=$?
+has "solo-fallos: repeats what failed" '^CHECK PASS USO carga-metal-render' "$out"
+hasnt "solo-fallos: and nothing else" 'USO (carga-vulkan|carga-opengl|carga-vram|varias|audio|informe)' "$out"
+hasnt "solo-fallos: not the quick test" 'lo básico' "$out"; hasnt "solo-fallos: no apps" 'USO app-' "$out"
+cur_reset; base_c; curioso --sin-apps "$T/u11" </dev/null >/dev/null
+out=$(curioso --solo-fallos "$T/u12" </dev/null); has "solo-fallos: nothing failed" 'nada falló' "$out"
+
+# llena.sh --rapida: only the three probes together
+reset; cuatro; out=$(env_p bash "$P/llena.sh" --rapida --segundos 2 "$T/l8" 2>&1)
+has "llena --rapida: passes" '^CHECK PASS DURA vram-llena' "$out"; [ ! -e "$T/l8/sola-metal-render" ] && ok "llena --rapida: one phase" || mal "llena --rapida: one phase"
+
 # --- tabla: what we claim against its result
 printf 'RMP\tEnlace PCIe\tcorta\t^RMP enlace\t-\nFBR\tGamma\tcorta\t^FBR Gamma\t-\nFBR\tAudio\tmanual\t-\toír el monitor\nMTL\tSparse\tsin-prueba\t-\t-\nVK\tHiDPI\tno-verificado\t-\t-\nVID\tVideo\tcorta\t^VID \t-\n' > "$T/a.tsv"
 printf 'CHECK PASS RMP enlace — ok\nCHECK SKIP FBR Gamma — nada\nCHECK PASS VID a — ok\nCHECK FAIL VID b — mal\n' > "$T/checks.txt"
@@ -178,13 +246,13 @@ has "tabla: unverifiable" 'NO VERIFICADO.*HiDPI' "$out"; has "tabla: a FAIL wins
 
 # the real claim list: well formed, its document current, and every quick claim answered by a real run
 A=$P/afirmaciones.tsv
-awk -F'\t' '/^#/ || !NF {next} NF != 5 || $3 !~ /^(corta|dura|manual|sin-prueba|no-verificado)$/ {print NR": "$0; b=1} END {exit b}' "$A" \
+awk -F'\t' '/^#/ || !NF {next} NF != 5 || $3 !~ /^(corta|curioso|dura|manual|sin-prueba|no-verificado)$/ {print NR": "$0; b=1} END {exit b}' "$A" \
   && ok "afirmaciones: format" || mal "afirmaciones: format"
 [ "$(bash "$P/tabla.sh" --md)" = "$(cat "$X/docs/PRUEBAS.md" 2>/dev/null)" ] && ok "docs/PRUEBAS.md is current" \
   || mal "docs/PRUEBAS.md is stale: tools/prueba/tabla.sh --md > docs/PRUEBAS.md"
 # every pattern names a line some check really prints: a real run of 24-dic plus the checks added since
 cat "$X/k1-results/tanda-20261224-164152/checks.txt" "$P/testdata/checks-nuevos.txt" > "$T/reales.txt"
-huerfanas=$(awk -F'\t' '/^#/ || !NF {next} $3 == "corta" || $3 == "dura" {print $4}' "$A" | while IFS= read -r re; do
+huerfanas=$(awk -F'\t' '/^#/ || !NF {next} $3 == "corta" || $3 == "curioso" || $3 == "dura" {print $4}' "$A" | while IFS= read -r re; do
   sed -E 's/^CHECK [A-Z]+ //' "$T/reales.txt" | grep -qE -- "$re" || echo "$re"; done)
 [ -z "$huerfanas" ] && ok "afirmaciones: no orphan pattern" || mal "afirmaciones: patterns with no check" "$huerfanas"
 

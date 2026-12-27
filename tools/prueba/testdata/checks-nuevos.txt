@@ -10,3 +10,11 @@ CHECK PASS DURA carga-recuperar — dura.sh
 CHECK PASS DURA estabilidad — dura.sh
 CHECK PASS DURA memoria — dura.sh
 CHECK PASS MTL Recuperación armada en el escritorio — tools/tanda/63-recuperacion.sh
+CHECK PASS USO app-ajedrez — visto por el usuario
+CHECK PASS USO app-video — visto por el usuario
+CHECK PASS USO audio — visto por el usuario
+CHECK PASS USO pantalla-modos — 4 modos y vuelta a 1920x1080 @99
+CHECK PASS USO cierre-forzado — 5 apps cerradas
+CHECK PASS USO varias-a-la-vez — 6 a la vez, todas bien
+CHECK PASS USO abrir-y-cerrar — 30 aperturas
+CHECK PASS USO informe — sin usuario ni número de serie

@@ -1,14 +1,14 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# tools/prueba/llena.sh [--segundos N] [OUT]: the card nearly full (85 %) while the Metal probes of textures, render and
+# tools/prueba/llena.sh [--segundos N] [--rapida] [OUT] (--rapida: only the three probes at once): the card nearly full (85 %) while the Metal probes of textures, render and
 # tile run (reinicio36: wrong data in all three). Each probe alone with the fill, then the same with NVG_VRAM_GATE=0, then the
 # three at once, with and without it. Every failed round is kept whole. Running out of memory is allowed; wrong data, a crash or a hang
 # is not. It can make the Mac slow: save your work first. About N seconds (300) plus the time to fill the card.
 set -u
 . "$(dirname "$0")/comun.sh"
-SEG=300; O=
+SEG=300; O=; RAPIDA=0
 while [ $# -gt 0 ]; do
-  case $1 in --segundos) SEG=${2:?}; shift ;; -*) sed -n '3,6p' "$0"; exit 2 ;; *) O=$1 ;; esac; shift
+  case $1 in --segundos) SEG=${2:?}; shift ;; --rapida) RAPIDA=1 ;; -*) sed -n '3,6p' "$0"; exit 2 ;; *) O=$1 ;; esac; shift
 done
 CARGAS=${NVG_CARGAS_DIR:-$PRUEBA/cargas}; PASO=${NVG_DURA_PASO:-5}; ESPERA=${NVG_LLENA_ESPERA:-15}
 SONDAS="metal-texturas metal-render metal-tile"
@@ -88,11 +88,13 @@ fase() {   # name, seconds, probes...
   vigilar "$f"; fin_fase
 }
 una=$(( SEG / 5 > 0 ? SEG / 5 : 1 ))
+if [ $RAPIDA = 1 ]; then fase juntas "$SEG" "${hay[@]}"; else
 for n in "${hay[@]}"; do fase "sola-$n" "$una" "$n"; done
 # the same without the brake, one at a time: wrong with it and right without it points at the images in system memory
 export NVG_VRAM_GATE=0; for n in "${hay[@]}"; do fase "sola-sin-freno-$n" "$una" "$n"; done; unset NVG_VRAM_GATE
 fase juntas $(( 2 * una )) "${hay[@]}"
 export NVG_VRAM_GATE=0; fase juntas-sin-freno "$una" "${hay[@]}"; unset NVG_VRAM_GATE
+fi
 # NVGMetal's own lines (what was SPILLED or refused)
 if command -v log >/dev/null 2>&1; then perl -e 'alarm 120; exec @ARGV' log show --start "$t0" --style compact --predicate 'eventMessage CONTAINS "NVGMetal:"' > "$O/nvgmetal.log" 2>/dev/null; fi
 

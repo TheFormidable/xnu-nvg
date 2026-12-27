@@ -15,14 +15,15 @@ Generado con `tools/prueba/tabla.sh --md` desde `tools/prueba/afirmaciones.tsv`;
 | Prueba | Orden | Para quién |
 |---|---|---|
 | Corta (unos 5 min) | `tools/prueba/corta.sh` (o `sudo xnvg comprobar`) | cualquier usuario |
-| Dura (2 h y las comprobaciones) | `tools/prueba/dura.sh` | antes de publicar; puede colgar el equipo |
+| Usuario curioso (unos 12 min) | `tools/prueba/curioso.sh` | antes de publicar; abre apps y pregunta qué ves |
+| Dura (2 h) | `tools/prueba/dura.sh` | opcional; puede dejar el equipo sin usar |
 
 | Área | Lo que decimos | Lo prueba | Nota |
 |---|---|---|---|
 MD
-  filas | awk -F'\t' 'BEGIN { m["corta"] = "corta y dura"; m["dura"] = "dura"; m["manual"] = "a mano"; m["sin-prueba"] = "**sin prueba**"; m["no-verificado"] = "no verificado" }
+  filas | awk -F'\t' 'BEGIN { m["corta"] = "corta y curioso"; m["curioso"] = "curioso"; m["dura"] = "dura (opcional)"; m["manual"] = "a mano"; m["sin-prueba"] = "**sin prueba**"; m["no-verificado"] = "no verificado" }
     { printf "| %s | %s | %s | %s |\n", $1, $2, m[$3], ($5 == "-" ? "" : $5) }'
-  printf '\nAutomáticas: %s. A mano: %s. Sin prueba: %s. No verificado: %s.\n' $(( $(cuenta corta) + $(cuenta dura) )) "$(cuenta manual)" "$(cuenta sin-prueba)" "$(cuenta no-verificado)"
+  printf '\nAutomáticas: %s. A mano: %s. Sin prueba: %s. No verificado: %s.\n' $(( $(cuenta corta) + $(cuenta curioso) + $(cuenta dura) )) "$(cuenta manual)" "$(cuenta sin-prueba)" "$(cuenta no-verificado)"
   exit 0
 fi
 [ $# -gt 0 ] || { echo "uso: tabla.sh checks.txt... | --md"; exit 2; }

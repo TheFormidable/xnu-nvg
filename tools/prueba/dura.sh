@@ -51,7 +51,6 @@ comprobaciones() {   # label, folder
 comprobaciones antes 1-antes
 
 # --- the loads. A load is one script: exit 0 = a good round, 2 = not available here, else a failure. "# limite: S" = its limit
-motivo_de() { { grep -aE '(^|_[A-Z]+ )FAIL' "$1" | head -2; grep -av '^NVG_' "$1" | tail -1; } | head -2 | tr '\n' ';' | cut -c1-200; }
 # the most card memory in use while a load runs alone: what it will need next to the others
 pico() { local m=0 v; while kill -0 $$ 2>/dev/null; do v=$(vram_mb); [ "${v:-0}" -le "$m" ] || { m=$v; echo "$m" > "$1"; }; sleep "${NVG_DURA_MUESTRA:-1}"; done; }
 activas=(); suma=0

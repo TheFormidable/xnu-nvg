@@ -48,7 +48,7 @@ High10. La larga (2 horas, dice APTO o NO APTO; puede dejar el Mac lento o colga
 sudo xnvg comprobar
 ```
 
-La larga, desde el repositorio: `tools/prueba/dura.sh` (con `--cuda` añade CUDA). Qué se afirma y con qué prueba: [PRUEBAS.md](PRUEBAS.md).
+Desde el repositorio: `tools/prueba/curioso.sh` (unos 12 min, abre apps y pregunta qué ves) y, opcional, `tools/prueba/dura.sh` (2 h); `--cuda` añade CUDA. Qué se afirma y con qué prueba: [PRUEBAS.md](PRUEBAS.md).
 
 ## 5. Volver atrás
 
