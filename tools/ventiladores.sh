@@ -32,6 +32,7 @@ main() {
   out() { printf '%s\n' "$*"; printf '%s\n' "$*" >>"$f"; }
   num() { printf '%s' "$j" | sed -n "s/.*\"$1\":\(-*[0-9][0-9]*\).*/\1/p"; }
   out "# macOS $(sw_vers -productVersion 2>/dev/null) $(sw_vers -buildVersion 2>/dev/null); registro: $f"
+  out "# referencia en Windows en reposo, monitor encendido (27-dic): P5, unos 12 W; picos breves P0 de 34 a 48 W"
   if [ -z "${NVG_SIN_NOCHE:-}" ]; then
     echo "Recogiendo lo de las últimas 48 h (puede tardar unos minutos)..."
     noche </dev/null >"${f%.log}-noche.txt" 2>&1; out "# últimas 48 h: ${f%.log}-noche.txt"
