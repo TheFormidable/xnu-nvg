@@ -6,6 +6,15 @@ Pendiente de entrar (rama; userland y el kext NVGAccelerator):
 - air2nvvm: `rint` y `round` en vértices (también `pack_unorm4x8`/`snorm`/`10a2`) se escriben sobre `trunc`: el compilador de NVIDIA no devolvía código y la sombra del marcador de Mapas no compilaba. Compila en la nube con 620.85.02; idéntico a `rint`/`round` en los 2^32 floats. Validado en GPU sin instalar: `Icon::shadow` compila y los valores dibujados son correctos. Falta ver Mapas tras instalarlo.
 - NVGA (kext, `cc53957`): un cuadro en cola que en 5 s no llega a la pantalla se vuelca al registro (`present stall`) y se descarta, en vez de esperarlo sin fin (congelamiento del 26-dic 21:04, causa exacta sin probar). Nube 354/354 y compila en el Mac; **sin probar en la tarjeta**: tras instalar, buscar `present stall` en el registro.
 
+## Tras arrancar el candidato (un solo reinicio; corto)
+
+1. `tools/tras_reinicio.sh` y `xnvg estado`; 0 Xid y ninguna línea `present stall` (`log show --last boot --predicate 'eventMessage CONTAINS "present stall"'`).
+2. CUDA, solo si Isaac da el visto bueno al NVGRM cargado (lo escribe él): `kextstat -l | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p' > /Users/Shared/xnu-nvg/cuda-gpu-ok`
+3. `tools/prueba/curioso.sh --cuda` (~12 min: vídeo, OpenGL, CUDA, modos de pantalla, memoria llena, sonido y apps, Mapas incluido). Repetir solo lo fallado: `--solo-fallos`.
+4. A mano: reposo y despertar (imagen y audio), Mapas con zoom y marcador, HDR, menú del Dock si entra.
+
+`curioso.sh` no se ha corrido nunca en 26.7.5. En Sequoia nada se puede probar en este Mac: solo lo que compile y pase en CI.
+
 Base instalada: **reinicio37** (desde `214a3921`, instalada el 26-dic con `xnvg instalar`; kexts de reinicio36). Volver: `sudo xnvg volver`.
 
 ## Probado sobre reinicio37 (27-dic, `k1-results/reinicio37-post`)
