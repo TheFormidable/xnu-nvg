@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # tanda_candidato.sh: everything to run after booting the candidate, in one command (docs/PROXIMO-PAQUETE.md). Isaac
 # runs it, without sudo. It installs nothing. The full log goes to ~/xnu-nvg-work/tanda-candidato-<date>/.
-#   basic check and sound · the macOS 26 fixes · Metal 4 · curioso.sh (video, OpenGL, CUDA, screen modes, card full,
+#   the Dock menu · basic check and sound · the macOS 26 fixes · Metal 4 · curioso.sh (video, OpenGL, CUDA, screen modes, card full,
 #   sound and apps) · what only a person can check
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd -P)
@@ -13,12 +13,16 @@ cerrar() { mkdir "$L" 2>/dev/null || { echo "  GPU ocupada: $(cat "$L/owner" 2>/
 abrir() { rm -rf "$L"; trap - EXIT INT TERM HUP; }
 paso() { echo; echo "######## $*"; }
 
-paso "1/4 comprobación básica"
+paso "1/5 menú del Dock, primer clic derecho (reinicia el Dock)"
+D=$HOME/xnu-nvg-work/dock-menu/prueba-tras-reinicio.sh
+if [ -f "$D" ]; then bash "$D" 2>&1 | tee "$O/dock.log"; else echo "  SKIP: no está $D"; fi
+
+paso "2/5 comprobación básica"
 bash "$X/tools/tras_reinicio.sh" 2>&1 | tee "$O/basica.log"
 bash "$X/tools/xnvg" estado 2>&1 | tee "$O/estado.log"
 echo "  líneas 'present stall': $(/usr/bin/log show --last boot --predicate 'eventMessage CONTAINS "present stall"' 2>/dev/null | grep -v 'log run' | grep -v '^Filtering' | grep -c 'present stall')"
 
-paso "2/4 arreglos de macOS 26 (textura mip, nombres largos, MetalFX) y Metal 4"
+paso "3/5 arreglos de macOS 26 (textura mip, nombres largos, MetalFX) y Metal 4"
 if cerrar; then
   trap 'rm -rf "$L"' EXIT; trap 'exit 130' INT TERM HUP
   if xcrun clang -fobjc-arc "$X/metal/frontal/tools/nvgmetal_tahoe.m" -framework Foundation -framework Metal -framework IOKit -o "$O/tahoe"; then
@@ -33,7 +37,7 @@ if cerrar; then
   abrir
 fi
 
-paso "3/4 uso a fondo (~12 min): vídeo, OpenGL, CUDA, pantalla, memoria llena, sonido y apps"
+paso "4/5 uso a fondo (~12 min): vídeo, OpenGL, CUDA, pantalla, memoria llena, sonido y apps"
 OK=/Users/Shared/xnu-nvg/cuda-gpu-ok
 UUID=$(kextstat -l 2>/dev/null | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p')
 if [ -n "$UUID" ] && [ "$(cat $OK 2>/dev/null)" != "$UUID" ]; then
@@ -44,12 +48,12 @@ C=(); [ -n "$UUID" ] && [ "$(cat $OK 2>/dev/null)" = "$UUID" ] && C=(--cuda)
 [ ${#C[@]} = 1 ] || echo "  (sin CUDA)"
 bash "$X/tools/prueba/curioso.sh" "${C[@]+"${C[@]}"}" "$O/curioso" 2>&1 | tee "$O/curioso.log"
 
-paso "4/4 a mano (solo tú puedes verlo)"
+paso "5/5 a mano (solo tú puedes verlo)"
 cat <<'MANO'
-  - Sonido por el monitor (debe aparecer VoodooHDA; en el paso 1 sonó un aviso).
+  - Sonido por el monitor (debe aparecer VoodooHDA; en el paso 2 sonó un aviso).
   - Reposo y despertar: imagen y sonido.
   - Mapas: zoom y un marcador (sin cuadros de ruido, con sombra).
-  - Clic derecho en una app del Dock, la primera vez: ¿tarda?
+  - El paso 1: si no abrió el menú, da Accesibilidad a Terminal y clic derecho a mano: ¿tarda?
   - HDR en Ajustes > Pantallas.
 MANO
 echo "Registro: $O"
