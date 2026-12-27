@@ -17,6 +17,9 @@
 // pointer, so a table's slots start at +2.
 #define NVGA_VT_DECL(cls, sym, slots) extern "C" const void *const nvga_layout_vt_##cls[] __asm(sym);
 NVGA_IOFAM_LAYOUT_VTABLES(NVGA_VT_DECL)
+// The functions the slot rows name. Only their addresses are used.
+#define NVGA_SYM_DECL(n, sym) extern "C" void nvga_layout_sym_##n(void) __asm(sym);
+NVGA_IOFAM_SLOT_SYMS(NVGA_SYM_DECL)
 
 namespace {
 struct nvga_layout_once {
@@ -50,16 +53,35 @@ static void nvga_layout_evaluate(nvga_layout_result *r)
             seen[i].super = base ? base->getClassName() : nullptr;
         }
     }
-#define NVGA_VT(c, sym, n) { #c, nvga_layout_vt_##c + 2, n },
-    static const NvLayoutVt all[] = { NVGA_IOFAM_LAYOUT_VTABLES(NVGA_VT) };
+    // The table's symbols are stored without the +2 and the 2 words are skipped here, in code: a pointer in data to
+    // another kernel collection's symbol loses its addend when the auxiliary collection is built, so a stored
+    // "vtable + 16" reads the table's offset-to-top (0) and every family vtable looks empty.
+#define NVGA_VT(c, sym, n) { #c, nvga_layout_vt_##c, n },
+    static const NvLayoutVt raw[] = { NVGA_IOFAM_LAYOUT_VTABLES(NVGA_VT) };
 #undef NVGA_VT
+    const unsigned n_vt = sizeof raw / sizeof raw[0];
+    static NvLayoutVt all[sizeof raw / sizeof raw[0]];
+    for (unsigned i = 0; i < n_vt; i++) {
+        const void *const *volatile p = raw[i].slots;   // volatile: the compiler may not fold the +2 back into data
+        all[i] = { raw[i].name, p + 2, raw[i].built };
+    }
+#define NVGA_SYM_ADDR(n, sym) reinterpret_cast<const void *>(&nvga_layout_sym_##n),
+    static const void *const expect[] = { NVGA_IOFAM_SLOT_SYMS(NVGA_SYM_ADDR) };
+#undef NVGA_SYM_ADDR
+#define NVGA_SYM_NAME(n, sym) sym,
+    static const char *const names[] = { NVGA_IOFAM_SLOT_SYMS(NVGA_SYM_NAME) };
+#undef NVGA_SYM_NAME
+#define NVGA_SLOT_ROW(vt, slot, n) { vt, slot, n },
+    static const nvga_layout_slot slot_rows[] = { NVGA_IOFAM_SLOT_ROWS(NVGA_SLOT_ROW) };
+#undef NVGA_SLOT_ROW
+    const nvga_layout_check check = { slot_rows, sizeof slot_rows / sizeof slot_rows[0], all, n_vt, expect, names };
     static char build[32];
     size_t len = sizeof build - 1;
     build[0] = 0;
     if (sysctlbyname("kern.osversion", build, &len, nullptr, 0) != 0)
         build[0] = 0;
     build[sizeof build - 1] = 0;
-    nvga_layout_decide(r, rows, seen, n_rows, &all[0], &all[1], sizeof all / sizeof all[0] - 1, build, osrelease);
+    nvga_layout_decide(r, rows, seen, n_rows, &all[0], &all[1], n_vt - 1, build, osrelease, &check);
 }
 
 const char *nvgak::layout_text()
@@ -73,6 +95,8 @@ bool nvgak::layout_allows(IOService *provider)
         nvga_layout_evaluate(&g_layout.r);
         IOLog("NVGA: layout de la familia: %s\n", g_layout.r.text);
         IOLog("NVGA: vtables de la familia: %s\n", g_layout.r.vt.text);
+        IOLog("NVGA: ranuras de la familia: %u comparadas, %u distintas\n", g_layout.r.slots.compared,
+              g_layout.r.slots.bad);
         OSCompareAndSwap(1, 2, &g_layout.word);
     } else {
         for (unsigned ms = 0; g_layout.word != 2 && ms < 5000; ms++)

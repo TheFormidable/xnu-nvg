@@ -197,6 +197,64 @@ int main(void)
     nvga_layout_decide(&r, rows, seen, N, &ioService, vts, nv, "25G342aaaaaaaaaaaaaaaaaaaaaaaaa", "25.7.0");
     T("the longest refusal text is terminated inside its buffer", strlen(r.text) < sizeof r.text && nvLayoutTextRefused(r.text));
 
+    /* the slots: a kernel whose vtables hold, slot for slot, the table's symbols */
+    static const nvga_layout_slot slot_rows[] = {
+#define SLOT(vt, slot, n) { vt, slot, n },
+        NVGA_IOFAM_SLOT_ROWS(SLOT)
+    };
+#define SYMNAME(n, sym) sym,
+    static const char *const names[] = { NVGA_IOFAM_SLOT_SYMS(SYMNAME) };
+    const unsigned n_slot = sizeof slot_rows / sizeof slot_rows[0], n_sym = sizeof names / sizeof names[0];
+    static const void *expect[4096];
+    for (unsigned i = 0; i < n_sym; i++) expect[i] = &expect[i];   // any distinct address per symbol
+    NvLayoutVt all[64];
+    auto build = [&]() {
+        as_built(seen);
+        nv = make_vts(&ioService, vts, -1, 0);
+        for (unsigned k = 0; k < n_slot; k++)
+            tables[slot_rows[k].vt].w[2 + slot_rows[k].slot] = expect[slot_rows[k].sym];
+        all[0] = ioService;
+        for (unsigned i = 0; i < nv; i++) all[i + 1] = vts[i];
+    };
+    const nvga_layout_check chk = { slot_rows, n_slot, all, NV, expect, names };
+    auto decide = [&](const char *b) {
+        return nvga_layout_decide(&r, rows, seen, N, &ioService, vts, nv, b, "", &chk);
+    };
+    unsigned first_of = 0;   // a row of a family table, for the moves below
+    while (slot_rows[first_of].vt == 0) first_of++;
+
+    build();
+    T("the table's slots: ok and verified", decide("25G342") == kNvLayoutOk && r.verified &&
+      r.slots.compared == n_slot && !r.slots.bad);
+    build();
+    {   // two methods swapped: every class size and vtable length stays as the table says
+        const nvga_layout_slot a = slot_rows[first_of + 4], c = slot_rows[first_of + 5];
+        tables[a.vt].w[2 + a.slot] = expect[c.sym];
+        tables[c.vt].w[2 + c.slot] = expect[a.sym];
+    }
+    T("same sizes, two methods moved: refused", decide("25G999") == kNvLayoutRefused && !r.verified &&
+      r.slots.bad == 2 && nvLayoutTextRefused(r.text) && strstr(r.text, "IOGraphicsAccelerator2 slot"));
+    unsigned one_each = 0;
+    for (unsigned v = 1; v < NV; v++) {
+        build();
+        for (unsigned k = 0; k < n_slot; k++)
+            if (slot_rows[k].vt == v) { tables[v].w[2 + slot_rows[k].slot] = fn; break; }
+        if (decide("25G342") == kNvLayoutRefused && r.slots.bad == 1 && strstr(r.text, vt_names[v])) one_each++;
+    }
+    T("one other function in any family table refuses and names it", one_each == NV - 1);
+    build();
+    make_vt(&tables[0], vt_slots[0], false);   // IOService's words are not the table's symbols: the reading is not believed
+    T("IOService does not calibrate: slots not compared, not verified", decide("25G342") == kNvLayoutOk &&
+      !r.verified && r.slots.compared == 0);
+    build();
+    tables[2].w[2 + vt_slots[2]] = fn;
+    T("calibrated, and a table that reads longer: refused", decide("25G999") == kNvLayoutRefused && !r.verified &&
+      strstr(r.text, "another length"));
+    build();
+    seen[20].size += 0x10;
+    T("calibrated, and a size that differs: the size is what is said", decide("25G999") == kNvLayoutRefused &&
+      !r.verified && strstr(r.text, rows[20].name));
+
     printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;
 }
