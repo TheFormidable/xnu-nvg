@@ -370,19 +370,26 @@ NVGMTLFunction *NVGMTLLinkFunction(NVGMTLFunction *f, MTLLinkedFunctions *l, NSA
     if (!f) return f;
     NSMutableArray<NSData *> *air = [NSMutableArray array];
     /* the order is the tables' ids (functions, then binaryFunctions: NVGMTLSetTableFunctions), then the private ones */
-    for (id<MTLFunction> g in [[(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.binaryFunctions ?: @[]] arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]])
+    NSMutableArray<NSString *> *called = [NSMutableArray array];   /* the name each is called by: its specializedName, or "" */
+    for (id<MTLFunction> g in [[(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.binaryFunctions ?: @[]] arrayByAddingObjectsFromArray:l.privateFunctions ?: @[]]) {
         [air addObject:((NVGMTLFunction *)g).air];
+        [called addObject:((NVGMTLFunction *)g).specializedName ?: @""];
+    }
     NSMutableArray *libs = [NSMutableArray arrayWithArray:preloaded ?: @[]];
     for (id d in f.nvgLibrary.dynamicLibraries) if (![libs containsObject:d]) [libs addObject:d];
     for (NVGMTLDynamicLibrary *d in libs) [air addObjectsFromArray:d.library.allFunctionAIR];
     if (!air.count) return f;
     size_t n = air.count;
     const void **mods = calloc(n, sizeof *mods); size_t *lens = calloc(n, sizeof *lens);
-    if (!mods || !lens) { free(mods); free(lens); if (error) *error = NVGMTLError(MTLLibraryErrorInternal, @"out of memory"); return nil; }
-    for (size_t i = 0; i < n; i++) { mods[i] = air[i].bytes; lens[i] = air[i].length; }
+    const char **names = calloc(n, sizeof *names);
+    if (!mods || !lens || !names) { free(mods); free(lens); free(names); if (error) *error = NVGMTLError(MTLLibraryErrorInternal, @"out of memory"); return nil; }
+    for (size_t i = 0; i < n; i++) {
+        mods[i] = air[i].bytes; lens[i] = air[i].length;
+        if (i < called.count && called[i].length) names[i] = called[i].UTF8String;
+    }
     uint8_t *out = NULL; size_t len = 0; char *e = NULL;
-    int r = air2nvvm_link(f.air.bytes, f.air.length, f.name.UTF8String, mods, lens, (int)n, &out, &len, &e);
-    free(mods); free(lens);
+    int r = air2nvvm_link(f.air.bytes, f.air.length, f.name.UTF8String, mods, lens, names, (int)n, &out, &len, &e);
+    free(mods); free(lens); free(names);
     if (r != AIR2NVVM_OK) {
         if (error) *error = NVGMTLError(MTLLibraryErrorCompileFailure, @"%@: linking %lu function(s) of %lu dynamic librar(ies): %s",
                                         f.name, (unsigned long)n, (unsigned long)libs.count, e ? e : "failed");

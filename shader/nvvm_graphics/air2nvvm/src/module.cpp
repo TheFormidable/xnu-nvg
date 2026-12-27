@@ -246,7 +246,7 @@ void dropDyldTables(Module &M) {
 
 using namespace a2n;
 extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry, const void *const *mods, const size_t *lens,
-                             int n, uint8_t **out, size_t *out_len, char **error) {
+                             const char *const *names, int n, uint8_t **out, size_t *out_len, char **error) {
   llvmErrorsRefuse();
   if (out) *out = nullptr;
   if (out_len) *out_len = 0;
@@ -263,6 +263,15 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
     for (int i = 0; i < n; ++i) {
       Io li; li.data = (const char *)mods[i]; li.len = lens[i];
       std::unique_ptr<Module> L = loadModule("linked", "", C, &li);
+      // a specialised visible function is called by its specializedName (RenderBox: IconRendering's clampToEdges_v1 and
+      // its own distanceGradient_v1 as "custom_fn"): its definition takes that name before anything looks for it
+      if (names && names[i] && *names[i])
+        if (NamedMDNode *nv = L->getNamedMetadata("air.visible"); nv && nv->getNumOperands() == 1 && nv->getOperand(0)->getNumOperands())
+          if (auto *vm = dyn_cast_or_null<ValueAsMetadata>(nv->getOperand(0)->getOperand(0).get()))
+            if (auto *vf = dyn_cast<Function>(vm->getValue()->stripPointerCasts()); vf && !vf->isDeclaration() && vf->getName() != names[i]) {
+              if (L->getNamedValue(names[i])) fail("link", "linked function " + std::to_string(i) + ": " + names[i] + " is taken in its module");
+              vf->setName(names[i]);
+            }
       // a visible function (M5) is reached through a visible function table, never by name: declared here, so the
       // linker (only what is needed) brings its definition in for the table's switch (--visible)
       if (NamedMDNode *nv = L->getNamedMetadata("air.visible"))
