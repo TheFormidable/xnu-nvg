@@ -16,6 +16,7 @@ paso() { echo; echo "######## $*"; }
 paso "1/5 menú del Dock, primer clic derecho (reinicia el Dock)"
 D=$HOME/xnu-nvg-work/dock-menu/prueba-tras-reinicio.sh
 if [ -f "$D" ]; then bash "$D" 2>&1 | tee "$O/dock.log"; else echo "  SKIP: no está $D"; fi
+echo "  bien: 0 caídas, «mapeado desde su archivo», «DockHelper sin DLSS» y menú por debajo de 3500 ms"
 
 paso "2/5 comprobación básica"
 bash "$X/tools/tras_reinicio.sh" 2>&1 | tee "$O/basica.log"
