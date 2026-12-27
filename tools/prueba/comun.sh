@@ -32,7 +32,25 @@ binarios() {
       NVG_PRUEBA_BIN=$(dirname "$l")/prueba/bin
     fi
   fi
+  [ "$NVG_PRUEBA_BIN" != "$PRUEBA/bin" ] || al_dia
   export NVG_PRUEBA_BIN NVG_TANDA_PROBES=${NVG_TANDA_PROBES:-$NVG_PRUEBA_BIN}
+}
+# a checkout keeps its programs between pulls: one older than its source is built again (27-dic: the video program was
+# from before the H.264 High 10 fix and failed three checks). The package's programs are not touched.
+al_dia() {
+  local b=$PRUEBA/bin s n
+  [ -f "$X/metal/video/nvg_video.c" ] && [ -x "$PRUEBA/compilar.sh" -o -f "$PRUEBA/compilar.sh" ] && command -v xcrun >/dev/null 2>&1 || return 0
+  if [ -e "$b/nvgvideo_gpu" ] && [ -n "$(find "$X/metal/video" "$X/tools/tanda/sondas" "$X/native/wsi" "$PRUEBA/carga_vk.c" "$PRUEBA/compilar.sh" \
+       -type f \( -name '*.[chm]' -o -name '*.sh' \) -newer "$b/nvgvideo_gpu" 2>/dev/null | head -1)" ]; then
+    echo "programas de prueba anteriores al código: compilando de nuevo"
+    NVG_TANDA_PROBES=$b bash "$PRUEBA/compilar.sh" > "$b/al-dia.txt" 2>&1 || echo "aviso: no se pudo compilar; se usan los de antes ($b/al-dia.txt)"
+  fi
+  for s in "$X"/metal/frontal/tools/nvgmetal_*.m; do
+    n=${s##*/}; n=${n%.m}; [ -f "$b/$n" ] && [ "$s" -nt "$b/$n" ] || continue
+    if xcrun clang -fobjc-arc -O1 -Wall -Wno-deprecated-declarations -I"$X/include" "$s" -framework Foundation -framework Metal \
+         -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -o "$b/$n.nueva" 2> "$b/$n.txt"
+    then mv -f "$b/$n.nueva" "$b/$n"; else echo "aviso: no compila $n; se usa el de antes ($b/$n.txt)"; fi
+  done
 }
 # the whole tree of a round dies with its limit, or when the loads are stopped
 ronda() { perl -e '$t=shift; $p=fork; if (!$p) { setpgrp(0,0); exec @ARGV; exit 127 }

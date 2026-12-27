@@ -8,6 +8,9 @@ set -eu
 X=$(cd "$(dirname "$0")/../.." && pwd)
 export MACOSX_DEPLOYMENT_TARGET=15.0   # they run on Sequoia, whatever Mac builds them
 VKI=${NVG_VULKAN_INCLUDE:-$X/vendor-local/Vulkan-Headers/include}
+# a second checkout of the developer's Mac has no headers of its own
+[ -d "$VKI/vulkan" ] || for d in "$HOME"/xnu-nvg-work/*/vendor-local/Vulkan-Headers/include; do [ -d "$d/vulkan" ] && { VKI=$d; break; }; done
+export NVG_VULKAN_INCLUDE=$VKI
 SONDAS="lanczos mpslanczos bc3 tgmem fcx buftex binst mfxrun yuv422 upasync pretrans fpslimit cigris bgra"
 FW="-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework CoreImage -framework CoreGraphics
     -framework MetalFX -framework MetalPerformanceShaders -framework AVFoundation -framework VideoToolbox -framework CoreMedia -framework CoreVideo"
@@ -40,7 +43,7 @@ par_wait || { echo "PRUEBA FAIL: no compilan las sondas"; exit 1; }
 P=${NVG_TANDA_PROBES:-}
 [ -n "$P" ] || for f in "$X"/build/independent/metal/nvgmetal_render "$X"/build/*/nvgmetal_render "$X"/build/*/*/nvgmetal_render; do [ -x "$f" ] && { P=$(dirname "$f"); break; }; done
 [ -n "$P" ] && [ -x "$P/nvgmetal_render" ] || { echo "PRUEBA FAIL: faltan las sondas nvgmetal_* (compila NVGMetal antes: tools/compilar.sh)"; exit 1; }
-for f in "$P"/nvgmetal_*; do [ -f "$f" ] && cp "$f" "$B/"; done
+[ "$P" -ef "$B" ] || for f in "$P"/nvgmetal_*; do [ -f "$f" ] && cp "$f" "$B/"; done
 sh "$X/metal/video/gpu/build_gpu.sh" "$B" "$VKI" > "$B/build_gpu.log" 2>&1 || { cat "$B/build_gpu.log"; exit 1; }
 echo "PRUEBA sondas en $B"
 [ -n "${1:-}" ] || exit 0

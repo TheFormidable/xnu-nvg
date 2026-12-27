@@ -175,7 +175,7 @@ mk afplay 'exit 0'
 printf '#!/bin/sh\ncase "$1" in estado) echo "GPU OK";; informe) f=%s/informe.txt; cat %s/informe.in > "$f"; echo "OK informe en $f (revísalo antes de enviarlo)";; esac\n' "$T" "$T" > "$T/xnvg"
 printf '#!/bin/sh\necho "PASS 4 modos y vuelta a 1920x1080 @99"\n' > "$T/modos"; chmod +x "$T/modos"
 cur_reset() { reset; rm -f "$T/abiertas" "$T/cerradas" "$T/noapp" "$T/ajedrez_antes"; rm -rf "$T/crash"; mkdir -p "$T/crash"; echo "todo limpio" > "$T/informe.in"; }
-curioso() { env_p USER=pepito NVG_XNVG="$T/xnvg" NVG_CRASH_DIR="$T/crash" NVG_CURIOSO_REPOSO=0 NVG_CURIOSO_VECES=2 NVG_CURIOSO_APP=0 NVG_CURIOSO_AVISO=0 NVG_CURIOSO_CORTE=1 bash "$P/curioso.sh" "$@" 2>&1; }
+curioso() { env_p NVG_CURIOSO_DIALOGO=0 USER=pepito NVG_XNVG="$T/xnvg" NVG_CRASH_DIR="$T/crash" NVG_CURIOSO_REPOSO=0 NVG_CURIOSO_VECES=2 NVG_CURIOSO_APP=0 NVG_CURIOSO_AVISO=0 NVG_CURIOSO_LLENA=1 NVG_CURIOSO_CORTE=1 bash "$P/curioso.sh" "$@" 2>&1; }
 base_c() { mk_c 10-vram 'sleep 3'; add_c 20-metal-render "${1:-exit 0}"; add_c 30-vulkan 'exit 0'; add_c 50-opengl 'exit 0'; }
 si() { printf 's\ns\ns\ns\ns\ns\n'; }
 
@@ -230,6 +230,47 @@ hasnt "solo-fallos: and nothing else" 'USO (carga-vulkan|carga-opengl|carga-vram
 hasnt "solo-fallos: not the quick test" 'lo básico' "$out"; hasnt "solo-fallos: no apps" 'USO app-' "$out"
 cur_reset; base_c; curioso --sin-apps "$T/u11" </dev/null >/dev/null
 out=$(curioso --solo-fallos "$T/u12" </dev/null); has "solo-fallos: nothing failed" 'nada falló' "$out"
+
+# the questions as windows on top (an app window hides the Terminal): one click, "No lo sé" or no click is not verified
+dlg() { env_p USER=pepito NVG_XNVG="$T/xnvg" NVG_CRASH_DIR="$T/crash" NVG_CURIOSO_REPOSO=0 NVG_CURIOSO_VECES=1 NVG_CURIOSO_APP=0 NVG_CURIOSO_AVISO=0 NVG_CURIOSO_LLENA=1 NVG_CURIOSO_CORTE=1 bash "$P/curioso.sh" "$@" </dev/null 2>&1; }
+mk osascript 'for q; do :; done; echo "$q" >> '"$T"'/preguntas; case "$q" in *campanadas*) echo "Sí";; *Ajedrez*) echo No;; *) echo "No lo sé";; esac'
+cur_reset; base_c; rm -f "$T/preguntas"; out=$(dlg "$T/q1")
+has "curioso: a click on yes" '^CHECK PASS USO audio' "$out"
+has "curioso: a click on no" '^CHECK FAIL USO app-ajedrez' "$out"
+has "curioso: a click on I do not know" '^CHECK SKIP USO app-mapas — no verificado \(respuesta: No lo sé\)' "$out"
+has "curioso: asks in a window" 'campanadas' "$(cat "$T/preguntas")"
+mk osascript 'exit 1'; cur_reset; base_c; out=$(printf 'SI\ny\nquizas\nn\n' | curioso "$T/q2")
+has "curioso: typed SI is yes" '^CHECK PASS USO audio' "$out"; has "curioso: typed y is yes" '^CHECK PASS USO app-ajedrez' "$out"
+has "curioso: an answer it does not know is asked again" '^CHECK FAIL USO app-mapas' "$out"
+rm -f "$F/osascript"
+
+# --solo-fallos also asks again what nobody answered, and a quick-test failure repeats only its part
+cur_reset; base_c; curioso "$T/q3" </dev/null >/dev/null; rm -f "$T/abiertas"
+out=$(printf 's\ns\ns\ns\n' | curioso --solo-fallos "$T/q4")
+has "solo-fallos: asks again what had no answer" '^CHECK PASS USO app-ajedrez' "$out"
+hasnt "solo-fallos: unanswered only, no loads" 'USO carga-' "$out"
+mk_t 62-vulkan 'echo "CHECK FAIL VK Video — roto"'; mk_t 10-rmp ': > '"$T"'/rmp; echo "CHECK PASS RMP enlace — ok"'
+cur_reset; base_c; curioso --sin-apps "$T/q5" </dev/null >/dev/null
+has "curioso: each line of the quick test once" '^1$' "$(grep -c '^CHECK FAIL VK' "$T/q5/checks.txt")"
+rm -f "$T/rmp"; out=$(curioso --solo-fallos "$T/q6" </dev/null)
+has "solo-fallos: the failed part of the quick test" 'CHECK FAIL VK' "$out"
+[ ! -e "$T/rmp" ] && ok "solo-fallos: not its other parts" || mal "solo-fallos: not its other parts" "$out"
+mv "$T/tanda/62-vulkan.sh" "$T/tanda/62.no"; mk_t 10-rmp 'echo "CHECK PASS RMP enlace — ok"'
+
+# a checkout keeps its programs between pulls: one older than its source is built again
+C=$T/co; mkdir -p "$C/metal/video/gpu" "$C/metal/frontal/tools" "$C/tools/prueba/bin" "$C/tools/tanda/sondas" "$C/native/wsi"
+cp "$P/comun.sh" "$C/tools/prueba/"
+printf '#!/bin/sh\necho "$NVG_TANDA_PROBES" >> %s\n: > "$(dirname "$0")/bin/nvgvideo_gpu"\n' "$T/compilado" > "$C/tools/prueba/compilar.sh"
+al_dia_t() { env_p bash -c '. "$1/tools/prueba/comun.sh"; NVG_PRUEBA_BIN=$1/tools/prueba/bin; al_dia' _ "$C" 2>&1; }
+viejo() { touch -t 202001010000 "$C/metal/video/nvg_video.c" "$C/metal/frontal/tools/nvgmetal_present.m" "$C/tools/prueba/compilar.sh"
+  echo vieja > "$C/tools/prueba/bin/nvgmetal_present"; : > "$C/tools/prueba/bin/nvgvideo_gpu"; touch -t 202101010000 "$C/tools/prueba/bin/nvgmetal_present" "$C/tools/prueba/bin/nvgvideo_gpu"; rm -f "$T/compilado"; }
+mk xcrun 'while [ $# -gt 1 ]; do [ "$1" != -o ] || { echo nueva > "$2"; exit 0; }; shift; done'
+viejo; al_dia_t >/dev/null; [ ! -e "$T/compilado" ] && [ "$(cat "$C/tools/prueba/bin/nvgmetal_present")" = vieja ] && ok "al dia: nothing changed, nothing built" || mal "al dia: nothing changed, nothing built"
+viejo; touch "$C/metal/video/nvg_video.c"; al_dia_t >/dev/null; has "al dia: a newer source builds, keeping the Metal probes" 'tools/prueba/bin$' "$(cat "$T/compilado" 2>/dev/null)"
+viejo; touch "$C/metal/frontal/tools/nvgmetal_present.m"; al_dia_t >/dev/null; has "al dia: a newer Metal probe is built" '^nueva$' "$(cat "$C/tools/prueba/bin/nvgmetal_present")"
+mk xcrun 'exit 1'; viejo; touch "$C/metal/frontal/tools/nvgmetal_present.m"; out=$(al_dia_t)
+has "al dia: if it does not compile, the old one stays, and says so" 'nvgmetal_present' "$out"; has "al dia: old one kept" '^vieja$' "$(cat "$C/tools/prueba/bin/nvgmetal_present")"
+rm -f "$F/xcrun"
 
 # llena.sh --rapida: only the three probes together
 reset; cuatro; out=$(env_p bash "$P/llena.sh" --rapida --segundos 2 "$T/l8" 2>&1)

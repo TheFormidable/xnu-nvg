@@ -13,4 +13,4 @@ binarios || { echo "CHECK FAIL PRUEBA sondas — no se pudieron preparar"; echo 
 # no screenshot of the desktop from a user's Mac (it needs a permission, and the picture is private)
 export NVG_TANDA_SIN_CAPTURA=1
 echo "Prueba corta: unos 5 minutos. La pantalla se apagará 5 segundos. Resultados: $O"
-bash "$TANDA/run.sh" "$O" 10 20 30 40 45 46 47 48 49 50 60 62 63 80
+bash "$TANDA/run.sh" "$O" ${NVG_CORTA_PARTES:-10 20 30 40 45 46 47 48 49 50 60 62 63 80}

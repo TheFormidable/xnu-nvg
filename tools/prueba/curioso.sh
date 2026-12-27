@@ -22,7 +22,7 @@ hay_driver || { echo "XnuNvgRM no está cargado: nada que probar (¿arrancaste d
 O=${O:-$BASE/curioso-$(date +%Y%m%d-%H%M%S)}; mkdir -p "$O" "$BASE" || exit 2; O=$(cd "$O" && pwd)
 if [ $SOLO = 1 ]; then
   cp "$BASE/ultima/checks.txt" "$O/anterior.txt" 2>/dev/null || { echo "no hay una pasada anterior en $BASE/ultima"; exit 2; }
-  grep -q '^CHECK FAIL' "$O/anterior.txt" || { echo "nada falló en la pasada anterior: no hay nada que repetir"; exit 0; }
+  grep -qE '^CHECK (FAIL|SKIP USO .* — no verificado)' "$O/anterior.txt" || { echo "nada falló en la pasada anterior: no hay nada que repetir"; exit 0; }
 fi
 cerrojo || exit 3
 trap 'soltar' EXIT
@@ -35,7 +35,7 @@ di() { echo "$*" | tee -a "$O/curioso.txt"; }
 chk() { echo "CHECK $1 USO $2 — $3" | tee -a "$O/checks.txt" "$O/curioso.txt"; }
 paso() { di "== $1 $(date +%H:%M:%S)"; }
 # toca NAME: with --solo-fallos, only the sections that failed the time before
-toca() { [ $SOLO = 0 ] || grep -qE "^CHECK FAIL [A-Z]+ $1 " "$O/anterior.txt"; }
+toca() { [ $SOLO = 0 ] || grep -qE "^CHECK (FAIL [A-Z]+ $1 |SKIP USO $1 — no verificado)" "$O/anterior.txt"; }
 fichero() { local f; for f in "$CARGAS"/[0-9]*-"$1".sh; do [ -x "$f" ] && { echo "$f"; return 0; }; done; return 1; }
 vuelta() {   # NAME SECONDS OUTPUT: one round of a load
   local d=$O/cargas/$1; mkdir -p "$d"; ronda "$2" "$(fichero "$1")" "$d" > "$3" 2>&1; }
@@ -53,10 +53,21 @@ di "Prueba del usuario curioso: unos 12 min. Guarda tu trabajo: llena la memoria
 s=${NVG_CURIOSO_AVISO:-10}; [ "$s" = 0 ] || { echo "Empieza en $s s (Ctrl+C para cancelar)."; sleep "$s"; }
 
 # 1. every offered thing, the quick way
-if [ $SOLO = 0 ] || grep '^CHECK FAIL' "$O/anterior.txt" | grep -qvE '^CHECK FAIL (USO|DURA) '; then
+# the files of the quick test that printed a failure the time before (all of them if it was something else)
+partes() {
+  local c p=
+  for c in $(sed -n 's/^CHECK FAIL \([A-Z]*\) .*/\1/p' "$O/anterior.txt" | grep -vE '^(USO|DURA)$' | sort -u); do
+    case $c in RMP) p="$p 10" ;; FBR) p="$p 20" ;; ACC) p="$p 30" ;; AIR) p="$p 40" ;; MTL) p="$p 45 46 47 48 49 50 63 80" ;;
+      VID) p="$p 50" ;; GL) p="$p 60" ;; VK) p="$p 62" ;; *) echo todo; return ;; esac
+  done
+  echo $p
+}
+p=; [ $SOLO = 0 ] || p=$(partes)
+if [ $SOLO = 0 ] || [ -n "$p" ]; then
   paso "lo básico (prueba corta)"
-  bash "$PRUEBA/corta.sh" "$O/basico" > "$O/basico.txt" 2>&1; rc=$?
-  grep '^CHECK ' "$O/basico.txt" >> "$O/checks.txt"; grep -E '^(CHECK FAIL|RESULTADO)' "$O/basico.txt" | tee -a "$O/curioso.txt"
+  [ "$p" = todo ] && p=
+  NVG_CORTA_PARTES=$p bash "$PRUEBA/corta.sh" "$O/basico" > "$O/basico.txt" 2>&1; rc=$?
+  grep '^CHECK ' "$O/basico.txt" | awk '!x[$0]++' >> "$O/checks.txt"; grep -E '^(CHECK FAIL|RESULTADO)' "$O/basico.txt" | tee -a "$O/curioso.txt"
   [ $rc = 0 ] || grep -q '^CHECK FAIL' "$O/basico.txt" || chk FAIL basico "corta.sh salió con $rc sin decir qué (basico.txt)"
   sano "la prueba corta"
 fi
@@ -154,10 +165,29 @@ if [ -z "$MOTIVO" ] && toca pantalla-modos; then
 fi
 
 # 8. what only eyes and ears can tell
+dialogo() {   # QUESTION: a window on top (the app being asked about hides the Terminal). 1 = no window could be shown
+  [ "${NVG_CURIOSO_DIALOGO:-1}" = 1 ] && command -v osascript >/dev/null 2>&1 || return 1
+  osascript -e 'on run a' -e 'activate' \
+    -e 'set r to display dialog (item 1 of a) with title "Prueba xnu-nvg" buttons {"No", "No lo sé", "Sí"} giving up after '"${NVG_CURIOSO_RESPUESTA:-180}" \
+    -e 'if gave up of r then return "sin respuesta"' -e 'return button returned of r' -e 'end run' "$1" 2>/dev/null
+}
+tecleado() {   # QUESTION: typed in the Terminal; what was typed before the question does not count
+  local r= i=0
+  [ ! -t 0 ] || while read -r -t 1 _; do :; done
+  while [ $i -lt 2 ]; do
+    printf '%s [s = sí, n = no, Enter = no lo sé] ' "$1" >&2
+    read -r -t "${NVG_CURIOSO_RESPUESTA:-180}" r || { r=; echo >&2; break; }
+    echo >&2
+    case $r in ''|[sSyYnN]*) break ;; esac
+    i=$((i + 1))
+  done
+  echo "${r:-sin respuesta}"
+}
 pregunta() {   # NAME QUESTION
-  local r=
-  printf '%s [s = sí, n = no, Enter = no lo sé] ' "$2"; read -r -t "${NVG_CURIOSO_RESPUESTA:-90}" r || r=; echo
-  case $r in s|S|si|sí) chk PASS "$1" "visto por el usuario" ;; n|N|no) chk FAIL "$1" "el usuario dice que no: $2" ;; *) chk SKIP "$1" "no verificado" ;; esac
+  local r; r=$(dialogo "$2") || r=$(tecleado "$2")
+  case $r in [sSyY]*) [ "$r" != "sin respuesta" ] && { chk PASS "$1" "visto por el usuario"; return; }; chk SKIP "$1" "no verificado (sin respuesta)" ;;
+    No|[nN]|[nN][oO]) chk FAIL "$1" "el usuario dice que no: $2" ;;
+    *) chk SKIP "$1" "no verificado (respuesta: $r)" ;; esac
 }
 caidas() { find "${NVG_CRASH_DIR:-$HOME/Library/Logs/DiagnosticReports}" /Library/Logs/DiagnosticReports -maxdepth 1 -type f -newer "$O/marca" \
   \( -name '*.ips' -o -name '*.crash' -o -name '*.panic' \) 2>/dev/null | sed 's|.*/||' | head -3 | tr '\n' ' '; }
