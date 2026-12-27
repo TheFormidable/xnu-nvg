@@ -59,7 +59,7 @@ static int one(id<MTLDevice> d, unsigned k, NSUInteger w, NSUInteger h)
             const int sign = l ? 0 : (x & 1 ? 1 : -1);
             const float want = kFormats[k].half ? meanf[c] + 0.125f * sign : mean8[c] + 20 * sign;
             const float v = kFormats[k].half ? (float)*(const _Float16 *)p : (float)*p;
-            if (fabsf(v - want) > (kFormats[k].half ? 0.002f : l && (w & 1 || h & 1) ? 4.0f : 1.0f)) {   /* an odd size is not an exact 2x2 box */
+            if (fabsf(v - want) > (kFormats[k].half ? 0.002f : l && (w & 1 || h & 1) ? 20.5f : 1.0f)) {   /* odd size: a filtered value, within level 0's mean +-20 */
                 printf("FAIL %s %lux%lu level %lu (%lu,%lu) channel %u: %g, expected %g\n", kFormats[k].name, w, h, l, x, y, c, v, want);
                 bad = 1;
                 break;
