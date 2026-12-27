@@ -1,6 +1,6 @@
 # Metal 4 en NVGMetal
 
-Estado: escrito, **apagado por defecto** (`NVG_METAL4=1`), sin probar en la tarjeta. `supportsFamily:Metal4` no se anuncia.
+Estado: **apagado por defecto** (`NVG_METAL4=1`). Probado en la tarjeta el 27-dic (RTX 5050, macOS 26.7.5): `nvgmetal_metal4` PASS 6/6 (objetos, compilador, cómputo, cola cruzada, feedback, dibujo), 0 Xid. La sonda no cubre toda la API. `supportsFamily:Metal4` no se anuncia.
 Solo macOS 26 (en Sequoia las clases MTL4 no existen).
 
 ## Diseño
@@ -28,6 +28,5 @@ tampoco en la ruta Metal 3.
 
 ## Falta
 
-1. Probar `nvgmetal_metal4` en la tarjeta (macOS 26 con aceleración).
-2. Claim `FAMILY_METAL4` (`metal/caps/`) con esa evidencia.
-3. MetalFX de Metal 4 y Frame Generation de macOS 26 sobre el puente DLSS.
+1. Antes de anunciar `FAMILY_METAL4`: construir estructuras de aceleración desde los descriptores MTL4 y lo demás que hoy se rechaza. El ML (tensores) no está.
+2. MetalFX de Metal 4 y Frame Generation de macOS 26 sobre el puente DLSS.
