@@ -44,3 +44,7 @@ bash tools/refused_shaders.sh recoger "$W/refused-26.tgz"
 echo
 echo "A ojo: 1) icono de Brave (¿se ve el león?)  2) clic derecho en una app del Dock (¿menú con fondo"
 echo "desenfocado? ¿tarda?)  3) Ajustes > Pantallas (¿sale HDR?). Captura: Mayús+Cmd+3."
+if [ -f tools/pruebas/menu_dock.sh ]; then
+  echo; read -r -p "Ahora se mide el menú del Dock (mueve el ratón solo; no lo toques). Enter para empezar " _
+  sh tools/pruebas/menu_dock.sh || echo "OJO: la medida del menú falló (mira arriba)"
+fi
