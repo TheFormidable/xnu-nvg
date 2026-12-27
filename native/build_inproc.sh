@@ -19,6 +19,9 @@ done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fvisibility=hidden \
   "-DNVG_DEFAULT_DRIVER_VERSION=\"$DRIVER_VERSION\"" -dynamiclib \
   -install_name @loader_path/libnvg_vulkan.dylib inproc/nvg_loader.c inproc/nvg_icd.c -o ../build/libnvg_vulkan.dylib
+# The loader's own SHA-256 (CPU SHA instructions) against CommonCrypto. Host test.
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror inproc/test_nvg_sha256.c -o ../build/test_nvg_sha256
+../build/test_nvg_sha256
 # Auditoría G5: loader ICD for third-party Vulkan apps (VK_EXT_metal_surface + VK_KHR_swapchain over the facade).
 # Installed only by tools/vulkan-apps.sh; nothing else loads it.
 "${cc[@]}" -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -Wno-missing-field-initializers -fno-objc-arc \
