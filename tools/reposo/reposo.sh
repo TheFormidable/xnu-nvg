@@ -11,10 +11,14 @@ C=; for d in "$X/build" "$HOME/xnu-nvg-work/cuda/build" "$HOME/xnu-nvg/build"; d
 xcrun clang -arch x86_64 -O2 -Wall -o "$W/reposo" "$H/reposo.c" -L"$C" -lcuda -Wl,-rpath,"$C" || exit 2
 L=$HOME/xnu-nvg-work/.gpu-lock
 mkdir "$L" 2>/dev/null || { echo "REPOSO: GPU ocupada: $(cat "$L/owner" 2>/dev/null)"; exit 2; }
-echo "reposo.sh" > "$L/owner"; P=; trap '[ -n "$P" ] && kill "$P" 2>/dev/null; rm -rf "$L"' EXIT
-sample() {   # sample <case>: P-state, watts, clocks and temperature
-  j=$("$G" -j); f() { printf '%s' "$j" | sed -n "s/.*\"$1\":\([0-9-]*\).*/\1/p"; }
-  echo "$1 P$(f pstate) $(( $(f power_mw) / 1000 ))W gr=$(f clock_gr_mhz) mem=$(f clock_mem_mhz) temp=$(f temp_c)"
+echo "reposo.sh" > "$L/owner"; P=; M=
+trap '[ -n "$P" ] && kill "$P" 2>/dev/null; [ -n "$M" ] && kill "$M" 2>/dev/null; rm -rf "$L"' EXIT
+# one NVML client for the whole run: opening it for each sample can read inflated values (P0) and keep the card up
+"$G" -l 2 > "$W/nvml.log" 2>&1 & M=$!
+sample() {   # sample <case>: P-state, watts, clocks, temperature and fan from the last NVML line
+    set -- "$1" $(grep -v '^#' "$W/nvml.log" | tail -1)
+    [ $# -ge 9 ] || { echo "REPOSO: nvg-gpu no da lecturas: $(tail -1 "$W/nvml.log")" >&2; exit 2; }
+    echo "$1 P$8 ${4%.*}W gr=$6 mem=$7 temp=$3 fan=${!#}"
 }
 idle_of() { for i in 1 2 3; do sleep 8; sample "$1"; done; }
 run() {      # run <case> <value of CUDA_DISABLE_PERF_BOOST>
