@@ -22,7 +22,7 @@ hay_driver || { echo "XnuNvgRM no está cargado: nada que probar (¿arrancaste d
 O=${O:-$BASE/curioso-$(date +%Y%m%d-%H%M%S)}; mkdir -p "$O" "$BASE" || exit 2; O=$(cd "$O" && pwd)
 if [ $SOLO = 1 ]; then
   cp "$BASE/ultima/checks.txt" "$O/anterior.txt" 2>/dev/null || { echo "no hay una pasada anterior en $BASE/ultima"; exit 2; }
-  grep -qE '^CHECK (FAIL|SKIP USO .* — no verificado)' "$O/anterior.txt" || { echo "nada falló en la pasada anterior: no hay nada que repetir"; exit 0; }
+  grep -qE '^CHECK (FAIL|SKIP USO .* — no verificado)' "$O/anterior.txt" || ! grep -qE '^CHECK [A-Z]+ USO estabilidad ' "$O/anterior.txt" || { echo "nada falló en la pasada anterior: no hay nada que repetir"; exit 0; }
 fi
 cerrojo || exit 3
 trap 'soltar' EXIT
@@ -35,7 +35,12 @@ di() { echo "$*" | tee -a "$O/curioso.txt"; }
 chk() { echo "CHECK $1 USO $2 — $3" | tee -a "$O/checks.txt" "$O/curioso.txt"; }
 paso() { di "== $1 $(date +%H:%M:%S)"; }
 # toca NAME: with --solo-fallos, only the sections that failed the time before
-toca() { [ $SOLO = 0 ] || grep -qE "^CHECK (FAIL [A-Z]+ $1 |SKIP USO $1 — no verificado)" "$O/anterior.txt"; }
+# after a run that never ended (no stability line), also what it did not reach
+toca() {
+  [ $SOLO = 1 ] || return 0
+  grep -qE "^CHECK (FAIL [A-Z]+ $1 |SKIP USO $1 — no verificado)" "$O/anterior.txt" && return 0
+  ! grep -qE '^CHECK [A-Z]+ USO estabilidad ' "$O/anterior.txt" && ! grep -qE "^CHECK [A-Z]+ [A-Z]+ $1 " "$O/anterior.txt"
+}
 fichero() { local f; for f in "$CARGAS"/[0-9]*-"$1".sh; do [ -x "$f" ] && { echo "$f"; return 0; }; done; return 1; }
 vuelta() {   # NAME SECONDS OUTPUT: one round of a load
   local d=$O/cargas/$1; mkdir -p "$d"; ronda "$2" "$(fichero "$1")" "$d" > "$3" 2>&1; }
@@ -208,7 +213,12 @@ if [ $APPS = 1 ]; then
     paso "sonido"; afplay /System/Library/Sounds/Glass.aiff 2>/dev/null; afplay /System/Library/Sounds/Glass.aiff 2>/dev/null
     pregunta audio "¿Sonaron dos campanadas por el monitor?"
   fi
-  v=$(find "$O/cargas/videotoolbox" -name 'avc1.mp4' 2>/dev/null | head -1)
+  # the clip the video apps play comes from the VideoToolbox load; make it if that load did not run this time
+  v=$O/cargas/videotoolbox/avc1.mp4
+  if [ ! -f "$v" ] && [ -z "$MOTIVO" ] && { toca app-video || toca app-navegador; } && f=$(fichero videotoolbox); then
+    vuelta videotoolbox "$(limite "$f")" "$O/video-clip.txt"
+  fi
+  [ -f "$v" ] || v=
   app ajedrez Chess "¿Ajedrez se ve bien en 3D (gíralo si quieres)?" -a Chess
   app mapas Maps "¿Mapas se mueve y se ve bien (3D, zoom)?" -a Maps
   if [ -n "$v" ]; then

@@ -257,6 +257,14 @@ has "solo-fallos: the failed part of the quick test" 'CHECK FAIL VK' "$out"
 [ ! -e "$T/rmp" ] && ok "solo-fallos: not its other parts" || mal "solo-fallos: not its other parts" "$out"
 mv "$T/tanda/62-vulkan.sh" "$T/tanda/62.no"; mk_t 10-rmp 'echo "CHECK PASS RMP enlace — ok"'
 
+# a run that never ended (hang, closed Terminal): what it did not reach is run too, and the video clip is made again
+cur_reset; base_c; add_c 41-videotoolbox 'echo clip > "$1/avc1.mp4"'; curioso "$T/q7" </dev/null >/dev/null
+grep -E 'USO (carga-vram|carga-metal-render) ' "$T/q7/checks.txt" > "$T/q7/a" ; mv "$T/q7/a" "$T/q7/checks.txt"; rm -f "$T/abiertas"
+out=$(curioso --solo-fallos "$T/q8" </dev/null)
+has "solo-fallos: what the unfinished run did not reach" 'USO carga-vulkan' "$out"
+hasnt "solo-fallos: not what it had already passed" 'USO carga-metal-render' "$out"
+has "solo-fallos: the video apps have their clip" 'video.mp4' "$(cat "$T/abiertas" 2>/dev/null)"
+
 # a checkout keeps its programs between pulls: one older than its source is built again
 C=$T/co; mkdir -p "$C/metal/video/gpu" "$C/metal/frontal/tools" "$C/tools/prueba/bin" "$C/tools/tanda/sondas" "$C/native/wsi"
 cp "$P/comun.sh" "$C/tools/prueba/"
