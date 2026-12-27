@@ -44,7 +44,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
 | Apagado/detach colgado (R1) y timeouts de GSP (R5) | sin causa ni revisión con registros |
 | Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia, relojes ni ventilador, ni app de monitorización |
-| Versión instalable | sin `v0.1.0` publicada; el instalador funciona en este Mac, sin probar en un equipo limpio; falta la prueba corta del release |
+| Versión instalable | sin `v0.1.0` publicada; el instalador funciona en este Mac, sin probar en un equipo limpio; la prueba del release (`tools/prueba/curioso.sh`, ~12 min) aún no se ha corrido en la tarjeta |
 | Presentación entre dos programas | una vuelta de 14 espera 139,5 ms y la prueba exige 150; en investigación |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).

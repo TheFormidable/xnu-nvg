@@ -42,7 +42,8 @@ xnvg estado
 Cada línea dice OK, AVISO o FALLO y qué hacer. `sudo xnvg comprobar` comprueba además que el equipo se admite. La pantalla queda negra durante el arranque, sin la manzana.
 
 Prueba corta (unos 5 minutos), probada en el Mac (26-dic, reinicio35): funciona y señala un fallo real, el vídeo H.264
-High10. Se está preparando otra prueba corta para el release, como la haría un usuario nuevo. Qué se afirma y con qué
+High10. La prueba del release, `tools/prueba/curioso.sh` (~12 min, como la haría un usuario nuevo), aún no se ha
+corrido en la tarjeta. Qué se afirma y con qué
 prueba: [PRUEBAS.md](PRUEBAS.md).
 
 ```bash
