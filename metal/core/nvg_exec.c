@@ -293,8 +293,8 @@ static void hz_eval(const struct hz_res *r, const struct hz_sub *s, const struct
         o->next.w_stages = p->stages;
         o->next.w_access = wr;       /* the transition's own writes are already visible to the dst scope */
         o->next.r_stages = wr ? 0 : p->stages;
-        o->next.vis_stages = p->stages;
-        o->next.vis_access = p->access;
+        o->next.vis_stages = wr ? 0 : p->stages;   /* vis_*: the readers one barrier already covers, never the writer */
+        o->next.vis_access = wr ? 0 : p->access;
         return;
     }
     if (wr) {
@@ -308,18 +308,18 @@ static void hz_eval(const struct hz_res *r, const struct hz_sub *s, const struct
         o->next.w_stages = p->stages;
         o->next.w_access = wr;
         o->next.r_stages = 0;
-        o->next.vis_stages = p->stages;
-        o->next.vis_access = p->access;
+        o->next.vis_stages = o->next.vis_access = 0;
         return;
     }
     /* read after write: only where the write is not visible yet */
     if (s->has_write && ((p->stages & ~s->vis_stages) || (p->access & ~s->vis_access))) {
         o->src_stages = s->w_stages;
         o->src_access = s->w_access;
-        o->dst_stages = p->stages;
-        o->dst_access = p->access;
-        o->next.vis_stages |= p->stages;
-        o->next.vis_access |= p->access;
+        /* visibility is per (stage, access) pair: the two sets stay true only if every pair of them was in one barrier */
+        o->dst_stages = s->vis_stages | p->stages;
+        o->dst_access = s->vis_access | p->access;
+        o->next.vis_stages = o->dst_stages;
+        o->next.vis_access = o->dst_access;
     }
     o->next.r_stages |= p->stages;
 }
@@ -352,8 +352,7 @@ static void hz_step_local(const struct hz_res *r, const struct hz_sub *s, const 
         o->next.w_stages = p->stages;
         o->next.w_access = wr;
         o->next.r_stages = 0;
-        o->next.vis_stages = p->stages;
-        o->next.vis_access = p->access;
+        o->next.vis_stages = o->next.vis_access = 0;
     } else {
         o->next.first = 1;
         o->next.r_stages |= p->stages;
