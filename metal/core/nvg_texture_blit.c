@@ -64,7 +64,7 @@ static int region_in(struct nvg_cmd *c, const struct nvg_texture *t, uint32_t sl
 }
 
 /* Vulkan copies must name the aspects separately, use legal transfer usages,
- * and avoid overlapping regions of the same VkImage (including Metal views). */
+ * and have no overlapping regions of the same VkImage (including Metal views): copy_overlapping. */
 static int transfer_usage(struct nvg_cmd *c, const struct nvg_texture *t, VkImageUsageFlags usage)
 {
     if ((tpkg(t)->usage & usage) == usage) return 0;
@@ -95,7 +95,43 @@ static int regions_overlap(const uint32_t a[3], const uint32_t b[3], const uint3
     return 1;
 }
 
+static int nvg_cmd_keep_buffer(struct nvg_cmd *c, struct nvg_buffer *b);
 /* ---- texture <-> texture -------------------------------------------------------------------------------------------- */
+/* Vulkan has no overlapping copy inside an image; Apple's drivers move the old texels, and an app that shifts its atlas
+ * relies on it. The region goes out to a buffer of the command buffer's own and back in. */
+static void copy_overlapping(struct nvg_cmd *c, struct tdev *td, struct nvg_texture *t, uint32_t slice, uint32_t mip,
+                             const uint32_t so[3], const uint32_t dof[3], const uint32_t ext[3])
+{
+    const struct nvg_texfmt *f = &tpkg(t)->fmt;
+    const VkImageAspectFlags all = nvg_tex_aspect(t);
+    const int both = all == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
+    const uint64_t texels = (uint64_t)((ext[0] + f->block_w - 1) / f->block_w) * ((ext[1] + f->block_h - 1) / f->block_h) * ext[2];
+    const uint64_t first = texels * (both ? 4 : f->bytes_per_block);
+    struct nvg_buffer *via = NULL;
+    if (nvg_buffer_create(c->d, both ? first + texels : first, NVG_STORAGE_PRIVATE, &via) || !via) {
+        nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "overlapping copy: no memory for the %llu bytes in between", (unsigned long long)first);
+        return;
+    }
+    if (nvg_cmd_keep_buffer(c, via)) return;
+    VkBufferImageCopy r[2];
+    const uint32_t count = both ? 2 : 1;
+    for (uint32_t i = 0; i < count; i++)
+        r[i] = (VkBufferImageCopy){ i ? first : 0, 0, 0,
+            { both ? (i ? VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_DEPTH_BIT) : all, nvg_tex_mip(t, mip), nvg_tex_layer(t, slice), 1 },
+            { (int32_t)so[0], (int32_t)so[1], (int32_t)so[2] }, { ext[0], ext[1], ext[2] } };
+    struct nvg_hz_use u[2] = {
+        nvg_texture_use(t, mip, 1, slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
+        { via->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, 0 } };
+    if (nvg_cmd_point(c, u, 2)) return;
+    td->vk.CmdCopyImageToBuffer(nvg_cb_vk(c->cb), t->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, via->buffer, count, r);
+    struct nvg_hz_use w[2] = {
+        { via->rid, 0, 0, 0, 0, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, 0 },
+        nvg_texture_use(t, mip, 1, slice, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
+    if (nvg_cmd_point(c, w, 2)) return;
+    for (uint32_t i = 0; i < count; i++) r[i].imageOffset = (VkOffset3D){ (int32_t)dof[0], (int32_t)dof[1], (int32_t)dof[2] };
+    td->vk.CmdCopyBufferToImage(nvg_cb_vk(c->cb), via->buffer, t->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, r);
+}
+
 void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t src_slice, uint32_t src_mip,
                            const uint32_t so[3], const uint32_t size[3], struct nvg_texture *dst, uint32_t dst_slice,
                            uint32_t dst_mip, const uint32_t dof[3])
@@ -125,11 +161,8 @@ void nvg_blit_copy_texture(struct nvg_cmd *c, struct nvg_texture *src, uint32_t 
     uint32_t sm = nvg_tex_mip(src, src_mip), sl = nvg_tex_layer(src, src_slice);
     uint32_t dm = nvg_tex_mip(dst, dst_mip), dl = nvg_tex_layer(dst, dst_slice);
     int same = src->image == dst->image && sm == dm && sl == dl;
-    if (same && regions_overlap(so, dof, size)) {
-        nvg_cmd_fail(c, -1, "overlapping Vulkan image copy");
-        return;
-    }
-    if (same) {   /* one subresource: both ends in GENERAL; Metal forbids overlapping regions */
+    if (same && regions_overlap(so, dof, size)) { copy_overlapping(c, td, src, src_slice, src_mip, so, dof, ext); return; }
+    if (same) {   /* one subresource, apart: both ends in GENERAL */
         struct nvg_hz_use u = nvg_texture_use(src, src_mip, 1, src_slice, 1, NVG_STAGE_TRANSFER,
                                               NVG_ACCESS_TRANSFER_READ | NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_GENERAL);
         if (nvg_cmd_point(c, &u, 1)) return;
@@ -413,6 +446,7 @@ struct tcmd {
     VkDescriptorImageInfo ii[NVG_BIND_TEXTURE_COUNT * 2 + NVG_BIND_SAMPLER_COUNT];   /* infos of the last writes */
     VkBufferView bv[NVG_BIND_TEXTURE_COUNT * 2];   /* texel buffer views of the last writes */
     struct nvg_sampler **kept; size_t nkept, capkept;   /* nvg_cmd_keep_sampler: released when the GPU is done */
+    struct nvg_buffer **via; size_t nvia, capvia;       /* copy_overlapping's buffers, the same way */
 };
 static void *tcmd_make(struct nvg_cmd *c) { (void)c; return calloc(1, sizeof(struct tcmd)); }
 static void tcmd_free(struct nvg_cmd *c, void *p)
@@ -420,6 +454,8 @@ static void tcmd_free(struct nvg_cmd *c, void *p)
     struct tcmd *s = p;
     for (size_t i = 0; i < s->nkept; i++) nvg_sampler_destroy(c->d, s->kept[i]);
     free(s->kept);
+    for (size_t i = 0; i < s->nvia; i++) nvg_buffer_destroy(c->d, s->via[i]);
+    free(s->via);
     free(s);
 }
 static struct tcmd *tcmd(struct nvg_cmd *c, int make)
@@ -427,6 +463,18 @@ static struct tcmd *tcmd(struct nvg_cmd *c, int make)
     struct tcmd *s = nvg_cmd_ext(c, NVG_EXT_TEXTURE, make ? tcmd_make : NULL, tcmd_free);
     if (!s && make) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "texture bindings");
     return s;
+}
+/* the command buffer owns b from here; -1: it failed and b is gone */
+static int nvg_cmd_keep_buffer(struct nvg_cmd *c, struct nvg_buffer *b)
+{
+    struct tcmd *s = tcmd(c, 1);
+    if (!s || nvg_grow((void **)&s->via, &s->capvia, s->nvia + 1, sizeof *s->via)) {
+        if (s) nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "buffer list");
+        nvg_buffer_destroy(c->d, b);
+        return -1;
+    }
+    s->via[s->nvia++] = b;
+    return 0;
 }
 static int stage_ok(struct nvg_cmd *c, int stage)
 {

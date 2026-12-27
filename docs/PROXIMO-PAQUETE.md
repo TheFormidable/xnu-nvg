@@ -1,4 +1,8 @@
-# Próximo paquete: ninguno preparado
+# Próximo paquete: sin compilar
+
+Pendiente de entrar (rama, solo userland):
+
+- NVGMetal: una copia solapada dentro de la misma textura se hace como en Apple (por un buffer intermedio) en vez de tirar el command buffer entero (Mapas, 26-dic: cuadro de ruido sobre el marcador). Prueba de host; sin probar en GPU.
 
 Base instalada: **reinicio37** (desde `214a3921`, instalada el 26-dic con `xnvg instalar`; kexts de reinicio36). Volver: `sudo xnvg volver`.
 

@@ -307,6 +307,23 @@ static void blits(struct nvg_device *d, struct nvg_cq *q)
     for (uint32_t y = 0; y < 8; y++)
         for (uint32_t x = 0; x < 8; x++) ok &= o[256 + y * 8 + x] == (((x + y) & 1) ? 0xff00ff00u : 0x0000ff00u);
     CHECK(ok);
+    /* an overlapping copy inside one level moves the old texels, as on Apple (Maps shifting its atlas: the refusal cost
+     * the whole command buffer and left noise where it was to draw) */
+    struct nvg_texture *m = mk(d, desc2(NVG_TEX_2D, RGBA8, 16, 16, 1, 1, 1, NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE));
+    if (m) {
+        uint32_t s12[3] = { 12, 12, 1 };
+        c = nvg_cmd_create(d, q);
+        nvg_blit_buffer_to_texture(c, in, 0, 64, 0, s16, m, 0, 0, o0);
+        nvg_blit_copy_texture(c, m, 0, 0, o0, s12, m, 0, 0, o4);
+        nvg_blit_texture_to_buffer(c, m, 0, 0, o0, s16, out, 0, 64, 0);
+        run(c);
+        ok = 1;
+        for (uint32_t y = 0; y < 16; y++)
+            for (uint32_t x = 0; x < 16; x++)
+                ok &= o[y * 16 + x] == (x >= 4 && y >= 4 ? px(x - 4, y - 4, 0, 0x5a) : px(x, y, 0, 0x5a));
+        CHECK(ok);
+        nvg_texture_destroy(d, m);
+    }
     /* refusals land in the command buffer, with the reason */
     c = nvg_cmd_create(d, q);
     uint32_t s32[3] = { 32, 1, 1 };
