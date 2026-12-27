@@ -37,7 +37,7 @@ long nvg_optional_sendto(int,const void *,size_t,int,const void *,unsigned),nvg_
 int nvg_getentropy(void *,size_t),nvg___xpg_strerror_r(int,char *,size_t);
 const uint16_t **nvg___ctype_b_loc(void);const int32_t **nvg___ctype_tolower_loc(void);
 char *nvg_gettext(const char *);
-struct gtm{int sec,min,hour,mday,mon,year,wday,yday,isdst,pad;long gmtoff;const char *zone;};struct gtm *nvg_gmtime(const int64_t *);
+struct gtm{int sec,min,hour,mday,mon,year,wday,yday,isdst,pad;long gmtoff;const char *zone;};struct gtm *nvg_gmtime(const int64_t *);struct gtm *nvg_gmtime_r(const int64_t *,struct gtm *);
 wchar_t *nvg_wcsdup(const wchar_t *);int nvg_wcsncasecmp(const wchar_t *,const wchar_t *,size_t);
 size_t nvg_mbstowcs(wchar_t *,const char *,size_t),nvg_wcsrtombs(char *,const wchar_t **,size_t,void *);
 int nvg_vswprintf(wchar_t *,size_t,const wchar_t *,va_list),nvg_vsscanf(const char *,const char *,va_list);
@@ -100,6 +100,7 @@ static void stage149(void){
     assert(!strcmp(nvg_gettext("hello"),"hello"));
     int64_t secs=86400*365;struct gtm *g=nvg_gmtime(&secs);
     assert(g&&g->year==71&&g->mon==0&&g->mday==1&&g->hour==0&&g->gmtoff==0&&!strcmp(g->zone,"GMT"));
+    struct gtm own;int64_t day2=secs+86400;assert(nvg_gmtime_r(&day2,&own)==&own&&own.mday==2&&g->mday==1&&!nvg_gmtime_r(&day2,NULL));
     /* wide strings */
     wchar_t *d=nvg_wcsdup(L"NGX");assert(d&&!wcscmp(d,L"NGX"));nvg_free(d);
     assert(!nvg_wcsncasecmp(L"DLSS",L"dlss",4)&&nvg_wcsncasecmp(L"a",L"b",1)<0&&!nvg_wcsncasecmp(L"ab",L"AC",1));

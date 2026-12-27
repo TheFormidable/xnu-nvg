@@ -88,6 +88,7 @@ optional_manifest libcublas.so.12 cublas   # CUDA toolkit runtime (not part of t
 optional_manifest libnvidia-ml.so.$DRIVER_VERSION nvml   # NVIDIA's NVML; without it the runtime's own NVML answers
 optional_manifest libnvfatbin.so.12 nvfatbin
 optional_manifest libnvJitLink.so.12 nvjitlink
+optional_manifest libnvidia-api.so.1 nvapi || { rm -f ../build/nvg-optional-nvapi.manifest*; echo 'INPROC_OPTIONAL_SKIP libnvidia-api.so.1: refused (voltage unavailable)'; }   # NvAPI
 # dependencies first: each dependent manifest records their SHA-256
 cupti=libcupti.so.12; [ -r "$DRIVER_DIR/libcupti.so.13" ] && cupti=libcupti.so.13   # tools/cuda-toolkit.sh leaves one of the two
 for pair in zlib:libz.so.1 gccs:libgcc_s.so.1 stdcxx:libstdc++.so.6 cufft:libcufft.so.11 cufftw:libcufftw.so.11 curand:libcurand.so.10 \

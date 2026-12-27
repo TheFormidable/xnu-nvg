@@ -299,6 +299,8 @@ OPTIONAL_WEAK|=set('sched_yield pthread_cond_destroy pthread_cond_signal pthread
 # Stage 149 (DLSS-D snippets): quick_exit runs only at_quick_exit handlers, which no guest can register here (at_quick_exit
 # is not offered), then _exit without flushing stdio: exactly nvg_worker__exit.
 OPTIONAL_WRAPPED[('libc.so.6','GLIBC_2.10','quick_exit')]='nvg_worker__exit'
+# libnvidia-api (NvAPI): reentrant gmtime with glibc's struct tm.
+OPTIONAL_WRAPPED[('libc.so.6',BASE,'gmtime_r')]='nvg_gmtime_r'
 # Unversioned weak references from a static libstdc++ (NGX core): __gthread_active_p() tests
 # __pthread_key_create, so binding it to NULL would silently turn every C++ mutex into a no-op.
 # They bind to the same reviewed bridges as the versioned names.
