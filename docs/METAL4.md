@@ -30,3 +30,10 @@ tampoco en la ruta Metal 3.
 
 1. Antes de anunciar `FAMILY_METAL4`: construir estructuras de aceleración desde los descriptores MTL4 y lo demás que hoy se rechaza. El ML (tensores) no está.
 2. MetalFX de Metal 4 y Frame Generation de macOS 26 sobre el puente DLSS.
+
+## IA de Metal 4 (investigado el 27-dic, sin implementar)
+
+- Redes completas: el `.mtlpackage` de `metal-package-builder` es por dentro un grafo MPSGraph y `MPSGraphExecutable` crea un objeto a partir de él, pero con 0 entradas y salidas y sin ejecutarlo: **sin demostrar**. MPSGraph ya corre sobre NVGMetal.
+- Shader ML: compila; el AIR marca los argumentos `air.tensor` y llama a funciones externas (`__tensorops_impl_matmul2d…`) que habría que dar en air2nvvm, además de crear `MTLTensor`. Núcleos Tensor: matrices cooperativas de Vulkan (`VK_KHR_cooperative_matrix`, `VK_NV_cooperative_matrix2`, `VK_NV_cooperative_vector`, listadas en 620.70.06).
+- CUDA: exigiría un conversor propio de los modelos de Apple. Los RT cores no sirven para esto.
+- La referencia (9b26f25) no implementa el ML de Metal 4.
