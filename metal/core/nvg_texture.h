@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures: the interface the packages of the parallel build share.
  *
  * Owner of this header: the integrator (thread "Arrancar escritorio acelerado y juego Metal"). Implementation

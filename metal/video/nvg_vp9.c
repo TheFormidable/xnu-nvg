@@ -1,4 +1,4 @@
-/* NVGVideo: VP9 uncompressed header parser. See nvg_vp9.h. Apache-2.0. Written from the VP9 bitstream specification. */
+/* NVGVideo: VP9 uncompressed header parser. See nvg_vp9.h. GPL-3.0-only. Written from the VP9 bitstream specification. */
 #include <string.h>
 #include "nvg_vp9.h"
 

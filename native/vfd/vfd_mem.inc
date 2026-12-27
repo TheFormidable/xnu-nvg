@@ -40,7 +40,7 @@ static int alloc_os_descriptor(struct object *o,struct discovery_root *r,struct 
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.function!=NVG_HEAP32_ALLOC_OS_DESCRIPTOR||q.vaspace||q.ivc||
         q.status==UINT32_MAX||(!q.status&&q.data.osdesc.memory!=in.memory)))rc=5;
     if(!rc&&!q.status)
-        r->heaps[k]=(struct discovery_heap_extra){.handle=in.memory,.owner=r->handle,.osdesc=1,.size=bytes,.osdesc_va=in.descriptor};
+        r->heaps[k]=(struct discovery_heap_extra){.handle=in.memory,.owner=r->handle,.osdesc=1,.sysmem=1,.size=bytes,.osdesc_va=in.descriptor};
     if(!rc&&!q.status&&k>=r->heaps_hw)r->heaps_hw=k+1;
     if(rc)NVG_UNCERTAIN(o);
     else{arg->status=q.status;arg->data.osdesc.memory=q.status?in.memory:q.data.osdesc.memory;}

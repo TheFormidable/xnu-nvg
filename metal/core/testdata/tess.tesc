@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // The control stage of a quad patch (4 control points): passes the control points on and writes the levels from Metal's factor buffer
 // (half, 6 per patch: 4 edges then 2 inside), whose address is in push words 10 and 11 and whose scale is the float in word 8.
 #version 460

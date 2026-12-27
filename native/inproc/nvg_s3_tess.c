@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * The vertex, control and evaluation-twin stages of a tessellated pipeline as SPIR-V 1.5 (see nvg_s3_tess.h). */
 #include "nvg_s3_tess.h"
 #include <stdlib.h>

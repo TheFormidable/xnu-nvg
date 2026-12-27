@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGMetal's shader compiler: a Metal function's AIR to a VkPipeline of NVIDIA's proprietary driver in one call, in
  * NVGMetal's own process, through the only production path (Isaac, 2026-12-04 06:10Z): AIR -> NVVM -> S3.

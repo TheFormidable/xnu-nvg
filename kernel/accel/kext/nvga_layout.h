@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator, A6: the layout guard. Does the running kernel lay out the family's classes the way NVGA's generated
 // layer (kext/gen, from interop/iofam2-<build>.json) says? 2508c38b:docs/historico/diseno/NVGA-A6-publicacion.md §2.
 //

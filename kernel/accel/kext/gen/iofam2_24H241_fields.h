@@ -1,5 +1,5 @@
 // DERIVED from kext/gen/iofam2_25G342_fields.h (KDK DWARF + iofam_fields_asm.py on 25G342). Not generated from a 24H241 KDK.
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // macOS 24H241 (15.8.3) runs the same IOAcceleratorFamily2 487.4.4 as 25G342: interop/iofam2-24H241.json, read from this
 // build's own kernel collections (iofam_contract.py), has the same classes, slots, supers, private slots and class sizes
 // as interop/iofam2-25G342.json; the fields headers of 24G517 (family 485) and 25G342 are equal row for row. The rows

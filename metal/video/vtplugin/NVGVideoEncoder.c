@@ -1,5 +1,5 @@
 /* NVGVideo's VideoToolbox encoders: H.264, HEVC and AV1 on the GPU's encoder (nvg_venc.c over VK_KHR_video_encode_*).
- * Apache-2.0. Registered in-process next to the decoders (NVGVideoEncoder_Register, called by NVGMetal).
+ * GPL-3.0-only. Registered in-process next to the decoders (NVGVideoEncoder_Register, called by NVGMetal).
  * The encoder ABI, as VideoToolbox's own encoders and its exports show it on 24H241 (../macos-24H241): a CMDerivedObject of
  * class VTVideoEncoderGetClassID with a 24-byte vtable {0, CMBaseClass *, VTVideoEncoderClass *}; the encoder class (packed to
  * 4 bytes) is version 1 with startSession, encodeFrame, completeFrames and copySupportedPropertyDictionary. Nothing here is

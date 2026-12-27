@@ -3,3 +3,7 @@
 # instance from a pthread_once initializer in a module the loader has unloaded by exit). Nothing of nvg-core is
 # allocated under vkCreateInstance: nvg_device_create passes no allocation callbacks to it.
 leak:vkCreateInstance
+# The same 128 B once per process, reached from vkEnumeratePhysicalDevices when no layer made the driver initialize
+# earlier (test_present reuse runs without the validation layer: CI 26-dic, the stack is the unloaded driver's
+# pthread_once under the loader's vkEnumeratePhysicalDevices). nvg_device_create allocates its own list outside of it.
+leak:vkEnumeratePhysicalDevices

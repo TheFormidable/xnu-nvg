@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: bit operations, bitmaps and find_bit (linux/bitops.h, linux/bitmap.h, linux/find.h), log2.h, hash.h, jhash.h,
  * sort.h. Single-bit atomics are __atomic builtins; the bitmap and find routines are in src/ukc_bitmap.c. */
 #ifndef UKC_BITOPS_H

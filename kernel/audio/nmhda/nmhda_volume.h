@@ -1,3 +1,4 @@
+// Copied from the driver of reference (commit 9b26f25). Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only
 // NMHDA volume and mute for display audio sinks (boot argument nmhdavol=1; off by default).
 //
 // A display's audio sink has no codec volume, so macOS draws no slider for it and the keyboard volume keys do nothing.

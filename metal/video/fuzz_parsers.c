@@ -1,4 +1,4 @@
-/* V8: the header parsers against hostile streams. Apache-2.0. Pure C11.
+/* V8: the header parsers against hostile streams. GPL-3.0-only. Pure C11.
  * A sample of a real clip (one NAL, one temporal unit, one VP9 frame), mutated (bit flips, random bytes, truncation, cut
  * runs, repeated runs), parsed with the state the clip had built so far; also the VideoToolbox encoder's sample and av1C
  * builders. Built with AddressSanitizer and UBSan by test_video.sh: any overflow, bad shift or uninitialized index aborts.

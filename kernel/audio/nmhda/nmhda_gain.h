@@ -1,3 +1,4 @@
+// Copied from the driver of reference (commit 9b26f25). Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only
 // NMHDA: software volume and mute for the PCM an NVIDIA HDMI/DisplayPort audio sink plays.
 //
 // A display's audio sink has no codec volume of its own, so macOS shows no volume slider for it. NMHDA publishes the

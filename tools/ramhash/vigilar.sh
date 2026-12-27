@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Watches the pages of macOS's library cache that are in RAM (~5 GB) while something else is tested: says between which
 # two moments one went bad and keeps it. Only reads; no sudo, no GPU, no lock. Stop it with Ctrl+C.
 # Known page: with RestrictEvents renaming the CPU (no revcpu=0), dyld_shared_cache_x86_64h +0xe5bc000 differs on purpose.

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core device layer (nvg_device.h). */
 #include "nvg_device_internal.h"
 #include "nvg_place.h"
@@ -667,15 +667,13 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     }
     /* B5: device rebuild after a loss: every allocation exportable as OPAQUE_FD and, with bufferDeviceAddressCaptureReplay,
      * made again at the same GPU addresses. Validated on the GPU (K1 17-dic G1: a real Xid 109 in one process, rebuilt at the
-     * same addresses, bytes kept, WindowServer untouched), so on by default where the driver has NVIDIA's device, as the
-     * reference brings its recovery: NVGMetal's own processes except WindowServer, which takes it with NVG_RECOVER=1 until a
-     * K1 shows the compositor under it. NVG_RECOVER=0 / =1 forces it off / on anywhere. NVG_RECOVER_TEST=1 (host tests:
-     * lavapipe has no capture replay) rebuilds with moved addresses. */
+     * same addresses, bytes kept, WindowServer untouched; reinicio35 26-dic: a real Xid in WindowServer itself, rebuilt with
+     * the session kept), so on by default in every process where the driver has NVIDIA's device, the compositor included, as
+     * the reference brings its recovery (nvg_recover_wanted). NVG_RECOVER=0 / =1 forces it off / on anywhere.
+     * NVG_RECOVER_TEST=1 (host tests: lavapipe has no capture replay) rebuilds with moved addresses. */
     {
         const char *rec = getenv("NVG_RECOVER"), *rtest = getenv("NVG_RECOVER_TEST");
-        int rec_on = rec && rec[0] == '1';
-        if (!rec && info->require_vendor == 0x10de && !(info->app && !strcmp(info->app, "WindowServer"))) rec_on = 1;
-        if (rec_on && d->caps.external_memory_fd)
+        if (nvg_recover_wanted(rec, info->require_vendor) && d->caps.external_memory_fd)
             d->recover = f12.bufferDeviceAddressCaptureReplay ? 1 : rtest && rtest[0] == '1' ? 2 : 0;
         /* the rebuild's own device: the mode of the one it replaces, whatever the environment says now */
         if (info->flags & NVG_DEV_REBUILT_SAME) d->recover = d->caps.external_memory_fd && f12.bufferDeviceAddressCaptureReplay ? 1 : 0;
@@ -758,6 +756,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
         d->buf_capture = (PFN_vkGetBufferOpaqueCaptureAddress)d->gdpa(d->dev, "vkGetBufferOpaqueCaptureAddress");
         if (d->recover == 1 && (!d->mem_capture || !d->buf_capture)) d->recover = 0;
         fprintf(stderr, "nvg: device rebuild armed (%s)\n", d->recover == 1 ? "same GPU addresses" : d->recover ? "test: addresses move" : "off: no capture entry points");
+#ifdef __APPLE__
+        /* WindowServer's stderr goes nowhere: that it is armed there is only seen in the unified log */
+        if (!strcmp(getprogname(), "WindowServer")) nvg_log("NVGMetal: recovery after a GPU fault %s", d->recover ? "armed" : "off: no capture entry points");
+#endif
     }
     {   /* A8Unorm natively once VK_KHR_maintenance5 is on (queried after: the format is the extension's) */
         int on = 0; uint32_t feats = 0;
@@ -1194,7 +1196,7 @@ int nvg_dev_defer_fn(struct nvg_device *d, void (*fn)(struct nvg_device *, void 
 }
 void *nvg_dev_ext(struct nvg_device *d, int slot, void *(*make)(struct nvg_device *), void (*destroy)(struct nvg_device *, void *))
 {
-    if (slot < 0 || slot >= NVG_EXT_SLOTS) return NULL;
+    if (!d || slot < 0 || slot >= NVG_EXT_SLOTS) return NULL;   /* NULL: a lazy device that did not open */
     pthread_mutex_lock(&d->mu);
     if (!d->ext[slot] && make && (d->ext[slot] = make(d))) d->ext_destroy[slot] = destroy;
     void *e = d->ext[slot];
@@ -1291,6 +1293,7 @@ struct nvg_pq *nvg_device_queue(struct nvg_device *d) { return d->pq; }
 VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
                                            const VkPushConstantRange **push)
 {
+    if (!d) return VK_NULL_HANDLE;
     if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_COMPUTE]; sets[1] = &d->empty_info; sets[2] = &d->heap_info; }
     if (push) *push = &d->push;
     return d->layout;
@@ -1298,6 +1301,7 @@ VkPipelineLayout nvg_device_compute_layout(const struct nvg_device *d, const VkD
 VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS],
                                             const VkPushConstantRange **push)
 {
+    if (!d) return VK_NULL_HANDLE;
     if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_VERTEX]; sets[1] = &d->set_info[NVG_LAYOUT_FRAGMENT]; sets[2] = &d->heap_info; }
     if (push) *push = &d->gpush;
     return d->glayout;
@@ -1305,7 +1309,7 @@ VkPipelineLayout nvg_device_graphics_layout(const struct nvg_device *d, const Vk
 VkPipelineLayout nvg_device_object_layout(const struct nvg_device *d, const VkDescriptorSetLayoutCreateInfo *sets[4],
                                           const VkPushConstantRange **push)
 {
-    if (!d->olayout) return VK_NULL_HANDLE;
+    if (!d || !d->olayout) return VK_NULL_HANDLE;
     if (sets) { sets[0] = &d->set_info[NVG_LAYOUT_VERTEX]; sets[1] = &d->set_info[NVG_LAYOUT_FRAGMENT]; sets[2] = &d->heap_info; sets[3] = &d->set_info[NVG_LAYOUT_OBJECT]; }
     if (push) *push = &d->opush;
     return d->olayout;

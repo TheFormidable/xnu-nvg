@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGA fase A3a: NVGAControl and its user client. See NVGAControl.h and nvga_selftest.h.
 #include "NVGAControl.h"
 #include <IOKit/IOLib.h>

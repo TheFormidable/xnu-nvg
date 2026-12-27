@@ -1,4 +1,4 @@
-/* NVGVideo: what a stream would need, and whether it decodes. Apache-2.0. */
+/* NVGVideo: what a stream would need, and whether it decodes. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_vdec_priv.h"
 

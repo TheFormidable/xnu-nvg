@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // icbgpu BUNDLE: M12 phase 2 on the GPU. A kernel encodes a render indirect command buffer (Apple's encode intrinsics):
 // tiles 0-3 plain draws, 4-5 indexed draws (16-bit indices), slot 6 reset after a CPU draw, slot 7 left as the CPU
 // encoded it. Then a render pass executes the ICB with the encoder's buffers. 8 tiles of 16x32 pixels: each must be

@@ -1,7 +1,7 @@
 /* NVGVideo's VideoToolbox-shaped layer: what the decoder plugin needs, with no Apple types, so it is tested on the host.
  * A VideoToolbox sample (one access unit, length-prefixed, with avcC/hvcC from the format description) goes in; each
  * decoded frame is written into a destination the plugin provides (the locked planes of a CVPixelBuffer/IOSurface) and
- * delivered in display order. Status codes are VideoToolbox's (VTErrors.h). Apache-2.0. */
+ * delivered in display order. Status codes are VideoToolbox's (VTErrors.h). GPL-3.0-only. */
 #ifndef NVG_VT_H
 #define NVG_VT_H
 #include "nvg_video.h"

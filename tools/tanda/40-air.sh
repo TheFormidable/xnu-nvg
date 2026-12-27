@@ -30,7 +30,8 @@ grep -aq "objc_release\|zombie\|Segmentation" "$L" && chk FAIL AIR M6 "compute e
   || { [ "$(cat "$L.rc")" = 0 ] && chk PASS AIR M6 "compute exits cleanly ($(grep -a '^NVGMETAL_COMPUTE' "$L" | tail -1))"; }
 # the audit fixtures through the installed bundle (Apple's front end on the Mac, then ours)
 F=$X/shader/nvvm_graphics/air2nvvm/fixtures/audit-src
-if xcrun clang -fobjc-arc -O1 -w -framework Foundation -framework Metal -framework IOKit "$X/tools/tanda/sondas/airpipes.m" -o "$R/bin/airpipes" > "$R/airpipes.build.txt" 2>&1; then
+. "$(dirname "$0")/lib-cc.sh"
+if tanda_cc airpipes "$R/bin/airpipes" > "$R/airpipes.build.txt" 2>&1; then
   for s in audit audit3; do   # audit2* are the dylib fixtures (M6, above)
     to 60 "$R/bin/airpipes" "$B" "$F/$s.metal" a_tile > "$R/airpipes-$s.txt" 2>&1; rc=$?
     l=$(grep -a '^AIRPIPES' "$R/airpipes-$s.txt" | tail -1)

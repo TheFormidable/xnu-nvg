@@ -1,4 +1,4 @@
-/* NVGDisplay host harness hooks (NVGD_HOST_TEST builds only; never in the kext). SPDX-License-Identifier: Apache-2.0 */
+/* NVGDisplay host harness hooks (NVGD_HOST_TEST builds only; never in the kext). SPDX-License-Identifier: GPL-3.0-only */
 #ifndef NVGD_TEST_H
 #define NVGD_TEST_H
 #include "kernel-open/common/inc/nv-modeset-interface.h"

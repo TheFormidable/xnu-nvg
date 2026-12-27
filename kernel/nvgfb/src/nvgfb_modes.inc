@@ -226,6 +226,8 @@ bool NVGFramebuffer::publishRotatedSizes()
         }
     }
     if (!disp) { if (fRotTries == 0) FBLOG("rotation 0x%x: no entry with IODisplayAttributes yet", (unsigned)fXform); return false; }
+    /* The scale-resolutions update below is adapted from the driver of reference (kexts/NVRMFB/fb/nvrm-fb.cpp).
+     * Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
     const bool want = (fXform & 1u) && w && h;   /* kIOFBSwapAxes */
     OSObject *ao = disp->copyProperty("IODisplayAttributes");
     OSDictionary *attrs = OSDynamicCast(OSDictionary, ao);
@@ -447,14 +449,16 @@ IOReturn NVGFramebuffer::gSetMode(OSObject *o, void *mode, void *, void *, void 
         (fb->fDt[slot].horizontalScaled > fb->fDt[slot].horizontalActive || fb->fDt[slot].verticalScaled > fb->fDt[slot].verticalActive)) {
         deskW = fb->fDt[slot].horizontalScaled; deskH = fb->fDt[slot].verticalScaled;
     }
+    /* the cursor turns with the timing on the head, unless the family already turns it */
+    const NvU32 turn = slot >= 0 && !fb->fFamilyTurns ? (fb->fDt[slot].scalerFlags & NVGFB_SCALE_ROTATE_MASK) >> 4 : 0;
     const bool wasHdr = fb->fHdrByMode;
     const bool hdr = hdrId || (fb->fHdrArg && fb->fHdrSink && slot >= 0 && fb->fDt[slot].dynamicRange == kIODynamicRangeHDR10);
-    if (fb->fLit && mi == fb->fD->mode && !rotChanged && deskW == wasW && deskH == wasH && hdr == wasHdr) { fb->fCurDtId = dtId; return kIOReturnSuccess; }
+    if (fb->fLit && mi == fb->fD->mode && !rotChanged && deskW == wasW && deskH == wasH && hdr == wasHdr) { nvgfb_gc_set_turn(fb->fD, turn); fb->fCurDtId = dtId; return kIOReturnSuccess; }
     if (fb->fHP.state == NVGFB_HP_STALE) return kIOReturnNotReady;
     fb->fD->desk_w = deskW; fb->fD->desk_h = deskH;
     if (hdr != wasHdr) fb->hdrFromMode(hdr);
     const IOReturn r = fb->lightMode(fb->fD->active_disp, mi);
-    if (r == kIOReturnSuccess) fb->fCurDtId = dtId;
+    if (r == kIOReturnSuccess) { fb->fCurDtId = dtId; nvgfb_gc_set_turn(fb->fD, turn); }
     else {
         fb->fD->desk_w = wasW; fb->fD->desk_h = wasH;
         if (hdr != wasHdr) fb->hdrFromMode(wasHdr);

@@ -1,0 +1,10 @@
+solo 22-metal-texturas: 5 bien, 0 mal; derramadas: 0; 
+solo 20-metal-render: 5 bien, 0 mal; derramadas: 0; 
+solo 24-metal-tile: 5 bien, 0 mal; derramadas: 0; 
+derrame 22-metal-texturas: 5 bien, 0 mal; derramadas: 5; 
+derrame 20-metal-render: 5 bien, 0 mal; derramadas: 0; 
+derrame 24-metal-tile: 5 bien, 0 mal; derramadas: 0; 
+vram 22-metal-texturas: 5 bien, 0 mal; derramadas: 0; 
+vram 20-metal-render: 5 bien, 0 mal; derramadas: 0; 
+vram 24-metal-tile: 5 bien, 0 mal; derramadas: 0; 
+Xid: 0 -> 0

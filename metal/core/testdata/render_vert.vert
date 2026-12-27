@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_render (test_render.c): a stand-in for a vertex function air2nvvm builds against the graphics layout
 // (nvg_render.h): [[stage_in]] attributes through Vulkan's vertex input (location = Metal attribute index),
 // [[buffer(n)]] = entry n of the vertex stage's address table (set 0 binding 640).

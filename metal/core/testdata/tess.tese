@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // The evaluation stage (Metal's vertex function): the patch's position by bilinear interpolation of its corners; the colour is flat, the
 // tessellation coordinate of the triangle's first vertex, so a draw's distinct colours count its tessellation grid.
 #version 460

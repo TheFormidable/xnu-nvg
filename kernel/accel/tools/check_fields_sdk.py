@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """check_fields_sdk.py TABLE.json --sdk SDK [--cxx clang++] [--target x86_64-apple-macos11]
 
 NVGA-A7: does the SDK NVGA compiles against (MacOSX11.3.sdk Kernel.framework) lay the roots out as the running build

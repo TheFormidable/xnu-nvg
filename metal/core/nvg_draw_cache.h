@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #ifndef NVG_DRAW_CACHE_H
 #define NVG_DRAW_CACHE_H
 #include <stdint.h>

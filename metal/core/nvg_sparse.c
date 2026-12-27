@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* F3 sparse logic of nvg-core: Metal tile regions, mip tail and sparse heap pages turned into vkQueueBindSparse binds.
  *
  * The driver owns the layout: granularity and the mip tail (first level, size, offset, stride) are copied from its

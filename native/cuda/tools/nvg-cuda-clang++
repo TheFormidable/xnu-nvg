@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # nvg-cuda-clang++: the CUDA compiler of this toolkit tree. NVIDIA ships no nvcc for macOS, so CUDA is compiled by
 # LLVM's clang (-x cuda). This is that clang with what it needs to work against the tree, so that a build system only
 # has to name this file as its CUDA compiler (CMAKE_CUDA_COMPILER, CUDACXX); bin/nvcc runs it for nvcc command lines.

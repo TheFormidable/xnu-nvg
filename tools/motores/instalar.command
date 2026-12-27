@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Prepara las bibliotecas CUDA de este Mac (una vez, sin sudo) y las enlaza en ./cuda.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd -P); R=$HOME/xnu-nvg-motores/xnu-nvg

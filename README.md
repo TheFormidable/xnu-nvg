@@ -1,5 +1,7 @@
 # XNU-NVIDIA-GRAPHICS (XNU-NVG)
 
+Proyecto independiente, no afiliado, patrocinado ni certificado por NVIDIA Corporation ni Apple Inc.
+
 Pila de controladores NVIDIA **propios de XNU** para macOS x86_64 (OpenCore) sobre una RTX 5050 (Blackwell, GB207).
 El build usa **NVIDIA 620.85.02** (RM, NVKMS, UVM, ICD Vulkan y compilador), que arranca y pasa las pruebas en la RTX 5050 desde reinicio15 (21-dic). 620.70.06 queda como base anterior seleccionable.
 
@@ -9,40 +11,49 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (24-dic-2026)
+## 1. Estado (27-dic-2026)
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio30`** (25-dic, desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio30-post/`). `reinicio31` está compilado, sin instalar y **sin validar** ([qué trae](docs/PROXIMO-PAQUETE.md)).
-- **Validado en reinicio30:** arranque limpio (0 Xid), Ajustes → Pantallas carga y vídeo H.264 acelerado en Brave y QuickTime.
+**Arranque actual: `reinicio37`** (instalado con `xnvg instalar`; desde el USB, NVIDIA 620.85.02; `k1-results/reinicio37-post/`).
+- **Validado en reinicio37:** 0 Xid; pasan los 9 fallos que la prueba con la VRAM llena daba en reinicio36 (repetición corta); Isaac confirmó cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido. Pasada automática sin apps: 96 bien y 2 fallos de la propia prueba, ya corregidos. El fallo de tiempo en la presentación entre dos programas también era de la prueba.
+- **Hecho y aún sin instalar:** dos arreglos del cuadro de ruido en Mapas (pasan en la GPU) y una guardia de pantalla contra la congelación (sin probar en la tarjeta).
+- **reinicio36:** instalación con el instalador real; tanda 82 PASS, 0 FAIL, 11 SKIP; prueba corta 77/0/11.
+- **reinicio35:** tanda sin CUDA 82 PASS, 0 FAIL, 11 SKIP, 0 Xid, sin superficies rechazadas; Smooth Motion activado por defecto en las apps Vulkan (240 enviadas, 480 presentadas); la GPU se recupera de un fallo real en una app (PASS 9/9) y en el escritorio (confirmado a ojo por Isaac). CUDA sin repetir.
+- **Fluidez junto al Dock:** confirmada por Isaac en reinicio35. Smooth Motion se nota «un poco» en Minecraft.
+- **Recuperación tras un fallo de GPU (Xid): validada** en reinicio35 con fallo provocado, en una app y en el escritorio.
+- **Validado en reinicio34:** arranque (0 Xid), reposo, rotación con sus clics, Ajustes → Pantallas y HDR, Minecraft (con Smooth Motion, 540 FPS de juego y unos 1100 presentados en un mundo de prueba), Strata, PolyStrata, Ollama, vídeo H.264/HEVC, Vulkan con el cargador estándar y Brave (WebGL2, WebGPU, H.264/HEVC). WindowServer en reposo, 0,5–2,7 % de CPU.
+- **Tanda en reinicio34: 81 PASS, 1 FAIL, 11 SKIP** (sin CUDA); el único FAIL fue con la VRAM llena: el RM negó 4 MiB y WindowServer copió la superficie, que es la vía prevista.
 - **Batería completa en reinicio28** (25-dic, `k1-results/reinicio28-bateria/`): tanda 82 PASS, 0 FAIL, 11 SKIP; vídeo H.264/HEVC, Vulkan para apps, apps de Apple, cambio de Hz y apagado de pantalla bien; 0 Xid. Falla Ajustes → Pantallas. No incluye CUDA, dormir ni recuperación. Antes, en reinicio27, 4 rondas seguidas 82/0.
 - **Audio HDMI: funciona**, se enciende solo, sigue tras dormir y despertar y vuelve al desconectar y conectar el cable (reinicio27).
-- **HDR10:** validado activado con `tools/pruebas/hdr.sh` en reinicio28 (no en reinicio30, ver abajo). Arranque desde el disco interno: verificado por Isaac (25-dic).
+- Arranque desde el disco interno: verificado por Isaac (25-dic).
 - Dormir y despertar: la GPU despierta bien. El ratón USB puede no volver solo (el controlador USB de la placa, no el driver).
 - Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC, convertir a HEVC, MPS Lanczos y 99 → 60 → 99 Hz: bien.
 - Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
 - **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI (no testeado: el monitor no lo permite). Los boot-args llevan `revcpu=0` (macOS muestra «Core i5»): el nombre de CPU de RestrictEvents dañaba una página de la caché de macOS y cerraba apps.
-- CUDA en reinicio28: tanda 45 PASS de 47 y `test-backend-ops` 24 832/24 832 (`k1-results/cuda-20261225-r28/`).
+- CUDA en reinicio32: tanda 58 PASS, 1 FAIL, 7 SKIP, 0 Xid, con OptiX (`k1-results/cuda-20261225-r32/`).
 - Cinco motores generan en la RTX 5050 (25-dic, una corrida cada uno y cada uno con su modelo, así que no se comparan entre sí): llama.cpp 54,6 t/s, Ollama 54,7, Strata 52,8, PolyStrata 43,7 y Basalt 80,1 ([tabla](docs/OTROS-MOTORES.md#los-cinco-motores-de-un-vistazo-25-dic-2026)). Sus paquetes están publicados (*Release* `mac-intel-0.1` de cada fork).
 - Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
 
 **Abierto** (no cuenta como validado):
 
-| Punto | Estado (25-dic) |
+| Punto | Estado (27-dic) |
 |---|---|
-| HDR en Ajustes → Pantallas | la página ya carga (reinicio30), pero sin interruptor de HDR, y `tools/pruebas/hdr.sh` no funciona en este arranque. Arreglo en reinicio31, sin validar |
-| Recuperación tras un fallo de GPU (Xid) | probada con fallo real (reinicio30): la sesión vuelve sola en segundos, pero pide iniciar sesión (antes, minutos en negro). Arreglo en reinicio31, probado solo sin fallo |
+| Apps de llama.cpp y Basalt | no abrían en reinicio34; pendientes de repetir |
 | No Man's Sky | se juega con MetalFX Spatial, 0 Xid (reinicio27); en «ultra quality» los FPS bajan demasiado. MetalFX Temporal/DLSS no verificado |
 | Cuadros negros en Strata | no salen con el rodeo (apagar el dibujo acelerado de WebKit en la app); la causa en el driver sigue abierta |
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
-| OptiX | trazado y denoiser pasan; tras usarlo quedan 4 conexiones al RM sin explicar |
 | Apagado/detach colgado (R1) y timeouts de GSP (R5) | sin causa ni revisión con registros |
 | Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia, relojes ni ventilador, ni app de monitorización |
-| Versión instalable | sin `v0.1.0` publicada ni `LICENSE` en la raíz; instalador y desinstalador sin prueba completa; opciones solo por `env.txt` y boot-args |
+| Versión instalable | sin `v0.1.0` publicada; el instalador funciona en este Mac, sin probar en un equipo limpio; la prueba del release (`tools/prueba/curioso.sh`, ~12 min) aún no se ha corrido en la tarjeta |
+| Congelación de pantalla | ocurrió en reinicio37 (26-dic) durante la prueba del release, sin Xid; causa sin saber |
+| Mapas | cuadro de ruido sobre el marcador; arreglado en el código, falta verlo instalado |
+| macOS 26.7.5 (25G450) | **no soportado**: arranca con imagen y sin aceleración; adaptación en curso |
+| Metal 4 | escrito, apagado por defecto y sin probar en la GPU |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
-- **Todavía sin validar:** reset de canal, detach, rotación y borrado de VRAM.
+- **Todavía sin validar:** reset de canal, detach, borrado de VRAM fuera de CUDA (memoria gestionada, Vulkan y Metal; en CUDA pasa), y DLSS Frame Generation y Ray Reconstruction (incluidos desde reinicio32).
 **Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio26 solo se ha repetido en lo que cubren la tanda y las pruebas de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
 
 | Área | Probado | Dónde |
@@ -54,7 +65,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
 | Audio | sonido por HDMI, encendido automático, tras dormir y tras reconectar | reinicio27 |
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar con audio | reinicio26–27 |
-| CUDA | tanda completa en reinicio28: 45 PASS de 47, con OptiX y ocho librerías con prueba básica (incluida CUPTI 13.0.85); los 2 FAIL son de OptiX (trazado y denoiser pasan con `nvoptix.bin`, quedan conexiones al RM sin explicar); `test-backend-ops` 24 832/24 832 (reinicio28) | 620.85.02 |
+| CUDA | tanda completa en reinicio32: 58 PASS, 1 FAIL, 7 SKIP; el FAIL es que el Vulkan 620.85.02 de NVIDIA no ofrece `VK_NV_external_compute_queue`; OptiX, ocho librerías con prueba básica (incluida CUPTI 13.0.85), un proceso no lee la VRAM de otro; `test-backend-ops` 24 832/24 832 (reinicio28) | 620.85.02 |
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
@@ -68,7 +79,7 @@ Nombres cortos (solo al hablar; el código y los bundles conservan los largos):
 
 | alias | componente | qué es | dónde |
 |---|---|---|---|
-| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales de la versión seleccionada, compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, Apache-2.0). El build selecciona 620.85.02; 620.70.06 es la base anterior. Publica `XnuNvgRM` y `XnuNvgRMT` (transporte `xnvg-v1`), carga GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
+| **NVG-RMP** | `XnuNvgRM.kext` (NVGRM + NVGUVM) | El RM y `nvidia-uvm` oficiales de la versión seleccionada, compilados **sin cambios** como Mach-O de kernel + la capa XNU (`nvxnu_*`, `ukc`: nuestra capa Linux mínima, GPL-3.0-only). El build selecciona 620.85.02; 620.70.06 es la base anterior. Publica `XnuNvgRM` y `XnuNvgRMT` (transporte `xnvg-v1`), carga GSP, redimensiona BAR1 y lee PAT/PCIe | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` |
 | **NVG-DSP** | `NVGDisplay.kext` | NVKMS oficial de la versión seleccionada (620.85.02 por defecto; 620.70.06 como base anterior) sin modificar sobre XNU (modos, EDID, flips por la KAPI) | `kernel/display` |
 | **NVG-FBR** | `NVGFramebuffer.kext` | `IOFramebuffer` de macOS sobre la KAPI de NVKMS: modos por EDID, vblank, flips, cursor HW, gamma | `kernel/nvgfb` |
 | **NVG-ACC** | `NVGAccelerator.kext` (NVGA) y `NVGAControl.kext` | `IOAccelerator` en sala limpia sobre `IOAcceleratorFamily2`: lo que WindowServer, IOSurface y Metal abren. Superficies en VRAM, copy engine, cola de flips hacia NVG-FBR. `nvga_ctl` es su herramienta de diagnóstico | `kernel/accel` |
@@ -203,7 +214,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 
 **Instalación pieza a pieza** (si hace falta cambiar solo una): `kernel/accel/kext/install_auxkc.sh install build/nvga`, `kernel/nvgfb/mac/aux_nvgfb.sh install build/nvgfb/target/NVGFramebuffer.kext`, `metal/install/nvgmetal_install.sh install build/nvgmetal/install/NVGMetal.bundle` y, en el USB, `kernel/k1/k1_usb.sh k1 build/nvgrm --display build/nvgdisplay <punto de montaje>` (comprueba que es un USB externo y no el disco de arranque). Todos van con `sudo`.
 
-**5. Vulkan para apps de terceros** (opcional; no toca NVGMetal ni WindowServer): `sudo tools/vulkan-apps.sh --install`. Instala el ICD de NVIDIA para el loader de Khronos y redirige el MoltenVK que traen las apps (Minecraft, SDL) a ese loader. Afecta a las apps que se abran después. `--status` muestra el estado y `--remove` lo quita.
+**5. Vulkan para apps de terceros** (opcional; no toca NVGMetal ni WindowServer): `sudo tools/vulkan-apps.sh --install`. Instala el ICD de NVIDIA para el loader de Khronos y redirige el MoltenVK que traen las apps (Minecraft, SDL) a ese loader. Smooth Motion (un fotograma generado entre cada dos) queda activado para esas apps Vulkan (añade latencia; el escritorio no lo usa); `--smooth off` lo apaga y `NVPRESENT_ENABLE_SMOOTH_MOTION=0` solo en una app. Afecta a las apps que se abran después. `--status` muestra el estado y `--remove` lo quita.
 
 **6. CUDA para programas nativos** (opcional):
 - `tools/cuda-toolkit.sh` descarga cudart, NVRTC y cuBLAS de CUDA 12.9 (wheels oficiales de NVIDIA en PyPI, con SHA-256) junto al driver.
@@ -222,7 +233,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 - Van por defecto el sueño y el despertar, el PAT write-combining, el copy engine, la gamma, la lectura de la capacidad HDR del monitor, la rotación y ASPM L1.
 - Con `xnvg=1` se encienden NVGA, NVGAccelerator y NVGFB.
 
-Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGEABLE` y `NVG_VRAM_GATE`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US`, `NVG_TESSELLATION`, `NVG_MESH` y `NVG_RECOVER` (los dos últimos en las apps; WindowServer los toma con `=1`). La salida HDR (`nvgfbhdr=1`) y HiDPI (`nvgfbhidpi=1`) van apagadas.
+Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGEABLE` y `NVG_VRAM_GATE`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US`, `NVG_TESSELLATION`, `NVG_RECOVER` y `NVG_MESH` (este último en las apps; WindowServer lo toma con `=1`). La salida HDR (`nvgfbhdr=1`) y HiDPI (`nvgfbhidpi=1`) van apagadas.
 
 ## 5. Pruebas
 
@@ -255,6 +266,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 ## 7. Documentación
 
 [docs/INDICE.md](docs/INDICE.md) clasifica toda la documentación. Lo esencial:
+- **Desde cero:** [docs/INSTALAR.md](docs/INSTALAR.md) (borrador del release). Compilar y mantener: [docs/MANTENER.md](docs/MANTENER.md).
 - Instalar, arrancar, probar y volver atrás: [docs/K1-PLAN.md](docs/K1-PLAN.md).
 - Compilar desde un macOS limpio: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
 - Lista única de lo que falta: [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
@@ -272,4 +284,4 @@ Lo superado está en el historial de git ([cómo verlo](docs/INDICE.md#históric
 - Nada operativo sin validación física; lo experimental, tras un selector y apagado por defecto.
 - El repositorio no contiene bibliotecas ni firmware de NVIDIA: el runfile 620.85.02 se descarga y extrae en local (`prepare_driver.py`, SHA-256 fijado) y el código abierto de NVIDIA (MIT) se obtiene del tag y commit fijados. El paquete tampoco: el instalador los saca en cada Mac del `.run` oficial (`tools/nvidia.sh`).
 - Las métricas K1 de 620.70.06 no se atribuyen a 620.85.02.
-- Licencias: el repositorio aún no tiene `LICENSE` en la raíz (pendiente de decidir), así que solo vale lo que declara cada cabecera SPDX o `LICENSE` de carpeta. Nuestro código es Apache-2.0 (o la que diga su cabecera SPDX). El driver de referencia pasa a GPL-3.0-only desde la versión siguiente a la 3.4.1, así que de esas versiones se puede copiar código: el archivo copiado conserva su aviso de copyright y su SPDX `GPL-3.0-only`, y lo que se distribuya con él queda bajo GPL-3.0. Hasta la 3.4.1 (PolyForm-NC) es solo guía. Lo que ya tengamos escrito en otro lenguaje se continúa.
+- Licencia: **GPL-3.0-only** ([LICENSE](LICENSE)). Avisos en [NOTICE](NOTICE), terceros en [THIRD-PARTY.md](THIRD-PARTY.md), marcas en [TRADEMARKS.md](TRADEMARKS.md) y origen del código en [docs/PROCEDENCIA.md](docs/PROCEDENCIA.md). El código copiado conserva su copyright y su SPDX.

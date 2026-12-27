@@ -1,0 +1,26 @@
+NVGAccelerator r35=c241f312 r34=381a4fd0 CAMBIA
+NVGFramebuffer r35=a0ffda2d r34=a0ffda2d igual
+XnuNvgRM r35=f6581539 r34=f6581539 igual
+NVGDisplay r35=0e55c356 r34=0e55c356 igual
+NMHDA r35=509e70af r34=509e70af igual
+NVGMetal r35=4c55da32 r34=8d628a17 CAMBIA
+libnvg_abi.dylib r35=3865e274 r34=05423001 CAMBIA
+libnvg_vulkan.dylib r35=5fdd2234 r34=4e5ec80c CAMBIA
+NVGVideoDecoder r35=e3ead356 r34=7aa40049 CAMBIA
+NVGGL r35=01e0fbb6 r34=003c5170 CAMBIA
+NVGGL_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/NVGGL.bundle (134 symbols) + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/libnvggl_nv.dylib + /Users/ike/xnu-nvg-work/wt-d
+BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vtplugin/NVGVideoDecoder.bundle
+VKLOADER_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vkloader/libvulkan.1.dylib (v1.4.370, libvulkan.1.4.370.dylib)
+NVGMETAL_ELFSIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio35/nvgmetal/NVGMetal.bundle: 66 twins, identity 02AE432783B2019242EFBDEE5D0F8487DBBE16AC
+B2_SIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio35
+PAQUETE PASS
+COMPILAR PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio35 (sin paquete)
+CHECK PASS scripts del paquete ejecutables
+CHECK PASS todo el paquete es NVIDIA 620.85.02
+CHECK PASS nmhda/NMHDA.kext: KEXT_UNDEF PASS NMHDA: 350 undefined, 339 in Apple's KPIs, the rest exported by /Volumes/EFI/EFI/OC/Kexts/Lilu.kext; as.vit9696.Lilu 1.7.3 (OpenCore, pide 1.2.0)
+CHECK PASS nvga/NVGAccelerator.kext: KEXT_UNDEF PASS NVGAccelerator: 1064 undefined, 1064 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgdisplay/NVGDisplay.kext: KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by /Users/ike/xnu-nvg-work/wt-diario/build/reinicio35-usb/nvgrm/XnuNvgRM.kext
+CHECK PASS nvgfb/NVGFramebuffer.kext: KEXT_UNDEF PASS NVGFramebuffer: 431 undefined, 431 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgrm/XnuNvgRM.kext: KEXT_UNDEF PASS XnuNvgRM: 478 undefined, 478 in Apple's KPIs, the rest exported by nothing
+PAQUETE PASS
+REINICIO PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio35-usb (64e60060b)

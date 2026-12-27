@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core device layer, internal: the types and helpers nvg_device.c shares with the other files of nvg-core that
  * extend the device (textures, render, sync, presentation, arguments). Not for the frontal: it uses nvg_device.h.
  *
@@ -94,7 +94,7 @@ struct mapping { uint64_t memory; void *ptr; };
 /* nvg_device_info.flags of the device a rebuild makes (B5): its recover mode */
 #define NVG_DEV_REBUILT_SAME  0x40000000u
 #define NVG_DEV_REBUILT_MOVED 0x20000000u
-/* B5 (device rebuild, NVG_RECOVER=1): every VkDeviceMemory of the allocator, exportable (OPAQUE_FD) and, with
+/* B5 (device rebuild, nvg_recover_wanted): every VkDeviceMemory of the allocator, exportable (OPAQUE_FD) and, with
  * bufferDeviceAddressCaptureReplay, at a captured GPU address. key: the handle the allocator and every nvg_allocation
  * keep (the memory's first handle); cur: the live one (another after a rebuild: nvg_dev_memory). */
 struct rmem { uint64_t key; VkDeviceMemory cur; uint32_t type; uint64_t size; void *map; uint64_t capture;
@@ -289,10 +289,18 @@ void nvg_say(char *why, size_t n, const char *fmt, ...) __attribute__((format(pr
 void nvg_cmd_fail(struct nvg_cmd *c, int err, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 int nvg_grow(void **p, size_t *cap, size_t need, size_t elem);
 /* the live VkDeviceMemory of an allocation's memory (al->memory, or any handle nvg_dev_alloc_memory gave): the same
- * handle until the device is rebuilt (B5), the new device's afterwards. Use it for every Vulkan call on that memory. */
+ * handle until the device is rebuilt (B5), the new device's afterwards. Use it for every Vulkan call on that memory,
+ * and only for the device's memory: key is a name, not a handle. A package's own VkDeviceMemory (an import) is used
+ * as it is and never passed here: after a rebuild its value may be the key of a memory of the device. */
 VkDeviceMemory nvg_dev_memory(struct nvg_device *d, uint64_t key);
-/* B5: 1 when the memory is the device's (the allocator's: rebuilt by the core, exportable), 0 for an import */
+/* B5: 1 when key names a memory the core makes again after a loss (the allocator's, exportable) */
 int nvg_dev_memory_rebuildable(struct nvg_device *d, uint64_t key);
+/* B5, to say only: 1 when value is the handle one of those memories has on this device now. The driver gives out again
+ * the handle values of the device that is gone, so a handle kept from before the loss can read as one of these. */
+int nvg_dev_memory_live(struct nvg_device *d, uint64_t value);
+/* B5: whether a process asks for the rebuild. env: NVG_RECOVER (1 on, anything else off); unset, on with NVIDIA's device in
+ * every process, WindowServer included (validated there with a real fault, reinicio35) */
+static inline int nvg_recover_wanted(const char *env, uint32_t require_vendor) { return env ? env[0] == '1' : require_vendor == 0x10de; }
 /* B5: a package's last step of a rebuild, after every package's attach (an owner of imports has made them again) */
 void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(struct nvg_device *, void *));
 /* The package's idle release, called about once a second from the device's idle thread (never under d->mu, never during
@@ -300,7 +308,7 @@ void nvg_dev_ext_rebuild_finish(struct nvg_device *d, int slot, int (*finish)(st
 void nvg_dev_ext_idle(struct nvg_device *d, int slot, void (*idle)(struct nvg_device *, void *));
 /* a Vulkan device entry point (NULL when the driver has none) */
 PFN_vkVoidFunction nvg_dev_proc(struct nvg_device *d, const char *name);
-/* registers a buffer the caller made and bound itself (buffer, address, length, storage, contents, foreign = 1 and al
+/* registers a buffer the caller made and bound itself (buffer, address, length, storage, contents, foreign = NVG_BUF_IMPORT and al
  * describing its memory): its rid and hazard entry. On failure (VK_ERROR_OUT_OF_HOST_MEMORY) the VkBuffer is destroyed
  * and b freed. nvg_buffer_destroy releases it like any other (foreign memory is left to the caller). */
 int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b);

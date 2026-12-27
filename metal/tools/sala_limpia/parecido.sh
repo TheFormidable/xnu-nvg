@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Comprobación de parecido de sala limpia: líneas AÑADIDAS por los commits dados frente a un árbol externo.
 # uso: parecido.sh <dir del árbol externo> <commit> [<commit>...]
 # No imprime código del árbol externo: solo porcentajes de k-gramas e identificadores compartidos

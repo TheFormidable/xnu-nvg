@@ -1,0 +1,28 @@
+CHECK FAIL tanda (sin 70-cuda): RESUMEN: 81 PASS, 1 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261225-214156/checks.txt
+CHECK PASS tanda: 0 Xid/hash_mismatch
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-25 21:41:52; WindowServer 159
+CHECK PASS vídeo codificar h264 1080p: H.264 2710600 B
+CHECK PASS vídeo decodificar h264 -> 720p: 2650971 B
+CHECK PASS vídeo codificar hevc 1080p: HEVC 4026175 B
+CHECK PASS vídeo decodificar hevc -> 720p: 2764943 B
+CHECK PASS vídeo: 0 Xid/hash_mismatch
+CHECK PASS Vulkan por el cargador Khronos: VKLOADER PASS 1 GPU, dispositivo creado y destruido; GPU 0: NVIDIA GeForce RTX 5050 10de:2d83 driver 0x9b154080 api 1.4.357
+CHECK PASS Vulkan: 0 Xid/hash_mismatch
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-25 21:54:26; WindowServer 159
+CHECK PASS arranque reinicio34: UUID de los 5 kexts = build/reinicio34-usb; NVGMetal.bundle 26/26; NVGGL 003c5170; vkpresent f042c797; boot-args sin cambios
+CHECK PASS 0 Xid, 0 hash_mismatch, 0 pánicos nuevos, 0 _defaultMode, 0 refused (NVGFB) desde el arranque 20:51
+CHECK PASS WindowServer pid 159 todo el arranque; CPU en reposo 0,5-2,7 % (6 muestras, 21:45)
+CHECK PASS registros de lo que vio Isaac: reposo 20:52:33 -> despierta 20:52:55; rotación 0x3 20:59; Minecraft 20:55 por NVIDIA Vulkan (sin Smooth Motion) 43-180 fps sin pérdidas
+CHECK PASS Minecraft mundo TEST con Smooth Motion (abierto por Claude, Quickplay): capa libnvg_vkpresent + libnvidia-present cargadas; el juego marca 540 fps y nvg_vkapps presenta ~1100/s (x2), 0 perdidas; 0 Xid; cerrado con SIGTERM, mundo guardado (saves/TEST 21:53)
+CHECK PASS Brave perfil temporal: WebGL2 ANGLE Metal RTX 5050 píxel 0,255,0,255; WebGPU nvidia blackwell buf=1,2,3,4; H.264 238 frames 0 drop; HEVC 223 frames 0 drop (arnés arreglado: sondea /json/list)
+CHECK FAIL tanda (sin 70-cuda): RESUMEN: 81 PASS, 1 FAIL, 11 SKIP -> /Users/ike/xnu-nvg-work/wt-diario/k1-results/tanda-20261225-214156/checks.txt
+CHECK PASS tanda: 0 Xid/hash_mismatch
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-25 21:41:52; WindowServer 159
+CHECK PASS vídeo codificar h264 1080p: H.264 2710600 B
+CHECK PASS vídeo decodificar h264 -> 720p: 2650971 B
+CHECK PASS vídeo codificar hevc 1080p: HEVC 4026175 B
+CHECK PASS vídeo decodificar hevc -> 720p: 2764943 B
+CHECK PASS vídeo: 0 Xid/hash_mismatch
+CHECK PASS Vulkan por el cargador Khronos: VKLOADER PASS 1 GPU, dispositivo creado y destruido; GPU 0: NVIDIA GeForce RTX 5050 10de:2d83 driver 0x9b154080 api 1.4.357
+CHECK PASS Vulkan: 0 Xid/hash_mismatch
+CHECK PASS batería entera: 0 Xid/hash_mismatch desde 2026-12-25 21:54:26; WindowServer 159

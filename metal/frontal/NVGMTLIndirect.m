@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, indirect command buffers (package "argumentos", nvg_icb.h, README-icb.md):
  *   MTLIndirectCommandBuffer, MTLIndirectRenderCommand, MTLIndirectComputeCommand (encoded by the CPU),
  *   -[MTLDevice newIndirectCommandBufferWithDescriptor:maxCommandCount:options:],

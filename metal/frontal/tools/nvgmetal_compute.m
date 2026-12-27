@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_compute BUNDLE METALLIB [SERVICE]: NVGMetal's F1 probe on the GPU, as a Metal application sees the device.
  * Loads NVGMetal.bundle by path (nothing installed, no MetalPluginName needed), makes NVGMTLDevice on the accelerator
  * service SERVICE (default NVGAccelerator; the normal boot's is NVAccel), and runs the kernels of

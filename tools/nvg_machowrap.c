@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * nvg_machowrap ELF OUT: the signed-twin container of B2 (docs/B2-AMFI.md) without clang, for a Mac with no Xcode: an
  * x86_64 dylib whose __TEXT,__nvg_elf section is ELF byte for byte, at a 16 KiB offset, ready for codesign. It has no
  * code and no symbols; native/inproc/nvg_loader.c (wrapper_open) only reads the section and registers the signature. */

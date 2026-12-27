@@ -1,0 +1,39 @@
+# Metal 4 en NVGMetal
+
+Estado: **apagado por defecto** (`NVG_METAL4=1`). Probado en la tarjeta el 27-dic (RTX 5050, macOS 26.7.5): `nvgmetal_metal4` PASS 6/6 (objetos, compilador, cómputo, cola cruzada, feedback, dibujo), 0 Xid. La sonda no cubre toda la API. `supportsFamily:Metal4` no se anuncia.
+Solo macOS 26 (en Sequoia las clases MTL4 no existen).
+
+## Diseño
+
+Metal 4 cambia cómo se graba el trabajo, no lo que hace la GPU. Cada objeto Metal 4 va sobre el objeto Metal 3 de
+NVGMetal que ya ejecuta el trabajo; el driver de NVIDIA sigue gestionando todo. No toca nvg-core ni los kext.
+
+| Fichero (`metal/frontal/`) | Qué hace |
+|---|---|
+| `NVGMTLMetal4.m` | interruptor, tablas dirección/ID → objeto, allocator, tabla de argumentos |
+| `NVGMTLMetal4Commands.m` | colas, command buffers, encoder de cómputo y copia, encoder de render, counter heap |
+| `NVGMTLMetal4Compiler.m` | `MTL4Compiler`: sus descriptores pasan a los de Metal 3 |
+| `tools/nvgmetal_metal4.m` | prueba en GPU |
+
+Descartado: una ruta Metal 4 propia sobre nvg-core (duplica los encoders para el mismo trabajo en la GPU).
+
+Las esperas de evento de una cola Metal 4 se hacen en CPU en la cola de despacho de esa cola, así una espera enviada
+antes que la señal de otra cola no bloquea.
+
+## No hecho (el command buffer acaba en error)
+
+Construcción de estructuras de aceleración desde el encoder Metal 4, machine learning y tensores, funciones binarias,
+`dispatchThreadsWithIndirectBuffer`, mapas de color lógicos, imageblocks en cómputo. Mapeos dispersos: no existen
+tampoco en la ruta Metal 3.
+
+## Falta
+
+1. Antes de anunciar `FAMILY_METAL4`: construir estructuras de aceleración desde los descriptores MTL4 y lo demás que hoy se rechaza. El ML (tensores) no está.
+2. MetalFX de Metal 4 y Frame Generation de macOS 26 sobre el puente DLSS.
+
+## IA de Metal 4: redes dentro de shaders (27-dic)
+
+- Traductor (`air2nvvm/src/lower_tensor.cpp`): argumentos tensor, tensores inline en memoria `thread`, extents, elementos y `matmul2d` (un hilo, simdgroups, transpuestas, acumulación), con bucles. Los shaders sin tensores salen idénticos.
+- NVGMetal (`NVGMTLTensor.m`): `MTLTensor` sobre un búfer; se enlaza por `MTL4ArgumentTable`.
+- Prueba en la GPU: `tools/nvgmetal_tensor`. Comprobado en la nube: el compilador de NVIDIA acepta los shaders traducidos; **sin probar en la tarjeta**.
+- Falta: Tensor cores (matrices cooperativas), `convolution2d`, tensores en `threadgroup`, redes completas (codificador ML, `.mtlpackage`: es un grafo MPSGraph, sin demostrar que cargue) y CUDA no (exigiría un conversor propio).

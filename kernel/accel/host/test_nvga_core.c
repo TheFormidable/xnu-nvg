@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Host test of the NVGAccelerator core (phase A0). The backend here is a test double of the RM, the copy engine and
  * the display: it records calls and lets each test decide what the "hardware" answers. It exists only in this test;
@@ -28,6 +28,7 @@ struct fake {
     /* A5 */
     uint32_t plane_allocs, last_plane_w, flip_waits, refuse_flip_wait, last_wait_sem, unref_log[16], nunref;
     uint64_t last_wait_value;
+    uint32_t stall_logs;
 };
 static struct fake F;
 
@@ -48,7 +49,7 @@ static uint32_t f_flip(void *c, uint32_t h, uint32_t m, const struct nvga_plane_
 { (void)c; (void)d; if (F.refuse_flip) return NVGA_ST_RM; F.flips++; F.last_flip_head = h; F.last_flip_mem = m; return 0; }
 static uint64_t f_now(void *c) { (void)c; return F.t; }
 static void f_log(void *c, const char *w, uint32_t s, uint32_t p, uint64_t a, uint64_t b)
-{ (void)c; if (getenv("NVGA_TEST_LOG")) fprintf(stderr, "  log: %s (surface %u plane %u, %llu, %llu)\n", w, s, p, (unsigned long long)a, (unsigned long long)b); }
+{ (void)c; if (strstr(w, "stall")) F.stall_logs++; if (getenv("NVGA_TEST_LOG")) fprintf(stderr, "  log: %s (surface %u plane %u, %llu, %llu)\n", w, s, p, (unsigned long long)a, (unsigned long long)b); }
 
 static int f_fd_owner(void *c, int32_t fd, uint64_t task) { (void)c; return (fd == 5 || fd == 6) && task == TASK_APP; }
 static uint32_t f_export(void *c, uint32_t m, int32_t fd)
@@ -845,6 +846,49 @@ static void test_pitch_rows(void)
     nvga_init(&G, &BE, T, 16, 1ull << 30); nvga_set_pitch_rows(&G, 1); CHECK(G.pitch_rows == 0);
 }
 
+/* 26-dic: the display pipe waited for ever on a queued frame and the Mac froze. A frame that does not reach the display
+ * within NVGA_PRESENT_STALL_NS is said and, if the display never got it, dropped: nothing behind it waits for it. */
+static void test_present_stall(void)
+{
+    reset(1ull << 30);
+    for (uint32_t s = 1; s <= 3; s++) nvga_plane_add(&G, s, 0, TASK_WS, &D1080, s);
+    struct nvga_surf_share r;
+    for (uint32_t s = 1; s <= 3; s++) { r = share_req(s, 0, WS_CLIENT, D1080.bytes); nvga_grant(&G, TASK_WS, 1, &r); }
+
+    /* a writer that never reports: the frame waits, the one behind it too */
+    struct nvga_hold_req h = { .op = NVGA_HOLD_OPEN, .surface = 1 }; nvga_hold(&G, TASK_WS, WS_CLIENT, &h);
+    CHECK(nvga_present_submit(&G, 0, 1, 0, 1) == NVGA_ST_OK);
+    CHECK(nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK && F.flips == 0);
+    F.t += NVGA_PRESENT_STALL_NS - 1; nvga_present_tick(&G, 0);
+    CHECK(F.flips == 0 && G.heads[0].q[0].surface == 1 && F.stall_logs == 0);
+    F.t += 1; nvga_present_tick(&G, 0);
+    CHECK(F.stall_logs == 1 && G.stats.present_stalled == 1);
+    CHECK(F.flips == 1 && G.heads[0].q[0].surface == 2 && G.heads[0].q[0].state == NVGA_TX_FLIPPED);
+    struct nvga_surf_state st = { .surface = 1 }; nvga_state(&G, &st);
+    CHECK(st.scanout == 0 && st.holds_open == 1);                  /* out of the queue; the write is still guarded */
+
+    /* a flip the display took and never answered: said once, kept (the display may be reading it) */
+    F.t += 2 * NVGA_PRESENT_STALL_NS; nvga_present_tick(&G, 0); nvga_present_tick(&G, 0);
+    CHECK(F.stall_logs == 2 && G.heads[0].q[0].state == NVGA_TX_FLIPPED && G.heads[0].q[0].surface == 2);
+    nvga_present_vblank(&G, 0);
+
+    /* a CPU write lock never released (its process is gone) */
+    CHECK(nvga_present_submit(&G, 0, 3, 0, 1) == NVGA_ST_OK && F.flips == 2);
+    CHECK(nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK);
+    CHECK(nvga_cpu_lock(&G, 2, 0, 1) == NVGA_ST_OK);
+    nvga_present_vblank(&G, 0);
+    CHECK(F.flips == 2 && G.heads[0].q[0].state == NVGA_TX_WAITING);
+    F.t += NVGA_PRESENT_STALL_NS; nvga_present_tick(&G, 0);
+    CHECK(F.flips == 2 && G.heads[0].q[0].state == NVGA_TX_FREE && G.stats.present_stalled == 2);
+    CHECK(G.heads[0].on_screen.surface == 3);                       /* the screen keeps what it shows */
+
+    /* a frame that is ready is never dropped for its age */
+    CHECK(nvga_cpu_unlock(&G, 2, 0) == NVGA_ST_OK);
+    CHECK(nvga_present_submit(&G, 0, 3, 0, 1) == NVGA_ST_OK && nvga_present_submit(&G, 0, 2, 0, 1) == NVGA_ST_OK && F.flips == 3);
+    F.t += 2 * NVGA_PRESENT_STALL_NS; nvga_present_vblank(&G, 0);
+    CHECK(F.flips == 4 && G.heads[0].q[0].surface == 2 && G.stats.present_stalled == 2);
+}
+
 int main(void)
 {
     test_vram_min();
@@ -856,6 +900,7 @@ int main(void)
     test_kernel_access();
     test_pitch_rows();
     test_pageoff_unlocked();
+    test_present_stall();
     printf("nvga core: %d/%d checks passed\n", checks - fails, checks);
     return fails != 0;
 }

@@ -1,0 +1,21 @@
+CHECK SKIP DURA comprobaciones-antes — NVG_DURA_SIN_COMPROBAR: repetición corta de cargas
+CHECK PASS DURA carga-vram — 3 vueltas, 0 fallos
+CHECK PASS DURA carga-metal-render — 27 vueltas, 0 fallos
+CHECK PASS DURA carga-metal-compute — 36 vueltas, 0 fallos
+CHECK PASS DURA carga-metal-texturas — 26 vueltas, 0 fallos
+CHECK PASS DURA carga-metal-sincronizacion — 32 vueltas, 0 fallos
+CHECK PASS DURA carga-metal-tile — 36 vueltas, 0 fallos
+CHECK FAIL DURA carga-metal-presentacion — 13 vueltas bien, 1 fallos; rc 1 (VRAM en uso 5365 MB): FAIL xproc: the parent's commit waited for the child's write hold (139.5 ms);NVGMETAL_PRESENT FAIL 1/51 failed;
+CHECK PASS DURA carga-vulkan — 29 vueltas, 0 fallos
+CHECK PASS DURA carga-video-vulkan — 9 vueltas, 0 fallos
+CHECK PASS DURA carga-videotoolbox — 4 vueltas, 0 fallos
+CHECK PASS DURA carga-opengl — 17 vueltas, 0 fallos
+CHECK PASS DURA carga-cuda — 23 vueltas, 0 fallos
+CHECK PASS DURA carga-recuperar — 10 vueltas, 0 fallos
+CHECK PASS DURA estabilidad — 3 min con todo a la vez: 0 Xid nuevos, WindowServer 161
+CHECK PASS DURA vram-llena — 157 vueltas sin datos erróneos (114 sin memoria o rechazadas), VRAM máx 7758 MB
+CHECK PASS DURA memoria — VRAM 1225 -> 1132 MB, WindowServer 552 -> 557 MB (tope: +1024 MB cada uno)
+CHECK SKIP DURA comprobaciones-despues — NVG_DURA_SIN_COMPROBAR: repetición corta de cargas
+== resumen: 15 PASS, 1 FAIL, 2 SKIP
+CHECK FAIL DURA carga-metal-presentacion — 13 vueltas bien, 1 fallos; rc 1 (VRAM en uso 5365 MB): FAIL xproc: the parent's commit waited for the child's write hold (139.5 ms);NVGMETAL_PRESENT FAIL 1/51 failed;
+VEREDICTO: NO APTO (1 fallos)

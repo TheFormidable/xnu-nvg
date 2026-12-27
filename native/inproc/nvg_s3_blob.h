@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * S3 (design metal/docs/03 §5): a VK_KHR_pipeline_binary blob for NVIDIA's proprietary ICD 620.70.06, built from an
  * NVuc that NVIDIA's own compiler (GLVCompileNVVMIRToUCode) produced from air2nvvm's NVVM. No SPIR-V, no hook, no

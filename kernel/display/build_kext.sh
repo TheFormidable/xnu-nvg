@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGDisplay D2: build NVGDisplay.kext on the Mac and check it against the NVGRM kext it links to, without loading
 # anything. Same steps and checks as kernel/k1/build_kext.sh (K1), for the display kext (D-D2: separate kext).
 #

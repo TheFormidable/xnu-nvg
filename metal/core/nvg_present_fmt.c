@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core presentation: what the format table says about a pixel format (nvg_present.c). A unit of its own because
  * nvg_core.h (the table's types) and nvg_device.h / nvg_texture.h declare different structs under the same tags. */
 #include <stdint.h>

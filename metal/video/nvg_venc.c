@@ -1,4 +1,4 @@
-/* NVGVideo: the encoder: capabilities, create and destroy. Apache-2.0. */
+/* NVGVideo: the encoder: capabilities, create and destroy. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_venc_priv.h"
 

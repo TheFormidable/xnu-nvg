@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Pruebas con los PÍXELES de apps reales (auditoría 17-dic, causa 4: las sondas propias pasan y las apps fallan).
 # Abre apps de verdad con contenido conocido, hace la captura del sistema de pantalla completa (como Mayús+Cmd+3: lo que
 # ve Isaac), recorta la ventana de la app y

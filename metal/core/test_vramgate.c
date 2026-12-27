@@ -1,4 +1,4 @@
-/* Host test of the soft VRAM gate policy (nvg_vramgate.h). SPDX-License-Identifier: Apache-2.0 */
+/* Host test of the soft VRAM gate policy (nvg_vramgate.h). SPDX-License-Identifier: GPL-3.0-only */
 #include "nvg_vramgate.h"
 #include <stdio.h>
 static int fails, checks;

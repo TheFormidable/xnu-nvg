@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_render: a fragment function's stand-in. [[buffer(0)]] of the fragment stage's table (set 1 binding
 // 640) is a float4 tint (setFragmentBytes); the output is the interpolated color times the tint.
 #version 460

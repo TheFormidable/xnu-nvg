@@ -1,4 +1,4 @@
-/* NVGVideo: the decoder: create/destroy, parameter sets, sample in, drain/flush. Apache-2.0. */
+/* NVGVideo: the decoder: create/destroy, parameter sets, sample in, drain/flush. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_vdec_priv.h"
 

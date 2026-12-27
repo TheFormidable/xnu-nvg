@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of native/inproc/rt_probe_cuda_vk.h (phase v of rt_probe: CUDA and Vulkan on the same memory and the same
  * semaphore). The phase itself is the real file; Vulkan, libcuda and the resource marks are stand-ins that keep just
  * enough state for it: the shared buffer's words, and a count of RM connections that goes up and down with the device

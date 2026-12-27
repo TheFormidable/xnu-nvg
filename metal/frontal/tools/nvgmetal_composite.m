@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_composite BUNDLE METALLIB [SERVICE]: what Core Animation's compositor asks of NVGMetal's render encoder, on
  * the GPU, through public Metal calls only. Loads NVGMetal.bundle by path (nothing installed), makes NVGMTLDevice on the
  * accelerator service SERVICE (default NVGAccelerator) and draws with nvgmetal_composite.metal into 64x64 targets of the

@@ -6,7 +6,7 @@
  * with NVGFramebuffer: nvg-gpu-id (the gpu_id KAPI's enumerateGpus reports), nvg-kapi-version and nvg-display-abi.
  * The KAPI itself is a linked symbol, nvKmsKapiGetFunctionsTable, as nvidia-drm uses it on Linux.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include <IOKit/IOService.h>
 #include <IOKit/IOLib.h>

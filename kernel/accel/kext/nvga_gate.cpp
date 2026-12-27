@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator, fases A2 y A3m: when NVGA may attach, and its start (2508c38b:docs/historico/diseno/NVGA-A3m-metal.md). Mac SDK only (the
 // host check compiles NVGAccelerator.cpp alone).
 //

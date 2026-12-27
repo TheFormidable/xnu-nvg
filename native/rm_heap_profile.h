@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* The registry's admitted NVOS32 allocation profiles (what the driver may ask the RM for through the native layer),
  * kept apart from vfd.c so a host test (tests/test_heap_profile.c) runs the same predicates. Nothing here allocates: it
  * answers 0 (refuse), 1 (the ICD's heap families) or 2..4 (VA reservations). */

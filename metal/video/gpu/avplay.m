@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * avplay: plays a movie the way QuickTime Player does (AVPlayer on an AVPlayerLayer in a window) and, through an
  * AVPlayerItemVideoOutput with no attributes, hashes the pictures AVFoundation hands out during the first seconds, frame by
  * frame, against an oracle from vtref --sw (framemd5, display order). Tells a decoder or conversion fault inside the app's

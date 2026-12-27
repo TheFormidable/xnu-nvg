@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGGL in /Library/GPUBundles/NVGGL.bundle, where NVGAccelerator's IOGLBundleName points when root chose it
 # (sudo nvga_ctl publish nvgl; back with sudo nvga_ctl publish applegl). Nothing is deleted: what was installed goes to
 # /Library/Application Support/xnu-nvg/nvggl-backups/<UTC time>/, and a bundle only reaches OpenGL processes started

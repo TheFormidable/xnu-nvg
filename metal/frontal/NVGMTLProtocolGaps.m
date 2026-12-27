@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal: the selectors of the macOS 15 SDK's Metal protocols that no NVGMetal class answered (audit 17-dic,
  * cause 1). Each one came back zero or nil through the forwarding net (SPI-STUB, NVGMTLDevice.m), and an app that does
  * not check crashed or drew black. The list is the SDK's own protocol declarations against these classes

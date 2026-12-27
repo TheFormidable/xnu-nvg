@@ -1,4 +1,4 @@
-/* Host test of nvxnu_pat.h. SPDX-License-Identifier: Apache-2.0 */
+/* Host test of nvxnu_pat.h. SPDX-License-Identifier: GPL-3.0-only */
 #include "nvxnu_pat.h"
 #include <stdio.h>
 #include <string.h>

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGA fase A3: the nvga core's backend on NVGRM (the selected NVIDIA RM inside XnuNvgRM), through the nvgRmPointers
  * table (nvg_rm_ptrs.h, D-K24): NVGA's own kernel RM client, device and subdevice on the GPU of its PCI function;

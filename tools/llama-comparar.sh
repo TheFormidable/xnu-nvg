@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # llama-comparar.sh A B: compara en la tarjeta dos compilaciones del mismo llama.cpp, A (la de antes) y B (la nueva).
 # Para cuando cambia cómo se compila CUDA aquí: otro clang, otra arquitectura (sm_120a) o la traducción de una opción
 # de nvcc. A y B son carpetas de compilación de GUIA_DIR/llama.cpp, por su nombre, o rutas enteras; GUIA_DIR es, si no

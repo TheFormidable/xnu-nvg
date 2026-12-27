@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # K-UVM U2: the symbol check of build_kext.sh --uvm, without linking (so it runs in the cloud too). Takes the objects
 # the kext would link with --uvm and reports
 #   - globals defined twice where one copy comes from nvidia-uvm, nv_uvm_interface.c, ukc or the glue (a link error);

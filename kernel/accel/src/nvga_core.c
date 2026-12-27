@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGAccelerator core (phase A0). See nvga_core.h and 2508c38b:docs/historico/diseno/NVGA-0-contrato-y-diseno.md.
  *
@@ -818,34 +818,68 @@ static void diag_flip(struct nvga *g, uint32_t head, struct nvga_plane *p, int w
        (uint64_t) p->rm_memory << 32 | p->block, b);
 }
 
+/* The pipe's transaction, and WindowServer behind it, waits for every queued frame: one that never becomes ready would
+ * stop the screen for good (26-dic). After NVGA_PRESENT_STALL_NS it is dropped, with the state that held it. */
+static int present_stalled(struct nvga *g, uint32_t head, struct nvga_tx *t, struct nvga_plane *p)
+{
+    const uint64_t age = now(g) - t->t_commit;
+    if (age < NVGA_PRESENT_STALL_NS) return 0;
+    unsigned open = 0, armed = 0;
+    for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) { if (p->holds[k].armed) armed++; else open++; }
+    lg(g, "present stall: frame never ready, dropped without scan-out (valid|cpu_write<<8|cpu_locks<<16, open|armed<<8 holds)", p,
+       (uint64_t) (p->valid & 0xff) | (uint64_t) (p->cpu_write & 0xff) << 8 | (uint64_t) (p->cpu_locks & 0xffff) << 16,
+       (uint64_t) open | (uint64_t) armed << 8);
+    lg(g, "present: age in ms of the dropped frame, head", p, age / 1000000, head);
+    g->stats.present_stalled++;
+    tx_drop(g, t);
+    q_compact(&g->heads[head]);
+    return 1;
+}
+
 void nvga_present_tick(struct nvga *g, uint32_t head)
 {
     if (head >= NVGA_MAX_HEADS) return;
     struct nvga_head *h = &g->heads[head];
-    for (unsigned k = 0; k < NVGA_PRESENT_Q; k++) if (h->q[k].state == NVGA_TX_FLIPPED) return;   /* one flip in flight */
-    struct nvga_tx *t = &h->q[0];
-    if (t->state != NVGA_TX_WAITING) return;
-    struct nvga_plane *p = find(g, t->surface, t->plane);
-    if (!p) { tx_drop(g, t); q_compact(h); return; }
-    if (p->cpu_write || !(p->valid & NVGA_VALID_VRAM)) return;
-    /* 0.6.36: video memory just given (or reused) that nothing wrote and that came from no system copy holds an
-     * older frame: it waits for its first write, up to NVGA_UNWRITTEN_WAIT_NS, then goes on screen anyway */
-    if (!p->writes && !(p->valid & NVGA_VALID_SYS) && now(g) - t->t_commit < NVGA_UNWRITTEN_WAIT_NS) {
+    for (unsigned k = 0; k < NVGA_PRESENT_Q; k++) if (h->q[k].state == NVGA_TX_FLIPPED) {   /* one flip in flight */
+        struct nvga_tx *f = &h->q[k];
+        if (!f->stall_said && now(g) - f->t_flip >= NVGA_PRESENT_STALL_NS) {   /* kept: the display may be reading it */
+            f->stall_said = 1;
+            lg(g, "present stall: flip without vblank (ms, head)", find(g, f->surface, f->plane), (now(g) - f->t_flip) / 1000000, head);
+        }
         return;
     }
-    if (!plane_ready(g, p)) {
+    struct nvga_tx *t;
+    struct nvga_plane *p;
+    for (;;) {
+        t = &h->q[0];
+        if (t->state != NVGA_TX_WAITING) return;
+        p = find(g, t->surface, t->plane);
+        if (!p) { tx_drop(g, t); q_compact(h); return; }
+        if (p->cpu_write || !(p->valid & NVGA_VALID_VRAM)) {
+            if (present_stalled(g, head, t, p)) continue;
+            return;
+        }
+        /* 0.6.36: video memory just given (or reused) that nothing wrote and that came from no system copy holds an
+         * older frame: it waits for its first write, up to NVGA_UNWRITTEN_WAIT_NS, then goes on screen anyway */
+        if (!p->writes && !(p->valid & NVGA_VALID_SYS) && now(g) - t->t_commit < NVGA_UNWRITTEN_WAIT_NS)
+            return;
+        if (plane_ready(g, p)) break;
         /* A5: one armed writer left and nothing else: flip now and let the display wait for its semaphore. */
         struct nvga_hold *only = NULL;
         unsigned n = 0;
         for (unsigned k = 0; k < NVGA_MAX_HOLDS; k++) if (p->holds[k].id) { n++; only = &p->holds[k]; }
-        if (!g->be->flip_wait || n != 1 || !only->armed || only->lent || only->expired) return;
-        t->t_ready = now(g);
-        if (g->be->flip_wait(g->be->ctx, head, p->rm_memory, &p->desc, only->sem_ref, only->value)) return;   /* waits for ready */
-        only->lent = 1; t->sem_ref = only->sem_ref; t->sem_owner = 0;
-        t->state = NVGA_TX_FLIPPED; t->t_flip = now(g);
-        h->stats.flipped++;
-        diag_flip(g, head, p, 1);
-        h->stats.last_ready_ns = t->t_ready; h->stats.last_flip_ns = t->t_flip;
+        if (g->be->flip_wait && n == 1 && only->armed && !only->lent && !only->expired) {
+            t->t_ready = now(g);
+            if (!g->be->flip_wait(g->be->ctx, head, p->rm_memory, &p->desc, only->sem_ref, only->value)) {
+                only->lent = 1; t->sem_ref = only->sem_ref; t->sem_owner = 0;
+                t->state = NVGA_TX_FLIPPED; t->t_flip = now(g);
+                h->stats.flipped++;
+                diag_flip(g, head, p, 1);
+                h->stats.last_ready_ns = t->t_ready; h->stats.last_flip_ns = t->t_flip;
+                return;
+            }   /* refused: waits for ready */
+        }
+        if (present_stalled(g, head, t, p)) continue;
         return;
     }
     t->t_ready = now(g);

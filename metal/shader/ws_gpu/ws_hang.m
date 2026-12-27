@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ws_hang: which dispatch shape makes CoreImage's convert_rgb8_to_rgba8_texture / fbs_slice_trilinear hang the GPU (Xid 109)
  * in ws_gpu. One variant per process (ws_hang.sh runs them in order, a hang > 2 s ends the process with 5).
  * usage: ws_hang <CoreImage default.metallib> <kernel> <variant>

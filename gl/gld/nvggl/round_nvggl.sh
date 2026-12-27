@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # One NVGGL E4b-1 round without root (after dev_setup.sh this boot): rebuilds libnvggl_nv.dylib and gld_spy_probe,
 # runs the probe (60 s at most) on NVIDIA's GL and condenses the unified log. Results in
 # ~/xnu-nvg-work/nvggl-r-<UTC time>/resumen.txt.

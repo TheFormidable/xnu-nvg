@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test only (host/ctl): the part of IOSurface nvga_ctl uses. A CPU lock of a surface whose plane NVGA's device
  * cache owns runs the page-off decision of kext/nvga_cache_model.h against the real NVGA core (fake_mac.c). */
 #ifndef NVGA_FAKE_IOSURFACE_H

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: lifecycle. ukc_init runs before nvidia-uvm's module_init (uvm_init), ukc_exit after its module_exit; the
 // XnuNvgUVM glue (U2) calls them from nvxnu_uvm_start/stop in thread context.
 #include "ukc_internal.h"

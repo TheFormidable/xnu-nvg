@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # K-UVM §10: what XnuNvgRM, ukc and nvidia-uvm have printed in this boot, read from the GPU service's own log ring
 # (the xnvg-log property, the newest 64 KiB) instead of the unified log, which showed none of these lines in the U4
 # boot. Read-only: one ioreg read, as the user. Writes OUT_DIR/xnvg-log.txt and prints the UVM lines of it.

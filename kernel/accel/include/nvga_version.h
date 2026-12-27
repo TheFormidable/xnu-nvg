@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Parse the RM release reported by NVGRM into the public NVGA major/minor/patch triplet.
  * Keep this independent of IOKit so the exact parser used by both kext clients is host-tested.
  */

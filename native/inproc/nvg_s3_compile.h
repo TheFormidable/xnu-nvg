@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * S3's compile step: a GLVC (air2nvvm --glvc, with the pipeline's state keys from metal/core nvg_glvc_state) to the
  * NVuc NVIDIA's own compiler makes of it, called directly in NVGMetal's process: GLVDeserializeGLVC +

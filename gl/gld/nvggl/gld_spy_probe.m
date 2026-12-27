@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGGL E4b-0: an ordinary accelerated OpenGL app (NSOpenGLView, 4.1 core, no software fallback) whose renderer
 // bundle is whatever NVGAccelerator publishes in IOGLBundleName. It draws an orange triangle on blue for 120 frames (resized to 384x320 half way),
 // reads the back buffer before each flush, and says which renderer drew and whether NVGGL.bundle is mapped in it.

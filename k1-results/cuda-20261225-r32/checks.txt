@@ -1,0 +1,67 @@
+CHECK PASS CUDA uvm - xnvg-uvm=ready
+CHECK PASS CUDA cuInit - cuInit(0) in 20.3 ms
+CHECK PASS CUDA contexto - primary ctx + cuMemAlloc + cubin sm_120
+CHECK PASS CUDA kernel-auto - auto PASS words 1024/1024 n=4 cpu_ms p50 0.018 p99 0.068 max 0.068 ge5ms 0 gpu_ms p50 0.011 p99 0.039
+CHECK PASS CUDA kernel-blocking - blocking PASS words 1024/1024 n=4 cpu_ms p50 0.259 p99 0.260 max 0.260 ge5ms 0 gpu_ms p50 0.012 p99 0.017
+CHECK PASS CUDA mem-info - "NVIDIA GeForce RTX 5050" total 7759 MiB, free 5955 of 7759 MiB
+CHECK PASS CUDA mem-memset - words 1024/1024
+CHECK PASS CUDA mem-pinned - kernel->pinned 1024/1024, pinned->device 1024/1024 in 1.2 ms
+CHECK PASS CUDA mem-managed - words 1024/1024 in 2.7 ms
+CHECK PASS CUDA api-attrs - driver 13050, sm_120, threads/block 1024, uva 1, managed 1, func threads 1024, api 3020, range 12288, memtype 2
+CHECK PASS CUDA api-ptx - words 1024/1024, JIT in 169.0 ms
+CHECK PASS CUDA api-link - words 1024/1024, linked image 4200 bytes
+CHECK PASS CUDA api-ctx - two created contexts: words 1024/1024 and 1024/1024, primary current again 1
+CHECK PASS CUDA api-streams - 4 streams x 8 launches: words 1024 1024 1024 1024 of 1024, callback hits 1 status 0
+CHECK PASS CUDA api-threads - 4 threads x 16 launches: words 1024 1024 1024 1024 of 1024
+CHECK PASS CUDA api-hostreg - kernel->registered 1024/1024, registered->device 1024/1024
+CHECK PASS CUDA api-async - stream-ordered allocation: words 1024/1024
+CHECK PASS CUDA api-graph - two kernel nodes: words 1024/1024 and 1024/1024, replay 1024/1024
+CHECK PASS CUDA api-big - 1 GiB filled, ends 32/32, free 5828 -> 4804 -> 5828 MiB in 4.8 ms
+CHECK PASS CUDA api-errors - 64 TiB alloc = 2, missing function = 500, invalid PTX = 218, kernel afterwards 1024/1024 (rc 0)
+CHECK PASS CUDA api-ipc - memory handle with 20 non-zero bytes
+CHECK PASS CUDA vk-memory - CUDA->Vulkan 1024/1024, Vulkan->CUDA 1024/1024, device pointer 0x335000000
+CHECK PASS CUDA vk-semaphore - CUDA signal -> Vulkan wait, Vulkan signal -> CUDA wait
+CHECK PASS CUDA vk-again - rm_live 49 -> 49, fds 29 -> 29, threads 4 -> 4
+CHECK PASS CUDA optix - PASS pixels 1024/1024 (hits 209, misses 815) launch 0.061 ms, first 0x1 centre 0x100
+CHECK PASS CUDA optix-again - rm_live 83 -> 83, fds 46 -> 46, sockets 16 -> 16, threads 7 -> 7
+CHECK PASS CUDA optix-denoiser - PASS mean 0.4988 variance 0.013300 -> 0.000065 (state 11721056, scratch 11721056 bytes) in 29.1 ms
+CHECK PASS CUDA optix-cache - sin errores de la caché en disco
+CHECK PASS CUDA dylib - words 1024/1024, 3 pass(es)
+CHECK PASS CUDA dylib-procesos - 3 procesos a la vez, 8 pasadas cada uno, 1024/1024
+CHECK PASS CUDA dylib-ipc - CUDA_DYLIB_IPC importer PASS words 1024/1024 read from the other process's memory
+CHECK PASS CUDA dylib-cudart - memset+copies 1048576/1048576, host->device->pinned (async) 1048576/1048576
+CHECK PASS CUDA dylib-nvrtc - CUDA C++ compiled at run time (961 bytes of PTX), words 4096/4096
+CHECK PASS CUDA dylib-cublas - sgemm 192x160x224 max err 1.85e-06 (0 bad), saxpy max err 2.00e-06 (0 bad), sdot -1736.1809 vs CPU -1736.1810, dgemm 64 (0 bad)
+CHECK PASS CUDA dylib-curand - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cufft - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cusparse - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cusolver - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-npp - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-nvjpeg - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cudnn - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-cupti - en GPU, verificado por CPU
+CHECK PASS CUDA dylib-nvml - NVIDIA GeForce RTX 5050, 8151 MiB, driver 620.85.02
+CHECK PASS CUDA dylib-sdk - kernel compiled by clang on this Mac, 1048576 of 1048576 values right
+CHECK PASS CUDA dylib-xid - xnvg-xid count 0 antes y después
+CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)
+CHECK INFO CUDA recursos - RES done fds=40 sockets=16 rm_live=83 threads=6 rss_mb=770.3 (tras cuInit: 45; API +1: objeto del asignador por stream de libcuda, que la librería conserva; Vulkan +3: estado que la librería de Vulkan de NVIDIA crea una vez y conserva (repetir la fase entera no añade nada); OptiX +4: estado que la librería de OptiX de NVIDIA crea una vez y conserva (usarla otra vez, con un contexto de CUDA nuevo, no añade nada); denoiser de OptiX +30: la librería retiene el contexto primario de CUDA tras el denoiser)
+CHECK PASS CUDA contextos-liberados - rm_live 45 tras cuInit y 45 tras soltar los dos contextos
+CHECK PASS CUDA img-misc - devices 1 (0), device 0 is "NVIDIA GeForce RTX 5050" (0), UUID bytes that are Vulkan's 16/16 (0), error 0 is "no error" (0), error 2 is "out of memory" (0)
+CHECK PASS CUDA img-events - words 1024/1024, 0.044 ms between the two events
+CHECK PASS CUDA img-capture - stream capturing 0 -> 1 -> 0, untouched while recording 2048/2048, graph: words 1024/1024 and 1024/1024, launched again 1024/1024 and 1024/1024
+CHECK PASS CUDA img-array - 48x20 floats copied in 2D, linear samples 940/940, first 3.50 (texels 0 and 7)
+CHECK PASS CUDA img-image - 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+CHECK PASS CUDA img-target - 96x40 RGBA8, any memory: Vulkan -> texture 3840/3840, 2D copy out 3840/3840, surface -> Vulkan 3840/3840
+CHECK PASS CUDA img-semaphore - CUDA signal -> Vulkan wait (its copy 1920/1920 words), Vulkan signal -> CUDA wait
+CHECK PASS CUDA img-again - rm_live 48 -> 48, fds 30 -> 30, sockets 5 -> 5, threads 4 -> 4
+CHECK FAIL CUDA cig-context - context REFUSED the driver has no VK_NV_external_compute_queue: queue data 0 bytes, 0 queues
+CHECK SKIP CUDA cig-events - sin contexto compartido con Vulkan
+CHECK SKIP CUDA cig-capture - sin contexto compartido con Vulkan
+CHECK SKIP CUDA cig-array - sin contexto compartido con Vulkan
+CHECK SKIP CUDA cig-image - sin contexto compartido con Vulkan
+CHECK SKIP CUDA cig-target - sin contexto compartido con Vulkan
+CHECK SKIP CUDA cig-semaphore - sin contexto compartido con Vulkan
+CHECK SKIP CUDA cig-again - the first time ended with 4
+CHECK PASS CUDA img-proceso - llegó al final (DONE rc=4)
+CHECK PASS CUDA img-guardas - WindowServer el mismo y contadores de fallo sin cambios
+CHECK PASS CUDA img-kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)

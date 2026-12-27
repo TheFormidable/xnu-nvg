@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """Check NVGMetal's capability table against what the driver really offers.
 
   python3 -I metal/caps/check_caps.py            print one line per claim and exit 1 on a rule violation

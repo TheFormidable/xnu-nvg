@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * K1 alloc probe: what one RM call costs from a native process, under NVGRM
  * (2508c38b:docs/historico/diseno/K1-primer-arranque.md). K1 boot 12: through the Vulkan ICD a vkAllocateMemory took ~3.5 ms and a

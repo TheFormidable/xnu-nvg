@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # B1/B4: xnu-nvg from the internal disk, without the K1 stick. Isaac 16-dic (card): prepare everything, install only with
 # his OK. What "instalar" changes, all of it undone by "vuelta-atras" (and by the boot guard itself, see below):
 #   - /Library/Extensions + the auxiliary kernel collection: XnuNvgRM, NVGDisplay, NVGAccelerator, NVGFramebuffer.

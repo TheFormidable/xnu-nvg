@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMTLDevice: the MTLDevice of NVGMetal (NVGMetal.h). Metal creates it with -initWithAcceleratorPort:; the
  * selectors here are MetalTest's census contract for the device (spec/spi-census.md §2-§3) that M3 covers: limits,
  * buffers, queues, libraries and compute pipelines. Each package of the parallel build answers its own selectors in its

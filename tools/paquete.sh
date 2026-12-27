@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # paquete.sh: turn a validated tanda (build/reinicioN-usb, as tools/tanda_final.sh installs it) into what a user downloads.
 #   tools/paquete.sh DIR [VERSION]   (on the Mac, no sudo) -> build/paquete/
 #     xnu-nvg-VERSION.tar.gz   tar -xzf ... && cd xnu-nvg-VERSION && sudo ./instalar.command
@@ -15,14 +15,16 @@ VER=${2:-$(git -C "$X" describe --tags --always 2>/dev/null || date +%Y%m%d)}
 O=$X/build/paquete; P=$O/xnu-nvg-$VER
 bash "$X/tools/check_paquete.sh" "$D" || { echo "PAQUETE FAIL $D no pasa tools/check_paquete.sh" >&2; exit 1; }
 rm -rf "$P"; mkdir -p "$P"
-FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/b2_usb.sh kernel/k1/k1_usb.sh
+FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/nvg-audio.sh tools/install/nvg-hdr-override.sh tools/install/b2_usb.sh kernel/k1/k1_usb.sh
   kernel/k1/install_firmware.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh
   metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh metal/install/nvgmetal_safari.sh gl/gld/nvggl/nvggl_install.sh
-  tools/check_paquete.sh tools/check_kext_undef.sh tools/nvidia.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py docs/NOTAS-v0.1.0.md"
+  tools/check_paquete.sh tools/check_kext_undef.sh tools/nvidia.sh tools/dlss.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py docs/NOTAS-v0.1.0.md"
 for f in $FILES; do mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; done
 for f in build/libnvg_vkapps.dylib build/libnvg_vkpresent.dylib build/nvg_vkpresent.json build/libnvg_vkredirect.dylib build/vkloader/libvulkan.1.dylib; do
   [ -f "$X/$f" ] && { mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; }
 done
+# the short test "xnvg comprobar" runs (tools/prueba/corta.sh): its own script builds the probes and copies what they need
+if [ -f "$X/tools/prueba/compilar.sh" ] && [ "$(uname -s)" = Darwin ]; then bash "$X/tools/prueba/compilar.sh" "$P"; fi
 git -C "$X" rev-parse HEAD > "$P/COMMIT" 2>/dev/null || rm -f "$P/COMMIT"   # xnvg cuda fetches this same version
 cp -Rp "$D" "$P/payload"; rm -f "$P/payload/instalar.log" "$P/payload/vuelta-atras.txt"
 echo "$VER" > "$P/payload/VERSION"
@@ -46,10 +48,17 @@ if [ "${XNVG_CON_NVIDIA:-0}" != 1 ]; then
     printf 'nvg_unzstd enlaza libzstd (BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and affiliates): https://github.com/facebook/zstd/blob/dev/LICENSE\n' > "$P/tools/nvg_unzstd.LICENSE"
   fi
 fi
-printf '#!/bin/bash\n# Doble clic o: sudo ./instalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg instalar\n' > "$P/instalar.command"
+printf '#!/bin/bash\n# Doble clic o: sudo ./instalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg instalar "$@"\n' > "$P/instalar.command"
 printf '#!/bin/bash\n# Doble clic o: sudo ./desinstalar.command\ncd "$(dirname "$0")" && exec sudo tools/xnvg quitar\n' > "$P/desinstalar.command"
 chmod +x "$P/instalar.command" "$P/desinstalar.command" "$P/tools/xnvg"
+# the licences, when the repository has them
+for f in LICENSE LICENSE.md NOTICE THIRD-PARTY.md LICENSES; do [ ! -e "$X/$f" ] || cp -Rp "$X/$f" "$P/"; done
+# nothing of NVIDIA's, or no package
+[ "${XNVG_CON_NVIDIA:-0}" = 1 ] || XNVG_SIN_NVIDIA=1 bash "$X/tools/check_paquete.sh" "$P" || { echo "PAQUETE FAIL lleva algo de NVIDIA o no pasa la comprobación" >&2; rm -rf "$P"; exit 1; }
 (cd "$P" && find . -type f ! -name SHA256SUMS | sort | sed 's#^\./##' | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
+export COPYFILE_DISABLE=1   # no AppleDouble "._*" files in the archive or the .pkg
+if command -v xattr >/dev/null 2>&1; then xattr -cr "$P" 2>/dev/null || true; fi
+find "$P" -name '._*' -delete
 tar -czf "$O/xnu-nvg-$VER.tar.gz" -C "$O" "xnu-nvg-$VER"
 echo "PAQUETE $O/xnu-nvg-$VER.tar.gz"
 if command -v pkgbuild >/dev/null; then

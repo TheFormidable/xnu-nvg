@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_render: a fragment function that samples [[texture(0)]] with [[sampler(0)]] (set 1, bindings 32 and
 // 160 of the graphics layout) at the pixel's position over a 64x64 target.
 #version 460

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * NVGA 0.6.46: gamma through the display pipe (research/display-pipe-gamma/NOTAS.md, TRANSACCION.md).
  *
  * With the display-pipe route CoreDisplay takes NVIDIA's gamma from IOPresentment (useIOP_gamma_onNVIDIA = 1), never from

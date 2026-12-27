@@ -1,7 +1,8 @@
 /* Phase i of rt_probe: CUDA the way a frame interpolator uses it. NVIDIA's Smooth Motion layer (libnvidia-present.so)
  * runs CUDA inside the Vulkan application: it takes the frames as images, works on them through textures and surfaces,
- * records its work as graphs, hands over to Vulkan and back with semaphores, and creates its context on the
- * application's own queue (CUDA in Graphics, "CIG"). The 51 functions it imports from libcuda are
+ * records its work as graphs, hands over to Vulkan and back with semaphores, and makes a context of its own with
+ * cuCtxCreate_v4, the only call it imports that makes one: on the application's own queue (CUDA in Graphics, "CIG")
+ * where the Vulkan driver offers VK_NV_external_compute_queue. The 51 functions it imports from libcuda are
  * tools/tanda/testdata/70-cuda/present-cuda.txt, and this phase calls every one of them (17 are in no other phase), as
  * the public headers (cuda.h, vulkan_core.h) and NVIDIA's samples describe them:
  *   misc     the device a layer has to find: cuDeviceGetCount, cuDeviceGetName, and cuDeviceGetUuid_v2 giving the
@@ -21,12 +22,16 @@
  *   again    all of it a second time in this process (a new VkDevice, a new context): the RM connections left open
  *            must be the ones the first time left
  * All of that runs first on the primary context, as any CUDA program would ("RT_PROBE CUDA_IMG <name> ...", the
- * second time "RT_PROBE CUDA_IMG2 ..."), and then on a CIG context ("RT_PROBE CUDA_CIG ...", "RT_PROBE CUDA_CIG2 ..."):
- *   context  VK_NV_external_compute_queue gives the data of a queue of the VkDevice, cuCtxCreate_v4 makes the context
- *            from it (CIG_DATA_TYPE_NV_BLOB) and cuCtxGetLimit says that it is a CIG context; popped and pushed back
- *            as a layer does around its work in a thread that is not its own (cuCtxPopCurrent_v2, cuCtxPushCurrent_v2)
- * A subtest that the driver refuses is reported and the rest still run; without a CIG context its pass ends there.
- * Marks: "RES img_<mark>" and "RES cig_<mark>", the second time with "_2".
+ * second time "RT_PROBE CUDA_IMG2 ..."), and then on a context of its own ("RT_PROBE CUDA_OWN ...", "RT_PROBE
+ * CUDA_OWN2 ..."), which has two lines more:
+ *   cig      whether that context shares a queue of the VkDevice. Where the device's extensions have
+ *            VK_NV_external_compute_queue: the extension gives the data of a queue, cuCtxCreate_v4 makes the context
+ *            from it (CIG_DATA_TYPE_NV_BLOB) and cuCtxGetLimit says that it is a CIG context. Where they do not have it
+ *            (NVIDIA's 620.85.02 for Linux does not): SKIP, and the context is made without a queue
+ *   context  the context made by cuCtxCreate_v4, popped and pushed back as a layer does around its work in a thread
+ *            that is not its own (cuCtxPopCurrent_v2, cuCtxPushCurrent_v2)
+ * A subtest that the driver refuses is reported and the rest still run; without a context its pass ends there.
+ * Marks: "RES img_<mark>" and "RES own_<mark>", the second time with "_2".
  * v_submit, the submit that waits on a semaphore and signals one, is rt_probe_cuda_vk.h's. */
 #include <math.h>
 #include <stdarg.h>
@@ -38,34 +43,43 @@ __attribute__((format(printf, 2, 3))) static void img_say(const char *tag, const
 {
     va_list ap; printf("RT_PROBE %s ", tag); va_start(ap, fmt); vprintf(fmt, ap); va_end(ap); fflush(stdout);
 }
-static void img_mark(int cig, int again, const char *name)
+static void img_mark(int own, int again, const char *name)
 {
-    char l[64]; snprintf(l, sizeof l, "%s_%s%s", cig ? "cig" : "img", name, again ? "_2" : ""); res_mark_fwd(l);
+    char l[64]; snprintf(l, sizeof l, "%s_%s%s", own ? "own" : "img", name, again ? "_2" : ""); res_mark_fwd(l);
 }
-/* cig: 0 on the primary context, 1 on a context that shares a queue of the VkDevice. again: 0 the first time, 1 the
- * second. end: the resources at the pass's last mark, when it gets that far. */
-static int cuda_img_pass(int cig, int again, struct res *end)
+/* own: 0 on the primary context, 1 on a context of its own made by cuCtxCreate_v4, on a queue of the VkDevice where
+ * the driver offers that. again: 0 the first time, 1 the second. end: the resources at the pass's last mark, when it
+ * gets that far. */
+static int cuda_img_pass(int own, int again, struct res *end)
 {
-    const char *const tag = cig ? (again ? "CUDA_CIG2" : "CUDA_CIG") : (again ? "CUDA_IMG2" : "CUDA_IMG");
+    const char *const tag = own ? (again ? "CUDA_OWN2" : "CUDA_OWN") : (again ? "CUDA_IMG2" : "CUDA_IMG");
 #define SAY(...) img_say(tag, __VA_ARGS__)
-#define MARK(name) img_mark(cig, again, name)
+#define MARK(name) img_mark(own, again, name)
     if (!g_dlopen || !g_dlsym) { SAY("FAIL facade without guest dlopen\n"); return 2; }
     static const char *const exts[] = { "VK_KHR_external_memory_fd", "VK_KHR_external_semaphore_fd", "VK_NV_external_compute_queue" };
-    VkDevice dev; VkResult r = VK_SUCCESS; uint32_t data_bytes = 0;
+    VkDevice dev; VkResult r = VK_SUCCESS; uint32_t data_bytes = 0, offered = 0; int shared = 0;
     gdpa = (PFN_vkGetDeviceProcAddr)gipa(inst, "vkGetDeviceProcAddr");
     PFN_vkGetPhysicalDeviceProperties2 props2 = (PFN_vkGetPhysicalDeviceProperties2)gipa(inst, "vkGetPhysicalDeviceProperties2");
     PFN_vkGetPhysicalDeviceImageFormatProperties2 format2 = (PFN_vkGetPhysicalDeviceImageFormatProperties2)gipa(inst, "vkGetPhysicalDeviceImageFormatProperties2");
-    if (!props2 || !format2) { SAY("FAIL missing vkGetPhysicalDeviceProperties2 or vkGetPhysicalDeviceImageFormatProperties2\n"); return 2; }
-    if (cig) {   /* the size of a queue's data is a property of the physical device; none without the extension */
+    PFN_vkEnumerateDeviceExtensionProperties list = (PFN_vkEnumerateDeviceExtensionProperties)gipa(inst, "vkEnumerateDeviceExtensionProperties");
+    if (!props2 || !format2 || !list) { SAY("FAIL missing vkGetPhysicalDeviceProperties2, vkGetPhysicalDeviceImageFormatProperties2 or vkEnumerateDeviceExtensionProperties\n"); return 2; }
+    if (own) {   /* a queue to share is an extension of the device: the driver's list says whether it has it */
+        VkExtensionProperties *ex = NULL;
+        if ((r = list(pd, NULL, &offered, NULL)) == VK_SUCCESS && offered && (ex = calloc(offered, sizeof *ex))) r = list(pd, NULL, &offered, ex);
+        if (r != VK_SUCCESS || !ex) { free(ex); SAY("FAIL vkEnumerateDeviceExtensionProperties %d, %u extensions\n", r, offered); return 2; }
+        for (uint32_t i = 0; i < offered; i++) shared |= !strcmp(ex[i].extensionName, exts[2]);
+        free(ex);
+    }
+    if (shared) {   /* the size of a queue's data is a property of the physical device */
         VkPhysicalDeviceExternalComputeQueuePropertiesNV qp = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_COMPUTE_QUEUE_PROPERTIES_NV };
         VkPhysicalDeviceProperties2 p2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &qp };
         props2(pd, &p2); data_bytes = qp.externalDataSize;
         if (!data_bytes || !qp.maxExternalQueues) {
-            SAY("context REFUSED the driver has no VK_NV_external_compute_queue: queue data %u bytes, %u queues\n", data_bytes, qp.maxExternalQueues); return 4;
+            SAY("cig REFUSED the driver offers VK_NV_external_compute_queue and gives no queue: queue data %u bytes, %u queues\n", data_bytes, qp.maxExternalQueues); return 4;
         }
     }
     VkExternalComputeQueueDeviceCreateInfoNV qdi = { VK_STRUCTURE_TYPE_EXTERNAL_COMPUTE_QUEUE_DEVICE_CREATE_INFO_NV, NULL, 1 };
-    if (!create_device(exts, cig ? 3 : 2, cig ? &qdi : NULL, &dev, &r)) { SAY("%sREFUSED vkCreateDevice %d\n", cig ? "context " : "", r); return 4; }
+    if (!create_device(exts, shared ? 3 : 2, shared ? &qdi : NULL, &dev, &r)) { SAY("%sREFUSED vkCreateDevice %d\n", shared ? "cig " : "", r); return 4; }
     D(vkGetDeviceQueue) D(vkCreateCommandPool) D(vkAllocateCommandBuffers) D(vkBeginCommandBuffer) D(vkEndCommandBuffer) D(vkResetCommandBuffer)
     D(vkCreateImage) D(vkGetImageMemoryRequirements) D(vkAllocateMemory) D(vkBindImageMemory) D(vkGetMemoryFdKHR) D(vkCmdPipelineBarrier)
     D(vkCmdCopyBufferToImage) D(vkCmdCopyImageToBuffer) D(vkDestroyImage) D(vkFreeMemory) D(vkDestroyCommandPool) D(vkDestroyDevice)
@@ -73,7 +87,7 @@ static int cuda_img_pass(int cig, int again, struct res *end)
     PFN_vkCreateExternalComputeQueueNV create_queue = (PFN_vkCreateExternalComputeQueueNV)gdpa(dev, "vkCreateExternalComputeQueueNV");
     PFN_vkGetExternalComputeQueueDataNV queue_data = (PFN_vkGetExternalComputeQueueDataNV)gdpa(dev, "vkGetExternalComputeQueueDataNV");
     PFN_vkDestroyExternalComputeQueueNV destroy_queue = (PFN_vkDestroyExternalComputeQueueNV)gdpa(dev, "vkDestroyExternalComputeQueueNV");
-    if (cig && (!create_queue || !queue_data || !destroy_queue)) { SAY("context FAIL the device has VK_NV_external_compute_queue and not its functions\n"); return 2; }
+    if (shared && (!create_queue || !queue_data || !destroy_queue)) { SAY("cig FAIL the device has VK_NV_external_compute_queue and not its functions\n"); vkDestroyDevice(dev, NULL); return 2; }
     MARK("device_created");
     void *h = g_dlopen("libcuda.so.1");
     if (!h) { SAY("REFUSED dlopen %s\n", g_dlerror ? g_dlerror() : "?"); return 4; }
@@ -114,7 +128,7 @@ static int cuda_img_pass(int cig, int again, struct res *end)
 #define REFUSED(name) do { const char *n_ = "?"; cuGetErrorName(err, &n_); SAY("%s REFUSED %s = %d (%s)\n", name, step, err, n_); if (rc < 4) rc = 4; } while (0)
 #define VERDICT(name, ok, ...) do { char v_[320]; snprintf(v_, sizeof v_, __VA_ARGS__); SAY("%s %s %s\n", name, (ok) ? "PASS" : "FAIL", v_); if (!(ok) && rc < 1) rc = 1; } while (0)
 /* each subtest starts with the resource count the previous one left: a leak names its subtest */
-#define STEP(name) do { char s_[48]; snprintf(s_, sizeof s_, "before_%s", name); MARK(s_); printf("cuda %s: %s\n", cig ? "cig" : "img", name); fflush(stdout); } while (0)
+#define STEP(name) do { char s_[48]; snprintf(s_, sizeof s_, "before_%s", name); MARK(s_); printf("cuda %s: %s\n", own ? "own" : "img", name); fflush(stdout); } while (0)
     enum { N = 1024 }; static uint32_t words[N];
 /* how many of a buffer's words are the kernel's (RIGHT) or still zero (ZEROS): the buffer read back and counted by CPU */
 #define RIGHT(d_, base_) ({ int g_ = 0; memset(words, 0xff, sizeof words); \
@@ -126,29 +140,37 @@ static int cuda_img_pass(int cig, int again, struct res *end)
     int rc = 0, cdev = -1; void *ctx = NULL, *mod = NULL, *imod = NULL, *fn = NULL, *fn_tex = NULL, *fn_surf = NULL, *fn_lerp = NULL;
     void *data = NULL; VkExternalComputeQueueNV xq = VK_NULL_HANDLE; VkQueue q; vkGetDeviceQueue(dev, fam, 0, &q);
     CU(cuInit(0)); CU(cuDeviceGet(&cdev, 0));
-    if (cig) {
+    if (own) {
         STEP("context");
         int err = 0, says = -1; const char *step = ""; size_t limit = 0; void *popped = NULL, *left = NULL, *back = NULL;
-        VkExternalComputeQueueCreateInfoNV qci = { VK_STRUCTURE_TYPE_EXTERNAL_COMPUTE_QUEUE_CREATE_INFO_NV, NULL, q };
-        VkExternalComputeQueueDataParamsNV qdp = { VK_STRUCTURE_TYPE_EXTERNAL_COMPUTE_QUEUE_DATA_PARAMS_NV, NULL, 0 };
+        struct i_cig blob = { I_CIG_NV_BLOB, NULL }; struct i_ctxparams cp = { NULL, 0, NULL };
         (void)cuDeviceGetAttribute(&says, I_ATTRIBUTE_VULKAN_CIG, cdev);
-        if ((r = create_queue(dev, &qci, NULL, &xq)) || !xq) { SAY("context REFUSED vkCreateExternalComputeQueueNV %d (CUDA says CIG with Vulkan %d)\n", r, says); rc = 4; }
-        else if (!(data = calloc(1, data_bytes))) { SAY("context FAIL no memory for the queue's data\n"); rc = 2; }
-        else {
-            queue_data(xq, &qdp, data);
-            struct i_cig shared = { I_CIG_NV_BLOB, data }; struct i_ctxparams cp = { NULL, 0, &shared };
-            TRY(cuCtxCreate_v4(&ctx, &cp, 0, cdev)); TRY(cuCtxGetLimit(&limit, I_LIMIT_CIG_ENABLED));
-            /* a layer works in the application's threads: it pops its context when it is done and pushes it for its work */
+        if (!shared) {   /* no queue to share: the driver's decision, and a context made without one */
+            SAY("cig SKIP the driver does not offer VK_NV_external_compute_queue (%u device extensions; CUDA says CIG with Vulkan %d)\n", offered, says);
+            TRY(cuCtxCreate_v4(&ctx, &cp, 0, cdev));
+            if (err) REFUSED("context");
+        } else {
+            VkExternalComputeQueueCreateInfoNV qci = { VK_STRUCTURE_TYPE_EXTERNAL_COMPUTE_QUEUE_CREATE_INFO_NV, NULL, q };
+            VkExternalComputeQueueDataParamsNV qdp = { VK_STRUCTURE_TYPE_EXTERNAL_COMPUTE_QUEUE_DATA_PARAMS_NV, NULL, 0 };
+            if ((r = create_queue(dev, &qci, NULL, &xq)) || !xq) { SAY("cig REFUSED vkCreateExternalComputeQueueNV %d (CUDA says CIG with Vulkan %d)\n", r, says); rc = 4; }
+            else if (!(data = calloc(1, data_bytes))) { SAY("cig FAIL no memory for the queue's data\n"); rc = 2; }
+            else {
+                queue_data(xq, &qdp, data); blob.data = data; cp.cig = &blob;
+                TRY(cuCtxCreate_v4(&ctx, &cp, 0, cdev)); TRY(cuCtxGetLimit(&limit, I_LIMIT_CIG_ENABLED));
+                if (err) REFUSED("cig");
+                else VERDICT("cig", limit != 0, "queue data %u bytes, CUDA says CIG with Vulkan %d, the context's CIG limit %zu", data_bytes, says, limit);
+            }
+        }
+        if (ctx) {   /* a layer works in the application's threads: it pops its context when it is done and pushes it for its work */
+            err = 0;
             TRY(cuCtxPopCurrent_v2(&popped)); TRY(cuCtxGetCurrent(&left)); TRY(cuCtxPushCurrent_v2(ctx)); TRY(cuCtxGetCurrent(&back));
 #define WHOSE(c_) ((c_) == ctx ? "ours" : (c_) ? "another" : "none")
             if (err) REFUSED("context");
-            else VERDICT("context", limit != 0 && popped == ctx && !left && back == ctx,
-                         "queue data %u bytes, CUDA says CIG with Vulkan %d, the context's CIG limit %zu, popped %s, then %s, pushed back %s",
-                         data_bytes, says, limit, WHOSE(popped), WHOSE(left), WHOSE(back));
+            else VERDICT("context", popped == ctx && !left && back == ctx, "cuCtxCreate_v4 %s, popped %s, then %s, pushed back %s",
+                         shared ? "on a queue of the VkDevice" : "without a queue", WHOSE(popped), WHOSE(left), WHOSE(back));
 #undef WHOSE
-            if (ctx) (void)cuCtxSetCurrent(ctx);   /* whatever the pop and the push did, the rest runs on this context */
-        }
-        if (!ctx) {   /* nothing to run the rest on: what the primary context does is the other pass */
+            (void)cuCtxSetCurrent(ctx);   /* whatever the pop and the push did, the rest runs on this context */
+        } else {   /* nothing to run the rest on: what the primary context does is the other pass */
             if (xq) destroy_queue(dev, xq, NULL);
             free(data); vkDestroyDevice(dev, NULL);
             return rc;
@@ -159,7 +181,7 @@ static int cuda_img_pass(int cig, int again, struct res *end)
     CU(cuModuleLoadData(&imod, cubin ? (const void *)k_img_sm120_cubin : (const void *)k_img_ptx));
     CU(cuModuleGetFunction(&fn_tex, imod, "nvg_tex_words")); CU(cuModuleGetFunction(&fn_surf, imod, "nvg_surf_words")); CU(cuModuleGetFunction(&fn_lerp, imod, "nvg_tex_lerp"));
 
-    if (!cig) {
+    if (!own) {
         STEP("misc");
         int n = -1; unsigned same = 0; const char *s0 = NULL, *s2 = NULL; char name[64] = ""; unsigned char id[VK_UUID_SIZE] = { 0 };
         /* a layer looks among CUDA's devices for the one with the UUID of the VkPhysicalDevice it was given. The UUID
@@ -293,7 +315,7 @@ static int cuda_img_pass(int cig, int again, struct res *end)
             VkImageMemoryBarrier to_src = { VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                             VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, img, range };
             const VkBufferImageCopy whole = { 0, 0, 0, { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, { 0, 0, 0 }, { IW, IH, 1 } };
-            printf("cuda %s: exportable %s %dx%d RGBA8 (allocation %llu, %s), fd %d\n", cig ? "cig" : "img", name, IW, IH, (unsigned long long)req.size, dedicated ? "its own memory" : "any memory", fd);
+            printf("cuda %s: exportable %s %dx%d RGBA8 (allocation %llu, %s), fd %d\n", own ? "own" : "img", name, IW, IH, (unsigned long long)req.size, dedicated ? "its own memory" : "any memory", fd);
             /* Vulkan writes the image; an R8G8B8A8 texel is one of these words as its bytes lie in memory */
             for (uint32_t i = 0; i < PIXELS; i++) ((uint32_t *)host.map)[i] = i * 2654435761u + seed;
             vkResetCommandBuffer(cmd, 0); vkBeginCommandBuffer(cmd, &cbi);
@@ -301,7 +323,7 @@ static int cuda_img_pass(int cig, int again, struct res *end)
             vkCmdCopyBufferToImage(cmd, host.b, img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole);
             vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &to_src);
             vkEndCommandBuffer(cmd);
-            snprintf(what, sizeof what, "cuda %s: Vulkan writes the %s", cig ? "cig" : "img", name); submit_wait(dev, q, cmd, what);
+            snprintf(what, sizeof what, "cuda %s: Vulkan writes the %s", own ? "own" : "img", name); submit_wait(dev, q, cmd, what);
             struct i_memdesc md; memset(&md, 0, sizeof md); md.type = I_HANDLE_OPAQUE_FD; md.handle.fd = fd; md.size = req.size; md.flags = dedicated ? I_MEMORY_DEDICATED : 0;
             struct i_mipdesc mm; memset(&mm, 0, sizeof mm); mm.array.width = IW; mm.array.height = IH; mm.array.format = I_FORMAT_UINT8; mm.array.channels = 4;
             mm.array.flags = target ? I_ARRAY_COLOR_ATTACHMENT : 0; mm.levels = 1;
@@ -327,7 +349,7 @@ static int cuda_img_pass(int cig, int again, struct res *end)
                 memset(host.map, 0xff, bytes);
                 vkResetCommandBuffer(cmd, 0); vkBeginCommandBuffer(cmd, &cbi);
                 vkCmdCopyImageToBuffer(cmd, img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, host.b, 1, &whole); vkEndCommandBuffer(cmd);
-                snprintf(what, sizeof what, "cuda %s: Vulkan reads the %s", cig ? "cig" : "img", name); submit_wait(dev, q, cmd, what);
+                snprintf(what, sizeof what, "cuda %s: Vulkan reads the %s", own ? "own" : "img", name); submit_wait(dev, q, cmd, what);
                 for (uint32_t i = 0; i < PIXELS; i++) g3 += ((uint32_t *)host.map)[i] == (i ^ base);
             }
             if (err) REFUSED(name);
@@ -362,7 +384,7 @@ static int cuda_img_pass(int cig, int again, struct res *end)
                 const VkBufferCopy halves = { 0, bytes / 2, bytes / 2 };
                 for (uint32_t i = 0; i < HALF; i++) { ((uint32_t *)host.map)[i] = i * 2654435761u + 11u; ((uint32_t *)host.map)[HALF + i] = 0; }
                 vkResetCommandBuffer(cmd, 0); vkBeginCommandBuffer(cmd, &cbi); vkCmdCopyBuffer(cmd, host.b, host.b, 1, &halves); vkEndCommandBuffer(cmd);
-                snprintf(what, sizeof what, "cuda %s: Vulkan waits on CUDA's signal and signals back", cig ? "cig" : "img"); v_submit(dev, q, cmd, sem, sem, what);
+                snprintf(what, sizeof what, "cuda %s: Vulkan waits on CUDA's signal and signals back", own ? "own" : "img"); v_submit(dev, q, cmd, sem, sem, what);
                 for (uint32_t i = 0; i < HALF; i++) good += ((uint32_t *)host.map)[HALF + i] == i * 2654435761u + 11u;
                 TRY(cuWaitExternalSemaphoresAsync(one, &sp, 1, NULL)); TRY(cuCtxSynchronize());
             }
@@ -376,7 +398,7 @@ static int cuda_img_pass(int cig, int again, struct res *end)
     free_buf(dev, &host); vkDestroyCommandPool(dev, pool, NULL);
     MARK("buffers_freed");
     CU(cuModuleUnload(imod)); CU(cuModuleUnload(mod));
-    if (cig) CU(cuCtxDestroy_v2(ctx));
+    if (own) CU(cuCtxDestroy_v2(ctx));
     else { CU(cuCtxSetCurrent(NULL)); CU(cuDevicePrimaryCtxRelease_v2(cdev)); }
     MARK("ctx_destroyed");
     if (xq) destroy_queue(dev, xq, NULL);
@@ -389,19 +411,19 @@ static int cuda_img_pass(int cig, int again, struct res *end)
 #undef STEP
 #undef RIGHT
 #undef ZEROS
-    *end = res_mark(cig ? (again ? "after_cuda_cig_2" : "after_cuda_cig") : (again ? "after_cuda_img_2" : "after_cuda_img"));
+    *end = res_mark(own ? (again ? "after_cuda_own_2" : "after_cuda_own") : (again ? "after_cuda_img_2" : "after_cuda_img"));
 #undef SAY
 #undef MARK
     return rc;
 }
 /* one context kind, twice: the second time must leave the RM connections the first left */
-static int cuda_img_pair(int cig)
+static int cuda_img_pair(int own)
 {
-    const char *const tag = cig ? "CUDA_CIG" : "CUDA_IMG";
+    const char *const tag = own ? "CUDA_OWN" : "CUDA_IMG";
     struct res first = { -1, -1, -1, -1, -1 }, second = first;
-    int rc = cuda_img_pass(cig, 0, &first);
+    int rc = cuda_img_pass(own, 0, &first);
     if (rc) { printf("RT_PROBE %s again SKIP the first time ended with %d\n", tag, rc); fflush(stdout); return rc; }
-    int k = cuda_img_pass(cig, 1, &second);
+    int k = cuda_img_pass(own, 1, &second);
     if (k) printf("RT_PROBE %s again FAIL the second time ended with %d\n", tag, k);
     else {
         const int same = first.rm_live >= 0 && first.rm_live == second.rm_live;
@@ -414,6 +436,6 @@ static int cuda_img_pair(int cig)
 }
 static int cuda_img_phase(void)
 {
-    const int plain = cuda_img_pair(0), shared = cuda_img_pair(1);
-    return shared > plain ? shared : plain;
+    const int plain = cuda_img_pair(0), mine = cuda_img_pair(1);
+    return mine > plain ? mine : plain;
 }

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * air2nvvm as a library: what NVGMetal links so that a Metal function's AIR becomes, in its own process, the GLVC
  * NVIDIA's compiler takes (native/inproc/nvg_s3_compile.h), with no command, no file and no SPIR-V. The translation is

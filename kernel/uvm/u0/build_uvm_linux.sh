@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # U0 (K-UVM): the exact symbols NVIDIA's nvidia-uvm 620.70.06 asks of the kernel, from a real Linux build of it.
 # Cloud only, no GPU: nothing is loaded, nothing is linked into a kext.
 #

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of tools/xnvg-cuda: what it runs and what it says, on a stand-in toolkit tree. Nothing is downloaded and no
 # compiler or GPU is needed: cmake, the tree's compiler and its ptxas are stand-ins that record what they were asked.
 set -uo pipefail

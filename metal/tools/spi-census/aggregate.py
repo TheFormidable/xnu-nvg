@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """Aggregate libobjc message logs (/tmp/msgSends-<pid>) into the SPI census of the Metal plugin.
 
   python3 -I aggregate.py --app MetalTest /tmp/msgSends-1234 [more logs] > census-MetalTest.json

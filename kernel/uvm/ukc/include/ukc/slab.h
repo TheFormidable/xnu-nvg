@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: kernel heap (linux/slab.h, kmalloc, kmem_cache, kvmalloc). src/ukc_slab.c.
  * Blocking requests (gfp allows direct reclaim) come from nvxnu_kpi_alloc. Non-blocking ones (GFP_ATOMIC/NOWAIT)
  * made in atomic context come from a reserve ukc refills in thread context; when it is empty they fail with NULL,

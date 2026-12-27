@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: user memory access (linux/uaccess.h). The "user" address space is the XNU task of the thread making the
  * XnuNvgUVM call; copyin/copyout fault-check as Linux's do. Return value: bytes NOT copied (0 on success). */
 #ifndef UKC_UACCESS_H

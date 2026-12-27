@@ -6,7 +6,7 @@
  * and non-NULL within one GPU. Linux returns its i2c_adapter; here it is the port number + 1, which is also the RM's
  * ddcPortId for that port. rm_i2c_transfer then does the transfer itself (its locks, DP AUX or the I2C engine).
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "os-interface.h"
 #include "nv.h"

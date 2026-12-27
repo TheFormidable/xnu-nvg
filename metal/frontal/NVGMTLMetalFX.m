@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal package MetalFX (metal/docs/13, decision D-MFX1 of 2026-12-15): MetalFX temporal scalers served by DLSS
  * Super Resolution / DLAA on NVGMetal's own devices, for every app that uses MetalFX.
  *

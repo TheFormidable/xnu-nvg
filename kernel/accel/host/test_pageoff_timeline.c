@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host model for page-off ordering after the accelerator lock is released. Enumerates every short event ordering using
    the local NVGA copy timeline also compiled into the kext.
 

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_rt BUNDLE METALLIB [SERVICE]: NVGMetal's ray tracing probe on the GPU, through public Metal only (package "rt",
  * metal/core/README-rt.md). Ray tracing is on by default for applications (the device enables the acceleration structure extensions
  * then); with BUNDLE "-" it runs on MTLCreateSystemDefaultDevice() (the reference: Apple's driver). Every result is read

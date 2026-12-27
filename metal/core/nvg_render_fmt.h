@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core render: an MTLPixelFormat as the format table has it (nvg_format_table.h: the driver's VkFormat and its
  * optimal-tiling features measured on the RTX 5050). Its own header, with no includes, because nvg_core.h (the table's
  * header) and nvg_device.h cannot be in one unit (both name a struct nvg_region and a struct nvg_texture_desc). */

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * S3 pipelines with a persistent cache of donated keys: see nvg_s3_pipeline.h. */
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_s3_pipeline.h"

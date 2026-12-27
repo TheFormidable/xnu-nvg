@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L
 /* Host test of nvg_rt on a CPU Vulkan implementation that has VK_KHR_acceleration_structure and VK_KHR_ray_query (Mesa
  * lavapipe 25+). A scene of three bottom-level structures (two indexed triangles with padded vertices, one triangle with

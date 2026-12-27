@@ -1,11 +1,11 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # K1: switch the separate OpenCore stick between its saved profile, the independent K1 profile and the F1 profile.
 # Running this script edits the selected external USB volume's EFI/OC/config.plist and may copy kexts there.
 # The previous config.plist is kept next to it and under the repository's build/k1/stick-backups directory.
 #
 #   kernel/k1/k1_usb.sh status [VOLUME]
-#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--nvga DIR] [--nmhda DIR] [--applebars N] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
+#   kernel/k1/k1_usb.sh k1  KEXT_DIR [--display DIR [--nvgfb DIR]] [--nvga DIR] [--nmhda DIR|--hda DIR] [--applebars N] [--amfioff] [--inert|--nokext] [--without "ARGS"] [--with "ARGS"] [VOLUME]
 #                                                --amfioff adds amfi_get_out_of_my_way=1; --inert injects XnuNvgRM with
 #                                                xnvg=0 (gate closed); --nokext injects no NVIDIA kext (bisection);
 #                                                --without "debug=0x100" leaves a K1 boot-arg out (bisection);
@@ -21,10 +21,13 @@
 #                                                stick's value before the first change is restored by "uvm" (D-K31)
 #                                                --nmhda DIR adds NMHDA.kext (HDMI/DP audio, Lilu plugin,
 #                                                kernel/audio/nmhda; DIR holds NMHDA.kext and SHA256SUMS) after Lilu
-#                                                and AppleALC, and disables SimpleHDA.kext (remembered: "uvm", or k1
+#                                                and AppleALC, and disables SimpleHDA.kext unless it is Tahoe-only (MinKernel 25+,
+#                                                then enabled). Disabled is remembered: "uvm", or k1
 #                                                without --nmhda, enables it again). Lilu must be in Kernel > Add before
 #                                                it, enabled, at a version NMHDA links against. Off for one boot:
 #                                                --with -nmhdaoff (or the config.plist kept next to the new one)
+#                                                --hda DIR adds VoodooHDA.kext (HDMI/DP audio on the NVIDIA function
+#                                                only; kernel/audio/voodoohda/build.sh) instead of NMHDA: no Lilu, no AppleHDA
 #   kernel/k1/k1_usb.sh uvm [VOLUME]              restore the saved profile after independent K1
 #
 # K1 profile:
@@ -46,7 +49,7 @@ die() { echo "STOP: $*" >&2; exit 1; }
 cmd=${1:?status, k1 or uvm}; shift
 [ "$cmd" != f1 ] || die "the F1 bridge profile was removed; use independent NVGDisplay + NVGFramebuffer in K1"
 KD=""; case "$cmd" in k1) KD=${1:?KEXT_DIR}; shift;; esac
-DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; NMHDA_DIR=""; APPLEBARS=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
+DISPLAY_DIR=""; NVGFB_DIR=""; NVGA_DIR=""; NMHDA_DIR=""; HDA_DIR=""; APPLEBARS=""; AMFIOFF=0; K1MODE=run; WITHOUT=""; WITH=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --amfioff) AMFIOFF=1; shift;;          # Isaac 2026-12-04: amfi_get_out_of_my_way=1 amfi=0x80, this boot only
@@ -58,11 +61,13 @@ while [ $# -gt 0 ]; do
     --nvgfb) NVGFB_DIR=${2:?--nvgfb DIR}; shift 2;;
     --nvga) NVGA_DIR=${2:?--nvga DIR}; shift 2;;   # NVGAControl (A3a): matches XnuNvgRM, only with nvga=1
     --nmhda) NMHDA_DIR=${2:?--nmhda DIR}; shift 2;;   # NMHDA: HDMI/DP audio as the reference (Lilu plugin), replaces SimpleHDA
+    --hda) HDA_DIR=${2:?--hda DIR}; shift 2;;
     --applebars) APPLEBARS=${2:?--applebars N}; shift 2;;  # D-K31: Booter > Quirks > ResizeAppleGpuBars (-1 = firmware's BARs)
     *) break;;
   esac
 done
-[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR$NVGA_DIR$NMHDA_DIR$APPLEBARS" ] || { echo "STOP: --display, --nvgfb, --nvga, --nmhda and --applebars go with k1 only" >&2; exit 1; }
+[ "$cmd" = k1 ] || [ -z "$DISPLAY_DIR$NVGFB_DIR$NVGA_DIR$NMHDA_DIR$HDA_DIR$APPLEBARS" ] || { echo "STOP: --display, --nvgfb, --nvga, --nmhda, --hda and --applebars go with k1 only" >&2; exit 1; }
+[ -z "$NMHDA_DIR" ] || [ -z "$HDA_DIR" ] || { echo "STOP: --nmhda or --hda, not both" >&2; exit 1; }
 case "$APPLEBARS" in ""|-1|[0-9]|1[0-9]) ;; *) echo "STOP: --applebars $APPLEBARS: OpenCore takes -1 (off) or 0..19 (2^N MB)" >&2; exit 1;; esac
 [ -z "$NVGFB_DIR" ] || [ -n "$DISPLAY_DIR" ] || { echo "STOP: --nvgfb needs --display (NVGFramebuffer sits on NVGDisplay)" >&2; exit 1; }
 V=${1:-/Volumes/NVUVMEXP}
@@ -107,7 +112,7 @@ backup() {
 
 # Kernel > Add entry of a profile's kext: enable it (add it when missing); disable every other NVIDIA kext the stick injects
 # and the other profile's kext. What was enabled before is remembered in the state file (disabled=), for "uvm".
-OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGAControl.kext NMHDA.kext "
+OURS=" XnuNvgRM.kext NVGDisplay.kext NVGFramebuffer.kext NVGAControl.kext NMHDA.kext VoodooHDA.kext "
 enable_set() {  # enable_set "BUNDLE|EXECUTABLE|COMMENT" ... : in load order (each one depends on the previous)
   local spec want="" n i=0 b last=-1 idx
   disabled=$(sed -n 's/^disabled=//p' "$STATE")
@@ -164,7 +169,9 @@ nmhda_check() {  # before anything changes: Lilu in Kernel > Add, enabled, on th
   ver_ge "$lv" "$want" && ver_ge "$want" "${lc:-0}" || die "--nmhda: NMHDA needs Lilu $want; the stick has $lv (compatible from ${lc:-?})"
   echo "NMHDA: Lilu $lv on the stick (NMHDA asks $want)"
 }
-nmhda_set() {  # NMHDA enabled after Lilu and AppleALC; SimpleHDA off and remembered in disabled= (restored by uvm)
+nmhda_set() {  # NMHDA enabled after Lilu and AppleALC. SimpleHDA: a Tahoe-only entry (MinKernel 25+) goes on, since
+  # macOS 26 ships no AppleHDA and SimpleHDA brings back the AppleHDAController NMHDA patches; any other is turned
+  # off and remembered in disabled= (restored by uvm)
   local li ai mi sh n
   li=$(kadd_idx Lilu.kext); ai=$(kadd_idx AppleALC.kext); mi=$(kadd_idx NMHDA.kext)
   if [ -z "$mi" ]; then
@@ -180,10 +187,14 @@ nmhda_set() {  # NMHDA enabled after Lilu and AppleALC; SimpleHDA off and rememb
   [ -z "$ai" ] || [ "$mi" -gt "$ai" ] || die "Kernel > Add has NMHDA.kext before AppleALC.kext; fix the order by hand"
   $PB -c "Set :Kernel:Add:$mi:Enabled true" "$C"
   sh=$(kadd_idx SimpleHDA.kext)
-  if [ -n "$sh" ] && [ "$(kadd_get "$sh" Enabled)" = true ]; then
-    $PB -c "Set :Kernel:Add:$sh:Enabled false" "$C"
-    case " $disabled " in *" SimpleHDA.kext "*) ;; *) disabled="$disabled SimpleHDA.kext";; esac
-  fi
+  [ -n "$sh" ] || return 0
+  case "$(kadd_get "$sh" MinKernel)" in
+    2[5-9].*) $PB -c "Set :Kernel:Add:$sh:Enabled true" "$C"; disabled=$(echo " $disabled " | sed 's/ SimpleHDA.kext / /g') ;;
+    *) if [ "$(kadd_get "$sh" Enabled)" = true ]; then
+         $PB -c "Set :Kernel:Add:$sh:Enabled false" "$C"
+         case " $disabled " in *" SimpleHDA.kext "*) ;; *) disabled="$disabled SimpleHDA.kext";; esac
+       fi ;;
+  esac
 }
 nmhda_unset() {  # k1 without --nmhda: NMHDA is already off (enable_set); SimpleHDA back on if we turned it off
   local sh; case " $disabled " in *" SimpleHDA.kext "*) ;; *) return;; esac
@@ -244,24 +255,15 @@ k1)
     (cd "$NMHDA_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$NMHDA_DIR: NMHDA does not match its SHA256SUMS"
     nmhda_check
   fi
-  backup; first_switch
-  put_kext "$KD/XnuNvgRM.kext" com.theformidable.xnu-nvg.NVGRM
-  [ -z "$DISPLAY_DIR" ] || put_kext "$DK" com.theformidable.xnu-nvg.NVGDisplay
-  [ -z "$NVGFB_DIR" ] || put_kext "$NK" com.theformidable.xnu-nvg.NVGFramebuffer
-  [ -z "$NVGA_DIR" ] || put_kext "$AK" com.theformidable.xnu-nvg.NVGAControl
-  [ -z "$NMHDA_DIR" ] || put_kext "$MK" com.nullmoth.NMHDA
-  enable_set "$@"
-  if [ -n "$NMHDA_DIR" ]; then nmhda_set; else nmhda_unset; fi
-  args=$K1ARGS; name=k1
-  [ "$K1MODE" = inert ] && { args=$(echo "$args" | sed 's/xnvg=1/xnvg=0/'); name=k1-inert; }
-  [ "$K1MODE" = nokext ] && name=k1-nokext
-  for t in $WITHOUT; do
+  if [ -n "$HDA_DIR" ]; then
+    HK=$HDA_DIR/VoodooHDA.kext; [ -d "$HK" ] || die "$HDA_DIR: no VoodooHDA.kext (kernel/audio/voodoohda/build.sh)"
+    (cd "$HDA_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$HDA_DIR: VoodooHDA does not match its SHA256SUMS"
+    set -- "$@" "VoodooHDA.kext|Contents/MacOS/VoodooHDA_BL|K1: VoodooHDA, NVIDIA HDMI/DP audio (BSD-2-Clause)"
+  fi
+  for t in $WITHOUT; do   # every boot-arg is checked before the config.plist is touched: a STOP leaves it as it was
     case " $K1ARGS " in *" $t "*) ;; *) die "--without $t: not a K1 boot-arg ($K1ARGS)";; esac
     case "$t" in xnvg=1) [ "$K1MODE" = run ] && die "--without xnvg=1: use --inert";; esac
-    args=$(echo " $args " | sed "s/ $t / /g; s/^ //; s/ $//"); name="$name-no$(echo "$t" | sed 's/^-//; s/=.*//')"
   done
-  [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1 amfi=0x80"; name="$name-amfioff"; }
-  [ -n "$NVGA_DIR" ] && { args="$args nvga=1"; name="$name-nvga"; }
   for t in $WITH; do
     case "$t" in
       xnvgflr=1) ;;   # D-K25: reset the GPU function after a failed GPU start (K1 only; the gate stays the profile's)
@@ -273,6 +275,25 @@ k1)
       -nmhdaoff) [ -n "$NMHDA_DIR" ] || die "--with -nmhdaoff: only with --nmhda";;
     esac
     case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
+  done
+  backup; first_switch
+  put_kext "$KD/XnuNvgRM.kext" com.theformidable.xnu-nvg.NVGRM
+  [ -z "$DISPLAY_DIR" ] || put_kext "$DK" com.theformidable.xnu-nvg.NVGDisplay
+  [ -z "$NVGFB_DIR" ] || put_kext "$NK" com.theformidable.xnu-nvg.NVGFramebuffer
+  [ -z "$NVGA_DIR" ] || put_kext "$AK" com.theformidable.xnu-nvg.NVGAControl
+  [ -z "$NMHDA_DIR" ] || put_kext "$MK" com.nullmoth.NMHDA
+  [ -z "$HDA_DIR" ] || put_kext "$HK" org.voodoo.driver.VoodooHDA
+  enable_set "$@"
+  if [ -n "$NMHDA_DIR" ]; then nmhda_set; else nmhda_unset; fi
+  args=$K1ARGS; name=k1
+  [ "$K1MODE" = inert ] && { args=$(echo "$args" | sed 's/xnvg=1/xnvg=0/'); name=k1-inert; }
+  [ "$K1MODE" = nokext ] && name=k1-nokext
+  for t in $WITHOUT; do
+    args=$(echo " $args " | sed "s/ $t / /g; s/^ //; s/ $//"); name="$name-no$(echo "$t" | sed 's/^-//; s/=.*//')"
+  done
+  [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1 amfi=0x80"; name="$name-amfioff"; }
+  [ -n "$NVGA_DIR" ] && { args="$args nvga=1"; name="$name-nvga"; }
+  for t in $WITH; do
     args="$args $t"; name="$name-with$(echo "$t" | sed 's/^-//; s/=.*//')"
   done
   if [ -n "$APPLEBARS" ]; then  # D-K31: the K1 boot sees BAR1 as OpenCore leaves it; the UVM value is kept for "uvm"

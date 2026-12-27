@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package P6 "capacidades": what the MTLDevice announces about families, tiers, sample counts,
  * compressed formats and buffer length. Every answer is nvg_caps (metal/core/nvg_caps.h): the claim table
  * metal/caps/nvgmetal-caps.json (ON only after a GPU run with NVGMetal on the RTX) AND the driver gate on

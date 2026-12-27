@@ -1,0 +1,3 @@
+sola-metal-render:    1 bien   31 erroneos 
+sola-metal-texturas:    6 erroneos   56 memoria 
+sola-metal-tile:   30 bien    9 erroneos 

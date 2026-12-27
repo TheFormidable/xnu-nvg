@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // pb46 (layout_oracle switch): a switch over 11 cases, which NVIDIA's compiler makes a BRX jump table (NVuc sections 0x10
 // and 4624, the table read from c[0x1]; QuartzCore's fixed_frag with fc_generic)
 #version 450

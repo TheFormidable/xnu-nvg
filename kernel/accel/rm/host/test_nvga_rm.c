@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of nvga_rm.c (NVGA A3) against a recording double of the RM ops (test only: the kext always talks to
  * NVGRM's real rm_kernel_rmapi_op). Checks the exact RMAPI parameters NVGA sends, the chunked BAR1 page-on/off,
  * ownership through the nvgRmPointers table, the unwinding of every failure, and one grant end to end through the

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * vtenc: the VideoToolbox encoders of NVGVideo end to end, as an app uses them. Encodes a synthetic moving picture through
  * VTCompressionSession with a hardware encoder required, checks what comes back (format description, key frames marked
  * NotSync false, others true and depending on others), decodes the samples with Apple's software decoder and measures PSNR

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core presentation (nvg_present.h): IOSurface textures over NVGA's video memory and the write holds. */
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_present.h"
@@ -650,7 +650,7 @@ static int import_plane_buffer(struct nvg_device *d, struct present_dev *pd, con
     b->contents = contents;
     b->length = bytes;
     b->storage = NVG_STORAGE_SHARED;
-    b->foreign = 1;
+    b->foreign = NVG_BUF_IMPORT;
     b->al.memory = (uint64_t)mem; b->al.offset = 0; b->al.size = alloc; b->al.memory_type = (uint32_t)type;
     if ((r = nvg_dev_buffer_register(d, b))) {   /* on failure it destroyed the VkBuffer and freed b */
         d->vk.FreeMemory(d->dev, mem, NULL);
@@ -1435,12 +1435,46 @@ static int commit_main(struct nvg_cmd *c, char *why, size_t why_len)
 
 /* the commit hook's whole work: holds and copies, then the one completion handler of this command buffer's P3 copies out
  * and the work queued after them (nvg_present_after_out) */
+/* ---- IOSurfaces in use while the command buffer runs -------------------------------------------------------------- */
+struct used_rec { void (*unuse)(void *, void *); void *ctx; size_t n; void *owner[]; };
+static void unuse_surfaces(void *ctx, struct nvg_cb *cb)
+{
+    (void)cb;
+    struct used_rec *u = ctx;
+    for (size_t i = 0; i < u->n; i++) u->unuse(u->ctx, u->owner[i]);
+    free(u);
+}
+/* 0, or -1 (no memory) */
+static int use_surfaces(struct present_dev *pd, struct nvg_cmd *c)
+{
+    struct nvg_cb *cb = nvg_cmd_cb(c);
+    struct nvg_hz *local = nvg_cb_hazards(cb);
+    if (!local) return 0;
+    struct used_rec *u = NULL;
+    int bad = 0;
+    pthread_mutex_lock(&pd->mu);
+    if (pd->k.surface_use && pd->k.surface_unuse) {
+        size_t n = 0, i = 0;
+        for (struct nvg_surface_texture *st = pd->list; st; st = st->next) n += st->owner && nvg_hz_written(local, rid_of(st)) >= 0;
+        if (n && !(u = malloc(sizeof *u + n * sizeof u->owner[0]))) bad = -1;
+        if (u) {
+            for (struct nvg_surface_texture *st = pd->list; st; st = st->next)
+                if (st->owner && nvg_hz_written(local, rid_of(st)) >= 0) pd->k.surface_use(pd->k.ctx, u->owner[i++] = st->owner);
+            u->unuse = pd->k.surface_unuse; u->ctx = pd->k.ctx; u->n = i;
+        }
+    }
+    pthread_mutex_unlock(&pd->mu);
+    if (u && nvg_cb_on_completed(cb, unuse_surfaces, u)) { unuse_surfaces(u, cb); return -1; }
+    return bad;
+}
+
 int nvg_present_commit(struct nvg_cmd *c, char *why, size_t why_len)
 {
     struct nvg_device *d = c->d;
     struct present_dev *pd = pd_of(d, 0);
     const int r = commit_main(c, why, why_len);
     if (r < 0 || !pd) return r;
+    if (use_surfaces(pd, c)) { nvg_say(why, why_len, "no memory to keep the IOSurfaces in use"); return -1; }
     struct p3_cmd *pc = nvg_cmd_ext(c, NVG_EXT_PRESENT, NULL, NULL);
     if (!pc || pc->armed || (!pc->nouts && !pc->nafter)) return r;
     atomic_fetch_add(&pc->refs, 1);
@@ -1516,6 +1550,7 @@ static int rb_attach(struct nvg_device *d, void *p)
     pthread_mutex_unlock(&pd->mu);
     lost_holds_cancel(pd);
     int bad = 0;
+    const char *step = ""; uint32_t bs = 0, bp = 0;   /* what failed, of which plane: said below */
     for (;;) {   /* one entry at a time (the kernel's calls are not made under pd->mu) */
         struct nvg_surface_texture *st = NULL;
         pthread_mutex_lock(&pd->mu);
@@ -1529,27 +1564,30 @@ static int rb_attach(struct nvg_device *d, void *p)
         if (!mem && !bad) {
             if (b) bad = rb_import(d, &k, st, b->al.size, b->al.memory_type, 1, &mem);
             else bad = rb_import(d, &k, st, st->alloc, st->mtype, 0, &mem);
+            if (bad) step = "its video memory was not granted or not imported";
         }
         if (!bad && b) {   /* a plane's buffer (its address is the package's own) */
             VkExternalMemoryBufferCreateInfo eb = { VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
             VkBufferCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, &eb, 0, b->length, PRESENT_BUFFER_USAGE, VK_SHARING_MODE_EXCLUSIVE, 0, NULL };
             if (d->vk.CreateBuffer(d->dev, &bi, NULL, &b->buffer)) { b->buffer = VK_NULL_HANDLE; bad = 1; }
             else if (d->vk.BindBufferMemory(d->dev, b->buffer, mem, 0)) bad = 1;
+            if (bad) step = "its buffer was not made on the memory";
             else {
                 VkBufferDeviceAddressInfo bai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
                 b->address = d->vk.GetBufferDeviceAddress(d->dev, &bai);
                 b->al.memory = (uint64_t)mem;
             }
         }
-        if (!bad && st->tex && (!nvg_tex_rebind || nvg_tex_rebind(d, st->tex, mem))) bad = 1;
+        if (!bad && st->tex && (!nvg_tex_rebind || nvg_tex_rebind(d, st->tex, mem))) { bad = 1; step = "its texture was not made on the memory"; }
         pthread_mutex_lock(&pd->mu);
         st->rb_old = VK_NULL_HANDLE; st->memory = mem; st->rb_new_of = old;
+        if (bad) { bs = st->surface; bp = st->plane; }
         pthread_mutex_unlock(&pd->mu);
         if (bad) break;
     }
     pthread_mutex_lock(&pd->mu);
     for (struct nvg_surface_texture *x = pd->list; x; x = x->next) x->rb_new_of = VK_NULL_HANDLE;
     pthread_mutex_unlock(&pd->mu);
-    if (bad) fprintf(stderr, "nvg: rebuild: an IOSurface plane could not be imported again\n");
+    if (bad) fprintf(stderr, "nvg: rebuild: an IOSurface plane could not be imported again (IOSurface %u plane %u: %s)\n", bs, bp, step);
     return bad ? -1 : 0;
 }

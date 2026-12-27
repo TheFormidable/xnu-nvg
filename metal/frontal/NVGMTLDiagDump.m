@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal: diagnostic dumps, inert unless asked. The drawable at present (nvgmetal-dump-request, tools/pixeles) and the
  * per-pass dump (NVG_PASS_DUMP=<dir>, NVG_PASS_DUMP_AIR=1). Moved out of NVGMTLPresent.m unchanged: presentation does not
  * depend on any of it, it only calls NVGMTLDrawableDumpAfter and NVGMTLPassDumpPresent at a present. */

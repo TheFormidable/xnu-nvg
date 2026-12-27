@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * P17 (pb32, NVG_PB_GFX=8): the pipeline-state sweep. The GLVC keys NVIDIA's ICD derives from the pipeline and not
  * from the shader (dp fragmentOutputMask, numDeadOutputMask/deadOutputMask, blendOpt*, cgopts vertexMode;

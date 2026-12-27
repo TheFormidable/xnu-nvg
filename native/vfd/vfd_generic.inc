@@ -228,7 +228,7 @@ static int worker_sparse_map_locked(struct object *o,struct discovery_root *r,st
     for(unsigned k=0;k<r->sparse_hw;k++)if(!r->sparse_binds[k].sparse){slot=k;break;}
     if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=sp->handle,.memory=phys->handle,
-        .offset=arg->offset,.length=arg->length,.flags=arg->flags,.dma_offset=arg->dma_offset,.status=UINT32_MAX};
+        .offset=arg->offset,.length=arg->length,.flags=dma_flags_for(phys,arg->flags),.dma_offset=arg->dma_offset,.status=UINT32_MAX};
     int rc=dma_map_fit(o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=sp->handle||q.memory!=phys->handle||
         q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
@@ -514,7 +514,7 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
         if(slot==DISCOVERY_SPARSE_BIND_MAX)return 28;
     }
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=virt->handle,.memory=phys->handle,.offset=arg->offset,
-        .dma_offset=fixed?arg->dma_offset:0,.length=arg->length,.flags=arg->flags,.flags2=arg->flags2,.status=UINT32_MAX};
+        .dma_offset=fixed?arg->dma_offset:0,.length=arg->length,.flags=dma_flags_for(phys,arg->flags),.flags2=arg->flags2,.status=UINT32_MAX};
     int rc=dma_map_fit(o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=virt->handle||q.memory!=phys->handle||
         q.offset!=arg->offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;

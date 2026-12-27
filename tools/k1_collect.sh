@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Recoge, en un solo comando y de solo lectura, todo lo que un arranque K1 deja para diagnosticar: propiedades de ioreg
 # (NVGRM, NVGA, NVGFB, NVGDisplay), log del sistema filtrado, informes de caídas y pánicos, CPU de WindowServer y un
 # resumen con los contadores que importan. No instala, no carga nada, no toca el kernel.

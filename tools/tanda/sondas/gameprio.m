@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // gameprio BUNDLE [all|0]: M33 Game Mode on the GPU. Sets NVG_GAME_GPU_PRIORITY before loading NVGMetal (default "all"),
 // creates the device, runs 64 compute dispatches and checks the results. NVGMetal's stderr line says which queue
 // priority the driver gave ("nvg: Game Mode: queue priority N") or that it refused it ("not permitted").

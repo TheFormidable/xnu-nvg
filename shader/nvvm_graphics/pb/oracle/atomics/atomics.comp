@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // pb49 (layout_oracle atomics): ONE atomic operation per shader, on a buffer word (a buffer_reference like local/lcomp.comp)
 // or a shared word, with its result used or ignored, so that the driver's own lowering shows the op word of each
 // (nv.glv.atomic_p1_i / nv.glv.atomic_p3_i, third argument (op << 16) | 1). gen_atomics_spv.sh sets STMT, USE and SHARED.

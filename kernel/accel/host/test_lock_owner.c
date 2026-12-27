@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Host test of kext/nvga_lock_owner.h: who holds the family's lock, at what depth, pinned or not, and when a page-off
  * may let go of it. Each rule, then a few short orders of events between two threads (the record is written only by

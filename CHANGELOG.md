@@ -4,9 +4,25 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-27
+
+- reinicio37, instalado con `xnvg instalar`: 0 Xid; pasan los 9 fallos con la VRAM llena de reinicio36; cursor, audio HDMI, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido confirmados. El fallo de tiempo en la presentación entre dos programas era de la prueba.
+- Sin instalar: dos arreglos de Mapas (validados en la GPU) y la guardia contra la congelación de pantalla del 26-dic (sin probar).
+- macOS 26.7.5 arranca sin aceleración; adaptación en curso. Metal 4 escrito, apagado y sin probar. La prueba de 2 horas deja de ser requisito del release.
+- NVGMetal, sin probar en GPU: un destino de dibujo con DontCare empieza a cero como en una GPU Apple (antes dejaba lo que hubiera en memoria); una barrera cubre cada combinación de etapa y acceso que lee después de una escritura; los IOSurface quedan «en uso» hasta que la GPU acaba con ellos.
+
+## 2026-12-26
+
+- La recuperación tras un fallo de la GPU viene activada también en el escritorio, sin tocar `env.txt`; `xnvg ajustes recuperacion no` la apaga. Entra en el próximo paquete, sin validar aún con una instalación normal.
+- Isaac confirma en reinicio35 que va fluido junto al Dock; Smooth Motion se nota «un poco» en Minecraft.
+- reinicio35 (candidato): tanda sin CUDA 82/0/11, 0 Xid; Smooth Motion activado por defecto en apps Vulkan; una app (9/9) y el escritorio se recuperan de un fallo real de la GPU; el escritorio, confirmado a ojo por Isaac.
+- reinicio34: rotación con sus clics, Minecraft y Smooth Motion, reposo, Pantallas y HDR validados; tanda 81/1/11, 0 Xid (el FAIL, por VRAM llena, es la vía prevista). Las apps de llama.cpp y Basalt no abren.
+
 ## 2026-12-25
 
-- La tanda de CUDA tiene una parte nueva, `img`, para lo que usa de CUDA Smooth Motion (la capa de Vulkan de NVIDIA que va en reinicio32): las 51 funciones de libcuda que importa, en el contexto primario y en uno que comparte la cola de Vulkan del programa, cada modo dos veces en el mismo proceso. Son 19 comprobaciones más. Preparado y probado sin tarjeta; en la tarjeta toca en reinicio32. No cambia nada del paquete.
+- CUDA en reinicio32, la tanda entera en la RTX 5050: 58 PASS, 1 FAIL, 7 SKIP y 1 INFO, sin errores de la tarjeta. OptiX pasa con el denoiser, y las 4 conexiones que dejaba sin explicar no crecen con el uso (83 la primera vez y 83 la segunda): son estado que la librería crea una vez. El FAIL es el modo en que CUDA comparte una cola de Vulkan, que el driver 620.85.02 de NVIDIA no ofrece: queda como «no disponible». Lo que usa de CUDA Smooth Motion, las 51 funciones, pasa en la tarjeta con un contexto propio.
+- Prueba nueva, `native/cuda/cuda_dylib_scrub.c`: un proceso no lee en la memoria de la tarjeta lo que escribió el anterior, ni si aquel la liberó ni si salió sin liberarla. Pasa en la RTX 5050 (4288 MiB por proceso, 0 palabras del anterior).
+- La tanda de CUDA tiene una parte nueva, `img`, para lo que usa de CUDA Smooth Motion (la capa de Vulkan de NVIDIA que va en reinicio32): las 51 funciones de libcuda que importa, en el contexto primario y en un contexto propio creado como lo crea la capa (`cuCtxCreate_v4`), cada modo dos veces en el mismo proceso. Son 20 comprobaciones más. Una, `cig`, dice si ese contexto comparte la cola de Vulkan del programa: el driver 620.85.02 de NVIDIA no ofrece esa extensión (`VK_NV_external_compute_queue`), así que sale «no disponible en este driver» y no cuenta como fallo. No cambia nada del paquete.
 - reinicio30 arrancado (base actual): 0 Xid, Ajustes → Pantallas carga y H.264 acelerado validado en Brave y QuickTime. Sin interruptor de HDR. La recuperación con un fallo real devuelve la sesión en segundos, pero pide iniciar sesión. reinicio31 compilado, sin instalar.
 - La prueba de OptiX usa ahora OptiX dos veces en el mismo proceso, la segunda con un contexto de CUDA nuevo, y la tanda de CUDA solo da por explicadas las 4 conexiones que quedan tras usarlo si la segunda vez no suma ninguna (`optix-again`). Preparado y probado sin tarjeta; en la tarjeta toca en el próximo arranque. No cambia nada del paquete.
 - reinicio30 compilado, sin instalar: modos HDR10 propios para que Ajustes → Pantallas cargue, y H.264 cuadro a cuadro en el plugin de vídeo (en Brave no salía ninguno). Sin validar.

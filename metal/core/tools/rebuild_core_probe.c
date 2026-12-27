@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* rebuild_core_probe: nvg-core's device rebuild (B5, nvg_device_rebuild) on the real driver, without a GPU fault: a
  * device in recover mode (NVG_RECOVER=1, set by the probe itself) makes Shared and Private buffers, a Shared and a
  * Private texture, a sampler and the bindless heap, writes them by CPU and GPU, is marked lost

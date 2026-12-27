@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: PCI configuration space offsets and bits (PCI Local Bus / PCIe specifications). */
 #ifndef UKC_UAPI_PCI_REGS_H
 #define UKC_UAPI_PCI_REGS_H

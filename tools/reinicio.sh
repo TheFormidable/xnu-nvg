@@ -1,9 +1,9 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/reinicio.sh: the one script for a reboot's tanda (replaces the per-reboot reinicioN*.sh). N is a name such as
 # reinicio24; the packages live in build/N-usb.
 #   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N
-#        changes into build/N-usb. No sudo, no GPU, nothing is installed. NMHDA is reused from BASE (sources unchanged).
+#        changes into build/N-usb. No sudo, no GPU, nothing is installed.
 #        If NVGVideo changed, its VideoToolbox plug-in goes in too, and BASE keeps the installed one for "vuelta".
 #   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
 #        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
@@ -16,9 +16,8 @@ die() { echo; echo "FALLÓ: $*. NO se reinicia. Pega las últimas líneas."; exi
 compilar() {
   set -euo pipefail
   N=${1:?N}; BN=${2:?BASE}; INSTALLED=${3:?COMMIT}
-  BASE=$X/build/$BN-usb; S=$X/build/tanda-$N; T=$X/build/$N-usb; A=$BASE/nmhda
-[ -d "$BASE/nvgrm" ] && [ -d "$BASE/nvgdisplay" ] && [ -d "$BASE/nvga" ] && [ -d "$BASE/nvgfb" ] || die "falta $BASE (nvgrm, nvgdisplay, nvga, nvgfb, nmhda)"
-[ -d "$A/NMHDA.kext" ] || die "falta $A/NMHDA.kext"
+  BASE=$X/build/$BN-usb; S=$X/build/tanda-$N; T=$X/build/$N-usb
+[ -d "$BASE/nvgrm" ] && [ -d "$BASE/nvgdisplay" ] && [ -d "$BASE/nvga" ] && [ -d "$BASE/nvgfb" ] || die "falta $BASE (nvgrm, nvgdisplay, nvga, nvgfb)"
 git cat-file -e "$INSTALLED^{commit}" 2>/dev/null || die "falta el commit $INSTALLED (git fetch)"
 git merge-base --is-ancestor "$INSTALLED" HEAD 2>/dev/null || die "el checkout no lleva $INSTALLED (git pull)"
 ch=$(git diff --name-only "$INSTALLED" -- metal/video ':!*.md')
@@ -26,7 +25,6 @@ VT=; P=/Library/Video/Plug-Ins/NVGVideoDecoder.bundle   # the decoder is also in
 if [ -n "$ch" ] && [ -d "$P" ]; then
   VT=1; [ -d "$BASE/vtplugin" ] || { mkdir -p "$BASE/vtplugin" && cp -Rp "$P" "$BASE/vtplugin/" || die "no pude guardar $P en $BASE"; }
 fi
-git diff --quiet 9e93846f -- kernel/audio/nmhda ':!*.md' || die "NMHDA cambió desde que se compiló $A; recompilar (kernel/audio/nmhda/build.sh)"
 rm -rf "$S"
 DRV=$(cat "$BASE/DRIVER")
 # the vendor files BASE carries plus the ones Frame Generation and Smooth Motion add (make_bundle.sh only asks
@@ -42,13 +40,11 @@ XNVG_SIN_PAQUETE=1 bash tools/compilar.sh $N
 # or something stray (CUDA libraries of another job) got in
 vl() { (cd "$1/nvgmetal/NVGMetal.bundle/Contents/vendor-local" && find . -type f | LC_ALL=C sort); }
 diff <({ vl "$BASE"; for f in $ADD; do printf './%s/%s\n./%s/%s.nvgx\n' "$DRV" "$f" "$DRV" "$f"; done; } | LC_ALL=C sort -u) <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
-rm -rf "$T"; mkdir -p "$T/nmhda"
-cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$T/"
-cp -Rp "$A/NMHDA.kext" "$T/nmhda/"
+rm -rf "$T"; mkdir -p "$T"
+cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$S/hda" "$T/"
 [ -z "$VT" ] || cp -Rp "$S/vtplugin" "$T/"
-(cd "$T/nmhda" && find NMHDA.kext -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done) > "$T/nmhda/SHA256SUMS"   # k1_usb.sh checks it
 cp "$S/DRIVER" "$S/FIRMA" "$T/"
-# NMHDA is a Lilu plugin: check it against the OpenCore that will load it
+# check the package against the OpenCore that will load it
 D=$(diskutil list external physical | awk '/EFI|NO NAME/{print $NF; exit}'); [ -n "$D" ] || die "no veo la USB de OpenCore"
 diskutil mount "$D" >/dev/null || die "no monta la USB"
 V=$(diskutil info "$D" | sed -n 's/^ *Mount Point: *//p'); [ -d "$V/EFI/OC/Kexts" ] || die "en '$V' no está OpenCore"
@@ -63,11 +59,11 @@ instalar() {
   for a in "$@"; do case "$a" in safari) SAF=1;; recuperar) REC=1;; hidpi) PAN="$PAN nvgfbhidpi=1";; hdr) PAN="$PAN nvgfbhdr=1";; sinpantalla) ;; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
   [ "$N" = "$NUEVO" ] || { SAF=; REC=; }
   B=build/$N-usb; FB=/Library/Extensions/NVGFramebuffer.kext
-[ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
+[ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/hda/VoodooHDA.kext -o -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
 for n in "$VUELTA" "$NUEVO"; do   # the package and the one "vuelta" needs
   [ $n = $N ] || [ $N = "$NUEVO" ] || continue
   P=build/$n-usb
-  [ -d $P/nvgrm ] && [ -d $P/nvga ] && [ -d $P/nvgfb/NVGFramebuffer.kext ] && [ -d $P/nmhda/NMHDA.kext ] || die "falta $X/$P o está incompleto"
+  [ -d $P/nvgrm ] && [ -d $P/nvga ] && [ -d $P/nvgfb/NVGFramebuffer.kext ] && [ -d $P/hda/VoodooHDA.kext -o -d $P/nmhda/NMHDA.kext ] || die "falta $X/$P o está incompleto"
 done
 (cd $B && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$B no coincide con su SHA256SUMS"
 L=$HOME/xnu-nvg-work/.gpu-lock
@@ -99,14 +95,14 @@ diff <(sums) <(cd "$R/EFI" && find . -type f ! -name '._*' -exec shasum -a 256 {
 echo "Copia de la EFI de la USB en $R/EFI"
 echo "Instalando $N. No lo cortes."
 sudo tools/tanda_final.sh instalar $B || die "tanda_final"
-AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda")
+AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda"); [ -d $B/hda ] && AU=(--hda "$B/hda")
 # revcpu=0 (Isaac 24-dic): RestrictEvents' CPU name patch changes a loaded page of the dyld cache and apps die later
 sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "nvgfbbpc=10 revcpu=0${PAN:+ $PAN}" "$V" || die "USB (k1_usb)"
 sudo tools/install/b2_usb.sh "$V" || die "USB (b2_usb)"
 sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
-# HDMI audio on by itself once the desktop is up (NMHDA stays inert at boot); validated by hand on reinicio26
-if [ $N = $NUEVO ]; then sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
-else sudo bash tools/install/nvg-audio.sh remove || die "quitar audio HDMI automático"; fi   # "vuelta": as it was
+# NMHDA packages only: audio on by itself once the desktop is up (it stays inert at boot). VoodooHDA needs nothing
+if [ -d $B/nmhda ]; then sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
+else sudo bash tools/install/nvg-audio.sh remove || die "quitar audio HDMI automático"; fi
 # with HDR: keep macOS from adding its own HDR10 mode (Settings > Displays); without it, take that setting away
 case "$PAN " in *nvgfbhdr=1*) sudo bash tools/install/nvg-hdr-override.sh install || die "ajuste HDR del monitor";;
   *) sudo bash tools/install/nvg-hdr-override.sh remove >/dev/null;; esac
@@ -116,13 +112,19 @@ if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safa
 elif [ -n "$SAF" ] || ! bash $S status | grep -q 'NVGMETAL_SAFARI off'; then
   sudo bash $S install || SAFMSG="OJO: el paso de Safari FALLÓ (mira arriba); lo demás sí quedó instalado"
 fi
-# the WindowServer recovery switch is Isaac's: "recuperar" turns it on for this boot, without it the line is left as it is
+# recovery after a GPU fault comes on by default, the desktop included (nvg_device.c), so a new package needs no line: the old
+# NVG_RECOVER=1 goes; a NVG_RECOVER=0 is Isaac's (xnvg ajustes recuperacion no) and stays, unless "recuperar" asks for it back.
+# "vuelta" can end in a package from before the default (reinicio35 and older): there the line is written.
 E=/Users/Shared/xnu-nvg/env.txt
-if [ -n "$REC" ]; then   # exactly one line, and live/ for the test's switch; nothing below writes env.txt
-  grep -q '^NVG_RECOVER=1$' $E 2>/dev/null || sudo sh -c 'E=$1; mkdir -p "${E%/*}" && { [ ! -s "$E" ] || [ -z "$(tail -c1 "$E")" ] || echo >> "$E"; } && echo NVG_RECOVER=1 >> "$E"' sh $E || die "env.txt"
-  [ -d ${E%/*}/live ] || mkdir ${E%/*}/live 2>/dev/null || sudo mkdir -p ${E%/*}/live || die "live/"
+if [ $N = $NUEVO ]; then
+  Q='^NVG_RECOVER=1$'; [ -z "$REC" ] || Q='^NVG_RECOVER='
+  if grep -q "$Q" $E 2>/dev/null; then sudo sed -i '' -e "/$Q/d" $E || die "env.txt"; fi
+elif ! grep -q '^NVG_RECOVER=' $E 2>/dev/null; then
+  sudo sh -c 'E=$1; mkdir -p "${E%/*}" && { [ ! -s "$E" ] || [ -z "$(tail -c1 "$E")" ] || echo >> "$E"; } && echo NVG_RECOVER=1 >> "$E"' sh $E || die "env.txt"
 fi
-grep -q '^NVG_RECOVER=1$' $E 2>/dev/null && echo "env.txt: la recuperación queda activada (NVG_RECOVER=1)"
+[ -d ${E%/*}/live ] || mkdir -p ${E%/*}/live 2>/dev/null || sudo mkdir -p ${E%/*}/live || die "live/"   # the fault test's switch
+if grep -q '^NVG_RECOVER=0' $E 2>/dev/null; then echo "env.txt: la recuperación tras un fallo de la tarjeta queda APAGADA (NVG_RECOVER=0; «recuperar» la devuelve)"
+else echo "La recuperación tras un fallo de la tarjeta queda activada"; fi
 # Black layers in WebKit apps (Strata, 25-dic): their graphics process cannot map NVGMetal, and with WebKit's accelerated
 # drawing on the page's background shows empty. Off for every app of this user; a workaround, not the driver fix.
 # Read at each app's start. "vuelta" puts back what was there before (kept in $WK_B).
@@ -140,9 +142,10 @@ sums > "$R/escrito.sha256"
 remount
 sums > "$R/releido.sha256"
 diff "$R/escrito.sha256" "$R/releido.sha256" || die "la USB NO guardó lo escrito (copia buena en $R/EFI)"
-KX="nvgrm:XnuNvgRM nvgdisplay:NVGDisplay"; [ -d $B/nmhda ] && KX="$KX nmhda:NMHDA"
+KX="nvgrm:XnuNvgRM nvgdisplay:NVGDisplay"; [ -d $B/nmhda ] && KX="$KX nmhda:NMHDA"; [ -d $B/hda ] && KX="$KX hda:VoodooHDA"
 for k in $KX; do
-  cmp -s "$B/${k%:*}/${k#*:}.kext/Contents/MacOS/${k#*:}" "$V/EFI/OC/Kexts/${k#*:}.kext/Contents/MacOS/${k#*:}" || die "${k#*:} de la USB no es el de $N"
+  e=${k#*:}; [ $e != VoodooHDA ] || e=VoodooHDA_BL
+  cmp -s "$B/${k%:*}/${k#*:}.kext/Contents/MacOS/$e" "$V/EFI/OC/Kexts/${k#*:}.kext/Contents/MacOS/$e" || die "${k#*:} de la USB no es el de $N"
 done
 cmp -s "$B/nvgfb/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer" $FB/Contents/MacOS/NVGFramebuffer || die "el NVGFramebuffer instalado no es el de $N"
 plutil -lint "$V/EFI/OC/config.plist" >/dev/null || die "config.plist de la USB no se lee"

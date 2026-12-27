@@ -1,6 +1,6 @@
 /*
  * Host unit tests for the NVGFramebuffer core.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * What this proves: that the core calls the selected official NVIDIA KAPI the way nvkms-kapi.h documents it (order of
  * calls, request contents, error paths, flip bookkeeping, hotplug diffing). What it does NOT prove: anything about

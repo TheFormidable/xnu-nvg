@@ -1,7 +1,10 @@
 # B5: reconstruir el dispositivo tras una pérdida (M1, R2)
 
 Decisión de Isaac (15-dic): tras un Xid, NVGMetal hace un VkDevice nuevo y rehace sus objetos en sitio; la app
-conserva sus MTLBuffer/MTLTexture y sus direcciones GPU. Desde el 19-dic (ee2e803) va por defecto en las apps (`NVG_RECOVER=0` lo apaga); WindowServer lo toma con `NVG_RECOVER=1` en `/Users/Shared/xnu-nvg/env.txt` (reinicio12, 0 Xid).
+conserva sus MTLBuffer/MTLTexture y sus direcciones GPU. Va por defecto en las apps
+desde el 19-dic (ee2e803) y desde el 26-dic también en WindowServer (`nvg_recover_wanted`), tras validarlo allí en
+reinicio35. `xnvg ajustes recuperacion no` (`NVG_RECOVER=0` en `/Users/Shared/xnu-nvg/env.txt`) lo apaga; el escritorio
+lo toma al reiniciar el Mac. Los paquetes hasta reinicio35 aún piden `NVG_RECOVER=1` para WindowServer.
 El driver de referencia reconstruye el canal dentro de su propio driver; nosotros no tocamos el Vulkan de NVIDIA,
 así que se rehace por encima.
 
@@ -182,3 +185,91 @@ escrituras por los punteros viejos llegando a la GPU. Cubre con un Xid real lo q
   línea final, «device rebuilt after a GPU fault», las marcas de la fachada, pid de WindowServer y Xid).
 - Orden en el paquete: primero esta (si falla no se pierde la sesión) y la última `recuperacion.sh probar`.
 - Isaac (25-dic 22:39Z): todo se prueba en el candidato; no se provocó ningún fallo antes de empaquetar.
+
+## Fallo real en una app sobre reinicio34 (25-dic 22:56 local): FAIL, causa y arreglo
+
+Isaac lanzó `recuperacion-app.sh` en reinicio34 (`k1-results/b5-app-20261225/LEEME.md`). El escritorio no se enteró
+(WindowServer 159 antes y después; un solo Xid 109, en el canal de la sonda), pero la sonda no se recuperó:
+«package slot 3: rebuild failed» y, 0,2 s después, caída dentro de la librería de NVIDIA.
+
+Lo que sí pasó con fallo real por primera vez:
+
+- El paso donde murió WindowServer en reinicio30 (ARGS, buffers sin copia): «2 no-copy buffers imported again (2 from
+  the core's own mapping of their pages), 0 at a new GPU address».
+- Los dos cambios de la fachada: 8 `NVG_HEAP_FREE_UNBOUND … status=0x0` (el RM aceptó deshacer los binds y liberar) y
+  el unmap por offset contestado por el RM con 0x57. Ningún `NVG_HEAP_FREE_PINNED` ni rechazo. Y ya se sabe de dónde
+  salía ese orden: presentación libera cada import de IOSurface al soltarse, antes de que el paquete de texturas
+  destruya las imágenes que tiene encima.
+
+**Causa.** Al rehacer las texturas se decidía de quién era la memoria de cada una mirando el *valor* de su handle
+(`rmem_has`: «¿es una memoria del dispositivo?», comparando también con los handles nuevos). Ese valor es un handle del
+dispositivo perdido, y el driver vuelve a repartir esos valores: en el dispositivo nuevo, una de las memorias del
+núcleo recibió el valor que tenía el import de una IOSurface. El paquete de texturas tomó esa textura por suya, la
+rehízo sobre un bloque del núcleo (la imagen `kind=3` de 64 KiB que aparece antes de cualquier concesión de superficie)
+y, cuando presentación fue a devolverle su plano, `nvg_tex_rebind` la encontró ya hecha y falló. Con las ocho
+superficies de la sonda falló una; WindowServer tiene cientos.
+
+**Arreglo.** De quién es la memoria se dice al crear el objeto y se guarda; nunca se vuelve a deducir de un handle:
+
+- Texturas: `nvg_tex_new` recibe `NVG_TEX_MEM_IMPORT / _OWN / _DEVICE` y guarda `rb_dev`; `tex_attach` solo rehace las
+  de memoria del dispositivo y deja las de imports a su dueño. Un import se enlaza con su handle tal cual, sin pasar
+  por `nvg_dev_memory` (que es solo para nombres de memoria del dispositivo).
+- Buffers: `foreign` vale `NVG_BUF_IMPORT` (lo rehace su dueño) o `NVG_BUF_PLACED` (rango de un heap: lo rehace el
+  dispositivo).
+- `rmem_has` busca solo por nombre (clave). Una memoria nueva cuyo handle coincide con el nombre de una memoria
+  anterior a la reconstrucción no se usa: se pide otra (`block_alloc`).
+- Se dice, sin actuar: «N of M textures on imports had a handle whose value is a memory of the new device now». En la
+  tarjeta esa línea confirma (o desmiente) la causa.
+
+**Prueba** (`test_present reuse`, en `test_pkg_present.sh`): lavapipe con un asignador de host (`VkAllocationCallbacks`
+al crear la instancia) que guarda los objetos `VkDeviceMemory` liberados y los vuelve a dar, el más antiguo primero;
+no se sustituye nada del driver. Sin el arreglo falla igual que en la tarjeta («an IOSurface plane could not be imported
+again», «package slot 3: rebuild failed»). Cubre además dos casos que habrían corrompido la imagen *después* de una
+recuperación correcta: una memoria nueva del asignador con el valor de un nombre antiguo (el relleno por GPU iba a parar
+al bloque antiguo) y un import nuevo con ese valor (la textura de una IOSurface nueva quedaba sobre un bloque del
+núcleo). 190 comprobaciones, 0 fallos; cada una de las tres partes del arreglo tiene su control en rojo.
+
+**En la tarjeta, sin fallo de GPU** (26-dic, `k1-results/b5-app-20261225/LEEME.md`; la sonda da su dispositivo por
+perdido con `--lose-at` y la reconstrucción que sigue es la real; 0 Xid nuevos y WindowServer intacto en todas):
+
+- Bundle instalado de reinicio34 (`recuperacion-app.sh sinfallo`): 1 FAIL de 4 pasadas, con el error de la prueba de
+  Isaac («an IOSurface plane could not be imported again», «package slot 3: rebuild failed», rc=139). Se reproduce
+  sin fallo real: depende de qué handles reparta el driver esa vez.
+- Bundle con el arreglo, sin instalar (`recuperacion-app.sh arreglo sinfallo`): PASS 9/9 en 8 de 8 pasadas, primer
+  cuadro bueno a 0,2 s. En dos de ellas el driver reutilizó handles («2 of 8 textures on imports had a handle whose
+  value is a memory of the new device now») y la reconstrucción pasó igual. `rebuild_core_probe` 46/0.
+
+**En la tarjeta, con fallo real** (Isaac, 26-dic 00:03 local, reinicio34, `recuperacion-app.sh arreglo`: el bundle con
+el arreglo, sin instalar): **PASS 9/9**. Un Xid (el provocado), dispositivo reconstruido una vez, 0 «rebuild failed»,
+2 buffers sin copia en su misma dirección, 8 `NVG_HEAP_FREE_UNBOUND`, 2 `NVG_DMA_UNMAP_UNTRACKED` y ningún rechazo de la
+fachada; 2 cuadros perdidos y después los 300 siguientes buenos con los mismos objetos; WindowServer el mismo. Primer
+error a los 19,99 s y primer cuadro bueno a los 20,37 s: casi todo es lo que tarda el driver en dar la tarjeta por
+perdida; la reconstrucción son 0,4 s.
+
+**Instalado en reinicio35** (64e60060; Isaac, 26-dic, fallo real en las dos):
+
+- App (`recuperacion-app.sh`, 01:51 local): PASS 9/9; un cuadro perdido, primer cuadro bueno a los 10,3 s, WindowServer
+  159 intacto, ningún rechazo de la fachada.
+- **Escritorio** (`recuperacion.sh probar`, 01:53 local): **RECUPERACION PASS**. Fallo pedido 01:53:43.454, pérdida
+  01:54:02.015, reconstruido 01:54:02.542 (generación 1, 4 memorias, 222 buffers). WindowServer 159 antes y después, sin
+  volver al inicio de sesión, un Xid (el provocado). La pantalla estuvo parada unos 19 s: casi todo es lo que tarda el
+  driver en dar el dispositivo por perdido; la reconstrucción son 0,5 s. Isaac confirmó a ojo que todo se ve normal,
+  también una ventana nueva. Repaso de los registros posteriores: `k1-results/b5-ws-pass-20261226/LEEME.md`.
+
+**Por defecto en el escritorio** (26-dic, para el paquete del release): sin línea en env.txt, WindowServer la lleva y lo
+dice en el registro (`NVGMetal: recovery after a GPU fault armed`). `reinicio.sh` quita la línea `NVG_RECOVER=1` antigua
+al instalar y la escribe en la vuelta a un paquete anterior. NVGMetal con el cambio (422bdfa89), sin instalar: compila
+en el Mac y `recuperacion-app.sh sinfallo` pasa 9/9 (26-dic, 03:43 local). Pendiente en la tarjeta: ver esa línea tras una instalación
+sin env.txt; el camino de la reconstrucción es el ya validado con fallo real.
+
+**Límites** (el dispositivo sigue perdido, como sin recuperación): NGX arrancado, estructuras de trazado de rayos vivas,
+evento compartido con otro proceso, buffer de la app sobre un plano de IOSurface, y VRAM tan llena que no quede para
+memoria exportable (`recover_off`: ese proceso, también WindowServer, se queda sin recuperación hasta que rearranca).
+
+**Límite visto: MetalFX/DLSS.** Un proceso con MetalFX cargado arranca NGX (`nvg_frontal.c ngx_wanted`) y
+`nvg_frontal_recover` no reconstruye un dispositivo con NGX arrancado («DLSS (NGX) features live on the lost device»):
+esas apps (juegos con escalado) no se recuperan de un fallo. No afecta al escritorio (NGX nunca arranca en cuentas de
+sistema). La sonda ya no enlaza MetalFX (`build_macos.sh`), que es lo que la hacía fallar con el bundle de la cabeza.
+
+Sigue abierto: cuando una reconstrucción falla, el proceso se queda con un dispositivo a medias y cae dentro de la
+librería de NVIDIA (no hay una salida limpia de «se queda perdido»).

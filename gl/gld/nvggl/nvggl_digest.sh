@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # What E4b-1 needs from an NVGGL run, short enough to paste: the call summary, and the first two calls (with what the
 # pointers held and what changed) of the setup, dispatch, drawable and present entry points.
 #   gl/gld/nvggl/nvggl_digest.sh [RUN_DIR]     default: the newest ~/xnu-nvg-work/nvggl-k1-*

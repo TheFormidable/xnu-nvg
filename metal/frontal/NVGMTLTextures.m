@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "texturas": textures, samplers, heaps, texture blits and the textures and samplers of the
  * compute (and render) encoders. The work is nvg-core's (metal/core: nvg_texture, nvg_texture_blit, nvg_sampler,
  * nvg_heap; README-textures.md); these classes translate Metal's calls and keep the objects alive.
@@ -7,6 +7,7 @@
  * else a log line and nil; a refused encoder call ends the command buffer in MTLCommandBufferStatusError with the
  * reason); capability answers say YES only for what was validated on the GPU (the probe tools/nvgmetal_textures.m). */
 #import "NVGMTLTextures.h"
+#import "NVGMTLMetal4.h"
 #import "NVGMTLArguments.h"   /* nvgImportBytesNoCopy */
 #import <objc/runtime.h>
 #include "air2nvvm_api.h"
@@ -168,6 +169,7 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 - (id<MTLHeap>)heap { return _heap; }
 - (NSUInteger)heapOffset { return _heapOffset; }
 - (NSUInteger)allocatedSize { return _t ? (NSUInteger)nvg_texture_allocated_size(_t) : 0; }
+- (BOOL)nvgInVideoMemory { return _t && nvg_texture_in_vram(_t); }   /* for the probes (tools/probe_diag.h) */
 - (BOOL)isAliasable { return _t && nvg_heap_texture_is_aliasable(_t); }
 - (void)makeAliasable { if (_heap && _t) nvg_heap_texture_make_aliasable(_t); }
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }
@@ -177,6 +179,7 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 {
     MTLResourceID r;
     r._impl = _t ? ((uint64_t)(uint32_t)_t->rid << 32) | nvg_texture_heap_index(_t) : 0;
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindTexture, self, r._impl);
     return r;
 }
 
@@ -285,7 +288,12 @@ static void region_of(MTLRegion r, uint32_t o[3], uint32_t s[3])
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)label { return _label; }
 /* the set 2 heap's sampler index (supportArgumentBuffers), 0 without one */
-- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _s->id; return r; }
+- (MTLResourceID)gpuResourceID
+{
+    MTLResourceID r; r._impl = _s->id;
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindSampler, self, r._impl);
+    return r;
+}
 @end
 
 /* ---- MTLHeap -------------------------------------------------------------------------------------------------------- */
@@ -1155,6 +1163,7 @@ __attribute__((visibility("default"))) NSString *NVGMTLLinearRequirementsReport(
 {
     if (![device isKindOfClass:[NVGMTLDevice class]]) return nil;
     struct nvg_device *d = ((NVGMTLDevice *)device).core;
+    if (!d) return nil;   /* a lazy device that did not open */
     NSMutableString *s = [NSMutableString string];
     [s appendFormat:@"ws-req    caps.drm_format_modifier %u, textures use it %d\n", nvg_device_caps(d)->drm_format_modifier,
                     nvg_texture_drm_modifier(d)];

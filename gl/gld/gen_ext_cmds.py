@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """NVGGL: the GL entry points of every desktop GL extension, from Khronos' registry (gl.xml), as a C table.
 
   python3 -I gl/gld/gen_ext_cmds.py gl.xml gl/gld/nvggl/nvggl_ext_cmds.inc

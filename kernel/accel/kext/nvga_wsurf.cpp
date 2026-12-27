@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator, A6: the slots of the legacy surface (NVGASurface, IOAccelLegacySurface) and of the 2D context
 // (NVGA2DContext, IOAccel2DContext2) that WindowServer opens (NVGA-0 §2.6: 7 surfaces and one 2D context under the
 // reference driver's NVAccel). Their metaclasses and counted externalMethod stay in NVGAccelerator.cpp. What this file does and does

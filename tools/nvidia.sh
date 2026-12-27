@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # nvidia.sh: the published package carries nothing of NVIDIA's driver; each user's Mac takes it from NVIDIA's own .run.
 #   tools/nvidia.sh quitar DIR [VERSION]   (build, paquete.sh) takes NVIDIA's libraries, firmware and their signed
 #       twins (*.nvgx) out of the tanda DIR and writes DIR/NVIDIA.sha256 ("sha256  path" of each) and DIR/NVIDIA.env
@@ -37,6 +37,8 @@ PY
     done
     rm -f "$t"; echo "fuera del paquete (toolkit de CUDA, no viene en el .run): $(basename "$t")"
   done
+  # libnvg_ngx_probe.so is ours but statically links NVIDIA's proprietary DLSS SDK: not distributed (pending legal answer)
+  rm -f "$d/$B"/Contents/vendor-local/*/libnvg_ngx_probe.so "$d/$B"/Contents/MacOS/nvg-optional-ngxprobe.manifest*
   : > "$d/NVIDIA.sha256"
   local roots=()
   [ -d "$d/$B/Contents/vendor-local" ] && roots+=("$B/Contents/vendor-local")
@@ -62,10 +64,11 @@ poner() {
   if [ -z "$run" ]; then
     for f in "$cache/$NV_RUN" "$d/$NV_RUN" "$home/Downloads/$NV_RUN"; do [ -f "$f" ] && { run=$f; break; }; done
   fi
+  if [ -z "$run" ] && [ "${XNVG_SIN_DESCARGA:-0}" = 1 ]; then die "--no-descarga: falta $NV_RUN en $home/Downloads. Bájalo de $NV_URL y repite"; fi
   if [ -z "$run" ]; then
     mkdir -p "$cache"
     echo "Descargando el driver de NVIDIA $NV_VER desde NVIDIA (se usa bajo la licencia de NVIDIA): $NV_URL"
-    curl -fL --proto '=https' --tlsv1.2 --retry 3 -C - -o "$cache/$NV_RUN.part" "$NV_URL" || die "descarga (repite y continúa; o pon $NV_RUN en Descargas)"
+    curl -fL --proto '=https' --tlsv1.2 --retry 3 -C - -o "$cache/$NV_RUN.part" "$NV_URL" || die "no pude descargarlo (¿sin red?). Bájalo de $NV_URL, déjalo en $home/Downloads y repite (o repite con red: continúa donde quedó)"
     run=$cache/$NV_RUN.part
   fi
   h=$(sum "$run" | awk '{print $1}')
@@ -83,16 +86,38 @@ poner() {
   # cat drains what tar leaves after the end of the archive: without it pipefail would see SIGPIPE
   tail -n +"$skip" "$run" | $z | { tar -xf - -C "$tmp" && cat >/dev/null; } || die "no pude desempaquetar $run"
   (cd "$tmp" && find . -type f -exec sh -c 'if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi' _ {} +) > "$tmp.idx"
-  local n=0 src
+  local n=0 src b fuera=""
   while read -r h f; do
     case $f in /*|*..*) die "ruta no válida en NVIDIA.sha256: $f";; esac
     src=$(awk -v h="$h" '$1 == h { sub(/^[^ ]+ +/, ""); print; exit }' "$tmp.idx")
-    [ -n "$src" ] || { rm -f "$tmp.idx"; die "el .run no contiene $f ($h)"; }
+    b=${f##*/}
+    if [ -z "$src" ]; then
+      case $b in libnvidia-ngx-dlss*.so.*) ;; *) rm -f "$tmp.idx"; die "el .run no contiene $f ($h)";; esac
+      # DLSS is not in the .run (tools/dlss.sh); it is optional: without it everything else installs
+      local dc=$cache rc=0   # without root the system cache cannot be made: the work folder serves then
+      mkdir -p "$dc" 2>/dev/null && [ -w "$dc" ] || dc=$tmp/dlss
+      bash "$X/tools/dlss.sh" "$dc" "$b" || rc=$?
+      [ $rc != 2 ] || { rm -f "$tmp.idx"; die "$b descargado no es el esperado"; }
+      if [ $rc = 0 ] && [ "$(sum "$dc/$b" | awk '{print $1}')" = "$h" ]; then cp "$dc/$b" "$tmp/$b"; src=$b
+      else
+        local s=${b#libnvidia-ngx-}; s=${s%%.so.*}
+        rm -f "$d/$B/Contents/MacOS/nvg-optional-$s.manifest" "$d/$B/Contents/MacOS/nvg-optional-$s.manifest.json"
+        fuera="$fuera $f"; echo "AVISO: sin $b: se instala sin esa parte de DLSS"; continue
+      fi
+    fi
     mkdir -p "$d/$(dirname "$f")"; cp "$tmp/$src" "$d/$f"; chmod 644 "$d/$f"; n=$((n + 1))
   done < "$d/NVIDIA.sha256"
+  if [ -n "$fuera" ]; then   # what was left out is no longer expected
+    for f in $fuera; do awk -v f="$f" '$2 != f' "$d/NVIDIA.sha256" > "$d/NVIDIA.sha256.n" && mv "$d/NVIDIA.sha256.n" "$d/NVIDIA.sha256"; done
+  fi
   rm -f "$tmp.idx"
   (cd "$d" && sum -c NVIDIA.sha256 >/dev/null) || die "las copias no coinciden"
-  if [ -d "$d/$B" ] && command -v codesign >/dev/null 2>&1; then codesign -s - --force "$d/$B" >/dev/null || die "firma de NVGMetal.bundle"; fi
+  # the signature of a file that is not Mach-O (the manifests) lives in an xattr, which the package does not carry: every
+  # file beside the frontal is signed again first (as make_bundle.sh does), then the bundle
+  if [ -d "$d/$B" ] && command -v codesign >/dev/null 2>&1; then
+    for f in "$d/$B"/Contents/MacOS/*; do [ "${f##*/}" = NVGMetal ] || codesign -s - --force "$f" >/dev/null || die "firma de ${f##*/}"; done
+    codesign -s - --force "$d/$B" >/dev/null || die "firma de NVGMetal.bundle"
+  fi
   [ ! -f "$d/SHA256SUMS" ] || resumir "$d"
   echo "NVIDIA PUESTO $n archivos ($NV_VER) desde $run"
 }

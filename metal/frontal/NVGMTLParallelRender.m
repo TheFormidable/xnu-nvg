@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "Angry Birds" (the Metal methods Angry Birds Reloaded calls that NVGMetal lacked): the
  * parallel render encoder (MTLParallelRenderCommandEncoder). Unity records one pass on several threads with it.
  *

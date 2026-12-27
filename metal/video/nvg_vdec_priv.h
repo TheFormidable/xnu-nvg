@@ -1,4 +1,4 @@
-/* The decoder session (struct nvg_vdec) and what its files (nvg_vdec*.c) share. Apache-2.0. */
+/* The decoder session (struct nvg_vdec) and what its files (nvg_vdec*.c) share. GPL-3.0-only. */
 #ifndef NVG_VDEC_PRIV_H
 #define NVG_VDEC_PRIV_H
 #include <pthread.h>

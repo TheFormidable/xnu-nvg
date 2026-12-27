@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/pruebas/hdmi.sh: desenchufar y enchufar el HDMI con Isaac delante, y decir PASS/FAIL. Solo lee: no toca modos,
 # GPU, kexts ni WindowServer; no toma el cerrojo. Sin sudo, unos 2 min.
 # Comprueba, desde que arranca: desconexión y reconexión en NVGFB, EDID publicado válido (NVGFBEDIDValid y suma de

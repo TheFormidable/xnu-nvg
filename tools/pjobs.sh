@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/pjobs.sh: sourced by the build scripts to compile several files at once. bash 3.2 (macOS): no wait -n.
 #   par CMD ARGS...   run CMD in the background, at most NVG_JOBS at a time (default: one per CPU)
 #   par_wait          wait for all of them; status 1 if any failed since the last par_wait

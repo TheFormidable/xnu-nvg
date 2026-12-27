@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: radix tree (ukc/tree.h): a 64-ary trie over the index, as tall as the largest index needs. Callers serialise
 // writers themselves (as Linux requires); nodes come from kmalloc with the root's gfp mask.
 #include "ukc_internal.h"

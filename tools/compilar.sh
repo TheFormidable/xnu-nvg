@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # compilar.sh: from a fresh clone to an installable package in one command, on any Intel Mac (macOS 15, no GPU needed,
 # nothing installed in the system). It assumes no particular machine: no user name, no fixed folders, no keys.
 #   tools/compilar.sh [VERSIÓN]
@@ -47,12 +47,13 @@ step opengl bash gl/gld/nvggl/build_nvggl_macos.sh
 step video sh metal/video/vtplugin/build_vtplugin.sh "$X/build/vtplugin" "$VKI"
 step vulkan-loader bash tools/build_vkloader.sh
 
+step audio-hdmi bash kernel/audio/voodoohda/build.sh "$X/build/voodoohda"
 echo "== tanda $T"
-rm -rf "$T"; mkdir -p "$T"/{nvgrm,nvgdisplay,nvga,nvgfb,nvgmetal,nvggl,vtplugin,firmware}
+rm -rf "$T"; mkdir -p "$T"/{nvgrm,nvgdisplay,nvga,nvgfb,nvgmetal,nvggl,vtplugin,firmware,hda}
 one() { find "$1" -maxdepth 3 -name "$2" -type d | head -1; }   # first DIR/**/NAME
 cp -R "$OUT/kernel/nvgrm/XnuNvgRM.kext" "$OUT/kernel/nvgrm/SHA256SUMS" "$T/nvgrm/"
 cp -R "$OUT/kernel/nvgdisplay/NVGDisplay.kext" "$OUT/kernel/nvgdisplay/SHA256SUMS" "$T/nvgdisplay/"
-cp -R "$OUT/kernel/nvgaccelerator/." "$T/nvga/"
+for f in NVGAccelerator.kext SHA256SUMS nvga-a3m-build.txt; do cp -R "$OUT/kernel/nvgaccelerator/$f" "$T/nvga/"; done   # what install_auxkc.sh reads; no build logs or objects
 K=$(one "$OUT/kernel/nvgframebuffer" NVGFramebuffer.kext); [ -n "$K" ] || { echo "COMPILAR FAIL: sin NVGFramebuffer.kext"; exit 1; }
 cp -R "$K" "$T/nvgfb/"
 B=$OUT/metal/install/NVGMetal.bundle   # packed by make_bundle.sh (ELF closure inside); the bare frontal is not installable
@@ -64,6 +65,7 @@ cp -R build/vtplugin/NVGVideoDecoder.bundle "$T/vtplugin/"
 F=$X/vendor-local/$DRV/firmware; [ -f "$F/manifest.json" ] || { echo "COMPILAR FAIL: sin firmware extraído en $F"; exit 1; }
 mkdir -p "$T/firmware/$DRV"; cp "$F"/*.bin "$F/manifest.json" "$T/firmware/$DRV/"
 (cd "$T/firmware/$DRV" && shasum -a 256 ./*.bin manifest.json > SHA256SUMS)
+cp -R "$X/build/voodoohda/VoodooHDA.kext" "$X/build/voodoohda/LICENSE" "$X/build/voodoohda/SHA256SUMS" "$T/hda/"   # k1_usb.sh checks the sums
 echo "$DRV" > "$T/DRIVER"
 
 KD=${XNVG_FIRMA:-$HOME/xnu-nvg-signing}; KC=$KD/signing.keychain-db
@@ -88,9 +90,16 @@ step paquete bash tools/paquete.sh "$T" "$VER"
 # the published package, completed on a copy from NVIDIA's real .run exactly as a user's Mac does it
 rm -rf "$X/build/prueba-instalar"; cp -Rp "$X/build/paquete/xnu-nvg-$VER" "$X/build/prueba-instalar"
 step poner-nvidia bash "$X/build/prueba-instalar/tools/nvidia.sh" poner "$X/build/prueba-instalar/payload"
+grep -h 'AVISO\|dlss.sh:' "$L/poner-nvidia.log" || true   # what was left out (DLSS), in the CI log
 if [ "${CI:-}" = true ] && sudo -n true 2>/dev/null; then   # CI only: signed as root with a throwaway CA, as xnvg instalar does
   step firmar sudo env XNVG_SIGNING_DIR="$(mktemp -d /tmp/xnvg-ca.XXXXXX)/ca" bash "$X/build/prueba-instalar/tools/firmar.sh" "$X/build/prueba-instalar/payload"
   sudo rm -rf "$X/build/prueba-instalar"
 fi
 step sin-nvidia env XNVG_SIN_NVIDIA=1 bash tools/check_paquete.sh "$X/build/paquete/xnu-nvg-$VER"
+if [ "${CI:-}" = true ]; then   # what the package holds, to audit it (GPL review): the .tar.gz and the .pkg payload
+  echo "::group::contenido del paquete"
+  echo "== tar -tzf xnu-nvg-$VER.tar.gz"; tar -tzf "$X/build/paquete/xnu-nvg-$VER.tar.gz" | LC_ALL=C sort
+  [ ! -f "$X/build/paquete/xnu-nvg-$VER.pkg" ] || { echo "== pkgutil --payload-files xnu-nvg-$VER.pkg"; pkgutil --payload-files "$X/build/paquete/xnu-nvg-$VER.pkg" | LC_ALL=C sort; }
+  echo "::endgroup::"
+fi
 echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER.tar.gz"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/tanda/run.sh OUT [--larga] [NN ...]: the NN-*.sh checks (all of them, or only those whose number is given), in order.
 # Quick by default; --larga (NVG_TANDA_LARGA=1) runs the long versions: 3 min window, every GL switch, every clip.
 # 45-mtl-ws watches WindowServer doing nothing itself, so in a run with other checks it watches WHILE they run
@@ -22,6 +22,12 @@ for t in "$S"/[0-9]*.sh; do
   list+=("$t")
 done
 [ ${#list[@]} -gt 0 ] || { echo "run.sh: ninguna comprobación ($*)"; exit 2; }
+
+# the Xid count before anything runs: 30-acc blames this pass only for the ones that appear during it
+NVG_TANDA_XID0=0
+# shellcheck disable=SC1091
+[ -f "$S/lib-ioreg.sh" ] && NVG_TANDA_XID0=$(set -- "$R"; . "$S/lib-ioreg.sh"; num "$(ior XnuNvgRM | grep '"xnvg-xid"')" count)
+export NVG_TANDA_XID0
 
 stage() {   # script, output folder name
   mkdir -p "$R/$2"; echo "== $2 $(date +%H:%M:%S)" >> "$R/progreso.txt"; echo "== $2"

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * nvgpix: píxeles de apps reales en el Mac (lo usa apps_pixeles.sh; el análisis está en pix_core.c/pix_eval.c).
  *   nvgpix ventana NOMBRE|PID             id, ancho y alto de la ventana visible más grande de la app (capa 0)
  *   nvgpix analiza IMG.png [--tol N]      estadísticas y patrones NVG encontrados

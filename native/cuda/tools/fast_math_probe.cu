@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // What the card does with floating point in code built by the tree's CUDA compiler, next to the CPU doing the same
 // arithmetic: how many results are, or are not, the same bits. test_fast_math.sh gpu builds it each way (as it comes,
 // -use_fast_math, --fmad=false) and reads the counts. Every input is a normal number. The CPU side is host code,

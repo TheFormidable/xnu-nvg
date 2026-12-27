@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host tests of nvg-core against what the RTX 5050 reported (metal/caps/ files of 620.70.06, probe windows 1-3). */
 #include <stdio.h>
 #include <stdlib.h>

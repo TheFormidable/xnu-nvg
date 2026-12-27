@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * NVGA A4 (D-A12): page-on/off through a copy engine of NVGA's own RM client, and waits that wake by semaphore-surface
  * callback. See nvga_rm.h and 2508c38b:docs/historico/diseno/NVGA-A4-copy-engine.md.
  *

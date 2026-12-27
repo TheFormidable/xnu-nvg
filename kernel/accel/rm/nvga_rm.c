@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * NVGA fase A3: the nvga core's backend on NVGRM. See nvga_rm.h. Every RM call goes through the RM ops NVGRM hands
  * out (rm_kernel_rmapi_op), in the caller's thread, the way NVKMS calls the RM (nvkms-rmapi-dgpu.c); the allocation
  * attributes follow NVKMS KAPI's offscreen video memory (nvkms-kapi.c, nvKmsKapiAllocateVideoMemory).

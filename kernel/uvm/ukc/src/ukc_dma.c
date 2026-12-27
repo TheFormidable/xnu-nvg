@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: DMA mapping (ukc/dma.h) through NVGRM's own device.
 //
 // A struct device maps only when it wraps NVGRM's os_device (ukc_pci_dev_wrap sets dev->ukc_os_device): every mapping

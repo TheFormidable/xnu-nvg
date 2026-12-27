@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * P7: the rectangles of WindowServer's legacy blits in plane bytes (kext/nvga_wsurf_plan.h): formats, geometry,
  * clipping by hand, and every rectangle of a small range against a pixel-by-pixel brute force. */
 #include <stdio.h>

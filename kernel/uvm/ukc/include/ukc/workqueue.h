@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: workqueues and kthreads (linux/workqueue.h, kthread.h). src/ukc_workqueue.c, src/ukc_kthread.c.
  * A workqueue is one ukc kthread draining a list (ordered, as alloc_ordered_workqueue); system_wq is one of them.
  * Delayed work arms a timer that queues the work. kthread_create starts an XNU kernel thread (nvxnu_kpi_thread_start)

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test for the RMT v1 allowlist (rmt_table.c), the NVG Binding ABI v2 and the NGI v1 header.
  * Every allowlist row is checked against the request constants and struct sizes of the ABI headers vfd and the guest
  * ABI are built from, so the table cannot drift from what xnu-nvg really accepts. No GPU, no kernel, no IOKit. */

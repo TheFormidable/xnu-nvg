@@ -32,6 +32,7 @@ int run(int argc, const char *const *argv, Io *io) {
     } else if (o.infoLocal)   // reflection only (static samplers): no tile size is known or matters
       lowerTileFunction(*Mp, o.entryName, 32, 32, o.samples, true);
     std::unique_ptr<Ctx> X = std::make_unique<Ctx>(*Mp);
+    retagTensorArgs(*Mp);
     Translation t(o, io, *X);
     try {
       t.setup();
@@ -41,12 +42,14 @@ int run(int argc, const char *const *argv, Io *io) {
       t.lowerIntersectionTables();
       t.emitEntry();
       t.emitOutputs();
+      t.lowerTensorOps();
       t.inlineAll();
       t.lowerImageblocks();
       t.lowerStaticSamplers();
       t.prepareGlobals();
       t.foldConstantBranches();
       t.lowerAirCalls();
+      t.promoteTensorDescriptors();
       t.dropHandles();
       t.resolveBufferArrays();
       t.lowerMemory();

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator build environment: the macOS SDK on the Mac, or the cloud's host stubs (-DNVGA_HOST_STUBS=1), where
 // the kext's translation units are compiled only to check their vtables (tools/check_vtable_obj.py), never run.
 #pragma once

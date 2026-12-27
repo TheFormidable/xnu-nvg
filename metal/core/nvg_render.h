@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core render (NVGMetal F2, package "render"): render pipelines, depth-stencil state, render passes and the render
  * command encoder, in C, over the proprietary driver's Vulkan 1.3 (dynamic rendering, synchronization2, extended dynamic
  * state). What MTLRenderPipelineState, MTLDepthStencilState and MTLRenderCommandEncoder of the frontal call.

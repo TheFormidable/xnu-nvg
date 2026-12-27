@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of nvg_memmgr.h */
 #include <stdio.h>
 #include "nvg_memmgr.h"

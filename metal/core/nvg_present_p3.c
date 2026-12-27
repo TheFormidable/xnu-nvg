@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core presentation, route P3 (nvg_present.h): a private image the CPU keeps in step with its IOSurface plane. */
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_present.h"

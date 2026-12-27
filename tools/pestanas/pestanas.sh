@@ -1,5 +1,5 @@
 #!/bin/zsh
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Lentitud al abrir «Nueva pestaña» en Brave, con métricas y A/B de GPU. Prueba de GPU: usa el cerrojo.
 # Arranca Brave AISLADO (perfil en /tmp, no toca el de Isaac) en cada modo, mide con pestanas.py y, durante la ráfaga,
 # toma un sample del proceso GPU (pilas: dónde se va el tiempo) y del browser. Guarda log de NVG y Xid de la ventana.

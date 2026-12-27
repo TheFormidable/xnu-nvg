@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // pb7val BUNDLE: audit PB7 on the GPU through NVGMetal. Kernel [[stage_in]] with the packed formats Int1010102Normalized,
 // UInt1010102Normalized, UChar4Normalized_BGRA, FloatRG11B10 and FloatRGB9E5, value by value, and [[barycentric_coord]] (Apple's MSL refuses it with
 // centroid or sample interpolation), which must sum to 1. One line per case, then PB7VAL PASS|FAIL.

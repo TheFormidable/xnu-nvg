@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "render": render pipelines, depth-stencil state, render passes and the render encoder
  * (NVGMTLRender.h). The work is nvg-core's nvg_render (metal/core/nvg_render.h); the shaders are compiled by
  * nvg_shader_render_pipeline (AIR -> NVVM -> S3) against the integrator's graphics layout. What NVGMetal cannot do fails
@@ -320,6 +320,7 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
         if (error) *error = pipe_error(label, @"no memory"); return nil;
     }
     const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
+    if (!device.core) { if (error) *error = pipe_error(label, @"no GPU device (see the NVGMetal lines of the log)"); return nil; }
     if (!nvg_render_layout(device.core, sets, &push)) { if (error) *error = pipe_error(label, @"the device has no graphics layout"); return nil; }
     nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
     /* framebuffer fetch: the fragment function's [[color(n)]] reads and the texture slots its copies are bound at */

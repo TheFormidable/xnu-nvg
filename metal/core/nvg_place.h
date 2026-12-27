@@ -1,7 +1,7 @@
 /*
  * nvg_place.h: where a resource's memory goes and what is done when the card refuses it. One chain for images and buffers
  * (before, each had its own copy and they had drifted). Pure: the steps are callbacks, so test_place.c runs the policy on
- * any host. SPDX-License-Identifier: Apache-2.0
+ * any host. SPDX-License-Identifier: GPL-3.0-only
  *
  * The chain, in this order (the proprietary driver decides; nvg-core only moves the resource to where it fits):
  *  1. the soft VRAM gate (nvg_vramgate.h): with the card near full, system memory first;

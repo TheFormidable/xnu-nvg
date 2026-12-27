@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGDisplay D0: compile NVIDIA's OS-independent NVKMS core (src/nvidia-modeset of open-gpu-kernel-modules,
 # unmodified: nv-modeset-kernel.o on Linux) as Mach-O kernel objects for x86_64 macOS, and list what is still
 # undefined: the exact set of symbols the XNU integration layer has to provide. Compiles only: nothing is linked

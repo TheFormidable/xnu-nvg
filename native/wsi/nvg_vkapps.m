@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * libnvg_vkapps.dylib: the proprietary NVIDIA Vulkan driver for third-party macOS applications that use the Khronos
  * Vulkan loader (auditoría G5). A loader ICD: tools/vulkan-apps.sh writes the manifest that names this library.

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: Linux features XNU does not have, declared so NVIDIA's headers and inline helpers parse. ukc's conftest and
  * autoconf answer as a Linux kernel built without them (no CONFIG_HMM_MIRROR, CONFIG_NUMA, CONFIG_MMU_NOTIFIER,
  * CONFIG_PROC_FS, CONFIG_DMA_SHARED_BUFFER, CONFIG_IOMMU_SVA, CONFIG_ZONE_DEVICE, CONFIG_MEMCG), so nvidia-uvm takes

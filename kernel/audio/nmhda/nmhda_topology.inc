@@ -1,3 +1,4 @@
+// Copied from the driver of reference (commit 9b26f25). Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only
 #include "nmhda_topology.h"
 
 typedef IOReturn (*NMHDAExecuteVerb)(void *, uint16_t, uint16_t, uint16_t, unsigned *, bool);

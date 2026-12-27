@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * glbench: coste por dibujo de OpenGL en esta GPU (el GL propietario de NVIDIA que instala xnu-nvg, o el de Apple sobre
  * Metal si la app no lo toma), con la forma de un pase de bloques de un juego de vóxeles: por cuadro, N mallas pequeñas
  * indexadas con un uniform distinto antes de cada una, y glFinish. Da cuadros/s y microsegundos por dibujo, y lee un

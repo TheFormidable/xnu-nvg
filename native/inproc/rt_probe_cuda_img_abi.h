@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* What phase i of rt_probe (rt_probe_cuda_img.h) takes from NVIDIA's cuda.h, written by hand under our names so that
  * the probe builds where that header is not: descriptors and constants of the CUDA driver API. Wherever the toolkit's
  * headers are, native/tests/test_cuda_img_layout.sh compares every size, offset and value with cuda.h. */

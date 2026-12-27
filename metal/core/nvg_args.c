@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L   /* clock_gettime (nvg_queue.h) */
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1        /* mach_vm_remap (nocopy_keep) */
@@ -1164,7 +1164,7 @@ int nvg_args_buffer_nocopy(struct nvg_device *d, void *p, uint64_t length, struc
     b->contents = p;
     b->length = length;
     b->storage = NVG_STORAGE_SHARED;
-    b->foreign = 1;
+    b->foreign = NVG_BUF_IMPORT;
     b->al.memory = (uint64_t)n->memory; b->al.offset = 0; b->al.size = length; b->al.memory_type = type;
     if ((r = nvg_dev_buffer_register(d, b))) {   /* on failure it destroyed the VkBuffer and freed b */
         d->vk.FreeMemory(d->dev, n->memory, NULL); free(n);

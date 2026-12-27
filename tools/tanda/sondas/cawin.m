@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // cawin: a real window with a translucent material (NSVisualEffectView, within-window) over half white, half black. The
 // window server's composed pixels of this own window are read (CGWindowListCreateImage by dlsym: no screen-recording
 // permission for one's own window): many levels across the edge = blurred, two = the blur is lost. Every request for a

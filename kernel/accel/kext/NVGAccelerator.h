@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator (fases A2 y A3m): the classes NVGA puts under IOAcceleratorFamily2, on the generated family layer.
 // Every slot still pure in a family base is declared by NVGA_IOFAM_PURE_<Base> and defined in NVGAccelerator.cpp; every
 // slot whose family symbol is private is forwarded by NVGA_IOFAM_FORWARD_<Base>. check_vtable_obj.py --obj proves both

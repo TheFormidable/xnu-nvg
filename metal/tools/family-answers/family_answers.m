@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Family answers (NVGMetal spec, spi-census.md §3c): what Apple's own _MTLDeviceFeatureQueries answers about the
  * installed Metal device. The SPI census saw Metal ask 217 distinct familySupports* questions while creating the

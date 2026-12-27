@@ -5,6 +5,7 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
+#import "probe_diag.h"
 
 static NSString *const SRC = @"#include <metal_stdlib>\nusing namespace metal;\n"
     "struct P { half4 c [[color(0)]]; };\n"
@@ -107,6 +108,14 @@ int main(int argc, char **argv)
             printf("%s: %s %d/%d wrong, first pixel %u %u %u, status %ld %s\n", cases[k].name, wrong ? "FAIL" : "PASS", wrong, W * H,
                    p[0], p[1], p[2], (long)cb.status, cb.error.localizedDescription.UTF8String ?: "");
             bad += wrong || cb.status != MTLCommandBufferStatusCompleted;
+            if (wrong) {   /* alpha is not compared: take what was read */
+                NSMutableData *w = [NSMutableData dataWithLength:W * H * 4];
+                uint8_t *wp = w.mutableBytes;
+                for (int i = 0; i < W * H; i++) { for (int c = 0; c < 3; c++) wp[i * 4 + c] = (uint8_t)want[c]; wp[i * 4 + 3] = p[i * 4 + 3]; }
+                NSString *nm = @(cases[k].name);
+                diag_texels(nm, p, wp, W * H, W, 4, 2);
+                diag_reread(nm, q, t, 0, 0, W, H, 4, wp, 2);
+            }
         }
         printf("NVGMETAL_TILE %s\n", bad ? "FAIL" : "PASS");
         return bad != 0;

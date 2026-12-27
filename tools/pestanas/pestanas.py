@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Mide abrir «Nueva pestaña» en un Chromium (Brave) arrancado con --remote-debugging-port=PORT, por CDP, sin mirar.
 # Fases: SEQ pestañas una a una (espera a que cada una cargue) y RAFAGA pestañas a la vez. Por pestaña: retraso hasta
 # que el renderer empieza (timeOrigin - momento de la orden), FCP, load y DOMContentLoaded. Por fase: tiempo de CPU de

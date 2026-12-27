@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L   /* clock_gettime (nvg_queue.h) */
 /* nvg-core, package "argumentos": indirect command buffers (nvg_icb.h). */
 #include "nvg_icb.h"

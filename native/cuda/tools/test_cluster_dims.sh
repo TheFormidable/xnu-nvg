@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # What the tree's CUDA compiler does with a kernel declared with __cluster_dims__. With the real clang, after
 # tools/xnvg-cuda setup; no GPU needed. clang leaves that attribute out of the device code, so:
 #   - such a kernel must not compile in silence (the stop is in nvg-compat/nvg_cuda_clang_fix.h);

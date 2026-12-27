@@ -1,6 +1,6 @@
 /* Parameter sets of different HEVC streams parsed on several threads at once, as an app with several videos does: every
  * result equals the one parsed alone. cc -pthread test_parallel.c nvg_nal.c nvg_hevc.c nvg_h264.c
- * usage: test_parallel A.265 B.265 ...   Apache-2.0. */
+ * usage: test_parallel A.265 B.265 ...   GPL-3.0-only. */
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>

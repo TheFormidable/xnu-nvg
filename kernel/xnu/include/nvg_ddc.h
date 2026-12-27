@@ -5,7 +5,7 @@
  * the RM's own rm_i2c_transfer, which takes the RM locks and picks DP AUX or the I2C engine. Nothing here touches the
  * bus. No NVIDIA or IOKit header: both kexts and the host tests include it.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #ifndef NVG_DDC_H
 #define NVG_DDC_H

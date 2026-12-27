@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host tests of the nvg-core execution model (nvg_exec.h): resource ids, hazards, allocator. No GPU: these check the
  * barriers and ranges nvg-core will hand to the driver, against the Vulkan synchronization rules. */
 #include <stdio.h>
@@ -63,7 +63,11 @@ static void test_hazards_buffers(void)
     /* a read in another stage: one more barrier from the write */
     struct nvg_hz_use u3 = buf(100, NVG_STAGE_FRAGMENT_SHADER, NVG_ACCESS_SHADER_READ);
     CHECK(nvg_hz_point(h, &u3, 1, &o) == 0 && o.src_stages == NVG_STAGE_COMPUTE_SHADER &&
-          o.dst_stages == NVG_STAGE_FRAGMENT_SHADER, "raw other stage");
+          o.dst_stages == (NVG_STAGE_VERTEX_INPUT | NVG_STAGE_FRAGMENT_SHADER) &&
+          o.dst_access == (NVG_ACCESS_VERTEX_ATTRIBUTE_READ | NVG_ACCESS_SHADER_READ), "raw other stage");
+    /* every (stage, access) pair of the two sets was in that barrier, so a mixed read needs nothing */
+    struct nvg_hz_use u3x = buf(100, NVG_STAGE_VERTEX_INPUT, NVG_ACCESS_SHADER_READ);
+    CHECK(nvg_hz_point(h, &u3x, 1, &o) == 0 && o.src_stages == 0, "pair already visible");
     /* WAR: a write after both reads waits for the readers (execution only) and the old write */
     struct nvg_hz_use u4 = buf(100, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE);
     CHECK(nvg_hz_point(h, &u4, 1, &o) == 0, "war");
@@ -122,7 +126,7 @@ static void test_hazards_images(void)
     struct nvg_hz_use cs = img(200, 2, 1, 3, 1, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ,
                                NVG_LAYOUT_SHADER_READ_ONLY);
     CHECK(nvg_hz_point(h, &cs, 1, &o) == 0 && o.image_count == 0 && o.src_stages == NVG_STAGE_FRAGMENT_SHADER &&
-          o.src_access == 0 && o.dst_stages == NVG_STAGE_COMPUTE_SHADER, "chained read");
+          o.src_access == 0 && o.dst_stages == (NVG_STAGE_FRAGMENT_SHADER | NVG_STAGE_COMPUTE_SHADER), "chained read");
     /* two layouts for one subresource in a point is an error and changes nothing */
     struct nvg_hz_use bad[2] = { img(200, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_READ, NVG_LAYOUT_TRANSFER_SRC),
                                  img(200, 0, 1, 0, 1, NVG_STAGE_TRANSFER, NVG_ACCESS_TRANSFER_WRITE, NVG_LAYOUT_TRANSFER_DST) };
@@ -243,7 +247,8 @@ static void test_hazards_local(void)
     CHECK(ib[0].src_stages == NVG_STAGE_COLOR_ATTACHMENT_OUT && ib[0].src_access == NVG_ACCESS_COLOR_ATTACHMENT_WRITE &&
           ib[0].old_layout == NVG_LAYOUT_COLOR_ATTACHMENT && ib[0].new_layout == NVG_LAYOUT_SHADER_READ_ONLY, "cb2 image");
     CHECK(o.src_stages == NVG_STAGE_COMPUTE_SHADER && o.src_access == NVG_ACCESS_SHADER_WRITE &&
-          o.dst_stages == (NVG_STAGE_FRAGMENT_SHADER | NVG_STAGE_COMPUTE_SHADER) && o.dst_access == NVG_ACCESS_SHADER_READ,
+          o.dst_stages == (NVG_STAGE_VERTEX_INPUT | NVG_STAGE_FRAGMENT_SHADER | NVG_STAGE_COMPUTE_SHADER) &&
+          o.dst_access == (NVG_ACCESS_VERTEX_ATTRIBUTE_READ | NVG_ACCESS_SHADER_READ),
           "cb2 buffer");
     /* a third command buffer writing the buffer must wait for cb1's vertex read and cb2's two reads (WAR) */
     struct nvg_hz *c3 = nvg_hz_create_local(shape_of, NULL);

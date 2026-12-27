@@ -3,7 +3,7 @@
  * (NVGFB_EXPORT_PTRS_FN). Keep it byte-identical to the original; once both are in one tree, include the original. */
 /*
  * NVGFramebuffer: kernel interface for NVGAccelerator (F3). Agreed with the NVGAccelerator thread, 2026-12-04.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Reach: either link (OSBundleLibraries com.theformidable.xnu-nvg.NVGFramebuffer) and call the functions below, or,
  * with no link dependency, ask the IOFramebuffer itself for the table (struct nvgfb_export_table, at the end; agreed

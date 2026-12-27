@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "presentación": IOSurface-backed textures, drawables and presentDrawable, with
  * NVGAccelerator's surfaces and write holds (nvg-core: metal/core/nvg_present.h). This file belongs to that package
  * (NVGMTLInternal.h).
@@ -179,6 +179,8 @@ static int k_cpu_end(void *ctx, void *owner, uint32_t plane, int write, uint32_t
 }
 static void k_retain(void *ctx, void *owner) { (void)ctx; CFRetain((IOSurfaceRef)owner); }
 static void k_release(void *ctx, void *owner) { (void)ctx; CFRelease((IOSurfaceRef)owner); }
+static void k_use(void *ctx, void *owner) { (void)ctx; CFRetain((IOSurfaceRef)owner); IOSurfaceIncrementUseCount((IOSurfaceRef)owner); }
+static void k_unuse(void *ctx, void *owner) { (void)ctx; IOSurfaceDecrementUseCount((IOSurfaceRef)owner); CFRelease((IOSurfaceRef)owner); }
 
 /* one per device, kept with it (associated object), attached to nvg-core on the first IOSurface texture */
 @interface NVGMTLPresentKernel : NSObject
@@ -207,12 +209,13 @@ static int attach(NVGMTLDevice *d, char *why, size_t n)
         struct nvg_present_kernel k;
         if (!r)
             k = (struct nvg_present_kernel){ pk.k, k_vram_fd, k_vram_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0,
-                                             k_cpu_begin, k_cpu_end, k_retain, k_release, k_states };
+                                             k_cpu_begin, k_cpu_end, k_retain, k_release, k_states,
+                                             k_use, k_unuse };
         else {   /* no way to NVGA's video memory: every IOSurface texture is a private image the CPU keeps in step (P3) */
             NVGMTLLog("presentation: the runtime has no IOSurface entry points (%d): %s; IOSurface textures use the CPU route only",
                       r, nvg_runtime_error(rt));
             k = (struct nvg_present_kernel){ pk.k, NULL, NULL, NULL, NULL, NULL, k_seed, NULL, k_log, 0,
-                                             k_cpu_begin, k_cpu_end, k_retain, k_release };
+                                             k_cpu_begin, k_cpu_end, k_retain, k_release, NULL, k_use, k_unuse };
         }
         if (nvg_present_attach(d.core, &k)) { snprintf(why, n, "nvg-core refused the presentation kernel side"); return -1; }
         objc_setAssociatedObject(d, kPresentKey, pk, OBJC_ASSOCIATION_RETAIN);

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures package: the formats and the F0 rules (nvg_core.h) as the texture code needs them.
  *
  * nvg_core.h and nvg_device.h cannot meet in one translation unit (both name struct nvg_texture_desc and struct

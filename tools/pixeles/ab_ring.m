@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Compilar y correr (con el cerrojo de la GPU):
 //   xcrun clang -fobjc-arc -O1 -Wall -Werror -framework Metal -framework Foundation tools/pixeles/ab_ring.m -o build/ab_ring && build/ab_ring
 // ab_ring: constantes por cuadro en un anillo de 3 MTLBuffer Shared, alcanzadas por un argument buffer, con 3 cuadros en

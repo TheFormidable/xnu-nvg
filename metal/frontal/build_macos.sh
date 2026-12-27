@@ -90,9 +90,14 @@ for m in "$here"/tools/nvgmetal_*.m; do
     xcrun -sdk macosx metal -c "$here/tools/$n.metal" -o "$o/$n.air" && \
       xcrun -sdk macosx metallib "$o/$n.air" -o "$OUT/$n.metallib" || { echo "NVGMETAL_BUILD PROBE_METALLIB $n failed"; exit 2; }
   fi
+  # MetalFX only for the probe that uses it: with MetalFX loaded NVGMetal starts NGX in the process (nvg_frontal.c
+  # ngx_wanted), and a device with NGX started is not rebuilt after a loss (nvgmetal_recover would never pass)
+  fx=; grep -q "MetalFX" "$m" && fx="-framework MetalFX"
   xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
-    -I"$X/include" "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -framework MetalFX -o "$OUT/$n" \
+    -I"$X/include" "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit $fx -o "$OUT/$n" \
     2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE $n failed"; exit 2; }
 done
+# the bundle also loads on macOS 15, which has no MTL4 classes: a direct reference to one would keep it from loading there
+if nm -u "$B/Contents/MacOS/NVGMetal" | grep -E '_OBJC_CLASS_\$_MTL(4|Tensor)'; then echo "NVGMETAL_BUILD MTL4_CLASS_REFERENCE (use NSClassFromString)"; exit 2; fi
 und=$(nm -u "$B/Contents/MacOS/NVGMetal" | grep -c '_OBJC_CLASS_\$_MTLIOAccelDevice' || true)
 echo "NVGMETAL_BUILD PASS $(shasum -a256 "$B/Contents/MacOS/NVGMetal" | cut -c1-16) $B (MTLIOAccelDevice import: $und)"

@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Chat local</title>
+<style>:root{color-scheme:light dark}body{font:15px -apple-system,sans-serif;max-width:720px;margin:auto;padding:16px 16px 90px}
+#log div{white-space:pre-wrap;margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid #8884}#log .u{background:#3b82f622}
+form{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;max-width:720px;margin:auto;padding:16px;background:Canvas}
+textarea{flex:1;font:inherit;padding:8px}button{font:inherit;padding:8px 16px}</style>
+<h3>Chat local</h3><div id="log"></div>
+<form id="f"><textarea id="q" rows="2" placeholder="Escribe y pulsa Enter"></textarea><button>Enviar</button></form>
+<script>
+const p=new URLSearchParams(location.search),api=p.get('api')||'',model=p.get('model')||'local',msgs=[];let busy=false;
+function add(c,t){const d=document.createElement('div');d.className=c;d.textContent=t;log.append(d);scrollTo(0,document.body.scrollHeight);return d}
+q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();f.requestSubmit()}};
+f.onsubmit=async e=>{e.preventDefault();const t=q.value.trim();if(!t||busy)return;busy=true;q.value='';add('u',t);msgs.push({role:'user',content:t});const d=add('a','…');let out='';
+try{const r=await fetch(api+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages:msgs,stream:true,max_tokens:1024,reasoning_effort:'none',chat_template_kwargs:{enable_thinking:false}})});
+if(!r.ok)throw Error(await r.text());const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf='';
+for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;const l=buf.split('\n');buf=l.pop();
+for(const s of l){if(!s.startsWith('data: ')||s==='data: [DONE]')continue;out+=JSON.parse(s.slice(6)).choices?.[0]?.delta?.content||'';d.textContent=out||'…';scrollTo(0,document.body.scrollHeight)}}
+msgs.push({role:'assistant',content:out})}catch(x){d.textContent='Error: '+x.message;msgs.pop()}busy=false};
+</script>

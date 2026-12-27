@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGMetal's capability probe (nvgmetal_caps.m, package P6): what a claim of metal/caps/nvgmetal-caps.json needs before
 // it is ON. Compiled by Apple's Metal compiler on the CPU.
 #include <metal_stdlib>

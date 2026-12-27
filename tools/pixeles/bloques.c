@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Medida de bloques sobre el volcado por pases de NVGMetal (NVG_PASS_DUMP, ver pases.py): para cada .nvgp, el salto
 // medio del canal 0 a través de los bordes de periodo P (x%P==P-1 / y%P==P-1) dividido por el salto medio en el resto
 // (1.0 = sin rejilla; >1.3 = bordes marcados), el % de valores no finitos, el % de celdas PxP enteras a cero, los

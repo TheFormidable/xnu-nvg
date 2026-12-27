@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: tasks, current, schedule/wake_up_process, calling context, preemption (ukc/sched.h).
 #include "ukc_internal.h"
 

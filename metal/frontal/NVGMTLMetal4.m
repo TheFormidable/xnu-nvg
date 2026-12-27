@@ -1,182 +1,164 @@
-/* SPDX-License-Identifier: Apache-2.0 */
-/* Initial native Metal 4 objects: command allocator and argument table.
- *
- * The NVGMetal command encoder records into its existing Metal 3 command buffer. That command buffer owns its encoding
- * storage, so this allocator has no separate Metal 4 heap to manage. The argument table records the MTL4 bindings but
- * is not yet consumed by an MTL4 encoder. Metal4 family support is deliberately not advertised until those adapters
- * and their execution path exist.
- */
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* NVGMetal, Metal 4 (docs/METAL4.md): the switch, the address and resource ID tables, the command allocator and the
+ * argument table. Queues, command buffers and encoders are in NVGMTLMetal4Commands.m, the compiler in
+ * NVGMTLMetal4Compiler.m. supportsFamily:Metal4 is not announced yet. */
 #import "NVGMTLInternal.h"
-#import <Metal/MTL4CommandAllocator.h>
-#import <Metal/MTL4ArgumentTable.h>
+#import "NVGMTLMetal4.h"
 #import <os/lock.h>
-#include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 
+BOOL NVGMTLMetal4Enabled(void)
+{
+    static BOOL on;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const char *e = getenv("NVG_METAL4");
+        on = e && !strcmp(e, "1") && NSClassFromString(@"MTL4ComputePipelineDescriptor") != nil;
+        if (on) NVGMTLLog("Metal 4: on (NVG_METAL4=1)");
+    });
+    return on;
+}
+
+/* ---- address and resource ID tables --------------------------------------------------------------------------------- */
+static os_unfair_lock table_lock = OS_UNFAIR_LOCK_INIT;
+static NSMutableIndexSet *bases;                        /* buffer base addresses, ordered */
+static NSMapTable<NSNumber *, id> *buffers, *lengths;   /* base -> weak buffer, base -> length */
+static NSMapTable<NSNumber *, id> *objects[NVGMTL4KindCount];
+
+static void tables_init_locked(void)
+{
+    if (bases) return;
+    bases = [NSMutableIndexSet new];
+    buffers = [NSMapTable strongToWeakObjectsMapTable];
+    lengths = [NSMapTable strongToStrongObjectsMapTable];
+    for (int i = 0; i < NVGMTL4KindCount; i++) objects[i] = [NSMapTable strongToWeakObjectsMapTable];
+}
+
+void NVGMTL4NoteBuffer(id<MTLBuffer> buffer, uint64_t address, uint64_t length)
+{
+    if (!buffer || !address || !length) return;
+    os_unfair_lock_lock(&table_lock);
+    tables_init_locked();
+    [bases addIndex:(NSUInteger)address];
+    [buffers setObject:buffer forKey:@(address)];
+    [lengths setObject:@(length) forKey:@(address)];
+    os_unfair_lock_unlock(&table_lock);
+}
+
+id<MTLBuffer> NVGMTL4Buffer(uint64_t address, NSUInteger *offset)
+{
+    id<MTLBuffer> found = nil;
+    os_unfair_lock_lock(&table_lock);
+    tables_init_locked();
+    NSUInteger base = [bases indexLessThanOrEqualToIndex:(NSUInteger)address];
+    /* aliased heap buffers: a smaller one may start above the one that holds the address */
+    for (int tries = 0; address && base != NSNotFound && tries < 64; tries++) {
+        NSNumber *key = @((uint64_t)base);
+        id<MTLBuffer> b = [buffers objectForKey:key];
+        if (b && address - base < [[lengths objectForKey:key] unsignedLongLongValue]) {
+            found = b;
+            if (offset) *offset = (NSUInteger)(address - base);
+            break;
+        }
+        const NSUInteger below = [bases indexLessThanIndex:base];
+        if (!b) { [bases removeIndex:base]; [buffers removeObjectForKey:key]; [lengths removeObjectForKey:key]; }
+        base = below;
+    }
+    os_unfair_lock_unlock(&table_lock);
+    return found;
+}
+
+void NVGMTL4NoteID(NVGMTL4Kind kind, id object, uint64_t resourceID)
+{
+    if (!object || !resourceID) return;
+    os_unfair_lock_lock(&table_lock);
+    tables_init_locked();
+    [objects[kind] setObject:object forKey:@(resourceID)];
+    os_unfair_lock_unlock(&table_lock);
+}
+
+id NVGMTL4Object(NVGMTL4Kind kind, uint64_t resourceID)
+{
+    os_unfair_lock_lock(&table_lock);
+    tables_init_locked();
+    id o = [objects[kind] objectForKey:@(resourceID)];
+    os_unfair_lock_unlock(&table_lock);
+    return o;
+}
+
+/* ---- command allocator ------------------------------------------------------------------------------------------------ */
+/* The storage of a recording is the Metal 3 command buffer's own, so the allocator holds nothing. */
 API_AVAILABLE(macos(26.0))
 @interface NVGMTL4CommandAllocator : NSObject <MTL4CommandAllocator>
-{
-    id<MTLDevice> _device;
-    NSString *_label;
-}
-- (instancetype)initWithDevice:(id<MTLDevice>)device;
-- (void)setLabel:(nullable NSString *)label;
+@property (nonatomic, strong) id<MTLDevice> device;
+@property (nonatomic, copy) NSString *label;
 @end
 
 @implementation NVGMTL4CommandAllocator
-- (instancetype)initWithDevice:(id<MTLDevice>)device
-{
-    if ((self = [super init])) _device = device;
-    return self;
-}
-- (id<MTLDevice>)device { return _device; }
-- (NSString *)label { return _label; }
-- (void)setLabel:(NSString *)label { _label = [label copy]; }
 - (uint64_t)allocatedSize { return 0; }
-- (void)reset { /* The backing Metal 3 command buffer owns and releases its recording storage. */ }
+- (void)reset {}
 @end
 
-enum { NVGMTL4BindingEmpty = 0, NVGMTL4BindingAddress = 1, NVGMTL4BindingResource = 2 };
-
-API_AVAILABLE(macos(26.0))
-@interface NVGMTL4ArgumentTable : NSObject <MTL4ArgumentTable>
-{
+/* ---- argument table --------------------------------------------------------------------------------------------------- */
+@implementation NVGMTL4ArgumentTable {
     id<MTLDevice> _device;
     NSString *_label;
-    NSUInteger _bufferCount, _textureCount, _samplerCount;
-    BOOL _supportsAttributeStrides;
-    uint8_t *_bufferKinds, *_textureKinds, *_samplerKinds;
-    uint64_t *_buffers, *_textures, *_samplers;
-    NSUInteger *_attributeStrides;
-    os_unfair_lock _lock;
 }
-- (nullable instancetype)initWithDescriptor:(MTL4ArgumentTableDescriptor *)descriptor device:(id<MTLDevice>)device;
-- (void)setLabel:(nullable NSString *)label;
-@end
-
-@implementation NVGMTL4ArgumentTable
-- (instancetype)initWithDescriptor:(MTL4ArgumentTableDescriptor *)descriptor device:(id<MTLDevice>)device
+- (instancetype)initWithDescriptor:(MTL4ArgumentTableDescriptor *)d device:(id<MTLDevice>)device
 {
     if (!(self = [super init])) return nil;
     _device = device;
-    _label = [descriptor.label copy];
-    _bufferCount = descriptor.maxBufferBindCount;
-    _textureCount = descriptor.maxTextureBindCount;
-    _samplerCount = descriptor.maxSamplerStateBindCount;
-    _supportsAttributeStrides = descriptor.supportAttributeStrides;
-    _lock = OS_UNFAIR_LOCK_INIT;
-    _bufferKinds = calloc(_bufferCount ? _bufferCount : 1, sizeof(*_bufferKinds));
-    _textureKinds = calloc(_textureCount ? _textureCount : 1, sizeof(*_textureKinds));
-    _samplerKinds = calloc(_samplerCount ? _samplerCount : 1, sizeof(*_samplerKinds));
-    _buffers = calloc(_bufferCount ? _bufferCount : 1, sizeof(*_buffers));
-    _textures = calloc(_textureCount ? _textureCount : 1, sizeof(*_textures));
-    _samplers = calloc(_samplerCount ? _samplerCount : 1, sizeof(*_samplers));
-    _attributeStrides = calloc(_bufferCount ? _bufferCount : 1, sizeof(*_attributeStrides));
-    if (!_bufferKinds || !_textureKinds || !_samplerKinds || !_buffers || !_textures || !_samplers || !_attributeStrides) {
-        free(_bufferKinds); free(_textureKinds); free(_samplerKinds);
-        free(_buffers); free(_textures); free(_samplers); free(_attributeStrides);
-        return nil;
-    }
+    _label = [d.label copy];
+    _buffers = d.maxBufferBindCount;
+    _textures = d.maxTextureBindCount;
+    _samplers = d.maxSamplerStateBindCount;
+    _version = 1;
     return self;
-}
-- (void)dealloc
-{
-    free(_bufferKinds); free(_textureKinds); free(_samplerKinds);
-    free(_buffers); free(_textures); free(_samplers); free(_attributeStrides);
 }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)label { return _label; }
-- (void)setLabel:(NSString *)label { @synchronized (self) { _label = [label copy]; } }
-- (void)setAddress:(MTLGPUAddress)address atIndex:(NSUInteger)index
+
+#define CHECK(i, n) do { if ((i) >= (n)) { NVGMTLLog("Metal 4 argument table: index %lu of %lu", (unsigned long)(i), (unsigned long)(n)); return; } } while (0)
+- (void)setBuffer:(uint64_t)value isID:(BOOL)isID stride:(NSUInteger)stride atIndex:(NSUInteger)i
 {
-    if (index >= _bufferCount) { NVGMTLLog("Metal 4 argument table: buffer index %lu exceeds %lu", (unsigned long)index, (unsigned long)_bufferCount); return; }
-    os_unfair_lock_lock(&_lock);
-    _bufferKinds[index] = address ? NVGMTL4BindingAddress : NVGMTL4BindingEmpty;
-    _buffers[index] = address;
-    _attributeStrides[index] = 0;
-    os_unfair_lock_unlock(&_lock);
+    CHECK(i, _buffers);
+    _buffer[i] = value; _isID[i] = isID; _stride[i] = stride; _version++;
 }
-- (void)setAddress:(MTLGPUAddress)address attributeStride:(NSUInteger)stride atIndex:(NSUInteger)index
-{
-    if (index >= _bufferCount || !_supportsAttributeStrides) {
-        NVGMTLLog("Metal 4 argument table: stride binding %lu refused (count=%lu supported=%d)", (unsigned long)index, (unsigned long)_bufferCount, _supportsAttributeStrides);
-        return;
-    }
-    os_unfair_lock_lock(&_lock);
-    _bufferKinds[index] = address ? NVGMTL4BindingAddress : NVGMTL4BindingEmpty;
-    _buffers[index] = address;
-    _attributeStrides[index] = stride;
-    os_unfair_lock_unlock(&_lock);
-}
-- (void)setResource:(MTLResourceID)resourceID atBufferIndex:(NSUInteger)index
-{
-    if (index >= _bufferCount) { NVGMTLLog("Metal 4 argument table: buffer index %lu exceeds %lu", (unsigned long)index, (unsigned long)_bufferCount); return; }
-    os_unfair_lock_lock(&_lock);
-    _bufferKinds[index] = resourceID._impl ? NVGMTL4BindingResource : NVGMTL4BindingEmpty;
-    _buffers[index] = resourceID._impl;
-    _attributeStrides[index] = 0;
-    os_unfair_lock_unlock(&_lock);
-}
-- (void)setTexture:(MTLResourceID)resourceID atIndex:(NSUInteger)index
-{
-    if (index >= _textureCount) { NVGMTLLog("Metal 4 argument table: texture index %lu exceeds %lu", (unsigned long)index, (unsigned long)_textureCount); return; }
-    os_unfair_lock_lock(&_lock);
-    _textureKinds[index] = resourceID._impl ? NVGMTL4BindingResource : NVGMTL4BindingEmpty;
-    _textures[index] = resourceID._impl;
-    os_unfair_lock_unlock(&_lock);
-}
-- (void)setSamplerState:(MTLResourceID)resourceID atIndex:(NSUInteger)index
-{
-    if (index >= _samplerCount) { NVGMTLLog("Metal 4 argument table: sampler index %lu exceeds %lu", (unsigned long)index, (unsigned long)_samplerCount); return; }
-    os_unfair_lock_lock(&_lock);
-    _samplerKinds[index] = resourceID._impl ? NVGMTL4BindingResource : NVGMTL4BindingEmpty;
-    _samplers[index] = resourceID._impl;
-    os_unfair_lock_unlock(&_lock);
-}
+- (void)setAddress:(MTLGPUAddress)a atIndex:(NSUInteger)i { [self setBuffer:a isID:NO stride:0 atIndex:i]; }
+- (void)setAddress:(MTLGPUAddress)a attributeStride:(NSUInteger)s atIndex:(NSUInteger)i { [self setBuffer:a isID:NO stride:s atIndex:i]; }
+- (void)setResource:(MTLResourceID)r atBufferIndex:(NSUInteger)i { [self setBuffer:r._impl isID:YES stride:0 atIndex:i]; }
+- (void)setTexture:(MTLResourceID)r atIndex:(NSUInteger)i { CHECK(i, _textures); _texture[i] = r._impl; _version++; }
+- (void)setSamplerState:(MTLResourceID)r atIndex:(NSUInteger)i { CHECK(i, _samplers); _sampler[i] = r._impl; _version++; }
 @end
 
-@implementation NVGMTLDevice (Metal4Allocator)
+/* ---- the device's factories ------------------------------------------------------------------------------------------- */
+@implementation NVGMTLDevice (Metal4Objects)
 - (id<MTL4CommandAllocator>)newCommandAllocator API_AVAILABLE(macos(26.0))
 {
-    if (@available(macOS 26.0, *)) {
-        return [[NVGMTL4CommandAllocator alloc] initWithDevice:self];
-    }
-    return nil;
+    if (!NVGMTLMetal4Enabled()) return nil;
+    NVGMTL4CommandAllocator *a = [NVGMTL4CommandAllocator new];
+    a.device = self;
+    return a;
 }
-
-- (id<MTL4CommandAllocator>)newCommandAllocatorWithDescriptor:(MTL4CommandAllocatorDescriptor *)descriptor
+- (id<MTL4CommandAllocator>)newCommandAllocatorWithDescriptor:(MTL4CommandAllocatorDescriptor *)d
                                                          error:(NSError **)error API_AVAILABLE(macos(26.0))
 {
-    if (@available(macOS 26.0, *)) {
-        if (!descriptor) {
-            if (error) *error = [NSError errorWithDomain:@"NVGMTLMetal4"
-                                                    code:1
-                                                userInfo:@{NSLocalizedDescriptionKey: @"Metal 4 command allocator descriptor is nil"}];
-            return nil;
-        }
-        NVGMTL4CommandAllocator *allocator = (NVGMTL4CommandAllocator *)[self newCommandAllocator];
-        allocator.label = descriptor.label;
-        if (error) *error = nil;
-        return allocator;
-    }
-    return nil;
+    NVGMTL4CommandAllocator *a = (NVGMTL4CommandAllocator *)[self newCommandAllocator];
+    a.label = d.label;
+    if (error) *error = a ? nil : NVGMTLError(MTLCommandBufferErrorInvalidResource, @"Metal 4 is off");
+    return a;
 }
-
-- (id<MTL4ArgumentTable>)newArgumentTableWithDescriptor:(MTL4ArgumentTableDescriptor *)descriptor
+- (id<MTL4ArgumentTable>)newArgumentTableWithDescriptor:(MTL4ArgumentTableDescriptor *)d
                                                   error:(NSError **)error API_AVAILABLE(macos(26.0))
 {
-    if (@available(macOS 26.0, *)) {
-        if (!descriptor || descriptor.maxBufferBindCount > 31 || descriptor.maxTextureBindCount > 128 || descriptor.maxSamplerStateBindCount > 16) {
-            if (error) *error = [NSError errorWithDomain:@"NVGMTLMetal4" code:2
-                userInfo:@{NSLocalizedDescriptionKey: @"Metal 4 argument table descriptor is nil or exceeds NVGMetal binding limits (31 buffers, 128 textures, 16 samplers)"}];
-            return nil;
-        }
-        NVGMTL4ArgumentTable *table = [[NVGMTL4ArgumentTable alloc] initWithDescriptor:descriptor device:self];
-        if (!table && error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:ENOMEM
-            userInfo:@{NSLocalizedDescriptionKey: @"Metal 4 argument table allocation failed"}];
-        else if (error) *error = nil;
-        return table;
+    if (!NVGMTLMetal4Enabled() || !d || d.maxBufferBindCount > NVGMTL4_BUFFERS || d.maxTextureBindCount > NVGMTL4_TEXTURES ||
+        d.maxSamplerStateBindCount > NVGMTL4_SAMPLERS) {
+        if (error) *error = NVGMTLError(MTLCommandBufferErrorInvalidResource, @"argument table: Metal 4 off or over %d buffers, %d textures, %d samplers",
+                                        NVGMTL4_BUFFERS, NVGMTL4_TEXTURES, NVGMTL4_SAMPLERS);
+        return nil;
     }
-    return nil;
+    if (error) *error = nil;
+    return [[NVGMTL4ArgumentTable alloc] initWithDescriptor:d device:self];
 }
 @end

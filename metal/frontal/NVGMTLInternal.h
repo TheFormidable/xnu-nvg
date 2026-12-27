@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, internal: the classes the packages extend with categories in their own files.
  *   NVGMTLTextures.m   textures, samplers, heaps, texture blits, compute setTexture/setSamplerState
  *   NVGMTLRender.m     render pipelines, depth-stencil state, render passes and the render encoder
@@ -12,7 +12,7 @@
  *                      linked code (package 7)
  *   NVGMTLParallelRender.m  the parallel render encoder: sub-encoders recorded on the app's threads, replayed into one
  *                      render encoder (package Angry Birds)
- *   NVGMTLMetal4.m     Metal 4 allocator and argument-table objects (not advertised as Metal 4 family support yet)
+ *   NVGMTLMetal4*.m    Metal 4 over the Metal 3 objects (NVG_METAL4=1; docs/METAL4.md; family not announced yet)
  *   NVGMTLMetalFX.m    MetalFX temporal scalers served by DLSS on NVGMetal's devices (metal/docs/13, D-MFX1)
  * Each file belongs to its package; this header, NVGMetal.h, NVGMTLDevice.m, NVGMTLCommands.m and NVGMTLResources.m
  * belong to the integrator: a package that needs something here asks for it. A category never redefines a method of
