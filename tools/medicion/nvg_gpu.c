@@ -106,14 +106,15 @@ int main(int argc, char **argv)
     nvmlDeviceGetName(d, name, sizeof name); nvmlSystemGetDriverVersion(drv, sizeof drv);
     struct snap s;
     if (every > 0) {
-        printf("# hora temp_C W W_lim gr_MHz mem_MHz P gpu%% mem%% enc%% dec%% vram_used_MiB vram_free_MiB pcie_tx_KBs pcie_rx_KBs motivos\n");
+        printf("# hora temp_C W W_lim gr_MHz mem_MHz P gpu%% mem%% enc%% dec%% vram_used_MiB vram_free_MiB pcie_tx_KBs pcie_rx_KBs motivos ventilador%%\n");
         for (;;) {
             take(d, &s); reasons(s.reasons, why, sizeof why);
             char t[16]; time_t now = time(NULL); strftime(t, sizeof t, "%H:%M:%S", localtime(&now));
-            printf("%s %s %.1f %.1f %s %s %d %d %d %s %s %llu %llu %s %s %s\n", t, n(s.temp, a), s.mw == NA ? -1 : s.mw / 1000.0,
+            char fv[16];   /* the fan last: fps.sh and vram_ia.sh read by column number */
+            printf("%s %s %.1f %.1f %s %s %d %d %d %s %s %llu %llu %s %s %s %s\n", t, n(s.temp, a), s.mw == NA ? -1 : s.mw / 1000.0,
                    s.mw_lim == NA ? -1 : s.mw_lim / 1000.0, n(s.gr, b), n(s.mem, c), s.pstate, s.have_u ? (int)s.u.gpu : -1,
                    s.have_u ? (int)s.u.memory : -1, n(s.enc, e), n(s.dec, f), s.vram.used >> 20, s.vram.free >> 20,
-                   n(s.tx, h), n(s.rx, k), s.have_r ? why : "-");
+                   n(s.tx, h), n(s.rx, k), s.have_r ? why : "-", n(s.fan, fv));
             sleep((unsigned)every);
         }
     }
