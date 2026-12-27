@@ -98,6 +98,6 @@ for m in "$here"/tools/nvgmetal_*.m; do
     2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE $n failed"; exit 2; }
 done
 # the bundle also loads on macOS 15, which has no MTL4 classes: a direct reference to one would keep it from loading there
-if nm -u "$B/Contents/MacOS/NVGMetal" | grep '_OBJC_CLASS_\$_MTL4'; then echo "NVGMETAL_BUILD MTL4_CLASS_REFERENCE (use NSClassFromString)"; exit 2; fi
+if nm -u "$B/Contents/MacOS/NVGMetal" | grep -E '_OBJC_CLASS_\$_MTL(4|Tensor)'; then echo "NVGMETAL_BUILD MTL4_CLASS_REFERENCE (use NSClassFromString)"; exit 2; fi
 und=$(nm -u "$B/Contents/MacOS/NVGMetal" | grep -c '_OBJC_CLASS_\$_MTLIOAccelDevice' || true)
 echo "NVGMETAL_BUILD PASS $(shasum -a256 "$B/Contents/MacOS/NVGMetal" | cut -c1-16) $B (MTLIOAccelDevice import: $und)"

@@ -33,4 +33,10 @@ API_AVAILABLE(macos(26.0))
 }
 - (instancetype)initWithDescriptor:(MTL4ArgumentTableDescriptor *)descriptor device:(id<MTLDevice>)device;
 @end
+
+/* what m4_apply binds of a tensor (NVGMTLTensor.m) */
+@protocol NVGMTL4TensorBinding
+- (id<MTLBuffer>)nvgDescriptorBuffer;
+- (id<MTLBuffer>)nvgDataBuffer;
+@end
 #endif

@@ -182,6 +182,7 @@ struct Ctx {
   bool bufArr = false;   // a [[buffer(L)]] array was given as a private array of addresses (nvmtl.bufarr)
   std::map<std::string, Value *> cache;
   uint32_t bufferMask = 0;
+  bool usesTensors = false;   // lower_tensor.cpp
   bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false, stencilExport = false, rog = false;
   unsigned sharedBytes = 0;
   // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index

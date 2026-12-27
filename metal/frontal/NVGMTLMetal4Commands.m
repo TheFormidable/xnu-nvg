@@ -48,6 +48,13 @@ static BOOL m4_apply(NVGMTL4ArgumentTable *t, id enc, M4Stage st, NSString **why
         if (!v) continue;
         if (t->_isID[i]) {
             id o = NVGMTL4Object(NVGMTL4KindOther, v);
+            if ([o respondsToSelector:@selector(nvgDescriptorBuffer)]) {   /* a tensor: its descriptor, and its data in use */
+                ((void (*)(id, SEL, id, NSUInteger, NSUInteger))objc_msgSend)(enc, s.buffer, [o nvgDescriptorBuffer], 0, i);
+                const MTLResourceUsage u = MTLResourceUsageRead | MTLResourceUsageWrite;
+                if ([enc respondsToSelector:@selector(useResource:usage:)])
+                    [(id<MTLComputeCommandEncoder>)enc useResource:[o nvgDataBuffer] usage:u];
+                continue;
+            }
             SEL sel = [o conformsToProtocol:@protocol(MTLAccelerationStructure)] ? s.accel :
                       [o conformsToProtocol:@protocol(MTLVisibleFunctionTable)] ? s.visible :
                       [o conformsToProtocol:@protocol(MTLIntersectionFunctionTable)] ? s.intersection : NULL;

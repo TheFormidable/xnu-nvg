@@ -33,6 +33,8 @@ void Lower::call(CallInst *ci) {
   if (n.starts_with("air.convert.")) r = convert(ci, n);
   else if (n.starts_with("air.atomic.") && n != "air.atomic.fence") r = atomic(ci, n);   // the fence is a barrier (below)
   else if (n == "air.intersect" || n.starts_with("air.intersect.")) r = intersect(ci, n);
+  else if (n.ends_with("_tensor") || n.contains("_tensor.")) r = tensor(ci, n);
+  else if (n.starts_with("air.get_simdgroup_size.")) r = ConstantInt::get(ci->getType(), 32);   // threads_per_simdgroup
   else if (n.contains("_intersection_query")) { bool gone = false; r = query(ci, n, gone); }
   else if (n == "air.get_null_intersection_function_table") r = Constant::getNullValue(ci->getType());
   else if (n.starts_with("air.get_num_samples.") && ci->arg_size() <= 1 && ci->getType()->isIntegerTy())

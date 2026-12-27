@@ -29,6 +29,7 @@ struct Lower {
   Value *texture(CallInst *ci, StringRef name);
   Value *shfl(const char *kind, Value *v, Value *lane, unsigned c);
   Value *agxMatmad(CallInst *ci, StringRef n);
+  Value *tensor(CallInst *ci, StringRef n);   // air.*_tensor (lower_tensor.cpp)
   Value *ballot(Value *p);
   Value *vote(unsigned mode, Value *p);
   Value *combine(StringRef op, Value *a, Value *b, bool sgn);
