@@ -6,6 +6,9 @@
 #import <Metal/Metal.h>
 #include <math.h>
 #include <stdlib.h>
+#if !defined(__arm64__)
+typedef _Float16 float16_t;   /* the SDK names it on ARM only */
+#endif
 
 static int passed, total;
 static void check(const char *name, BOOL ok)
