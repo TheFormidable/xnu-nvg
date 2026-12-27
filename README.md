@@ -11,12 +11,14 @@ Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio aceler
 
 Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (24-dic-2026)
+## 1. Estado (27-dic-2026)
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio35`** (26-dic, candidato; desde el USB K1, NVIDIA 620.85.02; `k1-results/reinicio35-post/`).
-- **Validado en reinicio35:** tanda sin CUDA 82 PASS, 0 FAIL, 11 SKIP, 0 Xid, sin superficies rechazadas; Smooth Motion activado por defecto en las apps Vulkan (240 enviadas, 480 presentadas); la GPU se recupera de un fallo real en una app (PASS 9/9) y en el escritorio (confirmado a ojo por Isaac). CUDA sin repetir.
+**Arranque actual: `reinicio37`** (instalado con `xnvg instalar`; desde el USB, NVIDIA 620.85.02; `k1-results/reinicio37-post/`).
+- **Validado en reinicio37:** 0 Xid; pasan los 9 fallos que la prueba con la VRAM llena daba en reinicio36 (repetición corta); cursor y audio HDMI automático, confirmados por Isaac. Abierto: un fallo de tiempo en la presentación entre dos programas (139,5 ms frente a 150 exigidos, datos correctos).
+- **reinicio36:** instalación con el instalador real; tanda 82 PASS, 0 FAIL, 11 SKIP; prueba corta 77/0/11.
+- **reinicio35:** tanda sin CUDA 82 PASS, 0 FAIL, 11 SKIP, 0 Xid, sin superficies rechazadas; Smooth Motion activado por defecto en las apps Vulkan (240 enviadas, 480 presentadas); la GPU se recupera de un fallo real en una app (PASS 9/9) y en el escritorio (confirmado a ojo por Isaac). CUDA sin repetir.
 - **Fluidez junto al Dock:** confirmada por Isaac en reinicio35. Smooth Motion se nota «un poco» en Minecraft.
 - **Recuperación tras un fallo de GPU (Xid): validada** en reinicio35 con fallo provocado, en una app y en el escritorio.
 - **Validado en reinicio34:** arranque (0 Xid), reposo, rotación con sus clics, Ajustes → Pantallas y HDR, Minecraft (con Smooth Motion, 540 FPS de juego y unos 1100 presentados en un mundo de prueba), Strata, PolyStrata, Ollama, vídeo H.264/HEVC, Vulkan con el cargador estándar y Brave (WebGL2, WebGPU, H.264/HEVC). WindowServer en reposo, 0,5–2,7 % de CPU.
@@ -34,7 +36,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 **Abierto** (no cuenta como validado):
 
-| Punto | Estado (25-dic) |
+| Punto | Estado (27-dic) |
 |---|---|
 | Apps de llama.cpp y Basalt | no abrían en reinicio34; pendientes de repetir |
 | No Man's Sky | se juega con MetalFX Spatial, 0 Xid (reinicio27); en «ultra quality» los FPS bajan demasiado. MetalFX Temporal/DLSS no verificado |
@@ -42,7 +44,8 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
 | Apagado/detach colgado (R1) y timeouts de GSP (R5) | sin causa ni revisión con registros |
 | Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia, relojes ni ventilador, ni app de monitorización |
-| Versión instalable | sin `v0.1.0` publicada; instalador y desinstalador sin prueba completa; opciones solo por `env.txt` y boot-args |
+| Versión instalable | sin `v0.1.0` publicada; el instalador funciona en este Mac, sin probar en un equipo limpio; falta la prueba corta del release |
+| Presentación entre dos programas | una vuelta de 14 espera 139,5 ms y la prueba exige 150; en investigación |
 
 - **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.

@@ -4,6 +4,10 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-27
+
+- reinicio37, instalado con `xnvg instalar`: 0 Xid; pasan los 9 fallos con la VRAM llena de reinicio36; cursor y audio HDMI confirmados. Queda un fallo de tiempo en la presentación entre dos programas. La prueba de 2 horas deja de ser requisito del release.
+
 ## 2026-12-26
 
 - La recuperación tras un fallo de la GPU viene activada también en el escritorio, sin tocar `env.txt`; `xnvg ajustes recuperacion no` la apaga. Entra en el próximo paquete, sin validar aún con una instalación normal.
