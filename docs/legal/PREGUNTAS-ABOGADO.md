@@ -30,3 +30,6 @@ kexts se compilan de los módulos abiertos de NVIDIA (MIT/GPL-2.0). Pedimos resp
 13. `native/ngx` (nuestro, GPL-3.0-only) enlaza de forma estática `libnvsdk_ngx.a` del DLSS SDK. Su licencia (4.e) prohíbe
     usarlo de modo que quede sujeto a una licencia libre. ¿Podemos distribuir ese binario con la excepción del §7, o hay
     que dar a ese módulo otra licencia o compilarlo siempre en el equipo del usuario?
+14. El paquete lleva `VoodooHDA.kext` (BSD, con IOAudioFamily de Apple bajo APSL, incompatible con la GPL) como programa
+    aparte que no enlaza con el nuestro. ¿Es mera agregación? ¿Basta con señalar el commit público como fuente (APSL 2.0
+    §2.3) o debemos alojar una copia nuestra?

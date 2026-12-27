@@ -1,6 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
-# build.sh OUT: VoodooHDA.kext (CloverHackyColor/VoodooHDA, BSD-2-Clause) from a pinned commit, matching ONLY NVIDIA
+# build.sh OUT: VoodooHDA.kext (CloverHackyColor/VoodooHDA, BSD-2-Clause, with Apple IOAudioFamily
+# under the APSL; AVISOS.txt) from a pinned commit, matching ONLY NVIDIA
 # HD Audio functions (HDMI/DisplayPort audio): onboard audio stays with whatever drives it. It carries its own
 # IOAudioFamily code path, so it does not need Apple's AppleHDA (gone in macOS 26). MSI off: an NVIDIA audio function
 # with MSI panicked this Mac (Local APIC receive accept error). Leaves OUT/VoodooHDA.kext, LICENSE and SHA256SUMS.
@@ -24,8 +25,11 @@ K=$(find "$B" -maxdepth 3 -name 'VoodooHDA*.kext' -type d | head -1); [ -n "$K" 
 rm -rf "$OUT/VoodooHDA.kext"; cp -R "$K" "$OUT/VoodooHDA.kext"
 P=$OUT/VoodooHDA.kext/Contents/Info.plist; PB=/usr/libexec/PlistBuddy
 $PB -c 'Delete :IOKitPersonalities' -c 'Add :IOKitPersonalities dict' -c "Merge $H/personality.plist :IOKitPersonalities" "$P"
+# APSL 2.0 2.3: the executable itself says where its source is
+$PB -c 'Delete :NSHumanReadableCopyright' "$P" 2>/dev/null || true
+$PB -c 'Add :NSHumanReadableCopyright string VoodooHDA (BSD) with Apple IOAudioFamily (APSL). Source: github.com/CloverHackyColor/VoodooHDA commit d9e642d033812f2200050d5a67a940e3285bd415' "$P"
 plutil -lint "$P" >/dev/null
-cp "$V/VoodooHDA/LICENSE" "$OUT/LICENSE"
+cat "$H/AVISOS.txt" "$V/VoodooHDA/LICENSE" "$V/VoodooHDA/tranc/License.h" "$X/LICENSES/APSL-2.0.txt" "$X/LICENSES/AppleALC-BSD-3-Clause.txt" > "$OUT/LICENSE"
 (cd "$OUT" && find VoodooHDA.kext -type f | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done > SHA256SUMS)
 E=$($PB -c 'Print :CFBundleExecutable' "$P"); file "$OUT/VoodooHDA.kext/Contents/MacOS/$E"
 echo "VOODOOHDA PASS $E $($PB -c 'Print :CFBundleIdentifier' "$P")"
