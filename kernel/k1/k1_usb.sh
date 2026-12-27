@@ -251,6 +251,22 @@ k1)
     (cd "$NMHDA_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$NMHDA_DIR: NMHDA does not match its SHA256SUMS"
     nmhda_check
   fi
+  for t in $WITHOUT; do   # every boot-arg is checked before the config.plist is touched: a STOP leaves it as it was
+    case " $K1ARGS " in *" $t "*) ;; *) die "--without $t: not a K1 boot-arg ($K1ARGS)";; esac
+    case "$t" in xnvg=1) [ "$K1MODE" = run ] && die "--without xnvg=1: use --inert";; esac
+  done
+  for t in $WITH; do
+    case "$t" in
+      xnvgflr=1) ;;   # D-K25: reset the GPU function after a failed GPU start (K1 only; the gate stays the profile's)
+      xnvgbar1=0x[0-9a-fA-F]*) ;;   # D-K32: resize BAR1 and place it at this address before the RM starts
+      xnvgcons=[012]|xnvgdevmem=0|xnvgrmcons=0) ;;   # bisection after the 7th/8th boots: D-K36 mode, D-K35 off, D-K37
+      xnvgpm=[01]) ;;   # sleep/resume with VRAM kept: on by default since 14-dic (validated K1 13-dic), =0 turns it off
+      xnvg*) die "--with $t: the independent K1 gate's boot-args are set by the profile";;
+      nvga=*) die "--with $t: use --nvga DIR (it injects NVGAControl too)";;
+      -nmhdaoff) [ -n "$NMHDA_DIR" ] || die "--with -nmhdaoff: only with --nmhda";;
+    esac
+    case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
+  done
   backup; first_switch
   put_kext "$KD/XnuNvgRM.kext" com.theformidable.xnu-nvg.NVGRM
   [ -z "$DISPLAY_DIR" ] || put_kext "$DK" com.theformidable.xnu-nvg.NVGDisplay
@@ -263,23 +279,11 @@ k1)
   [ "$K1MODE" = inert ] && { args=$(echo "$args" | sed 's/xnvg=1/xnvg=0/'); name=k1-inert; }
   [ "$K1MODE" = nokext ] && name=k1-nokext
   for t in $WITHOUT; do
-    case " $K1ARGS " in *" $t "*) ;; *) die "--without $t: not a K1 boot-arg ($K1ARGS)";; esac
-    case "$t" in xnvg=1) [ "$K1MODE" = run ] && die "--without xnvg=1: use --inert";; esac
     args=$(echo " $args " | sed "s/ $t / /g; s/^ //; s/ $//"); name="$name-no$(echo "$t" | sed 's/^-//; s/=.*//')"
   done
   [ "$AMFIOFF" = 1 ] && { args="$args amfi_get_out_of_my_way=1 amfi=0x80"; name="$name-amfioff"; }
   [ -n "$NVGA_DIR" ] && { args="$args nvga=1"; name="$name-nvga"; }
   for t in $WITH; do
-    case "$t" in
-      xnvgflr=1) ;;   # D-K25: reset the GPU function after a failed GPU start (K1 only; the gate stays the profile's)
-      xnvgbar1=0x[0-9a-fA-F]*) ;;   # D-K32: resize BAR1 and place it at this address before the RM starts
-      xnvgcons=[012]|xnvgdevmem=0|xnvgrmcons=0) ;;   # bisection after the 7th/8th boots: D-K36 mode, D-K35 off, D-K37
-      xnvgpm=[01]) ;;   # sleep/resume with VRAM kept: on by default since 14-dic (validated K1 13-dic), =0 turns it off
-      xnvg*) die "--with $t: the independent K1 gate's boot-args are set by the profile";;
-      nvga=*) die "--with $t: use --nvga DIR (it injects NVGAControl too)";;
-      -nmhdaoff) [ -n "$NMHDA_DIR" ] || die "--with -nmhdaoff: only with --nmhda";;
-    esac
-    case "$t" in -[a-zA-Z]*|[a-zA-Z]*=*) ;; *) die "--with $t: not a boot-arg";; esac
     args="$args $t"; name="$name-with$(echo "$t" | sed 's/^-//; s/=.*//')"
   done
   if [ -n "$APPLEBARS" ]; then  # D-K31: the K1 boot sees BAR1 as OpenCore leaves it; the UVM value is kept for "uvm"
