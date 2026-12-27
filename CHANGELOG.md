@@ -6,7 +6,9 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 
 ## 2026-12-27
 
-- reinicio37, instalado con `xnvg instalar`: 0 Xid; pasan los 9 fallos con la VRAM llena de reinicio36; cursor y audio HDMI confirmados. Queda un fallo de tiempo en la presentación entre dos programas. La prueba de 2 horas deja de ser requisito del release.
+- reinicio37, instalado con `xnvg instalar`: 0 Xid; pasan los 9 fallos con la VRAM llena de reinicio36; cursor, audio HDMI, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido confirmados. El fallo de tiempo en la presentación entre dos programas era de la prueba.
+- Sin instalar: dos arreglos de Mapas (validados en la GPU) y la guardia contra la congelación de pantalla del 26-dic (sin probar).
+- macOS 26.7.5 arranca sin aceleración; adaptación en curso. Metal 4 escrito, apagado y sin probar. La prueba de 2 horas deja de ser requisito del release.
 
 ## 2026-12-26
 

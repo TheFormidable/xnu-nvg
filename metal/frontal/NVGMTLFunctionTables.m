@@ -11,6 +11,7 @@
 #import "NVGMTLInternal.h"
 #import "NVGMTLRender.h"
 #import <objc/runtime.h>
+#import "NVGMTLMetal4.h"
 
 @interface NVGMTLFunctionHandle : NSObject <MTLFunctionHandle>
 - (instancetype)initWithFunction:(id<MTLFunction>)f ident:(uint64_t)ident;
@@ -28,7 +29,12 @@
 - (MTLFunctionType)functionType { return _f.functionType; }
 - (NSString *)name { return _f.name; }
 - (id<MTLDevice>)device { return _f.device; }
-- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _ident; return r; }
+- (MTLResourceID)gpuResourceID
+{
+    MTLResourceID r; r._impl = _ident;
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindOther, self, r._impl);
+    return r;
+}
 @end
 
 @implementation NVGMTLVisibleFunctionTable {
@@ -54,7 +60,12 @@
 {
     for (NSUInteger k = 0; k < r.length; k++) [self setFunction:h ? h[k] : nil atIndex:r.location + k];
 }
-- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _buffer.gpuAddress; return r; }
+- (MTLResourceID)gpuResourceID
+{
+    MTLResourceID r; r._impl = _buffer.gpuAddress;
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindOther, self, r._impl);
+    return r;
+}
 - (id<MTLDevice>)device { return _buffer.device; }
 - (NSString *)label { return _buffer.label; }
 - (void)setLabel:(NSString *)l { _buffer.label = l; }

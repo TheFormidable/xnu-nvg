@@ -6,6 +6,7 @@
 #import "NVGMetal.h"
 #import "NVGMTLInternal.h"   /* NVGMTLPassDumpNow */
 #import "NVGMTLArguments.h"
+#import "NVGMTLMetal4.h"
 #import "NVGMTLTextures.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -84,7 +85,11 @@ void NVGMTLCompileExclusive(void) { pthread_rwlock_wrlock(&compile_rw); }
 - (id<MTLDevice>)device { return _device; }
 - (NSUInteger)length { return (NSUInteger)_b->length; }
 - (void *)contents { const uint64_t t = NVGMTLPassDumpNow(); if (t) _touched = t; return _b->contents; }
-- (uint64_t)gpuAddress { return _b->address; }
+- (uint64_t)gpuAddress
+{
+    if (NVGMTLMetal4Enabled()) { nvg_buffer_name_address(_b); NVGMTL4NoteBuffer(self, _b->address, _b->length); }
+    return _b->address;
+}
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _b->rid; return r; }
 - (MTLResourceOptions)resourceOptions { return _options; }
 - (MTLStorageMode)storageMode { return (MTLStorageMode)((_options & MTLResourceStorageModeMask) >> MTLResourceStorageModeShift); }
