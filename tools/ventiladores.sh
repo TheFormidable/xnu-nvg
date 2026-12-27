@@ -1,8 +1,27 @@
 #!/bin/bash
 # tools/ventiladores.sh [SEGUNDOS]: registra temperatura, ventilador, P-state, relojes, consumo y quién usa la GPU.
 # Solo lee (NVML de NVIDIA por tools/medicion/nvg_gpu.c; si no arranca, ioreg, sin ventilador). No toca ventiladores
-# ni relojes. Avisa con 65 °C o más y el ventilador a 0 %. Ctrl-C termina. Registro en ~/xnu-nvg-work/ventiladores.
+# ni relojes. Antes guarda lo de las últimas 48 h en *-noche.txt. Avisa con 65 °C o más y el ventilador a 0 %. Ctrl-C termina. Registro en ~/xnu-nvg-work/ventiladores.
 # Todo va dentro de main para poder ejecutarlo con «git show ...:tools/ventiladores.sh | bash».
+# Lo que quedó de las últimas 48 h (solo lectura): cerrojo de GPU, pruebas, pantalla, Xid e informes de consumo.
+noche() {
+  local w=$HOME/xnu-nvg-work
+  echo "== cerrojo de GPU"; ls -ld "$w/.gpu-lock" 2>/dev/null && cat "$w/.gpu-lock/owner" 2>/dev/null
+  echo "== arranques y apagados"; { last reboot; last shutdown; } 2>/dev/null | head -8
+  echo "== procesos nuestros vivos"; ps -Ao pid,lstart,etime,pcpu,command | grep -E 'xnu-nvg|xnvg|nvg[-_]' | grep -vE 'grep|ventiladores'
+  echo "== ficheros tocados (nuevos primero)"
+  find "$w" -type f -mtime -2 ! -path '*/ventiladores/*' -exec ls -lt {} + 2>/dev/null | head -40
+  echo "== temperaturas más altas anotadas en esos ficheros (grados, fichero)"
+  find "$w" -type f -mtime -2 -size -50M ! -path '*/ventiladores/*' \
+    -exec grep -IHoE '"Temperature\(C\)"=[0-9]+|"temp_c":[0-9]+|temp=[0-9]+C' {} + 2>/dev/null |
+    sed -E 's/^(.*):[^:]*[^0-9]([0-9]+)C?$/\2 \1/' | sort -rn | head -3
+  echo "== pantalla y energía"; pmset -g log 2>/dev/null | grep -E 'Display is turned|Entering Sleep|Wake from|DarkWake' | tail -30
+  echo "== informes de consumo, cuelgue o caída"
+  find /Library/Logs/DiagnosticReports "$HOME/Library/Logs/DiagnosticReports" -type f -mtime -2 -exec ls -lt {} + 2>/dev/null |
+    head -20
+  echo "== registro del sistema (Xid, parada de presentación, térmico)"
+  log show --last 48h --style compact --predicate 'eventMessage CONTAINS "Xid" OR eventMessage CONTAINS "present stall" OR eventMessage CONTAINS "Display not ready" OR eventMessage CONTAINS[c] "thermal pressure"' 2>/dev/null | tail -60
+}
 main() {
   local every=${1:-5} g=${NVG_GPU:-$HOME/xnu-nvg-work/medicion/bin/nvg-gpu} dir=$HOME/xnu-nvg-work/ventiladores
   local f j temp fan p gr mem mw use why line i=0 warn
@@ -13,6 +32,10 @@ main() {
   out() { printf '%s\n' "$*"; printf '%s\n' "$*" >>"$f"; }
   num() { printf '%s' "$j" | sed -n "s/.*\"$1\":\(-*[0-9][0-9]*\).*/\1/p"; }
   out "# macOS $(sw_vers -productVersion 2>/dev/null) $(sw_vers -buildVersion 2>/dev/null); registro: $f"
+  if [ -z "${NVG_SIN_NOCHE:-}" ]; then
+    echo "Recogiendo lo de las últimas 48 h (puede tardar unos minutos)..."
+    noche </dev/null >"${f%.log}-noche.txt" 2>&1; out "# últimas 48 h: ${f%.log}-noche.txt"
+  fi
   while :; do
     j=""; [ -x "$g" ] && j=$("$g" -j </dev/null 2>/dev/null)
     if [ -n "$j" ]; then
