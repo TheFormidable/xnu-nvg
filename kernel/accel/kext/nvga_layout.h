@@ -73,6 +73,36 @@ struct nvga_layout_check {
     const char *const *names;        // by symbol index, for the refusal
 };
 
+// The bytes of Apple's code that show a raw offset NVGA uses: Y(function, window, bytes, length, what) of
+// NVGA_WITNESS_ROWS (kext/gen/witness_<build>.h, tools/gen_witness.py).
+struct nvga_witness {
+    unsigned short fn, window;       // which function, and how many of its bytes hold the needed ones
+    const char *need;
+    unsigned short len;
+    const char *what;
+};
+
+// nullptr when every witness is in its function; else the first one that is not. fns[i] is the address the kernel gave
+// function i. Nothing outside [fn, fn + window) is read.
+static inline const char *nvga_witness_missing(const struct nvga_witness *rows, unsigned n_rows,
+                                               const unsigned char *const *fns)
+{
+    for (unsigned i = 0; i < n_rows; i++) {
+        const struct nvga_witness *w = &rows[i];
+        const unsigned char *f = fns[w->fn];
+        bool found = false;
+        for (unsigned at = 0; f && w->len && at + w->len <= w->window && !found; at++) {
+            unsigned j = 0;
+            while (j < w->len && f[at + j] == (unsigned char) w->need[j])
+                j++;
+            found = j == w->len;
+        }
+        if (!found)
+            return w->what;
+    }
+    return nullptr;
+}
+
 struct nvga_layout_result {
     NvLayoutState state;      // kNvLayoutOk or kNvLayoutRefused, nothing else
     struct nvga_layout_slots slots;
@@ -184,6 +214,9 @@ static inline NvLayoutState nvga_layout_decide(struct nvga_layout_result *r, con
 class IOService;
 namespace nvgak {
 bool layout_allows(IOService *provider);
+// After layout_allows: nullptr when everything NVGA takes from the table was compared with the running kernel (class
+// sizes, vtable slots and every raw offset's witness), so another build than the table's may load; else why not.
+const char *layout_unproven();
 // the verdict text of this boot ("not run" before the first probe), for the accelerator's own property at start
 const char *layout_text();
 }

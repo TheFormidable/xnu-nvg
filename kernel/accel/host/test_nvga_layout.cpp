@@ -255,6 +255,23 @@ int main(void)
     T("calibrated, and a size that differs: the size is what is said", decide("25G999") == kNvLayoutRefused &&
       !r.verified && strstr(r.text, rows[20].name));
 
+    /* the witnesses of the raw offsets: bytes of Apple's functions */
+    {
+        static const unsigned char f0[] = { 0x55, 0x48, 0x8b, 0x97, 0xe0, 0x00, 0x00, 0x00, 0xc3 };
+        static const unsigned char f1[] = { 0x55, 0x80, 0x7f, 0x14, 0xc0, 0xc3 };
+        static const unsigned char moved[] = { 0x55, 0x48, 0x8b, 0x97, 0xe8, 0x00, 0x00, 0x00, 0xc3 };
+        static const nvga_witness w[] = { { 0, 9, "\x48\x8b\x97\xe0\x00\x00\x00", 7, "resource +0xe0" },
+                                          { 1, 6, "\x80\x7f\x14\xc0", 4, "resource +0x14" } };
+        const unsigned char *ok[] = { f0, f1 }, *bad[] = { moved, f1 }, *none[] = { f0, nullptr };
+        T("witnesses: every needed instruction is there", !nvga_witness_missing(w, 2, ok));
+        const char *m = nvga_witness_missing(w, 2, bad);
+        T("a field moved, same class size: named", m && !strcmp(m, "resource +0xe0"));
+        m = nvga_witness_missing(w, 2, none);
+        T("a function that is not there: named", m && !strcmp(m, "resource +0x14"));
+        static const nvga_witness cut[] = { { 0, 7, "\x48\x8b\x97\xe0\x00\x00\x00", 7, "outside the window" } };
+        T("nothing past the window counts", nvga_witness_missing(cut, 1, ok) != nullptr);
+    }
+
     printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;
 }
