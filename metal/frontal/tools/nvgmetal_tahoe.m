@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The texture SkyLight/CoreAnimation ask for on a buffer that holds only level 0, with a mipmapped descriptor
-// (-newTiledTextureWithDescriptor:offset:bytesPerRow:; WindowServer on macOS 26: BGRA8, 144x144, 8 levels, ShaderRead).
-// Every level must read back with the average of level 0. Against a built bundle, nothing installed:
-//   clang -fobjc-arc nvgmetal_tiled_mips.m -framework Foundation -framework Metal -framework IOKit -o tiled_mips
-//   ./tiled_mips NVGMetal.bundle
+// What failed on macOS 26.7.5, against a built (or the installed) bundle, nothing installed:
+//   mips: the texture SkyLight/CoreAnimation ask for on a buffer that holds only level 0, with a mipmapped descriptor
+//         (-newTiledTextureWithDescriptor:offset:bytesPerRow:; BGRA8, 144x144, 8 levels, ShaderRead)
+//   names: a kernel whose name passes 255 characters (CoreImage's stitched kernels)
+//   sync: -addSynchronizationNotification: / -executeSynchronizationNotifications: (MetalFX)
+//   clang -fobjc-arc nvgmetal_tahoe.m -framework Foundation -framework Metal -framework IOKit -o tahoe
+//   ./tahoe NVGMetal.bundle
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <IOKit/IOKitLib.h>
@@ -14,6 +16,8 @@
 #include <unistd.h>
 
 @interface NSObject (NvgTiled)
+- (void)addSynchronizationNotification:(BOOL (^)(id<MTLCommandBuffer>, const void *))block;
+- (void)executeSynchronizationNotifications:(int)type;
 - (instancetype)initWithAcceleratorPort:(io_service_t)port;
 - (id<MTLTexture>)newTiledTextureWithDescriptor:(MTLTextureDescriptor *)d offset:(NSUInteger)offset bytesPerRow:(NSUInteger)row;
 @end
@@ -67,6 +71,50 @@ static int one(id<MTLDevice> d, unsigned k, NSUInteger w, NSUInteger h)
     return bad;
 }
 
+static int long_name(id<MTLDevice> d)
+{
+    NSMutableString *name = [NSMutableString stringWithString:@"ci_"];
+    while (name.length < 335) [name appendString:@"affine_premul_"];
+    NSString *src = [NSString stringWithFormat:@"kernel void %@(device uint *o [[buffer(0)]], uint i [[thread_position_in_grid]]) { o[i] = i * 3 + 1; }", name];
+    NSError *e = nil;
+    id<MTLLibrary> lib = [d newLibraryWithSource:src options:nil error:&e];
+    id<MTLFunction> f = [lib newFunctionWithName:name];
+    id<MTLComputePipelineState> p = f ? [d newComputePipelineStateWithFunction:f error:&e] : nil;
+    id<MTLBuffer> out = [d newBufferWithLength:64 * 4 options:MTLResourceStorageModeShared];
+    id<MTLCommandBuffer> cb = [[d newCommandQueue] commandBuffer];
+    id<MTLComputeCommandEncoder> c = [cb computeCommandEncoder];
+    if (p) {
+        [c setComputePipelineState:p];
+        [c setBuffer:out offset:0 atIndex:0];
+        [c dispatchThreads:MTLSizeMake(64, 1, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+    }
+    [c endEncoding];
+    [cb commit];
+    [cb waitUntilCompleted];
+    const int ok = p && ((uint32_t *)out.contents)[63] == 63 * 3 + 1;
+    printf("%s name of %lu characters%s%s\n", ok ? "PASS" : "FAIL", name.length, ok ? "" : ": ", ok ? "" : e.localizedDescription.UTF8String ?: "wrong result");
+    return !ok;
+}
+
+static int sync_notifications(id<MTLDevice> d)
+{
+    typedef struct { int type; } Info;
+    id cb = [[d newCommandQueue] commandBuffer];
+    if (![cb respondsToSelector:@selector(addSynchronizationNotification:)] ||
+        ![cb respondsToSelector:@selector(executeSynchronizationNotifications:)]) { printf("FAIL synchronization selectors missing\n"); return 1; }
+    __block int keeps = 0, ends = 0, last = -1;
+    [cb addSynchronizationNotification:^BOOL(id<MTLCommandBuffer> b, const void *info) { keeps++; last = ((const Info *)info)->type; return NO; }];
+    [cb addSynchronizationNotification:^BOOL(id<MTLCommandBuffer> b, const void *info) { ends++; return YES; }];
+    [cb executeSynchronizationNotifications:0];
+    [cb executeSynchronizationNotifications:0];
+    [(id<MTLCommandBuffer>)cb commit];
+    [(id<MTLCommandBuffer>)cb waitUntilCompleted];
+    [cb executeSynchronizationNotifications:0];   /* the commit ended them all */
+    const int ok = keeps == 3 && ends == 1 && last == 2;
+    printf("%s synchronization notifications (kept %d, ended %d, last type %d)\n", ok ? "PASS" : "FAIL", keeps, ends, last);
+    return !ok;
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -82,7 +130,9 @@ int main(int argc, char **argv)
         if (!d) { printf("FAIL the device was refused\n"); return 1; }
         int bad = one(d, 0, 144, 144);   /* the case seen */
         for (unsigned k = 0; k < sizeof kFormats / sizeof kFormats[0]; k++) bad += one(d, k, k ? 128 : 63, k ? 128 : 31);
-        printf("NVGMETAL_TILED_MIPS %s\n", bad ? "FAIL" : "PASS");
+        bad += long_name(d);
+        bad += sync_notifications(d);
+        printf("NVGMETAL_TAHOE %s\n", bad ? "FAIL" : "PASS");
         return bad != 0;
     }
 }
