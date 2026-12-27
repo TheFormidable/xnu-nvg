@@ -36,10 +36,13 @@ R=$HOME/xnu-nvg-motores/xnu-nvg
 reposo_ok() { grep -aq CUDA_DISABLE_PERF_BOOST "$R/build/libnvg_vulkan.dylib" 2>/dev/null; }
 if [ ! -e "$R/build/libcuda.dylib" ]; then echo "  SKIP: CUDA no está preparado (tools/xnvg cuda lo instala ya con el modo reposo)"
 elif reposo_ok; then echo "  ya lo lleva"
-elif cp -Rp "$R/build" "$R.build-antes-$(date +%Y%m%d-%H%M%S)"; then
-  NVG_CUDA_REBUILD=1 bash "$X/tools/xnvg" cuda > "$O/cuda-prep.log" 2>&1
-  if reposo_ok; then echo "  hecho: cierra y vuelve a abrir tus motores de IA"
-  else echo "  FALLÓ (mira $O/cuda-prep.log): tus motores siguen sin modo reposo"; fi
+elif B=$R.build-antes-$(date +%Y%m%d-%H%M%S); cp -Rp "$R/build" "$B"; then
+  # NVG_BUILD_ONLY: the runtime's own NVML test dies on this Mac (SIGILL) and would stop the build half way
+  if NVG_BUILD_ONLY=1 NVG_CUDA_REBUILD=1 bash "$X/tools/xnvg" cuda > "$O/cuda-prep.log" 2>&1 && reposo_ok; then
+    echo "  hecho: cierra y vuelve a abrir tus motores de IA"
+  elif mv "$R/build" "$B.fallido" && mv "$B" "$R/build"; then
+    echo "  FALLÓ (mira $O/cuda-prep.log): CUDA queda como estaba, sin modo reposo"
+  else echo "  FALLÓ y no pude devolver la copia: está en $B"; fi
 else echo "  FALLÓ: no pude guardar la copia de $R/build; no toco CUDA"; fi
 
 paso "2/6 menú del Dock, primer clic derecho (reinicia el Dock), y comprobación básica"
