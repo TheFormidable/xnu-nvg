@@ -60,7 +60,10 @@ colecciones() {   # the collections the install would build, test only (root: km
   sudo kernel/nvgfb/mac/aux_nvgfb.sh check "$1/nvgfb/NVGFramebuffer.kext" || die "$1: la colección con NVGFramebuffer no enlaza; no se instaló nada"
 }
 probar() {
-  local n
+  local n d v   # check_paquete resolves NMHDA's Lilu against the OpenCore of the stick
+  d=$(diskutil list external physical | awk '/EFI|NO NAME/{print $NF; exit}'); [ -n "$d" ] || die "no veo la USB"
+  diskutil mount "$d" >/dev/null || die "no monta la USB"
+  v=$(diskutil info "$d" | sed -n 's/^ *Mount Point: *//p'); export NVG_EXTRA_KEXTS="$v/EFI/OC/Kexts"
   for n in "$1" "$2"; do
     (cd build/$n-usb && shasum -a 256 -c SHA256SUMS >/dev/null) || die "build/$n-usb no coincide con su SHA256SUMS"
     bash tools/check_paquete.sh build/$n-usb || die "$n no pasa check_paquete"
