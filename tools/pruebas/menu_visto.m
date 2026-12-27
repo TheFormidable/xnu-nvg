@@ -13,7 +13,7 @@
 #define SECONDS 240
 static int gw, gh;                                    /* grid size */
 static uint8_t *last, *base;                          /* green channel of the latest frame / of the frame at the click */
-static int have, measuring, x0, x1, y0, y1;           /* region above the clicked icon, in grid cells */
+static int have, measuring, rx0, rx1, ry0, ry1;           /* region above the clicked icon, in grid cells */
 static uint64_t t0, tfirst, tlast;                    /* mach time: click, menu first seen, last change */
 static mach_timebase_info_data_t tb;
 static double ms(uint64_t a, uint64_t b) { return (double)(b - a) * tb.numer / tb.denom / 1e6; }
@@ -37,7 +37,7 @@ static double ms(uint64_t a, uint64_t b) { return (double)(b - a) * tb.numer / t
     for (int y = 0; y < gh; y++)
         for (int x = 0; x < gw; x++) {
             uint8_t v = p[(size_t)y * STEP * bpr + (size_t)x * STEP * 4 + 1];
-            if (measuring && x >= x0 && x < x1 && y >= y0 && y < y1) {
+            if (measuring && x >= rx0 && x < rx1 && y >= ry0 && y < ry1) {
                 n++;
                 from_base += abs(v - base[y * gw + x]) > 12;
                 from_last += abs(v - last[y * gw + x]) > 12;
@@ -126,8 +126,8 @@ int main(void) {
             dispatch_sync(q, ^{
                 if (!have) return;
                 memcpy(base, last, (size_t)gw * gh);
-                x0 = MAX(0, ((int)at.x - 180) / STEP); x1 = MIN(gw, ((int)at.x + 180) / STEP);
-                y0 = MAX(0, (H - 600) / STEP); y1 = (H - 140) / STEP;          /* above the icon's name tag */
+                rx0 = MAX(0, ((int)at.x - 180) / STEP); rx1 = MIN(gw, ((int)at.x + 180) / STEP);
+                ry0 = MAX(0, (H - 600) / STEP); ry1 = (H - 140) / STEP;          /* above the icon's name tag */
                 t0 = click; tfirst = tlast = 0; measuring = 1;
             });
             if (!measuring) continue;
