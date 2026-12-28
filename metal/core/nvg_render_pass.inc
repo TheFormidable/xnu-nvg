@@ -74,7 +74,12 @@ static int att_setup(struct rcmd *x, const struct nvg_render_attachment *a, stru
     o->res = rt;
     if (nvg_texture_pin) nvg_texture_pin(x->c, rt);
     o->res_view = nvg_texture_attachment_view(d, rt, a->resolve_level, rb, layers);
-    if (!o->res_view) REFUSE("%s attachment: no view of the resolve texture", kn[kind]);
+    o->res_level = a->resolve_level; o->res_slice = rb;
+    /* No view: the texture does not declare RenderTarget, so its image has no attachment usage. Metal resolves into it
+     * all the same (MapsUI, macOS 26): a colour resolve goes through a stand-in (standins_begin). */
+    if (!o->res_view && (kind || layers > 1))
+        REFUSE("%s attachment: no view of the resolve texture (usage 0x%x, level %u, slice %u)", kn[kind], rt->desc.usage,
+               a->resolve_level, rb);
     if (kind == 0) {
         if (f.integer) REFUSE("color attachment: %s is an integer format, which Metal does not resolve", f.name);
         o->mode = VK_RESOLVE_MODE_AVERAGE_BIT;
@@ -139,11 +144,6 @@ static struct nvg_texture *standin_make(struct rcmd *x, uint32_t pixel_format, u
     x->standins[x->nstandins++] = (struct standin){ n, x->pass };
     return n;
 }
-static struct nvg_texture *standin_get(struct rcmd *x, const struct nvg_texture *t)
-{
-    return standin_make(x, t->desc.pixel_format, t->desc.width, t->desc.height);
-}
-
 /* Depth and stencil in different textures (Depth32Float + Stencil8, which Metal allows): Vulkan renders both from one image,
  * so the pass draws to a Depth32Float_Stencil8 stand-in of the attachments' size; each aspect is copied in when its
  * attachment loads and back when it stores, so both textures end as Metal leaves them. */
@@ -187,10 +187,11 @@ static int split_ds_begin(struct rcmd *x, const struct nvg_render_pass_desc *p, 
 }
 
 static int standin_swap(struct rcmd *x, struct nvg_texture **tex, VkImageView *view, struct nvg_hz_use *use,
-                        struct nvg_texture **linear)
+                        struct nvg_texture **linear, uint32_t level)
 {
     x->standin_why[0] = 0;
-    struct nvg_texture *s = standin_get(x, *tex);
+    struct nvg_texture *s = standin_make(x, (*tex)->desc.pixel_format, lvl_dim((*tex)->desc.width, level),
+                                         lvl_dim((*tex)->desc.height, level));
     if (!s) return -1;
     VkImageView v = nvg_texture_attachment_view(x->c->d, s, 0, 0, 1);
     if (!v) { snprintf(x->standin_why, sizeof x->standin_why, "no attachment view of the stand-in"); return -1; }
@@ -205,7 +206,11 @@ static int standin_swap(struct rcmd *x, struct nvg_texture **tex, VkImageView *v
  * and back at the end if it stores. */
 static int standins_begin(struct rcmd *x, char *why, size_t why_len)
 {
-    if (!nvg_texture_is_linear || !nvg_texture_create || !nvg_blit_copy_texture) return 0;
+    if (!nvg_texture_is_linear || !nvg_texture_create || !nvg_blit_copy_texture) {
+        for (uint32_t i = 0; i < x->ncolor; i++)
+            if (x->color[i].res && !x->color[i].res_view) REFUSE("color attachment %u: no view of the resolve texture", i);
+        return 0;
+    }
     int beside = x->depth.tex != NULL || x->stencil.tex != NULL;
     for (uint32_t i = 0; i < x->ncolor; i++)
         if (x->color[i].tex && !nvg_texture_is_linear(x->color[i].tex)) beside = 1;
@@ -213,11 +218,12 @@ static int standins_begin(struct rcmd *x, char *why, size_t why_len)
     for (uint32_t i = 0; i < x->ncolor; i++) {
         struct att *a = &x->color[i];
         if (!a->tex) continue;
-        if (beside && nvg_texture_is_linear(a->tex) && standin_swap(x, &a->tex, &a->view, &a->use, &a->linear))
+        if (beside && nvg_texture_is_linear(a->tex) && standin_swap(x, &a->tex, &a->view, &a->use, &a->linear, 0))
             REFUSE("color attachment %u: no optimal stand-in for the linear texture (%ux%u, pixel format %u): %s", i,
                    a->tex->desc.width, a->tex->desc.height, a->tex->desc.pixel_format, x->standin_why);
-        if (a->res && nvg_texture_is_linear(a->res) && standin_swap(x, &a->res, &a->res_view, &a->res_use, &a->res_linear))
-            REFUSE("color attachment %u: no optimal stand-in for the linear resolve texture: %s", i, x->standin_why);
+        if (a->res && (!a->res_view || nvg_texture_is_linear(a->res)) &&
+            standin_swap(x, &a->res, &a->res_view, &a->res_use, &a->res_linear, a->res_level))
+            REFUSE("color attachment %u: no optimal stand-in for the resolve texture: %s", i, x->standin_why);
     }
     return 0;
 }
@@ -707,8 +713,11 @@ static void segment_end(struct rcmd *x, int last)
         const uint32_t origin[3] = { 0, 0, 0 }, size[3] = { x->extent.width, x->extent.height, 1 };
         if (a->linear && (a->store == NVG_STORE_STORE || a->store == NVG_STORE_STORE_AND_RESOLVE || a->store == NVG_STORE_UNKNOWN))
             nvg_blit_copy_texture(c, a->tex, 0, 0, origin, size, a->linear, 0, 0, origin);
-        if (a->res_linear && resolves(a))
-            nvg_blit_copy_texture(c, a->res, 0, 0, origin, size, a->res_linear, 0, 0, origin);
+        if (a->res_linear && resolves(a)) {
+            const int deep = a->res_linear->desc.type == NVG_TEX_3D;
+            const uint32_t to[3] = { 0, 0, deep ? a->res_slice : 0 };
+            nvg_blit_copy_texture(c, a->res, 0, 0, origin, size, a->res_linear, deep ? 0 : a->res_slice, a->res_level, to);
+        }
     }
     for (int k = 0; last && k < 2; k++) {   /* and each aspect the pass stores goes back to its own texture */
         const struct att *a = k ? &x->stencil : &x->depth;
