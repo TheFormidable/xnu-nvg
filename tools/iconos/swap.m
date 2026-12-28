@@ -13,8 +13,9 @@ static id<MTLDevice> altDevice(void) {
     });
     return d;
 }
-static id<MTLDevice> myCreate(void) { return altDevice(); }
-static NSArray *myCopyAll(void) { return [[NSArray alloc] initWithObjects:altDevice(), nil]; }
+/* both replace functions that return a retained object: without the attribute every caller over-releases the device */
+static __attribute__((ns_returns_retained)) id<MTLDevice> myCreate(void) { return altDevice(); }
+static __attribute__((ns_returns_retained)) NSArray *myCopyAll(void) { return [[NSArray alloc] initWithObjects:altDevice(), nil]; }
 __attribute__((used, section("__DATA,__interpose"))) static struct { const void *r, *o; } in[] = {
     { (const void *)myCreate, (const void *)MTLCreateSystemDefaultDevice },
     { (const void *)myCopyAll, (const void *)MTLCopyAllDevices },
