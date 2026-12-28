@@ -293,6 +293,10 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
       // a linked function is called, not an entry of its own: its stage metadata stays behind
       for (const char *st : {"air.kernel", "air.vertex", "air.fragment", "air.mesh", "air.object", "air.intersection", "air.visible"})
         if (NamedMDNode *nm = L->getNamedMetadata(st)) L->eraseNamedMetadata(nm);
+      /* its "keep these" lists too: linked in, they would name functions LinkOnlyNeeded leaves behind (internal ones
+       * become declarations the verifier refuses; Apple's stitching libraries list such functions) */
+      for (const char *keep : {"llvm.used", "llvm.compiler.used"})
+        if (GlobalVariable *g = L->getNamedGlobal(keep)) g->eraseFromParent();
       L->setDataLayout(M->getDataLayout()); L->setTargetTriple(M->getTargetTriple());
       if (Linker::linkModules(*M, std::move(L), Linker::LinkOnlyNeeded)) fail("link", "linked function " + std::to_string(i) + ": link failed");
     }

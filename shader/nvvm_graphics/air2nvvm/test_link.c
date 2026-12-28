@@ -25,6 +25,6 @@ int main(int argc, char **argv) {
     }
     const char *opts[] = { "--entry", argv[3], "--link-auto", "--heap-index", "raw" };
     struct air2nvvm_out o = {0};
-    if (air2nvvm_translate(bc, len, 5, opts, &o) != AIR2NVVM_OK) { fprintf(stderr, "translate refused\n"); return 1; }
+    if (air2nvvm_translate(bc, len, 5, opts, &o) != AIR2NVVM_OK) { fprintf(stderr, "translate refused: %s\n", o.error ? o.error : "?"); return 1; }
     return 0;
 }

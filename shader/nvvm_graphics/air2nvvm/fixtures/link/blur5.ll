@@ -6,9 +6,15 @@ target triple = "air64_v28-apple-macosx26.0.0"
 %struct.Layer = type { %"struct.metal::texture2d", [5 x <2 x float>] }
 %"struct.metal::texture2d" = type { ptr addrspace(1) }
 
+; as Apple's stitching libraries do: a list that keeps internal functions no caller needs
+@llvm.compiler.used = appending global [1 x ptr] [ptr @kept_only_by_the_list], section "llvm.metadata"
 @__air_sampler_state = internal addrspace(2) constant [2 x i64] [i64 34901797601020489, i64 0], align 8
 
 ; Function Attrs: convergent nofree nounwind memory(read)
+define internal i32 @kept_only_by_the_list(i32 %0) {
+  ret i32 %0
+}
+
 define <4 x float> @blur5(<2 x float> %0, ptr addrspace(1) %1, ptr addrspace(2) nocapture readonly %2) local_unnamed_addr #0 {
   %4 = alloca %struct.Layer, align 8
   %handle = getelementptr inbounds %struct.Layer, ptr %4, i64 0, i32 0, i32 0
