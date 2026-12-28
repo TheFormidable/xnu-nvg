@@ -204,7 +204,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 
 **5. Vulkan para apps de terceros** (parte del driver; `xnvg` lo instala solo, y en la instalación pieza a pieza es `sudo tools/vulkan-apps.sh --install`; no toca NVGMetal ni WindowServer). Instala el ICD de NVIDIA para el loader de Khronos y redirige el MoltenVK que traen las apps (Minecraft, SDL) a ese loader. Smooth Motion (un fotograma generado entre cada dos) queda activado para esas apps Vulkan (añade latencia; el escritorio no lo usa); `--smooth off` lo apaga y `NVPRESENT_ENABLE_SMOOTH_MOTION=0` solo en una app. Afecta a las apps que se abran después. `--status` muestra el estado y `--remove` lo quita.
 
-**6. CUDA** (parte del driver; hoy sus bibliotecas y compilador se instalan aparte con `xnvg cuda`, pendiente de integrar en la instalación):
+**6. CUDA** (parte del driver; el instalador `xnvg` lo deja de serie desde `ff605cd3`, aún sin probar en el Mac; a mano):
 - `tools/cuda-toolkit.sh` descarga cudart, NVRTC y cuBLAS de CUDA 12.9 (wheels oficiales de NVIDIA en PyPI, con SHA-256) junto al driver.
 - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y sus hermanas.
 - `tools/cuda-llama.sh deps|build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.

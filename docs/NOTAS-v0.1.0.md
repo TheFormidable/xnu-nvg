@@ -42,22 +42,24 @@ El paquete no lleva nada de NVIDIA: el instalador baja el `.run` oficial (o usa 
 saca de él bibliotecas y firmware. Al instalar aceptas la licencia de NVIDIA. AMFI queda encendido: se crea una clave
 de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
 
-## Lo que hoy se instala aparte (pendiente de integrar)
+## Qué se instala
 
-Todo forma parte del driver: nada debe ser opcional. Hoy el instalador todavía pregunta por esto (por defecto, no).
+CUDA y HDR10 van de serie; la única pregunta es aceptar las licencias de NVIDIA (`xnvg licencias`; sin terminal,
+`XNVG_ACEPTO=si`). Hacen falta las Command Line Tools y 20 GB libres. HiDPI y Safari, sin verificar, quedan apagados.
+Este instalador aún no se ha probado en el Mac.
 
 | Componente | Qué hace | Estado | Sin terminal / después |
 |---|---|---|---|
-| CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | `xnvg cuda` |
+| CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | De serie; repetir: `xnvg cuda` |
 | HiDPI | `boot-args` de la USB; solo si el monitor lo admite | **Sin validar** | `XNVG_HIDPI=si` |
-| HDR10 | `boot-args` de la USB y ajuste del monitor | Validado en la RTX 5050 (reinicio34) | `XNVG_HDR=si` |
+| HDR10 | `boot-args` de la USB y ajuste del monitor | Validado en la RTX 5050 (reinicio34) | De serie; apagar: `XNVG_HDR=no` |
 | Safari (WebGL/WebGPU) | Copia de NVGMetal en Preboot; solo se ofrece con la protección de archivos de SIP apagada | **Experimental, sin validar** | `XNVG_SAFARI=si` |
 
 Vienen activados: audio HDMI (desde el siguiente inicio de sesión), Smooth Motion en apps Vulkan y recuperación de GPU
 (`xnvg ajustes recuperacion no` la apaga). El dibujo acelerado de WebKit queda apagado para tu usuario (rodeo de cuadros
 negros); `volver` y `quitar` lo reponen.
 
-El `.pkg` no puede preguntar: instala solo el driver; luego `xnvg cuda`.
+El `.pkg` pide «Acepto» para las licencias de NVIDIA.
 
 Pasos que el instalador no puede hacer: crear la USB de OpenCore de tu placa, tocar la BIOS o elegir la USB con F12,
 aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y apagar SIP (desde Recuperación).
