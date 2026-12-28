@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* GPU probe of NVGMetal's emulated motion blur (nvg_rt.h: NVG_AS_GEOM_MOTION_TRIANGLES, mathlib/motion_rt.c): keyframed
  * triangles traced at several times must give what a static structure built at the interpolated positions gives
- * (distance, barycentrics, facing, primitive, geometry), which the hardware intersects. Usage:
+ * (distance, barycentrics, facing, primitive, geometry), which the hardware intersects; moving curves against static
+ * curves the same way; moving bounding boxes through an intersection function that reads the ray's time. Usage:
  *   nvgmetal_motion [NVGMetal.bundle]   (none: the installed device) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -32,6 +33,12 @@ struct out_hit { uint32_t type; float distance, u, v; uint32_t front, prim, geom
     "  o[i].u = t ? h.triangle_barycentric_coord.x : 0.0f; o[i].v = t ? h.triangle_barycentric_coord.y : 0.0f;\n" \
     "  o[i].front = t && h.triangle_front_facing ? 1u : 0u;\n"                                           \
     "  o[i].prim = t ? h.primitive_id : 0u; o[i].geom = t ? h.geometry_id : 0u; o[i].pad = 0u; }\n"
+#define CURVE_BODY(intersect)                                                                             \
+    "  ray r(float3(in[i].ox, in[i].oy, in[i].oz), float3(0.0f, 0.0f, in[i].dz), 0.001f, 20.0f);\n"      \
+    "  auto h = " intersect ";\n"                                                                         \
+    "  bool t = h.type == intersection_type::curve;\n"                                                   \
+    "  o[i].type = uint(h.type); o[i].distance = t ? h.distance : 0.0f; o[i].u = t ? h.curve_parameter : 0.0f;\n" \
+    "  o[i].v = 0.0f; o[i].front = 0u; o[i].prim = t ? h.primitive_id : 0u; o[i].geom = 0u; o[i].pad = 0u; }\n"
 #define ARGS(as) "(" as " a [[buffer(0)]], const device In *in [[buffer(1)]], device Out *o [[buffer(2)]], constant uint &mode [[buffer(3)]], uint i [[thread_position_in_grid]]) {\n"
 
 static NSString *const source = @
@@ -48,7 +55,21 @@ static NSString *const source = @
     "kernel void still_inst" ARGS("instance_acceleration_structure")
     "  intersector<triangle_data, instancing> s;\n" KERNEL_BODY("s.intersect(r, a)")
     "kernel void move_inst" ARGS("acceleration_structure<instancing, primitive_motion>")
-    "  intersector<triangle_data, instancing, primitive_motion> s;\n" KERNEL_BODY("s.intersect(r, a, 0xffu, in[i].time)");
+    "  intersector<triangle_data, instancing, primitive_motion> s;\n" KERNEL_BODY("s.intersect(r, a, 0xffu, in[i].time)")
+    "kernel void still_curve" ARGS("primitive_acceleration_structure")
+    "  intersector<curve_data> s; s.assume_geometry_type(geometry_type::curve);\n" CURVE_BODY("s.intersect(r, a)")
+    "kernel void move_curve" ARGS("acceleration_structure<primitive_motion>")
+    "  intersector<curve_data, primitive_motion> s; s.assume_geometry_type(geometry_type::curve);\n" CURVE_BODY("s.intersect(r, a, in[i].time)")
+    "struct Accept { bool accept [[accept_intersection]]; float distance [[distance]]; };\n"
+    /* a unit square at z = 0 whose left edge is at 4 * time: the function reads the time the ray was cast with */
+    "[[intersection(bounding_box, primitive_motion)]] Accept square(float3 o [[origin]], float3 d [[direction]], float time [[time]]) {\n"
+    "  const float x = 4.0f * clamp(time, 0.0f, 1.0f), t = -o.z / d.z; const float3 p = o + d * t;\n"
+    "  Accept r; r.accept = p.x >= x && p.x <= x + 1.0f && p.y >= 0.0f && p.y <= 1.0f; r.distance = t; return r; }\n"
+    "kernel void move_box(acceleration_structure<primitive_motion> a [[buffer(0)]], const device In *in [[buffer(1)]], device Out *o [[buffer(2)]],\n"
+    "                     intersection_function_table<primitive_motion> f [[buffer(4)]], uint i [[thread_position_in_grid]]) {\n"
+    "  ray r(float3(in[i].ox, in[i].oy, in[i].oz), float3(0.0f, 0.0f, in[i].dz), 0.001f, 20.0f);\n"
+    "  intersector<primitive_motion> s; auto h = s.intersect(r, a, in[i].time, f);\n"
+    "  o[i].type = uint(h.type); o[i].distance = h.type == intersection_type::bounding_box ? h.distance : 0.0f; }\n";
 
 /* geometry 0: a quad (2 triangles, uint16 indices) at keyframes x = 0, 2, 4 and z = 0, 0, -1; geometry 1: one triangle
  * (half3, no indices) at x = 10 that turns about its first vertex */
@@ -134,6 +155,81 @@ static MTLPrimitiveAccelerationStructureDescriptor *moving_descriptor(MTLMotionB
     return p;
 }
 
+/* a linear segment from (0, y, z) to (3, y + 0.3, z): y 0.1 -> 0.7 -> 0.7, z 0 -> 0 -> -0.5, radius 0.1 -> 0.1 -> 0.25 */
+static const float curve_y[KEYS] = { 0.1f, 0.7f, 0.7f }, curve_z[KEYS] = { 0, 0, -0.5f }, curve_r[KEYS] = { 0.1f, 0.1f, 0.25f };
+static void curve_at(float *p, float *r, int key, float s)
+{
+    const float y = curve_y[key] + (curve_y[key + 1] - curve_y[key]) * s, z = curve_z[key] + (curve_z[key + 1] - curve_z[key]) * s;
+    const float pts[6] = { 0, y, z, 3, y + 0.3f, z };
+    memcpy(p, pts, sizeof pts);
+    r[0] = r[1] = curve_r[key] + (curve_r[key + 1] - curve_r[key]) * s;
+}
+static const uint16_t curve_first = 0;
+
+/* either class of curve descriptor, what they share */
+static void curve_shape(id d)
+{
+    [d setValue:@2 forKey:@"controlPointCount"]; [d setValue:@12 forKey:@"controlPointStride"];
+    [d setValue:@(MTLAttributeFormatFloat3) forKey:@"controlPointFormat"];
+    [d setValue:@4 forKey:@"radiusStride"]; [d setValue:@(MTLAttributeFormatFloat) forKey:@"radiusFormat"];
+    [d setValue:bytes(&curve_first, 2) forKey:@"indexBuffer"]; [d setValue:@(MTLIndexTypeUInt16) forKey:@"indexType"];
+    [d setValue:@1 forKey:@"segmentCount"]; [d setValue:@2 forKey:@"segmentControlPointCount"];
+    [d setValue:@(MTLCurveBasisLinear) forKey:@"curveBasis"]; [d setValue:@(MTLCurveTypeRound) forKey:@"curveType"];
+    [d setValue:@(MTLCurveEndCapsSphere) forKey:@"curveEndCaps"];
+}
+
+static id<MTLAccelerationStructure> still_curve(float time)
+{
+    const float pos = time * (KEYS - 1);
+    const int key = pos >= KEYS - 2 ? KEYS - 2 : (int)pos;
+    float p[6], r[2];
+    curve_at(p, r, key, pos - key);
+    MTLAccelerationStructureCurveGeometryDescriptor *g = [MTLAccelerationStructureCurveGeometryDescriptor descriptor];
+    curve_shape(g);
+    g.controlPointBuffer = bytes(p, sizeof p); g.radiusBuffer = bytes(r, sizeof r);
+    MTLPrimitiveAccelerationStructureDescriptor *d = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+    d.geometryDescriptors = @[ g ];
+    return build(d);
+}
+
+static id<MTLAccelerationStructure> moving_curve(void)
+{
+    float p[KEYS][6], r[KEYS][2];
+    for (int k = 0; k < KEYS; k++) { const int from = k == KEYS - 1 ? k - 1 : k; curve_at(p[k], r[k], from, (float)(k - from)); }
+    id<MTLBuffer> pb = bytes(p, sizeof p), rb = bytes(r, sizeof r);
+    NSMutableArray<MTLMotionKeyframeData *> *kp = [NSMutableArray new], *kr = [NSMutableArray new];
+    for (int k = 0; k < KEYS; k++) {
+        MTLMotionKeyframeData *a = [MTLMotionKeyframeData data], *b = [MTLMotionKeyframeData data];
+        a.buffer = pb; a.offset = k * sizeof p[0]; [kp addObject:a];
+        b.buffer = rb; b.offset = k * sizeof r[0]; [kr addObject:b];
+    }
+    MTLAccelerationStructureMotionCurveGeometryDescriptor *g = [MTLAccelerationStructureMotionCurveGeometryDescriptor descriptor];
+    curve_shape(g);
+    g.controlPointBuffers = kp; g.radiusBuffers = kr;
+    MTLPrimitiveAccelerationStructureDescriptor *d = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+    d.geometryDescriptors = @[ g ];
+    d.motionKeyframeCount = KEYS; d.motionStartTime = 0; d.motionEndTime = 1;
+    return build(d);
+}
+
+static id<MTLAccelerationStructure> moving_box(MTLMotionBorderMode border)
+{
+    const float boxes[2][6] = { { 0, 0, -0.1f, 1, 1, 0.1f }, { 4, 0, -0.1f, 5, 1, 0.1f } };
+    id<MTLBuffer> b = bytes(boxes, sizeof boxes);
+    NSMutableArray<MTLMotionKeyframeData *> *keys = [NSMutableArray new];
+    for (int k = 0; k < 2; k++) {
+        MTLMotionKeyframeData *a = [MTLMotionKeyframeData data];
+        a.buffer = b; a.offset = k * sizeof boxes[0]; [keys addObject:a];
+    }
+    MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor *g = [MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor descriptor];
+    g.boundingBoxBuffers = keys; g.boundingBoxStride = 24; g.boundingBoxCount = 1;
+    MTLPrimitiveAccelerationStructureDescriptor *d = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+    d.geometryDescriptors = @[ g ];
+    d.motionKeyframeCount = 2; d.motionStartTime = 0; d.motionEndTime = 1;
+    d.motionStartBorderMode = d.motionEndBorderMode = border;
+    return build(d);
+}
+
 static id<MTLAccelerationStructure> instanced(id<MTLAccelerationStructure> blas)
 {
     if (!blas) return nil;
@@ -162,7 +258,7 @@ static void rays_at(struct in_ray *r, float time, float shift_y)
 }
 
 static BOOL trace(id<MTLComputePipelineState> p, id<MTLAccelerationStructure> a, const struct in_ray *r, uint32_t mode,
-                  struct out_hit *out, NSArray *uses)
+                  struct out_hit *out, NSArray *uses, id<MTLIntersectionFunctionTable> table)
 {
     if (!p || !a) return NO;
     id<MTLBuffer> in = bytes(r, RAYS * sizeof *r), o = [dev newBufferWithLength:RAYS * sizeof *out options:MTLResourceStorageModeShared];
@@ -175,6 +271,7 @@ static BOOL trace(id<MTLComputePipelineState> p, id<MTLAccelerationStructure> a,
     [e setBuffer:o offset:0 atIndex:2];
     [e setBytes:&mode length:sizeof mode atIndex:3];
     for (id<MTLAccelerationStructure> u in uses) [e useResource:u usage:MTLResourceUsageRead];
+    if (table) [e setIntersectionFunctionTable:table atBufferIndex:4];
     [e dispatchThreads:MTLSizeMake(RAYS, 1, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
     [e endEncoding]; [cb commit]; [cb waitUntilCompleted];
     if (cb.status != MTLCommandBufferStatusCompleted) { printf("trace: %s\n", cb.error.localizedDescription.UTF8String); return NO; }
@@ -188,7 +285,7 @@ static BOOL same(const struct out_hit *a, const struct out_hit *b, int *hits, co
     int bad = 0, edge = 0;
     *hits = 0;
     for (int i = 0; i < RAYS; i++) {
-        *hits += a[i].type == 1;
+        *hits += a[i].type != 0;
         if (a[i].type != b[i].type) { edge++; continue; }
         if (!a[i].type) continue;
         if (fabsf(a[i].distance - b[i].distance) > 1e-3f || fabsf(a[i].u - b[i].u) > 2e-3f || fabsf(a[i].v - b[i].v) > 2e-3f ||
@@ -242,7 +339,7 @@ int main(int argc, char **argv)
             id<MTLAccelerationStructure> s = still(t);
             rays_at(r, times[k], 0);
             int hits = 0;
-            BOOL ok = trace(ps[@"move_prim"], move, r, 0, got, nil) && trace(ps[@"still_prim"], s, r, 0, want, nil) && same(got, want, &hits, labels[k]);
+            BOOL ok = trace(ps[@"move_prim"], move, r, 0, got, nil, nil) && trace(ps[@"still_prim"], s, r, 0, want, nil, nil) && same(got, want, &hits, labels[k]);
             check(labels[k], ok && hits > 20);
         }
         {   /* culling and winding at a time between keyframes */
@@ -251,7 +348,7 @@ int main(int argc, char **argv)
             const char *modes[] = { "cull-back", "cull-front", "winding-ccw" };
             for (uint32_t m = 1; m <= 3; m++) {
                 int hits = 0;
-                BOOL ok = trace(ps[@"move_prim"], move, r, m, got, nil) && trace(ps[@"still_prim"], s, r, m, want, nil) && same(got, want, &hits, modes[m - 1]);
+                BOOL ok = trace(ps[@"move_prim"], move, r, m, got, nil, nil) && trace(ps[@"still_prim"], s, r, m, want, nil, nil) && same(got, want, &hits, modes[m - 1]);
                 check(modes[m - 1], ok && hits > 20);
             }
         }
@@ -259,13 +356,13 @@ int main(int argc, char **argv)
             id<MTLAccelerationStructure> v = build(moving_descriptor(MTLMotionBorderModeVanish));
             int before = 0, after = 0, inside = 0;
             rays_at(r, -0.5f, 0);
-            BOOL ok = trace(ps[@"move_prim"], v, r, 0, got, nil);
+            BOOL ok = trace(ps[@"move_prim"], v, r, 0, got, nil, nil);
             for (int i = 0; i < RAYS; i++) before += got[i].type != 0;
             rays_at(r, 1.5f, 0);
-            ok = ok && trace(ps[@"move_prim"], v, r, 0, got, nil);
+            ok = ok && trace(ps[@"move_prim"], v, r, 0, got, nil, nil);
             for (int i = 0; i < RAYS; i++) after += got[i].type != 0;
             rays_at(r, 0.5f, 0);
-            ok = ok && trace(ps[@"move_prim"], v, r, 0, got, nil);
+            ok = ok && trace(ps[@"move_prim"], v, r, 0, got, nil, nil);
             for (int i = 0; i < RAYS; i++) inside += got[i].type != 0;
             if (before || after || inside <= 20) printf("vanish: %d before, %d after, %d inside\n", before, after, inside);
             check("vanish", ok && !before && !after && inside > 20);
@@ -274,7 +371,7 @@ int main(int argc, char **argv)
             id<MTLAccelerationStructure> s = still(0.75f), ts = instanced(s), tm = instanced(move);
             rays_at(r, 0.75f, 5);
             int hits = 0;
-            BOOL ok = trace(ps[@"move_inst"], tm, r, 0, got, move ? @[ move ] : nil) && trace(ps[@"still_inst"], ts, r, 0, want, s ? @[ s ] : nil) &&
+            BOOL ok = trace(ps[@"move_inst"], tm, r, 0, got, move ? @[ move ] : nil, nil) && trace(ps[@"still_inst"], ts, r, 0, want, s ? @[ s ] : nil, nil) &&
                       same(got, want, &hits, "instanced");
             check("instanced", ok && hits > 20);
         }
@@ -291,8 +388,56 @@ int main(int argc, char **argv)
             id<MTLAccelerationStructure> other = build(moving_descriptor(MTLMotionBorderModeVanish));   /* reuse the freed memory */
             rays_at(r, 0.25f, 0);
             int hits = 0;
-            BOOL ok = other && trace(ps[@"move_prim"], copy, r, 0, got, nil) && trace(ps[@"still_prim"], s, r, 0, want, nil) && same(got, want, &hits, "copy");
+            BOOL ok = other && trace(ps[@"move_prim"], copy, r, 0, got, nil, nil) && trace(ps[@"still_prim"], s, r, 0, want, nil, nil) && same(got, want, &hits, "copy");
             check("copy", ok && hits > 20);
+        }
+        for (NSString *name in @[ @"still_curve", @"move_curve" ]) {
+            id<MTLFunction> f = [lib newFunctionWithName:name];
+            ps[name] = f ? [dev newComputePipelineStateWithFunction:f error:&e] : nil;
+            if (!ps[name]) printf("%s: %s\n", name.UTF8String, e.localizedDescription.UTF8String);
+        }
+        {
+            id<MTLAccelerationStructure> mc = moving_curve();
+            const float ct[] = { 0, 0.25f, 0.75f, 1.5f };
+            const char *names[] = { "curve-t0", "curve-t0.25", "curve-t0.75", "curve-clamp" };
+            for (int k = 0; k < 4; k++) {
+                id<MTLAccelerationStructure> s = still_curve(ct[k] > 1 ? 1 : ct[k]);
+                rays_at(r, ct[k], 0);
+                int hits = 0;
+                BOOL ok = trace(ps[@"move_curve"], mc, r, 0, got, nil, nil) && trace(ps[@"still_curve"], s, r, 0, want, nil, nil) && same(got, want, &hits, names[k]);
+                check(names[k], ok && hits > 8);
+            }
+        }
+        {   /* moving bounding boxes: the function sees the box where the ray's time puts it */
+            id<MTLFunction> kf = [lib newFunctionWithName:@"move_box"], sq = [lib newFunctionWithName:@"square"];
+            MTLComputePipelineDescriptor *pd = [MTLComputePipelineDescriptor new];
+            pd.computeFunction = kf;
+            MTLLinkedFunctions *linked = [MTLLinkedFunctions linkedFunctions];
+            linked.functions = sq ? @[ sq ] : @[];
+            pd.linkedFunctions = linked;
+            id<MTLComputePipelineState> p = kf ? [dev newComputePipelineStateWithDescriptor:pd options:0 reflection:NULL error:&e] : nil;
+            if (!p) printf("move_box: %s\n", e.localizedDescription.UTF8String);
+            MTLIntersectionFunctionTableDescriptor *td = [MTLIntersectionFunctionTableDescriptor new];
+            td.functionCount = 1;
+            id<MTLIntersectionFunctionTable> table = [p newIntersectionFunctionTableWithDescriptor:td];
+            if (table) [table setFunction:[p functionHandleWithFunction:sq] atIndex:0];
+            id<MTLAccelerationStructure> clamped = moving_box(MTLMotionBorderModeClamp), vanishing = moving_box(MTLMotionBorderModeVanish);
+            const float bt[] = { 0, 0.5f, 1, 1.5f, -0.5f, 1.5f };
+            const char *names[] = { "box-t0", "box-t0.5", "box-t1", "box-clamp", "box-vanish-before", "box-vanish-after" };
+            for (int k = 0; k < 6; k++) {
+                const BOOL vanish = k >= 4;
+                rays_at(r, bt[k], 0);
+                BOOL ok = trace(p, vanish ? vanishing : clamped, r, 0, got, nil, table);
+                const float left = 4 * (bt[k] < 0 ? 0 : bt[k] > 1 ? 1 : bt[k]);
+                int hits = 0, bad = 0;
+                for (int i = 0; ok && i < RAYS; i++) {
+                    const BOOL in = !vanish && r[i].ox >= left && r[i].ox <= left + 1 && r[i].oy >= 0 && r[i].oy <= 1;
+                    hits += got[i].type != 0;
+                    if ((got[i].type == 2) != in || (in && fabsf(got[i].distance - fabsf(r[i].oz)) > 1e-3f)) bad++;
+                }
+                if (bad) printf("%s: %d rays wrong, %d hits\n", names[k], bad, hits);
+                check(names[k], ok && !bad && (vanish ? !hits : hits > 20));
+            }
         }
         printf("NVGMETAL_MOTION %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
     }

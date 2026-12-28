@@ -27,13 +27,20 @@
 struct nvg_as;
 
 enum { NVG_AS_PRIMITIVE = 1, NVG_AS_INSTANCE = 2 };                       /* the descriptor's type */
-/* moving triangles (Metal's motion triangle geometry): boxes over the keyframes, intersected by the shader at the ray's
- * time (mathlib/motion_rt.c); their table entry is the curve entry's layout (points: keyframe 0's vertices, radii: bytes
- * per keyframe, radius_stride: keyframes) */
-enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2, NVG_AS_GEOM_CURVES = 3, NVG_AS_GEOM_MOTION_TRIANGLES = 4 };
+/* motion geometry (Metal's keyframed descriptors), which ray queries do not have: boxes over all the keyframes, and the
+ * shader does the rest at the ray's time. Table entries are the curve entry's layout; with NVG_AS_MOTION the addresses
+ * point into the structure's data buffer, where 16 bytes before `points` hold {float start, end; uint32 keys, key_bytes}.
+ *   triangles (mathlib/motion_rt.c): points: keyframe 0's vertices, radii: bytes per keyframe, radius_stride: keyframes;
+ *   boxes (the app's intersection function computes the hit): the same, over boxes;
+ *   curves (mathlib/curve_rt.c): points, radii: keyframe 0's, both key_bytes apart; the curve flags as they are */
+enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2, NVG_AS_GEOM_CURVES = 3, NVG_AS_GEOM_MOTION_TRIANGLES = 4,
+       NVG_AS_GEOM_MOTION_BOXES = 5, NVG_AS_GEOM_MOTION_CURVES = 6 };
 #define NVG_AS_MOTION              0x80000000u
-#define NVG_AS_MOTION_VANISH_START 2u
-#define NVG_AS_MOTION_VANISH_END   4u
+#define NVG_AS_MOTION_VANISH_START 0x40000000u
+#define NVG_AS_MOTION_VANISH_END   0x20000000u
+#define NVG_AS_MOTION_BOXES        0x10000000u
+#define NVG_AS_MOTION_CURVES       0x08000000u
+/* triangles only */
 #define NVG_AS_MOTION_OPAQUE       8u
 #define NVG_AS_MOTION_HALF         0x100u
 #define NVG_AS_MOTION_INDEX32      0x400u
@@ -74,8 +81,10 @@ struct nvg_as_geometry {
     const struct nvg_buffer *boxes; uint64_t boxes_offset; uint32_t boxes_stride;
     /* curves (count = segments): float3/half3 points, float/half radii, one first-point index per segment */
     const struct nvg_buffer *points, *radii; uint64_t points_offset, radii_offset; uint32_t points_stride, radii_stride, curve_flags;
-    /* moving triangles: keys keyframes (>= 2) of vertex buffers, laid out as the triangle fields above say */
+    /* motion geometry: keys keyframes (>= 2) of vertex, box or control point buffers (and of radius buffers for curves),
+     * laid out as the fields above say; curves give their control point count in vertex_count */
     const struct nvg_buffer *const *key_vertex; const uint64_t *key_offset; uint32_t keys;
+    const struct nvg_buffer *const *key_radii; const uint64_t *radii_key_offset;
 };
 struct nvg_as_desc {
     uint32_t type;                              /* NVG_AS_PRIMITIVE or NVG_AS_INSTANCE */

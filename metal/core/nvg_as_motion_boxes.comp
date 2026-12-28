@@ -12,7 +12,7 @@ layout(push_constant, std430) uniform Push {
     uint64_t data, key_bytes, indices, boxes;
     uint stride, keys, flags, count;
 } pc;
-// flags (nvg_rt.h NVG_AS_MOTION_*): half3 vertices 8, uint32 indices 10
+// flags (nvg_rt.h NVG_AS_MOTION_*): half3 vertices 8, uint32 indices 10, bounding boxes 28
 uint word(uint64_t a) { return U32(a & ~3ul).v[0]; }
 uint half_bits(uint64_t a) { return (word(a) >> (uint(a & 2ul) * 8u)) & 0xffffu; }
 float load_f(uint64_t a, bool h) { return h ? unpackHalf2x16(half_bits(a)).x : uintBitsToFloat(word(a)); }
@@ -21,6 +21,18 @@ void main() {
     if (s >= pc.count) return;
     bool h = (pc.flags & 256u) != 0u, i32 = (pc.flags & 1024u) != 0u;
     uint es = h ? 2u : 4u;
+    if ((pc.flags & 0x10000000u) != 0u) {   // moving bounding boxes: the union of the keyframes' boxes
+        vec3 lo = vec3(0.0), hi = vec3(0.0);
+        for (uint k = 0u; k < pc.keys; k++) {
+            uint64_t a = pc.data + uint64_t(k) * pc.key_bytes + uint64_t(s) * uint64_t(pc.stride);
+            vec3 mn = vec3(load_f(a, false), load_f(a + 4ul, false), load_f(a + 8ul, false));
+            vec3 mx = vec3(load_f(a + 12ul, false), load_f(a + 16ul, false), load_f(a + 20ul, false));
+            lo = k == 0u ? mn : min(lo, mn); hi = k == 0u ? mx : max(hi, mx);
+        }
+        U32 box = U32(pc.boxes + uint64_t(s) * 24ul);
+        for (uint a = 0u; a < 3u; a++) { box.v[a] = floatBitsToUint(lo[a]); box.v[a + 3u] = floatBitsToUint(hi[a]); }
+        return;
+    }
     vec3 lo = vec3(0.0), hi = vec3(0.0);
     for (uint i = 0u; i < 3u; i++) {
         uint j = s * 3u + i;

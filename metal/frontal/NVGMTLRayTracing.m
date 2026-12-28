@@ -6,8 +6,8 @@
  *   and of the render encoder's vertex and fragment stages.
  * On for applications, off for macOS's own processes (nvg_frontal.c, NVGMETAL_RAYTRACING=1/0 overrides): the proprietary
  * driver loads its CUDA module for a device with acceleration structures. Without it every call below is refused.
- * Motion: keyframed triangle geometry is emulated (nvg_rt.h: NVG_AS_GEOM_MOTION_TRIANGLES) but not announced
- * (supportsPrimitiveMotionBlur is NO) until boxes, curves and instances move too; those are refused with the reason.
+ * Motion: keyframed geometry (triangles, boxes, curves) is emulated (nvg_rt.h: NVG_AS_GEOM_MOTION_*) but not announced
+ * (supportsPrimitiveMotionBlur is NO) until instances move too; those are refused with the reason.
  * A heap is charged for its acceleration structures, which keep their own memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
 #import "NVGMTLInternal.h"
@@ -74,15 +74,53 @@ static uint32_t matrix_row_major(id descriptor, NSString *key)
 }
 
 /* ==== Metal's descriptors to nvg_rt's ================================================================================ */
+static BOOL is_motion_curve_geometry(id g)
+{
+    Class k = NSClassFromString(@"MTLAccelerationStructureMotionCurveGeometryDescriptor");
+    return k && [g isKindOfClass:k];
+}
 static BOOL is_curve_geometry(id g)
 {
     Class k = NSClassFromString(@"MTLAccelerationStructureCurveGeometryDescriptor");
     return k && [g isKindOfClass:k];
 }
 
+/* a geometry's keyframe storage (vertices, boxes or control points; radii), keys entries each */
+struct motion_keys { const struct nvg_buffer **v, **r; uint64_t *vo, *ro; };
+
+static NSString *convert_keys(NSArray<MTLMotionKeyframeData *> *a, const struct nvg_buffer **v, uint64_t *o, NSUInteger keys)
+{
+    if (keys < 2 || a.count != keys) return [NSString stringWithFormat:@"%lu keyframes for a motionKeyframeCount of %lu", (unsigned long)a.count, (unsigned long)keys];
+    for (NSUInteger i = 0; i < keys; i++) {
+        if (!(v[i] = buffer_core(a[i].buffer))) return @"a keyframe's buffer is not an NVGMetal buffer";
+        o[i] = a[i].offset;
+    }
+    return nil;
+}
+
+/* what static and moving curve geometry share, through KVC: macOS 14, the SDK may be older */
+static NSString *convert_curve_shape(id g, struct nvg_as_geometry *o)
+{
+    id<MTLBuffer> ib = [g valueForKey:@"indexBuffer"];
+    o->count = (uint32_t)[[g valueForKey:@"segmentCount"] unsignedLongValue];
+    o->index = buffer_core(ib);
+    o->index_offset = [[g valueForKey:@"indexBufferOffset"] unsignedLongValue];
+    o->points_stride = (uint32_t)[[g valueForKey:@"controlPointStride"] unsignedLongValue];
+    o->radii_stride = (uint32_t)[[g valueForKey:@"radiusStride"] unsignedLongValue];
+    const long cpf = [[g valueForKey:@"controlPointFormat"] longValue], rf = [[g valueForKey:@"radiusFormat"] longValue];
+    if ((cpf != MTLAttributeFormatFloat3 && cpf != MTLAttributeFormatHalf3) || (rf != MTLAttributeFormatFloat && rf != MTLAttributeFormatHalf))
+        return [NSString stringWithFormat:@"curve control point format %ld or radius format %ld", cpf, rf];
+    const long basis = [[g valueForKey:@"curveBasis"] longValue], points = [[g valueForKey:@"segmentControlPointCount"] longValue],
+               type = [[g valueForKey:@"curveType"] longValue], caps = [[g valueForKey:@"curveEndCaps"] longValue];
+    if (basis < 0 || basis > 3 || points < 2 || points > 4 || type < 0 || type > 1 || caps < 0 || caps > 2) return @"curve basis, type or end caps out of range";
+    o->curve_flags = (uint32_t)NVG_AS_CURVE_FLAGS(basis, points, type, caps, cpf == MTLAttributeFormatHalf3, rf == MTLAttributeFormatHalf,
+                                                 [[g valueForKey:@"indexType"] longValue] == MTLIndexTypeUInt32);
+    return nil;
+}
+
 /* nil, or why a descriptor cannot be built. geoms and blas are the callers' storage for the arrays nvg_as_desc points to. */
 static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g, struct nvg_as_geometry *o,
-                                  const struct nvg_buffer **kv, uint64_t *ko, NSUInteger keys)
+                                  struct motion_keys k, NSUInteger keys)
 {
     memset(o, 0, sizeof *o);
     o->opaque = g.opaque ? 1 : 0;
@@ -98,22 +136,40 @@ static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g,
     }
     if ([g isKindOfClass:[MTLAccelerationStructureMotionTriangleGeometryDescriptor class]]) {
         MTLAccelerationStructureMotionTriangleGeometryDescriptor *t = (MTLAccelerationStructureMotionTriangleGeometryDescriptor *)g;
-        NSArray<MTLMotionKeyframeData *> *a = t.vertexBuffers;
-        if (keys < 2 || a.count != keys) return [NSString stringWithFormat:@"%lu keyframes for a motionKeyframeCount of %lu", (unsigned long)a.count, (unsigned long)keys];
         if (t.transformationMatrixBuffer) return @"a transformation matrix on moving triangles is not supported";
         o->kind = NVG_AS_GEOM_MOTION_TRIANGLES;
         o->count = (uint32_t)t.triangleCount;
-        for (NSUInteger k = 0; k < keys; k++) {
-            if (!(kv[k] = buffer_core(a[k].buffer))) return @"a keyframe's vertex buffer is not an NVGMetal buffer";
-            ko[k] = a[k].offset;
-        }
-        o->key_vertex = kv; o->key_offset = ko; o->keys = (uint32_t)keys;
+        NSString *why = convert_keys(t.vertexBuffers, k.v, k.vo, keys);
+        if (why) return why;
+        o->key_vertex = k.v; o->key_offset = k.vo; o->keys = (uint32_t)keys;
         o->vertex_stride = (uint32_t)t.vertexStride;
         o->vertex_format = t.vertexFormat == MTLAttributeFormatInvalid ? (uint32_t)MTLAttributeFormatFloat3 : (uint32_t)t.vertexFormat;
         o->index = buffer_core(t.indexBuffer);
         if (t.indexBuffer && !o->index) return @"the index buffer is not an NVGMetal buffer";
         o->index_offset = t.indexBufferOffset;
         o->index_type = (uint32_t)t.indexType;
+        return nil;
+    }
+    if ([g isKindOfClass:[MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor class]]) {
+        MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor *b = (MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor *)g;
+        o->kind = NVG_AS_GEOM_MOTION_BOXES;
+        o->count = (uint32_t)b.boundingBoxCount;
+        o->boxes_stride = (uint32_t)b.boundingBoxStride;
+        NSString *why = convert_keys(b.boundingBoxBuffers, k.v, k.vo, keys);
+        if (why) return why;
+        o->key_vertex = k.v; o->key_offset = k.vo; o->keys = (uint32_t)keys;
+        return nil;
+    }
+    if (is_motion_curve_geometry(g)) {
+        o->kind = NVG_AS_GEOM_MOTION_CURVES;
+        NSString *why = convert_curve_shape(g, o);
+        if (why) return why;
+        if ([(id)g valueForKey:@"indexBuffer"] && !o->index) return @"the index buffer is not an NVGMetal buffer";
+        o->vertex_count = (uint32_t)[[(id)g valueForKey:@"controlPointCount"] unsignedLongValue];
+        why = convert_keys([(id)g valueForKey:@"controlPointBuffers"], k.v, k.vo, keys);
+        if (!why) why = convert_keys([(id)g valueForKey:@"radiusBuffers"], k.r, k.ro, keys);
+        if (why) return why;
+        o->key_vertex = k.v; o->key_offset = k.vo; o->key_radii = k.r; o->radii_key_offset = k.ro; o->keys = (uint32_t)keys;
         return nil;
     }
     if ([g isKindOfClass:[MTLAccelerationStructureTriangleGeometryDescriptor class]]) {
@@ -145,28 +201,18 @@ static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g,
         o->boxes_stride = (uint32_t)b.boundingBoxStride;
         return nil;
     }
-    if (is_curve_geometry(g)) {   /* macOS 14: read through KVC, the SDK may be older */
-        id<MTLBuffer> cp = [g valueForKey:@"controlPointBuffer"], rb = [g valueForKey:@"radiusBuffer"], ib = [g valueForKey:@"indexBuffer"];
+    if (is_curve_geometry(g)) {
+        id<MTLBuffer> cp = [(id)g valueForKey:@"controlPointBuffer"], rb = [(id)g valueForKey:@"radiusBuffer"];
         o->kind = NVG_AS_GEOM_CURVES;
-        o->count = (uint32_t)[[g valueForKey:@"segmentCount"] unsignedLongValue];
-        o->points = buffer_core(cp); o->radii = buffer_core(rb); o->index = buffer_core(ib);
+        NSString *why = convert_curve_shape(g, o);
+        if (why) return why;
+        o->points = buffer_core(cp); o->radii = buffer_core(rb);
         if (!o->points || !o->radii || !o->index) return @"a curve geometry needs NVGMetal control point, radius and index buffers";
-        o->points_offset = [[g valueForKey:@"controlPointBufferOffset"] unsignedLongValue];
-        o->radii_offset = [[g valueForKey:@"radiusBufferOffset"] unsignedLongValue];
-        o->index_offset = [[g valueForKey:@"indexBufferOffset"] unsignedLongValue];
-        o->points_stride = (uint32_t)[[g valueForKey:@"controlPointStride"] unsignedLongValue];
-        o->radii_stride = (uint32_t)[[g valueForKey:@"radiusStride"] unsignedLongValue];
-        const long cpf = [[g valueForKey:@"controlPointFormat"] longValue], rf = [[g valueForKey:@"radiusFormat"] longValue];
-        if ((cpf != MTLAttributeFormatFloat3 && cpf != MTLAttributeFormatHalf3) || (rf != MTLAttributeFormatFloat && rf != MTLAttributeFormatHalf))
-            return [NSString stringWithFormat:@"curve control point format %ld or radius format %ld", cpf, rf];
-        const long basis = [[g valueForKey:@"curveBasis"] longValue], points = [[g valueForKey:@"segmentControlPointCount"] longValue],
-                   type = [[g valueForKey:@"curveType"] longValue], caps = [[g valueForKey:@"curveEndCaps"] longValue];
-        if (basis < 0 || basis > 3 || points < 2 || points > 4 || type < 0 || type > 1 || caps < 0 || caps > 2) return @"curve basis, type or end caps out of range";
-        o->curve_flags = (uint32_t)NVG_AS_CURVE_FLAGS(basis, points, type, caps, cpf == MTLAttributeFormatHalf3, rf == MTLAttributeFormatHalf,
-                                                     [[g valueForKey:@"indexType"] longValue] == MTLIndexTypeUInt32);
+        o->points_offset = [[(id)g valueForKey:@"controlPointBufferOffset"] unsignedLongValue];
+        o->radii_offset = [[(id)g valueForKey:@"radiusBufferOffset"] unsignedLongValue];
         return nil;
     }
-    return [NSString stringWithFormat:@"geometry descriptor of class %s (moving boxes, moving curves and other geometry are not supported)", object_getClassName(g)];
+    return [NSString stringWithFormat:@"geometry descriptor of class %s (not supported)", object_getClassName(g)];
 }
 
 static NSString *convert_descriptor(MTLAccelerationStructureDescriptor *d, struct nvg_as_desc *o, NSMutableData *geoms, NSMutableData *blas)
@@ -183,16 +229,20 @@ static NSString *convert_descriptor(MTLAccelerationStructureDescriptor *d, struc
         const NSUInteger keys = p.motionKeyframeCount;   /* 1: no motion */
         const BOOL moving = keys > 1 && keys <= 64;
         if (keys > 64) return [NSString stringWithFormat:@"%lu keyframes (at most 64)", (unsigned long)keys];
-        const struct nvg_buffer **kv = NULL; uint64_t *ko = NULL;
+        struct motion_keys all = { NULL, NULL, NULL, NULL };
         if (moving) {
-            blas.length = a.count * keys * (sizeof *kv + sizeof *ko);
-            kv = blas.mutableBytes; ko = (uint64_t *)(void *)(kv + a.count * keys);
+            const NSUInteger total = a.count * keys;
+            blas.length = 2 * total * (sizeof *all.v + sizeof *all.vo);
+            all.v = blas.mutableBytes; all.r = all.v + total;
+            all.vo = (uint64_t *)(void *)(all.r + total); all.ro = all.vo + total;
             o->motion_start = p.motionStartTime; o->motion_end = p.motionEndTime;
             o->motion_vanish = (p.motionStartBorderMode == MTLMotionBorderModeVanish ? NVG_AS_MOTION_VANISH_START : 0) |
                                (p.motionEndBorderMode == MTLMotionBorderModeVanish ? NVG_AS_MOTION_VANISH_END : 0);
         }
         for (NSUInteger i = 0; i < a.count; i++) {
-            NSString *why = convert_geometry(a[i], &g[i], moving ? kv + i * keys : NULL, moving ? ko + i * keys : NULL, keys);
+            struct motion_keys k = { NULL, NULL, NULL, NULL };
+            if (moving) k = (struct motion_keys){ all.v + i * keys, all.r + i * keys, all.vo + i * keys, all.ro + i * keys };
+            NSString *why = convert_geometry(a[i], &g[i], k, keys);
             if (why) return [NSString stringWithFormat:@"geometry %lu: %@", (unsigned long)i, why];
         }
         o->geom = g; o->ngeom = (uint32_t)a.count;
@@ -247,6 +297,12 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
                 MTLAccelerationStructureMotionTriangleGeometryDescriptor *t = (MTLAccelerationStructureMotionTriangleGeometryDescriptor *)g;
                 for (MTLMotionKeyframeData *k in t.vertexBuffers) [cb keep:k.buffer];
                 [cb keep:t.indexBuffer];
+            } else if ([g isKindOfClass:[MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor class]]) {
+                for (MTLMotionKeyframeData *k in ((MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor *)g).boundingBoxBuffers) [cb keep:k.buffer];
+            } else if (is_motion_curve_geometry(g)) {
+                for (NSString *name in @[ @"controlPointBuffers", @"radiusBuffers" ])
+                    for (MTLMotionKeyframeData *k in [(id)g valueForKey:name]) [cb keep:k.buffer];
+                [cb keep:[(id)g valueForKey:@"indexBuffer"]];
             } else if ([g isKindOfClass:[MTLAccelerationStructureBoundingBoxGeometryDescriptor class]])
                 [cb keep:((MTLAccelerationStructureBoundingBoxGeometryDescriptor *)g).boundingBoxBuffer];
             else if (is_curve_geometry(g))

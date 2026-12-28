@@ -178,6 +178,30 @@ static id<MTLBuffer> m4_range(uint64_t address, NSUInteger *offset, NSString **w
 #define RANGE(dst, src, name) do { NSUInteger o_; dst.name = m4_range(src.name.bufferAddress, &o_, why, @#name); dst.name##Offset = o_; } while (0)
 #define IS(o, name) [(o) isKindOfClass:NSClassFromString(@#name)]
 
+/* Metal 4's keyframes: a range of ranges, one per keyframe, read here (so it must be CPU visible) */
+API_AVAILABLE(macos(26.0))
+static NSArray<MTLMotionKeyframeData *> *m4_keys(MTL4BufferRange r, NSString **why, NSString *what)
+{
+    NSUInteger o = 0;
+    id<MTLBuffer> list = m4_range(r.bufferAddress, &o, why, what);
+    const NSUInteger n = r.length / sizeof(MTL4BufferRange);
+    if (!list || !list.contents || !n || n > 64 || o + n * sizeof(MTL4BufferRange) > list.length) {
+        if (!*why) *why = [NSString stringWithFormat:@"%@: not 1..64 ranges in a CPU visible buffer", what];
+        return nil;
+    }
+    const MTL4BufferRange *ranges = (const MTL4BufferRange *)(const void *)((const uint8_t *)list.contents + o);
+    NSMutableArray<MTLMotionKeyframeData *> *keys = [NSMutableArray new];
+    for (NSUInteger k = 0; k < n; k++) {
+        MTLMotionKeyframeData *key = [MTLMotionKeyframeData data];
+        NSUInteger at = 0;
+        key.buffer = m4_range(ranges[k].bufferAddress, &at, why, what);
+        key.offset = at;
+        if (!key.buffer) { if (!*why) *why = [NSString stringWithFormat:@"%@: a keyframe without a buffer", what]; return nil; }
+        [keys addObject:key];
+    }
+    return keys;
+}
+
 API_AVAILABLE(macos(26.0))
 static MTLAccelerationStructureGeometryDescriptor *m4_geometry(MTL4AccelerationStructureGeometryDescriptor *g, NSString **why)
 {
@@ -192,27 +216,32 @@ static MTLAccelerationStructureGeometryDescriptor *m4_geometry(MTL4AccelerationS
     } else if (IS(g, MTL4AccelerationStructureMotionTriangleGeometryDescriptor)) {
         MTL4AccelerationStructureMotionTriangleGeometryDescriptor *s = (id)g;
         MTLAccelerationStructureMotionTriangleGeometryDescriptor *t = [MTLAccelerationStructureMotionTriangleGeometryDescriptor descriptor];
-        /* vertexBuffers: a range of ranges, one per keyframe, read here (so it must be CPU visible) */
-        NSUInteger o_ = 0;
-        id<MTLBuffer> list = m4_range(s.vertexBuffers.bufferAddress, &o_, why, @"vertexBuffers");
-        const NSUInteger n = s.vertexBuffers.length / sizeof(MTL4BufferRange);
-        if (!list || !list.contents || !n || n > 64 || o_ + n * sizeof(MTL4BufferRange) > list.length) {
-            if (!*why) *why = @"vertexBuffers: not 1..64 ranges in a CPU visible buffer";
-            return nil;
-        }
-        const MTL4BufferRange *ranges = (const MTL4BufferRange *)(const void *)((const uint8_t *)list.contents + o_);
-        NSMutableArray<MTLMotionKeyframeData *> *keys = [NSMutableArray new];
-        for (NSUInteger k = 0; k < n; k++) {
-            MTLMotionKeyframeData *key = [MTLMotionKeyframeData data];
-            NSUInteger at = 0;
-            key.buffer = m4_range(ranges[k].bufferAddress, &at, why, @"keyframe");
-            key.offset = at;
-            if (!key.buffer) { if (!*why) *why = @"a keyframe without a vertex buffer"; return nil; }
-            [keys addObject:key];
-        }
+        NSArray<MTLMotionKeyframeData *> *keys = m4_keys(s.vertexBuffers, why, @"vertexBuffers");
+        if (!keys) return nil;
         t.vertexBuffers = keys;
         RANGE(t, s, indexBuffer); RANGE(t, s, transformationMatrixBuffer);
         t.vertexFormat = s.vertexFormat; t.vertexStride = s.vertexStride; t.indexType = s.indexType; t.triangleCount = s.triangleCount;
+        r = t;
+    } else if (IS(g, MTL4AccelerationStructureMotionBoundingBoxGeometryDescriptor)) {
+        MTL4AccelerationStructureMotionBoundingBoxGeometryDescriptor *s = (id)g;
+        MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor *t = [MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor descriptor];
+        NSArray<MTLMotionKeyframeData *> *keys = m4_keys(s.boundingBoxBuffers, why, @"boundingBoxBuffers");
+        if (!keys) return nil;
+        t.boundingBoxBuffers = keys;
+        t.boundingBoxStride = s.boundingBoxStride; t.boundingBoxCount = s.boundingBoxCount;
+        r = t;
+    } else if (IS(g, MTL4AccelerationStructureMotionCurveGeometryDescriptor)) {
+        MTL4AccelerationStructureMotionCurveGeometryDescriptor *s = (id)g;
+        MTLAccelerationStructureMotionCurveGeometryDescriptor *t = [MTLAccelerationStructureMotionCurveGeometryDescriptor descriptor];
+        NSArray<MTLMotionKeyframeData *> *cp = m4_keys(s.controlPointBuffers, why, @"controlPointBuffers"),
+                                         *rad = cp ? m4_keys(s.radiusBuffers, why, @"radiusBuffers") : nil;
+        if (!cp || !rad) return nil;
+        t.controlPointBuffers = cp; t.radiusBuffers = rad;
+        RANGE(t, s, indexBuffer);
+        t.controlPointCount = s.controlPointCount; t.controlPointStride = s.controlPointStride; t.controlPointFormat = s.controlPointFormat;
+        t.radiusFormat = s.radiusFormat; t.radiusStride = s.radiusStride; t.indexType = s.indexType; t.segmentCount = s.segmentCount;
+        t.segmentControlPointCount = s.segmentControlPointCount; t.curveType = s.curveType; t.curveBasis = s.curveBasis;
+        t.curveEndCaps = s.curveEndCaps;
         r = t;
     } else if (IS(g, MTL4AccelerationStructureBoundingBoxGeometryDescriptor)) {
         MTL4AccelerationStructureBoundingBoxGeometryDescriptor *s = (id)g;
@@ -230,7 +259,7 @@ static MTLAccelerationStructureGeometryDescriptor *m4_geometry(MTL4AccelerationS
         t.curveEndCaps = s.curveEndCaps;
         r = t;
     } else {
-        *why = [NSString stringWithFormat:@"geometry of class %s (moving boxes and curves are not supported)", object_getClassName(g)];
+        *why = [NSString stringWithFormat:@"geometry of class %s (not supported)", object_getClassName(g)];
         return nil;
     }
     if (g.primitiveDataBuffer.bufferAddress) {
