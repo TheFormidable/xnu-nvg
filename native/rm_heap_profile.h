@@ -212,13 +212,14 @@ static inline int heap_fixed_va_profile(const struct nvg_heap_alloc *a){
     struct nvg_heap_alloc b=*a;b.flags&=~NVG_NVOS32_FIXED_ADDRESS;b.offset=0;
     return heap_extra_profile(&b)==2;
 }
-/* R8: any other physical allocation under a handle the caller names (MEMORY_HANDLE_PROVIDED), whole, untyped, with no
+/* R8: any other physical allocation under a handle the caller names (MEMORY_HANDLE_PROVIDED), whole, untyped or DMA, with no
  * VA, range, fixed offset or sparse residency: RM picks pages, location, coherency and page size from attr/attr2 and
  * refuses what it does not allow, as on Linux. The fixed families above stay for what they add (typed images, CUDA's
  * MAP_FIXED, the notifier owned by the Device). */
 static inline int generic_phys_heap_profile(const struct nvg_heap_alloc *a){
     const uint32_t never=0x80000u|0x20000u|0x4000000u|0x10u;   /* VIRTUAL, USE_BEGIN_END, SPARSE, FIXED_ADDRESS_ALLOCATE */
-    return (a->flags&0x4000u)&&!(a->flags&never)&&a->memory&&!a->type&&a->size&&a->size<=NVG_WORKER_HEAP_MAX-65536&&
+    return (a->flags&0x4000u)&&!(a->flags&never)&&a->memory&&(!a->type||a->type==6u)&&   /* 6 = TYPE_DMA: NVENC's own buffers */
+           a->size&&a->size<=NVG_WORKER_HEAP_MAX-65536&&
            !a->range_begin&&(!a->range_end||a->range_end==UINT64_MAX)&&!a->width&&!a->height;
 }
 /* R12 (No Man's Sky, final13 17-dic): any other VA reservation the driver makes for its own memory: VIRTUAL with or

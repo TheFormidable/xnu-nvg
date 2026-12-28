@@ -195,7 +195,8 @@ int nvg_vfd_map_prepare(nvg_vfd control,nvg_vfd target,struct nvg_linux_map_mem 
         else if(!((s->cls==NVG_RM_HOPPER_USERMODE&&s->bar1<=1&&d->device&&arg->length==NVG_WORKER_MAP_BYTES&&native_flags==0)||
                   (s->cls==NVG_RM_RUSD&&!d->device&&arg->length==NVG_WORKER_RUSD_BYTES&&native_flags==1)||
                   /* a heap that was made mappable by the MAP_FIXED request only (request_flags kept from its alloc) takes only it */
-                  (s->cls==NVG_HEAP_MAP_KIND&&(arg->offset?arg->offset<s->map.bytes&&arg->length<=s->map.bytes-arg->offset&&s->map.request_flags!=NVG_MAP_FIXED_CUDA_FLAGS:arg->length==s->map.bytes)&&
+                  (s->cls==NVG_HEAP_MAP_KIND&&(arg->offset?arg->offset<s->map.bytes&&arg->length<=s->map.bytes-arg->offset&&s->map.request_flags!=NVG_MAP_FIXED_CUDA_FLAGS:
+                    (arg->length==s->map.bytes||(r->va_default&&arg->length<s->map.bytes&&s->map.request_flags!=NVG_MAP_FIXED_CUDA_FLAGS)))&&   /* NVENC maps the 512 bytes it asked of a page */
                    (s->map.request_flags==NVG_MAP_FIXED_CUDA_FLAGS?cuda_fixed&&(!cuda_direct||s->device_ok):(arg->flags==0||arg->flags==0x8000u)))))rc=95;
         else if(s->map_target||d->map_sink||d->root||d->card_known||d->root_uncertain||d->parent_plus_one||d->registration_confirmed||d->attach_pinned||d->export_state)rc=16;
         else{
@@ -937,7 +938,7 @@ static int free_discovery_heap_at(struct object *o,struct discovery_root *r,stru
         if(x<DISCOVERY_NOTIFIER_MAX)r->released_notifiers[x]=guest;
         fprintf(stderr,"NVG_HEAP_ORPHAN_NOTIFIER_RELEASED memory=0x%x notifier=0x%x\n",arg->object,guest);
     }
-    if(extra&&extra->gl_mapped){uint32_t status=0;int rc=gl_legacy_unmap(o,r,extra,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
+    while(extra&&extra->gl_mapped){uint32_t status=0;int rc=gl_legacy_unmap(o,r,extra,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     if(extra&&extra->mapping.map_target){
         if(getenv("NVG_VM_TRACE"))fprintf(stderr,"NVG_VM_TRACE heap free 0x%x with mapping address=0x%llx claimed=%u\n",arg->object,(unsigned long long)extra->mapping.map.address,extra->mapping.claimed);
         uint32_t status=0;int rc=release_subres_mapping(o,r,&extra->mapping,0,&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
@@ -993,7 +994,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
     const int gl_typed=kind==1&&gl_phys_profile(in);
     /* G5b: a VA reservation (kind 2) of an image carries its type (DEPTH/TEXTURE) only for generic_va_profile */
     const int va_typed=kind==2&&in->type!=0&&generic_va_profile(in);
-    if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier&&!gl_typed&&!va_typed)NVG_EXTRA_REFUSE(95,"type_attr");
+    if(kind==4?!typed_sparse_attr(in->type,in->attr):in->type!=0&&!notifier&&!gl_typed&&!va_typed&&!(kind==1&&generic_phys_heap_profile(in)))NVG_EXTRA_REFUSE(95,"type_attr");
     /* B5: a VA at the address the guest names (FIXED_ADDRESS_ALLOCATE: bufferDeviceAddressCaptureReplay) only for a
      * VA profile, aligned (64 KiB, or 4 KiB pages for a request without alignment), inside its own range and the owned VASPACE */
     const int fixed=kind==2&&(in->flags&NVG_NVOS32_FIXED_ADDRESS)&&heap_fixed_va_profile(in);
@@ -1063,7 +1064,7 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
                     .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             /* R8: and any other owned physical allocation that does not say MAP_NOT_REQUIRED: RM/BAR1 decide at NVOS33 */
             if(!virt&&!r->heaps[k].mapping.native&&(in->flags==0x400du||in->flags==0x1400du||in->flags==0x410du||(generic_phys_heap_profile(in)&&!(in->flags&0x8000u))||
-               (!r->va_native&&r->legacy_native&&in->flags==0x1c101u))&&   /* NVENC's own client says MAP_NOT_REQUIRED and maps: RM decides */
+               (!own_va(r)&&r->legacy_native&&in->flags==0x1c101u))&&   /* NVENC's own client says MAP_NOT_REQUIRED and maps: RM decides */
                  /* 0x410d: Zink's host-visible VIDMEM */
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
                (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))
