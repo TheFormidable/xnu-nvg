@@ -147,6 +147,7 @@ std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
     setField(y, "mode", std::to_string(m->second));
   }
   setField(y, "usesSubgroupInsts", tf(X.usesSubgroup)); setField(y, "usesFragmentDiscard", tf(X.usesDiscard));
+  if (X.usesCooperativeMatrix) setField(y, "usesCooperativeMatrix", "true");
   if (X.rog) setField(y, "fsiMode", "NVFSIPixelInterlockOrdered");
   if (X.stage == "vertex") setField(y, "usesInstanceIndex", tf(X.usesInstance));
   if (!X.patch.empty()) {

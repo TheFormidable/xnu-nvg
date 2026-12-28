@@ -44,7 +44,8 @@ void Translation::writeReflection() {
      << ",\"shared_bytes\":" << X.sharedBytes << ",\"own_shared_bytes\":" << ownShared
      << ",\"max_total_threads_per_threadgroup\":" << maxTotalThreads << ",\"uses\":{\"barrier\":" << (X.usesBarrier ? "true" : "false")
      << ",\"shared\":" << (X.usesShared ? "true" : "false") << ",\"num_groups\":" << (X.usesNumGroups ? "true" : "false")
-     << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
+     << ",\"subgroup\":" << (X.usesSubgroup ? "true" : "false")
+     << (X.usesCooperativeMatrix ? ",\"cooperative_matrix\":true" : "") << ",\"discard\":" << (X.usesDiscard ? "true" : "false")
      << ",\"instance\":" << (X.usesInstance ? "true" : "false") << "}";
   if (X.stencilExport) js << ",\"stencil_export\":true";
   if (X.rog) js << ",\"raster_order_groups\":true";

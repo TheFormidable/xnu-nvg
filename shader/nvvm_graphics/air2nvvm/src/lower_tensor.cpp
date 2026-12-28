@@ -18,14 +18,88 @@ Value *word(IRBuilder<> &B, Value *desc, unsigned off) { return B.CreateAlignedL
 struct Operand {
   Value *data, *s0, *s1, *e0, *e1;
   Type *et;
-  bool transposed = false;
 };
 
-// element (row, col) of the logical matrix: a tensor's dimension 0 is the column, unless transposed
+// element (row, col) of the logical matrix: s0 is the step between columns, s1 between rows (a transposed operand
+// arrives with the two swapped)
 Value *at(IRBuilder<> &B, const Operand &t, Value *row, Value *col) {
-  Value *x = t.transposed ? row : col, *y = t.transposed ? col : row;
-  Value *i = B.CreateAdd(B.CreateMul(x, t.s0), B.CreateMul(y, t.s1));
+  Value *i = B.CreateAdd(B.CreateMul(col, t.s0), B.CreateMul(row, t.s1));
   return B.CreateGEP(t.et, t.data, B.CreateSExt(i, B.getInt64Ty()));
+}
+
+// NVIDIA's cooperative matrices as their own lowering of GL_KHR_cooperative_matrix emits them (CPU oracle: the
+// compiler turns the muladd into the tensor cores' HMMA). A 16x16 matrix is 8 elements per lane of a full warp; the
+// i64 names its use, element type and shape
+constexpr unsigned kTile = 16, kLanes = 32;
+constexpr uint64_t kMatA16 = 0x80801090, kMatB16 = 0x808010a0, kMatC16 = 0x808010b0, kMatC32 = 0xc08010b0;
+
+// C's tiles with f16 A and B, one warp to a tile, accumulated in f32. All 32 lanes of a warp run this together.
+// `lin` is the thread's linear index in the threadgroup, `warp` and `warps` its warp's place among those that share
+// the product; m, n and k are multiples of 16 and every operand's columns are contiguous
+void tensorCoreTiles(Ctx &X, Function *fn, const Operand &A, const Operand &Bm, const Operand &Cm, Value *m, Value *n,
+                     Value *k, Value *accumulate, Value *lin, Value *warp, Value *warps, BasicBlock *done) {
+  IRBuilder<> &B = X.B;
+  Type *i1 = B.getInt1Ty(), *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *none = B.getVoidTy();
+  Type *p1 = PointerType::get(B.getContext(), 1);
+  Type *v16 = FixedVectorType::get(B.getHalfTy(), 8), *v32 = FixedVectorType::get(B.getFloatTy(), 8);
+  auto block = [&] { return BasicBlock::Create(B.getContext(), "", fn); };
+  auto load = [&](Type *v, const Operand &o, Value *row, Value *col, uint64_t kind) -> Value * {
+    const char *name = v == v16 ? "nv.load.coopmat.v8f16.p1.i32" : "nv.load.coopmat.v8f32.p1.i32";
+    Value *stride = B.CreateMul(o.s1, B.getInt32(o.et->isFloatTy() ? 4 : 2));
+    return B.CreateCall(X.decl(name, v, {p1, i32, i64, i32, i1, i32}),
+                        {at(B, o, row, col), stride, B.getInt64(kind), lin, B.getFalse(), B.getInt32(516)});
+  };
+  auto convert = [&](const char *name, Type *to, Value *v, uint64_t toKind, uint64_t fromKind) -> Value * {
+    return B.CreateCall(X.decl(name, to, {v->getType(), i64, i64, i32, i1, i32, i1}),
+                        {v, B.getInt64(toKind), B.getInt64(fromKind), lin, B.getFalse(), B.getInt32(9), B.getFalse()});
+  };
+  const bool wide = Cm.et->isFloatTy();
+  Value *across = B.CreateUDiv(n, B.getInt32(kTile));
+  Value *tiles = B.CreateMul(B.CreateUDiv(m, B.getInt32(kTile)), across);
+  BasicBlock *pre = B.GetInsertBlock(), *outer = block(), *body = block(), *prior = block(), *head = block(),
+             *inner = block(), *store = block();
+  B.CreateBr(outer);
+  B.SetInsertPoint(outer);
+  PHINode *tile = B.CreatePHI(i32, 2);
+  tile->addIncoming(warp, pre);
+  B.CreateCondBr(B.CreateICmpULT(tile, tiles), body, done);
+
+  B.SetInsertPoint(body);
+  Value *row = B.CreateMul(B.CreateUDiv(tile, across), B.getInt32(kTile));
+  Value *col = B.CreateMul(B.CreateURem(tile, across), B.getInt32(kTile));
+  Value *zero = Constant::getNullValue(v32);
+  B.CreateCondBr(accumulate, prior, head);
+  B.SetInsertPoint(prior);
+  Value *old = wide ? load(v32, Cm, row, col, kMatC32)
+                    : convert("nv.coopmat.convert.v8f32.v8f16", v32, load(v16, Cm, row, col, kMatC16), kMatC32, kMatC16);
+  B.CreateBr(head);
+  B.SetInsertPoint(head);
+  PHINode *init = B.CreatePHI(v32, 2);
+  init->addIncoming(zero, body);
+  init->addIncoming(old, prior);
+  B.CreateBr(inner);
+
+  B.SetInsertPoint(inner);
+  PHINode *j = B.CreatePHI(i32, 2), *acc = B.CreatePHI(v32, 2);
+  Value *a = load(v16, A, row, j, kMatA16), *b = load(v16, Bm, j, col, kMatB16);
+  Value *sum = B.CreateCall(X.decl("nv.coopmat.muladd.v8f32.v8f16.v8f16.v8f32", v32, {v16, v16, v32, i64, i64, i64, i32}),
+                            {a, b, acc, B.getInt64(kMatA16), B.getInt64(kMatB16), B.getInt64(kMatC32), B.getInt32(0)});
+  Value *nj = B.CreateAdd(j, B.getInt32(kTile));
+  j->addIncoming(B.getInt32(0), head);
+  j->addIncoming(nj, inner);
+  acc->addIncoming(init, head);
+  acc->addIncoming(sum, inner);
+  B.CreateCondBr(B.CreateICmpULT(nj, k), inner, store);
+
+  B.SetInsertPoint(store);
+  Value *out = wide ? sum : convert("nv.coopmat.convert.v8f16.v8f32", v16, sum, kMatC16, kMatC32);
+  const char *name = wide ? "nv.store.coopmat.p1.v8f32" : "nv.store.coopmat.p1.v8f16";
+  B.CreateCall(X.decl(name, none, {p1, out->getType(), i32, i64, i32, i1, i32}),
+               {at(B, Cm, row, col), out, B.CreateMul(Cm.s1, B.getInt32(wide ? 4 : 2)),
+                B.getInt64(wide ? kMatC32 : kMatC16), lin, B.getFalse(), B.getInt32(524)});
+  tile->addIncoming(B.CreateAdd(tile, warps), store);
+  B.CreateBr(outer);
+  X.usesCooperativeMatrix = true;
 }
 }  // namespace
 
@@ -156,14 +230,15 @@ void Translation::lowerTensorOps() {
     orient(A, trA); orient(Bm, trB);
 
     // which elements this thread computes: all of them, or one in every `threads` of the group that runs it
-    Value *first = B.getInt32(0), *step = B.getInt32(1);
+    Value *first = B.getInt32(0), *step = B.getInt32(1), *lin = nullptr, *threads = nullptr;
     if (!single) {
       Value *l = X.sreg3(38, "nv.glv.adjust_local_id"), *s = X.sreg3(41, "nv.glv.adjust_workgroup_size");
       auto e = [&](Value *x, unsigned i) { return B.CreateExtractElement(x, i); };
-      Value *lin = B.CreateAdd(e(l, 0), B.CreateMul(e(s, 0), B.CreateAdd(e(l, 1), B.CreateMul(e(s, 1), e(l, 2)))));
+      lin = B.CreateAdd(e(l, 0), B.CreateMul(e(s, 0), B.CreateAdd(e(l, 1), B.CreateMul(e(s, 1), e(l, 2)))));
       // the executing group is the block of `threads` thread indices that holds this one; the threadgroup's end may
       // cut it short, and then the threads that exist share the work
-      Value *threads = f->getArg(7), *t = B.CreateAdd(B.CreateAnd(lin, B.getInt32(~31u)), X.sreg(12));
+      threads = f->getArg(7);
+      Value *t = B.CreateAdd(B.CreateAnd(lin, B.getInt32(~31u)), X.sreg(12));
       Value *base = B.CreateMul(B.CreateUDiv(t, threads), threads);
       Value *left = B.CreateSub(B.CreateMul(B.CreateMul(e(s, 0), e(s, 1)), e(s, 2)), base);
       step = B.CreateSelect(B.CreateICmpULT(left, threads), left, threads);
@@ -173,7 +248,28 @@ void Translation::lowerTensorOps() {
 
     Function *fn = f;
     auto block = [&] { return BasicBlock::Create(C, "", fn); };
-    BasicBlock *pre = B.GetInsertBlock(), *outer = block(), *body = block(), *inner = block(), *store = block(), *done = block();
+    BasicBlock *done = block();
+    // a product shared by whole warps, over device tensors in half precision, runs on the tensor cores when its sizes
+    // are whole tiles; the loops below keep everything else. Every test here has one answer for the whole warp
+    const bool device = p[0] == "dv" && p[2] == "dv" && p[4] == "dv";
+    if (!single && device && X.stage == "kernel" && A.et->isHalfTy() && Bm.et->isHalfTy()) {
+      Value *whole = B.CreateOr(B.CreateOr(m, cols), k);
+      Value *fits = B.CreateICmpEQ(B.CreateAnd(whole, B.getInt32(kTile - 1)), B.getInt32(0));
+      for (Value *positive : {m, cols, k}) fits = B.CreateAnd(fits, B.CreateICmpSGT(positive, B.getInt32(0)));
+      for (const Operand &o : t) fits = B.CreateAnd(fits, B.CreateICmpEQ(o.s0, B.getInt32(1)));
+      Value *warps = B.CreateOr(threads, step);
+      fits = B.CreateAnd(fits, B.CreateICmpEQ(B.CreateAnd(warps, B.getInt32(kLanes - 1)), B.getInt32(0)));
+      BasicBlock *cores = block(), *loops = block();
+      B.CreateCondBr(fits, cores, loops);
+      B.SetInsertPoint(cores);
+      BasicBlock *end = block();
+      tensorCoreTiles(X, fn, A, Bm, Cm, m, cols, k, accumulate, lin, B.CreateUDiv(first, B.getInt32(kLanes)),
+                      B.CreateUDiv(step, B.getInt32(kLanes)), end);
+      B.SetInsertPoint(end);
+      B.CreateBr(done);
+      B.SetInsertPoint(loops);
+    }
+    BasicBlock *pre = B.GetInsertBlock(), *outer = block(), *body = block(), *inner = block(), *store = block();
     B.CreateBr(outer);
     B.SetInsertPoint(outer);
     PHINode *el = B.CreatePHI(B.getInt32Ty(), 2);
