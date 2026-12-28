@@ -101,7 +101,7 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
   no() { echo "${R}NO COMPATIBLE${N} $*"; bad=1; }
   [ "$(uname -m)" = x86_64 ] || no "este Mac no es x86_64"
-  b=$(sw_vers -buildVersion); [ "$b" = 24H241 ] || no "macOS $(sw_vers -productVersion) ($b): solo vale 15.8.3 (24H241)"
+  b=$(sw_vers -buildVersion); case "$b" in 24H241|25G450) ;; *) no "macOS $(sw_vers -productVersion) ($b): valen 15.8.3 (24H241) y 26.7.5 (25G450, en prueba)";; esac
   g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
   if [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
   elif [ "$n" != 1 ]; then no "hay $n tarjetas NVIDIA: solo está probado con una"

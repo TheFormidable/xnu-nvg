@@ -8,7 +8,7 @@ TexInfo parseTexType(const std::string &tn) {
   std::string base = tn.substr(0, tn.find('<'));
   std::string args = tn.find('<') == std::string::npos ? "" : tn.substr(tn.find('<') + 1);
   if (StringRef(base).starts_with("depth")) { t.depth = true; base = "texture" + base.substr(5); }
-  static const std::map<std::string, std::string> dims = {
+  static const auto &dims = *new const std::map<std::string, std::string>{
       {"texture1d", "1d"}, {"texture1d_array", "1darray"}, {"texture2d", "2d"}, {"texture2d_array", "2darray"},
       {"texture3d", "3d"}, {"texturecube", "cube"}, {"texturecube_array", "cubearray"}, {"texture2d_ms", "2dms"},
       {"texture2d_ms_array", "2dmsarray"}, {"texture_buffer", "buffer"}};
@@ -25,7 +25,7 @@ TexInfo parseTexType(const std::string &tn) {
 }
 
 unsigned dimCode(const std::string &d) {  // NVIDIA's texture/surface dimension field (measured)
-  static const std::map<std::string, unsigned> m = {{"1d", 0}, {"1darray", 1}, {"buffer", 2}, {"2d", 3}, {"2dms", 3},
+  static const auto &m = *new const std::map<std::string, unsigned>{{"1d", 0}, {"1darray", 1}, {"buffer", 2}, {"2d", 3}, {"2dms", 3},
                                                      {"2darray", 4}, {"2dmsarray", 4}, {"3d", 5}, {"cube", 7}, {"cubearray", 8}};
   return m.at(d);
 }
@@ -246,7 +246,7 @@ void dropDyldTables(Module &M) {
 
 using namespace a2n;
 extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry, const void *const *mods, const size_t *lens,
-                             int n, uint8_t **out, size_t *out_len, char **error) {
+                             const char *const *names, int n, uint8_t **out, size_t *out_len, char **error) {
   llvmErrorsRefuse();
   if (out) *out = nullptr;
   if (out_len) *out_len = 0;
@@ -263,6 +263,15 @@ extern "C" int air2nvvm_link(const void *air, size_t air_len, const char *entry,
     for (int i = 0; i < n; ++i) {
       Io li; li.data = (const char *)mods[i]; li.len = lens[i];
       std::unique_ptr<Module> L = loadModule("linked", "", C, &li);
+      // a specialised visible function is called by its specializedName (RenderBox: IconRendering's clampToEdges_v1 and
+      // its own distanceGradient_v1 as "custom_fn"): its definition takes that name before anything looks for it
+      if (names && names[i] && *names[i])
+        if (NamedMDNode *nv = L->getNamedMetadata("air.visible"); nv && nv->getNumOperands() == 1 && nv->getOperand(0)->getNumOperands())
+          if (auto *vm = dyn_cast_or_null<ValueAsMetadata>(nv->getOperand(0)->getOperand(0).get()))
+            if (auto *vf = dyn_cast<Function>(vm->getValue()->stripPointerCasts()); vf && !vf->isDeclaration() && vf->getName() != names[i]) {
+              if (L->getNamedValue(names[i])) fail("link", "linked function " + std::to_string(i) + ": " + names[i] + " is taken in its module");
+              vf->setName(names[i]);
+            }
       // a visible function (M5) is reached through a visible function table, never by name: declared here, so the
       // linker (only what is needed) brings its definition in for the table's switch (--visible)
       if (NamedMDNode *nv = L->getNamedMetadata("air.visible"))

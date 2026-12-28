@@ -5,13 +5,15 @@
 #   tools/reinicio.sh compilar N BASE COMMIT   on the Mac that has BASE installed (built from COMMIT): build what N
 #        changes into build/N-usb. No sudo, no GPU, nothing is installed.
 #        If NVGVideo changed, its VideoToolbox plug-in goes in too, and BASE keeps the installed one for "vuelta".
+#   tools/reinicio.sh probar N VUELTA   build the test collections of N and VUELTA as the install does (asks sudo's
+#        password; installs nothing, writes nothing on the stick)
 #   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
 #        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
 #        Works from a boot of the internal disk with the OpenCore stick plugged in.
 set -u
 [ "$(id -u)" != 0 ] || { echo "sin sudo delante: el guion lo pide"; exit 2; }
 X=$(cd "$(dirname "$0")/.." && pwd -P); cd "$X" || exit 2
-uso() { sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+uso() { sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 die() { echo; echo "FALLÓ: $*. NO se reinicia. Pega las últimas líneas."; exit 1; }
 compilar() {
   set -euo pipefail
@@ -53,6 +55,32 @@ NVG_EXTRA_KEXTS="$V/EFI/OC/Kexts" bash tools/check_paquete.sh "$T" || die "el pa
 echo "REINICIO PASS $T ($(git rev-parse --short HEAD))"
 echo "Sondas sin instalar (con el cerrojo de GPU): tools/tanda_final.sh sondas build/$N-usb build/independent/metal"
 }
+colecciones() {   # the collections the install would build, test only (root: kmutil skips kexts root does not own)
+  sudo kernel/accel/kext/install_auxkc.sh check "$1/nvga" || die "$1: la colección con NVGAccelerator no enlaza; no se instaló nada"
+  sudo kernel/nvgfb/mac/aux_nvgfb.sh check "$1/nvgfb/NVGFramebuffer.kext" || die "$1: la colección con NVGFramebuffer no enlaza; no se instaló nada"
+}
+probar() {
+  local n d v   # check_paquete resolves NMHDA's Lilu against the OpenCore of the stick
+  d=$(diskutil list external physical | awk '/EFI|NO NAME/{print $NF; exit}'); [ -n "$d" ] || die "no veo la USB"
+  diskutil mount "$d" >/dev/null || die "no monta la USB"
+  v=$(diskutil info "$d" | sed -n 's/^ *Mount Point: *//p'); export NVG_EXTRA_KEXTS="$v/EFI/OC/Kexts"
+  for n in "$1" "$2"; do
+    (cd build/$n-usb && shasum -a 256 -c SHA256SUMS >/dev/null) || die "build/$n-usb no coincide con su SHA256SUMS"
+    bash tools/check_paquete.sh build/$n-usb || die "$n no pasa check_paquete"
+    colecciones build/$n-usb
+  done
+  echo; echo "PRUEBA PASS: $1 y $2 (la vuelta) enlazan en este Mac. No se instaló nada."
+}
+kext_on() {   # kext_on CONFIG BUNDLE [true|false]: print the Enabled of its Kernel > Add entry, or set it
+  local i=0 b PB=/usr/libexec/PlistBuddy
+  while b=$($PB -c "Print :Kernel:Add:$i:BundlePath" "$1" 2>/dev/null); do
+    if [ "$b" = "$2" ]; then
+      if [ $# = 3 ]; then $PB -c "Set :Kernel:Add:$i:Enabled $3" "$1"; else $PB -c "Print :Kernel:Add:$i:Enabled" "$1"; fi
+      return
+    fi
+    i=$((i+1))
+  done
+}
 instalar() {
   NUEVO=${1:?N}; VUELTA=${2:?VUELTA}; shift 2
   N=$NUEVO; PAN=; SAF=; SAFMSG=; REC=
@@ -93,12 +121,23 @@ rm -f "$T"
 R=$HOME/xnu-nvg-work/efi-respaldo/$(date +%Y%m%d-%H%M%S); mkdir -p "$R" && cp -R "$V/EFI" "$R/" || die "no pude copiar la EFI al disco"
 diff <(sums) <(cd "$R/EFI" && find . -type f ! -name '._*' -exec shasum -a 256 {} + | LC_ALL=C sort -k 2) >/dev/null || die "la copia de la EFI no coincide"
 echo "Copia de la EFI de la USB en $R/EFI"
+echo "Probando las colecciones de arranque antes de tocar nada..."
+colecciones $B
+# "vuelta" must boot what booted before: k1_usb turns a Tahoe-only SimpleHDA on, so its state from before is kept
+SH_B=$HOME/xnu-nvg-work/simplehda.antes; C=$V/EFI/OC/config.plist
+if [ $N = $NUEVO ] && [ ! -f "$SH_B" ]; then kext_on "$C" SimpleHDA.kext > "$SH_B"; fi
+# the same package as the one booted (adding or removing hdr/hidpi): nothing new to watch, the fan helper stays on
+MISMO=; u=$(dwarfdump --uuid $B/nvga/NVGAccelerator.kext/Contents/MacOS/NVGAccelerator 2>/dev/null | awk '{print $2; exit}')
+[ -n "$u" ] && kextstat -l -b com.theformidable.xnu-nvg.NVGAccelerator 2>/dev/null | grep -q "$u" && MISMO=1
 echo "Instalando $N. No lo cortes."
 sudo tools/tanda_final.sh instalar $B || die "tanda_final"
 AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda"); [ -d $B/hda ] && AU=(--hda "$B/hda")
 # revcpu=0 (Isaac 24-dic): RestrictEvents' CPU name patch changes a loaded page of the dyld cache and apps die later
 sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "nvgfbbpc=10 revcpu=0${PAN:+ $PAN}" "$V" || die "USB (k1_usb)"
 sudo tools/install/b2_usb.sh "$V" || die "USB (b2_usb)"
+if [ $N != $NUEVO ] && [ -s "$SH_B" ]; then
+  kext_on "$C" SimpleHDA.kext "$(cat "$SH_B")" && rm -f "$SH_B" || die "USB (SimpleHDA como antes)"
+fi
 sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
 # NMHDA packages only: audio on by itself once the desktop is up (it stays inert at boot). VoodooHDA needs nothing
 if [ -d $B/nmhda ]; then sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
@@ -166,6 +205,17 @@ if [ $N = $NUEVO ]; then
   echo "    $X/tools/reinicio.sh instalar $NUEVO $VUELTA vuelta"
   [ -z "$PAN" ] || echo "  (para quitar solo HiDPI y HDR: el mismo guion con sinpantalla en vez de vuelta)"
 fi
+# NVMetrics' fan helper (a root service that talks to the card): off for the first boot of a new package; disable lets
+# it keep running until this restart. The tanda turns it on again. "vuelta" leaves it on for the next boot.
+FAN=org.nvmetrics.nvg.fan
+if [ -f /Library/LaunchDaemons/$FAN.plist ]; then
+  if [ $N = $NUEVO ] && [ -z "$MISMO" ]; then
+    sudo launchctl disable system/$FAN && echo "  Ayudante de ventiladores: parado tras el reinicio; lo reactiva la tanda (lánzala al arrancar)." \
+      || echo "  OJO: no pude desactivar el ayudante de ventiladores ($FAN)"
+  else
+    sudo launchctl enable system/$FAN && echo "  Ayudante de ventiladores: arranca solo tras el reinicio."
+  fi
+fi
 echo "========================================================"
 read -r -p "Enter para reiniciar (Ctrl+C para reiniciar más tarde) " _ || exit 0
 rm -rf "$L"; trap - EXIT
@@ -173,6 +223,7 @@ sudo shutdown -r now
 }
 case "${1:-}" in
   compilar) shift; [ $# = 3 ] || uso; compilar "$@" ;;
+  probar) shift; [ $# = 2 ] || uso; probar "$@" ;;
   instalar) shift; [ $# -ge 2 ] || uso; instalar "$@" ;;
   *) uso ;;
 esac

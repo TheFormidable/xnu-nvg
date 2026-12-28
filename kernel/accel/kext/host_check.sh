@@ -7,6 +7,14 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 python3 "$A/tools/gen_family_headers.py" "$A/interop/iofam2-25G342.json" "$T/iofam2_25G342.h" >/dev/null
 diff -u "$A/kext/gen/iofam2_25G342.h" "$T/iofam2_25G342.h" || { echo "kext/gen is stale: rerun gen_family_headers.py"; exit 1; }
+# the layers the package is built from on the Mac (24H241 Sequoia, 25G450 Tahoe 26.7.5): generated from their own table,
+# and that table says what 25G342 says, slot for slot
+for B in 24H241 25G450; do
+  python3 -I "$A/tools/gen_family_headers.py" "$A/interop/iofam2-$B.json" "$T/iofam2_$B.h" >/dev/null
+  diff -u "$A/kext/gen/iofam2_$B.h" "$T/iofam2_$B.h" || { echo "kext/gen/iofam2_$B.h is stale"; exit 1; }
+  python3 -I "$A/tools/compare_tables.py" "$A/interop/iofam2-25G342.json" "$A/interop/iofam2-$B.json" --strict >/dev/null \
+    || { echo "$B: the table differs from 25G342"; exit 1; }
+done
 python3 "$A/tools/check_vtable_obj.py" "$A/interop/iofam2-25G342.json" "$A/kext/gen/iofam2_25G342.h" --keep "$T/probe"
 clang++ -target x86_64-apple-macos13 -fapple-kext -mkernel -fno-rtti -fno-exceptions -std=gnu++17 -O2 \
     -DNVGA_HOST_STUBS=1 -Wall -Werror -Wno-inconsistent-missing-override -Wno-overloaded-virtual -Wno-unused-parameter \
