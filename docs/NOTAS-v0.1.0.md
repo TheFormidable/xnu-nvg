@@ -1,13 +1,13 @@
 # xnu-nvg v0.1.0 (versión previa) — BORRADOR, sin publicar
 
-Drivers NVIDIA para macOS en PC (hackintosh). Es una versión de prueba: puede colgar el equipo. Úsala solo si tienes
+Drivers NVIDIA para macOS en PC (hackintosh), licencia GPL-3.0-only. Es una versión de prueba: puede colgar el equipo. Úsala solo si tienes
 un disco que arranque sin ella y copia de tus datos.
 
 ## Requisitos
 
 | | |
 |---|---|
-| macOS | 15.8.3 (24H241), x86_64. Ninguna otra versión |
+| macOS | 15.8.3 (24H241), x86_64. Ninguna otra versión (macOS 26.7.5 es un candidato aparte) |
 | GPU | Una sola NVIDIA GeForce RTX 50 (Blackwell). Probada solo la RTX 5050 |
 | Arranque | OpenCore en una **USB externa**, con Lilu y con `boot-args` en `NVRAM > Delete` |
 | Red y disco | ~400 MB del driver oficial de NVIDIA 620.85.02 y ~6 GB libres |
@@ -17,7 +17,7 @@ El instalador comprueba esto y se niega si no se cumple. Para comprobar sin inst
 ## Equipo probado
 
 Un único equipo: Ryzen 5 5500, RTX 5050, monitor MSI MP242L (1080p) por HDMI, macOS 15.8.3, OpenCore 1.x en USB.
-El paquete en sí todavía no se ha instalado en ningún equipo desde cero.
+El instalador se ha usado en este equipo, no en uno limpio.
 
 ## Instalar
 
@@ -62,15 +62,17 @@ aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y ap
 
 ## Apagado por defecto o fuera
 
-- **Audio HDMI/DisplayPort:** apagado en el arranque; se enciende solo con el escritorio. Apagarlo: boot-arg `nvgaudio=0`.
+- HiDPI, HDR y Safari: extras que se piden al instalar (tabla de arriba). ASTC no existe.
 
 ## Fallos conocidos
 
-- Imagen al desconectar y reconectar el cable HDMI: arreglo sin confirmar; hubo un cuelgue.
-- Suspensión, varios monitores, rotación y arrancar sin monitor: sin validar.
-- No Man's Sky con MetalFX no entra al mundo (arreglo sin probar).
-- Con HDR encendido, Ajustes › Pantallas no carga (arreglo sin instalar).
-- Safari no usa la GPU (salvo el extra experimental). No hay Frame Generation ni ASTC.
+- Una congelación de pantalla sin causa conocida (26-dic).
+- Mapas: cuadro de ruido sobre el marcador (arreglado en el código).
+- Cuadros negros en Strata sin el rodeo de WebKit.
+- Safari no usa la GPU (salvo el extra experimental).
+- El ratón USB puede necesitar reenchufarse al despertar.
+
+La lista viva: [PENDIENTES.md](PENDIENTES.md).
 
 ## Volver atrás
 
@@ -102,8 +104,3 @@ Abre una incidencia en <https://github.com/TheFormidable/xnu-nvg/issues> con:
 3. Qué hacías, la hora exacta y si se colgó, reinició o solo fue la app. Una foto de la pantalla si hay pánico.
 
 Si el equipo se colgó: arranca de nuevo con la USB y ejecuta `xnvg informe` cuanto antes.
-
-## Antes de publicar (quitar esta sección)
-
-- Licencia del proyecto sin elegir.
-- Instalación del paquete sin probar en ningún Mac.

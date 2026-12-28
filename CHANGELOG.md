@@ -4,6 +4,11 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-28
+
+- Limpieza de la documentación: PENDIENTES rehecho con solo lo abierto; corregidos README, INSTALAR, K1-PLAN, B1-B4, NOTAS-v0.1.0, METAL4, GL y audio; fuera las filas cerradas de AUDITORIA-REFERENCIA y las instrucciones de arranques viejos (`k1-results/*-prep`, en git).
+- Metal 4: tensores en shaders 6/6 en la tarjeta (sin instalar).
+
 ## 2026-12-27
 
 - macOS 26.7.5: el candidato `cand1` arranca en el Mac de referencia, acelera con Metal 3 y suena por HDMI (VoodooHDA en lugar de NMHDA). Sin arrancar en Sequoia.

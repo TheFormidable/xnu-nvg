@@ -1,12 +1,13 @@
 # Instalar xnu-nvg desde cero (borrador del release)
 
-> **Estado (26-dic-2026):** todavía no hay versión publicada y el instalador se ha usado en un solo equipo (reinicio36 y 37), no en uno limpio.
+> **Estado (28-dic-2026):** todavía no hay versión publicada y el instalador se ha usado en un solo equipo (reinicio36 y 37), no en uno limpio.
 > Puede colgar el Mac: hace falta un disco que arranque sin el driver y copia de tus datos.
 
 ## 1. Qué necesitas
 
 - macOS Sequoia **15.8.3 (24H241)**, Intel x86_64.
 - **Una sola** GeForce RTX 50. Probada solo la RTX 5050, en un Ryzen 5 5500 con un monitor 1080p por HDMI.
+- En la BIOS, si el equipo arranca sin Metal, prueba a desactivar *Resizable BAR* (visto una vez en macOS 26; causa sin demostrar).
 - OpenCore en una **USB externa**, con Lilu. El instalador escribe en esa USB, no en el disco interno.
 - Unos 6 GB libres y conexión (baja ~400 MB del driver oficial de NVIDIA). Al instalar aceptas la licencia de NVIDIA.
 
@@ -43,14 +44,14 @@ xnvg estado
 
 Cada línea dice OK, AVISO o FALLO y qué hacer. `sudo xnvg comprobar` comprueba además que el equipo se admite. La pantalla queda negra durante el arranque, sin la manzana.
 
-Prueba corta (unos 5 minutos), probada en el Mac (26-dic, reinicio35): funciona y señala un fallo real, el vídeo H.264
-High10. La prueba del release, `tools/prueba/curioso.sh` (~12 min, como la haría un usuario nuevo), aún no se ha
-corrido en la tarjeta. Qué se afirma y con qué
-prueba: [PRUEBAS.md](PRUEBAS.md).
+Prueba corta (unos 5 minutos), vista en el Mac (26-dic): funciona y señala un fallo real, el vídeo H.264 High10.
 
 ```bash
 sudo xnvg comprobar
 ```
+
+La prueba del release, `tools/prueba/curioso.sh` (~12 min, como la haría un usuario nuevo), todavía no ha terminado en
+limpio. Qué se afirma y con qué prueba: [PRUEBAS.md](PRUEBAS.md).
 
 ## 5. Volver atrás
 

@@ -1,5 +1,8 @@
 # B5: reconstruir el dispositivo tras una pérdida (M1, R2)
 
+> **Estado:** validada con fallo provocado en una app y en el escritorio (reinicio35, 26-dic). Lo que sigue a «Medido en la GPU»
+> es el diario de cómo se llegó: los «sin validar» de cada apartado son de su fecha. No se ha repetido en macOS 26.
+
 Decisión de Isaac (15-dic): tras un Xid, NVGMetal hace un VkDevice nuevo y rehace sus objetos en sitio; la app
 conserva sus MTLBuffer/MTLTexture y sus direcciones GPU. Va por defecto en las apps
 desde el 19-dic (ee2e803) y desde el 26-dic también en WindowServer (`nvg_recover_wanted`), tras validarlo allí en

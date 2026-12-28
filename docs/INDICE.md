@@ -1,4 +1,4 @@
-# Índice de documentación (27-dic-2026)
+# Índice de documentación (28-dic-2026)
 
 Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se construye y cómo se instala. Cambios por fecha: [CHANGELOG.md](../CHANGELOG.md). Web: [`site/`](../site/index.html).
 
@@ -12,7 +12,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [PROCEDENCIA.md](PROCEDENCIA.md) | origen y licencia del código |
 | [MANTENER.md](MANTENER.md) | mapa del código, compilar, probar y reglas |
 | [PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md) | qué entra en el próximo paquete (sin cerrar), plan de vuelta al Mac y comprobaciones de arranque |
-| [K1-PLAN.md](K1-PLAN.md) | preparar, instalar, probar y volver atrás en un arranque K1 desde el USB |
+| [K1-PLAN.md](K1-PLAN.md) | arranque de desarrollo desde el USB: instalar, probar y volver atrás |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins, firma B2 y carpeta de una tanda |
 | [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo abierto** frente al driver de referencia, por kext y componente |
 | [COMPORTAMIENTOS-REFERENCIA.md](COMPORTAMIENTOS-REFERENCIA.md) | comportamientos del driver de referencia (1.x–3.x, sala limpia) aún sin cerrar |
@@ -45,6 +45,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | NVG-AIR | `shader/nvvm_graphics/` (README de cada carpeta; sondas `pb*` y oráculos) |
 | OpenGL (NVGGL) | `gl/README.md`, `gl/gld/nvggl/` |
 | Vulkan para apps | `tools/vulkan-apps.sh` (cabecera), `native/build_inproc.sh`, `tools/build_vkloader.sh` |
+| Licencia y procedencia | [PROCEDENCIA.md](PROCEDENCIA.md), [REESCRITURA.md](REESCRITURA.md), `docs/legal/`, `LICENSES/`, `NOTICE`, `THIRD-PARTY.md` |
 | CUDA / NGX | [CUDA-UVM.md](CUDA-UVM.md), `native/cuda/`, `native/ngx/`, `tools/cuinit/` |
 | Píxeles de apps | `tools/pixeles/README.md` |
 | Medición | `tools/medicion/README.md` (`nvg-gpu`, FPS, pipelines, VT, GL) |
@@ -53,7 +54,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 ## Datos de hardware
 
 `k1-results/` guarda las salidas de los arranques K1:
-- `reinicioN-prep/LEEME.md` prepara cada arranque y `reinicioN-post-*` guarda su revisión (el último arrancado es reinicio37, sobre 620.85.02);
+- `reinicioN-post*/` guarda la revisión de cada arranque (último de Sequoia: reinicio37, sobre 620.85.02); las instrucciones de arranques viejos se borraron (siguen en git);
 - `finalNN-*` son las entregas de usuario;
 - `cucNN` y `oxNN` son las rondas de CUDA;
 - `pixeles-<fecha>` son las pruebas de píxeles;
