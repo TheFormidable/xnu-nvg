@@ -441,6 +441,13 @@ NSString *NVGMTLMeshLinkingRefusal(MTLMeshRenderPipelineDescriptor *d)
     return r;
 }
 
+NSString *NVGMTLTileLinkingRefusal(MTLTileRenderPipelineDescriptor *d)
+{
+    NSString *r = linked_refusal(d.linkedFunctions, @"tile ");
+    if (!r) if (@available(macOS 12.0, *)) r = dylib_refusal(d.preloadedLibraries, @"tile ");
+    return r;
+}
+
 NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o)
 {
     if (!o) return nil;

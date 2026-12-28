@@ -75,7 +75,7 @@
 @end
 
 /* ==== the functions a pipeline's tables can name (set by the pipeline makers: NVGMTLSetTableFunctions) ============== */
-static char kTableKey[5], kDescKey;   /* 0 compute, 1 vertex, 2 fragment, 3 object, 4 mesh */
+static char kTableKey[6], kDescKey;   /* 0 compute, 1 vertex, 2 fragment, 3 object, 4 mesh, 5 tile */
 void NVGMTLSetTableFunctions(id pipeline, int stage, MTLLinkedFunctions *l)
 {
     NSArray *a = [(l.functions ?: @[]) arrayByAddingObjectsFromArray:l.binaryFunctions ?: @[]];
@@ -139,8 +139,44 @@ static id<MTLFunctionHandle> handle_for(id pipeline, int stage, id<MTLFunction> 
 }
 @end
 
+/* the same pipeline with more binary functions (made again from its descriptor, the new ones after the old: their ids
+ * stay); a stage its kind of pipeline has not got takes none */
+static MTLLinkedFunctions *added(MTLLinkedFunctions *l, NSArray *fns)
+{
+    MTLLinkedFunctions *n = l ? [l copy] : [MTLLinkedFunctions linkedFunctions];
+    n.binaryFunctions = [(n.binaryFunctions ?: @[]) arrayByAddingObjectsFromArray:fns ?: @[]];
+    return n;
+}
+static id<MTLRenderPipelineState> with_additions(NVGMTLRenderPipelineState *pipeline, NSArray *v, NSArray *f, NSArray *t,
+                                                 NSArray *o, NSArray *m, NSError **error)
+{
+    NSArray *dd = objc_getAssociatedObject(pipeline, &kDescKey);
+    id d = [dd.firstObject copy];
+    const MTLPipelineOption options = (MTLPipelineOption)[dd.lastObject unsignedIntegerValue];
+    if ([d isKindOfClass:[MTLRenderPipelineDescriptor class]] && !t.count && !o.count && !m.count) {
+        MTLRenderPipelineDescriptor *r = d;
+        r.vertexLinkedFunctions = added(r.vertexLinkedFunctions, v);
+        r.fragmentLinkedFunctions = added(r.fragmentLinkedFunctions, f);
+        return [pipeline.device newRenderPipelineStateWithDescriptor:r options:options reflection:NULL error:error];
+    }
+    if ([d isKindOfClass:[MTLMeshRenderPipelineDescriptor class]] && !v.count && !t.count) {
+        MTLMeshRenderPipelineDescriptor *r = d;
+        r.objectLinkedFunctions = added(r.objectLinkedFunctions, o);
+        r.meshLinkedFunctions = added(r.meshLinkedFunctions, m);
+        r.fragmentLinkedFunctions = added(r.fragmentLinkedFunctions, f);
+        return [pipeline.device newRenderPipelineStateWithMeshDescriptor:r options:options reflection:NULL error:error];
+    }
+    if ([d isKindOfClass:[MTLTileRenderPipelineDescriptor class]] && !v.count && !f.count && !o.count && !m.count) {
+        MTLTileRenderPipelineDescriptor *r = d;
+        r.linkedFunctions = added(r.linkedFunctions, t);
+        return [pipeline.device newRenderPipelineStateWithTileDescriptor:r options:options reflection:NULL error:error];
+    }
+    if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"binary functions for a stage the pipeline has not got, or a pipeline not made from a descriptor");
+    return nil;
+}
+
 @implementation NVGMTLRenderPipelineState (FunctionTables)
-static int stage_of(MTLRenderStages s) { return s & MTLRenderStageFragment ? 2 : s & MTLRenderStageObject ? 3 : s & MTLRenderStageMesh ? 4 : 1; }
+static int stage_of(MTLRenderStages s) { return s & MTLRenderStageFragment ? 2 : s & MTLRenderStageObject ? 3 : s & MTLRenderStageMesh ? 4 : s & MTLRenderStageTile ? 5 : 1; }
 - (id<MTLFunctionHandle>)functionHandleWithFunction:(id<MTLFunction>)f stage:(MTLRenderStages)s
 {
     return handle_for(self, stage_of(s), f, "functionHandleWithFunction:stage:");
@@ -156,10 +192,11 @@ static int stage_of(MTLRenderStages s) { return s & MTLRenderStageFragment ? 2 :
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithBinaryFunctions:(MTL4RenderPipelineBinaryFunctionsDescriptor *)b
                                                                  error:(NSError **)error API_AVAILABLE(macos(26.0))
 {
-    MTLRenderPipelineFunctionsDescriptor *fd = [MTLRenderPipelineFunctionsDescriptor new];
-    fd.vertexAdditionalBinaryFunctions = NVGMTL4BinaryUnderlying(b.vertexAdditionalBinaryFunctions);
-    fd.fragmentAdditionalBinaryFunctions = NVGMTL4BinaryUnderlying(b.fragmentAdditionalBinaryFunctions);
-    return [self newRenderPipelineStateWithAdditionalBinaryFunctions:fd error:error];
+    return with_additions(self, NVGMTL4BinaryUnderlying(b.vertexAdditionalBinaryFunctions),
+                          NVGMTL4BinaryUnderlying(b.fragmentAdditionalBinaryFunctions),
+                          NVGMTL4BinaryUnderlying(b.tileAdditionalBinaryFunctions),
+                          NVGMTL4BinaryUnderlying(b.objectAdditionalBinaryFunctions),
+                          NVGMTL4BinaryUnderlying(b.meshAdditionalBinaryFunctions), error);
 }
 - (id<MTLVisibleFunctionTable>)newVisibleFunctionTableWithDescriptor:(MTLVisibleFunctionTableDescriptor *)d stage:(MTLRenderStages)s
 {
@@ -168,29 +205,8 @@ static int stage_of(MTLRenderStages s) { return s & MTLRenderStageFragment ? 2 :
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithAdditionalBinaryFunctions:(MTLRenderPipelineFunctionsDescriptor *)fd error:(NSError **)error
 {
-    NSArray *dd = objc_getAssociatedObject(self, &kDescKey);
-    if ([dd.firstObject isKindOfClass:[MTLMeshRenderPipelineDescriptor class]]) {   /* mesh pipeline: only the fragment stage takes additions */
-        MTLMeshRenderPipelineDescriptor *m = [dd.firstObject copy];
-        if (fd.vertexAdditionalBinaryFunctions.count) {
-            if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newRenderPipelineStateWithAdditionalBinaryFunctions: a mesh pipeline has no vertex stage");
-            return nil;
-        }
-        MTLLinkedFunctions *f = m.fragmentLinkedFunctions ? [m.fragmentLinkedFunctions copy] : [MTLLinkedFunctions linkedFunctions];
-        f.binaryFunctions = [(f.binaryFunctions ?: @[]) arrayByAddingObjectsFromArray:fd.fragmentAdditionalBinaryFunctions ?: @[]];
-        m.fragmentLinkedFunctions = f;
-        return [self.device newRenderPipelineStateWithMeshDescriptor:m options:(MTLPipelineOption)[dd[1] unsignedIntegerValue] reflection:NULL error:error];
-    }
-    MTLRenderPipelineDescriptor *d = [dd.firstObject copy];
-    if (![d isKindOfClass:[MTLRenderPipelineDescriptor class]]) {
-        if (error) *error = NVGMTLError(MTLLibraryErrorUnsupported, @"newRenderPipelineStateWithAdditionalBinaryFunctions: the pipeline was not made from a render descriptor");
-        return nil;
-    }
-    MTLLinkedFunctions *v = d.vertexLinkedFunctions ? [d.vertexLinkedFunctions copy] : [MTLLinkedFunctions linkedFunctions];
-    MTLLinkedFunctions *f = d.fragmentLinkedFunctions ? [d.fragmentLinkedFunctions copy] : [MTLLinkedFunctions linkedFunctions];
-    v.binaryFunctions = [(v.binaryFunctions ?: @[]) arrayByAddingObjectsFromArray:fd.vertexAdditionalBinaryFunctions ?: @[]];
-    f.binaryFunctions = [(f.binaryFunctions ?: @[]) arrayByAddingObjectsFromArray:fd.fragmentAdditionalBinaryFunctions ?: @[]];
-    d.vertexLinkedFunctions = v; d.fragmentLinkedFunctions = f;
-    return [self.device newRenderPipelineStateWithDescriptor:d options:(MTLPipelineOption)[dd[1] unsignedIntegerValue] reflection:NULL error:error];
+    return with_additions(self, fd.vertexAdditionalBinaryFunctions, fd.fragmentAdditionalBinaryFunctions,
+                          fd.tileAdditionalBinaryFunctions, nil, nil, error);
 }
 @end
 
@@ -209,6 +225,9 @@ static id<MTLBuffer> table_buffer(id<MTLVisibleFunctionTable> t)
 @implementation NVGMTLRenderCommandEncoder (FunctionTables)
 - (void)setVertexVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atBufferIndex:(NSUInteger)i { [self setVertexBuffer:table_buffer(t) offset:0 atIndex:i]; }
 - (void)setFragmentVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atBufferIndex:(NSUInteger)i { [self setFragmentBuffer:table_buffer(t) offset:0 atIndex:i]; }
+/* the protocol has no such setters for the object and mesh stages: Metal 4's argument tables bind through these */
+- (void)setObjectVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atBufferIndex:(NSUInteger)i { [self setObjectBuffer:table_buffer(t) offset:0 atIndex:i]; }
+- (void)setMeshVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atBufferIndex:(NSUInteger)i { [self setMeshBuffer:table_buffer(t) offset:0 atIndex:i]; }
 - (void)setVertexVisibleFunctionTables:(const id<MTLVisibleFunctionTable> __unsafe_unretained *)t withBufferRange:(NSRange)r
 {
     for (NSUInteger k = 0; k < r.length; k++) [self setVertexVisibleFunctionTable:t ? t[k] : nil atBufferIndex:r.location + k];

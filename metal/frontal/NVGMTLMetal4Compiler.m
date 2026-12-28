@@ -198,13 +198,15 @@ static id<MTLRenderPipelineState> m4_map_state(id<MTLRenderPipelineState> p, MTL
                                                compilerTaskOptions:(MTL4CompilerTaskOptions *)o error:(NSError **)error
 {
     (void)o;
-    return [self render:desc vertexBinaries:nil fragmentBinaries:nil error:error];
+    return [self render:desc binaries:nil error:error];
 }
-- (id<MTLRenderPipelineState>)render:(MTL4PipelineDescriptor *)desc vertexBinaries:(NSArray *)vb
-                    fragmentBinaries:(NSArray *)fb error:(NSError **)error
+/* link: the binary functions of each stage (nil: none) */
+- (id<MTLRenderPipelineState>)render:(MTL4PipelineDescriptor *)desc binaries:(MTL4RenderPipelineDynamicLinkingDescriptor *)link
+                               error:(NSError **)error
 {
     NSError *e = nil;
-    MTLLinkedFunctions *fragmentLinked = nil, *vertexLinked = nil;
+    MTLLinkedFunctions *fragmentLinked = nil, *vertexLinked = nil, *objectLinked = nil, *meshLinked = nil, *tileLinked = nil;
+    NSArray *vb = link.vertexLinkingDescriptor.binaryLinkedFunctions, *fb = link.fragmentLinkingDescriptor.binaryLinkedFunctions;
     if (IS(desc, MTL4RenderPipelineDescriptor)) {
         MTL4RenderPipelineDescriptor *d = (MTL4RenderPipelineDescriptor *)desc;
         MTLRenderPipelineDescriptor *p = [MTLRenderPipelineDescriptor new];
@@ -235,7 +237,15 @@ static id<MTLRenderPipelineState> m4_map_state(id<MTLRenderPipelineState> p, MTL
         p.objectFunction = m4_function(d.objectFunctionDescriptor, &e);
         p.meshFunction = m4_function(d.meshFunctionDescriptor, &e);
         p.fragmentFunction = m4_function(d.fragmentFunctionDescriptor, &e);
-        if (e) { if (error) *error = e; return nil; }
+        if (e || !m4_linked(d.objectStaticLinkingDescriptor, &objectLinked, &e) ||
+            !m4_linked(d.meshStaticLinkingDescriptor, &meshLinked, &e) ||
+            !m4_linked(d.fragmentStaticLinkingDescriptor, &fragmentLinked, &e)) { if (error) *error = e; return nil; }
+        objectLinked = m4_with_binaries(objectLinked, link.objectLinkingDescriptor.binaryLinkedFunctions);
+        meshLinked = m4_with_binaries(meshLinked, link.meshLinkingDescriptor.binaryLinkedFunctions);
+        fragmentLinked = m4_with_binaries(fragmentLinked, fb);
+        if (objectLinked) p.objectLinkedFunctions = objectLinked;
+        if (meshLinked) p.meshLinkedFunctions = meshLinked;
+        if (fragmentLinked) p.fragmentLinkedFunctions = fragmentLinked;
         p.maxTotalThreadsPerObjectThreadgroup = d.maxTotalThreadsPerObjectThreadgroup;
         p.maxTotalThreadsPerMeshThreadgroup = d.maxTotalThreadsPerMeshThreadgroup;
         p.objectThreadgroupSizeIsMultipleOfThreadExecutionWidth = d.objectThreadgroupSizeIsMultipleOfThreadExecutionWidth;
@@ -257,6 +267,9 @@ static id<MTLRenderPipelineState> m4_map_state(id<MTLRenderPipelineState> p, MTL
         if (d.label) p.label = d.label;
         p.tileFunction = m4_function(d.tileFunctionDescriptor, error);
         if (!p.tileFunction) return nil;
+        if (!m4_linked(d.staticLinkingDescriptor, &tileLinked, &e)) { if (error) *error = e; return nil; }
+        tileLinked = m4_with_binaries(tileLinked, link.tileLinkingDescriptor.binaryLinkedFunctions);
+        if (tileLinked) p.linkedFunctions = tileLinked;
         p.rasterSampleCount = d.rasterSampleCount;
         for (NSUInteger i = 0; i < 8; i++) p.colorAttachments[i].pixelFormat = d.colorAttachments[i].pixelFormat;
         p.threadgroupSizeMatchesTileSize = d.threadgroupSizeMatchesTileSize;
@@ -272,13 +285,7 @@ static id<MTLRenderPipelineState> m4_map_state(id<MTLRenderPipelineState> p, MTL
                                                compilerTaskOptions:(MTL4CompilerTaskOptions *)o error:(NSError **)error
 {
     (void)o;
-    if (link.tileLinkingDescriptor.binaryLinkedFunctions.count || link.objectLinkingDescriptor.binaryLinkedFunctions.count ||
-        link.meshLinkingDescriptor.binaryLinkedFunctions.count) {
-        if (error) *error = m4c_error(@"binary functions of tile, object and mesh stages are not supported");
-        return nil;
-    }
-    return [self render:d vertexBinaries:link.vertexLinkingDescriptor.binaryLinkedFunctions
-       fragmentBinaries:link.fragmentLinkingDescriptor.binaryLinkedFunctions error:error];
+    return [self render:d binaries:link error:error];
 }
 /* specialization reuses compiled code; a full build from the specialized descriptor gives the same pipeline */
 - (id<MTLRenderPipelineState>)newRenderPipelineStateBySpecializationWithDescriptor:(MTL4PipelineDescriptor *)d

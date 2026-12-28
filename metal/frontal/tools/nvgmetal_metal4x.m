@@ -21,6 +21,20 @@ static NSString *const source =
     "[[visible]] uint triple(uint x) { return x * 3u; }\n"
     "kernel void call(visible_function_table<uint(uint)> t [[buffer(0)]], device uint *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
     "  o[i] = t[0](i) + 1u; }\n"
+    "struct Texel { half4 c [[color(0)]]; };\n"
+    "kernel void tile_call(imageblock<Texel, imageblock_layout_implicit> ib, ushort2 tid [[thread_position_in_threadgroup]],\n"
+    "                      visible_function_table<uint(uint)> f [[buffer(0)]]) {\n"
+    "  Texel t = ib.read(tid); t.c = half4(half(f[0](13u) + 1u) / 255.0h, 0, 0, 1); ib.write(t, tid); }\n"
+    "struct Load { uint v; };\n"
+    "[[object]] void object_call(object_data Load &p [[payload]], mesh_grid_properties g, visible_function_table<uint(uint)> f [[buffer(0)]]) {\n"
+    "  p.v = f[0](5u) + 1u; g.set_threadgroups_per_grid(uint3(1, 1, 1)); }\n"
+    "struct Corner { float4 pos [[position]]; uint v [[flat]]; };\n"
+    "[[mesh]] void mesh_call(mesh<Corner, void, 3, 1, topology::triangle> m, const object_data Load &p [[payload]],\n"
+    "                        visible_function_table<uint(uint)> f [[buffer(0)]]) {\n"
+    "  m.set_primitive_count(1); const uint r = f[0](p.v) + 1u;\n"
+    "  for (uint i = 0; i < 3; i++) { Corner o; o.pos = float4(float2((i << 1) & 2, i & 2) * 2.0f - 1.0f, 0.5f, 1.0f); o.v = r;\n"
+    "    m.set_vertex(i, o); m.set_index(i, i); } }\n"
+    "fragment float4 mesh_red(Corner c [[stage_in]]) { return float4(float(c.v) / 255.0f, 0, 0, 1); }\n"
     "vertex float4 whole(uint v [[vertex_id]]) { return float4(float2((v << 1) & 2, v & 2) * 2.0f - 1.0f, 0.5f, 1.0f); }\n"
     "fragment float4 red() { return float4(1, 0, 0, 1); }\n"
     "struct Two { float4 a [[color(0)]]; float4 b [[color(1)]]; };\n"
@@ -159,6 +173,101 @@ int main(int argc, char **argv)
         const uint32_t *po = o.contents;
         for (int i = 0; i < 64; i++) ok = ok && po[i] == (uint32_t)i * 3 + 1;
         check("binary-call", ok);
+
+        /* the same function as a binary one of the tile, object and mesh stages of render pipelines, some of them added to
+         * a pipeline already made; each stage calls it through its own table */
+        {
+            MTL4LibraryFunctionDescriptor *(^named)(NSString *) = ^(NSString *n) {
+                MTL4LibraryFunctionDescriptor *d = [MTL4LibraryFunctionDescriptor new];
+                d.library = lib;
+                d.name = n;
+                return d;
+            };
+            MTLTextureDescriptor *xd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:16 height:16 mipmapped:NO];
+            xd.storageMode = MTLStorageModePrivate;
+            xd.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+            id<MTLTexture> x = [dev newTextureWithDescriptor:xd];
+            id<MTLBuffer> back = [dev newBufferWithLength:16 * 16 * 4 options:shared];
+            MTL4RenderPassDescriptor *rp = [MTL4RenderPassDescriptor new];
+            rp.colorAttachments[0].texture = x;
+            rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+            rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+            /* a table of the pipeline's stage, in an argument table (which holds its ID only: tables keeps it alive) */
+            NSMutableArray *tables = [NSMutableArray new];
+            id<MTL4ArgumentTable> (^stage_table)(id<MTLRenderPipelineState>, MTLRenderStages) = ^id<MTL4ArgumentTable>(id<MTLRenderPipelineState> p, MTLRenderStages st) {
+                id<MTLVisibleFunctionTable> t = [p newVisibleFunctionTableWithDescriptor:vd stage:st];
+                id<MTLFunctionHandle> fh = [p functionHandleWithBinaryFunction:bf stage:st];
+                if (!t || !fh) return nil;
+                [t setFunction:fh atIndex:0];
+                [tables addObject:t];
+                MTL4ArgumentTableDescriptor *d = [MTL4ArgumentTableDescriptor new];
+                d.maxBufferBindCount = 1;
+                id<MTL4ArgumentTable> a = [dev newArgumentTableWithDescriptor:d error:NULL];
+                [a setResource:t.gpuResourceID atBufferIndex:0];
+                return a;
+            };
+            /* draws into x with what the block records, and checks the red of its middle texel */
+            BOOL (^drawn)(void (^)(id<MTL4RenderCommandEncoder>), int) = ^BOOL(void (^work)(id<MTL4RenderCommandEncoder>), int want) {
+                [cb beginCommandBufferWithAllocator:alloc];
+                id<MTL4RenderCommandEncoder> re = [cb renderCommandEncoderWithDescriptor:rp];
+                work(re);
+                [re endEncoding];
+                if (!commit()) return NO;
+                if (!run(^(id<MTL4ComputeCommandEncoder> ce) {
+                        [ce copyFromTexture:x sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(16, 16, 1)
+                                   toBuffer:back destinationOffset:0 destinationBytesPerRow:64 destinationBytesPerImage:1024];
+                    })) return NO;
+                const int got = ((const uint8_t *)back.contents)[8 * 64 + 8 * 4];
+                if (got != want) printf("  red %d, expected %d\n", got, want);
+                return got == want;
+            };
+
+            MTL4TileRenderPipelineDescriptor *tpd = [MTL4TileRenderPipelineDescriptor new];
+            tpd.tileFunctionDescriptor = named(@"tile_call");
+            tpd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            tpd.supportBinaryLinking = YES;
+            id<MTLRenderPipelineState> base = [comp newRenderPipelineStateWithDescriptor:tpd compilerTaskOptions:nil error:&e];
+            MTL4RenderPipelineBinaryFunctionsDescriptor *more = [MTL4RenderPipelineBinaryFunctionsDescriptor new];
+            more.tileAdditionalBinaryFunctions = @[ bf ];
+            id<MTLRenderPipelineState> added = [base newRenderPipelineStateWithBinaryFunctions:more error:&e];
+            MTL4RenderPipelineDynamicLinkingDescriptor *tl = [MTL4RenderPipelineDynamicLinkingDescriptor new];
+            tl.tileLinkingDescriptor.binaryLinkedFunctions = @[ bf ];
+            id<MTLRenderPipelineState> linked = [comp newRenderPipelineStateWithDescriptor:tpd dynamicLinkingDescriptor:tl compilerTaskOptions:nil error:&e];
+            BOOL tiles = added && linked;
+            if (!tiles) printf("tile: %s\n", e.localizedDescription.UTF8String);
+            for (id<MTLRenderPipelineState> p in tiles ? @[ linked, added ] : @[]) {
+                id<MTL4ArgumentTable> a = stage_table(p, MTLRenderStageTile);
+                tiles = tiles && a && drawn(^(id<MTL4RenderCommandEncoder> re) {
+                    [re setRenderPipelineState:p];
+                    [re setArgumentTable:a atStages:MTLRenderStageTile];
+                    [re dispatchThreadsPerTile:MTLSizeMake(re.tileWidth, re.tileHeight, 1)];
+                }, 40);
+            }
+            check("binary-tile", tiles);
+
+            MTL4MeshRenderPipelineDescriptor *mpd = [MTL4MeshRenderPipelineDescriptor new];
+            mpd.objectFunctionDescriptor = named(@"object_call");
+            mpd.meshFunctionDescriptor = named(@"mesh_call");
+            mpd.fragmentFunctionDescriptor = named(@"mesh_red");
+            mpd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+            mpd.supportMeshBinaryLinking = YES;
+            MTL4RenderPipelineDynamicLinkingDescriptor *ol = [MTL4RenderPipelineDynamicLinkingDescriptor new];
+            ol.objectLinkingDescriptor.binaryLinkedFunctions = @[ bf ];
+            id<MTLRenderPipelineState> objects = [comp newRenderPipelineStateWithDescriptor:mpd dynamicLinkingDescriptor:ol compilerTaskOptions:nil error:&e];
+            more = [MTL4RenderPipelineBinaryFunctionsDescriptor new];
+            more.meshAdditionalBinaryFunctions = @[ bf ];
+            id<MTLRenderPipelineState> both = [objects newRenderPipelineStateWithBinaryFunctions:more error:&e];
+            id<MTL4ArgumentTable> oa = both ? stage_table(both, MTLRenderStageObject) : nil;
+            id<MTL4ArgumentTable> ma = both ? stage_table(both, MTLRenderStageMesh) : nil;
+            if (!oa || !ma) printf("mesh: %s\n", e.localizedDescription.UTF8String);
+            check("binary-object-mesh", oa && ma && drawn(^(id<MTL4RenderCommandEncoder> re) {
+                [re setRenderPipelineState:both];
+                [re setArgumentTable:oa atStages:MTLRenderStageObject];
+                [re setArgumentTable:ma atStages:MTLRenderStageMesh];
+                [re drawMeshThreadgroups:MTLSizeMake(1, 1, 1) threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1)
+                    threadsPerMeshThreadgroup:MTLSizeMake(1, 1, 1)];
+            }, 49));   /* object: 5 * 3 + 1 = 16; mesh: 16 * 3 + 1 */
+        }
 
         /* a triangle over the whole target with bounds [0.4, 0.6]: drawn where the depth is 0.5, not where it is 0.9 */
         MTL4RenderPipelineDescriptor *rd = [MTL4RenderPipelineDescriptor new];

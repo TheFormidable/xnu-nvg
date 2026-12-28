@@ -653,21 +653,30 @@ static id<MTLRenderPipelineState> make_with_reflection(NVGMTLDevice *device, MTL
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithTileDescriptor:(MTLTileRenderPipelineDescriptor *)d options:(MTLPipelineOption)options
                                                             reflection:(MTLAutoreleasedRenderPipelineReflection *)reflection error:(NSError **)error
 { if (error) *error = nil;
-    (void)options;
     if (reflection) *reflection = nil;
     if (![(id)d.tileFunction isKindOfClass:[NVGMTLFunction class]]) {
         if (error) *error = pipe_error(d.label, @"tile pipeline: no tile function of this device");
         return nil;
     }
+    NSString *linking = NVGMTLTileLinkingRefusal(d);
+    if (linking) {
+        if (error) *error = pipe_error(d.label, @"tile pipeline: %@", linking);
+        return nil;
+    }
+    /* the linked and binary functions go into the tile function's AIR, as into any other stage's */
+    NVGMTLFunction *tf = NVGMTLLinkFunction((NVGMTLFunction *)d.tileFunction, d.linkedFunctions, d.preloadedLibraries, error);
+    if (!tf) return nil;
     NVGMTLRenderPipelineState *p = [NVGMTLRenderPipelineState new];
     p->_device = (NVGMTLDevice *)self; p->_label = d.label;
-    p->_tileFn = (NVGMTLFunction *)d.tileFunction; p->_tileKernels = [NSMutableDictionary new];
+    p->_tileFn = tf; p->_tileKernels = [NSMutableDictionary new];
     p->_tileSamples = d.rasterSampleCount ? (uint32_t)d.rasterSampleCount : 1;
     NSError *e = nil;   /* the usual size now, so a function that cannot be carried fails here */
     if (![p nvgTileKernelWidth:32 height:32 error:&e]) {
         if (error) *error = pipe_error(d.label, @"tile pipeline: %@", e.localizedDescription);
         return nil;
     }
+    NVGMTLSetTableFunctions(p, 5, d.linkedFunctions);
+    NVGMTLSetPipelineDescriptor(p, d, options);
     return p;
 }
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithMeshDescriptor:(MTLMeshRenderPipelineDescriptor *)d options:(MTLPipelineOption)options

@@ -44,6 +44,7 @@ void NVGMTLDeliver(dispatch_block_t handler);
 NSString *NVGMTLComputeLinkingRefusal(MTLComputePipelineDescriptor *d);
 NSString *NVGMTLRenderLinkingRefusal(MTLRenderPipelineDescriptor *d);
 NSString *NVGMTLMeshLinkingRefusal(MTLMeshRenderPipelineDescriptor *d);   /* the same for a mesh pipeline's three stages */
+NSString *NVGMTLTileLinkingRefusal(MTLTileRenderPipelineDescriptor *d);
 NSString *NVGMTLCompileOptionsRefusal(MTLCompileOptions *o);
 
 @interface NVGMTLBinaryArchive : NSObject <MTLBinaryArchive>
