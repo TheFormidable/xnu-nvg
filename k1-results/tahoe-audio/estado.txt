@@ -1,0 +1,69 @@
+Sun Dec 27 04:29:24 -05 2026
+ProductName:		macOS
+ProductVersion:		26.7.5
+BuildVersion:		25G450
+-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1 nvgfbbpc=10 revcpu=0 
+as.vit9696.Lilu (1.7.3)
+as.vit9696.AppleALC (1.9.9)
+com.nullmoth.NMHDA (1.0.0)
+com.theformidable.xnu-nvg.NVGRM (620.85.02)
+com.theformidable.xnu-nvg.NVGDisplay (620.85.02)
+com.theformidable.xnu-nvg.NVGFramebuffer (0.1.13)
+com.theformidable.xnu-nvg.NVGAccelerator (620.85.02)
+com.apple.iokit.IOAudioFamily (740.1)
+debug.nmhda: waiting for AppleHDAController | could not find AppleHDAController probe in runtime image 1 | could not find AppleHDAController probe in runtime image 7 | could not find AppleHDAController probe in runtime image 5
+debug.nmhda_on: 0
+debug.nmhda_on: 0
+sysctl: debug.nmhda_on=1: Device not configured
+2026-12-27 03:14:03 el paso 1 lo rechazó el driver (no es un cuelgue)
+debug.nmhda_on: 0
+sysctl: debug.nmhda_on=1: Device not configured
+2026-12-27 04:12:11 el paso 1 lo rechazó el driver (no es un cuelgue)
+ls: /System/Library/Extensions/AppleHDA.kext: No such file or directory
+/System/Library/Extensions/AppleGFXHDA.kext
++-o HDAU@0,1  <class IOPCIDevice, id 0x10000022c, registered, matched, active, busy 0 (11 ms), retain 10>
+    {
+      "acpi-device" = "IOACPIPlatformDevice is not serializable"
+      "IOInterruptSpecifiers" = (<0100000007000000>,<0900000000000100>)
+      "assigned-addresses" = <1001018200000000000008fc0000000000400000>
+      "vendor-id" = <de100000>
+      "class-code" = <00030400>
+      "subsystem-vendor-id" = <de100000>
+      "IOPCIExpressLinkCapabilities" = 4716805
+      "hda-gfx" = <"onboard-1">
+      "IOName" = "pci10de,22ec"
+      "pcidebug" = "1:0:1"
+      "IOChildIndex" = 2
+      "layout-id" = <07000000>
+      "IOPCIExpressLinkStatus" = 61571
+      "IOPCIExpressCapabilities" = 2
+      "Capability Offsets" = {"PowerManagementCapability"=64,"VendorSpecificCapability"=156,"PCIExpressCapability"=96,"DataLinkFeature"=256,"ErrorReportingCapability"=268,"AlternativeRoutingID"=340,"MSICapability"=72}
+      "IOServiceDEXTEntitlements" = (("com.apple.developer.driverkit.transport.pci"))
+      "IOInterruptControllers" = ("io-apic-1","IOPCIMessagedInterruptController")
+      "built-in" = <00>
+      "IOBusyInterest" = "IOCommand is not serializable"
+      "IOPowerManagement" = {"CurrentPowerState"=2,"CapabilityFlags"=258,"ChildProxyPowerState"=2,"MaxPowerState"=3}
+      "IOPCIResourced" = Yes
+      "IODeviceMemory" = (({"address"=4228382720,"length"=16384}))
+      "IOPCIMSIMessageControl" = 896
+      "name" = <"pci10de,22ec">
+      "subsystem-id" = <00000000>
+      "compatible" = <"pci10de,0","pci10de,22ec","pciclass,040300","HDAU">
+      "IOPCIExpressDeviceCapabilities2" = 329747
+      "IOPCIExpressDeviceCapabilities" = 19697185
+      "reg" = <00010100000000000000000000000000000000001001010200000000000000000000000000400000>
+      "IOPCIPowerManagementCapabilities" = 1263617
+      "device-id" = <ec220000>
+      "revision-id" = <a1000000>
+      "IOPCIAERCapabilities" = 160
+      "IOPCIExpressLinkCapabilities2" = 25165886
+      "acpi-path" = "IOACPIPlane:/_SB/PCI0@0/GPP0@10001/HDAU@1"
+    }
+    
+
+Audio:
+
+    Devices:
+
+  |   "nvg-audio-ports" = 1
+  |   "nvg-audio" = "0x1:HDMI:audio eld=36 sad=1 name=MSI MP242L;0x0:DP:off"
