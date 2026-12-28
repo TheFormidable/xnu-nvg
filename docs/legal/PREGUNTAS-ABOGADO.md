@@ -33,3 +33,6 @@ kexts se compilan de los módulos abiertos de NVIDIA (MIT/GPL-2.0). Pedimos resp
 14. El paquete lleva `VoodooHDA.kext` (BSD, con IOAudioFamily de Apple bajo APSL, incompatible con la GPL) como programa
     aparte que no enlaza con el nuestro. ¿Es mera agregación? ¿Basta con señalar el commit público como fuente (APSL 2.0
     §2.3) o debemos alojar una copia nuestra?
+15. El instalador baja en el equipo del usuario, de las fuentes oficiales, el driver, DLSS, CUDA y cuDNN de NVIDIA. ¿Basta
+    una sola pantalla con los enlaces a sus licencias y un «sí» antes de descargar? ¿Hay problema en usar en macOS las
+    bibliotecas para Linux (la EULA de CUDA, 2.3, habla de Linux, FreeBSD y derivados al permitir copiarlas)?
