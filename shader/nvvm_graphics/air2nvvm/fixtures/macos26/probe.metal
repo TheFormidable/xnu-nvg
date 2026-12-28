@@ -22,7 +22,7 @@ kernel void p_tex(texture1d<uint, access::read_write> a [[texture(0)]], texture1
     uint4 e = 9u;
 #define OPS(T, ...) \
     o[0] += T.atomic_fetch_add(__VA_ARGS__, 1u).x; o[1] += T.atomic_load(__VA_ARGS__).x; \
-    T.atomic_store(__VA_ARGS__, uint4(3u)); o[2] += T.atomic_exchange(__VA_ARGS__, 5u).x; \
+    T.atomic_store(uint4(3u), __VA_ARGS__); o[2] += T.atomic_exchange(__VA_ARGS__, 5u).x; \
     o[3] += T.atomic_compare_exchange_weak(__VA_ARGS__, &e, 11u) ? 1 : 0;
     OPS(a, g.x)
     OPS(aa, g.x, g.y)
