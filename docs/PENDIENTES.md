@@ -81,6 +81,7 @@ Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, R
 |---|---|
 | HiDPI y cursor escalado (F7): **no testeado** | un monitor que lo permita |
 | DLSS en un juego: **no verificado** (la sonda pasa en la tarjeta; No Man's Sky en Intel desactiva MetalFX Temporal; Isaac, 25-dic) | un juego que use DLSS |
+| DLSS Ray Reconstruction en un juego: **no verificado**. Pasa en la tarjeta (MetalTest dlss_rr_* 4/4, 28-dic) y se sirve tras MTLFXTemporalDenoisedScaler de macOS 26 (64fcfd262, 705fbdf97) | un juego con trazado de rayos y MetalFX en macOS 26 |
 | ASPM L1 | un puerto que admita L1 |
 | Multimonitor, surround, ELD, perfiles de color (F10, F11, U2) | otro monitor |
 | Varias tarjetas gráficas (A8) | otra tarjeta |
