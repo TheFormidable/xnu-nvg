@@ -42,13 +42,15 @@ El paquete no lleva nada de NVIDIA: el instalador baja el `.run` oficial (o usa 
 saca de él bibliotecas y firmware. Al instalar aceptas la licencia de NVIDIA. AMFI queda encendido: se crea una clave
 de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
 
-## Extras: el instalador pregunta (por defecto, no)
+## Lo que hoy se instala aparte (pendiente de integrar)
 
-| Extra | Qué hace | Estado | Sin terminal / después |
+Todo forma parte del driver: nada debe ser opcional. Hoy el instalador todavía pregunta por esto (por defecto, no).
+
+| Componente | Qué hace | Estado | Sin terminal / después |
 |---|---|---|---|
 | CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | `xnvg cuda` |
 | HiDPI | `boot-args` de la USB; solo si el monitor lo admite | **Sin validar** | `XNVG_HIDPI=si` |
-| HDR10 | `boot-args` de la USB y ajuste del monitor | **Sin validar** | `XNVG_HDR=si` |
+| HDR10 | `boot-args` de la USB y ajuste del monitor | Validado en la RTX 5050 (reinicio34) | `XNVG_HDR=si` |
 | Safari (WebGL/WebGPU) | Copia de NVGMetal en Preboot; solo se ofrece con la protección de archivos de SIP apagada | **Experimental, sin validar** | `XNVG_SAFARI=si` |
 
 Vienen activados: audio HDMI (desde el siguiente inicio de sesión), Smooth Motion en apps Vulkan y recuperación de GPU
@@ -69,7 +71,7 @@ aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y ap
 - Una congelación de pantalla sin causa conocida (26-dic).
 - Mapas: cuadro de ruido sobre el marcador (arreglado en el código).
 - Cuadros negros en Strata sin el rodeo de WebKit.
-- Safari no usa la GPU (salvo el extra experimental).
+- Safari no usa la GPU (salvo la copia experimental).
 - El ratón USB puede necesitar reenchufarse al despertar.
 
 La lista viva: [PENDIENTES.md](PENDIENTES.md).

@@ -38,6 +38,7 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/p
 
 | Qué | Nota |
 |---|---|
+| Instalación completa de serie: CUDA (hoy aparte, `xnvg cuda`), HDR, HiDPI y Safari (hoy el instalador pregunta) | norma: nada es opcional; todo lo que el driver ofrece en Linux, desde el inicio |
 | Captura de pantalla sin frenar WindowServer (A1) | apagada (`nvgapounlocked=1`), sin validar ([diseño](A1-pageoff-sin-cerrojo.md)) |
 | OpenGL sin la copia extra (PC3) | apagado (`NVGGL_LAYER=1`); Ajedrez se ve igual, sin medir ([PC3](PC3-PRESENTAR-SIN-BLIT.md)) |
 | Metal 4: estructuras de aceleración, resto de ML, MetalFX de Metal 4 | [METAL4](METAL4.md) |
