@@ -1,6 +1,5 @@
 # Lentitud al abrir «Nueva pestaña» (Brave)
 
-Para después de reinicio15. Prueba de GPU: toma el cerrojo `~/xnu-nvg-work/.gpu-lock`. Usa un Brave aislado (perfil en `/tmp/brave-pestanas`), no el perfil de Isaac.
 
 ```
 ~/xnu-nvg/tools/pestanas/pestanas.sh

@@ -17,7 +17,7 @@ device enables the AS extensions, so processes that do not ray trace never pay i
 - Metal instance descriptors (64 B; user-ID 68 B) and triangle transforms are converted to Vulkan layouts on the CPU at
   build executes, by a compute kernel (`nvg_as_convert.comp`): instance and transform buffers may be Private or GPU-written.
 - Winding: Metal default (clockwise front) -> Vulkan instance flip bit set; `FrontFacingWindingCounterClockwise` -> clear.
-  Established on lavapipe; **to confirm on the RTX** before announcing anything.
+  Established on lavapipe.
 - Indexed triangles: `maxVertex` = vertex count if given, else the buffer extent, else 3*tris-1.
 - Compaction size is written as a uint32 into the app's buffer (`writeCompactedAccelerationStructureSize`).
 - Hazards: stages `NVG_STAGE_AS_BUILD`/`AS_COPY`, accesses `NVG_ACCESS_AS_READ/WRITE`; buffers holding a structure add AS_READ

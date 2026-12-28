@@ -1,5 +1,7 @@
 # Contrato gráfico NVVM SOLID (620.70.06, Blackwell sm_120): lo medido en CPU
 
+> Registro de la investigación de principios de diciembre de 2026. No describe el estado actual.
+
 Todo lo de este documento sale de ejecutar las bibliotecas 620.70.06 **sin modificar** en
 Linux x86-64 sin GPU (arnés `harness/`), o de leer su código. Lo que no se pudo medir se
 marca como hipótesis. Ninguna prueba toca GPU, RM, ICD ni WindowServer.

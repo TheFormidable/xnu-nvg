@@ -1,6 +1,6 @@
 # A1: page-off sin el cerrojo de la familia
 
-> **Nota (22-dic-2026):** Implementado en NVGA 0.6.50 y apagado por defecto (`nvgapounlocked=1`). Falta validarlo en un arranque. El estado actual está en el [README](../README.md) y lo que falta en [PENDIENTES](PENDIENTES.md).
+> **Nota:** implementado en NVGA y **apagado por defecto**; se enciende con el boot-arg `nvgapounlocked=1`. Sin validar en un arranque.
 
 Fila A1 de docs/AUDITORIA-REFERENCIA.md. La referencia (3.0.20, `nvPoCopyUnlocked`) copia la VRAM a memoria de sistema
 (page-off, una lectura de CPU: captura de pantalla, Firefox, OBS, Zoom) sin el cerrojo del acelerador, así WindowServer
@@ -29,7 +29,7 @@ familia (cabecera de nvga_ce.c). Si la copia corre sin él, compite con:
      espera, y `ensure_vram`/page-on no toca ese plano.
 3. **Solo sin cerrojo cuando se puede soltar** (`nvga_owner_may_release`, como la espera de holds); con la familia
    fijada por NVGA (pin) se copia con ella tomada, como hoy.
-4. Interruptor: boot-arg `nvgapounlocked=0` vuelve a la copia con el cerrojo.
+4. Interruptor: boot-arg `nvgapounlocked=1` lo enciende; sin él se copia con el cerrojo.
 
 ## Prueba
 

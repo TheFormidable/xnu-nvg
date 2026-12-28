@@ -8,8 +8,7 @@ bundle as `Resources/graphics-layout`; the device hands it to `nvg_shader_set_gr
 Without the three files NVGMetal refuses render pipelines ("graphics layout NOT measured"); some but not all, or one
 that does not parse, refuses the device. Any change to nvg_device's layouts needs a new pb41 round.
 
-Not yet: the graphics S3 state words (nvg_s3_graphics_pipeline still uses the base block). pb42's fragment variants
-fix that rule; until it is merged, render pipelines are for CPU checks only, not for the GPU.
+The paragraphs above are the record of the measurement; render pipelines run on the GPU today.
 
 Constexpr samplers: the reflection lists them under "resources" (kind "sampler", global "nvmtl.sampler.N", binding
 160+N, "words" = AIR's constexpr descriptor). They do not come through Metal's API: NVGMetal creates the VkSampler from
