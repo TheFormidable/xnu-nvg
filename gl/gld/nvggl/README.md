@@ -23,3 +23,6 @@ often as needed. Results in `~/xnu-nvg-work/nvggl-r-<time>/resumen.txt`. `nvggl_
 building nvga_ctl.
 
 Undo by hand: `sudo gl/gld/nvggl/build/nvggl_publish apple` (and `sudo gl/gld/nvggl/nvggl_install.sh uninstall`).
+
+`build/extra_probe build/libnvggl_nv.dylib` checks, without installing, the entry points macOS does not export
+(`nvggl_extra.h`; `NVGGL_EXTRA=0` turns them off).

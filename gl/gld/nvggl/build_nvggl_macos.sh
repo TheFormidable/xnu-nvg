@@ -38,7 +38,7 @@ nm -gU "$B/Contents/MacOS/NVGGL" | awk '{print $3}' | sort | diff - "$O/gen/appl
   || fail "NVGGL does not export exactly Apple's symbols"
 clang $CF -dynamiclib -install_name @rpath/libnvggl_nv.dylib -I "$O/gen" -I "$H" -I "$X/include" -I "$X/gl/egl" -I "$VK" \
   -I "$X/kernel/accel/include" "-DNVG_DEFAULT_DRIVER_VERSION=\"${NVG_DRIVER_VERSION:-620.85.02}\"" \
-  "$H/nvggl_nvidia.c" "$X/gl/egl/nvg_egl.c" "$X/native/inproc/nvg_ngi.c" -framework CoreFoundation -framework OpenGL -framework IOSurface \
+  "$H/nvggl_nvidia.c" "$H/nvggl_extra.S" "$X/gl/egl/nvg_egl.c" "$X/native/inproc/nvg_ngi.c" -framework CoreFoundation -framework OpenGL -framework IOSurface \
   -framework IOKit -lobjc \
   -o "$O/libnvggl_nv.dylib" || fail "libnvggl_nv.dylib"
 [ "$(nm -gU "$O/libnvggl_nv.dylib" | awk '{print $3}' | grep -c '^_nvggl_nv_')" = 3 ] || fail "libnvggl_nv.dylib exports"
@@ -55,6 +55,8 @@ codesign -v "$B" || fail "signature"
 # 4. the probe app
 clang -arch x86_64 -mmacosx-version-min=11.0 -fobjc-arc -Wall -Werror -Wno-deprecated-declarations -O1 \
   "$H/gld_spy_probe.m" -framework Cocoa -framework OpenGL -framework Metal -o "$O/gld_spy_probe"
+clang -arch x86_64 -mmacosx-version-min=13.0 -fobjc-arc -Wall -Werror -Wno-deprecated-declarations -O1 \
+  "$H/extra_probe.m" -framework Foundation -framework OpenGL -o "$O/extra_probe" || fail "extra_probe"
 # 5. nvggl_publish (root runs it: chooses NVGAccelerator's OpenGL bundle)
 clang -arch x86_64 -mmacosx-version-min=13.0 -Wall -Werror -O1 "$H/nvggl_publish.c" -framework IOKit -framework CoreFoundation \
   -o "$O/nvggl_publish" || fail "nvggl_publish"

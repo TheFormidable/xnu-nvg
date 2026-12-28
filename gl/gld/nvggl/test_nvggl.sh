@@ -33,5 +33,7 @@ has '^   -> a1: 975 of 1024 words changed \(\+0x0\.\.\+0x1e70\), 975 now point i
 has '^#16 gldFlushContext '
 has '^NVGGL calls:.* gldCreateContext=8001 .*gldFlushContext=20 '
 if grep -qE '^#17 gldFlushContext' "$LOG"; then echo "FAIL log: more than 16 calls logged"; fails=$((fails + 1)); else echo "ok   log: 16 calls per entry point"; fi
+$CC $W -I "$H" "$H/test/extra_test.c" "$H/nvggl_extra.S" -o "$O/extra_test"
+"$O/extra_test" || fails=$((fails + 1))
 echo "test_nvggl: $fails fallos"
 [ "$fails" = 0 ]

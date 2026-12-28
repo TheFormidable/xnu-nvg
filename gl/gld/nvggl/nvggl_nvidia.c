@@ -62,6 +62,7 @@ static void w_swap(GLIContext ctx);
 #include "nvggl_dispatch.inc"
 #include "nvggl_ext_cmds.inc"
 #include "nvggl_ext.h"
+#include "nvggl_extra.h"
 
 #define EXPORT __attribute__((visibility("default")))
 #define NVGGL_MAX_CTX 4096   /* GL contexts at once in one process: no cap of our own; loops stop at g_nctx */
@@ -599,6 +600,50 @@ static struct nvggl_ext_list g_ext[2];  /* [0] core, [1] compatibility */
 static int g_ext_made[2];
 static pthread_mutex_t g_ext_lock = PTHREAD_MUTEX_INITIALIZER;
 static void *g_ogl;
+/* NVIDIA's entry points OpenGL.framework does not export (nvggl_extra.h); NVGGL_EXTRA=0 keeps them out */
+static struct nvggl_extra g_extra;   /* g_ext_lock */
+__attribute__((visibility("hidden"))) void *nvggl_extra_fp[NVGGL_EXTRA_MAX];
+extern __attribute__((visibility("hidden"))) char nvggl_extra_stubs[];
+__attribute__((visibility("hidden"))) void nvggl_extra_enter(void);
+void nvggl_extra_enter(void) { NVGGL_THUNK_ENTER(0); }
+static void *(*p_dlsym)(void *, const char *);   /* NULL: extras off */
+static void *(*p_cfb_fp)(CFBundleRef, CFStringRef);
+static void *extra_lookup(const char *name)
+{
+    pthread_mutex_lock(&g_ext_lock);
+    const int i = nvggl_extra_find(&g_extra, name);
+    pthread_mutex_unlock(&g_ext_lock);
+    return i < 0 ? NULL : nvggl_extra_stubs + 16 * i;
+}
+/* g_ext_lock held (ext_list) */
+static int extra_offer(const char *name)
+{
+    void *f = p_dlsym ? (void *) nvg_egl_resolve(name) : NULL;
+    const int i = f ? nvggl_extra_add(&g_extra, name) : -1;
+    if (i >= 0)
+        nvggl_extra_fp[i] = f;
+    return i >= 0;
+}
+static void *w_cfb_fp(CFBundleRef b, CFStringRef n)
+{
+    void *r = p_cfb_fp(b, n);
+    char k[128];
+    CFStringRef id = !r && b && n ? CFBundleGetIdentifier(b) : NULL;
+    if (id && CFEqual(id, CFSTR("com.apple.opengl")) && CFStringGetCString(n, k, sizeof k, kCFStringEncodingASCII))
+        r = extra_lookup(k);
+    return r;
+}
+static void *w_dlsym(void *h, const char *n)
+{
+    if ((intptr_t) h <= 0 || !n)   /* RTLD_NEXT/SELF/... depend on who calls: keep the caller */
+        __attribute__((musttail)) return p_dlsym(h, n);
+    void *r = p_dlsym(h, n);
+    if (r && r == (void *) p_cfb_fp && !strcmp(n, "CFBundleGetFunctionPointerForName"))
+        return (void *) w_cfb_fp;   /* LWJGL looks CFBundle's function up and calls it itself */
+    if (!r && n[0] == 'g' && n[1] == 'l' && g_ogl && p_dlsym(h, "glGetString") == p_dlsym(g_ogl, "glGetString"))
+        r = extra_lookup(n);
+    return r;
+}
 static int ogl_exported(const char *name, size_t len)
 {
     char k[128];
@@ -606,7 +651,7 @@ static int ogl_exported(const char *name, size_t len)
         return 0;
     memcpy(k, name, len);
     k[len] = 0;
-    return dlsym(g_ogl, k) != NULL;
+    return dlsym(g_ogl, k) != NULL || extra_offer(k);
 }
 static const struct nvggl_ext_list *ext_list(const struct nv_ctx *c)
 {
@@ -1130,6 +1175,8 @@ static void nsgl_swizzle(void)
 static const struct { const char *sym; void *to; void **orig; } g_rebinds[] = {
     { "_CGLTexImageIOSurface2D", (void *) w_tex_iosurface, (void **) &p_cgl_tex_iosurface },
     { "_CGLSetCurrentContext", (void *) w_cgl_set_current, (void **) &p_cgl_set_current },
+    { "_dlsym", (void *) w_dlsym, (void **) &p_dlsym },
+    { "_CFBundleGetFunctionPointerForName", (void *) w_cfb_fp, (void **) &p_cfb_fp },
 };
 static void rebind_image(const struct mach_header *mh, intptr_t slide)
 {
@@ -1197,7 +1244,10 @@ static void iost_rebind(void)
 {
     *(void **) &p_cgl_tex_iosurface = dlsym(RTLD_DEFAULT, "CGLTexImageIOSurface2D");
     *(void **) &p_cgl_set_current = dlsym(RTLD_DEFAULT, "CGLSetCurrentContext");
-    if (p_cgl_tex_iosurface || p_cgl_set_current)
+    const char *extra = getenv("NVGGL_EXTRA");
+    if (!extra || extra[0] != '0')
+        p_dlsym = dlsym, p_cfb_fp = (void *(*)(CFBundleRef, CFStringRef)) CFBundleGetFunctionPointerForName;
+    if (p_cgl_tex_iosurface || p_cgl_set_current || p_dlsym)
         _dyld_register_func_for_add_image(rebind_image);   /* runs for every image already loaded too */
 }
 
@@ -1850,6 +1900,7 @@ EXPORT void nvggl_nv_after_update(const char *why_called)
         log_unserved(&c->ours, &c->apple);
         for (size_t i = 0; i < SLOTS; i++)
             c->mine[i] = ((void **) &c->ours)[i] != ((void **) &c->apple)[i];
+        (void) ext_list(c);   /* before the app looks entry points up: the list also names the unexported ones */
         const char *ren = (const char *) glGetString(GL_RENDERER), *ver = (const char *) glGetString(GL_VERSION);
         LOG("NVGGL NVIDIA took %p at %s: %d of %d GL entries, %s %dx%d%s, renderer \"%s\" version \"%s\" (%s)",
             (void *) cgl, why_called, n, NVGGL_MEMBERS, c->offscreen ? "offscreen, framebuffer 0 at attach;" : "framebuffer 0",
