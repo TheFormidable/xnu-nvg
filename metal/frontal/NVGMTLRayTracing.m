@@ -6,7 +6,7 @@
  *   and of the render encoder's vertex and fragment stages.
  * On for applications, off for macOS's own processes (nvg_frontal.c, NVGMETAL_RAYTRACING=1/0 overrides): the proprietary
  * driver loads its CUDA module for a device with acceleration structures. Without it every call below is refused.
- * Refused with the reason, never pretended: motion blur and primitive data.
+ * Refused with the reason, never pretended: motion blur.
  * A heap is charged for its acceleration structures, which keep their own memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
 #import "NVGMTLInternal.h"
@@ -86,7 +86,14 @@ static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g,
     o->opaque = g.opaque ? 1 : 0;
     o->allow_duplicate = g.allowDuplicateIntersectionFunctionInvocation ? 1 : 0;
     o->ift_offset = (uint32_t)g.intersectionFunctionTableOffset;
-    if (g.primitiveDataBuffer) return @"primitive data (primitiveDataBuffer) is not supported";
+    if (g.primitiveDataBuffer) {
+        o->data = buffer_core(g.primitiveDataBuffer);
+        if (!o->data) return @"the primitive data buffer is not an NVGMetal buffer";
+        o->data_offset = g.primitiveDataBufferOffset;
+        o->data_size = (uint32_t)(g.primitiveDataElementSize ? g.primitiveDataElementSize : g.primitiveDataStride);
+        o->data_stride = (uint32_t)(g.primitiveDataStride ? g.primitiveDataStride : g.primitiveDataElementSize);
+        if (!o->data_size) return @"primitive data without an element size or stride";
+    }
     if ([g isKindOfClass:[MTLAccelerationStructureTriangleGeometryDescriptor class]]) {
         MTLAccelerationStructureTriangleGeometryDescriptor *t = (MTLAccelerationStructureTriangleGeometryDescriptor *)g;
         o->kind = NVG_AS_GEOM_TRIANGLES;

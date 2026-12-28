@@ -61,6 +61,8 @@ struct Lower {
   void curveReset(const CurveState &s, Value *structure, Value *flags);
   void curveCandidate(Value *q, const CurveState &s, BasicBlock *head, BasicBlock *other);
   Value *curveStatus(Value *q, const CurveState &s);
+  std::map<Value *, Value *> rqStructure;   // the structure a query was reset with (i64), for get_*_primitive_data
+  Value *primData(Value *structure, Value *hit, Value *q, const std::string &which, Type *ty);
   std::map<Value *, CurveState> rqCurve;
   void intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts &o, unsigned ift, Value *ct,
                       BasicBlock *head, BasicBlock *conf);

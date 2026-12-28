@@ -253,10 +253,26 @@ void fuseMathCalls(Ctx &X, Function *F) {
     }
 }
 
+// inlined into their callers: NVIDIA's compiler gives no NVuc with these functions left in the module
+static void inlineRtHelpers(Module &M) {
+  for (const char *n : {"__nvg_curve", "__nvg_prim_data"}) {
+    Function *def = M.getFunction(n);
+    if (!def || def->isDeclaration()) continue;
+    SmallVector<CallInst *, 4> calls;
+    for (User *u : def->users())
+      if (auto *ci = dyn_cast<CallInst>(u)) calls.push_back(ci);
+    for (CallInst *ci : calls) {
+      InlineFunctionInfo ifi;
+      if (!InlineFunction(*ci, ifi).isSuccess()) fail("legalization", std::string("cannot inline ") + n);
+    }
+    def->eraseFromParent();
+  }
+}
+
 void linkCurveLib(Ctx &X) {
   Module &M = X.M;
   Function *d = M.getFunction("__nvg_curve");
-  if (!d || !d->isDeclaration() || d->use_empty()) return;
+  if (!d || !d->isDeclaration() || d->use_empty()) return inlineRtHelpers(M);
   Expected<std::unique_ptr<Module>> lib = parseBitcodeFile(MemoryBufferRef(StringRef((const char *)kCurveBC, sizeof kCurveBC), "curve_rt"), X.C);
   if (!lib) fail("legalization", "curve bitcode: " + toString(lib.takeError()));
   Module &L = **lib;
@@ -266,16 +282,7 @@ void linkCurveLib(Ctx &X) {
     F.removeFnAttr(Attribute::NoBuiltin);
   }
   if (Linker::linkModules(M, std::move(*lib), Linker::LinkOnlyNeeded)) fail("legalization", "curve: link failed");
-  // inlined into its callers: NVIDIA's compiler gives no NVuc with this function left in the module
-  Function *def = M.getFunction("__nvg_curve");
-  SmallVector<CallInst *, 4> calls;
-  for (User *u : def->users())
-    if (auto *ci = dyn_cast<CallInst>(u)) calls.push_back(ci);
-  for (CallInst *ci : calls) {
-    InlineFunctionInfo ifi;
-    if (!InlineFunction(*ci, ifi).isSuccess()) fail("legalization", "cannot inline __nvg_curve");
-  }
-  def->eraseFromParent();
+  inlineRtHelpers(M);
 }
 
 void linkMathLib(Ctx &X, Function *entry) {

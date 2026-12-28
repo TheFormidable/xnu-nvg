@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* GPU probe of NVGMetal's Metal 4 ray tracing (docs/METAL4.md), macOS 26: a primitive and an instance structure built
  * from Metal 4's descriptors, rays traced through an argument table, the compacted size and copy, a refit, and the
- * indirect instance descriptor. Usage:
+ * indirect instance descriptor; per-primitive data through intersector<>, intersection_query<> and an intersection
+ * function table. Usage:
  *   nvgmetal_metal4rt [NVGMetal.bundle]   (none: the installed device) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -33,6 +34,32 @@ static NSString *const source =
     "  intersector<triangle_data, instancing> s;\n"
     "  intersection_result<triangle_data, instancing> h = s.intersect(r, a);\n"
     "  o[i] = h.type == intersection_type::triangle ? h.distance : -1.0f; }\n";
+
+/* per-primitive data: two quads (two geometries) at x = 0 and 3; thread i aims at quad i/2, triangle i&1 */
+static NSString *const data_source =
+    @"#include <metal_stdlib>\n"
+    "#include <metal_raytracing>\n"
+    "using namespace metal;\n"
+    "using namespace metal::raytracing;\n"
+    "static ray aim(uint i) { return ray(float3(3.0f * (i / 2) + (i & 1 ? -0.5f : 0.5f), i & 1 ? 0.5f : -0.5f, 1.0f), float3(0.0f, 0.0f, -1.0f), 0.001f, 10.0f); }\n"
+    "static uint tag(const device void *p) { return p ? *(const device uint *)p : 7u; }\n"
+    "kernel void data_prim(primitive_acceleration_structure a [[buffer(0)]], device uint *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
+    "  intersector<triangle_data> s;\n"
+    "  intersection_result<triangle_data> h = s.intersect(aim(i), a);\n"
+    "  o[i] = h.type == intersection_type::triangle ? tag(h.primitive_data) : 0;\n"
+    "  intersection_query<triangle_data> q(aim(i), a);\n"
+    "  while (q.next()) { o[8 + i] = tag(q.get_candidate_primitive_data()); if (!(o[8 + i] & 1u)) q.commit_triangle_intersection(); }\n"
+    "  o[4 + i] = q.get_committed_intersection_type() == intersection_type::triangle ? tag(q.get_committed_primitive_data()) : 0; }\n"
+    "kernel void data_inst(instance_acceleration_structure a [[buffer(0)]], device uint *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
+    "  intersector<triangle_data, instancing> s;\n"
+    "  intersection_result<triangle_data, instancing> h = s.intersect(aim(i), a);\n"
+    "  o[i] = h.type == intersection_type::triangle ? tag(h.primitive_data) : 0; }\n"
+    "[[intersection(triangle, triangle_data)]] bool only_even(const device uint *d [[primitive_data]]) { return !(*d & 1u); }\n"
+    "kernel void data_ift(primitive_acceleration_structure a [[buffer(0)]], device uint *o [[buffer(1)]],\n"
+    "                    intersection_function_table<triangle_data> t [[buffer(2)]], uint i [[thread_position_in_grid]]) {\n"
+    "  intersector<triangle_data> s;\n"
+    "  intersection_result<triangle_data> h = s.intersect(aim(i), a, t);\n"
+    "  o[i] = h.type == intersection_type::triangle ? tag(h.primitive_data) : 0; }\n";
 
 static MTL4BufferRange range(id<MTLBuffer> b) { return (MTL4BufferRange){ b.gpuAddress, b.length }; }
 
@@ -193,6 +220,100 @@ int main(int argc, char **argv)
         id<MTLAccelerationStructure> t2 = is2.accelerationStructureSize ? [dev newAccelerationStructureWithSize:is2.accelerationStructureSize] : nil;
         ok = t2 && run(^(id<MTL4ComputeCommandEncoder> ce) { [ce buildAccelerationStructure:t2 descriptor:ii scratchBuffer:range(scratch)]; });
         check("indirect-count", ok && trace(@"trace_inst", t2) && fabsf(po[0] - 1.5f) < 0.001f && po[1] == -1);
+        /* primitive data: elements of 4 bytes every 16, one block per geometry; the source buffer is overwritten after
+         * the build, which keeps its own copy */
+        uint32_t tags[16] = { 100, 0, 0, 0, 101, 0, 0, 0, 200, 0, 0, 0, 201, 0, 0, 0 };
+        id<MTLBuffer> data = [dev newBufferWithBytes:tags length:sizeof tags options:shared];
+        float quads[2][4][3];
+        for (int g = 0; g < 2; g++)
+            for (int i = 0; i < 4; i++) {
+                quads[g][i][0] = (i == 1 || i == 2 ? 1.0f : -1.0f) + 3.0f * g;
+                quads[g][i][1] = i >= 2 ? 1.0f : -1.0f;
+                quads[g][i][2] = 0;
+            }
+        id<MTLBuffer> qb = [dev newBufferWithBytes:quads length:sizeof quads options:shared];
+        NSMutableArray<id<MTLAccelerationStructure>> *with = [NSMutableArray new];   /* opaque, then not */
+        NSMutableArray<MTL4PrimitiveAccelerationStructureDescriptor *> *dd = [NSMutableArray new];
+        for (int o = 0; o < 2; o++) {
+            NSMutableArray *gs = [NSMutableArray new];
+            for (int g = 0; g < 2; g++) {
+                MTL4AccelerationStructureTriangleGeometryDescriptor *t = [MTL4AccelerationStructureTriangleGeometryDescriptor new];
+                t.vertexBuffer = (MTL4BufferRange){ qb.gpuAddress + g * sizeof quads[0], sizeof quads[0] };
+                t.vertexStride = 12; t.vertexFormat = MTLAttributeFormatFloat3;
+                t.indexBuffer = range(ib); t.indexType = MTLIndexTypeUInt16; t.triangleCount = 2; t.opaque = !o;
+                t.primitiveDataBuffer = (MTL4BufferRange){ data.gpuAddress + 32 * g, 32 };
+                t.primitiveDataStride = 16; t.primitiveDataElementSize = 4;
+                [gs addObject:t];
+            }
+            [dd addObject:[MTL4PrimitiveAccelerationStructureDescriptor new]];
+            dd[o].geometryDescriptors = gs;
+            const MTLAccelerationStructureSizes z = [dev accelerationStructureSizesWithDescriptor:dd[o]];
+            id<MTLAccelerationStructure> a = z.accelerationStructureSize ? [dev newAccelerationStructureWithDescriptor:dd[o]] : nil;
+            if (a) [with addObject:a];
+        }
+        inst[0].accelerationStructureID = with.count ? with[0].gpuResourceID : (MTLResourceID){ 0 };
+        inst[1].accelerationStructureID = inst[0].accelerationStructureID;
+        inst[1].transformationMatrix.columns[3].x = 100;   /* out of the rays' way */
+        id<MTLBuffer> inb2 = [dev newBufferWithBytes:inst length:sizeof inst options:shared];
+        id4.instanceDescriptorBuffer = range(inb2);
+        id<MTLAccelerationStructure> t3 = [dev newAccelerationStructureWithSize:is1.accelerationStructureSize];
+        id<MTLBuffer> scratch2 = [dev newBufferWithLength:1 << 20 options:MTLResourceStorageModePrivate];
+        ok = with.count == 2 && t3 && run(^(id<MTL4ComputeCommandEncoder> ce) {
+            [ce buildAccelerationStructure:with[0] descriptor:dd[0] scratchBuffer:range(scratch2)];
+            [ce barrierAfterEncoderStages:MTLStageAccelerationStructure beforeEncoderStages:MTLStageAccelerationStructure
+                        visibilityOptions:MTL4VisibilityOptionDevice];
+            [ce buildAccelerationStructure:with[1] descriptor:dd[1] scratchBuffer:range(scratch2)];
+            [ce barrierAfterEncoderStages:MTLStageAccelerationStructure beforeEncoderStages:MTLStageAccelerationStructure
+                        visibilityOptions:MTL4VisibilityOptionDevice];
+            [ce buildAccelerationStructure:t3 descriptor:id4 scratchBuffer:range(scratch2)];
+        });
+        memset(data.contents, 0xee, data.length);
+        const uint32_t *u = out.contents;
+        id<MTLLibrary> dl = [dev newLibraryWithSource:data_source options:nil error:&e];
+        if (!dl) printf("data library: %s\n", e.localizedDescription.UTF8String);
+        id<MTLCommandQueue> q3 = [dev newCommandQueue];
+        /* a Metal 3 dispatch of 4 threads; table: the intersection function table of data_ift */
+        BOOL (^dispatch)(NSString *, id<MTLAccelerationStructure>) = ^BOOL(NSString *name, id<MTLAccelerationStructure> a) {
+            NSError *de = nil;
+            MTLComputePipelineDescriptor *cd = [MTLComputePipelineDescriptor new];
+            cd.computeFunction = [dl newFunctionWithName:name];
+            id<MTLFunction> fn = [name isEqualToString:@"data_ift"] ? [dl newFunctionWithName:@"only_even"] : nil;
+            if (fn) { MTLLinkedFunctions *lf = [MTLLinkedFunctions linkedFunctions]; lf.functions = @[ fn ]; cd.linkedFunctions = lf; }
+            id<MTLComputePipelineState> p = cd.computeFunction ? [dev newComputePipelineStateWithDescriptor:cd options:0 reflection:nil error:&de] : nil;
+            if (!p) { printf("%s: %s\n", name.UTF8String, de.localizedDescription.UTF8String); return NO; }
+            memset(out.contents, 0, 64);
+            id<MTLCommandBuffer> c3 = [q3 commandBuffer];
+            id<MTLComputeCommandEncoder> ce = [c3 computeCommandEncoder];
+            [ce setComputePipelineState:p];
+            [ce setAccelerationStructure:a atBufferIndex:0];
+            [ce useResource:a usage:MTLResourceUsageRead];
+            [ce setBuffer:out offset:0 atIndex:1];
+            if (fn) {
+                MTLIntersectionFunctionTableDescriptor *td = [MTLIntersectionFunctionTableDescriptor intersectionFunctionTableDescriptor];
+                td.functionCount = 1;
+                id<MTLIntersectionFunctionTable> tab = [p newIntersectionFunctionTableWithDescriptor:td];
+                [tab setFunction:[p functionHandleWithFunction:fn] atIndex:0];
+                [ce setIntersectionFunctionTable:tab atBufferIndex:2];
+            }
+            [ce dispatchThreads:MTLSizeMake(4, 1, 1) threadsPerThreadgroup:MTLSizeMake(4, 1, 1)];
+            [ce endEncoding];
+            [c3 commit]; [c3 waitUntilCompleted];
+            if (c3.error) printf("%s: %s\n", name.UTF8String, c3.error.localizedDescription.UTF8String);
+            return c3.status == MTLCommandBufferStatusCompleted;
+        };
+        BOOL (^is)(int, uint32_t, uint32_t, uint32_t, uint32_t) = ^BOOL(int at, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+            const BOOL y = u[at] == a && u[at + 1] == b && u[at + 2] == c && u[at + 3] == d;
+            if (!y) printf("  got %u %u %u %u, expected %u %u %u %u\n", u[at], u[at + 1], u[at + 2], u[at + 3], a, b, c, d);
+            return y;
+        };
+        check("data-intersect", ok && dl && dispatch(@"data_prim", with[0]) && is(0, 100, 101, 200, 201));
+        check("data-query", ok && dl && is(4, 100, 101, 200, 201));
+        check("data-instances", ok && dl && dispatch(@"data_inst", t3) && is(0, 100, 101, 200, 201));
+        check("data-candidate", ok && dl && dispatch(@"data_prim", with[1]) && is(8, 100, 101, 200, 201) && is(4, 100, 0, 200, 0));
+        check("data-function", ok && dl && dispatch(@"data_ift", with[1]) && is(0, 100, 0, 200, 0));
+        id<MTLAccelerationStructure> copy = with.count ? [dev newAccelerationStructureWithSize:with[0].size] : nil;
+        ok = ok && copy && run(^(id<MTL4ComputeCommandEncoder> ce) { [ce copyAccelerationStructure:with[0] toAccelerationStructure:copy]; });
+        check("data-copy", ok && dl && dispatch(@"data_prim", copy) && is(0, 100, 101, 200, 201) && is(4, 100, 101, 200, 201));
         printf("NVGMETAL_METAL4RT %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
     }
     return passed == total ? 0 : 1;

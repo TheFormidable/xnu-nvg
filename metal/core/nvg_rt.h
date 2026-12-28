@@ -31,7 +31,7 @@ enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2, NVG_AS_GEOM_CURVES = 3 
 /* a curve geometry's flags word: MTLCurveBasis, points per segment (2..4), MTLCurveType, MTLCurveEndCaps, formats */
 #define NVG_AS_CURVE_FLAGS(basis, points, flat, caps, half_points, half_radii, index32) \
     ((basis) | (points) << 2 | (flat) << 5 | (caps) << 6 | (half_points) << 8 | (half_radii) << 9 | (index32) << 10)
-/* the table a primitive structure with curves keeps, one entry per geometry (flags 0 entries: not a curve) */
+/* the table a primitive structure with curves or primitive data keeps, one entry per geometry (flags 0: not a curve) */
 struct nvg_as_curve_entry { uint64_t points, radii, indices; uint32_t point_stride, radius_stride, flags, segments; };
 /* MTLAccelerationStructureUsage */
 #define NVG_AS_USAGE_REFIT          1u
@@ -54,6 +54,8 @@ struct nvg_as_geometry {
     uint32_t opaque;                            /* geometry's opaque flag */
     uint32_t allow_duplicate;                   /* allowDuplicateIntersectionFunctionInvocation (Metal's default: 1) */
     uint32_t ift_offset;                        /* intersectionFunctionTableOffset (kept for the intersection-function tables) */
+    /* primitiveDataBuffer: data_size bytes per primitive, data_stride apart; copied into the structure at build */
+    const struct nvg_buffer *data; uint64_t data_offset; uint32_t data_stride, data_size;
     /* triangles: vertex stride 0 = tightly packed; index NULL = no indices; index_type 0 UInt16, 1 UInt32 (MTLIndexType) */
     const struct nvg_buffer *vertex; uint64_t vertex_offset; uint32_t vertex_stride, vertex_format;
     uint32_t vertex_count;                      /* vertices the buffer holds, when known (0: bounded by the buffer's length) */

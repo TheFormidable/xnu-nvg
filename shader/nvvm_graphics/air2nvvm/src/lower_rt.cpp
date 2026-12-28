@@ -179,6 +179,7 @@ void Lower::intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts 
         Type *ty = fn->getArg(a)->getType();
         Value *v = nullptr;
         if (role == "air.primitive_id") v = rd("candidate_primitive_idx", i32);
+        else if (role == "air.primitive_data" && ty->isPointerTy()) v = primData(ci->getArgOperand(4), B.getTrue(), q, "candidate", ty);
         else if (role == "air.geometry_id") v = rd("candidate_geometry_idx", i32);
         else if (role == "air.instance_id") v = rd("candidate_instance_idx", i32);
         else if (role == "air.user_instance_id") v = rd("candidate_instance_id", i32);
@@ -234,6 +235,42 @@ void Lower::intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts 
   }
   B.SetInsertPoint(ci);
 }
+// [[primitive_data]] of the query's candidate or committed intersection. The structure's header holds, per instance, a
+// pointer to that structure's geometry table; the 16 bytes before it for geometry g are { data address, stride }
+// (nvg_rt.c table_prepare). Null when there is no intersection or the geometry has no data.
+static Function *primDataFn(Ctx &X) {
+  if (Function *f = X.M.getFunction("__nvg_prim_data")) return f;
+  IRBuilder<> A(X.C);
+  Type *i1 = A.getInt1Ty(), *i32 = A.getInt32Ty(), *i64 = A.getInt64Ty();
+  Function *fn = Function::Create(FunctionType::get(i64, {i64, i1, i32, i32, i32}, false), GlobalValue::InternalLinkage,
+                                  "__nvg_prim_data", X.M);
+  BasicBlock *entry = BasicBlock::Create(X.C, "entry", fn), *hit = BasicBlock::Create(X.C, "hit", fn),
+             *inst = BasicBlock::Create(X.C, "inst", fn), *geo = BasicBlock::Create(X.C, "geo", fn),
+             *none = BasicBlock::Create(X.C, "none", fn);
+  auto load = [&](Type *t, Value *addr) { return A.CreateAlignedLoad(t, A.CreateIntToPtr(addr, A.getPtrTy(1)), Align(t->getPrimitiveSizeInBits() / 8)); };
+  A.SetInsertPoint(none); A.CreateRet(A.getInt64(0));
+  A.SetInsertPoint(entry); A.CreateCondBr(fn->getArg(1), hit, none);
+  A.SetInsertPoint(hit);
+  Value *header = load(i64, A.CreateSub(fn->getArg(0), A.getInt64(256)));
+  A.CreateCondBr(A.CreateICmpNE(header, A.getInt64(0)), inst, none);
+  A.SetInsertPoint(inst);
+  Value *table = load(i64, A.CreateAdd(header, A.CreateShl(A.CreateZExt(fn->getArg(2), i64), 3)));
+  A.CreateCondBr(A.CreateICmpNE(table, A.getInt64(0)), geo, none);
+  A.SetInsertPoint(geo);
+  Value *e = A.CreateSub(table, A.CreateShl(A.CreateAdd(A.CreateZExt(fn->getArg(3), i64), A.getInt64(1)), 4));
+  Value *data = load(i64, e), *stride = load(i32, A.CreateAdd(e, A.getInt64(8)));
+  Value *at = A.CreateAdd(data, A.CreateMul(A.CreateZExt(fn->getArg(4), i64), A.CreateZExt(stride, i64)));
+  A.CreateRet(A.CreateSelect(A.CreateICmpNE(data, A.getInt64(0)), at, A.getInt64(0)));
+  return fn;
+}
+Value *Lower::primData(Value *structure, Value *hit, Value *q, const std::string &which, Type *ty) {
+  Type *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty();
+  Value *a[] = {structure->getType()->isPointerTy() ? B.CreatePtrToInt(structure, i64) : structure, hit,
+                rqRead(q, "read_" + which + "_instance_idx", i32), rqRead(q, "read_" + which + "_geometry_idx", i32),
+                rqRead(q, "read_" + which + "_primitive_idx", i32)};
+  return B.CreateIntToPtr(B.CreateCall(primDataFn(X), a), ty);
+}
+
 // air.intersect[.instancing][.triangle_data]: intersector<>::intersect(), a whole query in one call
 Value *Lower::intersect(CallInst *ci, StringRef name) {
   bool inst, tri, cd, ws;
@@ -288,7 +325,10 @@ Value *Lower::intersect(CallInst *ci, StringRef name) {
   fld.push_back(rd("ray_tmax", f));
   fld.push_back(rd("primitive_idx", i32));
   fld.push_back(rd("geometry_idx", i32));
-  fld.push_back(nullptr);  // primitive data pointer: no primitive data without extended limits
+  bool wantData = false;   // .primitive_data is read
+  for (User *u : ci->users())
+    if (auto *ev = dyn_cast<ExtractValueInst>(u); ev && ev->getIndices()[0] == 4) wantData = true;
+  fld.push_back(wantData ? primData(ci->getArgOperand(4), B.CreateICmpNE(rqRead(q, "read_committed_status", B.getInt8Ty()), B.getInt8(0)), q, "committed", rt->getElementType(4)) : nullptr);
   if (inst) { fld.push_back(rd("instance_idx", i32)); fld.push_back(rd("instance_id", i32)); }
   if (tri) {
     Value *uv = UndefValue::get(FixedVectorType::get(f, 2));
@@ -317,7 +357,6 @@ Value *Lower::intersect(CallInst *ci, StringRef name) {
   for (User *u : ci->users()) {
     auto *ev = dyn_cast<ExtractValueInst>(u);
     if (!ev) fail("unsupported", "intersect() result used other than field by field");
-    if (ev->getIndices()[0] == 4) fail("unsupported", "intersect() primitive data (needs primitive data in the acceleration structure)");
   }
   Value *r = UndefValue::get(rt);
   for (unsigned k = 0; k < fld.size(); ++k) {
@@ -336,7 +375,12 @@ Value *Lower::query(CallInst *ci, StringRef name, bool &erased) {
   rqTags(tags, "intersection_query", inst, tri, cd);
   Type *pt = B.getPtrTy(), *i16 = B.getInt16Ty(), *f = B.getFloatTy(), *i32 = B.getInt32Ty();
   Value *z = B.getInt16(0);
-  if (op == "allocate") { Value *q = rqQuery(); rqCcw[q] = B.getFalse(); if (cd) rqCurve[q] = curveState(ci->getFunction()); return q; }
+  if (op == "allocate") {
+    Value *q = rqQuery(); rqCcw[q] = B.getFalse(); if (cd) rqCurve[q] = curveState(ci->getFunction());
+    IRBuilder<> A(&*ci->getFunction()->getEntryBlock().getFirstInsertionPt());
+    rqStructure[q] = A.CreateAlloca(A.getInt64Ty());
+    return q;
+  }
   Value *q = ci->getArgOperand(0);
   if (!rqCcw.count(q)) fail("unsupported", "intersection_query through a value that is not its allocation (phi/select/memory)");
   if (op == "deallocate") { erased = true; return nullptr; }
@@ -346,6 +390,7 @@ Value *Lower::query(CallInst *ci, StringRef name, bool &erased) {
     RqOpts o = rqOpts(ci, inst ? 7 : 6, argc - 1, inst);
     rqCcw[q] = o.ccw;
     if (cd) curveReset(rqCurve[q], ci->getArgOperand(5), o.flags);
+    B.CreateStore(B.CreatePtrToInt(ci->getArgOperand(5), B.getInt64Ty()), rqStructure[q]);
     rqTrace(q, ci, 1, inst, o.flags);
     return nullptr;
   }
@@ -387,6 +432,11 @@ Value *Lower::query(CallInst *ci, StringRef name, bool &erased) {
   else if (op == "get_committed_intersection_type")
     r = cd ? curveStatus(q, rqCurve[q]) : B.CreateZExt(rqRead(q, "read_committed_status", B.getInt8Ty()), i32);
   else if (op == "get_committed_curve_parameter" && cd) r = B.CreateLoad(f, rqCurve[q].u);
+  else if (op == "get_candidate_primitive_data" || op == "get_committed_primitive_data") {
+    const bool committed = op == "get_committed_primitive_data";
+    Value *hit = committed ? B.CreateICmpNE(rqRead(q, "read_committed_status", B.getInt8Ty()), B.getInt8(0)) : (Value *)B.getTrue();
+    r = primData(B.CreateLoad(B.getInt64Ty(), rqStructure[q]), hit, q, committed ? "committed" : "candidate", ci->getType());
+  }
   else if (op == "get_committed_distance") r = rqRead(q, "read_committed_ray_tmax", f);
   else if (op == "get_committed_primitive_id") r = rqRead(q, "read_committed_primitive_idx", i32);
   else if (op == "get_committed_geometry_id") r = rqRead(q, "read_committed_geometry_idx", i32);

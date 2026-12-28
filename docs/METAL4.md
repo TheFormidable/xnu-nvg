@@ -30,7 +30,7 @@ antes que la señal de otra cola no bloquea.
 ## Límites
 
 - Funciones binarias de tile, object y mesh: el compilador las rechaza con error.
-- Sin movimiento ni datos por primitiva en ray tracing, y sin recursos dispersos: igual que la ruta Metal 3.
+- Sin movimiento en ray tracing y sin recursos dispersos: igual que la ruta Metal 3.
 - `newPipelineDataSetSerializerWithDescriptor:` devuelve `nil` (herramienta de cosecha de pipelines, de desarrollo).
 
 ## Mapas de color lógicos, despacho indirecto de hilos y funciones cosidas (28-dic)
@@ -41,7 +41,9 @@ antes que la señal de otra cola no bloquea.
 
 ## Ray tracing (28-dic)
 
-Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Sin movimiento ni datos por primitiva, igual que Metal 3. (`tools/nvgmetal_metal4rt`).
+Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Sin movimiento, igual que Metal 3. (`tools/nvgmetal_metal4rt`).
+
+Datos por primitiva (`primitiveDataBuffer`, 28-dic): Vulkan no los tiene, así que la estructura copia los de cada geometría al construirse (como Metal) y guarda delante de su tabla por geometría la dirección y el paso; `[[primitive_data]]` en `intersector<>`, `intersection_query<>` y las tablas de funciones de intersección sale de ahí. La copia y la compactación se los llevan.
 
 ## Funciones binarias y copias de tensores (28-dic)
 

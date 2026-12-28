@@ -208,7 +208,11 @@ static MTLAccelerationStructureGeometryDescriptor *m4_geometry(MTL4AccelerationS
         *why = [NSString stringWithFormat:@"geometry of class %s (motion geometry is not supported)", object_getClassName(g)];
         return nil;
     }
-    if (g.primitiveDataBuffer.bufferAddress) *why = @"primitive data (primitiveDataBuffer) is not supported";
+    if (g.primitiveDataBuffer.bufferAddress) {
+        RANGE(r, g, primitiveDataBuffer);
+        r.primitiveDataStride = g.primitiveDataStride;
+        r.primitiveDataElementSize = g.primitiveDataElementSize;
+    }
     r.opaque = g.opaque;
     r.allowDuplicateIntersectionFunctionInvocation = g.allowDuplicateIntersectionFunctionInvocation;
     r.intersectionFunctionTableOffset = g.intersectionFunctionTableOffset;
