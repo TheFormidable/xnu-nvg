@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/nvga-24H241]
-    paths: [.github/workflows/cuda-macos.yml, 'native/*.c', 'native/inproc/**', 'native/cuda/**', 'native/tests/**', abi_support.py, inproc_manifest.py, elf_plan.py, prepare_driver.py, driver_versions.py, tools/cuda-toolkit.sh, tools/tanda/testdata/70-cuda/optix-dos.txt, tools/tanda/testdata/70-cuda/img-dos.txt, tools/tanda/testdata/70-cuda/present-cuda.txt]
+    paths: [.github/workflows/cuda-macos.yml, 'native/*.c', native/build_inproc.sh, 'native/nvml/**', 'native/inproc/**', 'native/cuda/**', 'native/tests/**', abi_support.py, inproc_manifest.py, elf_plan.py, prepare_driver.py, driver_versions.py, tools/cuda-toolkit.sh, tools/tanda/testdata/70-cuda/optix-dos.txt, tools/tanda/testdata/70-cuda/img-dos.txt, tools/tanda/testdata/70-cuda/present-cuda.txt]
 permissions:
   contents: read
 concurrency:
@@ -46,6 +46,10 @@ jobs:
           nm -gU build/libcupti.dylib | grep -c ' _cupti' ; nm -gU build/libcupti.dylib | grep -q ' _cuptiSubscribe_v2$'
       - name: Pruebas de host del runtime
         run: native/tests/test_abi_runtime.sh
+      # the step of build_inproc.sh that tests the NVML module, with this Mac's compiler and with ones whose ASan fails
+      - name: Prueba de NVML con y sin ASan
+        if: always()
+        run: native/tests/test_nvml_run.sh
       # the Vulkan-with-CUDA phase of the probe with stand-ins for Vulkan and libcuda, compiled by this runner's clang
       - name: Fase de Vulkan con CUDA de la sonda, sin tarjeta
         if: always()
