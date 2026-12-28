@@ -26,7 +26,8 @@ mk diskutil 'case "$1" in list) echo "   1:  EFI EFI  200 MB  disk2s1";; info) e
 mk PlistBuddy 'case "$2" in *NVRAM:Delete*) echo "${FAKE_DEL-boot-args}";; *) echo "  BundlePath = ${FAKE_KADD-Lilu.kext}";; esac'
 comp() { PATH=$F:/usr/bin:/bin XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; eval "$(sed -n "/^usb_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p" "$0")"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
 out=$(comp); chk "compatible: RTX 5050" "^SI$"
-out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "solo vale 15.8.3"
+out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "valen 15.8.3 (24H241) y 26.7.5"
+out=$(FAKE_BUILD=25G450 comp); chk "compatible: macOS 26.7.5" "^SI$"
 out=$(FAKE_ARCH=arm64 comp); chk "rechaza arm64" "no es x86_64"
 out=$(FAKE_GPUS=841f0000 comp); chk "rechaza GPU no RTX 50" "0x1f84: solo se admite"
 out=$(FAKE_GPUS= comp); chk "rechaza sin NVIDIA" "no hay ninguna tarjeta"
@@ -35,16 +36,16 @@ out=$(FAKE_PROTO=SATA comp); chk "rechaza EFI no USB" "USB externo"
 out=$(FAKE_DEL=csr-active-config comp); chk "rechaza sin NVRAM Delete" "NVRAM > Delete"
 out=$(FAKE_KADD=Otro.kext comp); chk "rechaza sin Lilu" "falta Lilu"
 
-# CUDA option: the same commands as the engine packages, as the user, pinned to the package's commit
+# CUDA, part of every install: the same commands as the engine packages, as the user, pinned to the package's commit
 C=$T/cu; mkdir -p "$C/pkg" "$C/home"; echo abc123 > "$C/pkg/COMMIT"
 mk xcrun 'exit ${FAKE_NOCLT:-0}'; mk xcode-select 'echo CLT'; mk df 'printf "h\nd 1 1 ${FAKE_FREE:-100}\n"'
 mk git 'echo "git $*" >> '"$C"'/log; case "$1 $2" in "init -q") mkdir -p "$3/.git" "$3/tools"; printf "#!/bin/sh\necho setup \$* \$NVG_TOOLKIT_NO_EXTRAS >> '"$C"'/log\n" > "$3/tools/xnvg-cuda"; chmod +x "$3/tools/xnvg-cuda";; esac'
-cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/log"; PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home bash -c 'id() { echo me; }; como_usuario() { "$@"; }; eval "$(sed -n "/^cuda() {/,/^}/p;/^quiere() {/,/^}/p" "$0" | sed "s#home=\$(eval echo \"~\$CU\")#home=\$H#")"; cuda' "$X/tools/xnvg" 2>&1; }
-out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup sin extras" "^setup setup 1$"
+cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/home/.xnvg-licencias" "$C/log"; PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home S=$C/state XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; eval "$(sed -n "/^cuda() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p" "$0" | sed "s#home=\$(eval echo \"~\$CU\")#home=\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#")"; cuda' "$X/tools/xnvg" 2>&1; }
+out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup completo, con extras" "^setup setup *$"
 out=$(FAKE_NOCLT=1 cu); chk "cuda: sin Command Line Tools avisa" "faltan las Command Line Tools"
-out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 16 GB"
-q() { bash -c 'eval "$(sed -n "/^quiere() {/,/^}/p" "$0")"; quiere "$1" x </dev/null && echo SI || echo NO' "$X/tools/xnvg" "$1"; }
-out=$(q ""); chk "extras: sin terminal no se instala" "^NO$"; out=$(q si); chk "extras: XNVG_*=si" "^SI$"
+out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 20 GB"
+out=$(ACEPTO= cu </dev/null); chk "licencias: sin aceptar no se baja nada" "Faltan por aceptar"
+[ ! -e "$C/log" ] && echo "PASS licencias: sin git ni setup" || { echo "FAIL licencias: bajó sin aceptar"; fail=1; }
 
 L=$(mktemp -d); mkdir -p "$L/bin"; ln -s "$(cd "$(dirname "$0")/.." && pwd)/xnvg" "$L/bin/xnvg"
 if bash -x "$L/bin/xnvg" ayuda 2>&1 | grep -q "^+* *X=$(cd "$(dirname "$0")/../.." && pwd)$"; then echo "PASS el enlace /usr/local/bin/xnvg halla su paquete"; else echo "TEST_XNVG FAIL enlace"; exit 1; fi

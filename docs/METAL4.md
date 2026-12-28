@@ -22,18 +22,33 @@ antes que la señal de otra cola no bloquea.
 
 ## No hecho (el command buffer acaba en error)
 
-Construcción de estructuras de aceleración desde el encoder Metal 4, machine learning y tensores, funciones binarias,
-`dispatchThreadsWithIndirectBuffer`, mapas de color lógicos, imageblocks en cómputo. Mapeos dispersos: no existen
+Codificador de machine learning, funciones binarias de tile, object y mesh,
+`dispatchThreadsWithIndirectBuffer`, mapas de color lógicos. Mapeos dispersos: no existen
 tampoco en la ruta Metal 3.
+
+## Ray tracing (28-dic)
+
+Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Sin movimiento ni datos por primitiva, igual que Metal 3. Compila; sin probar en la GPU (`tools/nvgmetal_metal4rt`).
+
+## Funciones binarias y copias de tensores (28-dic)
+
+- Funciones binarias (cómputo, vértice y fragmento): se enlazan como las demás, igual que en Metal 3; handles por función o por nombre. De tile, object y mesh se rechazan.
+- `copyFromTensor:` en la GPU. El imageblock de cómputo sigue al tamaño del threadgroup, como en Metal 3.
+- Compila; sin probar en la GPU (`tools/nvgmetal_metal4x`).
+
+## MetalFX de Metal 4 (28-dic)
+
+El escalador temporal DLSS propio sirve también a `newTemporalScalerWithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. Compila; sin probar en la GPU (`tools/nvgmetal_metal4fx`, que además dice si el MetalFX de Apple funciona sobre nuestra capa).
 
 ## Falta
 
-1. Antes de anunciar `FAMILY_METAL4`: construir estructuras de aceleración desde los descriptores MTL4 y lo demás que hoy se rechaza. El ML (tensores) no está.
-2. MetalFX de Metal 4 y Frame Generation de macOS 26 sobre el puente DLSS.
+1. Antes de anunciar `FAMILY_METAL4`: lo que hoy se rechaza. De ML solo están los tensores en shaders (abajo).
+2. Frame Generation de macOS 26 sobre el puente DLSS.
 
 ## IA de Metal 4: redes dentro de shaders (27-dic)
 
 - Traductor (`air2nvvm/src/lower_tensor.cpp`): argumentos tensor, tensores inline en memoria `thread`, extents, elementos y `matmul2d` (un hilo, simdgroups, transpuestas, acumulación), con bucles. Los shaders sin tensores salen idénticos.
 - NVGMetal (`NVGMTLTensor.m`): `MTLTensor` sobre un búfer; se enlaza por `MTL4ArgumentTable`.
-- Prueba en la GPU: `tools/nvgmetal_tensor`. Comprobado en la nube: el compilador de NVIDIA acepta los shaders traducidos; **sin probar en la tarjeta**.
-- Falta: Tensor cores (matrices cooperativas), `convolution2d`, tensores en `threadgroup`, redes completas (codificador ML, `.mtlpackage`: es un grafo MPSGraph, sin demostrar que cargue) y CUDA no (exigiría un conversor propio).
+- Prueba en la GPU: `tools/nvgmetal_tensor`. Comprobado en la nube: el compilador de NVIDIA acepta los shaders traducidos; `nvgmetal_tensor` PASS 6/6 en la RTX 5050 (28-dic, bundle sin instalar).
+- Tensor cores (28-dic, `nvgmetal_tensor` PASS 10/10 en la RTX 5050, bundle sin instalar; 256×256×256 `half`: 0,72 ms con ellos, 6,39 ms con bucles): `matmul2d` compartido por simdgroups enteros, con A y B `half` en memoria de dispositivo, sin transponer y con m, n y k múltiplos de 16, usa las matrices cooperativas de NVIDIA (`HMMA`, comprobado al desensamblar), acumulando en `float`. El resto sigue con bucles.
+- Falta: `convolution2d`, tensores en `threadgroup`, redes completas (codificador ML, `.mtlpackage`: es un grafo MPSGraph, sin demostrar que cargue) y CUDA no (exigiría un conversor propio).

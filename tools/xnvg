@@ -6,9 +6,11 @@
 #   sudo xnvg instalar [--no-descarga] [DIR]   todo lo de DIR (por defecto el paquete descargado, si no la última build/reinicio*-usb):
 #                            lo de NVIDIA sale de su .run (con SHA-256). Con --no-descarga no se baja nada: el .run debe estar ya en Descargas; sin la opción se descarga solo. Además, firmware, kexts, Metal, GL, vídeo, Vulkan para apps y el USB de OpenCore (boot-args
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
-#                            Audio HDMI, Smooth Motion y recuperación de GPU vienen activados. Pregunta por los extras
-#                            (CUDA, HiDPI, HDR10, Safari); sin terminal: XNVG_CUDA=si XNVG_HIDPI=si XNVG_HDR=si XNVG_SAFARI=si
-#   xnvg cuda                prepara CUDA para compilar y usar motores de IA (sin sudo; baja ~5 GB y ocupa ~13 GB)
+#                            Instalación completa: CUDA, HDR10 (se usa solo si el monitor
+#                            es HDR), audio HDMI, Smooth Motion y recuperación de GPU. Solo pide aceptar las licencias de NVIDIA (sin
+#                            terminal: XNVG_ACEPTO=si). HiDPI no está testeado y va apagado: XNVG_HIDPI=si
+#   xnvg cuda                repite solo la parte de CUDA si no quedó (sin sudo; baja ~5 GB y ocupa ~16 GB)
+#   xnvg licencias           enseña las licencias de NVIDIA que se aceptan al instalar
 #   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada; con el
 #                            driver ya cargado pasa además la prueba corta
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
@@ -101,7 +103,7 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
   no() { echo "${R}NO COMPATIBLE${N} $*"; bad=1; }
   [ "$(uname -m)" = x86_64 ] || no "este Mac no es x86_64"
-  b=$(sw_vers -buildVersion); [ "$b" = 24H241 ] || no "macOS $(sw_vers -productVersion) ($b): solo vale 15.8.3 (24H241)"
+  b=$(sw_vers -buildVersion); case "$b" in 24H241|25G450) ;; *) no "macOS $(sw_vers -productVersion) ($b): valen 15.8.3 (24H241) y 26.7.5 (25G450, en prueba)";; esac
   g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
   if [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
   elif [ "$n" != 1 ]; then no "hay $n tarjetas NVIDIA: solo está probado con una"
@@ -121,6 +123,29 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   fi
   return $bad
 }
+licencias() { cat <<'EOT'
+xnu-nvg descarga de NVIDIA, y usa sin modificar, software con licencia propia. Lee las cuatro antes de seguir:
+  1. Driver de NVIDIA para Linux (incluye OptiX)   https://www.nvidia.com/en-us/drivers/nvidia-license/
+  2. CUDA Toolkit y CUPTI (EULA)                   https://docs.nvidia.com/cuda/archive/12.9.0/pdf/EULA.pdf
+  3. cuDNN                                         https://docs.nvidia.com/cudnn/reference/eula
+  4. DLSS SDK                                      https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt
+Si no las aceptas, no descargues ni uses ese software. Hace falta ser mayor de edad.
+EOT
+}
+acepta() { # NVIDIA's licences, once per machine, before anything of NVIDIA's is fetched or used
+  local m=$S/licencias-aceptadas h; h=$(eval echo "~${SUDO_USER:-$(id -un)}")/.xnvg-licencias
+  [ -f "$m" ] || [ -f "$h" ] && return 0
+  case "${XNVG_ACEPTO:-}" in
+    si|s|1) ;;
+    *) [ -t 0 ] || { echo "Faltan por aceptar las licencias de NVIDIA (xnvg licencias). Sin terminal: XNVG_ACEPTO=si"; return 1; }
+       licencias; local r; read -r -p "Escribe si para aceptarlas y confirmar que eres mayor de edad: " r
+       case "$r" in si|sí|SI|Si|Sí) ;; *) echo "Sin aceptación no se instala nada."; return 1;; esac ;;
+  esac
+  if [ "$(id -u)" = 0 ]; then mkdir -p "$S"; date '+%F %R' > "$m"; else date '+%F %R' > "$h"; fi
+}
+persona() { # who is installing: under Installer.app there is no SUDO_USER
+  local u=${SUDO_USER:-$(id -un)}; [ "$u" != root ] || u=$(stat -f %Su /dev/console 2>/dev/null || echo root); echo "$u"
+}
 quiere() { # VALUE "question": the answer given in VALUE (si/no), else asked on a terminal (default no)
   case "$1" in si|s|1) return 0;; no|n|0) return 1;; esac
   [ -t 0 ] || return 1
@@ -130,18 +155,19 @@ como_usuario() { # run as the person, not as root (tools/xnvg-cuda refuses root)
   if [ "$(id -u)" = 0 ]; then sudo -u "$CU" -H "$@"; else "$@"; fi
 }
 cuda() {   # the CUDA libraries and compiler, in the same folder the engine packages use (tools/motores/instalar.command)
-  CU=${SUDO_USER:-$(id -un)}
+  CU=$(persona)
   [ "$CU" != root ] || { echo "CUDA: ejecútalo con tu usuario (xnvg cuda)"; return 1; }
+  acepta || return 1
   local home ref R libre; home=$(eval echo "~$CU"); R=$home/xnu-nvg-motores/xnu-nvg
   ref=$(cat "$X/COMMIT" 2>/dev/null || git -C "$X" rev-parse HEAD 2>/dev/null) || ref=
   [ -n "$ref" ] || { echo "CUDA: no sé de qué versión es este paquete"; return 1; }
   como_usuario xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || {
     como_usuario xcode-select --install 2>/dev/null; echo "CUDA: faltan las Command Line Tools de Apple. Acepta su ventana y luego: xnvg cuda"; return 1; }
   libre=$(df -g "$home" | awk 'NR==2{print $4}')
-  [ -d "$R/vendor-local" ] || [ "${libre:-0}" -ge 16 ] || { echo "CUDA: hacen falta 16 GB libres y hay $libre"; return 1; }
+  [ -d "$R/vendor-local" ] || [ "${libre:-0}" -ge 20 ] || { echo "CUDA: hacen falta 20 GB libres y hay $libre"; return 1; }
   [ -d "$R/.git" ] || { como_usuario git init -q "$R" && como_usuario git -C "$R" remote add origin https://github.com/TheFormidable/xnu-nvg; } || return 1
   como_usuario git -C "$R" fetch -q --depth 1 origin "$ref" && como_usuario git -C "$R" checkout -q FETCH_HEAD || { echo "CUDA: no pude bajar xnu-nvg $ref"; return 1; }
-  como_usuario env NVG_TOOLKIT_NO_EXTRAS=1 NVG_VENDOR_ROOT="$R/vendor-local" "$R/tools/xnvg-cuda" setup || return 1
+  como_usuario env NVG_VENDOR_ROOT="$R/vendor-local" "$R/tools/xnvg-cuda" setup || return 1
   echo "CUDA listo. Compilar: $R/tools/xnvg-cuda cmake -B build"
 }
 comprobar() {
@@ -213,16 +239,19 @@ preflight() { # DIR: everything checked before anything changes
 
 instalar() {
   local a dir=
-  for a in "$@"; do case "$a" in (--no-descarga) export XNVG_SIN_DESCARGA=1; export XNVG_CUDA=no;; (-*) die "opción desconocida: $a";; (*) dir=$a;; esac; done
+  for a in "$@"; do case "$a" in (--no-descarga) export XNVG_SIN_DESCARGA=1;; (-*) die "opción desconocida: $a";; (*) dir=$a;; esac; done
   root instalar; local d; d=$(payload "$dir") || true; preflight "$d"
-  # every question first, so that the rest runs unattended
-  local con_cuda= con_hidpi= con_hdr= con_safari=
-  quiere "${XNVG_CUDA:-}" "¿Instalar CUDA (IA: llama.cpp, Ollama...)? Baja ~5 GB de NVIDIA y LLVM, ocupa ~13 GB y aceptas sus licencias." && con_cuda=1
-  quiere "${XNVG_HIDPI:-}" "¿Encender HiDPI? Solo si tu monitor lo admite." && con_hidpi=1
-  quiere "${XNVG_HDR:-}" "¿Encender HDR10? Solo con un monitor HDR." && con_hdr=1
-  if [ -f "$X/metal/install/nvgmetal_safari.sh" ] && csrutil status 2>/dev/null | grep -qiE 'filesystem protections: disabled|status: disabled'; then
-    quiere "${XNVG_SAFARI:-}" "¿Dar la GPU a Safari (WebGL/WebGPU)? EXPERIMENTAL, sin validar; escribe en Preboot." && con_safari=1
+  # the one question first, and everything CUDA needs, so that the rest runs unattended and ends complete
+  acepta || die "no se ha cambiado nada"
+  local con_cuda=1 con_hidpi= con_hdr=1
+  [ -z "${XNVG_SIN_DESCARGA:-}" ] || { con_cuda=; aviso "--no-descarga: sin CUDA (se baja de NVIDIA). Con red: xnvg cuda"; }
+  if [ -n "$con_cuda" ]; then
+    xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || { xcode-select --install 2>/dev/null; die "CUDA necesita las Command Line Tools de Apple: acepta su ventana y repite la instalación. No se ha cambiado nada"; }
+    local h; h=$(eval echo "~$(persona)")
+    [ -d "$h/xnu-nvg-motores/xnu-nvg/vendor-local" ] || [ "$(df -g "$h" | awk 'NR==2{print $4}')" -ge 20 ] || die "hacen falta 20 GB libres en $h para instalarlo completo. No se ha cambiado nada"
   fi
+  case "${XNVG_HIDPI:-}" in si|s|1) con_hidpi=1;; esac
+  case "${XNVG_HDR:-}" in no|n|0) con_hdr=;; esac
   if [ -f "$d/NVIDIA.sha256" ]; then   # published package: NVIDIA's files come from NVIDIA, before anything changes
     local w; w=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local)
     local va=; [ -f "$w/vuelta-atras.txt" ] && va=$(cat "$w/vuelta-atras.txt")   # an unfinished install's way back
@@ -289,11 +318,9 @@ instalar() {
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
   # on by default, validated by hand (from the next login). The recovery after a GPU fault is NVGMetal's own default
   if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; else bash "$X/tools/install/nvg-audio.sh" remove >/dev/null 2>&1 || true; fi
-  CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_apagar
-  # optional extras: a failure here leaves the driver installed
-  if [ -n "$con_safari" ]; then bash "$X/metal/install/nvgmetal_safari.sh" install || aviso "Safari: no se pudo (lo demás sí está instalado)"; fi
-  if [ -n "$con_cuda" ]; then cuda || aviso "CUDA no quedó listo (el driver sí). Repite cuando quieras: xnvg cuda"
-  else echo "Para usar CUDA o motores de IA más adelante: xnvg cuda"; fi
+  CU=$(persona); [ "$CU" = root ] || webkit_apagar
+  # a failure from here on leaves the driver installed
+  if [ -n "$con_cuda" ]; then cuda || aviso "INSTALACIÓN INCOMPLETA: CUDA no quedó (el driver sí). Termínala con: xnvg cuda"; fi
   echo; echo "${G}XNVG INSTALADO.${N} Reinicia, pulsa F12 y elige la USB. Luego: xnvg estado"
   echo "Si algo va mal: F12 y el disco interno arranca sin el driver; después sudo xnvg volver"
 }
@@ -406,6 +433,7 @@ case "${1:-estado}" in
   normal) normal_todo ;;
   ajustes) shift; ajustes "$@" ;;
   cuda) cuda || exit 1 ;;
+  licencias) licencias ;;
   ayuda|-h|--help) ayuda ;;
   *) echo "orden desconocida: $1"; ayuda; exit 2 ;;
 esac

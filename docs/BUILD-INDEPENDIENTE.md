@@ -93,7 +93,7 @@ La instalación de herramientas es opcional y explícita. En Intel, instala MacP
 
 ## Selección de versión
 
-El valor predeterminado es `NVG_DRIVER_VERSION=620.85.02`. Para reproducir la versión histórica `620.70.06`, establece esa variable explícitamente antes de ejecutar el orquestador. No mezcles OGKM, bibliotecas ELF ni firmware de versiones distintas. El build `.85.02` sigue siendo compile-only hasta pasar validación física en la RTX 5050; las métricas K1 históricas no se atribuyen a esta versión.
+El valor predeterminado es `NVG_DRIVER_VERSION=620.85.02`. Para reproducir la versión histórica `620.70.06`, establece esa variable explícitamente antes de ejecutar el orquestador. No mezcles OGKM, bibliotecas ELF ni firmware de versiones distintas. 620.85.02 es la versión por defecto, validada en la RTX 5050; las métricas K1 históricas no se atribuyen a esta versión.
 
 ## Dependencias y rutas
 

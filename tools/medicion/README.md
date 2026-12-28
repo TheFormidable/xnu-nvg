@@ -1,6 +1,6 @@
 # Herramientas de medición
 
-Escritas para nuestra pila: el driver de NVIDIA (NVML, Vulkan y GL 620.70.06) responde, y nosotros solo leemos lo que dice. Solo leen o hacen pruebas cortas en la GPU, sin sudo y sin cambiar ajustes. Las que usan la GPU respetan el cerrojo `~/xnu-nvg-work/.gpu-lock`.
+Escritas para nuestra pila: el driver de NVIDIA (NVML, Vulkan y GL 620.85.02) responde, y nosotros solo leemos lo que dice. Solo leen o hacen pruebas cortas en la GPU, sin sudo y sin cambiar ajustes. Las que usan la GPU respetan el cerrojo `~/xnu-nvg-work/.gpu-lock`.
 
 ```
 ~/xnu-nvg/tools/medicion/compilar.sh

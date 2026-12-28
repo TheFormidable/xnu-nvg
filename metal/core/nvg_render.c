@@ -304,8 +304,10 @@ struct att {   /* one attachment of the pass as Vulkan begins it */
     VkResolveModeFlagBits mode;
     struct nvg_hz_use use, res_use;
     uint32_t level, base, nlay;   /* the level and slices of the texture the pass renders to (framebuffer fetch copies them) */
-    /* a linear colour attachment or resolve target drawn through a stand-in (tex / res): the texture to copy back to */
+    /* a linear colour attachment, or a resolve target that is linear or has no attachment view, drawn through a
+     * stand-in (tex / res): the texture to copy back to, and the level and slice (3D: depth plane) of the resolve one */
     struct nvg_texture *linear, *res_linear;
+    uint32_t res_level, res_slice;
     /* depth or stencil of a pass with both in different textures (split_ds): the texture, level and slice the stand-in
      * takes the aspect from (load) and gives it back to (store) */
     struct nvg_texture *split; uint32_t split_level, split_slice;

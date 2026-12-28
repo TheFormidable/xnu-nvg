@@ -230,7 +230,9 @@ OPTIONAL_WRAPPED={
     ('libc.so.6',BASE,'difftime'):'nvg_difftime',
     ('libpthread.so.0',BASE,'fsync'):'nvg_guest_fsync',
     ('libc.so.6',BASE,'fchown'):'nvg_guest_fchown',
-    **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'shmctl setpriority utimes'.split()},
+    **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'shmctl setpriority utimes getpriority'.split()},
+    # NVIDIA's ICD loader (libOpenCL.so.1): glibc's pre-2.17 name of secure_getenv
+    ('libc.so.6',BASE,'__secure_getenv'):'nvg_secure_getenv',
     # refused with ENOSYS (native/optional_bridge.c): no fork, SysV shm, terminal, signal handlers or network
     **{('libc.so.6',BASE,n):'nvg_optional_'+n for n in
        'fork shmget shmat shmdt sigaction raise tcgetattr tcsetattr getaddrinfo getnameinfo gethostbyname freeaddrinfo '

@@ -1,0 +1,13 @@
+VoodooHDA.kext, third-party notices. It is a separate program from xnu-nvg and is NOT under xnu-nvg's GPL-3.0-only.
+
+Built without source changes by kernel/audio/voodoohda/build.sh (which only replaces the IOKit personalities) from
+https://github.com/CloverHackyColor/VoodooHDA at commit d9e642d033812f2200050d5a67a940e3285bd415. The source code of
+everything compiled into the kext is available there, under the terms below.
+
+It contains:
+- VoodooHDA, Copyright (c) 2022 CloverHackyColor, BSD-2-Clause.
+- Code derived from the FreeBSD hdac driver, BSD-2-Clause, and Apple sample code (notices below, from tranc/License.h).
+- Apple's IOAudioFamily (tranc/IOAudioFamily) and AppleAudioClip, Apple Public Source License. The files marked
+  version 1.1 are used under version 2.0, as section 7 of version 1.1 allows.
+- Pin configuration tables generated from AppleALC, Copyright (c) 2016-2017 vit9696, BSD-3-Clause.
+

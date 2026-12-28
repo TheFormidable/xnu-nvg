@@ -4,7 +4,9 @@ Pendiente de entrar (rama; userland y el kext NVGAccelerator):
 
 - NVGMetal: una copia solapada dentro de la misma textura se hace como en Apple (por un buffer intermedio) en vez de tirar el command buffer entero (Mapas, 26-dic: cuadro de ruido sobre el marcador). Validado en GPU sin instalar (27-dic, `51fcb73`): 9/9 copias como memmove.
 - air2nvvm: `rint` y `round` en vértices (también `pack_unorm4x8`/`snorm`/`10a2`) se escriben sobre `trunc`: el compilador de NVIDIA no devolvía código y la sombra del marcador de Mapas no compilaba. Compila en la nube con 620.85.02; idéntico a `rint`/`round` en los 2^32 floats. Validado en GPU sin instalar: `Icon::shadow` compila y los valores dibujados son correctos. Falta ver Mapas tras instalarlo.
+- NVGMetal: un resolve MSAA a una textura que no declara RenderTarget se dibuja en un sustituto y se copia, en vez de fallar ("no view of the resolve texture", 2 command buffers al abrir Mapas en cand2). Prueba de host; que sea esa la causa en Mapas está sin confirmar.
 - NVGA (kext, `cc53957`): un cuadro en cola que en 5 s no llega a la pantalla se vuelca al registro (`present stall`) y se descarta, en vez de esperarlo sin fin (congelamiento del 26-dic 21:04, causa exacta sin probar). Nube 354/354 y compila en el Mac; **sin probar en la tarjeta**: tras instalar, buscar `present stall` en el registro.
+- APIs de Linux del driver (solo userland; módulos 84–88): NVDEC (`libnvcuvid.dylib`), NVENC (`libnvidia-encode.dylib`), Optical Flow (`libnvidia-opticalflow.dylib`) y OpenCL (`libOpenCL.dylib`: cargador e ICD de NVIDIA). Se compilan con `native/cuda/build_cuda_dylib.sh`. En la nube: los 5 manifiestos enlazan con 620.85.02; **sin probar en la tarjeta**. NvFBC no entra: exige X11 y el driver X de NVIDIA.
 
 ## Tras arrancar el candidato (un solo reinicio; corto)
 
@@ -60,4 +62,4 @@ Base instalada: **reinicio37** (desde `214a3921`, instalada el 26-dic con `xnvg 
 
 Batería completa en `k1-results/reinicio28-bateria`; CUDA 45/47 en `k1-results/cuda-20261225-r28`. Sigue sin arreglo en el driver: cuadros negros en Strata (hay rodeo).
 
-Lo demás que falta: [PENDIENTES.md](PENDIENTES.md). Los cierres por `hash_mismatch` del 23-dic eran de RestrictEvents (`revcpu=0`; `docs/AUDITORIA-MEMORIA-GPU.md`).
+Lo demás que falta: [PENDIENTES.md](PENDIENTES.md). Los cierres por `hash_mismatch` del 23-dic eran de RestrictEvents (`revcpu=0`).

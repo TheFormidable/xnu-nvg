@@ -1,6 +1,5 @@
 # NVGMetal, package "texturas": textures, samplers and heaps
 
-Branch `claude/nvgmetal-textures`, PR against `claude/nvgmetal-m3`. Core in C11 (`metal/core`), frontal in
 Objective-C (`metal/frontal/NVGMTLTextures.{h,m}`), GPU probe `metal/frontal/tools/nvgmetal_textures.{m,metal}`.
 
 ## Files

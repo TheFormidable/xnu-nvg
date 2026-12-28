@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* GPU probe of NVGMetal's Metal 4 extras (docs/METAL4.md), macOS 26: tensor to tensor copies, and a binary function
+ * linked dynamically and called through a visible function table. Usage:
+ *   nvgmetal_metal4x [NVGMetal.bundle]   (none: the installed device) */
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#import <IOKit/IOKitLib.h>
+#include <stdlib.h>
+
+static int passed, total;
+static void check(const char *name, BOOL ok)
+{
+    total++; passed += ok;
+    printf("section %s %s\n", name, ok ? "PASS" : "FAIL");
+    fflush(stdout);
+}
+
+static NSString *const source =
+    @"#include <metal_stdlib>\n"
+    "using namespace metal;\n"
+    "[[visible]] uint triple(uint x) { return x * 3u; }\n"
+    "kernel void call(visible_function_table<uint(uint)> t [[buffer(0)]], device uint *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
+    "  o[i] = t[0](i) + 1u; }\n";
+
+static id<MTLTensor> over(id<MTLBuffer> b, NSInteger columns, NSInteger rows)
+{
+    MTLTensorDescriptor *d = [MTLTensorDescriptor new];
+    const NSInteger dims[2] = { columns, rows }, strides[2] = { 1, columns };
+    d.dimensions = [[MTLTensorExtents alloc] initWithRank:2 values:dims];
+    d.strides = [[MTLTensorExtents alloc] initWithRank:2 values:strides];
+    d.dataType = MTLTensorDataTypeFloat32;
+    d.usage = MTLTensorUsageCompute;
+    d.storageMode = MTLStorageModeShared;
+    NSError *e = nil;
+    id<MTLTensor> t = [b newTensorWithDescriptor:d offset:0 error:&e];
+    if (!t) printf("tensor: %s\n", e.localizedDescription.UTF8String);
+    return t;
+}
+
+static MTLTensorExtents *two(NSInteger a, NSInteger b)
+{
+    const NSInteger v[2] = { a, b };
+    return [[MTLTensorExtents alloc] initWithRank:2 values:v];
+}
+
+int main(int argc, char **argv)
+{
+    setenv("NVG_METAL4", "1", 1);
+    @autoreleasepool {
+        id<MTLDevice> dev = nil;
+        if (argc > 1) {
+            /* a device of the given bundle's own class: MTLCreateSystemDefaultDevice would give the installed one */
+            NSBundle *bundle = [NSBundle bundleWithPath:@(argv[1])];
+            Class c = [bundle load] ? bundle.principalClass : Nil;
+            if (!c) { printf("NVGMETAL_METAL4X FAIL: the bundle did not load\n"); return 1; }
+            io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+            dev = [[c alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)svc];
+            IOObjectRelease(svc);
+        } else {
+            dev = MTLCreateSystemDefaultDevice();
+        }
+        if (!dev) { printf("NVGMETAL_METAL4X FAIL: no device\n"); return 1; }
+        printf("metal4x probe: %s\n", argc > 1 ? argv[1] : "installed device");
+        NSError *e = nil;
+        id<MTL4CommandQueue> q = [dev newMTL4CommandQueue];
+        id<MTL4CommandBuffer> cb = [dev newCommandBuffer];
+        id<MTL4CommandAllocator> alloc = [dev newCommandAllocator];
+        id<MTL4Compiler> comp = [dev newCompilerWithDescriptor:[MTL4CompilerDescriptor new] error:&e];
+        if (!q || !cb || !comp) { printf("NVGMETAL_METAL4X FAIL: no Metal 4 objects\n"); return 1; }
+        id<MTLSharedEvent> done = [dev newSharedEvent];
+        __block uint64_t value = 0;
+        BOOL (^run)(void (^)(id<MTL4ComputeCommandEncoder>)) = ^BOOL(void (^work)(id<MTL4ComputeCommandEncoder>)) {
+            [cb beginCommandBufferWithAllocator:alloc];
+            id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
+            work(ce);
+            [ce endEncoding];
+            [cb endCommandBuffer];
+            __block BOOL clean = YES;
+            dispatch_semaphore_t fed = dispatch_semaphore_create(0);
+            MTL4CommitOptions *opts = [MTL4CommitOptions new];
+            [opts addFeedbackHandler:^(id<MTL4CommitFeedback> f) {
+                if (f.error) { clean = NO; printf("command buffer: %s\n", f.error.localizedDescription.UTF8String); }
+                dispatch_semaphore_signal(fed);
+            }];
+            [q commit:(id<MTL4CommandBuffer>[]){ cb } count:1 options:opts];
+            [q signalEvent:done value:++value];
+            return [done waitUntilSignaledValue:value timeoutMS:5000] &&
+                   !dispatch_semaphore_wait(fed, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) && clean;
+        };
+        const MTLResourceOptions shared = MTLResourceStorageModeShared;
+
+        /* a 4 x 3 window of an 8 x 8 tensor, from (2, 1) to (1, 2) */
+        float in[64];
+        for (int i = 0; i < 64; i++) in[i] = i + 1;
+        id<MTLBuffer> a = [dev newBufferWithBytes:in length:sizeof in options:shared], b = [dev newBufferWithLength:sizeof in options:shared];
+        id<MTLTensor> ta = over(a, 8, 8), tb = over(b, 8, 8);
+        BOOL ok = ta && tb && run(^(id<MTL4ComputeCommandEncoder> ce) {
+            [ce copyFromTensor:ta sourceOrigin:two(2, 1) sourceDimensions:two(4, 3)
+                      toTensor:tb destinationOrigin:two(1, 2) destinationDimensions:two(4, 3)];
+        });
+        const float *pb = b.contents;
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < 8; c++) {
+                const BOOL inside = r >= 2 && r < 5 && c >= 1 && c < 5;
+                ok = ok && pb[r * 8 + c] == (inside ? in[(r - 1) * 8 + (c + 1)] : 0);
+            }
+        check("tensor-copy", ok);
+
+        MTL4LibraryDescriptor *ld = [MTL4LibraryDescriptor new];
+        ld.source = source;
+        id<MTLLibrary> lib = [comp newLibraryWithDescriptor:ld error:&e];
+        MTL4LibraryFunctionDescriptor *ff = [MTL4LibraryFunctionDescriptor new];
+        ff.library = lib;
+        ff.name = @"triple";
+        MTL4BinaryFunctionDescriptor *bd = [MTL4BinaryFunctionDescriptor new];
+        bd.name = @"triple_binary";
+        bd.functionDescriptor = ff;
+        id<MTL4BinaryFunction> bf = [comp newBinaryFunctionWithDescriptor:bd compilerTaskOptions:nil error:&e];
+        MTL4LibraryFunctionDescriptor *kf = [MTL4LibraryFunctionDescriptor new];
+        kf.library = lib;
+        kf.name = @"call";
+        MTL4ComputePipelineDescriptor *cd = [MTL4ComputePipelineDescriptor new];
+        cd.computeFunctionDescriptor = kf;
+        MTL4PipelineStageDynamicLinkingDescriptor *link = [MTL4PipelineStageDynamicLinkingDescriptor new];
+        link.binaryLinkedFunctions = bf ? @[ bf ] : @[];
+        id<MTLComputePipelineState> ps = bf ? [comp newComputePipelineStateWithDescriptor:cd dynamicLinkingDescriptor:link
+                                                                     compilerTaskOptions:nil error:&e] : nil;
+        id<MTLFunctionHandle> h = [ps functionHandleWithBinaryFunction:bf];
+        check("binary-function", ps && h && [ps functionHandleWithName:@"triple_binary"]);
+        if (!ps || !h) { printf("%s\n", e.localizedDescription.UTF8String); printf("NVGMETAL_METAL4X FAIL %d/%d\n", passed, total + 1); return 1; }
+        MTLVisibleFunctionTableDescriptor *vd = [MTLVisibleFunctionTableDescriptor visibleFunctionTableDescriptor];
+        vd.functionCount = 1;
+        id<MTLVisibleFunctionTable> vft = [ps newVisibleFunctionTableWithDescriptor:vd];
+        [vft setFunction:h atIndex:0];
+        id<MTLBuffer> o = [dev newBufferWithLength:64 * 4 options:shared];
+        MTL4ArgumentTableDescriptor *td = [MTL4ArgumentTableDescriptor new];
+        td.maxBufferBindCount = 2;
+        id<MTL4ArgumentTable> table = [dev newArgumentTableWithDescriptor:td error:&e];
+        [table setResource:vft.gpuResourceID atBufferIndex:0];
+        [table setAddress:o.gpuAddress atIndex:1];
+        ok = run(^(id<MTL4ComputeCommandEncoder> ce) {
+            [ce setComputePipelineState:ps];
+            [ce setArgumentTable:table];
+            [ce dispatchThreads:MTLSizeMake(64, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+        });
+        const uint32_t *po = o.contents;
+        for (int i = 0; i < 64; i++) ok = ok && po[i] == (uint32_t)i * 3 + 1;
+        check("binary-call", ok);
+        printf("NVGMETAL_METAL4X %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
+    }
+    return passed == total ? 0 : 1;
+}

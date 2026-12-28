@@ -310,10 +310,15 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   # One of the two releases tools/cuda-toolkit.sh fetches: 13.0.85, or 12.9.79 (NVG_TOOLKIT_CUPTI=12)
                   'libcupti.so.12':82,'libcupti.so.13':82,
                   # The driver's implicit Vulkan layer VK_LAYER_NV_present (Smooth Motion); it needs CUDA (OPTIONAL_NEEDS)
-                  'libnvidia-present.so.'+VERSION:83}
+                  'libnvidia-present.so.'+VERSION:83,
+                  # The driver's video APIs (NVDEC, NVENC, Optical Flow) and OpenCL: NVIDIA's ICD and its own ICD loader
+                  'libnvcuvid.so.'+VERSION:84,'libnvidia-encode.so.'+VERSION:85,'libnvidia-opticalflow.so.'+VERSION:86,
+                  'libnvidia-opencl.so.'+VERSION:87,'libOpenCL.so.1.0.0':88}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
 OPTIONAL_NEEDS={'libnvidia-present.so.'+VERSION:['libcuda.so.'+VERSION],
+                'libnvidia-encode.so.'+VERSION:['libnvcuvid.so.'+VERSION],
+                'libnvidia-opticalflow.so.'+VERSION:['libnvcuvid.so.'+VERSION],
                 'libcublas.so.12':['libcublasLt.so.12'],
                 'libcufftw.so.11':['libcufft.so.11'],
                 'libcusparse.so.12':['libnvJitLink.so.12'],

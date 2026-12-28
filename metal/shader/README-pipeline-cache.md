@@ -56,13 +56,10 @@ NVGMetal (el compilador es uno por proceso, `NVGMTLCompileLock`) y el handler se
 handler que espera otra creación no se bloquea a sí mismo. `newLibraryWithSource:options:completionHandler:` sigue en
 una cola global (el compilador de Apple no usa el nuestro). `maximumConcurrentCompilationTaskCount` = 1, tal cual.
 
-## Rechazos con motivo (no hay punteros a función ni librerías dinámicas)
+## Funciones enlazadas y librerías dinámicas
 
-- `linkedFunctions` (functions, binaryFunctions, privateFunctions, groups), `preloadedLibraries`,
-  `supportAddingBinaryFunctions` en cómputo; sus equivalentes de vértice y fragmento en render.
-- `MTLCompileOptions` con `libraryType = Dynamic` o `libraries`.
-- `MTLFunctionOptionCompileToBinary`, `newIntersectionFunctionWithDescriptor:`, `newLibraryWithStitchedDescriptor:`.
-- `newDynamicLibrary*` siguen en el paquete de argumentos.
+`linkedFunctions`, `preloadedLibraries` y las librerías dinámicas se admiten (`supportsFunctionPointers` y
+`supportsDynamicLibraries` en `metal/caps/nvgmetal-caps.json`).
 
 ## Qué falta medir
 

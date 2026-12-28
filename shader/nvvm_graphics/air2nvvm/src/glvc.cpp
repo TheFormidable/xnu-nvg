@@ -123,7 +123,8 @@ std::vector<unsigned> ctaRegTargets(unsigned threads) {
 }
 
 std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
-  static const std::map<std::string, std::pair<const char *, int>> stage = {
+  // the static tables of the translator are never destroyed: exit() would tear them down under the pipeline warm-up
+  static const auto &stage = *new const std::map<std::string, std::pair<const char *, int>>{
       {"vertex", {"vert", 0}}, {"fragment", {"frag", 4}}, {"kernel", {"comp", 5}}, {"mesh", {"mesh", 5268}}, {"object", {"task", 5267}}};
   auto st = stage.find(X.stage);
   if (st == stage.end()) fail("stage", "GLVC writer: stage " + X.stage);
@@ -141,12 +142,13 @@ std::string build(const Ctx &X, const std::string &bc, const Opts &o) {
     setField(y, "usesNumWorkgroups", tf(X.usesNumGroups));
   }
   if (X.stage == "mesh") {
-    static const std::map<std::string, int> mode = {{"point", 0}, {"line", 1}, {"triangle", 4}};
+    static const auto &mode = *new const std::map<std::string, int>{{"point", 0}, {"line", 1}, {"triangle", 4}};
     auto m = mode.find(X.meshTopo); if (m == mode.end()) fail("stage", "GLVC writer: mesh topology " + X.meshTopo);
     setField(y, "outputVertices", std::to_string(X.meshNV)); setField(y, "outputPrimitives", std::to_string(X.meshNP));
     setField(y, "mode", std::to_string(m->second));
   }
   setField(y, "usesSubgroupInsts", tf(X.usesSubgroup)); setField(y, "usesFragmentDiscard", tf(X.usesDiscard));
+  if (X.usesCooperativeMatrix) setField(y, "usesCooperativeMatrix", "true");
   if (X.rog) setField(y, "fsiMode", "NVFSIPixelInterlockOrdered");
   if (X.stage == "vertex") setField(y, "usesInstanceIndex", tf(X.usesInstance));
   if (!X.patch.empty()) {

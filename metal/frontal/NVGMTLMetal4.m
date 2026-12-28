@@ -162,3 +162,108 @@ API_AVAILABLE(macos(26.0))
     return [[NVGMTL4ArgumentTable alloc] initWithDescriptor:d device:self];
 }
 @end
+
+/* ==== acceleration structure descriptors ============================================================================= */
+/* the buffer and offset of a range: nil for none (address 0); *why when the address is no live buffer's */
+static id<MTLBuffer> m4_range(uint64_t address, NSUInteger *offset, NSString **why, NSString *what)
+{
+    *offset = 0;
+    if (!address) return nil;
+    id<MTLBuffer> b = NVGMTL4Buffer(address, offset);
+    if (!b) *why = [NSString stringWithFormat:@"%@: address %llx is in no live buffer", what, address];
+    return b;
+}
+#define RANGE(dst, src, name) do { NSUInteger o_; dst.name = m4_range(src.name.bufferAddress, &o_, why, @#name); dst.name##Offset = o_; } while (0)
+#define IS(o, name) [(o) isKindOfClass:NSClassFromString(@#name)]
+
+API_AVAILABLE(macos(26.0))
+static MTLAccelerationStructureGeometryDescriptor *m4_geometry(MTL4AccelerationStructureGeometryDescriptor *g, NSString **why)
+{
+    MTLAccelerationStructureGeometryDescriptor *r = nil;
+    if (IS(g, MTL4AccelerationStructureTriangleGeometryDescriptor)) {
+        MTL4AccelerationStructureTriangleGeometryDescriptor *s = (id)g;
+        MTLAccelerationStructureTriangleGeometryDescriptor *t = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];
+        RANGE(t, s, vertexBuffer); RANGE(t, s, indexBuffer); RANGE(t, s, transformationMatrixBuffer);
+        t.vertexFormat = s.vertexFormat; t.vertexStride = s.vertexStride; t.indexType = s.indexType; t.triangleCount = s.triangleCount;
+        t.transformationMatrixLayout = s.transformationMatrixLayout;
+        r = t;
+    } else if (IS(g, MTL4AccelerationStructureBoundingBoxGeometryDescriptor)) {
+        MTL4AccelerationStructureBoundingBoxGeometryDescriptor *s = (id)g;
+        MTLAccelerationStructureBoundingBoxGeometryDescriptor *t = [MTLAccelerationStructureBoundingBoxGeometryDescriptor descriptor];
+        RANGE(t, s, boundingBoxBuffer);
+        t.boundingBoxStride = s.boundingBoxStride; t.boundingBoxCount = s.boundingBoxCount;
+        r = t;
+    } else if (IS(g, MTL4AccelerationStructureCurveGeometryDescriptor)) {
+        MTL4AccelerationStructureCurveGeometryDescriptor *s = (id)g;
+        MTLAccelerationStructureCurveGeometryDescriptor *t = [MTLAccelerationStructureCurveGeometryDescriptor descriptor];
+        RANGE(t, s, controlPointBuffer); RANGE(t, s, radiusBuffer); RANGE(t, s, indexBuffer);
+        t.controlPointCount = s.controlPointCount; t.controlPointStride = s.controlPointStride; t.controlPointFormat = s.controlPointFormat;
+        t.radiusFormat = s.radiusFormat; t.radiusStride = s.radiusStride; t.indexType = s.indexType; t.segmentCount = s.segmentCount;
+        t.segmentControlPointCount = s.segmentControlPointCount; t.curveType = s.curveType; t.curveBasis = s.curveBasis;
+        t.curveEndCaps = s.curveEndCaps;
+        r = t;
+    } else {
+        *why = [NSString stringWithFormat:@"geometry of class %s (motion geometry is not supported)", object_getClassName(g)];
+        return nil;
+    }
+    if (g.primitiveDataBuffer.bufferAddress) *why = @"primitive data (primitiveDataBuffer) is not supported";
+    r.opaque = g.opaque;
+    r.allowDuplicateIntersectionFunctionInvocation = g.allowDuplicateIntersectionFunctionInvocation;
+    r.intersectionFunctionTableOffset = g.intersectionFunctionTableOffset;
+    return r;
+}
+
+/* Metal 4's instances name their structure by resource ID: Metal 3's indirect instance descriptor, with its count in a
+ * buffer of its own when the app gave a fixed one */
+API_AVAILABLE(macos(26.0))
+static MTLAccelerationStructureDescriptor *m4_instances(id<MTLDevice> device, id d, NSString **why)
+{
+    const BOOL fixed = IS(d, MTL4InstanceAccelerationStructureDescriptor);
+    MTL4InstanceAccelerationStructureDescriptor *a = d;                 /* what both classes declare alike */
+    MTL4IndirectInstanceAccelerationStructureDescriptor *b = d;
+    if (a.instanceDescriptorType != MTLAccelerationStructureInstanceDescriptorTypeIndirect || a.motionTransformBuffer.bufferAddress) {
+        *why = @"motion instances are not supported";
+        return nil;
+    }
+    MTLIndirectInstanceAccelerationStructureDescriptor *t = [MTLIndirectInstanceAccelerationStructureDescriptor descriptor];
+    RANGE(t, a, instanceDescriptorBuffer);
+    t.instanceDescriptorStride = a.instanceDescriptorStride;
+    t.instanceDescriptorType = a.instanceDescriptorType;
+    t.instanceTransformationMatrixLayout = a.instanceTransformationMatrixLayout;
+    if (fixed) {
+        const uint32_t n = (uint32_t)a.instanceCount;
+        t.maxInstanceCount = n;
+        t.instanceCountBuffer = [device newBufferWithBytes:&n length:sizeof n options:MTLResourceStorageModeShared];
+    } else {
+        t.maxInstanceCount = b.maxInstanceCount;
+        NSUInteger o = 0;
+        t.instanceCountBuffer = m4_range(b.instanceCountBuffer.bufferAddress, &o, why, @"instanceCountBuffer");
+        t.instanceCountBufferOffset = o;
+    }
+    return t;
+}
+
+MTLAccelerationStructureDescriptor *NVGMTL4ASDescriptor(id<MTLDevice> device, MTLAccelerationStructureDescriptor *d, NSString **why)
+{
+    if (@available(macOS 26.0, *)) {
+        MTLAccelerationStructureDescriptor *r = nil;
+        if (IS(d, MTL4PrimitiveAccelerationStructureDescriptor)) {
+            MTLPrimitiveAccelerationStructureDescriptor *p = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
+            NSMutableArray *all = [NSMutableArray new];
+            for (MTL4AccelerationStructureGeometryDescriptor *g in ((MTL4PrimitiveAccelerationStructureDescriptor *)d).geometryDescriptors) {
+                MTLAccelerationStructureGeometryDescriptor *m = m4_geometry(g, why);
+                if (!m || *why) return nil;
+                [all addObject:m];
+            }
+            p.geometryDescriptors = all;
+            r = p;
+        } else if (IS(d, MTL4InstanceAccelerationStructureDescriptor) || IS(d, MTL4IndirectInstanceAccelerationStructureDescriptor)) {
+            r = m4_instances(device, d, why);
+        } else {
+            return d;
+        }
+        r.usage = d.usage;
+        return *why ? nil : r;
+    }
+    return d;
+}

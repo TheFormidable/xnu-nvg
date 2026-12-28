@@ -385,7 +385,7 @@ class Gen:
             lines.append('    X(%s, %s, %s, %d)' % (c, v['super'], v['size'], len(v['names'])))
         w(' \\\n'.join(lines))
         w('')
-        w('// X(class, vtable symbol, vtable slots): the vtables the guard reads (length only, reported, never refuses):')
+        w('// X(class, vtable symbol, vtable slots): the vtables the guard reads (length and slots, below):')
         w('// IOService for calibration, and every family base of the table; all of them exported.')
         w('#define NVGA_IOFAM_LAYOUT_VTABLES(X) \\')
         lines = ['    X(IOService, "__ZTV9IOService", %d)' % len(self.cls['IOService']['names'])]
@@ -397,6 +397,31 @@ class Gen:
                 raise SystemExit('%s is not exported: the layout guard may not read it' % sym)
             lines.append('    X(%s, "%s", %d)' % (c, sym, len(self.cls[c]['names'])))
         w(' \\\n'.join(lines))
+        w('')
+        self._emit_slots(w)
+
+    def _emit_slots(self, w):
+        """What each exported slot of those vtables holds: the guard compares the running family's slot with the address
+        of the symbol the table has there, so a method moved, inserted or overridden differently is found. A private
+        slot's function cannot be named from a kext and is not compared."""
+        t = self.t
+        tables = [('IOService', t['roots']['IOService']['slots'])]
+        tables += [(c, v['slots']) for c, v in t['classes'].items() if v['kind'] == 'base']
+        syms, rows = {}, []
+        for vt, (_, slots) in enumerate(tables):   # same order as NVGA_IOFAM_LAYOUT_VTABLES
+            for i, x in enumerate(slots):
+                name = x.get('name')
+                if vt == 0 and name and name.startswith('__ZN9IOServiceD'):
+                    continue   # not in the public KPIs (check_kpi.py): IOService's destructors are not compared
+                if name and x.get('exported', True):
+                    rows.append((vt, x.get('i', i), syms.setdefault(name, len(syms))))
+        w('// X(n, symbol): the symbols the slot rows below name.')
+        w('#define NVGA_IOFAM_SLOT_SYMS(X) \\')
+        w(' \\\n'.join('    X(%d, "%s")' % (n, s) for s, n in syms.items()))
+        w('')
+        w('// Y(vtable, slot, n): vtable counts in NVGA_IOFAM_LAYOUT_VTABLES, n in NVGA_IOFAM_SLOT_SYMS.')
+        w('#define NVGA_IOFAM_SLOT_ROWS(Y) \\')
+        w(' \\\n'.join('    Y(%d, %d, %d)' % r for r in rows))
         w('')
 
     def _emit_class(self, w, c, body, host_root):

@@ -94,11 +94,11 @@ int nvg_get_nprocs(void){
  * Host-only API, used by the loader when an optional module that needs one is loaded (SANDBOX_RUNTIME=1 with libcuda:
  * see cuda-analisis/sandbox-runtime.md). Entries are never removed, so returned pointers stay valid. */
 #define ENV_DEFAULTS 8
-static struct {char name[64],value[64];} env_defaults[ENV_DEFAULTS];
+static struct {char name[64],value[1024];} env_defaults[ENV_DEFAULTS];   /* a value may be a path */
 static _Atomic unsigned env_count;
 static pthread_mutex_t env_lock=PTHREAD_MUTEX_INITIALIZER;
 int nvg_guest_env_default(const char *name,const char *value){
-    if(!name||!*name||strchr(name,'=')||strlen(name)>=64||!value||strlen(value)>=64)return 22;
+    if(!name||!*name||strchr(name,'=')||strlen(name)>=64||!value||strlen(value)>=sizeof env_defaults[0].value)return 22;
     pthread_mutex_lock(&env_lock);
     unsigned n=env_count;int rc=0;
     for(unsigned k=0;k<n;k++)if(!strcmp(env_defaults[k].name,name))rc=17;

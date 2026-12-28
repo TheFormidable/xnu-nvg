@@ -9,57 +9,45 @@ El build usa **NVIDIA 620.85.02** (RM, NVKMS, UVM, ICD Vulkan y compilador), que
 solo **adaptadores** a XNU: nuestro código no reimplementa lo que NVIDIA ya ofrece ([docs/ADAPTADORES.md](docs/ADAPTADORES.md)).
 Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
 
-Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
+Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). El soporte de macOS 26.7.5 está en `claude/project-thread-qd9huj`. Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
-## 1. Estado (27-dic-2026)
+## 1. Estado (28-dic-2026)
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Arranque actual: `reinicio37`** (instalado con `xnvg instalar`; desde el USB, NVIDIA 620.85.02; `k1-results/reinicio37-post/`).
-- **Validado en reinicio37:** 0 Xid; pasan los 9 fallos que la prueba con la VRAM llena daba en reinicio36 (repetición corta); Isaac confirmó cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido. Pasada automática sin apps: 96 bien y 2 fallos de la propia prueba, ya corregidos. El fallo de tiempo en la presentación entre dos programas también era de la prueba.
-- **Hecho y aún sin instalar:** dos arreglos del cuadro de ruido en Mapas (pasan en la GPU) y una guardia de pantalla contra la congelación (sin probar en la tarjeta).
-- **reinicio36:** instalación con el instalador real; tanda 82 PASS, 0 FAIL, 11 SKIP; prueba corta 77/0/11.
-- **reinicio35:** tanda sin CUDA 82 PASS, 0 FAIL, 11 SKIP, 0 Xid, sin superficies rechazadas; Smooth Motion activado por defecto en las apps Vulkan (240 enviadas, 480 presentadas); la GPU se recupera de un fallo real en una app (PASS 9/9) y en el escritorio (confirmado a ojo por Isaac). CUDA sin repetir.
-- **Fluidez junto al Dock:** confirmada por Isaac en reinicio35. Smooth Motion se nota «un poco» en Minecraft.
-- **Recuperación tras un fallo de GPU (Xid): validada** en reinicio35 con fallo provocado, en una app y en el escritorio.
-- **Validado en reinicio34:** arranque (0 Xid), reposo, rotación con sus clics, Ajustes → Pantallas y HDR, Minecraft (con Smooth Motion, 540 FPS de juego y unos 1100 presentados en un mundo de prueba), Strata, PolyStrata, Ollama, vídeo H.264/HEVC, Vulkan con el cargador estándar y Brave (WebGL2, WebGPU, H.264/HEVC). WindowServer en reposo, 0,5–2,7 % de CPU.
-- **Tanda en reinicio34: 81 PASS, 1 FAIL, 11 SKIP** (sin CUDA); el único FAIL fue con la VRAM llena: el RM negó 4 MiB y WindowServer copió la superficie, que es la vía prevista.
-- **Batería completa en reinicio28** (25-dic, `k1-results/reinicio28-bateria/`): tanda 82 PASS, 0 FAIL, 11 SKIP; vídeo H.264/HEVC, Vulkan para apps, apps de Apple, cambio de Hz y apagado de pantalla bien; 0 Xid. Falla Ajustes → Pantallas. No incluye CUDA, dormir ni recuperación. Antes, en reinicio27, 4 rondas seguidas 82/0.
-- **Audio HDMI: funciona**, se enciende solo, sigue tras dormir y despertar y vuelve al desconectar y conectar el cable (reinicio27).
-- Arranque desde el disco interno: verificado por Isaac (25-dic).
-- Dormir y despertar: la GPU despierta bien. El ratón USB puede no volver solo (el controlador USB de la placa, no el driver).
-- Pantalla apagada y encendida 3/3, gamma, vídeo H.264/HEVC, convertir a HEVC, MPS Lanczos y 99 → 60 → 99 Hz: bien.
-- Driver refactorizado: los ficheros grandes de NVGMetal y NVGA van repartidos y los arranques usan un solo `tools/reinicio.sh`.
-- **Encendido:** HDR (`nvgfbhdr=1`) y color a 10 bits. **Apagado:** HiDPI (no testeado: el monitor no lo permite). Los boot-args llevan `revcpu=0` (macOS muestra «Core i5»): el nombre de CPU de RestrictEvents dañaba una página de la caché de macOS y cerraba apps.
-- CUDA en reinicio32: tanda 58 PASS, 1 FAIL, 7 SKIP, 0 Xid, con OptiX (`k1-results/cuda-20261225-r32/`).
-- Cinco motores generan en la RTX 5050 (25-dic, una corrida cada uno y cada uno con su modelo, así que no se comparan entre sí): llama.cpp 54,6 t/s, Ollama 54,7, Strata 52,8, PolyStrata 43,7 y Basalt 80,1 ([tabla](docs/OTROS-MOTORES.md#los-cinco-motores-de-un-vistazo-25-dic-2026)). Sus paquetes están publicados (*Release* `mac-intel-0.1` de cada fork).
-- Con la VRAM casi llena, imágenes y buffers van a memoria del sistema.
+**Hoy (28-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete candidato `cand2` (rama `claude/project-thread-qd9huj`, aún sin integrar en la de trabajo): arranca limpio (0 Xid), acelera con Metal 3, el HDR aparece en Ajustes > Pantallas y funciona, y van bien el sonido, Ajedrez y Mapas. El mismo paquete está pensado para Sequoia 24H241, pero ahí **no se ha arrancado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa probable, sin demostrar).
+
+**Última base validada en Sequoia: `reinicio37`** (instalado con `xnvg instalar`, NVIDIA 620.85.02, `k1-results/reinicio37-post/`):
+- 0 Xid; instalador real, recuperación tras un fallo de GPU (en app y escritorio), cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido.
+- Smooth Motion activado por defecto en las apps Vulkan. CUDA: tanda 58 PASS, 1 FAIL, 7 SKIP en reinicio32 (el FAIL es una extensión que el Vulkan de NVIDIA no ofrece).
+- Cinco motores de IA generan en la RTX 5050 ([tabla](docs/OTROS-MOTORES.md#los-cinco-motores-de-un-vistazo-25-dic-2026); Sequoia).
 
 **Abierto** (no cuenta como validado):
 
 | Punto | Estado (27-dic) |
 |---|---|
-| Apps de llama.cpp y Basalt | no abrían en reinicio34; pendientes de repetir |
-| No Man's Sky | se juega con MetalFX Spatial, 0 Xid (reinicio27); en «ultra quality» los FPS bajan demasiado. MetalFX Temporal/DLSS no verificado |
-| Cuadros negros en Strata | no salen con el rodeo (apagar el dibujo acelerado de WebKit en la app); la causa en el driver sigue abierta |
-| CUPTI (perfilado CUDA) | funciona con la 13.0.85 (la que instala `xnvg-cuda setup`): admite la RTX 5050 y entrega los registros de copias de memoria; no validados los demás tipos de actividad, los avisos por llamada ni un perfilador real ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
-| Apagado/detach colgado (R1) y timeouts de GSP (R5) | sin causa ni revisión con registros |
-| Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia, relojes ni ventilador, ni app de monitorización |
-| Versión instalable | sin `v0.1.0` publicada; el instalador funciona en este Mac, sin probar en un equipo limpio; la prueba del release (`tools/prueba/curioso.sh`, ~12 min) aún no se ha corrido en la tarjeta |
-| Congelación de pantalla | ocurrió en reinicio37 (26-dic) durante la prueba del release, sin Xid; causa sin saber |
+| macOS 26.7.5 | en `cand2`: fondo transparente del menú del Dock, varios iconos (causa hallada, arreglo en preparación) y reposo sin probar. Comprobación tras arrancar: 16 PASS, 2 FAIL (AIR S10; `metal-render` sale con rc 139); menú del Dock 12/12 en 30 a 121 ms (el primero tras arrancar, cerca de 1 s) |
+| Sequoia con el candidato | sin arrancar |
+| Metal 4 (solo macOS 26) | apagado por defecto; sonda propia 6/6 y Tensor cores 10/10 en la tarjeta, sin apps y fuera de `cand2` ([METAL4](docs/METAL4.md)) |
+| Congelación de pantalla | una vez en reinicio37 (26-dic), sin Xid; causa sin saber; guardia sin probar |
 | Mapas | cuadro de ruido sobre el marcador; arreglado en el código, falta verlo instalado |
-| macOS 26.7.5 (25G450) | **no soportado**: arranca con imagen y sin aceleración; adaptación en curso |
-| Metal 4 | escrito, apagado por defecto y sin probar en la GPU |
+| Apps de llama.cpp y Basalt | no abrían en reinicio34; pendientes de repetir |
+| Cuadros negros en Strata | no salen con el rodeo (apagar el dibujo acelerado de WebKit); causa abierta |
+| No Man's Sky | se juega con MetalFX Spatial (reinicio27); DLSS en un juego no verificado |
+| CUPTI | copias de memoria con la 13.0.85; lo demás sin validar ([CUDA-UVM](docs/CUDA-UVM.md#cupti-y-la-rtx-5050)) |
+| Apagado/detach colgado y timeouts de GSP | sin causa |
+| Gestión de la GPU | `tools/nvg-smi` solo lee; sin control de potencia ni relojes |
+| Versión instalable | sin `v0.1.0` publicada ni probada en un equipo limpio; la prueba del release (`tools/prueba/curioso.sh`) no ha terminado en limpio |
 
-- **Motores con CUDA:** `tools/xnvg-cuda` compila un proyecto CUDA sin cambiarlo ([docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md)). Comparación de [Basalt, Strata y PolyStrata con el mismo modelo](docs/OTROS-MOTORES.md#basalt-strata-y-polystrata-con-el-mismo-modelo): archivos distintos, calidad sin medir y Basalt experimental. El caso de Basalt, paso a paso: [docs/BASALT.md](docs/BASALT.md).
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
-- **Todavía sin validar:** reset de canal, detach, borrado de VRAM fuera de CUDA (memoria gestionada, Vulkan y Metal; en CUDA pasa), y DLSS Frame Generation y Ray Reconstruction (incluidos desde reinicio32).
-**Qué funciona en la RTX 5050.** Cada línea dice dónde se probó; lo anterior a reinicio26 solo se ha repetido en lo que cubren la tanda y las pruebas de arriba. Un solo monitor (1080p, 99 Hz) y una tarjeta.
+- **Sin validar:** reset de canal, detach, borrado de VRAM fuera de CUDA, y DLSS Ray Reconstruction.
+
+**Qué funciona en la RTX 5050** (Sequoia; un monitor 1080p a 99 Hz y una tarjeta):
 
 | Área | Probado | Dónde |
 |---|---|---|
-| Escritorio | WindowServer sobre NVG-MTL, AMFI encendido, color a 10 bits, gamma, cambio de Hz, sueño | hasta reinicio20 |
-| Metal | compute, render, mesh, tile shading (con MSAA), argument buffers, ICB, teselación, MetalFX, y DLSS SR/DLAA solo en sondas (no verificado en juegos), ray tracing 58/58 en las apps que crean estructuras de aceleración | sondas de reinicio15–24 |
+| Escritorio | rotación y HDR (reinicio34); WindowServer sobre NVG-MTL, AMFI encendido, color a 10 bits, gamma, cambio de Hz, sueño | hasta reinicio20 |
+| Metal | compute, render, mesh, tile shading (con MSAA), argument buffers, ICB, teselación, MetalFX, y DLSS SR/DLAA solo en sondas (no verificado en juegos), Frame Generation (MetalTest, 25-dic), ray tracing 58/58 en las apps que crean estructuras de aceleración | sondas de reinicio15–24 |
 | Apps | Ajedrez, un vídeo, Asphalt 8, Angry Birds, Terminal | reinicio16–18 |
 | OpenGL y Vulkan | GL de NVIDIA para las apps; Vulkan propietario y MoltenVK redirigido | tandas hasta reinicio20 |
 | Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
@@ -69,7 +57,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
-**Lo que no está implementado o no se ha validado** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md). Lo principal: multimonitor, DSC, VRR, multi-GPU y HiDPI (no verificados: este PC no permite probarlos); Pantallas con HDR, audio por DisplayPort, RTD3; texturas dispersas, mapas de tasa de rasterización, `presentedTime`, desenfoque de movimiento en ray tracing y Metal 4 (solo macOS 26). Safari solo tiene un extra experimental, sin validar. Frame Generation no se hará.
+**Lo que falta** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
 
 Durante el arranque la pantalla queda negra, sin la manzana. **Nada se da por operativo sin validación física**.
 
@@ -101,13 +89,13 @@ WindowServer ─► NVG-ACC ─────────────────�
 ```
 
 - **NVG-RMP** es el único que toca la tarjeta. NVG-DSP, NVG-ACC y el runtime de usuario piden todo al RM por sus tablas de operaciones y por `XnuNvgRMT`.
-- **NVG-FBR y NVG-ACC deben ir en el auxKC** (dependen de `IOGraphicsFamily` e `IOAcceleratorFamily2`, que viven en el System KC; OpenCore no puede inyectarlos). NVG-RMP y NVG-DSP entran por OpenCore desde el USB.
-- **Puerta de seguridad**: todo es inerte salvo con `xnvg=1` (perfil K1 del USB). Hoy el disco interno no se toca; con B1/B4 llevará `xnvg=1 xnvgguard=1` y la guardia de arranque.
+- **NVG-FBR y NVG-ACC deben ir en el auxKC** (dependen de `IOGraphicsFamily` e `IOAcceleratorFamily2`, que viven en el System KC; OpenCore no puede inyectarlos). NVG-RMP y NVG-DSP entran por OpenCore.
+- **Puerta de seguridad**: todo es inerte salvo con `xnvg=1` (perfil K1 del USB). En el disco interno (B1/B4) lleva `xnvg=1 xnvgguard=1` y la guardia de arranque.
 
 ## 3. Cómo se construye (en el Mac, solo CPU)
 
 Requisitos: macOS Intel con SDK 26+ (Command Line Tools), MacPorts (LLVM 20, xz, zstd, Python 3.9+). Detalle: [docs/BUILD-INDEPENDIENTE.md](docs/BUILD-INDEPENDIENTE.md).
-Los kexts y el código Objective-C **no se compilan en la nube**.
+Los kexts y el código Objective-C necesitan un Mac (el tuyo o el de GitHub Actions); en Linux no se compilan.
 
 Primera vez (rama de trabajo `claude/nvga-24H241`; prepara las fuentes OGKM, descarga y verifica el runfile y el firmware de NVIDIA 620.85.02, obtiene Vulkan-Headers 1.4.370 y compila runtime, air2nvvm y los componentes compatibles. No instala ni carga nada):
 
@@ -150,7 +138,7 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ### Instalación fácil (un comando)
 
-Requisitos: macOS 15.8.3 (24H241), una sola GeForce RTX 50 (Blackwell; probada la RTX 5050) y el USB de OpenCore conectado (`sudo tools/xnvg comprobar` lo verifica sin instalar; notas de la versión previa en [docs/NOTAS-v0.1.0.md](docs/NOTAS-v0.1.0.md)). Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El arranque actual ya va sobre 620.85.02; el paquete en sí está sin probar en el Mac.
+Requisitos: macOS 15.8.3 (24H241), una sola GeForce RTX 50 (Blackwell; probada la RTX 5050) y el USB de OpenCore conectado (`sudo tools/xnvg comprobar` lo verifica sin instalar; notas de la versión previa en [docs/NOTAS-v0.1.0.md](docs/NOTAS-v0.1.0.md)). Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El instalador se ha usado en el Mac de referencia (reinicio36 y 37), no en un equipo limpio.
 
 - **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>.pkg`. No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
@@ -182,7 +170,7 @@ Termina con `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`; el `.pkg` y
 
 ### Instalación pieza a pieza (desarrollo)
 
-**Orden vigente (Isaac, 17-dic):** primero se arranca desde el **USB K1** (OpenCore separado, F12). Las extensiones de sistema nuevas solo se habilitan así. Cuando el USB funcione, se pasa al **disco interno** (B1/B4). Reiniciar siempre **desde el menú Apple**: los apagados forzados dañan APFS. Todo lo que pide reiniciar va junto en un único reinicio. La guía completa, con pruebas, recogida y vuelta atrás, es [docs/K1-PLAN.md](docs/K1-PLAN.md).
+Para desarrollo se arranca desde el **USB K1** (OpenCore separado, F12); el arranque desde el disco interno está verificado (25-dic). Reiniciar siempre **desde el menú Apple**: los apagados forzados dañan APFS. Guía completa, con pruebas y vuelta atrás: [docs/K1-PLAN.md](docs/K1-PLAN.md).
 
 **1. Una vez, el firmware GSP de 620.85.02** (se verifica el SHA-256 publicado por NVIDIA, se extraen los blobs sin ejecutar el instalador y se genera el manifiesto):
 
@@ -210,13 +198,13 @@ cd ~/xnu-nvg && sudo tools/install/b2_usb.sh /Volumes/EFI
 
 El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quita `amfi_get_out_of_my_way` y `amfi=` de los boot-args. Deja `config.plist.antes-b2` como vuelta atrás. El comando exacto de cada arranque está en el `LEEME.md` de su carpeta `k1-results/reinicioN-prep` Los arranques actuales se compilan e instalan con `tools/reinicio.sh` (ver su cabecera). El comando pieza a pieza es: `sudo tools/tanda_final.sh instalar build/reinicioN-usb && sudo tools/install/b2_usb.sh /Volumes/EFI && sudo tools/vulkan-apps.sh --install`.
 
-**4. Disco interno (B1/B4, en espera: Isaac 17-dic, no por ahora).** `tools/install/xnvg_interno.sh plan DIR` no cambia nada y ya pasa en el Mac. `sudo tools/install/xnvg_interno.sh instalar DIR --confirmo-disco-interno` copia los 4 kexts a `/Library/Extensions` y a la auxKC, instala la guardia de arranque y añade `xnvg=1 xnvgguard=1` al `config.plist` interno. La guardia deja el driver inerte tras dos arranques sin escritorio estable (`-xnvgoff` = un arranque sin driver). Vuelta atrás: `sudo tools/install/xnvg_interno.sh vuelta-atras`. Detalle en [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md).
+**4. Disco interno (B1/B4).** `tools/install/xnvg_interno.sh plan DIR` no cambia nada y ya pasa en el Mac. `sudo tools/install/xnvg_interno.sh instalar DIR --confirmo-disco-interno` copia los 4 kexts a `/Library/Extensions` y a la auxKC, instala la guardia de arranque y añade `xnvg=1 xnvgguard=1` al `config.plist` interno. La guardia deja el driver inerte tras dos arranques sin escritorio estable (`-xnvgoff` = un arranque sin driver). Vuelta atrás: `sudo tools/install/xnvg_interno.sh vuelta-atras`. Detalle en [docs/B1-B4-INTERNO.md](docs/B1-B4-INTERNO.md).
 
 **Instalación pieza a pieza** (si hace falta cambiar solo una): `kernel/accel/kext/install_auxkc.sh install build/nvga`, `kernel/nvgfb/mac/aux_nvgfb.sh install build/nvgfb/target/NVGFramebuffer.kext`, `metal/install/nvgmetal_install.sh install build/nvgmetal/install/NVGMetal.bundle` y, en el USB, `kernel/k1/k1_usb.sh k1 build/nvgrm --display build/nvgdisplay <punto de montaje>` (comprueba que es un USB externo y no el disco de arranque). Todos van con `sudo`.
 
-**5. Vulkan para apps de terceros** (opcional; no toca NVGMetal ni WindowServer): `sudo tools/vulkan-apps.sh --install`. Instala el ICD de NVIDIA para el loader de Khronos y redirige el MoltenVK que traen las apps (Minecraft, SDL) a ese loader. Smooth Motion (un fotograma generado entre cada dos) queda activado para esas apps Vulkan (añade latencia; el escritorio no lo usa); `--smooth off` lo apaga y `NVPRESENT_ENABLE_SMOOTH_MOTION=0` solo en una app. Afecta a las apps que se abran después. `--status` muestra el estado y `--remove` lo quita.
+**5. Vulkan para apps de terceros** (parte del driver; `xnvg` lo instala solo, y en la instalación pieza a pieza es `sudo tools/vulkan-apps.sh --install`; no toca NVGMetal ni WindowServer). Instala el ICD de NVIDIA para el loader de Khronos y redirige el MoltenVK que traen las apps (Minecraft, SDL) a ese loader. Smooth Motion (un fotograma generado entre cada dos) queda activado para esas apps Vulkan (añade latencia; el escritorio no lo usa); `--smooth off` lo apaga y `NVPRESENT_ENABLE_SMOOTH_MOTION=0` solo en una app. Afecta a las apps que se abran después. `--status` muestra el estado y `--remove` lo quita.
 
-**6. CUDA para programas nativos** (opcional):
+**6. CUDA** (parte del driver; el instalador `xnvg` lo deja de serie desde `ff605cd3`, aún sin probar en el Mac; a mano):
 - `tools/cuda-toolkit.sh` descarga cudart, NVRTC y cuBLAS de CUDA 12.9 (wheels oficiales de NVIDIA en PyPI, con SHA-256) junto al driver.
 - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y sus hermanas.
 - `tools/cuda-llama.sh deps|build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.

@@ -147,6 +147,7 @@ static BOOL m4_is_copy(SEL sel)
     NVGMTL4CommandBuffer *_cb;
     id<MTLComputeCommandEncoder> _compute;
     id<MTLBlitCommandEncoder> _blit;
+    id<MTLAccelerationStructureCommandEncoder> _accel;
     id<MTLComputePipelineState> _pipeline;
     NVGMTL4ArgumentTable *_table;
     uint64_t _applied;                      /* the table version on _compute, 0: none */
@@ -164,6 +165,16 @@ static BOOL m4_is_copy(SEL sel)
 {
     [_compute endEncoding]; _compute = nil;
     [_blit endEncoding]; _blit = nil;
+    [_accel endEncoding]; _accel = nil;
+}
+/* nil when ray tracing is off: the command buffer has the reason */
+- (id<MTLAccelerationStructureCommandEncoder>)accel
+{
+    if (_accel) return _accel;
+    [self close];
+    _accel = [_cb->_inner accelerationStructureCommandEncoder];
+    _accel.label = self.label;
+    return _accel;
 }
 - (id<MTLComputeCommandEncoder>)compute
 {
@@ -205,7 +216,8 @@ static BOOL m4_is_copy(SEL sel)
     _threadgroup[i] = length;
     [_compute setThreadgroupMemoryLength:length atIndex:i];
 }
-- (void)setImageblockWidth:(NSUInteger)w height:(NSUInteger)h { (void)w; (void)h; [_cb fail:@"compute imageblocks"]; }
+/* as the Metal 3 encoder: the imageblock follows the threadgroup size */
+- (void)setImageblockWidth:(NSUInteger)w height:(NSUInteger)h { [[self compute] setImageblockWidth:w height:h]; }
 - (void)dispatchThreads:(MTLSize)grid threadsPerThreadgroup:(MTLSize)group { [[self ready] dispatchThreads:grid threadsPerThreadgroup:group]; }
 - (void)dispatchThreadgroups:(MTLSize)groups threadsPerThreadgroup:(MTLSize)group { [[self ready] dispatchThreadgroups:groups threadsPerThreadgroup:group]; }
 - (void)dispatchThreadgroupsWithIndirectBuffer:(MTLGPUAddress)a threadsPerThreadgroup:(MTLSize)group
@@ -228,23 +240,59 @@ static BOOL m4_is_copy(SEL sel)
 - (void)copyFromTensor:(id<MTLTensor>)src sourceOrigin:(MTLTensorExtents *)so sourceDimensions:(MTLTensorExtents *)sd
               toTensor:(id<MTLTensor>)dst destinationOrigin:(MTLTensorExtents *)d0 destinationDimensions:(MTLTensorExtents *)dd
 {
-    (void)src; (void)so; (void)sd; (void)dst; (void)d0; (void)dd;
-    [_cb fail:@"tensor copies"];
+    [[self blit] copyFromTensor:src sourceOrigin:so sourceDimensions:sd toTensor:dst destinationOrigin:d0 destinationDimensions:dd];
+}
+/* Metal 3's encoder does the work: the descriptor in its classes, the scratch range as a buffer and offset */
+- (MTLAccelerationStructureDescriptor *)m3:(MTL4AccelerationStructureDescriptor *)d
+{
+    NSString *why = nil;
+    MTLAccelerationStructureDescriptor *r = NVGMTL4ASDescriptor(_cb.device, d, &why);
+    if (!r) [_cb fail:why];
+    return r;
+}
+- (id<MTLBuffer>)bufferAt:(MTLGPUAddress)a offset:(NSUInteger *)off
+{
+    *off = 0;
+    if (!a) return nil;
+    id<MTLBuffer> b = NVGMTL4Buffer(a, off);
+    if (!b) [_cb fail:@"acceleration structure: unknown address"];
+    return b;
 }
 - (void)buildAccelerationStructure:(id<MTLAccelerationStructure>)a descriptor:(MTL4AccelerationStructureDescriptor *)d
-                     scratchBuffer:(MTL4BufferRange)s { (void)a; (void)d; (void)s; [_cb fail:@"acceleration structure builds"]; }
-- (void)refitAccelerationStructure:(id<MTLAccelerationStructure>)a descriptor:(MTL4AccelerationStructureDescriptor *)d
-                       destination:(id<MTLAccelerationStructure>)dst scratchBuffer:(MTL4BufferRange)s
-{ (void)a; (void)d; (void)dst; (void)s; [_cb fail:@"acceleration structure refits"]; }
+                     scratchBuffer:(MTL4BufferRange)s
+{
+    MTLAccelerationStructureDescriptor *m = [self m3:d];
+    NSUInteger off = 0;
+    id<MTLBuffer> scratch = [self bufferAt:s.bufferAddress offset:&off];
+    if (m) [[self accel] buildAccelerationStructure:a descriptor:m scratchBuffer:scratch scratchBufferOffset:off];
+}
 - (void)refitAccelerationStructure:(id<MTLAccelerationStructure>)a descriptor:(MTL4AccelerationStructureDescriptor *)d
                        destination:(id<MTLAccelerationStructure>)dst scratchBuffer:(MTL4BufferRange)s options:(MTLAccelerationStructureRefitOptions)o
-{ (void)o; [self refitAccelerationStructure:a descriptor:d destination:dst scratchBuffer:s]; }
+{
+    MTLAccelerationStructureDescriptor *m = [self m3:d];
+    NSUInteger off = 0;
+    id<MTLBuffer> scratch = [self bufferAt:s.bufferAddress offset:&off];
+    if (m) [[self accel] refitAccelerationStructure:a descriptor:m destination:dst scratchBuffer:scratch scratchBufferOffset:off options:o];
+}
+- (void)refitAccelerationStructure:(id<MTLAccelerationStructure>)a descriptor:(MTL4AccelerationStructureDescriptor *)d
+                       destination:(id<MTLAccelerationStructure>)dst scratchBuffer:(MTL4BufferRange)s
+{
+    [self refitAccelerationStructure:a descriptor:d destination:dst scratchBuffer:s
+                             options:MTLAccelerationStructureRefitOptionVertexData | MTLAccelerationStructureRefitOptionPerPrimitiveData];
+}
 - (void)copyAccelerationStructure:(id<MTLAccelerationStructure>)a toAccelerationStructure:(id<MTLAccelerationStructure>)b
-{ (void)a; (void)b; [_cb fail:@"acceleration structure copies"]; }
-- (void)writeCompactedAccelerationStructureSize:(id<MTLAccelerationStructure>)a toBuffer:(MTL4BufferRange)b
-{ (void)a; (void)b; [_cb fail:@"acceleration structure compaction"]; }
+{ [[self accel] copyAccelerationStructure:a toAccelerationStructure:b]; }
+/* Metal 4 writes the size as 64 bits, the core writes the low 32: the range is zeroed first */
+- (void)writeCompactedAccelerationStructureSize:(id<MTLAccelerationStructure>)a toBuffer:(MTL4BufferRange)r
+{
+    NSUInteger off = 0;
+    id<MTLBuffer> b = [self bufferAt:r.bufferAddress offset:&off];
+    if (!b) return;
+    [[self blit] fillBuffer:b range:NSMakeRange(off, 8) value:0];
+    [[self accel] writeCompactedAccelerationStructureSize:a toBuffer:b offset:off];
+}
 - (void)copyAndCompactAccelerationStructure:(id<MTLAccelerationStructure>)a toAccelerationStructure:(id<MTLAccelerationStructure>)b
-{ (void)a; (void)b; [_cb fail:@"acceleration structure compaction"]; }
+{ [[self accel] copyAndCompactAccelerationStructure:a toAccelerationStructure:b]; }
 - (void)writeTimestampWithGranularity:(MTL4TimestampGranularity)g intoHeap:(id<MTL4CounterHeap>)h atIndex:(NSUInteger)i
 {
     [[self compute] sampleCountersInBuffer:((NVGMTL4CounterHeap *)h).samples atSampleIndex:i withBarrier:g == MTL4TimestampGranularityPrecise];
@@ -523,6 +571,13 @@ static BOOL m4_is_copy(SEL sel)
 @end
 
 /* ---- commit feedback -------------------------------------------------------------------------------------------------- */
+id<MTLCommandBuffer> NVGMTL4InnerCommandBuffer(id commandBuffer)
+{
+    if (@available(macOS 26.0, *))
+        if ([commandBuffer isKindOfClass:[NVGMTL4CommandBuffer class]]) return ((NVGMTL4CommandBuffer *)commandBuffer)->_inner;
+    return nil;
+}
+
 @interface NVGMTL4Feedback : NSObject <MTL4CommitFeedback>
 @property (nonatomic, strong) NSError *error;
 @property (nonatomic) CFTimeInterval GPUStartTime, GPUEndTime;

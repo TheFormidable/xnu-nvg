@@ -38,6 +38,9 @@ static void *(*g_dlsym)(void *, const char *);
 static char g_why[512];
 
 static int no_device(void) { return 100; }             /* CUDA_ERROR_NO_DEVICE, cudaErrorNoDevice */
+static int no_video_api(void) { return 1; }            /* NV_ENC_ERR_NO_ENCODE_DEVICE, NV_OF_ERR_OF_NOT_AVAILABLE */
+static int no_cl_platform(void) { return -1001; }      /* CL_PLATFORM_NOT_FOUND_KHR */
+static void *no_cl_object(void) { return NULL; }       /* OpenCL calls that return a handle or a pointer */
 static const char *no_device_text(void) { return "CUDA is not available on this system (see stderr)"; }   /* the functions that return text */
 
 static void *open_runtime(char *tried, size_t cap)
@@ -86,6 +89,10 @@ HIDDEN void *nvg_cuda_resolve(unsigned long idx)
     if (idx < NVG_CUDA_COUNT && g_guest) p = g_dlsym(g_guest, nvg_cuda_names[idx]);
     if (!p) {
         const char *n = idx < NVG_CUDA_COUNT ? nvg_cuda_names[idx] : "";
+        if (!strncmp(n, "NvEncodeAPI", 11) || !strncmp(n, "NvOF", 4)) return (void *)no_video_api;
+        if (!strncmp(n, "cl", 2) && n[2] >= 'A' && n[2] <= 'Z')   /* cuda* names have a lower case letter there */
+            return !strncmp(n, "clCreate", 8) || !strncmp(n, "clEnqueueMap", 12) || !strncmp(n, "clSVMAlloc", 10) ||
+                   strstr(n, "ExtensionFunctionAddress") ? (void *)no_cl_object : (void *)no_cl_platform;
         return strstr(n, "GetErrorName") || strstr(n, "GetErrorString") ? (void *)no_device_text : (void *)no_device;
     }                  /* not remembered: nothing else can change, but the slot stays lazy */
     __atomic_store_n(&nvg_cuda_slots[idx], p, __ATOMIC_RELEASE);

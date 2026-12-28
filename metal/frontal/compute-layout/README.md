@@ -9,8 +9,7 @@ makes. `build_macos.sh` puts it in the bundle as `Resources/compute-layout`; the
 shader/nvvm_graphics/pb/payload/nvgmetal/rules.txt and layout-compute.txt (provenance in that README): the fixed
 compute layout of metal/core/nvg_device.h (eba69bd), lr_fp 0d2611a5200dfc98, 741 rules for models 0, 4 and 5. With
 them nvg_shader compiles and builds the S3 state of kernels that use the address table, push constants and
-threadgroup memory (nvglTable's NVuc equals the one pb40d ran 4096/4096 on the GPU). Kernels with textures, samplers,
-storage textures or the heap are refused by nvg_shader_compute_pipeline until their state words are measured (pb42).
+threadgroup memory (nvglTable's NVuc equals the one pb40d ran 4096/4096 on the GPU).
 The rules are tied to the layout's fingerprint: any change to nvg_device's layouts needs a new pb41 round.
 
 The layouts (metal/core/nvg_device.h):

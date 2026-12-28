@@ -82,6 +82,8 @@ def pack(bc, refl, templates, opt=None, tess=None):
         y = set_field(y, 'mode', MESH_MODE[m['topology']])
     y = set_field(y, 'usesSubgroupInsts', 'true' if u['subgroup'] else 'false')
     y = set_field(y, 'usesFragmentDiscard', 'true' if u['discard'] else 'false')
+    if u.get('cooperative_matrix'):
+        y = set_field(y, 'usesCooperativeMatrix', 'true')
     if refl.get('raster_order_groups'):  # fragment shader interlock (air2nvvm's own writer does the same)
         y = set_field(y, 'fsiMode', 'NVFSIPixelInterlockOrdered')
     if refl['stage'] == 'vertex':  # the driver sets it exactly when the SPIR-V reads InstanceIndex (n7g: geometry)

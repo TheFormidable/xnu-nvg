@@ -4,8 +4,16 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-28
+
+- macOS 26.7.5 con `cand2`: arranque limpio; HDR en Ajustes > Pantallas funciona; sonido, Ajedrez y Mapas bien; menú del Dock 12/12 en 30 a 121 ms.
+- Limpieza de la documentación: PENDIENTES rehecho con solo lo abierto; corregidos README, INSTALAR, K1-PLAN, B1-B4, NOTAS-v0.1.0, METAL4, GL y audio; fuera las filas cerradas de AUDITORIA-REFERENCIA y las instrucciones de arranques viejos (`k1-results/*-prep`, en git).
+- Metal 4: tensores en shaders 6/6 y Tensor cores 10/10 en la tarjeta (sin instalar).
+
 ## 2026-12-27
 
+- macOS 26.7.5: el candidato `cand1` arranca en el Mac de referencia, acelera con Metal 3 y suena por HDMI (VoodooHDA en lugar de NMHDA). Sin arrancar en Sequoia.
+- Borrados los documentos superados de dormir (24-dic) y de la corrupción del 23-dic (causa: RestrictEvents, `revcpu=0`).
 - reinicio37, instalado con `xnvg instalar`: 0 Xid; pasan los 9 fallos con la VRAM llena de reinicio36; cursor, audio HDMI, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido confirmados. El fallo de tiempo en la presentación entre dos programas era de la prueba.
 - Sin instalar: dos arreglos de Mapas (validados en la GPU) y la guardia contra la congelación de pantalla del 26-dic (sin probar).
 - macOS 26.7.5 arranca sin aceleración; adaptación en curso. Metal 4 escrito, apagado y sin probar. La prueba de 2 horas deja de ser requisito del release.

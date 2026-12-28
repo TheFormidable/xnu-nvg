@@ -18,6 +18,7 @@
 #else
 #define _GNU_SOURCE 1
 #endif
+#include <sys/resource.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
@@ -318,6 +319,15 @@ int nvg_optional_shmdt(const void *addr) { (void)addr; return refuse(R_SHMDT, 38
 int nvg_optional_shmctl(int id, int cmd, void *buf) { (void)id; (void)cmd; (void)buf; return refuse(R_SHMCTL, 38); }
 /* libnvoptix: thread priority and file times of its cache; neither is offered to the guest. */
 int nvg_optional_setpriority(int which, unsigned who, int prio) { (void)which; (void)who; (void)prio; return refuse(R_SETPRIORITY, 38); }
+/* libnvcuvid / libnvidia-encode read the process's nice value before raising their threads'. PRIO_PROCESS (0) of the
+ * caller is the only question Darwin can answer the same way (a Linux thread id names nothing here): the host's. */
+int nvg_optional_getpriority(int which, unsigned who) {
+    if (which != 0 || (who && who != (unsigned)getpid())) return fail(3);   /* ESRCH */
+    const int saved = errno; errno = 0;
+    const int v = getpriority(PRIO_PROCESS, 0);
+    if (v == -1 && errno) { errno = saved; return fail(1); }
+    errno = saved; return v;
+}
 /* NVRTC (libnvrtc.so.12, the CUDA toolkit's run-time compiler). system(): no shell is offered to the guest; with a
  * null command it answers "no command processor" (0), as C allows. perror and ctime are the host's with the guest's
  * errno and a thread's own buffer. */

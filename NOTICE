@@ -21,6 +21,11 @@ Third-party code in this repository
    to LLVM IR) and lower_simd.cpp (lane layout of the matrix multiply).
 3. anime.js, Copyright (c) 2025 Julian Garnier, MIT: site/vendor/ (LICENSES/anime-MIT.txt).
 
+Third-party code only in the package
+VoodooHDA.kext (hda/), a separate program not covered by this project's GPL: VoodooHDA (BSD-2-Clause) with Apple's
+IOAudioFamily (Apple Public Source License), built unmodified from github.com/CloverHackyColor/VoodooHDA at
+d9e642d033812f2200050d5a67a940e3285bd415, where its source is. Notices: hda/LICENSE and THIRD-PARTY.md.
+
 Not in this repository
 NVIDIA's proprietary libraries and GSP firmware stay under NVIDIA's licence. Neither the repository nor the package
 carries them: the user's Mac takes them, unmodified, from NVIDIA's own .run (tools/nvidia.sh).

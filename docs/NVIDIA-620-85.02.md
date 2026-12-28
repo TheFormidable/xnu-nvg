@@ -46,13 +46,6 @@ No se mezclan OGKM, blobs GSP ni bibliotecas de versiones distintas. `620.70.06`
 
 El parser de la tabla interna de exportación NVML y las tablas de arquitectura/chip están medidas contra `libnvidia-ml.so.620.70.06`. En `.85.02`, el NVML propio conserva consultas generales basadas en RM (conteo, UUID, nombre, PCI, memoria y modo de cómputo), pero devuelve `NVML_ERROR_NOT_SUPPORTED` para arquitectura y tabla interna hasta auditar el binario `.85.02`. No se reutiliza la tabla histórica como si se hubiera comprobado que conserva el mismo layout.
 
-## Pruebas que aún requieren el Mac/RTX 5050
+## Estado
 
-1. Compilar todo el stack con SDK macOS 26 sobre Intel.
-2. Confirmar versión RM/GSP en I/O Registry y logs de `XnuNvgRM`.
-3. Arranque K1 desde USB con rollback listo.
-4. Desktop/WindowServer, cambio de resolución/Hz, sleep/wake, BAR1, Vulkan `vkCreateDevice`, transferencia/fence y lectura de VRAM.
-5. NVML general, CUDA/UVM, NGX/DLSS, Metal, OpenGL y apps Vulkan.
-6. Recoger `tools/k1_collect.sh` y resultados `k1-results` antes de declarar `.85.02` estable.
-
-Los fixtures sintéticos de CI sirven solo para compilar el consumidor del header; no son imágenes GSP ni permiten arrancar una GPU.
+620.85.02 es la versión por defecto desde el 21-dic-2026 y arranca y acelera en la RTX 5050. Lo que falta está en [PENDIENTES.md](PENDIENTES.md).

@@ -1,13 +1,13 @@
 # xnu-nvg v0.1.0 (versión previa) — BORRADOR, sin publicar
 
-Drivers NVIDIA para macOS en PC (hackintosh). Es una versión de prueba: puede colgar el equipo. Úsala solo si tienes
+Drivers NVIDIA para macOS en PC (hackintosh), licencia GPL-3.0-only. Es una versión de prueba: puede colgar el equipo. Úsala solo si tienes
 un disco que arranque sin ella y copia de tus datos.
 
 ## Requisitos
 
 | | |
 |---|---|
-| macOS | 15.8.3 (24H241), x86_64. Ninguna otra versión |
+| macOS | 15.8.3 (24H241), x86_64. Ninguna otra versión (macOS 26.7.5 es un candidato aparte) |
 | GPU | Una sola NVIDIA GeForce RTX 50 (Blackwell). Probada solo la RTX 5050 |
 | Arranque | OpenCore en una **USB externa**, con Lilu y con `boot-args` en `NVRAM > Delete` |
 | Red y disco | ~400 MB del driver oficial de NVIDIA 620.85.02 y ~6 GB libres |
@@ -17,7 +17,7 @@ El instalador comprueba esto y se niega si no se cumple. Para comprobar sin inst
 ## Equipo probado
 
 Un único equipo: Ryzen 5 5500, RTX 5050, monitor MSI MP242L (1080p) por HDMI, macOS 15.8.3, OpenCore 1.x en USB.
-El paquete en sí todavía no se ha instalado en ningún equipo desde cero.
+El instalador se ha usado en este equipo, no en uno limpio.
 
 ## Instalar
 
@@ -42,35 +42,40 @@ El paquete no lleva nada de NVIDIA: el instalador baja el `.run` oficial (o usa 
 saca de él bibliotecas y firmware. Al instalar aceptas la licencia de NVIDIA. AMFI queda encendido: se crea una clave
 de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
 
-## Extras: el instalador pregunta (por defecto, no)
+## Qué se instala
 
-| Extra | Qué hace | Estado | Sin terminal / después |
+CUDA y HDR10 van de serie; la única pregunta es aceptar las licencias de NVIDIA (`xnvg licencias`; sin terminal,
+`XNVG_ACEPTO=si`). Hacen falta las Command Line Tools y 20 GB libres. HiDPI, sin testear, queda apagado.
+Este instalador aún no se ha probado en el Mac.
+
+| Componente | Qué hace | Estado | Sin terminal / después |
 |---|---|---|---|
-| CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | `xnvg cuda` |
+| CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | De serie; repetir: `xnvg cuda` |
 | HiDPI | `boot-args` de la USB; solo si el monitor lo admite | **Sin validar** | `XNVG_HIDPI=si` |
-| HDR10 | `boot-args` de la USB y ajuste del monitor | **Sin validar** | `XNVG_HDR=si` |
-| Safari (WebGL/WebGPU) | Copia de NVGMetal en Preboot; solo se ofrece con la protección de archivos de SIP apagada | **Experimental, sin validar** | `XNVG_SAFARI=si` |
+| HDR10 | `boot-args` de la USB y ajuste del monitor | Validado en la RTX 5050 (reinicio34) | De serie; apagar: `XNVG_HDR=no` |
 
 Vienen activados: audio HDMI (desde el siguiente inicio de sesión), Smooth Motion en apps Vulkan y recuperación de GPU
 (`xnvg ajustes recuperacion no` la apaga). El dibujo acelerado de WebKit queda apagado para tu usuario (rodeo de cuadros
 negros); `volver` y `quitar` lo reponen.
 
-El `.pkg` no puede preguntar: instala solo el driver; luego `xnvg cuda`.
+El `.pkg` pide «Acepto» para las licencias de NVIDIA.
 
 Pasos que el instalador no puede hacer: crear la USB de OpenCore de tu placa, tocar la BIOS o elegir la USB con F12,
 aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y apagar SIP (desde Recuperación).
 
 ## Apagado por defecto o fuera
 
-- **Audio HDMI/DisplayPort:** apagado en el arranque; se enciende solo con el escritorio. Apagarlo: boot-arg `nvgaudio=0`.
+- HiDPI: no testeado, apagado (`XNVG_HIDPI=si`). Safari no usa la GPU. ASTC no existe.
 
 ## Fallos conocidos
 
-- Imagen al desconectar y reconectar el cable HDMI: arreglo sin confirmar; hubo un cuelgue.
-- Suspensión, varios monitores, rotación y arrancar sin monitor: sin validar.
-- No Man's Sky con MetalFX no entra al mundo (arreglo sin probar).
-- Con HDR encendido, Ajustes › Pantallas no carga (arreglo sin instalar).
-- Safari no usa la GPU (salvo el extra experimental). No hay Frame Generation ni ASTC.
+- Una congelación de pantalla sin causa conocida (26-dic).
+- Mapas: cuadro de ruido sobre el marcador (arreglado en el código).
+- Cuadros negros en Strata sin el rodeo de WebKit.
+- Safari no usa la GPU.
+- El ratón USB puede necesitar reenchufarse al despertar.
+
+La lista viva: [PENDIENTES.md](PENDIENTES.md).
 
 ## Volver atrás
 
@@ -102,8 +107,3 @@ Abre una incidencia en <https://github.com/TheFormidable/xnu-nvg/issues> con:
 3. Qué hacías, la hora exacta y si se colgó, reinició o solo fue la app. Una foto de la pantalla si hay pánico.
 
 Si el equipo se colgó: arranca de nuevo con la USB y ejecuta `xnvg informe` cuanto antes.
-
-## Antes de publicar (quitar esta sección)
-
-- Licencia del proyecto sin elegir.
-- Instalación del paquete sin probar en ningún Mac.

@@ -44,8 +44,7 @@ Qué se anuncia (`argumentBuffersSupport`, punteros a función, ICB) lo fija `me
 - **Render**: lo mismo en su encoder con `NVGMTLArgsRenderStages(stages)`, `nvg_args_draw_indirect*` con `nvg_args_indirect_use` en su
   punto de barrera, `nvg_cmd_args_encoder_end` al cerrar, y `NVGMTLArgsBindings` para `MTLRenderPipelineReflection`.
 
-## Pendiente de GPU
+## Sonda GPU
 
-Sonda: `nvgmetal_args BUNDLE nvgmetal_args.metallib [SERVICE] [--tier2]` (lo construye `build_macos.sh`), y la misma con
-`-` como BUNDLE para la referencia de Apple. Línea final `NVGMETAL_ARGS PASS n/n`. Solo en una ventana GPU acordada con el
-coordinador; la parte de texturas necesita el paquete de texturas fusionado.
+`nvgmetal_args BUNDLE nvgmetal_args.metallib [SERVICE] [--tier2]` (lo construye `build_macos.sh`); con `-` como BUNDLE
+corre sobre el driver de Apple como referencia. Qué capacidades están encendidas: `metal/caps/nvgmetal-caps.json`.

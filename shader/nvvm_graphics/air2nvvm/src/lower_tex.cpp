@@ -274,6 +274,12 @@ Value *Lower::texture(CallInst *ci, StringRef name) {
     Value *val = nullptr;
     if (store) val = arg(at++);   // atomic_store(texture, value, coord, ...)
     Value *coord = arg(at++), *layer = isArray(t.dim) ? arg(at++) : nullptr;
+    // macOS 26 (AIR 2.8): 2D and 3D atomics carry a texel offset after the coordinate (and layer). MSL has none to give
+    if (auto *cv = dyn_cast<FixedVectorType>(coord->getType()))
+      if (auto *ov = dyn_cast<FixedVectorType>(arg(at)->getType()); ov && ov->getNumElements() == cv->getNumElements()) {
+        auto *z = dyn_cast<Constant>(arg(at++));
+        if (!z || !z->isNullValue()) fail("intrinsic", "texture atomic with a texel offset: " + name.str());
+      }
     Value *expected = cas ? arg(at++) : nullptr;
     if (!store && !load) val = arg(at++);
     unsigned code;

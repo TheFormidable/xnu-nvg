@@ -182,7 +182,7 @@ struct Ctx {
   bool bufArr = false;   // a [[buffer(L)]] array was given as a private array of addresses (nvmtl.bufarr)
   std::map<std::string, Value *> cache;
   uint32_t bufferMask = 0;
-  bool usesTensors = false;   // lower_tensor.cpp
+  bool usesTensors = false, usesCooperativeMatrix = false;   // lower_tensor.cpp
   bool usesBarrier = false, usesShared = false, usesNumGroups = false, usesSubgroup = false, usesDiscard = false, usesInstance = false, dualSource = false, stencilExport = false, rog = false;
   unsigned sharedBytes = 0;
   // a mesh function (Metal mesh<V, P, NV, NP, topology>): the attribute slot of each vertex and primitive member index
@@ -429,7 +429,7 @@ struct Ctx {
     if (ly == stageLayout.end()) fail("stage", "stageInputDescriptor buffer " + Twine(at->second.buf) + " has no layout");
     // the format: components, bytes each, kind (0 float, 1 half, 2 unorm, 3 snorm, 4 uint, 5 sint)
     struct F { unsigned n, bytes, kind; };
-    static const std::map<unsigned, F> fmts = {
+    static const auto &fmts = *new const std::map<unsigned, F>{
       {1, {2, 1, 4}}, {2, {3, 1, 4}}, {3, {4, 1, 4}}, {4, {2, 1, 5}}, {5, {3, 1, 5}}, {6, {4, 1, 5}},
       {7, {2, 1, 2}}, {8, {3, 1, 2}}, {9, {4, 1, 2}}, {10, {2, 1, 3}}, {11, {3, 1, 3}}, {12, {4, 1, 3}},
       {13, {2, 2, 4}}, {14, {3, 2, 4}}, {15, {4, 2, 4}}, {16, {2, 2, 5}}, {17, {3, 2, 5}}, {18, {4, 2, 5}},
