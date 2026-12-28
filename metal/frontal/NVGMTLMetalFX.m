@@ -400,6 +400,13 @@ static BOOL hook_rr_supports(id self, SEL sel, id device)
     asked("+[denoised] supportsDevice:", device, r ? "YES (Apple)" : "NO (Apple)", why);
     return r;
 }
+static BOOL (*orig_rr_supports4)(id, SEL, id);
+static BOOL hook_rr_supports4(id self, SEL sel, id device)
+{
+    char why[256];
+    if (NVGMTLMetal4Enabled() && rr_ready(device, why, sizeof why)) { asked("+[denoised] supportsMetal4FX:", device, "YES (DLSS RR)", NULL); return YES; }
+    return orig_rr_supports4(self, sel, device);
+}
 static float hook_rr_min(id self, SEL sel, id device)
 {
     char why[256];
@@ -422,8 +429,12 @@ static void install_denoised(void)
     Method mi = class_getClassMethod(c, @selector(supportedInputContentMinScaleForDevice:));
     Method mx = class_getClassMethod(c, @selector(supportedInputContentMaxScaleForDevice:));
     if (!mn || !ms) { NVGMTLLog("MetalFX: MTLFXTemporalDenoisedScalerDescriptor without factory or supportsDevice: (left alone)"); return; }
-    Protocol *p = NSProtocolFromString(@"MTLFXTemporalDenoisedScaler");
-    if (p) class_addProtocol([NVGMTLDLSSDenoisedScaler class], p);
+    for (NSString *name in @[ @"MTLFXTemporalDenoisedScaler", @"MTL4FXTemporalDenoisedScaler" ]) {
+        Protocol *p = NSProtocolFromString(name);
+        if (p) class_addProtocol([NVGMTLDLSSDenoisedScaler class], p);
+    }
+    Method s4 = class_getClassMethod(c, NSSelectorFromString(@"supportsMetal4FX:"));
+    if (s4) orig_rr_supports4 = (BOOL (*)(id, SEL, id))(void *)method_setImplementation(s4, (IMP)hook_rr_supports4);
     orig_rr_new = (factory_fn)(void *)method_setImplementation(mn, (IMP)hook_rr_new);
     Method m4 = class_getInstanceMethod(c, sel_registerName("newTemporalDenoisedScalerWithDevice:compiler:"));
     if (m4) orig_rr_new4 = (factory4_fn)(void *)method_setImplementation(m4, (IMP)hook_rr_new4);

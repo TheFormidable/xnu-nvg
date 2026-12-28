@@ -55,7 +55,7 @@ Datos por primitiva (`primitiveDataBuffer`, 28-dic): Vulkan no los tiene, así q
 
 ## MetalFX de Metal 4 (28-dic)
 
-Los escaladores DLSS propios (temporal y el de ruido, Ray Reconstruction, validado en la tarjeta el 28-dic) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. `+supportsMetal4FX:` del temporal contesta sí con Metal 4 activado. El espacial de Apple se crea al anunciarse la familia Metal4. Temporal DLSS por Metal 4: `nvgmetal_metal4fx` PASS en la GPU (28-dic).
+Los escaladores DLSS propios (temporal y el de ruido, Ray Reconstruction, validado en la tarjeta el 28-dic) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. `+supportsMetal4FX:` del temporal y del de ruido contesta sí con Metal 4 activado. El espacial de Apple se crea al anunciarse la familia Metal4. Temporal DLSS y Ray Reconstruction por Metal 4: `nvgmetal_metal4fx` 3/3 en la GPU (28-dic).
 
 ## Depth bounds (28-dic)
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* GPU probe of MetalFX over NVGMetal's Metal 4 layer (docs/METAL4.md), macOS 26. Checked: the temporal scaler of
- * MTL4FX that NVGMetal serves with DLSS, and its frame interpolator over DLSS Frame Generation (not validated yet: the
+ * MTL4FX that NVGMetal serves with DLSS, its denoised scaler over DLSS Ray Reconstruction, and its frame interpolator over DLSS Frame Generation (not validated yet: the
  * probe sets NVGMETAL_MFX_PROBE=1, without which it is not hooked), both encoded in MTL4 command buffers. Told only ("apple" lines, no verdict):
  * Apple's spatial scaler, which NVGMetal does not serve, as the device is and with MTLGPUFamilyMetal4 claimed in this
  * process alone (the device does not claim it). Usage:
@@ -185,6 +185,111 @@ static BOOL framegen(id<MTL4Compiler> comp)
     return ok;
 }
 
+/* every required method of a protocol and of those it adopts, but NSObject's: the names the object does not answer */
+static int unanswered(id o, Protocol *p)
+{
+    int n = 0;
+    unsigned count = 0;
+    struct objc_method_description *m = protocol_copyMethodDescriptionList(p, YES, YES, &count);
+    for (unsigned i = 0; i < count; i++)
+        if (![o respondsToSelector:m[i].name]) { printf("  %s has no %s\n", protocol_getName(p), sel_getName(m[i].name)); n++; }
+    free(m);
+    Protocol *__unsafe_unretained *up = protocol_copyProtocolList(p, &count);
+    for (unsigned i = 0; i < count; i++)
+        if (strcmp(protocol_getName(up[i]), "NSObject")) n += unanswered(o, up[i]);
+    free(up);
+    return n;
+}
+
+/* Ray Reconstruction through MTL4FX: a flat picture under per-pixel noise (mean 1) on a flat surface, denoised and
+ * upscaled for a few frames: the centre comes out near the colour without the noise */
+static BOOL denoised(id<MTL4Compiler> comp)
+{
+    MTLFXTemporalDenoisedScalerDescriptor *d = [MTLFXTemporalDenoisedScalerDescriptor new];
+    d.inputWidth = IW; d.inputHeight = IH; d.outputWidth = OW; d.outputHeight = OH;
+    d.colorTextureFormat = d.outputTextureFormat = d.normalTextureFormat = MTLPixelFormatRGBA16Float;
+    d.depthTextureFormat = MTLPixelFormatDepth32Float;
+    d.motionTextureFormat = MTLPixelFormatRG16Float;
+    d.diffuseAlbedoTextureFormat = d.specularAlbedoTextureFormat = MTLPixelFormatRGBA8Unorm;
+    d.roughnessTextureFormat = MTLPixelFormatR16Float;
+    const int dev_ok = (int)[MTLFXTemporalDenoisedScalerDescriptor supportsDevice:dev];
+    const int m4_ok = (int)[MTLFXTemporalDenoisedScalerDescriptor supportsMetal4FX:dev];
+    printf("denoised: supportsDevice %d, supportsMetal4FX %d\n", dev_ok, m4_ok);
+    id<MTL4FXTemporalDenoisedScaler> s = [d newTemporalDenoisedScalerWithDevice:dev compiler:comp];
+    NSString *kind = s ? NSStringFromClass([(id)s class]) : @"none";
+    printf("denoised: the scaler is %s\n", kind.UTF8String);
+    if (![kind hasPrefix:@"NVG"] || !dev_ok || !m4_ok) return NO;
+    if (![(id)s conformsToProtocol:@protocol(MTL4FXTemporalDenoisedScaler)] || unanswered(s, @protocol(MTL4FXTemporalDenoisedScaler))) return NO;
+
+    /* color, depth, motion, normal, diffuse, specular, roughness */
+    enum { N = 7 };
+    const MTLPixelFormat fmt[N] = { d.colorTextureFormat, d.depthTextureFormat, d.motionTextureFormat, d.normalTextureFormat,
+                                    d.diffuseAlbedoTextureFormat, d.specularAlbedoTextureFormat, d.roughnessTextureFormat };
+    const NSUInteger texel[N] = { 8, 4, 4, 8, 4, 4, 2 };
+    NSMutableArray<id<MTLTexture>> *tex = [NSMutableArray new];
+    NSMutableArray<id<MTLBuffer>> *src = [NSMutableArray new];
+    for (int i = 0; i < N; i++) {
+        [tex addObject:texture(fmt[i], IW, IH, MTLTextureUsageShaderRead | (i == 1 ? MTLTextureUsageRenderTarget : 0))];
+        [src addObject:[dev newBufferWithLength:IW * IH * texel[i] options:MTLResourceStorageModeShared]];
+    }
+    id<MTLTexture> out = texture(d.outputTextureFormat, OW, OH, s.outputTextureUsage);
+    id<MTLBuffer> back = [dev newBufferWithLength:OW * OH * 8 options:MTLResourceStorageModeShared];
+    const float16_t color[3] = { 0.25f, 0.5f, 0.75f }, normal[4] = { 0, 0, -1, 0 };
+    for (int i = 0; i < IW * IH; i++) {
+        ((float *)src[1].contents)[i] = 0.99f;
+        memcpy((char *)src[3].contents + i * 8, normal, 8);
+        ((uint32_t *)src[4].contents)[i] = 0xffbf8040u;   /* the colour */
+        ((uint32_t *)src[5].contents)[i] = 0xff0a0a0au;
+        ((float16_t *)src[6].contents)[i] = 0.5f;
+    }
+    id<MTLFence> fence = [dev newFence];
+    s.fence = fence;
+    float noisy = 0;
+    uint32_t seed = 1;
+    for (int f = 0; f < 32; f++) {
+        noisy = 0;
+        for (int i = 0; i < IW * IH; i++) {
+            seed = seed * 1664525u + 1013904223u;
+            const float light = 0.4f + 1.2f * (float)(seed >> 8) / 16777216.0f;
+            float16_t *c = (float16_t *)src[0].contents + i * 4;
+            for (int k = 0; k < 3; k++) c[k] = (float)color[k] * light;
+            c[3] = 1;
+            noisy += fabsf((float)c[1] - (float)color[1]) / (IW * IH);
+        }
+        [cb beginCommandBufferWithAllocator:alloc];
+        id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
+        for (int i = 0; i < N; i++)
+            [ce copyFromBuffer:src[i] sourceOffset:0 sourceBytesPerRow:IW * texel[i] sourceBytesPerImage:IW * IH * texel[i]
+                    sourceSize:MTLSizeMake(IW, IH, 1) toTexture:tex[i] destinationSlice:0 destinationLevel:0
+             destinationOrigin:MTLOriginMake(0, 0, 0)];
+        [ce updateFence:fence afterEncoderStages:MTLStageBlit];
+        [ce endEncoding];
+        s.colorTexture = tex[0]; s.depthTexture = tex[1]; s.motionTexture = tex[2]; s.normalTexture = tex[3];
+        s.diffuseAlbedoTexture = tex[4]; s.specularAlbedoTexture = tex[5]; s.roughnessTexture = tex[6]; s.outputTexture = out;
+        s.motionVectorScaleX = 1; s.motionVectorScaleY = 1; s.jitterOffsetX = 0; s.jitterOffsetY = 0; s.preExposure = 1;
+        s.depthReversed = NO; s.shouldResetHistory = f == 0;
+        s.worldToViewMatrix = matrix_identity_float4x4;
+        s.viewToClipMatrix = (simd_float4x4){ { { (float)IH / IW, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1.0001f, 1 }, { 0, 0, -0.10001f, 0 } } };
+        [s encodeToCommandBuffer:cb];
+        ce = [cb computeCommandEncoder];
+        [ce waitForFence:fence beforeEncoderStages:MTLStageBlit];
+        [ce copyFromTexture:out sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(OW, OH, 1)
+                   toBuffer:back destinationOffset:0 destinationBytesPerRow:OW * 8 destinationBytesPerImage:OW * OH * 8];
+        [ce endEncoding];
+        if (!commit()) return NO;
+    }
+    /* the mean error of the middle of the picture, against the noise of one frame */
+    float err = 0, mean[3] = { 0, 0, 0 };
+    for (int y = OH / 4; y < 3 * OH / 4; y++)
+        for (int x = OW / 4; x < 3 * OW / 4; x++) {
+            const float16_t *p = (const float16_t *)back.contents + (y * OW + x) * 4;
+            for (int k = 0; k < 3; k++) mean[k] += (float)p[k] / (OW / 2 * (OH / 2));
+            err += fabsf((float)p[1] - (float)color[1]) / (OW / 2 * (OH / 2));
+        }
+    printf("denoised: mean %.3f %.3f %.3f (0.250 0.500 0.750), error %.4f (one noisy frame %.4f)\n", mean[0], mean[1], mean[2], err, noisy);
+    return err < 0.5f * noisy && fabsf(mean[0] - 0.25f) < 0.05f && fabsf(mean[1] - 0.5f) < 0.07f && fabsf(mean[2] - 0.75f) < 0.1f;
+}
+
 /* Apple's spatial scaler: whether it is made and scales a solid colour */
 static void apple_spatial(id<MTL4Compiler> comp, const char *how)
 {
@@ -251,6 +356,7 @@ int main(int argc, char **argv)
         if (!q || !cb || !comp) { printf("NVGMETAL_METAL4FX FAIL: no Metal 4 objects\n"); return 1; }
         check("temporal-dlss", temporal(comp));
         check("framegen-dlss", framegen(comp));
+        check("denoised-dlss", denoised(comp));
         printf("NVGMETAL_METAL4FX %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
         fflush(stdout);
 
