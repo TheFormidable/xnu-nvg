@@ -186,6 +186,7 @@ static struct nvg_texture *core_of(id<MTLTexture> t) { return [(id)t isKindOfCla
 
 - (void)encodeToCommandBuffer:(id<MTLCommandBuffer>)commandBuffer
 {
+    commandBuffer = NVGMTL4InnerCommandBuffer(commandBuffer) ?: commandBuffer;   /* MTL4FXTemporalDenoisedScaler's */
     if (![(id)commandBuffer isKindOfClass:[NVGMTLCommandBuffer class]]) { note("encode", "a command buffer of another device"); return; }
     NVGMTLCommandBuffer *cb = (NVGMTLCommandBuffer *)commandBuffer;
     struct nvg_ngx_rr_tex t = { core_of(colorTexture), core_of(depthTexture), core_of(motionTexture), core_of(outputTexture),
@@ -364,6 +365,24 @@ static id hook_rr_new(id self, SEL sel, id device)
     } else if ([device isKindOfClass:[NVGMTLDevice class]]) note("denoised scaler kept by Apple's MetalFX", why);
     return orig_rr_new(self, sel, device);
 }
+/* MTL4FX, as above: the same scaler and the same validation (rr_ready) */
+static factory4_fn orig_rr_new4;
+static id hook_rr_new4(id self, SEL sel, id device, id compiler) __attribute__((ns_returns_retained));
+static id hook_rr_new4(id self, SEL sel, id device, id compiler)
+{
+    char why[256];
+    asked("-newTemporalDenoisedScalerWithDevice:compiler:", device, "asked", NULL);
+    if (rr_ready(device, why, sizeof why)) {
+        struct nvg_fmx_desc x = denoised_desc_of(self);
+        struct nvg_fmx_scaler *s = nvg_fmx_make([(NVGMTLDevice *)device ngx], &x, 0, probe_mode(), why, sizeof why);
+        if (s) {
+            NVGMTLLog("MetalFX: Metal 4 denoised scaler %ux%u -> %ux%u served by DLSS Ray Reconstruction", x.in_w, x.in_h, x.out_w, x.out_h);
+            return [[NVGMTLDLSSDenoisedScaler alloc] initWithScaler:s device:device desc:&x];
+        }
+        note("Metal 4 denoised scaler kept by Apple's MetalFX", why);
+    }
+    return orig_rr_new4(self, sel, device, compiler);
+}
 static BOOL hook_rr_supports(id self, SEL sel, id device)
 {
     char why[256];
@@ -397,6 +416,8 @@ static void install_denoised(void)
     Protocol *p = NSProtocolFromString(@"MTLFXTemporalDenoisedScaler");
     if (p) class_addProtocol([NVGMTLDLSSDenoisedScaler class], p);
     orig_rr_new = (factory_fn)(void *)method_setImplementation(mn, (IMP)hook_rr_new);
+    Method m4 = class_getInstanceMethod(c, sel_registerName("newTemporalDenoisedScalerWithDevice:compiler:"));
+    if (m4) orig_rr_new4 = (factory4_fn)(void *)method_setImplementation(m4, (IMP)hook_rr_new4);
     orig_rr_supports = (BOOL (*)(id, SEL, id))(void *)method_setImplementation(ms, (IMP)hook_rr_supports);
     if (mi && mx) {
         orig_rr_min = (float (*)(id, SEL, id))(void *)method_setImplementation(mi, (IMP)hook_rr_min);
