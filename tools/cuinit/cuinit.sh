@@ -11,6 +11,7 @@
 # Results: tools/cuinit/runs/TAG/{boot.txt,kernel-before.log,kernel-after.log,run.txt,summary.txt}.
 set -u
 X=$(cd "$(dirname "$0")/../.." && pwd)
+. "$X/tools/cuinit/avisos.sh"
 T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/tools/cuinit/runs/$T
 # OPTS (third argument, comma-separated, no environment needed in front of the command):
 #   cycles=N  NGX init/shutdown N times in one process (NVG_NGX_CYCLES, 1..20): RES/RES_FD lines compare the cycles
@@ -68,12 +69,21 @@ esac
 [ -e "$D" ] && { echo "cuinit.sh: $D exists"; exit 2; }
 mkdir -p "$D" || exit 2
 
-klog() {
-  log show --last boot --style compact --predicate \
+klog() {  # klog FILE HOW...: the driver's lines in the kernel's log, --last boot or --start DATE
+  local f=$1; shift
+  log show "$@" --style compact --predicate \
     'eventMessage CONTAINS "XnuNvgRM" OR eventMessage CONTAINS "NVRM:" OR eventMessage CONTAINS "XnuNvgRMT" OR eventMessage CONTAINS "xnvg"' \
-    > "$1" 2>&1
+    > "$f" 2>&1
 }
-xids() { grep -iE 'Xid|assert' "$1" 2>/dev/null | grep -vc 'log run noninteractively' || true; }  # not log's own command line
+# klog_tras BEFORE AFTER DATE: the log after the run. Reading the whole boot again takes longer the longer the Mac has
+# been on (macOS 26: 37 s at 33 minutes, 93 s at 95), so only what was written since DATE is read, and its lines that
+# BEFORE does not have are added to BEFORE's. If that reading fails, the whole boot again.
+klog_tras() {
+  if klog "$2.nuevo" --start "$3" && grep -q '^Timestamp' "$2.nuevo"; then
+    { cat "$1"; awk 'p == 1 { linea[$0]++; next } linea[$0] > 0 { linea[$0]--; next } 1' p=1 "$1" p=2 "$2.nuevo"; } > "$2"
+  else klog "$2" --last boot; fi
+  rm -f "$2.nuevo"
+}
 
 rm_state=$(ioreg -r -c XnuNvgRM -d 1 -w0 2>/dev/null | sed -n 's/.*"xnvg-state" = "\(.*\)"/\1/p' | head -1)
 uvm_svc=$(ioreg -r -c XnuNvgUVM -d 1 -w0 2>/dev/null | grep -c '<class XnuNvgUVM,')
@@ -90,14 +100,17 @@ case $PH in *7*|*8*|*9*)  # NGX (phase 7 runs it, 8 and 9 run inside it): the sn
   mkdir -p "$D/ngx-app"
   export NVG_NGX_APP_DIR="$D/ngx-app" NVG_NGX_SNIPPET_DIR="$V" NVG_RR_FRAMES=16 ;;
 esac
-klog "$D/kernel-before.log"; x0=$(xids "$D/kernel-before.log")
+# a minute of margin: a line reaches the log some seconds after its date
+s=$(( $(date +%s) - 60 )); DESDE=$(date -r "$s" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -d "@$s" '+%Y-%m-%d %H:%M:%S')  # the Mac's date; GNU's for the host test
+klog "$D/kernel-before.log" --last boot
 LIM=100; [ -n "${NVG_PAR:-}" ] && LIM=130  # par.sh gives each copy 100 s itself
 case $PH in *o*|*a*|*v*|*i*) LIM=240 ;; esac  # OptiX compiles its module and pipeline on first use; phase i makes four devices
 case $PH in *o*) mkdir -p "$D/optix-cache"; export NVG_OPTIX_CACHE_DIR="$D/optix-cache" ;; esac  # OptiX's disk cache stays inside the run
 NVG_PROBE_PHASES=$PH NVG_OPTIONAL_TRACE=1 bash "$X/tools/cuinit/rt-probe-run.sh" "s148-$T" "$LIM" > "$D/run.txt" 2>&1
 rc=$?
 sleep 5  # RM lines reach the unified log a few seconds late (cuc3: ~3 s)
-klog "$D/kernel-after.log"; x1=$(xids "$D/kernel-after.log")
+klog_tras "$D/kernel-before.log" "$D/kernel-after.log" "$DESDE"
+avisos "$D/kernel-before.log" "$D/kernel-after.log"; x0=$AV_ANTES; x1=$((AV_ANTES + AV_MAS))
 P=$X/tools/cuinit/runs/s148-$T/probe.log
 { echo "rc $rc"; echo "kernel Xid/assert lines before $x0 after $x1"
   echo "--- UVM traffic"; grep -E 'nvidia-uvm|NVG_UVM|NVG_MMAP_FD_REFUSED' "$P" 2>/dev/null | cut -c1-300
@@ -111,5 +124,6 @@ P=$X/tools/cuinit/runs/s148-$T/probe.log
   echo "--- new kernel lines"; diff <(cut -c1-400 "$D/kernel-before.log") <(cut -c1-400 "$D/kernel-after.log") | grep '^>' | tail -40
 } > "$D/summary.txt"
 cat "$D/run.txt" "$D/summary.txt"
-[ "${x0:-0}" = "${x1:-0}" ] || { echo "GUARD FAIL: kernel Xid/assert lines $x0 -> $x1"; exit 10; }
+[ "$AV_MAS" = "$AV_NUEVOS" ] || echo "NOTE: $((AV_MAS - AV_NUEVOS)) assert lines more of a kind that was in the log before the run ($x0 then): $AV_SABIDO"
+[ "$AV_NUEVOS" = 0 ] || { echo "GUARD FAIL: kernel Xid/assert lines $x0 -> $x1: $AV_NUEVO"; exit 10; }
 exit $rc

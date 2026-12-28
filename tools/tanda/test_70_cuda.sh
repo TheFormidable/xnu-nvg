@@ -30,6 +30,7 @@ die() { echo "TANDA_70_CUDA FAIL: $*"; exit 1; }
 U=11111111-2222-3333-4444-555555555555
 mkdir -p "$T/x/tools/tanda" "$T/x/tools/cuinit" "$T/x/native/cuda" "$T/x/build" "$T/bin" "$T/shared" "$T/c"
 sed "s#/Users/Shared/xnu-nvg#$T/shared#g" "$X/70-cuda.sh" > "$T/x/tools/tanda/70-cuda.sh"; chmod +x "$T/x/tools/tanda/70-cuda.sh"
+cp "$X/../cuinit/avisos.sh" "$T/x/tools/cuinit/" || die "tools/cuinit/avisos.sh is missing"
 grep -q "$T/shared/cuda-gpu-ok" "$T/x/tools/tanda/70-cuda.sh" || die "the approval file is not where this test expects it"
 cat > "$T/bin/ioreg" <<'EOF'
 #!/bin/bash
@@ -45,8 +46,8 @@ cat > "$T/bin/git" <<'EOF'
 echo 0123456789abcdef0123456789abcdef01234567
 EOF
 # cuinit.sh's stand-in. K: the batch's own run ("tanda") or the run of phase i alone ("img"). Each has its probe log,
-# and a test may give it lines that the kernel log gained (kernel-K), what cuinit.sh itself printed (salida-K: by
-# default no guard tripped) and its exit status (rc-K)
+# and a test may give it lines that the kernel log had before the run (antes-K) and lines that it gained (kernel-K), what
+# cuinit.sh itself printed (salida-K: by default no guard tripped) and its exit status (rc-K)
 cat > "$T/x/tools/cuinit/cuinit.sh" <<'EOF'
 #!/bin/bash
 X=$(cd "$(dirname "$0")/../.." && pwd); D=$X/tools/cuinit/runs/$1
@@ -55,7 +56,8 @@ K=tanda; L=$T70/c/probe.log; [ "$1" = i ] && { K=img; L=$T70/c/probe-img.log; }
 mkdir -p "$D" "$X/tools/cuinit/runs/s148-${D##*/}"
 rm -f "$X/tools/cuinit/runs/s148-${D##*/}/probe.log"   # the tag has the second in it: not the log of the case before
 [ -f "$L" ] && cp "$L" "$X/tools/cuinit/runs/s148-${D##*/}/probe.log"
-echo "kernel line" > "$D/kernel-before.log"; cp "$D/kernel-before.log" "$D/kernel-after.log"; echo "rc 0" > "$D/summary.txt"
+echo "kernel line" > "$D/kernel-before.log"; cat "$T70/c/antes-$K" >> "$D/kernel-before.log" 2>/dev/null
+cp "$D/kernel-before.log" "$D/kernel-after.log"; echo "rc 0" > "$D/summary.txt"
 cat "$T70/c/kernel-$K" >> "$D/kernel-after.log" 2>/dev/null
 cat "$T70/c/salida-$K" 2>/dev/null || printf 'rc=0\nWindowServer before: 150 Fri Dec 25 17:03:30 2026\nWindowServer after:  150 Fri Dec 25 17:03:30 2026\n'
 exit "$(cat "$T70/c/rc-$K" 2>/dev/null || echo 0)"
@@ -76,7 +78,7 @@ echo 0123456789abcdef0123456789abcdef01234567 > "$T/x/build/.inproc-commit"
 caso() {
   cp "$F/$1.probe.log" "$T/c/probe.log"; cp "$F/$1.programas.txt" "$T/c/programas.txt"; echo "$2" > "$T/c/xid"
   echo $U > "$T/c/uuid"; echo $U > "$T/shared/cuda-gpu-ok"; : > "$T/c/llamadas"
-  rm -f "$T/c/probe-img.log" "$T/c"/kernel-* "$T/c"/salida-* "$T/c"/rc-* "$T/c/xid-sube"
+  rm -f "$T/c/probe-img.log" "$T/c"/kernel-* "$T/c"/antes-* "$T/c"/salida-* "$T/c"/rc-* "$T/c/xid-sube"
   for p in cuda_dylib_gpu cuda_dylib_ipc cudart_dylib_gpu nvrtc_dylib_gpu cublas_dylib_gpu cuda_libs_gpu nvml_dylib_gpu sdk_axpy_gpu; do
     rm -f "$T/x/build/$p"; grep -q "^${p}[.|]" "$T/c/programas.txt" && cp "$T/programa" "$T/x/build/$p"
   done
@@ -345,7 +347,7 @@ linea 'CHECK FAIL CUDA img-guardas - GUARD FAIL: WINDOWSERVER CHANGED' "WindowSe
 caso 25dic-r28 0; dos; img; : > "$T/c/salida-img"; runi
 linea 'CHECK FAIL CUDA img-guardas - sin resultado de las guardas (cuinit.sh salió con 0)' "guards that did not run prove nothing"
 caso 25dic-r28 0; dos; img; echo 'kernel: NVRM: Xid (PCI:0000:01:00): 31, pid=77, name=test_rt_probe' > "$T/c/kernel-img"; runi
-linea 'CHECK FAIL CUDA img-kernel - Xid/assert 0 -> 1' "an Xid during phase i"
+linea 'CHECK FAIL CUDA img-kernel - Xid/assert 0 -> 1: 1 Xid (PCI:0000:01:00): 31, pid=77, name=test_rt_probe' "an Xid during phase i"
 linea 'CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)' "the batch's own kernel check is about its own run"
 caso 25dic-r28 0; dos; img; echo 'kernel: NVRM: nvAssertFailedNoLog: Assertion failed: kchannelIsSchedulable_HAL(pGpu, pKernelChannel) @ kernel_channel.c:1' > "$T/c/kernel-img"
 printf 'rc=0\nWindowServer before: 150 a\nWindowServer after:  150 a\nGUARD FAIL: kernel Xid/assert lines 3 -> 4\n' > "$T/c/salida-img"; echo 10 > "$T/c/rc-img"; runi
@@ -354,7 +356,7 @@ linea 'CHECK PASS CUDA img-guardas - WindowServer el mismo y contadores de fallo
 # nothing more on the card after a batch that left a new Xid or assert, tripped a guard or ran out of time
 nada() { ! grep -qxF "$SOLA" "$T/c/llamadas" || die "phase i was launched after $1"; ! grep -q "$DEFASE" "$T/out" || die "checks of a phase i that did not run after $1"; }
 caso 25dic-r28 0; dos; img; echo 'kernel: NVRM: Xid (PCI:0000:01:00): 13, pid=77' > "$T/c/kernel-tanda"; runi
-linea 'CHECK FAIL CUDA kernel - Xid/assert 0 -> 1' "the batch's Xid"
+linea 'CHECK FAIL CUDA kernel - Xid/assert 0 -> 1: 1 Xid (PCI:0000:01:00): 13, pid=77' "the batch's Xid"
 linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: Xid/assert 0 -> 1' "phase i after an Xid"; nada "an Xid"
 caso 25dic-r28 0; dos; img; : > "$T/c/xid-sube"; runi
 linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: xnvg-xid 0 -> 7' "phase i after the RM counted an Xid"; nada "the RM's Xid count rose"
@@ -366,6 +368,33 @@ caso 25dic-r28 0; dos; img; ed '/^RT_PROBE DONE /d' probe.log; echo 139 > "$T/c/
 linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: el probe sin acabar (cuinit.sh salió con 139)' "phase i after a probe that died"; nada "a probe that died"
 caso 25dic-r28 0; dos; img; echo 'kernel: NVRM: Xid (PCI:0000:01:00): 13, pid=77' > "$T/c/kernel-tanda"; : > "$T/c/xid-sube"; runi
 linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: Xid/assert 0 -> 1; xnvg-xid 0 -> 7' "every reason is said"
+
+# The kernel check with a log that already had asserts before the run. On macOS 26 the desktop alone makes the RM write
+# them all the time (28-dic-2026: 448 of this kind before the batch, no Xid): more of a kind that was there are said and
+# are not the batch's failure, and phase i runs after them; a new kind, or any Xid, is a failure under its own text.
+VA='nvAssertFailedNoLog: Assertion failed: vaHi <= pMemBlock->end @ gpu_vaspace.c:1801'
+kl() { echo "2026-12-28 17:2$1.100 Df kernel[0:1a2b] (NVGRM) NVRM: $2"; }
+conocidos() { { kl 0:01 "$VA"; kl 0:02 "$(echo "$VA" | cut -c1-40)"; } > "$T/c/antes-$1"; }   # the second, cut short by the log
+caso 25dic-r28 0; dos; img; conocidos tanda; conocidos img; { kl 1:01 "$VA"; kl 1:02 "$(echo "$VA" | cut -c1-50)"; } > "$T/c/kernel-tanda"; kl 3:01 "$VA" > "$T/c/kernel-img"
+printf 'rc=0\nWindowServer before: 150 a\nWindowServer after:  150 a\nNOTE: 2 assert lines more of a kind that was in the log before the run (2 then): x\n' > "$T/c/salida-tanda"; runi
+linea 'CHECK PASS CUDA kernel - sin Xid ni assert de un tipo nuevo (kchannelIsSchedulable conocidos +0)' "asserts that the driver was already writing"
+linea "CHECK INFO CUDA kernel-previos - 2 assert más de los que el driver ya escribía antes de la corrida (2 en este arranque): $VA" "they are said, with their count"
+linea 'CHECK PASS CUDA img-kernel - sin Xid ni assert de un tipo nuevo (kchannelIsSchedulable conocidos +0)' "the same in phase i"
+linea "CHECK INFO CUDA img-kernel-previos - 1 assert más de los que el driver ya escribía antes de la corrida (2 en este arranque): $VA" "phase i's are its own"
+! grep -q '^CHECK FAIL' "$T/out" || die "a run with only known asserts has a FAIL: $(grep '^CHECK FAIL' "$T/out" | head -2)"
+caso 25dic-r28 0; dos; conocidos tanda; run
+linea 'CHECK PASS CUDA kernel - sin Xid/assert nuevos (kchannelIsSchedulable conocidos +0)' "asserts of before and none during the run"
+! grep -q 'kernel-previos' "$T/out" || die "nothing to say when none was added: $(grep kernel-previos "$T/out")"
+caso 25dic-r28 0; dos; img; conocidos tanda; { kl 1:01 "$VA"; kl 1:02 'nvAssertFailedNoLog: Assertion failed: pKernelChannel != NULL @ kernel_channel.c:123'; } > "$T/c/kernel-tanda"; runi
+linea 'CHECK FAIL CUDA kernel - Xid/assert 2 -> 4: 1 nvAssertFailedNoLog: Assertion failed: pKernelChannel != NULL @ kernel_channel.c:123' "an assert of a new kind"
+linea "CHECK INFO CUDA kernel-previos - 1 assert más de los que el driver ya escribía antes de la corrida (2 en este arranque): $VA" "the known one, apart"
+linea 'CHECK SKIP CUDA img - no se lanza tras una corrida que dejó: Xid/assert 2 -> 4' "phase i after an assert of a new kind"; nada "an assert of a new kind"
+caso 25dic-r28 0; dos; kl 1:01 'Xid (PCI:0000:01:00): 31, pid=77' > "$T/c/antes-tanda"; kl 1:02 'Xid (PCI:0000:01:00): 31, pid=77' > "$T/c/kernel-tanda"; run
+linea 'CHECK FAIL CUDA kernel - Xid/assert 1 -> 2: 1 Xid (PCI:0000:01:00): 31, pid=77' "an Xid like one of before is an Xid"
+caso 25dic-r28 0; dos; conocidos tanda; kl 1:01 'nvAssertFailedNoLog: Assertion fai' > "$T/c/kernel-tanda"; run
+linea 'CHECK FAIL CUDA kernel - Xid/assert 2 -> 3: 1 nvAssertFailedNoLog: Assertion fai' "an assert cut before it says which one it is"
+caso 25dic-r28 0; dos; kl 1:01 "$VA" > "$T/c/kernel-tanda"; run
+linea "CHECK FAIL CUDA kernel - Xid/assert 0 -> 1: 1 $VA" "the first assert of its kind in the boot"
 
 # Isaac's approval: without it, or with another NVGRM's, no CUDA process at all
 SKIP="CHECK SKIP CUDA gpu - CUDA en GPU solo con el OK de Isaac (pánico de UVM FREE arreglado en dc9055a; NVGRM $U; OK de Isaac en $T/shared/cuda-gpu-ok)"

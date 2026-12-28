@@ -5,6 +5,7 @@
 # CUDA is not a row of tools/paridad_pct.py (the reference offers none): the row field is "-".
 set -u
 X=$(cd "$(dirname "$0")/../.." && pwd); O=${1:?out}; mkdir -p "$O" || exit 2
+. "$X/tools/cuinit/avisos.sh"
 c() { echo "CHECK $1 CUDA $2 - $3"; }
 timeout() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; local r=$?; [ $r = 142 ] && r=124; return $r; }   # macOS has no coreutils timeout
 # A result is read wherever it sits in its line. A test's stdout and the runtime's trace (stderr) share one file, and
@@ -34,7 +35,7 @@ T=tanda-$(date +%Y%m%d-%H%M%S)
 # Second argument "optix": phase o as well (OptiX on libcuda's context: one triangle traced, every pixel checked by CPU).
 # Phase m always: the CUDA memory API (info, memset, pinned + async copies). "managed" in the second argument (a comma
 # list, e.g. optix,managed) adds its unified-memory subtest (cuMemAllocManaged: CPU and GPU page faults through UVM).
-PH=cm; LIM=600; OPT=cudaboost,cubin,curep=4  # the two `log show --last boot` passes alone take minutes late in a boot
+PH=cm; LIM=600; OPT=cudaboost,cubin,curep=4  # cuinit.sh reads the whole boot's log first: a minute or two late in a boot
 # "api" adds phase a: the rest of the driver API (attributes, PTX JIT, linker, contexts, streams, threads, graphs, 1 GiB, errors).
 case ",${2:-}," in *,api,*) PH=${PH}a; LIM=720;; esac
 # "vk" adds phase v: CUDA <-> Vulkan interop (external memory and semaphores by opaque fd).
@@ -146,11 +147,20 @@ esac
 # Also apart (Isaac 18-dic, cuc20): nvidia-uvm asking RM for sysmem in big pages and falling back to the default page
 # size when RM has none (uvm_rm_mem.c "alloc failed with big page size, retry with default page size"; RM's assert at
 # nv_gpu_ops.c:5152). Shown as INFO with its count, never hidden.
-n() { grep -iE 'Xid|assert' "$1" 2>/dev/null | grep -v 'log run noninteractively' | grep -v 'NV_ERR_NO_MEMORY.*nv_gpu_ops.c:5152' | grep -vc 'kchannelIsSchedulable' ; }
+# And apart, those of a kind that was in the log before the run (tools/cuinit/avisos.sh): on macOS 26 the desktop makes
+# the RM write asserts all the time. INFO as well. An Xid or an assert of a new kind is a FAIL, with its text.
 b() { grep -c 'NV_ERR_NO_MEMORY.*nv_gpu_ops.c:5152' "$1" 2>/dev/null; }
-x0=$(n "$O/kernel-before.log"); x1=$(n "$O/kernel-after.log")
-k=$(grep -ic 'kchannelIsSchedulable' "$O/kernel-after.log" 2>/dev/null); k0=$(grep -ic 'kchannelIsSchedulable' "$O/kernel-before.log" 2>/dev/null)
-[ "$x0" = "$x1" ] && c PASS kernel "sin Xid/assert nuevos (kchannelIsSchedulable conocidos +$(( ${k:-0} - ${k0:-0} )))" || c FAIL kernel "Xid/assert $x0 -> $x1"
+# nucleo NAME PREFIX: that check, from PREFIXkernel-before.log and PREFIXkernel-after.log; XA: what it said of a FAIL
+nucleo() {
+  local a=$O/$2kernel-before.log d=$O/$2kernel-after.log k k0; XA=
+  k=$(grep -ic 'kchannelIsSchedulable' "$d" 2>/dev/null); k0=$(grep -ic 'kchannelIsSchedulable' "$a" 2>/dev/null); k="kchannelIsSchedulable conocidos +$(( ${k:-0} - ${k0:-0} ))"
+  avisos "$a" "$d" 'NV_ERR_NO_MEMORY.*nv_gpu_ops.c:5152|kchannelIsSchedulable'
+  if [ "$AV_MAS" = 0 ]; then c PASS "$1" "sin Xid/assert nuevos ($k)"; return; fi
+  if [ "$AV_NUEVOS" = 0 ]; then c PASS "$1" "sin Xid ni assert de un tipo nuevo ($k)"
+  else XA="Xid/assert $AV_ANTES -> $((AV_ANTES + AV_MAS))"; c FAIL "$1" "$XA: $AV_NUEVO"; fi
+  [ "$AV_MAS" = "$AV_NUEVOS" ] || c INFO "$1-previos" "$((AV_MAS - AV_NUEVOS)) assert más de los que el driver ya escribía antes de la corrida ($AV_ANTES en este arranque): $AV_SABIDO"
+}
+nucleo kernel ""; xa=$XA
 bp=$(( $(b "$O/kernel-after.log") - $(b "$O/kernel-before.log") )); [ "$bp" -gt 0 ] && c INFO uvm-bigpage "UVM pidió sysmem en páginas grandes $bp vez/veces sin haberlas y siguió con páginas normales (camino propio de nvidia-uvm)"
 grep -q 'pages freed with' "$O/kernel-after.log" 2>/dev/null && c FAIL kmap "NVRM-xnu: páginas liberadas con mapeo de kernel vivo (firma cuc9)"
 # Isaac 18-dic 04:30Z: with CUDA the end count is compared with the one right after cuInit (libcuda has no cuDeinit
@@ -220,7 +230,7 @@ if [ -n "$r0" ] && [ -n "$r1" ]; then [ "$r0" = "$r1" ] && c PASS contextos-libe
 # above, nor its one run per boot.
 case ",${2:-}," in *,img,*) ;; *) exit 0;; esac
 GUARDA='GUARD FAIL: (WINDOWSERVER CHANGED|[a-z_0-9]+ rose )'   # tools/cuinit/rt-probe-run.sh: WindowServer and the fault counters
-mal=; [ "$x0" = "$x1" ] || mal="Xid/assert $x0 -> $x1"
+mal=$xa
 [ "${d0:-}" = "${d1:-}" ] || mal="${mal:+$mal; }xnvg-xid ${d0:-?} -> ${d1:-?}"
 [ "$rc" = 124 ] && mal="${mal:+$mal; }cuinit.sh fuera de tiempo"
 [ "$rc" = 124 ] || [ -n "$(g 'RT_PROBE DONE rc=[0-9]+' 40)" ] || mal="${mal:+$mal; }el probe sin acabar (cuinit.sh salió con $rc)"
@@ -265,9 +275,5 @@ l=$(first "$O/img-cuinit.txt" "$GUARDA" 160)
 if [ -n "$l" ]; then c FAIL img-guardas "$l"
 elif grep -aq 'WindowServer after:' "$O/img-cuinit.txt" 2>/dev/null; then c PASS img-guardas "WindowServer el mismo y contadores de fallo sin cambios"
 else c FAIL img-guardas "sin resultado de las guardas (cuinit.sh salió con $ri)"; fi
-y0=$(n "$O/img-kernel-before.log"); y1=$(n "$O/img-kernel-after.log")
-j0=$(grep -ic 'kchannelIsSchedulable' "$O/img-kernel-before.log" 2>/dev/null); j1=$(grep -ic 'kchannelIsSchedulable' "$O/img-kernel-after.log" 2>/dev/null)
-if [ ! -s "$O/img-kernel-after.log" ]; then c FAIL img-kernel "sin registro del kernel tras la fase"
-elif [ "$y0" = "$y1" ]; then c PASS img-kernel "sin Xid/assert nuevos (kchannelIsSchedulable conocidos +$(( ${j1:-0} - ${j0:-0} )))"
-else c FAIL img-kernel "Xid/assert $y0 -> $y1"; fi
+if [ -s "$O/img-kernel-after.log" ]; then nucleo img-kernel img-; else c FAIL img-kernel "sin registro del kernel tras la fase"; fi
 exit 0
