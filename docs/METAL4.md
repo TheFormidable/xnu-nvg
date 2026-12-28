@@ -54,7 +54,8 @@ Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté valida
 
 - Índices: entradas desde 0 en el orden de la red y luego las salidas. Es una suposición: Apple no lo documenta.
 - Nombres y formas salen de métodos privados de `MPSGraphExecutable`; un paquete escrito por MPSGraph no trae nombres (`arg0`, `out0`).
-- En la GPU (28-dic): MPSGraph calcula bien un grafo pequeño y no hace commit por su cuenta. Sin probar: el paquete recargado y la ruta Metal 4 (`tools/nvgmetal_mpsg`).
+- En la GPU (28-dic, `tools/nvgmetal_mpsg` 3/3): grafo compilado, paquete recargado y ruta Metal 4 completa dan el resultado exacto, sin commit por cuenta de MPSGraph.
+- MPSGraph se cae al preparar una multiplicación de matrices de un paquete cargado con `compilationDescriptor:nil`; con un descriptor no (nuestro codificador siempre pasa uno).
 - `metal-package-builder` de Apple rechaza los modelos con LSTM.
 
 ## Pruebas en la GPU
