@@ -29,8 +29,11 @@ int main(void){
     assert(!nvg_sigfillset(&g.s)&&nvg_sigismember(&g.s,64)==1);
     assert(nvg_sigaddset(&g.s,32)==-1&&*e==22);
     assert(!nvg_sigdelset(&g.s,64)&&nvg_sigismember(&g.s,64)==0);
-    assert(nvg_pthread_sigmask(0,&g.s,NULL)==95&&*e==22);
     assert(!nvg_pthread_sigmask(0,NULL,&original));
+    /* Signals the host lacks are held in the guest mask and round-trip. */
+    assert(!nvg_pthread_sigmask(2,&g.s,NULL)&&*e==22);
+    assert(!nvg_pthread_sigmask(2,&original,&now)&&nvg_sigismember(&now,40)==1&&nvg_sigismember(&now,10)==1);
+    assert(!nvg_pthread_sigmask(0,NULL,&now)&&!memcmp(&original,&now,sizeof(now)));
     assert(!nvg_sigemptyset(&one)&&!nvg_sigaddset(&one,10));
     assert(!nvg_sigprocmask(0,&one,NULL));
     sigset_t native;assert(!pthread_sigmask(SIG_BLOCK,NULL,&native)&&sigismember(&native,SIGUSR1)==1);

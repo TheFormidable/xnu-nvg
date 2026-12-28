@@ -1062,7 +1062,9 @@ static int alloc_extra_heap(struct object *o,struct discovery_root *r,struct nvg
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.device_ok=cuda_client_sysmem_profile(in)||notifier,
                     .map={.bytes=q.data.alloc.size,.request_flags=NVG_MAP_FIXED_CUDA_FLAGS}};
             /* R8: and any other owned physical allocation that does not say MAP_NOT_REQUIRED: RM/BAR1 decide at NVOS33 */
-            if(!virt&&!r->heaps[k].mapping.native&&(in->flags==0x400du||in->flags==0x1400du||in->flags==0x410du||(generic_phys_heap_profile(in)&&!(in->flags&0x8000u)))&&   /* 0x410d: Zink's host-visible VIDMEM */
+            if(!virt&&!r->heaps[k].mapping.native&&(in->flags==0x400du||in->flags==0x1400du||in->flags==0x410du||(generic_phys_heap_profile(in)&&!(in->flags&0x8000u))||
+               (!r->va_native&&r->legacy_native&&in->flags==0x1c101u))&&   /* NVENC's own client says MAP_NOT_REQUIRED and maps: RM decides */
+                 /* 0x410d: Zink's host-visible VIDMEM */
                q.data.alloc.size>=in->size&&q.data.alloc.size<=NVG_WORKER_HEAP_MAX&&
                (!(q.data.alloc.size&4095u)||q.data.alloc.size==512))
                 r->heaps[k].mapping=(struct discovery_subres){.guest=obj,.native=obj,.cls=NVG_HEAP_MAP_KIND,.map={.bytes=q.data.alloc.size}};

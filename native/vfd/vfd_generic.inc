@@ -308,16 +308,20 @@ static int engine_unmap(struct object *o,struct discovery_root *r,struct discove
  * observed: that exact heap profile, the whole allocation (0x10000 bytes), no offset, flags, flags2, page kind or
  * fixed address. RM chooses the GPU VA. */
 static int gl_legacy_map_locked(struct object *o,struct discovery_root *r,struct discovery_heap_extra *m,struct nvg_dma_map *arg){
-    if(arg->offset||!arg->length||arg->length!=m->size||arg->flags||arg->flags2||arg->kind||arg->dma_offset)return 95;
+    if(arg->offset||!arg->length||arg->flags2||arg->kind||arg->dma_offset)return 95;
+    /* NVENC's client, with no VA space of its own, as observed: its buffer from the start, plain (0,
+     * CUDA's video memory), with 4 KiB pages (0x100) or cache snoop too (0x110, system memory). RM chooses the GPU VA. */
+    if(m->gl_image){if(arg->length!=m->size||arg->flags)return 95;}
+    else if(arg->length>m->size||(arg->flags&~0x110u))return 95;   /* any length, as asked (0xb0): RM maps whole pages */
     if(m->gl_mapped)return 16;
     struct nvg_dma_map q={.root=r->handle,.device=r->device_native,.dma=r->legacy_native,.memory=m->handle,
-        .length=arg->length,.status=UINT32_MAX};
+        .length=arg->length,.flags=arg->flags,.status=UINT32_MAX};
     int rc=dma_map(context,o->cookie,&q);
     if(!rc&&(q.root!=r->handle||q.device!=r->device_native||q.dma!=r->legacy_native||q.memory!=m->handle||
         q.offset||q.length!=arg->length||q.status==UINT32_MAX))rc=5;
     if(rc)NVG_UNCERTAIN(o);
     else{
-        if(!q.status){m->gl_mapped=1;m->gl_map_offset=q.dma_offset;}
+        if(!q.status){m->gl_mapped=1;m->gl_map_offset=q.dma_offset;m->bound_size=arg->length;}
         arg->status=q.status;arg->dma_offset=q.dma_offset;
     }
     fprintf(stderr,"NVG_GL_LEGACY_MAP_NATIVE rc=%d status=0x%x bytes=0x%llx\n",rc,q.status,(unsigned long long)arg->length);
@@ -463,10 +467,11 @@ static int worker_dma_map_locked(struct object *o,struct nvg_dma_map *arg){
     if(!dma_map||!dma_unmap)return 95;
     if(o->root_uncertain)return 16;
     struct discovery_root *r=find_discovery_root(o,arg->root);
-    if(!r||!root_access(r)||!r->numa_known||!o->card_known||!r->va_native||arg->device!=r->device_guest)return 22;
+    if(!r||!root_access(r)||!r->numa_known||!o->card_known||arg->device!=r->device_guest||
+       (!r->va_native&&!(r->legacy_native&&arg->dma==r->legacy_guest)))return 22;
     if(r->legacy_native&&arg->dma==r->legacy_guest){
         struct discovery_heap_extra *image=find_extra_heap(r,arg->memory);
-        return image&&image->gl_image?gl_legacy_map_locked(o,r,image,arg):engine_map_locked(o,r,arg);
+        return image&&(image->gl_image||(!r->va_native&&!image->virt))?gl_legacy_map_locked(o,r,image,arg):engine_map_locked(o,r,arg);
     }
     struct discovery_heap_extra *virt=find_extra_heap(r,arg->dma),*phys=find_extra_heap(r,arg->memory);
     if(!virt||!phys||!virt->virt||phys->virt){
@@ -560,7 +565,7 @@ static int worker_dma_unmap_locked(struct object *o,struct nvg_dma_unmap *arg){
         for(unsigned k=0;k<r->heaps_hw;k++){
             struct discovery_heap_extra *m=&r->heaps[k];
             if(!m->handle||!m->gl_mapped||m->gl_map_offset!=arg->dma_offset||(arg->memory&&arg->memory!=m->handle))continue;
-            if(arg->flags||(arg->size&&arg->size!=m->size))return 95;
+            if((arg->flags&~(m->gl_image?0u:1u))||(arg->size&&arg->size!=m->bound_size))return 95;   /* NVENC: 1 = deferred TLB invalidate */
             return gl_legacy_unmap(o,r,m,&arg->status);
         }
         struct discovery_engine *e=NULL;

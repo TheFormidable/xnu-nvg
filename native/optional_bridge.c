@@ -425,6 +425,22 @@ void *nvg_getpwuid(uint32_t uid) {   /* the non-reentrant form over the reentran
     int rc = nvg_getpwuid_r(uid, pw, text, sizeof text, &found); if (rc) fail(rc);
     return found;
 }
+int nvg_getpwnam_r(const char *, void *, char *, size_t, void **);
+void *nvg_getpwnam(const char *name) {   /* NVVM; as nvg_getpwuid, over the reentrant bridge */
+    static _Thread_local uint64_t pw[6]; static _Thread_local char text[4096]; void *found = NULL;
+    int rc = nvg_getpwnam_r(name, pw, text, sizeof text, &found); if (rc) fail(rc);
+    return found;
+}
+int nvg_getsid(int pid) {
+    int saved = errno; pid_t r = getsid(pid); int e = errno; errno = saved;
+    return r < 0 ? fail(host_err(e)) : (int)r;
+}
+char *nvg_asctime(const struct tm *t) {   /* glibc's struct tm has the host's layout on x86_64 */
+    _Static_assert(sizeof(struct tm) == 56, "struct tm");
+    int saved = errno; char *r = asctime(t); errno = saved;
+    if (!r) fail(75);   /* EOVERFLOW */
+    return r;
+}
 size_t nvg_wcstombs(char *d, const wchar_t *s, size_t n) {
     int saved = errno; size_t r = wcstombs(d, s, n); errno = saved;
     if (r == (size_t)-1) fail(84);
