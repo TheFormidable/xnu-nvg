@@ -38,11 +38,15 @@ Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indir
 
 ## MetalFX de Metal 4 (28-dic)
 
-Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté validado, el de ruido) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. `+supportsMetal4FX:` del temporal contesta sí con Metal 4 activado. El espacial de Apple no se crea aquí (`supportsMetal4FX` 0; se supone que exige la familia Metal4, que no se anuncia: `tools/nvgmetal_metal4fx` lo comprueba reclamándola solo en su proceso). Compila; sin probar en la GPU.
+Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté validado, el de ruido) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. `+supportsMetal4FX:` del temporal contesta sí con Metal 4 activado. El espacial de Apple no se crea aquí (`supportsMetal4FX` 0: exige la familia Metal4, que no se anuncia; reclamándola solo en el proceso de la sonda, Apple lo crea y escala bien). Temporal DLSS por Metal 4: `nvgmetal_metal4fx` PASS en la GPU (28-dic).
 
 ## Depth bounds (28-dic)
 
-`setDepthTestMinBound:maxBound:` (también en el encoder de Metal 3) es `vkCmdSetDepthBounds` con la función `depthBounds` de la tarjeta; [0, 1] apaga la prueba. Compila; sin probar en la GPU.
+`setDepthTestMinBound:maxBound:` (también en el encoder de Metal 3) es `vkCmdSetDepthBounds` con la función `depthBounds` de la tarjeta; [0, 1] apaga la prueba. Probado en la GPU (`nvgmetal_metal4x` 4/4, 28-dic).
+
+## Frame Generation por MetalFX (28-dic)
+
+`MTLFXFrameInterpolator` y `MTL4FXFrameInterpolator` sobre el interpolador DLSS de `NVGMTLFrameGen.m`. Sin validar en la tarjeta: solo se engancha con `NVGMETAL_MFX_PROBE=1` (lo pone `nvgmetal_metal4fx`). Una textura de interfaz solo se usa si el color ya la contiene. Compila; sin probar en la GPU.
 
 ## Pruebas en la GPU
 
@@ -51,7 +55,7 @@ Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté valida
 ## Falta
 
 1. Antes de anunciar `FAMILY_METAL4`: lo que hoy se rechaza. De ML solo están los tensores en shaders (abajo).
-2. Frame Generation de macOS 26 sobre el puente DLSS.
+2. Validar Frame Generation en la GPU y encenderlo.
 
 ## IA de Metal 4: redes dentro de shaders (27-dic)
 
