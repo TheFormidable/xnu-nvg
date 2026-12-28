@@ -35,6 +35,7 @@ void NVGMTLCapsLog(NVGMTLDevice *device);
 - (void)endEncoder:(id)encoder;
 /* the command buffer ends in MTLCommandBufferStatusError with this error at commit (the first one is kept) */
 - (void)failEncoding:(NSError *)error;
+- (void)abandonEncoding:(NSError *)error;   /* failEncoding, and nothing after it is recorded (it would run unbound) */
 /* insertDebugSignpost: of the open encoder (its MTLCommandBufferEncoderInfo.debugSignposts, when the descriptor's
  * errorOptions ask for the encoders' execution status) */
 - (void)nvgSignpost:(NSString *)signpost;

@@ -516,7 +516,7 @@ static BOOL m4_is_copy(SEL sel)
 - (void)fail:(NSString *)what
 {
     NVGMTLLog("Metal 4: not done: %s", what.UTF8String);
-    [(NVGMTLCommandBuffer *)_inner failEncoding:m4_error(what)];
+    [(NVGMTLCommandBuffer *)_inner abandonEncoding:m4_error(what)];
 }
 - (void)beginCommandBufferWithAllocator:(id<MTL4CommandAllocator>)allocator
 {

@@ -245,6 +245,25 @@ int main(int argc, char **argv)
             }
             check("binary-tile", tiles);
 
+            /* a table released before the draw leaves an argument table with an ID of nothing: the command buffer ends in
+             * error, its draw does not run (it would read an unbound table), and the work after it is not harmed */
+            MTL4ArgumentTableDescriptor *gd = [MTL4ArgumentTableDescriptor new];
+            gd.maxBufferBindCount = 1;
+            id<MTL4ArgumentTable> gone = [dev newArgumentTableWithDescriptor:gd error:NULL];
+            @autoreleasepool {
+                id<MTLVisibleFunctionTable> t = [linked newVisibleFunctionTableWithDescriptor:vd stage:MTLRenderStageTile];
+                [gone setResource:t.gpuResourceID atBufferIndex:0];
+            }
+            const BOOL refused = !drawn(^(id<MTL4RenderCommandEncoder> re) {
+                [re setRenderPipelineState:linked];
+                [re setArgumentTable:gone atStages:MTLRenderStageTile];
+                [re dispatchThreadsPerTile:MTLSizeMake(re.tileWidth, re.tileHeight, 1)];
+            }, -1);
+            id<MTLBuffer> word = [dev newBufferWithLength:64 options:shared];
+            check("failed-binding", refused && run(^(id<MTL4ComputeCommandEncoder> ce) {
+                [ce fillBuffer:word range:NSMakeRange(0, 64) value:7];
+            }) && *(const uint32_t *)word.contents == 0x07070707u);
+
             MTL4MeshRenderPipelineDescriptor *mpd = [MTL4MeshRenderPipelineDescriptor new];
             mpd.objectFunctionDescriptor = named(@"object_call");
             mpd.meshFunctionDescriptor = named(@"mesh_call");

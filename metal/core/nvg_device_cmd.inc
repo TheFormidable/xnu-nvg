@@ -60,6 +60,7 @@ struct nvg_cmd *nvg_cmd_create(struct nvg_device *d, struct nvg_cq *cq)
 }
 struct nvg_cb *nvg_cmd_cb(struct nvg_cmd *c) { return c->cb; }
 int nvg_cmd_error(const struct nvg_cmd *c) { return c->error; }
+void nvg_cmd_abandon(struct nvg_cmd *c, const char *why) { nvg_cmd_fail(c, -1, "%s", why); }
 const char *nvg_cmd_error_text(const struct nvg_cmd *c) { return c->error ? c->text : NULL; }
 void nvg_cmd_release(struct nvg_cmd *c)
 {

@@ -295,6 +295,11 @@ enum { NVGMTL_SYNC_COMMIT = 2, NVGMTL_SYNC_DEALLOC = 3 };   /* both end every no
     _encodeError = error;
     [self noteFault:NO];
 }
+- (void)abandonEncoding:(NSError *)error
+{
+    [self failEncoding:error];
+    if (_nvcmd) nvg_cmd_abandon(_nvcmd, error.localizedDescription.UTF8String);
+}
 - (void)nvgSignpost:(NSString *)s
 {
     NVGMTLEncoderInfo *i = [self openInfo];

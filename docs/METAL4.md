@@ -29,7 +29,6 @@ antes que la señal de otra cola no bloquea.
 
 ## Límites
 
-- Funciones binarias de tile, object y mesh: el compilador las rechaza con error.
 - Sin movimiento en ray tracing (igual que la ruta Metal 3) y sin las texturas dispersas de Metal 3 (heaps de tipo sparse).
 - `newPipelineDataSetSerializerWithDescriptor:` devuelve `nil` (herramienta de cosecha de pipelines, de desarrollo).
 
@@ -49,7 +48,8 @@ Datos por primitiva (`primitiveDataBuffer`, 28-dic): Vulkan no los tiene, así q
 
 ## Funciones binarias y copias de tensores (28-dic)
 
-- Funciones binarias (cómputo, vértice y fragmento): se enlazan como las demás, igual que en Metal 3; handles por función o por nombre. De tile, object y mesh se rechazan.
+- Funciones binarias y enlazadas en todas las etapas (cómputo, vértice, fragmento, tile, object y mesh): se enlazan como las demás, igual que en Metal 3; handles por función o por nombre, tablas por los argument tables de cada etapa y añadidos con `newRenderPipelineStateWithBinaryFunctions:`.
+- Si un argument table no se puede enlazar (p. ej. la tabla ya se liberó), el command buffer acaba en error y no se graba nada más en él: antes el dibujo se ejecutaba sin enlazar y la GPU fallaba (dispositivo perdido).
 - `copyFromTensor:` en la GPU. El imageblock de cómputo sigue al tamaño del threadgroup, como en Metal 3.
 - Probado con `tools/nvgmetal_metal4x`.
 

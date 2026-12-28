@@ -317,5 +317,8 @@ int nvg_blit_fill_buffer(struct nvg_cmd *c, const struct nvg_buffer *dst, uint64
  * error is still committed by the frontal, which then reports MTLCommandBufferStatusError with it. */
 int nvg_cmd_error(const struct nvg_cmd *c);
 const char *nvg_cmd_error_text(const struct nvg_cmd *c);
+/* the caller could not record something the draws and dispatches after it need: they are not recorded (as after the
+ * core's own failures) and why is the command buffer's error */
+void nvg_cmd_abandon(struct nvg_cmd *c, const char *why);
 
 #endif
