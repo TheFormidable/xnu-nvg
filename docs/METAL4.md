@@ -35,5 +35,5 @@ tampoco en la ruta Metal 3.
 
 - Traductor (`air2nvvm/src/lower_tensor.cpp`): argumentos tensor, tensores inline en memoria `thread`, extents, elementos y `matmul2d` (un hilo, simdgroups, transpuestas, acumulación), con bucles. Los shaders sin tensores salen idénticos.
 - NVGMetal (`NVGMTLTensor.m`): `MTLTensor` sobre un búfer; se enlaza por `MTL4ArgumentTable`.
-- Prueba en la GPU: `tools/nvgmetal_tensor`. Comprobado en la nube: el compilador de NVIDIA acepta los shaders traducidos; **sin probar en la tarjeta**.
+- Prueba en la GPU: `tools/nvgmetal_tensor`. Comprobado en la nube: el compilador de NVIDIA acepta los shaders traducidos; `nvgmetal_tensor` PASS 6/6 en la RTX 5050 (28-dic, bundle sin instalar).
 - Falta: Tensor cores (matrices cooperativas), `convolution2d`, tensores en `threadgroup`, redes completas (codificador ML, `.mtlpackage`: es un grafo MPSGraph, sin demostrar que cargue) y CUDA no (exigiría un conversor propio).
