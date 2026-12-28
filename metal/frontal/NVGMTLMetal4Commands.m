@@ -99,11 +99,35 @@ static BOOL m4_apply(NVGMTL4ArgumentTable *t, id enc, M4Stage st, NSString **why
 
 /* ---- command buffer --------------------------------------------------------------------------------------------------- */
 @class NVGMTL4ComputeEncoder, NVGMTL4RenderEncoder;
+/* A Metal 4 command buffer is one Metal 3 command buffer, except around a dispatch whose size the GPU writes: then what
+ * came before, the dispatch and what comes after are one each. The dispatch's is left open with its state set and is
+ * encoded at commit, once the parts before it have run. */
+@interface NVGMTL4Part : NSObject
+{
+@public
+    id<MTLCommandBuffer> _cb;
+    id<MTLComputeCommandEncoder> _dispatch;   /* open, without its dispatch yet */
+    id<MTLBuffer> _args;                      /* MTLDispatchThreadsIndirectArguments, copied by the part before */
+}
+@end
+@implementation NVGMTL4Part
+- (void)encode
+{
+    if (!_dispatch) return;
+    const MTLDispatchThreadsIndirectArguments *a = _args.contents;
+    [_dispatch dispatchThreads:MTLSizeMake(a->threadsPerGrid[0], a->threadsPerGrid[1], a->threadsPerGrid[2])
+         threadsPerThreadgroup:MTLSizeMake(a->threadsPerThreadgroup[0], a->threadsPerThreadgroup[1], a->threadsPerThreadgroup[2])];
+    [_dispatch endEncoding];
+    _dispatch = nil;
+}
+- (void)dealloc { [_dispatch endEncoding]; }   /* never committed */
+@end
 @interface NVGMTL4CommandBuffer : NSObject <MTL4CommandBuffer>
 {
 @public
     id<MTLDevice> _device;
     id<MTLCommandBuffer> _inner;                 /* between begin and commit */
+    NSMutableArray<NVGMTL4Part *> *_parts;       /* the ones before _inner, in order */
     __weak id<MTL4CommandEncoder> _open;
     BOOL _ended;
     NSMutableArray<id<MTLResidencySet>> *_sets;
@@ -227,8 +251,27 @@ static BOOL m4_is_copy(SEL sel)
     if (!b) { [_cb fail:@"indirect dispatch: unknown address"]; return; }
     [[self ready] dispatchThreadgroupsWithIndirectBuffer:b indirectBufferOffset:off threadsPerThreadgroup:group];
 }
-/* the thread counts come from a buffer the GPU may write: the Metal 3 path has no equivalent */
-- (void)dispatchThreadsWithIndirectBuffer:(MTLGPUAddress)a { (void)a; [_cb fail:@"dispatchThreadsWithIndirectBuffer"]; }
+/* the grid and threadgroup sizes come from a buffer the GPU may write, and a threadgroup size is part of the compiled
+ * kernel: the command buffer is split here (NVGMTL4Part) */
+- (void)dispatchThreadsWithIndirectBuffer:(MTLGPUAddress)a
+{
+    NSUInteger off = 0;
+    id<MTLBuffer> b = NVGMTL4Buffer(a, &off);
+    const NSUInteger size = sizeof(MTLDispatchThreadsIndirectArguments);
+    if (!b || off + size > b.length) { [_cb fail:@"indirect dispatch: unknown address"]; return; }
+    NVGMTL4Part *before = [NVGMTL4Part new], *indirect = [NVGMTL4Part new];
+    indirect->_args = [_cb->_device newBufferWithLength:size options:MTLResourceStorageModeShared];
+    if (!indirect->_args) { [_cb fail:@"indirect dispatch: no memory"]; return; }
+    [[self blit] copyFromBuffer:b sourceOffset:off toBuffer:indirect->_args destinationOffset:0 size:size];
+    [self close];
+    before->_cb = _cb->_inner;
+    [_cb->_parts addObject:before];
+    _cb->_inner = indirect->_cb = [m4_recording_queue(_cb->_device) commandBuffer];
+    indirect->_dispatch = [self ready];   /* the pipeline, the table as it is now, the threadgroup memory lengths */
+    _compute = nil;
+    [_cb->_parts addObject:indirect];
+    _cb->_inner = [m4_recording_queue(_cb->_device) commandBuffer];
+}
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb withRange:(NSRange)r { [[self ready] executeCommandsInBuffer:icb withRange:r]; }
 - (void)executeCommandsInBuffer:(id<MTLIndirectCommandBuffer>)icb indirectBuffer:(MTLGPUAddress)a
 {
@@ -479,6 +522,7 @@ static BOOL m4_is_copy(SEL sel)
     (void)allocator;
     _inner = [m4_recording_queue(_device) commandBuffer];
     _inner.label = self.label;
+    _parts = [NSMutableArray new];
     _ended = NO;
     _sets = [NSMutableArray new];
 }
@@ -653,6 +697,8 @@ static void m4_watch_commit_options(void)
     NSArray *queueSets;
     @synchronized (_sets) { queueSets = [_sets copy]; }
     NSMutableArray<id<MTLCommandBuffer>> *inner = [NSMutableArray new];
+    NSMutableArray<NVGMTL4Part *> *parts = [NSMutableArray new];
+    BOOL late = NO;
     NVGMTL4Feedback *feedback = [NVGMTL4Feedback new];
     for (NSUInteger i = 0; i < n; i++) {
         NVGMTL4CommandBuffer *cb = (NVGMTL4CommandBuffer *)cbs[i];
@@ -661,8 +707,16 @@ static void m4_watch_commit_options(void)
             feedback.error = m4_error(@"commit of a command buffer that was not recorded and ended");
             continue;
         }
-        for (id<MTLResidencySet> s in [queueSets arrayByAddingObjectsFromArray:cb->_sets]) [cb->_inner useResidencySet:s];
-        [inner addObject:cb->_inner];
+        NVGMTL4Part *last = [NVGMTL4Part new];
+        last->_cb = cb->_inner;
+        [cb->_parts addObject:last];
+        for (NVGMTL4Part *part in cb->_parts) {
+            for (id<MTLResidencySet> s in [queueSets arrayByAddingObjectsFromArray:cb->_sets]) [part->_cb useResidencySet:s];
+            [inner addObject:part->_cb];
+            [parts addObject:part];
+            late |= part->_dispatch != nil;
+        }
+        cb->_parts = nil;
         cb->_inner = nil;
     }
     dispatch_queue_t fq = _feedback;
@@ -680,10 +734,18 @@ static void m4_watch_commit_options(void)
             if (handlers.count) report();
         }];
     }
-    [self inOrder:^{
-        for (id<MTLCommandBuffer> m in inner) [m commit];
-        if (!inner.count && handlers.count) report();
-    }];
+    void (^submit)(void) = ^{
+        id<MTLCommandBuffer> previous = nil;
+        for (NVGMTL4Part *part in parts) {
+            if (part->_dispatch) { [previous waitUntilCompleted]; [part encode]; }   /* its size is written by now */
+            [part->_cb commit];
+            previous = part->_cb;
+        }
+        if (!parts.count && handlers.count) report();
+    };
+    if (!late) { [self inOrder:submit]; return; }
+    atomic_fetch_add(&_pending, 1);   /* it waits for the GPU: not on the committing thread */
+    dispatch_async(_order, ^{ submit(); atomic_fetch_sub(&self->_pending, 1); });
 }
 - (void)signalEvent:(id<MTLEvent>)event value:(uint64_t)value
 {

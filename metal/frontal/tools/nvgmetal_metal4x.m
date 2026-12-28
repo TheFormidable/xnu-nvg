@@ -26,7 +26,11 @@ static NSString *const source =
     "struct Two { float4 a [[color(0)]]; float4 b [[color(1)]]; };\n"
     "fragment Two redgreen() { return { float4(1, 0, 0, 1), float4(0, 1, 0, 1) }; }\n"
     "struct Second { float4 b [[color(1)]]; };\n"
-    "fragment Second onward(float4 c [[color(0)]]) { return { c }; }\n";
+    "fragment Second onward(float4 c [[color(0)]]) { return { c }; }\n"
+    "kernel void size_of(device uint *a [[buffer(0)]], constant uint *n [[buffer(1)]]) {\n"
+    "  a[0] = n[0]; a[1] = 1; a[2] = 1; a[3] = n[1]; a[4] = 1; a[5] = 1; }\n"
+    "kernel void mark(device uint *o [[buffer(0)]], constant uint *k [[buffer(1)]], uint i [[thread_position_in_grid]],\n"
+    "                 uint l [[thread_position_in_threadgroup]]) { o[i] = k[0] + l; }\n";
 
 static id<MTLTensor> over(id<MTLBuffer> b, NSInteger columns, NSInteger rows)
 {
@@ -270,6 +274,43 @@ int main(int argc, char **argv)
         [mb waitUntilCompleted];
         printf("color-map-metal3: texels %08x %08x\n", texel_of(color), texel_of(second));
         check("color-map-metal3", mps && !mb.error && texel_of(color) == 0xff00ff00u && texel_of(second) == 0xff0000ffu);
+        /* dispatchThreadsWithIndirectBuffer: grid and threadgroup sizes written by the GPU just before; a second one after it
+         * reads another table state, to show that each keeps the state it was encoded with */
+        id<MTLComputePipelineState> writer = [dev newComputePipelineStateWithFunction:[pf.library newFunctionWithName:@"size_of"] error:&e];
+        id<MTLComputePipelineState> marker = [dev newComputePipelineStateWithFunction:[pf.library newFunctionWithName:@"mark"] error:&e];
+        const uint32_t want[2] = { 37, 8 }, k1 = 1000, k2 = 5000;
+        id<MTLBuffer> sizes = [dev newBufferWithLength:24 options:MTLResourceStorageModePrivate];
+        id<MTLBuffer> n = [dev newBufferWithBytes:want length:8 options:shared];
+        id<MTLBuffer> out = [dev newBufferWithLength:128 * 4 options:shared], out2 = [dev newBufferWithLength:128 * 4 options:shared];
+        id<MTLBuffer> c1 = [dev newBufferWithBytes:&k1 length:4 options:shared], c2 = [dev newBufferWithBytes:&k2 length:4 options:shared];
+        ok = writer && marker;
+        if (ok) {
+            MTL4ArgumentTableDescriptor *td = [MTL4ArgumentTableDescriptor new];
+            td.maxBufferBindCount = 4;
+            id<MTL4ArgumentTable> t = [dev newArgumentTableWithDescriptor:td error:&e];
+            [cb beginCommandBufferWithAllocator:alloc];
+            id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
+            [ce setArgumentTable:t];
+            [ce setComputePipelineState:writer];
+            [t setAddress:sizes.gpuAddress atIndex:0];
+            [t setAddress:n.gpuAddress atIndex:1];
+            [ce dispatchThreads:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+            [ce barrierAfterEncoderStages:MTLStageDispatch beforeEncoderStages:MTLStageDispatch visibilityOptions:MTL4VisibilityOptionDevice];
+            [ce setComputePipelineState:marker];
+            [t setAddress:out.gpuAddress atIndex:0];
+            [t setAddress:c1.gpuAddress atIndex:1];
+            [ce dispatchThreadsWithIndirectBuffer:sizes.gpuAddress];
+            [t setAddress:out2.gpuAddress atIndex:0];
+            [t setAddress:c2.gpuAddress atIndex:1];
+            [ce dispatchThreadsWithIndirectBuffer:sizes.gpuAddress];
+            [ce endEncoding];
+            ok = commit();
+            const uint32_t *o = out.contents, *o2 = out2.contents;
+            for (uint32_t i = 0; i < 128; i++)
+                ok = ok && o[i] == (i < want[0] ? k1 + i % want[1] : 0) && o2[i] == (i < want[0] ? k2 + i % want[1] : 0);
+            printf("indirect-threads: %u %u %u %u %u\n", o[0], o[7], o[36], o[37], o2[36]);
+        }
+        check("indirect-threads", ok);
         printf("NVGMETAL_METAL4X %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
     }
     return passed == total ? 0 : 1;
