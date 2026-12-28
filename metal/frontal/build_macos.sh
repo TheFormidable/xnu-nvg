@@ -93,6 +93,7 @@ for m in "$here"/tools/nvgmetal_*.m; do
   # MetalFX only for the probe that uses it: with MetalFX loaded NVGMetal asks for NGX's extensions and does not park the
   # device (nvg_frontal.c ngx_wanted); once DLSS is used the device is not rebuilt after a loss (nvg_frontal_recover)
   fx=; grep -q "MetalFX" "$m" && fx="-framework MetalFX"
+  grep -q "MetalPerformanceShadersGraph/" "$m" && fx="$fx -framework MetalPerformanceShaders -framework MetalPerformanceShadersGraph"
   xcrun --sdk macosx clang -arch $arch -mmacosx-version-min=$minos -O1 -g -fobjc-arc -Wall -Wno-deprecated-declarations \
     -I"$X/include" "$m" -framework Foundation -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit $fx -o "$OUT/$n" \
     2>> "$OUT/objc-warnings.txt" || { echo "NVGMETAL_BUILD PROBE $n failed"; exit 2; }
