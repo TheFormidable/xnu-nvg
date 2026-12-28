@@ -159,12 +159,12 @@ Value *Lower::math(CallInst *ci, StringRef base, bool fast) {
     // (table 8.1); half has no fast table (8.3), so it always takes the precise path. Fast float keeps the MUFU
     // lowering where it meets table 8.2 (measured by the ULP probe) and takes the library where it does not.
     bool half = t->getScalarType()->isHalfTy();
-    static const std::set<std::string> precise1 = {"sqrt", "sin", "cos", "tan", "exp", "exp2", "exp10", "log", "log2", "log10",
+    static const auto &precise1 = *new const std::set<std::string>{"sqrt", "sin", "cos", "tan", "exp", "exp2", "exp10", "log", "log2", "log10",
                                                    "atan", "asin", "acos", "sinh", "cosh", "tanh",
                                                    "sinpi", "cospi", "tanpi", "asinh", "acosh", "atanh"};
     // 382-573 ulp formulas vs 5 ulp; the pi-scaled trigonometry and the inverse hyperbolics have no MUFU lowering
     // that meets even table 8.2, so their fast forms take the precise library too (shader precision always)
-    static const std::set<std::string> fastLib = {"asin", "acos", "atan", "atan2", "sinpi", "cospi", "tanpi", "asinh", "acosh", "atanh"};
+    static const auto &fastLib = *new const std::set<std::string>{"asin", "acos", "atan", "atan2", "sinpi", "cospi", "tanpi", "asinh", "acosh", "atanh"};
     // fmod (0 ulp): frem becomes |x| - floor(|x| * MUFU.RCP(|y|)) * |y| in NVIDIA's lowering; the library divides exactly
     std::string b = base.str();
     bool lib = (!fast || half || fastLib.count(b)) && !X.mathKeep.count(b);

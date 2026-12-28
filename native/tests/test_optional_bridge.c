@@ -58,6 +58,9 @@ int64_t nvg_timegm(struct gtm *);int nvg_guest_open(const char *,int,unsigned);
 extern char *nvg_program_invocation_name;
 static void nvml_bridges(void){
     int *e=nvg_errno_location();
+    {extern int nvg_optional_getpriority(int,unsigned);*e=0;
+     assert(nvg_optional_getpriority(0,0)==nvg_optional_getpriority(0,(unsigned)getpid())&&*e==0);
+     assert(nvg_optional_getpriority(2,0)==-1&&*e==3);}
     assert(nvg_optional_vfork()==-1&&*e==38&&nvg_optional_iopl(3)==-1&&*e==38&&nvg_optional_sched_getcpu()==-1&&*e==38);
     assert(nvg_optional_pthread_setaffinity_np(0,8,NULL)==38&&!nvg_optional_setmntent("/proc/mounts","r")&&*e==38);
     unsigned char set[128];assert(!nvg_optional_pthread_getaffinity_np(0,sizeof set,set)&&(set[0]&1)&&nvg_optional_pthread_getaffinity_np(0,0,set)==22);

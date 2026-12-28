@@ -82,7 +82,7 @@ void Translation::writeReflection() {
     if (io) { io->info.patch_kind = X.patch == "quad" ? 2 : 1; io->info.patch_control_points = X.patchCP; }
   }
   if (io) {
-    static const std::map<std::string, int> sk = {{"kernel", AIR2NVVM_KERNEL}, {"vertex", AIR2NVVM_VERTEX}, {"fragment", AIR2NVVM_FRAGMENT},
+    static const auto &sk = *new const std::map<std::string, int>{{"kernel", AIR2NVVM_KERNEL}, {"vertex", AIR2NVVM_VERTEX}, {"fragment", AIR2NVVM_FRAGMENT},
                                                    {"mesh", AIR2NVVM_MESH}, {"object", AIR2NVVM_OBJECT}};
     io->info.stage = sk.at(X.stage);
     for (int i = 0; i < 3; ++i) io->info.local[i] = X.local[i];
