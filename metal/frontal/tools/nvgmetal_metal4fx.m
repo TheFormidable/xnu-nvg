@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* GPU probe of MetalFX over NVGMetal's Metal 4 layer (docs/METAL4.md), macOS 26. Checked: the temporal scaler of
- * MTL4FX that NVGMetal serves with DLSS, encoded in an MTL4 command buffer. Told only ("apple" lines, no verdict):
+ * MTL4FX that NVGMetal serves with DLSS, and its frame interpolator over DLSS Frame Generation (not validated yet: the
+ * probe sets NVGMETAL_MFX_PROBE=1, without which it is not hooked), both encoded in MTL4 command buffers. Told only ("apple" lines, no verdict):
  * Apple's spatial scaler, which NVGMetal does not serve, as the device is and with MTLGPUFamilyMetal4 claimed in this
  * process alone (the device does not claim it). Usage:
  *   nvgmetal_metal4fx [NVGMetal.bundle]   (none: the installed device) */
@@ -111,6 +112,79 @@ static BOOL temporal(id<MTL4Compiler> comp)
     return ok;
 }
 
+/* a bright square moving 32 pixels a frame over a dark ground: the generated frame has it halfway, which neither of the
+ * two frames nor a blend of them does */
+enum { FW = 640, FH = 360, SQ = 64, STEP = 32 };
+static BOOL framegen(id<MTL4Compiler> comp)
+{
+    MTLFXFrameInterpolatorDescriptor *d = [MTLFXFrameInterpolatorDescriptor new];
+    d.inputWidth = d.outputWidth = FW; d.inputHeight = d.outputHeight = FH;
+    d.colorTextureFormat = d.outputTextureFormat = MTLPixelFormatRGBA8Unorm;
+    d.depthTextureFormat = MTLPixelFormatDepth32Float;
+    d.motionTextureFormat = MTLPixelFormatRG16Float;
+    printf("framegen: supportsDevice %d, supportsMetal4FX %d\n", (int)[MTLFXFrameInterpolatorDescriptor supportsDevice:dev],
+           (int)[MTLFXFrameInterpolatorDescriptor supportsMetal4FX:dev]);
+    id<MTL4FXFrameInterpolator> g = [d newFrameInterpolatorWithDevice:dev compiler:comp];
+    NSString *kind = g ? NSStringFromClass([(id)g class]) : @"none";
+    printf("framegen: the interpolator is %s\n", kind.UTF8String);
+    if (![kind hasPrefix:@"NVG"]) return NO;
+    id<MTLTexture> color[2] = { texture(d.colorTextureFormat, FW, FH, g.colorTextureUsage),
+                                texture(d.colorTextureFormat, FW, FH, g.colorTextureUsage) };
+    id<MTLTexture> depth = texture(d.depthTextureFormat, FW, FH, g.depthTextureUsage | MTLTextureUsageRenderTarget);
+    id<MTLTexture> motion = texture(d.motionTextureFormat, FW, FH, g.motionTextureUsage);
+    id<MTLTexture> out = texture(d.outputTextureFormat, FW, FH, g.outputTextureUsage);
+    const MTLResourceOptions shared = MTLResourceStorageModeShared;
+    id<MTLBuffer> cbuf = [dev newBufferWithLength:FW * FH * 4 options:shared], zbuf = [dev newBufferWithLength:FW * FH * 4 options:shared];
+    id<MTLBuffer> mbuf = [dev newBufferWithLength:FW * FH * 4 options:shared], back = [dev newBufferWithLength:FW * FH * 4 options:shared];
+    id<MTLFence> fence = [dev newFence];
+    g.fence = fence;
+    const int y0 = (FH - SQ) / 2;
+    for (int f = 0; f < 4; f++) {
+        const int x0 = 36 + STEP * f;
+        for (int y = 0; y < FH; y++)
+            for (int x = 0; x < FW; x++) {
+                const int in = x >= x0 && x < x0 + SQ && y >= y0 && y < y0 + SQ, i = y * FW + x;
+                ((uint32_t *)cbuf.contents)[i] = in ? 0xffccccccu : 0xff333333u;
+                ((float *)zbuf.contents)[i] = in ? 0.5f : 0.1f;   /* reversed: nearer is larger */
+                float16_t *m = (float16_t *)mbuf.contents + i * 2;
+                m[0] = in ? -STEP : 0; m[1] = 0;
+            }
+        id<MTLTexture> now = color[f & 1], before = color[!(f & 1)];
+        [cb beginCommandBufferWithAllocator:alloc];
+        id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
+        void (^up)(id<MTLBuffer>, id<MTLTexture>) = ^(id<MTLBuffer> from, id<MTLTexture> to) {
+            [ce copyFromBuffer:from sourceOffset:0 sourceBytesPerRow:FW * 4 sourceBytesPerImage:FW * FH * 4
+                    sourceSize:MTLSizeMake(FW, FH, 1) toTexture:to destinationSlice:0 destinationLevel:0
+             destinationOrigin:MTLOriginMake(0, 0, 0)];
+        };
+        up(cbuf, now); up(zbuf, depth); up(mbuf, motion);
+        [ce updateFence:fence afterEncoderStages:MTLStageBlit];
+        [ce endEncoding];
+        if (f) {
+            g.colorTexture = now; g.prevColorTexture = before; g.depthTexture = depth; g.motionTexture = motion; g.outputTexture = out;
+            g.motionVectorScaleX = 1; g.motionVectorScaleY = 1; g.depthReversed = YES; g.shouldResetHistory = NO;
+            g.nearPlane = 0.1f; g.farPlane = 1000; g.fieldOfView = 60; g.aspectRatio = (float)FW / FH; g.deltaTime = 1.0f / 60;
+            [g encodeToCommandBuffer:cb];
+            ce = [cb computeCommandEncoder];
+            [ce waitForFence:fence beforeEncoderStages:MTLStageBlit];
+            [ce copyFromTexture:out sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(FW, FH, 1)
+                       toBuffer:back destinationOffset:0 destinationBytesPerRow:FW * 4 destinationBytesPerImage:FW * FH * 4];
+            [ce endEncoding];
+        }
+        if (!commit()) return NO;
+    }
+    /* the last pair: the square from x 100 to 132, so halfway from 116 to 180 */
+    const int xs[4] = { 105, 120, 175, 190 }, want[4] = { 0x33, 0xcc, 0xcc, 0x33 };
+    int got[4];
+    BOOL ok = YES;
+    for (int i = 0; i < 4; i++) {
+        got[i] = ((const uint8_t *)back.contents)[((FH / 2) * FW + xs[i]) * 4];
+        ok = ok && abs(got[i] - want[i]) <= 40;
+    }
+    printf("framegen: x105 %02x, x120 %02x, x175 %02x, x190 %02x (halfway: 33 cc cc 33)\n", got[0], got[1], got[2], got[3]);
+    return ok;
+}
+
 /* Apple's spatial scaler: whether it is made and scales a solid colour */
 static void apple_spatial(id<MTL4Compiler> comp, const char *how)
 {
@@ -155,6 +229,7 @@ static BOOL family_with_metal4(id self, SEL sel, MTLGPUFamily f) { return (NSInt
 int main(int argc, char **argv)
 {
     setenv("NVG_METAL4", "1", 1);
+    setenv("NVGMETAL_MFX_PROBE", "1", 1);   /* the frame interpolator, hooked for probes only */
     @autoreleasepool {
         if (argc > 1) {
             /* a device of the given bundle's own class: MTLCreateSystemDefaultDevice would give the installed one */
@@ -176,6 +251,7 @@ int main(int argc, char **argv)
         id<MTL4Compiler> comp = [dev newCompilerWithDescriptor:[MTL4CompilerDescriptor new] error:&e];
         if (!q || !cb || !comp) { printf("NVGMETAL_METAL4FX FAIL: no Metal 4 objects\n"); return 1; }
         check("temporal-dlss", temporal(comp));
+        check("framegen-dlss", framegen(comp));
         printf("NVGMETAL_METAL4FX %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
         fflush(stdout);
 
