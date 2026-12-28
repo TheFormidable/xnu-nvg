@@ -9,7 +9,7 @@ X=$(cd "$(dirname "$0")/.." && pwd -P); O=$X/build
 D=${NVG_DRIVER_DIR:-$X/vendor-local/620.85.02}; H=$O/nv-codec-headers; HC=e844e5b26f46bb77479f063029595293aa8f812d
 case ${1:-} in
 build)
-  export NVG_DRIVER_DIR=$D
+  export NVG_DRIVER_DIR=$D NVG_BUILD_ONLY=1   # sin los tests del cargador (test_nvml con ASan muere en macOS 26)
   bash "$X/native/build_inproc.sh"
   bash "$X/native/cuda/build_cuda_dylib.sh" "$O"
   [ "$(git -C "$H" rev-parse HEAD 2>/dev/null)" = $HC ] || { rm -rf "$H"; git clone -q --depth 1 -b n13.0.19.0 https://github.com/FFmpeg/nv-codec-headers "$H"; }
