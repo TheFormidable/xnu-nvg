@@ -72,7 +72,7 @@ aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y ap
 - Una congelación de pantalla sin causa conocida (26-dic).
 - Mapas: cuadro de ruido sobre el marcador (arreglado en el código).
 - Cuadros negros en Strata sin el rodeo de WebKit.
-- Safari no usa la GPU (salvo la copia experimental).
+- Safari no usa la GPU.
 - El ratón USB puede necesitar reenchufarse al despertar.
 
 La lista viva: [PENDIENTES.md](PENDIENTES.md).
