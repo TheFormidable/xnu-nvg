@@ -40,7 +40,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Versión instalable | sin `v0.1.0` publicada ni probada en un equipo limpio; la prueba del release (`tools/prueba/curioso.sh`) no ha terminado en limpio |
 
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
-- **Sin validar:** reset de canal, detach, borrado de VRAM fuera de CUDA, y DLSS Ray Reconstruction.
+- **Sin validar:** reset de canal, detach y borrado de VRAM fuera de CUDA. DLSS Ray Reconstruction pasa en la tarjeta (MetalTest, 4/4, 28-dic) pero no está verificado en un juego.
 
 **Qué funciona en la RTX 5050** (Sequoia; un monitor 1080p a 99 Hz y una tarjeta):
 

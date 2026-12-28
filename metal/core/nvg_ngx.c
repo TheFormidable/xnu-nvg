@@ -146,11 +146,12 @@ void nvg_ngx_conventions(struct nvg_ngx_answers *caps, int probe)
      * float colour with values past 1 wants IsHDR (MAE 0.026 against 0.293). SR and DLAA are on. H3 (22-dic,
      * 620.85.02, tools/nvgmetal_mfx.m): the reactive mask goes to BiasCurrentColorMask and runs clean but changes nothing:
      * DLSS's transformer models ignore that hint by NVIDIA's design (Programming Guide 3.15), so a scaler with a mask is
-     * still DLSS, as in the reference. H4 (RR with hardware depth) is not measured: PENDING. FG has no MetalFX API before
-     * macOS 26: only NVGMetalDLSS.h reaches it. */
+     * still DLSS, as in the reference. H4 (28-dic, 620.85.02, MetalTest dlss_rr_*: DLAA, Quality, Performance and hardware
+     * depth, 48-64 frames with 60 % noise, error 0.008-0.010 against 0.10-0.15 noisy, 0 Xid): RR is on. FG has no MetalFX API
+     * before macOS 26: only NVGMetalDLSS.h reaches it. */
     caps->jitter_sign = 1;
     caps->conventions_validated = 1;
-    caps->mask_validated = 1; caps->rr_validated = 0;
+    caps->mask_validated = 1; caps->rr_validated = 1;
     if (probe) {
         const char *e = getenv("NVGMETAL_MFX_PROBE_JITTER");
         if (e && (!strcmp(e, "+1") || !strcmp(e, "1") || !strcmp(e, "-1"))) {
