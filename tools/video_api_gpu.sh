@@ -16,7 +16,7 @@ build)
   [ "$(git -C "$H" rev-parse HEAD)" = $HC ] || { echo "VIDEO_API FALLO: nv-codec-headers no es $HC"; exit 1; }
   cc=(xcrun --sdk macosx clang -arch x86_64 -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations)
   "${cc[@]}" "$X/native/cuda/opencl_dylib_gpu.c" -L"$O" -lOpenCL -Wl,-rpath,"$O" -o "$O/opencl_dylib_gpu"
-  "${cc[@]}" -Wno-missing-field-initializers -isystem "$H/include" "$X/native/cuda/video_api_gpu.c" -L"$O" -lcuda -lnvcuvid -lnvidia-encode \
+  "${cc[@]}" -Wno-missing-field-initializers -isystem "$H/include" -isystem "$X/native/cuda/third_party/nvof" "$X/native/cuda/video_api_gpu.c" -L"$O" -lcuda -lnvcuvid -lnvidia-encode \
     -lnvidia-opticalflow -Wl,-rpath,"$O" -o "$O/video_api_gpu"
   echo "VIDEO_API BUILD PASS";;
 run)

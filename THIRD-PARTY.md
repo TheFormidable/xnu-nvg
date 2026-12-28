@@ -15,6 +15,7 @@
 | Tablas de pines de AppleALC | las del commit de VoodooHDA | <https://github.com/acidanthera/AppleALC> | idem | BSD-3-Clause (`LICENSES/AppleALC-BSD-3-Clause.txt`) | Compilado dentro de `VoodooHDA.kext` |
 | Lilu (plugin_start) | 1.7.1 | <https://github.com/acidanthera/Lilu> | `tools`: `kernel/audio/nmhda/build_nmhda.sh` | BSD-3-Clause | Parte compilada dentro de NMHDA.kext (ya no va en el paquete) |
 | MacKernelSDK | commit fijado en `build_nmhda.sh` | <https://github.com/acidanthera/MacKernelSDK> | idem | Las de sus cabeceras y bibliotecas | Solo para compilar NMHDA.kext y VoodooHDA.kext (este, commit `3f750085caa17ec3a7880f11c11bf4f48cd6a164`) |
+| Cabeceras de Optical Flow (`nvOpticalFlowCommon.h`, `nvOpticalFlowCuda.h`) | API 2.0 | <https://github.com/NVIDIA/NVIDIAOpticalFlowSDK> | commit `edb50da3cf849840d680249aa6dbef248ebce2ca` | BSD-3-Clause (`LICENSES/NVIDIAOpticalFlowSDK-BSD-3-Clause.txt`) | Solo para la prueba de GPU (`native/cuda/third_party/nvof`); no van en el paquete |
 | anime.js | 5.1.0 | `site/vendor/` | — | MIT | Solo la web |
 
 Los headers de Vulkan y el toolkit de CUDA/OptiX se usan para compilar o probar y no van en el paquete.

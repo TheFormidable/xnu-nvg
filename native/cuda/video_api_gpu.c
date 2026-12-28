@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* NVENC and NVDEC through libnvidia-encode.dylib and libnvcuvid.dylib (NVIDIA's own libraries): encode synthetic NV12
- * frames, decode that stream with NVIDIA's parser and decoder, compare the luma on the CPU. Optical Flow: the API
- * version only (its structures are in NVIDIA's Optical Flow SDK, which is not redistributable). Headers: nv-codec-headers
- * (MIT), fetched by tools/video_api_gpu.sh. */
+ * frames, decode that stream with NVIDIA's parser and decoder, compare the luma on the CPU. Optical Flow: two frames of
+ * a textured image moved by (8,4) pixels through libnvidia-opticalflow.dylib; the hardware's vectors must say (8,4).
+ * Headers: nv-codec-headers (MIT), fetched by tools/video_api_gpu.sh, and NVIDIA's two Optical Flow headers (BSD-3-Clause,
+ * third_party/nvof). */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -11,6 +12,8 @@
 #include <ffnvcodec/dynlink_cuda.h>
 #include <ffnvcodec/dynlink_nvcuvid.h>
 #include <ffnvcodec/nvEncodeAPI.h>
+typedef struct NV_OF_ROI_RECT NV_OF_ROI_RECT;   /* NVIDIA's header uses the tag as a type (C++) */
+#include "nvOpticalFlowCuda.h"
 
 extern tcuInit cuInit;
 extern tcuDeviceGet cuDeviceGet;
@@ -25,7 +28,6 @@ extern tcuvidDecodePicture cuvidDecodePicture;
 extern tcuvidMapVideoFrame64 cuvidMapVideoFrame64;
 extern tcuvidUnmapVideoFrame64 cuvidUnmapVideoFrame64;
 extern tcuvidDestroyDecoder cuvidDestroyDecoder;
-extern int NvOFGetMaxSupportedApiVersion(uint32_t *);
 
 #define W 640
 #define H 360
@@ -127,17 +129,85 @@ out:
     return ok;
 }
 
+/* Optical Flow: a random 8x8-block texture and the same moved by (MX,MY); flow goes from the input frame to the
+ * reference frame, in 1/32 pixel, one vector per 4x4 block. The border (32 px) has no match and is not counted. */
+#define MX 8
+#define MY 4
+#define OW (W / 4)
+#define OH (H / 4)
+static uint8_t texture(int x, int y)
+{
+    uint32_t h = (uint32_t)((x + 64) / 8) * 374761393u + (uint32_t)((y + 64) / 8) * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return (uint8_t)(h >> 24);
+}
+#define OF(x) do { NV_OF_STATUS e_ = (x); if (e_ != NV_OF_SUCCESS) { printf("VIDEO_API FAIL Optical Flow: %s = %d\n", #x, (int)e_); goto out; } } while (0)
+static int copy2d(CUdeviceptr dev, size_t dev_pitch, void *host, size_t width, size_t height, int to_device)
+{
+    CUDA_MEMCPY2D m; memset(&m, 0, sizeof m);
+    if (to_device) { m.srcMemoryType = CU_MEMORYTYPE_HOST; m.srcHost = host; m.srcPitch = width;
+                     m.dstMemoryType = CU_MEMORYTYPE_DEVICE; m.dstDevice = dev; m.dstPitch = dev_pitch; }
+    else { m.srcMemoryType = CU_MEMORYTYPE_DEVICE; m.srcDevice = dev; m.srcPitch = dev_pitch;
+           m.dstMemoryType = CU_MEMORYTYPE_HOST; m.dstHost = host; m.dstPitch = width; }
+    m.WidthInBytes = width; m.Height = height;
+    return (int)cuMemcpy2D_v2(&m);
+}
+static int optical_flow(CUcontext ctx)
+{
+    int ok = 0; uint32_t api = 0;
+    if (NvOFGetMaxSupportedApiVersion(&api)) { printf("VIDEO_API FAIL Optical Flow version\n"); return 0; }
+    NV_OF_CUDA_API_FUNCTION_LIST a; memset(&a, 0, sizeof a);
+    NvOFHandle of = NULL; NvOFGPUBufferHandle buf[3] = { 0 };   /* input, reference, output */
+    static uint8_t img[W * H]; static NV_OF_FLOW_VECTOR flow[OW * OH];
+    CUdeviceptr ptr[3]; size_t pitch[3];
+    OF(NvOFAPICreateInstanceCuda(NV_OF_API_VERSION, &a));
+    OF(a.nvCreateOpticalFlowCuda(ctx, &of));
+    NV_OF_INIT_PARAMS ip; memset(&ip, 0, sizeof ip);
+    ip.width = W; ip.height = H; ip.outGridSize = NV_OF_OUTPUT_VECTOR_GRID_SIZE_4;
+    ip.mode = NV_OF_MODE_OPTICALFLOW; ip.perfLevel = NV_OF_PERF_LEVEL_MEDIUM;
+    OF(a.nvOFInit(of, &ip));
+    for (int i = 0; i < 3; i++) {
+        const NV_OF_BUFFER_DESCRIPTOR d = { .width = i < 2 ? W : OW, .height = i < 2 ? H : OH,
+            .bufferUsage = i < 2 ? NV_OF_BUFFER_USAGE_INPUT : NV_OF_BUFFER_USAGE_OUTPUT,
+            .bufferFormat = i < 2 ? NV_OF_BUFFER_FORMAT_GRAYSCALE8 : NV_OF_BUFFER_FORMAT_SHORT2 };
+        OF(a.nvOFCreateGPUBufferCuda(of, &d, NV_OF_CUDA_BUFFER_TYPE_CUDEVICEPTR, &buf[i]));
+        NV_OF_CUDA_BUFFER_STRIDE_INFO si; memset(&si, 0, sizeof si);
+        OF(a.nvOFGPUBufferGetStrideInfo(buf[i], &si));
+        ptr[i] = a.nvOFGPUBufferGetCUdeviceptr(buf[i]); pitch[i] = si.strideInfo[0].strideXInBytes;
+    }
+    for (int i = 0; i < 2; i++) {
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) img[y * W + x] = texture(x - i * MX, y - i * MY);
+        if (copy2d(ptr[i], pitch[i], img, W, H, 1)) goto out;
+    }
+    const NV_OF_EXECUTE_INPUT_PARAMS in = { .inputFrame = buf[0], .referenceFrame = buf[1], .disableTemporalHints = 1 };
+    NV_OF_EXECUTE_OUTPUT_PARAMS op = { .outputBuffer = buf[2] };
+    OF(a.nvOFExecute(of, &in, &op));
+    if (copy2d(ptr[2], pitch[2], flow, OW * sizeof *flow, OH, 0)) goto out;
+    unsigned good = 0, total = 0; double sx = 0, sy = 0;
+    for (int y = 8; y < OH - 8; y++)
+        for (int x = 8; x < OW - 8; x++) {
+            const double fx = flow[y * OW + x].flowx / 32.0, fy = flow[y * OW + x].flowy / 32.0;
+            sx += fx; sy += fy; total++; good += fabs(fx - MX) <= 0.5 && fabs(fy - MY) <= 0.5;
+        }
+    ok = good * 100u >= total * 95u;
+    printf("VIDEO_API %s Optical Flow api %u.%u: %u/%u vectores = (%d,%d), media (%.2f,%.2f)\n",
+           ok ? "PASS" : "FAIL", api >> 4, api & 15, good, total, MX, MY, sx / total, sy / total);
+out:
+    for (int i = 0; i < 3; i++) if (buf[i]) a.nvOFDestroyGPUBufferCuda(buf[i]);
+    if (of) a.nvOFDestroy(of);
+    return ok;
+}
+
 int main(void)
 {
-    uint32_t api = 0, of = 0; CUdevice dev; CUcontext ctx; CUresult r;
+    uint32_t api = 0; CUdevice dev; CUcontext ctx; CUresult r;
     if ((r = cuInit(0)) || (r = cuDeviceGet(&dev, 0)) || (r = cuCtxCreate_v2(&ctx, 0, dev))) { printf("VIDEO_API FAIL CUDA %d\n", (int)r); return 1; }
     NV_ENCODE_API_FUNCTION_LIST a = { .version = NV_ENCODE_API_FUNCTION_LIST_VER };
     if (NvEncodeAPIGetMaxSupportedVersion(&api) || NvEncodeAPICreateInstance(&a)) { printf("VIDEO_API FAIL NvEncodeAPI\n"); return 1; }
     printf("VIDEO_API NVENC api %u.%u\n", api >> 4, api & 15);
     int ok = run("H.264", NV_ENC_CODEC_H264_GUID, cudaVideoCodec_H264, ctx, &a);
     ok &= run("HEVC", NV_ENC_CODEC_HEVC_GUID, cudaVideoCodec_HEVC, ctx, &a);
-    const int rc = NvOFGetMaxSupportedApiVersion(&of);
-    printf("VIDEO_API %s Optical Flow api %u.%u (rc %d)\n", rc ? "FAIL" : "PASS", of >> 4, of & 15, rc);
+    const int flow_ok = optical_flow(ctx);
     cuCtxDestroy_v2(ctx);
-    return !(ok && !rc);
+    return !(ok && flow_ok);
 }

@@ -12,3 +12,9 @@ path = "site/vendor/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2025 Julian Garnier"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "native/cuda/third_party/nvof/nvOpticalFlow*.h"
+precedence = "override"
+SPDX-FileCopyrightText = "2018-2020 NVIDIA Corporation"
+SPDX-License-Identifier = "BSD-3-Clause"
