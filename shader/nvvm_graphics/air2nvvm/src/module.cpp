@@ -8,7 +8,7 @@ TexInfo parseTexType(const std::string &tn) {
   std::string base = tn.substr(0, tn.find('<'));
   std::string args = tn.find('<') == std::string::npos ? "" : tn.substr(tn.find('<') + 1);
   if (StringRef(base).starts_with("depth")) { t.depth = true; base = "texture" + base.substr(5); }
-  static const std::map<std::string, std::string> dims = {
+  static const auto &dims = *new const std::map<std::string, std::string>{
       {"texture1d", "1d"}, {"texture1d_array", "1darray"}, {"texture2d", "2d"}, {"texture2d_array", "2darray"},
       {"texture3d", "3d"}, {"texturecube", "cube"}, {"texturecube_array", "cubearray"}, {"texture2d_ms", "2dms"},
       {"texture2d_ms_array", "2dmsarray"}, {"texture_buffer", "buffer"}};
@@ -25,7 +25,7 @@ TexInfo parseTexType(const std::string &tn) {
 }
 
 unsigned dimCode(const std::string &d) {  // NVIDIA's texture/surface dimension field (measured)
-  static const std::map<std::string, unsigned> m = {{"1d", 0}, {"1darray", 1}, {"buffer", 2}, {"2d", 3}, {"2dms", 3},
+  static const auto &m = *new const std::map<std::string, unsigned>{{"1d", 0}, {"1darray", 1}, {"buffer", 2}, {"2d", 3}, {"2dms", 3},
                                                      {"2darray", 4}, {"2dmsarray", 4}, {"3d", 5}, {"cube", 7}, {"cubearray", 8}};
   return m.at(d);
 }
