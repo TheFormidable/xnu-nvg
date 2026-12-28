@@ -366,8 +366,11 @@ static uint32_t buf_alloc(struct nvga_rm *rm, struct nvga_ce_buf *b, uint64_t by
     p.size = bytes;
     p.attr = DRF_DEF(OS32, _ATTR, _LOCATION, _PCI) | DRF_NUM(OS32, _ATTR, _COHERENCY, coherency) |
              DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _4KB) | DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS);
-    uint32_t h = nvga_new_handle(rm);
-    uint32_t st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_SYSTEM, &p);
+    uint32_t h, st, tries = 0;
+    do {
+        h = nvga_new_handle(rm);
+        st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_SYSTEM, &p);
+    } while (nvga_handle_taken(st, &tries));
     if (st != NV_OK)
         return st;
     b->h = h;
@@ -1100,8 +1103,11 @@ static uint32_t host_map(struct nvga_rm *rm, uint64_t cookie, uint64_t *gpu)
         p.descriptor = NV_PTR_TO_NvP64(&sp);
         p.limit = bytes - 1;
         p.descriptorType = NVOS32_DESCRIPTOR_TYPE_OS_SGT_PTR;
-        h = nvga_new_handle(rm);
-        st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_SYSTEM_OS_DESCRIPTOR, &p);
+        uint32_t tries = 0;
+        do {
+            h = nvga_new_handle(rm);
+            st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_SYSTEM_OS_DESCRIPTOR, &p);
+        } while (nvga_handle_taken(st, &tries));
         if (st != NV_OK) {
             h = 0;
             /* an NVGRM without page lists answers NOT_SUPPORTED for every surface: asked once */

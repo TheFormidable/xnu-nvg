@@ -52,8 +52,11 @@ static uint32_t reserve(struct nvga_rm *rm, struct nvga_vamap *v, uint32_t w)
     p.size = NVGA_VA_WINDOW;
     p.offset = NVGA_VA_BASE + (uint64_t) w * NVGA_VA_WINDOW;
     p.hVASpace = 0;                                  /* the client's default VA space, as the copy engine's */
-    const uint32_t h = nvga_new_handle(rm);
-    uint32_t st = nvga_rm_alloc(rm, rm->h_device, h, NV50_MEMORY_VIRTUAL, &p);
+    uint32_t h, st, tries = 0;
+    do {
+        h = nvga_new_handle(rm);
+        st = nvga_rm_alloc(rm, rm->h_device, h, NV50_MEMORY_VIRTUAL, &p);
+    } while (nvga_handle_taken(st, &tries));
     if (st == NV_OK && p.offset != NVGA_VA_BASE + (uint64_t) w * NVGA_VA_WINDOW) {
         nvga_lg(rm, "vamap: window reserved elsewhere", p.offset, w);
         nvga_rm_free(rm, rm->h_device, h);
