@@ -512,6 +512,11 @@ int nvxnu_pci_place_bar1(void *dev, void *bridge, struct nvxnu_pci_info *pi, NvU
     bar1_placed.fw_b24 = cfg32(bridge, 0x24);
     bar1_placed.fw_b28 = cfg32(bridge, 0x28);
     bar1_placed.fw_b2c = cfg32(bridge, 0x2c);
+    /* what the firmware and macOS left, before anything is written (a boot with Resizable BAR on Auto failed) */
+    nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 before: ReBAR 0x%x, BAR0 0x%x, BAR1 0x%x:%x, BAR3 0x%x:%x, command 0x%x, "
+              "bridge command 0x%x, window 0x%x %x:%x\n", bar1_placed.fw_ctrl, bar1_placed.fw_lo[0], bar1_placed.fw_lo[2],
+              bar1_placed.fw_lo[1], bar1_placed.fw_lo[4], bar1_placed.fw_lo[3], cmd, bcmd, bar1_placed.fw_b24,
+              bar1_placed.fw_b2c, bar1_placed.fw_b28);
     (void)nvxnu_kpi_pci_cfg_write(dev, 0x04, 2, cmd & ~0x6u);  /* memory decoding and bus mastering off */
     put32(dev, ctrl_off, (cfg32(dev, ctrl_off) & ~0x3f00u) | (t << 8));
     for (i = 0; i < 6; i++)
