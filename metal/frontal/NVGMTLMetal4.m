@@ -221,6 +221,7 @@ static MTLAccelerationStructureGeometryDescriptor *m4_geometry(MTL4AccelerationS
         t.vertexBuffers = keys;
         RANGE(t, s, indexBuffer); RANGE(t, s, transformationMatrixBuffer);
         t.vertexFormat = s.vertexFormat; t.vertexStride = s.vertexStride; t.indexType = s.indexType; t.triangleCount = s.triangleCount;
+        t.transformationMatrixLayout = s.transformationMatrixLayout;
         r = t;
     } else if (IS(g, MTL4AccelerationStructureMotionBoundingBoxGeometryDescriptor)) {
         MTL4AccelerationStructureMotionBoundingBoxGeometryDescriptor *s = (id)g;

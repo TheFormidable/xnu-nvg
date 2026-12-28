@@ -136,7 +136,6 @@ static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g,
     }
     if ([g isKindOfClass:[MTLAccelerationStructureMotionTriangleGeometryDescriptor class]]) {
         MTLAccelerationStructureMotionTriangleGeometryDescriptor *t = (MTLAccelerationStructureMotionTriangleGeometryDescriptor *)g;
-        if (t.transformationMatrixBuffer) return @"a transformation matrix on moving triangles is not supported";
         o->kind = NVG_AS_GEOM_MOTION_TRIANGLES;
         o->count = (uint32_t)t.triangleCount;
         NSString *why = convert_keys(t.vertexBuffers, k.v, k.vo, keys);
@@ -148,6 +147,10 @@ static NSString *convert_geometry(MTLAccelerationStructureGeometryDescriptor *g,
         if (t.indexBuffer && !o->index) return @"the index buffer is not an NVGMetal buffer";
         o->index_offset = t.indexBufferOffset;
         o->index_type = (uint32_t)t.indexType;
+        o->transform = buffer_core(t.transformationMatrixBuffer);
+        if (t.transformationMatrixBuffer && !o->transform) return @"the transformation matrix buffer is not an NVGMetal buffer";
+        o->transform_offset = t.transformationMatrixBufferOffset;
+        o->transform_row_major = matrix_row_major(t, @"transformationMatrixLayout");
         return nil;
     }
     if ([g isKindOfClass:[MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor class]]) {
@@ -296,7 +299,7 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
             } else if ([g isKindOfClass:[MTLAccelerationStructureMotionTriangleGeometryDescriptor class]]) {
                 MTLAccelerationStructureMotionTriangleGeometryDescriptor *t = (MTLAccelerationStructureMotionTriangleGeometryDescriptor *)g;
                 for (MTLMotionKeyframeData *k in t.vertexBuffers) [cb keep:k.buffer];
-                [cb keep:t.indexBuffer];
+                [cb keep:t.indexBuffer]; [cb keep:t.transformationMatrixBuffer];
             } else if ([g isKindOfClass:[MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor class]]) {
                 for (MTLMotionKeyframeData *k in ((MTLAccelerationStructureMotionBoundingBoxGeometryDescriptor *)g).boundingBoxBuffers) [cb keep:k.buffer];
             } else if (is_motion_curve_geometry(g)) {

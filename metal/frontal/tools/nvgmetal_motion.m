@@ -367,6 +367,24 @@ int main(int argc, char **argv)
             if (before || after || inside <= 20) printf("vanish: %d before, %d after, %d inside\n", before, after, inside);
             check("vanish", ok && !before && !after && inside > 20);
         }
+        {   /* a transformation matrix on moving triangles: keyframes shifted by -1 in y, the matrix puts them back */
+            MTLPrimitiveAccelerationStructureDescriptor *d = moving_descriptor(MTLMotionBorderModeClamp);
+            MTLPackedFloat4x3 m;
+            memset(&m, 0, sizeof m);
+            m.columns[0].x = m.columns[1].y = m.columns[2].z = 1;
+            m.columns[3].y = 1;
+            for (MTLAccelerationStructureMotionTriangleGeometryDescriptor *g in d.geometryDescriptors) {
+                id<MTLBuffer> vb = g.vertexBuffers[0].buffer;
+                if (g.vertexFormat == MTLAttributeFormatHalf3) for (__fp16 *p = vb.contents; (char *)p < (char *)vb.contents + vb.length; p += 3) p[1] -= 1;
+                else for (float *p = vb.contents; (char *)p < (char *)vb.contents + vb.length; p += 3) p[1] -= 1;
+                g.transformationMatrixBuffer = bytes(&m, sizeof m);
+            }
+            id<MTLAccelerationStructure> a = build(d), s = still(0.25f);
+            rays_at(r, 0.25f, 0);
+            int hits = 0;
+            BOOL ok = trace(ps[@"move_prim"], a, r, 0, got, nil, nil) && trace(ps[@"still_prim"], s, r, 0, want, nil, nil) && same(got, want, &hits, "transform");
+            check("transform", ok && hits > 20);
+        }
         {   /* the motion structure instanced, moved up by 5 */
             id<MTLAccelerationStructure> s = still(0.75f), ts = instanced(s), tm = instanced(move);
             rays_at(r, 0.75f, 5);

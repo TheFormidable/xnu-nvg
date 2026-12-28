@@ -12,10 +12,20 @@ layout(push_constant, std430) uniform Push {
     uint64_t data, key_bytes, indices, boxes;
     uint stride, keys, flags, count;
 } pc;
-// flags (nvg_rt.h NVG_AS_MOTION_*): half3 vertices 8, uint32 indices 10, bounding boxes 28
+// flags (nvg_rt.h NVG_AS_MOTION_*): half3 vertices 8, uint32 indices 10, bounding boxes 28, a transformation matrix 26 (row major 25)
 uint word(uint64_t a) { return U32(a & ~3ul).v[0]; }
 uint half_bits(uint64_t a) { return (word(a) >> (uint(a & 2ul) * 8u)) & 0xffffu; }
 float load_f(uint64_t a, bool h) { return h ? unpackHalf2x16(half_bits(a)).x : uintBitsToFloat(word(a)); }
+vec3 transformed(vec3 p) {   // the geometry's matrix, before the keyframes' header
+    uint64_t m = pc.data - 64ul;
+    bool rows = (pc.flags & 0x02000000u) != 0u;
+    vec3 r;
+    for (uint i = 0u; i < 3u; i++) {
+        uint64_t a = m + uint64_t(rows ? i * 4u : i) * 4ul, step = rows ? 4ul : 12ul;
+        r[i] = load_f(a, false) * p.x + load_f(a + step, false) * p.y + load_f(a + 2ul * step, false) * p.z + load_f(a + 3ul * step, false);
+    }
+    return r;
+}
 void main() {
     uint s = gl_GlobalInvocationID.x;
     if (s >= pc.count) return;
@@ -40,6 +50,7 @@ void main() {
         for (uint k = 0u; k < pc.keys; k++) {
             uint64_t a = pc.data + uint64_t(k) * pc.key_bytes + uint64_t(v) * uint64_t(pc.stride);
             vec3 p = vec3(load_f(a, h), load_f(a + uint64_t(es), h), load_f(a + uint64_t(2u * es), h));
+            if ((pc.flags & 0x04000000u) != 0u) p = transformed(p);
             if (i == 0u && k == 0u) { lo = p; hi = p; }
             else { lo = min(lo, p); hi = max(hi, p); }
         }

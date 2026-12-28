@@ -425,9 +425,18 @@ static int motion_geometry(struct geoms *o, const struct nvg_as_desc *desc, cons
     const uint64_t radii_at = (bytes + 15) & ~15ull, key_bytes = radii_at + ((radius_bytes + 15) & ~15ull);
     if (key_bytes > UINT32_MAX) { nvg_say(why, n, "geometry %u: keyframes of %llu bytes", i, (unsigned long long)key_bytes); return -1; }
     if (!o->entry && !(o->entry = calloc(ng, sizeof *o->entry))) goto oom;
-    if (nvg_grow((void **)&o->data, &o->capdata, o->ndata + 2 * s->keys + 2, sizeof *o->data)) goto oom;
-    const uint64_t keys_at = o->data_bytes + 16;
-    o->data[o->ndata++] = (struct data_copy){ NULL, 0, o->data_bytes, 16, UINT32_MAX, 0,
+    if (nvg_grow((void **)&o->data, &o->capdata, o->ndata + 2 * s->keys + 3, sizeof *o->data)) goto oom;
+    uint64_t head_at = o->data_bytes;
+    if (s->kind == NVG_AS_GEOM_MOTION_TRIANGLES && s->transform) {   /* [matrix][header][keyframes] */
+        if (!in_buffer(s->transform, s->transform_offset, 48) || (s->transform->address + s->transform_offset) & 3) {
+            nvg_say(why, n, "geometry %u: transformation matrix outside its buffer or not aligned to 4", i); return -1;
+        }
+        o->data[o->ndata++] = (struct data_copy){ s->transform, s->transform_offset, head_at, 48, UINT32_MAX, 0, { 0 } };
+        flags |= NVG_AS_MOTION_TRANSFORM | (s->transform_row_major ? NVG_AS_MOTION_ROW_MAJOR : 0);
+        head_at += 48;
+    }
+    const uint64_t keys_at = head_at + 16;
+    o->data[o->ndata++] = (struct data_copy){ NULL, 0, head_at, 16, UINT32_MAX, 0,
                                               { desc->motion_start, desc->motion_end, s->keys, (uint32_t)key_bytes } };
     for (uint32_t k = 0; k < s->keys; k++) {
         if (!s->key_vertex[k] || !in_buffer(s->key_vertex[k], s->key_offset[k], bytes) || (s->key_vertex[k]->address + s->key_offset[k]) % align) {

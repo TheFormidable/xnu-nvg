@@ -41,6 +41,8 @@ enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2, NVG_AS_GEOM_CURVES = 3,
 #define NVG_AS_MOTION_BOXES        0x10000000u
 #define NVG_AS_MOTION_CURVES       0x08000000u
 /* triangles only */
+#define NVG_AS_MOTION_TRANSFORM    0x04000000u   /* the geometry's 3x4 matrix is in the 48 bytes before the header */
+#define NVG_AS_MOTION_ROW_MAJOR    0x02000000u
 #define NVG_AS_MOTION_OPAQUE       8u
 #define NVG_AS_MOTION_HALF         0x100u
 #define NVG_AS_MOTION_INDEX32      0x400u

@@ -14,6 +14,8 @@ struct entry { u64 data, key_bytes, indices; u32 stride, keys, flags, triangles;
 #define VANISH_END 0x20000000u
 #define BOXES 0x10000000u
 #define CURVES 0x08000000u
+#define TRANSFORM 0x04000000u
+#define ROW_MAJOR 0x02000000u
 #define OPAQUE 8u
 #define HALF 0x100u
 #define INDEX32 0x400u
@@ -72,6 +74,16 @@ u32 __nvg_motion(u64 as, u32 flags, u32 instance, u32 geometry, u32 primitive, f
         const u64 a = e->data + (u64)k * e->key_bytes + (u64)at[i] * e->stride;
         const v3 p0 = vertex(a, f & HALF), p1 = vertex(a + e->key_bytes, f & HALF);
         p[i].x = p0.x + (p1.x - p0.x) * s; p[i].y = p0.y + (p1.y - p0.y) * s; p[i].z = p0.z + (p1.z - p0.z) * s;
+    }
+    if (f & TRANSFORM) {   /* the geometry's matrix, before the keyframes' header */
+        const G float *m = (const G float *)(e->data - 64u);
+        const u32 row = f & ROW_MAJOR ? 4u : 1u, col = f & ROW_MAJOR ? 1u : 3u;
+        for (u32 i = 0; i < 3; i++) {
+            const v3 a = p[i];
+            p[i].x = m[0] * a.x + m[col] * a.y + m[2 * col] * a.z + m[3 * col];
+            p[i].y = m[row] * a.x + m[row + col] * a.y + m[row + 2 * col] * a.z + m[row + 3 * col];
+            p[i].z = m[2 * row] * a.x + m[2 * row + col] * a.y + m[2 * row + 2 * col] * a.z + m[2 * row + 3 * col];
+        }
     }
     const v3 o = { ox, oy, oz }, d = { dx, dy, dz };
     const v3 e1 = sub(p[1], p[0]), e2 = sub(p[2], p[0]), pv = cross(d, e2);

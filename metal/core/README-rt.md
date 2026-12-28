@@ -30,7 +30,7 @@ air2nvvm translates `air.intersect.*`, intersection queries and intersection fun
 by NVGMetal (control points, radii, index buffers).
 
 ## Refused with a reason (never pretended)
-Motion instances. Motion geometry (triangles, bounding boxes, curves) is emulated and not announced (`NVG_AS_GEOM_MOTION_*`, `mathlib/motion_rt.c`, `mathlib/curve_rt.c`, `tools/nvgmetal_motion`); on moving triangles a transformation matrix is refused and per-instance winding and culling options are not applied.
+Motion instances. Motion geometry (triangles, bounding boxes, curves) is emulated and not announced (`NVG_AS_GEOM_MOTION_*`, `mathlib/motion_rt.c`, `mathlib/curve_rt.c`, `tools/nvgmetal_motion`); on moving triangles per-instance winding and culling options are not applied.
 
 ## Tests
 - `sh metal/core/test_pkg_rt.sh`: lavapipe (Mesa 25) with the Khronos validation and sync validation layers, ASan/UBSan:
