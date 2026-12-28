@@ -117,7 +117,7 @@ En el Mac con la tarjeta (driver 620.85.02) esta guía se repitió entera desde 
 | Qué | En GPU (RTX 5050) |
 | --- | --- |
 | libcuda, libcudart, NVRTC, cuBLAS, NVML, memoria unificada | Sí ([CUDA-UVM.md](CUDA-UVM.md)) |
-| llama.cpp + Qwen3.5-9B Q4_K_M, `test-backend-ops` | Sí, con `tools/cuda-llama.sh` (driver 620.85.02: 32/33 capas ~42 t/s; con memoria unificada 33/33 ~54 t/s; 14 980 OK) |
+| llama.cpp + Qwen3.5-9B Q4_K_M, `test-backend-ops` | Sí, con `tools/cuda-llama.sh` (driver 620.85.02: 33/33 capas ~54 t/s, con y sin memoria unificada; 32/33 ~42 t/s; 14 980 OK). En [macOS 26.7.5](#macos-26), 33/33 a 53,2 t/s |
 | Lo mismo **sin modificar**, compilado con `xnvg-cuda` | Sí: la pasada completa de `test-backend-ops`, 24 832 de 24 832, en siete arranques (22 a 25-dic), y Qwen con 31/33 capas a 38 a 40 t/s. Recompilado con la herramienta del 24-dic pasa igual y va igual de rápido ([comparación](#comparar-dos-compilaciones-en-la-tarjeta)). El proyecto de ejemplo también |
 | PolyStrata (`strata-poly`), primera versión (22-dic), + Qwen3.5-9B Q4_K_M | Sí: mismos tokens que llama.cpp, 50,3 t/s. Pruebas CUDA: 60 de 248 corridas (50 pasan, 8 se omiten, 2 fallan) |
 | PolyStrata y Strata original (motor `strata`, `q4_lite`), primeras versiones (22-dic), + Qwen4-35B-A3B IQ2_XXS | Generan, sin Xid, en una sola corrida: 60–63 y 36–43 t/s. Sin comparar con CPU |
@@ -129,10 +129,16 @@ En el Mac con la tarjeta (driver 620.85.02) esta guía se repitió entera desde 
 
 ## Requisitos para ejecutar
 
-- macOS 15 en Intel/AMD x86-64 con xnu-nvg instalado, y el NVGRM compilado con `--uvm` (`ioreg -r -c XnuNvgRM -d 1 | grep xnvg-uvm` debe decir `ready`).
-- Las cifras de esta guía son de macOS 15 (Sequoia); los motores no se han medido en macOS 26.
+- macOS 15, o macOS 26.7.5, en Intel/AMD x86-64 con xnu-nvg instalado, y el NVGRM compilado con `--uvm` (`ioreg -r -c XnuNvgRM -d 1 | grep xnvg-uvm` debe decir `ready`).
+- Las cifras de esta guía son de macOS 15 (Sequoia), salvo las del apartado siguiente.
 - Una tarjeta que el driver maneje. Todo lo de arriba está probado solo en una RTX 5050.
 - El toolkit preparado en ese Mac (`xnvg-cuda setup`): los programas cargan las librerías desde `build/` del clon.
+
+### macOS 26
+
+**llama.cpp va igual que en Sequoia** (28-dic-2026, macOS 26.7.5, RTX 5050, driver 620.85.02). `b4db4ebf` sin modificar, Qwen3.5-9B Q4_K_M con las 33 capas en la tarjeta: 53,2 t/s, frente a 53,7 en Sequoia, y 53,5 con la memoria unificada (53,0). Cinco corridas con el mismo texto que en Sequoia y sin Xid ([los datos](../k1-results/cuda-20261228-macos26/RESUMEN.md)). La tanda de CUDA pasa también ([CUDA-UVM.md](CUDA-UVM.md#la-tanda-de-cuda)). Los otros cuatro motores, las apps de escritorio y `test-backend-ops`: sin pasar en macOS 26.
+
+Compilar es igual que en macOS 15. Un clon anterior a `c9a5ee5c` se para a medias en `xnvg-cuda setup` si el Mac tiene un Xcode más viejo que el sistema (visto con Xcode 26.2 en macOS 26.7.5): una de las pruebas de la preparación se compila con el ASan de Xcode, que ahí no arranca ni con un programa vacío. Con un clon al día se compila sin ASan, y lo dice.
 
 ## Arquitectura de la tarjeta
 
@@ -186,6 +192,14 @@ git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
 
 Si el Mac tiene el OpenSSL de Homebrew, llama.cpp lo enlaza (pasó en el Mac de GitHub, con `/usr/local/opt/openssl@3`) y el programa no arranca en un Mac que no lo tenga. Para repartirlo, añade `-DLLAMA_OPENSSL=OFF` (así pasa la comprobación de `empaquetar.sh` en el Mac de GitHub): queda sin HTTPS, que llama.cpp usa para descargar modelos.
 
+#### Que quepan todas las capas
+
+Con una parte del modelo en la CPU, la velocidad cae: Qwen3.5-9B Q4_K_M da 53,7 t/s con sus 33 capas en la tarjeta, de 38 a 40 con 31 y 35,5 con 30.
+
+- **Con 5450 MiB de memoria de vídeo libres o más:** `-ngl 99 -fit off -ub 256 -c 2048`. El programa llena unos 5350 MiB; con `-ub 512`, que es lo que llama.cpp pone si no se dice, unos 250 más.
+- **Con menos:** `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1` delante de la misma orden. Es la memoria unificada de CUDA y va a la misma velocidad.
+- **Sin esas opciones, llama.cpp deja 1024 MiB sin usar** y, para conseguirlo, puede dejar en la CPU parte de una capa aunque escriba que ha puesto «33/33»: así bajó a 38 t/s en Sequoia (23-dic). La línea que lo dice es `CUDA0 model buffer size`: 4861 MiB con este modelo entero en la tarjeta.
+
 **Puesto al día (24-dic).** Con el commit `b13705` sigue compilando sin cambiar ninguna línea y con las mismas órdenes. Su paquete (`llama-completion` y `llama-bench`) se compila así en el Mac de GitHub, sin OpenSSL y con las opciones que lo hacen servir en cualquier procesador con AVX2 (las de [Ollama](#ollama), más abajo). En la RTX 5050, el paquete generó con Qwen3.5-9B Q4_K_M a 54,6 t/s (25-dic, una corrida; la primera vez, 15,9, mientras el driver compilaba los núcleos). No consta con qué orden ni con cuántas capas en la tarjeta. Ese paquete se compiló con la herramienta del 24-dic, la de la [coma flotante](#coma-flotante) nueva; `test-backend-ops` no va en el paquete y con ese commit no se ha pasado. Con `b4db4ebf`, recompilado con esa herramienta, sí: 24 832 de 24 832 ([comparación](#comparar-dos-compilaciones-en-la-tarjeta)).
 
 **Ruta manual**, la primera que se validó, anterior a `xnvg-cuda` ([`tools/cuda-llama.sh`](../tools/cuda-llama.sh)):
@@ -197,7 +211,7 @@ tools/cuda-llama.sh deps && tools/cuda-llama.sh build && tools/cuda-llama.sh run
 - `deps` descarga, con SHA-256 o commit fijo: LLVM 19.1.7, CMake 3.31.8, llama.cpp (`b4db4ebf`) y las cabeceras y librerías CUDA 12.9.
 - `build` crea las `.dylib` y el árbol, añade tres líneas a `ggml/src/ggml-cuda/CMakeLists.txt` (las opciones de `nvcc` por las de clang) y pasa a CMake los flags de [«Qué hace por dentro»](#qué-hace-por-dentro). Sigue con la traducción antigua de `-use_fast_math` ([coma flotante](#coma-flotante)).
 - `run`, `ops` (compara cada operación GPU con CPU) y `chat` usan la GPU. La primera ejecución tarda unos 3,5 min (el JIT de NVIDIA compila el PTX; luego va a la caché).
-- Para Qwen: sin `--jinja` (con su plantilla cae con `out_of_range` en el 2.º mensaje). Si no caben todas las capas: `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1 ... -ngl 99`, o `-ngl auto -fitt 256 -ub 256`.
+- Para Qwen: sin `--jinja` (con su plantilla cae con `out_of_range` en el 2.º mensaje). Las opciones para que quepan todas las capas: [arriba](#que-quepan-todas-las-capas).
 
 ### PolyStrata (`strata-poly`)
 
@@ -653,8 +667,9 @@ cd your-engine
 ```
 
 - Building needs an Intel Mac with macOS 15 and Apple's Command Line Tools, no NVIDIA card and no driver: GitHub's `macos-15-intel` runner works. Running needs xnu-nvg and the card.
+- Memory: llama.cpp with `-ngl 99 -fit off -ub 256 -c 2048` puts all 33 layers of Qwen3.5-9B Q4_K_M on the card if about 5450 MiB of it are free (53 tokens/s); with less, put `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1` in front (same speed). Without those options it keeps 1024 MiB free and leaves part of the model on the CPU (38 tokens/s).
 - Makefiles that call `nvcc`: `eval "$(~/xnu-nvg/tools/xnvg-cuda env)"`, then `make`.
 - Device code is built as `sm_90` PTX and JIT-compiled by the driver for the card. For cards older than the RTX 50 series pass `-DCMAKE_CUDA_ARCHITECTURES=75` (untested). `NVG_CUDA_LLVM=20.1.7` (or `23.1.7`) at setup brings a clang that writes `sm_120`: `-DCMAKE_CUDA_ARCHITECTURES=120` then packs native code for the RTX 50 series (the example and unmodified llama.cpp built this way with clang 23.1.7 run on the RTX 5050 as native sm_120 code with `CUDA_DISABLE_PTX_JIT=1`: `test-backend-ops` 24832/24832, and the first evaluation takes 0.12 s instead of the 62 s the driver needs to compile the `sm_90` kernels with an empty cache; code built with clang 20.1.7 has not been run on the card). Relocatable device code (`-rdc=true`) is not available.
 - What you build looks for the CUDA libraries in that xnu-nvg checkout's `build/`: see `tools/motores/empaquetar.sh` to ship it.
 - Prebuilt Intel Mac packages of the five engines are in the `mac-intel-0.1` pre-release of each fork: see [Paquetes ya compilados](#paquetes-ya-compilados).
-- Status: the example project and unmodified llama.cpp build this way on a GitHub Mac and on the RTX 5050 Mac, and there they **run on the card**: the example matches the CPU, llama.cpp's `test-backend-ops` passes 24,832 of 24,832 (seven runs over seven boots, 22 to 25 Dec) and Qwen3.5-9B Q4_K_M generates at 38 to 40 tokens/s with 31 of 33 layers on the card. Five engines run this way or with small changes kept in forks (llama.cpp, Ollama, Strata, PolyStrata, Basalt): see the table at the top. Not validated: any card other than the RTX 5050. `tools/cuda-llama.sh` is the older route, with the same flags by hand.
+- Status: the example project and unmodified llama.cpp build this way on a GitHub Mac and on the RTX 5050 Mac, and there they **run on the card**: the example matches the CPU, llama.cpp's `test-backend-ops` passes 24,832 of 24,832 (seven runs over seven boots, 22 to 25 Dec) and Qwen3.5-9B Q4_K_M generates at 38 to 40 tokens/s with 31 of 33 layers on the card, and at 53 to 54 with all of them, on macOS 15 and on macOS 26.7.5. Five engines run this way or with small changes kept in forks (llama.cpp, Ollama, Strata, PolyStrata, Basalt): see the table at the top. Not validated: any card other than the RTX 5050. `tools/cuda-llama.sh` is the older route, with the same flags by hand.

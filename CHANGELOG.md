@@ -6,6 +6,9 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 
 ## 2026-12-28
 
+- CUDA e IA en macOS 26.7.5 (`cand2`): la tanda de CUDA pasa (47 PASS, 0 FAIL, sin Xid) y Qwen3.5-9B en llama.cpp, con las 33 capas en la tarjeta, va a 53,2 t/s, frente a 53,7 en Sequoia, con el mismo texto ([datos](k1-results/cuda-20261228-macos26/RESUMEN.md)).
+- La preparación de CUDA (`xnvg cuda`, `xnvg-cuda setup`) ya no se para en macOS 26.7.5 con Xcode 26.2: una prueba compilada con el ASan de ese Xcode moría al arrancar.
+- La tanda de CUDA ya no da por fallo los `assert` que el driver escribía antes de la corrida, y lee el registro del sistema entero una sola vez.
 - Metal 4 activado por defecto y anunciado (macOS 26), con mapas de color lógicos, despacho indirecto de hilos y funciones cosidas; `xnvg ajustes metal4 no` lo apaga. Sondas 44/44 en la tarjeta, sin instalar; el escritorio, sin probar hasta el próximo paquete.
 - Smooth Motion activado por defecto: validado por Isaac en Minecraft (macOS 26.7.5, `cand2`).
 - macOS 26.7.5 con `cand2`: arranque limpio; HDR en Ajustes > Pantallas funciona; sonido, Ajedrez y Mapas bien; menú del Dock 12/12 en 30 a 121 ms.
