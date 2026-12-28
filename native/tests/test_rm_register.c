@@ -347,7 +347,8 @@ static int legacy_local(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){
     a->limit=UINT64_C(0x1dfffffff);a->status=0;return 0;
 }
 static unsigned sysmem_allocs;static int sysmem_refuse;
-static int sysmem_alloc(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a){   /* X4: NVOS02 0x3e with MAPPING=NO_MAP, no fd */
+static int sysmem_alloc(void *p,uintptr_t c,struct nvg_linux_alloc_mem *a,int default_va){
+    assert(!default_va);   /* X4: NVOS02 0x3e with MAPPING=NO_MAP, no fd */
     (void)p;assert(c==23&&a->root==0x1234&&a->parent==0x6789&&a->object==0x3e3e&&a->cls==0x3e&&
         (a->flags==(0x2010u|0x40000000u)||a->flags==(0x1010u|0x40000000u))&&a->limit==0xfff&&!a->memory&&a->fd==-1&&a->status==UINT32_MAX);
     sysmem_allocs++;

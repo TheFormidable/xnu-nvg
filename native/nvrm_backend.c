@@ -141,11 +141,12 @@ static int native_legacy_local(void *ctx,uintptr_t cookie,struct nvg_linux_alloc
     if(rm_escape(cookie,NVG_ESC_ALLOC_MEMORY_FD,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;
 }
-/* NVOS02 of NV01_MEMORY_SYSTEM, only as libnvidia-encode asks it (flags 0x5010, write-back cached), with MAPPING=NO_MAP
- * and no fd as vfd.c sends it. The Vulkan ICD's 0x2010/0x1010 stay refused before RM: its fallback works (PC5). */
-static int native_system_memory(void *ctx,uintptr_t cookie,struct nvg_linux_alloc_mem *arg){
+/* NVOS02 of NV01_MEMORY_SYSTEM, only as libnvidia-encode asks it (flags 0x5010 write-back, and 0x2010/0x1010
+ * from its default-VA client), with MAPPING=NO_MAP and no fd as vfd.c sends it. The Vulkan ICD's 0x2010/0x1010 stay
+ * refused before RM: its fallback works (PC5). */
+static int native_system_memory(void *ctx,uintptr_t cookie,struct nvg_linux_alloc_mem *arg,int default_va){
     (void)ctx;
-    if(nvg_root_refused()||arg->cls!=0x3eu||arg->fd!=-1||arg->memory||(arg->flags&0x3fffffffu)!=0x5010u||!(arg->flags>>30))return 95;
+    if(nvg_root_refused()||arg->cls!=0x3eu||arg->fd!=-1||arg->memory||((arg->flags&0x3fffffffu)!=0x5010u&&!(default_va&&((arg->flags&0x3fffffffu)==0x2010u||(arg->flags&0x3fffffffu)==0x1010u)))||!(arg->flags>>30))return 95;
     struct nvg_linux_alloc_mem response={.status=UINT32_MAX};
     if(rm_escape(cookie,NVG_ESC_ALLOC_MEMORY_FD,arg,&response,sizeof(response)))return 5;
     *arg=response;return 0;

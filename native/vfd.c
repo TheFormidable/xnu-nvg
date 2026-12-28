@@ -49,7 +49,8 @@ void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags,device_ok,via_device;uint64_t fixed,whole;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
-struct discovery_heap_extra {uint32_t handle,owner,bound_memory,va;int virt,sparse,osdesc,sysmem,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,bound_phys,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
+#define NVG_LEGACY_MAPS_MORE 7u   /* NVENC maps several parts of one buffer */
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory,va;int virt,sparse,osdesc,sysmem,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,bound_phys,osdesc_va,gl_map_offset;unsigned n_more;struct {uint64_t at,size;} more[NVG_LEGACY_MAPS_MORE];struct discovery_subres mapping;};
 /* A GPU mapping of system memory snoops the CPU caches (NVOS46_FLAGS_CACHE_SNOOP, bit 4). The ICD maps sparse binds with
  * PAGE_KIND_VIRTUAL alone (flags 0x8), so an image the VRAM gate put in system memory was written past the cache and
  * later evictions of the pages' old lines landed on top: 64-byte runs of wrong colour and depth with the card full
@@ -114,7 +115,7 @@ struct discovery_sparse_bind {uint32_t sparse,memory;uint64_t offset,size;};
 struct discovery_xva {uint32_t guest,native;uint64_t base,limit;uint32_t res_guest,res_native;};
 /* R3: an object of a class this registry has no adapter for, allocated by RM as asked under a translated parent */
 struct discovery_generic {uint32_t guest,native,parent_guest,cls;};
-struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg *tsg;unsigned tsg_hw;int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel *channels;unsigned channels_hw;struct discovery_semaphore *sems;unsigned sems_hw;struct discovery_notifier *notifiers;unsigned notifiers_hw;uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind *sparse_binds;unsigned sparse_hw;struct discovery_event *events;unsigned events_hw;struct discovery_mapper *mappers;unsigned mappers_hw;uint32_t *released_notifiers;unsigned released_notifiers_hw;uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva *xva;unsigned xva_hw;int cuda_boost,multi_va,va_pending;struct discovery_generic *generic;unsigned generic_hw;};
+struct discovery_root {uint32_t handle,device_instance,device_guest,device_native,subdevice_instance,subdevice_guest,subdevice_native,va_guest,va_native,heap_memory,heap_virtual,legacy_guest,legacy_native,display_guest,display_native,share_client,regmem_guest,regmem_native,fbmem_guest,fbmem_native;uint64_t va_base,va_limit;int probed,attached,attached_seen,numa_known;int32_t numa;struct discovery_subres subres[DISCOVERY_SUBRES_MAX];struct discovery_heap_extra *heaps;unsigned heaps_hw;struct discovery_tsg *tsg;unsigned tsg_hw;int tsg_known,ctx_known,channel_known;uint32_t engine_known;uint8_t engine_ids[NVG_ENGINE_MAX];struct discovery_channel *channels;unsigned channels_hw;struct discovery_semaphore *sems;unsigned sems_hw;struct discovery_notifier *notifiers;unsigned notifiers_hw;uint64_t zcull_size;uint32_t zcull_align;struct discovery_sparse_bind *sparse_binds;unsigned sparse_hw;struct discovery_event *events;unsigned events_hw;struct discovery_mapper *mappers;unsigned mappers_hw;uint32_t *released_notifiers;unsigned released_notifiers_hw;uint32_t cc_guest,cc_native;int va_uvm;uint64_t va_uvm_serial;struct discovery_xva *xva;unsigned xva_hw;int cuda_boost,multi_va,va_pending,va_default;struct discovery_generic *generic;unsigned generic_hw;};
 static void root_tables_free(struct discovery_root *r){
     free(r->heaps);free(r->sparse_binds);free(r->tsg);free(r->channels);free(r->sems);free(r->notifiers);
     free(r->events);free(r->mappers);free(r->released_notifiers);free(r->xva);free(r->generic);
@@ -156,6 +157,8 @@ static int root_access(const struct discovery_root *r){return r->attached||r->de
 /* A VA space nvidia-uvm owns (FERMI_VASPACE_A IS_EXTERNALLY_OWNED|ENABLE_PAGE_FAULTING) takes a TSG, channel or
  * subcontext only while nvidia-uvm holds it registered (UVM_REGISTER_GPU_VASPACE succeeded on a UVM connection that
  * is still open): only then are its replayable faults serviced. Lock-free on the UVM side (uvm_fd.c). */
+/* A VA space the client made itself, as opposed to the handle we hold on its device's default one (va_default). */
+static int own_va(const struct discovery_root *r){return r->va_native&&!r->va_default;}
 static int va_takes_channels(const struct discovery_root *r){
     if(!r->va_uvm)return 1;
     if(r->va_uvm_serial&&nvg_uvm_serial_live(r->va_uvm_serial))return 1;
@@ -182,7 +185,7 @@ static nvg_root_free_fn root_free;
 static nvg_gpu_info_fn gpu_info,root_discovery;
 static nvg_heap_fn heap_query;
 static nvg_legacy_local_fn legacy_local_query;
-static nvg_legacy_local_fn system_memory_query;   /* NVOS02 NV01_MEMORY_SYSTEM, X4 */
+static nvg_system_memory_fn system_memory_query;   /* NVOS02 NV01_MEMORY_SYSTEM, X4 */
 static nvg_legacy_local_fn os_descriptor_query;   /* NVOS02 NV01_MEMORY_SYSTEM_OS_DESCRIPTOR */
 static nvg_pmap_start_fn pmap_start;
 static nvg_pmap_update_fn pmap_update;

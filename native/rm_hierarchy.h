@@ -64,6 +64,9 @@ _Static_assert(sizeof(struct nvg_gpu_name)==68,"GPU name ABI");
 _Static_assert(sizeof(struct nvg_fb_info)==1028&&offsetof(struct nvg_fb_info,entries)==4,"FB INFO V2 ABI");
 /* NVIDIA 620.70.06 nvos.h; experimental bounded allocations. */
 #define NVG_RM_VASPACE 0x90f1u
+#define NVG_VA_INDEX_DEVICE 3u   /* NV_VASPACE_ALLOCATION_INDEX_GPU_DEVICE */
+#define NVG_DEFAULT_RESERVE_TYPE 6u          /* NVOS32_TYPE_DMA */
+#define NVG_DEFAULT_RESERVE_FLAGS 0x84100u   /* VIRTUAL | MAP_NOT_REQUIRED | ALIGNMENT_FORCE */
 #define NVG_RM_SYSTEM_MEMORY 0x3eu
 #define NVG_RM_LOCAL_MEMORY 0x40u
 #define NVG_VA_RETRY_SYS 2u

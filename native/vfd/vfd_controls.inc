@@ -735,6 +735,38 @@ static int worker_fifo_disable(nvg_vfd fd,struct nvg_rm_control *arg){
     }
     nvg_lock_release(&lock,&lock_wait);return rc;
 }
+/* The classes a GPU_GET_CLASSLIST_V2 answer names, of those vfd cares about. */
+static void class_list_known(const struct nvg_class_list *c,int *tsg_,int *ctx_,int *channel_,int *usermode_,uint32_t *engine_mask_){
+    int tsg=0,ctx=0,channel=0,usermode=0;uint32_t engine_mask=0;
+    for(uint32_t j=0;j<c->count;j++){
+        if(c->ids[j]==NVG_RM_TSG)tsg=1;
+        if(c->ids[j]==NVG_RM_CTXSHARE)ctx=1;
+        if(c->ids[j]==NVG_RM_GPFIFO)channel|=1;
+        if(c->ids[j]==NVG_RM_GPFIFO_A)channel|=2;
+        if(c->ids[j]==NVG_RM_USERMODE)usermode=1;
+        if(c->ids[j]==NVG_RM_COPY)engine_mask|=1u;
+        if(c->ids[j]==NVG_RM_2D)engine_mask|=2u;
+        if(c->ids[j]==NVG_RM_3D)engine_mask|=4u;
+        if(c->ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
+        if(c->ids[j]==0x9072u)engine_mask|=16u;
+        if(c->ids[j]==0xcd40u)engine_mask|=32u;
+        if(c->ids[j]==NVG_RM_OFA)engine_mask|=64u;
+        if(c->ids[j]==NVG_RM_NVDEC)engine_mask|=128u;
+        if(c->ids[j]==NVG_RM_NVENC)engine_mask|=256u;
+    }
+    *tsg_=tsg;*ctx_=ctx;*channel_=channel;*usermode_=usermode;*engine_mask_=engine_mask;
+}
+/* A client that never asked for V2 (NVENC asks the pointer form, NV0080 0x800201): ask RM for it on its device, so
+ * that the channel and engine checks know what RM has. */
+static void worker_learn_classes(struct object *o,struct discovery_root *r){
+    if(r->channel_known||!root_discovery||!r->device_native)return;
+    struct nvg_class_list c={0};
+    struct nvg_rm_control q={.client=r->handle,.object=r->device_native,.cmd=NVG_CLASS_LIST,
+        .params=(uintptr_t)&c,.size=sizeof(c),.status=UINT32_MAX};
+    if(root_discovery(context,o->cookie,&q)||q.status||!c.count||c.count>NVG_CLASS_MAX)return;
+    int usermode;
+    class_list_known(&c,&r->tsg_known,&r->ctx_known,&r->channel_known,&usermode,&r->engine_known);
+}
 static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
     if(arg->cmd==0x2080110bu)return worker_fifo_disable(fd,arg);
     if((arg->cmd>>16)==0x2081u)return worker_binapi_query(fd,arg);
@@ -836,23 +868,8 @@ static int subdevice_query(nvg_vfd fd,struct nvg_rm_control *arg){
                     }else if(arg->cmd==NVG_CLASS_LIST){
                         if(!local.classes.count||local.classes.count>NVG_CLASS_MAX)rc=5;
                         else{
-                            int tsg=0,ctx=0,channel=0,usermode=0;uint32_t engine_mask=0;
-                            for(uint32_t j=0;j<local.classes.count;j++){
-                                if(local.classes.ids[j]==NVG_RM_TSG)tsg=1;
-                                if(local.classes.ids[j]==NVG_RM_CTXSHARE)ctx=1;
-                                if(local.classes.ids[j]==NVG_RM_GPFIFO)channel|=1;
-                                if(local.classes.ids[j]==NVG_RM_GPFIFO_A)channel|=2;
-                                if(local.classes.ids[j]==NVG_RM_USERMODE)usermode=1;
-                                if(local.classes.ids[j]==NVG_RM_COPY)engine_mask|=1u;
-                                if(local.classes.ids[j]==NVG_RM_2D)engine_mask|=2u;
-                                if(local.classes.ids[j]==NVG_RM_3D)engine_mask|=4u;
-                                if(local.classes.ids[j]==NVG_RM_COMPUTE)engine_mask|=8u;
-                                if(local.classes.ids[j]==0x9072u)engine_mask|=16u;
-                                if(local.classes.ids[j]==0xcd40u)engine_mask|=32u;
-                                if(local.classes.ids[j]==NVG_RM_OFA)engine_mask|=64u;
-                                if(local.classes.ids[j]==NVG_RM_NVDEC)engine_mask|=128u;
-                                if(local.classes.ids[j]==NVG_RM_NVENC)engine_mask|=256u;
-                            }
+                            int tsg,ctx,channel,usermode;uint32_t engine_mask;
+                            class_list_known(&local.classes,&tsg,&ctx,&channel,&usermode,&engine_mask);
                             if(worker){r->tsg_known=tsg;r->ctx_known=ctx;r->channel_known=channel;r->engine_known=engine_mask;}
                             if(!worker){o->tsg_known=tsg;o->ctx_known=ctx;o->channel_known=channel&1;o->usermode_known=usermode;o->engine_known=engine_mask;}
                             memset(local.classes.ids+local.classes.count,0,(NVG_CLASS_MAX-local.classes.count)*sizeof(uint32_t));
@@ -1013,7 +1030,7 @@ int nvg_vfd_enable_os_descriptor(nvg_legacy_local_fn fn){
     if(!rc)os_descriptor_query=fn;
     nvg_lock_release(&lock,&lock_wait);return rc;
 }
-int nvg_vfd_enable_system_memory(nvg_legacy_local_fn fn){
+int nvg_vfd_enable_system_memory(nvg_system_memory_fn fn){
     nvg_lock_timed(&lock,&lock_wait);
     int rc=(!ready||!root_discovery||!register_query||!fn)?22:0;
     for(int i=0;!rc&&i<handles_hw;i++)if(handles[i].token)rc=16;

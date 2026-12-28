@@ -338,7 +338,7 @@ int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_a
                 else{
                     struct nvg_linux_alloc_mem q={.root=r->handle,.parent=r->device_native,.object=arg->object,
                         .cls=NVG_RM_SYSTEM_MEMORY,.flags=mapping?arg->flags:(arg->flags|(1u<<30)),.limit=arg->limit,.fd=-1,.status=UINT32_MAX};
-                    rc=system_memory_query(context,d->cookie,&q);
+                    rc=system_memory_query(context,d->cookie,&q,r->va_default);
                     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=arg->object||q.cls!=NVG_RM_SYSTEM_MEMORY||
                         q.fd!=-1||q.memory||q.status==UINT32_MAX||(!q.status&&(q.limit<arg->limit||q.limit>=NVG_WORKER_HEAP_MAX))))rc=5;
                     if(rc&&rc!=95)NVG_UNCERTAIN(o);   /* 95: a profile the backend does not send to RM */

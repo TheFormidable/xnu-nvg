@@ -301,7 +301,7 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
             source->gpu_id!=o->gpu_id||!root_access(src)||!root_access(dst)||
             !src->numa_known||!dst->numa_known||!src->device_native||!dst->device_native||
             src->device_instance!=dst->device_instance||
-            !src->va_native||arg->source_object!=src->va_guest||
+            !own_va(src)||arg->source_object!=src->va_guest||
             arg->parent!=dst->device_guest||
             arg->object==dst->handle)rc=22;
         else if(dst->va_native)rc=16;
@@ -374,7 +374,7 @@ static int alloc_discovery_legacy(struct object *o,struct nvg_rm_alloc *arg){
     memcpy(&in,(const void*)(uintptr_t)arg->params,sizeof(in));
     /* NVENC's own client has no VA space of its own: only the documented default (all zero), which RM
      * places in the device's default VA space. */
-    if(!r->va_native&&(in.vaspace||in.offset||in.limit))return 22;
+    if(!own_va(r)&&(in.vaspace||in.offset||in.limit))return 22;
     if(in.pad||(in.vaspace&&in.vaspace!=r->va_guest)||
        (in.offset&&(in.offset<r->va_base||in.offset>r->va_limit))||
        (in.limit&&(in.limit<in.offset||in.limit>r->va_limit)))return 95;
@@ -433,7 +433,10 @@ static int gl_legacy_unmap(struct object *o,struct discovery_root *r,struct disc
         q.dma_offset!=m->gl_map_offset||q.size||q.flags||q.status==UINT32_MAX))rc=5;
     if(rc){NVG_UNCERTAIN(o);return rc;}
     *status=q.status;
-    if(!q.status){m->gl_mapped=0;m->gl_map_offset=0;}
+    if(!q.status){
+        if(m->n_more){m->n_more--;m->gl_map_offset=m->more[m->n_more].at;m->bound_size=m->more[m->n_more].size;}
+        else{m->gl_mapped=0;m->gl_map_offset=0;}
+    }
     fprintf(stderr,"NVG_GL_LEGACY_UNMAP_NATIVE rc=0 status=0x%x\n",q.status);
     return 0;
 }
@@ -441,7 +444,7 @@ static int free_discovery_legacy(struct object *o,struct discovery_root *r,struc
     if(!r->legacy_native||arg->object!=r->legacy_guest||arg->parent!=r->device_guest)return 22;
     for(unsigned i=0;i<LT_N(r,channels);i++)for(unsigned k=0;k<DISCOVERY_ENGINE_MAX;k++)
         if(r->channels[i].native&&r->channels[i].engines[k].mapped)return 16;
-    for(unsigned k=0;k<r->heaps_hw;k++)if(r->heaps[k].handle&&r->heaps[k].gl_mapped){
+    for(unsigned k=0;k<r->heaps_hw;k++)while(r->heaps[k].handle&&r->heaps[k].gl_mapped){
         uint32_t status=0;int rc=gl_legacy_unmap(o,r,&r->heaps[k],&status);if(rc)return rc;if(status){arg->status=status;return 0;}}
     struct nvg_rm_free q={.root=r->handle,.parent=r->device_native,.object=r->legacy_native,.status=UINT32_MAX};
     int rc=root_free(context,o->cookie,&q);
@@ -678,6 +681,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     if(!root_access(r)||!r->numa_known||!o->card_known)CHANNEL_REFUSE(22,"root_not_registered");
     if(!r->va_native)CHANNEL_REFUSE(22,"no_vaspace");
     if(!dma_map||!dma_unmap)CHANNEL_REFUSE(22,"no_dma_callbacks");
+    worker_learn_classes(o,r);
     if(!(r->channel_known&(arg->cls==NVG_RM_GPFIFO_A?2u:1u)))CHANNEL_REFUSE(22,"class_not_in_class_list");
     if(!arg->object||root_guest_used(r,arg->object))CHANNEL_REFUSE(22,"handle_taken");
     if(!va_takes_channels(r))CHANNEL_REFUSE(95,"vaspace_not_registered_with_uvm");
@@ -699,9 +703,11 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
     const uint32_t engine=inherit?(t?t->engine:NVG_ENGINE_GRAPHICS):in.engine;
     if(!worker_engine_known(r,engine))CHANNEL_REFUSE(95,"engine");
     /* hObjectBuffer: RM's GPFIFO channel never reads it (kernel_channel.c sends GSP 0 in its place); libcuda names its own
-     * physical memory there (k1cuctx15). Only that: physical memory of this root, sent as its RM handle. */
+     * physical memory there (k1cuctx15). Only that: physical memory of this root, sent as its RM handle. NVENC names
+     * its NV01_MEMORY_VIRTUAL over the default VA instead: RM gets 0, which is what it forwards anyway. */
     struct discovery_heap_extra *pushbuf=in.buffer?worker_heap(r,in.buffer):NULL;
-    if(in.buffer&&(!pushbuf||pushbuf->virt||pushbuf->sparse))CHANNEL_REFUSE(95,"push_buffer_handle_not_root_memory");
+    const int virt_buffer=in.buffer&&r->va_default&&in.buffer==r->legacy_guest;
+    if(in.buffer&&!virt_buffer&&(!pushbuf||pushbuf->virt||pushbuf->sparse))CHANNEL_REFUSE(95,"push_buffer_handle_not_root_memory");
     if(!in.fifo_entries||in.fifo_entries>32768||(in.fifo_entries&(in.fifo_entries-1))||(in.fifo_offset&7u))CHANNEL_REFUSE(95,"fifo_entries_or_offset");
     struct discovery_notifier *error=worker_find_notifier(r,in.error),*ecc=worker_find_notifier(r,in.ecc);
     /* or, for the error notifier, physical memory of this root at least one NvNotification long (libcuda's type 13
@@ -747,6 +753,7 @@ static int worker_alloc_channel(struct object *o,struct nvg_rm_alloc *arg){
         size_t k=0;while(k<sizeof(p)&&a[k]==b[k])k++;
         fprintf(stderr,"NVG_ICD_CHANNEL_REFUSED reason=unreviewed_parameter byte=%zu\n",k);CHANNEL_REFUSE(95,"unreviewed_parameter");
     }
+    if(virt_buffer)p.buffer=0;
     p.context=ctx;p.vaspace=in.vaspace?chan_va:0;p.handle_vaspace=in.handle_vaspace?chan_va:0;
     p.error=error?error->native:error_mem?error_mem->handle:0;p.ecc=ecc?ecc->native:0;   /* heap handles are RM's own */
     unsigned k=LT_SLOT(r,channels,native,DISCOVERY_CHANNEL_MAX);
@@ -809,10 +816,11 @@ static int worker_alloc_engine(struct object *o,struct nvg_rm_alloc *arg){
         /* the ICD's {version 1, engineType}; or libcuda's {0, 0} on a TSG channel (k1cuctx19): RM ignores the parameters
          * there and takes the GR channel's partner CE (channel_descendant.c, per-runlist CHRAM), so they go as they are */
         /* and libcuda's {0, n} in its copy TSG's channel (cuc7): version 0 names the copy instance (clb0b5sw.h), here the
-         * TSG's own copy engine (COPY4 = 0x9+4); the class sits on that channel's engine, so they go as they are */
+         * TSG's own copy engine (COPY4 = 0x9+4); the class sits on that channel's engine, so they go as they are.
+         * NVENC does the same in a channel on its Device, outside a TSG */
         if(arg->cls==NVG_RM_COPY){
             const uint32_t inst=p[1]<10?0x09u+p[1]:p[1]<20?0x34u+(p[1]-10):0;
-            const int own_copy=tsg_channel&&!p[0]&&p[1]&&inst&&NVG_ENGINE_IS_COPY(c->engine)&&inst==c->engine;
+            const int own_copy=(tsg_channel||r->va_default)&&!p[0]&&p[1]&&inst&&NVG_ENGINE_IS_COPY(c->engine)&&inst==c->engine;
             if(!(p[0]==1&&worker_engine_known(r,p[1]))&&!(tsg_channel&&!p[0]&&!p[1])&&!own_copy){
                 fprintf(stderr,"NVG_ICD_ENGINE_REFUSED class=0x%x parent=0x%x reason=copy_params tsg=%u\n",arg->cls,arg->parent,tsg_channel);return 95;
             }
@@ -1622,6 +1630,61 @@ static int xvres_slot(const struct discovery_root *r,uint32_t guest){
 }
 /* libcuda's NV50_MEMORY_VIRTUAL reservation of [0x5000000, 4 GiB) in its second VA space, right after
  * UVM_REGISTER_GPU (RTX 5050, 2026-12-04): exactly that range, lazy, never mapped here, one per second VA space. */
+/* A client with no VA space of its own (NVENC's) works in its device's default one. FERMI_VASPACE_A with
+ * NV_VASPACE_ALLOCATION_INDEX_GPU_DEVICE is RM's way to name that space with a handle (vaspace_api.c takes a
+ * reference, no new space), so maps, channels and teardown use the same code as an own VA. The guest never sees it. */
+static int default_va_acquire(struct object *o,struct discovery_root **rp){
+    struct discovery_root *r=*rp;
+    if(r->va_native)return 0;
+    if(r->va_pending)return 16;
+    if(r->multi_va)return 95;   /* VAMODE_MULTIPLE_VASPACES: RM makes no default VA */
+    struct nvg_va_params va={.index=NVG_VA_INDEX_DEVICE};
+    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.cls=NVG_RM_VASPACE,
+        .params=(uintptr_t)&va,.size=sizeof(va),.status=UINT32_MAX};
+    int rc=va_rm_alloc_unlocked(o,rp,&q);r=*rp;if(!r)return rc;
+    if(!rc&&(q.status==UINT32_MAX||(!q.status&&(!q.object||root_native_used(r,q.object)||
+       !va.size||va.size-1>UINT64_MAX-va.base))))rc=5;
+    if(rc){NVG_UNCERTAIN(o);return rc;}
+    fprintf(stderr,"NVG_VA_DEFAULT client=0x%x status=0x%x base=0x%llx size=0x%llx\n",r->handle,q.status,
+            (unsigned long long)va.base,(unsigned long long)va.size);
+    if(q.status)return 95;
+    r->va_guest=0;r->va_native=q.object;r->va_default=1;r->va_base=va.base;r->va_limit=va.base+(va.size-1);
+    return 0;
+}
+/* NVENC's NV50_MEMORY_VIRTUAL reservation in the default VA (RTX 5050, 2026-12-28): TYPE_DMA, VIRTUAL |
+ * MAP_NOT_REQUIRED | ALIGNMENT_FORCE, RM picks the address. Recorded as a virtual heap: maps and free are theirs. */
+static int alloc_default_va_virtual(struct object *o,struct discovery_root *r,struct nvg_rm_alloc *arg,
+                                    const struct nvg_mem_alloc_params *in){
+    if(in->type!=NVG_DEFAULT_RESERVE_TYPE||in->flags!=NVG_DEFAULT_RESERVE_FLAGS||in->range_lo||in->range_hi||
+       in->limit||in->offset||in->address||in->ctag||!in->size){
+        fprintf(stderr,"NVG_DEFAULT_RESERVE_REFUSED client=0x%x type=%u flags=0x%x attr=0x%x size=0x%llx offset=0x%llx\n",
+                r->handle,in->type,in->flags,in->attr,(unsigned long long)in->size,(unsigned long long)in->offset);
+        return 95;
+    }
+    if(root_native_used(r,arg->object))return 22;
+    int rc=default_va_acquire(o,&r);if(rc)return rc;
+    if(root_guest_used(r,arg->object))return 22;   /* the lock was dropped for the VA handle */
+    if(!r->heaps&&!(r->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *r->heaps)))return 12;
+    unsigned k=0;for(;k<r->heaps_hw;k++)if(!r->heaps[k].handle)break;
+    if(k==DISCOVERY_HEAP_EXTRA_MAX)return 28;
+    struct nvg_mem_alloc_params p=*in;
+    struct nvg_rm_alloc q={.root=r->handle,.parent=r->device_native,.object=arg->object,.cls=NVG_RM_VIRTUAL_MEMORY,
+        .params=(uintptr_t)&p,.size=sizeof(p),.status=UINT32_MAX};
+    rc=root_alloc(context,o->cookie,&q);
+    if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.cls!=NVG_RM_VIRTUAL_MEMORY||
+       q.params!=(uintptr_t)&p||q.size!=sizeof(p)||q.status==UINT32_MAX||
+       (!q.status&&(q.object!=arg->object||p.size<in->size||p.limit!=p.size-1))))rc=5;
+    if(rc){NVG_UNCERTAIN(o);return rc;}
+    fprintf(stderr,"NVG_DEFAULT_RESERVE client=0x%x object=0x%x status=0x%x address=0x%llx size=0x%llx\n",r->handle,arg->object,
+            q.status,(unsigned long long)p.offset,(unsigned long long)p.size);
+    if(!q.status){
+        r->heaps[k]=(struct discovery_heap_extra){.handle=q.object,.owner=in->owner,.virt=1,.va=r->va_native,.size=p.size,.offset=p.offset};
+        if(k>=r->heaps_hw)r->heaps_hw=k+1;
+        p.pad=p.pad2=0;
+        memcpy((void*)(uintptr_t)arg->params,&p,sizeof(p));
+    }
+    arg->status=q.status;return 0;
+}
 static int alloc_discovery_xvres(struct object *o,struct nvg_rm_alloc *arg){
     if(!root_discovery)return 95;
     if(o->root_uncertain)return 16;
@@ -1632,6 +1695,7 @@ static int alloc_discovery_xvres(struct object *o,struct nvg_rm_alloc *arg){
     if(root_guest_used(r,arg->object))return 22;
     struct nvg_mem_alloc_params in;
     memcpy(&in,(const void*)(uintptr_t)arg->params,sizeof(in));
+    if(!in.vaspace&&!own_va(r))return alloc_default_va_virtual(o,r,arg,&in);
     const int k=xva_slot(r,in.vaspace);
     if(k<0){fprintf(stderr,"NVG_CUDA_RESERVE_REFUSED client=0x%x reason=vaspace vaspace=0x%x\n",r->handle,in.vaspace);return 95;}
     if(r->xva[k].res_native)return 16;
@@ -1719,7 +1783,7 @@ static int free_discovery_va(struct object *o,struct discovery_root *r,struct nv
     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=r->va_native||
              q.status==UINT32_MAX))rc=5;
     if(rc){NVG_UNCERTAIN(o);return rc;}
-    if(!q.status){r->va_native=r->va_guest=0;r->va_base=r->va_limit=0;r->va_uvm=0;r->va_uvm_serial=0;}
+    if(!q.status){r->va_native=r->va_guest=0;r->va_default=0;r->va_base=r->va_limit=0;r->va_uvm=0;r->va_uvm_serial=0;}
     arg->status=q.status;return 0;
 }
 /* resource_list.h: these classes are nonprivileged Subdevice children.
