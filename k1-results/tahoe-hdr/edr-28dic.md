@@ -12,3 +12,15 @@
 Qué entrada de HRCalc hace que el margen quede en 1,0 (CGXIsHDRSupported, HDR10MetaData, modo de salida, claves display-*-luminance-limit).
 No es observable desde otro proceso (WindowServer, SIP); falta seguir el flujo de HRCalc instrucción a instrucción.
 No comprobado si el monitor muestra HDR en este arranque.
+
+## EDID del MSI (CTA-861, leído de ioreg)
+```
+colorimetría bloque: e3 05 e3 01
+HDR estático bloque: e6 06 07 01 53 53 1c
+ EOTF: ['SDR', 'HDR gamma', 'PQ ST2084'] descriptores 0x1
+ max 83 -> 301.8 nits
+ max media cuadro 83 -> 301.8 nits
+ min 28 -> 0.0364 nits
+claves lum/EDR en ioreg: []
+```
+Sin claves de luminancia/EDR/nits en ioreg IODisplayConnect ni en CoreDisplay_DisplayCreateInfoDictionary (no hay display-*-luminance-limit).
