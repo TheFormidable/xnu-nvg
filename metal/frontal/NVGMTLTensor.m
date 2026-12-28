@@ -4,6 +4,7 @@
  *   { uint64 data; uint32 element bytes; uint32 rank; int32 extent[4]; int32 stride[4] (in elements) }
  * Its resource ID is the descriptor's address, which is what an argument table (or an argument buffer) hands the shader.
  * Only with Metal 4 enabled (macOS 26); MTLTensor classes are never named as classes (the bundle also loads on 15). */
+#import "NVGMTLInternal.h"
 #import "NVGMTLMetal4.h"
 
 struct nvg_tensor_desc { uint64_t data; uint32_t bytes, rank; int32_t extent[4], stride[4]; };
@@ -186,5 +187,42 @@ static id<MTLTensor> tensor_over(id<MTLDevice> device, id<MTLBuffer> data, NSUIn
     else (void)tensor_shape(d, NO, &t, &length, &why);
     if (why) { if (error) *error = tensor_error(why); return nil; }
     return tensor_over(self.device, self, offset, d, t, length, error);
+}
+@end
+
+/* tensor to tensor, on the GPU: one buffer copy per run along dimension 0 (per element when either is not packed) */
+@implementation NVGMTLBlitCommandEncoder (Metal4Tensors)
+- (void)copyFromTensor:(id<MTLTensor>)src sourceOrigin:(MTLTensorExtents *)so sourceDimensions:(MTLTensorExtents *)sd
+              toTensor:(id<MTLTensor>)dst destinationOrigin:(MTLTensorExtents *)d0 destinationDimensions:(MTLTensorExtents *)dd
+    API_AVAILABLE(macos(26.0))
+{
+    NSString *why = nil;
+    NVGMTLTensor *s = (NVGMTLTensor *)src, *d = (NVGMTLTensor *)dst;
+    NSInteger from[4] = { 0 }, to[4] = { 0 }, n[4] = { 1, 1, 1, 1 };
+    if (![(id)src isKindOfClass:[NVGMTLTensor class]] || ![(id)dst isKindOfClass:[NVGMTLTensor class]]) why = @"tensor copy: not NVGMetal's tensors";
+    else if (s->_type != d->_type || s->_t.rank != d->_t.rank) why = @"tensor copy between different data types or ranks";
+    for (uint32_t i = 0; !why && i < s->_t.rank; i++) {
+        from[i] = [so extentAtDimensionIndex:i]; to[i] = [d0 extentAtDimensionIndex:i]; n[i] = [sd extentAtDimensionIndex:i];
+        if (n[i] != [dd extentAtDimensionIndex:i]) why = @"tensor copy between slices of different dimensions";
+        else if (from[i] < 0 || to[i] < 0 || n[i] < 0 || from[i] + n[i] > s->_t.extent[i] || to[i] + n[i] > d->_t.extent[i])
+            why = @"tensor copy slice out of range";
+    }
+    const NSInteger run = !why && s->_t.stride[0] == 1 && d->_t.stride[0] == 1 ? n[0] : 1;
+    if (!why && run && n[0] / run * n[1] * n[2] * n[3] > (1 << 20)) why = @"tensor copy of more than 2^20 runs";
+    if (why) { [self.nvgCommandBuffer failEncoding:tensor_error(why)]; return; }
+    if (!run) return;
+    for (NSInteger i3 = 0; i3 < n[3]; i3++)
+        for (NSInteger i2 = 0; i2 < n[2]; i2++)
+            for (NSInteger i1 = 0; i1 < n[1]; i1++)
+                for (NSInteger i0 = 0; i0 < n[0]; i0 += run) {
+                    const NSInteger i[4] = { i0, i1, i2, i3 };
+                    NSInteger a = 0, b = 0;
+                    for (uint32_t k = 0; k < s->_t.rank; k++) {
+                        a += (from[k] + i[k]) * s->_t.stride[k];
+                        b += (to[k] + i[k]) * d->_t.stride[k];
+                    }
+                    [self copyFromBuffer:s->_data sourceOffset:s->_offset + (NSUInteger)a * s->_t.bytes toBuffer:d->_data
+                       destinationOffset:d->_offset + (NSUInteger)b * d->_t.bytes size:(NSUInteger)run * s->_t.bytes];
+                }
 }
 @end

@@ -89,6 +89,16 @@ id NVGMTLPipelineDescriptor(id pipeline)
 {
     return pipeline ? [objc_getAssociatedObject(pipeline, &kDescKey) firstObject] : nil;
 }
+/* by the name a binary function was given, or the function's own */
+static id<MTLFunctionHandle> handle_named(id pipeline, int stage, NSString *name, const char *what)
+{
+    NSArray<id<MTLFunction>> *a = objc_getAssociatedObject(pipeline, &kTableKey[stage]);
+    for (NSUInteger k = 0; k < a.count; k++)
+        if ([NVGMTL4BinaryName(a[k]) isEqualToString:name] || [a[k].name isEqualToString:name])
+            return [[NVGMTLFunctionHandle alloc] initWithFunction:a[k] ident:k + 1];
+    NVGMTLLog("%s: %s is not one of the pipeline's linked functions (%lu)", what, name.UTF8String, (unsigned long)a.count);
+    return nil;
+}
 static id<MTLFunctionHandle> handle_for(id pipeline, int stage, id<MTLFunction> f, const char *what)
 {
     NSArray *a = objc_getAssociatedObject(pipeline, &kTableKey[stage]);
@@ -101,6 +111,16 @@ static id<MTLFunctionHandle> handle_for(id pipeline, int stage, id<MTLFunction> 
 
 @implementation NVGMTLComputePipelineState (FunctionTables)
 - (id<MTLFunctionHandle>)functionHandleWithFunction:(id<MTLFunction>)f { return handle_for(self, 0, f, "functionHandleWithFunction"); }
+- (id<MTLFunctionHandle>)functionHandleWithName:(NSString *)name { return handle_named(self, 0, name, "functionHandleWithName"); }
+- (id<MTLFunctionHandle>)functionHandleWithBinaryFunction:(id<MTL4BinaryFunction>)b API_AVAILABLE(macos(26.0))
+{
+    return handle_named(self, 0, b.name, "functionHandleWithBinaryFunction");
+}
+- (id<MTLComputePipelineState>)newComputePipelineStateWithBinaryFunctions:(NSArray<id<MTL4BinaryFunction>> *)fns error:(NSError **)error
+    API_AVAILABLE(macos(26.0))
+{
+    return [self newComputePipelineStateWithAdditionalBinaryFunctions:NVGMTL4BinaryUnderlying(fns) error:error];
+}
 - (id<MTLVisibleFunctionTable>)newVisibleFunctionTableWithDescriptor:(MTLVisibleFunctionTableDescriptor *)d
 {
     return [[NVGMTLVisibleFunctionTable alloc] initWithDevice:self.device count:d.functionCount];
@@ -124,6 +144,22 @@ static int stage_of(MTLRenderStages s) { return s & MTLRenderStageFragment ? 2 :
 - (id<MTLFunctionHandle>)functionHandleWithFunction:(id<MTLFunction>)f stage:(MTLRenderStages)s
 {
     return handle_for(self, stage_of(s), f, "functionHandleWithFunction:stage:");
+}
+- (id<MTLFunctionHandle>)functionHandleWithName:(NSString *)name stage:(MTLRenderStages)s
+{
+    return handle_named(self, stage_of(s), name, "functionHandleWithName:stage:");
+}
+- (id<MTLFunctionHandle>)functionHandleWithBinaryFunction:(id<MTL4BinaryFunction>)b stage:(MTLRenderStages)s API_AVAILABLE(macos(26.0))
+{
+    return handle_named(self, stage_of(s), b.name, "functionHandleWithBinaryFunction:stage:");
+}
+- (id<MTLRenderPipelineState>)newRenderPipelineStateWithBinaryFunctions:(MTL4RenderPipelineBinaryFunctionsDescriptor *)b
+                                                                 error:(NSError **)error API_AVAILABLE(macos(26.0))
+{
+    MTLRenderPipelineFunctionsDescriptor *fd = [MTLRenderPipelineFunctionsDescriptor new];
+    fd.vertexAdditionalBinaryFunctions = NVGMTL4BinaryUnderlying(b.vertexAdditionalBinaryFunctions);
+    fd.fragmentAdditionalBinaryFunctions = NVGMTL4BinaryUnderlying(b.fragmentAdditionalBinaryFunctions);
+    return [self newRenderPipelineStateWithAdditionalBinaryFunctions:fd error:error];
 }
 - (id<MTLVisibleFunctionTable>)newVisibleFunctionTableWithDescriptor:(MTLVisibleFunctionTableDescriptor *)d stage:(MTLRenderStages)s
 {

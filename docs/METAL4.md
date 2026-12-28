@@ -23,12 +23,18 @@ antes que la señal de otra cola no bloquea.
 ## No hecho (el command buffer acaba en error)
 
 Codificador de machine learning, funciones binarias,
-`dispatchThreadsWithIndirectBuffer`, mapas de color lógicos, imageblocks en cómputo. Mapeos dispersos: no existen
+`dispatchThreadsWithIndirectBuffer`, mapas de color lógicos. Mapeos dispersos: no existen
 tampoco en la ruta Metal 3.
 
 ## Ray tracing (28-dic)
 
 Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Sin movimiento ni datos por primitiva, igual que Metal 3. Compila; sin probar en la GPU (`tools/nvgmetal_metal4rt`).
+
+## Funciones binarias y copias de tensores (28-dic)
+
+- Funciones binarias (cómputo, vértice y fragmento): se enlazan como las demás, igual que en Metal 3; handles por función o por nombre. De tile, object y mesh se rechazan.
+- `copyFromTensor:` en la GPU. El imageblock de cómputo sigue al tamaño del threadgroup, como en Metal 3.
+- Compila; sin probar en la GPU (`tools/nvgmetal_metal4x`).
 
 ## Falta
 
