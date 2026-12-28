@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # What NVIDIA's Smooth Motion layer (libnvidia-present.so, VK_LAYER_NV_present) uses of CUDA: the functions it imports
 # from libcuda, listed in tools/tanda/testdata/70-cuda/present-cuda.txt. Host test, no GPU:
 # - phase i of rt_probe (native/inproc/rt_probe_cuda_img.h) looks up and calls every function of the list;

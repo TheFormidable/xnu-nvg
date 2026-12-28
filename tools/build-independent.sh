@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Prepare pinned dependencies and build the independent xnu-nvg stack on Intel macOS.
 # No tests, GPU execution, kext installation, boot-args changes, or EFI/USB writes.
 set -euo pipefail
@@ -262,6 +262,8 @@ fi
 for lib in libEGL_nvidia libnvidia-eglcore libnvidia-glvkspirv libnvidia-ml; do
   [ -r "$DRIVER_DIR/$lib.so.$DRIVER_VERSION" ] || die "required vendor library missing: $DRIVER_DIR/$lib.so.$DRIVER_VERSION"
 done
+# DLSS comes from NVIDIA's own repository, not from the .run; optional (without it the package simply has no DLSS)
+bash "$ROOT/tools/dlss.sh" "$DRIVER_DIR" || { [ $? = 1 ] || die "tools/dlss.sh: fichero inesperado"; echo "AVISO: se compila sin DLSS"; }
 python3 "$ROOT/kernel/k1/gen_firmware_profile.py" --version "$DRIVER_VERSION" --firmware-dir "$DRIVER_DIR/firmware" --validate-only \
   || die "firmware profile is missing or does not match NVIDIA $DRIVER_VERSION"
 

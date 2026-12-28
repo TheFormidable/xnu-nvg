@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: PCI devices (linux/pci.h). src/ukc_pci.c. A ukc pci_dev is always NVGRM's GPU (or a device NVGRM found with
  * nvxnu_kpi_pci_find): ukc_pci_dev_wrap is the join point U2 uses in nvidia_dev_get_pci_info (K-UVM §7). */
 #ifndef UKC_PCI_H

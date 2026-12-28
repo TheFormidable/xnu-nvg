@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L
 /* Host test of nvg_sync (package "sincronización") on Mesa lavapipe through the Khronos loader (the test's choice;
  * NVGMetal takes the driver's vkGetInstanceProcAddr). Run under the validation layer with synchronization validation

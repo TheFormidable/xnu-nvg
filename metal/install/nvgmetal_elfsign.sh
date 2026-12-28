@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # B2 (AMFI on): give each ELF of a packed NVGMetal bundle's vendor closure a signed Mach-O twin, <name>.nvgx, whose
 # __TEXT,__nvg_elf section is that ELF byte for byte. The loader (native/inproc/nvg_loader.c wrapper_open) registers the
 # twin's signature with the kernel and maps the module's code from it, so no anonymous page is ever made executable

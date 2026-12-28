@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures (nvg_texture.h, nvg_texture_ext.h): MTLTexture over the driver's VkImage.
  *
  *  - Formats and refusals come from nvg_texture_fmt (the generated table measured on the RTX 5050 and the F0 rules):

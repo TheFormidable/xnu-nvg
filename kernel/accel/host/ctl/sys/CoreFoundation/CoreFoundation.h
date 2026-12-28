@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test only (host/ctl): the part of CoreFoundation nvga_ctl uses, over the fake objects of fake_mac.c. */
 #ifndef NVGA_FAKE_CF_H
 #define NVGA_FAKE_CF_H

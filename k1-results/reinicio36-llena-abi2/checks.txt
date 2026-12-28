@@ -1,0 +1,13 @@
+sola-metal-render metal-render: 32 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+sola-metal-texturas metal-texturas: 21 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+sola-metal-tile metal-tile: 40 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+sola-sin-freno-metal-render metal-render: 15 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 37 sin memoria o rechazadas, 0 otros fallos
+sola-sin-freno-metal-texturas metal-texturas: 23 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+sola-sin-freno-metal-tile metal-tile: 10 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas metal-render: 33 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 25 sin memoria o rechazadas, 7 otros fallos
+juntas metal-texturas: 34 bien, 0 con datos erróneos, 2 caídas, 0 colgadas, 21 sin memoria o rechazadas, 0 otros fallos
+juntas metal-tile: 0 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+juntas-sin-freno metal-render: 7 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 40 sin memoria o rechazadas, 5 otros fallos
+juntas-sin-freno metal-texturas: 10 bien, 0 con datos erróneos, 2 caídas, 0 colgadas, 35 sin memoria o rechazadas, 0 otros fallos
+juntas-sin-freno metal-tile: 1 bien, 0 con datos erróneos, 0 caídas, 0 colgadas, 0 sin memoria o rechazadas, 0 otros fallos
+CHECK FAIL DURA vram-llena — otro fallo metal-render (juntas 7); caída metal-texturas (juntas 2); otro fallo metal-render (juntas-sin-freno 5); caída metal-texturas (juntas-sin-freno 2);

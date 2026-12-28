@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core synchronization and time (NVGMetal package "sincronización"): MTLEvent, MTLSharedEvent, MTLFence, GPU and
  * kernel times of command buffers, sampleTimestamps and the timestamp counter set. Design: metal/docs/02 §8; the queue
  * side (parts, holds, watcher, timestamp queries) is nvg_queue.h.

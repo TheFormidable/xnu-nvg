@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/tanda/61-gl-respaldo.sh RESULTS_DIR: G3, the GL fallback (Apple's GL over NVGMetal), measured. No sudo, no window.
 # Quick: gl_bench (tools/tanda/gl_bench.c) runs once on Apple's GL (NVGGL_APPLE=1): the fallback draws right (NVIDIA's GL
 # is 60-gl's). NVG_TANDA_LARGA=1 also measures: NVIDIA's, Apple's with d6b8559's three switches off (all and each), and

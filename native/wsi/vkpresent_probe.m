@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * vkpresent_probe: Smooth Motion on the GPU without installing anything, through the Khronos loader. A FIFO swapchain on
  * a CAMetalLayer (in a window with -w); each frame clears to a new colour at a fixed app rate. With NVIDIA's layer on,

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core: NGX (DLSS) on an NVGMetal device, the GPU half of the MetalFX -> NGX bridge (metal/docs/13). nvg_mfx.h
  * decides what a MetalFX descriptor and each encode become; this file runs it: NVIDIA's own NGX core and DLSS snippets,
  * reached through xnu-nvg's guest module libnvg_ngx_probe.so (API v3, native/ngx/v2/nvg_ngx_probe.h) in the process's one

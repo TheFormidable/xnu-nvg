@@ -102,20 +102,11 @@ Duplicados y planos por superficie: `nvmtl_fence_hold` de la referencia (16 supe
 Las negativas del kernel en los holds (`LIMIT`, `NO_SURFACE`…) se cuentan en `nvg_present_stats` y se registran una vez
 por tipo; el frame se dibuja igual. `MOVED` en `DIRTY` marca las texturas de ese plano como `stale` (hay que rehacerlas).
 
-## Qué falta por validar en GPU (nada de esto se ha ejecutado en la tarjeta)
+## Estado en GPU
 
-1. Que bajo NVGRM el `SURF_GRANT` de NVGA y el DUP de vfd den una memoria que el ICD importe (vfd lo registra como heap
-   físico del tamaño concedido). En la referencia esta ruta ya funcionó (Stage 145).
-2. Que el `rowPitch` LINEAR del driver coincida con el `bytesPerRow` de las IOSurfaces de `CAMetalLayer` (o el
-   modificador lineal explícito de `VK_EXT_image_drm_format_modifier`).
-3. Que `CAMetalLayer` acepte NVGMTLDevice y cree sus drawables por `newTextureWithDescriptor:iosurface:plane:` (censo,
-   doc 10 §3) y que WindowServer los componga.
-4. Holds v2: qué objeto exporta el ICD para un timeline (`vkGetSemaphoreFdKHR` OPAQUE_FD) y si es un
-   `NV_SEMAPHORE_SURFACE`; hoy vfd solo exporta heaps, así que `NVGA_HOLD_ARM_FD` queda pendiente de esa medida.
-5. Coherencia de CPU: un `IOSurfaceLock` tras escribir por GPU necesita el registro de NVGA como caché de dispositivo de
-   la IOSurface (hilo "Cachear IOSurface en NVGAccelerator").
+WindowServer compone sobre NVGMetal en la RTX 5050 a través de esta ruta. Debajo, la ruta de copia por CPU y la sonda.
 
-### Ruta P3: copia por CPU (sin NVGA)
+## Ruta P3: copia por CPU (sin NVGA)
 
 Tercer escalón de la textura IOSurface: import exacto (P1) → copia con buffer importado (P2) → P3. P3 no pide nada a NVGA:
 la imagen es memoria propia del dispositivo y el plano se alcanza con el lock de la IOSurface
@@ -150,7 +141,7 @@ capa, una muestra, texel plano de `bytes_per_element` igual al del plano, ancho�
   otro proceso entre un command buffer que escribe y el fin de su copia de salida se pisa; dos copias por frame de 8 MB a
   1080p BGRA (la ruta lenta, nunca la predeterminada si P1 o P2 sirven).
 
-### Sonda `nvgmetal_present`
+## Sonda `nvgmetal_present`
 
 `nvgmetal_present BUNDLE [NVGAccelerator] [--frames N] [--no-window]`, compilada por `build_macos.sh` con las demás
 (necesita `-framework AppKit`). Comprueba byte a byte: `surface-read` (la GPU ve lo que escribió la CPU),

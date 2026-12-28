@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host stand-in for the ukc_kpi_* functions ukc needs beyond nvxnu_kpi.h (src/ukc_internal.h), for the host tests.
 // Test-only; the XNU side is tramo U2 (kernel/docs/K-UVM-nvgrm.md). Built with the host libc, unlike the ukc objects.
 #define _GNU_SOURCE

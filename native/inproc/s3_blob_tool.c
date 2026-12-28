@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * nvg_s3_blob.c from the command line (host tests, and blobs for a GPU window built by the same code NVGMetal runs):
  *   s3_blob_tool build <ucode.nvuc> <x,y,z> <out.bin> [<748-byte state> | tg=<threadgroup bytes>]   (no state: nvg_s3_state_compute)
  *   s3_blob_tool pack <ucode.nvuc> <x,y,z> <out.bin> [state=<file>] [w=<off>:<value> ...] [any]

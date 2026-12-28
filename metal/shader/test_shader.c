@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* CPU test of nvg_shader (Linux, the unmodified 620.70.06 libraries, no GPU): NVGMetal's shader compiler run as a
  * render pipeline runs it, up to the NVuc (no Vulkan), its GLVC and NVuc written for metal/shader/check_shader.sh to
  * compare with the cloud's command chain (air2nvvm --glvc, glvc_state_tool, probe_stages3) and with the NVuc of the

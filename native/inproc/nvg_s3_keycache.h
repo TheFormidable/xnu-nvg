@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Persistent cache of S3 donated keys (Isaac, 2026-12-04 05:28Z: option A is S3's production architecture, with a
  * persistent cache per interface, layout, GPU and driver version, and no repeated donations for equivalent

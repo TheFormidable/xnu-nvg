@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Host test of NVGA's display side (kext/nvga_present_core.c, A5) on the real nvga core: format mapping, which planes
  * get scan-out memory, the free order (NVGA's duplicate, nvgfb_forget, KAPI freeMemory) and its retry, flips with and

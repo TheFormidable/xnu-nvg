@@ -1,4 +1,4 @@
-; SPDX-License-Identifier: Apache-2.0
+; SPDX-License-Identifier: GPL-3.0-only
 ; NVGMetal: the sum of a visibility offset used more than once in a pass, when the result buffer is Private (no CPU view).
 ; Each thread adds one group's query results (ulong) into the result buffer (gen_vis_sum.sh). As Metal source:
 ;   kernel void nvg_vis_sum(device const ulong *src [[buffer(0)]], device ulong *dst [[buffer(1)]],

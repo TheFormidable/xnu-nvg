@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host stand-in of metal/shader/builtin/nvg_vis_sum.ll (test_render.c, t_visibility): the same arguments through the
 // address table (set 0 binding 640) and the push words. buffer(0) ulong src[], buffer(1) ulong dst[],
 // buffer(2) uint desc[] = { n, then per group: dst index, first, count }; one thread per group.

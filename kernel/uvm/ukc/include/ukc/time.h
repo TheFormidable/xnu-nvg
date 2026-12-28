@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: time (linux/jiffies.h, ktime.h, timekeeping.h, delay.h, timer.h). src/ukc_time.c.
  * jiffies count from nvxnu_kpi_uptime_ns at HZ = 1000; ktime_get and ktime_get_raw are the same monotonic uptime
  * (XNU has no NTP slew on mach_absolute_time). Timers are kept by ukc itself, as Linux's timer wheel: arming and

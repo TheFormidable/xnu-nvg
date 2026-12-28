@@ -13,7 +13,7 @@
  * allocateDevice opens the GPU (the RM brings it up, GSP included, on the first open), so it runs on a thread of its
  * own, never in IOService::start or kmod start. Boot-arg nvgd_console=0 turns it off.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "nvidia-modeset-os-interface.h"
 #include "nvkms-kapi.h"

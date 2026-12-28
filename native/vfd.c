@@ -49,7 +49,12 @@ void nvg_vfd_note_flush(const char *why){nvg_note_flush(why);}
 #define DISCOVERY_MAP_N(r) (DISCOVERY_SUBRES_MAX+(r)->heaps_hw)
 #define NVG_HEAP_MAP_KIND 0xffffffffu
 struct discovery_subres {uint32_t guest,native,cls,bar1;unsigned map_target,claimed,updated,guest_flags,device_ok,via_device;uint64_t fixed,whole;struct nvg_persistent_map map;uint32_t zbc_first[3],zbc_last[3],zbc_known;};
-struct discovery_heap_extra {uint32_t handle,owner,bound_memory,va;int virt,sparse,osdesc,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,bound_phys,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
+struct discovery_heap_extra {uint32_t handle,owner,bound_memory,va;int virt,sparse,osdesc,sysmem,gl_image,gl_mapped,gl_sparse;uint64_t imported,gl_va,size,offset,bound_offset,bound_size,bound_phys,osdesc_va,gl_map_offset;struct discovery_subres mapping;};
+/* A GPU mapping of system memory snoops the CPU caches (NVOS46_FLAGS_CACHE_SNOOP, bit 4). The ICD maps sparse binds with
+ * PAGE_KIND_VIRTUAL alone (flags 0x8), so an image the VRAM gate put in system memory was written past the cache and
+ * later evictions of the pages' old lines landed on top: 64-byte runs of wrong colour and depth with the card full
+ * (llena.sh, reinicio36, 26-dic). */
+static uint32_t dma_flags_for(const struct discovery_heap_extra *phys,uint32_t flags){return phys->sysmem?flags|0x10u:flags;}
 #define DISCOVERY_CHANNEL_MAX 4096
 #define DISCOVERY_ENGINE_MAX 32
 #define DISCOVERY_SEM_MAX 4096

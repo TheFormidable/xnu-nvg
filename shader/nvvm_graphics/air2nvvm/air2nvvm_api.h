@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * air2nvvm as a library: what NVGMetal links so that a Metal function's AIR becomes, in its own process, the GLVC
  * NVIDIA's compiler takes (native/inproc/nvg_s3_compile.h), with no command, no file and no SPIR-V. The translation is
@@ -87,9 +87,11 @@ char *air2nvvm_vertex_attributes(const void *air, size_t air_len, const char *na
 /* MTLLinkedFunctions' functions / privateFunctions: the definitions in mods[0..n) (each a function's AIR, any form
  * air2nvvm_translate reads) that the module defining `entry` calls are linked into it (LLVM Linker, only what is
  * needed; their stage metadata is dropped). *out: the linked module as bitcode, malloc'd (the caller frees it), to
- * translate as the function's AIR. On AIR2NVVM_REFUSED, *error (malloc'd) says why. */
-int air2nvvm_link(const void *air, size_t air_len, const char *entry, const void *const *mods, const size_t *lens, int n,
-                  uint8_t **out, size_t *out_len, char **error);
+ * translate as the function's AIR. names (NULL, or n entries that may each be NULL): the name the callers of mods[i]'s
+ * visible function use, when it is not the one in its AIR (MTLFunctionDescriptor.specializedName). On
+ * AIR2NVVM_REFUSED, *error (malloc'd) says why. */
+int air2nvvm_link(const void *air, size_t air_len, const char *entry, const void *const *mods, const size_t *lens,
+                  const char *const *names, int n, uint8_t **out, size_t *out_len, char **error);
 
 #ifdef __cplusplus
 }

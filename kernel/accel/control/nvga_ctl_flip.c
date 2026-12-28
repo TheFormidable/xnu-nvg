@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * nvga_ctl flip [frames] [BGRA|RGhA|rgb10a2:XXXX] (A5, 2508c38b:docs/historico/diseno/NVGA-A5-pantalla.md §9; formats P8): IOSurfaces on screen through NVGAccelerator's display side
  * and NVGFramebuffer's flips, without WindowServer's transactions and without Metal. Included by nvga_ctl.c (one

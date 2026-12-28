@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Every RM escape native/nvrm_backend.c sends through selector 1, with the struct it sends, must pass the adapter
  * allowlist (rmt_escape_entry), or the switch of nvrm_backend.c to the adapter would refuse a call that works

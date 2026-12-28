@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host tests for nvg_metallib: a synthetic container built here, malformed variants, a universal wrapper, and,
  * when paths are given on the command line, real libraries (printed, not checked against fixed counts). */
 #include "nvg_metallib.h"

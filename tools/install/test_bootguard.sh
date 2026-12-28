@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of xnvg-bootguard.sh with shims (nvram, pgrep, ioreg, sysctl, stat, shutdown, sleep): no root, no Mac.
 set -u
 H=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

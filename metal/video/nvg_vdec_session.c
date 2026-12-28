@@ -1,4 +1,4 @@
-/* NVGVideo: the Vulkan video session: buffers, images, session parameters. Apache-2.0. */
+/* NVGVideo: the Vulkan video session: buffers, images, session parameters. GPL-3.0-only. */
 #define _GNU_SOURCE
 #include "nvg_vdec_priv.h"
 

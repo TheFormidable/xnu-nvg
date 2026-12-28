@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """Host test of gen_dispatch.py: parsing, the map, and the refusals on headers that are not the expected shape."""
 import json
 import pathlib

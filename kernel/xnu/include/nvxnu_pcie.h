@@ -1,7 +1,7 @@
 /*
  * nvxnu_pcie.h: PCIe facts NVGRM reads from the card and what to do about them, as pure logic (no kernel call), so
  * host/test_pcie.c runs the same code as the kext.
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Written from the PCI Express Base Specification (Link Capabilities / Control / Status, Device Capabilities, ASPM
  * L1 exit latency, 7.5.3) and PCI 6.2.5.1 (BAR sizing). Reference for the behaviour: the reference driver's NVRM (nvrm_aspm.h,

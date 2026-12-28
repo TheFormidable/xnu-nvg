@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core heaps (MTLHeap), package "texturas". A heap is one range of device memory from the device's allocator (a
  * dedicated VkDeviceMemory above 4 MiB); its textures and buffers are bound inside it.
  *  - Automatic heaps place each resource themselves (first fit at the driver's alignment) and take its range back once

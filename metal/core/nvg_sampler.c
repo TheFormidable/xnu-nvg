@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures package: samplers (MTLSamplerState). MTLSamplerDescriptor is translated here, so the rules are
  * tested on the host; equal descriptors share one VkSampler (counted), released once the GPU is done with it. A mode
  * the device was not created with (anisotropy, mirror-clamp-to-edge, min/max reduction) is refused with the reason,
@@ -114,6 +114,7 @@ static int create(struct nvg_device *d, const VkSamplerCreateInfo *ci, uint32_t 
 
 int nvg_sampler_create(struct nvg_device *d, const VkSamplerCreateInfo *ci, struct nvg_sampler **out)
 {
+    if (!d) { *out = NULL; return -1; }
     NVG_GATE(d);
     return create(d, ci, 0, out);
 }

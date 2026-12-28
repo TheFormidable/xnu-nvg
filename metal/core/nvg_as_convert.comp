@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // nvg_rt: Metal's instance descriptors and packed 4x3 matrices to Vulkan's layouts, on the GPU, when the build executes
 // (the descriptors may be Private or written by earlier GPU work). Regenerate nvg_as_convert_spv.h with:
 //   glslangValidator -V --target-env vulkan1.2 --vn nvg_as_convert_spv -o nvg_as_convert_spv.h nvg_as_convert.comp

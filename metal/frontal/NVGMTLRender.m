@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "render": render pipelines, depth-stencil state, render passes and the render encoder
  * (NVGMTLRender.h). The work is nvg-core's nvg_render (metal/core/nvg_render.h); the shaders are compiled by
  * nvg_shader_render_pipeline (AIR -> NVVM -> S3) against the integrator's graphics layout. What NVGMetal cannot do fails
@@ -63,9 +63,9 @@ struct render_src {
     struct nvg_shader *shader;
     struct nvg_s3_ctx *s3;
     struct nvg_s3_id layout_id;
-    const void *vair; size_t vair_len; char ventry[256]; char *vfc;
-    const void *fair; size_t fair_len; char fentry[256]; char *ffc;
-    const void *oair; size_t oair_len; char oentry[256]; char *ofc;   /* a mesh pipeline's object function (M11), or none */
+    const void *vair; size_t vair_len; char *ventry; char *vfc;
+    const void *fair; size_t fair_len; char *fentry; char *ffc;
+    const void *oair; size_t oair_len; char *oentry; char *ofc;   /* a mesh pipeline's object function (M11), or none */
     uint32_t vfmt[31];   /* the vertex descriptor's formats by attribute index (tessellated pipelines: the pass-through stages' input types) */
 };
 
@@ -173,6 +173,7 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
 - (void)dealloc
 {
     nvg_render_pipeline_destroy(_device.core, _p);   /* its VkPipelines go once the GPU is done with them */
+    free(_src.ventry); free(_src.fentry); free(_src.oentry);   /* the entry names, any length */
     free(_src.vfc); free(_src.ffc); free(_src.ofc);
 }
 - (struct nvg_render_pipeline *)core { return _p; }
@@ -314,12 +315,14 @@ static NVGMTLRenderPipelineState *make_render_exact(NVGMTLDevice *device, MTLRen
     k->vair = vf.air.bytes; k->vair_len = vf.air.length;
     if (ff) { k->fair = ff.air.bytes; k->fair_len = ff.air.length; }
     else { k->fair = nvg_no_fragment_air; k->fair_len = sizeof nvg_no_fragment_air; }
-    snprintf(k->ventry, sizeof k->ventry, "%s", vf.name.UTF8String);
-    snprintf(k->fentry, sizeof k->fentry, "%s", ff ? ff.name.UTF8String : NVG_NO_FRAGMENT_ENTRY);
+    if (!(k->ventry = strdup(vf.name.UTF8String)) || !(k->fentry = strdup(ff ? ff.name.UTF8String : NVG_NO_FRAGMENT_ENTRY))) {
+        if (error) *error = pipe_error(label, @"no memory"); return nil;
+    }
     if ((vf.fcArgument && !(k->vfc = strdup(vf.fcArgument.UTF8String))) || (ff.fcArgument && !(k->ffc = strdup(ff.fcArgument.UTF8String)))) {
         if (error) *error = pipe_error(label, @"no memory"); return nil;
     }
     const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
+    if (!device.core) { if (error) *error = pipe_error(label, @"no GPU device (see the NVGMetal lines of the log)"); return nil; }
     if (!nvg_render_layout(device.core, sets, &push)) { if (error) *error = pipe_error(label, @"the device has no graphics layout"); return nil; }
     nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
     /* framebuffer fetch: the fragment function's [[color(n)]] reads and the texture slots its copies are bound at */
@@ -534,15 +537,16 @@ static NVGMTLRenderPipelineState *make_mesh(NVGMTLDevice *device, MTLMeshRenderP
     struct render_src *k = &p->_src;
     if (of) {
         k->oair = of.air.bytes; k->oair_len = of.air.length;
-        snprintf(k->oentry, sizeof k->oentry, "%s", of.name.UTF8String);
+        if (!(k->oentry = strdup(of.name.UTF8String))) { if (error) *error = pipe_error(label, @"no memory"); return nil; }
         if (of.fcArgument && !(k->ofc = strdup(of.fcArgument.UTF8String))) { if (error) *error = pipe_error(label, @"no memory"); return nil; }
     }
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->vair = mf.air.bytes; k->vair_len = mf.air.length;
     if (ff) { k->fair = ff.air.bytes; k->fair_len = ff.air.length; }
     else { k->fair = nvg_no_fragment_air; k->fair_len = sizeof nvg_no_fragment_air; }
-    snprintf(k->ventry, sizeof k->ventry, "%s", mf.name.UTF8String);
-    snprintf(k->fentry, sizeof k->fentry, "%s", ff ? ff.name.UTF8String : NVG_NO_FRAGMENT_ENTRY);
+    if (!(k->ventry = strdup(mf.name.UTF8String)) || !(k->fentry = strdup(ff ? ff.name.UTF8String : NVG_NO_FRAGMENT_ENTRY))) {
+        if (error) *error = pipe_error(label, @"no memory"); return nil;
+    }
     if ((mf.fcArgument && !(k->vfc = strdup(mf.fcArgument.UTF8String))) || (ff.fcArgument && !(k->ffc = strdup(ff.fcArgument.UTF8String)))) {
         if (error) *error = pipe_error(label, @"no memory"); return nil;
     }

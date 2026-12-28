@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of the toolkit tree's CUDA compiler driver (bin/nvg-cuda-clang++ and bin/nvcc): what it hands to clang.
 # No clang, CUDA or GPU needed: clang, uname and xcrun are stand-ins that record what they were asked. Linux and macOS.
 set -uo pipefail

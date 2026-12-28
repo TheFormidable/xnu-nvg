@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Surfaces whose pages could not be wired for writing. The copy engine's host registration asks for read and write, and
 // XNU refuses it inside a wiring for reading only ("prepared read only" with a backtrace, up to ~2600 times a minute,
 // reinicio16c and 17). The copy therefore wires for both (nvga_wire_for_copy) and only memory that really is read only

@@ -14,7 +14,7 @@
  * The probe/remove/suspend/resume hooks are plain functions; nvxnu_device.c calls nvxnu_modeset_probe after
  * rm_notify_gpu_addition and nvxnu_modeset_remove at the start of remove, where nv-pci.c calls them.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "os-interface.h"
 #include "nv.h"

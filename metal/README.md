@@ -32,4 +32,4 @@ Ways in and out of the bundle: [install/README.md](install/README.md). Boot swit
 
 Host tests: `bash native/tests/test_rmt_table.sh`, `python3 -I metal/caps/check_caps.py` and `sh metal/core/test_core.sh` and `sh metal/video/test_video.sh` (Linux and macOS; the latter needs ffmpeg). The behaviour specification of the frontal is `docs/spec/spi-census.md`.
 
-New code here is Apache-2.0. `reuse-own/` and code under other licences keep their own notices.
+New code here is GPL-3.0-only. `reuse-own/` and code under other licences keep their own notices.

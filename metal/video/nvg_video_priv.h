@@ -1,4 +1,4 @@
-/* NVGVideo internals shared by the decode (nvg_video.c) and encode (nvg_venc.c) backends. Apache-2.0. */
+/* NVGVideo internals shared by the decode (nvg_video.c) and encode (nvg_venc.c) backends. GPL-3.0-only. */
 #ifndef NVG_VIDEO_PRIV_H
 #define NVG_VIDEO_PRIV_H
 #include <pthread.h>

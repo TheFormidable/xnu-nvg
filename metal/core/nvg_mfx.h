@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core: the MetalFX -> NGX bridge of NVGMetal, as pure translation (2508c38b:docs/historico/diseno/13-puente-metalfx-ngx.md).
  *
  * MetalFX (macOS 26 SDK) creates its effects from descriptors and runs them with its own shaders through the public
@@ -16,7 +16,7 @@
  * conventions this file cannot know from headers (jitter sign, matrix use by DLSS-G) stay unvalidated until the card
  * shows them (caps.conventions_validated). Until then every plan is NVG_PENDING: complete, inspectable, and off.
  *
- * NGX values below are those of NVIDIA's DLSS SDK (MIT, nvsdk_ngx_defs.h / nvsdk_ngx_defs_dlssd.h), the ones the
+ * NGX values below are those of NVIDIA's DLSS SDK (nvsdk_ngx_defs.h / nvsdk_ngx_defs_dlssd.h, NVIDIA's proprietary licence), the ones the
  * validated probe passes (native/ngx/v2/nvg_ngx_probe.cpp). Pure C11, no Vulkan, NGX or Objective-C dependency. */
 #ifndef NVG_MFX_H
 #define NVG_MFX_H

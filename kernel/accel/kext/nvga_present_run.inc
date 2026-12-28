@@ -316,12 +316,20 @@ void ps_run(void)
         IOLockUnlock(g_ps.lock);
         if (parked)
             g_ps.timer->setTimeoutMS(PS_FORGET_RETRY_MS);
-        else
-            for (uint32_t h = 0; h < NVGA_MAX_HEADS; h++)
-                if (g_ps.flight_ns[h] && !g_ps.flight_cancelled[h]) {   // 0.5.10: looked at for the cancel
-                    g_ps.timer->setTimeoutMS(PS_FLIP_CANCEL_MS / 4);
-                    break;
-                }
+        else {
+            bool flying = false, queued = false;
+            for (uint32_t h = 0; h < NVGA_MAX_HEADS && !flying; h++)
+                flying = g_ps.flight_ns[h] && !g_ps.flight_cancelled[h];   // 0.5.10: looked at for the cancel
+            IOLockLock(g_ps.lock);
+            for (unsigned i = 0; i < PS_PIPES && !flying && !queued; i++)
+                for (unsigned j = 0; g_ps.pipes[i] && j < PS_RECS && !queued; j++)
+                    queued = g_ps.pipes[i]->recs[j].state == REC_QUEUED;
+            IOLockUnlock(g_ps.lock);
+            if (flying)
+                g_ps.timer->setTimeoutMS(PS_FLIP_CANCEL_MS / 4);
+            else if (queued)   // a flip whose done was lost: the core says so after NVGA_PRESENT_STALL_NS
+                g_ps.timer->setTimeoutMS(500);
+        }
     }
 }
 

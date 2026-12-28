@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal: everything the device needs, opened together (nvg_frontal.h). */
 #include "nvg_frontal.h"
 #include <stdio.h>
@@ -19,7 +19,10 @@
 #include "../../native/nvg_note.h"   /* notes never block on a full stderr pipe */
 
 /* NGX for MetalFX (metal/docs/13): only in a process that has MetalFX loaded (it is linked by the apps that use it) and
- * is not the compositor. Its device extensions make the driver load its CUDA module, which no other process needs. */
+ * is not the compositor. Its device extensions make the driver load its CUDA module, which no other process needs.
+ * The extensions can only be asked for with the device; NGX itself starts at the first use of DLSS (nvg_frontal_ngx):
+ * system frameworks load MetalFX into processes that never call it (DockHelper), and NGX's init cost them 1.7 s and
+ * 100 MB (the first right click on a Dock icon). */
 static char ngx_why[256] = "not asked";
 const char *nvg_frontal_ngx_why(void) { return ngx_why; }
 static int ngx_wanted(void)
@@ -51,8 +54,9 @@ static struct nvg_ngx *ngx_load(void *runtime)
     if (!n) snprintf(ngx_why, sizeof ngx_why, "%s", why);
     return n;
 }
-static void ngx_start(struct nvg_frontal *f, struct nvg_ngx *n, PFN_vkGetInstanceProcAddr gipa)
+static void ngx_start(struct nvg_frontal *f)
 {
+    struct nvg_ngx *n = f->ngx;
     const char *(*dir)(void) = (const char *(*)(void))nvg_frontal_runtime_symbol(f->runtime, "nvg_backend_driver_dir_v1");
     const char *snip = dir ? dir() : NULL;
     char app[1024] = "";
@@ -62,8 +66,8 @@ static void ngx_start(struct nvg_frontal *f, struct nvg_ngx *n, PFN_vkGetInstanc
 #endif
     char why[200];
     if (!snip || !app[0]) snprintf(ngx_why, sizeof ngx_why, "no %s directory", snip ? "user cache" : "vendor");
-    else if (nvg_ngx_start(n, f->device, gipa, app, snip, why, sizeof why)) snprintf(ngx_why, sizeof ngx_why, "%s", why);
-    else { f->ngx = n; snprintf(ngx_why, sizeof ngx_why, "started"); }
+    else if (nvg_ngx_start(n, f->device, (PFN_vkGetInstanceProcAddr)f->ngx_gipa, app, snip, why, sizeof why)) snprintf(ngx_why, sizeof ngx_why, "%s", why);
+    else snprintf(ngx_why, sizeof ngx_why, "started");
 }
 
 /* M33: the main bundle's Info.plist says the process is a game (LSSupportsGameMode or a games category) */
@@ -196,10 +200,15 @@ static int frontal_open_here(const char *app, const char *templates, const char 
         f->device = nvg_device_create(&di, why, why_len);
     }
     if (!f->device) { nvg_ngx_free(ngx); goto fail; }
-    if (ngx && nvg_device_caps(f->device)->ngx) ngx_start(f, ngx, gipa);
-    else if (ngx) snprintf(ngx_why, sizeof ngx_why, "%s", ngx_dropped ? "the device could not be made with NGX's extensions"
-                                                              : "the driver lacks one of NGX's device extensions");
-    if (ngx && !f->ngx) nvg_ngx_free(ngx);
+    if (ngx && nvg_device_caps(f->device)->ngx) {
+        f->ngx = ngx;
+        f->ngx_gipa = (void *)gipa;
+        snprintf(ngx_why, sizeof ngx_why, "not started: DLSS not used yet");
+    } else if (ngx) {
+        snprintf(ngx_why, sizeof ngx_why, "%s", ngx_dropped ? "the device could not be made with NGX's extensions"
+                                                            : "the driver lacks one of NGX's device extensions");
+        nvg_ngx_free(ngx);
+    }
     const struct nvg_device_caps *caps = nvg_device_caps(f->device);
     if (!caps->pipeline_binary) { snprintf(why, why_len, "the driver offers no VK_KHR_pipeline_binary (S3 is the only shader path)"); goto fail; }
     if (!(f->compiler = nvg_s3_compiler_create((nvg_s3_lookup_fn)lk, (nvg_s3_getif_fn)gi))) {
@@ -290,6 +299,36 @@ int nvg_frontal_open(const char *app, const char *templates, const char *dp_temp
     return frontal_open_here(app, templates, dp_templates, key_cache, compute_layout, graphics_layout, f, why, why_len);
 }
 
+/* NGX's state is one per process; this also keeps its start and a device rebuild apart */
+static pthread_mutex_t ngx_mu = PTHREAD_MUTEX_INITIALIZER;
+static void *ngx_start_thread(void *p) { ngx_start(p); return NULL; }
+int nvg_frontal_ngx_offered(const struct nvg_frontal *f) { return f && f->ngx && !f->ngx_failed; }
+struct nvg_ngx *nvg_frontal_ngx(struct nvg_frontal *f)
+{
+    struct nvg_ngx *n = NULL;
+    if (!f) return NULL;
+    pthread_mutex_lock(&ngx_mu);
+    if (f->ngx && !f->ngx_failed && f->device) {
+        if (!nvg_ngx_started(f->ngx) && !nvg_device_lost(f->device)) {
+            int run = 0;
+#ifdef __APPLE__
+            pthread_attr_t at;
+            pthread_t t;
+            if (pthread_get_stacksize_np(pthread_self()) < NVG_FRONTAL_STACK && !pthread_attr_init(&at)) {   /* runs deep */
+                run = !pthread_attr_setstacksize(&at, NVG_FRONTAL_STACK) && !pthread_create(&t, &at, ngx_start_thread, f);
+                pthread_attr_destroy(&at);
+                if (run) pthread_join(t, NULL);
+            }
+#endif
+            if (!run) ngx_start(f);
+            if (!nvg_ngx_started(f->ngx)) f->ngx_failed = 1;   /* once: nvg_frontal_ngx_why says why */
+        }
+        if (nvg_ngx_started(f->ngx)) n = f->ngx;
+    }
+    pthread_mutex_unlock(&ngx_mu);
+    return n;
+}
+
 int nvg_frontal_recover_check(struct nvg_frontal *f, char *why, size_t why_len)
 {
     snprintf(why, why_len, "ok");
@@ -298,7 +337,7 @@ int nvg_frontal_recover_check(struct nvg_frontal *f, char *why, size_t why_len)
     return nvg_device_rebuild_check(f->device, why, why_len);
 }
 
-int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len)
+static int recover_locked(struct nvg_frontal *f, char *why, size_t why_len)
 {
     snprintf(why, why_len, "ok");
     if (!f || !f->device || !nvg_device_lost(f->device)) return 1;
@@ -311,6 +350,14 @@ int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len)
         return -1;
     }
     return 0;
+}
+
+int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len)
+{
+    pthread_mutex_lock(&ngx_mu);
+    const int r = recover_locked(f, why, why_len);
+    pthread_mutex_unlock(&ngx_mu);
+    return r;
 }
 
 int nvg_frontal_park(struct nvg_frontal *f)

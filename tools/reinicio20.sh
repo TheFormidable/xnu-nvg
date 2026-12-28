@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/reinicio20.sh: on the Mac that has reinicio19 installed, build what reinicio20 changes and leave it in
 # build/reinicio20-usb for tools/reinicio20_instalar.sh. No sudo, no GPU, nothing is installed.
 #   new: NVGAccelerator and NVGFramebuffer (HDMI deadlock), NVGMetal (runtime included), NVGGL

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Real proprietary ICD preflight: dlopen, negotiate, create one VkInstance,
  * enumerate one physical NVIDIA RTX 5050. Never creates VkDevice or submits work.
  */

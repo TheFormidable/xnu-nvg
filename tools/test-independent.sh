@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host-only validation for the independent xnu-nvg build. Real ICD/GPU probes are opt-in.
 set -euo pipefail
 

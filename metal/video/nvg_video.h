@@ -2,7 +2,7 @@
  * behind the VideoToolbox decoder plugin (2508c38b:docs/historico/diseno/06-video-audio.md, option V1). One nvg_video per process (an instance, the
  * device with the decode queue); one nvg_vdec per decoder session. Samples go in as VideoToolbox gives them (length-prefixed
  * with avcC/hvcC extradata, or Annex B); frames come out in display order; pixels are read back as NV12/P010 planes.
- * Apache-2.0. */
+ * GPL-3.0-only. */
 #ifndef NVG_VIDEO_H
 #define NVG_VIDEO_H
 #include <stddef.h>

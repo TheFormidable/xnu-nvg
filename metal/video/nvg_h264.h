@@ -1,6 +1,6 @@
 /* NVGVideo: H.264 parameter sets and slice headers, parsed straight into the Khronos Std structures that
  * VK_KHR_video_decode_h264 consumes (vk_video/vulkan_video_codec_h264std*.h), plus the fields the DPB needs.
- * Field pictures (PAFF) are parsed but the picture layer refuses them with a reason (see nvg_video.h). Apache-2.0. */
+ * Field pictures (PAFF) are parsed but the picture layer refuses them with a reason (see nvg_video.h). GPL-3.0-only. */
 #ifndef NVG_H264_H
 #define NVG_H264_H
 #include <vk_video/vulkan_video_codec_h264std.h>

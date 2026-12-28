@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGAccelerator.kext (fase A3m, 2508c38b:docs/historico/diseno/NVGA-A3m-metal.md) on the Mac: build and check, without installing or loading.
 #
 #   kernel/accel/kext/build_kext.sh OGKM_TREE OUT_DIR
@@ -46,6 +46,16 @@ if [ -z "$IOFAM" ]; then
 fi
 for f in "$A/interop/iofam2-$IOFAM.json" "$X/gen/iofam2_$IOFAM.h" "$X/gen/iofam2_${IOFAM}_fields.h"; do
   [ -s "$f" ] || die "family layer $IOFAM: missing $f"
+done
+# The witnesses of the raw offsets (tools/gen_witness.py), where the table's build had its collections to take them from.
+# Witnesses are facts about offsets, so another build's serve a table that says the same slot for slot (24H241's with
+# 25G450's): the binary built for one then proves itself on the other.
+for w in "$X/gen/witness_$IOFAM.h" "$X"/gen/witness_*.h; do
+  [ -s "$w" ] || continue
+  B=${w##*/witness_}; B=${B%.h}
+  if [ "$B" = "$IOFAM" ] || python3 -I "$A/tools/compare_tables.py" "$A/interop/iofam2-$IOFAM.json" "$A/interop/iofam2-$B.json" --strict >/dev/null; then
+    CXX+=("-DNVGA_WITNESS_HEADER=\"gen/witness_$B.h\""); break
+  fi
 done
 CXX+=("-DNVGA_IOFAM_HEADER=\"gen/iofam2_$IOFAM.h\"" "-DNVGA_IOFAM_FIELDS_HEADER=\"gen/iofam2_${IOFAM}_fields.h\"" "-DNVGA_EXPECTED_RM_VERSION=\"$VER\"")
 say "family layer: $IOFAM"
@@ -111,6 +121,8 @@ xcrun nm -m "$E" > "$O/nm-m.txt"; xcrun nm -gU "$E" > "$O/nm-gU.txt"; xcrun nm -
 grep -q ' external _kmod_info$' "$O/nm-m.txt" && say "check kmod_info: present" || { say "check kmod_info: MISSING"; fail=1; }
 if grep -q -E '^___cxa_atexit$|^___dso_handle$' "$O/undefined.txt"; then say "check __cxa_atexit: REFERENCED"; fail=1
 else say "check __cxa_atexit: not referenced"; fi
+if python3 -I "$A/tools/check_data_addends.py" "$E" > "$O/addends.txt" 2>&1; then say "check data addends: $(tail -1 "$O/addends.txt")"
+else say "check data addends: FAIL (addends.txt): $(head -3 "$O/addends.txt" | tr '\n' ' ')"; fail=1; fi
 if kmutil libraries -p "$B" -a x86_64 --undef-symbols > "$O/libraries.txt" 2>&1; then
   say "check libraries (kmutil): $(wc -l < "$O/undefined.txt" | tr -d ' ') undefined, all resolved (libraries.txt)"
 else

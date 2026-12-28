@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_device.c, part: buffers. Included by nvg_device.c only, in this place: it shares that file's static helpers. */
 /* ---- buffers ------------------------------------------------------------------------------------------------------- */
 static uint32_t args_null_writes(struct nvg_device *d, VkDescriptorSet set, VkWriteDescriptorSet w[3],
@@ -72,6 +72,7 @@ int nvg_buffer_create_staging(struct nvg_device *d, uint64_t length, struct nvg_
 
 static int buffer_create(struct nvg_device *d, uint64_t length, uint32_t storage, int zero, struct nvg_buffer **out)
 {
+    if (!d) { *out = NULL; return -1; }   /* a lazy device that did not open */
     NVG_GATE(d);
     *out = NULL;
     if (!length || storage > NVG_STORAGE_PRIVATE) return -1;

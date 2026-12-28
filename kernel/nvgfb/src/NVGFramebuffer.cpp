@@ -2,7 +2,7 @@
  * NVGFramebuffer: IOFramebuffer over NVIDIA's NVKMS (official nvkms-kapi.h from the selected OGKM release). Phase: one display, its
  * native mode, a CPU-visible scanout buffer in VRAM, hotplug, DPMS, EDID to
  * IODisplay, hardware vblank, gamma (output LUT) and hardware cursor (nvgfb_gc). No acceleration (NVGAccelerator).
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * Every nvgfb_* call runs on the framebuffer's work loop (fGate). KAPI callbacks only count and schedule:
  *  - eventCallback: NVKMS worker thread, process context, NVKMS lock NOT held (NVGDisplay, 2026-12-04);

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * nvga_ctl ce [MiB]: the A4 copy-engine check of NVGAControl on the card (K1 boot with nvga=1), run as root. Default
  * 40 MiB: five 8 MiB staging chunks, three BAR1 windows. NVGAControl's SELFTEST_CE (nvga_selftest.h) brings up NVGA's

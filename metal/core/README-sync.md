@@ -86,13 +86,7 @@ Censo del 05-dic (25G342, solo CPU; archivo local del laboratorio anterior, cuya
   siguen protegidas además por los holds de NVGA (paquete de presentación): un lector no ve un cuadro a medias aunque
   la app no use eventos.
 
-## Falta validar en GPU
+## Sin medir
 
-- El puente de eventos compartidos y `commitAndWaitUntilSubmitted` (sonda `nvgmetal_sync`, sección apple) y luego con
-  WindowServer en F4.
-- Qué dominio de host da el ICD en macOS para la calibración y si coincide con `mach_absolute_time` (si no, la
-  desviación de `GPUStartTime` será la de la ventana de lectura).
-- Que el ICD exporte el timeline con `OPAQUE_FD` en el runtime invitado y qué objeto RM es (también lo necesita
-  presentación para `NVGA_HOLD_ARM_FD`).
-- El comportamiento de las retenciones con trabajo real (latencia de liberación desde el host y desde otra cola).
-- `timestampPeriod` y `timestampValidBits` reales de la familia de cola.
+- Latencia de liberación de las retenciones con trabajo real (desde el host y desde otra cola).
+- Si el dominio de reloj del ICD en macOS coincide con `mach_absolute_time` (`GPUStartTime`).

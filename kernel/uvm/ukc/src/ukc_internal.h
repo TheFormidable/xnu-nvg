@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc implementation side: the ukc headers (what nvidia-uvm sees) plus the KPI ukc runs on. */
 #ifndef UKC_INTERNAL_H
 #define UKC_INTERNAL_H

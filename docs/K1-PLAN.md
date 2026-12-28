@@ -1,6 +1,6 @@
-# K1: instalar, arrancar, probar y volver atrás (24-dic-2026)
+# K1: instalar, arrancar, probar y volver atrás (28-dic-2026)
 
-**K1** quiere decir arrancar desde un USB OpenCore separado: F12 → USB. Su EFI se monta como `/Volumes/EFI` (disk3s1). El disco interno y su EFI no se tocan, y para recuperar basta con arrancar sin el USB. Mientras Isaac no diga otra cosa, todo se hace desde el USB. El disco interno (B1/B4) está preparado en [B1-B4-INTERNO.md](B1-B4-INTERNO.md).
+**K1** quiere decir arrancar desde un USB OpenCore separado: F12 → USB. Su EFI se monta como `/Volumes/EFI` (disk3s1). El disco interno y su EFI no se tocan, y para recuperar basta con arrancar sin el USB. Es la vía de desarrollo. El arranque desde el disco interno (verificado el 25-dic) está en [B1-B4-INTERNO.md](B1-B4-INTERNO.md).
 
 Normas:
 - Reiniciar siempre desde el menú Apple, porque los apagados forzados dañan APFS.
@@ -8,20 +8,14 @@ Normas:
 - Isaac pega los comandos con `sudo`; la RC no tiene sudo.
 - Las pruebas en la GPU usan el cerrojo `~/xnu-nvg-work/.gpu-lock`: `mkdir` antes, escribir hilo y prueba en `owner`, y `rm -rf` al acabar. Nunca dos pruebas a la vez.
 
-**Arranque actual: reinicio35** (26-dic, candidato, `k1-results/reinicio35-post/`): NVIDIA 620.85.02, HDR y 10 bits, HiDPI apagado, `revcpu=0`; audio HDMI automático. Lo siguiente, en [PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md).
+Este documento es el arranque de desarrollo en Sequoia; para instalar como usuario, [INSTALAR.md](INSTALAR.md). El candidato de macOS 26 se instala con `tools/reinicio.sh` desde su rama ([PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md)).
 
 Para que pase la prueba de captura (A4), Terminal necesita permiso de Grabación de pantalla, que se da en Ajustes del Sistema → Privacidad y seguridad.
 
 ## 1. Preparar un arranque (en el Mac, sin sudo)
 
-Cada arranque tiene su carpeta `build/reinicioN-usb` en `~/xnu-nvg-work/wt-diario` y su `k1-results/reinicioN-prep/LEEME.md`. El LEEME lleva:
-- qué contiene y el sha256 de cada pieza;
-- los boot-args;
-- el comando único;
-- las pruebas tras el arranque;
-- la vuelta atrás.
-
-Compilar: README, sección 3. Firmar con B2: [B2-AMFI.md](B2-AMFI.md).
+Cada arranque tiene su carpeta `build/<nombre>-usb`. Se compila con `tools/reinicio.sh compilar` (ver su cabecera).
+Compilar a mano: README, sección 3. Firmar con B2: [B2-AMFI.md](B2-AMFI.md).
 
 ## 2. Instalar (Isaac, un comando)
 
@@ -45,7 +39,7 @@ Luego se reinicia desde el menú Apple y se elige el USB con F12.
 
 Boot-args: `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`. Los interruptores están en el README, sección 4.
 
-Variables de NVGMetal para todos los procesos, sin sudo: una línea `NOMBRE=valor` en `/Users/Shared/xnu-nvg/env.txt`, que se aplica tras cerrar sesión o reiniciar. Por ejemplo, `NVG_RECOVER=1` activa la recuperación tras Xid en WindowServer.
+Variables de NVGMetal para todos los procesos, sin sudo: una línea `NOMBRE=valor` en `/Users/Shared/xnu-nvg/env.txt`, que las apps toman al abrirse y WindowServer al reiniciar el Mac. Por ejemplo, `NVG_RECOVER=0` apaga la recuperación tras Xid.
 
 ## 3. Probar tras el arranque
 
@@ -67,12 +61,6 @@ cd ~/xnu-nvg-work/wt-diario && tools/tanda_final.sh pruebas </dev/null
 - Vulkan para apps: `sudo tools/vulkan-apps.sh --remove`.
 - Si no arranca: F12 y elegir el disco interno, que arranca como siempre. Desde allí se aplican las líneas de arriba.
 
-## Lo que un K1 aún no prueba
+## Lo que este equipo no permite probar
 
-- Multi-monitor o multi-GPU.
-- DSR y surround.
-- HDR visto en el monitor (se enciende, pero sin validar).
-- VRR (el monitor no lo tiene).
-- Audio HDMI real.
-- Metal 4 (solo existe en macOS 26).
-
+Multimonitor, multi-GPU, VRR, DSC, más de 100 Hz y HiDPI ([PENDIENTES](PENDIENTES.md#no-verificado-este-pc-no-permite-probarlo)).

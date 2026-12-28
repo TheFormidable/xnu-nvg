@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # K0c (pista K): compile NVIDIA's OS-independent RM (src/nvidia of open-gpu-kernel-modules, unmodified) as Mach-O
 # kernel objects for x86_64 macOS, link them into one relocatable object and list what is still undefined: the exact
 # set of symbols a XNU OS layer has to provide. Compiles only: nothing is linked into a kext, nothing is loaded.

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Stage 149: the NVML backend over the guest RM ABI. It reads each GPU's facts from the real RM through
  * nvg_guest_open/nvg_guest_ioctl_abi, i.e. exactly the path, validations and ownership rules (vfd.c) libcuda's cuInit

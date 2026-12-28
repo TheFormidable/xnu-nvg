@@ -1,4 +1,4 @@
-/* test_place.c: the placement chain of nvg_place.h with a fake card. SPDX-License-Identifier: Apache-2.0
+/* test_place.c: the placement chain of nvg_place.h with a fake card. SPDX-License-Identifier: GPL-3.0-only
  * cc -std=c11 -Wall -Wextra -Werror -o /tmp/test_place metal/core/test_place.c && /tmp/test_place */
 #include <stdio.h>
 #include <string.h>

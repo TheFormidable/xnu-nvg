@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core: MetalFX -> NGX translation (nvg_mfx.h, 2508c38b:docs/historico/diseno/13-puente-metalfx-ngx.md). */
 #include "nvg_mfx.h"
 #include <math.h>

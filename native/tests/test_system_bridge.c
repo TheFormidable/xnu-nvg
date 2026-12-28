@@ -29,6 +29,10 @@ int main(void){
     assert(!strcmp(nvg_getenv("NVG_GUEST_ONLY_FIXTURE"),"1")&&!getenv("NVG_GUEST_ONLY_FIXTURE"));
     assert(!nvg_guest_env_default("NVG_SYSTEM_FIXTURE","guest")&&!strcmp(nvg_getenv("NVG_SYSTEM_FIXTURE"),"native"));
     assert(nvg_guest_env_default("A=B","1")==22&&nvg_guest_env_default(NULL,"1")==22);
+    {   /* a path as a value: longer than a name may be */
+        static char path[200]; memset(path,'p',sizeof path-1);
+        assert(!nvg_guest_env_default("NVG_GUEST_PATH_FIXTURE",path)&&!strcmp(nvg_getenv("NVG_GUEST_PATH_FIXTURE"),path));
+    }
     assert(!unsetenv("NVG_SYSTEM_FIXTURE"));
     struct {uint64_t before;struct nvg_utsname u;uint64_t after;} g={.before=123,.after=456};
     struct utsname native;assert(!uname(&native)&&!nvg_uname(&g.u));

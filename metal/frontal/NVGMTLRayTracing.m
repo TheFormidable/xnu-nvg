@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, ray tracing (package "rt", nvg_rt.h, metal/core/README-rt.md):
  *   MTLAccelerationStructure, MTLAccelerationStructureCommandEncoder (build, refit, copy, compacted size, copy and compact),
  *   -[MTLDevice accelerationStructureSizesWithDescriptor:], newAccelerationStructureWithSize:/WithDescriptor:,
@@ -12,6 +12,7 @@
 #import "NVGMTLInternal.h"
 #import "NVGMTLRayTracing.h"
 #import "NVGMTLRender.h"
+#import "NVGMTLMetal4.h"
 #include "nvg_render.h"
 
 static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
@@ -41,7 +42,12 @@ static struct nvg_buffer *buffer_core(id<MTLBuffer> b)
 - (id<MTLDevice>)device { return _device; }
 - (NSUInteger)size { return (NSUInteger)nvg_as_size(_as); }
 /* the handle an argument buffer would hold: the structure's GPU address, what a shader finds at its buffer index */
-- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = nvg_as_query_address(_as); return r; }
+- (MTLResourceID)gpuResourceID
+{
+    MTLResourceID r; r._impl = nvg_as_query_address(_as);
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindOther, self, r._impl);
+    return r;
+}
 - (MTLResourceOptions)resourceOptions { return MTLResourceStorageModePrivate; }
 - (MTLStorageMode)storageMode { return MTLStorageModePrivate; }
 - (MTLCPUCacheMode)cpuCacheMode { return MTLCPUCacheModeDefaultCache; }
@@ -222,7 +228,9 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
     if (![self nvgRayTracingEnabled]) { NVGMTLLogOnce("accelerationStructureSizesWithDescriptor: ray tracing is not enabled on this device (off for system processes and apps that build no acceleration structure; NVGMETAL_RAYTRACING=1 forces it)", nil); return z; }
     struct nvg_as_desc d;
     NSMutableData *geoms = [NSMutableData data], *blas = [NSMutableData data];
-    NSString *why = convert_descriptor(descriptor, &d, geoms, blas);
+    NSString *why = nil;
+    descriptor = NVGMTL4ASDescriptor(self, descriptor, &why);
+    if (descriptor) why = convert_descriptor(descriptor, &d, geoms, blas);
     char err[256];
     struct nvg_as_sizes s;
     if (why || nvg_as_sizes(self.core, &d, &s, err, sizeof err)) {
@@ -245,6 +253,10 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithSize:(NSUInteger)size { return [self nvgNewAccelerationStructureOfSize:size]; }
 - (id<MTLAccelerationStructure>)newAccelerationStructureWithDescriptor:(MTLAccelerationStructureDescriptor *)descriptor
 {
+    NSString *why = nil;
+    MTLAccelerationStructureDescriptor *m3 = NVGMTL4ASDescriptor(self, descriptor, &why);
+    if (!m3) { NVGMTLLog("newAccelerationStructureWithDescriptor: refused: %s", why.UTF8String); return nil; }
+    descriptor = m3;
     MTLAccelerationStructureSizes z = [self accelerationStructureSizesWithDescriptor:descriptor];
     id<MTLAccelerationStructure> a = z.accelerationStructureSize ? [self nvgNewAccelerationStructureOfSize:z.accelerationStructureSize] : nil;
     if (a && [descriptor isKindOfClass:[MTLPrimitiveAccelerationStructureDescriptor class]])

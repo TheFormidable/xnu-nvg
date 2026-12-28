@@ -1,0 +1,15 @@
+name: VoodooHDA
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/voodoohda.yml, kernel/audio/voodoohda/**]
+permissions:
+  contents: read
+jobs:
+  kext:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: kernel/audio/voodoohda/build.sh "$PWD/build/voodoohda"

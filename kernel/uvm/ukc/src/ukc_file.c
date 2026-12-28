@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: character devices and files (ukc/fs.h).
 //
 // nvidia-uvm registers its chardev region and cdevs in uvm_init as on Linux; ukc keeps them as a table so the

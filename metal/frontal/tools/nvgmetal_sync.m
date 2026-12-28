@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvgmetal_sync BUNDLE [SERVICE]: the GPU probe of NVGMetal's package "sincronización", as a Metal application sees
  * the device. Loads NVGMetal.bundle by path (nothing installed), makes NVGMTLDevice on the accelerator service SERVICE
  * (default NVGAccelerator) and checks through public Metal calls only, with blit work (no shaders: it does not depend

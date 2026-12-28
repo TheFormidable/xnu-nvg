@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGGL: the extensions an app on macOS can really use from the GL vendor's list.
  *
  * An app gets GL entry points only from OpenGL.framework's exports, which call the CGL context's dispatch table. NVIDIA's

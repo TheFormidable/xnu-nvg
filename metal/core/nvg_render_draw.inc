@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_render.c, part: draws and indirect draws. Included by nvg_render.c only, in this place: it shares that file's static helpers. */
 /* ---- draws -------------------------------------------------------------------------------------------------------------- */
 /* The set with the packages' bindings for the stage: the last one when their writes (asked without a set: the hooks

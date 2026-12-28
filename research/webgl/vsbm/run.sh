@@ -1,5 +1,6 @@
 #!/bin/zsh
-# VSBM's ANGLE-translated MSL pairs (captured with cdp_shaders.py) through nvgmetal_msl in the states Brave asks for.
+# MSL pairs p*.{vert,frag}.metal through nvgmetal_msl in the states Brave asks for. p0 is our own volume shader; pairs
+# captured with cdp_shaders.py are third-party: keep them local, never commit them.
 # usage: run.sh BUNDLE  (cold: empties NVGMetal's s3keys/pipelines for the run, restores them after)
 X=${0:A:h:h:h:h}; B=$1; M=${0:A:h}
 clang -fobjc-arc -O1 -framework Foundation -framework Metal -framework IOKit "$X/metal/frontal/tools/nvgmetal_msl.m" -o "$X/build/nvgmetal_msl" || exit 2

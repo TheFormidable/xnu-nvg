@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Programa de la app «llama.cpp»: pide un modelo .gguf, arranca llama-server y abre el chat. Sin Terminal.
 M=$(cd "$(dirname "$0")" && pwd -P); RES=$M/../Resources; P=8097
 D="$HOME/Library/Application Support/xnu-nvg-llama"; mkdir -p "$D"; LOG=$HOME/Library/Logs/xnu-nvg-llama.log

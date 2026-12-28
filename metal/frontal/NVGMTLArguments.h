@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "argumentos": what the other files call (NVGMTLArguments.m). Owner: the package.
  *
  * The integrator's files (NVGMTLCommands.m, NVGMTLResources.m, NVGMTLDevice.m) and the render package call these

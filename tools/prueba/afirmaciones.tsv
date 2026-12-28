@@ -1,0 +1,53 @@
+# area	claim	mode (corta|curioso|dura|manual|sin-prueba|no-verificado)	ERE over "COMP name — detail" of the CHECK lines	note
+Arranque	Arranca con el RM 620.85.02 y sin errores de GPU (Xid)	corta	^ACC Estabilidad en uso largo	-
+Arranque	Enlace PCIe, ReBAR y BAR1	corta	^RMP (Enlace PCIe|Política de BAR1)	-
+Arranque	Telemetría de la GPU (temperatura, VRAM)	corta	^RMP Telemetría	-
+Arranque	Arranque desde el disco interno	manual	-	docs/B1-B4-INTERNO.md
+Pantalla	Gamma	corta	^FBR Gamma	-
+Pantalla	El driver lee que el monitor admite HDR	corta	^FBR HDR: leer capacidad	-
+Pantalla	Apagar y encender la pantalla	corta	^FBR DPMS	-
+Pantalla	Cambiar de frecuencia y a 720p	curioso	^USO pantalla-modos	-
+Pantalla	Salida HDR10 y color a 10 bits	manual	-	tools/pruebas/hdr.sh
+Pantalla	Rotación	manual	-	a ojo en Ajustes
+Pantalla	Desconectar y conectar el HDMI	manual	-	tools/pruebas/hdmi.sh
+Audio	El puerto de audio HDMI se publica	corta	^FBR Audio HDMI	-
+Audio	Se oye por el monitor	curioso	^USO audio	se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic)
+Audio	Se sigue oyendo tras dormir	manual	-	oírlo
+Energía	Dormir y despertar	manual	-	menú Apple > Reposo, y 0 Xid
+Escritorio	WindowServer en reposo sin gastar CPU ni memoria	corta	^MTL Presentación / WindowServer	-
+Escritorio	Superficies del escritorio (IOSurface) en VRAM	corta	^ACC (IOSurface|Superficies)	-
+Escritorio	Captura de pantalla	manual	-	Mayús+Cmd+3
+Escritorio	Ajedrez, Mapas y Ajustes > Pantallas se abren y se ven bien	curioso	^USO app-(ajedrez|mapas|ajustes)	se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic)
+Metal	Cómputo, render y shaders (AIR a NVIDIA)	corta	^AIR (S[0-9]|M[0-9]+ —)	-
+Metal	Mesh, ICB, argument buffers y texturas	corta	^MTL M(11|12|37) 	-
+Metal	Ray tracing (opcional)	corta	^AIR M36	-
+Metal	Tile shading y sincronización	curioso	^(USO|DURA) carga-metal-(tile|sincronizacion)	-
+Metal	MPS Lanczos y MetalFX espacial	corta	^MTL (M38|S11|M35) 	-
+Metal	Límite de FPS	corta	^MTL M32 	-
+Metal	DLSS en un juego	no-verificado	-	ningún juego de este equipo lo pide
+Metal	DLSS Frame Generation	manual	-	solo MetalTest; HDR RGBA16F no lo admite NVIDIA
+OpenGL	OpenGL de NVIDIA para las apps	corta	^GL (Publicación|Contexto|Perfil|Toma)	-
+Vulkan	Vulkan para apps	corta	^VK Vulkan para apps	-
+Vulkan	Smooth Motion en apps Vulkan	corta	^VK Smooth Motion	-
+Vulkan	Minecraft con Vulkan	manual	-	jugar y mirar FPS
+Vídeo	Decodificar H.264, HEVC, AV1 y VP9 con Vulkan Video	corta	^VK Vídeo Vulkan	-
+Vídeo	Decodificar H.264 y HEVC con VideoToolbox	corta	^VID VTDecompressionSession	-
+Vídeo	Codificar H.264 y HEVC con VideoToolbox	curioso	^(USO|DURA) carga-videotoolbox	-
+Vídeo	Vídeo en QuickTime, y vídeo y WebGL2 en Brave	curioso	^USO app-(video|navegador)	se le pregunta al usuario; en reinicio37 Isaac dice que funciona (27-dic)
+CUDA	CUDA por la librería nativa	curioso	^(USO|DURA) carga-cuda	con --cuda
+CUDA	CUDA no mezcla memoria entre procesos	manual	-	cuda_dylib_scrub a solas (necesita media tarjeta)
+CUDA	API completa de CUDA y OptiX	manual	-	tools/tanda/70-cuda.sh, con permiso por arranque
+CUDA	Motores de IA (llama.cpp, Ollama, Strata, PolyStrata, Basalt)	manual	-	abrir cada app
+Fiabilidad	Con la VRAM casi llena no se corrompe la memoria	curioso	^(USO|DURA) (carga-vram|vram-llena)	-
+Fiabilidad	Aguanta horas con todo a la vez	dura	^DURA estabilidad	-
+Fiabilidad	Devuelve la memoria al acabar	curioso	^(USO|DURA) memoria	-
+Fiabilidad	Cerrar a la fuerza una app que usa la GPU no rompe nada	curioso	^USO cierre-forzado	-
+Fiabilidad	Varias cosas a la vez	curioso	^USO varias-a-la-vez	-
+Fiabilidad	Abrir y cerrar apps muchas veces no acumula memoria	curioso	^USO abrir-y-cerrar	-
+Fiabilidad	El informe para avisar de un fallo no lleva usuario ni número de serie	curioso	^USO informe	-
+Recuperación	La GPU se reconstruye en una app (sin fallo real)	curioso	^(USO|DURA) carga-recuperar	-
+Recuperación	Recuperación tras un fallo real, en app y escritorio	manual	-	tools/pruebas/recuperacion-app.sh y recuperacion.sh, con alguien delante
+Instalación	Instalar, volver y quitar en un Mac limpio	sin-prueba	-	solo simulado (tools/install/test_xnvg.sh)
+Fallos	Sin cuadros negros en Strata sin el rodeo de WebKit	sin-prueba	-	causa abierta
+Otros	HiDPI, más de 100 Hz, DSC, VRR, varios monitores, ASPM L1, otras GPU	no-verificado	-	este equipo no lo permite
+Recuperación	Recuperación activada en el escritorio	corta	^MTL Recuperación armada	-

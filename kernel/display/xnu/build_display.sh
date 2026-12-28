@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGDisplay D1: compile the display layer (NVIDIA side with the NVKMS core's own flags, those of src/nvkms.c; XNU
 # side against Kernel.framework on a Mac), then report which of the core's undefined symbols (D0) the layer defines,
 # which are still missing, and what the layer itself needs from NVGRM and the kernel. Compilation only: nothing is

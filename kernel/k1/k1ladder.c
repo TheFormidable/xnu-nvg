@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * K1 ladder: the first physical checks of NVGRM, our own kernel (2508c38b:docs/historico/diseno/K1-primer-arranque.md). Runs as the
  * logged-in user (never root) in the K1 boot only, over the xnvg-v1 RMT adapter (native/rmt_xnvg.c) and its allowlist,

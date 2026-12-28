@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * libair2nvvm on several threads at once (PA3, 19-dic: NVGMetal makes pipelines in parallel with NVG_COMPILE_PARALLEL=1).
  * Each case is translated once alone; then 8 threads translate the cases round-robin, every result compared byte for
  * byte with the lone one (bitcode, GLVC, reflection). Any difference or refusal fails.

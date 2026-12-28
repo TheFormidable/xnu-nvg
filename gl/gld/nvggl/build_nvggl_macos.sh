@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGGL E4b-0 on the Mac (no root): build/NVGGL.bundle, an x86_64 OpenGL renderer bundle that forwards every symbol of
 # Apple's AppleMetalOpenGLRenderer to Apple's code and logs the GLD calls (nvggl.c), plus build/gld_spy_probe, an
 # accelerated NSOpenGLView app that exercises a renderer bundle end to end. Info.plist is Apple's own with our

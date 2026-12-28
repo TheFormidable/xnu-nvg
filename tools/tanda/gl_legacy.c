@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // tools/tanda/gl_legacy.c: Chess's kind of GL without a window. A legacy (2.1) CGL context, offscreen, made current from
 // this executable (outside the shared cache, so NVGGL gives it NVIDIA's compatibility profile), draws with fixed
 // function into an FBO, with the app-side pixel store an old app leaves behind, and reads the result back.

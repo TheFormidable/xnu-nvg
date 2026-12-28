@@ -1,10 +1,37 @@
-# Próximo paquete: ninguno preparado
+# Próximo paquete: sin compilar
 
-Base instalada: **reinicio35** (desde `64e60060`; `k1-results/reinicio35-pre`), arrancada el 26-dic. Volver: `~/Desktop/volver34.command`. **Vale como candidato**, a falta de lo de abajo.
+Pendiente de entrar (rama; userland y el kext NVGAccelerator):
 
-## Pendiente sobre reinicio35 (con Isaac)
+- NVGMetal: una copia solapada dentro de la misma textura se hace como en Apple (por un buffer intermedio) en vez de tirar el command buffer entero (Mapas, 26-dic: cuadro de ruido sobre el marcador). Validado en GPU sin instalar (27-dic, `51fcb73`): 9/9 copias como memmove.
+- air2nvvm: `rint` y `round` en vértices (también `pack_unorm4x8`/`snorm`/`10a2`) se escriben sobre `trunc`: el compilador de NVIDIA no devolvía código y la sombra del marcador de Mapas no compilaba. Compila en la nube con 620.85.02; idéntico a `rint`/`round` en los 2^32 floats. Validado en GPU sin instalar: `Icon::shadow` compila y los valores dibujados son correctos. Falta ver Mapas tras instalarlo.
+- NVGA (kext, `cc53957`): un cuadro en cola que en 5 s no llega a la pantalla se vuelca al registro (`present stall`) y se descarta, en vez de esperarlo sin fin (congelamiento del 26-dic 21:04, causa exacta sin probar). Nube 354/354 y compila en el Mac; **sin probar en la tarjeta**: tras instalar, buscar `present stall` en el registro.
 
-1. Apps de llama.cpp y Basalt.
+## Tras arrancar el candidato (un solo reinicio; corto)
+
+Todo en un comando, sin sudo: `bash tools/tanda_candidato.sh` (pasos 1–3 de abajo, más la sonda de macOS 26 y la de Metal 4; al final lista lo que hay que mirar a mano).
+
+1. `tools/tras_reinicio.sh` y `xnvg estado`; 0 Xid y ninguna línea `present stall` (`log show --last boot --predicate 'eventMessage CONTAINS "present stall"'`).
+2. CUDA, solo si Isaac da el visto bueno al NVGRM cargado (lo escribe él): `kextstat -l | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p' > /Users/Shared/xnu-nvg/cuda-gpu-ok`
+3. `tools/prueba/curioso.sh --cuda` (~12 min: vídeo, OpenGL, CUDA, modos de pantalla, memoria llena, sonido y apps, Mapas incluido). Repetir solo lo fallado: `--solo-fallos`.
+4. A mano: reposo y despertar (imagen y audio), Mapas con zoom y marcador, HDR, menú del Dock si entra.
+
+`curioso.sh` no se ha corrido nunca en 26.7.5. En Sequoia nada se puede probar en este Mac: solo lo que compile y pase en CI.
+
+Base instalada: **reinicio37** (desde `214a3921`, instalada el 26-dic con `xnvg instalar`; kexts de reinicio36). Volver: `sudo xnvg volver`.
+
+## Probado sobre reinicio37 (27-dic, `k1-results/reinicio37-post`)
+
+- 0 Xid. Repetidos los 9 fallos de la dura de reinicio36 (repetición corta, 7 min): **todos PASS** (metal-render, compute, texturas, tile, video-vulkan, opengl, CUDA, estabilidad, VRAM llena sin datos erróneos).
+- El FAIL de tiempo en `metal-presentacion` era de la prueba: ahora comprueba el orden (`09bacdb2`), 3/3 bien.
+- Isaac: cursor y audio HDMI bien.
+- Antes de publicar: `tools/prueba/curioso.sh --cuda` con Isaac (~12 min, `4bb3c36`; `--solo-fallos` repite solo lo que falló). La dura de 2 h es opcional.
+
+## Probado sobre reinicio36 (26-dic, `k1-results/reinicio36-post` y `reinicio36-dura`)
+
+- **Bien:** instalación con el instalador real, 0 Xid, prueba corta 77/0/11, tanda 82/0/11, recuperación armada sin `env.txt` (sin fallo 9/9), Smooth Motion por defecto, vídeo, Vulkan, Brave.
+- **Prueba dura (2 h, `--cuda`): NO APTO, 158/12/22**, 0 Xid, WindowServer sin reiniciar. Con las 12 cargas a la vez la VRAM se llena (7,5–7,7 GB) y 11 cargas se retiran en 2 min. Sin error de memoria fallan `metal-texturas`, `metal-tile` y `opengl` (a investigar). El fallo de VideoToolbox era de la prueba (`e9dea1e`: PASS 90/90).
+- **Dura 10 min (`--cuda`): NO APTO, 162/9/22**, 0 Xid (`reinicio36-dura10`, `reinicio36-llena2`): datos erróneos solo con el freno de VRAM (imágenes en RAM).
+- **Arreglo validado sin instalar** (`dee7dfba` + `4c42cf61`, bundle aparte): 0 datos erróneos en todas las fases de `llena.sh` (`reinicio36-llena-abi`). Quedan caídas por dispositivo nulo con las sondas juntas (mesh y texturas).
 
 ## Probado sobre reinicio35 (26-dic, `k1-results/reinicio35-post`)
 
@@ -33,4 +60,4 @@ Base instalada: **reinicio35** (desde `64e60060`; `k1-results/reinicio35-pre`), 
 
 Batería completa en `k1-results/reinicio28-bateria`; CUDA 45/47 en `k1-results/cuda-20261225-r28`. Sigue sin arreglo en el driver: cuadros negros en Strata (hay rodeo).
 
-Lo demás que falta: [PENDIENTES.md](PENDIENTES.md). Los cierres por `hash_mismatch` del 23-dic eran de RestrictEvents (`revcpu=0`; `docs/AUDITORIA-MEMORIA-GPU.md`).
+Lo demás que falta: [PENDIENTES.md](PENDIENTES.md). Los cierres por `hash_mismatch` del 23-dic eran de RestrictEvents (`revcpu=0`).

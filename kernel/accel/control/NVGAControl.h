@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGA fase A3a: NVGAControl, the RM half of NVGAccelerator on its own, for the K1 boots.
 //
 // It attaches to XnuNvgRM (IOProviderClass), which registers only once NVIDIA's RM runs on the card, so it exists only

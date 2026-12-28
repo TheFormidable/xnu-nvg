@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: module parameters from boot-args (ukc/module.h, K-UVM §10).
 //
 // Linux sets nvidia-uvm's parameters from "nvidia_uvm.<name>=<value>" on its command line, or modprobe's arguments,

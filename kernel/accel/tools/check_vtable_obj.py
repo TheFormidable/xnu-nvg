@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """check_vtable_obj.py TABLE.json HEADER.h [--sdk SDK] [--cflags "..."] [--obj OBJ.o --class NVGAX=Base ...]
 
 NVGA-D2 / fase A2: prove, on the compiled object, that each NVGA class's vtable is the family's slot for slot.

@@ -7,7 +7,7 @@
  * - flush returns once every item queued before it has run, including items those items re-queued once;
  * - stop runs what is still queued, then ends the thread.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #ifndef NVGD_Q_H
 #define NVGD_Q_H

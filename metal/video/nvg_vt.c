@@ -1,4 +1,4 @@
-/* NVGVideo's VideoToolbox-shaped layer. See nvg_vt.h. Apache-2.0. */
+/* NVGVideo's VideoToolbox-shaped layer. See nvg_vt.h. GPL-3.0-only. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

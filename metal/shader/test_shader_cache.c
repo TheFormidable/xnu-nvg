@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of NVGMetal's pipeline cache (nvg_shader_cache.c) and of how nvg_shader uses it (Linux or macOS, no GPU,
  * no NVIDIA library). nvg_shader.c is linked as it ships; air2nvvm_translate and nvg_s3_compile are test doubles that
  * count their calls and give deterministic output (the GLVCs are real ones from the pb blobs, so the real state-key

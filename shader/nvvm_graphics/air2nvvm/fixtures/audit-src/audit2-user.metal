@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // M6: a kernel whose m_dyn_scale is in audit2-dylib (linked as a dynamic library at pipeline creation)
 #include <metal_stdlib>
 using namespace metal;

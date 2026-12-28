@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * The fragment twin of an input interface, as SPIR-V 1.0 (see nvg_s3_twin.h). */
 #include "nvg_s3_twin.h"
 #include <string.h>

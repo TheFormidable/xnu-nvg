@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # NVGMetal package 8 (installation): what a self-contained NVGMetal.bundle is, and how it is checked. Sourced by
 # make_bundle.sh and nvgmetal_install.sh (bash). Nothing here needs root or changes anything.
 #

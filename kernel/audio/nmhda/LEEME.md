@@ -1,3 +1,5 @@
+**Ya no va en el paquete:** lo sustituye VoodooHDA (`kernel/audio/voodoohda/`). Queda como referencia de lo validado en Sequoia.
+
 NMHDA copiado sin cambios de `kexts/NMHDA` de nullmoth/nvidia-macos-driver (commit 9b26f25).
 Copyright (c) 2026 NullMoth Systems. SPDX-License-Identifier: GPL-3.0-only (ver LICENSE).
 Cambios: build.sh sin los dos chequeos `../../build/*.sh` de la referencia; y (21-dic-2026) nmhda.cpp no engancha el

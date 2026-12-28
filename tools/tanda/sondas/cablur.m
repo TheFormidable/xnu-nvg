@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // cablur: does CoreAnimation blur on this device, and who asks for its tile_* kernels? A layer tree (left half white,
 // right half black, with a gaussianBlur CAFilter) is drawn by CARenderer into a Metal texture of the system device
 // (the installed NVGMetal) and the pixels across the edge are read: a ramp means blurred, a step means the effect is

@@ -24,8 +24,6 @@ before the encoding or after the commit are fine. The blit encoder's writes are 
 
 ## Refused with the reason (never pretended)
 
-- Encoding from the GPU: an ICB in an argument buffer (`setIndirectCommandBuffer:`), the ICB's `gpuResourceID` (0, logged).
-- `executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:` (a range the GPU reads): the command buffer fails.
 - Patch and mesh command types (nil at creation), ray tracing and dynamic attribute strides in the descriptor.
 - In a command: raster state (depth-stencil, depth bias, clip mode, cull, winding, fill), attribute strides, stage-in
   regions, imageblocks, a pipeline made without `supportIndirectCommandBuffers` or not NVGMetal's. The command is
@@ -55,16 +53,6 @@ turn them into indirect commands on the GPU.
 - GPU-read range (`executeCommandsInBuffer:indirectBuffer:`, render and compute): the gather skips the slots outside
   {location, length}. A CPU-encoded ICB is mirrored first; in render, commands with raster state, attribute strides or
   mesh draws are refused there.
-GPU: tools/tanda/sondas/icbgpu.m PASS, nvgmetal_icb 52/52 (k1-results/icbrange-20261220). Claim `ICB_GPU` on. The DGC
-design below is kept for reference; it was not needed.
+GPU: tools/tanda/sondas/icbgpu.m PASS, nvgmetal_icb 52/52 (k1-results/icbrange-20261220). Claim `ICB_GPU` on.
 
 ### Original design (13-dic)
-
-GPU encoding and GPU-read ranges map to `VK_EXT_device_generated_commands` (the ICD has `deviceGeneratedCommands` and
-`dynamicGeneratedPipelineLayout`; lavapipe 25.2 has it too, so the runtime half can be tested in the cloud).
-Design (13-dic): an ICB is a buffer of DGC sequences, one per command, in a layout fixed per ICB:
-`[EXECUTION_SET pipeline index] [PUSH_CONSTANT: address of the command's own buffer table] [INDEX_BUFFER] [DRAW | DRAW_INDEXED | DISPATCH]`;
-air2nvvm lowers `air.set_pipeline_state_*_command`, `air.set_{vertex,fragment,kernel}_buffer_*_command`,
-`air.draw_*_render_command`, `air.concurrent_dispatch_*_compute_command` and `air.reset_*_command` to stores into that
-sequence; `executeCommandsInBuffer` becomes `vkCmdExecuteGeneratedCommandsEXT` (a GPU-read range: `sequenceCountAddress`).
-

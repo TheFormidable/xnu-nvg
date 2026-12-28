@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Host test of libnvg_vkredirect's decision (any OS):
  *   cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined native/wsi/nvg_vkredirect.c native/wsi/test_vkredirect.c -o /tmp/t && /tmp/t */
 #include <stdio.h>

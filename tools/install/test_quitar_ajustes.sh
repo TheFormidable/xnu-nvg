@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # "xnvg quitar" and "xnvg ajustes" on a simulated Mac: /Library and /usr/local moved to a temp folder, stub installers.
 set -u
 X=$(cd "$(dirname "$0")/../.." && pwd -P); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -18,7 +18,10 @@ echo "NVG_OTRA=1" > "$E"
 run ajustes fps 60; ok "fps se guarda y conserva lo demás" 'grep -qx NVG_FPS_LIMIT=60 "$E" && grep -qx NVG_OTRA=1 "$E"'
 run ajustes fps "Juego=144,*=0"; ok "fps por app" 'grep -qx "NVG_FPS_LIMIT=Juego=144,\*=0" "$E" && [ "$(grep -c FPS "$E")" = 1 ]'
 run ajustes fps 5; r=$?; ok "fps fuera de rango se rechaza" '[ $r != 0 ] && grep -q "Juego=144" "$E"'
-run ajustes raytracing no; run ajustes recuperacion si; run ajustes
+run ajustes; ok "la recuperación viene activada" 'grep -q "recuperacion *si" "$T/out" && ! grep -q RECOVER "$E"'
+run ajustes recuperacion no; run ajustes; ok "recuperacion no la apaga" 'grep -q "recuperacion *no" "$T/out" && grep -qx NVG_RECOVER=0 "$E"'
+run ajustes recuperacion si; ok "recuperacion si vuelve al valor por defecto" '! grep -q RECOVER "$E"'
+run ajustes raytracing no; run ajustes
 ok "la lista dice los valores" 'grep -q "raytracing *no" "$T/out" && grep -q "recuperacion *si" "$T/out" && grep -q "registro-caidas *no" "$T/out"'
 run ajustes raytracing auto; ok "auto borra la línea" '! grep -q RAYTRACING "$E"'
 run ajustes defecto; ok "defecto quita todo (con copia)" '[ ! -f "$E" ] && [ -f "$E.antes-normal" ]'
@@ -35,4 +38,10 @@ XNVG_BORRAR_CUDA=si run quitar; ok "XNVG_BORRAR_CUDA=si borra CUDA" '[ ! -d "$H/
 mkdir -p "$S/firmware" "$T/localbin"; : > "$T/localbin/xnvg"
 NOUSB=1 run quitar; r=$?; ok "sin la USB lo dice y falla" '[ $r != 0 ] && grep -q "no veo la USB" "$T/out"'
 ok "quitar a medias deja xnvg y el firmware para repetir" '[ -e "$T/localbin/xnvg" ] && [ -d "$S/firmware" ]'
+mk "$B/scutil" 'echo PC-de-Ana'
+mk "$B/ioreg" 'echo "  \"IOPlatformSerialNumber\" = \"C02SERIE123\""'
+mk "$B/system_profiler" 'echo "  Display Serial Number: ZZ991"; echo "  host PC-de-Ana serie C02SERIE123 en /Users/me/x mac aa:bb:cc:dd:ee:ff ip 192.168.1.20 version 620.85.02"'
+mkdir -p "$H/Desktop"; run informe; r=$?; I=$(ls "$H"/Desktop/xnvg-informe-*.txt 2>/dev/null | head -1)
+ok "informe: se escribe en el Escritorio" '[ $r = 0 ] && [ -s "$I" ] && grep -q "===== estado" "$I"'
+ok "informe: sin serie, equipo, usuario, MAC ni IP (y conserva la versión)" '! grep -qE "C02SERIE123|PC-de-Ana|ZZ991|/Users/me|aa:bb:cc|192\.168" "$I" && grep -q "620\.85\.02" "$I"'
 echo "TEST_QUITAR_AJUSTES $([ $f = 0 ] && echo PASS || echo FAIL) $((n-f))/$n"; [ $f = 0 ]

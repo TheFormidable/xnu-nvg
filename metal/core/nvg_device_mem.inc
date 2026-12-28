@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_device.c, part: memory: the allocator's types, the VRAM gate with the RM's figures, the unified memory manager. Included by nvg_device.c only, in this place: it shares that file's static helpers. */
 /* ---- memory -------------------------------------------------------------------------------------------------------- */
 static int map_put(struct nvg_device *d, uint64_t memory, void *ptr)

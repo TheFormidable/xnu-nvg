@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # K-UVM U1: build ukc (kernel/uvm/ukc/src) for the host and run its tests under ASan and UBSan, on the pthread stand-in
 # for nvxnu_kpi.h (kernel/xnu/host/nvxnu_kpi_host.c) and host/ukc_kpi_host.c. No GPU, no NVIDIA code, no OGKM tree.
 #   kernel/uvm/ukc/host/run_ukc_host.sh [OUT_DIR]

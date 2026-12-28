@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * libnvg_vkpresent.dylib: NVIDIA's implicit layer VK_LAYER_NV_present (Smooth Motion, frame generation for Vulkan
  * games) for the Khronos loader on macOS. The layer is NVIDIA's unmodified libnvidia-present.so, mapped in the same

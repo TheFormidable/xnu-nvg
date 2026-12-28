@@ -1,7 +1,7 @@
 /* NVGVideo: AV1 OBU layer, sequence header and frame header parser (AV1 bitstream specification, sections 5.3-5.11 and 7.20/7.21) straight into
  * the Khronos StdVideoAV1 / StdVideoDecodeAV1 structures, with the reference state the headers depend on. A temporal unit goes in; one record per
  * frame comes out (pictures to decode, and show_existing_frame outputs), with the byte range of the frame's OBUs and the offset and size of every
- * tile inside it. Pure C11, no Vulkan calls. Apache-2.0. */
+ * tile inside it. Pure C11, no Vulkan calls. GPL-3.0-only. */
 #ifndef NVG_AV1_H
 #define NVG_AV1_H
 #include <stddef.h>

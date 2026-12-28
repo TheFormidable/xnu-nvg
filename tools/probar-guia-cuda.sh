@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # probar-guia-cuda.sh [gpu]: repite docs/OTROS-MOTORES.md de principio a fin en este Mac, en una carpeta propia
 # (~/xnu-nvg-work/guia-motores, o GUIA_DIR): clona xnu-nvg, `xnvg-cuda setup`, el ejemplo y llama.cpp sin modificar.
 # Con "gpu" sigue con las tres órdenes de «Probar en GPU»: el ejemplo, llama.cpp contra la CPU y un modelo (MODELO=ruta

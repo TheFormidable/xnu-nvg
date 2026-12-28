@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # B4: the boot guard's job, installed by tools/install/xnvg_interno.sh as a launchd daemon (RunAtLoad, root).
 # The kernel (XnuNvgRM, xnvgguard=1) adds one to NVRAM xnvg-starts at every start and stays inert once it reads 2. This job
 # says when a start was good: the same WindowServer for 45 s with no new WindowServer report since boot clears the count.
@@ -27,6 +27,8 @@ if [ "$n" -ge 2 ] && ! ioreg -r -c XnuNvgRM -d 1 2>/dev/null | grep -q XnuNvgRM;
   say "the boot guard kept the driver off (xnvg-starts=$n); sudo nvram -d xnvg-starts turns it on at the next boot"
   exit 0
 fi
+# ws_reports and the loop below are adapted from the driver of reference (package/install.sh).
+# Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only
 BOOT=$(sysctl -n kern.boottime 2>/dev/null | sed -n 's/^{ sec = \([0-9][0-9]*\),.*/\1/p')
 ws_reports() {
   local c=0 f m

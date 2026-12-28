@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of the watched compile (nvg_s3_compile.c) with a fake compiler: no NVIDIA libraries, no GPU. A GLVC whose
  * second byte is 1 never comes back from the fake GLVCompileNVVMIRToUCode: the caller gets NVG_S3_COMPILE_TIMEOUT and
  * the next compile still runs. */

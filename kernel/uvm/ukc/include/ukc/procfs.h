@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: procfs and seq_file (linux/proc_fs.h, seq_file.h). src/ukc_procfs.c.
  * A real in-kernel tree of entries (directories, files with their proc_ops and data, symlinks), not mounted
  * anywhere: nvidia-uvm creates its /proc/driver/nvidia-uvm tree and nothing outside the kernel reads it yet.

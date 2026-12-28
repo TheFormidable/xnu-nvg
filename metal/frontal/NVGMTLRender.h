@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "render": the classes other packages extend with categories in their own files.
  * Owner: the render package (NVGMTLRender.m). Textures adds NVGMTLRenderCommandEncoder (Textures) with the
  * set{Vertex,Fragment}{Texture,SamplerState} selectors; the render package defines none of those. */

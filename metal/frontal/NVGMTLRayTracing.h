@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, ray tracing package (NVGMTLRayTracing.m): what the other files of the frontal need of it. */
 #ifndef NVGMTL_RAYTRACING_H
 #define NVGMTL_RAYTRACING_H

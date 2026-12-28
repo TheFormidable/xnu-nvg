@@ -1,6 +1,6 @@
 /* NVGVideo: HEVC (H.265) VPS/SPS/PPS and slice segment headers, parsed straight into the Khronos Std structures that
  * VK_KHR_video_decode_h265 consumes, plus the derived data the DPB needs (short-term RPS lists, long-term entries).
- * Multilayer, 3D and screen-content extensions are refused with a reason (unsupported). Apache-2.0. */
+ * Multilayer, 3D and screen-content extensions are refused with a reason (unsupported). GPL-3.0-only. */
 #ifndef NVG_HEVC_H
 #define NVG_HEVC_H
 #include <vk_video/vulkan_video_codec_h265std.h>

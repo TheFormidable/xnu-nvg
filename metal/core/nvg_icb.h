@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core, package "argumentos" (indirect command buffers): MTLIndirectCommandBuffer for render and compute.
  * Design and limits: README-icb.md.
  *

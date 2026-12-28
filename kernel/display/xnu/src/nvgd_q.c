@@ -1,7 +1,7 @@
 /*
  * NVGDisplay (D1): the NVKMS worker queue (see nvgd_q.h).
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "nvgd_q.h"
 #include "nvxnu_kpi.h"

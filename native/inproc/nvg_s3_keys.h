@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * S3 keys (design metal/docs/03 §5, option (a) "donante", pending Isaac's decision): the driver takes a pipeline binary
  * only with a key it made itself (pb7 w3, pb11), but one such key per stage slot carries any content (pb13 k1/k2),

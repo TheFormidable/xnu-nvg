@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """kc_vtables.py KC [--entry BUNDLE_ID] [--class NAME ...] [--json OUT] [--list]
 
 NVGA-D2 (2508c38b:docs/historico/diseno/NVGA-0-contrato-y-diseno.md §2.4): read the C++ vtables of one kext inside an x86_64 macOS
@@ -62,8 +62,9 @@ class KC:
                 return f + vm - v
         return None
 
-    def entry_symbols(self, bundle):
-        """(name, value) of every symbol of one fileset entry, from that entry's own LC_SYMTAB."""
+    def entry_symbols(self, bundle, exported=False):
+        """(name, value) of every symbol of one fileset entry, from that entry's own LC_SYMTAB; exported: only those
+        another collection can link against (N_EXT, not private extern)."""
         for name, vm, fo in self.entries:
             if name != bundle:
                 continue
@@ -78,6 +79,8 @@ class KC:
                     for i in range(nsyms):
                         strx, typ, sect, desc, val = struct.unpack_from('<IBBHQ', d, symoff + 16 * i)
                         if typ & 0xe0 or not sect:   # stabs, or undefined
+                            continue
+                        if exported and (not typ & 0x01 or typ & 0x10):
                             continue
                         e = d.index(b'\0', stroff + strx)
                         out.append((d[stroff + strx:e].decode(errors='replace'), val))

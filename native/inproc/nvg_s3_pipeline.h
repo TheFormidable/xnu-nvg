@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * S3 pipelines, S3's production path (metal/docs/03 §5; Isaac, 2026-12-04: donor keys fixed per driver version, a
  * fragment twin generated per interface for graphics, and at 05:28Z option A as the production architecture with a

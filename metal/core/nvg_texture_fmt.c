@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures package: formats and rules (nvg_texture_fmt.h). The only file of the package that includes
  * nvg_core.h. */
 #include "nvg_texture_fmt.h"

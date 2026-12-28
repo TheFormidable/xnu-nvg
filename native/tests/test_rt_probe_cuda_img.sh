@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of phase i of rt_probe (native/inproc/rt_probe_cuda_img.h) with stand-ins for Vulkan and libcuda
 # (native/tests/test_rt_probe_cuda_img.c): no GPU. The phase runs what NVIDIA's Smooth Motion layer uses of CUDA, the
 # 51 functions of tools/tanda/testdata/70-cuda/present-cuda.txt: twice on the primary context, then twice on a context

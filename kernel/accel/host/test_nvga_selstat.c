@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of kext/nvga_selstat.h (NVGA A4, "nvga-selectors"): records, error codes, overflow, full table, and
 // concurrent callers (the kext calls it from every user client thread without a lock).
 #include "nvga_selstat.h"

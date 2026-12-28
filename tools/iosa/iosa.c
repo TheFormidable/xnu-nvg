@@ -1,4 +1,4 @@
-/* tools/iosa/iosa.c (Apache-2.0): what IOSurface does with row pitches on this Mac, no GPU work.
+/* tools/iosa/iosa.c (GPL-3.0-only): what IOSurface does with row pitches on this Mac, no GPU work.
  * The driver lays linear images out with 128-byte rows (NVGA_DRV_PITCH_ALIGN) and WindowServer's surfaces come with
  * 64-byte rows, so most of them go through the P3 copy (k1-results/perf-p3-20261212-152356). This prints the alignment
  * IOSurface hands to CoreAnimation (IOSurfaceGetPropertyAlignment / IOSurfaceAlignProperty), the pitch IOSurfaceCreate

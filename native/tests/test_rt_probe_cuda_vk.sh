@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of phase v of rt_probe (native/inproc/rt_probe_cuda_vk.h) with stand-ins for Vulkan and libcuda
 # (native/tests/test_rt_probe_cuda_vk.c): no GPU. The phase runs twice in one process and says whether the second time
 # left more RM connections open than the first. Vulkan headers: NVG_VULKAN_INCLUDE, else vendor-local/Vulkan-Headers.

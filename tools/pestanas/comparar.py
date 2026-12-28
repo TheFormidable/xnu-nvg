@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Resume una carpeta de pestanas.sh (mediana de repeticiones por modo y fase) y, con dos carpetas, compara A frente a B.
 # uso: comparar.py DIR [DIR_B]
 import sys, json, glob, os, statistics as st

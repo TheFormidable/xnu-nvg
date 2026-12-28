@@ -1,5 +1,7 @@
 # Ruta display pipe: por qué CoreDisplay dice "plane with no gamma"
 
+> Registro de investigación (17-dic). La gamma se validó después en NVGA 0.6.49.
+
 Hecho el 2026-12-17 en el K1 (24H241), sin sudo y sin pruebas de GPU. El desensamblado sale de
 `dyld_info -disassemble` sobre la dyld shared cache (direcciones sin deslizar) y está en `dis/`.
 

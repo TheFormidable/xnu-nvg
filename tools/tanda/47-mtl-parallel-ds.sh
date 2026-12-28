@@ -6,8 +6,8 @@ set -u
 O=${1:?carpeta de resultados}; mkdir -p "$O" || exit 2
 X=$(cd "$(dirname "$0")/../.." && pwd)
 C="CHECK"; R="MTL Parallel encoder: pipeline y depth-stencil en el 2.º sub-encoder"
-if ! xcrun clang -fobjc-arc -O1 -Wall -Werror -framework Metal -framework Foundation "$X/tools/pixeles/parallel_ds.m" \
-    -o "$O/parallel_ds" 2> "$O/parallel_ds.build.log"; then
+. "$X/tools/tanda/lib-cc.sh"
+if ! tanda_cc parallel_ds "$O/parallel_ds" 2> "$O/parallel_ds.build.log"; then
   echo "$C FAIL $R — parallel_ds no compila (parallel_ds.build.log)"; exit 0; fi
 perl -e 'alarm shift; exec @ARGV' 90 "$O/parallel_ds" > "$O/parallel_ds.log" 2>&1; rc=$?
 d=$(grep -a '^PARALLEL_DS ' "$O/parallel_ds.log" | tail -1 | cut -c1-200)

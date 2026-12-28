@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // vftrender BUNDLE: M37 FUNCTION_POINTERS_RENDER on the GPU. A full-screen triangle whose vertex function picks a
 // visible function from a vertex table (it gives the colour) and whose fragment function picks one from a fragment
 // table by pixel column (it scales that colour). Every pixel is checked. Ends with VFTRENDER PASS|FAIL.

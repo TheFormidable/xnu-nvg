@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """kdk_pbzx.py PAYLOAD OUT.cpio
 
 NVGA-A7: decode the Payload of a flat-package component (KDK.pkg/Payload in a Kernel Debug Kit) into a cpio archive.

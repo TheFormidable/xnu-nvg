@@ -1,5 +1,5 @@
 /*
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  * Reused from the reference driver kexts/NVRM/accel/nvaccel_layout.h (reference-driver 7ae653db), written in this project
  * (567555d4, 291404e9, 77177198, b99af8af); the reference driver's copy carries the repository's boilerplate header. Only the pure
  * part: how the accelerator reads the family's vtable lengths and why a length is reported and never refuses (the

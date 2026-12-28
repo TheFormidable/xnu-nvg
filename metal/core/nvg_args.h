@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core, package "argumentos" (NVGMetal F2-F4): argument buffers tier 2, useResource/useHeap, indirect work,
  * no-copy buffers and pipeline reflection. Design: 2508c38b:docs/historico/diseno/02-modelo-ejecucion.md §2.2 and §3; README-args.md.
  *

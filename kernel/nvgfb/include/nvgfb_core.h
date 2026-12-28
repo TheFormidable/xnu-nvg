@@ -1,6 +1,6 @@
 /*
  * NVGFramebuffer: portable core (no IOKit).
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGFramebuffer is to macOS what nvidia-drm is to Linux: a client of NVIDIA's NVKMS through the official
  * nvkms-kapi.h from the selected, unmodified OGKM release. NVKMS (ported by NVGDisplay) owns the display engine: DCB connectors,

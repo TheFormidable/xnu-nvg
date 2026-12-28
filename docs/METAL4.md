@@ -1,0 +1,50 @@
+# Metal 4 en NVGMetal
+
+Estado: **apagado por defecto** (`NVG_METAL4=1`). Probado en la tarjeta el 27-dic (RTX 5050, macOS 26.7.5): `nvgmetal_metal4` PASS 6/6 (objetos, compilador, cómputo, cola cruzada, feedback, dibujo), 0 Xid. La sonda no cubre toda la API. `supportsFamily:Metal4` no se anuncia.
+Solo macOS 26 (en Sequoia las clases MTL4 no existen).
+
+## Diseño
+
+Metal 4 cambia cómo se graba el trabajo, no lo que hace la GPU. Cada objeto Metal 4 va sobre el objeto Metal 3 de
+NVGMetal que ya ejecuta el trabajo; el driver de NVIDIA sigue gestionando todo. No toca nvg-core ni los kext.
+
+| Fichero (`metal/frontal/`) | Qué hace |
+|---|---|
+| `NVGMTLMetal4.m` | interruptor, tablas dirección/ID → objeto, allocator, tabla de argumentos |
+| `NVGMTLMetal4Commands.m` | colas, command buffers, encoder de cómputo y copia, encoder de render, counter heap |
+| `NVGMTLMetal4Compiler.m` | `MTL4Compiler`: sus descriptores pasan a los de Metal 3 |
+| `tools/nvgmetal_metal4.m` | prueba en GPU |
+
+Descartado: una ruta Metal 4 propia sobre nvg-core (duplica los encoders para el mismo trabajo en la GPU).
+
+Las esperas de evento de una cola Metal 4 se hacen en CPU en la cola de despacho de esa cola, así una espera enviada
+antes que la señal de otra cola no bloquea.
+
+## No hecho (el command buffer acaba en error)
+
+Codificador de machine learning, funciones binarias de tile, object y mesh,
+`dispatchThreadsWithIndirectBuffer`, mapas de color lógicos. Mapeos dispersos: no existen
+tampoco en la ruta Metal 3.
+
+## Ray tracing (28-dic)
+
+Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Sin movimiento ni datos por primitiva, igual que Metal 3. Compila; sin probar en la GPU (`tools/nvgmetal_metal4rt`).
+
+## Funciones binarias y copias de tensores (28-dic)
+
+- Funciones binarias (cómputo, vértice y fragmento): se enlazan como las demás, igual que en Metal 3; handles por función o por nombre. De tile, object y mesh se rechazan.
+- `copyFromTensor:` en la GPU. El imageblock de cómputo sigue al tamaño del threadgroup, como en Metal 3.
+- Compila; sin probar en la GPU (`tools/nvgmetal_metal4x`).
+
+## Falta
+
+1. Antes de anunciar `FAMILY_METAL4`: lo que hoy se rechaza. De ML solo están los tensores en shaders (abajo).
+2. MetalFX de Metal 4 y Frame Generation de macOS 26 sobre el puente DLSS.
+
+## IA de Metal 4: redes dentro de shaders (27-dic)
+
+- Traductor (`air2nvvm/src/lower_tensor.cpp`): argumentos tensor, tensores inline en memoria `thread`, extents, elementos y `matmul2d` (un hilo, simdgroups, transpuestas, acumulación), con bucles. Los shaders sin tensores salen idénticos.
+- NVGMetal (`NVGMTLTensor.m`): `MTLTensor` sobre un búfer; se enlaza por `MTL4ArgumentTable`.
+- Prueba en la GPU: `tools/nvgmetal_tensor`. Comprobado en la nube: el compilador de NVIDIA acepta los shaders traducidos; `nvgmetal_tensor` PASS 6/6 en la RTX 5050 (28-dic, bundle sin instalar).
+- Tensor cores (28-dic, `nvgmetal_tensor` PASS 10/10 en la RTX 5050, bundle sin instalar; 256×256×256 `half`: 0,72 ms con ellos, 6,39 ms con bucles): `matmul2d` compartido por simdgroups enteros, con A y B `half` en memoria de dispositivo, sin transponer y con m, n y k múltiplos de 16, usa las matrices cooperativas de NVIDIA (`HMMA`, comprobado al desensamblar), acumulando en `float`. El resto sigue con bucles.
+- Falta: `convolution2d`, tensores en `threadgroup`, redes completas (codificador ML, `.mtlpackage`: es un grafo MPSGraph, sin demostrar que cargue) y CUDA no (exigiría un conversor propio).

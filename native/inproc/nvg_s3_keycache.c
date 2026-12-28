@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Persistent cache of S3 donated keys: see nvg_s3_keycache.h. */
 #define _POSIX_C_SOURCE 200809L
 #include "nvg_s3_keycache.h"

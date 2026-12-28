@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMTLDevice: the MTLDevice of NVGMetal (NVGMetal.h). Metal creates it with -initWithAcceleratorPort:; the
  * selectors here are MetalTest's census contract for the device (spec/spi-census.md §2-§3) that M3 covers: limits,
  * buffers, queues, libraries and compute pipelines. Each package of the parallel build answers its own selectors in its
@@ -557,7 +557,7 @@ static void nvg_crash_log(void)
     /* Lazy device: the driver charges every VkDevice its own channel and context memory on the card (20-dic: ~41 MiB, 28
      * of it under no process), and every UI process opens an MTLDevice, most never to draw. What the device answers is
      * kept (_caps) and the device itself is made again with the first work (-core). Not for WindowServer (the desktop's
-     * own device stays as it is), nor with NGX started (its features live on the device). NVG_LAZY_DEVICE=0 turns it off. */
+     * own device stays as it is), nor with NGX on it (its features live on the device). NVG_LAZY_DEVICE=0 turns it off. */
     const char *lz = getenv("NVG_LAZY_DEVICE");
     const BOOL lazy = !(lz && lz[0] == '0') && strcmp(getprogname(), "WindowServer") && !_f.ngx;
     if (lazy && !nvg_frontal_park(&_f)) {
@@ -738,7 +738,8 @@ static void nvg_crash_log(void)
 - (BOOL)computeLayoutMeasured { return _f.compute_layout != 0; }
 - (BOOL)graphicsLayoutMeasured { return _f.graphics_layout != 0; }
 - (void *)runtime { return _f.runtime; }
-- (struct nvg_ngx *)ngx { return _f.ngx; }
+- (BOOL)nvgOffersDLSS { return nvg_frontal_ngx_offered(&_f) != 0; }
+- (struct nvg_ngx *)ngx { return nvg_frontal_ngx(&_f); }   /* the first call starts NGX */
 - (const struct nvg_sc_id *)pipelineCacheIdentity { return _hasCacheId ? &_cacheId : NULL; }
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */

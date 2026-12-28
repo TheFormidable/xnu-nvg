@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core textures package, internal: what nvg_texture.c, nvg_texture_blit.c, nvg_sampler.c and nvg_heap.c share.
  * Not for the other packages (they use nvg_texture.h and nvg_texture_ext.h) nor for the frontal. Owner: package
  * "texturas". */

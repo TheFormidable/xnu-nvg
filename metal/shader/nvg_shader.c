@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal's shader compiler: AIR -> NVVM -> S3 in one call (nvg_shader.h). */
 #include <stdarg.h>
 #include <stdio.h>

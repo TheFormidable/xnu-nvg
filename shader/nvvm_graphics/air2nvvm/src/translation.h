@@ -41,6 +41,8 @@ struct Translation {
   void lowerIntersectionTables();
   void emitEntry();
   void emitOutputs();
+  void lowerTensorOps();   // bodies for __tensorops_impl_* (lower_tensor.cpp)
+  void promoteTensorDescriptors();
   void inlineAll();
   void lowerImageblocks();
   void lowerStaticSamplers();
@@ -69,5 +71,8 @@ struct Translation {
   Value *meshGroup();
   MDNode *fcGate(MDNode *n, unsigned at, bool &present);
 };
+
+// [[buffer]] tensor arguments are read as buffers holding their descriptor (lower_tensor.cpp)
+void retagTensorArgs(Module &M);
 
 }  // namespace a2n

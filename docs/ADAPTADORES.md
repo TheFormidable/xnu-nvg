@@ -23,3 +23,15 @@ Si NVIDIA ya tiene una implementación propietaria reutilizable, nuestro código
 ## Actualización 11-dic 21:50Z: paginación del driver y perfil de heap
 
 El K1 de #187 mostró que el driver, con `pageable_device_local_memory` + `memory_priority`, pide al RM memoria local con el perfil `flags 0xc10d, attr 0xa3000000, attr2 4, alineación 64 KiB` (0x870000 observado). Decodificado con `nvos.h` 620.70.06: `PAGE_SIZE_BIG | LOCATION_PCI | COHERENCY_WRITE_BACK`, GPU_CACHEABLE_YES; es decir, el propio RM coloca las páginas y las mueve entre VIDMEM y sistema. La capa nativa lo rechazaba (errno 95) y el driver quedaba con un objeto nulo. Ahora `native/rm_heap_profile.h` (los predicados de perfiles admitidos, extraídos de `vfd.c` para poder probarlos en host con `test_heap_profile.c`) admite ese perfil y su gemelo NONCONTIGUOUS (`0xab000000`, sin observar, como ya ocurre con 0xa2/0xaa). **Falta, y solo lo dirá un K1:** la reserva de VA que el driver haga después para esa memoria (si usa un `attr` de VA aún no admitido, `NVG_HEAP32_ALLOC_SIZE`/`NVG_HEAP32_ALIGNMENT_REFUSED` lo dejarán en el log). Sigue apagado por defecto: `NVG_PAGEABLE=1` en el K1 que lo pruebe.
+
+## Separación verificable entre nuestro código y los componentes de NVIDIA
+
+1. **No se redistribuyen.** Ni el repositorio ni el paquete llevan bibliotecas o firmware de NVIDIA: `tools/nvidia.sh quitar` los retira al empaquetar y `tools/paquete.sh` falla si queda alguno.
+2. **Origen oficial.** El Mac del usuario los saca del `.run` de NVIDIA y comprueba su SHA-256 (`tools/nvidia.sh poner`, `driver_versions.py`).
+3. **Fichero sin modificar.** `native/inproc/nvg_loader.c` comprueba el SHA-256 de cada ELF contra el manifiesto; las reubicaciones se aplican en memoria, como en cualquier cargador, y sus símbolos apuntan a nuestra capa.
+4. **Gemelos firmados.** `tools/firmar.sh` y `metal/install/nvgmetal_elfsign.sh` crean en el Mac del usuario un contenedor Mach-O firmado con el ELF byte a byte dentro (se comprueba al crearlo); no viajan en el paquete.
+5. **Sin parches de código.** Las lecturas de la guarda de pila (`%fs:0x28`) las atiende un manejador de señal (`native/fs_guard.c`) sin cambiar bytes del código.
+6. **Un solo punto mapea la tarjeta.** Los registros y la memoria de la GPU los mapea `XnuNvgRM.kext` (`kernel/xnu`); `kernel/accel` y `kernel/nvgfb` hablan con el RM por `XnuNvgRMT` y por la tabla `NvKmsKapiFunctionsTable`; el espacio de usuario, por el cliente `XnuNvgRMT` (`native/rmt_xnvg.c`). El audio HDMI (`kernel/audio/nmhda`) maneja su propia función PCI.
+7. **Kernel desde fuente abierta.** RM, UVM y NVKMS se compilan de los módulos abiertos de NVIDIA (MIT/GPL-2.0), no de binarios cerrados.
+
+Límite honrado: nuestra capa está hecha para cargar esas bibliotecas y les da los símbolos que piden; la separación descrita no decide por sí sola si hay obra combinada.

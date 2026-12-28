@@ -1,5 +1,5 @@
 /* NVGDisplay D-D14: the console client (nvgd_console.c), started and stopped with the module.
- * SPDX-License-Identifier: Apache-2.0 */
+ * SPDX-License-Identifier: GPL-3.0-only */
 #ifndef NVGD_CONSOLE_H
 #define NVGD_CONSOLE_H
 int  nvgd_console_init(void);

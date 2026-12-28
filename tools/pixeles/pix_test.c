@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * Test de host de pix_core (Linux o Mac):
  *   pix_test                       autoprueba: escalado, desplazamiento de color, ruido, tres patrones, cuadro mezclado
  *   pix_test frames W H < raw      analiza cuadros RGBA8 seguidos (ffmpeg -f rawvideo -pix_fmt rgba) e imprime código y celdas */

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // S10 (docs/AUDITORIA-REFERENCIA.md): the patterns the reference's translator was fixed for (2.9-3.2), one kernel each,
 // so the cloud translates Apple's AIR of each (build_audit.sh, Mac) and compiles it with NVIDIA's compiler
 #include <metal_stdlib>

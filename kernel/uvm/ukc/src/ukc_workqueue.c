@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: kthreads and workqueues (ukc/workqueue.h).
 #include "ukc_internal.h"
 

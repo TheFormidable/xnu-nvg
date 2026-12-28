@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_icb_gpu.h - the memory of an indirect command buffer that kernels encode (M12 phase 2).
  *
  * An ICB that a kernel can reach (its gpuResourceID, or setIndirectCommandBuffer: in an argument buffer) gets a

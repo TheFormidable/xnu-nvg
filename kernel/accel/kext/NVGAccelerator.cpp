@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator, fases A2 y A3m: definitions of the family slots NVGA must provide (2508c38b:docs/historico/diseno/NVGA-A3m-metal.md §3).
 // Every slot is counted (NVGA_SLOT / NVGA_NOT_YET, published as "nvga-slots"). A slot A3m does not implement refuses
 // with 0 (NULL / false / no bits) and says so once: nothing here pretends to have done GPU work. In A3m the family's

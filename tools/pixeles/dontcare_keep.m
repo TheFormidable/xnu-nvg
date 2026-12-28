@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Compilar y correr (con el cerrojo de la GPU):
 //   xcrun clang -fobjc-arc -O1 -Wall -Werror -framework Metal -framework Foundation tools/pixeles/dontcare_keep.m -o build/dontcare_keep && build/dontcare_keep
 // dontcare_keep: un adjunto con loadAction DontCare y storeAction DontCare que el pase no escribe conserva lo que tenía.

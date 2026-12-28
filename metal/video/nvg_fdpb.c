@@ -1,4 +1,4 @@
-/* NVGVideo: frame-codec slot bookkeeping. See nvg_fdpb.h. Apache-2.0. */
+/* NVGVideo: frame-codec slot bookkeeping. See nvg_fdpb.h. GPL-3.0-only. */
 #include <string.h>
 #include "nvg_fdpb.h"
 

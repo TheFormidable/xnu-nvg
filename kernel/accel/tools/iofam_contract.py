@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """iofam_contract.py BOOT_KC SYSTEM_KC BUILD OUT.json [--compare FORK_ACCEL_DIR]
 
 NVGA-D2: the interoperability table NVGAccelerator needs for one macOS build, made from that build's own kernel

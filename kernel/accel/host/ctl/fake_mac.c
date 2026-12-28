@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * Host test of nvga_ctl (P9): the fake Mac it runs on. nvga_ctl.c, nvga_ctl_ce.c, nvga_ctl_publish.c and
  * nvga_ctl_all.c are compiled unchanged against the fake CoreFoundation, IOKit and IOSurface headers of host/ctl/sys,

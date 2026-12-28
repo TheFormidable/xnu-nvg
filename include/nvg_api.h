@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NGI (NVG Graphics Interface) v1, DRAFT: the one contract between the Metal implementation (NVGMetal: frontal +
  * nvg-core) and xnu-nvg. Design: 2508c38b:docs/historico/diseno/03-interfaz-plugin-xnu-nvg.md.

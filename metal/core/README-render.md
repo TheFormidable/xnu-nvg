@@ -63,35 +63,18 @@ Pipelines de render, estado de profundidad y stencil, pases de render y el encod
 | qué | motivo |
 |---|---|
 | blend independiente, dual source, relleno Lines, depth clamp, depth bias clamp, alpha to one, step rate de instancia distinto de 1 | solo si el dispositivo no tiene la feature (`nvg_device_caps`); si la tiene, se usa |
-| varios viewports o scissors | aún no implementado |
-| funciones de paso de teselación (`PerPatch`, `PerPatchControlPoint`) | sin teselación |
-| visibility result buffer (`setVisibilityResultMode`) | sin occlusion queries aún |
 | texturas de profundidad y stencil distintas | Vulkan renderiza profundidad y stencil desde una imagen |
 | resolve de profundidad o stencil con filtro distinto de Sample0, resolve de formatos enteros | no medido |
 | formatos de vértice de 3 componentes de 8 o 16 bits | las features de vertex buffer del driver para ellos no están leídas |
-| memoria tile (tile size, imageblocks, threadgroup memory del pase), rasterization rate maps, posiciones de muestra programables, store action options | no soportado (ver `2508c38b:docs/historico/diseno/11-astc-sparse-tile.md`) |
-| amplificación de vértices > 1, pipelines de malla y de tile, `parallelRenderCommandEncoder` | aún no |
+| rasterization rate maps | `supportsRasterizationRateMapWithLayerCount:` responde NO |
+| `MTLStorageModeMemoryless` | la GPU no tiene memoria tile (`nvg_rules.c`) |
 | pipeline sin función de fragmento | `nvg_shader` construye vértice + fragmento: el fragmento da las salidas vivas y el gemelo |
-| stride dinámico (`attributeStride`) | aún no |
 | sample buffers de contadores en el pase | pendiente del paquete de sincronización |
 
-## Pendiente de validación en GPU
+## Estado en GPU
 
-- Todo el render sobre el ICD propietario: lavapipe valida el orden de barreras, el y-flip, el winding, la profundidad,
-  el stencil, el MSAA, las variantes y el blending, pero no el compilador S3 ni la tabla 640 de las etapas gráficas. La
-  sonda `nvgmetal_render` es la prueba: el triángulo usa una matriz en `setVertexBytes` (tabla del vértice) y un tinte
-  en `setFragmentBytes` (tabla del fragmento). Si la tabla gráfica no llegase, el triángulo sale negro y la sonda lo
-  dice.
-- Rendimiento del secundario por segmento frente a grabar directamente en el primario.
-- `per_sample` de `nvg_render_state` sale a 0 hasta que la reflexión de air2nvvm diga si el fragmento lee
-  `sample_id` (las claves de la GLVC quedan en el lado conservador sin optimización de blend).
-- Reflexión de pipelines (`MTLPipelineOptionBindingInfo`/`BufferTypeInfo`, síncrona y con completion handler):
-  `vertexBindings`/`fragmentBindings` y `vertexArguments`/`fragmentArguments` (MTLArgument, que lee Asphalt 8+), con
-  `bufferStructType` cuando air2nvvm da los miembros del struct (`"members"` de `--reflect`, recursivo). Si se pide y no
-  se puede dar, el pipeline se rechaza con el motivo (nunca reflexión vacía). Sin probar todavía con AIR real de
-  Asphalt: los miembros dependen de que air2nvvm los emita (rama de AIR→NVVM, 86f51b5).
-- Fences (`updateFence`/`waitForFence`) y contadores en el encoder de render: los aporta el paquete de sincronización
-  (`nvg_sync.h`). Hasta entonces no se responden y quedan en el log.
+El render corre en la RTX 5050: el escritorio (WindowServer) compone sobre NVGMetal. Lo que sigue abierto está en
+[PENDIENTES.md](../../docs/PENDIENTES.md).
 
 ## Sonda GPU
 

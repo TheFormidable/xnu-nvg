@@ -89,7 +89,7 @@ Base: reinicio35, validado. Con las funciones congeladas, del código solo entra
 
 | Qué | Decisión |
 |---|---|
-| Pruebas del cargador ELF (ELF y manifiestos malformados) | Entra: solo pruebas |
+| Pruebas del cargador ELF (ELF y manifiestos malformados) | Hechos los límites del manifiesto (un valor cercano a 2^64 daba la vuelta y pasaba; `test_manifest_span`). Faltan ELF malformados |
 | Contratos por módulo del kernel (recursos, cerrojos, errores) | Entra: solo documentación |
 | Inventario de símbolos débiles de Metal | Entra el inventario; endurecerlos, después |
 | Registro de NVGA: líneas «diag» y «el id es de otra IOSurface» repetidas cientos de veces | Entra si se limita la frecuencia sin tocar la lógica; se comprueba con la prueba dura |

@@ -1,8 +1,9 @@
 # NVGAudio: audio HDMI / DisplayPort (diseño y estado)
 
-> **Estado (24-dic-2026):** el sonido por HDMI **funciona** en reinicio26 con NMHDA (INTx), activado por pasos con `tools/pruebas/audio.sh`; el encendido automático va en el paquete siguiente, sin validar. El cuelgue del 22-dic no se repite con INTx.
+> **Estado (28-dic-2026):** el sonido por HDMI quedó validado en Sequoia con NMHDA (reinicio26–27). El paquete actual lleva
+> VoodooHDA (`kernel/audio/voodoohda/`), validado en macOS 26.7.5 (`cand1`, macOS lo llama «DisplayPort») y sin probar en Sequoia. §5 es la medida del 21-dic.
 
-Diseño del 10-dic (nuestra parte: ELD y energía de la función 1). Licencia: Apache-2.0, escrito desde las especificaciones
+Diseño del 10-dic (nuestra parte: ELD y energía de la función 1). Licencia: GPL-3.0-only, escrito desde las especificaciones
 públicas (VESA E-EDID, CTA-861, ELD de Intel HDA). El estado medido está en §5.
 
 ## 1. Cómo llega el audio a un monitor en una GPU NVIDIA

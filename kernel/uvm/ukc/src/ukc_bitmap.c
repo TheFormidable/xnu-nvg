@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // ukc: find_bit and bitmap operations (ukc/bitops.h), with Linux's documented semantics: the find routines return
 // size when nothing is found; bits past nbits in the last word are ignored on input; and/andnot/shift results have
 // them cleared, copy/fill/zero/or/xor/complement work on whole words as Linux's do.

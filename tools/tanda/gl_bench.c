@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // tools/tanda/gl_bench.c [FRAMES]: what the GL fallback path (G3: Apple's GL over NVGMetal) pays for, offscreen and
 // without a window. A legacy CGL context draws FRAMES frames into an FBO; each frame makes 8 textures (256x256 RGBA,
 // uploaded), draws 64 textured quads with them, deletes them (texture recycling), flushes (flush without a thread

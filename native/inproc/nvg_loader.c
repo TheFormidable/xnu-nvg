@@ -13,9 +13,12 @@
 #define _DARWIN_C_SOURCE
 #include "nvg_inproc.h"
 #include "../nvg_root.h"
+#include "nvg_span.h"
+#include "nvg_sha256.h"
 #include <CommonCrypto/CommonDigest.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <mach/mach.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
@@ -171,7 +174,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
             if (OPTM[slot].id != want) goto bad;
             if (t[0] == 'Y') {   /* Y id va count: DT_INIT_ARRAY, each slot a RELATIVE relocation into the module's code */
                 m = &OPTM[slot]; unsigned long long va, n;
-                if (m->init_count || sscanf(line, "Y %u %llu %llu", &id, &va, &n) != 3 || !n || n > 65536 || va % 8 || va + 8 * n > m->span) goto bad;
+                if (m->init_count || sscanf(line, "Y %u %llu %llu", &id, &va, &n) != 3 || !n || n > 65536 || va % 8 || !nvg_in_span(va, 8 * n, m->span)) goto bad;
                 m->init_array = va; m->init_count = n; continue;
             }
             if (t[0] == 'N') {   /* N id dep sha256: another optional module this one's imports bind to (its DT_NEEDED) */
@@ -206,19 +209,19 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
         } else if (!strcmp(t, "L")) {
             unsigned long long va, ms, off, fs; unsigned fl;
             if (sscanf(line, "L %u %llu %llu %llu %llu %u", &id, &va, &ms, &off, &fs, &fl) != 6 || !(m = module_by_id(id)) || m->nload >= MAXLOAD) goto bad;
-            if (fs > ms || va + ms > m->span) goto bad;
+            if (fs > ms || !nvg_in_span(va, ms, m->span)) goto bad;
             m->load[m->nload].va = va; m->load[m->nload].memsz = ms; m->load[m->nload].off = off; m->load[m->nload].filesz = fs; m->load[m->nload].flags = fl; m->nload++;
         } else if (!strcmp(t, "X")) {
             unsigned long long off, size; unsigned prot;
             if (sscanf(line, "X %u %llu %llu %u", &id, &off, &size, &prot) != 4 || !(m = module_by_id(id)) || m->nprot >= MAXPROT) goto bad;
-            if (off % PAGE || size % PAGE || off + size > m->span || (prot & 6) == 6 || prot > 7) goto bad;   /* never W+X */
+            if (off % PAGE || size % PAGE || !nvg_in_span(off, size, m->span) || (prot & 6) == 6 || prot > 7) goto bad;   /* never W+X */
             m->prot[m->nprot].off = off; m->prot[m->nprot].size = size; m->prot[m->nprot].prot = prot; m->nprot++;
         } else if (!strcmp(t, "R")) {
             struct reloc r = {0}; long long add; unsigned long long dst;
             char kind[4];
             if (sscanf(line, "R %u %llu %u %lld %255s %3s %95[^\n]", &id, &dst, &r.type, &add, r.sym, kind, r.arg) != 7 || !(m = module_by_id(id))) goto bad;
             r.dst = dst; r.addend = add; r.kind = kind[0];
-            if (kind[1] || !strchr("INHSZDOT", r.kind) || dst + 8 > m->span || dst % 8) goto bad;
+            if (kind[1] || !strchr("INHSZDOT", r.kind) || !nvg_in_span(dst, 8, m->span) || dst % 8) goto bad;
             if (r.kind == 'I') { unsigned long long a, b; if (sscanf(r.arg, "%llu %llu", &a, &b) != 2) goto bad; r.a = a; r.b = b; }
             else if (r.kind == 'S' || r.kind == 'D' || r.kind == 'O' || r.kind == 'Z' || r.kind == 'T') { unsigned long long a; if (sscanf(r.arg, "%llu", &a) != 1) goto bad; r.a = a; }
             if (m->nrel == m->caprel) { m->caprel = m->caprel ? 2 * m->caprel : 256; m->rel = realloc(m->rel, m->caprel * sizeof *m->rel); if (!m->rel) goto bad; }
@@ -231,7 +234,7 @@ static int parse_manifest(const char *path, int slot) {   /* slot < 0: the base 
             struct expo e = {0}; unsigned long long v, s, rec;
             if (sscanf(line, "E %u %255s %llu %llu %llu", &id, e.name, &v, &s, &rec) != 5 || !(m = module_by_id(id))) goto bad;
             e.value = v; e.size = s; e.record = rec;
-            if (v >= m->span || rec + 24 > m->span) goto bad;
+            if (v >= m->span || !nvg_in_span(rec, 24, m->span)) goto bad;
             if (m->nexp == m->capexp) { m->capexp = m->capexp ? 2 * m->capexp : 32; m->exp = realloc(m->exp, m->capexp * sizeof *m->exp); if (!m->exp) goto bad; }
             m->exp[m->nexp++] = e;
         } else if (!strcmp(t, "Q")) {
@@ -280,7 +283,7 @@ static int file_sha256(const char *path, char out[65], unsigned char **data, siz
     void *p = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (p == MAP_FAILED) REFUSE("map %s: %s", path, strerror(errno));
-    unsigned char d[32]; CC_SHA256(p, (CC_LONG)st.st_size, d);
+    unsigned char d[32]; nvg_sha256(p, (size_t)st.st_size, d);
     for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", d[i]);
     if (data) { *data = p; *len = (size_t)st.st_size; } else munmap(p, (size_t)st.st_size);
     return 0;
@@ -367,34 +370,57 @@ static int protect_module(struct module *m) {
     wrapper_close(m);
     return 0;
 }
+/* A PT_LOAD from the signed wrapper, mapped private where it lands instead of copied: untouched pages stay file-backed
+ * (not charged to the process), relocations copy only the pages they write. These are the bytes whose SHA-256 was just
+ * checked, the same file object protect_module() already takes the code from. 1: cannot be mapped (the caller copies);
+ * -1: refused. prev_end: the first page no earlier segment uses. */
+static int map_load(struct module *m, unsigned i, uint64_t prev_end) {
+    uint64_t va = m->load[i].va, fs = m->load[i].filesz, off = m->load[i].off;
+    uint64_t start = va & ~(uint64_t)(PAGE - 1), end = (va + fs + PAGE - 1) & ~(uint64_t)(PAGE - 1);
+    if (m->wfd < 0 || !fs || (off - va) % PAGE || off < va - start || start < prev_end ||
+        end > ((m->span + PAGE - 1) & ~(uint64_t)(PAGE - 1))) return 1;
+    uint64_t fo = m->woff + off - (va - start);
+    if (fo + (va - start) + fs > m->wlen) return 1;
+    if (mmap(m->base + start, end - start, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, m->wfd, (off_t)fo) == MAP_FAILED)
+        REFUSE("%s: map load %u from its signed wrapper: %s", m->name, i, strerror(errno));
+    /* as in the anonymous image: zero outside the file's range (bss tail, the gap before an unaligned start) */
+    if (va > start) memset(m->base + start, 0, va - start);
+    if (end > va + fs) memset(m->base + va + fs, 0, end - (va + fs));
+    return 0;
+}
 static int map_module(struct module *m, const char *dir) {
     char path[PATH_MAX], sha[65]; unsigned char *raw; size_t len;
     if (snprintf(path, sizeof path, "%s/%s", dir, m->name) >= (int)sizeof path) REFUSE("path too long");
     const unsigned char *welf = NULL; size_t welfn = 0;
     if (!wrapper_open(m, dir, &welf, &welfn)) {
-        unsigned char d[32]; CC_SHA256(welf, (CC_LONG)welfn, d);
+        unsigned char d[32]; nvg_sha256(welf, welfn, d);
         for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
         if (strcmp(sha, m->sha)) { wrapper_close(m); REFUSE("%s.nvgx: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
-        /* a private copy of the bytes, as the plain path has (the wrapper stays open for the code mappings) */
-        raw = mmap(NULL, welfn, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-        if (raw == MAP_FAILED) { wrapper_close(m); REFUSE("%s: copy: %s", m->name, strerror(errno)); }
-        memcpy(raw, welf, welfn); len = welfn;
+        raw = (unsigned char *)welf; len = welfn;   /* read-only; wrapper_close() unmaps it */
     } else {
         if (file_sha256(path, sha, &raw, &len)) return -1;
         if (strcmp(sha, m->sha)) { munmap(raw, len); REFUSE("%s: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
     }
-    if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) { munmap(raw, len); REFUSE("%s: not ELF64", m->name); }
+    const int plain = m->wfd < 0;   /* raw is our own mapping */
+#define DROP_RAW() do { if (plain) munmap(raw, len); } while (0)
+    if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) { DROP_RAW(); REFUSE("%s: not ELF64", m->name); }
     uint64_t phoff; uint16_t phnum; memcpy(&phoff, raw + 32, 8); memcpy(&phnum, raw + 56, 2);
-    if (phnum != m->phnum || phoff + phnum * 56ull > len || memcmp(raw + phoff, m->phdr, phnum * 56ull)) { munmap(raw, len); REFUSE("%s: program headers differ", m->name); }
+    if (phnum != m->phnum || phoff + phnum * 56ull > len || memcmp(raw + phoff, m->phdr, phnum * 56ull)) { DROP_RAW(); REFUSE("%s: program headers differ", m->name); }
     void *b = mmap(NULL, m->span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-    if (b == MAP_FAILED) { munmap(raw, len); REFUSE("%s: anon map %llu: %s", m->name, (unsigned long long)m->span, strerror(errno)); }
+    if (b == MAP_FAILED) { DROP_RAW(); REFUSE("%s: anon map %llu: %s", m->name, (unsigned long long)m->span, strerror(errno)); }
     m->base = b;
+    uint64_t prev_end = 0;
     for (unsigned i = 0; i < m->nload; i++) {
-        if (m->load[i].off + m->load[i].filesz > len) { munmap(raw, len); REFUSE("%s: load outside file", m->name); }
-        memcpy(m->base + m->load[i].va, raw + m->load[i].off, m->load[i].filesz);
+        if (m->load[i].off + m->load[i].filesz > len) { DROP_RAW(); REFUSE("%s: load outside file", m->name); }
+        int r = map_load(m, i, prev_end);
+        if (r < 0) { DROP_RAW(); return -1; }
+        if (r) memcpy(m->base + m->load[i].va, raw + m->load[i].off, m->load[i].filesz);
+        uint64_t end = (m->load[i].va + m->load[i].memsz + PAGE - 1) & ~(uint64_t)(PAGE - 1);
+        if (end > prev_end) prev_end = end;
     }
-    munmap(raw, len);
+    DROP_RAW();
     return 0;
+#undef DROP_RAW
 }
 
 /* ---------- relocation ---------- */
@@ -599,6 +625,14 @@ static int optional_load(unsigned id) {
             note("guest SANDBOX_RUNTIME %s", er == 0 || er == 17 ? "=1 for the CUDA guest only (no cuda-uvmfd server)" : "default refused");
         }
     }
+    if (OSPEC[k].id == 32u) {
+        /* Reposo (Isaac, 27-dic): CUDA_DISABLE_PERF_BOOST=1 is NVIDIA's own libcuda switch (driver 580 on). libcuda then
+         * holds no BOOST_TO_MAX while a context lives, so an idle CUDA process lets the card drop its clocks; under load
+         * the RM raises them as usual. A host value wins: CUDA_DISABLE_PERF_BOOST=0 is NVIDIA's default, boost held. */
+        int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+        int er = envdef ? envdef("CUDA_DISABLE_PERF_BOOST", "1") : -1;
+        note("guest CUDA_DISABLE_PERF_BOOST %s", getenv("CUDA_DISABLE_PERF_BOOST") ? "kept from the host environment" : er == 0 || er == 17 ? "=1: no CUDA boost held at idle" : "default refused");
+    }
     if (OSPEC[k].id == 35u) {
         /* __NGX_DISABLE_UPDATER=1, guest-only: NGX core would otherwise fork/execvp nvidia-ngx-updater (an OTA download
          * of model snippets), which this driver does not ship. Snippets come only from the pinned files in the driver root. */
@@ -739,7 +773,7 @@ static int optional_fd_resolve(int gfd, char *name, size_t cap) {
     }
     close(fd);
     if (img != MAP_FAILED) {
-        unsigned char d[32]; CC_SHA256(img, (CC_LONG)n, d);
+        unsigned char d[32]; nvg_sha256(img, n, d);
         for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
         char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
         for (unsigned k = 0; !hit && k < NOPT; k++) {
@@ -1017,11 +1051,69 @@ static int windowserver_dropped(void) {
 static int windowserver_dropped(void) { return 0; }
 #endif
 
+/* When a process crosses its jetsam memory limit the kernel takes a corpse of it on the crossing thread, and on this
+ * kernel that thread resumes with its SIMD registers zeroed (measured 2026-12-27: task_generate_corpse alone does it).
+ * Loading the driver crosses small limits (com.apple.dock.extra: 15 MB) in the middle of vectorized copies, which then
+ * write zeros. The kernel does it once per limit (active, inactive), so cross it here first, with scalar stores in a
+ * function of its own (no caller holds a SIMD register across a call). Only when the load is expected to cross it anyway
+ * (NVG_PRIME_BELOW: a Metal device raises the footprint's peak by about 100 MB; a plain Vulkan one by about 65 MB).
+ * A later change of state to a limit already exceeded is outside the loader. NVG_MEMLIMIT_PRIME=0: off. */
+#define NVG_PRIME_BELOW (96ull << 20)
+static void __attribute__((noinline)) memlimit_prime(void) {
+    const char *off = getenv("NVG_MEMLIMIT_PRIME");
+    if (off && !strcmp(off, "0")) return;
+    task_vm_info_data_t vi; mach_msg_type_number_t c = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vi, &c) || c < TASK_VM_INFO_REV4_COUNT) return;
+    uint64_t left = vi.limit_bytes_remaining;   /* 0: no limit, or already over it */
+    if (!left || left > NVG_PRIME_BELOW) return;
+    size_t n = (size_t)left + (1u << 20);
+    unsigned char *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (p == MAP_FAILED) return;
+    for (size_t o = 0; o < n; o += PAGE) *(volatile uint64_t *)(void *)(p + o) = 1;
+    munmap(p, n);
+    note("memory limit crossed at load: %llu bytes were left", (unsigned long long)left);
+}
+/* a directory that takes a real write (access() says yes for directories a sandbox then refuses) */
+static int takes_writes(const char *dir) {
+    char probe[PATH_MAX];
+    if (mkdir(dir, 0700) && errno != EEXIST) return 0;
+    if ((size_t)snprintf(probe, sizeof probe, "%s/.probe.XXXXXX", dir) >= sizeof probe) return 0;
+    int fd = mkstemp(probe);
+    if (fd < 0) return 0;
+    close(fd); unlink(probe);
+    return 1;
+}
+/* NVIDIA's driver keeps its shader disk cache in $XDG_CACHE_HOME/nvidia or $HOME/.cache/nvidia. A sandboxed process
+ * (iconservicesagent) or a daemon user without a home cannot write there, and without that cache the driver refuses the
+ * keys it has just donated for some pipelines (28-dic: stroke_lines, vk 1000297000; icons came out blank or with the
+ * leftovers of another one). Such a process gets the driver's own switch, __GL_SHADER_DISK_CACHE_PATH, pointed at a
+ * folder it can write: the user cache folder, else $TMPDIR/TemporaryItems. Guest-only; a host value wins. */
+static void driver_cache_default(void) {
+    int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+    if (!envdef || getenv("__GL_SHADER_DISK_CACHE_PATH")) return;
+    const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
+    char dir[1024], base[900];
+    int n = xdg && *xdg ? snprintf(base, sizeof base, "%s", xdg) : snprintf(base, sizeof base, "%s/.cache", home && *home ? home : "/var/empty");
+    if (n > 0 && (size_t)n < sizeof base && (mkdir(base, 0700) == 0 || errno == EEXIST)) {
+        snprintf(dir, sizeof dir, "%s/nvidia", base);
+        if (takes_writes(dir)) return;   /* the driver's own place */
+    }
+    for (int i = 0; i < 2; i++) {
+        size_t len = confstr(i ? _CS_DARWIN_USER_TEMP_DIR : _CS_DARWIN_USER_CACHE_DIR, base, sizeof base);
+        if (!len || len > sizeof base) continue;
+        n = snprintf(dir, sizeof dir, "%s%scom.theformidable.nvdriver", base, i ? "TemporaryItems/" : "");
+        if (n <= 0 || (size_t)n >= sizeof dir || !takes_writes(dir)) continue;
+        if (!envdef("__GL_SHADER_DISK_CACHE_PATH", dir)) note("driver shader cache in %s (its own place takes no writes)", dir);
+        return;
+    }
+    note("driver shader cache: no folder this process can write; some pipelines may be refused");
+}
 static int load(void) {
+    memlimit_prime();
     if (locate()) return -1;
-    /* B6: Apple's own platform processes as root too (loginwindow; native/nvg_root.h) */
-    if ((geteuid() == 0 && !nvg_root_apple_platform()) || (getuid() == 0 && geteuid() != 0 && !windowserver_dropped()))
-        REFUSE("refusing to host the vendor closure as root (only Apple's platform processes may)");
+    /* B6: Apple's own platform processes as root too (loginwindow), and the fan helper (native/nvg_root.h) */
+    if (nvg_root_refused() || (getuid() == 0 && geteuid() != 0 && !windowserver_dropped()))
+        REFUSE("refusing to host the vendor closure as root (only Apple's platform processes and the fan helper may)");
     if (sysconf(_SC_PAGESIZE) != PAGE) REFUSE("page size");
     if (parse_manifest(g_manifest, -1)) return -1;
     char here[PATH_MAX]; Dl_info info;
@@ -1037,6 +1129,7 @@ static int load(void) {
         int (*data)(const char *) = dlsym(M.abi, "nvg_guest_set_data_dir"); const char *dd = nvg_inproc_driver_dir();
         if (data && dd && data(dd)) note("driver data directory not set (%s)", dd);
     }
+    driver_cache_default();
     if (stdio_start()) return -1;
     for (unsigned i = 0; i < M.nmod; i++) if (map_module(&M.mod[i], g_dir)) return -1;
     for (unsigned i = 0; i < M.nmod; i++) if (relocate(&M.mod[i])) return -1;

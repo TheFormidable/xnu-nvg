@@ -5,7 +5,7 @@
  * start with an RM that is not there. Nothing simulates a GPU or a working RM: the only RM here answers every call
  * with NV_ERR_NOT_SUPPORTED, and the test checks that NVKMS gives up cleanly.
  *
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "nvidia-modeset-os-interface.h"
 #include "nvkms.h"

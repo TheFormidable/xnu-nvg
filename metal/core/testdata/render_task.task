@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_render's object stage (test_render.c t_mesh_object): a stand-in for a Metal object function air2nvvm builds
 // against the object layout (--set 3): [[buffer(n)]] = entry n of set 3's address table. It launches as many mesh threadgroups
 // as the uint at [[buffer(0)]] says (0 or 1). Regenerate test_render_task_spv.h: sh gen_render_spv.sh

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Shared by nvg_present.c (NVGA's routes) and nvg_present_p3.c (the CPU route): not part of nvg_present.h. */
 #ifndef NVG_PRESENT_INTERNAL_H
 #define NVG_PRESENT_INTERNAL_H

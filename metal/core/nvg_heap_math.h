@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Heap size rounding shared by the Metal heap implementation and its host-only boundary test. */
 #ifndef NVG_HEAP_MATH_H
 #define NVG_HEAP_MATH_H

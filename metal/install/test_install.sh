@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of NVGMetal package 8 (Linux or macOS, no root): make_bundle.sh and every way through nvgmetal_install.sh
 # (check, install over nothing, install over a bundle, restore, uninstall, a backup's own restore.sh, restore to
 # "nothing", a broken bundle refused) under a scratch folder (NVGMETAL_INSTALL_TEST_ROOT). otool and codesign are

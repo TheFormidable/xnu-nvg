@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # nvgmetal_safari.sh install|remove|status   (sudo; OPT-IN, experimental: not run by any installer by default)
 #
 # WebGL/WebGPU in Safari. Its GPU process (com.apple.WebKit.GPU) reads /Library/GPUBundles but may not map code from it:

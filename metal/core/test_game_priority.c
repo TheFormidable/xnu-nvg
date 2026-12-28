@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #include <stdio.h>
 #include "nvg_game_priority.h"
 static int fails, checks;

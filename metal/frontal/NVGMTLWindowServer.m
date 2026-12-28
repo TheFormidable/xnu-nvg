@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal P10 (F4, WindowServer on NVGMetal): what the compositor asks of the device, in the system log.
  *
  * F4 is measured, not guessed: in the K1 boot where WindowServer first runs on NVGMetal, the log has to say which

@@ -392,8 +392,8 @@ static int worker_bind(void *p,uintptr_t c,struct nvg_dma_map *a){
          * and 0x20000 for 128 KiB: the depth@128 and msaa-8 forms */
         assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->memory==2&&!a->flags2&&
                ((!a->offset&&a->length==0x10000)||(a->offset==0x10000&&a->length==0x10000)||(a->offset==0x20000&&a->length==0x20000))&&
-               ((a->flags==8&&!a->dma_offset)||(a->flags==0x8008&&a->dma_offset==0x10020000)));
-        if(a->flags==8)a->dma_offset=sparse_misalign?0x10001000:0x10000000;
+               ((a->flags==0x18&&!a->dma_offset)||(a->flags==0x8018&&a->dma_offset==0x10020000)));   /* memory 2 is system memory: the GPU snoops (bit 4) */
+        if(a->flags==0x18)a->dma_offset=sparse_misalign?0x10001000:0x10000000;
         sparse_binds++;a->status=0;return 0;
     }assert(c==17&&a->root==0x1234&&a->device==0x6789&&a->dma==0x9ac0&&a->memory==1&&a->length==131072&&((a->flags==24&&!a->flags2)||(a->flags==0x118&&a->flags2==2)||((a->flags==0x130||a->flags==0x30)&&!a->flags2)));
     worker_dma_binds++;a->dma_offset=0x8000000;a->status=0;return 0;
@@ -706,7 +706,7 @@ static int discovery(void *p,uintptr_t c,struct nvg_rm_control *q){
             if(k>=n){for(unsigned j=0;j<56;j++)assert(!o[j]);continue;}
             memcpy(&h,o+8,4);memcpy(&pad,o+12,4);assert(!pad);memcpy(&voff,o+16,8);
             if(t==1){memcpy(&ph,o+24,4);memcpy(&pad,o+28,4);memcpy(&poff,o+32,8);memcpy(&size,o+40,8);memcpy(&f,o+48,4);memcpy(&kind,o+52,4);
-                assert(h==0x9ac4&&ph==1&&!pad&&!kind&&!(f&~0x8u)&&!(voff&65535u)&&!(poff&65535u)&&size==0x10000);}
+                assert(h==0x9ac4&&ph==1&&!pad&&!kind&&(f&0x10u)&&!(f&~0x18u)&&!(voff&65535u)&&!(poff&65535u)&&size==0x10000);}
             else if(t==2){memcpy(&size,o+24,8);memcpy(&f,o+32,4);assert(h==0x9ac4&&!f&&size==0x10000);for(unsigned j=36;j<56;j++)assert(!o[j]);}
             else{assert(t==3||t==4);assert(!h||h<16);for(unsigned j=24;j<56;j++)assert(!o[j]);}
         }
@@ -2308,10 +2308,12 @@ int main(void){
                 .source_client=a.object,.source_object=vc.object,.flags=1};
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==95&&!dup_calls);
             duplicate.flags=0;duplicate.source_object=0x89ab;
-            assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==22&&!dup_calls);
-            duplicate.source_object=vc.object;
+            assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)&&duplicate.status==0x57&&!dup_calls);   /* RM's own name is no guest handle: not found, nothing reaches RM */
+            duplicate.status=0;duplicate.source_object=vc.object;
             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)&&!duplicate.status&&dup_calls==1);
             assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&duplicate)==-1&&*e==16&&dup_calls==1);
+            {struct nvg_dup55 gone=duplicate;gone.object=0x7777001u;gone.source_object=0x7777002u;gone.status=0;   /* a source nobody has: RM's status, not errno */
+             assert(!nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&gone)&&gone.status==0x57&&dup_calls==1);}
             {   /* CUDA IPC import: a source client of another process goes to RM, whose status the guest sees */
                 struct nvg_dup55 foreign={.client=b.object,.parent=0xdead,.object=0xbeef0400,.source_client=0x7e57c11eu,.source_object=0x5c000080};
                 assert(nvg_guest_ioctl_abi(c,NVG_IOCTL_DUP_OBJECT,&foreign)==-1&&*e==22&&!foreign_dups);   /* not under its device */

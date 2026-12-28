@@ -1,5 +1,5 @@
 /*
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  * Reused from the reference driver kexts/NVRM/nvrm_layout.h (reference-driver 7ae653db), written in this project (b89174fd and
  * the layout-guard commits 567555d4, 291404e9, 77177198, b99af8af, c7907415); the reference driver's copy carries the repository's
  * boilerplate header. Only the pure part is taken, unchanged: NVGAccelerator's kernel part is kext/nvga_layout.cpp, which

@@ -1,0 +1,46 @@
+NVGAccelerator r36=c241f312 r35=c241f312 igual
+NVGFramebuffer r36=c6da8848 r35=a0ffda2d CAMBIA
+XnuNvgRM r36=f6581539 r35=f6581539 igual
+NVGDisplay r36=0e55c356 r35=0e55c356 igual
+NMHDA r36=509e70af r35=509e70af igual
+NVGMetal r36=3746b7ac r35=4c55da32 CAMBIA
+libnvg_abi.dylib r36=7c654d65 r35=3865e274 CAMBIA
+libnvg_vulkan.dylib r36=511b97f0 r35=5fdd2234 CAMBIA
+NVGVideoDecoder r36=bc6d2893 r35=e3ead356 CAMBIA
+NVGGL r36=b236c282 r35=01e0fbb6 CAMBIA
+NVGGL_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/NVGGL.bundle (134 symbols) + /Users/ike/xnu-nvg-work/wt-diario/gl/gld/nvggl/build/libnvggl_nv.dylib + /Users/ike/xnu-nvg-work/wt-d
+BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vtplugin/NVGVideoDecoder.bundle
+VKLOADER_BUILD PASS /Users/ike/xnu-nvg-work/wt-diario/build/vkloader/libvulkan.1.dylib (v1.4.370, libvulkan.1.4.370.dylib)
+NVGMETAL_ELFSIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio36/nvgmetal/NVGMetal.bundle: 66 twins, identity 02AE432783B2019242EFBDEE5D0F8487DBBE16AC
+B2_SIGN PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio36
+PAQUETE PASS
+COMPILAR PASS /Users/ike/xnu-nvg-work/wt-diario/build/tanda-reinicio36 (sin paquete)
+CHECK PASS scripts del paquete ejecutables
+CHECK PASS todo el paquete es NVIDIA 620.85.02
+CHECK PASS nmhda/NMHDA.kext: KEXT_UNDEF PASS NMHDA: 350 undefined, 339 in Apple's KPIs, the rest exported by /Volumes/EFI/EFI/OC/Kexts/Lilu.kext; as.vit9696.Lilu 1.7.3 (OpenCore, pide 1.2.0)
+CHECK PASS nvga/NVGAccelerator.kext: KEXT_UNDEF PASS NVGAccelerator: 1064 undefined, 1064 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgdisplay/NVGDisplay.kext: KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by /Users/ike/xnu-nvg-work/wt-diario/build/reinicio36-usb/nvgrm/XnuNvgRM.kext
+CHECK PASS nvgfb/NVGFramebuffer.kext: KEXT_UNDEF PASS NVGFramebuffer: 431 undefined, 431 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgrm/XnuNvgRM.kext: KEXT_UNDEF PASS XnuNvgRM: 478 undefined, 478 in Apple's KPIs, the rest exported by nothing
+PAQUETE PASS
+REINICIO PASS /Users/ike/xnu-nvg-work/wt-diario/build/reinicio36-usb (40b7627e4)
+CHECK PASS scripts del paquete ejecutables
+CHECK PASS todo el paquete es NVIDIA 620.85.02
+CHECK PASS nmhda/NMHDA.kext: KEXT_UNDEF PASS NMHDA: 350 undefined, 339 in Apple's KPIs, the rest exported by /Volumes/EFI/EFI/OC/Kexts/Lilu.kext; as.vit9696.Lilu 1.7.3 (OpenCore, pide 1.2.0)
+CHECK PASS nvga/NVGAccelerator.kext: KEXT_UNDEF PASS NVGAccelerator: 1064 undefined, 1064 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgdisplay/NVGDisplay.kext: KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by /Users/ike/xnu-nvg-work/wt-diario/build/reinicio36-usb/nvgrm/XnuNvgRM.kext
+CHECK PASS nvgfb/NVGFramebuffer.kext: KEXT_UNDEF PASS NVGFramebuffer: 431 undefined, 431 in Apple's KPIs, the rest exported by nothing
+CHECK PASS nvgrm/XnuNvgRM.kext: KEXT_UNDEF PASS XnuNvgRM: 478 undefined, 478 in Apple's KPIs, the rest exported by nothing
+PAQUETE PASS
+CHECK PASS scripts del paquete ejecutables
+CHECK PASS todo el paquete es NVIDIA 620.85.02
+CHECK PASS el paquete no lleva nada de NVIDIA
+CHECK PASS payload/nmhda/NMHDA.kext: KEXT_UNDEF PASS NMHDA: 350 undefined, 339 in Apple's KPIs, the rest exported by /Volumes/EFI/EFI/OC/Kexts/Lilu.kext; as.vit9696.Lilu 1.7.3 (OpenCore, pide 1.2.0)
+CHECK PASS payload/nvga/NVGAccelerator.kext: KEXT_UNDEF PASS NVGAccelerator: 1064 undefined, 1064 in Apple's KPIs, the rest exported by nothing
+CHECK PASS payload/nvgdisplay/NVGDisplay.kext: KEXT_UNDEF PASS NVGDisplay: 332 undefined, 300 in Apple's KPIs, the rest exported by /Users/ike/xnu-nvg-work/wt-diario/build/paquete/xnu-nvg-0.1.0-rc1/pa
+CHECK PASS payload/nvgfb/NVGFramebuffer.kext: KEXT_UNDEF PASS NVGFramebuffer: 431 undefined, 431 in Apple's KPIs, the rest exported by nothing
+CHECK PASS payload/nvgrm/XnuNvgRM.kext: KEXT_UNDEF PASS XnuNvgRM: 478 undefined, 478 in Apple's KPIs, the rest exported by nothing
+PAQUETE PASS
+PAQUETE /Users/ike/xnu-nvg-work/wt-diario/build/paquete/xnu-nvg-0.1.0-rc1.tar.gz
+PAQUETE /Users/ike/xnu-nvg-work/wt-diario/build/paquete/xnu-nvg-0.1.0-rc1.pkg (registro de la instalación: /var/log/xnu-nvg-install.log)
+PAQUETE PASS 0.1.0-rc1

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* Host test of nvg_icb (indirect command buffers) on Mesa lavapipe: render ICBs (draws and indexed draws with their own
  * pipeline and buffers, inherited state, reset commands skipped, barriers, ranges, the encoder's state put back),
  * compute ICBs (threadgroup and thread dispatches, threadgroup memory, state put back), the blit encoder's reset, copy

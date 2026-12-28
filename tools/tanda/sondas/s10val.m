@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // s10val BUNDLE audit3.metal: S10 with values. Every kernel of the audit3 fixture (the reference translator's fixes:
 // struct read in a helper, unaligned wide reads, Metal 3.2 atomics, program-scope sampler tables, samplers picked by
 // condition and index, sampler arrays, a texture in a local object, a texture by its 64-bit resource ID) runs on the GPU

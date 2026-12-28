@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core: the pipeline-state keys of a GLVC (the YAML NVIDIA's compiler takes with air2nvvm's NVVM), computed from a
  * Metal render pipeline descriptor instead of read from the driver's own GLVC of a SPIR-V shader.
  *

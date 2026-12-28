@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGA 0.6.18: the AppleGraphicsDeviceControl (AGDC) object of the NVIDIA GPU.
 //
 // CoreDisplay maps each IOFramebuffer to a display pipe from the map IOPresentment builds, and IOPresentment builds it

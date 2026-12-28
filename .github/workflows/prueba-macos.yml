@@ -1,0 +1,34 @@
+name: Prueba del release (compila en macOS)
+# Builds every program of tools/prueba and the NVGMetal probes llena.sh uses on GitHub's Intel macOS runner (CPU only). The runner has no NVIDIA card: nothing is run.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/prueba/**', 'tools/tanda/sondas/**', 'metal/video/gpu/**', 'native/wsi/*probe.m', 'metal/frontal/tools/**', 'tools/pixeles/*.m', tools/pruebas/modos.c, 'tools/pruebas/menu_*', .github/workflows/prueba-macos.yml]
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar las sondas
+        run: |
+          set -eo pipefail
+          git clone -q --depth 1 -b v1.4.370 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh
+          export NVG_VULKAN_INCLUDE=/tmp/vkh/include
+          fail=0
+          for n in $(sed -n 's/^SONDAS="\(.*\)"/\1/p' tools/prueba/compilar.sh) $(sed -n 's/^PROGRAMAS="$SONDAS \(.*\)"/\1/p' tools/prueba/compilar.sh); do
+            if bash tools/prueba/compilar.sh --uno "$n" "/tmp/$n"; then echo "PASS $n"; else echo "::error::no compila $n"; fail=1; fi
+          done
+          # the probes tools/prueba/llena.sh reads when they fail (others need the macOS 26 SDK of the package build)
+          for n in nvgmetal_textures nvgmetal_render nvgmetal_tile; do
+            if xcrun clang -fobjc-arc -O1 -Wall -Wno-deprecated-declarations -Iinclude "metal/frontal/tools/$n.m" -framework Foundation \
+                 -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -o "/tmp/$n"
+            then echo "PASS $n"; else echo "::error::no compila $n"; fail=1; fi
+          done
+          if xcrun clang -fobjc-arc -O2 -Wall -Werror tools/pruebas/menu_visto.m -framework AppKit -framework ScreenCaptureKit \
+               -framework CoreMedia -framework CoreVideo -o /tmp/menu_visto
+          then echo "PASS menu_visto"; else echo "::error::no compila menu_visto"; fail=1; fi
+          sh metal/video/gpu/build_gpu.sh /tmp/gpu /tmp/vkh/include
+          exit $fail

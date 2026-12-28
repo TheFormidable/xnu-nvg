@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # firmar.sh DIR: AMFI on without Xcode. Signs a tanda DIR (NVIDIA's files already put back, tools/nvidia.sh) with a CA
 # that lives only on this Mac and writes DIR/efi-kexts/AnchorInjector.kext, the AMFIAnchor provider that trusts it.
 # Keys: XNVG_SIGNING_DIR, else the user's own ~/xnu-nvg-signing if it exists, else

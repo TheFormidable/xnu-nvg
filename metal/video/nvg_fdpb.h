@@ -1,6 +1,6 @@
 /* NVGVideo: slot bookkeeping for frame-based codecs (AV1, VP9): eight reference names that map onto DPB slots (several names may share one
  * slot), a slot held by the application while it reads the picture back, and the slot of the picture being decoded. Output order is decode
- * order for these codecs, so there is no reordering here. Pure C11, no Vulkan. Apache-2.0. */
+ * order for these codecs, so there is no reordering here. Pure C11, no Vulkan. GPL-3.0-only. */
 #ifndef NVG_FDPB_H
 #define NVG_FDPB_H
 #include <stdint.h>

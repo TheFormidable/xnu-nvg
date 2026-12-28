@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, C side of the device's start: the runtime (NGI), the device (nvg_device), NVIDIA's compiler,
  * NVGMetal's shader compiler (nvg_shader) and the S3 pipeline context, opened together or not at all. Split from the
  * Objective-C so no translation unit needs both nvg_api.h and nvg_shader.h (their tag names overlap). */
@@ -21,7 +21,10 @@ struct nvg_frontal {
     struct nvg_s3_ctx *s3;
     int compute_layout;                /* 1 once nvg_shader has the measured words of the compute layout: until then no
                                           kernel can reach a buffer, so compute pipelines are refused */
-    struct nvg_ngx *ngx;               /* NGX (DLSS) for MetalFX, started on this device, or NULL (nvg_frontal_ngx_why) */
+    struct nvg_ngx *ngx;               /* NGX (DLSS) for MetalFX, its extensions on this device, or NULL (nvg_frontal_ngx_why);
+                                          started at its first use: take it with nvg_frontal_ngx */
+    void *ngx_gipa;                    /* vkGetInstanceProcAddr for that start */
+    int ngx_failed;                    /* the start was refused */
     int graphics_layout;               /* 1 once nvg_shader has the measured words of the graphics layout (vertex and
                                           fragment): until then a vertex stage compiles without its table, so render
                                           pipelines are refused */
@@ -38,7 +41,7 @@ struct nvg_frontal {
 int nvg_frontal_open(const char *app, const char *templates, const char *dp_templates, const char *key_cache,
                      const char *compute_layout, const char *graphics_layout, struct nvg_frontal *out, char *why, size_t why_len);
 void nvg_frontal_close(struct nvg_frontal *f);
-/* B5 (NVG_RECOVER=1): after a GPU fault, the device rebuilt in place (nvg_device_rebuild) and the S3 context moved to it.
+/* B5 (on by default, NVG_RECOVER=0 turns it off): after a GPU fault, the device rebuilt in place (nvg_device_rebuild) and the S3 context moved to it.
  * 1: not lost; 0: rebuilt; -1: still lost (why: a command buffer still being recorded, DLSS features on the old device,
  * an acceleration structure, ...). Call it with no command buffer of this process being recorded by this thread. */
 int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len);
@@ -47,11 +50,15 @@ int nvg_frontal_recover_check(struct nvg_frontal *f, char *why, size_t why_len);
 /* Lazy device. The driver charges every VkDevice its own channel and context memory on the card (measured 20-dic:
  * about 41 MiB, 28 of it under no process), and every UI process of macOS opens an MTLDevice, most of them never to draw.
  * park: the device and the S3 context go (what was read from them, the caps, the caller keeps); the runtime, NVIDIA's
- * compiler and the shader compiler stay. Refused (-1, nothing changed) with NGX started. device_open: made again as
+ * compiler and the shader compiler stay. Refused (-1, nothing changed) with NGX on the device. device_open: made again as
  * nvg_frontal_open made them (same info, same key cache), on a thread with a large stack when needed; 0 or -1 with why. */
 int nvg_frontal_park(struct nvg_frontal *f);
 int nvg_frontal_device_open(struct nvg_frontal *f, char *why, size_t why_len);
-/* why f->ngx is NULL (or "started"), for the MetalFX log */
+/* DLSS on this device: offered (the device has NGX's extensions; starts nothing), and NGX itself, started by the first
+ * call (on a thread with a large stack when needed) or NULL. Thread safe. */
+int nvg_frontal_ngx_offered(const struct nvg_frontal *f);
+struct nvg_ngx *nvg_frontal_ngx(struct nvg_frontal *f);
+/* why there is no NGX (or "started"), for the MetalFX log */
 const char *nvg_frontal_ngx_why(void);
 /* The packages' per-device start, called by NVGMTLDevice right after nvg_frontal_open; a failure refuses the device.
  * nvg_frontal.c has a weak one that does nothing: the package's own (nvg-core) replaces it when it is linked. */

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # K1: build NVGRM as a kext bundle (XnuNvgRM.kext) on the Mac, and check it without loading it.
 #
 #   kernel/k1/build_kext.sh OGKM_TREE OUT_DIR [--uvm]

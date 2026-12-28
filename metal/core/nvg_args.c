@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L   /* clock_gettime (nvg_queue.h) */
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE 1        /* mach_vm_remap (nocopy_keep) */

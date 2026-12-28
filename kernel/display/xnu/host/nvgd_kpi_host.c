@@ -1,4 +1,4 @@
-/* NVGDisplay host harness: nvgd_kpi.h with the host's scheduler. SPDX-License-Identifier: Apache-2.0 */
+/* NVGDisplay host harness: nvgd_kpi.h with the host's scheduler. SPDX-License-Identifier: GPL-3.0-only */
 #include <sched.h>
 #include "nvgd_kpi.h"
 

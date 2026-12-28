@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L
 /* Host test of nvg_present (NVGMetal package 4) on a CPU Vulkan implementation (lavapipe through the Khronos loader:
  * the test's choice; NVGMetal takes the driver's vkGetInstanceProcAddr). Run by test_pkg_present.sh, with the validation
@@ -339,6 +339,9 @@ static void use_buffer(struct nvg_cmd *c, struct nvg_buffer *b, uint64_t access)
     CHECK(nvg_cmd_point(c, &u, 1) == 0);
 }
 /* commit the way the frontal does (hook first), wait */
+static int surf_uses, surf_unuses;
+static void k_use(void *ctx, void *owner) { (void)ctx; (void)owner; __atomic_add_fetch(&surf_uses, 1, __ATOMIC_SEQ_CST); }
+static void k_unuse(void *ctx, void *owner) { (void)ctx; (void)owner; __atomic_add_fetch(&surf_unuses, 1, __ATOMIC_SEQ_CST); }
 static int submit(struct nvg_cmd *c, int *held)
 {
     struct nvg_cb *cb = nvg_cmd_cb(c);
@@ -380,7 +383,7 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     struct nvg_surface_plane s7 = one_plane(7, 64, 32, 256, 4), s8 = one_plane(8, 64, 32, 256, 4), s9 = one_plane(9, 64, 32, 256, 4);
     struct nvg_surface_texture *a = NULL, *b = NULL, *x = NULL;
     CHECK(nvg_present_texture_create(d, &t64, &s7, &a, why, sizeof why) == -1 && strstr(why, "NVGAccelerator") && !a);
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, k_states };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, k_states, k_use, k_unuse };
     k.reader_timeout_ns = 2000000;
     CHECK(nvg_present_attach(d, &k) == 0);
     CHECK(nvg_present_attach(d, &k) == 0);                     /* the same functions again: fine */
@@ -517,6 +520,9 @@ static void device_tests(struct nvg_device *d, struct nvg_cq *q)
     clear(nvg_cb_vk(nvg_cmd_cb(c)), a->tex->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &red, 1, &all);
     int held = -1;
     CHECK(submit(c, &held) == NVG_CB_COMPLETED);
+    /* every IOSurface the command buffer named was in use, and is free once its handlers ran */
+    for (int w = 0; w < 2000 && __atomic_load_n(&surf_unuses, __ATOMIC_SEQ_CST) != surf_uses; w++) { struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL); }
+    CHECK(surf_uses > 0 && __atomic_load_n(&surf_unuses, __ATOMIC_SEQ_CST) == surf_uses);
     CHECK(held == 1);
     wait_released(7, 0);
     CHECK(count(EV_OPEN, 7, NVG_CB_NOT_ENQUEUED) == 1);       /* opened while the command buffer was not yet submitted */
@@ -894,7 +900,7 @@ static void buffer_view_test(void)
     CHECK(nvg_buffer_create(d, OFF + (uint64_t)ROW * (H - 1) + W * 4, NVG_STORAGE_SHARED, &b) == 0 && b);
     struct nvg_buffer_view *v = NULL;
     CHECK(nvg_present_buffer_view_create(d, &td, b, OFF, ROW, &v, why, sizeof why) == -1 && !v);   /* not attached */
-    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release, NULL };
+    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &k) == 0);
     CHECK(nvg_present_buffer_view_create(d, &td, b, OFF + 1, ROW, &v, why, sizeof why) == -1 && !v);   /* not in texels */
     CHECK(nvg_present_buffer_view_create(d, &td, b, OFF + 4, ROW, &v, why, sizeof why) == -1 && !v);   /* past the end */
@@ -963,7 +969,7 @@ static void cpu_gpu_newer_test(void)
     enum { W = 36, H = 16, ROW = 160 };
     struct nvg_texture_desc td = tdesc(BGRA8, W, H);
     struct nvg_surface_plane pl = one_plane(71, W, H, ROW, 4);
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, c_seed, k_refresh, k_log, 0, c_begin, c_end, c_retain, c_release, NULL };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, c_seed, k_refresh, k_log, 0, c_begin, c_end, c_retain, c_release, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &k) == 0);
     k_surface(71, 0);                                           /* NVGA knows the plane but grants none of it: the CPU route */
     struct plane_k *x71 = find(71, 0);
@@ -1019,11 +1025,11 @@ static void cpu_route_tests(void)
     struct nvg_surface_texture *st = NULL;
     /* no kernel side yet: refused; a kernel side that is half NVGA's, or has no CPU functions, is refused */
     CHECK(nvg_present_texture_create(d, &td, &pl, &st, why, sizeof why) == -1 && !st);
-    struct nvg_present_kernel bad = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, NULL, NULL, NULL, NULL };
+    struct nvg_present_kernel bad = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, NULL, NULL, NULL, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &bad) == -1);                 /* CPU route needs both lock calls */
     bad.cpu_end = c_end; bad.vram_fd = k_vram_fd;
     CHECK(nvg_present_attach(d, &bad) == -1);                 /* some of NVGA's functions, not all */
-    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release, NULL };
+    struct nvg_present_kernel k = { NULL, NULL, NULL, NULL, NULL, NULL, c_seed, NULL, k_log, 0, c_begin, c_end, c_retain, c_release, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &k) == 0 && nvg_present_attach(d, &k) == 0);
     struct nvg_present_kernel other = k; other.cpu_end = NULL;
     CHECK(nvg_present_attach(d, &other) == -1);
@@ -1200,7 +1206,7 @@ static void rebuild_test(void)
     }
     memset(K.planes, 0, sizeof K.planes); K.nplanes = 0; K.nev = 0;
     K.d = d; K.kd = kd;
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, NULL };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &k) == 0);
     VkResult vr;
     struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);
@@ -1408,7 +1414,7 @@ static void rebuild_reuse_test(void)
     }
     memset(K.planes, 0, sizeof K.planes); K.nplanes = 0; K.nev = 0;
     K.d = d; K.kd = kd;
-    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, NULL };
+    struct nvg_present_kernel k = { NULL, k_vram_fd, k_close, k_state, k_dirty, k_hold, k_seed, k_refresh, k_log, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     CHECK(nvg_present_attach(d, &k) == 0);
     VkResult vr;
     struct nvg_cq *q = nvg_cq_create(nvg_device_queue(d), 0, &vr);

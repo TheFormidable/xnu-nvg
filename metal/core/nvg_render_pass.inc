@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_render.c, part: render passes: attachments, stand-ins of linear targets, split depth/stencil, load and store. Included by nvg_render.c only, in this place: it shares that file's static helpers. */
 /* ---- render pass -------------------------------------------------------------------------------------------------------- */
 /* one attachment of the descriptor: its view, its extent at the level, and its use */
@@ -598,7 +598,8 @@ static int resolve_pair_valid(struct rcmd *x)
     return x->depth.mode == x->stencil.mode || x->r->resolve.independentResolve;
 }
 
-static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int first, int last, VkImageLayout layout, VkImageLayout res_layout)
+static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int first, int last, VkImageLayout layout, VkImageLayout res_layout,
+                     int depth_stencil, int empty)
 {
     *o = (VkRenderingAttachmentInfo){ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     if (!a->tex) return;
@@ -609,8 +610,11 @@ static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int firs
      * a pass samples it; NVIDIA's DONT_CARE leaves NaN and 65504 there). The pass loads it and the store touches nothing:
      * STORE_OP_NONE keeps what the pass does not write. */
     const int untouched = a->load == NVG_LOAD_DONT_CARE && a->store == NVG_STORE_DONT_CARE && !a->res;
-    o->loadOp = !first ? VK_ATTACHMENT_LOAD_OP_LOAD : a->load == NVG_LOAD_LOAD || untouched ? VK_ATTACHMENT_LOAD_OP_LOAD
-              : a->load == NVG_LOAD_CLEAR ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    /* DontCare and stored (or resolved): an Apple GPU starts it at zero (colour and stencil) or 1.0 (depth), and apps show it
+     * where they do not draw; NVIDIA's DONT_CARE leaves what the memory held. A pass that records nothing keeps it. */
+    const int zero = first && a->load == NVG_LOAD_DONT_CARE && !untouched && !empty;
+    o->loadOp = !first || a->load == NVG_LOAD_LOAD || untouched || (a->load == NVG_LOAD_DONT_CARE && !zero) ? VK_ATTACHMENT_LOAD_OP_LOAD
+              : VK_ATTACHMENT_LOAD_OP_CLEAR;
     /* Metal's DontCare after Load: on the tile GPUs Metal was made for, nothing is written back and memory keeps what the
      * pass loaded, and apps rely on it (No Man's Sky: G-buffer pass with depth Load/DontCare, then 8x8 blocks in what reads it).
      * NVIDIA's DONT_CARE drops the compressed tiles instead (8x8 blocks of garbage): a loaded attachment is stored. */
@@ -619,6 +623,10 @@ static void fill_att(const struct att *a, VkRenderingAttachmentInfo *o, int firs
                 (loaded && a->store == NVG_STORE_DONT_CARE);
     o->storeOp = store ? VK_ATTACHMENT_STORE_OP_STORE : untouched ? VK_ATTACHMENT_STORE_OP_NONE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
     o->clearValue = a->clear;
+    if (zero) {
+        memset(&o->clearValue, 0, sizeof o->clearValue);
+        if (depth_stencil) o->clearValue.depthStencil.depth = 1.0f;
+    }
     if (last && a->res && (a->store == NVG_STORE_RESOLVE || a->store == NVG_STORE_STORE_AND_RESOLVE)) {
         o->resolveMode = a->mode;
         o->resolveImageView = a->res_view;
@@ -642,6 +650,7 @@ static void segment_end(struct rcmd *x, int last)
         if (res) nvg_cmd_fail(c, res, "secondary command buffer end: %d", res);
     }
     int first = x->segment == 0;
+    const int empty = first && last && !seg;
     x->segment++;
     if (c->error) { uses_reset(x); return; }
     if (last && !resolve_pair_valid(x)) {
@@ -678,9 +687,9 @@ static void segment_end(struct rcmd *x, int last)
     if (nvg_cmd_point(c, x->uses, x->nuses)) { uses_reset(x); return; }
     uses_reset(x);
     VkRenderingAttachmentInfo col[8], dep, sten;
-    for (uint32_t i = 0; i < x->ncolor; i++) fill_att(&x->color[i], &col[i], first, last, lay[3 + i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-    fill_att(&x->depth, &dep, first, last, lay[0], VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
-    fill_att(&x->stencil, &sten, first, last, x->ds_combined ? lay[0] : lay[1], VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    for (uint32_t i = 0; i < x->ncolor; i++) fill_att(&x->color[i], &col[i], first, last, lay[3 + i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 0, empty);
+    fill_att(&x->depth, &dep, first, last, lay[0], VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, 1, empty);
+    fill_att(&x->stencil, &sten, first, last, x->ds_combined ? lay[0] : lay[1], VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, 1, empty);
     if (x->ds_combined) sten.imageView = x->depth.view;
     VkRenderingInfo ri = { VK_STRUCTURE_TYPE_RENDERING_INFO, NULL, seg ? VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT : 0,
                            { { 0, 0 }, x->extent }, x->layers, seg ? x->seg_view_mask : 0, x->ncolor, col,

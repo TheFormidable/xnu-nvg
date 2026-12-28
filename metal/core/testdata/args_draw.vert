@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_args indirect draws (test_args.c): a triangle that covers the target, its colour from the instance
 // index (so baseInstance of the indirect arguments is checked) and the vertex index (so the index buffer is).
 // glslangValidator -V --target-env vulkan1.2 --vn args_draw_vert_spv -o args_draw_vert_spv.h args_draw.vert

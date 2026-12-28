@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // Host test of nvg_render's mesh pipelines (test_render.c t_mesh): a stand-in for a Metal mesh function air2nvvm builds against
 // the graphics layout with the mesh stage (NVG_MESH=1): [[buffer(n)]] = entry n of set 0's address table, as a vertex function's.
 // One triangle from [[buffer(0)]] (float4 position + float4 color per vertex). Regenerate test_render_mesh_spv.h: sh gen_render_spv.sh

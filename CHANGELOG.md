@@ -4,8 +4,24 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-28
+
+- macOS 26.7.5 con `cand2`: arranque limpio; HDR en Ajustes > Pantallas funciona; sonido, Ajedrez y Mapas bien; menú del Dock 12/12 en 30 a 121 ms.
+- Limpieza de la documentación: PENDIENTES rehecho con solo lo abierto; corregidos README, INSTALAR, K1-PLAN, B1-B4, NOTAS-v0.1.0, METAL4, GL y audio; fuera las filas cerradas de AUDITORIA-REFERENCIA y las instrucciones de arranques viejos (`k1-results/*-prep`, en git).
+- Metal 4: tensores en shaders 6/6 y Tensor cores 10/10 en la tarjeta (sin instalar).
+
+## 2026-12-27
+
+- macOS 26.7.5: el candidato `cand1` arranca en el Mac de referencia, acelera con Metal 3 y suena por HDMI (VoodooHDA en lugar de NMHDA). Sin arrancar en Sequoia.
+- Borrados los documentos superados de dormir (24-dic) y de la corrupción del 23-dic (causa: RestrictEvents, `revcpu=0`).
+- reinicio37, instalado con `xnvg instalar`: 0 Xid; pasan los 9 fallos con la VRAM llena de reinicio36; cursor, audio HDMI, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido confirmados. El fallo de tiempo en la presentación entre dos programas era de la prueba.
+- Sin instalar: dos arreglos de Mapas (validados en la GPU) y la guardia contra la congelación de pantalla del 26-dic (sin probar).
+- macOS 26.7.5 arranca sin aceleración; adaptación en curso. Metal 4 escrito, apagado y sin probar. La prueba de 2 horas deja de ser requisito del release.
+- NVGMetal, sin probar en GPU: un destino de dibujo con DontCare empieza a cero como en una GPU Apple (antes dejaba lo que hubiera en memoria); una barrera cubre cada combinación de etapa y acceso que lee después de una escritura; los IOSurface quedan «en uso» hasta que la GPU acaba con ellos.
+
 ## 2026-12-26
 
+- La recuperación tras un fallo de la GPU viene activada también en el escritorio, sin tocar `env.txt`; `xnvg ajustes recuperacion no` la apaga. Entra en el próximo paquete, sin validar aún con una instalación normal.
 - Isaac confirma en reinicio35 que va fluido junto al Dock; Smooth Motion se nota «un poco» en Minecraft.
 - reinicio35 (candidato): tanda sin CUDA 82/0/11, 0 Xid; Smooth Motion activado por defecto en apps Vulkan; una app (9/9) y el escritorio se recuperan de un fallo real de la GPU; el escritorio, confirmado a ojo por Isaac.
 - reinicio34: rotación con sus clics, Minecraft y Smooth Motion, reposo, Pantallas y HDR validados; tanda 81/1/11, 0 Xid (el FAIL, por VRAM llena, es la vía prevista). Las apps de llama.cpp y Basalt no abren.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # tools/reinicio22_instalar.sh [safari] [sinpantalla|sinhidpi] | vuelta : what Isaac runs (no sudo in front).
 # Installs build/reinicio22-usb with HiDPI and HDR10 on and restarts only after Enter.
 #   sinpantalla  the same without HiDPI and HDR10

@@ -1,5 +1,5 @@
 /* NVGVideo: VP9 uncompressed header parser (VP9 bitstream specification, section 6.2) straight into the Khronos StdVideoDecodeVP9 structures,
- * the superframe index and the state that persists between frames (reference sizes, loop filter deltas, segmentation). Pure C11. Apache-2.0. */
+ * the superframe index and the state that persists between frames (reference sizes, loop filter deltas, segmentation). Pure C11. GPL-3.0-only. */
 #ifndef NVG_VP9_H
 #define NVG_VP9_H
 #include <stddef.h>

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg-core, first slice: what NVGMetal answers before it touches the driver.
  *
  *  - Formats: every MTLPixelFormat with its VkFormat on the proprietary driver and the optimal-tiling features

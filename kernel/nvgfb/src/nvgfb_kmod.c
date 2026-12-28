@@ -1,6 +1,6 @@
 /*
  * NVGFramebuffer: kmod entry points (IOKit does the work through the personality).
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include <mach/mach_types.h>
 #include <mach/kmod.h>

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* MTLPixelFormatGBGR422 (240) and MTLPixelFormatBGRG422 (241): two pixels in four bytes, one chroma pair for both
  * (GBGR422: G0 B G1 R; BGRG422: B G0 R G1). The proprietary driver reports no packed 4:2:2 format (formats-620.70.06,
  * n8) and Vulkan's would need a sampler Y'CbCr conversion, which a descriptor heap cannot hold. So the texture is an

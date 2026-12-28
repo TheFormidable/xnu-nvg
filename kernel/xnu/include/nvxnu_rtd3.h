@@ -1,6 +1,6 @@
 /*
  * nvxnu_rtd3.h: runtime D3 for the card as a pure state machine, so host/test_rtd3.c runs the same code the kext
- * would. SPDX-License-Identifier: Apache-2.0
+ * would. SPDX-License-Identifier: GPL-3.0-only
  *
  * The order is the one the PCI power-management and ACPI power-resource rules force: the GPU is quiesced first (RM
  * suspended), then the power resource named by its _PR3 is turned off with _OFF; on the way back _ON runs first and

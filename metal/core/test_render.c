@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 #define _POSIX_C_SOURCE 200809L
 /* Host test of nvg_render (package "render") on a CPU Vulkan implementation (Mesa lavapipe through the Khronos loader:
  * the test's choice; NVGMetal takes the driver's vkGetInstanceProcAddr). The shaders are SPIR-V stand-ins that read
@@ -1885,6 +1885,23 @@ static void t_composite(struct nvg_buffer *zero)
         run(c);
         readback_rgba(rt, f, px);
         cpx(f, px, 0, 0, GREEN_, "dont-care+copy"); cpx(f, px, 63, 63, GREEN_, "dont-care+copy"); cpx(f, px, 32, 20, GREEN_, "dont-care+copy");
+        {   /* DontCare and stored starts at zero where nothing is drawn (as an Apple GPU); a pass that records nothing keeps */
+            const float ZERO_[4] = { 0, 0, 0, 0 };
+            c = nvg_cmd_create(D, Q);
+            pp = pass1(rt, NVG_LOAD_DONT_CARE, NULL);
+            CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+            nvg_render_set_pipeline(c, pm[0]);
+            bind_common(c, vb, zero);
+            tint(c, GREEN_);
+            nvg_render_set_scissor(c, 0, 0, W / 2, H);
+            CHECK(nvg_render_draw(c, NVG_PRIM_TRIANGLE, 0, 6, 1, 0) == 0);
+            nvg_render_end(c);
+            CHECK(nvg_render_begin(c, &pp, why, sizeof why) == 0);
+            nvg_render_end(c);
+            run(c);
+            readback_rgba(rt, f, px);
+            cpx(f, px, 8, 8, GREEN_, "dont-care drawn"); cpx(f, px, 40, 8, ZERO_, "dont-care not drawn"); cpx(f, px, 63, 63, ZERO_, "dont-care not drawn");
+        }
 
         /* the blend modes, one per column of 12 pixels, over the cleared destination; scissor per draw */
         c = nvg_cmd_create(D, Q);

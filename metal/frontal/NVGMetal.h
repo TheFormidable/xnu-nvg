@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal (M3: compute): the Objective-C side of NVGMetal. Metal loads it from /Library/GPUBundles/NVGMetal.bundle
  * for the accelerator whose MetalPluginName names it (NVGAccelerator) and creates NVGMTLDevice with
  * -initWithAcceleratorPort:. Design: 2508c38b:docs/historico/diseno/01-contrato-metal.md and spec/spi-census.md.
@@ -53,8 +53,9 @@ int NVGMTLCompileParallel(void);     /* NVG_COMPILE_PARALLEL=1: pipelines on sev
 @property (nonatomic, readonly) BOOL computeLayoutMeasured;   /* nvg_frontal.compute_layout */
 @property (nonatomic, readonly) BOOL graphicsLayoutMeasured;  /* nvg_frontal.graphics_layout */
 @property (nonatomic, readonly) void *runtime;                /* nvg_frontal.runtime (nvg_runtime, NGI accessors) */
-@property (nonatomic, readonly) struct nvg_ngx *ngx;          /* nvg_frontal.ngx: NGX started on this device, or NULL */
-/* B5 (NVG_RECOVER=1): a device a GPU fault ended is rebuilt in place before the next command buffer (nvg_frontal_recover);
+@property (nonatomic, readonly) BOOL nvgOffersDLSS;            /* the device has NGX's extensions; starts nothing */
+@property (nonatomic, readonly) struct nvg_ngx *ngx;          /* NGX, started by the first read (nvg_frontal_ngx), or NULL */
+/* B5 (on by default, NVG_RECOVER=0 turns it off): a device a GPU fault ended is rebuilt in place before the next command buffer (nvg_frontal_recover);
  * nothing when it is not lost or the rebuild is not possible yet (logged once per reason) */
 - (void)nvgRecoverIfLost;
 /* the pipeline cache's identity (this build, its resources, the GPU and driver: nvg_shader_cache.h), NULL when it

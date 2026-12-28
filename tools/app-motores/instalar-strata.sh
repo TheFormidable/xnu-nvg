@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Programa de la app «Strata CUDA»: la primera vez instala la app Strata con su motor desde las Releases del fork
 # (tools/install_app.sh, sin compilar ni Terminal); después solo la abre. CUDA ya lo dejó listo arranque.
 S=/Users/Shared/xnu-nvg-motores; R=$S/xnu-nvg

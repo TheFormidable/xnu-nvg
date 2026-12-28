@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal: buffers, libraries, functions and compute pipelines (NVGMetal.h). */
 #include <os/lock.h>
 #include <sys/stat.h>
@@ -6,6 +6,7 @@
 #import "NVGMetal.h"
 #import "NVGMTLInternal.h"   /* NVGMTLPassDumpNow */
 #import "NVGMTLArguments.h"
+#import "NVGMTLMetal4.h"
 #import "NVGMTLTextures.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -84,7 +85,11 @@ void NVGMTLCompileExclusive(void) { pthread_rwlock_wrlock(&compile_rw); }
 - (id<MTLDevice>)device { return _device; }
 - (NSUInteger)length { return (NSUInteger)_b->length; }
 - (void *)contents { const uint64_t t = NVGMTLPassDumpNow(); if (t) _touched = t; return _b->contents; }
-- (uint64_t)gpuAddress { return _b->address; }
+- (uint64_t)gpuAddress
+{
+    if (NVGMTLMetal4Enabled()) { nvg_buffer_name_address(_b); NVGMTL4NoteBuffer(self, _b->address, _b->length); }
+    return _b->address;
+}
 - (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _b->rid; return r; }
 - (MTLResourceOptions)resourceOptions { return _options; }
 - (MTLStorageMode)storageMode { return (MTLStorageMode)((_options & MTLResourceStorageModeMask) >> MTLResourceStorageModeShift); }
@@ -754,7 +759,7 @@ struct kernel_src {
     struct nvg_s3_ctx *s3;
     struct nvg_s3_id layout_id;
     const void *air; size_t air_len;
-    char entry[256];
+    char *entry;                    /* malloc'd: CoreImage's stitched kernel names pass 300 characters */
     char *fc;                       /* air2nvvm --fc (malloc'd, freed with the pipeline), or NULL */
     char tile[16];                  /* air2nvvm --tile "WxH": a tile function, or empty */
     char samples[8];                /* ... and its --samples */
@@ -801,18 +806,19 @@ struct nvg_kernel *NVGMTLBuiltinKernelCreate(NVGMTLDevice *device, const void *a
     if (!k) return NULL;
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->air = air; k->air_len = air_len;
-    snprintf(k->entry, sizeof k->entry, "%s", entry);
+    if (!(k->entry = strdup(entry))) { free(k); return NULL; }
     const VkDescriptorSetLayoutCreateInfo *sets[NVG_PIPELINE_SETS]; const VkPushConstantRange *push;
     nvg_device_compute_layout(device.core, sets, &push);
     nvg_s3_layout_id(NVG_PIPELINE_SETS, sets, 1, push, &k->layout_id);
     struct nvg_kernel *kn = nvg_kernel_create(device.core, build_variant, k, 0);
-    if (!kn) { free(k); return NULL; }
+    if (!kn) { free(k->entry); free(k); return NULL; }
     *ctx = k;
     return kn;
 }
 void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void *ctx)
 {
     if (k) nvg_kernel_destroy(device.core, k);
+    if (ctx) free(((struct kernel_src *)ctx)->entry);
     free(ctx);
 }
 
@@ -824,7 +830,7 @@ void NVGMTLBuiltinKernelDestroy(NVGMTLDevice *device, struct nvg_kernel *k, void
     NSString *_label;
     NSUInteger _max, _staticTG;
 }
-- (void)dealloc { if (_kernel) nvg_kernel_destroy(_device.core, _kernel); free(_src.fc); free(_src.stage_in); }
+- (void)dealloc { if (_kernel) nvg_kernel_destroy(_device.core, _kernel); free(_src.entry); free(_src.fc); free(_src.stage_in); }
 - (struct nvg_kernel *)kernel { return _kernel; }
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)label { return _label; }
@@ -841,6 +847,10 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
                                         NSString *stage_in, NSString *tile, uint32_t samples,
                                         NSError **error)
 {
+    if (!device.core) {   /* the lazy device could not be opened (the card full): refuse, do not crash */
+        if (error) *error = NVGMTLError(6, @"no GPU device for %@ (see the NVGMetal lines of the log)", function.name);
+        return nil;
+    }
     if (function.functionType != MTLFunctionTypeKernel) {
         if (error) *error = NVGMTLError(5, @"%@ is not a kernel", function.name);
         return nil;
@@ -858,7 +868,10 @@ static NVGMTLComputePipelineState *make(NVGMTLDevice *device, NVGMTLFunction *fu
     struct kernel_src *k = &p->_src;
     k->shader = device.shaderCompiler; k->s3 = device.s3;
     k->air = function.air.bytes; k->air_len = function.air.length;
-    snprintf(k->entry, sizeof k->entry, "%s", function.name.UTF8String);
+    if (!(k->entry = strdup(function.name.UTF8String))) {
+        if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);
+        return nil;
+    }
     if (tile) { snprintf(k->tile, sizeof k->tile, "%s", tile.UTF8String); snprintf(k->samples, sizeof k->samples, "%u", samples); }
     if (function.fcArgument && !(k->fc = strdup(function.fcArgument.UTF8String))) {
         if (error) *error = NVGMTLError(6, @"no memory for %@", function.name);

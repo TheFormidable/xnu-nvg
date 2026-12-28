@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 """NVGGL GL3a: the context dispatch table, generated from the public OpenGL headers of the SDK and nothing else.
 
   python3 -I gl/gld/gen_dispatch.py --headers DIR --out OUTDIR

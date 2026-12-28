@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* nvg_device.c, part: B5: rebuild after a device loss. Included by nvg_device.c only, in this place: it shares that file's static helpers. */
 /* ---- B5: rebuild after a device loss (nvg_device.h) ------------------------------------------------------------------ */
 void nvg_dev_ext_rebuild(struct nvg_device *d, int slot, int (*can)(struct nvg_device *, void *, char *, size_t),
@@ -54,7 +54,7 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
  * passes: the next try may find none; the rest stays as it is for the process) */
 static int rebuild_can(struct nvg_device *d, int recording, char *why, size_t why_len)
 {
-    if (!d->recover) { nvg_say(why, why_len, "device lost; rebuild off (NVG_RECOVER=1)"); return -1; }
+    if (!d->recover) { nvg_say(why, why_len, "device lost; rebuild off (NVG_RECOVER=0, or a driver without it)"); return -1; }
     if (atomic_load(&d->recover_off)) { nvg_say(why, why_len, "device lost; rebuild off: the card was full and plain memory was used"); return -1; }
     pthread_mutex_lock(&d->mu);
     int open = 0;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator, A6: the layout guard. Does the running kernel lay out the family's classes the way NVGA's generated
 // layer (kext/gen, from interop/iofam2-<build>.json) says? 2508c38b:docs/historico/diseno/NVGA-A6-publicacion.md §2.
 //
@@ -26,8 +26,87 @@ struct nvga_layout_row {
     int slots;
 };
 
+// One exported slot of a family vtable: Y(vtable, slot, symbol) of NVGA_IOFAM_SLOT_ROWS. vt counts in
+// NVGA_IOFAM_LAYOUT_VTABLES (0 is IOService), sym in NVGA_IOFAM_SLOT_SYMS.
+struct nvga_layout_slot {
+    unsigned short vt, slot, sym;
+};
+
+struct nvga_layout_slots {
+    unsigned compared;        // slots read and compared (0: the slots could not be checked)
+    unsigned bad;             // of those, the running family holds another function
+    unsigned first;           // index in the rows of the first one that differs, when bad
+};
+
+// Each row's slot of the running vtable against the address the kernel gave the table's symbol. tables[i] is the
+// vtable i from its slot 0, expect[i] the address of symbol i. IOService's rows are the calibration: unless every one
+// of them matches, this way of reading is not to be believed and nothing else is compared (compared == 0).
+static inline void nvga_layout_compare_slots(struct nvga_layout_slots *out, const struct nvga_layout_slot *rows,
+                                             unsigned n_rows, const NvLayoutVt *tables, unsigned n_tables,
+                                             const void *const *expect)
+{
+    out->compared = out->bad = out->first = 0;
+    for (unsigned i = 0; i < n_rows; i++) {   // calibration first: the rows are in vtable order
+        const struct nvga_layout_slot *w = &rows[i];
+        if (w->vt >= n_tables || !tables[w->vt].slots || (int) w->slot >= tables[w->vt].built)
+            continue;
+        const bool same = tables[w->vt].slots[w->slot] == expect[w->sym];
+        if (w->vt == 0 && !same) {
+            out->compared = out->bad = 0;
+            return;
+        }
+        if (!same) {
+            if (!out->bad) out->first = i;
+            out->bad++;
+        }
+        out->compared++;
+    }
+}
+
+// What the slot comparison needs; tables are IOService and then the family bases, in one array.
+struct nvga_layout_check {
+    const struct nvga_layout_slot *rows;
+    unsigned n_rows;
+    const NvLayoutVt *tables;
+    unsigned n_tables;
+    const void *const *expect;       // by symbol index
+    const char *const *names;        // by symbol index, for the refusal
+};
+
+// The bytes of Apple's code that show a raw offset NVGA uses: Y(function, window, bytes, length, what) of
+// NVGA_WITNESS_ROWS (kext/gen/witness_<build>.h, tools/gen_witness.py).
+struct nvga_witness {
+    unsigned short fn, window;       // which function, and how many of its bytes hold the needed ones
+    const char *need;
+    unsigned short len;
+    const char *what;
+};
+
+// nullptr when every witness is in its function; else the first one that is not. fns[i] is the address the kernel gave
+// function i. Nothing outside [fn, fn + window) is read.
+static inline const char *nvga_witness_missing(const struct nvga_witness *rows, unsigned n_rows,
+                                               const unsigned char *const *fns)
+{
+    for (unsigned i = 0; i < n_rows; i++) {
+        const struct nvga_witness *w = &rows[i];
+        const unsigned char *f = fns[w->fn];
+        bool found = false;
+        for (unsigned at = 0; f && w->len && at + w->len <= w->window && !found; at++) {
+            unsigned j = 0;
+            while (j < w->len && f[at + j] == (unsigned char) w->need[j])
+                j++;
+            found = j == w->len;
+        }
+        if (!found)
+            return w->what;
+    }
+    return nullptr;
+}
+
 struct nvga_layout_result {
     NvLayoutState state;      // kNvLayoutOk or kNvLayoutRefused, nothing else
+    struct nvga_layout_slots slots;
+    bool verified;            // every class size, vtable length and exported slot was compared and is the table's
     NvLayoutTally tally;      // the reference driver's counts (absent, sizeBad, superDiff; vtables = tables that read the same length)
     NvaccelVtReport vt;       // the vtable lengths, reported only
     const char *first_absent; // the first class of the table the kernel did not register
@@ -39,7 +118,8 @@ struct nvga_layout_result {
 static inline NvLayoutState nvga_layout_decide(struct nvga_layout_result *r, const struct nvga_layout_row *rows,
                                                const NvLayoutSeen *seen, unsigned n_rows, const NvLayoutVt *ioService,
                                                const NvLayoutVt *vts, unsigned n_vts, const char *osBuild,
-                                               const char *osRelease)
+                                               const char *osRelease,
+                                               const struct nvga_layout_check *check = nullptr)
 {
     NvLayoutTally *t = &r->tally;
     nvLayoutTallyInit(t);
@@ -56,7 +136,43 @@ static inline NvLayoutState nvga_layout_decide(struct nvga_layout_result *r, con
     t->calibrated = r->vt.calibrated;
     t->vtBad = 0;
 
+    r->slots.compared = r->slots.bad = r->slots.first = 0;
+    if (check && r->vt.calibrated)   // IOService read its length: its slots decide whether the family's are compared
+        nvga_layout_compare_slots(&r->slots, check->rows, check->n_rows, check->tables, check->n_tables,
+                                  check->expect);
+    const bool lengths = !r->vt.shorter && !r->vt.longer && r->vt.compared == n_vts;
+
     r->state = (t->sizeBad || t->absent || !t->classes) ? kNvLayoutRefused : kNvLayoutOk;
+    // Another function in a slot, or (once this way of reading has proved itself on the slots) a table of another length:
+    // the running family is not the table's, whatever its class sizes say.
+    const bool other_slots = r->slots.compared && (r->slots.bad || !lengths);
+    r->verified = r->state == kNvLayoutOk && r->slots.compared && !r->slots.bad && lengths;
+    if (r->state == kNvLayoutOk && other_slots) {
+        r->state = kNvLayoutRefused;
+        NvLayoutOut o = { r->text, (unsigned) sizeof r->text, 0 };
+        r->text[0] = 0;
+        nvLayoutPutS(&o, "refused: ");
+        if (r->slots.bad) {
+            const struct nvga_layout_slot *w = &check->rows[r->slots.first];
+            nvLayoutPutS(&o, check->tables[w->vt].name);
+            nvLayoutPutS(&o, " slot ");
+            nvLayoutPutN(&o, w->slot, 10);
+            nvLayoutPutS(&o, " is not ");
+            nvLayoutPutS(&o, check->names[w->sym]);
+            nvLayoutPutS(&o, " (");
+            nvLayoutPutN(&o, r->slots.bad, 10);
+            nvLayoutPutS(&o, " of ");
+            nvLayoutPutN(&o, r->slots.compared, 10);
+            nvLayoutPutS(&o, " slots differ)");
+        } else {
+            nvLayoutPutS(&o, "a family vtable has another length (nvga-layout-vtables)");
+        }
+        if (osBuild && osBuild[0]) {
+            nvLayoutPutS(&o, "; macOS ");
+            nvLayoutPutS(&o, osBuild);
+        }
+        return r->state;
+    }
     if (r->state == kNvLayoutOk || t->sizeBad) {   // the reference driver's text: "ok: ..." or "refused: <class> is ... bytes ..."
         nvLayoutText(r->text, sizeof r->text, r->state, t, osBuild, osRelease);
         if (r->state == kNvLayoutRefused && t->absent) {
@@ -98,6 +214,9 @@ static inline NvLayoutState nvga_layout_decide(struct nvga_layout_result *r, con
 class IOService;
 namespace nvgak {
 bool layout_allows(IOService *provider);
+// After layout_allows: nullptr when everything NVGA takes from the table was compared with the running kernel (class
+// sizes, vtable slots and every raw offset's witness), so another build than the table's may load; else why not.
+const char *layout_unproven();
 // the verdict text of this boot ("not run" before the first probe), for the accelerator's own property at start
 const char *layout_text();
 }

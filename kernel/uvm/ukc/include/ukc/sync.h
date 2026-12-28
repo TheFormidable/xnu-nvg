@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: locks and waiting (linux/spinlock.h, rwlock.h, mutex.h, rwsem.h, semaphore.h, completion.h, wait.h,
  * wait_bit.h, rcupdate.h). src/ukc_sync.c.
  *

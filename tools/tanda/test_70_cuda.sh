@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: GPL-3.0-only
 # Host test of tools/tanda/70-cuda.sh: the script itself, in a made-up checkout whose probe and CUDA test programs are
 # stand-ins that print what the real ones printed on the RTX 5050. No GPU and no CUDA process. In the copy under test
 # only the folder where Isaac's approval is looked for is another one.

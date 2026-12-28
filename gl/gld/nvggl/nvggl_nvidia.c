@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  *
  * NVGGL E4b-1 (macOS): NVIDIA's own GL behind an ordinary CGL context. Built as libnvggl_nv.dylib; the NVGGL renderer
  * bundle (nvggl.c) dlopens it only in the processes NVGGL.apps names (root-owned: "<process> [present] [dylib path]").

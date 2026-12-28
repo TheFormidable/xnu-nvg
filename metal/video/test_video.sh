@@ -26,6 +26,7 @@ $cc $cflags -o "$tmp/dump" "$here/dump_headers.c" $srcs $fsrcs
 $cc $cflags -o "$tmp/dpb" "$here/test_dpb.c" $srcs "$here/nvg_dpb.c"
 $cc $cflags -o "$tmp/dpbu" "$here/test_dpb_unit.c" "$here/nvg_dpb.c" $srcs
 $cc $cflags -o "$tmp/vid" "$here/test_video.c" "$here/nvg_video.c" "$here/nvg_vdec.c" "$here/nvg_vdec_session.c" "$here/nvg_vdec_pic.c" "$here/nvg_vdec_frame.c" "$here/nvg_vdec_read.c" "$here/nvg_vdec_probe.c" "$here/nvg_venc.c" "$here/nvg_venc_params.c" "$here/nvg_venc_frame.c" "$here/nvg_vt.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread
+"$tmp/vid" profiles || { echo "test_video profiles FAIL"; exit 1; }
 $cc $cflags -o "$tmp/vtenc" "$here/test_vtenc.c" "$here/nvg_vtenc.c" "$here/nvg_av1.c" "$here/nvg_nal.c"
 $cc $cflags -o "$tmp/fuzz" "$here/fuzz_parsers.c" "$here/nvg_vtenc.c" $srcs "$here/nvg_av1.c" "$here/nvg_vp9.c"
 $cc $cflags -o "$tmp/venc" "$here/test_venc.c" "$here/nvg_video.c" "$here/nvg_vdec.c" "$here/nvg_vdec_session.c" "$here/nvg_vdec_pic.c" "$here/nvg_vdec_frame.c" "$here/nvg_vdec_read.c" "$here/nvg_vdec_probe.c" "$here/nvg_venc.c" "$here/nvg_venc_params.c" "$here/nvg_venc_frame.c" $srcs "$here/nvg_dpb.c" $fsrcs -lpthread

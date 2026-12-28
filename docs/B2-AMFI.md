@@ -3,7 +3,7 @@
 Objetivo: arrancar sin `amfi_get_out_of_my_way=0x1` (ni `amfi=0x80`) y que WindowServer y las apps con hardened
 runtime carguen NVGMetal y el cierre ELF de NVIDIA.
 
-## Qué bloquea hoy
+## Qué bloqueaba (resuelto desde reinicio3)
 
 1. **El bundle NVGMetal (Mach-O)** en un proceso de plataforma (WindowServer). La validación de bibliotecas de AMFI
    solo deja mapear código de Apple ("mapping process is a platform binary, but mapped file is not").

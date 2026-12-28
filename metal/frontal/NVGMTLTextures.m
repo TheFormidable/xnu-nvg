@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal frontal, package "texturas": textures, samplers, heaps, texture blits and the textures and samplers of the
  * compute (and render) encoders. The work is nvg-core's (metal/core: nvg_texture, nvg_texture_blit, nvg_sampler,
  * nvg_heap; README-textures.md); these classes translate Metal's calls and keep the objects alive.
@@ -7,6 +7,7 @@
  * else a log line and nil; a refused encoder call ends the command buffer in MTLCommandBufferStatusError with the
  * reason); capability answers say YES only for what was validated on the GPU (the probe tools/nvgmetal_textures.m). */
 #import "NVGMTLTextures.h"
+#import "NVGMTLMetal4.h"
 #import "NVGMTLArguments.h"   /* nvgImportBytesNoCopy */
 #import <objc/runtime.h>
 #include "air2nvvm_api.h"
@@ -168,6 +169,7 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 - (id<MTLHeap>)heap { return _heap; }
 - (NSUInteger)heapOffset { return _heapOffset; }
 - (NSUInteger)allocatedSize { return _t ? (NSUInteger)nvg_texture_allocated_size(_t) : 0; }
+- (BOOL)nvgInVideoMemory { return _t && nvg_texture_in_vram(_t); }   /* for the probes (tools/probe_diag.h) */
 - (BOOL)isAliasable { return _t && nvg_heap_texture_is_aliasable(_t); }
 - (void)makeAliasable { if (_heap && _t) nvg_heap_texture_make_aliasable(_t); }
 - (MTLPurgeableState)setPurgeableState:(MTLPurgeableState)state { (void)state; return MTLPurgeableStateNonVolatile; }
@@ -177,6 +179,7 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 {
     MTLResourceID r;
     r._impl = _t ? ((uint64_t)(uint32_t)_t->rid << 32) | nvg_texture_heap_index(_t) : 0;
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindTexture, self, r._impl);
     return r;
 }
 
@@ -285,7 +288,12 @@ static void region_of(MTLRegion r, uint32_t o[3], uint32_t s[3])
 - (id<MTLDevice>)device { return _device; }
 - (NSString *)label { return _label; }
 /* the set 2 heap's sampler index (supportArgumentBuffers), 0 without one */
-- (MTLResourceID)gpuResourceID { MTLResourceID r; r._impl = _s->id; return r; }
+- (MTLResourceID)gpuResourceID
+{
+    MTLResourceID r; r._impl = _s->id;
+    if (NVGMTLMetal4Enabled()) NVGMTL4NoteID(NVGMTL4KindSampler, self, r._impl);
+    return r;
+}
 @end
 
 /* ---- MTLHeap -------------------------------------------------------------------------------------------------------- */
@@ -660,11 +668,28 @@ id<MTLTexture> NVGMTLTextureOnBuffer(id<MTLBuffer> buffer, struct nvg_buffer *co
     return texture_on_buffer(buffer, core, d, offset, bpr, handle_types, 0, NO, "newTextureWithDescriptor:offset:bytesPerRow:");
 }
 
+/* levels 1.. of a snapshot from its level 0, waited here: the caller samples the texture as soon as it has it */
+static BOOL tiled_mips(id<MTLDevice> device, id<MTLTexture> t)
+{
+    static id<MTLCommandQueue> q; static id<MTLDevice> qdev; static dispatch_once_t once;
+    dispatch_once(&once, ^{ qdev = device; q = [device newCommandQueue]; });
+    id<MTLCommandBuffer> cb = [(qdev == device ? q : [device newCommandQueue]) commandBuffer];
+    id<MTLBlitCommandEncoder> e = [cb blitCommandEncoder];
+    if (!cb || !e) return NO;
+    [e generateMipmapsForTexture:t];
+    [e endEncoding];
+    [cb commit];
+    [cb waitUntilCompleted];
+    return cb.status == MTLCommandBufferStatusCompleted;
+}
+
 /* TiledBacking requests may describe linear client pixels from which the
  * driver must make a texture. The reference driver's behavior is a reference for this API,
  * not a claim that Apple or NVIDIA tiled byte layouts are interchangeable.
- * Restrict the non-aliasing fallback to explicitly sampled, single-level
- * color data. The core upload reports failure instead of returning blank data. */
+ * Restrict the non-aliasing fallback to explicitly sampled color data. The
+ * buffer holds level 0 only; the other levels of a mipmapped descriptor (Core
+ * Animation, a 144x144 icon with 8 levels) are made from it by the GPU, as the
+ * reference fills them. The core reports failure instead of returning blank data. */
 id<MTLTexture> NVGMTLTiledBacking(id<MTLBuffer> buffer, struct nvg_buffer *core, MTLTextureDescriptor *d,
                                   NSUInteger offset, NSUInteger bpr, VkExternalMemoryHandleTypeFlags handle_types)
 {
@@ -682,7 +707,7 @@ id<MTLTexture> NVGMTLTiledBacking(id<MTLBuffer> buffer, struct nvg_buffer *core,
     const void *base = buffer.contents;
     struct nvg_texfmt f;
     if (!base || d.textureType != MTLTextureType2D || d.depth != 1 || d.arrayLength != 1 ||
-        d.sampleCount != 1 || d.mipmapLevelCount != 1 || !d.width || !d.height ||
+        d.sampleCount != 1 || !d.mipmapLevelCount || !d.width || !d.height ||
         d.width > UINT32_MAX || d.height > UINT32_MAX ||
         !(d.usage & MTLTextureUsageShaderRead) || (d.usage & ~allowed) ||
         nvg_texfmt_get((uint32_t)d.pixelFormat, &f) || !f.vk ||
@@ -721,6 +746,11 @@ id<MTLTexture> NVGMTLTiledBacking(id<MTLBuffer> buffer, struct nvg_buffer *core,
     }
     NVGMTLTexture *result = [[NVGMTLTexture alloc] initWithDevice:device texture:t descriptor:desc];
     if (!result) { nvg_texture_destroy(device.core, t); return nil; }
+    if (desc.mipmapLevelCount > 1 && !tiled_mips(device, result)) {
+        NVGMTLLog("tiled backing: the other %lu levels of %lux%lu (format %lu) could not be made",
+                  (unsigned long)desc.mipmapLevelCount - 1, (unsigned long)d.width, (unsigned long)d.height, (unsigned long)d.pixelFormat);
+        return nil;
+    }
     NVGMTLLog("tiled backing: independent sampled texture %lux%lu, source pitch %lu (not a buffer alias)",
               (unsigned long)d.width, (unsigned long)d.height, (unsigned long)bpr);
     return result;
@@ -1155,6 +1185,7 @@ __attribute__((visibility("default"))) NSString *NVGMTLLinearRequirementsReport(
 {
     if (![device isKindOfClass:[NVGMTLDevice class]]) return nil;
     struct nvg_device *d = ((NVGMTLDevice *)device).core;
+    if (!d) return nil;   /* a lazy device that did not open */
     NSMutableString *s = [NSMutableString string];
     [s appendFormat:@"ws-req    caps.drm_format_modifier %u, textures use it %d\n", nvg_device_caps(d)->drm_format_modifier,
                     nvg_texture_drm_modifier(d)];

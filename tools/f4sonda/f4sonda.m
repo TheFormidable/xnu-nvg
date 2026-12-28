@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGA F4 probe: a reader before the first writer on the app's own IOSurface (Terminal, 22-dic). The surface is filled
 // by the CPU and shown in a window, so WindowServer takes it to the GPU first; only then the app renders into it with
 // Metal. With the rule before 099179263 that write is refused (the pixels stay red); with it they turn green.

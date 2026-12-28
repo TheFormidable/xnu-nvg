@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0
+/* SPDX-License-Identifier: GPL-3.0-only
  * NVGA: what nvga_rm.c and nvga_ce.c share. Private to rm/ (it includes NVIDIA's headers); static inline so that the
  * kext defines no global outside the nvga_ C API (D-K23).
  */

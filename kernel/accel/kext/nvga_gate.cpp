@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-only
 // NVGAccelerator, fases A2 y A3m: when NVGA may attach, and its start (2508c38b:docs/historico/diseno/NVGA-A3m-metal.md). Mac SDK only (the
 // host check compiles NVGAccelerator.cpp alone).
 //
@@ -89,9 +89,12 @@ IOService *NVGAccelerator::probe(IOService *provider, SInt32 *score)
         return nullptr;
     if (!nvgak::layout_allows(provider))   // A6: logged and published by the guard
         return nullptr;
-    if (!nvga_build_matches(build, sizeof(build))) {
-        IOLog("NVGA: macOS %s no es la build de la tabla (%s); regenerar la capa de la familia\n", build,
-              NVGA_IOFAM_BUILD);
+    const bool own_build = nvga_build_matches(build, sizeof(build));
+    // Another build than the table's loads only when everything taken from the table was compared with this kernel.
+    const char *unproven = own_build ? nullptr : nvgak::layout_unproven();
+    if (unproven) {
+        IOLog("NVGA: macOS %s no es la build de la tabla (%s) y no se ha podido comprobar: %s; no se adjunta\n", build,
+              NVGA_IOFAM_BUILD, unproven);
         return nullptr;
     }
     if (!nvga_rm_service(provider)) {

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: Apache-2.0 */
+/* SPDX-License-Identifier: GPL-3.0-only */
 /* ukc: CPUs, cpumasks, per-CPU data, NUMA as a one-node machine (linux/cpumask.h, smp.h, percpu.h, topology.h,
  * numa.h, nodemask.h, mmzone.h). XNU exposes no NUMA topology to kexts: ukc is Linux built without CONFIG_NUMA
  * (MAX_NUMNODES 1, node 0 has every CPU and all memory). src/ukc_cpu.c. */
