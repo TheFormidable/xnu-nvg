@@ -5,6 +5,7 @@ Pendiente de entrar (rama; userland y el kext NVGAccelerator):
 - NVGMetal: una copia solapada dentro de la misma textura se hace como en Apple (por un buffer intermedio) en vez de tirar el command buffer entero (Mapas, 26-dic: cuadro de ruido sobre el marcador). Validado en GPU sin instalar (27-dic, `51fcb73`): 9/9 copias como memmove.
 - air2nvvm: `rint` y `round` en vértices (también `pack_unorm4x8`/`snorm`/`10a2`) se escriben sobre `trunc`: el compilador de NVIDIA no devolvía código y la sombra del marcador de Mapas no compilaba. Compila en la nube con 620.85.02; idéntico a `rint`/`round` en los 2^32 floats. Validado en GPU sin instalar: `Icon::shadow` compila y los valores dibujados son correctos. Falta ver Mapas tras instalarlo.
 - NVGA (kext, `cc53957`): un cuadro en cola que en 5 s no llega a la pantalla se vuelca al registro (`present stall`) y se descarta, en vez de esperarlo sin fin (congelamiento del 26-dic 21:04, causa exacta sin probar). Nube 354/354 y compila en el Mac; **sin probar en la tarjeta**: tras instalar, buscar `present stall` en el registro.
+- NVGA (kext): si los 8 registros de transacciones de la pantalla se llenan, se reutiliza el terminado más antiguo en vez de responder «no listo» en silencio y dejar la pantalla parada (`present stall` en el registro; camino nunca visto, `pipe-full` 0). Con prueba en la nube, **sin compilar en macOS**.
 
 ## Tras arrancar el candidato (un solo reinicio; corto)
 

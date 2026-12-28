@@ -22,6 +22,7 @@ extern "C" {
 #include "nvga_core.h"
 #include "nvga_rm.h"
 #include "nvga_present_core.h"
+#include "nvga_ps_slot.h"
 #include "nvga_gamma_core.h"   // 0.6.46: gamma by the pipe
 #include <kern/thread_call.h>
 // NVKMS's headers (nv_dpy_id.h, nv_common_utils.h through nvgfb_export.h) convert signedness implicitly: theirs, as
@@ -117,6 +118,7 @@ struct ps_rec {
     uint64_t t_commit;
     OSObject *surf;                        // REC_PENDING: retained, until the work loop queued it or gave it up
     uint32_t pplane, tries;
+    uint64_t seq;                          // order the record was taken in (nvga_ps_slot.h)
 };
 
 struct nvga_pipe_state {
@@ -125,7 +127,7 @@ struct nvga_pipe_state {
     bool nvgfb;                            // it answered nvgfbExportPointers
     bool signal;                           // a record completed: wake the pipe
     struct ps_rec recs[PS_RECS];
-    uint64_t ours, base, refused, no_surface, full, lock_timeouts;
+    uint64_t ours, base, refused, no_surface, full, lock_timeouts, seq;
     uint32_t last_refusal;                 // ps_queue's status of the last transaction refused
     uint32_t from_resource;                // surfaces found through the plane's resource, not its IOSurface slot
     uint32_t last_mask;                    // the last transaction without a surface: its planes mask and, per

@@ -13,8 +13,9 @@ static void ps_drop_pending(void)
                 if (s->recs[j].surf)
                     drop[n++] = s->recs[j].surf;
                 const void *txn = s->recs[j].txn;
+                const uint64_t seq = s->recs[j].seq;
                 bzero(&s->recs[j], sizeof(s->recs[j]));
-                s->recs[j].txn = txn;
+                s->recs[j].txn = txn, s->recs[j].seq = seq;
                 s->recs[j].state = REC_DONE;
                 s->refused++;
                 s->signal = true;
@@ -128,6 +129,7 @@ void ps_run(void)
                         if (s && s->recs[j].state == REC_PENDING && s->recs[j].txn == txn && s->recs[j].surf == surf) {
                             if (st == NVGA_ST_OK) {
                                 r.txn = txn;
+                                r.seq = s->recs[j].seq;
                                 r.state = REC_QUEUED;
                                 s->recs[j] = r;
                                 s->ours++;
@@ -138,8 +140,9 @@ void ps_run(void)
                             } else {
                                 s->refused++;
                                 s->last_refusal = st;
+                                const uint64_t seq = s->recs[j].seq;
                                 bzero(&s->recs[j], sizeof(s->recs[j]));
-                                s->recs[j].txn = txn;
+                                s->recs[j].txn = txn, s->recs[j].seq = seq;
                                 s->recs[j].state = REC_DONE;   // completed without a scan-out: the next one carries newer content
                                 s->signal = true;
                                 give_up = true;

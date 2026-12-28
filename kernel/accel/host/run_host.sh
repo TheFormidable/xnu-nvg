@@ -22,6 +22,9 @@ $CC $FLAGS $SAN -I "$A/kext" "$A/kext/nvga_event_core.c" "$A/host/test_nvga_even
 # the surfaces not to wire for writing again for a while (kext/nvga_ro_memo.h)
 $CC $FLAGS $SAN -I "$A/kext" "$A/host/test_nvga_ro_memo.c" -o "$O/test_nvga_ro_memo"
 "$O/test_nvga_ro_memo"
+# the display pipe's transaction record for a new transaction (kext/nvga_ps_slot.h)
+$CC $FLAGS $SAN -I "$A/kext" "$A/host/test_nvga_ps_slot.c" -o "$O/test_nvga_ps_slot"
+"$O/test_nvga_ps_slot"
 # A5: the display side over the core (kext/nvga_present_core.c): formats, scan-out memory, free order, semaphore imports
 $CC $FLAGS $SAN -I "$A/include" -I "$A/src" -I "$A/kext" "$A/src/nvga_core.c" "$A/kext/nvga_present_core.c" "$A/host/test_nvga_present.c" -o "$O/test_nvga_present"
 "$O/test_nvga_present"

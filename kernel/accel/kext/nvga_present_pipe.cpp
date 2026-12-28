@@ -284,17 +284,35 @@ static void ps_gamma_take(struct nvga_pipe_state *s, const void *txn)
     thread_call_enter(g_gam.call);
 }
 
+// Under g_ps.lock: a record for a new transaction, zeroed and numbered; PS_RECS when every one is still in flight.
+static unsigned ps_take_slot(struct nvga_pipe_state *s)
+{
+    uint32_t state[PS_RECS];
+    uint64_t seq[PS_RECS];
+    for (unsigned j = 0; j < PS_RECS; j++)
+        state[j] = s->recs[j].state, seq[j] = s->recs[j].seq;
+    int stale = 0;
+    const unsigned slot = nvga_ps_slot(state, seq, PS_RECS, REC_FREE, REC_DONE, &stale);
+    if (stale) {
+        const uint64_t n = ++s->full;
+        if (!(n & (n - 1)) || !(n & 1023))
+            IOLog("NVGA: pipe: present stall: no record free, a finished one the family never asked for is reused (%llu)\n",
+                  (unsigned long long) n);
+    }
+    if (slot != PS_RECS) {
+        bzero(&s->recs[slot], sizeof(s->recs[slot]));
+        s->recs[slot].seq = ++s->seq;
+    }
+    return slot;
+}
+
 // A transaction NVGA cannot show is completed at once: answered with an error, the family keeps it in flight and the
 // pipe, and WindowServer behind it, waits on it for ever (K1 12-11: 8 transactions, then none).
 static nvga_ret_t ps_complete_now(struct nvga_pipe_state *s, const void *txn)
 {
-    unsigned slot = PS_RECS;
     IOLockLock(g_ps.lock);
-    for (unsigned j = 0; j < PS_RECS && slot == PS_RECS; j++)
-        if (s->recs[j].state == REC_FREE)
-            slot = j;
+    const unsigned slot = ps_take_slot(s);
     if (slot != PS_RECS) {
-        bzero(&s->recs[slot], sizeof(s->recs[slot]));
         s->recs[slot].txn = txn;
         s->recs[slot].state = REC_DONE;
         s->signal = true;
@@ -351,13 +369,9 @@ nvga_ret_t NVGADisplayPipe::performTransaction(IOAccelDisplayPipeTransaction2 *t
     }
     s->from_resource += by_resource ? 1 : 0;
     // No lock of the family's here (see REC_PENDING): the transaction is left for the work loop.
-    unsigned slot = PS_RECS;
     IOLockLock(g_ps.lock);
-    for (unsigned j = 0; j < PS_RECS && slot == PS_RECS; j++)
-        if (s->recs[j].state == REC_FREE)
-            slot = j;
+    const unsigned slot = ps_take_slot(s);
     if (slot != PS_RECS) {
-        bzero(&s->recs[slot], sizeof(s->recs[slot]));
         surf->retain();
         s->recs[slot].txn = txn;
         s->recs[slot].surf = surf;
