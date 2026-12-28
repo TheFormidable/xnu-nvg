@@ -157,10 +157,19 @@ void Lower::call(CallInst *ci) {
     // the two elements of the thread's lane (2l, 2l + 1), so the simdgroup writes each element once. The shapes of
     // NVIDIA's cooperative matrices (VK_KHR_cooperative_matrix) were not read on 620.70.06: this is the lowering until
     // a distributed one (or a cooperative matrix shape) is measured
-    auto at = [&](Value *base, Value *stride, Value *origin, Value *tr, unsigned r, unsigned c) {
-      Value *ox = B.CreateExtractElement(origin, uint64_t(0)), *oy = B.CreateExtractElement(origin, 1);
-      Value *rr = B.CreateSelect(tr, B.getInt64(c), B.getInt64(r)), *cc = B.CreateSelect(tr, B.getInt64(r), B.getInt64(c));
-      return B.CreateAdd(B.CreateMul(B.CreateAdd(oy, rr), stride), B.CreateAdd(ox, cc));
+    // element (r, c) of a load or store whose arguments after the pointer start at `a`. Up to AIR 2.7: (elements per row,
+    // origin, transpose). macOS 26 (AIR 2.8): (extent, strides, origin), the transpose already in the strides and the
+    // origin, so element (r, c) is at (origin.x + c) * strides.x + (origin.y + r) * strides.y
+    auto at = [&](unsigned a, Value *r, Value *c) -> Value * {
+      auto x = [&](Value *v) { return B.CreateExtractElement(v, uint64_t(0)); };
+      auto y = [&](Value *v) { return B.CreateExtractElement(v, uint64_t(1)); };
+      if (ci->getArgOperand(a)->getType()->isVectorTy()) {
+        Value *st = ci->getArgOperand(a + 1), *o = ci->getArgOperand(a + 2);
+        return B.CreateAdd(B.CreateMul(B.CreateAdd(x(o), c), x(st)), B.CreateMul(B.CreateAdd(y(o), r), y(st)));
+      }
+      Value *st = ci->getArgOperand(a), *o = ci->getArgOperand(a + 1), *tr = ci->getArgOperand(a + 2);
+      Value *rr = B.CreateSelect(tr, c, r), *cc = B.CreateSelect(tr, r, c);
+      return B.CreateAdd(B.CreateMul(B.CreateAdd(y(o), rr), st), B.CreateAdd(x(o), cc));
     };
     auto *vt = n.contains("_store.") ? cast<FixedVectorType>(ci->getArgOperand(0)->getType()) : dyn_cast<FixedVectorType>(ci->getType());
     if (!vt || vt->getNumElements() != 64) fail("intrinsic", n.str() + ": not a 64-element matrix");
@@ -172,21 +181,17 @@ void Lower::call(CallInst *ci) {
       for (unsigned i = 0; i < 64; i++) m = B.CreateInsertElement(m, i / 8 == i % 8 ? d : z, uint64_t(i));
       r = m;
     } else if (n.starts_with("air.simdgroup_matrix_8x8_load.")) {
-      Value *p = ci->getArgOperand(0), *st = ci->getArgOperand(1), *o = ci->getArgOperand(2), *tr = ci->getArgOperand(3);
-      Value *m = UndefValue::get(vt);
+      Value *p = ci->getArgOperand(0), *m = UndefValue::get(vt);
       for (unsigned i = 0; i < 64; i++)
-        m = B.CreateInsertElement(m, B.CreateLoad(et, B.CreateGEP(et, p, at(p, st, o, tr, i / 8, i % 8))), uint64_t(i));
+        m = B.CreateInsertElement(m, B.CreateLoad(et, B.CreateGEP(et, p, at(1, B.getInt64(i / 8), B.getInt64(i % 8)))), uint64_t(i));
       r = m;
     } else if (n.starts_with("air.simdgroup_matrix_8x8_store.")) {
-      Value *m = ci->getArgOperand(0), *p = ci->getArgOperand(1), *st = ci->getArgOperand(2), *o = ci->getArgOperand(3), *tr = ci->getArgOperand(4);
+      Value *m = ci->getArgOperand(0), *p = ci->getArgOperand(1);
       Value *lane = B.CreateZExt(X.sreg(12), B.getInt64Ty());
       for (unsigned h = 0; h < 2; h++) {
         Value *i = B.CreateAdd(B.CreateMul(lane, B.getInt64(2)), B.getInt64(h));   // this lane's element 2l + h
         Value *rr = B.CreateUDiv(i, B.getInt64(8)), *cc = B.CreateURem(i, B.getInt64(8));
-        Value *ox = B.CreateExtractElement(o, uint64_t(0)), *oy = B.CreateExtractElement(o, 1);
-        Value *row = B.CreateSelect(tr, cc, rr), *col = B.CreateSelect(tr, rr, cc);
-        Value *off = B.CreateAdd(B.CreateMul(B.CreateAdd(oy, row), st), B.CreateAdd(ox, col));
-        B.CreateStore(B.CreateExtractElement(m, B.CreateTrunc(i, X.i32())), B.CreateGEP(et, p, off));
+        B.CreateStore(B.CreateExtractElement(m, B.CreateTrunc(i, X.i32())), B.CreateGEP(et, p, at(2, rr, cc)));
       }
     } else if (n.starts_with("air.simdgroup_matrix_8x8_multiply_accumulate.")) {
       Value *a = ci->getArgOperand(0), *b = ci->getArgOperand(1), *c = ci->getArgOperand(2);
