@@ -36,10 +36,14 @@ Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indir
 - `copyFromTensor:` en la GPU. El imageblock de cómputo sigue al tamaño del threadgroup, como en Metal 3.
 - Compila; sin probar en la GPU (`tools/nvgmetal_metal4x`).
 
+## MetalFX de Metal 4 (28-dic)
+
+El escalador temporal DLSS propio sirve también a `newTemporalScalerWithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. Compila; sin probar en la GPU (`tools/nvgmetal_metal4fx`, que además dice si el MetalFX de Apple funciona sobre nuestra capa).
+
 ## Falta
 
 1. Antes de anunciar `FAMILY_METAL4`: lo que hoy se rechaza. De ML solo están los tensores en shaders (abajo).
-2. MetalFX de Metal 4 y Frame Generation de macOS 26 sobre el puente DLSS.
+2. Frame Generation de macOS 26 sobre el puente DLSS.
 
 ## IA de Metal 4: redes dentro de shaders (27-dic)
 

@@ -14,6 +14,7 @@
  * Reconstruction) and the frame interpolator have no MetalFX API before macOS 26: NVGMetalDLSS.h (NVGMTLFrameGen.m). */
 #import "NVGMTLInternal.h"
 #import "NVGMTLTextures.h"
+#import "NVGMTLMetal4.h"
 #import <MetalFX/MetalFX.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -93,6 +94,7 @@ static struct nvg_texture *core_of(id<MTLTexture> t) { return [(id)t isKindOfCla
 
 - (void)encodeToCommandBuffer:(id<MTLCommandBuffer>)commandBuffer
 {
+    commandBuffer = NVGMTL4InnerCommandBuffer(commandBuffer) ?: commandBuffer;   /* MTL4FXTemporalScaler's */
     if (![(id)commandBuffer isKindOfClass:[NVGMTLCommandBuffer class]]) { note("encode", "a command buffer of another device"); return; }
     NVGMTLCommandBuffer *cb = (NVGMTLCommandBuffer *)commandBuffer;
     struct nvg_ngx_frame_tex t = { core_of(colorTexture), core_of(depthTexture), core_of(motionTexture), core_of(outputTexture),
@@ -157,6 +159,25 @@ static id hook_new(id self, SEL sel, id device)
     } else if ([device isKindOfClass:[NVGMTLDevice class]]) note("temporal scaler kept by Apple's MetalFX", why);
     return orig_new(self, sel, device);
 }
+/* MTL4FX: the same scaler, its command buffer unwrapped at encode. Whatever DLSS does not serve goes back to Apple's */
+typedef id (*factory4_fn)(id, SEL, id, id) __attribute__((ns_returns_retained));
+static factory4_fn orig_new4;
+static id hook_new4(id self, SEL sel, id device, id compiler) __attribute__((ns_returns_retained));
+static id hook_new4(id self, SEL sel, id device, id compiler)
+{
+    char why[256];
+    asked("-newTemporalScalerWithDevice:compiler:", device, "asked", NULL);
+    if (our_ready(device, why, sizeof why)) {
+        struct nvg_fmx_desc x = desc_of(self);
+        struct nvg_fmx_scaler *s = nvg_fmx_make([(NVGMTLDevice *)device ngx], &x, 0, probe_mode(), why, sizeof why);
+        if (s) {
+            NVGMTLLog("MetalFX: Metal 4 temporal scaler %ux%u -> %ux%u served by DLSS", x.in_w, x.in_h, x.out_w, x.out_h);
+            return [[NVGMTLDLSSScaler alloc] initWithScaler:s device:device desc:&x];
+        }
+        note("Metal 4 temporal scaler kept by Apple's MetalFX", why);
+    }
+    return orig_new4(self, sel, device, compiler);
+}
 static BOOL hook_supports(id self, SEL sel, id device)
 {
     char why[256];
@@ -201,6 +222,8 @@ static void install_now(void)
     Method mx = class_getClassMethod(c, @selector(supportedInputContentMaxScaleForDevice:));
     if (!mn) { NVGMTLLog("MetalFX: MTLFXTemporalScalerDescriptor has no newTemporalScalerWithDevice: (left alone)"); return; }
     orig_new = (factory_fn)(void *)method_setImplementation(mn, (IMP)hook_new);
+    Method m4 = class_getInstanceMethod(c, NSSelectorFromString(@"newTemporalScalerWithDevice:compiler:"));
+    if (m4) orig_new4 = (factory4_fn)(void *)method_setImplementation(m4, (IMP)hook_new4);
     if (ms) orig_supports = (BOOL (*)(id, SEL, id))(void *)method_setImplementation(ms, (IMP)hook_supports);
     if (mi && mx) {
         orig_min = (float (*)(id, SEL, id))(void *)method_setImplementation(mi, (IMP)hook_min);

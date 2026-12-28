@@ -571,6 +571,13 @@ static BOOL m4_is_copy(SEL sel)
 @end
 
 /* ---- commit feedback -------------------------------------------------------------------------------------------------- */
+id<MTLCommandBuffer> NVGMTL4InnerCommandBuffer(id commandBuffer)
+{
+    if (@available(macOS 26.0, *))
+        if ([commandBuffer isKindOfClass:[NVGMTL4CommandBuffer class]]) return ((NVGMTL4CommandBuffer *)commandBuffer)->_inner;
+    return nil;
+}
+
 @interface NVGMTL4Feedback : NSObject <MTL4CommitFeedback>
 @property (nonatomic, strong) NSError *error;
 @property (nonatomic) CFTimeInterval GPUStartTime, GPUEndTime;
