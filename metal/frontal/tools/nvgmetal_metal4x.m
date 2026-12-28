@@ -174,6 +174,21 @@ int main(int argc, char **argv)
         for (int i = 0; i < 64; i++) ok = ok && po[i] == (uint32_t)i * 3 + 1;
         check("binary-call", ok);
 
+        /* a data set serializer's archive, loaded again, gives the pipeline; a file of another is refused */
+        {
+            id<MTL4PipelineDataSetSerializer> ser = [dev newPipelineDataSetSerializerWithDescriptor:[MTL4PipelineDataSetSerializerDescriptor new]];
+            NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"nvg-metal4x.mtl4archive"]];
+            NSError *ae = nil;
+            id<MTL4Archive> archive = ser && [ser serializeAsArchiveAndFlushToURL:url error:&ae] ? [dev newArchiveWithURL:url error:&ae] : nil;
+            id<MTLComputePipelineState> found = [archive newComputePipelineStateWithDescriptor:cd dynamicLinkingDescriptor:link error:&ae];
+            if (!found) printf("archive: %s\n", ae.localizedDescription.UTF8String);
+            [[@"not an archive" dataUsingEncoding:NSUTF8StringEncoding] writeToURL:url atomically:YES];
+            NSError *refusal = nil;
+            id other = [dev newArchiveWithURL:url error:&refusal];
+            [[NSFileManager defaultManager] removeItemAtURL:url error:NULL];
+            check("archive", found && found.maxTotalThreadsPerThreadgroup && !other && refusal);
+        }
+
         /* the same function as a binary one of the tile, object and mesh stages of render pipelines, some of them added to
          * a pipeline already made; each stage calls it through its own table */
         {

@@ -349,8 +349,69 @@ static id<MTLRenderPipelineState> m4_map_state(id<MTLRenderPipelineState> p, MTL
 { return ASYNC(id<MTL4MachineLearningPipelineState>, [self newMachineLearningPipelineStateWithDescriptor:d error:&e]); }
 @end
 
+/* ---- pipeline data sets and archives ----------------------------------------------------------------------------------
+ * Every pipeline is already kept on disk by the process's pipeline cache (NVGMTLPipelineCache.m), so an archive holds
+ * no code: its file says it is NVGMetal's, and its lookups build the pipeline from the descriptor, which the cache makes
+ * quick. An archive of Apple's GPUs is refused, and the app compiles as it does without one. Pipeline scripts (the input
+ * of Apple's offline compiler) are not made. */
+static NSString *const kArchiveKey = @"NVGMetalArchive";
+
+@interface NVGMTL4Serializer : NSObject <MTL4PipelineDataSetSerializer>
+@end
+@implementation NVGMTL4Serializer
+- (BOOL)serializeAsArchiveAndFlushToURL:(NSURL *)url error:(NSError **)error
+{
+    NSData *d = [NSPropertyListSerialization dataWithPropertyList:@{ kArchiveKey : @1 } format:NSPropertyListBinaryFormat_v1_0
+                                                          options:0 error:error];
+    return d && [d writeToURL:url options:NSDataWritingAtomic error:error];
+}
+- (NSData *)serializeAsPipelinesScriptWithError:(NSError **)error
+{
+    if (error) *error = m4c_error(@"pipeline scripts are not produced (the pipelines are cached without them)");
+    return nil;
+}
+@end
+
+@interface NVGMTL4Archive : NSObject <MTL4Archive>
+@property (atomic, copy) NSString *label;
+@property (nonatomic, strong) NVGMTL4Compiler *compiler;
+@end
+@implementation NVGMTL4Archive
+- (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTL4ComputePipelineDescriptor *)d error:(NSError **)error
+{ return [_compiler newComputePipelineStateWithDescriptor:d compilerTaskOptions:nil error:error]; }
+- (id<MTLComputePipelineState>)newComputePipelineStateWithDescriptor:(MTL4ComputePipelineDescriptor *)d
+                                            dynamicLinkingDescriptor:(MTL4PipelineStageDynamicLinkingDescriptor *)l error:(NSError **)error
+{ return [_compiler newComputePipelineStateWithDescriptor:d dynamicLinkingDescriptor:l compilerTaskOptions:nil error:error]; }
+- (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTL4PipelineDescriptor *)d error:(NSError **)error
+{ return [_compiler newRenderPipelineStateWithDescriptor:d compilerTaskOptions:nil error:error]; }
+- (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTL4PipelineDescriptor *)d
+                                          dynamicLinkingDescriptor:(MTL4RenderPipelineDynamicLinkingDescriptor *)l error:(NSError **)error
+{ return [_compiler newRenderPipelineStateWithDescriptor:d dynamicLinkingDescriptor:l compilerTaskOptions:nil error:error]; }
+- (id<MTL4BinaryFunction>)newBinaryFunctionWithDescriptor:(MTL4BinaryFunctionDescriptor *)d error:(NSError **)error
+{ return [_compiler newBinaryFunctionWithDescriptor:d compilerTaskOptions:nil error:error]; }
+@end
 
 @implementation NVGMTLDevice (Metal4Compiler)
+- (id<MTL4PipelineDataSetSerializer>)newPipelineDataSetSerializerWithDescriptor:(MTL4PipelineDataSetSerializerDescriptor *)d
+    API_AVAILABLE(macos(26.0))
+{
+    (void)d;
+    return NVGMTLMetal4Enabled() ? [NVGMTL4Serializer new] : nil;
+}
+- (id<MTL4Archive>)newArchiveWithURL:(NSURL *)url error:(NSError **)error API_AVAILABLE(macos(26.0))
+{
+    NSData *data = [NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:NULL];
+    id plist = data ? [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL] : nil;
+    if (!NVGMTLMetal4Enabled() || ![plist isKindOfClass:[NSDictionary class]] || !plist[kArchiveKey]) {
+        if (error) *error = m4c_error([NSString stringWithFormat:@"%@ is not an archive of this device", url.lastPathComponent]);
+        return nil;
+    }
+    NVGMTL4Archive *a = [NVGMTL4Archive new];
+    a.compiler = [NVGMTL4Compiler new];
+    a.compiler.device = self;
+    if (error) *error = nil;
+    return a;
+}
 - (id<MTL4Compiler>)newCompilerWithDescriptor:(MTL4CompilerDescriptor *)d error:(NSError **)error API_AVAILABLE(macos(26.0))
 {
     if (!NVGMTLMetal4Enabled()) { if (error) *error = m4c_error(@"off"); return nil; }
