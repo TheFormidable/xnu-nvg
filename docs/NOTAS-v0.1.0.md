@@ -45,7 +45,7 @@ de firma propia de tu Mac y se añade AMFIAnchor (BSD-3, b00t0x) a la USB.
 ## Qué se instala
 
 CUDA y HDR10 van de serie; la única pregunta es aceptar las licencias de NVIDIA (`xnvg licencias`; sin terminal,
-`XNVG_ACEPTO=si`). Hacen falta las Command Line Tools y 20 GB libres. HiDPI y Safari, sin verificar, quedan apagados.
+`XNVG_ACEPTO=si`). Hacen falta las Command Line Tools y 20 GB libres. HiDPI, sin testear, queda apagado.
 Este instalador aún no se ha probado en el Mac.
 
 | Componente | Qué hace | Estado | Sin terminal / después |
@@ -53,7 +53,6 @@ Este instalador aún no se ha probado en el Mac.
 | CUDA | Compilador y bibliotecas en `~/xnu-nvg-motores` (~5 GB de descarga, ~13 GB). Pide las Command Line Tools de Apple | Validado en la RTX 5050 | De serie; repetir: `xnvg cuda` |
 | HiDPI | `boot-args` de la USB; solo si el monitor lo admite | **Sin validar** | `XNVG_HIDPI=si` |
 | HDR10 | `boot-args` de la USB y ajuste del monitor | Validado en la RTX 5050 (reinicio34) | De serie; apagar: `XNVG_HDR=no` |
-| Safari (WebGL/WebGPU) | Copia de NVGMetal en Preboot; solo se ofrece con la protección de archivos de SIP apagada | **Experimental, sin validar** | `XNVG_SAFARI=si` |
 
 Vienen activados: audio HDMI (desde el siguiente inicio de sesión), Smooth Motion en apps Vulkan y recuperación de GPU
 (`xnvg ajustes recuperacion no` la apaga). El dibujo acelerado de WebKit queda apagado para tu usuario (rodeo de cuadros
@@ -66,7 +65,7 @@ aceptar la ventana de las Command Line Tools, permitir el `.pkg` en Ajustes y ap
 
 ## Apagado por defecto o fuera
 
-- HiDPI, HDR y Safari: extras que se piden al instalar (tabla de arriba). ASTC no existe.
+- HiDPI: no testeado, apagado (`XNVG_HIDPI=si`). Safari no usa la GPU. ASTC no existe.
 
 ## Fallos conocidos
 
