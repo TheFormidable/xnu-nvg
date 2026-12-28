@@ -20,7 +20,12 @@ build)
     -lnvidia-opticalflow -Wl,-rpath,"$O" -o "$O/video_api_gpu"
   echo "VIDEO_API BUILD PASS";;
 run)
-  L=$HOME/xnu-nvg-work/.gpu-lock; mkdir "$L" 2>/dev/null || { echo "VIDEO_API: la GPU está ocupada: $(cat "$L/owner" 2>/dev/null)"; exit 3; }
+  L=$HOME/xnu-nvg-work/.gpu-lock; n=0   # una prueba de GPU cada vez: espera su turno (30 min como mucho)
+  until mkdir "$L" 2>/dev/null; do
+    [ -d "${L%/*}" ] || { echo "VIDEO_API: falta ${L%/*}"; exit 3; }
+    [ $n -ne 0 ] || echo "VIDEO_API: la GPU está ocupada ($(cat "$L/owner" 2>/dev/null)); espero..."
+    n=$((n + 1)); [ $n -le 360 ] || { echo "VIDEO_API: sigue ocupada tras 30 min"; exit 3; }; sleep 5
+  done
   echo "funciones-linux video_api_gpu" > "$L/owner"; trap 'rm -rf "$L"' EXIT
   rc=0
   for p in opencl_dylib_gpu video_api_gpu; do perl -e 'alarm 120; exec @ARGV' "$O/$p" || { rc=1; echo "VIDEO_API FALLO $p"; }; done
