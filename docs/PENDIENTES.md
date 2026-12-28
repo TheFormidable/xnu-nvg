@@ -5,7 +5,7 @@ lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
 
 ## Estado
 
-El Mac de referencia corre macOS 26.7.5 con el candidato `cand1` (rama `claude/project-thread-qd9huj`, sin integrar en
+El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/project-thread-qd9huj`, sin integrar en
 `claude/nvga-24H241`). Última base de Sequoia validada: reinicio37. El release espera al candidato; su prueba es
 `tools/prueba/curioso.sh` (~12 min).
 
@@ -13,13 +13,14 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand1` (rama `claude/p
 
 | Qué | Estado |
 |---|---|
-| `cand2` (iconos por capas, HDR, menú del Dock) | compila; no consta instalado ni probado |
-| Dos FAIL de la tanda de `cand1` (100/2/14) | por revisar |
+| Fondo transparente del menú del Dock | abierto en `cand2` (tiempos bien: 30 a 121 ms; el primero, cerca de 1 s) |
+| Varios iconos en macOS 26 | causa hallada, arreglo en preparación |
+| Dos FAIL de la comprobación de `cand2` (16 PASS, 2 FAIL): AIR S10 y `metal-render` rc 139 al salir | por revisar |
 | Candidato en Sequoia 24H241 | sin arrancar |
 | *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. Causa sin demostrar |
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |
-| Mapas: cuadro de ruido sobre el marcador | arreglos `0bb654b` y `51fcb73` validados en la GPU sin instalar; falta verlo |
-| HDR y reposo en macOS 26 | sin probar |
+| Mapas: cuadro de ruido sobre el marcador | arreglos `0bb654b` y `51fcb73`; Mapas va bien en `cand2`, el cuadro no se ha confirmado expresamente |
+| Reposo en macOS 26 | sin probar (HDR confirmado el 28-dic) |
 | Instalación del paquete en un equipo limpio | sin hacer (usado en el Mac de referencia en reinicio36 y 37) |
 | Excepción de licencia para NVIDIA | borrador sin conceder ([PREGUNTAS-ABOGADO](legal/PREGUNTAS-ABOGADO.md)) |
 

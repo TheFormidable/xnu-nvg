@@ -6,8 +6,9 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 
 ## 2026-12-28
 
+- macOS 26.7.5 con `cand2`: arranque limpio; HDR en Ajustes > Pantallas funciona; sonido, Ajedrez y Mapas bien; menú del Dock 12/12 en 30 a 121 ms.
 - Limpieza de la documentación: PENDIENTES rehecho con solo lo abierto; corregidos README, INSTALAR, K1-PLAN, B1-B4, NOTAS-v0.1.0, METAL4, GL y audio; fuera las filas cerradas de AUDITORIA-REFERENCIA y las instrucciones de arranques viejos (`k1-results/*-prep`, en git).
-- Metal 4: tensores en shaders 6/6 en la tarjeta (sin instalar).
+- Metal 4: tensores en shaders 6/6 y Tensor cores 10/10 en la tarjeta (sin instalar).
 
 ## 2026-12-27
 

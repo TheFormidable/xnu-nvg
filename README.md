@@ -15,7 +15,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Hoy (27-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete candidato `cand1` (rama `claude/project-thread-qd9huj`, aún sin integrar en la de trabajo): acelera con Metal 3 y el audio HDMI se oye (VoodooHDA; macOS lo llama «DisplayPort»). El mismo paquete está pensado para Sequoia 24H241, pero ahí **no se ha arrancado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa probable, sin demostrar). Hay un `cand2` (iconos, HDR, menú del Dock) que compila; no consta instalado ni probado.
+**Hoy (28-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete candidato `cand2` (rama `claude/project-thread-qd9huj`, aún sin integrar en la de trabajo): arranca limpio (0 Xid), acelera con Metal 3, el HDR aparece en Ajustes > Pantallas y funciona, y van bien el sonido, Ajedrez y Mapas. El mismo paquete está pensado para Sequoia 24H241, pero ahí **no se ha arrancado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa probable, sin demostrar).
 
 **Última base validada en Sequoia: `reinicio37`** (instalado con `xnvg instalar`, NVIDIA 620.85.02, `k1-results/reinicio37-post/`):
 - 0 Xid; instalador real, recuperación tras un fallo de GPU (en app y escritorio), cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido.
@@ -26,9 +26,9 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (27-dic) |
 |---|---|
-| macOS 26.7.5 | en `cand1` faltan iconos por capas y menú del Dock (arreglos en `cand2`, sin probar), HDR y reposo. Pruebas de `cand1`: 100 PASS, 2 FAIL, 14 sin verificar, 0 Xid; reposo con CUDA 11 W |
+| macOS 26.7.5 | en `cand2`: fondo transparente del menú del Dock, varios iconos (causa hallada, arreglo en preparación) y reposo sin probar. Comprobación tras arrancar: 16 PASS, 2 FAIL (AIR S10; `metal-render` sale con rc 139); menú del Dock 12/12 en 30 a 121 ms (el primero tras arrancar, cerca de 1 s) |
 | Sequoia con el candidato | sin arrancar |
-| Metal 4 (solo macOS 26) | apagado por defecto; sonda propia 6/6 y redes en shaders (tensores) 6/6 en la tarjeta, sin apps y fuera del candidato ([METAL4](docs/METAL4.md)) |
+| Metal 4 (solo macOS 26) | apagado por defecto; sonda propia 6/6 y Tensor cores 10/10 en la tarjeta, sin apps y fuera de `cand2` ([METAL4](docs/METAL4.md)) |
 | Congelación de pantalla | una vez en reinicio37 (26-dic), sin Xid; causa sin saber; guardia sin probar |
 | Mapas | cuadro de ruido sobre el marcador; arreglado en el código, falta verlo instalado |
 | Apps de llama.cpp y Basalt | no abrían en reinicio34; pendientes de repetir |
