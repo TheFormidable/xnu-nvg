@@ -26,7 +26,8 @@ mk diskutil 'case "$1" in list) echo "   1:  EFI EFI  200 MB  disk2s1";; info) e
 mk PlistBuddy 'case "$2" in *NVRAM:Delete*) echo "${FAKE_DEL-boot-args}";; *) echo "  BundlePath = ${FAKE_KADD-Lilu.kext}";; esac'
 comp() { PATH=$F:/usr/bin:/bin XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; eval "$(sed -n "/^usb_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p" "$0")"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
 out=$(comp); chk "compatible: RTX 5050" "^SI$"
-out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "solo vale 15.8.3"
+out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "valen 15.8.3 (24H241) y 26.7.5"
+out=$(FAKE_BUILD=25G450 comp); chk "compatible: macOS 26.7.5" "^SI$"
 out=$(FAKE_ARCH=arm64 comp); chk "rechaza arm64" "no es x86_64"
 out=$(FAKE_GPUS=841f0000 comp); chk "rechaza GPU no RTX 50" "0x1f84: solo se admite"
 out=$(FAKE_GPUS= comp); chk "rechaza sin NVIDIA" "no hay ninguna tarjeta"

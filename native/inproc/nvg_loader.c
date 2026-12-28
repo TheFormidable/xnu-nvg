@@ -14,6 +14,7 @@
 #include "nvg_inproc.h"
 #include "../nvg_root.h"
 #include "nvg_span.h"
+#include "nvg_sha256.h"
 #include <CommonCrypto/CommonDigest.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -282,7 +283,7 @@ static int file_sha256(const char *path, char out[65], unsigned char **data, siz
     void *p = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (p == MAP_FAILED) REFUSE("map %s: %s", path, strerror(errno));
-    unsigned char d[32]; CC_SHA256(p, (CC_LONG)st.st_size, d);
+    unsigned char d[32]; nvg_sha256(p, (size_t)st.st_size, d);
     for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", d[i]);
     if (data) { *data = p; *len = (size_t)st.st_size; } else munmap(p, (size_t)st.st_size);
     return 0;
@@ -392,7 +393,7 @@ static int map_module(struct module *m, const char *dir) {
     if (snprintf(path, sizeof path, "%s/%s", dir, m->name) >= (int)sizeof path) REFUSE("path too long");
     const unsigned char *welf = NULL; size_t welfn = 0;
     if (!wrapper_open(m, dir, &welf, &welfn)) {
-        unsigned char d[32]; CC_SHA256(welf, (CC_LONG)welfn, d);
+        unsigned char d[32]; nvg_sha256(welf, welfn, d);
         for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
         if (strcmp(sha, m->sha)) { wrapper_close(m); REFUSE("%s.nvgx: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
         raw = (unsigned char *)welf; len = welfn;   /* read-only; wrapper_close() unmaps it */
@@ -772,7 +773,7 @@ static int optional_fd_resolve(int gfd, char *name, size_t cap) {
     }
     close(fd);
     if (img != MAP_FAILED) {
-        unsigned char d[32]; CC_SHA256(img, (CC_LONG)n, d);
+        unsigned char d[32]; nvg_sha256(img, n, d);
         for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
         char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
         for (unsigned k = 0; !hit && k < NOPT; k++) {
