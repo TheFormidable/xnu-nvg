@@ -39,6 +39,11 @@ static NSString *const source =
     "  intersector<triangle_data, primitive_motion> s;\n"
     "  auto h = s.intersect(r, a, 0.5f * i);\n"
     "  o[i] = h.type == intersection_type::triangle ? h.distance : -1.0f; }\n"
+    "kernel void trace_move_inst(acceleration_structure<instancing, instance_motion> a [[buffer(0)]], device float *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
+    "  ray r(float3(2.0f * i, 0.0f, 1.0f), float3(0.0f, 0.0f, -1.0f), 0.001f, 10.0f);\n"
+    "  intersector<triangle_data, instancing, instance_motion> s;\n"
+    "  auto h = s.intersect(r, a, 0xffu, 0.5f * i);\n"
+    "  o[i] = h.type == intersection_type::triangle && h.instance_id == 0 && h.user_instance_id == 5 ? h.distance : -1.0f; }\n"
     "kernel void trace_move_curve(acceleration_structure<primitive_motion> a [[buffer(0)]], device float *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
     "  ray r(float3(2.0f * i, 0.0f, 1.0f), float3(0.0f, 0.0f, -1.0f), 0.001f, 10.0f);\n"
     "  intersector<curve_data, primitive_motion> s; s.assume_geometry_type(geometry_type::curve);\n"
@@ -109,7 +114,7 @@ int main(int argc, char **argv)
         ld.source = source;
         id<MTLLibrary> lib = [comp newLibraryWithDescriptor:ld error:&e];
         NSMutableDictionary<NSString *, id<MTLComputePipelineState>> *ps = [NSMutableDictionary new];
-        for (NSString *name in @[ @"trace_prim", @"trace_inst", @"trace_move" ]) {
+        for (NSString *name in @[ @"trace_prim", @"trace_inst", @"trace_move", @"trace_move_inst" ]) {
             MTL4LibraryFunctionDescriptor *f = [MTL4LibraryFunctionDescriptor new];
             f.library = lib;
             f.name = name;
@@ -118,8 +123,8 @@ int main(int argc, char **argv)
             ps[name] = [comp newComputePipelineStateWithDescriptor:cd compilerTaskOptions:nil error:&e];
             if (!ps[name]) printf("%s: %s\n", name.UTF8String, e.localizedDescription.UTF8String);
         }
-        check("pipelines", q && cb && ps.count == 3);
-        if (!q || ps.count != 3) return 1;
+        check("pipelines", q && cb && ps.count == 4);
+        if (!q || ps.count != 4) return 1;
 
         const MTLResourceOptions shared = MTLResourceStorageModeShared;
         float quad[4][3] = { { -1, -1, 0 }, { 1, -1, 0 }, { 1, 1, 0 }, { -1, 1, 0 } };
@@ -225,6 +230,41 @@ int main(int argc, char **argv)
             }) && trace(@"trace_move", moving);
             if (ok) printf("motion: %f %f %f\n", po[0], po[1], po[2]);
             check("motion", ok && fabsf(po[0] - 1) < 0.001f && fabsf(po[1] - 1.5f) < 0.001f && fabsf(po[2] - 2) < 0.001f);
+        }
+        {   /* a moving instance of the quad, identity at time 0 and 4 to the right and 1 down at time 1 */
+            MTLPackedFloat4x3 keys[2];
+            memset(keys, 0, sizeof keys);
+            for (int k = 0; k < 2; k++) {
+                keys[k].columns[0].x = keys[k].columns[1].y = keys[k].columns[2].z = 1;
+                keys[k].columns[3].x = 4.0f * k; keys[k].columns[3].z = -1.0f * k;
+            }
+            MTLIndirectAccelerationStructureMotionInstanceDescriptor d;
+            memset(&d, 0, sizeof d);
+            d.mask = 0xff; d.userID = 5; d.accelerationStructureID = blas.gpuResourceID;
+            d.motionTransformsCount = 2; d.motionEndTime = 1;
+            const uint32_t one = 1;
+            id<MTLBuffer> tb = [dev newBufferWithBytes:keys length:sizeof keys options:shared];
+            id<MTLBuffer> db = [dev newBufferWithBytes:&d length:sizeof d options:shared];
+            id<MTLBuffer> nb = [dev newBufferWithBytes:&one length:sizeof one options:shared];
+            MTL4InstanceAccelerationStructureDescriptor *fixed = [MTL4InstanceAccelerationStructureDescriptor new];
+            fixed.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeIndirectMotion;
+            fixed.instanceDescriptorBuffer = range(db); fixed.instanceDescriptorStride = sizeof d; fixed.instanceCount = 1;
+            fixed.motionTransformBuffer = range(tb); fixed.motionTransformCount = 2;
+            MTL4IndirectInstanceAccelerationStructureDescriptor *indirect = [MTL4IndirectInstanceAccelerationStructureDescriptor new];
+            indirect.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeIndirectMotion;
+            indirect.instanceDescriptorBuffer = range(db); indirect.instanceDescriptorStride = sizeof d;
+            indirect.instanceCountBuffer = range(nb); indirect.maxInstanceCount = 1;
+            indirect.motionTransformBuffer = range(tb); indirect.maxMotionTransformCount = 2;
+            const char *names[] = { "motion-instance", "motion-instance-indirect" };
+            NSArray<MTL4AccelerationStructureDescriptor *> *forms = @[ fixed, indirect ];
+            for (int k = 0; k < 2; k++) {
+                id<MTLAccelerationStructure> a = [dev newAccelerationStructureWithDescriptor:forms[k]];
+                const BOOL ok = a && run(^(id<MTL4ComputeCommandEncoder> ce) {
+                    [ce buildAccelerationStructure:a descriptor:forms[k] scratchBuffer:range(scratch)];
+                }) && trace(@"trace_move_inst", a);
+                if (ok) printf("%s: %f %f %f\n", names[k], po[0], po[1], po[2]);
+                check(names[k], ok && fabsf(po[0] - 1) < 0.001f && fabsf(po[1] - 1.5f) < 0.001f && fabsf(po[2] - 2) < 0.001f);
+            }
         }
         {   /* moving curves and bounding boxes: keyframe lists through Metal 4's descriptors */
             BOOL (^expect)(float, float, float) = ^BOOL(float x, float y, float z) {

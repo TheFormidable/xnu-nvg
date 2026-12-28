@@ -10,8 +10,79 @@ layout(buffer_reference, std430, buffer_reference_align = 4) buffer U32 { uint v
 layout(push_constant, std430) uniform Push {
     // table: 32 bytes per instanced structure { resource id (indirect: sorted by it), address, curve table, geometry offsets }
     uint64_t src, dst, table, live, curves;   // live: indirect's instance count; curves: per instance curve table (0: none)
-    uint count, stride, mode, nblas, base;  // mode: 1 row-major, 2 user id, 4 one matrix only, 8 indirect descriptors
+    uint count, stride, mode, nblas, base;  // mode: 1 row-major, 2 user id, 4 one matrix only, 8 indirect descriptors, 16 motion, 32 transforms by components
+    uint64_t motion;   // motion: the list, {count, transforms offset, transform stride, transform count}, 48 bytes per moving instance, transforms
 } pc;
+// Metal's motion instance descriptors. One instance with fewer than two transforms is an ordinary instance; with more it
+// gets mask 0 in the hardware's structure and a record {child's query address, instance, user id, mask, function table
+// offset, options | row major << 16 | components << 17, first transform, transform count, border modes, start time, end time}
+void motion_instance(uint k, U32 s, U32 d) {
+    bool indirect = (pc.mode & 8u) != 0u;
+    uint options = s.v[0], mask = s.v[1] & 0xffu, ift = s.v[2] & 0xffffffu;
+    uint user = indirect ? s.v[3] : s.v[4], at = indirect ? 6u : 5u;
+    uint start = s.v[at], n = s.v[at + 1u], borders = (s.v[at + 2u] & 1u) | ((s.v[at + 3u] & 1u) << 1);
+    U32 list = U32(pc.motion);
+    uint offset = list.v[1], stride = list.v[2];
+    uvec2 query = uvec2(0u), address = uvec2(0u), curve = uvec2(0u);
+    uint geo = 0u;
+    uint64_t entry = 0ul;
+    if (indirect) {
+        uint64_t id = packUint2x32(uvec2(s.v[4], s.v[5]));
+        uint lo = 0u, hi = pc.nblas;
+        while (lo < hi) {
+            uint mid = (lo + hi) / 2u;
+            U32 t = U32(pc.table + uint64_t(mid) * 32ul);
+            uint64_t key = packUint2x32(uvec2(t.v[0], t.v[1]));
+            if (key == id) { entry = pc.table + uint64_t(mid) * 32ul; break; }
+            if (key < id) lo = mid + 1u; else hi = mid;
+        }
+    } else if (s.v[3] < pc.nblas) entry = pc.table + uint64_t(s.v[3]) * 32ul;
+    if (entry != 0ul) {
+        U32 t = U32(entry);
+        query = uvec2(t.v[0], t.v[1]); address = uvec2(t.v[2], t.v[3]); curve = uvec2(t.v[4], t.v[5]); geo = t.v[6];
+    }
+    uint total = list.v[3];
+    bool have = n >= 1u && start < total && n <= total - start;
+    if (n >= 1u && !have) address = uvec2(0u);   // transforms outside the buffer: an inactive instance
+    bool row = (pc.mode & 1u) != 0u;
+    U32 m = U32(pc.motion + uint64_t(offset) + uint64_t(have ? start : 0u) * uint64_t(stride));
+    bool parts = (pc.mode & 32u) != 0u;
+    if (have && parts) {   // scale, shear, pivot, rotation (x y z w), translation, as in mathlib/motion_rt.c
+        float f[16];
+        for (uint j = 0u; j < 16u; j++) f[j] = uintBitsToFloat(m.v[j]);
+        vec4 q = vec4(f[9], f[10], f[11], f[12]);
+        q /= max(length(q), 1e-20);
+        mat3 rot = mat3(1.0 - 2.0 * (q.y * q.y + q.z * q.z), 2.0 * (q.x * q.y + q.z * q.w), 2.0 * (q.x * q.z - q.y * q.w),
+                        2.0 * (q.x * q.y - q.z * q.w), 1.0 - 2.0 * (q.x * q.x + q.z * q.z), 2.0 * (q.y * q.z + q.x * q.w),
+                        2.0 * (q.x * q.z + q.y * q.w), 2.0 * (q.y * q.z - q.x * q.w), 1.0 - 2.0 * (q.x * q.x + q.y * q.y));
+        mat3 lin = rot * mat3(f[0], 0.0, 0.0, f[3], f[1], 0.0, f[4], f[5], f[2]);
+        vec3 move = rot * vec3(f[6], f[7], f[8]) + vec3(f[13], f[14], f[15]);
+        for (uint r = 0u; r < 3u; r++) {
+            for (uint c = 0u; c < 3u; c++) d.v[r * 4u + c] = floatBitsToUint(lin[c][r]);
+            d.v[r * 4u + 3u] = floatBitsToUint(move[r]);
+        }
+    } else
+        for (uint r = 0u; r < 3u; r++)
+            for (uint c = 0u; c < 4u; c++) d.v[r * 4u + c] = have ? m.v[row ? r * 4u + c : c * 3u + r] : floatBitsToUint(r == c ? 1.0 : 0.0);
+    uint hw = mask;
+    if (n >= 2u) {
+        hw = 0u;
+        if (address != uvec2(0u) && mask != 0u) {
+            U32 rec = U32(pc.motion + 16ul + uint64_t(atomicAdd(list.v[0], 1u)) * 48ul);
+            rec.v[0] = query.x; rec.v[1] = query.y; rec.v[2] = pc.base + k; rec.v[3] = user; rec.v[4] = mask; rec.v[5] = ift;
+            rec.v[6] = (options & 15u) | (row ? 0x10000u : 0u) | (parts ? 0x20000u : 0u); rec.v[7] = start; rec.v[8] = n; rec.v[9] = borders;
+            rec.v[10] = s.v[at + 4u]; rec.v[11] = s.v[at + 5u];
+        }
+    }
+    uint flags = ((options & 1u) != 0u ? 1u : 0u) | ((options & 2u) != 0u ? 0u : 2u) | (options & 4u) | (options & 8u);
+    if (geo != 0u) ift = ((ift + (geo & 0x7fffffu)) & 0x7fffffu) | (geo & 0x800000u);
+    d.v[12] = (user & 0xffffffu) | (hw << 24);
+    d.v[13] = ift | (flags << 24);
+    d.v[14] = address.x;
+    d.v[15] = address.y;
+    if (curve != uvec2(0u)) curve.x |= ((options >> 1) & 1u) | ((options & 1u) << 1) | (options & 12u);
+    if (pc.curves != 0ul) { U32 c = U32(pc.curves + uint64_t(pc.base + k) * 8ul); c.v[0] = curve.x; c.v[1] = curve.y; }
+}
 void main() {
     uint k = gl_GlobalInvocationID.x;
     if (k >= pc.count) return;
@@ -21,6 +92,7 @@ void main() {
         if (pc.curves != 0ul) { U32 c = U32(pc.curves + uint64_t(pc.base + k) * 8ul); c.v[0] = 0u; c.v[1] = 0u; }
         return;
     }
+    if ((pc.mode & 16u) != 0u) { motion_instance(k, s, d); return; }
     for (uint r = 0u; r < 3u; r++)
         for (uint c = 0u; c < 4u; c++) d.v[r * 4u + c] = s.v[(pc.mode & 1u) != 0u ? r * 4u + c : c * 3u + r];
     if ((pc.mode & 4u) != 0u) return;

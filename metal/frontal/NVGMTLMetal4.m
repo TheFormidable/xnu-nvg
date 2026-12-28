@@ -282,8 +282,9 @@ static MTLAccelerationStructureDescriptor *m4_instances(id<MTLDevice> device, id
     const BOOL fixed = IS(d, MTL4InstanceAccelerationStructureDescriptor);
     MTL4InstanceAccelerationStructureDescriptor *a = d;                 /* what both classes declare alike */
     MTL4IndirectInstanceAccelerationStructureDescriptor *b = d;
-    if (a.instanceDescriptorType != MTLAccelerationStructureInstanceDescriptorTypeIndirect || a.motionTransformBuffer.bufferAddress) {
-        *why = @"motion instances are not supported";
+    const BOOL motion = a.instanceDescriptorType == MTLAccelerationStructureInstanceDescriptorTypeIndirectMotion;
+    if (!motion && a.instanceDescriptorType != MTLAccelerationStructureInstanceDescriptorTypeIndirect) {
+        *why = [NSString stringWithFormat:@"instance descriptor type %ld in a Metal 4 descriptor", (long)a.instanceDescriptorType];
         return nil;
     }
     MTLIndirectInstanceAccelerationStructureDescriptor *t = [MTLIndirectInstanceAccelerationStructureDescriptor descriptor];
@@ -291,6 +292,12 @@ static MTLAccelerationStructureDescriptor *m4_instances(id<MTLDevice> device, id
     t.instanceDescriptorStride = a.instanceDescriptorStride;
     t.instanceDescriptorType = a.instanceDescriptorType;
     t.instanceTransformationMatrixLayout = a.instanceTransformationMatrixLayout;
+    if (motion) {
+        RANGE(t, a, motionTransformBuffer);
+        t.motionTransformType = a.motionTransformType;
+        t.motionTransformStride = a.motionTransformStride;
+        t.maxMotionTransformCount = fixed ? a.motionTransformCount : b.maxMotionTransformCount;
+    }
     if (fixed) {
         const uint32_t n = (uint32_t)a.instanceCount;
         t.maxInstanceCount = n;

@@ -61,7 +61,10 @@ struct nvg_as_curve_entry { uint64_t points, radii, indices; uint32_t point_stri
 #define NVG_AS_INST_OPAQUE          4u
 #define NVG_AS_INST_NON_OPAQUE      8u
 /* MTLAccelerationStructureInstanceDescriptorType */
-enum { NVG_AS_INSTANCE_DEFAULT = 0, NVG_AS_INSTANCE_USER_ID = 1, NVG_AS_INSTANCE_INDIRECT = 3 };   /* Motion (2), IndirectMotion (4): refused */
+/* Motion instances are not in the hardware's structure (mask 0 there): the shader traces each one's structure with the ray
+ * moved by the instance's transform at the ray's time (mathlib/motion_rt.c), one after another */
+enum { NVG_AS_INSTANCE_DEFAULT = 0, NVG_AS_INSTANCE_USER_ID = 1, NVG_AS_INSTANCE_MOTION = 2, NVG_AS_INSTANCE_INDIRECT = 3,
+       NVG_AS_INSTANCE_INDIRECT_MOTION = 4 };
 /* MTLAttributeFormat values a vertex position can have (Vulkan builds from Float2, Float3, Half2, Half4, Short2/4Normalized) */
 enum { NVG_AS_VF_HALF2 = 25, NVG_AS_VF_HALF4 = 27, NVG_AS_VF_FLOAT2 = 29, NVG_AS_VF_FLOAT3 = 30,
        NVG_AS_VF_HALF3 = 26, NVG_AS_VF_SHORT2N = 22, NVG_AS_VF_SHORT4N = 24 };
@@ -99,6 +102,10 @@ struct nvg_as_desc {
     uint32_t matrix_row_major;                  /* MTLMatrixLayout of the instance matrices: 0 column major (Metal's default), 1 row major */
     struct nvg_as *const *blas; uint32_t nblas; /* instancedAccelerationStructures */
     const struct nvg_buffer *count; uint64_t count_offset;   /* indirect: the instance count (ninstances is the maximum) */
+    /* motion instances: ntransforms transforms, transforms_stride apart (0: their size): packed 4x3 matrices
+     * (matrix_row_major), or, with transforms_component, Metal's {scale, shear, pivot, rotation quaternion, translation}
+     * (16 floats), applied as translation * rotation * {scale and shear (xy, xz, yz), then pivot} */
+    const struct nvg_buffer *transforms; uint64_t transforms_offset; uint32_t transforms_stride, ntransforms, transforms_component;
     /* primitive with moving triangles: the keyframes' time range; vanish: MOTION_VANISH_START | _END (else clamped) */
     float motion_start, motion_end; uint32_t motion_vanish;
 };
@@ -107,7 +114,8 @@ struct nvg_as_sizes { uint64_t as_size, build_scratch, refit_scratch; };
 /* 0, or the GPU address of the structure's curve table (struct nvg_as_curve_entry per geometry) */
 VkDeviceAddress nvg_as_curve_table(const struct nvg_as *as);
 /* the bytes of a structure's storage before the structure: the shader reads at (structure address - NVG_AS_HEADER) the
- * address of a per-instance array of curve tables (0: no curves) */
+ * address of a per-instance array of curve tables (0: none), and in the 8 bytes after it the address of the motion
+ * instances' list (0: none; layout in nvg_as_convert.comp) */
 #define NVG_AS_HEADER 256u
 /* 1 when the device can build acceleration structures (caps.accel_struct) */
 int nvg_rt_supported(const struct nvg_device *d);

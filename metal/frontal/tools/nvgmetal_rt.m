@@ -178,8 +178,9 @@ int main(int argc, char **argv)
         MTLInstanceAccelerationStructureDescriptor *md = [MTLInstanceAccelerationStructureDescriptor descriptor];
         md.instanceCount = 4; md.instanceDescriptorBuffer = ibuf; md.instanceDescriptorType = MTLAccelerationStructureInstanceDescriptorTypeMotion;
         md.instancedAccelerationStructures = @[ aq, ab ];
+        if ([md respondsToSelector:NSSelectorFromString(@"motionTransformType")]) [md setValue:@2 forKey:@"motionTransformType"];
         MTLAccelerationStructureSizes sm = [d accelerationStructureSizesWithDescriptor:md];
-        check(sm.accelerationStructureSize == 0, @"a motion instance descriptor has no size");
+        check(sm.accelerationStructureSize == 0, @"motion instances with an unknown transform type have no size");
         section_end("refusals");
 
         /* ---- phase 2: a shader traces rays ---- */

@@ -256,7 +256,7 @@ void fuseMathCalls(Ctx &X, Function *F) {
 
 // inlined into their callers: NVIDIA's compiler gives no NVuc with these functions left in the module
 static void inlineRtHelpers(Module &M) {
-  for (const char *n : {"__nvg_curve", "__nvg_motion", "__nvg_prim_data"}) {
+  for (const char *n : {"__nvg_curve", "__nvg_motion", "__nvg_minstance", "__nvg_prim_data"}) {
     Function *def = M.getFunction(n);
     if (!def || def->isDeclaration()) continue;
     SmallVector<CallInst *, 4> calls;
@@ -287,7 +287,9 @@ static void linkHelper(Ctx &X, const char *name, const unsigned char *bc, size_t
 // the ray tracing helpers the lowering calls (curves, moving triangles), then everything of theirs inlined
 void linkCurveLib(Ctx &X) {
   linkHelper(X, "__nvg_curve", kCurveBC, sizeof kCurveBC);
-  linkHelper(X, "__nvg_motion", kMotionBC, sizeof kMotionBC);
+  // one link of motion_rt.c brings both of its entries (a second would define them twice)
+  Function *mt = X.M.getFunction("__nvg_motion");
+  linkHelper(X, mt && mt->isDeclaration() && !mt->use_empty() ? "__nvg_motion" : "__nvg_minstance", kMotionBC, sizeof kMotionBC);
   inlineRtHelpers(X.M);
 }
 

@@ -732,8 +732,9 @@ static id<MTLBuffer> uploaded_copy(NVGMTLDevice *device, void *p, NSUInteger len
  * argumentBuffersSupport is package P6's (NVGMTLCaps.m): Tier 2 when the claim ARGBUF_TIER2 has that run. */
 /* supportsDynamicLibraries / supportsRenderDynamicLibraries: claim DYNAMIC_LIBRARIES (NVGMTLCaps.m) */
 /* supportsFunctionPointers / supportsFunctionPointersFromRender: claim FUNCTION_POINTERS (NVGMTLCaps.m) */
-/* supportsRaytracing / supportsRaytracingFromRender: claim RAYTRACING (NVGMTLCaps.m); motion blur is not offered */
-- (BOOL)supportsPrimitiveMotionBlur { return NO; }
+/* supportsRaytracing / supportsRaytracingFromRender: claim RAYTRACING (NVGMTLCaps.m); motion blur (moving geometry and
+ * instances, emulated: NVGMTLRayTracing.m) comes with it */
+- (BOOL)supportsPrimitiveMotionBlur { return self.supportsRaytracing; }
 - (id)targetDeviceArchitecture { return nil; }   /* no Apple GPU architecture: NVGMetal's archives are its own (package 7) */
 
 - (id<MTLArgumentEncoder>)newArgumentEncoderWithArguments:(NSArray<MTLArgumentDescriptor *> *)arguments

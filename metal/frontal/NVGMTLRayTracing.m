@@ -6,8 +6,9 @@
  *   and of the render encoder's vertex and fragment stages.
  * On for applications, off for macOS's own processes (nvg_frontal.c, NVGMETAL_RAYTRACING=1/0 overrides): the proprietary
  * driver loads its CUDA module for a device with acceleration structures. Without it every call below is refused.
- * Motion: keyframed geometry (triangles, boxes, curves) is emulated (nvg_rt.h: NVG_AS_GEOM_MOTION_*) but not announced
- * (supportsPrimitiveMotionBlur is NO) until instances move too; those are refused with the reason.
+ * Motion is emulated (the driver offers it only to ray tracing pipelines, these are ray queries): keyframed triangles, boxes
+ * and curves (nvg_rt.h: NVG_AS_GEOM_MOTION_*) and moving instances (NVG_AS_INSTANCE_*MOTION), which the shader traces one
+ * after another, so a ray costs more the more instances move.
  * A heap is charged for its acceleration structures, which keep their own memory, and intersection
  * function tables bind as their buffer (NVGMTLProtocolGaps.m). */
 #import "NVGMTLInternal.h"
@@ -115,6 +116,29 @@ static NSString *convert_curve_shape(id g, struct nvg_as_geometry *o)
     if (basis < 0 || basis > 3 || points < 2 || points > 4 || type < 0 || type > 1 || caps < 0 || caps > 2) return @"curve basis, type or end caps out of range";
     o->curve_flags = (uint32_t)NVG_AS_CURVE_FLAGS(basis, points, type, caps, cpf == MTLAttributeFormatHalf3, rf == MTLAttributeFormatHalf,
                                                  [[g valueForKey:@"indexType"] longValue] == MTLIndexTypeUInt32);
+    return nil;
+}
+
+/* the matrices of motion instances (both instance descriptor classes declare them alike; the type and stride are newer
+ * than some systems) */
+static NSString *convert_transforms(id t, struct nvg_as_desc *o, NSString *count)
+{
+    if (o->instance_type != NVG_AS_INSTANCE_MOTION && o->instance_type != NVG_AS_INSTANCE_INDIRECT_MOTION) return nil;
+    _Static_assert(sizeof(MTLAccelerationStructureMotionInstanceDescriptor) == 44, "motion instance layout (nvg_as_convert.comp)");
+    _Static_assert(offsetof(MTLAccelerationStructureMotionInstanceDescriptor, motionTransformsStartIndex) == 20, "motion instance layout");
+    if (@available(macOS 14.0, *)) {
+        _Static_assert(sizeof(MTLIndirectAccelerationStructureMotionInstanceDescriptor) == 48, "indirect motion instance layout");
+        _Static_assert(offsetof(MTLIndirectAccelerationStructureMotionInstanceDescriptor, motionTransformsStartIndex) == 24, "indirect motion instance layout");
+    }
+    const NSInteger type = [t respondsToSelector:NSSelectorFromString(@"motionTransformType")] ? [[t valueForKey:@"motionTransformType"] integerValue] : 0;
+    if (type != 0 && type != 1) return [NSString stringWithFormat:@"motion transform type %ld", (long)type];
+    o->transforms_component = type == 1;   /* MTLTransformTypeComponent */
+    id<MTLBuffer> b = [t valueForKey:@"motionTransformBuffer"];
+    o->transforms = buffer_core(b);
+    if (b && !o->transforms) return @"the motion transform buffer is not an NVGMetal buffer";
+    o->transforms_offset = [[t valueForKey:@"motionTransformBufferOffset"] unsignedLongValue];
+    if ([t respondsToSelector:NSSelectorFromString(@"motionTransformStride")]) o->transforms_stride = (uint32_t)[[t valueForKey:@"motionTransformStride"] unsignedLongValue];
+    o->ntransforms = o->transforms ? (uint32_t)[[t valueForKey:count] unsignedLongValue] : 0;
     return nil;
 }
 
@@ -268,7 +292,7 @@ static NSString *convert_descriptor(MTLAccelerationStructureDescriptor *d, struc
             if (!(list[i] = NVGMTLAccelerationStructureCore(a[i]))) return @"an instanced acceleration structure is not an NVGMetal one";
         }
         o->blas = (struct nvg_as *const *)list; o->nblas = (uint32_t)a.count;
-        return nil;
+        return convert_transforms(t, o, @"motionTransformCount");
     }
     if ([d isKindOfClass:[MTLIndirectInstanceAccelerationStructureDescriptor class]]) {
         MTLIndirectInstanceAccelerationStructureDescriptor *t = (MTLIndirectInstanceAccelerationStructureDescriptor *)d;
@@ -278,12 +302,13 @@ static NSString *convert_descriptor(MTLAccelerationStructureDescriptor *d, struc
         if (t.instanceDescriptorBuffer && !o->instances) return @"the instance descriptor buffer is not an NVGMetal buffer";
         o->instances_offset = t.instanceDescriptorBufferOffset;
         o->instance_stride = (uint32_t)t.instanceDescriptorStride;
-        o->instance_type = NVG_AS_INSTANCE_INDIRECT;
+        o->instance_type = t.instanceDescriptorType == MTLAccelerationStructureInstanceDescriptorTypeIndirectMotion ? NVG_AS_INSTANCE_INDIRECT_MOTION
+                                                                                                                    : NVG_AS_INSTANCE_INDIRECT;
         o->matrix_row_major = matrix_row_major(t, @"instanceTransformationMatrixLayout");
         o->count = buffer_core(t.instanceCountBuffer);
         if (t.instanceCountBuffer && !o->count) return @"the instance count buffer is not an NVGMetal buffer";
         o->count_offset = t.instanceCountBufferOffset;
-        return nil;
+        return convert_transforms(t, o, @"maxMotionTransformCount");
     }
     return [NSString stringWithFormat:@"descriptor of class %s (motion descriptors are not supported)", object_getClassName(d)];
 }
@@ -315,9 +340,10 @@ static void keep_descriptor(NVGMTLCommandBuffer *cb, MTLAccelerationStructureDes
         MTLInstanceAccelerationStructureDescriptor *t = (MTLInstanceAccelerationStructureDescriptor *)d;
         [cb keep:t.instanceDescriptorBuffer];
         for (id<MTLAccelerationStructure> a in t.instancedAccelerationStructures) [cb keep:a];
+        [cb keep:t.motionTransformBuffer];
     } else if ([d isKindOfClass:[MTLIndirectInstanceAccelerationStructureDescriptor class]]) {
         MTLIndirectInstanceAccelerationStructureDescriptor *t = (MTLIndirectInstanceAccelerationStructureDescriptor *)d;
-        [cb keep:t.instanceDescriptorBuffer]; [cb keep:t.instanceCountBuffer];
+        [cb keep:t.instanceDescriptorBuffer]; [cb keep:t.instanceCountBuffer]; [cb keep:t.motionTransformBuffer];
     }
 }
 

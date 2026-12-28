@@ -29,8 +29,13 @@ device enables the AS extensions, so processes that do not ray trace never pay i
 air2nvvm translates `air.intersect.*`, intersection queries and intersection function tables. Curve geometry is converted
 by NVGMetal (control points, radii, index buffers).
 
+## Motion (emulated, announced)
+Keyframed geometry (`NVG_AS_GEOM_MOTION_*`): boxes over all keyframes, resolved at the ray's time (`mathlib/motion_rt.c`,
+`mathlib/curve_rt.c`). Moving instances (`NVG_AS_INSTANCE_*MOTION`): mask 0 in the hardware's structure, listed by
+`nvg_as_convert.comp` and traced one by one after the main query (`__nvg_minstance`). Probe: `tools/nvgmetal_motion`.
+
 ## Refused with a reason (never pretended)
-Motion instances. Motion geometry (triangles, bounding boxes, curves) is emulated and not announced (`NVG_AS_GEOM_MOTION_*`, `mathlib/motion_rt.c`, `mathlib/curve_rt.c`, `tools/nvgmetal_motion`).
+Unknown motion transform types; motion transforms outside their buffer.
 
 ## Tests
 - `sh metal/core/test_pkg_rt.sh`: lavapipe (Mesa 25) with the Khronos validation and sync validation layers, ASan/UBSan:

@@ -53,13 +53,14 @@ struct nvg_as {
     uint32_t geo;
     struct nvg_as *next, **prev;    /* rt_dev's list of live structures */
     /* curve geometries: the boxes the kernel writes (read by this and later refits) and the table intersection reads */
-    struct nvg_buffer *curve_boxes, *curve_table, *curve_array, *data;   /* array: instance structures over curves or primitive data */
+    struct nvg_buffer *curve_boxes, *curve_table, *curve_array, *data, *moving;   /* array: instance structures over curves
+                                                                                   * or primitive data; moving: motion instances' list */
     uint32_t table_geoms;                                       /* geometries curve_table was built for */
 };
 
-struct convert_push { uint64_t src, dst, table, live, curves; uint32_t count, stride, mode, nblas, base, pad; };
+struct convert_push { uint64_t src, dst, table, live, curves; uint32_t count, stride, mode, nblas, base, pad; uint64_t motion; };
 struct curve_push { uint64_t points, radii, indices, boxes; uint32_t point_stride, radius_stride, flags, count; };
-enum { CONV_ROW_MAJOR = 1, CONV_USER_ID = 2, CONV_MATRIX = 4, CONV_INDIRECT = 8 };
+enum { CONV_ROW_MAJOR = 1, CONV_USER_ID = 2, CONV_MATRIX = 4, CONV_INDIRECT = 8, CONV_MOTION = 16, CONV_COMPONENT = 32 };
 /* the conversion kernel (nvg_as_convert.comp): push constants only, every buffer by address */
 static void convert_destroy(struct nvg_device *d, struct rt_dev *r)
 {
@@ -148,7 +149,8 @@ static struct rt_dev *rt_get(struct nvg_device *d)
 int nvg_rt_supported(const struct nvg_device *d) { return d && d->caps.accel_struct && d->caps.ray_query; }
 
 /* ---- pure helpers ---------------------------------------------------------------------------------------------------- */
-size_t nvg_as_instance_size(uint32_t type) { return type == NVG_AS_INSTANCE_DEFAULT ? 64 : type == NVG_AS_INSTANCE_USER_ID ? 68 : type == NVG_AS_INSTANCE_INDIRECT ? 72 : 0; }
+size_t nvg_as_instance_size(uint32_t type) { return type == NVG_AS_INSTANCE_DEFAULT ? 64 : type == NVG_AS_INSTANCE_USER_ID ? 68 : type == NVG_AS_INSTANCE_INDIRECT ? 72 :
+    type == NVG_AS_INSTANCE_MOTION ? 44 : type == NVG_AS_INSTANCE_INDIRECT_MOTION ? 48 : 0; }
 
 void nvg_as_convert_matrix(const float *m, uint32_t row_major, float *vk)
 {
@@ -228,6 +230,18 @@ static int conv_add(struct geoms *g, struct convert_push p)
     if (g->nconv == g->capconv && nvg_grow((void **)&g->conv, &g->capconv, g->nconv + 1, sizeof *g->conv)) return -1;
     g->conv[g->nconv++] = p;
     return 0;
+}
+static void barrier_all(struct nvg_cmd *c, uint64_t stage, uint64_t access)
+{
+    VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, stage, access, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                            VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT };
+    VkDependencyInfo di = { VK_STRUCTURE_TYPE_DEPENDENCY_INFO, NULL, 0, 1, &mb, 0, NULL, 0, NULL };
+    c->d->qf.CmdPipelineBarrier2(nvg_cb_vk(c->cb), &di);
+}
+static void header_fill(struct nvg_cmd *c, const struct nvg_as *a, uint64_t curves, uint64_t moving)
+{
+    const uint32_t words[4] = { (uint32_t)curves, (uint32_t)(curves >> 32), (uint32_t)moving, (uint32_t)(moving >> 32) };
+    for (uint32_t i = 0; i < 4; i++) c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), a->storage->buffer, 4 * i, 4, words[i]);
 }
 /* records the conversions of a build; the build reads their results */
 static void convert_record(struct nvg_cmd *c, struct rt_dev *rt, const struct geoms *g)
@@ -521,7 +535,7 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
     if (desc->type == NVG_AS_INSTANCE) {
         size_t isz = nvg_as_instance_size(desc->instance_type);
         uint32_t stride = desc->instance_stride ? desc->instance_stride : (uint32_t)isz;
-        if (!isz) { nvg_say(why, n, "instance descriptor type %u (motion descriptors are not supported)", desc->instance_type); goto fail; }
+        if (!isz) { nvg_say(why, n, "instance descriptor type %u", desc->instance_type); goto fail; }
         if (stride < isz || (stride & 3)) { nvg_say(why, n, "instance descriptor stride %u", stride); goto fail; }
         if (desc->ninstances > cap->as_max_instances) { nvg_say(why, n, "%u instances, the device builds %llu", desc->ninstances, (unsigned long long)cap->as_max_instances); goto fail; }
         o->g[0].sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
@@ -534,7 +548,15 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
         if (c) {
             if (!desc->instances) { nvg_say(why, n, "no instance descriptor buffer"); goto fail; }
             if ((desc->instances->address + desc->instances_offset) & 3) { nvg_say(why, n, "instance descriptors are not aligned to 4"); goto fail; }
-            const int indirect = desc->instance_type == NVG_AS_INSTANCE_INDIRECT;
+            const int indirect = desc->instance_type == NVG_AS_INSTANCE_INDIRECT || desc->instance_type == NVG_AS_INSTANCE_INDIRECT_MOTION,
+                      motion = desc->instance_type == NVG_AS_INSTANCE_MOTION || desc->instance_type == NVG_AS_INSTANCE_INDIRECT_MOTION;
+            const uint32_t tz = desc->transforms_component ? 64 : 48, ts = desc->transforms_stride ? desc->transforms_stride : tz;
+            if (motion) {
+                if (ts < tz || (ts & 3) || (desc->ntransforms && (!in_buffer(desc->transforms, desc->transforms_offset, (uint64_t)(desc->ntransforms - 1) * ts + tz) ||
+                    ((desc->transforms->address + desc->transforms_offset) & 3)))) { nvg_say(why, n, "%u motion transforms every %u outside their buffer or unaligned", desc->ntransforms, ts); goto fail; }
+                if ((uint64_t)desc->ntransforms * ts > 0x7fffffffu) { nvg_say(why, n, "%u motion transforms", desc->ntransforms); goto fail; }
+                if (desc->ntransforms && use_add(o, desc->transforms, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT)) goto oom;
+            }
             if (indirect && (!in_buffer(desc->count, desc->count_offset, 4) || ((desc->count->address + desc->count_offset) & 3))) {
                 nvg_say(why, n, "indirect instance count outside its buffer or unaligned"); goto fail;
             }
@@ -561,13 +583,13 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                     struct live *t = tcpu;
                     for (uint32_t i = 0; i < nt; i++) {
                         const struct nvg_as *x2 = desc->blas[i];
-                        t[i] = (struct live){ 0, nvg_as_address(x2), nvg_as_curve_table(x2), x2->geo, 0 };
+                        t[i] = (struct live){ nvg_as_query_address(x2), nvg_as_address(x2), nvg_as_curve_table(x2), x2->geo, 0 };
                         if (x2->curve_table) o->curves = 1;
                     }
                 }
                 if (conv_add(o, (struct convert_push){ desc->instances->address + desc->instances_offset, a, ta, live, 0, desc->ninstances, stride,
                              (desc->matrix_row_major ? CONV_ROW_MAJOR : 0) | (desc->instance_type == NVG_AS_INSTANCE_USER_ID ? CONV_USER_ID : 0) |
-                             (indirect ? CONV_INDIRECT : 0), nt, 0, 0 })) goto oom;
+                             (indirect ? CONV_INDIRECT : 0) | (motion ? CONV_MOTION : 0) | (motion && desc->transforms_component ? CONV_COMPONENT : 0), nt, 0, 0, 0 })) goto oom;
             }
             if (use_add(o, desc->instances, NVG_STAGE_AS_BUILD | NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ)) goto oom;
             for (uint32_t i = 0; !indirect && i < desc->nblas; i++) if (use_add(o, desc->blas[i]->storage, NVG_STAGE_AS_BUILD, NVG_ACCESS_AS_READ)) goto oom;
@@ -758,6 +780,7 @@ void nvg_as_destroy(struct nvg_device *d, struct nvg_as *a)
     if (a->curve_table) { nvg_buffer_destroy(d, a->curve_table); a->curve_table = NULL; }
     if (a->data) { nvg_buffer_destroy(d, a->data); a->data = NULL; }
     if (a->curve_array) { nvg_buffer_destroy(d, a->curve_array); a->curve_array = NULL; }
+    if (a->moving) { nvg_buffer_destroy(d, a->moving); a->moving = NULL; }
     struct rt_dev *lr = rt_get(d);
     if (lr && a->prev) {
         pthread_mutex_lock(&lr->list_mu);
@@ -868,6 +891,20 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
         for (size_t i = 0; i < g.nconv; i++) g.conv[i].curves = curves;
         if (use_add(&g, dst->curve_array, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); goto done; }
     }
+    const int motion = desc->type == NVG_AS_INSTANCE && desc->ninstances &&
+                       (desc->instance_type == NVG_AS_INSTANCE_MOTION || desc->instance_type == NVG_AS_INSTANCE_INDIRECT_MOTION);
+    const uint32_t tz = desc->transforms_component ? 64 : 48, ts = desc->transforms_stride ? desc->transforms_stride : tz;
+    const uint64_t at_transforms = 16ull + (uint64_t)desc->ninstances * 48, transform_bytes = motion && desc->ntransforms ? (uint64_t)(desc->ntransforms - 1) * ts + tz : 0;
+    if (desc->type == NVG_AS_INSTANCE) {
+        const uint64_t need = at_transforms + transform_bytes;
+        if (dst->moving && (!motion || dst->moving->length < need)) { nvg_buffer_destroy(d, dst->moving); dst->moving = NULL; }
+        if (motion) {
+            if (!dst->moving && nvg_buffer_create(d, need, NVG_STORAGE_PRIVATE, &dst->moving)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "motion instance list of %llu bytes", (unsigned long long)need); goto done; }
+            for (size_t i = 0; i < g.nconv; i++) g.conv[i].motion = dst->moving->address;
+            if (use_add(&g, dst->moving, NVG_STAGE_COMPUTE_SHADER | VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                        NVG_ACCESS_SHADER_READ | NVG_ACCESS_SHADER_WRITE | VK_ACCESS_2_TRANSFER_WRITE_BIT)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "out of memory"); goto done; }
+        }
+    }
     if (as_ensure(c, dst, desc->type)) goto done;
     bi.dstAccelerationStructure = dst->handle;
     if (update) bi.srcAccelerationStructure = src->handle;
@@ -880,11 +917,24 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
     }
     if (nvg_cmd_point(c, g.use, g.nuse)) goto done;
     const VkAccelerationStructureBuildRangeInfoKHR *pr = g.range;
+    if (motion) {   /* the list's header and transforms, then the conversion appends the moving instances */
+        const uint32_t head[4] = { 0, (uint32_t)at_transforms, ts, desc->ntransforms };
+        void *cpu; VkBuffer from; uint64_t off; VkDeviceAddress at;
+        if (nvg_cmd_upload(c, sizeof head, 16, &cpu, &from, &off, &at)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "upload memory"); goto done; }
+        memcpy(cpu, head, sizeof head);
+        VkBufferCopy h = { off, 0, sizeof head };
+        c->d->vk.CmdCopyBuffer(nvg_cb_vk(c->cb), from, dst->moving->buffer, 1, &h);
+        if (transform_bytes) {
+            VkBufferCopy r = { desc->transforms_offset, at_transforms, transform_bytes };
+            c->d->vk.CmdCopyBuffer(nvg_cb_vk(c->cb), desc->transforms->buffer, dst->moving->buffer, 1, &r);
+        }
+        barrier_all(c, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    }
     convert_record(c, rt, &g);
+    if (motion) barrier_all(c, NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_WRITE);   /* trace shaders read the list */
     data_record(c, dst, &g);      /* before the boxes: moving triangles' boxes read the copies */
     curve_record(c, rt, &g);
-    if (desc->type == NVG_AS_INSTANCE) c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->storage->buffer, 0, 4, (uint32_t)curves),
-        c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->storage->buffer, 4, 4, (uint32_t)(curves >> 32));
+    if (desc->type == NVG_AS_INSTANCE) header_fill(c, dst, curves, dst->moving ? dst->moving->address : 0);
     rt->Build(nvg_cb_vk(c->cb), 1, &bi, &pr);
     dst->built = 1; dst->built_usage = desc->usage; dst->ngeom = g.n; dst->nprim = g.nprim;
     if (desc->type == NVG_AS_PRIMITIVE) dst->geo = geo;
@@ -982,25 +1032,27 @@ int nvg_as_refit(struct nvg_cmd *c, struct nvg_as *src, const struct nvg_as_desc
 static int header_copy(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst)
 {
     struct nvg_device *d = c->d;
-    if (dst->curve_array) { nvg_buffer_destroy(d, dst->curve_array); dst->curve_array = NULL; }
-    if (src->curve_array && nvg_buffer_create(d, src->curve_array->length, NVG_STORAGE_PRIVATE, &dst->curve_array)) {
-        nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "curve table array"); return -1;
-    }
-    struct nvg_hz_use u[3] = { { dst->storage->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, 0 } };
+    struct nvg_buffer **to[2] = { &dst->curve_array, &dst->moving };
+    struct nvg_buffer *from[2] = { src->curve_array, src->moving };
+    struct nvg_hz_use u[5] = { { dst->storage->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, 0 } };
     size_t n = 1;
-    if (dst->curve_array) {
-        u[n++] = (struct nvg_hz_use){ src->curve_array->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, 0 };
-        u[n++] = (struct nvg_hz_use){ dst->curve_array->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, 0 };
+    for (int k = 0; k < 2; k++) {
+        if (*to[k]) { nvg_buffer_destroy(d, *to[k]); *to[k] = NULL; }
+        if (!from[k]) continue;
+        if (nvg_buffer_create(d, from[k]->length, NVG_STORAGE_PRIVATE, to[k])) {
+            nvg_cmd_fail(c, VK_ERROR_OUT_OF_DEVICE_MEMORY, "instance structure's tables"); return -1;
+        }
+        u[n++] = (struct nvg_hz_use){ from[k]->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, 0 };
+        u[n++] = (struct nvg_hz_use){ (*to[k])->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, 0 };
     }
     if (nvg_cmd_point(c, u, n)) return -1;
-    const uint64_t at = dst->curve_array ? dst->curve_array->address : 0;
-    VkCommandBuffer cb = nvg_cb_vk(c->cb);
-    d->vk.CmdFillBuffer(cb, dst->storage->buffer, 0, 4, (uint32_t)at);
-    d->vk.CmdFillBuffer(cb, dst->storage->buffer, 4, 4, (uint32_t)(at >> 32));
-    if (dst->curve_array) {
-        VkBufferCopy r = { 0, 0, src->curve_array->length };
-        d->vk.CmdCopyBuffer(cb, src->curve_array->buffer, dst->curve_array->buffer, 1, &r);
-    }
+    header_fill(c, dst, dst->curve_array ? dst->curve_array->address : 0, dst->moving ? dst->moving->address : 0);
+    for (int k = 0; k < 2; k++)
+        if (from[k]) {
+            VkBufferCopy r = { 0, 0, from[k]->length };
+            d->vk.CmdCopyBuffer(nvg_cb_vk(c->cb), from[k]->buffer, (*to[k])->buffer, 1, &r);
+        }
+    barrier_all(c, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     return 0;
 }
 /* a primitive structure's copy gets its own primitive data and a table that points into it */

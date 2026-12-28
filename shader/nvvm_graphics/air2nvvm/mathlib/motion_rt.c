@@ -105,3 +105,94 @@ u32 __nvg_motion(u64 as, u32 flags, u32 instance, u32 geometry, u32 primitive, f
     *t = bt; *u = bu; *v = bv; *front = ff;
     return opaque ? 1 : 3;
 }
+
+/* ---- motion instances (nvg_rt.h, nvg_as_convert.comp): the hardware's structure skips them (mask 0), and the shader traces
+ * each one's structure in turn with the ray moved into it. This prepares instance i of the list for the ray. */
+struct nvg_mi {
+    u64 child;                        /* the structure to trace */
+    u32 index, user, ift, flags, face; /* flags: the ray flags to trace it with; face: the instance flips front facing */
+    float o[3], d[3];                 /* the ray in the instance's object space */
+    float o2w[12], w2o[12];           /* object to world at the ray's time and its inverse: 4 columns of 3 */
+};
+/* the matrix of two component transforms at s between them: everything linear except the rotation, which turns at constant
+ * speed the short way round (spherical interpolation, by halving the arc: each midpoint is exact) */
+static void components(const G float *a, const G float *b, float s, float *m) {
+    float p[16], q0[4], q1[4];
+    for (u32 j = 0; j < 16; j++) p[j] = a[j] + (b[j] - a[j]) * s;
+    float d = 0.0f;
+    for (u32 j = 0; j < 4; j++) { q0[j] = a[9 + j]; q1[j] = b[9 + j]; d += q0[j] * q1[j]; }
+    if (d < 0.0f) for (u32 j = 0; j < 4; j++) q1[j] = -q1[j];
+    float f = s;
+    for (u32 step = 0; step < 20 && f > 0.0f && f < 1.0f; step++) {
+        float mid[4], l = 0.0f;
+        for (u32 j = 0; j < 4; j++) { mid[j] = q0[j] + q1[j]; l += mid[j] * mid[j]; }
+        const float inv = 1.0f / __builtin_sqrtf(l);
+        for (u32 j = 0; j < 4; j++) mid[j] *= inv;
+        f *= 2.0f;
+        if (f >= 1.0f) { f -= 1.0f; for (u32 j = 0; j < 4; j++) q0[j] = mid[j]; }
+        else for (u32 j = 0; j < 4; j++) q1[j] = mid[j];
+    }
+    const float *q = f >= 1.0f ? q1 : q0;
+    float x = q[0], y = q[1], z = q[2], w = q[3];
+    const float len = x * x + y * y + z * z + w * w, inv = len > 0.0f ? 1.0f / __builtin_sqrtf(len) : 0.0f;
+    x *= inv; y *= inv; z *= inv; w *= inv;
+    const float rot[9] = { 1.0f - 2.0f * (y * y + z * z), 2.0f * (x * y + z * w), 2.0f * (x * z - y * w),     /* by columns */
+                           2.0f * (x * y - z * w), 1.0f - 2.0f * (x * x + z * z), 2.0f * (y * z + x * w),
+                           2.0f * (x * z + y * w), 2.0f * (y * z - x * w), 1.0f - 2.0f * (x * x + y * y) };
+    const float lin[9] = { p[0], 0.0f, 0.0f, p[3], p[1], 0.0f, p[4], p[5], p[2] };
+    for (u32 r = 0; r < 3; r++) {
+        for (u32 c = 0; c < 3; c++) m[c * 3 + r] = rot[r] * lin[c * 3] + rot[3 + r] * lin[c * 3 + 1] + rot[6 + r] * lin[c * 3 + 2];
+        m[9 + r] = rot[r] * p[6] + rot[3 + r] * p[7] + rot[6 + r] * p[8] + p[13 + r];
+    }
+}
+/* 0: past the end of the list; 1: this instance is skipped; 2: trace it */
+u32 __nvg_minstance(u64 as, u32 i, u32 ray_mask, u32 ray_flags, float time, float ox, float oy, float oz, float dx, float dy,
+                    float dz, struct nvg_mi *out) {
+    const u64 list = *(const G u64 *)(as - 248u);
+    if (!list) return 0;
+    const G u32 *head = (const G u32 *)list;
+    if (i >= head[0]) return 0;
+    const G u32 *rec = (const G u32 *)(list + 16u + (u64)i * 48u);
+    if (!(rec[4] & ray_mask & 0xffu)) return 1;
+    const u32 options = rec[6], borders = rec[9], n = rec[8];   /* options: Metal's 1 no culling, 2 ccw, 4 opaque, 8 not */
+    u32 flags = ray_flags;
+    if (options & 1u) flags &= ~0x30u;
+    else if (options & 2u) flags = (flags & ~0x30u) | ((flags & 0x10u) << 1) | ((flags & 0x20u) >> 1);
+    if (!(flags & 3u)) {              /* the instance's opacity over the geometry's (the ray's is over both) */
+        if (options & 4u) { if (flags & 0x40u) return 1; flags = (flags & ~0x80u) | 1u; }
+        else if (options & 8u) { if (flags & 0x80u) return 1; flags = (flags & ~0x40u) | 2u; }
+    }
+    const float t0 = __builtin_bit_cast(float, rec[10]), t1 = __builtin_bit_cast(float, rec[11]);
+    if (time < t0) { if (borders & 1u) return 1; time = t0; }
+    if (time > t1) { if (borders & 2u) return 1; time = t1; }
+    const float pos = t1 > t0 ? (time - t0) / (t1 - t0) * (float)(n - 1u) : 0.0f;
+    u32 k = (u32)pos;
+    if (k > n - 2u) k = n - 2u;
+    const float s = pos - (float)k;
+    const u64 first = list + head[1] + (u64)(rec[7] + k) * head[2];
+    const G float *m0 = (const G float *)first, *m1 = (const G float *)(first + head[2]);
+    const u32 rows = options >> 16 & 1u;
+    float m[12];                      /* column major: column c's row r at c * 3 + r */
+    if (options >> 17 & 1u) components(m0, m1, n > 1u ? s : 0.0f, m);
+    else
+        for (u32 c = 0; c < 4; c++)
+            for (u32 r = 0; r < 3; r++) {
+                const u32 at = rows ? r * 4u + c : c * 3u + r;
+                m[c * 3u + r] = m0[at] + (m1[at] - m0[at]) * s;
+            }
+    const v3 a0 = { m[0], m[1], m[2] }, a1 = { m[3], m[4], m[5] }, a2 = { m[6], m[7], m[8] }, t = { m[9], m[10], m[11] };
+    v3 r0 = cross(a1, a2), r1 = cross(a2, a0), r2 = cross(a0, a1);
+    const float det = dot(a0, r0);
+    if (det == 0.0f) return 1;        /* a flat instance: nothing to hit */
+    const float inv = 1.0f / det;
+    r0.x *= inv; r0.y *= inv; r0.z *= inv; r1.x *= inv; r1.y *= inv; r1.z *= inv; r2.x *= inv; r2.y *= inv; r2.z *= inv;
+    const v3 o = { ox - t.x, oy - t.y, oz - t.z }, d = { dx, dy, dz };
+    out->child = *(const G u64 *)rec; out->index = rec[2]; out->user = rec[3]; out->ift = rec[5];
+    out->flags = flags; out->face = options >> 1 & 1u;
+    out->o[0] = dot(r0, o); out->o[1] = dot(r1, o); out->o[2] = dot(r2, o);
+    out->d[0] = dot(r0, d); out->d[1] = dot(r1, d); out->d[2] = dot(r2, d);
+    for (u32 j = 0; j < 12; j++) out->o2w[j] = m[j];
+    const float inverse[12] = { r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, -dot(r0, t), -dot(r1, t), -dot(r2, t) };
+    for (u32 j = 0; j < 12; j++) out->w2o[j] = inverse[j];
+    return 2;
+}
