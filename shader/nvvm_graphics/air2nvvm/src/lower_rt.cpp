@@ -90,7 +90,7 @@ void Lower::curveReset(const CurveState &s, Value *structure, Value *flags) {
   B.CreateStore(B.getInt32(-1), s.prim);
 }
 // at a box candidate: branches to other (not a curve), or to head (the curve was committed or missed)
-void Lower::curveCandidate(Value *q, const CurveState &s, BasicBlock *head, BasicBlock *other) {
+void Lower::curveCandidate(Value *q, const CurveState &s, BasicBlock *head, BasicBlock *other, Value *time) {
   Type *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy(), *pt = B.getPtrTy();
   Function *F = head->getParent();
   Value *inst = rqRead(q, "read_candidate_instance_idx", i32), *geom = rqRead(q, "read_candidate_geometry_idx", i32),
@@ -100,10 +100,11 @@ void Lower::curveCandidate(Value *q, const CurveState &s, BasicBlock *head, Basi
     for (char c : {'x', 'y', 'z'}) a.push_back(rqRead(q, std::string("read_candidate_object_ray_") + w + "_" + c, f));
   a.push_back(rqRead(q, "read_ray_tmin", f));
   a.push_back(rqRead(q, "read_committed_ray_tmax", f));
+  a.push_back(time ? time : ConstantFP::get(f, 0.0));   // moving curves: the ray's time
   Value *u = B.CreateAlloca(f);   // moved to the entry block below
   cast<AllocaInst>(u)->moveBefore(&*F->getEntryBlock().getFirstInsertionPt());
   a.push_back(s.t); a.push_back(u);
-  Value *r = B.CreateCall(X.decl("__nvg_curve", i32, {i64, i32, i32, i32, i32, f, f, f, f, f, f, f, f, pt, pt}), a);
+  Value *r = B.CreateCall(X.decl("__nvg_curve", i32, {i64, i32, i32, i32, i32, f, f, f, f, f, f, f, f, f, pt, pt}), a);
   BasicBlock *hit = BasicBlock::Create(X.C, "curve.commit", F);
   SwitchInst *sw = B.CreateSwitch(r, head);
   sw->addCase(B.getInt32(0), other);
@@ -230,6 +231,7 @@ void Lower::intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts 
         else if (role == "air.user_instance_id") v = rd("candidate_instance_id", i32);
         else if (role == "air.min_distance") v = rd("ray_tmin", f);
         else if (role == "air.max_distance") v = rd("committed_ray_tmax", f);
+        else if (role == "air.time" && name.contains("primitive_motion")) v = ci->getArgOperand(ift - 1);   // the ray's time
         else if (role == "air.distance" && !isBox) v = rd("candidate_ray_tmax", f);
         else if (role == "air.front_facing" && !isBox) v = B.CreateXor(rd("candidate_triangle_face", B.getInt1Ty()), o.ccw);
         else if (role == "air.barycentric_coord" && !isBox) {
@@ -365,7 +367,7 @@ Value *Lower::intersect(CallInst *ci, StringRef name) {
       motionCandidate(q, ms, head, next);
       if (cd) B.SetInsertPoint(next);
     }
-    if (cd) curveCandidate(q, cs, head, other);
+    if (cd) curveCandidate(q, cs, head, other, pm ? B.CreateLoad(B.getFloatTy(), ms.time) : nullptr);
     B.SetInsertPoint(other);
   }
   if (table) intersectTable(ci, name, q, o, ift, ct, head, conf);
@@ -474,7 +476,7 @@ Value *Lower::query(CallInst *ci, StringRef name, bool &erased) {
     B.SetInsertPoint(body);
     B.CreateCondBr(B.CreateICmpEQ(rqRead(q, "read_candidate_type", B.getInt8Ty()), B.getInt8(0)), yes, cur);
     B.SetInsertPoint(cur);
-    curveCandidate(q, rqCurve[q], head, yes);
+    curveCandidate(q, rqCurve[q], head, yes, nullptr);
     B.SetInsertPoint(yes); B.CreateBr(done);
     B.SetInsertPoint(&done->front());
     PHINode *p = B.CreatePHI(B.getInt1Ty(), 2);

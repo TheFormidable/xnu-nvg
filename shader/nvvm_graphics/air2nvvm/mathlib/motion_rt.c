@@ -10,8 +10,10 @@ typedef unsigned int u32;
 struct entry { u64 data, key_bytes, indices; u32 stride, keys, flags, triangles; };
 /* entry flags (nvg_rt.h NVG_AS_MOTION_*) */
 #define MOTION 0x80000000u
-#define VANISH_START 2u
-#define VANISH_END 4u
+#define VANISH_START 0x40000000u
+#define VANISH_END 0x20000000u
+#define BOXES 0x10000000u
+#define CURVES 0x08000000u
 #define OPAQUE 8u
 #define HALF 0x100u
 #define INDEX32 0x400u
@@ -37,8 +39,9 @@ static inline v3 vertex(u64 a, u32 half) {
     }
     return p;
 }
-/* 0: the box is not a moving triangle's; 1: hit at *t with barycentrics *u, *v and Vulkan's facing *front, within
- * (tmin, tmax); 2: a moving triangle, missed or culled */
+/* 0: the box is not a moving triangle's (a moving bounding box in its time range too: the app's intersection function
+ * takes it from there); 1: hit at *t with barycentrics *u, *v and Vulkan's facing *front, within (tmin, tmax);
+ * 2: a moving triangle, missed or culled, or a moving box that has vanished */
 u32 __nvg_motion(u64 as, u32 flags, u32 instance, u32 geometry, u32 primitive, float ox, float oy, float oz, float dx,
                  float dy, float dz, float time, float tmin, float tmax, float *t, float *u, float *v, u32 *front) {
     const u64 header = *(const G u64 *)(as - 256u);
@@ -47,11 +50,12 @@ u32 __nvg_motion(u64 as, u32 flags, u32 instance, u32 geometry, u32 primitive, f
     if (!table) return 0;
     const G struct entry *e = (const G struct entry *)table + geometry;
     const u32 f = e->flags;
-    if (!(f & MOTION)) return 0;
+    if (!(f & MOTION) || f & CURVES) return 0;
+    const float start = ((const G float *)(e->data - 16u))[0], end = ((const G float *)(e->data - 16u))[1];
+    if (f & BOXES) return (time < start && f & VANISH_START) || (time > end && f & VANISH_END) ? 2 : 0;
     if (flags & (f & OPAQUE ? 0x40u : 0x80u)) return 2;   /* CullOpaque, CullNoOpaque */
     if (flags & 0x100u) return 2;                          /* SkipTriangles */
     if (primitive >= e->triangles) return 2;
-    const float start = ((const G float *)(e->data - 16u))[0], end = ((const G float *)(e->data - 16u))[1];
     if (time < start) { if (f & VANISH_START) return 2; time = start; }
     if (time > end) { if (f & VANISH_END) return 2; time = end; }
     const float pos = end > start ? (time - start) / (end - start) * (float)(e->keys - 1u) : 0.0f;

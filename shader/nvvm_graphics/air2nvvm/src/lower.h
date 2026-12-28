@@ -59,7 +59,7 @@ struct Lower {
   struct CurveState { Value *u, *inst, *geom, *prim, *as, *flags, *t; };
   CurveState curveState(Function *F);
   void curveReset(const CurveState &s, Value *structure, Value *flags);
-  void curveCandidate(Value *q, const CurveState &s, BasicBlock *head, BasicBlock *other);
+  void curveCandidate(Value *q, const CurveState &s, BasicBlock *head, BasicBlock *other, Value *time);
   Value *curveStatus(Value *q, const CurveState &s);
   // moving triangles (intersector<> with primitive_motion, mathlib/motion_rt.c), as the curves: a box candidate, committed
   // like a box and reported as a triangle with the barycentrics and facing kept here

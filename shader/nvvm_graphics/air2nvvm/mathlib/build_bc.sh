@@ -5,6 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 CC=${CLANG:-clang-18}
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+if [ -z "${CURVE_ONLY:-}" ]; then
 "$CC" --target=nvptx64-nvidia-cuda -ffreestanding -O2 -ffp-contract=off -fno-math-errno -fno-builtin -emit-llvm \
   -c metal_math.c -o "$t/mm.bc"
 python3 - "$t/mm.bc" metal_math_bc.inc <<'PY'
@@ -19,9 +20,16 @@ with open(sys.argv[2], 'w') as f:
 PY
 echo "metal_math_bc.inc: $(wc -c < "$t/mm.bc") bytes of bitcode"
 
+fi
+
 # curve_rt_bc.inc: ray / curve intersection (M36), everything inlined into __nvg_curve
-"$CC" --target=nvptx64-nvidia-cuda -ffreestanding -O3 -ffp-contract=off -fno-math-errno -fno-builtin -nostdlibinc -Icurvestub \
-  -mllvm -inline-threshold=100000 -emit-llvm -c curve_rt.c -o "$t/curve.bc"
+set -- -ffreestanding -O3 -ffp-contract=off -fno-builtin -Icurvestub -mllvm -inline-threshold=100000
+if command -v "$CC" >/dev/null 2>&1; then
+  "$CC" --target=nvptx64-nvidia-cuda "$@" -fno-math-errno -nostdlibinc -emit-llvm -c curve_rt.c -o "$t/curve.bc"
+else   # on a Mac: CURVE_ONLY=1, Xcode's frontend (its driver refuses the target)
+  xcrun clang -cc1 -triple nvptx64-nvidia-cuda "$@" -nostdsysteminc -resource-dir "$(xcrun clang -print-resource-dir)" \
+    -internal-isystem "$(xcrun clang -print-resource-dir)/include" -emit-llvm-bc curve_rt.c -o "$t/curve.bc"
+fi
 python3 - "$t/curve.bc" curve_rt_bc.inc <<'PY'
 import sys, hashlib
 b = open(sys.argv[1], 'rb').read()
