@@ -9,7 +9,8 @@ void ukc_host_note(const char *text);
 extern int ukc_host_signal_pending;
 extern int nvxnu_host_mem_live, nvxnu_host_dma_live, nvxnu_host_maps_live;
 extern unsigned long long nvxnu_host_dma_offset, nvxnu_host_mem_run_pages;
-extern int nvxnu_host_mem_phys_calls;
+extern int nvxnu_host_mem_phys_calls, nvxnu_host_mem_last_contig;
+extern unsigned long long nvxnu_host_mem_last_align;
 extern char nvxnu_host_log[65536];
 extern size_t nvxnu_host_log_len;
 
@@ -470,6 +471,21 @@ static void test_pages(void)
         CHECK(virt_to_page(v) == p);
         put_page(p + (1u << order) - 1);
         CHECK(virt_to_page(v) == NULL);
+    }
+    /* The memory of a managed block as nvidia-uvm asks for it (uvm_cpu_chunk_alloc_page): 2 MiB, else 64 KiB, else
+     * pages, with __GFP_NORETRY above a page. XNU walks all of memory to find 2 MiB in a row, so it is not asked. */
+    {
+        const gfp_t chunk = GFP_HIGHUSER | __GFP_COMP | __GFP_NORETRY | __GFP_NOWARN | __GFP_ZERO;
+        nvxnu_host_mem_last_align = 0;
+        log_clear();
+        CHECK(alloc_pages(chunk, 9) == NULL);
+        CHECK(nvxnu_host_mem_last_align == 0 && nvxnu_host_log_len == 0);
+        p = alloc_pages(chunk, 4);
+        CHECK(p && nvxnu_host_mem_last_align == PAGE_SIZE << 4 && nvxnu_host_mem_last_contig);
+        put_page(p);
+        p = alloc_pages(chunk & ~__GFP_NORETRY, 9);   /* no smaller size to fall back to: worth the search */
+        CHECK(p && nvxnu_host_mem_last_align == PAGE_SIZE << 9 && nvxnu_host_mem_last_contig);
+        put_page(p);
     }
     gp = __get_free_page(GFP_KERNEL);
     CHECK(gp != 0 && virt_to_page((void *)gp) != NULL);

@@ -176,6 +176,13 @@ static unsigned long long gfp_phys_mask(gfp_t gfp)
     return ~0ULL;
 }
 
+/* The largest __GFP_NORETRY request passed on to XNU: 64 KiB. Linux takes such a request from its free lists or gives
+ * up early, and nvidia-uvm, which asks this way for the 2 MiB of each managed block, falls back to 64 KiB. XNU keeps no
+ * free lists by size: it walks every page of the machine for the run and, when there is none, collects its caches and
+ * walks them all again, twice (vm_page_find_contiguous). On macOS 26.7.5 with 32 GB, 3 h after boot, that was 0.4-0.5 s
+ * for each 2 MiB, always in vain, and a 64 KiB run was found at once. */
+#define NORETRY_ORDER_MAX  4u
+
 /* physically contiguous pages, naturally aligned, write-back. NULL in atomic context: XNU allocates wired memory in
  * thread context only, and a GFP_ATOMIC request there fails as an exhausted Linux kernel would answer it. */
 struct page *ukc_alloc_contig(gfp_t gfp, unsigned int order, phys_addr_t phys_mask)
@@ -185,6 +192,7 @@ struct page *ukc_alloc_contig(gfp_t gfp, unsigned int order, phys_addr_t phys_ma
     void *kva = NULL;
     unsigned long long phys;
     if (order > MAX_PAGE_ORDER + 9 || ukc_in_atomic()) goto fail;
+    if ((gfp & __GFP_NORETRY) && order > NORETRY_ORDER_MAX) goto fail;
     c = chunk_new(npages, CHUNK_PAGES, gfp);
     if (!c) goto fail;
     c->order = order;
