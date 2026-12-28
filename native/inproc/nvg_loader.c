@@ -1073,6 +1073,41 @@ static void __attribute__((noinline)) memlimit_prime(void) {
     munmap(p, n);
     note("memory limit crossed at load: %llu bytes were left", (unsigned long long)left);
 }
+/* a directory that takes a real write (access() says yes for directories a sandbox then refuses) */
+static int takes_writes(const char *dir) {
+    char probe[PATH_MAX];
+    if (mkdir(dir, 0700) && errno != EEXIST) return 0;
+    if ((size_t)snprintf(probe, sizeof probe, "%s/.probe.XXXXXX", dir) >= sizeof probe) return 0;
+    int fd = mkstemp(probe);
+    if (fd < 0) return 0;
+    close(fd); unlink(probe);
+    return 1;
+}
+/* NVIDIA's driver keeps its shader disk cache in $XDG_CACHE_HOME/nvidia or $HOME/.cache/nvidia. A sandboxed process
+ * (iconservicesagent) or a daemon user without a home cannot write there, and without that cache the driver refuses the
+ * keys it has just donated for some pipelines (28-dic: stroke_lines, vk 1000297000; icons came out blank or with the
+ * leftovers of another one). Such a process gets the driver's own switch, __GL_SHADER_DISK_CACHE_PATH, pointed at a
+ * folder it can write: the user cache folder, else $TMPDIR/TemporaryItems. Guest-only; a host value wins. */
+static void driver_cache_default(void) {
+    int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+    if (!envdef || getenv("__GL_SHADER_DISK_CACHE_PATH")) return;
+    const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
+    char dir[1024], base[900];
+    int n = xdg && *xdg ? snprintf(base, sizeof base, "%s", xdg) : snprintf(base, sizeof base, "%s/.cache", home && *home ? home : "/var/empty");
+    if (n > 0 && (size_t)n < sizeof base && (mkdir(base, 0700) == 0 || errno == EEXIST)) {
+        snprintf(dir, sizeof dir, "%s/nvidia", base);
+        if (takes_writes(dir)) return;   /* the driver's own place */
+    }
+    for (int i = 0; i < 2; i++) {
+        size_t len = confstr(i ? _CS_DARWIN_USER_TEMP_DIR : _CS_DARWIN_USER_CACHE_DIR, base, sizeof base);
+        if (!len || len > sizeof base) continue;
+        n = snprintf(dir, sizeof dir, "%s%scom.theformidable.nvdriver", base, i ? "TemporaryItems/" : "");
+        if (n <= 0 || (size_t)n >= sizeof dir || !takes_writes(dir)) continue;
+        if (!envdef("__GL_SHADER_DISK_CACHE_PATH", dir)) note("driver shader cache in %s (its own place takes no writes)", dir);
+        return;
+    }
+    note("driver shader cache: no folder this process can write; some pipelines may be refused");
+}
 static int load(void) {
     memlimit_prime();
     if (locate()) return -1;
@@ -1094,6 +1129,7 @@ static int load(void) {
         int (*data)(const char *) = dlsym(M.abi, "nvg_guest_set_data_dir"); const char *dd = nvg_inproc_driver_dir();
         if (data && dd && data(dd)) note("driver data directory not set (%s)", dd);
     }
+    driver_cache_default();
     if (stdio_start()) return -1;
     for (unsigned i = 0; i < M.nmod; i++) if (map_module(&M.mod[i], g_dir)) return -1;
     for (unsigned i = 0; i < M.nmod; i++) if (relocate(&M.mod[i])) return -1;

@@ -6,7 +6,7 @@ B=${1:-$X/build/iconfix/metal/install/NVGMetal.bundle}
 [ -d "$B" ] || { echo "falta $B"; exit 1; }
 O=$HOME/xnu-nvg-work/iconos-prueba; rm -rf "$O"; mkdir -p "$O/instalado" "$O/nuevo" "$O/bin"
 xcrun clang -fobjc-arc -dynamiclib "$X/tools/iconos/swap.m" -framework Foundation -framework Metal -framework IOKit -o "$O/bin/swap.dylib" || exit 1
-xcrun clang -fobjc-arc "$X/tools/iconos/icon.m" -framework AppKit -o "$O/bin/icon" || exit 1
+xcrun clang -fno-objc-arc "$X/tools/iconos/icon.m" -framework AppKit -o "$O/bin/icon" || exit 1
 L=$HOME/xnu-nvg-work/.gpu-lock
 mkdir "$L" 2>/dev/null || { echo "GPU ocupada: $(cat "$L/owner" 2>/dev/null)"; exit 1; }
 trap 'rm -rf "$L"' EXIT; echo "iconos ($(date '+%H:%M'))" > "$L/owner"
