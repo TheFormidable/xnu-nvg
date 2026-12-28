@@ -116,6 +116,60 @@ static void rec_pass(struct nvg_cmd *c, void *arg)
 }
 struct fill { struct nvg_texture *t; struct nvg_buffer *b; };
 
+static void rec_read(struct nvg_cmd *c, void *arg)
+{
+    struct fill *f = arg;
+    const uint32_t o[3] = { 0, 0, 0 }, sz[3] = { W, H, 1 };
+    nvg_blit_texture_to_buffer(c, f->t, 0, 0, o, sz, f->b, 0, W * 4, W * H * 4);
+}
+static int near(uint32_t got, uint32_t want, int tol)   /* BGRA8 words, each byte within tol */
+{
+    for (int i = 0; i < 4; i++) {
+        int a = (int)(got >> (8 * i) & 0xff), b = (int)(want >> (8 * i) & 0xff);
+        if (a - b > tol || b - a > tol) return 0;
+    }
+    return 1;
+}
+static uint32_t px_at(struct scene *s, int x, int y)
+{
+    struct fill f = { s->rt, s->px };
+    run_once(s->q, rec_read, &f);
+    return ((uint32_t *)s->px->contents)[y * W + x];
+}
+#define BGRA(r, g, b) (0xff000000u | (uint32_t)(r) << 16 | (uint32_t)(g) << 8 | (uint32_t)(b))
+
+/* a multisample pass resolved into a texture that does not declare RenderTarget, as MapsUI does on macOS 26 (the pass was
+ * refused, "no view of the resolve texture"), at level 0 and at a further level and slice */
+struct msaa { struct nvg_texture *ms, *rt; uint32_t level, slice; struct nvg_buffer *out; };
+static void rec_resolve(struct nvg_cmd *c, void *arg)
+{
+    struct msaa *k = arg;
+    struct nvg_render_pass_desc pd;
+    memset(&pd, 0, sizeof pd);
+    pd.color[0].texture = k->ms; pd.color[0].load = NVG_LOAD_CLEAR; pd.color[0].store = NVG_STORE_RESOLVE;
+    pd.color[0].clear[0] = 0.4; pd.color[0].clear[1] = 0.6; pd.color[0].clear[2] = 0.8; pd.color[0].clear[3] = 1;
+    pd.color[0].resolve = k->rt; pd.color[0].resolve_level = k->level; pd.color[0].resolve_slice = k->slice;
+    char why[256];
+    if (nvg_render_begin(c, &pd, why, sizeof why)) { nvg_cmd_fail(c, -1, "%s", why); return; }
+    nvg_render_end(c);
+    const uint32_t o[3] = { 0, 0, 0 }, sz[3] = { W >> k->level, H >> k->level, 1 };
+    nvg_blit_texture_to_buffer(c, k->rt, k->slice, k->level, o, sz, k->out, 0, W * 4, W * H * 4);
+}
+static void t_resolve(struct scene *s, uint32_t usage, uint32_t level, uint32_t slice)
+{
+    const uint32_t size = 1u << level;
+    struct nvg_texture_desc md = { NVG_TEX_2D_MS, 80, W >> level, H >> level, 1, 1, 1, 4, NVG_TEX_USAGE_RENDER_TARGET, NVG_STORAGE_PRIVATE, 0 };
+    struct nvg_texture_desc rd = { slice ? NVG_TEX_2D_ARRAY : NVG_TEX_2D, 80, W, H, 1, level + 1, slice + 1, 1, usage, NVG_STORAGE_PRIVATE, 0 };
+    struct msaa k = { NULL, NULL, level, slice, s->px };
+    char why[256];
+    if (nvg_texture_create(D, &md, &k.ms, why, sizeof why) || nvg_texture_create(D, &rd, &k.rt, why, sizeof why)) DIE("resolve textures: %s", why);
+    memset(s->px->contents, 0, W * H * 4);
+    run_once(s->q, rec_resolve, &k);
+    const uint32_t *px = s->px->contents;
+    CHECK(near(px[0], BGRA(102, 153, 204), 2) && near(px[(H / size - 1) * W + W / size - 1], BGRA(102, 153, 204), 2));
+    nvg_texture_destroy(D, k.ms); nvg_texture_destroy(D, k.rt);
+}
+
 /* depth and stencil in two textures (Depth32Float + Stencil8): one stand-in; what each pass loads and stores is its own */
 struct split { struct scene *s; struct nvg_render_pipeline *p; struct nvg_texture *dt, *st; struct nvg_buffer *db, *sb; int second; };
 static void rec_split(struct nvg_cmd *c, void *arg)
@@ -157,28 +211,6 @@ static void rec_split(struct nvg_cmd *c, void *arg)
     nvg_blit_texture_to_buffer(c, k->st, 0, 0, o, sz, k->sb, 0, W, W * H);
     nvg_blit_texture_to_buffer(c, k->s->rt, 0, 0, o, sz, k->s->px, 0, W * 4, W * H * 4);
 }
-static void rec_read(struct nvg_cmd *c, void *arg)
-{
-    struct fill *f = arg;
-    const uint32_t o[3] = { 0, 0, 0 }, sz[3] = { W, H, 1 };
-    nvg_blit_texture_to_buffer(c, f->t, 0, 0, o, sz, f->b, 0, W * 4, W * H * 4);
-}
-static int near(uint32_t got, uint32_t want, int tol)   /* BGRA8 words, each byte within tol */
-{
-    for (int i = 0; i < 4; i++) {
-        int a = (int)(got >> (8 * i) & 0xff), b = (int)(want >> (8 * i) & 0xff);
-        if (a - b > tol || b - a > tol) return 0;
-    }
-    return 1;
-}
-static uint32_t px_at(struct scene *s, int x, int y)
-{
-    struct fill f = { s->rt, s->px };
-    run_once(s->q, rec_read, &f);
-    return ((uint32_t *)s->px->contents)[y * W + x];
-}
-#define BGRA(r, g, b) (0xff000000u | (uint32_t)(r) << 16 | (uint32_t)(g) << 8 | (uint32_t)(b))
-
 /* dispatchThreadsPerTile: without a kernel: the pass splits, the attachment goes to its twin (or is bound itself when
  * shaders can write it) and comes back, and the draws after it see the content */
 struct tile { struct scene *s; struct nvg_texture *rt; int direct; uint32_t samples; };
@@ -312,6 +344,9 @@ int main(void)
         nvg_texture_destroy(D, k.dt); nvg_texture_destroy(D, k.st);
         nvg_render_pipeline_destroy(D, k.p);
     }
+    t_resolve(&s, NVG_TEX_USAGE_RENDER_TARGET, 0, 0);
+    t_resolve(&s, NVG_TEX_USAGE_READ, 0, 0);
+    t_resolve(&s, NVG_TEX_USAGE_READ, 1, 1);
     /* tile dispatch: clear (102, 153, 204) through the twin (no ShaderWrite), directly (ShaderWrite), and through the
      * half-float twin of an sRGB target (81: the clear is stored encoded, and comes back so) */
     t_tile(&s, 80, 1, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, 0, BGRA(102, 153, 204));
