@@ -26,7 +26,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (27-dic) |
 |---|---|
-| macOS 26.7.5 | en `cand2`: fondo transparente del menú del Dock, varios iconos (causa hallada, arreglo en preparación) y reposo sin probar. Comprobación tras arrancar: 16 PASS, 2 FAIL (AIR S10; `metal-render` sale con rc 139); menú del Dock 12/12 en 30 a 121 ms (el primero tras arrancar, cerca de 1 s) |
+| macOS 26.7.5 | en `cand2`: fondo transparente del menú del Dock, varios iconos (causa hallada, arreglo en preparación); reposo funciona (28-dic). Comprobación tras arrancar: 16 PASS, 2 FAIL (AIR S10; `metal-render` sale con rc 139); menú del Dock 12/12 en 30 a 121 ms (el primero tras arrancar, cerca de 1 s) |
 | Sequoia con el candidato | sin arrancar |
 | Metal 4 (solo macOS 26) | apagado por defecto; sonda propia 6/6 y Tensor cores 10/10 en la tarjeta, sin apps y fuera de `cand2` ([METAL4](docs/METAL4.md)) |
 | Congelación de pantalla | una vez en reinicio37 (26-dic), sin Xid; causa sin saber; guardia sin probar |
