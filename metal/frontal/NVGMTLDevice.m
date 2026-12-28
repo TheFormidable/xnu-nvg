@@ -4,6 +4,7 @@
  * buffers, queues, libraries and compute pipelines. Each package of the parallel build answers its own selectors in its
  * own file (NVGMTLTextures.m, NVGMTLRender.m, NVGMTLSync.m, NVGMTLPresent.m, NVGMTLArguments.m: categories of the
  * same classes); this file and the shared headers belong to the integrator. */
+#import "NVGMTLMetal4.h"
 #import "NVGMTLInternal.h"
 #import "NVGMTLArguments.h"
 #import "NVGMTLPipelineCache.h"
@@ -917,6 +918,12 @@ static uint32_t storage_of(MTLResourceOptions o)
     /* a URL without a scheme (MetalFX: [NSURL URLWithString:path], description is the bare path) is a path to Apple's
      * Metal; NSData cannot open it (NSCocoaErrorDomain 256), so read it as a file URL (K1 0652 MetalFX: M35) */
     if (url && !url.scheme && url.path.length) url = [NSURL fileURLWithPath:url.path];
+    /* a .mtlpackage is a directory: a Metal 4 network (NVGMTLMetal4ML.m) */
+    if (NVGMTLMetal4Enabled() && url.hasDirectoryPath || [url.pathExtension isEqualToString:@"mtlpackage"]) {
+        id<MTLLibrary> l = NVGMTL4MLLibraryOpen(self, url, &e);
+        if (l) return l;
+        if (e) { if (error) *error = e; return nil; }
+    }
     NSData *d = [NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:&e];
     if (!d) { if (error) *error = e; return nil; }
     return [[NVGMTLLibrary alloc] initWithDevice:self data:d error:error];

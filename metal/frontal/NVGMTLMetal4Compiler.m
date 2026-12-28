@@ -278,9 +278,7 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
 - (id<MTL4MachineLearningPipelineState>)newMachineLearningPipelineStateWithDescriptor:(MTL4MachineLearningPipelineDescriptor *)d
                                                                                error:(NSError **)error
 {
-    (void)d;
-    if (error) *error = m4c_error(@"machine learning pipelines are not supported");
-    return nil;
+    return NVGMTL4MLPipelineMake(self.device, d, error);
 }
 
 /* ---- the same, with completion handlers ------------------------------------------------------------------------------- */

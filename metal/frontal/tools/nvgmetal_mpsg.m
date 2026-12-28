@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* GPU probe behind Metal 4's machine learning encoder (docs/METAL4.md), macOS 26: its network is an MPSGraph package,
  * so whether MPSGraph runs a small graph on NVGMetal's device, whether it records into the caller's command buffer
- * without committing it (a Metal 4 command buffer is committed later, by the app), and whether the graph written as a
- * package loads back with its inputs and outputs named. Usage:
+ * without committing it (a Metal 4 command buffer is committed later, by the app), whether the graph written as a
+ * package loads back and runs, and the whole Metal 4 path over it: library of a .mtlpackage, pipeline with its
+ * bindings, argument table with tensors, machine learning encoder. Usage:
  *   nvgmetal_mpsg [NVGMetal.bundle]   (none: the installed device) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -42,6 +43,71 @@ static BOOL run(MPSGraphExecutable *x, id<MTLDevice> dev, id<MTLCommandQueue> q,
     for (int i = 0; i < OUT; i++) worst = fmax(worst, fabs(got[i] - want[i]));
     printf("mpsg %s: largest error %g\n", what, worst);
     return kept && worst < 1e-3;
+}
+
+static id<MTLTensor> vector(id<MTLBuffer> b, NSInteger n)
+{
+    MTLTensorDescriptor *d = [MTLTensorDescriptor new];
+    const NSInteger dims[2] = { n, 1 }, strides[2] = { 1, n };
+    d.dimensions = [[MTLTensorExtents alloc] initWithRank:2 values:dims];
+    d.strides = [[MTLTensorExtents alloc] initWithRank:2 values:strides];
+    d.dataType = MTLTensorDataTypeFloat32;
+    d.usage = MTLTensorUsageMachineLearning;
+    d.storageMode = MTLStorageModeShared;
+    return [b newTensorWithDescriptor:d offset:0 error:NULL];
+}
+
+static BOOL metal4(id<MTLDevice> dev, NSURL *package, const float *in, const float *want)
+{
+    NSError *e = nil;
+    id<MTL4CommandQueue> q = [dev newMTL4CommandQueue];
+    id<MTL4CommandBuffer> cb = [dev newCommandBuffer];
+    id<MTL4CommandAllocator> alloc = [dev newCommandAllocator];
+    id<MTL4Compiler> comp = [dev newCompilerWithDescriptor:[MTL4CompilerDescriptor new] error:&e];
+    id<MTLLibrary> lib = [dev newLibraryWithURL:package error:&e];
+    MTL4LibraryFunctionDescriptor *f = [MTL4LibraryFunctionDescriptor new];
+    f.library = lib;
+    f.name = @"main";
+    MTL4MachineLearningPipelineDescriptor *pd = [MTL4MachineLearningPipelineDescriptor new];
+    pd.machineLearningFunctionDescriptor = f;
+    id<MTL4MachineLearningPipelineState> ps = lib ? [comp newMachineLearningPipelineStateWithDescriptor:pd error:&e] : nil;
+    if (!ps) { printf("mpsg metal4: %s\n", e.localizedDescription.UTF8String); return NO; }
+    for (id<MTLBinding> b in ps.reflection.bindings)
+        printf("mpsg metal4: binding %lu %s\n", (unsigned long)b.index, b.name.UTF8String);
+    id<MTLBuffer> a = [dev newBufferWithBytes:in length:IN * 4 options:MTLResourceStorageModeShared];
+    id<MTLBuffer> o = [dev newBufferWithLength:OUT * 4 options:MTLResourceStorageModeShared];
+    id<MTLTensor> ta = vector(a, IN), to = vector(o, OUT);
+    MTL4ArgumentTableDescriptor *td = [MTL4ArgumentTableDescriptor new];
+    td.maxBufferBindCount = 2;
+    id<MTL4ArgumentTable> table = [dev newArgumentTableWithDescriptor:td error:&e];
+    [table setResource:ta.gpuResourceID atBufferIndex:0];
+    [table setResource:to.gpuResourceID atBufferIndex:1];
+    MTLHeapDescriptor *hd = [MTLHeapDescriptor new];
+    hd.type = MTLHeapTypePlacement;
+    hd.storageMode = MTLStorageModePrivate;
+    hd.size = ps.intermediatesHeapSize;
+    id<MTLHeap> heap = [dev newHeapWithDescriptor:hd];
+    [cb beginCommandBufferWithAllocator:alloc];
+    id<MTL4MachineLearningCommandEncoder> ml = [cb machineLearningCommandEncoder];
+    [ml setPipelineState:ps];
+    [ml setArgumentTable:table];
+    [ml dispatchNetworkWithIntermediatesHeap:heap];
+    [ml endEncoding];
+    [cb endCommandBuffer];
+    __block BOOL clean = YES;
+    dispatch_semaphore_t fed = dispatch_semaphore_create(0);
+    MTL4CommitOptions *opts = [MTL4CommitOptions new];
+    [opts addFeedbackHandler:^(id<MTL4CommitFeedback> fb) {
+        if (fb.error) { clean = NO; printf("mpsg metal4: %s\n", fb.error.localizedDescription.UTF8String); }
+        dispatch_semaphore_signal(fed);
+    }];
+    [q commit:(id<MTL4CommandBuffer>[]){ cb } count:1 options:opts];
+    if (dispatch_semaphore_wait(fed, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC)) || !clean) return NO;
+    const float *got = o.contents;
+    double worst = 0;
+    for (int i = 0; i < OUT; i++) worst = fmax(worst, fabs(got[i] - want[i]));
+    printf("mpsg metal4: largest error %g\n", worst);
+    return worst < 1e-3;
 }
 
 int main(int argc, char **argv)
@@ -86,17 +152,25 @@ int main(int argc, char **argv)
                                            [NSString stringWithFormat:@"nvg-mpsg-%d.mpsgraphpackage", getpid()]]];
         [e serializeToMPSGraphPackageAtURL:u descriptor:nil];
         MPSGraphExecutable *p = [[MPSGraphExecutable alloc] initWithMPSGraphPackageAtURL:u compilationDescriptor:nil];
-        /* the names are SPI: a loaded package has no feedTensors */
-        NSArray *names[2] = { nil, nil };
-        NSString *const asks[2] = { @"inputNamesForFunction:", @"outputNamesForFunction:" };
-        for (int i = 0; i < 2 && p; i++) {
-            SEL sel = NSSelectorFromString(asks[i]);
-            if ([p respondsToSelector:sel]) names[i] = ((id (*)(id, SEL, id))[p methodForSelector:sel])(p, sel, @"main");
+        /* a loaded package has no feedTensors, and one MPSGraph wrote has no names: the shapes (SPI) are what counts */
+        NSUInteger counts[2] = { 0, 0 };
+        if (p && [p respondsToSelector:NSSelectorFromString(@"getInputShapes")]) {
+            counts[0] = [[(id)p valueForKey:@"getInputShapes"] count];
+            counts[1] = [[(id)p valueForKey:@"getOutputShapes"] count];
         }
-        printf("mpsg package: inputs %s, outputs %s\n", [names[0] componentsJoinedByString:@","].UTF8String,
-               [names[1] componentsJoinedByString:@","].UTF8String);
-        check("package-run", p && names[0].count == 1 && names[1].count == 1 && run(p, dev, q, in, want, "package"));
+        printf("mpsg package: %lu inputs, %lu outputs\n", (unsigned long)counts[0], (unsigned long)counts[1]);
+        check("package-run", p && counts[0] == 1 && counts[1] == 1 && run(p, dev, q, in, want, "package"));
+
+        /* the same network as a .mtlpackage, through Metal 4 */
+        NSURL *mtl = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+                                             [NSString stringWithFormat:@"nvg-mpsg-%d.mtlpackage", getpid()]]];
+        [[NSFileManager defaultManager] createDirectoryAtURL:mtl withIntermediateDirectories:YES attributes:nil error:NULL];
+        [[NSFileManager defaultManager] copyItemAtURL:u toURL:[mtl URLByAppendingPathComponent:@"library.mpsgraphpackage"] error:NULL];
+        [@"{\"mtlpackage\":{\"pkgtype\":\"MLLibrary\",\"content\":{\"mpspkgname\":\"library.mpsgraphpackage\"}}}"
+            writeToURL:[mtl URLByAppendingPathComponent:@"manifest.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+        check("ml-encoder", metal4(dev, mtl, in, want));
         [[NSFileManager defaultManager] removeItemAtURL:u error:NULL];
+        [[NSFileManager defaultManager] removeItemAtURL:mtl error:NULL];
         printf("NVGMETAL_MPSG %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
     }
     return passed == total ? 0 : 1;

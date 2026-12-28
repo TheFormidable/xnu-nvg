@@ -46,6 +46,15 @@ API_AVAILABLE(macos(26.0))
 - (instancetype)initWithDescriptor:(MTL4ArgumentTableDescriptor *)descriptor device:(id<MTLDevice>)device;
 @end
 
+/* marks the command buffer as failed (NVGMTLMetal4Commands.m) */
+void NVGMTL4Fail(id<MTL4CommandBuffer> commandBuffer, NSString *what) API_AVAILABLE(macos(26.0));
+
+/* machine learning (NVGMTLMetal4ML.m). Open: nil with no error when the URL is not a .mtlpackage */
+id<MTLLibrary> NVGMTL4MLLibraryOpen(id<MTLDevice> device, NSURL *url, NSError **error);
+id<MTL4MachineLearningPipelineState> NVGMTL4MLPipelineMake(id<MTLDevice> device, MTL4MachineLearningPipelineDescriptor *d,
+                                                           NSError **error) API_AVAILABLE(macos(26.0));
+id<MTL4MachineLearningCommandEncoder> NVGMTL4MLEncoderMake(id<MTL4CommandBuffer> commandBuffer) API_AVAILABLE(macos(26.0));
+
 /* what m4_apply binds of a tensor (NVGMTLTensor.m) */
 @protocol NVGMTL4TensorBinding
 - (id<MTLBuffer>)nvgDescriptorBuffer;

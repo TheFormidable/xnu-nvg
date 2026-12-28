@@ -537,7 +537,13 @@ static BOOL m4_is_copy(SEL sel)
     _open = e;
     return e;
 }
-- (id<MTL4MachineLearningCommandEncoder>)machineLearningCommandEncoder { [self fail:@"machine learning encoders"]; return nil; }
+- (id<MTL4MachineLearningCommandEncoder>)machineLearningCommandEncoder
+{
+    if (!_inner || _ended) return nil;
+    id<MTL4MachineLearningCommandEncoder> e = NVGMTL4MLEncoderMake(self);
+    _open = e;
+    return e;
+}
 - (void)useResidencySet:(id<MTLResidencySet>)set { if (set) [_sets addObject:set]; }
 - (void)useResidencySets:(const id<MTLResidencySet> __unsafe_unretained [])sets count:(NSUInteger)n
 {
@@ -564,6 +570,11 @@ static BOOL m4_is_copy(SEL sel)
     [e endEncoding];
 }
 @end
+
+void NVGMTL4Fail(id<MTL4CommandBuffer> commandBuffer, NSString *what)
+{
+    [(NVGMTL4CommandBuffer *)commandBuffer fail:what];
+}
 
 /* ---- commit feedback -------------------------------------------------------------------------------------------------- */
 id<MTLCommandBuffer> NVGMTL4InnerCommandBuffer(id commandBuffer)

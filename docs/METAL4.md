@@ -22,7 +22,7 @@ antes que la señal de otra cola no bloquea.
 
 ## No hecho (el command buffer acaba en error)
 
-Codificador de machine learning, funciones binarias de tile, object y mesh,
+Funciones binarias de tile, object y mesh,
 `dispatchThreadsWithIndirectBuffer`, mapas de color lógicos. Mapeos dispersos: no existen
 tampoco en la ruta Metal 3.
 
@@ -48,13 +48,22 @@ Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté valida
 
 `MTLFXFrameInterpolator` y `MTL4FXFrameInterpolator` sobre el interpolador DLSS de `NVGMTLFrameGen.m`. Sin validar en la tarjeta: solo se engancha con `NVGMETAL_MFX_PROBE=1` (lo pone `nvgmetal_metal4fx`). Una textura de interfaz solo se usa si el color ya la contiene. Compila; sin probar en la GPU.
 
+## Codificador de machine learning (28-dic)
+
+`NVGMTLMetal4ML.m`: un `.mtlpackage` es un grafo MPSGraph; `newLibraryWithURL:`, `newMachineLearningPipelineStateWithDescriptor:` y `machineLearningCommandEncoder` lo ejecutan con MPSGraph sobre este dispositivo, grabado en el command buffer interior (sin el commit que MPSGraph haría para partir redes largas). MPSGraph se abre en ejecución: el bundle no lo enlaza.
+
+- Índices: entradas desde 0 en el orden de la red y luego las salidas. Es una suposición: Apple no lo documenta.
+- Nombres y formas salen de métodos privados de `MPSGraphExecutable`; un paquete escrito por MPSGraph no trae nombres (`arg0`, `out0`).
+- En la GPU (28-dic): MPSGraph calcula bien un grafo pequeño y no hace commit por su cuenta. Sin probar: el paquete recargado y la ruta Metal 4 (`tools/nvgmetal_mpsg`).
+- `metal-package-builder` de Apple rechaza los modelos con LSTM.
+
 ## Pruebas en la GPU
 
 `metal/frontal/tools/metal4_pruebas.sh` corre todas las sondas Metal 4 con el cerrojo de la GPU y el bundle compilado (no instala nada) e imprime solo fallos y veredictos.
 
 ## Falta
 
-1. Antes de anunciar `FAMILY_METAL4`: lo que hoy se rechaza. De ML solo están los tensores en shaders (abajo).
+1. Antes de anunciar `FAMILY_METAL4`: lo que hoy se rechaza. De ML: tensores en shaders y codificador de redes (abajo).
 2. Validar Frame Generation en la GPU y encenderlo.
 
 ## IA de Metal 4: redes dentro de shaders (27-dic)
@@ -63,5 +72,5 @@ Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté valida
 - NVGMetal (`NVGMTLTensor.m`): `MTLTensor` sobre un búfer; se enlaza por `MTL4ArgumentTable`.
 - Prueba en la GPU: `tools/nvgmetal_tensor`. Comprobado en la nube: el compilador de NVIDIA acepta los shaders traducidos; `nvgmetal_tensor` PASS 6/6 en la RTX 5050 (28-dic, bundle sin instalar).
 - Tensor cores (28-dic, `nvgmetal_tensor` PASS 10/10 en la RTX 5050, bundle sin instalar; 256×256×256 `half`: 0,72 ms con ellos, 6,39 ms con bucles): `matmul2d` compartido por simdgroups enteros, con A y B `half` en memoria de dispositivo, sin transponer y con m, n y k múltiplos de 16, usa las matrices cooperativas de NVIDIA (`HMMA`, comprobado al desensamblar), acumulando en `float`. El resto sigue con bucles.
-- Redes completas (codificador ML): un `.mtlpackage` es un grafo MPSGraph. MPSGraph lo carga (en la CPU) y da nombres y formas de entradas y salidas por métodos privados (`inputNamesForFunction:`, `getInputShapes`; `feedTensors` sale vacío, de ahí el «0 entradas» de antes). Sería viable: `newLibraryWithURL:` del paquete, pipeline ML sobre `MPSGraphExecutable` y su codificación en el command buffer interior. Falta probar en la GPU que MPSGraph corre aquí y no hace commit por su cuenta (`tools/nvgmetal_mpsg`). Los modelos con LSTM los rechaza el propio `metal-package-builder` de Apple.
+- Redes completas: codificador ML (abajo).
 - CUDA no (exigiría un conversor propio).
