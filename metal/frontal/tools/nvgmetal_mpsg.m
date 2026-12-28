@@ -151,7 +151,9 @@ int main(int argc, char **argv)
         NSURL *u = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
                                            [NSString stringWithFormat:@"nvg-mpsg-%d.mpsgraphpackage", getpid()]]];
         [e serializeToMPSGraphPackageAtURL:u descriptor:nil];
-        MPSGraphExecutable *p = [[MPSGraphExecutable alloc] initWithMPSGraphPackageAtURL:u compilationDescriptor:nil];
+        /* a descriptor, not nil: without one MPSGraph crashes preparing a matrix multiplication of a loaded package */
+        MPSGraphExecutable *p = [[MPSGraphExecutable alloc] initWithMPSGraphPackageAtURL:u
+                                                                  compilationDescriptor:[MPSGraphCompilationDescriptor new]];
         /* a loaded package has no feedTensors, and one MPSGraph wrote has no names: the shapes (SPI) are what counts */
         NSUInteger counts[2] = { 0, 0 };
         if (p && [p respondsToSelector:NSSelectorFromString(@"getInputShapes")]) {
