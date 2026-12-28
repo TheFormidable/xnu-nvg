@@ -90,11 +90,18 @@ static inline uint32_t nvga_rm_control(struct nvga_rm *rm, uint32_t obj, uint32_
 static inline uint32_t nvga_new_handle(struct nvga_rm *rm)
 {
     /* 0x4e47xxxx: NVGA's objects under its own client; the RM refuses a handle already in use, so a wrap that
-     * reached a live one fails cleanly, never aliases */
+     * reached a live one fails, never aliases: the caller takes the next one (nvga_handle_taken) */
     uint32_t h = 0x4e470000u | (rm->next_handle++ & 0xffffu);
     if ((h & 0xffffu) == 0)
         h = 0x4e470000u | (rm->next_handle++ & 0xffffu);
     return h;
+}
+
+/* The 16-bit counter wraps after 65536 handles with old objects still alive (K1 28-dic, 68 min up: allocations
+ * and dups refused 0x19, surfaces left without video memory): try the next handle, at most once around. */
+static inline int nvga_handle_taken(uint32_t st, uint32_t *tries)
+{
+    return st == NV_ERR_INSERT_DUPLICATE_NAME && ++*tries < 0x10000u;
 }
 
 /* A writer's semaphore value, read the way nvidia-drm reads it (__nv_drm_get_semsurf_ctx_seqno): 64-bit, or with

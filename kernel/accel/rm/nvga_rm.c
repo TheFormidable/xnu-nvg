@@ -65,8 +65,11 @@ static uint32_t be_vram_alloc(void *ctx, uint64_t bytes, uint32_t layout, uint32
     p.attr = DRF_DEF(OS32, _ATTR, _FORMAT, _PITCH) | DRF_DEF(OS32, _ATTR, _LOCATION, _VIDMEM) |
              DRF_DEF(OS32, _ATTR, _PHYSICALITY, _NONCONTIGUOUS) | DRF_DEF(OS32, _ATTR, _PAGE_SIZE, _BIG);
     p.attr2 = DRF_DEF(OS32, _ATTR2, _GPU_CACHEABLE, _NO);
-    uint32_t h = nvga_new_handle(rm);
-    uint32_t st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_LOCAL_USER, &p);
+    uint32_t h, st, tries = 0;
+    do {
+        h = nvga_new_handle(rm);
+        st = nvga_rm_alloc(rm, rm->h_device, h, NV01_MEMORY_LOCAL_USER, &p);
+    } while (nvga_handle_taken(st, &tries));
     rm->last_status = st;
     if (st != NV_OK) {
         nvga_lg(rm, "vram_alloc failed", bytes, st);
@@ -93,10 +96,13 @@ uint32_t nvga_rm_adopt(struct nvga_rm *rm, uint32_t h_client_src, uint32_t h_src
     d.op = NV04_DUP_OBJECT;
     d.params.dupObject.hClient = rm->h_client;
     d.params.dupObject.hParent = rm->h_device;
-    d.params.dupObject.hObject = nvga_new_handle(rm);
     d.params.dupObject.hClientSrc = h_client_src;
     d.params.dupObject.hObjectSrc = h_src;
-    nvga_call(rm, &d);
+    uint32_t tries = 0;
+    do {
+        d.params.dupObject.hObject = nvga_new_handle(rm);
+        nvga_call(rm, &d);
+    } while (nvga_handle_taken(d.params.dupObject.status, &tries));
     rm->last_status = d.params.dupObject.status;
     if (d.params.dupObject.status != NV_OK) {
         nvga_lg(rm, "adopt (dup) failed", ((uint64_t) h_client_src << 32) | h_src, d.params.dupObject.status);
@@ -456,10 +462,13 @@ static uint32_t be_sem_ref(void *ctx, uint32_t client, uint32_t object, uint32_t
     d.op = NV04_DUP_OBJECT;
     d.params.dupObject.hClient = rm->h_client;
     d.params.dupObject.hParent = rm->h_subdevice;
-    d.params.dupObject.hObject = nvga_new_handle(rm);
     d.params.dupObject.hClientSrc = client;
     d.params.dupObject.hObjectSrc = object;
-    nvga_call(rm, &d);
+    uint32_t tries = 0;
+    do {
+        d.params.dupObject.hObject = nvga_new_handle(rm);
+        nvga_call(rm, &d);
+    } while (nvga_handle_taken(d.params.dupObject.status, &tries));
     uint32_t st = d.params.dupObject.status;
     if (st != NV_OK) {
         rm->last_status = st;
@@ -490,8 +499,11 @@ static uint32_t be_sem_ref_fd(void *ctx, int32_t fd, uint32_t index, uint32_t *s
     imp.object.type = NV0000_CTRL_OS_UNIX_EXPORT_OBJECT_TYPE_RM;
     imp.object.data.rmObject.hDevice = rm->h_device;
     imp.object.data.rmObject.hParent = rm->h_subdevice;
-    imp.object.data.rmObject.hObject = nvga_new_handle(rm);
-    uint32_t st = nvga_rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD, &imp, sizeof imp);
+    uint32_t st, tries = 0;
+    do {
+        imp.object.data.rmObject.hObject = nvga_new_handle(rm);
+        st = nvga_rm_control(rm, rm->h_client, NV0000_CTRL_CMD_OS_UNIX_IMPORT_OBJECT_FROM_FD, &imp, sizeof imp);
+    } while (nvga_handle_taken(st, &tries));
     if (st != NV_OK) {
         rm->last_status = st;
         nvga_lg(rm, "timeline import from fd failed", (uint32_t) fd, st);
