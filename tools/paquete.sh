@@ -66,10 +66,25 @@ if command -v pkgbuild >/dev/null; then
   PV=${VER#v}; [[ $PV =~ ^[0-9]+(\.[0-9]+)*(-.*)?$ ]] && PV=${PV%%-*} || PV=0.0.0
   S=$O/pkg-scripts; rm -rf "$S"; mkdir -p "$S"
   # Installer.app runs this as root after copying the payload. Same checks and messages as the terminal install.
-  printf '#!/bin/bash\nexec "/Library/Application Support/xnu-nvg/paquete/%s/tools/xnvg" instalar >> /var/log/xnu-nvg-install.log 2>&1\n' "$VER" > "$S/postinstall"
+  printf '#!/bin/bash\n# the licences were accepted on the Installer'"'"'s licence page\nXNVG_ACEPTO=si exec "/Library/Application Support/xnu-nvg/paquete/%s/tools/xnvg" instalar >> /var/log/xnu-nvg-install.log 2>&1\n' "$VER" > "$S/postinstall"
   chmod +x "$S/postinstall"
   pkgbuild --root "$P" --install-location "/Library/Application Support/xnu-nvg/paquete/$VER" --scripts "$S" \
-    --identifier org.theformidable.xnu-nvg --version "$PV" "$O/xnu-nvg-$VER.pkg" >/dev/null
+    --identifier org.theformidable.xnu-nvg --version "$PV" "$S.componente.pkg" >/dev/null
+  # a distribution package, so that Installer.app shows NVIDIA's licences and needs "Agree" before anything is installed
+  Q=$O/pkg-res; rm -rf "$Q"; mkdir -p "$Q"; bash "$X/tools/xnvg" licencias > "$Q/licencias.txt"
+  cat > "$O/distribution.xml" <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="1">
+  <title>xnu-nvg $VER</title>
+  <license file="licencias.txt"/>
+  <options customize="never" require-scripts="false"/>
+  <choices-outline><line choice="c"/></choices-outline>
+  <choice id="c" title="xnu-nvg"><pkg-ref id="org.theformidable.xnu-nvg"/></choice>
+  <pkg-ref id="org.theformidable.xnu-nvg">$(basename "$S.componente.pkg")</pkg-ref>
+</installer-gui-script>
+XML
+  productbuild --distribution "$O/distribution.xml" --resources "$Q" --package-path "$O" "$O/xnu-nvg-$VER.pkg" >/dev/null
+  rm -rf "$S.componente.pkg" "$Q" "$O/distribution.xml"
   echo "PAQUETE $O/xnu-nvg-$VER.pkg (registro de la instalación: /var/log/xnu-nvg-install.log)"
 fi
 (cd "$O" && shasum -a 256 xnu-nvg-"$VER".* > "xnu-nvg-$VER.sha256")
