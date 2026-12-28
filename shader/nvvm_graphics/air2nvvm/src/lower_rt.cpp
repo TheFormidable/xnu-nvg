@@ -49,14 +49,15 @@ Value *Lower::rqQuery() {
   return B.CreateCall(X.decl(cast, B.getPtrTy(), {g->getType()}), {g});
 }
 // tags of an intersect / intersection_query family: [instancing.][triangle_data] only
-void Lower::rqTags(StringRef tags, const std::string &what, bool &inst, bool &tri, bool &cd, bool *ws) {
-  inst = tri = cd = false; if (ws) *ws = false;
+void Lower::rqTags(StringRef tags, const std::string &what, bool &inst, bool &tri, bool &cd, bool *ws, bool *pm) {
+  inst = tri = cd = false; if (ws) *ws = false; if (pm) *pm = false;
   if (tags.empty()) return;
   SmallVector<StringRef, 4> tok; tags.split(tok, '.');
   for (StringRef t : tok) {
     if (t == "instancing" && !inst) inst = true;
     else if (t == "triangle_data" && !tri) tri = true;
     else if (t == "curve_data" && !cd) cd = true;
+    else if (t == "primitive_motion" && pm && !*pm) *pm = true;
     else if (t == "world_space_data" && ws && inst && !*ws) *ws = true;
     else fail("unsupported", what + " with " + t.str() + " (only [instancing,] triangle_data[, world_space_data] is lowered)");
   }
@@ -113,6 +114,50 @@ void Lower::curveCandidate(Value *q, const CurveState &s, BasicBlock *head, Basi
   B.CreateCall(X.decl("nv_rq_commit_procedural_primitive_hit", B.getVoidTy(), {pt, B.getInt16Ty(), f}),
                {q, B.getInt16(0), B.CreateLoad(f, s.t)});
   B.CreateBr(head);
+}
+Lower::MotionState Lower::motionState(Function *F) {
+  IRBuilder<> A(&*F->getEntryBlock().getFirstInsertionPt());
+  Type *f = A.getFloatTy(), *i32 = A.getInt32Ty(), *i64 = A.getInt64Ty();
+  return {A.CreateAlloca(f), A.CreateAlloca(f), A.CreateAlloca(f), A.CreateAlloca(i32), A.CreateAlloca(i32), A.CreateAlloca(i32),
+          A.CreateAlloca(i32), A.CreateAlloca(i64), A.CreateAlloca(i32), A.CreateAlloca(f), A.CreateAlloca(i32)};
+}
+// at a box candidate: branches to other (not a moving triangle), or to head (committed or missed). The candidate is
+// written to scratch and kept only when the hit is committed (a missed one must not replace the committed hit's).
+void Lower::motionCandidate(Value *q, const MotionState &s, BasicBlock *head, BasicBlock *other) {
+  Type *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy(), *pt = B.getPtrTy();
+  Function *F = head->getParent();
+  Value *inst = rqRead(q, "read_candidate_instance_idx", i32), *geom = rqRead(q, "read_candidate_geometry_idx", i32),
+        *prim = rqRead(q, "read_candidate_primitive_idx", i32);
+  std::vector<Value *> a = {B.CreateLoad(i64, s.as), B.CreateLoad(i32, s.flags), inst, geom, prim};
+  for (const char *w : {"origin", "direction"})
+    for (char c : {'x', 'y', 'z'}) a.push_back(rqRead(q, std::string("read_candidate_object_ray_") + w + "_" + c, f));
+  a.push_back(B.CreateLoad(f, s.time));
+  a.push_back(rqRead(q, "read_ray_tmin", f));
+  a.push_back(rqRead(q, "read_committed_ray_tmax", f));
+  IRBuilder<> A(&*F->getEntryBlock().getFirstInsertionPt());
+  Value *u = A.CreateAlloca(f), *v = A.CreateAlloca(f), *front = A.CreateAlloca(i32);
+  a.push_back(s.t); a.push_back(u); a.push_back(v); a.push_back(front);
+  Value *r = B.CreateCall(X.decl("__nvg_motion", i32, {i64, i32, i32, i32, i32, f, f, f, f, f, f, f, f, f, pt, pt, pt, pt}), a);
+  BasicBlock *hit = BasicBlock::Create(X.C, "motion.commit", F);
+  SwitchInst *sw = B.CreateSwitch(r, head);
+  sw->addCase(B.getInt32(0), other);
+  sw->addCase(B.getInt32(1), hit);
+  B.SetInsertPoint(hit);
+  B.CreateStore(B.CreateLoad(f, u), s.u); B.CreateStore(B.CreateLoad(f, v), s.v); B.CreateStore(B.CreateLoad(i32, front), s.front);
+  B.CreateStore(inst, s.inst); B.CreateStore(geom, s.geom); B.CreateStore(prim, s.prim);
+  B.CreateStore(B.getInt32(1), s.hit);
+  B.CreateCall(X.decl("nv_rq_commit_procedural_primitive_hit", B.getVoidTy(), {pt, B.getInt16Ty(), f}),
+               {q, B.getInt16(0), B.CreateLoad(f, s.t)});
+  B.CreateBr(head);
+}
+Value *Lower::motionHit(Value *q, const MotionState &s) {
+  Type *i32 = B.getInt32Ty();
+  Value *is = B.CreateICmpEQ(B.CreateZExt(rqRead(q, "read_committed_status", B.getInt8Ty()), i32), B.getInt32(2));
+  is = B.CreateAnd(is, B.CreateICmpNE(B.CreateLoad(i32, s.hit), B.getInt32(0)));
+  const std::pair<const char *, Value *> ids[] = {{"instance_idx", s.inst}, {"geometry_idx", s.geom}, {"primitive_idx", s.prim}};
+  for (auto &k : ids)
+    is = B.CreateAnd(is, B.CreateICmpEQ(rqRead(q, std::string("read_committed_") + k.first, i32), B.CreateLoad(i32, k.second)));
+  return is;
 }
 // Metal's committed intersection type: a committed box that is the curve committed above is a curve (3)
 Value *Lower::curveStatus(Value *q, const CurveState &s) {
@@ -271,14 +316,14 @@ Value *Lower::primData(Value *structure, Value *hit, Value *q, const std::string
   return B.CreateIntToPtr(B.CreateCall(primDataFn(X), a), ty);
 }
 
-// air.intersect[.instancing][.triangle_data]: intersector<>::intersect(), a whole query in one call
+// air.intersect[.instancing][.triangle_data][.primitive_motion]: intersector<>::intersect(), a whole query in one call
 Value *Lower::intersect(CallInst *ci, StringRef name) {
-  bool inst, tri, cd, ws;
+  bool inst, tri, cd, ws, pm;
   StringRef tags = name == "air.intersect" ? StringRef() : name.drop_front(strlen("air.intersect."));
-  rqTags(tags, "intersect()", inst, tri, cd, &ws);
-  unsigned argc = ci->arg_size(), want = inst ? 20 : 18;
+  rqTags(tags, "intersect()", inst, tri, cd, &ws, &pm);
+  unsigned argc = ci->arg_size(), want = (inst ? 20 : 18) + pm;   // primitive_motion: the ray's time before the table
   if (argc != want) fail("legalization", name.str() + " with " + std::to_string(argc) + " operands");
-  unsigned ift = inst ? 6 : 5;
+  unsigned ift = (inst ? 6 : 5) + pm;
   Value *ta = ci->getArgOperand(ift)->stripPointerCasts();
   auto *tg = dyn_cast<CallInst>(ta);
   const bool table = !isa<ConstantPointerNull>(ta) && !(tg && tg->getCalledFunction() && tg->getCalledFunction()->getName() == "air.get_null_intersection_function_table");
@@ -286,6 +331,14 @@ Value *Lower::intersect(CallInst *ci, StringRef name) {
   Value *q = rqQuery();
   CurveState cs = {};
   if (cd) { cs = curveState(ci->getFunction()); curveReset(cs, ci->getArgOperand(4), o.flags); }
+  MotionState ms = {};
+  if (pm) {
+    ms = motionState(ci->getFunction());
+    B.CreateStore(B.CreatePtrToInt(ci->getArgOperand(4), B.getInt64Ty()), ms.as);
+    B.CreateStore(B.CreateZExt(o.flags, B.getInt32Ty()), ms.flags);
+    B.CreateStore(ci->getArgOperand(ift - 1), ms.time);
+    B.CreateStore(B.getInt32(0), ms.hit);
+  }
   rqTrace(q, ci, 0, inst, o.flags);
   Type *pt = B.getPtrTy(), *i16 = B.getInt16Ty();
   Value *z = B.getInt16(0), *two = B.getInt16(2);
@@ -303,11 +356,16 @@ Value *Lower::intersect(CallInst *ci, StringRef name) {
   B.CreateCondBr(more, body, after);
   B.SetInsertPoint(body);
   Value *ct = rqRead(q, "read_candidate_type", B.getInt8Ty());
-  if (cd) {
-    BasicBlock *other = BasicBlock::Create(X.C, "rq.other", F, conf), *cur = BasicBlock::Create(X.C, "rq.curve", F, conf);
-    B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), other, cur);
-    B.SetInsertPoint(cur);
-    curveCandidate(q, cs, head, other);
+  if (cd || pm) {
+    BasicBlock *other = BasicBlock::Create(X.C, "rq.other", F, conf), *box = BasicBlock::Create(X.C, "rq.ourbox", F, conf);
+    B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), other, box);
+    B.SetInsertPoint(box);
+    if (pm) {
+      BasicBlock *next = cd ? BasicBlock::Create(X.C, "rq.curve", F, conf) : other;
+      motionCandidate(q, ms, head, next);
+      if (cd) B.SetInsertPoint(next);
+    }
+    if (cd) curveCandidate(q, cs, head, other);
     B.SetInsertPoint(other);
   }
   if (table) intersectTable(ci, name, q, o, ift, ct, head, conf);
@@ -321,7 +379,9 @@ Value *Lower::intersect(CallInst *ci, StringRef name) {
   auto *rt = dyn_cast<StructType>(ci->getType());
   if (!rt) fail("legalization", "intersect() result is not a struct");
   std::vector<Value *> fld;
-  fld.push_back(cd ? curveStatus(q, cs) : B.CreateZExt(rd("status", B.getInt8Ty()), i32));  // 0 none, 1 triangle, 2 box, 3 curve
+  Value *moving = pm ? motionHit(q, ms) : nullptr;
+  Value *status = cd ? curveStatus(q, cs) : B.CreateZExt(rd("status", B.getInt8Ty()), i32);   // 0 none, 1 triangle, 2 box, 3 curve
+  fld.push_back(pm ? B.CreateSelect(moving, B.getInt32(1), status) : status);
   fld.push_back(rd("ray_tmax", f));
   fld.push_back(rd("primitive_idx", i32));
   fld.push_back(rd("geometry_idx", i32));
@@ -332,10 +392,16 @@ Value *Lower::intersect(CallInst *ci, StringRef name) {
   if (inst) { fld.push_back(rd("instance_idx", i32)); fld.push_back(rd("instance_id", i32)); }
   if (tri) {
     Value *uv = UndefValue::get(FixedVectorType::get(f, 2));
-    uv = B.CreateInsertElement(uv, rd("triangle_u", f), (uint64_t)0);
-    uv = B.CreateInsertElement(uv, rd("triangle_v", f), (uint64_t)1);
+    Value *bu = rd("triangle_u", f), *bv = rd("triangle_v", f), *face = rd("triangle_face", B.getInt1Ty());
+    if (pm) {
+      bu = B.CreateSelect(moving, B.CreateLoad(f, ms.u), bu);
+      bv = B.CreateSelect(moving, B.CreateLoad(f, ms.v), bv);
+      face = B.CreateSelect(moving, B.CreateICmpNE(B.CreateLoad(i32, ms.front), B.getInt32(0)), face);
+    }
+    uv = B.CreateInsertElement(uv, bu, (uint64_t)0);
+    uv = B.CreateInsertElement(uv, bv, (uint64_t)1);
     fld.push_back(uv);
-    fld.push_back(B.CreateXor(rd("triangle_face", B.getInt1Ty()), o.ccw));
+    fld.push_back(B.CreateXor(face, o.ccw));
   }
   if (ws) {
     // world_space_data: world_to_object then object_to_world, four float3 columns each (field 12 is world_to_object

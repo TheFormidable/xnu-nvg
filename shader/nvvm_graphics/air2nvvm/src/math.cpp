@@ -1,5 +1,6 @@
 #include "common.h"
 #include "../mathlib/curve_rt_bc.inc"
+#include "../mathlib/motion_rt_bc.inc"
 #include "../mathlib/metal_math_bc.inc"
 
 namespace a2n {
@@ -255,7 +256,7 @@ void fuseMathCalls(Ctx &X, Function *F) {
 
 // inlined into their callers: NVIDIA's compiler gives no NVuc with these functions left in the module
 static void inlineRtHelpers(Module &M) {
-  for (const char *n : {"__nvg_curve", "__nvg_prim_data"}) {
+  for (const char *n : {"__nvg_curve", "__nvg_motion", "__nvg_prim_data"}) {
     Function *def = M.getFunction(n);
     if (!def || def->isDeclaration()) continue;
     SmallVector<CallInst *, 4> calls;
@@ -269,20 +270,25 @@ static void inlineRtHelpers(Module &M) {
   }
 }
 
-void linkCurveLib(Ctx &X) {
+static void linkHelper(Ctx &X, const char *name, const unsigned char *bc, size_t len) {
   Module &M = X.M;
-  Function *d = M.getFunction("__nvg_curve");
-  if (!d || !d->isDeclaration() || d->use_empty()) return inlineRtHelpers(M);
-  Expected<std::unique_ptr<Module>> lib = parseBitcodeFile(MemoryBufferRef(StringRef((const char *)kCurveBC, sizeof kCurveBC), "curve_rt"), X.C);
-  if (!lib) fail("legalization", "curve bitcode: " + toString(lib.takeError()));
+  Function *d = M.getFunction(name);
+  if (!d || !d->isDeclaration() || d->use_empty()) return;
+  Expected<std::unique_ptr<Module>> lib = parseBitcodeFile(MemoryBufferRef(StringRef((const char *)bc, len), name), X.C);
+  if (!lib) fail("legalization", std::string(name) + " bitcode: " + toString(lib.takeError()));
   Module &L = **lib;
   L.setDataLayout(M.getDataLayout()); L.setTargetTriple(M.getTargetTriple());
   for (Function &F : L) {
     for (const char *a : {"target-cpu", "target-features", "frame-pointer", "no-builtins", "stack-protector-buffer-size"}) F.removeFnAttr(a);
     F.removeFnAttr(Attribute::NoBuiltin);
   }
-  if (Linker::linkModules(M, std::move(*lib), Linker::LinkOnlyNeeded)) fail("legalization", "curve: link failed");
-  inlineRtHelpers(M);
+  if (Linker::linkModules(M, std::move(*lib), Linker::LinkOnlyNeeded)) fail("legalization", std::string(name) + ": link failed");
+}
+// the ray tracing helpers the lowering calls (curves, moving triangles), then everything of theirs inlined
+void linkCurveLib(Ctx &X) {
+  linkHelper(X, "__nvg_curve", kCurveBC, sizeof kCurveBC);
+  linkHelper(X, "__nvg_motion", kMotionBC, sizeof kMotionBC);
+  inlineRtHelpers(X.M);
 }
 
 void linkMathLib(Ctx &X, Function *entry) {

@@ -50,7 +50,7 @@ struct Lower {
   std::map<Value *, Value *> rqCcw;   // query -> its winding, for front_facing reads
   RqOpts rqOpts(CallInst *ci, unsigned c0, unsigned anyIdx, bool inst);
   Value *rqQuery();
-  void rqTags(StringRef tags, const std::string &what, bool &inst, bool &tri, bool &cd, bool *ws = nullptr);
+  void rqTags(StringRef tags, const std::string &what, bool &inst, bool &tri, bool &cd, bool *ws = nullptr, bool *pm = nullptr);
   void rqTrace(Value *q, CallInst *ci, unsigned base, bool inst, Value *flags);
   Value *rqRead(Value *q, const std::string &fn, Type *t);
   // M36 curves: a box candidate of a curve geometry is intersected by the linked __nvg_curve (mathlib/curve_rt.c, which
@@ -61,6 +61,12 @@ struct Lower {
   void curveReset(const CurveState &s, Value *structure, Value *flags);
   void curveCandidate(Value *q, const CurveState &s, BasicBlock *head, BasicBlock *other);
   Value *curveStatus(Value *q, const CurveState &s);
+  // moving triangles (intersector<> with primitive_motion, mathlib/motion_rt.c), as the curves: a box candidate, committed
+  // like a box and reported as a triangle with the barycentrics and facing kept here
+  struct MotionState { Value *t, *u, *v, *front, *inst, *geom, *prim, *as, *flags, *time, *hit; };
+  MotionState motionState(Function *F);
+  void motionCandidate(Value *q, const MotionState &s, BasicBlock *head, BasicBlock *other);
+  Value *motionHit(Value *q, const MotionState &s);   // i1: the committed hit is a moving triangle
   std::map<Value *, Value *> rqStructure;   // the structure a query was reset with (i64), for get_*_primitive_data
   Value *primData(Value *structure, Value *hit, Value *q, const std::string &which, Type *ty);
   std::map<Value *, CurveState> rqCurve;
