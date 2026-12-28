@@ -327,10 +327,11 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint64_t key64, VkP
     /* a patch list has its own topology class: the last two states (topology, restart) are not dynamic then */
     /* a pipeline that reads attachments takes the feedback loop as dynamic state (fetch without copies): the encoder turns it on
      * for its draws; the others keep the state list they were validated with */
-    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 3];
+    VkDynamicState dynf[sizeof dyn / sizeof *dyn + 5];
     const int mesh = p->desc.mesh;
     uint32_t ndyn = (uint32_t)(sizeof dyn / sizeof *dyn) - (tess || mesh ? 2u : 0u);   /* a mesh pipeline has no input assembly either */
     memcpy(dynf, dyn, ndyn * sizeof *dyn);
+    if (p->d->caps.depth_bounds) { dynf[ndyn++] = VK_DYNAMIC_STATE_DEPTH_BOUNDS; dynf[ndyn++] = VK_DYNAMIC_STATE_DEPTH_BOUNDS_TEST_ENABLE; }
     if (p->desc.fetch_mask && p->d->caps.fetch_local) dynf[ndyn++] = (VkDynamicState)1000524000;   /* VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT */
     if (p->desc.dynamic_stride_mask && !mesh) dynf[ndyn++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;   /* Vulkan 1.3 */
     if (p->d->caps.dyn_fill_clamp) { dynf[ndyn++] = VK_DYNAMIC_STATE_POLYGON_MODE_EXT; dynf[ndyn++] = VK_DYNAMIC_STATE_DEPTH_CLAMP_ENABLE_EXT; }

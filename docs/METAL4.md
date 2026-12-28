@@ -40,6 +40,10 @@ Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indir
 
 Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté validado, el de ruido) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. Compila; sin probar en la GPU (`tools/nvgmetal_metal4fx`, que además dice si el MetalFX de Apple funciona sobre nuestra capa).
 
+## Depth bounds (28-dic)
+
+`setDepthTestMinBound:maxBound:` (también en el encoder de Metal 3) es `vkCmdSetDepthBounds` con la función `depthBounds` de la tarjeta; [0, 1] apaga la prueba. Compila; sin probar en la GPU.
+
 ## Pruebas en la GPU
 
 `metal/frontal/tools/metal4_pruebas.sh` corre todas las sondas Metal 4 con el cerrojo de la GPU y el bundle compilado (no instala nada) e imprime solo fallos y veredictos.

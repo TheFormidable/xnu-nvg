@@ -98,6 +98,7 @@ struct nvg_device_caps {
     uint32_t memory_budget;                       /* VK_EXT_memory_budget enabled: the soft VRAM gate has figures to go by */
     uint32_t calibrated_timestamps;               /* 0 none, 1 VK_KHR_calibrated_timestamps, 2 the EXT */
     uint32_t independent_blend, dual_src_blend, fill_mode_non_solid, depth_clamp, depth_bias_clamp, alpha_to_one;
+    uint32_t depth_bounds;
     uint32_t multi_viewport, draw_indirect_first_instance, multi_draw_indirect;
     uint32_t occlusion_query_precise;
     uint32_t dgc;                                 /* NVG_DEV_PROBE only: VK_EXT_device_generated_commands enabled (ICB by GPU oracle, pb54) */

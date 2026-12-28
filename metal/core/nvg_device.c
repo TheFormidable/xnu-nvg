@@ -481,6 +481,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->caps.fill_mode_non_solid = f2.features.fillModeNonSolid;
     d->caps.depth_clamp = f2.features.depthClamp;
     d->caps.depth_bias_clamp = f2.features.depthBiasClamp;
+    d->caps.depth_bounds = f2.features.depthBounds;
     d->caps.alpha_to_one = f2.features.alphaToOne;
     d->caps.multi_viewport = f2.features.multiViewport;
     d->caps.occlusion_query_precise = f2.features.occlusionQueryPrecise;
@@ -713,6 +714,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     e2.features.fillModeNonSolid = f2.features.fillModeNonSolid;
     e2.features.depthClamp = f2.features.depthClamp;
     e2.features.depthBiasClamp = f2.features.depthBiasClamp;
+    e2.features.depthBounds = f2.features.depthBounds;
     e2.features.alphaToOne = f2.features.alphaToOne;
     e2.features.multiViewport = f2.features.multiViewport;
     e2.features.occlusionQueryPrecise = f2.features.occlusionQueryPrecise;

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* GPU probe of NVGMetal's Metal 4 extras (docs/METAL4.md), macOS 26: tensor to tensor copies, and a binary function
- * linked dynamically and called through a visible function table. Usage:
+ * linked dynamically and called through a visible function table, and the depth bounds test. Usage:
  *   nvgmetal_metal4x [NVGMetal.bundle]   (none: the installed device) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -20,7 +20,9 @@ static NSString *const source =
     "using namespace metal;\n"
     "[[visible]] uint triple(uint x) { return x * 3u; }\n"
     "kernel void call(visible_function_table<uint(uint)> t [[buffer(0)]], device uint *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
-    "  o[i] = t[0](i) + 1u; }\n";
+    "  o[i] = t[0](i) + 1u; }\n"
+    "vertex float4 whole(uint v [[vertex_id]]) { return float4(float2((v << 1) & 2, v & 2) * 2.0f - 1.0f, 0.5f, 1.0f); }\n"
+    "fragment float4 red() { return float4(1, 0, 0, 1); }\n";
 
 static id<MTLTensor> over(id<MTLBuffer> b, NSInteger columns, NSInteger rows)
 {
@@ -69,11 +71,8 @@ int main(int argc, char **argv)
         if (!q || !cb || !comp) { printf("NVGMETAL_METAL4X FAIL: no Metal 4 objects\n"); return 1; }
         id<MTLSharedEvent> done = [dev newSharedEvent];
         __block uint64_t value = 0;
-        BOOL (^run)(void (^)(id<MTL4ComputeCommandEncoder>)) = ^BOOL(void (^work)(id<MTL4ComputeCommandEncoder>)) {
-            [cb beginCommandBufferWithAllocator:alloc];
-            id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
-            work(ce);
-            [ce endEncoding];
+        /* ends and commits the command buffer, and waits for it */
+        BOOL (^commit)(void) = ^BOOL(void) {
             [cb endCommandBuffer];
             __block BOOL clean = YES;
             dispatch_semaphore_t fed = dispatch_semaphore_create(0);
@@ -86,6 +85,13 @@ int main(int argc, char **argv)
             [q signalEvent:done value:++value];
             return [done waitUntilSignaledValue:value timeoutMS:5000] &&
                    !dispatch_semaphore_wait(fed, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) && clean;
+        };
+        BOOL (^run)(void (^)(id<MTL4ComputeCommandEncoder>)) = ^BOOL(void (^work)(id<MTL4ComputeCommandEncoder>)) {
+            [cb beginCommandBufferWithAllocator:alloc];
+            id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
+            work(ce);
+            [ce endEncoding];
+            return commit();
         };
         const MTLResourceOptions shared = MTLResourceStorageModeShared;
 
@@ -146,6 +152,46 @@ int main(int argc, char **argv)
         const uint32_t *po = o.contents;
         for (int i = 0; i < 64; i++) ok = ok && po[i] == (uint32_t)i * 3 + 1;
         check("binary-call", ok);
+
+        /* a triangle over the whole target with bounds [0.4, 0.6]: drawn where the depth is 0.5, not where it is 0.9 */
+        MTL4RenderPipelineDescriptor *rd = [MTL4RenderPipelineDescriptor new];
+        MTL4LibraryFunctionDescriptor *vf = [MTL4LibraryFunctionDescriptor new], *pf = [MTL4LibraryFunctionDescriptor new];
+        vf.library = pf.library = lib;
+        vf.name = @"whole";
+        pf.name = @"red";
+        rd.vertexFunctionDescriptor = vf;
+        rd.fragmentFunctionDescriptor = pf;
+        rd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+        id<MTLRenderPipelineState> rps = [comp newRenderPipelineStateWithDescriptor:rd compilerTaskOptions:nil error:&e];
+        MTLTextureDescriptor *xd = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:4 height:4 mipmapped:NO];
+        xd.storageMode = MTLStorageModeShared;
+        xd.usage = MTLTextureUsageRenderTarget;
+        id<MTLTexture> color = [dev newTextureWithDescriptor:xd];
+        xd.pixelFormat = MTLPixelFormatDepth32Float;
+        xd.storageMode = MTLStorageModePrivate;
+        id<MTLTexture> depth = [dev newTextureWithDescriptor:xd];
+        ok = rps && color && depth;
+        for (int pass = 0; pass < 2 && ok; pass++) {
+            MTL4RenderPassDescriptor *p = [MTL4RenderPassDescriptor new];
+            p.colorAttachments[0].texture = color;
+            p.colorAttachments[0].loadAction = MTLLoadActionClear;
+            p.colorAttachments[0].storeAction = MTLStoreActionStore;
+            p.depthAttachment.texture = depth;
+            p.depthAttachment.loadAction = MTLLoadActionClear;
+            p.depthAttachment.clearDepth = pass ? 0.9 : 0.5;
+            [cb beginCommandBufferWithAllocator:alloc];
+            id<MTL4RenderCommandEncoder> re = [cb renderCommandEncoderWithDescriptor:p];
+            [re setRenderPipelineState:rps];
+            [re setDepthTestMinBound:0.4f maxBound:0.6f];
+            [re drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            [re endEncoding];
+            ok = commit();
+            uint32_t texel = 0;
+            [color getBytes:&texel bytesPerRow:16 fromRegion:MTLRegionMake2D(1, 1, 1, 1) mipmapLevel:0];
+            printf("depth %.1f: texel %08x\n", pass ? 0.9 : 0.5, texel);
+            ok = ok && (texel & 0xff) == (pass ? 0 : 0xff);
+        }
+        check("depth-bounds", ok);
         printf("NVGMETAL_METAL4X %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
     }
     return passed == total ? 0 : 1;

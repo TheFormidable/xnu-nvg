@@ -121,6 +121,7 @@ struct rdev {
     PFN_vkCmdSetFrontFace CmdSetFrontFace;
     PFN_vkCmdSetDepthBias CmdSetDepthBias;
     PFN_vkCmdSetDepthBiasEnable CmdSetDepthBiasEnable;
+    PFN_vkCmdSetDepthBounds CmdSetDepthBounds; PFN_vkCmdSetDepthBoundsTestEnable CmdSetDepthBoundsTestEnable;
     PFN_vkCmdSetBlendConstants CmdSetBlendConstants;
     PFN_vkCmdSetStencilReference CmdSetStencilReference;
     PFN_vkCmdSetStencilCompareMask CmdSetStencilCompareMask;
@@ -156,7 +157,7 @@ static void rdev_fns(struct nvg_device *d, struct rdev *r)
     RPA(BeginCommandBuffer); RPA(EndCommandBuffer);
     RPA(CmdBeginRendering); RPA(CmdEndRendering); RPA(CmdExecuteCommands); RPA(CmdBindVertexBuffers); RPA(CmdBindVertexBuffers2); RPA(CmdBindIndexBuffer);
     RPA(CmdDraw); RPA(CmdDrawIndexed); RPA(CmdSetViewport); RPA(CmdSetScissor); RPA(CmdSetCullMode); RPA(CmdSetFrontFace);
-    RPA(CmdSetDepthBias); RPA(CmdSetDepthBiasEnable); RPA(CmdSetBlendConstants); RPA(CmdSetStencilReference);
+    RPA(CmdSetDepthBias); RPA(CmdSetDepthBiasEnable); RPA(CmdSetDepthBounds); RPA(CmdSetDepthBoundsTestEnable); RPA(CmdSetBlendConstants); RPA(CmdSetStencilReference);
     RPA(CmdSetStencilCompareMask); RPA(CmdSetStencilWriteMask); RPA(CmdSetDepthTestEnable); RPA(CmdSetDepthWriteEnable);
     RPA(CmdSetDepthCompareOp); RPA(CmdSetStencilTestEnable); RPA(CmdSetStencilOp); RPA(CmdSetPrimitiveTopology);
     RPA(CmdSetPrimitiveRestartEnable);
@@ -295,7 +296,7 @@ struct stage {
     struct wsig { uint32_t binding, type; uint64_t a, b, c; } sig[NVG_ARGS_BINDINGS];
 };
 /* groups of dynamic state, recorded only when changed (Core Animation changes the scissor or viewport per draw) */
-enum { DYN_VIEWPORT = 1u, DYN_SCISSOR = 2u, DYN_RASTER = 4u, DYN_BLEND = 8u, DYN_DS = 16u, DYN_REF = 32u, DYN_ALL = 63u };
+enum { DYN_VIEWPORT = 1u, DYN_SCISSOR = 2u, DYN_RASTER = 4u, DYN_BLEND = 8u, DYN_DS = 16u, DYN_REF = 32u, DYN_BOUNDS = 64u, DYN_ALL = 127u };
 struct att {   /* one attachment of the pass as Vulkan begins it */
     struct nvg_texture *tex, *res;
     VkImageView view, res_view;
@@ -372,6 +373,7 @@ struct rcmd {
     uint32_t cull, winding, fill, clip, ref_front, ref_back;
     int restart_off;            /* setPrimitiveRestartEnabled:NO (GL): strips do not restart */
     float bias, slope, bias_clamp, blend[4];
+    float bounds_min, bounds_max;   /* the depth bounds test; [0, 1] is off (Metal's default) */
     uint32_t dyn_dirty;   /* DYN_*: the groups of dynamic state to record before the next draw */
     struct nvg_draw_cache dc;
     const struct nvg_buffer *tess_buf; uint64_t tess_off, tess_stride; float tess_scale; int tess_scale_set;   /* the tessellation factor buffer and scale */
