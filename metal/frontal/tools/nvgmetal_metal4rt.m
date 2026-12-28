@@ -38,7 +38,21 @@ static NSString *const source =
     "  ray r(float3(2.0f * i, 0.0f, 1.0f), float3(0.0f, 0.0f, -1.0f), 0.001f, 10.0f);\n"
     "  intersector<triangle_data, primitive_motion> s;\n"
     "  auto h = s.intersect(r, a, 0.5f * i);\n"
-    "  o[i] = h.type == intersection_type::triangle ? h.distance : -1.0f; }\n";
+    "  o[i] = h.type == intersection_type::triangle ? h.distance : -1.0f; }\n"
+    "kernel void trace_move_curve(acceleration_structure<primitive_motion> a [[buffer(0)]], device float *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
+    "  ray r(float3(2.0f * i, 0.0f, 1.0f), float3(0.0f, 0.0f, -1.0f), 0.001f, 10.0f);\n"
+    "  intersector<curve_data, primitive_motion> s; s.assume_geometry_type(geometry_type::curve);\n"
+    "  auto h = s.intersect(r, a, 0.5f * i);\n"
+    "  o[i] = h.type == intersection_type::curve ? h.distance : -1.0f; }\n"
+    "struct Accept { bool accept [[accept_intersection]]; float distance [[distance]]; };\n"
+    "[[intersection(bounding_box, primitive_motion)]] Accept mbox(float3 o [[origin]], float3 d [[direction]], float time [[time]]) {\n"
+    "  const float t = (-time - o.z) / d.z; const float3 p = o + d * t;\n"
+    "  Accept r; r.accept = fabs(p.x - 4.0f * time) <= 1.0f && fabs(p.y) <= 1.0f; r.distance = t; return r; }\n"
+    "kernel void trace_move_box(acceleration_structure<primitive_motion> a [[buffer(0)]], device float *o [[buffer(1)]],\n"
+    "                           intersection_function_table<primitive_motion> f [[buffer(2)]], uint i [[thread_position_in_grid]]) {\n"
+    "  ray r(float3(2.0f * i, 0.0f, 1.0f), float3(0.0f, 0.0f, -1.0f), 0.001f, 10.0f);\n"
+    "  intersector<primitive_motion> s; auto h = s.intersect(r, a, 0.5f * i, f);\n"
+    "  o[i] = h.type == intersection_type::bounding_box ? h.distance : -1.0f; }\n";
 
 /* per-primitive data: two quads (two geometries) at x = 0 and 3; thread i aims at quad i/2, triangle i&1 */
 static NSString *const data_source =
@@ -211,6 +225,72 @@ int main(int argc, char **argv)
             }) && trace(@"trace_move", moving);
             if (ok) printf("motion: %f %f %f\n", po[0], po[1], po[2]);
             check("motion", ok && fabsf(po[0] - 1) < 0.001f && fabsf(po[1] - 1.5f) < 0.001f && fabsf(po[2] - 2) < 0.001f);
+        }
+        {   /* moving curves and bounding boxes: keyframe lists through Metal 4's descriptors */
+            BOOL (^expect)(float, float, float) = ^BOOL(float x, float y, float z) {
+                return fabsf(po[0] - x) < 0.001f && fabsf(po[1] - y) < 0.001f && fabsf(po[2] - z) < 0.001f;
+            };
+            const float cp[2][2][3] = { { { -1, 0, 0 }, { 1, 0, 0 } }, { { 3, 0, -1 }, { 5, 0, -1 } } }, rad[2][2] = { { 0.2f, 0.2f }, { 0.2f, 0.2f } };
+            const uint16_t first = 0;
+            id<MTLBuffer> cpb = [dev newBufferWithBytes:cp length:sizeof cp options:shared], rb = [dev newBufferWithBytes:rad length:sizeof rad options:shared];
+            const MTL4BufferRange ck[2] = { { cpb.gpuAddress, sizeof cp[0] }, { cpb.gpuAddress + sizeof cp[0], sizeof cp[0] } },
+                                  rk[2] = { { rb.gpuAddress, sizeof rad[0] }, { rb.gpuAddress + sizeof rad[0], sizeof rad[0] } };
+            id<MTLBuffer> ckb = [dev newBufferWithBytes:ck length:sizeof ck options:shared], rkb = [dev newBufferWithBytes:rk length:sizeof rk options:shared];
+            MTL4AccelerationStructureMotionCurveGeometryDescriptor *cg = [MTL4AccelerationStructureMotionCurveGeometryDescriptor new];
+            cg.controlPointBuffers = range(ckb); cg.radiusBuffers = range(rkb);
+            cg.controlPointCount = 2; cg.controlPointStride = 12; cg.controlPointFormat = MTLAttributeFormatFloat3;
+            cg.radiusStride = 4; cg.radiusFormat = MTLAttributeFormatFloat;
+            cg.indexBuffer = range([dev newBufferWithBytes:&first length:2 options:shared]); cg.indexType = MTLIndexTypeUInt16;
+            cg.segmentCount = 1; cg.segmentControlPointCount = 2;
+            cg.curveBasis = MTLCurveBasisLinear; cg.curveType = MTLCurveTypeRound; cg.curveEndCaps = MTLCurveEndCapsSphere;
+            const float boxes[2][6] = { { -1, -1, -0.1f, 1, 1, 0.1f }, { 3, -1, -1.1f, 5, 1, -0.9f } };
+            id<MTLBuffer> bb = [dev newBufferWithBytes:boxes length:sizeof boxes options:shared];
+            const MTL4BufferRange bk[2] = { { bb.gpuAddress, 24 }, { bb.gpuAddress + 24, 24 } };
+            id<MTLBuffer> bkb = [dev newBufferWithBytes:bk length:sizeof bk options:shared];
+            MTL4AccelerationStructureMotionBoundingBoxGeometryDescriptor *bg = [MTL4AccelerationStructureMotionBoundingBoxGeometryDescriptor new];
+            bg.boundingBoxBuffers = range(bkb); bg.boundingBoxStride = 24; bg.boundingBoxCount = 1;
+            id<MTLAccelerationStructure> made[2] = { nil, nil };
+            for (int k = 0; k < 2; k++) {
+                MTL4PrimitiveAccelerationStructureDescriptor *md = [MTL4PrimitiveAccelerationStructureDescriptor new];
+                md.geometryDescriptors = @[ k ? (MTL4AccelerationStructureGeometryDescriptor *)bg : cg ];
+                md.motionKeyframeCount = 2; md.motionStartTime = 0; md.motionEndTime = 1;
+                id<MTLAccelerationStructure> a = [dev newAccelerationStructureWithDescriptor:md];
+                if (a && run(^(id<MTL4ComputeCommandEncoder> ce) { [ce buildAccelerationStructure:a descriptor:md scratchBuffer:range(scratch)]; })) made[k] = a;
+            }
+            MTL4LibraryFunctionDescriptor *kf = [MTL4LibraryFunctionDescriptor new], *ff = [MTL4LibraryFunctionDescriptor new],
+                                          *bf = [MTL4LibraryFunctionDescriptor new];
+            kf.library = lib; kf.name = @"trace_move_curve"; ff.library = lib; ff.name = @"mbox"; bf.library = lib; bf.name = @"trace_move_box";
+            MTL4ComputePipelineDescriptor *cd = [MTL4ComputePipelineDescriptor new];
+            cd.computeFunctionDescriptor = kf;
+            ps[kf.name] = [comp newComputePipelineStateWithDescriptor:cd compilerTaskOptions:nil error:&e];
+            if (!ps[kf.name]) printf("trace_move_curve: %s\n", e.localizedDescription.UTF8String);
+            check("motion-curve", made[0] && ps[kf.name] && trace(kf.name, made[0]) && expect(0.8f, 1.3f, 1.8f));
+            cd.computeFunctionDescriptor = bf;
+            MTL4StaticLinkingDescriptor *sl = [MTL4StaticLinkingDescriptor new];
+            sl.functionDescriptors = @[ ff ];
+            cd.staticLinkingDescriptor = sl;
+            id<MTLComputePipelineState> bp = [comp newComputePipelineStateWithDescriptor:cd compilerTaskOptions:nil error:&e];
+            if (!bp) printf("trace_move_box: %s\n", e.localizedDescription.UTF8String);
+            MTLIntersectionFunctionTableDescriptor *fd = [MTLIntersectionFunctionTableDescriptor intersectionFunctionTableDescriptor];
+            fd.functionCount = 1;
+            id<MTLIntersectionFunctionTable> ft = [bp newIntersectionFunctionTableWithDescriptor:fd];
+            [ft setFunction:[bp functionHandleWithFunction:[lib newFunctionWithName:@"mbox"]] atIndex:0];
+            MTL4ArgumentTableDescriptor *td = [MTL4ArgumentTableDescriptor new];
+            td.maxBufferBindCount = 3;
+            id<MTL4ArgumentTable> at = [dev newArgumentTableWithDescriptor:td error:&e];
+            const BOOL ok = bp && ft && made[1];
+            if (ok) {
+                [at setResource:made[1].gpuResourceID atBufferIndex:0];
+                [at setAddress:out.gpuAddress atIndex:1];
+                [at setResource:ft.gpuResourceID atBufferIndex:2];
+                memset(out.contents, 0, 64);
+            }
+            check("motion-box", ok && run(^(id<MTL4ComputeCommandEncoder> ce) {
+                [ce setComputePipelineState:bp];
+                [ce setArgumentTable:at];
+                [ce dispatchThreads:MTLSizeMake(3, 1, 1) threadsPerThreadgroup:MTLSizeMake(3, 1, 1)];
+            }) && expect(1, 1.5f, 2));
+            printf("motion box: %f %f %f\n", po[0], po[1], po[2]);
         }
 
         /* the compacted size is 64 bits */
