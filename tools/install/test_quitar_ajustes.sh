@@ -19,6 +19,8 @@ run ajustes fps 60; ok "fps se guarda y conserva lo demás" 'grep -qx NVG_FPS_LI
 run ajustes fps "Juego=144,*=0"; ok "fps por app" 'grep -qx "NVG_FPS_LIMIT=Juego=144,\*=0" "$E" && [ "$(grep -c FPS "$E")" = 1 ]'
 run ajustes fps 5; r=$?; ok "fps fuera de rango se rechaza" '[ $r != 0 ] && grep -q "Juego=144" "$E"'
 run ajustes; ok "la recuperación viene activada" 'grep -q "recuperacion *si" "$T/out" && ! grep -q RECOVER "$E"'
+run ajustes metal4 no; run ajustes; ok "metal4 no lo apaga" 'grep -q "metal4 *no" "$T/out" && grep -qx NVG_METAL4=0 "$E"'
+run ajustes metal4 si; ok "metal4 si vuelve al valor por defecto" '! grep -q METAL4 "$E"'
 run ajustes recuperacion no; run ajustes; ok "recuperacion no la apaga" 'grep -q "recuperacion *no" "$T/out" && grep -qx NVG_RECOVER=0 "$E"'
 run ajustes recuperacion si; ok "recuperacion si vuelve al valor por defecto" '! grep -q RECOVER "$E"'
 run ajustes raytracing no; run ajustes

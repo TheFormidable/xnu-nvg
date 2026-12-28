@@ -228,7 +228,6 @@ static BOOL family_with_metal4(id self, SEL sel, MTLGPUFamily f) { return (NSInt
 
 int main(int argc, char **argv)
 {
-    setenv("NVG_METAL4", "1", 1);
     setenv("NVGMETAL_MFX_PROBE", "1", 1);   /* the frame interpolator, hooked for probes only */
     @autoreleasepool {
         if (argc > 1) {

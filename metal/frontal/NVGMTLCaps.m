@@ -10,6 +10,7 @@
  * Resources/probe-claims.txt (one id per line; only a validation install puts it there). The device's log says so,
  * per process. OFF claims (ASTC...) are never probed; the driver gate still applies. */
 #import "NVGMTLInternal.h"
+#import "NVGMTLMetal4.h"
 #include <stdlib.h>
 #include <string.h>
 #include "nvg_caps.h"
@@ -66,6 +67,10 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 @implementation NVGMTLDevice (Caps)
 - (BOOL)supportsFamily:(MTLGPUFamily)family
 {
+    /* Metal 4 (docs/METAL4.md) is this frontal's layer over what Metal 3 needs: both, and it not switched off */
+    if ((long long)family == NVG_MTL_FAMILY_METAL4)
+        return (BOOL)ws("supportsFamily", (long long)family,
+                        NVGMTLMetal4Enabled() && nvg_caps_supports_family(self.nvgCaps, claims(), NVG_MTL_FAMILY_METAL3));
     return (BOOL)ws("supportsFamily", (long long)family, nvg_caps_supports_family(self.nvgCaps, claims(), (int64_t)family));
 }
 /* setSamplePositions:count: beyond the standard positions, on VK_EXT_sample_locations (M9) */

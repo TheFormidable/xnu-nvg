@@ -5,7 +5,7 @@
 #define NVGMTL_METAL4_H
 #import "NVGMetal.h"
 
-/* NVG_METAL4=1 on macOS 26 or later. Off by default until it passes on the GPU. */
+/* macOS 26 or later, unless NVG_METAL4=0. */
 BOOL NVGMTLMetal4Enabled(void);
 
 /* Metal 4 binds by GPU address and resource ID; the Metal 3 encoders want objects. An object enters these tables when

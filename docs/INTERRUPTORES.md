@@ -1,6 +1,6 @@
 # Interruptores de entorno (NVG_*)
 
-Generado por `tools/interruptores.py`; no editar a mano. 106 interruptores que lee el código (sin pruebas).
+Generado por `tools/interruptores.py`; no editar a mano. 110 interruptores que lee el código (sin pruebas).
 
 | Interruptor | Se lee en |
 |---|---|
@@ -32,6 +32,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 106 interruptores que l
 | `NVGVIDEO_PLUGIN` | `metal/video/gpu/avplay.m`, `metal/video/gpu/vtenc.m`, `metal/video/gpu/vthw.m`, `metal/video/gpu/vtref.m`, `tools/tanda/sondas/bgra.m` |
 | `NVGVIDEO_RUNTIME` | `metal/video/vtplugin/NVGVideoDecoder.c` |
 | `NVG_ALLOC_RETRY_MS` | `metal/core/nvg_device.c` |
+| `NVG_ALT` | `tools/iconos/swap.m` |
 | `NVG_ANGLE_METAL` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_BUFFER_VIEW` | `metal/frontal/NVGMTLPresent.m` |
 | `NVG_CB_TRACE` | `metal/core/nvg_queue.c` |
@@ -53,7 +54,8 @@ Generado por `tools/interruptores.py`; no editar a mano. 106 interruptores que l
 | `NVG_FATBIN_PTX_FILTER` | `native/cuda/tools/nvg_fatbinary.c` |
 | `NVG_FD_TRACE` | `native/guest_fd.c` |
 | `NVG_FETCH_LOCAL` | `metal/core/nvg_device.c` |
-| `NVG_FPS_LIMIT` | `metal/frontal/NVGMTLPresent.m` |
+| `NVG_FPS_LIMIT` | `metal/core/nvg_present_tick.h` |
+| `NVG_FRAME_STATS` | `metal/core/nvg_present_tick.h` |
 | `NVG_GAME_GPU_PRIORITY` | `metal/core/nvg_device.c`, `metal/frontal/nvg_frontal.c`, `tools/tanda/sondas/gameprio.m` |
 | `NVG_GL_BRIDGE` | `metal/frontal/NVGMTLGL.m` |
 | `NVG_GL_FAST_FLUSH` | `metal/frontal/NVGMTLSync.m` |
@@ -68,7 +70,9 @@ Generado por `tools/interruptores.py`; no editar a mano. 106 interruptores que l
 | `NVG_LINK_TRACE` | `native/inproc/nvg_loader.c` |
 | `NVG_LOG_STDERR` | `include/nvg_log.h` |
 | `NVG_MANIFEST` | `native/inproc/nvg_loader.c` |
+| `NVG_MEMLIMIT_PRIME` | `native/inproc/nvg_loader.c` |
 | `NVG_MESH` | `metal/core/nvg_device.c` |
+| `NVG_METAL4` | `metal/frontal/NVGMTLMetal4.m` |
 | `NVG_MT_BUNDLE` | `metal/shader/ws_gpu/ws_gpu.m` |
 | `NVG_NGX_LOG` | `native/ngx/nvg_ngx_probe.cpp`, `native/ngx/v2/nvg_ngx_probe.cpp` |
 | `NVG_NGX_PROFILE` | `native/ngx/v2/nvg_ngx_probe.cpp` |

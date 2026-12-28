@@ -676,6 +676,8 @@ static void m4_watch_commit_options(void)
 - (instancetype)initWithDevice:(id<MTLDevice>)device feedbackQueue:(dispatch_queue_t)feedback
 {
     if (!(self = [super init])) return nil;
+    static _Atomic int said;
+    if (!atomic_fetch_add(&said, 1)) NVGMTLLog("Metal 4: command queue made");   /* which process takes this path */
     _device = device;
     _feedback = feedback;
     _order = dispatch_queue_create("com.xnu-nvg.metal4.queue", DISPATCH_QUEUE_SERIAL);

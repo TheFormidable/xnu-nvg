@@ -55,7 +55,6 @@ static MTLTensorExtents *two(NSInteger a, NSInteger b)
 
 int main(int argc, char **argv)
 {
-    setenv("NVG_METAL4", "1", 1);
     @autoreleasepool {
         id<MTLDevice> dev = nil;
         if (argc > 1) {
@@ -311,6 +310,55 @@ int main(int argc, char **argv)
             printf("indirect-threads: %u %u %u %u %u\n", o[0], o[7], o[36], o[37], o2[36]);
         }
         check("indirect-threads", ok);
+        /* a Metal 4 stitched function: add(a, b) of the two buffers, built by the compiler from a graph */
+        NSError *se = nil;
+        id<MTLLibrary> parts = [dev newLibraryWithSource:
+            @"#include <metal_stdlib>\n"
+             "[[stitchable]] uint join_two(uint a, uint b) { return a * 10u + b; }\n" options:nil error:&se];
+        MTLFunctionStitchingInputNode *i0 = [[MTLFunctionStitchingInputNode alloc] initWithArgumentIndex:0];
+        MTLFunctionStitchingInputNode *i1 = [[MTLFunctionStitchingInputNode alloc] initWithArgumentIndex:1];
+        MTLFunctionStitchingFunctionNode *join = [[MTLFunctionStitchingFunctionNode alloc] initWithName:@"join_two"
+                                                                                               arguments:@[ i0, i1 ] controlDependencies:@[]];
+        MTL4StitchedFunctionDescriptor *st = [MTL4StitchedFunctionDescriptor new];
+        st.functionGraph = [[MTLFunctionStitchingGraph alloc] initWithFunctionName:@"sewn" nodes:@[] outputNode:join attributes:@[]];
+        MTL4LibraryFunctionDescriptor *jf = [MTL4LibraryFunctionDescriptor new];
+        jf.library = parts;
+        jf.name = @"join_two";
+        st.functionDescriptors = @[ jf ];
+        id<MTLLibrary> user = [dev newLibraryWithSource:
+            @"#include <metal_stdlib>\n"
+             "using namespace metal;\n"
+             "[[visible]] uint sewn(uint a, uint b);\n"
+             "kernel void use(device uint *o [[buffer(0)]]) { o[0] = sewn(4u, 7u); }\n" options:nil error:&se];
+        MTL4ComputePipelineDescriptor *sc = [MTL4ComputePipelineDescriptor new];
+        MTL4LibraryFunctionDescriptor *uf = [MTL4LibraryFunctionDescriptor new];
+        uf.library = user;
+        uf.name = @"use";
+        sc.computeFunctionDescriptor = uf;
+        MTL4StaticLinkingDescriptor *sl = [MTL4StaticLinkingDescriptor new];
+        sl.functionDescriptors = @[ st ];
+        sc.staticLinkingDescriptor = sl;
+        id<MTLComputePipelineState> sp = [comp newComputePipelineStateWithDescriptor:sc compilerTaskOptions:nil error:&se];
+        ok = sp != nil;
+        if (ok) {
+            id<MTLBuffer> one = [dev newBufferWithLength:4 options:MTLResourceStorageModeShared];
+            MTL4ArgumentTableDescriptor *ad = [MTL4ArgumentTableDescriptor new];
+            ad.maxBufferBindCount = 1;
+            id<MTL4ArgumentTable> at = [dev newArgumentTableWithDescriptor:ad error:&se];
+            [at setAddress:one.gpuAddress atIndex:0];
+            [cb beginCommandBufferWithAllocator:alloc];
+            id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
+            [ce setComputePipelineState:sp];
+            [ce setArgumentTable:at];
+            [ce dispatchThreads:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+            [ce endEncoding];
+            ok = commit() && *(const uint32_t *)one.contents == 47;
+            printf("stitched: %u\n", *(const uint32_t *)one.contents);
+        } else {
+            printf("stitched: %s\n", se.localizedDescription.UTF8String);
+        }
+        check("stitched", ok);
+        check("family", [dev supportsFamily:MTLGPUFamilyMetal4] && [dev supportsFamily:MTLGPUFamilyMetal3]);
         printf("NVGMETAL_METAL4X %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
     }
     return passed == total ? 0 : 1;

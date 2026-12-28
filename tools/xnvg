@@ -15,7 +15,7 @@
 #                            driver ya cargado pasa además la prueba corta
 #   sudo xnvg volver         deja lo que había antes del último "instalar" (la versión anterior). Luego: reiniciar.
 #   sudo xnvg quitar         quita xnu-nvg entero (el USB vuelve a su perfil guardado). Luego: reiniciar.
-#   xnvg ajustes [NOMBRE VALOR]   ver o cambiar ajustes sin editar ficheros: fps 60|no, raytracing si|no|auto,
+#   xnvg ajustes [NOMBRE VALOR]   ver o cambiar ajustes sin editar ficheros: fps 60|no, raytracing si|no|auto, metal4 si|no,
 #                            recuperacion si|no (viene en si), registro-caidas si|no, smooth-motion si|no (con sudo), defecto
 #   xnvg normal              igual que "xnvg ajustes defecto"
 #   xnvg informe             un archivo en el Escritorio con estado, registros, Xid y caídas; sin serie, usuario ni MAC
@@ -410,6 +410,7 @@ ajustes() {
     "") echo "Ajustes (cambiar: xnvg ajustes NOMBRE VALOR)"
         echo "  fps              $(ajuste_ve NVG_FPS_LIMIT 'sin límite')"
         echo "  raytracing       $(case "$(ajuste_ve NVGMETAL_RAYTRACING auto)" in (1) echo si;; (0) echo no;; (*) echo auto;; esac)"
+        echo "  metal4           $(case "$(ajuste_ve NVG_METAL4 1)" in (0) echo no;; (*) echo si;; esac)"
         echo "  recuperacion     $(case "$(ajuste_ve NVG_RECOVER 1)" in (1) echo si;; (*) echo no;; esac)"
         echo "  registro-caidas  $(case "$(ajuste_ve NVG_CRASH_LOG 0)" in (1) echo si;; (*) echo no;; esac)"
         return 0 ;;
@@ -418,6 +419,8 @@ ajustes() {
          case "$v" in no|0) v= ;; *) fps_vale "$v" || die "fps: un número de 10 a 1000, «App=60,*=0» o no";; esac ;;
     raytracing) k=NVGMETAL_RAYTRACING
          case "$v" in si|sí) v=1;; no) v=0;; auto) v=;; *) die "raytracing: si, no o auto";; esac ;;
+    # Metal 4 (macOS 26) is on by default, WindowServer included; "no" takes it and supportsFamily:Metal4 away
+    metal4) k=NVG_METAL4; case "$v" in si|sí|auto) v=;; no) v=0;; *) die "metal4: si o no";; esac ;;
     # on by default everywhere, the desktop included (nvg_device.c): "si" only takes a "no" away
     recuperacion) k=NVG_RECOVER; case "$v" in si|sí|auto) v=;; no) v=0;; *) die "recuperacion: si o no";; esac ;;
     smooth-motion) root ajustes smooth-motion "$v"
@@ -425,7 +428,7 @@ ajustes() {
          "$X/tools/vulkan-apps.sh" --smooth "$v" || die "no se pudo cambiar Smooth Motion"
          ok "smooth-motion cambiado. Vale para las apps que abras ahora."; return ;;
     registro-caidas) k=NVG_CRASH_LOG; case "$v" in si|sí) v=1;; no) v=;; *) die "registro-caidas: si o no";; esac ;;
-    *) die "ajuste desconocido: $1 (fps, raytracing, recuperacion, registro-caidas, smooth-motion, defecto)" ;;
+    *) die "ajuste desconocido: $1 (fps, raytracing, metal4, recuperacion, registro-caidas, smooth-motion, defecto)" ;;
   esac
   ajuste_pon "$k" "$v"
   ok "$1 cambiado. Vale para las apps que abras ahora; el escritorio lo toma al reiniciar el Mac."

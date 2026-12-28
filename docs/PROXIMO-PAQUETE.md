@@ -2,6 +2,7 @@
 
 Pendiente de entrar (rama; userland y el kext NVGAccelerator):
 
+- **Metal 4 activado y anunciado** (macOS 26; `docs/METAL4.md`): lo ven todas las apps y el sistema. Si el escritorio no arranca bien: desde otra sesión o por SSH `xnvg ajustes metal4 no` y reiniciar; sin escritorio, en Recovery → Terminal, `echo NVG_METAL4=0 >> /Volumes/Data/Users/Shared/xnu-nvg/env.txt` (el nombre del volumen de datos puede variar: `ls /Volumes`) y reiniciar. `sudo xnvg volver` deshace el paquete entero.
 - NVGMetal: una copia solapada dentro de la misma textura se hace como en Apple (por un buffer intermedio) en vez de tirar el command buffer entero (Mapas, 26-dic: cuadro de ruido sobre el marcador). Validado en GPU sin instalar (27-dic, `51fcb73`): 9/9 copias como memmove.
 - air2nvvm: `rint` y `round` en vértices (también `pack_unorm4x8`/`snorm`/`10a2`) se escriben sobre `trunc`: el compilador de NVIDIA no devolvía código y la sombra del marcador de Mapas no compilaba. Compila en la nube con 620.85.02; idéntico a `rint`/`round` en los 2^32 floats. Validado en GPU sin instalar: `Icon::shadow` compila y los valores dibujados son correctos. Falta ver Mapas tras instalarlo.
 - NVGMetal: un resolve MSAA a una textura que no declara RenderTarget se dibuja en un sustituto y se copia, en vez de fallar ("no view of the resolve texture", 2 command buffers al abrir Mapas en cand2). Validado en GPU sin instalar sobre el código de cand2 (28-dic, cherry-pick limpio; con el bundle instalado falla). Falta verlo en Mapas instalado.

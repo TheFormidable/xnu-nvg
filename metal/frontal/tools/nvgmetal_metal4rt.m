@@ -38,7 +38,6 @@ static MTL4BufferRange range(id<MTLBuffer> b) { return (MTL4BufferRange){ b.gpuA
 
 int main(int argc, char **argv)
 {
-    setenv("NVG_METAL4", "1", 1);
     setenv("NVGMETAL_RAYTRACING", "1", 1);
     @autoreleasepool {
         id<MTLDevice> dev = nil;

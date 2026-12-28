@@ -23,6 +23,23 @@ static id<MTLFunction> m4_function(MTL4FunctionDescriptor *d, NSError **error)
         special = (MTL4SpecializedFunctionDescriptor *)d;
         d = special.functionDescriptor;
     }
+    if (IS(d, MTL4StitchedFunctionDescriptor)) {   /* Metal 3's stitched library of the one graph over its functions */
+        MTL4StitchedFunctionDescriptor *s = (MTL4StitchedFunctionDescriptor *)d;
+        NSMutableArray<id<MTLFunction>> *parts = [NSMutableArray new];
+        for (MTL4FunctionDescriptor *one in s.functionDescriptors) {
+            id<MTLFunction> f = m4_function(one, error);
+            if (!f) return nil;
+            [parts addObject:f];
+        }
+        if (!parts.count || !s.functionGraph) {
+            if (error) *error = m4c_error(@"a stitched function without a graph or functions");
+            return nil;
+        }
+        MTLStitchedLibraryDescriptor *sd = [MTLStitchedLibraryDescriptor new];
+        sd.functionGraphs = @[ s.functionGraph ];
+        sd.functions = parts;
+        return [[parts.firstObject.device newLibraryWithStitchedDescriptor:sd error:error] newFunctionWithName:s.functionGraph.functionName];
+    }
     if (!IS(d, MTL4LibraryFunctionDescriptor)) {
         if (error) *error = m4c_error([NSString stringWithFormat:@"%@ functions are not supported", NSStringFromClass(d.class)]);
         return nil;

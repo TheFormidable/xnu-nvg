@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* NVGMetal, Metal 4 (docs/METAL4.md): the switch, the address and resource ID tables, the command allocator and the
  * argument table. Queues, command buffers and encoders are in NVGMTLMetal4Commands.m, the compiler in
- * NVGMTLMetal4Compiler.m. supportsFamily:Metal4 is not announced yet. */
+ * NVGMTLMetal4Compiler.m. On by default on macOS 26, with supportsFamily:Metal4; NVG_METAL4=0 (environment, or a line
+ * in /Users/Shared/xnu-nvg/env.txt, which also reaches WindowServer) takes both away. */
 #import "NVGMTLInternal.h"
 #import "NVGMTLMetal4.h"
 #import <os/lock.h>
@@ -14,8 +15,9 @@ BOOL NVGMTLMetal4Enabled(void)
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         const char *e = getenv("NVG_METAL4");
-        on = e && !strcmp(e, "1") && NSClassFromString(@"MTL4ComputePipelineDescriptor") != nil;
-        if (on) NVGMTLLog("Metal 4: on (NVG_METAL4=1)");
+        const BOOL has = NSClassFromString(@"MTL4ComputePipelineDescriptor") != nil;   /* macOS 26 or later */
+        on = has && !(e && !strcmp(e, "0"));
+        if (has) NVGMTLLog("Metal 4: %s", on ? "on" : "off (NVG_METAL4=0)");
     });
     return on;
 }

@@ -6,6 +6,7 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 
 ## 2026-12-28
 
+- Metal 4 activado por defecto y anunciado (macOS 26), con mapas de color lógicos, despacho indirecto de hilos y funciones cosidas; `xnvg ajustes metal4 no` lo apaga. Sondas 44/44 en la tarjeta, sin instalar; el escritorio, sin probar hasta el próximo paquete.
 - Smooth Motion activado por defecto: validado por Isaac en Minecraft (macOS 26.7.5, `cand2`).
 - macOS 26.7.5 con `cand2`: arranque limpio; HDR en Ajustes > Pantallas funciona; sonido, Ajedrez y Mapas bien; menú del Dock 12/12 en 30 a 121 ms.
 - Limpieza de la documentación: PENDIENTES rehecho con solo lo abierto; corregidos README, INSTALAR, K1-PLAN, B1-B4, NOTAS-v0.1.0, METAL4, GL y audio; fuera las filas cerradas de AUDITORIA-REFERENCIA y las instrucciones de arranques viejos (`k1-results/*-prep`, en git).

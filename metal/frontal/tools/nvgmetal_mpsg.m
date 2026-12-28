@@ -112,7 +112,6 @@ static BOOL metal4(id<MTLDevice> dev, NSURL *package, const float *in, const flo
 
 int main(int argc, char **argv)
 {
-    setenv("NVG_METAL4", "1", 1);
     @autoreleasepool {
         id<MTLDevice> dev = nil;
         if (argc > 1) {

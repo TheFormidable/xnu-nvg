@@ -35,7 +35,6 @@ static BOOL reached(id<MTLSharedEvent> e, uint64_t v) { return [e waitUntilSigna
 
 int main(int argc, char **argv)
 {
-    setenv("NVG_METAL4", "1", 1);
     @autoreleasepool {
         id<MTLDevice> dev = nil;
         if (argc > 1) {

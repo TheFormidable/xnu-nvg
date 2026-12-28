@@ -13,9 +13,9 @@ echo 'metal4_pruebas' > "$lock/owner"
 [ $# -gt 0 ] || set -- metal4 metal4x metal4rt tensor metal4fx mpsg
 for p in "$@"; do
   log=$OUT/probe-$p.log
-  NVG_METAL4=1 NVGMETAL_RAYTRACING=1 perl -e 'alarm 120; exec @ARGV' "$OUT/nvgmetal_$p" "$OUT/NVGMetal.bundle" > "$log" 2>&1
+  NVGMETAL_RAYTRACING=1 perl -e 'alarm 120; exec @ARGV' "$OUT/nvgmetal_$p" "$OUT/NVGMetal.bundle" > "$log" 2>&1
   rc=$?
   echo "== $p (rc=$rc)"
-  grep -E 'section [^ ]+ FAIL|^NVGMETAL_[A-Z0-9]+ (PASS|FAIL)|Xid|^256x256x256|^temporal:|^framegen:|^mpsg|^apple |^depth [0-9]|^color-map|^indirect-threads' "$log"
+  grep -E 'section [^ ]+ FAIL|^NVGMETAL_[A-Z0-9]+ (PASS|FAIL)|Xid|^256x256x256|^temporal:|^framegen:|^mpsg|^apple |^depth [0-9]|^color-map|^indirect-threads|^stitched' "$log"
   grep -m3 -E 'not done|command buffer:|refus' "$log" | cut -c1-200
 done
