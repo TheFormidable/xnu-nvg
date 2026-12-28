@@ -362,7 +362,7 @@ int nvg_frontal_recover(struct nvg_frontal *f, char *why, size_t why_len)
 
 int nvg_frontal_park(struct nvg_frontal *f)
 {
-    if (!f || !f->device || f->ngx) return -1;
+    if (!f || !f->device || (f->ngx && nvg_ngx_started(f->ngx))) return -1;   /* NGX only loaded: it starts on the reopened device */
     if (f->s3) { nvg_s3_ctx_destroy(f->s3); f->s3 = NULL; }
     nvg_device_destroy(f->device);
     f->device = NULL;

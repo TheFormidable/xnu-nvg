@@ -558,9 +558,10 @@ static void nvg_crash_log(void)
     /* Lazy device: the driver charges every VkDevice its own channel and context memory on the card (20-dic: ~41 MiB, 28
      * of it under no process), and every UI process opens an MTLDevice, most never to draw. What the device answers is
      * kept (_caps) and the device itself is made again with the first work (-core). Not for WindowServer (the desktop's
-     * own device stays as it is), nor with NGX on it (its features live on the device). NVG_LAZY_DEVICE=0 turns it off. */
+     * own device stays as it is). A process with MetalFX loaded parks too: NGX is only loaded then, and starts on the
+     * reopened device at the first DLSS use (-ngx). NVG_LAZY_DEVICE=0 turns it off. */
     const char *lz = getenv("NVG_LAZY_DEVICE");
-    const BOOL lazy = !(lz && lz[0] == '0') && strcmp(getprogname(), "WindowServer") && !_f.ngx;
+    const BOOL lazy = !(lz && lz[0] == '0') && strcmp(getprogname(), "WindowServer");
     if (lazy && !nvg_frontal_park(&_f)) {
         NVGMTLLog("device parked for %s: the Vulkan device is made with the first GPU work", getprogname());
     } else if (![self attachCore:why length:sizeof why]) {
@@ -619,6 +620,12 @@ static void nvg_crash_log(void)
         } else {
             d = atomic_load(&_core);
             NVGMTLLog("lazy device opened for %s in %llu ms", getprogname(), (unsigned long long)((clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1000000));
+            /* who asked for the device first: what is left opening it without drawing shows here */
+            void *pc[5];
+            const int k = backtrace(pc, 5);
+            char **sym = backtrace_symbols(pc, k);
+            for (int i = 1; sym && i < k; i++) NVGMTLLog("lazy device opener %d: %s", i, sym[i]);
+            free(sym);
             if (_appCache) NVGMTLRecipesStart(self, _f.shader);
         }
     }
@@ -740,7 +747,11 @@ static void nvg_crash_log(void)
 - (BOOL)graphicsLayoutMeasured { return _f.graphics_layout != 0; }
 - (void *)runtime { return _f.runtime; }
 - (BOOL)nvgOffersDLSS { return nvg_frontal_ngx_offered(&_f) != 0; }
-- (struct nvg_ngx *)ngx { return nvg_frontal_ngx(&_f); }   /* the first call starts NGX */
+- (struct nvg_ngx *)ngx
+{
+    if (!nvg_frontal_ngx_offered(&_f) || !self.core) return NULL;   /* NGX lives on the device: a parked one opens first */
+    return nvg_frontal_ngx(&_f);                                    /* the first call starts NGX */
+}
 - (const struct nvg_sc_id *)pipelineCacheIdentity { return _hasCacheId ? &_cacheId : NULL; }
 
 /* ---- identity and limits ----------------------------------------------------------------------------------------- */
