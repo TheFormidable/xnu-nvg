@@ -20,6 +20,11 @@ id NVGMTL4Object(NVGMTL4Kind kind, uint64_t resourceID);
  * itself when it is not one of Metal 4's. nil, with *why, when it cannot be had */
 MTLAccelerationStructureDescriptor *NVGMTL4ASDescriptor(id<MTLDevice> device, MTLAccelerationStructureDescriptor *d, NSString **why);
 
+/* Metal 4's binary functions are linked like any other (the Metal 3 path compiles nothing ahead): the MTLFunction
+ * behind one, and the name it was given (nil: none) */
+NSArray<id<MTLFunction>> *NVGMTL4BinaryUnderlying(NSArray *binaryFunctions);
+NSString *NVGMTL4BinaryName(id<MTLFunction> function);
+
 #define NVGMTL4_BUFFERS 31
 #define NVGMTL4_TEXTURES 128
 #define NVGMTL4_SAMPLERS 16

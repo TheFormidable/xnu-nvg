@@ -3,6 +3,7 @@
  * pipeline path (the same AIR -> NVVM -> NVIDIA compiler). */
 #import "NVGMTLInternal.h"
 #import "NVGMTLMetal4.h"
+#import <objc/runtime.h>
 
 
 static NSError *m4c_error(NSString *what)
@@ -31,6 +32,36 @@ static id<MTLFunction> m4_function(MTL4FunctionDescriptor *d, NSError **error)
     f.specializedName = special.specializedName;
     f.constantValues = special.constantValues;
     return [l.library newFunctionWithDescriptor:f error:error];
+}
+
+static char kBinaryName;
+
+API_AVAILABLE(macos(26.0))
+@interface NVGMTL4BinaryFunction : NSObject <MTL4BinaryFunction>
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic) MTLFunctionType functionType;
+@property (nonatomic, strong) id<MTLFunction> function;
+@end
+@implementation NVGMTL4BinaryFunction
+@end
+
+NSArray<id<MTLFunction>> *NVGMTL4BinaryUnderlying(NSArray *binaryFunctions)
+{
+    NSMutableArray<id<MTLFunction>> *fs = [NSMutableArray new];
+    if (@available(macOS 26.0, *))
+        for (id b in binaryFunctions)
+            if ([b isKindOfClass:[NVGMTL4BinaryFunction class]]) [fs addObject:((NVGMTL4BinaryFunction *)b).function];
+    return fs;
+}
+NSString *NVGMTL4BinaryName(id<MTLFunction> function) { return function ? objc_getAssociatedObject(function, &kBinaryName) : nil; }
+
+/* the pipeline's linked functions with the binary ones after them */
+static MTLLinkedFunctions *m4_with_binaries(MTLLinkedFunctions *linked, NSArray *binaries)
+{
+    if (!binaries.count) return linked;
+    MTLLinkedFunctions *l = linked ? [linked copy] : [MTLLinkedFunctions linkedFunctions];
+    l.binaryFunctions = NVGMTL4BinaryUnderlying(binaries);
+    return l;
 }
 
 /* NO: a linked function could not be made (error set). nil *out: none asked for */
@@ -111,6 +142,10 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
                                                  compilerTaskOptions:(MTL4CompilerTaskOptions *)o error:(NSError **)error
 {
     (void)o;
+    return [self compute:d binaries:nil error:error];
+}
+- (id<MTLComputePipelineState>)compute:(MTL4ComputePipelineDescriptor *)d binaries:(NSArray *)binaries error:(NSError **)error
+{
     id<MTLFunction> f = m4_function(d.computeFunctionDescriptor, error);
     if (!f) return nil;
     MTLComputePipelineDescriptor *p = [MTLComputePipelineDescriptor new];
@@ -122,6 +157,7 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
     p.supportIndirectCommandBuffers = d.supportIndirectCommandBuffers == MTL4IndirectCommandBufferSupportStateEnabled;
     MTLLinkedFunctions *linked = nil;
     if (!m4_linked(d.staticLinkingDescriptor, &linked, error)) return nil;
+    linked = m4_with_binaries(linked, binaries);
     if (linked) p.linkedFunctions = linked;
     return [_device newComputePipelineStateWithDescriptor:p options:MTLPipelineOptionNone reflection:NULL error:error];
 }
@@ -129,14 +165,19 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
                                             dynamicLinkingDescriptor:(MTL4PipelineStageDynamicLinkingDescriptor *)link
                                                  compilerTaskOptions:(MTL4CompilerTaskOptions *)o error:(NSError **)error
 {
-    if (link.binaryLinkedFunctions.count) { if (error) *error = m4c_error(@"binary functions are not supported"); return nil; }
-    return [self newComputePipelineStateWithDescriptor:d compilerTaskOptions:o error:error];
+    (void)o;
+    return [self compute:d binaries:link.binaryLinkedFunctions error:error];
 }
 
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTL4PipelineDescriptor *)desc
                                                compilerTaskOptions:(MTL4CompilerTaskOptions *)o error:(NSError **)error
 {
     (void)o;
+    return [self render:desc vertexBinaries:nil fragmentBinaries:nil error:error];
+}
+- (id<MTLRenderPipelineState>)render:(MTL4PipelineDescriptor *)desc vertexBinaries:(NSArray *)vb
+                    fragmentBinaries:(NSArray *)fb error:(NSError **)error
+{
     NSError *e = nil;
     MTLLinkedFunctions *fragmentLinked = nil, *vertexLinked = nil;
     if (IS(desc, MTL4RenderPipelineDescriptor)) {
@@ -147,6 +188,8 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
         p.fragmentFunction = m4_function(d.fragmentFunctionDescriptor, &e);
         if (e || !m4_linked(d.vertexStaticLinkingDescriptor, &vertexLinked, &e) ||
             !m4_linked(d.fragmentStaticLinkingDescriptor, &fragmentLinked, &e)) { if (error) *error = e; return nil; }
+        vertexLinked = m4_with_binaries(vertexLinked, vb);
+        fragmentLinked = m4_with_binaries(fragmentLinked, fb);
         if (vertexLinked) p.vertexLinkedFunctions = vertexLinked;
         if (fragmentLinked) p.fragmentLinkedFunctions = fragmentLinked;
         p.vertexDescriptor = d.vertexDescriptor;
@@ -202,11 +245,14 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
                                           dynamicLinkingDescriptor:(MTL4RenderPipelineDynamicLinkingDescriptor *)link
                                                compilerTaskOptions:(MTL4CompilerTaskOptions *)o error:(NSError **)error
 {
-    if (link.vertexLinkingDescriptor.binaryLinkedFunctions.count || link.fragmentLinkingDescriptor.binaryLinkedFunctions.count) {
-        if (error) *error = m4c_error(@"binary functions are not supported");
+    (void)o;
+    if (link.tileLinkingDescriptor.binaryLinkedFunctions.count || link.objectLinkingDescriptor.binaryLinkedFunctions.count ||
+        link.meshLinkingDescriptor.binaryLinkedFunctions.count) {
+        if (error) *error = m4c_error(@"binary functions of tile, object and mesh stages are not supported");
         return nil;
     }
-    return [self newRenderPipelineStateWithDescriptor:d compilerTaskOptions:o error:error];
+    return [self render:d vertexBinaries:link.vertexLinkingDescriptor.binaryLinkedFunctions
+       fragmentBinaries:link.fragmentLinkingDescriptor.binaryLinkedFunctions error:error];
 }
 /* specialization reuses compiled code; a full build from the specialized descriptor gives the same pipeline */
 - (id<MTLRenderPipelineState>)newRenderPipelineStateBySpecializationWithDescriptor:(MTL4PipelineDescriptor *)d
@@ -219,9 +265,15 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
 - (id<MTL4BinaryFunction>)newBinaryFunctionWithDescriptor:(MTL4BinaryFunctionDescriptor *)d
                                       compilerTaskOptions:(MTL4CompilerTaskOptions *)o error:(NSError **)error
 {
-    (void)d; (void)o;
-    if (error) *error = m4c_error(@"binary functions are not supported");
-    return nil;
+    (void)o;
+    id<MTLFunction> f = m4_function(d.functionDescriptor, error);
+    if (!f) return nil;
+    NVGMTL4BinaryFunction *b = [NVGMTL4BinaryFunction new];
+    b.name = d.name ?: f.name;
+    b.functionType = f.functionType;
+    b.function = f;
+    objc_setAssociatedObject(f, &kBinaryName, b.name, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return b;
 }
 - (id<MTL4MachineLearningPipelineState>)newMachineLearningPipelineStateWithDescriptor:(MTL4MachineLearningPipelineDescriptor *)d
                                                                                error:(NSError **)error
