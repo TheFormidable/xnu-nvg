@@ -126,6 +126,9 @@ colecciones $B
 # "vuelta" must boot what booted before: k1_usb turns a Tahoe-only SimpleHDA on, so its state from before is kept
 SH_B=$HOME/xnu-nvg-work/simplehda.antes; C=$V/EFI/OC/config.plist
 if [ $N = $NUEVO ] && [ ! -f "$SH_B" ]; then kext_on "$C" SimpleHDA.kext > "$SH_B"; fi
+# the same package as the one booted (adding or removing hdr/hidpi): nothing new to watch, the fan helper stays on
+MISMO=; u=$(dwarfdump --uuid $B/nvga/NVGAccelerator.kext/Contents/MacOS/NVGAccelerator 2>/dev/null | awk '{print $2; exit}')
+[ -n "$u" ] && kextstat -l -b com.theformidable.xnu-nvg.NVGAccelerator 2>/dev/null | grep -q "$u" && MISMO=1
 echo "Instalando $N. No lo cortes."
 sudo tools/tanda_final.sh instalar $B || die "tanda_final"
 AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda"); [ -d $B/hda ] && AU=(--hda "$B/hda")
@@ -206,7 +209,7 @@ fi
 # it keep running until this restart. The tanda turns it on again. "vuelta" leaves it on for the next boot.
 FAN=org.nvmetrics.nvg.fan
 if [ -f /Library/LaunchDaemons/$FAN.plist ]; then
-  if [ $N = $NUEVO ]; then
+  if [ $N = $NUEVO ] && [ -z "$MISMO" ]; then
     sudo launchctl disable system/$FAN && echo "  Ayudante de ventiladores: parado tras el reinicio; lo reactiva la tanda (lánzala al arrancar)." \
       || echo "  OJO: no pude desactivar el ayudante de ventiladores ($FAN)"
   else
