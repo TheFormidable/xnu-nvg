@@ -16,6 +16,10 @@ void NVGMTL4NoteID(NVGMTL4Kind kind, id object, uint64_t resourceID);
 id<MTLBuffer> NVGMTL4Buffer(uint64_t address, NSUInteger *offset);   /* nil: no live buffer holds the address */
 id NVGMTL4Object(NVGMTL4Kind kind, uint64_t resourceID);
 
+/* Metal 4's acceleration structure descriptors name buffers by address: the same descriptor in Metal 3's classes, or d
+ * itself when it is not one of Metal 4's. nil, with *why, when it cannot be had */
+MTLAccelerationStructureDescriptor *NVGMTL4ASDescriptor(id<MTLDevice> device, MTLAccelerationStructureDescriptor *d, NSString **why);
+
 #define NVGMTL4_BUFFERS 31
 #define NVGMTL4_TEXTURES 128
 #define NVGMTL4_SAMPLERS 16

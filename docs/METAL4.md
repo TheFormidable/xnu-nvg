@@ -22,13 +22,17 @@ antes que la señal de otra cola no bloquea.
 
 ## No hecho (el command buffer acaba en error)
 
-Construcción de estructuras de aceleración desde el encoder Metal 4, codificador de machine learning, funciones binarias,
+Codificador de machine learning, funciones binarias,
 `dispatchThreadsWithIndirectBuffer`, mapas de color lógicos, imageblocks en cómputo. Mapeos dispersos: no existen
 tampoco en la ruta Metal 3.
 
+## Ray tracing (28-dic)
+
+Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Sin movimiento ni datos por primitiva, igual que Metal 3. Compila; sin probar en la GPU (`tools/nvgmetal_metal4rt`).
+
 ## Falta
 
-1. Antes de anunciar `FAMILY_METAL4`: construir estructuras de aceleración desde los descriptores MTL4 y lo demás que hoy se rechaza. De ML solo están los tensores en shaders (abajo).
+1. Antes de anunciar `FAMILY_METAL4`: lo que hoy se rechaza. De ML solo están los tensores en shaders (abajo).
 2. MetalFX de Metal 4 y Frame Generation de macOS 26 sobre el puente DLSS.
 
 ## IA de Metal 4: redes dentro de shaders (27-dic)
