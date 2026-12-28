@@ -38,11 +38,15 @@ Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indir
 
 ## MetalFX de Metal 4 (28-dic)
 
-Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté validado, el de ruido) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. `+supportsMetal4FX:` del temporal contesta sí con Metal 4 activado. El espacial de Apple no se crea aquí (`supportsMetal4FX` 0; se supone que exige la familia Metal4, que no se anuncia: `tools/nvgmetal_metal4fx` lo comprueba reclamándola solo en su proceso). Compila; sin probar en la GPU.
+Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté validado, el de ruido) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. `+supportsMetal4FX:` del temporal contesta sí con Metal 4 activado. El espacial de Apple no se crea aquí (`supportsMetal4FX` 0: exige la familia Metal4, que no se anuncia; reclamándola solo en el proceso de la sonda, Apple lo crea y escala bien). Temporal DLSS por Metal 4: `nvgmetal_metal4fx` PASS en la GPU (28-dic).
 
 ## Depth bounds (28-dic)
 
-`setDepthTestMinBound:maxBound:` (también en el encoder de Metal 3) es `vkCmdSetDepthBounds` con la función `depthBounds` de la tarjeta; [0, 1] apaga la prueba. Compila; sin probar en la GPU.
+`setDepthTestMinBound:maxBound:` (también en el encoder de Metal 3) es `vkCmdSetDepthBounds` con la función `depthBounds` de la tarjeta; [0, 1] apaga la prueba. Probado en la GPU (`nvgmetal_metal4x` 4/4, 28-dic).
+
+## Frame Generation por MetalFX (28-dic)
+
+`MTLFXFrameInterpolator` y `MTL4FXFrameInterpolator` sobre el interpolador DLSS de `NVGMTLFrameGen.m`. Sin validar en la tarjeta: solo se engancha con `NVGMETAL_MFX_PROBE=1` (lo pone `nvgmetal_metal4fx`). Una textura de interfaz solo se usa si el color ya la contiene. Compila; sin probar en la GPU.
 
 ## Pruebas en la GPU
 
@@ -51,7 +55,7 @@ Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté valida
 ## Falta
 
 1. Antes de anunciar `FAMILY_METAL4`: lo que hoy se rechaza. De ML solo están los tensores en shaders (abajo).
-2. Frame Generation de macOS 26 sobre el puente DLSS.
+2. Validar Frame Generation en la GPU y encenderlo.
 
 ## IA de Metal 4: redes dentro de shaders (27-dic)
 
@@ -59,4 +63,5 @@ Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté valida
 - NVGMetal (`NVGMTLTensor.m`): `MTLTensor` sobre un búfer; se enlaza por `MTL4ArgumentTable`.
 - Prueba en la GPU: `tools/nvgmetal_tensor`. Comprobado en la nube: el compilador de NVIDIA acepta los shaders traducidos; `nvgmetal_tensor` PASS 6/6 en la RTX 5050 (28-dic, bundle sin instalar).
 - Tensor cores (28-dic, `nvgmetal_tensor` PASS 10/10 en la RTX 5050, bundle sin instalar; 256×256×256 `half`: 0,72 ms con ellos, 6,39 ms con bucles): `matmul2d` compartido por simdgroups enteros, con A y B `half` en memoria de dispositivo, sin transponer y con m, n y k múltiplos de 16, usa las matrices cooperativas de NVIDIA (`HMMA`, comprobado al desensamblar), acumulando en `float`. El resto sigue con bucles.
-- Falta: `convolution2d`, tensores en `threadgroup`, redes completas (codificador ML, `.mtlpackage`: es un grafo MPSGraph, sin demostrar que cargue) y CUDA no (exigiría un conversor propio).
+- Redes completas (codificador ML): un `.mtlpackage` es un grafo MPSGraph. MPSGraph lo carga (en la CPU) y da nombres y formas de entradas y salidas por métodos privados (`inputNamesForFunction:`, `getInputShapes`; `feedTensors` sale vacío, de ahí el «0 entradas» de antes). Sería viable: `newLibraryWithURL:` del paquete, pipeline ML sobre `MPSGraphExecutable` y su codificación en el command buffer interior. Falta probar en la GPU que MPSGraph corre aquí y no hace commit por su cuenta (`tools/nvgmetal_mpsg`). Los modelos con LSTM los rechaza el propio `metal-package-builder` de Apple.
+- CUDA no (exigiría un conversor propio).

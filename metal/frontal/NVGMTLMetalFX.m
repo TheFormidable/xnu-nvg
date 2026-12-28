@@ -16,6 +16,7 @@
 #import "NVGMTLInternal.h"
 #import "NVGMTLTextures.h"
 #import "NVGMTLMetal4.h"
+#import "NVGMetalDLSS.h"
 #import <MetalFX/MetalFX.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -434,6 +435,114 @@ static void install_denoised(void)
     NVGMTLLog("MetalFX: denoised scaler factory routed through NVGMetal (DLSS Ray Reconstruction when validated)");
 }
 
+/* ==== the frame interpolator (macOS 26) =============================================================================== */
+/* MTLFXFrameInterpolator and MTL4FXFrameInterpolator -> DLSS Frame Generation, over NVGMTLFrameGen.m's interpolator
+ * (the property names and units are MetalFX's). Not validated on the card (nvg_mfx.h, H5 and H6): nothing is hooked
+ * unless NVGMETAL_MFX_PROBE=1. A UI texture is used only when the colour already holds it: DLSS-G composes none. */
+@interface NVGMTLFXInterpolator : NSObject {
+    id<NVGFrameInterpolator> _fg;
+    NVGMTLDevice *_dev;
+}
+@property (readwrite, nonatomic, retain) id<MTLTexture> colorTexture, prevColorTexture, depthTexture, motionTexture, outputTexture, uiTexture;
+@property (readwrite, nonatomic) float motionVectorScaleX, motionVectorScaleY, jitterOffsetX, jitterOffsetY, deltaTime,
+    nearPlane, farPlane, fieldOfView, aspectRatio;
+@property (readwrite, nonatomic) BOOL shouldResetHistory;
+@property (readwrite, nonatomic, getter=isDepthReversed) BOOL depthReversed;
+@property (readwrite, nonatomic, getter=isUITextureComposited, setter=setIsUITextureComposited:) BOOL uiTextureComposited;
+@property (readwrite, nonatomic, retain) id<MTLFence> fence;
+@property (readonly, nonatomic) MTLPixelFormat colorTextureFormat, depthTextureFormat, motionTextureFormat, outputTextureFormat, uiTextureFormat;
+@property (readonly, nonatomic) NSUInteger inputWidth, inputHeight, outputWidth, outputHeight;
+@end
+
+@implementation NVGMTLFXInterpolator
+@synthesize colorTexture, prevColorTexture, depthTexture, motionTexture, outputTexture, uiTexture = _ui, motionVectorScaleX,
+            motionVectorScaleY, jitterOffsetX, jitterOffsetY, deltaTime, nearPlane, farPlane, fieldOfView, aspectRatio,
+            shouldResetHistory, depthReversed, uiTextureComposited, fence, colorTextureFormat, depthTextureFormat,
+            motionTextureFormat, outputTextureFormat, uiTextureFormat, inputWidth, inputHeight, outputWidth, outputHeight;
+- (void)setUITexture:(id<MTLTexture>)t { _ui = t; }
+- (instancetype)initWithDevice:(NVGMTLDevice *)dev descriptor:(id)d interpolator:(id<NVGFrameInterpolator>)fg
+{
+    if (!(self = [super init])) return nil;
+    _dev = dev; _fg = fg;
+    colorTextureFormat = get_u(d, "colorTextureFormat"); depthTextureFormat = get_u(d, "depthTextureFormat");
+    motionTextureFormat = get_u(d, "motionTextureFormat"); outputTextureFormat = get_u(d, "outputTextureFormat");
+    uiTextureFormat = get_u(d, "uiTextureFormat");
+    inputWidth = get_u(d, "inputWidth"); inputHeight = get_u(d, "inputHeight");
+    outputWidth = get_u(d, "outputWidth"); outputHeight = get_u(d, "outputHeight");
+    motionVectorScaleX = motionVectorScaleY = 1.0f; depthReversed = YES;
+    nearPlane = 0.1f; farPlane = 1000.0f; fieldOfView = 60.0f; aspectRatio = (float)outputWidth / (float)outputHeight;
+    return self;
+}
+- (id<MTLDevice>)device { return _dev; }
+- (MTLTextureUsage)colorTextureUsage { return MTLTextureUsageShaderRead; }
+- (MTLTextureUsage)depthTextureUsage { return MTLTextureUsageShaderRead; }
+- (MTLTextureUsage)motionTextureUsage { return MTLTextureUsageShaderRead; }
+- (MTLTextureUsage)uiTextureUsage { return MTLTextureUsageShaderRead; }
+- (MTLTextureUsage)outputTextureUsage { return MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite; }
+- (void)encodeToCommandBuffer:(id<MTLCommandBuffer>)commandBuffer
+{
+    commandBuffer = NVGMTL4InnerCommandBuffer(commandBuffer) ?: commandBuffer;   /* MTL4FXFrameInterpolator's */
+    if (_ui && !uiTextureComposited) note("frame interpolator", "a UI texture the colour does not hold is not composed");
+    _fg.colorTexture = colorTexture; _fg.prevColorTexture = prevColorTexture; _fg.depthTexture = depthTexture;
+    _fg.motionTexture = motionTexture; _fg.outputTexture = outputTexture; _fg.uiTexture = uiTextureComposited ? _ui : nil;
+    _fg.motionVectorScaleX = motionVectorScaleX; _fg.motionVectorScaleY = motionVectorScaleY;
+    _fg.jitterOffsetX = jitterOffsetX; _fg.jitterOffsetY = jitterOffsetY; _fg.nearPlane = nearPlane; _fg.farPlane = farPlane;
+    _fg.fieldOfView = fieldOfView; _fg.aspectRatio = aspectRatio; _fg.depthReversed = depthReversed;
+    _fg.shouldResetHistory = shouldResetHistory;
+    [_fg encodeToCommandBuffer:commandBuffer];
+    shouldResetHistory = NO;
+}
+@end
+
+static factory_fn orig_fg_new;
+static factory4_fn orig_fg_new4;
+static BOOL (*orig_fg_supports)(id, SEL, id);
+static BOOL (*orig_fg_supports4)(id, SEL, id);
+
+static BOOL fg_ready(id device)
+{
+    char why[256];
+    return our_ready(device, why, sizeof why) && [(id<NVGMetalDLSSDevice>)device nvg_maxGeneratedFrames] > 0;
+}
+static id fg_make(id d, id device) __attribute__((ns_returns_retained));
+static id fg_make(id d, id device)
+{
+    if (!fg_ready(device)) return nil;
+    id<NVGFrameInterpolator> fg = [(id<NVGMetalDLSSDevice>)device nvg_newFrameInterpolatorWithWidth:get_u(d, "outputWidth")
+        height:get_u(d, "outputHeight") inputWidth:get_u(d, "inputWidth") inputHeight:get_u(d, "inputHeight")];
+    if (!fg) return nil;
+    NVGMTLLog("MetalFX: frame interpolator served by DLSS Frame Generation (probe)");
+    return [[NVGMTLFXInterpolator alloc] initWithDevice:device descriptor:d interpolator:fg];
+}
+static id hook_fg_new(id self, SEL sel, id device) __attribute__((ns_returns_retained));
+static id hook_fg_new(id self, SEL sel, id device) { return fg_make(self, device) ?: orig_fg_new(self, sel, device); }
+static id hook_fg_new4(id self, SEL sel, id device, id compiler) __attribute__((ns_returns_retained));
+static id hook_fg_new4(id self, SEL sel, id device, id compiler) { return fg_make(self, device) ?: orig_fg_new4(self, sel, device, compiler); }
+static BOOL hook_fg_supports(id self, SEL sel, id device) { return fg_ready(device) || orig_fg_supports(self, sel, device); }
+static BOOL hook_fg_supports4(id self, SEL sel, id device)
+{
+    return (NVGMTLMetal4Enabled() && fg_ready(device)) || orig_fg_supports4(self, sel, device);
+}
+static void install_interpolator(void)
+{
+    Class c = NSClassFromString(@"MTLFXFrameInterpolatorDescriptor");
+    if (!c || !probe_mode()) return;
+    Method mn = class_getInstanceMethod(c, sel_registerName("newFrameInterpolatorWithDevice:"));
+    Method m4 = class_getInstanceMethod(c, sel_registerName("newFrameInterpolatorWithDevice:compiler:"));
+    Method ms = class_getClassMethod(c, sel_registerName("supportsDevice:"));
+    Method s4 = class_getClassMethod(c, sel_registerName("supportsMetal4FX:"));
+    if (!mn || !ms) { NVGMTLLog("MetalFX: MTLFXFrameInterpolatorDescriptor without factory or supportsDevice: (left alone)"); return; }
+    for (NSString *name in @[ @"MTLFXFrameInterpolator", @"MTL4FXFrameInterpolator" ]) {
+        Protocol *p = NSProtocolFromString(name);
+        if (p) class_addProtocol([NVGMTLFXInterpolator class], p);
+    }
+    orig_fg_new = (factory_fn)(void *)method_setImplementation(mn, (IMP)hook_fg_new);
+    if (m4) orig_fg_new4 = (factory4_fn)(void *)method_setImplementation(m4, (IMP)hook_fg_new4);
+    orig_fg_supports = (BOOL (*)(id, SEL, id))(void *)method_setImplementation(ms, (IMP)hook_fg_supports);
+    if (s4) orig_fg_supports4 = (BOOL (*)(id, SEL, id))(void *)method_setImplementation(s4, (IMP)hook_fg_supports4);
+    NVGMTLLog("MetalFX: frame interpolator factory routed through NVGMetal (probe: DLSS Frame Generation)");
+}
+
 static _Atomic int installed;
 static void install_now(void)
 {
@@ -458,6 +567,7 @@ static void install_now(void)
     }
     NVGMTLLog("MetalFX: temporal scaler factory routed through NVGMetal (DLSS for NVGMetal devices when ready)");
     install_denoised();
+    install_interpolator();
 }
 static void image_added(const struct mach_header *mh, intptr_t slide)
 {

@@ -10,11 +10,11 @@ lock=$OUT/../../.gpu-lock
 until mkdir "$lock" 2>/dev/null; do echo "GPU ocupada: $(cat "$lock/owner" 2>/dev/null)"; sleep 5; done
 trap 'rm -rf "$lock"' EXIT
 echo 'metal4_pruebas' > "$lock/owner"
-for p in ${@:-metal4 metal4x metal4rt tensor metal4fx}; do
+for p in ${@:-metal4 metal4x metal4rt tensor metal4fx mpsg}; do
   log=$OUT/probe-$p.log
   NVG_METAL4=1 NVGMETAL_RAYTRACING=1 perl -e 'alarm 120; exec @ARGV' "$OUT/nvgmetal_$p" "$OUT/NVGMetal.bundle" > "$log" 2>&1
   rc=$?
   echo "== $p (rc=$rc)"
-  grep -E 'section [^ ]+ FAIL|^NVGMETAL_[A-Z0-9]+ (PASS|FAIL)|Xid|^256x256x256|^temporal:|^apple |^depth [0-9]' "$log"
+  grep -E 'section [^ ]+ FAIL|^NVGMETAL_[A-Z0-9]+ (PASS|FAIL)|Xid|^256x256x256|^temporal:|^framegen:|^mpsg|^apple |^depth [0-9]' "$log"
   grep -m3 -E 'not done|command buffer:|refus' "$log" | cut -c1-200
 done
