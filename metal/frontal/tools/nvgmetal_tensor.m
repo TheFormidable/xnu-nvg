@@ -30,13 +30,13 @@ static NSString *const source =
     "kernel void elem(tf a [[buffer(0)]], tf b [[buffer(1)]], device int *e [[buffer(2)]], uint2 p [[thread_position_in_grid]]) {\n"
     "  e[0] = a.get_extent(0); e[1] = a.get_extent(1); b[p.x, p.y] = a[p.x, p.y] * 2.0f; }\n"
     "kernel void mm(tf a [[buffer(0)]], tf b [[buffer(1)]], tf c [[buffer(2)]]) {\n"
-    "  constexpr auto d = matmul2d_descriptor(8, 8, 8);\n"
+    "  constexpr auto d = matmul2d_descriptor(16, 16, 16);\n"
     "  matmul2d<d, execution_thread> op; op.run(a, b, c); }\n"
     "kernel void mm_group(th a [[buffer(0)]], th b [[buffer(1)]], th c [[buffer(2)]]) {\n"
-    "  constexpr auto d = matmul2d_descriptor(8, 8, 8);\n"
+    "  constexpr auto d = matmul2d_descriptor(16, 16, 16);\n"
     "  matmul2d<d, execution_simdgroup> op; op.run(a, b, c); }\n"
     "kernel void mm_tt(tf a [[buffer(0)]], tf b [[buffer(1)]], tf c [[buffer(2)]]) {\n"
-    "  constexpr auto d = matmul2d_descriptor(8, 8, 8, true, true, false, matmul2d_descriptor::mode::multiply_accumulate);\n"
+    "  constexpr auto d = matmul2d_descriptor(16, 16, 16, true, true, false, matmul2d_descriptor::mode::multiply_accumulate);\n"
     "  matmul2d<d, execution_thread> op; op.run(a, b, c); }\n"
     "kernel void inl(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n"
     "  float m[16]; for (int k = 0; k < 16; k++) m[k] = float(k + i);\n"
@@ -100,22 +100,22 @@ int main(int argc, char **argv)
         check("pipelines", q && ps.count == 5);
         if (!q || ps.count != 5) return 1;
 
-        /* A = 8x8 (M x K), B = 8x8 (K x N), row by row */
-        float ref[64] = { 0 }, A[64], B[64];
-        for (int i = 0; i < 64; i++) { A[i] = (i % 5) - 1; B[i] = (i % 7) - 2; }
-        for (int r = 0; r < 8; r++)
-            for (int c = 0; c < 8; c++)
-                for (int k = 0; k < 8; k++) ref[r * 8 + c] += A[r * 8 + k] * B[k * 8 + c];
+        /* A = 16x16 (M x K), B = 16x16 (K x N); Apple takes K, and M or N, in multiples of 16, row by row */
+        float ref[256] = { 0 }, A[256], B[256];
+        for (int i = 0; i < 256; i++) { A[i] = (i % 5) - 1; B[i] = (i % 7) - 2; }
+        for (int r = 0; r < 16; r++)
+            for (int c = 0; c < 16; c++)
+                for (int k = 0; k < 16; k++) ref[r * 16 + c] += A[r * 16 + k] * B[k * 16 + c];
 
         const MTLResourceOptions shared = MTLResourceStorageModeShared;
         id<MTLBuffer> a = [dev newBufferWithBytes:A length:sizeof A options:shared], b = [dev newBufferWithBytes:B length:sizeof B options:shared];
         id<MTLBuffer> c = [dev newBufferWithLength:sizeof A options:shared], x = [dev newBufferWithLength:sizeof A options:shared];
-        float16_t Ah[64], Bh[64];
-        float At[64], Bt[64];
-        for (int r = 0; r < 8; r++)
-            for (int k = 0; k < 8; k++) {
-                Ah[r * 8 + k] = A[r * 8 + k]; Bh[r * 8 + k] = B[r * 8 + k];
-                At[k * 8 + r] = A[r * 8 + k]; Bt[k * 8 + r] = B[r * 8 + k];   /* the transposed operands' storage */
+        float16_t Ah[256], Bh[256];
+        float At[256], Bt[256];
+        for (int r = 0; r < 16; r++)
+            for (int k = 0; k < 16; k++) {
+                Ah[r * 16 + k] = A[r * 16 + k]; Bh[r * 16 + k] = B[r * 16 + k];
+                At[k * 16 + r] = A[r * 16 + k]; Bt[k * 16 + r] = B[r * 16 + k];   /* the transposed operands' storage */
             }
         id<MTLBuffer> ah = [dev newBufferWithBytes:Ah length:sizeof Ah options:shared], bh = [dev newBufferWithBytes:Bh length:sizeof Bh options:shared];
         id<MTLBuffer> ch = [dev newBufferWithLength:sizeof Ah options:shared];
@@ -147,29 +147,29 @@ int main(int argc, char **argv)
         const MTLSize one = MTLSizeMake(1, 1, 1);
 
         id<MTLBuffer> ext = [dev newBufferWithLength:8 options:shared];
-        BOOL ok = run(@"elem", @[ over(a, MTLTensorDataTypeFloat32, 8, 8), over(x, MTLTensorDataTypeFloat32, 8, 8), ext ],
-                      MTLSizeMake(8, 8, 1), MTLSizeMake(8, 1, 1));
+        BOOL ok = run(@"elem", @[ over(a, MTLTensorDataTypeFloat32, 16, 16), over(x, MTLTensorDataTypeFloat32, 16, 16), ext ],
+                      MTLSizeMake(16, 16, 1), MTLSizeMake(16, 1, 1));
         const float *px = x.contents;
         const int *pe = ext.contents;
-        for (int i = 0; i < 64; i++) ok = ok && px[i] == 2 * A[i];
-        check("elements", ok && pe[0] == 8 && pe[1] == 8);
+        for (int i = 0; i < 256; i++) ok = ok && px[i] == 2 * A[i];
+        check("elements", ok && pe[0] == 16 && pe[1] == 16);
 
         const float *pc = c.contents;
-        ok = run(@"mm", @[ over(a, MTLTensorDataTypeFloat32, 8, 8), over(b, MTLTensorDataTypeFloat32, 8, 8),
-                           over(c, MTLTensorDataTypeFloat32, 8, 8) ], one, one);
-        for (int i = 0; i < 64; i++) ok = ok && pc[i] == ref[i];
+        ok = run(@"mm", @[ over(a, MTLTensorDataTypeFloat32, 16, 16), over(b, MTLTensorDataTypeFloat32, 16, 16),
+                           over(c, MTLTensorDataTypeFloat32, 16, 16) ], one, one);
+        for (int i = 0; i < 256; i++) ok = ok && pc[i] == ref[i];
         check("matmul", ok);
 
         /* c already holds the product: accumulating gives twice it */
-        ok = run(@"mm_tt", @[ over(at, MTLTensorDataTypeFloat32, 8, 8), over(bt, MTLTensorDataTypeFloat32, 8, 8),
-                              over(c, MTLTensorDataTypeFloat32, 8, 8) ], one, one);
-        for (int i = 0; i < 64; i++) ok = ok && pc[i] == 2 * ref[i];
+        ok = run(@"mm_tt", @[ over(at, MTLTensorDataTypeFloat32, 16, 16), over(bt, MTLTensorDataTypeFloat32, 16, 16),
+                              over(c, MTLTensorDataTypeFloat32, 16, 16) ], one, one);
+        for (int i = 0; i < 256; i++) ok = ok && pc[i] == 2 * ref[i];
         check("matmul-transposed-accumulate", ok);
 
-        ok = run(@"mm_group", @[ over(ah, MTLTensorDataTypeFloat16, 8, 8), over(bh, MTLTensorDataTypeFloat16, 8, 8),
-                                 over(ch, MTLTensorDataTypeFloat16, 8, 8) ], MTLSizeMake(32, 1, 1), MTLSizeMake(32, 1, 1));
+        ok = run(@"mm_group", @[ over(ah, MTLTensorDataTypeFloat16, 16, 16), over(bh, MTLTensorDataTypeFloat16, 16, 16),
+                                 over(ch, MTLTensorDataTypeFloat16, 16, 16) ], MTLSizeMake(32, 1, 1), MTLSizeMake(32, 1, 1));
         const float16_t *ph = ch.contents;
-        for (int i = 0; i < 64; i++) ok = ok && ph[i] == (float16_t)ref[i];
+        for (int i = 0; i < 256; i++) ok = ok && ph[i] == (float16_t)ref[i];
         check("matmul-simdgroup-half", ok);
 
         ok = run(@"inl", @[ x ], MTLSizeMake(16, 1, 1), MTLSizeMake(16, 1, 1));
