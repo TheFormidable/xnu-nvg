@@ -153,6 +153,11 @@ static void dynamic_state(struct rcmd *x, VkCommandBuffer cb)
         r->CmdSetDepthBiasEnable(cb, bias ? VK_TRUE : VK_FALSE);
         if (bias) r->CmdSetDepthBias(cb, x->bias, x->bias_clamp, x->slope);
     }
+    if (g & DYN_BOUNDS && x->c->d->caps.depth_bounds) {
+        const int on = x->bounds_min != 0 || x->bounds_max != 1;
+        r->CmdSetDepthBoundsTestEnable(cb, on ? VK_TRUE : VK_FALSE);
+        r->CmdSetDepthBounds(cb, x->bounds_min, x->bounds_max);
+    }
     if (g & DYN_BLEND) r->CmdSetBlendConstants(cb, x->blend);
     if (g & DYN_DS) {
         const struct nvg_depth_stencil_desc *ds = &x->ds;

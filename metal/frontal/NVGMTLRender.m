@@ -1023,6 +1023,7 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 - (void)setTriangleFillMode:(MTLTriangleFillMode)m { nvg_render_set_fill(_c, (uint32_t)m); }
 - (void)setDepthClipMode:(MTLDepthClipMode)m { nvg_render_set_depth_clip(_c, (uint32_t)m); }
 - (void)setDepthBias:(float)bias slopeScale:(float)slope clamp:(float)clamp { nvg_render_set_depth_bias(_c, bias, slope, clamp); }
+- (void)setDepthTestMinBound:(float)minBound maxBound:(float)maxBound { nvg_render_set_depth_bounds(_c, minBound, maxBound); }
 - (void)setBlendColorRed:(float)r green:(float)g blue:(float)b alpha:(float)a { nvg_render_set_blend_color(_c, r, g, b, a); }
 - (void)setStencilReferenceValue:(uint32_t)v { nvg_render_set_stencil_ref(_c, v, v); }
 - (void)setStencilFrontReferenceValue:(uint32_t)f backReferenceValue:(uint32_t)b { nvg_render_set_stencil_ref(_c, f, b); }

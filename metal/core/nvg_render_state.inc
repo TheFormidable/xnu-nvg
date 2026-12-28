@@ -123,6 +123,14 @@ void nvg_render_set_depth_bias(struct nvg_cmd *c, float bias, float slope, float
     if (clamp != 0 && !c->d->caps.depth_bias_clamp) { nvg_cmd_fail(c, -1, "setDepthBias with clamp %g: the device has no depthBiasClamp feature", clamp); return; }
     x->bias = bias; x->slope = slope; x->bias_clamp = clamp; x->dyn_dirty |= DYN_RASTER;
 }
+void nvg_render_set_depth_bounds(struct nvg_cmd *c, float lo, float hi)
+{
+    struct rcmd *x = enc(c, "setDepthTestBounds");
+    if (!x) return;
+    if (!(lo >= 0 && lo <= hi && hi <= 1)) { nvg_cmd_fail(c, -1, "depth bounds [%g, %g]", lo, hi); return; }
+    if ((lo != 0 || hi != 1) && !c->d->caps.depth_bounds) { nvg_cmd_fail(c, -1, "depth bounds test: the device has no depthBounds feature"); return; }
+    x->bounds_min = lo; x->bounds_max = hi; x->dyn_dirty |= DYN_BOUNDS;
+}
 void nvg_render_set_blend_color(struct nvg_cmd *c, float r, float g, float b, float a)
 {
     struct rcmd *x = enc(c, "setBlendColor");

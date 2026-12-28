@@ -258,6 +258,7 @@ void nvg_render_set_winding(struct nvg_cmd *c, uint32_t winding);
 void nvg_render_set_fill(struct nvg_cmd *c, uint32_t mode);
 void nvg_render_set_depth_clip(struct nvg_cmd *c, uint32_t mode);
 void nvg_render_set_depth_bias(struct nvg_cmd *c, float bias, float slope, float clamp);
+void nvg_render_set_depth_bounds(struct nvg_cmd *c, float lo, float hi);   /* [0, 1]: no test */
 void nvg_render_set_blend_color(struct nvg_cmd *c, float r, float g, float b, float a);
 void nvg_render_set_stencil_ref(struct nvg_cmd *c, uint32_t front, uint32_t back);
 /* per stage (NVG_RENDER_STAGE_VERTEX or _FRAGMENT): [[buffer(n)]], also a vertex buffer binding n when the pipeline's

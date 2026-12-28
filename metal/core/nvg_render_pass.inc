@@ -119,6 +119,7 @@ static void state_defaults(struct rcmd *x)
     x->scissor[0] = (VkRect2D){ { 0, 0 }, x->extent }; x->vp_empty = 0; x->nvp = 1; x->nsc = 1;
     x->cull = NVG_CULL_NONE; x->winding = NVG_WINDING_CLOCKWISE; x->fill = NVG_FILL_FILL; x->clip = NVG_DEPTH_CLIP; x->restart_off = 0;
     x->bias = x->slope = x->bias_clamp = 0; x->ref_front = x->ref_back = 0;
+    x->bounds_min = 0; x->bounds_max = 1;
     memset(x->blend, 0, sizeof x->blend);
     memset(x->s, 0, sizeof x->s); memset(x->otg, 0, sizeof x->otg);
     for (int s = 0; s < NSTAGES; s++) x->s[s].table_dirty = x->s[s].uses_dirty = 1;

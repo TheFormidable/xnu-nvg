@@ -343,11 +343,6 @@ static BOOL m4_is_copy(SEL sel)
     return self;
 }
 - (id<MTL4CommandBuffer>)commandBuffer { return _cb; }
-/* the Metal 3 encoder has no depth bounds test: only the full range (the default) is accepted */
-- (void)setDepthTestMinBound:(float)minBound maxBound:(float)maxBound
-{
-    if (minBound != 0.0f || maxBound != 1.0f) [_cb fail:@"depth bounds test"];
-}
 /* the state setters Metal 3 has with the same signature go straight to its encoder; every draw is below, because it
  * binds the argument tables first */
 - (BOOL)isState:(SEL)sel
