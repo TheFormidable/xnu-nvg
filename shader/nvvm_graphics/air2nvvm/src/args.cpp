@@ -4,7 +4,7 @@
 namespace a2n {
 
 void parseOptions(int argc, const char *const *argv, Io *io, Options &o) {
-  auto &in = o.in; auto &out = o.out; auto &entryName = o.entryName; auto &reflectPath = o.reflectPath; auto &linkArg = o.linkArg; auto &localArg = o.localArg; auto &tgArg = o.tgArg; auto &fcArg = o.fcArg; auto &buffersArg = o.buffersArg; auto &ssboArg = o.ssboArg; auto &visibleArg = o.visibleArg; auto &stageInArg = o.stageInArg; auto &tileArg = o.tileArg; auto &glvcPath = o.glvcPath; auto &linkAuto = o.linkAuto; auto &classify = o.classify; auto &fcDefault = o.fcDefault; auto &texHeap = o.texHeap; auto &heapRaw = o.heapRaw; auto &metalMath = o.metalMath; auto &slotMirror = o.slotMirror; auto &infoLocal = o.infoLocal; auto &mathKeep = o.mathKeep; auto &setOverride = o.setOverride; auto &tablePush = o.tablePush; auto &staticSmpBase = o.staticSmpBase; auto &amplification = o.amplification; auto &samples = o.samples; auto &outputMask = o.outputMask; auto &glvcOpts = o.glvcOpts;
+  auto &in = o.in; auto &out = o.out; auto &entryName = o.entryName; auto &reflectPath = o.reflectPath; auto &linkArg = o.linkArg; auto &localArg = o.localArg; auto &tgArg = o.tgArg; auto &fcArg = o.fcArg; auto &colorMapArg = o.colorMapArg; auto &buffersArg = o.buffersArg; auto &ssboArg = o.ssboArg; auto &visibleArg = o.visibleArg; auto &stageInArg = o.stageInArg; auto &tileArg = o.tileArg; auto &glvcPath = o.glvcPath; auto &linkAuto = o.linkAuto; auto &classify = o.classify; auto &fcDefault = o.fcDefault; auto &texHeap = o.texHeap; auto &heapRaw = o.heapRaw; auto &metalMath = o.metalMath; auto &slotMirror = o.slotMirror; auto &infoLocal = o.infoLocal; auto &mathKeep = o.mathKeep; auto &setOverride = o.setOverride; auto &tablePush = o.tablePush; auto &staticSmpBase = o.staticSmpBase; auto &amplification = o.amplification; auto &samples = o.samples; auto &outputMask = o.outputMask; auto &glvcOpts = o.glvcOpts;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
     auto next = [&]() -> std::string { if (i + 1 >= argc) fail("stage", "missing value for " + a); return argv[++i]; };
@@ -16,6 +16,7 @@ void parseOptions(int argc, const char *const *argv, Io *io, Options &o) {
     else if (a == "--info-local") infoLocal = true;   // reflection only (nvg_shader_function_info): a mesh/object size of 1,1,1
     else if (a == "--tg-len") tgArg = next();
     else if (a == "--fc") fcArg = next();
+    else if (a == "--color-map") colorMapArg = next();   // the attachment each [[color(n)]] output goes to, n = 0..7; 8: none
     else if (a == "--stage-in") stageInArg = next();   // a:loc:fmt:off:buf,... l:buf:stride:step:rate,... i:buf:type (space or ; separated)
     else if (a == "--reflect") reflectPath = next();
     else if (a == "--glvc") glvcPath = next();

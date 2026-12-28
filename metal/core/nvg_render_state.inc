@@ -123,6 +123,22 @@ void nvg_render_set_depth_bias(struct nvg_cmd *c, float bias, float slope, float
     if (clamp != 0 && !c->d->caps.depth_bias_clamp) { nvg_cmd_fail(c, -1, "setDepthBias with clamp %g: the device has no depthBiasClamp feature", clamp); return; }
     x->bias = bias; x->slope = slope; x->bias_clamp = clamp; x->dyn_dirty |= DYN_RASTER;
 }
+void nvg_render_set_color_map(struct nvg_cmd *c, const uint8_t map[8])
+{
+    struct rcmd *x = enc(c, "setColorAttachmentMap");
+    if (!x) return;
+    uint8_t m[8];
+    int mapped = 0;
+    for (uint32_t i = 0; i < 8; i++) {
+        m[i] = map ? map[i] : (uint8_t)i;
+        if (m[i] > 7) { nvg_cmd_fail(c, -1, "setColorAttachmentMap: attachment %u", m[i]); return; }
+        mapped |= m[i] != i;
+    }
+    if (mapped == x->mapped && (!mapped || !memcmp(m, x->cmap, sizeof m))) return;
+    x->mapped = (uint8_t)mapped; memcpy(x->cmap, m, sizeof m);
+    x->pipe_checked = 0; x->fetch_valid = 0;
+}
+
 void nvg_render_set_depth_bounds(struct nvg_cmd *c, float lo, float hi)
 {
     struct rcmd *x = enc(c, "setDepthTestBounds");

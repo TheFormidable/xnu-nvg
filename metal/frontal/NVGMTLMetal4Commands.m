@@ -348,7 +348,7 @@ static BOOL m4_is_copy(SEL sel)
 - (BOOL)isState:(SEL)sel
 {
     const char *n = sel_getName(sel);
-    return (!strncmp(n, "set", 3) && strcmp(n, "setArgumentTable:atStages:") && strcmp(n, "setColorAttachmentMap:")) ||
+    return (!strncmp(n, "set", 3) && strcmp(n, "setArgumentTable:atStages:")) ||
            !strcmp(n, "tileWidth") || !strcmp(n, "tileHeight");
 }
 - (id)forwardingTargetForSelector:(SEL)sel { return [self isState:sel] ? _e : nil; }
@@ -372,7 +372,6 @@ static BOOL m4_is_copy(SEL sel)
     for (int st = M4Vertex; st < M4Stages; st++)
         if (stages & bit[st]) { _table[st] = (NVGMTL4ArgumentTable *)t; _applied[st] = 0; }
 }
-- (void)setColorAttachmentMap:(MTLLogicalToPhysicalColorAttachmentMap *)map { if (map) [_cb fail:@"setColorAttachmentMap:"]; }
 
 - (id<MTLBuffer>)buffer:(MTLGPUAddress)a offset:(NSUInteger *)off
 {

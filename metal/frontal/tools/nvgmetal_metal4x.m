@@ -22,7 +22,11 @@ static NSString *const source =
     "kernel void call(visible_function_table<uint(uint)> t [[buffer(0)]], device uint *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
     "  o[i] = t[0](i) + 1u; }\n"
     "vertex float4 whole(uint v [[vertex_id]]) { return float4(float2((v << 1) & 2, v & 2) * 2.0f - 1.0f, 0.5f, 1.0f); }\n"
-    "fragment float4 red() { return float4(1, 0, 0, 1); }\n";
+    "fragment float4 red() { return float4(1, 0, 0, 1); }\n"
+    "struct Two { float4 a [[color(0)]]; float4 b [[color(1)]]; };\n"
+    "fragment Two redgreen() { return { float4(1, 0, 0, 1), float4(0, 1, 0, 1) }; }\n"
+    "struct Second { float4 b [[color(1)]]; };\n"
+    "fragment Second onward(float4 c [[color(0)]]) { return { c }; }\n";
 
 static id<MTLTensor> over(id<MTLBuffer> b, NSInteger columns, NSInteger rows)
 {
@@ -192,6 +196,80 @@ int main(int argc, char **argv)
             ok = ok && (texel & 0xff) == (pass ? 0 : 0xff);
         }
         check("depth-bounds", ok);
+
+        /* setColorAttachmentMap: logical 0 and 1 swapped. Two targets; what each holds after one triangle */
+        xd.pixelFormat = MTLPixelFormatRGBA8Unorm;
+        xd.storageMode = MTLStorageModeShared;
+        id<MTLTexture> second = [dev newTextureWithDescriptor:xd];
+        MTLLogicalToPhysicalColorAttachmentMap *swap = [MTLLogicalToPhysicalColorAttachmentMap new];
+        [swap setPhysicalIndex:1 forLogicalIndex:0];
+        [swap setPhysicalIndex:0 forLogicalIndex:1];
+        MTL4LibraryFunctionDescriptor *tf = [MTL4LibraryFunctionDescriptor new];
+        tf.library = pf.library;
+        rd.colorAttachments[1].pixelFormat = MTLPixelFormatRGBA8Unorm;
+        uint32_t (^texel_of)(id<MTLTexture>) = ^uint32_t(id<MTLTexture> t) {
+            uint32_t v = 0;
+            [t getBytes:&v bytesPerRow:16 fromRegion:MTLRegionMake2D(1, 1, 1, 1) mipmapLevel:0];
+            return v;
+        };
+        struct { const char *name, *function; BOOL inherit; uint32_t first, then; } cases[3] = {
+            { "color-map", "redgreen", YES, 0xff00ff00u, 0xff0000ffu },
+            { "color-map-identity", "redgreen", NO, 0xff0000ffu, 0xff00ff00u },
+            { "color-map-fetch", "onward", YES, 0xffff0000u, 0xffff0000u },   /* reads attachment 1, writes 0 */
+        };
+        for (int k = 0; k < 3; k++) {
+            tf.name = @(cases[k].function);
+            rd.fragmentFunctionDescriptor = tf;   /* the descriptor copies it */
+            rd.colorAttachmentMappingState = cases[k].inherit ? MTL4LogicalToPhysicalColorAttachmentMappingStateInherited
+                                                              : MTL4LogicalToPhysicalColorAttachmentMappingStateIdentity;
+            id<MTLRenderPipelineState> ps = [comp newRenderPipelineStateWithDescriptor:rd compilerTaskOptions:nil error:&e];
+            if (!ps) printf("%s: %s\n", cases[k].name, e.localizedDescription.UTF8String);
+            MTL4RenderPassDescriptor *p = [MTL4RenderPassDescriptor new];
+            p.supportColorAttachmentMapping = YES;
+            for (int a = 0; a < 2; a++) {
+                p.colorAttachments[a].texture = a ? second : color;
+                p.colorAttachments[a].loadAction = MTLLoadActionClear;
+                p.colorAttachments[a].clearColor = MTLClearColorMake(0, 0, a, 1);   /* 1: blue */
+                p.colorAttachments[a].storeAction = MTLStoreActionStore;
+            }
+            ok = ps != nil;
+            if (ok) {
+                [cb beginCommandBufferWithAllocator:alloc];
+                id<MTL4RenderCommandEncoder> re = [cb renderCommandEncoderWithDescriptor:p];
+                [re setRenderPipelineState:ps];
+                [re setColorAttachmentMap:swap];
+                [re drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [re endEncoding];
+                ok = commit();
+                printf("%s: texels %08x %08x\n", cases[k].name, texel_of(color), texel_of(second));
+                ok = ok && texel_of(color) == cases[k].first && texel_of(second) == cases[k].then;
+            }
+            check(cases[k].name, ok);
+        }
+
+        /* the same through Metal 3's encoder */
+        MTLRenderPipelineDescriptor *md = [MTLRenderPipelineDescriptor new];
+        id<MTLLibrary> ml = pf.library;
+        md.vertexFunction = [ml newFunctionWithName:@"whole"];
+        md.fragmentFunction = [ml newFunctionWithName:@"redgreen"];
+        md.colorAttachments[0].pixelFormat = md.colorAttachments[1].pixelFormat = MTLPixelFormatRGBA8Unorm;
+        id<MTLRenderPipelineState> mps = [dev newRenderPipelineStateWithDescriptor:md error:&e];
+        MTLRenderPassDescriptor *mp = [MTLRenderPassDescriptor renderPassDescriptor];
+        mp.supportColorAttachmentMapping = YES;
+        mp.colorAttachments[0].texture = color;
+        mp.colorAttachments[1].texture = second;
+        for (int a = 0; a < 2; a++) { mp.colorAttachments[a].loadAction = MTLLoadActionClear; mp.colorAttachments[a].storeAction = MTLStoreActionStore; }
+        id<MTLCommandBuffer> mb = [[dev newCommandQueue] commandBuffer];
+        id<MTLRenderCommandEncoder> me = [mb renderCommandEncoderWithDescriptor:mp];
+        [me setRenderPipelineState:mps];
+        [me setColorAttachmentMap:swap];
+        [me drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        [me setColorAttachmentMap:nil];
+        [me endEncoding];
+        [mb commit];
+        [mb waitUntilCompleted];
+        printf("color-map-metal3: texels %08x %08x\n", texel_of(color), texel_of(second));
+        check("color-map-metal3", mps && !mb.error && texel_of(color) == 0xff00ff00u && texel_of(second) == 0xff0000ffu);
         printf("NVGMETAL_METAL4X %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
     }
     return passed == total ? 0 : 1;

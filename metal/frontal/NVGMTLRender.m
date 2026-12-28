@@ -69,14 +69,24 @@ struct render_src {
     uint32_t vfmt[31];   /* the vertex descriptor's formats by attribute index (tessellated pipelines: the pass-through stages' input types) */
 };
 
+/* --color-map for a variant of a color attachment map (rs->color_map), into text[32] */
+static const char *color_map_arg(const struct nvg_render_state *rs, char *text)
+{
+    const uint8_t *m = rs->color_map;
+    snprintf(text, 32, "%u,%u,%u,%u,%u,%u,%u,%u", m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7]);
+    return text;
+}
+
 static VkResult build_render(void *ctx, const VkGraphicsPipelineCreateInfo *ci, const struct nvg_render_state *rs, VkPipeline *out,
                              char *why, size_t why_len)
 {
     struct render_src *k = ctx;
-    const char *va[2], *fa[2];
+    const char *va[2], *fa[4];
     int vn = 0, fn = 0;
+    char map[32];
     if (k->vfc) { va[vn++] = "--fc"; va[vn++] = k->vfc; }
     if (k->ffc) { fa[fn++] = "--fc"; fa[fn++] = k->ffc; }
+    if (rs->mapped) { fa[fn++] = "--color-map"; fa[fn++] = color_map_arg(rs, map); }
     struct nvg_shader_fn v = { k->vair, k->vair_len, k->ventry, { 0, 0, 0 }, vn, va };
     struct nvg_shader_fn f = { k->fair, k->fair_len, k->fentry, { 0, 0, 0 }, fn, fa };
     /* the stages in nvg_s3_graphics_pipeline's order (vertex, fragment); their modules are the compiler's */
@@ -119,10 +129,12 @@ static VkResult build_mesh(void *ctx, const VkGraphicsPipelineCreateInfo *ci, co
                            const uint32_t local[NVG_MESH_KEY_WORDS], VkPipeline *out, char *why, size_t why_len)
 {
     struct render_src *k = ctx;
-    const char *va[2], *fa[2];
+    const char *va[2], *fa[4];
     int vn = 0, fn = 0;
+    char map[32];
     if (k->vfc) { va[vn++] = "--fc"; va[vn++] = k->vfc; }
     if (k->ffc) { fa[fn++] = "--fc"; fa[fn++] = k->ffc; }
+    if (rs->mapped) { fa[fn++] = "--color-map"; fa[fn++] = color_map_arg(rs, map); }
     const char *oa[4]; int on = 0;
     if (k->ofc) { oa[on++] = "--fc"; oa[on++] = k->ofc; }
     char tg[NVG_TG_SLOTS * 24] = "", *tp = tg;   /* the encoder's setObjectThreadgroupMemoryLength: "n=bytes,..." */
@@ -903,6 +915,8 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     BOOL _skip;     /* it is a placeholder: no draw reaches the core */
     id _dss;        /* the bound depth-stencil state, likewise */
     MTLRenderPassDescriptor *_samplePass;   /* the pass's counter sample attachments, sampled again at its end */
+    BOOL _mapped;       /* setColorAttachmentMap: not the identity */
+    uint8_t _cmap[8];
 }
 @synthesize label = _label;
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb
@@ -917,6 +931,7 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
  * whose own was reset: its draws then ran with depth test and writes off, No Man's Sky's plants over its character) */
 - (void)nvgResetState
 {
+    _mapped = NO;
     _pipeline = nil; _skip = NO; _dss = nil;
     nvg_render_reset_state(_c);
 }
@@ -941,6 +956,7 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
     if (state && state == _pipeline) return;   /* the pipeline is held, so the same pointer is the same pipeline */
     _pipeline = state;
     _skip = state && ((NVGMTLRenderPipelineState *)state)->_skip;
+    if (_mapped) [self nvgApplyColorMap];
     if (state && NVGMTLPassDumpRecording(self)) {
         NVGMTLRenderPipelineState *p = (NVGMTLRenderPipelineState *)state;
         NSMutableString *cs = [NSMutableString string];
@@ -1024,6 +1040,26 @@ void NVGMTLSampleRenderPass(NVGMTLCommandBuffer *cb, MTLRenderPassDescriptor *d,
 - (void)setDepthClipMode:(MTLDepthClipMode)m { nvg_render_set_depth_clip(_c, (uint32_t)m); }
 - (void)setDepthBias:(float)bias slopeScale:(float)slope clamp:(float)clamp { nvg_render_set_depth_bias(_c, bias, slope, clamp); }
 - (void)setDepthTestMinBound:(float)minBound maxBound:(float)maxBound { nvg_render_set_depth_bounds(_c, minBound, maxBound); }
+/* the map the next draws use: the encoder's, unless the pipeline was made to ignore it (Metal 4's identity state) */
+- (void)nvgApplyColorMap
+{
+    NVGMTLRenderPipelineState *p = (NVGMTLRenderPipelineState *)_pipeline;
+    nvg_render_set_color_map(_c, _mapped && !(p && p.nvgIdentityColorMap) ? _cmap : NULL);
+}
+- (void)setColorAttachmentMap:(MTLLogicalToPhysicalColorAttachmentMap *)mapping
+{
+    _mapped = NO;
+    for (NSUInteger i = 0; i < 8; i++) {
+        const NSUInteger at = mapping ? [mapping getPhysicalIndexForLogicalIndex:i] : i;
+        _cmap[i] = (uint8_t)(at < 8 ? at : 8);
+        _mapped |= at != i;
+    }
+    [self nvgApplyColorMap];
+}
+- (uint32_t)nvgColorAt:(uint32_t)logical tile:(id)pipeline
+{
+    return _mapped && !((NVGMTLRenderPipelineState *)pipeline).nvgIdentityColorMap ? _cmap[logical & 7] : logical;
+}
 - (void)setBlendColorRed:(float)r green:(float)g blue:(float)b alpha:(float)a { nvg_render_set_blend_color(_c, r, g, b, a); }
 - (void)setStencilReferenceValue:(uint32_t)v { nvg_render_set_stencil_ref(_c, v, v); }
 - (void)setStencilFrontReferenceValue:(uint32_t)f backReferenceValue:(uint32_t)b { nvg_render_set_stencil_ref(_c, f, b); }

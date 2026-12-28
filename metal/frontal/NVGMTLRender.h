@@ -11,6 +11,7 @@ struct nvg_render_pipeline;
 @interface NVGMTLRenderPipelineState : NSObject <MTLRenderPipelineState>
 @property (nonatomic, readonly) struct nvg_render_pipeline *core;
 /* a tile pipeline's kernel for the pass's tile size, built once per size */
+@property (nonatomic) BOOL nvgIdentityColorMap;   /* a Metal 4 pipeline that ignores setColorAttachmentMap */
 - (uint32_t)nvgTileSamples;   /* the descriptor's rasterSampleCount */
 - (NVGMTLComputePipelineState *)nvgTileKernelWidth:(NSUInteger)w height:(NSUInteger)h error:(NSError **)error;
 @end
@@ -27,6 +28,9 @@ struct nvg_depth_stencil_desc;
 - (void)refuse:(NSString *)what;   /* the command buffer fails with the reason */
 - (void)nvgSampleAtEnd:(MTLRenderPassDescriptor *)d;   /* counter samples of the pass, taken again after it ends */
 - (void)nvgResetState;   /* a parallel encoder's next sub-encoder: Metal's defaults, in the core and here */
+@end
+@interface NVGMTLRenderCommandEncoder (ColorMap)
+- (uint32_t)nvgColorAt:(uint32_t)logical tile:(id)pipeline;   /* the attachment a tile pipeline's color(logical) is */
 @end
 @interface NVGMTLRenderCommandEncoder (Tile)   /* NVGMTLTile.m */
 - (void)nvgSetTilePipeline:(NVGMTLRenderPipelineState *)p;

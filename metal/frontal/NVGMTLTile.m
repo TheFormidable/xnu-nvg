@@ -129,7 +129,11 @@ static void put(NSMutableDictionary *d, NSUInteger i, id v) { if (v) d[@(i)] = v
     NVGMTLComputeCommandEncoder *ce = [[NVGMTLComputeCommandEncoder alloc] initWithCommandBuffer:self.nvgCommandBuffer
                                                                                    dispatchType:MTLDispatchTypeSerial];
     [ce setComputePipelineState:kernel];
-    for (uint32_t i = 0; i < 8; i++) if (att[i]) nvg_compute_set_texture(c, NVG_TILE_TEXTURE_BASE + i, att[i]);
+    /* the tile function's color(i) is the attachment i maps to (setColorAttachmentMap) */
+    for (uint32_t i = 0; i < 8; i++) {
+        const uint32_t at = [self nvgColorAt:i tile:s->pipeline];
+        if (at < 8 && att[at]) nvg_compute_set_texture(c, NVG_TILE_TEXTURE_BASE + i, att[at]);
+    }
     for (NSNumber *k in s->bytes) { NSData *d = s->bytes[k]; [ce setBytes:d.bytes length:d.length atIndex:k.unsignedIntegerValue]; }
     for (NSNumber *k in s->buffers) { NSArray *b = s->buffers[k]; [ce setBuffer:b[0] offset:[b[1] unsignedIntegerValue] atIndex:k.unsignedIntegerValue]; }
     for (NSNumber *k in s->textures) [ce setTexture:s->textures[k] atIndex:k.unsignedIntegerValue];

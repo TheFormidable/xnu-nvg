@@ -163,6 +163,7 @@ struct Ctx {
   // --heap-index raw (NVG Binding ABI v2, NVGMetal): a heap index is used as read, 0 being "no resource" that the heap
   // never writes (a handle 0 is the application's error, as in Metal). Default: MetalTest's form, where 0 selects 1.
   bool heapRaw = false;
+  std::string colorMapArg;   // --color-map (entry_outputs.cpp)
   // a library call without templates: reflection only, no GLVC (NVGMetal's static samplers, argument reflection, function
   // info); a texture an argument buffer holds takes the heap path there too, whichever ABI compiles it later (14th K1:
   // probe_argbuf_tex failed in NVGMTLTextures' reflection call, which passes no --heap-index)

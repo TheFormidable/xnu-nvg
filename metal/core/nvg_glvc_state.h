@@ -65,6 +65,9 @@ struct nvg_render_state {
     uint32_t tess_factor_step;   /* 0 constant, 1 per patch: how the control stage indexes the factor buffer */
     uint32_t tess_max_factor;
     uint32_t tess_pow2;      /* pow2 partitioning: equal spacing (0) with every factor rounded up to a power of two in the control stage */
+    /* setColorAttachmentMap: when mapped, color[] above is by attachment and the fragment's [[color(n)]] output goes to
+     * attachment color_map[n] (8: to none): air2nvvm --color-map */
+    uint8_t mapped, color_map[8];
 };
 
 /* what the fragment reads live (air2nvvm's fragment_twin reflection, made with --output-mask = fragment_output_mask) */

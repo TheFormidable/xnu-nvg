@@ -7,7 +7,7 @@
 namespace a2n {
 
 struct Options {
-  std::string in, out = "-", entryName, reflectPath, linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg, stageInArg, tileArg, glvcPath;
+  std::string in, out = "-", entryName, reflectPath, linkArg, localArg, tgArg, fcArg, buffersArg, ssboArg, visibleArg, stageInArg, tileArg, glvcPath, colorMapArg;
   bool linkAuto = false, classify = false, fcDefault = false, texHeap = false, heapRaw = false, metalMath = true, slotMirror = false, infoLocal = false;
   std::set<std::string> mathKeep;
   int setOverride = -1, tablePush = -1;

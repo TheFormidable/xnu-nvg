@@ -3,6 +3,7 @@
  * pipeline path (the same AIR -> NVVM -> NVIDIA compiler). */
 #import "NVGMTLInternal.h"
 #import "NVGMTLMetal4.h"
+#import "NVGMTLRender.h"
 #import <objc/runtime.h>
 
 
@@ -103,6 +104,13 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
 @property (atomic) MTL4CompilerTaskStatus status;
 @property (nonatomic, strong) dispatch_group_t group;
 @end
+API_AVAILABLE(macos(26.0))
+static id<MTLRenderPipelineState> m4_map_state(id<MTLRenderPipelineState> p, MTL4LogicalToPhysicalColorAttachmentMappingState s)
+{
+    ((NVGMTLRenderPipelineState *)p).nvgIdentityColorMap = s != MTL4LogicalToPhysicalColorAttachmentMappingStateInherited;
+    return p;
+}
+
 @implementation NVGMTL4CompilerTask
 - (void)waitUntilCompleted { dispatch_group_wait(_group, DISPATCH_TIME_FOREVER); }
 @end
@@ -201,7 +209,7 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
         p.inputPrimitiveTopology = d.inputPrimitiveTopology;
         p.supportIndirectCommandBuffers = d.supportIndirectCommandBuffers == MTL4IndirectCommandBufferSupportStateEnabled;
         m4_attachments(d.colorAttachments, p.colorAttachments);
-        return [_device newRenderPipelineStateWithDescriptor:p error:error];
+        return m4_map_state([_device newRenderPipelineStateWithDescriptor:p error:error], d.colorAttachmentMappingState);
     }
     if (IS(desc, MTL4MeshRenderPipelineDescriptor)) {
         MTL4MeshRenderPipelineDescriptor *d = (MTL4MeshRenderPipelineDescriptor *)desc;
@@ -224,7 +232,7 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
         p.maxVertexAmplificationCount = d.maxVertexAmplificationCount;
         p.supportIndirectCommandBuffers = d.supportIndirectCommandBuffers == MTL4IndirectCommandBufferSupportStateEnabled;
         m4_attachments(d.colorAttachments, p.colorAttachments);
-        return [_device newRenderPipelineStateWithMeshDescriptor:p options:MTLPipelineOptionNone reflection:NULL error:error];
+        return m4_map_state([_device newRenderPipelineStateWithMeshDescriptor:p options:MTLPipelineOptionNone reflection:NULL error:error], d.colorAttachmentMappingState);
     }
     if (IS(desc, MTL4TileRenderPipelineDescriptor)) {
         MTL4TileRenderPipelineDescriptor *d = (MTL4TileRenderPipelineDescriptor *)desc;
@@ -236,7 +244,8 @@ static void m4_attachments(MTL4RenderPipelineColorAttachmentDescriptorArray *src
         for (NSUInteger i = 0; i < 8; i++) p.colorAttachments[i].pixelFormat = d.colorAttachments[i].pixelFormat;
         p.threadgroupSizeMatchesTileSize = d.threadgroupSizeMatchesTileSize;
         p.maxTotalThreadsPerThreadgroup = d.maxTotalThreadsPerThreadgroup;
-        return [_device newRenderPipelineStateWithTileDescriptor:p options:MTLPipelineOptionNone reflection:NULL error:error];
+        return m4_map_state([_device newRenderPipelineStateWithTileDescriptor:p options:MTLPipelineOptionNone reflection:NULL error:error],
+                            MTL4LogicalToPhysicalColorAttachmentMappingStateIdentity);   /* (the descriptor has no state) */
     }
     if (error) *error = m4c_error([NSString stringWithFormat:@"%@ is not a supported pipeline descriptor", NSStringFromClass(desc.class)]);
     return nil;

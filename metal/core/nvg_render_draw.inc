@@ -201,13 +201,15 @@ static const uint8_t prim_class[5] = { NVG_TOPO_POINT, NVG_TOPO_LINE, NVG_TOPO_L
  * read as a texture too); the pipeline has the feedback loop as dynamic state and the draw turns it on; a draw recorded since
  * the last fetch is made visible by a by-region barrier inside the pass (dynamic_rendering_local_read), so the pass is never
  * split and nothing is copied. 1 done, 0 when this draw has to take the copies (no view of that attachment), -1 failed. */
+static uint32_t color_at(const struct rcmd *x, uint32_t logical) { return x->mapped ? x->cmap[logical & 7] : logical; }
+
 static int fetch_local(struct rcmd *x, const struct nvg_render_pipeline *p)
 {
     struct nvg_cmd *c = x->c;
     if (!c->d->caps.fetch_local || !nvg_texture_create_view || !nvg_texture_sampled_view || !x->r->CmdSetAttachmentFeedbackLoopEnableEXT || !x->r->CmdPipelineBarrier2)
         return 0;
     for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
-        uint32_t n = (uint32_t)__builtin_ctz(m);
+        uint32_t n = color_at(x, (uint32_t)__builtin_ctz(m));
         struct att *a = &x->color[n];
         /* no such attachment or a multisample one: fetch_prepare refuses the draw with the reason; a stand-in (its contents
          * go back to the linear texture at the end) keeps the copies */
@@ -223,7 +225,7 @@ static int fetch_local(struct rcmd *x, const struct nvg_render_pipeline *p)
     }
     for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
         uint32_t n = (uint32_t)__builtin_ctz(m);
-        nvg_stage_set_texture(c, NVG_LAYOUT_FRAGMENT, p->desc.fetch_slot[n], x->fview[n]);
+        nvg_stage_set_texture(c, NVG_LAYOUT_FRAGMENT, p->desc.fetch_slot[n], x->fview[color_at(x, n)]);
     }
     return c->error ? -1 : 1;
 }
@@ -259,7 +261,7 @@ static int fetch_prepare(struct rcmd *x, const struct nvg_render_pipeline *p)
         return -1;
     }
     for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
-        uint32_t n = (uint32_t)__builtin_ctz(m);
+        uint32_t n = color_at(x, (uint32_t)__builtin_ctz(m));
         if (n >= x->ncolor || !x->color[n].tex) {
             nvg_cmd_fail(c, -1, "the fragment function reads [[color(%u)]] and the pass has no colour attachment %u", n, n);
             return -1;
@@ -276,7 +278,7 @@ static int fetch_prepare(struct rcmd *x, const struct nvg_render_pipeline *p)
             if (c->error) return -1;
         }
         for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
-            uint32_t n = (uint32_t)__builtin_ctz(m);
+            uint32_t n = color_at(x, (uint32_t)__builtin_ctz(m));
             struct att *a = &x->color[n];
             uint32_t w = a->tex->desc.width >> a->level, h = a->tex->desc.height >> a->level;
             w = w ? w : 1; h = h ? h : 1;
@@ -303,7 +305,7 @@ static int fetch_prepare(struct rcmd *x, const struct nvg_render_pipeline *p)
     }
     for (uint32_t m = p->desc.fetch_mask; m; m &= m - 1) {
         uint32_t n = (uint32_t)__builtin_ctz(m);
-        nvg_stage_set_texture(c, NVG_LAYOUT_FRAGMENT, p->desc.fetch_slot[n], x->fscratch[n]);
+        nvg_stage_set_texture(c, NVG_LAYOUT_FRAGMENT, p->desc.fetch_slot[n], x->fscratch[color_at(x, n)]);
     }
     return c->error ? -1 : 0;
 }
@@ -349,6 +351,8 @@ static VkCommandBuffer prepare(struct nvg_cmd *c, uint32_t prim, const struct nv
          * format the pass does not have) draw into the pass's attachments, as Apple's GPUs do: a variant for them (C-081, C-099) */
         if ((uint32_t)p->samples != x->samples) { nvg_cmd_fail(c, -1, "the pipeline's sample count %u is not the pass's %u", (unsigned)p->samples, x->samples); return VK_NULL_HANDLE; }
         struct rfmt f;
+        memset(&f, 0, sizeof f);
+        if (x->mapped) { f.mapped = 1; memcpy(f.map, x->cmap, sizeof f.map); }
         memcpy(f.color, x->pass_fmt, sizeof f.color); f.depth = x->pass_depth_fmt; f.stencil = x->pass_stencil_fmt;
         x->pipe_fkey = fmt_key(p, &f);
         if (x->pipe_fkey == UINT64_MAX) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "render pipeline: no memory for the pass's formats"); return VK_NULL_HANDLE; }

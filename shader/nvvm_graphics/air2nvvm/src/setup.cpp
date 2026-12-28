@@ -59,7 +59,7 @@ void Translation::setup() {
       if (X.patch != "quad" && X.patch != "triangle") fail("metadata", "a [[patch(" + X.patch + ")]] post-tessellation vertex function");
     }
   X.set = setOverride >= 0 ? setOverride : X.stage == "fragment" ? 1 : 0;
-  X.tablePush = tablePush; X.slotMirror = slotMirror;
+  X.tablePush = tablePush; X.slotMirror = slotMirror; X.colorMapArg = o.colorMapArg;
   X.allSsbo = buffersArg == "ssbo";
   for (StringRef rest = ssboArg; !rest.empty();) { auto [item, tail] = rest.split(','); rest = tail; if (!item.empty()) X.ssboIdx.insert(std::stoul(item.str())); }
   air = cast<Function>(cast<ValueAsMetadata>(desc->getOperand(0))->getValue());

@@ -359,6 +359,7 @@ struct rcmd {
     VkPipeline bound;
     int pipe_checked;
     uint64_t pipe_fkey;            /* fmt_key of the pipeline for this pass (valid with pipe_checked) */
+    uint8_t mapped, cmap[8];   /* setColorAttachmentMap */
     uint32_t fc_rec;   /* the fill << 1 | clip recorded in this command buffer as dynamic state (caps.dyn_fill_clamp), UINT32_MAX none */
     uint64_t last_key; VkPipeline last_vp; unsigned last_gen;   /* the last variant of this pipeline drawn with (PA8): no lock, no search */
     struct nvg_texture *tscratch[8];   /* tile functions: the storage twin of colour attachment n */

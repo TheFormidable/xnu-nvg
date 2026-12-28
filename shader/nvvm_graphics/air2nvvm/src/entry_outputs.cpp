@@ -46,6 +46,15 @@ void Translation::emitOutputs() {
         // dual-source blending: [[color(0), index(1)]] is the second source, which NVIDIA's SPH takes as render
         // target 1 (the driver's own NVuc of MetalTest's dualFrag writes RT0 and RT1, output mask 0xff)
         if (index > 1 || (index == 1 && rt != 0)) fail("metadata", "render target " + std::to_string(rt) + " index " + std::to_string(index) + ": only color(0) index(1) exists");
+        // setColorAttachmentMap: the output goes to the attachment its logical index maps to (8: to none)
+        if (!X.colorMapArg.empty()) {
+          SmallVector<StringRef, 8> to; StringRef(X.colorMapArg).split(to, ',');
+          unsigned phys = 8;
+          if (to.size() != 8 || rt >= 8 || to[rt].getAsInteger(10, phys) || phys > 8) fail("stage", "--color-map takes 8 attachment indices, 8 for none");
+          if (phys == 8) continue;
+          if (index == 1 && phys != 0) fail("stage", "a dual-source output mapped away from color attachment 0");
+          rt = phys;
+        }
         rt += index;
         if (index == 1) X.dualSource = true;   // color(0) index(1): dual-source blending
         // NVIDIA's per-component render-target write: comp.f32 for float targets, comp.i32 for integer ones

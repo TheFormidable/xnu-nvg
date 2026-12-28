@@ -221,6 +221,8 @@ void nvg_render_end(struct nvg_cmd *c);
 void nvg_render_set_visibility(struct nvg_cmd *c, uint32_t mode, uint64_t offset);
 /* memoryBarrierWithScope / memoryBarrierWithResources: ends the segment, so the next one's barriers order after it */
 void nvg_render_memory_barrier(struct nvg_cmd *c);
+/* setColorAttachmentMap: map[n] = the attachment logical colour index n goes to (0..7); NULL: identity */
+void nvg_render_set_color_map(struct nvg_cmd *c, const uint8_t map[8]);
 struct nvg_texture;
 /* dispatchThreadsPerTile: between two segments of the pass (nvg_render.c): begin gives the area and the textures the tile
  * kernel writes, and opens compute state; dispatch with nvg_compute_*; end copies back and resumes */

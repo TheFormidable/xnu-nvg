@@ -3,7 +3,7 @@
 /* ---- render pipelines ------------------------------------------------------------------------------------------------ */
 struct rvariant { uint64_t key; VkPipeline pipe; };
 /* a pass's attachment formats (MTLPixelFormat) a variant renders to, when they are not the pipeline's own (C-081, C-099) */
-struct rfmt { uint32_t color[8], depth, stencil; };
+struct rfmt { uint32_t color[8], depth, stencil; uint8_t mapped, map[8]; };   /* (zeroed whole: compared with memcmp) */
 struct nvg_render_pipeline {
     struct nvg_device *d;
     nvg_render_build_fn build;
@@ -298,7 +298,7 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint64_t key64, VkP
         if (pass_vk(f, color_vk, &ncolor, &depth_vk, &stencil_vk)) { nvg_say(why, why_len, "the pass's formats have no Vulkan format"); return VK_ERROR_FORMAT_NOT_SUPPORTED; }
         int first = -1;
         for (uint32_t i = 0; i < 8 && first < 0; i++) if (i < p->ncolor && p->desc.color[i].pixel_format) first = (int)i;
-        for (uint32_t i = 0; i < ncolor; i++) {
+        for (uint32_t i = 0; i < ncolor && !f->mapped; i++) {
             if (i < p->ncolor && p->desc.color[i].pixel_format) {
                 struct nvg_render_format rf;
                 if (blend[i].blendEnable && (nvg_render_pixel_format(f->color[i], &rf) || !(rf.features & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT))) {
@@ -312,6 +312,31 @@ static VkResult build_variant(struct nvg_render_pipeline *p, uint64_t key64, VkP
             else rs.color[i] = (struct nvg_color_attachment_state){ 0 };
         }
         rs.color_count = ncolor;
+        if (f->mapped) {
+            /* setColorAttachmentMap: the pipeline's attachment n (format, blending, write mask) and the function's output n
+             * go to the pass's attachment map[n]; attachments nothing maps to are not written */
+            if (!p->d->caps.independent_blend) { nvg_say(why, why_len, "a color attachment map needs independentBlend"); return VK_ERROR_FEATURE_NOT_PRESENT; }
+            memset(blend, 0, sizeof blend);
+            memset(rs.color, 0, sizeof rs.color);
+            rs.mapped = 1;
+            uint32_t taken = 0;
+            for (uint32_t l = 0; l < 8; l++) {
+                rs.color_map[l] = 8;
+                if (l >= p->ncolor || !p->desc.color[l].pixel_format) continue;
+                const uint32_t at = f->map[l];
+                if (taken >> at & 1) { nvg_say(why, why_len, "the color attachment map sends two of the pipeline's attachments to %u", at); return VK_ERROR_FORMAT_NOT_SUPPORTED; }
+                taken |= 1u << at;
+                rs.color_map[l] = (uint8_t)at;
+                if (at >= ncolor) continue;
+                struct nvg_render_format rf;
+                if (p->blend[l].blendEnable && (nvg_render_pixel_format(f->color[at], &rf) || !(rf.features & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT))) {
+                    nvg_say(why, why_len, "color attachment %u: the pipeline blends and the pass's format %u cannot be blended", at, f->color[at]);
+                    return VK_ERROR_FORMAT_NOT_SUPPORTED;
+                }
+                blend[at] = p->blend[l];
+                rs.color[at] = p->rs.color[l];
+            }
+        }
         for (uint32_t i = 0; i < 8; i++) rs.color[i].pixel_format = i < ncolor ? f->color[i] : 0;
         rs.depth_write = f->depth != 0;
         rs.stencil_write = f->stencil != 0;
@@ -433,7 +458,7 @@ int nvg_render_mesh_pipeline_create(struct nvg_device *d, const struct nvg_rende
  * UINT64_MAX on no memory */
 static uint64_t fmt_key(struct nvg_render_pipeline *p, const struct rfmt *f)
 {
-    int own = f->depth == p->desc.depth_format && f->stencil == p->desc.stencil_format;
+    int own = !f->mapped && f->depth == p->desc.depth_format && f->stencil == p->desc.stencil_format;
     for (uint32_t i = 0; i < 8 && own; i++) own = f->color[i] == p->desc.color[i].pixel_format;
     if (own) return 0;
     pthread_mutex_lock(&p->mu);
