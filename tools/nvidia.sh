@@ -92,17 +92,23 @@ poner() {
     src=$(awk -v h="$h" '$1 == h { sub(/^[^ ]+ +/, ""); print; exit }' "$tmp.idx")
     b=${f##*/}
     if [ -z "$src" ]; then
-      case $b in libnvidia-ngx-dlss*.so.*) ;; *) rm -f "$tmp.idx"; die "el .run no contiene $f ($h)";; esac
+      case $b in libnvidia-ngx-dlss*.so.*|libstdc++.so.6|libgcc_s.so.1) ;; *) rm -f "$tmp.idx"; die "el .run no contiene $f ($h)";; esac
       # DLSS is not in the .run (tools/dlss.sh); it is optional: without it everything else installs
       local dc=$cache rc=0   # without root the system cache cannot be made: the work folder serves then
       mkdir -p "$dc" 2>/dev/null && [ -w "$dc" ] || dc=$tmp/dlss
-      bash "$X/tools/dlss.sh" "$dc" "$b" || rc=$?
+      case $b in   # GNU's runtime libraries come from conda-forge, checked by SHA-256 there and against NVIDIA.sha256 here
+        libstdc++*|libgcc_s*)
+          if [ "${XNVG_SIN_DESCARGA:-0}" != 1 ] && [ ! -s "$dc/$b" ]; then bash "$X/tools/cuda-toolkit.sh" "$dc" gccrt || rc=1; fi
+          [ -s "$dc/$b" ] || rc=1 ;;
+        *) bash "$X/tools/dlss.sh" "$dc" "$b" || rc=$? ;;
+      esac
       [ $rc != 2 ] || { rm -f "$tmp.idx"; die "$b descargado no es el esperado"; }
       if [ $rc = 0 ] && [ "$(sum "$dc/$b" | awk '{print $1}')" = "$h" ]; then cp "$dc/$b" "$tmp/$b"; src=$b
       else
         local s=${b#libnvidia-ngx-}; s=${s%%.so.*}
+        case $b in libstdc++*) s=stdcxx; rm -f "$d/$B/Contents/MacOS/nvg-optional-nvapi.manifest"*;; libgcc_s*) s=gccs; rm -f "$d/$B/Contents/MacOS/nvg-optional-nvapi.manifest"*;; esac
         rm -f "$d/$B/Contents/MacOS/nvg-optional-$s.manifest" "$d/$B/Contents/MacOS/nvg-optional-$s.manifest.json"
-        fuera="$fuera $f"; echo "AVISO: sin $b: se instala sin esa parte de DLSS"; continue
+        fuera="$fuera $f"; echo "AVISO: sin $b: se instala sin esa parte (DLSS o voltaje de la GPU)"; continue
       fi
     fi
     mkdir -p "$d/$(dirname "$f")"; cp "$tmp/$src" "$d/$f"; chmod 644 "$d/$f"; n=$((n + 1))

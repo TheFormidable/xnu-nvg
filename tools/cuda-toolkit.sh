@@ -48,6 +48,19 @@ get() {  # get URL SHA256 MEMBER...
   whl "$url" "$sha"
   unzip -j -o -q "$T/$sha.whl" "$@" -d "$D"; [ $SDK = 1 ] || rm -f "$T/$sha.whl"
 }
+conda() {  # conda URL SHA256 MEMBER: one library of a .tar.bz2 package
+  [ -s "$D/${3##*/}" ] && { echo "ya está: ${3##*/}"; return 0; }
+  baja "$1" "$T/p.tar.bz2"
+  [ "$(shasum -a 256 "$T/p.tar.bz2" | cut -d' ' -f1)" = "$2" ] || { echo "SHA-256 distinto: ${1##*/}" >&2; exit 1; }
+  rm -rf "$T/c"; mkdir "$T/c"; tar -xjf "$T/p.tar.bz2" -C "$T/c"; cp -L "$T/c/$3" "$D/${3##*/}"; rm -rf "$T/c" "$T/p.tar.bz2"
+}
+gccrt() {   # GNU libstdc++ and libgcc_s (not NVIDIA's): NvAPI (GPU voltage in NVMetrics) needs them too
+  conda https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-ng-12.2.0-h46fd767_19.tar.bz2 \
+      0289e6a7b9a5249161a3967909e12dcfb4ab4475cdede984635d3fb65c606f08 lib/libstdc++.so.6
+  conda https://conda.anaconda.org/conda-forge/linux-64/libgcc-ng-12.2.0-h65d4601_19.tar.bz2 \
+      f3899c26824cee023f1e360bd0859b0e149e2b3e8b1668bc6dd04bfc70dcd659 lib/libgcc_s.so.1
+}
+if [ "${2:-}" = gccrt ]; then gccrt; exit 0; fi   # build and install: only these two
 get $P/bc/46/a92db19b8309581092a3add7e6fceb4c301a3fd233969856a8cbf042cd3c/nvidia_cuda_runtime_cu12-12.9.79-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
     25bba2dfb01d48a9b59ca474a1ac43c6ebf7011f1b0b8cc44f54eb6ac48a96c3 nvidia/cuda_runtime/lib/libcudart.so.12
 get $P/b8/85/e4af82cc9202023862090bfca4ea827d533329e925c758f0cde964cb54b7/nvidia_cuda_nvrtc_cu12-12.9.86-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl \
@@ -57,17 +70,8 @@ get $P/b8/85/e4af82cc9202023862090bfca4ea827d533329e925c758f0cde964cb54b7/nvidia
 # The rest of the toolkit: cuFFT, cuRAND, cuSPARSE, cuSOLVER, NPP, nvJPEG and cuDNN 9 (about 2 GB of downloads; skipped
 # with NVG_TOOLKIT_NO_EXTRAS=1), and what they are linked against that is not NVIDIA's: GNU libstdc++ and libgcc_s
 # and zlib, as conda-forge builds them for glibc 2.17.
-conda() {  # conda URL SHA256 MEMBER: one library of a .tar.bz2 package
-  [ -s "$D/${3##*/}" ] && { echo "ya está: ${3##*/}"; return 0; }
-  baja "$1" "$T/p.tar.bz2"
-  [ "$(shasum -a 256 "$T/p.tar.bz2" | cut -d' ' -f1)" = "$2" ] || { echo "SHA-256 distinto: ${1##*/}" >&2; exit 1; }
-  rm -rf "$T/c"; mkdir "$T/c"; tar -xjf "$T/p.tar.bz2" -C "$T/c"; cp -L "$T/c/$3" "$D/${3##*/}"; rm -rf "$T/c" "$T/p.tar.bz2"
-}
 if [ "${NVG_TOOLKIT_NO_EXTRAS:-0}" != 1 ]; then
-  conda https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-ng-12.2.0-h46fd767_19.tar.bz2 \
-      0289e6a7b9a5249161a3967909e12dcfb4ab4475cdede984635d3fb65c606f08 lib/libstdc++.so.6
-  conda https://conda.anaconda.org/conda-forge/linux-64/libgcc-ng-12.2.0-h65d4601_19.tar.bz2 \
-      f3899c26824cee023f1e360bd0859b0e149e2b3e8b1668bc6dd04bfc70dcd659 lib/libgcc_s.so.1
+  gccrt
   conda https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.2.13-h166bdaf_4.tar.bz2 \
       22f3663bcf294d349327e60e464a51cd59664a71b8ed70c28a9f512d10bc77dd lib/libz.so.1
   get $P/95/f4/61e6996dd20481ee834f57a8e9dca28b1869366a135e0d42e2aa8493bdd4/nvidia_cufft_cu12-11.4.1.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl \
