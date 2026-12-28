@@ -100,6 +100,96 @@ void tensorCoreTiles(Ctx &X, Function *fn, const Operand &A, const Operand &Bm, 
   tile->addIncoming(B.CreateAdd(tile, warps), store);
   B.CreateBr(outer);
 }
+
+// for i in [0, count): acc = body(i, acc); the value after the last pass
+Value *counted(IRBuilder<> &B, Function *fn, Value *count, Value *init, function_ref<Value *(Value *, Value *)> body) {
+  auto block = [&] { return BasicBlock::Create(B.getContext(), "", fn); };
+  BasicBlock *pre = B.GetInsertBlock(), *head = block(), *in = block(), *exit = block();
+  B.CreateBr(head);
+  B.SetInsertPoint(head);
+  PHINode *i = B.CreatePHI(B.getInt32Ty(), 2), *acc = B.CreatePHI(init->getType(), 2);
+  i->addIncoming(B.getInt32(0), pre);
+  acc->addIncoming(init, pre);
+  B.CreateCondBr(B.CreateICmpSLT(i, count), in, exit);
+  B.SetInsertPoint(in);
+  Value *next = body(i, acc);
+  i->addIncoming(B.CreateAdd(i, B.getInt32(1)), B.GetInsertBlock());
+  acc->addIncoming(next, B.GetInsertBlock());
+  B.CreateBr(head);
+  B.SetInsertPoint(exit);
+  return acc;
+}
+
+// convolution2d over NHWC activations and HWIO weights, one output element at a time. Extents and descriptor vectors
+// run fastest first: activations (C, W, H, N), weights (O, I, Kw, Kh), destination (O, W, H, N). The source position of
+// a kernel tap is out * stride + origin + tap * dilation (a negative origin pads); outside the source it reads 0
+void convolution(Ctx &X, Function *fn, Value *const desc[3], Value *const data[3], Type *const et[3], Value *first,
+                 Value *step, BasicBlock *done) {
+  IRBuilder<> &B = X.B;
+  Type *f32 = B.getFloatTy();
+  struct Tensor4 { Value *data, *s[4], *e[4]; Type *et; } t[3];
+  for (unsigned i = 0; i < 3; ++i) {
+    t[i].data = data[i]; t[i].et = et[i];
+    for (unsigned d = 0; d < 4; ++d) { t[i].e[d] = word(B, desc[i], kExtent + 4 * d); t[i].s[d] = word(B, desc[i], kStride + 4 * d); }
+  }
+  Tensor4 &A = t[0], &W = t[1], &D = t[2];
+  auto elem = [&](const Tensor4 &o, std::initializer_list<Value *> idx) {
+    Value *linear = B.getInt32(0);
+    unsigned d = 0;
+    for (Value *i : idx) linear = B.CreateAdd(linear, B.CreateMul(i, o.s[d++]));
+    return B.CreateGEP(o.et, o.data, B.CreateSExt(linear, B.getInt64Ty()));
+  };
+  auto widen = [&](Value *v) { return v->getType()->isFloatTy() ? v : B.CreateFPExt(v, f32); };
+  auto umin = [&](Value *a, Value *b) { return B.CreateSelect(B.CreateICmpSLT(a, b), a, b); };
+  // convolution2d_descriptor { int4 destination, int4 source, int2 kernel, activation layout, weights layout,
+  // int2 strides, int2 dilations, int groups, bool relaxed, mode } (the headers allow NHWC, HWIO and one group)
+  Value *md = fn->getArg(0), *origin = fn->getArg(8);
+  auto arg = [&](unsigned off) { return word(B, md, off); };
+  Value *ox = word(B, origin, 0), *oy = word(B, origin, 4);
+  Value *O = umin(umin(arg(0), D.e[0]), W.e[0]), *CI = umin(umin(arg(16), A.e[0]), W.e[1]);
+  Value *Kw = umin(arg(32), W.e[2]), *Kh = umin(arg(36), W.e[3]);
+  Value *SW = umin(arg(20), A.e[1]), *SH = umin(arg(24), A.e[2]);
+  Value *DW = umin(arg(4), D.e[1]), *DH = umin(arg(8), D.e[2]);
+  Value *N = umin(umin(arg(12), D.e[3]), umin(arg(28), A.e[3]));
+  Value *strideX = arg(48), *strideY = arg(52), *dilX = arg(56), *dilY = arg(60);
+  Value *accumulate = B.CreateICmpNE(arg(72), B.getInt32(0));
+  Value *total = B.CreateMul(B.CreateMul(O, DW), B.CreateMul(DH, N));
+  Value *count = B.CreateSDiv(B.CreateAdd(B.CreateSub(total, first), B.CreateSub(step, B.getInt32(1))), step);
+  Value *zero = ConstantFP::get(f32, 0.0);
+  counted(B, fn, count, zero, [&](Value *n, Value *unused) -> Value * {
+    Value *el = B.CreateAdd(first, B.CreateMul(n, step));
+    Value *o = B.CreateURem(el, O), *rest = B.CreateUDiv(el, O);
+    Value *x = B.CreateURem(rest, DW);
+    rest = B.CreateUDiv(rest, DW);
+    Value *y = B.CreateURem(rest, DH), *batch = B.CreateUDiv(rest, DH);
+    Value *out = elem(D, {o, x, y, batch});
+    auto block = [&] { return BasicBlock::Create(B.getContext(), "", fn); };
+    BasicBlock *load = block(), *join = block(), *from = B.GetInsertBlock();
+    B.CreateCondBr(accumulate, load, join);
+    B.SetInsertPoint(load);
+    Value *prior = widen(B.CreateLoad(D.et, out));
+    B.CreateBr(join);
+    B.SetInsertPoint(join);
+    PHINode *init = B.CreatePHI(f32, 2);
+    init->addIncoming(zero, from);
+    init->addIncoming(prior, load);
+    Value *sum = counted(B, fn, Kh, init, [&](Value *ky, Value *a) {
+      Value *sy = B.CreateAdd(B.CreateAdd(B.CreateMul(y, strideY), oy), B.CreateMul(ky, dilY));
+      return counted(B, fn, Kw, a, [&](Value *kx, Value *b) {
+        Value *sx = B.CreateAdd(B.CreateAdd(B.CreateMul(x, strideX), ox), B.CreateMul(kx, dilX));
+        Value *inside = B.CreateAnd(B.CreateICmpULT(sx, SW), B.CreateICmpULT(sy, SH));   // negative is above any size
+        return counted(B, fn, B.CreateSelect(inside, CI, B.getInt32(0)), b, [&](Value *c, Value *acc) {
+          Value *w = widen(B.CreateLoad(W.et, elem(W, {o, c, kx, ky})));
+          Value *v = widen(B.CreateLoad(A.et, elem(A, {c, sx, sy, batch})));
+          return B.CreateFAdd(acc, B.CreateFMul(w, v));
+        });
+      });
+    });
+    B.CreateStore(D.et->isFloatTy() ? sum : B.CreateFPTrunc(sum, D.et), out);
+    return unused;
+  });
+  B.CreateBr(done);
+}
 }  // namespace
 
 // The argument node of a tensor is read as a buffer's (the buffer is its descriptor); the type name stays "tensor<..>",
@@ -152,7 +242,8 @@ static void prepareTensorModule(Module &M, const std::vector<Function *> &sizes)
     for (Instruction &i : instructions(f))
       if (auto *mc = dyn_cast<MemCpyInst>(&i))
         if (auto *g = dyn_cast<GlobalVariable>(mc->getRawSource()->stripPointerCasts());
-            g && g->getAddressSpace() == 0 && g->isConstant() && g->hasInitializer() && g->getName().contains("matmul2d_descriptor"))
+            g && g->getAddressSpace() == 0 && g->isConstant() && g->hasInitializer() &&
+            (g->getName().contains("matmul2d_descriptor") || g->getName().contains("convolution2d_descriptor")))
           copies.push_back(mc);
   for (MemCpyInst *mc : copies) {
     auto *g = cast<GlobalVariable>(mc->getRawSource()->stripPointerCasts());
@@ -196,11 +287,13 @@ void Translation::lowerTensorOps() {
   prepareTensorModule(M, sizes);
   for (Function *f : ops) {
     StringRef n = f->getName();
-    if (!n.consume_front("__tensorops_impl_matmul2d_op_run_")) fail("intrinsic", f->getName().str() + " (tensor operation)");
-    const bool single = n.consume_front("single_thread_");
+    const bool conv = n.consume_front("__tensorops_impl_convolution2d_op_run_");
+    if (!conv && !n.consume_front("__tensorops_impl_matmul2d_op_run_")) fail("intrinsic", f->getName().str() + " (tensor operation)");
+    const bool single = !conv && n.consume_front("single_thread_");
     SmallVector<StringRef, 6> p;
     n.split(p, '_');
-    if (p.size() != 6 || f->arg_size() != (single ? 7u : 8u)) fail("intrinsic", f->getName().str() + " (tensor operands)");
+    // (descriptor, then three of (operand, its descriptor type), [threads], [the convolution's int2 origin])
+    if (p.size() != 6 || f->arg_size() != (conv ? 9u : single ? 7u : 8u)) fail("intrinsic", f->getName().str() + " (tensor operands)");
 
     f->setSection("");
     f->setLinkage(GlobalValue::InternalLinkage);
@@ -208,39 +301,21 @@ void Translation::lowerTensorOps() {
     f->removeFnAttr(Attribute::OptimizeNone);
     BasicBlock *start = BasicBlock::Create(C, "", f);
     B.SetInsertPoint(start);
-    Value *md = f->getArg(0);   // matmul2d_descriptor { i32 m, n, k; i8 transposeLeft, transposeRight, reduced; i32 mode }
-    auto flag = [&](unsigned off) { return B.CreateICmpNE(B.CreateLoad(B.getInt8Ty(), field(B, md, off)), B.getInt8(0)); };
-    Value *m = word(B, md, 0), *cols = word(B, md, 4), *k = word(B, md, 8);
-    Value *trA = flag(12), *trB = flag(13), *accumulate = B.CreateICmpNE(word(B, md, 16), B.getInt32(0));
-
-    Operand t[3];
+    Value *desc[3], *data[3];
+    Type *et[3];
     for (unsigned i = 0; i < 3; ++i) {
       StringRef space = p[2 * i], type = p[2 * i + 1];
-      if (space != "dv" && space != "th") fail("intrinsic", f->getName().str() + " (tensor address space " + space.str() + ")");
+      if (space != "dv" && space != "th" && space != "tg") fail("intrinsic", f->getName().str() + " (tensor address space " + space.str() + ")");
       if (type != "f32" && type != "f16") fail("intrinsic", f->getName().str() + " (tensor type " + type.str() + ")");
       Value *op = f->getArg(1 + 2 * i);
-      // a device tensor object holds the pointer to the descriptor; a thread (inline) one is the descriptor
-      Value *d = space == "dv" ? B.CreateLoad(PointerType::get(C, 1), op) : op;
-      t[i].et = type == "f32" ? Type::getFloatTy(C) : Type::getHalfTy(C);
-      t[i].data = space == "dv" ? (Value *)B.CreateIntToPtr(B.CreateLoad(B.getInt64Ty(), d), PointerType::get(C, 1))
-                                  : (Value *)B.CreateLoad(PointerType::get(C, 0), d);
-      t[i].e0 = word(B, d, kExtent); t[i].e1 = word(B, d, kExtent + 4);
-      t[i].s0 = word(B, d, kStride); t[i].s1 = word(B, d, kStride + 4);
+      // a device tensor object holds the pointer to the descriptor; an inline one (over thread or threadgroup memory)
+      // is the descriptor, which holds the pointer itself
+      desc[i] = space == "dv" ? B.CreateLoad(PointerType::get(C, 1), op) : op;
+      et[i] = type == "f32" ? Type::getFloatTy(C) : Type::getHalfTy(C);
+      data[i] = space == "dv" ? (Value *)B.CreateIntToPtr(B.CreateLoad(B.getInt64Ty(), desc[i]), PointerType::get(C, 1))
+                              : (Value *)B.CreateLoad(PointerType::get(C, space == "tg" ? 3 : 0), desc[i]);
     }
-    Operand &A = t[0], &Bm = t[1], &Cm = t[2];
-    // m, n, k are the tile's sizes, clipped to the tensors' extents; k = -1 is dynamic, from the extents alone.
-    // Dimension 0 is the columns: A = (K, M), B = (N, K), C = (N, M), and each transposed swaps its two
     auto umin = [&](Value *a, Value *b) { return B.CreateSelect(B.CreateICmpSLT(a, b), a, b); };
-    Value *kExt = umin(B.CreateSelect(trA, A.e1, A.e0), B.CreateSelect(trB, Bm.e0, Bm.e1));
-    k = B.CreateSelect(B.CreateICmpSLT(k, B.getInt32(0)), kExt, umin(k, kExt));
-    m = umin(umin(m, Cm.e1), B.CreateSelect(trA, A.e0, A.e1));
-    cols = umin(umin(cols, Cm.e0), B.CreateSelect(trB, Bm.e1, Bm.e0));
-    // the transposes are run-time flags: swap strides so that at() needs no branch
-    auto orient = [&](Operand &o, Value *tr) {
-      Value *s0 = B.CreateSelect(tr, o.s1, o.s0), *s1 = B.CreateSelect(tr, o.s0, o.s1);
-      o.s0 = s0; o.s1 = s1;
-    };
-    orient(A, trA); orient(Bm, trB);
 
     // which elements this thread computes: all of them, or one in every `threads` of the group that runs it
     Value *first = B.getInt32(0), *step = B.getInt32(1), *lin = nullptr, *threads = nullptr;
@@ -257,11 +332,48 @@ void Translation::lowerTensorOps() {
       step = B.CreateSelect(B.CreateICmpULT(left, threads), left, threads);
       first = B.CreateSub(t, base);
     }
-    Value *total = B.CreateMul(m, cols);
-
     Function *fn = f;
     auto block = [&] { return BasicBlock::Create(C, "", fn); };
     BasicBlock *done = block();
+    if (conv) {
+      convolution(X, fn, desc, data, et, first, step, done);
+      B.SetInsertPoint(done);
+      // a shared convolution's writes are visible to the simdgroup when run() returns; one thread alone (it may be in
+      // divergent flow) takes no barrier
+      BasicBlock *shared = block(), *end = block();
+      B.CreateCondBr(B.CreateICmpUGT(threads, B.getInt32(1)), shared, end);
+      B.SetInsertPoint(shared);
+      B.CreateCall(X.decl("air.simdgroup.barrier", B.getVoidTy(), {X.i32(), X.i32()}), {B.getInt32(7), B.getInt32(4)});
+      B.CreateBr(end);
+      B.SetInsertPoint(end);
+      B.CreateRetVoid();
+      continue;
+    }
+    Value *md = f->getArg(0);   // matmul2d_descriptor { i32 m, n, k; i8 transposeLeft, transposeRight, reduced; i32 mode }
+    auto flag = [&](unsigned off) { return B.CreateICmpNE(B.CreateLoad(B.getInt8Ty(), field(B, md, off)), B.getInt8(0)); };
+    Value *m = word(B, md, 0), *cols = word(B, md, 4), *k = word(B, md, 8);
+    Value *trA = flag(12), *trB = flag(13), *accumulate = B.CreateICmpNE(word(B, md, 16), B.getInt32(0));
+    Operand t[3];
+    for (unsigned i = 0; i < 3; ++i) {
+      t[i].data = data[i]; t[i].et = et[i];
+      t[i].e0 = word(B, desc[i], kExtent); t[i].e1 = word(B, desc[i], kExtent + 4);
+      t[i].s0 = word(B, desc[i], kStride); t[i].s1 = word(B, desc[i], kStride + 4);
+    }
+    Operand &A = t[0], &Bm = t[1], &Cm = t[2];
+    // m, n, k are the tile's sizes, clipped to the tensors' extents; k = -1 is dynamic, from the extents alone.
+    // Dimension 0 is the columns: A = (K, M), B = (N, K), C = (N, M), and each transposed swaps its two
+    Value *kExt = umin(B.CreateSelect(trA, A.e1, A.e0), B.CreateSelect(trB, Bm.e0, Bm.e1));
+    k = B.CreateSelect(B.CreateICmpSLT(k, B.getInt32(0)), kExt, umin(k, kExt));
+    m = umin(umin(m, Cm.e1), B.CreateSelect(trA, A.e0, A.e1));
+    cols = umin(umin(cols, Cm.e0), B.CreateSelect(trB, Bm.e1, Bm.e0));
+    // the transposes are run-time flags: swap strides so that at() needs no branch
+    auto orient = [&](Operand &o, Value *tr) {
+      Value *s0 = B.CreateSelect(tr, o.s1, o.s0), *s1 = B.CreateSelect(tr, o.s0, o.s1);
+      o.s0 = s0; o.s1 = s1;
+    };
+    orient(A, trA); orient(Bm, trB);
+
+    Value *total = B.CreateMul(m, cols);
     // a product shared by whole warps, over device tensors in half precision, runs on the tensor cores when its sizes
     // are whole tiles; the loops below keep everything else. Every test here has one answer for the whole warp
     const bool device = p[0] == "dv" && p[2] == "dv" && p[4] == "dv";
@@ -339,8 +451,6 @@ Value *Lower::tensor(CallInst *ci, StringRef n) {
     if (!c || c->getZExtValue() < 1 || c->getZExtValue() > kRankMax) fail("intrinsic", n.str() + " of an unsupported rank");
     return (unsigned)c->getZExtValue();
   };
-  // threadgroup memory is addressed by words in this translator: a descriptor cannot keep a pointer into it yet
-  if (n.ends_with(".local")) fail("intrinsic", n.str() + " (tensors over threadgroup memory)");
   if (n.starts_with("air.init_strided_private_tensor.")) {
     Value *d = ci->getArgOperand(0), *data = ci->getArgOperand(2), *ext = ci->getArgOperand(3), *str = ci->getArgOperand(4);
     const unsigned rank = rankOf(1);
@@ -369,7 +479,10 @@ Value *Lower::tensor(CallInst *ci, StringRef n) {
     linear = B.CreateAdd(linear, B.CreateMul(load(B.getInt32Ty(), idx, i), word(B, d, kStride + 4 * i)));
   Value *bytes = B.CreateMul(B.CreateSExt(linear, B.getInt64Ty()), B.CreateZExt(word(B, d, kElem), B.getInt64Ty()));
   // an inline (private) descriptor holds the pointer itself, a device one the address NVGMetal wrote
-  Value *data = n.contains("_private_tensor.") ? (Value *)B.CreateLoad(PointerType::get(X.C, 0), d)
+  // an inline tensor over threadgroup memory keeps a threadgroup pointer, which must reach lowerMemory as that: SROA
+  // forwards it from the descriptor (promoteTensorDescriptors)
+  const unsigned space = n.ends_with(".local") ? 3 : 0;
+  Value *data = n.contains("_private_tensor.") ? (Value *)B.CreateLoad(PointerType::get(X.C, space), d)
                                                : (Value *)B.CreateIntToPtr(B.CreateLoad(B.getInt64Ty(), d), PointerType::get(X.C, 1));
   Value *p = B.CreateGEP(B.getInt8Ty(), data, bytes);
   return p->getType() == ci->getType() ? p : B.CreateAddrSpaceCast(p, ci->getType());
@@ -378,6 +491,16 @@ Value *Lower::tensor(CallInst *ci, StringRef n) {
 // the descriptors' fields and the private pointers in them become values again
 void Translation::promoteTensorDescriptors() {
   if (!X.usesTensors) return;
+  // Apple allocates a descriptor as `alloca i8, i64 48`, which SROA skips as an array allocation: make it one array
+  std::vector<AllocaInst *> arrays;
+  for (Instruction &i : instructions(entry))
+    if (auto *a = dyn_cast<AllocaInst>(&i); a && a->isArrayAllocation() && isa<ConstantInt>(a->getArraySize())) arrays.push_back(a);
+  for (AllocaInst *a : arrays) {
+    IRBuilder<> b(a);
+    AllocaInst *one = b.CreateAlloca(ArrayType::get(a->getAllocatedType(), cast<ConstantInt>(a->getArraySize())->getZExtValue()));
+    one->setAlignment(a->getAlign());
+    a->replaceAllUsesWith(one); a->eraseFromParent();
+  }
   PassBuilder pb;
   FunctionAnalysisManager fam; pb.registerFunctionAnalyses(fam);
   LoopAnalysisManager lam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
