@@ -17,10 +17,10 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/p
 | Varios iconos en macOS 26 | causa hallada, arreglo en preparación |
 | Dos FAIL de la comprobación de `cand2` (16 PASS, 2 FAIL): AIR S10 y `metal-render` rc 139 al salir | por revisar |
 | Candidato en Sequoia 24H241 | sin arrancar |
-| *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. Causa sin demostrar |
+| *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. El registro muestra BAR1 sin asignar por el arranque, colocada por el driver (8 GiB) y la GPU bloqueada 55 s después; la colocación no muestra error. Falta repetirlo en frío |
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |
 | Mapas: cuadro de ruido sobre el marcador | arreglos `0bb654b` y `51fcb73`; Mapas va bien en `cand2`, el cuadro no se ha confirmado expresamente |
-| Reposo en macOS 26 | sin probar (HDR confirmado el 28-dic) |
+| Reposo en macOS 26 | funciona, confirmado por el usuario el 28-dic (`tools/comprobar_reposo.sh` si falla) |
 | Instalación del paquete en un equipo limpio | sin hacer (usado en el Mac de referencia en reinicio36 y 37) |
 | Excepción de licencia para NVIDIA | borrador sin conceder ([PREGUNTAS-ABOGADO](legal/PREGUNTAS-ABOGADO.md)) |
 
@@ -29,7 +29,8 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/p
 - Apps de doble clic de llama.cpp y Basalt: no abrían en reinicio34; sin repetir.
 - Cuadros negros en Strata: rodeo puesto (`WebKitDebugAcceleratedDrawingEnabled` en falso); falta la causa y quitar el rodeo (`k1-results/strata-pruebas/`).
 - No Man's Sky: con MetalFX en «ultra quality» los FPS bajan demasiado.
-- VRAM llena con muchas cargas a la vez: la prueba de 2 h de reinicio36 no fue apta (`opengl` se cerró 1 vez en 86, sin pila).
+- VRAM llena: los fallos de la prueba de 2 h de reinicio36 tienen arreglo (`dee7dfba`, `214a3921`) y la prueba corta pasa en reinicio37 y `cand1`; la larga no se ha repetido.
+- Detach: sin causa; tras un reinicio, `tools/pruebas/apagado.sh`. Borrado de VRAM entre apps Metal: `tools/pruebas/vram_limpia.sh`, sin ejecutar.
 - Apagado/detach colgado (R1/PB16) y timeouts de GSP (R5): sin causa; hace falta `spindump`.
 - `mediaanalysisd` retrasó un apagado una vez (reinicio35), sin causa.
 - El ratón USB puede no volver solo al despertar (controlador USB de la placa, no el driver).
@@ -38,14 +39,13 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/p
 
 | Qué | Nota |
 |---|---|
-| Instalación completa de serie: CUDA (hoy aparte, `xnvg cuda`), HDR, HiDPI y Safari (hoy el instalador pregunta) | norma: nada es opcional; todo lo que el driver ofrece en Linux, desde el inicio |
+| Probar en el Mac la instalación completa de serie (`ff605cd3`: CUDA y HDR sin preguntas) | HiDPI sigue apagado (no testeado) |
 | Captura de pantalla sin frenar WindowServer (A1) | apagada (`nvgapounlocked=1`), sin validar ([diseño](A1-pageoff-sin-cerrojo.md)) |
 | OpenGL sin la copia extra (PC3) | apagado (`NVGGL_LAYER=1`); Ajedrez se ve igual, sin medir ([PC3](PC3-PRESENTAR-SIN-BLIT.md)) |
 | Metal 4: estructuras de aceleración, resto de ML, MetalFX de Metal 4 | [METAL4](METAL4.md) |
 | Potencia, relojes, ventilador y app de monitorización | hoy `tools/nvg-smi` solo lee |
 | Brillo desde macOS (DDC/CI) | solo con `tools/pruebas/brillo.sh`; a veces la escritura no se aplica |
 | Enlace HDMI a 10 bits | sin confirmar |
-| Smooth Motion en juegos | activado por defecto; validado en reinicio34, sin prueba directa desde que va por defecto |
 | Monitor apagado o ausente al arrancar (F2, F3), gamma del login (F12), EDID provisional al despertar (F9) | sin probar |
 | Limpiezas de conducta (PC2, PC10, PA6 paso 2) y RTD3/ACPI (PB20) | sin prisa |
 
@@ -88,6 +88,7 @@ Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, R
 | CUDA compartiendo una cola de Vulkan (*CUDA in Graphics*, `VK_NV_external_compute_queue`): **no disponible**; el driver de Vulkan 620.85.02 de NVIDIA no ofrece la extensión y CUDA dice que no lo admite (25-dic, reinicio32). La prueba lo usa sola si un driver la trae; [CUDA-UVM.md](CUDA-UVM.md#la-tanda-de-cuda) | un driver de NVIDIA que ofrezca esa extensión |
 | Más de 100 Hz: DSC y latch del flip (F4, F5) | monitor de más de 100 Hz |
 | VRR | monitor con VRR |
+| Audio por DisplayPort | un monitor por DisplayPort |
 
 ## En pausa o descartado
 

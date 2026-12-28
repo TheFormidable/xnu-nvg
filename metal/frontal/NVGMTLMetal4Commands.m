@@ -216,7 +216,8 @@ static BOOL m4_is_copy(SEL sel)
     _threadgroup[i] = length;
     [_compute setThreadgroupMemoryLength:length atIndex:i];
 }
-- (void)setImageblockWidth:(NSUInteger)w height:(NSUInteger)h { (void)w; (void)h; [_cb fail:@"compute imageblocks"]; }
+/* as the Metal 3 encoder: the imageblock follows the threadgroup size */
+- (void)setImageblockWidth:(NSUInteger)w height:(NSUInteger)h { [[self compute] setImageblockWidth:w height:h]; }
 - (void)dispatchThreads:(MTLSize)grid threadsPerThreadgroup:(MTLSize)group { [[self ready] dispatchThreads:grid threadsPerThreadgroup:group]; }
 - (void)dispatchThreadgroups:(MTLSize)groups threadsPerThreadgroup:(MTLSize)group { [[self ready] dispatchThreadgroups:groups threadsPerThreadgroup:group]; }
 - (void)dispatchThreadgroupsWithIndirectBuffer:(MTLGPUAddress)a threadsPerThreadgroup:(MTLSize)group
@@ -239,8 +240,7 @@ static BOOL m4_is_copy(SEL sel)
 - (void)copyFromTensor:(id<MTLTensor>)src sourceOrigin:(MTLTensorExtents *)so sourceDimensions:(MTLTensorExtents *)sd
               toTensor:(id<MTLTensor>)dst destinationOrigin:(MTLTensorExtents *)d0 destinationDimensions:(MTLTensorExtents *)dd
 {
-    (void)src; (void)so; (void)sd; (void)dst; (void)d0; (void)dd;
-    [_cb fail:@"tensor copies"];
+    [[self blit] copyFromTensor:src sourceOrigin:so sourceDimensions:sd toTensor:dst destinationOrigin:d0 destinationDimensions:dd];
 }
 /* Metal 3's encoder does the work: the descriptor in its classes, the scratch range as a buffer and offset */
 - (MTLAccelerationStructureDescriptor *)m3:(MTL4AccelerationStructureDescriptor *)d
@@ -571,6 +571,13 @@ static BOOL m4_is_copy(SEL sel)
 @end
 
 /* ---- commit feedback -------------------------------------------------------------------------------------------------- */
+id<MTLCommandBuffer> NVGMTL4InnerCommandBuffer(id commandBuffer)
+{
+    if (@available(macOS 26.0, *))
+        if ([commandBuffer isKindOfClass:[NVGMTL4CommandBuffer class]]) return ((NVGMTL4CommandBuffer *)commandBuffer)->_inner;
+    return nil;
+}
+
 @interface NVGMTL4Feedback : NSObject <MTL4CommitFeedback>
 @property (nonatomic, strong) NSError *error;
 @property (nonatomic) CFTimeInterval GPUStartTime, GPUEndTime;

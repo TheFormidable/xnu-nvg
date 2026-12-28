@@ -4,6 +4,7 @@
  *   nvgmetal_metal4 [NVGMetal.bundle]   (none: the installed device) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#import <IOKit/IOKitLib.h>
 #include <stdlib.h>
 
 static int passed, total;
@@ -38,11 +39,17 @@ int main(int argc, char **argv)
     @autoreleasepool {
         id<MTLDevice> dev = nil;
         if (argc > 1) {
+            /* a device of the given bundle's own class: MTLCreateSystemDefaultDevice would give the installed one */
             NSBundle *b = [NSBundle bundleWithPath:@(argv[1])];
             Class c = [b load] ? b.principalClass : Nil;
             if (!c) { printf("NVGMETAL_METAL4 FAIL: the bundle did not load\n"); return 1; }
+            io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+            dev = [[c alloc] performSelector:@selector(initWithAcceleratorPort:) withObject:(__bridge id)(void *)(uintptr_t)svc];
+            IOObjectRelease(svc);
+        } else {
+            dev = MTLCreateSystemDefaultDevice();
         }
-        dev = MTLCreateSystemDefaultDevice();
+        if (!dev) { printf("NVGMETAL_METAL4 FAIL: no device\n"); return 1; }
         NSError *e = nil;
         id<MTL4CommandQueue> q1 = [dev newMTL4CommandQueue], q2 = [dev newMTL4CommandQueue];
         id<MTL4CommandBuffer> cb = [dev newCommandBuffer], cb2 = [dev newCommandBuffer];

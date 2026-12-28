@@ -19,6 +19,9 @@ done
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fvisibility=hidden \
   "-DNVG_DEFAULT_DRIVER_VERSION=\"$DRIVER_VERSION\"" -dynamiclib \
   -install_name @loader_path/libnvg_vulkan.dylib inproc/nvg_loader.c inproc/nvg_icd.c -o ../build/libnvg_vulkan.dylib
+# The loader's own SHA-256 (CPU SHA instructions) against CommonCrypto. Host test.
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror inproc/test_nvg_sha256.c -o ../build/test_nvg_sha256
+../build/test_nvg_sha256
 # Auditoría G5: loader ICD for third-party Vulkan apps (VK_EXT_metal_surface + VK_KHR_swapchain over the facade).
 # Installed only by tools/vulkan-apps.sh; nothing else loads it.
 "${cc[@]}" -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -Wno-missing-field-initializers -fno-objc-arc \
@@ -88,6 +91,12 @@ optional_manifest libcublas.so.12 cublas   # CUDA toolkit runtime (not part of t
 optional_manifest libnvidia-ml.so.$DRIVER_VERSION nvml   # NVIDIA's NVML; without it the runtime's own NVML answers
 optional_manifest libnvfatbin.so.12 nvfatbin
 optional_manifest libnvJitLink.so.12 nvjitlink
+# The driver's video APIs and OpenCL (cuvid before the two that need it)
+optional_manifest libnvcuvid.so.$DRIVER_VERSION cuvid
+optional_manifest libnvidia-encode.so.$DRIVER_VERSION nvenc
+optional_manifest libnvidia-opticalflow.so.$DRIVER_VERSION opticalflow
+optional_manifest libnvidia-opencl.so.$DRIVER_VERSION opencl
+optional_manifest libOpenCL.so.1.0.0 ocl
 # dependencies first: each dependent manifest records their SHA-256
 cupti=libcupti.so.12; [ -r "$DRIVER_DIR/libcupti.so.13" ] && cupti=libcupti.so.13   # tools/cuda-toolkit.sh leaves one of the two
 for pair in zlib:libz.so.1 gccs:libgcc_s.so.1 stdcxx:libstdc++.so.6 cufft:libcufft.so.11 cufftw:libcufftw.so.11 curand:libcurand.so.10 \

@@ -14,9 +14,11 @@
 #include "nvg_inproc.h"
 #include "../nvg_root.h"
 #include "nvg_span.h"
+#include "nvg_sha256.h"
 #include <CommonCrypto/CommonDigest.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <mach/mach.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
@@ -73,7 +75,7 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 51u
+#define NOPT 56u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
                                                                         { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
                                                                         { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" },
@@ -90,7 +92,9 @@ static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "l
                                                                         { 71u, "cudnnops" }, { 72u, "cudnncnn" }, { 73u, "cudnnadv" }, { 74u, "cudnnext" },
                                                                         { 75u, "cudnnprecompiled" }, { 76u, "cudnnrtc" }, { 77u, "cudnntensorir" },
                                                                         { 78u, "cudnnheuristic" }, { 79u, "stdcxx" }, { 80u, "gccs" }, { 81u, "zlib" },
-                                                                        { 82u, "cupti" }, { 83u, "nvpresent" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 82u, "cupti" }, { 83u, "nvpresent" },
+                                                                        { 89u, "cuvid" }, { 90u, "nvenc" }, { 91u, "opticalflow" },   /* NVDEC, NVENC, NvOF */
+                                                                        { 92u, "opencl" }, { 93u, "ocl" } };   /* NVIDIA's OpenCL ICD and its ICD loader */   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -281,7 +285,7 @@ static int file_sha256(const char *path, char out[65], unsigned char **data, siz
     void *p = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (p == MAP_FAILED) REFUSE("map %s: %s", path, strerror(errno));
-    unsigned char d[32]; CC_SHA256(p, (CC_LONG)st.st_size, d);
+    unsigned char d[32]; nvg_sha256(p, (size_t)st.st_size, d);
     for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", d[i]);
     if (data) { *data = p; *len = (size_t)st.st_size; } else munmap(p, (size_t)st.st_size);
     return 0;
@@ -368,34 +372,57 @@ static int protect_module(struct module *m) {
     wrapper_close(m);
     return 0;
 }
+/* A PT_LOAD from the signed wrapper, mapped private where it lands instead of copied: untouched pages stay file-backed
+ * (not charged to the process), relocations copy only the pages they write. These are the bytes whose SHA-256 was just
+ * checked, the same file object protect_module() already takes the code from. 1: cannot be mapped (the caller copies);
+ * -1: refused. prev_end: the first page no earlier segment uses. */
+static int map_load(struct module *m, unsigned i, uint64_t prev_end) {
+    uint64_t va = m->load[i].va, fs = m->load[i].filesz, off = m->load[i].off;
+    uint64_t start = va & ~(uint64_t)(PAGE - 1), end = (va + fs + PAGE - 1) & ~(uint64_t)(PAGE - 1);
+    if (m->wfd < 0 || !fs || (off - va) % PAGE || off < va - start || start < prev_end ||
+        end > ((m->span + PAGE - 1) & ~(uint64_t)(PAGE - 1))) return 1;
+    uint64_t fo = m->woff + off - (va - start);
+    if (fo + (va - start) + fs > m->wlen) return 1;
+    if (mmap(m->base + start, end - start, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, m->wfd, (off_t)fo) == MAP_FAILED)
+        REFUSE("%s: map load %u from its signed wrapper: %s", m->name, i, strerror(errno));
+    /* as in the anonymous image: zero outside the file's range (bss tail, the gap before an unaligned start) */
+    if (va > start) memset(m->base + start, 0, va - start);
+    if (end > va + fs) memset(m->base + va + fs, 0, end - (va + fs));
+    return 0;
+}
 static int map_module(struct module *m, const char *dir) {
     char path[PATH_MAX], sha[65]; unsigned char *raw; size_t len;
     if (snprintf(path, sizeof path, "%s/%s", dir, m->name) >= (int)sizeof path) REFUSE("path too long");
     const unsigned char *welf = NULL; size_t welfn = 0;
     if (!wrapper_open(m, dir, &welf, &welfn)) {
-        unsigned char d[32]; CC_SHA256(welf, (CC_LONG)welfn, d);
+        unsigned char d[32]; nvg_sha256(welf, welfn, d);
         for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
         if (strcmp(sha, m->sha)) { wrapper_close(m); REFUSE("%s.nvgx: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
-        /* a private copy of the bytes, as the plain path has (the wrapper stays open for the code mappings) */
-        raw = mmap(NULL, welfn, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-        if (raw == MAP_FAILED) { wrapper_close(m); REFUSE("%s: copy: %s", m->name, strerror(errno)); }
-        memcpy(raw, welf, welfn); len = welfn;
+        raw = (unsigned char *)welf; len = welfn;   /* read-only; wrapper_close() unmaps it */
     } else {
         if (file_sha256(path, sha, &raw, &len)) return -1;
         if (strcmp(sha, m->sha)) { munmap(raw, len); REFUSE("%s: SHA-256 %s, manifest %s", m->name, sha, m->sha); }
     }
-    if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) { munmap(raw, len); REFUSE("%s: not ELF64", m->name); }
+    const int plain = m->wfd < 0;   /* raw is our own mapping */
+#define DROP_RAW() do { if (plain) munmap(raw, len); } while (0)
+    if (len < 64 || memcmp(raw, "\177ELF\2\1\1", 7)) { DROP_RAW(); REFUSE("%s: not ELF64", m->name); }
     uint64_t phoff; uint16_t phnum; memcpy(&phoff, raw + 32, 8); memcpy(&phnum, raw + 56, 2);
-    if (phnum != m->phnum || phoff + phnum * 56ull > len || memcmp(raw + phoff, m->phdr, phnum * 56ull)) { munmap(raw, len); REFUSE("%s: program headers differ", m->name); }
+    if (phnum != m->phnum || phoff + phnum * 56ull > len || memcmp(raw + phoff, m->phdr, phnum * 56ull)) { DROP_RAW(); REFUSE("%s: program headers differ", m->name); }
     void *b = mmap(NULL, m->span, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-    if (b == MAP_FAILED) { munmap(raw, len); REFUSE("%s: anon map %llu: %s", m->name, (unsigned long long)m->span, strerror(errno)); }
+    if (b == MAP_FAILED) { DROP_RAW(); REFUSE("%s: anon map %llu: %s", m->name, (unsigned long long)m->span, strerror(errno)); }
     m->base = b;
+    uint64_t prev_end = 0;
     for (unsigned i = 0; i < m->nload; i++) {
-        if (m->load[i].off + m->load[i].filesz > len) { munmap(raw, len); REFUSE("%s: load outside file", m->name); }
-        memcpy(m->base + m->load[i].va, raw + m->load[i].off, m->load[i].filesz);
+        if (m->load[i].off + m->load[i].filesz > len) { DROP_RAW(); REFUSE("%s: load outside file", m->name); }
+        int r = map_load(m, i, prev_end);
+        if (r < 0) { DROP_RAW(); return -1; }
+        if (r) memcpy(m->base + m->load[i].va, raw + m->load[i].off, m->load[i].filesz);
+        uint64_t end = (m->load[i].va + m->load[i].memsz + PAGE - 1) & ~(uint64_t)(PAGE - 1);
+        if (end > prev_end) prev_end = end;
     }
-    munmap(raw, len);
+    DROP_RAW();
     return 0;
+#undef DROP_RAW
 }
 
 /* ---------- relocation ---------- */
@@ -608,6 +635,13 @@ static int optional_load(unsigned id) {
         int er = envdef ? envdef("CUDA_DISABLE_PERF_BOOST", "1") : -1;
         note("guest CUDA_DISABLE_PERF_BOOST %s", getenv("CUDA_DISABLE_PERF_BOOST") ? "kept from the host environment" : er == 0 || er == 17 ? "=1: no CUDA boost held at idle" : "default refused");
     }
+    if (OSPEC[k].id == 93u) {
+        /* NVIDIA's ICD loader looks for drivers in /etc/OpenCL/vendors, which macOS does not have: its own variable
+         * names NVIDIA's ICD (what nvidia.icd holds on Linux). A host value wins. */
+        int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+        int er = envdef ? envdef("OCL_ICD_FILENAMES", "libnvidia-opencl.so.1") : -1;
+        note("guest OCL_ICD_FILENAMES %s", er == 0 || er == 17 ? "=libnvidia-opencl.so.1" : "default refused");
+    }
     if (OSPEC[k].id == 35u) {
         /* __NGX_DISABLE_UPDATER=1, guest-only: NGX core would otherwise fork/execvp nvidia-ngx-updater (an OTA download
          * of model snippets), which this driver does not ship. Snippets come only from the pinned files in the driver root. */
@@ -748,7 +782,7 @@ static int optional_fd_resolve(int gfd, char *name, size_t cap) {
     }
     close(fd);
     if (img != MAP_FAILED) {
-        unsigned char d[32]; CC_SHA256(img, (CC_LONG)n, d);
+        unsigned char d[32]; nvg_sha256(img, n, d);
         for (int i = 0; i < 32; i++) snprintf(sha + 2 * i, 3, "%02x", d[i]);
         char saved[sizeof g_error]; memcpy(saved, g_error, sizeof saved);
         for (unsigned k = 0; !hit && k < NOPT; k++) {
@@ -1026,7 +1060,65 @@ static int windowserver_dropped(void) {
 static int windowserver_dropped(void) { return 0; }
 #endif
 
+/* When a process crosses its jetsam memory limit the kernel takes a corpse of it on the crossing thread, and on this
+ * kernel that thread resumes with its SIMD registers zeroed (measured 2026-12-27: task_generate_corpse alone does it).
+ * Loading the driver crosses small limits (com.apple.dock.extra: 15 MB) in the middle of vectorized copies, which then
+ * write zeros. The kernel does it once per limit (active, inactive), so cross it here first, with scalar stores in a
+ * function of its own (no caller holds a SIMD register across a call). Only when the load is expected to cross it anyway
+ * (NVG_PRIME_BELOW: a Metal device raises the footprint's peak by about 100 MB; a plain Vulkan one by about 65 MB).
+ * A later change of state to a limit already exceeded is outside the loader. NVG_MEMLIMIT_PRIME=0: off. */
+#define NVG_PRIME_BELOW (96ull << 20)
+static void __attribute__((noinline)) memlimit_prime(void) {
+    const char *off = getenv("NVG_MEMLIMIT_PRIME");
+    if (off && !strcmp(off, "0")) return;
+    task_vm_info_data_t vi; mach_msg_type_number_t c = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vi, &c) || c < TASK_VM_INFO_REV4_COUNT) return;
+    uint64_t left = vi.limit_bytes_remaining;   /* 0: no limit, or already over it */
+    if (!left || left > NVG_PRIME_BELOW) return;
+    size_t n = (size_t)left + (1u << 20);
+    unsigned char *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (p == MAP_FAILED) return;
+    for (size_t o = 0; o < n; o += PAGE) *(volatile uint64_t *)(void *)(p + o) = 1;
+    munmap(p, n);
+    note("memory limit crossed at load: %llu bytes were left", (unsigned long long)left);
+}
+/* a directory that takes a real write (access() says yes for directories a sandbox then refuses) */
+static int takes_writes(const char *dir) {
+    char probe[PATH_MAX];
+    if (mkdir(dir, 0700) && errno != EEXIST) return 0;
+    if ((size_t)snprintf(probe, sizeof probe, "%s/.probe.XXXXXX", dir) >= sizeof probe) return 0;
+    int fd = mkstemp(probe);
+    if (fd < 0) return 0;
+    close(fd); unlink(probe);
+    return 1;
+}
+/* NVIDIA's driver keeps its shader disk cache in $XDG_CACHE_HOME/nvidia or $HOME/.cache/nvidia. A sandboxed process
+ * (iconservicesagent) or a daemon user without a home cannot write there, and without that cache the driver refuses the
+ * keys it has just donated for some pipelines (28-dic: stroke_lines, vk 1000297000; icons came out blank or with the
+ * leftovers of another one). Such a process gets the driver's own switch, __GL_SHADER_DISK_CACHE_PATH, pointed at a
+ * folder it can write: the user cache folder, else $TMPDIR/TemporaryItems. Guest-only; a host value wins. */
+static void driver_cache_default(void) {
+    int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+    if (!envdef || getenv("__GL_SHADER_DISK_CACHE_PATH")) return;
+    const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
+    char dir[1024], base[900];
+    int n = xdg && *xdg ? snprintf(base, sizeof base, "%s", xdg) : snprintf(base, sizeof base, "%s/.cache", home && *home ? home : "/var/empty");
+    if (n > 0 && (size_t)n < sizeof base && (mkdir(base, 0700) == 0 || errno == EEXIST)) {
+        snprintf(dir, sizeof dir, "%s/nvidia", base);
+        if (takes_writes(dir)) return;   /* the driver's own place */
+    }
+    for (int i = 0; i < 2; i++) {
+        size_t len = confstr(i ? _CS_DARWIN_USER_TEMP_DIR : _CS_DARWIN_USER_CACHE_DIR, base, sizeof base);
+        if (!len || len > sizeof base) continue;
+        n = snprintf(dir, sizeof dir, "%s%scom.theformidable.nvdriver", base, i ? "TemporaryItems/" : "");
+        if (n <= 0 || (size_t)n >= sizeof dir || !takes_writes(dir)) continue;
+        if (!envdef("__GL_SHADER_DISK_CACHE_PATH", dir)) note("driver shader cache in %s (its own place takes no writes)", dir);
+        return;
+    }
+    note("driver shader cache: no folder this process can write; some pipelines may be refused");
+}
 static int load(void) {
+    memlimit_prime();
     if (locate()) return -1;
     /* B6: Apple's own platform processes as root too (loginwindow), and the fan helper (native/nvg_root.h) */
     if (nvg_root_refused() || (getuid() == 0 && geteuid() != 0 && !windowserver_dropped()))
@@ -1046,6 +1138,7 @@ static int load(void) {
         int (*data)(const char *) = dlsym(M.abi, "nvg_guest_set_data_dir"); const char *dd = nvg_inproc_driver_dir();
         if (data && dd && data(dd)) note("driver data directory not set (%s)", dd);
     }
+    driver_cache_default();
     if (stdio_start()) return -1;
     for (unsigned i = 0; i < M.nmod; i++) if (map_module(&M.mod[i], g_dir)) return -1;
     for (unsigned i = 0; i < M.nmod; i++) if (relocate(&M.mod[i])) return -1;

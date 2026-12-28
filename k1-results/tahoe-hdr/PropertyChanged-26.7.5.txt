@@ -1,0 +1,931 @@
+48b772 pushq %rbp
+48b773 movq %rsp, %rbp
+48b776 pushq %r15
+48b778 pushq %r14
+48b77a pushq %r13
+48b77c pushq %r12
+48b77e pushq %rbx
+48b77f subq $0x108, %rsp ; imm = 0x108 
+48b786 movq %rdi, %rbx
+48b789 movq 0x3acbbf78(%rip), %rax
+48b790 movq (%rax), %rax
+48b793 movq %rax, -0x30(%rbp)
+48b797 movq (%rdi), %rax
+48b79a callq *0x20(%rax)
+48b79d testb $-0x80, 0x64(%rax)
+48b7a1 jne 0x7ff81848c548 ; <+3542>
+48b7a7 movq 0x68(%rbx), %rdi
+48b7ab callq 0x7ff818479eb8 ; CoreDisplay_IsForce2084
+48b7b0 movl %eax, %r13d
+48b7b3 movq 0x68(%rbx), %rax
+48b7b7 movq 0x160(%rax), %r14
+48b7be movl 0x58(%r14), %esi
+48b7c2 movq $0x0, -0x50(%rbp)
+48b7ca movq 0x3e73da57(%rip), %rdi ; gConnectRefDict
+48b7d1 testq %rdi, %rdi
+48b7d4 je 0x7ff81848b7e5 ; <+115>
+48b7d6 leaq -0x50(%rbp), %rdx
+48b7da callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48b7df movq -0x50(%rbp), %rax
+48b7e3 jmp 0x7ff81848b7e7 ; <+117>
+48b7e5 xorl %eax, %eax
+48b7e7 movq 0x128(%rax), %rcx
+48b7ee testq %rcx, %rcx
+48b7f1 je 0x7ff81848b805 ; <+147>
+48b7f3 testb $0x1e, 0xea(%rcx)
+48b7fa setne %cl
+48b7fd movl %ecx, -0xac(%rbp)
+48b803 jmp 0x7ff81848b80f ; <+157>
+48b805 movl $0x0, -0xac(%rbp)
+48b80f cmpb $0x1, 0x378(%rax)
+48b816 jne 0x7ff81848b825 ; <+179>
+48b818 movq 0x370(%rax), %rcx
+48b81f movq %rcx, -0x78(%rbp)
+48b823 jmp 0x7ff81848b82d ; <+187>
+48b825 movq $0x0, -0x78(%rbp)
+48b82d movl 0x5c(%r14), %ecx
+48b831 movl %ecx, -0x64(%rbp)
+48b834 movss 0x1e8(%rax), %xmm0
+48b83c movss %xmm0, -0x68(%rbp)
+48b841 movb 0x1ec(%rax), %cl
+48b847 movb %cl, -0x6c(%rbp)
+48b84a movss 0x1f0(%rax), %xmm0
+48b852 movss %xmm0, -0xdc(%rbp)
+48b85a movb 0x1f4(%rax), %cl
+48b860 movb %cl, -0x51(%rbp)
+48b863 movss 0x1f8(%rax), %xmm0
+48b86b movss %xmm0, -0x90(%rbp)
+48b873 movb 0x1fc(%rax), %r15b
+48b87a movb 0x200(%rax), %cl
+48b880 movb %cl, -0x59(%rbp)
+48b883 movss 0x208(%rax), %xmm0
+48b88b movaps %xmm0, -0x120(%rbp)
+48b892 movss 0x20c(%rax), %xmm0
+48b89a movss %xmm0, -0xb0(%rbp)
+48b8a2 movb 0x210(%rax), %r14b
+48b8a9 callq 0x7ff8185137e0 ; CGXIsHDRSupported
+48b8ae movl %eax, %r12d
+48b8b1 cmpb $0x1, 0x418(%rbx)
+48b8b8 movb %r15b, -0x6d(%rbp)
+48b8bc jne 0x7ff81848b8d8 ; <+358>
+48b8be movq 0x390(%rbx), %rdi
+48b8c5 testq %rdi, %rdi
+48b8c8 je 0x7ff81848b8f0 ; <+382>
+48b8ca callq 0x7ff81852d6d2 ; symbol stub for: CFRetain
+48b8cf movq %rax, -0xc0(%rbp)
+48b8d6 jmp 0x7ff81848b8fb ; <+393>
+48b8d8 movq $0x0, -0x80(%rbp)
+48b8e0 movq $0x0, -0xc0(%rbp)
+48b8eb jmp 0x7ff81848b9ab ; <+569>
+48b8f0 movq $0x0, -0xc0(%rbp)
+48b8fb movb 0x3bc(%rbx), %r15b
+48b902 movb 0x3cc(%rbx), %al
+48b908 movb 0x3d4(%rbx), %cl
+48b90e testb $0x1, 0x3b8(%rbx)
+48b915 jne 0x7ff81848b91c ; <+426>
+48b917 xorps %xmm0, %xmm0
+48b91a jmp 0x7ff81848b924 ; <+434>
+48b91c movss 0x3b4(%rbx), %xmm0
+48b924 movaps %xmm0, -0xa0(%rbp)
+48b92b movss 0x3a4(%rbx), %xmm0
+48b933 movss %xmm0, -0x60(%rbp)
+48b938 movb 0x3a8(%rbx), %dl
+48b93e movb %dl, -0x69(%rbp)
+48b941 movss 0x3ac(%rbx), %xmm0
+48b949 movss %xmm0, -0x58(%rbp)
+48b94e movb 0x3b0(%rbx), %dl
+48b954 movb %dl, -0x6a(%rbp)
+48b957 movss 0x3c0(%rbx), %xmm0
+48b95f movaps %xmm0, -0xd0(%rbp)
+48b966 movb 0x3c4(%rbx), %dl
+48b96c movb %dl, -0x6b(%rbp)
+48b96f movss 0x3c8(%rbx), %xmm0
+48b977 movss %xmm0, -0xd4(%rbp)
+48b97f movss 0x3d0(%rbx), %xmm0
+48b987 movss %xmm0, -0xd8(%rbp)
+48b98f andb 0x3bd(%rbx), %r15b
+48b996 xorb $0x1, %r15b
+48b99a xorb $0x1, %al
+48b99c movb %al, -0x6f(%rbp)
+48b99f xorb $0x1, %cl
+48b9a2 movb %cl, -0x6e(%rbp)
+48b9a5 movb $0x1, %al
+48b9a7 movq %rax, -0x80(%rbp)
+48b9ab movss 0x424(%rbx), %xmm0
+48b9b3 movaps %xmm0, -0x110(%rbp)
+48b9ba movss 0x428(%rbx), %xmm0
+48b9c2 movss %xmm0, -0xe0(%rbp)
+48b9ca movq 0x68(%rbx), %rax
+48b9ce movl $0x2, %ecx
+48b9d3 movq %rcx, -0xa8(%rbp)
+48b9da cmpb $0x1, 0x14c(%rax)
+48b9e1 jne 0x7ff81848b9f8 ; <+646>
+48b9e3 movq %rbx, %rdi
+48b9e6 callq 0x7ff818479256 ; CoreDisplay::Display::GetMasterDisplayPipe() const
+48b9eb movl 0x2b0(%rax), %eax
+48b9f1 movq %rax, -0xa8(%rbp)
+48b9f8 movq (%rbx), %rax
+48b9fb movq %rbx, %rdi
+48b9fe callq *0x20(%rax)
+48ba01 movq 0x10(%rax), %rax
+48ba05 movzbl 0x130(%rax), %eax
+48ba0c movl %eax, -0xb4(%rbp)
+48ba12 movq 0x43c(%rbx), %rax
+48ba19 movq %rax, -0xe8(%rbp)
+48ba20 movq 0x444(%rbx), %rax
+48ba27 movq %rax, -0xf8(%rbp)
+48ba2e movq 0x44c(%rbx), %rax
+48ba35 movq %rax, -0xf0(%rbp)
+48ba3c movaps 0xa351d(%rip), %xmm0
+48ba43 movaps %xmm0, -0x50(%rbp)
+48ba47 testb %r12b, %r12b
+48ba4a jne 0x7ff81848ba56 ; <+740>
+48ba4c movss 0xa3014(%rip), %xmm0
+48ba54 jmp 0x7ff81848ba5e ; <+748>
+48ba56 movss 0xa314a(%rip), %xmm0
+48ba5e movl -0x64(%rbp), %eax
+48ba61 movss %xmm0, -0x64(%rbp)
+48ba66 movss %xmm0, -0x40(%rbp)
+48ba6b testb %r13b, %r13b
+48ba6e je 0x7ff81848ba90 ; <+798>
+48ba70 movss 0x3e73bef8(%rip), %xmm0 ; CoreDisplay::nominalNits2084
+48ba78 movss %xmm0, -0x4c(%rbp)
+48ba7d movss 0x3e73beef(%rip), %xmm1 ; CoreDisplay::defaultTVEDRMax
+48ba85 mulss %xmm0, %xmm1
+48ba89 movss %xmm1, -0x48(%rbp)
+48ba8e jmp 0x7ff81848ba9b ; <+809>
+48ba90 movss 0xa3114(%rip), %xmm0
+48ba98 movaps %xmm0, %xmm1
+48ba9b testl %eax, %eax
+48ba9d je 0x7ff81848bb0a ; <+920>
+48ba9f testb $0x1, -0x59(%rbp)
+48baa3 je 0x7ff81848bb3b ; <+969>
+48baa9 testb $0x1, -0x6c(%rbp)
+48baad movss -0x68(%rbp), %xmm1
+48bab2 jne 0x7ff81848babc ; <+842>
+48bab4 movss 0xa30ec(%rip), %xmm1
+48babc movss %xmm1, -0x48(%rbp)
+48bac1 testb $0x1, -0x51(%rbp)
+48bac5 movss -0xb0(%rbp), %xmm2
+48bacd movss -0xdc(%rbp), %xmm3
+48bad5 jne 0x7ff81848badf ; <+877>
+48bad7 movss 0xa30d1(%rip), %xmm3
+48badf movss %xmm3, -0x4c(%rbp)
+48bae4 testb $0x1, -0x6d(%rbp)
+48bae8 je 0x7ff81848bb5f ; <+1005>
+48baea movss -0x90(%rbp), %xmm0
+48baf2 divss %xmm1, %xmm0
+48baf6 movss %xmm0, -0x90(%rbp)
+48bafe movss %xmm0, -0x50(%rbp)
+48bb03 movb $0x1, %al
+48bb05 movl %eax, -0x68(%rbp)
+48bb08 jmp 0x7ff81848bb76 ; <+1028>
+48bb0a movb $0x1, %r12b
+48bb0d movss 0xa2f97(%rip), %xmm2
+48bb15 movaps %xmm2, -0xd0(%rbp)
+48bb1c xorps %xmm2, %xmm2
+48bb1f movaps %xmm2, -0xa0(%rbp)
+48bb26 movss 0xa306e(%rip), %xmm2
+48bb2e movss %xmm2, -0x90(%rbp)
+48bb36 jmp 0x7ff81848c07e ; <+2316>
+48bb3b movss 0xa3059(%rip), %xmm2
+48bb43 movss %xmm2, -0x90(%rbp)
+48bb4b movl $0x0, -0x68(%rbp)
+48bb52 xorl %r13d, %r13d
+48bb55 movss -0xb0(%rbp), %xmm2
+48bb5d jmp 0x7ff81848bb7f ; <+1037>
+48bb5f movss 0xa304d(%rip), %xmm0
+48bb67 movss %xmm0, -0x90(%rbp)
+48bb6f movl $0x0, -0x68(%rbp)
+48bb76 movaps %xmm3, %xmm0
+48bb79 movb -0x51(%rbp), %al
+48bb7c movl %eax, %r13d
+48bb7f andb -0xac(%rbp), %r14b
+48bb86 cmpb $0x1, %r14b
+48bb8a jne 0x7ff81848bbd9 ; <+1127>
+48bb8c movss %xmm2, -0x48(%rbp)
+48bb91 xorps %xmm1, %xmm1
+48bb94 movaps -0x120(%rbp), %xmm3
+48bb9b cmpltss %xmm3, %xmm1
+48bba0 divss %xmm2, %xmm3
+48bba4 andps %xmm1, %xmm3
+48bba7 movss %xmm3, -0x90(%rbp)
+48bbaf movb -0x59(%rbp), %cl
+48bbb2 andb -0x51(%rbp), %cl
+48bbb5 movb $0x1, %al
+48bbb7 movl %eax, -0x68(%rbp)
+48bbba testb $0x1, %cl
+48bbbd jne 0x7ff81848bbdc ; <+1130>
+48bbbf movaps %xmm2, %xmm0
+48bbc2 minss 0xa2fe6(%rip), %xmm0
+48bbca movss %xmm0, -0x4c(%rbp)
+48bbcf movb $0x1, %al
+48bbd1 movl %eax, -0x68(%rbp)
+48bbd4 movb $0x1, %r13b
+48bbd7 jmp 0x7ff81848bbdc ; <+1130>
+48bbd9 movaps %xmm1, %xmm2
+48bbdc movss 0xa2ec8(%rip), %xmm1
+48bbe4 cmpb $0x0, -0x80(%rbp)
+48bbe8 je 0x7ff81848bc58 ; <+1254>
+48bbea testb $0x1, -0x69(%rbp)
+48bbee jne 0x7ff81848bbf5 ; <+1155>
+48bbf0 movss %xmm0, -0x60(%rbp)
+48bbf5 movss -0x60(%rbp), %xmm0
+48bbfa movss %xmm0, -0x4c(%rbp)
+48bbff testb $0x1, -0x6a(%rbp)
+48bc03 jne 0x7ff81848bc0a ; <+1176>
+48bc05 movss %xmm2, -0x58(%rbp)
+48bc0a movss -0x58(%rbp), %xmm0
+48bc0f movss %xmm0, -0x48(%rbp)
+48bc14 testb $0x1, %r15b
+48bc18 je 0x7ff81848bc2b ; <+1209>
+48bc1a movl $0x0, -0x44(%rbp)
+48bc21 xorps %xmm0, %xmm0
+48bc24 movaps %xmm0, -0xa0(%rbp)
+48bc2b testb $0x1, -0x6b(%rbp)
+48bc2f je 0x7ff81848bc6f ; <+1277>
+48bc31 xorps %xmm0, %xmm0
+48bc34 movss -0x58(%rbp), %xmm1
+48bc39 ucomiss %xmm0, %xmm1
+48bc3c jbe 0x7ff81848bc76 ; <+1284>
+48bc3e movaps -0xd0(%rbp), %xmm0
+48bc45 divss %xmm1, %xmm0
+48bc49 movss %xmm0, -0x90(%rbp)
+48bc51 movss %xmm0, -0x50(%rbp)
+48bc56 jmp 0x7ff81848bc76 ; <+1284>
+48bc58 movaps %xmm2, %xmm3
+48bc5b xorps %xmm2, %xmm2
+48bc5e movaps %xmm2, -0xa0(%rbp)
+48bc65 movss %xmm0, -0x60(%rbp)
+48bc6a movss %xmm3, -0x58(%rbp)
+48bc6f movaps %xmm1, -0xd0(%rbp)
+48bc76 cmpq $0x0, -0x78(%rbp)
+48bc7b je 0x7ff81848bcea ; <+1400>
+48bc7d movq $0x0, -0x38(%rbp)
+48bc85 callq 0x7ff81852d648 ; symbol stub for: CFDictionaryGetTypeID
+48bc8a movq %rax, %r14
+48bc8d movq -0x78(%rbp), %rdi
+48bc91 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48bc96 movb $0x1, %r12b
+48bc99 cmpq %rax, %r14
+48bc9c jne 0x7ff81848c04f ; <+2269>
+48bca2 leaq 0x3b1920cf(%rip), %rsi ; @"display-sdr-luminance-limit"
+48bca9 leaq -0x38(%rbp), %rdx
+48bcad movq -0x78(%rbp), %rdi
+48bcb1 callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48bcb6 testb %al, %al
+48bcb8 je 0x7ff81848bcf2 ; <+1408>
+48bcba callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48bcbf movq %rax, %r14
+48bcc2 movq -0x38(%rbp), %rdi
+48bcc6 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48bccb cmpq %rax, %r14
+48bcce jne 0x7ff81848bcf2 ; <+1408>
+48bcd0 leaq -0x3c(%rbp), %rdx
+48bcd4 movl $0x0, (%rdx)
+48bcda movq -0x38(%rbp), %rdi
+48bcde movl $0x5, %esi
+48bce3 callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48bce8 jmp 0x7ff81848bd3e ; <+1484>
+48bcea movb $0x1, %r12b
+48bced jmp 0x7ff81848c04f ; <+2269>
+48bcf2 testb $0x1, %r13b
+48bcf6 jne 0x7ff81848bd5c ; <+1514>
+48bcf8 leaq 0x3b190f99(%rip), %rsi ; @"DisplayBacklight"
+48bcff leaq -0x38(%rbp), %rdx
+48bd03 movq -0x78(%rbp), %rdi
+48bd07 callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48bd0c testb %al, %al
+48bd0e je 0x7ff81848bd5c ; <+1514>
+48bd10 callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48bd15 movq %rax, %r14
+48bd18 movq -0x38(%rbp), %rdi
+48bd1c callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48bd21 cmpq %rax, %r14
+48bd24 jne 0x7ff81848bd5c ; <+1514>
+48bd26 leaq -0x3c(%rbp), %rdx
+48bd2a movl $0x0, (%rdx)
+48bd30 movq -0x38(%rbp), %rdi
+48bd34 movl $0x5, %esi
+48bd39 callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48bd3e movss -0x3c(%rbp), %xmm0
+48bd43 movss %xmm0, -0x4c(%rbp)
+48bd48 movss %xmm0, -0x60(%rbp)
+48bd4d maxss -0x58(%rbp), %xmm0
+48bd52 movss %xmm0, -0x48(%rbp)
+48bd57 movss %xmm0, -0x58(%rbp)
+48bd5c leaq 0x3b192035(%rip), %rsi ; @"DisplayLowestLevel"
+48bd63 leaq -0x38(%rbp), %rdx
+48bd67 movq -0x78(%rbp), %rdi
+48bd6b callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48bd70 testb %al, %al
+48bd72 je 0x7ff81848bdcc ; <+1626>
+48bd74 callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48bd79 movq %rax, %r14
+48bd7c movq -0x38(%rbp), %rdi
+48bd80 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48bd85 cmpq %rax, %r14
+48bd88 jne 0x7ff81848bdcc ; <+1626>
+48bd8a leaq -0x3c(%rbp), %rdx
+48bd8e movl $0x0, (%rdx)
+48bd94 movq -0x38(%rbp), %rdi
+48bd98 movl $0x5, %esi
+48bd9d callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48bda2 movss -0x3c(%rbp), %xmm0
+48bda7 movss 0xa2e09(%rip), %xmm1
+48bdaf minss %xmm0, %xmm1
+48bdb3 cmpltss 0xa2cac(%rip), %xmm0
+48bdbc blendvps %xmm0, 0xa2ffb(%rip), %xmm1
+48bdc5 movaps %xmm1, -0xd0(%rbp)
+48bdcc leaq 0x3b191fe5(%rip), %rsi ; @"display-peak-luminance-limit"
+48bdd3 leaq -0x38(%rbp), %rdx
+48bdd7 movq -0x78(%rbp), %rdi
+48bddb callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48bde0 testb %al, %al
+48bde2 je 0x7ff81848be3c ; <+1738>
+48bde4 callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48bde9 movq %rax, %r14
+48bdec movq -0x38(%rbp), %rdi
+48bdf0 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48bdf5 cmpq %rax, %r14
+48bdf8 jne 0x7ff81848be3c ; <+1738>
+48bdfa leaq -0x3c(%rbp), %rdx
+48bdfe movl $0x0, (%rdx)
+48be04 movq -0x38(%rbp), %rdi
+48be08 movl $0x5, %esi
+48be0d callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48be12 movss -0x3c(%rbp), %xmm0
+48be17 maxss 0xa2c8d(%rip), %xmm0
+48be1f movss %xmm0, -0x48(%rbp)
+48be24 movss %xmm0, -0x58(%rbp)
+48be29 movss -0x60(%rbp), %xmm1
+48be2e minss %xmm0, %xmm1
+48be32 movss %xmm1, -0x60(%rbp)
+48be37 movss %xmm1, -0x4c(%rbp)
+48be3c leaq 0x3b191f95(%rip), %rsi ; @"display-contrast"
+48be43 leaq -0x38(%rbp), %rdx
+48be47 movq -0x78(%rbp), %rdi
+48be4b callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48be50 testb %al, %al
+48be52 je 0x7ff81848beb1 ; <+1855>
+48be54 callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48be59 movq %rax, %r14
+48be5c movq -0x38(%rbp), %rdi
+48be60 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48be65 cmpq %rax, %r14
+48be68 jne 0x7ff81848beb1 ; <+1855>
+48be6a leaq -0x3c(%rbp), %rdx
+48be6e movl $0x0, (%rdx)
+48be74 movq -0x38(%rbp), %rdi
+48be78 movl $0x5, %esi
+48be7d callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48be82 movss -0x3c(%rbp), %xmm0
+48be87 xorps %xmm1, %xmm1
+48be8a ucomiss %xmm1, %xmm0
+48be8d jbe 0x7ff81848bf70 ; <+2046>
+48be93 movss 0xa2bcd(%rip), %xmm1
+48be9b divss %xmm0, %xmm1
+48be9f movss %xmm1, -0x90(%rbp)
+48bea7 movss %xmm1, -0x50(%rbp)
+48beac jmp 0x7ff81848bf70 ; <+2046>
+48beb1 leaq 0x3b191f40(%rip), %rsi ; @"display-leakage"
+48beb8 leaq -0x38(%rbp), %rdx
+48bebc movq -0x78(%rbp), %rdi
+48bec0 callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48bec5 testb %al, %al
+48bec7 je 0x7ff81848bf0b ; <+1945>
+48bec9 callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48bece movq %rax, %r14
+48bed1 movq -0x38(%rbp), %rdi
+48bed5 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48beda cmpq %rax, %r14
+48bedd jne 0x7ff81848bf0b ; <+1945>
+48bedf leaq -0x3c(%rbp), %rdx
+48bee3 movl $0x0, (%rdx)
+48bee9 movq -0x38(%rbp), %rdi
+48beed movl $0x5, %esi
+48bef2 callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48bef7 movss -0x3c(%rbp), %xmm0
+48befc movss %xmm0, -0x90(%rbp)
+48bf04 movss %xmm0, -0x50(%rbp)
+48bf09 jmp 0x7ff81848bf70 ; <+2046>
+48bf0b cmpb $0x0, -0x68(%rbp)
+48bf0f jne 0x7ff81848bf70 ; <+2046>
+48bf11 leaq 0x3b191f00(%rip), %rsi ; @"DisplayLeakage"
+48bf18 leaq -0x38(%rbp), %rdx
+48bf1c movq -0x78(%rbp), %rdi
+48bf20 callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48bf25 testb %al, %al
+48bf27 je 0x7ff81848bf70 ; <+2046>
+48bf29 callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48bf2e movq %rax, %r14
+48bf31 movq -0x38(%rbp), %rdi
+48bf35 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48bf3a cmpq %rax, %r14
+48bf3d jne 0x7ff81848bf70 ; <+2046>
+48bf3f leaq -0x3c(%rbp), %rdx
+48bf43 movl $0x0, (%rdx)
+48bf49 movq -0x38(%rbp), %rdi
+48bf4d movl $0x5, %esi
+48bf52 callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48bf57 xorps %xmm0, %xmm0
+48bf5a movss -0x58(%rbp), %xmm1
+48bf5f ucomiss %xmm0, %xmm1
+48bf62 jbe 0x7ff81848bf70 ; <+2046>
+48bf64 movss -0x3c(%rbp), %xmm0
+48bf69 divss -0x58(%rbp), %xmm0
+48bf6e jmp 0x7ff81848befc ; <+1930>
+48bf70 leaq 0x3b191ec1(%rip), %rsi ; @"display-reference-luminance-limit"
+48bf77 leaq -0x38(%rbp), %rdx
+48bf7b movq -0x78(%rbp), %rdi
+48bf7f callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48bf84 testb %al, %al
+48bf86 je 0x7ff81848bfe3 ; <+2161>
+48bf88 callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48bf8d movq %rax, %r14
+48bf90 movq -0x38(%rbp), %rdi
+48bf94 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48bf99 cmpq %rax, %r14
+48bf9c jne 0x7ff81848bfe3 ; <+2161>
+48bf9e leaq -0x3c(%rbp), %rdx
+48bfa2 movl $0x0, (%rdx)
+48bfa8 movq -0x38(%rbp), %rdi
+48bfac movl $0x5, %esi
+48bfb1 callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48bfb6 movss -0x3c(%rbp), %xmm2
+48bfbb movss 0xa2bf5(%rip), %xmm0
+48bfc3 minss %xmm2, %xmm0
+48bfc7 xorps %xmm1, %xmm1
+48bfca cmpltss %xmm1, %xmm2
+48bfcf andnps %xmm0, %xmm2
+48bfd2 minss -0x58(%rbp), %xmm2
+48bfd7 movaps %xmm2, -0xa0(%rbp)
+48bfde movss %xmm2, -0x44(%rbp)
+48bfe3 leaq 0x3b191e6e(%rip), %rsi ; @"display-headroom-limit"
+48bfea leaq -0x38(%rbp), %rdx
+48bfee movq -0x78(%rbp), %rdi
+48bff2 callq 0x7ff81852d654 ; symbol stub for: CFDictionaryGetValueIfPresent
+48bff7 testb %al, %al
+48bff9 je 0x7ff81848c04f ; <+2269>
+48bffb callq 0x7ff81852d69c ; symbol stub for: CFNumberGetTypeID
+48c000 movq %rax, %r14
+48c003 movq -0x38(%rbp), %rdi
+48c007 callq 0x7ff81852d67e ; symbol stub for: CFGetTypeID
+48c00c cmpq %rax, %r14
+48c00f jne 0x7ff81848c04f ; <+2269>
+48c011 leaq -0x3c(%rbp), %rdx
+48c015 movl $0x0, (%rdx)
+48c01b movq -0x38(%rbp), %rdi
+48c01f movl $0x5, %esi
+48c024 callq 0x7ff81852d6a2 ; symbol stub for: CFNumberGetValue
+48c029 movss 0xa2a37(%rip), %xmm0
+48c031 maxss -0x3c(%rbp), %xmm0
+48c036 movss 0xa2b6a(%rip), %xmm1
+48c03e minss %xmm0, %xmm1
+48c042 movss %xmm1, -0x64(%rbp)
+48c047 movss %xmm1, -0x40(%rbp)
+48c04c xorl %r12d, %r12d
+48c04f cmpb $0x0, -0xac(%rbp)
+48c056 je 0x7ff81848c064 ; <+2290>
+48c058 movss -0x60(%rbp), %xmm0
+48c05d movss -0x58(%rbp), %xmm1
+48c062 jmp 0x7ff81848c07e ; <+2316>
+48c064 movss -0x60(%rbp), %xmm1
+48c069 movaps %xmm1, %xmm2
+48c06c minss -0xa0(%rbp), %xmm2
+48c074 movaps %xmm1, %xmm0
+48c077 movaps %xmm2, -0xa0(%rbp)
+48c07e movq -0xa8(%rbp), %r15
+48c085 cmpb $0x0, 0x3e73b8b0(%rip) ; CoreDisplay::useDisplayLuminance
+48c08c je 0x7ff81848c0a5 ; <+2355>
+48c08e movss -0xe0(%rbp), %xmm2
+48c096 minss -0xa0(%rbp), %xmm2
+48c09e movaps %xmm2, -0xa0(%rbp)
+48c0a5 movq -0xf0(%rbp), %rax
+48c0ac movd %eax, %xmm2
+48c0b0 movabsq $0x100000000, %r14 ; imm = 0x100000000 
+48c0ba movq -0xe8(%rbp), %rcx
+48c0c1 btq $0x20, %rcx
+48c0c6 jb 0x7ff81848c0e6 ; <+2420>
+48c0c8 testq %r14, %rax
+48c0cb je 0x7ff81848c0d9 ; <+2407>
+48c0cd divss %xmm1, %xmm2
+48c0d1 movss %xmm2, -0x90(%rbp)
+48c0d9 movaps %xmm1, %xmm3
+48c0dc movss -0x90(%rbp), %xmm2
+48c0e4 jmp 0x7ff81848c0ff ; <+2445>
+48c0e6 movd %ecx, %xmm3
+48c0ea testq %r14, %rax
+48c0ed jne 0x7ff81848c0fb ; <+2441>
+48c0ef movss -0x90(%rbp), %xmm2
+48c0f7 mulss %xmm1, %xmm2
+48c0fb divss %xmm3, %xmm2
+48c0ff movq -0xf8(%rbp), %rax
+48c106 testq %r14, %rax
+48c109 je 0x7ff81848c10f ; <+2461>
+48c10b movd %eax, %xmm0
+48c10f movss 0xa2995(%rip), %xmm1
+48c117 movaps %xmm1, -0x90(%rbp)
+48c11e maxss %xmm0, %xmm1
+48c122 insertps $0x10, %xmm1, %xmm2 ; xmm2 = xmm2[0],xmm1[0],xmm2[2,3] 
+48c128 insertps $0x20, %xmm3, %xmm2 ; xmm2 = xmm2[0,1],xmm3[0],xmm2[3] 
+48c12e insertps $0x30, -0xa0(%rbp), %xmm2 ; xmm2 = xmm2[0,1,2],mem[0] 
+48c138 movaps 0xa2e31(%rip), %xmm1
+48c13f movaps %xmm2, %xmm3
+48c142 cmpltps %xmm1, %xmm3
+48c146 movaps %xmm1, %xmm0
+48c149 cmpltps %xmm2, %xmm0
+48c14d blendps $0xd, %xmm3, %xmm0 ; xmm0 = xmm3[0],xmm0[1],xmm3[2,3] 
+48c153 blendvps %xmm0, %xmm1, %xmm2
+48c158 movaps 0xa2e21(%rip), %xmm1
+48c15f insertps $0x10, -0x110(%rbp), %xmm1 ; xmm1 = xmm1[0],mem[0],xmm1[2,3] 
+48c169 minps %xmm2, %xmm1
+48c16c movaps %xmm1, -0x50(%rbp)
+48c170 xorps %xmm0, %xmm0
+48c173 ucomiss %xmm0, %xmm1
+48c176 seta %al
+48c179 andb %al, %r12b
+48c17c cmpb $0x1, %r12b
+48c180 jne 0x7ff81848c31d ; <+2987>
+48c186 movaps %xmm1, -0xa0(%rbp)
+48c18d movb 0x3e73d5a5(%rip), %al ; guard variable for CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap
+48c193 testb %al, %al
+48c195 je 0x7ff81848c7c0 ; <+4174>
+48c19b movss 0xa28c5(%rip), %xmm0
+48c1a3 movaps %xmm0, %xmm1
+48c1a6 divss -0xa0(%rbp), %xmm1
+48c1ae movq 0x3e73d56b(%rip), %rax ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap
+48c1b5 movss 0x1c(%rax), %xmm2
+48c1ba ucomiss %xmm1, %xmm2
+48c1bd ja 0x7ff81848c252 ; <+2784>
+48c1c3 movq 0x3e73d55e(%rip), %rcx ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap + 8
+48c1ca testq %rcx, %rcx
+48c1cd je 0x7ff81848c20a ; <+2712>
+48c1cf movq %rcx, %rax
+48c1d2 movq %rax, %rdx
+48c1d5 movq 0x8(%rax), %rax
+48c1d9 testq %rax, %rax
+48c1dc jne 0x7ff81848c1d2 ; <+2656>
+48c1de ucomiss 0x1c(%rdx), %xmm1
+48c1e2 jbe 0x7ff81848c26b ; <+2809>
+48c1e8 movq %rcx, %rdx
+48c1eb movq %rdx, %rax
+48c1ee movq 0x8(%rdx), %rdx
+48c1f2 testq %rdx, %rdx
+48c1f5 jne 0x7ff81848c1eb ; <+2681>
+48c1f7 movss 0x1c(%rax), %xmm2
+48c1fc movq %rcx, %rax
+48c1ff movq 0x8(%rcx), %rcx
+48c203 testq %rcx, %rcx
+48c206 jne 0x7ff81848c1fc ; <+2698>
+48c208 jmp 0x7ff81848c252 ; <+2784>
+48c20a leaq 0x3e73d517(%rip), %rax ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap + 8
+48c211 movq %rax, %rcx
+48c214 movq 0x10(%rax), %rax
+48c218 cmpq (%rax), %rcx
+48c21b je 0x7ff81848c211 ; <+2719>
+48c21d ucomiss 0x1c(%rax), %xmm1
+48c221 jbe 0x7ff81848c2c9 ; <+2903>
+48c227 leaq 0x3e73d4fa(%rip), %rax ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap + 8
+48c22e movq %rax, %rcx
+48c231 movq 0x10(%rax), %rax
+48c235 cmpq (%rax), %rcx
+48c238 je 0x7ff81848c22e ; <+2748>
+48c23a movss 0x1c(%rax), %xmm2
+48c23f leaq 0x3e73d4e2(%rip), %rax ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap + 8
+48c246 movq %rax, %rcx
+48c249 movq 0x10(%rax), %rax
+48c24d cmpq (%rax), %rcx
+48c250 je 0x7ff81848c246 ; <+2772>
+48c252 subss %xmm2, %xmm1
+48c256 mulss 0xa295e(%rip), %xmm1
+48c25e addss 0x20(%rax), %xmm1
+48c263 movaps %xmm1, %xmm4
+48c266 jmp 0x7ff81848c30a ; <+2968>
+48c26b leaq 0x3e73d4b6(%rip), %rax ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap + 8
+48c272 movq %rcx, %rdx
+48c275 movss 0x1c(%rdx), %xmm2
+48c27a xorl %esi, %esi
+48c27c ucomiss %xmm1, %xmm2
+48c27f cmovaq %rdx, %rax
+48c283 setbe %sil
+48c287 movq (%rdx,%rsi,8), %rdx
+48c28b testq %rdx, %rdx
+48c28e jne 0x7ff81848c275 ; <+2819>
+48c290 leaq 0x3e73d491(%rip), %rdx ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap + 8
+48c297 xorl %esi, %esi
+48c299 ucomiss 0x1c(%rcx), %xmm1
+48c29d cmovbeq %rcx, %rdx
+48c2a1 seta %sil
+48c2a5 movq (%rcx,%rsi,8), %rcx
+48c2a9 testq %rcx, %rcx
+48c2ac jne 0x7ff81848c297 ; <+2853>
+48c2ae cmpq %rdx, %rax
+48c2b1 jne 0x7ff81848c2df ; <+2925>
+48c2b3 movq (%rax), %rcx
+48c2b6 testq %rcx, %rcx
+48c2b9 je 0x7ff81848c2d3 ; <+2913>
+48c2bb movq %rcx, %rax
+48c2be movq 0x8(%rcx), %rcx
+48c2c2 testq %rcx, %rcx
+48c2c5 jne 0x7ff81848c2bb ; <+2889>
+48c2c7 jmp 0x7ff81848c2df ; <+2925>
+48c2c9 leaq 0x3e73d458(%rip), %rax ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap + 8
+48c2d0 movq %rax, %rdx
+48c2d3 movq %rax, %rcx
+48c2d6 movq 0x10(%rax), %rax
+48c2da cmpq (%rax), %rcx
+48c2dd je 0x7ff81848c2d3 ; <+2913>
+48c2df movss 0x1c(%rax), %xmm2
+48c2e4 movss 0x1c(%rdx), %xmm3
+48c2e9 movaps %xmm3, %xmm4
+48c2ec subss %xmm1, %xmm4
+48c2f0 subss %xmm2, %xmm1
+48c2f4 mulss 0x20(%rdx), %xmm1
+48c2f9 mulss 0x20(%rax), %xmm4
+48c2fe addss %xmm1, %xmm4
+48c302 subss %xmm2, %xmm3
+48c306 divss %xmm3, %xmm4
+48c30a maxss -0x40(%rbp), %xmm0
+48c30f minss %xmm0, %xmm4
+48c313 movss %xmm4, -0x64(%rbp)
+48c318 movss %xmm4, -0x40(%rbp)
+48c31d movq 0x3e73c42c(%rip), %rax ; CoreDisplay::edrMaxAllowedHeadroom
+48c324 testq %r14, %rax
+48c327 je 0x7ff81848c34a ; <+3032>
+48c329 movd %eax, %xmm0
+48c32d movss 0xa2733(%rip), %xmm1
+48c335 maxss %xmm0, %xmm1
+48c339 movss 0xa2867(%rip), %xmm0
+48c341 minss %xmm1, %xmm0
+48c345 movss %xmm0, -0x64(%rbp)
+48c34a movss -0x4c(%rbp), %xmm3
+48c34f movss -0x44(%rbp), %xmm0
+48c354 maxss -0x48(%rbp), %xmm0
+48c359 movaps %xmm3, %xmm1
+48c35c maxss %xmm0, %xmm1
+48c360 movss %xmm1, -0x48(%rbp)
+48c365 movq -0x80(%rbp), %rax
+48c369 notb %al
+48c36b movb -0x6f(%rbp), %cl
+48c36e orb -0x6e(%rbp), %cl
+48c371 orb %al, %cl
+48c373 testb $0x1, %cl
+48c376 je 0x7ff81848c381 ; <+3087>
+48c378 movaps %xmm3, -0xa0(%rbp)
+48c37f jmp 0x7ff81848c3b0 ; <+3134>
+48c381 movss -0xd4(%rbp), %xmm2
+48c389 minss -0x110(%rbp), %xmm2
+48c391 movss -0xd8(%rbp), %xmm0
+48c399 minss %xmm3, %xmm0
+48c39d movss %xmm0, -0x4c(%rbp)
+48c3a2 movaps %xmm0, -0xa0(%rbp)
+48c3a9 movaps %xmm2, -0xd0(%rbp)
+48c3b0 leal -0x3(%r15), %eax
+48c3b4 cmpl $0x5, %eax
+48c3b7 jae 0x7ff81848c428 ; <+3254>
+48c3b9 cmpb $0x0, -0x80(%rbp)
+48c3bd jne 0x7ff81848c3ce ; <+3164>
+48c3bf movss 0xa27e9(%rip), %xmm0
+48c3c7 movaps %xmm0, -0x90(%rbp)
+48c3ce movaps -0x90(%rbp), %xmm0
+48c3d5 movaps -0xa0(%rbp), %xmm3
+48c3dc minss %xmm0, %xmm3
+48c3e0 movaps -0xd0(%rbp), %xmm2
+48c3e7 cmpltss %xmm2, %xmm0
+48c3ec blendvps %xmm0, %xmm2, %xmm3
+48c3f1 divss %xmm3, %xmm1
+48c3f5 movss 0xa27ab(%rip), %xmm2
+48c3fd minss %xmm1, %xmm2
+48c401 cmpltss 0xa265e(%rip), %xmm1
+48c40a movaps %xmm1, %xmm0
+48c40d blendvps %xmm0, 0xa29aa(%rip), %xmm2
+48c416 movss -0x64(%rbp), %xmm3
+48c41b minss %xmm2, %xmm3
+48c41f movq -0x80(%rbp), %rax
+48c423 jmp 0x7ff81848c4d0 ; <+3422>
+48c428 cmpl $0x2, %r15d
+48c42c jae 0x7ff81848c44d ; <+3291>
+48c42e leaq 0xbad7b(%rip), %rdi ; "HRCalcOutput CoreDisplay::HRCalc(bool, bool, bool, bool, std::optional<HDR10MetaData>, std::optional<DoViMetaData>, std::optional<DisplayPreset>, CFDictionaryRef, float, float, DisplayOutputMode, bool, std::optional<float>, std::optional<float>, std::optional<float>)"
+48c435 leaq 0xbae80(%rip), %rdx ; "unexpected pipe mode: %d"
+48c43c movl $0x141c, %esi ; imm = 0x141C 
+48c441 movl %r15d, %ecx
+48c444 xorl %eax, %eax
+48c446 callq 0x7ff81844d8cb ; CoreDisplay::Logger::Warning(char const*, int, char const*, ...)
+48c44b jmp 0x7ff81848c44f ; <+3293>
+48c44d jne 0x7ff81848c4c0 ; <+3406>
+48c44f movaps -0xa0(%rbp), %xmm0
+48c456 divss -0xd0(%rbp), %xmm0
+48c45e movss 0xa260e(%rip), %xmm1
+48c466 minss %xmm0, %xmm1
+48c46a cmpltss 0xa25f5(%rip), %xmm0
+48c473 blendvps %xmm0, 0xa2944(%rip), %xmm1
+48c47c movq -0xa8(%rbp), %r15
+48c483 cmpl $0x2, %r15d
+48c487 setne %al
+48c48a orb -0xb4(%rbp), %al
+48c490 movl %eax, %ecx
+48c492 movq -0x80(%rbp), %rdx
+48c496 orb %dl, %cl
+48c498 movzbl %dl, %edx
+48c49b testb %al, %al
+48c49d movl $0x1, %eax
+48c4a2 cmovnel %edx, %eax
+48c4a5 testb %cl, %cl
+48c4a7 je 0x7ff81848c4b4 ; <+3394>
+48c4a9 movss -0x64(%rbp), %xmm3
+48c4ae minss %xmm1, %xmm3
+48c4b2 jmp 0x7ff81848c4d0 ; <+3422>
+48c4b4 movss 0xa25ac(%rip), %xmm3
+48c4bc xorl %eax, %eax
+48c4be jmp 0x7ff81848c4d0 ; <+3422>
+48c4c0 movq -0x80(%rbp), %rax
+48c4c4 movq -0xa8(%rbp), %r15
+48c4cb movss -0x64(%rbp), %xmm3
+48c4d0 movss 0xa2590(%rip), %xmm0
+48c4d8 maxss %xmm3, %xmm0
+48c4dc movss 0xa26c4(%rip), %xmm1
+48c4e4 minss %xmm0, %xmm1
+48c4e8 movss %xmm1, -0x40(%rbp)
+48c4ed movzbl %al, %eax
+48c4f0 movl %eax, (%rsp)
+48c4f3 leaq 0xbacb6(%rip), %rdi ; "HRCalcOutput CoreDisplay::HRCalc(bool, bool, bool, bool, std::optional<HDR10MetaData>, std::optional<DoViMetaData>, std::optional<DisplayPreset>, CFDictionaryRef, float, float, DisplayOutputMode, bool, std::optional<float>, std::optional<float>, std::optional<float>)"
+48c4fa leaq 0xbadd4(%rip), %rdx ; "%s: isBuiltin=%d displayOutputMode=%d activeDisplayPresethas_value=%d"
+48c501 leaq 0xbae13(%rip), %rcx ; "HRCalc"
+48c508 movl $0x1444, %esi ; imm = 0x1444 
+48c50d movl -0xb4(%rbp), %r8d
+48c514 movl %r15d, %r9d
+48c517 xorl %eax, %eax
+48c519 callq 0x7ff81844d75a ; CoreDisplay::Logger::Info(char const*, int, char const*, ...)
+48c51e cmpb $0x0, -0x80(%rbp)
+48c522 je 0x7ff81848c530 ; <+3518>
+48c524 movq -0xc0(%rbp), %rdi
+48c52b callq 0x7ff8184539ca ; CFTypePtr<__CFDictionary const*>::~CFTypePtr()
+48c530 movss -0x50(%rbp), %xmm0
+48c535 movss %xmm0, 0x228(%rbx)
+48c53d movups -0x4c(%rbp), %xmm0
+48c541 movups %xmm0, 0x230(%rbx)
+48c548 movq 0x68(%rbx), %rax
+48c54c cmpb $0x1, 0x14c(%rax)
+48c553 jne 0x7ff81848c5cb ; <+3673>
+48c555 movq %rbx, %rdi
+48c558 callq 0x7ff818479256 ; CoreDisplay::Display::GetMasterDisplayPipe() const
+48c55d movl 0x2b0(%rax), %eax
+48c563 cmpq $0x7, %rax
+48c567 ja 0x7ff81848c7b6 ; <+4164>
+48c56d leaq 0x2e0(%rip), %rcx ; <+4322>
+48c574 movslq (%rcx,%rax,4), %rax
+48c578 addq %rcx, %rax
+48c57b jmpq *%rax
+48c57d movss 0x234(%rbx), %xmm0
+48c585 blendps $0xe, 0xa2a01(%rip), %xmm0 ; xmm0 = xmm0[0],mem[1,2,3] 
+48c58f jmp 0x7ff81848c5d7 ; <+3685>
+48c591 movq 0x68(%rbx), %rax
+48c595 movl $0x2, %ecx
+48c59a cmpb $0x1, 0x14c(%rax)
+48c5a1 jne 0x7ff81848c5b1 ; <+3647>
+48c5a3 movq %rbx, %rdi
+48c5a6 callq 0x7ff818479256 ; CoreDisplay::Display::GetMasterDisplayPipe() const
+48c5ab movl 0x2b0(%rax), %ecx
+48c5b1 leaq 0xbbf2c(%rip), %rdi ; "auto CoreDisplay::Display::PropertyChanged()::(anonymous class)::operator()() const"
+48c5b8 leaq 0xbacfd(%rip), %rdx ; "unexpected pipe mode: %d"
+48c5bf movl $0x1483, %esi ; imm = 0x1483 
+48c5c4 xorl %eax, %eax
+48c5c6 callq 0x7ff81844d8cb ; CoreDisplay::Logger::Warning(char const*, int, char const*, ...)
+48c5cb movss 0x230(%rbx), %xmm0
+48c5d3 movsldup %xmm0, %xmm0 ; xmm0 = xmm0[0,0,2,2] 
+48c5d7 extractps $0x1, %xmm0, 0x1d8(%rbx)
+48c5e1 movss 0x424(%rbx), %xmm1
+48c5e9 minss %xmm0, %xmm1
+48c5ed movss %xmm1, 0x1dc(%rbx)
+48c5f5 minss 0x238(%rbx), %xmm1
+48c5fd movss %xmm1, 0x1e0(%rbx)
+48c605 movq 0x68(%rbx), %rax
+48c609 cmpb $0x1, 0x14c(%rax)
+48c610 jne 0x7ff81848c623 ; <+3761>
+48c612 movq %rbx, %rdi
+48c615 callq 0x7ff818479256 ; CoreDisplay::Display::GetMasterDisplayPipe() const
+48c61a cmpl $0x2, 0x2b0(%rax)
+48c621 jne 0x7ff81848c650 ; <+3806>
+48c623 leaq 0x20(%rbx), %r14
+48c627 movq %r14, %rdi
+48c62a callq 0x7ff81852e02c ; symbol stub for: std::__1::mutex::lock()
+48c62f movq 0x60(%rbx), %rdi
+48c633 movss 0xa242d(%rip), %xmm0
+48c63b divss 0x23c(%rbx), %xmm0
+48c643 callq 0x7ff8184ccd36 ; CoreDisplay::EDRDisplay::SetMinEDRScaleFactor(float)
+48c648 movq %r14, %rdi
+48c64b callq 0x7ff81852e032 ; symbol stub for: std::__1::mutex::unlock()
+48c650 cmpb $0x1, 0x224(%rbx)
+48c657 jne 0x7ff81848c660 ; <+3822>
+48c659 movb $0x0, 0x224(%rbx)
+48c660 leaq 0x22c(%rbx), %rax
+48c667 leaq 0x454(%rbx), %rcx
+48c66e cmpb $0x0, 0x458(%rbx)
+48c675 cmovneq %rcx, %rax
+48c679 movq 0x68(%rbx), %rcx
+48c67d cmpb $0x1, 0x14c(%rcx)
+48c684 jne 0x7ff81848c6e5 ; <+3955>
+48c686 movss (%rax), %xmm0
+48c68a movss %xmm0, -0x80(%rbp)
+48c68f movq %rbx, %rdi
+48c692 callq 0x7ff818479256 ; CoreDisplay::Display::GetMasterDisplayPipe() const
+48c697 cmpl $0x4, 0x2b0(%rax)
+48c69e jne 0x7ff81848c6e5 ; <+3955>
+48c6a0 cmpb $0x0, 0x418(%rbx)
+48c6a7 jne 0x7ff81848c6e5 ; <+3955>
+48c6a9 movss 0x230(%rbx), %xmm0
+48c6b1 movss -0x80(%rbp), %xmm1
+48c6b6 ucomiss %xmm1, %xmm0
+48c6b9 ja 0x7ff81848c6d2 ; <+3936>
+48c6bb movsd 0xa2c6d(%rip), %xmm0
+48c6c3 jmp 0x7ff81848c6dd ; <+3947>
+48c6c5 movss 0x234(%rbx), %xmm0
+48c6cd jmp 0x7ff81848c5d3 ; <+3681>
+48c6d2 divss %xmm0, %xmm1
+48c6d6 xorps %xmm0, %xmm0
+48c6d9 cvtss2sd %xmm1, %xmm0
+48c6dd movq %rbx, %rdi
+48c6e0 callq 0x7ff8184845b6 ; CoreDisplay::Display::SetLinearBrightness(double)
+48c6e5 movb $0x0, 0x421(%rbx)
+48c6ec cmpb $0x1, 0x418(%rbx)
+48c6f3 jne 0x7ff81848c722 ; <+4016>
+48c6f5 cmpb $0x1, 0x3dc(%rbx)
+48c6fc jne 0x7ff81848c722 ; <+4016>
+48c6fe movq %rbx, %rdi
+48c701 movl $0x1, %esi
+48c706 callq 0x7ff818479d42 ; CoreDisplay::Display::ReferenceHeadroom(CoreDisplay::HeadroomQueryQualifier) const
+48c70b leaq 0x3d8(%rbx), %rax
+48c712 movss (%rax), %xmm1
+48c716 ucomiss %xmm0, %xmm1
+48c719 jbe 0x7ff81848c722 ; <+4016>
+48c71b movb $0x1, 0x421(%rbx)
+48c722 cmpb $0x1, 0x3e73b213(%rip) ; CoreDisplay::useDisplayLuminance
+48c729 jne 0x7ff81848c780 ; <+4110>
+48c72b movss 0x238(%rbx), %xmm1
+48c733 movss 0x428(%rbx), %xmm0
+48c73b ucomiss %xmm0, %xmm1
+48c73e seta 0x420(%rbx)
+48c745 leaq 0xd0912(%rip), %rax ; "YES"
+48c74c leaq 0xd090f(%rip), %r8 ; "NO"
+48c753 cmovaq %rax, %r8
+48c757 cvtss2sd %xmm0, %xmm0
+48c75b cvtss2sd %xmm1, %xmm1
+48c75f leaq 0xbabbc(%rip), %rdi ; "void CoreDisplay::Display::PropertyChanged()"
+48c766 leaq 0xbabe2(%rip), %rdx ; "%s: isThermallyLimited = %s, displayLimitedReferenceNits = %f, m_displayNitsReferencePeak = %f"
+48c76d leaq 0xbac3a(%rip), %rcx ; "PropertyChanged"
+48c774 movl $0x14b7, %esi ; imm = 0x14B7 
+48c779 movb $0x2, %al
+48c77b callq 0x7ff81844d5e7 ; CoreDisplay::Logger::Debug(char const*, int, char const*, ...)
+48c780 movb 0x421(%rbx), %al
+48c786 movb %al, 0x420(%rbx)
+48c78c movq %rbx, %rdi
+48c78f callq 0x7ff818479848 ; CoreDisplay::Display::PostHDRNotification()
+48c794 movq 0x3acbaf6d(%rip), %rax
+48c79b movq (%rax), %rax
+48c79e cmpq -0x30(%rbp), %rax
+48c7a2 jne 0x7ff81848c7bb ; <+4169>
+48c7a4 addq $0x108, %rsp ; imm = 0x108 
+48c7ab popq %rbx
+48c7ac popq %r12
+48c7ae popq %r13
+48c7b0 popq %r14
+48c7b2 popq %r15
+48c7b4 popq %rbp
+48c7b5 retq 
+48c7b6 jmp 0x7ff81848c5d7 ; <+3685>
+48c7bb callq 0x7ff81852e14c ; symbol stub for: __stack_chk_fail
+48c7c0 leaq 0x3e73cf71(%rip), %rdi ; guard variable for CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap
+48c7c7 callq 0x7ff81852e122 ; symbol stub for: __cxa_guard_acquire
+48c7cc testl %eax, %eax
+48c7ce je 0x7ff81848c19b ; <+2601>
+48c7d4 leaq 0xa5195(%rip), %rdi ; typeinfo name for std::__1::__shared_ptr_emplace<CoreDisplay::IOPTransaction, std::__1::allocator<CoreDisplay::IOPTransaction>> + 86
+48c7db callq 0x7ff81848c874 ; std::__1::map<float, float, std::__1::less<float>, std::__1::allocator<std::__1::pair<float const, float>>>::map[abi:nqe210106](std::initializer_list<std::__1::pair<float const, float>>, std::__1::less<float> const&)
+48c7e0 leaq 0x1e9(%rip), %rdi ; std::__1::map<float, float, std::__1::less<float>, std::__1::allocator<std::__1::pair<float const, float>>>::~map[abi:nqe210106]()
+48c7e7 leaq 0x3e73cf32(%rip), %rsi ; CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap
+48c7ee leaq -0x517f5(%rip), %rdx
+48c7f5 callq 0x7ff81852e0fe ; symbol stub for: __cxa_atexit
+48c7fa leaq 0x3e73cf37(%rip), %rdi ; guard variable for CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap
+48c801 callq 0x7ff81852e128 ; symbol stub for: __cxa_guard_release
+48c806 movq -0xa8(%rbp), %r15
+48c80d jmp 0x7ff81848c19b ; <+2601>
+48c812 movq %rax, %rbx
+48c815 leaq 0x3e73cf1c(%rip), %rdi ; guard variable for CoreDisplay::HRCalc(bool, bool, bool, bool, std::__1::optional<HDR10MetaData>, std::__1::optional<DoViMetaData>, std::__1::optional<CoreDisplay::DisplayPreset>, __CFDictionary const*, float, float, CoreDisplay::DisplayOutputMode, bool, std::__1::optional<float>, std::__1::optional<float>, std::__1::optional<float>)::headRoomMap
+48c81c callq 0x7ff81852e11c ; symbol stub for: __cxa_guard_abort
+48c821 jmp 0x7ff81848c833 ; <+4289>
+48c823 movq %rax, %rbx
+48c826 movq %r14, %rdi
+48c829 callq 0x7ff81852e032 ; symbol stub for: std::__1::mutex::unlock()
+48c82e jmp 0x7ff81848c84a ; <+4312>
+48c830 movq %rax, %rbx
+48c833 cmpb $0x0, -0x80(%rbp)
+48c837 je 0x7ff81848c84a ; <+4312>
+48c839 movq -0xc0(%rbp), %rdi
+48c840 callq 0x7ff8184539ca ; CFTypePtr<__CFDictionary const*>::~CFTypePtr()
+48c845 jmp 0x7ff81848c84a ; <+4312>
+48c847 movq %rax, %rbx
+48c84a movq %rbx, %rdi
+48c84d callq 0x7ff81852deca ; symbol stub for: _Unwind_Resume
+48c852 nop 
+48c854 cmpl $0x3dfffffd, %eax ; imm = 0x3DFFFFFD 
+48c859 std 

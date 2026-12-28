@@ -214,7 +214,14 @@ BOOL NVGMTLHangTrace(void)
     return on == 1;
 }
 
+/* A synchronization notification (MetalFX registers one): the SPI's own shape on macOS 26, read from Apple's
+ * _MTLCommandBuffer: the block gets the command buffer and what is being synchronized; YES means it is done with it */
+typedef struct { int32_t type; uint64_t scope; const void *resources; uint64_t count; } NVGMTLSyncInfo;
+typedef BOOL (^NVGMTLSyncBlock)(id<MTLCommandBuffer>, const NVGMTLSyncInfo *);
+enum { NVGMTL_SYNC_COMMIT = 2, NVGMTL_SYNC_DEALLOC = 3 };   /* both end every notification */
+
 @implementation NVGMTLCommandBuffer {
+    NSMutableArray<NVGMTLSyncBlock> *_sync;   /* in registration order; under _hlock */
     NVGMTLDevice *_device;
     NVGMTLCommandQueue *_queue;
     struct nvg_cmd *_nvcmd;
@@ -255,6 +262,7 @@ BOOL NVGMTLHangTrace(void)
 }
 - (void)dealloc
 {
+    if (_sync.count) [self executeSynchronizationNotifications:NVGMTL_SYNC_DEALLOC];
     if (_nvcmd) nvg_cmd_release(_nvcmd);   /* never committed */
     if (_cb) nvg_cb_release(_cb);          /* NULL when init failed before the queue made it (29th K1, SecurityAgent) */
 }
@@ -389,6 +397,28 @@ NSString *NVGMTLTraceWords(const void *p, NSUInteger n)
     if (!late) return;
     NVGMTLLog("addScheduledHandler after commit is ignored (Metal's rule)");
 }
+- (void)addSynchronizationNotification:(NVGMTLSyncBlock)block
+{
+    NVGMTLSyncBlock h = [block copy];
+    if (!h) return;
+    os_unfair_lock_lock(&_hlock);
+    if (!_sync) _sync = [NSMutableArray new];
+    [_sync addObject:h];
+    os_unfair_lock_unlock(&_hlock);
+}
+- (void)executeSynchronizationNotifications:(int)type
+{
+    os_unfair_lock_lock(&_hlock);
+    NSArray<NVGMTLSyncBlock> *now = [_sync copy];
+    os_unfair_lock_unlock(&_hlock);
+    const NVGMTLSyncInfo info = { type, 0, NULL, 0 };
+    for (NVGMTLSyncBlock h in now) {   /* outside the lock: a block encodes into this command buffer */
+        if (!h(self, &info) && type != NVGMTL_SYNC_COMMIT && type != NVGMTL_SYNC_DEALLOC) continue;
+        os_unfair_lock_lock(&_hlock);
+        [_sync removeObjectIdenticalTo:h];
+        os_unfair_lock_unlock(&_hlock);
+    }
+}
 - (void)addCompletedHandler:(MTLCommandBufferHandler)block
 {
     MTLCommandBufferHandler h = [block copy];
@@ -468,6 +498,8 @@ static void log_cb_failure(const char *why, NSString *label)
 }
 - (void)commit
 {
+    /* before it counts as committed: a notification may still encode (Apple's commit runs them there) */
+    if (_sync.count) [self executeSynchronizationNotifications:NVGMTL_SYNC_COMMIT];
     os_unfair_lock_lock(&_hlock);
     BOOL again = _committed;
     _committed = YES;

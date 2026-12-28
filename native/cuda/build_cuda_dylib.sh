@@ -50,6 +50,15 @@ toolkit libnvidia-ml.so.$DRIVER_VERSION libnvidia-ml.so.1 nvidia-ml '^nvml'   # 
 # NVIDIA's PTX compiler and fat-binary library, behind the two commands a CUDA compiler driver runs (tools/)
 toolkit libnvidia-ptxjitcompiler.so.$DRIVER_VERSION libnvidia-ptxjitcompiler.so.1 nvptxcompiler '^nvPTXCompiler'
 toolkit libnvfatbin.so.12 libnvfatbin.so.12 nvfatbin '^nvFatbin'
+# The driver's video APIs and OpenCL (NVIDIA's ICD loader over NVIDIA's ICD). ffmpeg and others dlopen() the Linux names
+# (libcuda.so.1, libnvcuvid.so.1, libnvidia-encode.so.1) on macOS too: links of those names go beside the libraries.
+toolkit libnvcuvid.so.$DRIVER_VERSION libnvcuvid.so.1 nvcuvid '^cuvid'
+toolkit libnvidia-encode.so.$DRIVER_VERSION libnvidia-encode.so.1 nvidia-encode '^NvEncodeAPI'
+toolkit libnvidia-opticalflow.so.$DRIVER_VERSION libnvidia-opticalflow.so.1 nvidia-opticalflow '^NvOF'
+toolkit libOpenCL.so.1.0.0 libOpenCL.so.1 OpenCL '^cl[A-Z]'
+if [ $fmt = macho ]; then
+  for p in cuda nvcuvid nvidia-encode nvidia-opticalflow OpenCL; do [ -r "$O/lib$p.dylib" ] && ln -sfn "lib$p.dylib" "$O/lib$p.so.1"; done
+fi
 # host test: a stand-in runtime in a directory of its own, named like the real one
 T=$O/cuda-test; rm -rf "$T"; mkdir -p "$T"
 if [ $fmt = macho ]; then "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -dynamiclib -install_name @rpath/$rt test_cuda_fake_runtime.c -o "$T/$rt"

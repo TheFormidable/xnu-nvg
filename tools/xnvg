@@ -8,7 +8,7 @@
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
 #                            Instalación completa: CUDA, HDR10 (se usa solo si el monitor
 #                            es HDR), audio HDMI, Smooth Motion y recuperación de GPU. Solo pide aceptar las licencias de NVIDIA (sin
-#                            terminal: XNVG_ACEPTO=si). Sin verificar y apagados: XNVG_HIDPI=si, XNVG_SAFARI=si
+#                            terminal: XNVG_ACEPTO=si). HiDPI no está testeado y va apagado: XNVG_HIDPI=si
 #   xnvg cuda                repite solo la parte de CUDA si no quedó (sin sudo; baja ~5 GB y ocupa ~16 GB)
 #   xnvg licencias           enseña las licencias de NVIDIA que se aceptan al instalar
 #   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada; con el
@@ -103,7 +103,7 @@ compatible() { # [usb]: every reason why this Mac is not supported, one line eac
   local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
   no() { echo "${R}NO COMPATIBLE${N} $*"; bad=1; }
   [ "$(uname -m)" = x86_64 ] || no "este Mac no es x86_64"
-  b=$(sw_vers -buildVersion); [ "$b" = 24H241 ] || no "macOS $(sw_vers -productVersion) ($b): solo vale 15.8.3 (24H241)"
+  b=$(sw_vers -buildVersion); case "$b" in 24H241|25G450) ;; *) no "macOS $(sw_vers -productVersion) ($b): valen 15.8.3 (24H241) y 26.7.5 (25G450, en prueba)";; esac
   g=$(nvidia_gpus); n=$(printf '%s' "$g" | grep -c .)
   if [ "$n" = 0 ]; then no "no hay ninguna tarjeta NVIDIA"
   elif [ "$n" != 1 ]; then no "hay $n tarjetas NVIDIA: solo está probado con una"
@@ -154,6 +154,21 @@ quiere() { # VALUE "question": the answer given in VALUE (si/no), else asked on 
 como_usuario() { # run as the person, not as root (tools/xnvg-cuda refuses root)
   if [ "$(id -u)" = 0 ]; then sudo -u "$CU" -H "$@"; else "$@"; fi
 }
+LIBL=${XNVG_LIBDIR:-/usr/local/lib}
+CUDA_LIBS="libcuda"   # loaded by apps under their Linux name (ffmpeg...); video, optical flow and OpenCL join once validated on a GPU
+enlazar_cuda() { # BUILD: links in /usr/local/lib so that apps find the libraries without setting anything
+  local n; mkdir -p "$LIBL" 2>/dev/null
+  for n in $CUDA_LIBS; do
+    [ -r "$1/$n.dylib" ] || continue
+    [ ! -e "$LIBL/$n.so.1" ] || [ -L "$LIBL/$n.so.1" ] || continue   # somebody else's file
+    ln -sfn "$1/$n.dylib" "$LIBL/$n.so.1" 2>/dev/null || echo "CUDA: para que las apps la encuentren: sudo ln -sfn $1/$n.dylib $LIBL/$n.so.1"
+  done
+}
+desenlazar_cuda() { # only the links into an xnu-nvg tree
+  local l; for l in "$LIBL"/*.so.1; do
+    [ -L "$l" ] || continue; case "$(readlink "$l")" in */xnu-nvg*/build/*) rm -f "$l" || return 1;; esac
+  done
+}
 cuda() {   # the CUDA libraries and compiler, in the same folder the engine packages use (tools/motores/instalar.command)
   CU=$(persona)
   [ "$CU" != root ] || { echo "CUDA: ejecútalo con tu usuario (xnvg cuda)"; return 1; }
@@ -168,6 +183,7 @@ cuda() {   # the CUDA libraries and compiler, in the same folder the engine pack
   [ -d "$R/.git" ] || { como_usuario git init -q "$R" && como_usuario git -C "$R" remote add origin https://github.com/TheFormidable/xnu-nvg; } || return 1
   como_usuario git -C "$R" fetch -q --depth 1 origin "$ref" && como_usuario git -C "$R" checkout -q FETCH_HEAD || { echo "CUDA: no pude bajar xnu-nvg $ref"; return 1; }
   como_usuario env NVG_VENDOR_ROOT="$R/vendor-local" "$R/tools/xnvg-cuda" setup || return 1
+  enlazar_cuda "$R/build"
   echo "CUDA listo. Compilar: $R/tools/xnvg-cuda cmake -B build"
 }
 comprobar() {
@@ -243,7 +259,7 @@ instalar() {
   root instalar; local d; d=$(payload "$dir") || true; preflight "$d"
   # the one question first, and everything CUDA needs, so that the rest runs unattended and ends complete
   acepta || die "no se ha cambiado nada"
-  local con_cuda=1 con_hidpi= con_hdr=1 con_safari=
+  local con_cuda=1 con_hidpi= con_hdr=1
   [ -z "${XNVG_SIN_DESCARGA:-}" ] || { con_cuda=; aviso "--no-descarga: sin CUDA (se baja de NVIDIA). Con red: xnvg cuda"; }
   if [ -n "$con_cuda" ]; then
     xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || { xcode-select --install 2>/dev/null; die "CUDA necesita las Command Line Tools de Apple: acepta su ventana y repite la instalación. No se ha cambiado nada"; }
@@ -252,7 +268,6 @@ instalar() {
   fi
   case "${XNVG_HIDPI:-}" in si|s|1) con_hidpi=1;; esac
   case "${XNVG_HDR:-}" in no|n|0) con_hdr=;; esac
-  case "${XNVG_SAFARI:-}" in si|s|1) csrutil status 2>/dev/null | grep -qiE 'filesystem protections: disabled|status: disabled' && con_safari=1;; esac
   if [ -f "$d/NVIDIA.sha256" ]; then   # published package: NVIDIA's files come from NVIDIA, before anything changes
     local w; w=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local)
     local va=; [ -f "$w/vuelta-atras.txt" ] && va=$(cat "$w/vuelta-atras.txt")   # an unfinished install's way back
@@ -321,7 +336,6 @@ instalar() {
   if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; else bash "$X/tools/install/nvg-audio.sh" remove >/dev/null 2>&1 || true; fi
   CU=$(persona); [ "$CU" = root ] || webkit_apagar
   # a failure from here on leaves the driver installed
-  if [ -n "$con_safari" ]; then bash "$X/metal/install/nvgmetal_safari.sh" install || aviso "Safari: no se pudo (lo demás sí está instalado)"; fi
   if [ -n "$con_cuda" ]; then cuda || aviso "INSTALACIÓN INCOMPLETA: CUDA no quedó (el driver sí). Termínala con: xnvg cuda"; fi
   echo; echo "${G}XNVG INSTALADO.${N} Reinicia, pulsa F12 y elige la USB. Luego: xnvg estado"
   echo "Si algo va mal: F12 y el disco interno arranca sin el driver; después sudo xnvg volver"
@@ -359,6 +373,7 @@ quitar() {
     [ ! -f "$u/EFI/OC/config.plist.antes-b2" ] || cp "$u/EFI/OC/config.plist.antes-b2" "$u/EFI/OC/config.plist" || queda "no pude reponer config.plist en la USB"
     [ ! -f "$u/EFI/OC/xnvg-profile.txt" ] || "$X/kernel/k1/k1_usb.sh" uvm "$u" || queda "la USB no volvió a su perfil guardado"
   else queda "no veo la USB de OpenCore: sigue cargando el driver. Conéctala y repite: sudo $0 quitar"; fi
+  desenlazar_cuda || queda "los enlaces de CUDA en $LIBL siguen"
   [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove || queda "la copia para Safari sigue"
   [ ! -f "$ENVF" ] || mv "$ENVF" "$ENVF.antes-quitar"
   CU=${SUDO_USER:-$(id -un)}; [ "$CU" = root ] || webkit_reponer

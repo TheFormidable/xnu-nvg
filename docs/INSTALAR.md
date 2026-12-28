@@ -9,7 +9,8 @@
 - **Una sola** GeForce RTX 50. Probada solo la RTX 5050, en un Ryzen 5 5500 con un monitor 1080p por HDMI.
 - En la BIOS, si el equipo arranca sin Metal, prueba a desactivar *Resizable BAR* (visto una vez en macOS 26; causa sin demostrar).
 - OpenCore en una **USB externa**, con Lilu. El instalador escribe en esa USB, no en el disco interno.
-- Unos 6 GB libres y conexión (baja ~400 MB del driver oficial de NVIDIA). Al instalar aceptas la licencia de NVIDIA.
+- 20 GB libres, conexión (baja el driver oficial de NVIDIA y CUDA, unos 5 GB) y las Command Line Tools de Apple.
+- Lo único que pregunta el instalador es si aceptas las licencias de NVIDIA (`xnvg licencias` las muestra).
 
 ## 2. Conseguir el paquete
 
@@ -29,8 +30,9 @@ Con la USB de OpenCore puesta. Comprueba primero el equipo y no cambia nada si a
 cd build/paquete && tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnvg comprobar && sudo ./instalar.command
 ```
 
-El audio HDMI, Smooth Motion y la recuperación tras un fallo de la GPU quedan activados. El instalador pregunta por los
-extras (CUDA, HiDPI, HDR10 y Safari); HiDPI y Safari no están verificados.
+Se instala todo de serie: CUDA, HDR10 (se usa solo si el monitor es HDR), audio HDMI, Smooth Motion y la recuperación
+tras un fallo de la GPU. Sin terminal: `XNVG_ACEPTO=si`. HiDPI no está testeado y queda apagado
+(`XNVG_HIDPI=si`). Este instalador aún no se ha probado en el Mac.
 
 Reinicia desde el menú Apple, pulsa **F12** y elige la USB. No apagues a la fuerza mientras instala.
 
