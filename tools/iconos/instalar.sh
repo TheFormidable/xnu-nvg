@@ -19,5 +19,6 @@ sudo find /private/var/folders \( -name com.apple.iconservicesagent -o -name com
   -o -name com.apple.dock.iconcache \) -prune -exec rm -rf {} + 2>/dev/null
 sudo killall -9 iconservicesagent iconservicesd 2>/dev/null
 killall Dock Finder 2>/dev/null
-echo "Listo. Espera medio minuto y mira el Dock y Aplicaciones (Terminal, CMake, Boot Camp, TV)."
+echo "Listo. El Dock, el fondo y los widgets pueden desaparecer un momento mientras se rehacen los iconos: es normal, no deshagas todavía."
+echo "Si tras un minuto no han vuelto, usa «vuelta». Si volvieron, mira Aplicaciones (Terminal, CMake, Boot Camp, TV)."
 [ "${1:-}" = vuelta ] || echo "Para deshacer: bash $X/tools/iconos/instalar.sh vuelta"
