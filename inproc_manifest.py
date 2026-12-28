@@ -313,7 +313,9 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   'libnvidia-present.so.'+VERSION:83,
                   # The driver's video APIs (NVDEC, NVENC, Optical Flow) and OpenCL: NVIDIA's ICD and its own ICD loader
                   'libnvcuvid.so.'+VERSION:89,'libnvidia-encode.so.'+VERSION:90,'libnvidia-opticalflow.so.'+VERSION:91,
-                  'libnvidia-opencl.so.'+VERSION:92,'libOpenCL.so.1.0.0':93}
+                  'libnvidia-opencl.so.'+VERSION:92,'libOpenCL.so.1.0.0':93,
+                  # NVAPI: voltage and V/F reads for NVMetrics (read probe tools/nvapi)
+                  'libnvidia-api.so.1':84}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
 OPTIONAL_NEEDS={'libnvidia-present.so.'+VERSION:['libcuda.so.'+VERSION],
@@ -326,6 +328,7 @@ OPTIONAL_NEEDS={'libnvidia-present.so.'+VERSION:['libcuda.so.'+VERSION],
                 'libcusolverMg.so.11':['libnvJitLink.so.12','libcublas.so.12','libcublasLt.so.12','libstdc++.so.6'],
                 **{'libnpp%s.so.12'%n:['libnppc.so.12'] for n in 'ial icc idei if ig im ist isu itc s'.split()},
                 'libstdc++.so.6':['libgcc_s.so.1'],
+                'libnvidia-api.so.1':['libstdc++.so.6'],
                 **{'libcudnn%s.so.9'%n:['libstdc++.so.6']+d for n,d in {
                     '':[],'_graph':['libz.so.1'],'_ext':['libz.so.1'],
                     '_ops':['libcudnn_graph.so.9','libz.so.1'],

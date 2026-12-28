@@ -45,6 +45,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "nvg_egl.h"
+#include "../../../metal/core/nvg_present_tick.h"
 #include "nvg_api.h"
 #include "nvg_binding_abi.h"
 #include "nvga_abi.h"
@@ -2263,6 +2264,7 @@ static void w_swap(GLIContext ctx)
     void (*apple_swap)(GLIContext) = NULL;
     if (!t_busy) {
         t_busy = 1;
+        nvg_present_tick(ctx);   /* limit and frame times, before the lock */
         pthread_mutex_lock(&g_lock);
         struct nv_ctx *c = NULL;
         for (int i = 0; i < g_nctx && !c; i++)

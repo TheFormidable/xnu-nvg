@@ -384,6 +384,14 @@ const int32_t **nvg___ctype_toupper_loc(void){if(!ctype_upper_tls&&!ctype_ready(
 char *nvg_gettext(const char *msgid){return (char*)msgid;}
 /* glibc gmtime: UTC, tm_zone "GMT" (Darwin says "UTC"), result in storage the next call reuses */
 static _Thread_local struct nvg_tm gm_result;
+struct nvg_tm *nvg_gmtime_r(const int64_t *seconds,struct nvg_tm *out){
+    if(!seconds||!out){fail(14);return NULL;}
+    time_t t=(time_t)*seconds;struct tm n={0};
+    int saved=errno;errno=0;struct tm *v=gmtime_r(&t,&n);int e=errno;errno=saved;
+    if(!v){fail(e==EOVERFLOW?75:e?err(e):75);return NULL;}
+    struct nvg_tm g={n.tm_sec,n.tm_min,n.tm_hour,n.tm_mday,n.tm_mon,n.tm_year,n.tm_wday,n.tm_yday,0,0,0,"GMT"};
+    memcpy(out,&g,sizeof g);return out;
+}
 struct nvg_tm *nvg_gmtime(const int64_t *seconds){
     if(!seconds){fail(14);return NULL;}
     time_t t=(time_t)*seconds;struct tm n={0};
