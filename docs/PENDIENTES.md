@@ -38,7 +38,7 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/p
 
 | Qué | Nota |
 |---|---|
-| Probar en el Mac la instalación completa de serie (`ff605cd3`: CUDA y HDR sin preguntas) | HiDPI y Safari siguen apagados por no verificados |
+| Probar en el Mac la instalación completa de serie (`ff605cd3`: CUDA y HDR sin preguntas) | HiDPI sigue apagado (no testeado) |
 | Captura de pantalla sin frenar WindowServer (A1) | apagada (`nvgapounlocked=1`), sin validar ([diseño](A1-pageoff-sin-cerrojo.md)) |
 | OpenGL sin la copia extra (PC3) | apagado (`NVGGL_LAYER=1`); Ajedrez se ve igual, sin medir ([PC3](PC3-PRESENTAR-SIN-BLIT.md)) |
 | Metal 4: estructuras de aceleración, resto de ML, MetalFX de Metal 4 | [METAL4](METAL4.md) |
@@ -88,6 +88,7 @@ Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, R
 | CUDA compartiendo una cola de Vulkan (*CUDA in Graphics*, `VK_NV_external_compute_queue`): **no disponible**; el driver de Vulkan 620.85.02 de NVIDIA no ofrece la extensión y CUDA dice que no lo admite (25-dic, reinicio32). La prueba lo usa sola si un driver la trae; [CUDA-UVM.md](CUDA-UVM.md#la-tanda-de-cuda) | un driver de NVIDIA que ofrezca esa extensión |
 | Más de 100 Hz: DSC y latch del flip (F4, F5) | monitor de más de 100 Hz |
 | VRR | monitor con VRR |
+| Audio por DisplayPort | un monitor por DisplayPort |
 
 ## En pausa o descartado
 
