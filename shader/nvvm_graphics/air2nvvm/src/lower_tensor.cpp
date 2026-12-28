@@ -99,7 +99,6 @@ void tensorCoreTiles(Ctx &X, Function *fn, const Operand &A, const Operand &Bm, 
                 B.getInt64(wide ? kMatC32 : kMatC16), lin, B.getFalse(), B.getInt32(524)});
   tile->addIncoming(B.CreateAdd(tile, warps), store);
   B.CreateBr(outer);
-  X.usesCooperativeMatrix = true;
 }
 }  // namespace
 
@@ -170,9 +169,23 @@ static void prepareTensorModule(Module &M, const std::vector<Function *> &sizes)
 }
 
 void Translation::lowerTensorOps() {
+  // only what the entry reaches: a library's other kernels may ask for operations this one never runs
+  std::set<const Function *> reached{entry};
+  std::vector<const Function *> work{entry};
+  while (!work.empty()) {
+    const Function *f = work.back(); work.pop_back();
+    for (const Instruction &i : instructions(f))
+      for (const Value *v : i.operands())
+        if (auto *g = dyn_cast<Function>(v->stripPointerCasts()); g && reached.insert(g).second) work.push_back(g);
+  }
+  auto used = [&](const Function &f) {
+    for (const User *u : f.users())
+      if (auto *i = dyn_cast<Instruction>(u); i && reached.count(i->getFunction())) return true;
+    return false;
+  };
   std::vector<Function *> ops, sizes;
   for (Function &f : M) {
-    if (!f.isDeclaration() || f.use_empty()) continue;
+    if (!f.isDeclaration() || !used(f)) continue;
     StringRef n = f.getName();
     if (n.starts_with("__tensorops_impl_")) ops.push_back(&f);
     if (n.starts_with("air.get_descriptor_size_tensor")) sizes.push_back(&f);

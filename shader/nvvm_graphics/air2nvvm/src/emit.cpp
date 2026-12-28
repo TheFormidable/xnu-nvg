@@ -6,6 +6,9 @@ namespace a2n {
 
 void Translation::writeModule() {
   auto &out = o.out; auto &glvcPath = o.glvcPath; auto &glvcOpts = o.glvcOpts;
+  // from the module as written: the library's other kernels may have asked for tensor cores, this one only if it calls them
+  for (const Function &f : M)
+    if (f.getName().starts_with("nv.coopmat.muladd.") && !f.use_empty()) X.usesCooperativeMatrix = true;
   if (io) { raw_string_ostream bs(io->bc); WriteBitcodeToFile(M, bs); }
   if (!out.empty() && out != "-") {
     std::error_code ec; raw_fd_ostream os(out, ec);
