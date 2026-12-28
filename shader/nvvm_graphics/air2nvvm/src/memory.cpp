@@ -1,5 +1,6 @@
 // Handles that escaped, buffer arrays, math libraries, address spaces and word access.
 #include "translation.h"
+#include <llvm/IR/GetElementPtrTypeIterator.h>
 
 namespace a2n {
 
@@ -7,7 +8,9 @@ void Translation::dropHandles() {
   // the placeholders were consumed by the texture lowering; anything left means a texture escaped into memory
   // a handle stored into a field of a private struct that nothing reads back (MPSNDArray's _MPSNDArrays keeps a null
   // texture2d beside its buffers, PB7 MPSGraph ndArrayConvolution2D; the other fields are read, so SROA keeps the
-  // alloca): every access to the alloca is at a constant offset and none overlaps the handle's bytes, so the store is dead
+  // alloca): no load of the alloca can reach the handle's bytes, so the store is dead. Each pointer carries the range of
+  // offsets it may have: an array indexed by a variable spans its elements (past its end is undefined), so RenderBox's
+  // RB::Layer {texture2d, float2 offsets[5]}, its offsets filled in a loop, reads nothing of the texture (icon shaders)
   auto deadSlot = [&](StoreInst *st) {
     const DataLayout &DL = X.M.getDataLayout();
     APInt off(64, 0);
@@ -15,23 +18,40 @@ void Translation::dropHandles() {
     auto *a = dyn_cast<AllocaInst>(base);
     if (!a) return false;
     int64_t lo = off.getSExtValue(), hi = lo + (int64_t)DL.getTypeStoreSize(st->getValueOperand()->getType());
-    SmallVector<std::pair<Value *, int64_t>, 16> ws{{a, 0}};
-    for (size_t w = 0; w < ws.size(); ++w)
-      for (User *u : ws[w].first->users()) {
-        int64_t at = ws[w].second;
+    const int64_t far = INT64_MAX / 4;   // "anywhere": a variable index nothing bounds
+    struct At { Value *v; int64_t min, max; };
+    SmallVector<At, 16> ws{{a, 0, 0}};
+    for (size_t w = 0; w < ws.size(); ++w) {
+      const At cur = ws[w];
+      for (User *u : cur.v->users()) {
         if (auto *g = dyn_cast<GetElementPtrInst>(u)) {
-          APInt o(64, 0);
-          if (!g->accumulateConstantOffset(DL, o)) return false;
-          ws.push_back({g, at + o.getSExtValue()}); continue;
+          int64_t min = cur.min, max = cur.max;
+          Type *in = nullptr;   // the type this index steps into (null: the first index, over the pointer itself)
+          for (auto ti = gep_type_begin(g), te = gep_type_end(g); ti != te; ++ti) {
+            auto *c = dyn_cast<ConstantInt>(ti.getOperand());
+            if (StructType *st = ti.getStructTypeOrNull()) {
+              const int64_t o = (int64_t)DL.getStructLayout(st)->getElementOffset((unsigned)c->getZExtValue()).getFixedValue();
+              min += o; max += o;
+            } else {
+              const int64_t step = (int64_t)ti.getSequentialElementStride(DL).getFixedValue();
+              if (c) { min += c->getSExtValue() * step; max += c->getSExtValue() * step; }
+              else if (auto *at = dyn_cast_or_null<ArrayType>(in); at && at->getNumElements())
+                max += (int64_t)(at->getNumElements() - 1) * step;
+              else { min = -far; max = far; }
+            }
+            in = ti.getIndexedType();
+          }
+          ws.push_back({g, std::max(min, -far), std::min(max, far)}); continue;
         }
-        if (isa<BitCastInst>(u) || isa<AddrSpaceCastInst>(u)) { ws.push_back({u, at}); continue; }
+        if (isa<BitCastInst>(u) || isa<AddrSpaceCastInst>(u)) { ws.push_back({u, cur.min, cur.max}); continue; }
         if (auto *ii = dyn_cast<IntrinsicInst>(u); ii && ii->isLifetimeStartOrEnd()) continue;
-        Type *t = nullptr;
-        if (auto *l = dyn_cast<LoadInst>(u)) t = l->getType();
-        else if (auto *s2 = dyn_cast<StoreInst>(u); s2 && s2->getPointerOperand() == ws[w].first) { if (s2 == st) continue; t = nullptr; }
-        else return false;   // a call, a memcpy, the address escaping: it may be read
-        if (t) { int64_t e = at + (int64_t)DL.getTypeStoreSize(t); if (at < hi && lo < e) return false; }
+        if (auto *l = dyn_cast<LoadInst>(u)) {
+          if (cur.min < hi && lo < cur.max + (int64_t)DL.getTypeStoreSize(l->getType())) return false;
+        } else if (auto *s2 = dyn_cast<StoreInst>(u); !s2 || s2->getPointerOperand() != cur.v || s2->getValueOperand() == cur.v) {
+          return false;   // a call, a memcpy, the address escaping: it may be read
+        }
       }
+    }
     return true;
   };
   for (Function *p : X.placeholder) if (p) {

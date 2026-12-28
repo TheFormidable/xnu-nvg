@@ -17,4 +17,6 @@ for p in "$@"; do pn=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$p
 sort -u -o "$T/prov" "$T/prov"
 comm -23 "$T/undef" "$T/kpi" | comm -23 - "$T/prov" > "$T/miss"
 if [ -s "$T/miss" ]; then echo "KEXT_UNDEF FAIL $n: $(wc -l < "$T/miss" | tr -d ' ') unresolved: $(head -20 "$T/miss" | tr '\n' ' ')"; exit 1; fi
+# kmutil libraries also lists what Apple defines but does not export; only linking refuses it (27-dic: the install)
+e=$(/usr/bin/python3 -I "$(dirname "$0")/check_kext_export.py" "$K/Contents/MacOS/$n" 2>&1) || { echo "KEXT_UNDEF FAIL $n: $e"; exit 1; }
 echo "KEXT_UNDEF PASS $n: $(wc -l < "$T/undef" | tr -d ' ') undefined, $(wc -l < "$T/kpi" | tr -d ' ') in Apple's KPIs, the rest exported by ${*:-nothing}"

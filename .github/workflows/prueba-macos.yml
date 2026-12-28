@@ -3,7 +3,7 @@ name: Prueba del release (compila en macOS)
 on:
   workflow_dispatch:
   push:
-    paths: ['tools/prueba/**', 'tools/tanda/sondas/**', 'metal/video/gpu/**', 'native/wsi/*probe.m', 'metal/frontal/tools/**', 'tools/pixeles/*.m', tools/pruebas/modos.c, .github/workflows/prueba-macos.yml]
+    paths: ['tools/prueba/**', 'tools/tanda/sondas/**', 'metal/video/gpu/**', 'native/wsi/*probe.m', 'metal/frontal/tools/**', 'tools/pixeles/*.m', tools/pruebas/modos.c, 'tools/pruebas/menu_*', .github/workflows/prueba-macos.yml]
 permissions:
   contents: read
 jobs:
@@ -27,5 +27,8 @@ jobs:
                  -framework Metal -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -o "/tmp/$n"
             then echo "PASS $n"; else echo "::error::no compila $n"; fail=1; fi
           done
+          if xcrun clang -fobjc-arc -O2 -Wall -Werror tools/pruebas/menu_visto.m -framework AppKit -framework ScreenCaptureKit \
+               -framework CoreMedia -framework CoreVideo -o /tmp/menu_visto
+          then echo "PASS menu_visto"; else echo "::error::no compila menu_visto"; fail=1; fi
           sh metal/video/gpu/build_gpu.sh /tmp/gpu /tmp/vkh/include
           exit $fail

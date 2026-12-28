@@ -22,7 +22,7 @@ antes que la señal de otra cola no bloquea.
 
 ## No hecho (el command buffer acaba en error)
 
-Codificador de machine learning, funciones binarias,
+Codificador de machine learning, funciones binarias de tile, object y mesh,
 `dispatchThreadsWithIndirectBuffer`, mapas de color lógicos. Mapeos dispersos: no existen
 tampoco en la ruta Metal 3.
 

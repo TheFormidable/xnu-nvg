@@ -28,7 +28,7 @@ static BOOL our_ready(id device, char *why, size_t why_len)
 {
     if (![device isKindOfClass:[NVGMTLDevice class]]) { snprintf(why, why_len, "not an NVGMetal device"); return NO; }
     struct nvg_ngx *n = [(NVGMTLDevice *)device ngx];
-    if (!n) { snprintf(why, why_len, "no NGX on the device"); return NO; }
+    if (!n) { snprintf(why, why_len, "no NGX on the device: %s", nvg_frontal_ngx_why()); return NO; }
     return nvg_fmx_ready(n, probe_mode(), why, why_len) ? YES : NO;
 }
 static void note(const char *what, const char *why)
@@ -217,9 +217,8 @@ static void image_added(const struct mach_header *mh, intptr_t slide)
 void NVGMTLMetalFXInstall(NVGMTLDevice *device)
 {
     static dispatch_once_t once;
-    if (![device ngx]) { NVGMTLLog("MetalFX: no DLSS on this device: %s", nvg_frontal_ngx_why()); return; }
-    char why[256];
-    if (!nvg_fmx_ready([device ngx], probe_mode(), why, sizeof why)) NVGMTLLog("MetalFX: DLSS not offered yet: %s", why);
+    /* no [device ngx] here: NGX starts when the application first asks MetalFX something (our_ready) */
+    if (!device.nvgOffersDLSS) { NVGMTLLog("MetalFX: no DLSS on this device: %s", nvg_frontal_ngx_why()); return; }
     dispatch_once(&once, ^{
         install_now();
         if (!atomic_load(&installed)) _dyld_register_func_for_add_image(image_added);   /* MetalFX loaded later */
