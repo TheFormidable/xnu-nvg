@@ -155,7 +155,7 @@ como_usuario() { # run as the person, not as root (tools/xnvg-cuda refuses root)
   if [ "$(id -u)" = 0 ]; then sudo -u "$CU" -H "$@"; else "$@"; fi
 }
 LIBL=${XNVG_LIBDIR:-/usr/local/lib}
-CUDA_LIBS="libcuda"   # loaded by apps under their Linux name (ffmpeg...); video, optical flow and OpenCL join once validated on a GPU
+CUDA_LIBS="libcuda libOpenCL"   # loaded by apps under their Linux name; video and optical flow join once validated on a GPU
 enlazar_cuda() { # BUILD: links in /usr/local/lib so that apps find the libraries without setting anything
   local n; mkdir -p "$LIBL" 2>/dev/null
   for n in $CUDA_LIBS; do
