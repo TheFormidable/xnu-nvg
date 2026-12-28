@@ -33,7 +33,7 @@ asan() { nm "$T/o/test_nvml" 2>/dev/null | grep -q '__asan_init'; }
 run "$CC"
 [ $rc = 0 ] && [ "$(tail -1 "$T/out")" = 'NVML_TEST PASS' ] || die "with this machine's compiler (rc=$rc)"
 echo 'int main(void) { return 0; }' > "$T/empty.c"
-if $CC -fsanitize=address "$T/empty.c" -o "$T/empty" 2>/dev/null && "$T/empty"; then asan && [ "$(wc -l < "$T/out")" -eq 1 ] || die "ASan works here and the test was built without it"; fi
+if $CC -fsanitize=address "$T/empty.c" -o "$T/empty" 2>/dev/null && ( "$T/empty"; exit $? ) 2>/dev/null; then asan && [ "$(wc -l < "$T/out")" -eq 1 ] || die "ASan works here and the test was built without it"; fi
 
 for c in dies hangs nolink; do
   run "$c"
