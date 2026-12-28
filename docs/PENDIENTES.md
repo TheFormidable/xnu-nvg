@@ -17,7 +17,7 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/p
 | Varios iconos en macOS 26 | causa hallada, arreglo en preparación |
 | Dos FAIL de la comprobación de `cand2` (16 PASS, 2 FAIL): AIR S10 y `metal-render` rc 139 al salir | por revisar |
 | Candidato en Sequoia 24H241 | sin arrancar |
-| *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. Causa sin demostrar |
+| *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. El registro muestra BAR1 sin asignar por el arranque, colocada por el driver (8 GiB) y la GPU bloqueada 55 s después; la colocación no muestra error. Falta repetirlo en frío |
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |
 | Mapas: cuadro de ruido sobre el marcador | arreglos `0bb654b` y `51fcb73`; Mapas va bien en `cand2`, el cuadro no se ha confirmado expresamente |
 | Reposo en macOS 26 | sin probar (HDR confirmado el 28-dic) |
@@ -29,7 +29,8 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/p
 - Apps de doble clic de llama.cpp y Basalt: no abrían en reinicio34; sin repetir.
 - Cuadros negros en Strata: rodeo puesto (`WebKitDebugAcceleratedDrawingEnabled` en falso); falta la causa y quitar el rodeo (`k1-results/strata-pruebas/`).
 - No Man's Sky: con MetalFX en «ultra quality» los FPS bajan demasiado.
-- VRAM llena con muchas cargas a la vez: la prueba de 2 h de reinicio36 no fue apta (`opengl` se cerró 1 vez en 86, sin pila).
+- VRAM llena: los fallos de la prueba de 2 h de reinicio36 tienen arreglo (`dee7dfba`, `214a3921`) y la prueba corta pasa en reinicio37 y `cand1`; la larga no se ha repetido.
+- Detach: sin causa; tras un reinicio, `tools/pruebas/apagado.sh`. Borrado de VRAM entre apps Metal: `tools/pruebas/vram_limpia.sh`, sin ejecutar.
 - Apagado/detach colgado (R1/PB16) y timeouts de GSP (R5): sin causa; hace falta `spindump`.
 - `mediaanalysisd` retrasó un apagado una vez (reinicio35), sin causa.
 - El ratón USB puede no volver solo al despertar (controlador USB de la placa, no el driver).
