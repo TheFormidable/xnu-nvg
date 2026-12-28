@@ -75,7 +75,7 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 57u
+#define NOPT 58u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
                                                                         { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
                                                                         { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" },
@@ -94,7 +94,7 @@ static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "l
                                                                         { 78u, "cudnnheuristic" }, { 79u, "stdcxx" }, { 80u, "gccs" }, { 81u, "zlib" },
                                                                         { 82u, "cupti" }, { 83u, "nvpresent" }, { 84u, "nvapi" },   /* NvAPI: voltage and V/F reads */
                                                                         { 89u, "cuvid" }, { 90u, "nvenc" }, { 91u, "opticalflow" },   /* NVDEC, NVENC, NvOF */
-                                                                        { 92u, "opencl" }, { 93u, "ocl" } };   /* NVIDIA's OpenCL ICD and its ICD loader */   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 92u, "opencl" }, { 93u, "ocl" }, { 94u, "nvvm" } };   /* NVIDIA's OpenCL ICD and its ICD loader */   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as

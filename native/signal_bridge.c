@@ -72,16 +72,22 @@ static void apply_set(sigset_t *n,const struct nvg_sigset *g,int how){
 }
 int nvg_pthread_sigmask(int how,const struct nvg_sigset *s,struct nvg_sigset *oldset){
     /* pthread-style positive Linux errno, no guest errno mutation. */
-    int saved=errno,rc=0;sigset_t before,after;
+    /* Linux signals without a host counterpart (realtime, STKFLT, PWR) are never
+     * delivered here, so blocking them holds by itself; the guest mask keeps them
+     * per thread. NVVM fills the whole set around every close(). */
+    static _Thread_local uint64_t absent_blocked;
+    int saved=errno,rc=0;sigset_t before,after;uint64_t allowed=0,held=absent_blocked,ask=0;
     if(s&&(how<0||how>2)){rc=22;goto done;}
-    if(s&&!representable(s)){rc=95;goto done;}
+    for(int i=1;i<32;i++)if(host_signal[i])allowed|=bit(i);
+    if(s)ask=s->bits[0]&~allowed&~(bit(32)|bit(33));
     rc=current(&before);if(rc)goto done;
     if(s){
         after=before;apply_set(&after,s,how);
         int v=pthread_sigmask(SIG_SETMASK,&after,NULL);
         if(v){rc=err(v);goto done;}
+        absent_blocked=how==0?held|ask:how==1?held&~ask:ask;
     }
-    if(oldset)from_native(&before,oldset);
+    if(oldset){from_native(&before,oldset);oldset->bits[0]|=held;}
 done:
     errno=saved;return rc;
 }

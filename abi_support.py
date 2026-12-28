@@ -279,6 +279,8 @@ OPTIONAL_WRAPPED.update({('libc.so.6',BASE,n):'nvg_optional_'+n for n in 'freope
 OPTIONAL_WRAPPED.update({('libc.so.6',BASE,'freopen64'):'nvg_optional_freopen',('libc.so.6',BASE,'nl_langinfo'):'nvg_nl_langinfo',
     ('libc.so.6','GLIBC_2.4','unlinkat'):'nvg_optional_unlinkat',('libc.so.6','GLIBC_2.4','fchmodat'):'nvg_optional_fchmodat',
     ('libc.so.6','GLIBC_2.6','utimensat'):'nvg_optional_utimensat'})
+# NVVM (id 94, the OpenCL compiler).
+OPTIONAL_WRAPPED.update({('libc.so.6',BASE,n):'nvg_'+n for n in 'asctime getpwnam getsid'.split()})
 # CUPTI (id 82).
 OPTIONAL_WRAPPED.update({('libc.so.6',BASE,n):'nvg_'+n for n in 'aligned_alloc basename fdatasync getpwuid wcstombs'.split()})
 OPTIONAL_WRAPPED.update({('libc.so.6',BASE,'readdir64'):'nvg_readdir',('libc.so.6',BASE,'truncate64'):'nvg_truncate',
@@ -287,6 +289,8 @@ OPTIONAL_WRAPPED.update({('libc.so.6',BASE,'readdir64'):'nvg_readdir',('libc.so.
     ('libc.so.6','GLIBC_2.16','aligned_alloc'):'nvg_aligned_alloc',('libc.so.6','GLIBC_2.4','__fxstatat64'):'nvg___fxstatat',
     ('libc.so.6','GLIBC_2.25','getentropy'):'nvg_getentropy',('libc.so.6','GLIBC_2.25','getrandom'):'nvg_getrandom'})
 OPTIONAL_RUNTIME_LOOKUP={'libcuda':[('libc.so.6','GLIBC_2.7','eventfd'),('libc.so.6','GLIBC_2.10','accept4')]}
+# NVIDIA's OpenCL ICD carries the same code and resolves the same two the same way (without them clCreateContext: -9999).
+OPTIONAL_RUNTIME_LOOKUP['libnvidia-opencl']=OPTIONAL_RUNTIME_LOOKUP['libcuda']
 # Data objects (R_X86_64_GLOB_DAT to an OBJECT): the address of the bridge's own variable.
 # libgcc_s unwinder ABI for optional modules with their own static C++ runtime (rtcore): forwarded to the host
 # unwinder (native/unwind_bridge.c), which finds the module's frames once the loader registers its eh_frame.

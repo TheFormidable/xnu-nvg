@@ -315,7 +315,9 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   'libnvcuvid.so.'+VERSION:89,'libnvidia-encode.so.'+VERSION:90,'libnvidia-opticalflow.so.'+VERSION:91,
                   'libnvidia-opencl.so.'+VERSION:92,'libOpenCL.so.1.0.0':93,
                   # NVAPI: voltage and V/F reads for NVMetrics (read probe tools/nvapi)
-                  'libnvidia-api.so.1':84}
+                  'libnvidia-api.so.1':84,
+                  # NVIDIA's NVVM compiler: the OpenCL ICD dlopen()s it to build a program (clBuildProgram: -11 without it)
+                  'libnvidia-nvvm.so.'+VERSION:94}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
 OPTIONAL_NEEDS={'libnvidia-present.so.'+VERSION:['libcuda.so.'+VERSION],

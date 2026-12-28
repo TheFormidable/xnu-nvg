@@ -315,7 +315,7 @@ int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_a
     const uint32_t mapping=(arg->flags>>30)&3u,location=(arg->flags>>8)&15u,alloc=(arg->flags>>16)&3u;
     if(arg->cls!=NVG_RM_SYSTEM_MEMORY||location||   /* pMemory is output only: the shim sets it NULL first */
        alloc==1u||mapping==3u||
-       !arg->limit||arg->limit>=NVG_WORKER_HEAP_MAX||((arg->limit+1)&4095u))return 95;
+       !arg->limit||arg->limit>=NVG_WORKER_HEAP_MAX)return 95;   /* any size, as on Linux (NVENC: 176 bytes): RM rounds it to pages */
     if(!arg->root||!arg->parent||!arg->object)return 22;
     nvg_lock_timed(&lock,&lock_wait);
     int i=find(fd),rc=9;
@@ -341,7 +341,7 @@ int nvg_vfd_alloc_system_memory(nvg_vfd fd,nvg_vfd map_target,struct nvg_linux_a
                     rc=system_memory_query(context,d->cookie,&q);
                     if(!rc&&(q.root!=r->handle||q.parent!=r->device_native||q.object!=arg->object||q.cls!=NVG_RM_SYSTEM_MEMORY||
                         q.fd!=-1||q.memory||q.status==UINT32_MAX||(!q.status&&(q.limit<arg->limit||q.limit>=NVG_WORKER_HEAP_MAX))))rc=5;
-                    if(rc)NVG_UNCERTAIN(o);
+                    if(rc&&rc!=95)NVG_UNCERTAIN(o);   /* 95: a profile the backend does not send to RM */
                     else{
                         if(!q.status){
                             uint64_t sz=(q.limit+1+4095u)&~UINT64_C(4095);

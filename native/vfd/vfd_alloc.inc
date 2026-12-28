@@ -235,6 +235,7 @@ static int alloc_discovery_va(struct object *o,struct nvg_rm_alloc *arg){
  * another control connection. RM, not the guest registry, owns the shared
  * address-space reference count. Only duplicate a live, owned VASPACE;
  * never accept a raw foreign native handle or a guest-selected class. */
+static struct discovery_heap_extra *find_extra_heap(struct discovery_root *r,uint32_t h);
 int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
     if(!arg)return 14;
     if(arg->flags)return 95;
@@ -251,10 +252,14 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
             struct discovery_root *candidate=find_discovery_root(&objects[k],arg->source_client);
             if(candidate){src=candidate;source=&objects[k];matches++;}
         }
+        /* Memory between two clients of this process (NVENC takes CUDA's buffers into its own): the source is a
+         * physical allocation this registry tracks under the source client. RM decides, as for a foreign one. */
+        struct discovery_heap_extra *shared=matches==1?find_extra_heap(src,arg->source_object):NULL;
+        if(shared&&(shared->virt||shared->sparse))shared=NULL;
         if(o->device)rc=25;
         else if(!va_dup||!root_discovery||!register_query)rc=95;
         else if(o->root_uncertain||(source&&source->root_uncertain))rc=16;
-        else if(!matches){
+        else if(!matches||shared){
             /* The source client is not one of this process: memory another process shared (libcuda's
              * cuIpcOpenMemHandle: RM_DUP_OBJECT with the exporter's client and memory handles, into the importer's
              * own client under its device). Only the destination is translated and checked; RM decides whether the
@@ -262,21 +267,24 @@ int nvg_vfd_va_dup(nvg_vfd fd,struct nvg_dup55 *arg){
              * The duplicate is the importer's own object: tracked as a heap allocation and freed like one. */
             unsigned k=0;
             if(!dst||!root_access(dst)||!o->card_known||!dst->numa_known||!dst->device_native||arg->parent!=dst->device_guest||
-               arg->object==dst->handle||root_guest_used(dst,arg->object)||root_native_used(dst,arg->object))rc=22;
+               arg->object==dst->handle||root_guest_used(dst,arg->object)||root_native_used(dst,arg->object)||
+               (shared&&(!root_access(src)||!source->card_known||source->gpu_id!=o->gpu_id)))rc=22;
             else if(!dst->heaps&&!(dst->heaps=calloc(DISCOVERY_HEAP_EXTRA_MAX,sizeof *dst->heaps)))rc=12;
             else{
                 for(;k<dst->heaps_hw;k++)if(!dst->heaps[k].handle)break;
                 if(k>=DISCOVERY_HEAP_EXTRA_MAX)rc=28;
                 else{
                     struct nvg_dup55 q={.client=dst->handle,.parent=dst->device_native,.object=arg->object,
-                        .source_client=arg->source_client,.source_object=arg->source_object,.status=UINT32_MAX};
+                        .source_client=shared?src->handle:arg->source_client,.source_object=arg->source_object,.status=UINT32_MAX};
+                    const uint32_t native_source=q.source_client;
                     rc=va_dup(context,o->cookie,&q);
                     if(!rc&&(q.client!=dst->handle||q.parent!=dst->device_native||q.object!=arg->object||
-                             q.source_client!=arg->source_client||q.source_object!=arg->source_object||q.flags||q.status==UINT32_MAX))rc=5;
+                             q.source_client!=native_source||q.source_object!=arg->source_object||q.flags||q.status==UINT32_MAX))rc=5;
                     fprintf(stderr,"NVG_DUP_FOREIGN_NATIVE rc=%d status=0x%x object=0x%x source_client=0x%x source_object=0x%x\n",rc,q.status,arg->object,arg->source_client,arg->source_object);
                     if(rc)NVG_UNCERTAIN(o);
                     else{
-                        if(!q.status){dst->heaps[k]=(struct discovery_heap_extra){.handle=arg->object,.owner=dst->handle};if(k>=dst->heaps_hw)dst->heaps_hw=k+1;}
+                        if(!q.status){dst->heaps[k]=(struct discovery_heap_extra){.handle=arg->object,.owner=dst->handle,
+                            .size=shared?shared->size:0,.sysmem=shared?shared->sysmem:0};if(k>=dst->heaps_hw)dst->heaps_hw=k+1;}
                         arg->status=q.status;
                     }
                 }
@@ -351,20 +359,22 @@ int nvg_vfd_rm_share(nvg_vfd fd,struct nvg_share57 *arg){
 }
 /* Distinct from class 0x50a0 (128-byte NV_MEMORY_ALLOCATION_PARAMS).
  * The 0x70 FINN class has its own 24-byte virtual range ABI. Use only
- * the explicit owned VA, or the documented default (zero) with an
- * owned VA already present. No OS descriptor, arbitrary pointer or DMA. */
+ * the explicit owned VA, or the documented default (zero). No OS descriptor, arbitrary pointer or DMA. */
 static int alloc_discovery_legacy(struct object *o,struct nvg_rm_alloc *arg){
     if(!heap_query||!root_discovery)return 95;
     if(o->root_uncertain)return 16;
     if(!arg->params)return 14;
     struct discovery_root *r=find_discovery_root(o,arg->root);
-    if(!r||!root_access(r)||!r->numa_known||!r->device_native||!r->va_native||
+    if(!r||!root_access(r)||!r->numa_known||!r->device_native||
        arg->parent!=r->device_guest||arg->size!=sizeof(struct nvg_legacy_virtual)||
        !arg->object)return 22;
     if(r->legacy_native)return 16;
     if(root_guest_used(r,arg->object))return 22;
     struct nvg_legacy_virtual in;
     memcpy(&in,(const void*)(uintptr_t)arg->params,sizeof(in));
+    /* NVENC's own client has no VA space of its own: only the documented default (all zero), which RM
+     * places in the device's default VA space. */
+    if(!r->va_native&&(in.vaspace||in.offset||in.limit))return 22;
     if(in.pad||(in.vaspace&&in.vaspace!=r->va_guest)||
        (in.offset&&(in.offset<r->va_base||in.offset>r->va_limit))||
        (in.limit&&(in.limit<in.offset||in.limit>r->va_limit)))return 95;

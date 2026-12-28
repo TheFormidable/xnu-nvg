@@ -10,11 +10,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define N (1u << 20)
-#define CHECK(x) do { cl_int e_ = (x); if (e_ != CL_SUCCESS) { printf("OPENCL_API FAIL %s = %d\n", #x, e_); return 1; } } while (0)
+#define CHECK(x) do { cl_int e_ = (x); if (e_ != CL_SUCCESS) { printf("OPENCL_API FAIL linea %d: %s = %d\n", __LINE__, #x, e_); return 1; } } while (0)
 static const char *src = "__kernel void f(__global uint *b) { size_t i = get_global_id(0); b[i] = b[i] * 3u + 7u; }";
 int main(void)
 {
     cl_platform_id p; cl_device_id d; cl_uint n = 0; cl_int err; char name[256] = "", ver[128] = "";
+    setvbuf(stdout, NULL, _IONBF, 0);   /* the guest's compiler may end the process without flushing ours */
     CHECK(clGetPlatformIDs(1, &p, &n));
     CHECK(clGetDeviceIDs(p, CL_DEVICE_TYPE_GPU, 1, &d, NULL));
     CHECK(clGetDeviceInfo(d, CL_DEVICE_NAME, sizeof name, name, NULL));
@@ -23,7 +24,13 @@ int main(void)
     cl_context c = clCreateContext(NULL, 1, &d, NULL, NULL, &err); CHECK(err);
     cl_command_queue q = clCreateCommandQueue(c, d, 0, &err); CHECK(err);
     cl_program prog = clCreateProgramWithSource(c, 1, &src, NULL, &err); CHECK(err);
-    CHECK(clBuildProgram(prog, 1, &d, "", NULL, NULL));
+    err = clBuildProgram(prog, 1, &d, "", NULL, NULL);
+    if (err != CL_SUCCESS) {   /* the compiler's own words */
+        static char log[8192];
+        clGetProgramBuildInfo(prog, d, CL_PROGRAM_BUILD_LOG, sizeof log - 1, log, NULL);
+        printf("OPENCL_API build log: %s\n", log);
+    }
+    CHECK(err);
     cl_kernel k = clCreateKernel(prog, "f", &err); CHECK(err);
     unsigned *h = malloc(N * sizeof *h);
     if (!h) return 1;
