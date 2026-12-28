@@ -312,8 +312,8 @@ OPTIONAL_ALLOWED={'libcuda.so.'+VERSION:32,'libnvidia-rtcore.so.'+VERSION:33,'li
                   # The driver's implicit Vulkan layer VK_LAYER_NV_present (Smooth Motion); it needs CUDA (OPTIONAL_NEEDS)
                   'libnvidia-present.so.'+VERSION:83,
                   # The driver's video APIs (NVDEC, NVENC, Optical Flow) and OpenCL: NVIDIA's ICD and its own ICD loader
-                  'libnvcuvid.so.'+VERSION:84,'libnvidia-encode.so.'+VERSION:85,'libnvidia-opticalflow.so.'+VERSION:86,
-                  'libnvidia-opencl.so.'+VERSION:87,'libOpenCL.so.1.0.0':88}
+                  'libnvcuvid.so.'+VERSION:89,'libnvidia-encode.so.'+VERSION:90,'libnvidia-opticalflow.so.'+VERSION:91,
+                  'libnvidia-opencl.so.'+VERSION:92,'libOpenCL.so.1.0.0':93}
 # An optional module whose DT_NEEDED names another optional module: its imports bind to that module's exports, as
 # ld.so binds them. The manifest records the dependency with its SHA-256 (line N) and the loader maps it first.
 OPTIONAL_NEEDS={'libnvidia-present.so.'+VERSION:['libcuda.so.'+VERSION],

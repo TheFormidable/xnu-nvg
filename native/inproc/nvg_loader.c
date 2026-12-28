@@ -93,8 +93,8 @@ static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "l
                                                                         { 75u, "cudnnprecompiled" }, { 76u, "cudnnrtc" }, { 77u, "cudnntensorir" },
                                                                         { 78u, "cudnnheuristic" }, { 79u, "stdcxx" }, { 80u, "gccs" }, { 81u, "zlib" },
                                                                         { 82u, "cupti" }, { 83u, "nvpresent" },
-                                                                        { 84u, "cuvid" }, { 85u, "nvenc" }, { 86u, "opticalflow" },   /* NVDEC, NVENC, NvOF */
-                                                                        { 87u, "opencl" }, { 88u, "ocl" } };   /* NVIDIA's OpenCL ICD and its ICD loader */   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 89u, "cuvid" }, { 90u, "nvenc" }, { 91u, "opticalflow" },   /* NVDEC, NVENC, NvOF */
+                                                                        { 92u, "opencl" }, { 93u, "ocl" } };   /* NVIDIA's OpenCL ICD and its ICD loader */   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -635,7 +635,7 @@ static int optional_load(unsigned id) {
         int er = envdef ? envdef("CUDA_DISABLE_PERF_BOOST", "1") : -1;
         note("guest CUDA_DISABLE_PERF_BOOST %s", getenv("CUDA_DISABLE_PERF_BOOST") ? "kept from the host environment" : er == 0 || er == 17 ? "=1: no CUDA boost held at idle" : "default refused");
     }
-    if (OSPEC[k].id == 88u) {
+    if (OSPEC[k].id == 93u) {
         /* NVIDIA's ICD loader looks for drivers in /etc/OpenCL/vendors, which macOS does not have: its own variable
          * names NVIDIA's ICD (what nvidia.icd holds on Linux). A host value wins. */
         int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
