@@ -11,4 +11,7 @@ trap 'rm -r "$T"' EXIT
 xcrun clang -c -O1 -I"$H" "$H/test_link.c" -o "$T/test_link.o"
 xcrun clang++ "$T/test_link.o" "$B/libair2nvvm.a" $(cat "$B/libair2nvvm.link") -o "$T/test_link"
 "$T/test_link" "$T/entry.bc" "$T/blur5.bc" entry_fragment custom_fn
+"$AS" "$H/fixtures/link/slots_kernel.ll" -o "$T/slots_kernel.bc"
+"$AS" "$H/fixtures/link/slots_linked.ll" -o "$T/slots_linked.bc"
+"$T/test_link" "$T/slots_kernel.bc" "$T/slots_linked.bc" null_texture_beside first_value
 echo "LINK PASS"

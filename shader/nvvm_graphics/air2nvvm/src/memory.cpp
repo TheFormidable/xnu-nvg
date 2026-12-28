@@ -54,6 +54,22 @@ void Translation::dropHandles() {
     }
     return true;
   };
+  // a linked function may keep the struct's address in a local of its own and read it back (MPSGraph's stitched
+  // prefixPrimary_f, ndArrayIdentity): the address looks escaped until SROA forwards it. Run only when a slot is not
+  // provably dead, a shader that was refused, so no other shader's IR changes
+  bool unsure = false;
+  for (Function *p : X.placeholder) if (p)
+    for (User *u : p->users())
+      for (User *uu : u->users()) if (auto *st = dyn_cast<StoreInst>(uu); st && st->getValueOperand() == u && !deadSlot(st)) unsure = true;
+  if (unsure && X.smpArrays.empty()) {   // (the sampler arrays are allocas the sampler lowering reads later)
+    LoopAnalysisManager lam; FunctionAnalysisManager fam; CGSCCAnalysisManager cam; ModuleAnalysisManager mam;
+    PassBuilder pb;
+    pb.registerModuleAnalyses(mam); pb.registerCGSCCAnalyses(cam); pb.registerFunctionAnalyses(fam);
+    pb.registerLoopAnalyses(lam); pb.crossRegisterProxies(lam, fam, cam, mam);
+    FunctionPassManager fpm;
+    fpm.addPass(SROAPass(SROAOptions::PreserveCFG));
+    fpm.run(*entry, fam);
+  }
   for (Function *p : X.placeholder) if (p) {
     for (User *u : make_early_inc_range(p->users())) {
       auto *ci = cast<CallInst>(u);
