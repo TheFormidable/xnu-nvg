@@ -189,6 +189,31 @@ static MTLAccelerationStructureGeometryDescriptor *m4_geometry(MTL4AccelerationS
         t.vertexFormat = s.vertexFormat; t.vertexStride = s.vertexStride; t.indexType = s.indexType; t.triangleCount = s.triangleCount;
         t.transformationMatrixLayout = s.transformationMatrixLayout;
         r = t;
+    } else if (IS(g, MTL4AccelerationStructureMotionTriangleGeometryDescriptor)) {
+        MTL4AccelerationStructureMotionTriangleGeometryDescriptor *s = (id)g;
+        MTLAccelerationStructureMotionTriangleGeometryDescriptor *t = [MTLAccelerationStructureMotionTriangleGeometryDescriptor descriptor];
+        /* vertexBuffers: a range of ranges, one per keyframe, read here (so it must be CPU visible) */
+        NSUInteger o_ = 0;
+        id<MTLBuffer> list = m4_range(s.vertexBuffers.bufferAddress, &o_, why, @"vertexBuffers");
+        const NSUInteger n = s.vertexBuffers.length / sizeof(MTL4BufferRange);
+        if (!list || !list.contents || !n || n > 64 || o_ + n * sizeof(MTL4BufferRange) > list.length) {
+            if (!*why) *why = @"vertexBuffers: not 1..64 ranges in a CPU visible buffer";
+            return nil;
+        }
+        const MTL4BufferRange *ranges = (const MTL4BufferRange *)(const void *)((const uint8_t *)list.contents + o_);
+        NSMutableArray<MTLMotionKeyframeData *> *keys = [NSMutableArray new];
+        for (NSUInteger k = 0; k < n; k++) {
+            MTLMotionKeyframeData *key = [MTLMotionKeyframeData data];
+            NSUInteger at = 0;
+            key.buffer = m4_range(ranges[k].bufferAddress, &at, why, @"keyframe");
+            key.offset = at;
+            if (!key.buffer) { if (!*why) *why = @"a keyframe without a vertex buffer"; return nil; }
+            [keys addObject:key];
+        }
+        t.vertexBuffers = keys;
+        RANGE(t, s, indexBuffer); RANGE(t, s, transformationMatrixBuffer);
+        t.vertexFormat = s.vertexFormat; t.vertexStride = s.vertexStride; t.indexType = s.indexType; t.triangleCount = s.triangleCount;
+        r = t;
     } else if (IS(g, MTL4AccelerationStructureBoundingBoxGeometryDescriptor)) {
         MTL4AccelerationStructureBoundingBoxGeometryDescriptor *s = (id)g;
         MTLAccelerationStructureBoundingBoxGeometryDescriptor *t = [MTLAccelerationStructureBoundingBoxGeometryDescriptor descriptor];
@@ -205,7 +230,7 @@ static MTLAccelerationStructureGeometryDescriptor *m4_geometry(MTL4AccelerationS
         t.curveEndCaps = s.curveEndCaps;
         r = t;
     } else {
-        *why = [NSString stringWithFormat:@"geometry of class %s (motion geometry is not supported)", object_getClassName(g)];
+        *why = [NSString stringWithFormat:@"geometry of class %s (moving boxes and curves are not supported)", object_getClassName(g)];
         return nil;
     }
     if (g.primitiveDataBuffer.bufferAddress) {
@@ -262,6 +287,9 @@ MTLAccelerationStructureDescriptor *NVGMTL4ASDescriptor(id<MTLDevice> device, MT
                 [all addObject:m];
             }
             p.geometryDescriptors = all;
+            MTL4PrimitiveAccelerationStructureDescriptor *m4 = (id)d;
+            p.motionKeyframeCount = m4.motionKeyframeCount; p.motionStartTime = m4.motionStartTime; p.motionEndTime = m4.motionEndTime;
+            p.motionStartBorderMode = m4.motionStartBorderMode; p.motionEndBorderMode = m4.motionEndBorderMode;
             r = p;
         } else if (IS(d, MTL4InstanceAccelerationStructureDescriptor) || IS(d, MTL4IndirectInstanceAccelerationStructureDescriptor)) {
             r = m4_instances(device, d, why);

@@ -10,7 +10,7 @@ lock=$OUT/../../.gpu-lock
 until mkdir "$lock" 2>/dev/null; do echo "GPU ocupada: $(cat "$lock/owner" 2>/dev/null)"; sleep 5; done
 trap 'rm -rf "$lock"' EXIT
 echo 'metal4_pruebas' > "$lock/owner"
-[ $# -gt 0 ] || set -- metal4 metal4x metal4rt metal4sparse tensor metal4fx mpsg
+[ $# -gt 0 ] || set -- metal4 metal4x metal4rt motion metal4sparse tensor metal4fx mpsg
 for p in "$@"; do
   log=$OUT/probe-$p.log
   NVGMETAL_RAYTRACING=1 perl -e 'alarm 120; exec @ARGV' "$OUT/nvgmetal_$p" "$OUT/NVGMetal.bundle" > "$log" 2>&1

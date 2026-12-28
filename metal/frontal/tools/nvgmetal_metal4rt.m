@@ -33,6 +33,11 @@ static NSString *const source =
     "  ray r(float3(3.0f * i, 0.0f, 1.0f), float3(0.0f, 0.0f, -1.0f), 0.001f, 10.0f);\n"
     "  intersector<triangle_data, instancing> s;\n"
     "  intersection_result<triangle_data, instancing> h = s.intersect(r, a);\n"
+    "  o[i] = h.type == intersection_type::triangle ? h.distance : -1.0f; }\n"
+    "kernel void trace_move(acceleration_structure<primitive_motion> a [[buffer(0)]], device float *o [[buffer(1)]], uint i [[thread_position_in_grid]]) {\n"
+    "  ray r(float3(2.0f * i, 0.0f, 1.0f), float3(0.0f, 0.0f, -1.0f), 0.001f, 10.0f);\n"
+    "  intersector<triangle_data, primitive_motion> s;\n"
+    "  auto h = s.intersect(r, a, 0.5f * i);\n"
     "  o[i] = h.type == intersection_type::triangle ? h.distance : -1.0f; }\n";
 
 /* per-primitive data: two quads (two geometries) at x = 0 and 3; thread i aims at quad i/2, triangle i&1 */
@@ -90,7 +95,7 @@ int main(int argc, char **argv)
         ld.source = source;
         id<MTLLibrary> lib = [comp newLibraryWithDescriptor:ld error:&e];
         NSMutableDictionary<NSString *, id<MTLComputePipelineState>> *ps = [NSMutableDictionary new];
-        for (NSString *name in @[ @"trace_prim", @"trace_inst" ]) {
+        for (NSString *name in @[ @"trace_prim", @"trace_inst", @"trace_move" ]) {
             MTL4LibraryFunctionDescriptor *f = [MTL4LibraryFunctionDescriptor new];
             f.library = lib;
             f.name = name;
@@ -99,8 +104,8 @@ int main(int argc, char **argv)
             ps[name] = [comp newComputePipelineStateWithDescriptor:cd compilerTaskOptions:nil error:&e];
             if (!ps[name]) printf("%s: %s\n", name.UTF8String, e.localizedDescription.UTF8String);
         }
-        check("pipelines", q && cb && ps.count == 2);
-        if (!q || ps.count != 2) return 1;
+        check("pipelines", q && cb && ps.count == 3);
+        if (!q || ps.count != 3) return 1;
 
         const MTLResourceOptions shared = MTLResourceStorageModeShared;
         float quad[4][3] = { { -1, -1, 0 }, { 1, -1, 0 }, { 1, 1, 0 }, { -1, 1, 0 } };
@@ -184,6 +189,29 @@ int main(int argc, char **argv)
         check("build", built);
         check("trace-primitive", trace(@"trace_prim", blas) && fabsf(po[0] - 1) < 0.001f && po[1] == -1);
         check("trace-instances", trace(@"trace_inst", tlas) && fabsf(po[0] - 1) < 0.001f && fabsf(po[1] - 1) < 0.001f && po[2] == -1);
+
+        {   /* moving triangles: the quad at keyframe 0, then 4 to the right and 1 down; rays at x = 2i, time i / 2 */
+            float moved[2][4][3];
+            for (int k = 0; k < 2; k++)
+                for (int i = 0; i < 4; i++) {
+                    moved[k][i][0] = quad[i][0] + 4.0f * k; moved[k][i][1] = quad[i][1]; moved[k][i][2] = -1.0f * k;
+                }
+            id<MTLBuffer> mb = [dev newBufferWithBytes:moved length:sizeof moved options:shared];
+            const MTL4BufferRange keys[2] = { { mb.gpuAddress, sizeof moved[0] }, { mb.gpuAddress + sizeof moved[0], sizeof moved[0] } };
+            id<MTLBuffer> kb = [dev newBufferWithBytes:keys length:sizeof keys options:shared];
+            MTL4AccelerationStructureMotionTriangleGeometryDescriptor *mg = [MTL4AccelerationStructureMotionTriangleGeometryDescriptor new];
+            mg.vertexBuffers = range(kb); mg.vertexStride = 12; mg.vertexFormat = MTLAttributeFormatFloat3;
+            mg.indexBuffer = range(ib); mg.indexType = MTLIndexTypeUInt16; mg.triangleCount = 2; mg.opaque = YES;
+            MTL4PrimitiveAccelerationStructureDescriptor *md = [MTL4PrimitiveAccelerationStructureDescriptor new];
+            md.geometryDescriptors = @[ mg ];
+            md.motionKeyframeCount = 2; md.motionStartTime = 0; md.motionEndTime = 1;
+            id<MTLAccelerationStructure> moving = [dev newAccelerationStructureWithDescriptor:md];
+            const BOOL ok = moving && run(^(id<MTL4ComputeCommandEncoder> ce) {
+                [ce buildAccelerationStructure:moving descriptor:md scratchBuffer:range(scratch)];
+            }) && trace(@"trace_move", moving);
+            if (ok) printf("motion: %f %f %f\n", po[0], po[1], po[2]);
+            check("motion", ok && fabsf(po[0] - 1) < 0.001f && fabsf(po[1] - 1.5f) < 0.001f && fabsf(po[2] - 2) < 0.001f);
+        }
 
         /* the compacted size is 64 bits */
         id<MTLBuffer> sizes = [dev newBufferWithLength:16 options:shared];

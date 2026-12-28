@@ -27,7 +27,16 @@
 struct nvg_as;
 
 enum { NVG_AS_PRIMITIVE = 1, NVG_AS_INSTANCE = 2 };                       /* the descriptor's type */
-enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2, NVG_AS_GEOM_CURVES = 3 };
+/* moving triangles (Metal's motion triangle geometry): boxes over the keyframes, intersected by the shader at the ray's
+ * time (mathlib/motion_rt.c); their table entry is the curve entry's layout (points: keyframe 0's vertices, radii: bytes
+ * per keyframe, radius_stride: keyframes) */
+enum { NVG_AS_GEOM_TRIANGLES = 1, NVG_AS_GEOM_BOXES = 2, NVG_AS_GEOM_CURVES = 3, NVG_AS_GEOM_MOTION_TRIANGLES = 4 };
+#define NVG_AS_MOTION              0x80000000u
+#define NVG_AS_MOTION_VANISH_START 2u
+#define NVG_AS_MOTION_VANISH_END   4u
+#define NVG_AS_MOTION_OPAQUE       8u
+#define NVG_AS_MOTION_HALF         0x100u
+#define NVG_AS_MOTION_INDEX32      0x400u
 /* a curve geometry's flags word: MTLCurveBasis, points per segment (2..4), MTLCurveType, MTLCurveEndCaps, formats */
 #define NVG_AS_CURVE_FLAGS(basis, points, flat, caps, half_points, half_radii, index32) \
     ((basis) | (points) << 2 | (flat) << 5 | (caps) << 6 | (half_points) << 8 | (half_radii) << 9 | (index32) << 10)
@@ -65,6 +74,8 @@ struct nvg_as_geometry {
     const struct nvg_buffer *boxes; uint64_t boxes_offset; uint32_t boxes_stride;
     /* curves (count = segments): float3/half3 points, float/half radii, one first-point index per segment */
     const struct nvg_buffer *points, *radii; uint64_t points_offset, radii_offset; uint32_t points_stride, radii_stride, curve_flags;
+    /* moving triangles: keys keyframes (>= 2) of vertex buffers, laid out as the triangle fields above say */
+    const struct nvg_buffer *const *key_vertex; const uint64_t *key_offset; uint32_t keys;
 };
 struct nvg_as_desc {
     uint32_t type;                              /* NVG_AS_PRIMITIVE or NVG_AS_INSTANCE */
@@ -77,6 +88,8 @@ struct nvg_as_desc {
     uint32_t matrix_row_major;                  /* MTLMatrixLayout of the instance matrices: 0 column major (Metal's default), 1 row major */
     struct nvg_as *const *blas; uint32_t nblas; /* instancedAccelerationStructures */
     const struct nvg_buffer *count; uint64_t count_offset;   /* indirect: the instance count (ninstances is the maximum) */
+    /* primitive with moving triangles: the keyframes' time range; vanish: MOTION_VANISH_START | _END (else clamped) */
+    float motion_start, motion_end; uint32_t motion_vanish;
 };
 struct nvg_as_sizes { uint64_t as_size, build_scratch, refit_scratch; };
 

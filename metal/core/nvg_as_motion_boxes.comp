@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// One box per moving triangle over all its keyframes (motion is linear between keyframes, so every position stays
+// inside), for the structure that stands for it (nvg_rt.h: NVG_AS_GEOM_MOTION_TRIANGLES). The push constants are the
+// curve kernel's: points = keyframe 0's vertices, radii = bytes from a keyframe to the next, radius_stride = keyframes.
+// Regenerate: glslangValidator -V --target-env vulkan1.2 --vn nvg_as_motion_boxes_spv -o nvg_as_motion_boxes_spv.h nvg_as_motion_boxes.comp
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = 64) in;
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer U32 { uint v[]; };
+layout(push_constant, std430) uniform Push {
+    uint64_t data, key_bytes, indices, boxes;
+    uint stride, keys, flags, count;
+} pc;
+// flags (nvg_rt.h NVG_AS_MOTION_*): half3 vertices 8, uint32 indices 10
+uint word(uint64_t a) { return U32(a & ~3ul).v[0]; }
+uint half_bits(uint64_t a) { return (word(a) >> (uint(a & 2ul) * 8u)) & 0xffffu; }
+float load_f(uint64_t a, bool h) { return h ? unpackHalf2x16(half_bits(a)).x : uintBitsToFloat(word(a)); }
+void main() {
+    uint s = gl_GlobalInvocationID.x;
+    if (s >= pc.count) return;
+    bool h = (pc.flags & 256u) != 0u, i32 = (pc.flags & 1024u) != 0u;
+    uint es = h ? 2u : 4u;
+    vec3 lo = vec3(0.0), hi = vec3(0.0);
+    for (uint i = 0u; i < 3u; i++) {
+        uint j = s * 3u + i;
+        uint v = pc.indices == 0ul ? j : i32 ? word(pc.indices + uint64_t(j) * 4ul) : half_bits(pc.indices + uint64_t(j) * 2ul);
+        for (uint k = 0u; k < pc.keys; k++) {
+            uint64_t a = pc.data + uint64_t(k) * pc.key_bytes + uint64_t(v) * uint64_t(pc.stride);
+            vec3 p = vec3(load_f(a, h), load_f(a + uint64_t(es), h), load_f(a + uint64_t(2u * es), h));
+            if (i == 0u && k == 0u) { lo = p; hi = p; }
+            else { lo = min(lo, p); hi = max(hi, p); }
+        }
+    }
+    vec3 g = (hi - lo) * 1.0e-5 + 1.0e-6;
+    U32 box = U32(pc.boxes + uint64_t(s) * 24ul);
+    for (uint a = 0u; a < 3u; a++) { box.v[a] = floatBitsToUint(lo[a] - g[a]); box.v[a + 3u] = floatBitsToUint(hi[a] + g[a]); }
+}

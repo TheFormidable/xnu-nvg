@@ -29,7 +29,8 @@ antes que la señal de otra cola no bloquea.
 
 ## Límites
 
-- Sin movimiento en ray tracing (igual que la ruta Metal 3; el driver solo lo da en pipelines de ray tracing, `VK_NV_ray_tracing_motion_blur`, y aquí se trazan con ray queries, así que habría que emularlo) y sin las texturas dispersas de Metal 3 (heaps de tipo sparse).
+- Movimiento en ray tracing: no se anuncia. El driver solo lo da en pipelines de ray tracing (`VK_NV_ray_tracing_motion_blur`) y aquí se trazan con ray queries, así que se emula por partes: los triángulos con keyframes ya funcionan (rutas Metal 3 y 4, `tools/nvgmetal_motion`: cada triángulo es una caja sobre todos sus keyframes y el shader lo intersecta al tiempo del rayo); faltan cajas, curvas e instancias en movimiento, matriz de transformación y las opciones de cara por instancia sobre triángulos en movimiento.
+- Sin las texturas dispersas de Metal 3 (heaps de tipo sparse).
 - Guardado de pipelines: el serializador escribe un archivo y `newArchiveWithURL:` lo carga; el archivo no lleva código (cada pipeline ya queda en la caché en disco del proceso), así que sus búsquedas construyen la pipeline desde el descriptor. Un archivo hecho para GPU de Apple se rechaza y la app compila como sin él. No se generan los scripts de pipelines (la entrada del compilador offline de Apple).
 
 ## Mapas de color lógicos, despacho indirecto de hilos y funciones cosidas (28-dic)
@@ -40,7 +41,7 @@ antes que la señal de otra cola no bloquea.
 
 ## Ray tracing (28-dic)
 
-Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Sin movimiento, igual que Metal 3. (`tools/nvgmetal_metal4rt`).
+Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Del movimiento, solo los triángulos con keyframes (sin anunciar). (`tools/nvgmetal_metal4rt`).
 
 Recursos dispersos de Metal 4 (placement sparse, 28-dic): búferes y texturas sin memoria propia cuyas baldosas de 64 KiB la cola mapea sobre un heap de tipo placement (`updateBufferMappings:`, `updateTextureMappings:` y las dos copias de mapeos). El mapeo lo hace el driver (`vkQueueBindSparse`, con un semáforo que lo ordena entre lo enviado antes y después) y lo no mapeado se lee como cero. Límites: solo páginas de 64 KiB (el driver no tiene 16 ni 256), texturas 2D, cubo y 3D de color con una muestra; tras una reconstrucción del dispositivo (recuperación de Xid) quedan sin mapear. (`tools/nvgmetal_metal4sparse`).
 

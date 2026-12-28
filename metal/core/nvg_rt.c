@@ -3,6 +3,7 @@
 #include "nvg_rt.h"
 #include "nvg_as_convert_spv.h"
 #include "nvg_as_curve_boxes_spv.h"
+#include "nvg_as_motion_boxes_spv.h"
 #include "nvg_device_internal.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -13,7 +14,7 @@
 #define RT_POOL_QUERIES 64u
 
 struct rt_dev {                     /* the device's entry points, loaded once */
-    VkPipelineLayout conv_layout; VkPipeline conv, curve;
+    VkPipelineLayout conv_layout; VkPipeline conv, curve, motion;
     pthread_mutex_t list_mu; struct nvg_as *list;   /* every live structure: indirect descriptors name them by resource id */
     PFN_vkCmdBindPipeline Bind; PFN_vkCmdPushConstants Push; PFN_vkCmdDispatch Dispatch;
     PFN_vkCreateAccelerationStructureKHR Create;
@@ -67,6 +68,8 @@ static void convert_destroy(struct nvg_device *d, struct rt_dev *r)
     if (r->conv) pipe(d->dev, r->conv, NULL);
     if (r->curve) pipe(d->dev, r->curve, NULL);
     r->curve = VK_NULL_HANDLE;
+    if (r->motion) pipe(d->dev, r->motion, NULL);
+    r->motion = VK_NULL_HANDLE;
     if (r->conv_layout) lay(d->dev, r->conv_layout, NULL);
     r->conv = VK_NULL_HANDLE; r->conv_layout = VK_NULL_HANDLE;
 }
@@ -80,11 +83,12 @@ static int convert_make(struct nvg_device *d, struct rt_dev *r)
     VkPushConstantRange pr = { VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(struct convert_push) };
     VkPipelineLayoutCreateInfo li = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL, 1, &pr };
     if (lay(d->dev, &li, NULL, &r->conv_layout)) return -1;
-    const struct { const uint32_t *code; size_t size; VkPipeline *out; } k[2] = {
+    const struct { const uint32_t *code; size_t size; VkPipeline *out; } k[3] = {
         { nvg_as_convert_spv, sizeof nvg_as_convert_spv, &r->conv },
         { nvg_as_curve_boxes_spv, sizeof nvg_as_curve_boxes_spv, &r->curve },
+        { nvg_as_motion_boxes_spv, sizeof nvg_as_motion_boxes_spv, &r->motion },
     };
-    for (int n = 0; n < 2; n++) {
+    for (int n = 0; n < 3; n++) {
         VkShaderModuleCreateInfo mi = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, k[n].size, k[n].code };
         VkShaderModule m;
         if (mod_make(d->dev, &mi, NULL, &m)) return -1;
@@ -267,8 +271,19 @@ static int table_prepare(struct nvg_cmd *c, struct nvg_as *a, struct geoms *g)
     a->table_geoms = (uint32_t)g->n;
     struct data_entry *end = (struct data_entry *)a->curve_table->contents + g->n;   /* geometry g: end[g.n - 1 - g] */
     memset(a->curve_table->contents, 0, g->n * sizeof *end);
+    for (size_t i = 0; i < g->n; i++)   /* moving triangles: their offsets in the data buffer become addresses */
+        if (g->entry[i].flags & NVG_AS_MOTION) {
+            g->entry[i].points += a->data->address;
+            if (g->entry[i].indices) g->entry[i].indices += a->data->address;
+        }
+    for (size_t i = 0, k = 0; i < g->n; i++)
+        if (g->entry[i].flags) {
+            if (g->entry[i].flags & NVG_AS_MOTION) { g->curve[k].points = g->entry[i].points; g->curve[k].indices = g->entry[i].indices; }
+            k++;
+        }
     for (size_t i = 0; i < g->ndata; i++)
-        ((struct data_entry *)end)[-1 - (ptrdiff_t)g->data[i].geometry] = (struct data_entry){ a->data->address + g->data[i].to, g->data[i].stride, 0 };
+        if (g->data[i].geometry != UINT32_MAX)
+            ((struct data_entry *)end)[-1 - (ptrdiff_t)g->data[i].geometry] = (struct data_entry){ a->data->address + g->data[i].to, g->data[i].stride, 0 };
     memcpy(end, g->entry, g->n * sizeof *g->entry);
     for (size_t i = 0; i < g->ndata; i++)
         if (use_add(g, g->data[i].src, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT)) goto oom;
@@ -284,7 +299,15 @@ static void data_record(struct nvg_cmd *c, const struct nvg_as *a, const struct 
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
     for (size_t i = 0; i < g->ndata; i++) {
         VkBufferCopy r = { g->data[i].from, g->data[i].to, g->data[i].size };
-        c->d->vk.CmdCopyBuffer(cb, g->data[i].src->buffer, a->data->buffer, 1, &r);
+        VkBuffer src;
+        if (g->data[i].src) src = g->data[i].src->buffer;
+        else {   /* the time range before a moving geometry's keyframes: from holds its two floats */
+            void *cpu; VkDeviceAddress at; uint64_t off;
+            if (nvg_cmd_upload(c, 16, 16, &cpu, &src, &off, &at)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "upload memory"); return; }
+            memset(cpu, 0, 16); memcpy(cpu, &g->data[i].from, 8);
+            r.srcOffset = off;
+        }
+        c->d->vk.CmdCopyBuffer(cb, src, a->data->buffer, 1, &r);
     }
     VkMemoryBarrier2 mb = { VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, NULL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                             VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT };
@@ -315,9 +338,9 @@ static void curve_record(struct nvg_cmd *c, struct rt_dev *rt, const struct geom
 {
     if (!g->ncurve) return;
     VkCommandBuffer cb = nvg_cb_vk(c->cb);
-    rt->Bind(cb, VK_PIPELINE_BIND_POINT_COMPUTE, rt->curve);
     c->bound = VK_NULL_HANDLE;
     for (size_t i = 0; i < g->ncurve; i++) {   /* segment counts are bounded by the device's maximum primitives */
+        rt->Bind(cb, VK_PIPELINE_BIND_POINT_COMPUTE, g->curve[i].flags & NVG_AS_MOTION ? rt->motion : rt->curve);
         rt->Push(cb, rt->conv_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof g->curve[i], &g->curve[i]);
         rt->Dispatch(cb, (g->curve[i].count + 63u) / 64u, 1, 1);
     }
@@ -527,6 +550,57 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                 const uint64_t st = NVG_STAGE_COMPUTE_SHADER;
                 if (use_add(o, s->points, st, NVG_ACCESS_SHADER_READ) || use_add(o, s->radii, st, NVG_ACCESS_SHADER_READ) ||
                     use_add(o, s->index, st, NVG_ACCESS_SHADER_READ)) goto oom;
+            }
+        } else if (s->kind == NVG_AS_GEOM_MOTION_TRIANGLES) {
+            const struct vkfmt *f = fmt_of(s->vertex_format);
+            const int half = s->vertex_format == NVG_AS_VF_HALF3 || s->vertex_format == NVG_AS_VF_HALF4;
+            if (!f || (!half && s->vertex_format != NVG_AS_VF_FLOAT3)) { nvg_say(why, n, "geometry %u: moving triangles take Float3, Half3 or Half4 vertices", i); goto fail; }
+            const uint32_t stride = s->vertex_stride ? s->vertex_stride : f->bytes, isz = s->index_type ? 4 : 2;
+            if (stride < f->bytes || stride % f->comp || s->index_type > 1) { nvg_say(why, n, "geometry %u: vertex stride %u or index type %u", i, stride, s->index_type); goto fail; }
+            if (s->keys < 2 || s->keys > 64 || !s->key_vertex || !s->key_offset) { nvg_say(why, n, "geometry %u: %u keyframes", i, s->keys); goto fail; }
+            g->geometryType = VK_GEOMETRY_TYPE_AABBS_KHR;
+            g->flags |= VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR;
+            g->geometry.aabbs = (VkAccelerationStructureGeometryAabbsDataKHR){
+                VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_AABBS_DATA_KHR, NULL, { 0 }, 24 };
+            if (c) {
+                if (!s->count) { nvg_say(why, n, "geometry %u: no triangles", i); goto fail; }
+                /* Metal gives no vertex count for indexed geometry: what fits after every keyframe's offset (keyframes often
+                 * share one buffer, so one keyframe's room would take in the next ones) */
+                uint64_t verts = s->vertex_count ? s->vertex_count : !s->index ? 3ull * s->count : UINT64_MAX;
+                for (uint32_t k = 0; !s->vertex_count && s->index && k < s->keys; k++) {
+                    const struct nvg_buffer *b = s->key_vertex[k];
+                    const uint64_t fit = b && b->length >= s->key_offset[k] + f->bytes ? (b->length - s->key_offset[k] - f->bytes) / stride + 1 : 0;
+                    if (fit < verts) verts = fit;
+                }
+                if (!verts) { nvg_say(why, n, "geometry %u: no vertices", i); goto fail; }
+                const uint64_t bytes = (verts - 1) * stride + f->bytes, key_bytes = (bytes + 15) & ~15ull;
+                const uint64_t index_bytes = s->index ? 3ull * s->count * isz : 0;
+                if (!o->entry && !(o->entry = calloc(ng, sizeof *o->entry))) goto oom;
+                if (nvg_grow((void **)&o->data, &o->capdata, o->ndata + s->keys + 2, sizeof *o->data)) goto oom;
+                const float range[2] = { desc->motion_start, desc->motion_end };
+                struct data_copy head = { NULL, 0, o->data_bytes, 16, UINT32_MAX, 0 };
+                memcpy(&head.from, range, 8);
+                o->data[o->ndata++] = head;
+                const uint64_t keys_at = o->data_bytes + 16;
+                for (uint32_t k = 0; k < s->keys; k++) {
+                    if (!s->key_vertex[k] || !in_buffer(s->key_vertex[k], s->key_offset[k], bytes)) { nvg_say(why, n, "geometry %u: keyframe %u outside its buffer", i, k); goto fail; }
+                    o->data[o->ndata++] = (struct data_copy){ s->key_vertex[k], s->key_offset[k], keys_at + k * key_bytes, bytes, UINT32_MAX, 0 };
+                }
+                uint64_t end = keys_at + s->keys * key_bytes, index_at = 0;
+                if (s->index) {
+                    if (!in_buffer(s->index, s->index_offset, index_bytes)) { nvg_say(why, n, "geometry %u: indices outside their buffer", i); goto fail; }
+                    index_at = end;
+                    o->data[o->ndata++] = (struct data_copy){ s->index, s->index_offset, index_at, index_bytes, UINT32_MAX, 0 };
+                    end += index_bytes;
+                }
+                o->data_bytes = (end + 255) & ~255ull;
+                const uint32_t fl = NVG_AS_MOTION | (half ? NVG_AS_MOTION_HALF : 0) | (s->index && s->index_type ? NVG_AS_MOTION_INDEX32 : 0) |
+                                    (s->opaque ? NVG_AS_MOTION_OPAQUE : 0) | (desc->motion_vanish & (NVG_AS_MOTION_VANISH_START | NVG_AS_MOTION_VANISH_END));
+                o->entry[i] = (struct nvg_as_curve_entry){ keys_at, key_bytes, index_at, stride, s->keys, fl, s->count };
+                if (o->ncurve == o->capcurve && nvg_grow((void **)&o->curve, &o->capcurve, o->ncurve + 1, sizeof *o->curve)) goto oom;
+                o->curve[o->ncurve++] = (struct curve_push){ keys_at, key_bytes, index_at, o->curve_box_bytes, stride, s->keys, fl, s->count };
+                g->geometry.aabbs.data.deviceAddress = o->curve_box_bytes;   /* patched once the box buffer exists */
+                o->curve_box_bytes += ((uint64_t)s->count * 24 + 255) & ~255ull;
             }
         } else { nvg_say(why, n, "geometry %u: kind %u", i, s->kind); goto fail; }
         if (c && s->data && s->count) {
@@ -744,8 +818,8 @@ static int build_common(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *ds
     if (nvg_cmd_point(c, g.use, g.nuse)) goto done;
     const VkAccelerationStructureBuildRangeInfoKHR *pr = g.range;
     convert_record(c, rt, &g);
+    data_record(c, dst, &g);      /* before the boxes: moving triangles' boxes read the copies */
     curve_record(c, rt, &g);
-    data_record(c, dst, &g);
     if (desc->type == NVG_AS_INSTANCE) c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->storage->buffer, 0, 4, (uint32_t)curves),
         c->d->vk.CmdFillBuffer(nvg_cb_vk(c->cb), dst->storage->buffer, 4, 4, (uint32_t)(curves >> 32));
     rt->Build(nvg_cb_vk(c->cb), 1, &bi, &pr);
@@ -884,6 +958,12 @@ static int table_copy(struct nvg_cmd *c, struct nvg_as *src, struct nvg_as *dst)
     struct data_entry *e = dst->curve_table->contents;
     for (size_t i = 0; i < n; i++)
         if (e[i].address) e[i].address = dst->data->address + (e[i].address - src->data->address);
+    struct nvg_as_curve_entry *m = (struct nvg_as_curve_entry *)(e + n);
+    for (size_t i = 0; i < n; i++)   /* moving triangles read their keyframes from the structure's own copy too */
+        if (m[i].flags & NVG_AS_MOTION) {
+            m[i].points += dst->data->address - src->data->address;
+            if (m[i].indices) m[i].indices += dst->data->address - src->data->address;
+        }
     struct nvg_hz_use u[2] = { { src->data->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, 0 },
                                { dst->data->rid, 0, 0, 0, 0, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, 0 } };
     if (nvg_cmd_point(c, u, 2)) return -1;
