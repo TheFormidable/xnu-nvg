@@ -42,20 +42,27 @@ static inline v3 vertex(u64 a, u32 half) {
     return p;
 }
 /* 0: the box is not a moving triangle's (a moving bounding box in its time range too: the app's intersection function
- * takes it from there); 1: hit at *t with barycentrics *u, *v and Vulkan's facing *front, within (tmin, tmax);
+ * takes it from there); 1: hit at *t with barycentrics *u, *v and Vulkan's facing *front, within (tmin, tmax); 3: the
+ * same hit of a non-opaque triangle (an intersection function table decides);
  * 2: a moving triangle, missed or culled, or a moving box that has vanished */
 u32 __nvg_motion(u64 as, u32 flags, u32 instance, u32 geometry, u32 primitive, float ox, float oy, float oz, float dx,
                  float dy, float dz, float time, float tmin, float tmax, float *t, float *u, float *v, u32 *front) {
     const u64 header = *(const G u64 *)(as - 256u);
     if (!header) return 0;
-    const u64 table = ((const G u64 *)header)[instance];
+    const u64 slot = ((const G u64 *)header)[instance], table = slot & ~15ull;
     if (!table) return 0;
+    const u32 options = (u32)slot & 15u;   /* nvg_as_convert.comp: 1 counterclockwise, 2 no culling, 4 opaque, 8 not */
     const G struct entry *e = (const G struct entry *)table + geometry;
     const u32 f = e->flags;
     if (!(f & MOTION) || f & CURVES) return 0;
     const float start = ((const G float *)(e->data - 16u))[0], end = ((const G float *)(e->data - 16u))[1];
     if (f & BOXES) return (time < start && f & VANISH_START) || (time > end && f & VANISH_END) ? 2 : 0;
-    if (flags & (f & OPAQUE ? 0x40u : 0x80u)) return 2;   /* CullOpaque, CullNoOpaque */
+    u32 opaque = (f & OPAQUE) != 0u;                      /* the geometry, the instance over it, the ray over both */
+    if (options & 4u) opaque = 1;
+    if (options & 8u) opaque = 0;
+    if (flags & 0x1u) opaque = 1;
+    if (flags & 0x2u) opaque = 0;
+    if (flags & (opaque ? 0x40u : 0x80u)) return 2;       /* CullOpaque, CullNoOpaque */
     if (flags & 0x100u) return 2;                          /* SkipTriangles */
     if (primitive >= e->triangles) return 2;
     if (time < start) { if (f & VANISH_START) return 2; time = start; }
@@ -93,8 +100,8 @@ u32 __nvg_motion(u64 as, u32 flags, u32 instance, u32 geometry, u32 primitive, f
     const v3 tv = sub(o, p[0]), q = cross(tv, e1);
     const float bu = dot(tv, pv) * inv, bv = dot(d, q) * inv, bt = dot(e2, q) * inv;
     if (!(bu >= 0.0f && bv >= 0.0f && bu + bv <= 1.0f && bt > tmin && bt < tmax)) return 2;
-    const u32 ff = det < 0.0f;
-    if (flags & (ff ? 0x20u : 0x10u)) return 2;            /* CullFrontFacing, CullBackFacing */
+    const u32 ff = (det < 0.0f) ^ (options & 1u);
+    if (!(options & 2u) && flags & (ff ? 0x20u : 0x10u)) return 2;   /* CullFrontFacing, CullBackFacing */
     *t = bt; *u = bu; *v = bv; *front = ff;
-    return 1;
+    return opaque ? 1 : 3;
 }

@@ -54,5 +54,8 @@ void main() {
     d.v[13] = sbt | (flags << 24);
     d.v[14] = address.x;
     d.v[15] = address.y;
+    // the table is 16-byte aligned: the instance's options ride in its low bits for what the shader intersects itself
+    // (moving triangles): 1 counterclockwise winding, 2 no culling, 4 opaque, 8 non-opaque
+    if (curve != uvec2(0u)) curve.x |= ((options >> 1) & 1u) | ((options & 1u) << 1) | (options & 12u);
     if (pc.curves != 0ul) { U32 c = U32(pc.curves + uint64_t(pc.base + k) * 8ul); c.v[0] = curve.x; c.v[1] = curve.y; }
 }

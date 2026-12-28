@@ -122,34 +122,39 @@ Lower::MotionState Lower::motionState(Function *F) {
   return {A.CreateAlloca(f), A.CreateAlloca(f), A.CreateAlloca(f), A.CreateAlloca(i32), A.CreateAlloca(i32), A.CreateAlloca(i32),
           A.CreateAlloca(i32), A.CreateAlloca(i64), A.CreateAlloca(i32), A.CreateAlloca(f), A.CreateAlloca(i32)};
 }
-// at a box candidate: branches to other (not a moving triangle), or to head (committed or missed). The candidate is
-// written to scratch and kept only when the hit is committed (a missed one must not replace the committed hit's).
-void Lower::motionCandidate(Value *q, const MotionState &s, BasicBlock *head, BasicBlock *other) {
+// at a box candidate: branches to other (not a moving triangle), or to head (missed), or commits and goes to head. A
+// non-opaque hit goes to ask when there is one (the intersection functions, which continue at the returned block). The
+// candidate is written to scratch and kept only when the hit is committed (a rejected one must not replace the
+// committed hit's).
+BasicBlock *Lower::motionCandidate(Value *q, const MotionState &s, BasicBlock *head, BasicBlock *other, BasicBlock *ask,
+                                   MotionCandidate &c) {
   Type *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy(), *pt = B.getPtrTy();
   Function *F = head->getParent();
   Value *inst = rqRead(q, "read_candidate_instance_idx", i32), *geom = rqRead(q, "read_candidate_geometry_idx", i32),
         *prim = rqRead(q, "read_candidate_primitive_idx", i32);
   std::vector<Value *> a = {B.CreateLoad(i64, s.as), B.CreateLoad(i32, s.flags), inst, geom, prim};
   for (const char *w : {"origin", "direction"})
-    for (char c : {'x', 'y', 'z'}) a.push_back(rqRead(q, std::string("read_candidate_object_ray_") + w + "_" + c, f));
+    for (char k : {'x', 'y', 'z'}) a.push_back(rqRead(q, std::string("read_candidate_object_ray_") + w + "_" + k, f));
   a.push_back(B.CreateLoad(f, s.time));
   a.push_back(rqRead(q, "read_ray_tmin", f));
   a.push_back(rqRead(q, "read_committed_ray_tmax", f));
   IRBuilder<> A(&*F->getEntryBlock().getFirstInsertionPt());
-  Value *u = A.CreateAlloca(f), *v = A.CreateAlloca(f), *front = A.CreateAlloca(i32);
-  a.push_back(s.t); a.push_back(u); a.push_back(v); a.push_back(front);
+  c = {A.CreateAlloca(f), A.CreateAlloca(f), A.CreateAlloca(f), A.CreateAlloca(i32)};
+  a.push_back(c.t); a.push_back(c.u); a.push_back(c.v); a.push_back(c.front);
   Value *r = B.CreateCall(X.decl("__nvg_motion", i32, {i64, i32, i32, i32, i32, f, f, f, f, f, f, f, f, f, pt, pt, pt, pt}), a);
   BasicBlock *hit = BasicBlock::Create(X.C, "motion.commit", F);
   SwitchInst *sw = B.CreateSwitch(r, head);
   sw->addCase(B.getInt32(0), other);
   sw->addCase(B.getInt32(1), hit);
+  sw->addCase(B.getInt32(3), ask ? ask : hit);
   B.SetInsertPoint(hit);
-  B.CreateStore(B.CreateLoad(f, u), s.u); B.CreateStore(B.CreateLoad(f, v), s.v); B.CreateStore(B.CreateLoad(i32, front), s.front);
+  B.CreateStore(B.CreateLoad(f, c.u), s.u); B.CreateStore(B.CreateLoad(f, c.v), s.v); B.CreateStore(B.CreateLoad(i32, c.front), s.front);
   B.CreateStore(inst, s.inst); B.CreateStore(geom, s.geom); B.CreateStore(prim, s.prim);
   B.CreateStore(B.getInt32(1), s.hit);
   B.CreateCall(X.decl("nv_rq_commit_procedural_primitive_hit", B.getVoidTy(), {pt, B.getInt16Ty(), f}),
-               {q, B.getInt16(0), B.CreateLoad(f, s.t)});
+               {q, B.getInt16(0), B.CreateLoad(f, c.t)});
   B.CreateBr(head);
+  return hit;
 }
 Value *Lower::motionHit(Value *q, const MotionState &s) {
   Type *i32 = B.getInt32Ty();
@@ -178,7 +183,7 @@ Value *Lower::curveStatus(Value *q, const CurveState &s) {
 // before main_4 is built, so that the functions are inlined and lowered like the rest of the kernel (the reference driver
 // does the same with its translator).
 void Lower::intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts &o, unsigned ift, Value *ct,
-                      BasicBlock *head, BasicBlock *conf) {
+                      BasicBlock *head, BasicBlock *conf, const MotionCandidate *moving) {
   Type *i8 = B.getInt8Ty(), *i32 = B.getInt32Ty(), *i64 = B.getInt64Ty(), *f = B.getFloatTy(), *pt = B.getPtrTy(), *i16 = B.getInt16Ty();
   Function *F = head->getParent();
   Value *tbl = ci->getArgOperand(ift), *payload = ci->getArgOperand(ift + 1);
@@ -192,9 +197,11 @@ void Lower::intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts 
   Value *id = load64(B.CreateAdd(base, B.CreateAdd(B.getInt64(256), B.CreateShl(off, 3))));
   Value *isTri = B.CreateICmpEQ(ct, B.getInt8(0));
   BasicBlock *tri = BasicBlock::Create(X.C, "ift.tri", F, conf), *box = BasicBlock::Create(X.C, "ift.box", F, conf);
-  B.CreateCondBr(isTri, tri, box);
+  // moving: the candidate is a box that motion_rt.c found to be a non-opaque moving triangle, to the triangle functions
+  if (moving) B.CreateBr(tri), box->eraseFromParent();
+  else B.CreateCondBr(isTri, tri, box);
   NamedMDNode *nm = X.M.getNamedMetadata("nvg.isect");
-  for (int isBox = 0; isBox < 2; ++isBox) {
+  for (int isBox = 0; isBox < (moving ? 1 : 2); ++isBox) {
     B.SetInsertPoint(isBox ? box : tri);
     SwitchInst *sw = B.CreateSwitch(id, head);
     if (!isBox) { sw->addCase(B.getInt64(0), conf); sw->addCase(B.getInt64(~0ull), conf); }
@@ -232,12 +239,13 @@ void Lower::intersectTable(CallInst *ci, StringRef name, Value *q, const RqOpts 
         else if (role == "air.min_distance") v = rd("ray_tmin", f);
         else if (role == "air.max_distance") v = rd("committed_ray_tmax", f);
         else if (role == "air.time" && name.contains("primitive_motion")) v = ci->getArgOperand(ift - 1);   // the ray's time
-        else if (role == "air.distance" && !isBox) v = rd("candidate_ray_tmax", f);
-        else if (role == "air.front_facing" && !isBox) v = B.CreateXor(rd("candidate_triangle_face", B.getInt1Ty()), o.ccw);
+        else if (role == "air.distance" && !isBox) v = moving ? (Value *)B.CreateLoad(f, moving->t) : rd("candidate_ray_tmax", f);
+        else if (role == "air.front_facing" && !isBox)
+          v = B.CreateXor(moving ? B.CreateICmpNE(B.CreateLoad(i32, moving->front), B.getInt32(0)) : rd("candidate_triangle_face", B.getInt1Ty()), o.ccw);
         else if (role == "air.barycentric_coord" && !isBox) {
           v = UndefValue::get(FixedVectorType::get(f, 2));
-          v = B.CreateInsertElement(v, rd("candidate_triangle_u", f), (uint64_t)0);
-          v = B.CreateInsertElement(v, rd("candidate_triangle_v", f), (uint64_t)1);
+          v = B.CreateInsertElement(v, moving ? (Value *)B.CreateLoad(f, moving->u) : rd("candidate_triangle_u", f), (uint64_t)0);
+          v = B.CreateInsertElement(v, moving ? (Value *)B.CreateLoad(f, moving->v) : rd("candidate_triangle_v", f), (uint64_t)1);
         } else if (role == "air.origin") v = vec3("candidate_object_ray_origin");
         else if (role == "air.direction") v = vec3("candidate_object_ray_direction");
         else if (role == "air.world_space_origin") v = vec3("world_ray_origin");
@@ -364,13 +372,19 @@ Value *Lower::intersect(CallInst *ci, StringRef name) {
     B.SetInsertPoint(box);
     if (pm) {
       BasicBlock *next = cd ? BasicBlock::Create(X.C, "rq.curve", F, conf) : other;
-      motionCandidate(q, ms, head, next);
+      BasicBlock *ask = table ? BasicBlock::Create(X.C, "motion.ask", F, conf) : nullptr;
+      MotionCandidate cand;
+      BasicBlock *commit = motionCandidate(q, ms, head, next, ask, cand);
+      if (ask) {
+        B.SetInsertPoint(ask);
+        intersectTable(ci, name, q, o, ift, ct, head, commit, &cand);
+      }
       if (cd) B.SetInsertPoint(next);
     }
     if (cd) curveCandidate(q, cs, head, other, pm ? B.CreateLoad(B.getFloatTy(), ms.time) : nullptr);
     B.SetInsertPoint(other);
   }
-  if (table) intersectTable(ci, name, q, o, ift, ct, head, conf);
+  if (table) intersectTable(ci, name, q, o, ift, ct, head, conf, nullptr);
   else B.CreateCondBr(B.CreateICmpEQ(ct, B.getInt8(0)), conf, head);
   B.SetInsertPoint(conf);
   B.CreateCall(X.decl("nv_rq_commit_nonopaque_triangle_hit", B.getVoidTy(), {pt, i16}), {q, z});

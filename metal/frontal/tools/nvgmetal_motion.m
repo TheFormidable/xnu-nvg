@@ -39,6 +39,7 @@ struct out_hit { uint32_t type; float distance, u, v; uint32_t front, prim, geom
     "  bool t = h.type == intersection_type::curve;\n"                                                   \
     "  o[i].type = uint(h.type); o[i].distance = t ? h.distance : 0.0f; o[i].u = t ? h.curve_parameter : 0.0f;\n" \
     "  o[i].v = 0.0f; o[i].front = 0u; o[i].prim = t ? h.primitive_id : 0u; o[i].geom = 0u; o[i].pad = 0u; }\n"
+#define ARGS_F(as, table) "(" as " a [[buffer(0)]], const device In *in [[buffer(1)]], device Out *o [[buffer(2)]], constant uint &mode [[buffer(3)]], " table " f [[buffer(4)]], uint i [[thread_position_in_grid]]) {\n"
 #define ARGS(as) "(" as " a [[buffer(0)]], const device In *in [[buffer(1)]], device Out *o [[buffer(2)]], constant uint &mode [[buffer(3)]], uint i [[thread_position_in_grid]]) {\n"
 
 static NSString *const source = @
@@ -69,7 +70,15 @@ static NSString *const source = @
     "                     intersection_function_table<primitive_motion> f [[buffer(4)]], uint i [[thread_position_in_grid]]) {\n"
     "  ray r(float3(in[i].ox, in[i].oy, in[i].oz), float3(0.0f, 0.0f, in[i].dz), 0.001f, 20.0f);\n"
     "  intersector<primitive_motion> s; auto h = s.intersect(r, a, in[i].time, f);\n"
-    "  o[i].type = uint(h.type); o[i].distance = h.type == intersection_type::bounding_box ? h.distance : 0.0f; }\n";
+    "  o[i].type = uint(h.type); o[i].distance = h.type == intersection_type::bounding_box ? h.distance : 0.0f; }\n"
+    /* triangle functions over non-opaque triangles: moving ones must call them as still ones do */
+    "[[intersection(triangle, triangle_data)]] bool keep_low(float2 b [[barycentric_coord]]) { return b.x < 0.4f; }\n"
+    "[[intersection(triangle, triangle_data, primitive_motion)]] bool keep_low_moving(float2 b [[barycentric_coord]], float time [[time]]) {\n"
+    "  return b.x < 0.4f && time >= 0.0f; }\n"
+    "kernel void still_ift" ARGS_F("primitive_acceleration_structure", "intersection_function_table<triangle_data>")
+    "  intersector<triangle_data> s;\n" KERNEL_BODY("s.intersect(r, a, f)")
+    "kernel void move_ift" ARGS_F("acceleration_structure<primitive_motion>", "intersection_function_table<triangle_data, primitive_motion>")
+    "  intersector<triangle_data, primitive_motion> s;\n" KERNEL_BODY("s.intersect(r, a, in[i].time, f)");
 
 /* geometry 0: a quad (2 triangles, uint16 indices) at keyframes x = 0, 2, 4 and z = 0, 0, -1; geometry 1: one triangle
  * (half3, no indices) at x = 10 that turns about its first vertex */
@@ -113,6 +122,7 @@ static id<MTLAccelerationStructure> build(MTLAccelerationStructureDescriptor *d)
 }
 
 /* the static structure with every vertex where the motion one has it at `time` in [0, 1] */
+static BOOL opaque_geometry = YES;
 static id<MTLAccelerationStructure> still(float time)
 {
     const float pos = time * (KEYS - 1);
@@ -126,6 +136,7 @@ static id<MTLAccelerationStructure> still(float time)
     g1.vertexBuffer = bytes(t, sizeof t); g1.vertexStride = 6; g1.vertexFormat = MTLAttributeFormatHalf3; g1.triangleCount = 1;
     MTLPrimitiveAccelerationStructureDescriptor *p = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
     p.geometryDescriptors = @[ g0, g1 ];
+    g0.opaque = g1.opaque = opaque_geometry;
     return build(p);
 }
 
@@ -150,6 +161,7 @@ static MTLPrimitiveAccelerationStructureDescriptor *moving_descriptor(MTLMotionB
     g1.vertexBuffers = k1; g1.vertexStride = 6; g1.vertexFormat = MTLAttributeFormatHalf3; g1.triangleCount = 1;
     MTLPrimitiveAccelerationStructureDescriptor *p = [MTLPrimitiveAccelerationStructureDescriptor descriptor];
     p.geometryDescriptors = @[ g0, g1 ];
+    g0.opaque = g1.opaque = opaque_geometry;
     p.motionKeyframeCount = KEYS; p.motionStartTime = 0; p.motionEndTime = 1;
     p.motionStartBorderMode = p.motionEndBorderMode = border;
     return p;
@@ -230,7 +242,7 @@ static id<MTLAccelerationStructure> moving_box(MTLMotionBorderMode border)
     return build(d);
 }
 
-static id<MTLAccelerationStructure> instanced(id<MTLAccelerationStructure> blas)
+static id<MTLAccelerationStructure> instanced(id<MTLAccelerationStructure> blas, MTLAccelerationStructureInstanceOptions options)
 {
     if (!blas) return nil;
     MTLAccelerationStructureInstanceDescriptor i;
@@ -238,6 +250,7 @@ static id<MTLAccelerationStructure> instanced(id<MTLAccelerationStructure> blas)
     i.transformationMatrix.columns[0].x = i.transformationMatrix.columns[1].y = i.transformationMatrix.columns[2].z = 1;
     i.transformationMatrix.columns[3].y = 5;
     i.mask = 0xff;
+    i.options = options;
     MTLInstanceAccelerationStructureDescriptor *d = [MTLInstanceAccelerationStructureDescriptor descriptor];
     d.instancedAccelerationStructures = @[ blas ];
     d.instanceCount = 1;
@@ -255,6 +268,27 @@ static void rays_at(struct in_ray *r, float time, float shift_y)
         const int below = i >= GRID_X * GRID_Y, j = i % (GRID_X * GRID_Y), x = j % GRID_X, y = j / GRID_X;
         r[i] = (struct in_ray){ -0.37f + x * 0.193f, 0.031f + y * 0.127f + shift_y, below ? -3.0f : 2.0f, below ? 1.0f : -1.0f, time, { 0 } };
     }
+}
+
+static id<MTLComputePipelineState> with_function(id<MTLLibrary> lib, NSString *kernel, NSString *function,
+                                                 id<MTLIntersectionFunctionTable> __strong *table)
+{
+    id<MTLFunction> kf = [lib newFunctionWithName:kernel], f = [lib newFunctionWithName:function];
+    *table = nil;
+    if (!kf || !f) return nil;
+    MTLComputePipelineDescriptor *pd = [MTLComputePipelineDescriptor new];
+    pd.computeFunction = kf;
+    MTLLinkedFunctions *linked = [MTLLinkedFunctions linkedFunctions];
+    linked.functions = @[ f ];
+    pd.linkedFunctions = linked;
+    NSError *e = nil;
+    id<MTLComputePipelineState> p = [dev newComputePipelineStateWithDescriptor:pd options:0 reflection:NULL error:&e];
+    if (!p) { printf("%s: %s\n", kernel.UTF8String, e.localizedDescription.UTF8String); return nil; }
+    MTLIntersectionFunctionTableDescriptor *td = [MTLIntersectionFunctionTableDescriptor new];
+    td.functionCount = 1;
+    *table = [p newIntersectionFunctionTableWithDescriptor:td];
+    [*table setFunction:[p functionHandleWithFunction:f] atIndex:0];
+    return p;
 }
 
 static BOOL trace(id<MTLComputePipelineState> p, id<MTLAccelerationStructure> a, const struct in_ray *r, uint32_t mode,
@@ -385,8 +419,39 @@ int main(int argc, char **argv)
             BOOL ok = trace(ps[@"move_prim"], a, r, 0, got, nil, nil) && trace(ps[@"still_prim"], s, r, 0, want, nil, nil) && same(got, want, &hits, "transform");
             check("transform", ok && hits > 20);
         }
+        {   /* instance options over moving triangles: winding, no culling, forced non-opaque */
+            id<MTLAccelerationStructure> s = still(0.25f);
+            const MTLAccelerationStructureInstanceOptions options[] = { MTLAccelerationStructureInstanceOptionTriangleFrontFacingWindingCounterClockwise,
+                                                                        MTLAccelerationStructureInstanceOptionDisableTriangleCulling };
+            const char *names[] = { "instance-ccw", "instance-no-cull" };
+            for (int k = 0; k < 2; k++) {
+                id<MTLAccelerationStructure> ts = instanced(s, options[k]), tm = instanced(move, options[k]);
+                rays_at(r, 0.25f, 5);
+                int hits = 0;
+                BOOL ok = YES;
+                for (uint32_t m = 1; m <= 2; m++)   /* back and front culling */
+                    ok = ok && trace(ps[@"move_inst"], tm, r, m, got, move ? @[ move ] : nil, nil) && trace(ps[@"still_inst"], ts, r, m, want, s ? @[ s ] : nil, nil) &&
+                         same(got, want, &hits, names[k]);
+                check(names[k], ok && hits > 20);
+            }
+        }
+        {   /* non-opaque moving triangles go to the intersection function, as still ones do */
+            id<MTLIntersectionFunctionTable> ts = nil, tm = nil;
+            id<MTLComputePipelineState> ps_s = with_function(lib, @"still_ift", @"keep_low", &ts), ps_m = with_function(lib, @"move_ift", @"keep_low_moving", &tm);
+            opaque_geometry = NO;
+            id<MTLAccelerationStructure> s = still(0.25f), m = build(moving_descriptor(MTLMotionBorderModeClamp));
+            opaque_geometry = YES;
+            rays_at(r, 0.25f, 0);
+            int hits = 0, kept = 0, all = 0;
+            BOOL ok = trace(ps_m, m, r, 0, got, nil, tm) && trace(ps_s, s, r, 0, want, nil, ts) && same(got, want, &hits, "function");
+            for (int i = 0; ok && i < RAYS; i++) kept += got[i].type == 1 && got[i].u < 0.4f;
+            ok = ok && trace(ps[@"move_prim"], m, r, 0, got, nil, nil);   /* without a table: every hit */
+            for (int i = 0; ok && i < RAYS; i++) all += got[i].type == 1;
+            if (ok && !(kept == hits && all > hits)) printf("function: %d hits, %d under the limit, %d without a table\n", hits, kept, all);
+            check("function", ok && hits > 10 && kept == hits && all > hits);
+        }
         {   /* the motion structure instanced, moved up by 5 */
-            id<MTLAccelerationStructure> s = still(0.75f), ts = instanced(s), tm = instanced(move);
+            id<MTLAccelerationStructure> s = still(0.75f), ts = instanced(s, 0), tm = instanced(move, 0);
             rays_at(r, 0.75f, 5);
             int hits = 0;
             BOOL ok = trace(ps[@"move_inst"], tm, r, 0, got, move ? @[ move ] : nil, nil) && trace(ps[@"still_inst"], ts, r, 0, want, s ? @[ s ] : nil, nil) &&
@@ -427,18 +492,8 @@ int main(int argc, char **argv)
             }
         }
         {   /* moving bounding boxes: the function sees the box where the ray's time puts it */
-            id<MTLFunction> kf = [lib newFunctionWithName:@"move_box"], sq = [lib newFunctionWithName:@"square"];
-            MTLComputePipelineDescriptor *pd = [MTLComputePipelineDescriptor new];
-            pd.computeFunction = kf;
-            MTLLinkedFunctions *linked = [MTLLinkedFunctions linkedFunctions];
-            linked.functions = sq ? @[ sq ] : @[];
-            pd.linkedFunctions = linked;
-            id<MTLComputePipelineState> p = kf ? [dev newComputePipelineStateWithDescriptor:pd options:0 reflection:NULL error:&e] : nil;
-            if (!p) printf("move_box: %s\n", e.localizedDescription.UTF8String);
-            MTLIntersectionFunctionTableDescriptor *td = [MTLIntersectionFunctionTableDescriptor new];
-            td.functionCount = 1;
-            id<MTLIntersectionFunctionTable> table = [p newIntersectionFunctionTableWithDescriptor:td];
-            if (table) [table setFunction:[p functionHandleWithFunction:sq] atIndex:0];
+            id<MTLIntersectionFunctionTable> table = nil;
+            id<MTLComputePipelineState> p = with_function(lib, @"move_box", @"square", &table);
             id<MTLAccelerationStructure> clamped = moving_box(MTLMotionBorderModeClamp), vanishing = moving_box(MTLMotionBorderModeVanish);
             const float bt[] = { 0, 0.5f, 1, 1.5f, -0.5f, 1.5f };
             const char *names[] = { "box-t0", "box-t0.5", "box-t1", "box-clamp", "box-vanish-before", "box-vanish-after" };

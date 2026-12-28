@@ -23,7 +23,7 @@ u32 __nvg_curve(u64 as, u32 flags, u32 instance, u32 geometry, u32 primitive, fl
                 float dz, float tmin, float tmax, float time, float *t, float *u) {
     const u64 header = *(const G u64 *)(as - 256u);
     if (!header) return 0;
-    const u64 table = ((const G u64 *)header)[instance];
+    const u64 table = ((const G u64 *)header)[instance] & ~15ull;   /* low bits: instance options (motion_rt.c) */
     if (!table) return 0;
     const G struct entry *e = (const G struct entry *)table + geometry;
     const u32 f = e->flags;
