@@ -91,6 +91,12 @@ optional_manifest libcublas.so.12 cublas   # CUDA toolkit runtime (not part of t
 optional_manifest libnvidia-ml.so.$DRIVER_VERSION nvml   # NVIDIA's NVML; without it the runtime's own NVML answers
 optional_manifest libnvfatbin.so.12 nvfatbin
 optional_manifest libnvJitLink.so.12 nvjitlink
+# The driver's video APIs and OpenCL (cuvid before the two that need it)
+optional_manifest libnvcuvid.so.$DRIVER_VERSION cuvid
+optional_manifest libnvidia-encode.so.$DRIVER_VERSION nvenc
+optional_manifest libnvidia-opticalflow.so.$DRIVER_VERSION opticalflow
+optional_manifest libnvidia-opencl.so.$DRIVER_VERSION opencl
+optional_manifest libOpenCL.so.1.0.0 ocl
 # dependencies first: each dependent manifest records their SHA-256
 cupti=libcupti.so.12; [ -r "$DRIVER_DIR/libcupti.so.13" ] && cupti=libcupti.so.13   # tools/cuda-toolkit.sh leaves one of the two
 for pair in zlib:libz.so.1 gccs:libgcc_s.so.1 stdcxx:libstdc++.so.6 cufft:libcufft.so.11 cufftw:libcufftw.so.11 curand:libcurand.so.10 \

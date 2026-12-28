@@ -75,7 +75,7 @@ static struct {
  * bound to the base manifest's SHA-256, registered with the link bridge as deferred before the
  * namespace freezes and mapped only when the vendor closure dlopen()s it. Ids are fixed: they are the
  * link ids and the TLS ids. */
-#define NOPT 51u
+#define NOPT 56u
 static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "libcuda" }, { 33u, "rtcore" }, { 34u, "ptxjit" },
                                                                         { 35u, "ngx" }, { 36u, "dlss" }, { 38u, "ngxprobe" },
                                                                         { 39u, "dlssd" }, { 40u, "dlssg" }, { 41u, "builtindlssd" },
@@ -92,7 +92,9 @@ static const struct { unsigned id; const char *stem; } OSPEC[NOPT] = { { 32u, "l
                                                                         { 71u, "cudnnops" }, { 72u, "cudnncnn" }, { 73u, "cudnnadv" }, { 74u, "cudnnext" },
                                                                         { 75u, "cudnnprecompiled" }, { 76u, "cudnnrtc" }, { 77u, "cudnntensorir" },
                                                                         { 78u, "cudnnheuristic" }, { 79u, "stdcxx" }, { 80u, "gccs" }, { 81u, "zlib" },
-                                                                        { 82u, "cupti" }, { 83u, "nvpresent" } };   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
+                                                                        { 82u, "cupti" }, { 83u, "nvpresent" },
+                                                                        { 84u, "cuvid" }, { 85u, "nvenc" }, { 86u, "opticalflow" },   /* NVDEC, NVENC, NvOF */
+                                                                        { 87u, "opencl" }, { 88u, "ocl" } };   /* NVIDIA's OpenCL ICD and its ICD loader */   /* NVIDIA's libnvidia-ml.so.1; replaces our own NVML (id 37) unless NVG_NVML=own */  /* libcudart.so.12 (CUDA toolkit runtime; it dlopen()s libcuda) */
 static struct module OPTM[NOPT];
 static struct { int state; char manifest[PATH_MAX], sha[65], error[512]; double load_ms; unsigned triggers; } OS[NOPT];   /* 0 absent 1 deferred 2 loaded 3 refused 4 disabled */
 /* Stage 149: xnu-nvg's own NVML (native/nvml/libnvg_nvml.dylib), a host module with no ELF image. The guest sees it as
@@ -632,6 +634,13 @@ static int optional_load(unsigned id) {
         int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
         int er = envdef ? envdef("CUDA_DISABLE_PERF_BOOST", "1") : -1;
         note("guest CUDA_DISABLE_PERF_BOOST %s", getenv("CUDA_DISABLE_PERF_BOOST") ? "kept from the host environment" : er == 0 || er == 17 ? "=1: no CUDA boost held at idle" : "default refused");
+    }
+    if (OSPEC[k].id == 88u) {
+        /* NVIDIA's ICD loader looks for drivers in /etc/OpenCL/vendors, which macOS does not have: its own variable
+         * names NVIDIA's ICD (what nvidia.icd holds on Linux). A host value wins. */
+        int (*envdef)(const char *, const char *) = dlsym(M.abi, "nvg_guest_env_default");
+        int er = envdef ? envdef("OCL_ICD_FILENAMES", "libnvidia-opencl.so.1") : -1;
+        note("guest OCL_ICD_FILENAMES %s", er == 0 || er == 17 ? "=libnvidia-opencl.so.1" : "default refused");
     }
     if (OSPEC[k].id == 35u) {
         /* __NGX_DISABLE_UPDATER=1, guest-only: NGX core would otherwise fork/execvp nvidia-ngx-updater (an OTA download
