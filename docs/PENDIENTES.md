@@ -46,7 +46,6 @@ El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/p
 | Potencia, relojes, ventilador y app de monitorización | hoy `tools/nvg-smi` solo lee |
 | Brillo desde macOS (DDC/CI) | solo con `tools/pruebas/brillo.sh`; a veces la escritura no se aplica |
 | Enlace HDMI a 10 bits | sin confirmar |
-| Smooth Motion en juegos | activado por defecto; validado en reinicio34, sin prueba directa desde que va por defecto |
 | Monitor apagado o ausente al arrancar (F2, F3), gamma del login (F12), EDID provisional al despertar (F9) | sin probar |
 | Limpiezas de conducta (PC2, PC10, PA6 paso 2) y RTD3/ACPI (PB20) | sin prisa |
 
