@@ -2,7 +2,8 @@
 /* GPU probe of NVGMetal's Metal 4 tensors (docs/METAL4.md), macOS 26: element access, matmul2d (one thread, a simdgroup,
  * transposed and accumulating) and an inline tensor, each checked against the CPU. Half precision shared by whole
  * simdgroups runs on the tensor cores: several tiles, accumulation into float, a size that is not whole tiles (the
- * loops), and the time of a 256x256x256 product against the same one with A transposed (the loops). Usage:
+ * loops), and the time of a 256x256x256 product against the same one with A transposed (the loops); convolution2d (plain,
+ * and strided, padded and accumulating) and an inline tensor and matmul2d operands in threadgroup memory. Usage:
  *   nvgmetal_tensor [NVGMetal.bundle]   (none: the installed device) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
@@ -58,7 +59,31 @@ static NSString *const source =
     "kernel void inl(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n"
     "  float m[16]; for (int k = 0; k < 16; k++) m[k] = float(k + i);\n"
     "  tensor<thread float, dextents<int, 2>, tensor_inline> t(m, dextents<int, 2>(4, 4));\n"
-    "  o[i] = t[int(i & 3), 1] + float(t.get_extent(0)); }\n";
+    "  o[i] = t[int(i & 3), 1] + float(t.get_extent(0)); }\n"
+    "typedef tensor<device float, dextents<int, 4>> f4;\n"
+    "typedef tensor<device half, dextents<int, 4>> h4;\n"
+    "kernel void conv(f4 a [[buffer(0)]], f4 w [[buffer(1)]], f4 o [[buffer(2)]]) {\n"
+    "  constexpr auto d = convolution2d_descriptor(int4(4, 8, 8, 1), int4(3, 10, 10, 1), int2(3, 3));\n"
+    "  convolution2d<d, execution_thread> op; op.run(a, w, o); }\n"
+    "kernel void conv_stride(h4 a [[buffer(0)]], h4 w [[buffer(1)]], f4 o [[buffer(2)]]) {\n"
+    "  constexpr auto d = convolution2d_descriptor(int4(4, 5, 5, 1), int4(3, 10, 10, 1), int2(3, 3),\n"
+    "      convolution2d_activation_layout::nhwc, convolution2d_weights_layout::hwio, int2(2, 2), int2(1, 1), 1, false,\n"
+    "      convolution2d_descriptor::mode::multiply_accumulate);\n"
+    "  convolution2d<d, execution_simdgroups<4>> op; op.set_offsets(int2(-1, -1)); op.run(a, w, o); }\n"
+    "kernel void inl_tg(device float *o [[buffer(0)]], uint i [[thread_position_in_threadgroup]]) {\n"
+    "  threadgroup float m[16]; if (i < 16) m[i] = float(i * 3);\n"
+    "  threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+    "  tensor<threadgroup float, dextents<int, 2>, tensor_inline> t(m, dextents<int, 2>(4, 4));\n"
+    "  o[i] = t[int(i & 3), int((i >> 2) & 3)] + float(t.get_extent(1)); }\n"
+    "kernel void mm_tg(device const half *a [[buffer(0)]], device const half *b [[buffer(1)]], th c [[buffer(2)]],\n"
+    "                  uint i [[thread_position_in_threadgroup]]) {\n"
+    "  threadgroup half ga[256], gb[256];\n"
+    "  for (uint k = i; k < 256; k += 32) { ga[k] = a[k]; gb[k] = b[k]; }\n"
+    "  threadgroup_barrier(mem_flags::mem_threadgroup);\n"
+    "  typedef tensor<threadgroup half, dextents<int, 2>, tensor_inline> tg;\n"
+    "  tg ta(ga, dextents<int, 2>(16, 16)), tb(gb, dextents<int, 2>(16, 16));\n"
+    "  constexpr auto d = matmul2d_descriptor(16, 16, 16);\n"
+    "  matmul2d<d, execution_simdgroup> op; op.run(ta, tb, c); }\n";
 
 /* a rank 2 tensor over a buffer: `columns` of dimension 0, `rows` of dimension 1, packed */
 static id<MTLTensor> over(id<MTLBuffer> b, MTLTensorDataType type, NSInteger columns, NSInteger rows)
@@ -88,6 +113,36 @@ static id<MTLBuffer> halves(id<MTLDevice> dev, int rows, int columns, int (^v)(i
     for (int r = 0; r < rows; r++)
         for (int c = 0; c < columns; c++) p[r * columns + c] = v ? v(r, c) : 0;
     return b;
+}
+
+/* a packed rank 4 tensor over a buffer, dimension 0 fastest */
+static id<MTLTensor> over4(id<MTLBuffer> b, MTLTensorDataType type, NSInteger d0, NSInteger d1, NSInteger d2, NSInteger d3)
+{
+    MTLTensorDescriptor *d = [MTLTensorDescriptor new];
+    const NSInteger dims[4] = { d0, d1, d2, d3 }, strides[4] = { 1, d0, d0 * d1, d0 * d1 * d2 };
+    d.dimensions = [[MTLTensorExtents alloc] initWithRank:4 values:dims];
+    d.strides = [[MTLTensorExtents alloc] initWithRank:4 values:strides];
+    d.dataType = type;
+    d.usage = MTLTensorUsageCompute;
+    d.storageMode = MTLStorageModeShared;
+    NSError *e = nil;
+    id<MTLTensor> t = [b newTensorWithDescriptor:d offset:0 error:&e];
+    if (!t) printf("tensor: %s\n", e.localizedDescription.UTF8String);
+    return t;
+}
+
+/* NHWC activations (3 channels, 10 x 10) by HWIO weights (4 out, 3 in, 3 x 3), integer values: the taps outside read 0 */
+static float convolved(int oc, int x, int y, int stride, int offset)
+{
+    float sum = 0;
+    for (int ky = 0; ky < 3; ky++)
+        for (int kx = 0; kx < 3; kx++)
+            for (int c = 0; c < 3; c++) {
+                const int sx = x * stride + offset + kx, sy = y * stride + offset + ky;
+                if (sx < 0 || sx >= 10 || sy < 0 || sy >= 10) continue;
+                sum += (float)(((oc + 4 * (c + 3 * (kx + 3 * ky))) % 3) - 1) * (float)(((c + 3 * (sx + 10 * sy)) % 5) - 1);
+            }
+    return sum;
 }
 
 static int product(int r, int c, int k)
@@ -126,7 +181,8 @@ int main(int argc, char **argv)
         ld.options.languageVersion = MTLLanguageVersion4_0;
         id<MTLLibrary> lib = [comp newLibraryWithDescriptor:ld error:&e];
         NSMutableDictionary<NSString *, id<MTLComputePipelineState>> *ps = [NSMutableDictionary new];
-        for (NSString *name in @[ @"elem", @"mm", @"mm_group", @"mm_tt", @"inl", @"tiles", @"tiles_acc", @"edge", @"big", @"big_t" ]) {
+        for (NSString *name in @[ @"elem", @"mm", @"mm_group", @"mm_tt", @"inl", @"tiles", @"tiles_acc", @"edge", @"big", @"big_t",
+                                  @"conv", @"conv_stride", @"inl_tg", @"mm_tg" ]) {
             MTL4LibraryFunctionDescriptor *f = [MTL4LibraryFunctionDescriptor new];
             f.library = lib;
             f.name = name;
@@ -135,8 +191,8 @@ int main(int argc, char **argv)
             ps[name] = [comp newComputePipelineStateWithDescriptor:cd compilerTaskOptions:nil error:&e];
             if (!ps[name]) printf("%s: %s\n", name.UTF8String, e.localizedDescription.UTF8String);
         }
-        check("pipelines", q && ps.count == 10);
-        if (!q || ps.count != 10) return 1;
+        check("pipelines", q && ps.count == 14);
+        if (!q) return 1;
 
         /* A = 16x16 (M x K), B = 16x16 (K x N); Apple takes K, and M or N, in multiples of 16, row by row */
         float ref[256] = { 0 }, A[256], B[256];
@@ -165,6 +221,7 @@ int main(int argc, char **argv)
         __block uint64_t value = 0;
         BOOL (^run)(NSString *, NSArray *, MTLSize, MTLSize) = ^BOOL(NSString *name, NSArray *args, MTLSize grid, MTLSize group) {
             NSError *te = nil;
+            if (!ps[name]) return NO;
             id<MTL4ArgumentTable> table = [dev newArgumentTableWithDescriptor:td error:&te];
             for (NSUInteger i = 0; i < args.count; i++) {
                 id o = args[i];
@@ -266,6 +323,44 @@ int main(int argc, char **argv)
             }
         check("matmul-256", ok);
         printf("256x256x256 half: tensor cores %.2f ms, loops %.2f ms\n", ms[0], ms[1]);
+
+        /* convolution2d, then strided and padded into an accumulating float destination */
+        float Af[300], Wf[108];
+        float16_t Ag[300], Wg[108];
+        for (int i = 0; i < 300; i++) Ag[i] = Af[i] = (i % 5) - 1;
+        for (int i = 0; i < 108; i++) Wg[i] = Wf[i] = (i % 3) - 1;
+        id<MTLBuffer> ka = [dev newBufferWithBytes:Af length:sizeof Af options:shared], kw = [dev newBufferWithBytes:Wf length:sizeof Wf options:shared];
+        id<MTLBuffer> ko = [dev newBufferWithLength:4 * 8 * 8 * 4 options:shared];
+        ok = run(@"conv", @[ over4(ka, MTLTensorDataTypeFloat32, 3, 10, 10, 1), over4(kw, MTLTensorDataTypeFloat32, 4, 3, 3, 3),
+                             over4(ko, MTLTensorDataTypeFloat32, 4, 8, 8, 1) ], one, one);
+        const float *po = ko.contents;
+        for (int y = 0; y < 8; y++)
+            for (int col = 0; col < 8; col++)
+                for (int oc = 0; oc < 4; oc++) ok = ok && po[oc + 4 * (col + 8 * y)] == convolved(oc, col, y, 1, 0);
+        check("conv2d", ok);
+
+        id<MTLBuffer> sa = [dev newBufferWithBytes:Ag length:sizeof Ag options:shared], sw = [dev newBufferWithBytes:Wg length:sizeof Wg options:shared];
+        id<MTLBuffer> so = [dev newBufferWithLength:4 * 5 * 5 * 4 options:shared];
+        float *ps4 = so.contents;
+        for (int i = 0; i < 100; i++) ps4[i] = i;
+        ok = run(@"conv_stride", @[ over4(sa, h, 3, 10, 10, 1), over4(sw, h, 4, 3, 3, 3),
+                                    over4(so, MTLTensorDataTypeFloat32, 4, 5, 5, 1) ], warps, warps);
+        for (int y = 0; y < 5; y++)
+            for (int col = 0; col < 5; col++)
+                for (int oc = 0; oc < 4; oc++) {
+                    const int i = oc + 4 * (col + 5 * y);
+                    ok = ok && ps4[i] == i + convolved(oc, col, y, 2, -1);
+                }
+        check("conv2d-stride-padding-accumulate", ok);
+
+        ok = run(@"inl_tg", @[ x ], MTLSizeMake(16, 1, 1), MTLSizeMake(16, 1, 1));
+        for (int i = 0; i < 16; i++) ok = ok && px[i] == (float)(i * 3 + 4);
+        check("inline-threadgroup", ok);
+
+        memset(ch.contents, 0, ch.length);
+        ok = run(@"mm_tg", @[ ah, bh, over(ch, h, 16, 16) ], MTLSizeMake(32, 1, 1), MTLSizeMake(32, 1, 1));
+        for (int i = 0; i < 256; i++) ok = ok && ph[i] == (float16_t)ref[i];
+        check("matmul-threadgroup-operands", ok);
 
         printf("NVGMETAL_TENSOR %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
     }
