@@ -38,7 +38,7 @@ Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indir
 
 ## MetalFX de Metal 4 (28-dic)
 
-Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté validado, el de ruido) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. Compila; sin probar en la GPU (`tools/nvgmetal_metal4fx`, que además dice si el MetalFX de Apple funciona sobre nuestra capa).
+Los escaladores DLSS propios (temporal y, cuando Ray Reconstruction esté validado, el de ruido) sirven también a las factorías `...WithDevice:compiler:` (`encodeToCommandBuffer:` con un command buffer MTL4); lo demás sigue siendo de Apple. `+supportsMetal4FX:` del temporal contesta sí con Metal 4 activado. El espacial de Apple no se crea aquí (`supportsMetal4FX` 0; se supone que exige la familia Metal4, que no se anuncia: `tools/nvgmetal_metal4fx` lo comprueba reclamándola solo en su proceso). Compila; sin probar en la GPU.
 
 ## Depth bounds (28-dic)
 

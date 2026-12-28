@@ -1,12 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* GPU probe of MetalFX over NVGMetal's Metal 4 layer (docs/METAL4.md), macOS 26: whether Apple's MetalFX takes the
- * device and compiler, and a spatial upscale of a solid colour encoded in an MTL4 command buffer. Usage:
+/* GPU probe of MetalFX over NVGMetal's Metal 4 layer (docs/METAL4.md), macOS 26. Checked: the temporal scaler of
+ * MTL4FX that NVGMetal serves with DLSS, encoded in an MTL4 command buffer. Told only ("apple" lines, no verdict):
+ * Apple's spatial scaler, which NVGMetal does not serve, as the device is and with MTLGPUFamilyMetal4 claimed in this
+ * process alone (the device does not claim it). Usage:
  *   nvgmetal_metal4fx [NVGMetal.bundle]   (none: the installed device) */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <MetalFX/MetalFX.h>
 #import <IOKit/IOKitLib.h>
+#import <objc/runtime.h>
+#include <math.h>
 #include <stdlib.h>
+#if !defined(__arm64__)
+typedef _Float16 float16_t;   /* the SDK names it on ARM only */
+#endif
 
 static int passed, total;
 static void check(const char *name, BOOL ok)
@@ -16,11 +23,139 @@ static void check(const char *name, BOOL ok)
     fflush(stdout);
 }
 
+static id<MTLDevice> dev;
+static id<MTL4CommandQueue> q;
+static id<MTL4CommandBuffer> cb;
+static id<MTL4CommandAllocator> alloc;
+
+/* ends and commits the command buffer, and waits for it */
+static BOOL commit(void)
+{
+    [cb endCommandBuffer];
+    __block BOOL clean = YES;
+    dispatch_semaphore_t fed = dispatch_semaphore_create(0);
+    MTL4CommitOptions *opts = [MTL4CommitOptions new];
+    [opts addFeedbackHandler:^(id<MTL4CommitFeedback> f) {
+        if (f.error) { clean = NO; printf("command buffer: %s\n", f.error.localizedDescription.UTF8String); }
+        dispatch_semaphore_signal(fed);
+    }];
+    [q commit:(id<MTL4CommandBuffer>[]){ cb } count:1 options:opts];
+    return !dispatch_semaphore_wait(fed, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) && clean;
+}
+
+static id<MTLTexture> texture(MTLPixelFormat f, NSUInteger w, NSUInteger h, MTLTextureUsage u)
+{
+    MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:f width:w height:h mipmapped:NO];
+    d.storageMode = MTLStorageModePrivate;
+    d.usage = u;
+    return [dev newTextureWithDescriptor:d];
+}
+
+enum { IW = 320, IH = 180, OW = 640, OH = 360, FRAMES = 8 };
+
+/* a flat grey-blue picture with no motion, upscaled for a few frames: the output is that colour if DLSS ran */
+static BOOL temporal(id<MTL4Compiler> comp)
+{
+    MTLFXTemporalScalerDescriptor *d = [MTLFXTemporalScalerDescriptor new];
+    d.inputWidth = IW; d.inputHeight = IH; d.outputWidth = OW; d.outputHeight = OH;
+    d.colorTextureFormat = d.outputTextureFormat = MTLPixelFormatRGBA16Float;
+    d.depthTextureFormat = MTLPixelFormatDepth32Float;
+    d.motionTextureFormat = MTLPixelFormatRG16Float;
+    printf("temporal: supportsDevice %d, supportsMetal4FX %d\n", (int)[MTLFXTemporalScalerDescriptor supportsDevice:dev],
+           (int)[MTLFXTemporalScalerDescriptor supportsMetal4FX:dev]);
+    id<MTL4FXTemporalScaler> s = [d newTemporalScalerWithDevice:dev compiler:comp];
+    NSString *kind = s ? NSStringFromClass([(id)s class]) : @"none";
+    printf("temporal: the scaler is %s\n", kind.UTF8String);
+    if (![kind hasPrefix:@"NVG"]) return NO;
+    id<MTLTexture> color = texture(d.colorTextureFormat, IW, IH, s.colorTextureUsage);
+    id<MTLTexture> depth = texture(d.depthTextureFormat, IW, IH, s.depthTextureUsage | MTLTextureUsageRenderTarget);
+    id<MTLTexture> motion = texture(d.motionTextureFormat, IW, IH, s.motionTextureUsage);
+    id<MTLTexture> out = texture(d.outputTextureFormat, OW, OH, s.outputTextureUsage);
+    const MTLResourceOptions shared = MTLResourceStorageModeShared;
+    id<MTLBuffer> cbuf = [dev newBufferWithLength:IW * IH * 8 options:shared], zbuf = [dev newBufferWithLength:IW * IH * 4 options:shared];
+    id<MTLBuffer> mbuf = [dev newBufferWithLength:IW * IH * 4 options:shared], back = [dev newBufferWithLength:OW * OH * 8 options:shared];
+    const float16_t want[4] = { 0.25f, 0.5f, 0.75f, 1.0f };
+    for (int i = 0; i < IW * IH; i++) {
+        memcpy((char *)cbuf.contents + i * 8, want, 8);
+        ((float *)zbuf.contents)[i] = 0.5f;
+    }
+    id<MTLFence> fence = [dev newFence];
+    s.fence = fence;
+    for (int f = 0; f < FRAMES; f++) {
+        [cb beginCommandBufferWithAllocator:alloc];
+        id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
+        void (^up)(id<MTLBuffer>, id<MTLTexture>, NSUInteger) = ^(id<MTLBuffer> from, id<MTLTexture> to, NSUInteger texel) {
+            [ce copyFromBuffer:from sourceOffset:0 sourceBytesPerRow:IW * texel sourceBytesPerImage:IW * IH * texel
+                    sourceSize:MTLSizeMake(IW, IH, 1) toTexture:to destinationSlice:0 destinationLevel:0
+             destinationOrigin:MTLOriginMake(0, 0, 0)];
+        };
+        up(cbuf, color, 8); up(zbuf, depth, 4); up(mbuf, motion, 4);
+        [ce updateFence:fence afterEncoderStages:MTLStageBlit];
+        [ce endEncoding];
+        s.colorTexture = color; s.depthTexture = depth; s.motionTexture = motion; s.outputTexture = out;
+        s.motionVectorScaleX = 1; s.motionVectorScaleY = 1; s.depthReversed = NO; s.reset = f == 0;
+        s.jitterOffsetX = 0; s.jitterOffsetY = 0;
+        s.inputContentWidth = IW; s.inputContentHeight = IH;
+        [s encodeToCommandBuffer:cb];
+        ce = [cb computeCommandEncoder];
+        [ce waitForFence:fence beforeEncoderStages:MTLStageBlit];
+        [ce copyFromTexture:out sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(OW, OH, 1)
+                   toBuffer:back destinationOffset:0 destinationBytesPerRow:OW * 8 destinationBytesPerImage:OW * OH * 8];
+        [ce endEncoding];
+        if (!commit()) return NO;
+    }
+    const float16_t *p = (const float16_t *)back.contents + ((OH / 2) * OW + OW / 2) * 4;
+    printf("temporal: centre %.3f %.3f %.3f (in 0.250 0.500 0.750)\n", (float)p[0], (float)p[1], (float)p[2]);
+    BOOL ok = YES;
+    for (int i = 0; i < 3; i++) ok = ok && fabsf((float)p[i] - (float)want[i]) < 0.03f;
+    return ok;
+}
+
+/* Apple's spatial scaler: whether it is made and scales a solid colour */
+static void apple_spatial(id<MTL4Compiler> comp, const char *how)
+{
+    const int m4 = (int)[MTLFXSpatialScalerDescriptor supportsMetal4FX:dev];
+    MTLFXSpatialScalerDescriptor *sd = [MTLFXSpatialScalerDescriptor new];
+    sd.colorTextureFormat = sd.outputTextureFormat = MTLPixelFormatRGBA8Unorm;
+    sd.inputWidth = sd.inputHeight = 64;
+    sd.outputWidth = sd.outputHeight = 128;
+    printf("apple spatial (%s): supportsMetal4FX %d, creating\n", how, m4);
+    fflush(stdout);
+    id<MTL4FXSpatialScaler> fx = [sd newSpatialScalerWithDevice:dev compiler:comp];
+    if (!fx) { printf("apple spatial (%s): not created\n", how); return; }
+    id<MTLTexture> in = texture(MTLPixelFormatRGBA8Unorm, 64, 64, fx.colorTextureUsage | MTLTextureUsageShaderRead);
+    id<MTLTexture> out = texture(MTLPixelFormatRGBA8Unorm, 128, 128, fx.outputTextureUsage);
+    id<MTLBuffer> from = [dev newBufferWithLength:64 * 64 * 4 options:MTLResourceStorageModeShared];
+    id<MTLBuffer> back = [dev newBufferWithLength:128 * 128 * 4 options:MTLResourceStorageModeShared];
+    for (int i = 0; i < 64 * 64; i++) ((uint32_t *)from.contents)[i] = 0xff3080c0u;
+    id<MTLFence> fence = [dev newFence];
+    fx.fence = fence;
+    [cb beginCommandBufferWithAllocator:alloc];
+    id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
+    [ce copyFromBuffer:from sourceOffset:0 sourceBytesPerRow:256 sourceBytesPerImage:64 * 256 sourceSize:MTLSizeMake(64, 64, 1)
+             toTexture:in destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+    [ce updateFence:fence afterEncoderStages:MTLStageBlit];
+    [ce endEncoding];
+    fx.colorTexture = in;
+    fx.outputTexture = out;
+    [fx encodeToCommandBuffer:cb];
+    ce = [cb computeCommandEncoder];
+    [ce waitForFence:fence beforeEncoderStages:MTLStageBlit];
+    [ce copyFromTexture:out sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(128, 128, 1)
+               toBuffer:back destinationOffset:0 destinationBytesPerRow:512 destinationBytesPerImage:128 * 512];
+    [ce endEncoding];
+    const BOOL ran = commit();
+    const uint8_t *p = (const uint8_t *)back.contents + (64 * 128 + 64) * 4;
+    printf("apple spatial (%s): created, ran %d, centre %02x %02x %02x (in c0 80 30)\n", how, (int)ran, p[0], p[1], p[2]);
+}
+
+static BOOL (*family_orig)(id, SEL, MTLGPUFamily);
+static BOOL family_with_metal4(id self, SEL sel, MTLGPUFamily f) { return (NSInteger)f == 5002 || family_orig(self, sel, f); }
+
 int main(int argc, char **argv)
 {
     setenv("NVG_METAL4", "1", 1);
     @autoreleasepool {
-        id<MTLDevice> dev = nil;
         if (argc > 1) {
             /* a device of the given bundle's own class: MTLCreateSystemDefaultDevice would give the installed one */
             NSBundle *bundle = [NSBundle bundleWithPath:@(argv[1])];
@@ -35,57 +170,20 @@ int main(int argc, char **argv)
         if (!dev) { printf("NVGMETAL_METAL4FX FAIL: no device\n"); return 1; }
         printf("metal4fx probe: %s\n", argc > 1 ? argv[1] : "installed device");
         NSError *e = nil;
-        id<MTL4CommandQueue> q = [dev newMTL4CommandQueue];
-        id<MTL4CommandBuffer> cb = [dev newCommandBuffer];
-        id<MTL4CommandAllocator> alloc = [dev newCommandAllocator];
+        q = [dev newMTL4CommandQueue];
+        cb = [dev newCommandBuffer];
+        alloc = [dev newCommandAllocator];
         id<MTL4Compiler> comp = [dev newCompilerWithDescriptor:[MTL4CompilerDescriptor new] error:&e];
         if (!q || !cb || !comp) { printf("NVGMETAL_METAL4FX FAIL: no Metal 4 objects\n"); return 1; }
-        printf("supportsDevice %d, supportsMetal4FX %d\n", (int)[MTLFXSpatialScalerDescriptor supportsDevice:dev],
-               (int)[MTLFXSpatialScalerDescriptor supportsMetal4FX:dev]);
-        MTLFXSpatialScalerDescriptor *sd = [MTLFXSpatialScalerDescriptor new];
-        sd.colorTextureFormat = sd.outputTextureFormat = MTLPixelFormatRGBA8Unorm;
-        sd.inputWidth = sd.inputHeight = 64;
-        sd.outputWidth = sd.outputHeight = 128;
-        id<MTL4FXSpatialScaler> fx = [sd newSpatialScalerWithDevice:dev compiler:comp];
-        check("spatial-create", fx != nil);
-        if (!fx) { printf("NVGMETAL_METAL4FX FAIL %d/%d\n", passed, total); return 1; }
-        MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:64 height:64 mipmapped:NO];
-        td.storageMode = MTLStorageModeShared;
-        td.usage = fx.colorTextureUsage | MTLTextureUsageShaderRead;
-        id<MTLTexture> in = [dev newTextureWithDescriptor:td];
-        static uint32_t texels[64 * 64];
-        for (int i = 0; i < 64 * 64; i++) texels[i] = 0xff3080c0u;
-        [in replaceRegion:MTLRegionMake2D(0, 0, 64, 64) mipmapLevel:0 withBytes:texels bytesPerRow:256];
-        td.width = td.height = 128;
-        td.storageMode = MTLStorageModePrivate;
-        td.usage = fx.outputTextureUsage;
-        id<MTLTexture> out = [dev newTextureWithDescriptor:td];
-        id<MTLBuffer> back = [dev newBufferWithLength:128 * 128 * 4 options:MTLResourceStorageModeShared];
-        fx.colorTexture = in;
-        fx.outputTexture = out;
-        fx.fence = [dev newFence];
-        [cb beginCommandBufferWithAllocator:alloc];
-        [fx encodeToCommandBuffer:cb];
-        id<MTL4ComputeCommandEncoder> ce = [cb computeCommandEncoder];
-        [ce waitForFence:fx.fence beforeEncoderStages:MTLStageBlit];
-        [ce copyFromTexture:out sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(128, 128, 1)
-                   toBuffer:back destinationOffset:0 destinationBytesPerRow:512 destinationBytesPerImage:128 * 512];
-        [ce endEncoding];
-        [cb endCommandBuffer];
-        __block BOOL clean = YES;
-        dispatch_semaphore_t fed = dispatch_semaphore_create(0);
-        MTL4CommitOptions *opts = [MTL4CommitOptions new];
-        [opts addFeedbackHandler:^(id<MTL4CommitFeedback> f) {
-            if (f.error) { clean = NO; printf("command buffer: %s\n", f.error.localizedDescription.UTF8String); }
-            dispatch_semaphore_signal(fed);
-        }];
-        [q commit:(id<MTL4CommandBuffer>[]){ cb } count:1 options:opts];
-        BOOL ok = !dispatch_semaphore_wait(fed, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) && clean;
-        const uint8_t *p = (const uint8_t *)back.contents + (64 * 128 + 64) * 4;
-        printf("centre texel %02x %02x %02x %02x (in c0 80 30 ff)\n", p[0], p[1], p[2], p[3]);
-        for (int i = 0; i < 3; i++) ok = ok && abs((int)p[i] - (int)((const uint8_t *)texels)[i]) <= 2;
-        check("spatial-scale", ok);
+        check("temporal-dlss", temporal(comp));
         printf("NVGMETAL_METAL4FX %s %d/%d\n", passed == total ? "PASS" : "FAIL", passed, total);
+        fflush(stdout);
+
+        /* after the verdict: nothing here is NVGMetal's, and Apple's code may not survive a claimed family */
+        apple_spatial(comp, "as the device is");
+        Method m = class_getInstanceMethod([(id)dev class], @selector(supportsFamily:));
+        family_orig = (BOOL (*)(id, SEL, MTLGPUFamily))(void *)method_setImplementation(m, (IMP)family_with_metal4);
+        apple_spatial(comp, "Metal4 family claimed by the probe");
     }
     return passed == total ? 0 : 1;
 }

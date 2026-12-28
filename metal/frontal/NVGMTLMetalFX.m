@@ -275,6 +275,14 @@ static id hook_new4(id self, SEL sel, id device, id compiler)
     }
     return orig_new4(self, sel, device, compiler);
 }
+/* +supportsMetal4FX: Apple's answers NO without MTLGPUFamilyMetal4; the scaler hook_new4 serves needs Metal 4 enabled only */
+static BOOL (*orig_supports4)(id, SEL, id);
+static BOOL hook_supports4(id self, SEL sel, id device)
+{
+    char why[256];
+    if (NVGMTLMetal4Enabled() && our_ready(device, why, sizeof why)) { asked("+supportsMetal4FX:", device, "YES (DLSS)", NULL); return YES; }
+    return orig_supports4(self, sel, device);
+}
 static BOOL hook_supports(id self, SEL sel, id device)
 {
     char why[256];
@@ -439,6 +447,10 @@ static void install_now(void)
     orig_new = (factory_fn)(void *)method_setImplementation(mn, (IMP)hook_new);
     Method m4 = class_getInstanceMethod(c, NSSelectorFromString(@"newTemporalScalerWithDevice:compiler:"));
     if (m4) orig_new4 = (factory4_fn)(void *)method_setImplementation(m4, (IMP)hook_new4);
+    Method s4 = class_getClassMethod(c, NSSelectorFromString(@"supportsMetal4FX:"));
+    if (s4) orig_supports4 = (BOOL (*)(id, SEL, id))(void *)method_setImplementation(s4, (IMP)hook_supports4);
+    Protocol *fx4 = NSProtocolFromString(@"MTL4FXTemporalScaler");
+    if (fx4) class_addProtocol([NVGMTLDLSSScaler class], fx4);
     if (ms) orig_supports = (BOOL (*)(id, SEL, id))(void *)method_setImplementation(ms, (IMP)hook_supports);
     if (mi && mx) {
         orig_min = (float (*)(id, SEL, id))(void *)method_setImplementation(mi, (IMP)hook_min);
