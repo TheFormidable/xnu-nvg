@@ -81,6 +81,7 @@ struct nvg_device_caps {
     VkPhysicalDeviceProperties props;
     uint64_t device_local_bytes, host_visible_bytes;
     uint32_t pipeline_binary, external_memory_fd, external_semaphore_fd;
+    uint32_t sparse, sparse_3d;                   /* placement sparse resources (nvg_psparse.h) */
     uint32_t max_threads_per_group;               /* maxComputeWorkGroupInvocations */
     uint32_t max_group_size[3];
     uint32_t max_group_count[3];       /* maxComputeWorkGroupCount: a larger dispatch is cut in slices (65535 in y and z on NVIDIA) */
@@ -155,6 +156,7 @@ uint64_t nvg_device_working_set(struct nvg_device *d);
 
 /* ---- buffers ----------------------------------------------------------------------------------------------------- */
 enum nvg_storage { NVG_STORAGE_SHARED = 0, NVG_STORAGE_MANAGED = 1, NVG_STORAGE_PRIVATE = 2 };   /* MTLStorageMode */
+#include "nvg_psparse.h"
 struct nvg_buffer {
     nvg_rid rid;
     VkBuffer buffer;
@@ -169,7 +171,9 @@ struct nvg_buffer {
     uint32_t reg;                 /* index in the device's buffer list */
     uint32_t address_named;       /* B5: somebody keeps `address` (the app's gpuAddress, an argument buffer, an indirect
                                    * command buffer): a rebuild may not move it (nvg_buffer_name_address) */
+    struct nvg_psparse *sp;       /* placement sparse (nvg_psparse.h): no memory of its own, tiles mapped by the app */
 };
+int nvg_buffer_create_sparse(struct nvg_device *d, uint64_t length, struct nvg_buffer **out);
 /* the buffer's GPU address is about to be kept somewhere a rebuild cannot reach */
 static inline void nvg_buffer_name_address(const struct nvg_buffer *b) { if (b && !b->address_named) ((struct nvg_buffer *)(uintptr_t)b)->address_named = 1; }
 /* length > 0. Shared and Managed contents start zeroed (the range may be reused within the process); Private contents

@@ -125,6 +125,10 @@ struct nvg_pq {
     struct nvg_cb *pend_head, *pend_tail;    /* committed and not finished, in commit order (nvg_pq_retired) */
     int lost, stop, exportable, kicked;
     pthread_mutex_t sig_mu;                  /* every vkQueueSubmit2 and host signal, and the decisions before them */
+    /* sparse binds (nvg_pq_bind_sparse, under sig_mu): a timeline of their own, which the next submit waits for */
+    PFN_vkQueueBindSparse bind_sparse;
+    VkSemaphore sparse_sem;
+    uint64_t sparse_val, sparse_waited;
     pthread_mutex_t hz_mu;
     struct nvg_hz *hz;
     nvg_image_lookup_fn image_lookup;
@@ -693,6 +697,40 @@ int nvg_pq_signal(struct nvg_pq *pq, struct nvg_timeline *tl, uint64_t value)
     return 0;
 }
 
+/* ---- sparse binds ---------------------------------------------------------------------------------------------- */
+int nvg_pq_set_sparse(struct nvg_pq *pq, PFN_vkQueueBindSparse bind)
+{
+    VkResult r;
+    if (!bind) return -1;
+    pthread_mutex_lock(&pq->sig_mu);
+    pq->sparse_val = pq->sparse_waited = 0;
+    pq->sparse_sem = timeline_create(pq->dev, &pq->vk, 0, &r);
+    pq->bind_sparse = pq->sparse_sem ? bind : NULL;
+    pthread_mutex_unlock(&pq->sig_mu);
+    return pq->bind_sparse ? 0 : -1;
+}
+/* The binds execute after every submission already made to the queue and before every later one. */
+int nvg_pq_bind_sparse(struct nvg_pq *pq, const VkBindSparseInfo *binds)
+{
+    pthread_mutex_lock(&pq->sig_mu);
+    if (!pq->bind_sparse) { pthread_mutex_unlock(&pq->sig_mu); return -1; }
+    pthread_mutex_lock(&pq->mu);
+    const uint64_t done = pq->submitted;
+    pthread_mutex_unlock(&pq->mu);
+    VkSemaphore waits[2] = { pq->timeline, pq->sparse_sem };
+    const uint64_t wv[2] = { done, pq->sparse_val }, sv = pq->sparse_val + 1;   /* after the earlier binds too */
+    VkTimelineSemaphoreSubmitInfo tl = { VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, NULL, 2, wv, 1, &sv };
+    VkBindSparseInfo bi = *binds;
+    bi.pNext = &tl;
+    bi.waitSemaphoreCount = 2; bi.pWaitSemaphores = waits;
+    bi.signalSemaphoreCount = 1; bi.pSignalSemaphores = &pq->sparse_sem;
+    VkResult r = pq->bind_sparse(pq->queue, 1, &bi, VK_NULL_HANDLE);
+    if (r == VK_SUCCESS) pq->sparse_val = sv;
+    pthread_mutex_unlock(&pq->sig_mu);
+    if (r == VK_ERROR_DEVICE_LOST) { pthread_mutex_lock(&pq->mu); pq->lost = 1; pthread_mutex_unlock(&pq->mu); }
+    return r;
+}
+
 /* ---- submission ---------------------------------------------------------------------------------------------- */
 /* Whether a wait can be met by what is already handed to the queue, set by the host, or reached. */
 static int wait_ok(struct nvg_pq *pq, const struct op *w)
@@ -841,6 +879,7 @@ static void *submit_main(void *arg)
                 const struct part *pt = &s.e[i].cb->parts[s.e[i].part];
                 nsem += pt->nwaits + pt->nsignals + 2;
             }
+            nsem++;   /* the wait for sparse binds */
             if (growz((void **)&s.infos, &s.capinfos, s.ne, sizeof *s.infos) ||
                 growz((void **)&s.cbis, &s.capcbis, 2 * s.ne, sizeof *s.cbis) ||
                 growz((void **)&s.sems, &s.capsems, nsem, sizeof *s.sems)) {
@@ -851,6 +890,13 @@ static void *submit_main(void *arg)
                     struct nvg_cb *cb = s.e[i].cb;
                     const struct part *pt = &cb->parts[s.e[i].part];
                     VkSemaphoreSubmitInfo *w = &s.sems[ks];
+                    uint32_t nw = pt->nwaits;
+                    if (!i && pq->sparse_val > pq->sparse_waited) {   /* covers everything later in submission order */
+                        s.sems[ks++] = (VkSemaphoreSubmitInfo){ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL, pq->sparse_sem,
+                                                                pq->sparse_val, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0 };
+                        pq->sparse_waited = pq->sparse_val;
+                        nw++;
+                    }
                     for (uint32_t j = 0; j < pt->nwaits; j++)
                         s.sems[ks++] = (VkSemaphoreSubmitInfo){ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, NULL,
                             pt->waits[j].tl->sem, pt->waits[j].value, pt->waits[j].stages, 0 };
@@ -872,7 +918,7 @@ static void *submit_main(void *arg)
                         s.cbis[kc++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL,
                                                                     cb->prologue, 0 };
                     s.cbis[kc++] = (VkCommandBufferSubmitInfo){ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, NULL, pt->vk, 0 };
-                    s.infos[i] = (VkSubmitInfo2){ VK_STRUCTURE_TYPE_SUBMIT_INFO_2, NULL, 0, pt->nwaits, pt->nwaits ? w : NULL,
+                    s.infos[i] = (VkSubmitInfo2){ VK_STRUCTURE_TYPE_SUBMIT_INFO_2, NULL, 0, nw, nw ? w : NULL,
                                                   (uint32_t)(&s.cbis[kc] - c), c, (uint32_t)(&s.sems[ks] - sg), sg };
                 }
                 for (size_t i = 0; i < s.ne; i++)
@@ -1031,6 +1077,7 @@ void nvg_pq_destroy(struct nvg_pq *pq)
     }
     for (struct qpool *q = pq->qpools, *nx; q; q = nx) { nx = q->next; pq->sf.DestroyQueryPool(pq->dev, q->pool, NULL); free(q); }
     pq->vk.DestroySemaphore(pq->dev, pq->timeline, NULL);
+    if (pq->sparse_sem) pq->vk.DestroySemaphore(pq->dev, pq->sparse_sem, NULL);
     pthread_mutex_destroy(&pq->mu); pthread_cond_destroy(&pq->work); pthread_cond_destroy(&pq->state);
     nvg_hz_destroy(pq->hz);
     pthread_mutex_destroy(&pq->hz_mu);
@@ -1087,6 +1134,8 @@ int nvg_pq_detach(struct nvg_pq *pq)
     }
     pq->vk.DestroySemaphore(pq->dev, pq->timeline, NULL);
     pq->timeline = VK_NULL_HANDLE;
+    if (pq->sparse_sem) pq->vk.DestroySemaphore(pq->dev, pq->sparse_sem, NULL);
+    pq->sparse_sem = VK_NULL_HANDLE; pq->bind_sparse = NULL;   /* nvg_pq_set_sparse again on the new device */
     return 0;
 }
 VkResult nvg_pq_attach(struct nvg_pq *pq, VkDevice dev, const struct nvg_vk_fns *vk, VkQueue queue)

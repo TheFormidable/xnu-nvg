@@ -78,6 +78,14 @@ BOOL NVGMTLTextureDesc(MTLTextureDescriptor *d, struct nvg_texture_desc *o, NSEr
                                MTLTextureUsagePixelFormatView | MTLTextureUsageShaderAtomic));
     o->storage = storage_mode(d.storageMode);
     o->swizzle = pack_swizzle(d.swizzle);
+    if (@available(macOS 26.0, *))
+        if (d.placementSparsePageSize) {
+            if (d.placementSparsePageSize != MTLSparsePageSize64 || d.storageMode != MTLStorageModePrivate) {
+                if (error) *error = NVGMTLError(20, @"placement sparse textures: 64 KiB pages and Private storage only (the driver's)");
+                return NO;
+            }
+            o->sparse = 1;
+        }
     return YES;
 }
 
@@ -145,11 +153,23 @@ static MTLResourceOptions options_of(MTLStorageMode s, MTLCPUCacheMode c, MTLHaz
 - (MTLResourceOptions)resourceOptions { return options_of(_desc.storageMode, _desc.cpuCacheMode, MTLHazardTrackingModeTracked); }
 - (BOOL)isFramebufferOnly { return NO; }
 - (BOOL)isShareable { return NO; }
-- (BOOL)isSparse { return NO; }
+- (BOOL)isSparse { return self.core && self.core->desc.sparse; }
+- (NSUInteger)firstMipmapInTail
+{
+    uint32_t lod, tile[3];
+    uint64_t bytes;
+    nvg_sparse_texture_info(self.core, &lod, &bytes, tile);
+    return lod;
+}
+- (NSUInteger)tailSizeInBytes
+{
+    uint32_t lod, tile[3];
+    uint64_t bytes;
+    nvg_sparse_texture_info(self.core, &lod, &bytes, tile);
+    return (NSUInteger)bytes;
+}
 - (BOOL)allowGPUOptimizedContents { return YES; }
 - (MTLTextureCompressionType)compressionType { return MTLTextureCompressionTypeLossless; }
-- (NSUInteger)firstMipmapInTail { return 0; }
-- (NSUInteger)tailSizeInBytes { return 0; }
 - (id<MTLTexture>)parentTexture { return _parent; }
 - (NSUInteger)parentRelativeLevel { return _parentLevel; }
 - (NSUInteger)parentRelativeSlice { return _parentSlice; }

@@ -177,6 +177,11 @@ void nvg_pq_hazards_unlock(struct nvg_pq *pq);
 
 /* Logical queue (MTLCommandQueue) on a physical queue. max_in_flight: Metal's maxCommandBufferCount (0 = 64):
  * nvg_cb_create blocks while that many command buffers of this queue are alive, as Metal does. */
+/* sparse binds through the physical queue (vkQueueBindSparse): set_sparse once per device, then each bind runs after
+ * what was already submitted and before what is submitted later; 0, or -1 without it, or a VkResult */
+int nvg_pq_set_sparse(struct nvg_pq *pq, PFN_vkQueueBindSparse bind);
+int nvg_pq_bind_sparse(struct nvg_pq *pq, const VkBindSparseInfo *binds);
+
 struct nvg_cq *nvg_cq_create(struct nvg_pq *pq, uint32_t max_in_flight, VkResult *vr);
 /* The owner's end of the queue. Command buffers still alive keep it until the last one is done (it may end inside a
  * completion handler). */

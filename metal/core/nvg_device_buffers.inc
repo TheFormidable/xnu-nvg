@@ -119,6 +119,31 @@ int nvg_dev_buffer_register(struct nvg_device *d, struct nvg_buffer *b)
     return 0;
 }
 
+/* A Private buffer without memory: its 64 KiB tiles are mapped onto placement heaps (nvg_psparse.c). */
+int nvg_buffer_create_sparse(struct nvg_device *d, uint64_t length, struct nvg_buffer **out)
+{
+    *out = NULL;
+    if (!d) return -1;
+    NVG_GATE(d);
+    if (!length || !d->caps.sparse) return -1;
+    struct nvg_buffer *b = calloc(1, sizeof *b);
+    if (!b) return VK_ERROR_OUT_OF_HOST_MEMORY;
+    b->length = length; b->storage = NVG_STORAGE_PRIVATE; b->foreign = NVG_BUF_PLACED;
+    const uint64_t size = (length + NVG_PSPARSE_TILE - 1) / NVG_PSPARSE_TILE * NVG_PSPARSE_TILE;
+    if (!(b->sp = nvg_psparse_new(size / NVG_PSPARSE_TILE))) { free(b); return VK_ERROR_OUT_OF_HOST_MEMORY; }
+    struct buf_ci ci; buffer_info(d, size, BUFFER_USAGE | d->extra_usage, 0, &ci);
+    ci.bi.flags |= NVG_SPARSE_BUFFER_FLAGS;
+    VkResult r = d->vk.CreateBuffer(d->dev, &ci.bi, NULL, &b->buffer);
+    if (r) { nvg_psparse_free(b->sp); free(b); return r; }
+    VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, b->buffer };
+    b->address = d->vk.GetBufferDeviceAddress(d->dev, &ai);
+    b->capture = ci.bi.flags & VK_BUFFER_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT ? buffer_capture(d, b->buffer) : 0;
+    struct nvg_psparse *sp = b->sp;
+    if ((r = nvg_dev_buffer_register(d, b))) { nvg_psparse_free(sp); return r; }
+    *out = b;
+    return 0;
+}
+
 int nvg_buffer_create_on_memory(struct nvg_device *d, VkDeviceMemory memory, uint64_t offset, uint64_t length,
                                 uint32_t storage, void *map, struct nvg_buffer **out)
 {

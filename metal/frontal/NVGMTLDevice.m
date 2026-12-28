@@ -855,6 +855,19 @@ static uint32_t storage_of(MTLResourceOptions o)
     if (r) { nvg_facade_flush("buffer refused"); NVGMTLLog("newBufferWithLength:%lu failed: %d", (unsigned long)length, r); return nil; }
     return [[NVGMTLBuffer alloc] initWithDevice:self buffer:b options:options];
 }
+/* Metal 4's placement sparse buffer: no memory until the queue maps its 64 KiB tiles onto a placement heap */
+- (id<MTLBuffer>)newBufferWithLength:(NSUInteger)length options:(MTLResourceOptions)options
+             placementSparsePageSize:(MTLSparsePageSize)page API_AVAILABLE(macos(26.0))
+{
+    struct nvg_buffer *b = NULL;
+    struct nvg_device *core = self.core;
+    if (page != MTLSparsePageSize64 || storage_of(options) != NVG_STORAGE_PRIVATE || !core ||
+        nvg_buffer_create_sparse(core, length, &b)) {
+        NVGMTLLog("placement sparse buffer of %lu bytes refused (64 KiB pages and Private storage only)", (unsigned long)length);
+        return nil;
+    }
+    return [[NVGMTLBuffer alloc] initWithDevice:self buffer:b options:options];
+}
 - (MTLSizeAndAlign)heapBufferSizeAndAlignWithLength:(NSUInteger)length options:(MTLResourceOptions)options
 {
     (void)options;

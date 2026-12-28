@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nvg_caps.h"
+#include "nvg_texture_fmt.h"
+#include "nvg_device.h"
 
 /* the process's claims: the table's, plus the probes of a validation run (read once) */
 static const struct nvg_claims *claims(void)
@@ -164,9 +166,17 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 #pragma clang diagnostic pop
 /* no variable rate shading in nvg_render: no rasterization rate map is made (NVGMTLRender.m) */
 - (BOOL)supportsRasterizationRateMapWithLayerCount:(NSUInteger)n { (void)n; return NO; }
-/* sparse textures: none (no family that has them is claimed, resourceStateCommandEncoder has nothing to map): no tile */
+/* sparse textures of Metal 3 (heaps of type sparse): none, so the queries without a page size answer no tile. The
+ * queries with one serve Metal 4's placement sparse resources, whose 64 KiB pages the driver binds (nvg_psparse.h);
+ * it has no 16 or 256 KiB pages. */
 - (NSUInteger)sparseTileSizeInBytes { return 0; }
-- (NSUInteger)sparseTileSizeInBytesForSparsePageSize:(MTLSparsePageSize)ps { (void)ps; return 0; }
+- (NSUInteger)sparseTileSizeInBytesForSparsePageSize:(MTLSparsePageSize)ps
+{
+    struct nvg_device *core = self.core;
+    if (@available(macOS 13.0, *))
+        if (ps == MTLSparsePageSize64 && core && nvg_device_caps(core)->sparse) return NVG_PSPARSE_TILE;
+    return 0;
+}
 - (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)t pixelFormat:(MTLPixelFormat)f sampleCount:(NSUInteger)n
 {
     (void)t; (void)f; (void)n;
@@ -174,7 +184,17 @@ void NVGMTLCapsLog(NVGMTLDevice *device)
 }
 - (MTLSize)sparseTileSizeWithTextureType:(MTLTextureType)t pixelFormat:(MTLPixelFormat)f sampleCount:(NSUInteger)n sparsePageSize:(MTLSparsePageSize)ps
 {
-    (void)t; (void)f; (void)n; (void)ps;
-    return MTLSizeMake(0, 0, 0);
+    struct nvg_texfmt fmt;
+    if (![self sparseTileSizeInBytesForSparsePageSize:ps] || n > 1 || t == MTLTextureType1D || t == MTLTextureType1DArray ||
+        nvg_texfmt_get((uint32_t)f, &fmt) || (fmt.flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL | NVG_TEXFMT_Y422)))
+        return MTLSizeMake(0, 0, 0);
+    /* the driver's standard block shapes of a 64 KiB tile, by bytes per block */
+    const unsigned b = fmt.bytes_per_block;
+    const unsigned i = b == 1 ? 0 : b == 2 ? 1 : b == 4 ? 2 : b == 8 ? 3 : b == 16 ? 4 : 5;
+    if (i > 4) return MTLSizeMake(0, 0, 0);
+    static const unsigned flat[5][2] = { { 256, 256 }, { 256, 128 }, { 128, 128 }, { 128, 64 }, { 64, 64 } };
+    static const unsigned cubic[5][3] = { { 64, 32, 32 }, { 32, 32, 32 }, { 32, 32, 16 }, { 32, 16, 16 }, { 16, 16, 16 } };
+    if (t == MTLTextureType3D) return MTLSizeMake(cubic[i][0] * fmt.block_w, cubic[i][1] * fmt.block_h, cubic[i][2]);
+    return MTLSizeMake(flat[i][0] * fmt.block_w, flat[i][1] * fmt.block_h, 1);
 }
 @end

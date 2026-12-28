@@ -80,6 +80,7 @@ extern const struct nvg_args_hook nvg_tex_args_hook;
 struct att { uint32_t mip, layer, layers; VkImageView view; };
 
 /* per texture (struct nvg_texture.package) */
+#include "nvg_psparse.h"
 struct tpkg {
     struct nvg_texfmt fmt;            /* of this texture's pixel format (a view's own) */
     VkImageUsageFlags usage;          /* the image's */
@@ -95,6 +96,7 @@ struct tpkg {
     uint32_t heap_index;              /* set 2 heap index (gpuResourceID), 0 = none */
     VkBufferView bview;               /* MTLTextureTypeTextureBuffer: the texel buffer view (no image, no memory of its own) */
     uint64_t bytes;                   /* memory the image takes */
+    struct nvg_psparse *sp;           /* placement sparse (root only) */
     uint8_t *y422;                    /* GBGR422/BGRG422: the packed bytes the app wrote (rows of nvg_y422_row, all slices) */
     struct att *att; size_t natt, capatt;
     void (*on_release)(struct nvg_device *, void *);   /* a heap's range, given back once the GPU is done */
@@ -130,6 +132,7 @@ enum {
     NVG_TEX_MEM_OWN = 1,      /* its own, allocated here (memory and offset ignored) */
     NVG_TEX_MEM_DEVICE = 2,   /* memory is the device's name (al.memory) of memory of its allocator the caller placed it on (a
                                * heap's range, a buffer of the device): the package makes it again with the device's memory */
+    NVG_TEX_MEM_SPARSE = 3,   /* no memory: placement sparse */
 };
 /* A texture with its own memory or on memory (own: above). limit: the bytes available at offset (0 = not checked). */
 int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int own, VkDeviceMemory memory, uint64_t offset,

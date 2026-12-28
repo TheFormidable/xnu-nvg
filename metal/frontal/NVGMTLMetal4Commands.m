@@ -3,6 +3,7 @@
  * the counter heap, each over the Metal 3 object that already runs the work. */
 #import "NVGMTLInternal.h"
 #import "NVGMTLMetal4.h"
+#import "NVGMTLTextures.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
 #include <stdatomic.h>
@@ -671,6 +672,7 @@ static void m4_watch_commit_options(void)
     dispatch_queue_t _feedback, _order;
     id<MTLCommandQueue> _waits;
     _Atomic int _pending;                   /* operations queued on _order */
+    id<MTLCommandBuffer> _last;             /* the last committed (sparse mappings wait for it to reach the driver) */
     NSMutableArray<id<MTLResidencySet>> *_sets;
 }
 - (instancetype)initWithDevice:(id<MTLDevice>)device feedbackQueue:(dispatch_queue_t)feedback
@@ -742,6 +744,7 @@ static void m4_watch_commit_options(void)
             if (part->_dispatch) { [previous waitUntilCompleted]; [part encode]; }   /* its size is written by now */
             [part->_cb commit];
             previous = part->_cb;
+            self->_last = part->_cb;
         }
         if (!parts.count && handlers.count) report();
     };
@@ -789,15 +792,110 @@ static void m4_watch_commit_options(void)
 {
     for (NSUInteger i = 0; i < n; i++) [self removeResidencySet:sets[i]];
 }
-/* no sparse resource can be made (as in the Metal 3 path), so there is nothing to map */
+/* ---- placement sparse mappings (nvg_psparse.h) ---- */
+/* The work of one call, in the queue's order: after the commits made before it have reached the driver (the core's
+ * binds then run after them and before what is committed later). Never on the calling thread: a commit held by an event
+ * may wait for it. */
+- (void)nvgMapInOrder:(void (^)(void))work
+{
+    id<MTLCommandBuffer> previous = _last;
+    atomic_fetch_add(&_pending, 1);
+    dispatch_async(_order, ^{
+        id<MTLCommandBuffer> before = self->_last ?: previous;
+        [before waitUntilScheduled];
+        work();
+        atomic_fetch_sub(&self->_pending, 1);
+    });
+}
+/* the heaps a resource was mapped onto stay alive with it */
+static struct nvg_heap *m4_sparse_heap(id resource, id<MTLHeap> heap)
+{
+    static char key;
+    if (![(id)heap isKindOfClass:[NVGMTLHeap class]]) return NULL;
+    @synchronized (resource) {
+        NSMutableSet *s = objc_getAssociatedObject(resource, &key);
+        if (!s) objc_setAssociatedObject(resource, &key, s = [NSMutableSet new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [s addObject:heap];
+    }
+    return [(NVGMTLHeap *)heap core];
+}
+static struct nvg_buffer *m4_sparse_buffer(id<MTLBuffer> b)
+{ return [(id)b isKindOfClass:[NVGMTLBuffer class]] ? [(NVGMTLBuffer *)b core] : NULL; }
+static struct nvg_texture *m4_sparse_texture(id<MTLTexture> t)
+{ return [(id)t isKindOfClass:[NVGMTLTexture class]] ? [(NVGMTLTexture *)t core] : NULL; }
+
 - (void)updateTextureMappings:(id<MTLTexture>)t heap:(id<MTLHeap>)h operations:(const MTL4UpdateSparseTextureMappingOperation [])o count:(NSUInteger)n
-{ (void)t; (void)h; (void)o; (void)n; NVGMTLLog("Metal 4: sparse texture mappings are not supported"); }
+{
+    struct nvg_texture *tex = m4_sparse_texture(t);
+    struct nvg_heap *heap = h ? m4_sparse_heap(t, h) : NULL;
+    NSMutableData *ops = [NSMutableData dataWithLength:n * sizeof(struct nvg_sparse_map_op)];
+    struct nvg_sparse_map_op *m = ops.mutableBytes;
+    for (NSUInteger i = 0; i < n; i++) {
+        const BOOL map = o[i].mode == MTLSparseTextureMappingModeMap;
+        if (map && !heap) { NVGMTLLog("Metal 4: sparse texture mapping without a placement heap"); return; }
+        m[i] = (struct nvg_sparse_map_op){ (uint32_t)o[i].textureLevel, (uint32_t)o[i].textureSlice,
+            o[i].textureRegion.origin.x, o[i].textureRegion.origin.y, o[i].textureRegion.origin.z,
+            o[i].textureRegion.size.width, o[i].textureRegion.size.height, o[i].textureRegion.size.depth,
+            map ? heap : NULL, map ? o[i].heapOffset : 0 };
+    }
+    struct nvg_device *core = ((NVGMTLDevice *)_device).core;
+    [self nvgMapInOrder:^{
+        char why[200];
+        (void)t; (void)h;
+        if (nvg_sparse_texture_update(core, tex, ops.bytes, n, why, sizeof why)) NVGMTLLog("Metal 4: sparse texture mapping: %s", why);
+    }];
+}
 - (void)copyTextureMappingsFromTexture:(id<MTLTexture>)s toTexture:(id<MTLTexture>)d operations:(const MTL4CopySparseTextureMappingOperation [])o count:(NSUInteger)n
-{ (void)s; (void)d; (void)o; (void)n; NVGMTLLog("Metal 4: sparse texture mappings are not supported"); }
+{
+    struct nvg_texture *src = m4_sparse_texture(s), *dst = m4_sparse_texture(d);
+    NSMutableData *ops = [NSMutableData dataWithLength:n * sizeof(struct nvg_sparse_copy_op)];
+    struct nvg_sparse_copy_op *m = ops.mutableBytes;
+    for (NSUInteger i = 0; i < n; i++)
+        m[i] = (struct nvg_sparse_copy_op){ (uint32_t)o[i].sourceLevel, (uint32_t)o[i].sourceSlice,
+            (uint32_t)o[i].destinationLevel, (uint32_t)o[i].destinationSlice,
+            o[i].sourceRegion.origin.x, o[i].sourceRegion.origin.y, o[i].sourceRegion.origin.z,
+            o[i].sourceRegion.size.width, o[i].sourceRegion.size.height, o[i].sourceRegion.size.depth,
+            o[i].destinationOrigin.x, o[i].destinationOrigin.y, o[i].destinationOrigin.z };
+    struct nvg_device *core = ((NVGMTLDevice *)_device).core;
+    [self nvgMapInOrder:^{
+        char why[200];
+        (void)s; (void)d;
+        if (nvg_sparse_texture_copy(core, src, dst, ops.bytes, n, why, sizeof why)) NVGMTLLog("Metal 4: sparse mapping copy: %s", why);
+    }];
+}
 - (void)updateBufferMappings:(id<MTLBuffer>)b heap:(id<MTLHeap>)h operations:(const MTL4UpdateSparseBufferMappingOperation [])o count:(NSUInteger)n
-{ (void)b; (void)h; (void)o; (void)n; NVGMTLLog("Metal 4: sparse buffer mappings are not supported"); }
+{
+    struct nvg_buffer *buf = m4_sparse_buffer(b);
+    struct nvg_heap *heap = h ? m4_sparse_heap(b, h) : NULL;
+    NSMutableData *ops = [NSMutableData dataWithLength:n * sizeof(struct nvg_sparse_map_op)];
+    struct nvg_sparse_map_op *m = ops.mutableBytes;
+    for (NSUInteger i = 0; i < n; i++) {
+        const BOOL map = o[i].mode == MTLSparseTextureMappingModeMap;
+        if (map && !heap) { NVGMTLLog("Metal 4: sparse buffer mapping without a placement heap"); return; }
+        m[i] = (struct nvg_sparse_map_op){ .x = o[i].bufferRange.location, .w = o[i].bufferRange.length,
+                                           .heap = map ? heap : NULL, .heap_tile = map ? o[i].heapOffset : 0 };
+    }
+    struct nvg_device *core = ((NVGMTLDevice *)_device).core;
+    [self nvgMapInOrder:^{
+        char why[200];
+        (void)b; (void)h;
+        if (nvg_sparse_buffer_update(core, buf, ops.bytes, n, why, sizeof why)) NVGMTLLog("Metal 4: sparse buffer mapping: %s", why);
+    }];
+}
 - (void)copyBufferMappingsFromBuffer:(id<MTLBuffer>)s toBuffer:(id<MTLBuffer>)d operations:(const MTL4CopySparseBufferMappingOperation [])o count:(NSUInteger)n
-{ (void)s; (void)d; (void)o; (void)n; NVGMTLLog("Metal 4: sparse buffer mappings are not supported"); }
+{
+    struct nvg_buffer *src = m4_sparse_buffer(s), *dst = m4_sparse_buffer(d);
+    NSMutableData *ops = [NSMutableData dataWithLength:n * sizeof(struct nvg_sparse_copy_op)];
+    struct nvg_sparse_copy_op *m = ops.mutableBytes;
+    for (NSUInteger i = 0; i < n; i++)
+        m[i] = (struct nvg_sparse_copy_op){ .x = o[i].sourceRange.location, .w = o[i].sourceRange.length, .dx = o[i].destinationOffset };
+    struct nvg_device *core = ((NVGMTLDevice *)_device).core;
+    [self nvgMapInOrder:^{
+        char why[200];
+        (void)s; (void)d;
+        if (nvg_sparse_buffer_copy(core, src, dst, ops.bytes, n, why, sizeof why)) NVGMTLLog("Metal 4: sparse mapping copy: %s", why);
+    }];
+}
 @end
 
 

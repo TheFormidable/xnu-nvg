@@ -30,7 +30,7 @@ antes que la señal de otra cola no bloquea.
 ## Límites
 
 - Funciones binarias de tile, object y mesh: el compilador las rechaza con error.
-- Sin movimiento en ray tracing y sin recursos dispersos: igual que la ruta Metal 3.
+- Sin movimiento en ray tracing (igual que la ruta Metal 3) y sin las texturas dispersas de Metal 3 (heaps de tipo sparse).
 - `newPipelineDataSetSerializerWithDescriptor:` devuelve `nil` (herramienta de cosecha de pipelines, de desarrollo).
 
 ## Mapas de color lógicos, despacho indirecto de hilos y funciones cosidas (28-dic)
@@ -42,6 +42,8 @@ antes que la señal de otra cola no bloquea.
 ## Ray tracing (28-dic)
 
 Los descriptores MTL4 (triángulos, cajas, curvas, instancias e instancias indirectas) pasan a los de Metal 3 (`NVGMTL4ASDescriptor`) y el encoder de cómputo construye, reajusta, copia y compacta por la ruta de `NVGMTLRayTracing.m`. Sin movimiento, igual que Metal 3. (`tools/nvgmetal_metal4rt`).
+
+Recursos dispersos de Metal 4 (placement sparse, 28-dic): búferes y texturas sin memoria propia cuyas baldosas de 64 KiB la cola mapea sobre un heap de tipo placement (`updateBufferMappings:`, `updateTextureMappings:` y las dos copias de mapeos). El mapeo lo hace el driver (`vkQueueBindSparse`, con un semáforo que lo ordena entre lo enviado antes y después) y lo no mapeado se lee como cero. Límites: solo páginas de 64 KiB (el driver no tiene 16 ni 256), texturas 2D, cubo y 3D de color con una muestra; tras una reconstrucción del dispositivo (recuperación de Xid) quedan sin mapear. (`tools/nvgmetal_metal4sparse`).
 
 Datos por primitiva (`primitiveDataBuffer`, 28-dic): Vulkan no los tiene, así que la estructura copia los de cada geometría al construirse (como Metal) y guarda delante de su tabla por geometría la dirección y el paso; `[[primitive_data]]` en `intersector<>`, `intersection_query<>` y las tablas de funciones de intersección sale de ahí. La copia y la compactación se los llevan.
 

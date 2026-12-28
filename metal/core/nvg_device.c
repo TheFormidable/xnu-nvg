@@ -516,6 +516,10 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
             family = i;
     if (family == UINT32_MAX) { nvg_say(why, why_len, "no graphics and compute queue family"); goto fail; }
     d->caps.queue_family = family;
+    /* placement sparse resources (nvg_psparse.c): the driver binds 64 KiB tiles on this queue */
+    d->caps.sparse = (qp[family].queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) && f2.features.sparseBinding &&
+                     f2.features.sparseResidencyBuffer && f2.features.sparseResidencyImage2D && f2.features.sparseResidencyAliased;
+    d->caps.sparse_3d = d->caps.sparse && f2.features.sparseResidencyImage3D;
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, family, 1, &prio };
     /* M33 Game Mode: ask the driver for a high-priority queue; it decides what that is on the GPU (nvg_game_priority.h) */
@@ -703,6 +707,11 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     VkPhysicalDeviceFeatures2 e2 = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
                                      .pNext = d->caps.pipeline_binary ? (void *)&epb : (void *)&e12 };
     e2.features.shaderInt64 = VK_TRUE;
+    if (d->caps.sparse) {
+        e2.features.sparseBinding = e2.features.sparseResidencyBuffer = VK_TRUE;
+        e2.features.sparseResidencyImage2D = e2.features.sparseResidencyAliased = VK_TRUE;
+        e2.features.sparseResidencyImage3D = d->caps.sparse_3d ? VK_TRUE : VK_FALSE;
+    }
     e2.features.samplerAnisotropy = f2.features.samplerAnisotropy;
     e2.features.imageCubeArray = f2.features.imageCubeArray;
     e2.features.textureCompressionBC = f2.features.textureCompressionBC;
@@ -795,6 +804,7 @@ struct nvg_device *nvg_device_create(const struct nvg_device_info *info, char *w
     d->vk.GetDeviceQueue(d->dev, family, 0, &q);
     d->pq = nvg_pq_create(d->dev, &d->qf, q, family, (info->flags & NVG_DEV_EXPORTABLE_TIMELINE) ? NVG_PQ_EXPORTABLE : 0, &r);
     if (!d->pq) { nvg_say(why, why_len, "physical queue: %d", r); goto fail; }
+    if (d->caps.sparse && nvg_pq_set_sparse(d->pq, (PFN_vkQueueBindSparse)nvg_dev_iproc(d, "vkQueueBindSparse"))) d->caps.sparse = d->caps.sparse_3d = 0;
 
     /* memory: limits and the three kinds of buffer memory */
     d->vk.GetPhysicalDeviceMemoryProperties(d->phys, &d->mem);
@@ -965,6 +975,7 @@ static void buffer_release(struct nvg_device *d, struct nvg_buffer *b)
     nvg_rid_free(d->rids, b->rid, 0);
     d->vk.DestroyBuffer(d->dev, b->buffer, NULL);
     if (!b->foreign) nvg_free(d->alloc, &b->al);
+    nvg_psparse_free(b->sp);
     d->live_buffers--; d->live_bytes -= b->length;
     free(b);
 }

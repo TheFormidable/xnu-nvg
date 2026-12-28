@@ -249,6 +249,7 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
     VkQueue q;
     d->vk.GetDeviceQueue(d->dev, nvg_pq_family(d->pq), 0, &q);
     VkResult r = nvg_pq_attach(d->pq, d->dev, &d->qf, q);
+    if (!r && d->caps.sparse) (void)nvg_pq_set_sparse(d->pq, (PFN_vkQueueBindSparse)nvg_dev_iproc(d, "vkQueueBindSparse"));
     if (r) { nvg_say(why, why_len, "queue: %d", r); return -1; }
     pthread_mutex_lock(&d->mu);
     for (size_t i = 0; i < d->nbufs && !bad; i++) {
@@ -256,8 +257,9 @@ static int rebuild_locked(struct nvg_device *d, char *why, size_t why_len, int *
         if (b->foreign == NVG_BUF_IMPORT) continue;   /* its owner makes it again (never by al.memory's value: a handle of the old device) */
         struct buf_ci ci; buffer_info(d, b->length, BUFFER_USAGE | d->extra_usage, b->capture, &ci);
         VkBufferDeviceAddressInfo ai = { VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, VK_NULL_HANDLE };
+        if (b->sp) { ci.bi.flags |= NVG_SPARSE_BUFFER_FLAGS; nvg_psparse_forget(b->sp); }   /* made again unmapped */
         if (d->vk.CreateBuffer(d->dev, &ci.bi, NULL, &b->buffer) ||
-            d->vk.BindBufferMemory(d->dev, b->buffer, nvg_dev_memory(d, b->al.memory), b->al.offset)) { bad = 1; break; }
+            (!b->sp && d->vk.BindBufferMemory(d->dev, b->buffer, nvg_dev_memory(d, b->al.memory), b->al.offset))) { bad = 1; break; }
         ai.buffer = b->buffer;
         const VkDeviceAddress a = d->vk.GetBufferDeviceAddress(d->dev, &ai);
         if (d->recover == 1 && a != b->address) bad = 2;

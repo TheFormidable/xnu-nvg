@@ -332,6 +332,16 @@ int nvg_heap_texture_is_aliasable(const struct nvg_texture *t)
     return p->on_release == texture_gone && ((const struct hres *)p->on_release_arg)->aliasable;
 }
 
+int nvg_heap_sparse_memory(struct nvg_heap *h, uint64_t tile, uint64_t count, VkDeviceMemory *memory, uint64_t *offset)
+{
+    if (!h || h->info.type != NVG_HEAP_PLACEMENT || !h->segs[0]) return -1;
+    const uint64_t n = h->info.size / NVG_PSPARSE_TILE;
+    if (tile > n || count > n - tile || h->segs[0]->al.offset % NVG_PSPARSE_TILE) return -1;
+    *memory = nvg_dev_memory(h->d, h->segs[0]->al.memory);
+    *offset = h->segs[0]->al.offset + tile * NVG_PSPARSE_TILE;
+    return *memory ? 0 : -1;
+}
+
 /* ---- buffers ------------------------------------------------------------------------------------------------------- */
 uint64_t nvg_heap_buffer_size(struct nvg_device *d, uint64_t length)
 {

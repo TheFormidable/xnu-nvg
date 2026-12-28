@@ -34,6 +34,7 @@ struct nvg_texture_desc {
     uint32_t usage;                /* NVG_TEX_USAGE_* */
     uint32_t storage;              /* enum nvg_storage; Memoryless: refused until the render package says otherwise */
     uint32_t swizzle;              /* MTLTextureSwizzleChannels packed r | g << 8 | b << 16 | a << 24; 0 = identity */
+    uint32_t sparse;               /* placement sparse: no memory of its own (nvg_psparse.h), made with NVG_TEX_MEM_SPARSE */
 };
 
 struct nvg_texture {

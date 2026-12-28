@@ -401,6 +401,15 @@ static int build(struct nvg_device *d, struct tdev *td, const struct nvg_texture
     }
     VkImageType it = desc->type == NVG_TEX_3D ? VK_IMAGE_TYPE_3D
                    : (desc->type == NVG_TEX_1D || desc->type == NVG_TEX_1D_ARRAY) ? VK_IMAGE_TYPE_1D : VK_IMAGE_TYPE_2D;
+    if (desc->sparse) {
+        if (!nvg_device_caps(d)->sparse) { nvg_say(why, n, "the driver gives no sparse residency"); return -1; }
+        if (it == VK_IMAGE_TYPE_1D || (it == VK_IMAGE_TYPE_3D && !nvg_device_caps(d)->sparse_3d) || desc->sample_count > 1 || row_bytes ||
+            (f->flags & (NVG_TEXFMT_DEPTH | NVG_TEXFMT_STENCIL | NVG_TEXFMT_Y422))) {
+            nvg_say(why, n, "%s: not offered as a placement sparse texture (2D, cube and 3D colour textures of one sample)", f->name);
+            return -1;
+        }
+        flags |= NVG_SPARSE_IMAGE_FLAGS;
+    }
     o->ci = (VkImageCreateInfo){ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, next, flags, it, (VkFormat)f->vk,
                                  { desc->width, it == VK_IMAGE_TYPE_1D ? 1 : desc->height, it == VK_IMAGE_TYPE_3D ? desc->depth : 1 },
                                  desc->mip_levels ? desc->mip_levels : 1, layers, (VkSampleCountFlagBits)samples, tiling, u,
@@ -597,6 +606,36 @@ static int rc_park(struct nvg_device *d, struct tdev *td, struct nvg_texture *t)
     return 1;
 }
 
+/* the driver's layout of a sparse image (its one colour aspect) and an empty table of its tiles */
+static struct nvg_psparse *sparse_layout(struct nvg_device *d, const struct nvg_texture *t)
+{
+    PFN_vkGetImageSparseMemoryRequirements req =
+        (PFN_vkGetImageSparseMemoryRequirements)nvg_dev_iproc(d, "vkGetImageSparseMemoryRequirements");
+    VkSparseImageMemoryRequirements r[4];
+    uint32_t n = 4;
+    if (!req) return NULL;
+    req(d->dev, t->image, &n, r);
+    if (!n || !r[0].formatProperties.imageGranularity.width || t->mips > 16) return NULL;
+    const VkExtent3D g = r[0].formatProperties.imageGranularity;
+    struct nvg_psparse s = { .gran_w = g.width, .gran_h = g.height, .gran_d = g.depth ? g.depth : 1, .mips = t->mips, .layers = t->layers };
+    s.tail_lod = r[0].imageMipTailFirstLod < t->mips ? r[0].imageMipTailFirstLod : t->mips;
+    s.tail_tiles = s.tail_lod < t->mips ? (r[0].imageMipTailSize + NVG_PSPARSE_TILE - 1) / NVG_PSPARSE_TILE : 0;
+    s.tail_offset = r[0].imageMipTailOffset;
+    s.tail_stride = r[0].formatProperties.flags & VK_SPARSE_IMAGE_FORMAT_SINGLE_MIPTAIL_BIT ? 0 : r[0].imageMipTailStride;
+    for (uint32_t l = 0; l < s.tail_lod; l++) {
+        const uint32_t w = t->desc.width >> l ? t->desc.width >> l : 1, h = t->desc.height >> l ? t->desc.height >> l : 1,
+                       dp = t->desc.depth >> l ? t->desc.depth >> l : 1;
+        s.level_base[l] = s.per_layer;
+        s.per_layer += (uint64_t)((w + s.gran_w - 1) / s.gran_w) * ((h + s.gran_h - 1) / s.gran_h) * ((dp + s.gran_d - 1) / s.gran_d);
+    }
+    s.level_base[s.tail_lod] = s.per_layer;
+    s.per_layer += s.tail_tiles;
+    struct nvg_psparse *o = nvg_psparse_new(s.per_layer * s.layers);
+    if (!o) return NULL;
+    s.map = o->map; s.ntiles = o->ntiles;
+    *o = s;
+    return o;
+}
 int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int own, VkDeviceMemory memory, uint64_t offset,
                 uint64_t limit, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags ht, struct nvg_texture **out, char *why, size_t n)
 {
@@ -608,6 +647,8 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
     struct image_ci ic;
     const VkExternalMemoryHandleTypeFlags app_ht = ht;
     const int placed = own == NVG_TEX_MEM_DEVICE;   /* memory is a key of the device's, not a handle */
+    const int sparse = own == NVG_TEX_MEM_SPARSE;
+    if (sparse != !!desc->sparse) { nvg_say(why, n, "a placement sparse texture cannot be placed on memory"); return -1; }
     own = own == NVG_TEX_MEM_OWN;
     /* B5: an image on the device's exportable memory names the handle type (VUID-vkBindImageMemory-memory-02728) */
     if (d->recover && !atomic_load(&d->recover_off) && (own || (placed && nvg_dev_memory_rebuildable(d, (uint64_t)memory)))) ht |= VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
@@ -688,6 +729,9 @@ int nvg_tex_new(struct nvg_device *d, const struct nvg_texture_desc *desc, int o
         if (ic.ci.usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))
             nvg_dev_memory_priority(d, &t->al, 0.8f);
         p->vram = in_vram;
+    } else if (sparse) {
+        p->bytes = 0;
+        if (!(p->sp = sparse_layout(d, t))) { nvg_say(why, n, "no sparse layout for this image"); goto fail; }
     } else {
         if (!memory || (mr.alignment && offset % mr.alignment) || (limit && mr.size > limit)) {
             nvg_say(why, n, "the memory given does not fit the image (offset %llu, alignment %llu, %llu bytes needed, %llu there)",
@@ -740,7 +784,7 @@ int nvg_texture_create(struct nvg_device *d, const struct nvg_texture_desc *desc
         *out = NULL;
         return -1;
     }
-    return nvg_tex_new(d, desc, NVG_TEX_MEM_OWN, VK_NULL_HANDLE, 0, 0, 0, 0, out, why, why_len);
+    return nvg_tex_new(d, desc, desc->sparse ? NVG_TEX_MEM_SPARSE : NVG_TEX_MEM_OWN, VK_NULL_HANDLE, 0, 0, 0, 0, out, why, why_len);
 }
 int nvg_texture_create_on_memory_ex(struct nvg_device *d, const struct nvg_texture_desc *desc, VkDeviceMemory memory,
                                     uint64_t offset, uint64_t row_bytes, VkExternalMemoryHandleTypeFlags handle_types,
@@ -1034,6 +1078,7 @@ static void release_now(struct nvg_device *d, void *arg)
         return;
     }
     free(p->y422);
+    nvg_psparse_free(p->sp);
     for (size_t i = 0; i < p->natt; i++) td->vk.DestroyImageView(d->dev, p->att[i].view, NULL);
     free(p->att);
     if (p->storage_own) td->vk.DestroyImageView(d->dev, p->storage, NULL);
@@ -1616,7 +1661,8 @@ static int root_remake(struct nvg_device *d, struct tdev *td, struct nvg_texture
     char why[200];
     if (build(d, td, &t->desc, p->rb_row, p->rb_ht, &ic, why, sizeof why)) return -1;
     if (td->vk.CreateImage(d->dev, &ic.ci, NULL, &t->image)) { t->image = VK_NULL_HANDLE; return -1; }
-    if (td->vk.BindImageMemory(d->dev, t->image, memory, p->rb_off)) return -1;
+    if (p->sp) nvg_psparse_forget(p->sp);   /* made again unmapped */
+    else if (td->vk.BindImageMemory(d->dev, t->image, memory, p->rb_off)) return -1;
     if (make_views(d, td, t, t->image, p->rb_type, p->rb_mip, p->rb_mips, p->rb_layer, p->rb_layers, p->rb_swz)) return -1;
     pthread_mutex_lock(&td->mu);
     struct imap_e *m = map_find(td, t->rid);
@@ -1654,7 +1700,7 @@ static int tex_attach(struct nvg_device *d, void *arg)
             /* an import: its owner's. By what was said when it was made, never by rb_mem's value: that is a handle of the
              * device that is gone, and the driver gives those values to the new device's memories (RTX 5050, reinicio34:
              * one texture of eight taken for the core's and made on a block of its, and presentation left without it) */
-            if (!p->rb_dev) { p->rb_pending = 1; imports++; again += (unsigned)nvg_dev_memory_live(d, p->rb_mem); continue; }
+            if (!p->rb_dev && !p->sp) { p->rb_pending = 1; imports++; again += (unsigned)nvg_dev_memory_live(d, p->rb_mem); continue; }
             if (root_remake(d, td, t, nvg_dev_memory(d, p->rb_mem))) return -1;
         } else if (p->rb_kind == 3) {
             VkBufferViewCreateInfo bi = { VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO, NULL, 0, p->rb_buf->buffer, t->format, p->rb_boff, p->rb_range };
