@@ -8,7 +8,7 @@
 #                            y AMFI escritos solos). Comprueba antes y no cambia nada si algo falla. Luego: reiniciar.
 #                            Instalación completa: CUDA, HDR10 (se usa solo si el monitor
 #                            es HDR), audio HDMI, Smooth Motion y recuperación de GPU. Solo pide aceptar las licencias de NVIDIA (sin
-#                            terminal: XNVG_ACEPTO=si). Sin verificar y apagados: XNVG_HIDPI=si, XNVG_SAFARI=si
+#                            terminal: XNVG_ACEPTO=si). HiDPI no está testeado y va apagado: XNVG_HIDPI=si
 #   xnvg cuda                repite solo la parte de CUDA si no quedó (sin sudo; baja ~5 GB y ocupa ~16 GB)
 #   xnvg licencias           enseña las licencias de NVIDIA que se aceptan al instalar
 #   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada; con el
@@ -243,7 +243,7 @@ instalar() {
   root instalar; local d; d=$(payload "$dir") || true; preflight "$d"
   # the one question first, and everything CUDA needs, so that the rest runs unattended and ends complete
   acepta || die "no se ha cambiado nada"
-  local con_cuda=1 con_hidpi= con_hdr=1 con_safari=
+  local con_cuda=1 con_hidpi= con_hdr=1
   [ -z "${XNVG_SIN_DESCARGA:-}" ] || { con_cuda=; aviso "--no-descarga: sin CUDA (se baja de NVIDIA). Con red: xnvg cuda"; }
   if [ -n "$con_cuda" ]; then
     xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || { xcode-select --install 2>/dev/null; die "CUDA necesita las Command Line Tools de Apple: acepta su ventana y repite la instalación. No se ha cambiado nada"; }
@@ -252,7 +252,6 @@ instalar() {
   fi
   case "${XNVG_HIDPI:-}" in si|s|1) con_hidpi=1;; esac
   case "${XNVG_HDR:-}" in no|n|0) con_hdr=;; esac
-  case "${XNVG_SAFARI:-}" in si|s|1) csrutil status 2>/dev/null | grep -qiE 'filesystem protections: disabled|status: disabled' && con_safari=1;; esac
   if [ -f "$d/NVIDIA.sha256" ]; then   # published package: NVIDIA's files come from NVIDIA, before anything changes
     local w; w=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local)
     local va=; [ -f "$w/vuelta-atras.txt" ] && va=$(cat "$w/vuelta-atras.txt")   # an unfinished install's way back
@@ -321,7 +320,6 @@ instalar() {
   if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; else bash "$X/tools/install/nvg-audio.sh" remove >/dev/null 2>&1 || true; fi
   CU=$(persona); [ "$CU" = root ] || webkit_apagar
   # a failure from here on leaves the driver installed
-  if [ -n "$con_safari" ]; then bash "$X/metal/install/nvgmetal_safari.sh" install || aviso "Safari: no se pudo (lo demás sí está instalado)"; fi
   if [ -n "$con_cuda" ]; then cuda || aviso "INSTALACIÓN INCOMPLETA: CUDA no quedó (el driver sí). Termínala con: xnvg cuda"; fi
   echo; echo "${G}XNVG INSTALADO.${N} Reinicia, pulsa F12 y elige la USB. Luego: xnvg estado"
   echo "Si algo va mal: F12 y el disco interno arranca sin el driver; después sudo xnvg volver"
