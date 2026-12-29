@@ -131,7 +131,7 @@ static void block_refused(struct nvg_device *d, uint32_t type, uint64_t size, Vk
            type < d->mem.memoryTypeCount ? d->mem.memoryTypes[type].heapIndex : 99, r, heaps);
 #endif
 }
-static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
+static int block_alloc_real(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
 {
     struct nvg_device *d = ctx;
     VkExportMemoryAllocateInfo ex = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };
@@ -139,6 +139,9 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
                                      VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT |
                                      (d->recover == 1 ? VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT : 0), 0 };
     VkMemoryAllocateInfo ai = { VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &fl, size, type };
+    const char *tpe = getenv("NVG_TEST_PRIO");
+    VkMemoryPriorityAllocateInfoEXT tpi = { VK_STRUCTURE_TYPE_MEMORY_PRIORITY_ALLOCATE_INFO_EXT, &fl, tpe ? (float)atof(tpe) : 0.5f };
+    if (tpe && d->caps.pageable && nvg_dev_type_device_local(d, type)) ai.pNext = &tpi;
     VkDeviceMemory m;
     VkResult r = d->vk.AllocateMemory(d->dev, &ai, NULL, &m);
     if (r == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
@@ -206,10 +209,41 @@ static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
     *out = (uint64_t)m;
     return 0;
 }
+/* PRUEBA (rama claude/vram-prio, no es para nvga): NVG_TEST_PRIO=<0..1> da esa prioridad a toda asignación device-local
+ * desde que nace; nvg_test_set_priority cambia la de las ya hechas. */
+static struct { pthread_mutex_t mu; uint64_t m[512]; unsigned n; } tp = { .mu = PTHREAD_MUTEX_INITIALIZER };
+unsigned nvg_test_set_priority(struct nvg_device *d, float p)
+{
+    unsigned done = 0;
+    if (!d->caps.pageable) return 0;
+    PFN_vkSetDeviceMemoryPriorityEXT f = (PFN_vkSetDeviceMemoryPriorityEXT)d->gdpa(d->dev, "vkSetDeviceMemoryPriorityEXT");
+    if (!f) return 0;
+    pthread_mutex_lock(&tp.mu);
+    for (unsigned i = 0; i < tp.n; i++) { f(d->dev, nvg_dev_memory(d, tp.m[i]), p); done++; }
+    pthread_mutex_unlock(&tp.mu);
+    return done;
+}
+static void tp_del(uint64_t m)
+{
+    pthread_mutex_lock(&tp.mu);
+    for (unsigned i = 0; i < tp.n; i++) if (tp.m[i] == m) { tp.m[i] = tp.m[--tp.n]; break; }
+    pthread_mutex_unlock(&tp.mu);
+}
+static int block_alloc(void *ctx, uint32_t type, uint64_t size, uint64_t *out)
+{
+    const int r = block_alloc_real(ctx, type, size, out);
+    if (!r && nvg_dev_type_device_local(ctx, type)) {
+        pthread_mutex_lock(&tp.mu);
+        if (tp.n < 512) tp.m[tp.n++] = *out;
+        pthread_mutex_unlock(&tp.mu);
+    }
+    return r;
+}
 static void block_free(void *ctx, uint32_t type, uint64_t h)
 {
     struct nvg_device *d = ctx;
     (void)type;
+    tp_del(h);
     map_drop(d, h);
     d->vk.FreeMemory(d->dev, d->recover ? rmem_drop(d, h) : (VkDeviceMemory)h, NULL);   /* unmaps */
 }

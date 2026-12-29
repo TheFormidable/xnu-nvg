@@ -77,12 +77,36 @@ static int run(id<MTLCommandBuffer> cb, const char *what)
     return 0;
 }
 
+// PRUEBA: NVG_TEST_BUNDLE = un NVGMetal.bundle sin instalar; el dispositivo sale de él
+static NSString *bundle_path(void) { return @(getenv("NVG_TEST_BUNDLE") ?: "/Library/GPUBundles/NVGMetal.bundle"); }
+static id<MTLDevice> make_device(void)
+{
+    if (!getenv("NVG_TEST_BUNDLE")) return MTLCreateSystemDefaultDevice();
+    NSBundle *b = [NSBundle bundleWithPath:bundle_path()];
+    NSError *e = nil;
+    if (![b loadAndReturnError:&e]) { say("ERR bundle: %s\n", e.localizedDescription.UTF8String); exit(1); }
+    io_service_t s = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("NVGAccelerator"));
+    id d = [[b.principalClass alloc] performSelector:NSSelectorFromString(@"initWithAcceleratorPort:")
+                                          withObject:(__bridge id)(void *)(uintptr_t)s];
+    if (!d) { say("ERR no device from the test bundle\n"); exit(1); }
+    return d;
+}
+static struct nvg_device *core_of(id<MTLDevice> d)
+{
+    SEL s = NSSelectorFromString(@"core");
+    return [(NSObject *)d respondsToSelector:s] ? ((struct nvg_device *(*)(id, SEL))[(NSObject *)d methodForSelector:s])(d, s) : NULL;
+}
+static void *bundle_sym(const char *name)
+{
+    void *h = dlopen([bundle_path() stringByAppendingString:@"/Contents/MacOS/NVGMetal"].fileSystemRepresentation, RTLD_NOW | RTLD_NOLOAD);
+    return h ? dlsym(h, name) : NULL;
+}
+
 // what NVGMetal turned on for this process's device (its own caps; the header must be the installed build's)
 static void report_caps(id<MTLDevice> d)
 {
     SEL s = NSSelectorFromString(@"core");
-    void *h = dlopen("/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/NVGMetal", RTLD_NOW | RTLD_NOLOAD);
-    const struct nvg_device_caps *(*caps)(const struct nvg_device *) = h ? dlsym(h, "nvg_device_caps") : NULL;
+    const struct nvg_device_caps *(*caps)(const struct nvg_device *) = bundle_sym("nvg_device_caps");
     if (!caps || ![d respondsToSelector:s]) { say("CAPS unreadable\n"); return; }
     struct nvg_device *core = ((struct nvg_device *(*)(id, SEL))[(NSObject *)d methodForSelector:s])(d, s);
     if (!core) { say("CAPS unreadable (no core)\n"); return; }
@@ -94,7 +118,7 @@ static void report_caps(id<MTLDevice> d)
 
 static int victim(void)
 {
-    id<MTLDevice> d = MTLCreateSystemDefaultDevice();
+    id<MTLDevice> d = make_device();
     id<MTLCommandQueue> q = [d newCommandQueue];
     NSError *e = nil;
     id<MTLLibrary> l = [d newLibraryWithSource:SRC options:nil error:&e];
@@ -179,7 +203,12 @@ static int victim(void)
     for (int i = 0; i < 3; i++) pass("normal");
     say("READY\n");
     char line[64];
-    if (!fgets(line, sizeof line, stdin)) return 1;
+    for (;;) {
+        if (!fgets(line, sizeof line, stdin)) return 1;
+        if (strncmp(line, "LOW", 3)) break;
+        unsigned (*low)(struct nvg_device *, float) = bundle_sym("nvg_test_set_priority");
+        say("LOWED %u allocations to 0.0\n", low ? low(core_of(d), 0.0f) : 0);
+    }
     pass("back1"); pass("back2"); pass("back3");
     int ok = verify("after");
     say("DONE\n");
@@ -188,7 +217,7 @@ static int victim(void)
 
 static int filler(void)
 {
-    id<MTLDevice> d = MTLCreateSystemDefaultDevice();
+    id<MTLDevice> d = make_device();
     id<MTLCommandQueue> q = [d newCommandQueue];
     id<MTLBuffer> bs[MAX_STEPS], __strong *b = bs;
     id<MTLBuffer> probe = [d newBufferWithLength:4096 options:MTLResourceStorageModeShared];
@@ -357,10 +386,24 @@ int main(int argc, char **argv)
     char self[4096]; uint32_t len = sizeof self;
     _NSGetExecutablePath(self, &len);
     sample("start", 0, 0);
+    const char *vp = getenv("MTL_PRESION_VPRIO"), *fp = getenv("MTL_PRESION_FPRIO"), *fg = getenv("MTL_PRESION_FGATE");
+    const char *low = getenv("MTL_PRESION_LOW");   // before | after: the victim lowers itself once quiet, before or after the filling
+    say("CONFIG victim_prio=%s filler_prio=%s filler_gate=%s low=%s bundle=%s\n", vp ?: "-", fp ?: "-", fg ?: "-", low ?: "-",
+        bundle_path().UTF8String);
+    if (vp) setenv("NVG_TEST_PRIO", vp, 1);
     struct child v = start(self, "victim");
+    unsetenv("NVG_TEST_PRIO");
     g_kids[0] = v.pid;
     if (!expect(&v, "victim", "READY", 90)) stop_all("victim failed");
     sample("victim", v.pid, 0);
+    if (fp) setenv("NVG_TEST_PRIO", fp, 1);
+    if (fg) setenv("NVG_VRAM_GATE", fg, 1);
+    if (low && !strcmp(low, "before")) {
+        fputs("LOW\n", v.in); fflush(v.in);
+        if (!expect(&v, "victim", "LOWED", 30)) stop_all("victim could not lower");
+        sleep(3);
+        sample("lowered", v.pid, 0);
+    }
     struct child f = start(self, "filler");
     g_kids[1] = f.pid;
     if (!expect(&f, "filler", "READY", 60)) stop_all("filler failed");
@@ -381,6 +424,18 @@ int main(int argc, char **argv)
         sample(tag, v.pid, f.pid);
     }
     say("FILLED %d of %d steps\n", done, steps);
+    if (low && !strcmp(low, "after")) {
+        fputs("LOW\n", v.in); fflush(v.in);
+        if (!expect(&v, "victim", "LOWED", 30)) stop_all("victim could not lower");
+        sleep(3);
+        sample("lowered", v.pid, f.pid);
+        for (int k = 0; k < 4 && done + k < MAX_STEPS && !control; k++) {   // fresh demand once the victim is low
+            fputs("STEP\n", f.in); fflush(f.in);
+            if (!expect(&f, "filler", "OK", 15)) break;
+            char tag[24]; snprintf(tag, sizeof tag, "extra%d", k + 1);
+            sample(tag, v.pid, f.pid);
+        }
+    }
     if (control) sleep(HOLD_S);
     fputs("HOLD\n", f.in); fflush(f.in);
     if (!expect(&f, "filler", "HELD", HOLD_S + 30)) say("hold ended early\n");
