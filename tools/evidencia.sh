@@ -51,7 +51,7 @@ if [ $N -ge "$DESDE" ] && [ -x "$LLAMA" ] && [ -f "$MODELO" ]; then
   clear; echo "== Escena $N: IA con CUDA (Qwen 9B en llama.cpp) =="
   echo "Aviso: la corrupción de RAM del 23-dic sigue sin causa; cargar un modelo grande es opcional."
   read -r -p "¿Cargar el modelo? (s/N): " r
-  if [ "$r" = s ]; then
+  if [[ $r == [sS]* ]]; then
     touch "$MARCA"; sleep 1
     echo "Se abre la grabadora: pulsa Grabar, vuelve aquí y pulsa Enter."; tecla 23 5; read -r; clear
     "$LLAMA" -m "$MODELO" -ngl 30 -c 2048 -n 300 -no-cnv --no-warmup \

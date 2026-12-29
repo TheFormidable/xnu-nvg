@@ -74,7 +74,7 @@ if [ -z "$SINGPU" ]; then
   UUID=$(kextstat -l 2>/dev/null | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p')
   if [ -n "$UUID" ] && [ "$(cat $OK 2>/dev/null)" != "$UUID" ]; then
     read -r -p "CUDA usa el NVGRM cargado ($UUID). ¿Lo permites? [s/N] " r
-    [ "$r" = s ] && echo "$UUID" > $OK
+    case "$r" in [sS]*) echo "$UUID" > $OK || echo "  no pude escribir $OK";; esac   # «sis»: lo tecleado antes sin Intro
   fi
   if [ -n "$UUID" ] && [ "$(cat $OK 2>/dev/null)" = "$UUID" ] && [ -e "$R/build/libcuda.dylib" ]; then
     C=(--cuda)

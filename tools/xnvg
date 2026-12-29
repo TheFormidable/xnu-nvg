@@ -60,8 +60,11 @@ payload() { # DIR given, else the package payload, else the newest tanda in buil
 
 estado() {
   echo "xnu-nvg · $(sw_vers -productVersion 2>/dev/null) ($(sw_vers -buildVersion 2>/dev/null))"
-  [ "$(sw_vers -buildVersion 2>/dev/null)" = 24H241 ] && ok "macOS 15.8.3 24H241, la versión validada" \
-    || aviso "macOS $(sw_vers -buildVersion 2>/dev/null): solo está validado 24H241"
+  case "$(sw_vers -buildVersion 2>/dev/null)" in
+    24H241) ok "macOS 15.8.3 24H241, versión probada";;
+    25G450) ok "macOS 26.7.5 25G450, versión probada";;
+    *) aviso "macOS $(sw_vers -buildVersion 2>/dev/null): solo están probados 24H241 y 25G450";;
+  esac
   local gpu; gpu=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Vendor: NVIDIA/{n=1} n&&/Chipset Model/{c=$2} n&&/Device ID/&&!d{d=$2} /VRAM/&&!v{v=$2} n&&/Metal/&&!m{m=$2} END{if(n)print (c?c:"NVIDIA "d)" · "v" · Metal: "m}')
   [ -n "$gpu" ] && ok "GPU $gpu" || fallo "macOS no ve una GPU NVIDIA con Metal"
   local k; for k in NVGRM:XnuNvgRM NVGDisplay:NVGDisplay NVGFramebuffer:NVGFramebuffer NVGAccelerator:NVGAccelerator; do
@@ -86,7 +89,8 @@ estado() {
   else ok "sin ajustes forzados (valores validados por defecto)"; fi
   if [ -e "$UH/xnu-nvg-motores/xnu-nvg/build/libcuda.dylib" ]; then ok "CUDA preparado ($UH/xnu-nvg-motores)"; else echo "       CUDA sin preparar (opcional): xnvg cuda"; fi
   [ -f "$ST" ] && grep -q "^estado=incompleta" "$ST" && aviso "instalación a medias: sudo $0 volver"
-  [ -f "$ST" ] && echo "       instalado: $(sed -n 's/^fecha=//p' "$ST") desde $(sed -n 's/^dir=//p' "$ST") ($(sed -n 's/^version=//p' "$ST"))"
+  local r=$ST; [ -f "$S/reinicio.txt" ] && { [ ! -f "$r" ] || [ "$S/reinicio.txt" -nt "$r" ]; } && r=$S/reinicio.txt
+  [ -f "$r" ] && echo "       instalado: $(sed -n 's/^fecha=//p' "$r") desde $(sed -n 's/^dir=//p' "$r") ($(sed -n 's/^version=//p' "$r"))"
   echo
   if [ $NFA -gt 0 ]; then echo "${R}$NFA fallos${N}, $NAV avisos. Si no lo arreglas: xnvg informe"; return 1
   elif [ $NAV -gt 0 ]; then echo "${A}Funciona con $NAV avisos.${N}"; else echo "${G}Todo bien.${N}"; fi

@@ -15,7 +15,8 @@ out=$(run); chk "todo bien: kexts" "OK     kext XnuNvgRM cargado"; chk "todo bie
 out=$(FAKE_NOKEXT=1 run); chk "sin kexts: fallo" "FALLO  kext NVGAccelerator no cargado"; chk "sin kexts: resumen" "fallos"
 out=$(FAKE_XID=3 run); chk "xid" "3 errores de GPU"
 out=$(FAKE_BA="amfi_get_out_of_my_way=1" run); chk "amfi" "AMFI apagado"
-out=$(FAKE_BUILD=25A1 run); chk "build" "solo está validado 24H241"
+out=$(FAKE_BUILD=25A1 run); chk "build" "solo están probados 24H241 y 25G450"
+out=$(FAKE_BUILD=25G450 run); chk "build 26" "26.7.5 25G450, versión probada"
 out=$(PATH=$F:/usr/bin:/bin bash "$X/tools/xnvg" nada 2>&1); chk "orden desconocida" "orden desconocida"
 # compatible: the supported Mac passes; each unsupported thing is refused with its reason
 V=$T/usb; mkdir -p "$V/EFI/OC/Kexts/Lilu.kext"; : > "$V/EFI/OC/config.plist"
