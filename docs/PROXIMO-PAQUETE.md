@@ -13,6 +13,16 @@ Base instalada: `cand10` (`df2e75b2`, macOS 26.7.5). Lo abierto está en [PENDIE
 - Apps «Volver atrás» y «Desinstalar»: ahora muestran el fallo en vez de darlo por hecho (`fc9b9001`).
 - NVGMetal: descriptores de textura y demás con sus campos nuevos (`fcc57037`, `c2335ea4`); CI en verde, sin probar en el Mac.
 
+## Instalar
+
+`cand11` está compilado y sin instalar (29-dic; en el Mac: compute 63/63, render 322/322, sin errores de GPU). Abierto: la máscara reactiva de MetalFX temporal (H3) falla igual que en `cand10`.
+
+```
+cd ~/xnu-nvg-work/integra-28 && git fetch -q origin claude/nvga-24H241 && git checkout -q --detach 472520ee && tools/reinicio.sh instalar cand11 cand10 hdr captura
+```
+
+Vuelta: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand11 cand10 vuelta hdr`
+
 ## Tras arrancar
 
 `bash tools/tanda_candidato.sh` (sin sudo), y a mano:
