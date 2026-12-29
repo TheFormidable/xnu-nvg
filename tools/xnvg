@@ -127,10 +127,15 @@ crear_apps() { # "Volver atrás" and "Desinstalar", double click, no Terminal
     o=${n#*:}; q=${o#*:}; o=${o%%:*}; n=${n%%:*}
     rm -rf "$APPS/$n.app"
     osacompile -o "$APPS/$n.app" -e "display dialog \"$q\" buttons {\"Cancelar\", \"Sí\"} default button 1 cancel button 1" \
-      -e "try" -e "do shell script \"'$X/tools/xnvg' $o 2>&1 | tail -15\" with administrator privileges" \
+      -e "try" -e "do shell script \"'$X/tools/xnvg' app $o\" with administrator privileges" \
       -e "display dialog result & return & return & \"Reinicia el Mac para terminar.\" buttons {\"Aceptar\"} default button 1" \
       -e "on error m" -e "display dialog m buttons {\"Aceptar\"} default button 1 with icon stop" -e "end try" >/dev/null || return 1
   done
+}
+desde_app() { # ORDER, from the double-click apps: the last lines and the order's own status (a pipe to tail loses it)
+  local o s; o=$("$0" "$1" 2>&1); s=$?
+  if [ $s = 0 ]; then printf '%s\n' "$o" | tail -15; else printf '%s\n' "$o" | tail -15 >&2; fi
+  return $s
 }
 guardia_poner() { # BACKUP: internal OpenCore has no other disk to fall back on: the boot guard and its way back
   local st=$S/bootguard jp=/Library/LaunchDaemons/org.theformidable.xnu-nvg.bootguard.plist
@@ -515,6 +520,7 @@ case "${1:-estado}" in
   cuda) cuda || exit 1 ;;
   licencias) licencias ;;
   crear-apps) crear_apps || exit 1 ;;   # also run by paquete.sh, to check that the apps compile
+  app) desde_app "${2:?volver o quitar}" || exit 1 ;;
   ayuda|-h|--help) ayuda ;;
   *) echo "orden desconocida: $1"; ayuda; exit 2 ;;
 esac

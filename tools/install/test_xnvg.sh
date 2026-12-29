@@ -52,6 +52,9 @@ out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 20 GB"
 out=$(ACEPTO= cu </dev/null); chk "licencias: sin aceptar no se baja nada" "Faltan por aceptar"
 [ ! -e "$C/log" ] && echo "PASS licencias: sin git ni setup" || { echo "FAIL licencias: bajó sin aceptar"; fail=1; }
 
+# the double-click apps: a failed order must not end as a success
+if "$(cd "$(dirname "$0")/.." && pwd)/xnvg" app orden-que-no-existe >/dev/null 2>&1; then echo "FAIL app: un fallo sale como éxito"; fail=1; else echo "PASS app: el fallo se ve"; fi
+
 L=$(mktemp -d); mkdir -p "$L/bin"; ln -s "$(cd "$(dirname "$0")/.." && pwd)/xnvg" "$L/bin/xnvg"
 if bash -x "$L/bin/xnvg" ayuda 2>&1 | grep -q "^+* *X=$(cd "$(dirname "$0")/../.." && pwd)$"; then echo "PASS el enlace /usr/local/bin/xnvg halla su paquete"; else echo "TEST_XNVG FAIL enlace"; exit 1; fi
 rm -rf "$L"
