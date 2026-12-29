@@ -7,6 +7,8 @@ Base instalada: `cand10` (`df2e75b2`, macOS 26.7.5). Lo abierto está en [PENDIE
 - NVGMetal: cuando NGX (DLSS) no carga, el registro dice el motivo real (`b2176936`).
 - `tools/reinicio.sh`: el paquete lleva `libstdc++` y `libgcc_s`; sin ellas NvAPI no carga y no hay voltaje (`3dceb4a8`).
 - `tools/tanda_candidato.sh` ya no salta CUDA al responder «s…», y `xnvg estado` da 25G450 por probada (`9b9cf166`).
+- Vulkan de NVIDIA también desde Terminal: `tools/vulkan-apps.sh` pone un bloque en `/etc/zshenv` y `/etc/profile` (sin probar tras instalar).
+- Captura sin bloquear el driver (aprobado por Isaac, 29-dic): instalar con `captura` (boot-arg `nvgapounlocked=1`, nunca arrancado; puede dar pánico, se quita con `vuelta`). Ver [A1](A1-pageoff-sin-cerrojo.md).
 - NVGMetal: descriptores de textura y demás con sus campos nuevos (`fcc57037`, `c2335ea4`); CI en verde, sin probar en el Mac.
 
 ## Tras arrancar
@@ -17,5 +19,6 @@ Base instalada: `cand10` (`df2e75b2`, macOS 26.7.5). Lo abierto está en [PENDIE
 2. CUDA, con el visto bueno de Isaac al NVGRM cargado.
 3. `tools/prueba/curioso.sh --cuda` (~12 min; `--solo-fallos` repite solo lo fallado).
 4. Reposo y despertar, Mapas, HDR y menú del Dock.
+5. Con `captura`: `bash tools/tanda/38-acc-captura.sh ~/xnu-nvg-work/captura`; FPS de Minecraft sin grabar y grabando (antes: Vulkan 357→292, OpenGL 142→117); abrir Minecraft desde Terminal y ver «NVIDIA 620.85.02» en el registro.
 
 En Sequoia no se puede probar nada en este Mac: solo lo que compile y pase en CI.

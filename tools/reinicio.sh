@@ -7,7 +7,7 @@
 #        If NVGVideo changed, its VideoToolbox plug-in goes in too, and BASE keeps the installed one for "vuelta".
 #   tools/reinicio.sh probar N VUELTA   build the test collections of N and VUELTA as the install does (asks sudo's
 #        password; installs nothing, writes nothing on the stick)
-#   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
+#   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [captura] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
 #        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
 #        Works from a boot of the internal disk with the OpenCore stick plugged in.
 set -u
@@ -85,7 +85,7 @@ kext_on() {   # kext_on CONFIG BUNDLE [true|false]: print the Enabled of its Ker
 instalar() {
   NUEVO=${1:?N}; VUELTA=${2:?VUELTA}; shift 2
   N=$NUEVO; PAN=; SAF=; SAFMSG=; REC=
-  for a in "$@"; do case "$a" in safari) SAF=1;; recuperar) REC=1;; hidpi) PAN="$PAN nvgfbhidpi=1";; hdr) PAN="$PAN nvgfbhdr=1";; sinpantalla) ;; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
+  for a in "$@"; do case "$a" in safari) SAF=1;; recuperar) REC=1;; hidpi) PAN="$PAN nvgfbhidpi=1";; hdr) PAN="$PAN nvgfbhdr=1";; captura) PAN="$PAN nvgapounlocked=1";; sinpantalla) ;; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
   [ "$N" = "$NUEVO" ] || { SAF=; REC=; }
   B=build/$N-usb; FB=/Library/Extensions/NVGFramebuffer.kext
 [ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/hda/VoodooHDA.kext -o -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
@@ -190,7 +190,7 @@ done
 cmp -s "$B/nvgfb/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer" $FB/Contents/MacOS/NVGFramebuffer || die "el NVGFramebuffer instalado no es el de $N"
 plutil -lint "$V/EFI/OC/config.plist" >/dev/null || die "config.plist de la USB no se lee"
 grep -q 'nvgfbbpc=10' "$V/EFI/OC/config.plist" || die "config.plist sin nvgfbbpc=10"
-for f in nvgfbhidpi=1 nvgfbhdr=1; do case " $PAN " in
+for f in nvgfbhidpi=1 nvgfbhdr=1 nvgapounlocked=1; do case " $PAN " in
   *" $f "*) grep -q "$f" "$V/EFI/OC/config.plist" || die "config.plist sin $f";;
   *) ! grep -q "$f" "$V/EFI/OC/config.plist" || die "config.plist lleva $f";;
 esac; done
@@ -208,7 +208,7 @@ echo "  Cierra antes lo que no quieras perder. Arranca la USB (F12)."
 if [ $N = $NUEVO ]; then
   echo "  Si no hay imagen: arranca el disco, abre Terminal y pega:"
   echo "    $X/tools/reinicio.sh instalar $NUEVO $VUELTA vuelta"
-  [ -z "$PAN" ] || echo "  (para quitar solo HiDPI y HDR: el mismo guion con sinpantalla en vez de vuelta)"
+  [ -z "$PAN" ] || echo "  (para quitar solo HiDPI, HDR y captura: el mismo guion con sinpantalla en vez de vuelta)"
 fi
 # NVMetrics' fan helper (a root service that talks to the card): off for the first boot of a new package; disable lets
 # it keep running until this restart. The tanda turns it on again. "vuelta" leaves it on for the next boot.
