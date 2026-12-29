@@ -13,6 +13,9 @@
 #        the loader with only NVIDIA's ICD. Apps launched after --install; SIP and hardened apps without
 #        allow-dyld-environment-variables ignore it. Switches: touch .../xnu-nvg-vk/OFF (all apps), process names in
 #        .../xnu-nvg-vk/EXCLUDE (one per line).
+#        Terminal loses the session's variable (login is setuid, dyld drops DYLD_*), so --install also writes a marked
+#        block in /etc/zshenv and /etc/profile that sets it again in shells. Apps started by a hardened app without
+#        allow-dyld-environment-variables still do not get it.
 set -euo pipefail
 X=$(cd "$(dirname "$0")/.." && pwd)
 LIB=/Library/GPUBundles/libnvg_vkapps.dylib
@@ -33,6 +36,25 @@ SLABEL=com.theformidable.xnu-nvg.smoothmotion
 SAGENT=/Library/LaunchAgents/$SLABEL.plist
 SOFF=$VK/SMOOTH_OFF
 die() { echo "vulkan-apps: $*" >&2; exit 1; }
+ETC=${NVG_ETC:-/etc}
+BEGIN='# >>> xnu-nvg vulkan >>>'
+END='# <<< xnu-nvg vulkan <<<'
+shell_without() { sed "/^$BEGIN\$/,/^$END\$/d" "$1"; }
+shell_on() { # append the block (once); only when the dylib is there and nothing else set the variable
+    local f
+    for f in "$ETC/zshenv" "$ETC/profile"; do
+        { [ ! -f "$f" ] || shell_without "$f"; printf '%s\nif [ -f %s ] && [ -z "${DYLD_INSERT_LIBRARIES-}" ]; then export DYLD_INSERT_LIBRARIES=%s; fi\n%s\n' "$BEGIN" "$RED" "$RED" "$END"; } > "$T/s"
+        chmod 644 "$T/s"; [ ! -f "$f" ] || chmod "$(stat -f %Lp "$f")" "$T/s"; mv -f "$T/s" "$f"
+    done
+}
+shell_off() {
+    local f
+    for f in "$ETC/zshenv" "$ETC/profile"; do
+        [ -f "$f" ] && grep -qxF "$BEGIN" "$f" || continue
+        shell_without "$f" > "$T/s"
+        if [ -s "$T/s" ]; then chmod "$(stat -f %Lp "$f")" "$T/s"; mv -f "$T/s" "$f"; else rm -f "$f" "$T/s"; fi
+    done
+}
 root() { [ "$(id -u)" = 0 ] || die "ejecutar con sudo"; }
 nolinks() { for d in /usr/local /usr/local/share /usr/local/share/vulkan "$DIR" "$PDIR"; do [ ! -L "$d" ] || die "$d es un enlace"; done; }
 gui_uid() { stat -f %u /dev/console 2>/dev/null || true; }
@@ -93,6 +115,7 @@ case "${1:-}" in
         [ -z "$old" ] || [ "$old" = "$RED" ] || echo "vulkan-apps: aviso: DYLD_INSERT_LIBRARIES era '$old'; se sustituye" >&2
     fi
     agent "$LABEL" "$AGENT" DYLD_INSERT_LIBRARIES "$RED"
+    shell_on
     smooth_agent; rm -rf "$T"
     echo "VKAPPS_INSTALL OK $MAN -> $LIB; redirect $RED (apps abiertas desde ahora)" ;;
   --remove)
@@ -100,6 +123,7 @@ case "${1:-}" in
     U=$(gui_uid)
     [ -z "$U" ] || [ "$U" = 0 ] || launchctl asuser "$U" launchctl unsetenv DYLD_INSERT_LIBRARIES || true
     smooth_agent_off
+    T=$(mktemp -d /private/var/root/nvgvk.XXXXXX); shell_off; rm -rf "$T"
     rm -f "$AGENT" "$MAN" "$PMAN" "$LIB" "$PLIB" "$RED" "$SOFF" "$VK/libvulkan.1.dylib"; rmdir "$VK" 2>/dev/null || true
     echo "VKAPPS_REMOVE OK (las apps ya abiertas siguen con lo que cargaron)" ;;
   --smooth)
@@ -111,6 +135,7 @@ case "${1:-}" in
   --status)
     for f in "$MAN" "$LIB" "$PMAN" "$PLIB" "$VK/libvulkan.1.dylib" "$RED" "$AGENT" "$SAGENT"; do [ -f "$f" ] && echo "sí: $f" || echo "no: $f"; done
     [ ! -f "$VK/OFF" ] || echo "redirección APAGADA ($VK/OFF)"
+    for f in "$ETC/zshenv" "$ETC/profile"; do grep -qxF "$BEGIN" "$f" 2>/dev/null && echo "sí: bloque en $f" || echo "no: bloque en $f"; done
     echo "DYLD_INSERT_LIBRARIES de la sesión: $(launchctl getenv DYLD_INSERT_LIBRARIES 2>/dev/null || true)"
     [ ! -f "$SOFF" ] || echo "Smooth Motion APAGADO por el usuario ($SOFF)"
     echo "NVPRESENT_ENABLE_SMOOTH_MOTION de la sesión: $(launchctl getenv NVPRESENT_ENABLE_SMOOTH_MOTION 2>/dev/null || true)" ;;
