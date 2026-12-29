@@ -5,9 +5,11 @@ lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
 
 ## Estado
 
-El Mac de referencia corre macOS 26.7.5 con el candidato `cand2` (rama `claude/project-thread-qd9huj`, sin integrar en
-`claude/nvga-24H241`). Última base de Sequoia validada: reinicio37. El release espera al candidato; su prueba es
-`tools/prueba/curioso.sh` (~12 min).
+El Mac de referencia corre macOS 26.7.5 con el paquete `cand10` (`df2e75b2`), arrancado el 28-dic a las 19:40. Tanda:
+103 PASS, 1 FAIL, 12 sin verificar, 0 Xid, 0 `present stall`, Metal 4 6/6. El FAIL no es del driver (un binario ASan de
+prueba que muere al arrancar). CUDA en reposo y `curioso --cuda` se saltaron (arreglado en `9b9cf166`; sin repetir).
+154 avisos `gpu_vaspace.c:1801` (451 con `cand2`), sin causa. Última base de Sequoia validada: reinicio37. El release
+espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
 
 ## Antes del release
 

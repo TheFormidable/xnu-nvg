@@ -200,6 +200,7 @@ echo "================  $N INSTALADO  ================"
 # what "xnvg estado" shows as installed (xnvg instalar keeps its own record; the newer of the two wins)
 sudo sh -c 'mkdir -p "$1" && printf "fecha=%s\ndir=%s\nversion=%s\n" "$2" "$3" "$4" > "$1/reinicio.txt"' sh "/Library/Application Support/xnu-nvg" \
   "$(date '+%F %R')" "$X/$B" "$(cat $B/COMMIT 2>/dev/null || git -C "$X" rev-parse --short HEAD)" || echo "  (no pude anotar lo instalado)"
+[ ! -L /usr/local/bin/xnvg ] || sudo ln -sfn "$X/tools/xnvg" /usr/local/bin/xnvg   # the xnvg of what was installed, not of an old tree
 echo "  AL PULSAR ENTER EL MAC SE REINICIA."
 echo "  Cierra antes lo que no quieras perder. Arranca la USB (F12)."
 [ -z "$SAFMSG" ] || echo "  $SAFMSG"
