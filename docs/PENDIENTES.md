@@ -28,6 +28,7 @@ espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
 
 ## Fallos abiertos
 
+- DLSS en apps del sistema con `cand10`: varios procesos no cargan `libnvg_ngx_probe.so` o no crean el dispositivo con extensiones NGX (el `.so` sí va en el paquete; causa sin saber).
 - Apps de doble clic de llama.cpp y Basalt: no abrían en reinicio34; sin repetir.
 - Cuadros negros en Strata: rodeo puesto (`WebKitDebugAcceleratedDrawingEnabled` en falso); falta la causa y quitar el rodeo (`k1-results/strata-pruebas/`).
 - No Man's Sky: con MetalFX en «ultra quality» los FPS bajan demasiado.
