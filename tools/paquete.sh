@@ -106,7 +106,7 @@ XML
   productbuild --distribution "$O/distribution.xml" --resources "$Q" --package-path "$O" "$O/xnu-nvg-$VER.pkg" >/dev/null
   rm -rf "$S.componente.pkg" "$Q" "$O/distribution.xml"
   # the two double-click apps are compiled on the user's Mac at install time: fail here if their script does not compile
-  XNVG_APPS=$O/apps-prueba bash -c 'X=/x; eval "$(sed -n "/^APPS=/p;/^crear_apps() {/,/^}/p" "$0")"; crear_apps' "$X/tools/xnvg" || { echo "PAQUETE FAIL las apps de volver y desinstalar no compilan" >&2; exit 1; }
+  XNVG_APPS=$O/apps-prueba bash "$X/tools/xnvg" crear-apps || { echo "PAQUETE FAIL las apps de volver y desinstalar no compilan" >&2; exit 1; }
   rm -rf "$O/apps-prueba"
   echo "PAQUETE $O/xnu-nvg-$VER.pkg (registro de la instalación: /var/log/xnu-nvg-install.log)"
 fi

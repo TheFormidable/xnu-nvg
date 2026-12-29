@@ -514,6 +514,7 @@ case "${1:-estado}" in
   ajustes) shift; ajustes "$@" ;;
   cuda) cuda || exit 1 ;;
   licencias) licencias ;;
+  crear-apps) crear_apps || exit 1 ;;   # also run by paquete.sh, to check that the apps compile
   ayuda|-h|--help) ayuda ;;
   *) echo "orden desconocida: $1"; ayuda; exit 2 ;;
 esac
