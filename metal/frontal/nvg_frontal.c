@@ -51,7 +51,12 @@ static struct nvg_ngx *ngx_load(void *runtime)
     nvg_ngx_dlsym_fn s = (nvg_ngx_dlsym_fn)nvg_frontal_runtime_symbol(runtime, "nvg_backend_guest_dlsym_v1");
     char why[200];
     struct nvg_ngx *n = nvg_ngx_load(o, s, why, sizeof why);
-    if (!n) snprintf(ngx_why, sizeof ngx_why, "%s", why);
+    if (!n) {
+        /* the guest loader's own reason (a missing dependency, a path the sandbox refuses, a manifest mismatch...) */
+        const char *(*err)(void) = (const char *(*)(void))nvg_frontal_runtime_symbol(runtime, "nvg_backend_guest_dlerror_v1");
+        const char *e = err ? err() : NULL;
+        snprintf(ngx_why, sizeof ngx_why, "%s%s%s", why, e && *e ? ": " : "", e && *e ? e : "");
+    }
     return n;
 }
 static void ngx_start(struct nvg_frontal *f)
@@ -194,8 +199,10 @@ static int frontal_open_here(const char *app, const char *templates, const char 
     /* NGX's device extensions make the driver load its CUDA module; a sandboxed process that may not open UVM (Safari:
      * WebGL empty, K1 reinicio21) cannot have it and keeps its device without DLSS */
     const int ngx_dropped = !f->device && di.n_ngx_exts;
+    char dropped[200] = "";
     if (ngx_dropped) {
         fprintf(stderr, "NVGMetal: device with NGX failed (%s); made without it\n", why);
+        snprintf(dropped, sizeof dropped, "%s", why);
         di.ngx_exts = NULL; di.n_ngx_exts = 0; f->di = di;
         f->device = nvg_device_create(&di, why, why_len);
     }
@@ -205,8 +212,8 @@ static int frontal_open_here(const char *app, const char *templates, const char 
         f->ngx_gipa = (void *)gipa;
         snprintf(ngx_why, sizeof ngx_why, "not started: DLSS not used yet");
     } else if (ngx) {
-        snprintf(ngx_why, sizeof ngx_why, "%s", ngx_dropped ? "the device could not be made with NGX's extensions"
-                                                            : "the driver lacks one of NGX's device extensions");
+        if (ngx_dropped) snprintf(ngx_why, sizeof ngx_why, "the device could not be made with NGX's extensions: %s", dropped);
+        else snprintf(ngx_why, sizeof ngx_why, "the driver lacks one of NGX's device extensions");
         nvg_ngx_free(ngx);
     }
     const struct nvg_device_caps *caps = nvg_device_caps(f->device);

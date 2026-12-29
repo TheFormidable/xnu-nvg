@@ -188,7 +188,8 @@ EXPORT nvg_result nvg_runtime_open(const nvg_runtime_open_info *info, nvg_runtim
 
 EXPORT void *nvg_runtime_backend_symbol(nvg_runtime *rt, const char *name)
 {
-    static const char *const ok[] = { "nvg_backend_guest_dlopen_v1", "nvg_backend_guest_dlsym_v1", "nvg_backend_driver_dir_v1" };
+    static const char *const ok[] = { "nvg_backend_guest_dlopen_v1", "nvg_backend_guest_dlsym_v1", "nvg_backend_guest_dlerror_v1",
+                                      "nvg_backend_driver_dir_v1" };
     if (!rt || !rt->lib || !name) return NULL;
     for (size_t i = 0; i < sizeof ok / sizeof *ok; i++) if (!strcmp(name, ok[i])) return dlsym(rt->lib, name);
     return NULL;

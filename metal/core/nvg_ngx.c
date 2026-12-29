@@ -65,7 +65,7 @@ struct nvg_ngx *nvg_ngx_load(nvg_ngx_dlopen_fn dlopen_fn, nvg_ngx_dlsym_fn dlsym
 {
     if (!dlopen_fn || !dlsym_fn) { say(why, why_len, "the runtime has no guest dlopen"); return NULL; }
     void *h = dlopen_fn("libnvg_ngx_probe.so");
-    if (!h) { say(why, why_len, "libnvg_ngx_probe.so is not in this runtime's vendor pack"); return NULL; }
+    if (!h) { say(why, why_len, "the guest dlopen of libnvg_ngx_probe.so failed"); return NULL; }   /* the caller adds the loader's error */
     struct nvg_ngx *n = calloc(1, sizeof *n);
     if (!n) { say(why, why_len, "out of memory"); return NULL; }
 #define S(f, name) if (!(*(void **)&n->f = dlsym_fn(h, name))) { say(why, why_len, "the guest NGX module lacks %s (API v3)", name); free(n); return NULL; }
