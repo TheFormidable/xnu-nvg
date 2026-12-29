@@ -289,7 +289,7 @@ static int fetch_prepare(struct rcmd *x, const struct nvg_render_pipeline *p)
                 x->fscratch[n] = sc = NULL;
             }
             if (!sc) {
-                struct nvg_texture_desc td = { NVG_TEX_2D_ARRAY, a->tex->desc.pixel_format, w, h, 1, 1, a->nlay, 1, 0, NVG_STORAGE_PRIVATE, 0 };
+                struct nvg_texture_desc td = { NVG_TEX_2D_ARRAY, a->tex->desc.pixel_format, w, h, 1, 1, a->nlay, 1, 0, NVG_STORAGE_PRIVATE, 0, 0 };
                 char why[160];
                 int r = tmp_get(c->d, x->r, &td, &sc, why, sizeof why);
                 if (r) { nvg_cmd_fail(c, r, "framebuffer fetch copy of [[color(%u)]]: %s", n, r == -1 ? why : "no memory or a Vulkan error"); return -1; }

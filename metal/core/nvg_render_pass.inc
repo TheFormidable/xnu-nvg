@@ -136,7 +136,7 @@ static struct nvg_texture *standin_make(struct rcmd *x, uint32_t pixel_format, u
     }
     if (nvg_grow((void **)&x->standins, &x->capstandins, x->nstandins + 1, sizeof *x->standins)) return NULL;
     const struct nvg_texture_desc td = { NVG_TEX_2D, pixel_format, width, height, 1, 1, 1, 1,
-                                         NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
+                                         NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0, 0 };
     struct nvg_texture *n = NULL;
     char why[160];
     if (tmp_get(x->c->d, x->r, &td, &n, why, sizeof why)) {
@@ -802,7 +802,7 @@ int nvg_render_tile_begin(struct nvg_cmd *c, uint32_t samples, uint32_t *width, 
         if (!t) {
             struct nvg_texture_desc td = { samples > 1 ? NVG_TEX_2D_MS : NVG_TEX_2D, a->tex->desc.pixel_format, w, h, 1, 1, 1, samples,
                                            NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE,
-                                           NVG_STORAGE_PRIVATE, 0 };
+                                           NVG_STORAGE_PRIVATE, 0, 0 };
             char twhy[160] = "";
             if (tmp_get(c->d, x->r, &td, &t, twhy, sizeof twhy)) t = NULL;
             if (samples > 1 && (!t || !nvg_texture_is_storage(t))) {
