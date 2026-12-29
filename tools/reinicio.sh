@@ -31,7 +31,8 @@ rm -rf "$S"
 DRV=$(cat "$BASE/DRIVER")
 # the vendor files BASE carries plus the ones Frame Generation and Smooth Motion add (make_bundle.sh only asks
 # whether each name exists here, so empty files are enough)
-ADD="libnvidia-ngx-dlssg.so.310.9.16 libnvidia-present.so.$DRV"
+ADD="libnvidia-ngx-dlssg.so.310.9.16 libnvidia-present.so.$DRV libstdc++.so.6 libgcc_s.so.1"   # last two: NvAPI
+bash tools/cuda-toolkit.sh "$X/vendor-local/$DRV" gccrt || die "no pude traer libstdc++ y libgcc_s (NvAPI)"
 L=$(mktemp -d)
 (cd "$BASE/nvgmetal/NVGMetal.bundle/Contents/vendor-local/$DRV" && find . -type f) | while IFS= read -r f; do mkdir -p "$L/$(dirname "$f")"; : > "$L/$f"; done
 for f in $ADD; do : > "$L/$f"; done
