@@ -445,7 +445,7 @@ static int motion_geometry(struct geoms *o, const struct nvg_as_desc *desc, cons
         if (!in_buffer(s->transform, s->transform_offset, 48) || (s->transform->address + s->transform_offset) & 3) {
             nvg_say(why, n, "geometry %u: transformation matrix outside its buffer or not aligned to 4", i); return -1;
         }
-        o->data[o->ndata++] = (struct data_copy){ s->transform, s->transform_offset, head_at, 48, UINT32_MAX, 0, { 0 } };
+        o->data[o->ndata++] = (struct data_copy){ s->transform, s->transform_offset, head_at, 48, UINT32_MAX, 0, { 0, 0, 0, 0 } };
         flags |= NVG_AS_MOTION_TRANSFORM | (s->transform_row_major ? NVG_AS_MOTION_ROW_MAJOR : 0);
         head_at += 48;
     }
@@ -456,17 +456,17 @@ static int motion_geometry(struct geoms *o, const struct nvg_as_desc *desc, cons
         if (!s->key_vertex[k] || !in_buffer(s->key_vertex[k], s->key_offset[k], bytes) || (s->key_vertex[k]->address + s->key_offset[k]) % align) {
             nvg_say(why, n, "geometry %u: keyframe %u outside its buffer or not aligned", i, k); return -1;
         }
-        o->data[o->ndata++] = (struct data_copy){ s->key_vertex[k], s->key_offset[k], keys_at + k * key_bytes, bytes, UINT32_MAX, 0, { 0 } };
+        o->data[o->ndata++] = (struct data_copy){ s->key_vertex[k], s->key_offset[k], keys_at + k * key_bytes, bytes, UINT32_MAX, 0, { 0, 0, 0, 0 } };
         if (radius_bytes) {
             if (!s->key_radii[k] || !in_buffer(s->key_radii[k], s->radii_key_offset[k], radius_bytes)) { nvg_say(why, n, "geometry %u: radius keyframe %u outside its buffer", i, k); return -1; }
-            o->data[o->ndata++] = (struct data_copy){ s->key_radii[k], s->radii_key_offset[k], keys_at + k * key_bytes + radii_at, radius_bytes, UINT32_MAX, 0, { 0 } };
+            o->data[o->ndata++] = (struct data_copy){ s->key_radii[k], s->radii_key_offset[k], keys_at + k * key_bytes + radii_at, radius_bytes, UINT32_MAX, 0, { 0, 0, 0, 0 } };
         }
     }
     uint64_t end = keys_at + s->keys * key_bytes, index_at = 0;
     if (index_bytes) {
         if (!in_buffer(s->index, s->index_offset, index_bytes)) { nvg_say(why, n, "geometry %u: indices outside their buffer", i); return -1; }
         index_at = end;
-        o->data[o->ndata++] = (struct data_copy){ s->index, s->index_offset, index_at, index_bytes, UINT32_MAX, 0, { 0 } };
+        o->data[o->ndata++] = (struct data_copy){ s->index, s->index_offset, index_at, index_bytes, UINT32_MAX, 0, { 0, 0, 0, 0 } };
         end += index_bytes;
     }
     o->data_bytes = (end + 255) & ~255ull;
@@ -642,7 +642,7 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
                     if (nvg_cmd_upload(c, 48, 16, &cpu, &b, &off, &a)) { nvg_say(why, n, "upload memory for a transformation matrix"); goto fail; }
                     t->transformData.deviceAddress = a;
                     if (conv_add(o, (struct convert_push){ s->transform->address + s->transform_offset, a, 0, 0, 0, 1, 48,
-                                 CONV_MATRIX | (s->transform_row_major ? CONV_ROW_MAJOR : 0), 0, 0, 0 })) goto oom;
+                                 CONV_MATRIX | (s->transform_row_major ? CONV_ROW_MAJOR : 0), 0, 0, 0, 0 })) goto oom;
                     if (use_add(o, s->transform, NVG_STAGE_AS_BUILD | NVG_STAGE_COMPUTE_SHADER, NVG_ACCESS_SHADER_READ)) goto oom;
                 }
             } else if (s->transform) t->transformData.deviceAddress = 16;   /* only "present" counts for a size query */
@@ -695,7 +695,7 @@ static int geoms_make(struct nvg_cmd *c, struct nvg_device *d, const struct nvg_
             }
             if (!o->entry && !(o->entry = calloc(ng, sizeof *o->entry))) goto oom;
             if (o->ndata == o->capdata && nvg_grow((void **)&o->data, &o->capdata, o->ndata + 1, sizeof *o->data)) goto oom;
-            o->data[o->ndata++] = (struct data_copy){ s->data, s->data_offset, o->data_bytes, size, i, s->data_stride };
+            o->data[o->ndata++] = (struct data_copy){ s->data, s->data_offset, o->data_bytes, size, i, s->data_stride, { 0, 0, 0, 0 } };
             o->data_bytes += (size + 255) & ~255ull;
         }
     }

@@ -202,7 +202,7 @@ int main(void)
     if (nvg_render_pipeline_create(D, &p, build, NULL, &s.pipe, why, sizeof why)) DIE("pipeline: %s", why);
     p.tess.cp_index_type = NVG_TESS_CP_INDEX_UINT16;
     if (nvg_render_pipeline_create(D, &p, build, NULL, &s.pipe_idx, why, sizeof why)) DIE("pipeline (indexed): %s", why);
-    struct nvg_texture_desc td = { NVG_TEX_2D, 80, W, H, 1, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0 };
+    struct nvg_texture_desc td = { NVG_TEX_2D, 80, W, H, 1, 1, 1, 1, NVG_TEX_USAGE_RENDER_TARGET | NVG_TEX_USAGE_READ, NVG_STORAGE_PRIVATE, 0, 0 };
     if (nvg_texture_create(D, &td, &s.rt, why, sizeof why)) DIE("texture: %s", why);
     if (nvg_buffer_create(D, 8 * 16, NVG_STORAGE_SHARED, &s.vb) || nvg_buffer_create(D, 32, NVG_STORAGE_SHARED, &s.fac) ||
         nvg_buffer_create(D, W * H * 4, NVG_STORAGE_SHARED, &s.px) || nvg_buffer_create(D, 16, NVG_STORAGE_SHARED, &s.idx)) DIE("buffers");

@@ -59,7 +59,7 @@ static struct nvg_texture *mk_tex(uint32_t mtl, VkFormat vf, uint32_t samples, u
     struct ttex *x = calloc(1, sizeof *x);
     struct nvg_texture *t = &x->t;
     int ds = vf == VK_FORMAT_D32_SFLOAT || vf == VK_FORMAT_D32_SFLOAT_S8_UINT;
-    t->desc = (struct nvg_texture_desc){ samples > 1 ? NVG_TEX_2D_MS : NVG_TEX_2D, mtl, W, H, 1, 1, 1, samples, usage, NVG_STORAGE_PRIVATE, 0 };
+    t->desc = (struct nvg_texture_desc){ samples > 1 ? NVG_TEX_2D_MS : NVG_TEX_2D, mtl, W, H, 1, 1, 1, samples, usage, NVG_STORAGE_PRIVATE, 0, 0 };
     t->format = vf;
     t->aspect = vf == VK_FORMAT_D32_SFLOAT ? VK_IMAGE_ASPECT_DEPTH_BIT
               : vf == VK_FORMAT_D32_SFLOAT_S8_UINT ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT;

@@ -45,7 +45,7 @@ static int run(struct nvg_cmd *c)
 }
 static struct nvg_texture_desc tb(uint32_t w, uint32_t usage)
 {
-    struct nvg_texture_desc d = { NVG_TEX_BUFFER, RGBA32F, w, 1, 1, 1, 1, 1, usage, NVG_STORAGE_SHARED, 0 };
+    struct nvg_texture_desc d = { NVG_TEX_BUFFER, RGBA32F, w, 1, 1, 1, 1, 1, usage, NVG_STORAGE_SHARED, 0, 0 };
     return d;
 }
 

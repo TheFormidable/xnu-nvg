@@ -148,7 +148,7 @@ static struct nvg_render_pipeline *mk_pipeline(int blending)
 }
 static struct nvg_texture *mk_tex(uint32_t w, uint32_t h, uint32_t usage)
 {
-    struct nvg_texture_desc td = { NVG_TEX_2D, 80, w, h, 1, 1, 1, 1, usage, NVG_STORAGE_PRIVATE, 0 };
+    struct nvg_texture_desc td = { NVG_TEX_2D, 80, w, h, 1, 1, 1, 1, usage, NVG_STORAGE_PRIVATE, 0, 0 };
     struct nvg_texture *t = NULL;
     char why[256];
     if (nvg_texture_create(D, &td, &t, why, sizeof why)) DIE("texture: %s", why);

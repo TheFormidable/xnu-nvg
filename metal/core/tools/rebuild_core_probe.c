@@ -170,7 +170,7 @@ int main(int argc, char **argv)
     for (uint32_t i = 0; i < N; i++) ((uint32_t *)sh->contents)[i] = i * 2654435761u;
     struct nvg_cmd *c = nvg_cmd_create(d, q);
     CHECK(c && !nvg_blit_copy_buffer(c, sh, 0, pv, 0, N * 4) && run(c), "Shared -> Private by the GPU");
-    struct nvg_texture_desc td = { NVG_TEX_2D, 70, 64, 64, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE, NVG_STORAGE_SHARED, 0 };
+    struct nvg_texture_desc td = { NVG_TEX_2D, 70, 64, 64, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_WRITE, NVG_STORAGE_SHARED, 0, 0 };
     struct nvg_texture *ts = NULL, *tp = NULL;
     CHECK(!nvg_texture_create(d, &td, &ts, why, sizeof why) && ts, "Shared texture (%s)", why);
     td.storage = NVG_STORAGE_PRIVATE;
@@ -233,7 +233,7 @@ int main(int argc, char **argv)
     }
     if (nc) {
         struct nvg_texture_desc nd = { NVG_TEX_2D, 80 /* BGRA8Unorm */, 64, 16, 1, 1, 1, 1, NVG_TEX_USAGE_READ | (uint32_t)NVG_TEX_USAGE_LINEAR_BLOCKS,
-                                       NVG_STORAGE_SHARED, 0 };
+                                       NVG_STORAGE_SHARED, 0, 0 };
         const int r = nvg_texture_create_on_buffer_ex(d, &nd, ncb[NC - 1], 0, 256, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, &nct, why, sizeof why);
         CHECK(!r && nct, "texture straight over a no-copy import (%s)", why);
         const int can = nvg_device_rebuild_check(d, why, sizeof why);

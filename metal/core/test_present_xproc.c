@@ -175,7 +175,7 @@ static struct nvg_surface_texture *plane_texture(struct nvg_device *d)
 {
     char why[256];
     struct nvg_texture_desc t = { NVG_TEX_2D, BGRA8, W, H, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET,
-                                  NVG_STORAGE_SHARED, 0 };
+                                  NVG_STORAGE_SHARED, 0, 0 };
     struct nvg_surface_plane p = { 0 };
     p.owner = (void *)1; p.surface = SURF; p.width = W; p.height = H; p.bytes_per_row = ROW; p.bytes_per_element = 4;
     p.element_w = p.element_h = 1; p.alloc = (uint64_t)ROW * H;
@@ -277,7 +277,7 @@ static int window_server(pid_t child)
     /* the plane's video memory: the requirements of the texture that imports it */
     char why[256];
     struct nvg_texture_desc t = { NVG_TEX_2D, BGRA8, W, H, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET,
-                                  NVG_STORAGE_SHARED, 0 };
+                                  NVG_STORAGE_SHARED, 0, 0 };
     uint64_t alloc = 0; uint32_t type = 0;
     CHECK(nvg_present_import_shape(D, &t, ROW, &alloc, &type, why, sizeof why) == 0);
     VkExportMemoryAllocateInfo ex = { VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, NULL, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT };

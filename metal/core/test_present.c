@@ -29,7 +29,7 @@ enum { A8 = 1, BGRA8 = 80, BGRA8_SRGB = 81, BGR10A2 = 94, RGBA16F = 115, R8 = 10
 static struct nvg_texture_desc tdesc(uint32_t fmt, uint32_t w, uint32_t h)
 {
     struct nvg_texture_desc t = { NVG_TEX_2D, fmt, w, h, 1, 1, 1, 1, NVG_TEX_USAGE_READ | NVG_TEX_USAGE_RENDER_TARGET,
-                                  NVG_STORAGE_SHARED, 0 };
+                                  NVG_STORAGE_SHARED, 0, 0 };
     return t;
 }
 static struct nvg_surface_plane one_plane(uint32_t id, uint32_t w, uint32_t h, uint32_t row, uint32_t bpe)

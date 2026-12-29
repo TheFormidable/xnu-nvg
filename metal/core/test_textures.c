@@ -37,7 +37,7 @@ enum { RGBA8 = 70, RGBA8_SRGB = 71, BGRA8 = 80, R32F = 55, R8 = 10, A8 = 1, D32F
 static struct nvg_texture_desc desc2(uint32_t type, uint32_t fmt, uint32_t w, uint32_t h, uint32_t dep, uint32_t mips,
                                      uint32_t arr, uint32_t usage, uint32_t storage)
 {
-    struct nvg_texture_desc d = { type, fmt, w, h, dep, mips, arr, 1, usage, storage, 0 };
+    struct nvg_texture_desc d = { type, fmt, w, h, dep, mips, arr, 1, usage, storage, 0, 0 };
     return d;
 }
 

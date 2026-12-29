@@ -33,7 +33,9 @@ static void conversion(void)
     CHECK(!memcmp(v, rows, sizeof v));
     nvg_as_convert_matrix(rows, 1, v);
     CHECK(!memcmp(v, rows, sizeof v));
-    CHECK(nvg_as_instance_size(NVG_AS_INSTANCE_DEFAULT) == 64 && nvg_as_instance_size(NVG_AS_INSTANCE_USER_ID) == 68 && nvg_as_instance_size(2) == 0);
+    CHECK(nvg_as_instance_size(NVG_AS_INSTANCE_DEFAULT) == 64 && nvg_as_instance_size(NVG_AS_INSTANCE_USER_ID) == 68);
+    CHECK(nvg_as_instance_size(NVG_AS_INSTANCE_MOTION) == 44 && nvg_as_instance_size(NVG_AS_INSTANCE_INDIRECT) == 72);
+    CHECK(nvg_as_instance_size(NVG_AS_INSTANCE_INDIRECT_MOTION) == 48 && nvg_as_instance_size(5) == 0);
 }
 
 /* ---- harness ------------------------------------------------------------------------------------------------------------ */
@@ -554,9 +556,13 @@ static void scene_tests(void)
         nvg_as_destroy(D, never);
         c = begin();
         struct nvg_as_desc motion = td;
-        motion.instance_type = 2;
+        motion.instance_type = NVG_AS_INSTANCE_MOTION; motion.ntransforms = 1;   /* a motion transform, and no buffer that holds it */
         CHECK(nvg_as_build(c, s.tlas, &motion, tscratch, 0) == -1);
-        refused(c, "motion");
+        refused(c, "motion transforms");
+        c = begin();
+        motion.instance_type = 5;
+        CHECK(nvg_as_build(c, s.tlas, &motion, tscratch, 0) == -1);
+        refused(c, "instance descriptor type 5");
         c = begin();
         struct nvg_as_desc inst_bad = td;
         struct nvg_as *notbuilt[3] = { s.blas[0], s.blas[1], NULL };
