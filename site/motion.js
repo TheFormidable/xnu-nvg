@@ -1,7 +1,15 @@
 // Animaciones de la web con anime.js 5.1.0 (MIT, site/vendor/).
 import { animate, createTimeline, stagger, splitText, scrambleText, createDrawable, utils } from './vendor/anime.esm.min.js';
 
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const prefiere = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce = prefiere && localStorage.getItem('animaciones') !== 'si';
+// Si el sistema pide reducir movimiento, todo queda quieto, con un botón para activarlo a mano.
+if (prefiere) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: reduce ? 'Activar animaciones' : 'Parar animaciones' });
+  b.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:60;font:12px var(--mono);color:var(--ink);background:var(--panel2);border:1px solid var(--green);padding:10px 14px;cursor:pointer';
+  b.onclick = () => { localStorage.setItem('animaciones', reduce ? 'si' : 'no'); location.reload(); };
+  document.body.append(b);
+}
 const fine = matchMedia('(pointer: fine)').matches;
 const $ = (s, r = document) => [...r.querySelectorAll(s)];
 const ease = 'outExpo';
@@ -124,7 +132,7 @@ if (!reduce) {
   });
 
   // Cinta de módulos en movimiento bajo la portada.
-  const items = ['NVG-FBR', 'NVG-DSP', 'NVG-ACC', 'NVG-MTL', 'NVG-RMP', 'NVG-AIR', 'NVIDIA 620.70.06', 'Blackwell GB207', 'macOS 15.8.3', 'AIR → NVVM', 'Vulkan propietario'];
+  const items = ['NVG-FBR', 'NVG-DSP', 'NVG-ACC', 'NVG-MTL', 'NVG-RMP', 'NVG-AIR', 'NVIDIA 620.85.02', 'Blackwell GB207', 'macOS 15.8.3', 'macOS 26.7.5', 'AIR → NVVM', 'Vulkan propietario'];
   const row = items.map(t => `<span><b>◆</b> ${t}</span>`).join('');
   hero.insertAdjacentHTML('afterend', `<div class="fx-ticker" aria-hidden="true"><div class="fx-ticker-row">${row}${row}</div></div>`);
   const tick = document.querySelector('.fx-ticker-row');

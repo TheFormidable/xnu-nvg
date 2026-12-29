@@ -2,7 +2,8 @@
 const box = document.querySelector('#mapa .grafo');
 const cv = box.querySelector('canvas'), ctx = cv.getContext('2d');
 const crumbs = box.querySelector('.grafo-ruta'), info = box.querySelector('.grafo-info'), list = box.querySelector('.grafo-lista');
-const still = matchMedia('(prefers-reduced-motion: reduce)');
+const prefiere = matchMedia('(prefers-reduced-motion: reduce)');
+const still = { get matches() { return prefiere.matches && localStorage.getItem('animaciones') !== 'si'; } };
 const COLORS = ['#9bea35', '#c2ff70', '#f1bd63', '#6ee7c8', '#8ab4ff', '#d79bff', '#ff9f8a'];
 let D, nodes = [], edges = [], W = 0, H = 0, hover = null, born = 0, visible = false, raf = 0, path = [];
 
@@ -218,5 +219,5 @@ async function load() {
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { if (D) kick(); else load(); } }, { rootMargin: '200px' }).observe(box);
 addEventListener('resize', size);
 document.addEventListener('visibilitychange', () => { if (D && visible) kick(); });
-still.addEventListener('change', () => D && kick());
+prefiere.addEventListener('change', () => D && kick());
 size();
