@@ -66,7 +66,16 @@ if command -v pkgbuild >/dev/null; then
   PV=${VER#v}; [[ $PV =~ ^[0-9]+(\.[0-9]+)*(-.*)?$ ]] && PV=${PV%%-*} || PV=0.0.0
   S=$O/pkg-scripts; rm -rf "$S"; mkdir -p "$S"
   # Installer.app runs this as root after copying the payload. Same checks and messages as the terminal install.
-  printf '#!/bin/bash\n# the licences were accepted on the Installer'"'"'s licence page\nXNVG_ACEPTO=si exec "/Library/Application Support/xnu-nvg/paquete/%s/tools/xnvg" instalar >> /var/log/xnu-nvg-install.log 2>&1\n' "$VER" > "$S/postinstall"
+  cat > "$S/postinstall" <<PI
+#!/bin/bash
+# the licences were accepted on the Installer's licence page
+L=/var/log/xnu-nvg-install.log
+XNVG_ACEPTO=si "/Library/Application Support/xnu-nvg/paquete/$VER/tools/xnvg" instalar >> \$L 2>&1 && exit 0
+# say why, in a window: Installer.app only says that it failed
+u=\$(stat -f %Su /dev/console); m=\$(grep -E 'FALLO|AVISO|NO COMPATIBLE' \$L | tail -4 | tr -d '"\\\\' | sed \$'s/\x1b\\\\[[0-9;]*m//g')
+launchctl asuser "\$(id -u "\$u")" sudo -u "\$u" osascript -e "display dialog \"xnu-nvg no se instaló. \$m (Detalle: \$L)\" buttons {\"Aceptar\"} default button 1 with icon stop" >/dev/null 2>&1
+exit 1
+PI
   chmod +x "$S/postinstall"
   pkgbuild --root "$P" --install-location "/Library/Application Support/xnu-nvg/paquete/$VER" --scripts "$S" \
     --identifier org.theformidable.xnu-nvg --version "$PV" "$S.componente.pkg" >/dev/null
@@ -78,13 +87,27 @@ if command -v pkgbuild >/dev/null; then
   <title>xnu-nvg $VER</title>
   <license file="licencias.txt"/>
   <options customize="never" require-scripts="false"/>
+  <!-- the driver goes into the running system: another disk can be picked, and is told why it cannot -->
+  <volume-check script="arranque()"/>
+  <script><![CDATA[
+function arranque() {
+  if (my.target.mountpoint == '/') return true;
+  my.result.title = 'Elige el disco de arranque';
+  my.result.message = 'El driver se instala en el macOS que está en marcha. Arranca desde ese disco y abre el instalador allí.';
+  my.result.type = 'Fatal';
+  return false;
+}
+  ]]></script>
   <choices-outline><line choice="c"/></choices-outline>
   <choice id="c" title="xnu-nvg"><pkg-ref id="org.theformidable.xnu-nvg"/></choice>
-  <pkg-ref id="org.theformidable.xnu-nvg">$(basename "$S.componente.pkg")</pkg-ref>
+  <pkg-ref id="org.theformidable.xnu-nvg" onConclusion="RequireRestart">$(basename "$S.componente.pkg")</pkg-ref>
 </installer-gui-script>
 XML
   productbuild --distribution "$O/distribution.xml" --resources "$Q" --package-path "$O" "$O/xnu-nvg-$VER.pkg" >/dev/null
   rm -rf "$S.componente.pkg" "$Q" "$O/distribution.xml"
+  # the two double-click apps are compiled on the user's Mac at install time: fail here if their script does not compile
+  XNVG_APPS=$O/apps-prueba bash -c 'X=/x; eval "$(sed -n "/^APPS=/p;/^crear_apps() {/,/^}/p" "$0")"; crear_apps' "$X/tools/xnvg" || { echo "PAQUETE FAIL las apps de volver y desinstalar no compilan" >&2; exit 1; }
+  rm -rf "$O/apps-prueba"
   echo "PAQUETE $O/xnu-nvg-$VER.pkg (registro de la instalación: /var/log/xnu-nvg-install.log)"
 fi
 (cd "$O" && shasum -a 256 xnu-nvg-"$VER".* > "xnu-nvg-$VER.sha256")

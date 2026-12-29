@@ -15,7 +15,7 @@ out=$(run); chk "todo bien: kexts" "OK     kext XnuNvgRM cargado"; chk "todo bie
 out=$(FAKE_NOKEXT=1 run); chk "sin kexts: fallo" "FALLO  kext NVGAccelerator no cargado"; chk "sin kexts: resumen" "fallos"
 out=$(FAKE_XID=3 run); chk "xid" "3 errores de GPU"
 out=$(FAKE_BA="amfi_get_out_of_my_way=1" run); chk "amfi" "AMFI apagado"
-out=$(FAKE_BUILD=25A1 run); chk "build" "solo están probados 24H241 y 25G450"
+out=$(FAKE_BUILD=25A1 run); chk "build" "solo se admiten 25G450 y 24H241"
 out=$(FAKE_BUILD=25G450 run); chk "build 26" "26.7.5 25G450, versión probada"
 out=$(PATH=$F:/usr/bin:/bin bash "$X/tools/xnvg" nada 2>&1); chk "orden desconocida" "orden desconocida"
 # compatible: the supported Mac passes; each unsupported thing is refused with its reason
@@ -25,15 +25,17 @@ mk ioreg 'for g in ${FAKE_GPUS-832d0000}; do printf "+-o GFX@0  <class IOPCIDevi
 printf "+-o HDA@0  <class IOPCIDevice>\n      \"vendor-id\" = <de100000>\n      \"device-id\" = <be220000>\n      \"class-code\" = <00030400>\n"'
 mk diskutil 'case "$1" in list) echo "   1:  EFI EFI  200 MB  disk2s1";; info) echo "   Mount Point:  '"$V"'"; echo "   Protocol:  ${FAKE_PROTO:-USB}";; esac'
 mk PlistBuddy 'case "$2" in *NVRAM:Delete*) echo "${FAKE_DEL-boot-args}";; *) echo "  BundlePath = ${FAKE_KADD-Lilu.kext}";; esac'
-comp() { PATH=$F:/usr/bin:/bin XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; eval "$(sed -n "/^usb_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p" "$0")"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
+comp() { PATH=$F:/usr/bin:/bin XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; eval "$(sed -n "/^usb_efi() {/,/^}/p;/^interno_efi() {/,/^}/p;/^efi_oc() /p;/^marcar_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p" "$0")"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
 out=$(comp); chk "compatible: RTX 5050" "^SI$"
-out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "valen 15.8.3 (24H241) y 26.7.5"
+out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "vale 26.7.5 (25G450)"
 out=$(FAKE_BUILD=25G450 comp); chk "compatible: macOS 26.7.5" "^SI$"
 out=$(FAKE_ARCH=arm64 comp); chk "rechaza arm64" "no es x86_64"
 out=$(FAKE_GPUS=841f0000 comp); chk "rechaza GPU no RTX 50" "0x1f84: solo se admite"
 out=$(FAKE_GPUS= comp); chk "rechaza sin NVIDIA" "no hay ninguna tarjeta"
 out=$(FAKE_GPUS="832d0000 852b0000" comp); chk "rechaza dos GPU" "hay 2 tarjetas"
-out=$(FAKE_PROTO=SATA comp); chk "rechaza EFI no USB" "USB externo"
+out=$(FAKE_PROTO=SATA comp); chk "OpenCore en disco interno se admite" "^SI$"
+out=$(PATH=$F:/usr/bin:/bin bash -c 'eval "$(sed -n "/^marcar_efi() {/,/^}/p" "$0")"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "USB: no marca interno" "^I=no$"
+out=$(FAKE_PROTO=SATA PATH=$F:/usr/bin:/bin bash -c 'eval "$(sed -n "/^marcar_efi() {/,/^}/p" "$0")"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "disco: marca interno" "^I=1$"
 out=$(FAKE_DEL=csr-active-config comp); chk "rechaza sin NVRAM Delete" "NVRAM > Delete"
 out=$(FAKE_KADD=Otro.kext comp); chk "rechaza sin Lilu" "falta Lilu"
 

@@ -38,7 +38,7 @@ ok "quitar deja la USB como antes" 'grep -qx antes "$T/usb/EFI/OC/config.plist"'
 ok "quitar borra firmware, copias y ajustes; CUDA se queda sin preguntar" '[ ! -d "$S/firmware" ] && [ ! -d "$S/tandas" ] && [ ! -f "$E" ] && [ -d "$H/xnu-nvg-motores/xnu-nvg" ] && [ -f "$S/instalado.txt.quitado" ]'
 XNVG_BORRAR_CUDA=si run quitar; ok "XNVG_BORRAR_CUDA=si borra CUDA" '[ ! -d "$H/xnu-nvg-motores/xnu-nvg" ]'
 mkdir -p "$S/firmware" "$T/localbin"; : > "$T/localbin/xnvg"
-NOUSB=1 run quitar; r=$?; ok "sin la USB lo dice y falla" '[ $r != 0 ] && grep -q "no veo la USB" "$T/out"'
+NOUSB=1 run quitar; r=$?; ok "sin la USB lo dice y falla" '[ $r != 0 ] && grep -q "no veo OpenCore" "$T/out"'
 ok "quitar a medias deja xnvg y el firmware para repetir" '[ -e "$T/localbin/xnvg" ] && [ -d "$S/firmware" ]'
 mk "$B/scutil" 'echo PC-de-Ana'
 mk "$B/ioreg" 'echo "  \"IOPlatformSerialNumber\" = \"C02SERIE123\""'

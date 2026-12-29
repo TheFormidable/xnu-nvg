@@ -24,6 +24,7 @@ DIR=${2:-$X/build/final}
 L=/Users/Shared/xnu-nvg/live
 usb_efi() {   # the OpenCore stick's partition: named EFI, or else (22-dic: the FAT lost its name, "NO NAME") the external one with OpenCore on it
   local d v
+  [ -z "${XNVG_EFI_DEV:-}" ] || { echo "$XNVG_EFI_DEV"; return; }   # tools/xnvg: OpenCore on the startup disk
   d=$(diskutil list external physical | awk '/EFI/{print $NF; exit}'); [ -n "$d" ] && { echo "$d"; return; }
   for d in $(diskutil list external physical | awk '$NF ~ /^disk[0-9]+s[0-9]+$/{print $NF}'); do
     diskutil mount "$d" >/dev/null 2>&1 || continue
