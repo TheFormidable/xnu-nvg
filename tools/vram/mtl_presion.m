@@ -126,6 +126,11 @@ static int victim(void)
     id<MTLComputePipelineState> fb = pipe_(d, l, @"fill_buf"), ft = pipe_(d, l, @"fill_tex"),
                                 sb = pipe_(d, l, @"sum_buf"), st = pipe_(d, l, @"sum_tex");
     report_caps(d);
+    {   // NVG_IO_TRACE: the ioctl diagnostics' line budget, which the loader does not open by itself
+        void *a = dlopen("/Library/GPUBundles/NVGMetal.bundle/Contents/MacOS/libnvg_abi.dylib", RTLD_NOW | RTLD_NOLOAD);
+        void (*on)(void) = a && getenv("NVG_IO_TRACE") ? dlsym(a, "nvg_ioctl_trace_enable") : NULL;
+        if (on) { on(); fprintf(stderr, "MARK IOCTL_TRACE_ON\n"); }
+    }
     id<MTLBuffer> bufs[NBUF], __strong *buf = bufs;
     id<MTLBuffer> out = [d newBufferWithLength:4 options:MTLResourceStorageModeShared],
                   staging = [d newBufferWithLength:RES_BYTES options:MTLResourceStorageModeShared];
@@ -202,13 +207,25 @@ static int victim(void)
     if (!verify("before")) return 1;
     for (int i = 0; i < 3; i++) pass("normal");
     say("READY\n");
+    fprintf(stderr, "MARK QUIET\n");
     char line[64];
     for (;;) {
         if (!fgets(line, sizeof line, stdin)) return 1;
+        if (!strncmp(line, "WORK", 4)) {   // the victim submits while the card is still full
+            fprintf(stderr, "MARK WORK_BEGIN\n");
+            pass("full1"); pass("full2"); pass("full3");
+            fprintf(stderr, "MARK WORK_END\n");
+            say("WORKED\n");
+            continue;
+        }
         if (strncmp(line, "LOW", 3)) break;
         unsigned (*low)(struct nvg_device *, float) = bundle_sym("nvg_test_set_priority");
-        say("LOWED %u allocations to 0.0\n", low ? low(core_of(d), 0.0f) : 0);
+        fprintf(stderr, "MARK PRIO_BEGIN\n");
+        unsigned lowered = low ? low(core_of(d), 0.0f) : 0;
+        fprintf(stderr, "MARK PRIO_END\n");
+        say("LOWED %u allocations to 0.0\n", lowered);
     }
+    fprintf(stderr, "MARK PASS_BEGIN\n");
     pass("back1"); pass("back2"); pass("back3");
     int ok = verify("after");
     say("DONE\n");
@@ -391,7 +408,9 @@ int main(int argc, char **argv)
     say("CONFIG victim_prio=%s filler_prio=%s filler_gate=%s low=%s bundle=%s\n", vp ?: "-", fp ?: "-", fg ?: "-", low ?: "-",
         bundle_path().UTF8String);
     if (vp) setenv("NVG_TEST_PRIO", vp, 1);
+    if (getenv("MTL_PRESION_VSLOW")) setenv("NVG_SLOW_US", "1", 1);   // the victim's own ioctls, on stderr
     struct child v = start(self, "victim");
+    unsetenv("NVG_SLOW_US");
     unsetenv("NVG_TEST_PRIO");
     g_kids[0] = v.pid;
     if (!expect(&v, "victim", "READY", 90)) stop_all("victim failed");
@@ -435,6 +454,11 @@ int main(int argc, char **argv)
             char tag[24]; snprintf(tag, sizeof tag, "extra%d", k + 1);
             sample(tag, v.pid, f.pid);
         }
+    }
+    if (getenv("MTL_PRESION_WORK")) {
+        fputs("WORK\n", v.in); fflush(v.in);
+        if (!expect(&v, "victim", "WORKED", 90)) stop_all("victim could not work");
+        sample("worked", v.pid, f.pid);
     }
     if (control) sleep(HOLD_S);
     fputs("HOLD\n", f.in); fflush(f.in);
