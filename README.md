@@ -15,7 +15,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Hoy (28-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete candidato `cand2` (rama `claude/project-thread-qd9huj`, aún sin integrar en la de trabajo): arranca limpio (0 Xid), acelera con Metal 3, el HDR aparece en Ajustes > Pantallas y funciona, y van bien el sonido, Ajedrez y Mapas. El mismo paquete está pensado para Sequoia 24H241, pero ahí **no se ha arrancado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa probable, sin demostrar).
+**Hoy (28-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete candidato `cand2` (rama `claude/project-thread-qd9huj`, aún sin integrar en la de trabajo): arranca limpio (0 Xid), acelera con Metal 3, el HDR aparece en Ajustes > Pantallas y funciona, y van bien el sonido, Ajedrez y Mapas. CUDA pasa (47 PASS, 0 FAIL, 0 Xid, sin la parte de Smooth Motion) y llama.cpp, con las 33 capas de Qwen3.5-9B en la tarjeta, va a 53,2 t/s (53,7 en Sequoia; [datos](k1-results/cuda-20261228-macos26/RESUMEN.md)). El mismo paquete está pensado para Sequoia 24H241, pero ahí **no se ha arrancado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa probable, sin demostrar).
 
 **Última base validada en Sequoia: `reinicio37`** (instalado con `xnvg instalar`, NVIDIA 620.85.02, `k1-results/reinicio37-post/`):
 - 0 Xid; instalador real, recuperación tras un fallo de GPU (en app y escritorio), cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido.
@@ -53,7 +53,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
 | Audio | sonido por HDMI, encendido automático, tras dormir y tras reconectar | reinicio27 |
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar con audio | reinicio26–27 |
-| CUDA | tanda completa en reinicio32: 58 PASS, 1 FAIL, 7 SKIP; el FAIL es que el Vulkan 620.85.02 de NVIDIA no ofrece `VK_NV_external_compute_queue`; OptiX, ocho librerías con prueba básica (incluida CUPTI 13.0.85), un proceso no lee la VRAM de otro; `test-backend-ops` 24 832/24 832 (reinicio28) | 620.85.02 |
+| CUDA | tanda completa en reinicio32: 58 PASS, 1 FAIL, 7 SKIP; el FAIL es que el Vulkan 620.85.02 de NVIDIA no ofrece `VK_NV_external_compute_queue`; OptiX, ocho librerías con prueba básica (incluida CUPTI 13.0.85), un proceso no lee la VRAM de otro; `test-backend-ops` 24 832/24 832 (reinicio28). macOS 26.7.5: 47 PASS, 0 FAIL (28-dic, sin la parte de Smooth Motion) | 620.85.02 |
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
 
@@ -208,7 +208,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 - `tools/cuda-toolkit.sh` descarga cudart, NVRTC y cuBLAS de CUDA 12.9 (wheels oficiales de NVIDIA en PyPI, con SHA-256) junto al driver.
 - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y sus hermanas.
 - `tools/cuda-llama.sh deps|build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
-- `tools/xnvg-cuda setup` lo prepara todo con un comando, y `tools/xnvg-cuda cmake ...` compila un proyecto CUDA cualquiera sin cambiarlo (también `c++`, `env` y `test`). Compilar no necesita la tarjeta ni el driver. Guía: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md). Ejecutar en la GPU lo compilado así está sin validar.
+- `tools/xnvg-cuda setup` lo prepara todo con un comando, y `tools/xnvg-cuda cmake ...` compila un proyecto CUDA cualquiera sin cambiarlo (también `c++`, `env` y `test`). Compilar no necesita la tarjeta ni el driver. Guía: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md). El ejemplo, llama.cpp sin modificar y otros cuatro motores compilados así generan en la RTX 5050 ([tabla de los cinco motores](docs/OTROS-MOTORES.md)). La preparación funciona también en macOS 26.7.5 desde `c9a5ee5c`; un clon anterior se para a medias con Xcode 26.2.
 
 **Después de arrancar:**
 - Pruebas (automáticas, dan TODO BIEN o FALLOS): `tools/tanda_final.sh pruebas`. Con lo largo y lo manual (k1_diario): `pruebas --larga`.
