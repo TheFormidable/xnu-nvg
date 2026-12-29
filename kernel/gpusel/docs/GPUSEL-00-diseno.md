@@ -3,7 +3,7 @@
 > **Nota (22-dic-2026):** Sigue sin probarse con más de una GPU porque no hay segunda tarjeta. El estado actual está en el [README](../../../README.md) y lo que falta en [PENDIENTES](../../../docs/PENDIENTES.md).
 
 **Estado:** núcleo + pruebas de host (56 comprobaciones) + diagnóstico de solo lectura en NVGA. **Sin validar en hardware y sin
-probar con más de una GPU**, que es justo lo que `PARIDAD-REFERENCIA.md` exige antes de hablar de paridad. Fecha: 2026-12-10.
+probar con más de una GPU**, que es justo lo que la auditoría de paridad (`docs/AUDITORIA-REFERENCIA.md`) exige antes de hablar de paridad. Fecha: 2026-12-10.
 GPL-3.0-only, diseño propio; de la referencia solo se tomó el planteamiento del problema.
 
 ## 1. Qué decide

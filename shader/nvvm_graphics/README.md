@@ -1,15 +1,15 @@
 # AIR → NVVM gráfico (620.70.06)
 
-> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` se troceó en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
 
 > `s145/` se retiró el 23-dic-2026 (está en el historial antes de `1296b7e3`); las órdenes `s145/...` de estas notas son registro, no se ejecutan.
 
 > **Nota (22-dic-2026):** Cuadernos de investigación de principios de diciembre. El estado actual está en el [README](../../README.md) y lo que falta en [PENDIENTES](../../docs/PENDIENTES.md).
 
-**Fuente canónica (grupo G, 2026-12-03):** la rama `claude/air2nvvm` (que sale de `stage145-metal-proprietary`)
+**Fuente canónica (grupo G, 2026-12-03):** la antigua rama claude/air2nvvm (ya borrada) (que sale de `stage145-metal-proprietary`)
 es la única fuente de desarrollo de air2nvvm, `tools/`, el interposer (`interpose/`) y el runner
 `s145/air2nvvm-run.sh`. Las ramas anteriores quedan congeladas como snapshots reproducibles:
-`claude/air-nvvm-graphics-research` en 71a4d42 y `claude/air2nvvm-interpose` en 887693b. Ya no reciben
+las antiguas ramas claude/air-nvvm-graphics-research (71a4d42) y claude/air2nvvm-interpose (887693b). Ya no reciben
 commits. El proxy de la nube no deja crear etiquetas, así que el snapshot es el par rama + commit. AIR → NVVM es el
 único frontend AIR de la arquitectura definitiva. La ruta AIR → SPIR-V de MetalTest queda como ruta provisional y
 oráculo.
@@ -158,8 +158,8 @@ sirven para que NVIDIA nos muestre su dialecto (catálogos), nunca como camino d
   contrato de producción. `air2glvc.py --opt 3` y la captura real del driver quedan para la
   siguiente ronda.
 
-- **Integración con el backend propietario** (`interpose/`, también en la rama
-  `claude/air2nvvm-interpose` desde Stage 145): un gancho opcional del cargador in-process
+- **Integración con el backend propietario** (`interpose/`, también en la antigua rama
+  claude/air2nvvm-interpose desde Stage 145): un gancho opcional del cargador in-process
   (`NVG_LINK_INTERPOSE`) envuelve solo la búsqueda de funciones GLV de libnvidia-glvkspirv.
   - Captura: por cada compilación guarda el GLVC del propio driver (el contrato real: dp, cgopts,
     glvOptLevel, registros), el SPIR-V y el NVuc.

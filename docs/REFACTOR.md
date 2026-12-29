@@ -12,7 +12,7 @@ Base: reinicio22 (9714abd3), último arranque con imagen buena. reinicio23 retir
 0. Red de pruebas.
 1. Limpieza: registros antiguos fuera de la punta (siguen en el historial), scripts de etapas, carpetas `s14x`.
 2. Coherencia CPU/GPU de IOSurface con una sola regla (abajo).
-3. Trocear `air2nvvm.cpp`, `nvg_render.c`, `nvg_device.c`, `nvga_present.cpp`, `NVGFramebuffer.cpp`; una sola política
+3. Trocear `nvg_render.c`, `nvg_device.c`, `nvga_present.cpp`, `NVGFramebuffer.cpp`; una sola política
    de VRAM; retirar `getenv` y boot-args ya validados.
 4. Rendimiento y validación en GPU.
 

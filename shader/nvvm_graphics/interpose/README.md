@@ -1,6 +1,6 @@
 # air2nvvm on the proprietary backend: the GLV interposer
 
-> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` se troceó en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
 
 > `s145/` se retiró el 23-dic-2026 (está en el historial antes de `1296b7e3`); las órdenes `s145/...` de estas notas son registro, no se ejecutan.
 
@@ -492,7 +492,7 @@ R37), 86 FFMA, 659 FMUL and 275 FADD against 289, 464 and 106 (`-fno-fast-math` 
 unless the source asks for fma; the SPIR-V lets the driver contract them), 181 MUFU against 184. Fewer registers
 can mean more warps per SM, but only the GPU run says what the frame time does.
 
-Window n8, in this order (every run keeps the WindowServer/NVRM guard of `metaltest-run.sh`):
+Window n8, in this order (every run keeps the WindowServer/NVRM guard of metaltest-run.sh (no longer in the repo)):
 
     # 1. the suite: capture (with the lowering dump) and three substituted runs
     NVG_AIR2NVVM_LOWERDUMP=1 AIR2NVVM_VARIANTS="capture vf compute2 n8" s145/air2nvvm-run.sh n8 900 --tests-only

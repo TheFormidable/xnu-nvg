@@ -18,4 +18,4 @@ Compila en `~/xnu-nvg-work/medicion/bin`. Para `nvg-gpu` hace falta el `libnvidi
 | Coste por dibujo de OpenGL (forma de juego de vóxeles), comprobando un píxel | `bin/glbench 4000 300` |
 | VRAM con llama.cpp (CUDA) y si se devuelve toda al salir | `tools/medicion/vram_ia.sh MODELO.gguf` |
 
-Diferencias de un volcado de fotograma y oráculo de píxeles: `tools/pixeles`. Estadísticas de shaders: van por el compilador de NVIDIA (AIR→NVVM), no por NAK, así que se miden con `tools/air2nvvm_pct.py` y la cobertura de shaders.
+Diferencias de un volcado de fotograma y oráculo de píxeles: `tools/pixeles`. Estadísticas de shaders: van por el compilador de NVIDIA (AIR→NVVM), no por NAK, así que se miden con la cobertura de shaders.

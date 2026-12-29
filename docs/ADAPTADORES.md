@@ -1,6 +1,6 @@
 # Norma: adaptar, no reimplementar (Isaac, 11-dic 21:26Z)
 
-> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` está en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
+> **Nota (24-dic-2026):** la refactorización movió ficheros. `air2nvvm.cpp` se troceó en `shader/nvvm_graphics/air2nvvm/src/`, las carpetas `s145`–`s148` se retiraron (lo vivo en `native/ngx/`, `native/inproc/cubin/`, `tools/cuinit/`) y las sondas Python de la raíz se borraron. Las rutas antiguas que siguen aquí son historia.
 
 **Compatibilidad de versión:** los builds de esta rama seleccionan NVIDIA 620.85.02. Las mediciones históricas, trazas, tablas y resultados K1 que indiquen 620.70.06 pertenecen al baseline anterior; no se extrapolan a .85.02. Cada adaptador compila contra el OGKM seleccionado y la validación de capacidades de .85.02 requiere un nuevo caps dump y un arranque K1.
 
@@ -14,7 +14,6 @@ Si NVIDIA ya tiene una implementación propietaria reutilizable, nuestro código
 | NVGVideo (decodificar/codificar) | No: Vulkan Video del driver; los parsers de cabeceras los exige la API | Se queda |
 | OpenGL | El GL propietario (libnvidia-glcore) exigía GLX/EGL de Linux y se empezó con Zink | **Hecho**: NVGGL usa el GL propietario de NVIDIA; Zink se quitó |
 | **Fetch `[[color(n)]]` por copias** (`nvg_render.c` `fetch_prepare`) | **Sí**: la captura medida del driver 620.70.06 expone `VK_KHR_dynamic_rendering_local_read` (no extrapolar a .85.02 sin repetir el caps dump) (metal/caps/features-620.70.06.txt) | **Hecho 14-dic, por defecto desde el K1 del 13-dic (`NVG_FETCH_LOCAL=0` lo quita)**: el shader lee el propio adjunto (vista 2D array) en bucle de realimentación (`VK_EXT_attachment_feedback_loop_layout` + su estado dinámico) y una barrera por región dentro del pase (`VK_KHR_dynamic_rendering_local_read`): ni copias ni corte del pase. Mismos píxeles que las copias en lavapipe; en GPU ws_gpu y MetalTest iguales |
-| **Paginador propio de VRAM** (`nvg_pager.h`, migración en `nvg_texture.c`) y puerta `nvg_vramgate.h` | **Parcial**: el driver expone `VK_EXT_pageable_device_local_memory` + `VK_EXT_memory_priority` (el propio driver baja a sistema lo de menor prioridad) | **Sustituir** la migración por prioridades + presupuesto (`VK_EXT_memory_budget`, ya usado por `nvg_memmgr.h`, #186); conservar solo el pool |
 | `nvxnu_pat.h` / `nvxnu_pcie.h` / `nvxnu_rtd3.h` | **Parcial**: ASPM/RTD3/PAT viven en el glue de kernel-open (`nv-pci.c`, `nv-pat.c`), que es justo la capa XNU que nos toca; el RM propietario decide el resto | Mantener solo lectura y adaptar los callbacks del glue; no escribir PAT/ASPM por cuenta propia hasta K1 |
 | Reserva fija 29 % de `recommendedMaxWorkingSetSize` | Sí (copia de la referencia) | Ya sustituida por presupuesto dinámico en #186 |
 
