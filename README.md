@@ -9,13 +9,13 @@ El build usa **NVIDIA 620.85.02** (RM, NVKMS, UVM, ICD Vulkan y compilador), que
 solo **adaptadores** a XNU: nuestro código no reimplementa lo que NVIDIA ya ofrece ([docs/ADAPTADORES.md](docs/ADAPTADORES.md)).
 Sin Mesa NVK/NAK y sin la referencia en producción. Objetivo: escritorio acelerado y juegos Metal con el driver propietario.
 
-Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). El soporte de macOS 26.7.5 está en `claude/project-thread-qd9huj`. Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
+Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). Incluye el soporte de macOS 26.7.5. Hardware de referencia: Ryzen 5 5500, RTX 5050, monitor MSI MP242L.
 
 ## 1. Estado (28-dic-2026)
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Hoy (29-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand10` (`df2e75b2`), arrancado el 28-dic: 103 PASS, 1 FAIL (de un programa de prueba, no del driver), 12 sin verificar, 0 Xid y Metal 4 6/6. CUDA pasó con `cand2` (47 PASS, 0 FAIL; llama.cpp a 53,2 t/s frente a 53,7 en Sequoia; [datos](k1-results/cuda-20261228-macos26/RESUMEN.md)) y falta repetirla con `cand10`, igual que Minecraft con OpenGL, Strata, NVMetrics, las apps de IA y No Man's Sky. El mismo paquete está pensado para Sequoia 24H241, pero ahí **no se ha arrancado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa sin demostrar).
+**Hoy (29-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand10` (`df2e75b2`), arrancado el 28-dic: 103 PASS, 1 FAIL (de un programa de prueba, no del driver), 12 sin verificar, 0 Xid y Metal 4 6/6. CUDA pasó con `cand2` (47 PASS, 0 FAIL; llama.cpp a 53,2 t/s frente a 53,7 en Sequoia; [datos](k1-results/cuda-20261228-macos26/RESUMEN.md)) y falta repetirla con `cand10`, igual que Minecraft con OpenGL, Strata, NVMetrics, las apps de IA y No Man's Sky. El mismo paquete admite Sequoia 24H241, que con él queda **no verificado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa sin demostrar).
 
 **Última base validada en Sequoia: `reinicio37`** (instalado con `xnvg instalar`, NVIDIA 620.85.02, `k1-results/reinicio37-post/`):
 - 0 Xid; instalador real, recuperación tras un fallo de GPU (en app y escritorio), cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido.
@@ -27,7 +27,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Punto | Estado (27-dic) |
 |---|---|
 | macOS 26.7.5 | abierto: DLSS no carga en varias apps del sistema con `cand10`; vistos en `cand2` y sin confirmar en `cand10`: fondo transparente del menú del Dock y varios iconos. Reposo funciona (28-dic) |
-| Sequoia con el candidato | sin arrancar |
+| Sequoia 24H241 | **no verificado** con el paquete actual; lo validado allí (hasta reinicio37) fue con paquetes anteriores |
 | Metal 4 (solo macOS 26) | activado por defecto; 6/6 en la tanda de `cand10` (`xnvg ajustes metal4 no` lo apaga; [METAL4](docs/METAL4.md)) |
 | NVDEC, NVENC, Optical Flow y OpenCL | probados en la RTX 5050 sin instalar (28-dic); con `cand10` instalado, no verificado |
 | Congelación de pantalla | una vez en reinicio37 (26-dic), sin Xid; causa sin saber; guardia sin probar |
@@ -43,7 +43,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 - **No verificado** (este PC no permite probarlo): HiDPI (no testeado), DLSS en un juego, más de 100 Hz y DSC, VRR, ASPM L1, multimonitor, multi-GPU y otras tarjetas.
 - **Sin validar:** reset de canal, detach y borrado de VRAM fuera de CUDA. DLSS Ray Reconstruction pasa en la tarjeta (MetalTest, 4/4, 28-dic) pero no está verificado en un juego.
 
-**Qué funciona en la RTX 5050** (Sequoia; un monitor 1080p a 99 Hz y una tarjeta):
+**Qué funciona en la RTX 5050** (Sequoia, con paquetes anteriores; un monitor 1080p a 99 Hz y una tarjeta):
 
 | Área | Probado | Dónde |
 |---|---|---|
@@ -139,7 +139,7 @@ cd ~/xnu-nvg && H=<huella de la hoja> && K=~/xnu-nvg-signing/signing.keychain-db
 
 ### Instalación fácil (un comando)
 
-Requisitos: macOS 15.8.3 (24H241), una sola GeForce RTX 50 (Blackwell; probada la RTX 5050) y el USB de OpenCore conectado (`sudo tools/xnvg comprobar` lo verifica sin instalar; notas de la versión previa en [docs/NOTAS-v0.1.0.md](docs/NOTAS-v0.1.0.md)). Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El instalador se ha usado en el Mac de referencia (reinicio36 y 37), no en un equipo limpio.
+Requisitos: macOS 26.7.5 (25G450) o 15.8.3 (24H241, no verificado con el paquete actual), una sola GeForce RTX 50 (Blackwell; probada la RTX 5050) y el USB de OpenCore conectado (`sudo tools/xnvg comprobar` lo verifica sin instalar; notas de la versión previa en [docs/NOTAS-v0.1.0.md](docs/NOTAS-v0.1.0.md)). Para el build objetivo, usa `NVIDIA-Linux-x86_64-620.85.02.run` (el extractor verifica su SHA-256 y obtiene el firmware sin ejecutar el instalador). El instalador se ha usado en el Mac de referencia (reinicio36 y 37), no en un equipo limpio.
 
 - **Con un paquete** (todavía no hay ninguno en GitHub Releases; se hace con `tools/compilar.sh`): doble clic en `xnu-nvg-<versión>.pkg`. No tiene Developer ID ni está notarizado por Apple, así que Gatekeeper lo bloquea: hay que permitirlo en Ajustes › Privacidad y seguridad › «Abrir igualmente». O bien
   `tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo ./instalar.command`
@@ -157,7 +157,7 @@ Luego reinicia desde el menú Apple, pulsa F12 y elige la USB. Todo lo demás lo
 | `sudo xnvg volver` | vuelve a la versión anterior |
 | `sudo xnvg quitar` | quita todo, también ajustes y archivos de NVIDIA (el USB vuelve a su perfil guardado) |
 
-Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el driver. Comprueba antes de cambiar nada (macOS 24H241, GPU RTX 50, USB con OpenCore y Lilu, sumas SHA-256 del paquete, USB escribible) y escribe solo los boot-args y AMFI en el `config.plist` del USB, con copia. Para hacer el paquete en el Mac: `tools/paquete.sh build/reinicioN-usb VERSIÓN` (crea `.tar.gz`, `.pkg` y sus sumas en `build/paquete/`). Prueba sin Mac: `tools/install/test_xnvg.sh`.
+Si algo va mal, no hace falta terminal: F12 y el disco interno arranca sin el driver. Comprueba antes de cambiar nada (build de macOS, GPU RTX 50, USB con OpenCore y Lilu, sumas SHA-256 del paquete, USB escribible) y escribe solo los boot-args y AMFI en el `config.plist` del USB, con copia. Para hacer el paquete en el Mac: `tools/paquete.sh build/reinicioN-usb VERSIÓN` (crea `.tar.gz`, `.pkg` y sus sumas en `build/paquete/`). Prueba sin Mac: `tools/install/test_xnvg.sh`.
 
 ### Compilar el paquete (un comando, cualquier Mac Intel)
 

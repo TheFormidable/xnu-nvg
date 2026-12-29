@@ -5,7 +5,7 @@
 
 ## 1. Qué necesitas
 
-- macOS Sequoia **15.8.3 (24H241)** o macOS **26.7.5 (25G450, en prueba)**, Intel x86_64.
+- macOS **26.7.5 (25G450, en prueba)** o Sequoia **15.8.3 (24H241, no verificado con este paquete)**, Intel x86_64.
 - **Una sola** GeForce RTX 50. Probada solo la RTX 5050, en un Ryzen 5 5500 con un monitor 1080p por HDMI.
 - En la BIOS, si el equipo arranca sin Metal, prueba a desactivar *Resizable BAR* (visto una vez en macOS 26; causa sin demostrar).
 - OpenCore en una **USB externa**, con Lilu. El instalador escribe en esa USB, no en el disco interno.

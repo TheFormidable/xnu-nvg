@@ -8,7 +8,7 @@ lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
 El Mac de referencia corre macOS 26.7.5 con el paquete `cand10` (`df2e75b2`), arrancado el 28-dic a las 19:40. Tanda:
 103 PASS, 1 FAIL, 12 sin verificar, 0 Xid, 0 `present stall`, Metal 4 6/6. El FAIL no es del driver (un binario ASan de
 prueba que muere al arrancar). CUDA en reposo y `curioso --cuda` se saltaron (arreglado en `9b9cf166`; sin repetir).
-154 avisos `gpu_vaspace.c:1801` (451 con `cand2`), sin causa. Última base de Sequoia validada: reinicio37. El release
+154 avisos `gpu_vaspace.c:1801` (451 con `cand2`), sin causa. En Sequoia lo último validado es reinicio37; el paquete actual, no verificado. El release
 espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
 
 ## Antes del release
@@ -18,12 +18,12 @@ espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
 | Fondo transparente del menú del Dock | visto en `cand2`; sin confirmar en `cand10` |
 | Varios iconos en macOS 26 | vistos en `cand2`; arreglo sin confirmar en `cand10` |
 | Sin verificar en `cand10` | Minecraft con OpenGL, Strata, repetición de CUDA, NVMetrics, apps de IA, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL tras instalar; una caída en Ajustes vista en la tanda, sin mirar |
-| Candidato en Sequoia 24H241 | sin arrancar |
+| Sequoia 24H241 con el paquete actual | no verificado; así figura en el primer lanzamiento |
 | *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. El registro muestra BAR1 sin asignar por el arranque, colocada por el driver (8 GiB) y la GPU bloqueada 55 s después; la colocación no muestra error. Falta repetirlo en frío |
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |
 | Mapas: cuadro de ruido sobre el marcador | arreglos instalados; el cuadro no se ha confirmado expresamente |
 | Reposo en macOS 26 | funciona, confirmado por el usuario el 28-dic (`tools/comprobar_reposo.sh` si falla) |
-| Instalación del paquete en un equipo limpio | sin hacer (usado en el Mac de referencia en reinicio36 y 37) |
+| Instalar, volver atrás y desinstalar como un usuario nuevo | sin hacer; se hará desde disco, con `.pkg` o similar |
 | Excepción de licencia para NVIDIA | borrador sin conceder ([PREGUNTAS-ABOGADO](legal/PREGUNTAS-ABOGADO.md)) |
 
 ## Fallos abiertos
