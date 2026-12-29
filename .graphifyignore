@@ -1,0 +1,4 @@
+# Ruido fuera del mapa de Graphify (tools/grafo.sh)
+site/vendor/
+shader/**/*.yaml
+kernel/accel/kext/gen/

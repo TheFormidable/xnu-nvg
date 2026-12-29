@@ -12,6 +12,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [PROCEDENCIA.md](PROCEDENCIA.md) | origen y licencia del código |
 | [MANTENER.md](MANTENER.md) | mapa del código, compilar, probar y reglas |
 | [PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md) | qué entra en el próximo paquete (sin cerrar), plan de vuelta al Mac y comprobaciones de arranque |
+| [`tools/grafo.sh`](MANTENER.md#mapa-consultable-graphify) | mapa consultable del código y la documentación (Graphify, local) |
 | [K1-PLAN.md](K1-PLAN.md) | arranque de desarrollo desde el USB: instalar, probar y volver atrás |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins, firma B2 y carpeta de una tanda |
 | [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md) | **lista única de lo abierto** frente al driver de referencia, por kext y componente |

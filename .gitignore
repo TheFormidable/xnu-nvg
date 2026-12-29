@@ -40,3 +40,4 @@ k1-results/**
 !k1-results/brave-fps-r26/**
 !k1-results/reinicio27-pre/**
 !native/wsi/*.json
+graphify-out/

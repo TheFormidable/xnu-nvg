@@ -14,6 +14,17 @@
 | `tools/` | Compilar (`compilar.sh`), instalar (`xnvg`), arranques (`reinicio.sh`) y pruebas |
 | `k1-results/` | Resultados de cada arranque real |
 
+## Mapa consultable (Graphify)
+
+`tools/grafo.sh` crea en `graphify-out/` (no se sube) un mapa del código y la documentación: local, sin IA ni claves, unos 20 s y siempre al día porque se rehace al consultar. Ruido excluido en `.graphifyignore`.
+
+- `tools/grafo.sh explain nvg_recover_wanted`: dónde está y quién lo usa.
+- `tools/grafo.sh affected <símbolo>`: qué puede romperse si se cambia.
+- `tools/grafo.sh path <A> <B>`: cómo se conectan dos piezas.
+- `tools/grafo.sh query "palabras clave"`: busca por nombres, no entiende frases.
+
+Es un índice, no una copia: no guarda historia, decisiones ni resultados de pruebas, y no lee sombreadores GLSL (`.comp`, `.frag`, `.vert`), `.glvc` ni `.ll`. Las aristas `INFERRED` hay que confirmarlas en el código.
+
 ## Compilar
 
 | Para qué | Comando |
