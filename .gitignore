@@ -41,3 +41,4 @@ k1-results/**
 !k1-results/reinicio27-pre/**
 !native/wsi/*.json
 graphify-out/
+site/grafo-datos.json
