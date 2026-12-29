@@ -13,25 +13,55 @@
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #include <mach-o/getsect.h>
+#include <mach-o/loader.h>
 #include <dlfcn.h>
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 #include "../../native/nvg_note.h"   /* notes never block on a full stderr pipe */
 
-/* NGX for MetalFX (metal/docs/13): only in a process that has MetalFX loaded (it is linked by the apps that use it) and
- * is not the compositor. Its device extensions make the driver load its CUDA module, which no other process needs.
+/* NGX for MetalFX (metal/docs/13): only in a process that has MetalFX loaded, is not the compositor, and either links
+ * MetalFX from one of its own images or says it is a game. Its device extensions make the driver load its CUDA module
+ * (~20 MiB of VRAM per process), and macOS 26's frameworks drag MetalFX into dozens of processes that never call it.
  * The extensions can only be asked for with the device; NGX itself starts at the first use of DLSS (nvg_frontal_ngx):
  * system frameworks load MetalFX into processes that never call it (DockHelper), and NGX's init cost them 1.7 s and
  * 100 MB (the first right click on a Dock icon). */
 static char ngx_why[256] = "not asked";
 const char *nvg_frontal_ngx_why(void) { return ngx_why; }
+static int process_is_game(void);
+#ifdef __APPLE__
+/* 1 when an image that is not the system's (the app's executable, its frameworks and plugins) links MetalFX */
+static int app_links_metalfx(void)
+{
+    for (uint32_t i = 0, n = _dyld_image_count(); i < n; i++) {
+        const char *name = _dyld_get_image_name(i);
+        if (!name || !strncmp(name, "/System/", 8) || !strncmp(name, "/usr/lib/", 9) || !strncmp(name, "/Library/Apple/", 15) ||
+            !strncmp(name, "/Library/GPUBundles/", 20)) continue;
+        const struct mach_header_64 *h = (const struct mach_header_64 *)_dyld_get_image_header(i);
+        if (!h || h->magic != MH_MAGIC_64) continue;
+        const struct load_command *lc = (const struct load_command *)(h + 1);
+        for (uint32_t k = 0; k < h->ncmds; k++, lc = (const struct load_command *)((const char *)lc + lc->cmdsize)) {
+            if (lc->cmd != LC_LOAD_DYLIB && lc->cmd != LC_LOAD_WEAK_DYLIB && lc->cmd != LC_REEXPORT_DYLIB &&
+                lc->cmd != LC_LOAD_UPWARD_DYLIB && lc->cmd != LC_LAZY_LOAD_DYLIB) continue;
+            const struct dylib_command *dc = (const struct dylib_command *)lc;
+            if (strstr((const char *)dc + dc->dylib.name.offset, "/MetalFX.framework/")) return 1;
+        }
+    }
+    return 0;
+}
+#endif
 static int ngx_wanted(void)
 {
 #ifdef __APPLE__
     if (getuid() < 500) { snprintf(ngx_why, sizeof ngx_why, "a system account (the compositor)"); return 0; }
     for (uint32_t i = 0, n = _dyld_image_count(); i < n; i++) {
         const char *name = _dyld_get_image_name(i);
-        if (name && strstr(name, "/MetalFX.framework/")) return 1;
+        if (name && strstr(name, "/MetalFX.framework/")) {
+            /* NVG_NGX=1: every process with MetalFX loaded, as before (an app that only dlopens it) */
+            const char *e = getenv("NVG_NGX");
+            if ((e && e[0] == '1') || app_links_metalfx() || process_is_game()) return 1;
+            snprintf(ngx_why, sizeof ngx_why, "only the system's frameworks link MetalFX here (NVG_NGX=1 forces it)");
+            return 0;
+        }
     }
     snprintf(ngx_why, sizeof ngx_why, "MetalFX is not loaded in this process");
 #endif
