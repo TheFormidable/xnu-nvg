@@ -1,4 +1,4 @@
-# Índice de documentación (28-dic-2026)
+# Índice de documentación (29-dic-2026)
 
 Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se construye y cómo se instala. Cambios por fecha: [CHANGELOG.md](../CHANGELOG.md). Web: [`site/`](../site/index.html).
 
@@ -11,7 +11,7 @@ Empezar por el [README](../README.md): estado, cómo funciona la pila, cómo se 
 | [PRUEBAS.md](PRUEBAS.md) | lo que se afirma y su prueba (tabla generada) |
 | [PROCEDENCIA.md](PROCEDENCIA.md) | origen y licencia del código |
 | [MANTENER.md](MANTENER.md) | mapa del código, compilar, probar y reglas |
-| [PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md) | qué entra en el próximo paquete (sin cerrar), plan de vuelta al Mac y comprobaciones de arranque |
+| [PROXIMO-PAQUETE.md](PROXIMO-PAQUETE.md) | qué entra después de `cand10` y qué comprobar al arrancar |
 | [`tools/grafo.sh`](MANTENER.md#mapa-consultable-graphify) | mapa consultable del código y la documentación (Graphify, local) |
 | [K1-PLAN.md](K1-PLAN.md) | arranque de desarrollo desde el USB: instalar, probar y volver atrás |
 | [BUILD-INDEPENDIENTE.md](BUILD-INDEPENDIENTE.md) | entorno de compilación desde un macOS limpio (`tools/build-independent.sh`), pins, firma B2 y carpeta de una tanda |

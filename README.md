@@ -15,7 +15,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Hoy (28-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete candidato `cand2` (rama `claude/project-thread-qd9huj`, aún sin integrar en la de trabajo): arranca limpio (0 Xid), acelera con Metal 3, el HDR aparece en Ajustes > Pantallas y funciona, y van bien el sonido, Ajedrez y Mapas. CUDA pasa (47 PASS, 0 FAIL, 0 Xid, sin la parte de Smooth Motion) y llama.cpp, con las 33 capas de Qwen3.5-9B en la tarjeta, va a 53,2 t/s (53,7 en Sequoia; [datos](k1-results/cuda-20261228-macos26/RESUMEN.md)). El mismo paquete está pensado para Sequoia 24H241, pero ahí **no se ha arrancado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa probable, sin demostrar).
+**Hoy (29-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand10` (`df2e75b2`), arrancado el 28-dic: 103 PASS, 1 FAIL (de un programa de prueba, no del driver), 12 sin verificar, 0 Xid y Metal 4 6/6. CUDA pasó con `cand2` (47 PASS, 0 FAIL; llama.cpp a 53,2 t/s frente a 53,7 en Sequoia; [datos](k1-results/cuda-20261228-macos26/RESUMEN.md)) y falta repetirla con `cand10`, igual que Minecraft con OpenGL, Strata, NVMetrics, las apps de IA y No Man's Sky. El mismo paquete está pensado para Sequoia 24H241, pero ahí **no se ha arrancado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa sin demostrar).
 
 **Última base validada en Sequoia: `reinicio37`** (instalado con `xnvg instalar`, NVIDIA 620.85.02, `k1-results/reinicio37-post/`):
 - 0 Xid; instalador real, recuperación tras un fallo de GPU (en app y escritorio), cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido.
@@ -26,9 +26,10 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (27-dic) |
 |---|---|
-| macOS 26.7.5 | en `cand2`: fondo transparente del menú del Dock, varios iconos (causa hallada, arreglo en preparación); reposo funciona (28-dic). Comprobación tras arrancar: 16 PASS, 2 FAIL (AIR S10; `metal-render` sale con rc 139); menú del Dock 12/12 en 30 a 121 ms (el primero tras arrancar, cerca de 1 s) |
+| macOS 26.7.5 | abierto: DLSS no carga en varias apps del sistema con `cand10`; vistos en `cand2` y sin confirmar en `cand10`: fondo transparente del menú del Dock y varios iconos. Reposo funciona (28-dic) |
 | Sequoia con el candidato | sin arrancar |
-| Metal 4 (solo macOS 26) | apagado por defecto; sonda propia 6/6 y Tensor cores 10/10 en la tarjeta, sin apps y fuera de `cand2` ([METAL4](docs/METAL4.md)) |
+| Metal 4 (solo macOS 26) | activado por defecto; 6/6 en la tanda de `cand10` (`xnvg ajustes metal4 no` lo apaga; [METAL4](docs/METAL4.md)) |
+| NVDEC, NVENC, Optical Flow y OpenCL | probados en la RTX 5050 sin instalar (28-dic); con `cand10` instalado, no verificado |
 | Congelación de pantalla | una vez en reinicio37 (26-dic), sin Xid; causa sin saber; guardia sin probar |
 | Mapas | cuadro de ruido sobre el marcador; arreglado en el código, falta verlo instalado |
 | Apps de llama.cpp y Basalt | no abrían en reinicio34; pendientes de repetir |
@@ -55,7 +56,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar con audio | reinicio26–27 |
 | CUDA | tanda completa en reinicio32: 58 PASS, 1 FAIL, 7 SKIP; el FAIL es que el Vulkan 620.85.02 de NVIDIA no ofrece `VK_NV_external_compute_queue`; OptiX, ocho librerías con prueba básica (incluida CUPTI 13.0.85), un proceso no lee la VRAM de otro; `test-backend-ops` 24 832/24 832 (reinicio28). macOS 26.7.5: 47 PASS, 0 FAIL (28-dic, sin la parte de Smooth Motion) | 620.85.02 |
 
-Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB.
+Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB (en macOS 26, no verificado).
 
 **Lo que falta** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
 
@@ -240,7 +241,7 @@ Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfb
 | `kernel/xnu`, `kernel/k0c`, `kernel/k1`, `kernel/uvm` | NVG-RMP: capa XNU, RM como Mach-O, kext K1 y su escalera física, `ukc` + UVM |
 | `kernel/display`, `kernel/nvgfb`, `kernel/accel` | NVG-DSP, NVG-FBR, NVG-ACC |
 | `kernel/audio`, `kernel/gpusel` | audio HDMI/DP y selección de GPU |
-| `metal/` | NVG-MTL: `core/` (nvg-core), `frontal/` (Objective-C), `shader/`, `install/`, `video/`, `docs/` (diseño: empezar por `docs/00-INDICE.md`) |
+| `metal/` | NVG-MTL: `core/` (nvg-core), `frontal/` (Objective-C), `shader/`, `install/`, `video/`, `docs/` (especificaciones de diseño) |
 | `shader/nvvm_graphics/` | NVG-AIR (air2nvvm), GLVC, S3, sondas y oráculos `pb*` |
 | `native/`, `include/` | runtime ELF/glibc (`libnvg_abi`), backend RM (`vfd.c`), transporte `rmt_xnvg.c`, contratos NGI/RMT |
 | `gl/` | NVGGL: el OpenGL propietario de NVIDIA servido a las apps (`gl/gld/nvggl`); Zink queda como histórico |

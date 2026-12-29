@@ -1,6 +1,6 @@
 # Metal 4 en NVGMetal
 
-Estado (28-dic): **activado por defecto en macOS 26, con `supportsFamily:Metal4`** (entra en el próximo paquete; sin instalar aún). En Sequoia las clases MTL4 no existen y nada cambia.
+Estado (28-dic): **activado por defecto en macOS 26, con `supportsFamily:Metal4`** (instalado con `cand10`, 6/6 en su tanda). En Sequoia las clases MTL4 no existen y nada cambia.
 
 Apagarlo, escritorio incluido: `xnvg ajustes metal4 no` (la línea `NVG_METAL4=0` en `/Users/Shared/xnu-nvg/env.txt`) y reiniciar. Vuelve con `xnvg ajustes metal4 si`.
 

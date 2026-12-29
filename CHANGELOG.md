@@ -4,6 +4,11 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-29
+
+- `cand10` (`df2e75b2`) arrancado en macOS 26.7.5: 103 PASS, 1 FAIL de un programa de prueba, 12 sin verificar, 0 Xid, Metal 4 6/6.
+- DLSS no carga en varias apps del sistema con `cand10`; NVGMetal registra ahora el motivo (sin instalar).
+
 ## 2026-12-28
 
 - CUDA e IA en macOS 26.7.5 (`cand2`): la tanda de CUDA pasa (47 PASS, 0 FAIL, sin Xid) y Qwen3.5-9B en llama.cpp, con las 33 capas en la tarjeta, va a 53,2 t/s, frente a 53,7 en Sequoia, con el mismo texto ([datos](k1-results/cuda-20261228-macos26/RESUMEN.md)).

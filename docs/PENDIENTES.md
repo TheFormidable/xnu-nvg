@@ -1,4 +1,4 @@
-# Pendientes (28-dic-2026)
+# Pendientes (29-dic-2026)
 
 Solo lo abierto. El detalle fila a fila frente a la referencia está en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md);
 lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
@@ -15,13 +15,13 @@ espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
 
 | Qué | Estado |
 |---|---|
-| Fondo transparente del menú del Dock | abierto en `cand2` (tiempos bien: 30 a 121 ms; el primero, cerca de 1 s) |
-| Varios iconos en macOS 26 | causa hallada, arreglo en preparación |
-| Dos FAIL de la comprobación de `cand2` (16 PASS, 2 FAIL): AIR S10 y `metal-render` rc 139 al salir | por revisar |
+| Fondo transparente del menú del Dock | visto en `cand2`; sin confirmar en `cand10` |
+| Varios iconos en macOS 26 | vistos en `cand2`; arreglo sin confirmar en `cand10` |
+| Sin verificar en `cand10` | Minecraft con OpenGL, Strata, repetición de CUDA, NVMetrics, apps de IA, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL tras instalar; memoria en reposo |
 | Candidato en Sequoia 24H241 | sin arrancar |
 | *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. El registro muestra BAR1 sin asignar por el arranque, colocada por el driver (8 GiB) y la GPU bloqueada 55 s después; la colocación no muestra error. Falta repetirlo en frío |
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |
-| Mapas: cuadro de ruido sobre el marcador | arreglos `0bb654b` y `51fcb73`; Mapas va bien en `cand2`, el cuadro no se ha confirmado expresamente |
+| Mapas: cuadro de ruido sobre el marcador | arreglos instalados; el cuadro no se ha confirmado expresamente |
 | Reposo en macOS 26 | funciona, confirmado por el usuario el 28-dic (`tools/comprobar_reposo.sh` si falla) |
 | Instalación del paquete en un equipo limpio | sin hacer (usado en el Mac de referencia en reinicio36 y 37) |
 | Excepción de licencia para NVIDIA | borrador sin conceder ([PREGUNTAS-ABOGADO](legal/PREGUNTAS-ABOGADO.md)) |
