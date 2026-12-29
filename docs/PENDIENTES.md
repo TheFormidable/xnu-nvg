@@ -17,7 +17,7 @@ espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
 |---|---|
 | Fondo transparente del menú del Dock | visto en `cand2`; sin confirmar en `cand10` |
 | Varios iconos en macOS 26 | vistos en `cand2`; arreglo sin confirmar en `cand10` |
-| Sin verificar en `cand10` | Minecraft con OpenGL, Strata, repetición de CUDA, NVMetrics, apps de IA, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL tras instalar; memoria en reposo |
+| Sin verificar en `cand10` | Minecraft con OpenGL, Strata, repetición de CUDA, NVMetrics, apps de IA, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL tras instalar; una caída en Ajustes vista en la tanda, sin mirar |
 | Candidato en Sequoia 24H241 | sin arrancar |
 | *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. El registro muestra BAR1 sin asignar por el arranque, colocada por el driver (8 GiB) y la GPU bloqueada 55 s después; la colocación no muestra error. Falta repetirlo en frío |
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |

@@ -56,7 +56,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar con audio | reinicio26–27 |
 | CUDA | tanda completa en reinicio32: 58 PASS, 1 FAIL, 7 SKIP; el FAIL es que el Vulkan 620.85.02 de NVIDIA no ofrece `VK_NV_external_compute_queue`; OptiX, ocho librerías con prueba básica (incluida CUPTI 13.0.85), un proceso no lee la VRAM de otro; `test-backend-ops` 24 832/24 832 (reinicio28). macOS 26.7.5: 47 PASS, 0 FAIL (28-dic, sin la parte de Smooth Motion) | 620.85.02 |
 
-Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB (en macOS 26, no verificado).
+Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB En macOS 26 con `cand10` quedan unos 5850 MiB libres en reposo (con `cand2`, 5341; medidas tras 15 minutos y tras casi 3 horas, comparación no limpia).
 
 **Lo que falta** se detalla en [docs/PENDIENTES.md](docs/PENDIENTES.md) y, frente al driver de referencia, fila a fila en [docs/AUDITORIA-REFERENCIA.md](docs/AUDITORIA-REFERENCIA.md).
 
