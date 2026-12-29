@@ -23,6 +23,8 @@ P6 = {'supportsFamily:', 'argumentBuffersSupport', 'readWriteTextureSupport', 's
 # answers that are not claims of the table: derived from what nvg_device_create requires or measures, reviewed here
 REVIEWED = {
     'supportsInt64': 'nvg_device_create refuses a device without shaderInt64: every NVGMetal device has it',
+    'supportsPrimitiveMotionBlur': 'follows supportsRaytracing (the claim); motion is emulated in the shader and checked on '
+                                   'the card (tools/nvgmetal_motion, 57/57 on the RTX 5050, 341af22a)',
     'supportsVertexAmplificationCount:': 'YES only for count 1, which is drawing without amplification',
     'supportsCounterSampling:': 'package Sync: dispatch, blit and draw boundaries (render: nvg_render_break, host test '
                                 'test_render t_break) only when nvg_sync_clock reports driver timestamps; the GPU probe '
