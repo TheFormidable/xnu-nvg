@@ -9,8 +9,8 @@ un disco que arranque sin ella y copia de tus datos.
 |---|---|
 | macOS | 26.7.5 (25G450, en prueba) o 15.8.3 (24H241, **no verificado** con este paquete), x86_64. Ninguna otra |
 | GPU | Una sola NVIDIA GeForce RTX 50 (Blackwell). Probada solo la RTX 5050 |
-| Arranque | OpenCore en una **USB externa**, con Lilu y con `boot-args` en `NVRAM > Delete` |
-| Red y disco | ~400 MB del driver oficial de NVIDIA 620.85.02 y ~6 GB libres |
+| Arranque | OpenCore con Lilu y `boot-args` en `NVRAM > Delete`, en una **USB externa** (recomendada) o en el disco de arranque |
+| Red y disco | ~400 MB del driver oficial de NVIDIA 620.85.02 y 20 GB libres |
 
 El instalador comprueba esto y se niega si no se cumple. Para comprobar sin instalar nada: `sudo tools/xnvg comprobar`.
 
@@ -36,7 +36,7 @@ Si usas el `.pkg`: no está notarizado, así que macOS lo bloquea la primera vez
 seguridad. El `.pkg` no pregunta nada: los extras quedan sin activar (CUDA se añade luego con `xnvg cuda`; para los demás,
 instala con el `.tar.gz`).
 
-Después reinicia, pulsa F12 y elige la USB. Comprueba con `xnvg estado`.
+Después reinicia (con USB, F12 y elígela). Comprueba con `xnvg estado`.
 
 El paquete no lleva nada de NVIDIA: el instalador baja el `.run` oficial (o usa el de Descargas), verifica su SHA-256 y
 saca de él bibliotecas y firmware. Al instalar aceptas la licencia de NVIDIA. AMFI queda encendido: se crea una clave
@@ -79,7 +79,9 @@ La lista viva: [PENDIENTES.md](PENDIENTES.md).
 
 ## Volver atrás
 
-1. Sin terminal y en cualquier momento: reinicia, F12 y arranca el **disco interno** (no carga el driver).
+Hay dos apps en `/Applications/xnu-nvg` (Volver atrás y Desinstalar). La instalación sin USB está sin probar en el Mac.
+
+1. Con USB, sin terminal y en cualquier momento: reinicia, F12 y arranca el **disco interno** (no carga el driver).
 2. `sudo xnvg volver`: deja lo que había antes de la última instalación.
 3. `sudo xnvg quitar` (o `desinstalar.command` del paquete): quita xnu-nvg, sus ajustes y los archivos de NVIDIA, y devuelve la USB a su perfil guardado; pregunta si borrar CUDA.
 

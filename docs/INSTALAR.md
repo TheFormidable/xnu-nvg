@@ -8,7 +8,7 @@
 - macOS **26.7.5 (25G450, en prueba)** o Sequoia **15.8.3 (24H241, no verificado con este paquete)**, Intel x86_64.
 - **Una sola** GeForce RTX 50. Probada solo la RTX 5050, en un Ryzen 5 5500 con un monitor 1080p por HDMI.
 - En la BIOS, si el equipo arranca sin Metal, prueba a desactivar *Resizable BAR* (visto una vez en macOS 26; causa sin demostrar).
-- OpenCore en una **USB externa**, con Lilu. El instalador escribe en esa USB, no en el disco interno.
+- OpenCore con Lilu. Con **USB externa**, el instalador escribe en ella; sin USB, usa el OpenCore del disco de arranque y añade una guardia de arranque. Solo instala en el sistema que está arrancado.
 - 20 GB libres, conexión (baja el driver oficial de NVIDIA y CUDA, unos 5 GB) y las Command Line Tools de Apple.
 - Lo único que pregunta el instalador es si aceptas las licencias de NVIDIA (`xnvg licencias` las muestra).
 
@@ -24,7 +24,7 @@ Termina en `COMPILAR PASS build/paquete/xnu-nvg-<versión>.tar.gz`.
 
 ## 3. Instalar
 
-Con la USB de OpenCore puesta. Comprueba primero el equipo y no cambia nada si algo falla:
+Con USB de OpenCore (recomendada: es la vuelta más segura), déjala puesta. Comprueba primero el equipo y no cambia nada si algo falla:
 
 ```bash
 cd build/paquete && tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnvg comprobar && sudo ./instalar.command
@@ -32,9 +32,9 @@ cd build/paquete && tar -xzf xnu-nvg-*.tar.gz && cd xnu-nvg-*/ && sudo tools/xnv
 
 Se instala todo de serie: CUDA, HDR10 (se usa solo si el monitor es HDR), audio HDMI, Smooth Motion y la recuperación
 tras un fallo de la GPU. Sin terminal: `XNVG_ACEPTO=si`. HiDPI no está testeado y queda apagado
-(`XNVG_HIDPI=si`). Este instalador aún no se ha probado en el Mac.
+(`XNVG_HIDPI=si`). Este instalador, incluida la instalación sin USB, aún no se ha probado en el Mac.
 
-Reinicia desde el menú Apple, pulsa **F12** y elige la USB. No apagues a la fuerza mientras instala.
+Reinicia desde el menú Apple (con USB, pulsa **F12** y elígela). No apagues a la fuerza mientras instala.
 
 **macOS 26.7.5:** el instalador lo admite, pero allí el driver solo se ha instalado con `tools/reinicio.sh` en el Mac de referencia; no actualices para instalar.
 
@@ -59,10 +59,11 @@ limpio. Qué se afirma y con qué prueba: [PRUEBAS.md](PRUEBAS.md).
 
 | Situación | Qué hacer |
 |---|---|
-| No hay imagen o no arranca | Reinicia, F12 y elige el disco interno: arranca sin el driver |
-| Quiero la versión anterior | `sudo xnvg volver` y reinicia |
+| No hay imagen o no arranca (con USB) | Reinicia, F12 y elige el disco interno: arranca sin el driver |
+| No hay imagen (sin USB) | La guardia de arranque deja el driver inerte tras fallar el escritorio y repone la versión anterior |
+| Quiero la versión anterior | App **Volver atrás** en `/Applications/xnu-nvg` (o `sudo xnvg volver`) y reinicia |
 | La USB no arranca y no tengo este Mac | Desde cualquier ordenador, repón lo de `EFI/OC/xnvg-antes` (lee su `LEEME.txt`) |
-| Quiero quitarlo todo | `sudo xnvg quitar` y reinicia |
+| Quiero quitarlo todo | App **Desinstalar xnu-nvg** en `/Applications/xnu-nvg` (o `sudo xnvg quitar`) y reinicia |
 
 ## 6. Problemas
 
