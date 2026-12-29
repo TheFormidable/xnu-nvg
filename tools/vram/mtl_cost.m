@@ -1,15 +1,20 @@
 // mtl_cost: what one process's Metal device costs on the card, stage by stage. Between stages it waits 8 s so
 // nvml_vram (run beside it, see vram_cost.sh) sees each step: 0 nothing, 1 MTLCreateSystemDefaultDevice,
 // 2 a command queue and an empty command buffer, 3 a compute dispatch, 4 a render pass into a 256x256 texture.
+// MTL_COST_METALFX=1 loads MetalFX first: the device is then made with NGX's extensions, without using DLSS.
 // clang -fobjc-arc -framework Metal -framework Foundation mtl_cost.m -o mtl_cost
 #import <Metal/Metal.h>
 #import <Foundation/Foundation.h>
+#include <dlfcn.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <unistd.h>
 static void stage(int n, const char *what) { printf("STAGE %d %s pid %d t=%.0f\n", n, what, getpid(), [NSDate date].timeIntervalSince1970); fflush(stdout); sleep(8); }
 int main(void)
 {
     @autoreleasepool {
+        if (getenv("MTL_COST_METALFX"))
+            printf("MetalFX: %s\n", dlopen("/System/Library/Frameworks/MetalFX.framework/MetalFX", RTLD_NOW) ? "loaded" : dlerror());
         stage(0, "nothing");
         id<MTLDevice> d = MTLCreateSystemDefaultDevice();
         printf("device %s, working set %llu MiB\n", d.name.UTF8String, d.recommendedMaxWorkingSetSize >> 20);
