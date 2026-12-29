@@ -75,7 +75,7 @@ Nombres cortos (solo al hablar; el código y los bundles conservan los largos):
 | **NVG-MTL** | `NVGMetal.bundle` (en `/Library/GPUBundles`) | Plugin Metal: frontal Objective-C + `nvg-core` (C): colas, command buffers, texturas, sincronización, render, presentación de IOSurface | `metal/` |
 | **NVG-AIR** | `air2nvvm` | Única ruta de shaders: **AIR → NVVM → compilador de NVIDIA → S3** (`VK_KHR_pipeline_binary`), en el mismo proceso | `shader/nvvm_graphics` |
 | runtime | `libnvg_abi`, `libnvg_vulkan` | Carga las bibliotecas ELF/Linux del driver propietario (ICD Vulkan, compilador) dentro de procesos macOS y traduce su ABI y sus ioctl del RM a `XnuNvgRMT` | `native/` |
-| extras | NVGGL (el OpenGL de NVIDIA en las apps), Vulkan para apps (`libnvg_vkapps` + redirección de MoltenVK), NVGVideo (Vulkan Video), CUDA (`native/cuda`), puente MetalFX→NGX/DLSS, audio HDMI/DP, selección de GPU | `gl/`, `native/`, `metal/video`, `metal/core`, `kernel/audio`, `kernel/gpusel` | [docs/INDICE.md](docs/INDICE.md) |
+| otros | NVGGL (el OpenGL de NVIDIA en las apps), Vulkan para apps (`libnvg_vkapps` + redirección de MoltenVK), NVGVideo (Vulkan Video), CUDA (`native/cuda`), puente MetalFX→NGX/DLSS, audio HDMI/DP (en macOS 26, con VoodooHDA), selección de GPU | `gl/`, `native/`, `metal/video`, `metal/core`, `kernel/audio`, `kernel/gpusel` | [docs/INDICE.md](docs/INDICE.md) |
 
 Camino de un fotograma:
 

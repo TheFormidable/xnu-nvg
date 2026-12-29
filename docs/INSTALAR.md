@@ -5,7 +5,7 @@
 
 ## 1. Qué necesitas
 
-- macOS Sequoia **15.8.3 (24H241)**, Intel x86_64.
+- macOS Sequoia **15.8.3 (24H241)** o macOS **26.7.5 (25G450, en prueba)**, Intel x86_64.
 - **Una sola** GeForce RTX 50. Probada solo la RTX 5050, en un Ryzen 5 5500 con un monitor 1080p por HDMI.
 - En la BIOS, si el equipo arranca sin Metal, prueba a desactivar *Resizable BAR* (visto una vez en macOS 26; causa sin demostrar).
 - OpenCore en una **USB externa**, con Lilu. El instalador escribe en esa USB, no en el disco interno.
@@ -36,7 +36,7 @@ tras un fallo de la GPU. Sin terminal: `XNVG_ACEPTO=si`. HiDPI no está testeado
 
 Reinicia desde el menú Apple, pulsa **F12** y elige la USB. No apagues a la fuerza mientras instala.
 
-**macOS 26:** este paquete es para Sequoia 24H241. El soporte de 26.7.5 es un candidato sin publicar (acelera en el Mac de referencia); no actualices para instalar.
+**macOS 26.7.5:** el instalador lo admite, pero allí el driver solo se ha instalado con `tools/reinicio.sh` en el Mac de referencia; no actualices para instalar.
 
 ## 4. Comprobar
 
