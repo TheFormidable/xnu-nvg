@@ -47,6 +47,7 @@ rm -rf "$T"; mkdir -p "$T"
 cp -cRp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$S/hda" "$T/"
 [ -z "$VT" ] || cp -Rp "$S/vtplugin" "$T/"
 cp "$S/DRIVER" "$S/FIRMA" "$T/"
+git rev-parse HEAD > "$T/COMMIT"   # what was built: "instalar" records it and "xnvg cuda" fetches it
 # check the package against the OpenCore that will load it
 D=$(diskutil list external physical | awk '/EFI|NO NAME/{print $NF; exit}'); [ -n "$D" ] || die "no veo la USB de OpenCore"
 diskutil mount "$D" >/dev/null || die "no monta la USB"

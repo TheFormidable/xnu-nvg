@@ -25,7 +25,8 @@ mk ioreg 'for g in ${FAKE_GPUS-832d0000}; do printf "+-o GFX@0  <class IOPCIDevi
 printf "+-o HDA@0  <class IOPCIDevice>\n      \"vendor-id\" = <de100000>\n      \"device-id\" = <be220000>\n      \"class-code\" = <00030400>\n"'
 mk diskutil 'case "$1" in list) echo "   1:  EFI EFI  200 MB  disk2s1";; info) echo "   Mount Point:  '"$V"'"; echo "   Protocol:  ${FAKE_PROTO:-USB}";; esac'
 mk PlistBuddy 'case "$2" in *NVRAM:Delete*) echo "${FAKE_DEL-boot-args}";; *) echo "  BundlePath = ${FAKE_KADD-Lilu.kext}";; esac'
-comp() { PATH=$F:/usr/bin:/bin XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; eval "$(sed -n "/^usb_efi() {/,/^}/p;/^interno_efi() {/,/^}/p;/^efi_oc() /p;/^marcar_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p" "$0")"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
+# bash 3.2 (macOS) brace-expands a sed address nested in "$(...)": the functions go to a variable first
+comp() { PATH=$F:/usr/bin:/bin XNVG_PLISTBUDDY=$F/PlistBuddy bash -c 'die() { echo "$*"; exit 1; }; R= N=; f=$(sed -n "/^usb_efi() {/,/^}/p;/^interno_efi() {/,/^}/p;/^efi_oc() /p;/^marcar_efi() {/,/^}/p;/^nvidia_gpus() {/,/^}/p;/^compatible() {/,/^}/p" "$0"); eval "$f"; compatible usb && echo SI' "$X/tools/xnvg" 2>&1; }
 out=$(comp); chk "compatible: RTX 5050" "^SI$"
 out=$(FAKE_BUILD=25A1 comp); chk "rechaza otro macOS" "vale 26.7.5 (25G450)"
 out=$(FAKE_BUILD=25G450 comp); chk "compatible: macOS 26.7.5" "^SI$"
@@ -34,8 +35,8 @@ out=$(FAKE_GPUS=841f0000 comp); chk "rechaza GPU no RTX 50" "0x1f84: solo se adm
 out=$(FAKE_GPUS= comp); chk "rechaza sin NVIDIA" "no hay ninguna tarjeta"
 out=$(FAKE_GPUS="832d0000 852b0000" comp); chk "rechaza dos GPU" "hay 2 tarjetas"
 out=$(FAKE_PROTO=SATA comp); chk "OpenCore en disco interno se admite" "^SI$"
-out=$(PATH=$F:/usr/bin:/bin bash -c 'eval "$(sed -n "/^marcar_efi() {/,/^}/p" "$0")"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "USB: no marca interno" "^I=no$"
-out=$(FAKE_PROTO=SATA PATH=$F:/usr/bin:/bin bash -c 'eval "$(sed -n "/^marcar_efi() {/,/^}/p" "$0")"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "disco: marca interno" "^I=1$"
+out=$(PATH=$F:/usr/bin:/bin bash -c 'f=$(sed -n "/^marcar_efi() {/,/^}/p" "$0"); eval "$f"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "USB: no marca interno" "^I=no$"
+out=$(FAKE_PROTO=SATA PATH=$F:/usr/bin:/bin bash -c 'f=$(sed -n "/^marcar_efi() {/,/^}/p" "$0"); eval "$f"; marcar_efi /x; echo "I=${NVG_K1_INTERNO:-no}"' "$X/tools/xnvg"); chk "disco: marca interno" "^I=1$"
 out=$(FAKE_DEL=csr-active-config comp); chk "rechaza sin NVRAM Delete" "NVRAM > Delete"
 out=$(FAKE_KADD=Otro.kext comp); chk "rechaza sin Lilu" "falta Lilu"
 
@@ -43,10 +44,10 @@ out=$(FAKE_KADD=Otro.kext comp); chk "rechaza sin Lilu" "falta Lilu"
 C=$T/cu; mkdir -p "$C/pkg" "$C/home"; echo abc123 > "$C/pkg/COMMIT"
 mk xcrun 'exit ${FAKE_NOCLT:-0}'; mk xcode-select 'echo CLT'; mk df 'printf "h\nd 1 1 ${FAKE_FREE:-100}\n"'
 mk git 'echo "git $*" >> '"$C"'/log; case "$1 $2" in "init -q") mkdir -p "$3/.git" "$3/tools"; printf "#!/bin/sh\necho setup \$* \$NVG_TOOLKIT_NO_EXTRAS >> '"$C"'/log\n" > "$3/tools/xnvg-cuda"; chmod +x "$3/tools/xnvg-cuda";; esac'
-cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/home/.xnvg-licencias" "$C/log"; PATH=$F:/usr/bin:/bin XNVG_LIBDIR=$C/lib X=$C/pkg H=$C/home S=$C/state XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; eval "$(sed -n "/^cuda() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p;/^LIBL=/p;/^CUDA_LIBS=/p;/^enlazar_cuda() {/,/^}/p" "$0" | sed "s#home=\$(eval echo \"~\$CU\")#home=\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#")"; cuda' "$X/tools/xnvg" 2>&1; }
+cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/home/.xnvg-licencias" "$C/log"; PATH=$F:/usr/bin:/bin XNVG_LIBDIR=$C/lib X=$C/pkg H=$C/home S=$C/state XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; f=$(sed -n "/^cuda() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p;/^LIBL=/p;/^CUDA_LIBS=/p;/^enlazar_cuda() {/,/^}/p" "$0" | sed "s#home=\$(eval echo \"~\$CU\")#home=\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#"); eval "$f"; cuda' "$X/tools/xnvg" 2>&1; }
 out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup completo, con extras" "^setup setup *$"
 E=$C/enl; mkdir -p "$E/xnu-nvg/build" "$E/lib"; : > "$E/xnu-nvg/build/libcuda.dylib"; ln -s /otro/libz.dylib "$E/lib/libz.so.1"
-XNVG_LIBDIR=$E/lib bash -c 'eval "$(sed -n "/^LIBL=/p;/^CUDA_LIBS=/p;/^enlazar_cuda() {/,/^}/p;/^desenlazar_cuda() {/,/^}/p" "$0")"; enlazar_cuda "$1" && [ -L "$LIBL/libcuda.so.1" ] && desenlazar_cuda && [ ! -L "$LIBL/libcuda.so.1" ] && [ -L "$LIBL/libz.so.1" ]' "$X/tools/xnvg" "$E/xnu-nvg/build" && echo "PASS cuda: enlaza y quita solo lo suyo" || { echo "FAIL cuda: enlaces"; fail=1; }
+XNVG_LIBDIR=$E/lib bash -c 'f=$(sed -n "/^LIBL=/p;/^CUDA_LIBS=/p;/^enlazar_cuda() {/,/^}/p;/^desenlazar_cuda() {/,/^}/p" "$0"); eval "$f"; enlazar_cuda "$1" && [ -L "$LIBL/libcuda.so.1" ] && desenlazar_cuda && [ ! -L "$LIBL/libcuda.so.1" ] && [ -L "$LIBL/libz.so.1" ]' "$X/tools/xnvg" "$E/xnu-nvg/build" && echo "PASS cuda: enlaza y quita solo lo suyo" || { echo "FAIL cuda: enlaces"; fail=1; }
 out=$(FAKE_NOCLT=1 cu); chk "cuda: sin Command Line Tools avisa" "faltan las Command Line Tools"
 out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 20 GB"
 out=$(ACEPTO= cu </dev/null); chk "licencias: sin aceptar no se baja nada" "Faltan por aceptar"
