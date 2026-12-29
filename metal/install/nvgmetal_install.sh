@@ -40,7 +40,8 @@ own() {   # root:wheel, nobody else may write (what a GPU bundle loaded into Win
   chmod -R u+rwX,go+rX,go-w "$1"
 }
 copy_tree() {   # copy a bundle keeping its signature (ditto keeps extended attributes and modes)
-  if [ -n "$ROOT" ]; then cp -R "$1" "$2"; else ditto --clone "$1" "$2"; fi
+  if [ -n "$ROOT" ]; then cp -R "$1" "$2"
+  else ditto --clone "$1" "$2" || { rm -rf "$2"; ditto "$1" "$2"; }; fi   # 29-dic: a restricted backup refuses the clone
 }
 same_tree() { [ "$(nvgb_tree "$1")" = "$(nvgb_tree "$2")" ]; }
 frontal_sha() { [ -f "$1/Contents/MacOS/NVGMetal" ] && nvgb_sha "$1/Contents/MacOS/NVGMetal" | cut -c1-16 || echo none; }
