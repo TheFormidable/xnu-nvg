@@ -22,8 +22,9 @@
 - `tools/grafo.sh affected <símbolo>`: qué puede romperse si se cambia.
 - `tools/grafo.sh path <A> <B>`: cómo se conectan dos piezas.
 - `tools/grafo.sh query "palabras clave"`: busca por nombres, no entiende frases.
+- `tools/grafo.sh muertas`: documentos que citan archivos, ramas o funciones que ya no existen (candidatas; confirmar).
 
-Es un índice, no una copia: no guarda historia, decisiones ni resultados de pruebas, y no lee sombreadores GLSL (`.comp`, `.frag`, `.vert`), `.glvc` ni `.ll`. Las aristas `INFERRED` hay que confirmarlas en el código.
+Es un índice, no una copia: no guarda historia, decisiones ni resultados de pruebas, y no lee sombreadores GLSL (`.comp`, `.frag`, `.vert`), `.glvc` ni `.ll`. Al construirlo se quitan las llamadas deducidas imposibles (`tools/grafo_limpia.py`); el resto de aristas `INFERRED` hay que confirmarlas en el código.
 
 ## Compilar
 
