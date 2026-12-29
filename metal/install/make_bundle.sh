@@ -69,7 +69,9 @@ for m in "$RT"/nvg-optional-*.manifest; do
   if [ -f "$m" ]; then cp -L "$m" "$DST/Contents/MacOS/"; fi
 done
 mkdir -p "$DST/Contents/vendor-local"
-cp -RL "$VEND" "$DST/Contents/vendor-local/$drv"
+# on the Mac an APFS clone: the same files as vendor-local, no extra disk (copy-on-write); 4.6 GB per build otherwise
+if [ "$(uname -s)" = Darwin ]; then cp -cRL "$VEND" "$DST/Contents/vendor-local/$drv"
+else cp -RL "$VEND" "$DST/Contents/vendor-local/$drv"; fi
 # NVG_VENDOR_LIKE=DIR: pack only the vendor files DIR also has (another package's copy), leaving out whatever else
 # was put into vendor-local, e.g. CUDA toolkit libraries of another job (23-dic: 5 GB of them got into a bundle).
 # native/build_inproc.sh honors it too and writes no optional manifest for them.

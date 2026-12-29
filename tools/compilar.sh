@@ -62,7 +62,7 @@ K=$(one "$OUT/kernel/nvgframebuffer" NVGFramebuffer.kext); [ -n "$K" ] || { echo
 cp -R "$K" "$T/nvgfb/"
 B=$OUT/metal/install/NVGMetal.bundle   # packed by make_bundle.sh (ELF closure inside); the bare frontal is not installable
 [ -d "$B" ] || { echo "COMPILAR FAIL: sin $B (mira nvgmetal-package en $OUT/build-summary.txt)"; exit 1; }
-cp -R "$B" "$T/nvgmetal/"
+cp -cR "$B" "$T/nvgmetal/"   # APFS clone: no second copy of the 4.7 GB on disk
 G=gl/gld/nvggl/build   # where build_nvggl_macos.sh writes
 cp -R "$G/NVGGL.bundle" "$T/nvggl/"; cp "$G/libnvggl_nv.dylib" "$G/nvggl_publish" "$T/nvggl/"
 cp -R build/vtplugin/NVGVideoDecoder.bundle "$T/vtplugin/"

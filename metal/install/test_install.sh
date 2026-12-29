@@ -144,7 +144,7 @@ bad claims 'printf "FAMILY_MAC2 # yes\n" > "$X/Contents/Resources/probe-claims.t
 ok "good bundle passes" 'nvgb_verify "$B1" > /dev/null'
 
 # ---- install, restore, uninstall under a scratch root -----------------------------------------------------------
-export NVGMETAL_INSTALL_TEST_ROOT=$T/root
+export NVGMETAL_INSTALL_TEST_ROOT=$T/root NVGMETAL_BACKUPS_KEEP=99   # pruning has its own checks at the end
 I=$here/nvgmetal_install.sh
 TG=$T/root/Library/GPUBundles/NVGMetal.bundle
 BKD="$T/root/Library/Application Support/xnu-nvg/nvgmetal-backups"
@@ -187,6 +187,16 @@ rm -rf "$T/arm"; cp -R "$BV" "$T/arm"; sed -i 's/^ARCH x86_64/ARCH arm64/; s/^SY
 out=$("$I" ws "$T/arm") && rc=0 || rc=$?; ok "ws: wrong class and arch" '[ $rc -ne 0 ] && [[ $out == *"does not define _OBJC_CLASS_\$_NVGMTLDevice"* && $out == *"arch '"'"'arm64'"'"'"* ]]'
 out=$("$I" restore) ; ok "restore back to v2 after the validation install" '[ "$(v)" = v2 ] && [ ! -e "$TG/Contents/Resources/probe-claims.txt" ]'
 ok "nothing was deleted: every backup still there" '[ $(ls -d "$BKD"/*/ | wc -l) -ge 6 ]'
+
+# ---- only the newest 3 backups are kept ------------------------------------------------------------------------------
+unset NVGMETAL_BACKUPS_KEEP
+n=$(ls -d "$BKD"/*/ | wc -l)
+out=$("$I" install "$B2"); ok "the same bundle again: no new backup" '[[ $out == *"already installed"* ]] && [ $(ls -d "$BKD"/*/ | wc -l) -eq $n ]'
+out=$("$I" install "$B1"); ok "install keeps 3 backups" '[ $(ls -d "$BKD"/*/ | wc -l) -eq 3 ] && [ -d "$(cat "$BKD/LAST")/NVGMetal.bundle" ]'
+out=$("$I" restore); ok "restore after pruning -> v2" '[ "$(v)" = v2 ] && nvgb_verify "$TG" > /dev/null'
+ok "restore deletes nothing" '[ $(ls -d "$BKD"/*/ | wc -l) -eq 4 ]'
+out=$("$I" uninstall); ok "uninstall keeps 3 backups" '[ $(ls -d "$BKD"/*/ | wc -l) -eq 3 ]'
+out=$("$(cat "$BKD/LAST")/restore.sh"); ok "the newest backup still restores" '[ "$(v)" = v2 ]'
 
 echo "test_install: $pass checks, $fail failures"
 [ $fail -eq 0 ] && echo "NVGMETAL_INSTALL_TEST PASS" || { echo "NVGMETAL_INSTALL_TEST FAIL"; exit 1; }

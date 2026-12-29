@@ -44,7 +44,7 @@ XNVG_SIN_PAQUETE=1 bash tools/compilar.sh $N
 vl() { (cd "$1/nvgmetal/NVGMetal.bundle/Contents/vendor-local" && find . -type f | LC_ALL=C sort); }
 diff <({ vl "$BASE"; for f in $ADD; do printf './%s/%s\n./%s/%s.nvgx\n' "$DRV" "$f" "$DRV" "$f"; done; } | LC_ALL=C sort -u) <(vl "$S") || die "NVGMetal.bundle no lleva los mismos ficheros de NVIDIA que $BN (arriba)"
 rm -rf "$T"; mkdir -p "$T"
-cp -Rp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$S/hda" "$T/"
+cp -cRp "$S/nvgrm" "$S/nvgdisplay" "$S/nvga" "$S/nvgfb" "$S/nvgmetal" "$S/nvggl" "$S/hda" "$T/"
 [ -z "$VT" ] || cp -Rp "$S/vtplugin" "$T/"
 cp "$S/DRIVER" "$S/FIRMA" "$T/"
 # check the package against the OpenCore that will load it

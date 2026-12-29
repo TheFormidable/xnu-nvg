@@ -36,7 +36,7 @@ R=$HOME/xnu-nvg-motores/xnu-nvg
 reposo_ok() { grep -aq CUDA_DISABLE_PERF_BOOST "$R/build/libnvg_vulkan.dylib" 2>/dev/null; }
 if [ ! -e "$R/build/libcuda.dylib" ]; then echo "  SKIP: CUDA no está preparado (tools/xnvg cuda lo instala ya con el modo reposo)"
 elif reposo_ok; then echo "  ya lo lleva"
-elif B=$R.build-antes-$(date +%Y%m%d-%H%M%S); cp -Rp "$R/build" "$B"; then
+elif B=$R.build-antes-$(date +%Y%m%d-%H%M%S); cp -cRp "$R/build" "$B"; then
   # NVG_BUILD_ONLY: the runtime's own NVML test dies on this Mac (SIGILL) and would stop the build half way
   if NVG_BUILD_ONLY=1 NVG_CUDA_REBUILD=1 bash "$X/tools/xnvg" cuda > "$O/cuda-prep.log" 2>&1 && reposo_ok; then
     echo "  hecho: cierra y vuelve a abrir tus motores de IA"

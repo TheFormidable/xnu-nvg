@@ -69,7 +69,8 @@ Vuelta atrás si WindowServer sale en negro: `sudo nvga_ctl metal off` (quita la
 
 ## El camino de vuelta
 
-- **Nada se borra.** Lo que sale de `/Library/GPUBundles` va a
+- **Se guardan las 3 últimas copias** (`NVGMETAL_BACKUPS_KEEP`): `install` y `uninstall` borran las anteriores, que
+  pesan 4,7 GB cada una. `restore` no borra nada, y reinstalar el mismo bundle no crea copia. Lo que sale de `/Library/GPUBundles` va a
   `/Library/Application Support/xnu-nvg/nvgmetal-backups/<hora UTC>/`. Cada copia lleva:
   - `state` (`bundle` o `absent`);
   - el bundle que había;
@@ -104,7 +105,7 @@ Cubre:
 - `uninstall`;
 - el `restore.sh` de una copia;
 - un bundle roto rechazado sin cambios;
-- que el bundle de la referencia queda intacto y que no se borra ninguna copia;
+- que el bundle de la referencia queda intacto y que solo quedan las 3 últimas copias;
 - D7: layouts en Resources y su rechazo, variante de validación (ids, claim desconocido u OFF rechazado), `ws` sin
   publicar (READY), publicado (PASS), plugin de la referencia publicado, clase y arquitectura equivocadas (FAIL), y restore de la
   variante.

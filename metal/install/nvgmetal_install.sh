@@ -1,8 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
 # NVGMetal package 8: put a self-contained NVGMetal.bundle (make_bundle.sh) in /Library/GPUBundles, take it away, and
-# put back what was there before. Every change is undoable: nothing is deleted, what leaves /Library/GPUBundles goes to a
-# backup folder that carries its own restore.sh.
+# put back what was there before. What leaves /Library/GPUBundles goes to a backup folder that carries its own
+# restore.sh. install and uninstall keep the newest 3 backups (NVGMETAL_BACKUPS_KEEP) and delete the older ones: each
+# holds a 4.7 GB bundle.
 #
 #   metal/install/nvgmetal_install.sh check BUNDLE        no root: is BUNDLE installable, and what would install do
 #   sudo metal/install/nvgmetal_install.sh install BUNDLE  BUNDLE -> /Library/GPUBundles/NVGMetal.bundle
@@ -39,7 +40,7 @@ own() {   # root:wheel, nobody else may write (what a GPU bundle loaded into Win
   chmod -R u+rwX,go+rX,go-w "$1"
 }
 copy_tree() {   # copy a bundle keeping its signature (ditto keeps extended attributes and modes)
-  if [ -n "$ROOT" ]; then cp -R "$1" "$2"; else ditto "$1" "$2"; fi
+  if [ -n "$ROOT" ]; then cp -R "$1" "$2"; else ditto --clone "$1" "$2"; fi
 }
 same_tree() { [ "$(nvgb_tree "$1")" = "$(nvgb_tree "$2")" ]; }
 frontal_sha() { [ -f "$1/Contents/MacOS/NVGMetal" ] && nvgb_sha "$1/Contents/MacOS/NVGMetal" | cut -c1-16 || echo none; }
@@ -65,6 +66,15 @@ save_current() {
   if [ -e "$TARGET" ]; then mv "$TARGET" "$b/NVGMetal.bundle"; echo bundle > "$b/state"
   else echo absent > "$b/state"; fi
   echo "$b" > "$BK/LAST"
+}
+# delete the backups older than the newest KEEP (their names are UTC times, so they sort by age)
+KEEP=${NVGMETAL_BACKUPS_KEEP:-3}
+prune_backups() {
+  local d
+  [ -d "$BK" ] || return 0
+  case $KEEP in ''|*[!0-9]*|0) return 0 ;; esac
+  for d in "$BK"/20*Z*/; do if [ -f "${d}state" ]; then echo "${d%/}"; fi; done | LC_ALL=C sort -r | tail -n +$((KEEP + 1)) |
+    while IFS= read -r d; do rm -rf "$d"; done
 }
 # put staged bundle s in place; on failure put back what backup b holds
 swap_in() {
@@ -149,9 +159,14 @@ install)
   probs=$(nvgb_verify "$B") || { echo "$probs"; echo "NVGMETAL_INSTALL FAIL $B does not check out; nothing changed"; exit 1; }
   mkdir -p "$GPUB" "$BK"
   s=$(stage "$B")
+  # the same bundle again (a retried install): no new backup, so the way back to what was there stays
+  if [ -d "$TARGET" ] && same_tree "$s" "$TARGET" && nvgb_verify "$TARGET" > /dev/null; then
+    rm -rf "$s"; echo "NVGMETAL_INSTALL PASS $TARGET frontal $(frontal_sha "$TARGET") already installed; nothing changed"; exit 0
+  fi
   b=$(new_backup)
   save_current "$b"
   swap_in "$s" "$b"
+  prune_backups
   echo "NVGMETAL_INSTALL PASS $TARGET frontal $(frontal_sha "$TARGET"); before: $(cat "$b/state"); undo: sudo \"$b/restore.sh\""
   ;;
 uninstall)
@@ -160,6 +175,7 @@ uninstall)
   mkdir -p "$BK"
   b=$(new_backup)
   save_current "$b"
+  prune_backups
   echo "NVGMETAL_UNINSTALL PASS $TARGET removed (kept in $b); undo: sudo \"$b/restore.sh\""
   ;;
 restore)
