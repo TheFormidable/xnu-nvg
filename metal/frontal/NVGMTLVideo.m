@@ -10,6 +10,10 @@
  * no Metal device, so NVGMTLVideoStart never runs there: it registers when the bundle is loaded (as the reference driver does
  * in that one process). Its sandbox opens NVGAccelerator and the RM test client and the runtime loads (VT-INTEGRACION.md, K1
  * 12-dic). Off there alone: boot-arg nvgvtxpc=0.
+ * VTEncoderXPCService (encodes for replayd's screen recording and others) maps this bundle only when VideoToolbox looks up an
+ * encoder that has an IORegistry dependency (measured 29-Dec: an HEVC session does, through VTCopyRenderIDArrayForIORegistryKey
+ * and MTLCopyAllDevices; an H.264 session does not). Then the encoders alone are registered there, for the sessions that
+ * follow. H.264 recording stays on Apple's software encoder: this does not reach it. Same boot-arg nvgvtxpc=0.
  * Off: NVGMETAL_VIDEO=0 in the environment, or boot-arg nvgavideo=0 (NVGA then publishes no NVGVideoDecode). */
 #import "NVGMTLInternal.h"
 #import <IOKit/IOKitLib.h>
@@ -26,10 +30,9 @@ static void register_decoder(void)
         if (!dladdr((const void *)register_decoder, &me) || !me.dli_fname) return;
         NSString *p = [[@(me.dli_fname) stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"NVGVideoDecoder"];
         void *h = dlopen(p.fileSystemRepresentation, RTLD_NOW | RTLD_LOCAL);
-        int32_t (*reg)(void) = h ? (int32_t (*)(void))dlsym(h, "NVGVideoDecoder_Register") : NULL;
-        if (!reg) { NVGMTLLog("video: no decoder in %s: %s", getprogname(), dlerror()); return; }
-        int32_t e = reg();
-        NVGMTLLog("video: H.264/HEVC decoder registered in %s: %d", getprogname(), e);
+        if (!h) { NVGMTLLog("video: no decoder in %s: %s", getprogname(), dlerror()); return; }
+        int32_t (*reg)(void) = strncmp(getprogname(), "VTEncoderXPCService", 19) ? (int32_t (*)(void))dlsym(h, "NVGVideoDecoder_Register") : NULL;
+        if (reg) NVGMTLLog("video: H.264/HEVC decoder registered in %s: %d", getprogname(), reg());
         /* V1: the encoders (H.264/HEVC/AV1) live in the same library; not in the decode service, which never encodes */
         int32_t (*enc)(void) = strncmp(getprogname(), "VTDecoderXPCService", 19) ? (int32_t (*)(void))dlsym(h, "NVGVideoEncoder_Register") : NULL;
         if (enc) NVGMTLLog("video: encoders registered in %s: %d", getprogname(), enc());
@@ -78,18 +81,18 @@ static BOOL boot_arg_off(const char *name)
     return NO;
 }
 
-/* VTDecoderXPCService: registered at load, off the loader's thread (the registration dlopens the decoder) and not on a utility
+/* VTDecoderXPCService and VTEncoderXPCService: registered at load, off the loader's thread (the registration dlopens the decoder) and not on a utility
  * queue (a session opened while the machine is busy would find no hardware decoder and keep the software one). */
-__attribute__((constructor)) static void video_in_decode_service(void)
+__attribute__((constructor)) static void video_in_codec_service(void)
 {
-    if (strncmp(getprogname(), "VTDecoderXPCService", 19)) return;
+    if (strncmp(getprogname(), "VTDecoderXPCService", 19) && strncmp(getprogname(), "VTEncoderXPCService", 19)) return;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        if (boot_arg_off("nvgvtxpc")) { NVGMTLLog("video: nvgvtxpc=0, no decoder in %s", getprogname()); return; }
+        if (boot_arg_off("nvgvtxpc")) { NVGMTLLog("video: nvgvtxpc=0, no codecs in %s", getprogname()); return; }
         io_service_t acc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
         BOOL yes = acc && video_published(acc);
         if (acc) IOObjectRelease(acc);
-        if (!yes) { NVGMTLLog("video: NVGAccelerator does not publish NVGVideoDecode, no decoder in %s", getprogname()); return; }
-        NVGMTLLog("video: decode service %d, registering the decoder at load", getpid());
+        if (!yes) { NVGMTLLog("video: NVGAccelerator does not publish NVGVideoDecode, no codecs in %s", getprogname()); return; }
+        NVGMTLLog("video: codec service %s %d, registering at load", getprogname(), getpid());
         watch_videotoolbox();
     });
 }
