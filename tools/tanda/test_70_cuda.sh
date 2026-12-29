@@ -118,6 +118,11 @@ linea 'CHECK FAIL CUDA vk-memory - memory REFUSED cuImportExternalMemory = 999 (
 caso 25dic 1; ed 's#(\|CUDA_DYLIB_IPC) PASS .*#\1 FAIL importer status 1#; s#(CUDA_DYLIB_IPC importer) PASS.*#\1 REFUSED cuIpcOpenMemHandle = 1#' programas.txt; run
 linea 'CHECK FAIL CUDA dylib-ipc - CUDA_DYLIB_IPC importer REFUSED cuIpcOpenMemHandle = 1' "an import refused in the other process"
 
+# Managed memory whose words are right but came late. On macOS 26.7.5 (28-dic-2026) the first write to a new page of it
+# waited 0.4 s while macOS looked for 2 MiB in a row, and the batch said PASS.
+caso 25dic-r28 0; ed 's#(CUDA_MEM managed PASS words 1024/1024) in .*#\1 in 442.4 ms#' probe.log; run
+linea 'CHECK FAIL CUDA mem-managed - words 1024/1024 in 442.4 ms: más de 100 ms para una página' "managed memory that took long"
+
 # OptiX's denoiser refused: OptiX's own reason, from its log callback, goes with the probe's line. On reinicio28 the
 # checkout that ran the batch had no nvoptix.bin (the denoiser's weights) in its driver directory.
 PESOS='Unable to load denoiser weights: Could not open optix denoiser weights file /usr/share/nvidia/nvoptix.bin'

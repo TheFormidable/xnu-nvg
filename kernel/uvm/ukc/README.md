@@ -38,6 +38,8 @@ El archivo NVIDIA `uvm_perf_dynamic_threshold.c` de 620.85.02 necesita `div64_u6
   por página. `virt_to_page`, `pfn_to_page` y `vmalloc_to_page` responden desde dos árboles rojo-negro de las
   asignaciones vivas, y dan NULL para la memoria que no salió de ukc. En contexto atómico no se crea memoria cableada:
   la petición falla, como un `GFP_ATOMIC` agotado. El último `put_page` en contexto atómico libera desde un work item.
+  Una petición con `__GFP_NORETRY` de más de 64 KiB falla sin preguntar a XNU, que para contestar recorrería toda la
+  memoria del Mac (0,4-0,5 s con 32 GB): `nvidia-uvm` pide así los 2 MiB de cada bloque y sigue con trozos de 64 KiB.
 - **DMA.** Solo mapea un `struct device` que envuelve el dispositivo de NVGRM (`ukc_pci_dev_wrap`), a través de
   `nvxnu_kpi_dma_map`. Es la misma vista IOMMU/DART que usa el RM. Un mapeo es un solo tramo de bus contiguo: si el
   mapeador no lo da, o queda fuera de la máscara DMA, devuelve `DMA_MAPPING_ERROR`. `dma_to_phys` responde desde la

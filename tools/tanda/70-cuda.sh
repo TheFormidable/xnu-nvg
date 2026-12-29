@@ -62,6 +62,9 @@ done
 for m in info memset pinned managed; do
   case "$m,$OPT" in managed,*cumanaged*) ;; managed,*) continue;; esac
   l=$(g "RT_PROBE CUDA_MEM $m ")
+  # managed: one page of right words is a failure too when it comes late. It is 1-25 ms; 442 on macOS 26.7.5
+  # (28-dic-2026), the time macOS takes to look for the 2 MiB in a row that nvidia-uvm asked for (ukc_page.c).
+  case "$l" in *"CUDA_MEM managed PASS"*" in "*) t=${l##* in }; [ "${t%%.*}" -le 100 ] || l="RT_PROBE CUDA_MEM ${l#*managed PASS }: más de 100 ms para una página";; esac
   case "$l" in *"CUDA_MEM $m PASS"*) c PASS "mem-$m" "${l#RT_PROBE CUDA_MEM $m PASS }";; "") c FAIL "mem-$m" "sin línea CUDA_MEM $m";; *) c FAIL "mem-$m" "${l#RT_PROBE CUDA_MEM }";; esac
 done
 case $PH in *a*)
