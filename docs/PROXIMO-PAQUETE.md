@@ -19,7 +19,7 @@ Base instalada: `cand10` (`df2e75b2`, macOS 26.7.5). Lo abierto está en [PENDIE
 
 Arrancó sano desde la USB a las 19:54: compute 63/63, render 322/322, caps 136/136, args 28/28, 0 Xid, 0 `present stall`, audio y 1080p99. CUDA y los motores de IA, sin probar en este arranque.
 
-Antes hubo tres pánicos «nvme: Command timeout» a los 75 s (SSD del sistema, con USB y desde disco). Se arrancó con el TRIM de arranque apagado (`SetApfsTrimTimeout=0`, en la USB y en el disco) y sin `captura`: como se quitaron las dos cosas a la vez, **no se sabe cuál fallaba**. `captura` se prueba aparte. Vuelta a `cand10`: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand11 cand10 vuelta hdr`. Si el Mac no se puede manejar: `tools/rescate.sh` (sin probar en el Mac).
+Antes hubo tres pánicos «nvme: Command timeout» a los 75 s (SSD del sistema, con USB y desde disco). Se arrancó con el TRIM de arranque apagado (`SetApfsTrimTimeout=0`, en la USB y en el disco) y sin `captura`: como se quitaron las dos cosas a la vez, **no se sabe cuál fallaba**. El 30-dic `cand11` arrancó sano con `captura` sola (474 copias por esa vía, 0 Xid, 0 nvme): `captura` no causó la pantalla negra; queda el TRIM como causa probable, no demostrada. Vuelta a `cand10`: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand11 cand10 vuelta hdr`. Si el Mac no se puede manejar: `tools/rescate.sh` (sin probar en el Mac).
 
 ## Tras arrancar
 
