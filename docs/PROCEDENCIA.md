@@ -13,9 +13,9 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 9 pendientes · B = 1 por verificar · 9 reescritos y revisados.**
+**Contador: C = 8 pendientes · B = 2 por verificar · 9 reescritos y revisados.**
 
-## C, derivado (9)
+## C, derivado (8)
 Lista para quien reescribe: `tools/reescritura/copiados.txt`. El 30-dic los trozos copiados de seis ficheros mixtos
 pasaron a ficheros propios (solo movidos) con su especificación; el resto de esos ficheros solo coincide en firmas y
 estructuras de las API de Apple, y por eso ya no llevan el aviso.
@@ -28,7 +28,6 @@ estructuras de las API de Apple, y por eso ya no llevan el aviso.
 | `tools/install/xnvg-bootguard-ws.sh` | entero | `package/install.sh` |
 | `metal/frontal/NVGMTLTileBindings.inc` | entero | `plugin/NVMTLObjects.m` |
 | `metal/frontal/NVGMTLFrameGenHistory.inc` | entero | `plugin/NVMTLMetalFXDLSS.m` |
-| `kernel/accel/kext/nvga_layout.cpp` | estructura adaptada | `kexts/NVRM/nvrm_layout.h` |
 | `shader/nvvm_graphics/air2nvvm/src/imageblock.cpp` | traducido (LGPL-3.0-or-later) | `translator/` |
 | `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | disposición de carriles (LGPL-3.0-or-later, Anees Iqbal) | `translator/` |
 
@@ -73,3 +72,4 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
 | `shader/nvvm_graphics/air2nvvm/mathlib/curve_rt.c` | 30-dic | [curvas.md](reescritura/curvas.md) | hecha (GPL, 30-dic): solo firma y formato de la tabla (nuestros) |
 | `kernel/display/patches/615-viewport-scaling.patch` (ahora `viewport-scaling.patch`) | 30-dic | [display-615.md](reescritura/display-615.md) | hecha (GPL, 30-dic): coincide el contexto de NVIDIA (MIT) y los nombres obligados |
 | `kernel/accel/kext/nvga_lock_owner.h` | 30-dic | [lock-owner.md](reescritura/lock-owner.md) | pendiente |
+| `kernel/accel/kext/nvga_layout.cpp` | 30-dic | [layout-kext.md](reescritura/layout-kext.md) | pendiente |

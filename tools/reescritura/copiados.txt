@@ -3,7 +3,6 @@ kernel/nvgfb/src/nvgfb_vibrance.inc
 metal/frontal/NVGMTLFrameGenHistory.inc
 metal/frontal/NVGMTLTileBindings.inc
 shader/nvvm_graphics/air2nvvm/src/imageblock.cpp
-kernel/accel/kext/nvga_layout.cpp
 kernel/nvgfb/src/nvgfb_rotsizes.inc
 kernel/nvgfb/src/nvgfb_timing.inc
 tools/install/xnvg-bootguard-ws.sh
