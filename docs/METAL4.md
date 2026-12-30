@@ -83,8 +83,9 @@ Los escaladores DLSS propios (temporal y el de ruido, Ray Reconstruction, valida
 
 ## Falta
 
-1. Probar WindowServer y el escritorio con el paquete instalado.
-2. Validar Frame Generation en la GPU y encenderlo.
+1. Validar Frame Generation en la GPU y encenderlo.
+
+El escritorio con el paquete instalado y Metal 4 encendido funciona desde `cand10`.
 
 ## IA de Metal 4: redes dentro de shaders (27-dic)
 
