@@ -13,24 +13,19 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 16 pendientes · B = 0 por verificar · 5 reescritos y revisados.**
+**Contador: C = 11 pendientes · B = 5 por verificar · 5 reescritos y revisados.**
 
-## C, derivado (16)
+## C, derivado (11)
 Lista para quien reescribe: `tools/reescritura/copiados.txt`.
 
 | Fichero | Qué tiene | Original en la referencia |
 |---|---|---|
-| `metal/shader/curves/curve_math.h` | copia entera | `nvk/curves/` |
-| `metal/shader/curves/curve_float.h` | copia entera | `nvk/curves/` |
-| `metal/shader/curves/curve_model_test.c` | copia entera | `nvk/curves/` |
 | `kernel/display/patches/615-viewport-scaling.patch` | copia entera | `kexts/NVRM/patches/` |
 | `kernel/accel/kext/nvga_lock_owner.h` | adaptado | `kexts/NVRM/accel/nvaccel_lock_owner.h` |
 | `kernel/nvgfb/src/nvgfb_core.c` | una función (L904-918) | `kexts/NVRMFB/fb/nvrm-fb-safety.h` |
 | `kernel/nvgfb/src/nvgfb_modes.inc` | fragmento (tamaños girados) | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
 | `kernel/nvgfb/src/nvgfb_life.inc` | fragmento (rango de timings) | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
 | `tools/install/xnvg-bootguard.sh` | fragmento | `package/install.sh` |
-| `metal/core/nvg_as_curve_boxes.comp` | adaptado | `nvk/curves/curve_aabb.comp` |
-| `shader/nvvm_graphics/air2nvvm/mathlib/curve_rt.c` | usa el código de curvas copiado | `nvk/curves/` |
 | `metal/frontal/NVGMTLTile.m` | método adaptado | `plugin/NVMTLObjects.m` |
 | `metal/frontal/NVGMTLFrameGen.m` | método adaptado | `plugin/NVMTLMetalFXDLSS.m` |
 | `kernel/accel/kext/nvga_layout.cpp` | estructura adaptada | `kexts/NVRM/nvrm_layout.h` |
@@ -71,3 +66,8 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
 | `shader/nvvm_graphics/air2nvvm/fixtures/tile/tile.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |
 | `shader/nvvm_graphics/air2nvvm/fixtures/tile/tile_ms.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |
 | `shader/nvvm_graphics/air2nvvm/fixtures/imageblock/shared.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |
+| `metal/shader/curves/curve_math.h` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
+| `metal/shader/curves/curve_float.h` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
+| `metal/shader/curves/curve_model_test.c` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
+| `metal/core/nvg_as_curve_boxes.comp` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
+| `shader/nvvm_graphics/air2nvvm/mathlib/curve_rt.c` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
