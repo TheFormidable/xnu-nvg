@@ -152,6 +152,8 @@ IOReturn NVGFramebuffer::setDetailedTimings(OSArray *array)
     return kIOReturnSuccess;
 }
 
+#include "nvgfb_rotsizes.inc"
+
 /* CoreDisplay only builds rotated timings for the desktop sizes the display offers: with the axes swapped, give the
  * display nub (IODisplayConnect's child) the native raster as a scale resolution, which CoreDisplay turns; take back
  * only what this driver put there, so a display override's own HiDPI sizes stay. */
@@ -226,35 +228,9 @@ bool NVGFramebuffer::publishRotatedSizes()
         }
     }
     if (!disp) { if (fRotTries == 0) FBLOG("rotation 0x%x: no entry with IODisplayAttributes yet", (unsigned)fXform); return false; }
-    /* The scale-resolutions update below is adapted from the driver of reference (kexts/NVRMFB/fb/nvrm-fb.cpp).
-     * Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
-    const bool want = (fXform & 1u) && w && h;   /* kIOFBSwapAxes */
-    OSObject *ao = disp->copyProperty("IODisplayAttributes");
-    OSDictionary *attrs = OSDynamicCast(OSDictionary, ao);
-    if (!attrs) { if (ao) ao->release(); disp->release(); return false; }
-    const bool have = attrs->getObject("scale-resolutions") != nullptr;
-    if (!want && (!have || !fRotSizesOurs)) { attrs->release(); disp->release(); return true; }
-    OSDictionary *d = OSDictionary::withDictionary(attrs);
-    attrs->release();
-    if (!d) { disp->release(); return false; }
-    if (!want) d->removeObject("scale-resolutions");
-    else {
-        /* entry: width, height, flags, 0, mode flags, big endian (the layout of a display override's scale-resolutions) */
-        const UInt32 e[5] = { OSSwapHostToBigInt32(w), OSSwapHostToBigInt32(h), OSSwapHostToBigInt32(0x3), 0,
-                              OSSwapHostToBigInt32(kDisplayModeValidForMirroringFlag) };
-        OSData *od = OSData::withBytes(e, sizeof e);
-        OSArray *a = od ? OSArray::withObjects((const OSObject **)&od, 1) : nullptr;
-        if (od) od->release();
-        if (!a) { d->release(); disp->release(); return false; }
-        d->setObject("scale-resolutions", a);
-        a->release();
-    }
-    fRotSizesOurs = want;
-    disp->setProperty("IODisplayAttributes", d);
-    d->release();
-    FBLOG("rotation 0x%x: scale-resolutions %s (%ux%u) on %s", (unsigned)fXform, want ? "offered" : "withdrawn", w, h, disp->getName());
+    const bool done = nvgfb_rot_sizes(disp, (unsigned)fXform, w, h, &fRotSizesOurs);
     disp->release();
-    return true;
+    return done;
 }
 
 const char *NVGFramebuffer::getPixelFormats() { static const char f[] = IO32BitDirectPixels "\0"; return f; }

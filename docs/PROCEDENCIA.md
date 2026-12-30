@@ -16,16 +16,18 @@ No se quita el aviso de un derivado solo porque se haya reescrito.
 **Contador: C = 7 pendientes · B = 3 por verificar · 9 reescritos y revisados.**
 
 ## C, derivado (7)
-Lista para quien reescribe: `tools/reescritura/copiados.txt`.
+Lista para quien reescribe: `tools/reescritura/copiados.txt`. El 30-dic los trozos copiados de seis ficheros mixtos
+pasaron a ficheros propios (solo movidos) con su especificación; el resto de esos ficheros solo coincide en firmas y
+estructuras de las API de Apple, y por eso ya no llevan el aviso.
 
 | Fichero | Qué tiene | Original en la referencia |
 |---|---|---|
-| `kernel/nvgfb/src/nvgfb_core.c` | una función (L904-918) | `kexts/NVRMFB/fb/nvrm-fb-safety.h` |
-| `kernel/nvgfb/src/nvgfb_modes.inc` | fragmento (tamaños girados) | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
-| `kernel/nvgfb/src/nvgfb_life.inc` | fragmento (rango de timings) | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
-| `tools/install/xnvg-bootguard.sh` | fragmento | `package/install.sh` |
-| `metal/frontal/NVGMTLTile.m` | método adaptado | `plugin/NVMTLObjects.m` |
-| `metal/frontal/NVGMTLFrameGen.m` | método adaptado | `plugin/NVMTLMetalFXDLSS.m` |
+| `kernel/nvgfb/src/nvgfb_vibrance.inc` | entero (la función) | `kexts/NVRMFB/fb/nvrm-fb-safety.h` |
+| `kernel/nvgfb/src/nvgfb_rotsizes.inc` | entero | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
+| `kernel/nvgfb/src/nvgfb_timing.inc` | entero | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
+| `tools/install/xnvg-bootguard-ws.sh` | entero | `package/install.sh` |
+| `metal/frontal/NVGMTLTileBindings.inc` | entero | `plugin/NVMTLObjects.m` |
+| `metal/frontal/NVGMTLFrameGenHistory.inc` | entero | `plugin/NVMTLMetalFXDLSS.m` |
 | `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | disposición de carriles (LGPL-3.0-or-later, Anees Iqbal) | `translator/` |
 
 ## Solo método, sin texto copiado (no cuentan)

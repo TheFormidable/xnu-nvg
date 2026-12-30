@@ -15,7 +15,7 @@ VER=${2:-$(git -C "$X" describe --tags --always 2>/dev/null || date +%Y%m%d)}
 O=$X/build/paquete; P=$O/xnu-nvg-$VER
 bash "$X/tools/check_paquete.sh" "$D" || { echo "PAQUETE FAIL $D no pasa tools/check_paquete.sh" >&2; exit 1; }
 rm -rf "$P"; mkdir -p "$P"
-FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/nvg-audio.sh tools/install/nvg-hdr-override.sh tools/install/b2_usb.sh tools/install/nvg-compartida.sh tools/install/xnvg-bootguard.sh kernel/k1/k1_usb.sh
+FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/nvg-audio.sh tools/install/nvg-hdr-override.sh tools/install/b2_usb.sh tools/install/nvg-compartida.sh tools/install/xnvg-bootguard.sh tools/install/xnvg-bootguard-ws.sh kernel/k1/k1_usb.sh
   kernel/k1/install_firmware.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh
   metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh metal/install/nvgmetal_safari.sh gl/gld/nvggl/nvggl_install.sh
   tools/check_paquete.sh tools/check_kext_undef.sh tools/nvidia.sh tools/dlss.sh tools/cuda-toolkit.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py docs/NOTAS-v0.1.0.md"

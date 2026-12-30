@@ -1,3 +1,5 @@
+#include "nvgfb_timing.inc"
+
 /* ---- provider ------------------------------------------------------------------------------------------------ */
 
 bool NVGFramebuffer::getTable(IOService *provider)
@@ -259,26 +261,7 @@ void NVGFramebuffer::publishAudio()
         nvgfb_timing_limits(fD, &maxClk, &maxHz);
         IODisplayTimingRangeV1 r;
         bzero(&r, sizeof r);
-        /* Timing range values adapted from the driver of reference (kexts/NVRMFB/fb/nvrm-fb.cpp).
-         * Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
-        r.minPixelClock = 25000000ull; r.maxPixelClock = maxClk ? maxClk : 600000000ull;
-        r.supportedSyncFlags = kIORangeSupportsSeparateSyncs; r.supportedSignalConfigs = kIODigitalSignal;
-        r.minFrameRate = 23; r.maxFrameRate = maxHz ? maxHz : 240; r.minLineRate = 10000; r.maxLineRate = 1000000;
-        r.maxHorizontalTotal = r.maxVerticalTotal = 16384;
-        r.charSizeHorizontalActive = r.charSizeHorizontalBlanking = r.charSizeHorizontalSyncOffset = r.charSizeHorizontalSyncPulse = 1;
-        r.charSizeVerticalActive = r.charSizeVerticalBlanking = r.charSizeVerticalSyncOffset = r.charSizeVerticalSyncPulse = 1;
-        r.charSizeHorizontalBorderLeft = r.charSizeHorizontalBorderRight = r.charSizeVerticalBorderTop = r.charSizeVerticalBorderBottom = 1;
-        r.charSizeHorizontalTotal = r.charSizeVerticalTotal = 1;
-        r.minHorizontalActiveClocks = 320; r.maxHorizontalActiveClocks = 8192;
-        r.maxHorizontalBlankingClocks = r.maxHorizontalSyncOffsetClocks = 8192;
-        r.minHorizontalPulseWidthClocks = 1; r.maxHorizontalPulseWidthClocks = 8192;
-        r.minVerticalActiveClocks = 200; r.maxVerticalActiveClocks = 8192;
-        r.maxVerticalBlankingClocks = r.maxVerticalSyncOffsetClocks = 8192;
-        r.minVerticalPulseWidthClocks = 1; r.maxVerticalPulseWidthClocks = 8192;
-        r.maxNumLinks = 1; r.minLink0PixelClock = 25000; r.maxLink0PixelClock = (UInt32)(r.maxPixelClock / 1000);
-        r.supportedPixelEncoding = kIORangePixelEncodingRGB444; r.supportedBitsPerColorComponent = kIORangeBitsPerColorComponent8;
-        r.supportedColorimetryModes = kIORangeColorimetryNativeRGB | kIORangeColorimetrysRGB;
-        r.supportedDynamicRangeModes = kIORangeDynamicRangeSDR;
+        nvgfb_timing_range(r, maxClk, maxHz);
         /* CoreDisplay only offers HDR with HDR10 in this list. It would also add its own HDR10 copy of the native mode, which
          * takes the only default mark and is not listed (Settings > Displays never loaded): the display override that
          * tools/install/nvg-hdr-override.sh writes (hdr-policy) stops that, and the HDR10 modes are ours (hdrModeBase). */

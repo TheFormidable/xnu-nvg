@@ -41,4 +41,11 @@ $CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/i
 # one thread call of a kind at a time without losing a request (nvgfb_once.h, C-144), pure
 $CC $SAN -std=c11 -Wall -Wextra -Werror -Wshadow -Wconversion -pedantic -I "$X/include" "$X/host/test_once.c" -o "$O/test_once" -lpthread
 "$O/test_once" | tee "$O/test_once.txt"
+# pieces to be rewritten, as black boxes (docs/reescritura/nvgfb_{vibrance,rotsizes,timing}.md)
+$CC $SAN $W "$X/host/test_vibrance.c" -o "$O/test_vibrance"
+"$O/test_vibrance" | tee "$O/test_vibrance.txt"
+for t in rotsizes timing; do
+  ${CXX:-g++} $SAN -std=c++17 -Wall -Wextra -Werror "$X/host/test_$t.cpp" -o "$O/test_$t"
+  "$O/test_$t" | tee "$O/test_$t.txt"
+done
 sh "$X/host/check_console_reserve.sh"   # C-161
