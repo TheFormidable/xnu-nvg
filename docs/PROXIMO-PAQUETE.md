@@ -13,15 +13,11 @@ Base instalada: `cand10` (`df2e75b2`, macOS 26.7.5). Lo abierto está en [PENDIE
 - Apps «Volver atrás» y «Desinstalar»: ahora muestran el fallo en vez de darlo por hecho (`fc9b9001`).
 - NVGMetal: descriptores de textura y demás con sus campos nuevos (`fcc57037`, `c2335ea4`); CI en verde, sin probar en el Mac.
 
-## Instalar
+## cand11: instalado (29-dic)
 
-`cand11` está compilado y sin instalar (29-dic; en el Mac: compute 63/63, render 322/322, sin errores de GPU). Abierto: la máscara reactiva de MetalFX temporal (H3) falla igual que en `cand10`.
+Arrancó sano desde la USB a las 19:54: compute 63/63, render 322/322, caps 136/136, args 28/28, 0 Xid, 0 `present stall`, audio y 1080p99. CUDA y los motores de IA, sin probar en este arranque.
 
-```
-cd ~/xnu-nvg-work/integra-28 && git fetch -q origin claude/nvga-24H241 && git checkout -q --detach 472520ee && tools/reinicio.sh instalar cand11 cand10 hdr captura
-```
-
-Vuelta: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand11 cand10 vuelta hdr`
+Antes hubo tres pánicos «nvme: Command timeout» a los 75 s (SSD del sistema, con USB y desde disco). Se arrancó con el TRIM de arranque apagado (`SetApfsTrimTimeout=0`, en la USB y en el disco) y sin `captura`: como se quitaron las dos cosas a la vez, **no se sabe cuál fallaba**. `captura` se prueba aparte. Vuelta a `cand10`: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand11 cand10 vuelta hdr`. Si el Mac no se puede manejar: `tools/rescate.sh` (sin probar en el Mac).
 
 ## Tras arrancar
 
