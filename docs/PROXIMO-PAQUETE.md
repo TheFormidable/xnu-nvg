@@ -13,6 +13,8 @@ Base instalada: `cand10` (`df2e75b2`, macOS 26.7.5). Lo abierto está en [PENDIE
 - Apps «Volver atrás» y «Desinstalar»: ahora muestran el fallo en vez de darlo por hecho (`fc9b9001`).
 - NVGMetal: descriptores de textura y demás con sus campos nuevos (`fcc57037`, `c2335ea4`); CI en verde, sin probar en el Mac.
 
+- Reescrito lo que venía copiado (30-dic): curvas de RT, escala de pantalla, cerrojo y disposición del kext del acelerador, imageblocks, carriles SIMD, vibrancia, rotación, temporización, guardia de arranque, etapa tile e interpolador. Compila en CI; sin probar en la tarjeta.
+
 ## cand11: instalado (29-dic)
 
 Arrancó sano desde la USB a las 19:54: compute 63/63, render 322/322, caps 136/136, args 28/28, 0 Xid, 0 `present stall`, audio y 1080p99. CUDA y los motores de IA, sin probar en este arranque.
@@ -29,5 +31,12 @@ Antes hubo tres pánicos «nvme: Command timeout» a los 75 s (SSD del sistema, 
 4. Reposo y despertar, Mapas, HDR y menú del Dock.
 5. Con `captura`: `bash tools/tanda/38-acc-captura.sh ~/xnu-nvg-work/captura`; FPS de Minecraft sin grabar y grabando (antes: Vulkan 357→292, OpenGL 142→117); abrir Minecraft desde Terminal y ver «NVIDIA 620.85.02» en el registro.
 6. Todos los motores de IA (`~/Desktop/Motores`) y LocalMaxxer con DeepSeek V4.1 Flash (236 GB en NVMe; pedido por Isaac, 29-dic), grabando las apps en vídeo para la web.
+7. Lo reescrito el 30-dic (cada punto, su especificación en `docs/reescritura/`):
+   - Curvas de RT (`nvgmetal_rt`, `nvgmetal_motion`, `test_rt`; cambian los extremos de las curvas).
+   - Pantalla: `nvgfbhidpi=1` o DSR, vibrancia, rotación y modos.
+   - Kext del acelerador: `ioreg` muestra `nvga-layout` «ok:» y el acelerador engancha.
+   - Traductor: sondas SIMD, los 15 casos de Winograd (matmad) y `mpslanczos`.
+   - Metal: `metal/frontal/tools/nvgmetal_tile.m` y `nvgmetal_mfx.m`.
+   - Guardia de arranque: WindowServer arranca y la guardia queda armada.
 
 En Sequoia no se puede probar nada en este Mac: solo lo que compile y pase en CI.
