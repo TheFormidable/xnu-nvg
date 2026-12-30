@@ -21,8 +21,8 @@ Pasa seis de los tests C del repo enlazados contra Blood y compara con el C orig
 
 - **Kernel: no.** Las funciones aritméticas, enlazadas solas (ELF de Linux), aún piden `_setjmp` y TLS para los traps
   de las funciones exportadas; no sirven tal cual en un kext.
-- **Mac Intel: no verificado.** Blood no se ejecuta en él; para `macos-x64` solo compila desde otro equipo, sin
-  `staticlib` ni CI propia.
+- **Mac Intel:** Blood no se ejecuta en él, pero `mac-bundle.sh` genera en Linux los objetos x86_64 y `run.sh` los enlaza y
+  prueba en el Mac. El 30-dic pasó en macOS 26.7.5 (solo CPU, sin usar el driver).
 - La aritmética de Blood detiene el programa si desborda, incluso en un paso intermedio. En una biblioteca, el trap
   devuelve 0, que en `nvg_heap_round_size` significa «bien». Pasó al portarlo y lo detectó el test del repo.
 - Las cadenas C se leen con `std.Unsafe` y punteros crudos.

@@ -119,7 +119,7 @@ int main(void)
     for (long i = 0; i < 2000000; i++) {
         const uint64_t a = v(), b = v(), c = v(), d = v(), e = v(), g = v(), h = v();
         const int o = r() % 2;
-        char s1[64], s2[64], s3[64];
+        char s1[128], s2[128], s3[128];   /* word() joins up to 5 pieces of 20 */
         const char *x = word(s1), *y = word(s2), *z = word(s3);
         uint64_t q = 1, cq = 1;
         EQ(nvg_heap_round_size(a, &q), c_heap_round_size(a, &cq)); EQ(q, cq);
