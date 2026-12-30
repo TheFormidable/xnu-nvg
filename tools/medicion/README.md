@@ -6,7 +6,7 @@ Escritas para nuestra pila: el driver de NVIDIA (NVML, Vulkan y GL 620.85.02) re
 ~/xnu-nvg/tools/medicion/compilar.sh
 ```
 
-Compila en `~/xnu-nvg-work/medicion/bin`. Para `nvg-gpu` hace falta el `libnvidia-ml.dylib` de `native/cuda/build_cuda_dylib.sh`.
+Compila en `~/xnu-nvg-work/medicion/bin`. Para medirlo todo de una vez (compila y lanza las pruebas de abajo que no piden un juego ni un modelo): `tools/medicion/todo.sh`. Para `nvg-gpu` hace falta el `libnvidia-ml.dylib` de `native/cuda/build_cuda_dylib.sh`.
 
 | Qué mide | Orden |
 |---|---|
