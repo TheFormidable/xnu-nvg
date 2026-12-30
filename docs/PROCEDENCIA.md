@@ -13,16 +13,12 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 1 pendientes · B = 9 por verificar · 9 reescritos y revisados.**
+**Contador: C = 0 pendientes · B = 10 por verificar · 9 reescritos y revisados.**
 
-## C, derivado (1)
-Lista para quien reescribe: `tools/reescritura/copiados.txt`. El 30-dic los trozos copiados de seis ficheros mixtos
-pasaron a ficheros propios (solo movidos) con su especificación; el resto de esos ficheros solo coincide en firmas y
-estructuras de las API de Apple, y por eso ya no llevan el aviso.
-
-| Fichero | Qué tiene | Original en la referencia |
-|---|---|---|
-| `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | disposición de carriles (LGPL-3.0-or-later, Anees Iqbal) | `translator/` |
+## C, derivado (0)
+No queda ninguno. El 30-dic los trozos copiados de seis ficheros mixtos pasaron a ficheros propios (solo movidos) con su
+especificación; el resto de esos ficheros solo coincide en firmas y estructuras de las API de Apple, y por eso ya no
+llevan el aviso.
 
 ## Solo método, sin texto copiado (no cuentan)
 Conservan su nota hasta revisar la traducción: `kernel/xnu/kpi/nvxnu_kpi_iokit.cpp` (publicar "model"),
@@ -73,3 +69,4 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
 | `tools/install/xnvg-bootguard-ws.sh` | 30-dic | [xnvg-bootguard-ws.md](reescritura/xnvg-bootguard-ws.md) | pendiente |
 | `metal/frontal/NVGMTLTileBindings.inc` | 30-dic | [NVGMTLTileBindings.md](reescritura/NVGMTLTileBindings.md) | pendiente |
 | `metal/frontal/NVGMTLFrameGenHistory.inc` | 30-dic | [NVGMTLFrameGenHistory.md](reescritura/NVGMTLFrameGenHistory.md) | pendiente |
+| `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | 30-dic | [lower_simd.md](reescritura/lower_simd.md) | pendiente |
