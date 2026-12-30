@@ -1,28 +1,14 @@
-# Próximo paquete: `cand12` (30-dic-2026)
+# Próximo paquete (30-dic-2026)
 
-Base instalada: `cand11` (`fc9b9001`, macOS 26.7.5). `cand12` (`ccff3ed8`) está compilado en `~/xnu-nvg-work/integra-28/build/cand12-usb`, **sin instalar**. Lo abierto está en [PENDIENTES.md](PENDIENTES.md).
+Base instalada: `cand12` (`ccff3ed8`, macOS 26.7.5). Lo abierto está en [PENDIENTES.md](PENDIENTES.md). Aún no entra nada nuevo en el paquete siguiente.
 
-## Instalar (lo hace Isaac, con la USB puesta)
+## cand12: instalado (30-dic)
 
-Antes, en este arranque, la prueba de CUDA con fallo real (Terminal, delante del Mac):
+Arrancó sano desde la USB a las 03:45, con `captura`: 0 pánicos, 0 Xid, 0 `present stall`, 0 nvme, 1080p99. Prueba corta: 77 pasan, 11 omitidas, 0 fallos. De lo reescrito pasan sondas, shaders, Winograd y RT. Sigue fallando la máscara reactiva de MetalFX temporal (H3), como en `cand11`; `matmad` sin comprobar (Winograd no usó sus kernels especiales). Sin comprobar: rotación, vibrancia, DSR (a ojo), HiDPI (otro boot-arg), guardia de arranque (no está en el arranque por USB) y CUDA en este arranque (`cuda-fallos.sh` pasó entero en `cand11`, mismo NVGRM).
 
-```
-bash ~/xnu-nvg-work/integra-28/tools/pruebas/cuda-fallos.sh ~/xnu-nvg-work/guia-motores2/xnu-nvg-setup26
-```
+TRIM de arranque: reactivado en la USB (`SetApfsTrimTimeout=-1`) a petición de Isaac, **sin arrancar aún con él**; el disco interno sigue en `0`. Si sale negro, desde el disco: `bash ~/xnu-nvg-work/usb-trim.sh quitar`.
 
-Instalar:
-
-```
-cd ~/xnu-nvg-work/integra-28 && git fetch -q origin claude/nvga-24H241 && git checkout -q --detach ccff3ed8 && tools/reinicio.sh instalar cand12 cand11 hdr captura
-```
-
-Vuelta a `cand11`: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand12 cand11 vuelta hdr captura`. El TRIM de arranque sigue apagado: la instalación no toca ese ajuste.
-
-## Probado sin instalar (30-dic, en la tarjeta)
-
-Sondas de `tanda_final` 53/53, compute 63/63, render 322/322, RT 58/58, motion 57/57, Metal 4 y Winograd 14/14; 0 Xid, 0 pánicos. Fallan dos, como en `cand11`: máscara reactiva de MetalFX temporal (H3) y `reflect` (`kdepth`). Winograd no usó sus kernels especiales: `matmad` sigue sin comprobar. 320 shaders compilados a la vez: 2,7–2,8 s (`cand11`: 3,6–4,3 s).
-
-Solo se puede probar instalando: pantalla (HiDPI, vibrancia, rotación), kext del acelerador y guardia de arranque.
+Vuelta a `cand11`: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand12 cand11 vuelta hdr captura`.
 
 ## Nuevo en `cand12` (sobre `cand11`)
 
