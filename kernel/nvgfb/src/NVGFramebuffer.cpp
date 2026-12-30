@@ -32,8 +32,6 @@
 #include "nvgfb_provider.h"
 #include "nvgfb_export.h"
 #include "nvgau_core.h"
-#include "nvrm_audio_match.h"
-#include "../../audio/nmhda/nmhda_topology.h"
 #include "nvgfb_dtrot.h"
 #include "nvgfb_once.h"
 #include "../../xnu/include/nvg_ddc.h"
@@ -158,13 +156,6 @@ class NVGFramebuffer : public IOFramebuffer {
     void publishAudio();                            /* after every enumeration: ELD per HDMI/DP connector, registry line */
     void publishEdid();                             /* after every enumeration: the active display's EDID as NVKMS read it */
     UInt32 fEdidRereads = 0;                        /* re-reads asked for while that EDID is malformed */
-    thread_call_t fAudCall = nullptr;               /* nvgfb_audio.inc */
-    uint8_t fAudCodec[4] = {};
-    bool fAudValid = false, fAudExact = false;
-    unsigned fAudTries = 0;
-    void audioRetry(uint32_t ms);
-    bool associateAudio(OSData *topology);
-    static void audioFire(thread_call_param_t p, thread_call_param_t);
     /* gamma and hardware cursor (nvgfb_gc.h). fGc is allocated once and attached after every nvgfb_open. The cursor
      * position is recorded under fCurLock from any context and sent from fCurCall on the work loop, never from the
      * caller's thread: a move must not wait for the gate or for NVKMS. */
