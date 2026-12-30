@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Persistent cache of S3 donated keys: see nvg_s3_keycache.h. */
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE 1   /* st_mtimespec */
 #include "nvg_s3_keycache.h"
 #include <stdio.h>
 #include <stdlib.h>
