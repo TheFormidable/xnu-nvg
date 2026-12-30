@@ -15,7 +15,7 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Hoy (29-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand10` (`df2e75b2`), arrancado el 28-dic: 103 PASS, 1 FAIL (de un programa de prueba, no del driver), 12 sin verificar, 0 Xid y Metal 4 6/6. CUDA pasó con `cand2` (47 PASS, 0 FAIL; llama.cpp a 53,2 t/s frente a 53,7 en Sequoia; [datos](k1-results/cuda-20261228-macos26/RESUMEN.md)) y falta repetirla con `cand10`, igual que Minecraft con OpenGL, Strata, NVMetrics, las apps de IA y No Man's Sky. El mismo paquete admite Sequoia 24H241, que con él queda **no verificado**. Con *Resizable BAR* en Auto en la BIOS, un arranque de `cand1` falló al crear Metal; desactivado arranca bien (causa sin demostrar).
+**Hoy (30-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand12` (`ccff3ed8`): prueba corta 77 pasan, 11 omitidas, 0 fallos, 0 Xid. Sin instalar, sondas 53/53, compute 63/63, render 322/322, RT 58/58 y motion 57/57; falla la sonda `reflect` (`kdepth`). Las pruebas de fallos de CUDA pasan (`cand11`, mismo NVGRM). El mismo paquete admite Sequoia 24H241, que con él queda **no verificado**. En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver: `SetApfsTrimTimeout=0`). Detalle en [PENDIENTES](docs/PENDIENTES.md).
 
 **Última base validada en Sequoia: `reinicio37`** (instalado con `xnvg instalar`, NVIDIA 620.85.02, `k1-results/reinicio37-post/`):
 - 0 Xid; instalador real, recuperación tras un fallo de GPU (en app y escritorio), cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido.
@@ -26,10 +26,10 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 
 | Punto | Estado (27-dic) |
 |---|---|
-| macOS 26.7.5 | abierto: DLSS no carga en varias apps del sistema con `cand10`; vistos en `cand2` y sin confirmar en `cand10`: fondo transparente del menú del Dock y varios iconos. Reposo funciona (28-dic) |
+| macOS 26.7.5 | abierto: sonda `reflect`, cuadros que regresan en OpenGL; vistos en `cand2` y sin confirmar después: fondo transparente del menú del Dock y varios iconos. Reposo funciona (28-dic) |
 | Sequoia 24H241 | **no verificado** con el paquete actual; lo validado allí (hasta reinicio37) fue con paquetes anteriores |
-| Metal 4 (solo macOS 26) | activado por defecto; 6/6 en la tanda de `cand10` (`xnvg ajustes metal4 no` lo apaga; [METAL4](docs/METAL4.md)) |
-| NVDEC, NVENC, Optical Flow y OpenCL | probados en la RTX 5050 sin instalar (28-dic); con `cand10` instalado, no verificado |
+| Metal 4 (solo macOS 26) | activado por defecto (`xnvg ajustes metal4 no` lo apaga; [METAL4](docs/METAL4.md)) |
+| NVDEC, NVENC, Optical Flow y OpenCL | probados en la RTX 5050 sin instalar (28-dic); tras instalar, no verificado |
 | Congelación de pantalla | una vez en reinicio37 (26-dic), sin Xid; causa sin saber; guardia sin probar |
 | Mapas | cuadro de ruido sobre el marcador; arreglado en el código, falta verlo instalado |
 | Apps de llama.cpp y Basalt | no abrían en reinicio34; pendientes de repetir |

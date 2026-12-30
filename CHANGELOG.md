@@ -4,6 +4,12 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-30
+
+- `cand12` (`ccff3ed8`) instalado en macOS 26.7.5: prueba corta 77 pasan, 11 omitidas, 0 fallos, 0 Xid. Falla la sonda `reflect` (`kdepth`).
+- DLSS en apps del sistema: no era un fallo del driver; `libnvg_ngx_probe.so` faltaba en el paquete y desde `cand12` carga.
+- `cand11`: instalado y sano; las pruebas de fallos de CUDA pasan enteras. El TRIM de arranque de macOS colgaba el SSD del Mac de referencia (ajeno al driver).
+
 ## 2026-12-29
 
 - `cand10` (`df2e75b2`) arrancado en macOS 26.7.5: 103 PASS, 1 FAIL de un programa de prueba, 12 sin verificar, 0 Xid, Metal 4 6/6.
