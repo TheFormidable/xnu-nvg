@@ -52,6 +52,10 @@ los volcados `pb32*`/`pb55` de las sondas de `pb/`. Los comentarios que citan lo
 `metal/video/gpu/corpus/`: clips generados con `metal/video/gen_corpus.sh` a partir del patrón sintético `testsrc2` de
 FFmpeg. `shader/nvvm_graphics/air2nvvm/fixtures/audit-src/`: fuentes Metal nuestras y su compilación.
 
+## Borrado sin reescribir (30-dic)
+NMHDA (`kernel/audio/nmhda/`) y su enlace en NVGFramebuffer salieron en 313009f6; para recuperarlos: `git revert 313009f6`.
+El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
+
 ## Por aclarar
 - `tools/metaltest-dlss/metaltest.patch`: lleva líneas de contexto de MetalTest, que no está aquí; falta su licencia.
 - `kernel/uvm/ukc/`: declara la API de Linux con implementación propia; macros, firmas y funciones cortas de
