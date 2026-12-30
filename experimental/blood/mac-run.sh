@@ -20,3 +20,7 @@ for t in heap_math fps_limit frame_stats game_priority memmgr vramgate; do
 done
 clang -o bin/difftest bin/difftest.o obj/*.o -lm
 bin/difftest
+# speed: the C at the driver's flags against Blood
+clang -arch x86_64 -mmacosx-version-min=15.0 -O2 -g -Icore -c bench.c -o bin/bench.o
+clang -o bin/bench bin/bench.o obj/*.o -lm
+bin/bench

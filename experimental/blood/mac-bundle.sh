@@ -26,6 +26,6 @@ heads="nvg_heap_math.h nvg_fps_limit.h nvg_frame_stats.h nvg_game_priority.h nvg
 python3 -I "$here/shim/gen.py" "$core" "$d/shim" $heads
 for h in $heads nvg_surface_rules.h; do cp "$core/$h" "$d/core/"; done
 for t in heap_math fps_limit frame_stats game_priority memmgr vramgate; do cp "$core/test_$t.c" "$d/shim/"; done
-cp "$here/difftest.c" "$d/"
+cp "$here/difftest.c" "$here/bench.c" "$d/"
 cp "$here/mac-run.sh" "$d/run.sh"
 tar -czf "$out" -C "$tmp" blood-mac

@@ -19,3 +19,6 @@ for t in heap_math fps_limit frame_stats game_priority memmgr vramgate; do
 done
 clang -O2 -I "$core" -o "$tmp/diff" "$here/difftest.c" "$tmp/libnvg_blood.a" -lpthread -lm
 "$tmp/diff"
+# speed: the C at the driver's -O2 against the Blood release build
+clang -O2 -I "$core" -o "$tmp/bench" "$here/bench.c" "$tmp/libnvg_blood.a" -lpthread -lm
+"$tmp/bench"
