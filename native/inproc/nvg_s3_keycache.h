@@ -48,6 +48,7 @@ struct nvg_s3_kc {
     struct nvg_s3_kc_entry *e;
     uint32_t *idx;       /* open addressing over e: entry number + 1, 0 empty */
     size_t idx_cap;      /* a power of two, or 0 */
+    uint64_t written[4]; /* inode, size and time of the file as this context last wrote it (0: never) */
 };
 /* a save keeps the newest entries: an older one is only donated again (one driver compile) */
 #define NVG_S3_KC_MAX 4096u

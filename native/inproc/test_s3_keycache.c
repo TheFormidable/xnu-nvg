@@ -181,6 +181,11 @@ int main(int argc, char **argv) {
     CHECK(!nvg_s3_kc_put(&pa, &e3)); CHECK(nvg_s3_kc_save(&pa, path) == NVG_S3_KC_OK);   /* pa had not seen eg */
     struct nvg_s3_kc pc_; nvg_s3_kc_init(&pc_, &dev);
     CHECK(nvg_s3_kc_load(&pc_, path) == NVG_S3_KC_OK); CHECK(pc_.n == 3);
+    /* a file nobody else touched is not read back, and still holds everything */
+    { struct nvg_s3_kc_entry e4 = e3; e4.layout.b[0] ^= 0x5a; CHECK(pa.written[0]);
+      CHECK(!nvg_s3_kc_put(&pa, &e4)); CHECK(nvg_s3_kc_save(&pa, path) == NVG_S3_KC_OK);
+      struct nvg_s3_kc pc; nvg_s3_kc_init(&pc, &dev); CHECK(nvg_s3_kc_load(&pc, path) == NVG_S3_KC_OK); CHECK(pc.n == pa.n);
+      nvg_s3_kc_free(&pc); }
     struct nvg_s3_kc pd; d2 = dev; d2.driver++; nvg_s3_kc_init(&pd, &d2);
     CHECK(nvg_s3_kc_load(&pd, path) == NVG_S3_KC_STALE); CHECK(pd.n == 0);
     CHECK(!nvg_s3_kc_put(&pd, &ec)); CHECK(nvg_s3_kc_save(&pd, path) == NVG_S3_KC_OK);   /* the stale file is replaced */

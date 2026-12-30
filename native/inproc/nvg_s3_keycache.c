@@ -4,6 +4,8 @@
 #include "nvg_s3_keycache.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
+#include <time.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -265,20 +267,50 @@ int nvg_s3_kc_load(struct nvg_s3_kc *kc, const char *path) {
     return st;
 }
 
+/* The file as this context last wrote it: while it is still that file, kc already holds all of it, and reading it back
+ * for every new pipeline (the cost grew with the square of their number) is skipped. */
+static int file_id(const char *path, uint64_t id[4]) {
+    struct stat st;
+    if (stat(path, &st)) return -1;
+#ifdef __APPLE__
+    const struct timespec t = st.st_mtimespec;
+#else
+    const struct timespec t = st.st_mtim;
+#endif
+    id[0] = (uint64_t)st.st_ino, id[1] = (uint64_t)st.st_size, id[2] = (uint64_t)t.tv_sec, id[3] = (uint64_t)t.tv_nsec;
+    return 0;
+}
+
+static int kc_write(struct nvg_s3_kc *kc, const char *path);
+
+static void trim(struct nvg_s3_kc *kc) {
+    if (kc->n <= NVG_S3_KC_MAX) return;   /* the oldest are first */
+    memmove(kc->e, kc->e + (kc->n - NVG_S3_KC_MAX), NVG_S3_KC_MAX * sizeof *kc->e);
+    kc->n = NVG_S3_KC_MAX;
+    idx_fill(kc);
+}
+
 int nvg_s3_kc_save(struct nvg_s3_kc *kc, const char *path) {
+    uint64_t id[4];
+    if (kc->written[0] && !file_id(path, id) && !memcmp(id, kc->written, sizeof id)) {
+        trim(kc);
+        return kc_write(kc, path);
+    }
     struct nvg_s3_kc all;
     nvg_s3_kc_init(&all, &kc->dev);
     int st = nvg_s3_kc_load(&all, path);   /* another process's entries; a stale or bad file is simply replaced */
     if (st == NVG_S3_KC_NO_MEMORY || st == NVG_S3_KC_IO) { nvg_s3_kc_free(&all); return st; }
     for (size_t i = 0; i < kc->n; i++)
         if (nvg_s3_kc_put(&all, &kc->e[i])) { nvg_s3_kc_free(&all); return NVG_S3_KC_NO_MEMORY; }
-    if (all.n > NVG_S3_KC_MAX) {   /* the oldest are first */
-        memmove(all.e, all.e + (all.n - NVG_S3_KC_MAX), NVG_S3_KC_MAX * sizeof *all.e);
-        all.n = NVG_S3_KC_MAX;
-        idx_fill(&all);
-    }
+    trim(&all);
     nvg_s3_kc_free(kc);
     *kc = all;
+    return kc_write(kc, path);
+}
+
+static int kc_write(struct nvg_s3_kc *kc, const char *path) {
+    int st;
+    memset(kc->written, 0, sizeof kc->written);
     size_t n = nvg_s3_kc_serialize(kc, NULL, 0);
     uint8_t *buf = malloc(n);
     if (!buf) return NVG_S3_KC_NO_MEMORY;
@@ -293,7 +325,12 @@ int nvg_s3_kc_save(struct nvg_s3_kc *kc, const char *path) {
         int ok = fwrite(buf, 1, n, f) == n;
         ok &= fflush(f) == 0;   /* no fsync: a cache with a checksum, and this runs inside pipeline creation */
         ok &= fclose(f) == 0;
-        if (ok && rename(tmp, path) == 0) st = NVG_S3_KC_OK;
+        uint64_t id[4];
+        const int have = ok && !file_id(tmp, id);   /* before the rename: ours, not a later writer's */
+        if (ok && rename(tmp, path) == 0) {
+            st = NVG_S3_KC_OK;
+            if (have) memcpy(kc->written, id, sizeof id);
+        }
         else remove(tmp);
     }
     free(tmp); free(buf);
