@@ -1,94 +1,138 @@
-/* The render encoder's tile stage and its setTile* methods (docs/reescritura/NVGMTLTileBindings.md).
- * Derived from nullmoth/nvidia-macos-driver plugin/NVMTLObjects.m (9b26f25); moved here unchanged to be rewritten whole.
- * Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
-/* the encoder's tile stage: what setTile* bound, replayed on the tile kernel at each dispatch */
+/*
+ * Lo enlazado a la etapa tile de un encoder de render, para repetirlo en el kernel en dispatchThreadsPerTile:
+ * (docs/reescritura/NVGMTLTileBindings.md). Lo incluye NVGMTLTile.m.
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 TheFormidable
+ */
 @interface NVGMTLTileStage : NSObject {
 @public
     NVGMTLRenderPipelineState *pipeline;
-    NSMutableDictionary *bytes, *buffers, *textures, *samplers, *tables, *intersections, *structures, *threadgroup;
+    /* por índice */
+    NSMutableDictionary<NSNumber *, NSData *> *bytes;
+    NSMutableDictionary<NSNumber *, NSArray *> *buffers, *samplers;   /* @[buffer, offset]; @[sampler(, min, max)] */
+    NSMutableDictionary<NSNumber *, id> *textures, *tables, *intersections, *structures;
+    NSMutableDictionary<NSNumber *, NSNumber *> *threadgroup;          /* longitud */
 }
 @end
+
 @implementation NVGMTLTileStage
 - (instancetype)init
 {
-    if (!(self = [super init])) return nil;
-    bytes = [NSMutableDictionary new]; buffers = [NSMutableDictionary new]; textures = [NSMutableDictionary new];
-    samplers = [NSMutableDictionary new]; tables = [NSMutableDictionary new]; intersections = [NSMutableDictionary new];
-    structures = [NSMutableDictionary new]; threadgroup = [NSMutableDictionary new];
+    if ((self = [super init])) {
+        bytes = [NSMutableDictionary new];
+        buffers = [NSMutableDictionary new];
+        samplers = [NSMutableDictionary new];
+        textures = [NSMutableDictionary new];
+        tables = [NSMutableDictionary new];
+        intersections = [NSMutableDictionary new];
+        structures = [NSMutableDictionary new];
+        threadgroup = [NSMutableDictionary new];
+    }
     return self;
 }
 @end
 
-static char stage_key;
 static NVGMTLTileStage *tile_stage(id encoder)
 {
-    NVGMTLTileStage *s = objc_getAssociatedObject(encoder, &stage_key);
-    if (!s) {
-        s = [NVGMTLTileStage new];
-        objc_setAssociatedObject(encoder, &stage_key, s, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    static char key;
+    NVGMTLTileStage *stage = objc_getAssociatedObject(encoder, &key);
+    if (!stage) {
+        stage = [NVGMTLTileStage new];
+        objc_setAssociatedObject(encoder, &key, stage, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    return s;
+    return stage;
 }
-static void put(NSMutableDictionary *d, NSUInteger i, id v) { if (v) d[@(i)] = v; else [d removeObjectForKey:@(i)]; }
+
+/* nil borra el índice */
+static void tile_bind(NSMutableDictionary *slots, NSUInteger index, id value)
+{
+    if (value) slots[@(index)] = value;
+    else [slots removeObjectForKey:@(index)];
+}
 
 @implementation NVGMTLRenderCommandEncoder (TileBindings)
-- (void)setTileBytes:(const void *)b length:(NSUInteger)l atIndex:(NSUInteger)i
+
+- (void)setTileBytes:(const void *)data length:(NSUInteger)length atIndex:(NSUInteger)index
 {
     NVGMTLTileStage *s = tile_stage(self);
-    put(s->bytes, i, b ? [NSData dataWithBytes:b length:l] : nil); [s->buffers removeObjectForKey:@(i)];
+    tile_bind(s->bytes, index, data ? [NSData dataWithBytes:data length:length] : nil);
+    tile_bind(s->buffers, index, nil);
 }
-- (void)setTileBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i
+- (void)setTileBuffer:(id<MTLBuffer>)buffer offset:(NSUInteger)offset atIndex:(NSUInteger)index
 {
     NVGMTLTileStage *s = tile_stage(self);
-    put(s->buffers, i, b ? @[b, @(o)] : nil); [s->bytes removeObjectForKey:@(i)];
+    tile_bind(s->buffers, index, buffer ? @[ buffer, @(offset) ] : nil);
+    tile_bind(s->bytes, index, nil);
 }
-- (void)setTileBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i
+- (void)setTileBufferOffset:(NSUInteger)offset atIndex:(NSUInteger)index
 {
     NVGMTLTileStage *s = tile_stage(self);
-    NSArray *e = s->buffers[@(i)];
-    if (e) s->buffers[@(i)] = @[e[0], @(o)];
+    NSArray *bound = s->buffers[@(index)];
+    if (bound) s->buffers[@(index)] = @[ bound[0], @(offset) ];
 }
-- (void)setTileBuffers:(const id<MTLBuffer> __unsafe_unretained *)b offsets:(const NSUInteger *)o withRange:(NSRange)r
+- (void)setTileBuffers:(const id<MTLBuffer> *)list offsets:(const NSUInteger *)offsets withRange:(NSRange)range
 {
-    for (NSUInteger k = 0; k < r.length; k++) [self setTileBuffer:b ? b[k] : nil offset:o ? o[k] : 0 atIndex:r.location + k];
+    for (NSUInteger i = 0; i < range.length; i++)
+        [self setTileBuffer:list ? list[i] : nil offset:offsets ? offsets[i] : 0 atIndex:range.location + i];
 }
-- (void)setTileTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i { put(tile_stage(self)->textures, i, t); }
-- (void)setTileTextures:(const id<MTLTexture> __unsafe_unretained *)t withRange:(NSRange)r
+
+- (void)setTileTexture:(id<MTLTexture>)texture atIndex:(NSUInteger)index { tile_bind(tile_stage(self)->textures, index, texture); }
+- (void)setTileTextures:(const id<MTLTexture> *)list withRange:(NSRange)range
 {
-    for (NSUInteger k = 0; k < r.length; k++) [self setTileTexture:t ? t[k] : nil atIndex:r.location + k];
+    for (NSUInteger i = 0; i < range.length; i++) [self setTileTexture:list ? list[i] : nil atIndex:range.location + i];
 }
-- (void)setTileSamplerState:(id<MTLSamplerState>)sm atIndex:(NSUInteger)i { put(tile_stage(self)->samplers, i, sm ? @[sm] : nil); }
-- (void)setTileSamplerState:(id<MTLSamplerState>)sm lodMinClamp:(float)lo lodMaxClamp:(float)hi atIndex:(NSUInteger)i
+
+- (void)setTileSamplerState:(id<MTLSamplerState>)sampler atIndex:(NSUInteger)index
 {
-    put(tile_stage(self)->samplers, i, sm ? @[sm, @(lo), @(hi)] : nil);
+    tile_bind(tile_stage(self)->samplers, index, sampler ? @[ sampler ] : nil);
 }
-- (void)setTileSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)sm withRange:(NSRange)r
+- (void)setTileSamplerState:(id<MTLSamplerState>)sampler lodMinClamp:(float)low lodMaxClamp:(float)high atIndex:(NSUInteger)index
 {
-    for (NSUInteger k = 0; k < r.length; k++) [self setTileSamplerState:sm ? sm[k] : nil atIndex:r.location + k];
+    tile_bind(tile_stage(self)->samplers, index, sampler ? @[ sampler, @(low), @(high) ] : nil);
 }
-- (void)setTileSamplerStates:(const id<MTLSamplerState> __unsafe_unretained *)sm lodMinClamps:(const float *)lo
-                lodMaxClamps:(const float *)hi withRange:(NSRange)r
+- (void)setTileSamplerStates:(const id<MTLSamplerState> *)list withRange:(NSRange)range
 {
-    for (NSUInteger k = 0; k < r.length; k++)
-        [self setTileSamplerState:sm ? sm[k] : nil lodMinClamp:lo ? lo[k] : 0 lodMaxClamp:hi ? hi[k] : FLT_MAX atIndex:r.location + k];
+    for (NSUInteger i = 0; i < range.length; i++) [self setTileSamplerState:list ? list[i] : nil atIndex:range.location + i];
 }
-- (void)setTileVisibleFunctionTable:(id<MTLVisibleFunctionTable>)t atBufferIndex:(NSUInteger)i { put(tile_stage(self)->tables, i, t); }
-- (void)setTileVisibleFunctionTables:(const id<MTLVisibleFunctionTable> __unsafe_unretained *)t withBufferRange:(NSRange)r
+- (void)setTileSamplerStates:(const id<MTLSamplerState> *)list lodMinClamps:(const float *)low lodMaxClamps:(const float *)high
+                   withRange:(NSRange)range
 {
-    for (NSUInteger k = 0; k < r.length; k++) [self setTileVisibleFunctionTable:t ? t[k] : nil atBufferIndex:r.location + k];
+    for (NSUInteger i = 0; i < range.length; i++)
+        [self setTileSamplerState:list ? list[i] : nil
+                      lodMinClamp:low ? low[i] : 0
+                      lodMaxClamp:high ? high[i] : FLT_MAX
+                          atIndex:range.location + i];
 }
-- (void)setTileIntersectionFunctionTable:(id<MTLIntersectionFunctionTable>)t atBufferIndex:(NSUInteger)i
+
+- (void)setTileVisibleFunctionTable:(id<MTLVisibleFunctionTable>)table atBufferIndex:(NSUInteger)index
 {
-    put(tile_stage(self)->intersections, i, t);
+    tile_bind(tile_stage(self)->tables, index, table);
 }
-- (void)setTileIntersectionFunctionTables:(const id<MTLIntersectionFunctionTable> __unsafe_unretained *)t withBufferRange:(NSRange)r
+- (void)setTileVisibleFunctionTables:(const id<MTLVisibleFunctionTable> *)list withBufferRange:(NSRange)range
 {
-    for (NSUInteger k = 0; k < r.length; k++) [self setTileIntersectionFunctionTable:t ? t[k] : nil atBufferIndex:r.location + k];
+    for (NSUInteger i = 0; i < range.length; i++) [self setTileVisibleFunctionTable:list ? list[i] : nil atBufferIndex:range.location + i];
 }
-- (void)setTileAccelerationStructure:(id<MTLAccelerationStructure>)a atBufferIndex:(NSUInteger)i { put(tile_stage(self)->structures, i, a); }
-- (void)setThreadgroupMemoryLength:(NSUInteger)l offset:(NSUInteger)o atIndex:(NSUInteger)i
+- (void)setTileIntersectionFunctionTable:(id<MTLIntersectionFunctionTable>)table atBufferIndex:(NSUInteger)index
 {
-    if (o) { [self refuse:@"setThreadgroupMemoryLength:offset:atIndex: with an offset into tile memory"]; return; }
-    put(tile_stage(self)->threadgroup, i, @(l));
+    tile_bind(tile_stage(self)->intersections, index, table);
 }
+- (void)setTileIntersectionFunctionTables:(const id<MTLIntersectionFunctionTable> *)list withBufferRange:(NSRange)range
+{
+    for (NSUInteger i = 0; i < range.length; i++)
+        [self setTileIntersectionFunctionTable:list ? list[i] : nil atBufferIndex:range.location + i];
+}
+- (void)setTileAccelerationStructure:(id<MTLAccelerationStructure>)structure atBufferIndex:(NSUInteger)index
+{
+    tile_bind(tile_stage(self)->structures, index, structure);
+}
+
+- (void)setThreadgroupMemoryLength:(NSUInteger)length offset:(NSUInteger)offset atIndex:(NSUInteger)index
+{
+    if (offset) {
+        [self refuse:@"setThreadgroupMemoryLength:offset:atIndex: an offset into tile threadgroup memory is not carried"];
+        return;
+    }
+    tile_bind(tile_stage(self)->threadgroup, index, length ? @(length) : nil);
+}
+
 @end
