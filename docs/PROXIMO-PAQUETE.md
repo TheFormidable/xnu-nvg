@@ -1,8 +1,38 @@
-# Próximo paquete (29-dic-2026)
+# Próximo paquete: `cand12` (30-dic-2026)
 
-Base instalada: `cand10` (`df2e75b2`, macOS 26.7.5). Lo abierto está en [PENDIENTES.md](PENDIENTES.md).
+Base instalada: `cand11` (`fc9b9001`, macOS 26.7.5). `cand12` (`ccff3ed8`) está compilado en `~/xnu-nvg-work/integra-28/build/cand12-usb`, **sin instalar**. Lo abierto está en [PENDIENTES.md](PENDIENTES.md).
 
-## Entra desde `df2e75b2`, sin instalar
+## Instalar (lo hace Isaac, con la USB puesta)
+
+Antes, en este arranque, la prueba de CUDA con fallo real (Terminal, delante del Mac):
+
+```
+bash ~/xnu-nvg-work/integra-28/tools/pruebas/cuda-fallos.sh ~/xnu-nvg-work/guia-motores2/xnu-nvg-setup26
+```
+
+Instalar:
+
+```
+cd ~/xnu-nvg-work/integra-28 && git fetch -q origin claude/nvga-24H241 && git checkout -q --detach ccff3ed8 && tools/reinicio.sh instalar cand12 cand11 hdr captura
+```
+
+Vuelta a `cand11`: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand12 cand11 vuelta hdr captura`. El TRIM de arranque sigue apagado: la instalación no toca ese ajuste.
+
+## Probado sin instalar (30-dic, en la tarjeta)
+
+Sondas de `tanda_final` 53/53, compute 63/63, render 322/322, RT 58/58, motion 57/57, Metal 4 y Winograd 14/14; 0 Xid, 0 pánicos. Fallan dos, como en `cand11`: máscara reactiva de MetalFX temporal (H3) y `reflect` (`kdepth`). Winograd no usó sus kernels especiales: `matmad` sigue sin comprobar. 320 shaders compilados a la vez: 2,7–2,8 s (`cand11`: 3,6–4,3 s).
+
+Solo se puede probar instalando: pantalla (HiDPI, vibrancia, rotación), kext del acelerador y guardia de arranque.
+
+## Nuevo en `cand12` (sobre `cand11`)
+
+- Seguridad: lo que se lee de carpetas compartidas y lo que root ejecuta solo, endurecido; `env.txt` del escritorio se cambia solo con `sudo` (`88e8ea59`).
+- NVGMetal: los pipelines asíncronos se compilan en paralelo (`8da6026f`).
+- Estadísticas de cuadros más baratas, mismo resultado (`499b9e88`).
+- Fuera NMHDA: el audio HDMI/DP es VoodooHDA (`313009f6`).
+- Reescrito lo que venía copiado (30-dic): curvas de RT, escala de pantalla, cerrojo y disposición del kext del acelerador, imageblocks, carriles SIMD, vibrancia, rotación, temporización, guardia de arranque, etapa tile e interpolador. Compila en CI; sin probar en la tarjeta.
+
+## Ya entraron en `cand11`, desde `df2e75b2`
 
 - NVGMetal: cuando NGX (DLSS) no carga, el registro dice el motivo real (`b2176936`).
 - `tools/reinicio.sh`: el paquete lleva `libstdc++` y `libgcc_s`; sin ellas NvAPI no carga y no hay voltaje (`3dceb4a8`).
@@ -13,7 +43,6 @@ Base instalada: `cand10` (`df2e75b2`, macOS 26.7.5). Lo abierto está en [PENDIE
 - Apps «Volver atrás» y «Desinstalar»: ahora muestran el fallo en vez de darlo por hecho (`fc9b9001`).
 - NVGMetal: descriptores de textura y demás con sus campos nuevos (`fcc57037`, `c2335ea4`); CI en verde, sin probar en el Mac.
 
-- Reescrito lo que venía copiado (30-dic): curvas de RT, escala de pantalla, cerrojo y disposición del kext del acelerador, imageblocks, carriles SIMD, vibrancia, rotación, temporización, guardia de arranque, etapa tile e interpolador. Compila en CI; sin probar en la tarjeta.
 
 ## cand11: instalado (29-dic)
 

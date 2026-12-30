@@ -22,10 +22,11 @@ compiler dies '*-fsanitize=address*' 'raise(SIGILL);'
 compiler hangs '*-fsanitize=address*' 'for (;;) pause();'
 compiler nolink '*-fsanitize=address*' no
 compiler fails '*test_nvml.c*' 'fprintf(stderr, "Assertion failed: made up\n"); abort();'
-printf '#!/bin/bash\nshift 2; exec %s -e "alarm 1; exec @ARGV" "$@"\n' "$(command -v perl)" > "$T/bin/perl"; chmod +x "$T/bin/perl"   # 1 s of patience, not 20
+# 1 s of patience instead of 20, only for the compiler that hangs: a sound ASan program can take longer to start on a busy CI Mac
+mkdir "$T/short"; printf '#!/bin/bash\nshift 2; exec %s -e "alarm 1; exec @ARGV" "$@"\n' "$(command -v perl)" > "$T/short/perl"; chmod +x "$T/short/perl"
 run() {   # COMPILER: builds and runs the test with it
   rm -f "$T/o/test_nvml"
-  PATH="$T/bin:$PATH" TMPDIR="$T/tmp" "${BASH:-bash}" "$N/nvml/run_test.sh" "$T/o" "$@" '-DNVG_NVML_DRIVER_VERSION="620.85.02"' > "$T/out" 2>&1; rc=$?
+  PATH="$([ "$1" != "$T/bin/hangs" ] || echo "$T/short:")$T/bin:$PATH" TMPDIR="$T/tmp" "${BASH:-bash}" "$N/nvml/run_test.sh" "$T/o" "$@" '-DNVG_NVML_DRIVER_VERSION="620.85.02"' > "$T/out" 2>&1; rc=$?
   [ -z "$(ls -A "$T/tmp")" ] || die "$1: left files in the temporary folder: $(ls -A "$T/tmp")"
 }
 asan() { nm "$T/o/test_nvml" 2>/dev/null | grep -q '__asan_init'; }
