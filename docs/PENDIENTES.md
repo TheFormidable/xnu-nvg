@@ -36,7 +36,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 - Cuadros que se regresan en OpenGL: abierto.
 - Pantalla «fluida pero lenta» en Minecraft y al arrastrar ventanas, según Isaac: sin reproducir; falta un vídeo a cámara lenta.
 - Grabar la pantalla baja los FPS (−23 % OpenGL, −38 % Vulkan en Minecraft): macOS codifica por CPU y no deja usar NVENC ahí sin tocar la protección del sistema.
-- DLSS en apps del sistema: varios procesos no cargan `libnvg_ngx_probe.so` o no crean el dispositivo con extensiones NGX (el `.so` sí va en el paquete; causa sin saber).
+- DLSS en apps del sistema: **no es un fallo** (registro del Mac, 29 y 30-dic). `libnvg_ngx_probe.so` faltaba en el paquete (mensajes hasta el 29-dic); desde cand12 no hay ningún fallo de carga. El resto es la puerta a propósito (`metal/frontal/nvg_frontal.c`): cuentas del sistema (compositor) y procesos donde solo los frameworks de Apple enlazan MetalFX (`NVG_NGX=1` la fuerza).
 - Apps de doble clic de llama.cpp y Basalt: no abrían en reinicio34; sin repetir.
 - Cuadros negros en Strata: rodeo puesto (`WebKitDebugAcceleratedDrawingEnabled` en falso); falta la causa y quitar el rodeo (`k1-results/strata-pruebas/`).
 - No Man's Sky: con MetalFX en «ultra quality» los FPS bajan demasiado.
