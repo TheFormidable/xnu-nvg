@@ -43,6 +43,7 @@ jobs:
           NVG_VULKAN_INCLUDE: /tmp/vkh-video/include
       - run: bash native/tests/test_present_cuda.sh
       - run: sh native/tests/test_cuda_scrub.sh
+      - run: sh native/tests/test_cuda_fault.sh
       - run: bash native/tests/test_nvml_run.sh
       - run: bash native/tests/test_rmt_table.sh
       - run: git clone -q --depth 1 -b v1.4.309 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh

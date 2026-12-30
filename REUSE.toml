@@ -18,3 +18,10 @@ path = "native/cuda/third_party/nvof/nvOpticalFlow*.h"
 precedence = "override"
 SPDX-FileCopyrightText = "2018-2020 NVIDIA Corporation"
 SPDX-License-Identifier = "BSD-3-Clause"
+
+# Parts adapted from nvdriver (LICENSES/nvdriver-MIT.txt)
+[[annotations]]
+path = ["native/cuda/cuda_dylib_fault.c", "native/cuda/cuda_dylib_paridad.c"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 TheFormidable", "2026 QuixiAI / Eric Hartford"]
+SPDX-License-Identifier = "GPL-3.0-only AND MIT"

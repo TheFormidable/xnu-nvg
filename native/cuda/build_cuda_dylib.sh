@@ -71,6 +71,9 @@ bash tools/test_cuda_driver.sh   # the tree's CUDA compiler driver (bin/nvg-cuda
 # the GPU check (run by hand or by tools/tanda with Isaac's OK): a native program that only links libcuda.dylib
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_gpu.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_gpu"
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_ipc.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_ipc"
+# what CUDA does when a process is killed, a kernel faults or unified memory storms: run by hand, by Isaac, with
+# tools/pruebas/cuda-fallos.sh (host test: native/tests/test_cuda_fault.sh)
+[ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cuda_dylib_fault.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_fault"
 # device memory from one process to the next (host test: native/tests/test_cuda_scrub.sh). It holds over half of the
 # card twice for a few seconds: run by hand, with the card's lock, and not by tools/tanda
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cuda_dylib_scrub.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_scrub"
@@ -78,6 +81,8 @@ bash tools/test_cuda_driver.sh   # the tree's CUDA compiler driver (bin/nvg-cuda
 [ $fmt = macho ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cudart_dylib_gpu.c -L"$O" -lcudart "${rpath[@]}" -o "$O/cudart_dylib_gpu"
 [ $fmt = macho ] && [ -r "$O/libcublas.dylib" ] && [ -r "$O/libcudart.dylib" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror cublas_dylib_gpu.c -L"$O" -lcublas -lcudart "${rpath[@]}" -o "$O/cublas_dylib_gpu"
 I=$(cd "$D/.." && pwd)/cuda-sdk/include
+# API areas with no other GPU test (structures from NVIDIA's cuda.h); run by hand too, until it has passed once
+[ $fmt = macho ] && [ -r "$I/cuda.h" ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -isystem "$I" cuda_dylib_paridad.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_paridad"
 if [ $fmt = macho ] && [ -r "$I/cudnn.h" ] && [ -r "$I/cupti.h" ] && [ -r "$O/libcupti.dylib" ] && [ -r "$I/cufft.h" ] && [ -r "$I/cuda_runtime.h" ] && [ -r "$O/libcudnn.dylib" ] && [ -r "$O/libcudart.dylib" ]; then
   "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -isystem "$I" cuda_libs_gpu.c -L"$O" -lcurand -lcufft -lcusparse -lcusolver -lnppc -lnpps -lnvjpeg -lcudnn -lcupti -lcudart -lcuda "${rpath[@]}" -o "$O/cuda_libs_gpu"
 fi
