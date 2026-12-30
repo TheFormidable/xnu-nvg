@@ -13,7 +13,7 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 0 pendientes · B = 10 por verificar · 9 reescritos y revisados.**
+**Contador: C = 0 pendientes · B = 0 por verificar · 19 reescritos y revisados.**
 
 ## C, derivado (0)
 No queda ninguno. El 30-dic los trozos copiados de seis ficheros mixtos pasaron a ficheros propios (solo movidos) con su
@@ -45,7 +45,8 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
   `list.h` y constantes de `pci_regs.h` coinciden con las cabeceras de Linux (GPL-2.0). No auditado a fondo.
 
 ## Reescritos
-[Método](REESCRITURA.md). Categoría A tras la revisión de parecido.
+[Método](REESCRITURA.md). Categoría A tras la revisión de parecido. La comparación es por tokens: no detecta una
+traducción entre lenguajes; para eso vale que quien escribió no abrió el original.
 
 | Original | Reescrito | Especificación | Revisión de parecido |
 |---|---|---|---|
@@ -60,13 +61,13 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
 | `metal/core/nvg_as_curve_boxes.comp` | 30-dic | [curvas.md](reescritura/curvas.md) | hecha (GPL, 30-dic): solo interfaz con `nvg_rt.c` y fórmula pública |
 | `shader/nvvm_graphics/air2nvvm/mathlib/curve_rt.c` | 30-dic | [curvas.md](reescritura/curvas.md) | hecha (GPL, 30-dic): solo firma y formato de la tabla (nuestros) |
 | `kernel/display/patches/615-viewport-scaling.patch` (ahora `viewport-scaling.patch`) | 30-dic | [display-615.md](reescritura/display-615.md) | hecha (GPL, 30-dic): coincide el contexto de NVIDIA (MIT) y los nombres obligados |
-| `kernel/accel/kext/nvga_lock_owner.h` | 30-dic | [lock-owner.md](reescritura/lock-owner.md) | pendiente |
-| `kernel/accel/kext/nvga_layout.cpp` | 30-dic | [layout-kext.md](reescritura/layout-kext.md) | pendiente |
-| `shader/nvvm_graphics/air2nvvm/src/imageblock.cpp` | 30-dic | [imageblock.md](reescritura/imageblock.md) | pendiente |
-| `kernel/nvgfb/src/nvgfb_vibrance.inc` | 30-dic | [nvgfb_vibrance.md](reescritura/nvgfb_vibrance.md) | pendiente |
-| `kernel/nvgfb/src/nvgfb_rotsizes.inc` | 30-dic | [nvgfb_rotsizes.md](reescritura/nvgfb_rotsizes.md) | pendiente |
-| `kernel/nvgfb/src/nvgfb_timing.inc` | 30-dic | [nvgfb_timing.md](reescritura/nvgfb_timing.md) | pendiente |
-| `tools/install/xnvg-bootguard-ws.sh` | 30-dic | [xnvg-bootguard-ws.md](reescritura/xnvg-bootguard-ws.md) | pendiente |
-| `metal/frontal/NVGMTLTileBindings.inc` | 30-dic | [NVGMTLTileBindings.md](reescritura/NVGMTLTileBindings.md) | pendiente |
-| `metal/frontal/NVGMTLFrameGenHistory.inc` | 30-dic | [NVGMTLFrameGenHistory.md](reescritura/NVGMTLFrameGenHistory.md) | pendiente |
-| `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | 30-dic | [lower_simd.md](reescritura/lower_simd.md) | pendiente |
+| `kernel/accel/kext/nvga_lock_owner.h` | 30-dic | [lock-owner.md](reescritura/lock-owner.md) | hecha (GPL, 30-dic): solo firmas de sus llamadores |
+| `kernel/accel/kext/nvga_layout.cpp` | 30-dic | [layout-kext.md](reescritura/layout-kext.md) | hecha (GPL, 30-dic): solo inclusiones y declaraciones que exigen las tablas generadas |
+| `shader/nvvm_graphics/air2nvvm/src/imageblock.cpp` | 30-dic | [imageblock.md](reescritura/imageblock.md) | hecha (GPL, 30-dic): sin parecido con la referencia ni el traductor |
+| `kernel/nvgfb/src/nvgfb_vibrance.inc` | 30-dic | [nvgfb_vibrance.md](reescritura/nvgfb_vibrance.md) | hecha (GPL, 30-dic): solo la firma; pesos BT.709 públicos |
+| `kernel/nvgfb/src/nvgfb_rotsizes.inc` | 30-dic | [nvgfb_rotsizes.md](reescritura/nvgfb_rotsizes.md) | hecha (GPL, 30-dic): solo nombres de IOKit |
+| `kernel/nvgfb/src/nvgfb_timing.inc` | 30-dic | [nvgfb_timing.md](reescritura/nvgfb_timing.md) | hecha (GPL, 30-dic): coinciden campos de Apple y valores límite (datos) |
+| `tools/install/xnvg-bootguard-ws.sh` | 30-dic | [xnvg-bootguard-ws.md](reescritura/xnvg-bootguard-ws.md) | hecha (GPL, 30-dic): solo órdenes de NVRAM de nuestro protocolo |
+| `metal/frontal/NVGMTLTileBindings.inc` | 30-dic | [NVGMTLTileBindings.md](reescritura/NVGMTLTileBindings.md) | hecha (GPL, 30-dic): coinciden las firmas de Metal y sus reenvíos de una línea |
+| `metal/frontal/NVGMTLFrameGenHistory.inc` | 30-dic | [NVGMTLFrameGenHistory.md](reescritura/NVGMTLFrameGenHistory.md) | hecha (GPL, 30-dic): solo nombres de propiedades e interfaz |
+| `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | 30-dic | [lower_simd.md](reescritura/lower_simd.md) | hecha (GPL, 30-dic): sin parecido con la referencia ni el traductor |

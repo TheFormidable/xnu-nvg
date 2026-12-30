@@ -15,11 +15,11 @@ Files published before 26 December 2026 with an Apache-2.0 header keep that lice
 Third-party code in this repository
 1. NullMoth NVIDIA driver for macOS ("the driver of reference"), Copyright (C) 2026 NullMoth Systems and contributors,
    GPL-3.0-only (commit 9b26f25). Releases up to and including 3.4.1 were published under PolyForm Noncommercial 1.0.0.
-   The files that still carry copied or adapted code are category C in docs/PROCEDENCIA.md and keep their notice.
-2. metal2vulkan translator, Copyright (C) Anees Iqbal, with modifications by NullMoth Systems,
-   LGPL-3.0-or-later (conveyed here under GPL-3.0): shader/nvvm_graphics/air2nvvm/src/imageblock.cpp (method translated
-   to LLVM IR) and lower_simd.cpp (lane layout of the matrix multiply).
-3. anime.js, Copyright (c) 2025 Julian Garnier, MIT: site/vendor/ (LICENSES/anime-MIT.txt).
+   No file in the current tree is listed as copied or adapted (category C in docs/PROCEDENCIA.md is empty). Three files
+   keep a note crediting it for a method used (docs/PROCEDENCIA.md). Earlier commits of this repository did carry code
+   from it and, in two files, from the metal2vulkan translator (Copyright (C) Anees Iqbal, LGPL-3.0-or-later); those
+   commits keep their notices.
+2. anime.js, Copyright (c) 2025 Julian Garnier, MIT: site/vendor/ (LICENSES/anime-MIT.txt).
 
 Third-party code only in the package
 VoodooHDA.kext (hda/), a separate program not covered by this project's GPL: VoodooHDA (BSD-2-Clause) with Apple's
