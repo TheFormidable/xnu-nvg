@@ -1,0 +1,40 @@
+Scale a desktop whose size is not the mode's on the head, not in the main layer's window
+(docs/reescritura/display-615.md). Applied to a copy of nvkms-kapi.c (MIT, open-gpu-kernel-modules 620.85.02).
+SPDX-License-Identifier: GPL-3.0-only
+Copyright (C) 2026 TheFormidable
+
+--- a/kapi/src/nvkms-kapi.c	2026-12-30 06:42:58.000047075 +0000
++++ b/kapi/src/nvkms-kapi.c	2026-12-30 06:42:58.015249161 +0000
+@@ -3085,8 +3085,9 @@ static NvBool NvKmsKapiPrimaryLayerConfi
+                 params->layer[NVKMS_MAIN_LAYER].sizeIn.val.height = layerConfig->srcHeight;
+                 params->layer[NVKMS_MAIN_LAYER].sizeIn.specified = TRUE;
+ 
+-                params->layer[NVKMS_MAIN_LAYER].sizeOut.val.width = layerConfig->dstWidth;
+-                params->layer[NVKMS_MAIN_LAYER].sizeOut.val.height = layerConfig->dstHeight;
++                /* The head scales the whole raster: the main layer stays 1:1. */
++                params->layer[NVKMS_MAIN_LAYER].sizeOut.val.width = layerConfig->srcWidth;
++                params->layer[NVKMS_MAIN_LAYER].sizeOut.val.height = layerConfig->srcHeight;
+                 params->layer[NVKMS_MAIN_LAYER].sizeOut.specified = TRUE;
+             }
+         }
+@@ -3471,6 +3472,20 @@ static NvBool NvKmsKapiRequestedModeSetC
+         paramsHead->viewPortSizeIn.height =
+             headModeSetConfig->mode.timings.vVisible;
+ 
++        /* A desktop of another size than the mode is the head's input. */
++        {
++            const struct NvKmsKapiLayerConfig *primary =
++                &headRequestedConfig->layerRequestedConfig[
++                    NVKMS_KAPI_LAYER_PRIMARY_IDX].config;
++
++            if (primary->surface != NULL &&
++                (primary->srcWidth != primary->dstWidth ||
++                 primary->srcHeight != primary->dstHeight)) {
++                paramsHead->viewPortSizeIn.width = primary->srcWidth;
++                paramsHead->viewPortSizeIn.height = primary->srcHeight;
++            }
++        }
++
+         paramsHead->allowGsync = NV_TRUE;
+         paramsHead->allowAdaptiveSync = NVKMS_ALLOW_ADAPTIVE_SYNC_ALL;
+ 

@@ -13,14 +13,13 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 11 pendientes · B = 5 por verificar · 5 reescritos y revisados.**
+**Contador: C = 10 pendientes · B = 6 por verificar · 5 reescritos y revisados.**
 
-## C, derivado (11)
+## C, derivado (10)
 Lista para quien reescribe: `tools/reescritura/copiados.txt`.
 
 | Fichero | Qué tiene | Original en la referencia |
 |---|---|---|
-| `kernel/display/patches/615-viewport-scaling.patch` | copia entera | `kexts/NVRM/patches/` |
 | `kernel/accel/kext/nvga_lock_owner.h` | adaptado | `kexts/NVRM/accel/nvaccel_lock_owner.h` |
 | `kernel/nvgfb/src/nvgfb_core.c` | una función (L904-918) | `kexts/NVRMFB/fb/nvrm-fb-safety.h` |
 | `kernel/nvgfb/src/nvgfb_modes.inc` | fragmento (tamaños girados) | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
@@ -71,3 +70,4 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
 | `metal/shader/curves/curve_model_test.c` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
 | `metal/core/nvg_as_curve_boxes.comp` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
 | `shader/nvvm_graphics/air2nvvm/mathlib/curve_rt.c` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
+| `kernel/display/patches/615-viewport-scaling.patch` (ahora `viewport-scaling.patch`) | 30-dic | [display-615.md](reescritura/display-615.md) | pendiente |

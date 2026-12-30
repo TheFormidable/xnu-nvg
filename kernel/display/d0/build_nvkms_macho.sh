@@ -23,7 +23,7 @@ if [ "$(uname -s)" = Darwin ]; then
 else
   CC=(clang -target x86_64-apple-macos13); CXX=(clang++ -target x86_64-apple-macos13); NM=(llvm-nm); LDR=()
 fi
-PATCH=$(cd "$(dirname "$0")/../patches" && pwd)/615-viewport-scaling.patch
+PATCH=$(cd "$(dirname "$0")/../patches" && pwd)/viewport-scaling.patch
 cd "$M"
 # OUTPUTDIR outside NVIDIA's tree: make -n still runs the Makefile's $(shell) probes, which create OUTPUTDIR. Nothing
 # is written inside OGKM_TREE, so a tree shared between builds stays pristine.
