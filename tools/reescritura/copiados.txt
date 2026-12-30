@@ -2,7 +2,6 @@
 kernel/nvgfb/src/nvgfb_core.c
 metal/frontal/NVGMTLFrameGen.m
 metal/frontal/NVGMTLTile.m
-shader/nvvm_graphics/air2nvvm/src/imageblock.cpp
 kernel/nvgfb/src/nvgfb_modes.inc
 kernel/nvgfb/src/nvgfb_life.inc
 tools/install/xnvg-bootguard.sh

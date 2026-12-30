@@ -13,9 +13,9 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 8 pendientes · B = 2 por verificar · 9 reescritos y revisados.**
+**Contador: C = 7 pendientes · B = 3 por verificar · 9 reescritos y revisados.**
 
-## C, derivado (8)
+## C, derivado (7)
 Lista para quien reescribe: `tools/reescritura/copiados.txt`.
 
 | Fichero | Qué tiene | Original en la referencia |
@@ -26,7 +26,6 @@ Lista para quien reescribe: `tools/reescritura/copiados.txt`.
 | `tools/install/xnvg-bootguard.sh` | fragmento | `package/install.sh` |
 | `metal/frontal/NVGMTLTile.m` | método adaptado | `plugin/NVMTLObjects.m` |
 | `metal/frontal/NVGMTLFrameGen.m` | método adaptado | `plugin/NVMTLMetalFXDLSS.m` |
-| `shader/nvvm_graphics/air2nvvm/src/imageblock.cpp` | traducido (LGPL-3.0-or-later) | `translator/` |
 | `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | disposición de carriles (LGPL-3.0-or-later, Anees Iqbal) | `translator/` |
 
 ## Solo método, sin texto copiado (no cuentan)
@@ -71,3 +70,4 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
 | `kernel/display/patches/615-viewport-scaling.patch` (ahora `viewport-scaling.patch`) | 30-dic | [display-615.md](reescritura/display-615.md) | hecha (GPL, 30-dic): coincide el contexto de NVIDIA (MIT) y los nombres obligados |
 | `kernel/accel/kext/nvga_lock_owner.h` | 30-dic | [lock-owner.md](reescritura/lock-owner.md) | pendiente |
 | `kernel/accel/kext/nvga_layout.cpp` | 30-dic | [layout-kext.md](reescritura/layout-kext.md) | pendiente |
+| `shader/nvvm_graphics/air2nvvm/src/imageblock.cpp` | 30-dic | [imageblock.md](reescritura/imageblock.md) | pendiente |
