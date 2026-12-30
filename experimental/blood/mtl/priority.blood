@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Port of metal/core/nvg_game_priority.h
+namespace nvg
+
+const PRIO_HIGH: u32 = 512
+
+@export("nvg_game_is_game")
+pub fn game_is_game(supports_game_mode: i32, category: Option<std.ffi.CStr>) -> i32 {
+    provide { std.Unsafe } {
+        if supports_game_mode != 0 { return 1 }
+        let .Some(c) = category else { return 0 }
+        let pre = "public.app-category."
+        if !matches_at(c, 0, pre) { return 0 }
+        let n = c.len() - pre.len()
+        let games = n == 5 && matches_at(c, pre.len(), "games")
+        let suffix = n > 6 && matches_at(c, c.len() - 6, "-games")
+        if games || suffix { 1 } else { 0 }
+    }
+}
+
+@export("nvg_game_priority_pick")
+pub fn game_priority_pick(env: Option<std.ffi.CStr>, is_game: i32, process: Option<std.ffi.CStr>,
+    supported: Option<std.ffi.Ptr<u32>>, n: u32) -> u32 {
+    provide { std.Unsafe } {
+        let .Some(e) = env else { return 0 }
+        let all = same(e, "all")
+        if !same(e, "1") && !all { return 0 }
+        if process is .Some(p) {
+            if same(p, "WindowServer") { return 0 }
+        }
+        if is_game == 0 && !all { return 0 }
+        if n == 0 { return PRIO_HIGH }
+        let .Some(list) = supported else { return 0 }
+        for i in 0..n.to_u64() {
+            let v = list.read_at(i)
+            if v == PRIO_HIGH { return PRIO_HIGH }
+        }
+        0
+    }
+}

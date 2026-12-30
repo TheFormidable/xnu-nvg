@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Port of metal/core/nvg_frame_stats.h
+namespace nvg
+
+const SECOND: u64 = 1000000000
+
+@repr(C)
+pub struct nvg_frames {
+    key: u64,
+    last: u64,
+    window: u64,
+    frames: u32,
+    n: u32,
+    pos: u32,
+    us: [u32; 1000],
+}
+
+fn field(v: u64) -> u64 { if v > 65535 { 65535 } else { v } }
+
+@export("nvg_frames_add")
+@overflow(wrap)
+pub fn frames_add(mut f: nvg_frames, key: u64, now: u64, mut state: u64) -> i32 {
+    let quiet = f.last == 0 || now - f.last > SECOND
+    if key != f.key && !quiet { return 0 }
+    if key != f.key || quiet {
+        if key != f.key {
+            f.n = 0
+            f.pos = 0
+        }
+        f.key = key
+        f.last = now
+        f.window = now
+        f.frames = 0
+        return 0
+    }
+    f.us[f.pos.to_u64()] = ((now - f.last) / 1000).to_u32()
+    f.pos = (f.pos + 1) % 1000
+    if f.n < 1000 { f.n = f.n + 1 }
+    f.last = now
+    f.frames = f.frames + 1
+    let span = now - f.window
+    if span < SECOND { return 0 }
+    let n = f.n.to_u64()
+    let sorted = Vec.with_capacity<u32>(n)
+    for i in 0..n { sorted.push(f.us[i]) }
+    sorted.sort()
+    let worst = (n + 99) / 100
+    let sum: u64 = 0
+    for i in (n - worst)..n { sum = sum + sorted[i].to_u64() }
+    let count = f.frames.to_u64()
+    let fps10 = field((count * 10 * SECOND + span / 2) / span)
+    let avg = field(span / count / 10000)
+    let low = field(sum / worst / 10)
+    state = fps10 | (avg << 16) | (low << 32) | (((now / SECOND) & 65535) << 48)
+    f.window = now
+    f.frames = 0
+    1
+}

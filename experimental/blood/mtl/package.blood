@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+Package {
+    name: "nvg"
+    version: "0.0.1"
+    ffi: Ffi { symbols: ["nvg_*"] }
+}

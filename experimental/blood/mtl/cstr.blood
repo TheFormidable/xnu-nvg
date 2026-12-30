@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// C strings read byte by byte, so non-UTF-8 names behave like in C
+namespace nvg
+
+fn byte_of(s: std.ffi.CStr, i: u64) -> u8 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u8>(s.as_ptr()).read_at(i)
+}
+
+fn same(s: std.ffi.CStr, lit: str) -> bool needs { std.Unsafe } {
+    if s.len() != lit.len() { return false }
+    for i in 0..lit.len() {
+        if byte_of(s, i) != lit.byte(i) { return false }
+    }
+    true
+}
+
+fn matches_at(s: std.ffi.CStr, at: u64, lit: str) -> bool needs { std.Unsafe } {
+    if at + lit.len() > s.len() { return false }
+    for i in 0..lit.len() {
+        if byte_of(s, at + i) != lit.byte(i) { return false }
+    }
+    true
+}

@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Port of metal/core/nvg_heap_math.h
+namespace nvg
+
+const HEAP_GRAIN: u64 = 65536
+
+@export("nvg_heap_round_size")
+pub fn heap_round_size(size: u64, rounded: Option<std.ffi.MutPtr<u64>>) -> i32 {
+    let .Some(out) = rounded else { return -1 }
+    if size == 0 || size > std.u64.MAX - (HEAP_GRAIN - 1) { return -1 }
+    provide { std.Unsafe } {
+        out.write((size + (HEAP_GRAIN - 1)) / HEAP_GRAIN * HEAP_GRAIN)   // Blood checks each step for overflow
+    }
+    0
+}

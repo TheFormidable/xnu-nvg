@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Port of metal/core/nvg_surface_rules.h
+namespace nvg
+
+@repr(C)
+@derive(Copy)
+pub struct nvg_surface_geometry {
+    allocation_size: u64,
+    offset: [u64; 2],
+    row_bytes: [u32; 2],
+    width: [u32; 2],
+    height: [u32; 2],
+    bytes_per_element: [u32; 2],
+    element_width: [u32; 2],
+    element_height: [u32; 2],
+    plane_count: u32,
+    offsets_unknown: u32,
+}
+
+fn plane_bytes(g: nvg_surface_geometry, i: u64) -> u64 { g.row_bytes[i].to_u64() * g.height[i].to_u64() }
+
+@overflow(wrap)
+fn plane_valid(g: nvg_surface_geometry, i: u64) -> i32 {
+    if g.width[i] == 0 || g.height[i] == 0 || g.row_bytes[i] == 0 || g.bytes_per_element[i] == 0 { return 3 }
+    if g.element_width[i] != 1 || g.element_height[i] != 1 { return 4 }
+    if g.width[i].to_u64() * g.bytes_per_element[i].to_u64() > g.row_bytes[i].to_u64() { return 5 }
+    if g.row_bytes[i] % 32 != 0 { return 6 }
+    let bytes = plane_bytes(g, i)
+    if bytes > std.u32.MAX.to_u64() || (g.allocation_size != 0 && bytes > g.allocation_size) { return 7 }
+    if g.offsets_unknown == 0 && (g.offset[i] > std.u32.MAX.to_u64() || g.offset[i] > g.allocation_size ||
+        bytes > g.allocation_size - g.offset[i]) { return 7 }
+    0
+}
+
+@export("nvg_surface_texture_rule")
+@overflow(wrap)
+pub fn surface_texture_rule(geometry: Option<std.ffi.Ptr<nvg_surface_geometry>>, plane: u32,
+    width: u32, height: u32, bytes_per_pixel: u32) -> i32 {
+    let .Some(ptr) = geometry else { return 1 }
+    let g = provide { std.Unsafe } { ptr.read() }
+    if g.plane_count != 1 && g.plane_count != 2 { return 1 }
+    if plane >= g.plane_count { return 2 }
+    for i in 0..g.plane_count.to_u64() {
+        let e = plane_valid(g, i)
+        if e != 0 { return e }
+    }
+    if g.plane_count == 2 && g.offsets_unknown == 0 {
+        let a0 = g.offset[0]
+        let e0 = a0 + plane_bytes(g, 0)
+        let a1 = g.offset[1]
+        let e1 = a1 + plane_bytes(g, 1)
+        if a0 < e1 && a1 < e0 { return 8 }
+    }
+    let p = plane.to_u64()
+    if bytes_per_pixel != g.bytes_per_element[p] {
+        if width.to_u64() * bytes_per_pixel.to_u64() != g.width[p].to_u64() * g.bytes_per_element[p].to_u64() ||
+            g.row_bytes[p] % bytes_per_pixel != 0 { return 9 }
+        if height != g.height[p] { return 10 }
+        return 0
+    }
+    if width != g.width[p] || height != g.height[p] { return 10 }
+    0
+}
+
+@export("nvg_surface_rule_name")
+pub fn surface_rule_name(e: i32) -> std.ffi.CStr {
+    match e {
+        0 => c"eligible",
+        1 => c"unsupported plane count",
+        2 => c"plane index out of range",
+        3 => c"empty plane geometry",
+        4 => c"block elements unsupported",
+        5 => c"row shorter than plane width",
+        6 => c"row pitch is not 32-byte aligned",
+        7 => c"plane range exceeds grant or allocation bounds",
+        8 => c"plane ranges overlap",
+        9 => c"texture pixel size differs from plane element size",
+        10 => c"texture size differs from plane geometry",
+        _ => c"unknown surface rule",
+    }
+}

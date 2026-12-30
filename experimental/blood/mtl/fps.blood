@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Port of metal/core/nvg_fps_limit.h
+namespace nvg
+
+// "N": 0 or 10..1000; -1 for anything else
+fn number(s: std.ffi.CStr, from: u64, n: u64) -> i32 needs { std.Unsafe } {
+    if n == 0 || n > 6 { return -1 }
+    let v: i32 = 0
+    for i in 0..n {
+        let c = byte_of(s, from + i)
+        if c < 48 || c > 57 { return -1 }
+        v = v * 10 + (c - 48).to_i32()
+    }
+    if v == 0 || (v >= 10 && v <= 1000) { v } else { -1 }
+}
+
+fn exempt(exe: std.ffi.CStr) -> bool needs { std.Unsafe } {
+    exe.len() == 0 || same(exe, "WindowServer") || same(exe, "loginwindow") || same(exe, "Dock") ||
+        same(exe, "SystemUIServer") || same(exe, "ControlCenter") || same(exe, "launchd")
+}
+
+fn index_of(s: std.ffi.CStr, from: u64, to: u64, b: u8) -> Option<u64> needs { std.Unsafe } {
+    for i in from..to {
+        if byte_of(s, i) == b { return .Some(i) }
+    }
+    .None
+}
+
+@export("nvg_fps_limit_of")
+pub fn fps_limit_of(spec: Option<std.ffi.CStr>, exe: Option<std.ffi.CStr>) -> i32 {
+    provide { std.Unsafe } {
+        let .Some(s) = spec else { return 0 }
+        let .Some(e) = exe else { return 0 }
+        let total = s.len()
+        if total == 0 || exempt(e) { return 0 }
+        if index_of(s, 0, total, 61).is_none() {
+            let v = number(s, 0, total)
+            return if v > 0 { v } else { 0 }
+        }
+        let el = e.len()
+        let any: i32 = 0
+        let p: u64 = 0
+        while p < total {
+            let comma = index_of(s, p, total, 44)
+            let end = comma ?? total
+            if index_of(s, p, end, 61) is .Some(eq) {
+                let kl = eq - p
+                let v = number(s, eq + 1, end - eq - 1)
+                if v >= 0 && kl == el {
+                    let hit = true
+                    for i in 0..el {
+                        if byte_of(s, p + i) != byte_of(e, i) { hit = false }
+                    }
+                    if hit { return v }
+                }
+                if v >= 0 && kl == 1 && byte_of(s, p) == 42 { any = v }
+            }
+            if comma.is_none() { break }
+            p = end + 1
+        }
+        any
+    }
+}
+
+@repr(C)
+pub struct nvg_fps_pace { step: u64, next: u64 }
+
+@export("nvg_fps_pace_init")
+pub fn fps_pace_init(mut p: nvg_fps_pace, fps: i32) {
+    p.step = if fps > 0 { 1000000000u64 / fps.to_u64() } else { 0 }
+    p.next = 0
+}
+
+@export("nvg_fps_pace_wait")
+@overflow(wrap)
+pub fn fps_pace_wait(mut p: nvg_fps_pace, now: u64) -> u64 {
+    if p.step == 0 { return 0 }
+    if p.next == 0 || now > p.next + p.step {
+        p.next = now + p.step
+        return 0
+    }
+    let at = p.next
+    p.next = p.next + p.step
+    if at > now { at - now } else { 0 }
+}

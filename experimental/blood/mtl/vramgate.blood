@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Port of metal/core/nvg_vramgate.h
+namespace nvg
+
+const MIN_GATED: u64 = 262144
+const HEAD_MIN: u64 = 67108864
+const HEAD_MAX: u64 = 536870912
+const PRESSURE_FREE: u64 = 1073741824
+const PRESSURE_HEAD: u64 = 536870912
+
+@export("nvg_vg_enabled")
+pub fn vg_enabled(env: Option<std.ffi.CStr>, windowserver: i32) -> i32 {
+    provide { std.Unsafe } {
+        if env is .Some(e) {
+            if e.len() != 0 { return if byte_of(e, 0) != 48 { 1 } else { 0 } }
+        }
+        if windowserver == 0 { 1 } else { 0 }
+    }
+}
+
+@export("nvg_vg_headroom")
+@overflow(wrap)
+pub fn vg_headroom(budget: u64, override_mb: u64) -> u64 {
+    if budget == 0 { return 0 }
+    if override_mb != 0 {
+        let h = override_mb << 20
+        return if h > budget / 2 { budget / 2 } else { h }
+    }
+    let h = budget / 16
+    if h < HEAD_MIN { h = HEAD_MIN }
+    if h > HEAD_MAX { h = HEAD_MAX }
+    if h > budget / 2 { budget / 2 } else { h }
+}
+
+@export("nvg_vg_free")
+@overflow(wrap)
+pub fn vg_free(budget: u64, usage: u64) -> u64 {
+    if budget > usage { budget - usage } else { 0 }
+}
+
+@export("nvg_vg_should_spill")
+@overflow(wrap)
+pub fn vg_should_spill(want: u64, budget: u64, usage: u64, headroom: u64) -> i32 {
+    if budget == 0 || want < MIN_GATED { return 0 }
+    if want + headroom > vg_free(budget, usage) { 1 } else { 0 }
+}
+
+@export("nvg_vg_rm_gap")
+@overflow(wrap)
+pub fn vg_rm_gap(heap: u64, rm_total: u64) -> u64 {
+    if rm_total != 0 && heap > rm_total { heap - rm_total } else { 0 }
+}
+
+@export("nvg_vg_real_free")
+@overflow(wrap)
+pub fn vg_real_free(budget: u64, usage: u64, heap: u64, rm_total: u64, rm_free: u64) -> u64 {
+    let f = vg_free(budget, usage)
+    let gap = vg_rm_gap(heap, rm_total)
+    f = if f > gap { f - gap } else { 0 }
+    if rm_total != 0 && rm_free < f { f = rm_free }
+    f
+}
+
+@export("nvg_vg_pressure_headroom")
+pub fn vg_pressure_headroom(head: u64, real_free: u64, have_override: i32) -> u64 {
+    if have_override != 0 || real_free >= PRESSURE_FREE { return head }
+    if head < PRESSURE_HEAD { PRESSURE_HEAD } else { head }
+}
+
+@export("nvg_vg_should_spill_rm")
+@overflow(wrap)
+pub fn vg_should_spill_rm(want: u64, budget: u64, usage: u64, heap: u64, rm_total: u64, rm_free: u64,
+    head: u64, have_override: i32) -> i32 {
+    if budget == 0 || want < MIN_GATED { return 0 }
+    let f = vg_real_free(budget, usage, heap, rm_total, rm_free)
+    if want + vg_pressure_headroom(head, f, have_override) > f { 1 } else { 0 }
+}
+
+@export("nvg_vg_shortfall")
+@overflow(wrap)
+pub fn vg_shortfall(want: u64, budget: u64, usage: u64, headroom: u64) -> u64 {
+    if vg_should_spill(want, budget, usage, headroom) == 0 { return 0 }
+    want + headroom - vg_free(budget, usage)
+}
