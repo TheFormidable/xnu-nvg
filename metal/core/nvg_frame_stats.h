@@ -6,8 +6,6 @@
 #ifndef NVG_FRAME_STATS_H
 #define NVG_FRAME_STATS_H
 #include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
 
 #define NVG_FRAMES_KEPT 1000
 #define NVG_SECOND 1000000000ull
@@ -17,12 +15,6 @@ struct nvg_frames {
     uint64_t last, window;                   /* ns del último present y del comienzo de la ventana */
     uint32_t frames, n, pos, us[NVG_FRAMES_KEPT];
 };
-
-static inline int nvg_u32_cmp(const void *a, const void *b)
-{
-    const uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
-    return x < y ? -1 : x > y;
-}
 
 static inline uint64_t nvg_frames_field(uint64_t v) { return v > 0xffff ? 0xffff : v; }
 
@@ -43,12 +35,18 @@ static inline int nvg_frames_add(struct nvg_frames *f, const void *key, uint64_t
     f->frames++;
     const uint64_t span = now - f->window;
     if (span < NVG_SECOND) return 0;
-    uint32_t sorted[NVG_FRAMES_KEPT];
-    memcpy(sorted, f->us, f->n * sizeof *sorted);
-    qsort(sorted, f->n, sizeof *sorted, nvg_u32_cmp);
+    /* la suma de los `worst` mayores (como mucho 10 de 1000): se apartan en una pasada, sin ordenar los demás */
     const uint32_t worst = (f->n + 99) / 100;
+    uint32_t top[NVG_FRAMES_KEPT / 100] = { 0 };   /* de menor a mayor */
+    for (uint32_t i = 0; i < f->n; i++) {
+        const uint32_t v = f->us[i];
+        if (v <= top[0]) continue;
+        uint32_t k = 1;
+        for (; k < worst && top[k] < v; k++) top[k - 1] = top[k];
+        top[k - 1] = v;
+    }
     uint64_t sum = 0;
-    for (uint32_t i = f->n - worst; i < f->n; i++) sum += sorted[i];
+    for (uint32_t i = 0; i < worst; i++) sum += top[i];
     const uint64_t fps10 = nvg_frames_field((f->frames * 10ull * NVG_SECOND + span / 2) / span),
                    avg = nvg_frames_field(span / f->frames / 10000), low = nvg_frames_field(sum / worst / 10);
     *state = fps10 | avg << 16 | low << 32 | (now / NVG_SECOND & 0xffff) << 48;
