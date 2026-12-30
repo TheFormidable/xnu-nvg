@@ -1,23 +1,27 @@
-# Pendientes (29-dic-2026)
+# Pendientes (30-dic-2026)
 
 Solo lo abierto. El detalle fila a fila frente a la referencia está en [AUDITORIA-REFERENCIA.md](AUDITORIA-REFERENCIA.md);
 lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
 
 ## Estado
 
-El Mac de referencia corre macOS 26.7.5 con el paquete `cand10` (`df2e75b2`), arrancado el 28-dic a las 19:40. Tanda:
-103 PASS, 1 FAIL, 12 sin verificar, 0 Xid, 0 `present stall`, Metal 4 6/6. El FAIL no es del driver (un binario ASan de
-prueba que muere al arrancar). CUDA en reposo y `curioso --cuda` se saltaron (arreglado en `9b9cf166`; sin repetir).
-154 avisos `gpu_vaspace.c:1801` (451 con `cand2`), sin causa. En Sequoia lo último validado es reinicio37; el paquete actual, no verificado. El release
-espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
+El Mac de referencia corre macOS 26.7.5 con el paquete `cand12` (`ccff3ed8`), instalado el 30-dic. Prueba corta: 77
+pasan, 11 omitidas, 0 fallos; 0 Xid, 0 `present stall`. Sin instalar: sondas 53/53, compute 63/63, render 322/322,
+RT 58/58, motion 57/57; fallan la máscara reactiva de MetalFX temporal y la sonda `reflect` (`kdepth`). Las pruebas
+de fallos de CUDA pasan enteras (`cand11`, mismo NVGRM). En Sequoia lo último validado es reinicio37; el paquete
+actual, no verificado.
+
+En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetApfsTrimTimeout=0`, no reactivarlo.
 
 ## Antes del release
 
 | Qué | Estado |
 |---|---|
-| Fondo transparente del menú del Dock | visto en `cand2`; sin confirmar en `cand10` |
-| Varios iconos en macOS 26 | vistos en `cand2`; arreglo sin confirmar en `cand10` |
-| Sin verificar en `cand10` | Minecraft con OpenGL, Strata, repetición de CUDA, NVMetrics, apps de IA, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL tras instalar; una caída en Ajustes vista en la tanda, sin mirar |
+| Fondo transparente del menú del Dock | visto en `cand2`; sin confirmar después |
+| Varios iconos en macOS 26 | vistos en `cand2`; arreglo sin confirmar |
+| Sin verificar tras instalar | Strata, tanda de CUDA en `cand12`, NVMetrics, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL; una caída en Ajustes vista en `cand10`, sin mirar |
+| Lo reescrito el 30-dic sin comprobar | rotación, vibrancia y DSR (a ojo), HiDPI (otro boot-arg), guardia de arranque (no está en el arranque por USB), `matmad` (Winograd no usó sus kernels especiales) |
+| 154 avisos `gpu_vaspace.c:1801` (vistos en `cand10`) | sin causa |
 | Sequoia 24H241 con el paquete actual | no verificado; así figura en el primer lanzamiento |
 | *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. El registro muestra BAR1 sin asignar por el arranque, colocada por el driver (8 GiB) y la GPU bloqueada 55 s después; la colocación no muestra error. Falta repetirlo en frío |
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |
@@ -28,7 +32,12 @@ espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
 
 ## Fallos abiertos
 
-- DLSS en apps del sistema con `cand10`: varios procesos no cargan `libnvg_ngx_probe.so` o no crean el dispositivo con extensiones NGX (el `.so` sí va en el paquete; causa sin saber).
+- MetalFX temporal: la máscara reactiva falla (H3), en `cand10`–`cand12`.
+- Sonda `reflect` (`kdepth`): falla en `cand11` y `cand12`.
+- Cuadros que se regresan en OpenGL: abierto.
+- Pantalla «fluida pero lenta» en Minecraft y al arrastrar ventanas, según Isaac: sin reproducir; falta un vídeo a cámara lenta.
+- Grabar la pantalla baja los FPS (−23 % OpenGL, −38 % Vulkan en Minecraft): macOS codifica por CPU y no deja usar NVENC ahí sin tocar la protección del sistema.
+- DLSS en apps del sistema: varios procesos no cargan `libnvg_ngx_probe.so` o no crean el dispositivo con extensiones NGX (el `.so` sí va en el paquete; causa sin saber).
 - Apps de doble clic de llama.cpp y Basalt: no abrían en reinicio34; sin repetir.
 - Cuadros negros en Strata: rodeo puesto (`WebKitDebugAcceleratedDrawingEnabled` en falso); falta la causa y quitar el rodeo (`k1-results/strata-pruebas/`).
 - No Man's Sky: con MetalFX en «ultra quality» los FPS bajan demasiado.
@@ -43,7 +52,7 @@ espera al candidato; su prueba es `tools/prueba/curioso.sh` (~12 min).
 | Qué | Nota |
 |---|---|
 | Probar en el Mac la instalación completa de serie (`ff605cd3`: CUDA y HDR sin preguntas) | HiDPI sigue apagado (no testeado) |
-| Captura de pantalla sin frenar WindowServer (A1) | apagada (`nvgapounlocked=1`), sin validar ([diseño](A1-pageoff-sin-cerrojo.md)) |
+| Captura de pantalla sin frenar WindowServer (A1) | activa en el Mac (`nvgapounlocked=1`), arranca sana; no cambia los FPS al grabar ([diseño](A1-pageoff-sin-cerrojo.md)) |
 | OpenGL sin la copia extra (PC3) | apagado (`NVGGL_LAYER=1`); Ajedrez se ve igual, sin medir ([PC3](PC3-PRESENTAR-SIN-BLIT.md)) |
 | Metal 4: estructuras de aceleración, resto de ML, MetalFX de Metal 4 | [METAL4](METAL4.md) |
 | Potencia, relojes, ventilador y app de monitorización | hoy `tools/nvg-smi` solo lee |
