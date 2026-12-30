@@ -1,164 +1,150 @@
-// SPDX-License-Identifier: GPL-3.0-only
-// NVGAccelerator, A6: the layout guard's kernel side (rules in nvga_layout.h, 2508c38b:docs/historico/diseno/NVGA-A6-publicacion.md §2). Mac SDK
-// only, like nvga_gate.cpp. Structure taken from the reference driver's NVAccel (kexts/NVRM/nvrm_layout.h and accel/nvaccel_layout.h,
-// written in this project): the class registry gives each class's size and base, the vtables are read up to their first
-// null word, the first caller evaluates and every later caller reads its result.
-#include "NVGAccelerator.h"
-#include "nvga_layout.h"
+/*
+ * Guardia de disposición, parte del kernel (docs/reescritura/layout-kext.md; las reglas están en nvga_layout.h):
+ * junta lo que el kernel en marcha dice de las clases y vtables de la familia y pide el veredicto, una vez por arranque.
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 TheFormidable
+ */
+#include "nvga_env.h"
 #include <IOKit/IOLib.h>
-#include <libkern/OSAtomic.h>
 #include <libkern/c++/OSMetaClass.h>
 #include <libkern/c++/OSSymbol.h>
-#include <libkern/version.h>
 #include <sys/sysctl.h>
-
-// The family's vtables (and IOService's, the calibration), by their exported symbols, which the generated table checked
-// (gen_family_headers.py refuses one that is not exported). The words before slot 0 are the offset-to-top and the RTTI
-// pointer, so a table's slots start at +2.
-#define NVGA_VT_DECL(cls, sym, slots) extern "C" const void *const nvga_layout_vt_##cls[] __asm(sym);
-NVGA_IOFAM_LAYOUT_VTABLES(NVGA_VT_DECL)
-// The functions the slot rows name. Only their addresses are used.
-#define NVGA_SYM_DECL(n, sym) extern "C" void nvga_layout_sym_##n(void) __asm(sym);
-NVGA_IOFAM_SLOT_SYMS(NVGA_SYM_DECL)
-
 #ifdef NVGA_WITNESS_HEADER
 #include NVGA_WITNESS_HEADER
-#define NVGA_WSYM_DECL(n, sym) extern "C" void nvga_witness_fn_##n(void) __asm(sym);
-NVGA_WITNESS_SYMS(NVGA_WSYM_DECL)
+#endif
+#include "nvga_layout.h"
+
+/* Las direcciones las pone el enlazador. Se guardan sin sumandos: la colección auxiliar los pierde
+   (tools/check_data_addends.py). */
+#define VT_DECL(c, sym, n) extern "C" const void *const nvga_vt_##c[] __asm__(sym);
+NVGA_IOFAM_LAYOUT_VTABLES(VT_DECL)
+#define SLOT_DECL(i, sym) extern "C" void nvga_slot_##i(void) __asm__(sym);
+NVGA_IOFAM_SLOT_SYMS(SLOT_DECL)
+#ifdef NVGA_WITNESS_HEADER
+#define WIT_DECL(i, sym) extern "C" void nvga_wit_##i(void) __asm__(sym);
+NVGA_WITNESS_SYMS(WIT_DECL)
 #endif
 
 namespace {
-struct nvga_layout_once {
-    volatile UInt32 word;   // 0 not run, 1 running, 2 done
-    nvga_layout_result r;
-    const char *unproven;     // nvgak::layout_unproven
+
+#define CLASS_ROW(c, b, s, n) { #c, #b, s, n },
+const nvga_layout_row g_classes[] = { NVGA_IOFAM_LAYOUT_ROWS(CLASS_ROW) };
+
+struct vt_source {
+    const char *name;
+    const void *const *symbol;
+    int slots;
 };
-nvga_layout_once g_layout;   // static storage: zero, and one per boot (the kext stays loaded once started, A6)
+#define VT_ROW(c, sym, n) { #c, nvga_vt_##c, n },
+const vt_source g_vt_sources[] = { NVGA_IOFAM_LAYOUT_VTABLES(VT_ROW) };   // IOService primero
+
+#define SLOT_ROW(v, s, n) { v, s, n },
+const nvga_layout_slot g_slots[] = { NVGA_IOFAM_SLOT_ROWS(SLOT_ROW) };
+#define SLOT_NAME(i, sym) sym,
+const char *const g_slot_names[] = { NVGA_IOFAM_SLOT_SYMS(SLOT_NAME) };
+#define SLOT_ADDR(i, sym) reinterpret_cast<const void *>(&nvga_slot_##i),
+const void *const g_slot_addrs[] = { NVGA_IOFAM_SLOT_SYMS(SLOT_ADDR) };
+
+template <typename T, unsigned N> constexpr unsigned count(const T (&)[N]) { return N; }
+
+enum { kIdle, kRunning, kDone };
+int g_state = kIdle;
+nvga_layout_result g_result;
+const char *g_unproven;
+
+const OSMetaClass *find_class(const char *name)
+{
+    const OSSymbol *key = OSSymbol::withCStringNoCopy(name);
+    if (!key)
+        return nullptr;
+    const OSMetaClass *found = OSMetaClass::getMetaClassWithName(key);
+    key->release();
+    return found;
 }
 
-static void nvga_layout_evaluate(nvga_layout_result *r)
+/* los offsets sueltos: los bytes del código de Apple que los enseñan, y los tamaños de clases ajenas a la capa */
+const char *check_raw_offsets()
 {
-#define NVGA_ROW(c, b, s, n) { #c, #b, s, n },
-    static const nvga_layout_row rows[] = { NVGA_IOFAM_LAYOUT_ROWS(NVGA_ROW) };
-#undef NVGA_ROW
-    const unsigned n_rows = sizeof rows / sizeof rows[0];
-    // Static, not on the stack (27 rows and 18 vtables were 1 KiB of probe's frame): only the caller that won
-    // g_layout.word runs this, once per boot.
-    static NvLayoutSeen seen[sizeof rows / sizeof rows[0]];
-    for (unsigned i = 0; i < n_rows; i++) {
-        seen[i].present = false;
-        seen[i].size = 0;
-        seen[i].super = nullptr;
-        const OSSymbol *sym = OSSymbol::withCStringNoCopy(rows[i].name);
-        const OSMetaClass *meta = sym ? OSMetaClass::getMetaClassWithName(sym) : nullptr;
-        if (sym)
-            sym->release();
-        if (meta) {
-            const OSMetaClass *base = meta->getSuperClass();
-            seen[i].present = true;
-            seen[i].size = meta->getClassSize();
-            seen[i].super = base ? base->getClassName() : nullptr;
-        }
-    }
-    // The table's symbols are stored without the +2 and the 2 words are skipped here, in code: a pointer in data to
-    // another kernel collection's symbol loses its addend when the auxiliary collection is built, so a stored
-    // "vtable + 16" reads the table's offset-to-top (0) and every family vtable looks empty.
-#define NVGA_VT(c, sym, n) { #c, nvga_layout_vt_##c, n },
-    static const NvLayoutVt raw[] = { NVGA_IOFAM_LAYOUT_VTABLES(NVGA_VT) };
-#undef NVGA_VT
-    const unsigned n_vt = sizeof raw / sizeof raw[0];
-    static NvLayoutVt all[sizeof raw / sizeof raw[0]];
-    for (unsigned i = 0; i < n_vt; i++) {
-        const void *const *volatile p = raw[i].slots;   // volatile: the compiler may not fold the +2 back into data
-        all[i] = { raw[i].name, p + 2, raw[i].built };
-    }
-#define NVGA_SYM_ADDR(n, sym) reinterpret_cast<const void *>(&nvga_layout_sym_##n),
-    static const void *const expect[] = { NVGA_IOFAM_SLOT_SYMS(NVGA_SYM_ADDR) };
-#undef NVGA_SYM_ADDR
-#define NVGA_SYM_NAME(n, sym) sym,
-    static const char *const names[] = { NVGA_IOFAM_SLOT_SYMS(NVGA_SYM_NAME) };
-#undef NVGA_SYM_NAME
-#define NVGA_SLOT_ROW(vt, slot, n) { vt, slot, n },
-    static const nvga_layout_slot slot_rows[] = { NVGA_IOFAM_SLOT_ROWS(NVGA_SLOT_ROW) };
-#undef NVGA_SLOT_ROW
-    const nvga_layout_check check = { slot_rows, sizeof slot_rows / sizeof slot_rows[0], all, n_vt, expect, names };
-    static char build[32];
-    size_t len = sizeof build - 1;
-    build[0] = 0;
-    if (sysctlbyname("kern.osversion", build, &len, nullptr, 0) != 0)
-        build[0] = 0;
-    build[sizeof build - 1] = 0;
-    nvga_layout_decide(r, rows, seen, n_rows, &all[0], &all[1], n_vt - 1, build, osrelease, &check);
-}
-
-// The raw offsets: nullptr when the running code of the family and of IOSurface still shows each of them.
-static const char *nvga_witness_evaluate()
-{
-#ifdef NVGA_WITNESS_HEADER
-#define NVGA_WSIZE(c, size) { c, size },
-    static const struct { const char *name; unsigned size; } sizes[] = { NVGA_WITNESS_SIZES(NVGA_WSIZE) };
-#undef NVGA_WSIZE
-    for (const auto &z : sizes) {
-        const OSSymbol *sym = OSSymbol::withCStringNoCopy(z.name);
-        const OSMetaClass *meta = sym ? OSMetaClass::getMetaClassWithName(sym) : nullptr;
-        if (sym)
-            sym->release();
-        if (!meta || meta->getClassSize() != z.size)
-            return z.name;
-    }
-#define NVGA_WSYM_ADDR(n, sym) reinterpret_cast<const unsigned char *>(&nvga_witness_fn_##n),
-    static const unsigned char *const fns[] = { NVGA_WITNESS_SYMS(NVGA_WSYM_ADDR) };
-#undef NVGA_WSYM_ADDR
-#define NVGA_WROW(fn, window, need, len, what) { fn, window, need, len, what },
-    static const nvga_witness rows[] = { NVGA_WITNESS_ROWS(NVGA_WROW) };
-#undef NVGA_WROW
-    return nvga_witness_missing(rows, sizeof rows / sizeof rows[0], fns);
+#ifndef NVGA_WITNESS_HEADER
+    return "esta compilación no lleva testigos de los offsets sueltos";
 #else
-    return "this table has no witnesses for its raw offsets";
+#define WIT_ADDR(i, sym) reinterpret_cast<const unsigned char *>(&nvga_wit_##i),
+    static const unsigned char *const fns[] = { NVGA_WITNESS_SYMS(WIT_ADDR) };
+#define WIT_ROW(f, window, bytes, len, what) { f, window, bytes, len, what },
+    static const nvga_witness rows[] = { NVGA_WITNESS_ROWS(WIT_ROW) };
+    if (const char *missing = nvga_witness_missing(rows, count(rows), fns))
+        return missing;
+#define SIZE_ROW(name, size)                                  \
+    {                                                         \
+        const OSMetaClass *mc = find_class(name);             \
+        if (!mc || mc->getClassSize() != (size))              \
+            return "el tamaño de " name " no es el esperado"; \
+    }
+    NVGA_WITNESS_SIZES(SIZE_ROW)
+    return nullptr;
 #endif
 }
 
-const char *nvgak::layout_unproven()
+void sysctl_text(const char *key, char *out, size_t size)
 {
-    if (__atomic_load_n(&g_layout.word, __ATOMIC_ACQUIRE) != 2)
-        return "not run";
-    if (!g_layout.r.verified)
-        return "the family's vtables could not all be compared";
-    return g_layout.unproven;
+    size_t n = size;
+    if (sysctlbyname(key, out, &n, nullptr, 0) != 0)
+        out[0] = 0;
+    out[size - 1] = 0;
 }
 
-const char *nvgak::layout_text()
+void evaluate()
 {
-    return __atomic_load_n(&g_layout.word, __ATOMIC_ACQUIRE) == 2 ? g_layout.r.text : "not run";
+    char build[32] = {}, release[32] = {};
+    sysctl_text("kern.osversion", build, sizeof build);
+    sysctl_text("kern.osrelease", release, sizeof release);
+
+    static NvLayoutSeen seen[count(g_classes)];
+    for (unsigned i = 0; i < count(g_classes); i++) {
+        const OSMetaClass *mc = find_class(g_classes[i].name);
+        const OSMetaClass *base = mc ? mc->getSuperClass() : nullptr;
+        seen[i] = { mc != nullptr, mc ? mc->getClassSize() : 0, base ? base->getClassName() : nullptr };
+    }
+
+    static NvLayoutVt vts[count(g_vt_sources)];
+    for (unsigned i = 0; i < count(vts); i++)   // +2: desplazamiento y typeinfo delante de la primera ranura
+        vts[i] = { g_vt_sources[i].name, g_vt_sources[i].symbol + 2, g_vt_sources[i].slots };
+
+    const nvga_layout_check check = { g_slots, count(g_slots), vts, count(vts), g_slot_addrs, g_slot_names };
+    nvga_layout_decide(&g_result, g_classes, seen, count(g_classes), &vts[0], vts + 1, count(vts) - 1, build, release,
+                       &check);
+
+    if (g_result.state != kNvLayoutOk)
+        g_unproven = g_result.text;
+    else if (!g_result.verified)
+        g_unproven = "las vtables de la familia no se han podido comparar ranura a ranura";
+    else
+        g_unproven = check_raw_offsets();
+    IOLog("NVGA: disposición: %s; vtables: %s\n", g_result.text, g_result.vt.text);
 }
 
-bool nvgak::layout_allows(IOService *provider)
+bool done() { return __atomic_load_n(&g_state, __ATOMIC_ACQUIRE) == kDone; }
+
+}  // namespace
+
+namespace nvgak {
+
+bool layout_allows(IOService *provider)
 {
-    if (OSCompareAndSwap(0, 1, &g_layout.word)) {
-        nvga_layout_evaluate(&g_layout.r);
-        g_layout.unproven = g_layout.r.state == kNvLayoutOk ? nvga_witness_evaluate() : "the layout differs";
-        IOLog("NVGA: layout de la familia: %s\n", g_layout.r.text);
-        IOLog("NVGA: desplazamientos en el código de Apple: %s\n", g_layout.unproven ? g_layout.unproven : "todos");
-        IOLog("NVGA: vtables de la familia: %s\n", g_layout.r.vt.text);
-        IOLog("NVGA: ranuras de la familia: %u comparadas, %u distintas\n", g_layout.r.slots.compared,
-              g_layout.r.slots.bad);
-        OSCompareAndSwap(1, 2, &g_layout.word);
-    } else {
-        for (unsigned ms = 0; g_layout.word != 2 && ms < 5000; ms++)
-            IOSleep(1);
-        if (g_layout.word != 2) {   // the first caller is stuck: never attach on a verdict nobody finished
-            IOLog("NVGA: layout sin veredicto tras 5 s; no se adjunta\n");
-            return false;
-        }
+    int expected = kIdle;
+    if (__atomic_compare_exchange_n(&g_state, &expected, (int) kRunning, false, __ATOMIC_ACQUIRE, __ATOMIC_ACQUIRE)) {
+        evaluate();
+        __atomic_store_n(&g_state, (int) kDone, __ATOMIC_RELEASE);
     }
-    // On the PCI device, because a refused NVGA leaves no instance to read: the vtable line first, so that whoever finds
-    // the verdict finds it too. Written on every probe of this boot (the same text each time).
-    if (provider) {
-        provider->setProperty("nvga-layout-vtables", g_layout.r.vt.text);
-        provider->setProperty("nvga-layout-offsets", g_layout.unproven ? g_layout.unproven : "all shown");
-        provider->setProperty("nvga-layout", g_layout.r.text);
-    }
-    if (g_layout.r.state != kNvLayoutOk)
-        IOLog("NVGA: no se adjunta: la familia del acelerador no tiene el layout de la tabla (%s)\n", NVGA_IOFAM_BUILD);
-    return g_layout.r.state == kNvLayoutOk;
+    while (!done())
+        IOSleep(1);
+    provider->setProperty("nvga-layout", g_result.text);
+    provider->setProperty("nvga-layout-vtables", g_result.vt.text);
+    return g_result.state == kNvLayoutOk;
 }
+
+const char *layout_unproven() { return done() ? g_unproven : "la guardia de disposición no se ha ejecutado"; }
+
+const char *layout_text() { return done() ? g_result.text : "not run"; }
+
+}  // namespace nvgak
