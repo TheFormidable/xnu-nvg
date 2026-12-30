@@ -1,6 +1,6 @@
 # Interruptores de entorno (NVG_*)
 
-Generado por `tools/interruptores.py`; no editar a mano. 110 interruptores que lee el código (sin pruebas).
+Generado por `tools/interruptores.py`; no editar a mano. 111 interruptores que lee el código (sin pruebas).
 
 | Interruptor | Se lee en |
 |---|---|
@@ -8,6 +8,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 110 interruptores que l
 | `NVGA_FAKE_DIR` | `kernel/accel/host/ctl/fake_mac.c` |
 | `NVGA_FAKE_VERBOSE` | `kernel/accel/host/ctl/fake_mac.c` |
 | `NVGGL_APPLE` | `gl/gld/nvggl/nvggl.c` |
+| `NVGGL_EXTRA` | `gl/gld/nvggl/nvggl_nvidia.c` |
 | `NVGGL_LAYER` | `gl/gld/nvggl/nvggl_nvidia.c` |
 | `NVGGL_LOG` | `gl/gld/nvggl/nvggl.c` |
 | `NVGGL_RENDERER` | `gl/gld/nvggl/nvggl.c` |
@@ -35,8 +36,8 @@ Generado por `tools/interruptores.py`; no editar a mano. 110 interruptores que l
 | `NVG_ALT` | `tools/iconos/swap.m` |
 | `NVG_ANGLE_METAL` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_BUFFER_VIEW` | `metal/frontal/NVGMTLPresent.m` |
-| `NVG_CB_TRACE` | `metal/core/nvg_queue.c` |
-| `NVG_CB_TRACE_SLOW_MS` | `metal/core/nvg_queue.c` |
+| `NVG_CB_TRACE` | `metal/core/nvg_queue_fin.inc` |
+| `NVG_CB_TRACE_SLOW_MS` | `metal/core/nvg_queue_fin.inc` |
 | `NVG_COMPILE_PARALLEL` | `metal/frontal/NVGMTLResources.m` |
 | `NVG_COMPILE_TIMEOUT` | `native/inproc/nvg_s3_compile.c` |
 | `NVG_CONTROL_DUMP` | `native/guest_entry.c`, `native/vfd/vfd_controls.inc`, `native/vfd/vfd_generic.inc` |
@@ -45,7 +46,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 110 interruptores que l
 | `NVG_CUDA_MANAGED` | `native/inproc/rt_probe_cuda_mem.h` |
 | `NVG_CUDA_PERF_BOOST` | `native/vfd/vfd_controls.inc` |
 | `NVG_CUDA_RUNTIME` | `native/cuda/nvg_cuda_dylib.c` |
-| `NVG_DONE_SPIN_US` | `metal/core/nvg_queue.c`, `tools/medicion/bench_eventos.m` |
+| `NVG_DONE_SPIN_US` | `metal/core/nvg_queue_colas.inc`, `tools/medicion/bench_eventos.m` |
 | `NVG_DRIVER_DIR` | `native/inproc/nvg_loader.c` |
 | `NVG_DRIVER_VERSION` | `native/inproc/nvg_loader.c` |
 | `NVG_DYN_FILL_CLAMP` | `metal/core/nvg_device.c` |
@@ -74,6 +75,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 110 interruptores que l
 | `NVG_MESH` | `metal/core/nvg_device.c` |
 | `NVG_METAL4` | `metal/frontal/NVGMTLMetal4.m` |
 | `NVG_MT_BUNDLE` | `metal/shader/ws_gpu/ws_gpu.m` |
+| `NVG_NGX` | `metal/frontal/nvg_frontal.c` |
 | `NVG_NGX_LOG` | `native/ngx/nvg_ngx_probe.cpp`, `native/ngx/v2/nvg_ngx_probe.cpp` |
 | `NVG_NGX_PROFILE` | `native/ngx/v2/nvg_ngx_probe.cpp` |
 | `NVG_NOCOPY_REPLAY` | `metal/core/nvg_args.c` |
@@ -85,14 +87,13 @@ Generado por `tools/interruptores.py`; no editar a mano. 110 interruptores que l
 | `NVG_OPTIONAL_TRACE` | `native/guest_entry.c`, `native/inproc/nvg_loader.c` |
 | `NVG_OPTIX_CACHE_DIR` | `native/inproc/rt_probe_optix.h` |
 | `NVG_P3_DIRECT` | `metal/core/nvg_present_p3.c` |
-| `NVG_PAGEABLE` | `metal/core/nvg_device.c` |
+| `NVG_PAGEABLE` | `metal/core/nvg_device.c`, `tools/vram/mtl_presion.m` |
 | `NVG_PASS_DUMP` | `metal/frontal/NVGMTLDiagDump.m` |
 | `NVG_PASS_DUMP_AIR` | `metal/frontal/NVGMTLDiagDump.m` |
 | `NVG_PB_ANY_DEVICE` | `shader/nvvm_graphics/pb/fsi/fsi_baseline.c`, `shader/nvvm_graphics/pb/task/pair/task_pair.c`, `shader/nvvm_graphics/pb/task/task_baseline.c` |
-| `NVG_RECOVER` | `metal/core/nvg_device.c`, `metal/frontal/tools/nvgmetal_recover.m` |
+| `NVG_RECOVER` | `metal/core/nvg_device.c`, `metal/frontal/tools/nvgmetal_recover.m`, `tools/vram/mtl_presion.m` |
 | `NVG_RECOVER_TEST` | `metal/core/nvg_device.c` |
 | `NVG_REFUSED_DIR` | `metal/frontal/tools/nvgmetal_compute.m`, `metal/shader/nvg_shader.c` |
-| `NVG_RMT_DIRECT_FIRST` | `native/rmt_xnvg.c` |
 | `NVG_RUNTIME_LIB` | `native/inproc/nvg_ngi.c` |
 | `NVG_S3_DUMP_ALL` | `native/inproc/nvg_s3_pipeline.c` |
 | `NVG_S3_DUMP_REFUSED` | `native/inproc/nvg_s3_pipeline.c` |
@@ -101,10 +102,10 @@ Generado por `tools/interruptores.py`; no editar a mano. 110 interruptores que l
 | `NVG_SLOW_US` | `native/guest_consumers.c`, `native/guest_entry.c`, `native/nvrm_backend.c` |
 | `NVG_SPI_CENSUS` | `metal/tools/spi-census/spi_census.c` |
 | `NVG_SPI_CENSUS_SECONDS` | `metal/tools/spi-census/spi_census.c` |
-| `NVG_SUBMIT_SPIN_US` | `metal/core/nvg_queue.c` |
+| `NVG_SUBMIT_SPIN_US` | `metal/core/nvg_queue_colas.inc` |
 | `NVG_TESSELLATION` | `metal/core/nvg_device.c` |
 | `NVG_TEXEL_BUFFER` | `metal/core/nvg_device.c` |
-| `NVG_TEX_RECYCLE` | `metal/core/nvg_texture.c` |
+| `NVG_TEX_RECYCLE` | `metal/core/nvg_texture_reciclado.inc` |
 | `NVG_VKAPPS_DUMP` | `native/wsi/nvg_vkapps.m` |
 | `NVG_VKAPPS_DUMP_AT` | `native/wsi/nvg_vkapps.m` |
 | `NVG_VKAPPS_STATS` | `native/wsi/nvg_vkapps.m` |

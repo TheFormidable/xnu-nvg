@@ -159,9 +159,7 @@ static int xnvg_open(void *ctx, int device, uintptr_t *conn) {
      * accelerator exists, and XnuNvgRMT directly only when it is missing or refuses (the independent boots without
      * NVGAccelerator, and the tools). Open type: NVGA_UC_RMT_KIND(device), 0x4e470100 control, 0x4e470101 GPU. */
     kern_return_t kr = KERN_FAILURE;
-    const char *direct_first = getenv("NVG_RMT_DIRECT_FIRST");   /* the old order, for the K1 tools if the NVGA door misbehaves */
-    io_service_t acc = (direct_first && *direct_first && *direct_first != '0') ? IO_OBJECT_NULL
-        : IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
+    io_service_t acc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("NVGAccelerator"));
     if (acc) {
         kern_return_t kr2 = IOServiceOpen(acc, mach_task_self(), XNVG_NVGA_RMT_KIND((uint32_t)device), &c);
         IOObjectRelease(acc);
