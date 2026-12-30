@@ -79,7 +79,7 @@ caso() {
   cp "$F/$1.probe.log" "$T/c/probe.log"; cp "$F/$1.programas.txt" "$T/c/programas.txt"; echo "$2" > "$T/c/xid"
   echo $U > "$T/c/uuid"; echo $U > "$T/shared/cuda-gpu-ok"; : > "$T/c/llamadas"
   rm -f "$T/c/probe-img.log" "$T/c"/kernel-* "$T/c"/antes-* "$T/c"/salida-* "$T/c"/rc-* "$T/c/xid-sube"
-  for p in cuda_dylib_gpu cuda_dylib_ipc cudart_dylib_gpu nvrtc_dylib_gpu cublas_dylib_gpu cuda_libs_gpu nvml_dylib_gpu sdk_axpy_gpu; do
+  for p in cuda_dylib_gpu cuda_dylib_ipc cudart_dylib_gpu nvrtc_dylib_gpu cublas_dylib_gpu cuda_libs_gpu nvml_dylib_gpu sdk_axpy_gpu cuda_dylib_paridad cuda_dylib_fault; do
     rm -f "$T/x/build/$p"; grep -q "^${p}[.|]" "$T/c/programas.txt" && cp "$T/programa" "$T/x/build/$p"
   done
 }
@@ -117,6 +117,16 @@ caso 25dic 1; ed 's#(RT_PROBE CUDA_VK memory) PASS.*#\1 REFUSED cuImportExternal
 linea 'CHECK FAIL CUDA vk-memory - memory REFUSED cuImportExternalMemory = 999 (CUDA_ERROR_UNKNOWN)' "a refused step of the probe"
 caso 25dic 1; ed 's#(\|CUDA_DYLIB_IPC) PASS .*#\1 FAIL importer status 1#; s#(CUDA_DYLIB_IPC importer) PASS.*#\1 REFUSED cuIpcOpenMemHandle = 1#' programas.txt; run
 linea 'CHECK FAIL CUDA dylib-ipc - CUDA_DYLIB_IPC importer REFUSED cuIpcOpenMemHandle = 1' "an import refused in the other process"
+
+# The two programs of tools/pruebas/cuda-fallos.sh that provoke nothing: run when built, and a failure keeps its words
+fallos() { caso 25dic 1; printf '%s\n' "cuda_dylib_paridad|$1" "cuda_dylib_paridad|$2" "cuda_dylib_fault.paginas|$3" "cuda_dylib_fault.paginas|$4" >> "$T/c/programas.txt"
+  cp "$T/programa" "$T/x/build/cuda_dylib_paridad"; cp "$T/programa" "$T/x/build/cuda_dylib_fault"; run; }
+fallos 'CUDA_PARIDAD vmm PASS two mappings 12289/12289' 'CUDA_PARIDAD total PASS 11 sections, 0 failed, 0 not offered by the driver' '  CHILD PAGES PASS 16384 pages, 3 rounds, wrong words 0, slowest kernel 0.07 s' 'CUDA_FAULT paginas PASS (status 0)'
+linea 'CHECK PASS CUDA dylib-paridad - 11 sections, 0 failed, 0 not offered by the driver' "the API areas"
+linea 'CHECK PASS CUDA dylib-paginas - 16384 pages, 3 rounds, wrong words 0, slowest kernel 0.07 s' "the page storm"
+fallos 'CUDA_PARIDAD vmm FAIL cuMemMap = 1 (CUDA_ERROR_INVALID_VALUE)' 'CUDA_PARIDAD total FAIL 11 sections, 1 failed, 0 not offered by the driver' '  CHILD PAGES FAIL 16384 pages, 3 rounds, wrong words 1, slowest kernel 0.07 s' 'CUDA_FAULT paginas FAIL (status 1)'
+linea 'CHECK FAIL CUDA dylib-paridad - CUDA_PARIDAD vmm FAIL cuMemMap = 1 (CUDA_ERROR_INVALID_VALUE)' "a section that failed"
+linea 'CHECK FAIL CUDA dylib-paginas - CHILD PAGES FAIL 16384 pages, 3 rounds, wrong words 1, slowest kernel 0.07 s' "a wrong word"
 
 # Managed memory whose words are right but came late. On macOS 26.7.5 (28-dic-2026) the first write to a new page of it
 # waited 0.4 s while macOS looked for 2 MiB in a row, and the batch said PASS.

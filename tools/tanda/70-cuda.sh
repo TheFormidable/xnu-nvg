@@ -135,6 +135,16 @@ case ",${2:-}," in *,dylib,*)
         l=$(first "$O/dylib-$n.txt" "CUDA_LIBS $n "); case "$l" in "CUDA_LIBS $n PASS"*) c PASS "dylib-$n" "en GPU, verificado por CPU";; *) c FAIL "dylib-$n" "${l:-sin línea CUDA_LIBS: $(tail -1 "$O/dylib-$n.txt" | cut -c1-160)}";; esac
       done
     else c SKIP dylib-libs "cuda_libs_gpu sin compilar (tools/cuda-toolkit.sh DIR sdk y native/cuda/build_cuda_dylib.sh)"; fi
+    # The two tests of tools/pruebas/cuda-fallos.sh that provoke nothing (first passed 30-dic-2026); the ones that kill a
+    # process or fault the card stay there. paridad needs the SDK's cuda.h: without it dylib-libs above already says SKIP.
+    if [ -x "$X/build/cuda_dylib_paridad" ]; then
+      NVG_OPTIONAL_TRACE=1 timeout 600 "$X/build/cuda_dylib_paridad" > "$O/dylib-paridad.txt" 2>&1
+      l=$(first "$O/dylib-paridad.txt" 'CUDA_PARIDAD total ' 160); case "$l" in "CUDA_PARIDAD total PASS"*) c PASS dylib-paridad "${l#CUDA_PARIDAD total PASS }";; *) l=$(first "$O/dylib-paridad.txt" 'CUDA_PARIDAD [a-z0-9-]+ FAIL' 200); c FAIL dylib-paridad "${l:-sin línea CUDA_PARIDAD: $(tail -1 "$O/dylib-paridad.txt" | cut -c1-160)}";; esac
+    fi
+    if [ -x "$X/build/cuda_dylib_fault" ]; then
+      NVG_OPTIONAL_TRACE=1 timeout 300 "$X/build/cuda_dylib_fault" paginas > "$O/dylib-paginas.txt" 2>&1
+      l=$(first "$O/dylib-paginas.txt" 'CHILD PAGES ' 200); case "$(first "$O/dylib-paginas.txt" 'CUDA_FAULT paginas ' 80)" in "CUDA_FAULT paginas PASS"*) c PASS dylib-paginas "${l#CHILD PAGES PASS }";; *) c FAIL dylib-paginas "${l:-sin línea CHILD PAGES: $(tail -1 "$O/dylib-paginas.txt" | cut -c1-160)}";; esac
+    fi
     if [ -x "$X/build/nvml_dylib_gpu" ]; then     # NVIDIA's NVML from a native program
       NVG_OPTIONAL_TRACE=1 timeout 120 "$X/build/nvml_dylib_gpu" > "$O/dylib-nvml.txt" 2>&1
       l=$(first "$O/dylib-nvml.txt" 'NVML_DYLIB_GPU' 240); case "$l" in "NVML_DYLIB_GPU PASS"*) c PASS dylib-nvml "${l#NVML_DYLIB_GPU PASS }";; *) c FAIL dylib-nvml "${l:-sin línea NVML_DYLIB_GPU: $(tail -1 "$O/dylib-nvml.txt" | cut -c1-160)}";; esac
