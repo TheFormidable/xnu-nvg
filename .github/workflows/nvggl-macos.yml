@@ -23,6 +23,6 @@ jobs:
           python3 -I $H/../gen_dispatch.py --headers "$SDK/System/Library/Frameworks/OpenGL.framework/Headers" --out $O/gen > /dev/null
           clang -arch x86_64 -mmacosx-version-min=13.0 -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-parameter -O2 \
             -fvisibility=hidden -dynamiclib -I $O/gen -I $H -I include -I gl/egl -I /tmp/vkh/include -I kernel/accel/include \
-            '-DNVG_DEFAULT_DRIVER_VERSION="620.85.02"' $H/nvggl_nvidia.c gl/egl/nvg_egl.c native/inproc/nvg_ngi.c \
+            '-DNVG_DEFAULT_DRIVER_VERSION="620.85.02"' $H/nvggl_nvidia.c $H/nvggl_extra.S gl/egl/nvg_egl.c native/inproc/nvg_ngi.c \
             -framework CoreFoundation -framework OpenGL -framework IOSurface -framework IOKit -lobjc -o $O/libnvggl_nv.dylib
           nm -gU $O/libnvggl_nv.dylib | awk '{print $3}' | grep '^_nvggl_nv_'
