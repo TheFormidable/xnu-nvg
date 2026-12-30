@@ -26,6 +26,11 @@ Si no las aceptas, no descargues ni uses ese software." with title "Licencias de
 AS
   date '+%F %R' > "$HOME/.xnvg-licencias" || exit 1
 fi
+# /Users/Shared lets any user create the folder, and what is in it runs here: only root's or this user's
+if [ -e "$S" ] || [ -L "$S" ]; then
+  [ ! -L "$S" ] && [ -n "$(find "$S" -maxdepth 0 \( -user root -o -user "$(id -un)" \) ! -perm -002)" ] || {
+    di "La carpeta $S la creó otro usuario o cualquiera puede cambiarla. No se usa: bórrala y vuelve a abrir la app." "Cerrar"; exit 1; }
+fi
 if [ ! -f "$S/listo" ]; then
   ioreg -r -c NVGAccelerator -d 1 | grep -q NVGAccelerator || { di "Falta el driver xnu-nvg, o no hay una GPU NVIDIA activa. Instala el driver y vuelve a abrir la app." "Cerrar"; exit 1; }
   xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1 || { xcode-select --install; di "Instala las herramientas de Apple en la ventana que se ha abierto y vuelve a abrir la app." "Cerrar"; exit 1; }

@@ -7,12 +7,12 @@
 # del registro, y flips de NVGFB (registra 1 de cada 64). Al salir (también con Ctrl+C) quita la línea, cierra solo
 # su Brave y suelta el cerrojo. El proceso GPU de Brave (sandbox) no lee env.txt: la traza le llega por open --env y sus
 # líneas por su stderr (brave-gpu.stderr). Para al primer Xid nuevo. Nada queda en segundo plano: Brave se abre con open -na.
-# Uso: tools/pruebas/brave-traza.sh   (sin sudo)
+# Uso: tools/pruebas/brave-traza.sh   (pide la contraseña para env.txt)
 . "$(dirname "$0")/comun.sh"
 APP="/Applications/Brave Browser.app"; PORT=9336; UD=/private/tmp/brave-traza; E=/Users/Shared/xnu-nvg/env.txt
 PY="$R/tools/pruebas/brave_fps.py"; PP="$R/tools/pestanas/pestanas.py"; URL=https://theformidable.github.io/xnu-nvg/
 [ -d "$APP" ] || die "no está $APP"
-[ -w "$E" ] || die "no puedo escribir $E"
+sudo -v || die "env.txt se escribe con sudo"
 grep -q '^NVG_CB_TRACE=' "$E" && die "$E ya lleva NVG_CB_TRACE: quítalo a mano o avisa"
 carpeta brave-traza
 cerrojo brave-traza
@@ -20,14 +20,14 @@ mine() { pgrep -f -- "--user-data-dir=$UD"; }
 cerrar() { local p i; p=$(mine); [ -z "$p" ] && return 0; kill -TERM $p 2>/dev/null
   for i in $(seq 1 80); do [ -z "$(mine)" ] && break; sleep 0.1; done
   p=$(mine); [ -n "$p" ] && kill -9 $p 2>/dev/null; sleep 1; }
-quitar() { [ -f "$E" ] && grep -q '^NVG_CB_TRACE=' "$E" && sed -i '' '/^NVG_CB_TRACE=/d' "$E"; }
+quitar() { [ -f "$E" ] && grep -q '^NVG_CB_TRACE=' "$E" && sudo sed -i '' '/^NVG_CB_TRACE=/d' "$E"; }
 salir() { cerrar; rm -rf "$UD"; quitar; fin; }
 trap salir EXIT; trap 'exit 130' INT TERM HUP
 lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # límite de tiempo por paso, sin hijos en segundo plano
 xid() { /usr/bin/log show --last boot --predicate 'process == "kernel" AND eventMessage CONTAINS "Xid"' 2>/dev/null | grep -c "NVRM.*Xid"; }
 mark() { echo "$1 $(date '+%Y-%m-%d %H:%M:%S')" >> "$O/marcas.txt"; }
 X0=$(xid); echo "xid0 $X0" > "$O/marcas.txt"; T0=$(date '+%Y-%m-%d %H:%M:%S')
-echo NVG_CB_TRACE=1 >> "$E"
+echo NVG_CB_TRACE=1 | sudo tee -a "$E" > /dev/null || die "no puedo escribir $E"
 mark escritorio_ini; sleep 10; mark escritorio_fin
 for modo in gpu sw; do
   extra=(); [ $modo = sw ] && extra=(--disable-gpu)

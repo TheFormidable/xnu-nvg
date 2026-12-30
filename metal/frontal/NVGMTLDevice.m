@@ -22,6 +22,7 @@
 #include <time.h>
 #include <pthread.h>
 #include "nvg_frontal.h"
+#include "nvg_trust.h"
 #include "nvg_shader_cache.h"
 #include "builtin/nvg_vis_sum_air.h"
 #include "builtin/nvg_icb_gather_air.h"
@@ -395,14 +396,28 @@ static void nvg_name_missing_selectors(void)
 
 /* Switches for processes nobody launches by hand (WindowServer): NAME=VALUE lines, names beginning with NVG, from the
  * bundle's Resources/env.txt and /Users/Shared/xnu-nvg/env.txt (no sudo; the later file wins over the earlier, the
- * process's own environment over both). Each one is logged. A change needs the process restarted (logout for WS). */
+ * process's own environment over both). Each one is logged. A change needs the process restarted (logout for WS).
+ * The shared file counts only if root or the process's own user wrote it (nvg_trust.h): WindowServer and the other
+ * users' processes obey what was written with sudo. */
 static void nvg_env_files(void)
 {
     NSString *res = [[NSBundle bundleForClass:[NVGMTLDevice class]] pathForResource:@"env" ofType:@"txt"];
     NSString *files[2] = { @"/Users/Shared/xnu-nvg/env.txt", res };   /* setenv without overwrite: the first wins */
     for (int i = 0; i < 2; i++) {
         if (!files[i]) continue;
-        NSString *t = [NSString stringWithContentsOfFile:files[i] encoding:NSUTF8StringEncoding error:NULL];
+        NSString *t = nil;
+        if (files[i] == res) {
+            t = [NSString stringWithContentsOfFile:files[i] encoding:NSUTF8StringEncoding error:NULL];
+        } else {
+            const int fd = nvg_trusted_open(files[i].fileSystemRepresentation);
+            if (fd >= 0) {
+                NSData *d = [[[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:YES] readDataToEndOfFile];
+                t = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
+            } else if (!access(files[i].fileSystemRepresentation, F_OK)) {
+                NVGMTLLog("env: %s not read: this process only takes it from root or its own user (sudo)",
+                          files[i].UTF8String);
+            }
+        }
         for (NSString *raw in [t componentsSeparatedByString:@"\n"]) {
             NSString *l = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
             NSRange eq = [l rangeOfString:@"="];
@@ -697,7 +712,7 @@ static void nvg_crash_log(void)
     char path[256];
     struct stat st;
     snprintf(path, sizeof path, "/Users/Shared/xnu-nvg/live/FAULT_TEST-%s", getprogname());
-    if (stat(path, &st) || st.st_uid != 0 || now - (long)st.st_mtime > 60 || atomic_exchange(&done, 1)) return;
+    if (lstat(path, &st) || !S_ISREG(st.st_mode) || st.st_uid != 0 || now - (long)st.st_mtime > 60 || atomic_exchange(&done, 1)) return;
     /* the test is of the rebuild: where the device would stay lost (a black desktop until the session ends) the fault
      * is not made, and the log says what stands in the way */
     char would[256];

@@ -16,6 +16,7 @@ echo "undo: sudo \"\$b/restore.sh\""
 [ ! -f "$T/fail-$2" ]
 EOS
   chmod +x "$1"; }
+mkdir -p "$T/x/tools/install"; cp "$X/tools/install/nvg-compartida.sh" "$T/x/tools/install/"; export NVG_SHARED=$T/shared NVG_CHOWN=true SUDO_USER=$(id -un)
 stub "$T/x/kernel/accel/kext/install_auxkc.sh" nvga; stub "$T/x/metal/install/nvgmetal_install.sh" metal
 run() { PATH=$T/bin:$PATH bash "$T/x/tools/tanda_final.sh" "$1" "$D" > "$T/out" 2>&1; }
 n=0; f=0; ok() { n=$((n+1)); if eval "$2"; then echo "ok   $1"; else f=$((f+1)); echo "FAIL $1"; tail -8 "$T/out" | sed 's/^/     /'; fi; }

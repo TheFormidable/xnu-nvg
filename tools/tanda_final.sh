@@ -21,7 +21,7 @@
 set -u
 X=$(cd "$(dirname "$0")/.." && pwd)
 DIR=${2:-$X/build/final}
-L=/Users/Shared/xnu-nvg/live
+L=${NVG_SHARED:-/Users/Shared/xnu-nvg}/live
 usb_efi() {   # the OpenCore stick's partition: named EFI, or else (22-dic: the FAT lost its name, "NO NAME") the external one with OpenCore on it
   local d v
   [ -z "${XNVG_EFI_DEV:-}" ] || { echo "$XNVG_EFI_DEV"; return; }   # tools/xnvg: OpenCore on the startup disk
@@ -84,8 +84,8 @@ instalar)
     "$X/kernel/k1/k1_usb.sh" status "$V" | tee -a "$LOG"
     echo "USB: volver al anterior = $X/kernel/k1/k1_usb.sh k1 <nvgrm anterior> ... (copia de config.plist junto al original)" >> "$R"
   fi
-  restores; mkdir -p "$L"; chmod 777 "$L" 2>/dev/null
-  E=/Users/Shared/xnu-nvg/env.txt   # an env NAME=0 holds a live switch on for good: the flicker switches go live only
+  restores; bash "$X/tools/install/nvg-compartida.sh" "${L%/live}" || { echo "FALLO carpeta compartida"; exit 1; }
+  E=${L%/live}/env.txt   # an env NAME=0 holds a live switch on for good: the flicker switches go live only
   [ -f "$E" ] && { sed -i '' -e '/^NVG_P3_GEN=/d' -e '/^NVG_BRIDGE_AFTER_P3=/d' "$E"; echo "env.txt: $(tr '\n' ' ' < "$E")"; }
   if [ -d "$DIR/nvga" ] || [ -d "$DIR/nvgfb" ] || [ -d "$DIR/nvgrm" ]; then nx="Reinicia y arranca la USB (F12)."
   else nx="Sin reinicio: vuelve a abrir las apps (WindowServer toma el bundle nuevo en el próximo arranque)."; fi
@@ -120,7 +120,11 @@ vuelta-atras)
   [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove   # the optional Safari copy (reinicio21 safari); no-op without it
   [ -f "$DIR/vuelta-atras.txt" ] || { echo "nada que deshacer en $DIR"; exit 0; }
   f=0   # newest first: each restore puts back the state its own installer found
-  while IFS= read -r s <&3; do echo "== $s"; "$s" || { echo "FALLO: $s"; f=1; }
+  # DIR may be a folder any process of the user can write: only the restores the installers keep under /Library run
+  while IFS= read -r s <&3; do
+    case "$s" in *..*) ok=;; "/Library/Application Support/xnu-nvg/"*) ok=1;; *) ok=;; esac
+    [ -n "$ok" ] || { echo "FALLO: no se ejecuta $s (no es una vuelta atrás de xnu-nvg)"; f=1; continue; }
+    echo "== $s"; "$s" || { echo "FALLO: $s"; f=1; }
   done 3< <(grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | awk '{a[NR]=$0} END{for(i=NR;i>0;i--)print a[i]}')
   [ $f = 0 ] || { echo "Vuelta atrás incompleta."; exit 1; }
   mv -f "$DIR/vuelta-atras.txt" "$DIR/vuelta-atras.hecha.txt"; echo "Hecho. Reinicia." ;;

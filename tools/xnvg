@@ -119,15 +119,28 @@ marcar_efi() { # VOLUME: an OpenCore that is not on a USB stick is told to the s
   export NVG_K1_INTERNO=1 XNVG_EFI_DEV; XNVG_EFI_DEV=$(echo "$i" | sed -n 's/^ *Device Identifier: *//p')
 }
 APPS=${XNVG_APPS:-/Applications/xnu-nvg}
+# What runs as root on its own (the boot guard, the double-click apps) runs a copy of the scripts that only root can
+# change, never the folder the package was unpacked in. Prints the copy's path.
+programa() {
+  local P=$S/programa f
+  [ "$X" != "$P" ] || { echo "$P"; return 0; }
+  rm -rf "$P.nuevo"; mkdir -p "$P.nuevo" || return 1
+  (cd "$X" && for f in tools kernel/k1 kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac metal/install gl/gld/nvggl/nvggl_install.sh driver_versions.py payload/DRIVER COMMIT; do
+    [ ! -e "$f" ] || find "$f" -type f \( -name '*.sh' -o -name '*.py' -o -name xnvg -o -name DRIVER -o -name COMMIT \) -print
+  done | while IFS= read -r f; do mkdir -p "$P.nuevo/$(dirname "$f")" && cp -p "$f" "$P.nuevo/$f" || exit 1; done) || return 1
+  [ "$(id -u)" != 0 ] || chown -R 0:0 "$P.nuevo" 2>/dev/null || [ -n "${XNVG_APPS:-}" ] || return 1
+  chmod -R go-w "$P.nuevo" && rm -rf "$P" && mv "$P.nuevo" "$P" && echo "$P"
+}
 crear_apps() { # "Volver atrás" and "Desinstalar", double click, no Terminal
   command -v osacompile >/dev/null 2>&1 || return 0
   mkdir -p "$APPS" || return 1
-  local n o q
+  local n o q PX=$X
+  [ "$(id -u)" != 0 ] || PX=$(programa) || return 1
   for n in "Volver atrás:volver:¿Volver a lo que había antes de la última instalación?" "Desinstalar xnu-nvg:quitar:¿Quitar xnu-nvg de este Mac?"; do
     o=${n#*:}; q=${o#*:}; o=${o%%:*}; n=${n%%:*}
     rm -rf "$APPS/$n.app"
     osacompile -o "$APPS/$n.app" -e "display dialog \"$q\" buttons {\"Cancelar\", \"Sí\"} default button 1 cancel button 1" \
-      -e "try" -e "do shell script \"'$X/tools/xnvg' app $o\" with administrator privileges" \
+      -e "try" -e "do shell script \"'$PX/tools/xnvg' app $o\" with administrator privileges" \
       -e "display dialog result & return & return & \"Reinicia el Mac para terminar.\" buttons {\"Aceptar\"} default button 1" \
       -e "on error m" -e "display dialog m buttons {\"Aceptar\"} default button 1 with icon stop" -e "end try" >/dev/null || return 1
   done
@@ -138,9 +151,10 @@ desde_app() { # ORDER, from the double-click apps: the last lines and the order'
   return $s
 }
 guardia_poner() { # BACKUP: internal OpenCore has no other disk to fall back on: the boot guard and its way back
-  local st=$S/bootguard jp=/Library/LaunchDaemons/org.theformidable.xnu-nvg.bootguard.plist
+  local st=$S/bootguard jp=/Library/LaunchDaemons/org.theformidable.xnu-nvg.bootguard.plist PX
+  PX=$(programa) || return 1
   mkdir -p "$st" && install -m 755 "$X/tools/install/xnvg-bootguard.sh" "$st/xnvg-bootguard.sh" || return 1
-  printf '#!/bin/bash\n# the boot guard kept the driver off: put the previous version back\nexec "%s/tools/xnvg" volver\n' "$X" > "$st/restore.sh" && chmod 755 "$st/restore.sh" || return 1
+  printf '#!/bin/bash\n# the boot guard kept the driver off: put the previous version back\nexec "%s/tools/xnvg" volver\n' "$PX" > "$st/restore.sh" && chmod 755 "$st/restore.sh" || return 1
   cat > "$jp" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -450,17 +464,19 @@ quitar() {
     rm -rf "$S/firmware" "$S/tandas"   # NVIDIA's files and the prepared copies: the installer gets them again
     pkgutil --forget org.theformidable.xnu-nvg >/dev/null 2>&1 || true
     grep -qs 'xnvgguard=1' "${u:-}/EFI/OC/config.plist" || guardia_quitar
-    rm -rf "$APPS"
+    rm -rf "$APPS" "$S/programa"
     rm -f /usr/local/bin/xnvg; [ ! -f "$ST" ] || mv "$ST" "$ST.quitado"
     echo "${G}XNVG QUITADO.${N} Reinicia. (Copias de seguridad en $S.)"
   else echo "${A}XNVG quitado a medias:${N} mira los AVISO de arriba."; return 1; fi
 }
 ajuste_pon() { # NVG_NAME [VALUE]: rewrite its line in env.txt (no VALUE: back to the default); other lines stay
+  [ -n "${XNVG_ENV:-}" ] || root ajustes   # WindowServer and other users only obey what root wrote (nvg_trust.h)
   local otras=""; [ ! -f "$ENVF" ] || otras=$(grep -v "^$1=" "$ENVF")
   mkdir -p "$(dirname "$ENVF")" 2>/dev/null
   { [ -z "$otras" ] || printf '%s\n' "$otras"; [ -z "${2:-}" ] || printf '%s=%s\n' "$1" "$2"; } > "$ENVF" 2>/dev/null \
     || die "no puedo escribir $ENVF: repite con sudo"
   chmod 644 "$ENVF" 2>/dev/null || true
+  [ -n "${XNVG_ENV:-}" ] || chown 0:0 "$ENVF" || die "no pude dejar $ENVF a nombre de root"
 }
 ajuste_ve() { local v=""; [ ! -f "$ENVF" ] || v=$(sed -n "s/^$1=//p" "$ENVF" | tail -1); echo "${v:-$2}"; }
 fps_vale() { # "60" or "App=60,Otra=144,*=0": each number 0 or 10..1000 (metal/core/nvg_fps_limit.h)
@@ -502,6 +518,7 @@ ajustes() {
 normal_todo() {
   local e=$ENVF
   [ -s "$e" ] || { ok "ya no hay ajustes forzados"; return; }
+  [ -n "${XNVG_ENV:-}" ] || root normal
   mv "$e" "$e.antes-normal" || die "no puedo mover $e"
   ok "ajustes forzados quitados (copia: $e.antes-normal). Reinicia el Mac para que el escritorio use los valores por defecto"
 }

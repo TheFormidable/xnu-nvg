@@ -6,6 +6,7 @@
 D=${NVG_DIR:-/Users/Shared/xnu-nvg}
 ENV=$D/env.txt
 F=$D/live/FAULT_TEST-WindowServer
+SUDO=${NVG_SUDO-sudo}   # env.txt is root's
 
 reiniciar() {
     printf '\n*** SE VA A REINICIAR EL MAC. Guarda tu trabajo. Enter para seguir, Ctrl-C para no hacerlo. ***\n'
@@ -15,7 +16,7 @@ reiniciar() {
 quitar_linea() {
     [ -f "$ENV" ] || return 0
     t=$(grep -v '^NVG_RECOVER=' "$ENV")
-    if [ -n "$t" ]; then printf '%s\n' "$t" > "$ENV"; else : > "$ENV"; fi
+    if [ -n "$t" ]; then printf '%s\n' "$t"; fi | $SUDO tee "$ENV" > /dev/null
 }
 
 case "$1" in
@@ -61,7 +62,7 @@ probar)
     fi ;;
 quitar)
     sudo rm -f "$F"
-    mkdir -p "$D" && quitar_linea && echo NVG_RECOVER=0 >> "$ENV" || exit 1
+    mkdir -p "$D" 2>/dev/null; quitar_linea && echo NVG_RECOVER=0 | $SUDO tee -a "$ENV" > /dev/null || exit 1
     echo "Apagada desde el próximo reinicio del Mac. Volver a activarla: sh $0 activar" ;;
 *)
     echo "uso: sh $0 activar|probar|quitar"; exit 2 ;;

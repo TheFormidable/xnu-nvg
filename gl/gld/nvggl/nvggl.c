@@ -32,6 +32,7 @@
 #define NVGGL_APPLE_BUNDLE "/System/Library/Extensions/AppleMetalOpenGLRenderer.bundle"
 #define NVGGL_FILE_LOG_DIR "/Users/Shared/xnu-nvg/live/nvggl-log"
 #include <errno.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #else
@@ -81,7 +82,13 @@ void nvggl_log(const char *fmt, ...)
     if (dir) {
         char path[512];
         snprintf(path, sizeof path, NVGGL_FILE_LOG_DIR "/%s-%d.log", getprogname(), (int) getpid());
-        FILE *f = fopen(path, "a");
+        /* the folder is shared: never through a link, and only into a file of this process's user */
+        const int fd = open(path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0644);
+        struct stat fst;
+        FILE *f = NULL;
+        if (fd >= 0 && !fstat(fd, &fst) && S_ISREG(fst.st_mode) && fst.st_uid == geteuid() && fst.st_nlink == 1)
+            f = fdopen(fd, "a");
+        if (!f && fd >= 0) close(fd);
         if (f) {
             fprintf(f, "%s\n", b);
             fclose(f);

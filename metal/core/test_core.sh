@@ -36,6 +36,8 @@ rm -f "$out.vg"
 # the placement chain of images and buffers (nvg_place.h)
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
     -o "$out.pl" "$here/test_place.c" && "$out.pl" > /dev/null && echo "test_place PASS" || { echo "test_place FAIL"; rm -f "$out.pl"; exit 1; }
+out=$(mktemp); $cc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -o "$out" "$here/test_trust.c" && "$out" > /dev/null && echo "test_trust PASS" || { echo "test_trust FAIL"; rm -f "$out"; exit 1; }
+rm -f "$out"
 rm -f "$out.pl"
 # M32: the frame-rate limiter (setting and pacing)
 $cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer \
