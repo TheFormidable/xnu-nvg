@@ -50,5 +50,5 @@ públicas (VESA E-EDID, CTA-861, ELD de Intel HDA). El estado medido está en §
 - `nvg-audio` = `HDMI:audio eld=36 sad=1`: nuestro lado detecta el audio del monitor. macOS no muestra salida HDMI.
 - La función `10de:22ec` queda sin driver: la tabla de `AppleHDAController` solo trae NVIDIA Kepler. `SimpleHDA.kext`
   está en OpenCore con `MinKernel` 25, así que en Sequoia no carga. Esto corrige el punto 1 (`AppleHDAController` solo no basta).
-- Arreglo como la referencia: `kernel/audio/nmhda` (NMHDA, GPL-3.0) y `nvgfb_audio.inc` en NVGFramebuffer (asocia
+- (30-dic: NMHDA y `nvgfb_audio.inc` borrados del árbol.) Arreglo como la referencia: `kernel/audio/nmhda` (NMHDA, GPL-3.0) y `nvgfb_audio.inc` en NVGFramebuffer (asocia
   pantalla y pin HDA con `audio-codec-info`/`port-number`; sin NMHDA cargado no hace nada). **Sin probar en la GPU.**

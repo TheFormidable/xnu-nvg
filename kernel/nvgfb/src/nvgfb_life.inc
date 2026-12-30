@@ -92,7 +92,6 @@ bool NVGFramebuffer::start(IOService *provider)
     fCurCall = thread_call_allocate(curFire, this);
     fRotCall = thread_call_allocate(rotFire, this);
     fWakeCall = thread_call_allocate(wakeFire, this);
-    fAudCall = thread_call_allocate(audioFire, this);
     if (!fCurLock || !fCurCall) fNoCursor = true;   /* no cursor thread: the software cursor does the work */
     fWait = (args & NVGFB_ARG_WAIT) != 0;
     FBLOG("boot-arg nvgfb=%u (wait %d, pattern %d)", args, fWait, (args & NVGFB_ARG_PATTERN) != 0);
@@ -158,7 +157,7 @@ void NVGFramebuffer::stop(IOService *provider)
         });
     }
     fHead = -1;
-    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall); uncall(fCurCall); uncall(fRotCall); uncall(fWakeCall); uncall(fAudCall);
+    uncall(fHotplugCall); uncall(fFlipCall); uncall(fVblCall); uncall(fSemCall); uncall(fDiagCall); uncall(fPollCall); uncall(fCurCall); uncall(fRotCall); uncall(fWakeCall);
     fDisp = {};   /* NVGDisplay's pointers are valid only while we are attached to its nub */
     if (started) IOFramebuffer::stop(provider);
     else IOService::stop(provider);   /* wait mode, never published: IOFramebuffer has nothing to undo */
@@ -294,16 +293,11 @@ void NVGFramebuffer::publishAudio()
     nvgau_ports_describe(fAudio, line, sizeof line);
     setProperty("nvg-audio", line);
     setProperty("nvg-audio-ports", (unsigned long long)nvgau_ports_audio_count(fAudio), 32);
-    fAudTries = 0;
-    audioRetry(100);
 }
-
-#include "nvgfb_audio.inc"
 
 void NVGFramebuffer::free()
 {
     if (fAudio) { IOFree(fAudio, sizeof *fAudio); fAudio = nullptr; }
-    if (fAudCall) { thread_call_free(fAudCall); fAudCall = nullptr; }
     if (fCurCall) { thread_call_free(fCurCall); fCurCall = nullptr; }
     if (fRotCall) { thread_call_free(fRotCall); fRotCall = nullptr; }
     if (fWakeCall) { thread_call_free(fWakeCall); fWakeCall = nullptr; }
