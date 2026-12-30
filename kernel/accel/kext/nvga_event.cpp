@@ -465,16 +465,19 @@ void nvgak::ev_publish(NVGAccelerator *a)
     const struct nvga_vamap_stats v = g_ev.va.st;   // the family's lock writes it: a torn read only skews a count
     const uint64_t sum = c.binds + c.pairs + c.advanced + c.abandoned + c.writes_refused + c.arms + s.holds_seen +
                          s.commits + s.commit_sys + s.commit_no_plane + s.commit_failed + s.releases + s.updates +
-                         v.maps + v.unmaps + v.map_failed + v.window_failed + v.refused + bound + s.pump_failed;
+                         v.maps + v.unmaps + v.map_failed + v.window_failed + v.refused + bound + s.pump_failed +
+                         c.unbinds + c.refused_far + c.refused_slots + c.arm_failed + s.signals + s.pump_passes + s.holds_merged +
+                         s.merge_full + s.bind_failed + s.retain_failed + s.no_resource + s.no_event_machine + s.remaps +
+                         v.windows + v.unmap_failed;
     if (sum == g_ev.published)
         return;
     OSDictionary *d = OSDictionary::withCapacity(40);
     if (!d)
         return;
     put(d, "mirrors-bound", bound);
-    put(d, "binds", c.binds), put(d, "unbinds", c.unbinds), put(d, "pairs", c.pairs), put(d, "merged", c.merged);
-    put(d, "reached", c.reached), put(d, "advanced", c.advanced), put(d, "abandoned", c.abandoned);
-    put(d, "refused-far", c.refused_far), put(d, "refused-full", c.refused_full);
+    put(d, "binds", c.binds), put(d, "unbinds", c.unbinds), put(d, "pairs", c.pairs);
+    put(d, "advanced", c.advanced), put(d, "abandoned", c.abandoned);
+    put(d, "refused-far", c.refused_far);
     put(d, "refused-slots", c.refused_slots), put(d, "arms", c.arms), put(d, "arm-failed", c.arm_failed);
     put(d, "pump-passes", s.pump_passes), put(d, "pump-failed", s.pump_failed), put(d, "signals", s.signals);
     put(d, "family-writes-refused", c.writes_refused);

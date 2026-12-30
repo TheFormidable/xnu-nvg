@@ -6,7 +6,9 @@ static void ps_push_done(uint32_t head, int32_t status, uint32_t home)
     if (g_ps.ring_w - g_ps.ring_r < PS_RING) {
         struct ps_done *d = &g_ps.ring[g_ps.ring_w++ % PS_RING];
         d->head = head, d->status = status, d->home = home;
-    }   // full ring: impossible with one flip in flight per head
+    } else {   // impossible with one flip in flight per head; if it happens, that head never completes: say it
+        IOLog("NVGA: completion ring full, head %u lost\n", head);
+    }
     IOLockUnlock(g_ps.lock);
     ps_kick();
 }

@@ -91,7 +91,7 @@ struct nvga_ev_slot {
 };
 
 struct nvga_ev_stats {
-    uint64_t binds, unbinds, pairs, merged, reached, refused_far, refused_full, refused_slots;
+    uint64_t binds, unbinds, pairs, refused_far, refused_slots;
     uint64_t advanced, abandoned, arms, arm_failed, pumps, writes_refused;
 };
 
