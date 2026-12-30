@@ -13,9 +13,9 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 25 pendientes · B = 0 por verificar · 5 reescritos y revisados.**
+**Contador: C = 16 pendientes · B = 0 por verificar · 5 reescritos y revisados.**
 
-## C, derivado (25)
+## C, derivado (16)
 Lista para quien reescribe: `tools/reescritura/copiados.txt`.
 
 | Fichero | Qué tiene | Original en la referencia |
@@ -23,18 +23,9 @@ Lista para quien reescribe: `tools/reescritura/copiados.txt`.
 | `metal/shader/curves/curve_math.h` | copia entera | `nvk/curves/` |
 | `metal/shader/curves/curve_float.h` | copia entera | `nvk/curves/` |
 | `metal/shader/curves/curve_model_test.c` | copia entera | `nvk/curves/` |
-| `kernel/audio/nmhda/Info.plist` | copia entera | `kexts/NMHDA/` |
-| `kernel/audio/nmhda/build.sh` | copia entera | `kexts/NMHDA/` |
-| `kernel/audio/nmhda/nmhda_gain.h` | copia entera | `kexts/NMHDA/` |
-| `kernel/audio/nmhda/nmhda_topology.h` | copia entera (autor: Ersiter) | `kexts/NMHDA/` |
-| `kernel/audio/nmhda/nmhda_topology.inc` | copia entera (autor: Ersiter) | `kexts/NMHDA/` |
-| `kernel/audio/nmhda/nmhda_volume.h` | copia entera | `kexts/NMHDA/` |
-| `kernel/audio/nmhda/nmhda_volume.cpp` | copia entera | `kexts/NMHDA/` |
 | `kernel/display/patches/615-viewport-scaling.patch` | copia entera | `kexts/NVRM/patches/` |
-| `kernel/audio/nmhda/nmhda.cpp` | copia con cambios (~200 de 299 líneas de código) | `kexts/NMHDA/nmhda.cpp` |
 | `kernel/accel/kext/nvga_lock_owner.h` | adaptado | `kexts/NVRM/accel/nvaccel_lock_owner.h` |
 | `kernel/nvgfb/src/nvgfb_core.c` | una función (L904-918) | `kexts/NVRMFB/fb/nvrm-fb-safety.h` |
-| `kernel/nvgfb/src/nvgfb_audio.inc` | fragmento | `kexts/NVRMFB/fb/` |
 | `kernel/nvgfb/src/nvgfb_modes.inc` | fragmento (tamaños girados) | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
 | `kernel/nvgfb/src/nvgfb_life.inc` | fragmento (rango de timings) | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
 | `tools/install/xnvg-bootguard.sh` | fragmento | `package/install.sh` |
@@ -72,7 +63,7 @@ FFmpeg. `shader/nvvm_graphics/air2nvvm/fixtures/audit-src/`: fuentes Metal nuest
 | Original | Reescrito | Especificación | Revisión de parecido |
 |---|---|---|---|
 | `kernel/nvgfb/include/nvgfb_cursor_scale.h` | 26-dic | [nvgfb_cursor_scale.md](reescritura/nvgfb_cursor_scale.md) | hecha (Auditar): solo firmas y especificación |
-| `kernel/nvgfb/include/nvrm_audio_match.h` | 26-dic | [nvrm_audio_match.md](reescritura/nvrm_audio_match.md) | hecha (Auditar): solo interfaz y especificación |
+| `kernel/nvgfb/include/nvrm_audio_match.h` | 26-dic | (retirado el 30-dic con NMHDA) | — |
 | `shader/nvvm_graphics/air2nvvm/fixtures/tile/tile.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |
 | `shader/nvvm_graphics/air2nvvm/fixtures/tile/tile_ms.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |
 | `shader/nvvm_graphics/air2nvvm/fixtures/imageblock/shared.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |

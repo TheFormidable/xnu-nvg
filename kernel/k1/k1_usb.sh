@@ -20,7 +20,8 @@
 #                                                (-1: the BARs as the firmware sized them; N: at most 2^N MB). The
 #                                                stick's value before the first change is restored by "uvm" (D-K31)
 #                                                --nmhda DIR adds NMHDA.kext (HDMI/DP audio, Lilu plugin,
-#                                                kernel/audio/nmhda; DIR holds NMHDA.kext and SHA256SUMS) after Lilu
+#                                                DIR holds NMHDA.kext and SHA256SUMS, from packages
+#                                                built before VoodooHDA) after Lilu
 #                                                and AppleALC, and disables SimpleHDA.kext unless it is Tahoe-only (MinKernel 25+,
 #                                                then enabled). Disabled is remembered: "uvm", or k1
 #                                                without --nmhda, enables it again). Lilu must be in Kernel > Add before
@@ -253,7 +254,7 @@ k1)
     set -- "$@" "NVGAControl.kext|Contents/MacOS/NVGAControl|K1: NVGAControl, NVGA RM side on XnuNvgRM (xnu-nvg)"
   fi
   if [ -n "$NMHDA_DIR" ]; then
-    MK=$NMHDA_DIR/NMHDA.kext; [ -d "$MK" ] || die "$NMHDA_DIR: no NMHDA.kext (kernel/audio/nmhda/build.sh)"
+    MK=$NMHDA_DIR/NMHDA.kext; [ -d "$MK" ] || die "$NMHDA_DIR: no NMHDA.kext (only packages built before VoodooHDA carry it)"
     (cd "$NMHDA_DIR" && shasum -a 256 -c SHA256SUMS >/dev/null) || die "$NMHDA_DIR: NMHDA does not match its SHA256SUMS"
     nmhda_check
   fi
