@@ -196,7 +196,7 @@ EOF
   miss=$(kc_has_all "$KC.new"); [ -z "$miss" ] || { rm -f "$KC.new"; "$B/restore.sh"; die "live collection lacks $miss; restored"; }
   mv -f "$KC.new" "$KC" || { "$B/restore.sh"; die "collection move; restored"; }
   # 4. the boot guard job
-  install -m 755 -o root -g wheel "$X/tools/install/xnvg-bootguard.sh" "$ST/xnvg-bootguard.sh"
+  install -m 755 -o root -g wheel "$X/tools/install/xnvg-bootguard.sh" "$X/tools/install/xnvg-bootguard-ws.sh" "$ST/"
   cat > "$JOBP" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -901,23 +901,7 @@ int nvgfb_light_reallocates(const struct nvgfb_dev *d, NvU32 di, NvU32 mi)
     return !d->buf[0].surf || d->buf[0].width != w || d->buf[0].height != h;
 }
 
-/* nvrmSaturationMatrix, copied from nullmoth/nvidia-macos-driver kexts/NVRMFB/fb/nvrm-fb-safety.h.
- * Copyright (c) 2026 NullMoth Systems. SPDX-License-Identifier: GPL-3.0-only */
-static void nvrmSaturationMatrix(int vibrance, int m[3][3])
-{
-    if (vibrance < -100) vibrance = -100;
-    if (vibrance > 100) vibrance = 100;
-    static const long long w[3] = { 13933, 46871, 4732 };    // 0.2126, 0.7152, 0.0722 in 16.16 (sum 65536)
-    const long long gain = 65536 + (long long)vibrance * 65536 / 100;   // 1 + v/100
-    for (int r = 0; r < 3; r++) {
-        long long sum = 0;
-        for (int c = 0; c < 3; c++) {
-            long long v = w[c] * (65536 - gain) / 65536 + (r == c ? gain : 0);
-            if (c < 2) { m[r][c] = (int)v; sum += v; }
-        }
-        m[r][2] = (int)(65536 - sum);
-    }
-}
+#include "nvgfb_vibrance.inc"
 
 /* F13: the requested colour controls on a modeset. Returns whether anything was changed. */
 static int color_decorate(const struct nvgfb_dev *d, struct NvKmsKapiHeadRequestedConfig *h)
@@ -927,7 +911,7 @@ static int color_decorate(const struct nvgfb_dev *d, struct NvKmsKapiHeadRequest
     if (d->vibrance) {
         int m[3][3];
         struct NvKmsKapiLayerRequestedConfig *pl = &h->layerRequestedConfig[NVKMS_KAPI_LAYER_PRIMARY_IDX];
-        nvrmSaturationMatrix(d->vibrance, m);
+        nvgfb_vibrance_matrix(d->vibrance, m);
         for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) pl->config.csc.m[r][c] = m[r][c];
     }
     return d->color_bpc || d->color_format || d->vibrance;

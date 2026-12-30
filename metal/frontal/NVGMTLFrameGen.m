@@ -1,10 +1,6 @@
-/*
- * NullMoth NVIDIA driver for macOS
- * Copyright (c) 2026 NullMoth Systems.
- * SPDX-License-Identifier: GPL-3.0-only
- */
-/* DLSS Frame Generation and Ray Reconstruction behind NVGMetalDLSS.h. The frame interpolator's history priming comes
- * from the reference driver's NVMTLDLSSFrameInterpolator (plugin/NVMTLMetalFXDLSS.m), put on NVGMetal's NGX bridge. */
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 TheFormidable
+ * DLSS Frame Generation and Ray Reconstruction behind NVGMetalDLSS.h. */
 #import "NVGMTLInternal.h"
 #import "NVGMTLTextures.h"
 #import "NVGMetalDLSS.h"
@@ -60,6 +56,8 @@ static void missing(NVGMTLCommandBuffer *cb, NSString *what)
     return nvg_ngx_encode_fg([_dev ngx], [cb cmd], &_feature, &a, &t);
 }
 
+#include "NVGMTLFrameGenHistory.inc"
+
 - (void)encodeToCommandBuffer:(id<MTLCommandBuffer>)commandBuffer
 {
     NVGMTLCommandBuffer *cb = ours(commandBuffer);
@@ -82,17 +80,7 @@ static void missing(NVGMTLCommandBuffer *cb, NSString *what)
     if (_uiTexture) [cb keep:_uiTexture];
     [cb keep:self];   /* the NGX feature outlives this encode until the GPU is done */
 
-    int rc = 0;
-    /* Prime NGX's history with the previous real frame when it has not already seen it as the last encode's colour. */
-    BOOL reset = _reset;   /* a scene cut: the current frame alone starts the history */
-    if (_index == 1) {
-        if (!reset && _prevColorTexture && (!_haveHistory || (id)_prevColorTexture != (id)_lastColor))
-            rc = [self evaluate:cb args:a color:_prevColorTexture reset:!_haveHistory];
-        else if (!reset && !_haveHistory) reset = YES;   /* no previous frame at all */
-    } else reset = NO;
-    if (!rc) rc = [self evaluate:cb args:a color:_colorTexture reset:reset];
-    if (rc) { _haveHistory = NO; return; }   /* the command buffer carries the error */
-    _haveHistory = YES; _lastColor = _colorTexture; _reset = NO;
+    [self nvgEvaluate:cb args:a];
 }
 @end
 
