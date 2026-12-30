@@ -7,7 +7,7 @@ lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
 
 El Mac de referencia corre macOS 26.7.5 con el paquete `cand12` (`ccff3ed8`), instalado el 30-dic. Prueba corta: 77
 pasan, 11 omitidas, 0 fallos; 0 Xid, 0 `present stall`. Sin instalar: sondas 53/53, compute 63/63, render 322/322,
-RT 58/58, motion 57/57; fallan la máscara reactiva de MetalFX temporal y la sonda `reflect` (`kdepth`). Las pruebas
+RT 58/58, motion 57/57; falla la sonda `reflect` (`kdepth`). Las pruebas
 de fallos de CUDA pasan enteras (`cand11`, mismo NVGRM). En Sequoia lo último validado es reinicio37; el paquete
 actual, no verificado.
 
@@ -32,7 +32,6 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 
 ## Fallos abiertos
 
-- MetalFX temporal: la máscara reactiva falla (H3), en `cand10`–`cand12`.
 - Sonda `reflect` (`kdepth`): falla en `cand11` y `cand12`.
 - Cuadros que se regresan en OpenGL: abierto.
 - Pantalla «fluida pero lenta» en Minecraft y al arrastrar ventanas, según Isaac: sin reproducir; falta un vídeo a cámara lenta.
@@ -92,6 +91,7 @@ Regla de Isaac (22-dic): lo que no se pueda probar en su equipo (Ryzen 5 5500, R
 
 | Qué | Haría falta |
 |---|---|
+| Máscara reactiva de MetalFX temporal: **no hace nada**, se entrega a DLSS pero sus modelos *transformer* la ignoran por diseño de NVIDIA (guía de DLSS 3.15) | que NVIDIA la vuelva a leer |
 | HiDPI y cursor escalado (F7): **no testeado** | un monitor que lo permita |
 | DLSS en un juego: **no verificado** (la sonda pasa en la tarjeta; No Man's Sky en Intel desactiva MetalFX Temporal; Isaac, 25-dic) | un juego que use DLSS |
 | DLSS Ray Reconstruction en un juego: **no verificado**. Pasa en la tarjeta (MetalTest dlss_rr_* 4/4, 28-dic) y se sirve tras MTLFXTemporalDenoisedScaler de macOS 26 (64fcfd262, 705fbdf97) | un juego con trazado de rayos y MetalFX en macOS 26 |
