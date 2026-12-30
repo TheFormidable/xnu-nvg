@@ -1,328 +1,239 @@
-/* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) NullMoth Systems. Copied from the driver of reference (nvk/curves, commit 9b26f25). */
-/* Ray / curve intersection for Metal curve geometry, written once over an abstract set of scalar operations so the same text
- * runs as plain C floats (the model test) and as NIR (the ray-query lowering). It contains no control flow: every case is
- * computed and selected, so what the test executes is what the shader executes.
- *
- * Shape. A curve primitive is one segment of control_count (2, 3 or 4) control points with a radius per control point,
- * evaluated with the descriptor's basis (B-spline 0, Catmull-Rom 1, linear 2, Bezier 3). It is cut into CV_SUBDIV equal
- * steps of the parameter u, and each step is a straight piece with linearly varying radius:
- *   round curve  the convex hull of the two end spheres (a round cone): a cone frustum tangent to both spheres plus the
- *                two spheres. Interior joints are spheres, so there are no cracks on the outside of a bend. At the two
- *                ends of the segment: end caps sphere = the end sphere as is; disk = the hull cut by the plane through the
- *                end point perpendicular to the end piece, closed with a flat disk; none = the same cut, left open.
- *   flat curve   a ribbon: per piece a quad of half-width = radius at each end, its width direction perpendicular to both
- *                the piece and the ray, so it always faces the ray.
- * curve_parameter is u at the hit (the piece's start plus the hit's position along the piece).
- * The approximation is documented in docs/CURVES.md with its measured error against a much finer cut. */
-#ifndef NVK_CURVE_MATH_H
-#define NVK_CURVE_MATH_H
-#include <stdint.h>
+/* Intersección de rayos con curvas de radio variable (docs/reescritura/curvas.md). C puro, sin biblioteca.
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 TheFormidable */
+#ifndef NVG_CURVE_MATH_H
+#define NVG_CURVE_MATH_H
 
-#ifndef CV_SUBDIV
-#define CV_SUBDIV 16     /* measured against an Apple GPU: docs/CURVES.md */
-#endif
+#define NVG_CURVE_PIECES 32 /* tramos rectos como máximo por segmento */
 
-typedef uintptr_t V;
-typedef struct { V x, y, z; } V3;
+typedef struct { float x, y, z; } nvg_v3;
+typedef struct { nvg_v3 p; float r; } nvg_cp; /* punto de control con su radio */
 
-struct cv_ops {
-   void *ctx;
-   V (*c)(void *, float);
-   V (*add)(void *, V, V);
-   V (*sub)(void *, V, V);
-   V (*mul)(void *, V, V);
-   V (*div)(void *, V, V);
-   V (*sqrt)(void *, V);
-   V (*min)(void *, V, V);
-   V (*max)(void *, V, V);
-   V (*abs)(void *, V);
-   V (*lt)(void *, V, V);
-   V (*le)(void *, V, V);
-   V (*band)(void *, V, V);
-   V (*bor)(void *, V, V);
-   V (*bnot)(void *, V);
-   V (*sel)(void *, V cond, V a, V b);
-};
+enum { NVG_BASIS_BSPLINE, NVG_BASIS_CATMULL_ROM, NVG_BASIS_LINEAR, NVG_BASIS_BEZIER };
+enum { NVG_CAPS_NONE, NVG_CAPS_DISK, NVG_CAPS_SPHERE };
 
-struct cv_curve {
-   V3 p[4];            /* control points; unused entries are ignored */
-   V r[4];             /* radius per control point */
-   V basis, count;     /* float codes: basis 0..3, count 2..4 */
-   V flat;             /* bool */
-   V caps;             /* float code: 0 none, 1 disk, 2 sphere */
-};
-struct cv_ray { V3 o, d; V tmin, tmax; };
-struct cv_hit { V hit; V t; V u; };
+static inline nvg_v3 nvg_add(nvg_v3 a, nvg_v3 b) { nvg_v3 c = { a.x + b.x, a.y + b.y, a.z + b.z }; return c; }
+static inline nvg_v3 nvg_sub(nvg_v3 a, nvg_v3 b) { nvg_v3 c = { a.x - b.x, a.y - b.y, a.z - b.z }; return c; }
+static inline nvg_v3 nvg_scale(nvg_v3 a, float s) { nvg_v3 c = { a.x * s, a.y * s, a.z * s }; return c; }
+static inline float nvg_dot(nvg_v3 a, nvg_v3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
-#define OP(f) o->f(o->ctx
-static inline V k_(const struct cv_ops *o, float f) { return o->c(o->ctx, f); }
-static inline V add_(const struct cv_ops *o, V a, V b) { return o->add(o->ctx, a, b); }
-static inline V sub_(const struct cv_ops *o, V a, V b) { return o->sub(o->ctx, a, b); }
-static inline V mul_(const struct cv_ops *o, V a, V b) { return o->mul(o->ctx, a, b); }
-static inline V sel_(const struct cv_ops *o, V c, V a, V b) { return o->sel(o->ctx, c, a, b); }
-static inline V and_(const struct cv_ops *o, V a, V b) { return o->band(o->ctx, a, b); }
-static inline V or_(const struct cv_ops *o, V a, V b) { return o->bor(o->ctx, a, b); }
-static inline V lt_(const struct cv_ops *o, V a, V b) { return o->lt(o->ctx, a, b); }
-static inline V le_(const struct cv_ops *o, V a, V b) { return o->le(o->ctx, a, b); }
-static inline V min_(const struct cv_ops *o, V a, V b) { return o->min(o->ctx, a, b); }
-static inline V max_(const struct cv_ops *o, V a, V b) { return o->max(o->ctx, a, b); }
-static inline V abs_(const struct cv_ops *o, V a) { return o->abs(o->ctx, a); }
-static inline V sqrt_(const struct cv_ops *o, V a) { return o->sqrt(o->ctx, a); }
-/* division by a value whose size the caller has already tested: the divisor is replaced by 1 where the test fails */
-static inline V sdiv_(const struct cv_ops *o, V a, V b, V ok) { return o->div(o->ctx, a, sel_(o, ok, b, k_(o, 1.0f))); }
-static inline V eq_(const struct cv_ops *o, V a, V b) { return and_(o, le_(o, a, b), le_(o, b, a)); }
-
-static inline V3 v3_(V x, V y, V z) { V3 r = { x, y, z }; return r; }
-static inline V3 v3add(const struct cv_ops *o, V3 a, V3 b) { return v3_(add_(o, a.x, b.x), add_(o, a.y, b.y), add_(o, a.z, b.z)); }
-static inline V3 v3sub(const struct cv_ops *o, V3 a, V3 b) { return v3_(sub_(o, a.x, b.x), sub_(o, a.y, b.y), sub_(o, a.z, b.z)); }
-static inline V3 v3mul(const struct cv_ops *o, V3 a, V s) { return v3_(mul_(o, a.x, s), mul_(o, a.y, s), mul_(o, a.z, s)); }
-static inline V v3dot(const struct cv_ops *o, V3 a, V3 b) { return add_(o, add_(o, mul_(o, a.x, b.x), mul_(o, a.y, b.y)), mul_(o, a.z, b.z)); }
-static inline V3 v3cross(const struct cv_ops *o, V3 a, V3 b)
+/* a·wa + b·wb + c·wc, punto y radio */
+static inline nvg_cp nvg_mix3(nvg_cp a, float wa, nvg_cp b, float wb, nvg_cp c, float wc)
 {
-   return v3_(sub_(o, mul_(o, a.y, b.z), mul_(o, a.z, b.y)), sub_(o, mul_(o, a.z, b.x), mul_(o, a.x, b.z)),
-              sub_(o, mul_(o, a.x, b.y), mul_(o, a.y, b.x)));
+    nvg_cp o = { nvg_add(nvg_add(nvg_scale(a.p, wa), nvg_scale(b.p, wb)), nvg_scale(c.p, wc)), a.r * wa + b.r * wb + c.r * wc };
+    return o;
 }
 
-/* basis weights at u for every (basis, count) the descriptor allows; unsupported pairs fall back to linear on the first two */
-static inline void cv_weights(const struct cv_ops *o, V basis, V count, V u, V w[4])
+/* El segmento en cualquier base, como Bézier cúbica q. Así el resto solo conoce una forma. */
+static inline void nvg_to_bezier(unsigned basis, unsigned n, const nvg_cp *c, nvg_cp *q)
 {
-   const V one = k_(o, 1.0f), zero = k_(o, 0.0f), half = k_(o, 0.5f), two = k_(o, 2.0f), three = k_(o, 3.0f);
-   V v = sub_(o, one, u), u2 = mul_(o, u, u), u3 = mul_(o, u2, u), v2 = mul_(o, v, v), v3 = mul_(o, v2, v);
-   V lin[4] = { v, u, zero, zero };
-   V bz3[4] = { v2, mul_(o, two, mul_(o, u, v)), u2, zero };
-   V bz4[4] = { v3, mul_(o, three, mul_(o, u, v2)), mul_(o, three, mul_(o, u2, v)), u3 };
-   V sixth = k_(o, 1.0f / 6.0f);
-   V bs3[4] = { mul_(o, half, v2), mul_(o, half, sub_(o, add_(o, one, mul_(o, two, u)), mul_(o, two, u2))), mul_(o, half, u2), zero };
-   V bs4[4] = { mul_(o, sixth, v3),
-                mul_(o, sixth, add_(o, sub_(o, mul_(o, three, u3), mul_(o, k_(o, 6.0f), u2)), k_(o, 4.0f))),
-                mul_(o, sixth, add_(o, add_(o, sub_(o, k_(o, 0.0f), mul_(o, three, u3)), mul_(o, three, u2)), add_(o, mul_(o, three, u), one))),
-                mul_(o, sixth, u3) };
-   V cr[4] = { mul_(o, half, add_(o, sub_(o, k_(o, 0.0f), u3), sub_(o, mul_(o, two, u2), u))),
-               mul_(o, half, add_(o, sub_(o, mul_(o, three, u3), mul_(o, k_(o, 5.0f), u2)), two)),
-               mul_(o, half, add_(o, add_(o, sub_(o, k_(o, 0.0f), mul_(o, three, u3)), mul_(o, k_(o, 4.0f), u2)), u)),
-               mul_(o, half, sub_(o, u3, u2)) };
-   V is_bz = eq_(o, basis, k_(o, 3.0f)), is_bs = eq_(o, basis, zero), is_cr = eq_(o, basis, one);
-   V n3 = eq_(o, count, three), n4 = eq_(o, count, k_(o, 4.0f));
-   for (int i = 0; i < 4; i++) {
-      V x = lin[i];
-      x = sel_(o, and_(o, is_bz, n3), bz3[i], x);
-      x = sel_(o, and_(o, is_bz, n4), bz4[i], x);
-      x = sel_(o, and_(o, is_bs, n3), bs3[i], x);
-      x = sel_(o, and_(o, is_bs, n4), bs4[i], x);
-      x = sel_(o, and_(o, is_cr, n4), cr[i], x);
-      w[i] = x;
-   }
+    const float t = 1.0f / 3.0f, s = 1.0f / 6.0f;
+    if (basis == NVG_BASIS_LINEAR) {
+        q[0] = c[0]; q[3] = c[1];
+        q[1] = nvg_mix3(c[0], 2.0f * t, c[1], t, c[1], 0.0f);
+        q[2] = nvg_mix3(c[0], t, c[1], 2.0f * t, c[1], 0.0f);
+    } else if (basis == NVG_BASIS_CATMULL_ROM) {
+        q[0] = c[1]; q[3] = c[2];
+        q[1] = nvg_mix3(c[1], 1.0f, c[2], s, c[0], -s);
+        q[2] = nvg_mix3(c[2], 1.0f, c[1], s, c[3], -s);
+    } else if (n == 4) {
+        if (basis == NVG_BASIS_BEZIER) { q[0] = c[0]; q[1] = c[1]; q[2] = c[2]; q[3] = c[3]; return; }
+        q[0] = nvg_mix3(c[0], s, c[1], 4.0f * s, c[2], s);
+        q[1] = nvg_mix3(c[1], 2.0f * t, c[2], t, c[2], 0.0f);
+        q[2] = nvg_mix3(c[1], t, c[2], 2.0f * t, c[2], 0.0f);
+        q[3] = nvg_mix3(c[1], s, c[2], 4.0f * s, c[3], s);
+    } else { /* cuadrática: primero a Bézier cuadrática, luego se eleva */
+        nvg_cp a = c[0], b = c[2];
+        if (basis == NVG_BASIS_BSPLINE) { a = nvg_mix3(c[0], 0.5f, c[1], 0.5f, c[1], 0.0f); b = nvg_mix3(c[1], 0.5f, c[2], 0.5f, c[2], 0.0f); }
+        q[0] = a; q[3] = b;
+        q[1] = nvg_mix3(a, t, c[1], 2.0f * t, a, 0.0f);
+        q[2] = nvg_mix3(b, t, c[1], 2.0f * t, b, 0.0f);
+    }
 }
 
-struct cv_best { V hit, t, u; };
-
-static inline void cv_consider(const struct cv_ops *o, struct cv_best *b, const struct cv_ray *r, V valid, V t, V u)
+static inline nvg_cp nvg_bezier(const nvg_cp *q, float x)
 {
-   V take = and_(o, valid, and_(o, le_(o, r->tmin, t), le_(o, t, b->t)));
-   b->hit = or_(o, b->hit, take);
-   b->t = sel_(o, take, t, b->t);
-   b->u = sel_(o, take, u, b->u);
+    const float y = 1.0f - x;
+    nvg_cp a = nvg_mix3(q[0], y * y * y, q[1], 3.0f * y * y * x, q[2], 3.0f * y * x * x);
+    nvg_cp o = nvg_mix3(a, 1.0f, q[3], x * x * x, q[3], 0.0f);
+    if (o.r < 0.0f) o.r = 0.0f;
+    return o;
 }
 
-/* both roots of a t^2 + 2 b t + c = 0, each with its own validity (the caller adds the range tests) */
-static inline void cv_roots(const struct cv_ops *o, V a, V b, V c, V *t0, V *t1, V *ok)
+/* Tramos para que la cuerda se aparte de la curva menos de 1/50 del radio: error <= 0,75·L/n². */
+static inline int nvg_pieces(const nvg_cp *q)
 {
-   V disc = sub_(o, mul_(o, b, b), mul_(o, a, c));
-   V good = and_(o, le_(o, k_(o, 0.0f), disc), lt_(o, k_(o, 1e-12f), abs_(o, a)));
-   V s = sqrt_(o, max_(o, disc, k_(o, 0.0f)));
-   V nb = sub_(o, k_(o, 0.0f), b);
-   *t0 = sdiv_(o, add_(o, nb, s), a, good);
-   *t1 = sdiv_(o, sub_(o, nb, s), a, good);
-   *ok = good;
+    const nvg_v3 a = nvg_add(nvg_sub(q[0].p, nvg_scale(q[1].p, 2.0f)), q[2].p);
+    const nvg_v3 b = nvg_add(nvg_sub(q[1].p, nvg_scale(q[2].p, 2.0f)), q[3].p);
+    const float l = __builtin_sqrtf(__builtin_fmaxf(nvg_dot(a, a), nvg_dot(b, b)));
+    const float r = (q[0].r + q[1].r + q[2].r + q[3].r) * 0.25f;
+    if (l <= 0.0f) return 1;
+    const float n = __builtin_sqrtf(37.5f * l / __builtin_fmaxf(r, l * 1e-3f));
+    return n >= (float)NVG_CURVE_PIECES ? NVG_CURVE_PIECES : (int)n + 1;
 }
 
-static inline V cv_clamp01(const struct cv_ops *o, V x) { return max_(o, k_(o, 0.0f), min_(o, k_(o, 1.0f), x)); }
-
-/* With disk or no end caps the whole curve is cut by the plane through its first point perpendicular to the first piece and the plane
- * through its last point perpendicular to the last piece: nothing of any piece lies behind either plane. */
-static inline V cv_end_clip(const struct cv_ops *o, const struct cv_ray *ray, V3 q0, V3 a0, V3 qn, V3 an, V notsphere, V t,
-                            int near_start, int near_end)
+/* dirección de la curva en un extremo (0 o 1), aunque haya puntos de control repetidos */
+static inline nvg_v3 nvg_tangent(const nvg_cp *q, int end)
 {
-   V3 p = v3add(o, ray->o, v3mul(o, ray->d, t));
-   V ok = lt_(o, k_(o, 0.0f), k_(o, 1.0f));                                   /* true */
-   if (near_start) ok = and_(o, ok, le_(o, k_(o, 0.0f), v3dot(o, v3sub(o, p, q0), a0)));
-   if (near_end) ok = and_(o, ok, le_(o, v3dot(o, v3sub(o, p, qn), an), k_(o, 0.0f)));
-   return o->bor(o->ctx, o->bnot(o->ctx, notsphere), ok);
+    for (int i = 1; i < 4; i++) {
+        const nvg_v3 d = end ? nvg_sub(q[3].p, q[3 - i].p) : nvg_sub(q[i].p, q[0].p);
+        if (nvg_dot(d, d) > 0.0f) return d;
+    }
+    const nvg_v3 z = { 0.0f, 0.0f, 0.0f };
+    return z;
 }
 
-static inline struct cv_hit cv_intersect(const struct cv_ops *o, const struct cv_curve *c, const struct cv_ray *ray)
+/* Lo mejor encontrado: distancia a lo largo del rayo (dirección unitaria) y parámetro. */
+typedef struct { float lo, hi, u; int hit; } nvg_best;
+/* Un extremo cortado por su plano: fuera de él (lado `out`) no hay superficie. */
+typedef struct { nvg_v3 at, out; int on; } nvg_cut;
+
+static inline void nvg_offer(nvg_best *h, const nvg_cut *cut, nvg_v3 o, nvg_v3 d, float t, float u)
 {
-   const V zero = k_(o, 0.0f), one = k_(o, 1.0f);
-   V3 Q[CV_SUBDIV + 1]; V R[CV_SUBDIV + 1];
-   for (int k = 0; k <= CV_SUBDIV; k++) {
-      V u = k_(o, (float)k / CV_SUBDIV), w[4];
-      cv_weights(o, c->basis, c->count, u, w);
-      V3 q = v3_(zero, zero, zero); V rr = zero;
-      for (int i = 0; i < 4; i++) { q = v3add(o, q, v3mul(o, c->p[i], w[i])); rr = add_(o, rr, mul_(o, c->r[i], w[i])); }
-      Q[k] = q; R[k] = rr;
-   }
-   /* axes of the first and last piece, for the end planes */
-   V3 axis0 = v3_(zero, zero, zero), axisN = axis0;
-   {
-#ifdef CV_END_PIECE_AXIS
-      V3 e0 = v3sub(o, Q[1], Q[0]), eN = v3sub(o, Q[CV_SUBDIV], Q[CV_SUBDIV - 1]);
-#else
-      /* the curve's own tangent at the end points, from two close evaluations */
-      V3 q0e, qne; V w0[4], wn[4];
-      cv_weights(o, c->basis, c->count, k_(o, 0.002f), w0);
-      cv_weights(o, c->basis, c->count, k_(o, 0.998f), wn);
-      q0e = v3_(zero, zero, zero); qne = q0e;
-      for (int i = 0; i < 4; i++) { q0e = v3add(o, q0e, v3mul(o, c->p[i], w0[i])); qne = v3add(o, qne, v3mul(o, c->p[i], wn[i])); }
-      V3 e0 = v3sub(o, q0e, Q[0]), eN = v3sub(o, Q[CV_SUBDIV], qne);
-#endif
-      V l0 = sqrt_(o, v3dot(o, e0, e0)), lN = sqrt_(o, v3dot(o, eN, eN));
-      V ok0 = lt_(o, k_(o, 1e-6f), l0), okN = lt_(o, k_(o, 1e-6f), lN);
-      axis0 = v3mul(o, e0, sdiv_(o, one, l0, ok0));
-      axisN = v3mul(o, eN, sdiv_(o, one, lN, okN));
-   }
-   V notsphere = o->bnot(o->ctx, eq_(o, c->caps, k_(o, 2.0f)));
-   /* An open end (no cap) has no surface across it: a ray that passes through the end plane inside the end radius, heading in, is inside the
-    * solid from there on, and every surface it meets next is one it leaves through. Hits beyond that crossing do not exist. */
-   V tblock = ray->tmax;
-   {
-      V isnone = eq_(o, c->caps, zero);
-      for (int end = 0; end < 2; end++) {
-         V3 P = end ? Q[CV_SUBDIV] : Q[0]; V3 a = end ? axisN : axis0; V rP = end ? R[CV_SUBDIV] : R[0];
-         V3 rp = v3sub(o, ray->o, P);
-         V dxa = v3dot(o, ray->d, a);
-         V okp = lt_(o, k_(o, 1e-9f), abs_(o, dxa));
-         V tp = sdiv_(o, sub_(o, zero, v3dot(o, rp, a)), dxa, okp);
-         V3 q = v3add(o, rp, v3mul(o, ray->d, tp));
-         V inward = end ? lt_(o, dxa, zero) : lt_(o, zero, dxa);
-         V blocks = and_(o, and_(o, isnone, okp), and_(o, inward, and_(o, le_(o, v3dot(o, q, q), mul_(o, rP, rP)), le_(o, ray->tmin, tp))));
-         tblock = sel_(o, blocks, min_(o, tblock, tp), tblock);
-      }
-   }
-   V isdisk = eq_(o, c->caps, one);
-   struct cv_best round = { 0, ray->tmax, zero }, flat = { 0, ray->tmax, zero };
-   round.hit = lt_(o, one, zero); flat.hit = round.hit;       /* false */
-   V okc0 = round.hit, Ln = zero, okcn = round.hit, xan = zero, xbn = zero, rhoAn = zero, mn = zero;
-
-   for (int k = 0; k < CV_SUBDIV; k++) {
-      V3 A = Q[k], B = Q[k + 1]; V ra = R[k], rb = R[k + 1];
-      V3 e = v3sub(o, B, A);
-      V L = sqrt_(o, v3dot(o, e, e));
-      V okL = lt_(o, k_(o, 1e-6f), L);
-      V invL = sdiv_(o, one, L, okL);
-      V3 a = v3mul(o, e, invL);
-      V s = mul_(o, sub_(o, ra, rb), invL);
-      V okc = and_(o, okL, lt_(o, abs_(o, s), k_(o, 0.999f)));
-      V cs = sqrt_(o, max_(o, sub_(o, one, mul_(o, s, s)), zero));
-      V xa = mul_(o, ra, s), xb = add_(o, L, mul_(o, rb, s));
-      V rhoA = mul_(o, ra, cs), rhoB = mul_(o, rb, cs);
-      V m = sdiv_(o, sub_(o, rhoB, rhoA), sub_(o, xb, xa), okc);
-      V3 ro = v3sub(o, ray->o, A);
-      V ox = v3dot(o, ro, a), dx = v3dot(o, ray->d, a);
-      V3 ow = v3sub(o, ro, v3mul(o, a, ox)), dw = v3sub(o, ray->d, v3mul(o, a, dx));
-      V c0 = add_(o, rhoA, mul_(o, m, sub_(o, ox, xa))), c1 = mul_(o, m, dx);
-      V qa = sub_(o, v3dot(o, dw, dw), mul_(o, c1, c1));
-      V qb = sub_(o, v3dot(o, ow, dw), mul_(o, c0, c1));
-      V qc = sub_(o, v3dot(o, ow, ow), mul_(o, c0, c0));
-      V t0, t1, okq;
-      cv_roots(o, qa, qb, qc, &t0, &t1, &okq);
-      V lo_x = xa, hi_x = xb;
-      for (int rt = 0; rt < 2; rt++) {
-         V t = rt ? t1 : t0;
-         V x = add_(o, ox, mul_(o, t, dx));
-         V rad = add_(o, c0, mul_(o, c1, t));
-         V valid = and_(o, and_(o, okc, okq), and_(o, and_(o, le_(o, lo_x, x), le_(o, x, hi_x)), lt_(o, zero, rad)));
-         valid = and_(o, valid, cv_end_clip(o, ray, Q[0], axis0, Q[CV_SUBDIV], axisN, notsphere, t, k < CV_SUBDIV / 4, k >= CV_SUBDIV - CV_SUBDIV / 4));
-         V u = mul_(o, add_(o, k_(o, (float)k), cv_clamp01(o, sdiv_(o, x, L, okL))), k_(o, 1.0f / CV_SUBDIV));
-         /* only the surface a ray enters through: a ray inside an open-ended tube does not hit its inner wall */
-         valid = and_(o, valid, lt_(o, add_(o, mul_(o, qa, t), qb), zero));
-         valid = and_(o, valid, lt_(o, t, tblock));
-         cv_consider(o, &round, ray, valid, t, u);
-      }
-      /* sphere at the start of this piece (k = 0..7); the last piece also owns the sphere at the end */
-      for (int end = 0; end < (k == CV_SUBDIV - 1 ? 2 : 1); end++) {
-         V3 P = end ? B : A; V rr = end ? rb : ra;
-         V3 rp = v3sub(o, ray->o, P);
-         V sa = v3dot(o, ray->d, ray->d), sb = v3dot(o, rp, ray->d), sc = sub_(o, v3dot(o, rp, rp), mul_(o, rr, rr));
-         V s0, s1, oks;
-         cv_roots(o, sa, sb, sc, &s0, &s1, &oks);
-         for (int rt = 0; rt < 2; rt++) {
-            V t = rt ? s1 : s0;
-            V valid = and_(o, oks, cv_end_clip(o, ray, Q[0], axis0, Q[CV_SUBDIV], axisN, notsphere, t, (k + end) <= CV_SUBDIV / 4, (k + end) >= CV_SUBDIV - CV_SUBDIV / 4));
-            valid = and_(o, valid, lt_(o, add_(o, mul_(o, sa, t), sb), zero));
-            valid = and_(o, valid, lt_(o, t, tblock));
-            cv_consider(o, &round, ray, valid, t, k_(o, (float)(k + end) / CV_SUBDIV));
-         }
-      }
-      if (k == 0) { okc0 = okL; }
-      if (k == CV_SUBDIV - 1) { Ln = L; okcn = okc; xan = xa; xbn = xb; rhoAn = rhoA; mn = m; }
-
-      /* ribbon */
-      {
-         V3 w = v3cross(o, a, ray->d);
-         V wl = sqrt_(o, v3dot(o, w, w));
-         V okw = and_(o, okL, lt_(o, k_(o, 1e-6f), wl));
-         V3 wn = v3mul(o, w, sdiv_(o, one, wl, okw));
-         V3 ap = v3add(o, A, v3mul(o, wn, ra)), am = v3sub(o, A, v3mul(o, wn, ra));
-         V3 bp = v3add(o, B, v3mul(o, wn, rb)), bm = v3sub(o, B, v3mul(o, wn, rb));
-         V3 tri[2][3] = { { ap, am, bp }, { bp, am, bm } };
-         for (int ti = 0; ti < 2; ti++) {
-            V3 e1 = v3sub(o, tri[ti][1], tri[ti][0]), e2 = v3sub(o, tri[ti][2], tri[ti][0]);
-            V3 pv = v3cross(o, ray->d, e2);
-            V det = v3dot(o, e1, pv);
-            V okd = and_(o, okw, lt_(o, k_(o, 1e-12f), abs_(o, det)));
-            V inv = sdiv_(o, one, det, okd);
-            V3 sv = v3sub(o, ray->o, tri[ti][0]);
-            V uu = mul_(o, v3dot(o, sv, pv), inv);
-            V3 qv = v3cross(o, sv, e1);
-            V vv = mul_(o, v3dot(o, ray->d, qv), inv);
-            V t = mul_(o, v3dot(o, e2, qv), inv);
-            V valid = and_(o, okd, and_(o, and_(o, le_(o, zero, uu), le_(o, zero, vv)), le_(o, add_(o, uu, vv), one)));
-            V3 q = v3add(o, ray->o, v3mul(o, ray->d, t));
-            V frac = cv_clamp01(o, sdiv_(o, v3dot(o, v3sub(o, q, A), a), L, okL));
-            cv_consider(o, &flat, ray, valid, t, mul_(o, add_(o, k_(o, (float)k), frac), k_(o, 1.0f / CV_SUBDIV)));
-         }
-      }
-   }
-
-   /* flat end disks when the cap is a disk: the plane through the end point, a disk of the end point's own radius */
-   for (int end = 0; end < 2; end++) {
-      V3 P = end ? Q[CV_SUBDIV] : Q[0]; V3 a = end ? axisN : axis0; V rP = end ? R[CV_SUBDIV] : R[0];
-      V3 rp = v3sub(o, ray->o, P);
-      V dxa = v3dot(o, ray->d, a);
-      V okp = lt_(o, k_(o, 1e-9f), abs_(o, dxa));
-      V t = sdiv_(o, sub_(o, zero, v3dot(o, rp, a)), dxa, okp);
-      V3 q = v3add(o, rp, v3mul(o, ray->d, t));          /* relative to P, lies in the plane */
-      V rho2 = v3dot(o, q, q);
-      V inside = le_(o, rho2, mul_(o, rP, rP));
-      V valid = and_(o, and_(o, okp, isdisk), inside);
-      /* entering only: the start disk faces against the first piece's direction, the end disk along the last piece's */
-      valid = and_(o, valid, end ? lt_(o, dxa, zero) : lt_(o, zero, dxa));
-      (void)okc0;
-      cv_consider(o, &round, ray, valid, t, end ? one : zero);
-   }
-
-   /* A flat curve with sphere end caps continues past each end point as a half disc of the end point's radius that faces the ray (a billboard:
-    * its plane is perpendicular to the ray through the end point). Measured on Apple GPUs: 43 of 43 cap hits at curve_parameter 0 or 1 lie in
-    * that plane, and no other plane (the ribbon's, perpendicular to the tangent) fits. Only the half beyond the end point exists; the ribbon
-    * itself is there in front of it. A ray along the tangent sees the whole disc, hence the small tolerance on "beyond". */
-   for (int end = 0; end < 2; end++) {
-      V3 P = end ? Q[CV_SUBDIV] : Q[0]; V3 a = end ? axisN : axis0; V rP = end ? R[CV_SUBDIV] : R[0];
-      V dd = v3dot(o, ray->d, ray->d);
-      V okn = lt_(o, k_(o, 1e-20f), dd);
-      V t = sdiv_(o, v3dot(o, v3sub(o, P, ray->o), ray->d), dd, okn);
-      V3 q = v3sub(o, v3add(o, ray->o, v3mul(o, ray->d, t)), P);
-      V tol = mul_(o, rP, k_(o, 1e-3f));
-      V qa = v3dot(o, q, a);
-      V beyond = end ? le_(o, sub_(o, zero, tol), qa) : le_(o, qa, tol);
-      V valid = and_(o, and_(o, okn, beyond), and_(o, eq_(o, c->caps, k_(o, 2.0f)), le_(o, v3dot(o, q, q), mul_(o, rP, rP))));
-      cv_consider(o, &flat, ray, valid, t, end ? one : zero);
-   }
-
-   struct cv_hit h;
-   h.hit = sel_(o, c->flat, flat.hit, round.hit);
-   h.t = sel_(o, c->flat, flat.t, round.t);
-   h.u = sel_(o, c->flat, flat.u, round.u);
-   return h;
+    if (!(t > h->lo && t < h->hi)) return;
+    const nvg_v3 x = nvg_add(o, nvg_scale(d, t));
+    for (int i = 0; i < 2; i++)
+        if (cut[i].on && nvg_dot(nvg_sub(x, cut[i].at), cut[i].out) > 0.0f) return;
+    h->hi = t; h->u = u; h->hit = 1;
 }
+
+#define NVG_MISS 1e38f
+
+/* entrada del rayo en una esfera, o NVG_MISS */
+static inline float nvg_ball(nvg_v3 o, nvg_v3 d, nvg_cp c)
+{
+    const nvg_v3 m = nvg_sub(o, c.p);
+    const float b = nvg_dot(m, d);
+    const nvg_v3 p = nvg_sub(m, nvg_scale(d, b)); /* así no se restan dos cuadrados grandes */
+    const float k = c.r * c.r - nvg_dot(p, p);
+    return k >= 0.0f ? -b - __builtin_sqrtf(k) : NVG_MISS;
+}
+
+/*
+ * Un tramo: la envolvente convexa de dos esferas. Al ser convexa tiene una sola entrada, la menor entre las de cada
+ * esfera y la del cono tangente a ambas (rho·c + z·k = ra, con k = (ra - rb)/largo y c = sqrt(1 - k²)). Los cortes y
+ * los límites se aplican a esa entrada, no a cada parte.
+ */
+static inline void nvg_cone(nvg_best *h, const nvg_cut *cut, nvg_v3 o, nvg_v3 d, nvg_cp a, nvg_cp b, float u0, float du)
+{
+    float best = nvg_ball(o, d, a), u = u0;
+    const float tb = nvg_ball(o, d, b);
+    if (tb < best) { best = tb; u = u0 + du; }
+    const nvg_v3 ab = nvg_sub(b.p, a.p);
+    const float len = __builtin_sqrtf(nvg_dot(ab, ab)), dr = a.r - b.r;
+    if (len > __builtin_fabsf(dr)) { /* si no, una esfera contiene a la otra */
+        const nvg_v3 w = nvg_scale(ab, 1.0f / len);
+        const float k = dr / len, c2 = 1.0f - k * k, c = __builtin_sqrtf(c2);
+        const nvg_v3 m = nvg_sub(o, a.p);
+        const float z0 = nvg_dot(m, w), zd = nvg_dot(d, w);
+        const nvg_v3 p = nvg_sub(m, nvg_scale(w, z0)), v = nvg_sub(d, nvg_scale(w, zd));
+        const float e = a.r - k * z0, A = c2 * nvg_dot(v, v) - k * k * zd * zd, B = c2 * nvg_dot(p, v) + e * k * zd;
+        const float C = c2 * nvg_dot(p, p) - e * e, D = B * B - A * C;
+        if (D >= 0.0f) {
+            const float root = __builtin_sqrtf(D), s2 = -(B + (B < 0.0f ? -root : root));
+            const float ts[2] = { A != 0.0f ? s2 / A : NVG_MISS, s2 != 0.0f ? C / s2 : NVG_MISS };
+            for (int i = 0; i < 2; i++) {
+                const float t = ts[i], z = z0 + zd * t;
+                if (!(t < best) || e - k * zd * t < 0.0f || z < a.r * k || z > len + b.r * k) continue;
+                const nvg_v3 rad = nvg_add(p, nvg_scale(v, t));
+                const float rho = __builtin_sqrtf(nvg_dot(rad, rad));
+                /* solo entradas: la normal (radial·c, axial k) mira contra el rayo */
+                if (nvg_dot(rad, v) * c + k * zd * rho > 0.0f) continue;
+                const float s = (z - rho * k / c) / len;
+                best = t;
+                u = u0 + du * (s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s);
+            }
+        }
+    }
+    if (best < NVG_MISS) nvg_offer(h, cut, o, d, best, u);
+}
+
+/* disco que cierra un extremo cortado; solo desde fuera */
+static inline void nvg_disk(nvg_best *h, nvg_v3 o, nvg_v3 d, const nvg_cut *cut, float r, float u)
+{
+    const float den = nvg_dot(d, cut->out);
+    if (!(den < 0.0f)) return;
+    const float t = nvg_dot(nvg_sub(cut->at, o), cut->out) / den;
+    const nvg_v3 x = nvg_sub(nvg_add(o, nvg_scale(d, t)), cut->at);
+    if (t > h->lo && t < h->hi && nvg_dot(x, x) <= r * r) { h->hi = t; h->u = u; h->hit = 1; }
+}
+
+/*
+ * Cinta: en cada tramo, el punto más cercano al rayo, visto a lo largo de él. Tramos seguidos que aciertan son la misma
+ * pasada de la cinta: de ellos vale el más centrado, y entre pasadas distintas, la primera.
+ */
+typedef struct { float miss, t, u; } nvg_pass; /* miss: (distancia/radio)², 2 si no hay pasada abierta */
+
+static inline void nvg_close(nvg_best *h, nvg_pass *p)
+{
+    if (p->miss <= 1.0f && p->t > h->lo && p->t < h->hi) { h->hi = p->t; h->u = p->u; h->hit = 1; }
+    p->miss = 2.0f;
+}
+
+static inline void nvg_ribbon(nvg_best *h, nvg_pass *pass, nvg_v3 o, nvg_v3 d, nvg_cp a, nvg_cp b, float u0, float du,
+                              int open0, int open1)
+{
+    const nvg_v3 m = nvg_sub(a.p, o), ab = nvg_sub(b.p, a.p);
+    const float z = nvg_dot(m, d), dz = nvg_dot(ab, d);
+    const nvg_v3 p = nvg_sub(m, nvg_scale(d, z)), e = nvg_sub(ab, nvg_scale(d, dz));
+    const float ee = nvg_dot(e, e);
+    float s = ee > 0.0f ? -nvg_dot(p, e) / ee : 0.0f;
+    const int out = (open0 && s < 0.0f) || (open1 && s > 1.0f);
+    s = s < 0.0f ? 0.0f : s > 1.0f ? 1.0f : s;
+    const nvg_v3 x = nvg_add(p, nvg_scale(e, s));
+    const float r = a.r + (b.r - a.r) * s, xx = nvg_dot(x, x);
+    if (out || !(xx <= r * r) || r <= 0.0f) { nvg_close(h, pass); return; }
+    if (xx / (r * r) < pass->miss) { pass->miss = xx / (r * r); pass->t = z + dz * s; pass->u = u0 + s * du; }
+}
+
+/*
+ * Un segmento entero. ends: bit 0 si q[0] es un extremo de la curva, bit 1 si lo es q[3].
+ * 1 y escribe *t (en unidades de dir) y *u si el rayo entra en (tmin, tmax); 0 si no.
+ */
+static inline int nvg_curve_hit(const nvg_cp *q, int flat, unsigned caps, unsigned ends, nvg_v3 org, nvg_v3 dir,
+                                float tmin, float tmax, float *t, float *u)
+{
+    const float len = __builtin_sqrtf(nvg_dot(dir, dir));
+    if (!(len > 0.0f)) return 0;
+    const nvg_v3 d = nvg_scale(dir, 1.0f / len);
+    /* el origen se acerca a la curva para no perder precisión */
+    const float shift = nvg_dot(nvg_sub(q[0].p, org), d);
+    const nvg_v3 o = nvg_add(org, nvg_scale(d, shift));
+    nvg_best h = { tmin * len - shift, tmax * len - shift, 0.0f, 0 };
+    const int n = nvg_pieces(q);
+    nvg_cut cut[2];
+    for (int i = 0; i < 2; i++) {
+        cut[i].at = q[i * 3].p;
+        cut[i].out = nvg_tangent(q, i);
+        if (!i) cut[i].out = nvg_scale(cut[i].out, -1.0f);
+        cut[i].on = (ends >> i & 1u) && caps != NVG_CAPS_SPHERE;
+    }
+    nvg_cp a = nvg_bezier(q, 0.0f);
+    nvg_pass pass = { 2.0f, 0.0f, 0.0f };
+    for (int i = 0; i < n; i++) {
+        const nvg_cp b = nvg_bezier(q, (float)(i + 1) / (float)n);
+        const float u0 = (float)i / (float)n, du = 1.0f / (float)n;
+        if (flat) {
+            /* sin remate de esfera la cinta acaba recta (un disco de frente al rayo no tiene área) */
+            nvg_ribbon(&h, &pass, o, d, a, b, u0, du, i == 0 && cut[0].on, i == n - 1 && cut[1].on);
+        } else {
+            /* cada plano solo recorta su tramo: una curva que vuelve sobre sí misma no pierde el resto */
+            nvg_cut local[2] = { cut[0], cut[1] };
+            local[0].on = local[0].on && i == 0;
+            local[1].on = local[1].on && i == n - 1;
+            nvg_cone(&h, local, o, d, a, b, u0, du);
+        }
+        a = b;
+    }
+    nvg_close(&h, &pass);
+    if (!flat && caps == NVG_CAPS_DISK) {
+        if (cut[0].on) nvg_disk(&h, o, d, &cut[0], q[0].r, 0.0f);
+        if (cut[1].on) nvg_disk(&h, o, d, &cut[1], q[3].r, 1.0f);
+    }
+    if (!h.hit) return 0;
+    *t = (h.hi + shift) / len;
+    *u = h.u;
+    return 1;
+}
+
 #endif
