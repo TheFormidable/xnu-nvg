@@ -342,19 +342,25 @@ void NVGMTLArchiveScopeEnd(NVGMTLArchiveScope *s)
 }
 
 /* ==== asynchronous creation =========================================================================================== */
-static dispatch_queue_t compile_queue(void)
+/* Varias a la vez, con tope de la mitad de los procesadores lógicos (los núcleos físicos): Metal ya admite crear pipelines
+ * desde varios hilos, así que el camino síncrono es el mismo. NVG_COMPILE_JOBS=1 vuelve a una sola. */
+static NSOperationQueue *compile_queue(void)
 {
-    static dispatch_queue_t q;
+    static NSOperationQueue *q;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        q = dispatch_queue_create("com.theformidable.nvgmetal.compile",
-                                  dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+        const char *e = getenv("NVG_COMPILE_JOBS");
+        const long n = e && atoi(e) > 0 ? atoi(e) : (long)(NSProcessInfo.processInfo.activeProcessorCount / 2);
+        q = [NSOperationQueue new];
+        q.name = @"com.theformidable.nvgmetal.compile";
+        q.qualityOfService = NSQualityOfServiceUserInitiated;
+        q.maxConcurrentOperationCount = n > 1 ? n : 1;
     });
     return q;
 }
 void NVGMTLCompileAsync(dispatch_block_t work)
 {
-    dispatch_async(compile_queue(), ^{ @autoreleasepool { work(); } });
+    [compile_queue() addOperationWithBlock:^{ @autoreleasepool { work(); } }];
 }
 void NVGMTLDeliver(dispatch_block_t handler)
 {

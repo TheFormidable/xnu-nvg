@@ -1,6 +1,6 @@
 # Interruptores de entorno (NVG_*)
 
-Generado por `tools/interruptores.py`; no editar a mano. 111 interruptores que lee el código (sin pruebas).
+Generado por `tools/interruptores.py`; no editar a mano. 112 interruptores que lee el código (sin pruebas).
 
 | Interruptor | Se lee en |
 |---|---|
@@ -38,6 +38,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 111 interruptores que l
 | `NVG_BUFFER_VIEW` | `metal/frontal/NVGMTLPresent.m` |
 | `NVG_CB_TRACE` | `metal/core/nvg_queue_fin.inc` |
 | `NVG_CB_TRACE_SLOW_MS` | `metal/core/nvg_queue_fin.inc` |
+| `NVG_COMPILE_JOBS` | `metal/frontal/NVGMTLPipelineCache.m` |
 | `NVG_COMPILE_PARALLEL` | `metal/frontal/NVGMTLResources.m` |
 | `NVG_COMPILE_TIMEOUT` | `native/inproc/nvg_s3_compile.c` |
 | `NVG_CONTROL_DUMP` | `native/guest_entry.c`, `native/vfd/vfd_controls.inc`, `native/vfd/vfd_generic.inc` |
