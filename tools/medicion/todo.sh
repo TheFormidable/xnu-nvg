@@ -15,7 +15,7 @@ run() {   # nombre, orden...
   [ -x "$1" ] || { echo "== $n: no compilada" | tee -a "$R"; return; }
   echo "== $n" | tee -a "$R"
   perl -e 'alarm 300; exec @ARGV' env "${E[@]}" "$@" > "$O/$n.txt" 2>&1; local rc=$?
-  case $n in gpu_*) sed "/proces/,$d" "$O/$n.txt" | head -30;; *) tail -12 "$O/$n.txt";; esac | tee -a "$R"; [ $rc -eq 0 ] || echo "$n rc=$rc" | tee -a "$R"
+  case $n in gpu_*) head -40 "$O/$n.txt";; *) tail -12 "$O/$n.txt";; esac | tee -a "$R"; [ $rc -eq 0 ] || echo "$n rc=$rc" | tee -a "$R"
 }
 E=(NVG_MEDIR=1)
 run gpu_antes "$B/nvg-gpu"
