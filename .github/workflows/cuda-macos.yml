@@ -41,7 +41,7 @@ jobs:
       - name: Dylibs y sondas
         run: |
           native/cuda/build_cuda_dylib.sh
-          ls -l build/libcuda.dylib build/libcudnn.dylib build/libcupti.dylib build/cuda_libs_gpu
+          ls -l build/libcuda.dylib build/libcudnn.dylib build/libcupti.dylib build/cuda_libs_gpu build/cuda_dylib_fault build/cuda_dylib_paridad
           ls -l vendor-local/620.85.02/libcupti.so.13; test ! -e vendor-local/620.85.02/libcupti.so.12
           nm -gU build/libcupti.dylib | grep -c ' _cupti' ; nm -gU build/libcupti.dylib | grep -q ' _cuptiSubscribe_v2$'
       - name: Pruebas de host del runtime
@@ -75,6 +75,9 @@ jobs:
       - name: Prueba de borrado de memoria de vídeo entre procesos, sin tarjeta
         if: always()
         run: native/tests/test_cuda_scrub.sh
+      - name: Pruebas de fallos de CUDA (proceso matado, escritura ilegal, memoria unificada), sin tarjeta
+        if: always()
+        run: native/tests/test_cuda_fault.sh
       - name: Puentes de las librerías CUDA (aunque falle otra prueba anterior)
         if: always()
         run: |
