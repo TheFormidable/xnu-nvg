@@ -13,7 +13,7 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 10 pendientes · B = 6 por verificar · 5 reescritos y revisados.**
+**Contador: C = 10 pendientes · B = 0 por verificar · 9 reescritos y revisados.**
 
 ## C, derivado (10)
 Lista para quien reescribe: `tools/reescritura/copiados.txt`.
@@ -65,9 +65,9 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
 | `shader/nvvm_graphics/air2nvvm/fixtures/tile/tile.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |
 | `shader/nvvm_graphics/air2nvvm/fixtures/tile/tile_ms.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |
 | `shader/nvvm_graphics/air2nvvm/fixtures/imageblock/shared.ll` | 26-dic | [fixtures_ll.md](reescritura/fixtures_ll.md) | hecha (Auditar): solo forma AIR |
-| `metal/shader/curves/curve_math.h` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
-| `metal/shader/curves/curve_float.h` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
-| `metal/shader/curves/curve_model_test.c` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
-| `metal/core/nvg_as_curve_boxes.comp` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
-| `shader/nvvm_graphics/air2nvvm/mathlib/curve_rt.c` | 30-dic | [curvas.md](reescritura/curvas.md) | pendiente |
-| `kernel/display/patches/615-viewport-scaling.patch` (ahora `viewport-scaling.patch`) | 30-dic | [display-615.md](reescritura/display-615.md) | pendiente |
+| `metal/shader/curves/curve_math.h` | 30-dic | [curvas.md](reescritura/curvas.md) | hecha (GPL, 30-dic): solo operaciones vectoriales básicas |
+| `metal/shader/curves/curve_float.h` | 30-dic | [curvas.md](reescritura/curvas.md) | borrado, sin sustituto |
+| `metal/shader/curves/curve_model_test.c` | 30-dic | [curvas.md](reescritura/curvas.md) | hecha (GPL, 30-dic): solo inclusiones y andamiaje |
+| `metal/core/nvg_as_curve_boxes.comp` | 30-dic | [curvas.md](reescritura/curvas.md) | hecha (GPL, 30-dic): solo interfaz con `nvg_rt.c` y fórmula pública |
+| `shader/nvvm_graphics/air2nvvm/mathlib/curve_rt.c` | 30-dic | [curvas.md](reescritura/curvas.md) | hecha (GPL, 30-dic): solo firma y formato de la tabla (nuestros) |
+| `kernel/display/patches/615-viewport-scaling.patch` (ahora `viewport-scaling.patch`) | 30-dic | [display-615.md](reescritura/display-615.md) | hecha (GPL, 30-dic): coincide el contexto de NVIDIA (MIT) y los nombres obligados |
