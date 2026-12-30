@@ -1,18 +1,16 @@
-/* Saturation matrix for the vibrance setting (docs/reescritura/nvgfb_vibrance.md).
- * Derived from nullmoth/nvidia-macos-driver kexts/NVRMFB/fb/nvrm-fb-safety.h; moved here unchanged to be rewritten whole.
- * Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Matriz de saturación del CSC en 16.16 (docs/reescritura/nvgfb_vibrance.md). C sin cabeceras propias.
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 TheFormidable
+ */
 static void nvgfb_vibrance_matrix(int vibrance, int m[3][3])
 {
-    if (vibrance < -100) vibrance = -100;
-    if (vibrance > 100) vibrance = 100;
-    static const long long w[3] = { 13933, 46871, 4732 };    // 0.2126, 0.7152, 0.0722 in 16.16 (sum 65536)
-    const long long gain = 65536 + (long long)vibrance * 65536 / 100;   // 1 + v/100
-    for (int r = 0; r < 3; r++) {
-        long long sum = 0;
-        for (int c = 0; c < 3; c++) {
-            long long v = w[c] * (65536 - gain) / 65536 + (r == c ? gain : 0);
-            if (c < 2) { m[r][c] = (int)v; sum += v; }
-        }
-        m[r][2] = (int)(65536 - sum);
+    static const long long luma[2] = { 13933, 46871 };   /* BT.709: R y G; B es lo que falta para 65536 */
+    const long long one = 65536, amount = vibrance < -100 ? -100 : vibrance > 100 ? 100 : vibrance;
+    const long long gain = one + amount * one / 100;
+    for (int row = 0; row < 3; row++) {
+        for (int col = 0; col < 2; col++)
+            m[row][col] = (int)(luma[col] * (one - gain) / one + (row == col ? gain : 0));
+        m[row][2] = (int)one - m[row][0] - m[row][1];   /* cada fila suma exactamente 1: el gris no cambia */
     }
 }

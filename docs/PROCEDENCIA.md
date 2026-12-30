@@ -13,19 +13,15 @@ referencia.
 
 No se quita el aviso de un derivado solo porque se haya reescrito.
 
-**Contador: C = 7 pendientes · B = 3 por verificar · 9 reescritos y revisados.**
+**Contador: C = 3 pendientes · B = 7 por verificar · 9 reescritos y revisados.**
 
-## C, derivado (7)
+## C, derivado (3)
 Lista para quien reescribe: `tools/reescritura/copiados.txt`. El 30-dic los trozos copiados de seis ficheros mixtos
 pasaron a ficheros propios (solo movidos) con su especificación; el resto de esos ficheros solo coincide en firmas y
 estructuras de las API de Apple, y por eso ya no llevan el aviso.
 
 | Fichero | Qué tiene | Original en la referencia |
 |---|---|---|
-| `kernel/nvgfb/src/nvgfb_vibrance.inc` | entero (la función) | `kexts/NVRMFB/fb/nvrm-fb-safety.h` |
-| `kernel/nvgfb/src/nvgfb_rotsizes.inc` | entero | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
-| `kernel/nvgfb/src/nvgfb_timing.inc` | entero | `kexts/NVRMFB/fb/nvrm-fb.cpp` |
-| `tools/install/xnvg-bootguard-ws.sh` | entero | `package/install.sh` |
 | `metal/frontal/NVGMTLTileBindings.inc` | entero | `plugin/NVMTLObjects.m` |
 | `metal/frontal/NVGMTLFrameGenHistory.inc` | entero | `plugin/NVMTLMetalFXDLSS.m` |
 | `shader/nvvm_graphics/air2nvvm/src/lower_simd.cpp` | disposición de carriles (LGPL-3.0-or-later, Anees Iqbal) | `translator/` |
@@ -73,3 +69,7 @@ El audio HDMI/DP lo lleva VoodooHDA, **sin probar en Sequoia**.
 | `kernel/accel/kext/nvga_lock_owner.h` | 30-dic | [lock-owner.md](reescritura/lock-owner.md) | pendiente |
 | `kernel/accel/kext/nvga_layout.cpp` | 30-dic | [layout-kext.md](reescritura/layout-kext.md) | pendiente |
 | `shader/nvvm_graphics/air2nvvm/src/imageblock.cpp` | 30-dic | [imageblock.md](reescritura/imageblock.md) | pendiente |
+| `kernel/nvgfb/src/nvgfb_vibrance.inc` | 30-dic | [nvgfb_vibrance.md](reescritura/nvgfb_vibrance.md) | pendiente |
+| `kernel/nvgfb/src/nvgfb_rotsizes.inc` | 30-dic | [nvgfb_rotsizes.md](reescritura/nvgfb_rotsizes.md) | pendiente |
+| `kernel/nvgfb/src/nvgfb_timing.inc` | 30-dic | [nvgfb_timing.md](reescritura/nvgfb_timing.md) | pendiente |
+| `tools/install/xnvg-bootguard-ws.sh` | 30-dic | [xnvg-bootguard-ws.md](reescritura/xnvg-bootguard-ws.md) | pendiente |

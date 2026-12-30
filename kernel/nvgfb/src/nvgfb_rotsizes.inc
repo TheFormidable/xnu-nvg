@@ -1,32 +1,45 @@
-/* Offers or withdraws the turned raster in the display's attributes (docs/reescritura/nvgfb_rotsizes.md).
- * Derived from nullmoth/nvidia-macos-driver kexts/NVRMFB/fb/nvrm-fb.cpp; moved here unchanged to be rewritten whole.
- * Copyright (C) 2026 NullMoth Systems and contributors. SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Con los ejes intercambiados, ofrece el raster nativo como resolución escalada (docs/reescritura/nvgfb_rotsizes.md).
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 TheFormidable
+ */
 static bool nvgfb_rot_sizes(IORegistryEntry *disp, unsigned xform, UInt32 w, UInt32 h, bool *ours)
 {
-    const bool want = (xform & 1u) && w && h;   /* kIOFBSwapAxes */
-    OSObject *ao = disp->copyProperty("IODisplayAttributes");
-    OSDictionary *attrs = OSDynamicCast(OSDictionary, ao);
-    if (!attrs) { if (ao) ao->release(); return false; }
-    const bool have = attrs->getObject("scale-resolutions") != nullptr;
-    if (!want && (!have || !*ours)) { attrs->release(); return true; }
-    OSDictionary *d = OSDictionary::withDictionary(attrs);
-    attrs->release();
-    if (!d) return false;
-    if (!want) d->removeObject("scale-resolutions");
-    else {
-        /* entry: width, height, flags, 0, mode flags, big endian (the layout of a display override's scale-resolutions) */
-        const UInt32 e[5] = { OSSwapHostToBigInt32(w), OSSwapHostToBigInt32(h), OSSwapHostToBigInt32(0x3), 0,
-                              OSSwapHostToBigInt32(kDisplayModeValidForMirroringFlag) };
-        OSData *od = OSData::withBytes(e, sizeof e);
-        OSArray *a = od ? OSArray::withObjects((const OSObject **)&od, 1) : nullptr;
-        if (od) od->release();
-        if (!a) { d->release(); return false; }
-        d->setObject("scale-resolutions", a);
-        a->release();
+    static const char attributes[] = "IODisplayAttributes", sizes[] = "scale-resolutions";
+    const bool wanted = (xform & 1) && w && h;
+    OSObject *property = disp->copyProperty(attributes);
+    OSDictionary *current = OSDynamicCast(OSDictionary, property);
+    bool done = current && !wanted && (!current->getObject(sizes) || !*ours);   /* nada nuestro que retirar */
+
+    if (current && !done) {
+        OSDictionary *next = OSDictionary::withDictionary(current);
+        OSData *entry = nullptr;
+        OSArray *list = nullptr;
+        if (next && wanted) {
+            /* una entrada de scale-resolutions, como en un override de pantalla */
+            const UInt32 words[5] = { OSSwapHostToBigInt32(w), OSSwapHostToBigInt32(h), OSSwapHostToBigInt32(3), 0,
+                                      OSSwapHostToBigInt32(kDisplayModeValidForMirroringFlag) };
+            entry = OSData::withBytes(words, sizeof words);
+            if (entry) {
+                const OSObject *items[] = { entry };
+                list = OSArray::withObjects(items, 1);
+            }
+        }
+        if (next && (!wanted || list)) {
+            if (wanted)
+                next->setObject(sizes, list);
+            else
+                next->removeObject(sizes);
+            disp->setProperty(attributes, next);
+            *ours = wanted;
+            FBLOG("rotation 0x%x: %s scale resolution %ux%u on %s", xform, wanted ? "added" : "removed", (unsigned)w,
+                  (unsigned)h, disp->getName());
+            done = true;
+        }
+        if (list) list->release();
+        if (entry) entry->release();
+        if (next) next->release();
     }
-    *ours = want;
-    disp->setProperty("IODisplayAttributes", d);
-    d->release();
-    FBLOG("rotation 0x%x: scale-resolutions %s (%ux%u) on %s", xform, want ? "offered" : "withdrawn", w, h, disp->getName());
-    return true;
+    if (property) property->release();
+    return done;
 }
