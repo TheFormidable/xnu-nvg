@@ -5,10 +5,10 @@ lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
 
 ## Estado
 
-El Mac de referencia corre macOS 26.7.5 con el paquete `cand13` (`9b790575`), instalado con el `.pkg` el 31-dic y
-arrancado a las 13:27: 0 Xid, 0 `present stall`, 0 nvme, Metal y DLSS responden, `xnvg estado` «Todo bien»; las
-pruebas de la tarjeta sobre este arranque están en curso. Antes, con `cand12`: prueba corta 77 pasan, 11 omitidas, 0
-fallos; sin instalar, falla solo la sonda `reflect` (`kdepth`). En Sequoia lo último validado es reinicio37; el
+El Mac de referencia corre macOS 26.7.5 con el paquete `cand14` (`1146d540`), instalado con el `.pkg` el 31-dic y
+arrancado a las 17:12: 4 kexts y NVGMetal de `cand14`, 0 Xid, 0 `present stall`, 0 nvme, sin pánicos nuevos, sondas de
+Metal y DLSS (con Frame Generation y `reflect`) pasan, `xnvg estado` «Todo bien», captura activa, TRIM apagado y el
+ayudante de ventiladores en marcha. Lo de CUDA y el vsync de OpenGL posteriores a `1146d540` no van en él. En Sequoia lo último validado es reinicio37; el
 paquete actual, no verificado.
 
 En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetApfsTrimTimeout=0`, no reactivarlo.
@@ -33,7 +33,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 
 ## Fallos abiertos
 
-- Sonda `reflect` (`kdepth`): **corregido** (31-dic, `a563aa32`): con macOS 26, leer una textura de profundidad en un shader no compilaba. Probado en la tarjeta con valores; entra en `cand14`.
+- Sonda `reflect` (`kdepth`): **corregido** (31-dic, `a563aa32`, en `cand14`): con macOS 26, leer una textura de profundidad en un shader no compilaba. Probado en la tarjeta con valores.
 - Cuadros que se regresan en OpenGL: abierto.
 - Pantalla «fluida pero lenta» en Minecraft y al arrastrar ventanas, según Isaac: sin reproducir; falta un vídeo a cámara lenta.
 - Grabar la pantalla baja los FPS (−23 % OpenGL, −38 % Vulkan en Minecraft): macOS codifica por CPU y no deja usar NVENC ahí sin tocar la protección del sistema.
@@ -54,7 +54,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 | Probar en el Mac la instalación completa de serie (`ff605cd3`: CUDA y HDR sin preguntas) | HiDPI sigue apagado (no testeado) |
 | Captura de pantalla sin frenar WindowServer (A1) | activa en el Mac (`nvgapounlocked=1`), arranca sana; no cambia los FPS al grabar ([diseño](A1-pageoff-sin-cerrojo.md)) |
 | OpenGL sin la copia extra (PC3) | apagado (`NVGGL_LAYER=1`); Ajedrez se ve igual, sin medir ([PC3](PC3-PRESENTAR-SIN-BLIT.md)) |
-| Frame Generation por MetalFX (Metal 3 y 4) | validado en la tarjeta y encendido por defecto, con la interfaz compuesta (31-dic, entra en `cand14`); falta probarlo con un juego ([METAL4](METAL4.md)) |
+| Frame Generation por MetalFX (Metal 3 y 4) | validado en la tarjeta y encendido por defecto, con la interfaz compuesta (31-dic, en `cand14`); falta probarlo con un juego ([METAL4](METAL4.md)) |
 | Probar en el Mac los arreglos del 31-dic (audio HDMI con VSDB corto, `trylock`/`timedlock`) | solo pruebas de host, sin instalar |
 | Potencia, relojes, ventilador y app de monitorización | hoy `tools/nvg-smi` solo lee |
 | Brillo desde macOS (DDC/CI) | solo con `tools/pruebas/brillo.sh`; a veces la escritura no se aplica |

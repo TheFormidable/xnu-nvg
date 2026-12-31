@@ -1,6 +1,14 @@
 # Próximo paquete (30-dic-2026)
 
-Base instalada: `cand13` (`9b790575`, macOS 26.7.5), arrancado sano el 31-dic a las 13:27 (0 Xid, 0 `present stall`, 0 nvme, captura activa, TRIM apagado). Lo abierto está en [PENDIENTES.md](PENDIENTES.md). Para el siguiente entra `e325a9ad` (BAR1 con Resizable BAR), que se prueba en un reinicio aparte.
+Base instalada: `cand14` (`1146d540`, macOS 26.7.5), arrancado sano el 31-dic a las 17:12. Lo abierto está en [PENDIENTES.md](PENDIENTES.md). Para el siguiente entra lo posterior a `1146d540` (CUDA donde la busca cualquier programa de Mac, vsync de OpenGL).
+
+## cand14: instalado con el `.pkg` (31-dic)
+
+Sobre `cand13`: lectura de texturas de profundidad en macOS 26, Frame Generation de MetalFX encendido (con la interfaz compuesta), BAR1 con Resizable BAR y mejoras de NVGMetal y NVGGL. Vuelta a `cand13`, desde el disco con la USB puesta:
+
+```bash
+sudo "/Library/Application Support/xnu-nvg/paquete/cand14/tools/xnvg" volver
+```
 
 ## cand13: instalado con el `.pkg` (31-dic)
 
