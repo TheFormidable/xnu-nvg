@@ -6,6 +6,7 @@ Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 250
 
 ## 2026-12-31
 
+- CUDA en `cand13` (macOS 26.7.5): la tanda pasa entera, 68 PASS, 0 FAIL, sin Xid ([datos](k1-results/cuda-20261231-cand13/RESUMEN.md)). Estrenar memoria gestionada baja de 442 ms a 0,5, y lo que usa de CUDA la capa de Smooth Motion pasa por primera vez en macOS 26.
 - Sin instalar: 612 pruebas de host de funciones del driver (`tests/generadas/correr.py`) y tres arreglos: audio HDMI con VSDB corto, y `trylock`/`timedlock` de lectura-escritura como glibc.
 
 ## 2026-12-30

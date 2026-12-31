@@ -39,7 +39,7 @@ Medido entre las 23:46 y las 23:53 UTC, en el mismo arranque, unos segundos de t
 - **La causa: macOS busca 2 MiB seguidos por toda la memoria y no los encuentra.** Para cada bloque, `nvidia-uvm` pide 2 MiB contiguos marcados como «si no es barato, no» (`__GFP_NORETRY`), y si no los hay usa trozos de 64 KiB. Nuestra capa no hacía caso de esa marca. macOS recorre entonces las páginas de todo el Mac tres veces (`vm_page_find_contiguous`), y en este arranque no encontró ningún hueco así, ni a las 2 horas de encendido ni a las 3 y media.
 - **Lo confirma el registro del kernel de macOS**, que anota cada vuelta fracasada: en todo el arranque hay 198 búsquedas fallidas, todas de 512 páginas (2 MiB), con 8,1 millones de páginas miradas por vuelta, y todas en estas pruebas. Un programa que pide 2 MiB seguidos sin usar la tarjeta tarda lo mismo: 18 rechazos de 18, entre 389 y 530 ms.
 - **No afecta a la memoria fijada** (`cuMemHostAlloc`: 2 MiB en 1 a 2,7 ms, 16 MiB en 4) ni al resto del driver.
-- **Arreglo:** `df2e75b2`. Una petición así de más de 64 KiB se contesta que no al momento, y `nvidia-uvm` sigue por el mismo camino que ya recorría en estas pruebas. **No validado físicamente:** hace falta arrancar con el NVGRM nuevo.
+- **Arreglo:** `df2e75b2`. Una petición así de más de 64 KiB se contesta que no al momento, y `nvidia-uvm` sigue por el mismo camino que ya recorría en estas pruebas. Validado en la tarjeta el 31-dic con `cand13`: 0,5 ms ([resultado](../cuda-20261231-cand13/RESUMEN.md)).
 
 ## Qué no cubre
 
