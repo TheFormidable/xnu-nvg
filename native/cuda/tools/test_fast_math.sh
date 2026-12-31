@@ -83,7 +83,7 @@ t "the instruction is there for sm_75, the oldest card that has it" same hiperbo
 t "and NVIDIA's PTX compiler takes it: that same file compiles to an object" obj -use_fast_math --cuda-gpu-arch=sm_75
 [ "$v" -lt 20 ] || t "for sm_120 too" obj -use_fast_math --cuda-gpu-arch=sm_120
 ptx -use_fast_math --cuda-gpu-arch=sm_70
-t "an older card has no such instruction: there the fast tanh is libdevice's exact one, and the rest are still the fast ones" eval '[ "$rc" = 0 ] && K=hiperbolica && [ "$(count hiperbolica "^tanh")" = 0 ] && [ "$(count hiperbolica .)" -gt 5 ] && same exponencial mul.ftz.f32 ex2.approx.ftz.f32'
+t "an older card, that this driver does not run, is compiled as sm_75, with it" same hiperbolica tanh.approx.f32
 
 ptx
 t "without it, it compiles" eval '[ "$rc" = 0 ] && [ -s "$T/k.ptx" ]'
