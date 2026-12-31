@@ -122,7 +122,7 @@ vuelta-atras)
   f=0   # newest first: each restore puts back the state its own installer found
   # DIR may be a folder any process of the user can write: only the restores the installers keep under /Library run
   while IFS= read -r s <&3; do
-    case "$s" in *..*) ok=;; "/Library/Application Support/xnu-nvg/"*) ok=1;; *) ok=;; esac
+    case "$s" in *..*) ok=;; "/Library/Application Support/xnu-nvg/"*|"/Library/Application Support/xnu-nvg-backup-"*) ok=1;; *) ok=;; esac   # the second: NVGA's (install_auxkc.sh)
     [ -n "$ok" ] || { echo "FALLO: no se ejecuta $s (no es una vuelta atrás de xnu-nvg)"; f=1; continue; }
     echo "== $s"; "$s" || { echo "FALLO: $s"; f=1; }
   done 3< <(grep '/restore\.sh$' "$DIR/vuelta-atras.txt" | awk '{a[NR]=$0} END{for(i=NR;i>0;i--)print a[i]}')

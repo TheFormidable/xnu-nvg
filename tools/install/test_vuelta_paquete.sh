@@ -10,7 +10,7 @@ sed "s#\([\" =(]\)/Library#\1$T/Library#g" "$X/tools/tanda_final.sh" > "$T/x/too
 stub() { # stub FILE NAME: an installer that leaves a restore.sh and fails when $T/fail-NAME exists
   cat > "$1" <<EOS
 #!/bin/bash
-b="$L/$2-\$(ls "$L" | wc -l)"; mkdir -p "\$b"
+b="$L/$2-\$(ls "$L" | wc -l | tr -d ' ')"; [ $2 != nvga ] || b="$L-backup-\$(ls "$L" | wc -l | tr -d ' ')"; mkdir -p "\$b"
 printf '#!/bin/sh\necho $2 >> "$T/undone"\n' > "\$b/restore.sh"; chmod +x "\$b/restore.sh"
 echo "undo: sudo \"\$b/restore.sh\""
 [ ! -f "$T/fail-$2" ]
