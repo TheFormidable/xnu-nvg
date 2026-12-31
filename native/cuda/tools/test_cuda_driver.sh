@@ -17,7 +17,7 @@ for a in "\$@"; do
     -dumpversion) echo "\${FAKE_CLANG:-19}.1.7"; exit 0;;
     --version) echo "clang version \${FAKE_CLANG:-19}.1.7 (a stand-in)"; printf '%s\n' "\$@" > "$T/argv"; exit 0;;
     --print-supported-cpus) l="20 52 70 75 80 86 87 89 90 90a"; [ "\${FAKE_CLANG:-19}" -lt 20 ] || l="100 100a 101 120 120a \$l"
-      [ "\${FAKE_CLANG:-19}" -lt 23 ] || l="103 103a 110 121 120f 88 \$l"
+      [ "\${FAKE_CLANG:-19}" -lt 23 ] || l="101 101a 103 103a 110 121 120f 88 \$l"
       echo "Some clang version \${FAKE_CLANG:-19}.1.7 (a stand-in)"; echo "Available CPUs for this target:"; for x in \$l; do printf '\tsm_%s\n' "\$x"; done; exit 0;;
   esac
 done
@@ -177,8 +177,14 @@ FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=sm_110
 t "an architecture NVIDIA's compiler of this driver writes and the toolkit's version does not know yet: clang is told to write it all the same, in the first PTX that has it" eval 'has --cuda-gpu-arch=sm_110 && newer && has -D__CUDA_ARCH_LIST__=1100 && [ ! -s "$T/err" ]'
 FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=sm_120a
 t "only then" eval 'has --cuda-gpu-arch=sm_120a && no newer'
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=sm_88
+t "sm_88, the same" eval 'has --cuda-gpu-arch=sm_88 && newer'
 run "$D" -x cuda -c k.cu -o k.o -arch=sm_110
 t "and not with a clang that cannot write it" eval 'has --cuda-gpu-arch=sm_90 && no newer && grep -q "sm_110.*sm_90" "$T/err"'
+# CMake asks for every card CUDA 12.9 knows to find out which one the Mac has ("native"), sm_101 among them: clang writes
+# it and NVIDIA's compiler in this driver does not, so the whole program CMake asks with was lost to that one
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_100 --cuda-gpu-arch=sm_101 --cuda-gpu-arch=sm_103
+t "one that clang writes and NVIDIA's compiler does not becomes the one before it, said once" eval 'has --cuda-gpu-arch=sm_100 && has --cuda-gpu-arch=sm_103 && no has --cuda-gpu-arch=sm_101 && has -D__CUDA_ARCH_LIST__=1000,1030 && [ "$(grep -c "sm_101.*sm_100" "$T/err")" = 1 ]'
 FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=sm_107
 t "one of NVIDIA's that no clang knows becomes the one before it" eval 'has --cuda-gpu-arch=sm_103 && grep -q "sm_107.*sm_103" "$T/err"'
 FAKE_CLANG=23 run "$S/bin/nvcc" -forward-unknown-to-host-compiler -t 4 $(for a in 75 80 86 87 89 90 90a 100 103 110 120 121; do printf ' --generate-code=arch=compute_%s,code=[compute_%s]' $a $a; done) -x cu -c k.cu -o k.o

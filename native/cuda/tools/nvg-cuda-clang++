@@ -282,15 +282,20 @@ if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ] || [ -n "$make" ]; then
   for x in "${want[@]}"; do
     n=${x#sm_}; n=${n%%[!0-9]*}
     if [ "$n" -lt "${NV_ARCHS%% *}" ]; then old="$old $x"; n=${NV_ARCHS%% *}; x=sm_$n; fi
-    if [ "$n" -gt 90 ]; then case $cpus in *" $x "*) ;; *)   # newer than every clang this has been used with: this one says
-      b=90; for y in $NV_ARCHS; do case $cpus in *" sm_$y "*) [ "$y" -gt "$n" ] || b=$y ;; esac; done
-      say "this clang does not write $x: compiling for sm_$b (PTX, which the driver compiles for the card when it loads)"
-      n=$b; x=sm_$n ;; esac; fi
+    if [ "$n" -gt 90 ]; then   # it takes the two: what each of the clangs this has been used with writes, this one says
+      who=; case $cpus in *" $x "*) ;; *) who="this clang" ;; esac
+      case " $NV_ARCHS " in *" $n "*) ;; *) who="NVIDIA's compiler in this driver" ;; esac   # sm_101, which CMake asks for to find the card
+      if [ -n "$who" ]; then
+        b=90; for y in $NV_ARCHS; do case $cpus in *" sm_$y "*) [ "$y" -gt "$n" ] || b=$y ;; esac; done
+        say "$who does not write $x: compiling for sm_$b (PTX, which the driver compiles for the card when it loads)"
+        n=$b; x=sm_$n
+      fi
+    fi
     case ",$codes," in *",${n}0,"*) continue ;; esac
     codes=${codes:+$codes,}${n}0; device+=("$x")
     # one that CUDA 12.9 does not have: clang wants a newer toolkit for it, and PTX 9.0, the first that names it. The
     # headers and libdevice are the same for every card, and the driver's compiler takes that PTX
-    [ "$n" != 110 ] || out+=(--no-cuda-version-check --cuda-feature=+ptx90)
+    case $n in 88|110) out+=(--no-cuda-version-check --cuda-feature=+ptx90) ;; esac
   done
   [ -z "$old" ] || [ $quiet = 1 ] || say "no card this driver works with needs$old: compiling for sm_${NV_ARCHS%% *} (-Wno-deprecated-gpu-targets: do not say so)"
   case $codes in *,*) codes=$(printf '%s\n' ${codes//,/ } | sort -n | tr '\n' ,); codes=${codes%,} ;; esac   # in order, as nvcc
