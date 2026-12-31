@@ -7,12 +7,7 @@ VKL=/Library/GPUBundles/xnu-nvg-vk/libvulkan.1.dylib
 falta() { [ -e "$1" ] || { echo "no está ${1##*/}"; exit 2; }; }
 # metal NAME [lib | ARGS]: one of NVGMetal's GPU probes; its exit status is the round's
 metal() { falta "$B"; falta "$P/nvgmetal_$1"; if [ "${2:-}" = lib ]; then exec "$P/nvgmetal_$1" "$B" "$P/nvgmetal_$1.metallib"; else exec "$P/nvgmetal_$1" "$B" "${@:2}"; fi; }
-# cuda_ok: CUDA only with --cuda and the user's yes for the loaded NVGRM
-cuda_ok() {
-  local u
-  [ "${NVG_DURA_CUDA:-0}" = 1 ] || { echo "sin --cuda"; exit 2; }
-  u=$(kextstat -l 2>/dev/null | sed -n "s/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p" | head -1)
-  [ -n "$u" ] && [ "$u" = "$(cat "${NVG_CUDA_OK:-/Users/Shared/xnu-nvg/cuda-gpu-ok}" 2>/dev/null)" ] || { echo "falta el OK en /Users/Shared/xnu-nvg/cuda-gpu-ok (UUID del NVGRM cargado)"; exit 2; }
-}
+# cuda_ok: the CUDA loads are for --cuda
+cuda_ok() { [ "${NVG_DURA_CUDA:-0}" = 1 ] || { echo "sin --cuda"; exit 2; }; }
 # sonda NAME OUT: one of NVGMetal's probes against the installed bundle, for loads that run several
 sonda() { NVGMETAL_RAYTRACING=1 perl -e 'alarm 120; exec @ARGV' "$P/nvgmetal_$1" "$B" > "$2/$1.txt" 2>&1; }

@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
 # OpenCL, NVENC/NVDEC y Optical Flow en la tarjeta, corto (~1 min tras compilar). No instala nada.
-# Usa el NVGRM cargado (con UVM): es CUDA, así que solo con el visto bueno de Isaac para este arranque.
+# Es CUDA: usa el NVGRM cargado, con su UVM.
 #   tools/video_api_gpu.sh build     compila cargador, .dylib y las dos sondas (sin GPU)
 #   tools/video_api_gpu.sh run       las ejecuta con el cerrojo de GPU
 set -euo pipefail

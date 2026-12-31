@@ -3,9 +3,9 @@
 # tools/prueba/dura.sh [--minutos N] [--cuda] [--si] [OUT]: the hard test of a release (default 2 h).
 #   1. every check in its long version  2. the loads of tools/prueba/cargas all at once, watched every 10 s
 #   3. memory given back, and the checks again.  Ends with "VEREDICTO: APTO" or "NO APTO" and the table of claims.
-# It can make the Mac slow or hang it: save your work first. --si: do not ask. --cuda: CUDA load too (it also needs
-# /Users/Shared/xnu-nvg/cuda-gpu-ok, the UUID of the loaded NVGRM). A new Xid, a WindowServer restart or a load that
-# stops answering ends the loads at once. After a hang, the next run says where this one stopped.
+# It can make the Mac slow or hang it: save your work first. --si: do not ask. --cuda: CUDA load too. A new Xid,
+# a WindowServer restart or a load that stops answering ends the loads at once. After a hang, the next run says where
+# this one stopped.
 set -u
 . "$(dirname "$0")/comun.sh"
 SEG=7200; SI=0; O=

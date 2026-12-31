@@ -27,19 +27,13 @@
 set -u
 X=$(cd "$(dirname "$0")" && pwd); F=$X/testdata/70-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 die() { echo "TANDA_70_CUDA FAIL: $*"; exit 1; }
-U=11111111-2222-3333-4444-555555555555
-mkdir -p "$T/x/tools/tanda" "$T/x/tools/cuinit" "$T/x/native/cuda" "$T/x/build" "$T/bin" "$T/shared" "$T/c"
-sed "s#/Users/Shared/xnu-nvg#$T/shared#g" "$X/70-cuda.sh" > "$T/x/tools/tanda/70-cuda.sh"; chmod +x "$T/x/tools/tanda/70-cuda.sh"
+mkdir -p "$T/x/tools/tanda" "$T/x/tools/cuinit" "$T/x/native/cuda" "$T/x/build" "$T/bin" "$T/c"
+cp "$X/70-cuda.sh" "$T/x/tools/tanda/70-cuda.sh"; chmod +x "$T/x/tools/tanda/70-cuda.sh"
 cp "$X/../cuinit/avisos.sh" "$T/x/tools/cuinit/" || die "tools/cuinit/avisos.sh is missing"
-grep -q "$T/shared/cuda-gpu-ok" "$T/x/tools/tanda/70-cuda.sh" || die "the approval file is not where this test expects it"
 cat > "$T/bin/ioreg" <<'EOF'
 #!/bin/bash
 echo '    | "xnvg-uvm" = "ready"'
 echo "    | \"xnvg-xid\" = {\"count\"=$(cat "$T70/c/xid"),\"last\"=0}"
-EOF
-cat > "$T/bin/kextstat" <<'EOF'
-#!/bin/bash
-echo "  142    0 0xffffff7f9a000000 0x2f7000   0x2f7000   com.theformidable.xnu-nvg.NVGRM (620.85.02) $(cat "$T70/c/uuid") <8 6 5 3 1>"
 EOF
 cat > "$T/bin/git" <<'EOF'
 #!/bin/bash
@@ -74,10 +68,10 @@ printf '#!/bin/bash\nexit 0\n' > "$T/x/native/cuda/build_cuda_dylib.sh"
 printf '#!/bin/bash\nexit 0\n' > "$T/x/build/test_rt_probe"
 chmod +x "$T"/bin/* "$T/x/tools/cuinit/cuinit.sh" "$T/programa" "$T/x/native/build_inproc.sh" "$T/x/native/cuda/build_cuda_dylib.sh" "$T/x/build/test_rt_probe"
 echo 0123456789abcdef0123456789abcdef01234567 > "$T/x/build/.inproc-commit"
-# caso NAME XID: the made-up checkout as that run left it; the approval is the loaded NVGRM's
+# caso NAME XID: the made-up checkout as that run left it
 caso() {
   cp "$F/$1.probe.log" "$T/c/probe.log"; cp "$F/$1.programas.txt" "$T/c/programas.txt"; echo "$2" > "$T/c/xid"
-  echo $U > "$T/c/uuid"; echo $U > "$T/shared/cuda-gpu-ok"; : > "$T/c/llamadas"
+  : > "$T/c/llamadas"
   rm -f "$T/c/probe-img.log" "$T/c"/kernel-* "$T/c"/antes-* "$T/c"/salida-* "$T/c"/rc-* "$T/c/xid-sube"
   for p in cuda_dylib_gpu cuda_dylib_ipc cudart_dylib_gpu nvrtc_dylib_gpu cublas_dylib_gpu cuda_libs_gpu nvml_dylib_gpu sdk_axpy_gpu cuda_dylib_paridad cuda_dylib_fault; do
     rm -f "$T/x/build/$p"; grep -q "^${p}[.|]" "$T/c/programas.txt" && cp "$T/programa" "$T/x/build/$p"
@@ -411,11 +405,4 @@ linea 'CHECK FAIL CUDA kernel - Xid/assert 2 -> 3: 1 nvAssertFailedNoLog: Assert
 caso 25dic-r28 0; dos; kl 1:01 "$VA" > "$T/c/kernel-tanda"; run
 linea "CHECK FAIL CUDA kernel - Xid/assert 0 -> 1: 1 $VA" "the first assert of its kind in the boot"
 
-# Isaac's approval: without it, or with another NVGRM's, no CUDA process at all
-SKIP="CHECK SKIP CUDA gpu - CUDA en GPU solo con el OK de Isaac (pánico de UVM FREE arreglado en dc9055a; NVGRM $U; OK de Isaac en $T/shared/cuda-gpu-ok)"
-for ok in "" AAAAAAAA-2222-3333-4444-555555555555; do
-  caso 25dic 1; img; rm -f "$T/shared/cuda-gpu-ok"; [ -n "$ok" ] && echo "$ok" > "$T/shared/cuda-gpu-ok"; runi
-  printf 'CHECK PASS CUDA uvm - xnvg-uvm=ready\n%s\n' "$SKIP" > "$T/quiere"; igual "$T/quiere" "without the approval (${ok:-no file})"
-  [ ! -s "$T/c/llamadas" ] || die "a program ran without the approval: $(head -3 "$T/c/llamadas" | tr '\n' ' ')"
-done
 echo "TANDA_70_CUDA PASS"

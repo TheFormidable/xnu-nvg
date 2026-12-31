@@ -289,12 +289,12 @@ mk log 'cat '"$T"'/registro 2>/dev/null'
 mk kextstat 'echo " 1 0 0 0 0 com.theformidable.xnu-nvg.NVGRM (1) ABC-123 <>"'
 printf '#!/bin/sh\ncat %s/hdr.out; exit $(cat %s/hdr.rc)\n' "$T" "$T" > "$T/hdr"; chmod +x "$T/hdr"
 printf '#!/bin/sh\ncat %s/pkg.out; grep -q PASS %s/pkg.out\n' "$T" "$T" > "$T/verificar"
-rel_reset() { cur_reset; base_c; echo 26.7.5 > "$T/macos"; echo "-v nvgfbhdr=1" > "$T/bootargs"; : > "$T/registro"; rm -f "$T/cudaok"
+rel_reset() { cur_reset; base_c; echo 26.7.5 > "$T/macos"; echo "-v nvgfbhdr=1" > "$T/bootargs"; : > "$T/registro"
   echo "Ahora: HDR apagado, modo 1920x1080 99.00 Hz" > "$T/hdr.out"; echo 0 > "$T/hdr.rc"; echo "VERIFICAR PASS" > "$T/pkg.out"; : > "$T/x.pkg"
   rm -rf "$T/inst"; mkdir -p "$T/inst/tanda/b1" "$T/inst/usb/Kexts"; : > "$T/inst/usb/config.plist"; : > "$T/inst/tanda/b1/restore.sh"
   echo "nvggl backup: $T/inst/tanda/b1/restore.sh" > "$T/inst/tanda/nota"; echo "$T/inst/tanda/b1/restore.sh" > "$T/inst/tanda/vuelta-atras.txt"
   printf 'dir=%s\nversion=cand13\nusbbak=%s\nestado=completa\n' "$T/inst/tanda" "$T/inst/usb" > "$T/estado.txt"; }
-rel() { curioso_env NVG_ESTADO="$T/estado.txt" NVG_PKG="$T/x.pkg" NVG_VERIFICAR="$T/verificar" NVG_CUDA_OK="$T/cudaok" bash "$P/curioso.sh" "$@" 2>&1; }
+rel() { curioso_env NVG_ESTADO="$T/estado.txt" NVG_PKG="$T/x.pkg" NVG_VERIFICAR="$T/verificar" bash "$P/curioso.sh" "$@" 2>&1; }
 curioso_env() { env_p NVG_CURIOSO_DIALOGO=0 USER=pepito NVG_XNVG="$T/xnvg" NVG_CRASH_DIR="$T/crash" NVG_CURIOSO_REPOSO=0 NVG_CURIOSO_VECES=1 NVG_CURIOSO_APP=0 NVG_CURIOSO_AVISO=0 NVG_CURIOSO_LLENA=1 NVG_CURIOSO_CORTE=1 "$@"; }
 
 rel_reset; out=$(echo s | rel "$T/r1"); rc=$?
@@ -319,23 +319,21 @@ has "release: no .pkg here is a skip" '^CHECK SKIP USO pkg' "$out"
 has "release: a missing restore script fails" '^CHECK FAIL USO vuelta — .*restore.sh' "$out"
 rel_reset; rm "$T/estado.txt"; out=$(rel --sin-apps "$T/r4" </dev/null); has "release: installed by hand is a skip" '^CHECK SKIP USO vuelta' "$out"
 
-# CUDA needs the user's yes for this boot: the script asks, and writes it only on a yes
-rel_reset; out=$(echo s | rel --sin-apps --cuda "$T/r5"); has "cuda: a yes is written for the loaded NVGRM" '^ABC-123$' "$(cat "$T/cudaok" 2>/dev/null)"
-rel_reset; out=$(echo n | rel --sin-apps --cuda "$T/r6"); [ ! -e "$T/cudaok" ] && ok "cuda: a no writes nothing" || mal "cuda: a no writes nothing" "$out"
+# CUDA is part of the driver like the rest: nobody is asked for a permission
+rel_reset; out=$(rel --sin-apps --cuda "$T/r5" </dev/null); case $out in *ermites*|*"el OK"*) mal "cuda: it goes straight in" "$out" ;; *) ok "cuda: it goes straight in" ;; esac
 
 # the new loads: Metal 4 and the macOS 26 fixes, against the installed bundle; NVENC, NVDEC, Optical Flow and OpenCL
 mkdir -p "$T/ca/bin" "$T/ca/bundle" "$T/ca/out" "$T/ca/api"
 for n in metal4 metal4x metal4rt tahoe reflect; do printf '#!/bin/sh\n[ ! -f %s/ca/roto-%s ] || { echo "section %s FAIL 0/1"; exit 1; }\necho "NVGMETAL_X PASS 1/1"\n' "$T" "$n" "$n" > "$T/ca/bin/nvgmetal_$n"; chmod +x "$T/ca/bin/nvgmetal_$n"; done
-carga() { env_p NVG_PRUEBA_BIN="$T/ca/bin" NVGMETAL_BUNDLE="$T/ca/bundle" NVG_VIDEO_API_DIR="$T/ca/api" NVG_CUDA_OK="$T/cudaok" "${@:2}" bash "$P/cargas/$1.sh" "$T/ca/out" 2>&1; }
+carga() { env_p NVG_PRUEBA_BIN="$T/ca/bin" NVGMETAL_BUNDLE="$T/ca/bundle" NVG_VIDEO_API_DIR="$T/ca/api" "${@:2}" bash "$P/cargas/$1.sh" "$T/ca/out" 2>&1; }
 echo 26.7.5 > "$T/macos"; out=$(carga 26-metal4); rc=$?; [ $rc = 0 ] && ok "metal4: passes" || mal "metal4: passes ($rc)" "$out"
 : > "$T/ca/roto-metal4rt"; out=$(carga 26-metal4); has "metal4: says which probe failed" '^FAIL Metal 4: metal4rt$' "$out"
 echo 15.8.3 > "$T/macos"; carga 26-metal4 >/dev/null; [ $? = 2 ] && ok "metal4: not on macOS 15" || mal "metal4: not on macOS 15"
 echo 26.7.5 > "$T/macos"; out=$(carga 27-macos26); rc=$?; [ $rc = 0 ] && ok "macos26: passes" || mal "macos26: passes ($rc)" "$out"
 : > "$T/ca/roto-reflect"; out=$(carga 27-macos26); has "macos26: the reflect probe fails it" '^FAIL macOS 26: reflect$' "$out"
 printf '#!/bin/sh\necho OPENCL_PASS\n' > "$T/ca/api/opencl_dylib_gpu"; printf '#!/bin/sh\necho NVENC_PASS\n' > "$T/ca/api/video_api_gpu"; chmod +x "$T/ca/api/"*
-rm -f "$T/cudaok"; carga 61-video-api >/dev/null; [ $? = 2 ] && ok "video-api: without --cuda it is skipped" || mal "video-api: without --cuda"
-out=$(carga 61-video-api NVG_DURA_CUDA=1); has "video-api: needs the yes of this boot" 'falta el OK' "$out"
-echo ABC-123 > "$T/cudaok"; out=$(carga 61-video-api NVG_DURA_CUDA=1); rc=$?; [ $rc = 0 ] && ok "video-api: runs both probes" || mal "video-api: runs both probes ($rc)" "$out"
+carga 61-video-api >/dev/null; [ $? = 2 ] && ok "video-api: without --cuda it is skipped" || mal "video-api: without --cuda"
+out=$(carga 61-video-api NVG_DURA_CUDA=1); rc=$?; [ $rc = 0 ] && ok "video-api: runs both probes" || mal "video-api: runs both probes ($rc)" "$out"
 printf '#!/bin/sh\nexit 1\n' > "$T/ca/api/video_api_gpu"; out=$(carga 61-video-api NVG_DURA_CUDA=1); has "video-api: a failure says which" '^FAIL video_api_gpu' "$out"
 
 # a checkout builds the new probes it never had, not every probe

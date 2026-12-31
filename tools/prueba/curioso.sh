@@ -70,15 +70,6 @@ pregunta() {   # NAME QUESTION
     No|[nN]|[nN][oO]) chk FAIL "$1" "el usuario dice que no: $2" ;;
     *) chk SKIP "$1" "no verificado (respuesta: $r)" ;; esac
 }
-# CUDA uses the loaded NVGRM only with the user's yes for this boot (/Users/Shared/xnu-nvg/cuda-gpu-ok)
-if [ "${NVG_DURA_CUDA:-0}" = 1 ]; then
-  OK=${NVG_CUDA_OK:-/Users/Shared/xnu-nvg/cuda-gpu-ok}
-  u=$(kextstat -l 2>/dev/null | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p' | head -1)
-  if [ -n "$u" ] && [ "$(cat "$OK" 2>/dev/null)" != "$u" ]; then
-    r=$(respuesta "¿Permites las pruebas de CUDA en este arranque?")
-    case $r in sin\ respuesta) ;; [sSyY]*) mkdir -p "$(dirname "$OK")" && echo "$u" > "$OK" ;; esac
-  fi
-fi
 x0=$(xid); w0=$(ws_pid); v0=$(vram_mb); r0=$(ws_mb); MOTIVO=
 # after each step: a new Xid or a WindowServer restart ends every use of the GPU
 sano() {

@@ -70,13 +70,7 @@ fi
 paso "4/6 CUDA en reposo: con un programa CUDA abierto y parado la GPU debe bajar (~2 min)"
 C=()
 if [ -z "$SINGPU" ]; then
-  OK=/Users/Shared/xnu-nvg/cuda-gpu-ok
-  UUID=$(kextstat -l 2>/dev/null | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p')
-  if [ -n "$UUID" ] && [ "$(cat $OK 2>/dev/null)" != "$UUID" ]; then
-    read -r -p "CUDA usa el NVGRM cargado ($UUID). ¿Lo permites? [s/N] " r
-    case "$r" in [sS]*) echo "$UUID" > $OK || echo "  no pude escribir $OK";; esac   # «sis»: lo tecleado antes sin Intro
-  fi
-  if [ -n "$UUID" ] && [ "$(cat $OK 2>/dev/null)" = "$UUID" ] && [ -e "$R/build/libcuda.dylib" ]; then
+  if [ -e "$R/build/libcuda.dylib" ]; then
     C=(--cuda)
     NVG_CUDA_BUILD=$R/build bash "$X/tools/reposo/reposo.sh" 2>&1 | tee "$O/reposo.log"
   else echo "  SKIP (sin CUDA)"; fi

@@ -66,7 +66,7 @@ Antes hubo tres pánicos «nvme: Command timeout» a los 75 s (SSD del sistema, 
 `bash tools/tanda_candidato.sh` (sin sudo), y a mano:
 
 1. `tools/tras_reinicio.sh` y `xnvg estado`; 0 Xid y ninguna línea `present stall`.
-2. CUDA, con el visto bueno de Isaac al NVGRM cargado.
+2. CUDA: `tools/tanda/70-cuda.sh DIR api,dylib,vk,optix,managed` (minuto y medio, con el cerrojo de la GPU).
 3. `tools/prueba/curioso.sh --cuda` (~12 min; `--solo-fallos` repite solo lo fallado).
 4. Reposo y despertar, Mapas, HDR y menú del Dock.
 5. Con `captura`: `bash tools/tanda/38-acc-captura.sh ~/xnu-nvg-work/captura`; FPS de Minecraft sin grabar y grabando (antes: Vulkan 357→292, OpenGL 142→117); abrir Minecraft desde Terminal y ver «NVIDIA 620.85.02» en el registro.

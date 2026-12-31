@@ -56,7 +56,7 @@ Generado con `tools/prueba/tabla.sh --md` desde `tools/prueba/afirmaciones.tsv`;
 | CUDA | CUDA por la librería nativa | curioso | con --cuda |
 | CUDA | NVENC, NVDEC, Optical Flow y OpenCL | curioso | con --cuda |
 | CUDA | CUDA no mezcla memoria entre procesos | a mano | cuda_dylib_scrub a solas (necesita media tarjeta) |
-| CUDA | API completa de CUDA y OptiX | a mano | tools/tanda/70-cuda.sh, con permiso por arranque |
+| CUDA | API completa de CUDA y OptiX | a mano | tools/tanda/70-cuda.sh |
 | CUDA | Motores de IA (llama.cpp, Ollama, Strata, PolyStrata, Basalt) | a mano | abrir cada app |
 | Fiabilidad | Con la VRAM casi llena no se corrompe la memoria | curioso |  |
 | Fiabilidad | Aguanta horas con todo a la vez | dura (opcional) |  |

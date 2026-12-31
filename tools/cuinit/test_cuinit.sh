@@ -6,7 +6,8 @@
 #     repeating a line nor losing one that reached the log late (a second whole read cost 37 s at 33 minutes of uptime);
 #   - if that short read fails, the whole boot is read again, and a failed read never passes for "nothing new";
 #   - an assert of a kind that was already in the log before the run is said, not taken for the run's (on macOS 26 the
-#     desktop makes the RM write them all the time); a new kind, or any Xid, trips the guard.
+#     desktop makes the RM write them all the time); a new kind, or any Xid, trips the guard;
+#   - CUDA needs nobody's yes, nor to be the first of the boot.
 set -u
 X=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 die() { echo "CUINIT FAIL: $*"; exit 1; }
@@ -34,7 +35,7 @@ k() { echo "$(hace "$1").$2 Df kernel[0:1a2b] (NVGRM) NVRM: $3"; }   # k SECONDS
 # caso: a log with an old line, one of this very moment (both reads see it) and the asserts given; gana: what the run adds
 N=0
 caso() { rm -f "$T/rota" "$T/rc" "$T/gana"; : > "$T/llamadas"; { k 5000 100 'XnuNvgRM: xnvg-state ready'; for a in "$@"; do k 4000 200 "$a"; done; k 0 300 'NVRM: channel up'; } > "$T/registro"; }
-run() { N=$((N + 1)); ( PATH="$T/bin:$PATH" TC="$T" "${BASH:-bash}" "$C/cuinit.sh" "t$N" 4 ) > "$T/out" 2>&1; rc=$?; D=$C/runs/t$N; }
+run() { N=$((N + 1)); ( PATH="$T/bin:$PATH" TC="$T" "${BASH:-bash}" "$C/cuinit.sh" "t$N" "${1:-4}" ) > "$T/out" 2>&1; rc=$?; D=$C/runs/t$N; }
 llamada() { sed -n "${1}p" "$T/llamadas" | cut -d' ' -f2-3; }
 tiene() { grep -qF -- "$1" "$T/out" || { tail -5 "$T/out"; die "$2"; }; }
 notiene() { ! grep -qF -- "$1" "$T/out" || die "$2: $(grep -F -- "$1" "$T/out" | head -2)"; }
@@ -47,6 +48,10 @@ caso; run
 case "$(llamada 2)" in '--start '20*) ;; *) die "the second read starts at a time: $(llamada 2)" ;; esac
 cmp -s "$D/kernel-before.log" "$D/kernel-after.log" || die "nothing new, and the two logs differ"
 tiene 'kernel Xid/assert lines before 0 after 0' "the counts"
+
+# CUDA goes straight in, and as many times as asked in one boot: it is part of the driver like the rest
+for i in 1 2; do caso; run cm; [ $rc = 0 ] || die "CUDA, time $i in this boot, ends with $rc: $(tail -2 "$T/out")"; done
+[ -s "$D/summary.txt" ] || die "the second CUDA run left no summary"
 
 caso; k 0 400 'channel down' > "$T/gana"; k 30 500 'a line that reached the log late' >> "$T/gana"; run
 [ $rc = 0 ] || die "two harmless lines end with $rc"

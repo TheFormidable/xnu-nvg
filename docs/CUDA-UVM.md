@@ -22,7 +22,7 @@ CUDA pasa de punta a punta en la RTX 5050, en macOS 15 (Sequoia) y, desde el 28-
 
 ### La tanda de CUDA
 
-Todo lo de esa lista menos su última línea lo lanza `tools/tanda/70-cuda.sh DIR api,dylib,vk,optix,managed`, con el cerrojo de la GPU. Solo lanza procesos CUDA si Isaac ha dado su visto bueno al NVGRM cargado (`/Users/Shared/xnu-nvg/cuda-gpu-ok`; viene de un pánico de UVM ya arreglado), y `tools/cuinit/cuinit.sh` admite una sola corrida por arranque. Por eso en la tanda de cada arranque sale omitida (SKIP). Sus pasadas completas con el resultado apuntado:
+Todo lo de esa lista menos su última línea lo lanza `tools/tanda/70-cuda.sh DIR api,dylib,vk,optix,managed`, con el cerrojo de la GPU. CUDA no pide permiso a nadie: hasta el 31-dic estas pruebas esperaban un visto bueno por arranque y no se repetían en el mismo, por un pánico de UVM arreglado en `dc9055a`; ni el driver ni ninguna app lo miraron nunca. Un Xid nuevo la detiene. Sus pasadas completas con el resultado apuntado:
 
 | Fecha | Arranque | Driver | Resultado |
 |---|---|---|---|
