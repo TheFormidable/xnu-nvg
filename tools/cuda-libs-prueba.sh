@@ -3,6 +3,7 @@
 # lock, runs cuBLAS (already validated, as a control) and then one library per process, stops at the first Xid, and
 # keeps the outputs in k1-results/cuda-libs1. With arguments (e.g. cudnn) only those libraries, in k1-results/cuda-libs2. Needs native/build_inproc.sh and native/cuda/build_cuda_dylib.sh done.
 set -u
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 X=$(cd "$(dirname "$0")/.." && pwd); O=$X/k1-results/cuda-libs1; [ $# = 0 ] || O=$X/k1-results/cuda-libs2; mkdir -p "$O"
 [ -x "$X/build/cuda_libs_gpu" ] || { echo "falta compilar: native/build_inproc.sh y native/cuda/build_cuda_dylib.sh"; exit 2; }
 ioreg -r -c XnuNvgRM -d 1 -w0 | grep -q '"xnvg-uvm" = "ready"' || { echo "NVGRM sin UVM en este arranque: no se prueba"; exit 2; }

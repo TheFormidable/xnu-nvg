@@ -7,6 +7,7 @@
 #      the RM still refuses (the VA reservation after the 0xa3000000 heap)
 # Output: k1-results/paridad-<date>/ (summary.txt first: paste it in the thread; commit and push the directory).
 set -u
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 X=$(cd "$(dirname "$0")/.." && pwd)
 M=${1:-$HOME/xnu-nvg-work/k1/metaltest-src}
 sysctl -n kern.bootargs | grep -q 'xnvg=1' || { echo "k1_paridad.sh: this is not a K1 boot"; exit 2; }

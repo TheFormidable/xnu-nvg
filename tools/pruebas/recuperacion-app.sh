@@ -13,6 +13,7 @@
 # Guarda stdout/stderr y el registro unificado de la sonda en ~/xnu-nvg-work/k1-results/b5-app-20261225/ y resume:
 # línea final, «device rebuilt after a GPU fault», «rebuild failed», las seis marcas de la fachada, pid de WindowServer
 # y Xid del kernel antes y después. Sin sudo. bash 3.2.
+export NVG_STDERR=1   # las líneas del propio driver, que no salen en un programa si no se piden (native/nvg_stderr.h)
 W=$HOME/xnu-nvg-work
 P=${NVG_RECOVER_PROBE:-$W/b5/app-head/nvgmetal_recover}
 B=${NVG_RECOVER_BUNDLE:-/Library/GPUBundles/NVGMetal.bundle}

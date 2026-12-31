@@ -5,6 +5,7 @@
 # whatever the probe says. Results: tools/cuinit/runs/TAG/{probe.log,env.txt,features.txt}.
 # Extra environment is passed through (NVG_PROBE_PHASES, NVG_LINK_TRACE=1, NVG_OPTIONAL_CUDA=0, ...).
 set -u
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 X=$(cd "$(dirname "$0")/../.." && pwd)
 T=${1:?tag}; S=${2:-120}
 D=$X/tools/cuinit/runs/$T

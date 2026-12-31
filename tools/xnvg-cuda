@@ -49,7 +49,7 @@ listo() { [ -x "$S/bin/nvg-cuda-clang++" ] && [ -r "$S/toolchain.cmake" ] || die
 compila() { "$S/bin/ptxas" --version >/dev/null 2>&1; }
 sin_compilador() {
   echo "XNVG_CUDA: aquí no se puede compilar CUDA ahora: el compilador de PTX de NVIDIA (bin/ptxas) no arranca. Dice:" >&2
-  { "$S/bin/ptxas" --version 2>&1 || true; } | tail -2 | sed 's/^/    /' >&2
+  { NVG_STDERR=1 "$S/bin/ptxas" --version 2>&1 || true; } | tail -2 | sed 's/^/    /' >&2
 }
 # de qué fuentes es el cargador que hay en build/: cambia con cualquier cambio en ellas
 fuentes() {

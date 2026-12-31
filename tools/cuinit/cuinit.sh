@@ -10,6 +10,7 @@
 # Needs build/ from this checkout's stage149-nvgrm (bash native/build_inproc.sh). The probe has 100 s.
 # Results: tools/cuinit/runs/TAG/{boot.txt,kernel-before.log,kernel-after.log,run.txt,summary.txt}.
 set -u
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 X=$(cd "$(dirname "$0")/../.." && pwd)
 . "$X/tools/cuinit/avisos.sh"
 T=${1:?tag}; PH=${2:-${NVG_PROBE_PHASES:-4}}; D=$X/tools/cuinit/runs/$T

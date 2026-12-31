@@ -40,6 +40,8 @@
 #include <sys/sysctl.h>
 #endif
 #include "guest_fd.h"
+#include "nvg_note.h"
+#undef fprintf   /* nvg_note_fprintf is for our own notes: what the guest itself says (perror, warnx) goes where it says */
 
 int *nvg_errno_location(void);
 _Noreturn void nvg_worker_abort(void);
@@ -81,7 +83,7 @@ static void note_once(unsigned id, const char *what, const char *detail) {
     unsigned long bit = 1ul << id;
     if (atomic_fetch_or(&refused_mask, bit) & bit) return;
     int saved = errno;
-    fprintf(stderr, "NVG_OPTIONAL_%s %s%s%s\n", what, refused_name[id], detail ? " " : "", detail ? detail : "");
+    nvg_note_fprintf(stderr, "NVG_OPTIONAL_%s %s%s%s\n", what, refused_name[id], detail ? " " : "", detail ? detail : "");
     fflush(stderr); errno = saved;
 }
 static int refuse(unsigned id, int linux_errno) { note_once(id, "REFUSED", NULL); return fail(linux_errno); }
@@ -99,10 +101,16 @@ int nvg_optional_refusals(char *out, size_t cap) {
 }
 
 /* ---------- no error channel: print and terminate like glibc ---------- */
+static void last_words(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void last_words(const char *fmt, ...) {
+    char t[512]; va_list ap; va_start(ap, fmt); vsnprintf(t, sizeof t, fmt, ap); va_end(ap);
+    fprintf(stderr, "%s\n", t); fflush(stderr);
+#ifdef __APPLE__
+    nvg_log("NVGMetal facade %s", t);
+#endif
+}
 _Noreturn void nvg___assert_fail(const char *assertion, const char *file, unsigned line, const char *function) {
-    fprintf(stderr, "NVG_GUEST_ASSERT %s:%u: %s: Assertion `%s' failed.\n", file ? file : "?", line, function ? function : "?",
-            assertion ? assertion : "?");
-    fflush(stderr);
+    last_words("NVG_GUEST_ASSERT %s:%u: %s: Assertion `%s' failed.", file ? file : "?", line, function ? function : "?", assertion ? assertion : "?");
     nvg_worker_abort();
 }
 /* getopt_long parses a process command line; the in-process facade has none to give the guest
@@ -111,8 +119,7 @@ char *nvg_optarg;
 int nvg_optind = 1;
 _Noreturn int nvg_getopt_long(int argc, char *const argv[], const char *optstring, const void *longopts, int *longindex) {
     (void)argc; (void)argv; (void)optstring; (void)longopts; (void)longindex;
-    fputs("NVG_OPTIONAL_FATAL getopt_long has no guest command line in the in-process facade\n", stderr);
-    fflush(stderr);
+    last_words("NVG_OPTIONAL_FATAL getopt_long has no guest command line in the in-process facade");
     nvg_worker_abort();
 }
 
@@ -368,7 +375,7 @@ void *nvg_optional_gethostbyname(const char *name) { note_once(R_GETHOSTBYNAME, 
 /* getaddrinfo never returns a list here, so the only list freeaddrinfo can see is NULL */
 void nvg_optional_freeaddrinfo(void *res) {
     if (!res) return;
-    fputs("NVG_OPTIONAL_FATAL freeaddrinfo of a list the facade never produced\n", stderr); fflush(stderr);
+    last_words("NVG_OPTIONAL_FATAL freeaddrinfo of a list the facade never produced");
     nvg_worker_abort();
 }
 const char *nvg_optional_gai_strerror(int code) {
@@ -493,7 +500,7 @@ void nvg_optional_tzset(void) { tzset(); }
 char *nvg_realpath(const char *, char *);
 char *nvg___realpath_chk(const char *path, char *resolved, size_t len) {
     if (len < 4096) {   /* glibc: __chk_fail when the buffer is smaller than Linux PATH_MAX */
-        fputs("NVG_GUEST_FATAL *** buffer overflow detected ***: terminated\n", stderr); fflush(stderr);
+        last_words("NVG_GUEST_FATAL *** buffer overflow detected ***: terminated");
         nvg_worker_abort();
     }
     return nvg_realpath(path, resolved);
@@ -524,7 +531,7 @@ int nvg___cxa_thread_atexit_impl(void (*fn)(void *), void *obj, void *dso) {
     return 0;
 }
 _Noreturn void nvg___stack_chk_fail(void) {
-    fputs("NVG_GUEST_FATAL *** stack smashing detected ***: terminated\n", stderr); fflush(stderr);
+    last_words("NVG_GUEST_FATAL *** stack smashing detected ***: terminated");
     nvg_worker_abort();
 }
 /* glibc CPU_ALLOC: one unsigned long per 64 CPUs, from the guest allocator */
@@ -566,11 +573,11 @@ int nvg_asprintf(char **out, const char *fmt, ...) {
     if (m != n) { nvg_free(p); return fail(5); }
     *out = p; return n;
 }
-/* syslog has no error channel: the message goes to stderr, tagged, never to the host's system log */
+/* syslog has no error channel: the message is one of our notes, tagged, never one of the host program's own */
 void nvg_syslog(int pri, const char *fmt, ...) {
     char msg[512]; va_list ap; va_start(ap, fmt);
     int saved = errno; int n = fmt ? nvg_vsnprintf(msg, sizeof msg, fmt, ap) : -1; va_end(ap);
-    fprintf(stderr, "NVG_GUEST_SYSLOG pri=%d %s\n", pri, n >= 0 ? msg : (fmt ? fmt : "(null)"));
+    nvg_note_fprintf(stderr, "NVG_GUEST_SYSLOG pri=%d %s\n", pri, n >= 0 ? msg : (fmt ? fmt : "(null)"));
     fflush(stderr); errno = saved;
 }
 void nvg_warnx(const char *fmt, ...) {

@@ -14,6 +14,7 @@ static void cap(const struct nvg_lock_wait*w){
     fflush(stderr);int s=dup(2);FILE*f=fopen("e.txt","w+");assert(f);dup2(fileno(f),2);nvg_lock_wait_report(w);fflush(stderr);dup2(s,2);
     rewind(f);size_t n=fread(out,1,sizeof out-1,f);out[n]=0;fclose(f);}
 int main(void){
+    assert(!setenv("NVG_STDERR","1",1));   /* the report is for who asks for the driver's lines */
     static struct nvg_lock_wait w={"vfd"};static char n[48][4];
     w.holds[0].fn="fa";w.holds[0].n=3;w.holds[0].total_ns=7000;w.holds[0].max_ns=5000;
     cap(&w);assert(!out[0]);

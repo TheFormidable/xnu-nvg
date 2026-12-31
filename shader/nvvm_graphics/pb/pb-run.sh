@@ -40,7 +40,7 @@ one() {  # one <x> [env...]
   local x=$1; shift
   mkdir -p "$D/$x" "$D/hook-$x"
   ( cd "$D/$x" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/hook-$x/glcache" \
-      ${H:+NVG_LINK_INTERPOSE=$H NVG_AIR2NVVM_DIR=$D/hook-$x NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=} "$@" \
+      ${H:+NVG_LINK_INTERPOSE=$H NVG_AIR2NVVM_DIR=$D/hook-$x NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1} "$@" \
       "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/$x/probe.log" 2>&1 )
   local rc=$?
   echo "== $x rc=$rc"; grep -E '^(P[0-9]|PB )' "$D/$x/probe.log" | cut -c1-240

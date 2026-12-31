@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* its refusals, in the system's log; its lines on stderr, only when asked for */
 #ifdef __APPLE__
 #include <crt_externs.h>
 #endif

@@ -45,6 +45,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "nvg_note.h"   /* its refusals, in the system's log; its lines on stderr, only when asked for */
 #ifdef __APPLE__
 #include <crt_externs.h>   /* a dylib has no environ symbol of its own */
 #define HOST_ENVIRON (*_NSGetEnviron())
@@ -91,8 +92,9 @@ unsigned long nvg_fork_exec_count(const char *name) {
 }
 
 static void say(const char *fmt, ...) {
-    int saved = errno; va_list ap; va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap); va_end(ap); fputc('\n', stderr); fflush(stderr);
+    int saved = errno; char line[1024]; va_list ap; va_start(ap, fmt);
+    vsnprintf(line, sizeof line, fmt, ap); va_end(ap);
+    fprintf(stderr, "%s\n", line); fflush(stderr);
     errno = saved;
 }
 

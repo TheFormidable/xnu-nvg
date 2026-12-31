@@ -43,7 +43,7 @@ one() {  # one <x> [env...]
 mkdir -p "$D/hook-d"
 one f && \
 one d NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-d" NVG_AIR2NVVM_MAP="$D/inj.map" NVG_AIR2NVVM_LOWERDUMP=1 \
-      NVG_INPROC_QUIET= NVG_PB_INJ_BIAS=100000 && \
+      NVG_PB_INJ_BIAS=100000 && \
 { [ -f "$D/d/inj-0.bin" ] && one e NVG_PB_INJ_IN="$D/d/inj-0" NVG_PB_INJ_BIAS=100000 || echo "== e skipped: d wrote no inj-0"; } && \
 { [ -f "$D/f/inj-0.bin" ] && one g NVG_PB_INJ_IN="$D/f/inj-0" NVG_PB_INJ_BIAS=0 || echo "== g skipped: f wrote no inj-0"; }
 guard_end "$D/env.txt"; g=$?

@@ -21,6 +21,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* its refusals, in the system's log; its lines on stderr, only when asked for */
 _Static_assert(sizeof(void*)==8,"LP64");
 _Static_assert(sizeof(struct _Unwind_Exception)==32,"x86-64 Itanium _Unwind_Exception");
 

@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* its refusals, in the system's log; its lines on stderr, only when asked for */
 #if defined(__GLIBC__)
 #include <gnu/libc-version.h>
 #endif
@@ -21,7 +22,7 @@ const char *nvg_worker_gnu_get_libc_version(void){
     /* A stable explicit non-glibc marker. The numeric prefix is zero,
      * not a claim of a GNU release or private glibc ABI compatibility. */
     int saved=errno;
-    fputs("NVG_GLIBC_IDENTITY non_glibc_host version=0.0-xnu-nvg\n",stderr);
+    fprintf(stderr,"NVG_GLIBC_IDENTITY non_glibc_host version=0.0-xnu-nvg\n");
     errno=saved;
     return "0.0-xnu-nvg";
 #endif

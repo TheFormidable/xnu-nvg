@@ -2,9 +2,11 @@
 
    The bridges print their refusals on stderr. In WindowServer stderr goes nowhere, so the K1 24H241 boots of
    2026-12-10 lost the one line that said which bridge check turned the ICD's vkAllocateMemory into -2 (the kernel and RM
-   had refused nothing). Included after <stdio.h> by a bridge source, this turns its fprintf into one that still writes
-   the stream and, on macOS, also sends a stderr line that reports a refusal (REFUSED, UNCERTAIN, FULL, UNTRACKED,
-   PINNED, FAILED, SPILLED, a nonzero rc= or status=) to the unified log: the first 256 of each source file, then one in 256. */
+   had refused nothing); and in anybody else's program it is that program's output, where our lines do not belong.
+   Included after <stdio.h> by a bridge source, this turns its fprintf into one that writes a stderr line only when they
+   are asked for (nvg_stderr.h) and, on macOS, always sends one that reports a refusal (REFUSED, UNCERTAIN, FULL,
+   UNTRACKED, PINNED, FAILED, SPILLED, a nonzero rc= or status=) to the unified log: the first 256 of each library, then
+   one in 256. What did not go as it should without being a refusal goes there too, by a count of its own. */
 #ifndef NVG_NOTE_H
 #define NVG_NOTE_H
 #include <stdio.h>
@@ -18,6 +20,7 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "nvg_stderr.h"
 #ifdef __APPLE__
 #include "../include/nvg_log.h"
 #endif
@@ -32,11 +35,17 @@ static inline int nvg_note_nonzero_field(const char *s, const char *key)
     }
     return 0;
 }
+/* 2: a refusal, whose causes are in the lines before it. 1: something that was not as expected, said by itself: many
+ * come when a client goes away (an object whose root is gone), and would leave no room for the refusals. 0: neither */
 static inline int nvg_note_worth(const char *s)
 {
     static const char *const words[] = { "REFUSED", "UNCERTAIN", "_FULL", "UNTRACKED", "PINNED", "FAILED", "SPILLED" };
-    for (unsigned i = 0; i < sizeof words / sizeof *words; i++) if (strstr(s, words[i])) return 1;
-    return nvg_note_nonzero_field(s, " rc=") || nvg_note_nonzero_field(s, " status=0x");
+    static const char *const mishaps[] = { "MISMATCH", "REJECT", "UNKNOWN", "UNSUPPORTED", "UNAVAILABLE", "UNBOUND", "UNRECORDED", "UNHELD",
+                                           "ROOT_GONE", "ROLLBACK", "FAIL", "_ERROR", "_NOT_", "_MOVED", "SYSLOG", "refused" };
+    for (unsigned i = 0; i < sizeof words / sizeof *words; i++) if (strstr(s, words[i])) return 2;
+    if (nvg_note_nonzero_field(s, " rc=") || nvg_note_nonzero_field(s, " status=0x")) return 2;
+    for (unsigned i = 0; i < sizeof mishaps / sizeof *mishaps; i++) if (strstr(s, mishaps[i])) return 1;
+    return 0;
 }
 
 /* The lines that report nothing wrong are kept in a ring (the last NVG_NOTE_RING of this source file), and the ring goes
@@ -58,6 +67,7 @@ NVG_NOTE_SHARED struct nvg_note_slot nvg_note_ring[NVG_NOTE_RING];
 NVG_NOTE_SHARED _Atomic unsigned long nvg_note_head;
 NVG_NOTE_SHARED unsigned long nvg_note_flushed;
 NVG_NOTE_SHARED unsigned nvg_note_seen;
+NVG_NOTE_SHARED _Atomic unsigned nvg_note_mishaps;
 static inline void nvg_note_hold(struct nvg_note_slot *s)
 {
     for (;;) {   /* even = free; another writer that lapped the ring, or the flush, holds it for a few stores */
@@ -158,8 +168,8 @@ static inline void nvg_note_emit(FILE *f, const char *s, size_t n)
     pthread_mutex_unlock(&nvg_note_err_mu);
 }
 
-/* fprintf with the line formatted once: written to the stream, and on macOS a stderr line also reaches the ring or, for a
- * refusal, the unified log */
+/* fprintf with the line formatted once: written to the stream (stderr, when asked for), and on macOS a stderr line also
+ * reaches the ring or, for a refusal, the unified log */
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...) __attribute__((format(printf, 2, 3), unused));
 static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
 {
@@ -169,7 +179,8 @@ static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
     int w = vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
     if (w < 0) return w;
-    if ((size_t)w < sizeof line) nvg_note_emit(f, line, (size_t)w);
+    if (f == stderr && !nvg_stderr_on()) ;
+    else if ((size_t)w < sizeof line) nvg_note_emit(f, line, (size_t)w);
     else if (f != stderr) { va_start(ap, fmt); w = vfprintf(f, fmt, ap); va_end(ap); }   /* longer than the buffer: the stream gets it whole */
     else nvg_note_emit(f, line, sizeof line - 1);
 #ifdef __APPLE__
@@ -188,7 +199,8 @@ static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
             nvg_log("NVGMetal facade all [%llx]: %s", (unsigned long long)tid, line);
             return w;
         }
-        if (nvg_note_worth(line)) {
+        const int worth = nvg_note_worth(line);
+        if (worth == 2) {
             pthread_mutex_lock(&nvg_note_mu);
             unsigned k = nvg_note_seen++;
             if (k < 256 || (k % 256) == 0) {
@@ -198,6 +210,10 @@ static int nvg_note_fprintf(FILE *f, const char *fmt, ...)
             pthread_mutex_unlock(&nvg_note_mu);
         } else {
             nvg_note_text(line);
+            if (worth) {
+                unsigned k = atomic_fetch_add_explicit(&nvg_note_mishaps, 1, memory_order_relaxed);
+                if (k < 64 || (k % 256) == 0) nvg_log("NVGMetal facade note #%u: %s", k + 1, line);
+            }
         }
     }
 #endif

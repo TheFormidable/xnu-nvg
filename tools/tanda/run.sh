@@ -7,6 +7,7 @@
 # WindowServer's CPU and memory, so a PASS holds; a FAIL is measured again alone, at rest, and that is the verdict (a
 # WindowServer restart is never measured again). Writes OUT/progreso.txt, OUT/checks.txt and OUT/resumen.txt; exit 0 = TODO BIEN.
 set -u
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 S=${NVG_TANDA_DIR:-$(cd "$(dirname "$0")" && pwd)}
 R=${1:?carpeta de resultados}; shift
 if [ "${1:-}" = --larga ]; then export NVG_TANDA_LARGA=1; shift; fi

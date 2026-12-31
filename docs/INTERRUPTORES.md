@@ -1,6 +1,6 @@
 # Interruptores de entorno (NVG_*)
 
-Generado por `tools/interruptores.py`; no editar a mano. 112 interruptores que lee el código (sin pruebas).
+Generado por `tools/interruptores.py`; no editar a mano. 114 interruptores que lee el código (sin pruebas).
 
 | Interruptor | Se lee en |
 |---|---|
@@ -12,6 +12,8 @@ Generado por `tools/interruptores.py`; no editar a mano. 112 interruptores que l
 | `NVGGL_LAYER` | `gl/gld/nvggl/nvggl_nvidia.c` |
 | `NVGGL_LOG` | `gl/gld/nvggl/nvggl.c` |
 | `NVGGL_RENDERER` | `gl/gld/nvggl/nvggl.c` |
+| `NVGGL_VSYNC` | `gl/gld/nvggl/nvggl_vsync.c` |
+| `NVGGL_VSYNC_LEAD_US` | `gl/gld/nvggl/nvggl_vsync.c` |
 | `NVGGL_ZC` | `gl/gld/nvggl/nvggl_nvidia.c` |
 | `NVGGL_ZC_REFRESH_FIRST` | `gl/gld/nvggl/nvggl_nvidia.c` |
 | `NVGMETAL_MFX_PROBE` | `metal/frontal/NVGMTLMetalFX.m` |
@@ -65,7 +67,6 @@ Generado por `tools/interruptores.py`; no editar a mano. 112 interruptores que l
 | `NVG_GL_WAIT_EVENT` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_HANG_TRACE` | `metal/frontal/NVGMTLCommands.m` |
 | `NVG_IDLE_RELEASE` | `metal/core/nvg_device.c` |
-| `NVG_INPROC_QUIET` | `native/inproc/nvg_loader.c` |
 | `NVG_IO_TRACE` | `native/inproc/nvg_loader.c` |
 | `NVG_LAZY_DEVICE` | `metal/frontal/NVGMTLDevice.m` |
 | `NVG_LINK_INTERPOSE` | `native/inproc/nvg_loader.c` |
@@ -103,6 +104,7 @@ Generado por `tools/interruptores.py`; no editar a mano. 112 interruptores que l
 | `NVG_SLOW_US` | `native/guest_consumers.c`, `native/guest_entry.c`, `native/nvrm_backend.c` |
 | `NVG_SPI_CENSUS` | `metal/tools/spi-census/spi_census.c` |
 | `NVG_SPI_CENSUS_SECONDS` | `metal/tools/spi-census/spi_census.c` |
+| `NVG_STDERR` | `native/nvg_stderr.h` |
 | `NVG_SUBMIT_SPIN_US` | `metal/core/nvg_queue_colas.inc` |
 | `NVG_TESSELLATION` | `metal/core/nvg_device.c` |
 | `NVG_TEXEL_BUFFER` | `metal/core/nvg_device.c` |

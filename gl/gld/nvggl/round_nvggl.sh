@@ -6,6 +6,7 @@
 #   --abi   also builds this checkout's native/ runtime (libnvg_abi.dylib) and loads it in the probe only (dyld library
 #           path), in place of the installed NVGMetal bundle's: native/ changes are tried without installing anything.
 set -uo pipefail
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 H=$(cd "$(dirname "$0")" && pwd)
 B=$H/build
 O=$HOME/xnu-nvg-work/nvggl-r-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$O"

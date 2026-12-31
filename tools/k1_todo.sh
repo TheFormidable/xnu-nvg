@@ -4,6 +4,7 @@
 # (its failure aborts the process), the micro benchmarks and the 3D scene, then tools/k1_collect.sh.
 # Output: k1-results/todo-<date>/ plus the collect directory that k1_collect.sh prints.
 set -u
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 X=$(cd "$(dirname "$0")/.." && pwd)
 M=${1:-$HOME/xnu-nvg-work/k1/metaltest-src}
 [ -x "$M/build/MetalTest" ] || { echo "k1_todo.sh: no MetalTest in $M/build"; exit 2; }

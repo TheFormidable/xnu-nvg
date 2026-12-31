@@ -52,7 +52,7 @@ if [ $SW = 1 ]; then
       "$X/tools/run_to.sh" "$S" "$B" "$ICD" "$MODE" > "$D/o1/probe.log" 2>&1 )
 else
   ( cd "$D/o1" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/o1/glcache" NVG_LINK_INTERPOSE="$H" \
-      NVG_AIR2NVVM_DIR="$D/hook-o1" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET= \
+      NVG_AIR2NVVM_DIR="$D/hook-o1" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 \
       "$X/tools/run_to.sh" "$S" "$B" "$ICD" $HM > "$D/o1/probe.log" 2>&1 )
 fi
 rc=$?

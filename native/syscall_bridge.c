@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdatomic.h>
 #include "io_trace.h"
+#include "nvg_note.h"   /* its refusals, in the system's log; its lines on stderr, only when asked for */
 #include <pthread.h>
 #ifndef __APPLE__
 #include <sys/syscall.h>

@@ -5,6 +5,7 @@
 # (the region passes of dispatch_nonuniform_shapes are gone: its failure was bigGrid, 2 x 70000 groups, not the regions).
 # After it, tools/k1_oracles.sh (pb47 texel-buffer layouts, pb48 tessellation NVuc; see docs/K1-PLAN.md).
 set -u
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 X=$(cd "$(dirname "$0")/.." && pwd)
 M=${1:-$HOME/xnu-nvg-work/k1/metaltest-src}
 [ -x "$M/build/MetalTest" ] || { echo "k1_metaltest.sh: no MetalTest in $M/build"; exit 2; }

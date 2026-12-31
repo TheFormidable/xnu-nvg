@@ -21,6 +21,7 @@ int nvg_vm_refill(void *,size_t);
 #include <stdio.h>
 #include <time.h>
 #include "io_trace.h"
+#include "nvg_note.h"   /* its refusals, in the system's log; its lines on stderr, only when asked for */
 NVG_IO_ENABLE(nvg_consumer_trace_enable)
 int *nvg_errno_location(void);
 FILE *nvg_fdopen(int,const char *);

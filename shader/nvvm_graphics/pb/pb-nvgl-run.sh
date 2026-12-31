@@ -61,7 +61,7 @@ one() {   # name, then the probe's environment
 }
 if [ $TABLE = 0 ]; then
   mkdir -p "$D/hook-c1"
-  one c1 NVG_PB_NVGL=1 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-c1" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+  one c1 NVG_PB_NVGL=1 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-c1" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1
   r=$?; echo "hook c1: $(grep -c 'AIR2NVVM lower' "$D/c1/probe.log") SPIR-V lowerings, $(ls "$D/hook-c1" | grep -c 'lower.txt$') layout dumps"
   [ $r != 3 ] && one c2 NVG_PB_NVGL=1
 elif [ $TABLE = 2 ]; then

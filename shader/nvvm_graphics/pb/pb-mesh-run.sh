@@ -65,7 +65,7 @@ if [ $INJ3 = 1 ]; then
   { echo "5267 main $P/payload/mesh/tc.glvc"; echo "5268 main $P/payload/mesh/mpc.glvc"; } > "$D/chk.map"
   for m in obj chk; do
     one d$m NVG_PB_MESH_SET=task NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-d$m" NVG_AIR2NVVM_MAP="$D/$m.map" \
-        NVG_AIR2NVVM_SPLICE=state NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+        NVG_AIR2NVVM_SPLICE=state NVG_AIR2NVVM_LOWERDUMP=1
     r=$?; grep -E '^AIR2NVVM (SUBSTITUTE|map)' "$D/d$m/probe.log" | cut -c1-200
     [ $r = 3 ] && break
     if [ -f "$D/d$m/mesh-0.bin" ]; then one e$m NVG_PB_GFX=7 NVG_PB_MESH_SET=task NVG_PB_GFX_IN="$D/d$m/mesh"; r=$?; [ $r = 3 ] && break
@@ -76,7 +76,7 @@ elif [ $INJ2 = 1 ]; then
   { echo "5268 main $P/payload/mesh/mp.glvc"; echo "4 main $P/payload/mesh/fp.glvc"; } > "$D/prim.map"
   for m in clip prim; do
     one d$m NVG_PB_MESH_SET=$m NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-d$m" NVG_AIR2NVVM_MAP="$D/$m.map" \
-        NVG_AIR2NVVM_SPLICE=state NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+        NVG_AIR2NVVM_SPLICE=state NVG_AIR2NVVM_LOWERDUMP=1
     r=$?; grep -E '^AIR2NVVM (SUBSTITUTE|map)' "$D/d$m/probe.log" | cut -c1-200
     [ $r = 3 ] && break
     if [ -f "$D/d$m/mesh-0.bin" ]; then one e$m NVG_PB_GFX=7 NVG_PB_MESH_SET=$m NVG_PB_GFX_IN="$D/d$m/mesh"; r=$?; [ $r = 3 ] && break
@@ -84,7 +84,7 @@ elif [ $INJ2 = 1 ]; then
   done
 elif [ $SETS = 1 ]; then
   for m in task clip prim; do
-    one c$m NVG_PB_MESH_SET=$m NVG_AIR2NVVM_TRACE=1 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-c$m" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+    one c$m NVG_PB_MESH_SET=$m NVG_AIR2NVVM_TRACE=1 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-c$m" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1
     r=$?; [ $r = 3 ] && break
     one n$m NVG_PB_MESH_SET=$m; r=$?; [ $r = 3 ] && break
     ls "$D/hook-c$m" | grep -v glcache | head -12
@@ -93,14 +93,14 @@ elif [ $INJ = 1 ]; then
   for n in mt mt2; do
     echo "5268 main $P/payload/mesh/$n.glvc" > "$D/$n.map"
     one d$n NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-d$n" NVG_AIR2NVVM_MAP="$D/$n.map" NVG_AIR2NVVM_SPLICE=state \
-        NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+        NVG_AIR2NVVM_LOWERDUMP=1
     r=$?; grep -E '^AIR2NVVM (SUBSTITUTE|map)' "$D/d$n/probe.log" | cut -c1-200
     [ $r = 3 ] && break
     if [ -f "$D/d$n/mesh-0.bin" ]; then one e$n NVG_PB_GFX=7 NVG_PB_GFX_IN="$D/d$n/mesh"; r=$?; [ $r = 3 ] && break
     else echo "== e$n skipped: d$n wrote no mesh-0"; fi
   done
 else
-  one m0 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-m0" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET=
+  one m0 NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-m0" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1
   r=$?
   [ $r != 3 ] && one m1
   ls "$D/hook-m0" | head -20

@@ -23,6 +23,7 @@
 #include <sys/auxv.h>
 #endif
 #include "io_trace.h"
+#include "nvg_note.h"   /* its refusals, in the system's log; its lines on stderr, only when asked for */
 NVG_IO_ENABLE(nvg_system_trace_enable)
 int *nvg_errno_location(void);
 static int fail(int e){*nvg_errno_location()=e;return -1;}
@@ -228,7 +229,7 @@ int nvg_worker_sched_getaffinity(int pid,size_t bytes,void *mask){
     if(pid<0||!bytes||bytes>4096||bytes%sizeof(unsigned long))return fail(22);
 #ifdef __APPLE__
     int saved=errno;
-    fputs("NVG_SCHED_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available\n",stderr);
+    fprintf(stderr,"NVG_SCHED_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available\n");
     errno=saved;return fail(95);
 #else
     unsigned long local[4096/sizeof(unsigned long)]={0};

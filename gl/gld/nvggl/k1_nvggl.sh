@@ -7,6 +7,7 @@
 # (60 s at most); 5. saves the unified log of the run; 6. ALWAYS puts Apple's OpenGL back (sudo nvggl_publish apple),
 # also on failure or Ctrl-C. Results in ~/xnu-nvg-work/nvggl-k1-<UTC time>/ (resumen.txt first).
 set -uo pipefail
+export NVG_STDERR=1   # the runtime's own lines too, which it keeps out of a program's output (native/nvg_stderr.h)
 H=$(cd "$(dirname "$0")" && pwd)
 O=$HOME/xnu-nvg-work/nvggl-k1-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$O"
 B=$H/build

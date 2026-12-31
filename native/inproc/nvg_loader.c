@@ -32,6 +32,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "../nvg_note.h"
 
 #define MAXMOD 8
 #define MAXLOAD 16
@@ -120,7 +121,7 @@ static void note(const char *fmt, ...) {
     va_list ap; va_start(ap, fmt);
     char line[512]; int n = vsnprintf(line, sizeof line, fmt, ap); va_end(ap);
     if (n < 0) return;
-    if (getenv("NVG_INPROC_QUIET") == NULL) fprintf(stderr, "NVG_INPROC %s\n", line);
+    fprintf(stderr, "NVG_INPROC %s\n", line);   /* on stderr when asked for; a refusal, in the system's log (nvg_note.h) */
 }
 
 /* ---------- manifest ---------- */
@@ -303,11 +304,11 @@ static int wrapper_open(struct module *m, const char *dir, const unsigned char *
     if (fd < 0) return 1;
     struct stat st;
     if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < (off_t)sizeof(struct mach_header_64) || st.st_size > (640ll << 20)) {
-        close(fd); note("%s.nvgx: not a regular file of a sane size: plain ELF", m->name); return -1;
+        close(fd); note("REFUSED %s.nvgx: not a regular file of a sane size: plain ELF", m->name); return -1;
     }
     size_t len = (size_t)st.st_size;
     const unsigned char *raw = mmap(NULL, len, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (raw == MAP_FAILED) { close(fd); note("%s.nvgx: map: %s: plain ELF", m->name, strerror(errno)); return -1; }
+    if (raw == MAP_FAILED) { close(fd); note("REFUSED %s.nvgx: map: %s: plain ELF", m->name, strerror(errno)); return -1; }
     const struct mach_header_64 *h = (const void *)raw;
     uint64_t so = 0, sn = 0, cso = 0, csn = 0;
     const char *why = NULL;
@@ -332,7 +333,7 @@ static int wrapper_open(struct module *m, const char *dir, const unsigned char *
         fsignatures_t fs = { .fs_file_start = 0, .fs_blob_start = (void *)(uintptr_t)cso, .fs_blob_size = (size_t)csn };
         if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == -1) why = strerror(errno);
     }
-    if (why) { munmap((void *)raw, len); close(fd); note("%s.nvgx: %s: plain ELF", m->name, why); return -1; }
+    if (why) { munmap((void *)raw, len); close(fd); note("REFUSED %s.nvgx: %s: plain ELF", m->name, why); return -1; }
     m->wfd = fd; m->woff = so; m->wraw = raw; m->wlen = len;
     *elf = raw + so; *elfn = (size_t)sn;
     return 0;
@@ -774,7 +775,7 @@ static int optional_fd_resolve(int gfd, char *name, size_t cap) {
     int (*pin)(int) = dlsym(M.abi, "nvg_guest_pin_native");
     if (!pin) return 38;
     int fd = pin(gfd);
-    if (fd < 0) { note("dlopen /proc/self/fd/%d: not a host-backed guest descriptor", gfd); return 9; }
+    if (fd < 0) { note("REFUSED dlopen /proc/self/fd/%d: not a host-backed guest descriptor", gfd); return 9; }
     struct stat st; char sha[65] = ""; int rc = 2; const char *hit = NULL, *how = "";
     unsigned char *img = MAP_FAILED; size_t n = 0;
     if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= (2048ll << 20)) {
@@ -818,7 +819,7 @@ static void optional_prepare(void) {
     }
     int (*defer)(unsigned, const char *, const char *, int (*)(unsigned)) = dlsym(M.abi, "nvg_link_defer");
     int (*fdres)(int (*)(int, char *, size_t)) = dlsym(M.abi, "nvg_link_fd_resolver");
-    if (!fdres || fdres(optional_fd_resolve)) note("dlopen(/proc/self/fd/N) resolver not installed");
+    if (!fdres || fdres(optional_fd_resolve)) note("FAILED dlopen(/proc/self/fd/N) resolver not installed");
     for (unsigned k = 0; k < NOPT; k++) {
         if (access(OS[k].manifest, R_OK)) { OS[k].state = 0; continue; }
         /* NVIDIA's NVML serves by default (ox35-ox37: device, memory, temperature, power and NGX on the RTX 5050);
@@ -1136,7 +1137,7 @@ static int load(void) {
     if (!pin || pin()) REFUSE("locale pin missing (rebuild libnvg_abi)");
     {   /* the driver's data files (/usr/share/nvidia on Linux, e.g. OptiX's nvoptix.bin) are read from the driver directory */
         int (*data)(const char *) = dlsym(M.abi, "nvg_guest_set_data_dir"); const char *dd = nvg_inproc_driver_dir();
-        if (data && dd && data(dd)) note("driver data directory not set (%s)", dd);
+        if (data && dd && data(dd)) note("FAILED driver data directory not set (%s)", dd);
     }
     driver_cache_default();
     if (stdio_start()) return -1;

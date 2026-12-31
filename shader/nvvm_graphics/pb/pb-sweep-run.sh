@@ -23,7 +23,7 @@ mkdir -p "$D/s" "$D/hook-s" || exit 2
   echo "commit $(git -C "$X" rev-parse HEAD) $(git -C "$X" status --short | wc -l | tr -d ' ') dirty"; } > "$D/env.txt"
 guard_begin "$D/env.txt"
 ( cd "$D/s" && env __GL_SHADER_DISK_CACHE=0 __GL_SHADER_DISK_CACHE_PATH="$D/hook-s/glcache" NVG_PB_GFX=8 \
-    NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-s" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 NVG_INPROC_QUIET= \
+    NVG_LINK_INTERPOSE="$H" NVG_AIR2NVVM_DIR="$D/hook-s" NVG_AIR2NVVM_MAP= NVG_AIR2NVVM_LOWERDUMP=1 \
     "$X/tools/run_to.sh" "$S" "$B" "$ICD" > "$D/s/probe.log" 2>&1 )
 rc=$?
 echo "== s rc=$rc"; grep -E '^(P0 device|P17 [0-9]|P17 cfg [0-9]+ rc=[^0]|PB )' "$D/s/probe.log" | cut -c1-200

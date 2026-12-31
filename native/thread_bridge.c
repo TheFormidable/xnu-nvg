@@ -11,6 +11,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <stdio.h>
+#include "nvg_note.h"   /* its refusals, in the system's log; its lines on stderr, only when asked for */
 #include <sched.h>
 _Static_assert(sizeof(pthread_t)==sizeof(uint64_t),"64-bit pthread token required");
 #define ATTR_BYTES 56
@@ -61,7 +62,7 @@ int nvg_worker_pthread_setaffinity_np(uint64_t thread,size_t bytes,const void *m
     /* Mach THREAD_AFFINITY_POLICY groups threads by cache preference;
      * it cannot implement Linux logical-CPU binding. */
     int saved=errno;
-    fputs("NVG_PTHREAD_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available\n",stderr);
+    fprintf(stderr,"NVG_PTHREAD_AFFINITY_UNSUPPORTED strict_cpu_mask_not_available\n");
     errno=saved;return 95;
 #else
     int saved=errno,rc=pthread_setaffinity_np(native(thread),bytes,(const cpu_set_t*)mask);
@@ -76,7 +77,7 @@ int nvg_worker_pthread_getcpuclockid(uint64_t thread,int32_t *clock){
      * (which would incorrectly measure the calling thread).
      * Return a real unsupported-operation error and leave output intact. */
     int saved=errno;
-    fputs("NVG_PTHREAD_CPUCLOCK_UNSUPPORTED per_thread_clock_id_not_available\n",stderr);
+    fprintf(stderr,"NVG_PTHREAD_CPUCLOCK_UNSUPPORTED per_thread_clock_id_not_available\n");
     errno=saved;return 95;
 }
 static int get_attr(const void *p,size_t *size){
