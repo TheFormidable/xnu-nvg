@@ -80,10 +80,10 @@ BACKUP_ROOT=${NVG_K1_BACKUP_DIR:-$ROOT/build/k1/stick-backups}
 [ -f "$E/OpenCore.efi" ] && [ -f "$C" ] || die "no OpenCore at $V (is the stick plugged in and mounted?)"
 info=$(diskutil info "$V") || die "diskutil cannot see $V"
 field() { echo "$info" | sed -n "s|^ *$1: *||p" | head -1; }
+dev=$(field 'Part of Whole')   # status prints it, with or without the checks below
 if [ "${NVG_K1_INTERNO:-0}" != 1 ]; then   # =1: tools/xnvg installing on the OpenCore of the startup disk, with the boot guard
 [ "$(field 'Protocol')" = USB ] || die "$V is not on a USB disk"
 [ "$(field 'Device Location')" = External ] || die "$V is not external"
-dev=$(field 'Part of Whole')
 root_disk=$(diskutil info / | sed -n 's/^ *APFS Physical Store: *//p' | sed 's/s[0-9]*$//')
 [ -n "$dev" ] && [ "$dev" != "$root_disk" ] || die "$V is on the disk macOS starts from"
 fi
