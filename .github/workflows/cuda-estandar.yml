@@ -1,0 +1,115 @@
+name: CUDA como en Linux (motores originales)
+# What docs/OTROS-MOTORES.md promises the author of any engine: on a Mac with xnu-nvg's CUDA, as its installer leaves it
+# (tools/xnvg-cuda setup and instalar), the engine's own source, untouched, builds with the command its own documentation
+# gives and its own CUDA option, and what comes out starts. From there on nothing is said of this repository: an empty
+# environment, the PATH any Terminal has, and the CMake and Homebrew of that Mac, which keep what they had. GitHub's Macs
+# have no NVIDIA card: the architecture is named (the RTX 50 series) where the default is to ask the card for its own, and
+# nothing runs on one. Nothing is uploaded: it handles NVIDIA binaries.
+on:
+  workflow_dispatch:
+    inputs:
+      ultima:
+        description: Compilar la última versión publicada de cada motor, en vez de la fijada aquí
+        type: boolean
+        default: false
+  push:
+    branches: [claude/nvga-24H241]
+    paths: [.github/workflows/cuda-estandar.yml, tools/xnvg-cuda, tools/cuda-sistema.sh, tools/cuda-toolkit.sh, native/cuda/build_cuda_dylib.sh, native/cuda/nvg_cuda_dylib.c, 'native/cuda/tools/**', 'native/cuda/compat/**']
+permissions:
+  contents: read
+concurrency:
+  group: cuda-estandar-${{ github.ref }}
+  cancel-in-progress: false   # a run is long and other work pushes often: let it finish
+jobs:
+  motor:
+    strategy:
+      fail-fast: false
+      matrix:
+        motor: [llama.cpp, ollama]
+    name: ${{ matrix.motor }} original
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    env:
+      NVG_TOOLKIT_NO_EXTRAS: 1   # cudart, NVRTC and cuBLAS are enough here
+      ULTIMA: ${{ inputs.ultima }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: CUDA en el sistema, como la deja el instalador
+        run: |
+          foto() { ls -A /usr/local; ls -lA /usr/local/bin /usr/local/lib; }
+          foto > "$RUNNER_TEMP/antes"
+          tools/xnvg-cuda setup
+          tools/xnvg-cuda instalar
+          tools/cuda-sistema.sh estado
+          foto > "$RUNNER_TEMP/despues"
+          # what is new is ours, and nothing that was there is gone or changed
+          diff "$RUNNER_TEMP/antes" "$RUNNER_TEMP/despues" | grep '^[<>]' > "$RUNNER_TEMP/cambios" || true
+          ! grep '^<' "$RUNNER_TEMP/cambios" | grep -v '^< total' || { echo "something of this Mac's was touched"; exit 1; }
+          grep -c '/cuda' "$RUNNER_TEMP/cambios"
+          tools/xnvg-cuda test
+          du -sm vendor-local/cuda-build/LLVM-* vendor-local/cuda-build/cmake-* vendor-local/620.85.02 vendor-local/cuda-sdk vendor-local/toolchain build || true
+      - name: Lo que ve un programa cualquiera
+        run: |
+          # the environment of somebody who opens Terminal: no variable of ours, no folder of this repository
+          printf '%s\n' '#!/bin/bash' 'exec env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" TERM=dumb PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin${GO:+:$GO}" "$@"' > "$RUNNER_TEMP/limpio"
+          chmod +x "$RUNNER_TEMP/limpio"; L=$RUNNER_TEMP/limpio; cd "$RUNNER_TEMP"
+          $L nvcc --version; $L nvidia-smi || true; $L cmake --version | head -1
+          # dlopen by every name a program for macOS or one written for Linux may try, with and without the folder
+          printf '%s\n' '#include <dlfcn.h>' '#include <stdio.h>' 'int main(int n, char **v) { int bad = 0; for (int i = 1; i < n; i++) if (!dlopen(v[i], RTLD_NOW)) { printf("%s\n", dlerror()); bad = 1; } return bad; }' > abre.c
+          cc abre.c -o abre
+          $L ./abre libcuda.dylib libcuda.so libcuda.so.1 libcuda.1.dylib libnvidia-ml.dylib libnvidia-ml.so.1 libcudart.dylib libcudart.so.12 libcublas.dylib libnvrtc.dylib \
+            /usr/local/lib/libcuda.dylib /usr/local/cuda/lib/libcuda.dylib /usr/local/cuda/lib64/libcudart.dylib
+          # one line of nvcc and one of a plain compiler, with nothing said of where CUDA is or how to find it later
+          printf '%s\n' '#include <cstdio>' '#include <cuda_runtime.h>' '__global__ void k(int *p) { *p = 42; }' 'int main() { int n = 0; cudaError_t e = cudaGetDeviceCount(&n); printf("%d %s\n", n, cudaGetErrorName(e)); return 0; }' > uno.cu
+          $L nvcc uno.cu -o uno; $L ./uno
+          printf '%s\n' '#include <cuda.h>' '#include <stdio.h>' 'int main(void) { int v = 0; cuDriverGetVersion(&v); printf("%d\n", v); return 0; }' > dos.c
+          $L cc dos.c -I/usr/local/cuda/include -L/usr/local/cuda/lib -lcuda -o dos; $L ./dos
+      - name: El motor, con la orden de su documentación
+        id: motor
+        run: |
+          L=$RUNNER_TEMP/limpio; S=$RUNNER_TEMP/motor
+          ultima() { git ls-remote --tags --refs --sort=-v:refname "$1" | sed 's,.*refs/tags/,,' | grep -E "$2" | head -1; }
+          if [ "${{ matrix.motor }}" = llama.cpp ]; then
+            u=https://github.com/ggml-org/llama.cpp; r=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)
+            [ "$ULTIMA" != true ] || r=$(ultima $u '^b[0-9]+$')
+          else
+            u=https://github.com/ollama/ollama; r=v0.40.25
+            [ "$ULTIMA" != true ] || r=$(ultima $u '^v[0-9.]+$')
+            GO=$(dirname "$(command -v go)"); export GO   # Ollama is written in Go: its documentation asks for it
+          fi
+          git init -q "$S"; git -C "$S" remote add origin $u; git -C "$S" fetch -q --depth 1 origin "$r"; git -C "$S" checkout -q FETCH_HEAD
+          echo "${{ matrix.motor }} $r"; cd "$S"
+          if [ "${{ matrix.motor }}" = llama.cpp ]; then
+            $L cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=120
+            $L cmake --build build --config Release -j 4
+            lib=build/bin/libggml-cuda.dylib
+          else
+            $L cmake -B build . -DOLLAMA_LLAMA_BACKENDS=cuda_v13 -DCMAKE_CUDA_ARCHITECTURES=120
+            $L cmake --build build --parallel 4
+            lib=$(find build -name 'libggml-cuda.*' -type f | grep '/cuda_v13/' | head -1)
+          fi
+          [ -z "$(git status --porcelain --untracked-files=no)" ] || { git status --short; echo "the engine's source was modified"; exit 1; }
+          ls -l "$lib"; otool -L "$lib"
+          for n in cudart cublas; do otool -L "$lib" | grep -q "/usr/local/cuda/lib/lib$n\.12\.dylib" || { echo "it does not ask for $n where CUDA is installed"; exit 1; }; done
+          ! otool -l "$lib" | grep -A2 LC_RPATH | grep "$GITHUB_WORKSPACE" || { echo "it carries the path of this repository"; exit 1; }
+          strings -a "$lib" | grep '^\.target' | sort | uniq -c
+          strings -a "$lib" | grep -q '^\.target sm_120' || { echo "it holds no code for sm_120"; exit 1; }
+      - name: Lo compilado arranca
+        run: |
+          L=$RUNNER_TEMP/limpio; cd "$RUNNER_TEMP/motor"
+          hasta() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          if [ "${{ matrix.motor }}" = llama.cpp ]; then
+            hasta 120 $L build/bin/llama-bench --list-devices 2>&1 | tail -20 | tee "$RUNNER_TEMP/sale"
+            ! grep -i 'library not loaded\|image not found' "$RUNNER_TEMP/sale"
+          else
+            $L ./ollama --version
+            hasta 30 $L ./ollama serve > "$RUNNER_TEMP/sale" 2>&1 || true
+            grep -i 'inference compute\|cuda\|library' "$RUNNER_TEMP/sale" | cut -c1-300 | head -20
+            ! grep -i 'library not loaded\|image not found' "$RUNNER_TEMP/sale"
+          fi
+          echo "CUDA_ESTANDAR PASS: ${{ matrix.motor }} original, sin tocar su código"
+      - name: Y se quita sin dejar nada
+        if: ${{ !cancelled() && steps.motor.outcome != 'skipped' }}
+        run: |
+          tools/xnvg-cuda desinstalar
+          { ls -A /usr/local; ls -lA /usr/local/bin /usr/local/lib; } | diff "$RUNNER_TEMP/antes" - && echo "/usr/local está como estaba"

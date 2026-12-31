@@ -5,7 +5,7 @@
 set -uo pipefail
 H=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 S=$T/cuda-sdk; SDK=$T/MacOSX.sdk; LL=$T/llvm; REAL=$T/repo/build
-mkdir -p "$S/bin" "$S/lib" "$S/nvg-compat" "$REAL" "$T/bin" "$LL/bin" "$SDK/usr/include/c++/v1"
+mkdir -p "$S/bin" "$S/lib" "$S/nvg-compat" "$REAL" "$T/bin" "$T/work/out" "$LL/bin" "$SDK/usr/include/c++/v1"
 cp "$H/nvg-cuda-clang++" "$H/nvcc" "$S/bin/" 2>/dev/null; chmod +x "$S/bin/"* 2>/dev/null
 : > "$REAL/libcudart.dylib"; ln -s "$REAL/libcudart.dylib" "$S/lib/libcudart.dylib"   # lib/ holds links, as in the real tree
 # stand-ins
@@ -15,17 +15,27 @@ for a in "\$@"; do
   case \$a in
     -print-resource-dir) echo "$LL/lib/clang/\${FAKE_CLANG:-19}"; exit 0;;
     -dumpversion) echo "\${FAKE_CLANG:-19}.1.7"; exit 0;;
-    --print-supported-cpus) echo "Available CPUs for this target:"; echo "  sm_80"; echo "  sm_90"; echo "  sm_90a"; [ "\${FAKE_CLANG:-19}" -lt 20 ] || { echo "  sm_100"; echo "  sm_100a"; echo "  sm_120"; echo "  sm_120a"; }; exit 0;;
+    --version) echo "clang version \${FAKE_CLANG:-19}.1.7 (a stand-in)"; printf '%s\n' "\$@" > "$T/argv"; exit 0;;
+    --print-supported-cpus) l="20 52 70 75 80 86 87 89 90 90a"; [ "\${FAKE_CLANG:-19}" -lt 20 ] || l="100 100a 101 120 120a \$l"
+      [ "\${FAKE_CLANG:-19}" -lt 23 ] || l="103 103a 110 121 120f 88 \$l"
+      echo "Some clang version \${FAKE_CLANG:-19}.1.7 (a stand-in)"; echo "Available CPUs for this target:"; for x in \$l; do printf '\tsm_%s\n' "\$x"; done; exit 0;;
   esac
 done
-printf '%s\n' "\$@" > "$T/argv"
+printf '%s\n' "\$@" > "$T/argv"; { printf '%s ' "\$@"; echo; } >> "$T/runs"
+[ -z "\${FAKE_FAIL:-}" ] || exit 7
+while [ \$# -gt 0 ]; do [ "\$1" != -o ] || : > "\$2"; shift; done
 EOF
+# what the tree's own programs were asked: the assembler, the packer, the question to the card, the one that moves the
+# device image to a segment of its own
+for p in ptxas fatbinary nvg-fatbin-segment; do printf '#!/bin/sh\n{ echo "%s $*"; } >> "%s/tools"\nwhile [ $# -gt 0 ]; do case $1 in -o|--create) : > "$2" ;; esac; shift; done\n' "$p" "$T" > "$S/bin/$p"; done
+printf '#!/bin/sh\n[ -n "${FAKE_CARD-90}" ] || exit 1\necho "${FAKE_CARD-90}"\n' > "$S/bin/__nvcc_device_query"
+chmod +x "$S/bin/"*
 printf '#!/bin/sh\necho "${FAKE_OS:-Darwin}"\n' > "$T/bin/uname"
 printf '#!/bin/sh\necho "%s"\n' "$SDK" > "$T/bin/xcrun"
 chmod +x "$LL/bin/clang++" "$T/bin/uname" "$T/bin/xcrun"
 export PATH="$T/bin:$PATH" NVG_CUDA_CLANG="$LL/bin/clang++"; unset SDKROOT NVG_CUDA_ARCH NVG_CUDA_AS_NVCC FAKE_CLANG FAKE_OS
 D=$S/bin/nvg-cuda-clang++; RES=$LL/lib/clang/19; fails=0; n=0
-run() { rm -f "$T/argv"; "$@" > "$T/out" 2> "$T/err"; rc=$?; }           # run COMMAND...: argv, out, err, rc
+run() { rm -f "$T/argv" "$T/runs" "$T/tools"; ( cd "$T/work" && "$@" ) > "$T/out" 2> "$T/err"; rc=$?; }   # run COMMAND...: argv, out, err, rc
 has() { grep -Fxq -- "$1" "$T/argv" 2>/dev/null; }                        # one whole argument
 seq_() {                                                                  # these whole arguments, one after another
   local -a a=(); local l i j; [ -e "$T/argv" ] || return 1
@@ -129,11 +139,30 @@ t "-gencode names each device architecture" eval 'has --cuda-gpu-arch=sm_80 && h
 t "and the list holds both" has -D__CUDA_ARCH_LIST__=800,900
 run "$D" -x cuda -c k.cu -o k.o --gpu-architecture=sm_80 --generate-code arch=compute_86,code=sm_86 --generate-code=arch=compute_89,code=sm_89
 t "the long spellings of both" has -D__CUDA_ARCH_LIST__=800,860,890
+run "$D" -x cuda -c k.cu -o k.o -gencode arch=compute_80,code=sm_86 -gencode "arch=compute_80,code=[sm_89,compute_80]"
+t "-gencode: the image is for what code= names, not for the PTX it would have come from; the list is in order, as nvcc's" has -D__CUDA_ARCH_LIST__=800,860,890
+run "$D" -x cuda -c k.cu -o k.o -gencode arch=compute_80 -gencode arch=compute_90,code=sm_90
+t "or the PTX, when there is no code=" has -D__CUDA_ARCH_LIST__=800,900
+run "$D" -x cuda -c k.cu -o k.o -arch=compute_80 -code=sm_86,sm_89
+t "-code the same, with -arch" has -D__CUDA_ARCH_LIST__=860,890
+run "$D" -x cuda -c k.cu -o k.o --gpu-architecture compute_80 --gpu-code sm_86
+t "in their long spellings" has -D__CUDA_ARCH_LIST__=860
+# NVIDIA's compiler of this driver writes nothing older than sm_75 (the driver itself drives no older card)
+run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_50 --cuda-gpu-arch=sm_61 --cuda-gpu-arch=sm_70 --cuda-gpu-arch=sm_80
+t "architectures of cards this driver no longer drives become the oldest it does, once" has -D__CUDA_ARCH_LIST__=750,800
+t "and it says so" grep -q 'sm_50.*sm_75' "$T/err"
+run "$D" -x cuda -c k.cu -o k.o -gencode arch=compute_52,code=sm_52 -Wno-deprecated-gpu-targets
+t "unless told not to, as nvcc" eval 'has -D__CUDA_ARCH_LIST__=750 && [ ! -s "$T/err" ]'
+t "in words CMake does not take for an option the compiler lacks" no grep -Eiq 'unrecogni|unknown|unsupported|not supported|invalid|ignor|warning: option' "$T/err"
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=all-major
+t "all-major: the oldest and each generation" has -D__CUDA_ARCH_LIST__=750,800,900,1000,1100,1200
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=all
+t "all: every architecture both compilers write" has -D__CUDA_ARCH_LIST__=750,800,860,870,880,890,900,1000,1030,1100,1200,1210
 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120 --cuda-gpu-arch=sm_121 --cuda-gpu-arch=sm_90 --cuda-gpu-arch=sm_90a
 t "architectures that end up the same are compiled once" eval '[ "$(grep -c -- --cuda-gpu-arch= "$T/argv")" = 1 ] && has -D__CUDA_ARCH_LIST__=900'
 run "$D" -x cuda -arch x86_64 -c k.cu -o k.o
 t "-arch x86_64 stays the Mach-O architecture" seq_ -arch x86_64
-t "with no device architecture given it is sm_90" eval 'has --cuda-gpu-arch=sm_90 && has -D__CUDA_ARCH_LIST__=900'
+t "with no device architecture given it is the oldest NVIDIA's compiler writes, as with nvcc: every card this driver drives runs it" eval 'has --cuda-gpu-arch=sm_75 && has -D__CUDA_ARCH_LIST__=750'
 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_120
 t "an architecture this clang cannot write becomes its newest" eval 'has --cuda-gpu-arch=sm_90 && no has --cuda-gpu-arch=sm_120 && has -D__CUDA_ARCH_LIST__=900'
 t "and it says so" grep -q 'sm_120.*sm_90' "$T/err"
@@ -143,12 +172,23 @@ FAKE_CLANG=20 run "$D" -x cuda -c k.cu -o k.o -arch=sm_120a
 t "and so is its variant with the features only that architecture has (sm_120a)" eval 'has --cuda-gpu-arch=sm_120a && no has --cuda-gpu-arch=sm_120 && has -D__CUDA_ARCH_LIST__=1200'
 run "$D" -x cuda -c k.cu -o k.o -arch=sm_120a
 t "which a clang that cannot write it replaces by its newest, saying so" eval 'has --cuda-gpu-arch=sm_90 && grep -q "sm_120a.*sm_90" "$T/err"'
+newer() { has --no-cuda-version-check && has --cuda-feature=+ptx90; }
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=sm_110
+t "an architecture NVIDIA's compiler of this driver writes and the toolkit's version does not know yet: clang is told to write it all the same, in the first PTX that has it" eval 'has --cuda-gpu-arch=sm_110 && newer && has -D__CUDA_ARCH_LIST__=1100 && [ ! -s "$T/err" ]'
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=sm_120a
+t "only then" eval 'has --cuda-gpu-arch=sm_120a && no newer'
+run "$D" -x cuda -c k.cu -o k.o -arch=sm_110
+t "and not with a clang that cannot write it" eval 'has --cuda-gpu-arch=sm_90 && no newer && grep -q "sm_110.*sm_90" "$T/err"'
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -arch=sm_107
+t "one of NVIDIA's that no clang knows becomes the one before it" eval 'has --cuda-gpu-arch=sm_103 && grep -q "sm_107.*sm_103" "$T/err"'
+FAKE_CLANG=23 run "$S/bin/nvcc" -forward-unknown-to-host-compiler -t 4 $(for a in 75 80 86 87 89 90 90a 100 103 110 120 121; do printf ' --generate-code=arch=compute_%s,code=[compute_%s]' $a $a; done) -x cu -c k.cu -o k.o
+t "the list Ollama compiles for when none is named" eval '[ $rc = 0 ] && has -D__CUDA_ARCH_LIST__=750,800,860,870,890,900,1000,1030,1100,1200,1210 && [ "$(grep -c -- --cuda-gpu-arch= "$T/argv")" = 11 ] && [ ! -s "$T/err" ]'
 run "$D" -x cuda -c k.cu -o k.o
 t "clang's first CUDA pipeline, not the new offloading driver: that one links device code with nvlink, which does not exist here, and leaves the PTX out" has --no-offload-new-driver
 run "$D" -x cuda -c k.cu -o k.o --cuda-gpu-arch=sm_90 --no-cuda-include-ptx=sm_90
 t "CMake's NN-real does not take the PTX out: a card newer than what clang writes runs only that" eval 'has --cuda-gpu-arch=sm_90 && no grep -q -- no-cuda-include-ptx "$T/argv"'
 NVG_CUDA_ARCH=sm_80 run "$D" -x cuda -c k.cu -o k.o
-t "NVG_CUDA_ARCH is the architecture when none is given" eval 'has --cuda-gpu-arch=sm_80 && no has --cuda-gpu-arch=sm_90'
+t "NVG_CUDA_ARCH is the architecture when none is given" eval 'has --cuda-gpu-arch=sm_80 && no has --cuda-gpu-arch=sm_75'
 
 run "$D" -x cuda -c k.cu -o k.o -Xcompiler=-fPIC,-Wall -Xcompiler -Wextra --std c++17 -ccbin /usr/bin/g++
 t "-Xcompiler options go to the compiler" eval 'has -fPIC && has -Wall && has -Wextra && no has -Xcompiler'
@@ -162,10 +202,105 @@ run "$D" -x cuda -c k.cu -o k.o -lineinfo --generate-line-info -compress-mode=si
   --threads 4 --threads=2 -rdc=false --relocatable-device-code=false -expt-extended-lambda --expt-extended-lambda -expt-relaxed-constexpr \
   --Wno-deprecated-gpu-targets -ccbin=/usr/bin/g++ --compiler-bindir /usr/bin/g++ --compiler-bindir=/usr/bin/g++
 t "nvcc's options about its own messages, host compiler, threads and image change nothing" cmp -s "$T/argv" "$T/plain"
+# Every option of nvcc 12.9 (nvcc --help) that is about its own work: its phases, its host compiler, its threads, its
+# messages, its image. Each spelling, with its value joined and apart: nothing reaches clang, and the value is not
+# taken for a file
+same() { cmp -s "$T/argv" "$T/plain" || { echo "     (given: $o)"; return 1; }; }
+for o in --allow-unsupported-compiler -objtemp --objdir-as-tempdir -use-local-env --force-cl-env-setup -noprof --dont-use-profile -nodlink \
+    --no-device-link -nohdinitlist --no-host-device-initializer-list -nohdmoveforward --no-align-double -src-in-ptx --source-in-ptx --restrict \
+    -extra-device-vectorization -keep-device-functions -ewp --extensible-whole-program -no-compress --no-compress -astoolspatch -reloc-ptx \
+    -err-no --display-error-number -no-err-no -aug-hls -forward-unknown-to-host-compiler --forward-unknown-to-host-linker -forward-unknown-opts \
+    -dlto --dlink-time-opt -lto -gen-opt-lto -Wdefault-stream-launch --Wmissing-launch-bounds -Wext-lambda-captures-this -link --link -dw --device-w; do
+  run "$D" -x cuda -c k.cu -o k.o $o
+  t "nvcc's $o changes nothing for clang" same
+done
+for o in threads split-compile split-compile-extended arbin archiver-binary cudadevrt ldir libdevice-directory target-dir target-directory \
+    Xnvlink nvlink-options Xarchive archive-options Xcudafe Xcicc static-global-template-stub device-entity-has-hidden-visibility Ofc Ofast-compile dopt \
+    opt-info optimization-info diag-error diag-suppress diag-warn hls host-linker-script brief-diag brief-diagnostics jtd jump-table-density \
+    device-stack-protector qpp-config compress-mode time run-args idp input-drive-prefix ddp dp drive-prefix fdevice-time-trace \
+    keep-dir ccbin compiler-bindir relocatable-device-code=false rdc=false; do
+  case $o in *=*) forms="-$o --$o" ;; *) forms="-$o=v.cu --$o=v.cu -$o#v.cu --$o#v.cu" ;; esac
+  for o in $forms; do run "$D" -x cuda -c k.cu -o k.o ${o/\#/ }; t "nvcc's $o changes nothing for clang, and its value is not a file" same; done
+done
+for o in "-rdc false" "--relocatable-device-code false" "-t 4" "-t4" "-t=4" "-e k" "--entries=k,j"; do
+  NVG_CUDA_AS_NVCC=1 run "$D" -x cuda -c k.cu -o k.o $o; t "nvcc's $o changes nothing for clang" same
+done
+run "$D" -x cuda -c k.cu -o k.o -maxrregcount=32 --maxrregcount 24
+t "-maxrregcount is the assembler's" eval 'seq_ -Xcuda-ptxas --maxrregcount=32 && seq_ -Xcuda-ptxas --maxrregcount=24'
+run "$D" -x cuda -c k.cu -o k.o -Xptxas -v,--opt-level=2 --ptxas-options=-w
+t "-Xptxas options go to the assembler" eval 'seq_ -Xcuda-ptxas -v && seq_ -Xcuda-ptxas --opt-level=2 && seq_ -Xcuda-ptxas -w && no has -Xptxas'
+run "$D" -x cuda -c k.cu -o k.o -res-usage
+t "-res-usage asks the assembler for its report" seq_ -Xcuda-ptxas --verbose
+run "$D" -x cuda -c k.cu -o k.o -default-stream=per-thread
+t "-default-stream=per-thread: the toolkit's macro and clang's launches" eval 'has -DCUDA_API_PER_THREAD_DEFAULT_STREAM=1 && seq_ -Xclang -fgpu-default-stream=per-thread'
+run "$D" -x cuda -c k.cu -o k.o -DCUDA_API_PER_THREAD_DEFAULT_STREAM
+t "and the macro alone, which nvcc takes for the same" seq_ -Xclang -fgpu-default-stream=per-thread
+run "$D" -c k.cpp -o k.o -DCUDA_API_PER_THREAD_DEFAULT_STREAM
+t "and a file that is not CUDA keeps the macro alone" eval 'has -DCUDA_API_PER_THREAD_DEFAULT_STREAM && no has -fgpu-default-stream=per-thread'
+run "$D" -x cuda -c k.cu -o k.o --default-stream legacy
+t "--default-stream legacy is how it already is" same
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o; cp "$T/argv" "$T/plain23"
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -ftz=true
+t "-ftz=true flushes denormals, on the device, and nothing else" eval 'seq_ -Xarch_device -fcuda-flush-denormals-to-zero && no has -nvptx-prec-divf32=0 && seq_ -mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1'
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o --prec-div false
+t "--prec-div false: the fast division alone" eval 'seq_ -mllvm -nvptx-prec-divf32=1 && no has -fcuda-flush-denormals-to-zero && seq_ -mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1'
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -prec-sqrt=false
+t "-prec-sqrt=false: the fast square root alone" eval 'seq_ -mllvm -nvptx-prec-sqrtf32=0 && no has -nvvm-reflect-add=__CUDA_PREC_SQRT=1 && no has -nvptx-prec-divf32=1'
+FAKE_CLANG=23 run "$D" -x cuda -c k.cu -o k.o -ftz=false --prec-div=true -prec-sqrt true
+t "and with their other value, as without them" cmp -s "$T/argv" "$T/plain23"
+run "$D" -x cuda -c k.cu -o k.o -use_fast_math -ftz=false -prec-div=true -prec-sqrt=true
+t "next to -use_fast_math each keeps what it says" eval 'no has -fcuda-flush-denormals-to-zero && no grep -q "nvptx-prec-divf32\|nvptx-prec-sqrtf32" "$T/argv" && seq_ -Xarch_device -fcuda-approx-transcendentals'
+run "$D" -x cuda --compile k.cu --output-file=k.o --include-path=/a,/b --define-macro X=1,Y --undefine-macro=Z --system-include /s --pre-include p.h --optimize 3 -m 64
+t "the long spellings of the options every compiler has" eval 'has -c && seq_ -o k.o && has -I/a && has -I/b && has -DX=1 && has -DY && has -UZ && seq_ -isystem /s && seq_ -include p.h && has -O3 && has -m64 && no grep -q -- "^--\(comp\|out\|incl\|def\|undef\|sys\|pre\|opt\)" "$T/argv"'
+run "$D" k.o --library-path=/l1,/l2 --library cublas,cufft --output-file prog
+t "and of the linker's" eval 'has -L/l1 && has -L/l2 && has -lcublas && has -lcufft && seq_ -o prog'
+run "$D" -x cuda -c k.cu -o k.o -O 2 -std c++20 --machine=64 --no-exceptions -ftemplate-depth 512 --ftemplate-backtrace-limit=0 --disable-warnings -frandom-seed x
+t "values apart where clang wants them joined" eval 'has -O2 && has -std=c++20 && has -m64 && has -fno-exceptions && has -ftemplate-depth=512 && has -ftemplate-backtrace-limit=0 && has -w && has -frandom-seed=x'
+run "$D" -x cuda k.cu -o k.o --dryrun -c
+t "--dryrun shows the steps and runs none" has -###
+run "$D" -x cuda -c k.cu -o k.o --keep --keep-dir /tmp/x
+t "--keep leaves the intermediate files, where clang does" eval 'has -save-temps && no grep -q "keep\|/tmp/x" "$T/argv"'
+run "$D" -x cuda -fdevice-syntax-only k.cu
+t "-fdevice-syntax-only looks at the device code and links nothing" eval 'has -fsyntax-only && has --cuda-device-only && no grep -q -- "^-L" "$T/argv"'
+printf '%s\n' '-DFROM_FILE="a b" -I/of' "'-DQ=c d'" > "$T/opts"
+run "$D" -x cuda -c k.cu -o k.o -optf "$T/opts"
+t "-optf: the options in a file, with their quotes" eval 'has "-DFROM_FILE=a b" && has -I/of && has "-DQ=c d" && no has "$T/opts"'
+run "$D" -x cuda -c k.cu -o k.o --options-file="$T/opts" -DLAST
+t "and what follows is still read" eval 'has -I/of && has -DLAST'
+for f in -cuda -ltoir -optix-ir --optix-ir -run; do
+  NVG_CUDA_AS_NVCC=1 run "$D" $f k.cu
+  t "$f, which clang cannot do, is refused by name and nothing is compiled" eval '[ "$rc" = 2 ] && grep -q -- "$f" "$T/err" && [ ! -e "$T/argv" ]'
+done
+
+# what nvcc makes with the device code alone
+NV() { NVG_CUDA_AS_NVCC=1 run "$D" "$@"; }
+NV -ptx -arch=sm_80 dir/k.cu
+t "-ptx writes k.ptx here, for one architecture, and links nothing" eval 'has --cuda-device-only && has -S && seq_ -o k.ptx && has --cuda-gpu-arch=sm_80 && no grep -q -- "^-L\|^-l" "$T/argv"'
+NV --ptx k.cu --output-file out.ptx
+t "or where it is told" eval 'seq_ -o out.ptx && has --cuda-gpu-arch=sm_75'
+NV -cubin -arch=sm_90 k.cu
+t "-cubin writes k.cubin" eval 'has --cuda-device-only && has -c && seq_ -o k.cubin'
+NV -cubin -arch=sm_80 -code=sm_80,sm_90 k.cu
+t "-ptx and -cubin are for one architecture, as with nvcc" eval '[ "$rc" = 2 ] && [ ! -e "$T/argv" ]'
+NV -cubin -arch=sm_90 k.ptx -o a.cubin
+t "-cubin of PTX is the assembler's work" eval '[ "$rc" = 0 ] && [ ! -e "$T/argv" ] && grep -Fxq "ptxas -m64 --gpu-name=sm_90 -o a.cubin k.ptx" "$T/tools"'
+NV -fatbin -gencode arch=compute_80,code=sm_80 -gencode arch=compute_90,code=sm_90 k.cu
+t "-fatbin packs the PTX and the code of each architecture in k.fatbin" eval '[ "$(grep -c -- "--cuda-device-only" "$T/runs")" = 4 ] && [ "$(grep -c "^fatbinary .*--create k.fatbin .*kind=ptx,sm=80.*kind=elf,sm=80.*kind=ptx,sm=90.*kind=elf,sm=90" "$T/tools")" = 1 ]'
+NV -c -odir objs k.cu
+t "-odir is where the object goes" seq_ -o objs/k.o
+printf '#!/bin/sh\necho "ar $*" >> "%s/tools"\n' "$T" > "$T/bin/ar"; chmod +x "$T/bin/ar"
+NV -lib k.cu j.cpp z.o -o libk.a
+t "-lib compiles what needs it and makes a library of all" eval '[ "$(grep -c -- "-c [kj]\.c" "$T/runs")" = 2 ] && grep -q "^ar rcs libk.a .*k.o .*j.o z.o$" "$T/tools"'
+FAKE_FAIL=1 NV -lib k.cu -o libk.a
+t "and not when a file does not compile" eval '[ "$rc" != 0 ] && no grep -q "^ar" "$T/tools"'
+rm -f "$T/bin/ar"
+
 run "$D" -x cuda -c k.cu -o k.o -Werror all-warnings
 t "nvcc's -Werror names a kind of warning, clang's does not" eval 'has -Werror && no has all-warnings'
 run "$D" -x cuda -c k.cu -o k.o -Werror -O2
 t "clang's own -Werror takes nothing with it" eval 'has -Werror && has -O2'
+run "$D" -x cuda -c k.cu -o k.o -Werror cross-execution-space-call,reorder
+t "and one kind of warning is not all of them" eval 'has -Werror=reorder && no has -Werror && no grep -q cross "$T/argv"'
 run "$D" -x cuda -c k.cu -o k.o -Xcompiler "-Wall -Wextra" --compiler-options=-fPIC
 t "-Xcompiler options joined in one argument, as CMake projects pass them" eval 'has -Wall && has -Wextra && has -fPIC'
 run "$D" k.o -o prog -Xlinker -rpath,/x --linker-options=-dead_strip
@@ -173,7 +308,11 @@ t "-Xlinker options go to the linker" eval 'has -Wl,-rpath,/x && has -Wl,-dead_s
 run "$D" -x cuda -c k.cu -o k.o -G
 t "-G is debug information for the device code" eval 'has -g && has --cuda-noopt-device-debug && no has -G'
 run "$D" -x cuda -c k.cu -o k.o -arch=native
-t "-arch=native is the default architecture" eval 'has --cuda-gpu-arch=sm_90 && no grep -q native "$T/argv"'
+t "-arch=native is what the card says it is" eval 'has --cuda-gpu-arch=sm_90 && no grep -q native "$T/argv"'
+FAKE_CLANG=23 FAKE_CARD=120 run "$D" -x cuda -c k.cu -o k.o -arch=native
+t "whatever it is" eval 'has --cuda-gpu-arch=sm_120 && [ ! -s "$T/err" ]'
+FAKE_CARD= run "$D" -x cuda -c k.cu -o k.o -arch=native
+t "and with no card that answers, the default one, saying so, as nvcc" eval '[ "$rc" = 0 ] && has --cuda-gpu-arch=sm_75 && grep -q "native" "$T/err"'
 run "$D" -x cuda -c k.cu -o k.o -gencode "arch=compute_80,code=[sm_80,compute_80]"
 t "-gencode with a list of code targets" eval 'has --cuda-gpu-arch=sm_80 && has -D__CUDA_ARCH_LIST__=800'
 run "$D" .c -Xcompiler --version
@@ -194,6 +333,7 @@ t "macOS: the SDK" seq_ -isysroot "$SDK"
 t "macOS: CUDA's version, not the SDK's, picks the launch ABI" seq_ -Xclang -target-sdk-version=12.5
 t "macOS: the clang < 21 fix is included" seq_ -include "$S/nvg-compat/nvg_cuda_clang_fix.h"
 t "macOS: libc++ is allowed and the toolkit's version is not warned about" eval 'has -D_ALLOW_UNSUPPORTED_LIBCPP && has -Wno-unknown-cuda-version'
+t "a loop the optimizer could not unroll is not a warning, as with nvcc (it would be an error with -Werror)" has -Wno-pass-failed
 t "compiling adds nothing for the linker" no grep -q -- '-Wl,\|^-L' "$T/argv"
 
 run "$D" -x cuda -c k.cu -o k.o "--cuda-path=/elsewhere" -isysroot /my/sdk -D__CUDA_ARCH_LIST__=700
@@ -208,6 +348,21 @@ for f in -S -E -fsyntax-only -M -MM; do
   t "$f produces nothing to link, so nothing is added for the linker" no grep -q -- '-Wl,\|^-L' "$T/argv"
 done
 
+# clang puts the device image next to the pointer to it, and Apple's ld crashes when the image passes 256 MB: once the
+# object is written the image goes to a segment of its own, so that any compiler can link it
+moved() { cat "$T/tools" 2>/dev/null; }
+run "$D" -x cuda -c k.cu -o out/k.o
+t "macOS: the device image of an object goes to a segment of its own" [ "$(moved)" = "nvg-fatbin-segment out/k.o" ]
+run "$D" -c dir/k.cu
+t "with the name the object gets when none is given" [ "$(moved)" = "nvg-fatbin-segment k.o" ]
+FAKE_FAIL=1 run "$D" -x cuda -c k.cu -o k.o
+t "a compile that fails says so and goes no further" eval '[ "$rc" = 7 ] && [ -z "$(moved)" ]'
+for o in "-c main.cpp" "-x cuda -S k.cu" "-x cuda -c k.cu -###" "-x cuda -c k.cu --cuda-device-only" "-x cuda -c k.cu --cuda-host-only" "k.o -o prog"; do
+  run "$D" $o; t "nothing else is touched ($o)" [ -z "$(moved)" ]
+done
+FAKE_OS=Linux run "$D" -x cuda -c k.cu -o k.o
+t "nor on Linux" [ -z "$(moved)" ]
+
 run "$D" -c main.cpp -o main.o
 t "a C++ file is compiled without CUDA options" no grep -q 'cuda\|offload' "$T/argv"
 t "macOS: but with the SDK and its libc++" eval 'seq_ -isysroot "$SDK" && seq_ -nostdinc++ -isystem "$SDK/usr/include/c++/v1"'
@@ -215,7 +370,7 @@ t "macOS: but with the SDK and its libc++" eval 'seq_ -isysroot "$SDK" && seq_ -
 run "$D" k.o main.o -o prog -lcublas
 t "linking: the tree's libraries" has "-L$S/lib"
 t "linking: the directory the libraries are really in is the rpath" has "-Wl,-rpath,$REAL"
-t "linking, macOS: no chained fixups (Apple's ld fails on CUDA objects) and the SDK" eval 'has -Wl,-no_fixup_chains && seq_ -isysroot "$SDK"'
+t "linking, macOS: the device image in a segment of its own, and the SDK" eval 'has -Wl,-rename_section,__NV_CUDA,__nv_fatbin,__NV_FATBIN,__nv_fatbin && no has -Wl,-no_fixup_chains && seq_ -isysroot "$SDK"'
 t "linking adds nothing for the compiler" no grep -q 'cuda-path\|nostdinc\|-include\|offload' "$T/argv"
 # CMake 4 and later, with clang 20 and later, ask for the device link of the new offloading driver on every CUDA link
 # line; there is none to do here (each object already carries its device code) and nothing that could do it
@@ -223,31 +378,77 @@ run "$D" --offload-link k.o main.o -o prog -lcublas
 t "linking: the new driver's device link CMake 4 asks for is left out, and the link goes on" eval 'no grep -q offload "$T/argv" && has k.o && has -lcublas && has "-L$S/lib"'
 run "$D" -shared --offload-link -Wl,-install_name,@rpath/libk.dylib -o libk.dylib k.o
 t "linking a library: the same" eval 'no grep -q offload "$T/argv" && has -shared && has k.o'
-run "$D" k.o -o prog "-Wl,-rpath,$REAL" -Wl,-no_fixup_chains
+run "$D" k.o -o prog "-Wl,-rpath,$REAL"
 t "linking: an rpath already there is not repeated" [ "$(grep -Fxc -- "-Wl,-rpath,$REAL" "$T/argv")" = 1 ]
-t "linking: nor the fixups option" [ "$(grep -Fxc -- -Wl,-no_fixup_chains "$T/argv")" = 1 ]
 run "$D" k.o -o prog
 t "linking as clang: the runtime is the build system's to name" no has -lcudart
+# a library with no name of its own is recorded by the path it was written to in whatever links it: CMake gives CUDA
+# libraries none on macOS
+run "$D" -shared k.o -o out/libk.1.dylib
+t "linking a library, macOS: its name, if none was given, is the one a program finds it by" has -Wl,-install_name,@rpath/libk.1.dylib
+for o in "-install_name @rpath/x.dylib" "-Wl,-install_name,@rpath/x.dylib" "-Xlinker -install_name,@rpath/x.dylib" "-Wl,-dylib_install_name,x.dylib"; do
+  run "$D" -dynamiclib k.o -o libk.dylib $o
+  t "and one that was given stays the only one ($o)" no has -Wl,-install_name,@rpath/libk.dylib
+done
+run "$D" -bundle k.o -o k.so
+t "a plug-in has no such name" no grep -q install_name "$T/argv"
+FAKE_OS=Linux run "$D" -shared k.o -o libk.so
+t "nor a library on Linux" no grep -q install_name "$T/argv"
+# a tree that is the system's CUDA (/usr/local/cuda): its libraries say where they are, and nothing else has to
+echo /usr/local > "$S/nvg-prefix"
+run "$D" k.o -o prog
+t "linking with the installed tree: no rpath, the libraries carry their place" eval 'has "-L$S/lib" && no grep -q rpath "$T/argv"'
+rm "$S/nvg-prefix"
 
 FAKE_OS=Linux run "$D" -x cuda -c k.cu -o k.o
-t "Linux: the tree and the architecture, none of the macOS options" eval 'has "--cuda-path=$S" && has --cuda-gpu-arch=sm_90 && no grep -q "isysroot\|nostdinc\|target-sdk-version\|UNSUPPORTED_LIBCPP" "$T/argv"'
+t "Linux: the tree and the architecture, none of the macOS options" eval 'has "--cuda-path=$S" && has --cuda-gpu-arch=sm_75 && no grep -q "isysroot\|nostdinc\|target-sdk-version\|UNSUPPORTED_LIBCPP" "$T/argv"'
 FAKE_OS=Linux run "$D" k.o -o prog
-t "Linux: no Mach-O linker option" eval 'has "-L$S/lib" && no has -Wl,-no_fixup_chains'
+t "Linux: no Mach-O linker option" eval 'has "-L$S/lib" && no grep -q rename_section "$T/argv"'
 
 run "$D" --version
 t "asking clang its version adds nothing" [ "$(cat "$T/argv" 2>/dev/null)" = --version ]
 
 N=$S/bin/nvcc
 run "$N" -v __cmake_determine_cuda
-t "nvcc -v says where the tree is, as CMake reads it" eval '[ "$rc" = 0 ] && grep -Fxq "#\$ TOP=$S" "$T/out" && [ ! -e "$T/argv" ]'
+t "nvcc -v says where the tree is, as CMake reads it" eval '[ "$rc" = 0 ] && grep -Fxq "#\$ TOP=$S" "$T/out" && [ ! -e "$T/runs" ]'
+t "and nothing else: CMake takes it for clang, which is what it is" no grep -q "Cuda compiler driver" "$T/out"
 run "$N" --version
-t "nvcc --version names the CUDA release" grep -q 'release 12\.9' "$T/out"
+t "nvcc --version names the CUDA release" grep -q 'release 12\.9, V12\.9\.' "$T/out"
+t "the compiler that does the work, which is what CMake goes by, and what follows the last V is the version, as Meson reads it" eval \
+  'grep -q "clang version 19\.1\.7" "$T/out" && no grep -q "Cuda compiler driver" "$T/out" && case "$(tr "\n" " " < "$T/out")" in *V12.9.79*V*) false ;; *V12.9.79*) ;; *) false ;; esac'
+# where build systems look: a link in the system's folders, to a tree that is itself behind a link
+mkdir -p "$T/usr/bin"; ln -s "$S" "$T/usr/cuda"; ln -s ../cuda/bin/nvcc "$T/usr/bin/nvcc"
+run "$T/usr/bin/nvcc" -v __cmake_determine_cuda
+t "through a link, the toolkit is where the link says" grep -Fxq "#\$ TOP=$T/usr/cuda" "$T/out"
+run "$T/usr/bin/nvcc" -c k.cu -o k.o
+t "and it compiles with it" eval 'has k.cu && has "--cuda-path=$T/usr/cuda"'
+rm "$T/usr/bin/nvcc"; ln -s "$T/usr/cuda/bin/nvcc" "$T/usr/bin/nvcc"
+run "$T/usr/bin/nvcc" -v __cmake_determine_cuda
+t "the same when it names it whole" grep -Fxq "#\$ TOP=$T/usr/cuda" "$T/out"
+run "$N" --help
+t "nvcc --help names its options, which some build systems look for" eval '[ "$rc" = 0 ] && grep -q -- "-compress-mode" "$T/out" && [ ! -e "$T/argv" ]'
+run "$N" --list-gpu-arch
+t "nvcc --list-gpu-arch" eval 'grep -Fxq compute_75 "$T/out" && grep -Fxq compute_120 "$T/out" && no grep -q compute_70 "$T/out"'
+run "$N" -code-ls
+t "nvcc -code-ls" grep -Fxq sm_90 "$T/out"
+NVCC_PREPEND_FLAGS="-O1 -DP" NVCC_APPEND_FLAGS="-DA" run "$N" -c k.cu -o k.o -DM
+t "nvcc's own environment: options before and after the ones given" eval 'has -O1 && has -DP && has -DM && has -DA'
+run "$N" -c h.cpp -o h.o
+t "nvcc's host compiler finds the toolkit's headers in a C++ file" seq_ -isystem "$S/include"
+run "$N" -c h.c -o h.o
+t "and takes a C file for C" seq_ -x c h.c -x none
+run "$N" -I=/a -L=/b -l=c -DX=f\\,g -c k.cu -o=k.o
+t "nvcc's = after a letter, and its way of writing a comma" eval 'has -I/a && has -L/b && has -lc && has -DX=f,g && seq_ -o k.o'
 run "$N" -v -c k.cu -o k.o
 t "nvcc -v with something to compile is a verbose compile" eval 'has k.cu && has -v'
 run "$N" -O3 -arch=sm_80 -use_fast_math -c k.cu -o k.o
 t "nvcc compiles through the driver" eval 'has --cuda-gpu-arch=sm_80 && has -fcuda-flush-denormals-to-zero && has k.cu && has -O3'
 run "$N" k.o -o prog
 t "nvcc links the CUDA runtime itself" has -lcudart
+run "$N" k.o -o prog -lcudart_static -ldl
+t "once: a build system that names it, whichever it names, is enough" no has -lcudart
+run "$N" k.o -o prog -cudart=none
+t "and not when told not to" no grep -q "^-lcudart" "$T/argv"
 run "$N" k.cu -o prog
 t "nvcc compiling and linking in one step: the first CUDA pipeline too" eval 'has --no-offload-new-driver && has -lcudart'
 mkdir -p "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin"; printf '#!/bin/sh\necho setup-clang > "%s/argv"\n' "$T" > "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin/clang++"; chmod +x "$T/cuda-build/LLVM-19.1.7-macOS-X64/bin/clang++"

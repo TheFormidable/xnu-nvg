@@ -43,11 +43,18 @@ out=$(FAKE_KADD=Otro.kext comp); chk "rechaza sin Lilu" "falta Lilu"
 # CUDA, part of every install: the same commands as the engine packages, as the user, pinned to the package's commit
 C=$T/cu; mkdir -p "$C/pkg" "$C/home"; echo abc123 > "$C/pkg/COMMIT"
 mk xcrun 'exit ${FAKE_NOCLT:-0}'; mk xcode-select 'echo CLT'; mk df 'printf "h\nd 1 1 ${FAKE_FREE:-100}\n"'
-mk git 'echo "git $*" >> '"$C"'/log; case "$1 $2" in "init -q") mkdir -p "$3/.git" "$3/tools"; printf "#!/bin/sh\necho setup \$* \$NVG_TOOLKIT_NO_EXTRAS >> '"$C"'/log\n" > "$3/tools/xnvg-cuda"; chmod +x "$3/tools/xnvg-cuda";; esac'
-cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/home/.xnvg-licencias" "$C/log"; PATH=$F:/usr/bin:/bin XNVG_LIBDIR=$C/lib X=$C/pkg H=$C/home S=$C/state XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; f=$(sed -n "/^cuda() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p;/^LIBL=/p;/^CUDA_LIBS=/p;/^enlazar_cuda() {/,/^}/p" "$0" | sed "s#home=\$(eval echo \"~\$CU\")#home=\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#"); eval "$f"; cuda' "$X/tools/xnvg" 2>&1; }
-out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup completo, con extras" "^setup setup *$"
-E=$C/enl; mkdir -p "$E/xnu-nvg/build" "$E/lib"; : > "$E/xnu-nvg/build/libcuda.dylib"; ln -s /otro/libz.dylib "$E/lib/libz.so.1"
-XNVG_LIBDIR=$E/lib bash -c 'f=$(sed -n "/^LIBL=/p;/^CUDA_LIBS=/p;/^enlazar_cuda() {/,/^}/p;/^desenlazar_cuda() {/,/^}/p" "$0"); eval "$f"; enlazar_cuda "$1" && [ -L "$LIBL/libcuda.so.1" ] && desenlazar_cuda && [ ! -L "$LIBL/libcuda.so.1" ] && [ -L "$LIBL/libz.so.1" ]' "$X/tools/xnvg" "$E/xnu-nvg/build" && echo "PASS cuda: enlaza y quita solo lo suyo" || { echo "FAIL cuda: enlaces"; fail=1; }
+mkdir -p "$C/pkg/tools"; for p in xnvg-cuda cuda-sistema.sh; do printf '#!/bin/sh\necho "%s $*" >> %s/log\n[ "%s $1" != "${FALLA:-}" ]\n' "$p" "$C" "$p" > "$C/pkg/tools/$p"; chmod +x "$C/pkg/tools/$p"; done
+mk git 'echo "git $*" >> '"$C"'/log; case "$1 $2" in "init -q") mkdir -p "$3/.git" "$3/tools"; cp '"$C"'/pkg/tools/* "$3/tools/";; esac'
+cu() { rm -rf "$C/home/xnu-nvg-motores" "$C/home/.xnvg-licencias" "$C/log"; cuq "$@"; }
+cuq() { PATH=$F:/usr/bin:/bin X=$C/pkg H=$C/home S=$C/state ST=$C/instalado XNVG_ACEPTO=${ACEPTO-si} bash -c 'id() { echo me; }; como_usuario() { "$@"; }; persona() { echo me; }; f=$(sed -n "/^cuda() {/,/^}/p;/^cuda_fuera() {/,/^}/p;/^acepta() {/,/^}/p;/^licencias() /,/^}/p" "$0" | sed "s#\$(eval echo \"~\$CU\")#\$H#;s#h=\$(eval echo \"~\${SUDO_USER:-\$(id -un)}\")#h=\$H#"); eval "$f"; "$@"' "$X/tools/xnvg" "${@:-cuda}" 2>&1; }
+out=$(cu; cat "$C/log"); chk "cuda: baja la versión del paquete" "fetch -q --depth 1 origin abc123"; chk "cuda: ejecuta setup completo, con extras" "^xnvg-cuda setup$"
+R=$C/home/xnu-nvg-motores/xnu-nvg
+out=$(grep -v '^git' "$C/log" | tr '\n' ';'); chk "cuda: la prepara, la pone a la vista de cualquier programa y da a cada librería su sitio, en ese orden" "^xnvg-cuda setup;cuda-sistema.sh poner $R/vendor-local/cuda-sdk;xnvg-cuda instalar;$"
+out=$(FALLA="xnvg-cuda setup" cu; echo "rc=$?"; cat "$C/log"); chk "cuda: si no se prepara, falla" "^rc=1$"; if grep -q sistema "$C/log"; then echo "FAIL cuda: puso los enlaces sin prepararla"; fail=1; else echo "PASS cuda: y no pone nada"; fi
+out=$(FALLA="cuda-sistema.sh poner" cu; echo "rc=$?"; cat "$C/log"); chk "cuda: con otro CUDA en su sitio, falla y lo dice el resumen" "^rc=1$"
+cu > /dev/null; mkdir -p "$R/vendor-local/cuda-sdk"; echo /usr/local > "$R/vendor-local/cuda-sdk/nvg-prefix"; rm "$C/log"
+out=$(cuq cuda_fuera volver; cat "$C/log" | tr '\n' ';'); chk "cuda: la vuelta atrás quita los enlaces y deja el árbol como estaba" "^cuda-sistema.sh volver;xnvg-cuda desinstalar;$"
+rm -rf "$R" "$C/log"; out=$(cuq cuda_fuera quitar; echo "rc=$?"; cat "$C/log"); chk "cuda: quitar, sin el árbol" "^cuda-sistema.sh quitar$"; chk "cuda: y sin error" "^rc=0$"
 out=$(FAKE_NOCLT=1 cu); chk "cuda: sin Command Line Tools avisa" "faltan las Command Line Tools"
 out=$(FAKE_FREE=3 cu); chk "cuda: sin disco avisa" "hacen falta 20 GB"
 out=$(ACEPTO= cu </dev/null); chk "licencias: sin aceptar no se baja nada" "Faltan por aceptar"

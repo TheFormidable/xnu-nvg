@@ -2,120 +2,314 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # nvg-cuda-clang++: the CUDA compiler of this toolkit tree. NVIDIA ships no nvcc for macOS, so CUDA is compiled by
 # LLVM's clang (-x cuda). This is that clang with what it needs to work against the tree, so that a build system only
-# has to name this file as its CUDA compiler (CMAKE_CUDA_COMPILER, CUDACXX); bin/nvcc runs it for nvcc command lines.
-#   - Compiling CUDA: the tree as the CUDA installation, sm_90 when no architecture is named, and on macOS the SDK,
-#     its libc++ behind nvg-compat/math.h and clang's CUDA wrappers, and CUDA's version for the launch ABI. On every
-#     system, nvg-compat/nvg_cuda_clang_fix.h: the warp reductions of clang < 21, and the stop for __cluster_dims__,
-#     which clang leaves out of the device code. The reason for each is in docs/OTROS-MOTORES.md.
-#   - Linking: the tree's lib/, the directory its libraries are really in as rpath (they look for their runtime next
-#     to themselves) and, on macOS, no chained fixups (Apple's ld fails on objects that carry device code).
-#   - nvcc options clang does not know are translated. The ones that need nvlink, which does not exist here, are
-#     refused by name.
+# has to name this file as its CUDA compiler (CMAKE_CUDA_COMPILER, CUDACXX), or to find bin/nvcc, which runs it.
+#   - Compiling CUDA: the tree as the CUDA installation and, on macOS, the SDK, its libc++ behind nvg-compat/math.h and
+#     clang's CUDA wrappers, and CUDA's version for the launch ABI. On every system, nvg-compat/nvg_cuda_clang_fix.h:
+#     what clang lacks of CUDA. The reason for each is in docs/OTROS-MOTORES.md.
+#   - Device architectures: the oldest NVIDIA's compiler writes (sm_75) when none is named, as nvcc does, and in place
+#     of older ones; "native" is the card's.
+#   - Linking: the tree's lib/, where its libraries are (as rpath, unless they say it themselves: nvg-prefix) and, on
+#     macOS, the device image in a segment of its own and a name for a library that was given none.
+#   - nvcc's options: each one of nvcc 12.9 is translated, or left out when it is about nvcc's own work (its phases,
+#     messages, threads and host compiler). The ones clang or macOS has no equivalent for are refused by name.
+#   - What nvcc makes of the device code alone (-ptx, -cubin, -fatbin) and libraries (-lib).
 #   - Floating point as NVIDIA's compiler does it: -use_fast_math without reordering sums and with the same fast
 #     functions, the correctly rounded square root without it (from clang 21 on), and a multiply and an add joined
 #     into one operation (FMA) where NVIDIA's compiler joins them.
 # What the command line already chooses (--cuda-path, -isysroot, -nostdinc++, an rpath) is not chosen again.
 # Environment: NVG_CUDA_CLANG, the clang++ to run (one with the NVPTX target; Apple's has none). Without it, the one
 #              tools/xnvg-cuda setup chose for the tree (its llvm link), or downloaded next to it (../cuda-build/LLVM-*).
-#              NVG_CUDA_ARCH, the device architecture when the command line names none (sm_90).
-top=$(cd "$(dirname "$0")/.." && pwd); me=${0##*/}
+#              NVG_CUDA_ARCH, the device architecture when the command line names none (sm_75).
+#              As nvcc, NVCC_PREPEND_FLAGS and NVCC_APPEND_FLAGS, which nvcc has too.
+unset CDPATH; self=$0
+while [ -L "$self" ]; do l=$(readlink "$self"); case $l in /*) self=$l ;; *) self=$(dirname "$self")/$l ;; esac; done
+top=$(cd "$(dirname "$self")/.." && pwd); nvcc=${NVG_CUDA_AS_NVCC:-}; me=${0##*/}; [ -z "$nvcc" ] || me=nvcc
+say() { echo "$me: $*" >&2; }
+die() { say "$@"; exit 2; }
 clang=${NVG_CUDA_CLANG:-}
 [ -n "$clang" ] || [ ! -x "$top/llvm/bin/clang++" ] || clang=$top/llvm/bin/clang++
 if [ -z "$clang" ]; then for c in "$top"/../cuda-build/LLVM-*/bin/clang++; do [ -x "$c" ] && { clang=$c; break; }; done; fi
-[ -n "$clang" ] && [ -x "$clang" ] || { echo "$me: no clang++ with the NVPTX target (NVG_CUDA_CLANG, or the one tools/xnvg-cuda setup downloads)" >&2; exit 2; }
+[ -n "$clang" ] && [ -x "$clang" ] || die "no clang++ with the NVPTX target (NVG_CUDA_CLANG, or the one tools/xnvg-cuda setup downloads)"
 
-out=(); archs=(); cuda=0; src=0; inputs=0; nolink=0; sdk=; have_path=0; have_list=0; have_nostdinc=0; fast=0; clang_fast=0
-nofmad=0; own_fma=0; debug=0
-arch() {   # a device architecture as nvcc or clang names it; "native" and "all" mean the default here
+NV_ARCHS="75 80 86 87 88 89 90 100 103 107 110 120 121"   # what NVIDIA's PTX compiler of this driver writes; the first is the default
+where() { echo "#\$ TOP=$top"; echo "#\$ NVVMIR_LIBRARY_DIR=$top/nvvm/libdevice"; echo "#\$ CUDA_VERSION=12.9"; }
+about() {   # in the form build systems read: CMake looks for "clang version", others for the release and what follows the last V
+  echo "nvcc: the CUDA compiler of xnu-nvg for macOS: clang, and NVIDIA's own compiler for the device code"
+  "$clang" --version 2>/dev/null | sed -n 1p
+  echo "Cuda compilation tools, release 12.9, V12.9.79"
+}
+usage() {
+  cat <<'EOF'
+Usage: nvcc [options] <inputs>          (.cu, .c, .cc, .cxx, .cpp, .ptx, .o, .a, .dylib)
+
+nvcc 12.9's options, carried out by clang. NVIDIA's documentation of nvcc says what each one does; what is different:
+  Phases        -c -E -M -MM -MD -MMD -MF -MP -MT -ptx -cubin -fatbin -lib -shared (--compile, --ptx, --lib, ...)
+  Architectures -arch -code -gencode -arch=native -arch=all -arch=all-major; sm_75 by default and in place of older ones
+                (--list-gpu-arch and --list-gpu-code print them)
+  Device code   -use_fast_math -ftz -prec-div -prec-sqrt -fmad -G -maxrregcount -res-usage -default-stream -Xptxas
+  Files, flags  -o -odir -include -isystem -I -L -l -D -U -O -g -std -x -optf -Xcompiler -Xlinker -dryrun -keep -v
+  Always on     -extended-lambda -expt-relaxed-constexpr -forward-unknown-to-host-compiler -allow-unsupported-compiler
+  Left out      -ccbin -threads -split-compile -compress-mode -diag-suppress -lineinfo and the rest about nvcc itself
+  Not possible  -rdc=true -dc -dlink -ltoir (they need nvlink, which NVIDIA does not ship for macOS), -optix-ir,
+                -cuda, -run, -clean
+clang's own options are taken too.
+EOF
+}
+
+# --- the command line
+out=()                    # what clang will be given
+opts=()                   # the options as they came, for the steps that run this again for one file
+srcs=(); objs=()          # the sources and the objects and libraries among the inputs
+cuda=0; inputs=0          # CUDA is compiled; there is something to work on (without it, it is a question to clang)
+phase=link; make=         # link, object (-c) or text (-S, -E, -M...); and nvcc's ptx, cubin, fatbin and lib
+o=; odir=; sdk=; host_only=0; dry=0; quiet=0; dylib=0; named=0; cudart=1; have_path=0; have_list=0; have_nostdinc=0
+fast=0; clang_fast=0; ftz=; pdiv=; psqrt=; nofmad=0; own_fma=0; debug=0; stream=0; ptxas=()
+garch=; gcode=; archs=()  # -arch, -code, and what -gencode and --cuda-gpu-arch name
+us=$'\037'
+split() {   # a,b\,c is "a" "b,c", as in nvcc
+  local IFS=${2:-,} j; set -f; list=(${1//\\,/$us}); set +f
+  for ((j = 0; j < ${#list[@]}; j++)); do list[j]=${list[j]//$us/,}; done
+}
+words() { split "$1" $', \t\n'; }                                     # nvcc hands these to a shell: spaces part them too
+arch() {   # a device architecture as nvcc or clang names it
   local x=$1 y
-  case $x in compute_[0-9]*) x=sm_${x#compute_} ;; sm_[0-9]*) ;; *) return 0 ;; esac
+  case $x in compute_[0-9]*|lto_[0-9]*) x=sm_${x#*_} ;; sm_[0-9]*|all|all-major|native) ;; *) return 0 ;; esac
   for y in "${archs[@]}"; do [ "$y" = "$x" ] && return 0; done
   archs+=("$x")
 }
-gencode() { local t; for t in $(printf '%s' "$1" | tr -c 'a-z0-9_' ' '); do arch "$t"; done; }   # arch=compute_80,code=sm_80
-refuse() { echo "$me: nvcc's $1 has no equivalent here: it needs nvlink, which NVIDIA does not ship for macOS" >&2; exit 2; }
-while [ $# -gt 0 ]; do
-  a=$1; shift
-  case $a in
-    # nvcc only, nothing to tell clang: extended lambdas and relaxed constexpr are always on in clang; the rest are
-    # about nvcc's own messages, its host compiler, its threads and how it packs the device image
-    -extended-lambda|--extended-lambda|-expt-extended-lambda|--expt-extended-lambda|-expt-relaxed-constexpr|--expt-relaxed-constexpr) ;;
-    -Wno-deprecated-gpu-targets|--Wno-deprecated-gpu-targets|-lineinfo|--generate-line-info|-rdc=false|--relocatable-device-code=false) ;;
-    -compress-mode=*|--compress-mode=*|-diag-suppress=*|--diag-suppress=*|--threads=*|-ccbin=*|--compiler-bindir=*) ;;
-    -diag-suppress|--diag-suppress|--threads|-ccbin|--compiler-bindir) shift ;;
-    # nvcc's fast math, which is about device code: said below, once it is known that this compiles CUDA
-    -use_fast_math|--use_fast_math) fast=1 ;;
-    -ffast-math|-Ofast|-funsafe-math-optimizations) clang_fast=1; out+=("$a") ;;
-    # a multiply and an add as one operation (FMA): nvcc's switch, of which the last one counts, and clang's own
-    # ways of saying it, which stay the program's choice. Said below, with the rest of the floating point
-    -fmad=*|--fmad=*) nofmad=0; [ "${a#*=}" != false ] || nofmad=1 ;;
-    -fmad|--fmad) nofmad=0; [ "${1:-}" != false ] || nofmad=1; shift ;;
-    -ffp-contract=*|-nvptx-fma-level=*) own_fma=1; out+=("$a") ;;
-    -G|--device-debug) debug=1; out+=(-g --cuda-noopt-device-debug) ;;
-    -Werror) out+=("$a"); case ${1:-} in all-warnings|cross-execution-space-call|reorder|default-stream-launch|missing-launch-bounds|ext-lambda-captures-this|deprecated-declarations) shift ;; esac ;;
-    --std) out+=("-std=${1:-}"); shift ;;
-    -Xcompiler=*|--compiler-options=*) out+=($(printf '%s' "${a#*=}" | tr ',' ' ')) ;;
-    -Xcompiler|--compiler-options) out+=($(printf '%s' "${1:-}" | tr ',' ' ')); shift ;;
-    -Xlinker=*|--linker-options=*) out+=("-Wl,${a#*=}") ;;
-    -Xlinker|--linker-options) out+=("-Wl,${1:-}"); shift ;;
-    -rdc=true|--relocatable-device-code=true|-dc|--device-c|-dlink|--device-link) refuse "$a" ;;
-    # the device architecture, in nvcc's and in clang's words; -arch x86_64 is the Mach-O one and stays
-    --cuda-gpu-arch=*|-arch=*|--gpu-architecture=*) cuda=1; arch "${a#*=}" ;;
-    -arch|--gpu-architecture) case ${1:-} in sm_*|compute_*|native|all|all-major) cuda=1; arch "$1"; shift ;; *) out+=("$a") ;; esac ;;
-    -gencode=*|--generate-code=*) cuda=1; gencode "${a#*=}" ;;
-    -gencode|--generate-code) cuda=1; gencode "${1:-}"; shift ;;
-    # CMake's NN-real: the PTX stays in. A card newer than what clang writes can run nothing else of this build
-    --no-cuda-include-ptx=*) ;;
-    # CMake 4 and later, with clang 20 and later, on every CUDA link line: the device link of the new offloading driver.
-    # Not used here (see --no-offload-new-driver below): each object already carries its device code
-    --offload-link) ;;
-    -x) case ${1:-} in cu|cuda) cuda=1; out+=(-x cuda); shift ;; *) out+=("$a") ;; esac ;;
-    -c|-S|-E|-fsyntax-only|-M|-MM) nolink=1; out+=("$a") ;;
-    --cuda-path=*) have_path=1; out+=("$a") ;;
-    -D__CUDA_ARCH_LIST__=*) have_list=1; out+=("$a") ;;
-    -nostdinc++) have_nostdinc=1; out+=("$a") ;;
-    -isysroot) sdk=${1:-}; out+=("$a") ;;
-    *) out+=("$a")
-       case $a in
-         -*) ;;
-         *.cu) cuda=1; src=1; inputs=1 ;;
-         *.cpp|*.cc|*.cxx|*.c++|*.C|*.c) src=1; inputs=1 ;;
-         *.o|*.obj|*.a|*.dylib|*.so|*.tbd|@*) inputs=1 ;;
-       esac ;;
+gencode() {   # arch=compute_80,code=[sm_80,compute_80]: the images are for what code= names
+  local t in= virtual=
+  for t in ${1//[!a-z0-9_]/ } arch; do
+    case $t in
+      arch) [ -z "$virtual" ] || arch "$virtual"; in=arch; virtual= ;;
+      code) in=code; virtual= ;;
+      *) if [ "$in" = arch ]; then virtual=$t; else arch "$t"; fi ;;
+    esac
+  done
+}
+nvlink() { die "nvcc's $1 has no equivalent here: it needs nvlink, which NVIDIA does not ship for macOS"; }
+nothing() { die "nvcc's $1 has no equivalent here${2:+: $2}"; }
+input() {
+  case $1 in
+    *.cu) cuda=1; srcs+=("$1") ;;
+    *.c) srcs+=("$1"); if [ -n "$nvcc" ] && [ -z "$lang" ]; then out+=(-x c "$1" -x none); inputs=1; return; fi ;;   # as nvcc: C, not C++
+    *.cpp|*.cc|*.cxx|*.c++|*.C|*.ptx) srcs+=("$1") ;;
+    *.o|*.obj|*.a|*.dylib|*.so|*.tbd) objs+=("$1") ;;
+    @*) ;;
+    *) if [ -z "$lang" ]; then out+=("$1"); return; fi; srcs+=("$1") ;;   # a name that says nothing, after -x: a source
   esac
+  inputs=1; out+=("$1")
+}
+args=("$@"); i=0; lang=
+[ -z "$nvcc" ] || args=(${NVCC_PREPEND_FLAGS:-} "$@" ${NVCC_APPEND_FLAGS:-}); unset NVCC_PREPEND_FLAGS NVCC_APPEND_FLAGS
+while [ $i -lt ${#args[@]} ]; do
+  a=${args[i]}; first=$i; i=$((i + 1)); again=1
+  case $a in -?*) ;; *) input "$a"; continue ;; esac
+  # nvcc takes an option with one dash or two, and its value joined with "=" or apart: n is the name and v the value
+  n=${a#-}; n=${n#-}; case $n in *=*) v=${n#*=}; n=${n%%=*}; apart=0 ;; *) v=${args[i]-}; apart=1 ;; esac
+  case $n in
+    # nvcc's own work, nothing to tell clang. Extended lambdas and relaxed constexpr are always on in clang, and options
+    # nvcc does not know are clang's already. The rest are about nvcc's phases, its messages, its host compiler and how it
+    # packs the device image; the PTX always stays in it (a card newer than what clang writes can run nothing else)
+    extended-lambda|expt-extended-lambda|expt-relaxed-constexpr|lineinfo|generate-line-info|allow-unsupported-compiler) ;;
+    objtemp|objdir-as-tempdir|use-local-env|force-cl-env-setup|noprof|dont-use-profile|nodlink|no-device-link|no-align-double) ;;
+    nohdinitlist|no-host-device-initializer-list|nohdmoveforward|no-host-device-move-forward|src-in-ptx|source-in-ptx|restrict) ;;
+    extra-device-vectorization|keep-device-functions|ewp|extensible-whole-program|no-compress|astoolspatch|compile-as-tools-patch) ;;
+    reloc-ptx|relocatable-ptx|err-no|display-error-number|no-err-no|no-display-error-number|aug-hls|augment-host-linker-script) ;;
+    forward-unknown-to-host-compiler|forward-unknown-to-host-linker|forward-unknown-opts|dlto|dlink-time-opt|lto|gen-opt-lto) ;;
+    Wdefault-stream-launch|Wmissing-launch-bounds|Wext-lambda-captures-this|link|dw|device-w|offload-link|no-cuda-include-ptx) ;;
+    ccbin|compiler-bindir|threads|split-compile|split-compile-extended|arbin|archiver-binary|cudadevrt|ldir|libdevice-directory|\
+    target-dir|target-directory|Xnvlink|nvlink-options|Xarchive|archive-options|Xcudafe|Xcicc|Xopencc|static-global-template-stub|\
+    device-entity-has-hidden-visibility|Ofc|Ofast-compile|dopt|opt-info|optimization-info|diag-error|diag-suppress|diag-warn|hls|\
+    host-linker-script|brief-diag|brief-diagnostics|jtd|jump-table-density|device-stack-protector|qpp-config|compress-mode|time|\
+    run-args|idp|input-drive-prefix|ddp|dependency-drive-prefix|dp|drive-prefix|fdevice-time-trace|keep-dir|entries) i=$((i + apart)) ;;
+    t|t[0-9]*) case $n$v in t[0-9]*) [ "$n" != t ] || i=$((i + apart)) ;; *) out+=("$a") ;; esac ;;   # clang has a -t too, without a number
+    e) if [ -n "$nvcc" ]; then i=$((i + apart)); else out+=("$a" "$v"); i=$((i + 1)); fi ;;
+    Wno-deprecated-gpu-targets) quiet=1 ;;
+    rdc|relocatable-device-code) i=$((i + apart)); [ "$v" = false ] || nvlink "$a" ;;
+    dc|device-c|dlink|device-link|ltoir) nvlink "$a" ;;
+    cuda|optix-ir|run|clean|clean-targets) nothing "$a" ;;
+    # the device architecture, in nvcc's and in clang's words; -arch x86_64 is the Mach-O one and stays
+    arch|gpu-architecture) case $v in sm_*|compute_*|native|all|all-major) garch="$garch $v"; i=$((i + apart)) ;; *) out+=("$a") ;; esac ;;
+    code|gpu-code) gcode="$gcode ${v//,/ }"; i=$((i + apart)) ;;
+    gencode|generate-code) gencode "$v"; i=$((i + apart)) ;;
+    cuda-gpu-arch|offload-arch) for x in ${v//,/ }; do arch "$x"; done; i=$((i + apart)) ;;
+    # floating point: said below, once it is known that this compiles CUDA. Of each the last one counts. clang's own
+    # ways of joining a multiply and an add stay the program's choice
+    use_fast_math) fast=1 ;;
+    ftz) ftz=$v; i=$((i + apart)) ;;
+    prec-div) pdiv=$v; i=$((i + apart)) ;;
+    prec-sqrt) psqrt=$v; i=$((i + apart)) ;;
+    fmad) nofmad=0; [ "$v" != false ] || nofmad=1; i=$((i + apart)) ;;
+    ffast-math|Ofast|funsafe-math-optimizations) clang_fast=1; out+=("$a") ;;
+    ffp-contract|nvptx-fma-level) own_fma=1; out+=("$a") ;;
+    # the device's assembler
+    Xptxas|ptxas-options) words "$v"; ptxas+=("${list[@]}"); i=$((i + apart)) ;;
+    maxrregcount) ptxas+=("--maxrregcount=$v"); i=$((i + apart)) ;;
+    res-usage|resource-usage) ptxas+=(--verbose) ;;
+    default-stream) [ "$v" != per-thread ] || { stream=1; out+=(-DCUDA_API_PER_THREAD_DEFAULT_STREAM=1); }; i=$((i + apart)) ;;
+    G|device-debug) debug=1; out+=(-g --cuda-noopt-device-debug -Wno-unused-command-line-argument) ;;   # clang says the host compiler has no use for it
+    Werror) split "$v"; case ${list[0]-} in
+        all-warnings|cross-execution-space-call|reorder|default-stream-launch|missing-launch-bounds|ext-lambda-captures-this|deprecated-declarations)
+          for x in "${list[@]}"; do case $x in all-warnings) out+=(-Werror) ;; reorder|deprecated-declarations) out+=("-Werror=$x") ;; esac; done
+          i=$((i + apart)) ;;
+        *) out+=("$a") ;; esac ;;
+    # the compiler that is not nvcc: here it is all clang
+    Xcompiler|compiler-options) words "$v"; out+=("${list[@]}"); i=$((i + apart)) ;;
+    Xlinker|linker-options) out+=("-Wl,$v"); case $v in *install_name*) named=1 ;; esac; i=$((i + apart)) ;;
+    optf|options-file) i=$((i + apart)); split "$v"; more=()
+      for f in "${list[@]}"; do while IFS= read -r x; do more+=("$x"); done < <(xargs printf '%s\n' < "$f"); done
+      args=("${args[@]:0:i}" "${more[@]}" "${args[@]:i}"); again=0; first=$i ;;
+    # nvcc's long names for what every compiler has, and values clang wants joined
+    compile) phase=object; out+=(-c); again=0 ;;
+    preprocess) phase=text; out+=(-E) ;;
+    generate-dependencies) phase=text; out+=(-M) ;;
+    generate-nonsystem-dependencies) phase=text; out+=(-MM) ;;
+    generate-dependencies-with-compile) out+=(-MD) ;;
+    generate-nonsystem-dependencies-with-compile) out+=(-MMD) ;;
+    dependency-output) out+=(-MF "$v"); i=$((i + apart)) ;;
+    generate-dependency-targets) out+=(-MP) ;;
+    dependency-target-name) out+=(-MT "$v"); i=$((i + apart)) ;;
+    include-path) split "$v"; out+=("${list[@]/#/-I}"); i=$((i + apart)) ;;
+    library-path) split "$v"; out+=("${list[@]/#/-L}"); i=$((i + apart)) ;;
+    library) split "$v"; out+=("${list[@]/#/-l}"); i=$((i + apart)) ;;
+    define-macro) split "$v"; out+=("${list[@]/#/-D}"); i=$((i + apart)) ;;
+    undefine-macro) split "$v"; out+=("${list[@]/#/-U}"); i=$((i + apart)) ;;
+    system-include) split "$v"; for x in "${list[@]}"; do out+=(-isystem "$x"); done; i=$((i + apart)) ;;
+    pre-include) split "$v"; for x in "${list[@]}"; do out+=(-include "$x"); done; i=$((i + apart)) ;;
+    optimize|O) case $v in [0-9]|s|z|g|fast) out+=("-O$v"); i=$((i + apart)) ;; *) out+=("$a") ;; esac ;;
+    std|ftemplate-depth|ftemplate-backtrace-limit|frandom-seed) out+=("-$n=$v"); i=$((i + apart)) ;;
+    machine|m) out+=("-m$v"); i=$((i + apart)) ;;
+    m64) out+=(-m64) ;;
+    noeh|no-exceptions) out+=(-fno-exceptions) ;;
+    disable-warnings) out+=(-w) ;;
+    verbose) out+=(-v) ;;
+    debug) out+=(-g) ;;
+    profile) out+=(-pg) ;;
+    dryrun|'###') dry=1; out+=(-'###') ;;
+    keep|save-temps) out+=("-save-temps${a#"${a%%=*}"}") ;;
+    x|xcu|xcuda) if [ "$n" = x ]; then i=$((i + apart)); else v=cuda; fi
+      [ "$v" != cu ] || v=cuda; lang=$v; [ "$v" != cuda ] || cuda=1; out+=(-x "$v") ;;
+    cudart) [ "$v" != none ] || cudart=0; i=$((i + apart)) ;;
+    # what is made, and where
+    ptx|cubin|fatbin) make=$n; again=0 ;;
+    lib) make=lib; again=0 ;;
+    output-directory|odir) odir=$v; i=$((i + apart)); again=0 ;;
+    output-file) o=$v; i=$((i + apart)); again=0 ;;
+    o) if [ $apart = 1 ]; then o=$v; i=$((i + 1)); elif [ -n "$nvcc" ]; then o=$v; else o=${a#-o}; fi; again=0 ;;
+    c) phase=object; out+=(-c); again=0 ;;
+    S|E|fsyntax-only|M|MM) phase=text; out+=("$a") ;;
+    fdevice-syntax-only) phase=text; out+=(-fsyntax-only --cuda-device-only) ;;
+    cuda-device-only|offload-device-only) phase=text; out+=("$a") ;;
+    cuda-host-only|offload-host-only) host_only=1; out+=("$a") ;;
+    shared|dynamiclib) dylib=1; out+=("-$n") ;;
+    r|host-relocatable-link) phase=relocatable; out+=(-r) ;;
+    list-gpu-arch|arch-ls) for x in $NV_ARCHS; do echo "compute_$x"; done; exit 0 ;;
+    list-gpu-code|code-ls) for x in $NV_ARCHS; do echo "sm_$x"; done; exit 0 ;;
+    help|h) [ -n "$nvcc" ] || exec "$clang" --help; usage; exit 0 ;;
+    version|V) [ -z "$nvcc" ] || { about; exit 0; }; out+=(--version) ;;
+    # clang's
+    cuda-path) have_path=1; out+=("$a") ;;
+    D__CUDA_ARCH_LIST__) have_list=1; out+=("$a") ;;
+    DCUDA_API_PER_THREAD_DEFAULT_STREAM) stream=1; out+=("$a") ;;
+    nostdinc++) have_nostdinc=1; out+=("$a") ;;
+    isysroot) sdk=$v; out+=("$a" "$v"); i=$((i + 1)) ;;
+    *) case $a in
+         *install_name*) named=1; out+=("$a") ;;
+         -I=*|-L=*|-l=*|-D=*|-U=*) if [ -n "$nvcc" ]; then out+=("${a%%=*}$v"); else out+=("$a"); fi ;;
+         -isystem=*|-include=*) out+=("${a%%=*}" "$v") ;;
+         -D) case $v in CUDA_API_PER_THREAD_DEFAULT_STREAM*) stream=1 ;; __CUDA_ARCH_LIST__=*) have_list=1 ;; esac; out+=(-D "$v"); i=$((i + 1)) ;;
+         # the value apart is not a file to work on
+         -I|-L|-l|-U|-F|-include|-isystem|-iquote|-idirafter|-imacros|-MF|-MT|-MQ|-MJ|-target|-Xclang|-mllvm|-Xpreprocessor|-Xassembler|-Xarch_*|-Xcuda-*|\
+         -framework|-weak_framework|-rpath|-undefined|-current_version|-compatibility_version|-exported_symbols_list|-bundle_loader|-z|-u|-T)
+           out+=("$a" "$v"); i=$((i + 1))
+           case $v in -ffp-contract=*|-nvptx-fma-level=*) own_fma=1 ;; -ffast-math|-Ofast|-funsafe-math-optimizations) clang_fast=1 ;; esac ;;
+         -o*) o=${a#-o}; again=0 ;;
+         *) case $a in -D*\\,*) [ -z "$nvcc" ] || a=${a//\\,/,} ;; esac; out+=("$a") ;;
+       esac
+       case $a in -install_name) out+=("$v"); i=$((i + 1)) ;; esac ;;
+  esac
+  [ $again = 0 ] || opts+=("${args[@]:first:i - first}")
 done
-[ $inputs = 1 ] || exec "$clang" "${out[@]}"   # a question to clang (--version, -print-...): nothing to add
+if [ -n "$nvcc" ] && [ $inputs = 0 ]; then   # nvcc -v, with nothing to compile: where the toolkit is
+  for x in "${out[@]}"; do [ "$x" != -v ] && [ "$x" != -'###' ] || { where; about; exit 0; }; done
+fi
+[ $inputs = 1 ] || exec "$clang" "${out[@]}" ${o:+-o "$o"}   # a question to clang (-print-..., -dumpversion): nothing to add
+[ -z "$nvcc" ] || case " ${out[*]} " in *" -v "*|*" -### "*) where >&2 ;; esac
+base() { b=${1##*/}; b=${odir:+$odir/}${b%.*}$2; }                   # dir/k.cu and .o: k.o, here or in -odir
 
+# --- what is made in several steps: each file by itself
+if [ "$make" = lib ] || { [ -n "$odir" ] && [ $phase = object ] && [ ${#srcs[@]} -gt 1 ]; }; then
+  tmp=$odir; if [ "$make" = lib ]; then tmp=$(mktemp -d) || exit 2; trap 'rm -rf "$tmp"' EXIT; fi
+  made=(); k=0
+  for f in "${srcs[@]}"; do
+    d=$tmp; if [ "$make" = lib ]; then k=$((k + 1)); d=$tmp/$k; mkdir "$d"; fi
+    b=${f##*/}; b=$d/${b%.*}.o; made+=("$b")
+    "$self" "${opts[@]}" -c "$f" -o "$b" || exit $?
+  done
+  [ "$make" = lib ] || exit 0
+  [ $dry = 1 ] || ar rcs "${o:-a.a}" "${made[@]}" "${objs[@]}"; exit $?
+fi
+
+# --- compiling
 mac=0; [ "$(uname -s)" != Darwin ] || mac=1
 if [ $mac = 1 ] && [ -z "$sdk" ]; then sdk=${SDKROOT:-$(xcrun --sdk macosx --show-sdk-path)}; out+=(-isysroot "$sdk"); fi
-if [ $src = 1 ] && [ $cuda = 1 ]; then
-  [ ${#archs[@]} != 0 ] || archs=("${NVG_CUDA_ARCH:-sm_90}")
-  codes=; cpus=
+device=()   # the architectures, as clang is told
+if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ] || [ -n "$make" ]; then
+  # what the clang that runs is and what it writes. One question answers both
+  v=0; cpus=" "
+  while IFS= read -r x; do case $x in *"clang version "*) v=${x#*clang version }; v=${v%%.*} ;; *sm_[0-9]*) cpus="$cpus${x//[!a-z0-9_]/} " ;; esac
+  done < <("$clang" --target=nvptx64-nvidia-cuda --print-supported-cpus 2>&1)
+  case $v in ''|*[!0-9]*) v=0 ;; esac   # 0: a clang that does not say
+
+  found=("${archs[@]}"); archs=()
+  for x in ${gcode:-$garch} "${found[@]}"; do arch "$x"; done
+  [ ${#archs[@]} != 0 ] || archs=("${NVG_CUDA_ARCH:-sm_${NV_ARCHS%% *}}")
+  want=()
   for x in "${archs[@]}"; do
-    n=${x#sm_}; n=${n%%[!0-9]*}
-    if [ "$n" -gt 90 ]; then   # newer than every clang knew when this was written: ask this one
-      [ -n "$cpus" ] || cpus=$("$clang" --target=nvptx64-nvidia-cuda --print-supported-cpus 2>&1 | tr -c 'a-z0-9_\n' ' ' | tr ' ' '\n')
-      if ! printf '%s\n' "$cpus" | grep -Fxq -- "$x"; then
-        b=$(printf '%s\n' "$cpus" | sed -n 's/^sm_\([0-9][0-9]*\)$/\1/p' | sort -n | awk -v m="$n" '$1 <= m' | tail -1)
-        echo "$me: this clang does not write $x: compiling for sm_${b:-90} (PTX, which the driver compiles for the card when it loads)" >&2
-        n=${b:-90}; x=sm_$n
-      fi
-    fi
-    case ",$codes," in *",${n}0,"*) continue ;; esac
-    codes=${codes:+$codes,}${n}0; out+=("--cuda-gpu-arch=$x")
+    case $x in
+      all) for n in $NV_ARCHS; do case $cpus in *" sm_$n "*) want+=("sm_$n") ;; esac; done ;;
+      all-major) for n in 75 80 90 100 110 120; do case $cpus in *" sm_$n "*) want+=("sm_$n") ;; esac; done ;;
+      native) n=$("$top/bin/__nvcc_device_query" 2>/dev/null)
+              if [ -n "$n" ]; then for n in ${n//,/ }; do want+=("sm_$n"); done
+              else want+=("sm_${NV_ARCHS%% *}"); say "native: no card answers, so the device code is for sm_${NV_ARCHS%% *}, which every card runs"; fi ;;
+      *) want+=("$x") ;;
+    esac
   done
+  codes=; old=
+  for x in "${want[@]}"; do
+    n=${x#sm_}; n=${n%%[!0-9]*}
+    if [ "$n" -lt "${NV_ARCHS%% *}" ]; then old="$old $x"; n=${NV_ARCHS%% *}; x=sm_$n; fi
+    if [ "$n" -gt 90 ]; then case $cpus in *" $x "*) ;; *)   # newer than every clang this has been used with: this one says
+      b=90; for y in $NV_ARCHS; do case $cpus in *" sm_$y "*) [ "$y" -gt "$n" ] || b=$y ;; esac; done
+      say "this clang does not write $x: compiling for sm_$b (PTX, which the driver compiles for the card when it loads)"
+      n=$b; x=sm_$n ;; esac; fi
+    case ",$codes," in *",${n}0,"*) continue ;; esac
+    codes=${codes:+$codes,}${n}0; device+=("$x")
+    # one that CUDA 12.9 does not have: clang wants a newer toolkit for it, and PTX 9.0, the first that names it. The
+    # headers and libdevice are the same for every card, and the driver's compiler takes that PTX
+    [ "$n" != 110 ] || out+=(--no-cuda-version-check --cuda-feature=+ptx90)
+  done
+  [ -z "$old" ] || [ $quiet = 1 ] || say "no card this driver works with needs$old: compiling for sm_${NV_ARCHS%% *} (-Wno-deprecated-gpu-targets: do not say so)"
+  case $codes in *,*) codes=$(printf '%s\n' ${codes//,/ } | sort -n | tr '\n' ,); codes=${codes%,} ;; esac   # in order, as nvcc
+fi
+if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ]; then
   [ $have_path = 1 ] || out+=("--cuda-path=$top")
-  [ $have_list = 1 ] || out+=("-D__CUDA_ARCH_LIST__=$codes")   # nvcc defines it; programs choose host code paths by it
+  # nvcc defines it, with all of them; programs choose host code paths by it. clang does so too from 22 or 23 on, with the
+  # ones of each command
+  [ $have_list = 1 ] || out+=(-U__CUDA_ARCH_LIST__ "-D__CUDA_ARCH_LIST__=$codes")
   # clang 20 and later would use their new offloading driver, which links device code with nvlink (NVIDIA ships none
   # for macOS) and packs no PTX: this is the pipeline every clang has, with the PTX next to the device code
-  out+=(--no-offload-new-driver -Wno-unknown-cuda-version -include "$top/nvg-compat/nvg_cuda_clang_fix.h")
-  v=$("$clang" -dumpversion 2>/dev/null); v=${v%%.*}; case $v in ''|*[!0-9]*) v=0 ;; esac   # 0: a clang that does not say
+  out+=(--no-offload-new-driver -Wno-unknown-cuda-version -Wno-pass-failed -include "$top/nvg-compat/nvg_cuda_clang_fix.h")
+  for x in "${ptxas[@]}"; do out+=(-Xcuda-ptxas "$x"); done
+  # The default stream of each thread instead of the program's: the toolkit's headers go by the macro, and clang, which
+  # launches the kernels itself, has to be told apart (its driver passes the option on for HIP only)
+  [ $stream = 0 ] || out+=(-Xclang -fgpu-default-stream=per-thread)
   if [ $fast = 1 ]; then
     # nvcc's fast math is denormals flushed to zero, the approximate division and square root, and libdevice's fast
     # version of eleven single precision functions. It is not clang's -ffast-math: NVIDIA's compiler never reorders
     # sums or cancels terms, and programs count on that (compensated sums, masks with -inf)
-    out+=(-Xarch_device -fcuda-flush-denormals-to-zero -Xarch_device -fcuda-approx-transcendentals
-          -mllvm -nvptx-prec-divf32=0 -mllvm -nvptx-prec-sqrtf32=0)
+    : "${ftz:=true}" "${pdiv:=approximate}" "${psqrt:=false}"; out+=(-Xarch_device -fcuda-approx-transcendentals)
     # Of the eleven, clang's CUDA headers take five when told to approximate (sin, cos, sincos, log, log2) and call
     # libdevice's exact function for the other six. Giving that name the fast one's is all it takes
     for f in expf exp10f log10f powf tanf; do out+=(-Xarch_device "-D__nv_$f=__nv_fast_$f"); done
@@ -123,12 +317,16 @@ if [ $src = 1 ] && [ $cuda = 1 ]; then
     # 22 on. An older clang would leave a call to nothing: for it nvg_cuda_clang_fix.h writes the same thing
     f=__nv_fast_tanhf; [ "$v" -ge 22 ] || f=__nvg_fast_tanhf
     out+=(-Xarch_device "-D__nv_tanhf=$f")
-  elif [ $clang_fast = 0 ]; then
-    # NVIDIA's libdevice takes the correctly rounded square root only when told (__CUDA_PREC_SQRT), and NVIDIA's
-    # compiler tells it unless fast math is on. clang never does: from 21 on it can be made to. An older one cannot,
-    # and its sqrtf is the approximate one
-    [ "$v" -lt 21 ] || out+=(-mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1)
   fi
+  # -ftz, -prec-div and -prec-sqrt, by themselves or next to it. nvcc's fast division is div.full; the one of
+  # -use_fast_math, div.approx
+  [ "$ftz" != true ] || out+=(-Xarch_device -fcuda-flush-denormals-to-zero)
+  case $pdiv in approximate) out+=(-mllvm -nvptx-prec-divf32=0) ;; false) x=1; [ $fast = 0 ] || x=0; out+=(-mllvm "-nvptx-prec-divf32=$x") ;; esac
+  # NVIDIA's libdevice takes the correctly rounded square root only when told (__CUDA_PREC_SQRT), and NVIDIA's
+  # compiler tells it unless fast math is on. clang never does: from 21 on it can be made to. An older one cannot,
+  # and its sqrtf is the approximate one
+  if [ "$psqrt" = false ]; then out+=(-mllvm -nvptx-prec-sqrtf32=0)
+  elif [ $clang_fast = 0 ] && [ "$v" -ge 21 ]; then out+=(-mllvm -nvvm-reflect-add=__CUDA_PREC_SQRT=1); fi
   # A multiply and an add as one operation (FMA). NVIDIA's compiler writes the fused operation for a product that is
   # only added, at most four times: the rule LLVM's NVPTX backend has had since 3.5. Everything else it writes with
   # no rounding named, which leaves NVIDIA's assembler free to join it. clang's own way with CUDA
@@ -145,14 +343,63 @@ if [ $src = 1 ] && [ $cuda = 1 ]; then
     out+=(-D_ALLOW_UNSUPPORTED_LIBCPP -Xclang -target-sdk-version=12.5)
     [ $have_nostdinc = 1 ] || out+=(-nostdinc++ -isystem "$top/nvg-compat" -isystem "$("$clang" -print-resource-dir)/include/cuda_wrappers" -isystem "$sdk/usr/include/c++/v1")
   fi
-elif [ $src = 1 ] && [ $mac = 1 ] && [ $have_nostdinc = 0 ]; then
-  out+=(-nostdinc++ -isystem "$sdk/usr/include/c++/v1")   # the libc++ the program will run with, not LLVM's own
+elif [ ${#srcs[@]} != 0 ]; then
+  [ $mac = 0 ] || [ $have_nostdinc = 1 ] || out+=(-nostdinc++ -isystem "$sdk/usr/include/c++/v1")   # the libc++ the program will run with, not LLVM's own
+  [ -z "$nvcc" ] || out+=(-isystem "$top/include")   # nvcc's host compiler finds the toolkit's headers too
 fi
-if [ $nolink = 0 ]; then
-  has() { local y; for y in "${out[@]}"; do [ "$y" = "$1" ] && return 0; done; return 1; }
-  d=$top/lib; case $(readlink "$top/lib/libcudart.dylib" 2>/dev/null) in /*/*) d=$(readlink "$top/lib/libcudart.dylib"); d=${d%/*} ;; esac
-  out+=("-L$top/lib"); has "-Wl,-rpath,$d" || out+=("-Wl,-rpath,$d")
-  [ $mac = 0 ] || has -Wl,-no_fixup_chains || out+=(-Wl,-no_fixup_chains)
-  [ -z "${NVG_CUDA_AS_NVCC:-}" ] || out+=(-lcudart)   # nvcc links the runtime itself; clang leaves it to the build system
+
+# --- what nvcc makes of the device code alone
+if [ -n "$make" ]; then
+  [ -z "$o" ] || [ ${#srcs[@]} = 1 ] || die "-o names one file, and there are ${#srcs[@]} to compile"
+  [ "$make" = fatbin ] || [ ${#device[@]} = 1 ] || die "-$make is for one architecture, and there are ${#device[@]}: ${device[*]}"
+  opts=(); for x in "${out[@]}"; do for f in "${srcs[@]}"; do [ "$x" != "$f" ] || continue 2; done; [ "$x" = -c ] || opts+=("$x"); done
+  one() {   # one SOURCE ARCH ptx|cubin FILE
+    case $1:$3 in
+      *.ptx:ptx) [ "$1" = "$4" ] || cp "$1" "$4" ;;
+      *.ptx:cubin) "$top/bin/ptxas" -m64 "--gpu-name=$2" "${ptxas[@]}" -o "$4" "$1" ;;
+      *:ptx) "$clang" "${opts[@]}" "--cuda-gpu-arch=$2" --cuda-device-only -S "$1" -o "$4" ;;
+      *) "$clang" "${opts[@]}" "--cuda-gpu-arch=$2" --cuda-device-only -c "$1" -o "$4" ;;
+    esac
+  }
+  if [ "$make" = fatbin ]; then tmp=$(mktemp -d) || exit 2; trap 'rm -rf "$tmp"' EXIT; fi
+  for f in "${srcs[@]}"; do
+    base "$f" ".$make"; b=${o:-$b}
+    if [ "$make" != fatbin ]; then one "$f" "${device[0]}" "$make" "$b" || exit $?; continue; fi
+    images=()
+    for x in "${device[@]}"; do
+      one "$f" "$x" ptx "$tmp/$x.ptx" && one "$f" "$x" cubin "$tmp/$x.cubin" || exit $?
+      images+=("--image3=kind=ptx,sm=${x#sm_},file=$tmp/$x.ptx" "--image3=kind=elf,sm=${x#sm_},file=$tmp/$x.cubin")
+    done
+    [ $dry = 1 ] || "$top/bin/fatbinary" -64 --create "$b" "${images[@]}" || exit $?
+  done
+  exit 0
+fi
+[ $cuda = 0 ] || for x in "${device[@]}"; do out+=("--cuda-gpu-arch=$x"); done
+if [ -z "$o" ] && [ -n "$odir" ] && [ $phase = object ]; then base "${srcs[0]}" .o; o=$b; fi
+[ -z "$o" ] || out+=(-o "$o")
+
+# --- linking
+if [ $phase = link ]; then
+  out+=("-L$top/lib")
+  if [ ! -e "$top/nvg-prefix" ]; then   # an installed tree's libraries carry their own path; these are found by rpath
+    # where they really are: they look for the rest of the runtime next to themselves, and lib/ holds links
+    d=$(readlink "$top/lib/libcudart.dylib" 2>/dev/null); case $d in /*/*) d=${d%/*} ;; *) d=$top/lib ;; esac
+    for x in "${out[@]}"; do [ "$x" != "-Wl,-rpath,$d" ] || d=; done
+    [ -z "$d" ] || out+=("-Wl,-rpath,$d")
+  fi
+  if [ $mac = 1 ]; then
+    # clang puts the device image in the same segment as the pointer to it. Apple's ld keeps the pointers of a segment as a
+    # chain that reaches 256 MB, and crashes when a larger image comes before one: the image goes to a segment without any
+    out+=(-Wl,-rename_section,__NV_CUDA,__nv_fatbin,__NV_FATBIN,__nv_fatbin)
+    # a library with no name of its own is recorded in what links it by the path it was written to
+    [ $dylib = 0 ] || [ $named = 1 ] || [ -z "$o" ] || out+=("-Wl,-install_name,@rpath/${o##*/}")
+  fi
+  [ -z "$nvcc" ] || [ $cudart = 0 ] || case " ${out[*]} " in *" -lcudart"*) ;; *) out+=(-lcudart) ;; esac   # nvcc links the runtime itself
+elif [ $phase = object ] && [ $mac = 1 ] && [ $cuda = 1 ] && [ $dry = 0 ] && [ $host_only = 0 ] && [ -x "$top/bin/nvg-fatbin-segment" ]; then
+  # the same in the object, for a link that another compiler does
+  "$clang" "${out[@]}" || exit $?
+  if [ -n "$o" ]; then exec "$top/bin/nvg-fatbin-segment" "$o"; fi
+  for f in "${srcs[@]}"; do base "$f" .o; "$top/bin/nvg-fatbin-segment" "$b" || exit $?; done
+  exit 0
 fi
 exec "$clang" "${out[@]}"

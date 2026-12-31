@@ -208,7 +208,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 **6. CUDA** (parte del driver; el instalador `xnvg` lo deja de serie desde `ff605cd3`, aún sin probar en el Mac; a mano):
 - `tools/cuda-toolkit.sh` descarga cudart, NVRTC y cuBLAS de CUDA 12.9 (wheels oficiales de NVIDIA en PyPI, con SHA-256) junto al driver.
 - `native/cuda/build_cuda_dylib.sh` crea `libcuda.dylib` y sus hermanas.
-- `tools/cuda-llama.sh deps|build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
+- `tools/cuda-llama.sh build|run` compila y prueba llama.cpp. Las pruebas en la GPU van con el cerrojo `~/xnu-nvg-work/.gpu-lock`.
 - `tools/xnvg-cuda setup` lo prepara todo con un comando, y `tools/xnvg-cuda cmake ...` compila un proyecto CUDA cualquiera sin cambiarlo (también `c++`, `env` y `test`). Compilar no necesita la tarjeta ni el driver. Guía: [docs/OTROS-MOTORES.md](docs/OTROS-MOTORES.md). El ejemplo, llama.cpp sin modificar y otros cuatro motores compilados así generan en la RTX 5050 ([tabla de los cinco motores](docs/OTROS-MOTORES.md)). La preparación funciona también en macOS 26.7.5 desde `c9a5ee5c`; un clon anterior se para a medias con Xcode 26.2.
 
 **Después de arrancar:**

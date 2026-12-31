@@ -3,14 +3,15 @@ name: CUDA sin cambios (xnvg-cuda)
 # compilers run in the loader's compile-only mode): the tool's host test, setup with one command, the example project
 # built as a CMake project and as an nvcc command line, llama.cpp at the commit tools/cuda-llama.sh pins, unmodified,
 # through the toolchain file, and at the end setup once more, to add the libraries the first one left out. A second job
-# does it with each of the other clangs setup can bring (20.1.7 and 23.1.7), which write sm_120: the example and
-# llama.cpp built for the RTX 50 series. It proves that these build; only a card proves that they run
-# (docs/OTROS-MOTORES.md). Nothing is uploaded: it handles NVIDIA binaries.
+# does it with each of the other clangs setup can bring: 20.1.7, the example and llama.cpp built for the RTX 50 series,
+# and 19.1.7, which does not write its architecture, the example alone. It proves that these build; only a card proves
+# that they run (docs/OTROS-MOTORES.md). CUDA installed in the system, as the installer leaves it, is another workflow's:
+# cuda-estandar.yml. Nothing is uploaded: it handles NVIDIA binaries.
 on:
   workflow_dispatch:
   push:
     branches: [claude/nvga-24H241]
-    paths: [.github/workflows/cuda-toolchain.yml, tools/xnvg-cuda, tools/test_xnvg_cuda.sh, tools/toolchain.sh, tools/cuda-toolkit.sh, tools/probar-guia-cuda.sh, tools/llama-comparar.sh, tools/cupti-prueba.sh, 'native/cuda/tools/**', 'native/cuda/compat/**', 'native/cuda/example/**']
+    paths: [.github/workflows/cuda-toolchain.yml, tools/xnvg-cuda, tools/test_xnvg_cuda.sh, native/cuda/build_cuda_dylib.sh, tools/toolchain.sh, tools/cuda-toolkit.sh, tools/probar-guia-cuda.sh, tools/llama-comparar.sh, tools/cupti-prueba.sh, 'native/cuda/tools/**', 'native/cuda/compat/**', 'native/cuda/example/**']
 permissions:
   contents: read
 concurrency:
@@ -28,14 +29,25 @@ jobs:
         run: bash tools/test_xnvg_cuda.sh
       - name: Preparar todo con un comando
         id: setup
-        run: cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/tools/xnvg-cuda" setup   # from another folder, as a project of its own calls it
+        run: |
+          # micromamba brings the build tools (tools/toolchain.sh) and conda-forge's clang. It notes each environment it
+          # makes in the home folder (~/.conda/environments.txt) and opens a package folder there (~/.mamba) unless it
+          # is given another home: both give it one inside vendor-local
+          casa() { for d in "$HOME/.conda" "$HOME/.mamba"; do [ ! -e "$d" ] || find "$d" -exec ls -ld {} +; done 2>/dev/null; }
+          antes=$(casa | cksum)
+          (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/tools/xnvg-cuda" setup)   # from another folder, as a project of its own calls it
+          [ "$(casa | cksum)" = "$antes" ] || { casa; cat "$HOME/.conda/environments.txt" || true; echo "setup wrote in the home folder"; exit 1; }
+          v=$(tools/xnvg-cuda c++ --version | head -1); echo "$v"
+          case $v in *"clang version 23.1.7"*) ;; *) echo "the tree's compiler is not clang 23.1.7"; exit 1 ;; esac
       - name: Proyecto de ejemplo, con cmake y con nvcc
         run: |
           tools/xnvg-cuda test
           # what a binary packs for the card can be read in it: the PTX is text. The two probes the tree's assembly builds
           # by itself (native/cuda/build_cuda_dylib.sh) and the example hold theirs, which is all an RTX 50 can use of them
-          for p in build/sdk_axpy_gpu build/sdk_feat_gpu vendor-local/cuda-build/example/cmake/libkernels.dylib vendor-local/cuda-build/example/nvcc/libkernels.dylib; do
-            ls -l "$p"; strings -a "$p" | grep -q '^\.target sm_90' || { echo "$p holds no PTX for sm_90"; exit 1; }
+          # (an nvcc command that names no architecture gets the oldest one NVIDIA's compiler of this driver writes)
+          B=vendor-local/cuda-build/example
+          for p in 90:build/sdk_axpy_gpu 90:build/sdk_feat_gpu 90:$B/cmake/libkernels.dylib 75:$B/nvcc/libkernels.dylib 120a:$B/sm120a/libkernels.dylib; do
+            ls -l "${p#*:}"; strings -a "${p#*:}" | grep -q "^\.target sm_${p%%:*}" || { echo "${p#*:} holds no PTX for sm_${p%%:*}"; exit 1; }
           done
       - name: Un núcleo con __cluster_dims__ no compila en silencio
         run: bash native/cuda/tools/test_cluster_dims.sh
@@ -98,15 +110,14 @@ jobs:
           c++ -std=c++17 -I vendor-local/cuda-sdk/include "$RUNNER_TEMP/nvtx.cpp" -o "$RUNNER_TEMP/nvtx" && "$RUNNER_TEMP/nvtx"
           cp "$RUNNER_TEMP/nvtx.cpp" "$RUNNER_TEMP/nvtx.cu"; tools/xnvg-cuda c++ -std=c++17 -c "$RUNNER_TEMP/nvtx.cu" -o "$RUNNER_TEMP/nvtx.o"
           echo "XNVG_CUDA NVTX PASS"
-  sm120:
-    # from a fresh checkout too, with each of the other clangs: LLVM 20.1.7, the newest release LLVM builds for Intel
-    # Macs, and 23.1.7, conda-forge's build. They write sm_120, the RTX 50 series, so what is built can pack code for
-    # that card instead of PTX for the driver to compile on load
+  otro-clang:
+    # from a fresh checkout too, with each of the other clangs, LLVM's own builds: 20.1.7, the newest they publish for
+    # Intel Macs, which writes sm_120, the RTX 50 series, and 19.1.7, which does not
     strategy:
       fail-fast: false
       matrix:
-        llvm: ['20.1.7', '23.1.7']
-    name: sm120 (clang ${{ matrix.llvm }})
+        llvm: ['20.1.7', '19.1.7']
+    name: clang ${{ matrix.llvm }}
     runs-on: macos-15-intel
     timeout-minutes: 150
     env:
@@ -116,14 +127,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Preparar todo con ese clang
         run: |
-          # micromamba brings the build tools (tools/toolchain.sh) and conda-forge's clang. It notes each environment it
-          # makes in the home folder (~/.conda/environments.txt) and opens a package folder there (~/.mamba) unless it
-          # is given another home: both give it one inside vendor-local
-          casa() { for d in "$HOME/.conda" "$HOME/.mamba"; do [ ! -e "$d" ] || find "$d" -exec ls -ld {} +; done 2>/dev/null; }
-          antes=$(casa | cksum)
           NVG_CUDA_LLVM=$V tools/xnvg-cuda setup
-          [ "$(casa | cksum)" = "$antes" ] || { casa; cat "$HOME/.conda/environments.txt" || true; echo "setup wrote in the home folder"; exit 1; }
-          cat vendor-local/toolchain/home/.conda/environments.txt vendor-local/cuda-build/conda/home/.conda/environments.txt 2>/dev/null || true
           # the tree keeps the choice: the orders below do not name it
           [ "$(basename "$(readlink vendor-local/cuda-sdk/llvm)")" = "LLVM-$V-macOS-X64" ] || { echo "the tree did not keep the clang chosen"; exit 1; }
           v=$(tools/xnvg-cuda c++ --version | head -1); echo "$v"
@@ -132,7 +136,11 @@ jobs:
           for p in build/sdk_axpy_gpu build/sdk_feat_gpu; do
             ls -l "$p"; strings -a "$p" | grep -q '^\.target sm_90' || { echo "$p holds no PTX for sm_90"; exit 1; }
           done
+      - name: Proyecto de ejemplo
+        if: matrix.llvm == '19.1.7'
+        run: tools/xnvg-cuda test
       - name: Proyecto de ejemplo, también para sm_120a
+        if: matrix.llvm != '19.1.7'
         run: |
           tools/xnvg-cuda test > "$RUNNER_TEMP/test.txt" 2>&1 && rc=0 || rc=$?; cat "$RUNNER_TEMP/test.txt"; [ $rc = 0 ]
           grep -q 'también para sm_120a' "$RUNNER_TEMP/test.txt" || { echo "the example was not built for sm_120a"; exit 1; }
@@ -146,6 +154,7 @@ jobs:
       - name: La coma flotante, como el compilador de NVIDIA
         run: bash native/cuda/tools/test_fast_math.sh
       - name: llama.cpp sin modificar, para sm_120
+        if: matrix.llvm != '19.1.7'
         run: |
           L=$RUNNER_TEMP/llama.cpp; c=$(sed -n 's/^LLAMA_COMMIT=//p' tools/cuda-llama.sh)
           git init -q "$L"; git -C "$L" remote add origin https://github.com/ggml-org/llama.cpp

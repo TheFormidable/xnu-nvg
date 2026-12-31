@@ -12,7 +12,9 @@ D=$(cd "$D" && pwd -P)
 G=$O/cuda-gen; mkdir -p "$G"
 if [ "$(uname -s)" = Darwin ]; then
   cc=(xcrun --sdk macosx clang -arch x86_64); fmt=macho; lib=libcuda.dylib; rt=libnvg_vulkan.dylib
-  shared=(-dynamiclib -install_name @rpath/libcuda.dylib -compatibility_version 1 -current_version $DRIVER_VERSION)
+  # with room in the header to give an installed library the path it is installed at (tools/xnvg-cuda instalar)
+  room=-Wl,-headerpad_max_install_names
+  shared=(-dynamiclib -install_name @rpath/libcuda.dylib -compatibility_version 1 -current_version $DRIVER_VERSION $room)
   rpath=(-Wl,-rpath,@loader_path)
 else
   cc=(cc); fmt=elf; lib=libcuda.so; rt=libnvg_vulkan.so; shared=(-shared -fPIC -Wl,-soname,libcuda.so -Wl,-z,defs); rpath=(-Wl,-rpath,'$ORIGIN')
@@ -21,14 +23,17 @@ python3 -I gen_cuda_dylib.py "$D/libcuda.so.$DRIVER_VERSION" "$G/nvg_cuda_stubs.
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -I"$G" "${shared[@]}" nvg_cuda_dylib.c "$G/nvg_cuda_stubs.S" -o "$O/$lib"
 # The CUDA toolkit's libraries, when their vendor files are in the driver directory: the same trampolines.
 #   toolkit VENDOR_FILE GUEST_SONAME NAME REGEX
+# nvg-cuda-libs keeps the name and NVIDIA's major version of each one there is, for tools/tree_lib.sh
+echo "cuda 1" > "$O/nvg-cuda-libs"
 toolkit() {
   local so=$1 soname=$2 name=$3 rx=$4 g=$O/cuda-gen/$3; [ -r "$D/$so" ] || { echo "CUDA_DYLIB SKIP lib$name: $so is not in $D"; return 0; }
   mkdir -p "$g"; python3 -I gen_cuda_dylib.py "$D/$so" "$g/nvg_cuda_stubs.S" "$g/nvg_cuda_names.h" $fmt "$rx"
-  local out=lib$name.dylib sh=(-dynamiclib -install_name "@rpath/lib$name.dylib")
+  local out=lib$name.dylib sh=(-dynamiclib -install_name "@rpath/lib$name.dylib" ${room:-})
   [ $fmt = macho ] || { out=lib$name.so; sh=(-shared -fPIC -Wl,-soname,lib$name.so -Wl,-z,defs); }
   "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -I"$g" "-DNVG_GUEST_SONAME=\"$soname\"" "-DNVG_DYLIB_NAME=\"lib$name.dylib\"" \
     "${sh[@]}" nvg_cuda_dylib.c "$g/nvg_cuda_stubs.S" -o "$O/$out"
   [ $fmt = macho ] && codesign -f -s - "$O/$out" >/dev/null 2>&1 || true
+  echo "$name ${soname##*.so.}" >> "$O/nvg-cuda-libs"
 }
 toolkit libcudart.so.12 libcudart.so.12 cudart '^(cuda|__cuda)'
 toolkit libnvrtc.so.12 libnvrtc.so.12 nvrtc '^nvrtc'
@@ -67,7 +72,8 @@ cp "$O/$lib" "$T/$lib"
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror test_cuda_dylib.c -L"$T" -lcuda "$T/$rt" "${rpath[@]}" -o "$T/test_cuda_dylib"
 NVG_CUDA_RUNTIME="$T/$rt" "$T/test_cuda_dylib"
 NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>/dev/null
-bash tools/test_cuda_driver.sh   # the tree's CUDA compiler driver (bin/nvg-cuda-clang++, bin/nvcc): what it hands to clang
+# the tree's programs: the CUDA compiler driver (bin/nvg-cuda-clang++, bin/nvcc) and what it hands to clang, and the small ones
+for p in cuda_driver ptxas fatbin_segment nvidia_smi; do bash tools/test_$p.sh; done
 # the GPU check (run by hand or by tools/tanda with Isaac's OK): a native program that only links libcuda.dylib
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_gpu.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_gpu"
 [ $fmt = macho ] && "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -I../inproc cuda_dylib_ipc.c -L"$O" -lcuda "${rpath[@]}" -o "$O/cuda_dylib_ipc"
@@ -95,10 +101,13 @@ fi
 # (one with the NVPTX target; Apple's has none), else Homebrew's llvm.
 S=$(cd "$D/.." && pwd)/cuda-sdk
 if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbin.dylib" ] && [ -r "$O/libnvptxcompiler.dylib" ] && [ -r "$O/libcudart.dylib" ]; then
-  mkdir -p "$S/bin" "$S/lib"; ln -sfn lib "$S/lib64"
-  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/nvg_ptxas.c -L"$O" -lnvptxcompiler -Wl,-rpath,"$O" -o "$S/bin/ptxas"
-  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror tools/nvg_fatbinary.c -L"$O" -lnvfatbin -Wl,-rpath,"$O" -o "$S/bin/fatbinary"
-  for l in "$O"/libcuda.dylib "$O"/libcudart.dylib "$O"/libcublas*.dylib "$O"/libcu{fft,fftw,rand,sparse,solver,solverMg,dnn}.dylib "$O"/libnpp*.dylib "$O"/libnvjpeg.dylib "$O"/libcupti.dylib "$O"/libnvrtc.dylib "$O"/libnvidia-ml.dylib "$O"/libnvfatbin.dylib; do [ -r "$l" ] && ln -sf "$l" "$S/lib/"; done
+  mkdir -p "$S/bin"; bash tools/tree_lib.sh "$O" "$S"
+  program() { "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror "tools/$1" "${@:3}" -L"$O" -Wl,-rpath,"$O" -o "$S/bin/$2"; }
+  program nvg_ptxas.c ptxas -lnvptxcompiler
+  program nvg_fatbinary.c fatbinary -lnvfatbin
+  program nvg_fatbin_segment.c nvg-fatbin-segment
+  program nvcc_device_query.c __nvcc_device_query -lcuda
+  [ ! -r "$O/libnvidia-ml.dylib" ] || program nvidia_smi.c nvidia-smi -lnvidia-ml
   printf '{\n  "cuda" : { "name" : "CUDA SDK", "version" : "12.9.79" }\n}\n' > "$S/version.json"
   echo "CUDA Version 12.9.79" > "$S/version.txt"
   mkdir -p "$S/nvg-compat"; cp compat/math.h compat/nvg_cuda_clang_fix.h "$S/nvg-compat/"   # see the header
@@ -106,9 +115,13 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   # the CUDA compiler of the tree (clang with what it needs here), nvcc's name for it, and the CMake toolchain file
   # that makes a CMake project use them: what tools/xnvg-cuda runs
   cp tools/nvcc tools/nvg-cuda-clang++ "$S/bin/"; chmod +x "$S/bin/nvcc" "$S/bin/nvg-cuda-clang++"; cp tools/toolchain.cmake "$S/"
-  # libcudadevrt is device-side code (dynamic parallelism) that nvcc links into the device image; build systems name
-  # it on the host link line too, where it holds nothing: an archive with one empty object
-  echo "" > "$O/cuda-gen/empty.c"; "${cc[@]}" -c "$O/cuda-gen/empty.c" -o "$O/cuda-gen/empty.o"; rm -f "$S/lib/libcudadevrt.a"; ar rcs "$S/lib/libcudadevrt.a" "$O/cuda-gen/empty.o" 2>/dev/null
+  # Archives with one empty object, for what build systems name on the link line and holds nothing here: libcudadevrt is
+  # device code (dynamic parallelism) that nvcc links into the device image; the others go with NVIDIA's static libraries
+  # (tree_lib.sh), and rt is a Linux one that CMake adds with them.
+  echo "" > "$O/cuda-gen/empty.c"; "${cc[@]}" -c "$O/cuda-gen/empty.c" -o "$O/cuda-gen/empty.o"
+  for a in cudadevrt culibos cusolver_lapack_static cusolver_metis_static metis_static nvrtc-builtins_static rt; do
+    rm -f "$S/lib/lib$a.a"; ar rcs "$S/lib/lib$a.a" "$O/cuda-gen/empty.o" 2>/dev/null
+  done
   K=$(printenv NVG_CUDA_CLANG || true)
   [ -n "$K" ] || for k in /usr/local/opt/llvm/bin/clang++ /opt/homebrew/opt/llvm/bin/clang++; do [ -x "$k" ] && { K=$k; break; }; done
   if [ -n "$K" ] && "$K" --print-targets 2>/dev/null | grep -q nvptx64; then

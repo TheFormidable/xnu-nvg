@@ -29,6 +29,9 @@ jobs:
       - run: bash tools/tanda/test_run.sh
       - run: bash tools/tanda/test_70_cuda.sh
       - run: bash tools/cuinit/test_cuinit.sh
+      - run: bash tools/test_cuda_sistema.sh
+      - name: las herramientas del toolkit de CUDA (nvcc, ptxas, nvidia-smi y el objeto de Mach-O)
+        run: for p in cuda_driver ptxas nvidia_smi fatbin_segment; do bash native/cuda/tools/test_$p.sh; done
       - run: git clone -q --depth 1 -b v1.4.370 https://github.com/KhronosGroup/Vulkan-Headers /tmp/vkh-video
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: sh tools/pixeles/test_pixeles.sh

@@ -8,7 +8,7 @@ mkdir -p "$B" "$P/tools" "$P/metal/install" "$P/gl/gld/nvggl" "$P/kernel/accel/k
 mk() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod +x "$1"; }
 mk "$B/id" '[ "$1" = -u ] && { echo 0; exit; }; [ "$1" = -un ] && { echo me; exit; }; exec /usr/bin/id "$@"'
 mk "$B/diskutil" 'case "$1" in list) [ -n "$NOUSB" ] || echo "   1:  EFI EFI  200 MB  disk2s1";; info) echo "   Mount Point:  '"$T"'/usb"; echo "   Protocol:  USB";; esac'
-for f in metal/install/nvgmetal_install.sh gl/gld/nvggl/nvggl_install.sh tools/vulkan-apps.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh kernel/k1/k1_usb.sh metal/install/nvgmetal_safari.sh; do
+for f in tools/cuda-sistema.sh metal/install/nvgmetal_install.sh gl/gld/nvggl/nvggl_install.sh tools/vulkan-apps.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh kernel/k1/k1_usb.sh metal/install/nvgmetal_safari.sh; do
   printf '#!/bin/bash\necho "%s $*" >> "%s/log"; [ ! -f "%s/fail-%s" ]\n' "${f##*/}" "$T" "$T" "${f##*/}" > "$P/$f"; chmod +x "$P/$f"; done
 sed -e "s#^PATH=.*#PATH=$B:/usr/bin:/bin#" -e "s#\([\" =]\)/Library#\1$L#g" -e "s#/usr/local/bin#$T/localbin#g" \
     -e "s#^UH=.*#UH=$H#" "$X/tools/xnvg" > "$P/tools/xnvg"
@@ -32,7 +32,7 @@ mkdir -p "$L/Extensions/NVGAccelerator.kext" "$L/GPUBundles/NVGGL.bundle" "$S/fi
 echo dir=x > "$S/instalado.txt"; echo NVG_X=1 > "$E"; : > "$T/log"
 run quitar; r=$?
 ok "quitar: rc 0" '[ $r = 0 ]'
-ok "quitar llama a cada desinstalador presente" '(for x in "nvgmetal_install.sh uninstall" "nvggl_install.sh uninstall" "vulkan-apps.sh --remove" "install_auxkc.sh remove" "k1_usb.sh uvm" "nvgmetal_safari.sh remove"; do grep -q "^$x" "$T/log" || exit 1; done)'
+ok "quitar llama a cada desinstalador presente" '(for x in "cuda-sistema.sh quitar" "nvgmetal_install.sh uninstall" "nvggl_install.sh uninstall" "vulkan-apps.sh --remove" "install_auxkc.sh remove" "k1_usb.sh uvm" "nvgmetal_safari.sh remove"; do grep -q "^$x" "$T/log" || exit 1; done)'
 ok "quitar no toca el NVGFramebuffer que no está" '! grep -q aux_nvgfb "$T/log"'
 ok "quitar deja la USB como antes" 'grep -qx antes "$T/usb/EFI/OC/config.plist"'
 ok "quitar borra firmware, copias y ajustes; CUDA se queda sin preguntar" '[ ! -d "$S/firmware" ] && [ ! -d "$S/tandas" ] && [ ! -f "$E" ] && [ -d "$H/xnu-nvg-motores/xnu-nvg" ] && [ -f "$S/instalado.txt.quitado" ]'

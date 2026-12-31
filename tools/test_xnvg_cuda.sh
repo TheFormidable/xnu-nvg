@@ -48,7 +48,7 @@ t "test stops before compiling anything and gives the reason too" eval '[ "$rc" 
 # looks for NVIDIA's driver in the checkout's vendor-local (native/inproc/nvg_loader.c), so the tree's ptxas starts
 # only when the driver that setup prepared can be found from there.
 checkout() {  # checkout DIR
-  mkdir -p "$1/tools" "$1/native/cuda/tools"; cp "$X" "$1/tools/xnvg-cuda"; echo 'VULKAN_TAG="v0"' > "$1/tools/build-independent.sh"
+  mkdir -p "$1/tools" "$1/native/cuda/tools"; cp "$X" "$1/tools/xnvg-cuda"; cp "$H/cuda-sistema.sh" "$1/tools/"; echo 'VULKAN_TAG="v0"' > "$1/tools/build-independent.sh"
   cp "$H/../native/cuda/tools/"*.lock "$1/native/cuda/tools/" 2>/dev/null
   cat > "$1/tools/toolchain.sh" <<EOF
 echo toolchain >> "$T/steps"; LLVM_CONFIG=$T/bin/llvm-config
@@ -75,7 +75,8 @@ echo "\$NVG_CUDA_CLANG" > "$T/dylibs-clang"
 cp "$S/bin/nvg-cuda-clang++" "\$s/bin/"; : > "\$s/toolchain.cmake"
 printf '#!/bin/sh\n[ -e "%s/vendor-local/620.85.02/libcuda.so.620.85.02" ] || { echo "NVG_INPROC REFUSED open %s/build/../vendor-local/620.85.02: No such file or directory" >&2; exit 1; }\necho "PTX compiler API 13.5"\n' "\$r" "\$r" > "\$s/bin/ptxas"
 cp "\$s/bin/ptxas" "\$s/bin/fatbinary"; chmod +x "\$s/bin/ptxas" "\$s/bin/fatbinary"
-mkdir -p "\$s/lib"; : > "\$r/build/libcudart.dylib"; ln -sf "\$r/build/libcudart.dylib" "\$s/lib/"
+printf '#!/bin/sh\n' > "\$s/bin/nvcc"; chmod +x "\$s/bin/nvcc"; printf '%s\n' "cuda 1" "cudart 12" > "\$r/build/nvg-cuda-libs"
+for l in cuda cudart; do echo "@rpath/lib\$l.dylib" > "\$r/build/lib\$l.dylib"; done; bash "$H/../native/cuda/tools/tree_lib.sh" "\$r/build" "\$s"
 EOF
 }
 M=$T/mac; mkdir -p "$M"
@@ -113,14 +114,17 @@ cat > "$M/git" <<EOF
 #!/bin/sh
 for d; do :; done; echo "\${d##*/}" >> "$T/downloads"; mkdir -p "\$d/include"
 EOF
+# a stand-in library holds its install name, and this is what works on it
+printf '#!/bin/sh\necho "$2" > "$3"\n' > "$M/install_name_tool"; printf '#!/bin/sh\necho "$2:"; cat "$2"\n' > "$M/otool"
+printf '#!/bin/sh\nfor f; do :; done; echo "$f" >> "%s/signed"\n' "$T" > "$M/codesign"
 chmod +x "$M"/*
 rm -f "$T/refused"
 setup() { local r=$1; shift; rm -f "$T/steps" "$T/downloads"; PATH="$M:$PATH" run env "$@" "$r/tools/xnvg-cuda" setup; steps=$(cat "$T/steps" 2>/dev/null | tr '\n' ' '); got=$(cat "$T/downloads" 2>/dev/null | tr '\n' ' '); }
 
 # everything kept in a folder named with NVG_VENDOR_ROOT, where LLVM, CMake and the Vulkan headers already are
 R=$T/repo; V2=$T/v2; W2=$V2/cuda-build; checkout "$R"
-mkdir -p "$W2/LLVM-19.1.7-macOS-X64/bin" "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin" "$V2/Vulkan-Headers/include"
-: > "$W2/LLVM-19.1.7-macOS-X64/bin/clang++"; : > "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
+mkdir -p "$W2/LLVM-23.1.7-macOS-X64/bin" "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin" "$V2/Vulkan-Headers/include"
+: > "$W2/LLVM-23.1.7-macOS-X64/bin/clang++"; chmod +x "$W2/LLVM-23.1.7-macOS-X64/bin/clang++"; : > "$W2/cmake-3.31.8-macos-universal/CMake.app/Contents/bin/cmake"
 setup "$R" NVG_VENDOR_ROOT="$V2"
 t "setup from nothing: the build tools, NVIDIA's driver, the toolkit, the loader and the tree, in that order, and its PTX compiler starts (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolchain driver toolkit loader dylibs " ] && grep -q "SETUP OK" "$T/out" && [ -z "$got" ]'
 t "the checkout's vendor-local then leads to the folder named, where the loader of its build looks for the driver" eval '[ "$(cd "$R/vendor-local" 2>/dev/null && pwd -P)" = "$(cd "$V2" && pwd -P)" ]'
@@ -134,6 +138,13 @@ setup "$R" NVG_VENDOR_ROOT="$V2" NVG_CUDA_REBUILD=1
 t "setup with NVG_CUDA_REBUILD=1, with everything there: the loader is built again, from this checkout's sources as they are now (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit toolchain loader dylibs " ]'
 setup "$R" NVG_VENDOR_ROOT="$V2"
 t "and the setup after that one leaves it alone again (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit dylibs " ]'
+echo 'int changed;' > "$R/native/vfd.c"; setup "$R" NVG_VENDOR_ROOT="$V2"
+t "setup in a checkout that was brought up to date and whose loader's sources changed builds it again, without being told (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit toolchain loader dylibs " ]'
+mkdir -p "$R/native/tests"; echo test > "$R/native/tests/test_x.c"; echo test > "$R/native/cuda/x.c"; setup "$R" NVG_VENDOR_ROOT="$V2"
+t "but not for what is not in the loader: its tests and the libraries, which are always built (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit dylibs " ]'
+rm "$R/build/nvg-cuda-source"; setup "$R" NVG_VENDOR_ROOT="$V2"
+t "a loader of which it is not known what it was built from is built again (ran: $steps)" eval '[ "$rc" = 0 ] && [ "$steps" = "toolkit toolchain loader dylibs " ]'
+setup "$R" NVG_VENDOR_ROOT="$V2"
 t "and a checkout that prepares its own tree again has nothing to warn about" eval '[ ! -s "$T/err" ]'
 # a second checkout whose vendor-local is a link, made by hand, to the same folder: it shares the driver and the tree
 R4=$T/repo4; checkout "$R4"; ln -s "$V2" "$R4/vendor-local"
@@ -150,7 +161,7 @@ before=$(state "$O2")
 HOME="$HM" run env -u NVG_VENDOR_ROOT "$R2/tools/xnvg-cuda" cmake -B build
 t "a checkout with no vendor-local of its own does not take another checkout's tree: it says to run setup" eval '[ "$rc" != 0 ] && grep -q "setup" "$T/err" && [ ! -e "$T/cmake.argv" ]'
 setup "$R2" -u NVG_VENDOR_ROOT HOME="$HM"
-t "and setup there prepares its own, downloads included, and its PTX compiler starts (ran: $steps; fetched: $got)" eval '[ "$rc" = 0 ] && grep -q "SETUP OK: $(cd "$R2" && pwd -P)/vendor-local/cuda-sdk" "$T/out" && [ "$steps" = "toolchain driver toolkit loader dylibs " ] && [ "$got" = "LLVM-19.1.7-macOS-X64.tar.xz cmake-3.31.8-macos-universal.tar.gz Vulkan-Headers " ]'
+t "and setup there prepares its own, downloads included, and its PTX compiler starts (ran: $steps; fetched: $got)" eval '[ "$rc" = 0 ] && grep -q "SETUP OK: $(cd "$R2" && pwd -P)/vendor-local/cuda-sdk" "$T/out" && [ "$steps" = "toolchain driver toolkit loader dylibs " ] && [ "$got" = "micromamba-2.10.0-1.tar.bz2 cmake-3.31.8-macos-universal.tar.gz Vulkan-Headers " ]'
 t "leaving the other checkout's vendor-local as it was" eval '[ "$(state "$O2")" = "$before" ]'
 HOME="$HM" run env -u NVG_VENDOR_ROOT "$R2/tools/xnvg-cuda" cmake -B build
 t "after which cmake there runs with the checkout's own tree" eval '[ "$rc" = 0 ] && [ "$(cat "$T/cmake.env" 2>/dev/null)" = "$(cd "$R2" && pwd -P)/vendor-local/cuda-sdk/toolchain.cmake" ]'
@@ -158,34 +169,51 @@ R3=$T/repo3; checkout "$R3"; mkdir "$R3/vendor-local"
 setup "$R3" NVG_VENDOR_ROOT="$T/v3"
 t "a checkout with a vendor-local of its own refuses to keep everything in another folder, before doing anything: its programs would look for the driver in the first (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps$got" ] && [ ! -e "$T/v3" ] && grep -q "NVG_VENDOR_ROOT" "$T/err"'
 
-# the clang that compiles CUDA: 19.1.7, or with NVG_CUDA_LLVM the other LLVM release that has a build for Intel Macs,
-# 20.1.7, which also writes sm_100 and sm_120. The tree keeps the choice (its llvm link) for its compiler and for a
-# later setup
+# the clang that compiles CUDA: 23.1.7, which writes the code of every card there is, or the one NVG_CUDA_LLVM names, LLVM's
+# own 19.1.7 or 20.1.7. LLVM publishes no 23.1.7 for Intel Macs; conda-forge does: the tool brings micromamba (by its hash)
+# and has it install the packages of the list in the repository (each by its hash), all inside cuda-build. The tree keeps
+# the choice (its llvm link) for its compiler, and one that was named, for a later setup
 R5=$T/repo5; checkout "$R5"; L5=$(cd "$R5" && pwd -P)/vendor-local; tree5() { readlink "$L5/cuda-sdk/llvm" 2>/dev/null; }
-setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5"
-t "setup with no clang named downloads 19.1.7, and the tree says which one is its own (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && echo "$got" | grep -q "^LLVM-19.1.7-macOS-X64.tar.xz " && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
-setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=20.1.7
+LOCK=$H/../native/cuda/tools/llvm-23.1.7-osx-64.lock; C23=$L5/cuda-build/LLVM-23.1.7-macOS-X64
+s5() { setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" "$@"; }
+t "the list of clang 23.1.7: conda-forge packages for Intel Macs, each with its SHA-256, the compiler last" eval '[ "$(grep -Ec "^https://conda\.anaconda\.org/conda-forge/(osx-64|noarch)/[^#]*\.conda#sha256:[0-9a-f]{64}\$" "$LOCK")" = 13 ] && [ "$(grep -Evc "^#|^@EXPLICIT\$|^https://" "$LOCK")" = 0 ] && tail -1 "$LOCK" | grep -q "/clang-23-23\.1\.7-"'
+touch "$T/mamba-fail"; s5
+t "when a package does not arrive whole: setup stops there, shows what micromamba said, and leaves no half clang behind (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps" ] && [ "$got" = "micromamba-2.10.0-1.tar.bz2 " ] && grep -q "conda-forge" "$T/err" && cat "$T/out" "$T/err" | grep -q "incorrect downloads" && [ ! -e "$C23" ] && [ -z "$(tree5)" ]'
+rm -f "$T/mamba-fail" "$T/mamba.runs"; s5
+t "setup with no clang named brings 23.1.7 with the list of the repository, and it is the tree's (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && ! echo "$got" | grep -q "micromamba\|LLVM" && [ "$(tree5)" = "$C23" ] && [ -x "$C23/bin/clang++" ] && [ "$(cat "$T/dylibs-clang")" = "$C23/bin/clang++" ] && grep -Fxq "$(cd "$R5" && pwd -P)/native/cuda/tools/llvm-23.1.7-osx-64.lock" "$T/mamba.argv"'
+t "micromamba keeps to cuda-build: its packages, its settings and its HOME, with no settings of the user (home: $(cat "$T/mamba.home" 2>/dev/null))" eval 'case $(cat "$T/mamba.home") in "$L5/cuda-build/"*) true ;; *) false ;; esac && grep -Fxq -- --no-rc "$T/mamba.argv" && grep -Fxq -- --no-env "$T/mamba.argv" && grep -q "^$L5/cuda-build/" <<< "$(grep -A1 -Fx -- -r "$T/mamba.argv" | tail -1)" && [ ! -e "$T/home5/.conda" ] && [ ! -e "$T/home5/.mamba" ]'
+s5
+t "setup again keeps it and does not run micromamba again (fetched: $got; runs: $(wc -l < "$T/mamba.runs" | tr -d " "))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$C23" ] && [ "$(wc -l < "$T/mamba.runs" | tr -d " ")" = 1 ]'
+s5 NVG_CUDA_LLVM=20.1.7
 t "NVG_CUDA_LLVM=20.1.7 downloads that one, and it becomes the tree's (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ "$got" = "LLVM-20.1.7-macOS-X64.tar.xz " ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64" ]'
 t "and the tree is put together and checked with it" eval '[ "$(cat "$T/dylibs-clang")" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64/bin/clang++" ]'
-setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5"
-t "setup again without naming one keeps the tree's (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64" ] && [ "$(cat "$T/dylibs-clang")" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64/bin/clang++" ]'
-setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=19.1.7
-t "and naming the other goes back to it without downloading it again (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
-setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=21.1.8
+s5
+t "setup again without naming one keeps the one that was named (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64" ] && [ "$(cat "$T/dylibs-clang")" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64/bin/clang++" ]'
+s5 NVG_CUDA_LLVM=19.1.7; s5
+t "19.1.7 too, when it is the one named (tree: $(tree5))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
+s5 NVG_CUDA_LLVM=21.1.8
 t "a release there is no build of for Intel Macs is refused before doing anything, naming the three there are (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps$got" ] && grep -q "19\.1\.7" "$T/err" && grep -q "20\.1\.7" "$T/err" && grep -q "23\.1\.7" "$T/err" && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
-# 23.1.7: LLVM publishes no build of it for Intel Macs; conda-forge does. The tool brings micromamba (by its hash) and
-# has it install the packages of the list in the repository (each by its hash), all inside cuda-build
-LOCK=$H/../native/cuda/tools/llvm-23.1.7-osx-64.lock; C23=$L5/cuda-build/LLVM-23.1.7-macOS-X64
-t "the list of clang 23.1.7: conda-forge packages for Intel Macs, each with its SHA-256, the compiler last" eval '[ "$(grep -Ec "^https://conda\.anaconda\.org/conda-forge/(osx-64|noarch)/[^#]*\.conda#sha256:[0-9a-f]{64}\$" "$LOCK")" = 13 ] && [ "$(grep -Evc "^#|^@EXPLICIT\$|^https://" "$LOCK")" = 0 ] && tail -1 "$LOCK" | grep -q "/clang-23-23\.1\.7-"'
-rm -f "$T/mamba.runs"; touch "$T/mamba-fail"
-setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=23.1.7
-t "NVG_CUDA_LLVM=23.1.7, when a package does not arrive whole: setup stops there, shows what micromamba said, and leaves no half clang behind nor changes the tree's (ran: $steps; fetched: $got)" eval '[ "$rc" != 0 ] && [ -z "$steps" ] && [ "$got" = "micromamba-2.10.0-1.tar.bz2 " ] && grep -q "conda-forge" "$T/err" && cat "$T/out" "$T/err" | grep -q "incorrect downloads" && [ ! -e "$C23" ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-19.1.7-macOS-X64" ]'
-rm -f "$T/mamba-fail" "$T/mamba.runs"
-setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5" NVG_CUDA_LLVM=23.1.7
-t "NVG_CUDA_LLVM=23.1.7 brings it with the list of the repository and becomes the tree's, without downloading micromamba again (fetched: $got; tree: $(tree5))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$C23" ] && [ -x "$C23/bin/clang++" ] && grep -Fxq -- "$(cd "$R5" && pwd -P)/native/cuda/tools/llvm-23.1.7-osx-64.lock" "$T/mamba.argv" && [ "$(cat "$T/dylibs-clang")" = "$C23/bin/clang++" ]'
-t "micromamba keeps to cuda-build: its packages, its settings and its HOME, with no settings of the user (home: $(cat "$T/mamba.home" 2>/dev/null))" eval 'case $(cat "$T/mamba.home") in "$L5/cuda-build/"*) true ;; *) false ;; esac && grep -Fxq -- --no-rc "$T/mamba.argv" && grep -Fxq -- --no-env "$T/mamba.argv" && grep -q "^$L5/cuda-build/" <<< "$(grep -A1 -Fx -- -r "$T/mamba.argv" | tail -1)" && [ ! -e "$T/home5/.conda" ] && [ ! -e "$T/home5/.mamba" ]'
-setup "$R5" -u NVG_VENDOR_ROOT HOME="$T/home5"
-t "setup again keeps it and does not run micromamba again (fetched: $got; runs: $(wc -l < "$T/mamba.runs" | tr -d " "))" eval '[ "$rc" = 0 ] && [ -z "$got" ] && [ "$(tree5)" = "$C23" ] && [ "$(wc -l < "$T/mamba.runs" | tr -d " ")" = 1 ]'
+rm "$L5/cuda-sdk/nvg-llvm"; s5
+t "a tree of when 19.1.7 was the one it brought by itself moves to 23.1.7, and the other is not deleted (tree: $(tree5))" eval '[ "$rc" = 0 ] && [ "$(tree5)" = "$C23" ] && [ -e "$L5/cuda-build/LLVM-19.1.7-macOS-X64/bin/clang++" ]'
+s5 NVG_CUDA_LLVM=20.1.7; rm "$L5/cuda-sdk/nvg-llvm"; s5
+t "one with a clang that was asked for before there was a note of it keeps it (tree: $(tree5))" eval '[ "$rc" = 0 ] && [ "$(tree5)" = "$L5/cuda-build/LLVM-20.1.7-macOS-X64" ]'
+
+# instalar: CUDA for every program of the Mac. The links are cuda-sistema.sh's (it has a test of its own); what is seen here is
+# that each library says where it is, so that what links with it needs no rpath, that a later setup keeps it so, and the way
+# back.
+R6=$T/repo6; checkout "$R6"; P6=$T/local6; mkdir "$P6"; B6=$(cd "$R6" && pwd -P)/build; S6=$(cd "$R6" && pwd -P)/vendor-local/cuda-sdk
+x6() { PATH="$M:$PATH" NVG_CUDA_PREFIX=$P6 run env -u NVG_VENDOR_ROOT HOME="$T/home6" "$R6/tools/xnvg-cuda" "$@"; }
+x6 instalar; t "instalar without a tree says to run setup" eval '[ "$rc" != 0 ] && grep -q setup "$T/err" && [ ! -e "$P6/cuda" ]'
+x6 setup; t "a tree that is not installed: its libraries are found by rpath, as packages need them" eval '[ "$rc" = 0 ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ] && [ ! -e "$P6/cuda" ]'
+x6 instalar
+t "instalar puts CUDA where programs look for it" eval '[ "$rc" = 0 ] && [ "$(readlink "$P6/cuda")" = "$S6" ] && [ -e "$P6/lib/libcuda.so.1" ]'
+t "and each library carries the path it is found at, and is signed again" eval '[ "$(cat "$B6/libcudart.dylib")" = "$P6/cuda/lib/libcudart.12.dylib" ] && [ "$(cat "$B6/libcuda.dylib")" = "$P6/cuda/lib/libcuda.1.dylib" ] && grep -q "$B6/libcudart.dylib" "$T/signed" && [ "$(cat "$P6/cuda/lib/libcudart.12.dylib")" = "$P6/cuda/lib/libcudart.12.dylib" ]'
+rm -f "$T/signed"; x6 instalar; t "instalar again changes nothing" eval '[ "$rc" = 0 ] && [ ! -e "$T/signed" ]'
+x6 setup; t "a later setup, which builds them again, leaves them so" eval '[ "$rc" = 0 ] && [ "$(cat "$B6/libcudart.dylib")" = "$P6/cuda/lib/libcudart.12.dylib" ]'
+x6 desinstalar
+t "desinstalar takes it off and leaves the tree as setup made it" eval '[ "$rc" = 0 ] && [ ! -e "$P6/cuda" ] && [ ! -L "$P6/lib/libcuda.so.1" ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ] && [ ! -e "$S6/nvg-prefix" ]'
+x6 setup; t "and setup does not put it back" eval '[ "$rc" = 0 ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ]'
+mkdir "$P6/cuda"; x6 instalar; t "with somebody else's CUDA in its place nothing changes" eval '[ "$rc" != 0 ] && [ "$(cat "$B6/libcudart.dylib")" = "@rpath/libcudart.dylib" ] && [ ! -e "$S6/nvg-prefix" ]'
 
 # gpu: one command at a time on the card. Here the lock is a folder of the test, `log` (the system log) is a stand-in
 # that prints what the test left in $T/xid, and the wait between two looks at the lock is the test's. Like the real one,
