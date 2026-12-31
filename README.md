@@ -15,11 +15,11 @@ Rama de trabajo: **`claude/nvga-24H241`** (macOS Sequoia 15.8.3, build 24H241). 
 
 Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este README es de GPU (medida en la tarjeta) salvo que diga «host», y lleva su versión del driver; una cifra de 620.70.06 no vale para 620.85.02. Migración y límites: [NVIDIA 620.85.02](docs/NVIDIA-620-85.02.md). Web del proyecto: [`site/`](site/index.html) (GitHub Pages desde `main`).
 
-**Hoy (30-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand12` (`ccff3ed8`): prueba corta 77 pasan, 11 omitidas, 0 fallos, 0 Xid. Sin instalar, sondas 53/53, compute 63/63, render 322/322, RT 58/58 y motion 57/57; falla la sonda `reflect` (`kdepth`). Las pruebas de fallos de CUDA pasan (`cand11`, mismo NVGRM). El mismo paquete admite Sequoia 24H241, que con él queda **no verificado**. En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver: `SetApfsTrimTimeout=0`). Detalle en [PENDIENTES](docs/PENDIENTES.md).
+**Hoy (31-dic): el Mac de referencia corre macOS 26.7.5 (25G450)** con el paquete `cand13` (`9b790575`), instalado con el `.pkg`: 0 Xid, Metal y DLSS responden. CUDA pasa entera (68 PASS, 0 FAIL, 1 SKIP, con Smooth Motion); llama.cpp con las 33 capas de Qwen3.5-9B va a 54,2 t/s ([datos](k1-results/cuda-20261231-cand13/RESUMEN.md)). Las demás pruebas de la tarjeta sobre `cand13` están en curso. En Sequoia 24H241 queda **no verificado**. Detalle en [PENDIENTES](docs/PENDIENTES.md).
 
 **Última base validada en Sequoia: `reinicio37`** (instalado con `xnvg instalar`, NVIDIA 620.85.02, `k1-results/reinicio37-post/`):
 - 0 Xid; instalador real, recuperación tras un fallo de GPU (en app y escritorio), cursor, audio HDMI automático, Ajedrez, Mapas, Ajustes, QuickTime, Brave y sonido.
-- Smooth Motion activado por defecto en las apps Vulkan. CUDA: tanda 58 PASS, 1 FAIL, 7 SKIP en reinicio32 (el FAIL es una extensión que el Vulkan de NVIDIA no ofrece).
+- Smooth Motion activado por defecto en las apps Vulkan. CUDA: tanda entera en `cand13` (macOS 26.7.5, 31-dic): 68 PASS, 0 FAIL, 1 SKIP (una extensión que el Vulkan de NVIDIA no ofrece).
 - Cinco motores de IA generan en la RTX 5050 ([tabla](docs/OTROS-MOTORES.md#los-cinco-motores-de-un-vistazo-25-dic-2026); Sequoia).
 
 **Abierto** (no cuenta como validado):
@@ -54,7 +54,7 @@ Historia completa por fecha: [CHANGELOG.md](CHANGELOG.md). Toda cifra de este RE
 | Vídeo | decodificación H.264/HEVC igual que por software; H.264 y HEVC en QuickTime | tandas; reinicio26 |
 | Audio | sonido por HDMI, encendido automático, tras dormir y tras reconectar | reinicio27 |
 | Energía | pantalla apagada/encendida 3/3, dormir y despertar con audio | reinicio26–27 |
-| CUDA | tanda completa en reinicio32: 58 PASS, 1 FAIL, 7 SKIP; el FAIL es que el Vulkan 620.85.02 de NVIDIA no ofrece `VK_NV_external_compute_queue`; OptiX, ocho librerías con prueba básica (incluida CUPTI 13.0.85), un proceso no lee la VRAM de otro; `test-backend-ops` 24 832/24 832 (reinicio28). macOS 26.7.5: 47 PASS, 0 FAIL (28-dic, sin la parte de Smooth Motion) | 620.85.02 |
+| CUDA | tanda entera en `cand13` (macOS 26.7.5, 31-dic): 68 PASS, 0 FAIL, 1 SKIP (`VK_NV_external_compute_queue`, que el Vulkan 620.85.02 de NVIDIA no ofrece), 0 Xid; `test-backend-ops` 24 832/24 832; llama.cpp 54,2 t/s (Sequoia 53,7), Ollama 52,7 (54,7) | 620.85.02 |
 
 Minecraft, según lo medido por Isaac (24-dic): unos 145 FPS, máximo 200, con 32 chunks de distancia, 32 de simulación y gráficos al máximo; con 12 y 12, normalmente entre 400 y 800, con picos de 1000. Cifra antigua, medida con 620.70.06 y no repetida: VRAM en reposo 1202 MiB En macOS 26 con `cand10` quedan unos 5850 MiB libres en reposo (con `cand2`, 5341; medidas tras 15 minutos y tras casi 3 horas, comparación no limpia).
 
