@@ -119,5 +119,9 @@ XML
   rm -rf "$O/apps-prueba"
   echo "PAQUETE $O/xnu-nvg-$VER.pkg (registro de la instalación: /var/log/xnu-nvg-install.log)"
 fi
+# the complete package installs as it is: open the .pkg and check it like the installer does; a bad one is set aside
+if [ "${XNVG_CON_NVIDIA:-0}" = 1 ] && [ -f "$O/xnu-nvg-$VER.pkg" ]; then
+  bash "$X/tools/verificar_paquete.sh" "$O/xnu-nvg-$VER.pkg" "$D" || { mv "$O/xnu-nvg-$VER.pkg" "$O/xnu-nvg-$VER.pkg.NO-INSTALAR"; echo "PAQUETE FAIL el .pkg no pasa tools/verificar_paquete.sh" >&2; exit 1; }
+fi
 (cd "$O" && shasum -a 256 xnu-nvg-"$VER".* > "xnu-nvg-$VER.sha256")
 echo "PAQUETE PASS $VER"

@@ -3,6 +3,8 @@
 # compilar.sh: from a fresh clone to an installable package in one command, on any Intel Mac (macOS 15, no GPU needed,
 # nothing installed in the system). It assumes no particular machine: no user name, no fixed folders, no keys.
 #   tools/compilar.sh [VERSIÓN]
+#   XNVG_CON_NVIDIA=1 tools/compilar.sh VERSIÓN   the complete .pkg for this Mac (NVIDIA's files and DLSS inside, not to be
+#        published): paquete.sh then opens it and checks it like the installer does (tools/verificar_paquete.sh)
 #     0. tools/toolchain.sh: LLVM, xz, zstd, cmake and Python prebuilt in vendor-local (no Homebrew/MacPorts needed)
 #     1. tools/build-independent.sh all --install-tools: Command Line Tools, Metal Toolchain, and the pinned sources (NVIDIA OGKM, Vulkan-Headers, NVIDIA's .run, checked
 #        by SHA-256), then the kexts, the runtime, air2nvvm and NVGMetal
@@ -91,6 +93,7 @@ step comprobar bash tools/check_paquete.sh "$T"   # símbolos de los kexts, +x, 
 # XNVG_SIN_PAQUETE=1: only the tanda (a reinicio built on the developer's Mac does not publish anything)
 if [ "${XNVG_SIN_PAQUETE:-0}" = 1 ]; then echo "COMPILAR PASS $T (sin paquete)"; exit 0; fi
 step paquete bash tools/paquete.sh "$T" "$VER"
+if [ "${XNVG_CON_NVIDIA:-0}" = 1 ]; then grep -h '^VERIFICAR' "$L/paquete.log"; echo "COMPILAR PASS $X/build/paquete/xnu-nvg-$VER.pkg (completo, con NVIDIA: solo para este Mac, no publicar)"; exit 0; fi
 # the published package, completed on a copy from NVIDIA's real .run exactly as a user's Mac does it
 rm -rf "$X/build/prueba-instalar"; cp -Rp "$X/build/paquete/xnu-nvg-$VER" "$X/build/prueba-instalar"
 step poner-nvidia bash "$X/build/prueba-instalar/tools/nvidia.sh" poner "$X/build/prueba-instalar/payload"
