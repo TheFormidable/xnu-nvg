@@ -223,14 +223,15 @@ if [ -z "$MOTIVO" ] && toca pantalla-modos; then
   else chk SKIP pantalla-modos "no se pudo preparar el programa (modos-compilar.txt)"; fi
 fi
 
-# HDR: macOS offers it when the package turns it on (nvgfbhdr); reading only, nothing is switched
+# HDR: macOS offers it on a monitor that takes it unless nvgfbhdr=0; reading only, nothing is switched
 if [ -z "$MOTIVO" ] && toca hdr; then
   paso "HDR"
   if m=$(prog hdr); then
     ronda 30 "$m" ver > "$O/hdr.txt" 2>&1; rc=$?; r=$(tail -1 "$O/hdr.txt")
     if [ $rc = 0 ]; then chk PASS hdr "macOS ofrece HDR (${r%%,*})"
-    elif sysctl -n kern.bootargs 2>/dev/null | grep -q 'nvgfbhdr=1'; then chk FAIL hdr "nvgfbhdr está puesto y no hay HDR: $r"
-    else chk SKIP hdr "HDR no activado en este arranque (sin nvgfbhdr)"; fi
+    elif sysctl -n kern.bootargs 2>/dev/null | grep -q 'nvgfbhdr=0'; then chk SKIP hdr "HDR apagado en este arranque (nvgfbhdr=0)"
+    elif ioreg -lw0 2>/dev/null | grep -q '"nvg-hdr" = "none"'; then chk SKIP hdr "el monitor no declara HDR"
+    else chk FAIL hdr "no hay HDR: $r"; fi
   else chk SKIP hdr "no se pudo preparar el programa (hdr-compilar.txt)"; fi
 fi
 

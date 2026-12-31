@@ -18,7 +18,7 @@ Generado con `tools/prueba/tabla.sh --md` desde `tools/prueba/afirmaciones.tsv`;
 | Arranque | Arranque desde el disco interno | a mano | docs/B1-B4-INTERNO.md |
 | Pantalla | Gamma | corta y curioso |  |
 | Pantalla | El driver lee que el monitor admite HDR | corta y curioso |  |
-| Pantalla | macOS ofrece HDR en esta pantalla | curioso | con nvgfbhdr |
+| Pantalla | macOS ofrece HDR en esta pantalla | curioso | en un monitor HDR |
 | Pantalla | Apagar y encender la pantalla | corta y curioso |  |
 | Pantalla | La pantalla no se atasca con uso exigente | curioso | la congelación del 26-dic no tiene causa |
 | Pantalla | Cambiar de frecuencia y a 720p | curioso |  |

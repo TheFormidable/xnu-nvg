@@ -289,7 +289,7 @@ mk log 'cat '"$T"'/registro 2>/dev/null'
 mk kextstat 'echo " 1 0 0 0 0 com.theformidable.xnu-nvg.NVGRM (1) ABC-123 <>"'
 printf '#!/bin/sh\ncat %s/hdr.out; exit $(cat %s/hdr.rc)\n' "$T" "$T" > "$T/hdr"; chmod +x "$T/hdr"
 printf '#!/bin/sh\ncat %s/pkg.out; grep -q PASS %s/pkg.out\n' "$T" "$T" > "$T/verificar"
-rel_reset() { cur_reset; base_c; echo 26.7.5 > "$T/macos"; echo "-v nvgfbhdr=1" > "$T/bootargs"; : > "$T/registro"
+rel_reset() { cur_reset; base_c; echo 26.7.5 > "$T/macos"; echo "-v" > "$T/bootargs"; : > "$T/registro"
   echo "Ahora: HDR apagado, modo 1920x1080 99.00 Hz" > "$T/hdr.out"; echo 0 > "$T/hdr.rc"; echo "VERIFICAR PASS" > "$T/pkg.out"; : > "$T/x.pkg"
   rm -rf "$T/inst"; mkdir -p "$T/inst/tanda/b1" "$T/inst/usb/Kexts"; : > "$T/inst/usb/config.plist"; : > "$T/inst/tanda/b1/restore.sh"
   echo "nvggl backup: $T/inst/tanda/b1/restore.sh" > "$T/inst/tanda/nota"; echo "$T/inst/tanda/b1/restore.sh" > "$T/inst/tanda/vuelta-atras.txt"
@@ -309,12 +309,12 @@ rel_reset; printf 'x NVGMetal: pipeline state creation failed\ny present stall 6
 echo "VERIFICAR FAIL 1 falta x" > "$T/pkg.out"; sed -i 's/completa/incompleta/' "$T/estado.txt"; out=$(rel --sin-apps "$T/r2" </dev/null)
 has "release: errors in the log fail" '^CHECK FAIL USO sistema — .*pipeline' "$out"
 has "release: a stall fails" '^CHECK FAIL USO atascos' "$out"
-has "release: HDR on in the boot-args and not offered fails" '^CHECK FAIL USO hdr' "$out"
+has "release: HDR on and not offered fails" '^CHECK FAIL USO hdr' "$out"
 has "release: a broken .pkg fails" '^CHECK FAIL USO pkg — VERIFICAR FAIL' "$out"
 has "release: an unfinished install fails" '^CHECK FAIL USO vuelta' "$out"
 
-rel_reset; echo "-v" > "$T/bootargs"; echo 1 > "$T/hdr.rc"; rm "$T/x.pkg" "$T/inst/tanda/b1/restore.sh"; out=$(rel --sin-apps "$T/r3" </dev/null)
-has "release: HDR off in this package is not a fail" '^CHECK SKIP USO hdr' "$out"
+rel_reset; echo "-v nvgfbhdr=0" > "$T/bootargs"; echo 1 > "$T/hdr.rc"; rm "$T/x.pkg" "$T/inst/tanda/b1/restore.sh"; out=$(rel --sin-apps "$T/r3" </dev/null)
+has "release: HDR off by boot-arg is not a fail" '^CHECK SKIP USO hdr' "$out"
 has "release: no .pkg here is a skip" '^CHECK SKIP USO pkg' "$out"
 has "release: a missing restore script fails" '^CHECK FAIL USO vuelta — .*restore.sh' "$out"
 rel_reset; rm "$T/estado.txt"; out=$(rel --sin-apps "$T/r4" </dev/null); has "release: installed by hand is a skip" '^CHECK SKIP USO vuelta' "$out"

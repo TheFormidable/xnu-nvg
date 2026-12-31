@@ -26,7 +26,9 @@ IOReturn NVGFramebuffer::gEnable(OSObject *o, void *, void *, void *, void *)
     fb->fD->pending_disp = fb->fPending; /* nvgfb_open zeroes the core */
     {   /* F13, as the reference's nvfbbpc/format/vib; range needs a patched KAPI and is not offered */
         uint32_t v = 0;
-        if (PE_parse_boot_argn("nvgfbbpc", &v, sizeof v) && (v == 6 || v == 8 || v == 10 || v == 12)) fb->fD->color_bpc = (NvU8)v;
+        fb->fD->color_bpc = 10;   /* asked by default: a link that refuses it is lit without (nvgfb_light); nvgfbbpc=0 asks nothing */
+        if (PE_parse_boot_argn("nvgfbbpc", &v, sizeof v) && (v == 0 || v == 6 || v == 8 || v == 10 || v == 12)) fb->fD->color_bpc = (NvU8)v;
+        v = 0;
         if (PE_parse_boot_argn("nvgfbformat", &v, sizeof v) && v <= 2) fb->fD->color_format = (NvU8)(v + 1);
         if (PE_parse_boot_argn("nvgfbvib", &v, sizeof v) && v <= 200) fb->fD->vibrance = (int)v - 100;
     }

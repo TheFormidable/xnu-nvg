@@ -1417,13 +1417,13 @@ void nvgak::fam_unlock(NVGAccelerator *a)
     family_unlock(a);
 }
 
-// A1: nvgapounlocked=1 lets a page-off copy without the family's lock (off by default until the K1 has passed it)
+// A1: a page-off copies without the family's lock (38-acc-captura passed on the card); boot-arg nvgapounlocked=0 turns it off
 bool nvgak::a4_po_unlocked()
 {
     static int on = -1;
     if (on < 0) {
         uint32_t v = 0;
-        on = PE_parse_boot_argn("nvgapounlocked", &v, sizeof v) && v == 1;
+        on = !(PE_parse_boot_argn("nvgapounlocked", &v, sizeof v) && v == 0);
     }
     return on == 1;
 }

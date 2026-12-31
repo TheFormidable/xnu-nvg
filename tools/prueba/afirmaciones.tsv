@@ -7,7 +7,7 @@ Arranque	Telemetría de la GPU (temperatura, VRAM)	corta	^RMP Telemetría	-
 Arranque	Arranque desde el disco interno	manual	-	docs/B1-B4-INTERNO.md
 Pantalla	Gamma	corta	^FBR Gamma	-
 Pantalla	El driver lee que el monitor admite HDR	corta	^FBR HDR: leer capacidad	-
-Pantalla	macOS ofrece HDR en esta pantalla	curioso	^USO hdr	con nvgfbhdr
+Pantalla	macOS ofrece HDR en esta pantalla	curioso	^USO hdr	en un monitor HDR
 Pantalla	Apagar y encender la pantalla	corta	^FBR DPMS	-
 Pantalla	La pantalla no se atasca con uso exigente	curioso	^USO atascos	la congelación del 26-dic no tiene causa
 Pantalla	Cambiar de frecuencia y a 720p	curioso	^USO pantalla-modos	-

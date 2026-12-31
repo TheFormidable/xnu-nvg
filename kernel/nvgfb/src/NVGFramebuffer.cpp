@@ -211,7 +211,7 @@ class NVGFramebuffer : public IOFramebuffer {
     bool fRotProbed = true;                         /* the re-probe after a publication was asked (once per change) */
     static void rotFire(thread_call_param_t p, thread_call_param_t);
     NvU32 dtBase(const IODetailedTimingInformationV2 &t, const char **why) const;
-    bool fHdrArg = false;                           /* boot-arg nvgfbhdr=1: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
+    bool fHdrArg = false;                           /* unless boot-arg nvgfbhdr=0: HDR10 metadata (kIOFBHDRMetaDataAttribute) lights ST 2084 */
     static IOReturn gHdr(OSObject *o, void *md, void *, void *, void *);
     bool fHdrSink = false, fHdrByMode = false;      /* the sink takes PQ; HDR came on with an HDR10 timing */
     void hdrFromMode(bool on);

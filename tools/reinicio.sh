@@ -7,7 +7,7 @@
 #        If NVGVideo changed, its VideoToolbox plug-in goes in too, and BASE keeps the installed one for "vuelta".
 #   tools/reinicio.sh probar N VUELTA   build the test collections of N and VUELTA as the install does (asks sudo's
 #        password; installs nothing, writes nothing on the stick)
-#   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [hdr] [captura] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
+#   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [sinhdr] [hdr] [captura] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
 #        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
 #        Works from a boot of the internal disk with the OpenCore stick plugged in.
 set -u
@@ -86,7 +86,9 @@ kext_on() {   # kext_on CONFIG BUNDLE [true|false]: print the Enabled of its Ker
 instalar() {
   NUEVO=${1:?N}; VUELTA=${2:?VUELTA}; shift 2
   N=$NUEVO; PAN=; SAF=; SAFMSG=; REC=
-  for a in "$@"; do case "$a" in safari) SAF=1;; recuperar) REC=1;; hidpi) PAN="$PAN nvgfbhidpi=1";; hdr) PAN="$PAN nvgfbhdr=1";; captura) PAN="$PAN nvgapounlocked=1";; sinpantalla) ;; vuelta) N=$VUELTA; PAN=;; *) uso;; esac; done
+  for a in "$@"; do case "$a" in safari) SAF=1;; recuperar) REC=1;; hidpi) PAN="$PAN nvgfbhidpi=1";; hdr) PAN="$PAN nvgfbhdr=1";; captura) PAN="$PAN nvgapounlocked=1";; sinhdr|sinpantalla) PAN="$PAN nvgfbhdr=0";; vuelta) N=$VUELTA; PAN=; VIEJO=1;; *) uso;; esac; done
+  # desde cand15 el driver trae 10 bits, HDR y captura sin boot-arg; "hdr" y "captura" solo hacen falta para volver a un paquete anterior
+  BPC=; [ -z "${VIEJO:-}" ] || BPC="nvgfbbpc=10 "
   [ "$N" = "$NUEVO" ] || { SAF=; REC=; }
   B=build/$N-usb; FB=/Library/Extensions/NVGFramebuffer.kext
 [ -d $B/nvga ] && [ -d $B/nvgrm ] && [ -d $B/nvgfb/NVGFramebuffer.kext ] && [ -d $B/hda/VoodooHDA.kext -o -d $B/nmhda/NMHDA.kext ] || die "falta $X/$B o está incompleto"
@@ -135,7 +137,7 @@ echo "Instalando $N. No lo cortes."
 sudo tools/tanda_final.sh instalar $B || die "tanda_final"
 AU=(); [ -d $B/nmhda ] && AU=(--nmhda "$B/nmhda"); [ -d $B/hda ] && AU=(--hda "$B/hda")
 # revcpu=0 (Isaac 24-dic): RestrictEvents' CPU name patch changes a loaded page of the dyld cache and apps die later
-sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "nvgfbbpc=10 revcpu=0${PAN:+ $PAN}" "$V" || die "USB (k1_usb)"
+sudo kernel/k1/k1_usb.sh k1 $B/nvgrm --display $B/nvgdisplay "${AU[@]+"${AU[@]}"}" --with "${BPC}revcpu=0${PAN:+ $PAN}" "$V" || die "USB (k1_usb)"
 sudo tools/install/b2_usb.sh "$V" || die "USB (b2_usb)"
 if [ $N != $NUEVO ] && [ -s "$SH_B" ]; then
   kext_on "$C" SimpleHDA.kext "$(cat "$SH_B")" && rm -f "$SH_B" || die "USB (SimpleHDA como antes)"
@@ -144,9 +146,9 @@ sudo tools/vulkan-apps.sh --install || die "vulkan-apps"
 # NMHDA packages only: audio on by itself once the desktop is up (it stays inert at boot). VoodooHDA needs nothing
 if [ -d $B/nmhda ]; then sudo bash tools/install/nvg-audio.sh install || die "audio HDMI automático"
 else sudo bash tools/install/nvg-audio.sh remove || die "quitar audio HDMI automático"; fi
-# with HDR: keep macOS from adding its own HDR10 mode (Settings > Displays); without it, take that setting away
-case "$PAN " in *nvgfbhdr=1*) sudo bash tools/install/nvg-hdr-override.sh install || die "ajuste HDR del monitor";;
-  *) sudo bash tools/install/nvg-hdr-override.sh remove >/dev/null;; esac
+# HDR is on unless nvgfbhdr=0: keep macOS from adding its own HDR10 mode (Settings > Displays); off, take that setting away
+case "$PAN " in *nvgfbhdr=0*) sudo bash tools/install/nvg-hdr-override.sh remove >/dev/null;;
+  *) sudo bash tools/install/nvg-hdr-override.sh install || die "ajuste HDR del monitor";; esac
 # Safari/WebKit copy of the bundle: optional, never fatal. "vuelta" removes it; a copy already there is refreshed.
 S=metal/install/nvgmetal_safari.sh
 if [ $N != $NUEVO ]; then sudo bash $S remove || SAFMSG="OJO: la copia para Safari no se pudo quitar (sudo $X/$S remove)"
@@ -190,8 +192,8 @@ for k in $KX; do
 done
 cmp -s "$B/nvgfb/NVGFramebuffer.kext/Contents/MacOS/NVGFramebuffer" $FB/Contents/MacOS/NVGFramebuffer || die "el NVGFramebuffer instalado no es el de $N"
 plutil -lint "$V/EFI/OC/config.plist" >/dev/null || die "config.plist de la USB no se lee"
-grep -q 'nvgfbbpc=10' "$V/EFI/OC/config.plist" || die "config.plist sin nvgfbbpc=10"
-for f in nvgfbhidpi=1 nvgfbhdr=1 nvgapounlocked=1; do case " $PAN " in
+[ -z "$BPC" ] || grep -q 'nvgfbbpc=10' "$V/EFI/OC/config.plist" || die "config.plist sin nvgfbbpc=10"
+for f in nvgfbhidpi=1 nvgfbhdr=1 nvgfbhdr=0 nvgapounlocked=1; do case " $PAN " in
   *" $f "*) grep -q "$f" "$V/EFI/OC/config.plist" || die "config.plist sin $f";;
   *) ! grep -q "$f" "$V/EFI/OC/config.plist" || die "config.plist lleva $f";;
 esac; done

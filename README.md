@@ -222,7 +222,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 - Van por defecto el sueño y el despertar, el PAT write-combining, el copy engine, la gamma, la lectura de la capacidad HDR del monitor, la rotación y ASPM L1.
 - Con `xnvg=1` se encienden NVGA, NVGAccelerator y NVGFB.
 
-Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGEABLE` y `NVG_VRAM_GATE`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US`, `NVG_TESSELLATION`, `NVG_RECOVER` y `NVG_MESH` (este último en las apps; WindowServer lo toma con `=1`). La salida HDR (`nvgfbhdr=1`) y HiDPI (`nvgfbhidpi=1`) van apagadas.
+Interruptores (`=0` apaga): `xnvgpm`, `nvgpatwc`, `nvgace`, `nvgfbgamma`, `nvgfbxform`, `nvgaspm`, `nvga`, `nvgaccel`, `nvgfb`, `nvgfbearly`, `nvgahold` y `nvgadesk`. En NVG-MTL, los opt-in (apagados) son `NVG_PAGEABLE` y `NVG_VRAM_GATE`. Por defecto (`=0` apaga): `NVG_TEXEL_BUFFER`, `NVG_DONE_SPIN_US`, `NVG_TESSELLATION`, `NVG_RECOVER` y `NVG_MESH` (este último en las apps; WindowServer lo toma con `=1`). Desde `cand15` van encendidos sin boot-arg 10 bits (`nvgfbbpc=0` lo apaga), HDR en monitores que lo admiten (`nvgfbhdr=0`) y la captura sin frenar WindowServer (`nvgapounlocked=0`). HiDPI (`nvgfbhidpi=1`) va apagado.
 
 ## 5. Pruebas
 

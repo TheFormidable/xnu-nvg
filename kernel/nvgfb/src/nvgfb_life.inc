@@ -89,7 +89,7 @@ bool NVGFramebuffer::start(IOService *provider)
     fVrrArg = nvgfbArgIs1("nvgfbvrr");
     fXformArg = nvgfbArgNot0("nvgfbxform");
     { int v = -1; fHidpiArg = fXformArg ? (PE_parse_boot_argn("nvgfbhidpi", &v, sizeof v) ? (v == 1 ? 1 : 0) : -1) : 0; }
-    fHdrArg = nvgfbArgIs1("nvgfbhdr");   /* off until it has been seen on a screen */
+    fHdrArg = nvgfbArgNot0("nvgfbhdr");   /* offered only to a sink that takes PQ (fHdrSink) */
     fCurLock = IOSimpleLockAlloc();
     fCurCall = thread_call_allocate(curFire, this);
     fRotCall = thread_call_allocate(rotFire, this);
