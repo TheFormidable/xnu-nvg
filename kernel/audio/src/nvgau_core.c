@@ -60,7 +60,7 @@ static void parse_cta(const uint8_t *b, struct nvgau_caps *c)
             c->speaker_alloc = p[0];
         } else if (tag == 3 && len >= 5 && p[0] == 0x03 && p[1] == 0x0c && p[2] == 0x00) {   /* HDMI VSDB */
             c->is_hdmi = 1;
-            c->supports_ai = (p[5] >> 7) & 1u;                     /* payload byte 5 = VSDB byte 6 */
+            c->supports_ai = len >= 6 ? (p[5] >> 7) & 1u : 0;      /* payload byte 5 = VSDB byte 6, optional */
             if (len >= 10 && (p[7] & 0x80u) && p[9] >= 1 && p[9] <= 251)   /* audio latency present: 2 ms * (n - 1) */
                 c->audio_sync = (uint8_t)(p[9] - 1);
         }

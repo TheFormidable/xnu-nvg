@@ -67,6 +67,15 @@ static void t_parse(void)
     CHECK(c.mfg[0] == 0x36 && c.product[0] == 0x1c);
     CHECK(nvgau_audio_capable(&c, NVGAU_CONN_HDMI) && nvgau_audio_capable(&c, NVGAU_CONN_DP));
 
+    /* a 5-byte HDMI VSDB has no byte 6: the next block's header must not be read as supports_ai */
+    {
+        uint8_t shortdb[] = { (3u << 5) | 5, 3, 0x0c, 0, 0x10, 0x00, (4u << 5) | 3, 0x01, 0, 0 };
+        uint8_t e[256];
+        base(e, 1, "SHORT VSDB");
+        cta(e + 128, 3, 0x40, shortdb, sizeof(shortdb));
+        CHECK(nvgau_edid_parse(e, 256, &c) == NVGAU_OK && c.is_hdmi && !c.supports_ai && c.speaker_alloc == 1);
+    }
+
     /* errors */
     CHECK(nvgau_edid_parse(NULL, 256, &c) == NVGAU_ERR_ARGS);
     CHECK(nvgau_edid_parse(g, 127, &c) == NVGAU_ERR_EDID);
