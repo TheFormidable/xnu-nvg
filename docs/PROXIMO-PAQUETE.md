@@ -1,6 +1,18 @@
 # Próximo paquete (30-dic-2026)
 
-Base instalada: `cand12` (`ccff3ed8`, macOS 26.7.5). Lo abierto está en [PENDIENTES.md](PENDIENTES.md). Aún no entra nada nuevo en el paquete siguiente.
+Base instalada: `cand12` (`ccff3ed8`, macOS 26.7.5). Lo abierto está en [PENDIENTES.md](PENDIENTES.md). `cand13` (`3cd1e86d`) está listo como `.pkg` en el Mac, **sin instalar**.
+
+## cand13: instalar con el `.pkg` (31-dic)
+
+`~/xnu-nvg-work/integra-28/build/paquete/xnu-nvg-cand13.pkg`: lleva lo de NVIDIA y DLSS, **solo para este Mac, no publicar**. Sobre `cand12`: tres arreglos (audio HDMI, bloqueos de pthread) y tres del instalador. Doble clic con la USB puesta («Abrir igualmente» si lo bloquea), y reiniciar desde la USB. Sin instalar, las sondas pasan salvo `reflect`.
+
+Vuelta a `cand12` desde el disco, con la USB puesta (comprobada solo con la prueba simulada):
+
+```
+sudo "/Library/Application Support/xnu-nvg/paquete/cand13/tools/xnvg" volver
+```
+
+Segunda vía: `cd ~/xnu-nvg-work/integra-28 && tools/reinicio.sh instalar cand13 cand12 vuelta hdr captura`.
 
 ## cand12: instalado (30-dic)
 
