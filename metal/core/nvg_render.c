@@ -282,6 +282,9 @@ struct stage {
     uint64_t bytes_off[NVG_ADDRESS_TABLE_ENTRIES];
     uint32_t vstride[NVG_ADDRESS_TABLE_ENTRIES];      /* attributeStride: of the vertex stage's buffers (dynamic-stride layouts) */
     int table_dirty, bind_dirty, uses_dirty;
+    /* what the packages' uses of the stage were last added for: the segment (rcmd useg), mesh or not, the hooks' stamps */
+    uint64_t useg; int umesh;
+    uint64_t ustamp[NVG_EXT_SLOTS];
     uint32_t lv_gen;                  /* the levels table's generation the table was written with (nvg_texture_levels_gen) */
     VkDescriptorSet set;              /* the table's set when no package binds anything in the stage */
     VkBuffer set_buffer;              /* the chunk that set points at */
@@ -354,6 +357,7 @@ struct rcmd {
     uint64_t vis_cur; uint32_t vis_flags;
     struct nvg_hz_use *uses; size_t nuses, capuses;
     struct use_slot *hash; size_t caphash;
+    uint64_t useg;                    /* the barrier segment of uses: changes with each uses_reset, never 0 after one */
     /* state */
     struct nvg_render_pipeline *pipe;
     VkPipeline bound;
@@ -503,6 +507,9 @@ static int use_add(struct rcmd *x, const struct nvg_hz_use *u)
 }
 static void uses_reset(struct rcmd *x)
 {
+    /* a new segment starts with no uses: each stage adds its own again at its next draw */
+    x->useg++;
+    for (int s = 0; s < NSTAGES; s++) x->s[s].uses_dirty = 1;
     x->nuses = 0;
     if (x->hash) memset(x->hash, 0, x->caphash * sizeof *x->hash);
 }

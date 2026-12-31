@@ -443,6 +443,7 @@ struct tstage {
 };
 struct tcmd {
     struct tstage st[NVG_LAYOUT_STAGES];
+    uint32_t gen;   /* changes with any texture binding (the hook's stamp) */
     VkDescriptorImageInfo ii[NVG_BIND_TEXTURE_COUNT * 2 + NVG_BIND_SAMPLER_COUNT];   /* infos of the last writes */
     VkBufferView bv[NVG_BIND_TEXTURE_COUNT * 2];   /* texel buffer views of the last writes */
     struct nvg_sampler **kept; size_t nkept, capkept;   /* nvg_cmd_keep_sampler: released when the GPU is done */
@@ -495,6 +496,7 @@ void nvg_stage_set_texture(struct nvg_cmd *c, int stage, uint32_t index, struct 
     const int was = st->tex[index] && tpkg(st->tex[index])->nslv && tpkg(st->tex[index])->heap_index;
     const int now = t && tpkg(t)->nslv && tpkg(t)->heap_index;
     if (was || now) { st->nlv += now - was; st->lv_gen++; }
+    if (st->tex[index] != t) s->gen++;
     st->tex[index] = t;
     if (t && index >= st->ntex) st->ntex = index + 1;
     while (st->ntex && !st->tex[st->ntex - 1]) st->ntex--;
@@ -638,6 +640,12 @@ static int hk_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteD
 static void hk_encoder_end(struct nvg_cmd *c)
 {
     struct tcmd *s = tcmd(c, 0);
-    if (s) memset(s->st, 0, sizeof s->st);
+    if (s) { memset(s->st, 0, sizeof s->st); s->gen++; }
 }
-const struct nvg_args_hook nvg_tex_args_hook = { hk_bound, hk_uses, hk_writes, NULL, hk_encoder_end };
+static uint64_t hk_stamp(struct nvg_cmd *c, int stage)
+{
+    (void)stage;
+    struct tcmd *s = tcmd(c, 0);
+    return s ? (uint64_t)s->gen << 32 : 0;
+}
+const struct nvg_args_hook nvg_tex_args_hook = { hk_bound, hk_uses, hk_writes, NULL, hk_encoder_end, hk_stamp, NULL };

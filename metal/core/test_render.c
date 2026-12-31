@@ -137,7 +137,7 @@ static int hook_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWrit
     return 2;
 }
 static void hook_end(struct nvg_cmd *c) { if (hookst.c == c) { hookst.t = NULL; hookst.ends++; } }
-static const struct nvg_args_hook HOOK = { hook_bound, hook_uses, hook_writes, NULL, hook_end };
+static const struct nvg_args_hook HOOK = { hook_bound, hook_uses, hook_writes, NULL, hook_end, NULL, NULL };
 static void bind_tex(struct nvg_cmd *c, struct nvg_texture *t, VkSampler s) { hookst.c = c; hookst.t = t; hookst.s = s; }
 
 static void free_texs(void)

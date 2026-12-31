@@ -102,12 +102,16 @@ static int stage_bind(struct rcmd *x, int s, VkCommandBuffer cb)
         st->uses_dirty = 0;
     }
     {   /* what the packages bound for the stage, and what the encoder declared (useResource/useHeap): every draw */
-        struct nvg_hz_use *u = nvg_cmd_uses(c);
-        int n = u ? nvg_cmd_args_uses(c, L, u, 0, NVG_CMD_USES) : -1;
-        if (n < 0) return -1;
         /* a mesh pipeline reads set 0 in its mesh stage: the packages say vertex (K1 15-dic, mesh-resources: a texture the
          * mesh function wrote read back before the write, the barrier waited on the vertex stage) */
         const int mesh = !s && x->pipe && x->pipe->desc.mesh;
+        /* only what changed since the stage's last draw in this segment: what it added then is still in x->uses (the
+         * same draws per texture and useResource list are most of a frame: No Man's Sky, 31-dic) */
+        const int all = st->useg != x->useg || st->umesh != mesh;
+        struct nvg_hz_use *u = nvg_cmd_uses(c);
+        int n = u ? nvg_cmd_args_uses_since(c, L, u, NVG_CMD_USES, st->ustamp, all) : -1;
+        if (n < 0) return -1;
+        st->useg = x->useg; st->umesh = mesh;
         for (int i = 0; i < n; i++) {
             if (mesh && (u[i].stages & NVG_STAGE_VERTEX_SHADER)) u[i].stages = (u[i].stages & ~NVG_STAGE_VERTEX_SHADER) | NVG_STAGE_MESH_SHADER;
             if (use_add(x, &u[i])) goto oom;

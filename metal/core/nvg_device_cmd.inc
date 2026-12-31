@@ -165,6 +165,25 @@ int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t
     }
     return (int)n;
 }
+int nvg_cmd_args_uses_since(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap, uint64_t *stamps, int all)
+{
+    size_t n = 0;
+    for (int i = 0; i < NVG_EXT_SLOTS; i++) {
+        const struct nvg_args_hook *h = &c->d->args_hook[i];
+        if (!h->uses) continue;
+        const uint64_t now = h->stamp ? h->stamp(c, stage) : 0, was = stamps[i];
+        int k;
+        if (!h->stamp || all) k = h->uses(c, stage, u + n, cap - n);
+        else if (now == was) continue;
+        else if (h->uses_from && now >> 32 == was >> 32 && (uint32_t)now > (uint32_t)was)
+            k = h->uses_from(c, stage, u + n, cap - n, (uint32_t)was);
+        else k = h->uses(c, stage, u + n, cap - n);
+        if (k < 0) return -1;
+        n += (size_t)k;
+        stamps[i] = now;
+    }
+    return (int)n;
+}
 struct nvg_hz_use *nvg_cmd_uses(struct nvg_cmd *c)
 {
     if (c->uses) return c->uses;

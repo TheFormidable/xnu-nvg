@@ -37,6 +37,12 @@ struct nvg_args_hook {
     int (*prepare)(struct nvg_cmd *c, int stage, VkCommandBuffer cb, VkPipelineLayout layout, VkPipelineBindPoint bp);
     /* the encoder ended (compute: nvg_compute_end; render: nvg_cmd_args_encoder_end): forget per-encoder bindings */
     void (*encoder_end)(struct nvg_cmd *c);
+    /* Optional, so that a draw does not ask uses() again for what it already gave: a stamp that changes whenever
+     * uses(c, stage) could give something it did not give at the last stamp. High 32 bits a generation, low 32 bits a
+     * count: with the same generation and a larger count only entries were added, and uses_from (optional) gives the
+     * entries from that count on. Without stamp, uses() is asked at every draw. */
+    uint64_t (*stamp)(struct nvg_cmd *c, int stage);
+    int (*uses_from)(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap, uint32_t from);
 };
 
 #define CHUNK_BYTES   (256u << 10)
@@ -381,6 +387,9 @@ void nvg_dev_set_args_hook(struct nvg_device *d, int slot, const struct nvg_args
 int nvg_cmd_args_bound(struct nvg_cmd *c, int stage);
 /* the hazard uses (appended at u[n..cap)) and descriptor writes of every hook for stage: the new n, or -1 */
 int nvg_cmd_args_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t n, size_t cap);
+/* the hooks' uses that are new since stamps (NVG_EXT_SLOTS entries, updated); all: every use, as nvg_cmd_args_uses
+ * (a new barrier segment, whose uses start empty). Count, or -1 after nvg_cmd_fail. */
+int nvg_cmd_args_uses_since(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap, uint64_t *stamps, int all);
 /* a fresh argument set of stage (NVG_LAYOUT_*) for this command buffer, kept until it completes, with the address
  * table written at 640 (table: the chunk buffer, dynamic offset given at bind time) and every hook's writes applied;
  * VK_NULL_HANDLE after nvg_cmd_fail */

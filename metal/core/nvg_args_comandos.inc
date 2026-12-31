@@ -2,6 +2,7 @@
 /* ==== per-command-buffer state ======================================================================================= */
 struct args_cmd {
     struct nvg_hz_use *u; size_t n, cap;
+    uint32_t gen;   /* changes when an entry of u changes or u empties; adding one only grows n (the hook's stamp) */
     /* where the heap was last bound, per bind point (graphics, compute): every NVGMetal layout is the device's fixed
      * one for its bind point, so sets 0 and 1 bound since then with that layout left set 2 as it was */
     struct { VkCommandBuffer cb; VkPipelineLayout layout; VkDescriptorSet set; } heap_at[2];
@@ -48,18 +49,25 @@ static int hk_bound(struct nvg_cmd *c, int stage)
     for (size_t i = 0; i < x->n; i++) if (x->u[i].stages & m) return 1;
     return 0;
 }
-static int hk_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap)
+static int hk_uses_from(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap, uint32_t from)
 {
     struct args_cmd *x = c->ext[NVG_EXT_ARGS];
     uint64_t m = stage_bits(stage);
     size_t n = 0;
-    for (size_t i = 0; x && i < x->n; i++) {
+    for (size_t i = from; x && i < x->n; i++) {
         if (!(x->u[i].stages & m)) continue;
         if (n == cap) { nvg_cmd_fail(c, -1, "more resources in use (useResource/useHeap) than a barrier point holds (%zu)", cap); return -1; }
         u[n] = x->u[i];
         u[n++].stages &= m;
     }
     return (int)n;
+}
+static int hk_uses(struct nvg_cmd *c, int stage, struct nvg_hz_use *u, size_t cap) { return hk_uses_from(c, stage, u, cap, 0); }
+static uint64_t hk_stamp(struct nvg_cmd *c, int stage)
+{
+    (void)stage;
+    struct args_cmd *x = c->ext[NVG_EXT_ARGS];
+    return x ? (uint64_t)x->gen << 32 | (uint32_t)x->n : 0;
 }
 static int hk_writes(struct nvg_cmd *c, int stage, VkDescriptorSet set, VkWriteDescriptorSet *w, size_t cap)
 {
@@ -75,7 +83,7 @@ static void hk_encoder_end(struct nvg_cmd *c) { nvg_args_encoder_end(c); }
 static void hook_register(struct nvg_device *d, struct args_dev *a)
 {
     if (atomic_exchange(&a->hooked, 1)) return;
-    const struct nvg_args_hook h = { hk_bound, hk_uses, hk_writes, hk_prepare, hk_encoder_end };
+    const struct nvg_args_hook h = { hk_bound, hk_uses, hk_writes, hk_prepare, hk_encoder_end, hk_stamp, hk_uses_from };
     nvg_dev_set_args_hook(d, NVG_EXT_ARGS, &h);
 }
 
@@ -85,16 +93,22 @@ int nvg_args_use(struct nvg_cmd *c, nvg_rid rid, uint32_t usage, uint64_t stages
     if (!rid) return 0;   /* untracked: the app orders it with fences and events */
     struct args_cmd *x = cmd_state(c);
     if (!x) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "argument state"); return -1; }
+    uint64_t access = 0;
+    if (usage & (NVG_USAGE_READ | NVG_USAGE_SAMPLE) || !usage) access |= NVG_ACCESS_SHADER_READ;
+    if (usage & NVG_USAGE_WRITE) access |= NVG_ACCESS_SHADER_WRITE;
+    /* already in use in this encoder (an app that declares its resources before every draw): only new bits change it */
+    for (size_t i = 0; i < x->n; i++)
+        if (x->u[i].rid == rid) {
+            if ((x->u[i].stages | stages) != x->u[i].stages || (x->u[i].access | access) != x->u[i].access) {
+                x->u[i].stages |= stages; x->u[i].access |= access; x->gen++;
+            }
+            return 0;
+        }
     uint32_t mips = 0, layers = 0;
     struct nvg_hz *h = nvg_pq_hazards_lock(c->d->pq);
     int known = nvg_hz_shape(h, rid, &mips, &layers);
     nvg_pq_hazards_unlock(c->d->pq);
     if (known) { nvg_cmd_fail(c, -1, "useResource of a resource the device does not track (0x%llx)", (unsigned long long)rid); return -1; }
-    uint64_t access = 0;
-    if (usage & (NVG_USAGE_READ | NVG_USAGE_SAMPLE) || !usage) access |= NVG_ACCESS_SHADER_READ;
-    if (usage & NVG_USAGE_WRITE) access |= NVG_ACCESS_SHADER_WRITE;
-    for (size_t i = 0; i < x->n; i++)
-        if (x->u[i].rid == rid) { x->u[i].stages |= stages; x->u[i].access |= access; return 0; }
     if (nvg_grow((void **)&x->u, &x->cap, x->n + 1, sizeof *x->u)) { nvg_cmd_fail(c, VK_ERROR_OUT_OF_HOST_MEMORY, "useResource"); return -1; }
     x->u[x->n++] = (struct nvg_hz_use){ rid, 0, mips, 0, layers, stages, access, mips ? NVG_LAYOUT_GENERAL : 0 };
     return 0;
@@ -110,7 +124,7 @@ void nvg_args_encoder_end(struct nvg_cmd *c)
     struct args_cmd *x = c->ext[NVG_EXT_ARGS];
     /* after a render encoder's secondary command buffers run (vkCmdExecuteCommands), the primary's bindings are
      * undefined: the next encoder binds the heap again */
-    if (x) { x->n = 0; memset(x->heap_at, 0, sizeof x->heap_at); }
+    if (x) { x->n = 0; x->gen++; memset(x->heap_at, 0, sizeof x->heap_at); }
 }
 
 /* ==== argument encoders ============================================================================================= */
