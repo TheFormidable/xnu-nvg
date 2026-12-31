@@ -18,8 +18,10 @@ rm -rf "$P"; mkdir -p "$P"
 FILES="tools/xnvg tools/tanda_final.sh tools/vulkan-apps.sh tools/install/nvg-audio.sh tools/install/nvg-hdr-override.sh tools/install/b2_usb.sh tools/install/nvg-compartida.sh tools/install/xnvg-bootguard.sh tools/install/xnvg-bootguard-ws.sh kernel/k1/k1_usb.sh
   kernel/k1/install_firmware.sh kernel/accel/kext/install_auxkc.sh kernel/nvgfb/mac/aux_nvgfb.sh
   metal/install/nvgmetal_install.sh metal/install/nvgmetal_bundle.sh metal/install/nvgmetal_safari.sh gl/gld/nvggl/nvggl_install.sh
-  tools/check_paquete.sh tools/check_kext_undef.sh tools/nvidia.sh tools/dlss.sh tools/cuda-toolkit.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py docs/NOTAS-v0.1.0.md"
+  tools/check_paquete.sh tools/check_kext_undef.sh tools/check_kext_export.py kernel/accel/tools/kc_vtables.py prepare_driver.py kernel/k1/gen_firmware_profile.py tools/nvidia.sh tools/dlss.sh tools/cuda-toolkit.sh tools/firmar.sh tools/make_amfi_anchor.sh tools/install/b2_sign_extra.sh metal/install/nvgmetal_elfsign.sh driver_versions.py docs/NOTAS-v0.1.0.md"
 for f in $FILES; do mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; done
+# the installer runs the package's own checker: it has to work from inside the package (a helper left out stops the install)
+bash "$P/tools/check_paquete.sh" "$D" > "$O/check-$VER.log" 2>&1 || { tail -5 "$O/check-$VER.log" >&2; echo "PAQUETE FAIL el comprobador del paquete no funciona desde dentro" >&2; rm -rf "$P"; exit 1; }
 for f in build/libnvg_vkapps.dylib build/libnvg_vkpresent.dylib build/nvg_vkpresent.json build/libnvg_vkredirect.dylib build/vkloader/libvulkan.1.dylib; do
   [ -f "$X/$f" ] && { mkdir -p "$P/$(dirname "$f")"; cp -p "$X/$f" "$P/$f"; }
 done
