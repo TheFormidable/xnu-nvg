@@ -2,9 +2,10 @@
 // The entry points OpenGL.framework does not export (nvggl_extra.h), in this process only and without installing
 // anything: NVGGL_APPLE=1 keeps the installed NVGGL out, and the checkout's libnvggl_nv.dylib takes this app's CGL
 // context. Looks them up as SDL (dlsym) and LWJGL (CFBundle) do and draws with them: persistent glBufferStorage and
-// glMultiDrawArraysIndirect with a base instance, before and after a context switch.
+// glMultiDrawArraysIndirect with a base instance, before and after a context switch, and DSA on framebuffer 0 (a view
+// in a window never shown gives the context a drawable).
 //   extra_probe <libnvggl_nv.dylib>
-#import <Foundation/Foundation.h>
+#import <Cocoa/Cocoa.h>
 #include <OpenGL/OpenGL.h>
 #include <OpenGL/gl3.h>
 #include <dlfcn.h>
@@ -54,8 +55,21 @@ int main(int argc, char **argv)
     CGLPixelFormatObj pf = NULL;
     CGLContextObj a = NULL, b = NULL;
     GLint npf = 0;
-    if (CGLChoosePixelFormat(at, &pf, &npf) || CGLCreateContext(pf, NULL, &a) || CGLCreateContext(pf, NULL, &b) ||
-        CGLSetCurrentContext(a)) {
+    void (*after)(const char *) = dlsym(lib, "nvggl_nv_after_update");
+    [NSApplication sharedApplication];
+    NSOpenGLPixelFormatAttribute na[] = { NSOpenGLPFAAccelerated, NSOpenGLPFADoubleBuffer, NSOpenGLPFAOpenGLProfile,
+                                          NSOpenGLProfileVersion4_1Core, 0 };
+    NSWindow *win = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 64, 64) styleMask:NSWindowStyleMaskBorderless
+                                                  backing:NSBackingStoreBuffered defer:NO];
+    NSOpenGLView *view = [[NSOpenGLView alloc] initWithFrame:NSMakeRect(0, 0, 64, 64)
+                                                 pixelFormat:[[NSOpenGLPixelFormat alloc] initWithAttributes:na]];
+    view.wantsBestResolutionOpenGLSurface = NO;
+    win.contentView = view;
+    [view.openGLContext makeCurrentContext];
+    a = view.openGLContext.CGLContextObj;
+    if (after)
+        after("gldAttachDrawable");
+    if (!after || !a || CGLChoosePixelFormat(at, &pf, &npf) || CGLCreateContext(pf, NULL, &b)) {
         printf("EXTRA_PROBE FAIL no context\n");
         return 1;
     }
@@ -70,7 +84,40 @@ int main(int argc, char **argv)
     OK(storage && multi, "dlsym gives the unexported entry points");
     OK(bundle && CFBundleGetFunctionPointerForName(bundle, CFSTR("glMultiDrawArraysIndirect")) == (void *) multi,
        "CFBundle gives the same");
-    OK(!dlsym(gl, "glNamedFramebufferDrawBuffer"), "a framebuffer-name entry point stays out");
+    OK(!dlsym(gl, "glNamedFramebufferTextureEXT"), "an EXT framebuffer-name entry point stays out");
+    /* DSA on framebuffer 0, which is NVGGL's: clear it by name, blit it into an FBO, read its attachment */
+    OK(has_ext("GL_ARB_direct_state_access"), "lists GL_ARB_direct_state_access");
+    void (*clear_named)(GLuint, GLenum, GLint, const GLfloat *) = dlsym(gl, "glClearNamedFramebufferfv");
+    void (*blit_named)(GLuint, GLuint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) =
+        dlsym(gl, "glBlitNamedFramebuffer");
+    GLenum (*check_named)(GLuint, GLenum) = dlsym(gl, "glCheckNamedFramebufferStatus");
+    void (*draw_named)(GLuint, GLenum) = dlsym(gl, "glNamedFramebufferDrawBuffer");
+    OK(clear_named && blit_named && check_named && draw_named, "dlsym gives the DSA entry points");
+    if (clear_named && blit_named && check_named && draw_named) {
+        GLuint dfbo, drb;
+        glGenFramebuffers(1, &dfbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, dfbo);
+        glGenRenderbuffers(1, &drb);
+        glBindRenderbuffer(GL_RENDERBUFFER, drb);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 64, 64);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, drb);
+        const GLfloat blue[] = { 0, 0, 1, 1 };
+        unsigned char px[4] = { 0 };
+        void (*att_named)(GLuint, GLenum, GLenum, GLint *) = dlsym(gl, "glGetNamedFramebufferAttachmentParameteriv");
+        GLint kind = 0;
+        if (att_named)
+            att_named(0, GL_BACK, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &kind);
+        OK(kind == GL_RENDERBUFFER, "framebuffer 0 by name is NVGGL's FBO");
+        draw_named(0, GL_BACK);
+        clear_named(0, GL_COLOR, 0, blue);
+        blit_named(0, dfbo, 0, 0, 64, 64, 0, 0, 64, 64, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        const GLenum e = glGetError();
+        printf("     framebuffer 0 by name: %u,%u,%u error 0x%x\n", px[0], px[1], px[2], e);
+        OK(px[2] == 255 && !px[0] && !e && check_named(0, GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+           "framebuffer 0 by name is the app's");
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
     if (!storage || !multi) {
         printf("EXTRA_PROBE FAIL %d\n", fails);
         return 1;

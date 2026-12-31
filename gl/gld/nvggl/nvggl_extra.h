@@ -12,6 +12,15 @@
 
 struct nvggl_extra { int n; char *name[NVGGL_EXTRA_MAX]; };
 
+/* ARB_direct_state_access's framebuffer entry points: nvggl_nvidia.c puts our framebuffer in place of 0 (the last two
+ * refuse framebuffer 0 as GL does, so NVIDIA's own serve) */
+static const char *const nvggl_extra_fbo[] = { "glNamedFramebufferDrawBuffer", "glNamedFramebufferDrawBuffers",
+    "glNamedFramebufferReadBuffer", "glBlitNamedFramebuffer", "glCheckNamedFramebufferStatus",
+    "glClearNamedFramebufferiv", "glClearNamedFramebufferuiv", "glClearNamedFramebufferfv", "glClearNamedFramebufferfi",
+    "glInvalidateNamedFramebufferData", "glInvalidateNamedFramebufferSubData",
+    "glGetNamedFramebufferAttachmentParameteriv", "glGetNamedFramebufferParameteriv", "glNamedFramebufferTexture",
+    "glNamedFramebufferTextureLayer", "glNamedFramebufferRenderbuffer", "glNamedFramebufferParameteri" };
+
 /* not deliverable as NVIDIA's own pointer: names a framebuffer or the default one (framebuffer 0 is our FBO), takes a
  * Linux fd or another API's handle, or calls the app back from a driver thread */
 static int nvggl_extra_refused(const char *name)
@@ -19,6 +28,9 @@ static int nvggl_extra_refused(const char *name)
     static const char *const part[] = { "NamedFramebuffer", "InvalidateFramebuffer", "InvalidateSubFramebuffer",
         "FramebufferDrawBuffer", "FramebufferReadBuffer", "StateCapture", "MemoryFd", "SemaphoreFd", "Win32", "VDPAU",
         "CLevent", "DebugMessageCallback" };
+    for (size_t i = 0; i < sizeof nvggl_extra_fbo / sizeof *nvggl_extra_fbo; i++)
+        if (!strcmp(name, nvggl_extra_fbo[i]))
+            return 0;
     for (size_t i = 0; i < sizeof part / sizeof *part; i++)
         if (strstr(name, part[i]))
             return 1;

@@ -56,7 +56,7 @@ codesign -v "$B" || fail "signature"
 clang -arch x86_64 -mmacosx-version-min=11.0 -fobjc-arc -Wall -Werror -Wno-deprecated-declarations -O1 \
   "$H/gld_spy_probe.m" -framework Cocoa -framework OpenGL -framework Metal -o "$O/gld_spy_probe"
 clang -arch x86_64 -mmacosx-version-min=13.0 -fobjc-arc -Wall -Werror -Wno-deprecated-declarations -O1 \
-  "$H/extra_probe.m" -framework Foundation -framework OpenGL -o "$O/extra_probe" || fail "extra_probe"
+  "$H/extra_probe.m" -framework Cocoa -framework OpenGL -o "$O/extra_probe" || fail "extra_probe"
 # 5. nvggl_publish (root runs it: chooses NVGAccelerator's OpenGL bundle)
 clang -arch x86_64 -mmacosx-version-min=13.0 -Wall -Werror -O1 "$H/nvggl_publish.c" -framework IOKit -framework CoreFoundation \
   -o "$O/nvggl_publish" || fail "nvggl_publish"

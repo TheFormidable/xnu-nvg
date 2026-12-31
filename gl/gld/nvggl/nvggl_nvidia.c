@@ -615,10 +615,11 @@ static void *extra_lookup(const char *name)
     pthread_mutex_unlock(&g_ext_lock);
     return i < 0 ? NULL : nvggl_extra_stubs + 16 * i;
 }
+static void *extra_wrap(const char *name, void *real);   /* ours in front of NVIDIA's, for the names that need it */
 /* g_ext_lock held (ext_list) */
 static int extra_offer(const char *name)
 {
-    void *f = p_dlsym ? (void *) nvg_egl_resolve(name) : NULL;
+    void *f = p_dlsym ? extra_wrap(name, (void *) nvg_egl_resolve(name)) : NULL;
     const int i = f ? nvggl_extra_add(&g_extra, name) : -1;
     if (i >= 0)
         nvggl_extra_fp[i] = f;
@@ -1109,6 +1110,152 @@ static void w_fb_tex2d(GLIContext ctx, GLenum target, GLenum att, GLenum textarg
     struct nv_iost *t = g_niost && tex ? iost_find(tex) : NULL;
     if (t)
         t->attached = 1;
+}
+/* ---- unexported entry points that name framebuffer 0 (ours, c->fbo) or bind textures past w_bind_texture: DSA and
+ * multi-bind, reached through nvggl_extra's stubs (NVIDIA's context already current) ---- */
+static void (*r_named_draw_buffer)(GLuint, GLenum);
+static void (*r_named_draw_buffers)(GLuint, GLsizei, const GLenum *);
+static void (*r_named_read_buffer)(GLuint, GLenum);
+static void (*r_blit_named)(GLuint, GLuint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+static GLenum (*r_check_named)(GLuint, GLenum);
+static void (*r_clear_named_iv)(GLuint, GLenum, GLint, const GLint *);
+static void (*r_clear_named_uiv)(GLuint, GLenum, GLint, const GLuint *);
+static void (*r_clear_named_fv)(GLuint, GLenum, GLint, const GLfloat *);
+static void (*r_clear_named_fi)(GLuint, GLenum, GLint, GLfloat, GLint);
+static void (*r_invalidate_named)(GLuint, GLsizei, const GLenum *);
+static void (*r_invalidate_named_sub)(GLuint, GLsizei, const GLenum *, GLint, GLint, GLsizei, GLsizei);
+static void (*r_get_named_att)(GLuint, GLenum, GLenum, GLint *);
+static void (*r_get_named_param)(GLuint, GLenum, GLint *);
+static void (*r_named_texture)(GLuint, GLenum, GLuint, GLint);
+static void (*r_named_texture_layer)(GLuint, GLenum, GLuint, GLint, GLint);
+static void (*r_bind_texture_unit)(GLuint, GLuint);
+static void (*r_bind_textures)(GLuint, GLsizei, const GLuint *);
+/* the app's framebuffer name -> NVIDIA's */
+static GLuint named(GLuint fb) { return !fb && t_cur ? t_cur->fbo : fb; }
+static void x_named_draw_buffer(GLuint fb, GLenum mode) { r_named_draw_buffer(named(fb), fb ? mode : map_buffer(mode)); }
+static void x_named_read_buffer(GLuint fb, GLenum mode) { r_named_read_buffer(named(fb), fb ? mode : map_buffer(mode)); }
+static void x_named_draw_buffers(GLuint fb, GLsizei n, const GLenum *bufs)
+{
+    GLenum m[16];
+    if (fb || n <= 0 || n > 16) {
+        r_named_draw_buffers(named(fb), n, bufs);
+        return;
+    }
+    for (GLsizei i = 0; i < n; i++)
+        m[i] = map_buffer(bufs[i]);
+    r_named_draw_buffers(named(fb), n, m);
+}
+static void x_blit_named(GLuint rd, GLuint dr, GLint sx0, GLint sy0, GLint sx1, GLint sy1, GLint dx0, GLint dy0, GLint dx1,
+                         GLint dy1, GLbitfield mask, GLenum filter)
+{
+    GLuint src = named(rd);
+    if (!rd && t_cur && t_cur->samples > 1) {   /* a multisampled framebuffer 0 reads resolved, as w_read_pixels */
+        const GLuint res = resolve_source(t_cur, mask);
+        if (res)
+            src = res;
+    }
+    r_blit_named(src, named(dr), sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, mask, filter);
+}
+static GLenum x_check_named(GLuint fb, GLenum target) { return r_check_named(named(fb), target); }
+static void x_clear_named_iv(GLuint fb, GLenum b, GLint i, const GLint *v) { r_clear_named_iv(named(fb), b, i, v); }
+static void x_clear_named_uiv(GLuint fb, GLenum b, GLint i, const GLuint *v) { r_clear_named_uiv(named(fb), b, i, v); }
+static void x_clear_named_fv(GLuint fb, GLenum b, GLint i, const GLfloat *v) { r_clear_named_fv(named(fb), b, i, v); }
+static void x_clear_named_fi(GLuint fb, GLenum b, GLint i, GLfloat d, GLint s) { r_clear_named_fi(named(fb), b, i, d, s); }
+/* invalidating framebuffer 0 is a hint, and its attachment names are not an FBO's: nothing to do */
+static void x_invalidate_named(GLuint fb, GLsizei n, const GLenum *a)
+{
+    if (fb)
+        r_invalidate_named(fb, n, a);
+}
+static void x_invalidate_named_sub(GLuint fb, GLsizei n, const GLenum *a, GLint x, GLint y, GLsizei w, GLsizei h)
+{
+    if (fb)
+        r_invalidate_named_sub(fb, n, a, x, y, w, h);
+}
+static void x_get_named_att(GLuint fb, GLenum att, GLenum pname, GLint *v)
+{
+    if (!fb)
+        att = att == GL_DEPTH ? GL_DEPTH_ATTACHMENT : att == GL_STENCIL ? GL_STENCIL_ATTACHMENT : map_buffer(att);
+    r_get_named_att(named(fb), att, pname, v);
+}
+static void x_get_named_param(GLuint fb, GLenum pname, GLint *v)
+{
+    if (!fb && pname == GL_DOUBLEBUFFER && v)
+        *v = 1;
+    else
+        r_get_named_param(named(fb), pname, v);
+}
+/* an IOSurface texture attached by name is copied out at flush and swap, as w_fb_tex2d's */
+static void attached(GLuint tex)
+{
+    struct nv_iost *t = g_niost && tex ? iost_find(tex) : NULL;
+    if (t)
+        t->attached = 1;
+}
+static void x_named_texture(GLuint fb, GLenum att, GLuint tex, GLint level)
+{
+    r_named_texture(fb, att, tex, level);
+    attached(tex);
+}
+static void x_named_texture_layer(GLuint fb, GLenum att, GLuint tex, GLint level, GLint layer)
+{
+    r_named_texture_layer(fb, att, tex, level, layer);
+    attached(tex);
+}
+/* an IOSurface texture bound by name: read the surface in if someone else wrote it, leaving the active unit's binding */
+static void bound_by_name(GLuint tex)
+{
+    if (!g_niost || !tex)
+        return;
+    pthread_mutex_lock(&g_lock);
+    struct nv_iost *t = iost_find(tex);
+    if (t && IOSurfaceGetSeed(t->surf) != t->seed) {
+        GLint prev = 0;
+        gl_get_integerv(t->target == GL_TEXTURE_RECTANGLE ? GL_TEXTURE_BINDING_RECTANGLE : GL_TEXTURE_BINDING_2D, &prev);
+        gl_bind_texture(t->target, tex);
+        iost_copy_in(t);
+        gl_bind_texture(t->target, (GLuint) prev);
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+static void x_bind_texture_unit(GLuint unit, GLuint tex)
+{
+    bound_by_name(tex);
+    r_bind_texture_unit(unit, tex);
+}
+static void x_bind_textures(GLuint first, GLsizei n, const GLuint *texs)
+{
+    for (GLsizei i = 0; texs && i < n; i++)
+        bound_by_name(texs[i]);
+    r_bind_textures(first, n, texs);
+}
+static void *extra_wrap(const char *name, void *real)
+{
+    static const struct { const char *name; void *ours; void *real; } w[] = {
+        { "glNamedFramebufferDrawBuffer", (void *) x_named_draw_buffer, &r_named_draw_buffer },
+        { "glNamedFramebufferDrawBuffers", (void *) x_named_draw_buffers, &r_named_draw_buffers },
+        { "glNamedFramebufferReadBuffer", (void *) x_named_read_buffer, &r_named_read_buffer },
+        { "glBlitNamedFramebuffer", (void *) x_blit_named, &r_blit_named },
+        { "glCheckNamedFramebufferStatus", (void *) x_check_named, &r_check_named },
+        { "glClearNamedFramebufferiv", (void *) x_clear_named_iv, &r_clear_named_iv },
+        { "glClearNamedFramebufferuiv", (void *) x_clear_named_uiv, &r_clear_named_uiv },
+        { "glClearNamedFramebufferfv", (void *) x_clear_named_fv, &r_clear_named_fv },
+        { "glClearNamedFramebufferfi", (void *) x_clear_named_fi, &r_clear_named_fi },
+        { "glInvalidateNamedFramebufferData", (void *) x_invalidate_named, &r_invalidate_named },
+        { "glInvalidateNamedFramebufferSubData", (void *) x_invalidate_named_sub, &r_invalidate_named_sub },
+        { "glGetNamedFramebufferAttachmentParameteriv", (void *) x_get_named_att, &r_get_named_att },
+        { "glGetNamedFramebufferParameteriv", (void *) x_get_named_param, &r_get_named_param },
+        { "glNamedFramebufferTexture", (void *) x_named_texture, &r_named_texture },
+        { "glNamedFramebufferTextureLayer", (void *) x_named_texture_layer, &r_named_texture_layer },
+        { "glBindTextureUnit", (void *) x_bind_texture_unit, &r_bind_texture_unit },
+        { "glBindTextures", (void *) x_bind_textures, &r_bind_textures },
+    };
+    for (size_t i = 0; real && i < sizeof w / sizeof w[0]; i++)
+        if (!strcmp(name, w[i].name)) {
+            *(void **) w[i].real = real;
+            return w[i].ours;
+        }
+    return real;
 }
 static void w_flush(GLIContext ctx)
 {

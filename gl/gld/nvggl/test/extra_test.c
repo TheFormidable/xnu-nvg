@@ -22,7 +22,8 @@ int main(void)
 #define OK(c) do { if (!(c)) printf("FAIL %s\n", #c), fails++; } while (0)
     OK(nvggl_extra_add(&x, "glBufferStorage") == 0 && nvggl_extra_add(&x, "glBufferStorage") == 0);
     OK(nvggl_extra_add(&x, "glMultiDrawElementsIndirect") == 1 && nvggl_extra_find(&x, "glNope") == -1);
-    OK(nvggl_extra_add(&x, "glNamedFramebufferDrawBuffer") == -1 && nvggl_extra_add(&x, "glDebugMessageCallback") == -1);
+    OK(nvggl_extra_add(&x, "glNamedFramebufferTextureEXT") == -1 && nvggl_extra_add(&x, "glDebugMessageCallback") == -1);
+    OK(nvggl_extra_add(&x, "glBlitNamedFramebuffer") == 2 && !nvggl_extra_refused("glNamedFramebufferDrawBuffer"));
     for (int slot = 0; slot < NVGGL_EXTRA_MAX; slot += NVGGL_EXTRA_MAX - 1) {
         nvggl_extra_fp[slot] = (void *) sum;
         const fn f = (fn) (void *) (nvggl_extra_stubs + 16 * slot);
