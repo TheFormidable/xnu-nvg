@@ -33,7 +33,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 
 ## Fallos abiertos
 
-- Sonda `reflect` (`kdepth`): falla en `cand11` y `cand12`.
+- Sonda `reflect` (`kdepth`): **corregido** (31-dic, `a563aa32`): con macOS 26, leer una textura de profundidad en un shader no compilaba. Probado en la tarjeta con valores; entra en `cand14`.
 - Cuadros que se regresan en OpenGL: abierto.
 - Pantalla «fluida pero lenta» en Minecraft y al arrastrar ventanas, según Isaac: sin reproducir; falta un vídeo a cámara lenta.
 - Grabar la pantalla baja los FPS (−23 % OpenGL, −38 % Vulkan en Minecraft): macOS codifica por CPU y no deja usar NVENC ahí sin tocar la protección del sistema.
@@ -54,7 +54,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 | Probar en el Mac la instalación completa de serie (`ff605cd3`: CUDA y HDR sin preguntas) | HiDPI sigue apagado (no testeado) |
 | Captura de pantalla sin frenar WindowServer (A1) | activa en el Mac (`nvgapounlocked=1`), arranca sana; no cambia los FPS al grabar ([diseño](A1-pageoff-sin-cerrojo.md)) |
 | OpenGL sin la copia extra (PC3) | apagado (`NVGGL_LAYER=1`); Ajedrez se ve igual, sin medir ([PC3](PC3-PRESENTAR-SIN-BLIT.md)) |
-| Frame Generation por MetalFX (Metal 3 y 4): validar en la tarjeta y encenderlo | hecho y compila; solo se engancha con `NVGMETAL_MFX_PROBE=1` ([METAL4](METAL4.md#falta)) |
+| Frame Generation por MetalFX (Metal 3 y 4): validar en la tarjeta y encenderlo | la sonda pasa en `cand13` (31-dic); sigue tras `NVGMETAL_MFX_PROBE=1`. Antes de encenderlo: componer la UI que la app no trae en el color (DLSS-G no la compone) y medir movimiento vertical, `motionVectorScale` y profundidad no invertida ([METAL4](METAL4.md#falta)) |
 | Probar en el Mac los arreglos del 31-dic (audio HDMI con VSDB corto, `trylock`/`timedlock`) | solo pruebas de host, sin instalar |
 | Potencia, relojes, ventilador y app de monitorización | hoy `tools/nvg-smi` solo lee |
 | Brillo desde macOS (DDC/CI) | solo con `tools/pruebas/brillo.sh`; a veces la escritura no se aplica |
