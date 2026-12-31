@@ -4,6 +4,10 @@ Rama de trabajo `claude/nvga-24H241` (macOS Sequoia 15.8.3, 24H241). Solo los ca
 
 Las rutas `docs/historico/...` de entradas antiguas están en git (`git show 2508c38b:<ruta>`); esa carpeta se borró el 25-dic.
 
+## 2026-12-31
+
+- Sin instalar: 612 pruebas de host de funciones del driver (`tests/generadas/correr.py`) y tres arreglos: audio HDMI con VSDB corto, y `trylock`/`timedlock` de lectura-escritura como glibc.
+
 ## 2026-12-30
 
 - `cand12` (`ccff3ed8`) instalado en macOS 26.7.5: prueba corta 77 pasan, 11 omitidas, 0 fallos, 0 Xid. Falla la sonda `reflect` (`kdepth`).
