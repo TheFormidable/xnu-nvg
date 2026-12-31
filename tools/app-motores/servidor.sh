@@ -50,7 +50,7 @@ if [ $MOTOR = Basalt ]; then
   cd "$D/src" && { "$D/venv/bin/python" -m serve.server --port $PORT --model "$G" --engine-bin "$D/$PKG/bin/$BIN" --gpu 0 --kv int8 --vram-reserve-mib 700 --max-context 8192 >"$LOG" 2>&1 & S=$!; }
 else
   W=$D/trabajo/$(basename "$G" .gguf)
-  { [ -f "$W/tokenizer/vocab.json" ] || "$D/venv/bin/python" "$D/src/terminal/tools/strata_tokenizer.py" --gguf "$G" --out "$W/tokenizer"; } >"$LOG" 2>&1
+  { [ -f "$W/tokenizer/vocab.json" ] || "$D/venv/bin/python" "$D/src/terminal/tools/strata_tokenizer.py" --gguf "$G" --out "$W"; } >"$LOG" 2>&1
   mkdir -p "$W"; "$D/venv/bin/python" - "$W/run.json" "$D/$PKG/bin/$BIN" "$G" "$D/src" "$W/tokenizer" <<'PY'
 import json, sys
 out, exe, model, root, tok = sys.argv[1:]
