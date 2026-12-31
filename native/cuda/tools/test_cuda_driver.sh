@@ -397,6 +397,12 @@ for o in "-install_name @rpath/x.dylib" "-Wl,-install_name,@rpath/x.dylib" "-Xli
   run "$D" -dynamiclib k.o -o libk.dylib $o
   t "and one that was given stays the only one ($o)" no has -Wl,-install_name,@rpath/libk.dylib
 done
+# CMake, for a CUDA library of a compiler that is clang, joins the option and the name and leaves out the folder
+# (Compiler/Clang-CUDA.cmake). clang has no joined form, and a bare name would not be found by the program's rpath
+run "$D" -shared -install_namelibk.1.dylib -o libk.1.3.dylib k.o
+t "the name CMake gives, joined to the option, is said as the linker takes it, and found by rpath" eval 'has -Wl,-install_name,@rpath/libk.1.dylib && no has -install_namelibk.1.dylib && no has -Wl,-install_name,@rpath/libk.1.3.dylib'
+run "$D" -shared -install_name/opt/x/libk.1.dylib -o libk.dylib k.o
+t "and one with its folder stays as it is" eval 'has -Wl,-install_name,/opt/x/libk.1.dylib && no has -Wl,-install_name,@rpath/libk.dylib'
 run "$D" -bundle k.o -o k.so
 t "a plug-in has no such name" no grep -q install_name "$T/argv"
 FAKE_OS=Linux run "$D" -shared k.o -o libk.so

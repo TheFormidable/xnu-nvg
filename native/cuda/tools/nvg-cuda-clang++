@@ -5,7 +5,7 @@
 # has to name this file as its CUDA compiler (CMAKE_CUDA_COMPILER, CUDACXX), or to find bin/nvcc, which runs it.
 #   - Compiling CUDA: the tree as the CUDA installation and, on macOS, the SDK, its libc++ behind nvg-compat/math.h and
 #     clang's CUDA wrappers, and CUDA's version for the launch ABI. On every system, nvg-compat/nvg_cuda_clang_fix.h:
-#     what clang lacks of CUDA. The reason for each is in docs/OTROS-MOTORES.md.
+#     what clang lacks of CUDA. The reason for each is in docs/CUDA-COMPILADOR.md.
 #   - Device architectures: the oldest NVIDIA's compiler writes (sm_75) when none is named, as nvcc does, and in place
 #     of older ones; "native" is the card's.
 #   - Linking: the tree's lib/, where its libraries are (as rpath, unless they say it themselves: nvg-prefix) and, on
@@ -215,6 +215,8 @@ while [ $i -lt ${#args[@]} ]; do
     nostdinc++) have_nostdinc=1; out+=("$a") ;;
     isysroot) sdk=$v; out+=("$a" "$v"); i=$((i + 1)) ;;
     *) case $a in
+         -install_name?*)   # CMake joins the option and a CUDA library's name, and says no folder: a program finds it by rpath
+           named=1; x=${a#-install_name}; case $x in */*) ;; *) x=@rpath/$x ;; esac; out+=("-Wl,-install_name,$x") ;;
          *install_name*) named=1; out+=("$a") ;;
          -I=*|-L=*|-l=*|-D=*|-U=*) if [ -n "$nvcc" ]; then out+=("${a%%=*}$v"); else out+=("$a"); fi ;;
          -isystem=*|-include=*) out+=("${a%%=*}" "$v") ;;
@@ -336,7 +338,7 @@ if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ]; then
   # (-ffp-contract=fast) puts a general rule before that one and fuses wherever it can, so the assembler has nothing
   # left to decide and the results are not nvcc's. With contraction off in the front end and the backend's rule asked
   # for by name, the device code is fused as nvcc fuses it wherever the two compilers leave the code in the same
-  # shape (compared with nvcc 12.9, kernel by kernel, down to the machine code; docs/OTROS-MOTORES.md has the figures
+  # shape (compared with nvcc 12.9, kernel by kernel, down to the machine code; docs/CUDA-COMPILADOR.md has the figures
   # and what still differs). --fmad=false and -G are the same without the rule: each operation with its rounding
   # named, which the assembler leaves alone
   if [ $nofmad = 1 ] || [ $debug = 1 ]; then out+=(-Xarch_device -ffp-contract=off)
