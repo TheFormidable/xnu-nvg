@@ -75,6 +75,17 @@ jobs:
           $L nvcc uno.cu -o uno; $L ./uno
           printf '%s\n' '#include <cuda.h>' '#include <stdio.h>' 'int main(void) { int v = 0; cuDriverGetVersion(&v); printf("%d\n", v); return 0; }' > dos.c
           $L cc dos.c -I/usr/local/cuda/include -L/usr/local/cuda/lib -lcuda -o dos; $L ./dos; $L cc dos.c -I/usr/local/cuda/include -L/usr/local/lib -lcuda -o tres; $L ./tres
+          # what CMake does by itself with CUDA in a library, in a plug-in and in a program, before an engine takes half an hour to
+          # get there: the library is found where it was built and, installed, next to the program
+          mkdir libre; cd libre
+          printf '%s\n' 'cmake_minimum_required(VERSION 3.20)' 'project(libre CXX CUDA)' 'find_package(CUDAToolkit REQUIRED)' 'add_library(nucleos SHARED nucleos.cu)' 'set_target_properties(nucleos PROPERTIES VERSION 1.3.0 SOVERSION 1)' \
+            'target_link_libraries(nucleos PRIVATE CUDA::cudart CUDA::cublas CUDA::nvrtc CUDA::nvml)' 'add_library(aparte MODULE nucleos.cu)' 'target_link_libraries(aparte PRIVATE CUDA::cudart_static)' 'add_executable(libre main.cpp)' \
+            'target_link_libraries(libre PRIVATE nucleos)' 'set_target_properties(libre PROPERTIES INSTALL_RPATH "@loader_path/../lib")' 'install(TARGETS libre nucleos)' > CMakeLists.txt
+          printf '%s\n' '#include <cuda_runtime.h>' '__global__ void k(int *p) { *p = 42; }' 'extern "C" int tarjetas() { int n = 0; return cudaGetDeviceCount(&n) ? 0 : n; }' > nucleos.cu
+          printf '%s\n' '#include <cstdio>' 'extern "C" int tarjetas();' 'int main() { std::printf("%d tarjetas\n", tarjetas()); }' > main.cpp
+          $L cmake -B build --install-prefix "$PWD/fuera"; $L cmake --build build; $L cmake --install build > /dev/null; $L build/libre
+          otool -D build/libnucleos.dylib | grep -x '@rpath/libnucleos.1.dylib'; ls -l build/libaparte.so
+          mv build otro; $L fuera/bin/libre
       - name: El motor, con la orden de su documentación
         id: motor
         run: |
