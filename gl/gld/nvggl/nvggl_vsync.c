@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // -[NSCGLSurface synchronize] lets one frame through per refresh of the display (why: nvggl_vsync.h). Process-wide, for Apple's
-// GL and NVIDIA's alike; NVGGL_VSYNC=0 leaves AppKit's.
+// GL and NVIDIA's alike. Only with NVGGL_VSYNC=1: the frames leave evenly, but 62-67/s reach the screen against
+// 69-94/s with AppKit's wait (31-dic, 99.65 Hz), so it is not the default.
 #include <CoreGraphics/CoreGraphics.h>
 #include <OpenGL/OpenGL.h>
 #include <dlfcn.h>
@@ -78,9 +79,9 @@ static void w_synchronize(id self, SEL cmd)
 __attribute__((visibility("default"))) void nvggl_vsync_install(void)
 {
     static int done;
-    const char *off = getenv("NVGGL_VSYNC");
+    const char *on = getenv("NVGGL_VSYNC");
     Class k = objc_getClass("NSCGLSurface");
-    if (done || !k || (off && off[0] == '0'))
+    if (done || !k || !on || on[0] != '1')   /* off until it beats AppKit's wait on screen */
         return;
     done = 1;
     p_vbl_info = (size_t (*)(void *, struct vbl *, size_t)) dlsym(RTLD_DEFAULT, "CAImageQueueGetVBLInfo");

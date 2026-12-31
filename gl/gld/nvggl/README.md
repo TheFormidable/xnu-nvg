@@ -29,6 +29,8 @@ Undo by hand: `sudo gl/gld/nvggl/build/nvggl_publish apple` (and `sudo gl/gld/nv
 
 ## Vsync en pantallas de más de 60 Hz
 
+**Apagado por defecto** (solo con `NVGGL_VSYNC=1`): reparte bien los cuadros, pero a la pantalla llegan 62–67/s
+frente a 69–94/s sin él.
+
 macOS predice los vblanks de las ventanas OpenGL a 1/60 s, también en una pantalla de 99,65 Hz, y con vsync solo se ve
-uno de cada dos cuadros. `nvggl_vsync.c` hace que la espera use el periodo real de la pantalla (Apple y NVIDIA).
-`NVGGL_VSYNC=0` deja la espera de AppKit. Medida: `tools/pantalla/ritmo.m`.
+uno de cada dos cuadros. `nvggl_vsync.c` deja pasar un cuadro por refresco (Apple y NVIDIA). Medida: `tools/pantalla/ritmo.m`.
