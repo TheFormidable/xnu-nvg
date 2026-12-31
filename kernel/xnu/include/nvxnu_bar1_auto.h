@@ -105,4 +105,14 @@ static inline int nvxnu_bar1_pick_slot(const struct nvxnu_win *w, uint64_t size,
     return 0;
 }
 
+/* Where the boot console may sit while BAR1 moves. Normally the BAR1 macOS has (old, old_size). With Resizable BAR on
+ * in the firmware, IOPCIFamily leaves the 8 GiB BAR1 without an address (size 0) while the console still points where
+ * the firmware had it, which is where BAR1 goes (base): then the 8 GiB there. */
+static inline void nvxnu_bar1_console_range(uint64_t old, uint64_t old_size, uint64_t base,
+                                            uint64_t *range_base, uint64_t *range_len)
+{
+    *range_base = old_size ? old : base;
+    *range_len = old_size ? old_size : (uint64_t)8 << 30;
+}
+
 #endif

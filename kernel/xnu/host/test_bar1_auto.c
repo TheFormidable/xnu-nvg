@@ -37,6 +37,7 @@ static int busy_err(void *ctx, uint64_t base, uint64_t len) { (void)ctx; (void)b
 
 int main(void)
 {
+    uint64_t len = 0;
     uint8_t crs[512];
     unsigned n = 0, k;
     struct nvxnu_win ws[8], w;
@@ -100,6 +101,13 @@ int main(void)
     /* never below the window */
     w.min = 0x7c00000001ull;
     CHECK(nvxnu_bar1_pick_slot(&w, S8, S8 + B3, busy, NULL, &base) == 0);
+
+    /* the range a console may sit in while BAR1 moves: the old BAR1, or, when macOS left BAR1 without an address
+     * (Resizable BAR on in the firmware), the 8 GiB at the place BAR1 is going to */
+    nvxnu_bar1_console_range(0x840000000ull, 256ull << 20, 0x7c00000000ull, &base, &len);
+    CHECK(base == 0x840000000ull && len == 256ull << 20);
+    nvxnu_bar1_console_range(0, 0, 0x7c00000000ull, &base, &len);
+    CHECK(base == 0x7c00000000ull && len == S8);
 
     printf("test_bar1_auto: %d/%d checks\n", checks - fails, checks);
     return fails != 0;

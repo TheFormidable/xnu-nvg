@@ -27,6 +27,7 @@
 #include "nvxnu_state.h"
 #include "nvxnu_glue.h"
 #include "nvxnu_uvm.h"
+#include "nvxnu_bar1_auto.h"  /* nvxnu_bar1_console_range */
 
 extern NvU32 NVreg_GpuInitOnProbe;  /* nv-reg.h table, defined in nvxnu_registry.c */
 extern NvU32 NVreg_EnableNUMA;
@@ -313,6 +314,7 @@ static void trigger_flr_if_requested(nvxnu_gpu_t *g)
 static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
 {
     unsigned long long base = nvxnu_kpi_k1_bar1_base();
+    uint64_t con, con_len;
     int rc, quiet;
 
     if (base == 0 && nvxnu_kpi_k1_bar1_auto()) {
@@ -328,12 +330,15 @@ static void place_bar1(void *os_device, struct nvxnu_pci_info *pi)
     if (base == 0)
         return;
     /* D-K41: no console access through BAR1 while it moves; given back when nothing moved */
-    quiet = nvxnu_kpi_console_quiet(pi->bar[1].phys, pi->bar[1].size, 1);
+    nvxnu_bar1_console_range(pi->bar[1].phys, pi->bar[1].size, base, &con, &con_len);
+    quiet = nvxnu_kpi_console_quiet(con, con_len, 1);
+    if (quiet == 2 && pi->bar[1].size == 0)
+        nv_printf(NV_DBG_ERRORS, "NVRM: BAR1 had no address from macOS; boot console silenced before placing it\n");
     rc = nvxnu_pci_place_bar1(os_device, nvxnu_kpi_pci_upstream_bridge(os_device), pi, base, nvxnu_kpi_cpu_phys_bits());
     nvxnu_kpi_crumb(rc == 1 ? "bar1-placed" : "bar1-left", rc);
     if (rc != 1) {
         if (quiet == 2)
-            (void)nvxnu_kpi_console_quiet(pi->bar[1].phys, pi->bar[1].size, 0);
+            (void)nvxnu_kpi_console_quiet(con, con_len, 0);
         return;
     }
     /* D-K41, as the reference driver's NVRM (nvrmAutoGoSettleMs: 500 ms with BAR1 placed, 10 s on Turing): the card settles after

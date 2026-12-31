@@ -23,7 +23,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 | Lo reescrito el 30-dic sin comprobar | rotación, vibrancia y DSR (a ojo), HiDPI (otro boot-arg), guardia de arranque (no está en el arranque por USB), `matmad` (Winograd no usó sus kernels especiales) |
 | 154 avisos `gpu_vaspace.c:1801` (vistos en `cand10`) | sin causa |
 | Sequoia 24H241 con el paquete actual | no verificado; así figura en el primer lanzamiento |
-| *Resizable BAR* en Auto | un arranque de `cand1` falló al crear Metal; desactivado va bien. El registro muestra BAR1 sin asignar por el arranque, colocada por el driver (8 GiB) y la GPU bloqueada 55 s después; la colocación no muestra error. Falta repetirlo en frío |
+| *Resizable BAR* en Auto | causa probable: macOS deja BAR1 de 8 GiB sin dirección y la consola de arranque (`-v`) sigue escribiendo donde el driver la coloca. Arreglo en `nvxnu_device.c` (silencia la consola), sin probar en tarjeta. Alternativa sin paquete: OpenCore `Booter > Quirks > ResizeAppleGpuBars` = `0` |
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |
 | Mapas: cuadro de ruido sobre el marcador | arreglos instalados; el cuadro no se ha confirmado expresamente |
 | Reposo en macOS 26 | funciona, confirmado por el usuario el 28-dic (`tools/comprobar_reposo.sh` si falla) |
