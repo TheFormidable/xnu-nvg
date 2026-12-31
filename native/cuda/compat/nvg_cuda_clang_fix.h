@@ -47,6 +47,74 @@ extern "C" __attribute__((device)) inline __attribute__((always_inline)) float _
 #pragma pop_macro("__nv_tanhf")
 #endif
 
+/* __nv_atomic_*: atomic functions nvcc has built in (from CUDA 12.8 on) and no header declares. These are the same over
+ * clang's scoped atomics, and what LLVM writes for them is what nvcc writes: each load, store, atom and fence with its
+ * order and scope (tools/test_device_code.sh). Two things are said here as nvcc says them: a sequentially consistent one
+ * is a fence and an acquire (a relaxed store), and on a card with no clusters a cluster is the whole device. LLVM's NVPTX
+ * backend writes the orders of every one of them in 23; in 20 it does not, so there they stay unknown and do not compile. */
+#if defined(__clang__) && defined(__CUDA__) && __clang_major__ >= 23
+enum { __NV_ATOMIC_RELAXED, __NV_ATOMIC_CONSUME, __NV_ATOMIC_ACQUIRE, __NV_ATOMIC_RELEASE, __NV_ATOMIC_ACQ_REL, __NV_ATOMIC_SEQ_CST };   // clang's __ATOMIC_*
+enum { __NV_THREAD_SCOPE_THREAD, __NV_THREAD_SCOPE_BLOCK, __NV_THREAD_SCOPE_CLUSTER, __NV_THREAD_SCOPE_DEVICE, __NV_THREAD_SCOPE_SYSTEM };
+#define NVG_AT_ static __attribute__((host)) __attribute__((device)) inline __attribute__((always_inline))
+#define NVG_S_ int s = __NV_THREAD_SCOPE_SYSTEM
+#define NVG_V_ typename __nvg_same<T>::type   // the value converts to what the pointer points to
+template <class T> struct __nvg_same { typedef T type; };
+NVG_AT_ constexpr int __nvg_scope(int s) {
+  return s == __NV_THREAD_SCOPE_SYSTEM ? __MEMORY_SCOPE_SYSTEM : s == __NV_THREAD_SCOPE_DEVICE ? __MEMORY_SCOPE_DEVICE
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 900
+       : s == __NV_THREAD_SCOPE_CLUSTER ? __MEMORY_SCOPE_DEVICE
+#else
+       : s == __NV_THREAD_SCOPE_CLUSTER ? __MEMORY_SCOPE_CLUSTR
+#endif
+       : __MEMORY_SCOPE_WRKGRP;
+}
+NVG_AT_ int __nvg_order(int o, int s) {
+  if (o != __NV_ATOMIC_SEQ_CST) return o;
+  __scoped_atomic_thread_fence(__ATOMIC_SEQ_CST, __nvg_scope(s));
+  return __ATOMIC_ACQUIRE;
+}
+template <class T> NVG_AT_ T __nv_atomic_load_n(T *p, int o, NVG_S_) { return __scoped_atomic_load_n(p, __nvg_order(o, s), __nvg_scope(s)); }
+template <class T> NVG_AT_ void __nv_atomic_store_n(T *p, NVG_V_ v, int o, NVG_S_) {
+  o = __nvg_order(o, s);
+  __scoped_atomic_store_n(p, v, o == __ATOMIC_ACQUIRE ? __ATOMIC_RELAXED : o, __nvg_scope(s));
+}
+template <class T> NVG_AT_ T __nv_atomic_exchange_n(T *p, NVG_V_ v, int o, NVG_S_) { return __scoped_atomic_exchange_n(p, v, __nvg_order(o, s), __nvg_scope(s)); }
+template <class T> NVG_AT_ bool __nv_atomic_compare_exchange_n(T *p, T *e, NVG_V_ d, bool weak, int o, int f, NVG_S_) {
+  o = __nvg_order(o, s);
+  return __scoped_atomic_compare_exchange_n(p, e, d, weak, o, f == __NV_ATOMIC_SEQ_CST ? __ATOMIC_ACQUIRE : f, __nvg_scope(s));
+}
+#define NVG_OP_(op) \
+  template <class T> NVG_AT_ T __nv_atomic_fetch_##op(T *p, NVG_V_ v, int o, NVG_S_) { return __scoped_atomic_fetch_##op(p, v, __nvg_order(o, s), __nvg_scope(s)); } \
+  template <class T> NVG_AT_ void __nv_atomic_##op(T *p, NVG_V_ v, int o, NVG_S_) { __nv_atomic_fetch_##op(p, v, o, s); }
+NVG_OP_(add) NVG_OP_(sub) NVG_OP_(and) NVG_OP_(or) NVG_OP_(xor) NVG_OP_(min) NVG_OP_(max)
+#undef NVG_OP_
+NVG_AT_ void __nv_atomic_thread_fence(int o, NVG_S_) { __scoped_atomic_thread_fence(o, __nvg_scope(s)); }
+/* The ones that take what they read and write by its address take any type of 1, 2, 4, 8 or 16 bytes: as an integer of
+ * that size, whose alignment is what the card needs */
+template <int N> struct __nvg_bits {};
+template <> struct __nvg_bits<1> { typedef unsigned char type; };
+template <> struct __nvg_bits<2> { typedef unsigned short type; };
+template <> struct __nvg_bits<4> { typedef unsigned type; };
+template <> struct __nvg_bits<8> { typedef unsigned long long type; };
+template <> struct __nvg_bits<16> { typedef unsigned __int128 type; };
+#define NVG_B_ typename __nvg_bits<sizeof(T)>::type
+template <class T> NVG_AT_ void __nv_atomic_load(T *p, T *r, int o, NVG_S_) { NVG_B_ b = __nv_atomic_load_n((NVG_B_ *)p, o, s); __builtin_memcpy(r, &b, sizeof b); }
+template <class T> NVG_AT_ void __nv_atomic_store(T *p, T *v, int o, NVG_S_) { NVG_B_ b; __builtin_memcpy(&b, v, sizeof b); __nv_atomic_store_n((NVG_B_ *)p, b, o, s); }
+template <class T> NVG_AT_ void __nv_atomic_exchange(T *p, T *v, T *r, int o, NVG_S_) {
+  NVG_B_ b; __builtin_memcpy(&b, v, sizeof b);
+  b = __nv_atomic_exchange_n((NVG_B_ *)p, b, o, s); __builtin_memcpy(r, &b, sizeof b);
+}
+template <class T> NVG_AT_ bool __nv_atomic_compare_exchange(T *p, T *e, T *d, bool weak, int o, int f, NVG_S_) {
+  NVG_B_ b, c; __builtin_memcpy(&b, e, sizeof b); __builtin_memcpy(&c, d, sizeof c);
+  bool done = __nv_atomic_compare_exchange_n((NVG_B_ *)p, &b, c, weak, o, f, s); __builtin_memcpy(e, &b, sizeof b);
+  return done;
+}
+#undef NVG_B_
+#undef NVG_V_
+#undef NVG_S_
+#undef NVG_AT_
+#endif
+
 /* __cluster_dims__(x, y, z) on a kernel: no clang this toolkit has been used with carries it to the device code.
  * 19 and 20 do not know the attribute; 23.1.7 takes it and writes no .reqnctapercluster in the PTX, without a
  * warning. The kernel would then be launched with clusters of one block (one engine built that way raised Xid 13,

@@ -53,6 +53,8 @@ jobs:
         run: bash native/cuda/tools/test_cluster_dims.sh
       - name: La coma flotante, como el compilador de NVIDIA
         run: bash native/cuda/tools/test_fast_math.sh
+      - name: El código de tarjeta, optimizado, y las funciones atómicas de nvcc
+        run: bash native/cuda/tools/test_device_code.sh
       - name: El ejemplo sin tarjeta (informativo, debe decir REFUSED y terminar)
         continue-on-error: true
         run: |
@@ -153,6 +155,8 @@ jobs:
         run: bash native/cuda/tools/test_cluster_dims.sh
       - name: La coma flotante, como el compilador de NVIDIA
         run: bash native/cuda/tools/test_fast_math.sh
+      - name: El código de tarjeta, optimizado, y las funciones atómicas de nvcc
+        run: bash native/cuda/tools/test_device_code.sh
       - name: llama.cpp sin modificar, para sm_120
         if: matrix.llvm != '19.1.7'
         run: |

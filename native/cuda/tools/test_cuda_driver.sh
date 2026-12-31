@@ -307,6 +307,13 @@ run "$D" k.o -o prog -Xlinker -rpath,/x --linker-options=-dead_strip
 t "-Xlinker options go to the linker" eval 'has -Wl,-rpath,/x && has -Wl,-dead_strip && no has -Xlinker'
 run "$D" -x cuda -c k.cu -o k.o -G
 t "-G is debug information for the device code" eval 'has -g && has --cuda-noopt-device-debug && no has -G'
+t "and leaves that code as it is written" no seq_ -Xarch_device -O3
+for o in "" -O0 -O2 -g; do
+  run "$D" -x cuda -c k.cu -o k.o $o
+  t "without it the device code is optimized, ${o:-with no -O}: the level of the command is the host's, as with nvcc" eval 'seq_ -Xarch_device -O3 && { [ -z "$o" ] || has "$o"; }'
+done
+run "$D" -x cuda -c k.cu -o k.o -Xarch_device -O1
+t "what clang was told about the device code stays" eval 'seq_ -Xarch_device -O1 && no seq_ -Xarch_device -O3'
 run "$D" -x cuda -c k.cu -o k.o -arch=native
 t "-arch=native is what the card says it is" eval 'has --cuda-gpu-arch=sm_90 && no grep -q native "$T/argv"'
 FAKE_CLANG=23 FAKE_CARD=120 run "$D" -x cuda -c k.cu -o k.o -arch=native

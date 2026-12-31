@@ -34,6 +34,11 @@ jobs:
       ULTIMA: ${{ inputs.ultima }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5   # Ollama is written in Go and its documentation asks for it: this Mac has none
+        if: matrix.motor == 'ollama'
+        with:
+          go-version: stable
+          cache: false
       - name: CUDA en el sistema, como la deja el instalador
         run: |
           foto() { ls -A /usr/local; ls -lA /usr/local/bin /usr/local/lib; }
@@ -81,7 +86,7 @@ jobs:
           else
             u=https://github.com/ollama/ollama; r=v0.40.25
             [ "$ULTIMA" != true ] || r=$(ultima $u '^v[0-9.]+$')
-            GO=$(dirname "$(command -v go)"); export GO   # Ollama is written in Go: its documentation asks for it
+            GO=$(dirname "$(command -v go)"); export GO
           fi
           git init -q "$S"; git -C "$S" remote add origin $u; git -C "$S" fetch -q --depth 1 origin "$r"; git -C "$S" checkout -q FETCH_HEAD
           echo "${{ matrix.motor }} $r"; cd "$S"

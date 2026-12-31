@@ -302,6 +302,9 @@ if [ ${#srcs[@]} != 0 ] && [ $cuda = 1 ]; then
   # for macOS) and packs no PTX: this is the pipeline every clang has, with the PTX next to the device code
   out+=(--no-offload-new-driver -Wno-unknown-cuda-version -Wno-pass-failed -include "$top/nvg-compat/nvg_cuda_clang_fix.h")
   for x in "${ptxas[@]}"; do out+=(-Xcuda-ptxas "$x"); done
+  # The -O of an nvcc command is about the host's code: the device code is optimized with any of them and with none, unless
+  # -G asks to debug it. clang has one level for the two, and none (a CMake project with no build type) is -O0
+  [ $debug = 1 ] || case " ${out[*]} " in *" -Xarch_device -O"*) ;; *) out+=(-Xarch_device -O3) ;; esac
   # The default stream of each thread instead of the program's: the toolkit's headers go by the macro, and clang, which
   # launches the kernels itself, has to be told apart (its driver passes the option on for HIP only)
   [ $stream = 0 ] || out+=(-Xclang -fgpu-default-stream=per-thread)

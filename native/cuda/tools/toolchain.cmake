@@ -12,7 +12,7 @@ if(NOT DEFINED CMAKE_CUDA_COMPILER)
   set(CMAKE_CUDA_COMPILER "${_nvg_tree}/bin/nvg-cuda-clang++")
 endif()
 set(CUDAToolkit_ROOT "${_nvg_tree}" CACHE PATH "The xnu-nvg CUDA toolkit tree")
-# For every card since the RTX 40 series: a newer one runs it too, the driver compiling its PTX when it loads.
+# Its PTX runs on a card of that capability or a newer one (the RTX 50 series): the driver compiles it when it loads.
 # -DCMAKE_CUDA_ARCHITECTURES=120 packs code for the RTX 50 series itself.
 set(CMAKE_CUDA_ARCHITECTURES 90 CACHE STRING "CUDA device architectures")
 # "native" is what CMake finds in the card by running a program while it configures. On a machine with no card that
