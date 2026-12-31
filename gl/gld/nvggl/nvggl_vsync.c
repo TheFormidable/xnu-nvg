@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // -[NSCGLSurface synchronize] lets one frame through per refresh of the display (why: nvggl_vsync.h). Process-wide, for Apple's
-// GL and NVIDIA's alike. Only with NVGGL_VSYNC=1: the frames leave evenly, but 62-67/s reach the screen against
-// 69-94/s with AppKit's wait (31-dic, 99.65 Hz), so it is not the default.
+// GL and NVIDIA's alike, unless NVGGL_VSYNC=0. Each frame goes NVGGL_VSYNC_LEAD_US (5000) before its vblank: at the
+// vblank itself only 66/s reached a 99.65 Hz screen; with 5000, 95/s (NVIDIA) and 94/s (Apple's GL) against 70-92/s
+// with AppKit's wait, and 64/s both ways with 14 ms frames (31-dic).
 #include <CoreGraphics/CoreGraphics.h>
 #include <OpenGL/OpenGL.h>
 #include <dlfcn.h>
@@ -15,7 +16,7 @@ static size_t (*p_vbl_info)(void *, struct vbl *, size_t);
 static CGLError (*p_get_surface)(CGLContextObj, int *, int *, int *);
 static void (*p_synchronize)(id, SEL);
 static ptrdiff_t g_queue_at;
-static uint64_t g_lead;   /* mach ticks the frame is let through before the vblank: NVGGL_VSYNC_LEAD_US, being tuned */
+static uint64_t g_lead;   /* mach ticks the frame is let through before the vblank: NVGGL_VSYNC_LEAD_US */
 
 struct win { int wid; uint64_t period, until, last; };   /* last: nvggl_vsync_pace's */
 
@@ -82,13 +83,13 @@ __attribute__((visibility("default"))) void nvggl_vsync_install(void)
     static int done;
     const char *on = getenv("NVGGL_VSYNC");
     Class k = objc_getClass("NSCGLSurface");
-    if (done || !k || !on || on[0] != '1')   /* off until it beats AppKit's wait on screen */
+    if (done || !k || (on && on[0] == '0'))
         return;
     done = 1;
     const char *lead = getenv("NVGGL_VSYNC_LEAD_US");
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
-    g_lead = lead ? (uint64_t) strtoul(lead, NULL, 10) * 1000 * tb.denom / tb.numer : 0;
+    g_lead = (uint64_t) (lead ? strtoul(lead, NULL, 10) : 5000) * 1000 * tb.denom / tb.numer;
     p_vbl_info = (size_t (*)(void *, struct vbl *, size_t)) dlsym(RTLD_DEFAULT, "CAImageQueueGetVBLInfo");
     p_get_surface = (CGLError (*)(CGLContextObj, int *, int *, int *)) dlsym(RTLD_DEFAULT, "CGLGetSurface");
     Method m = class_getInstanceMethod(k, sel_registerName("synchronize"));
