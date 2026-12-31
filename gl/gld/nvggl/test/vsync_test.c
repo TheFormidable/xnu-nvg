@@ -7,17 +7,23 @@ static int fails;
 
 int main(void)
 {
-    /* microseconds, the two phases measured at 99.65 Hz (31-dic), now = 1 s */
-    const uint64_t now = 1000000, p = 10035, s = 16667;
-    const uint64_t a = nvggl_vsync_wake(now + 8800, now + 8800 + s, p, now);    /* AppKit slept 8.8 ms */
-    const uint64_t b = nvggl_vsync_wake(now - 1300, now - 1300 + s, p, now);    /* AppKit slept 15.4 ms */
-    OK(a > now + 2000 && a < now + 2400);   /* the same vblank from both */
-    OK(b > now + 1900 && b < now + 2300);
-    OK(nvggl_vsync_wake(now + 3000, now + 3000 + p, p, now) == 0);   /* predictions already right */
-    OK(nvggl_vsync_wake(now + 3000, now + 3000 + s, s, now) == 0);   /* a 60 Hz display */
-    OK(nvggl_vsync_wake(now, now + s, 0, now) == 0);                 /* refresh unknown */
-    OK(nvggl_vsync_wake(now + 30000, now + 30000 + s, p, now) == 0); /* last vblank in the future */
-    OK(nvggl_vsync_wake(now - 900000, now - 900000 + s, p, now) == 0);   /* stale */
+    /* microseconds, as measured at 99.65 Hz (31-dic): predictions 1/60 s apart, a real vblank one spacing before */
+    const uint64_t p = 10035, s = 16667, v = 1000000;   /* v: a vblank */
+    uint64_t last = 0, until = 1;
+    OK(nvggl_vsync_pace(v + s, v + 2 * s, p, v + 2000, &last, &until) && !until && last == v);   /* first: no wait */
+    OK(nvggl_vsync_pace(v + s, v + 2 * s, p, v + 5000, &last, &until) && until == v + p);        /* same refresh */
+    OK(nvggl_vsync_pace(v + p + s, v + p + 2 * s, p, v + p + 3000, &last, &until) && until == v + 2 * p);
+    OK(nvggl_vsync_pace(v + 5 * p + s, v + 5 * p + 2 * s, p, v + 5 * p + 7000, &last, &until) && !until);   /* late */
+    /* this flush's vblanks read 300 us late: a short wait, not a whole refresh */
+    last = v + 7 * p;
+    OK(nvggl_vsync_pace(v + 7 * p + 300 + s, v + 7 * p + 300 + 2 * s, p, v + 7 * p + 100, &last, &until) &&
+       until == v + 7 * p + 300);
+    last = 0;
+    OK(!nvggl_vsync_pace(v + p, v + 2 * p, p, v + 100, &last, &until));         /* predictions already right */
+    OK(!nvggl_vsync_pace(v + s, v + 2 * s, s, v + 100, &last, &until));         /* a 60 Hz display */
+    OK(!nvggl_vsync_pace(v + s, v + 2 * s, 0, v + 100, &last, &until));         /* refresh unknown */
+    OK(!nvggl_vsync_pace(v + 2 * s, v + 3 * s, p, v + 100, &last, &until));     /* last vblank in the future */
+    OK(!nvggl_vsync_pace(v + s, v + 2 * s, p, v + 900000, &last, &until));      /* stale */
     printf("nvggl vsync: %d fallos\n", fails);
     return fails != 0;
 }
