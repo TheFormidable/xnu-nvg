@@ -393,7 +393,9 @@ instalar() {
     fi
     # as reinicio.sh: 10 bpc; revcpu=0 keeps RestrictEvents' CPU name patch from breaking the dyld cache
     local interno=${NVG_K1_INTERNO:-}; [ -d "$d/nvgrm" ] || interno=
-    echo "nvgfbbpc=10 revcpu=0${con_hidpi:+ nvgfbhidpi=1}${con_hdr:+ nvgfbhdr=1}${interno:+ xnvgguard=1}" > "$d/BOOT-WITH"
+    # an update keeps capture (A1) if the stick already had it (tools/reinicio.sh's "captura"): k1_usb rewrites boot-args
+    local cap=; [ -d "$d/nvgrm" ] && grep -qs 'nvgapounlocked=1' "$V_EFI/EFI/OC/config.plist" && cap=1
+    echo "nvgfbbpc=10 revcpu=0${con_hidpi:+ nvgfbhidpi=1}${con_hdr:+ nvgfbhdr=1}${cap:+ nvgapounlocked=1}${interno:+ xnvgguard=1}" > "$d/BOOT-WITH"
     if [ -n "$interno" ]; then guardia_poner || { echo "no pude instalar la guardia de arranque"; exit 1; }; fi
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
     if [ -n "$con_hdr" ]; then bash "$X/tools/install/nvg-hdr-override.sh" install || exit 1
