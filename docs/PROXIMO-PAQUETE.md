@@ -1,8 +1,8 @@
 # Próximo paquete (30-dic-2026)
 
-Base instalada: `cand12` (`ccff3ed8`, macOS 26.7.5). Lo abierto está en [PENDIENTES.md](PENDIENTES.md). `cand13` está listo como `.pkg` en el Mac, **sin instalar**.
+Base instalada: `cand13` (`9b790575`, macOS 26.7.5), arrancado sano el 31-dic a las 13:27 (0 Xid, 0 `present stall`, 0 nvme, captura activa, TRIM apagado). Lo abierto está en [PENDIENTES.md](PENDIENTES.md). Para el siguiente entra `e325a9ad` (BAR1 con Resizable BAR), que se prueba en un reinicio aparte.
 
-## cand13: instalar con el `.pkg` (31-dic)
+## cand13: instalado con el `.pkg` (31-dic)
 
 `~/xnu-nvg-work/integra-28/build/paquete/xnu-nvg-cand13.pkg`: lleva lo de NVIDIA y DLSS, **solo para este Mac, no publicar**. Sobre `cand12`: tres arreglos (audio HDMI, bloqueos de pthread) y tres del instalador. Doble clic con la USB puesta («Abrir igualmente» si lo bloquea), y reiniciar desde la USB. Sin instalar, las sondas pasan salvo `reflect`.
 

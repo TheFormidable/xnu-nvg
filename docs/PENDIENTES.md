@@ -5,11 +5,11 @@ lo ya hecho, en [CHANGELOG.md](../CHANGELOG.md) y en el historial de git.
 
 ## Estado
 
-El Mac de referencia corre macOS 26.7.5 con el paquete `cand12` (`ccff3ed8`), instalado el 30-dic. Prueba corta: 77
-pasan, 11 omitidas, 0 fallos; 0 Xid, 0 `present stall`. Sin instalar: sondas 53/53, compute 63/63, render 322/322,
-RT 58/58, motion 57/57; falla la sonda `reflect` (`kdepth`). Las pruebas
-de fallos de CUDA pasan enteras (`cand11`, mismo NVGRM). En Sequoia lo último validado es reinicio37; el paquete
-actual, no verificado.
+El Mac de referencia corre macOS 26.7.5 con el paquete `cand13` (`9b790575`), instalado con el `.pkg` el 31-dic y
+arrancado a las 13:27: 0 Xid, 0 `present stall`, 0 nvme, Metal y DLSS responden, `xnvg estado` «Todo bien»; las
+pruebas de la tarjeta sobre este arranque están en curso. Antes, con `cand12`: prueba corta 77 pasan, 11 omitidas, 0
+fallos; sin instalar, falla solo la sonda `reflect` (`kdepth`). En Sequoia lo último validado es reinicio37; el
+paquete actual, no verificado.
 
 En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetApfsTrimTimeout=0`, no reactivarlo.
 
@@ -19,7 +19,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 |---|---|
 | Fondo transparente del menú del Dock | visto en `cand2`; sin confirmar después |
 | Varios iconos en macOS 26 | vistos en `cand2`; arreglo sin confirmar |
-| Sin verificar tras instalar | Strata, tanda de CUDA en `cand12`, NVMetrics, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL; una caída en Ajustes vista en `cand10`, sin mirar |
+| Sin verificar tras instalar | Strata, tanda de CUDA en `cand13`, NVMetrics, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL; una caída en Ajustes vista en `cand10`, sin mirar |
 | Lo reescrito el 30-dic sin comprobar | vibrancia y DSR (a ojo), HiDPI (otro boot-arg), guardia de arranque (no está en el arranque por USB), `matmad` (Winograd no usó sus kernels especiales) |
 | Rotación reescrita | validada a ojo por Isaac el 31-dic con `cand12` |
 | 154 avisos `gpu_vaspace.c:1801` (vistos en `cand10`) | sin causa |
@@ -28,7 +28,7 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 | Congelación de pantalla (reinicio37, 26-dic, sin Xid) | causa sin saber; guardia `cc53957` sin probar (`present stall` en el registro) |
 | Mapas: cuadro de ruido sobre el marcador | arreglos instalados; el cuadro no se ha confirmado expresamente |
 | Reposo en macOS 26 | funciona, confirmado por el usuario el 28-dic (`tools/comprobar_reposo.sh` si falla) |
-| Instalar, volver atrás y desinstalar como un usuario nuevo | sin hacer; se hará desde disco, con `.pkg` o similar |
+| Instalar, volver atrás y desinstalar como un usuario nuevo | instalar con `.pkg` sobre `cand12`: hecho (31-dic, al segundo intento); volver atrás y desinstalar, sin probar en el Mac; en un Mac limpio, sin hacer |
 | Excepción de licencia para NVIDIA | borrador sin conceder ([PREGUNTAS-ABOGADO](legal/PREGUNTAS-ABOGADO.md)) |
 
 ## Fallos abiertos
