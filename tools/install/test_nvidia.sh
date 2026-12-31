@@ -24,10 +24,11 @@ tar -cf - -C "$T/run" . | zstd -q > "$T/payload.zst"
 { printf '#!/bin/sh\nskip=4\n# cabecera\n'; cat "$T/payload.zst"; } > "$T/fake.run"
 sed -i "s/^NV_SHA=.*/NV_SHA=$(sha256sum "$T/fake.run" | awk '{print $1}')/" "$d/NVIDIA.env"
 XNVG_CACHE=$T/cache bash "$X/tools/nvidia.sh" poner "$d" "$T/fake.run"
-for f in "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/libA.so.$V" "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/libB.so.1" \
-         "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/firmware/gsp_ga10x.bin" "firmware/$V/gsp_ga10x.bin"; do
+for f in "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/libA.so.$V" "nvgmetal/NVGMetal.bundle/Contents/vendor-local/$V/libB.so.1"  \
+         "firmware/$V/gsp_ga10x.bin"; do
   cmp "$d/$f" "$T/antes/$f" || { echo "FAIL $f"; exit 1; }
 done
+[ ! -e "$L/firmware" ] || { echo "FAIL firmware duplicado en el bundle"; exit 1; }
 # DLSS is not in the .run: taken from a copy (tools/dlss.sh); without it, it is left out and the rest installs
 D=libnvidia-ngx-dlss.so.310.9.16; R=${L#"$d"/}
 dlss() { mkdir -p "$T/dl"; echo dlss-bytes > "$T/dl/$D"; h=$(sha256sum "$T/dl/$D" | awk '{print $1}')

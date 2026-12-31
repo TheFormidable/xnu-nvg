@@ -39,6 +39,9 @@ PY
   done
   # libnvg_ngx_probe.so is ours but statically links NVIDIA's proprietary DLSS SDK: not distributed (pending legal answer)
   rm -f "$d/$B"/Contents/vendor-local/*/libnvg_ngx_probe.so "$d/$B"/Contents/MacOS/nvg-optional-ngxprobe.manifest*
+  # a tanda built before make_bundle left them out: not listed, so the install does not put them back either
+  rm -rf "$d/$B"/Contents/vendor-local/*/32
+  [ ! -d "$d/firmware" ] || rm -rf "$d/$B"/Contents/vendor-local/*/firmware
   : > "$d/NVIDIA.sha256"
   local roots=()
   [ -d "$d/$B/Contents/vendor-local" ] && roots+=("$B/Contents/vendor-local")

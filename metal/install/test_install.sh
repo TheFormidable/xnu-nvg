@@ -95,7 +95,7 @@ ok "facade copied" '[ -f "$B1/Contents/MacOS/libnvg_vulkan.dylib" ] && grep -q "
 ok "bridges, nvml, manifests" '[ -f "$B1/Contents/MacOS/libnvg_abi.dylib" ] && [ -f "$B1/Contents/MacOS/libnvg_nvml.dylib" ] && [ -f "$B1/Contents/MacOS/nvg-closure-$D.manifest" ] && [ -f "$B1/Contents/MacOS/nvg-optional-libcuda.manifest" ]'
 ok "closure where the facade looks" '[ -f "$B1/Contents/vendor-local/$D/libnvidia-glcore.so.$D" ] && [ -f "$B1/Contents/vendor-local/$D/nvngx_dlss.bin" ]'
 ok "linked closure file copied as a file" '[ -f "$B1/Contents/vendor-local/$D/libcuda.so.$D" ] && [ ! -L "$B1/Contents/vendor-local/$D/libcuda.so.$D" ]'
-ok "packed bundle readable by every process" '[ -z "$(find "$B1" ! -perm -004 -type f)" ] && [ -z "$(find "$B1" -type d ! -perm -005)" ] && [ -f "$B1/Contents/vendor-local/$D/32/libGL.so.1" ]'
+ok "packed bundle readable by every process" '[ -z "$(find "$B1" ! -perm -004 -type f)" ] && [ -z "$(find "$B1" -type d ! -perm -005)" ] && [ ! -e "$B1/Contents/vendor-local/$D/32" ]'
 ok "pack record" 'grep -q "^driver $D" "$B1/Contents/Resources/nvgmetal-install.txt" && grep -q "^runtime $R/build" "$B1/Contents/Resources/nvgmetal-install.txt"'
 ok "build output untouched" '[ -L "$O1/NVGMetal.bundle/Contents/MacOS/libnvg_vulkan.dylib" ]'
 ok "layouts in Resources" '[ -s "$B1/Contents/Resources/compute-layout/layout.txt" ] && [ -s "$B1/Contents/Resources/graphics-layout/fragment.txt" ] && grep -q "^graphics_layout_sha256 " "$B1/Contents/Resources/nvgmetal-install.txt"'

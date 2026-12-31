@@ -11,6 +11,7 @@
 #                            terminal: XNVG_ACEPTO=si). HiDPI no está testeado y va apagado: XNVG_HIDPI=si
 #   xnvg cuda [quitar]       repite solo la parte de CUDA si no quedó, o la quita de la vista de los programas (con tu usuario: pide
 #                            la contraseña para los enlaces de /usr/local)
+#   sudo xnvg limpiar [--lista]  borra (o solo lista) las copias de instalaciones antiguas; instalar ya lo hace
 #   xnvg licencias           enseña las licencias de NVIDIA que se aceptan al instalar
 #   sudo xnvg comprobar      dice si este equipo se admite (macOS, GPU, USB de OpenCore) sin instalar nada; con el
 #                            driver ya cargado pasa además la prueba corta
@@ -168,6 +169,27 @@ PL
 guardia_quitar() {
   rm -f /Library/LaunchDaemons/org.theformidable.xnu-nvg.bootguard.plist "$S/bootguard/restore.sh"
   nvram -d xnvg-starts 2>/dev/null; nvram -d xnvg-ws-loop 2>/dev/null; true
+}
+sobrantes() { # what older installs left behind and neither the installed version nor "volver" needs, one path a line
+  [ -f "$ST" ] || return 0
+  local d bk ref p ultimo
+  d=$(sed -n 's/^dir=//p' "$ST"); bk=$(sed -n 's/^usbbak=//p' "$ST"); [ -d "$d" ] || return 0
+  ref=$(printf '%s\n%s\n%s\n' "$d" "$bk" "$X"; cat "$d/vuelta-atras.txt" 2>/dev/null)
+  ultimo=$(cat "$S/nvgmetal-backups/LAST" 2>/dev/null)
+  for p in "$S"/tandas/* "$S"/paquete/* "$S"/nvgmetal-backups/20*Z* "$S"/nvggl-previo-* "$S"/vtplugin-20* "$S"/usb-previo-*; do
+    [ -d "$p" ] && [ ! -L "$p" ] || continue
+    [ "$p" != "$ultimo" ] || continue
+    case "$ref" in *"$p/"*|*"$p\""*|*"$p'"*) continue ;; esac
+    printf '%s\n' "$ref" | grep -qxF -- "$p" && continue
+    case "$X/" in "$p"/*) continue ;; esac
+    echo "$p"
+  done
+}
+limpiar() { # [--lista]
+  local l p; l=$(sobrantes)
+  [ -n "$l" ] || { echo "No hay copias antiguas que borrar."; return 0; }
+  if [ "${1:-}" = --lista ]; then printf '%s\n' "$l" | while IFS= read -r p; do du -sh "$p" 2>/dev/null || echo "? $p"; done; return 0; fi
+  printf '%s\n' "$l" | while IFS= read -r p; do rm -rf "$p" && echo "borrada copia antigua: $p"; done
 }
 compatible() { # [usb]: every reason why this Mac is not supported, one line each; "usb" also checks the OpenCore stick
   local bad=0 g n b PB=${XNVG_PLISTBUDDY:-/usr/libexec/PlistBuddy}
@@ -333,7 +355,7 @@ instalar() {
   if [ -f "$d/NVIDIA.sha256" ]; then   # published package: NVIDIA's files come from NVIDIA, before anything changes
     local w; w=$S/tandas/$(basename "$d")-$(cat "$d/VERSION" 2>/dev/null || echo local)
     local va=; [ -f "$w/vuelta-atras.txt" ] && va=$(cat "$w/vuelta-atras.txt")   # an unfinished install's way back
-    rm -rf "$w"; mkdir -p "$S/tandas"; cp -Rp "$d" "$w" || die "no pude copiar el paquete a $w"
+    rm -rf "$w"; mkdir -p "$S/tandas"; { cp -cRp "$d" "$w" 2>/dev/null || { rm -rf "$w"; cp -Rp "$d" "$w"; }; } || die "no pude copiar el paquete a $w"   # APFS clone: no extra disk
     [ -z "$va" ] || printf '%s\n' "$va" > "$w/vuelta-atras.txt"
     "$X/tools/nvidia.sh" poner "$w" || die "no pude preparar los archivos de NVIDIA; no se ha cambiado nada del sistema"
     [ "$(cat "$w/FIRMA" 2>/dev/null)" != local ] || "$X/tools/firmar.sh" "$w" || die "no pude firmar para AMFI; no se ha cambiado nada del sistema"
@@ -404,6 +426,7 @@ instalar() {
   [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo \"$0\" volver"
   grep -v '^estado=' "$ST" > "$ST.tmp"; mv "$ST.tmp" "$ST"
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
+  limpiar   # only now that the install went through
   # on by default, validated by hand (from the next login). The recovery after a GPU fault is NVGMetal's own default
   if [ -d "$d/nmhda" ]; then bash "$X/tools/install/nvg-audio.sh" install || aviso "audio HDMI: no quedó (lo demás sí)"; else bash "$X/tools/install/nvg-audio.sh" remove >/dev/null 2>&1 || true; fi
   CU=$(persona); [ "$CU" = root ] || webkit_apagar
@@ -537,6 +560,7 @@ case "${1:-estado}" in
   ajustes) shift; ajustes "$@" ;;
   cuda) if [ "${2:-}" = quitar ]; then cuda_fuera quitar; else cuda; fi || exit 1 ;;
   licencias) licencias ;;
+  limpiar) [ "${2:-}" = --lista ] || root limpiar; limpiar "${2:-}" ;;
   crear-apps) crear_apps || exit 1 ;;   # also run by paquete.sh, to check that the apps compile
   app) desde_app "${2:?volver o quitar}" || exit 1 ;;
   ayuda|-h|--help) ayuda ;;

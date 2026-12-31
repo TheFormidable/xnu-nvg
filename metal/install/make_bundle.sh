@@ -81,6 +81,9 @@ if [ -n "${NVG_VENDOR_LIKE:-}" ]; then
     [ -f "$NVG_VENDOR_LIKE/$f" ] || { rm -f "$f"; echo "NVGMETAL_PACK LEFT_OUT ${f#./}"; }
   done)
 fi
+# never used on macOS: NVIDIA's 32-bit libraries (nothing 32-bit runs) and a second copy of the GSP firmware (the RM
+# loads the one the installer puts in /Library/Application Support/xnu-nvg/firmware, from the package's firmware/)
+rm -rf "$DST/Contents/vendor-local/$drv/32" "$DST/Contents/vendor-local/$drv/firmware"
 # what was packed, for whoever reads an installed bundle later
 {
   echo "NVGMetal.bundle packed $(date -u +%Y-%m-%dT%H:%M:%SZ)"

@@ -63,6 +63,14 @@ out=$(ACEPTO= cu </dev/null); chk "licencias: sin aceptar no se baja nada" "Falt
 # the double-click apps: a failed order must not end as a success
 if "$(cd "$(dirname "$0")/.." && pwd)/xnvg" app orden-que-no-existe >/dev/null 2>&1; then echo "FAIL app: un fallo sale como éxito"; fail=1; else echo "PASS app: el fallo se ve"; fi
 
+# old copies: only what neither the installed version nor "volver" needs
+Z=$T/lim; for x in tandas/vieja tandas/actual paquete/cand13 paquete/cand14 nvgmetal-backups/20260101T000000Z nvgmetal-backups/20260102T000000Z nvgmetal-backups/20260103T000000Z nvggl-previo-1 nvggl-previo-2 usb-previo-1 usb-previo-2 firmware descargas; do mkdir -p "$Z/$x"; done
+printf 'dir=%s\nusbbak=%s\n' "$Z/tandas/actual" "$Z/usb-previo-2" > "$Z/instalado.txt"
+printf '%s\n%s\n' "$Z/nvgmetal-backups/20260102T000000Z/restore.sh" "sudo \"$Z/nvggl-previo-2/restore.sh\"" > "$Z/tandas/actual/vuelta-atras.txt"
+echo "$Z/nvgmetal-backups/20260103T000000Z" > "$Z/nvgmetal-backups/LAST"
+out=$(S=$Z ST=$Z/instalado.txt X=$Z/paquete/cand14 bash -c 'eval "$(sed -n "/^sobrantes() {/,/^}/p" "$0")"; sobrantes' "$X/tools/xnvg" | sed "s#^$Z/##" | tr '\n' ' ')
+chk "limpieza: solo lo que sobra" "^tandas/vieja paquete/cand13 nvgmetal-backups/20260101T000000Z nvggl-previo-1 usb-previo-1 $"
+
 L=$(mktemp -d); mkdir -p "$L/bin"; ln -s "$(cd "$(dirname "$0")/.." && pwd)/xnvg" "$L/bin/xnvg"
 if bash -x "$L/bin/xnvg" ayuda 2>&1 | grep -q "^+* *X=$(cd "$(dirname "$0")/../.." && pwd)$"; then echo "PASS el enlace /usr/local/bin/xnvg halla su paquete"; else echo "TEST_XNVG FAIL enlace"; exit 1; fi
 rm -rf "$L"
