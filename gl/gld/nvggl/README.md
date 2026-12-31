@@ -26,3 +26,9 @@ Undo by hand: `sudo gl/gld/nvggl/build/nvggl_publish apple` (and `sudo gl/gld/nv
 
 `build/extra_probe build/libnvggl_nv.dylib` checks, without installing, the entry points macOS does not export
 (`nvggl_extra.h`; `NVGGL_EXTRA=0` turns them off).
+
+## Vsync en pantallas de más de 60 Hz
+
+macOS predice los vblanks de las ventanas OpenGL a 1/60 s, también en una pantalla de 99,65 Hz, y con vsync solo se ve
+uno de cada dos cuadros. `nvggl_vsync.c` hace que la espera use el periodo real de la pantalla (Apple y NVIDIA).
+`NVGGL_VSYNC=0` deja la espera de AppKit. Medida: `tools/pantalla/ritmo.m`.

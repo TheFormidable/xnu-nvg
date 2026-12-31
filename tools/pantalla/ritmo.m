@@ -216,6 +216,14 @@ int main(int argc, char **argv)
             CGLGetParameter(CGLGetCurrentContext(), kCGLCPSwapInterval, &si);
             printf("renderer \"%s\" swap_interval=%d\n", (const char *) glGetString(GL_RENDERER), si);
         }
+        const char *fix = getenv("RITMO_FIX");   /* libnvggl_nv.dylib recién compilada: su arreglo del vsync, sin instalar */
+        if (gl && fix) {
+            void *h = dlopen(fix, RTLD_NOW);
+            void (*arreglo)(void) = h ? (void (*)(void)) dlsym(h, "nvggl_vsync_install") : NULL;
+            if (arreglo)
+                arreglo();
+            printf("RITMO_FIX %s\n", arreglo ? "puesto" : "NO cargado");
+        }
         CVDisplayLinkRef dl = NULL;
         if (gl && getenv("RITMO_VBL")) {
             q_unc = (size_t (*)(void *, int, int)) dlsym(RTLD_DEFAULT, "CAImageQueueGetUnconsumedImageCount");

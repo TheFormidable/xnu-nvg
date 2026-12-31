@@ -38,8 +38,8 @@ nm -gU "$B/Contents/MacOS/NVGGL" | awk '{print $3}' | sort | diff - "$O/gen/appl
   || fail "NVGGL does not export exactly Apple's symbols"
 clang $CF -dynamiclib -install_name @rpath/libnvggl_nv.dylib -I "$O/gen" -I "$H" -I "$X/include" -I "$X/gl/egl" -I "$VK" \
   -I "$X/kernel/accel/include" "-DNVG_DEFAULT_DRIVER_VERSION=\"${NVG_DRIVER_VERSION:-620.85.02}\"" \
-  "$H/nvggl_nvidia.c" "$H/nvggl_extra.S" "$X/gl/egl/nvg_egl.c" "$X/native/inproc/nvg_ngi.c" -framework CoreFoundation -framework OpenGL -framework IOSurface \
-  -framework IOKit -lobjc \
+  "$H/nvggl_nvidia.c" "$H/nvggl_extra.S" "$H/nvggl_vsync.c" "$X/gl/egl/nvg_egl.c" "$X/native/inproc/nvg_ngi.c" -framework CoreFoundation -framework OpenGL -framework IOSurface \
+  -framework IOKit -framework CoreGraphics -lobjc \
   -o "$O/libnvggl_nv.dylib" || fail "libnvggl_nv.dylib"
 [ "$(nm -gU "$O/libnvggl_nv.dylib" | awk '{print $3}' | grep -c '^_nvggl_nv_')" = 3 ] || fail "libnvggl_nv.dylib exports"
 codesign -s - --force "$O/libnvggl_nv.dylib" > /dev/null

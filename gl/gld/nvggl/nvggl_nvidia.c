@@ -63,6 +63,7 @@ static void w_swap(GLIContext ctx);
 #include "nvggl_ext_cmds.inc"
 #include "nvggl_ext.h"
 #include "nvggl_extra.h"
+#include "nvggl_vsync.h"
 
 #define EXPORT __attribute__((visibility("default")))
 #define NVGGL_MAX_CTX 4096   /* GL contexts at once in one process: no cap of our own; loops stop at g_nctx */
@@ -1328,6 +1329,7 @@ static const struct { const char *sym; void *to; void **orig; } g_rebinds[] = {
 static void rebind_image(const struct mach_header *mh, intptr_t slide)
 {
     nsgl_swizzle();   /* AppKit may load after us */
+    nvggl_vsync_install();
     const struct mach_header_64 *h = (const struct mach_header_64 *) mh;
     Dl_info self;
     if (h->magic != MH_MAGIC_64 || (h->flags & 0x80000000u /* MH_DYLIB_IN_CACHE */) ||

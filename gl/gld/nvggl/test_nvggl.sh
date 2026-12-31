@@ -35,5 +35,7 @@ has '^NVGGL calls:.* gldCreateContext=8001 .*gldFlushContext=20 '
 if grep -qE '^#17 gldFlushContext' "$LOG"; then echo "FAIL log: more than 16 calls logged"; fails=$((fails + 1)); else echo "ok   log: 16 calls per entry point"; fi
 $CC $W -I "$H" "$H/test/extra_test.c" "$H/nvggl_extra.S" -o "$O/extra_test"
 "$O/extra_test" || fails=$((fails + 1))
+$CC $W "$H/test/vsync_test.c" -o "$O/vsync_test"
+"$O/vsync_test" || fails=$((fails + 1))
 echo "test_nvggl: $fails fallos"
 [ "$fails" = 0 ]
