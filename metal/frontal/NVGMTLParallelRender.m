@@ -2,14 +2,15 @@
 /* NVGMetal frontal, package "Angry Birds" (the Metal methods Angry Birds Reloaded calls that NVGMetal lacked): the
  * parallel render encoder (MTLParallelRenderCommandEncoder). Unity records one pass on several threads with it.
  *
- * nvg-core records a render pass into one nvg_cmd from one thread (nvg_render). So each sub-encoder that
- * -renderCommandEncoder hands out records its calls (NSInvocation, arguments retained, the arrays and bytes its pointers
- * name copied at the call, as Metal lets the app reuse them as soon as the call returns), on whatever thread the app
- * uses, without locks between sub-encoders. -endEncoding of the parallel encoder replays them into the one real render
- * encoder it began with the pass descriptor, in the order the sub-encoders were created (Metal's execution order),
- * each from Metal's default state (nvg_render_reset_state). One pass, the same load, store and resolve actions as a
- * serial encoder with the same draws; the draws run on the GPU exactly as recorded. What is not parallel is the
- * recording into Vulkan: it happens on the thread that ends the parallel encoder.
+ * nvg-core records a render pass into one nvg_cmd from one thread at a time (nvg_render), in Metal's execution order:
+ * the order the sub-encoders were created. The head sub-encoder (the first one not yet ended) sends its calls straight
+ * to the one real render encoder begun with the pass descriptor (-forwardingTargetForSelector:, no NSInvocation): an app
+ * that fills its sub-encoders one after the other (No Man's Sky, 31-dic: 22 % of the main thread went to recording
+ * NSInvocations) pays a plain message send. A sub-encoder used before its turn records its calls (NSInvocation,
+ * arguments retained, the arrays and bytes its pointers name copied at the call, as Metal lets the app reuse them as
+ * soon as the call returns), on whatever thread the app uses; they are replayed into the real encoder when every
+ * sub-encoder before it has ended, and from then on it is the head. Each sub-encoder starts from Metal's default state
+ * (nvg_render_reset_state). One pass, the same load, store and resolve actions as a serial encoder with the same draws.
  *
  * Refused with a reason (the command buffer ends in error, as for any refusal of the render encoder):
  *  - a call through a pointer the copy table below does not describe (the pointed-at data could not be kept), and a
@@ -19,6 +20,8 @@
  * A selector the render encoder does not have raises, as on the render encoder itself. */
 #import "NVGMTLRender.h"
 #import <objc/runtime.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include "nvg_render.h"
 
 @class NVGMTLParallelRenderCommandEncoder;
@@ -106,16 +109,22 @@ static const char *arg_type(NSMethodSignature *sig, NSUInteger i)
 static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '['; }
 
 /* ==== the parallel encoder ============================================================================================ */
+@class NVGMTLRenderSubEncoder;
 @interface NVGMTLParallelRenderCommandEncoder : NSObject <MTLParallelRenderCommandEncoder>
 - (instancetype)initWithCommandBuffer:(NVGMTLCommandBuffer *)cb encoder:(NVGMTLRenderCommandEncoder *)real;
 - (void)subFail:(NSString *)why;
+- (void)subEnded:(NVGMTLRenderSubEncoder *)sub;
+- (pthread_mutex_t *)nvgLock;
+- (NVGMTLRenderCommandEncoder *)nvgReal;
 @end
 
 /* ==== a sub-encoder: records, replays at the parallel encoder's end ================================================== */
 @interface NVGMTLRenderSubEncoder : NSProxy <MTLRenderCommandEncoder>
 - (instancetype)initWithParent:(NVGMTLParallelRenderCommandEncoder *)parent device:(id<MTLDevice>)device index:(NSUInteger)index;
 - (BOOL)nvgEnded;
-- (void)nvgReplayInto:(NVGMTLRenderCommandEncoder *)real;
+- (void)nvgMarkEnded;                                       /* under the parent's lock */
+- (void)nvgReplayInto:(NVGMTLRenderCommandEncoder *)real;   /* under the parent's lock */
+- (void)nvgGoDirect:(NVGMTLRenderCommandEncoder *)real;      /* under the parent's lock: the head from now on */
 @end
 
 @implementation NVGMTLRenderSubEncoder {
@@ -125,7 +134,10 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
     NSMutableArray<NSInvocation *> *_calls;
     NSMutableArray *_kept;          /* the copies the recorded pointers point at, and the objects of copied id arrays */
     NSString *_label;
-    BOOL _ended;
+    _Atomic(BOOL) _ended;
+    /* the head: calls go straight to the real encoder. Not retained: the parallel encoder holds the real one and clears
+     * this (nvgMarkEnded, under its lock) before it lets the real encoder go */
+    _Atomic(void *) _direct;
 }
 @synthesize label = _label;
 - (instancetype)initWithParent:(NVGMTLParallelRenderCommandEncoder *)parent device:(id<MTLDevice>)device index:(NSUInteger)index
@@ -137,8 +149,28 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
 }
 - (id<MTLDevice>)device { return _device; }
 - (id<MTLCommandBuffer>)commandBuffer { return [(id)_parent commandBuffer]; }   /* C-120: the parallel encoder's */
-- (BOOL)nvgEnded { return _ended; }
-- (void)endEncoding { _ended = YES; }
+- (BOOL)nvgEnded { return atomic_load(&_ended); }
+- (void)endEncoding
+{
+    NVGMTLParallelRenderCommandEncoder *p = _parent;
+    if (p) [p subEnded:self]; else atomic_store(&_ended, YES);
+}
+- (void)nvgMarkEnded
+{
+    atomic_store(&_ended, YES);
+    atomic_store(&_direct, (void *)NULL);
+}
+- (void)nvgGoDirect:(NVGMTLRenderCommandEncoder *)real
+{
+    if (!atomic_load(&_ended)) atomic_store(&_direct, (__bridge void *)real);
+}
+
+/* the head's fast path: the runtime sends the call to the real encoder itself, before any NSInvocation is made */
+- (id)forwardingTargetForSelector:(SEL)sel
+{
+    (void)sel;
+    return (__bridge id)atomic_load(&_direct);
+}
 
 /* NSProxy forwards everything: these say what the sub-encoder is (a render encoder's interface, not its class) */
 - (BOOL)respondsToSelector:(SEL)sel
@@ -163,9 +195,22 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
 
 - (void)forwardInvocation:(NSInvocation *)inv
 {
+    NVGMTLParallelRenderCommandEncoder *parent = _parent;
+    if (!parent) return;
+    pthread_mutex_t *mu = [parent nvgLock];
+    pthread_mutex_lock(mu);
+    [self recordLocked:inv parent:parent];
+    pthread_mutex_unlock(mu);
+}
+- (void)recordLocked:(NSInvocation *)inv parent:(NVGMTLParallelRenderCommandEncoder *)parent
+{
+    /* became the head between -forwardingTargetForSelector: and here: everything before it is in the real encoder */
+    void *d = atomic_load(&_direct);
+    if (d) { [inv invokeWithTarget:(__bridge id)d]; return; }
+    (void)parent;
     NSMethodSignature *sig = inv.methodSignature;
     NSString *name = NSStringFromSelector(inv.selector);
-    if (_ended) { [self fail:[NSString stringWithFormat:@"%@ after its endEncoding", name]]; return; }
+    if (atomic_load(&_ended)) { [self fail:[NSString stringWithFormat:@"%@ after its endEncoding", name]]; return; }
     if (sig.methodReturnLength && *sig.methodReturnType != 'v') {
         [self fail:[NSString stringWithFormat:@"%@ returns a value, which a recorded call cannot give", name]];
         NSMutableData *zero = [NSMutableData dataWithLength:sig.methodReturnLength];
@@ -213,6 +258,9 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
     NVGMTLCommandBuffer *_cb;
     NVGMTLRenderCommandEncoder *_real;     /* begun with the pass descriptor; nil once ended */
     NSMutableArray<NVGMTLRenderSubEncoder *> *_subs;
+    NSUInteger _head;                      /* the first sub-encoder not ended: everything before it is in _real */
+    pthread_mutex_t _mu;                   /* _subs, _head, _atEnd, the sub-encoders' recordings, the hand-over of _real */
+    NSMutableArray *_atEnd;                /* the pass's own setters, for the real encoder just before its end */
     NSString *_label;
     BOOL _ended;
 }
@@ -222,7 +270,31 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
     if (!(self = [super init])) return nil;
     _cb = cb; _real = real;
     _subs = [NSMutableArray new];
+    _atEnd = [NSMutableArray new];
+    pthread_mutex_init(&_mu, NULL);
     return self;
+}
+- (void)dealloc { pthread_mutex_destroy(&_mu); }
+- (pthread_mutex_t *)nvgLock { return &_mu; }
+- (NVGMTLRenderCommandEncoder *)nvgReal { return _real; }
+/* under _mu: move the head past every ended sub-encoder, replaying what each recorded, and hand the real encoder to
+ * the first one still open */
+- (void)advanceLocked
+{
+    while (_real && _head < _subs.count) {
+        NVGMTLRenderSubEncoder *s = _subs[_head];
+        if (_head) [_real nvgResetState];   /* each sub-encoder starts from Metal's defaults */
+        [s nvgReplayInto:_real];
+        if (![s nvgEnded]) { [s nvgGoDirect:_real]; return; }
+        _head++;
+    }
+}
+- (void)subEnded:(NVGMTLRenderSubEncoder *)sub
+{
+    pthread_mutex_lock(&_mu);
+    [sub nvgMarkEnded];
+    if (_head < _subs.count && _subs[_head] == sub) { _head++; [self advanceLocked]; }
+    pthread_mutex_unlock(&_mu);
 }
 - (id<MTLDevice>)device { return _cb.device; }
 - (id<MTLCommandBuffer>)commandBuffer { return _cb; }   /* C-120 */
@@ -234,47 +306,54 @@ static BOOL is_pointer(const char *t) { return *t == '^' || *t == '*' || *t == '
 }
 - (id<MTLRenderCommandEncoder>)renderCommandEncoder
 {
-    @synchronized(self) {
-        if (_ended) {
-            NVGMTLLog("parallel render encoder: renderCommandEncoder after endEncoding");
-            [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"parallel render encoder: a sub-encoder asked for after endEncoding")];
-            return nil;
-        }
-        NVGMTLRenderSubEncoder *s = [[NVGMTLRenderSubEncoder alloc] initWithParent:self device:_cb.device index:_subs.count];
-        [_subs addObject:s];
-        return s;
+    pthread_mutex_lock(&_mu);
+    if (_ended) {
+        pthread_mutex_unlock(&_mu);
+        NVGMTLLog("parallel render encoder: renderCommandEncoder after endEncoding");
+        [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"parallel render encoder: a sub-encoder asked for after endEncoding")];
+        return nil;
     }
+    NVGMTLRenderSubEncoder *s = [[NVGMTLRenderSubEncoder alloc] initWithParent:self device:_cb.device index:_subs.count];
+    [_subs addObject:s];
+    if (_head == _subs.count - 1) [self advanceLocked];   /* every one before it has ended: it is the head */
+    pthread_mutex_unlock(&_mu);
+    return s;
 }
-/* store actions of the pass (Unknown at the descriptor): the real encoder keeps them until its end */
-- (void)setColorStoreAction:(MTLStoreAction)a atIndex:(NSUInteger)i { @synchronized(self) { [_real setColorStoreAction:a atIndex:i]; } }
-- (void)setDepthStoreAction:(MTLStoreAction)a { @synchronized(self) { [_real setDepthStoreAction:a]; } }
-- (void)setStencilStoreAction:(MTLStoreAction)a { @synchronized(self) { [_real setStencilStoreAction:a]; } }
-- (void)setColorStoreActionOptions:(MTLStoreActionOptions)o atIndex:(NSUInteger)i { @synchronized(self) { [_real setColorStoreActionOptions:o atIndex:i]; } }
-- (void)setDepthStoreActionOptions:(MTLStoreActionOptions)o { @synchronized(self) { [_real setDepthStoreActionOptions:o]; } }
-- (void)setStencilStoreActionOptions:(MTLStoreActionOptions)o { @synchronized(self) { [_real setStencilStoreActionOptions:o]; } }
-- (void)insertDebugSignpost:(NSString *)s { @synchronized(self) { [_real insertDebugSignpost:s]; } }
+/* store actions of the pass (Unknown at the descriptor): kept here and given to the real encoder at the end, so they
+ * never race the head sub-encoder, which uses the real encoder without the lock */
+- (void)later:(void (^)(NVGMTLRenderCommandEncoder *))b
+{
+    pthread_mutex_lock(&_mu);
+    if (!_ended) [_atEnd addObject:[b copy]];
+    pthread_mutex_unlock(&_mu);
+}
+- (void)setColorStoreAction:(MTLStoreAction)a atIndex:(NSUInteger)i { [self later:^(NVGMTLRenderCommandEncoder *r) { [r setColorStoreAction:a atIndex:i]; }]; }
+- (void)setDepthStoreAction:(MTLStoreAction)a { [self later:^(NVGMTLRenderCommandEncoder *r) { [r setDepthStoreAction:a]; }]; }
+- (void)setStencilStoreAction:(MTLStoreAction)a { [self later:^(NVGMTLRenderCommandEncoder *r) { [r setStencilStoreAction:a]; }]; }
+- (void)setColorStoreActionOptions:(MTLStoreActionOptions)o atIndex:(NSUInteger)i { [self later:^(NVGMTLRenderCommandEncoder *r) { [r setColorStoreActionOptions:o atIndex:i]; }]; }
+- (void)setDepthStoreActionOptions:(MTLStoreActionOptions)o { [self later:^(NVGMTLRenderCommandEncoder *r) { [r setDepthStoreActionOptions:o]; }]; }
+- (void)setStencilStoreActionOptions:(MTLStoreActionOptions)o { [self later:^(NVGMTLRenderCommandEncoder *r) { [r setStencilStoreActionOptions:o]; }]; }
+- (void)insertDebugSignpost:(NSString *)s { [self later:^(NVGMTLRenderCommandEncoder *r) { [r insertDebugSignpost:s]; }]; }
 - (void)pushDebugGroup:(NSString *)s { (void)s; }
 - (void)popDebugGroup {}
 - (void)endEncoding
 {
-    NSArray<NVGMTLRenderSubEncoder *> *subs;
-    NVGMTLRenderCommandEncoder *real;
-    @synchronized(self) {
-        if (_ended) { NVGMTLLog("parallel render encoder: endEncoding twice"); return; }
-        _ended = YES;
-        subs = _subs; _subs = nil;
-        real = _real; _real = nil;
-    }
-    for (NVGMTLRenderSubEncoder *s in subs)
-        if (![s nvgEnded]) {
-            NVGMTLLog("parallel render encoder: endEncoding with a sub-encoder still open");
-            [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"parallel render encoder: endEncoding with a sub-encoder still open")];
-            break;
-        }
-    NSUInteger i = 0;
-    for (NVGMTLRenderSubEncoder *s in subs) {
-        if (i++) [real nvgResetState];   /* each sub-encoder starts from Metal's defaults */
-        [s nvgReplayInto:real];
+    pthread_mutex_lock(&_mu);
+    if (_ended) { pthread_mutex_unlock(&_mu); NVGMTLLog("parallel render encoder: endEncoding twice"); return; }
+    _ended = YES;
+    BOOL open = NO;
+    for (NVGMTLRenderSubEncoder *s in _subs) open |= ![s nvgEnded];
+    /* a sub-encoder still open is an app error: what it recorded still goes in, in order, and the buffer fails */
+    for (NVGMTLRenderSubEncoder *s in _subs) [s nvgMarkEnded];
+    [self advanceLocked];
+    NVGMTLRenderCommandEncoder *real = _real;
+    NSArray *atEnd = _atEnd;
+    _real = nil; _subs = nil; _atEnd = nil;
+    pthread_mutex_unlock(&_mu);
+    for (void (^b)(NVGMTLRenderCommandEncoder *) in atEnd) b(real);
+    if (open) {
+        NVGMTLLog("parallel render encoder: endEncoding with a sub-encoder still open");
+        [_cb failEncoding:NVGMTLError(MTLCommandBufferErrorNotPermitted, @"parallel render encoder: endEncoding with a sub-encoder still open")];
     }
     [real endEncoding];
 }
