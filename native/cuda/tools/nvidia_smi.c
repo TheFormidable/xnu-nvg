@@ -451,7 +451,7 @@ int main(int argc, char **argv)
     if ((gpu || apps) && !csv) return printf("\"--format=csv\" has to go with a query.\n"), USAGE;
     if (file && !freopen(file, "w", stdout)) return fprintf(stderr, "nvidia-smi: cannot write to %s\n", file), USAGE;
     int rc = nvmlInit_v2();
-    if (rc == NO_DRIVER) return printf("NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.\n\n"), rc;
+    if (rc == NO_DRIVER) return printf("NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.\n%s\n\n", nvmlErrorString(rc)), rc;
     if (rc) return printf("Failed to initialize NVML: %s\n", nvmlErrorString(rc)), rc;
     if (what == VERSION) {
         char driver[96], nvml[96], cuda[96]; versions(driver, nvml, cuda, sizeof driver);

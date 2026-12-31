@@ -292,7 +292,7 @@ printf '#!/bin/sh\necho "ar $*" >> "%s/tools"\n' "$T" > "$T/bin/ar"; chmod +x "$
 NV -lib k.cu j.cpp z.o -o libk.a
 t "-lib compiles what needs it and makes a library of all" eval '[ "$(grep -c -- "-c [kj]\.c" "$T/runs")" = 2 ] && grep -q "^ar rcs libk.a .*k.o .*j.o z.o$" "$T/tools"'
 FAKE_FAIL=1 NV -lib k.cu -o libk.a
-t "and not when a file does not compile" eval '[ "$rc" != 0 ] && no grep -q "^ar" "$T/tools"'
+t "and not when a file does not compile" eval '[ "$rc" != 0 ] && no grep -qs "^ar" "$T/tools"'
 rm -f "$T/bin/ar"
 
 run "$D" -x cuda -c k.cu -o k.o -Werror all-warnings

@@ -71,7 +71,15 @@ else "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -shared -fPIC test_cuda_fake_
 cp "$O/$lib" "$T/$lib"
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror test_cuda_dylib.c -L"$T" -lcuda "$T/$rt" "${rpath[@]}" -o "$T/test_cuda_dylib"
 NVG_CUDA_RUNTIME="$T/$rt" "$T/test_cuda_dylib"
-NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>/dev/null
+# reached through a link in another folder, as the system's are (/usr/local/lib): the runtime is next to the library itself
+mkdir "$T/system"; ln -s "../$lib" "$T/system/$lib"
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror test_cuda_dylib.c "$T/system/$lib" "$T/$rt" -Wl,-rpath,"$T/system" "${rpath[@]}" -o "$T/test_cuda_link"
+"$T/test_cuda_link"
+# with no runtime the program's own output stays its own, and the reason is there for who asks for it
+NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2> "$T/err"; [ ! -s "$T/err" ] || { cat "$T/err"; echo "CUDA_DYLIB FAIL: it writes on the program's stderr"; exit 1; }
+NVG_STDERR=1 NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>&1 >/dev/null | grep -q 'not available.*/absent' || { echo "CUDA_DYLIB FAIL: NVG_STDERR=1 does not say why"; exit 1; }
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror test_cuda_absent.c $([ $fmt = macho ] || echo -ldl) -o "$T/test_cuda_absent"
+NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_absent" "$O" ".${lib##*.}"
 # the tree's programs: the CUDA compiler driver (bin/nvg-cuda-clang++, bin/nvcc) and what it hands to clang, and the small ones
 for p in cuda_driver ptxas fatbin_segment nvidia_smi; do bash tools/test_$p.sh; done
 # the GPU check (run by hand or by tools/tanda with Isaac's OK): a native program that only links libcuda.dylib

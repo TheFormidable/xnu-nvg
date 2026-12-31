@@ -6,18 +6,25 @@
  * trampoline (nvg_cuda_stubs.S, generated from the vendor library's export list) that jumps to the vendor function of
  * the same name, resolved here on first use. Nothing of CUDA is implemented or answered here.
  *
- * The runtime is looked for, in this order: NVG_CUDA_RUNTIME (a path to libnvg_vulkan.dylib), next to this library,
- * and the installed one. When it cannot be loaded, or the vendor library is refused, every function returns
- * CUDA_ERROR_NO_DEVICE (100) and the reason is written once to stderr: there is no device a program could use. */
+ * The runtime is looked for, in this order: NVG_CUDA_RUNTIME (a path to libnvg_vulkan.dylib), next to this library
+ * (the file itself, whatever link it was reached through), and the installed one. When it cannot be loaded, or the
+ * vendor library is refused, there is no device a program could use: every function returns its library's error for
+ * that (CUDA_ERROR_NO_DEVICE, 100, for CUDA's), the ones that turn an error into text give the reason, and the reason
+ * goes to the system's log. */
 #ifndef __APPLE__
 #define _GNU_SOURCE   /* dladdr on the Linux test build */
 #endif
 #include <dlfcn.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "nvg_cuda_names.h"
+#include "../nvg_stderr.h"
+#ifdef __APPLE__
+#include "../../include/nvg_log.h"
+#endif
 
 #define HIDDEN __attribute__((visibility("hidden")))
 #ifdef __APPLE__
@@ -37,18 +44,39 @@ static void *g_guest;                                  /* the vendor library's h
 static void *(*g_dlsym)(void *, const char *);
 static char g_why[512];
 
-static int no_device(void) { return 100; }             /* CUDA_ERROR_NO_DEVICE, cudaErrorNoDevice */
+static const char *text(void)                          /* why, for the functions that return or write a text */
+{
+    static char t[sizeof g_why + 64];
+    snprintf(t, sizeof t, "NVIDIA's driver is not available to this program: %s", g_why[0] ? g_why : "it has no such function");
+    return t;
+}
+static int no_device(void) { return 100; }             /* CUDA_ERROR_NO_DEVICE, cudaErrorNoDevice; an error in cuBLAS and the rest too */
+static int no_driver(void) { return 9; }               /* NVML_ERROR_DRIVER_NOT_LOADED */
+static int no_npp(void) { return -2; }                 /* NPP_ERROR: NPP's positive codes are warnings */
 static int no_video_api(void) { return 1; }            /* NV_ENC_ERR_NO_ENCODE_DEVICE, NV_OF_ERR_OF_NOT_AVAILABLE */
 static int no_cl_platform(void) { return -1001; }      /* CL_PLATFORM_NOT_FOUND_KHR */
-static void *no_cl_object(void) { return NULL; }       /* OpenCL calls that return a handle or a pointer */
-static const char *no_device_text(void) { return "CUDA is not available on this system (see stderr)"; }   /* the functions that return text */
+static void *nothing(void) { return NULL; }            /* the calls that return a handle or a pointer */
+static int writes_text(int error, const char **out) { (void)error; if (out) *out = text(); return 0; }   /* cuGetErrorString and the like */
+static int starts(const char *n, const char *with) { return !strncmp(n, with, strlen(with)); }
+static void *unavailable(const char *n)
+{
+    if (starts(n, "cuGetError") || starts(n, "cuptiGetResultString") || starts(n, "cuptiGetErrorMessage")) return (void *)writes_text;
+    if (strstr(n, "ErrorName") || strstr(n, "ErrorString") || strstr(n, "StatusName") || strstr(n, "StatusString")) return (void *)text;
+    if (starts(n, "nvml")) return (void *)no_driver;
+    if (starts(n, "npp")) return strstr(n, "Malloc") || starts(n, "nppGetLibVersion") || starts(n, "nppGetGpuName") ? (void *)nothing : (void *)no_npp;
+    if (starts(n, "fftw")) return (void *)nothing;
+    if (starts(n, "NvEncodeAPI") || starts(n, "NvOF")) return (void *)no_video_api;
+    if (starts(n, "cl") && n[2] >= 'A' && n[2] <= 'Z')   /* cuda* names have a lower case letter there */
+        return starts(n, "clCreate") || starts(n, "clEnqueueMap") || starts(n, "clSVMAlloc") || strstr(n, "ExtensionFunctionAddress") ? (void *)nothing : (void *)no_cl_platform;
+    return (void *)no_device;
+}
 
 static void *open_runtime(char *tried, size_t cap)
 {
-    char near[1024] = ""; Dl_info info; const char *e = getenv("NVG_CUDA_RUNTIME");
-    if (dladdr((const void *)open_runtime, &info) && info.dli_fname) {
-        const char *s = strrchr(info.dli_fname, '/');
-        if (s && (size_t)(s - info.dli_fname) + sizeof "/" RUNTIME_NAME <= sizeof near) snprintf(near, sizeof near, "%.*s/%s", (int)(s - info.dli_fname), info.dli_fname, RUNTIME_NAME);
+    char near[PATH_MAX] = "", self[PATH_MAX]; Dl_info info; const char *e = getenv("NVG_CUDA_RUNTIME");
+    if (dladdr((const void *)open_runtime, &info) && info.dli_fname && realpath(info.dli_fname, self)) {
+        const char *s = strrchr(self, '/');
+        if (s && (size_t)(s - self) + sizeof "/" RUNTIME_NAME <= sizeof near) snprintf(near, sizeof near, "%.*s/%s", (int)(s - self), self, RUNTIME_NAME);
     }
     const char *cand[3] = { e && *e ? e : NULL, near[0] ? near : NULL, RUNTIME_INSTALLED };
     for (int i = 0; i < 3; i++) {
@@ -78,7 +106,11 @@ static void start(void)
         snprintf(g_why, sizeof g_why, "the runtime refused " NVG_GUEST_SONAME ": %s%s%s", a && *a ? a : "no reason given", b && *b ? "; " : "", b && *b ? b : "");
     }
 out:
-    if (!g_guest) fprintf(stderr, NVG_DYLIB_NAME ": CUDA is not available: %s\n", g_why);
+    if (g_guest) return;
+    if (nvg_stderr_on()) fprintf(stderr, NVG_DYLIB_NAME ": %s\n", text());
+#ifdef __APPLE__
+    nvg_log(NVG_DYLIB_NAME ": %s", text());
+#endif
 }
 
 /* Called by a lazy entry with the slot's index; returns where to jump and remembers it in the slot. */
@@ -87,14 +119,7 @@ HIDDEN void *nvg_cuda_resolve(unsigned long idx)
     pthread_once(&g_once, start);
     void *p = NULL;
     if (idx < NVG_CUDA_COUNT && g_guest) p = g_dlsym(g_guest, nvg_cuda_names[idx]);
-    if (!p) {
-        const char *n = idx < NVG_CUDA_COUNT ? nvg_cuda_names[idx] : "";
-        if (!strncmp(n, "NvEncodeAPI", 11) || !strncmp(n, "NvOF", 4)) return (void *)no_video_api;
-        if (!strncmp(n, "cl", 2) && n[2] >= 'A' && n[2] <= 'Z')   /* cuda* names have a lower case letter there */
-            return !strncmp(n, "clCreate", 8) || !strncmp(n, "clEnqueueMap", 12) || !strncmp(n, "clSVMAlloc", 10) ||
-                   strstr(n, "ExtensionFunctionAddress") ? (void *)no_cl_object : (void *)no_cl_platform;
-        return strstr(n, "GetErrorName") || strstr(n, "GetErrorString") ? (void *)no_device_text : (void *)no_device;
-    }                  /* not remembered: nothing else can change, but the slot stays lazy */
+    if (!p) return unavailable(idx < NVG_CUDA_COUNT ? nvg_cuda_names[idx] : "");   /* not remembered: the slot stays lazy */
     __atomic_store_n(&nvg_cuda_slots[idx], p, __ATOMIC_RELEASE);
     return p;
 }

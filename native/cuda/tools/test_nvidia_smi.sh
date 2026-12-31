@@ -16,7 +16,7 @@ static int mode(const char *m) { const char *e = getenv("FAKE_NVML"); return e &
 #define NO(name) int name(void *d, unsigned *v) { (void)d; (void)v; return 3; }
 int nvmlInit_v2(void) { return mode("driver") ? 9 : mode("version") ? 18 : 0; }
 int nvmlShutdown(void) { return 0; }
-const char *nvmlErrorString(int e) { return e == 18 ? "Driver/library version mismatch" : e == 3 ? "Not Supported" : "Unknown Error"; }
+const char *nvmlErrorString(int e) { return e == 18 ? "Driver/library version mismatch" : e == 3 ? "Not Supported" : e == 9 ? "the reason, from the library" : "Unknown Error"; }
 int nvmlSystemGetDriverVersion(char *o, unsigned n) { snprintf(o, n, "620.85.02"); return 0; }
 int nvmlSystemGetNVMLVersion(char *o, unsigned n) { snprintf(o, n, "13.620.85.02"); return 0; }
 int nvmlSystemGetCudaDriverVersion_v2(int *v) { *v = 13040; return 0; }
@@ -144,7 +144,7 @@ smi; t "a name longer than the table's place, and no fan" eval 'has "|   1  NVID
 unset FAKE_NVML
 
 # ---- what it answers when it cannot
-FAKE_NVML=driver smi; t "no driver: what NVIDIA says, and its exit code" eval '[ $rc = 9 ] && has "NVIDIA-SMI has failed because it couldn'"'"'t communicate with the NVIDIA driver."'
+FAKE_NVML=driver smi; t "no driver: what NVIDIA says, why, and its exit code" eval '[ $rc = 9 ] && has "NVIDIA-SMI has failed because it couldn'"'"'t communicate with the NVIDIA driver." && has "the reason, from the library"'
 FAKE_NVML=version smi -L; t "NVML's own reason" eval '[ $rc = 18 ] && has "Failed to initialize NVML: Driver/library version mismatch"'
 FAKE_NVML=none smi; t "no card" eval '[ $rc = 6 ] && has "No devices were found"'
 smi -i 3 --query-gpu=name --format=csv; t "a card that is not there" eval '[ $rc = 6 ] && has "No devices were found"'
