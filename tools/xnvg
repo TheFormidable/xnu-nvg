@@ -417,7 +417,9 @@ instalar() {
     export NVG_K1_DIAG=0
     if [ "${XNVG_DIAG:-}" = 1 ] || grep -qs 'xnvgcrumb=1' "$V_EFI/EFI/OC/config.plist"; then NVG_K1_DIAG=1; fi
     local sinhdr=; [ -n "$con_hdr" ] || sinhdr=1
-    echo "revcpu=0${con_hidpi:+ nvgfbhidpi=1}${sinhdr:+ nvgfbhdr=0}${interno:+ xnvgguard=1}" > "$d/BOOT-WITH"
+    # ipc_control_port_options=0: with SIP lowered (our precondition) Electron apps crash without it (macOS 12.3+)
+    local ipc=1; ! grep -Eqs 'ipc_control_port_options=[1-9]' "$V_EFI/EFI/OC/config.plist" || ipc=   # the user's own value wins
+    echo "revcpu=0${ipc:+ ipc_control_port_options=0}${con_hidpi:+ nvgfbhidpi=1}${sinhdr:+ nvgfbhdr=0}${interno:+ xnvgguard=1}" > "$d/BOOT-WITH"
     if [ -n "$interno" ]; then guardia_poner || { echo "no pude instalar la guardia de arranque"; exit 1; }; fi
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
     if [ -n "$con_hdr" ]; then bash "$X/tools/install/nvg-hdr-override.sh" install || exit 1

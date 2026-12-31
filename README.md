@@ -217,7 +217,7 @@ El script pone Lilu → AMFIAnchor → AnchorInjector, desactiva AMFIPass y quit
 - Estado: `ioreg -rxw0 -c XnuNvgRM | grep xnvg-`.
 - Recogida: `tools/k1_collect.sh 45`.
 
-**Boot-args** (los pone el perfil K1 del USB; con B2, `b2_usb.sh` quita los de AMFI): `-nvkmsnosmooth ipc_control_port_options=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`. Solo `xnvg=1` es imprescindible; los demás son de diagnóstico. Todo lo validado va por defecto:
+**Boot-args** (los pone el perfil K1 del USB; con B2, `b2_usb.sh` quita los de AMFI): `ipc_control_port_options=0 revcpu=0 -v keepsyms=1 debug=0x100 xnvg=1 xnvgcrumb=1`. Para el driver solo `xnvg=1` es imprescindible; `ipc_control_port_options=0` evita que las apps Electron se cierren con SIP apagado (lo pone el instalador); `-v`, `keepsyms`, `debug` y `xnvgcrumb` son de diagnóstico. Todo lo validado va por defecto:
 - BAR1 se coloca por `_CRS` del puente. `xnvgbar1=0x7c00000000` lo fuerza a mano.
 - Van por defecto el sueño y el despertar, el PAT write-combining, el copy engine, la gamma, la lectura de la capacidad HDR del monitor, la rotación y ASPM L1.
 - Con `xnvg=1` se encienden NVGA, NVGAccelerator y NVGFB.
