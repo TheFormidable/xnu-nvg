@@ -9,7 +9,7 @@ set -u
 H=$(cd "$(dirname "$0")" && pwd); X=$H/../../../tools/xnvg-cuda; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fails=0; n=0
 t() { n=$((n + 1)); if "${@:2}"; then :; else fails=$((fails + 1)); echo "FAIL $1"; sed 's/^/     ! /' "$T/err" | cut -c1-300 | head -12; fi; }
-cc() { "$X" c++ "$@" > "$T/out" 2> "$T/err"; rc=$?; }
+cc() { "$X" c++ -arch=sm_90 "$@" > "$T/out" 2> "$T/err"; rc=$?; }   # clusters are sm_90's and later
 printf '%s\n' '#include <cuda_runtime.h>' '__global__ void __cluster_dims__(2, 1, 1) kc(float *p) { p[blockIdx.x] = 1.0f; }' > "$T/k.cu"
 cat > "$T/launch.cu" <<'CU'
 #include <cuda_runtime.h>
