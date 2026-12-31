@@ -370,6 +370,8 @@ Value *Lower::texture(CallInst *ci, StringRef name) {
     TexInfo &t = texOf(arg(0), "texture read", sampledAccess ? name : StringRef());
     // (texture, [read sampler,] coord, [layer,] [offset,] lod, access)
     unsigned at = arg(1)->getType()->isPointerTy() ? 2 : 1;
+    // macOS 26's compiler puts one more i32 before a depth read's coordinate: (texture, sampler, i32, <2 x i32>, ...)
+    if (name.starts_with("air.read_depth_") && !arg(at)->getType()->isVectorTy()) ++at;
     // a cube's: uint2 coord, face; a cube array's: uint2 coord, face, slice. Both read a 2D array of their faces
     // (layer slice * 6 + face), storage or sampled alike
     const bool cubeArr = t.dim == "cubearray", cube = t.dim == "cube" || cubeArr;

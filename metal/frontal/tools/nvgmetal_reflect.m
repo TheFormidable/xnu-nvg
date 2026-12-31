@@ -37,7 +37,9 @@ static NSString *const kSrc = @
     "struct Args { depth2d<float> shadow [[id(0)]]; array<texture2d<half>, 3> tex [[id(1)]]; };\n"
     "kernel void kdepth(depth2d<float> d [[texture(0)]], constant Args &args [[buffer(1)]], constant Inner &u [[buffer(2)]],\n"
     "                   device float *o [[buffer(0)]], uint i [[thread_position_in_grid]])\n"
-    "{ o[i] = d.read(uint2(i, 0)) + args.shadow.read(uint2(0, 0)) + float(args.tex[1].read(uint2(0, 0)).x) + u.v[i % 7]; }\n";
+    "{ o[i] = d.read(uint2(i, 0)) + args.shadow.read(uint2(0, 0)) + float(args.tex[1].read(uint2(0, 0)).x) + u.v[i % 7]; }\n"
+    "kernel void kdread(depth2d<float> d [[texture(0)]], device float *o [[buffer(0)]], uint i [[thread_position_in_grid]])\n"
+    "{ o[i] = d.read(uint2(i % 4, i / 4)); }\n";
 
 int main(int argc, char **argv)
 {
@@ -84,6 +86,27 @@ int main(int argc, char **argv)
         MTLComputePipelineReflection *refl = nil;
         id<MTLComputePipelineState> ps = [d newComputePipelineStateWithFunction:kd options:MTLPipelineOptionBindingInfo reflection:&refl error:&err];
         check(ps != nil, [NSString stringWithFormat:@"kdepth pipeline %@", err.localizedDescription ?: @""]);
+        {   /* a depth read gives each texel's value (macOS 26's AIR has one more operand before the coordinate) */
+            id<MTLComputePipelineState> pr = [d newComputePipelineStateWithFunction:[lib newFunctionWithName:@"kdread"] error:&err];
+            MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:4 height:4 mipmapped:NO];
+            td.storageMode = MTLStorageModePrivate; td.usage = MTLTextureUsageShaderRead;
+            id<MTLTexture> dt = [d newTextureWithDescriptor:td];
+            float in[16];
+            for (int i = 0; i < 16; i++) in[i] = (float)i / 16.0f;
+            id<MTLBuffer> src = [d newBufferWithBytes:in length:sizeof in options:MTLResourceStorageModeShared];
+            id<MTLBuffer> out = [d newBufferWithLength:sizeof in options:MTLResourceStorageModeShared];
+            id<MTLCommandBuffer> cb = [[d newCommandQueue] commandBuffer];
+            id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
+            [bl copyFromBuffer:src sourceOffset:0 sourceBytesPerRow:16 sourceBytesPerImage:64 sourceSize:MTLSizeMake(4, 4, 1)
+                     toTexture:dt destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+            [bl endEncoding];
+            id<MTLComputeCommandEncoder> ce = [cb computeCommandEncoder];
+            if (pr) { [ce setComputePipelineState:pr]; [ce setTexture:dt atIndex:0]; [ce setBuffer:out offset:0 atIndex:0];
+                      [ce dispatchThreads:MTLSizeMake(16, 1, 1) threadsPerThreadgroup:MTLSizeMake(16, 1, 1)]; }
+            [ce endEncoding]; [cb commit]; [cb waitUntilCompleted];
+            check(pr && !memcmp(out.contents, in, sizeof in), [NSString stringWithFormat:@"depth2d read values (%.3f %.3f %.3f, want 0.000 0.312 0.938)",
+                  ((float *)out.contents)[0], ((float *)out.contents)[5], ((float *)out.contents)[15]]);
+        }
         for (id<MTLBinding> b in refl.bindings) {
             if (b.type == MTLBindingTypeTexture && b.index == 0) {
                 id<MTLTextureBinding> t = (id<MTLTextureBinding>)b;
