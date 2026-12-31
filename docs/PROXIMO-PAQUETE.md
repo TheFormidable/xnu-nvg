@@ -1,10 +1,16 @@
 # Próximo paquete (30-dic-2026)
 
-Base instalada: `cand12` (`ccff3ed8`, macOS 26.7.5). Lo abierto está en [PENDIENTES.md](PENDIENTES.md). `cand13` (`3cd1e86d`) está listo como `.pkg` en el Mac, **sin instalar**.
+Base instalada: `cand12` (`ccff3ed8`, macOS 26.7.5). Lo abierto está en [PENDIENTES.md](PENDIENTES.md). `cand13` está listo como `.pkg` en el Mac, **sin instalar**.
 
 ## cand13: instalar con el `.pkg` (31-dic)
 
 `~/xnu-nvg-work/integra-28/build/paquete/xnu-nvg-cand13.pkg`: lleva lo de NVIDIA y DLSS, **solo para este Mac, no publicar**. Sobre `cand12`: tres arreglos (audio HDMI, bloqueos de pthread) y tres del instalador. Doble clic con la USB puesta («Abrir igualmente» si lo bloquea), y reiniciar desde la USB. Sin instalar, las sondas pasan salvo `reflect`.
+
+El primer intento falló al instalar NVGMetal (al empaquetar se perdían las firmas guardadas en atributos) y se deshizo sin reiniciar. Armarlo es ahora una sola orden, que abre el `.pkg` y lo comprueba como el instalador (`tools/verificar_paquete.sh`):
+
+```
+XNVG_CON_NVIDIA=1 tools/compilar.sh cand13
+```
 
 Vuelta a `cand12` desde el disco, con la USB puesta (comprobada solo con la prueba simulada):
 
