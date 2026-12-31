@@ -45,7 +45,7 @@ instalar)
   # before touching anything: kext symbols, +x, one NVIDIA version (what failed in reinicio15)
   if [ -f "$X/tools/check_paquete.sh" ]; then bash "$X/tools/check_paquete.sh" "$DIR" || { echo "FALLO: el paquete no pasa tools/check_paquete.sh; no se instala nada"; exit 1; }; fi
   LOG=$DIR/instalar.log; R=$DIR/vuelta-atras.txt; : > "$LOG"; [ -f "$R" ] || : > "$R"   # a retry keeps the earlier restores
-  step() { echo "== $1"; shift; "$@" 2>&1 | tee -a "$LOG"; local rc=${PIPESTATUS[0]}; [ "$rc" = 0 ] || { echo "FALLO ($rc): nada más se instala; vuelta atrás: sudo $0 vuelta-atras $DIR"; exit 1; }; }
+  step() { echo "== $1"; shift; "$@" 2>&1 | tee -a "$LOG"; local rc=${PIPESTATUS[0]}; [ "$rc" = 0 ] || { echo "FALLO ($rc): nada más se instala; vuelta atrás: sudo \"$0\" vuelta-atras \"$DIR\""; exit 1; }; }
   restores() { { cat "$R"; grep -Eo "(/Library/Application Support/[^\"' ]*restore\.sh)" "$LOG"; } | awk '!v[$0]++' > "$R.tmp"; mv "$R.tmp" "$R"; }   # install order
   trap restores EXIT   # a step that fails halfway still leaves the way back written
   [ -d "$DIR/nvga" ] && step NVGA "$X/kernel/accel/kext/install_auxkc.sh" install "$DIR/nvga"
@@ -89,7 +89,7 @@ instalar)
   [ -f "$E" ] && { sed -i '' -e '/^NVG_P3_GEN=/d' -e '/^NVG_BRIDGE_AFTER_P3=/d' "$E"; echo "env.txt: $(tr '\n' ' ' < "$E")"; }
   if [ -d "$DIR/nvga" ] || [ -d "$DIR/nvgfb" ] || [ -d "$DIR/nvgrm" ]; then nx="Reinicia y arranca la USB (F12)."
   else nx="Sin reinicio: vuelve a abrir las apps (WindowServer toma el bundle nuevo en el próximo arranque)."; fi
-  echo; echo "TANDA INSTALADA. $nx Vuelta atrás: sudo $0 vuelta-atras $DIR"; cat "$R" ;;
+  echo; echo "TANDA INSTALADA. $nx Vuelta atrás: sudo \"$0\" vuelta-atras \"$DIR\""; cat "$R" ;;
 parpadeo)
   mkdir -p "$L" || exit 2
   rm -f "$L/NVG_P3_GEN=0" "$L/NVG_BRIDGE_AFTER_P3=0"

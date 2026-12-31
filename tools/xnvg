@@ -37,7 +37,7 @@ ok()    { echo "${G}OK${N}     $*"; }
 aviso() { echo "${A}AVISO${N}  $*"; NAV=$((NAV + 1)); }
 fallo() { echo "${R}FALLO${N}  $*"; NFA=$((NFA + 1)); }
 die()   { echo "${R}XNVG FALLO${N} $*" >&2; exit 1; }
-root()  { [ "$(id -u)" = 0 ] || die "hace falta sudo: sudo $0 $*"; }
+root()  { [ "$(id -u)" = 0 ] || die "hace falta sudo: sudo \"$0\" $*"; }
 NAV=0; NFA=0
 ioreg_of() { ioreg -r -c "$1" -d 1 -w 0 2>/dev/null; }
 KL=""
@@ -88,7 +88,7 @@ estado() {
   if [ -s "$e" ] && grep -q '^NVG' "$e"; then aviso "ajustes forzados en $e: $(grep '^NVG' "$e" | tr '\n' ' ')(ver y quitar: xnvg ajustes)"
   else ok "sin ajustes forzados (valores validados por defecto)"; fi
   if [ -e "$UH/xnu-nvg-motores/xnu-nvg/build/libcuda.dylib" ]; then ok "CUDA preparado ($UH/xnu-nvg-motores)"; else echo "       CUDA sin preparar (opcional): xnvg cuda"; fi
-  [ -f "$ST" ] && grep -q "^estado=incompleta" "$ST" && aviso "instalación a medias: sudo $0 volver"
+  [ -f "$ST" ] && grep -q "^estado=incompleta" "$ST" && aviso "instalación a medias: sudo \"$0\" volver"
   local r=$ST; [ -f "$S/reinicio.txt" ] && { [ ! -f "$r" ] || [ "$S/reinicio.txt" -nt "$r" ]; } && r=$S/reinicio.txt
   [ -f "$r" ] && echo "       instalado: $(sed -n 's/^fecha=//p' "$r") desde $(sed -n 's/^dir=//p' "$r") ($(sed -n 's/^version=//p' "$r"))"
   echo
@@ -258,7 +258,7 @@ cuda() {   # the CUDA libraries and compiler, in the same folder the engine pack
 comprobar() {
   root comprobar; compatible usb || die "este equipo no es compatible; no se ha cambiado nada"
   local t=$X/tools/prueba/corta.sh
-  if ! loaded com.theformidable.xnu-nvg.NVGAccelerator; then ok "equipo compatible. Para instalar: sudo $0 instalar"
+  if ! loaded com.theformidable.xnu-nvg.NVGAccelerator; then ok "equipo compatible. Para instalar: sudo \"$0\" instalar"
   elif [ ! -f "$t" ]; then ok "equipo compatible y driver cargado (este paquete no trae la prueba corta: xnvg estado)"
   else CU=${SUDO_USER:-$(id -un)}; como_usuario bash "$t" || die "la prueba corta falló: xnvg informe y envíalo"; ok "prueba corta superada"; fi
 }
@@ -346,13 +346,16 @@ instalar() {
     [ "$(cat "$w/FIRMA" 2>/dev/null)" != local ] || "$X/tools/firmar.sh" "$w" || die "no pude firmar para AMFI; no se ha cambiado nada del sistema"
     d=$w
   fi
+  # a package with NVIDIA's files brings the builder's signatures apart; and nothing changes if the Metal bundle does not verify
+  "$X/tools/firmas.sh" poner "$d" || die "no pude reponer las firmas; no se ha cambiado nada del sistema"
+  [ ! -d "$d/nvgmetal/NVGMetal.bundle" ] || codesign --verify --strict "$d/nvgmetal/NVGMetal.bundle" || die "la firma de NVGMetal.bundle no vale; no se ha cambiado nada del sistema"
   mkdir -p "$S"; local log=$S/instalar-$(date +%Y%m%d-%H%M%S).log
   echo "Instalando desde $d (registro: $log)"
   # the way back is written before anything changes, so that "volver" also works after a failed install
   local vk=; [ -f /Library/GPUBundles/libnvg_vkapps.dylib ] || vk=nuevo
   local bk=; if [ -f "$ST" ]; then
     if [ "$(sed -n 's/^dir=//p' "$ST")" = "$d" ]; then bk=$(sed -n 's/^usbbak=//p' "$ST"); vk=$(sed -n 's/^vkapps=//p' "$ST")   # same tanda: its restores accumulate
-    elif grep -q '^estado=incompleta' "$ST"; then die "hay otra instalación a medias: primero sudo $0 volver"; fi
+    elif grep -q '^estado=incompleta' "$ST"; then die "hay otra instalación a medias: primero sudo \"$0\" volver"; fi
   fi
   if [ -d "$d/nvgrm" ] && [ -z "$bk" ]; then   # the stick as it is now (a retry keeps the first copy)
     bk=$S/usb-previo-$(date +%Y%m%d-%H%M%S); mkdir -p "$bk"
@@ -403,7 +406,7 @@ instalar() {
     if [ -d "$d/nvgrm" ] && [ ! -f "$d/AMFI-OFF" ]; then "$X/tools/install/b2_usb.sh" "$V_EFI" || exit 1; fi
     if [ -f "$X/build/libnvg_vkapps.dylib" ]; then "$X/tools/vulkan-apps.sh" --install || exit 1; fi
   } 2>&1 | tee "$log"
-  [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo $0 volver"
+  [ "${PIPESTATUS[0]}" = 0 ] || die "la instalación se paró; lo que ya cambió se deshace con: sudo \"$0\" volver"
   grep -v '^estado=' "$ST" > "$ST.tmp"; mv "$ST.tmp" "$ST"
   mkdir -p /usr/local/bin && ln -sf "$X/tools/xnvg" /usr/local/bin/xnvg
   # on by default, validated by hand (from the next login). The recovery after a GPU fault is NVGMetal's own default
@@ -423,7 +426,7 @@ volver() {
   u=$(efi_oc) && marcar_efi "$u"
   "$X/tools/tanda_final.sh" vuelta-atras "$d" || die "vuelta atrás incompleta: mira $d/vuelta-atras.txt"
   if [ -d "$bk" ]; then   # the stick exactly as it was before installing
-    u=$(efi_oc) || die "conecta la USB de OpenCore y repite: sudo $0 volver"; marcar_efi "$u"
+    u=$(efi_oc) || die "conecta la USB de OpenCore y repite: sudo \"$0\" volver"; marcar_efi "$u"
     rm -rf "$u/EFI/OC/Kexts.xnvg" && cp -R "$bk/Kexts" "$u/EFI/OC/Kexts.xnvg" && rm -rf "$u/EFI/OC/Kexts" && mv "$u/EFI/OC/Kexts.xnvg" "$u/EFI/OC/Kexts" \
       && cp "$bk/config.plist" "$u/EFI/OC/config.plist" || die "no pude reponer la USB; la copia está en $bk"
     rm -f "$u/EFI/OC/xnvg-profile.txt"; [ ! -f "$bk/xnvg-profile.txt" ] || cp "$bk/xnvg-profile.txt" "$u/EFI/OC/"
@@ -451,7 +454,7 @@ quitar() {
     marcar_efi "$u"
     [ ! -f "$u/EFI/OC/config.plist.antes-b2" ] || cp "$u/EFI/OC/config.plist.antes-b2" "$u/EFI/OC/config.plist" || queda "no pude reponer config.plist en la USB"
     [ ! -f "$u/EFI/OC/xnvg-profile.txt" ] || "$X/kernel/k1/k1_usb.sh" uvm "$u" || queda "la USB no volvió a su perfil guardado"
-  else queda "no veo OpenCore: sigue cargando el driver. Conéctala y repite: sudo $0 quitar"; fi
+  else queda "no veo OpenCore: sigue cargando el driver. Conéctala y repite: sudo \"$0\" quitar"; fi
   desenlazar_cuda || queda "los enlaces de CUDA en $LIBL siguen"
   [ ! -f "$X/metal/install/nvgmetal_safari.sh" ] || bash "$X/metal/install/nvgmetal_safari.sh" remove || queda "la copia para Safari sigue"
   [ ! -f "$ENVF" ] || mv "$ENVF" "$ENVF.antes-quitar"
