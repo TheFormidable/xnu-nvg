@@ -7,6 +7,10 @@
 #import <OpenGL/OpenGL.h>
 #import <OpenGL/gl3.h>
 #import <QuartzCore/QuartzCore.h>
+#import <CoreVideo/CoreVideo.h>
+#include <dlfcn.h>
+#include <mach/mach_time.h>
+#include <objc/runtime.h>
 
 #define MAX_CUADROS 100000
 static double g_t[MAX_CUADROS];
@@ -35,6 +39,116 @@ static foto_t foto(void)
                  contador("NVGFramebuffer", @"nvgfb-flips", @"vblanks"),
                  contador("NVGFramebuffer", @"nvgfb-flips", @"submitted") };
     return f;
+}
+
+/* RITMO_VBL=1: qué ve -[NSCGLSurface synchronize] de AppKit en cada flush, y los vblanks de CVDisplayLink a la vez.
+ * AppKit duerme hasta la primera hora de CAImageQueueGetVBLInfo que no haya pasado, si hay imágenes sin consumir. */
+typedef struct { uint64_t t; double d; float f; uint32_t pad; } vbl_t;   /* 0x18 bytes, según QuartzCore */
+typedef struct { uint64_t in, out; size_t unc, n; vbl_t v[4]; } reg_t;
+#define MAX_REG 4000
+static reg_t g_reg[MAX_REG];
+static unsigned g_nreg;
+static uint64_t g_vb[2000];
+static unsigned g_nvb;
+static size_t (*q_unc)(void *, int, int), (*q_vbl)(void *, void *, size_t);
+static void (*g_sync)(id, SEL);
+static void mi_sync(id self, SEL cmd)
+{
+    reg_t *r = g_nreg < MAX_REG ? &g_reg[g_nreg] : NULL;
+    void *q = *(void **) ((char *) (__bridge void *) self + 0x18);   /* la CAImageQueue, como la lee synchronize */
+    if (r && q) {
+        if (!g_nreg)
+            printf("cola: %s\n", ((__bridge NSString *) CFBridgingRetain(CFBridgingRelease(
+                   CFCopyTypeIDDescription(CFGetTypeID(q))))).UTF8String);
+        r->unc = q_unc(q, 0, 0);
+        r->n = q_vbl(q, r->v, 4);
+        r->in = mach_absolute_time();
+    }
+    g_sync(self, cmd);
+    if (r && q)
+        r->out = mach_absolute_time(), g_nreg++;
+}
+static CVReturn en_vblank(CVDisplayLinkRef l, const CVTimeStamp *now, const CVTimeStamp *o, CVOptionFlags a,
+                          CVOptionFlags *b, void *u)
+{
+    if (g_nvb < 2000)
+        g_vb[g_nvb++] = o->hostTime;
+    return kCVReturnSuccess;
+}
+static double ms(int64_t ticks)
+{
+    static mach_timebase_info_data_t tb;
+    if (!tb.denom)
+        mach_timebase_info(&tb);
+    return ticks * (double) tb.numer / tb.denom / 1e6;
+}
+/* hora predicha contra el vblank más cercano de CVDisplayLink, en ms */
+static double fase(uint64_t t, double periodo)
+{
+    double d = ms((int64_t) t - (int64_t) g_vb[0]);
+    d -= periodo * floor(d / periodo + 0.5);
+    return d;
+}
+static void informe_vbl(void)
+{
+    if (g_nvb < 10 || g_nreg < 50) {
+        printf("VBL sin datos (%u vblanks, %u flush)\n", g_nvb, g_nreg);
+        return;
+    }
+    double mn = 1e9, mx = 0, suma = 0;
+    for (unsigned i = 1; i < g_nvb; i++) {
+        const double d = ms(g_vb[i] - g_vb[i - 1]);
+        mn = fmin(mn, d), mx = fmax(mx, d), suma += d;
+    }
+    const double per = suma / (g_nvb - 1);
+    printf("CVDisplayLink: %u vblanks, intervalo medio %.3f min %.3f max %.3f ms\n", g_nvb, per, mn, mx);
+    /* por fases: "de dos en dos" = esta salida o la siguiente a menos de 5 ms de la anterior */
+    for (int par = 0; par < 2; par++) {
+        unsigned n = 0, unc[5] = { 0 }, nv[5] = { 0 }, elegida[5] = { 0 }, mostrados = 0;
+        double paso = 0, espera = 0, fmn = 1e9, fmx = -1e9, fs = 0, dd = 0, ff = 0;
+        for (unsigned i = 2; i + 1 < g_nreg; i++) {
+            const reg_t *r = &g_reg[i];
+            const int es = ms(r->out - g_reg[i - 1].out) < 5 || ms(g_reg[i + 1].out - r->out) < 5;
+            if (es != par)
+                continue;
+            n++, unc[MIN(r->unc, 4)]++, nv[MIN(r->n, 4)]++;
+            int k = 4;
+            for (unsigned j = 0; r->unc && j < r->n && j < 4; j++)
+                if (r->v[j].t >= r->in) {
+                    k = j;
+                    break;
+                }
+            elegida[k]++;
+            espera += ms(r->out - r->in);
+            if (r->n > 1)
+                paso += ms((int64_t) r->v[1].t - (int64_t) r->v[0].t), dd += r->v[0].d, ff += r->v[0].f;
+            if (r->n) {
+                const double f = fase(r->v[0].t, per);
+                fmn = fmin(fmn, f), fmx = fmax(fmx, f), fs += f;
+            }
+        }
+        if (!n)
+            continue;
+        printf("%s: %u flush; sin consumir 0:%u 1:%u 2:%u 3+:%u; horas dadas 0:%u 1:%u 2:%u 4:%u; espera media %.2f ms;\n"
+               "   duerme hasta la hora [0]:%u [1]:%u [2]:%u [3]:%u ninguna:%u\n"
+               "   horas: paso [1]-[0] %.3f ms, campo double %.6f, campo float %.6f; fase de [0] frente al vblank "
+               "media %.2f (min %.2f, max %.2f) ms\n",
+               par ? "DE DOS EN DOS" : "PAREJOS", n, unc[0], unc[1], unc[2], unc[3] + unc[4], nv[0], nv[1], nv[2], nv[4],
+               espera / n, elegida[0], elegida[1], elegida[2], elegida[3], elegida[4], paso / n, dd / n, ff / n, fs / n,
+               fmn, fmx);
+        /* 8 seguidos de un tramo: horas relativas a la entrada */
+        for (unsigned i = g_nreg / 4; i + 1 < g_nreg && mostrados < 8; i++) {
+            const reg_t *r = &g_reg[i];
+            const int es = ms(r->out - g_reg[i - 1].out) < 5 || ms(g_reg[i + 1].out - r->out) < 5;
+            if (es != par)
+                continue;
+            printf("   sin=%zu entra+%.1f horas", r->unc, ms(r->in - g_reg[i - 1].out));
+            for (unsigned j = 0; j < r->n && j < 4; j++)
+                printf(" %+.1f", ms((int64_t) r->v[j].t - (int64_t) r->in));
+            printf(" | sale %+.1f\n", ms(r->out - r->in));
+            mostrados++;
+        }
+    }
 }
 
 static void eventos(double secs)
@@ -102,6 +216,19 @@ int main(int argc, char **argv)
             CGLGetParameter(CGLGetCurrentContext(), kCGLCPSwapInterval, &si);
             printf("renderer \"%s\" swap_interval=%d\n", (const char *) glGetString(GL_RENDERER), si);
         }
+        CVDisplayLinkRef dl = NULL;
+        if (gl && getenv("RITMO_VBL")) {
+            q_unc = (size_t (*)(void *, int, int)) dlsym(RTLD_DEFAULT, "CAImageQueueGetUnconsumedImageCount");
+            q_vbl = (size_t (*)(void *, void *, size_t)) dlsym(RTLD_DEFAULT, "CAImageQueueGetVBLInfo");
+            Method m = class_getInstanceMethod(NSClassFromString(@"NSCGLSurface"), sel_registerName("synchronize"));
+            if (q_unc && q_vbl && m)
+                g_sync = (void (*)(id, SEL)) method_setImplementation(m, (IMP) mi_sync);
+            else
+                printf("VBL: falta algo (%p %p %p)\n", (void *) q_unc, (void *) q_vbl, (void *) m);
+            CVDisplayLinkCreateWithCGDisplay(CGMainDisplayID(), &dl);
+            CVDisplayLinkSetOutputCallback(dl, en_vblank, NULL);
+            CVDisplayLinkStart(dl);
+        }
         const int dibuja = gl || ml;
         const double start = CACurrentMediaTime(), t0 = start + 1.5, t1 = t0 + secs;
         foto_t a = { 0 }, b;
@@ -136,6 +263,10 @@ int main(int argc, char **argv)
             }
         }
         b = foto();
+        if (dl) {
+            CVDisplayLinkStop(dl);
+            informe_vbl();
+        }
         const double dt = b.t - a.t;
         printf("%s: %.2f s, app %.1f fps; pipe-transactions %.1f/s, nvgfb-flips %.1f/s, submitted %.1f/s, vblanks %.1f/s\n",
                modo, dt, n > 1 ? (n - 1) / (g_t[n - 1] - g_t[0]) : 0, (b.pipe - a.pipe) / dt, (b.flips - a.flips) / dt,
