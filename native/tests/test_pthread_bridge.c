@@ -90,6 +90,7 @@ int main(void) {
     assert(nvg_pthread_condattr_setpshared(attr,1)==95&&!nvg_pthread_condattr_setpshared(attr,0));
     assert(!nvg_pthread_condattr_destroy(attr));
     assert(!nvg_pthread_rwlock_trywrlock(rw));
+    assert(nvg_pthread_rwlock_tryrdlock(rw)==16&&nvg_pthread_rwlock_trywrlock(rw)==16);   /* the writer itself */
     pthread_t trial;assert(!pthread_create(&trial,NULL,try_worker,NULL)&&!pthread_join(trial,NULL));
     assert(!nvg_pthread_rwlock_unlock(rw));
     assert(!nvg_pthread_rwlock_tryrdlock(rw)&&!nvg_pthread_rwlock_unlock(rw));

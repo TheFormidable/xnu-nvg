@@ -318,8 +318,11 @@ static int rw_op(void *p,int op){
 int nvg_pthread_rwlock_rdlock(void *p){return rw_op(p,0);}
 int nvg_pthread_rwlock_wrlock(void *p){return rw_op(p,1);}
 int nvg_pthread_rwlock_unlock(void *p){return rw_op(p,2);}
-int nvg_pthread_rwlock_tryrdlock(void *p){return rw_op(p,3);}
-int nvg_pthread_rwlock_trywrlock(void *p){return rw_op(p,4);}
+/* glibc's try variants answer EBUSY even to the current writer; Darwin answers EDEADLK. rw_timed keeps rw_op's answer,
+ * since glibc's timed locks do return EDEADLK there. */
+static int rw_try(void *p,int op){int rc=rw_op(p,op);return rc==35?16:rc;}
+int nvg_pthread_rwlock_tryrdlock(void *p){return rw_try(p,3);}
+int nvg_pthread_rwlock_trywrlock(void *p){return rw_try(p,4);}
 /* pthread_rwlock_timedrdlock / timedwrlock (the CUDA runtime): Darwin has neither, so the lock is tried until the
  * absolute CLOCK_REALTIME deadline passes (ETIMEDOUT, 110), 200 us apart. Same deadline checks as glibc. */
 static int rw_timed(void *p,const int64_t *deadline,int op){
