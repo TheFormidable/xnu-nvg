@@ -8,7 +8,7 @@
 #   tools/reinicio.sh probar N VUELTA   build the test collections of N and VUELTA as the install does (asks sudo's
 #        password; installs nothing, writes nothing on the stick)
 #   tools/reinicio.sh instalar N VUELTA [safari] [hidpi] [sinhdr] [hdr] [captura] [recuperar] [vuelta]   what Isaac runs (no sudo in front):
-#        installs N with HiDPI and HDR10 off ("hidpi", "hdr" force them on) and restarts only after Enter; "vuelta" puts VUELTA back.
+#        installs N with HiDPI off ("hidpi" turns it on) and HDR on where the monitor takes it ("sinhdr" off); restarts only after Enter; "vuelta" puts VUELTA back.
 #        Works from a boot of the internal disk with the OpenCore stick plugged in.
 set -u
 [ "$(id -u)" != 0 ] || { echo "sin sudo delante: el guion lo pide"; exit 2; }
