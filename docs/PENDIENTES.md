@@ -20,7 +20,8 @@ En este Mac el TRIM de arranque de macOS cuelga el SSD (no es el driver): `SetAp
 | Fondo transparente del menú del Dock | visto en `cand2`; sin confirmar después |
 | Varios iconos en macOS 26 | vistos en `cand2`; arreglo sin confirmar |
 | Sin verificar tras instalar | Strata, tanda de CUDA en `cand12`, NVMetrics, No Man's Sky; NVDEC, NVENC, Optical Flow y OpenCL; una caída en Ajustes vista en `cand10`, sin mirar |
-| Lo reescrito el 30-dic sin comprobar | rotación, vibrancia y DSR (a ojo), HiDPI (otro boot-arg), guardia de arranque (no está en el arranque por USB), `matmad` (Winograd no usó sus kernels especiales) |
+| Lo reescrito el 30-dic sin comprobar | vibrancia y DSR (a ojo), HiDPI (otro boot-arg), guardia de arranque (no está en el arranque por USB), `matmad` (Winograd no usó sus kernels especiales) |
+| Rotación reescrita | validada a ojo por Isaac el 31-dic con `cand12` |
 | 154 avisos `gpu_vaspace.c:1801` (vistos en `cand10`) | sin causa |
 | Sequoia 24H241 con el paquete actual | no verificado; así figura en el primer lanzamiento |
 | *Resizable BAR* en Auto | causa probable: macOS deja BAR1 de 8 GiB sin dirección y la consola de arranque (`-v`) sigue escribiendo donde el driver la coloca. Arreglo en `nvxnu_device.c` (silencia la consola), sin probar en tarjeta. Alternativa sin paquete: OpenCore `Booter > Quirks > ResizeAppleGpuBars` = `0` |
