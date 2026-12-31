@@ -29,7 +29,7 @@ KEXTS="XnuNvgRM NVGDisplay NVGAccelerator NVGFramebuffer"
 GATED="NVGAccelerator NVGFramebuffer"   # wait for xnvg-guard-on
 BASEARGS="xnvg=1 xnvgguard=1"
 # the driver of reference's own switches (its kexts are not installed): left out, as kernel/k1/k1_usb.sh does
-LEGACY_DROP="nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1 -nvoff -nmdrmoff"
+LEGACY_DROP="nvfb=1 nvaccel=1 nvfbheads=4 nvfbhidpi=1 -nvoff -nmdrmoff -nvkmsnosmooth"
 die() { echo "STOP: $*"; exit 1; }
 [ "$(uname -s)" = Darwin ] || die "macOS only"
 cmd=${1:-}; shift || true

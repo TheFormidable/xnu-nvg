@@ -415,6 +415,9 @@ instalar() {
     local interno=${NVG_K1_INTERNO:-}; [ -d "$d/nvgrm" ] || interno=
     # an update keeps capture (A1) if the stick already had it (tools/reinicio.sh's "captura"): k1_usb rewrites boot-args
     local cap=; [ -d "$d/nvgrm" ] && grep -qs 'nvgapounlocked=1' "$V_EFI/EFI/OC/config.plist" && cap=1
+    # boot diagnostics (-v, keepsyms, debug, xnvgcrumb): only with XNVG_DIAG=1, or on a stick that already had them
+    export NVG_K1_DIAG=0
+    if [ "${XNVG_DIAG:-}" = 1 ] || grep -qs 'xnvgcrumb=1' "$V_EFI/EFI/OC/config.plist"; then NVG_K1_DIAG=1; fi
     echo "nvgfbbpc=10 revcpu=0${con_hidpi:+ nvgfbhidpi=1}${con_hdr:+ nvgfbhdr=1}${cap:+ nvgapounlocked=1}${interno:+ xnvgguard=1}" > "$d/BOOT-WITH"
     if [ -n "$interno" ]; then guardia_poner || { echo "no pude instalar la guardia de arranque"; exit 1; }; fi
     "$X/tools/tanda_final.sh" instalar "$d" || exit 1
