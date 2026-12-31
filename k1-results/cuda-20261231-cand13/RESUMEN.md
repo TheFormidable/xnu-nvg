@@ -1,8 +1,8 @@
-# CUDA en cand13, macOS 26.7.5 (31-dic-2026, 620.85.02)
+# CUDA, llama.cpp y Ollama en cand13, macOS 26.7.5 (31-dic-2026, 620.85.02)
 
 RTX 5050, paquete `cand13` (compilado desde `9b790575`), arrancado sano a las 18:27 UTC. Isaac pidió las pruebas a las 18:16 y a las 18:29 UTC, y a las 18:30 apuntó él su visto bueno a CUDA para este arranque. La copia que las corrió es ese mismo commit, de modo que el runtime probado es el del paquete. Con el cerrojo de la GPU y con una parada automática a 70 °C.
 
-**Resultado: la tanda pasa entera, por primera vez en macOS 26 con la parte `img`, y la memoria gestionada ya se estrena al momento: 0,5 ms, donde antes eran 442.**
+**Resultado: la tanda pasa entera, por primera vez en macOS 26 con la parte `img`, y la memoria gestionada ya se estrena al momento: 0,5 ms, donde antes eran 442. llama.cpp pasa su prueba completa de operaciones (24 832 de 24 832) y va igual de rápido que en Sequoia, y Ollama genera con el modelo entero en la tarjeta.**
 
 ## 1. La tanda de CUDA
 
@@ -31,10 +31,25 @@ llama.cpp `b4db4ebf` sin modificar, Qwen3.5-9B Q4_K_M, con la pregunta y las opc
 
 El mismo texto en todas. `cand10` y `cand13` llevan el mismo NVGRM, y con él el arreglo de la memoria gestionada.
 
-**La prueba se cortó sola después de la primera corrida, al llegar la tarjeta a 70 °C.** El ventilador estuvo parado toda la tanda (47 a 57 °C) y arrancó ya con la carga de llama.cpp, que subió la tarjeta de 57 a 70 °C en 6 segundos (128 W). La causa no es el driver ni CUDA: el ayudante de NVMetrics que hace girar el ventilador desde 50 °C estaba desactivado desde el 30-dic. Isaac lo volvió a activar a las 18:50 UTC. No quedó ningún proceso en la tarjeta ni ningún Xid.
+**La prueba se cortó sola después de la primera corrida, al llegar la tarjeta a 70 °C.** El ventilador estuvo parado toda la tanda (47 a 57 °C) y arrancó ya con la carga de llama.cpp, que subió la tarjeta de 57 a 70 °C en 6 segundos (128 W). La causa no es el driver ni CUDA: el ayudante de NVMetrics que hace girar el ventilador desde 50 °C estaba desactivado desde el 30-dic. Isaac lo volvió a activar a las 18:50 UTC. No quedó ningún proceso en la tarjeta ni ningún Xid. Con los ventiladores en marcha, las dos pruebas siguientes no pasaron de 55 °C.
+
+## 4. La prueba de operaciones de llama.cpp
+
+`test-backend-ops test -b CUDA0 -j 4`, del mismo llama.cpp `b4db4ebf` sin modificar: cada operación se hace en la tarjeta y en el procesador, y se comparan. Una corrida, 9,1 minutos (19:22 a 19:32 UTC).
+
+- **24 832 de 24 832**, como en los siete arranques de Sequoia. Es la primera vez en macOS 26.
+- Temperatura: 49 °C al empezar, 55 °C como máximo y 48 °C al acabar, con el ventilador hasta el 45 %. La tarjeta volvió al reposo (P8, 10,4 W). Ningún Xid ni `assert`.
+
+## 5. Ollama
+
+El programa que usa su app del escritorio (`v0.40.25`, con [la línea de su rama](../../docs/OTROS-MOTORES.md#ollama)), con su servidor en otro puerto y el mismo modelo, Qwen3.5-9B Q4_K_M, contexto de 2048 (19:20 UTC, un minuto).
+
+- **52,7 t/s** en la segunda respuesta (72 tokens en 1,37 s); en Sequoia, 54,7 (25-dic). Es una corrida en cada sistema: un 4 % no basta para decir que vaya más lento.
+- Las 33 capas y los 4861 MiB del modelo, en la tarjeta; Ollama dice que el 100 %.
+- 53 °C como máximo. Ningún Xid ni `assert`, y no quedó nada vivo.
 
 ## Qué no cubre
 
-Ollama y `test-backend-ops` en macOS 26: en el siguiente turno de tarjeta de este mismo arranque. Las apps de escritorio y otros modelos: sin pasar aquí.
+Las apps de escritorio de los motores, abiertas y generando texto, y otros modelos. Strata, PolyStrata y Basalt generaron en macOS 26 el 30-dic, en otra prueba.
 
-Los registros en crudo no se han subido. Explicado en [docs/CUDA-UVM.md](../../docs/CUDA-UVM.md#la-tanda-de-cuda).
+Los registros en crudo no se han subido. Explicado en [docs/CUDA-UVM.md](../../docs/CUDA-UVM.md#la-tanda-de-cuda) y en [docs/OTROS-MOTORES.md](../../docs/OTROS-MOTORES.md#macos-26).

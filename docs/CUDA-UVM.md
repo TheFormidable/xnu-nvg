@@ -18,7 +18,7 @@ CUDA pasa de punta a punta en la RTX 5050, en macOS 15 (Sequoia) y, desde el 28-
 - OptiX, trazado y denoiser: pasan en la tanda entera de reinicio32 (25-dic). El denoiser necesita sus pesos, `nvoptix.bin`, junto a las librerías del driver: el paquete instalado los lleva y `prepare_driver.py` los saca desde `fd94d9f2`. Tras usar OptiX quedan 4 conexiones con el driver del kernel, y no crecen con el uso: el probe usa OptiX dos veces en el mismo proceso y la segunda no añade ninguna ([abajo](#la-tanda-de-cuda)).
 - Un proceso no lee en la memoria de la tarjeta lo que escribió el anterior, ni si aquel la liberó ni si salió sin liberarla (25-dic, reinicio32; [abajo](#la-tanda-de-cuda)).
 - Lo que usa de CUDA la capa de Smooth Motion de NVIDIA: las 51 funciones de libcuda que importa, en el contexto primario y en un contexto propio creado como lo crea ella (25-dic, reinicio32; [abajo](#la-tanda-de-cuda)). Compartir con CUDA una cola de Vulkan (*CUDA in Graphics*) **no está disponible**: el driver de Vulkan 620.85.02 no ofrece esa extensión.
-- El proyecto de ejemplo, llama.cpp entero (`test-backend-ops`, 24 832 de 24 832, en siete arranques) y cinco motores generando texto: [OTROS-MOTORES.md](OTROS-MOTORES.md#qué-está-validado-en-la-tarjeta). Esa tabla recoge también llama.cpp con su memoria unificada (las 33 capas de Qwen3.5-9B, unos 54 t/s).
+- El proyecto de ejemplo, llama.cpp entero (`test-backend-ops`, 24 832 de 24 832, en siete arranques de Sequoia y en macOS 26.7.5) y cinco motores generando texto: [OTROS-MOTORES.md](OTROS-MOTORES.md#qué-está-validado-en-la-tarjeta). Esa tabla recoge también llama.cpp con su memoria unificada (las 33 capas de Qwen3.5-9B, unos 54 t/s).
 
 ### La tanda de CUDA
 
