@@ -1,9 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-only
 # tools/prueba/curioso.sh [--cuda] [--sin-apps] [--solo-fallos] [OUT]: what a new, curious user does with each thing we
-# offer, demanding but short (about 12 min). The quick test, every feature once, apps killed half way, several at once,
-# opened again and again, the card full, the screen modes; then a sound and a few apps, asking what you saw and heard
-# (s = bien, n = mal, no answer = not verified). --solo-fallos: only what failed in the run before.
+# offer, demanding but short (about 15 min). The system as it booted, the quick test, every feature once (Metal 4, the
+# macOS 26 fixes, and with --cuda NVENC, NVDEC, Optical Flow and OpenCL), apps killed half way, several at once, opened
+# again and again, the card full, the screen modes, HDR, the .pkg and the way back, then a few apps. It only asks what
+# nobody has confirmed yet (s = bien, n = mal, no answer = not verified). --solo-fallos: only what failed the run before.
 set -u
 . "$(dirname "$0")/comun.sh"
 APPS=1; SOLO=0; O=
@@ -12,7 +13,7 @@ while [ $# -gt 0 ]; do
     --cuda) export NVG_DURA_CUDA=1 ;;
     --sin-apps) APPS=0 ;;
     --solo-fallos) SOLO=1 ;;
-    -*) sed -n '3,7p' "$0"; exit 2 ;;
+    -*) sed -n '3,8p' "$0"; exit 2 ;;
     *) O=$1 ;;
   esac; shift
 done
@@ -33,7 +34,7 @@ caffeinate -dims -w $$ >/dev/null 2>&1 &
 : > "$O/checks.txt"
 di() { echo "$*" | tee -a "$O/curioso.txt"; }
 chk() { echo "CHECK $1 USO $2 — $3" | tee -a "$O/checks.txt" "$O/curioso.txt"; }
-paso() { di "== $1 $(date +%H:%M:%S)"; }
+paso() { di "== $1 $(date +%H:%M:%S)"; sync; }
 # toca NAME: with --solo-fallos, only the sections that failed the time before
 # after a run that never ended (no stability line), also what it did not reach
 toca() {
@@ -44,6 +45,40 @@ toca() {
 fichero() { local f; for f in "$CARGAS"/[0-9]*-"$1".sh; do [ -x "$f" ] && { echo "$f"; return 0; }; done; return 1; }
 vuelta() {   # NAME SECONDS OUTPUT: one round of a load
   local d=$O/cargas/$1; mkdir -p "$d"; ronda "$2" "$(fichero "$1")" "$d" > "$3" 2>&1; }
+dialogo() {   # QUESTION: a window on top (the app being asked about hides the Terminal). 1 = no window could be shown
+  [ "${NVG_CURIOSO_DIALOGO:-1}" = 1 ] && command -v osascript >/dev/null 2>&1 || return 1
+  osascript -e 'on run a' -e 'activate' \
+    -e 'set r to display dialog (item 1 of a) with title "Prueba xnu-nvg" buttons {"No", "No lo sé", "Sí"} giving up after '"${NVG_CURIOSO_RESPUESTA:-180}" \
+    -e 'if gave up of r then return "sin respuesta"' -e 'return button returned of r' -e 'end run' "$1" 2>/dev/null
+}
+tecleado() {   # QUESTION: typed in the Terminal; what was typed before the question does not count
+  local r= i=0
+  [ ! -t 0 ] || while read -r -t 1 _; do :; done
+  while [ $i -lt 2 ]; do
+    printf '%s [s = sí, n = no, Enter = no lo sé] ' "$1" >&2
+    read -r -t "${NVG_CURIOSO_RESPUESTA:-180}" r || { r=; echo >&2; break; }
+    echo >&2
+    case $r in ''|[sSyYnN]*) break ;; esac
+    i=$((i + 1))
+  done
+  echo "${r:-sin respuesta}"
+}
+respuesta() { dialogo "$1" || tecleado "$1"; }
+pregunta() {   # NAME QUESTION
+  local r; r=$(respuesta "$2")
+  case $r in [sSyY]*) [ "$r" != "sin respuesta" ] && { chk PASS "$1" "visto por el usuario"; return; }; chk SKIP "$1" "no verificado (sin respuesta)" ;;
+    No|[nN]|[nN][oO]) chk FAIL "$1" "el usuario dice que no: $2" ;;
+    *) chk SKIP "$1" "no verificado (respuesta: $r)" ;; esac
+}
+# CUDA uses the loaded NVGRM only with the user's yes for this boot (/Users/Shared/xnu-nvg/cuda-gpu-ok)
+if [ "${NVG_DURA_CUDA:-0}" = 1 ]; then
+  OK=${NVG_CUDA_OK:-/Users/Shared/xnu-nvg/cuda-gpu-ok}
+  u=$(kextstat -l 2>/dev/null | sed -n 's/.*com\.theformidable\.xnu-nvg\.NVGRM ([^)]*) \([0-9A-F-]*\).*/\1/p' | head -1)
+  if [ -n "$u" ] && [ "$(cat "$OK" 2>/dev/null)" != "$u" ]; then
+    r=$(respuesta "¿Permites las pruebas de CUDA en este arranque?")
+    case $r in sin\ respuesta) ;; [sSyY]*) mkdir -p "$(dirname "$OK")" && echo "$u" > "$OK" ;; esac
+  fi
+fi
 x0=$(xid); w0=$(ws_pid); v0=$(vram_mb); r0=$(ws_mb); MOTIVO=
 # after each step: a new Xid or a WindowServer restart ends every use of the GPU
 sano() {
@@ -54,8 +89,37 @@ sano() {
   else return 0; fi
   di "PARO: $MOTIVO"; return 1
 }
-di "Prueba del usuario curioso: unos 12 min. Guarda tu trabajo: llena la memoria de vídeo y cierra apps a la fuerza, y el Mac podría colgarse."
+di "Prueba del usuario curioso: unos 15 min. Guarda tu trabajo: llena la memoria de vídeo y cierra apps a la fuerza, y el Mac podría colgarse."
 s=${NVG_CURIOSO_AVISO:-10}; [ "$s" = 0 ] || { echo "Empieza en $s s (Ctrl+C para cancelar)."; sleep "$s"; }
+
+prog() {   # NAME: the built program, or built now into the results folder
+  local m=$NVG_PRUEBA_BIN/$1
+  [ -x "$m" ] || { m=$O/$1; bash "$PRUEBA/compilar.sh" --uno "$1" "$m" > "$O/$1-compilar.txt" 2>&1; }
+  [ -x "$m" ] && echo "$m"
+}
+registro() {   # PREDICATE log-show-arguments...: the driver's lines of the system log, without log's own header
+  local q=$1; shift
+  perl -e 'alarm 150; exec @ARGV' log show --style compact --info --predicate "$q" "$@" 2>/dev/null | grep -v -e '^Filtering' -e 'log run'
+}
+T0=$(date '+%Y-%m-%d %H:%M:%S')
+
+# 0. the system as it booted: macOS 26 loads and runs our pieces without complaining
+if toca sistema; then
+  paso "el sistema como arrancó"
+  registro 'eventMessage CONTAINS "NVGA" OR eventMessage CONTAINS "NVGMetal" OR eventMessage CONTAINS "air2nvvm" OR eventMessage CONTAINS "present stall"' --last boot > "$O/registro.txt"
+  mal=
+  while IFS='~' read -r re que; do
+    k=$(grep -cE "$re" "$O/registro.txt"); [ "$k" = 0 ] || mal="$mal $k $que;"
+  done <<'ERR'
+NVGA: no se adjunta~veces el acelerador no se adjuntó
+pipeline state creation failed~pipelines sin crear
+no AIR entry~shaders sin entrada AIR
+tiled backing: (alias refused|the other)~texturas rechazadas
+present stall~atascos de pantalla
+ERR
+  if [ -n "$mal" ]; then chk FAIL sistema "en el registro desde el arranque:$mal (registro.txt)"
+  else chk PASS sistema "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion)), sin errores del driver en el registro"; fi
+fi
 
 # 1. every offered thing, the quick way
 # the files of the quick test that printed a failure the time before (all of them if it was something else)
@@ -160,67 +224,50 @@ fi
 
 # 7. changing the refresh rate and the resolution
 if [ -z "$MOTIVO" ] && toca pantalla-modos; then
-  paso "frecuencias y 720p (la pantalla parpadea)"; m=$NVG_PRUEBA_BIN/modos
-  [ -x "$m" ] || { m=$O/modos; bash "$PRUEBA/compilar.sh" --uno modos "$m" > "$O/modos-compilar.txt" 2>&1; }
-  if [ -x "$m" ]; then
+  paso "frecuencias y 720p (la pantalla parpadea)"
+  if m=$(prog modos); then
     ronda 90 "$m" probar > "$O/modos.txt" 2>&1; rc=$?; r=$(tail -1 "$O/modos.txt")
     case $rc in 0) chk PASS pantalla-modos "${r#PASS }" ;; 2) chk SKIP pantalla-modos "${r#SKIP }" ;; *) chk FAIL pantalla-modos "rc $rc: ${r#FAIL }" ;; esac
     sano "cambiar de modo"
   else chk SKIP pantalla-modos "no se pudo preparar el programa (modos-compilar.txt)"; fi
 fi
 
-# 8. what only eyes and ears can tell
-dialogo() {   # QUESTION: a window on top (the app being asked about hides the Terminal). 1 = no window could be shown
-  [ "${NVG_CURIOSO_DIALOGO:-1}" = 1 ] && command -v osascript >/dev/null 2>&1 || return 1
-  osascript -e 'on run a' -e 'activate' \
-    -e 'set r to display dialog (item 1 of a) with title "Prueba xnu-nvg" buttons {"No", "No lo sé", "Sí"} giving up after '"${NVG_CURIOSO_RESPUESTA:-180}" \
-    -e 'if gave up of r then return "sin respuesta"' -e 'return button returned of r' -e 'end run' "$1" 2>/dev/null
-}
-tecleado() {   # QUESTION: typed in the Terminal; what was typed before the question does not count
-  local r= i=0
-  [ ! -t 0 ] || while read -r -t 1 _; do :; done
-  while [ $i -lt 2 ]; do
-    printf '%s [s = sí, n = no, Enter = no lo sé] ' "$1" >&2
-    read -r -t "${NVG_CURIOSO_RESPUESTA:-180}" r || { r=; echo >&2; break; }
-    echo >&2
-    case $r in ''|[sSyYnN]*) break ;; esac
-    i=$((i + 1))
-  done
-  echo "${r:-sin respuesta}"
-}
-pregunta() {   # NAME QUESTION
-  local r; r=$(dialogo "$2") || r=$(tecleado "$2")
-  case $r in [sSyY]*) [ "$r" != "sin respuesta" ] && { chk PASS "$1" "visto por el usuario"; return; }; chk SKIP "$1" "no verificado (sin respuesta)" ;;
-    No|[nN]|[nN][oO]) chk FAIL "$1" "el usuario dice que no: $2" ;;
-    *) chk SKIP "$1" "no verificado (respuesta: $r)" ;; esac
-}
+# HDR: macOS offers it when the package turns it on (nvgfbhdr); reading only, nothing is switched
+if [ -z "$MOTIVO" ] && toca hdr; then
+  paso "HDR"
+  if m=$(prog hdr); then
+    ronda 30 "$m" ver > "$O/hdr.txt" 2>&1; rc=$?; r=$(tail -1 "$O/hdr.txt")
+    if [ $rc = 0 ]; then chk PASS hdr "macOS ofrece HDR (${r%%,*})"
+    elif sysctl -n kern.bootargs 2>/dev/null | grep -q 'nvgfbhdr=1'; then chk FAIL hdr "nvgfbhdr está puesto y no hay HDR: $r"
+    else chk SKIP hdr "HDR no activado en este arranque (sin nvgfbhdr)"; fi
+  else chk SKIP hdr "no se pudo preparar el programa (hdr-compilar.txt)"; fi
+fi
+
+# 8. apps: they open and do not crash; only what nobody confirmed yet is asked
 caidas() { find "${NVG_CRASH_DIR:-$HOME/Library/Logs/DiagnosticReports}" /Library/Logs/DiagnosticReports -maxdepth 1 -type f -newer "$O/marca" \
   \( -name '*.ips' -o -name '*.crash' -o -name '*.panic' \) 2>/dev/null | sed 's|.*/||' | head -3 | tr '\n' ' '; }
 app() {   # NAME PROCESS QUESTION open-arguments...: an app we opened is closed again; one that was open is left alone
   local n=$1 p=$2 q=$3 era c; shift 3
-  [ -z "$MOTIVO" ] && toca "app-$n" || return 0
+  [ -z "$MOTIVO" ] && { toca "app-$n" || { [ -n "$q" ] && toca "${q%%:*}"; }; } || return 0
   paso "$p"; era=$(pgrep -x "$p"); : > "$O/marca"
   open "$@" > "$O/app-$n.txt" 2>&1 || { chk SKIP "app-$n" "no se pudo abrir (¿no está instalada?)"; return 0; }
   sleep "$ESPERA"; c=$(caidas)
   if [ -n "$c" ]; then chk FAIL "app-$n" "informe de caída nuevo: $c"
   elif ! sano "abrir $p"; then chk FAIL "app-$n" "$MOTIVO"
   elif [ -z "$(pgrep -x "$p")" ]; then chk FAIL "app-$n" "se cerró sola"
-  else pregunta "app-$n" "$q"; fi
+  else chk PASS "app-$n" "se abre y no se cae"; [ -z "$q" ] || { toca "${q%%:*}" && pregunta "${q%%:*}" "${q#*:}"; }; fi
   [ -n "$era" ] || pkill -x "$p" 2>/dev/null
 }
 if [ $APPS = 1 ]; then
-  if [ -z "$MOTIVO" ] && toca audio; then
-    paso "sonido"; afplay /System/Library/Sounds/Glass.aiff 2>/dev/null; afplay /System/Library/Sounds/Glass.aiff 2>/dev/null
-    pregunta audio "¿Sonaron dos campanadas por el monitor?"
-  fi
   # the clip the video apps play comes from the VideoToolbox load; make it if that load did not run this time
   v=$O/cargas/videotoolbox/avc1.mp4
   if [ ! -f "$v" ] && [ -z "$MOTIVO" ] && { toca app-video || toca app-navegador; } && f=$(fichero videotoolbox); then
     vuelta videotoolbox "$(limite "$f")" "$O/video-clip.txt"
   fi
   [ -f "$v" ] || v=
-  app ajedrez Chess "¿Ajedrez se ve bien en 3D (gíralo si quieres)?" -a Chess
-  app mapas Maps "¿Mapas se mueve y se ve bien (3D, zoom)?" -a Maps
+  app ajedrez Chess "" -a Chess
+  # the only thing still to be seen by eye: the noise square over a map marker (fixed in the package, not confirmed)
+  app mapas Maps "mapas-sin-ruido:En Mapas, acerca el zoom a un marcador: ¿se ve SIN cuadros de ruido?" -a Maps
   if [ -n "$v" ]; then
     cp "$v" "$O/video.mp4"
     cat > "$O/web.html" <<'HTML'
@@ -230,10 +277,10 @@ if [ $APPS = 1 ]; then
 t.textContent='WebGL2: '+(d?g.getParameter(d.UNMASKED_RENDERER_WEBGL):'si')+' (el cuadro debe cambiar de color y el video moverse)';
 let k=0;(function f(){k+=.02;g.clearColor(.5+.5*Math.sin(k),.5+.5*Math.sin(k+2),.5+.5*Math.sin(k+4),1);g.clear(g.COLOR_BUFFER_BIT);requestAnimationFrame(f)})()}</script>
 HTML
-    app video "QuickTime Player" "Pulsa espacio en QuickTime: ¿el vídeo se ve bien?" -a "QuickTime Player" "$O/video.mp4"
-    app navegador "Brave Browser" "En Brave: ¿el cuadro cambia de color, el vídeo se mueve y arriba sale NVIDIA?" -a "Brave Browser" "$O/web.html"
+    app video "QuickTime Player" "" -a "QuickTime Player" "$O/video.mp4"
+    app navegador "Brave Browser" "" -a "Brave Browser" "$O/web.html"
   fi
-  app ajustes "System Settings" "En Ajustes > Pantallas: ¿salen el monitor y sus frecuencias?" "x-apple.systempreferences:com.apple.Displays-Settings.extension"
+  app ajustes "System Settings" "" "x-apple.systempreferences:com.apple.Displays-Settings.extension"
 fi
 
 # 9. the tools a user reaches for when something is wrong
@@ -253,6 +300,35 @@ if toca informe; then
     else chk PASS informe "sin usuario ni número de serie"; fi
     mv "$f" "$O/informe.txt"   # ours: not left on the Desktop
   fi
+fi
+
+# 10. what was installed: the .pkg holds what it should, and everything "xnvg volver" needs is there (nothing is run)
+ST=${NVG_ESTADO:-/Library/Application Support/xnu-nvg/instalado.txt}
+campo() { sed -n "s/^$1=//p" "$ST" 2>/dev/null | tail -1; }
+if toca vuelta; then
+  paso "volver atrás"
+  if [ ! -r "$ST" ]; then chk SKIP vuelta "no se instaló con xnvg ni con el .pkg"
+  elif [ "$(campo estado)" = incompleta ]; then chk FAIL vuelta "la instalación quedó a medias"
+  else
+    d=$(campo dir); bk=$(campo usbbak); k=0; mal=
+    if [ ! -f "$d/vuelta-atras.txt" ]; then mal=" falta $d/vuelta-atras.txt;"
+    else while IFS= read -r f; do case $f in */restore.sh) k=$((k + 1)); [ -f "$f" ] || mal="$mal falta $f;" ;; esac; done < "$d/vuelta-atras.txt"; fi
+    [ -z "$bk" ] || { [ -f "$bk/config.plist" ] && [ -d "$bk/Kexts" ]; } || mal="$mal la copia de la USB está incompleta ($bk);"
+    [ -n "$bk" ] || [ $k -gt 0 ] || mal="$mal no hay nada guardado para volver;"
+    if [ -n "$mal" ]; then chk FAIL vuelta "${mal# }"; else chk PASS vuelta "$(campo version): copia de la USB y $k pasos para volver"; fi
+  fi
+fi
+if toca pkg; then
+  paso "el .pkg"; v=$(campo version); pkg=${NVG_PKG:-}
+  [ -n "$pkg" ] || for f in "$HOME"/xnu-nvg-work/*/build/paquete/xnu-nvg-"${v:-?}".pkg; do [ -f "$f" ] && pkg=$f; done
+  V=${NVG_VERIFICAR:-$X/tools/verificar_paquete.sh}
+  if [ -z "$pkg" ] || [ ! -f "$pkg" ] || [ ! -f "$V" ]; then chk SKIP pkg "no está el .pkg de ${v:-lo instalado} en este Mac"
+  elif ronda 600 bash "$V" "$pkg" > "$O/pkg.txt" 2>&1; then chk PASS pkg "${pkg##*/}: firmas y contenido bien (sin instalar)"
+  else chk FAIL pkg "$(grep -E 'VERIFICAR (FAIL|MAL)' "$O/pkg.txt" | tail -2 | tr '\n' ' ' | cut -c1-200)"; fi
+fi
+if toca atascos; then
+  k=$(registro 'eventMessage CONTAINS "present stall"' --start "$T0" | grep -c 'present stall')
+  if [ "$k" = 0 ]; then chk PASS atascos "la pantalla no se atascó durante la prueba"; else chk FAIL atascos "$k avisos de pantalla atascada durante la prueba"; fi
 fi
 
 # the end: memory given back, no fault, the table and the verdict

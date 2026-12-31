@@ -14,7 +14,7 @@ export NVG_VULKAN_INCLUDE=$VKI
 SONDAS="lanczos mpslanczos bc3 tgmem fcx buftex binst mfxrun yuv422 upasync pretrans fpslimit cigris bgra"
 FW="-framework Foundation -framework Metal -framework IOKit -framework IOSurface -framework CoreImage -framework CoreGraphics
     -framework MetalFX -framework MetalPerformanceShaders -framework AVFoundation -framework VideoToolbox -framework CoreMedia -framework CoreVideo"
-PROGRAMAS="$SONDAS vtref vtenc airpipes parallel_ds dontcare_keep ab_ring gamma_probe glff gl_legacy gl_bench vkapps_probe vkpresent_probe carga_vk modos"
+PROGRAMAS="$SONDAS vtref vtenc airpipes parallel_ds dontcare_keep ab_ring gamma_probe glff gl_legacy gl_bench vkapps_probe vkpresent_probe carga_vk modos hdr"
 uno() {   # NAME OUT
   local n=$1 o=$2
   case " $SONDAS " in *" $n "*) xcrun clang -fobjc-arc -O1 -w -I"$X/metal/video/gpu" $FW "$X/tools/tanda/sondas/$n.m" -o "$o"; return ;; esac
@@ -28,6 +28,7 @@ uno() {   # NAME OUT
     vkapps_probe) xcrun clang -fno-objc-arc -O1 -w -I"$VKI" "$X/native/wsi/vkapps_probe.m" -framework Foundation -framework QuartzCore -framework IOSurface -o "$o" ;;
     vkpresent_probe) xcrun clang -fobjc-arc -O1 -w -I"$VKI" "$X/native/wsi/vkpresent_probe.m" -framework Cocoa -framework QuartzCore -o "$o" ;;
     modos) clang -O1 -w -framework ApplicationServices "$X/tools/pruebas/modos.c" -o "$o" ;;
+    hdr) clang -O1 -w -framework CoreGraphics "$X/tools/pruebas/hdr.c" -o "$o" ;;
     carga_vk) clang -O2 -Wall -Wextra -Werror -I"$VKI" "$X/tools/prueba/carga_vk.c" -o "$o" ;;
     *) echo "compilar.sh: no conozco $n" >&2; return 2 ;;
   esac

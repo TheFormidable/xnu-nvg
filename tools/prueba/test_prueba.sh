@@ -187,16 +187,18 @@ has "curioso: force-closing apps" '^CHECK PASS USO cierre-forzado — .*1 a medi
 has "curioso: several at once" '^CHECK PASS USO varias-a-la-vez' "$out"
 has "curioso: open and close" '^CHECK PASS USO abrir-y-cerrar' "$out"
 has "curioso: screen modes" '^CHECK PASS USO pantalla-modos — 4 modos' "$out"
-has "curioso: sound asked" '^CHECK PASS USO audio' "$out"
-has "curioso: apps asked" '^CHECK PASS USO app-ajedrez' "$out"
+has "curioso: apps open and do not crash, without asking" '^CHECK PASS USO app-ajedrez — se abre y no se cae' "$out"
+has "curioso: the one thing still to be seen is asked" '^CHECK PASS USO mapas-sin-ruido' "$out"
+hasnt "curioso: nothing about sound" 'campanadas|USO audio' "$out"
 has "curioso: report without personal data" '^CHECK PASS USO informe' "$out"
 has "curioso: stability" '^CHECK PASS USO estabilidad' "$out"
 has "curioso: closes what it opened" 'Chess' "$(cat "$T/cerradas")"
 [ -d "$T/home/xnu-nvg-work/.gpu-lock" ] && mal "curioso: lock released" || ok "curioso: lock released"
 
 cur_reset; base_c; out=$(printf 'n\n' | curioso "$T/u2"); rc=$?
-has "curioso: a no is a fail" '^CHECK FAIL USO audio' "$out"
-has "curioso: no answer is not verified" '^CHECK SKIP USO app-ajedrez — no verificado' "$out"; [ $rc != 0 ] && ok "curioso: rc != 0" || mal "curioso: rc != 0"
+has "curioso: a no is a fail" '^CHECK FAIL USO mapas-sin-ruido' "$out"; [ $rc != 0 ] && ok "curioso: rc != 0" || mal "curioso: rc != 0"
+cur_reset; base_c; out=$(curioso "$T/u2b" </dev/null)
+has "curioso: no answer is not verified" '^CHECK SKIP USO mapas-sin-ruido — no verificado' "$out"
 
 cur_reset; base_c; : > "$T/ajedrez_antes"; echo Maps > "$T/noapp"; out=$(si | curioso "$T/u3")
 hasnt "curioso: an app that was open stays open" 'Chess' "$(cat "$T/cerradas" 2>/dev/null)"
@@ -231,23 +233,23 @@ hasnt "solo-fallos: not the quick test" 'lo básico' "$out"; hasnt "solo-fallos:
 cur_reset; base_c; curioso --sin-apps "$T/u11" </dev/null >/dev/null
 out=$(curioso --solo-fallos "$T/u12" </dev/null); has "solo-fallos: nothing failed" 'nada falló' "$out"
 
-# the questions as windows on top (an app window hides the Terminal): one click, "No lo sé" or no click is not verified
-dlg() { env_p USER=pepito NVG_XNVG="$T/xnvg" NVG_CRASH_DIR="$T/crash" NVG_CURIOSO_REPOSO=0 NVG_CURIOSO_VECES=1 NVG_CURIOSO_APP=0 NVG_CURIOSO_AVISO=0 NVG_CURIOSO_LLENA=1 NVG_CURIOSO_CORTE=1 bash "$P/curioso.sh" "$@" </dev/null 2>&1; }
-mk osascript 'for q; do :; done; echo "$q" >> '"$T"'/preguntas; case "$q" in *campanadas*) echo "Sí";; *Ajedrez*) echo No;; *) echo "No lo sé";; esac'
-cur_reset; base_c; rm -f "$T/preguntas"; out=$(dlg "$T/q1")
-has "curioso: a click on yes" '^CHECK PASS USO audio' "$out"
-has "curioso: a click on no" '^CHECK FAIL USO app-ajedrez' "$out"
-has "curioso: a click on I do not know" '^CHECK SKIP USO app-mapas — no verificado \(respuesta: No lo sé\)' "$out"
-has "curioso: asks in a window" 'campanadas' "$(cat "$T/preguntas")"
-mk osascript 'exit 1'; cur_reset; base_c; out=$(printf 'SI\ny\nquizas\nn\n' | curioso "$T/q2")
-has "curioso: typed SI is yes" '^CHECK PASS USO audio' "$out"; has "curioso: typed y is yes" '^CHECK PASS USO app-ajedrez' "$out"
-has "curioso: an answer it does not know is asked again" '^CHECK FAIL USO app-mapas' "$out"
+# the question as a window on top (an app window hides the Terminal): one click, "No lo sé" or no click is not verified
+dlg() { env_p USER=pepito NVG_XNVG="$T/xnvg" NVG_CRASH_DIR="$T/crash" NVG_CURIOSO_REPOSO=0 NVG_CURIOSO_VECES=1 NVG_CURIOSO_APP=0 NVG_CURIOSO_AVISO=0 NVG_CURIOSO_LLENA=1 NVG_CURIOSO_CORTE=1 NVG_ESTADO="$T/no-hay" bash "$P/curioso.sh" "$@" </dev/null 2>&1; }
+for r in 'Sí:PASS USO mapas-sin-ruido' 'No:FAIL USO mapas-sin-ruido' 'No lo sé:SKIP USO mapas-sin-ruido — no verificado \(respuesta: No lo sé\)'; do
+  mk osascript 'for q; do :; done; echo "$q" >> '"$T"'/preguntas; echo "'"${r%%:*}"'"'
+  cur_reset; base_c; rm -f "$T/preguntas"; out=$(dlg "$T/q1-$casas")
+  has "curioso: a click on ${r%%:*}" "^CHECK ${r#*:}" "$out"
+done
+has "curioso: asks in a window" 'ruido' "$(cat "$T/preguntas")"
+mk osascript 'exit 1'
+cur_reset; base_c; out=$(printf 'SI\n' | curioso "$T/q2"); has "curioso: typed SI is yes" '^CHECK PASS USO mapas-sin-ruido' "$out"
+cur_reset; base_c; out=$(printf 'quizas\nn\n' | curioso "$T/q2b"); has "curioso: an answer it does not know is asked again" '^CHECK FAIL USO mapas-sin-ruido' "$out"
 rm -f "$F/osascript"
 
 # --solo-fallos also asks again what nobody answered, and a quick-test failure repeats only its part
 cur_reset; base_c; curioso "$T/q3" </dev/null >/dev/null; rm -f "$T/abiertas"
-out=$(printf 's\ns\ns\ns\n' | curioso --solo-fallos "$T/q4")
-has "solo-fallos: asks again what had no answer" '^CHECK PASS USO app-ajedrez' "$out"
+out=$(printf 's\n' | curioso --solo-fallos "$T/q4")
+has "solo-fallos: asks again what had no answer" '^CHECK PASS USO mapas-sin-ruido' "$out"
 hasnt "solo-fallos: unanswered only, no loads" 'USO carga-' "$out"
 mk_t 62-vulkan 'echo "CHECK FAIL VK Video — roto"'; mk_t 10-rmp ': > '"$T"'/rmp; echo "CHECK PASS RMP enlace — ok"'
 cur_reset; base_c; curioso --sin-apps "$T/q5" </dev/null >/dev/null
@@ -280,22 +282,88 @@ mk xcrun 'exit 1'; viejo; touch "$C/metal/frontal/tools/nvgmetal_present.m"; out
 has "al dia: if it does not compile, the old one stays, and says so" 'nvgmetal_present' "$out"; has "al dia: old one kept" '^vieja$' "$(cat "$C/tools/prueba/bin/nvgmetal_present")"
 rm -f "$F/xcrun"
 
+# --- the release of macOS 26: what the curious test looks at besides the card
+mk sw_vers 'case "$1" in -buildVersion) echo 25G450;; *) cat '"$T"'/macos;; esac'
+mk sysctl 'case "$*" in *bootargs*) cat '"$T"'/bootargs;; *) echo "{ sec = 1000, usec = 0 }";; esac'
+mk log 'cat '"$T"'/registro 2>/dev/null'
+mk kextstat 'echo " 1 0 0 0 0 com.theformidable.xnu-nvg.NVGRM (1) ABC-123 <>"'
+printf '#!/bin/sh\ncat %s/hdr.out; exit $(cat %s/hdr.rc)\n' "$T" "$T" > "$T/hdr"; chmod +x "$T/hdr"
+printf '#!/bin/sh\ncat %s/pkg.out; grep -q PASS %s/pkg.out\n' "$T" "$T" > "$T/verificar"
+rel_reset() { cur_reset; base_c; echo 26.7.5 > "$T/macos"; echo "-v nvgfbhdr=1" > "$T/bootargs"; : > "$T/registro"; rm -f "$T/cudaok"
+  echo "Ahora: HDR apagado, modo 1920x1080 99.00 Hz" > "$T/hdr.out"; echo 0 > "$T/hdr.rc"; echo "VERIFICAR PASS" > "$T/pkg.out"; : > "$T/x.pkg"
+  rm -rf "$T/inst"; mkdir -p "$T/inst/tanda/b1" "$T/inst/usb/Kexts"; : > "$T/inst/usb/config.plist"; : > "$T/inst/tanda/b1/restore.sh"
+  echo "nvggl backup: $T/inst/tanda/b1/restore.sh" > "$T/inst/tanda/nota"; echo "$T/inst/tanda/b1/restore.sh" > "$T/inst/tanda/vuelta-atras.txt"
+  printf 'dir=%s\nversion=cand13\nusbbak=%s\nestado=completa\n' "$T/inst/tanda" "$T/inst/usb" > "$T/estado.txt"; }
+rel() { curioso_env NVG_ESTADO="$T/estado.txt" NVG_PKG="$T/x.pkg" NVG_VERIFICAR="$T/verificar" NVG_CUDA_OK="$T/cudaok" bash "$P/curioso.sh" "$@" 2>&1; }
+curioso_env() { env_p NVG_CURIOSO_DIALOGO=0 USER=pepito NVG_XNVG="$T/xnvg" NVG_CRASH_DIR="$T/crash" NVG_CURIOSO_REPOSO=0 NVG_CURIOSO_VECES=1 NVG_CURIOSO_APP=0 NVG_CURIOSO_AVISO=0 NVG_CURIOSO_LLENA=1 NVG_CURIOSO_CORTE=1 "$@"; }
+
+rel_reset; out=$(echo s | rel "$T/r1"); rc=$?
+has "release: the system, as it booted" '^CHECK PASS USO sistema — macOS 26.7.5' "$out"
+has "release: HDR offered" '^CHECK PASS USO hdr' "$out"
+has "release: the way back is whole" '^CHECK PASS USO vuelta — .*cand13' "$out"
+has "release: the .pkg" '^CHECK PASS USO pkg' "$out"
+has "release: no screen stall during the run" '^CHECK PASS USO atascos' "$out"
+has "release: apt" '^VEREDICTO: APTO' "$out"; [ $rc = 0 ] && ok "release: rc 0" || mal "release: rc 0 ($rc)" "$out"
+
+rel_reset; printf 'x NVGMetal: pipeline state creation failed\ny present stall 6 s\n' > "$T/registro"; echo 1 > "$T/hdr.rc"; echo "macOS dice que esta pantalla NO admite HDR ahora." > "$T/hdr.out"
+echo "VERIFICAR FAIL 1 falta x" > "$T/pkg.out"; sed -i 's/completa/incompleta/' "$T/estado.txt"; out=$(rel --sin-apps "$T/r2" </dev/null)
+has "release: errors in the log fail" '^CHECK FAIL USO sistema — .*pipeline' "$out"
+has "release: a stall fails" '^CHECK FAIL USO atascos' "$out"
+has "release: HDR on in the boot-args and not offered fails" '^CHECK FAIL USO hdr' "$out"
+has "release: a broken .pkg fails" '^CHECK FAIL USO pkg — VERIFICAR FAIL' "$out"
+has "release: an unfinished install fails" '^CHECK FAIL USO vuelta' "$out"
+
+rel_reset; echo "-v" > "$T/bootargs"; echo 1 > "$T/hdr.rc"; rm "$T/x.pkg" "$T/inst/tanda/b1/restore.sh"; out=$(rel --sin-apps "$T/r3" </dev/null)
+has "release: HDR off in this package is not a fail" '^CHECK SKIP USO hdr' "$out"
+has "release: no .pkg here is a skip" '^CHECK SKIP USO pkg' "$out"
+has "release: a missing restore script fails" '^CHECK FAIL USO vuelta — .*restore.sh' "$out"
+rel_reset; rm "$T/estado.txt"; out=$(rel --sin-apps "$T/r4" </dev/null); has "release: installed by hand is a skip" '^CHECK SKIP USO vuelta' "$out"
+
+# CUDA needs the user's yes for this boot: the script asks, and writes it only on a yes
+rel_reset; out=$(echo s | rel --sin-apps --cuda "$T/r5"); has "cuda: a yes is written for the loaded NVGRM" '^ABC-123$' "$(cat "$T/cudaok" 2>/dev/null)"
+rel_reset; out=$(echo n | rel --sin-apps --cuda "$T/r6"); [ ! -e "$T/cudaok" ] && ok "cuda: a no writes nothing" || mal "cuda: a no writes nothing" "$out"
+
+# the new loads: Metal 4 and the macOS 26 fixes, against the installed bundle; NVENC, NVDEC, Optical Flow and OpenCL
+mkdir -p "$T/ca/bin" "$T/ca/bundle" "$T/ca/out" "$T/ca/api"
+for n in metal4 metal4x metal4rt tahoe reflect; do printf '#!/bin/sh\n[ ! -f %s/ca/roto-%s ] || { echo "section %s FAIL 0/1"; exit 1; }\necho "NVGMETAL_X PASS 1/1"\n' "$T" "$n" "$n" > "$T/ca/bin/nvgmetal_$n"; chmod +x "$T/ca/bin/nvgmetal_$n"; done
+carga() { env_p NVG_PRUEBA_BIN="$T/ca/bin" NVGMETAL_BUNDLE="$T/ca/bundle" NVG_VIDEO_API_DIR="$T/ca/api" NVG_CUDA_OK="$T/cudaok" "${@:2}" bash "$P/cargas/$1.sh" "$T/ca/out" 2>&1; }
+echo 26.7.5 > "$T/macos"; out=$(carga 26-metal4); rc=$?; [ $rc = 0 ] && ok "metal4: passes" || mal "metal4: passes ($rc)" "$out"
+: > "$T/ca/roto-metal4rt"; out=$(carga 26-metal4); has "metal4: says which probe failed" '^FAIL Metal 4: metal4rt$' "$out"
+echo 15.8.3 > "$T/macos"; carga 26-metal4 >/dev/null; [ $? = 2 ] && ok "metal4: not on macOS 15" || mal "metal4: not on macOS 15"
+echo 26.7.5 > "$T/macos"; out=$(carga 27-macos26); rc=$?; [ $rc = 0 ] && ok "macos26: passes" || mal "macos26: passes ($rc)" "$out"
+: > "$T/ca/roto-reflect"; out=$(carga 27-macos26); has "macos26: the reflect probe fails it" '^FAIL macOS 26: reflect$' "$out"
+printf '#!/bin/sh\necho OPENCL_PASS\n' > "$T/ca/api/opencl_dylib_gpu"; printf '#!/bin/sh\necho NVENC_PASS\n' > "$T/ca/api/video_api_gpu"; chmod +x "$T/ca/api/"*
+rm -f "$T/cudaok"; carga 61-video-api >/dev/null; [ $? = 2 ] && ok "video-api: without --cuda it is skipped" || mal "video-api: without --cuda"
+out=$(carga 61-video-api NVG_DURA_CUDA=1); has "video-api: needs the yes of this boot" 'falta el OK' "$out"
+echo ABC-123 > "$T/cudaok"; out=$(carga 61-video-api NVG_DURA_CUDA=1); rc=$?; [ $rc = 0 ] && ok "video-api: runs both probes" || mal "video-api: runs both probes ($rc)" "$out"
+printf '#!/bin/sh\nexit 1\n' > "$T/ca/api/video_api_gpu"; out=$(carga 61-video-api NVG_DURA_CUDA=1); has "video-api: a failure says which" '^FAIL video_api_gpu' "$out"
+
+# a checkout builds the new probes it never had, not every probe
+mk xcrun 'while [ $# -gt 1 ]; do [ "$1" != -o ] || { echo nueva > "$2"; exit 0; }; shift; done'
+viejo; : > "$C/metal/frontal/tools/nvgmetal_metal4.m"; : > "$C/metal/frontal/tools/nvgmetal_otra.m"; echo 26.7.5 > "$T/macos"; al_dia_t >/dev/null
+has "al dia: a new probe of the test is built" '^nueva$' "$(cat "$C/tools/prueba/bin/nvgmetal_metal4" 2>/dev/null)"
+[ ! -e "$C/tools/prueba/bin/nvgmetal_otra" ] && ok "al dia: not the others" || mal "al dia: not the others"
+rm -f "$F/xcrun" "$F/sw_vers" "$F/log" "$F/kextstat"
+mk sysctl 'echo "{ sec = 1000, usec = 0 }"'
+
 # llena.sh --rapida: only the three probes together
 reset; cuatro; out=$(env_p bash "$P/llena.sh" --rapida --segundos 2 "$T/l8" 2>&1)
 has "llena --rapida: passes" '^CHECK PASS DURA vram-llena' "$out"; [ ! -e "$T/l8/sola-metal-render" ] && ok "llena --rapida: one phase" || mal "llena --rapida: one phase"
 
 # --- tabla: what we claim against its result
 printf 'RMP\tEnlace PCIe\tcorta\t^RMP enlace\t-\nFBR\tGamma\tcorta\t^FBR Gamma\t-\nFBR\tAudio\tmanual\t-\toír el monitor\nMTL\tSparse\tsin-prueba\t-\t-\nVK\tHiDPI\tno-verificado\t-\t-\nVID\tVideo\tcorta\t^VID \t-\n' > "$T/a.tsv"
+printf 'PAN\tRotacion\tvalidado\t-\tIsaac, 31-dic\n' >> "$T/a.tsv"
 printf 'CHECK PASS RMP enlace — ok\nCHECK SKIP FBR Gamma — nada\nCHECK PASS VID a — ok\nCHECK FAIL VID b — mal\n' > "$T/checks.txt"
 out=$(NVG_AFIRMACIONES="$T/a.tsv" bash "$P/tabla.sh" "$T/checks.txt"); rc=$?
 has "tabla: passed" 'BIEN.*Enlace PCIe' "$out"; has "tabla: only SKIP" 'SIN RESULTADO.*Gamma' "$out"
 has "tabla: manual" 'A MANO.*Audio' "$out"; has "tabla: gap" 'SIN PRUEBA.*Sparse' "$out"
 has "tabla: unverifiable" 'NO VERIFICADO.*HiDPI' "$out"; has "tabla: a FAIL wins" 'FALLA.*Video' "$out"
 [ $rc != 0 ] && ok "tabla: rc != 0 when a claim fails" || mal "tabla: rc"
+has "tabla: confirmed by the user" 'VALIDADO.*Rotacion.*31-dic' "$out"
 
 # the real claim list: well formed, its document current, and every quick claim answered by a real run
 A=$P/afirmaciones.tsv
-awk -F'\t' '/^#/ || !NF {next} NF != 5 || $3 !~ /^(corta|curioso|dura|manual|sin-prueba|no-verificado)$/ {print NR": "$0; b=1} END {exit b}' "$A" \
+awk -F'\t' '/^#/ || !NF {next} NF != 5 || $3 !~ /^(corta|curioso|dura|validado|manual|sin-prueba|no-verificado)$/ {print NR": "$0; b=1} END {exit b}' "$A" \
   && ok "afirmaciones: format" || mal "afirmaciones: format"
 [ "$(bash "$P/tabla.sh" --md)" = "$(cat "$X/docs/PRUEBAS.md" 2>/dev/null)" ] && ok "docs/PRUEBAS.md is current" \
   || mal "docs/PRUEBAS.md is stale: tools/prueba/tabla.sh --md > docs/PRUEBAS.md"

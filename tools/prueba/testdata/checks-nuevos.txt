@@ -18,3 +18,12 @@ CHECK PASS USO cierre-forzado — 5 apps cerradas
 CHECK PASS USO varias-a-la-vez — 6 a la vez, todas bien
 CHECK PASS USO abrir-y-cerrar — 30 aperturas
 CHECK PASS USO informe — sin usuario ni número de serie
+CHECK PASS USO sistema — macOS 26.7.5
+CHECK PASS USO hdr — macOS ofrece HDR
+CHECK PASS USO atascos — sin atascos
+CHECK PASS USO mapas-sin-ruido — visto por el usuario
+CHECK PASS USO carga-metal4 — una vuelta exigida
+CHECK PASS USO carga-macos26 — una vuelta exigida
+CHECK PASS USO carga-video-api — una vuelta exigida
+CHECK PASS USO pkg — bien
+CHECK PASS USO vuelta — bien

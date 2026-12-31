@@ -35,20 +35,27 @@ binarios() {
   [ "$NVG_PRUEBA_BIN" != "$PRUEBA/bin" ] || al_dia
   export NVG_PRUEBA_BIN NVG_TANDA_PROBES=${NVG_TANDA_PROBES:-$NVG_PRUEBA_BIN}
 }
+# the probes of the macOS 26 loads (cargas/26 and 27): a checkout that never built them does it now
+SONDAS_MTL26="metal4 metal4x metal4rt motion metal4sparse tensor metal4fx mpsg tahoe reflect"
 # a checkout keeps its programs between pulls: one older than its source is built again (27-dic: the video program was
 # from before the H.264 High 10 fix and failed three checks). The package's programs are not touched.
 al_dia() {
-  local b=$PRUEBA/bin s n
+  local b=$PRUEBA/bin s n fx min=15.0
   [ -f "$X/metal/video/nvg_video.c" ] && [ -x "$PRUEBA/compilar.sh" -o -f "$PRUEBA/compilar.sh" ] && command -v xcrun >/dev/null 2>&1 || return 0
   if [ -e "$b/nvgvideo_gpu" ] && [ -n "$(find "$X/metal/video" "$X/tools/tanda/sondas" "$X/native/wsi" "$PRUEBA/carga_vk.c" "$PRUEBA/compilar.sh" \
        -type f \( -name '*.[chm]' -o -name '*.sh' \) -newer "$b/nvgvideo_gpu" 2>/dev/null | head -1)" ]; then
     echo "programas de prueba anteriores al código: compilando de nuevo"
     NVG_TANDA_PROBES=$b bash "$PRUEBA/compilar.sh" > "$b/al-dia.txt" 2>&1 || echo "aviso: no se pudo compilar; se usan los de antes ($b/al-dia.txt)"
   fi
+  [ "$(sw_vers -productVersion 2>/dev/null | cut -d. -f1)" -lt 26 ] 2>/dev/null || min=26.0
   for s in "$X"/metal/frontal/tools/nvgmetal_*.m; do
-    n=${s##*/}; n=${n%.m}; [ -f "$b/$n" ] && [ "$s" -nt "$b/$n" ] || continue
-    if xcrun clang -fobjc-arc -O1 -Wall -Wno-deprecated-declarations -I"$X/include" "$s" -framework Foundation -framework Metal \
-         -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit -o "$b/$n.nueva" 2> "$b/$n.txt"
+    n=${s##*/}; n=${n%.m}
+    if [ -f "$b/$n" ]; then [ "$s" -nt "$b/$n" ] || continue
+    else case " $SONDAS_MTL26 " in *" ${n#nvgmetal_} "*) [ $min = 26.0 ] && [ -d "$b" ] || continue ;; *) continue ;; esac; fi
+    fx=; ! grep -q MetalFX "$s" || fx="-framework MetalFX"
+    ! grep -q MetalPerformanceShadersGraph/ "$s" || fx="$fx -framework MetalPerformanceShaders -framework MetalPerformanceShadersGraph"
+    if xcrun clang -mmacosx-version-min=$min -fobjc-arc -O1 -Wall -Wno-deprecated-declarations -I"$X/include" "$s" -framework Foundation -framework Metal \
+         -framework IOKit -framework QuartzCore -framework IOSurface -framework AppKit $fx -o "$b/$n.nueva" 2> "$b/$n.txt"
     then mv -f "$b/$n.nueva" "$b/$n"; else echo "aviso: no compila $n; se usa el de antes ($b/$n.txt)"; fi
   done
 }
