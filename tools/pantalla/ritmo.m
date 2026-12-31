@@ -141,6 +141,14 @@ int main(int argc, char **argv)
                modo, dt, n > 1 ? (n - 1) / (g_t[n - 1] - g_t[0]) : 0, (b.pipe - a.pipe) / dt, (b.flips - a.flips) / dt,
                (b.sub - a.sub) / dt, (b.vbl - a.vbl) / dt);
         if (n > 40) {
+            /* cuadros/cuántos a menos de 5 ms del anterior, por segundo: dice cuándo entrega de dos en dos */
+            printf("   por segundo (cuadros/cortos):");
+            for (unsigned i = 1, tot = 0, corto = 0, s = 1; i < n; i++) {
+                tot++, corto += (g_t[i] - g_t[i - 1]) < 0.005;
+                if (g_t[i] - g_t[0] >= s)
+                    printf(" %u/%u", tot, corto), tot = corto = 0, s++;
+            }
+            printf("\n");
             const double lim[] = { 2, 5, 8, 9.5, 10.5, 12, 18, 22, 1e9 };
             const char *nom[] = { "<2", "2-5", "5-8", "8-9.5", "9.5-10.5", "10.5-12", "12-18", "18-22", ">22" };
             unsigned h[9] = { 0 };
