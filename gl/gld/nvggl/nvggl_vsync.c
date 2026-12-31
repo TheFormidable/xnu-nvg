@@ -15,6 +15,7 @@ static size_t (*p_vbl_info)(void *, struct vbl *, size_t);
 static CGLError (*p_get_surface)(CGLContextObj, int *, int *, int *);
 static void (*p_synchronize)(id, SEL);
 static ptrdiff_t g_queue_at;
+static uint64_t g_lead;   /* mach ticks the frame is let through before the vblank: NVGGL_VSYNC_LEAD_US, being tuned */
 
 struct win { int wid; uint64_t period, until, last; };   /* last: nvggl_vsync_pace's */
 
@@ -67,7 +68,7 @@ static void w_synchronize(id self, SEL cmd)
         const uint64_t now = mach_absolute_time();
         struct win *w = current_window(now);
         uint64_t until = 0;
-        if (w && nvggl_vsync_pace(v[0].host, v[1].host, w->period, now, &w->last, &until)) {
+        if (w && nvggl_vsync_pace(v[0].host - g_lead, v[1].host - g_lead, w->period, now, &w->last, &until)) {
             if (until)
                 mach_wait_until(until);
             return;
@@ -84,6 +85,10 @@ __attribute__((visibility("default"))) void nvggl_vsync_install(void)
     if (done || !k || !on || on[0] != '1')   /* off until it beats AppKit's wait on screen */
         return;
     done = 1;
+    const char *lead = getenv("NVGGL_VSYNC_LEAD_US");
+    mach_timebase_info_data_t tb;
+    mach_timebase_info(&tb);
+    g_lead = lead ? (uint64_t) strtoul(lead, NULL, 10) * 1000 * tb.denom / tb.numer : 0;
     p_vbl_info = (size_t (*)(void *, struct vbl *, size_t)) dlsym(RTLD_DEFAULT, "CAImageQueueGetVBLInfo");
     p_get_surface = (CGLError (*)(CGLContextObj, int *, int *, int *)) dlsym(RTLD_DEFAULT, "CGLGetSurface");
     Method m = class_getInstanceMethod(k, sel_registerName("synchronize"));
