@@ -94,6 +94,8 @@ int main(void) {
     pthread_t trial;assert(!pthread_create(&trial,NULL,try_worker,NULL)&&!pthread_join(trial,NULL));
     assert(!nvg_pthread_rwlock_unlock(rw));
     assert(!nvg_pthread_rwlock_tryrdlock(rw)&&!nvg_pthread_rwlock_unlock(rw));
+    {int64_t bad[2]={0,-1};assert(nvg_pthread_rwlock_timedrdlock(rw,bad)==22);   /* lock free: still EINVAL */
+     bad[1]=1000000000;assert(nvg_pthread_rwlock_timedwrlock(rw,bad)==22);}
     assert(!nvg_pthread_rwlock_destroy(rw));
     puts("PTHREAD_DYNAMIC_SYNC_FIXTURE PASS: getters, private-only attributes and try locks");
     puts("PTHREAD_MUTEX_FIXTURE PASS: contention, 4096 live mutexes, slot reuse, recursive/errorcheck, lifetime, guest bounds");

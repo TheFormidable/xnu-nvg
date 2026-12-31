@@ -326,11 +326,11 @@ int nvg_pthread_rwlock_trywrlock(void *p){return rw_try(p,4);}
 /* pthread_rwlock_timedrdlock / timedwrlock (the CUDA runtime): Darwin has neither, so the lock is tried until the
  * absolute CLOCK_REALTIME deadline passes (ETIMEDOUT, 110), 200 us apart. Same deadline checks as glibc. */
 static int rw_timed(void *p,const int64_t *deadline,int op){
-    if(!p)return 22;
+    if(!p||(deadline&&(deadline[1]<0||deadline[1]>=1000000000)))return 22;   /* glibc checks this before trying */
     for(;;){
         int rc=rw_op(p,op);
         if(rc!=16)return rc;
-        if(!deadline||deadline[1]<0||deadline[1]>=1000000000)return 22;
+        if(!deadline)return 22;
         struct timespec now;if(clock_gettime(CLOCK_REALTIME,&now))return 22;
         if(now.tv_sec>deadline[0]||(now.tv_sec==deadline[0]&&now.tv_nsec>=deadline[1]))return 110;
         struct timespec nap={0,200000};nanosleep(&nap,NULL);
