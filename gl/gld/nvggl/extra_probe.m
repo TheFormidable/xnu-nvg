@@ -67,6 +67,10 @@ int main(int argc, char **argv)
     win.contentView = view;
     [view.openGLContext makeCurrentContext];
     a = view.openGLContext.CGLContextObj;
+    /* the window is never ordered on screen, so it has no surface to size framebuffer 0 from: say its size */
+    const GLint dim[2] = { 64, 64 };
+    CGLSetParameter(a, kCGLCPSurfaceBackingSize, dim);
+    CGLEnable(a, kCGLCESurfaceBackingSize);
     if (after)
         after("gldAttachDrawable");
     if (!after || !a || CGLChoosePixelFormat(at, &pf, &npf) || CGLCreateContext(pf, NULL, &b)) {
