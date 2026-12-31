@@ -71,14 +71,32 @@ static void *unavailable(const char *n)
     return (void *)no_device;
 }
 
+/* The path of NAME next to this library: next to the file itself, whatever link it was reached through. */
+static int beside(const char *name, char *p, size_t cap)
+{
+    char self[PATH_MAX]; Dl_info info;
+    if (!dladdr((const void *)beside, &info) || !info.dli_fname || !realpath(info.dli_fname, self)) return 0;
+    const char *s = strrchr(self, '/'); int w = s ? snprintf(p, cap, "%.*s/%s", (int)(s - self), self, name) : -1;
+    return w > 0 && (size_t)w < cap;
+}
+
+#ifdef NVG_BARE_NAMES                                  /* libcuda and libcudart: what a program that uses CUDA starts from */
+/* Programs written for Linux open NVIDIA's driver libraries by a bare name, dlopen("libnvidia-ml.so.1"). For one of those
+ * macOS looks in the program's own rpath and among what it has loaded as @rpath/NAME, and nowhere else (dyld, Loader::getLoader;
+ * /usr/local/lib only for programs built with an SDK older than macOS 13). So the two they ask for are loaded under that name
+ * with this library: files next to it that are the real libraries under another name, and that weigh nothing until used. */
+__attribute__((constructor)) static void bare_names(void)
+{
+    static const char *const names[] = { "libcuda.so.1", "libnvidia-ml.so.1" };
+    char p[PATH_MAX];
+    for (size_t i = 0; i < sizeof names / sizeof *names; i++) if (beside(names[i], p, sizeof p)) dlopen(p, RTLD_LAZY | RTLD_LOCAL);
+}
+#endif
+
 static void *open_runtime(char *tried, size_t cap)
 {
-    char near[PATH_MAX] = "", self[PATH_MAX]; Dl_info info; const char *e = getenv("NVG_CUDA_RUNTIME");
-    if (dladdr((const void *)open_runtime, &info) && info.dli_fname && realpath(info.dli_fname, self)) {
-        const char *s = strrchr(self, '/');
-        if (s && (size_t)(s - self) + sizeof "/" RUNTIME_NAME <= sizeof near) snprintf(near, sizeof near, "%.*s/%s", (int)(s - self), self, RUNTIME_NAME);
-    }
-    const char *cand[3] = { e && *e ? e : NULL, near[0] ? near : NULL, RUNTIME_INSTALLED };
+    char near[PATH_MAX]; const char *e = getenv("NVG_CUDA_RUNTIME");
+    const char *cand[3] = { e && *e ? e : NULL, beside(RUNTIME_NAME, near, sizeof near) ? near : NULL, RUNTIME_INSTALLED };
     for (int i = 0; i < 3; i++) {
         if (!cand[i]) continue;
         void *h = dlopen(cand[i], RTLD_NOW | RTLD_LOCAL);

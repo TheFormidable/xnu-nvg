@@ -8,8 +8,9 @@
 # Son solo enlaces, y todos llevan a uno:
 #   /usr/local/cuda                      el toolkit, en el sitio de siempre en Linux: CMake, los Makefile y los programas miran ahí
 #   /usr/local/bin/nvcc, nvidia-smi      el compilador y el estado de la tarjeta, en el PATH de cualquier Mac
-#   /usr/local/lib/libX.*                cada librería, donde macOS busca una que se pide por su nombre (dlopen) y donde la busca
-#                                        el enlazador; con los nombres de macOS y los de Linux (libcudart.12.dylib, libcudart.so.12)
+#   /usr/local/lib/libX.*                cada librería, donde la busca el enlazador de Apple y donde la buscan Python y los programas
+#                                        de antes de macOS 13 que la piden por su nombre; con los nombres de macOS y los de Linux
+#                                        (libcudart.12.dylib, libcudart.so.12)
 # Lo que ya haya con uno de esos nombres y no sea nuestro no se toca: se dice y se deja. Si /usr/local/cuda es de otro, no se
 # pone nada. NVG_CUDA_PREFIX cambia /usr/local. Pide la contraseña (sudo) una vez, y solo si no se puede escribir ahí.
 set -uo pipefail

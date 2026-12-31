@@ -16,6 +16,7 @@ ln -s /nowhere/libold.dylib "$S/lib/libold.dylib"; echo archive > "$S/lib/libcud
 bash "$H/../native/cuda/tools/tree_lib.sh" "$O" "$S" > "$T/out" 2>&1; rc=$?
 is() { [ "$(cat "$1" 2>/dev/null)" = "$2" ]; }
 t "the tree: each library by its name, by NVIDIA's name with the version, and by the static one's" eval '[ $rc = 0 ] && (for x in cudart.dylib cudart.12.dylib cudart_static.dylib; do is "$S/lib/lib$x" cudart || exit 1; done)'
+t "and by Linux's names, for a program whose rpath is this folder" eval '(for x in cudart.so cudart.so.12; do is "$S/lib/lib$x" cudart || exit 1; done) && is "$S/lib/libcuda.so.1" cuda && is "$S/lib64/libcupti.so.13" cupti'
 t "lib64 too" is "$S/lib64/libcublas.12.dylib" cublas
 t "cuFFT's other static one" is "$S/lib/libcufft_static_nocallback.dylib" cufft
 t "the driver's have no static one" eval '[ ! -e "$S/lib/libcuda_static.dylib" ] && [ ! -e "$S/lib/libnvidia-ml_static.dylib" ] && is "$S/lib/libcuda.1.dylib" cuda'

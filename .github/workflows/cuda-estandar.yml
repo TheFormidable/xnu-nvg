@@ -14,7 +14,7 @@ on:
         default: false
   push:
     branches: [claude/nvga-24H241]
-    paths: [.github/workflows/cuda-estandar.yml, tools/xnvg-cuda, tools/cuda-sistema.sh, tools/cuda-toolkit.sh, native/cuda/build_cuda_dylib.sh, native/cuda/nvg_cuda_dylib.c, 'native/cuda/tools/**', 'native/cuda/compat/**']
+    paths: [.github/workflows/cuda-estandar.yml, tools/xnvg-cuda, tools/cuda-sistema.sh, tools/cuda-toolkit.sh, native/cuda/build_cuda_dylib.sh, native/cuda/nvg_cuda_dylib.c, 'native/cuda/tools/**', native/cuda/test_cuda_names.c, 'native/cuda/compat/**']
 permissions:
   contents: read
 concurrency:
@@ -38,7 +38,8 @@ jobs:
         run: |
           foto() { ls -A /usr/local; ls -lA /usr/local/bin /usr/local/lib; }
           foto > "$RUNNER_TEMP/antes"
-          tools/xnvg-cuda setup
+          bajado() { netstat -ibn | awk '$3 ~ /^<Link/ && $1 ~ /^en/ { t += $7 } END { printf "%d MB received\n", t / 1000000 }'; }
+          bajado; tools/xnvg-cuda setup; bajado
           tools/xnvg-cuda instalar
           tools/cuda-sistema.sh estado
           foto > "$RUNNER_TEMP/despues"
@@ -54,16 +55,21 @@ jobs:
           printf '%s\n' '#!/bin/bash' 'exec env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" TERM=dumb PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin${GO:+:$GO}" "$@"' > "$RUNNER_TEMP/limpio"
           chmod +x "$RUNNER_TEMP/limpio"; L=$RUNNER_TEMP/limpio; cd "$RUNNER_TEMP"
           $L nvcc --version; $L nvidia-smi || true; $L cmake --version | head -1
-          # dlopen by every name a program for macOS or one written for Linux may try, with and without the folder
-          printf '%s\n' '#include <dlfcn.h>' '#include <stdio.h>' 'int main(int n, char **v) { int bad = 0; for (int i = 1; i < n; i++) if (!dlopen(v[i], RTLD_NOW)) { printf("%s\n", dlerror()); bad = 1; } return bad; }' > abre.c
-          cc abre.c -o abre
-          $L ./abre libcuda.dylib libcuda.so libcuda.so.1 libcuda.1.dylib libnvidia-ml.dylib libnvidia-ml.so.1 libcudart.dylib libcudart.so.12 libcublas.dylib libnvrtc.dylib \
-            /usr/local/lib/libcuda.dylib /usr/local/cuda/lib/libcuda.dylib /usr/local/cuda/lib64/libcudart.dylib
+          # dlopen, by the names a program for macOS or one written for Linux tries. By its place, always. By a bare name macOS
+          # looks in the program's rpath and among what it has loaded (/usr/local/lib too, for one built with an SDK of before macOS 13)
+          printf '%s\n' '#include <dlfcn.h>' '#include <stdio.h>' '#ifdef CUDA' 'int cudaGetDeviceCount(int *);' '#endif' 'int main(int n, char **v) { int bad = 0;' \
+            '#ifdef CUDA' 'cudaGetDeviceCount(&bad); bad = 0;' '#endif' 'for (int i = 1; i < n; i++) if (!dlopen(v[i], RTLD_NOW)) { printf("%s\n", dlerror()); bad = 1; } return bad; }' > abre.c
+          cc abre.c -o abre; cc abre.c -Wl,-rpath,/usr/local/cuda/lib -o abre-rpath; cc -DCUDA abre.c -L/usr/local/cuda/lib -lcudart -o abre-cuda
+          cc abre.c -Wl,-platform_version,macos,11.0,12.3 -o abre-antes
+          todos="libcuda.dylib libcuda.so libcuda.so.1 libcuda.1.dylib libnvidia-ml.dylib libnvidia-ml.so.1 libcudart.dylib libcudart.so.12 libcublas.dylib libcublasLt.so.12 libnvrtc.dylib"
+          for l in $todos; do $L ./abre /usr/local/lib/$l /usr/local/cuda/lib/$l /usr/local/cuda/lib64/$l; done
+          $L ./abre-rpath $todos; $L ./abre-antes $todos; $L ./abre-cuda libcuda.so.1 libnvidia-ml.so.1
+          $L /usr/bin/python3 -c 'import ctypes.util as u; r = [u.find_library(x) for x in ("cuda", "nvidia-ml", "cudart")]; print(r); assert all(x and x.startswith("/usr/local/lib/") for x in r)'
           # one line of nvcc and one of a plain compiler, with nothing said of where CUDA is or how to find it later
           printf '%s\n' '#include <cstdio>' '#include <cuda_runtime.h>' '__global__ void k(int *p) { *p = 42; }' 'int main() { int n = 0; cudaError_t e = cudaGetDeviceCount(&n); printf("%d %s\n", n, cudaGetErrorName(e)); return 0; }' > uno.cu
           $L nvcc uno.cu -o uno; $L ./uno
           printf '%s\n' '#include <cuda.h>' '#include <stdio.h>' 'int main(void) { int v = 0; cuDriverGetVersion(&v); printf("%d\n", v); return 0; }' > dos.c
-          $L cc dos.c -I/usr/local/cuda/include -L/usr/local/cuda/lib -lcuda -o dos; $L ./dos
+          $L cc dos.c -I/usr/local/cuda/include -L/usr/local/cuda/lib -lcuda -o dos; $L ./dos; $L cc dos.c -I/usr/local/cuda/include -L/usr/local/lib -lcuda -o tres; $L ./tres
       - name: El motor, con la orden de su documentación
         id: motor
         run: |

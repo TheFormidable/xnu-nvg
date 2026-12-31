@@ -20,7 +20,7 @@ else
   cc=(cc); fmt=elf; lib=libcuda.so; rt=libnvg_vulkan.so; shared=(-shared -fPIC -Wl,-soname,libcuda.so -Wl,-z,defs); rpath=(-Wl,-rpath,'$ORIGIN')
 fi
 python3 -I gen_cuda_dylib.py "$D/libcuda.so.$DRIVER_VERSION" "$G/nvg_cuda_stubs.S" "$G/nvg_cuda_names.h" $fmt
-"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -I"$G" "${shared[@]}" nvg_cuda_dylib.c "$G/nvg_cuda_stubs.S" -o "$O/$lib"
+"${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -DNVG_BARE_NAMES -I"$G" "${shared[@]}" nvg_cuda_dylib.c "$G/nvg_cuda_stubs.S" -o "$O/$lib"
 # The CUDA toolkit's libraries, when their vendor files are in the driver directory: the same trampolines.
 #   toolkit VENDOR_FILE GUEST_SONAME NAME REGEX
 # nvg-cuda-libs keeps the name and NVIDIA's major version of each one there is, for tools/tree_lib.sh
@@ -30,7 +30,7 @@ toolkit() {
   mkdir -p "$g"; python3 -I gen_cuda_dylib.py "$D/$so" "$g/nvg_cuda_stubs.S" "$g/nvg_cuda_names.h" $fmt "$rx"
   local out=lib$name.dylib sh=(-dynamiclib -install_name "@rpath/lib$name.dylib" ${room:-})
   [ $fmt = macho ] || { out=lib$name.so; sh=(-shared -fPIC -Wl,-soname,lib$name.so -Wl,-z,defs); }
-  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden -I"$g" "-DNVG_GUEST_SONAME=\"$soname\"" "-DNVG_DYLIB_NAME=\"lib$name.dylib\"" \
+  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -fvisibility=hidden $([ "$name" != cudart ] || echo -DNVG_BARE_NAMES) -I"$g" "-DNVG_GUEST_SONAME=\"$soname\"" "-DNVG_DYLIB_NAME=\"lib$name.dylib\"" \
     "${sh[@]}" nvg_cuda_dylib.c "$g/nvg_cuda_stubs.S" -o "$O/$out"
   [ $fmt = macho ] && codesign -f -s - "$O/$out" >/dev/null 2>&1 || true
   echo "$name ${soname##*.so.}" >> "$O/nvg-cuda-libs"
@@ -62,8 +62,19 @@ toolkit libnvidia-encode.so.$DRIVER_VERSION libnvidia-encode.so.1 nvidia-encode 
 toolkit libnvidia-opticalflow.so.$DRIVER_VERSION libnvidia-opticalflow.so.1 nvidia-opticalflow '^NvOF'
 toolkit libOpenCL.so.1.0.0 libOpenCL.so.1 OpenCL '^cl[A-Z]'
 if [ $fmt = macho ]; then
-  for p in cuda nvcuvid nvidia-encode nvidia-opticalflow OpenCL; do [ -r "$O/lib$p.dylib" ] && ln -sfn "lib$p.dylib" "$O/lib$p.so.1"; done
+  for p in nvcuvid nvidia-encode nvidia-opticalflow OpenCL; do [ -r "$O/lib$p.dylib" ] && ln -sfn "lib$p.dylib" "$O/lib$p.so.1"; done
 fi
+# The driver API and NVML under that name are a library each, with nothing in it but the real one: a program that uses CUDA
+# loads them, and then finds them by the bare name (nvg_cuda_dylib.c, bare_names)
+echo "" > "$G/empty.c"
+for p in cuda nvidia-ml; do
+  [ -r "$O/lib$p.${lib##*.}" ] || continue
+  rm -f "$O/lib$p.so.1"
+  if [ $fmt = macho ]; then
+    "${cc[@]}" -dynamiclib -install_name "@rpath/lib$p.so.1" "$G/empty.c" -Wl,-reexport_library,"$O/lib$p.dylib" -Wl,-headerpad_max_install_names -o "$O/lib$p.so.1"
+    install_name_tool -change "@rpath/lib$p.dylib" "@loader_path/lib$p.dylib" "$O/lib$p.so.1" 2>/dev/null; codesign -f -s - "$O/lib$p.so.1" 2>/dev/null
+  else "${cc[@]}" -shared -fPIC -Wl,-soname,"lib$p.so.1" "$G/empty.c" -L"$O" -Wl,--no-as-needed "-l$p" -Wl,-rpath,'$ORIGIN' -o "$O/lib$p.so.1"; fi
+done
 # host test: a stand-in runtime in a directory of its own, named like the real one
 T=$O/cuda-test; rm -rf "$T"; mkdir -p "$T"
 if [ $fmt = macho ]; then "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror -dynamiclib -install_name @rpath/$rt test_cuda_fake_runtime.c -o "$T/$rt"
@@ -80,6 +91,13 @@ NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2> "$T/err"; [ ! -s "$T
 NVG_STDERR=1 NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_dylib" absent 2>&1 >/dev/null | grep -q 'not available.*/absent' || { echo "CUDA_DYLIB FAIL: NVG_STDERR=1 does not say why"; exit 1; }
 "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror test_cuda_absent.c $([ $fmt = macho ] || echo -ldl) -o "$T/test_cuda_absent"
 NVG_CUDA_RUNTIME="$T/absent" "$T/test_cuda_absent" "$O" ".${lib##*.}"
+# NVIDIA's driver libraries by their bare Linux name, in a program that links only the runtime library, or only the driver's
+for l in cuda:cuInit cudart:cudaGetDeviceCount; do
+  [ -r "$O/lib${l%:*}.${lib##*.}" ] || continue
+  "${cc[@]}" -std=c11 -O2 -Wall -Wextra -Werror "-DLINKED=${l#*:}" test_cuda_names.c -L"$O" "-l${l%:*}" "-Wl,-rpath,$O" $([ $fmt = macho ] || echo -ldl) -o "$T/names-${l%:*}"
+  "$T/names-${l%:*}" libcuda.so.1 cuInit cuGetErrorString
+  [ ! -r "$O/libnvidia-ml.${lib##*.}" ] || "$T/names-${l%:*}" libnvidia-ml.so.1 nvmlInit_v2 nvmlErrorString
+done
 # the tree's programs: the CUDA compiler driver (bin/nvg-cuda-clang++, bin/nvcc) and what it hands to clang, and the small ones
 for p in cuda_driver ptxas fatbin_segment nvidia_smi; do bash tools/test_$p.sh; done
 # the GPU check (run by hand or by tools/tanda with Isaac's OK): a native program that only links libcuda.dylib
@@ -126,7 +144,7 @@ if [ $fmt = macho ] && [ -r "$S/include/cuda_runtime.h" ] && [ -r "$O/libnvfatbi
   # Archives with one empty object, for what build systems name on the link line and holds nothing here: libcudadevrt is
   # device code (dynamic parallelism) that nvcc links into the device image; the others go with NVIDIA's static libraries
   # (tree_lib.sh), and rt is a Linux one that CMake adds with them.
-  echo "" > "$O/cuda-gen/empty.c"; "${cc[@]}" -c "$O/cuda-gen/empty.c" -o "$O/cuda-gen/empty.o"
+  "${cc[@]}" -c "$O/cuda-gen/empty.c" -o "$O/cuda-gen/empty.o"
   for a in cudadevrt culibos cusolver_lapack_static cusolver_metis_static metis_static nvrtc-builtins_static rt; do
     rm -f "$S/lib/lib$a.a"; ar rcs "$S/lib/lib$a.a" "$O/cuda-gen/empty.o" 2>/dev/null
   done
